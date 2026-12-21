@@ -120,7 +120,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.20.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=2a9535593d27c46da0f922cc89011619216366bf#2a9535593d27c46da0f922cc89011619216366bf"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7a39758fdf21ea8b435aa7de8e47c91ebfd3905b#7a39758fdf21ea8b435aa7de8e47c91ebfd3905b"
 dependencies = [
  "wit-bindgen",
 ]

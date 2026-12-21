@@ -526,7 +526,7 @@ impl Plugin for Skills {
         Outcome::Allow
     }
 
-    fn on_block_place(&mut self, _p: Player, pos: BlockPos, block: String) -> Outcome {
+    fn on_block_place(&mut self, _p: Player, pos: BlockPos, block: String, _face: flint_plugin::Direction) -> Outcome {
         if crate::xp::tracked(&block) {
             self.placed.add(pos);
         }
