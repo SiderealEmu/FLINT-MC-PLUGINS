@@ -1,0 +1,211 @@
+# Essentials for Flint. Change what you like, then type /essentials reload.
+# Durations are written like 30s, 10m, 2h, 1d. Colours are & codes: &a green, &l bold.
+# Who may do what is decided with /perm and the essentials.* permissions (see the README).
+
+[general]
+# Shown before a nickname, so nobody passes for someone else. "" shows nothing.
+nick-prefix = "~"
+nick-max-length = 16
+# How far /near looks, in blocks.
+near-radius = 200
+# Commands to switch off entirely, such as ["nuke", "kittycannon"].
+disabled-commands = []
+
+[teleport]
+# Wait this long before teleporting; moving or being hurt stops it. 0s: at once.
+delay = "0s"
+# Wait this long between teleports.
+cooldown = "0s"
+# How long a /tpa request stays open.
+request-timeout = "2m"
+# Remember where players died, for /back.
+back-on-death = true
+# Move a player to the nearest safe spot when the place itself is not safe.
+safe = true
+# Homes and warps in other dimensions.
+between-dimensions = true
+
+[homes]
+# How many homes a player may have: the highest number among the groups they are in.
+# "default" is everyone; the others are permissions: essentials.homes.<name>.
+# essentials.homes.unlimited has no limit.
+limits = { default = 3, vip = 10, staff = 50 }
+
+[spawn]
+# Where players come back after dying: "bed" (their bed or anchor, else the spawn set with
+# /setspawn), "spawn" (always /setspawn's) or "vanilla" (the game decides).
+respawn = "bed"
+# Send players to the spawn each time they join.
+on-join = false
+
+[random-teleport]
+# /tpr: how far from the middle, in blocks. /settpr changes it per dimension.
+min-range = 500
+max-range = 5000
+cooldown = "1m"
+
+[newcomers]
+# Said to everyone when someone plays for the first time. "" says nothing.
+announce = "&dWelcome {DISPLAYNAME}&d to the server!"
+# A kit they get, or "".
+kit = ""
+
+[messages]
+# Shown to a player who joins; also /motd. Placeholders: {PLAYER} {DISPLAYNAME} {ONLINE}
+# {MAX} {BALANCE} {WORLD}
+motd = [
+    "&6Welcome, {DISPLAYNAME}&6!",
+    "&6Players online: &c{ONLINE}&6. Type &c/list&6 to see who.",
+]
+rules = [
+    "&61. &fBe kind.",
+    "&62. &fDo not grief.",
+    "&63. &fDo not cheat.",
+]
+info = ["&6This server runs on Flint."]
+# Said now and then, one after the other. An empty list says nothing.
+announcements = []
+announcement-interval = "10m"
+
+# Commands of your own that show text, such as /discord. (A new name needs a restart or
+# /plugins reload.)
+[messages.commands]
+# discord = ["&9Join us: &fhttps://discord.gg/example"]
+
+[chat]
+# Let this plugin write the chat lines. false leaves chat to the game or another plugin.
+enabled = true
+# Also {PREFIX} (from the rank), {PLAYER} (the real name) and {WORLD}.
+format = "{PREFIX}&f<{DISPLAYNAME}&f> {MESSAGE}"
+# Only players this near hear a message (0: everyone). A message starting with ! goes to
+# everyone, for those with essentials.chat.shout.
+radius = 0
+
+# What comes before a name. The first rank a player has counts: each is a permission,
+# essentials.rank.<name>, that operators of `level` have unless /perm says otherwise.
+[[chat.ranks]]
+name = "admin"
+prefix = "&c[Admin] "
+level = 4
+
+[[chat.ranks]]
+name = "mod"
+prefix = "&2[Mod] "
+level = 3
+
+[afk]
+# Mark players who do nothing as away after this long (0s: never), and kick them after
+# this long (0s: never).
+after = "5m"
+kick-after = "0s"
+announce = true
+# Players who are away cannot be hurt.
+protect = false
+
+[economy]
+symbol = "$"
+starting-balance = 0
+min-pay = 0.01
+max-balance = 10000000000
+# The lowest balance someone may have, below 0 to allow debts (/eco and command costs).
+min-balance = 0
+
+# What a command costs, and how long to wait before using it again.
+[commands.cost]
+# tpr = 10
+[commands.cooldown]
+# heal = "1m"
+
+# What /sell pays for one of an item. /setworth adds to these.
+[worth]
+cobblestone = 0.10
+oak_log = 0.50
+coal = 1
+raw_copper = 0.75
+copper_ingot = 1
+raw_iron = 2
+iron_ingot = 2.5
+raw_gold = 4
+gold_ingot = 5
+redstone = 0.75
+lapis_lazuli = 1
+quartz = 1
+emerald = 10
+diamond = 25
+wheat = 0.40
+carrot = 0.30
+potato = 0.30
+sugar_cane = 0.40
+pumpkin = 1
+melon_slice = 0.15
+string = 0.50
+bone = 0.50
+gunpowder = 1
+leather = 1.5
+slime_ball = 1.5
+ender_pearl = 4
+blaze_rod = 6
+
+# Kits for /kit. A kit is a permission too, essentials.kits.<name>; `level` is the operator
+# level that has it unless /perm says otherwise (0: everyone; 2 when left out). `cooldown` of "once" gives it one time only.
+# An item is `id [count]` and then what is special about it: an enchantment and its level
+# (sharpness:2), name:&6Two_words, lore:First_line|Second_line, unbreakable, damage:10.
+[kits.tools]
+description = "Stone tools to start with"
+cooldown = "10m"
+cost = 0
+level = 0
+items = ["stone_sword 1", "stone_pickaxe 1", "stone_axe 1", "stone_shovel 1", "bread 8"]
+
+[kits.miner]
+description = "For the deep"
+cooldown = "1d"
+level = 2
+items = ["iron_pickaxe 1 efficiency:2 name:&bDigger", "torch 32", "cooked_beef 16"]
+
+[moderation]
+# Commands muted and jailed players may not use.
+muted-commands = ["msg", "tell", "w", "r", "reply", "me", "mail", "teammsg", "tm", "helpop"]
+jail-commands = ["msg", "tell", "w", "r", "reply", "rules", "info", "motd", "helpop", "list", "mail"]
+# How far from the middle of the jail a prisoner may walk.
+jail-radius = 8
+# Tell staff (essentials.notify) about kicks, bans, mutes and jails.
+notify = true
+
+[protect]
+# Things that may not happen, whoever does them.
+creeper-block-damage = false     # true: creepers hurt but break nothing
+tnt-block-damage = false
+fireball-block-damage = false    # ghasts, blazes and the wither
+fire-spread = false
+lava-flow = false
+water-flow = false
+enderman-grief = false
+crop-trample = false
+# Damage players never take, by its vanilla name: "fall", "lava", "drown", "in_fire",
+# "on_fire", "cactus", "lightning_bolt"... "pvp" is what players do to each other.
+no-damage = []
+# Mobs that never appear, such as ["phantom"].
+no-spawn = []
+# Blocks nobody may place or break, and items nobody may use, without
+# essentials.protect.bypass.
+no-place = []
+no-break = []
+no-use = []
+# true: only players with essentials.build may build. (/perm group default add -essentials.build)
+build-permission = false
+
+[signs]
+# Signs with a first line such as [Warp] that do something when clicked.
+enabled = true
+
+[discord]
+# Post chat and events to a Discord channel. Make a webhook in the channel's settings and
+# allow the host in flint.toml:
+#     [plugins.network]
+#     essentials = ["discord.com"]
+webhook = ""
+chat = true
+joins = true
+deaths = true
+moderation = false
