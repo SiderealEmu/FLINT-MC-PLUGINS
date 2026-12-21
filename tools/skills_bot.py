@@ -6,6 +6,7 @@ The server runs in offline mode on a flat world, with skills.wasm in plugins/ an
 ops.json that names the bots:
 
     python3 tools/skills_bot.py ops > <server folder>/ops.json
+    python3 tools/skills_bot.py config > <server folder>/plugins/skills/config.toml
     python3 tools/skills_bot.py <flint tools folder> <host> <port> <outdir> [section...]
 
 Every section plays with a bot of its own, four hundred blocks from the others, so they all
@@ -19,7 +20,7 @@ import struct
 import sys
 import time
 
-SECTIONS = ["mining", "digging", "wood", "farm", "melee", "ranged", "falls", "pets", "fishing", "forge", "furnace", "brewing", "screens", "party"]
+SECTIONS = ["mining", "digging", "wood", "farm", "melee", "ranged", "falls", "pets", "fishing", "forge", "furnace", "brewing", "screens", "party", "duel"]
 
 
 def bot_name(section):
@@ -37,6 +38,11 @@ if len(sys.argv) > 1 and sys.argv[1] == "ops":
         h[8] = (h[8] & 0x3F) | 0x80
         out.append({"uuid": str(uuid.UUID(bytes=bytes(h))), "name": n, "level": 4, "bypassesPlayerLimit": False})
     print(json.dumps(out))
+    sys.exit(0)
+
+if len(sys.argv) > 1 and sys.argv[1] == "config":
+    # Everything as it comes, but death costs levels (the "duel" section looks at that).
+    print("[death]\nlevels_lost_percent = 10\nlevels_stolen_percent = 10")
     sys.exit(0)
 
 sys.path.insert(0, sys.argv[1])
@@ -159,8 +165,7 @@ class Play:
 
     def bars(self):
         """Action bar lines and chat since the last command."""
-        got = [text(d, 0)[0] for p, d in self.op.pk if p == 90]
-        return got + self.heard()
+        return plugin_bot.bars(self.op) + self.heard()
 
 
 def mining(p):
@@ -807,6 +812,160 @@ def party(p):
     r = p.run("party kick Sk_pal", 0.5)
     r2 = p.run("party disband")
     p.expect(any("sent away" in l for l in r) and any("over" in l for l in r2), f"kick and disband ({r}, {r2})")
+
+
+def duel(p):
+    """Two players fight: what the skills do to players, on both sides."""
+    foe = "Sk_foe"
+    other = plugin_bot.join(foe, sys.argv[4])
+    x, z = p.x0 + 0.5, 2.5
+    p.run("gamerule pvp true")
+    p.run(f"gamemode survival {foe}")
+    p.run(f"tp {foe} {x} {p.fy} {z}", 0.5)
+    other.pump(3.5)  # the moment after joining when nothing hurts
+
+    bars = plugin_bot.bars
+
+    def tough(on):
+        for n in (foe, p.name):
+            p.run(f"effect give {n} resistance 600 4 true" if on else f"effect clear {n}", 0.2)
+        p.run(f"effect give {p.name} saturation 600 0 true", 0.2)
+        p.run(f"effect give {foe} instant_health 1 5 true", 0.2)
+
+    def gives(item):
+        p.run(f"item replace entity {foe} weapon.mainhand with {item}", 0.2)
+
+    def fight(times, done, before=None):
+        """Hits the other up to some times, until it shows; how many hits it took."""
+        for i in range(1, times + 1):
+            if before:
+                before()
+            p.run(f"tp {foe} {x} {p.fy} {z}", 0.1)
+            other.pk.clear()
+            other.chat.clear()
+            p.op.pk.clear()
+            p.op.look_at(x, p.fy + 1, z)
+            p.attack(other.id, 0.55)
+            other.pump(0.1)
+            if done():
+                return i
+        return 0
+
+    def worn():
+        for line in p.run(f"data get entity {foe} equipment.chest.components", 0.2):
+            m = re.search(r"damage\W+(\d+)", line)
+            if m:
+                return int(m[1])
+        return 0
+
+    def life(name):
+        for line in p.run(f"data get entity {name} Health", 0.2):
+            m = re.search(r"data: ([\d.]+)", line)
+            if m:
+                return float(m[1])
+        return 0.0
+
+    def armed():
+        return p.passed(f"if items entity {foe} weapon.mainhand stick")
+
+    # Unarmed: Disarm, and the grip that stands against it.
+    tough(True)
+    p.empty_hand()
+    p.level("unarmed", 100)
+    n = fight(25, lambda: not armed(), lambda: gives("stick"))
+    p.expect(n and any("disarmed" in c for c in other.chat), f"Disarm makes a player drop what they hold (hit {n}, {other.chat})")
+    p.expect(p.lying("stick") > 0, "  and it lies on the ground")
+    p.tidy()
+    p.run(f"setlevel {foe} unarmed 100")
+    gives("stick")
+    n = fight(25, lambda: any("hold on" in c for c in other.chat))
+    p.expect(n and armed(), f"Iron Grip holds on (hit {n})")
+    p.expect(p.xp("unarmed")[1] > 0, f"players teach too ({p.xp('unarmed')})")
+    gives("air")
+
+    # The other side: Dodge and Counter Attack.
+    p.run(f"setlevel {foe} acrobatics 100")
+    n = fight(40, lambda: any("dodge" in b for b in bars(other)))
+    p.expect(n, f"Dodge (hit {n})")
+    p.run(f"setlevel {foe} acrobatics 0")
+    p.run(f"setlevel {foe} swords 100")
+    gives("iron_sword")
+    p.run(f"effect clear {p.name} resistance", 0.2)
+    p.hold("iron_axe")
+    n = fight(30, lambda: any("strike back" in b for b in bars(other)))
+    p.expect(n and life(p.name) < 20, f"Counter Attack hurts the attacker (hit {n}, {life(p.name)} health)")
+    gives("air")
+
+    # Axes wear armor down: a hit now and then costs much more than the others.
+    tough(True)
+    p.level("axes", 100)
+    p.hold("iron_axe")
+    p.run(f"item replace entity {foe} armor.chest with netherite_chestplate", 0.2)
+    wear = []
+
+    def dented():
+        wear.append(worn())
+        steps = [b - a for a, b in zip([0] + wear, wear)]
+        return max(steps) >= min(steps) + 8
+
+    n = fight(30, dented)
+    p.expect(n, f"Armor Impact ({wear})")
+    p.run(f"item replace entity {foe} armor.chest with air", 0.2)
+
+    # Swords: a player bleeds.
+    tough(False)
+    p.level("swords", 100)
+    p.hold("wooden_sword")
+    n = fight(12, lambda: any("bleeding" in b for b in bars(other)), lambda: p.run(f"effect give {foe} instant_health 1 5 true", 0.1))
+    a = life(foe)
+    p.op.pump(1.2)
+    b = life(foe)
+    p.expect(n and b < a, f"Rupture makes a player bleed (hit {n}, {a} to {b})")
+
+    # Arrows: Daze, and hands that bat them away.
+    tough(True)
+    p.level("archery", 100)
+    p.run(f"tp {foe} {x} {p.fy} 9.5", 0.2)
+
+    def shoot(done):
+        for i in range(1, 16):
+            p.hold("bow")
+            p.run(f"item replace entity {p.name} hotbar.3 with arrow 16", 0.1)
+            p.run(f"tp {foe} {x} {p.fy} 9.5 0 0", 0.2)
+            other.pump(0.1)
+            other.pk.clear()
+            yaw, pitch = p.op.look_at(x, p.fy + 1.4, 9.5)
+            p.op.use_item(yaw, pitch)
+            p.op.pump(1.1)
+            p.op.send(41, vi(6) + javabot.pos_long(0, 0, 0) + bytes([0]) + vi(0))
+            p.op.pump(0.6)
+            other.pump(0.2)
+            if done():
+                return i
+        return 0
+
+    p.run(f"setlevel {foe} unarmed 0")
+    n = shoot(lambda: any("dazed" in b for b in bars(other)))
+    look = p.run(f"data get entity {foe} Rotation", 0.2)
+    p.expect(n and any("90.0f]" in l for l in look), f"Daze (shot {n}, {look})")
+    p.run(f"setlevel {foe} unarmed 100")
+    n = shoot(lambda: any("bat the arrow" in b for b in bars(other)))
+    p.expect(n, f"Arrow Deflect (shot {n})")
+
+    # Death costs levels, and whoever killed takes some.
+    p.level("mining", 10)
+    p.run(f"setlevel {foe} mining 50")
+    tough(False)
+    p.hold("netherite_axe")
+    n = fight(12, lambda: life(foe) == 0)
+    p.op.pump(0.3)
+    said = p.heard()
+    other.pump(0.3)
+    lost = [c for c in other.chat if "You lost" in c]
+    p.expect(n and lost, f"dying costs levels ({lost})")
+    theirs = [l for l in other.run("mining", 0.5) if "Level" in l]
+    p.expect(any(re.search(r"Level (§a)?40\b", l) for l in theirs), f"  a tenth is gone and a tenth is taken ({theirs})")
+    p.expect(p.xp("mining")[0] == 15, f"  the killer has it ({p.xp('mining')}, {said})")
 
 
 def work(section, host, port, out, queue):

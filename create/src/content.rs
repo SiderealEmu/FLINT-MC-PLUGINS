@@ -65,6 +65,8 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::Fan => FacingTex { front: tex!("fan_front"), back: tex!("machine_back"), side: tex!("machine_side") },
         Kind::HandCrank => FacingTex { front: tex!("crank_front"), back: tex!("machine_back"), side: tex!("crank_side") },
         Kind::CreativeMotor => FacingTex { front: tex!("motor_front"), back: tex!("motor_side"), side: tex!("motor_side") },
+        Kind::Deployer => FacingTex { front: tex!("deployer_front"), back: tex!("deployer_back"), side: tex!("deployer_side") },
+        Kind::Ejector => FacingTex { front: tex!("ejector_front"), back: tex!("andesite_casing"), side: tex!("deployer_side") },
         _ => unreachable!("not a facing part"),
     }
 }
@@ -74,7 +76,11 @@ fn facing_tex(kind: Kind) -> FacingTex {
 fn faces(kind: Kind, style: Style) -> Faces {
     match (kind, style) {
         (Kind::Millstone, _) => Faces { side: tex!("millstone_side"), top: tex!("millstone_top"), bottom: tex!("millstone_bottom"), front: None },
+        (Kind::Ejector, _) => Faces { side: tex!("deployer_side"), top: tex!("ejector_top"), bottom: tex!("andesite_casing"), front: Some(tex!("ejector_front")) },
+        (Kind::Belt, _) => Faces { side: tex!("belt_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
+        (Kind::BeltPulley, _) => Faces { side: tex!("belt_pulley_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
         (Kind::Mixer, _) => Faces { side: tex!("mixer_side"), top: tex!("mixer_top"), bottom: tex!("mixer_bottom"), front: None },
+        (Kind::Arm, _) => Faces { side: tex!("arm_side"), top: tex!("arm_top"), bottom: tex!("brass_casing"), front: None },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
             Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
@@ -90,16 +96,22 @@ fn faces(kind: Kind, style: Style) -> Faces {
     }
 }
 
+/// Create's wooden parts and casings sound like wood but never burn. Flint's wood material
+/// copies oak planks, fire and all, so until a plugin block can opt out of burning they
+/// are made of metal: a fan blowing through fire would otherwise set itself alight.
+const WOODEN: BlockMaterial = BlockMaterial::Metal;
+
 /// What a part's block is made of (its sounds, the tool that digs it fast).
 fn material(kind: Kind) -> BlockMaterial {
     match kind {
-        Kind::Cogwheel | Kind::LargeCogwheel | Kind::HandCrank | Kind::WaterWheel => BlockMaterial::Wood,
+        Kind::Cogwheel | Kind::LargeCogwheel | Kind::HandCrank | Kind::WaterWheel => WOODEN,
         Kind::EncasedShaft | Kind::Gearbox | Kind::Clutch | Kind::Gearshift | Kind::Fan | Kind::Speedometer | Kind::Stressometer => {
-            BlockMaterial::Wood
+            WOODEN
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
-        Kind::Mixer => BlockMaterial::Wood,
-        Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor => BlockMaterial::Metal,
+        Kind::Mixer | Kind::Deployer | Kind::Ejector => WOODEN,
+        Kind::Belt | Kind::BeltPulley => BlockMaterial::Wool,
+        Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
     }
 }
 
@@ -120,6 +132,11 @@ pub const MATERIALS: &[(&str, &str)] = &[
     ("powdered_obsidian", "Powdered Obsidian"),
     ("whisk", "Whisk"),
     ("blaze_cake_base", "Blaze Cake Base"),
+    ("brass_hand", "Brass Hand"),
+    ("electron_tube", "Electron Tube"),
+    ("precision_mechanism", "Precision Mechanism"),
+    ("rose_quartz", "Rose Quartz"),
+    ("polished_rose_quartz", "Polished Rose Quartz"),
 ];
 
 /// Plain blocks: id, name, material, the tool level digging needs (None: any), hardness.
@@ -156,6 +173,11 @@ fn texture(name: &str) -> &'static [u8] {
         "powdered_obsidian" => tex!("powdered_obsidian"),
         "whisk" => tex!("whisk"),
         "blaze_cake_base" => tex!("blaze_cake_base"),
+        "brass_hand" => tex!("brass_hand"),
+        "electron_tube" => tex!("electron_tube"),
+        "precision_mechanism" => tex!("precision_mechanism"),
+        "rose_quartz" => tex!("rose_quartz"),
+        "polished_rose_quartz" => tex!("polished_rose_quartz"),
         "zinc_ore" => tex!("zinc_ore"),
         "deepslate_zinc_ore" => tex!("deepslate_zinc_ore"),
         "raw_zinc_block" => tex!("raw_zinc_block"),
@@ -178,6 +200,7 @@ pub fn content() -> Content {
         // Materials.
         .item(CustomItem::new("andesite_alloy", "Andesite Alloy", tex!("andesite_alloy")))
         .item(CustomItem::new("iron_sheet", "Iron Sheet", tex!("iron_sheet")))
+        .item(CustomItem::new("belt_connector", "Mechanical Belt", tex!("belt_connector")))
         .item(CustomItem::new("golden_sheet", "Golden Sheet", tex!("golden_sheet")))
         .item(CustomItem::new("copper_sheet", "Copper Sheet", tex!("copper_sheet")))
         .item(CustomItem::new("wheat_flour", "Wheat Flour", tex!("wheat_flour")))
@@ -190,7 +213,8 @@ pub fn content() -> Content {
                 .armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(0)),
         )
         // Plain blocks.
-        .block(CustomBlock::new("andesite_casing", "Andesite Casing", tex!("andesite_casing")).material(BlockMaterial::Wood))
+        .block(CustomBlock::new("andesite_casing", "Andesite Casing", tex!("andesite_casing")).material(WOODEN))
+        .block(CustomBlock::new("brass_casing", "Brass Casing", tex!("brass_casing")).material(WOODEN))
         .block(
             CustomBlock::new("andesite_alloy_block", "Block of Andesite Alloy", tex!("andesite_alloy_block"))
                 .material(BlockMaterial::Stone)
@@ -204,6 +228,10 @@ pub fn content() -> Content {
     c = c.item(CustomItem::new("experience_nugget", "Nugget of Experience", tex!("experience_nugget")));
     // The blaze cake is a burner's fuel (it superheats).
     c = c.item(CustomItem::new("blaze_cake", "Blaze Cake", tex!("blaze_cake")));
+    // Sand paper polishes (8 uses, `SandPaperItem`).
+    c = c
+        .item(CustomItem::new("sand_paper", "Sand Paper", tex!("sand_paper")).max_stack(1))
+        .item(CustomItem::new("red_sand_paper", "Red Sand Paper", tex!("red_sand_paper")).max_stack(1));
     for &(id, name, material, needs, hardness) in PLAIN_BLOCKS {
         let mut b = CustomBlock::new(id, name, texture(id)).material(material).hardness(hardness);
         if let Some(level) = needs {
@@ -216,6 +244,20 @@ pub fn content() -> Content {
     }
     // The basin and the blaze burner: blocks the processing machines work with.
     c = c
+        .block(CustomBlock::new("andesite_funnel", "Andesite Funnel", tex!("andesite_funnel_side")).front(tex!("andesite_funnel_front")).material(WOODEN).hardness(1.0).turns(BlockTurn::Facing))
+        .block(CustomBlock::new("brass_funnel", "Brass Funnel", tex!("brass_funnel_side")).front(tex!("brass_funnel_front")).material(BlockMaterial::Metal).hardness(1.0).turns(BlockTurn::Facing))
+        .block(
+            CustomBlock::new("item_vault", "Item Vault", tex!("item_vault_side"))
+                .top(tex!("item_vault_top"))
+                .bottom(tex!("item_vault_top"))
+                .front(tex!("item_vault_end"))
+                .material(BlockMaterial::Metal)
+                .hardness(5.0)
+                .needs(ToolLevel::Wood)
+                .turns(BlockTurn::Horizontal),
+        )
+        .block(CustomBlock::new("chute", "Chute", tex!("chute_side")).top(tex!("chute_top")).bottom(tex!("chute_top")).material(BlockMaterial::Metal).hardness(2.5))
+        .block(CustomBlock::new("depot", "Depot", tex!("depot_side")).top(tex!("depot_top")).bottom(tex!("andesite_casing")).material(BlockMaterial::Stone).hardness(1.5))
         .block(CustomBlock::new("basin", "Basin", tex!("basin_side")).top(tex!("basin_top")).bottom(tex!("basin_side")).material(BlockMaterial::Stone).hardness(1.5))
         .block(
             CustomBlock::new("empty_blaze_burner", "Empty Blaze Burner", tex!("blaze_burner_empty"))
@@ -242,6 +284,10 @@ pub fn content() -> Content {
         let mut b = CustomBlock::new(d.name, d.display, f.side).top(f.top).bottom(f.bottom).material(material(d.kind)).turns(blocks::turn(d.style));
         if let Some(front) = f.front {
             b = b.front(front);
+        }
+        if matches!(d.kind, Kind::Belt | Kind::BeltPulley) {
+            // A belt comes from (and gives back) the belt item, laid between two shafts.
+            b = b.hardness(0.8).drops(crate::belt::CONNECTOR, 1, 1);
         }
         c = c.block(b);
     }

@@ -1,6 +1,6 @@
 //! The fighting skills, Taming and Acrobatics.
 //!
-//! Plugins cannot change how much damage a hit does (API 0.16), only stop it, so `settle`
+//! Plugins cannot change how much damage a hit does (API 0.17), only stop it, so `settle`
 //! gets there another way: a hit that should do more goes through, and the rest follows a
 //! tick later, which the game counts as the same blow; a hit that should do less is stopped
 //! and a smaller one done instead.
@@ -325,10 +325,15 @@ impl Skills {
         }
         let Some(slot) = crate::util::hand_slot(&v, &item) else { return };
         if server::set_slot(v.id, slot, None).is_ok() {
-            if server::drop_item(&item, v.location.offset(0.0, 0.5, 0.0)).is_err() {
+            let Ok(dropped) = server::drop_item(&item, v.location.offset(0.0, 0.5, 0.0)) else {
                 let _ = server::set_slot(v.id, slot, Some(&item));
                 return;
-            }
+            };
+            // Out of their feet's reach: it would be back in their hand in half a second.
+            let _ = server::merge_entity_data(dropped, "{PickupDelay:40s}");
+            let (dx, dz) = (t.at.x - p.location.x, t.at.z - p.location.z);
+            let d = (dx * dx + dz * dz).sqrt().max(0.01);
+            server::set_velocity(dropped, Vec3::new(dx / d * 0.25, 0.3, dz / d * 0.25));
             v.send_message("§cYou have been disarmed!");
             self.note(p, "§aYou disarm your foe.");
         }

@@ -225,6 +225,13 @@ fn delete(k: &Key) {
     );
 }
 
+pub(crate) fn save_thing(k: &Key, kind: &str, data: String) {
+    save(k, kind, data);
+}
+pub(crate) fn delete_thing(k: &Key) {
+    delete(k);
+}
+
 pub fn save_basin(k: &Key, b: &Basin) {
     save(k, "basin", b.encode());
 }
@@ -242,6 +249,32 @@ pub fn load(c: &mut Create) -> Result<(), String> {
         match r[4].as_str() {
             Some("basin") => {
                 c.basins.insert(k, Basin::decode(data));
+            }
+            Some("deployer") => {
+                c.deployers.insert(k, crate::deployer::load_deployer(data));
+            }
+            Some("ejector") => {
+                c.ejectors.insert((k.0.wrapping_sub(100), k.1), crate::ejector::load_ejector(data));
+            }
+            Some("funnel") => {
+                c.funnels.insert(k, crate::funnel::load_funnel(data));
+            }
+            Some("chute") => {
+                c.chutes.insert(k, crate::chute::load_chute(data));
+            }
+            Some("belt") => {
+                if let Some(b) = crate::belt::load_belt(data) {
+                    crate::belt::insert(c, k, b);
+                }
+            }
+            Some("arm") => crate::arm::load(c, k, data),
+            Some("vault") => {
+                if let Some(v) = crate::vault::load_vault(data) {
+                    crate::vault::insert(c, k, v);
+                }
+            }
+            Some("depot") => {
+                c.depots.insert(k, crate::deployer::load_depot(data));
             }
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
@@ -439,6 +472,11 @@ pub fn catch_blaze(player: &Player, entity: &Entity, held: &str) -> bool {
     give(player, BURNER, 1);
     server::play_sound("minecraft:entity.blaze.hurt", entity.location, 1.0, 1.0, None);
     true
+}
+
+/// A burner's fuel changed: keep it, and show its heat.
+pub fn burner_changed(c: &mut Create, k: Key) {
+    show_burner(c, k);
 }
 
 /// Puts the block that shows a burner's heat in place.

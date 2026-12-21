@@ -237,7 +237,8 @@ ITEMS = {"andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_
          "propeller", "wrench", "goggles", "crushed_raw_iron", "crushed_raw_gold", "crushed_raw_copper",
          "crushed_raw_zinc", "raw_zinc", "zinc_ingot", "zinc_nugget", "copper_nugget", "brass_ingot",
          "brass_nugget", "brass_sheet", "experience_nugget", "cinder_flour", "powdered_obsidian", "whisk",
-         "blaze_cake_base", "blaze_cake"}
+         "blaze_cake_base", "blaze_cake", "brass_hand", "electron_tube", "rose_quartz",
+         "polished_rose_quartz", "sand_paper", "red_sand_paper"}
 # Blocks are drawn solid (Flint's plugin blocks are full, opaque cubes for now), so the
 # bare shafts and cogs stand in front of a dark backing.
 BACKING = [(52, 54, 56), (58, 60, 62), (48, 50, 52)]
@@ -475,6 +476,154 @@ def main():
         rect(side, 0, 0, 16, 2, IRON_DARK)
         rect(side, 0, 14, 16, 16, IRON_DARK)
         save(f"blaze_burner_{state}", side)
+
+    # Deployer: casing with a brass hand on its front and a shaft through its sides.
+    hand_front = casing()
+    rect(hand_front, 5, 4, 11, 12, BRASS[0])
+    for x in (5, 7, 9):
+        rect(hand_front, x, 2, x + 2, 5, BRASS[2])
+    rect(hand_front, 5, 11, 11, 12, BRASS_DARK)
+    save("deployer_front", hand_front)
+    save("deployer_side", shaft_end())
+    dback = casing()
+    rect(dback, 4, 4, 12, 12, (60, 62, 60))
+    disc(dback, 8, 8, 2, (200, 60, 60))
+    save("deployer_back", dback)
+    # Depot: an andesite plate on a casing.
+    depot_top = new(ANDESITE)
+    frame(depot_top, (96, 98, 96), (150, 152, 148), 1)
+    rect(depot_top, 3, 3, 13, 13, (100, 102, 100))
+    save("depot_top", depot_top)
+    depot_side = casing()
+    rect(depot_side, 0, 0, 16, 4, ANDESITE[2])
+    save("depot_side", depot_side)
+    # Brass hand, electron tube, rose quartz, sandpaper.
+    bh = new()
+    rect(bh, 5, 6, 11, 13, BRASS[0])
+    for x in (5, 7, 9):
+        rect(bh, x, 2, x + 2, 6, BRASS[1])
+    rect(bh, 11, 7, 13, 10, BRASS[2])
+    rect(bh, 6, 13, 10, 15, (110, 112, 110))
+    save("brass_hand", bh)
+    tube = new()
+    disc(tube, 8, 6, 3.5, (240, 120, 140), (180, 70, 90))
+    rect(tube, 6, 9, 10, 14, IRON[0])
+    rect(tube, 6, 13, 10, 14, IRON_DARK)
+    save("electron_tube", tube)
+    ROSE = [(220, 90, 110), (240, 120, 140), (190, 60, 80)]
+    rq = new()
+    for y in range(3, 14):
+        for x in range(3, 14):
+            if abs(x - 8) + abs(y - 8) <= 5:
+                rq.putpixel((x, y), rng.choice(ROSE))
+    save("rose_quartz", rq)
+    prq = new()
+    for y in range(3, 14):
+        for x in range(3, 14):
+            if abs(x - 8) + abs(y - 8) <= 5:
+                prq.putpixel((x, y), ROSE[1] if (x + y) % 3 else (255, 190, 200))
+    save("polished_rose_quartz", prq)
+    # Chute: an iron pipe, open at both ends.
+    chute_side = new(IRON)
+    for y in (0, 1, 14, 15):
+        rect(chute_side, 0, y, 16, y + 1, IRON_DARK)
+    rect(chute_side, 3, 2, 4, 14, IRON[2])
+    save("chute_side", chute_side)
+    chute_top = new(IRON)
+    frame(chute_top, IRON_DARK, IRON[1], 2)
+    rect(chute_top, 3, 3, 13, 13, (40, 40, 42))
+    save("chute_top", chute_top)
+    # Funnels: a casing ring around a dark mouth with flaps.
+    for name, pal, dark in [("andesite_funnel", ANDESITE, CASING_EDGE), ("brass_funnel", BRASS, BRASS_DARK)]:
+        front = new(pal)
+        frame(front, dark, pal[1], 2)
+        rect(front, 3, 3, 13, 13, (30, 30, 32))
+        for y in range(4, 12, 3):
+            rect(front, 4, y, 12, y + 1, (70, 50, 36))
+        save(name + "_front", front)
+        side = new(pal)
+        rect(side, 0, 0, 16, 3, dark)
+        rect(side, 0, 13, 16, 16, dark)
+        save(name + "_side", side)
+    # Weighted ejector: a depot plate on a spring, an arrow on its front.
+    ej_top = new(ANDESITE)
+    frame(ej_top, CASING_EDGE, CASING_EDGE_LIGHT, 1)
+    rect(ej_top, 3, 3, 13, 13, BRASS[0])
+    rect(ej_top, 4, 4, 12, 12, BRASS[2])
+    save("ejector_top", ej_top)
+    ej_front = casing()
+    for i in range(5):
+        rect(ej_front, 8 - i, 4 + i, 8 + i, 5 + i, BRASS[1])
+    rect(ej_front, 7, 9, 9, 13, BRASS[1])
+    save("ejector_front", ej_front)
+    for name, pal in [("sand_paper", [(220, 206, 160), (232, 220, 176), (204, 190, 144)]), ("red_sand_paper", [(200, 110, 60), (216, 126, 72), (184, 96, 50)])]:
+        paper = new()
+        noise(paper, pal, (3, 2, 13, 14))
+        rect(paper, 3, 2, 13, 3, (240, 240, 236))
+        save(name, paper)
+    # Mechanical belt: dark rubber with treads across it, and a pulley's hub on its sides.
+    RUBBER = [(46, 46, 50), (54, 54, 58), (40, 40, 44)]
+    belt_top = new(RUBBER)
+    for y in range(1, 16, 4):
+        rect(belt_top, 1, y, 15, y + 1, (70, 70, 76))
+    rect(belt_top, 0, 0, 1, 16, (30, 30, 32))
+    rect(belt_top, 15, 0, 16, 16, (30, 30, 32))
+    save("belt_top", belt_top)
+    belt_side = new(ANDESITE)
+    rect(belt_side, 0, 3, 16, 13, RUBBER[1])
+    rect(belt_side, 0, 3, 16, 4, (30, 30, 32))
+    rect(belt_side, 0, 12, 16, 13, (30, 30, 32))
+    save("belt_side", belt_side)
+    pulley = new(ANDESITE)
+    rect(pulley, 0, 3, 16, 13, RUBBER[1])
+    disc(pulley, 8, 8, 4, SHAFT, SHAFT_LIGHT)
+    disc(pulley, 8, 8, 1, HOLE)
+    save("belt_pulley_side", pulley)
+    connector = new()
+    disc(connector, 8, 8, 6, RUBBER[1], (30, 30, 32))
+    disc(connector, 8, 8, 3, (30, 30, 32))
+    disc(connector, 8, 8, 2, (0, 0, 0, 0))
+    save("belt_connector", connector)
+    # Item vault: a blue-grey iron box with riveted bands, and a hatch on its ends.
+    VAULT = [(78, 90, 112), (88, 100, 122), (70, 82, 102)]
+    for name in ("item_vault_side", "item_vault_top", "item_vault_end"):
+        img = new(VAULT)
+        frame(img, (50, 58, 72), (110, 120, 140), 2)
+        if name == "item_vault_side":
+            rect(img, 0, 7, 16, 9, (50, 58, 72))
+        if name == "item_vault_top":
+            rect(img, 7, 0, 9, 16, (50, 58, 72))
+        if name == "item_vault_end":
+            disc(img, 8, 8, 4, GOLD[2], GOLD_DARK)
+            disc(img, 8, 8, 1, HOLE)
+        for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
+            img.putpixel((x, y), (150, 160, 176))
+        save(name, img)
+    # Brass casing: the andesite casing's frame on a dark wooden face, in brass.
+    brass_casing = new(WOOD)
+    frame(brass_casing, BRASS_DARK, BRASS[1], 2)
+    save("brass_casing", brass_casing)
+    # Mechanical arm: a brass casing base with a turntable on top and the arm's joint.
+    arm_side = new(WOOD)
+    frame(arm_side, BRASS_DARK, BRASS[1], 2)
+    rect(arm_side, 0, 0, 16, 5, BRASS[2])
+    rect(arm_side, 0, 4, 16, 5, BRASS_DARK)
+    rect(arm_side, 6, 0, 10, 4, BRASS[0])
+    save("arm_side", arm_side)
+    arm_top = new(WOOD)
+    frame(arm_top, BRASS_DARK, BRASS[1], 2)
+    disc(arm_top, 8, 8, 5, BRASS[0], BRASS_DARK)
+    rect(arm_top, 6, 2, 10, 14, BRASS[2])
+    disc(arm_top, 8, 8, 2, SHAFT, SHAFT_LIGHT)
+    save("arm_top", arm_top)
+    # Precision mechanism: a gold plate with cogs and a brass ring.
+    pm = new()
+    disc(pm, 8, 8, 7, GOLD[2], GOLD_DARK)
+    disc(pm, 5, 6, 3, BRASS[0], BRASS_DARK)
+    disc(pm, 10, 10, 3, IRON[0], IRON_DARK)
+    disc(pm, 5, 6, 1, HOLE)
+    disc(pm, 10, 10, 1, HOLE)
+    save("precision_mechanism", pm)
 
 
 if __name__ == "__main__":

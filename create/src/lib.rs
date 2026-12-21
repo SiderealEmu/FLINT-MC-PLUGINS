@@ -12,6 +12,14 @@ pub mod content;
 pub mod machines;
 pub mod plugin;
 mod processing;
+mod deployer;
+mod inv;
+mod belt;
+mod chute;
+mod funnel;
+mod vault;
+mod arm;
+mod ejector;
 pub mod state;
 pub mod world;
 
