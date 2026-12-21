@@ -19,6 +19,7 @@ mod chute;
 mod funnel;
 mod vault;
 mod arm;
+mod tunnel;
 mod ejector;
 pub mod state;
 pub mod world;

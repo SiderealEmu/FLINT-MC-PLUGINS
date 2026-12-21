@@ -624,6 +624,16 @@ def main():
     tunnel_top = casing()
     rect(tunnel_top, 6, 2, 10, 14, ANDESITE[3])
     save("andesite_tunnel_top", tunnel_top)
+    # Brass tunnel: the same arch in brass casing.
+    btunnel_side = new(WOOD)
+    frame(btunnel_side, BRASS_DARK, BRASS[1], 2)
+    rect(btunnel_side, 3, 6, 13, 16, HOLE)
+    rect(btunnel_side, 3, 6, 13, 7, BRASS_DARK)
+    save("brass_tunnel_side", btunnel_side)
+    btunnel_top = new(WOOD)
+    frame(btunnel_top, BRASS_DARK, BRASS[1], 2)
+    rect(btunnel_top, 6, 2, 10, 14, BRASS[0])
+    save("brass_tunnel_top", btunnel_top)
     # Precision mechanism: a gold plate with cogs and a brass ring.
     pm = new()
     disc(pm, 8, 8, 7, GOLD[2], GOLD_DARK)

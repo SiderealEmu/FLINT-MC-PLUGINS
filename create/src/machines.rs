@@ -134,6 +134,7 @@ pub fn tick(c: &mut Create) {
     crate::funnel::tick(c);
     crate::ejector::tick_flights(c);
     crate::arm::tick_all(c);
+    crate::tunnel::tick(c);
     crate::arm::belt_locks(c);
     crate::belt::tick(c);
 }

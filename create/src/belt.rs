@@ -676,72 +676,125 @@ fn holds(c: &Create, dim: u8, seg: Pos, item: &str) -> bool {
 
 pub const ANDESITE_TUNNEL: &str = "create:andesite_tunnel";
 
-/// Whether something beside a tunnel's segment takes items handed sideways
-/// (`BeltTunnelBlock.hasValidOutput`, `DirectBeltInputBehaviour`); puts one in unless
-/// `simulate`.
+/// What beside a belt takes items handed to it from `d`'s way (`DirectBeltInputBehaviour`,
+/// `canInsertFromSide`): None when nothing there does, else what does not fit.
+pub fn direct_insert(c: &mut Create, out: &Key, d: Dir, id: &str, count: u32, simulate: bool) -> Option<u32> {
+    if let Some(ck) = c.belt_of.get(out).copied() {
+        let b = c.belts.get(&ck)?;
+        let rpm = c.speed_at(&ck);
+        if !b.carries() || rpm == 0.0 || movement_facing(rpm, b.facing) == d.opposite() {
+            return None;
+        }
+        return Some(insert_at(c, out, Some(d), id, count, simulate));
+    }
+    if let Some(f) = c.funnels.get(out) {
+        if crate::funnel::facing_of(out) != d.opposite() || f.extracting {
+            return None;
+        }
+        if !crate::funnel::passes(f, id) || world::powered(out) {
+            return Some(count);
+        }
+        let behind: Key = (out.0, out.1.offset(d));
+        return Some(inv::insert(c, &behind, id, count, simulate));
+    }
+    if c.depots.contains_key(out) || c.chutes.contains_key(out) || c.basins.contains_key(out) {
+        return Some(inv::insert(c, out, id, count, simulate));
+    }
+    None
+}
+
 fn side_output(c: &mut Create, out: &Key, d: Dir, id: &str, simulate: bool) -> bool {
     if let Some(b) = c.belt_of.get(out).and_then(|ck| c.belts.get(ck)) {
         if b.facing.axis() != d.axis() {
             return false;
         }
-        return insert_at(c, out, Some(d), id, 1, simulate) == 0;
     }
-    if let Some(f) = c.funnels.get(out) {
-        if crate::funnel::facing_of(out) != d.opposite() || f.extracting || !crate::funnel::passes(f, id) || world::powered(out) {
-            return false;
-        }
-        let behind: Key = (out.0, out.1.offset(d));
-        return inv::insert(c, &behind, id, 1, simulate) == 0;
-    }
-    if c.depots.contains_key(out) || c.chutes.contains_key(out) || c.basins.contains_key(out) {
-        return inv::insert(c, out, id, 1, simulate) == 0;
-    }
-    false
+    direct_insert(c, out, d, id, 1, simulate) == Some(0)
 }
 
 /// `flapTunnelsAndCheckIfStuck` for andesite tunnels: a stack coming under a tunnel that
 /// has outputs on its sides leaves one item for each side. True when an output on a side
 /// is full and the stack must wait.
-fn tunnel_split(c: &mut Create, ck: Key, i: usize, pos: f32, next: f32, positive: bool, mf: Dir) -> bool {
+enum TunnelHit {
+    Pass,
+    /// It waits at the end of its segment.
+    Stuck,
+    /// A brass tunnel took it to hand out.
+    Taken,
+}
+
+fn tunnel_enter(c: &mut Create, ck: Key, i: usize, pos: f32, next: f32, positive: bool, mf: Dir) -> TunnelHit {
     let cur = pos as i32;
     let mut up = next as i32;
     if !positive && next == 0.0 {
         up = -1;
     }
     if cur == up || up < 0 || up >= c.belts[&ck].len() {
-        return false;
+        return TunnelHit::Pass;
     }
     let dim = ck.0;
     let seg = c.belts[&ck].segs[up as usize];
     let tk = (dim, seg.add(0, 1, 0));
-    if world::id(&server::get_block(state::block_pos(&tk))) != ANDESITE_TUNNEL {
-        return false;
-    }
     let id = c.belts[&ck].items[i].id.clone();
+    if c.tunnels.contains_key(&tk) {
+        let count = c.belts[&ck].items[i].count;
+        return match crate::tunnel::accept(c, &tk, mf.opposite(), &id, count) {
+            Some(true) => TunnelHit::Taken,
+            Some(false) => TunnelHit::Stuck,
+            None => TunnelHit::Pass,
+        };
+    }
+    if world::id(&server::get_block(state::block_pos(&tk))) != ANDESITE_TUNNEL {
+        return TunnelHit::Pass;
+    }
     for d in [mf.cw(), mf.ccw()] {
         if c.belts[&ck].items[i].count <= 1 {
             break;
         }
         // Another tunnel beside it closes that side.
-        if world::id(&server::get_block(state::block_pos(&(dim, tk.1.offset(d))))) == ANDESITE_TUNNEL {
+        if is_tunnel(c, &(dim, tk.1.offset(d))) {
             continue;
         }
         let out = (dim, seg.offset(d));
         if !side_output(c, &out, d, &id, true) {
             // A side that takes items but is full holds the stack back.
             if has_side_output(c, &out, d) {
-                return true;
+                return TunnelHit::Stuck;
             }
             continue;
         }
         side_output(c, &out, d, &id, false);
         c.belts.get_mut(&ck).unwrap().items[i].count -= 1;
     }
-    false
+    TunnelHit::Pass
+}
+
+/// Whether a tunnel of either kind stands there.
+pub fn is_tunnel(c: &Create, k: &Key) -> bool {
+    c.tunnels.contains_key(k) || world::id(&server::get_block(state::block_pos(k))) == ANDESITE_TUNNEL
+}
+
+/// For a block standing on a flat belt: the segment under it, the way the belt carries
+/// items, and its speed.
+pub fn under(c: &Create, k: &Key) -> Option<(Key, Dir, f32)> {
+    let seg = (k.0, k.1.add(0, -1, 0));
+    let ck = c.belt_of.get(&seg)?;
+    let b = c.belts.get(ck)?;
+    if b.slope != Slope::Horizontal {
+        return None;
+    }
+    let rpm = c.speed_at(ck);
+    Some((seg, movement_facing(rpm, b.facing), rpm))
+}
+
+/// The axis of the belt under a block.
+pub fn axis_under(c: &Create, k: &Key) -> Option<Axis> {
+    let seg = (k.0, k.1.add(0, -1, 0));
+    c.belt_of.get(&seg).and_then(|ck| c.belts.get(ck)).map(|b| b.facing.axis())
 }
 
 /// Whether there is an output on that side at all, full or not.
-fn has_side_output(c: &Create, out: &Key, d: Dir) -> bool {
+pub fn has_side_output(c: &Create, out: &Key, d: Dir) -> bool {
     if let Some(b) = c.belt_of.get(out).and_then(|ck| c.belts.get(ck)) {
         return b.facing.axis() == d.axis();
     }
@@ -914,12 +967,24 @@ fn move_items(c: &mut Create, ck: Key, rpm: f32) -> bool {
         let next = pos + limited;
 
         // Tunnels split stacks as they come in (`BeltTunnelInteractionHandler`).
-        if horizontal && !no_movement && tunnel_split(c, ck, i, pos, next, positive, mf) {
-            let b = c.belts.get_mut(&ck).unwrap();
-            b.items[i].pos = pos.floor() + if positive { 0.99 } else { 0.01 };
-            changed = true;
-            i += 1;
-            continue;
+        if horizontal && !no_movement {
+            match tunnel_enter(c, ck, i, pos, next, positive, mf) {
+                TunnelHit::Pass => {}
+                TunnelHit::Stuck => {
+                    let b = c.belts.get_mut(&ck).unwrap();
+                    b.items[i].pos = pos.floor() + if positive { 0.99 } else { 0.01 };
+                    changed = true;
+                    i += 1;
+                    continue;
+                }
+                TunnelHit::Taken => {
+                    let b = c.belts.get_mut(&ck).unwrap();
+                    let it = b.items.remove(i);
+                    hide(it.shown);
+                    changed = true;
+                    continue;
+                }
+            }
         }
 
         // Funnels on the belt take it as it passes (`BeltFunnelInteractionHandler`).

@@ -458,6 +458,22 @@ def main():
             break
     expect("lapis_lazuli x1" in t and "lapis_lazuli x2" in t2, f"the tunnel hands one lapis to the depot beside it, the rest ride on ({t} / {t2})")
 
+    # 25d. A brass tunnel with depots on both sides splits a stack three ways (Split mode).
+    op.run(f"setblock 14 {fy + 1} {z} air")
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 12 {fy} {z - 1} create:depot")
+    op.run(f"setblock 12 {fy} {z + 1} create:depot")
+    op.run(f"setblock 12 {fy + 1} {z} create:brass_tunnel", 0.6)
+    op.run(f"summon item 16.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:coal\",count:6}}}}", 0.3)
+    t = ""
+    for _ in range(12):
+        op.pump(1.5)
+        t = " / ".join(info(op, 12, fy, z + dz) for dz in (-1, 1)) + " / " + info(op, 9, fy, z)
+        if t.count("coal x2") == 3:
+            break
+    expect(t.count("coal x2") == 3, f"the brass tunnel splits the coal evenly over both sides and on ({t} / {info(op, 12, fy + 1, z)})")
+
     # 25. Two item vault blocks in a row join into one vault, which a chute fills.
     z = 2
     op.run(f"setblock 24 {fy} {z} create:item_vault[facing=east]")
