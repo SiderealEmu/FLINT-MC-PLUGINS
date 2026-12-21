@@ -1,0 +1,384 @@
+//! The minimap: the land around a player drawn into a small picture, on the screen of Java
+//! players (with the server's resource pack) and on a map in the hand for everyone else.
+
+use crate::colors::{self, Rgb};
+use crate::scan::{self, Chunk, Column, Cut};
+use crate::tile::{SIDE, Tile};
+use flint_plugin::ScreenCorner;
+use std::collections::HashMap;
+
+/// See-through, the dark of what was not made or drawn yet, and black.
+const NOTHING: u32 = 0xff14_161a;
+const FRAME: u32 = 0xff0c_0d10;
+const EDGE: u32 = 0xffc9_ccd1;
+const WHITE: u32 = 0xffff_ffff;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Size {
+    Small,
+    Medium,
+    Large,
+}
+
+pub const SIZES: [(&str, Size); 3] = [("small", Size::Small), ("medium", Size::Medium), ("large", Size::Large)];
+pub const CORNERS: [(&str, ScreenCorner); 3] = [("top-right", ScreenCorner::TopRight), ("top-left", ScreenCorner::TopLeft), ("top", ScreenCorner::Top)];
+/// Blocks to a pixel.
+pub const ZOOMS: [(&str, i32); 3] = [("near", 1), ("far", 2), ("very far", 4)];
+
+impl Size {
+    pub fn named(n: &str) -> Option<Size> {
+        SIZES.iter().find(|s| s.0 == n).map(|s| s.1)
+    }
+    /// Pixels of the land shown, each way.
+    pub fn pixels(self) -> i32 {
+        match self {
+            Size::Small => 52,
+            Size::Medium => 68,
+            Size::Large => 84,
+        }
+    }
+}
+
+pub fn corner_named(n: &str) -> Option<ScreenCorner> {
+    CORNERS.iter().find(|c| c.0 == n).map(|c| c.1)
+}
+
+/// The letters of the compass, 5 by 5 pixels.
+const COMPASS: [(char, [u8; 5]); 4] = [
+    ('N', [0b10001, 0b11001, 0b10101, 0b10011, 0b10001]), ('E', [0b11110, 0b10000, 0b11100, 0b10000, 0b11110]),
+    ('S', [0b01111, 0b10000, 0b01110, 0b00001, 0b11110]), ('W', [0b10001, 0b10001, 0b10101, 0b11011, 0b10001]),
+];
+
+/// Letters of 3 by 5 pixels, a row to three bits, top row first.
+const FONT: [(char, [u8; 5]); 14] = [
+    ('0', [7, 5, 5, 5, 7]), ('1', [2, 6, 2, 2, 7]), ('2', [7, 1, 7, 4, 7]), ('3', [7, 1, 7, 1, 7]), ('4', [5, 5, 7, 1, 1]), ('5', [7, 4, 7, 1, 7]),
+    ('6', [7, 4, 7, 5, 7]), ('7', [7, 1, 1, 1, 1]), ('8', [7, 5, 7, 5, 7]), ('9', [7, 5, 7, 1, 7]), ('-', [0, 0, 7, 0, 0]), (' ', [0; 5]),
+    (',', [0, 0, 0, 2, 4]), ('.', [0, 0, 0, 0, 2]),
+];
+
+/// Small signs of markers, 7 by 7, a row to seven bits.
+fn sign(icon: &str) -> [u8; 7] {
+    match icon {
+        "house" => [0b0001000, 0b0011100, 0b0111110, 0b1111111, 0b0111110, 0b0110110, 0b0110110],
+        "star" => [0b0001000, 0b0001000, 0b1111111, 0b0111110, 0b0011100, 0b0110110, 0b0100010],
+        "flag" => [0b0110000, 0b0111100, 0b0111111, 0b0111100, 0b0110000, 0b0100000, 0b0100000],
+        "skull" => [0b0111110, 0b1111111, 0b1001001, 0b1111111, 0b0110110, 0b0111110, 0b0101010],
+        "portal" => [0b0111110, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b1100011, 0b0111110],
+        "waystone" => [0b0011100, 0b0011100, 0b0011100, 0b0011100, 0b0011100, 0b0111110, 0b1111111],
+        "shop" => [0b1111111, 0b1010101, 0b1111111, 0b0111110, 0b0100010, 0b0100010, 0b0111110],
+        "sword" => [0b0000011, 0b0000111, 0b0001110, 0b1011100, 0b0111000, 0b0110000, 0b1101000],
+        "tower" => [0b1010101, 0b1111111, 0b0111110, 0b0110110, 0b0111110, 0b0110110, 0b1110111],
+        "mine" => [0b0011110, 0b0000111, 0b0001101, 0b0011001, 0b0110001, 0b1100000, 0b1000000],
+        "dot" => [0, 0b0011100, 0b0111110, 0b0111110, 0b0111110, 0b0011100, 0],
+        _ => [0b0011100, 0b0111110, 0b0110110, 0b0111110, 0b0011100, 0b0011100, 0b0001000],
+    }
+}
+
+/// Something on the map besides the land.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark {
+    /// Blocks from the middle of the map.
+    pub dx: i32,
+    pub dz: i32,
+    pub color: Rgb,
+    /// A sign (see `markers::ICONS`), or a player's dot.
+    pub icon: Option<String>,
+    /// Out of the picture it stays at its edge, to show the way.
+    pub stays: bool,
+}
+
+/// A picture being drawn.
+pub struct Picture {
+    pub width: i32,
+    pub height: i32,
+    pub pixels: Vec<u32>,
+}
+
+impl Picture {
+    pub fn new(width: i32, height: i32, fill: u32) -> Picture {
+        Picture { width, height, pixels: vec![fill; (width * height) as usize] }
+    }
+
+    pub fn set(&mut self, x: i32, y: i32, c: u32) {
+        if (0..self.width).contains(&x) && (0..self.height).contains(&y) {
+            self.pixels[(y * self.width + x) as usize] = c;
+        }
+    }
+
+    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) {
+        (y..y + h).for_each(|y| (x..x + w).for_each(|x| self.set(x, y, c)));
+    }
+
+    /// Letters with their left top at a place.
+    fn text(&mut self, x: i32, y: i32, text: &str, c: u32) {
+        for (n, ch) in text.chars().enumerate() {
+            let Some((_, rows)) = FONT.iter().find(|f| f.0 == ch) else { continue };
+            for (r, bits) in rows.iter().enumerate() {
+                (0..3).filter(|b| bits >> (2 - b) & 1 == 1).for_each(|b| self.set(x + n as i32 * 4 + b, y + r as i32, c));
+            }
+        }
+    }
+
+    /// A letter of the compass around its middle, with a dark edge, readable over any land.
+    fn letter(&mut self, x: i32, y: i32, ch: char) {
+        let Some((_, rows)) = COMPASS.iter().find(|c| c.0 == ch) else { return };
+        for ((dx, dy), c) in [((-1, 0), FRAME), ((1, 0), FRAME), ((0, -1), FRAME), ((0, 1), FRAME), ((0, 0), WHITE)] {
+            for (r, bits) in rows.iter().enumerate() {
+                (0..5).filter(|b| bits >> (4 - b) & 1 == 1).for_each(|b| self.set(x + dx - 2 + b, y + dy - 2 + r as i32, c));
+            }
+        }
+    }
+}
+
+fn argb(c: Rgb) -> u32 {
+    0xff00_0000 | colors::number(c)
+}
+
+/// The land of a minimap: a square of `n` by `n` pixels around a block.
+/// `at(x, z)` gives the colour of the pixel that covers a block.
+pub struct View {
+    pub x: i32,
+    pub z: i32,
+    /// Blocks to a pixel.
+    pub scale: i32,
+    /// Pixels each way.
+    pub n: i32,
+}
+
+impl View {
+    /// The block at the north west corner; pixels stand on whole multiples of the scale, so
+    /// the land does not flicker as one walks.
+    pub fn corner(&self) -> (i32, i32) {
+        let half = self.n / 2;
+        ((self.x.div_euclid(self.scale) - half) * self.scale, (self.z.div_euclid(self.scale) - half) * self.scale)
+    }
+}
+
+/// Draw a minimap: the land with a frame, marks, the player's arrow, the points of the
+/// compass and, under it, where they are. Two pixels wider than the land, nine higher.
+pub fn draw(v: &View, yaw: f32, y: i32, marks: &[Mark], mut land: impl FnMut(i32, i32) -> u32) -> Picture {
+    let side = v.n + 2;
+    let mut p = Picture::new(side, side + 7, 0);
+    p.rect(0, 0, side, side, FRAME);
+    let (x0, z0) = v.corner();
+    for pz in 0..v.n {
+        for px in 0..v.n {
+            p.set(px + 1, pz + 1, land(x0 + px * v.scale, z0 + pz * v.scale));
+        }
+    }
+    draw_marks(&mut p, v, 1, marks);
+    let mid = side / 2;
+    p.letter(mid, 4, 'N');
+    p.letter(mid, side - 5, 'S');
+    p.letter(4, mid, 'W');
+    p.letter(side - 5, mid, 'E');
+    arrow(&mut p, 1 + v.n / 2, 1 + v.n / 2, yaw);
+    // Corners cut, for a softer look.
+    for (x, y) in [(0, 0), (side - 1, 0), (0, side - 1), (side - 1, side - 1)] {
+        p.set(x, y, 0);
+    }
+    let text = format!("{} {} {}", v.x, y, v.z);
+    let w = text.len() as i32 * 4 - 1;
+    let left = (side - w) / 2;
+    p.rect(left - 2, side, w + 4, 7, FRAME);
+    p.text(left, side + 1, &text, EDGE);
+    p
+}
+
+pub fn draw_marks(p: &mut Picture, v: &View, frame: i32, marks: &[Mark]) {
+    let half = v.n / 2;
+    for m in marks {
+        let (mut x, mut z) = (m.dx.div_euclid(v.scale), m.dz.div_euclid(v.scale));
+        let (lo, hi) = (3 - half, v.n - half - 4);
+        if !(lo..=hi).contains(&x) || !(lo..=hi).contains(&z) {
+            if !m.stays {
+                continue;
+            }
+            // Along the line to it, to the edge.
+            let far = (x.abs().max(z.abs())).max(1);
+            (x, z) = ((x * hi / far).clamp(lo, hi), (z * hi / far).clamp(lo, hi));
+        }
+        let (cx, cy) = (x + half + frame, z + half + frame);
+        let c = argb(m.color);
+        match &m.icon {
+            Some(icon) => {
+                let rows = sign(icon);
+                let on = |x: i32, y: i32| (0..7).contains(&x) && (0..7).contains(&y) && rows[y as usize] >> (6 - x) & 1 == 1;
+                for y in -1..8 {
+                    for x in -1..8 {
+                        if on(x, y) {
+                            p.set(cx - 3 + x, cy - 3 + y, c);
+                        } else if on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1) {
+                            p.set(cx - 3 + x, cy - 3 + y, FRAME);
+                        }
+                    }
+                }
+            }
+            None => {
+                p.rect(cx - 2, cy - 1, 5, 3, FRAME);
+                p.rect(cx - 1, cy - 2, 3, 5, FRAME);
+                p.rect(cx - 1, cy - 1, 3, 3, c);
+            }
+        }
+    }
+}
+
+/// The player: an arrow that points where they look, in one of 16 directions.
+pub fn arrow(p: &mut Picture, cx: i32, cy: i32, yaw: f32) {
+    let turn = heading(yaw) as f32 * std::f32::consts::TAU / 16.0;
+    // Yaw 0 looks south (down the picture), 90 west.
+    let (fx, fy) = (-turn.sin(), turn.cos());
+    let inside = |x: f32, y: f32, grow: f32| {
+        let (along, across) = (x * fx + y * fy, (x * -fy + y * fx).abs());
+        // A dart: wide at the back, with a notch.
+        along <= 4.2 + grow && along >= -3.4 - grow && across <= (4.2 + grow - along) * 0.45 + grow * 0.4 && !(along < -1.6 - grow && across < (-1.6 - along) * 0.9 - grow)
+    };
+    for y in -7..=7 {
+        for x in -7..=7 {
+            let (px, py) = (x as f32, y as f32);
+            if inside(px, py, 0.0) {
+                p.set(cx + x, cy + y, WHITE);
+            } else if inside(px, py, 1.0) {
+                p.set(cx + x, cy + y, 0xffb0_2030);
+            }
+        }
+    }
+}
+
+/// A direction as one of 16.
+pub fn heading(yaw: f32) -> i32 {
+    ((yaw.rem_euclid(360.0) / 22.5).round() as i32) & 15
+}
+
+/// The colours of a tile's columns in daylight, shaded by the shape of the land the way the
+/// game's own maps are: lighter where it rises to the south, darker where it falls. Few
+/// colours, so that there is little to send.
+pub fn colored(t: &Tile) -> Vec<u32> {
+    let mut known: HashMap<(u16, u8, u8), Rgb> = HashMap::new();
+    let mut out = Vec::with_capacity(t.cells.len());
+    for (i, c) in t.cells.iter().enumerate() {
+        let north = if i >= SIDE { t.cells[i - SIDE] } else { t.cells[i + SIDE] };
+        let rise = if i >= SIDE { c.height - north.height } else { north.height - c.height };
+        out.push(pixel(c, if north.block == 0 { 0 } else { rise }, &mut known, &t.blocks, &t.biomes));
+    }
+    out
+}
+
+fn pixel(c: &Column, rise: i16, known: &mut HashMap<(u16, u8, u8), Rgb>, blocks: &[String], biomes: &[String]) -> u32 {
+    if c.block == 0 {
+        return NOTHING;
+    }
+    // Water in steps of depth.
+    let depth = match c.depth {
+        0 => 0,
+        1..=2 => 1,
+        3..=5 => 4,
+        6..=9 => 7,
+        _ => 12,
+    };
+    let base = *known.entry((c.block, depth, c.biome)).or_insert_with(|| {
+        let c = scan::color(&blocks[c.block as usize], depth, colors::biome(biomes.get(c.biome as usize).map_or("", String::as_str)));
+        // Close colours become one.
+        c.map(|v| (v as u32 + 6).min(255) as u8 / 12 * 12)
+    });
+    let shade = match rise {
+        _ if depth > 0 => 100,
+        ..=-1 => 82,
+        0 => 95,
+        1.. => 108,
+    };
+    argb(colors::shade(base, shade))
+}
+
+/// The same for one chunk cut at a height, for caves.
+pub fn cave(chunk: &Chunk, feet: i32) -> Vec<u32> {
+    let cols = chunk.columns(Cut::At(feet));
+    let blocks: Vec<String> = std::iter::once(String::new())
+        .chain(chunk.data.palette.iter().zip(&chunk.data.map_colors).map(|(s, c)| format!("{}|{c:06x}", colors::base_name(s))))
+        .collect();
+    let biomes: Vec<String> = chunk.data.biomes.clone();
+    let mut known = HashMap::new();
+    (0..256)
+        .map(|i| {
+            let c = &cols[i];
+            let base = pixel(c, 0, &mut known, &blocks, &biomes);
+            // What lies deeper is darker.
+            let down = (feet - 1 - c.height as i32).max(0) as u32;
+            if c.block == 0 { base } else { argb(colors::shade(colors::rgb(base), 104 - (down / 3 * 12).min(60))) }
+        })
+        .collect()
+}
+
+/// Bring a picture down to so many colours: ever coarser steps until they fit.
+pub fn few_colors(p: &mut Picture, most: usize) {
+    for bits in 3..8 {
+        let mut seen: Vec<u32> = p.pixels.clone();
+        seen.sort_unstable();
+        seen.dedup();
+        if seen.len() <= most {
+            return;
+        }
+        let keep = (0xffu32 << bits & 0xff) * 0x01_0101;
+        let half = (1u32 << (bits - 1)) * 0x01_0101;
+        for c in p.pixels.iter_mut().filter(|c| **c >> 24 != 0 && **c != WHITE) {
+            *c = 0xff00_0000 | *c & keep | half;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn show(p: &Picture) -> String {
+        (0..p.height).map(|y| (0..p.width).map(|x| match p.pixels[(y * p.width + x) as usize] {
+            0 => ' ', WHITE => '#', FRAME => '.', EDGE => '+', 0xffb0_2030 => 'o', _ => ':',
+        }).collect::<String>() + "\n").collect()
+    }
+
+    #[test]
+    fn a_minimap_has_the_land_the_marks_and_the_player() {
+        let v = View { x: -100, z: 7, scale: 2, n: 52 };
+        assert_eq!(v.corner(), (-50 * 2 - 52, 3 * 2 - 52));
+        let marks = [
+            Mark { dx: 20, dz: -20, color: [1, 2, 3], icon: None, stays: false },
+            Mark { dx: 5000, dz: 0, color: [9, 9, 9], icon: Some("house".into()), stays: true },
+            Mark { dx: 5000, dz: 0, color: [8, 8, 8], icon: None, stays: false },
+        ];
+        let p = draw(&v, 0.0, 64, &marks, |x, z| if x < -100 { 0xff00_ff00 } else if z == 6 { 0xff00_00ff } else { 0xff00_8800 });
+        println!("{}", show(&p));
+        assert_eq!((p.width, p.height), (54, 61));
+        let at = |x: i32, y: i32| p.pixels[(y * p.width + x) as usize];
+        assert_eq!((at(0, 0), at(1, 1), at(40, 27)), (0, 0xff00_ff00, 0xff00_00ff));
+        assert_eq!(at(1 + 26 + 10, 1 + 26 - 10), argb([1, 2, 3]));
+        assert!(p.pixels.contains(&argb([9, 9, 9])) && !p.pixels.contains(&argb([8, 8, 8])), "waypoints stay at the edge, players do not");
+        assert_eq!(at(27, 30), WHITE, "the arrow points south");
+        // No higher and wider than the screen takes.
+        let big = draw(&View { n: Size::Large.pixels(), ..v }, 0.0, -64, &[], |_, _| NOTHING);
+        assert!(big.width <= 96 && big.height <= 96);
+    }
+
+    #[test]
+    fn arrows_differ_by_direction() {
+        let of = |yaw| {
+            let mut p = Picture::new(15, 15, 0);
+            arrow(&mut p, 7, 7, yaw);
+            p.pixels
+        };
+        let all: std::collections::HashSet<Vec<u32>> = (0..16).map(|i| of(i as f32 * 22.5)).collect();
+        assert_eq!(all.len(), 16);
+        assert_eq!(of(-90.0), of(270.0));
+        assert_eq!((heading(359.0), heading(-91.0)), (0, 12));
+    }
+
+    #[test]
+    fn colours_can_be_brought_down() {
+        let mut p = Picture::new(90, 90, 0);
+        p.pixels.iter_mut().enumerate().for_each(|(i, c)| *c = 0xff00_0000 | (i as u32 * 7919) & 0xff_ffff);
+        few_colors(&mut p, 128);
+        let mut c = p.pixels.clone();
+        c.sort_unstable();
+        c.dedup();
+        assert!(c.len() <= 128);
+    }
+}
