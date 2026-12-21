@@ -63,6 +63,105 @@ pub fn god(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     Ok(())
 }
 
+pub fn fly(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    let alone = matches!(a.first().map(String::as_str), Some("on" | "off"));
+    let (who, how) = if alone { (None, a.first()) } else { (a.first(), a.get(1)) };
+    for p in e.targets(ctx, who, "fly")? {
+        let f = p.flight();
+        let on = switch(how, f.allowed)?;
+        e.edit(&p.uuid, |u| u.fly = on)?;
+        p.set_flight(Flight { allowed: on, ..f });
+        let s = super::on_off(on);
+        told(e, ctx, &p, &format!("Flying: {s}"), &format!("has flying {s}"));
+    }
+    Ok(())
+}
+
+pub fn speed(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    let kind = match a.first().ok_or(Fail::Usage)?.to_lowercase().as_str() {
+        "fly" | "flying" | "f" => Some(true),
+        "walk" | "walking" | "run" | "w" => Some(false),
+        _ => None,
+    };
+    let rest = &a[kind.is_some() as usize..];
+    let n = rest.first().and_then(|n| n.parse::<f32>().ok()).filter(|n| (0.0..=10.0).contains(n)).ok_or(Fail::Usage)?;
+    for p in e.targets(ctx, rest.get(1), "speed")? {
+        // Without a kind it is about what they do now.
+        let f = p.flight();
+        let what = if kind.unwrap_or(f.flying) {
+            e.edit(&p.uuid, |u| u.fly_speed = (n != 1.0).then_some(n))?;
+            p.set_flight(Flight { speed: n, ..f });
+            "Flying"
+        } else {
+            server::run_command(&format!("attribute {} minecraft:movement_speed base set {}", p.name, n as f64 / 10.0));
+            "Walking"
+        };
+        told(e, ctx, &p, &format!("{what} speed: §e{n}"), &format!("has the {} speed §e{n}", what.to_lowercase()));
+    }
+    Ok(())
+}
+
+pub fn vanish(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    let alone = matches!(a.first().map(String::as_str), Some("on" | "off"));
+    let (who, how) = if alone { (None, a.first()) } else { (a.first(), a.get(1)) };
+    for p in e.targets(ctx, who, "vanish")? {
+        let was = e.hidden(&p.uuid);
+        let on = switch(how, was)?;
+        if on != was {
+            // For /seen they left, or come, just now.
+            e.edit(&p.uuid, |u| {
+                u.vanished = on.then(now);
+                *(if on { &mut u.last_quit } else { &mut u.last_join }) = now();
+            })?;
+            if on { p.hide(Some("essentials.vanish.see")) } else { p.show() }
+        }
+        if on {
+            told(e, ctx, &p, "You are hidden. Only staff see you", "is hidden");
+        } else {
+            told(e, ctx, &p, "Everyone sees you", "is seen by everyone");
+        }
+    }
+    Ok(())
+}
+
+pub fn ping(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    let p = match a.first() {
+        Some(n) => e.target(ctx, n)?,
+        None => ctx.me()?.clone(),
+    };
+    let whose = if ctx.is(&p) { "Your ping".into() } else { format!("{}§6's ping", e.display(&p)) };
+    ctx.say(match p.ping() {
+        Some(ms) => format!("§6{whose}: §e{ms} ms"),
+        None => format!("§6{whose} is not measured yet"),
+    });
+    Ok(())
+}
+
+pub fn burn(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    let p = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
+    let secs = a.get(1).and_then(|s| crate::text::parse_duration(s)).filter(|s| (1..=3600).contains(s)).ok_or(Fail::Usage)?;
+    server::set_on_fire(p.id, secs as u32 * 20);
+    ctx.say(format!("§6{} burns for {}", e.display(&p), duration(secs)));
+    Ok(())
+}
+
+pub fn ext(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    for p in e.targets(ctx, a.first(), "ext")? {
+        server::set_on_fire(p.id, 0);
+        told(e, ctx, &p, "You are not on fire", "is not on fire any more");
+    }
+    Ok(())
+}
+
+pub fn ice(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    for p in e.targets(ctx, a.first(), "ice")? {
+        // It hurts from 140 on, and thaws by two a tick: ten seconds.
+        server::set_frozen_ticks(p.id, 540);
+        told(e, ctx, &p, "You freeze", "freezes");
+    }
+    Ok(())
+}
+
 fn mode_name(m: GameMode) -> &'static str {
     match m {
         GameMode::Survival => "survival",
@@ -177,11 +276,14 @@ pub fn whois(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     if let Some(n) = &u.nick {
         ctx.say(format!("§7Nickname: §f{n}"));
     }
-    if let Some(p) = e.player(&u.uuid) {
+    if let Some(p) = e.player(&u.uuid).filter(|p| ctx.sees(p)) {
         ctx.say(format!("§7Health: §f{:.0}/{:.0}§7, food: §f{}§7, level: §f{}", p.health, p.max_health, p.food, p.level));
         let l = store::Loc::from(p.location);
         ctx.say(format!("§7At: §f{l}§7, in §f{}§7 mode, on §f{}§7 edition", mode_name(p.game_mode), if p.edition == Edition::Bedrock { "Bedrock" } else { "Java" }));
         ctx.say(format!("§7Operator level: §f{}§7, god mode: §f{}§7, away: §f{}", p.op_level, yes(u.god), yes(e.online.get(&u.uuid).is_some_and(|s| s.afk.is_some()))));
+        let f = p.flight();
+        let ping = p.ping().map_or("not measured yet".into(), |ms| format!("{ms} ms"));
+        ctx.say(format!("§7May fly: §f{}§7, flying speed: §f{}§7, hidden: §f{}§7, ping: §f{ping}", yes(f.allowed), f.speed, yes(u.vanished.is_some())));
     } else {
         ctx.say(format!("§7Offline for §f{}", duration(now() - u.last_quit)));
     }
@@ -203,7 +305,7 @@ pub fn seen(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         return Ok(());
     }
     let u = e.find_user(typed)?;
-    match e.online.get(&u.uuid) {
+    match e.player(&u.uuid).filter(|p| ctx.sees(p)) {
         Some(_) => ctx.say(format!("§6{} is §aonline§6 for {}", e.shown(&u), duration(now() - u.last_join))),
         None => ctx.say(format!("§6{} was here {} ago", e.shown(&u), duration(now() - u.last_quit.max(u.last_join)))),
     }
@@ -237,6 +339,7 @@ pub fn playtime(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 pub fn list(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let mut players = server::online_players();
+    players.retain(|p| ctx.sees(p));
     players.sort_by_key(|p| p.name.to_lowercase());
     ctx.say(format!("§6{} of {} players online", players.len(), server::get_server_info().max_players));
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
@@ -246,7 +349,8 @@ pub fn list(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     for p in &players {
         let rank = e.cfg.chat.ranks.iter().position(|r| p.has_permission(&format!("essentials.rank.{}", r.name))).unwrap_or(groups.len() - 1);
         let away = if e.online.get(&p.uuid).is_some_and(|s| s.afk.is_some()) { "§7[away] " } else { "" };
-        groups[rank].1.push(format!("{away}§f{}§r", e.display(p)));
+        let hidden = if e.hidden(&p.uuid) { "§8[hidden] " } else { "" };
+        groups[rank].1.push(format!("{hidden}{away}§f{}§r", e.display(p)));
     }
     for (name, members) in groups.into_iter().filter(|g| !g.1.is_empty()) {
         let title = if name.is_empty() { "players".into() } else { name };
@@ -260,7 +364,7 @@ pub fn near(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let r = a.first().map_or(Ok(e.cfg.general.near_radius), |n| n.parse::<f64>().map_err(|_| Fail::Usage))?.min(e.cfg.general.near_radius);
     let mut found: Vec<(f64, String)> = server::online_players()
         .iter()
-        .filter(|o| o.uuid != p.uuid && o.location.dimension == p.location.dimension && o.game_mode != GameMode::Spectator)
+        .filter(|o| o.uuid != p.uuid && o.location.dimension == p.location.dimension && o.game_mode != GameMode::Spectator && ctx.sees(o))
         .map(|o| (o.location.distance(&p.location), e.display(o)))
         .filter(|(d, _)| *d <= r)
         .collect();
@@ -278,7 +382,7 @@ pub fn getpos(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = match a.first() {
         Some(n) => {
             ctx.need("tpoffline")?;
-            e.target(n)?
+            e.target(ctx, n)?
         }
         None => ctx.me()?.clone(),
     };

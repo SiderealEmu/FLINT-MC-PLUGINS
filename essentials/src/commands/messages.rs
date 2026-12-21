@@ -50,7 +50,7 @@ fn send(e: &mut Essentials, ctx: &Ctx, to: &Player, text: &str) -> Res {
 pub fn msg(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (who, rest) = a.split_first().ok_or(Fail::Usage)?;
     let text = words(ctx, rest)?;
-    let to = e.target(who)?;
+    let to = e.target(ctx, who)?;
     send(e, ctx, &to, &text)
 }
 
@@ -216,7 +216,7 @@ pub fn nick(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (p, nick) = match a {
         [n] => (ctx.me()?.clone(), n),
         [who, n] => {
-            let p = e.target(who)?;
+            let p = e.target(ctx, who)?;
             if !ctx.is(&p) {
                 ctx.need("nick.others")?;
             }

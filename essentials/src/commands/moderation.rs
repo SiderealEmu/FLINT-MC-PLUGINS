@@ -57,7 +57,7 @@ fn announce(e: &Essentials, ctx: &Ctx, msg: &str) {
 }
 
 pub fn kick(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    let p = e.target(a.first().ok_or(Fail::Usage)?)?;
+    let p = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
     may_punish(e, ctx, &p.uuid)?;
     let why = reason(a, 1, "Kicked from the server");
     p.kick(&why);
@@ -326,7 +326,7 @@ pub fn sudo(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         return Err(Fail::Usage);
     }
     let line = rest.join(" ");
-    let all = if who == "*" { server::online_players().into_iter().filter(|p| !ctx.is(p)).collect() } else { vec![e.target(who)?] };
+    let all = if who == "*" { server::online_players().into_iter().filter(|p| !ctx.is(p)).collect() } else { vec![e.target(ctx, who)?] };
     for p in all {
         may_punish(e, ctx, &p.uuid)?;
         match line.strip_prefix("c:") {

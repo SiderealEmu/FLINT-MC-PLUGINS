@@ -63,6 +63,11 @@ rules = [
     "&63. &fDo not cheat.",
 ]
 info = ["&6This server runs on Flint."]
+# The lines everyone reads when a player joins, leaves or dies. {MESSAGE} is the game's own
+# line; also {PLAYER}, {DISPLAYNAME}, {PREFIX} (from the rank) and {WORLD}. "" says nothing.
+join = "{MESSAGE}"
+quit = "{MESSAGE}"
+death = "{MESSAGE}"
 # Said now and then, one after the other. An empty list says nothing.
 announcements = []
 announcement-interval = "10m"
@@ -77,6 +82,9 @@ announcement-interval = "10m"
 enabled = true
 # Also {PREFIX} (from the rank), {PLAYER} (the real name) and {WORLD}.
 format = "{PREFIX}&f<{DISPLAYNAME}&f> {MESSAGE}"
+# Names in Java's player list (Tab). {STATE} is "[away] " or "[hidden] "; also {PREFIX} and
+# {PLAYER}. "" leaves the list to the game. Bedrock's list shows the names players have.
+player-list = "{STATE}{PREFIX}&f{DISPLAYNAME}"
 # Only players this near hear a message (0: everyone). A message starting with ! goes to
 # everyone, for those with essentials.chat.shout.
 radius = 0

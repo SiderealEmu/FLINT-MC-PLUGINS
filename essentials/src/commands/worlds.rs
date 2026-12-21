@@ -25,6 +25,86 @@ pub fn night(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     set_time(ctx, 13000, "night")
 }
 
+/// A time of day as people write it, in ticks: `night`, `18:30`, `6pm`, `14000`.
+fn clock(s: &str) -> Option<u32> {
+    let s = s.to_lowercase();
+    let named = match s.as_str() {
+        "sunrise" | "dawn" => 23000,
+        "day" | "morning" => 1000,
+        "noon" | "midday" => 6000,
+        "afternoon" => 9000,
+        "sunset" | "dusk" => 12000,
+        "night" => 13000,
+        "midnight" => 18000,
+        _ => u32::MAX,
+    };
+    if named != u32::MAX {
+        return Some(named);
+    }
+    if let Ok(t) = s.trim_end_matches("ticks").parse::<u32>() {
+        return Some(t % 24000);
+    }
+    let (digits, half) = match (s.strip_suffix("am"), s.strip_suffix("pm")) {
+        (Some(d), _) => (d, Some(0)),
+        (_, Some(d)) => (d, Some(12)),
+        _ => (s.as_str(), None),
+    };
+    let (h, m) = match digits.split_once(':') {
+        Some((h, m)) => (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?),
+        None if half.is_some() => (digits.parse::<u32>().ok()?, 0),
+        None => return None,
+    };
+    let h = match half {
+        Some(add) if (1..=12).contains(&h) => h % 12 + add,
+        None if h < 24 => h,
+        _ => return None,
+    };
+    // The day starts at six in the morning.
+    (m < 60).then_some((h * 1000 + m * 1000 / 60 + 18000) % 24000)
+}
+
+fn own_sky(e: &Essentials, ctx: &Ctx, p: &Player, what: &str) {
+    p.send_message(&format!("§6{what}"));
+    if !ctx.is(p) {
+        ctx.say(format!("§6{}: {what}", e.display(p)));
+    }
+}
+
+pub fn ptime(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    let typed = a.first().ok_or(Fail::Usage)?;
+    let still = typed.starts_with('@');
+    let time = match typed.trim_start_matches('@') {
+        "reset" | "off" => None,
+        t => Some(clock(t).ok_or(Fail::Usage)?),
+    };
+    for p in e.targets(ctx, a.get(1), "ptime")? {
+        // A sun that moves is ahead of the world's by as much as it is ahead now.
+        let ticks = |t: u32| if still { t } else { (t + 24000 - server::time_of_day() % 24000) % 24000 };
+        server::set_player_time(p.id, time.map(|t| PlayerTime { ticks: ticks(t), moving: !still }));
+        let what = match time {
+            None => "You see the world's own time again".into(),
+            Some(t) => format!("For you it is {:02}:{:02} now{}", (t / 1000 + 6) % 24, t % 1000 * 60 / 1000, if still { ", and stays so" } else { "" }),
+        };
+        own_sky(e, ctx, &p, &what);
+    }
+    Ok(())
+}
+
+pub fn pweather(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    let (w, what) = match a.first().ok_or(Fail::Usage)?.to_lowercase().as_str() {
+        "sun" | "clear" => (Some(Weather::Clear), "For you the sky is clear"),
+        "rain" => (Some(Weather::Rain), "For you it rains"),
+        "storm" | "thunder" => (Some(Weather::Thunder), "For you there is a storm"),
+        "reset" | "off" => (None, "You see the world's own weather again"),
+        _ => return Err(Fail::Usage),
+    };
+    for p in e.targets(ctx, a.get(1), "pweather")? {
+        server::set_player_weather(p.id, w);
+        own_sky(e, ctx, &p, what);
+    }
+    Ok(())
+}
+
 fn weather(ctx: &Ctx, w: Weather, a: &[String], what: &str) -> Res {
     let secs = a.first().map(|t| parse_duration(t).filter(|s| (1..=1_000_000).contains(s)).ok_or(Fail::Usage)).transpose()?;
     server::set_weather(w, secs.map(|s| s as u32 * 20));
@@ -47,7 +127,7 @@ pub fn storm(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 pub fn lightning(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     match a.first() {
         Some(n) => {
-            let p = e.target(n)?;
+            let p = e.target(ctx, n)?;
             server::strike_lightning(p.location, false);
             ctx.say(format!("§6Struck {}", e.display(&p)));
         }
@@ -153,7 +233,7 @@ pub fn spawnmob(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         } else if let Some(v) = w.strip_prefix("name:") {
             called = Some(color(&v.replace('_', " ")));
         } else {
-            at = Some(e.target(w)?.location);
+            at = Some(e.target(ctx, w)?.location);
         }
     }
     let at = match at {

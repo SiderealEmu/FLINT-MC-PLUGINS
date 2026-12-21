@@ -114,8 +114,17 @@ pub const NODES: &[(&str, &str, u8)] = &[
     ("potion.others", "Give others effects", 2),
     ("exp.others", "See and change others' experience", 2),
     ("clearinventory.others", "Clear others' inventories", 3),
-    ("invsee.modify", "Take things out of inventories you look into", 3),
+    ("fly.others", "Let others fly", 2),
+    ("speed.others", "Change others' speed", 2),
+    ("vanish.others", "Hide others", 3),
+    ("vanish.see", "See players who are hidden", 2),
+    ("ext.others", "Put out others", 2),
+    ("ice.others", "Freeze others", 2),
+    ("ptime.others", "Change the time others see", 2),
+    ("pweather.others", "Change the weather others see", 2),
+    ("invsee.modify", "Change inventories you look into", 3),
     ("enderchest.others", "Look into others' ender chests", 3),
+    ("enderchest.modify", "Change others' ender chests", 3),
     ("enchant.unsafe", "Enchantments beyond the game's levels", 3),
     ("repair.all", "Repair everything you carry at once", 2),
     ("editsign.others", "Change signs with /editsign", 2),
@@ -215,6 +224,9 @@ pub fn table() -> Vec<Cmd> {
         c("heal", &[], "Heal and feed", "[player]", 2, players::heal, &[Player]),
         c("feed", &["eat"], "Fill the hunger bar", "[player]", 2, players::feed, &[Player]),
         c("god", &["godmode", "tgm"], "Take no damage", "[player] [on | off]", 3, players::god, &[Player, ON_OFF]),
+        c("fly", &["flight"], "Fly outside creative mode", "[player] [on | off]", 2, players::fly, &[Player, ON_OFF]),
+        c("speed", &[], "Fly or walk faster (1 is normal)", "[fly | walk] <0-10> [player]", 2, players::speed, &[Lit(&["fly", "walk"]), Any, Player]),
+        c("vanish", &["v"], "Hide from other players, or come back", "[player] [on | off]", 2, players::vanish, &[Player, ON_OFF]),
         c("gm", &[], "Change game mode", "<survival | creative | adventure | spectator> [player]", 2, players::gm, &[Lit(&["survival", "creative", "adventure", "spectator"]), Player]),
         c("gms", &[], "Survival mode", "[player]", 2, players::gms, &[Player]),
         c("gmc", &[], "Creative mode", "[player]", 2, players::gmc, &[Player]),
@@ -222,6 +234,10 @@ pub fn table() -> Vec<Cmd> {
         c("gmsp", &[], "Spectator mode", "[player]", 2, players::gmsp, &[Player]),
         c("exp", &[], "See or change experience", "[show | give | set | reset] [player] [points | 5L]", 2, players::exp, &[Lit(&["show", "give", "set", "reset"]), Player, Any]),
         c("potion", &["effects"], "Give effects", "<effect | clear> [seconds] [level] [player]", 2, players::potion, &[Effect, Any, Any, Player]),
+        c("burn", &[], "Set a player on fire", "<player> <seconds>", 3, players::burn, &[Player, Any]),
+        c("ext", &["extinguish"], "Put out a fire", "[player]", 2, players::ext, &[Player]),
+        c("ice", &["freeze"], "Freeze a player for ten seconds", "[player]", 3, players::ice, &[Player]),
+        c("ping", &["latency"], "How long the server takes to reach someone", "[player]", 0, players::ping, &[Player]),
         c("suicide", &[], "Die", "", 0, players::suicide, &[]),
         c("whois", &[], "What there is to know about a player", "<player>", 2, players::whois, &[Player]),
         c("seen", &["alts"], "When a player was last here", "<player | address>", 0, players::seen, &[Player]),
@@ -246,8 +262,16 @@ pub fn table() -> Vec<Cmd> {
         c("condense", &["compact", "blocks"], "Pack ingots, gems and the like into blocks", "[item]", 0, items::condense, &[Item]),
         c("clearinventory", &["ci"], "Empty an inventory", "[player] [item | **] [amount]", 2, items::clearinventory, &[Player, Item, Any]),
         c("clearinventoryconfirmtoggle", &[], "Be asked before /clearinventory", "[on | off]", 2, items::clearconfirm, &[ON_OFF]),
-        c("invsee", &["inventorysee"], "Look into a player's inventory", "<player>", 2, items::invsee, &[Player]),
-        c("endersee", &["echestsee"], "Look into an ender chest", "[player]", 2, items::endersee, &[Player]),
+        c("invsee", &["inventorysee"], "Open a player's inventory", "<player>", 2, items::invsee, &[Player]),
+        c("enderchest", &["echest", "endersee", "ec"], "Open an ender chest", "[player]", 2, items::enderchest, &[Player]),
+        c("workbench", &["craft", "wb", "crafting"], "Open a crafting table", "", 2, items::workbench, &[]),
+        c("anvil", &[], "Open an anvil", "", 2, items::anvil, &[]),
+        c("grindstone", &[], "Open a grindstone", "", 2, items::grindstone, &[]),
+        c("cartographytable", &["cartography", "carttable"], "Open a cartography table", "", 2, items::cartography, &[]),
+        c("loom", &[], "Open a loom", "", 2, items::loom, &[]),
+        c("smithingtable", &["smithing", "smithtable"], "Open a smithing table", "", 2, items::smithing, &[]),
+        c("stonecutter", &[], "Open a stonecutter", "", 2, items::stonecutter, &[]),
+        c("disposal", &["trash", "bin"], "Throw things away for good", "", 0, items::disposal, &[]),
         c("powertool", &["pt"], "Run a command by using the item in your hand", "[command | a:command | c:message | l: | d:]", 3, items::powertool, &[]),
         c("powertooltoggle", &["ptt"], "Switch your powertools off or on", "[on | off]", 3, items::powertooltoggle, &[ON_OFF]),
         c("unlimited", &["ul"], "Never run out of a block you place", "<item | list | clear>", 3, items::unlimited, &[Item]),
@@ -258,6 +282,8 @@ pub fn table() -> Vec<Cmd> {
         c("sun", &["clearsky"], "Clear the sky", "[time]", 2, worlds::sun, &[]),
         c("rain", &[], "Let it rain", "[time]", 2, worlds::rain, &[]),
         c("storm", &["thunder"], "Start a thunderstorm", "[time]", 2, worlds::storm, &[]),
+        c("ptime", &["playertime"], "A time of day only you see (with @ it stands still)", "<time | @time | reset> [player]", 2, worlds::ptime, &[Lit(&["day", "noon", "sunset", "night", "midnight", "@day", "@night", "reset"]), Player]),
+        c("pweather", &["playerweather"], "A weather only you see", "<sun | rain | storm | reset> [player]", 2, worlds::pweather, &[Lit(&["sun", "rain", "storm", "reset"]), Player]),
         c("lightning", &["smite", "shock"], "Strike with lightning", "[player]", 3, worlds::lightning, &[Player]),
         c("tree", &[], "Grow a tree where you look", "[kind]", 3, worlds::tree, &[Lit(worlds::TREE_NAMES)]),
         c("bigtree", &[], "Grow a big tree where you look", "[spruce | jungle | dark_oak]", 3, worlds::bigtree, &[Lit(&["spruce", "jungle", "dark_oak"])]),
@@ -288,8 +314,9 @@ pub fn complete(e: &Essentials, ctx: &Ctx, arg: Arg, typed: &str) -> Vec<String>
     match arg {
         Arg::Any => Vec::new(),
         Arg::Player => {
-            let mut v: Vec<String> = server::online_players().into_iter().map(|p| p.name).collect();
-            v.extend(e.online.values().filter_map(|s| s.user.nick.as_deref().map(crate::text::plain)));
+            let seen: Vec<_> = server::online_players().into_iter().filter(|p| ctx.sees(p)).collect();
+            let mut v: Vec<String> = seen.iter().map(|p| p.name.clone()).collect();
+            v.extend(seen.iter().filter_map(|p| e.online.get(&p.uuid)).filter_map(|s| s.user.nick.as_deref().map(crate::text::plain)));
             v
         }
         Arg::Home => match (typed.split_once(':'), ctx.may("home.others")) {

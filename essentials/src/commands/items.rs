@@ -403,113 +403,72 @@ pub fn clearconfirm(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 // ----- looking into inventories -----
 
-/// Where an inventory slot shows in the window: the backpack on top, the hotbar under it,
-/// then what is worn and the other hand.
-fn shown_at(slot: usize) -> u32 {
-    (match slot {
-        9..=35 => slot - 9,
-        0..=8 => slot + 27,
-        36..=39 => 45 + (39 - slot),
-        _ => 50,
-    }) as u32
-}
-
-fn stacks(target: &Player, ender: bool) -> Vec<(u32, Option<ItemStack>)> {
-    if ender {
-        server::ender_chest(target.id).into_iter().enumerate().map(|(i, s)| (i as u32, s)).collect()
-    } else {
-        server::inventory(target.id).into_iter().enumerate().map(|(i, s)| (shown_at(i), s)).collect()
-    }
-}
-
-fn look(e: &mut Essentials, p: &Player, target: &Player, ender: bool) -> Res {
-    let title = format!("§8{}'s {}", target.name, if ender { "ender chest" } else { "inventory" });
-    let mut m = ItemMenu::new(&title, if ender { 3 } else { 6 });
-    for (i, s) in stacks(target, ender) {
-        if let Some(s) = s {
-            m = m.item(i, s);
-        }
-    }
-    let n = p.show_menu(&m)?;
-    if let Some(s) = e.session(&p.uuid) {
-        s.menu = Some((n, Menu::Inventory(target.uuid.clone(), ender)));
-    }
-    Ok(())
-}
-
 pub fn invsee(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    let p = ctx.me()?.clone();
-    let t = e.target(a.first().ok_or(Fail::Usage)?)?;
-    look(e, &p, &t, false)?;
-    if ctx.may("invsee.modify") {
-        p.send_action_bar("§7Click to take something out");
+    let p = ctx.me()?;
+    let t = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
+    p.open_inventory(&t, PlayerItems::Inventory, ctx.may("invsee.modify"))?;
+    flint_plugin::info!("{} opened {}'s inventory", p.name, t.name);
+    Ok(())
+}
+
+pub fn enderchest(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+    let p = ctx.me()?;
+    let t = e.targets(ctx, a.first(), "enderchest")?.remove(0);
+    p.open_inventory(&t, PlayerItems::EnderChest, ctx.is(&t) || ctx.may("enderchest.modify"))?;
+    if !ctx.is(&t) {
+        flint_plugin::info!("{} opened {}'s ender chest", p.name, t.name);
     }
     Ok(())
 }
 
-pub fn endersee(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    let p = ctx.me()?.clone();
-    let t = e.targets(ctx, a.first(), "enderchest")?.remove(0);
-    look(e, &p, &t, true)
+// ----- screens without a block -----
+
+fn station(ctx: &Ctx, w: Workstation) -> Res {
+    Ok(ctx.me()?.open_workstation(w)?)
 }
 
-/// Bring an open view up to date.
-pub fn refresh_view(e: &mut Essentials, viewer: &str, target: &str, ender: bool) {
-    let Some(v) = e.player(viewer) else { return };
-    match e.player(target) {
-        Some(t) => {
-            for (i, s) in stacks(&t, ender) {
-                v.set_menu_item(i, s.as_ref());
-            }
-        }
-        None => v.close_menu(),
-    }
+pub fn workbench(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
+    station(ctx, Workstation::CraftingTable)
+}
+
+pub fn anvil(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
+    station(ctx, Workstation::Anvil)
+}
+
+pub fn grindstone(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
+    station(ctx, Workstation::Grindstone)
+}
+
+pub fn cartography(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
+    station(ctx, Workstation::CartographyTable)
+}
+
+pub fn loom(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
+    station(ctx, Workstation::Loom)
+}
+
+pub fn smithing(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
+    station(ctx, Workstation::SmithingTable)
+}
+
+pub fn stonecutter(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
+    station(ctx, Workstation::Stonecutter)
+}
+
+pub fn disposal(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
+    Ok(server::open_disposal(ctx.me()?.id, "§8Throw away", 4)?)
 }
 
 /// A click in one of the plugin's windows.
 pub fn clicked(e: &mut Essentials, p: &Player, menu: u32, slot: u32, click: MenuClick) {
-    enum Act {
-        Kit(String),
-        Take(String, bool),
-    }
-    let act = match e.session(&p.uuid).and_then(|s| s.menu.as_ref()).filter(|(n, _)| *n == menu) {
-        Some((_, Menu::Kits(l))) => l.get(slot as usize).cloned().map(Act::Kit),
-        Some((_, Menu::Inventory(t, ender))) => Some(Act::Take(t.clone(), *ender)),
+    let kit = match e.session(&p.uuid).and_then(|s| s.menu.as_ref()).filter(|(n, _)| *n == menu) {
+        Some((_, Menu::Kits(l))) => l.get(slot as usize).cloned(),
         _ => None,
     };
-    let done = match act {
-        None => return,
-        Some(Act::Kit(k)) => kits::clicked(e, p, &k, click == MenuClick::Secondary),
-        Some(Act::Take(t, ender)) => take(e, p, &t, ender, slot),
-    };
-    if let Err(f) = done {
+    let Some(kit) = kit else { return };
+    if let Err(f) = kits::clicked(e, p, &kit, click == MenuClick::Secondary) {
         Essentials::fail(&Ctx::player(p), f, "");
     }
-}
-
-/// Take a stack out of the inventory looked into.
-fn take(e: &mut Essentials, p: &Player, target: &str, ender: bool, slot: u32) -> Res {
-    let ctx = Ctx::player(p);
-    if target == p.uuid && !ender || !ctx.may("invsee.modify") {
-        return Ok(());
-    }
-    let t = e.player(target).ok_or("They are gone")?;
-    let found = if ender {
-        server::ender_chest(t.id).into_iter().enumerate().find(|(i, _)| *i as u32 == slot)
-    } else {
-        server::inventory(t.id).into_iter().enumerate().find(|(i, _)| shown_at(*i) == slot)
-    };
-    if let Some((i, Some(s))) = found {
-        if ender {
-            server::set_ender_slot(t.id, i as u8, None)?;
-        } else {
-            server::set_slot(t.id, i as u8, None)?;
-        }
-        p.give_stack(&s)?;
-        flint_plugin::info!("{} took {} {} from {}", p.name, s.count, s.id, t.name);
-        refresh_view(e, &p.uuid, target, ender);
-    }
-    Ok(())
 }
 
 // ----- tools and blocks with powers -----
