@@ -413,6 +413,51 @@ def main():
             break
     expect("create:polished_rose_quartz" in t, f"the deployer polishes the rose quartz on the belt ({t} / {info(op, 11, fy + 2, z)})")
 
+    # 25b. Funnels on the belt: one facing across it takes a passing ingot into the chest
+    # behind it; one at the belt's start, facing along it, puts a chest's emeralds on it.
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 15 {fy + 1} {z + 1} chest")
+    op.run(f"setblock 15 {fy + 1} {z} create:andesite_funnel[facing=north]", 0.6)
+    op.run(f"summon item 16.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:gold_ingot\",count:2}}}}", 0.3)
+    r = []
+    for _ in range(8):
+        op.pump(1.5)
+        r = op.run(f"data get block 15 {fy + 1} {z + 1} Items", 0.5)
+        if "gold_ingot" in "".join(r):
+            break
+    expect("gold_ingot" in "".join(r), f"a funnel on the belt takes the passing gold into its chest ({r})")
+    op.run(f"setblock 15 {fy + 1} {z} air")
+    op.run(f'setblock 17 {fy + 1} {z} chest{{Items:[{{Slot:0b,id:"minecraft:emerald",count:5}}]}}')
+    op.run(f"setblock 16 {fy + 1} {z} create:andesite_funnel[facing=west]", 0.6)
+    t = ""
+    for _ in range(10):
+        op.pump(1.5)
+        t = info(op, 9, fy, z)
+        if "emerald" in t:
+            break
+    expect("emerald" in t, f"a funnel at the belt's start puts the chest's emeralds on it ({t})")
+
+    # 25c. An andesite tunnel on the belt with a depot beside it splits one item off a stack.
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 14 {fy} {z + 1} create:depot")
+    op.run(f"setblock 14 {fy + 1} {z} create:andesite_tunnel", 0.6)
+    op.run(f"summon item 16.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:lapis_lazuli\",count:3}}}}", 0.3)
+    t = ""
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 14, fy, z + 1)
+        if "lapis" in t:
+            break
+    t2 = ""
+    for _ in range(10):
+        op.pump(1.5)
+        t2 = info(op, 9, fy, z)
+        if "lapis" in t2:
+            break
+    expect("lapis_lazuli x1" in t and "lapis_lazuli x2" in t2, f"the tunnel hands one lapis to the depot beside it, the rest ride on ({t} / {t2})")
+
     # 25. Two item vault blocks in a row join into one vault, which a chute fills.
     z = 2
     op.run(f"setblock 24 {fy} {z} create:item_vault[facing=east]")

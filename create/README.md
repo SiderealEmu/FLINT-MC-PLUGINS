@@ -61,7 +61,12 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   end: into another belt, a depot, chute, basin, millstone or a funnel facing it, or off the
   end. A press or a deployer facing down two blocks above a belt holds each item under it
   and works on it; a fan's air over a belt processes what passes. Use an empty hand on a belt
-  to take items off; use a shaft on it to add a pulley there.
+  to take items off; use a shaft on it to add a pulley there. A funnel standing on a belt
+  takes items as they pass into what it is on (facing across the belt, or against the
+  flow, where it stops them); one facing along the flow, or across it set to extract with
+  the wrench, puts its inventory's items on the belt. An **andesite tunnel** on a belt hands
+  one item of each stack passing under it to every belt, depot, chute, basin or funnel
+  beside it.
 - **Item vaults:** vault blocks side by side join into one store of 20 stacks per block, a
   square up to 3 wide and up to three times as long along the way they face. Funnels,
   chutes and belts fill and empty them; break one and the rest regroup.

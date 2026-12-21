@@ -925,6 +925,7 @@ impl Plugin for Create {
                     ("create:brass_funnel", 4),
                     ("create:mechanical_arm", 2),
                     ("create:brass_casing", 8),
+                    ("create:andesite_tunnel", 4),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);
