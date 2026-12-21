@@ -7,6 +7,7 @@ to install on their side.
 | Plugin | What it is |
 |---|---|
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
+| [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews |
 
 ## Building
 
@@ -26,4 +27,4 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 `tools/create_bot.py` plays the Create plugin on a running Flint server with Flint's
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
-top of the file for how to run it.
+top of the file for how to run it. `tools/skywright_bot.py` does the same for Skywright.

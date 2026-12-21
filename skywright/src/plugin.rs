@@ -1,0 +1,1176 @@
+//! The plugin: launching ships out of blocks, flying them, and putting them back down.
+//!
+//! A ship in the air is no longer blocks. Each block of it that can be seen is a block
+//! display, moved every couple of ticks, with clickable boxes over the helm, the benches
+//! and whatever takes fuel. The ship itself (its blocks, what its chests hold, its fuel)
+//! lives here and in the database, so it can always be put down again.
+
+use crate::blocks::{self, id};
+use crate::content;
+use crate::flight::{self, Helm, Motion, Rig, Used};
+use crate::hull::{self, Block, Cell, Trouble};
+use crate::store::{self, Berth, Spot};
+use crate::world;
+use flint_plugin::prelude::*;
+use flint_plugin::{info, storage, warn};
+use std::collections::{HashMap, HashSet};
+
+const GIVE: &str = "skywright.give";
+const FLY: &str = "skywright.fly";
+/// Marks every entity of a ship, so ones left over from a crash can be found.
+const TAG: &str = "skywright";
+/// A furnace tick of coal shown as time: a box at full heat uses a quarter each tick.
+const FUEL_PER_SECOND: f64 = 5.0;
+const FUEL_FULL: f64 = 64_000.0;
+/// Ticks until the world has surely been saved since a ship cast off or docked (Flint saves
+/// it every five minutes).
+const WORLD_SAVED: u64 = 11 * 60 * 20;
+
+struct Shown {
+    entity: i32,
+    at: Cell,
+    /// A clickable box rather than a block.
+    click: bool,
+}
+
+struct Ship {
+    id: i64,
+    name: String,
+    dimension: Dimension,
+    motion: Motion,
+    hull: Vec<Block>,
+    rig: Rig,
+    /// Where its visible blocks are: what bumps into things.
+    skin: Vec<Cell>,
+    /// Its entities, while it is in loaded chunks (none: asleep).
+    shown: Vec<Shown>,
+    /// Helm first, then benches: the cell and the entity its rider sits on.
+    seats: Vec<(Cell, i32)>,
+    /// Who sat where when last looked.
+    crew: HashMap<i32, Cell>,
+    /// The motion the clients were last sent.
+    sent: Option<([f64; 3], f64)>,
+    landed: bool,
+    used: Used,
+    /// Where the saved world may still show her, and the tick when it no longer can.
+    berths: Vec<Berth>,
+    berths_until: u64,
+    /// She is from before a restart, and it is not yet known if the world still has her.
+    doubt: Option<Doubt>,
+}
+
+/// What the database says of a ship that a crash may have made wrong.
+struct Doubt {
+    docked: Option<Berth>,
+}
+
+/// A docked ship, kept until the world with her blocks in it has been saved.
+struct Moored {
+    id: i64,
+    dimension: Dimension,
+    at: Berth,
+    berths: Vec<Berth>,
+    until: u64,
+}
+
+impl Ship {
+    fn new(id: i64, name: String, dimension: Dimension, motion: Motion, hull: Vec<Block>) -> Ship {
+        let rig = Rig::of(&hull);
+        let skin = hull::visible(&hull).into_iter().map(|i| hull[i].at).collect();
+        Ship {
+            id,
+            name,
+            dimension,
+            motion,
+            hull,
+            rig,
+            skin,
+            shown: Vec::new(),
+            seats: Vec::new(),
+            crew: HashMap::new(),
+            sent: None,
+            landed: false,
+            used: Used::default(),
+            berths: Vec::new(),
+            berths_until: 0,
+            doubt: None,
+        }
+    }
+
+    fn awake(&self) -> bool {
+        !self.shown.is_empty()
+    }
+
+    /// Ticks between two moves sent to the clients, which glide in between: every block
+    /// shown is a packet to everyone near, so big ships send fewer.
+    fn stride(&self) -> u64 {
+        match self.skin.len() {
+            0..=150 => 2,
+            151..=500 => 3,
+            _ => 4,
+        }
+    }
+
+    fn state(&self, c: Cell) -> &str {
+        self.hull.iter().find(|b| b.at == c).map_or("minecraft:air", |b| b.state.as_str())
+    }
+
+    /// Where the entity for a cell stands: blocks by their middle, seats by their top (so
+    /// riders sit on them), clickable boxes by their underside.
+    fn stand(&self, at: Cell, click: bool) -> Location {
+        let [x, y, z] = flight::place(&self.motion, at);
+        let up = if click {
+            -0.52
+        } else if is_seat(self.state(at)) {
+            0.5
+        } else {
+            0.0
+        };
+        Location { yaw: self.motion.yaw as f32, ..Location::in_dimension(self.dimension, x, y + up, z) }
+    }
+
+    fn show(&mut self) {
+        let glide = self.stride();
+        let mut shown = Vec::new();
+        let mut seats = Vec::new();
+        for &at in &self.skin {
+            let state = self.state(at).to_string();
+            let sink = if is_seat(&state) { "-1.0f" } else { "-0.5f" };
+            let data = format!(
+                "{{Tags:[\"{TAG}\"],teleport_duration:{glide},block_state:{},transformation:{{translation:[-0.5f,{sink},-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
+                world::state_snbt(&state)
+            );
+            match server::spawn_entity("minecraft:block_display", self.stand(at, false), Some(&data)) {
+                Ok(entity) => {
+                    shown.push(Shown { entity, at, click: false });
+                    if is_seat(&state) {
+                        seats.push((at, entity));
+                    }
+                }
+                Err(e) => warn!("a block of {} cannot be shown: {e}", self.name),
+            }
+            if is_seat(&state) || store::holds_charge(&state) {
+                let data = format!("{{Tags:[\"{TAG}\"],width:1.04f,height:1.04f,response:1b}}");
+                if let Ok(entity) = server::spawn_entity("minecraft:interaction", self.stand(at, true), Some(&data)) {
+                    shown.push(Shown { entity, at, click: true });
+                }
+            }
+        }
+        seats.sort_by_key(|(c, _)| (*c != [0; 3], *c));
+        (self.shown, self.seats) = (shown, seats);
+        self.sent = Some((self.motion.pos, self.motion.yaw));
+    }
+
+    fn hide(&mut self) {
+        for s in self.shown.drain(..) {
+            server::remove_entity(s.entity);
+        }
+        self.seats.clear();
+        self.crew.clear();
+        self.sent = None;
+    }
+
+    fn move_entities(&mut self) {
+        let now = (self.motion.pos, self.motion.yaw);
+        if self.sent == Some(now) {
+            return;
+        }
+        for s in &self.shown {
+            server::teleport(s.entity, self.stand(s.at, s.click));
+        }
+        self.sent = Some(now);
+    }
+
+    fn save(&self) {
+        store::save_ship(self.id, &self.name, &self.motion, &self.hull);
+    }
+
+    /// Fuel left in one kind of block, in all.
+    fn charge(&self, kind: &str) -> f64 {
+        self.hull.iter().filter(|b| id(&b.state) == kind).map(|b| b.charge).sum()
+    }
+}
+
+fn is_seat(state: &str) -> bool {
+    matches!(id(state), blocks::HELM | blocks::BENCH)
+}
+
+/// What a form was about.
+enum Asked {
+    Launch(BlockPos),
+    Aboard(i64),
+    Rename(i64),
+}
+
+#[derive(Default)]
+pub struct Skywright {
+    ships: Vec<Ship>,
+    moored: Vec<Moored>,
+    /// Fuel and winding of blocks that stand in the world.
+    charges: HashMap<Spot, f64>,
+    /// Charges that changed since they were last written.
+    unsaved: HashSet<Spot>,
+    forms: HashMap<u32, Asked>,
+    last_use: HashMap<i32, u64>,
+    /// Whether hulls can pass a place, remembered for a second.
+    open: HashMap<(i64, Cell), bool>,
+    tick: u64,
+}
+
+fn time(fuel: f64) -> String {
+    let s = (fuel / FUEL_PER_SECOND) as u64;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+fn bar(share: f64) -> String {
+    let n = (share.clamp(0.0, 1.0) * 5.0).ceil() as usize;
+    format!("§6{}§8{}", "|".repeat(n), "|".repeat(5 - n))
+}
+
+/// What a ship can do, in a few lines.
+fn report(rig: &Rig, hull: &[Block]) -> String {
+    let (hot, drives) = flight::supplies(hull);
+    let mut s = format!("Blocks: {}\nWeight: {:.0}\nMost lift: {:.0}", hull.len(), rig.weight, rig.most_lift());
+    if rig.hot_lift > 0.0 {
+        s += &format!(" (hot air {:.0})", rig.hot_lift);
+    }
+    if !rig.can_fly() {
+        s += "\n\n§cToo heavy to fly.§r She needs a bigger envelope over an ember box, buoystones or upright airscrews.";
+    } else if rig.hot_lift > 0.0 && hot == 0.0 && rig.stone_lift < rig.weight {
+        s += "\n\n§6The ember boxes are cold.§r Use coal on them before you cast off.";
+    }
+    if rig.screws() == 0.0 {
+        s += "\n\nNo airscrews: she will go up and down, and turn a little, but not travel.";
+    } else if drives == 0.0 {
+        s += "\n\n§6Nothing drives the airscrews.§r Fuel a clatter engine or wind a mainspring.";
+    }
+    s
+}
+
+impl Skywright {
+    fn first_use(&mut self, player: i32) -> bool {
+        let now = server::current_tick();
+        self.last_use.insert(player, now) != Some(now)
+    }
+
+    // ---------- launching ----------
+
+    fn survey(&self, helm: BlockPos) -> Result<Vec<Block>, String> {
+        let found = hull::gather(|c| server::get_block(world::block_at(helm, c))).map_err(|t| match t {
+            Trouble::TooBig => format!("More than {} blocks hang together here. Set chocks where the ship should end.", hull::MAX_BLOCKS),
+            Trouble::TooWide => format!("She reaches more than {} blocks from the helm. Set chocks where the ship should end.", hull::REACH),
+            Trouble::TwoHelms => "There are two helms on this ship. She can only have one.".to_string(),
+        })?;
+        Ok(found
+            .into_iter()
+            .map(|(at, state)| {
+                let charge = self.charges.get(&store::spot(&world::block_at(helm, at))).copied().unwrap_or(0.0);
+                Block { at, state, data: None, charge }
+            })
+            .collect())
+    }
+
+    fn ask_launch(&mut self, p: &Player, helm: BlockPos) {
+        if !p.has_permission(FLY) {
+            p.send_message("§cYou may not fly ships here (that takes the permission skywright.fly).");
+            return;
+        }
+        let hull = match self.survey(helm) {
+            Ok(h) => h,
+            Err(e) => return p.send_message(&format!("§c{e}")),
+        };
+        if hull.len() < 2 {
+            p.send_message("§7This helm steers nothing yet. Build a ship onto it.");
+            return;
+        }
+        let rig = Rig::of(&hull);
+        let form = Form::menu("Ready to cast off?", &report(&rig, &hull)).button("Cast off").button("Not yet");
+        if let Ok(f) = p.show_form(&form) {
+            self.forms.insert(f, Asked::Launch(helm));
+        }
+    }
+
+    fn launch(&mut self, p: &Player, helm: BlockPos) -> Result<(), String> {
+        if id(&server::get_block(helm)) != blocks::HELM {
+            return Err("The helm is gone.".into());
+        }
+        let mut hull = self.survey(helm)?;
+        if hull.iter().any(|b| !server::is_loaded(world::block_at(helm, b.at))) {
+            return Err("Part of the ship is too far away.".into());
+        }
+        for b in &mut hull {
+            if !blocks::spills(&b.state) {
+                b.data = server::block_data(world::block_at(helm, b.at));
+            }
+        }
+        let c = helm.center();
+        let motion = Motion { pos: [c.x, c.y, c.z], yaw: 0.0, vel: [0.0; 3], spin: 0.0 };
+        let name = format!("{}'s ship", p.name);
+        // Written down first: whatever happens next, the blocks are not lost.
+        let mut berths = vec![Berth { helm: [helm.x, helm.y, helm.z], quarters: 0 }];
+        let was = self.moored.iter().position(|m| m.dimension == helm.dimension && m.at.helm == berths[0].helm).map(|n| self.moored.remove(n));
+        if let Some(m) = &was {
+            berths.extend(m.berths.iter().map(|b| b.seen_from(m.at.quarters)));
+        }
+        let number = store::add_ship(&name, helm.dimension, &motion, &hull, &berths, was.map(|m| m.id))?;
+        let mut order: Vec<&Block> = hull.iter().collect();
+        order.sort_by_key(|b| (blocks::lift_order(&b.state), b.at[1]));
+        for b in order {
+            let at = world::block_at(helm, b.at);
+            if let Err(e) = server::set_block(at, "minecraft:air") {
+                warn!("could not lift a block of {name}: {e}");
+            }
+            let s = store::spot(&at);
+            if self.charges.remove(&s).is_some() {
+                self.unsaved.remove(&s);
+                store::drop_charge(s);
+            }
+        }
+        let mut ship = Ship::new(number, name, helm.dimension, motion, hull);
+        ship.landed = true;
+        ship.berths = berths;
+        ship.berths_until = self.tick + WORLD_SAVED;
+        ship.show();
+        // The one who cast off takes the helm; whoever stands on deck gets a bench.
+        let mut free: Vec<(Cell, i32)> = ship.seats.clone();
+        let mut board = |who: &Player| match free.first().copied() {
+            Some((_, seat)) if server::mount(who.id, seat).is_ok() => {
+                free.remove(0);
+            }
+            _ => who.send_message("§6The ship cast off without a seat for you: she has no free bench."),
+        };
+        board(p);
+        let deck: HashSet<Cell> = ship.hull.iter().map(|b| b.at).collect();
+        for o in server::online_players() {
+            let l = &o.location;
+            if o.id == p.id || l.dimension != helm.dimension || o.game_mode == GameMode::Spectator {
+                continue;
+            }
+            let feet = world::cell_of([l.x, l.y - 0.2, l.z]);
+            if deck.contains(&[feet[0] - helm.x, feet[1] - helm.y, feet[2] - helm.z]) {
+                board(&o);
+            }
+        }
+        server::play_sound("minecraft:item.armor.equip_leather", c, 1.0, 0.6, None);
+        p.send_message("§6Cast off! §7Forward and back drive her, left and right turn her, jump climbs, sprint sinks. Use the helm or /ship dock to put her down; sneaking lets go of the helm.");
+        self.ships.push(ship);
+        self.open.clear();
+        Ok(())
+    }
+
+    // ---------- docking ----------
+
+    /// Puts a ship back into the world as blocks, square to it, at the nearest place she fits.
+    fn dock(&mut self, i: usize) -> Result<(), String> {
+        let ship = &self.ships[i];
+        if !ship.awake() {
+            return Err("She is too far away.".into());
+        }
+        let quarters = (ship.motion.yaw / 90.0).round() as i32;
+        let square = quarters as f64 * 90.0;
+        let base = world::cell_of(ship.motion.pos);
+        // Half a block of slack each way in height: she may hang just over or in the ground.
+        let near = (ship.motion.pos[1] - 0.5).round() as i32;
+        let spots = |y: i32| -> Vec<BlockPos> {
+            let at = Motion { pos: [base[0] as f64 + 0.5, y as f64 + 0.5, base[2] as f64 + 0.5], yaw: square, vel: [0.0; 3], spin: 0.0 };
+            ship.hull
+                .iter()
+                .map(|b| {
+                    let c = world::cell_of(flight::place(&at, b.at));
+                    BlockPos::in_dimension(ship.dimension, c[0], c[1], c[2])
+                })
+                .collect()
+        };
+        let fits = |ps: &Vec<BlockPos>| ps.iter().all(|p| server::is_loaded(*p) && in_world(p) && blocks::is_open(&server::get_block(*p)));
+        let places = [near, near + 1, near - 1]
+            .into_iter()
+            .map(spots)
+            .find(fits)
+            .ok_or("There is no room for her here. Docking turns her square to the world, so she needs some space around her.")?;
+
+        let mut ship = self.ships.remove(i);
+        // The helm is cell 0 of the hull, wherever it is in the list.
+        let helm_at = ship.hull.iter().position(|b| b.at == [0; 3]).map_or(base, |n| [places[n].x, places[n].y, places[n].z]);
+        let crew: Vec<i32> = ship.seats.iter().flat_map(|(_, e)| server::passengers(*e)).collect();
+        let decks: Vec<(i32, BlockPos)> = crew
+            .iter()
+            .filter_map(|who| {
+                let seat = ship.seats.iter().find(|(_, e)| server::vehicle(*who) == Some(*e))?.0;
+                ship.hull.iter().position(|b| b.at == seat).map(|n| (*who, places[n]))
+            })
+            .collect();
+        // Whole blocks first, then what leans on them, from the bottom up.
+        let mut order: Vec<usize> = (0..ship.hull.len()).collect();
+        order.sort_by_key(|&n| (std::cmp::Reverse(blocks::lift_order(&ship.hull[n].state)), ship.hull[n].at[1]));
+        let mut lost = Vec::new();
+        for n in order {
+            let (b, at) = (&ship.hull[n], places[n]);
+            if let Err(e) = server::set_block(at, &blocks::turn(&b.state, quarters)) {
+                warn!("could not put down {} of {}: {e}", b.state, ship.name);
+                lost.push(id(&b.state).to_string());
+                continue;
+            }
+            if let Some(data) = &b.data {
+                if let Err(e) = server::merge_block_data(at, data) {
+                    warn!("could not give {} of {} its contents back: {e}", b.state, ship.name);
+                }
+            }
+            if store::holds_charge(&b.state) {
+                let s = store::spot(&at);
+                self.charges.insert(s, b.charge);
+                store::set_charge(s, b.charge);
+            }
+        }
+        for block in lost {
+            let l = Location::in_dimension(ship.dimension, ship.motion.pos[0], ship.motion.pos[1] + 1.0, ship.motion.pos[2]);
+            let _ = server::drop_item(&ItemStack::new(&block, 1), l);
+        }
+        // Her entry is kept until the world is saved with her in it.
+        let at = Berth { helm: helm_at, quarters: quarters.rem_euclid(4) };
+        ship.motion = Motion { pos: at.helm.map(|v| v as f64 + 0.5), yaw: square, vel: [0.0; 3], spin: 0.0 };
+        ship.save();
+        if let Err(e) = store::set_berths(ship.id, &ship.berths, Some(at)) {
+            warn!("could not note where ship {} docked: {e}", ship.id);
+        }
+        self.moored.push(Moored { id: ship.id, dimension: ship.dimension, at, berths: std::mem::take(&mut ship.berths), until: self.tick + WORLD_SAVED });
+        for who in &crew {
+            server::dismount(*who);
+        }
+        ship.hide();
+        for (who, seat) in decks {
+            let look = server::get_entity(who).map(|e| (e.location.yaw, e.location.pitch)).unwrap_or_default();
+            let c = seat.center();
+            server::teleport(who, Location { x: c.x, y: seat.y as f64 + 1.05, z: c.z, yaw: look.0, pitch: look.1, dimension: ship.dimension });
+        }
+        server::play_sound(
+            "minecraft:block.wood.place",
+            Location::in_dimension(ship.dimension, ship.motion.pos[0], ship.motion.pos[1], ship.motion.pos[2]),
+            1.0,
+            0.7,
+            None,
+        );
+        self.open.clear();
+        Ok(())
+    }
+
+    // ---------- flying ----------
+
+    /// Whether anything stands in the way of a ship at `m`.
+    fn blocked(open: &mut HashMap<(i64, Cell), bool>, ship: &Ship, m: &Motion) -> bool {
+        let d = world::dim_id(ship.dimension);
+        ship.skin.iter().any(|&c| {
+            let [x, y, z] = flight::place(m, c);
+            let rim = |v: f64, r: f64| [(v - r).floor() as i32, (v + r).floor() as i32];
+            let (xs, ys, zs) = (rim(x, 0.35), rim(y, 0.45), rim(z, 0.35));
+            let ends = |v: [i32; 2]| if v[0] == v[1] { 1 } else { 2 };
+            (0..ends(xs)).any(|i| {
+                (0..ends(ys)).any(|j| {
+                    (0..ends(zs)).any(|k| {
+                        let at = [xs[i], ys[j], zs[k]];
+                        !*open.entry((d, at)).or_insert_with(|| blocks::is_open(&server::get_block(BlockPos::in_dimension(ship.dimension, at[0], at[1], at[2]))))
+                    })
+                })
+            })
+        })
+    }
+
+    fn fly(&mut self, i: usize) {
+        let ship = &mut self.ships[i];
+        let mut crew = HashMap::new();
+        let mut pilot = None;
+        for (n, (cell, seat)) in ship.seats.iter().enumerate() {
+            for who in server::passengers(*seat) {
+                crew.insert(who, *cell);
+                if n == 0 && *cell == [0; 3] {
+                    pilot = Some(who);
+                }
+            }
+        }
+        ship.crew = crew;
+        let axis = |plus: bool, minus: bool| plus as i32 as f64 - minus as i32 as f64;
+        let helm = pilot.and_then(server::held_keys).map_or(Helm::default(), |k| Helm {
+            throttle: axis(k.forward, k.backward),
+            turn: axis(k.right, k.left),
+            climb: axis(k.jump, k.sprint),
+        });
+
+        let (hot, drives) = flight::supplies(&ship.hull);
+        let was = ship.motion;
+        let mut m = was;
+        let mut used = flight::steer(&ship.rig, &mut m, helm, hot, drives);
+        if ship.landed && (helm.climb <= 0.0 || m.vel[1] <= 0.0) {
+            // On the ground with nobody asking to climb: the fires are banked.
+            m.vel = [m.vel[0] * 0.7, 0.0, m.vel[2] * 0.7];
+            used.heat = 0.0;
+        }
+        flight::burn(&mut ship.hull, used);
+        ship.used = used;
+        for v in &mut m.vel {
+            if v.abs() < 1e-4 {
+                *v = 0.0;
+            }
+        }
+
+        // Move all at once if nothing is in the way, else each way that is still free.
+        let mut to = Motion { yaw: m.yaw + m.spin, ..m };
+        for a in 0..3 {
+            to.pos[a] += m.vel[a];
+        }
+        let moving = to.pos != was.pos || to.yaw != was.yaw;
+        if moving && Self::blocked(&mut self.open, ship, &to) && !Self::blocked(&mut self.open, ship, &was) {
+            to = m;
+            for a in [1, 0, 2] {
+                let mut t = to;
+                t.pos[a] += m.vel[a];
+                if m.vel[a] != 0.0 && Self::blocked(&mut self.open, ship, &t) {
+                    to.vel[a] = 0.0;
+                } else {
+                    to.pos[a] = t.pos[a];
+                }
+            }
+            let t = Motion { yaw: to.yaw + m.spin, ..to };
+            if m.spin != 0.0 && Self::blocked(&mut self.open, ship, &t) {
+                to.spin = 0.0;
+            } else {
+                to.yaw = t.yaw;
+            }
+        }
+        to.yaw = to.yaw.rem_euclid(360.0);
+        ship.motion = to;
+        if self.tick % 5 == 0 || to.vel[1] < 0.0 {
+            let mut under = to;
+            under.pos[1] -= 0.12;
+            ship.landed = Self::blocked(&mut self.open, ship, &under);
+        }
+
+        if self.tick % ship.stride() == 0 {
+            ship.move_entities();
+        }
+        if self.tick % 10 == 0 {
+            Self::signs_of_life(ship, helm);
+        }
+        if self.tick % 200 == 0 {
+            ship.save();
+        }
+    }
+
+    /// The crew's instruments, smoke and noise.
+    fn signs_of_life(ship: &Ship, helm: Helm) {
+        let v = ship.motion.vel;
+        let speed = (v[0] * v[0] + v[2] * v[2]).sqrt() * 20.0;
+        let mut line = format!("§e{} §7| height §f{:.0} §7| §f{:.1} §7blocks/s", ship.name, ship.motion.pos[1], speed);
+        if ship.rig.hot_lift > 0.0 {
+            line += &format!(" §7| heat {} §f{}", bar(ship.used.heat), time(ship.charge(blocks::EMBER_BOX)));
+        }
+        if ship.rig.screws() > 0.0 {
+            let engine = ship.charge(blocks::CLATTER_ENGINE);
+            let spring = ship.charge(blocks::MAINSPRING);
+            line += &match (engine > 0.0, spring > 0.0) {
+                (true, _) => format!(" §7| engine §f{}", time(engine)),
+                (_, true) => format!(" §7| spring §f{:.0}s", spring / 20.0),
+                _ => " §7| §cno drive".to_string(),
+            };
+        }
+        for who in ship.crew.keys() {
+            server::send_action_bar(*who, &line);
+        }
+        for b in &ship.hull {
+            let smoke = match id(&b.state) {
+                blocks::EMBER_BOX if b.charge > 0.0 && ship.used.heat > 0.05 => ("minecraft:flame", ship.used.heat > 0.6),
+                blocks::CLATTER_ENGINE if b.charge > 0.0 && ship.used.drive > 0.05 => ("minecraft:smoke", true),
+                _ => continue,
+            };
+            let [x, y, z] = flight::place(&ship.motion, b.at);
+            let at = Location::in_dimension(ship.dimension, x, y + 0.7, z);
+            let _ = server::spawn_particle(smoke.0, at, if smoke.1 { 4 } else { 1 }, Vec3::new(0.2, 0.1, 0.2), 0.01, None);
+        }
+        let at = Location::in_dimension(ship.dimension, ship.motion.pos[0], ship.motion.pos[1], ship.motion.pos[2]);
+        if helm.climb > 0.0 && ship.used.heat > 0.05 {
+            server::play_sound("minecraft:block.blastfurnace.fire_crackle", at, 1.0, 0.7, None);
+        }
+        if ship.used.drive > 0.05 {
+            server::play_sound("minecraft:entity.minecart.riding", at, 0.15, 1.4, None);
+        }
+    }
+
+    /// Ships in chunks that are not loaded rest; they come back when someone comes near.
+    /// After a restart: finds out whether the world still holds a ship as blocks where the
+    /// database has her flying, or lost her where the database has her docked. Only a crash
+    /// between two world saves does that.
+    fn settle_doubts(&mut self) {
+        let mut i = 0;
+        while i < self.ships.len() {
+            let ship = &self.ships[i];
+            let Some(doubt) = &ship.doubt else {
+                i += 1;
+                continue;
+            };
+            let block = |c: Cell| BlockPos::in_dimension(ship.dimension, c[0], c[1], c[2]);
+            // Looking loads the chunk, unless nobody has opened that dimension yet.
+            let near = block(doubt.docked.or(ship.berths.first().copied()).map_or([0; 3], |b| b.helm));
+            server::get_block(near);
+            if !server::is_loaded(near) {
+                i += 1;
+                continue;
+            }
+            let found = |b: &Berth| ship.hull.iter().filter(|h| id(&server::get_block(block(b.cell(h.at)))) == id(&h.state)).count();
+            let docked = doubt.docked;
+            // Where she docked, one block is enough: her crew may have taken her apart since.
+            let stands = docked.filter(|b| found(b) > 0).or_else(|| ship.berths.iter().copied().find(|b| found(b) * 2 > ship.hull.len()));
+            if let Some(b) = stands {
+                let ship = self.ships.remove(i);
+                if docked != Some(b) {
+                    info!("{} is back where she cast off: the world was not saved since", ship.name);
+                    for h in ship.hull.iter().filter(|h| store::holds_charge(&h.state)) {
+                        let c = b.cell(h.at);
+                        let s = store::spot(&BlockPos::in_dimension(ship.dimension, c[0], c[1], c[2]));
+                        self.charges.insert(s, h.charge);
+                        store::set_charge(s, h.charge);
+                    }
+                }
+                if let Err(e) = store::delete_ship(ship.id) {
+                    warn!("could not forget ship {}: {e}", ship.id);
+                }
+                continue;
+            }
+            if let Some(b) = docked {
+                info!("{} had docked, but the world was not saved since: she is in the air again", ship.name);
+                for h in ship.hull.iter().filter(|h| store::holds_charge(&h.state)) {
+                    let s = store::spot(&block(b.cell(h.at)));
+                    self.charges.remove(&s);
+                    store::drop_charge(s);
+                }
+            }
+            let ship = &mut self.ships[i];
+            ship.doubt = None;
+            ship.berths.clear();
+            if let Err(e) = store::set_berths(ship.id, &[], None) {
+                warn!("could not save ship {}: {e}", ship.id);
+            }
+            i += 1;
+        }
+    }
+
+    /// Forgets old berths once the world has been saved (`all`: the server is stopping, which
+    /// saves it).
+    fn forget_berths(&mut self, all: bool) {
+        let now = self.tick;
+        self.moored.retain(|m| {
+            let keep = !all && now < m.until;
+            if !keep {
+                if let Err(e) = store::delete_ship(m.id) {
+                    warn!("could not forget ship {}: {e}", m.id);
+                }
+            }
+            keep
+        });
+        for s in &mut self.ships {
+            if s.doubt.is_none() && !s.berths.is_empty() && (all || now >= s.berths_until) {
+                s.berths.clear();
+                if let Err(e) = store::set_berths(s.id, &[], None) {
+                    warn!("could not save ship {}: {e}", s.id);
+                }
+            }
+        }
+    }
+
+    fn wake_and_rest(&mut self) {
+        for i in 0..self.ships.len() {
+            let s = &self.ships[i];
+            if s.doubt.is_some() {
+                continue;
+            }
+            let [x, y, z] = s.motion.pos;
+            let c = world::cell_of([x, y, z]);
+            let loaded = server::is_loaded(BlockPos::in_dimension(s.dimension, c[0], c[1], c[2]));
+            if loaded && !s.awake() {
+                self.sweep(Location::in_dimension(s.dimension, x, y, z));
+                self.ships[i].show();
+                self.seat_returning(i);
+            } else if !loaded && s.awake() {
+                let s = &mut self.ships[i];
+                s.motion.vel = [0.0; 3];
+                s.motion.spin = 0.0;
+                s.save();
+                s.hide();
+            }
+        }
+    }
+
+    /// Takes away ships' entities that belong to no ship any more (the server stopped
+    /// before it could).
+    fn sweep(&self, near: Location) {
+        let ours: HashSet<i32> = self.ships.iter().flat_map(|s| s.shown.iter().map(|e| e.entity)).collect();
+        for e in server::entities_near(near, hull::REACH as f64 * 2.0) {
+            let kind = matches!(e.kind.as_str(), "minecraft:block_display" | "minecraft:interaction");
+            if kind && !ours.contains(&e.id) && server::entity_data(e.id).is_some_and(|d| d.contains(&format!("\"{TAG}\""))) {
+                server::remove_entity(e.id);
+            }
+        }
+    }
+
+    // ---------- crew who leave the game and come back ----------
+
+    fn remember(&self, p: &Player) {
+        for s in &self.ships {
+            if let Some(c) = s.crew.get(&p.id) {
+                let _ = storage::set(&format!("crew:{}", p.uuid), format!("{} {} {} {}", s.id, c[0], c[1], c[2]));
+            }
+        }
+    }
+
+    fn seat_returning(&mut self, i: usize) {
+        for p in server::online_players() {
+            self.reseat(&p, Some(i));
+        }
+    }
+
+    fn reseat(&self, p: &Player, only: Option<usize>) {
+        let key = format!("crew:{}", p.uuid);
+        let Some(v) = storage::get(&key) else { return };
+        let n: Vec<i64> = v.split(' ').filter_map(|x| x.parse().ok()).collect();
+        let [ship, x, y, z] = n[..] else { return storage::delete(&key) };
+        let Some(i) = self.ships.iter().position(|s| s.id == ship) else { return storage::delete(&key) };
+        if only.is_some_and(|o| o != i) || !self.ships[i].awake() {
+            return;
+        }
+        let cell = [x as i32, y as i32, z as i32];
+        if let Some((_, seat)) = self.ships[i].seats.iter().find(|(c, e)| *c == cell && server::passengers(*e).is_empty()) {
+            // Beside the seat first: she may have flown on.
+            server::teleport(p.id, Location { yaw: p.location.yaw, pitch: p.location.pitch, ..self.ships[i].stand(cell, false) });
+            let _ = server::mount(p.id, *seat);
+        }
+        storage::delete(&key);
+    }
+
+    // ---------- fuel ----------
+
+    /// Feeds what the player holds to an ember box or engine with `have` in it. Answers what
+    /// it holds now, if that changed.
+    fn stoke(p: &Player, state: &str, have: f64) -> Option<f64> {
+        let kind = id(state);
+        if kind == blocks::MAINSPRING {
+            p.send_action_bar(&format!("§7Mainspring: wound §f{:.0}%", have / flight::SPRING_FULL * 100.0));
+            return None;
+        }
+        let name = if kind == blocks::EMBER_BOX { "Ember box" } else { "Clatter engine" };
+        let item = p.held_item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+        let Some(worth) = blocks::fuel(item) else {
+            p.send_action_bar(&format!("§7{name}: §f{} §7at full burn", time(have)));
+            return None;
+        };
+        if have + worth > FUEL_FULL {
+            p.send_action_bar(&format!("§7{name}: full, §f{}", time(have)));
+            return None;
+        }
+        if p.game_mode != GameMode::Creative {
+            if server::take_item(p.id, item, 1) == 0 {
+                return None;
+            }
+            if item == "minecraft:lava_bucket" {
+                let _ = p.give("minecraft:bucket", 1);
+            }
+        }
+        server::play_sound("minecraft:item.firecharge.use", p.location, 0.5, 1.3, None);
+        p.send_action_bar(&format!("§7{name}: §f{} §7at full burn", time(have + worth)));
+        Some(have + worth)
+    }
+
+    // ---------- mainsprings and Create's shafts ----------
+
+    /// Asks the Create plugin how fast the parts beside each docked mainspring turn; the
+    /// answers come back as messages.
+    fn ask_shafts(&self) {
+        const ASK: [(Cell, &str); 6] =
+            [([0, -1, 0], "up"), ([0, 1, 0], "down"), ([0, 0, -1], "south"), ([0, 0, 1], "north"), ([-1, 0, 0], "east"), ([1, 0, 0], "west")];
+        for (&(d, x, y, z), &charge) in &self.charges {
+            let at = BlockPos::in_dimension(world::dimension(d), x, y, z);
+            if charge >= flight::SPRING_FULL || !server::is_loaded(at) || id(&server::get_block(at)) != blocks::MAINSPRING {
+                continue;
+            }
+            for (c, side) in ASK {
+                if server::get_block(world::block_at(at, c)).starts_with("create:") {
+                    server::publish("create:speed?", &format!("{d} {} {} {} {side}", x + c[0], y + c[1], z + c[2]));
+                }
+            }
+        }
+    }
+
+    fn shaft_turns(&mut self, payload: &str) {
+        let w: Vec<&str> = payload.split(' ').collect();
+        let [d, x, y, z, side, rpm] = w[..] else { return };
+        let (Ok(d), Ok(x), Ok(y), Ok(z), Ok(rpm)) = (d.parse::<i64>(), x.parse::<i32>(), y.parse::<i32>(), z.parse::<i32>(), rpm.parse::<f64>()) else { return };
+        let o = match side {
+            "up" => [0, 1, 0],
+            "down" => [0, -1, 0],
+            "north" => [0, 0, -1],
+            "south" => [0, 0, 1],
+            "west" => [-1, 0, 0],
+            "east" => [1, 0, 0],
+            _ => return,
+        };
+        let s = (d, x + o[0], y + o[1], z + o[2]);
+        if rpm == 0.0 || !rpm.is_finite() {
+            return;
+        }
+        let at = BlockPos::in_dimension(world::dimension(d), s.1, s.2, s.3);
+        if let Some(c) = self.charges.get_mut(&s).filter(|_| id(&server::get_block(at)) == blocks::MAINSPRING) {
+            // One second of winding: 64 RPM fills a spring in two and a half minutes.
+            *c = (*c + rpm.abs().min(256.0) * 1.25).min(flight::SPRING_FULL);
+            self.unsaved.insert(s);
+        }
+    }
+
+    // ---------- people ----------
+
+    fn aboard(&self, player: i32) -> Option<usize> {
+        let v = server::vehicle(player)?;
+        self.ships.iter().position(|s| s.seats.iter().any(|(_, e)| *e == v))
+    }
+
+    fn ask_aboard(&mut self, p: &Player, i: usize) {
+        let s = &self.ships[i];
+        let form = Form::menu(&s.name, &report(&s.rig, &s.hull)).button("Dock here").button("Rename her").button("Carry on");
+        if let Ok(f) = p.show_form(&form) {
+            self.forms.insert(f, Asked::Aboard(s.id));
+        }
+    }
+
+    fn try_dock(&mut self, p: &Player, i: usize) {
+        match self.dock(i) {
+            Ok(()) => p.send_message("§6Docked. §7Use the helm to cast off again."),
+            Err(e) => p.send_message(&format!("§c{e}")),
+        }
+    }
+}
+
+fn in_world(p: &BlockPos) -> bool {
+    match p.dimension {
+        Dimension::Overworld => (-64..320).contains(&p.y),
+        _ => (0..256).contains(&p.y),
+    }
+}
+
+impl Plugin for Skywright {
+    fn content() -> Content {
+        content::content()
+    }
+
+    fn enable() -> Result<Self, String> {
+        store::init()?;
+        let mut me = Skywright { charges: store::charges()?, ..Skywright::default() };
+        for s in store::ships()? {
+            if s.hull.is_empty() {
+                continue;
+            }
+            let mut ship = Ship::new(s.id, s.name, s.dimension, s.motion, s.hull);
+            if s.docked.is_some() || !s.berths.is_empty() {
+                ship.doubt = Some(Doubt { docked: s.docked });
+                ship.berths = s.berths;
+            }
+            me.ships.push(ship);
+        }
+        permission::declare(FLY, "Cast off, steer and dock ships", 0)?;
+        permission::declare(GIVE, "Get Skywright's parts with /ship give", 2)?;
+        Command::new("ship")
+            .description("Skywright: dock the ship you are on, or see how she is doing")
+            .usage("/ship [info|dock|name <name>|list|give]")
+            .register()?;
+        server::schedule(1, 1);
+        info!("Skywright is ready: {} ships in the air", me.ships.len());
+        Ok(me)
+    }
+
+    fn disable(&mut self) {
+        for p in server::online_players() {
+            self.remember(&p);
+        }
+        self.forget_berths(true);
+        for s in &mut self.ships {
+            if s.awake() {
+                s.save();
+                s.hide();
+            }
+        }
+        for s in self.unsaved.drain() {
+            store::set_charge(s, self.charges.get(&s).copied().unwrap_or(0.0));
+        }
+    }
+
+    fn on_timer(&mut self, _task: u32) -> Outcome {
+        self.tick += 1;
+        if self.tick % 20 == 1 {
+            self.open.clear();
+            self.settle_doubts();
+            self.forget_berths(false);
+            self.wake_and_rest();
+            self.ask_shafts();
+        }
+        for i in 0..self.ships.len() {
+            if self.ships[i].awake() {
+                self.fly(i);
+            }
+        }
+        if self.tick % 200 == 0 {
+            for s in self.unsaved.drain() {
+                store::set_charge(s, self.charges.get(&s).copied().unwrap_or(0.0));
+            }
+        }
+        Outcome::Allow
+    }
+
+    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic == "create:speed" {
+            self.shaft_turns(&payload);
+        }
+        Outcome::Allow
+    }
+
+    fn on_block_place(&mut self, _player: Player, pos: BlockPos, block: String) -> Outcome {
+        if store::holds_charge(&block) {
+            let s = store::spot(&pos);
+            self.charges.insert(s, 0.0);
+            self.unsaved.insert(s);
+        }
+        Outcome::Allow
+    }
+
+    fn on_block_break(&mut self, _player: Player, pos: BlockPos, block: String) -> Outcome {
+        if store::holds_charge(&block) {
+            let s = store::spot(&pos);
+            self.charges.remove(&s);
+            self.unsaved.remove(&s);
+            store::drop_charge(s);
+        }
+        Outcome::Allow
+    }
+
+    fn on_block_change(&mut self, pos: BlockPos, old: String, new: String, _cause: BlockCause) -> Outcome {
+        let s = store::spot(&pos);
+        if store::holds_charge(&old) && id(&old) != id(&new) && self.charges.remove(&s).is_some() {
+            self.unsaved.remove(&s);
+            store::drop_charge(s);
+        }
+        if store::holds_charge(&new) && !self.charges.contains_key(&s) {
+            self.charges.insert(s, 0.0);
+            self.unsaved.insert(s);
+        }
+        Outcome::Allow
+    }
+
+    /// Fuel stays with its block, which a piston would push away from it.
+    fn on_piston(&mut self, _pos: BlockPos, _direction: Direction, _extending: bool, moved: Vec<BlockPos>) -> Outcome {
+        if moved.iter().any(|b| self.charges.contains_key(&store::spot(b))) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_interact(&mut self, player: Player, hand: Hand, _item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        let Some(pos) = block else { return Outcome::Allow };
+        // Sneaking builds onto a part instead of using it.
+        if hand != Hand::MainHand || player.sneaking {
+            return Outcome::Allow;
+        }
+        let state = server::get_block(pos);
+        match id(&state) {
+            blocks::HELM => {
+                if self.first_use(player.id) {
+                    self.ask_launch(&player, pos);
+                }
+                Outcome::Cancel
+            }
+            _ if store::holds_charge(&state) => {
+                if self.first_use(player.id) {
+                    let s = store::spot(&pos);
+                    let have = self.charges.get(&s).copied().unwrap_or(0.0);
+                    if let Some(now) = Self::stoke(&player, &state, have) {
+                        self.charges.insert(s, now);
+                        store::set_charge(s, now);
+                    }
+                }
+                Outcome::Cancel
+            }
+            _ => Outcome::Allow,
+        }
+    }
+
+    fn on_interact_entity(&mut self, player: Player, entity: Entity, hand: Hand) -> Outcome {
+        let hit = self.ships.iter().enumerate().find_map(|(i, s)| s.shown.iter().find(|e| e.entity == entity.id).map(|e| (i, e.at)));
+        let Some((i, at)) = hit else { return Outcome::Allow };
+        if hand != Hand::MainHand || !self.first_use(player.id) {
+            return Outcome::Cancel;
+        }
+        let on = self.aboard(player.id);
+        let state = self.ships[i].state(at).to_string();
+        if store::holds_charge(&state) {
+            let Some(b) = self.ships[i].hull.iter_mut().find(|b| b.at == at) else { return Outcome::Cancel };
+            if let Some(now) = Self::stoke(&player, &state, b.charge) {
+                b.charge = now;
+                self.ships[i].save();
+            }
+            return Outcome::Cancel;
+        }
+        if id(&state) == blocks::HELM && self.ships[i].crew.get(&player.id) == Some(&at) && on == Some(i) {
+            self.ask_aboard(&player, i);
+            return Outcome::Cancel;
+        }
+        if id(&state) == blocks::HELM && !player.has_permission(FLY) {
+            player.send_message("§cYou may not fly ships here (that takes the permission skywright.fly).");
+            return Outcome::Cancel;
+        }
+        if let Some((_, seat)) = self.ships[i].seats.iter().find(|(c, _)| *c == at) {
+            if server::passengers(*seat).is_empty() {
+                if let Err(e) = server::mount(player.id, *seat) {
+                    warn!("{} could not board: {e}", player.name);
+                }
+            } else {
+                player.send_action_bar("§7Someone sits there already.");
+            }
+        }
+        Outcome::Cancel
+    }
+
+    /// The swap-hands key at the helm opens the ship's menu.
+    fn on_swap_hands(&mut self, player: Player) -> Outcome {
+        match self.aboard(player.id) {
+            Some(i) if self.ships[i].crew.get(&player.id) == Some(&[0; 3]) => {
+                self.ask_aboard(&player, i);
+                Outcome::Cancel
+            }
+            _ => Outcome::Allow,
+        }
+    }
+
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        let Some(asked) = self.forms.remove(&form) else { return Outcome::Allow };
+        // Only whoever is at the helm gives orders; they may have let go of it meanwhile.
+        let steers = |me: &Self, ship: i64| {
+            let i = me.ships.iter().position(|s| s.id == ship)?;
+            (me.aboard(player.id) == Some(i) && me.ships[i].crew.get(&player.id) == Some(&[0; 3])).then_some(i)
+        };
+        match (asked, response) {
+            (Asked::Launch(helm), FormResponse::Button(0)) => {
+                let c = helm.center();
+                if player.location.dimension != helm.dimension || player.location.distance(&c) > 10.0 {
+                    player.send_message("§cYou are too far from the helm.");
+                } else if let Err(e) = self.launch(&player, helm) {
+                    player.send_message(&format!("§c{e}"));
+                }
+            }
+            (Asked::Aboard(ship), FormResponse::Button(0)) => {
+                if let Some(i) = steers(self, ship) {
+                    self.try_dock(&player, i);
+                }
+            }
+            (Asked::Aboard(ship), FormResponse::Button(1)) => {
+                if let Some(i) = steers(self, ship) {
+                    let f = Form::input("Name the ship").text("Name", "The Slow Heron", &self.ships[i].name).submit("Paint it on");
+                    if let Ok(f) = player.show_form(&f) {
+                        self.forms.insert(f, Asked::Rename(ship));
+                    }
+                }
+            }
+            (Asked::Rename(ship), FormResponse::Values(v)) => {
+                if let (Some(i), Some(FormValue::Text(name))) = (steers(self, ship), v.into_iter().next()) {
+                    self.rename(i, &name);
+                }
+            }
+            _ => {}
+        }
+        Outcome::Allow
+    }
+
+    fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
+        let list = |me: &Self| {
+            for s in &me.ships {
+                let p = s.motion.pos;
+                server::reply(&format!(
+                    "§e{}§7: {} blocks at {:.0} {:.0} {:.0}, heading {:.0}{}",
+                    s.name,
+                    s.hull.len(),
+                    p[0],
+                    p[1],
+                    p[2],
+                    s.motion.yaw,
+                    if s.awake() { "" } else { " (nobody near)" }
+                ));
+            }
+            server::reply(&format!("§7{} ships in the air", me.ships.len()));
+        };
+        let CommandSender::Player(p) = sender else {
+            list(self);
+            return Outcome::Allow;
+        };
+        let on = self.aboard(p.id);
+        let steering = on.filter(|i| self.ships[*i].crew.get(&p.id) == Some(&[0; 3]));
+        match args.first().map(String::as_str) {
+            None | Some("info") => match on {
+                Some(i) => {
+                    let s = &self.ships[i];
+                    server::reply(&format!("§e{}\n§r{}", s.name, report(&s.rig, &s.hull)));
+                }
+                None => server::reply("§7You are not on a ship. Build one onto a helm and use it."),
+            },
+            Some("dock") => match steering {
+                Some(i) => self.try_dock(&p, i),
+                None => server::reply("§cOnly whoever is at the helm can dock a ship."),
+            },
+            Some("name") if args.len() > 1 => match steering {
+                Some(i) => self.rename(i, &args[1..].join(" ")),
+                None => server::reply("§cOnly whoever is at the helm can name a ship."),
+            },
+            Some("list") if p.op_level >= 2 => list(self),
+            Some("give") => {
+                if !p.has_permission(GIVE) {
+                    server::reply("§cYou may not hand out parts (that takes the permission skywright.give).");
+                    return Outcome::Allow;
+                }
+                let kit = [
+                    ("helm", 1),
+                    ("bench", 2),
+                    ("ember_box", 2),
+                    ("clatter_engine", 1),
+                    ("airscrew", 4),
+                    ("mainspring", 1),
+                    ("fin", 4),
+                    ("buoystone", 8),
+                    ("chock", 8),
+                    ("sailcloth", 64),
+                    ("sailcloth", 64),
+                    ("sailcloth", 64),
+                ];
+                for (item, n) in kit {
+                    let _ = p.give(&format!("skywright:{item}"), n);
+                }
+                let _ = p.give("minecraft:coal", 32);
+                server::reply("§6Everything for a first ship. §7Put the helm on a deck, an ember box under an envelope of sailcloth, and use the helm.");
+            }
+            Some(_) => return Outcome::Cancel,
+        }
+        Outcome::Allow
+    }
+
+    fn on_complete(&mut self, _sender: CommandSender, _command: String, args: Vec<String>) -> Option<Vec<String>> {
+        let last = args.last().map(String::as_str).unwrap_or("");
+        (args.len() <= 1).then(|| ["info", "dock", "name", "list", "give"].iter().filter(|o| o.starts_with(last)).map(|o| o.to_string()).collect())
+    }
+
+    fn on_join(&mut self, player: Player) -> Outcome {
+        self.reseat(&player, None);
+        Outcome::Allow
+    }
+
+    fn on_quit(&mut self, player: Player) -> Outcome {
+        self.remember(&player);
+        self.last_use.remove(&player.id);
+        Outcome::Allow
+    }
+}
+
+impl Skywright {
+    fn rename(&mut self, i: usize, name: &str) {
+        let name: String = name.chars().filter(|c| *c != '§' && !c.is_control()).take(32).collect();
+        if !name.trim().is_empty() {
+            self.ships[i].name = name.trim().to_string();
+            self.ships[i].save();
+        }
+    }
+}
