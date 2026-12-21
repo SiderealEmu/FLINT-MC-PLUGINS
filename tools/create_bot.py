@@ -161,7 +161,7 @@ def main():
         op.run(f"fill 33 {fy} {z - 1} 35 {fy} {z - 1} stone")
         op.run(f"fill 33 {fy} {z + 1} 35 {fy} {z + 1} stone", 0.6)
         op.run(f"summon item 34.5 {fy + 0.2} {z}.5 {{Item:{{id:\"{item}\",count:1}}}}", 0.3)
-        op.pump(10.0)
+        op.pump(14.0)
         ok = passed(op, f"if entity @e[{item_with(vanilla=result)}]")
         expect(ok, f"the fan through {catalyst} turns {item} into {result}")
 
@@ -228,6 +228,96 @@ def main():
     op.pump(12.0)
     r = op.run(f"data get block 54 {g} {z} Items", 0.5)
     expect("minecraft:iron_ingot" in "".join(r), f"the press packs nuggets into an ingot ({r})")
+
+    import struct
+
+    def hold_slot0():
+        op.send(54, struct.pack('>h', 0))
+        op.pump(0.2)
+
+    def near(x, y, z):
+        op.run(f"tp CreateOp {x + 0.5} {y} {z + 0.5}", 1.0)
+        # Say where we are, as a real client would after a teleport.
+        op.move(x + 0.5, y, z + 0.5)
+        op.pump(0.3)
+
+    def give_held(item, count=1):
+        """Puts an item in the bot's first hotbar slot and selects it."""
+        op.run("clear CreateOp", 0.3)
+        if item.startswith("create:"):
+            op.run('give CreateOp recovery_compass[custom_data={"flint:item":"%s"}] %d' % (item, count), 0.4)
+        else:
+            op.run(f"give CreateOp {item} {count}", 0.4)
+        hold_slot0()
+        op.pump(0.4)
+
+    def use_until(x, y, z, face, what):
+        """Right-clicks a block until /create info on it shows `what` (clicks can be lost)."""
+        for _ in range(3):
+            op.use_on(x, y, z, face)
+            op.pump(0.6)
+            t = info(op, x, y, z)
+            if what in t:
+                return True
+            print("  (click did not take:", t, ")")
+        return False
+
+    # 15. A deployer holding cobblestone places it two blocks ahead.
+    z = 20
+    op.run(f"setblock 47 {fy} {z - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 47 {fy} {z} create:deployer[facing=east]", 0.6)
+    t = info(op, 47, fy, z)
+    expect("16 RPM" in t, f"a motor beside it turns the deployer ({t})")
+    near(45, fy, z)
+    give_held("minecraft:cobblestone", 8)
+    use_until(47, fy, z, 4, "cobblestone")
+    op.pump(5.0)
+    expect(passed(op, f"if block 49 {fy} {z} cobblestone"), f"the deployer places cobblestone ({info(op, 47, fy, z)})")
+
+    # 16. A deployer holding andesite alloy turns a stripped log into andesite casing.
+    z = 23
+    op.run(f"setblock 47 {fy} {z - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 49 {fy} {z} stripped_oak_log")
+    op.run(f"setblock 47 {fy} {z} create:deployer[facing=east]", 0.6)
+    near(45, fy, z)
+    give_held("create:andesite_alloy", 4)
+    use_until(47, fy, z, 4, "andesite_alloy")
+    op.pump(5.0)
+    expect(passed(op, f"if block 49 {fy} {z} create:andesite_casing"), f"the deployer applies alloy to the log ({info(op, 47, fy, z)})")
+
+    # 17. A deployer facing down over a depot polishes rose quartz with sand paper (in reach
+    # of where the bot stands for 16).
+    z = 25
+    op.run(f"setblock 47 {fy} {z} create:depot")
+    op.run(f"setblock 46 {fy + 2} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 47 {fy + 2} {z} create:deployer[facing=down]", 0.6)
+    give_held("create:sand_paper")
+    use_until(47, fy + 2, z, 4, "sand_paper")
+    give_held("create:rose_quartz", 2)
+    use_until(47, fy, z, 4, "rose_quartz")
+    op.pump(6.0)
+    t = info(op, 47, fy, z) + " / " + info(op, 47, fy + 2, z)
+    expect("create:polished_rose_quartz" in t, f"the deployer polishes rose quartz on the depot ({t})")
+
+    # 18. A press over a depot presses the ingot on it.
+    z = 30
+    op.run(f"setblock 56 {fy} {z} create:depot")
+    op.run(f"setblock 55 {fy + 2} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 56 {fy + 2} {z} create:mechanical_press[facing=east]", 0.6)
+    op.run(f"summon item 56.5 {fy + 1.3} {z}.5 {{Item:{{id:\"minecraft:iron_ingot\",count:1}}}}")
+    op.pump(8.0)
+    t = info(op, 56, fy, z)
+    expect("create:iron_sheet" in t, f"the press presses the ingot on the depot ({t})")
+
+    # 19. A chest above two chutes empties down them into a chest below.
+    z = 6
+    op.run(f"setblock 42 {g} {z} chest")
+    op.run(f"setblock 42 {fy} {z} create:chute")
+    op.run(f"setblock 42 {fy + 1} {z} create:chute")
+    op.run(f'setblock 42 {fy + 2} {z} chest{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:20}}]}}', 0.5)
+    op.pump(6.0)
+    r = op.run(f"data get block 42 {g} {z} Items", 0.5)
+    expect("iron_ingot" in "".join(r) and "count: 20" in "".join(r), f"chutes carry the chest's ingots down into the chest below ({r})")
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")

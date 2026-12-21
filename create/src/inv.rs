@@ -1,0 +1,170 @@
+//! What Create calls an item handler capability: the items a block offers and takes, the
+//! same way for vanilla containers and for the port's own blocks (basins, depots,
+//! millstones, chutes). Chutes and funnels move items through it.
+
+use crate::kinetics::Kind;
+use crate::machines::STACK;
+use crate::plugin::Create;
+use crate::state::{self, Key, Stack};
+use flint_plugin::prelude::*;
+
+/// Whether a block holds items at all.
+pub fn has_inventory(c: &Create, k: &Key) -> bool {
+    c.basins.contains_key(k)
+        || c.depots.contains_key(k)
+        || c.chutes.contains_key(k)
+        || c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Millstone)
+        || server::container(state::block_pos(k)).is_some()
+}
+
+fn add_to(v: &mut Vec<Stack>, id: &str, mut n: u32, slots: usize, simulate: bool) -> u32 {
+    let mut copy;
+    let v = if simulate {
+        copy = v.clone();
+        &mut copy
+    } else {
+        v
+    };
+    for s in v.iter_mut().filter(|s| s.id == id) {
+        let room = STACK.saturating_sub(s.count).min(n);
+        s.count += room;
+        n -= room;
+    }
+    while n > 0 && v.len() < slots {
+        let put = n.min(STACK);
+        v.push(Stack { id: id.to_string(), count: put });
+        n -= put;
+    }
+    n
+}
+
+/// Puts items into a block (`ItemHandlerHelper.insertItemStacked`): what does not fit.
+pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    if let Some(b) = c.basins.get_mut(k) {
+        let left = add_to(&mut b.inputs, id, count, 9, simulate);
+        if !simulate && left != count {
+            let b = b.clone();
+            crate::processing::save_basin(k, &b);
+        }
+        return left;
+    }
+    if c.depots.contains_key(k) {
+        return crate::deployer::depot_insert(c, k, id, count, simulate);
+    }
+    if c.chutes.contains_key(k) {
+        return crate::chute::chute_insert(c, k, id, count, simulate, 1.0);
+    }
+    if let Some(e) = c.parts.get_mut(k).filter(|e| e.part.kind == Kind::Millstone) {
+        if crate::recipes::milling(id).is_none() {
+            return count;
+        }
+        let have = e.st.input.as_ref().map(|i| i.count).unwrap_or(0);
+        if e.st.input.as_ref().is_some_and(|i| i.id != id) {
+            return count;
+        }
+        let put = STACK.saturating_sub(have).min(count);
+        if !simulate && put > 0 {
+            e.st.input = Some(Stack { id: id.to_string(), count: have + put });
+            state::save(k, e.part, &e.st);
+        }
+        return count - put;
+    }
+    let pos = state::block_pos(k);
+    let Some(slots) = server::container(pos) else { return count };
+    let mut n = count;
+    let max = max_stack(id);
+    for pass in 0..2 {
+        for (i, s) in slots.iter().enumerate() {
+            if n == 0 {
+                break;
+            }
+            let (have, fits) = match s {
+                Some(s) if pass == 0 && s.id == id && s.name.is_none() && s.enchantments.is_empty() => (s.count as u32, true),
+                None if pass == 1 => (0, true),
+                _ => (0, false),
+            };
+            if !fits || have >= max {
+                continue;
+            }
+            let put = (max - have).min(n);
+            if !simulate && server::set_container_slot(pos, i as u32, Some(&ItemStack::new(id, (have + put) as u8))).is_err() {
+                continue;
+            }
+            n -= put;
+        }
+    }
+    n
+}
+
+/// Takes up to `max` items of one kind out of a block that `accept` wants
+/// (`ItemHelper.extract`, upto mode): what was taken.
+pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    if let Some(b) = c.basins.get_mut(k) {
+        let i = b.outputs.iter().position(|s| accept(&s.id))?;
+        let n = b.outputs[i].count.min(max);
+        let id = b.outputs[i].id.clone();
+        if !simulate {
+            b.outputs[i].count -= n;
+            b.outputs.retain(|s| s.count > 0);
+            let b = b.clone();
+            crate::processing::save_basin(k, &b);
+        }
+        return Some(Stack { id, count: n });
+    }
+    if c.depots.contains_key(k) {
+        return crate::deployer::depot_extract(c, k, max, accept, simulate);
+    }
+    if c.chutes.contains_key(k) {
+        return None;
+    }
+    if let Some(e) = c.parts.get_mut(k).filter(|e| e.part.kind == Kind::Millstone) {
+        let i = e.st.outputs.iter().position(|s| accept(&s.id))?;
+        let n = e.st.outputs[i].count.min(max);
+        let id = e.st.outputs[i].id.clone();
+        if !simulate {
+            e.st.outputs[i].count -= n;
+            e.st.outputs.retain(|s| s.count > 0);
+            state::save(k, e.part, &e.st);
+        }
+        return Some(Stack { id, count: n });
+    }
+    let pos = state::block_pos(k);
+    let slots = server::container(pos)?;
+    // Furnaces give only their result (slot 2); other containers any slot.
+    let id = crate::world::id(&server::get_block(pos)).to_string();
+    let only: Option<usize> = matches!(id.as_str(), "minecraft:furnace" | "minecraft:blast_furnace" | "minecraft:smoker").then_some(2);
+    for (i, s) in slots.iter().enumerate() {
+        if only.is_some_and(|o| o != i) {
+            continue;
+        }
+        let Some(s) = s else { continue };
+        if !accept(&s.id) || s.name.is_some() || !s.enchantments.is_empty() || (s.components.is_some() && s.id.starts_with("minecraft:")) {
+            continue;
+        }
+        let n = (s.count as u32).min(max);
+        if !simulate {
+            let mut rest = s.clone();
+            rest.count -= n as u8;
+            let _ = server::set_container_slot(pos, i as u32, if rest.count == 0 { None } else { Some(&rest) });
+        }
+        return Some(Stack { id: s.id.clone(), count: n });
+    }
+    None
+}
+
+/// How many of an item stack in one slot.
+pub fn max_stack(id: &str) -> u32 {
+    let i = id.trim_start_matches("minecraft:");
+    let one = ["_sword", "_pickaxe", "_axe", "_shovel", "_hoe", "_helmet", "_chestplate", "_leggings", "_boots", "bucket", "_boat", "_raft", "potion", "_bed", "shulker_box", "saddle", "minecart", "_horse_armor", "elytra", "trident", "bow", "crossbow", "shield", "totem_of_undying", "shears", "flint_and_steel", "fishing_rod", "mace", "written_book", "writable_book", "music_disc", "_stew", "_soup"];
+    let sixteen = ["ender_pearl", "snowball", "egg", "_sign", "_banner", "honey_bottle", "armor_stand"];
+    if matches!(id, "create:wrench" | "create:goggles" | "create:sand_paper" | "create:red_sand_paper") || one.iter().any(|s| i.ends_with(s) || i == *s) && i != "bucket_of_axolotl" {
+        if i == "bucket" {
+            return 16;
+        }
+        return 1;
+    }
+    if sixteen.iter().any(|s| i.ends_with(s) || i == *s) {
+        return 16;
+    }
+    STACK
+}

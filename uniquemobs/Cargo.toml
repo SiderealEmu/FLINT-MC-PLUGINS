@@ -1,0 +1,17 @@
+[package]
+name = "uniquemobs"
+version = "0.1.0"
+edition = "2024"
+description = "Unique Mobs for Flint: zombies and skeletons with their own faces and clothes, and mini-bosses with gear, traits and loot"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# API 0.18, from FLINT-MC#15; the workspace's own once that is on Flint's main.
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "35a2ecd3568f4c74eb041d88b80a0d2d639799c6" }
+png = "0.18"
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

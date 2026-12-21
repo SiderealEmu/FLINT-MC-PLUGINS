@@ -32,10 +32,27 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   washing; fire: smoking; lava: blasting; soul fire: haunting); the **mechanical drill**
   digs the block in front of it; the **mechanical saw** fells whole trees, and facing up
   cuts the items dropped on it.
+- **Processing:** **crushing wheels** side by side, turning into each other, crush what
+  falls between them (ores into crushed ores); a **basin** holds items and fluids (use it
+  with a bucket, or with an empty hand to take its contents) for the **mechanical mixer**
+  above it (30 RPM or faster) and the **press**, which compacts and packs over a basin;
+  some recipes need heat from a **blaze burner** under the basin (catch a blaze with an
+  empty burner, then feed it fuel, or a blaze cake to make it seethe).
+- **Deployer:** it uses the item it holds two blocks ahead, like a player: it places
+  blocks, applies items (alloy on a log makes casing), strips logs, tills, uses buckets,
+  bone meal and shears. Use it with an item to swap what it holds; sneak with an empty hand
+  to switch it to punch mode, where it hits mobs and mines blocks with its tool. Facing
+  down over a **depot** it runs Create's deploying recipes on the depot's item, and sand
+  paper polishes (rose quartz). Put items on a depot by hand or by dropping them on it; a
+  press over a depot presses the item on it.
+- **Chutes:** stacked, they carry items down from a container or what is dropped on them
+  into the container, chute or open air below; an encased fan under or over the column
+  blows the items up instead. Basins, depots and millstones take items from them too.
+- **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and
   **stressometer** show them to anyone who looks.
-- `/create info` (or `/create info x y z`) describes a part.
+- `/create info` (or `/create info x y z`) describes a part, a basin, a burner or a depot.
 
 ## What is different from Create, for now
 

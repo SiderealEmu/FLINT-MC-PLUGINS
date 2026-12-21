@@ -26,7 +26,7 @@ pub struct ItemEnt {
 pub fn item_entities(center: Location, radius: f64) -> Vec<ItemEnt> {
     server::entities_near(center, radius)
         .into_iter()
-        .filter(|e| e.kind == "minecraft:item")
+        .filter(|e| e.kind == "minecraft:item" && !crate::deployer::is_shown(e.id))
         .filter_map(|e| {
             let item = e.item?;
             Some(ItemEnt { id: e.id, item: item.id, count: item.count as u32, at: e.location })
@@ -54,7 +54,7 @@ pub fn drop_stacks(stacks: &[(String, u32)], at: Location) {
 }
 
 /// Whether an item entity rests on the ground (the API's entity has no flag for it).
-fn on_ground(id: i32) -> bool {
+pub fn on_ground(id: i32) -> bool {
     server::entity_data(id).is_some_and(|d| d.contains("OnGround:1b"))
 }
 
@@ -103,7 +103,7 @@ pub fn on_speed_changed(_k: Key, e: &mut Entry, _before: f32, _after: f32) {
 }
 
 pub fn tick(c: &mut Create) {
-    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw | Kind::Mixer)).map(|(k, _)| *k).collect();
+    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw | Kind::Mixer | Kind::Deployer)).map(|(k, _)| *k).collect();
     let mut fanned: HashSet<i32> = HashSet::new();
     for k in keys {
         let speed = c.speed_at(&k);
@@ -119,6 +119,7 @@ pub fn tick(c: &mut Create) {
             Kind::Millstone => millstone(c, k, speed),
             Kind::Press => press(c, k, speed),
             Kind::Mixer => crate::processing::mixer(c, k, speed),
+            Kind::Deployer => crate::deployer::tick(c, k, speed),
             Kind::Fan => fan(c, k, speed, &mut fanned),
             Kind::Drill | Kind::Saw => breaker(c, k, speed),
             _ => {}
@@ -126,6 +127,8 @@ pub fn tick(c: &mut Create) {
     }
     c.fan_items.retain(|id, _| fanned.contains(id));
     crate::processing::tick(c);
+    crate::deployer::tick_all(c);
+    crate::chute::tick(c);
 }
 
 // ---------------------------------------------------------------- millstone
@@ -301,12 +304,16 @@ fn press(c: &mut Create, k: Key, speed: f32) {
     // Over a basin the press compacts and packs instead (`MechanicalPressBlockEntity` as a
     // `BasinOperatingBlockEntity`).
     let basin = (k.0, k.1.add(0, -2, 0));
-    if c.basins.contains_key(&basin) {
-        let found = if speed != 0.0 { crate::processing::find(c, &basin, crate::processing::Mode::Compacting) } else { None };
+    let on_depot = c.depots.contains_key(&basin);
+    if c.basins.contains_key(&basin) || on_depot {
+        // Over a depot the press presses the item on it (`BeltPressingCallbacks`).
+        let pressing = if on_depot && speed != 0.0 { crate::deployer::depot_item(c, &basin).and_then(|i| recipes::pressing(&i)) } else { None };
+        let found = if on_depot || speed == 0.0 { None } else { crate::processing::find(c, &basin, crate::processing::Mode::Compacting) };
+        let ready = found.is_some() || pressing.is_some();
         let e = c.parts.get_mut(&k).unwrap();
         let st = &mut e.st;
         if !st.running {
-            if speed == 0.0 || found.is_none() {
+            if speed == 0.0 || !ready {
                 return;
             }
             st.scan_cooldown -= 1;
@@ -319,6 +326,9 @@ fn press(c: &mut Create, k: Key, speed: f32) {
             return;
         }
         if st.run_ticks == CYCLE / 2 && speed != 0.0 {
+            if let Some(r) = pressing {
+                crate::deployer::process_depot(c, &basin, r.results);
+            }
             if let Some(r) = found {
                 crate::processing::apply(c, &basin, r);
                 let _ = server::spawn_particle("minecraft:crit", pos.offset(0, -2, 0).center(), 6, Vec3::new(0.2, 0.2, 0.2), 0.05, None);
@@ -658,7 +668,7 @@ fn breaker(c: &mut Create, k: Key, speed: f32) {
     e.st.next_progress = ((h / break_speed) as i32).max(1);
 }
 
-fn hit_sound(s: &str) -> &'static str {
+pub fn hit_sound(s: &str) -> &'static str {
     let id = world::id(s);
     if is_log(id) || id.contains("planks") {
         "minecraft:block.wood.hit"

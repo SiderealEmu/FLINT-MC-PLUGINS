@@ -1,0 +1,191 @@
+//! Tiles of the flat map: 128 by 128 columns with the block, height, water, light and biome
+//! of each. They hold what is there, not a picture: the web page (and the minimap) colour
+//! them, so night, height shading and what is under the mouse need no other files.
+//!
+//! A file is one deflated (zlib) block of bytes: `FMT1`, the length of a JSON header (u32,
+//! little endian), the header (`{"blocks": [...], "biomes": [...]}`), then one byte for each
+//! column, row by row from the north west, for each of: block (low byte, high byte), height
+//! plus 64 (low, high), water depth, light, biome. Block 0 is nothing. A block is its name,
+//! with `|rrggbb` behind it when the colour tables do not know it.
+
+use crate::colors;
+use crate::scan::{Chunk, Column};
+use std::collections::HashMap;
+
+pub const SIDE: usize = 128;
+const AREA: usize = SIDE * SIDE;
+const MAGIC: &[u8; 4] = b"FMT1";
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Tile {
+    /// The first is empty: nothing there.
+    pub blocks: Vec<String>,
+    pub biomes: Vec<String>,
+    pub cells: Vec<Column>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Header {
+    blocks: Vec<String>,
+    biomes: Vec<String>,
+}
+
+impl Default for Tile {
+    fn default() -> Tile {
+        Tile { blocks: vec![String::new()], biomes: Vec::new(), cells: vec![Column::default(); AREA] }
+    }
+}
+
+/// How a tile names a block.
+fn entry(state: &str, map_color: u32) -> String {
+    let name = colors::base_name(state);
+    if colors::look(name).is_some() { name.to_string() } else { format!("{name}|{map_color:06x}") }
+}
+
+fn place(list: &mut Vec<String>, name: String) -> usize {
+    list.iter().position(|n| *n == name).unwrap_or_else(|| {
+        list.push(name);
+        list.len() - 1
+    })
+}
+
+impl Tile {
+    /// Put the columns of a chunk in; `cx` and `cz` are its place in the tile, 0 to 7.
+    /// False when nothing changed.
+    pub fn put(&mut self, cx: usize, cz: usize, chunk: &Chunk, cols: &[Column]) -> bool {
+        let mut blocks: Vec<Option<u16>> = vec![None; chunk.data.palette.len()];
+        let mut biomes: Vec<Option<u8>> = vec![None; chunk.data.biomes.len()];
+        let mut changed = false;
+        for (i, c) in cols.iter().enumerate() {
+            let mut c = *c;
+            if c.block > 0 {
+                let s = c.block as usize - 1;
+                c.block = *blocks[s].get_or_insert_with(|| place(&mut self.blocks, entry(&chunk.data.palette[s], chunk.data.map_colors[s])) as u16);
+                let b = c.biome as usize;
+                c.biome = *biomes[b].get_or_insert_with(|| {
+                    let name = chunk.data.biomes[b].trim_start_matches("minecraft:");
+                    place(&mut self.biomes, name.to_string()).min(255) as u8
+                });
+            }
+            let cell = &mut self.cells[(cz * 16 + i / 16) * SIDE + cx * 16 + i % 16];
+            changed |= *cell != c;
+            *cell = c;
+        }
+        changed
+    }
+
+    /// Put a tile of the next closer zoom in, at half its size; `qx` and `qz` (0 or 1) are the
+    /// quarter it covers. Each cell shows the most common block of the four it stands for.
+    pub fn put_quarter(&mut self, qx: usize, qz: usize, from: &Tile) {
+        let blocks: Vec<u16> = from.blocks.iter().map(|b| place(&mut self.blocks, b.clone()) as u16).collect();
+        let biomes: Vec<u8> = from.biomes.iter().map(|b| place(&mut self.biomes, b.clone()).min(255) as u8).collect();
+        for z in 0..SIDE / 2 {
+            for x in 0..SIDE / 2 {
+                let four = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dx, dz)| from.cells[(z * 2 + dz) * SIDE + x * 2 + dx]);
+                let votes = |c: &Column| four.iter().filter(|o| o.block == c.block && (o.depth > 0) == (c.depth > 0)).count();
+                let mut best = four[0];
+                for c in &four[1..] {
+                    if c.block > 0 && (best.block == 0 || votes(c) > votes(&best)) {
+                        best = *c;
+                    }
+                }
+                if best.block > 0 {
+                    best.light = four.iter().map(|c| c.light).max().unwrap_or(0);
+                    best.block = blocks[best.block as usize];
+                    best.biome = biomes[best.biome as usize];
+                }
+                self.cells[(qz * SIDE / 2 + z) * SIDE + qx * SIDE / 2 + x] = best;
+            }
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.cells.iter().all(|c| c.block == 0)
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        // Only the names still used, in the order they are met.
+        let (mut blocks, mut biomes) = (vec![String::new()], Vec::new());
+        let (mut to_block, mut to_biome) = (HashMap::from([(0u16, 0u16)]), HashMap::new());
+        let mut planes = vec![0u8; AREA * 7];
+        for (i, c) in self.cells.iter().enumerate().filter(|(_, c)| c.block > 0) {
+            let block = *to_block.entry(c.block).or_insert_with(|| {
+                blocks.push(self.blocks[c.block as usize].clone());
+                (blocks.len() - 1) as u16
+            });
+            let biome = *to_biome.entry(c.biome).or_insert_with(|| {
+                biomes.push(self.biomes[c.biome as usize].clone());
+                (biomes.len() - 1) as u8
+            });
+            let h = (c.height + 64) as u16;
+            for (p, v) in [block as u8, (block >> 8) as u8, h as u8, (h >> 8) as u8, c.depth, c.light, biome].into_iter().enumerate() {
+                planes[p * AREA + i] = v;
+            }
+        }
+        pack(MAGIC, &Header { blocks, biomes }, &planes)
+    }
+
+    pub fn decode(file: &[u8]) -> Option<Tile> {
+        let raw = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(file, 4 << 20).ok()?;
+        let rest = raw.strip_prefix(MAGIC)?;
+        let (len, rest) = rest.split_first_chunk::<4>()?;
+        let (head, planes) = rest.split_at_checked(u32::from_le_bytes(*len) as usize)?;
+        let Header { blocks, biomes } = serde_json::from_slice(head).ok()?;
+        if planes.len() != AREA * 7 {
+            return None;
+        }
+        let p = |n: usize, i: usize| planes[n * AREA + i];
+        let cells: Vec<Column> = (0..AREA)
+            .map(|i| match u16::from_le_bytes([p(0, i), p(1, i)]) {
+                0 => Column::default(),
+                block => Column { block, height: u16::from_le_bytes([p(2, i), p(3, i)]) as i16 - 64, depth: p(4, i), light: p(5, i), biome: p(6, i) },
+            })
+            .collect();
+        let sound = cells.iter().all(|c| c.block == 0 || (c.block as usize) < blocks.len() && (c.biome as usize) < biomes.len());
+        (sound && !blocks.is_empty()).then_some(Tile { blocks, biomes, cells })
+    }
+}
+
+/// A file: a mark, a JSON header and bytes, deflated.
+pub fn pack(magic: &[u8; 4], header: &impl serde::Serialize, body: &[u8]) -> Vec<u8> {
+    let head = serde_json::to_vec(header).unwrap_or_default();
+    let mut raw = Vec::with_capacity(head.len() + body.len() + 8);
+    raw.extend(magic);
+    raw.extend((head.len() as u32).to_le_bytes());
+    raw.extend(head);
+    raw.extend(body);
+    miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scan::Cut;
+    use crate::scan::tests::chunk;
+
+    #[test]
+    fn tiles_keep_what_is_put_in() {
+        let c = chunk(|x, y, z| match y {
+            0..=3 => "minecraft:stone",
+            4 if x == z && x % 2 == 0 => "gems:ruby_block",
+            _ => "minecraft:air",
+        });
+        let cols = c.columns(Cut::Top);
+        let mut t = Tile::default();
+        assert!(t.is_empty());
+        assert!(t.put(7, 2, &c, &cols));
+        assert!(!t.put(7, 2, &c, &cols), "the same again changes nothing");
+        let back = Tile::decode(&t.encode()).unwrap();
+        let at = |t: &Tile, x: usize, z: usize| (t.blocks[t.cells[z * SIDE + x].block as usize].clone(), t.cells[z * SIDE + x].height);
+        assert_eq!(at(&back, 112, 32), ("gems:ruby_block|000000".into(), 4));
+        assert_eq!(at(&back, 113, 32), ("stone".into(), 3));
+        assert_eq!(at(&back, 111, 32), (String::new(), 0));
+        assert_eq!(back.biomes, ["plains"]);
+        assert!(Tile::decode(&t.encode()[..40]).is_none());
+
+        let mut far = Tile::default();
+        far.put_quarter(1, 0, &back);
+        assert_eq!(at(&far, 64 + 60, 20), ("stone".into(), 3), "a corner of stone among the four outvotes");
+        assert_eq!(at(&far, 60, 20).0, "");
+    }
+}

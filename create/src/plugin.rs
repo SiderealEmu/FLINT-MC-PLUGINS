@@ -43,6 +43,10 @@ pub struct Create {
     pub basins: HashMap<Key, crate::processing::Basin>,
     pub burners: HashMap<Key, crate::processing::Burner>,
     pub crushers: HashMap<Key, crate::processing::Crusher>,
+    /// What deployers hold, and what is on depots.
+    pub deployers: HashMap<Key, crate::deployer::Deployer>,
+    pub depots: HashMap<Key, crate::deployer::Depot>,
+    pub chutes: HashMap<Key, crate::chute::Chute>,
 }
 
 impl Create {
@@ -88,6 +92,9 @@ impl Create {
     pub fn remove_part(&mut self, k: Key) {
         let Some(e) = self.parts.remove(&k) else { return };
         state::delete(&k);
+        if e.part.kind == Kind::Deployer {
+            crate::deployer::removed(self, &k);
+        }
         machines::drop_contents(k, &e);
         self.forget(k);
     }
@@ -231,6 +238,12 @@ impl Create {
             let heat = crate::processing::heat_under(self, k);
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
         }
+        if let Some(ch) = self.chutes.get(k) {
+            return crate::chute::describe(ch);
+        }
+        if let Some(d) = self.depots.get(k) {
+            return crate::deployer::describe_depot(d);
+        }
         if let Some(b) = self.burners.get(k) {
             return format!("§6Blaze Burner§7: §f{:?}", b.heat());
         }
@@ -266,6 +279,9 @@ impl Create {
                 }
                 if cap > 0.0 {
                     s += &format!(" §7| network {}", stress_word(used, cap));
+                }
+                if e.part.kind == Kind::Deployer {
+                    s += &crate::deployer::describe_deployer(&self.deployers.get(k).cloned().unwrap_or_default());
                 }
                 s
             }
@@ -460,6 +476,7 @@ fn place_sound(kind: Kind) -> &'static str {
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor => "minecraft:block.metal.place",
         Kind::Millstone | Kind::CrushingWheel => "minecraft:block.stone.place",
         Kind::Mixer => "minecraft:block.metal.place",
+        Kind::Deployer => "minecraft:block.wood.place",
         _ => "minecraft:block.wood.place",
     }
 }
@@ -527,6 +544,8 @@ impl Plugin for Create {
             }
         }
         crate::processing::block_changed(self, pos, &old, &new);
+        crate::deployer::block_changed(self, pos, &old, &new);
+        crate::chute::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -585,6 +604,18 @@ impl Plugin for Create {
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        // Nuggets of experience (`ExperienceNuggetItem.use`): 3 experience each; sneaking
+        // uses the whole stack.
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == "create:experience_nugget") {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            let n = if player.sneaking { item.as_ref().map(|i| i.count as u32).unwrap_or(1) } else { 1 };
+            server::take_item(player.id, "create:experience_nugget", n);
+            server::give_experience(player.id, 3 * n as i32);
+            server::play_sound("minecraft:entity.experience_orb.pickup", player.location, 0.3, 1.0, None);
+            return Outcome::Cancel;
+        }
         let Some(pos) = block else { return Outcome::Allow };
         if hand != Hand::MainHand {
             return Outcome::Allow;
@@ -607,6 +638,10 @@ impl Plugin for Create {
                 }
                 Kind::CreativeMotor => {
                     self.motor_form(&player, k);
+                    return Outcome::Cancel;
+                }
+                Kind::Deployer => {
+                    crate::deployer::use_deployer(self, &player, k, item);
                     return Outcome::Cancel;
                 }
                 Kind::Millstone if item.is_none() => {
@@ -635,6 +670,14 @@ impl Plugin for Create {
         // Basins and blaze burners.
         let here = server::get_block(pos);
         let here_id = world::id(&here);
+        if here_id == crate::deployer::DEPOT {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::deployer::use_depot(self, &player, k, item.clone()) {
+                return Outcome::Cancel;
+            }
+        }
         if here_id == crate::processing::BASIN || crate::processing::is_burner(here_id) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -722,6 +765,10 @@ impl Plugin for Create {
                     ("create:blaze_burner", 1),
                     ("create:blaze_cake", 4),
                     ("create:whisk", 1),
+                    ("create:deployer", 2),
+                    ("create:depot", 2),
+                    ("create:sand_paper", 1),
+                    ("create:chute", 8),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);
