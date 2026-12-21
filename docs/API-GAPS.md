@@ -29,6 +29,7 @@ Ordered by how much of Create each one holds back.
 | 17 | **Smithing, brewing and custom recipe types in the recipe book** | Sequenced assembly, mechanical crafting, the recipe viewer (JEI-like) | Not started |
 | 18 | **Fire on entities** (`set_fire(entity, ticks)`) | Fan fire and lava set mobs alight | Damage only |
 | 19 | **Wooden blocks that do not burn**: the wood material copies oak planks, fire included | Casings, cogwheels, fans, deployers: a fan blowing through fire burns itself | Those blocks use the metal material (pickaxe, metal sounds) |
+| 20 | **Block entity contents of vanilla blocks**: a campfire's cooking items, a jukebox's record | Mechanical arms putting food on campfires and records in jukeboxes | Arms cannot pick campfires or jukeboxes |
 
 ## Order of the Flint pull requests
 

@@ -41,7 +41,9 @@ SUPPORTED = {
     "deployer", "depot", "brass_hand", "electron_tube", "rose_quartz", "polished_rose_quartz",
     "sand_paper", "red_sand_paper",
     # Logistics.
-    "chute", "andesite_funnel", "brass_funnel", "weighted_ejector", "belt_connector",
+    "chute", "andesite_funnel", "brass_funnel", "weighted_ejector", "belt_connector", "item_vault",
+    # The mechanical arm.
+    "mechanical_arm", "brass_casing", "precision_mechanism",
 }
 
 # Items Create names that the port gives another id.
@@ -63,6 +65,7 @@ COMMON = {
     "c:glass_blocks": "minecraft:glass",
     "c:strings": "minecraft:string",
     "c:rods/wooden": "minecraft:stick",
+    "c:barrels/wooden": "minecraft:barrel",
     "c:dusts/redstone": "minecraft:redstone",
     "c:raw_materials/iron": "minecraft:raw_iron",
     "c:raw_materials/gold": "minecraft:raw_gold",

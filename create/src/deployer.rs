@@ -379,6 +379,61 @@ pub fn depot_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: boo
     count - put
 }
 
+/// `DeployerItemHandler.insertItem`: into the deployer's hand, if empty or the same item.
+pub fn deployer_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    let d = c.deployers.entry(*k).or_default();
+    let max = crate::inv::max_stack(id);
+    let put = match &d.held {
+        None => count.min(max),
+        Some(h) if h.id == id && plain(h) => max.saturating_sub(h.count as u32).min(count),
+        Some(_) => 0,
+    };
+    if !simulate && put > 0 {
+        match &mut d.held {
+            Some(h) => h.count += put as u8,
+            None => d.held = Some(ItemStack::new(id, put as u8)),
+        }
+        let dd = d.clone();
+        save_deployer(k, &dd);
+    }
+    count - put
+}
+
+fn plain(s: &ItemStack) -> bool {
+    s.name.is_none() && s.enchantments.is_empty() && s.components.is_none()
+}
+
+/// `DeployerItemHandler.extractItem`: what it could not hold first, then its hand.
+pub fn deployer_extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    let d = c.deployers.get_mut(k)?;
+    let taken = if let Some(i) = d.overflow.iter().position(|s| accept(&s.id)) {
+        let n = d.overflow[i].count.min(max);
+        let id = d.overflow[i].id.clone();
+        if !simulate {
+            d.overflow[i].count -= n;
+            d.overflow.retain(|s| s.count > 0);
+        }
+        Stack { id, count: n }
+    } else {
+        // Tools with damage or names stay: the arm only moves plain items.
+        let h = d.held.as_mut().filter(|h| accept(&h.id) && plain(h))?;
+        let n = (h.count as u32).min(max);
+        let id = h.id.clone();
+        if !simulate {
+            h.count -= n as u8;
+            if h.count == 0 {
+                d.held = None;
+            }
+        }
+        Stack { id, count: n }
+    };
+    if !simulate {
+        let dd = c.deployers[k].clone();
+        save_deployer(k, &dd);
+    }
+    Some(taken)
+}
+
 /// Takes items off a depot: what processing made first, then the item on it.
 pub fn depot_extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
     let d = c.depots.get_mut(k)?;

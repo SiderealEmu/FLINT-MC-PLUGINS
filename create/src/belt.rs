@@ -267,7 +267,7 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
         let k = (first.0, p);
         let ok = match c.parts.get(&k) {
             Some(e) => e.part.kind == Kind::Shaft && e.part.orient == Orient::Axis(axis),
-            None => world::is_air(&world::block_at(&k, Pos::new(0, 0, 0))) || world::is_passable(&world::block_at(&k, Pos::new(0, 0, 0))),
+            None => world::is_air(&world::block_at(&k, k.1)) || world::is_passable(&world::block_at(&k, k.1)),
         };
         if !ok {
             return Err("something is in the way");
@@ -622,7 +622,7 @@ fn resolve_ending(c: &Create, dim: u8, next: Pos, mf: Dir) -> Ending {
     if takes_from_belt(c, &nk, mf) {
         return Ending::Insert;
     }
-    let s = world::block_at(&nk, Pos::new(0, 0, 0));
+    let s = world::block_at(&nk, nk.1);
     if world::is_air(&s) || world::is_passable(&s) {
         Ending::Eject
     } else {
@@ -658,6 +658,10 @@ fn insert_into(c: &mut Create, k: &Key, mf: Dir, id: &str, count: u32) -> u32 {
 /// A machine above the segment wants to hold the item still and work on it
 /// (`BeltProcessingBehaviour` two blocks up: a press or a deployer).
 fn holds(c: &Create, dim: u8, seg: Pos, item: &str) -> bool {
+    // An arm reaching for the segment (`BeltPoint.keepAlive`).
+    if c.arm_locks.contains(&(dim, seg)) {
+        return true;
+    }
     let above = (dim, seg.add(0, 2, 0));
     let Some(e) = c.parts.get(&above) else { return false };
     if c.speed_at(&above) == 0.0 {

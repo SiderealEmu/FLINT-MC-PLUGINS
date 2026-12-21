@@ -39,9 +39,16 @@ funnel facing it, stop at a solid block, or fly off; players and mobs ride too; 
 deployers above hold items and work on them, fans' air processes them; an empty hand takes
 items off, a shaft on a segment adds a pulley; breaking a segment takes the belt apart.
 
+Item vaults (joining into cuboids up to 3 wide and 3x as long, 20 stacks a block) and the
+mechanical arm (points picked with its item, range 5, Create's phases, speed and selection
+modes, every arm target Create has except the jukebox, campfire, mechanical crafter and
+packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism
+item (its sequenced assembly recipe comes with phase 5).
+
 Still to do: belts between upright shafts (sideways belts), belt casings and tunnels, dyeing
-belts, belt funnels, diagonal chutes, smart chutes, mechanical arms, item vaults; hoppers
-and funnels feeding deployers; the ejector's target picked by clicking.
+belts, belt funnels, diagonal chutes, smart chutes; arms hung from a ceiling and arms that
+play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
+target picked by clicking.
 
 ## Phase 3: processing
 

@@ -103,13 +103,13 @@ pub fn on_speed_changed(_k: Key, e: &mut Entry, _before: f32, _after: f32) {
 }
 
 pub fn tick(c: &mut Create) {
-    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw | Kind::Mixer | Kind::Deployer | Kind::Ejector)).map(|(k, _)| *k).collect();
+    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw | Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Arm)).map(|(k, _)| *k).collect();
     let mut fanned: HashSet<i32> = HashSet::new();
     for k in keys {
         let speed = c.speed_at(&k);
         let kind = c.parts[&k].part.kind;
         let running = matches!(kind, Kind::Press | Kind::Mixer) && c.parts[&k].st.running;
-        if speed == 0.0 && !running && kind != Kind::Ejector && !(kind == Kind::Millstone && c.tick % 4 == 0) {
+        if speed == 0.0 && !running && !matches!(kind, Kind::Ejector | Kind::Arm) && !(kind == Kind::Millstone && c.tick % 4 == 0) {
             continue;
         }
         if !world::loaded(&k) {
@@ -121,6 +121,7 @@ pub fn tick(c: &mut Create) {
             Kind::Mixer => crate::processing::mixer(c, k, speed),
             Kind::Deployer => crate::deployer::tick(c, k, speed),
             Kind::Ejector => crate::ejector::tick(c, k, speed),
+            Kind::Arm => crate::arm::tick(c, k, speed),
             Kind::Fan => fan(c, k, speed, &mut fanned),
             Kind::Drill | Kind::Saw => breaker(c, k, speed),
             _ => {}
@@ -132,6 +133,8 @@ pub fn tick(c: &mut Create) {
     crate::chute::tick(c);
     crate::funnel::tick(c);
     crate::ejector::tick_flights(c);
+    crate::arm::tick_all(c);
+    crate::arm::belt_locks(c);
     crate::belt::tick(c);
 }
 
