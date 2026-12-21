@@ -1,0 +1,14 @@
+[package]
+name = "skills"
+version = "0.1.0"
+edition = "2024"
+description = "Skills that level up as you play: 19 skills with passive perks, timed abilities, parties and leaderboards"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { workspace = true }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
