@@ -17,6 +17,9 @@ title = "World map"
 # The address players open, as /map tells it to them: "https://map.example.org". Left
 # empty, they are told the port of this server's address.
 public_url = ""
+# With the Waystones plugin beside this one: show its stones ("all", "global" or "none").
+# Private stones are never shown.
+waystones = "all"
 
 [render]
 # How many milliseconds of every tick (50 ms) may go into drawing. More draws a new world
@@ -64,6 +67,7 @@ caves = true
 pub struct Config {
     pub title: String,
     pub public_url: String,
+    pub waystones: String,
     pub render: Render,
     pub web: Web,
     pub minimap: Minimap,
@@ -103,7 +107,7 @@ pub struct Minimap {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { title: "World map".into(), public_url: String::new(), render: Default::default(), web: Default::default(), minimap: Default::default() }
+        Config { title: "World map".into(), public_url: String::new(), waystones: "all".into(), render: Default::default(), web: Default::default(), minimap: Default::default() }
     }
 }
 

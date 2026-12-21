@@ -24,7 +24,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 name = "create"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.15.0",
+ "flint-plugin 0.16.0",
 ]
 
 [[package]]
@@ -34,9 +34,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
+name = "essentials"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "flint-plugin 0.16.0",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "fastrand"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
 name = "flint-plugin"
-version = "0.15.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#3b8f3de9566783380ca83a5fc05554e93c952674"
+version = "0.16.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#5db2a1f457e87381779158c044eef9de49be28fb"
 dependencies = [
  "wit-bindgen",
 ]
@@ -44,7 +61,15 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.17.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-jcvhd9#619793bd3713fc18c6cd35b3bf54afe34c245559"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=ce9a4191a9f92e33b86ffa226b090cd92cd92513#ce9a4191a9f92e33b86ffa226b090cd92cd92513"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.19.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7b9ba0a03a54635a95c193cd53ef331814bbd73a#7b9ba0a03a54635a95c193cd53ef331814bbd73a"
 dependencies = [
  "wit-bindgen",
 ]
@@ -121,7 +146,7 @@ dependencies = [
 name = "maps"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.17.0",
+ "flint-plugin 0.19.0",
  "miniz_oxide",
  "serde",
  "serde_json",
@@ -230,6 +255,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "skills"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.16.0",
+ "toml",
+]
+
+[[package]]
+name = "skywright"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.17.0",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -246,10 +286,12 @@ version = "0.9.12+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf92845e79fc2e2def6a5d828f0801e29a2f8acc037becc5ab08595c7d5e9863"
 dependencies = [
+ "indexmap",
  "serde_core",
  "serde_spanned",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow 0.7.15",
 ]
 
@@ -270,6 +312,12 @@ checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow 1.0.5",
 ]
+
+[[package]]
+name = "toml_writer"
+version = "1.2.0+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "unicode-ident"
@@ -309,6 +357,13 @@ dependencies = [
  "hashbrown",
  "indexmap",
  "semver",
+]
+
+[[package]]
+name = "waystones"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.16.0",
 ]
 
 [[package]]

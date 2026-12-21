@@ -1,0 +1,144 @@
+# Settings of the skills plugin. After a change: /skills reload
+
+[general]
+# Dimensions where skills do nothing: "overworld", "the_nether", "the_end".
+disabled_dimensions = []
+
+[levels]
+# "short": perks are complete at level 100. "long": at level 1000, with smaller steps.
+# Both take equally long. Choose before players start: changing it later does not convert
+# the levels they have.
+scale = "short"
+# How much experience the next level takes, counted in levels of the long scale (a level of
+# the short scale is ten of them).
+#   linear:      base + per_level * level
+#   exponential: base + factor * level ^ exponent
+curve = "linear"
+base = 1000
+per_level = 20
+factor = 0.1
+exponent = 1.8
+# The highest level of a skill, and of all skills together. 0: no limit.
+cap = 0
+power_cap = 0
+
+[experience]
+# Everything times this. (/xprate changes it for a while, for an event.)
+rate = 1.0
+# Fighting other players.
+pvp = 1.0
+# Mobs that came out of a spawner. (Needs Flint plugin API 0.17 or newer to tell them apart.)
+spawner_mobs = 0.0
+# Less experience for a skill once a player earned `diminishing_after` in it within ten minutes.
+diminishing_returns = false
+diminishing_after = 20000
+
+[rates]
+# Experience of single skills times this.
+acrobatics = 1.0
+alchemy = 1.0
+archery = 1.0
+axes = 1.0
+crossbows = 1.0
+excavation = 1.0
+fishing = 1.0
+herbalism = 1.0
+maces = 1.0
+mining = 1.0
+repair = 1.0
+salvage = 1.0
+smelting = 1.0
+spears = 1.0
+swords = 1.0
+taming = 1.0
+tridents = 1.0
+unarmed = 1.0
+woodcutting = 1.0
+
+[skills]
+# Turn whole skills off.
+acrobatics = true
+alchemy = true
+archery = true
+axes = true
+crossbows = true
+excavation = true
+fishing = true
+herbalism = true
+maces = true
+mining = true
+repair = true
+salvage = true
+smelting = true
+spears = true
+swords = true
+taming = true
+tridents = true
+unarmed = true
+woodcutting = true
+
+[abilities]
+# The longest an ability may last, in seconds. 0: no limit.
+max_seconds = 0
+# The most blocks Tree Feller takes down at once.
+tree_feller_max_blocks = 1000
+# Turn single abilities off.
+berserk = true
+giga_drill_breaker = true
+green_terra = true
+serrated_strikes = true
+skull_splitter = true
+super_breaker = true
+tree_feller = true
+blast_mining = true
+
+[cooldowns]
+# Seconds until an ability can be used again.
+berserk = 240
+giga_drill_breaker = 240
+green_terra = 240
+serrated_strikes = 240
+skull_splitter = 240
+super_breaker = 240
+tree_feller = 240
+blast_mining = 60
+
+[combat]
+# Limit Break adds damage against players and bosses only, or against every mob.
+limit_break_on_all_mobs = false
+
+[blocks]
+# Right-click these with gear in hand to repair it, or to take it apart.
+repair = "minecraft:iron_block"
+salvage = "minecraft:gold_block"
+
+[death]
+# Levels a player loses when they die, in percent, and how much of their levels a player who
+# kills them takes.
+levels_lost_percent = 0
+levels_stolen_percent = 0
+
+[display]
+# A bar at the top of the screen when a skill gains experience. (/xpbar for one player)
+experience_bars = true
+level_up_sound = true
+# The health of what a Java player hits, above their hotbar.
+mob_health = true
+# Tell everyone when a player reaches a multiple of this many levels in all. 0: never.
+announce_every = 100
+
+[party]
+max_members = 8
+# How near members must be to share experience, in blocks.
+share_range = 75
+# Shared experience times this before it is split.
+share_bonus = 1.1
+# Seconds between teleports to a party member.
+teleport_cooldown = 120
+# Whether members can hurt each other.
+friendly_fire = false
+
+[repair]
+# Repairing may cost a piece of gear its enchantments; Arcane Forging keeps them.
+# Players are asked before they lose any.
+may_lose_enchantments = true

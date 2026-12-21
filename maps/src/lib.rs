@@ -729,8 +729,6 @@ impl Plugin for Maps {
         maps.write_markers();
         maps.write_live(&[]);
         server::schedule(1, 1);
-        // Other plugins may have markers to send.
-        server::publish("maps:ready", "");
         Ok(maps)
     }
 
@@ -757,6 +755,11 @@ impl Plugin for Maps {
     }
 
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        if topic == "waystones:stone" && from == "waystones" && self.cfg.waystones != "none" {
+            if let Err(e) = self.markers.stone(&payload, self.cfg.waystones == "global") {
+                warn!("{topic}: {e}");
+            }
+        }
         if topic == "maps:marker" || topic == "maps:area" {
             if let Err(e) = self.markers.tell(&from, &topic, &payload) {
                 warn!("{topic} from {from}: {e}");
@@ -768,6 +771,13 @@ impl Plugin for Maps {
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.tick += 1;
         let t = self.tick;
+        if t == 1 {
+            // Now that every plugin is there: they may have markers to send.
+            server::publish("maps:ready", "");
+            if self.cfg.waystones != "none" {
+                server::publish("waystones:list", "");
+            }
+        }
         if t % 10 == 0 {
             for (d, x, z) in self.render.look_for_changes() {
                 self.slices.retain(|k, _| (k.0, k.1, k.2) != (d, x, z));

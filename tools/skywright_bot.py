@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""End-to-end test of the Skywright plugin on a real Flint server, with Flint's own scripted
+Java client (tools/javabot.py and tools/plugin_bot.py in the Flint repository).
+
+The server runs in offline mode on a flat creative world, with skywright.wasm in plugins/
+and ops.json naming ShipOp at level 4:
+
+    python3 tools/skywright_bot.py ops > <server folder>/ops.json
+    python3 tools/skywright_bot.py <flint tools folder> <host> <port> <outdir>
+
+The bot builds a small airship with /fill, casts off from the helm, climbs, drives, turns,
+runs into a wall, docks, and checks that every block and the chest's contents came back.
+"""
+
+import json
+import re
+import sys
+
+NAME = "ShipOp"
+
+if sys.argv[1] == "ops":
+    import hashlib
+    import uuid
+
+    h = bytearray(hashlib.md5(f"OfflinePlayer:{NAME}".encode()).digest())
+    h[6] = (h[6] & 0x0F) | 0x30
+    h[8] = (h[8] & 0x3F) | 0x80
+    print(json.dumps([{"uuid": str(uuid.UUID(bytes=bytes(h))), "name": NAME, "level": 4, "bypassesPlayerLimit": False}]))
+    sys.exit(0)
+
+sys.path.insert(0, sys.argv[1])
+from javabot import vi  # noqa: E402
+from plugin_bot import dialog, join, press  # noqa: E402
+import javabot  # noqa: E402
+
+RESULTS = []
+FORWARD, BACK, LEFT, RIGHT, JUMP, SHIFT, SPRINT = 1, 2, 4, 8, 16, 32, 64
+SB_INTERACT, SB_INPUT = 26, 43
+
+
+def expect(cond, what):
+    print(("PASS " if cond else "FAIL ") + what, flush=True)
+    RESULTS.append(bool(cond))
+    return cond
+
+
+def main():
+    host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
+    javabot.setup(host, port, out, {})
+    op = join(NAME, out)
+
+    def passed(test):
+        return any("Test passed" in t for t in op.run("execute " + test, 0.3))
+
+    def count(selector):
+        r = " ".join(op.run(f"execute if entity {selector}", 0.4))
+        m = re.search(r"[Cc]ount: (\d+)", r)
+        return int(m.group(1)) if m else 0
+
+    def ship():
+        """Where the ship is and how it heads, from /ship list."""
+        r = " ".join(op.run("ship list", 0.3))
+        m = re.search(r"(\d+) blocks at (-?\d+) (-?\d+) (-?\d+), heading (\d+)", r)
+        return tuple(int(v) for v in m.groups()) if m else None
+
+    def keys(k, secs):
+        """Hold keys for a while, ticking as the client does."""
+        op.send(SB_INPUT, bytes([k]))
+        op.pump(secs)
+        op.send(SB_INPUT, b"\0")
+        op.pump(0.1)
+
+    def answer(button):
+        d = dialog(op) or {}
+        acts = [a.get("action", {}).get("payload", {}) for a in d.get("actions", [])]
+        form = next((a["form"] for a in acts if "form" in a), None)
+        if form is None:
+            return d, []
+        return d, press(op, {"form": form, "button": button}, 1.0)
+
+    for rule in ("doDaylightCycle", "doMobSpawning"):
+        op.run(f"gamerule {rule} false", 0.1)
+    op.run("kill @e[type=!player]")
+    # Survival, so that falls and walls would hurt if the plugin let them.
+    op.run("difficulty peaceful")  # flat worlds have slimes
+    op.run(f"gamemode survival {NAME}")
+    op.run(f"effect give {NAME} instant_health 1 10")
+
+    def health():
+        m = re.search(r"([\d.]+)f", " ".join(op.run(f"data get entity {NAME} Health", 0.3)))
+        return float(m.group(1)) if m else None
+
+    op.run(f"tp {NAME} 0.5 ~ 5.5", 0.6)
+    fy = int(round(op.pos[1]))
+    g = fy - 1
+    op.run(f"fill -12 {fy} -40 12 {fy + 25} 12 air", 0.3)
+    op.run(f"fill -12 {fy} -12 12 {fy + 25} 12 air", 0.8)
+
+    # The ship: a plank deck, an envelope 5 wide inside, helm, fire, engine and screws. The
+    # helm's face looks south at the bot, so ahead is north.
+    d, h = fy, fy + 1
+    e_ = h + 8  # the highest layer inside the envelope
+    op.run(f"fill -2 {d} -3 2 {d} 2 oak_planks")
+    op.run(f"setblock 0 {h} 0 skywright:helm[facing=south]")
+    op.run(f"setblock 1 {h} 0 skywright:bench")
+    op.run(f"setblock 0 {h} -2 skywright:ember_box")
+    op.run(f"setblock -2 {h} 1 skywright:clatter_engine[facing=south]")
+    op.run(f"setblock -1 {d} 3 skywright:airscrew[facing=south]")
+    op.run(f"setblock 1 {d} 3 skywright:airscrew[facing=south]")
+    op.run(f'setblock 2 {h} -3 chest[facing=east]{{Items:[{{Slot:4b,id:"minecraft:diamond",count:7}}]}}')
+    op.run(f"setblock -2 {h} 2 oak_fence")
+    op.run(f"setblock -2 {h + 1} 2 torch")
+    op.run(f"setblock 2 {h} 0 oak_door[half=lower,facing=east]")
+    op.run(f"setblock 2 {h + 1} 0 oak_door[half=upper,facing=east]")
+    op.run(f"setblock 1 {h} -3 red_bed[part=head,facing=east]")
+    op.run(f"setblock 0 {h} -3 red_bed[part=foot,facing=east]")
+    for x, z in ((-2, -3), (2, 2)):
+        op.run(f"fill {x} {h} {z} {x} {h + 3} {z} oak_fence keep")
+    e = h + 4
+    op.run(f"fill -3 {e} -4 3 {e + 5} 2 skywright:sailcloth")
+    op.run(f"fill -2 {e} -3 2 {e + 4} 1 air", 0.8)
+    op.run(f"setblock -1 {e_} 0 iron_chain[axis=y]")
+    op.run(f"setblock -1 {e_ - 1} 0 lantern[hanging=true]")
+
+    # 1. Fuel, and the helm's report.
+    op.run(f"give {NAME} coal 64", 0.4)
+    op.run(f"tp {NAME} 0.5 {h} 1.5", 0.4)
+    op.use_on(0, h, -2)
+    op.pump(0.4)
+    op.use_on(0, h, 0)
+    op.pump(0.8)
+    shown = dialog(op) or {}
+    expect("Most lift" in json.dumps(shown) and "Too heavy" not in json.dumps(shown), f"the helm says the ship can fly ({json.dumps(shown)[:420]})")
+    expect("cold" not in json.dumps(shown), "coal lit the ember box")
+    expect("Nothing drives" in json.dumps(shown), "it says the engine has no fuel")
+    _, said = answer(1)
+    expect(passed(f"if block 0 {h} 0 skywright:helm") and not ship(), "'Not yet' leaves her where she stands")
+    op.use_on(-2, h, 1)
+    op.pump(0.4)
+
+    # 2. Casting off.
+    before = {}
+    for name, (x, y, z) in {"chest": (2, h, -3), "helm": (0, h, 0), "cloth": (3, e, 0), "torch": (-2, h + 1, 2)}.items():
+        before[name] = passed(f"unless block {x} {y} {z} air")
+    op.run("kill @e[type=item]")
+    op.use_on(0, h, 0)
+    op.pump(0.8)
+    shown, said = answer(0)
+    at = ship()
+    expect(all(before.values()) and at is not None, f"she casts off ({at}, {said})")
+    expect(passed(f"if block 0 {h} 0 air") and passed(f"if block 3 {e} 0 air") and passed(f"if block -2 {h + 1} 2 air"), "her blocks left the world")
+    items = count("@e[type=item]")
+    what = " ".join(op.run("data get entity @e[type=item,limit=1] Item", 0.3)) if items else ""
+    expect(items == 0, f"nothing dropped ({items} items {what})")
+    shells = count("@e[type=block_display,tag=skywright]")
+    expect(shells > 100, f"she is shown as {shells} block displays")
+    rides = " ".join(op.run(f"data get entity {NAME} RootVehicle.Entity.id", 0.3))
+    print("     vehicle:", rides[:160])
+
+    # 3. Climbing, holding height, driving, turning.
+    start = at
+    keys(JUMP, 3.0)
+    up = ship()
+    expect(up and up[2] >= start[2] + 6, f"jump climbs ({start} -> {up})")
+    op.pump(3.0)
+    held = ship()
+    expect(held and abs(held[2] - up[2]) <= 2, f"she holds her height ({up} -> {held})")
+    expect(passed(f"if entity @a[name={NAME},y={held[2]},dy=3]"), "her pilot is up there with her")
+    keys(FORWARD, 4.0)
+    on = ship()
+    expect(on and on[3] <= held[3] - 8 and abs(on[1] - held[1]) <= 1, f"forward drives her north ({held} -> {on})")
+    op.pump(1.0)
+    keys(RIGHT, 1.5)
+    round_ = ship()
+    expect(round_ and 10 <= round_[4] <= 200, f"right turns her clockwise ({on} -> {round_})")
+    for _ in range(40):
+        now = ship()
+        off = (now[4] - 90 + 180) % 360 - 180
+        if abs(off) < 12:
+            break
+        keys(LEFT if off > 0 else RIGHT, 0.2)
+    op.pump(1.0)
+    now = ship()
+    expect(now and abs(now[4] - 90) < 40, f"she comes about to the east ({now})")
+
+    # 4. A wall ahead stops her.
+    n, x, y, z, head = now
+    op.run(f"fill {x + 14} {y - 6} {z - 14} {x + 14} {y + 14} {z + 14} stone", 0.8)
+    keys(FORWARD, 9.0)
+    stopped = ship()
+    expect(stopped and x + 2 <= stopped[1] < x + 14, f"a wall stops her ({now} -> {stopped})")
+    op.run(f"fill {x + 14} {y - 6} {z - 14} {x + 14} {y + 14} {z + 14} air", 0.8)
+
+    # 5. Sinking to the ground and docking there, a quarter turn round.
+    keys(SPRINT, 12.0)
+    low = ship()
+    expect(low and fy <= low[2] <= fy + 2, f"sprint sinks her to the ground ({low})")
+    said = op.run("ship dock", 1.5)
+    expect(any("Docked" in t for t in said) and not ship(), f"she docks ({said})")
+    hp = health()
+    expect(hp == 20.0, f"flying and docking did her pilot no harm ({hp})")
+    left = count("@e[tag=skywright]")
+    expect(left == 0, f"no display is left behind ({left})")
+    hx, hy, hz = low[1], None, low[3]
+    spot = None
+    for yy in range(fy - 1, fy + 4):
+        for xx in range(hx - 2, hx + 3):
+            for zz in range(hz - 2, hz + 3):
+                if spot is None and passed(f"if block {xx} {yy} {zz} skywright:helm"):
+                    spot = (xx, yy, zz)
+    if expect(spot is not None, f"her helm is a block again ({spot})"):
+        xx, yy, zz = spot
+        q = round(low[4] / 90) % 4
+        turn = lambda dx, dz: [(dx, dz), (-dz, dx), (-dx, -dz), (dz, -dx)][q]
+        way = lambda f: ["north", "east", "south", "west"][(["north", "east", "south", "west"].index(f) + q) % 4]
+        cx, cz = turn(2, -3)
+        items = " ".join(op.run(f"data get block {xx + cx} {yy} {zz + cz} Items", 0.4))
+        expect("diamond" in items and "7" in items, f"the chest kept its diamonds ({items})")
+        expect(passed(f"if block {xx} {yy} {zz} skywright:helm[facing={way('south')}]"), "the helm turned with her")
+        expect(passed(f"if block {xx + cx} {yy} {zz + cz} chest[facing={way('east')}]"), "so did the chest")
+        tx, tz = turn(-2, 2)
+        expect(passed(f"if block {xx + tx} {yy + 1} {zz + tz} torch"), "the torch stands on its fence")
+        (ux, uz), (bx, bz), (lx, lz) = turn(2, 0), turn(1, -3), turn(-1, 0)
+        expect(passed(f"if block {xx + ux} {yy} {zz + uz} oak_door[half=lower]") and passed(f"if block {xx + ux} {yy + 1} {zz + uz} oak_door[half=upper]"), "the door has both halves")
+        expect(passed(f"if block {xx + bx} {yy} {zz + bz} red_bed[part=head,facing={way('east')}]"), "the bed is made")
+        expect(passed(f"if block {xx + lx} {yy + 7} {zz + lz} lantern[hanging=true]"), "the lantern hangs from its chain")
+        blocks = start[0]
+        op.run(f"tp {NAME} {xx + .5} {yy + 1} {zz + .5}", 0.4)
+        op.use_on(xx, yy, zz)
+        op.pump(0.8)
+        d = json.dumps(dialog(op) or {})
+        expect(f"Blocks: {blocks}" in d, f"all {blocks} blocks are back ({d[:260]} {op.chat[-3:]} at {op.pos})")
+        # 6. Off again; letting go of the helm leaves her hanging, and the helm can be taken again.
+        answer(0)
+        keys(JUMP, 3.0)
+        op.run(f"gamemode creative {NAME}")
+        keys(SHIFT, 0.4)
+        op.pump(2.0)
+        a = ship()
+        expect(a and a[2] > fy + 4, f"with nobody at the helm she keeps her height ({a})")
+    # 7. With the Create plugin loaded too, a shaft winds a mainspring.
+    if "create" in " ".join(op.run("plugins", 0.4)).lower():
+        op.run(f"tp {NAME} 40.5 {fy} 40.5", 1.0)
+        op.run(f"setblock 42 {fy} 40 create:creative_motor[facing=east]")
+        op.run(f"setblock 43 {fy} 40 create:shaft[axis=x]")
+        op.run(f"setblock 44 {fy} 40 skywright:mainspring", 5.0)
+        op.chat.clear()
+        op.use_on(44, fy, 40)
+        op.pump(0.5)
+        r = " ".join(op.chat)
+        m = re.search(r"wound §f(\d+)%", r)
+        expect(m and int(m.group(1)) >= 0 and "wound" in r, f"the mainspring says how far it is wound ({r})")
+        op.pump(12.0)
+        op.chat.clear()
+        op.use_on(44, fy, 40)
+        op.pump(0.5)
+        n = re.search(r"wound §f(\d+)%", " ".join(op.chat))
+        expect(m and n and int(n.group(1)) > int(m.group(1)), f"Create's shaft winds it ({r} -> {' '.join(op.chat)})")
+    print(f"{sum(RESULTS)}/{len(RESULTS)} passed")
+    sys.exit(0 if all(RESULTS) else 1)
+
+
+main()

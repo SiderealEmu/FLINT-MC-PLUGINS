@@ -1,0 +1,120 @@
+# Maps
+
+A minimap on the screen in the game, and a map of the world for browsers, flat and in 3D.
+It works for Java and Bedrock players, with nothing to install on their side.
+
+Maps is an original plugin with its own drawing, icons and web page. It needs a Flint server
+with plugin API 0.19 (whole chunks, pictures on the screen, web sites), which
+[FLINT-MC#16](https://github.com/SiderealEmu/FLINT-MC/pull/16) adds.
+
+## Setting it up
+
+1. Put `maps.wasm` into the server's `plugins/` folder.
+2. Give the web map an address in the server's `flint.toml` and restart the server:
+
+   ```toml
+   [plugins.web]
+   maps = "0.0.0.0:8123"
+   ```
+
+3. Open `http://<the server's address>:8123`. Players on the internet need that port opened
+   like the game's own.
+
+Without an address there is only the minimap. `127.0.0.1:8123` keeps the page to the
+machine itself, for a web server in front of it that adds HTTPS. Then set `public_url` in
+`plugins/maps/config.toml`, so that `/map` gives players the right link.
+
+The page has no login: whoever can reach the address sees the whole map and the players on
+it.
+
+## The web map
+
+- Flat and 3D views of the overworld, the Nether (under its roof) and the End, and a view of
+  the overworld's caves.
+- Drag to move, scroll or pinch to zoom, right-drag or two fingers to turn the 3D view. WASD
+  or the arrow keys move too. A link keeps the place it was copied at.
+- Day, night, or the light as it is in the game now, with torches and lava glowing.
+- Players where they are, facing the way they face. Click one to follow them.
+- Places and areas, with a search. Hover over the land for its block, height and biome.
+- It keeps up by itself: a change in the world shows after some seconds.
+
+The land that exists is drawn once when the plugin first starts, and from then on what
+changes. New land is drawn as players walk into it. Nothing is generated for the map.
+
+## The minimap
+
+| | |
+|---|---|
+| Java, with the server's resource pack | On the screen, in a corner |
+| Java without the pack, Bedrock | A map to hold: `/minimap item` |
+
+It shows the land around the player, other players, places and the player's own waypoints.
+Under ground it shows the cave around them. `/minimap settings` opens a form for size,
+corner, zoom and what is shown; each player has their own.
+
+On Java the picture hangs on a boss bar, so real boss bars move down by one. Servers that do
+not want this can turn it off for all with `enabled = false` under `[minimap]`.
+
+## Commands
+
+| Command | Does | Permission |
+|---|---|---|
+| `/map` | The web map's address | `maps.map` |
+| `/map hide`, `/map show` | Leave the web map and others' minimaps, or come back | `maps.hide` (all) |
+| `/map marker add <name> [color] [icon]` | Put a place on everyone's maps | `maps.markers` (op 2) |
+| `/map marker remove <name>`, `list` | | `maps.markers` |
+| `/map area start <name> [color]`, `point`, `finish`, `cancel` | Draw an area by walking to its corners; two corners make a rectangle | `maps.markers` |
+| `/map area remove <name>` | | `maps.markers` |
+| `/map render [world or radius]` | Draw a world, or the land around you, again | `maps.render` (op 2) |
+| `/map status`, `/map cancel` | How far the drawing is; stop drawing whole worlds | `maps.render` |
+| `/minimap [on\|off]` | The minimap on the screen | `maps.minimap` |
+| `/minimap settings`, `/minimap item` | Settings; a map to hold, and back again | `maps.minimap` |
+| `/waypoint add <name> [color] [icon]`, `remove`, `list` | Marks only you see. `/wp` is short for it | `maps.waypoint` |
+
+Colours: red, orange, yellow, lime, green, cyan, blue, purple, pink, brown, white, gray, or
+`#rrggbb`. Icons: pin, house, star, flag, skull, portal, waystone, shop, sword, tower, mine,
+dot.
+
+Where a player last died is marked on their own minimap.
+
+## Settings
+
+`plugins/maps/config.toml` is written at the first start and explains each setting. After a
+change: `/plugins reload`. The ones that matter most:
+
+- `render.budget_ms` (6): how much of each 50 ms tick may go into drawing. A step that takes
+  longer is made up for by drawing less in the next ticks.
+- `render.three_d` (on): the 3D view takes 1 to 3 MB for every 512 by 512 blocks, more than
+  all the rest.
+- `render.worlds`, `render.caves`: what is drawn.
+- `web.players`, `web.hide_sneaking` and the like: who is seen.
+
+The tiles are in `plugins/maps/web/tiles`. To draw everything afresh, stop the server and
+delete that folder and `state.json`.
+
+## For other plugins
+
+With [Waystones](../waystones) beside it, its stones are on the maps (`waystones` in the
+config: `all`, `global` or `none`; private ones never).
+
+Any plugin can put places and areas on the maps with a message:
+
+```rust
+server::publish("maps:marker", r#"{"id":"mill","name":"Old Mill","world":"overworld","x":10,"y":70,"z":-4,"icon":"house","color":"yellow"}"#);
+server::publish("maps:area", r##"{"id":"town","name":"Town","world":"overworld","color":"#3d7de8","points":[[0,0],[80,0],[80,60]]}"##);
+server::publish("maps:marker", r#"{"id":"mill","remove":true}"#);
+```
+
+`id` is the plugin's own; the same `id` again changes the place. The maps do not keep them
+over a restart: they say `maps:ready` when they start, and that is the time to send them.
+
+## How it is made
+
+`src/scan.rs` finds what is seen in each column of a chunk, `tile.rs` and `mesh.rs` write
+flat and 3D tiles, and `render.rs` decides what is drawn when. The page in `web/` colours
+the tiles itself, so day, night and torchlight need no tiles of their own. `minimap.rs` draws
+the picture for the game.
+
+`assets/blocks.txt` and `assets/biomes.txt` hold one or two average colours for each block
+and the tints of each biome, and no pictures of the game. `tools/block_colors.py` makes them
+from Mojang's client for a new game version.

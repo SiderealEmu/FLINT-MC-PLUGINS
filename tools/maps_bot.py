@@ -230,6 +230,17 @@ def main():
     m = page("markers.json")
     expect(m == {"areas": [], "markers": []}, "markers and areas go away again")
 
+    # A dimension that opens now: none of its first chunks may be missed.
+    op.run("execute in minecraft:the_nether run tp @s 0 90 0")
+
+    def whole():
+        t = tile("the_nether/surface/0/0_0.fmt")
+        return t and all(any(t[1][cz * 2048 + r * 128 + cx * 16 + i] for r in range(16) for i in range(16)) for cz in range(6) for cx in range(6))
+
+    expect(until(op, whole, 60), "the Nether is drawn without gaps")
+    op.run(f"execute in minecraft:overworld run tp @s {x} {high + 5} {z}")
+    op.pump(1)
+
     print(f"{sum(RESULTS)} of {len(RESULTS)} checks passed")
     sys.exit(0 if all(RESULTS) else 1)
 

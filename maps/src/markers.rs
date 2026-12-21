@@ -57,6 +57,20 @@ struct Told {
     points: Option<Vec<(i32, i32)>>,
 }
 
+/// A stone as the Waystones plugin tells of it.
+#[derive(Deserialize)]
+struct Stone {
+    id: i64,
+    kind: String,
+    name: String,
+    dimension: String,
+    x: i32,
+    y: i32,
+    z: i32,
+    global: bool,
+    gone: bool,
+}
+
 /// Names of markers as keys: letters and digits of any script, `-` and `_`.
 pub fn key(name: &str) -> String {
     let mut out: String = name.trim().to_lowercase().chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
@@ -124,6 +138,21 @@ impl Markers {
         gone
     }
 
+    /// What the Waystones plugin says of one of its stones (topic `waystones:stone`).
+    pub fn stone(&mut self, payload: &str, only_global: bool) -> Result<(), String> {
+        let s: Stone = serde_json::from_str(payload).map_err(|e| e.to_string())?;
+        let id = format!("waystones/{}", s.id);
+        if s.gone || only_global && !s.global {
+            if self.told.remove(&id).is_some() {
+                self.version += 1;
+            }
+            return Ok(());
+        }
+        let color = if s.kind == "sharestone" { "purple" } else { "cyan" };
+        let said = serde_json::json!({ "id": s.id.to_string(), "name": s.name, "world": s.dimension, "x": s.x, "y": s.y, "z": s.z, "icon": "waystone", "color": color });
+        self.tell("waystones", "maps:marker", &said.to_string())
+    }
+
     /// A message of another plugin.
     pub fn tell(&mut self, from: &str, topic: &str, payload: &str) -> Result<(), String> {
         let t: Told = serde_json::from_str(payload).map_err(|e| e.to_string())?;
@@ -139,7 +168,8 @@ impl Markers {
         let name = t.name.unwrap_or(t.id);
         let c = t.color.as_deref().map_or(Some(COLORS[6].1), color).ok_or("no such colour")?;
         let color = format!("#{:06x}", colors::number(c));
-        if self.told.len() + self.told_areas.len() >= 2 * MOST {
+        let known = self.told.contains_key(&id) || self.told_areas.contains_key(&id);
+        if !known && self.told.len() + self.told_areas.len() >= 2 * MOST {
             return Err("too many".into());
         }
         if topic == "maps:area" {
@@ -216,6 +246,19 @@ mod tests {
         m.tell("x", "maps:area", r#"{"id":"b","points":[[0,0],[1,1],[0,1]]}"#).unwrap();
         m.tell("waystones", "maps:marker", r#"{"id":"a","remove":true}"#).unwrap();
         assert_eq!((m.all().count(), m.all_areas().count()), (0, 1));
+    }
+
+    #[test]
+    fn waystones_are_places() {
+        let mut m = Markers::default();
+        let stone = |global: bool, gone: bool| format!(r#"{{"id":4,"kind":"waystone","block":"waystones:waystone","name":"Old Mill","dimension":"minecraft:the_nether","x":-3,"y":70,"z":8,"global":{global},"gone":{gone}}}"#);
+        m.stone(&stone(false, false), true).unwrap();
+        assert_eq!(m.all().count(), 0, "only the global ones");
+        m.stone(&stone(false, false), false).unwrap();
+        let a = m.all().next().unwrap();
+        assert_eq!((a.name.as_str(), a.world.as_str(), a.x, a.y, a.z, a.icon.as_str()), ("Old Mill", "the_nether", -3, 70, 8, "waystone"));
+        m.stone(&stone(false, true), false).unwrap();
+        assert_eq!(m.all().count(), 0);
     }
 
     #[test]
