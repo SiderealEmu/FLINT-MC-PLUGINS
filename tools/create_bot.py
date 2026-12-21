@@ -85,7 +85,7 @@ def main():
 
     # 2. Cogwheels: a large cog next to a small one on the same axis gears down.
     z = 4
-    op.run(f"setblock 0 {fy} {z} create:creative_motor_up")
+    op.run(f"setblock 0 {fy} {z} create:creative_motor")
     op.run(f"setblock 0 {fy + 1} {z} create:cogwheel")
     op.run(f"setblock 1 {fy + 1} {z} create:cogwheel")
     op.run(f"setblock 2 {fy + 1} {z + 1} create:large_cogwheel", 0.6)
@@ -121,7 +121,7 @@ def main():
     # 6. The millstone grinds wheat into flour (fed by a cogwheel beside it), and pushes
     # it into a chest below.
     z = 18
-    op.run(f"setblock 20 {fy} {z} create:creative_motor_up")
+    op.run(f"setblock 20 {fy} {z} create:creative_motor")
     op.run(f"setblock 20 {fy + 1} {z} create:cogwheel")
     op.run(f"setblock 21 {fy + 1} {z} create:millstone")
     op.run(f"setblock 21 {fy} {z} chest", 0.6)

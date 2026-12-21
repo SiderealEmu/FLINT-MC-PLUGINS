@@ -62,10 +62,13 @@ pub fn item_entities(center: Location, radius: f64) -> Vec<ItemEnt> {
         .collect()
 }
 
-/// Whether a location is inside a block's space, shrunk by `inset` on every side.
+/// Whether a dropped item (its 0.25 box standing on `at`) touches a block's space shrunk
+/// by `inset` on every side, as `getEntitiesOfClass(ItemEntity, new AABB(pos).deflate(inset))`
+/// finds it. An item lying on the floor of the block counts.
 fn inside(at: &Location, b: &BlockPos, inset: f64) -> bool {
-    let within = |v: f64, lo: i32| v >= lo as f64 + inset && v <= lo as f64 + 1.0 - inset;
-    within(at.x, b.x) && within(at.y, b.y) && within(at.z, b.z)
+    const HALF: f64 = 0.125;
+    let overlaps = |lo: f64, hi: f64, block: i32| lo < block as f64 + 1.0 - inset && hi > block as f64 + inset;
+    overlaps(at.x - HALF, at.x + HALF, b.x) && overlaps(at.y, at.y + 2.0 * HALF, b.y) && overlaps(at.z - HALF, at.z + HALF, b.z)
 }
 
 fn drop_stacks(stacks: &[(String, u32)], at: Location) {
