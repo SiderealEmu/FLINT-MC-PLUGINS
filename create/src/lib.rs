@@ -11,6 +11,7 @@ pub mod recipes;
 pub mod content;
 pub mod machines;
 pub mod plugin;
+mod processing;
 pub mod state;
 pub mod world;
 

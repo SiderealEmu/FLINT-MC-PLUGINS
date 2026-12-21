@@ -30,6 +30,13 @@ SUPPORTED = {
     "clutch", "gearshift", "encased_fan", "hand_crank", "water_wheel", "millstone",
     "mechanical_press", "mechanical_drill", "mechanical_saw", "speedometer", "stressometer",
     "creative_motor",
+    # Processing (phase 3).
+    "crushing_wheel", "crushed_raw_iron", "crushed_raw_gold", "crushed_raw_copper", "crushed_raw_zinc",
+    "raw_zinc", "raw_zinc_block", "zinc_ingot", "zinc_nugget", "zinc_block", "zinc_ore", "deepslate_zinc_ore",
+    "copper_nugget", "experience_nugget", "experience_block", "brass_ingot", "brass_nugget", "brass_sheet",
+    "brass_block", "cinder_flour", "powdered_obsidian", "asurine", "crimsite", "limestone", "ochrum",
+    "scorchia", "scoria", "veridium", "mechanical_mixer", "basin", "blaze_burner", "empty_blaze_burner",
+    "blaze_cake_base", "blaze_cake", "whisk",
 }
 
 # Items Create names that the port gives another id.
@@ -57,6 +64,46 @@ COMMON = {
     "c:raw_materials/copper": "minecraft:raw_copper",
     "c:obsidians": "minecraft:obsidian",
     "c:crops/wheat": "minecraft:wheat",
+    "c:ingots/zinc": "create:zinc_ingot",
+    "c:ingots/brass": "create:brass_ingot",
+    "c:nuggets/zinc": "create:zinc_nugget",
+    "c:nuggets/brass": "create:brass_nugget",
+    "c:nuggets/copper": "create:copper_nugget",
+    "c:plates/brass": "create:brass_sheet",
+    "c:raw_materials/zinc": "create:raw_zinc",
+    "c:storage_blocks/zinc": "create:zinc_block",
+    "c:storage_blocks/brass": "create:brass_block",
+    "c:storage_blocks/raw_zinc": "create:raw_zinc_block",
+    "c:storage_blocks/raw_iron": "minecraft:raw_iron_block",
+    "c:storage_blocks/raw_gold": "minecraft:raw_gold_block",
+    "c:storage_blocks/raw_copper": "minecraft:raw_copper_block",
+    "c:ores/zinc": "create:zinc_ore",
+    "c:ores/iron": "#minecraft:iron_ores",
+    "c:ores/gold": "#minecraft:gold_ores",
+    "c:ores/copper": "#minecraft:copper_ores",
+    "c:ores/coal": "#minecraft:coal_ores",
+    "c:ores/diamond": "#minecraft:diamond_ores",
+    "c:ores/emerald": "#minecraft:emerald_ores",
+    "c:ores/lapis": "#minecraft:lapis_ores",
+    "c:ores/redstone": "#minecraft:redstone_ores",
+    "c:ores/quartz": "minecraft:nether_quartz_ore",
+    "c:eggs": "#minecraft:eggs",
+    "c:dusts/glowstone": "minecraft:glowstone_dust",
+    "c:gems/quartz": "minecraft:quartz",
+    "c:gems/diamond": "minecraft:diamond",
+    "c:gems/emerald": "minecraft:emerald",
+    "c:gems/lapis": "minecraft:lapis_lazuli",
+    "c:gems/amethyst": "minecraft:amethyst_shard",
+    "c:dyes": "#minecraft:dyes",
+    "c:leathers": "minecraft:leather",
+    "c:slime_balls": "minecraft:slime_ball",
+    "c:bones": "minecraft:bone",
+    "c:feathers": "minecraft:feather",
+    "c:gunpowders": "minecraft:gunpowder",
+    "c:ender_pearls": "minecraft:ender_pearl",
+    "c:chests/wooden": "minecraft:chest",
+    "c:storage_blocks/copper": "minecraft:copper_block",
+    "c:storage_blocks/gold": "minecraft:gold_block",
     "c:flours/wheat": "create:wheat_flour",
     "c:sands": "#minecraft:sand",
     "c:gravels": "minecraft:gravel",
@@ -87,7 +134,11 @@ class Tags:
         ns, path = tag.split(":", 1)
         if ns != "minecraft":
             raise KeyError(tag)
-        with open(os.path.join(self.root, path + ".json")) as f:
+        file = os.path.join(self.root, path + ".json")
+        if not os.path.exists(file):
+            self.cache[tag] = []
+            return []
+        with open(file) as f:
             data = json.load(f)
         out = []
         for v in data["values"]:
@@ -95,6 +146,22 @@ class Tags:
             out += self.items(v[1:]) if v.startswith("#") else [v]
         self.cache[tag] = sorted(set(out))
         return self.cache[tag]
+
+
+def needs_mods(r):
+    """Whether a recipe only loads with another mod present (`mod_loaded`, not negated)."""
+    def holds(c):
+        t = c.get("type")
+        if t == "neoforge:mod_loaded":
+            return False
+        if t == "neoforge:not":
+            return not holds(c["value"])
+        if t == "neoforge:and":
+            return all(holds(v) for v in c["values"])
+        if t == "neoforge:or":
+            return any(holds(v) for v in c["values"])
+        return False
+    return not all(holds(c) for c in r.get("neoforge:conditions", []))
 
 
 def known(item):
@@ -147,7 +214,7 @@ def processing(create, kind, tags, skipped):
             continue  # compat/ folders are for other mods
         with open(path) as f:
             r = json.load(f)
-        if "neoforge:conditions" in r or len(r["ingredients"]) != 1:
+        if needs_mods(r) or len(r["ingredients"]) != 1:
             skipped.append(f"{kind}/{name}")
             continue
         inputs = expand(r["ingredients"][0], tags)
@@ -168,6 +235,132 @@ def processing(create, kind, tags, skipped):
     return out
 
 
+FLUID_TAGS = {"c:milk": "create:milk", "c:honey": "create:honey", "c:chocolate": "create:chocolate"}
+
+
+def basin(create, kind, tags, skipped):
+    """Mixing and compacting: several ingredients (items with counts, and fluids in
+    millibuckets), a heat need, and item or fluid results."""
+    folder = os.path.join(create, "src/generated/resources/data/create/recipe", kind)
+    out = []
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if os.path.isdir(path) or not name.endswith(".json"):
+            continue
+        with open(path) as f:
+            r = json.load(f)
+        if needs_mods(r):
+            skipped.append(f"{kind}/{name}")
+            continue
+        items, fluids, ok = [], [], True
+        for ing in r["ingredients"]:
+            t = ing.get("type", "")
+            if t == "neoforge:single":
+                fluids.append((ing["fluid"], ing["amount"]))
+                continue
+            if t == "neoforge:block_tag":
+                ing = {"tag": ing["tag"]}
+                t = ""
+            if t == "neoforge:tag":
+                fl = FLUID_TAGS.get(ing["tag"])
+                if fl is None:
+                    ok = False
+                    break
+                fluids.append((fl, ing["amount"]))
+                continue
+            accepted = expand(ing, tags)
+            if not accepted:
+                ok = False
+                break
+            # The same ingredient listed again is one more of it.
+            for i, (acc, n) in enumerate(items):
+                if acc == accepted:
+                    items[i] = (acc, n + 1)
+                    break
+            else:
+                items.append((accepted, 1))
+        results, fluid_results = [], []
+        for res in r["results"] if ok else []:
+            item = RENAMED.get(res["id"], res["id"])
+            if "amount" in res:
+                fluid_results.append((item, res["amount"]))
+                continue
+            if not known(item):
+                ok = False
+                break
+            results.append((item, res.get("count", 1), res.get("chance", 1.0)))
+        if not ok:
+            skipped.append(f"{kind}/{name}")
+            continue
+        out.append((name[:-5], items, fluids, r.get("heat_requirement", "none"), results, fluid_results))
+    return out
+
+
+def create_cooking(create, kind):
+    """Create's own furnace and blast furnace recipes (crushed ores into ingots, ...)."""
+    folder = os.path.join(create, "src/generated/resources/data/create/recipe", kind)
+    out = []
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".json"):
+            continue
+        with open(os.path.join(folder, name)) as f:
+            r = json.load(f)
+        if needs_mods(r):
+            continue
+        ing = r["ingredient"].get("item")
+        res = r["result"]["id"]
+        if not ing or not known(ing) or not known(res):
+            continue
+        out.append((name[:-5], ing, res, r["result"].get("count", 1), r.get("cookingtime", 200), r.get("experience", 0.0)))
+    return out
+
+
+def vanilla_crafting(vanilla, tags):
+    """Crafting recipes the basin machines also make (`MechanicalPressBlockEntity.canCompress`
+    and the mixer's `allowShapelessInMixer`): shaped ones that fill a 2x2 or 3x3 grid with
+    one ingredient (compacting), and shapeless ones of two or more ingredients (mixing)."""
+    folder = os.path.join(vanilla, "data", "minecraft", "recipe")
+    packing, shapeless = [], []
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".json"):
+            continue
+        with open(os.path.join(folder, name)) as f:
+            r = json.load(f)
+        t = r.get("type")
+        res = r.get("result", {})
+        if t == "minecraft:crafting_shaped":
+            pat = r["pattern"]
+            n = len(pat)
+            if n not in (2, 3) or any(len(row) != n for row in pat):
+                continue
+            cells = set("".join(pat))
+            if len(cells) != 1 or " " in cells:
+                continue
+            ing = r["key"][cells.pop()]
+            items = expand(ing if not isinstance(ing, str) else ing, tags)
+            if items:
+                packing.append((name[:-5], [(items, n * n)], res["id"], res.get("count", 1)))
+        elif t == "minecraft:crafting_shapeless":
+            ings = r["ingredients"]
+            if len(ings) < 2:
+                continue
+            groups = []
+            for ing in ings:
+                items = expand(ing, tags)
+                if not items:
+                    groups = None
+                    break
+                for i, (acc, c) in enumerate(groups):
+                    if acc == items:
+                        groups[i] = (acc, c + 1)
+                        break
+                else:
+                    groups.append((items, 1))
+            if groups:
+                shapeless.append((name[:-5], groups, res["id"], res.get("count", 1)))
+    return packing, shapeless
+
+
 def crafting(create, skipped):
     root = os.path.join(create, "src/generated/resources/data/create/recipe/crafting")
     out = []
@@ -177,7 +370,7 @@ def crafting(create, skipped):
                 r = json.load(f)
             res = r.get("result", {})
             item = RENAMED.get(res.get("id", ""), res.get("id", ""))
-            if not item.startswith("create:") or not known(item) or "neoforge:conditions" in r:
+            if not item.startswith("create:") or not known(item) or needs_mods(r):
                 continue
             count = res.get("count", 1)
             rel = os.path.relpath(os.path.join(dirpath, name), root)[:-5].replace("/", "_")
@@ -259,17 +452,49 @@ def main():
         "//! Generated by tools/gen_data.py from Create's recipes and vanilla's cooking",
         "//! recipes. Do not edit by hand: change the script and run it again.",
         "",
-        "use crate::recipes::{Craft, Out, Proc};",
+        "use crate::recipes::{Basin, Craft, Heat, Out, Proc};",
         "",
     ]
 
-    for kind, const in [("milling", "MILLING"), ("pressing", "PRESSING"), ("splashing", "SPLASHING"), ("haunting", "HAUNTING"), ("cutting", "CUTTING")]:
+    for kind, const in [("milling", "MILLING"), ("crushing", "CRUSHING"), ("pressing", "PRESSING"), ("splashing", "SPLASHING"), ("haunting", "HAUNTING"), ("cutting", "CUTTING")]:
         rows = processing(create, kind, tags, skipped)
         lines.append(f"pub static {const}: &[Proc] = &[")
         for name, inputs, time, results in rows:
             ins = ", ".join(rust_str(i) for i in inputs)
             outs = ", ".join(f"Out {{ item: {rust_str(i)}, count: {c}, chance: {float(ch)!r} }}" for i, c, ch in results)
             lines.append(f"    Proc {{ name: {rust_str(name)}, inputs: &[{ins}], time: {time}, results: &[{outs}] }},")
+        lines.append("];")
+        lines.append("")
+
+    for kind, const in [("mixing", "MIXING"), ("compacting", "COMPACTING")]:
+        lines.append(f"pub static {const}: &[Basin] = &[")
+        for name, items, fluids, heat, results, fluid_results in basin(create, kind, tags, skipped):
+            its = ", ".join(f"(&[{', '.join(rust_str(i) for i in acc)}], {n})" for acc, n in items)
+            fls = ", ".join(f"({rust_str(f)}, {a})" for f, a in fluids)
+            outs = ", ".join(f"Out {{ item: {rust_str(i)}, count: {c}, chance: {float(ch)!r} }}" for i, c, ch in results)
+            fouts = ", ".join(f"({rust_str(f)}, {a})" for f, a in fluid_results)
+            h = {"none": "Heat::None", "heated": "Heat::Heated", "superheated": "Heat::Superheated"}[heat]
+            lines.append(f"    Basin {{ name: {rust_str(name)}, items: &[{its}], fluids: &[{fls}], heat: {h}, results: &[{outs}], fluid_results: &[{fouts}] }},")
+        lines.append("];")
+        lines.append("")
+
+    packing, shapeless = vanilla_crafting(vanilla, tags)
+    for const, rows, doc in [("PACKING", packing, "Vanilla crafting recipes a press packs in a basin (a full 2x2 or 3x3 grid of one item)."),
+                             ("SHAPELESS", shapeless, "Vanilla shapeless crafting recipes a mixer makes in a basin (two or more ingredients).")]:
+        lines.append(f"/// {doc}")
+        lines.append(f"pub static {const}: &[Basin] = &[")
+        for name, items, result, count in rows:
+            its = ", ".join(f"(&[{', '.join(rust_str(i) for i in acc)}], {n})" for acc, n in items)
+            lines.append(f"    Basin {{ name: {rust_str(name)}, items: &[{its}], fluids: &[], heat: Heat::None, results: &[Out {{ item: {rust_str(result)}, count: {count}, chance: 1.0 }}], fluid_results: &[] }},")
+        lines.append("];")
+        lines.append("")
+
+    lines.append("/// Create's own furnace (smelting) and blast furnace (blasting) recipes: name, input,")
+    lines.append("/// result, count, cooking ticks, experience.")
+    for kind, const in [("smelting", "CREATE_SMELTING"), ("blasting", "CREATE_BLASTING")]:
+        lines.append(f"pub static {const}: &[(&str, &str, &str, u8, u32, f32)] = &[")
+        for name, ing, res, count, time, xp in create_cooking(create, kind):
+            lines.append(f"    ({rust_str(name)}, {rust_str(ing)}, {rust_str(res)}, {count}, {time}, {float(xp)!r}),")
         lines.append("];")
         lines.append("")
 
