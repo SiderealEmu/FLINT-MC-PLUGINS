@@ -4,7 +4,7 @@
 #
 # puts `target/wasm32-wasip2/release/<name>.wasm` in place to drop into a server's `plugins/`.
 [workspace]
-members = ["create", "essentials", "skills", "skywright", "waystones"]
+members = ["create", "essentials", "skills", "skywright", "uniquemobs", "waystones"]
 resolver = "3"
 
 [workspace.dependencies]

@@ -10,6 +10,7 @@ to install on their side.
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews |
+| [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals |
 
 ## Building
@@ -32,5 +33,5 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, and `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and
-brew at the same time.
+Skywright, `tools/uniquemobs_bot.py` for Unique Mobs, and `tools/skills_bot.py` for Skills,
+where fourteen bots mine, fight, fish and brew at the same time.
