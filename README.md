@@ -8,6 +8,7 @@ to install on their side.
 |---|---|
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
+| [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals |
 
 ## Building
@@ -29,4 +30,5 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 `tools/create_bot.py` plays the Create plugin on a running Flint server with Flint's
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
-with three players. `tools/waystones_bot.py` does the same for Waystones.
+with three players. `tools/waystones_bot.py` does the same for Waystones. `tools/skywright_bot.py`
+does the same for Skywright.
