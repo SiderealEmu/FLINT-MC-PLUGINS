@@ -7,6 +7,7 @@ to install on their side.
 | Plugin | What it is |
 |---|---|
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
+| [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 
 ## Building
 
@@ -26,4 +27,5 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 `tools/create_bot.py` plays the Create plugin on a running Flint server with Flint's
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
-top of the file for how to run it.
+top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
+with three players.

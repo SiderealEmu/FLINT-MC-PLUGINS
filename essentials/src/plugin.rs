@@ -1,0 +1,1001 @@
+//! The plugin itself: who is online, the events, the clock, and what every command needs.
+
+use crate::commands::{self, Cmd};
+use crate::config::{self, Config, Respawn, cents};
+use crate::store::{self, Loc, Place, User, now};
+use crate::teleport::{Pending, Settle, Random, Request};
+use crate::text::{color, fill, money, plain};
+use crate::{items, signs, world};
+use flint_plugin::prelude::*;
+use flint_plugin::{color as c, info, warn};
+use std::collections::{BTreeMap, HashMap};
+
+/// How a command went wrong.
+pub enum Fail {
+    /// Say this.
+    Say(String),
+    /// Show how the command is used.
+    Usage,
+}
+
+impl From<String> for Fail {
+    fn from(s: String) -> Fail {
+        Fail::Say(s)
+    }
+}
+
+impl From<&str> for Fail {
+    fn from(s: &str) -> Fail {
+        Fail::Say(s.into())
+    }
+}
+
+pub type Res<T = ()> = Result<T, Fail>;
+
+/// Whoever runs a command.
+#[derive(Clone)]
+pub struct Ctx {
+    pub who: Option<Player>,
+}
+
+impl Ctx {
+    pub fn player(p: &Player) -> Ctx {
+        Ctx { who: Some(p.clone()) }
+    }
+
+    /// The player, for commands the console cannot use.
+    pub fn me(&self) -> Res<&Player> {
+        self.who.as_ref().ok_or_else(|| "Only players can do that; name a player".into())
+    }
+
+    pub fn may(&self, node: &str) -> bool {
+        self.who.as_ref().is_none_or(|p| p.has_permission(&format!("essentials.{node}")))
+    }
+
+    pub fn need(&self, node: &str) -> Res {
+        if self.may(node) { Ok(()) } else { Err("You may not do that".into()) }
+    }
+
+    /// The name that goes into records.
+    pub fn name(&self) -> &str {
+        self.who.as_ref().map_or("Console", |p| &p.name)
+    }
+
+    pub fn uuid(&self) -> &str {
+        self.who.as_ref().map_or("console", |p| &p.uuid)
+    }
+
+    pub fn say(&self, msg: impl AsRef<str>) {
+        match &self.who {
+            Some(p) => p.send_message(msg.as_ref()),
+            None => server::reply(msg.as_ref()),
+        }
+    }
+
+    pub fn is(&self, p: &Player) -> bool {
+        self.who.as_ref().is_some_and(|w| w.uuid == p.uuid)
+    }
+}
+
+/// An item menu someone has open.
+pub enum Menu {
+    Kits(Vec<String>),
+    /// Someone's inventory or ender chest: their UUID, and whether it is the chest.
+    Inventory(String, bool),
+    /// Only to look at.
+    View,
+}
+
+/// A player who is online.
+pub struct Session {
+    pub id: i32,
+    pub user: User,
+    pub last: Location,
+    /// Second of the plugin's clock they last did something.
+    pub active: u64,
+    pub afk: Option<String>,
+    pub requests: Vec<Request>,
+    /// Who /r answers: a UUID or "console".
+    pub reply_to: Option<String>,
+    /// Command name to when it may be used again.
+    pub cooldowns: HashMap<String, i64>,
+    /// A command that waits to be typed again.
+    pub confirm: Option<(String, i64)>,
+    pub menu: Option<(u32, Menu)>,
+    pub joined: i64,
+    /// A sign's text to paste (/editsign copy).
+    pub sign_copy: Vec<String>,
+}
+
+pub struct Essentials {
+    pub cfg: Config,
+    pub online: HashMap<String, Session>,
+    pub warps: BTreeMap<String, Place>,
+    pub jails: BTreeMap<String, Place>,
+    pub spawns: BTreeMap<String, Place>,
+    pub kits: BTreeMap<String, commands::kits::Kit>,
+    /// Item id to cents.
+    pub worth: HashMap<String, i64>,
+    pub signs: HashMap<store::SignPos, store::Sign>,
+    pub pending: Vec<Pending>,
+    pub settling: Vec<Settle>,
+    pub random: Vec<Random>,
+    /// Things to do at a tick.
+    pub later: Vec<(u64, Later)>,
+    /// Every name and alias to the command it is.
+    names: HashMap<String, usize>,
+    table: Vec<Cmd>,
+    /// Addresses of players who are logging in.
+    logins: HashMap<String, String>,
+    pub seconds: u64,
+    beats: u64,
+    announced: usize,
+    pub tps: Tps,
+}
+
+/// How fast the server ticks, measured against the clock.
+pub struct Tps {
+    marks: std::collections::VecDeque<(std::time::Instant, u64)>,
+}
+
+impl Tps {
+    fn mark(&mut self) {
+        self.marks.push_back((std::time::Instant::now(), server::current_tick()));
+        if self.marks.len() > 61 {
+            self.marks.pop_front();
+        }
+    }
+
+    /// Ticks a second over the last minute at most.
+    pub fn rate(&self) -> f64 {
+        match (self.marks.front(), self.marks.back()) {
+            (Some(a), Some(b)) if b.1 > a.1 => ((b.1 - a.1) as f64 / b.0.duration_since(a.0).as_secs_f64().max(0.001)).min(20.0),
+            _ => 20.0,
+        }
+    }
+}
+
+pub enum Later {
+    /// Send a player somewhere, without asking.
+    Teleport(String, Location),
+    /// Give back an item that never runs out.
+    Refill(String, String),
+    Explode(i32, f32),
+    Welcome(String),
+}
+
+/// The clock ticks four times a second.
+const BEAT: u32 = 5;
+
+impl Essentials {
+    fn load_config() -> Result<Config, String> {
+        Config::parse(&flint_plugin::config_text(config::DEFAULT))
+    }
+
+    /// Everything the config decides, at start and after /essentials reload.
+    pub fn apply_config(&mut self) -> Result<(), String> {
+        let declare = |node: String, what: String, level: u8| permission::declare(&format!("essentials.{node}"), &what, level);
+        for (node, what, level) in commands::NODES {
+            declare(node.to_string(), what.to_string(), *level)?;
+        }
+        for (name, n) in &self.cfg.homes.limits {
+            if name != "default" {
+                declare(format!("homes.{name}"), format!("Up to {n} homes"), 4)?;
+            }
+        }
+        for r in &self.cfg.chat.ranks {
+            declare(format!("rank.{}", r.name), format!("The chat rank {}", r.name), r.level)?;
+        }
+        self.kits.clear();
+        for (name, k) in &self.cfg.kits {
+            let kit = commands::kits::Kit::from_config(k).map_err(|e| format!("config.toml: kit {name}: {e}"))?;
+            declare(format!("kits.{name}"), format!("The kit {name}"), k.level)?;
+            self.kits.insert(name.clone(), kit);
+        }
+        for (name, cooldown, stacks) in store::kits()? {
+            declare(format!("kits.{name}"), format!("The kit {name}"), 2)?;
+            self.kits.insert(name, commands::kits::Kit::from_game(cooldown, &stacks));
+        }
+        self.worth.clear();
+        for (id, price) in &self.cfg.worth {
+            let id = items::item_id(id).ok_or_else(|| format!("config.toml: worth: there is no item called {id}"))?;
+            self.worth.insert(id, cents(*price));
+        }
+        self.worth.extend(store::worth()?);
+        Ok(())
+    }
+
+    pub fn reload(&mut self) -> Result<(), String> {
+        let new = Self::load_config()?;
+        let old = std::mem::replace(&mut self.cfg, new);
+        if let Err(e) = self.apply_config() {
+            self.cfg = old;
+            self.apply_config()?;
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    fn register(&mut self) -> Result<(), String> {
+        let off = |n: &str| self.cfg.general.disabled_commands.iter().any(|d| d == n);
+        for (i, cmd) in self.table.iter().enumerate() {
+            if off(cmd.name) {
+                continue;
+            }
+            let mut b = Command::new(cmd.name).description(cmd.about).usage(&format!("/{} {}", cmd.name, cmd.usage)).op_level(cmd.level).permission(&cmd.node());
+            for a in cmd.aliases.iter().filter(|a| !off(a)) {
+                b = b.alias(a);
+                self.names.insert(a.to_string(), i);
+            }
+            b.register()?;
+            self.names.insert(cmd.name.to_string(), i);
+        }
+        for name in self.cfg.messages.commands.keys() {
+            if self.names.contains_key(name) {
+                return Err(format!("config.toml: messages.commands: /{name} exists already"));
+            }
+            Command::new(name).description("Read about this server").usage(&format!("/{name}")).register()?;
+        }
+        Ok(())
+    }
+
+    /// The command a typed name stands for.
+    pub fn command_name<'a>(&'a self, typed: &'a str) -> &'a str {
+        self.names.get(typed).map_or(typed, |&i| self.table[i].name)
+    }
+
+    pub fn table(&self) -> &[Cmd] {
+        &self.table
+    }
+
+    // ----- players -----
+
+    pub fn session(&mut self, uuid: &str) -> Option<&mut Session> {
+        self.online.get_mut(uuid)
+    }
+
+    pub fn player(&self, uuid: &str) -> Option<Player> {
+        self.online.get(uuid).and_then(|s| server::get_player(s.id))
+    }
+
+    /// The record of a player who may be offline.
+    pub fn user(&self, uuid: &str) -> Result<Option<User>, String> {
+        match self.online.get(uuid) {
+            Some(s) => Ok(Some(s.user.clone())),
+            None => store::user(uuid),
+        }
+    }
+
+    /// The record of a player by name, online or not.
+    pub fn find_user(&self, name: &str) -> Res<User> {
+        if let Some(p) = self.find_online(name) {
+            if let Some(s) = self.online.get(&p.uuid) {
+                return Ok(s.user.clone());
+            }
+        }
+        store::user_named(name.trim_start_matches(self.cfg.general.nick_prefix.as_str()))?.ok_or_else(|| format!("{} has never played here", plain(name)).into())
+    }
+
+    /// Change a player's record, online or not, and save it.
+    pub fn edit<T>(&mut self, uuid: &str, f: impl FnOnce(&mut User) -> T) -> Result<T, String> {
+        let start = cents(self.cfg.economy.starting_balance);
+        if let Some(s) = self.online.get_mut(uuid) {
+            let r = f(&mut s.user);
+            store::save_user(&s.user, start)?;
+            return Ok(r);
+        }
+        let mut u = store::user(uuid)?.ok_or("There is no such player")?;
+        let r = f(&mut u);
+        store::save_user(&u, start)?;
+        Ok(r)
+    }
+
+    /// Someone online by name, nickname or the start of either.
+    pub fn find_online(&self, name: &str) -> Option<Player> {
+        if let Some(p) = server::find_player(name) {
+            return Some(p);
+        }
+        let typed = name.trim_start_matches(self.cfg.general.nick_prefix.as_str()).to_lowercase();
+        if typed.is_empty() {
+            return None;
+        }
+        let nick = |s: &Session| s.user.nick.as_deref().map(|n| plain(n).to_lowercase());
+        let exact = self.online.values().find(|s| nick(s).is_some_and(|n| n == typed));
+        let mut starts: Vec<&Session> =
+            self.online.values().filter(|s| s.user.name.to_lowercase().starts_with(&typed) || nick(s).is_some_and(|n| n.starts_with(&typed))).collect();
+        starts.sort_by_key(|s| s.user.name.len());
+        exact.or(starts.first().copied()).and_then(|s| server::get_player(s.id))
+    }
+
+    pub fn target(&self, name: &str) -> Res<Player> {
+        self.find_online(name).ok_or_else(|| format!("{} is not online", plain(name)).into())
+    }
+
+    /// Who a command is about: the named player (`*` for everyone), if the sender has
+    /// `essentials.<node>.others`, else the sender.
+    pub fn targets(&self, ctx: &Ctx, arg: Option<&String>, node: &str) -> Res<Vec<Player>> {
+        match arg.map(String::as_str) {
+            None | Some("@s") => Ok(vec![ctx.me()?.clone()]),
+            Some("*" | "@a") => {
+                ctx.need(&format!("{node}.others"))?;
+                let all = server::online_players();
+                if all.is_empty() { Err("Nobody is online".into()) } else { Ok(all) }
+            }
+            Some(name) => {
+                let p = self.target(name)?;
+                if !ctx.is(&p) {
+                    ctx.need(&format!("{node}.others"))?;
+                }
+                Ok(vec![p])
+            }
+        }
+    }
+
+    /// The name others see: the nickname, or the name.
+    pub fn shown(&self, u: &User) -> String {
+        match &u.nick {
+            Some(n) => format!("{}{n}§r", self.cfg.general.nick_prefix),
+            None => u.name.clone(),
+        }
+    }
+
+    pub fn display(&self, p: &Player) -> String {
+        self.online.get(&p.uuid).map_or_else(|| p.name.clone(), |s| self.shown(&s.user))
+    }
+
+    pub fn display_of(&self, ctx: &Ctx) -> String {
+        ctx.who.as_ref().map_or_else(|| "Console".into(), |p| self.display(p))
+    }
+
+    /// Tell everyone online who has a permission.
+    pub fn notify(&self, node: &str, msg: &str) {
+        info!("{}", plain(msg));
+        let node = format!("essentials.{node}");
+        for p in server::online_players() {
+            if p.has_permission(&node) {
+                p.send_message(msg);
+            }
+        }
+    }
+
+    pub fn money(&self, cents: i64) -> String {
+        money(cents, &self.cfg.economy.symbol)
+    }
+
+    /// Text from the config, its placeholders filled for a player.
+    pub fn filled(&self, template: &str, p: Option<&Player>) -> String {
+        let (name, display, world, balance) = match p {
+            Some(p) => (p.name.clone(), self.display(p), world::dim_title(p.location.dimension), self.money(store::balance(&p.uuid).unwrap_or(0))),
+            None => ("Console".into(), "Console".into(), "the Overworld", self.money(0)),
+        };
+        let online = self.online.len().to_string();
+        let max = server::get_server_info().max_players.to_string();
+        fill(
+            &color(template),
+            &[("PLAYER", &name), ("DISPLAYNAME", &display), ("WORLD", world), ("BALANCE", &balance), ("ONLINE", &online), ("MAX", &max)],
+        )
+    }
+
+    pub fn show_lines(&self, ctx: &Ctx, lines: &[String]) {
+        for l in lines {
+            ctx.say(self.filled(l, ctx.who.as_ref()));
+        }
+    }
+
+    /// Take money from a player, or say they have too little.
+    pub fn charge(&self, uuid: &str, amount: i64) -> Res {
+        if amount > 0 && !store::add_money(uuid, -amount, cents(self.cfg.economy.min_balance), 0)? {
+            return Err(format!("You need {}", self.money(amount)).into());
+        }
+        Ok(())
+    }
+
+    /// Give a player money. False when they would have more than anyone may.
+    pub fn pay_in(&self, uuid: &str, amount: i64) -> Result<bool, String> {
+        store::add_money(uuid, amount, 0, cents(self.cfg.economy.max_balance))
+    }
+
+    pub fn jailed(&self, uuid: &str) -> bool {
+        self.online.get(uuid).is_some_and(|s| s.user.jail.is_some())
+    }
+
+    /// The mute someone is under, if it still holds.
+    pub fn muted(&self, uuid: &str) -> Option<&store::Sentence> {
+        self.online.get(uuid)?.user.mute.as_ref().filter(|m| !m.over())
+    }
+
+    // ----- joining and leaving -----
+
+    fn open_session(&mut self, p: &Player) -> Result<bool, String> {
+        let known = store::user(&p.uuid)?;
+        let first = known.is_none();
+        let mut u = known.unwrap_or_default();
+        u.uuid = p.uuid.clone();
+        u.name = p.name.clone();
+        if let Some(ip) = self.logins.remove(&p.uuid) {
+            u.ip = Some(ip);
+        }
+        if first {
+            u.first_join = now();
+        }
+        u.last_join = now();
+        store::save_user(&u, cents(self.cfg.economy.starting_balance))?;
+        let s = Session {
+            id: p.id,
+            user: u,
+            last: p.location,
+            active: self.seconds,
+            afk: None,
+            requests: Vec::new(),
+            reply_to: None,
+            cooldowns: HashMap::new(),
+            confirm: None,
+            menu: None,
+            joined: now(),
+            sign_copy: Vec::new(),
+        };
+        self.online.insert(p.uuid.clone(), s);
+        Ok(first)
+    }
+
+    fn welcome(&mut self, uuid: &str) {
+        let Some(p) = self.player(uuid) else { return };
+        signs::hand_back(self, &p);
+        let ctx = Ctx::player(&p);
+        self.show_lines(&ctx, &self.cfg.messages.motd);
+        match store::unread(uuid) {
+            Ok(0) => {}
+            Ok(n) => p.send_message(&format!("§6You have §e{}§6. Read it with §e/mail read", crate::text::plural(n as usize, "new message"))),
+            Err(e) => warn!("{e}"),
+        }
+    }
+
+    /// Where a dead player comes back, when it is up to the plugin.
+    fn respawn_place(&self, p: &Player) -> Option<Location> {
+        if let Some(j) = self.online.get(&p.uuid).and_then(|s| s.user.jail.as_ref()) {
+            return self.jails.get(&j.jail.to_lowercase()).map(|p| p.loc.into());
+        }
+        let bed = || server::entity_data(p.id).and_then(|d| crate::snbt::Value::parse(&d)).is_some_and(|v| v.get("respawn").is_some());
+        match self.cfg.spawn.respawn {
+            Respawn::Vanilla => None,
+            Respawn::Bed if bed() => None,
+            _ => self.spawns.get("default").map(|p| p.loc.into()),
+        }
+    }
+
+    // ----- the clock -----
+
+    fn beat(&mut self) {
+        self.beats += 1;
+        let tick = server::current_tick();
+        let mut due = Vec::new();
+        self.later.retain_mut(|(at, l)| {
+            if *at > tick {
+                return true;
+            }
+            due.push(std::mem::replace(l, Later::Explode(0, 0.0)));
+            false
+        });
+        for l in due {
+            match l {
+                Later::Teleport(uuid, to) => {
+                    if let Some(p) = self.player(&uuid) {
+                        p.teleport(to);
+                    }
+                }
+                Later::Refill(uuid, item) => {
+                    if let Some(p) = self.player(&uuid) {
+                        let _ = p.give(&item, 1);
+                    }
+                }
+                Later::Explode(id, power) => {
+                    if let Some(e) = server::get_entity(id) {
+                        server::remove_entity(id);
+                        server::explode(e.location, power, false, false);
+                    }
+                }
+                Later::Welcome(uuid) => self.welcome(&uuid),
+            }
+        }
+        self.run_pending();
+        self.run_settling();
+        self.run_random();
+        if self.beats % (20 / BEAT as u64) == 0 {
+            self.second();
+        }
+    }
+
+    fn second(&mut self) {
+        self.seconds += 1;
+        self.tps.mark();
+        for p in server::online_players() {
+            let Some(s) = self.online.get_mut(&p.uuid) else { continue };
+            let (a, b) = (s.last, p.location);
+            let turned = a.yaw != b.yaw || a.pitch != b.pitch;
+            s.last = b;
+            if turned {
+                self.active(&p.uuid);
+            } else {
+                self.check_idle(&p);
+            }
+            self.check_sentences(&p);
+        }
+        if self.seconds % 10 == 0 {
+            signs::sweep(self);
+        }
+        let every = self.cfg.messages.announcement_interval.max(1) as u64;
+        if self.seconds % every == 0 && !self.cfg.messages.announcements.is_empty() && !self.online.is_empty() {
+            let text = self.cfg.messages.announcements[self.announced % self.cfg.messages.announcements.len()].clone();
+            self.announced += 1;
+            for p in server::online_players() {
+                p.send_message(&self.filled(&text, Some(&p)));
+            }
+        }
+        if self.seconds % 60 == 0 {
+            // A crash loses a minute of play time at most.
+            for uuid in self.online.keys().cloned().collect::<Vec<_>>() {
+                self.save_time(&uuid);
+            }
+        }
+        // Open views of other players' inventories follow what happens in them.
+        let views: Vec<(String, String, bool)> = self
+            .online
+            .iter()
+            .filter_map(|(v, s)| match &s.menu {
+                Some((_, Menu::Inventory(t, ender))) => Some((v.clone(), t.clone(), *ender)),
+                _ => None,
+            })
+            .collect();
+        for (viewer, target, ender) in views {
+            commands::items::refresh_view(self, &viewer, &target, ender);
+        }
+    }
+
+    fn save_time(&mut self, uuid: &str) {
+        let r = self.edit_session(uuid, |s| {
+            let t = now();
+            s.user.playtime += (t - s.joined).max(0);
+            s.joined = t;
+            s.user.loc = Some(s.last.into());
+        });
+        if let Err(e) = r {
+            warn!("{e}");
+        }
+    }
+
+    fn edit_session(&mut self, uuid: &str, f: impl FnOnce(&mut Session)) -> Result<(), String> {
+        if let Some(s) = self.online.get_mut(uuid) {
+            f(s);
+            store::save_user(&s.user, 0)?;
+        }
+        Ok(())
+    }
+
+    /// A player did something: they are not away.
+    pub fn active(&mut self, uuid: &str) {
+        let now = self.seconds;
+        let Some(s) = self.online.get_mut(uuid) else { return };
+        s.active = now;
+        if s.afk.take().is_some() {
+            let name = self.shown(&self.online[uuid].user);
+            self.afk_said(uuid, &format!("§7* {name} §7is back"));
+        }
+    }
+
+    pub fn afk_said(&self, uuid: &str, msg: &str) {
+        if self.cfg.afk.announce {
+            server::broadcast(msg);
+        } else if let Some(p) = self.player(uuid) {
+            p.send_message(msg);
+        }
+    }
+
+    fn check_idle(&mut self, p: &Player) {
+        let (after, kick) = (self.cfg.afk.after, self.cfg.afk.kick_after);
+        let Some(s) = self.online.get_mut(&p.uuid) else { return };
+        let idle = (self.seconds - s.active) as i64;
+        if after > 0 && idle >= after && s.afk.is_none() {
+            s.afk = Some(String::new());
+            let name = self.display(p);
+            self.afk_said(&p.uuid, &format!("§7* {name} §7is away"));
+        }
+        if kick > 0 && idle >= kick && !p.has_permission("essentials.afk.kickexempt") {
+            p.kick(&format!("You did nothing for {}", crate::text::duration(kick)));
+        }
+    }
+
+    /// End mutes and jail time that are over, and keep prisoners in.
+    fn check_sentences(&mut self, p: &Player) {
+        let Some(s) = self.online.get(&p.uuid) else { return };
+        if s.user.mute.as_ref().is_some_and(|m| m.over()) {
+            let _ = self.edit(&p.uuid, |u| u.mute = None);
+            p.send_message("§aYou may speak again");
+        }
+        let Some(j) = self.online.get(&p.uuid).and_then(|s| s.user.jail.clone()) else { return };
+        if j.over() {
+            self.release(p);
+            return;
+        }
+        if let Some(jail) = self.jails.get(&j.jail.to_lowercase()) {
+            let to: Location = jail.loc.into();
+            if to.dimension != p.location.dimension || to.distance(&p.location) > self.cfg.moderation.jail_radius {
+                p.teleport(to);
+            }
+        }
+    }
+
+    /// Let a prisoner go: to the spawn, or where they were.
+    pub fn release(&mut self, p: &Player) {
+        let back = self.edit(&p.uuid, |u| {
+            u.jail = None;
+            u.back.take()
+        });
+        let spawn = server::spawn_location();
+        let to = back.ok().flatten().map(Location::from).or_else(|| self.spawns.get("default").map(|p| p.loc.into())).unwrap_or(spawn);
+        p.teleport(to);
+        p.send_message("§aYou are free again");
+    }
+
+    fn run(&mut self, ctx: &Ctx, command: &str, args: &[String]) -> Res {
+        if let Some(lines) = self.cfg.messages.commands.get(command) {
+            self.show_lines(ctx, lines);
+            return Ok(());
+        }
+        let Some(&i) = self.names.get(command) else { return Err("That command is gone; try /plugins reload".into()) };
+        let (run, name) = (self.table[i].run, self.table[i].name);
+        let Some(p) = &ctx.who else { return run(self, ctx, args) };
+        let free = |what: &str| p.has_permission(&format!("essentials.bypass.{what}"));
+        let wait = self.cfg.commands.cooldown.get(name).copied().unwrap_or(0);
+        if wait > 0 && !free("cooldown") {
+            let left = self.online.get(&p.uuid).and_then(|s| s.cooldowns.get(name)).map_or(0, |t| t - now());
+            if left > 0 {
+                return Err(format!("Wait {} before using /{name} again", crate::text::duration(left)).into());
+            }
+        }
+        let cost = self.cfg.commands.cost.get(name).map_or(0, |c| cents(*c));
+        let pays = cost > 0 && !free("cost");
+        if pays && store::balance(&p.uuid)? - cost < cents(self.cfg.economy.min_balance) {
+            return Err(format!("/{name} costs {}", self.money(cost)).into());
+        }
+        run(self, ctx, args)?;
+        if pays {
+            self.charge(&p.uuid, cost)?;
+            p.send_message(&format!("§7{} taken for /{name}", self.money(cost)));
+        }
+        if wait > 0 {
+            if let Some(s) = self.online.get_mut(&p.uuid) {
+                s.cooldowns.insert(name.into(), now() + wait);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn fail(ctx: &Ctx, f: Fail, usage: &str) {
+        match f {
+            Fail::Say(s) => ctx.say(format!("{}{s}", c::RED)),
+            Fail::Usage => ctx.say(format!("{}{usage}", c::RED)),
+        }
+    }
+
+    /// Post to Discord, if the owner set a webhook.
+    pub fn discord(&self, text: &str) {
+        let url = &self.cfg.discord.webhook;
+        if url.is_empty() {
+            return;
+        }
+        let text: String = plain(text).chars().take(1900).collect();
+        // Nobody can ping a Discord channel from the game.
+        let body = serde_json::json!({ "content": text, "allowed_mentions": { "parse": [] } });
+        if let Err(e) = HttpRequest::post(url).json(&body.to_string()).send() {
+            warn!("Discord: {e}");
+        }
+    }
+
+    fn sentence_allows(&self, p: &Player, line: &str) -> Result<(), String> {
+        let typed = line.trim_start_matches('/').split_whitespace().next().unwrap_or("").to_ascii_lowercase();
+        let name = self.command_name(typed.strip_prefix("minecraft:").unwrap_or(&typed));
+        let listed = |l: &[String]| l.iter().any(|x| self.command_name(x) == name);
+        if let Some(m) = self.muted(&p.uuid) {
+            if listed(&self.cfg.moderation.muted_commands) {
+                return Err(commands::moderation::muted_text(m));
+            }
+        }
+        if self.jailed(&p.uuid) && !listed(&self.cfg.moderation.jail_commands) {
+            return Err("You cannot do that in jail".into());
+        }
+        Ok(())
+    }
+}
+
+impl Plugin for Essentials {
+    fn enable() -> Result<Self, String> {
+        db::batch(store::SCHEMA)?;
+        let mut e = Essentials {
+            cfg: Self::load_config()?,
+            online: HashMap::new(),
+            warps: store::places("warp")?,
+            jails: store::places("jail")?,
+            spawns: store::places("spawn")?,
+            kits: BTreeMap::new(),
+            worth: HashMap::new(),
+            signs: store::signs()?.into_iter().collect(),
+            pending: Vec::new(),
+            settling: Vec::new(),
+            random: Vec::new(),
+            later: Vec::new(),
+            names: HashMap::new(),
+            table: commands::table(),
+            logins: HashMap::new(),
+            seconds: 0,
+            beats: 0,
+            announced: 0,
+            tps: Tps { marks: Default::default() },
+        };
+        e.apply_config()?;
+        e.register()?;
+        for p in server::online_players() {
+            e.open_session(&p)?;
+        }
+        if !e.cfg.discord.webhook.is_empty() && !http::allowed(&e.cfg.discord.webhook) {
+            warn!("Discord is not allowed yet: add  essentials = [\"discord.com\"]  under [plugins.network] in flint.toml");
+        }
+        server::schedule(BEAT, BEAT);
+        info!("{} commands, {} warps, {} kits", e.table.len(), e.warps.len(), e.kits.len());
+        Ok(e)
+    }
+
+    fn disable(&mut self) {
+        for uuid in self.online.keys().cloned().collect::<Vec<_>>() {
+            self.save_time(&uuid);
+        }
+        self.stop_random();
+    }
+
+    fn on_login(&mut self, name: String, uuid: String, _edition: Edition, address: Option<String>) -> LoginOutcome {
+        let ban = store::ban("player", &uuid).and_then(|b| match (&b, &address) {
+            (None, Some(ip)) => store::ban("ip", ip),
+            _ => Ok(b),
+        });
+        match ban {
+            Ok(Some(b)) => return LoginOutcome::Deny(commands::moderation::ban_text(&b)),
+            Ok(None) => {}
+            Err(e) => warn!("could not look up bans for {name}: {e}"),
+        }
+        if let Some(ip) = address {
+            if self.logins.len() > 1000 {
+                self.logins.clear();
+            }
+            self.logins.insert(uuid, ip);
+        }
+        LoginOutcome::Allow
+    }
+
+    fn on_join(&mut self, p: Player) -> Outcome {
+        let first = match self.open_session(&p) {
+            Ok(f) => f,
+            Err(e) => {
+                warn!("could not load {}: {e}", p.name);
+                p.kick("The server could not load your data. Please try again, and tell an admin if it stays that way.");
+                return Outcome::Allow;
+            }
+        };
+        let soon = server::current_tick() + 5;
+        if first {
+            if !self.cfg.newcomers.announce.is_empty() {
+                server::broadcast(&self.filled(&self.cfg.newcomers.announce, Some(&p)));
+            }
+            let kit = self.cfg.newcomers.kit.clone();
+            if !kit.is_empty() {
+                if let Err(Fail::Say(e)) = commands::kits::hand_out(self, &p, &kit) {
+                    warn!("the newcomers' kit: {e}");
+                }
+            }
+        }
+        let place = if first { self.spawns.get("newcomers").or(self.spawns.get("default")) } else { self.spawns.get("default") };
+        if let Some(place) = place.filter(|_| first || self.cfg.spawn.on_join) {
+            self.later.push((soon, Later::Teleport(p.uuid.clone(), place.loc.into())));
+        }
+        self.later.push((soon, Later::Welcome(p.uuid.clone())));
+        if self.cfg.discord.joins {
+            self.discord(&format!("➡️ {} joined", p.name));
+        }
+        Outcome::Allow
+    }
+
+    fn on_quit(&mut self, p: Player) -> Outcome {
+        if let Some(s) = self.online.get_mut(&p.uuid) {
+            s.last = p.location;
+            s.user.last_quit = now();
+            s.user.exempt = p.has_permission("essentials.punish.exempt");
+        }
+        self.save_time(&p.uuid);
+        self.online.remove(&p.uuid);
+        self.pending.retain(|x| x.uuid != p.uuid);
+        self.drop_random(&p.uuid);
+        for s in self.online.values_mut() {
+            s.requests.retain(|r| r.from != p.uuid);
+        }
+        if self.cfg.discord.joins {
+            self.discord(&format!("⬅️ {} left", p.name));
+        }
+        Outcome::Allow
+    }
+
+    fn on_chat(&mut self, p: Player, message: String) -> ChatOutcome {
+        self.chat(&p, &message)
+    }
+
+    fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {
+        let ctx = Ctx { who: sender.player().cloned() };
+        if command != "afk" {
+            self.active(ctx.uuid());
+        }
+        match self.run(&ctx, &command, &args) {
+            Ok(()) => Outcome::Allow,
+            Err(Fail::Usage) => Outcome::Cancel,
+            Err(f) => {
+                Self::fail(&ctx, f, "");
+                Outcome::Allow
+            }
+        }
+    }
+
+    fn on_complete(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Option<Vec<String>> {
+        let ctx = Ctx { who: sender.player().cloned() };
+        let last = args.last().map(|a| a.to_lowercase()).unwrap_or_default();
+        let Some(&i) = self.names.get(&command) else { return Some(Vec::new()) };
+        let kind = self.table[i].args.get(args.len().saturating_sub(1)).or(self.table[i].args.last().filter(|k| matches!(k, commands::Arg::Many(_)))).copied();
+        let mut out = kind.map(|k| commands::complete(self, &ctx, k, &last)).unwrap_or_default();
+        out.retain(|s| s.to_lowercase().starts_with(&last));
+        out.truncate(200);
+        // Flint matches letter for letter, so answer in the case that was typed.
+        let typed = args.last().cloned().unwrap_or_default();
+        Some(out.into_iter().map(|s| if s.starts_with(&typed) { s } else { typed.clone() + &s.chars().skip(typed.chars().count()).collect::<String>() }).collect())
+    }
+
+    fn on_player_command(&mut self, p: Player, line: String) -> Outcome {
+        if let Err(e) = self.sentence_allows(&p, &line) {
+            p.send_message(&format!("§c{e}"));
+            return Outcome::Cancel;
+        }
+        self.spy(&p, &line);
+        // Vanilla's teleports remember where /back goes, too.
+        if matches!(line.split_whitespace().next(), Some("tp" | "teleport" | "spreadplayers")) && p.has_permission("minecraft.command.teleport") {
+            if let Some(s) = self.online.get_mut(&p.uuid) {
+                s.user.back = Some(p.location.into());
+            }
+        }
+        Outcome::Allow
+    }
+
+    fn on_block_break(&mut self, p: Player, pos: BlockPos, block: String) -> Outcome {
+        if !self.may_build(&p, &block, true) {
+            return Outcome::Cancel;
+        }
+        signs::broken(self, &p, pos)
+    }
+
+    fn on_block_place(&mut self, p: Player, pos: BlockPos, block: String) -> Outcome {
+        if !self.may_build(&p, &block, false) {
+            return Outcome::Cancel;
+        }
+        signs::forget(self, pos);
+        if p.game_mode != GameMode::Creative {
+            if let Some(held) = &p.held_item {
+                if self.online.get(&p.uuid).is_some_and(|s| s.user.unlimited.contains(&held.id)) {
+                    self.later.push((server::current_tick() + 1, Later::Refill(p.uuid.clone(), held.id.clone())));
+                }
+            }
+        }
+        Outcome::Allow
+    }
+
+    fn on_interact(&mut self, p: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        self.active(&p.uuid);
+        if self.jailed(&p.uuid) {
+            return Outcome::Cancel;
+        }
+        if let Some(pos) = block {
+            if signs::is_ours(self, pos) {
+                if hand == Hand::MainHand {
+                    signs::used(self, &p, pos);
+                }
+                return Outcome::Cancel;
+            }
+        }
+        let Some(item) = item else { return Outcome::Allow };
+        if !self.may_use(&p, &item.id) {
+            return Outcome::Cancel;
+        }
+        if hand == Hand::MainHand && self.powertool(&p, &item.id, None) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_interact_entity(&mut self, p: Player, entity: Entity, hand: Hand) -> Outcome {
+        self.active(&p.uuid);
+        if self.jailed(&p.uuid) {
+            return Outcome::Cancel;
+        }
+        let Some(item) = &p.held_item else { return Outcome::Allow };
+        let who = entity.is_player().then(|| entity.name.clone()).flatten();
+        if hand == Hand::MainHand && self.powertool(&p, &item.id, who.as_deref()) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_drop_item(&mut self, p: Player, _item: ItemStack) -> Outcome {
+        self.active(&p.uuid);
+        Outcome::Allow
+    }
+
+    fn on_damage(&mut self, p: Player, _amount: f32, cause: String, attacker: Option<i32>) -> Outcome {
+        self.damage(&p, &cause, attacker)
+    }
+
+    fn on_death(&mut self, p: Player, message: String) -> Outcome {
+        if self.cfg.teleport.back_on_death && p.has_permission("essentials.back.death") && !self.jailed(&p.uuid) {
+            let at: Loc = p.location.into();
+            if self.edit(&p.uuid, |u| u.back = Some(at)).is_ok() {
+                p.send_message("§7Use §e/back§7 to return to where you died");
+            }
+        }
+        if self.cfg.discord.deaths {
+            self.discord(&format!("💀 {message}"));
+        }
+        Outcome::Allow
+    }
+
+    fn on_respawn(&mut self, p: Player) -> Outcome {
+        if let Some(to) = self.respawn_place(&p) {
+            self.later.push((server::current_tick() + 1, Later::Teleport(p.uuid, to)));
+        }
+        Outcome::Allow
+    }
+
+    fn on_sign_change(&mut self, p: Player, pos: BlockPos, front: bool, lines: Vec<String>) -> SignOutcome {
+        self.active(&p.uuid);
+        signs::written(self, &p, pos, front, lines)
+    }
+
+    fn on_menu_click(&mut self, p: Player, menu: u32, slot: u32, click: MenuClick) -> Outcome {
+        commands::items::clicked(self, &p, menu, slot, click);
+        Outcome::Allow
+    }
+
+    fn on_menu_close(&mut self, p: Player, menu: u32) -> Outcome {
+        if let Some(s) = self.online.get_mut(&p.uuid) {
+            if s.menu.as_ref().is_some_and(|(n, _)| *n == menu) {
+                s.menu = None;
+            }
+        }
+        Outcome::Allow
+    }
+
+    fn on_explode(&mut self, _at: Location, _power: f32, source: Option<Entity>) -> ExplodeOutcome {
+        self.explosion(source.as_ref())
+    }
+
+    fn on_block_change(&mut self, _pos: BlockPos, old: String, new: String, cause: BlockCause) -> Outcome {
+        self.block_change(&old, &new, cause)
+    }
+
+    fn on_entity_spawn(&mut self, entity: Entity) -> Outcome {
+        self.spawning(&entity.kind)
+    }
+
+    fn on_timer(&mut self, _task: u32) -> Outcome {
+        self.beat();
+        Outcome::Allow
+    }
+
+    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        commands::economy::asked(self, &from, &topic, &payload);
+        Outcome::Allow
+    }
+
+    fn on_http_response(&mut self, _request: u32, response: Result<HttpResponse, String>) -> Outcome {
+        match response {
+            Ok(r) if !r.ok() => warn!("Discord answered {}: {}", r.status, r.text()),
+            Err(e) => warn!("Discord did not answer: {e}"),
+            _ => {}
+        }
+        Outcome::Allow
+    }
+}
