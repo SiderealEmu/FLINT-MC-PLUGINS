@@ -66,7 +66,11 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   flow, where it stops them); one facing along the flow, or across it set to extract with
   the wrench, puts its inventory's items on the belt. An **andesite tunnel** on a belt hands
   one item of each stack passing under it to every belt, depot, chute, basin or funnel
-  beside it.
+  beside it. A **brass tunnel** takes each stack and shares it over its outputs (on along
+  the belt and to each side), linking with brass tunnels on parallel belts beside it. Use it
+  with an empty hand to choose split, forced split, round robin, forced round robin, prefer
+  nearest, randomize or synchronize; use an item on it to filter the side facing you (sneak
+  with an empty hand to clear that side).
 - **Item vaults:** vault blocks side by side join into one store of 20 stacks per block, a
   square up to 3 wide and up to three times as long along the way they face. Funnels,
   chutes and belts fill and empty them; break one and the rest regroup.

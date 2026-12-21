@@ -267,6 +267,9 @@ pub fn load(c: &mut Create) -> Result<(), String> {
                     crate::belt::insert(c, k, b);
                 }
             }
+            Some("tunnel") => {
+                c.tunnels.insert(k, crate::tunnel::load(data));
+            }
             Some("arm") => crate::arm::load(c, k, data),
             Some("vault") => {
                 if let Some(v) = crate::vault::load_vault(data) {

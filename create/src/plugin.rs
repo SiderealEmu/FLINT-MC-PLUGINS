@@ -66,6 +66,9 @@ pub struct Create {
     pub arm_locks: HashSet<Key>,
     arm_forms: HashMap<u32, Key>,
     pub ripening: Vec<(Key, u64)>,
+    /// Brass tunnels, and their mode forms.
+    pub tunnels: HashMap<Key, crate::tunnel::Tunnel>,
+    tunnel_forms: HashMap<u32, Key>,
 }
 
 impl Create {
@@ -274,6 +277,9 @@ impl Create {
         }
         if let Some(f) = self.funnels.get(k) {
             return crate::funnel::describe(f);
+        }
+        if let Some(s) = crate::tunnel::describe(self, k) {
+            return s;
         }
         if let Some(s) = crate::vault::describe(self, k) {
             return s;
@@ -620,6 +626,7 @@ impl Plugin for Create {
         crate::chute::block_changed(self, pos, &old, &new);
         crate::funnel::block_changed(self, pos, &old, &new);
         crate::vault::block_changed(self, pos, &old, &new);
+        crate::tunnel::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -790,6 +797,19 @@ impl Plugin for Create {
         // Basins and blaze burners.
         let here = server::get_block(pos);
         let here_id = world::id(&here);
+        if here_id == crate::tunnel::BRASS_TUNNEL {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if !crate::tunnel::use_tunnel(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                if let Some(t) = self.tunnels.get(&k) {
+                    if let Ok(id) = crate::tunnel::form(&player, t) {
+                        self.tunnel_forms.insert(id, k);
+                    }
+                }
+            }
+            return Outcome::Cancel;
+        }
         if crate::funnel::is_funnel(here_id) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -845,6 +865,14 @@ impl Plugin for Create {
     }
 
     fn on_form_response(&mut self, _player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(k) = self.tunnel_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                if let Some(FormValue::Choice(i)) = values.into_iter().find(|v| matches!(v, FormValue::Choice(_))) {
+                    crate::tunnel::set_mode(self, k, i);
+                }
+            }
+            return Outcome::Allow;
+        }
         if let Some(k) = self.arm_forms.remove(&form) {
             if let FormResponse::Values(values) = response {
                 if let Some(FormValue::Choice(i)) = values.into_iter().find(|v| matches!(v, FormValue::Choice(_))) {
@@ -926,6 +954,7 @@ impl Plugin for Create {
                     ("create:mechanical_arm", 2),
                     ("create:brass_casing", 8),
                     ("create:andesite_tunnel", 4),
+                    ("create:brass_tunnel", 4),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

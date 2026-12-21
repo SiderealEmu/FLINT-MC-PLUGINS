@@ -46,9 +46,11 @@ packager, which wait on Flint APIs or later parts). Brass casing and the precisi
 item (its sequenced assembly recipe comes with phase 5).
 
 Belt funnels (taking passing items, stopping them when facing the flow, pushing items on)
-and andesite tunnels (one item of each stack to each side output).
+and andesite tunnels (one item of each stack to each side output). Brass tunnels: Create's
+seven distribution modes, linked tunnels on parallel belts, side filters (set by the side
+facing the player, since Flint does not say which face was clicked).
 
-Still to do: belts between upright shafts (sideways belts), belt casings, brass tunnels,
+Still to do: belts between upright shafts (sideways belts), belt casings,
 dyeing belts, extended belt funnels, diagonal chutes, smart chutes; arms hung from a ceiling and arms that
 play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
 target picked by clicking.
