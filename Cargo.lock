@@ -53,7 +53,7 @@ name = "essentials"
 version = "0.1.0"
 dependencies = [
  "fastrand",
- "flint-plugin 0.17.0",
+ "flint-plugin 0.23.0",
  "serde",
  "serde_json",
  "toml",
@@ -113,6 +113,14 @@ dependencies = [
 name = "flint-plugin"
 version = "0.20.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=92bc76195c838be6018553c34d9c24c2a7408ebd#92bc76195c838be6018553c34d9c24c2a7408ebd"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.23.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=0a497c011495b8b223e9ef422de02b87725d27a1#0a497c011495b8b223e9ef422de02b87725d27a1"
 dependencies = [
  "wit-bindgen",
 ]

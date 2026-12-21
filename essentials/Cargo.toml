@@ -10,7 +10,9 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-flint-plugin = { workspace = true }
+# Flying, hiding and the screens need plugin API 0.23 (FLINT-MC pull request 19); back to
+# the workspace's once that is on main.
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "0a497c011495b8b223e9ef422de02b87725d27a1" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.9"
