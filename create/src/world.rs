@@ -1,8 +1,8 @@
 //! Reading the world around parts: redstone power, flowing water, what a player looks at.
 //!
 //! Flint's plugin API gives block states as text (`minecraft:water[level=3]`), so these
-//! work them out the way vanilla does from those states. Two of them stand in for calls
-//! the API does not have yet (see docs/API-GAPS.md): redstone power, and a fluid's flow.
+//! work them out the way vanilla does from those states. A fluid's flow stands in for a call
+//! the API does not have yet (see docs/API-GAPS.md).
 
 use crate::kinetics::{Axis, Dir, Pos};
 use crate::state::{self, Key};
@@ -172,41 +172,9 @@ pub fn water_wheel_flow(k: &Key, axis: Axis) -> i32 {
     score
 }
 
-/// Whether redstone powers a block, read from its neighbours' states. This stands in for
-/// vanilla's `hasNeighborSignal`, which the plugin API does not offer yet: it knows the
-/// common sources (blocks of redstone, levers, buttons, plates, torches, wire, repeaters,
-/// comparators, observers, targets, daylight sensors) but not power passed through a solid
-/// block from behind it.
+/// Whether redstone powers a block (vanilla's `hasNeighborSignal`).
 pub fn powered(k: &Key) -> bool {
-    for d in Dir::ALL {
-        let s = block_at(k, k.1.offset(d));
-        let i = id(&s);
-        let lit = prop(&s, "powered") == Some("true") || prop(&s, "lit") == Some("true");
-        let power = prop(&s, "power").and_then(|p| p.parse::<u8>().ok()).unwrap_or(0);
-        let on = match i {
-            "minecraft:redstone_block" => true,
-            "minecraft:redstone_wire" | "minecraft:daylight_detector" | "minecraft:target" | "minecraft:sculk_sensor" => power > 0,
-            _ if i.ends_with("redstone_torch") || i.ends_with("redstone_wall_torch") => {
-                // A torch does not power the block it hangs on (below it, or behind it).
-                lit && !(i.ends_with("redstone_torch") && d == Dir::Down)
-            }
-            _ if i.ends_with("_button") || i.ends_with("pressure_plate") || i == "minecraft:lever" => lit,
-            "minecraft:repeater" | "minecraft:comparator" | "minecraft:observer" => {
-                // These power only the block they face.
-                let facing = prop(&s, "facing").and_then(Dir::from_name);
-                lit && match i {
-                    // A repeater's `facing` points back at its input.
-                    "minecraft:repeater" | "minecraft:comparator" => facing == Some(d),
-                    _ => facing == Some(d),
-                }
-            }
-            _ => false,
-        };
-        if on {
-            return true;
-        }
-    }
-    false
+    server::redstone_power(state::block_pos(k)) > 0
 }
 
 /// The block a player looks at, within `range` blocks (a ray from their eyes; the API has

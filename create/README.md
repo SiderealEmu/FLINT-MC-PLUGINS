@@ -39,9 +39,9 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 
 ## What is different from Create, for now
 
-Flint's plugin blocks are full cubes that cannot turn or animate yet, so parts are cubes
-with a picture of the part, one block per orientation, and nothing visibly rotates. The
-port also reads redstone and item entities in roundabout ways. Each of these is listed in
+Flint's plugin blocks are full cubes that cannot animate yet, so parts are cubes with a
+picture of the part that turn the way Create's blocks do (`create:shaft[axis=x]`,
+`create:mechanical_drill[facing=up]`), and nothing visibly rotates. Each gap is listed in
 [docs/API-GAPS.md](../docs/API-GAPS.md), with the Flint feature that will fix it; the
 [roadmap](../docs/ROADMAP.md) has the rest of Create.
 

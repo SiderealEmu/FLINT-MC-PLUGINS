@@ -20,35 +20,7 @@ pub struct ItemEnt {
     pub id: i32,
     pub item: String,
     pub count: u32,
-    pub on_ground: bool,
     pub at: Location,
-}
-
-/// Reads an item entity's stack from its data. Plugin items are vanilla carriers with a
-/// mark naming them; the API does not hand over an item entity's stack directly yet.
-pub fn parse_item_entity(nbt: &str) -> Option<(String, u32, bool)> {
-    let start = nbt.find("Item:{")?;
-    let item = &nbt[start..];
-    let quoted = |s: &str, key: &str| -> Option<String> {
-        let i = s.find(key)? + key.len();
-        let rest = &s[i..];
-        let q = rest.chars().next()?;
-        if q != '"' && q != '\'' {
-            return None;
-        }
-        let end = rest[1..].find(q)?;
-        Some(rest[1..1 + end].to_string())
-    };
-    let mut id = quoted(item, "id:")?;
-    if let Some(mark) = quoted(item, "\"flint:item\":") {
-        id = mark;
-    }
-    let count = item.find("count:").and_then(|i| {
-        let digits: String = item[i + 6..].chars().take_while(|c| c.is_ascii_digit()).collect();
-        digits.parse().ok()
-    });
-    let on_ground = nbt.contains("OnGround:1b");
-    Some((id, count.unwrap_or(1), on_ground))
 }
 
 pub fn item_entities(center: Location, radius: f64) -> Vec<ItemEnt> {
@@ -56,8 +28,8 @@ pub fn item_entities(center: Location, radius: f64) -> Vec<ItemEnt> {
         .into_iter()
         .filter(|e| e.kind == "minecraft:item")
         .filter_map(|e| {
-            let (item, count, on_ground) = parse_item_entity(&server::entity_data(e.id)?)?;
-            Some(ItemEnt { id: e.id, item, count, on_ground, at: e.location })
+            let item = e.item?;
+            Some(ItemEnt { id: e.id, item: item.id, count: item.count as u32, at: e.location })
         })
         .collect()
 }
@@ -81,13 +53,33 @@ fn drop_stacks(stacks: &[(String, u32)], at: Location) {
     }
 }
 
-/// Replaces an item entity's stack: what is left of it, and what came out.
+/// Whether an item entity rests on the ground (the API's entity has no flag for it).
+fn on_ground(id: i32) -> bool {
+    server::entity_data(id).is_some_and(|d| d.contains("OnGround:1b"))
+}
+
+/// Changes an item entity's stack in place to what is left of it, and drops what came
+/// out beside it. With nothing left, the entity becomes the first result (keeping its
+/// motion, as Create's in-world processing does) and the rest drop.
 fn replace_item(e: &ItemEnt, left: u32, made: &[(String, u32)]) {
-    server::remove_entity(e.id);
-    if left > 0 {
-        drop_stacks(&[(e.item.clone(), left)], e.at);
+    let mut rest: &[(String, u32)] = made;
+    let kept = if left > 0 {
+        Some((e.item.clone(), left))
+    } else if let Some((first, more)) = made.split_first().filter(|(f, _)| f.1 > 0 && f.1 <= STACK) {
+        rest = more;
+        Some(first.clone())
+    } else {
+        None
+    };
+    let changed = match kept {
+        Some((id, n)) => server::set_item_entity(e.id, &ItemStack::new(&id, n as u8)).is_ok(),
+        None => server::remove_entity(e.id),
+    };
+    if !changed {
+        // The entity went away meanwhile: the results still come out.
+        rest = made;
     }
-    drop_stacks(made, e.at);
+    drop_stacks(rest, e.at);
 }
 
 /// A part's machine items drop when it goes (`destroy` dropping the inventories).
@@ -303,7 +295,7 @@ const CYCLE: i32 = 240;
 fn press(c: &mut Create, k: Key, speed: f32) {
     let pos = state::block_pos(&k);
     let below = pos.offset(0, -1, 0);
-    let pressable = |it: &ItemEnt| it.on_ground && inside(&it.at, &below, 0.125) && recipes::pressing(&it.item).is_some();
+    let pressable = |it: &ItemEnt| inside(&it.at, &below, 0.125) && recipes::pressing(&it.item).is_some() && on_ground(it.id);
     let e = c.parts.get_mut(&k).unwrap();
     let st = &mut e.st;
     if !st.running {
@@ -471,8 +463,8 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
 /// `FanProcessing.applyProcessing` on one item entity: it takes `fanProcessingTime`
 /// (150 ticks) per 16 items, then the whole stack turns.
 fn fan_item(c: &mut Create, id: i32, kind: FanKind) {
-    let Some(nbt) = server::entity_data(id) else { return };
-    let Some((item, count, _)) = parse_item_entity(&nbt) else { return };
+    let Some(stack) = server::get_entity(id).and_then(|e| e.item) else { return };
+    let (item, count) = (stack.id, stack.count as u32);
     let entry = c.fan_items.entry(id).or_insert((kind, -2));
     if entry.0 != kind || entry.1 == -2 {
         let mut none = || 1.0;
@@ -512,45 +504,19 @@ fn fan_item(c: &mut Create, id: i32, kind: FanKind) {
             }
         }
     }
-    let it = ItemEnt { id, item, count, on_ground: false, at: e.location };
+    let it = ItemEnt { id, item, count, at: e.location };
     replace_item(&it, 0, &made);
 }
 
 // ---------------------------------------------------------------- drill and saw
 
-/// Vanilla block hardness for the blocks a drill or saw meets most. The plugin API has no
-/// way to ask a block's hardness yet, so this table stands in (unknown blocks count as
-/// stone, 1.5).
+/// A block's hardness as vanilla digs it (-1: cannot be dug; air and plain fluids, which
+/// hold nothing to break, -2).
 pub fn hardness(state: &str) -> f32 {
-    let id = world::id(state).trim_start_matches("minecraft:");
     if world::is_air(state) || world::fluid(state).is_some_and(|_| !state.contains("waterlogged")) {
         return -2.0;
     }
-    const UNBREAKABLE: &[&str] = &["bedrock", "barrier", "end_portal", "end_portal_frame", "end_gateway", "command_block", "structure_block", "jigsaw", "light", "reinforced_deepslate", "moving_piston", "nether_portal"];
-    if UNBREAKABLE.contains(&id) || id.ends_with("command_block") {
-        return -1.0;
-    }
-    let has = |w: &str| id.contains(w);
-    match () {
-        _ if id == "obsidian" || id == "crying_obsidian" || id == "respawn_anchor" => 50.0,
-        _ if id == "ancient_debris" || id == "netherite_block" => 50.0,
-        _ if has("deepslate") && has("ore") => 4.5,
-        _ if has("ore") => 3.0,
-        _ if has("deepslate") => 3.0,
-        _ if id == "iron_block" || id == "diamond_block" || id == "emerald_block" || id == "copper_block" => 5.0,
-        _ if id.ends_with("_block") && (has("gold") || has("lapis") || has("redstone")) => 3.0,
-        _ if id == "end_stone" || id.starts_with("end_stone") => 3.0,
-        _ if has("log") || has("wood") || has("stem") || has("hyphae") || has("planks") || has("fence") || has("door") || has("chest") || has("barrel") => 2.0,
-        _ if has("cobblestone") || has("bricks") || id == "stone" || has("andesite") || has("diorite") || has("granite") || has("blackstone") || has("basalt") || has("tuff") || has("calcite") => 1.5,
-        _ if has("leaves") || has("glass") || has("glowstone") => 0.3,
-        _ if id == "netherrack" || has("nylium") => 0.4,
-        _ if has("sandstone") => 0.8,
-        _ if has("dirt") || has("sand") || has("gravel") || has("grass_block") || has("farmland") || has("mud") || has("clay") || has("snow_block") || has("soul") || id == "podzol" || id == "mycelium" => 0.5,
-        _ if has("wool") => 0.8,
-        _ if has("ice") => 0.5,
-        _ if world::is_passable(state) => 0.0,
-        _ => 1.5,
-    }
+    server::block_hardness(state).unwrap_or(-1.0)
 }
 
 fn is_log(id: &str) -> bool {
@@ -746,14 +712,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_item_entities() {
-        let nbt = r#"{Air:300s,Item:{count:3,id:"minecraft:gravel"},OnGround:1b,PickupDelay:0s}"#;
-        assert_eq!(parse_item_entity(nbt), Some(("minecraft:gravel".into(), 3, true)));
-        let plug = r#"{Item:{components:{"minecraft:custom_data":{"flint:item":"create:iron_sheet"}},count:2,id:"minecraft:recovery_compass"},OnGround:0b}"#;
-        assert_eq!(parse_item_entity(plug), Some(("create:iron_sheet".into(), 2, false)));
-    }
-
-    #[test]
     fn millstone_outputs_stack() {
         let mut out = Vec::new();
         assert_eq!(insert(&mut out, "a", 70), 0);
@@ -763,12 +721,4 @@ mod tests {
         assert_eq!(out[1].count, 64);
     }
 
-    #[test]
-    fn hardness_table() {
-        assert_eq!(hardness("minecraft:stone"), 1.5);
-        assert_eq!(hardness("minecraft:bedrock"), -1.0);
-        assert_eq!(hardness("minecraft:deepslate_iron_ore"), 4.5);
-        assert_eq!(hardness("minecraft:oak_log[axis=y]"), 2.0);
-        assert!(hardness("minecraft:air") < 0.0);
-    }
 }
