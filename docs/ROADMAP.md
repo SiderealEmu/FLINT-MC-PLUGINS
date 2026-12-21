@@ -27,10 +27,12 @@ Flint first (see [API-GAPS.md](API-GAPS.md)).
 
 Done: the deployer (use and punch modes, placing, item application, tools, buckets, bone
 meal, shears, mining with its tool) and the depot (deploying recipes, sand paper, the
-press over it), and chutes (gravity and fans, containers, basins, depots, millstones).
+press over it), chutes (gravity and fans, containers, basins, depots, millstones), andesite
+and brass funnels (collecting, extracting with the wrench, brass filters, redstone) and the
+weighted ejector (Create's launch arc, target set by a form, items and players).
 
-Still to do: belts, funnels, diagonal chutes, smart chutes, mechanical arms, item vaults, weighted
-ejectors; hoppers and funnels feeding deployers.
+Still to do: belts, diagonal chutes, smart chutes, mechanical arms, item vaults; hoppers and
+funnels feeding deployers; funnels on belts; the ejector's target picked by clicking.
 
 ## Phase 3: processing
 

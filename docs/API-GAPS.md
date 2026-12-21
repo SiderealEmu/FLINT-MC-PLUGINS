@@ -28,6 +28,7 @@ Ordered by how much of Create each one holds back.
 | 16 | **Hunger and exhaustion** (`add_exhaustion`) | The hand crank drains hunger as you turn it | Turning is free |
 | 17 | **Smithing, brewing and custom recipe types in the recipe book** | Sequenced assembly, mechanical crafting, the recipe viewer (JEI-like) | Not started |
 | 18 | **Fire on entities** (`set_fire(entity, ticks)`) | Fan fire and lava set mobs alight | Damage only |
+| 19 | **Wooden blocks that do not burn**: the wood material copies oak planks, fire included | Casings, cogwheels, fans, deployers: a fan blowing through fire burns itself | Those blocks use the metal material (pickaxe, metal sounds) |
 
 ## Order of the Flint pull requests
 

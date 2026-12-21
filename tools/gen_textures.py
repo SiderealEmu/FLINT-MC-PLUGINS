@@ -533,6 +533,29 @@ def main():
     frame(chute_top, IRON_DARK, IRON[1], 2)
     rect(chute_top, 3, 3, 13, 13, (40, 40, 42))
     save("chute_top", chute_top)
+    # Funnels: a casing ring around a dark mouth with flaps.
+    for name, pal, dark in [("andesite_funnel", ANDESITE, CASING_EDGE), ("brass_funnel", BRASS, BRASS_DARK)]:
+        front = new(pal)
+        frame(front, dark, pal[1], 2)
+        rect(front, 3, 3, 13, 13, (30, 30, 32))
+        for y in range(4, 12, 3):
+            rect(front, 4, y, 12, y + 1, (70, 50, 36))
+        save(name + "_front", front)
+        side = new(pal)
+        rect(side, 0, 0, 16, 3, dark)
+        rect(side, 0, 13, 16, 16, dark)
+        save(name + "_side", side)
+    # Weighted ejector: a depot plate on a spring, an arrow on its front.
+    ej_top = new(ANDESITE)
+    frame(ej_top, CASING_EDGE, CASING_EDGE_LIGHT, 1)
+    rect(ej_top, 3, 3, 13, 13, BRASS[0])
+    rect(ej_top, 4, 4, 12, 12, BRASS[2])
+    save("ejector_top", ej_top)
+    ej_front = casing()
+    for i in range(5):
+        rect(ej_front, 8 - i, 4 + i, 8 + i, 5 + i, BRASS[1])
+    rect(ej_front, 7, 9, 9, 13, BRASS[1])
+    save("ejector_front", ej_front)
     for name, pal in [("sand_paper", [(220, 206, 160), (232, 220, 176), (204, 190, 144)]), ("red_sand_paper", [(200, 110, 60), (216, 126, 72), (184, 96, 50)])]:
         paper = new()
         noise(paper, pal, (3, 2, 13, 14))

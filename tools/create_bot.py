@@ -59,8 +59,10 @@ def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     javabot.setup(host, port, out, {})
     op = join("CreateOp", out)
-    op.run("gamerule doDaylightCycle false")
-    op.run("gamerule doMobSpawning false")
+    # Monsters (slimes on a flat world) would kill the bot, and a dead bot's clicks are lost.
+    op.run("gamerule advance_time false")
+    op.run("gamerule spawn_mobs false")
+    op.run("difficulty peaceful")
     op.run("kill @e[type=!player]")
     op.run("tp CreateOp 0.5 ~ -10.5", 0.6)
     fy = int(round(op.pos[1]))  # feet level; the ground is fy - 1
@@ -161,9 +163,16 @@ def main():
         op.run(f"fill 33 {fy} {z - 1} 35 {fy} {z - 1} stone")
         op.run(f"fill 33 {fy} {z + 1} 35 {fy} {z + 1} stone", 0.6)
         op.run(f"summon item 34.5 {fy + 0.2} {z}.5 {{Item:{{id:\"{item}\",count:1}}}}", 0.3)
-        op.pump(14.0)
-        ok = passed(op, f"if entity @e[{item_with(vanilla=result)}]")
-        expect(ok, f"the fan through {catalyst} turns {item} into {result}")
+        # Processing takes 150 ticks once the item is in the air stream; allow for lag.
+        op.pump(8.0)
+        ok = False
+        for _ in range(8):
+            ok = passed(op, f"if entity @e[{item_with(vanilla=result)}]")
+            if ok:
+                break
+            op.pump(2.0)
+        left = passed(op, f"if entity @e[{item_with(vanilla=item)}]")
+        expect(ok, f"the fan through {catalyst} turns {item} into {result} (input still there: {left})")
 
     # 9. The drill digs the stone in front of it.
     z = 34
@@ -210,8 +219,8 @@ def main():
     op.run(f"setblock 48 {fy} {z + 1} create:basin", 0.6)
     t = info(op, 48, fy + 2, z + 1)
     expect("32 RPM" in t, f"a large cog gears the mixer up to 32 RPM ({t})")
-    op.run(f"summon item 48.5 {fy + 0.4} {z + 1}.5 {{Item:{{id:\"minecraft:andesite\",count:1}}}}")
-    op.run(f"summon item 48.5 {fy + 0.4} {z + 1}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:1}}}}", 0.3)
+    op.run(f"summon item 48.5 {fy + 1.1} {z + 1}.5 {{Item:{{id:\"minecraft:andesite\",count:1}}}}")
+    op.run(f"summon item 48.5 {fy + 1.1} {z + 1}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:1}}}}", 0.3)
     op.pump(10.0)
     t = info(op, 48, fy, z + 1)
     op.pump(6.0)
@@ -318,6 +327,38 @@ def main():
     op.pump(6.0)
     r = op.run(f"data get block 42 {g} {z} Items", 0.5)
     expect("iron_ingot" in "".join(r) and "count: 20" in "".join(r), f"chutes carry the chest's ingots down into the chest below ({r})")
+
+    # 20. A funnel on top of a chest puts items thrown into it into the chest.
+    z = 16
+    op.run(f"setblock 38 {fy} {z} chest")
+    op.run(f"setblock 38 {fy + 1} {z} create:andesite_funnel[facing=up]", 0.5)
+    op.run(f"summon item 38.5 {fy + 1.3} {z}.5 {{Item:{{id:\"minecraft:gold_ingot\",count:3}}}}")
+    op.pump(3.0)
+    r = op.run(f"data get block 38 {fy} {z} Items", 0.5)
+    expect("gold_ingot" in "".join(r), f"the funnel puts the gold into the chest ({r})")
+
+    # 21. With a wrench it extracts instead, dropping the chest's items in front of it.
+    op.run(f"setblock 38 {fy} {z + 2} chest{{Items:[{{Slot:0b,id:\"minecraft:emerald\",count:5}}]}}")
+    op.run(f"setblock 39 {fy} {z + 2} create:andesite_funnel[facing=east]", 0.5)
+    near(41, fy, z + 2)
+    give_held("create:wrench")
+    use_until(39, fy, z + 2, 5, "extracts")
+    op.pump(2.0)
+    # The bot stands close enough to pick some of them up, so look in both places.
+    dropped = passed(op, f"if entity @e[{item_with(vanilla='minecraft:emerald')},distance=..30]")
+    held = "minecraft:emerald" in "".join(op.run("data get entity CreateOp Inventory", 0.6))
+    r = op.run(f"data get block 38 {fy} {z + 2} Items", 0.5)
+    expect((dropped or held) and "emerald" not in "".join(r), f"the extracting funnel empties the chest of emeralds ({r})")
+
+    # 22. A weighted ejector throws the item put on it onto the depot a block ahead.
+    z = 8
+    op.run(f"setblock 56 {fy} {z - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 57 {fy} {z} create:depot")
+    op.run(f"setblock 56 {fy} {z} create:weighted_ejector[facing=east]", 2.0)
+    op.run(f"summon item 56.5 {fy + 1.1} {z}.5 {{Item:{{id:\"minecraft:diamond\",count:2}}}}")
+    op.pump(5.0)
+    t = info(op, 57, fy, z)
+    expect("minecraft:diamond x2" in t, f"the ejector throws the diamonds onto the depot ({t} / {info(op, 56, fy, z)})")
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")

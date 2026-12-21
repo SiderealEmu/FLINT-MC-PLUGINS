@@ -268,6 +268,9 @@ fn depot_items(c: &mut Create) {
         if !world::loaded(&k) {
             continue;
         }
+        if !crate::ejector::accepts(c, &k) {
+            continue;
+        }
         let d = &c.depots[&k];
         let shown = d.shown;
         // The shown item can vanish (a /kill); show it again.
