@@ -439,6 +439,16 @@ function pointers(el) {
   });
 }
 
+/** How high the land is there, as far as a loaded tile tells; null otherwise. */
+function ground(world, x, z) {
+  for (let n = 0; n < settings.zooms; n++) {
+    const wide = SIDE << n, d = tiles.all.get(tiles.key(world, 'surface', n, Math.floor(x / wide), Math.floor(z / wide)))?.data;
+    const i = ((z >> n) & 127) * SIDE + ((x >> n) & 127);
+    if (d?.block[i]) return d.height[i];
+  }
+  return null;
+}
+
 /** What is under the pointer: the block, how high, and the biome. */
 function hover(px, py) {
   if (state.view !== 'flat' || !settings) return;
@@ -482,7 +492,7 @@ function menu(open) { $('side').classList.toggle('open', open); $('menu').setAtt
 
 async function setView(v) {
   if (v === 'solid' && !solid) {
-    try { solid = new View3D($('solid'), { unpack, tiles, draw, colorOf, biome, get frame() { return frame; } }); }
+    try { solid = new View3D($('solid'), { unpack, tiles, draw, colorOf, biome, ground, get frame() { return frame; } }); }
     catch (e) { return note('This browser cannot show the map in 3D (it has no WebGL 2).', 5000); }
     solid.size(W, H, dpr);
     solid.areas(places.areas);
@@ -497,8 +507,9 @@ async function setView(v) {
 
 let addressAt = 0;
 function address() {
-  clearTimeout(addressAt);
-  addressAt = setTimeout(() => {
+  // Every so often, also while things keep moving.
+  addressAt ||= setTimeout(() => {
+    addressAt = 0;
     const n = v => Math.round(v * 100) / 100;
     const parts = [state.world, state.layer, state.view, state.light, Math.floor(state.x), Math.floor(state.y), Math.floor(state.z), n(state.view === 'solid' ? state.dist : state.s)];
     if (state.view === 'solid') parts.push(n(state.yaw % (Math.PI * 2)), n(state.pitch));

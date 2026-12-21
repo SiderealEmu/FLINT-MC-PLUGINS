@@ -18,7 +18,7 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec3 at; in vec3 tint; in vec2 light; in float shade; flat in int side; in vec2 uv;
-uniform float day; uniform float base; uniform float alpha; uniform vec3 sky; uniform vec3 eye; uniform vec2 fog; uniform bool far;
+uniform float day; uniform float base; uniform float alpha; uniform vec3 sky; uniform vec3 eye; uniform vec2 fog; uniform bool far; uniform vec2 fence;
 uniform sampler2D near; uniform vec2 nearAt;
 out vec4 result;
 float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -46,7 +46,7 @@ void main() {
   vec3 glow = vec3(1., .83, .56) * pow(light.y, 1.6);
   vec3 lit = min(open + glow * (1. - .6 * day * light.x), vec3(1.1));
   vec3 c = tint * grain * dir * (.55 + .45 * shade) * max(lit, vec3(.05));
-  result = vec4(mix(c, sky, smoothstep(fog.x, fog.y, away)), alpha);
+  result = vec4(mix(c, sky, smoothstep(fog.x, fog.y, away)), alpha * (1. - smoothstep(fence.x, fence.y, at.y)));
 }`;
 
 const NEAR_MOST = 9;   // 3D tiles each way from the middle
@@ -182,7 +182,7 @@ window.View3D = class {
     }
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    this.u = Object.fromEntries(['view', 'origin', 'unit', 'day', 'base', 'alpha', 'sky', 'eye', 'fog', 'far', 'near', 'nearAt'].map(n => [n, gl.getUniformLocation(p, n)]));
+    this.u = Object.fromEntries(['view', 'origin', 'unit', 'day', 'base', 'alpha', 'sky', 'eye', 'fog', 'far', 'near', 'nearAt', 'fence'].map(n => [n, gl.getUniformLocation(p, n)]));
     this.quads = gl.createBuffer(); this.quadCount = 0;
     this.mask = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.mask);
@@ -244,7 +244,7 @@ window.View3D = class {
         const q = a.points[(i + 1) % a.points.length], P = [(p[0] - x0) / unit, (p[1] - z0) / unit], Q = [(q[0] - x0) / unit, (q[1] - z0) / unit];
         for (const [s, e] of [[P, Q], [Q, P]]) for (const [v, y] of [[s, -64], [e, -64], [e, 320], [s, 320]]) m.put(v[0], y * 16, v[1], 1, rgbOf(a.color), 0xff, 3, 0, 0);
       });
-      return { world: a.world, x: x0 + .5, z: z0 + .5, unit, mesh: this.upload(m) };
+      return { world: a.world, points: a.points, x: x0 + .5, z: z0 + .5, unit, mesh: this.upload(m) };
     });
     this.o.draw();
   }
@@ -324,7 +324,7 @@ window.View3D = class {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, bits);
     gl.uniform1i(u.near, 0); gl.uniform2f(u.nearAt, mx - mid[0] / 32, mz - mid[2] / 32);
     const show = (m, x, z, unit) => { if (!m) return; gl.uniform3f(u.origin, x - mid[0], 0, z - mid[2]); gl.uniform1f(u.unit, unit); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); };
-    gl.uniform1i(u.far, 0);
+    gl.uniform1i(u.far, 0); gl.uniform2f(u.fence, 9000, 9001);
     near.forEach(t => show(t.solid, t.x * 32, t.z * 32, 1 / 16));
     gl.uniform1i(u.far, 1);
     far.forEach(t => show(t.solid, t.x, t.z, t.unit));
@@ -332,8 +332,13 @@ window.View3D = class {
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.uniform1f(u.alpha, .74);
     for (let i = near.length - 1; i >= 0; i--) show(near[i].clear, near[i].x * 32, near[i].z * 32, 1 / 16);
-    gl.uniform1f(u.alpha, .22);
-    this.fences.filter(a => a.world === s.world).forEach(a => show(a.mesh, a.x, a.z, a.unit));
+    // Fences of areas stand a little higher than the land at their corners and fade out above.
+    gl.uniform1f(u.alpha, .32);
+    this.fences.filter(a => a.world === s.world).forEach(a => {
+      const high = a.points.map(p => o.ground(s.world, p[0], p[1])).filter(h => h !== null), top = high.length ? Math.max(...high) : s.y;
+      gl.uniform2f(u.fence, top + 1, top + 12);
+      show(a.mesh, a.x, a.z, a.unit);
+    });
     gl.depthMask(true); gl.bindVertexArray(null);
     return more;
   }

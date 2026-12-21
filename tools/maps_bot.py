@@ -154,7 +154,8 @@ def main():
     expect(until(op, lambda: get(f"tiles/overworld/3d/{x // 32}_{z // 32}.fmt"), 20), "the 3D map has the land")
     live = page("live.json")
     expect([p["name"] for p in live["players"]] == ["MapsOp"], "the player is on the web map")
-    expect(any(f == key for f in live["news"]["files"]), "browsers hear which tiles changed")
+    # It is written once a second.
+    expect(until(op, lambda: key in page("live.json")["news"]["files"], 3), "browsers hear which tiles changed")
     op.run("map hide")
     op.pump(1.5)
     expect(page("live.json")["players"] == [], "/map hide")
@@ -203,14 +204,15 @@ def main():
     op.run("minimap on")
     op.pump(1)
     expect(pictures(op) and pictures(op)[-1][0], "/minimap on")
+    land = pictures(op)[-1][0]
     # Under ground.
     op.run(f"fill {x - 6} -20 {z - 3} {x + 6} -17 {z + 3} minecraft:air")
     op.run(f"fill {x - 6} -21 {z - 3} {x + 6} -21 {z + 3} minecraft:oak_planks")
-    op.run(f"tp @s {x} -20 {z}")
     op.pk.clear()
+    op.run(f"tp @s {x} -20 {z}")
     op.pump(3)
     got = [p for p in pictures(op) if p[0]]
-    if expect(got, "under ground the minimap changes"):
+    if expect(got and got[-1][0] != land, "under ground the minimap changes"):
         png(f"{out}/minimap-cave.png", got[-1][0])
     # The map to hold.
     op.run(f"tp @s {x} {high + 5} {z}")
