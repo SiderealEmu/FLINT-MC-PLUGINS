@@ -15,6 +15,8 @@ mod processing;
 mod deployer;
 mod inv;
 mod chute;
+mod funnel;
+mod ejector;
 pub mod state;
 pub mod world;
 

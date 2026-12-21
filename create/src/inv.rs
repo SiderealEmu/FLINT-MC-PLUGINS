@@ -49,6 +49,9 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
         return left;
     }
     if c.depots.contains_key(k) {
+        if !crate::ejector::accepts(c, k) {
+            return count;
+        }
         return crate::deployer::depot_insert(c, k, id, count, simulate);
     }
     if c.chutes.contains_key(k) {

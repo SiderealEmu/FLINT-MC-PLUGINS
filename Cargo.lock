@@ -103,8 +103,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.18.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=56ba1d7fe13d60553040fb463229fe4268676c79#56ba1d7fe13d60553040fb463229fe4268676c79"
+version = "0.19.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=277ce0650e690e6059c7349cb1acf0db88e3c08a#277ce0650e690e6059c7349cb1acf0db88e3c08a"
 dependencies = [
  "wit-bindgen",
 ]
@@ -197,7 +197,7 @@ dependencies = [
 name = "maps"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.19.0",
+ "flint-plugin 0.19.0 (git+https://github.com/SiderealEmu/FLINT-MC?rev=7b9ba0a03a54635a95c193cd53ef331814bbd73a)",
  "miniz_oxide 0.8.9",
  "serde",
  "serde_json",
@@ -347,7 +347,7 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.18.0 (git+https://github.com/SiderealEmu/FLINT-MC?rev=56ba1d7fe13d60553040fb463229fe4268676c79)",
+ "flint-plugin 0.19.0 (git+https://github.com/SiderealEmu/FLINT-MC?rev=277ce0650e690e6059c7349cb1acf0db88e3c08a)",
 ]
 
 [[package]]
@@ -410,7 +410,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "uniquemobs"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.18.0 (git+https://github.com/SiderealEmu/FLINT-MC?rev=35a2ecd3568f4c74eb041d88b80a0d2d639799c6)",
+ "flint-plugin 0.18.0",
  "png",
  "serde",
  "toml",

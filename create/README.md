@@ -48,6 +48,13 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 - **Chutes:** stacked, they carry items down from a container or what is dropped on them
   into the container, chute or open air below; an encased fan under or over the column
   blows the items up instead. Basins, depots and millstones take items from them too.
+- **Funnels** (andesite and brass): on a container, chute, basin or depot they put items
+  thrown into them inside; use a wrench to make one extract instead, dropping what is
+  behind it in front. Use an item on a brass funnel to filter by it (an empty hand clears
+  it). Redstone stops a funnel.
+- **Weighted ejector:** turned by a shaft, it throws what lands on it (items, or you) along
+  Create's arc to a spot it is set to; use it with an empty hand to set how far ahead and
+  how high. Items that land on a depot, chute or container go in.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and
