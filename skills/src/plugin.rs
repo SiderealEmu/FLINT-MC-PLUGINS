@@ -2,7 +2,7 @@
 //! abilities, and handing events to the skills.
 
 use crate::config::{self, Config};
-use crate::data::{Ability, Perk, Skill, chance};
+use crate::data::{Ability, Perk, Skill, angler_wait, chance};
 use crate::items::{self, Tool, tool};
 use crate::party::Parties;
 use crate::placed::Placed;
@@ -563,12 +563,27 @@ impl Plugin for Skills {
         Outcome::Allow
     }
 
-    fn on_damage(&mut self, p: Player, amount: f32, cause: String, attacker: Option<i32>) -> Outcome {
+    fn on_damage(&mut self, p: Player, amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
         self.player_hurt(&p, amount, &cause, attacker)
     }
 
-    fn on_entity_damage(&mut self, e: Entity, amount: f32, cause: String, attacker: Option<i32>) -> Outcome {
+    fn on_entity_damage(&mut self, e: Entity, amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
         self.mob_hurt(&e, amount, &cause, attacker)
+    }
+
+    fn on_fish(&mut self, p: Player, at: Location, item: ItemStack) -> FishOutcome {
+        match self.caught(&p, at, &item) {
+            Some(found) => FishOutcome::Replace(found),
+            None => FishOutcome::Allow,
+        }
+    }
+
+    fn on_fish_wait(&mut self, p: Player, _at: Location, ticks: u32) -> FishWaitOutcome {
+        match self.rank(p.id, Perk::MasterAngler) {
+            0 => FishWaitOutcome::Allow,
+            r if self.plays(&p) && self.may(p.id, Skill::Fishing) => FishWaitOutcome::Change((ticks as f32 * angler_wait(r)) as u32),
+            _ => FishWaitOutcome::Allow,
+        }
     }
 
     fn on_entity_death(&mut self, e: Entity, _killer: Option<i32>) -> Outcome {

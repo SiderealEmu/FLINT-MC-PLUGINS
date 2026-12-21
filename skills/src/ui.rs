@@ -2,7 +2,7 @@
 
 use crate::brewing::speed;
 use crate::crafting::{arcane, mastery, scrap};
-use crate::data::{Ability, Group, PERKS, Perk, PerkInfo, Skill, bonus_damage, chance};
+use crate::data::{Ability, Group, PERKS, Perk, PerkInfo, Skill, angler_wait, bonus_damage, chance};
 use crate::plugin::{Skills, Source};
 use crate::util::{group, sound};
 use flint_plugin::prelude::*;
@@ -172,7 +172,8 @@ impl Skills {
             ScrapCollector => format!("up to {}", percent(scrap(r))),
             FuelEfficiency => format!("{} times as long", r + 1),
             UnderstandingTheArt => format!("+{}%", r * 50),
-            MasterAngler | Archaeology | TreasureHunter | Concoctions => format!("rank {r} of {}", i.ranks.len()),
+            MasterAngler => format!("{} sooner", percent(1.0 - angler_wait(r))),
+            Archaeology | TreasureHunter | Concoctions => format!("rank {r} of {}", i.ranks.len()),
             FishermansDiet | FarmersDiet => format!("+{:.1} drumsticks", r as f32 / 2.0),
             TrickShot => format!("{r} bounce{}", if r == 1 { "" } else { "s" }),
             ThickFur => "half the damage".into(),

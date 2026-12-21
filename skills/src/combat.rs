@@ -1,9 +1,4 @@
 //! The fighting skills, Taming and Acrobatics.
-//!
-//! Plugins cannot change how much damage a hit does (API 0.17), only stop it, so `settle`
-//! gets there another way: a hit that should do more goes through, and the rest follows a
-//! tick later, which the game counts as the same blow; a hit that should do less is stopped
-//! and a smaller one done instead.
 
 use crate::data::{Ability, Perk, Skill, bonus_damage, chance};
 use crate::items::{Tool, base, durability, title, tool};
@@ -12,15 +7,6 @@ use crate::util::{number_in, sound, uuid_in, uuid_snbt};
 use crate::xp;
 use flint_plugin::prelude::*;
 use std::collections::HashMap;
-
-/// The rest of a hit that went through: all of it again, of which the game counts what is
-/// more than it did.
-struct Rest {
-    target: i32,
-    total: f32,
-    attacker: i32,
-    due: u64,
-}
 
 struct Bleed {
     target: i32,
@@ -32,7 +18,6 @@ struct Bleed {
 
 #[derive(Default)]
 pub struct State {
-    rest: Vec<Rest>,
     bleeds: Vec<Bleed>,
     /// What last flew into an entity, for the damage it does right after.
     shot: Option<(i32, Tool, u64)>,
@@ -90,22 +75,15 @@ struct Target {
 }
 
 impl Skills {
-    /// Makes a hit of `amount` do `new` instead.
-    fn settle(&mut self, target: i32, amount: f32, new: f32, attacker: Option<i32>) -> Outcome {
+    /// What to answer so that a hit of `amount` does `new`.
+    fn settle(amount: f32, new: f32) -> DamageOutcome {
         if new <= 0.0 {
-            return Outcome::Cancel;
+            DamageOutcome::Cancel
+        } else if (new - amount).abs() < 1e-3 {
+            DamageOutcome::Allow
+        } else {
+            DamageOutcome::Change(new)
         }
-        if new > amount + 0.05 {
-            if let Some(attacker) = attacker {
-                self.combat.rest.push(Rest { target, total: new, attacker, due: self.now + 1 });
-            }
-            return Outcome::Allow;
-        }
-        if new < amount - 0.05 {
-            server::damage(target, new, attacker);
-            return Outcome::Cancel;
-        }
-        Outcome::Allow
     }
 
     fn weapon(&mut self, target: i32, p: &Player, cause: &str) -> Tool {
@@ -364,14 +342,14 @@ impl Skills {
         self.players.iter().find(|(_, o)| o.uuid == uuid).map(|(id, _)| *id)
     }
 
-    pub fn mob_hurt(&mut self, e: &Entity, amount: f32, cause: &str, attacker: Option<i32>) -> Outcome {
+    pub fn mob_hurt(&mut self, e: &Entity, amount: f32, cause: &str, attacker: Option<i32>) -> DamageOutcome {
         if amount <= 0.0 || !self.on_here(e.location.dimension) {
-            return Outcome::Allow;
+            return DamageOutcome::Allow;
         }
         if base(&e.kind) == "wolf" {
             if let Some(owner) = self.owner_of(e) {
                 if let Some(id) = self.online(&owner) {
-                    if let Some(o) = self.wolf_hurt(e, id, amount, cause, attacker) {
+                    if let Some(o) = self.wolf_hurt(e, id, amount, cause) {
                         return o;
                     }
                 }
@@ -379,7 +357,7 @@ impl Skills {
         }
         let t = Target { id: e.id, kind: e.kind.clone(), at: e.location, health: e.health, player: false };
         let new = self.hit_by(&t, amount, cause, attacker);
-        self.settle(e.id, amount, new, attacker)
+        Self::settle(amount, new)
     }
 
     /// The damage a hit on a mob or player should do, whoever it is from.
@@ -414,37 +392,36 @@ impl Skills {
     }
 
     /// A tame wolf is hurt. Some when Taming decides what happens.
-    fn wolf_hurt(&mut self, e: &Entity, owner: i32, amount: f32, cause: &str, attacker: Option<i32>) -> Option<Outcome> {
+    fn wolf_hurt(&mut self, e: &Entity, owner: i32, amount: f32, cause: &str) -> Option<DamageOutcome> {
         let has = |s: &Self, perk| s.rank(owner, perk) > 0;
         match base(cause) {
-            "fall" if has(self, Perk::EnvironmentallyAware) => return Some(Outcome::Cancel),
+            "fall" if has(self, Perk::EnvironmentallyAware) => return Some(DamageOutcome::Cancel),
             "lava" | "cactus" | "in_fire" | "hot_floor" | "campfire" if has(self, Perk::EnvironmentallyAware) => {
                 let before = self.combat.wolves_moved.insert(e.id, self.now);
                 if before.is_none_or(|t| self.now > t + 100) {
                     if let Some(p) = server::get_player(owner).filter(|p| p.location.dimension == e.location.dimension) {
                         e.teleport(p.location);
                         p.send_message("§eYour wolf runs back to you.");
-                        return Some(Outcome::Cancel);
+                        return Some(DamageOutcome::Cancel);
                     }
                 }
             }
             "magic" | "indirect_magic" | "wither" if has(self, Perk::HolyHound) => {
                 server::set_health(e.id, (e.health + amount).min(e.max_health));
                 let _ = server::spawn_particle("minecraft:heart", e.location.offset(0.0, 1.0, 0.0), 3, Vec3::new(0.3, 0.3, 0.3), 0.0, None);
-                return Some(Outcome::Cancel);
+                return Some(DamageOutcome::Cancel);
             }
-            "explosion" | "player_explosion" if has(self, Perk::ShockProof) => return Some(self.settle(e.id, amount, amount / 6.0, attacker)),
+            "explosion" | "player_explosion" if has(self, Perk::ShockProof) => return Some(Self::settle(amount, amount / 6.0)),
             _ => {}
         }
         if has(self, Perk::ThickFur) {
-            return Some(self.settle(e.id, amount, amount / 2.0, attacker));
+            return Some(Self::settle(amount, amount / 2.0));
         }
         None
     }
 
     pub fn mob_died(&mut self, e: &Entity) {
         self.combat.bleeds.retain(|b| b.target != e.id);
-        self.combat.rest.retain(|r| r.target != e.id);
         if let Some(n) = self.combat.stuck.remove(&e.id) {
             let _ = server::drop_item(&ItemStack::new("minecraft:arrow", n.min(64) as u8), e.location);
         }
@@ -452,16 +429,16 @@ impl Skills {
 
     // ----- hits on players -----
 
-    pub fn player_hurt(&mut self, p: &Player, amount: f32, cause: &str, attacker: Option<i32>) -> Outcome {
+    pub fn player_hurt(&mut self, p: &Player, amount: f32, cause: &str, attacker: Option<i32>) -> DamageOutcome {
         if amount <= 0.0 || !self.on_here(p.location.dimension) {
-            return Outcome::Allow;
+            return DamageOutcome::Allow;
         }
         if self.players.get(&p.id).is_some_and(|o| o.prof.god) {
-            return Outcome::Cancel;
+            return DamageOutcome::Cancel;
         }
         if let Some(by) = attacker.filter(|a| *a != p.id) {
             if server::get_player(by).is_some_and(|b| !self.cfg.friendly_fire && self.parties.together(&b.uuid, &p.uuid)) {
-                return Outcome::Cancel;
+                return DamageOutcome::Cancel;
             }
             if self.players.contains_key(&by) {
                 self.combat.blows.insert(p.id, (by, self.now));
@@ -480,7 +457,7 @@ impl Skills {
         if plays && c == "arrow" && p.held_item.is_none() && self.roll(p.id, Perk::ArrowDeflect) {
             self.note(p, "§aYou bat the arrow away.");
             server::play_sound("minecraft:item.shield.block", p.location, 0.7, 1.5, None);
-            return Outcome::Cancel;
+            return DamageOutcome::Cancel;
         }
         let t = Target { id: p.id, kind: "minecraft:player".into(), at: p.location, health: p.health, player: true };
         new = self.hit_by(&t, new, cause, attacker);
@@ -502,16 +479,16 @@ impl Skills {
                 }
             }
         }
-        self.settle(p.id, amount, new, attacker)
+        Self::settle(amount, new)
     }
 
     /// A player hits the ground.
-    fn landed(&mut self, p: &Player, amount: f32) -> Outcome {
+    fn landed(&mut self, p: &Player, amount: f32) -> DamageOutcome {
         if !self.may(p.id, Skill::Acrobatics) {
-            return Outcome::Allow;
+            return DamageOutcome::Allow;
         }
         let at = p.block_pos();
-        let Some(o) = self.players.get_mut(&p.id) else { return Outcome::Allow };
+        let Some(o) = self.players.get_mut(&p.id) else { return DamageOutcome::Allow };
         // Jumping off the same ledge again and again teaches nothing.
         let known = o.landings.iter().filter(|l| l.dimension == at.dimension && (l.x - at.x).abs() <= 2 && (l.y - at.y).abs() <= 2 && (l.z - at.z).abs() <= 2).count();
         o.landings.push_back(at);
@@ -527,18 +504,17 @@ impl Skills {
             self.note(p, if p.sneaking { "§aYou roll gracefully!" } else { "§aYou roll!" });
             sound(p, "minecraft:entity.player.attack.sweep", 0.4, 0.6);
             self.earn(p, Skill::Acrobatics, worth * 80.0 * amount as f64);
-            return self.settle(p.id, amount, new, None);
+            return Self::settle(amount, new);
         }
         // Only falls they live through count.
         if amount < p.health {
             self.earn(p, Skill::Acrobatics, worth * 120.0 * amount as f64);
         }
-        Outcome::Allow
+        DamageOutcome::Allow
     }
 
     pub fn player_died(&mut self, p: &Player) {
         self.combat.bleeds.retain(|b| b.target != p.id);
-        self.combat.rest.retain(|r| r.target != p.id);
         let (loss, steal) = (self.cfg.death_loss / 100.0, self.cfg.death_steal / 100.0);
         if loss <= 0.0 && steal <= 0.0 || !server::has_permission(p.id, "skills.limits.death") {
             return;
@@ -759,13 +735,6 @@ impl Skills {
 
     pub fn combat_tick(&mut self) {
         let now = self.now;
-        if !self.combat.rest.is_empty() {
-            let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.combat.rest).into_iter().partition(|r| r.due <= now);
-            self.combat.rest = later;
-            for r in due {
-                server::damage(r.target, r.total, Some(r.attacker));
-            }
-        }
         if !self.combat.bleeds.is_empty() {
             self.combat.bleeds.retain_mut(|b| {
                 if b.next > now {

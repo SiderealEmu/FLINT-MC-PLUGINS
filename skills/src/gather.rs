@@ -134,9 +134,6 @@ impl Skills {
 
     /// An item came into the world: more of the same, if it is a drop that counts double.
     pub fn item_appeared(&mut self, e: &Entity) {
-        if self.fishing_item(e) {
-            return;
-        }
         let Some(b) = &self.gather.bonus else { return };
         if self.now > b.until {
             self.gather.bonus = None;
