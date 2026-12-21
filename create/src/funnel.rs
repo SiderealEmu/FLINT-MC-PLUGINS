@@ -126,6 +126,17 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         let f = c.funnels[&k].clone();
+        // A funnel standing on a belt (`BeltFunnelBlock`): it takes from the belt as items
+        // pass (the belt does that), or puts its inventory's items on the belt.
+        if !matches!(dir, Dir::Up | Dir::Down) {
+            if let Some((seg, mf)) = crate::belt::under_funnel(c, &k) {
+                let pushing = if dir.axis() == mf.axis() { dir == mf } else { f.extracting };
+                if pushing {
+                    push_to_belt(c, k, dir, behind, seg, f);
+                }
+                continue;
+            }
+        }
         if f.extracting {
             extract(c, k, dir, behind, f);
         } else if c.tick % 2 == 0 {
@@ -148,6 +159,30 @@ fn collect(c: &mut Create, k: Key, behind: Key, f: &Funnel) {
         crate::machines::replace_item(&it, left, &[]);
         server::play_sound("minecraft:block.wooden_trapdoor.open", pos.center(), 0.3, 1.6, None);
     }
+}
+
+/// `activateExtractingBeltFunnel`: the inventory's items onto the belt below, when there
+/// is room where they would land.
+fn push_to_belt(c: &mut Create, k: Key, dir: Dir, behind: Key, seg: Key, f: Funnel) {
+    if f.cooldown > 0 {
+        c.funnels.get_mut(&k).unwrap().cooldown -= 1;
+        return;
+    }
+    let filter = f.filter.clone();
+    let accept = move |id: &str| filter.as_deref().map_or(true, |x| x == id);
+    let Some(s) = inv::extract(c, &behind, 64, &accept, true) else { return };
+    let fits = s.count - crate::belt::insert_at(c, &seg, Some(dir), &s.id, s.count, true);
+    if fits == 0 {
+        return;
+    }
+    let id = s.id.clone();
+    let Some(s) = inv::extract(c, &behind, fits, &move |x: &str| x == id, false) else { return };
+    let left = crate::belt::insert_at(c, &seg, Some(dir), &s.id, s.count, false);
+    if left > 0 {
+        inv::insert(c, &behind, &s.id, left, false);
+    }
+    server::play_sound("minecraft:block.wooden_trapdoor.close", state::block_pos(&k).center(), 0.3, 1.6, None);
+    c.funnels.get_mut(&k).unwrap().cooldown = COOLDOWN;
 }
 
 /// `activateExtractor`.

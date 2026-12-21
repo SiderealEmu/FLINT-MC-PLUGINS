@@ -616,6 +616,14 @@ def main():
     rect(arm_top, 6, 2, 10, 14, BRASS[2])
     disc(arm_top, 8, 8, 2, SHAFT, SHAFT_LIGHT)
     save("arm_top", arm_top)
+    # Andesite tunnel: a casing arch with a dark opening on its sides.
+    tunnel_side = casing()
+    rect(tunnel_side, 3, 6, 13, 16, HOLE)
+    rect(tunnel_side, 3, 6, 13, 7, (60, 60, 62))
+    save("andesite_tunnel_side", tunnel_side)
+    tunnel_top = casing()
+    rect(tunnel_top, 6, 2, 10, 14, ANDESITE[3])
+    save("andesite_tunnel_top", tunnel_top)
     # Precision mechanism: a gold plate with cogs and a brass ring.
     pm = new()
     disc(pm, 8, 8, 7, GOLD[2], GOLD_DARK)

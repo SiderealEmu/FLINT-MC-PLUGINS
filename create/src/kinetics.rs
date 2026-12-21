@@ -112,6 +112,19 @@ impl Dir {
     pub fn positive(self) -> bool {
         matches!(self, Dir::Up | Dir::South | Dir::East)
     }
+    /// The horizontal way clockwise from this one, seen from above (up and down stay).
+    pub fn cw(self) -> Dir {
+        match self {
+            Dir::North => Dir::East,
+            Dir::East => Dir::South,
+            Dir::South => Dir::West,
+            Dir::West => Dir::North,
+            d => d,
+        }
+    }
+    pub fn ccw(self) -> Dir {
+        self.cw().opposite()
+    }
     pub fn opposite(self) -> Dir {
         match self {
             Dir::Down => Dir::Up,

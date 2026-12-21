@@ -45,8 +45,11 @@ modes, every arm target Create has except the jukebox, campfire, mechanical craf
 packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism
 item (its sequenced assembly recipe comes with phase 5).
 
-Still to do: belts between upright shafts (sideways belts), belt casings and tunnels, dyeing
-belts, belt funnels, diagonal chutes, smart chutes; arms hung from a ceiling and arms that
+Belt funnels (taking passing items, stopping them when facing the flow, pushing items on)
+and andesite tunnels (one item of each stack to each side output).
+
+Still to do: belts between upright shafts (sideways belts), belt casings, brass tunnels,
+dyeing belts, extended belt funnels, diagonal chutes, smart chutes; arms hung from a ceiling and arms that
 play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
 target picked by clicking.
 

@@ -44,6 +44,7 @@ SUPPORTED = {
     "chute", "andesite_funnel", "brass_funnel", "weighted_ejector", "belt_connector", "item_vault",
     # The mechanical arm.
     "mechanical_arm", "brass_casing", "precision_mechanism",
+    "andesite_tunnel",
 }
 
 # Items Create names that the port gives another id.
