@@ -334,6 +334,58 @@ fn deploy_on_depot(c: &mut Create, k: &Key, depot: Key) -> bool {
     true
 }
 
+/// Puts items on a depot (`DepotItemHandler`): only when it holds nothing or the same.
+pub fn depot_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    let Some(d) = c.depots.get_mut(k) else { return count };
+    let max = crate::inv::max_stack(id);
+    let put = match &d.held {
+        None => count.min(max),
+        Some(h) if h.id == id => max.saturating_sub(h.count).min(count),
+        Some(_) => 0,
+    };
+    if !simulate && put > 0 {
+        match &mut d.held {
+            Some(h) => h.count += put,
+            None => d.held = Some(Stack { id: id.to_string(), count: put }),
+        }
+        let dd = d.clone();
+        save_depot(k, &dd);
+        show(c, k);
+    }
+    count - put
+}
+
+/// Takes items off a depot: what processing made first, then the item on it.
+pub fn depot_extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    let d = c.depots.get_mut(k)?;
+    let taken = if let Some(i) = d.outputs.iter().position(|s| accept(&s.id)) {
+        let n = d.outputs[i].count.min(max);
+        let id = d.outputs[i].id.clone();
+        if !simulate {
+            d.outputs[i].count -= n;
+            d.outputs.retain(|s| s.count > 0);
+        }
+        Stack { id, count: n }
+    } else {
+        let h = d.held.as_mut().filter(|h| accept(&h.id))?;
+        let n = h.count.min(max);
+        let id = h.id.clone();
+        if !simulate {
+            h.count -= n;
+            if h.count == 0 {
+                d.held = None;
+            }
+        }
+        Stack { id, count: n }
+    };
+    if !simulate {
+        let dd = c.depots[k].clone();
+        save_depot(k, &dd);
+        show(c, k);
+    }
+    Some(taken)
+}
+
 /// The item on a depot, if any.
 pub fn depot_item(c: &Create, depot: &Key) -> Option<String> {
     c.depots.get(depot)?.held.as_ref().map(|s| s.id.clone())

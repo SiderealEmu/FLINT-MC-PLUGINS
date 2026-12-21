@@ -45,6 +45,9 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   down over a **depot** it runs Create's deploying recipes on the depot's item, and sand
   paper polishes (rose quartz). Put items on a depot by hand or by dropping them on it; a
   press over a depot presses the item on it.
+- **Chutes:** stacked, they carry items down from a container or what is dropped on them
+  into the container, chute or open air below; an encased fan under or over the column
+  blows the items up instead. Basins, depots and millstones take items from them too.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

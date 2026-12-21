@@ -13,6 +13,8 @@ pub mod machines;
 pub mod plugin;
 mod processing;
 mod deployer;
+mod inv;
+mod chute;
 pub mod state;
 pub mod world;
 
