@@ -5,7 +5,7 @@ Java and Bedrock players with nothing installed. It is built in phases, each pla
 its own. Where Flint's plugin API cannot do something yet, the missing piece goes into
 Flint first (see [API-GAPS.md](API-GAPS.md)).
 
-## Phase 1: rotation and the first machines (this PR)
+## Phase 1: rotation and the first machines (done)
 
 - The kinetic network, ported from Create's `RotationPropagator` and `KineticNetwork`:
   shafts, cogwheels and large cogwheels (2:1), encased shafts, gearboxes, clutches and
@@ -30,8 +30,21 @@ ejectors, deployers. Needs block models (#1), containers (#9) and item entities 
 
 ## Phase 3: processing
 
-Crushing wheels (crushed ores, zinc), mechanical mixer and basin, blaze burner, mechanical
-crafter, sequenced assembly, brass and its casing. Needs block models and containers.
+Done (as cube blocks until Flint has see-through plugin blocks for the spinning models):
+
+- Crushing wheels: pairs turning into each other make a crusher between them, with
+  Create's speed, timing and throw direction; crushing falls back to milling recipes.
+- Basin (9 item slots each way, two 1000 mB tanks each way, buckets of water, lava and
+  milk), mechanical mixer (needs 30 RPM, Create's timing), and the press over a basin
+  compacting and packing. Mixing, compacting, 2x2/3x3 packing and shapeless crafting are all
+  generated from Create's and vanilla's data, with heat requirements.
+- Blaze burner: catch a blaze in an empty burner, feed it fuel or a blaze cake; heat levels
+  smouldering, fading, kindled and seething as in Create. Create's own smelting and blasting
+  recipes.
+- Zinc, brass, crushed ores, experience nuggets, the stone types and their materials.
+
+Still to do: mechanical crafter, sequenced assembly, brass casing and its parts, zinc ore
+generation (needs world generation in the API), mud mixing (needs block tags in recipes).
 
 ## Phase 4: fluids
 
