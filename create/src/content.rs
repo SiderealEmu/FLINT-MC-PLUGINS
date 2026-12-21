@@ -66,6 +66,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::HandCrank => FacingTex { front: tex!("crank_front"), back: tex!("machine_back"), side: tex!("crank_side") },
         Kind::CreativeMotor => FacingTex { front: tex!("motor_front"), back: tex!("motor_side"), side: tex!("motor_side") },
         Kind::Deployer => FacingTex { front: tex!("deployer_front"), back: tex!("deployer_back"), side: tex!("deployer_side") },
+        Kind::Ejector => FacingTex { front: tex!("ejector_front"), back: tex!("andesite_casing"), side: tex!("deployer_side") },
         _ => unreachable!("not a facing part"),
     }
 }
@@ -75,6 +76,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
 fn faces(kind: Kind, style: Style) -> Faces {
     match (kind, style) {
         (Kind::Millstone, _) => Faces { side: tex!("millstone_side"), top: tex!("millstone_top"), bottom: tex!("millstone_bottom"), front: None },
+        (Kind::Ejector, _) => Faces { side: tex!("deployer_side"), top: tex!("ejector_top"), bottom: tex!("andesite_casing"), front: Some(tex!("ejector_front")) },
         (Kind::Mixer, _) => Faces { side: tex!("mixer_side"), top: tex!("mixer_top"), bottom: tex!("mixer_bottom"), front: None },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
@@ -91,15 +93,20 @@ fn faces(kind: Kind, style: Style) -> Faces {
     }
 }
 
+/// Create's wooden parts and casings sound like wood but never burn. Flint's wood material
+/// copies oak planks, fire and all, so until a plugin block can opt out of burning they
+/// are made of metal: a fan blowing through fire would otherwise set itself alight.
+const WOODEN: BlockMaterial = BlockMaterial::Metal;
+
 /// What a part's block is made of (its sounds, the tool that digs it fast).
 fn material(kind: Kind) -> BlockMaterial {
     match kind {
-        Kind::Cogwheel | Kind::LargeCogwheel | Kind::HandCrank | Kind::WaterWheel => BlockMaterial::Wood,
+        Kind::Cogwheel | Kind::LargeCogwheel | Kind::HandCrank | Kind::WaterWheel => WOODEN,
         Kind::EncasedShaft | Kind::Gearbox | Kind::Clutch | Kind::Gearshift | Kind::Fan | Kind::Speedometer | Kind::Stressometer => {
-            BlockMaterial::Wood
+            WOODEN
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
-        Kind::Mixer | Kind::Deployer => BlockMaterial::Wood,
+        Kind::Mixer | Kind::Deployer | Kind::Ejector => WOODEN,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor => BlockMaterial::Metal,
     }
 }
@@ -199,7 +206,7 @@ pub fn content() -> Content {
                 .armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(0)),
         )
         // Plain blocks.
-        .block(CustomBlock::new("andesite_casing", "Andesite Casing", tex!("andesite_casing")).material(BlockMaterial::Wood))
+        .block(CustomBlock::new("andesite_casing", "Andesite Casing", tex!("andesite_casing")).material(WOODEN))
         .block(
             CustomBlock::new("andesite_alloy_block", "Block of Andesite Alloy", tex!("andesite_alloy_block"))
                 .material(BlockMaterial::Stone)
@@ -229,6 +236,8 @@ pub fn content() -> Content {
     }
     // The basin and the blaze burner: blocks the processing machines work with.
     c = c
+        .block(CustomBlock::new("andesite_funnel", "Andesite Funnel", tex!("andesite_funnel_side")).front(tex!("andesite_funnel_front")).material(WOODEN).hardness(1.0).turns(BlockTurn::Facing))
+        .block(CustomBlock::new("brass_funnel", "Brass Funnel", tex!("brass_funnel_side")).front(tex!("brass_funnel_front")).material(BlockMaterial::Metal).hardness(1.0).turns(BlockTurn::Facing))
         .block(CustomBlock::new("chute", "Chute", tex!("chute_side")).top(tex!("chute_top")).bottom(tex!("chute_top")).material(BlockMaterial::Metal).hardness(2.5))
         .block(CustomBlock::new("depot", "Depot", tex!("depot_side")).top(tex!("depot_top")).bottom(tex!("andesite_casing")).material(BlockMaterial::Stone).hardness(1.5))
         .block(CustomBlock::new("basin", "Basin", tex!("basin_side")).top(tex!("basin_top")).bottom(tex!("basin_side")).material(BlockMaterial::Stone).hardness(1.5))

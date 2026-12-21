@@ -47,6 +47,10 @@ pub struct Create {
     pub deployers: HashMap<Key, crate::deployer::Deployer>,
     pub depots: HashMap<Key, crate::deployer::Depot>,
     pub chutes: HashMap<Key, crate::chute::Chute>,
+    pub funnels: HashMap<Key, crate::funnel::Funnel>,
+    pub ejectors: HashMap<Key, crate::ejector::Ejector>,
+    pub flights: Vec<crate::ejector::Flight>,
+    ejector_forms: HashMap<u32, Key>,
 }
 
 impl Create {
@@ -86,6 +90,9 @@ impl Create {
         state::save(&k, part, &st);
         self.parts.insert(k, Entry { part, st });
         self.dirty.insert(k);
+        if part.kind == Kind::Ejector {
+            crate::ejector::added(self, k);
+        }
     }
 
     /// Forgets a part that is gone from the world; its machine's items drop.
@@ -94,6 +101,9 @@ impl Create {
         state::delete(&k);
         if e.part.kind == Kind::Deployer {
             crate::deployer::removed(self, &k);
+        }
+        if e.part.kind == Kind::Ejector {
+            crate::ejector::removed(self, &k);
         }
         machines::drop_contents(k, &e);
         self.forget(k);
@@ -238,6 +248,9 @@ impl Create {
             let heat = crate::processing::heat_under(self, k);
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
         }
+        if let Some(f) = self.funnels.get(k) {
+            return crate::funnel::describe(f);
+        }
         if let Some(ch) = self.chutes.get(k) {
             return crate::chute::describe(ch);
         }
@@ -282,6 +295,14 @@ impl Create {
                 }
                 if e.part.kind == Kind::Deployer {
                     s += &crate::deployer::describe_deployer(&self.deployers.get(k).cloned().unwrap_or_default());
+                }
+                if e.part.kind == Kind::Ejector {
+                    if let Some(ej) = self.ejectors.get(k) {
+                        s += &crate::ejector::describe(ej);
+                    }
+                    if let Some(d) = self.depots.get(k) {
+                        s += &format!(" §7| {}", crate::deployer::describe_depot(d));
+                    }
                 }
                 s
             }
@@ -352,6 +373,8 @@ impl Create {
                 }
                 Orient::Axis(blocks::horizontal_look(player.location.yaw).axis())
             }
+            // The ejector throws the way the player looks.
+            Style::HorizontalFacing => Orient::Facing(blocks::horizontal_look(player.location.yaw)),
             Style::Facing => {
                 if offered.len() == 1 {
                     let d = offered[0];
@@ -476,7 +499,7 @@ fn place_sound(kind: Kind) -> &'static str {
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor => "minecraft:block.metal.place",
         Kind::Millstone | Kind::CrushingWheel => "minecraft:block.stone.place",
         Kind::Mixer => "minecraft:block.metal.place",
-        Kind::Deployer => "minecraft:block.wood.place",
+        Kind::Deployer | Kind::Ejector => "minecraft:block.wood.place",
         _ => "minecraft:block.wood.place",
     }
 }
@@ -546,6 +569,7 @@ impl Plugin for Create {
         crate::processing::block_changed(self, pos, &old, &new);
         crate::deployer::block_changed(self, pos, &old, &new);
         crate::chute::block_changed(self, pos, &old, &new);
+        crate::funnel::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -644,6 +668,16 @@ impl Plugin for Create {
                     crate::deployer::use_deployer(self, &player, k, item);
                     return Outcome::Cancel;
                 }
+                Kind::Ejector => {
+                    let taken = crate::deployer::use_depot(self, &player, k, item.clone());
+                    if !taken && item.is_none() {
+                        let e = self.ejectors.get(&k).cloned().unwrap_or_default();
+                        if let Ok(id) = crate::ejector::form(&player, &e) {
+                            self.ejector_forms.insert(id, k);
+                        }
+                    }
+                    return Outcome::Cancel;
+                }
                 Kind::Millstone if item.is_none() => {
                     machines::millstone_take(self, &player, k);
                     return Outcome::Cancel;
@@ -670,6 +704,18 @@ impl Plugin for Create {
         // Basins and blaze burners.
         let here = server::get_block(pos);
         let here_id = world::id(&here);
+        if crate::funnel::is_funnel(here_id) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if held == WRENCH {
+                crate::funnel::wrench(self, &player, k);
+                return Outcome::Cancel;
+            }
+            if crate::funnel::set_filter(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                return Outcome::Cancel;
+            }
+        }
         if here_id == crate::deployer::DEPOT {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -713,6 +759,15 @@ impl Plugin for Create {
     }
 
     fn on_form_response(&mut self, _player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(k) = self.ejector_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                let n: Vec<f64> = values.into_iter().filter_map(|v| if let FormValue::Number(n) = v { Some(n as f64) } else { None }).collect();
+                if n.len() == 2 {
+                    crate::ejector::set_target(self, k, n[0].round() as i32, n[1].round() as i32);
+                }
+            }
+            return Outcome::Allow;
+        }
         let Some(k) = self.motor_forms.remove(&form) else { return Outcome::Allow };
         if let FormResponse::Values(values) = response {
             for v in values {
@@ -769,6 +824,9 @@ impl Plugin for Create {
                     ("create:depot", 2),
                     ("create:sand_paper", 1),
                     ("create:chute", 8),
+                    ("create:andesite_funnel", 4),
+                    ("create:weighted_ejector", 2),
+                    ("create:brass_funnel", 4),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

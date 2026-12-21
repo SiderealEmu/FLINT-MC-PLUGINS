@@ -253,6 +253,12 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("deployer") => {
                 c.deployers.insert(k, crate::deployer::load_deployer(data));
             }
+            Some("ejector") => {
+                c.ejectors.insert((k.0.wrapping_sub(100), k.1), crate::ejector::load_ejector(data));
+            }
+            Some("funnel") => {
+                c.funnels.insert(k, crate::funnel::load_funnel(data));
+            }
             Some("chute") => {
                 c.chutes.insert(k, crate::chute::load_chute(data));
             }

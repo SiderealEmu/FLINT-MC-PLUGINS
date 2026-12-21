@@ -20,6 +20,8 @@ pub enum Style {
     Facing,
     /// One way only.
     Fixed,
+    /// Facing one of the four horizontal ways (`facing`, north by default).
+    HorizontalFacing,
 }
 
 /// One kind of kinetic block.
@@ -53,6 +55,7 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::CrushingWheel, name: "crushing_wheel", display: "Crushing Wheel", style: Style::Axis },
     Def { kind: Kind::Mixer, name: "mechanical_mixer", display: "Mechanical Mixer", style: Style::Fixed },
     Def { kind: Kind::Deployer, name: "deployer", display: "Deployer", style: Style::Facing },
+    Def { kind: Kind::Ejector, name: "weighted_ejector", display: "Weighted Ejector", style: Style::HorizontalFacing },
 ];
 
 pub fn def(kind: Kind) -> &'static Def {
@@ -73,6 +76,12 @@ pub fn orients(style: Style) -> Vec<Orient> {
             Orient::Facing(Dir::East),
         ],
         Style::Fixed => vec![Orient::Fixed],
+        Style::HorizontalFacing => vec![
+            Orient::Facing(Dir::North),
+            Orient::Facing(Dir::East),
+            Orient::Facing(Dir::South),
+            Orient::Facing(Dir::West),
+        ],
     }
 }
 
@@ -83,6 +92,7 @@ pub fn turn(style: Style) -> BlockTurn {
         Style::Horizontal => BlockTurn::Horizontal,
         Style::Facing => BlockTurn::Facing,
         Style::Fixed => BlockTurn::Fixed,
+        Style::HorizontalFacing => BlockTurn::Horizontal,
     }
 }
 
@@ -123,6 +133,7 @@ pub fn parse(block: &str) -> Option<Part> {
             _ => Axis::Z,
         }),
         Style::Facing => Orient::Facing(prop("facing").and_then(Dir::from_name).unwrap_or(Dir::North)),
+        Style::HorizontalFacing => Orient::Facing(prop("facing").and_then(Dir::from_name).filter(|d| !matches!(d, Dir::Up | Dir::Down)).unwrap_or(Dir::North)),
     };
     Some(Part::new(d.kind, orient))
 }
