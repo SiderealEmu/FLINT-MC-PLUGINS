@@ -162,6 +162,9 @@ def click(who, x, y, z):
 
 def prepare(op):
     """What a part needs that another part tests, so each can run alone."""
+    # A wild slime can kill a test player, whose clicks and looks count for nothing then.
+    op.run("gamerule spawn_mobs false", 0.1)
+    op.run("kill @e[type=slime]", 0.1)
     op.run("perm player Alice add essentials.bypass.teleport-delay", 0.1)
     op.run("tp EssOp 30 -60 30", 0.3)
     op.run("setwarp Market", 0.1)
