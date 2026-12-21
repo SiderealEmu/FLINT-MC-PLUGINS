@@ -128,6 +128,7 @@ pub fn tick(c: &mut Create) {
     c.fan_items.retain(|id, _| fanned.contains(id));
     crate::processing::tick(c);
     crate::deployer::tick_all(c);
+    crate::chute::tick(c);
 }
 
 // ---------------------------------------------------------------- millstone

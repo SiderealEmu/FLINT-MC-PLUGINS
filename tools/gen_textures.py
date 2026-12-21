@@ -523,6 +523,16 @@ def main():
             if abs(x - 8) + abs(y - 8) <= 5:
                 prq.putpixel((x, y), ROSE[1] if (x + y) % 3 else (255, 190, 200))
     save("polished_rose_quartz", prq)
+    # Chute: an iron pipe, open at both ends.
+    chute_side = new(IRON)
+    for y in (0, 1, 14, 15):
+        rect(chute_side, 0, y, 16, y + 1, IRON_DARK)
+    rect(chute_side, 3, 2, 4, 14, IRON[2])
+    save("chute_side", chute_side)
+    chute_top = new(IRON)
+    frame(chute_top, IRON_DARK, IRON[1], 2)
+    rect(chute_top, 3, 3, 13, 13, (40, 40, 42))
+    save("chute_top", chute_top)
     for name, pal in [("sand_paper", [(220, 206, 160), (232, 220, 176), (204, 190, 144)]), ("red_sand_paper", [(200, 110, 60), (216, 126, 72), (184, 96, 50)])]:
         paper = new()
         noise(paper, pal, (3, 2, 13, 14))

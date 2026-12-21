@@ -253,6 +253,9 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("deployer") => {
                 c.deployers.insert(k, crate::deployer::load_deployer(data));
             }
+            Some("chute") => {
+                c.chutes.insert(k, crate::chute::load_chute(data));
+            }
             Some("depot") => {
                 c.depots.insert(k, crate::deployer::load_depot(data));
             }

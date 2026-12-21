@@ -1232,6 +1232,7 @@ pub static CRAFTING: &[Craft] = &[
     Craft::Shapeless { name: "appliances_dough", ingredients: &["create:wheat_flour", "minecraft:water_bucket"], result: "create:dough", count: 1 },
     Craft::Shaped { name: "kinetics_basin", pattern: &["A A", "AAA"], keys: &[("A", "create:andesite_alloy")], result: "create:basin", count: 1 },
     Craft::Shaped { name: "kinetics_brass_hand", pattern: &[" A ", "BBB", " B "], keys: &[("A", "create:andesite_alloy"), ("B", "create:brass_sheet")], result: "create:brass_hand", count: 1 },
+    Craft::Shaped { name: "kinetics_chute", pattern: &["A", "I", "A"], keys: &[("A", "create:iron_sheet"), ("I", "minecraft:iron_ingot")], result: "create:chute", count: 4 },
     Craft::Shapeless { name: "kinetics_clutch", ingredients: &["create:andesite_casing", "create:shaft", "minecraft:redstone"], result: "create:clutch", count: 1 },
     Craft::Shapeless { name: "kinetics_cogwheel", ingredients: &["create:shaft", "#minecraft:planks"], result: "create:cogwheel", count: 1 },
     Craft::Shaped { name: "kinetics_deployer", pattern: &["B", "C", "I"], keys: &[("B", "create:electron_tube"), ("C", "create:andesite_casing"), ("I", "create:brass_hand")], result: "create:deployer", count: 1 },

@@ -46,6 +46,7 @@ pub struct Create {
     /// What deployers hold, and what is on depots.
     pub deployers: HashMap<Key, crate::deployer::Deployer>,
     pub depots: HashMap<Key, crate::deployer::Depot>,
+    pub chutes: HashMap<Key, crate::chute::Chute>,
 }
 
 impl Create {
@@ -236,6 +237,9 @@ impl Create {
             }
             let heat = crate::processing::heat_under(self, k);
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
+        }
+        if let Some(ch) = self.chutes.get(k) {
+            return crate::chute::describe(ch);
         }
         if let Some(d) = self.depots.get(k) {
             return crate::deployer::describe_depot(d);
@@ -541,6 +545,7 @@ impl Plugin for Create {
         }
         crate::processing::block_changed(self, pos, &old, &new);
         crate::deployer::block_changed(self, pos, &old, &new);
+        crate::chute::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -763,6 +768,7 @@ impl Plugin for Create {
                     ("create:deployer", 2),
                     ("create:depot", 2),
                     ("create:sand_paper", 1),
+                    ("create:chute", 8),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

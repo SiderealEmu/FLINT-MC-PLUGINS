@@ -309,6 +309,16 @@ def main():
     t = info(op, 56, fy, z)
     expect("create:iron_sheet" in t, f"the press presses the ingot on the depot ({t})")
 
+    # 19. A chest above two chutes empties down them into a chest below.
+    z = 6
+    op.run(f"setblock 42 {g} {z} chest")
+    op.run(f"setblock 42 {fy} {z} create:chute")
+    op.run(f"setblock 42 {fy + 1} {z} create:chute")
+    op.run(f'setblock 42 {fy + 2} {z} chest{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:20}}]}}', 0.5)
+    op.pump(6.0)
+    r = op.run(f"data get block 42 {g} {z} Items", 0.5)
+    expect("iron_ingot" in "".join(r) and "count: 20" in "".join(r), f"chutes carry the chest's ingots down into the chest below ({r})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
