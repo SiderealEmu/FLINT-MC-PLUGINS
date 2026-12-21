@@ -13,7 +13,7 @@ use crate::world;
 use flint_plugin::prelude::*;
 use std::collections::{HashSet, VecDeque};
 
-const STACK: u32 = 64;
+pub const STACK: u32 = 64;
 
 /// An item entity lying in the world.
 pub struct ItemEnt {
@@ -37,13 +37,13 @@ pub fn item_entities(center: Location, radius: f64) -> Vec<ItemEnt> {
 /// Whether a dropped item (its 0.25 box standing on `at`) touches a block's space shrunk
 /// by `inset` on every side, as `getEntitiesOfClass(ItemEntity, new AABB(pos).deflate(inset))`
 /// finds it. An item lying on the floor of the block counts.
-fn inside(at: &Location, b: &BlockPos, inset: f64) -> bool {
+pub fn inside(at: &Location, b: &BlockPos, inset: f64) -> bool {
     const HALF: f64 = 0.125;
     let overlaps = |lo: f64, hi: f64, block: i32| lo < block as f64 + 1.0 - inset && hi > block as f64 + inset;
     overlaps(at.x - HALF, at.x + HALF, b.x) && overlaps(at.y, at.y + 2.0 * HALF, b.y) && overlaps(at.z - HALF, at.z + HALF, b.z)
 }
 
-fn drop_stacks(stacks: &[(String, u32)], at: Location) {
+pub fn drop_stacks(stacks: &[(String, u32)], at: Location) {
     for (id, mut n) in stacks.iter().cloned() {
         while n > 0 {
             let c = n.min(STACK);
@@ -61,7 +61,7 @@ fn on_ground(id: i32) -> bool {
 /// Changes an item entity's stack in place to what is left of it, and drops what came
 /// out beside it. With nothing left, the entity becomes the first result (keeping its
 /// motion, as Create's in-world processing does) and the rest drop.
-fn replace_item(e: &ItemEnt, left: u32, made: &[(String, u32)]) {
+pub fn replace_item(e: &ItemEnt, left: u32, made: &[(String, u32)]) {
     let mut rest: &[(String, u32)] = made;
     let kept = if left > 0 {
         Some((e.item.clone(), left))
@@ -103,13 +103,13 @@ pub fn on_speed_changed(_k: Key, e: &mut Entry, _before: f32, _after: f32) {
 }
 
 pub fn tick(c: &mut Create) {
-    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw)).map(|(k, _)| *k).collect();
+    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw | Kind::Mixer)).map(|(k, _)| *k).collect();
     let mut fanned: HashSet<i32> = HashSet::new();
     for k in keys {
         let speed = c.speed_at(&k);
         let kind = c.parts[&k].part.kind;
-        let running_press = kind == Kind::Press && c.parts[&k].st.running;
-        if speed == 0.0 && !running_press && !(kind == Kind::Millstone && c.tick % 4 == 0) {
+        let running = matches!(kind, Kind::Press | Kind::Mixer) && c.parts[&k].st.running;
+        if speed == 0.0 && !running && !(kind == Kind::Millstone && c.tick % 4 == 0) {
             continue;
         }
         if !world::loaded(&k) {
@@ -118,12 +118,14 @@ pub fn tick(c: &mut Create) {
         match kind {
             Kind::Millstone => millstone(c, k, speed),
             Kind::Press => press(c, k, speed),
+            Kind::Mixer => crate::processing::mixer(c, k, speed),
             Kind::Fan => fan(c, k, speed, &mut fanned),
             Kind::Drill | Kind::Saw => breaker(c, k, speed),
             _ => {}
         }
     }
     c.fan_items.retain(|id, _| fanned.contains(id));
+    crate::processing::tick(c);
 }
 
 // ---------------------------------------------------------------- millstone
@@ -296,6 +298,47 @@ fn press(c: &mut Create, k: Key, speed: f32) {
     let pos = state::block_pos(&k);
     let below = pos.offset(0, -1, 0);
     let pressable = |it: &ItemEnt| inside(&it.at, &below, 0.125) && recipes::pressing(&it.item).is_some() && on_ground(it.id);
+    // Over a basin the press compacts and packs instead (`MechanicalPressBlockEntity` as a
+    // `BasinOperatingBlockEntity`).
+    let basin = (k.0, k.1.add(0, -2, 0));
+    if c.basins.contains_key(&basin) {
+        let found = if speed != 0.0 { crate::processing::find(c, &basin, crate::processing::Mode::Compacting) } else { None };
+        let e = c.parts.get_mut(&k).unwrap();
+        let st = &mut e.st;
+        if !st.running {
+            if speed == 0.0 || found.is_none() {
+                return;
+            }
+            st.scan_cooldown -= 1;
+            if st.scan_cooldown > 0 {
+                return;
+            }
+            st.scan_cooldown = 10;
+            st.running = true;
+            st.run_ticks = 0;
+            return;
+        }
+        if st.run_ticks == CYCLE / 2 && speed != 0.0 {
+            if let Some(r) = found {
+                crate::processing::apply(c, &basin, r);
+                let _ = server::spawn_particle("minecraft:crit", pos.offset(0, -2, 0).center(), 6, Vec3::new(0.2, 0.2, 0.2), 0.05, None);
+            }
+            server::play_sound("minecraft:block.anvil.land", pos.center(), 0.25, 0.75 + speed.abs() / 1024.0, None);
+        }
+        let st = &mut c.parts.get_mut(&k).unwrap().st;
+        if st.run_ticks > CYCLE {
+            st.running = false;
+            st.scan_cooldown = 0;
+            return;
+        }
+        let prev = st.run_ticks;
+        let step = if speed == 0.0 { 0 } else { (1.0 + (speed.abs() / 512.0).clamp(0.0, 1.0) * 59.0) as i32 };
+        st.run_ticks += step;
+        if prev < CYCLE / 2 && st.run_ticks >= CYCLE / 2 {
+            st.run_ticks = CYCLE / 2;
+        }
+        return;
+    }
     let e = c.parts.get_mut(&k).unwrap();
     let st = &mut e.st;
     if !st.running {

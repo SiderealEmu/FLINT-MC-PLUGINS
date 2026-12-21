@@ -23,6 +23,28 @@ pub struct Proc {
     pub results: &'static [Out],
 }
 
+/// How hot a basin must be (`HeatCondition`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Heat {
+    None,
+    Heated,
+    Superheated,
+}
+
+/// A recipe made in a basin: mixing (under a mixer) or compacting (under a press).
+#[derive(Debug)]
+pub struct Basin {
+    pub name: &'static str,
+    /// Each ingredient: the items it accepts, and how many it takes.
+    pub items: &'static [(&'static [&'static str], u8)],
+    /// Fluids it takes, in millibuckets.
+    pub fluids: &'static [(&'static str, u32)],
+    pub heat: Heat,
+    pub results: &'static [Out],
+    /// Fluids it makes, in millibuckets.
+    pub fluid_results: &'static [(&'static str, u32)],
+}
+
 /// A crafting-table recipe.
 #[derive(Debug)]
 pub enum Craft {
@@ -46,13 +68,23 @@ pub fn splashing(item: &str) -> Option<&'static Proc> {
 pub fn haunting(item: &str) -> Option<&'static Proc> {
     find(data::HAUNTING, item)
 }
+/// The crushing wheels' recipe for an item: crushing, else milling
+/// (`CrushingWheelControllerBlockEntity.findRecipe`).
+pub fn crushing(item: &str) -> Option<&'static Proc> {
+    find(data::CRUSHING, item).or_else(|| milling(item))
+}
 
-/// Create's own furnace and smoker recipe (`smelting/bread`, `smoking/bread`).
-static CREATE_COOKING: &[(&str, &str, u8)] = &[("create:dough", "minecraft:bread", 1)];
-
+/// A cooking recipe from vanilla's table or Create's own (crushed ores into ingots,
+/// dough into bread: Create's smoking of dough is its smelting one).
 fn cook(table: &'static [(&str, &str, u8)], item: &str) -> Option<(&'static str, u8)> {
-    let extra = if std::ptr::eq(table, data::BLASTING) { &[][..] } else { CREATE_COOKING };
-    table.iter().chain(extra.iter()).find(|r| r.0 == item).map(|r| (r.1, r.2))
+    if let Some(r) = table.iter().find(|r| r.0 == item) {
+        return Some((r.1, r.2));
+    }
+    let own = if std::ptr::eq(table, data::BLASTING) { data::CREATE_BLASTING } else { data::CREATE_SMELTING };
+    if std::ptr::eq(table, data::SMOKING) && item != "create:dough" {
+        return None;
+    }
+    own.iter().find(|r| r.1 == item).map(|r| (r.2, r.3))
 }
 
 /// What the fan does to an item.

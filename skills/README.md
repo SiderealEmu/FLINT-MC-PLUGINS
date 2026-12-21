@@ -84,6 +84,8 @@ Flint's plugin API (0.16) does not say these things yet, so:
 - **Master Angler** does nothing: a plugin cannot make fish bite sooner.
 - Mobs from **spawners** give as much experience as others (`spawner_mobs` waits for this).
 - Extra damage lands as a second hit one tick later, because a plugin cannot change a blow.
+- Blocks that come down together (Tree Feller, Giga Drill Breaker, Blast Mining) are not
+  shown to other plugins one by one, so a plugin that protects land only sees the first.
 - Furnaces and brewing stands count for the player who last opened them, and only while
   that player is online. After a restart they have to be opened once more.
 

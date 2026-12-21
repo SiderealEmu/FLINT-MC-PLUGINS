@@ -30,7 +30,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 [[package]]
 name = "flint-plugin"
 version = "0.16.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#bb4e7c0e3576c8d84a37791b08859c1493e7f4fe"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#5db2a1f457e87381779158c044eef9de49be28fb"
 dependencies = [
  "wit-bindgen",
 ]
@@ -290,6 +290,13 @@ dependencies = [
  "hashbrown",
  "indexmap",
  "semver",
+]
+
+[[package]]
+name = "waystones"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
 ]
 
 [[package]]

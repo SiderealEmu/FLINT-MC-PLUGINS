@@ -436,7 +436,8 @@ impl Skills {
         }
         if b == "sweet_berry_bush" && prop(state, "age").is_some_and(|a| a >= "2") || b.starts_with("cave_vines") && prop(state, "berries") == Some("true") {
             // Picking berries: the bush is bare again right after.
-            if self.may(p.id, Skill::Herbalism) && held != Some("bone_meal") {
+            // (Sneaking with something in hand uses that, not the bush.)
+            if self.may(p.id, Skill::Herbalism) && held != Some("bone_meal") && !(p.sneaking && item.is_some()) {
                 self.earn(p, Skill::Herbalism, if b == "sweet_berry_bush" { 30.0 } else { 25.0 });
                 if self.roll(p.id, Perk::HerbDoubleDrops) {
                     drop_at(at, if b == "sweet_berry_bush" { "sweet_berries" } else { "glow_berries" }, 1);
@@ -485,7 +486,7 @@ impl Skills {
         if !p.sneaking || t != Tool::Pickaxe && held.map(base) != Some("flint_and_steel") || !self.can_use(p.id, Ability::BlastMining) {
             return false;
         }
-        let Some(tnt) = look_at(p, FUSE_RANGE, |s| base(s) == "tnt") else { return false };
+        let Some(tnt) = look_at(p, FUSE_RANGE, |s| base(s) == "tnt").filter(|at| self.allowed(p, *at, "tnt")) else { return false };
         let left = self.cooldown_left(p.id, Ability::BlastMining);
         if left > 0 {
             p.send_action_bar(&format!("§cBlast Mining is tired: §e{left}s"));

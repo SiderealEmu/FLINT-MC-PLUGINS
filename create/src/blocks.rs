@@ -50,6 +50,8 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Saw, name: "mechanical_saw", display: "Mechanical Saw", style: Style::Facing },
     Def { kind: Kind::Speedometer, name: "speedometer", display: "Speedometer", style: Style::Axis },
     Def { kind: Kind::Stressometer, name: "stressometer", display: "Stressometer", style: Style::Axis },
+    Def { kind: Kind::CrushingWheel, name: "crushing_wheel", display: "Crushing Wheel", style: Style::Axis },
+    Def { kind: Kind::Mixer, name: "mechanical_mixer", display: "Mechanical Mixer", style: Style::Fixed },
 ];
 
 pub fn def(kind: Kind) -> &'static Def {
