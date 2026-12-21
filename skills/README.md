@@ -79,7 +79,7 @@ The message `skills:add_xp` with `<uuid> <skill> <amount>` gives experience, and
 
 ## What is missing, for now
 
-Flint's plugin API (0.16) does not say these things yet, so:
+Flint's plugin API does not say these things yet, so:
 
 - **Master Angler** does nothing: a plugin cannot make fish bite sooner.
 - Mobs from **spawners** give as much experience as others (`spawner_mobs` waits for this).
