@@ -1,0 +1,42 @@
+# What Create needs from Flint's plugin API
+
+The Create port is meant to find the limits of Flint's plugin API (version 0.12.0). This
+is the list of what it ran into, how the port gets by for now, and what Flint would need
+to add. The decision for this project is to add each missing piece to Flint itself, in
+its own pull request on [FLINT-MC](https://github.com/SiderealEmu/FLINT-MC), and then
+drop the workaround here.
+
+Ordered by how much of Create each one holds back.
+
+| # | Missing in the API | What it blocks in Create | Workaround in the port now |
+|---|---|---|---|
+| 1 | **Block models other than a full cube** (JSON-style models: elements, rotations, transparency) | Bare shafts, cogwheels, large cogwheels, belts, pipes, the hand crank, the press head, the millstone's shape, chutes, funnels, depots, almost every block | Every part is a full cube with a picture of the part on its faces |
+| 2 | **Blocks with states**: an axis or facing, mirrored into each edition's block states, with rotated models | Every directional part | One plugin block per orientation (`create:shaft_x`, `create:mechanical_drill_east`, ...), each dropping the base item; all variants show in Bedrock's creative inventory |
+| 3 | **Per-face textures** (north, south, east, west separately) | Horizontal parts show their front on all four sides | The four sides share one picture |
+| 4 | **Animated parts**: something that turns at a set speed on the client (Java display entities with interpolated rotation, Bedrock entity or block animations) | Seeing anything rotate at all; the press moving; fans spinning | Goggles and gauges show speed in the action bar; particles and sounds while machines work |
+| 5 | **Redstone power at a position** (`redstone_power(pos) -> u8`, vanilla's `getBestNeighborSignal`) | Clutch, gearshift, sequenced gearshift, speed controllers with redstone, contraption assembly, every redstone-driven Create part | The plugin reads neighbouring blocks' states (levers, torches, wire power, repeaters facing it...) and misses power passed through a solid block |
+| 6 | **Item entities' stacks** in the `entity` record (plugin item ids included), and a call to change one | Millstone and saw inputs, the press, the fan, belts, chutes, everything that handles loose items | The plugin parses the entity's SNBT for `Item:{...}` and the `flint:item` mark, and replaces the entity with a new one to change its stack |
+| 7 | **Block hardness and tool data** (`block_info(state)`) | The drill and saw's breaking speed, which blocks they may break | A keyword table of vanilla hardness in `machines.rs` |
+| 8 | **Block-breaking progress for other players to see** (`destroyBlockProgress`) | The cracks drills and saws show | Hit sounds and particles |
+| 9 | **Container insertion and extraction rules** (`insert_item(pos, stack) -> leftover`, `extract_item`), and plugin blocks that are containers hoppers can feed | Millstone, depots, basins, vaults, funnels, chutes and every hopper link | The plugin pulls from a hopper pointing into the millstone and writes slots of the container below itself |
+| 10 | **Fluids**: a fluid's flow vector, placing and taking fluids of plugin blocks, fluid tanks | Water wheels (flow), pumps, pipes, tanks, spouts, basins, the item drain | The plugin works out vanilla's `getFlow` itself from block states |
+| 11 | **Entities of a plugin's own** with models (or moving block structures) | Contraptions (bearings, pistons, pulleys, gantries, minecart contraptions), trains, seats, the potato cannon | Not started |
+| 12 | **Ray casts** (`raycast(from, direction, range) -> hit block, face`) | Goggles overlay, the wrench's face, Create's "look at the part" displays | A 0.1-block step walk with `get_block` |
+| 13 | **The face a block was placed against** in `on_block_place` | Create's placement rules (axis of the face clicked) | The player's look direction, and shafts already pointing at the spot |
+| 14 | **Worn looks of a plugin's own** for armour | Engineer's goggles look like a leather cap | Leather look |
+| 15 | **Hiding a plugin block's item from the creative inventory** | The orientation variants clutter Bedrock's creative inventory | None (goes away with #2) |
+| 16 | **Hunger and exhaustion** (`add_exhaustion`) | The hand crank drains hunger as you turn it | Turning is free |
+| 17 | **Smithing, brewing and custom recipe types in the recipe book** | Sequenced assembly, mechanical crafting, the recipe viewer (JEI-like) | Not started |
+| 18 | **Fire on entities** (`set_fire(entity, ticks)`) | Fan fire and lava set mobs alight | Damage only |
+
+## Order of the Flint pull requests
+
+1. Redstone power (#5), item entity stacks (#6), block info (#7), break progress (#8) and
+   ray casts (#12): small calls the server already has the answers to.
+2. Block states and per-face textures (#2, #3, #13, #15): rotatable plugin blocks.
+3. Block models (#1): JSON-style models for both editions (Java: the note-block carrier
+   state's model in the pack; Bedrock: geometry in the resource pack).
+4. Animated parts (#4): a way to have a model turn continuously, at a speed the server
+   sets (Java: item displays with interpolation; Bedrock: an entity with an animation).
+5. Containers and fluids (#9, #10).
+6. Plugin entities and moving structures (#11): contraptions and trains.

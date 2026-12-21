@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""End-to-end test of the Create plugin on a real Flint server, with Flint's own scripted
+Java client (tools/javabot.py and tools/plugin_bot.py in the Flint repository).
+
+The server runs in offline mode on a flat creative world, with create.wasm in plugins/
+and ops.json naming CreateOp at level 4:
+
+    python3 tools/create_bot.py ops > <server folder>/ops.json
+    python3 tools/create_bot.py <flint tools folder> <host> <port> <outdir>
+
+Parts are put in the world with /setblock, which the plugin notices like any block it did
+not place itself; then the bot reads speeds and stress with /create info x y z and checks
+what the machines did with /execute.
+"""
+
+import json
+import sys
+
+if sys.argv[1] == "ops":
+    import hashlib
+    import uuid
+
+    h = bytearray(hashlib.md5(b"OfflinePlayer:CreateOp").digest())
+    h[6] = (h[6] & 0x0F) | 0x30
+    h[8] = (h[8] & 0x3F) | 0x80
+    print(json.dumps([{"uuid": str(uuid.UUID(bytes=bytes(h))), "name": "CreateOp", "level": 4, "bypassesPlayerLimit": False}]))
+    sys.exit(0)
+
+sys.path.insert(0, sys.argv[1])
+import javabot  # noqa: E402
+from plugin_bot import join  # noqa: E402
+
+RESULTS = []
+
+
+def expect(cond, what):
+    print(("PASS " if cond else "FAIL ") + what, flush=True)
+    RESULTS.append(bool(cond))
+    return cond
+
+
+def info(op, x, y, z):
+    r = op.run(f"create info {x} {y} {z}", 0.4)
+    return " ".join(r)
+
+
+def passed(op, test, secs=0.4):
+    r = op.run("execute " + test, secs)
+    return any("Test passed" in x for x in r)
+
+
+def item_with(plugin_item=None, vanilla=None):
+    if plugin_item:
+        return 'type=item,nbt={Item:{components:{"minecraft:custom_data":{"flint:item":"%s"}}}}' % plugin_item
+    return 'type=item,nbt={Item:{id:"%s"}}' % vanilla
+
+
+def main():
+    host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
+    javabot.setup(host, port, out, {})
+    op = join("CreateOp", out)
+    op.run("gamerule doDaylightCycle false")
+    op.run("gamerule doMobSpawning false")
+    op.run("kill @e[type=!player]")
+    op.run("tp CreateOp 0.5 ~ -10.5", 0.6)
+    fy = int(round(op.pos[1]))  # feet level; the ground is fy - 1
+    g = fy - 1
+    # A clean, loaded strip to build in.
+    op.run(f"fill -2 {fy} -2 60 {fy + 8} 40 air", 1.0)
+    op.run(f"fill -2 {g} -2 60 {g} 40 stone", 1.0)
+
+    r = op.run("create")
+    expect(any("kinetic part" in x or "Look at" in x or "not a kinetic" in x for x in r), f"/create answers ({r})")
+
+    # 1. A creative motor (16 RPM) turns a line of shafts; a speedometer reads it.
+    z = 0
+    op.run(f"setblock 0 {fy} {z} create:creative_motor_east")
+    for x in range(1, 4):
+        op.run(f"setblock {x} {fy} {z} create:shaft_x")
+    op.run(f"setblock 4 {fy} {z} create:speedometer_x", 0.6)
+    t = info(op, 3, fy, z)
+    expect("16 RPM" in t, f"a motor turns a line of shafts at 16 RPM ({t})")
+    t = info(op, 4, fy, z)
+    expect("16 RPM" in t, f"the speedometer turns with them ({t})")
+
+    # 2. Cogwheels: a large cog next to a small one on the same axis gears down.
+    z = 4
+    op.run(f"setblock 0 {fy} {z} create:creative_motor")
+    op.run(f"setblock 0 {fy + 1} {z} create:cogwheel")
+    op.run(f"setblock 1 {fy + 1} {z} create:cogwheel")
+    op.run(f"setblock 2 {fy + 1} {z + 1} create:large_cogwheel", 0.6)
+    t1, t2 = info(op, 1, fy + 1, z), info(op, 2, fy + 1, z + 1)
+    expect("16 RPM" in t1 and "8 RPM" in t2, f"cogs mesh, and a large cog turns at half speed ({t1} / {t2})")
+
+    # 3. A clutch powered by a block of redstone stops what is behind it.
+    z = 8
+    op.run(f"setblock 0 {fy} {z} create:creative_motor_east")
+    op.run(f"setblock 1 {fy} {z} create:clutch_x")
+    op.run(f"setblock 2 {fy} {z} create:shaft_x", 0.6)
+    expect("16 RPM" in info(op, 2, fy, z), "an unpowered clutch passes rotation on")
+    op.run(f"setblock 1 {fy + 1} {z} redstone_block", 1.0)
+    t = info(op, 2, fy, z)
+    expect("0 RPM" in t, f"a powered clutch stops it ({t})")
+
+    # 4. Two motors turning one shaft opposite ways: a part breaks.
+    z = 11
+    op.run(f"setblock 0 {fy} {z} create:creative_motor_east")
+    op.run(f"setblock 1 {fy} {z} create:shaft_x")
+    op.run(f"setblock 2 {fy} {z} create:creative_motor_west", 1.0)
+    broken = [passed(op, f"if block {x} {fy} {z} air") for x in range(3)]
+    expect(any(broken), f"fighting sources break a part ({broken})")
+
+    # 5. A water wheel in flowing water makes 8 RPM.
+    z = 14
+    op.run(f"setblock 10 {fy + 1} {z} create:water_wheel_z")
+    op.run(f"setblock 10 {fy + 1} {z + 1} create:shaft_z")
+    op.run(f"setblock 9 {fy + 2} {z} water", 3.0)
+    t = info(op, 10, fy + 1, z + 1)
+    expect("8 RPM" in t, f"flowing water turns a water wheel at 8 RPM ({t})")
+
+    # 6. The millstone grinds wheat into flour (fed by a cogwheel beside it), and pushes
+    # it into a chest below.
+    z = 18
+    op.run(f"setblock 20 {fy} {z} create:creative_motor")
+    op.run(f"setblock 20 {fy + 1} {z} create:cogwheel")
+    op.run(f"setblock 21 {fy + 1} {z} create:millstone")
+    op.run(f"setblock 21 {fy} {z} chest", 0.6)
+    t = info(op, 21, fy + 1, z)
+    expect("16 RPM" in t, f"a cogwheel beside it turns the millstone ({t})")
+    op.run(f"summon item 21.5 {fy + 2.2} {z}.5 {{Item:{{id:\"minecraft:wheat\",count:2}}}}", 0.5)
+    op.pump(14.0)
+    r = op.run(f"data get block 21 {fy} {z} Items", 0.5)
+    expect("create:wheat_flour" in "".join(r), f"wheat thrown on a millstone comes out as flour in the chest ({r})")
+
+    # 7. The press flattens an iron ingot lying under it into an iron sheet.
+    z = 22
+    op.run(f"setblock 18 {fy + 1} {z} create:creative_motor_east")
+    op.run(f"setblock 19 {fy + 1} {z} create:shaft_x")
+    op.run(f"setblock 20 {fy + 1} {z} create:mechanical_press", 0.6)
+    op.run(f"summon item 20.5 {fy + 0.1} {z}.5 {{Item:{{id:\"minecraft:iron_ingot\",count:1}}}}", 0.3)
+    op.pump(16.0)
+    expect(passed(op, f"if entity @e[{item_with('create:iron_sheet')}]"), "the press makes an iron sheet")
+
+    # 8. The fan: through fire it smokes beef; through water it washes magma into obsidian.
+    for z, catalyst, below, item, result in [
+        (26, "fire", "netherrack", "minecraft:beef", "minecraft:cooked_beef"),
+        (30, "water", "stone", "minecraft:magma_block", "minecraft:obsidian"),
+    ]:
+        op.run(f"setblock 30 {fy} {z} create:creative_motor_east")
+        op.run(f"setblock 31 {fy} {z} create:encased_fan_east")
+        op.run(f"setblock 32 {g} {z} {below}")
+        op.run(f"setblock 32 {fy} {z} {catalyst}")
+        op.run(f"fill 36 {fy} {z - 1} 36 {fy + 2} {z + 1} stone")
+        op.run(f"fill 33 {fy} {z - 1} 35 {fy} {z - 1} stone")
+        op.run(f"fill 33 {fy} {z + 1} 35 {fy} {z + 1} stone", 0.6)
+        op.run(f"summon item 34.5 {fy + 0.2} {z}.5 {{Item:{{id:\"{item}\",count:1}}}}", 0.3)
+        op.pump(10.0)
+        ok = passed(op, f"if entity @e[{item_with(vanilla=result)}]")
+        expect(ok, f"the fan through {catalyst} turns {item} into {result}")
+
+    # 9. The drill digs the stone in front of it.
+    z = 34
+    op.run(f"setblock 40 {fy} {z} create:creative_motor_east")
+    op.run(f"setblock 41 {fy} {z} create:mechanical_drill_east")
+    op.run(f"setblock 42 {fy} {z} stone", 5.0)
+    expect(passed(op, f"if block 42 {fy} {z} air"), "the drill breaks the stone")
+    expect(passed(op, f"if entity @e[{item_with(vanilla='minecraft:cobblestone')}]"), "and it drops cobblestone")
+
+    # 10. The saw fells a whole tree.
+    z = 38
+    op.run(f"setblock 40 {fy} {z} create:creative_motor_east")
+    op.run(f"setblock 41 {fy} {z} create:mechanical_saw_east")
+    op.run(f"fill 42 {fy} {z} 42 {fy + 4} {z} oak_log")
+    op.run(f"fill 41 {fy + 4} {z - 1} 43 {fy + 5} {z + 1} oak_leaves keep", 8.0)
+    gone = all(passed(op, f"if block 42 {y} {z} air", 0.3) for y in range(fy, fy + 5))
+    expect(gone, "the saw fells the whole tree")
+
+    # 11. Overstress: a water wheel (256 SU) cannot drive five presses (5 x 64 SU).
+    z = 14
+    for i in range(5):
+        op.run(f"setblock 10 {fy + 1} {z + 2 + i} create:mechanical_press_z")
+    op.pump(2.0)
+    t = info(op, 10, fy + 1, z + 1)
+    expect("overstressed" in t, f"too many presses overstress the wheel ({t})")
+
+    ok = sum(RESULTS)
+    print(f"{ok}/{len(RESULTS)} passed")
+    sys.exit(0 if ok == len(RESULTS) else 1)
+
+
+if __name__ == "__main__":
+    main()

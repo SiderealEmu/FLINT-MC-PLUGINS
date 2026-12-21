@@ -1,0 +1,677 @@
+//! The plugin itself: it keeps track of every kinetic part in the world, works out their
+//! speeds with `kinetics`, and runs the machines each tick.
+
+use crate::blocks::{self, Style};
+use crate::content;
+use crate::kinetics::{self, Axis, Dir, Kind, Node, Orient, Part, Pos, convert_to_direction};
+use crate::machines;
+use crate::state::{self, Key, State};
+use crate::world;
+use flint_plugin::prelude::*;
+use flint_plugin::{info, warn};
+use std::collections::{HashMap, HashSet};
+
+pub const WRENCH: &str = "create:wrench";
+pub const GOGGLES: &str = "create:goggles";
+const GIVE_PERMISSION: &str = "create.give";
+
+pub struct Entry {
+    pub part: Part,
+    pub st: State,
+}
+
+#[derive(Default)]
+pub struct Create {
+    pub parts: HashMap<Key, Entry>,
+    /// The speed each part turns at (0 when overstressed).
+    pub speed: HashMap<Key, f32>,
+    /// The speed it would turn at, overstressed or not.
+    pub theory: HashMap<Key, f32>,
+    /// Each turning part's network: SU capacity, SU used.
+    pub stress: HashMap<Key, (f32, f32)>,
+    /// Parts whose network must be worked out again.
+    pub dirty: HashSet<Key>,
+    pub tick: u64,
+    pub rng: u64,
+    /// The fan's work on item entities: entity id -> (what, ticks left).
+    pub fan_items: HashMap<i32, (crate::recipes::FanKind, i32)>,
+    /// The last tick each player used something, so one click counts once.
+    last_use: HashMap<i32, u64>,
+    /// Creative motor forms waiting for an answer: form id -> motor.
+    motor_forms: HashMap<u32, Key>,
+}
+
+impl Create {
+    pub fn random(&mut self) -> f32 {
+        // xorshift64*: good enough for by-product chances.
+        let mut x = self.rng;
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        self.rng = x;
+        ((x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40) as f32) / (1u64 << 24) as f32
+    }
+
+    /// The speed a source makes by itself right now.
+    pub fn generated(e: &Entry) -> f32 {
+        match (e.part.kind, e.part.orient) {
+            // `HandCrankBlockEntity.getGeneratedSpeed`: 32 RPM while in use.
+            (Kind::HandCrank, Orient::Facing(f)) if e.st.in_use > 0 => {
+                convert_to_direction(if e.st.backwards { -32.0 } else { 32.0 }, f)
+            }
+            (Kind::CreativeMotor, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
+            // `WaterWheelBlockEntity.getGeneratedSpeed`: 8 RPM for a small wheel.
+            (Kind::WaterWheel, _) => e.st.flow.clamp(-1, 1) as f32 * 8.0,
+            _ => 0.0,
+        }
+    }
+
+    pub fn speed_at(&self, k: &Key) -> f32 {
+        self.speed.get(k).copied().unwrap_or(0.0)
+    }
+
+    pub fn add_part(&mut self, k: Key, part: Part, st: State) {
+        state::save(&k, part, &st);
+        self.parts.insert(k, Entry { part, st });
+        self.dirty.insert(k);
+    }
+
+    /// Forgets a part that is gone from the world; its machine's items drop.
+    pub fn remove_part(&mut self, k: Key) {
+        let Some(e) = self.parts.remove(&k) else { return };
+        state::delete(&k);
+        machines::drop_contents(k, &e);
+        self.forget(k);
+    }
+
+    fn forget(&mut self, k: Key) {
+        self.speed.remove(&k);
+        self.theory.remove(&k);
+        self.stress.remove(&k);
+        // Its old network may have split: look again from every side.
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    let n = (k.0, k.1.add(dx, dy, dz));
+                    if n != k && self.parts.contains_key(&n) {
+                        self.dirty.insert(n);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Breaks a part's block (with drops) and forgets it.
+    pub fn break_part(&mut self, k: Key) {
+        server::break_block(state::block_pos(&k), true);
+        self.remove_part(k);
+    }
+
+    /// Works out again the networks of the parts marked dirty.
+    fn solve_dirty(&mut self) {
+        let mut done: HashSet<Key> = HashSet::new();
+        let mut rounds = 0;
+        while let Some(&k) = self.dirty.iter().next() {
+            self.dirty.remove(&k);
+            rounds += 1;
+            if rounds > 4096 {
+                warn!("too many kinetic changes in one tick; the rest wait for the next");
+                self.dirty.insert(k);
+                break;
+            }
+            if done.contains(&k) {
+                continue;
+            }
+            if !self.parts.contains_key(&k) {
+                self.speed.remove(&k);
+                continue;
+            }
+            let dim = k.0;
+            let sol = {
+                let view = View { parts: &self.parts, dim };
+                kinetics::solve(&view, k.1)
+            };
+            if let Some(p) = sol.destroy {
+                // Two sources fight, or something spins too fast: Create pops a part.
+                let at = state::block_pos(&(dim, p));
+                let _ = server::spawn_particle("minecraft:poof", at.center(), 8, Vec3::new(0.3, 0.3, 0.3), 0.02, None);
+                self.break_part((dim, p));
+                continue;
+            }
+            for (&p, &theory) in &sol.theoretical {
+                let key = (dim, p);
+                done.insert(key);
+                let speed = sol.speed(p);
+                let before = self.speed_at(&key);
+                self.speed.insert(key, speed);
+                self.theory.insert(key, theory);
+                match sol.network(p) {
+                    Some(n) => self.stress.insert(key, (n.capacity, n.stress)),
+                    None => self.stress.remove(&key),
+                };
+                if before != speed {
+                    if let Some(e) = self.parts.get_mut(&key) {
+                        machines::on_speed_changed(key, e, before, speed);
+                    }
+                }
+            }
+        }
+    }
+
+    fn tick(&mut self) {
+        self.tick += 1;
+        let tick = self.tick;
+
+        // Cranks run down; wheels and redstone are looked at now and then.
+        let keys: Vec<Key> = self.parts.keys().copied().collect();
+        for k in &keys {
+            let e = self.parts.get_mut(k).unwrap();
+            match e.part.kind {
+                Kind::HandCrank if e.st.in_use > 0 => {
+                    e.st.in_use -= 1;
+                    if e.st.in_use == 0 {
+                        self.dirty.insert(*k);
+                    }
+                }
+                // `lazyTick`: water can change its flow without telling neighbours.
+                Kind::WaterWheel if (tick + hash(k)) % 10 == 0 => {
+                    if world::loaded(k) {
+                        let flow = world::water_wheel_flow(k, e.part.rotation_axis());
+                        if flow != e.st.flow {
+                            e.st.flow = flow;
+                            self.dirty.insert(*k);
+                        }
+                    }
+                }
+                Kind::Clutch | Kind::Gearshift if (tick + hash(k)) % 4 == 0 => {
+                    if world::loaded(k) {
+                        let powered = world::powered(k);
+                        if powered != e.st.powered {
+                            e.st.powered = powered;
+                            self.dirty.insert(*k);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        self.solve_dirty();
+        machines::tick(self);
+        if tick % 4 == 0 {
+            self.show_goggles();
+        }
+    }
+
+    /// Engineer's goggles (and any gauge) tell players what the part they look at does.
+    fn show_goggles(&mut self) {
+        for p in server::online_players() {
+            let wearing = server::inventory(p.id).get(39).and_then(|s| s.as_ref()).is_some_and(|s| s.id == GOGGLES);
+            let Some(pos) = world::looked_at(&p, 6.0) else { continue };
+            let k = state::key(&pos);
+            let Some(e) = self.parts.get(&k) else { continue };
+            let gauge = matches!(e.part.kind, Kind::Speedometer | Kind::Stressometer);
+            if !wearing && !gauge {
+                continue;
+            }
+            let line = self.describe(&k, e, wearing);
+            p.send_action_bar(&line);
+        }
+    }
+
+    fn describe(&self, k: &Key, e: &Entry, goggles: bool) -> String {
+        let speed = self.speed_at(k);
+        let theory = self.theory.get(k).copied().unwrap_or(0.0);
+        let (cap, used) = self.stress.get(k).copied().unwrap_or((0.0, 0.0));
+        let over = used > cap;
+        let name = blocks::def(e.part.kind).display;
+        let rpm = |s: f32| format!("{} RPM", fmt(s.abs()));
+        match e.part.kind {
+            Kind::Speedometer if !goggles => format!("§7Speedometer: §f{}", speed_word(speed)),
+            Kind::Stressometer if !goggles => {
+                if cap == 0.0 { "§7Stressometer: §8no network".into() } else { format!("§7Stressometer: {}", stress_word(used, cap)) }
+            }
+            _ => {
+                let mut s = format!("§6{name}§7: ");
+                if over {
+                    s += &format!("§c{} (overstressed)", rpm(theory));
+                } else {
+                    s += &format!("§f{} §8{}", rpm(speed), speed_word(speed));
+                }
+                let impact = e.part.impact() * theory.abs();
+                if impact > 0.0 {
+                    s += &format!(" §7| uses §f{} SU", fmt(impact));
+                }
+                let made = e.part.capacity() * Create::generated(e).abs();
+                if made > 0.0 {
+                    s += &format!(" §7| adds §f{} SU", fmt(made));
+                }
+                if cap > 0.0 {
+                    s += &format!(" §7| network {}", stress_word(used, cap));
+                }
+                s
+            }
+        }
+    }
+
+    /// Puts a part in the world where a player placed its item, facing the way Create
+    /// would face it.
+    fn place(&mut self, player: &Player, pos: BlockPos, base: Part) -> Outcome {
+        let k = state::key(&pos);
+        let d = blocks::def(base.kind);
+        let orient = self.placement(player, k, base.kind, d.style);
+        let part = Part::new(base.kind, orient);
+        let mut st = State::default();
+        if base.kind == Kind::CreativeMotor {
+            st.motor_speed = 16;
+        }
+        if orient == base.orient {
+            self.add_part(k, part, st);
+            return Outcome::Allow;
+        }
+        // Another orientation is another block: put that one there instead.
+        if let Err(e) = server::set_block(pos, &blocks::block_id(part)) {
+            warn!("could not place {}: {e}", blocks::block_id(part));
+            return Outcome::Cancel;
+        }
+        if player.game_mode != GameMode::Creative {
+            server::take_item(player.id, &blocks::item_id(base.kind), 1);
+        }
+        server::play_sound(place_sound(base.kind), pos.center(), 1.0, 0.8, None);
+        self.add_part(k, part, st);
+        Outcome::Cancel
+    }
+
+    /// `getStateForPlacement` of Create's blocks: follow a shaft that already points at
+    /// the spot (`getPreferredAxis` / `getPreferredFacing`), else the way the player looks.
+    /// Sneaking ignores neighbours.
+    fn placement(&self, player: &Player, k: Key, kind: Kind, style: Style) -> Orient {
+        let look = blocks::look_dir(player.location.yaw, player.location.pitch);
+        // Sides where a neighbour offers a shaft.
+        let mut offered: Vec<Dir> = Vec::new();
+        if !player.sneaking {
+            for d in Dir::ALL {
+                if let Some(n) = self.parts.get(&(k.0, k.1.offset(d))) {
+                    if n.part.has_shaft_towards(d.opposite()) {
+                        offered.push(d);
+                    }
+                }
+            }
+        }
+        match style {
+            Style::Fixed => Orient::Fixed,
+            Style::Axis => {
+                if kind == Kind::Gearbox {
+                    // A gearbox stands upright unless placed sneaking.
+                    return Orient::Axis(if player.sneaking { look.axis() } else { Axis::Y });
+                }
+                let axes: HashSet<Axis> = offered.iter().map(|d| d.axis()).collect();
+                if axes.len() == 1 {
+                    return Orient::Axis(*axes.iter().next().unwrap());
+                }
+                Orient::Axis(look.axis())
+            }
+            Style::Horizontal => {
+                let axes: HashSet<Axis> = offered.iter().map(|d| d.axis()).filter(|a| *a != Axis::Y).collect();
+                if axes.len() == 1 {
+                    return Orient::Axis(*axes.iter().next().unwrap());
+                }
+                Orient::Axis(blocks::horizontal_look(player.location.yaw).axis())
+            }
+            Style::Facing => {
+                if offered.len() == 1 {
+                    let d = offered[0];
+                    // Turn so the part's own shaft meets the one offered.
+                    return Orient::Facing(if kind == Kind::CreativeMotor { d } else { d.opposite() });
+                }
+                // `DirectionalKineticBlock`: face the player, or away when sneaking.
+                Orient::Facing(if player.sneaking { look } else { look.opposite() })
+            }
+        }
+    }
+
+    /// One use per player per tick: a click can arrive as two events.
+    fn first_use(&mut self, player: i32) -> bool {
+        let now = server::current_tick();
+        if self.last_use.get(&player) == Some(&now) {
+            return false;
+        }
+        self.last_use.insert(player, now);
+        true
+    }
+
+    fn wrench(&mut self, player: &Player, k: Key) -> Outcome {
+        let Some(e) = self.parts.get(&k) else { return Outcome::Allow };
+        let part = e.part;
+        let pos = state::block_pos(&k);
+        if player.sneaking {
+            // Sneak-wrench picks a part up.
+            server::break_block(pos, false);
+            self.remove_part(k);
+            if player.game_mode != GameMode::Creative {
+                let _ = player.give(&blocks::item_id(part.kind), 1);
+            }
+            server::play_sound("minecraft:entity.item.pickup", pos.center(), 0.6, 1.0, None);
+            return Outcome::Cancel;
+        }
+        let style = blocks::def(part.kind).style;
+        let next = Part::new(part.kind, blocks::next_orient(style, part.orient));
+        if next == part {
+            return Outcome::Cancel;
+        }
+        if server::set_block(pos, &blocks::block_id(next)).is_ok() {
+            let st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+            self.speed.remove(&k);
+            self.forget(k);
+            self.add_part(k, next, st);
+            server::play_sound("minecraft:block.wood.hit", pos.center(), 0.7, 1.2, None);
+        }
+        Outcome::Cancel
+    }
+
+    fn turn_crank(&mut self, player: &Player, k: Key) {
+        let Some(e) = self.parts.get_mut(&k) else { return };
+        // `HandCrankBlockEntity.turn`: ten ticks of turning per use, backwards when sneaking.
+        let back = player.sneaking;
+        let update = e.st.in_use == 0 || back != e.st.backwards;
+        e.st.in_use = 10;
+        e.st.backwards = back;
+        if update {
+            self.dirty.insert(k);
+        }
+        if self.tick % 10 == 0 {
+            server::play_sound("minecraft:block.wooden_button.click_on", state::block_pos(&k).center(), 0.5, 0.75, None);
+        }
+    }
+
+    fn motor_form(&mut self, player: &Player, k: Key) {
+        let Some(e) = self.parts.get(&k) else { return };
+        let form = Form::input("Creative Motor")
+            .label("Rotation speed in RPM. Negative turns the other way.")
+            .slider("Speed", -256.0, 256.0, 1.0, e.st.motor_speed as f32)
+            .submit("Set");
+        if let Ok(id) = player.show_form(&form) {
+            self.motor_forms.insert(id, k);
+        }
+    }
+}
+
+/// The parts of one dimension, as the solver sees them.
+struct View<'a> {
+    parts: &'a HashMap<Key, Entry>,
+    dim: u8,
+}
+
+impl kinetics::World for View<'_> {
+    fn node(&self, pos: Pos) -> Option<Node> {
+        self.parts.get(&(self.dim, pos)).map(|e| Node { part: e.part, generated: Create::generated(e), powered: e.st.powered })
+    }
+}
+
+fn hash(k: &Key) -> u64 {
+    (k.1.x as u64).wrapping_mul(31).wrapping_add((k.1.y as u64).wrapping_mul(17)).wrapping_add(k.1.z as u64)
+}
+
+fn fmt(v: f32) -> String {
+    if (v - v.round()).abs() < 0.01 { format!("{}", v.round() as i64) } else { format!("{v:.1}") }
+}
+
+/// The words Create's gauges use for a speed.
+fn speed_word(s: f32) -> &'static str {
+    match s.abs() {
+        x if x == 0.0 => "§8(stopped)",
+        x if x < 64.0 => "§a(slow)",
+        x if x < 128.0 => "§e(moderate)",
+        _ => "§c(fast)",
+    }
+}
+
+fn stress_word(used: f32, cap: f32) -> String {
+    let level = if cap == 0.0 { 1.0 } else { used / cap };
+    let color = match level {
+        l if l > 1.0 => "§4",
+        l if l > 0.75 => "§c",
+        l if l > 0.5 => "§e",
+        _ => "§a",
+    };
+    format!("{color}{} / {} SU", fmt(used), fmt(cap))
+}
+
+fn place_sound(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor => "minecraft:block.metal.place",
+        Kind::Millstone => "minecraft:block.stone.place",
+        _ => "minecraft:block.wood.place",
+    }
+}
+
+impl Plugin for Create {
+    fn content() -> Content {
+        content::content()
+    }
+
+    fn enable() -> Result<Self, String> {
+        let mut me = Create { rng: 0x9E37_79B9_7F4A_7C15 ^ server::game_time(), ..Create::default() };
+        state::init()?;
+        for (k, part, st) in state::load()? {
+            me.parts.insert(k, Entry { part, st });
+            me.dirty.insert(k);
+        }
+        permission::declare(GIVE_PERMISSION, "Get Create's parts and tools with /create give", 2)?;
+        Command::new("create")
+            .description("Create for Flint: see what a part does, or get the parts")
+            .usage("/create [give|info [x y z]]")
+            .register()?;
+        server::schedule(1, 1);
+        info!("Create is ready: {} kinetic parts in the world", me.parts.len());
+        Ok(me)
+    }
+
+    fn on_timer(&mut self, _task: u32) -> Outcome {
+        self.tick();
+        Outcome::Allow
+    }
+
+    fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String) -> Outcome {
+        if let Some(part) = blocks::parse(&block) {
+            return self.place(&player, pos, part);
+        }
+        Outcome::Allow
+    }
+
+    fn on_block_break(&mut self, _player: Player, pos: BlockPos, _block: String) -> Outcome {
+        let k = state::key(&pos);
+        if self.parts.contains_key(&k) {
+            self.remove_part(k);
+        }
+        Outcome::Allow
+    }
+
+    fn on_block_change(&mut self, pos: BlockPos, old: String, new: String, _cause: BlockCause) -> Outcome {
+        let k = state::key(&pos);
+        if self.parts.contains_key(&k) {
+            match blocks::parse(&new) {
+                Some(p) if p == self.parts[&k].part => {}
+                _ => self.remove_part(k),
+            }
+        }
+        if !self.parts.contains_key(&k) {
+            if let Some(p) = blocks::parse(&new) {
+                // Placed by a command (`/setblock`, `/fill`) or another plugin.
+                let mut st = State::default();
+                if p.kind == Kind::CreativeMotor {
+                    st.motor_speed = 16;
+                }
+                self.add_part(k, p, st);
+            }
+        }
+        let _ = old;
+        Outcome::Allow
+    }
+
+    fn on_piston(&mut self, pos: BlockPos, _direction: Direction, _extending: bool, moved: Vec<BlockPos>) -> Outcome {
+        // Parts keep their machine state in the plugin, which a push would leave behind.
+        if moved.iter().chain(std::iter::once(&pos)).any(|b| self.parts.contains_key(&state::key(b))) {
+            return Outcome::Cancel;
+        }
+        Outcome::Allow
+    }
+
+    fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        let Some(pos) = block else { return Outcome::Allow };
+        if hand != Hand::MainHand {
+            return Outcome::Allow;
+        }
+        let k = state::key(&pos);
+        let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+
+        if self.parts.contains_key(&k) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if held == WRENCH {
+                return self.wrench(&player, k);
+            }
+            let kind = self.parts[&k].part.kind;
+            match kind {
+                Kind::HandCrank => {
+                    self.turn_crank(&player, k);
+                    return Outcome::Cancel;
+                }
+                Kind::CreativeMotor => {
+                    self.motor_form(&player, k);
+                    return Outcome::Cancel;
+                }
+                Kind::Millstone if item.is_none() => {
+                    machines::millstone_take(self, &player, k);
+                    return Outcome::Cancel;
+                }
+                // Casing on a bare shaft encases it (Create's `EncasingHandler`).
+                Kind::Shaft if held == "create:andesite_casing" => {
+                    let part = self.parts[&k].part;
+                    let encased = Part::new(Kind::EncasedShaft, part.orient);
+                    if server::set_block(pos, &blocks::block_id(encased)).is_ok() {
+                        if player.game_mode != GameMode::Creative {
+                            server::take_item(player.id, "create:andesite_casing", 1);
+                        }
+                        self.parts.get_mut(&k).unwrap().part = encased;
+                        state::save(&k, encased, &self.parts[&k].st);
+                        server::play_sound("minecraft:block.wood.place", pos.center(), 1.0, 1.0, None);
+                    }
+                    return Outcome::Cancel;
+                }
+                _ => {}
+            }
+            return Outcome::Allow;
+        }
+
+        // Item application: alloy on a stripped log makes andesite casing.
+        if !held.is_empty() {
+            let target = server::get_block(pos);
+            let target = target.split('[').next().unwrap_or("");
+            if let Some(result) = crate::recipes::item_application(target, held) {
+                if !self.first_use(player.id) {
+                    return Outcome::Cancel;
+                }
+                if server::set_block(pos, result).is_ok() {
+                    if player.game_mode != GameMode::Creative {
+                        server::take_item(player.id, held, 1);
+                    }
+                    server::play_sound("minecraft:block.wood.place", pos.center(), 1.0, 1.0, None);
+                    let _ = server::spawn_particle("minecraft:happy_villager", pos.center(), 6, Vec3::new(0.4, 0.4, 0.4), 0.0, None);
+                }
+                return Outcome::Cancel;
+            }
+        }
+        Outcome::Allow
+    }
+
+    fn on_form_response(&mut self, _player: Player, form: u32, response: FormResponse) -> Outcome {
+        let Some(k) = self.motor_forms.remove(&form) else { return Outcome::Allow };
+        if let FormResponse::Values(values) = response {
+            for v in values {
+                if let FormValue::Number(n) = v {
+                    if let Some(e) = self.parts.get_mut(&k) {
+                        e.st.motor_speed = (n.round() as i32).clamp(-256, 256);
+                        state::save(&k, e.part, &e.st);
+                        self.dirty.insert(k);
+                    }
+                }
+            }
+        }
+        Outcome::Allow
+    }
+
+    fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
+        let CommandSender::Player(p) = sender else {
+            server::reply(&format!("Create: {} kinetic parts, {} turning", self.parts.len(), self.speed.values().filter(|s| **s != 0.0).count()));
+            return Outcome::Allow;
+        };
+        match args.first().map(String::as_str) {
+            Some("give") => {
+                if !p.has_permission(GIVE_PERMISSION) {
+                    server::reply("§cYou may not hand out Create's parts (that takes the permission create.give).");
+                    return Outcome::Allow;
+                }
+                let kit: &[(&str, u8)] = &[
+                    ("create:wrench", 1),
+                    ("create:goggles", 1),
+                    ("create:creative_motor", 2),
+                    ("create:hand_crank", 2),
+                    ("create:water_wheel", 4),
+                    ("create:shaft", 32),
+                    ("create:cogwheel", 16),
+                    ("create:large_cogwheel", 8),
+                    ("create:gearbox", 4),
+                    ("create:clutch", 2),
+                    ("create:gearshift", 2),
+                    ("create:millstone", 2),
+                    ("create:mechanical_press", 2),
+                    ("create:encased_fan", 2),
+                    ("create:mechanical_drill", 2),
+                    ("create:mechanical_saw", 2),
+                    ("create:speedometer", 1),
+                    ("create:stressometer", 1),
+                    ("create:andesite_casing", 16),
+                ];
+                for (item, n) in kit {
+                    let _ = p.give(item, *n);
+                }
+                server::reply("§6A box of Create parts. Wear the goggles to see speeds and stress.");
+            }
+            Some("info") if args.len() == 4 => {
+                let n: Vec<i32> = args[1..].iter().filter_map(|a| a.parse().ok()).collect();
+                if n.len() != 3 {
+                    return Outcome::Cancel;
+                }
+                let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                match self.parts.get(&k) {
+                    Some(e) => server::reply(&self.describe(&k, e, true)),
+                    None => server::reply("§7That is not a kinetic part."),
+                }
+            }
+            Some("info") | None => match world::looked_at(&p, 8.0) {
+                Some(pos) => {
+                    let k = state::key(&pos);
+                    match self.parts.get(&k) {
+                        Some(e) => server::reply(&self.describe(&k, e, true)),
+                        None => server::reply("§7That is not a kinetic part."),
+                    }
+                }
+                None => server::reply("§7Look at a kinetic part."),
+            },
+            Some(_) => return Outcome::Cancel,
+        }
+        Outcome::Allow
+    }
+
+    fn on_complete(&mut self, _sender: CommandSender, _command: String, args: Vec<String>) -> Option<Vec<String>> {
+        let last = args.last().map(String::as_str).unwrap_or("");
+        (args.len() <= 1).then(|| ["give", "info"].iter().filter(|o| o.starts_with(last)).map(|o| o.to_string()).collect())
+    }
+
+    fn on_quit(&mut self, player: Player) -> Outcome {
+        self.last_use.remove(&player.id);
+        Outcome::Allow
+    }
+}

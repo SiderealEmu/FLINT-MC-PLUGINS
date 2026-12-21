@@ -1,4 +1,29 @@
 # Flint MC plugins
 
-Official plugins for the [Flint](https://github.com/SiderealEmu/FLINT-MC) Minecraft server,
-written against Flint's plugin SDK (`flint-plugin`, WebAssembly, `wasm32-wasip2`).
+Official plugins for the [Flint](https://github.com/SiderealEmu/FLINT-MC) Minecraft server.
+Each plugin is one `.wasm` file that works for Java and Bedrock players alike, with nothing
+to install on their side.
+
+| Plugin | What it is |
+|---|---|
+| [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
+
+## Building
+
+You need Rust 1.89 or newer and the WebAssembly target:
+
+```sh
+rustup target add wasm32-wasip2
+cargo build --release --target wasm32-wasip2
+```
+
+Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a Flint
+server's `plugins/` folder and restart the server (or `/plugins reload`).
+
+`cargo test` runs the plugins' own tests (the parts that need no server).
+
+## Testing on a real server
+
+`tools/create_bot.py` plays the Create plugin on a running Flint server with Flint's
+scripted Java client: it builds machines with `/setblock` and checks what they do. See the
+top of the file for how to run it.

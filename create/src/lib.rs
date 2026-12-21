@@ -1,0 +1,17 @@
+//! Create for Flint: a port of the Create mod to Flint's plugin API.
+//!
+//! The pure parts (`kinetics`, `recipes`, `blocks`) have no Flint calls and are tested
+//! with `cargo test`. The rest talks to the server.
+
+pub mod blocks;
+pub mod data;
+pub mod kinetics;
+pub mod recipes;
+
+pub mod content;
+pub mod machines;
+pub mod plugin;
+pub mod state;
+pub mod world;
+
+flint_plugin::export!(plugin::Create);
