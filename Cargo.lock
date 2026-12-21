@@ -39,7 +39,7 @@ dependencies = [
 name = "create"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.16.0",
+ "flint-plugin 0.17.0",
 ]
 
 [[package]]
@@ -53,7 +53,7 @@ name = "essentials"
 version = "0.1.0"
 dependencies = [
  "fastrand",
- "flint-plugin 0.16.0",
+ "flint-plugin 0.17.0",
  "serde",
  "serde_json",
  "toml",
@@ -87,8 +87,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.16.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#5db2a1f457e87381779158c044eef9de49be28fb"
+version = "0.17.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#8054a0ec8d5a8390f5e210ca17fed007d9ddbaf3"
 dependencies = [
  "wit-bindgen",
 ]
@@ -331,7 +331,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "skills"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.16.0",
+ "flint-plugin 0.17.0",
  "toml",
 ]
 
@@ -446,7 +446,7 @@ dependencies = [
 name = "waystones"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.16.0",
+ "flint-plugin 0.17.0",
 ]
 
 [[package]]
