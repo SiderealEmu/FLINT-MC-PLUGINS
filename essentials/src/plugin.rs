@@ -266,8 +266,14 @@ impl Essentials {
         }
     }
 
-    /// The record of a player by name, online or not.
+    /// The record of a player by name, online or not. Someone's whole name counts before the
+    /// start of another's: `/ban Al` is about Al, even while only Alice is here.
     pub fn find_user(&self, name: &str) -> Res<User> {
+        if server::find_player(name).is_none() {
+            if let Some(u) = store::user_named(name)?.filter(|u| u.name.eq_ignore_ascii_case(name)) {
+                return self.user(&u.uuid)?.ok_or_else(|| "There is no such player".into());
+            }
+        }
         if let Some(p) = self.find_online(name) {
             if let Some(s) = self.online.get(&p.uuid) {
                 return Ok(s.user.clone());
