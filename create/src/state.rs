@@ -1,0 +1,178 @@
+//! Where parts are and what machines hold, kept in the plugin's database so they survive
+//! restarts. The world keeps the blocks; this keeps what a block entity would in Create.
+
+use crate::blocks;
+use crate::kinetics::{Part, Pos};
+use flint_plugin::prelude::*;
+use flint_plugin::warn;
+
+/// A part's place: dimension and position.
+pub type Key = (u8, Pos);
+
+pub fn dim_id(d: Dimension) -> u8 {
+    match d {
+        Dimension::Overworld => 0,
+        Dimension::Nether => 1,
+        Dimension::TheEnd => 2,
+    }
+}
+
+pub fn dimension(id: u8) -> Dimension {
+    match id {
+        1 => Dimension::Nether,
+        2 => Dimension::TheEnd,
+        _ => Dimension::Overworld,
+    }
+}
+
+pub fn key(b: &BlockPos) -> Key {
+    (dim_id(b.dimension), Pos::new(b.x, b.y, b.z))
+}
+
+pub fn block_pos(k: &Key) -> BlockPos {
+    BlockPos::in_dimension(dimension(k.0), k.1.x, k.1.y, k.1.z)
+}
+
+pub fn at(k: &Key, p: Pos) -> BlockPos {
+    block_pos(&(k.0, p))
+}
+
+/// Some items: an id and how many.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Stack {
+    pub id: String,
+    pub count: u32,
+}
+
+/// What a part remembers besides its block.
+#[derive(Clone, Debug, Default)]
+pub struct State {
+    // Hand crank (`HandCrankBlockEntity`): ticks left turning, and which way.
+    pub in_use: u32,
+    pub backwards: bool,
+    /// Creative motor: its RPM setting.
+    pub motor_speed: i32,
+    /// Water wheel: `flowScore`.
+    pub flow: i32,
+    /// Clutch and gearshift: redstone power.
+    pub powered: bool,
+    // Millstone (`MillstoneBlockEntity`): one input slot, nine output slots, a timer.
+    pub input: Option<Stack>,
+    pub outputs: Vec<Stack>,
+    pub timer: i32,
+    // Press (`PressingBehaviour`).
+    pub running: bool,
+    pub run_ticks: i32,
+    pub scan_cooldown: i32,
+    // Drill and saw (`BlockBreakingKineticBlockEntity`).
+    pub progress: i32,
+    pub next_progress: i32,
+    pub breaking: Option<Pos>,
+    // Fan (`AirCurrent`): how far the air reaches, and what it passes through on the way
+    // (one entry per block from the fan's face).
+    pub fan_reach: f32,
+    pub fan_path: Vec<Option<crate::recipes::FanKind>>,
+    pub fan_check: i32,
+}
+
+fn stack_str(s: &Stack) -> String {
+    format!("{}*{}", s.id, s.count)
+}
+
+fn parse_stack(s: &str) -> Option<Stack> {
+    let (id, n) = s.rsplit_once('*')?;
+    Some(Stack { id: id.to_string(), count: n.parse().ok()? })
+}
+
+/// The lasting part of a state, as text.
+pub fn encode(st: &State) -> String {
+    let mut parts = Vec::new();
+    if st.motor_speed != 0 {
+        parts.push(format!("m={}", st.motor_speed));
+    }
+    if let Some(i) = &st.input {
+        parts.push(format!("i={}", stack_str(i)));
+    }
+    if !st.outputs.is_empty() {
+        parts.push(format!("o={}", st.outputs.iter().map(stack_str).collect::<Vec<_>>().join(",")));
+    }
+    if st.timer != 0 {
+        parts.push(format!("t={}", st.timer));
+    }
+    parts.join(";")
+}
+
+pub fn decode(s: &str) -> State {
+    let mut st = State::default();
+    for field in s.split(';').filter(|f| !f.is_empty()) {
+        let Some((k, v)) = field.split_once('=') else { continue };
+        match k {
+            "m" => st.motor_speed = v.parse().unwrap_or(16),
+            "i" => st.input = parse_stack(v),
+            "o" => st.outputs = v.split(',').filter_map(parse_stack).collect(),
+            "t" => st.timer = v.parse().unwrap_or(0),
+            _ => {}
+        }
+    }
+    st
+}
+
+pub fn init() -> Result<(), String> {
+    db::batch(
+        "CREATE TABLE IF NOT EXISTS parts (
+            dim INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL,
+            block TEXT NOT NULL, data TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (dim, x, y, z)
+        )",
+    )
+}
+
+pub fn save(k: &Key, part: Part, st: &State) {
+    let r = db::execute(
+        "INSERT OR REPLACE INTO parts (dim, x, y, z, block, data) VALUES (?, ?, ?, ?, ?, ?)",
+        &[(k.0 as i64).into(), (k.1.x as i64).into(), (k.1.y as i64).into(), (k.1.z as i64).into(), blocks::block_id(part).into(), encode(st).into()],
+    );
+    if let Err(e) = r {
+        warn!("could not save a part: {e}");
+    }
+}
+
+pub fn delete(k: &Key) {
+    let _ = db::execute(
+        "DELETE FROM parts WHERE dim = ? AND x = ? AND y = ? AND z = ?",
+        &[(k.0 as i64).into(), (k.1.x as i64).into(), (k.1.y as i64).into(), (k.1.z as i64).into()],
+    );
+}
+
+pub fn load() -> Result<Vec<(Key, Part, State)>, String> {
+    let rows = db::query("SELECT dim, x, y, z, block, data FROM parts", &[])?;
+    let mut out = Vec::new();
+    for r in &rows.rows {
+        let n = |i: usize| r[i].as_i64().unwrap_or(0) as i32;
+        let Some(part) = r[4].as_str().and_then(blocks::parse) else { continue };
+        let k = (n(0) as u8, Pos::new(n(1), n(2), n(3)));
+        out.push((k, part, decode(r[5].as_str().unwrap_or(""))));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn state_round_trips() {
+        let st = State {
+            motor_speed: -32,
+            input: Some(Stack { id: "minecraft:wheat".into(), count: 3 }),
+            outputs: vec![Stack { id: "create:wheat_flour".into(), count: 5 }, Stack { id: "minecraft:wheat_seeds".into(), count: 1 }],
+            timer: 40,
+            ..State::default()
+        };
+        let back = decode(&encode(&st));
+        assert_eq!(back.motor_speed, -32);
+        assert_eq!(back.input, st.input);
+        assert_eq!(back.outputs, st.outputs);
+        assert_eq!(back.timer, 40);
+    }
+}

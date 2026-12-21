@@ -1,0 +1,13 @@
+[package]
+name = "create"
+version = "0.1.0"
+edition = "2024"
+description = "Create for Flint: rotational power, stress, and the machines that run on it (a port of the Create mod)"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { workspace = true }
