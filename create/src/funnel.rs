@@ -68,6 +68,22 @@ fn facing(k: &Key) -> Dir {
     world::prop(&s, "facing").and_then(Dir::from_name).unwrap_or(Dir::North)
 }
 
+/// Where a funnel's open side faces.
+pub fn facing_of(k: &Key) -> Dir {
+    facing(k)
+}
+
+/// Items handed to a funnel from in front (a belt's end, `handleDirectBeltInput`) go into
+/// what it is on, if its filter lets them: what does not fit.
+pub fn insert_through(c: &mut Create, k: &Key, id: &str, count: u32) -> u32 {
+    let Some(f) = c.funnels.get(k).cloned() else { return count };
+    if f.extracting || !passes(&f, id) || world::powered(k) {
+        return count;
+    }
+    let behind: Key = (k.0, k.1.offset(facing(k).opposite()));
+    inv::insert(c, &behind, id, count, false)
+}
+
 /// The wrench switches a funnel between collecting and extracting.
 pub fn wrench(c: &mut Create, player: &Player, k: Key) {
     let Some(f) = c.funnels.get_mut(&k) else { return };

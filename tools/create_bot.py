@@ -360,6 +360,55 @@ def main():
     t = info(op, 57, fy, z)
     expect("minecraft:diamond x2" in t, f"the ejector throws the diamonds onto the depot ({t} / {info(op, 56, fy, z)})")
 
+    # 23. A belt laid between two shafts with the belt item carries an ingot under a press,
+    # which presses it on the way, into the depot at its end.
+    z = 36
+    op.run(f"setblock 10 {fy} {z - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 10 {fy} {z} create:shaft[axis=z]")
+    op.run(f"setblock 16 {fy} {z} create:shaft[axis=z]")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 17 {fy} {z} create:depot")
+    op.run(f"setblock 12 {fy + 2} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 13 {fy + 2} {z} create:mechanical_press[facing=east]", 0.6)
+    near(13, fy, z + 2)
+    give_held("create:belt_connector", 2)
+    laid = ""
+    for _ in range(3):
+        op.use_on(10, fy, z, 1)
+        op.pump(0.6)
+        op.use_on(16, fy, z, 1)
+        op.pump(0.8)
+        laid = info(op, 13, fy, z)
+        if "Mechanical Belt" in laid:
+            break
+        print("  (belt not laid:", laid, ")")
+    expect("Mechanical Belt" in laid and "16 RPM" in laid, f"the belt item lays a turning belt between the shafts ({laid})")
+    # Turning this way, it carries items west (Create flips the sense along x).
+    op.run(f"summon item 15.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:iron_ingot\",count:1}}}}", 0.3)
+    t = ""
+    for _ in range(12):
+        op.pump(2.0)
+        t = info(op, 17, fy, z) + " / " + info(op, 9, fy, z)
+        if "create:iron_sheet" in t:
+            break
+    expect("create:iron_sheet" in t, f"the belt carries the ingot under the press into a depot ({t} / {info(op, 12, fy, z)})")
+
+    # 24. A deployer with sand paper over the same belt polishes rose quartz going by.
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 10 {fy + 2} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 11 {fy + 2} {z} create:deployer[facing=down]", 0.6)
+    give_held("create:sand_paper")
+    use_until(11, fy + 2, z, 4, "sand_paper")
+    op.run(f"summon item 15.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:rose_quartz\"}}}}}}}}", 0.3)
+    t = ""
+    for _ in range(12):
+        op.pump(2.0)
+        t = info(op, 9, fy, z)
+        if "create:polished_rose_quartz" in t:
+            break
+    expect("create:polished_rose_quartz" in t, f"the deployer polishes the rose quartz on the belt ({t} / {info(op, 11, fy + 2, z)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -14,6 +14,7 @@ pub mod plugin;
 mod processing;
 mod deployer;
 mod inv;
+mod belt;
 mod chute;
 mod funnel;
 mod ejector;

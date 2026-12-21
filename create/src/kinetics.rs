@@ -179,6 +179,10 @@ pub enum Kind {
     Mixer,
     Deployer,
     Ejector,
+    /// A belt segment without a shaft, and one with (its two ends, and any shaft it was
+    /// laid over).
+    Belt,
+    BeltPulley,
 }
 
 /// How a part sits in the world.
@@ -209,7 +213,7 @@ impl Part {
             Orient::Axis(a) => a,
             // The deployer's shaft runs across it (`DirectionalAxisKineticBlock`): this port
             // keeps it level, through its sides.
-            Orient::Facing(d) if matches!(self.kind, Kind::Deployer | Kind::Ejector) => match d.axis() {
+            Orient::Facing(d) if matches!(self.kind, Kind::Deployer | Kind::Ejector | Kind::Belt | Kind::BeltPulley) => match d.axis() {
                 Axis::X => Axis::Z,
                 _ => Axis::X,
             },
@@ -229,8 +233,10 @@ impl Part {
             (Kind::CreativeMotor, Orient::Facing(f)) => face == f,
             // Cranks, drills, saws and fans take their shaft from behind.
             (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan, Orient::Facing(f)) => face == f.opposite(),
+            // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
+            (Kind::Belt, _) => false,
             (_, Orient::Axis(a)) => face.axis() == a,
-            (Kind::Deployer | Kind::Ejector, _) => face.axis() == self.rotation_axis(),
+            (Kind::Deployer | Kind::Ejector | Kind::BeltPulley, _) => face.axis() == self.rotation_axis(),
             _ => false,
         }
     }
@@ -275,6 +281,10 @@ impl Part {
     fn has_halves(&self) -> bool {
         matches!(self.kind, Kind::Gearbox | Kind::Clutch | Kind::Gearshift)
     }
+
+    pub fn is_belt(&self) -> bool {
+        matches!(self.kind, Kind::Belt | Kind::BeltPulley)
+    }
 }
 
 /// What the solver needs to know about the part at a position.
@@ -285,6 +295,8 @@ pub struct Node {
     pub generated: f32,
     /// Whether redstone powers it (clutches and gearshifts care).
     pub powered: bool,
+    /// For a belt segment, where its belt starts: segments of one belt turn together.
+    pub belt: Option<Pos>,
 }
 
 /// The parts around the change being worked out.
@@ -388,6 +400,11 @@ pub fn speed_modifier(from: Pos, f: &Node, to: Pos, t: &Node, from_source: Optio
         return axis_modifier(f, direction, from_source);
     }
 
+    // `BeltBlockEntity.propagateRotationTo`: the segments of one belt all turn alike.
+    if f.part.is_belt() && t.part.is_belt() {
+        return if f.belt.is_some() && f.belt == t.belt { 1.0 } else { 0.0 };
+    }
+
     // Large gear <-> large gear, at right angles across an edge.
     if f.part.is_large_cog() && t.part.is_large_cog() {
         let (fa, ta) = (f.part.rotation_axis(), t.part.rotation_axis());
@@ -443,7 +460,7 @@ fn candidates(pos: Pos, node: &Node, out: &mut Vec<Pos>) {
     for d in Dir::ALL {
         out.push(pos.offset(d));
     }
-    if node.part.is_cog() {
+    if node.part.is_cog() || node.part.is_belt() {
         for dx in -1..=1 {
             for dy in -1..=1 {
                 for dz in -1..=1 {
@@ -605,13 +622,40 @@ mod tests {
     use super::*;
 
     fn axis(kind: Kind, a: Axis) -> Node {
-        Node { part: Part::new(kind, Orient::Axis(a)), generated: 0.0, powered: false }
+        Node { part: Part::new(kind, Orient::Axis(a)), generated: 0.0, powered: false, belt: None }
     }
     fn facing(kind: Kind, d: Dir, generated: f32) -> Node {
-        Node { part: Part::new(kind, Orient::Facing(d)), generated, powered: false }
+        Node { part: Part::new(kind, Orient::Facing(d)), generated, powered: false, belt: None }
     }
     fn motor(d: Dir, rpm: f32) -> Node {
         facing(Kind::CreativeMotor, d, convert_to_direction(rpm, d))
+    }
+
+    #[test]
+    fn a_belt_turns_as_one_part() {
+        let mut w = HashMap::new();
+        // A motor on the west end's shaft side (the shafts run along z, the belt east).
+        w.insert(Pos::new(0, 0, -1), motor(Dir::South, 32.0));
+        let start = Pos::new(0, 0, 0);
+        let seg = |kind: Kind, belt: Pos| Node { belt: Some(belt), ..facing(kind, Dir::East, 0.0) };
+        w.insert(start, seg(Kind::BeltPulley, start));
+        // Up a slope: segments meet across an edge.
+        w.insert(Pos::new(1, 1, 0), seg(Kind::Belt, start));
+        w.insert(Pos::new(2, 2, 0), seg(Kind::BeltPulley, start));
+        // A shaft on the far pulley turns too.
+        w.insert(Pos::new(2, 2, 1), axis(Kind::Shaft, Axis::Z));
+        // Another belt's segment beside this one does not join it.
+        let other = Pos::new(3, 2, 0);
+        w.insert(other, seg(Kind::Belt, other));
+        let s = solve(&w, start);
+        assert!(s.destroy.is_none());
+        assert_eq!(s.speed(Pos::new(1, 1, 0)), 32.0);
+        assert_eq!(s.speed(Pos::new(2, 2, 0)), 32.0);
+        assert_eq!(s.speed(Pos::new(2, 2, 1)), 32.0);
+        assert_eq!(s.speed(other), 0.0);
+        // A segment without a pulley has no shaft for a neighbour to take.
+        assert!(!Part::new(Kind::Belt, Orient::Facing(Dir::East)).has_shaft_towards(Dir::North));
+        assert!(Part::new(Kind::BeltPulley, Orient::Facing(Dir::East)).has_shaft_towards(Dir::North));
     }
 
     #[test]
@@ -693,7 +737,7 @@ mod tests {
         // A millstone on top of that is too much.
         w.insert(Pos::new(0, 0, -1), axis(Kind::Shaft, Axis::Z));
         w.insert(Pos::new(0, 0, -2), axis(Kind::Gearbox, Axis::X));
-        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false });
+        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None });
         let s = solve(&w, Pos::new(0, 0, 0));
         assert!(s.network(Pos::new(0, 0, 0)).unwrap().overstressed());
         assert_eq!(s.speed(Pos::new(0, 0, 1)), 0.0);

@@ -55,6 +55,13 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 - **Weighted ejector:** turned by a shaft, it throws what lands on it (items, or you) along
   Create's arc to a spot it is set to; use it with an empty hand to set how far ahead and
   how high. Items that land on a depot, chute or container go in.
+- **Mechanical belts:** use the belt item on a shaft, then on another shaft in line with it
+  (along the ground, up a 45° slope, or straight up, up to 20 blocks) to lay a belt. It turns
+  with its shafts and carries what is dropped on it, and whoever stands on it, to its far
+  end: into another belt, a depot, chute, basin, millstone or a funnel facing it, or off the
+  end. A press or a deployer facing down two blocks above a belt holds each item under it
+  and works on it; a fan's air over a belt processes what passes. Use an empty hand on a belt
+  to take items off; use a shaft on it to add a pulley there.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and
