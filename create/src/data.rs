@@ -1264,6 +1264,7 @@ pub static CRAFTING: &[Craft] = &[
     Craft::Shaped { name: "kinetics_whisk", pattern: &[" C ", "SCS", "SSS"], keys: &[("C", "create:andesite_alloy"), ("S", "create:iron_sheet")], result: "create:whisk", count: 1 },
     Craft::Shaped { name: "kinetics_wrench", pattern: &["GG", "GP", " S"], keys: &[("G", "create:golden_sheet"), ("P", "create:cogwheel"), ("S", "minecraft:stick")], result: "create:wrench", count: 1 },
     Craft::Shaped { name: "logistics_andesite_funnel", pattern: &["A", "K"], keys: &[("A", "create:andesite_alloy"), ("K", "minecraft:dried_kelp")], result: "create:andesite_funnel", count: 2 },
+    Craft::Shaped { name: "logistics_andesite_tunnel", pattern: &["AA", "KK"], keys: &[("A", "create:andesite_alloy"), ("K", "minecraft:dried_kelp")], result: "create:andesite_tunnel", count: 2 },
     Craft::Shaped { name: "logistics_brass_funnel", pattern: &["E", "A", "K"], keys: &[("A", "create:brass_ingot"), ("E", "create:electron_tube"), ("K", "minecraft:dried_kelp")], result: "create:brass_funnel", count: 2 },
     Craft::Shaped { name: "materials_andesite_alloy", pattern: &["BA", "AB"], keys: &[("A", "minecraft:andesite"), ("B", "minecraft:iron_nugget")], result: "create:andesite_alloy", count: 1 },
     Craft::Shaped { name: "materials_andesite_alloy_block", pattern: &["CCC", "CCC", "CCC"], keys: &[("C", "create:andesite_alloy")], result: "create:andesite_alloy_block", count: 1 },
