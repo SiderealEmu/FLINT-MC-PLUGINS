@@ -37,6 +37,9 @@ SUPPORTED = {
     "brass_block", "cinder_flour", "powdered_obsidian", "asurine", "crimsite", "limestone", "ochrum",
     "scorchia", "scoria", "veridium", "mechanical_mixer", "basin", "blaze_burner", "empty_blaze_burner",
     "blaze_cake_base", "blaze_cake", "whisk",
+    # The deployer and depot.
+    "deployer", "depot", "brass_hand", "electron_tube", "rose_quartz", "polished_rose_quartz",
+    "sand_paper", "red_sand_paper",
 }
 
 # Items Create names that the port gives another id.
@@ -115,8 +118,8 @@ COMMON = {
 
 
 class Tags:
-    def __init__(self, root):
-        self.root = os.path.join(root, "data", "minecraft", "tags", "item")
+    def __init__(self, root, kind="item"):
+        self.root = os.path.join(root, "data", "minecraft", "tags", kind)
         self.cache = {}
 
     def items(self, tag):
@@ -414,6 +417,37 @@ def item_application(create, skipped, tags):
     return out
 
 
+def deploying(create, skipped, tags):
+    """Deploying recipes, and item application recipes, which deployers also do: name,
+    the items it works on, the items held, results, and whether the held item is kept."""
+    out = []
+    for kind in ["deploying", "item_application"]:
+        folder = os.path.join(create, "src/generated/resources/data/create/recipe", kind)
+        for name in sorted(os.listdir(folder)):
+            path = os.path.join(folder, name)
+            if os.path.isdir(path) or not name.endswith(".json"):
+                continue
+            with open(path) as f:
+                r = json.load(f)
+            if needs_mods(r):
+                skipped.append(f"{kind}/{name}")
+                continue
+            target = expand(r["ingredients"][0], tags)
+            held = expand(r["ingredients"][1], tags)
+            results = []
+            for res in r["results"]:
+                item = RENAMED.get(res["id"], res["id"])
+                if not known(item):
+                    results = None
+                    break
+                results.append((item, res.get("count", 1), res.get("chance", 1.0)))
+            if not target or not held or not results:
+                skipped.append(f"{kind}/{name}")
+                continue
+            out.append((name[:-5], target, held, results, bool(r.get("keep_held_item", False))))
+    return out
+
+
 def cooking(vanilla, kind, tags):
     folder = os.path.join(vanilla, "data", "minecraft", "recipe")
     out = {}
@@ -456,7 +490,7 @@ def main():
         "",
     ]
 
-    for kind, const in [("milling", "MILLING"), ("crushing", "CRUSHING"), ("pressing", "PRESSING"), ("splashing", "SPLASHING"), ("haunting", "HAUNTING"), ("cutting", "CUTTING")]:
+    for kind, const in [("milling", "MILLING"), ("crushing", "CRUSHING"), ("pressing", "PRESSING"), ("splashing", "SPLASHING"), ("haunting", "HAUNTING"), ("cutting", "CUTTING"), ("sandpaper_polishing", "POLISHING")]:
         rows = processing(create, kind, tags, skipped)
         lines.append(f"pub static {const}: &[Proc] = &[")
         for name, inputs, time, results in rows:
@@ -525,6 +559,26 @@ def main():
             ings = ", ".join(rust_str(i) for i in a)
             lines.append(f"    Craft::Shapeless {{ name: {rust_str(name)}, ingredients: &[{ings}], result: {rust_str(item)}, count: {count} }},")
     lines.append("];")
+    lines.append("")
+
+    lines.append("/// Deployer recipes (deploying and item application): name, items it works on, items")
+    lines.append("/// held, results, and whether the held item is kept.")
+    lines.append("pub static DEPLOYING: &[(&str, &[&str], &[&str], &[Out], bool)] = &[")
+    for name, on, held, results, keep in deploying(create, skipped, tags):
+        t = ", ".join(rust_str(i) for i in on)
+        h = ", ".join(rust_str(i) for i in held)
+        outs = ", ".join(f"Out {{ item: {rust_str(i)}, count: {c}, chance: {float(ch)!r} }}" for i, c, ch in results)
+        lines.append(f"    ({rust_str(name)}, &[{t}], &[{h}], &[{outs}], {'true' if keep else 'false'}),")
+    lines.append("];")
+    lines.append("")
+
+    btags = Tags(vanilla, "block")
+    lines.append("/// Vanilla block tags a deployer's punch needs to mine like a player: which tool")
+    lines.append("/// digs a block fast, and which tier it needs. Sorted, for binary search.")
+    for tag, const in [("mineable/pickaxe", "MINEABLE_PICKAXE"), ("mineable/axe", "MINEABLE_AXE"), ("mineable/shovel", "MINEABLE_SHOVEL"), ("mineable/hoe", "MINEABLE_HOE"),
+                       ("needs_stone_tool", "NEEDS_STONE"), ("needs_iron_tool", "NEEDS_IRON"), ("needs_diamond_tool", "NEEDS_DIAMOND")]:
+        items = sorted(btags.items("minecraft:" + tag))
+        lines.append(f"pub static {const}: &[&str] = &[{', '.join(rust_str(i) for i in items)}];")
     lines.append("")
 
     lines.append("/// Item application (using an item on a block in the world): the blocks it works")

@@ -177,6 +177,7 @@ pub enum Kind {
     Stressometer,
     CrushingWheel,
     Mixer,
+    Deployer,
 }
 
 /// How a part sits in the world.
@@ -205,6 +206,12 @@ impl Part {
     pub fn rotation_axis(&self) -> Axis {
         match self.orient {
             Orient::Axis(a) => a,
+            // The deployer's shaft runs across it (`DirectionalAxisKineticBlock`): this port
+            // keeps it level, through its sides.
+            Orient::Facing(d) if self.kind == Kind::Deployer => match d.axis() {
+                Axis::X => Axis::Z,
+                _ => Axis::X,
+            },
             Orient::Facing(d) => d.axis(),
             Orient::Fixed => Axis::Y,
         }
@@ -222,6 +229,7 @@ impl Part {
             // Cranks, drills, saws and fans take their shaft from behind.
             (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan, Orient::Facing(f)) => face == f.opposite(),
             (_, Orient::Axis(a)) => face.axis() == a,
+            (Kind::Deployer, _) => face.axis() == self.rotation_axis(),
             _ => false,
         }
     }
@@ -244,7 +252,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer => 4.0,
+            Kind::Mixer | Kind::Deployer => 4.0,
             Kind::Fan => 2.0,
             _ => 0.0,
         }

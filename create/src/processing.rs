@@ -225,6 +225,13 @@ fn delete(k: &Key) {
     );
 }
 
+pub(crate) fn save_thing(k: &Key, kind: &str, data: String) {
+    save(k, kind, data);
+}
+pub(crate) fn delete_thing(k: &Key) {
+    delete(k);
+}
+
 pub fn save_basin(k: &Key, b: &Basin) {
     save(k, "basin", b.encode());
 }
@@ -242,6 +249,12 @@ pub fn load(c: &mut Create) -> Result<(), String> {
         match r[4].as_str() {
             Some("basin") => {
                 c.basins.insert(k, Basin::decode(data));
+            }
+            Some("deployer") => {
+                c.deployers.insert(k, crate::deployer::load_deployer(data));
+            }
+            Some("depot") => {
+                c.depots.insert(k, crate::deployer::load_depot(data));
             }
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
