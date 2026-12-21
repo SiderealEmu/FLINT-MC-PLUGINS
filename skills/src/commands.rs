@@ -7,6 +7,8 @@ use crate::store::{self, Profile};
 use crate::ui::Toggle;
 use flint_plugin::prelude::*;
 
+const REPAIRING: &str = "repairing";
+
 /// Lines on a page of the leaderboard.
 const PAGE: u32 = 10;
 
@@ -82,8 +84,15 @@ pub fn register() -> Result<(), String> {
         }
     }
     for s in Skill::ALL {
-        if let Err(e) = Command::new(&s.key()).description(&format!("Your {} level and perks", s.name())).usage(&format!("/{} [player]", s.key())).register() {
-            flint_plugin::warn!("no /{}: {e}", s.key());
+        let key = s.key();
+        // Essentials has a /repair of its own, which then wins.
+        let name = if s == Skill::Repair { REPAIRING } else { &key };
+        let mut cmd = Command::new(name).description(&format!("Your {} level and perks", s.name())).usage(&format!("/{name} [player]"));
+        if s == Skill::Repair {
+            cmd = cmd.alias(&key);
+        }
+        if let Err(e) = cmd.register() {
+            flint_plugin::warn!("no /{name}: {e}");
         }
     }
     Ok(())
@@ -162,7 +171,7 @@ impl Skills {
         let me = sender.player().cloned();
         // An alias comes as it was typed.
         let name = COMMANDS.iter().find(|c| c.name == command || c.aliases.contains(&command)).map_or(command, |c| c.name);
-        if let Some(s) = Skill::ALL.into_iter().find(|s| s.key() == name) {
+        if let Some(s) = Skill::ALL.into_iter().find(|s| s.key() == name || *s == Skill::Repair && name == REPAIRING) {
             return self.skill_command(me.as_ref(), s, args.first());
         }
         let first = args.first().map(String::as_str);

@@ -617,7 +617,7 @@ def forge(p):
     p.op.use_on(x, y, z)
     p.op.pump(0.5)
     r = p.run(f"data get entity {p.name} Inventory")
-    got = p.xp("repair")
+    got = p.xp("repairing")
     p.expect(got[1] > 0 and "200" not in "".join(re.findall(r"damage\"?: (\d+)", "".join(r))), f"the iron block repairs a pickaxe ({got}, {r})")
     n = p.lying("iron_ingot")
     p.expect(n == 4, f"for one ingot ({n} of 5 left)")

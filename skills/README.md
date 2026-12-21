@@ -50,7 +50,7 @@ The names in brackets are those mcMMO players know.
 | Command | What it does |
 |---|---|
 | `/skills` (`/mcstats`, `/mcmmo`) | the menu; `stats`, `help`, `reload`, or a skill's name |
-| `/<skill> [player]` | one skill |
+| `/<skill> [player]` | one skill (`/repairing` for Repair, as `/repair` belongs to Essentials where both run) |
 | `/skilltop [skill] [page]` (`/mctop`), `/skillrank` (`/mcrank`), `/inspect` | leaderboards and other players |
 | `/skillcooldowns` (`/mccooldown`) | when abilities are ready |
 | `/skillability` (`/mcability`), `/xpbar`, `/skillboard`, `/skillnotify` | turn abilities, experience bars, the sidebar and messages on or off |
