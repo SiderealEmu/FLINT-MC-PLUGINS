@@ -1,0 +1,15 @@
+[package]
+name = "skywright"
+version = "0.1.0"
+edition = "2024"
+description = "Skywright: build a ship out of blocks, fill its envelope with hot air and fly it"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Riding and held keys are in plugin API 0.17, which FLINT-MC#14 adds. Once that is merged this
+# becomes `{ workspace = true }` like the other plugins'.
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "ce9a4191a9f92e33b86ffa226b090cd92cd92513" }

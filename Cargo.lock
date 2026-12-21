@@ -18,7 +18,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 name = "create"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.16.0",
 ]
 
 [[package]]
@@ -32,7 +32,7 @@ name = "essentials"
 version = "0.1.0"
 dependencies = [
  "fastrand",
- "flint-plugin",
+ "flint-plugin 0.16.0",
  "serde",
  "serde_json",
  "toml",
@@ -48,6 +48,14 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 name = "flint-plugin"
 version = "0.16.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC#5db2a1f457e87381779158c044eef9de49be28fb"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.17.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=ce9a4191a9f92e33b86ffa226b090cd92cd92513#ce9a4191a9f92e33b86ffa226b090cd92cd92513"
 dependencies = [
  "wit-bindgen",
 ]
@@ -216,8 +224,15 @@ dependencies = [
 name = "skills"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.16.0",
  "toml",
+]
+
+[[package]]
+name = "skywright"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.17.0",
 ]
 
 [[package]]
@@ -314,7 +329,7 @@ dependencies = [
 name = "waystones"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.16.0",
 ]
 
 [[package]]

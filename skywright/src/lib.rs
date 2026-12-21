@@ -1,0 +1,15 @@
+//! Skywright: ships made of blocks that fly, for Flint.
+//!
+//! `blocks`, `hull` and `flight` are plain Rust with no Flint calls and are tested with
+//! `cargo test`; the rest talks to the server.
+
+pub mod blocks;
+pub mod flight;
+pub mod hull;
+
+pub mod content;
+pub mod plugin;
+pub mod store;
+pub mod world;
+
+flint_plugin::export!(plugin::Skywright);
