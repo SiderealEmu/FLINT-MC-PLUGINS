@@ -41,7 +41,7 @@ world, at the nearest place it fits. Chests keep their contents throughout.
 
 Ships in the air survive a restart, and so do their crews' seats. If the server crashes
 right after a ship cast off or docked, before the world was saved, she is put back where she
-was: never lost, and never there twice.
+was, or back in the air if the world no longer holds her.
 
 ## Parts
 
