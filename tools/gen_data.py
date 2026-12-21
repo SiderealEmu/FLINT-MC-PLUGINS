@@ -41,7 +41,7 @@ SUPPORTED = {
     "deployer", "depot", "brass_hand", "electron_tube", "rose_quartz", "polished_rose_quartz",
     "sand_paper", "red_sand_paper",
     # Logistics.
-    "chute", "andesite_funnel", "brass_funnel", "weighted_ejector",
+    "chute", "andesite_funnel", "brass_funnel", "weighted_ejector", "belt_connector",
 }
 
 # Items Create names that the port gives another id.

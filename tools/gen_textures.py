@@ -561,6 +561,29 @@ def main():
         noise(paper, pal, (3, 2, 13, 14))
         rect(paper, 3, 2, 13, 3, (240, 240, 236))
         save(name, paper)
+    # Mechanical belt: dark rubber with treads across it, and a pulley's hub on its sides.
+    RUBBER = [(46, 46, 50), (54, 54, 58), (40, 40, 44)]
+    belt_top = new(RUBBER)
+    for y in range(1, 16, 4):
+        rect(belt_top, 1, y, 15, y + 1, (70, 70, 76))
+    rect(belt_top, 0, 0, 1, 16, (30, 30, 32))
+    rect(belt_top, 15, 0, 16, 16, (30, 30, 32))
+    save("belt_top", belt_top)
+    belt_side = new(ANDESITE)
+    rect(belt_side, 0, 3, 16, 13, RUBBER[1])
+    rect(belt_side, 0, 3, 16, 4, (30, 30, 32))
+    rect(belt_side, 0, 12, 16, 13, (30, 30, 32))
+    save("belt_side", belt_side)
+    pulley = new(ANDESITE)
+    rect(pulley, 0, 3, 16, 13, RUBBER[1])
+    disc(pulley, 8, 8, 4, SHAFT, SHAFT_LIGHT)
+    disc(pulley, 8, 8, 1, HOLE)
+    save("belt_pulley_side", pulley)
+    connector = new()
+    disc(connector, 8, 8, 6, RUBBER[1], (30, 30, 32))
+    disc(connector, 8, 8, 3, (30, 30, 32))
+    disc(connector, 8, 8, 2, (0, 0, 0, 0))
+    save("belt_connector", connector)
 
 
 if __name__ == "__main__":

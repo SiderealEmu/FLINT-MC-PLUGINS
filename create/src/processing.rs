@@ -262,6 +262,11 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("chute") => {
                 c.chutes.insert(k, crate::chute::load_chute(data));
             }
+            Some("belt") => {
+                if let Some(b) = crate::belt::load_belt(data) {
+                    crate::belt::insert(c, k, b);
+                }
+            }
             Some("depot") => {
                 c.depots.insert(k, crate::deployer::load_depot(data));
             }

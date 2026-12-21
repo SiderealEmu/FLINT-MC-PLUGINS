@@ -51,6 +51,11 @@ pub struct Create {
     pub ejectors: HashMap<Key, crate::ejector::Ejector>,
     pub flights: Vec<crate::ejector::Flight>,
     ejector_forms: HashMap<u32, Key>,
+    /// Belts by their first segment, each segment's belt, and the shaft a player picked
+    /// first with the belt item.
+    pub belts: HashMap<Key, crate::belt::Belt>,
+    pub belt_of: HashMap<Key, Key>,
+    pub belt_first: HashMap<i32, Key>,
 }
 
 impl Create {
@@ -105,6 +110,9 @@ impl Create {
         if e.part.kind == Kind::Ejector {
             crate::ejector::removed(self, &k);
         }
+        if e.part.is_belt() {
+            crate::belt::removed(self, k, e.part.kind == Kind::BeltPulley);
+        }
         machines::drop_contents(k, &e);
         self.forget(k);
     }
@@ -153,7 +161,7 @@ impl Create {
             }
             let dim = k.0;
             let sol = {
-                let view = View { parts: &self.parts, dim };
+                let view = View { parts: &self.parts, belt_of: &self.belt_of, dim };
                 kinetics::solve(&view, k.1)
             };
             if let Some(p) = sol.destroy {
@@ -292,6 +300,9 @@ impl Create {
                 }
                 if cap > 0.0 {
                     s += &format!(" §7| network {}", stress_word(used, cap));
+                }
+                if e.part.is_belt() {
+                    s += &crate::belt::describe(self, k);
                 }
                 if e.part.kind == Kind::Deployer {
                     s += &crate::deployer::describe_deployer(&self.deployers.get(k).cloned().unwrap_or_default());
@@ -456,12 +467,18 @@ impl Create {
 /// The parts of one dimension, as the solver sees them.
 struct View<'a> {
     parts: &'a HashMap<Key, Entry>,
+    belt_of: &'a HashMap<Key, Key>,
     dim: u8,
 }
 
 impl kinetics::World for View<'_> {
     fn node(&self, pos: Pos) -> Option<Node> {
-        self.parts.get(&(self.dim, pos)).map(|e| Node { part: e.part, generated: Create::generated(e), powered: e.st.powered })
+        self.parts.get(&(self.dim, pos)).map(|e| Node {
+            part: e.part,
+            generated: Create::generated(e),
+            powered: e.st.powered,
+            belt: self.belt_of.get(&(self.dim, pos)).map(|k| k.1),
+        })
     }
 }
 
@@ -651,10 +668,28 @@ impl Plugin for Create {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
             }
+            let kind = self.parts[&k].part.kind;
+            if held == crate::belt::CONNECTOR && kind == Kind::Shaft {
+                crate::belt::use_connector(self, &player, k);
+                return Outcome::Cancel;
+            }
+            if matches!(kind, Kind::Belt | Kind::BeltPulley) {
+                // A wrench does not turn a belt; sneaking with one takes it apart.
+                if held == WRENCH {
+                    if player.sneaking {
+                        server::break_block(pos, true);
+                        self.remove_part(k);
+                    }
+                    return Outcome::Cancel;
+                }
+                if crate::belt::interact(self, &player, k, item.as_ref()) {
+                    return Outcome::Cancel;
+                }
+                return Outcome::Allow;
+            }
             if held == WRENCH {
                 return self.wrench(&player, k);
             }
-            let kind = self.parts[&k].part.kind;
             match kind {
                 Kind::HandCrank => {
                     self.turn_crank(&player, k);
@@ -826,6 +861,7 @@ impl Plugin for Create {
                     ("create:chute", 8),
                     ("create:andesite_funnel", 4),
                     ("create:weighted_ejector", 2),
+                    ("create:belt_connector", 8),
                     ("create:brass_funnel", 4),
                 ];
                 for (item, n) in kit {
