@@ -109,7 +109,7 @@ pub fn set_filter(c: &mut Create, player: &Player, k: Key, item: Option<&str>) -
     true
 }
 
-fn passes(f: &Funnel, id: &str) -> bool {
+pub fn passes(f: &Funnel, id: &str) -> bool {
     f.filter.as_deref().map_or(true, |x| x == id)
 }
 

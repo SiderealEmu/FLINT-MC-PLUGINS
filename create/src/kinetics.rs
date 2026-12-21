@@ -183,6 +183,8 @@ pub enum Kind {
     /// laid over).
     Belt,
     BeltPulley,
+    /// The mechanical arm: a small cog on its base (`ArmBlock implements ICogWheel`).
+    Arm,
 }
 
 /// How a part sits in the world.
@@ -244,7 +246,7 @@ impl Part {
     /// `ICogWheel.isSmallCog`. The millstone and the mixer are small cogs too: cogwheels
     /// beside them drive them (`MillstoneBlock`, `MechanicalMixerBlock implements ICogWheel`).
     pub fn is_small_cog(&self) -> bool {
-        matches!(self.kind, Kind::Cogwheel | Kind::Millstone | Kind::Mixer)
+        matches!(self.kind, Kind::Cogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm)
     }
     /// `ICogWheel.isLargeCog`.
     pub fn is_large_cog(&self) -> bool {
@@ -260,7 +262,7 @@ impl Part {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
             Kind::Mixer | Kind::Deployer => 4.0,
-            Kind::Fan | Kind::Ejector => 2.0,
+            Kind::Fan | Kind::Ejector | Kind::Arm => 2.0,
             _ => 0.0,
         }
     }

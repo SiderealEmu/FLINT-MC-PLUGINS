@@ -14,6 +14,7 @@ pub fn has_inventory(c: &Create, k: &Key) -> bool {
         || c.depots.contains_key(k)
         || c.chutes.contains_key(k)
         || crate::belt::is_belt(c, k)
+        || crate::vault::is_vault(c, k)
         || c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Millstone)
         || server::container(state::block_pos(k)).is_some()
 }
@@ -60,6 +61,9 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
     }
     if crate::belt::is_belt(c, k) {
         return crate::belt::insert_at(c, k, None, id, count, simulate);
+    }
+    if crate::vault::is_vault(c, k) {
+        return crate::vault::vault_insert(c, k, id, count, simulate);
     }
     if let Some(e) = c.parts.get_mut(k).filter(|e| e.part.kind == Kind::Millstone) {
         if crate::recipes::milling(id).is_none() {
@@ -126,6 +130,9 @@ pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool,
     }
     if crate::belt::is_belt(c, k) {
         return crate::belt::extract_at(c, k, max, accept, simulate).map(|(id, count)| Stack { id, count });
+    }
+    if crate::vault::is_vault(c, k) {
+        return crate::vault::vault_extract(c, k, max, accept, simulate);
     }
     if let Some(e) = c.parts.get_mut(k).filter(|e| e.part.kind == Kind::Millstone) {
         let i = e.st.outputs.iter().position(|s| accept(&s.id))?;

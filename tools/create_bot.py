@@ -234,8 +234,12 @@ def main():
     op.run(f"setblock 54 {g} {z} chest")
     op.run(f"setblock 54 {fy} {z} create:basin", 0.6)
     op.run(f"summon item 54.5 {fy + 0.4} {z}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:9}}}}", 0.3)
-    op.pump(12.0)
-    r = op.run(f"data get block 54 {g} {z} Items", 0.5)
+    r = []
+    for _ in range(10):
+        op.pump(2.5)
+        r = op.run(f"data get block 54 {g} {z} Items", 0.5)
+        if "minecraft:iron_ingot" in "".join(r):
+            break
     expect("minecraft:iron_ingot" in "".join(r), f"the press packs nuggets into an ingot ({r})")
 
     import struct
@@ -408,6 +412,50 @@ def main():
         if "create:polished_rose_quartz" in t:
             break
     expect("create:polished_rose_quartz" in t, f"the deployer polishes the rose quartz on the belt ({t} / {info(op, 11, fy + 2, z)})")
+
+    # 25. Two item vault blocks in a row join into one vault, which a chute fills.
+    z = 2
+    op.run(f"setblock 24 {fy} {z} create:item_vault[facing=east]")
+    op.run(f"setblock 25 {fy} {z} create:item_vault[facing=east]", 0.5)
+    op.run(f"setblock 24 {fy + 1} {z} create:chute")
+    op.run(f'setblock 24 {fy + 2} {z} chest{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:30}}]}}', 0.5)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 25, fy, z)
+        if "iron_ingot x30" in t:
+            break
+    expect("1x1x2" in t and "iron_ingot x30" in t, f"the vault joins up and takes what the chute brings ({t})")
+
+    # 26. A mechanical arm, told with its item to take from one depot and put on another,
+    # carries an ingot across once a cogwheel beside it turns.
+    z = 6
+    op.run(f"setblock 22 {fy} {z} create:depot")
+    op.run(f"setblock 18 {fy} {z + 2} create:depot")
+    op.run(f"setblock 20 {fy} {z} stone")
+    near(20, fy, z + 3)
+    give_held("create:mechanical_arm", 2)
+    op.use_on(22, fy, z, 1)
+    op.pump(0.6)
+    # The first click on a block takes from it; a second click on the other depot puts there.
+    op.use_on(18, fy, z + 2, 1)
+    op.pump(0.6)
+    op.use_on(18, fy, z + 2, 1)
+    op.pump(0.6)
+    op.use_on(20, fy, z, 1)
+    op.pump(1.0)
+    t = info(op, 20, fy + 1, z)
+    expect("1 in, 1 out" in t, f"the arm item picks points and places the arm ({t})")
+    op.run(f"setblock 19 {fy} {z} create:creative_motor[facing=up]")
+    op.run(f"setblock 19 {fy + 1} {z} create:cogwheel[axis=y]", 0.6)
+    op.run(f"summon item 22.5 {fy + 1.0} {z}.5 {{Item:{{id:\"minecraft:iron_ingot\",count:3}}}}", 0.3)
+    t = ""
+    for _ in range(10):
+        op.pump(1.5)
+        t = info(op, 18, fy, z + 2)
+        if "iron_ingot" in t:
+            break
+    expect("iron_ingot" in t, f"the arm carries the ingots from one depot to the other ({t} / {info(op, 20, fy + 1, z)})")
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
