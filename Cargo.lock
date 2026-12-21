@@ -60,8 +60,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.17.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=ce9a4191a9f92e33b86ffa226b090cd92cd92513#ce9a4191a9f92e33b86ffa226b090cd92cd92513"
+version = "0.18.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=56ba1d7fe13d60553040fb463229fe4268676c79#56ba1d7fe13d60553040fb463229fe4268676c79"
 dependencies = [
  "wit-bindgen",
 ]
@@ -266,7 +266,7 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.17.0",
+ "flint-plugin 0.18.0",
 ]
 
 [[package]]
