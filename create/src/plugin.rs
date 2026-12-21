@@ -70,7 +70,11 @@ impl Create {
         self.speed.get(k).copied().unwrap_or(0.0)
     }
 
-    pub fn add_part(&mut self, k: Key, part: Part, st: State) {
+    pub fn add_part(&mut self, k: Key, part: Part, mut st: State) {
+        if matches!(part.kind, Kind::Clutch | Kind::Gearshift) {
+            // Later changes come as `on_redstone`.
+            st.powered = world::powered(&k);
+        }
         state::save(&k, part, &st);
         self.parts.insert(k, Entry { part, st });
         self.dirty.insert(k);
@@ -179,15 +183,6 @@ impl Create {
                         let flow = world::water_wheel_flow(k, e.part.rotation_axis());
                         if flow != e.st.flow {
                             e.st.flow = flow;
-                            self.dirty.insert(*k);
-                        }
-                    }
-                }
-                Kind::Clutch | Kind::Gearshift if (tick + hash(k)) % 4 == 0 => {
-                    if world::loaded(k) {
-                        let powered = world::powered(k);
-                        if powered != e.st.powered {
-                            e.st.powered = powered;
                             self.dirty.insert(*k);
                         }
                     }
@@ -506,6 +501,20 @@ impl Plugin for Create {
             }
         }
         let _ = old;
+        Outcome::Allow
+    }
+
+    /// A clutch or gearshift hears its redstone (`neighborChanged` in Create).
+    fn on_redstone(&mut self, pos: BlockPos, _block: String, power: u8, _was: u8) -> Outcome {
+        let k = state::key(&pos);
+        if let Some(e) = self.parts.get_mut(&k) {
+            let powered = power > 0;
+            if matches!(e.part.kind, Kind::Clutch | Kind::Gearshift) && e.st.powered != powered {
+                e.st.powered = powered;
+                state::save(&k, e.part, &e.st);
+                self.dirty.insert(k);
+            }
+        }
         Outcome::Allow
     }
 

@@ -74,10 +74,10 @@ def main():
 
     # 1. A creative motor (16 RPM) turns a line of shafts; a speedometer reads it.
     z = 0
-    op.run(f"setblock 0 {fy} {z} create:creative_motor_east")
+    op.run(f"setblock 0 {fy} {z} create:creative_motor[facing=east]")
     for x in range(1, 4):
-        op.run(f"setblock {x} {fy} {z} create:shaft_x")
-    op.run(f"setblock 4 {fy} {z} create:speedometer_x", 0.6)
+        op.run(f"setblock {x} {fy} {z} create:shaft[axis=x]")
+    op.run(f"setblock 4 {fy} {z} create:speedometer[axis=x]", 0.6)
     t = info(op, 3, fy, z)
     expect("16 RPM" in t, f"a motor turns a line of shafts at 16 RPM ({t})")
     t = info(op, 4, fy, z)
@@ -85,7 +85,7 @@ def main():
 
     # 2. Cogwheels: a large cog next to a small one on the same axis gears down.
     z = 4
-    op.run(f"setblock 0 {fy} {z} create:creative_motor")
+    op.run(f"setblock 0 {fy} {z} create:creative_motor[facing=up]")
     op.run(f"setblock 0 {fy + 1} {z} create:cogwheel")
     op.run(f"setblock 1 {fy + 1} {z} create:cogwheel")
     op.run(f"setblock 2 {fy + 1} {z + 1} create:large_cogwheel", 0.6)
@@ -94,26 +94,33 @@ def main():
 
     # 3. A clutch powered by a block of redstone stops what is behind it.
     z = 8
-    op.run(f"setblock 0 {fy} {z} create:creative_motor_east")
-    op.run(f"setblock 1 {fy} {z} create:clutch_x")
-    op.run(f"setblock 2 {fy} {z} create:shaft_x", 0.6)
+    op.run(f"setblock 0 {fy} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 1 {fy} {z} create:clutch[axis=x]")
+    op.run(f"setblock 2 {fy} {z} create:shaft[axis=x]", 0.6)
     expect("16 RPM" in info(op, 2, fy, z), "an unpowered clutch passes rotation on")
     op.run(f"setblock 1 {fy + 1} {z} redstone_block", 1.0)
     t = info(op, 2, fy, z)
     expect("0 RPM" in t, f"a powered clutch stops it ({t})")
+    op.run(f"setblock 1 {fy + 1} {z} air", 1.0)
+    expect("16 RPM" in info(op, 2, fy, z), "it turns again once the power goes")
+    # Power through a solid block: a redstone torch under stone beside the clutch.
+    op.run(f"setblock 1 {fy} {z - 1} stone")
+    op.run(f"setblock 1 {g} {z - 1} redstone_torch", 1.0)
+    t = info(op, 2, fy, z)
+    expect("0 RPM" in t, f"a torch powering the stone beside it stops it too ({t})")
 
     # 4. Two motors turning one shaft opposite ways: a part breaks.
     z = 11
-    op.run(f"setblock 0 {fy} {z} create:creative_motor_east")
-    op.run(f"setblock 1 {fy} {z} create:shaft_x")
-    op.run(f"setblock 2 {fy} {z} create:creative_motor_west", 1.0)
+    op.run(f"setblock 0 {fy} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 1 {fy} {z} create:shaft[axis=x]")
+    op.run(f"setblock 2 {fy} {z} create:creative_motor[facing=west]", 1.0)
     broken = [passed(op, f"if block {x} {fy} {z} air") for x in range(3)]
     expect(any(broken), f"fighting sources break a part ({broken})")
 
     # 5. A water wheel in flowing water makes 8 RPM.
     z = 14
-    op.run(f"setblock 10 {fy + 1} {z} create:water_wheel_z")
-    op.run(f"setblock 10 {fy + 1} {z + 1} create:shaft_z")
+    op.run(f"setblock 10 {fy + 1} {z} create:water_wheel[axis=z]")
+    op.run(f"setblock 10 {fy + 1} {z + 1} create:shaft[axis=z]")
     op.run(f"setblock 9 {fy + 2} {z} water", 3.0)
     t = info(op, 10, fy + 1, z + 1)
     expect("8 RPM" in t, f"flowing water turns a water wheel at 8 RPM ({t})")
@@ -121,7 +128,7 @@ def main():
     # 6. The millstone grinds wheat into flour (fed by a cogwheel beside it), and pushes
     # it into a chest below.
     z = 18
-    op.run(f"setblock 20 {fy} {z} create:creative_motor")
+    op.run(f"setblock 20 {fy} {z} create:creative_motor[facing=up]")
     op.run(f"setblock 20 {fy + 1} {z} create:cogwheel")
     op.run(f"setblock 21 {fy + 1} {z} create:millstone")
     op.run(f"setblock 21 {fy} {z} chest", 0.6)
@@ -134,9 +141,9 @@ def main():
 
     # 7. The press flattens an iron ingot lying under it into an iron sheet.
     z = 22
-    op.run(f"setblock 18 {fy + 1} {z} create:creative_motor_east")
-    op.run(f"setblock 19 {fy + 1} {z} create:shaft_x")
-    op.run(f"setblock 20 {fy + 1} {z} create:mechanical_press", 0.6)
+    op.run(f"setblock 18 {fy + 1} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 19 {fy + 1} {z} create:shaft[axis=x]")
+    op.run(f"setblock 20 {fy + 1} {z} create:mechanical_press[facing=east]", 0.6)
     op.run(f"summon item 20.5 {fy + 0.1} {z}.5 {{Item:{{id:\"minecraft:iron_ingot\",count:1}}}}", 0.3)
     op.pump(16.0)
     expect(passed(op, f"if entity @e[{item_with('create:iron_sheet')}]"), "the press makes an iron sheet")
@@ -146,8 +153,8 @@ def main():
         (26, "fire", "netherrack", "minecraft:beef", "minecraft:cooked_beef"),
         (30, "water", "stone", "minecraft:magma_block", "minecraft:obsidian"),
     ]:
-        op.run(f"setblock 30 {fy} {z} create:creative_motor_east")
-        op.run(f"setblock 31 {fy} {z} create:encased_fan_east")
+        op.run(f"setblock 30 {fy} {z} create:creative_motor[facing=east]")
+        op.run(f"setblock 31 {fy} {z} create:encased_fan[facing=east]")
         op.run(f"setblock 32 {g} {z} {below}")
         op.run(f"setblock 32 {fy} {z} {catalyst}")
         op.run(f"fill 36 {fy} {z - 1} 36 {fy + 2} {z + 1} stone")
@@ -160,16 +167,16 @@ def main():
 
     # 9. The drill digs the stone in front of it.
     z = 34
-    op.run(f"setblock 40 {fy} {z} create:creative_motor_east")
-    op.run(f"setblock 41 {fy} {z} create:mechanical_drill_east")
+    op.run(f"setblock 40 {fy} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 41 {fy} {z} create:mechanical_drill[facing=east]")
     op.run(f"setblock 42 {fy} {z} stone", 5.0)
     expect(passed(op, f"if block 42 {fy} {z} air"), "the drill breaks the stone")
     expect(passed(op, f"if entity @e[{item_with(vanilla='minecraft:cobblestone')}]"), "and it drops cobblestone")
 
     # 10. The saw fells a whole tree.
     z = 38
-    op.run(f"setblock 40 {fy} {z} create:creative_motor_east")
-    op.run(f"setblock 41 {fy} {z} create:mechanical_saw_east")
+    op.run(f"setblock 40 {fy} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 41 {fy} {z} create:mechanical_saw[facing=east]")
     op.run(f"fill 42 {fy} {z} 42 {fy + 4} {z} oak_log")
     op.run(f"fill 41 {fy + 4} {z - 1} 43 {fy + 5} {z + 1} oak_leaves keep", 8.0)
     gone = all(passed(op, f"if block 42 {y} {z} air", 0.3) for y in range(fy, fy + 5))
@@ -178,7 +185,7 @@ def main():
     # 11. Overstress: a water wheel (256 SU) cannot drive five presses (5 x 64 SU).
     z = 14
     for i in range(5):
-        op.run(f"setblock 10 {fy + 1} {z + 2 + i} create:mechanical_press_z")
+        op.run(f"setblock 10 {fy + 1} {z + 2 + i} create:mechanical_press[facing=south]")
     op.pump(2.0)
     t = info(op, 10, fy + 1, z + 1)
     expect("overstressed" in t, f"too many presses overstress the wheel ({t})")

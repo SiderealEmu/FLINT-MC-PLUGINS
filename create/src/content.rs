@@ -1,9 +1,9 @@
-//! What the port adds to the game: items, blocks (one per orientation, see `blocks`) and
+//! What the port adds to the game: items, blocks (that turn, see `blocks`) and
 //! recipes. Flint builds the resource packs for both editions from this.
 
 use crate::blocks::{self, DEFS, Style};
 use crate::data;
-use crate::kinetics::{Axis, Dir, Kind, Orient, Part};
+use crate::kinetics::Kind;
 use crate::recipes::Craft;
 use flint_plugin::prelude::*;
 
@@ -13,11 +13,12 @@ macro_rules! tex {
     };
 }
 
-/// The pictures of a block: its sides, top and bottom.
+/// The pictures of a block: its sides, top and bottom, and a front for one that faces.
 struct Faces {
     side: &'static [u8],
     top: &'static [u8],
     bottom: &'static [u8],
+    front: Option<&'static [u8]>,
 }
 
 /// Textures of a part that turns about an axis: its end (the hub) and its sides with the
@@ -65,41 +66,23 @@ fn facing_tex(kind: Kind) -> FacingTex {
     }
 }
 
-/// The faces of a part in an orientation. Flint blocks show one picture on all four
-/// sides, so a part lying down shows its hub on every side (right for two of them).
-fn faces(part: Part) -> Faces {
-    match (part.kind, part.orient) {
-        (Kind::Millstone, _) => Faces { side: tex!("millstone_side"), top: tex!("millstone_top"), bottom: tex!("millstone_bottom") },
-        (Kind::Press, Orient::Axis(a)) => {
+/// The faces of a part's block, as it stands its first way (axis y, or facing north);
+/// Flint turns them with the block.
+fn faces(kind: Kind, style: Style) -> Faces {
+    match (kind, style) {
+        (Kind::Millstone, _) => Faces { side: tex!("millstone_side"), top: tex!("millstone_top"), bottom: tex!("millstone_bottom"), front: None },
+        (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
-            let _ = a;
-            Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom") }
+            Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
         }
-        (k, Orient::Axis(Axis::Y)) => {
+        (k, Style::Axis) => {
             let t = axis_tex(k);
-            Faces { side: t.side_v, top: t.end, bottom: t.end }
+            Faces { side: t.side_v, top: t.end, bottom: t.end, front: None }
         }
-        (Kind::Gearbox, Orient::Axis(_)) => {
-            let t = axis_tex(Kind::Gearbox);
-            Faces { side: t.side_h, top: t.side_h, bottom: t.side_h }
-        }
-        (k, Orient::Axis(Axis::X)) => {
-            let t = axis_tex(k);
-            Faces { side: t.end, top: t.side_h, bottom: t.side_h }
-        }
-        (k, Orient::Axis(Axis::Z)) => {
-            let t = axis_tex(k);
-            Faces { side: t.end, top: t.side_v, bottom: t.side_v }
-        }
-        (k, Orient::Facing(d)) => {
+        (k, _) => {
             let t = facing_tex(k);
-            match d {
-                Dir::Up => Faces { side: t.side, top: t.front, bottom: t.back },
-                Dir::Down => Faces { side: t.side, top: t.back, bottom: t.front },
-                _ => Faces { side: t.front, top: t.side, bottom: t.side },
-            }
+            Faces { side: t.side, top: t.side, bottom: t.back, front: Some(t.front) }
         }
-        (_, Orient::Fixed) => unreachable!(),
     }
 }
 
@@ -139,19 +122,14 @@ pub fn content() -> Content {
                 .needs(ToolLevel::Wood),
         );
 
-    // Kinetic blocks: one per orientation, each dropping the base item.
+    // Kinetic blocks: one per part, turning the way Create's does.
     for d in DEFS {
-        for o in blocks::orients(d.style) {
-            let part = Part::new(d.kind, o);
-            let f = faces(part);
-            let name = blocks::block_name(part);
-            let mut b = CustomBlock::new(&name, d.display, f.side).top(f.top).bottom(f.bottom).material(material(d.kind));
-            if name != d.name {
-                b = b.drops(&blocks::item_id(d.kind), 1, 1);
-            }
-            c = c.block(b);
+        let f = faces(d.kind, d.style);
+        let mut b = CustomBlock::new(d.name, d.display, f.side).top(f.top).bottom(f.bottom).material(material(d.kind)).turns(blocks::turn(d.style));
+        if let Some(front) = f.front {
+            b = b.front(front);
         }
-        let _ = Style::Fixed;
+        c = c.block(b);
     }
 
     for r in data::CRAFTING {

@@ -1,24 +1,22 @@
 //! The port's kinetic blocks: their ids, and how a block id says which part it is and
 //! which way it sits.
 //!
-//! Flint's plugin blocks cannot yet turn or carry block states, so each orientation of a
-//! part is a block of its own, with the base id for one orientation and a suffix for the
-//! others: `create:shaft` stands upright (axis y), `create:shaft_x` and `create:shaft_z`
-//! lie along x and z. Parts that face a way use `create:mechanical_drill` for "up" and
-//! `create:mechanical_drill_north` and so on for the rest. Every variant drops the base
-//! item, so players only ever hold `create:shaft`. When Flint gains rotatable blocks the
-//! variants fold back into one block with a state (see docs/API-GAPS.md).
+//! Each part is one block that turns (plugin API 0.14+), with vanilla's property for the
+//! way it sits, as Create's own blocks have: `create:shaft[axis=x]`,
+//! `create:mechanical_drill[facing=up]`, `create:mechanical_press[facing=east]`. A state
+//! left out is the block's first way: axis `y`, or facing `north`.
 
 use crate::kinetics::{Axis, Dir, Kind, Orient, Part};
+use flint_plugin::prelude::BlockTurn;
 
 /// How a kind of part can sit.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Style {
-    /// Any of the three axes; the base id is axis y.
+    /// Any of the three axes (`axis`, y by default).
     Axis,
-    /// Lying down only (x or z); the base id is axis x.
+    /// Lying down only, axis x or z (`facing` one of four ways: east or west is axis x).
     Horizontal,
-    /// Any of six facings; the base id faces up.
+    /// Any of six facings (`facing`, north by default).
     Facing,
     /// One way only.
     Fixed,
@@ -58,7 +56,7 @@ pub fn def(kind: Kind) -> &'static Def {
     DEFS.iter().find(|d| d.kind == kind).expect("every kind has a definition")
 }
 
-/// The orientations a style allows, base first.
+/// The orientations a style allows, in the order a wrench steps through them.
 pub fn orients(style: Style) -> Vec<Orient> {
     match style {
         Style::Axis => vec![Orient::Axis(Axis::Y), Orient::Axis(Axis::X), Orient::Axis(Axis::Z)],
@@ -75,43 +73,55 @@ pub fn orients(style: Style) -> Vec<Orient> {
     }
 }
 
-/// The block name (without `create:`) of a part in an orientation.
-pub fn block_name(part: Part) -> String {
-    let d = def(part.kind);
-    let base = orients(d.style)[0];
-    if part.orient == base {
-        return d.name.to_string();
-    }
-    match part.orient {
-        Orient::Axis(a) => format!("{}_{}", d.name, a.name()),
-        Orient::Facing(f) => format!("{}_{}", d.name, f.name()),
-        Orient::Fixed => d.name.to_string(),
+/// How the block turns in the game.
+pub fn turn(style: Style) -> BlockTurn {
+    match style {
+        Style::Axis => BlockTurn::Axis,
+        Style::Horizontal => BlockTurn::Horizontal,
+        Style::Facing => BlockTurn::Facing,
+        Style::Fixed => BlockTurn::Fixed,
     }
 }
 
+/// The block state of a part: its id and the way it sits.
 pub fn block_id(part: Part) -> String {
-    format!("create:{}", block_name(part))
+    let d = def(part.kind);
+    match (d.style, part.orient) {
+        (Style::Horizontal, Orient::Axis(a)) => format!("create:{}[facing={}]", d.name, if a == Axis::Z { "south" } else { "east" }),
+        (_, Orient::Axis(a)) => format!("create:{}[axis={}]", d.name, a.name()),
+        (_, Orient::Facing(f)) => format!("create:{}[facing={}]", d.name, f.name()),
+        (_, Orient::Fixed) => format!("create:{}", d.name),
+    }
 }
 
-/// The base item a part's block drops and is placed from.
+/// The item a part is placed from (the block's own id).
 pub fn item_id(kind: Kind) -> String {
     format!("create:{}", def(kind).name)
 }
 
-/// Which part a block id is, if it is one of the port's kinetic blocks.
+/// Which part a block state is, if it is one of the port's kinetic blocks.
 pub fn parse(block: &str) -> Option<Part> {
-    let name = block.strip_prefix("create:")?;
-    // Block ids come back with no state; be safe if one ever has `[...]`.
-    let name = name.split('[').next()?;
-    for d in DEFS {
-        for o in orients(d.style) {
-            let p = Part::new(d.kind, o);
-            if block_name(p) == name {
-                return Some(p);
-            }
-        }
-    }
-    None
+    let rest = block.strip_prefix("create:")?;
+    let (name, props) = match rest.split_once('[') {
+        Some((n, p)) => (n, p.trim_end_matches(']')),
+        None => (rest, ""),
+    };
+    let prop = |key: &str| props.split(',').filter_map(|kv| kv.split_once('=')).find(|(k, _)| k.trim() == key).map(|(_, v)| v.trim());
+    let d = DEFS.iter().find(|d| d.name == name)?;
+    let orient = match d.style {
+        Style::Fixed => Orient::Fixed,
+        Style::Axis => Orient::Axis(match prop("axis").unwrap_or("y") {
+            "x" => Axis::X,
+            "z" => Axis::Z,
+            _ => Axis::Y,
+        }),
+        Style::Horizontal => Orient::Axis(match prop("facing").unwrap_or("north") {
+            "east" | "west" => Axis::X,
+            _ => Axis::Z,
+        }),
+        Style::Facing => Orient::Facing(prop("facing").and_then(Dir::from_name).unwrap_or(Dir::North)),
+    };
+    Some(Part::new(d.kind, orient))
 }
 
 /// The orientation after `o` when a wrench turns it.
@@ -157,8 +167,13 @@ mod tests {
                 assert_eq!(parse(&block_id(p)), Some(p), "{}", block_id(p));
             }
         }
-        assert_eq!(block_id(Part::new(Kind::Shaft, Orient::Axis(Axis::Y))), "create:shaft");
-        assert_eq!(block_id(Part::new(Kind::Drill, Orient::Facing(Dir::East))), "create:mechanical_drill_east");
+        assert_eq!(block_id(Part::new(Kind::Shaft, Orient::Axis(Axis::Y))), "create:shaft[axis=y]");
+        assert_eq!(block_id(Part::new(Kind::Drill, Orient::Facing(Dir::East))), "create:mechanical_drill[facing=east]");
+        // A state left out is the block's first way; the press's facing gives its axis.
+        assert_eq!(parse("create:shaft"), Some(Part::new(Kind::Shaft, Orient::Axis(Axis::Y))));
+        assert_eq!(parse("create:encased_fan"), Some(Part::new(Kind::Fan, Orient::Facing(Dir::North))));
+        assert_eq!(parse("create:mechanical_press[facing=west]"), Some(Part::new(Kind::Press, Orient::Axis(Axis::X))));
+        assert_eq!(parse("create:millstone"), Some(Part::new(Kind::Millstone, Orient::Fixed)));
         assert_eq!(parse("create:andesite_alloy"), None);
         assert_eq!(parse("minecraft:stone"), None);
     }

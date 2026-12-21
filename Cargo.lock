@@ -29,8 +29,8 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "flint-plugin"
-version = "0.12.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#126d11f4ae3d61f044390a73abb64cb26b864aa2"
+version = "0.15.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#3b8f3de9566783380ca83a5fc05554e93c952674"
 dependencies = [
  "wit-bindgen",
 ]
