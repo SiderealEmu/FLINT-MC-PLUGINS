@@ -221,6 +221,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "skills"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.16.0",
+ "toml",
+]
+
+[[package]]
 name = "skywright"
 version = "0.1.0"
 dependencies = [
