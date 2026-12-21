@@ -102,12 +102,13 @@ def main():
     op.run("uniquemobs clear", 0.6)
     expect(any(b[0] == 1 for b in boss_bars(op)), "the boss bar goes with the mini-boss")
 
-    # Loot and the count of kills. The player stands on it, so it is in the inventory soon.
+    # Loot and the count of kills. The player picks it up.
     op.run("clear @s", 0.2)
     op.run("uniquemobs boss butcher 3", 0.6)
     heard = []
     for _ in range(2):  # an undying one gets up once
         heard += op.run("damage @e[type=zombie,limit=1] 2000 minecraft:player_attack by @s", 0.8)
+    op.run("tp @e[type=item] @s", 0.8)  # one that blinks may have died further off
     items = " ".join(op.run("data get entity @s Inventory", 1.5))
     print("loot:", re.findall(r'"flint:item": "([\w:]+)"', items), sorted(set(re.findall(r'id: "([\w:]+)"', items))))
     expect("uniquemobs:butcher_" in items and "minecraft:diamond" in items, "a beaten Nightmare leaves a piece of its gear and diamonds")

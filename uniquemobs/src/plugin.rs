@@ -535,7 +535,7 @@ impl UniqueMobs {
             at: e.location,
             health: health.0,
             max_health: health.1,
-            skills: vec![now + 60; make.kind().skills.len()],
+            skills: vec![now + 30; make.kind().skills.len()],
             traits: vec![now + 80; make.traits.len()],
             helpers: Vec::new(),
             called: 0,
@@ -726,7 +726,7 @@ impl UniqueMobs {
                 self.soon.push((now + 25, Soon::Frost(id)));
                 Some(180)
             }
-            Skill::Fireball if d > 5.0 => {
+            Skill::Fireball if d > 3.0 => {
                 let to = [p.location.x - eyes.x, p.location.y + 1.0 - eyes.y, p.location.z - eyes.z];
                 let len = to.iter().map(|v| v * v).sum::<f64>().sqrt().max(0.1);
                 let [x, y, z] = to.map(|v| v / len);
