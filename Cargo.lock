@@ -96,7 +96,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.18.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=56ba1d7fe13d60553040fb463229fe4268676c79#56ba1d7fe13d60553040fb463229fe4268676c79"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=35a2ecd3568f4c74eb041d88b80a0d2d639799c6#35a2ecd3568f4c74eb041d88b80a0d2d639799c6"
 dependencies = [
  "wit-bindgen",
 ]
@@ -104,7 +104,15 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.18.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=35a2ecd3568f4c74eb041d88b80a0d2d639799c6#35a2ecd3568f4c74eb041d88b80a0d2d639799c6"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=56ba1d7fe13d60553040fb463229fe4268676c79#56ba1d7fe13d60553040fb463229fe4268676c79"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.19.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7b9ba0a03a54635a95c193cd53ef331814bbd73a#7b9ba0a03a54635a95c193cd53ef331814bbd73a"
 dependencies = [
  "wit-bindgen",
 ]
@@ -175,6 +183,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "maps"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.19.0",
+ "miniz_oxide 0.8.9",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -320,7 +339,7 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.18.0",
+ "flint-plugin 0.18.0 (git+https://github.com/SiderealEmu/FLINT-MC?rev=56ba1d7fe13d60553040fb463229fe4268676c79)",
 ]
 
 [[package]]
@@ -383,7 +402,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "uniquemobs"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.18.0",
+ "flint-plugin 0.18.0 (git+https://github.com/SiderealEmu/FLINT-MC?rev=35a2ecd3568f4c74eb041d88b80a0d2d639799c6)",
  "png",
  "serde",
  "toml",

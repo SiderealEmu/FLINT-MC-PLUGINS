@@ -237,7 +237,8 @@ ITEMS = {"andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_
          "propeller", "wrench", "goggles", "crushed_raw_iron", "crushed_raw_gold", "crushed_raw_copper",
          "crushed_raw_zinc", "raw_zinc", "zinc_ingot", "zinc_nugget", "copper_nugget", "brass_ingot",
          "brass_nugget", "brass_sheet", "experience_nugget", "cinder_flour", "powdered_obsidian", "whisk",
-         "blaze_cake_base", "blaze_cake"}
+         "blaze_cake_base", "blaze_cake", "brass_hand", "electron_tube", "rose_quartz",
+         "polished_rose_quartz", "sand_paper", "red_sand_paper"}
 # Blocks are drawn solid (Flint's plugin blocks are full, opaque cubes for now), so the
 # bare shafts and cogs stand in front of a dark backing.
 BACKING = [(52, 54, 56), (58, 60, 62), (48, 50, 52)]
@@ -475,6 +476,58 @@ def main():
         rect(side, 0, 0, 16, 2, IRON_DARK)
         rect(side, 0, 14, 16, 16, IRON_DARK)
         save(f"blaze_burner_{state}", side)
+
+    # Deployer: casing with a brass hand on its front and a shaft through its sides.
+    hand_front = casing()
+    rect(hand_front, 5, 4, 11, 12, BRASS[0])
+    for x in (5, 7, 9):
+        rect(hand_front, x, 2, x + 2, 5, BRASS[2])
+    rect(hand_front, 5, 11, 11, 12, BRASS_DARK)
+    save("deployer_front", hand_front)
+    save("deployer_side", shaft_end())
+    dback = casing()
+    rect(dback, 4, 4, 12, 12, (60, 62, 60))
+    disc(dback, 8, 8, 2, (200, 60, 60))
+    save("deployer_back", dback)
+    # Depot: an andesite plate on a casing.
+    depot_top = new(ANDESITE)
+    frame(depot_top, (96, 98, 96), (150, 152, 148), 1)
+    rect(depot_top, 3, 3, 13, 13, (100, 102, 100))
+    save("depot_top", depot_top)
+    depot_side = casing()
+    rect(depot_side, 0, 0, 16, 4, ANDESITE[2])
+    save("depot_side", depot_side)
+    # Brass hand, electron tube, rose quartz, sandpaper.
+    bh = new()
+    rect(bh, 5, 6, 11, 13, BRASS[0])
+    for x in (5, 7, 9):
+        rect(bh, x, 2, x + 2, 6, BRASS[1])
+    rect(bh, 11, 7, 13, 10, BRASS[2])
+    rect(bh, 6, 13, 10, 15, (110, 112, 110))
+    save("brass_hand", bh)
+    tube = new()
+    disc(tube, 8, 6, 3.5, (240, 120, 140), (180, 70, 90))
+    rect(tube, 6, 9, 10, 14, IRON[0])
+    rect(tube, 6, 13, 10, 14, IRON_DARK)
+    save("electron_tube", tube)
+    ROSE = [(220, 90, 110), (240, 120, 140), (190, 60, 80)]
+    rq = new()
+    for y in range(3, 14):
+        for x in range(3, 14):
+            if abs(x - 8) + abs(y - 8) <= 5:
+                rq.putpixel((x, y), rng.choice(ROSE))
+    save("rose_quartz", rq)
+    prq = new()
+    for y in range(3, 14):
+        for x in range(3, 14):
+            if abs(x - 8) + abs(y - 8) <= 5:
+                prq.putpixel((x, y), ROSE[1] if (x + y) % 3 else (255, 190, 200))
+    save("polished_rose_quartz", prq)
+    for name, pal in [("sand_paper", [(220, 206, 160), (232, 220, 176), (204, 190, 144)]), ("red_sand_paper", [(200, 110, 60), (216, 126, 72), (184, 96, 50)])]:
+        paper = new()
+        noise(paper, pal, (3, 2, 13, 14))
+        rect(paper, 3, 2, 13, 3, (240, 240, 236))
+        save(name, paper)
 
 
 if __name__ == "__main__":
