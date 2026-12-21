@@ -39,6 +39,10 @@ pub struct Create {
     last_use: HashMap<i32, u64>,
     /// Creative motor forms waiting for an answer: form id -> motor.
     motor_forms: HashMap<u32, Key>,
+    /// What basins hold, blaze burners' fuel, and the blocks between crushing wheels.
+    pub basins: HashMap<Key, crate::processing::Basin>,
+    pub burners: HashMap<Key, crate::processing::Burner>,
+    pub crushers: HashMap<Key, crate::processing::Crusher>,
 }
 
 impl Create {
@@ -212,6 +216,25 @@ impl Create {
             let line = self.describe(&k, e, wearing);
             p.send_action_bar(&line);
         }
+    }
+
+    /// What goggles show on a basin or blaze burner (`BasinBlockEntity.addToGoggleTooltip`).
+    fn describe_other(&self, k: &Key) -> String {
+        if let Some(b) = self.basins.get(k) {
+            let mut parts: Vec<String> = Vec::new();
+            for s in b.inputs.iter().chain(b.outputs.iter()) {
+                parts.push(format!("{} x{}", s.id, s.count));
+            }
+            for (f, a) in b.fluids_in.iter().chain(b.fluids_out.iter()) {
+                parts.push(format!("{f} {a} mB"));
+            }
+            let heat = crate::processing::heat_under(self, k);
+            return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
+        }
+        if let Some(b) = self.burners.get(k) {
+            return format!("§6Blaze Burner§7: §f{:?}", b.heat());
+        }
+        "§7That is not a kinetic part.".to_string()
     }
 
     fn describe(&self, k: &Key, e: &Entry, goggles: bool) -> String {
@@ -435,7 +458,8 @@ fn stress_word(used: f32, cap: f32) -> String {
 fn place_sound(kind: Kind) -> &'static str {
     match kind {
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor => "minecraft:block.metal.place",
-        Kind::Millstone => "minecraft:block.stone.place",
+        Kind::Millstone | Kind::CrushingWheel => "minecraft:block.stone.place",
+        Kind::Mixer => "minecraft:block.metal.place",
         _ => "minecraft:block.wood.place",
     }
 }
@@ -448,6 +472,8 @@ impl Plugin for Create {
     fn enable() -> Result<Self, String> {
         let mut me = Create { rng: 0x9E37_79B9_7F4A_7C15 ^ server::game_time(), ..Create::default() };
         state::init()?;
+        crate::processing::init()?;
+        crate::processing::load(&mut me)?;
         for (k, part, st) in state::load()? {
             me.parts.insert(k, Entry { part, st });
             me.dirty.insert(k);
@@ -500,7 +526,39 @@ impl Plugin for Create {
                 self.add_part(k, p, st);
             }
         }
-        let _ = old;
+        crate::processing::block_changed(self, pos, &old, &new);
+        Outcome::Allow
+    }
+
+    fn on_interact_entity(&mut self, player: Player, entity: Entity, hand: Hand) -> Outcome {
+        let held = player.held_item.as_ref().map(|i| i.id.clone()).unwrap_or_default();
+        if hand == Hand::MainHand && crate::processing::catch_blaze(&player, &entity, &held) {
+            return Outcome::Cancel;
+        }
+        Outcome::Allow
+    }
+
+    /// Other plugins ask how fast a part turns: `create:speed?` with `<dim> <x> <y> <z>
+    /// <side>` is answered on `create:speed` with the same and the signed RPM the part
+    /// gives on that side (0 when it has no shaft there).
+    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic != "create:speed?" {
+            return Outcome::Allow;
+        }
+        let w: Vec<&str> = payload.split_whitespace().collect();
+        if w.len() != 5 {
+            return Outcome::Allow;
+        }
+        let (Ok(d), Ok(x), Ok(y), Ok(z)) = (w[0].parse::<u8>(), w[1].parse::<i32>(), w[2].parse::<i32>(), w[3].parse::<i32>()) else {
+            return Outcome::Allow;
+        };
+        let Some(side) = Dir::from_name(w[4]) else { return Outcome::Allow };
+        let k = (d, Pos::new(x, y, z));
+        let rpm = match self.parts.get(&k) {
+            Some(e) if e.part.has_shaft_towards(side) => self.speed_at(&k),
+            _ => 0.0,
+        };
+        server::publish("create:speed", &format!("{d} {x} {y} {z} {} {}", w[4], fmt(rpm)));
         Outcome::Allow
     }
 
@@ -574,6 +632,22 @@ impl Plugin for Create {
             return Outcome::Allow;
         }
 
+        // Basins and blaze burners.
+        let here = server::get_block(pos);
+        let here_id = world::id(&here);
+        if here_id == crate::processing::BASIN || crate::processing::is_burner(here_id) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            let used = if here_id == crate::processing::BASIN {
+                crate::processing::use_basin(self, &player, k, held)
+            } else {
+                crate::processing::use_burner(self, &player, k, held)
+            };
+            if used {
+                return Outcome::Cancel;
+            }
+        }
         // Item application: alloy on a stripped log makes andesite casing.
         if !held.is_empty() {
             let target = server::get_block(pos);
@@ -642,6 +716,12 @@ impl Plugin for Create {
                     ("create:speedometer", 1),
                     ("create:stressometer", 1),
                     ("create:andesite_casing", 16),
+                    ("create:crushing_wheel", 2),
+                    ("create:mechanical_mixer", 1),
+                    ("create:basin", 2),
+                    ("create:blaze_burner", 1),
+                    ("create:blaze_cake", 4),
+                    ("create:whisk", 1),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);
@@ -656,7 +736,7 @@ impl Plugin for Create {
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                 match self.parts.get(&k) {
                     Some(e) => server::reply(&self.describe(&k, e, true)),
-                    None => server::reply("§7That is not a kinetic part."),
+                    None => server::reply(&self.describe_other(&k)),
                 }
             }
             Some("info") | None => match world::looked_at(&p, 8.0) {
@@ -664,7 +744,7 @@ impl Plugin for Create {
                     let k = state::key(&pos);
                     match self.parts.get(&k) {
                         Some(e) => server::reply(&self.describe(&k, e, true)),
-                        None => server::reply("§7That is not a kinetic part."),
+                        None => server::reply(&self.describe_other(&k)),
                     }
                 }
                 None => server::reply("§7Look at a kinetic part."),

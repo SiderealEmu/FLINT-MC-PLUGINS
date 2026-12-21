@@ -51,6 +51,9 @@ fn axis_tex(kind: Kind) -> AxisTex {
         Kind::Speedometer => AxisTex { end: tex!("machine_back"), side_h: tex!("speedometer_face"), side_v: tex!("speedometer_face") },
         Kind::Stressometer => AxisTex { end: tex!("machine_back"), side_h: tex!("stressometer_face"), side_v: tex!("stressometer_face") },
         Kind::Press => AxisTex { end: tex!("press_end"), side_h: tex!("press_side"), side_v: tex!("press_side") },
+        Kind::CrushingWheel => {
+            AxisTex { end: tex!("crushing_wheel_face"), side_h: tex!("crushing_wheel_side"), side_v: tex!("crushing_wheel_side") }
+        }
         _ => unreachable!("not an axis part"),
     }
 }
@@ -71,6 +74,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
 fn faces(kind: Kind, style: Style) -> Faces {
     match (kind, style) {
         (Kind::Millstone, _) => Faces { side: tex!("millstone_side"), top: tex!("millstone_top"), bottom: tex!("millstone_bottom"), front: None },
+        (Kind::Mixer, _) => Faces { side: tex!("mixer_side"), top: tex!("mixer_top"), bottom: tex!("mixer_bottom"), front: None },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
             Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
@@ -93,8 +97,79 @@ fn material(kind: Kind) -> BlockMaterial {
         Kind::EncasedShaft | Kind::Gearbox | Kind::Clutch | Kind::Gearshift | Kind::Fan | Kind::Speedometer | Kind::Stressometer => {
             BlockMaterial::Wood
         }
-        Kind::Millstone => BlockMaterial::Stone,
+        Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
+        Kind::Mixer => BlockMaterial::Wood,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor => BlockMaterial::Metal,
+    }
+}
+
+/// Plain items of Create's that only take part in recipes: id, name.
+pub const MATERIALS: &[(&str, &str)] = &[
+    ("crushed_raw_iron", "Crushed Iron Ore"),
+    ("crushed_raw_gold", "Crushed Gold Ore"),
+    ("crushed_raw_copper", "Crushed Copper Ore"),
+    ("crushed_raw_zinc", "Crushed Zinc Ore"),
+    ("raw_zinc", "Raw Zinc"),
+    ("zinc_ingot", "Zinc Ingot"),
+    ("zinc_nugget", "Zinc Nugget"),
+    ("copper_nugget", "Copper Nugget"),
+    ("brass_ingot", "Brass Ingot"),
+    ("brass_nugget", "Brass Nugget"),
+    ("brass_sheet", "Brass Sheet"),
+    ("cinder_flour", "Cinder Flour"),
+    ("powdered_obsidian", "Powdered Obsidian"),
+    ("whisk", "Whisk"),
+    ("blaze_cake_base", "Blaze Cake Base"),
+];
+
+/// Plain blocks: id, name, material, the tool level digging needs (None: any), hardness.
+pub const PLAIN_BLOCKS: &[(&str, &str, BlockMaterial, Option<ToolLevel>, f32)] = &[
+    ("zinc_ore", "Zinc Ore", BlockMaterial::Stone, Some(ToolLevel::Stone), 3.0),
+    ("deepslate_zinc_ore", "Deepslate Zinc Ore", BlockMaterial::Stone, Some(ToolLevel::Stone), 4.5),
+    ("raw_zinc_block", "Block of Raw Zinc", BlockMaterial::Stone, Some(ToolLevel::Stone), 5.0),
+    ("zinc_block", "Block of Zinc", BlockMaterial::Metal, Some(ToolLevel::Stone), 5.0),
+    ("brass_block", "Block of Brass", BlockMaterial::Metal, Some(ToolLevel::Stone), 5.0),
+    ("experience_block", "Block of Experience", BlockMaterial::Metal, None, 0.5),
+    ("asurine", "Asurine", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
+    ("crimsite", "Crimsite", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
+    ("limestone", "Limestone", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
+    ("ochrum", "Ochrum", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
+    ("scorchia", "Scorchia", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
+    ("scoria", "Scoria", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
+    ("veridium", "Veridium", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
+];
+
+fn texture(name: &str) -> &'static [u8] {
+    match name {
+        "crushed_raw_iron" => tex!("crushed_raw_iron"),
+        "crushed_raw_gold" => tex!("crushed_raw_gold"),
+        "crushed_raw_copper" => tex!("crushed_raw_copper"),
+        "crushed_raw_zinc" => tex!("crushed_raw_zinc"),
+        "raw_zinc" => tex!("raw_zinc"),
+        "zinc_ingot" => tex!("zinc_ingot"),
+        "zinc_nugget" => tex!("zinc_nugget"),
+        "copper_nugget" => tex!("copper_nugget"),
+        "brass_ingot" => tex!("brass_ingot"),
+        "brass_nugget" => tex!("brass_nugget"),
+        "brass_sheet" => tex!("brass_sheet"),
+        "cinder_flour" => tex!("cinder_flour"),
+        "powdered_obsidian" => tex!("powdered_obsidian"),
+        "whisk" => tex!("whisk"),
+        "blaze_cake_base" => tex!("blaze_cake_base"),
+        "zinc_ore" => tex!("zinc_ore"),
+        "deepslate_zinc_ore" => tex!("deepslate_zinc_ore"),
+        "raw_zinc_block" => tex!("raw_zinc_block"),
+        "zinc_block" => tex!("zinc_block"),
+        "brass_block" => tex!("brass_block"),
+        "experience_block" => tex!("experience_block"),
+        "asurine" => tex!("asurine"),
+        "crimsite" => tex!("crimsite"),
+        "limestone" => tex!("limestone"),
+        "ochrum" => tex!("ochrum"),
+        "scorchia" => tex!("scorchia"),
+        "scoria" => tex!("scoria"),
+        "veridium" => tex!("veridium"),
+        _ => unreachable!("no texture for {name}"),
     }
 }
 
@@ -122,6 +197,45 @@ pub fn content() -> Content {
                 .needs(ToolLevel::Wood),
         );
 
+    for (id, name) in MATERIALS {
+        c = c.item(CustomItem::new(id, name, texture(id)));
+    }
+    // Experience nuggets give their experience when used (`ExperienceNuggetItem`).
+    c = c.item(CustomItem::new("experience_nugget", "Nugget of Experience", tex!("experience_nugget")));
+    // The blaze cake is a burner's fuel (it superheats).
+    c = c.item(CustomItem::new("blaze_cake", "Blaze Cake", tex!("blaze_cake")));
+    for &(id, name, material, needs, hardness) in PLAIN_BLOCKS {
+        let mut b = CustomBlock::new(id, name, texture(id)).material(material).hardness(hardness);
+        if let Some(level) = needs {
+            b = b.needs(level);
+        }
+        if id == "zinc_ore" || id == "deepslate_zinc_ore" {
+            b = b.drops("create:raw_zinc", 1, 1);
+        }
+        c = c.block(b);
+    }
+    // The basin and the blaze burner: blocks the processing machines work with.
+    c = c
+        .block(CustomBlock::new("basin", "Basin", tex!("basin_side")).top(tex!("basin_top")).bottom(tex!("basin_side")).material(BlockMaterial::Stone).hardness(1.5))
+        .block(
+            CustomBlock::new("empty_blaze_burner", "Empty Blaze Burner", tex!("blaze_burner_empty"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.5),
+        );
+    for (state, name, light) in [("smouldering", "Blaze Burner", 0), ("kindled", "Blaze Burner (Kindled)", 12), ("seething", "Blaze Burner (Seething)", 15)] {
+        let tex = match state {
+            "smouldering" => tex!("blaze_burner_smouldering"),
+            "kindled" => tex!("blaze_burner_kindled"),
+            _ => tex!("blaze_burner_seething"),
+        };
+        let id = if state == "smouldering" { "blaze_burner".to_string() } else { format!("blaze_burner_{state}") };
+        let mut b = CustomBlock::new(&id, name, tex).material(BlockMaterial::Metal).hardness(1.5).light(light);
+        if state != "smouldering" {
+            b = b.drops("create:blaze_burner", 1, 1);
+        }
+        c = c.block(b);
+    }
+
     // Kinetic blocks: one per part, turning the way Create's does.
     for d in DEFS {
         let f = faces(d.kind, d.style);
@@ -144,12 +258,19 @@ pub fn content() -> Content {
             Craft::Shapeless { name, ingredients, result, count } => CustomRecipe::shapeless(name, ingredients).makes(result, *count),
         });
     }
-    // Create's own furnace recipe: dough bakes into bread.
-    c.recipe(
-        CustomRecipe::cooking("bread", "create:dough")
-            .stations(&[CookingStation::Furnace, CookingStation::Smoker])
-            .cook_ticks(200)
-            .experience(0.0)
-            .makes("minecraft:bread", 1),
-    )
+    // Create's own furnace recipes (crushed ores, dough) and blast furnace ones.
+    for &(name, input, result, count, ticks, xp) in data::CREATE_SMELTING {
+        let stations: &[CookingStation] = if input == "create:dough" { &[CookingStation::Furnace, CookingStation::Smoker] } else { &[CookingStation::Furnace] };
+        c = c.recipe(CustomRecipe::cooking(name, input).stations(stations).cook_ticks(ticks).experience(xp).makes(result, count));
+    }
+    for &(name, input, result, count, ticks, xp) in data::CREATE_BLASTING {
+        c = c.recipe(
+            CustomRecipe::cooking(&format!("{name}_blasting"), input)
+                .stations(&[CookingStation::BlastFurnace])
+                .cook_ticks(ticks)
+                .experience(xp)
+                .makes(result, count),
+        );
+    }
+    c
 }

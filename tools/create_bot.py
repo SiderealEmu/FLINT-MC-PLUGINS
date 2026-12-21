@@ -190,6 +190,45 @@ def main():
     t = info(op, 10, fy + 1, z + 1)
     expect("overstressed" in t, f"too many presses overstress the wheel ({t})")
 
+    # 12. Crushing wheels turning into each other crush raw iron dropped between them.
+    z = 4
+    op.run(f"setblock 50 {fy + 1} {z + 1} create:creative_motor[facing=north]")
+    op.run(f"setblock 50 {fy + 1} {z} create:crushing_wheel[axis=z]")
+    op.run(f"setblock 52 {fy + 1} {z - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 52 {fy + 1} {z} create:crushing_wheel[axis=z]", 0.6)
+    op.run(f"summon item 51.5 {fy + 2.5} {z}.5 {{Item:{{id:\"minecraft:raw_iron\",count:1}}}}", 0.3)
+    op.pump(8.0)
+    expect(passed(op, f"if entity @e[{item_with('create:crushed_raw_iron')}]"), "crushing wheels crush raw iron")
+
+    # 13. A mixer over a basin (geared up past 30 RPM by a large cog) mixes andesite and an
+    # iron nugget into andesite alloy, which the basin hands to the chest below it.
+    z = 9
+    op.run(f"setblock 47 {fy + 1} {z} create:creative_motor[facing=up]")
+    op.run(f"setblock 47 {fy + 2} {z} create:large_cogwheel")
+    op.run(f"setblock 48 {fy + 2} {z + 1} create:mechanical_mixer")
+    op.run(f"setblock 48 {g} {z + 1} chest")
+    op.run(f"setblock 48 {fy} {z + 1} create:basin", 0.6)
+    t = info(op, 48, fy + 2, z + 1)
+    expect("32 RPM" in t, f"a large cog gears the mixer up to 32 RPM ({t})")
+    op.run(f"summon item 48.5 {fy + 0.4} {z + 1}.5 {{Item:{{id:\"minecraft:andesite\",count:1}}}}")
+    op.run(f"summon item 48.5 {fy + 0.4} {z + 1}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:1}}}}", 0.3)
+    op.pump(10.0)
+    t = info(op, 48, fy, z + 1)
+    op.pump(6.0)
+    r = op.run(f"data get block 48 {g} {z + 1} Items", 0.5)
+    expect("create:andesite_alloy" in "".join(r), f"the mixer makes andesite alloy ({r}; basin was {t})")
+
+    # 14. A press over a basin packs nine iron nuggets into an ingot.
+    z = 14
+    op.run(f"setblock 53 {fy + 2} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 54 {fy + 2} {z} create:mechanical_press[facing=east]")
+    op.run(f"setblock 54 {g} {z} chest")
+    op.run(f"setblock 54 {fy} {z} create:basin", 0.6)
+    op.run(f"summon item 54.5 {fy + 0.4} {z}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:9}}}}", 0.3)
+    op.pump(12.0)
+    r = op.run(f"data get block 54 {g} {z} Items", 0.5)
+    expect("minecraft:iron_ingot" in "".join(r), f"the press packs nuggets into an ingot ({r})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

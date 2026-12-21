@@ -234,10 +234,84 @@ def gauge(kind):
 
 
 ITEMS = {"andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_flour", "dough",
-         "propeller", "wrench", "goggles"}
+         "propeller", "wrench", "goggles", "crushed_raw_iron", "crushed_raw_gold", "crushed_raw_copper",
+         "crushed_raw_zinc", "raw_zinc", "zinc_ingot", "zinc_nugget", "copper_nugget", "brass_ingot",
+         "brass_nugget", "brass_sheet", "experience_nugget", "cinder_flour", "powdered_obsidian", "whisk",
+         "blaze_cake_base", "blaze_cake"}
 # Blocks are drawn solid (Flint's plugin blocks are full, opaque cubes for now), so the
 # bare shafts and cogs stand in front of a dark backing.
 BACKING = [(52, 54, 56), (58, 60, 62), (48, 50, 52)]
+
+
+ZINC = [(184, 204, 196), (200, 220, 212), (160, 182, 174)]
+ZINC_DARK = (96, 116, 110)
+BRASS = [(228, 186, 92), (244, 206, 118), (200, 156, 64)]
+BRASS_DARK = (140, 100, 36)
+DEEPSLATE = [(72, 72, 78), (84, 84, 90), (62, 62, 68)]
+STONES = {
+    "asurine": [(70, 110, 160), (86, 128, 178), (58, 94, 140)],
+    "crimsite": [(150, 60, 60), (170, 76, 72), (128, 48, 50)],
+    "limestone": [(204, 198, 176), (218, 212, 192), (188, 182, 160)],
+    "ochrum": [(196, 160, 90), (212, 178, 108), (176, 140, 74)],
+    "scorchia": [(60, 56, 54), (74, 68, 64), (48, 46, 44)],
+    "scoria": [(110, 80, 64), (126, 94, 76), (94, 68, 54)],
+    "veridium": [(60, 120, 96), (76, 138, 112), (48, 100, 80)],
+}
+
+
+def crushed(palette):
+    """A small heap of grit with bright flecks of the metal."""
+    img = new()
+    for y in range(6, 15):
+        for x in range(2, 14):
+            if math.hypot(x - 7.5, (y - 12) * 1.6) < 6:
+                img.putpixel((x, y), rng.choice(STONE + [palette[0], palette[1]]))
+    return img
+
+
+def ingot(palette, dark):
+    img = new()
+    for y in range(5, 12):
+        for x in range(1 + (11 - y), 15 - (y - 5) // 2):
+            img.putpixel((x, y), palette[1] if y < 7 else rng.choice(palette))
+    for x in range(3, 14):
+        img.putpixel((x, 11), dark)
+    return img
+
+
+def nugget(palette, dark):
+    img = new()
+    for (x, y) in [(6, 7), (7, 7), (8, 7), (5, 8), (6, 8), (7, 8), (8, 8), (9, 8), (6, 9), (7, 9), (8, 9)]:
+        img.putpixel((x, y), rng.choice(palette))
+    for (x, y) in [(5, 9), (9, 9), (6, 10), (7, 10), (8, 10)]:
+        img.putpixel((x, y), dark)
+    return img
+
+
+def raw(palette, dark):
+    img = new()
+    for y in range(4, 13):
+        for x in range(3, 13):
+            if math.hypot(x - 8, y - 8.5) < 4.6 + rng.random():
+                img.putpixel((x, y), rng.choice(palette + [dark]))
+    return img
+
+
+def ore(base, palette):
+    img = new(base)
+    for _ in range(7):
+        x, y = rng.randrange(1, 14), rng.randrange(1, 14)
+        for dx, dy in [(0, 0), (1, 0), (0, 1)]:
+            img.putpixel((x + dx, y + dy), rng.choice(palette))
+    return img
+
+
+def metal_block(palette, dark):
+    img = new(palette)
+    frame(img, dark, palette[1], 1)
+    for i in range(3, 13):
+        img.putpixel((i, 8), dark)
+    return img
 
 
 def save(name, img):
@@ -331,6 +405,76 @@ def main():
 
     save("speedometer_face", gauge("speed"))
     save("stressometer_face", gauge("stress"))
+
+    # Materials of phase 3.
+    save("crushed_raw_iron", crushed(IRON))
+    save("crushed_raw_gold", crushed(GOLD))
+    save("crushed_raw_copper", crushed(COPPER))
+    save("crushed_raw_zinc", crushed(ZINC))
+    save("raw_zinc", raw(ZINC, ZINC_DARK))
+    save("zinc_ingot", ingot(ZINC, ZINC_DARK))
+    save("zinc_nugget", nugget(ZINC, ZINC_DARK))
+    save("copper_nugget", nugget(COPPER, COPPER_DARK))
+    save("brass_ingot", ingot(BRASS, BRASS_DARK))
+    save("brass_nugget", nugget(BRASS, BRASS_DARK))
+    save("brass_sheet", sheet(BRASS, BRASS_DARK))
+    save("experience_nugget", nugget([(160, 240, 60), (200, 255, 100), (120, 210, 40)], (60, 130, 20)))
+    save("cinder_flour", flour([(150, 64, 56), (170, 80, 64), (128, 52, 48)]))
+    save("powdered_obsidian", flour([(46, 30, 70), (60, 40, 90), (34, 22, 54)]))
+    save("blaze_cake_base", flour([(236, 214, 160), (220, 196, 140), (200, 120, 60)]))
+    save("blaze_cake", flour([(250, 170, 40), (255, 210, 80), (220, 110, 30)]))
+    whisk = new()
+    for y in range(2, 10):
+        whisk.putpixel((8, y), SHAFT)
+    for x in range(5, 12):
+        for y in range(9, 15):
+            if abs(x - 8) + abs(y - 11) in (2, 3):
+                whisk.putpixel((x, y), IRON[0])
+    save("whisk", whisk)
+    save("zinc_ore", ore(STONE, ZINC))
+    save("deepslate_zinc_ore", ore(DEEPSLATE, ZINC))
+    save("zinc_block", metal_block(ZINC, ZINC_DARK))
+    save("brass_block", metal_block(BRASS, BRASS_DARK))
+    save("raw_zinc_block", ore(ZINC, [ZINC_DARK]))
+    save("experience_block", metal_block([(150, 230, 60), (190, 250, 100), (110, 200, 40)], (60, 130, 20)))
+    for name, pal in STONES.items():
+        save(name, new(pal))
+    # Crushing wheel: a stone wheel with a hub; its rim is rough andesite.
+    wheel = new(ANDESITE)
+    disc(wheel, 8, 8, 7, STONE[0], STONE[2])
+    noise(wheel, STONE + ANDESITE, (3, 3, 13, 13))
+    disc(wheel, 8, 8, 2.5, SHAFT, SHAFT_LIGHT)
+    save("crushing_wheel_face", wheel)
+    rim = new(STONE + ANDESITE)
+    for x in range(0, 16, 3):
+        rect(rim, x, 0, x + 1, 16, STONE[2])
+    save("crushing_wheel_side", rim)
+    # Mixer: casing with a shaft on top and the whisk showing below.
+    mixer_side = casing()
+    rect(mixer_side, 7, 8, 9, 16, SHAFT)
+    rect(mixer_side, 5, 12, 11, 14, IRON[0])
+    save("mixer_side", mixer_side)
+    save("mixer_top", shaft_end())
+    mixer_bottom = casing()
+    disc(mixer_bottom, 8, 8, 4, IRON[2], IRON[0])
+    save("mixer_bottom", mixer_bottom)
+    # Basin: an andesite tub.
+    basin_side = new(ANDESITE)
+    frame(basin_side, (96, 98, 96), (150, 152, 148), 1)
+    save("basin_side", basin_side)
+    basin_top = new(ANDESITE)
+    rect(basin_top, 2, 2, 14, 14, (60, 62, 60))
+    save("basin_top", basin_top)
+    # Blaze burner: an iron cage, empty or with a blaze inside.
+    for state, inside in [("empty", BLACK), ("smouldering", (120, 60, 20)), ("kindled", (250, 160, 30)), ("seething", (90, 170, 250))]:
+        side = new([inside])
+        if state != "empty":
+            noise(side, [inside, (min(inside[0] + 40, 255), min(inside[1] + 40, 255), inside[2])], (4, 4, 12, 12))
+        for x in range(0, 16, 4):
+            rect(side, x, 0, x + 1, 16, IRON_DARK)
+        rect(side, 0, 0, 16, 2, IRON_DARK)
+        rect(side, 0, 14, 16, 16, IRON_DARK)
+        save(f"blaze_burner_{state}", side)
 
 
 if __name__ == "__main__":
