@@ -12,6 +12,7 @@ pub mod content;
 pub mod machines;
 pub mod plugin;
 mod processing;
+mod deployer;
 pub mod state;
 pub mod world;
 

@@ -65,6 +65,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::Fan => FacingTex { front: tex!("fan_front"), back: tex!("machine_back"), side: tex!("machine_side") },
         Kind::HandCrank => FacingTex { front: tex!("crank_front"), back: tex!("machine_back"), side: tex!("crank_side") },
         Kind::CreativeMotor => FacingTex { front: tex!("motor_front"), back: tex!("motor_side"), side: tex!("motor_side") },
+        Kind::Deployer => FacingTex { front: tex!("deployer_front"), back: tex!("deployer_back"), side: tex!("deployer_side") },
         _ => unreachable!("not a facing part"),
     }
 }
@@ -98,7 +99,7 @@ fn material(kind: Kind) -> BlockMaterial {
             BlockMaterial::Wood
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
-        Kind::Mixer => BlockMaterial::Wood,
+        Kind::Mixer | Kind::Deployer => BlockMaterial::Wood,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor => BlockMaterial::Metal,
     }
 }
@@ -120,6 +121,10 @@ pub const MATERIALS: &[(&str, &str)] = &[
     ("powdered_obsidian", "Powdered Obsidian"),
     ("whisk", "Whisk"),
     ("blaze_cake_base", "Blaze Cake Base"),
+    ("brass_hand", "Brass Hand"),
+    ("electron_tube", "Electron Tube"),
+    ("rose_quartz", "Rose Quartz"),
+    ("polished_rose_quartz", "Polished Rose Quartz"),
 ];
 
 /// Plain blocks: id, name, material, the tool level digging needs (None: any), hardness.
@@ -156,6 +161,10 @@ fn texture(name: &str) -> &'static [u8] {
         "powdered_obsidian" => tex!("powdered_obsidian"),
         "whisk" => tex!("whisk"),
         "blaze_cake_base" => tex!("blaze_cake_base"),
+        "brass_hand" => tex!("brass_hand"),
+        "electron_tube" => tex!("electron_tube"),
+        "rose_quartz" => tex!("rose_quartz"),
+        "polished_rose_quartz" => tex!("polished_rose_quartz"),
         "zinc_ore" => tex!("zinc_ore"),
         "deepslate_zinc_ore" => tex!("deepslate_zinc_ore"),
         "raw_zinc_block" => tex!("raw_zinc_block"),
@@ -204,6 +213,10 @@ pub fn content() -> Content {
     c = c.item(CustomItem::new("experience_nugget", "Nugget of Experience", tex!("experience_nugget")));
     // The blaze cake is a burner's fuel (it superheats).
     c = c.item(CustomItem::new("blaze_cake", "Blaze Cake", tex!("blaze_cake")));
+    // Sand paper polishes (8 uses, `SandPaperItem`).
+    c = c
+        .item(CustomItem::new("sand_paper", "Sand Paper", tex!("sand_paper")).max_stack(1))
+        .item(CustomItem::new("red_sand_paper", "Red Sand Paper", tex!("red_sand_paper")).max_stack(1));
     for &(id, name, material, needs, hardness) in PLAIN_BLOCKS {
         let mut b = CustomBlock::new(id, name, texture(id)).material(material).hardness(hardness);
         if let Some(level) = needs {
@@ -216,6 +229,7 @@ pub fn content() -> Content {
     }
     // The basin and the blaze burner: blocks the processing machines work with.
     c = c
+        .block(CustomBlock::new("depot", "Depot", tex!("depot_side")).top(tex!("depot_top")).bottom(tex!("andesite_casing")).material(BlockMaterial::Stone).hardness(1.5))
         .block(CustomBlock::new("basin", "Basin", tex!("basin_side")).top(tex!("basin_top")).bottom(tex!("basin_side")).material(BlockMaterial::Stone).hardness(1.5))
         .block(
             CustomBlock::new("empty_blaze_burner", "Empty Blaze Burner", tex!("blaze_burner_empty"))

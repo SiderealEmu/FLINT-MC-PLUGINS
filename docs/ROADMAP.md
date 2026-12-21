@@ -25,8 +25,12 @@ Flint first (see [API-GAPS.md](API-GAPS.md)).
 
 ## Phase 2: logistics
 
-Belts, depots, funnels, chutes, smart chutes, mechanical arms, item vaults, weighted
-ejectors, deployers. Needs block models (#1), containers (#9) and item entities (#6).
+Done: the deployer (use and punch modes, placing, item application, tools, buckets, bone
+meal, shears, mining with its tool) and the depot (deploying recipes, sand paper, the
+press over it).
+
+Still to do: belts, funnels, chutes, smart chutes, mechanical arms, item vaults, weighted
+ejectors; hoppers and funnels feeding deployers.
 
 ## Phase 3: processing
 
