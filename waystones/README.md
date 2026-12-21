@@ -105,5 +105,6 @@ them on itself this way).
 ## Building and testing
 
 `cargo test -p waystones` runs the parts that need no server. `tools/waystones_bot.py`
-plays the plugin on a running Flint server; see the top of the file.
+plays the plugin on a running Flint server as two Java players, and
+`tools/waystones_bedrock.js` as a Bedrock player; see the top of each file.
 `waystones/tools/gen_assets.py` draws every picture and model.
