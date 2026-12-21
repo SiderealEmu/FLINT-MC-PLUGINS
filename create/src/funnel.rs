@@ -161,7 +161,11 @@ fn extract(c: &mut Create, k: Key, dir: Dir, behind: Key, f: Funnel) {
     let filter = f.filter.clone();
     let accept = move |id: &str| filter.as_deref().map_or(true, |x| x == id);
     let Some(s) = inv::extract(c, &behind, 64, &accept, false) else { return };
-    let Ok(id) = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), out) else { return };
+    let Ok(id) = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), out) else {
+        // Put it back rather than lose it.
+        inv::insert(c, &behind, &s.id, s.count, false);
+        return;
+    };
     server::set_velocity(id, Vec3::new(0.0, if dir == Dir::Up { 0.25 } else { 0.0 }, 0.0));
     server::play_sound("minecraft:block.wooden_trapdoor.close", pos.center(), 0.3, 1.6, None);
     let fm = c.funnels.get_mut(&k).unwrap();
