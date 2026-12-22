@@ -107,6 +107,7 @@ pub fn in_words(id: &str) -> String {
 pub fn plugin(name: &str) -> String {
     match name {
         "uniquemobs" => "Unique Mobs".to_string(),
+        "biometitles" => "Biome Titles".to_string(),
         n if n.contains(|c: char| c.is_uppercase()) => n.to_string(),
         n => in_words(&n.replace('-', "_")),
     }
