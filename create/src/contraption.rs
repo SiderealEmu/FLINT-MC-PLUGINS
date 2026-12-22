@@ -24,6 +24,11 @@ pub const SAW: &str = "create:mechanical_saw";
 pub const HARVESTER: &str = "create:mechanical_harvester";
 pub const PLOUGH: &str = "create:mechanical_plough";
 pub const ROLLER: &str = "create:mechanical_roller";
+/// Contraption controls (`ContraptionControlsBlock`), and the same switched off: a
+/// structure carrying switched-off controls has its drills, saws, harvesters, ploughs and
+/// rollers stand idle.
+pub const CONTROLS: &str = "create:contraption_controls";
+pub const CONTROLS_OFF: &str = "create:contraption_controls_off";
 /// `maxBlocksMoved`, and the most Flint moves in one structure.
 pub const MAX_BLOCKS: usize = 2048;
 /// `maxChassisRange`.
@@ -362,13 +367,15 @@ pub fn gather(c: &Create, dim: u8, start: &[Pos], forced: Option<Dir>, anchors: 
 /// block driving them, which its own poles pass through).
 pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &HashSet<Pos>) -> i32 {
     let mut free = most;
+    // Switched-off contraption controls keep the actors from breaking anything.
+    let idle = moving.iter().any(|p| world::id(&block(dim, *p)) == CONTROLS_OFF);
     for p in moving {
         if moving.contains(&p.offset(d)) {
             continue;
         }
         // A drill or saw leading the way breaks what is in front of it (only what nothing
         // breaks stops it).
-        let breaks = matches!(world::id(&block(dim, *p)), DRILL | SAW | ROLLER) && facing(&block(dim, *p)) == Some(d);
+        let breaks = !idle && matches!(world::id(&block(dim, *p)), DRILL | SAW | ROLLER) && facing(&block(dim, *p)) == Some(d);
         let mut q = *p;
         for step in 0..free {
             q = q.offset(d);
@@ -515,7 +522,11 @@ fn ripe(s: &str) -> Option<bool> {
 pub fn act(id: i32) {
     let Some(st) = server::get_structure(id) else { return };
     let l = st.at;
-    for b in server::structure_blocks(id) {
+    let blocks = server::structure_blocks(id);
+    if blocks.iter().any(|b| world::id(&b.block) == CONTROLS_OFF) {
+        return;
+    }
+    for b in blocks {
         let kind = world::id(&b.block);
         if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT) {
             continue;

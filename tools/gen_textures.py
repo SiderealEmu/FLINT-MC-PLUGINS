@@ -1025,6 +1025,38 @@ def main():
     frame(pt, WOOD_DARK, WOOD[0], 1)
     rect(pt, 2, 2, 14, 14, ANDESITE[1])
     save("postbox_top", pt)
+    # Brass diodes and latches seen from above: a plate with a torch and an arrow.
+    DRED = (200, 40, 36)
+    def diode(name, plate, marks):
+        img = new(plate)
+        frame(img, IRON_DARK, plate[0], 1)
+        rect(img, 7, 2, 9, 5, DRED)       # front torch
+        rect(img, 6, 11, 10, 14, (90, 90, 96))  # back input
+        for (x0, y0, x1, y1, col) in marks:
+            rect(img, x0, y0, x1, y1, col)
+        save(name, img)
+    diode("pulse_repeater_top", BRASS, [(7, 6, 9, 10, DRED)])
+    diode("pulse_extender_top", BRASS, [(5, 7, 11, 9, DRED)])
+    diode("pulse_timer_top", BRASS, [(5, 6, 11, 10, (40, 40, 44)), (7, 7, 9, 9, DRED)])
+    diode("powered_latch_top", ANDESITE, [(2, 7, 5, 9, (90, 90, 96)), (11, 7, 14, 9, (90, 90, 96)), (7, 6, 9, 10, DRED)])
+    diode("toggle_latch_top", ANDESITE, [(6, 6, 10, 10, (40, 40, 44)), (7, 7, 9, 9, DRED)])
+    lamp = new([(150, 70, 90), (170, 86, 104), (130, 56, 76)])
+    frame(lamp, (90, 40, 56), (120, 56, 70), 1)
+    save("rose_quartz_lamp", lamp)
+    lit = new([(255, 140, 170), (255, 170, 190), (240, 120, 150)])
+    frame(lit, (200, 80, 110), (230, 110, 140), 1)
+    save("rose_quartz_lamp_lit", lit)
+    rp = casing()
+    rect(rp, 2, 2, 14, 14, (168, 128, 82))
+    rect(rp, 2, 7, 14, 9, (120, 88, 54))
+    rect(rp, 7, 2, 9, 14, (120, 88, 54))
+    rect(rp, 5, 5, 11, 11, BRASS[0])
+    save("repackager_side", rp)
+    for name, col in (("controls_on", (60, 190, 70)), ("controls_off", (200, 50, 40))):
+        img = casing()
+        rect(img, 3, 3, 13, 13, (40, 40, 44))
+        rect(img, 5, 6, 11, 10, col)
+        save(name, img)
     # Linked controller: a brass pad with a D-pad and two buttons.
     lc = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     rect(lc, 1, 4, 15, 13, (200, 160, 60))

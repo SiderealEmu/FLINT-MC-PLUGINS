@@ -125,7 +125,9 @@ containers or tanks joined to the far one; a redstone signal keeps them apart). 
 gantry carriages driving powered shafts, coupled carts, deployers and other actors working
 while they move, the roller's paving modes and the interfaces stopping a structure that is
 still moving (both need Flint to let a plugin reach the contents of a moving structure),
-contraption controls.
+contraption controls' filter and switching them while moving. (Contraption controls are
+done otherwise: used by hand they switch off, and a structure carrying them switched off
+has its drills, saws, harvesters, ploughs and rollers stand idle.)
 
 ## Phase 6: trains
 
@@ -168,8 +170,10 @@ hauntable, crushable, millable, pressable, holds fluid, does not stack, wearable
 fuel, fire resistant, package, item tag, mod. (Attributes about one stack, such as
 enchanted, renamed or damaged, need the whole stack, which filters are not given.)
 
-Still to do: diving boots' weight under water, the schematicannon replacing blocks already
-there.
+Diving boots weigh their wearer down in water (0.05 a tick, a 0.5 push off the bottom when
+jumping), as in Create.
+
+Still to do: the schematicannon replacing blocks already there.
 
 ## Also
 
@@ -191,13 +195,15 @@ result pool at the end.
 Redstone: the redstone link (two-item frequencies, transmitter and receiver, 256 blocks),
 the analog lever (with Create's 15-tick delay), the threshold switch (items or stacks, fluids in
 buckets, filter, inverted) and the smart observer (blocks, belt items, inventories, tanks; a
-6-tick pulse). Plugin blocks give off redstone the same way to every side, so the receiver
-also powers the side it faces. Nixie tubes show the signal or a name tag's text along a row
+6-tick pulse). The brass diodes give their signal from the front only (plugin API 0.42): the
+pulse repeater, pulse extender and pulse timer (delays from 2 ticks to 30 minutes, set by
+hand in ticks, seconds then minutes, or `/create delay`), the powered latch (set from the
+back, reset from a side) and the powered toggle latch; rose quartz lamps light at a new
+signal and put out the lamps joined to them, and a lit one gives off 15. Nixie tubes show the signal or a name tag's text along a row
 (text displays on their fronts, dyed by row). Display links read a source (speed, stress,
 fill level, item list, time on a clockwork bearing, nixie text, a depot's item, custom text)
 and write it to display boards (joined boards, a line per row), nixie rows or signs. Still to
-do here: the brass diodes and rose quartz lamp (they need output to one side), the linked
-controller, more display sources (train stations, boilers, scoreboards).
+do here: more display sources (train stations, boilers, scoreboards).
 
 The steam whistle blows on a heated boiler while powered (half-block pipe extensions lower
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own
@@ -229,6 +235,10 @@ what the postboxes within four blocks of it are sending, and leaves there the pa
 postbox at that station is addressed for (into the container under it, or kept for a
 funnel). Packages a train carries drop where it is taken apart.
 
-Still to do: the
-repackager, the factory gauge, table cloths and shops, ordering any amount from the ticker,
+The repackager is done: orders of more than nine stacks go as the pieces of one order, and a
+repackager waits for every piece in the container behind it, then puts them back together
+(readdressed by its sign); single packages pass through readdressed. The stock ticker's
+screen orders 1, 8, 16, a stack, 256 or 576 of an item.
+
+Still to do: the factory gauge, table cloths and shops,
 and players throwing packages.

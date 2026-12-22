@@ -189,7 +189,18 @@ pub fn summary(c: &Create, net: u32) -> Vec<(ItemStack, u32)> {
 
 /// Sends `count` of an item to `address` from the network's packagers
 /// (`LogisticsManager.broadcastPackageRequest`): what could not be found.
-pub fn request(c: &mut Create, net: u32, want: &ItemStack, mut count: u32, address: &str) -> u32 {
+pub fn request(c: &mut Create, net: u32, want: &ItemStack, count: u32, address: &str) -> u32 {
+    let mut sent: Vec<u32> = Vec::new();
+    let left = request_into(c, net, want, count, address, &mut sent);
+    // An order that took more than one package goes as the pieces of one order, for a
+    // repackager to put back together.
+    if sent.len() > 1 {
+        crate::packages::fragment(&sent);
+    }
+    left
+}
+
+fn request_into(c: &mut Create, net: u32, want: &ItemStack, mut count: u32, address: &str, sent: &mut Vec<u32>) -> u32 {
     for p in packagers(c, net) {
         if count == 0 {
             break;
@@ -214,17 +225,17 @@ pub fn request(c: &mut Create, net: u32, want: &ItemStack, mut count: u32, addre
             count -= take;
             items.push(part);
             if items.len() == crate::packages::SLOTS {
-                send(c, &p, address, std::mem::take(&mut items));
+                sent.push(send(c, &p, address, std::mem::take(&mut items)));
             }
         }
         if !items.is_empty() {
-            send(c, &p, address, items);
+            sent.push(send(c, &p, address, items));
         }
     }
     count
 }
 
-fn send(c: &mut Create, packager: &Key, address: &str, items: Vec<ItemStack>) {
+fn send(c: &mut Create, packager: &Key, address: &str, items: Vec<ItemStack>) -> u32 {
     let n = crate::packages::make(address, items);
     let p = c.packagers.entry(*packager).or_default();
     if p.held.is_none() {
@@ -234,6 +245,7 @@ fn send(c: &mut Create, packager: &Key, address: &str, items: Vec<ItemStack>) {
     }
     crate::packages::save(c, packager);
     server::play_sound("minecraft:block.wool.place", state::block_pos(packager).center(), 1.0, 0.8, None);
+    n
 }
 
 /// A ticker's or requester's address: a sign on it, else the one an operator gave it.
@@ -266,16 +278,20 @@ pub fn interact(c: &mut Create, player: &Player, k: &Key, held: Option<&ItemStac
             let stock = summary(c, l.net);
             let mut m = ItemMenu::new("Stock Ticker", 6);
             let mut shown = Vec::new();
-            for (i, (s, n)) in stock.iter().take(54).enumerate() {
+            for (i, (s, n)) in stock.iter().take(45).enumerate() {
                 let mut show = s.clone();
                 show.count = (*n).min(64) as u8;
                 show.lore.push(format!("§7In stock: §f{n}"));
-                show.lore.push("§8Click to order a stack".into());
+                show.lore.push("§8Click to order (amount below)".into());
                 m = m.item(i as u32, show);
                 shown.push(s.clone());
             }
+            for (i, a) in AMOUNTS.iter().enumerate() {
+                m = m.item(45 + i as u32, amount_button(*a, *a == 0));
+            }
             if let Ok(id) = server::show_menu(player.id, &m) {
                 c.ticker_menus.insert(id, (*k, shown));
+                c.ticker_amounts.insert(id, 0);
             }
             true
         }
@@ -301,13 +317,37 @@ pub fn interact(c: &mut Create, player: &Player, k: &Key, held: Option<&ItemStac
     }
 }
 
-/// A click on a ticker's list: a stack of that item is ordered to the ticker's address.
+/// The amounts a ticker's screen offers to order (0: a stack of the item).
+const AMOUNTS: [u32; 6] = [1, 8, 16, 0, 256, 576];
+
+fn amount_button(a: u32, picked: bool) -> ItemStack {
+    let mut b = ItemStack::new(if picked { "minecraft:lime_dye" } else { "minecraft:gray_dye" }, if a == 0 { 1 } else { a.min(64) as u8 });
+    b.name = Some(format!("{}Order {}", if picked { "§a" } else { "§7" }, if a == 0 { "a stack".to_string() } else { a.to_string() }));
+    b
+}
+
+/// A click on a ticker's list orders the amount picked in its bottom row (a stack at
+/// first) of that item to the ticker's address; a click in the bottom row picks it.
 pub fn menu_click(c: &mut Create, player: &Player, menu: u32, slot: u32) {
     let Some((k, shown)) = c.ticker_menus.get(&menu).cloned() else { return };
+    if (45..45 + AMOUNTS.len() as u32).contains(&slot) {
+        let pick = AMOUNTS[(slot - 45) as usize];
+        c.ticker_amounts.insert(menu, pick);
+        for (i, a) in AMOUNTS.iter().enumerate() {
+            server::set_menu_item(player.id, 45 + i as u32, Some(&amount_button(*a, *a == pick)));
+        }
+        return;
+    }
+    if slot >= 45 {
+        return;
+    }
     let Some(want) = shown.get(slot as usize) else { return };
     let Some(net) = c.linked.get(&k).map(|l| l.net) else { return };
     let addr = address(c, &k);
-    let n = 64.min(crate::inv::max_stack(&want.id));
+    let n = match c.ticker_amounts.get(&menu).copied().unwrap_or(0) {
+        0 => 64.min(crate::inv::max_stack(&want.id)),
+        a => a,
+    };
     let missing = request(c, net, want, n, &addr);
     player.send_action_bar(&format!(
         "§6Stock Ticker§7: ordered §f{} {}§7 to §f{}",
