@@ -36,6 +36,9 @@ STONES = [
 ]
 
 WITH_SLABS = False
+# Stairs take 80 block states each and Flint holds 4096 for all plugins together: the
+# palettes' 98 stairs alone would need 7840, so they wait.
+WITH_STAIRS = False
 
 rng = random.Random(11)
 
@@ -315,14 +318,20 @@ def main():
             (f"{stone}_pillar", f"{name} Pillar", f"{stone}_pillar", f"{stone}_pillar_top", None, None),
         ]
         for vid, vname, side, top, slab, slab_name in variants:
-            blocks.append((vid, vname, side, top, False))
+            blocks.append((vid, vname, side, top, "cube"))
             recipes.append(("cut", f"{vid}_from_{stone}_stonecutting", source, f"create:{vid}", 1))
-            # Flint has room for only 30 slab-shaped plugin block states, which Create's own
-            # parts need: the palette slabs wait for more room (and stairs and walls for shapes).
+            # Slabs and stairs as vanilla's (plugin API 0.51 `halves` and `stairs`); walls wait
+            # for a wall shape.
             if slab and WITH_SLABS:
-                blocks.append((slab, slab_name, side, top, True))
+                stairs = slab[: -len("_slab")] + "_stairs"
+                stairs_name = slab_name[: -len(" Slab")] + " Stairs"
+                blocks.append((slab, slab_name, side, top, "slab"))
                 recipes.append(("cut", f"{slab}_from_{stone}_stonecutting", source, f"create:{slab}", 2))
                 recipes.append(("slab", slab, f"create:{vid}", f"create:{slab}", 6))
+                if WITH_STAIRS:
+                    blocks.append((stairs, stairs_name, side, top, "stairs"))
+                    recipes.append(("cut", f"{stairs}_from_{stone}_stonecutting", source, f"create:{stairs}", 1))
+                    recipes.append(("stairs", stairs, f"create:{vid}", f"create:{stairs}", 4))
 
     out = [
         "//! Create's stone palettes, written by `tools/gen_palette.py`: do not edit by hand.",
@@ -333,11 +342,11 @@ def main():
         "    };",
         "}",
         "",
-        "/// A palette block: id, name, side and top pictures, and whether it is a slab.",
-        "pub const BLOCKS: &[(&str, &str, &[u8], &[u8], bool)] = &[",
+        "/// A palette block: id, name, side and top pictures, and its shape (cube, slab, stairs).",
+        "pub const BLOCKS: &[(&str, &str, &[u8], &[u8], &str)] = &[",
     ]
     for vid, vname, side, top, slab in blocks:
-        out.append(f'    ("{vid}", "{vname}", pal!("{side}"), pal!("{top}"), {str(slab).lower()}),')
+        out.append(f'    ("{vid}", "{vname}", pal!("{side}"), pal!("{top}"), "{slab}"),')
     out.append("];")
     out.append("")
     out.append("/// Stonecutter recipes: name, the stone, what it becomes, how many.")
@@ -351,6 +360,13 @@ def main():
     out.append("pub const SLABS: &[(&str, &str, &str)] = &[")
     for kind, name, inp, outp, n in recipes:
         if kind == "slab":
+            out.append(f'    ("{name}", "{inp}", "{outp}"),')
+    out.append("];")
+    out.append("")
+    out.append("/// Stairs at the crafting table: name, the block (six as steps), the stairs (four).")
+    out.append("pub const STAIRS: &[(&str, &str, &str)] = &[")
+    for kind, name, inp, outp, n in recipes:
+        if kind == "stairs":
             out.append(f'    ("{name}", "{inp}", "{outp}"),')
     out.append("];")
     windows(out)

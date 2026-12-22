@@ -615,7 +615,7 @@ impl Plugin for Skills {
         Outcome::Allow
     }
 
-    fn on_menu_close(&mut self, p: Player, menu: u32) -> Outcome {
+    fn on_menu_close(&mut self, p: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
         self.menu_closed(&p, menu);
         Outcome::Allow
     }

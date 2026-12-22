@@ -241,8 +241,11 @@ its pitch by semitones; the wrench sets its size); Flint has no way to play Crea
 whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitch.
 
 The wrench on an encased cogwheel's end takes that shaft out and puts it back. Still to do: the stone palettes' slabs,
-stairs and walls (Flint has room for 30 slab states and no stair or wall shape yet; the
-84 palette cubes, windows and framed glass are done; window panes need a pane shape), the ponder scenes as books, and the triggers of the
+stairs and walls (plugin API 0.51 has vanilla-style stairs and slabs, but a stair takes 80
+of the 4096 plugin block states all plugins share, so 98 of them don't fit, and on Java only
+four slabs can have a look of their own; tools/gen_palette.py WITH_SLABS and WITH_STAIRS make
+them; no wall shape yet; the 84 palette cubes, windows and framed glass are done; window panes
+need a pane shape), the ponder scenes as books, and the triggers of the
 advancements listed below. Done here too: cuckoo
 clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
 bells (soul spots where mobs can spawn; block light is worked out from the lights nearby,

@@ -100,9 +100,11 @@ def main():
     m = run("locate structure monument", r"nearest minecraft:monument is at \[(-?\d+), [^,]+, (-?\d+)\]", 40)
     if expect(m, "there is an ocean monument"):
         x, z = int(m[1]), int(m[2])
-        go(x, z)
-        # Beside the monument, which is 58 blocks wide.
+        # Beside the monument, which is 58 blocks wide (go there first: Flint answers nothing
+        # for a column whose chunk is not loaded yet).
+        go(x - 40, z)
         beside = top(x - 40, z, "ocean_floor")
+        go(x, z)
         foot = next((y for y in range(-60, 60) if any(is_block(x, y, z, b) for b in ("prismarine", "prismarine_bricks"))), None)
         expect(foot is not None and beside is not None and abs(foot - beside) < 16, f"it stands on the floor: its foot at y {foot}, the floor beside it at y {beside}")
 

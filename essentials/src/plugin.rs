@@ -1066,7 +1066,7 @@ impl Plugin for Essentials {
         Outcome::Allow
     }
 
-    fn on_menu_close(&mut self, p: Player, menu: u32) -> Outcome {
+    fn on_menu_close(&mut self, p: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
         if let Some(s) = self.online.get_mut(&p.uuid) {
             if s.menu.as_ref().is_some_and(|(n, _)| *n == menu) {
                 s.menu = None;

@@ -175,7 +175,9 @@ def main():
     print("     ", op.run("map status"))
 
     # ---- the minimap ----
+    # Flint turns back a client's move of many blocks at once: teleport there instead.
     op.pk.clear()
+    op.run(f"tp @s {x + 0.5} {high + 30} {z + 0.5}")
     op.move(x + 0.5, high + 30, z + 0.5, False)
     op.pump(1.5)
     got = pictures(op)

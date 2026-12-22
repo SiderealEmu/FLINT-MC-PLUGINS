@@ -7,7 +7,7 @@ Skywright is an original plugin with its own parts, rules and pictures. It works
 own. With the [Create](../create) plugin beside it, Create's shafts can wind its
 mainsprings.
 
-It needs a Flint server with plugin API 0.42, like the other plugins here.
+It needs a Flint server with plugin API 0.51, like the other plugins here.
 
 ## A first ship
 

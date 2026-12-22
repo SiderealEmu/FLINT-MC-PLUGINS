@@ -5,7 +5,7 @@ them is a mini-boss: named, bigger, better armed and worth the fight. Java and B
 players both get it through the resource pack the server sends; there is nothing to install.
 (A Java player who declines the pack does not see the faces and clothes.)
 
-It needs a Flint server with plugin API 0.42.
+It needs a Flint server with plugin API 0.51.
 
 ## Looks
 
