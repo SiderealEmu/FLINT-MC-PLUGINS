@@ -341,7 +341,63 @@ def main():
     op.pump(1.5)
     expect(ferry() is not None, "and the harbour she leaves does not call her back at once")
 
-    # 8. With the Create plugin loaded too, a shaft winds a mainspring.
+    # 8. A cart too heavy to fly drives on wheels: up steps, down again, not through a wall.
+    op.run("kill @e[tag=skywright]")
+    op.run(f"gamemode creative {NAME}")
+    op.run(f"tp {NAME} 200.5 {fy} 203.5 180 0", 2.0)
+    op.run(f"fill 190 {fy} 150 210 {fy + 6} 204 air")
+    op.run(f"fill 199 {h} 198 201 {h} 202 oak_planks")
+    for z in (198, 202):
+        op.run(f"setblock 199 {fy} {z} skywright:road_wheel[facing=west]")
+        op.run(f"setblock 201 {fy} {z} skywright:road_wheel[facing=east]")
+    op.run(f"setblock 200 {h + 1} 200 skywright:helm[facing=south]")
+    op.run(f"setblock 201 {h + 1} 200 skywright:clatter_engine[facing=south]")
+    # Two steps up at z 190 and 186, down again at 180, and a wall at 160.
+    op.run(f"fill 190 {fy} 180 210 {fy} 190 stone")
+    op.run(f"fill 190 {h} 180 210 {h} 186 stone")
+    op.run(f"fill 190 {fy} 160 210 {fy + 4} 160 stone_bricks", 0.5)
+    op.run(f"give {NAME} coal 64", 0.4)
+    op.use_on(201, h + 1, 200)
+    op.pump(0.4)
+    op.use_on(200, h + 1, 200)
+    op.pump(1.0)
+    d_, _ = answer(0)
+    t = json.dumps(d_)
+    expect("Wheels: 4" in t and "drives on her wheels" in t, f"the helm says what her wheels carry ({t[:300]})")
+    op.pump(0.5)
+
+    def cart():
+        r = " ".join(op.run("ship list", 0.2))
+        m = [tuple(int(v) for v in t) for t in re.findall(r"(\d+) blocks at (-?\d+) (-?\d+) (-?\d+), heading (\d+)", r)]
+        return next((t for t in m if 180 < t[1] < 220), None)
+
+    was = cart()
+    expect(was and was[2] == h + 1 and was[3] == 200, f"she stands on her wheels ({was})")
+    op.send(SB_INPUT, bytes([FORWARD]))
+    path = []
+    for _ in range(24):
+        path.append(cart())
+        op.pump(0.15)
+    op.send(SB_INPUT, b"\0")
+    op.pump(1.5)
+    end = cart()
+    top = max(p[2] for p in path if p)
+    expect(top == h + 3, f"she climbs both steps ({path})")
+    expect(end and end[2] == h + 1 and end[3] == 163, f"comes down again and stops at the wall ({end})")
+    op.send(SB_INPUT, bytes([BACK]))
+    op.pump(1.5)
+    op.send(SB_INPUT, bytes([FORWARD | RIGHT]))
+    op.pump(1.5)
+    op.send(SB_INPUT, b"\0")
+    op.pump(1.0)
+    now = cart()
+    expect(now and now[4] not in (0, 360) and now[2] == h + 1, f"she backs off and turns ({now})")
+    said = op.run("ship dock", 1.0)
+    expect(cart() is None and count("@e[tag=skywright]") == 0, f"and docks ({said})")
+    wheels = sum(passed(f"if block {x} {fy} {z} skywright:road_wheel") for x in range(now[1] - 3, now[1] + 4) for z in range(now[3] - 3, now[3] + 4))
+    expect(wheels == 4, f"her wheels stand on the ground ({wheels})")
+
+    # 9. With the Create plugin loaded too, a shaft winds a mainspring.
     if "create" in " ".join(op.run("plugins", 0.4)).lower():
         op.run(f"tp {NAME} 40.5 {fy} 40.5", 1.0)
         op.run(f"setblock 42 {fy} 40 create:creative_motor[facing=east]")

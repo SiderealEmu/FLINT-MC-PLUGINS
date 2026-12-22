@@ -1,7 +1,7 @@
 # Skywright
 
-Build a ship out of blocks, fill its envelope with hot air, and fly it. It works for Java
-and Bedrock players, with nothing to install on their side.
+Build a ship out of blocks, fill its envelope with hot air, and fly it. Or put it on wheels
+and drive it. It works for Java and Bedrock players, with nothing to install on their side.
 
 Skywright is an original plugin with its own parts, rules and pictures. It works on its
 own. With the [Create](../create) plugin beside it, Create's shafts can wind its
@@ -37,6 +37,19 @@ ship touches a building, put **chocks** between them.
 With no key held the ship keeps its height. `/ship dock` also puts it down, square to the
 world, at the nearest place it fits. Chests keep their contents throughout.
 
+## On wheels
+
+A ship with **road wheels** drives on land, whether or not she can fly. Put the wheels at her
+very bottom with their faces out to her sides, a deck and a helm on top, and a clatter engine
+or a mainspring to turn them. Use the helm to cast off; it tells you what the wheels carry.
+
+- Forward and back drive her, up to 9 blocks a second. Back also brakes.
+- She climbs steps one block high and rolls down again. Two blocks stop her.
+- Each wheel carries the weight of 30 plank blocks. With more on them she is slower.
+- Water does not carry her: she sinks to the bottom and drives on there.
+- An airship with wheels can taxi. Jump lifts her off.
+- Telegraphs, harbour bells and lookouts work for carts too.
+
 Ships in the air survive a restart, and so do their crews' seats. If the server crashes
 right after a ship cast off or docked, before the world was saved, she is put back where she
 was, or back in the air if the world no longer holds her.
@@ -53,6 +66,7 @@ was, or back in the air if the world no longer holds her.
 | Airscrew | Drives the ship along the line it points. Pointing across, it helps her turn; upright, it lifts. In the air its blades spin, faster the harder it works |
 | Clatter Engine | Burns fuel to turn up to 4 airscrews at full power |
 | Mainspring | The same without fuel, for ten minutes, once a shaft has wound it |
+| Road Wheel | Carries the weight of 30 plank blocks and drives the ship on land. An engine or a spring turns 8 of them |
 | Fin | Makes a moving ship turn faster |
 | Chock | Marks where the ship ends |
 | Order Telegraph | Holds the ship's speed with nobody at the helm: stop, slow, half, full or astern |

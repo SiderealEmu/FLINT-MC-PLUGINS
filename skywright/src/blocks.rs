@@ -10,6 +10,7 @@ pub const CLATTER_ENGINE: &str = "skywright:clatter_engine";
 pub const MAINSPRING: &str = "skywright:mainspring";
 pub const BUOYSTONE: &str = "skywright:buoystone";
 pub const FIN: &str = "skywright:fin";
+pub const WHEEL: &str = "skywright:road_wheel";
 pub const CHOCK: &str = "skywright:chock";
 pub const TELEGRAPH: &str = "skywright:telegraph";
 pub const WEATHERGLASS: &str = "skywright:weatherglass";
@@ -88,7 +89,7 @@ pub fn stays(state: &str) -> bool {
 /// Whether a block fills its whole space: it holds hot air in, and hides what is behind it
 /// (glass holds air but hides nothing, see `hides`).
 pub fn is_full(state: &str) -> bool {
-    if is_open(state) {
+    if is_open(state) || id(state) == WHEEL {
         return false;
     }
     let p = path(state);
@@ -123,7 +124,7 @@ pub fn weight(state: &str) -> f64 {
         SAILCLOTH => return 0.15,
         FIN | BENCH => return 0.5,
         BUOYSTONE => return 0.5,
-        TELEGRAPH | WEATHERGLASS => return 1.0,
+        TELEGRAPH | WEATHERGLASS | WHEEL => return 1.0,
         AIRSCREW => return 1.5,
         EMBER_BOX | HELM => return 2.0,
         MAINSPRING | CLATTER_ENGINE => return 4.0,

@@ -26,6 +26,15 @@ const CLIMB: f64 = 0.25;
 const SINK: f64 = 0.22;
 /// The fastest a ship falls.
 const FALL: f64 = 0.6;
+/// Weight one wheel carries at full speed.
+pub const WHEEL_CARRY: f64 = 30.0;
+/// Wheels one engine or spring turns at full power.
+pub const WHEELS_PER_DRIVE: f64 = 8.0;
+/// Blocks a tick on wheels, at most.
+const ROAD_SPEED: f64 = 0.45;
+/// How fast a ship on wheels gets up to speed, and how fast she brakes.
+const PULL: f64 = 0.015;
+const BRAKE: f64 = 0.04;
 
 /// What the parts of a ship add up to.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -39,6 +48,10 @@ pub struct Rig {
     pub across: f64,
     pub upright: f64,
     pub fins: f64,
+    /// Wheels that can roll the ship ahead: at her very bottom, with their axles across her.
+    pub wheels: f64,
+    /// Wheels that cannot.
+    pub idle_wheels: f64,
     /// How many blocks the wind meets head on, and from the side.
     pub front: f64,
     pub side: f64,
@@ -64,6 +77,7 @@ impl Rig {
             r.ahead = [-x, -z];
         }
         let mut faces: [std::collections::HashSet<(i32, i32)>; 2] = Default::default();
+        let bottom = hull.iter().map(|b| b.at[1]).min();
         for b in hull {
             r.weight += blocks::weight(&b.state);
             faces[0].insert((b.at[1], b.at[2]));
@@ -71,6 +85,11 @@ impl Rig {
             match blocks::id(&b.state) {
                 blocks::BUOYSTONE => r.stone_lift += STONE_LIFT,
                 blocks::FIN => r.fins += 1.0,
+                blocks::WHEEL => {
+                    let w = way(blocks::prop(&b.state, "facing").unwrap_or("north"));
+                    let across = w[0] * r.ahead[0] + w[1] * r.ahead[1] == 0.0;
+                    if across && Some(b.at[1]) == bottom { r.wheels += 1.0 } else { r.idle_wheels += 1.0 }
+                }
                 blocks::AIRSCREW => match blocks::prop(&b.state, "facing").unwrap_or("north") {
                     "up" | "down" => r.upright += 1.0,
                     f => {
@@ -90,6 +109,11 @@ impl Rig {
 
     pub fn screws(&self) -> f64 {
         self.along + self.across + self.upright
+    }
+
+    /// Whether she can get about at all: in the air or on her wheels.
+    pub fn can_go(&self) -> bool {
+        self.wheels > 0.0 || self.can_fly()
     }
 
     /// Whether the ship could leave the ground with everything lit and running.
@@ -193,6 +217,54 @@ pub fn steer(rig: &Rig, m: &mut Motion, helm: Helm, hot: f64, drives: f64) -> Us
         used.drive = used.drive.max(helm.throttle.abs()).max(helm.turn.abs() * 0.5);
     }
     used
+}
+
+/// One tick with the wheels on the ground, after `steer`: they pull or brake her along the way
+/// she points, keep her from sliding sideways and steer her. Returns the share of full drive
+/// this took.
+pub fn roll(rig: &Rig, m: &mut Motion, helm: Helm, drives: f64) -> f64 {
+    let power = (drives * WHEELS_PER_DRIVE / rig.wheels).min(1.0);
+    let laden = (rig.wheels * WHEEL_CARRY / rig.weight.max(1.0)).min(1.0);
+    let ahead = turned(rig.ahead, m.yaw);
+    let beam = [-ahead[1], ahead[0]];
+    let mut along = m.vel[0] * ahead[0] + m.vel[2] * ahead[1];
+    let across = (m.vel[0] * beam[0] + m.vel[2] * beam[1]) * 0.5;
+    let throttle = if helm.throttle < 0.0 { helm.throttle * 0.5 } else { helm.throttle };
+    let goal = throttle * ROAD_SPEED * power * laden;
+    if throttle * along < 0.0 {
+        // Brakes need no engine.
+        along -= along.signum() * BRAKE.min(along.abs());
+    } else if goal == 0.0 || along.abs() > goal.abs() {
+        along *= 0.96;
+    } else {
+        along += (goal - along).clamp(-PULL, PULL);
+    }
+    m.vel[0] = along * ahead[0] + across * beam[0];
+    m.vel[2] = along * ahead[1] + across * beam[1];
+    // She turns best under way, and slowly on the spot if something drives her wheels.
+    let most = (0.8 * power + 2.7 * (along.abs() / 0.2).min(1.0)) * (0.5 + 0.5 * laden);
+    m.spin += (helm.turn * most - m.spin) * 0.3;
+    if m.spin.abs() < 0.002 {
+        m.spin = 0.0;
+    }
+    if power > 0.0 { helm.throttle.abs().max(helm.turn.abs() * 0.3) } else { 0.0 }
+}
+
+/// How fast a wheel (at a cell, facing the way it did when she was launched) is seen to turn
+/// round the model's z axis so that it rolls over the ground, in degrees a tick. In steps,
+/// because each change is sent to everyone near.
+pub fn wheel_spin(rig: &Rig, m: &Motion, at: Cell, facing: &str) -> f32 {
+    let ahead = turned(rig.ahead, m.yaw);
+    let along = m.vel[0] * ahead[0] + m.vel[2] * ahead[1];
+    // As she turns to the right, the wheels on her left go faster.
+    let right = at[2] as f64 * rig.ahead[0] - at[0] as f64 * rig.ahead[1];
+    let speed = along - m.spin.to_radians() * right;
+    let out = way(facing);
+    // Which side of her it is on: its outer face looks to the right (1) or the left (-1).
+    let side = out[1] * rig.ahead[0] - out[0] * rig.ahead[1];
+    // Half a block is the wheel's radius.
+    let degrees = side * (speed / 0.5).to_degrees();
+    ((degrees / 8.0).round() * 8.0) as f32
 }
 
 /// Takes what a tick used out of the boxes, engines and springs.
@@ -353,5 +425,86 @@ mod tests {
         assert_eq!(screw_spin(idle, Helm::default(), 1.0), 6.0);
         assert_eq!(screw_spin(full, ahead, 1.0), 36.0);
         assert_eq!(screw_spin(full, astern, 1.0), -36.0);
+    }
+
+    /// A cart that points north: a helm on a deck of nine planks on four wheels.
+    fn cart(more: &[Block]) -> Vec<Block> {
+        let mut b = vec![block([0; 3], "skywright:helm[facing=south]")];
+        for x in -1..=1 {
+            for z in -1..=1 {
+                b.push(block([x, -1, z], "minecraft:oak_planks"));
+            }
+        }
+        for z in [-1, 1] {
+            b.push(block([-1, -2, z], "skywright:road_wheel[facing=west]"));
+            b.push(block([1, -2, z], "skywright:road_wheel[facing=east]"));
+        }
+        b.extend_from_slice(more);
+        b
+    }
+
+    fn drive(rig: &Rig, m: &mut Motion, helm: Helm, drives: f64, ticks: usize) -> f64 {
+        let mut used = 0.0;
+        for _ in 0..ticks {
+            used = roll(rig, m, helm, drives);
+            (m.pos[0], m.pos[2], m.yaw) = (m.pos[0] + m.vel[0], m.pos[2] + m.vel[2], m.yaw + m.spin);
+        }
+        used
+    }
+
+    const GO: Helm = Helm { throttle: 1.0, turn: 0.0, climb: 0.0 };
+
+    #[test]
+    fn wheels_count_at_the_bottom_and_along_her_sides() {
+        let r = Rig::of(&cart(&[]));
+        assert_eq!((r.wheels, r.idle_wheels), (4.0, 0.0));
+        assert!(!r.can_fly());
+        let r = Rig::of(&cart(&[block([0, -2, 1], "skywright:road_wheel[facing=south]"), block([2, -1, 0], "skywright:road_wheel[facing=east]")]));
+        assert_eq!((r.wheels, r.idle_wheels), (4.0, 2.0));
+        // Something hangs lower: the wheels are off the ground.
+        let r = Rig::of(&cart(&[block([0, -2, 0], "minecraft:oak_planks"), block([0, -3, 0], "minecraft:oak_planks")]));
+        assert_eq!((r.wheels, r.idle_wheels), (0.0, 4.0));
+    }
+
+    #[test]
+    fn a_cart_drives_brakes_and_turns() {
+        let r = Rig::of(&cart(&[]));
+        let mut m = still();
+        assert_eq!(drive(&r, &mut m, GO, 1.0, 60), 1.0);
+        assert!((m.vel[2] + ROAD_SPEED).abs() < 0.01 && m.vel[0].abs() < 1e-9, "{m:?}");
+        let z = m.pos[2];
+        drive(&r, &mut m, Helm { throttle: -1.0, ..GO }, 0.0, 14);
+        assert!(m.vel[2].abs() < 1e-9 && z - m.pos[2] < 4.0, "brakes without an engine: {m:?}");
+        let mut m = still();
+        assert_eq!(drive(&r, &mut m, Helm { turn: 1.0, ..GO }, 0.0, 60), 0.0);
+        assert_eq!((m.pos, m.yaw), (still().pos, 0.0), "nothing drives her");
+        drive(&r, &mut m, Helm { throttle: 0.0, turn: 1.0, climb: 0.0 }, 1.0, 20);
+        assert!(m.yaw > 5.0 && m.yaw < 20.0, "slowly on the spot: {m:?}");
+        // Coasting she comes to rest.
+        drive(&r, &mut m, GO, 1.0, 60);
+        drive(&r, &mut m, Helm::default(), 1.0, 200);
+        assert!(m.vel[0].hypot(m.vel[2]) < 1e-3);
+    }
+
+    #[test]
+    fn too_much_weight_slows_wheels() {
+        let load: Vec<Block> = (0..60).map(|i| block([i % 3 - 1, i / 9, i / 3 % 3 + 2], "minecraft:iron_block")).collect();
+        let r = Rig::of(&cart(&load));
+        let mut m = still();
+        drive(&r, &mut m, GO, 1.0, 100);
+        assert!(-m.vel[2] < 0.2 && -m.vel[2] > 0.05, "{m:?}");
+    }
+
+    #[test]
+    fn wheels_are_seen_to_roll_the_way_she_goes() {
+        let r = Rig::of(&cart(&[]));
+        let mut m = Motion { vel: [0.0, 0.0, -0.4], ..still() };
+        // Going north, the top of a wheel moves north. Seen from the east (her right side) that
+        // is clockwise; the model's front is its -z end, so about its +z axis it is positive.
+        let (left, right) = (wheel_spin(&r, &m, [-1, -2, 0], "west"), wheel_spin(&r, &m, [1, -2, 0], "east"));
+        assert_eq!((left, right), (-48.0, 48.0));
+        m = Motion { vel: [0.0; 3], spin: 3.5, ..still() };
+        let (left, right) = (wheel_spin(&r, &m, [-3, -2, 0], "west"), wheel_spin(&r, &m, [3, -2, 0], "east"));
+        assert_eq!((left, right), (-24.0, -24.0), "on the spot they turn against each other");
     }
 }
