@@ -251,5 +251,10 @@ pub fn cutting(item: &str) -> Option<((String, u8), u32)> {
     if name == "stripped_bamboo_block" {
         return Some((("minecraft:bamboo_planks".into(), 6), 50));
     }
-    data::STONECUTTING.iter().find(|r| r.0 == item).map(|r| ((r.1.to_string(), r.2), 100))
+    data::STONECUTTING
+        .iter()
+        .find(|r| r.0 == item)
+        .map(|r| ((r.1.to_string(), r.2), 100))
+        // The palettes of Create's own stones, which Flint's stonecutter cannot take.
+        .or_else(|| crate::palette::CUTTING.iter().find(|r| r.1 == item).map(|r| ((r.2.to_string(), r.3), 100)))
 }
