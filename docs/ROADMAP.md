@@ -131,11 +131,12 @@ slowing down), redstone contacts and minecart contraptions (the cart assembler s
 a vanilla rail, since Flint has no plugin rails; sneaking with a wrench picks a loaded cart
 up as a Minecart Contraption item, containers and all, and the item used on a rail puts it
 back; minecart couplings tie two carts so each pulls the other along, and a wrench takes
-them off) are done too. So are the mechanical roller
+them off; a coupled pair picked up by an assembler carries one load between them, turned
+the way they line up) are done too. So are the mechanical roller
 (tunnel mode: it crushes what stands in the two blocks over the ground ahead and hurts what
 is there) and portable storage and fluid interfaces (two facing each other trade with the
 containers or tanks joined to the far one; a redstone signal keeps them apart). Still to do:
-gantry carriages driving powered shafts, one load riding two coupled carts, deployers and other actors working
+gantry carriages driving powered shafts, deployers and other actors working
 while they move, the roller's paving modes and the interfaces stopping a structure that is
 still moving (both need Flint to let a plugin reach the contents of a moving structure),
 switching contraption controls while moving (Flint structures take no clicks). An actor's item

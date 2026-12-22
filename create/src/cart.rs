@@ -42,6 +42,11 @@ pub struct Mount {
     /// (degrees about the vertical, anticlockwise from east, seen from above).
     pub heading: f64,
     pub start: f64,
+    /// A cart coupled to this one that carries the load with it (`CouplingHandler`'s
+    /// two-cart contraptions): the load then sits between the two, turned the way they
+    /// line up, and `off` is where its middle was from the carts' midpoint when picked up.
+    pub partner: Option<i32>,
+    pub off: (f64, f64),
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -151,7 +156,21 @@ fn assemble(c: &mut Create, k: Key, cart: &Entity, rail: &str) -> Result<(), Str
     let mid = state::block_pos(&(k.0, rail_at)).center();
     let heading = rail_heading(rail);
     let mode = c.assemblers.get(&k).map(|a| a.mode).unwrap_or(0);
-    c.mounts.insert(cart.id, Mount { id, mode, rise: mid.y - cart.location.y, heading, start: heading });
+    // A cart coupled to another free one shares the load with it.
+    let partner = crate::coupling::partner(cart.id).filter(|p| !c.mounts.contains_key(p)).and_then(server::get_entity);
+    let (heading, off, partner) = match partner {
+        Some(p) => {
+            let (dx, dz) = (cart.location.x - p.location.x, cart.location.z - p.location.z);
+            let h = (-dz).atan2(dx).to_degrees();
+            let (mx, mz) = ((cart.location.x + p.location.x) / 2.0, (cart.location.z + p.location.z) / 2.0);
+            (h, (mid.x - mx, mid.z - mz), Some(p.id))
+        }
+        None => (heading, (0.0, 0.0), None),
+    };
+    c.mounts.insert(cart.id, Mount { id, mode, rise: mid.y - cart.location.y, heading, start: heading, partner, off });
+    if let Some(p) = partner {
+        crate::coupling::carrying(cart.id, p);
+    }
     Ok(())
 }
 
@@ -186,6 +205,17 @@ pub fn follow(now: f64, vx: f64, vz: f64) -> f64 {
     let d = (-vz).atan2(vx).to_degrees();
     let mut best = d;
     for cand in [d, d + 180.0, d - 180.0, d + 360.0, d - 360.0] {
+        if wrap(cand - now).abs() < wrap(best - now).abs() {
+            best = cand;
+        }
+    }
+    now + wrap(best - now)
+}
+
+/// A heading the way two carts line up, kept within half a turn of the last one.
+fn follow_exact(now: f64, d: f64) -> f64 {
+    let mut best = d;
+    for cand in [d + 360.0, d - 360.0] {
         if wrap(cand - now).abs() < wrap(best - now).abs() {
             best = cand;
         }
@@ -272,6 +302,23 @@ pub fn tick(c: &mut Create) {
             c.mounts.remove(&cart);
             continue;
         };
+        // Shared with a coupled cart: between the two, turned the way they line up.
+        if let Some(p) = m.partner.and_then(server::get_entity) {
+            let l = e.location;
+            let (dx, dz) = (l.x - p.location.x, l.z - p.location.z);
+            let heading = if dx * dx + dz * dz > 1e-4 { follow_exact(m.heading, (-dz).atan2(dx).to_degrees()) } else { m.heading };
+            let t = (heading - m.start).to_radians();
+            let (ox, oz) = (m.off.0 * t.cos() + m.off.1 * t.sin(), -m.off.0 * t.sin() + m.off.1 * t.cos());
+            let at = Vec3::new((l.x + p.location.x) / 2.0 + ox, (l.y + p.location.y) / 2.0 + m.rise, (l.z + p.location.z) / 2.0 + oz);
+            let _ = server::move_structure(m.id, at, Turn::about(up(), heading - m.start), 1);
+            if let Some(mm) = c.mounts.get_mut(&cart) {
+                mm.heading = heading;
+            }
+            if c.tick % 2 == 0 {
+                contraption::act(m.id);
+            }
+            continue;
+        }
         let v = server::velocity(cart).unwrap_or(Vec3::new(0.0, 0.0, 0.0));
         let mut heading = m.heading;
         if m.mode != 2 && (v.x * v.x + v.z * v.z) > 1e-4 {
@@ -454,7 +501,7 @@ pub fn place(c: &mut Create, player: &Player, rail: BlockPos, held: &ItemStack) 
     };
     let heading = rail_heading(&server::get_block(rail));
     let rise = 0.5 - 0.0625;
-    c.mounts.insert(cart, Mount { id, mode: 0, rise, heading, start: heading });
+    c.mounts.insert(cart, Mount { id, mode: 0, rise, heading, start: heading, partner: None, off: (0.0, 0.0) });
     if player.game_mode != GameMode::Creative {
         server::take_item(player.id, ITEM, 1);
     }

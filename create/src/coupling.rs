@@ -19,6 +19,8 @@ struct Tie {
     a: i32,
     b: i32,
     length: f64,
+    /// Kept at its length both ways, as when the two carry one load.
+    rigid: bool,
 }
 
 thread_local! {
@@ -69,7 +71,7 @@ pub fn used(_c: &mut Create, player: &Player, cart: &Entity) -> bool {
         say(player, "§ca cart takes at most two couplings");
         return true;
     }
-    TIES.with(|t| t.borrow_mut().push(Tie { a: first, b: cart.id, length: length.max(SHORTEST) }));
+    TIES.with(|t| t.borrow_mut().push(Tie { a: first, b: cart.id, length: length.max(SHORTEST), rigid: false }));
     if player.game_mode != GameMode::Creative {
         server::take_item(player.id, ITEM, 1);
     }
@@ -125,11 +127,12 @@ pub fn tick() {
         let vb = server::velocity(tie.b).unwrap_or(Vec3::new(0.0, 0.0, 0.0));
         let along = |v: Vec3| v.x * n.x + v.y * n.y + v.z * n.z;
         let rel = along(vb) - along(va);
+        let shortest = if tie.rigid { tie.length } else { SHORTEST };
         // How fast the gap should change this tick: half the stretch closed each tick.
         let want = if d > tie.length {
             -((d - tie.length) * 0.5).min(1.0)
-        } else if d < SHORTEST {
-            ((SHORTEST - d) * 0.5).min(1.0)
+        } else if d < shortest - 0.05 {
+            ((shortest - d) * 0.5).min(1.0)
         } else {
             continue;
         };
@@ -142,4 +145,20 @@ pub fn tick() {
         server::set_velocity(tie.b, Vec3::new(vb.x + n.x * half, vb.y, vb.z + n.z * half));
     }
     TIES.with(|t| *t.borrow_mut() = keep);
+}
+
+/// The cart coupled to this one, if any.
+pub fn partner(cart: i32) -> Option<i32> {
+    TIES.with(|t| t.borrow().iter().find_map(|x| if x.a == cart { Some(x.b) } else if x.b == cart { Some(x.a) } else { None }))
+}
+
+/// Two coupled carts carry one load: the coupling becomes rigid at its length now.
+pub fn carrying(a: i32, b: i32) {
+    TIES.with(|t| {
+        for x in t.borrow_mut().iter_mut() {
+            if (x.a == a && x.b == b) || (x.a == b && x.b == a) {
+                x.rigid = true;
+            }
+        }
+    })
 }

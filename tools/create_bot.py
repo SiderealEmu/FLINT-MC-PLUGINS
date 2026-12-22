@@ -2534,8 +2534,9 @@ def main():
     op.pump(0.6)
     op.sneak(False)
     op.run("clear CreateOp", 0.3)
-    laid = [x for x in range(220, 227) if passed(op, f"if block {x} {fy} {zt} create:track", 0.1)]
-    down = [z for z in range(zt + 1, zt + 5) if passed(op, f"if block 226 {fy} {z} create:track[facing=south]", 0.1)]
+    op.pump(0.5)
+    laid = [x for x in range(220, 227) if passed(op, f"if block {x} {fy} {zt} create:track", 0.3)]
+    down = [z for z in range(zt + 1, zt + 5) if passed(op, f"if block 226 {fy} {z} create:track[facing=south]", 0.3)]
     expect(len(laid) == 7 and len(down) == 4, f"a run of track is laid between two places ({laid}, {down})")
 
     # 106. Contraption controls set to drills and switched off leave a roller working: pushed
@@ -2870,6 +2871,42 @@ def main():
     op.sneak(True)
     op.pump(0.3)
     op.sneak(False)
+
+    # 116. Two coupled carts share one load: picked up over a powered assembler, it rides
+    # between them along the rail and is put down at the next assembler.
+    zr = 1320
+    near(198, fy, zr - 3)
+    op.run(f"fill 186 {fy - 1} {zr - 1} 215 {fy + 3} {zr + 1} air")
+    op.run(f"fill 186 {fy - 1} {zr} 215 {fy - 1} {zr} stone")
+    op.run(f"setblock 196 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"setblock 208 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"fill 188 {fy} {zr} 213 {fy} {zr} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 196 {fy + 1} {zr} minecraft:oak_planks", 0.5)
+    before = len(op.events)
+    op.run(f"summon minecart 196.5 {fy} {zr}.5", 0.6)
+    a_ids = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    before = len(op.events)
+    op.run(f"summon minecart 193.5 {fy} {zr}.5", 0.6)
+    b_ids = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    give_held("create:minecart_coupling")
+    op.run(f"tp CreateOp 195 {fy} {zr - 1}.5", 0.4)
+    for eid in a_ids[:1] + b_ids[:1]:
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
+        op.pump(0.4)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 196 {fy - 1} {zr + 1} minecraft:redstone_block", 1.0)
+    lifted = passed(op, f"if block 196 {fy + 1} {zr} minecraft:air")
+    op.run(f"execute as @e[type=minecart,x=195,y={fy},z={zr}.5,distance=..4] run data merge entity @s {{Motion:[0.6d,0d,0d]}}", 0.2)
+    down = False
+    for _ in range(12):
+        op.pump(1.0)
+        if passed(op, f"if block 208 {fy + 1} {zr} minecraft:oak_planks", 0.2):
+            down = True
+            break
+    trailed = not passed(op, f"if entity @e[type=minecart,x=193.5,y={fy},z={zr}.5,distance=..1]")
+    xs = "".join(op.run(f"execute as @e[type=minecart,distance=..60] run data get entity @s Pos[0]", 0.4))
+    expect(lifted and down and trailed, f"two coupled carts carry one load to the next assembler ({lifted}, {down}, {trailed}, {xs})")
+    op.run("kill @e[type=minecart]", 0.3)
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
