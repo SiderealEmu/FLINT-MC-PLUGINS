@@ -1,0 +1,163 @@
+//! Every item there is, by category, and the search.
+
+use flint_plugin::{CreativeTab, ItemInfo};
+
+/// One item of the book.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    pub id: String,
+    pub name: String,
+    pub max_stack: u8,
+    /// Its category (an index into `Index::categories`); none for what is in no tab of the
+    /// creative inventory, which the book does not list.
+    pub category: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Category {
+    pub name: String,
+    /// The item that stands for it.
+    pub icon: String,
+    /// Its items, as places in `Index::entries`.
+    pub items: Vec<usize>,
+}
+
+#[derive(Debug, Default)]
+pub struct Index {
+    pub entries: Vec<Entry>,
+    pub categories: Vec<Category>,
+}
+
+/// The game's own categories, with the item that stands for each.
+const VANILLA: [(CreativeTab, &str, &str); 4] = [
+    (CreativeTab::Construction, "Building Blocks", "minecraft:bricks"),
+    (CreativeTab::Nature, "Nature", "minecraft:grass_block"),
+    (CreativeTab::Equipment, "Equipment", "minecraft:iron_sword"),
+    (CreativeTab::Items, "Items", "minecraft:lantern"),
+];
+
+/// A name for a plugin that gives none but its id: "Warp Gates" for `warp-gates`.
+fn spelled(id: &str) -> String {
+    let mut out = String::new();
+    for word in id.split(['-', '_']).filter(|w| !w.is_empty()) {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        let mut letters = word.chars();
+        out.extend(letters.next().into_iter().flat_map(char::to_uppercase));
+        out.push_str(letters.as_str());
+    }
+    out
+}
+
+impl Index {
+    /// `plugins`: the id and the name of each plugin.
+    pub fn new(items: Vec<ItemInfo>, plugins: &[(String, String)]) -> Index {
+        let mut out = Index::default();
+        for (_, name, icon) in VANILLA {
+            out.categories.push(Category { name: name.into(), icon: icon.into(), items: Vec::new() });
+        }
+        let mut of_plugin: Vec<(String, usize)> = Vec::new();
+        for it in items {
+            let space = it.id.split(':').next().unwrap_or_default();
+            let category = if space == "minecraft" {
+                it.tab.and_then(|tab| VANILLA.iter().position(|v| v.0 == tab))
+            } else if let Some((_, at)) = of_plugin.iter().find(|(p, _)| p == space) {
+                Some(*at)
+            } else {
+                let name = plugins.iter().find(|(id, name)| id == space && name != id).map(|(_, name)| name.clone());
+                out.categories.push(Category { name: name.unwrap_or_else(|| spelled(space)), icon: it.id.clone(), items: Vec::new() });
+                of_plugin.push((space.to_string(), out.categories.len() - 1));
+                Some(out.categories.len() - 1)
+            };
+            if let Some(c) = category {
+                out.categories[c].items.push(out.entries.len());
+            }
+            out.entries.push(Entry { id: it.id, name: it.name, max_stack: it.max_stack, category });
+        }
+        out
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Entry> {
+        self.entries.iter().find(|e| e.id == id)
+    }
+
+    pub fn category_of(&self, id: &str) -> Option<&str> {
+        self.get(id)?.category.map(|c| self.categories[c].name.as_str())
+    }
+
+    /// The items whose name, id or category has every word of the text, the best first: the
+    /// name itself, names that start with the text, names with a word that does, names that
+    /// have it anywhere, and then what only matches by its id or category.
+    pub fn search(&self, text: &str) -> Vec<usize> {
+        let text = text.trim().to_lowercase();
+        let words: Vec<&str> = text.split_whitespace().collect();
+        if words.is_empty() {
+            return Vec::new();
+        }
+        let mut found: Vec<(u8, usize)> = Vec::new();
+        for (i, e) in self.entries.iter().enumerate() {
+            let Some(category) = e.category else { continue };
+            let name = e.name.to_lowercase();
+            let rank = if name == text {
+                0
+            } else if name.starts_with(&text) {
+                1
+            } else if words.iter().all(|w| name.split(' ').any(|n| n.starts_with(w))) {
+                2
+            } else if words.iter().all(|w| name.contains(w)) {
+                3
+            } else {
+                let more = format!("{name} {} {}", e.id, self.categories[category].name.to_lowercase());
+                if !words.iter().all(|w| more.contains(w)) {
+                    continue;
+                }
+                4
+            };
+            found.push((rank, i));
+        }
+        found.sort();
+        found.into_iter().map(|(_, i)| i).collect()
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    pub fn index() -> Index {
+        let it = |id: &str, name: &str, tab| ItemInfo { id: id.into(), name: name.into(), max_stack: 64, tab };
+        let items = vec![
+            it("minecraft:oak_planks", "Oak Planks", Some(CreativeTab::Construction)),
+            it("minecraft:stick", "Stick", Some(CreativeTab::Items)),
+            it("minecraft:sticky_piston", "Sticky Piston", Some(CreativeTab::Items)),
+            it("minecraft:joystick_thing", "Joystick", Some(CreativeTab::Items)),
+            it("minecraft:barrier", "Barrier", None),
+            it("create:cogwheel", "Cogwheel", Some(CreativeTab::Construction)),
+            it("create:wrench", "Wrench", Some(CreativeTab::Items)),
+            it("warp-gates:gate", "Gate", Some(CreativeTab::Construction)),
+        ];
+        Index::new(items, &[("create".into(), "Create".into()), ("warp-gates".into(), "warp-gates".into())])
+    }
+
+    #[test]
+    fn plugins_have_a_category_each() {
+        let i = index();
+        let names: Vec<(&str, usize)> = i.categories.iter().map(|c| (c.name.as_str(), c.items.len())).collect();
+        assert_eq!(names, [("Building Blocks", 1), ("Nature", 0), ("Equipment", 0), ("Items", 3), ("Create", 2), ("Warp Gates", 1)]);
+        assert_eq!(i.categories[4].icon, "create:cogwheel");
+        assert_eq!(i.category_of("create:wrench"), Some("Create"));
+        assert_eq!(i.category_of("minecraft:barrier"), None);
+    }
+
+    #[test]
+    fn the_best_match_comes_first() {
+        let i = index();
+        let found = |t: &str| i.search(t).into_iter().map(|n| i.entries[n].name.as_str()).collect::<Vec<_>>();
+        assert_eq!(found("stick"), ["Stick", "Sticky Piston", "Joystick"]);
+        assert_eq!(found(" PLANKS oak "), ["Oak Planks"]);
+        assert_eq!(found("create"), ["Cogwheel", "Wrench"]);
+        assert_eq!(found("create wre"), ["Wrench"]);
+        assert!(found("barrier").is_empty() && found("  ").is_empty() && found("zzz").is_empty());
+    }
+}

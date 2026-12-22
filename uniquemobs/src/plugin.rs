@@ -116,6 +116,10 @@ fn odds(c: &config::Bosses, distance: f64) -> f64 {
 }
 
 impl Plugin for UniqueMobs {
+    fn info(info: PluginInfo) -> PluginInfo {
+        PluginInfo { name: "Unique Mobs".into(), ..info }
+    }
+
     fn content() -> Content {
         let read = |folder: &str| -> Vec<(String, Vec<u8>)> {
             looks::custom_names(folder).into_iter().filter_map(|n| std::fs::read(format!("{folder}/{n}.png")).ok().map(|b| (n, b))).collect()

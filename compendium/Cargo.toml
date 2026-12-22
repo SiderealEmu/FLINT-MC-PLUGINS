@@ -1,0 +1,13 @@
+[package]
+name = "compendium"
+version = "0.1.0"
+edition = "2024"
+description = "Compendium for Flint: look up every item and recipe on the server, with search and a category for each plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { workspace = true }

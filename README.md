@@ -6,6 +6,7 @@ to install on their side.
 
 | Plugin | What it is |
 |---|---|
+| [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
@@ -68,6 +69,7 @@ top of the file for how to run it. `tools/essentials_bot.py` does the same for E
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
 Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
-`tools/emberdeep_bot.py` for Emberdeep, and
+`tools/emberdeep_bot.py` for Emberdeep, `tools/compendium_bot.py` (and
+`tools/compendium_bedrock.js` for a Bedrock player) for Compendium, and
 `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.

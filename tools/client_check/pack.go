@@ -137,5 +137,10 @@ func checkPack(b []byte, blocks []protocol.BlockEntry, items []protocol.ItemEntr
 			}
 		}
 	}
+	for key := range categories {
+		if !bytes.Contains(files["texts/en_US.lang"], []byte(key+"=")) {
+			fail("creative", "the pack has no name for the category %s", key)
+		}
+	}
 	fmt.Printf("ok   read the pack: %d files, %d shapes\n", len(files), len(geometry))
 }

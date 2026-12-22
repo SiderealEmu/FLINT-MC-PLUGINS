@@ -229,8 +229,29 @@ func checkCreative(seen map[uint32][][]byte, byID map[int32]string) {
 			fail("creative", "entry %d shows item %d, which is in no list", it.CreativeItemNetworkID, it.Item.NetworkID)
 		}
 	}
+	// Every plugin has categories of its own, which open to show its things.
+	in, tabs := map[uint32]int{}, map[byte]string{1: "Construction", 2: "Nature", 3: "Equipment", 4: "Items"}
+	for _, it := range cc.Items {
+		if int(it.GroupIndex) >= len(cc.Groups) || !own(byID[it.Item.NetworkID]) {
+			continue
+		}
+		in[it.GroupIndex]++
+		plugin, _, _ := strings.Cut(byID[it.Item.NetworkID], ":")
+		if g := cc.Groups[it.GroupIndex]; !strings.HasPrefix(g.Name, plugin+":") || g.Icon.NetworkID == 0 {
+			fail("creative", "%s is not in a category of its plugin but in %q", byID[it.Item.NetworkID], g.Name)
+		}
+	}
 	fmt.Printf("ok   read %d creative entries\n", len(cc.Items))
+	for i, g := range cc.Groups {
+		if n := in[uint32(i)]; n > 0 {
+			categories[g.Name] = true
+			fmt.Printf("ok   category %s in %s: %d things, shown as %s\n", g.Name, tabs[g.Category], n, byID[g.Icon.NetworkID])
+		}
+	}
 }
+
+// categories are the plugins' in the creative inventory, by the keys of their names.
+var categories = map[string]bool{}
 
 func checkRecipes(seen map[uint32][][]byte, byID map[int32]string, byName map[string]protocol.ItemEntry) {
 	var cd packet.CraftingData
