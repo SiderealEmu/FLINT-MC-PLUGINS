@@ -1,0 +1,12 @@
+//! Guide for Flint: a menu with the server's plugins, what each adds, and the owner's
+//! switches for them.
+//!
+//! - `pages`: what is told about each plugin, and where that comes from.
+//! - `folder`: which plugins there are, and what switching one off stops.
+//! - `screens`: what each page of the menu says and what its buttons do.
+//! - `plugin`: the command, the answers and the switching.
+
+pub mod folder;
+pub mod pages;
+pub mod screens;
+mod plugin;

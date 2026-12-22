@@ -1,0 +1,29 @@
+name = "Waystones"
+summary = "Fast travel between places you have found"
+about = """
+Touch a waystone once and you can travel to it from any other waystone. Trips cost a little experience, more the further you go.
+"""
+adds = [
+  "Waystones in ten styles",
+  "Sharestones: every one of the same colour is connected, for everybody",
+  "Portstones, a one-way way out, and warp plates to stand on",
+  "Warp stones and scrolls that work anywhere",
+  "Tether feathers to go to a friend",
+]
+start = """
+Make a waystone from a warp stone, three blocks of the style and three obsidian, put it down and name it. Then do the same somewhere else.
+Sneak and use an empty hand on your own stone for its settings. Nobody else can break it.
+/waystones lists the ones you know.
+"""
+[[spoilers]]
+title = "Where to find waystones in the wild"
+text = """
+About one in 625 new chunks has a waystone, in the overworld, the Nether and the End. Villages in new land have one near the bell. If you are the first to find one, you name it.
+"""
+[[spoilers]]
+title = "Effects for people who arrive"
+text = """
+Sneak and use one of these on your stone, and everybody who arrives gets its effect (five at most):
+feather: slow falling, sugar: speed, rabbit's foot: jump boost, magma cream: fire resistance, turtle scute: resistance, ghast tear: regeneration, golden carrot: night vision, pufferfish: water breathing, blaze powder: strength, glow berries: glowing, milk: clears effects, cake: feeds
+And the mean ones: ink sac: blindness, cobweb: slowness, poisonous potato: poison, wither rose: wither, fermented spider eye: weakness
+"""

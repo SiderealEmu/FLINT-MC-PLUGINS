@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/png"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/sandertv/gophertunnel/minecraft/nbt"
@@ -15,16 +16,21 @@ import (
 
 func decodeNBT(b []byte, v any) error { return nbt.UnmarshalEncoding(b, v, nbt.NetworkLittleEndian) }
 
-// checkPack checks the resource pack by itself and against the blocks and items it is for.
-// Pictures the game brings itself (textures/models/armor/leather_1) are not in it, so only
-// paths with "flint" in them are looked for.
-func checkPack(b []byte, blocks []protocol.BlockEntry, items []protocol.ItemEntry) {
+// pack is what is in a resource pack.
+type pack struct {
+	files    map[string][]byte
+	parsed   map[string]map[string]any // the JSON files
+	geometry map[string]bool           // the shapes it brings
+}
+
+// readPack reads a pack and checks what can be told from it alone.
+func readPack(b []byte) pack {
+	p := pack{map[string][]byte{}, map[string]map[string]any{}, map[string]bool{}}
 	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
 	if err != nil {
 		fail("pack", "not a zip file: %v", err)
-		return
+		return p
 	}
-	files := map[string][]byte{}
 	for _, f := range z.File {
 		r, err := f.Open()
 		if err != nil {
@@ -35,17 +41,15 @@ func checkPack(b []byte, blocks []protocol.BlockEntry, items []protocol.ItemEntr
 		if err != nil {
 			fail("pack", "%s: %v", f.Name, err)
 		}
-		if _, dup := files[f.Name]; dup {
+		if _, dup := p.files[f.Name]; dup {
 			fail("pack", "%s is in it twice", f.Name)
 		}
 		if len(f.Name) > 80 || strings.Contains(f.Name, "\\") || f.Name != strings.ToLower(f.Name) && !strings.HasPrefix(f.Name, "texts/") && !strings.HasPrefix(f.Name, "font/") {
 			fail("pack", "%s: consoles take paths of at most 80 letters, in lower case", f.Name)
 		}
-		files[f.Name] = data
+		p.files[f.Name] = data
 	}
-	geometry := map[string]bool{}
-	parsed := map[string]map[string]any{}
-	for name, data := range files {
+	for name, data := range p.files {
 		switch {
 		case strings.HasSuffix(name, ".json"):
 			var v map[string]any
@@ -53,11 +57,17 @@ func checkPack(b []byte, blocks []protocol.BlockEntry, items []protocol.ItemEntr
 				fail("pack", "%s: %v", name, err)
 				continue
 			}
-			parsed[name] = v
+			p.parsed[name] = v
+			// (The older format has a shape's name as a key, with the one it builds on behind a colon.)
+			for key := range v {
+				if id, _, _ := strings.Cut(key, ":"); strings.HasPrefix(id, "geometry.") {
+					p.geometry[id] = true
+				}
+			}
 			list, _ := v["minecraft:geometry"].([]any)
 			for _, g := range list {
 				if id, ok := get(g, "description", "identifier").(string); ok {
-					geometry[id] = true
+					p.geometry[id] = true
 				}
 			}
 		case strings.HasSuffix(name, ".png"):
@@ -69,27 +79,49 @@ func checkPack(b []byte, blocks []protocol.BlockEntry, items []protocol.ItemEntr
 			}
 		}
 	}
-	if parsed["manifest.json"] == nil {
+	if p.parsed["manifest.json"] == nil {
 		fail("pack", "no manifest.json at its root")
 	} else {
-		head, _ := get(parsed["manifest.json"], "header", "uuid").(string)
-		mods, _ := parsed["manifest.json"]["modules"].([]any)
+		head, _ := get(p.parsed["manifest.json"], "header", "uuid").(string)
+		mods, _ := p.parsed["manifest.json"]["modules"].([]any)
 		if len(mods) == 0 || head == "" || get(mods[0], "uuid") == head {
 			fail("pack", "the manifest needs a module and two different ids")
 		}
 	}
+	return p
+}
+
+// checkPacks checks the resource packs by themselves and against the blocks and items they are
+// for. The game lays packs over each other, so what one names may be in another. Pictures the
+// game brings itself (textures/models/armor/leather_1) are in none, so only paths with "flint"
+// in them are looked for.
+func checkPacks(zipped [][]byte, blocks []protocol.BlockEntry, items []protocol.ItemEntry) {
+	files, geometry := map[string]bool{}, map[string]bool{}
+	var packs []pack
+	for _, b := range zipped {
+		p := readPack(b)
+		packs = append(packs, p)
+		for name := range p.files {
+			files[name] = true
+		}
+		for id := range p.geometry {
+			geometry[id] = true
+		}
+	}
 	has := func(rule, who, path string) {
-		if files[path+".png"] == nil {
+		if !files[path+".png"] {
 			fail(rule, "%s: picture %s is not in the pack", who, path)
 		}
 	}
 	atlas := func(file string) map[string]bool {
 		names := map[string]bool{}
-		data, _ := get(parsed[file], "texture_data").(map[string]any)
-		for name, v := range data {
-			names[name] = true
-			if path, ok := get(v, "textures").(string); ok {
-				has("pack", file+" "+name, path)
+		for _, p := range packs {
+			data, _ := get(p.parsed[file], "texture_data").(map[string]any)
+			for name, v := range data {
+				names[name] = true
+				if path, ok := get(v, "textures").(string); ok {
+					has("pack", file+" "+name, path)
+				}
 			}
 		}
 		return names
@@ -121,26 +153,37 @@ func checkPack(b []byte, blocks []protocol.BlockEntry, items []protocol.ItemEntr
 			fail("item looks", "%s: picture %q is not in the pack", it.Name, t)
 		}
 	}
-	for name, v := range parsed {
-		for _, kind := range []string{"minecraft:attachable", "minecraft:client_entity"} {
-			tex, _ := get(v, kind, "description", "textures").(map[string]any)
-			for _, t := range tex {
-				if path := fmt.Sprint(t); strings.Contains(path, "flint") {
-					has("looks", name, path)
+	for _, p := range packs {
+		for name, v := range p.parsed {
+			for _, kind := range []string{"minecraft:attachable", "minecraft:client_entity"} {
+				tex, _ := get(v, kind, "description", "textures").(map[string]any)
+				for _, t := range tex {
+					if path := fmt.Sprint(t); strings.Contains(path, "flint") {
+						has("looks", name, path)
+					}
+				}
+				geo, _ := get(v, kind, "description", "geometry").(map[string]any)
+				for _, g := range geo {
+					if id := fmt.Sprint(g); strings.Contains(id, "flint") && !geometry[id] {
+						fail("looks", "%s: shape %s is not in the pack", name, id)
+					}
 				}
 			}
-			geo, _ := get(v, kind, "description", "geometry").(map[string]any)
-			for _, g := range geo {
-				if id := fmt.Sprint(g); strings.Contains(id, "flint") && !geometry[id] {
-					fail("looks", "%s: shape %s is not in the pack", name, id)
+			// The files that say how a picture takes light lie next to it, and so do those they name.
+			if set, ok := v["minecraft:texture_set"].(map[string]any); ok {
+				for _, layer := range set {
+					if file, ok := layer.(string); ok {
+						has("light on pictures", name, name[:strings.LastIndex(name, "/")+1]+file)
+					}
 				}
 			}
 		}
 	}
 	for key := range categories {
-		if !bytes.Contains(files["texts/en_US.lang"], []byte(key+"=")) {
-			fail("creative", "the pack has no name for the category %s", key)
+		named := slices.ContainsFunc(packs, func(p pack) bool { return bytes.Contains(p.files["texts/en_US.lang"], []byte(key+"=")) })
+		if !named {
+			fail("creative", "no pack has a name for the category %s", key)
 		}
 	}
-	fmt.Printf("ok   read the pack: %d files, %d shapes\n", len(files), len(geometry))
+	fmt.Printf("ok   read %d packs: %d files, %d shapes\n", len(packs), len(files), len(geometry))
 }
