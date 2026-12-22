@@ -407,6 +407,12 @@ pub fn chance(perk: Perk, level: f32) -> f32 {
     }
 }
 
+/// The part of the wait for a bite that is left at a rank of Master Angler: 6% less for
+/// each, about half at the last.
+pub fn angler_wait(rank: usize) -> f32 {
+    1.0 - 0.06 * rank as f32
+}
+
 /// Extra damage (half hearts) a perk that makes weapons hit harder adds to a hit of
 /// `amount`.
 pub fn bonus_damage(perk: Perk, level: f32, amount: f32) -> f32 {
@@ -504,6 +510,15 @@ impl Ability {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fish_bite_sooner_with_each_rank_but_never_at_once() {
+        let last = Perk::MasterAngler.info().ranks.len();
+        for r in 1..=last {
+            assert!(angler_wait(r) < angler_wait(r - 1));
+        }
+        assert!(angler_wait(last) > 0.4);
+    }
 
     #[test]
     fn perks_are_well_formed() {

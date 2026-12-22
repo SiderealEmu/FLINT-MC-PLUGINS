@@ -1,5 +1,4 @@
-//! Fishing. The catch shows itself as an item that appears in the water the moment a
-//! player reels in.
+//! Fishing: what comes up, how soon, and what a hook pulls off a mob.
 
 use crate::data::{Perk, Skill};
 use crate::items::base;
@@ -12,8 +11,6 @@ use std::collections::HashMap;
 
 #[derive(Default)]
 pub struct State {
-    /// Who used their rod last, and when.
-    reeling: Option<(i32, u64)>,
     /// What hangs on each player's hook.
     hooks: HashMap<i32, (i32, u64)>,
     /// How often each mob was shaken.
@@ -35,7 +32,6 @@ impl Skills {
         if !self.may(p.id, Skill::Fishing) {
             return;
         }
-        self.fishing.reeling = Some((p.id, self.now));
         if let Some((mob, since)) = self.fishing.hooks.remove(&p.id) {
             if self.now < since + 1200 {
                 self.shake(p, mob);
@@ -47,26 +43,13 @@ impl Skills {
         self.fishing.hooks.insert(p.id, (e.id, self.now));
     }
 
-    /// Whether an item that just appeared is a catch (then it is dealt with).
-    pub fn fishing_item(&mut self, e: &Entity) -> bool {
-        let Some((id, at)) = self.fishing.reeling else { return false };
-        if at != self.now {
-            self.fishing.reeling = None;
-            return false;
+    /// A player reels something in: experience for it, and maybe treasure in its place.
+    pub fn caught(&mut self, p: &Player, at: Location, item: &ItemStack) -> Option<ItemStack> {
+        if !self.plays(p) || !self.may(p.id, Skill::Fishing) {
+            return None;
         }
-        let (Some(item), Some(p)) = (&e.item, server::get_player(id)) else { return false };
-        let wet = |dy: f64| matches!(base(&server::get_block(e.location.offset(0.0, dy, 0.0).block())), "water" | "bubble_column" | "seagrass" | "tall_seagrass" | "kelp" | "kelp_plant");
-        if p.location.dimension != e.location.dimension || p.location.distance(&e.location) > 40.0 || !(wet(0.0) || wet(-0.6)) {
-            return false;
-        }
-        self.fishing.reeling = None;
-        self.caught(&p, e, item);
-        true
-    }
-
-    fn caught(&mut self, p: &Player, e: &Entity, item: &ItemStack) {
-        let spot = e.location.block();
-        let Some(o) = self.players.get_mut(&p.id) else { return };
+        let spot = at.block();
+        let o = self.players.get_mut(&p.id)?;
         let here = o.casts.iter().filter(|c| c.dimension == spot.dimension && (c.x - spot.x).abs() <= 3 && (c.z - spot.z).abs() <= 3).count();
         o.casts.push_back(spot);
         if o.casts.len() > 20 {
@@ -74,9 +57,10 @@ impl Skills {
         }
         if here >= SPOT_CATCHES {
             p.send_action_bar("§7Few fish are left here. Try another spot.");
-            return;
+            return None;
         }
         let mut xp = xp::fish(&item.id);
+        let mut treasure = None;
         let rank = self.rank(p.id, Perk::TreasureHunter) as u8;
         if rank > 0 {
             // Luck of the Sea helps here too.
@@ -92,15 +76,15 @@ impl Skills {
                         found.damage = self.rng.range(max / 10, max * 2 / 3);
                     }
                     let magic = self.enchant(p, &mut found);
-                    if server::set_item_entity(e.id, &found).is_ok() {
-                        xp += f.xp;
-                        p.send_message(if magic { "§dYou feel magic on the line..." } else { "§aThat is no fish: treasure!" });
-                    }
+                    xp += f.xp;
+                    p.send_message(if magic { "§dYou feel magic on the line..." } else { "§aThat is no fish: treasure!" });
+                    treasure = Some(found);
                     break;
                 }
             }
         }
         self.earn(p, Skill::Fishing, xp);
+        treasure
     }
 
     /// Magic Hunter: a few enchantments that fit.

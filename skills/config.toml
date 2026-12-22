@@ -27,7 +27,7 @@ power_cap = 0
 rate = 1.0
 # Fighting other players.
 pvp = 1.0
-# Mobs that came out of a spawner. (Not told apart yet: Flint has to tell plugins first.)
+# Mobs that came out of a spawner: 0 is nothing, 1 as much as from others.
 spawner_mobs = 0.0
 # Less experience for a skill once a player earned `diminishing_after` in it within ten minutes.
 diminishing_returns = false
