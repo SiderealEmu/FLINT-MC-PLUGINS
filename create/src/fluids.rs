@@ -233,6 +233,10 @@ fn insert_tank(c: &mut Create, k: Key, t: Tank) {
 // ---------------------------------------------------------------- blocks coming and going
 
 /// A block changed: pipes, tanks, spouts and drains come and go.
+pub fn tank_blocks(t: &Tank, at: crate::kinetics::Pos) -> Vec<crate::kinetics::Pos> {
+    t.blocks(at)
+}
+
 pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new_state: &str) {
     let k = state::key(&pos);
     let (old, new) = (world::id(old), world::id(new_state));

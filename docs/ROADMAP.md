@@ -141,9 +141,8 @@ paves (plugin API 0.50): a block item used on it sets what it lays, an empty han
 through its modes (tunnel pave, straight fill, wide fill), and it takes the blocks from the
 chests and barrels of its structure. A storage interface on a moving structure (a cart, a
 train at a station) that comes to stand before a standing one lets the standing one reach the
-structure's chests, barrels and item vaults, and hoppers feed storage interfaces. Item vaults keep their items while they ride a structure and where it is put down (they used to spill). Still to do: gantry
-carriages driving powered shafts, fluid interfaces on moving structures, the interfaces
-pausing a structure that passes by,
+structure's chests, barrels and item vaults, and hoppers feed storage interfaces. Item vaults and fluid tanks keep what they hold while they ride a structure and where it is put down (vaults used to spill, tanks to lose their fluid), and fluid interfaces reach a moving structure's tanks. Still to do: gantry
+carriages driving powered shafts, the interfaces pausing a structure that passes by,
 switching contraption controls while moving (Flint structures take no clicks). An actor's item
 used on contraption controls sets which actors they stop (sneaking with an empty hand
 clears it), and the setting goes along with the structure. Moving drills and saws hurt what
@@ -171,9 +170,9 @@ station's track, and the wrench switches a small bogey to a large one. Sneak-usi
 run between them (one piece of track each): straight one way, a corner, straight the
 other way, climbing a block at a time on the straight parts (Create bends one smooth curve;
 Flint has no curved shapes). A train going fast hurts and throws aside what stands on the track ahead, and a
-train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Schedules wait for cargo too (`items coal > 32`, `items any < 1`, `idle 5`
-for cargo unchanged for 5 seconds), counting what the chests and barrels on every carriage
-hold. Still to do: fluid cargo conditions, fuel, train doors, and the train map. A schedule's stops can say what the
+train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Schedules wait for cargo too (`items coal > 32`, `items any < 1`, `fluids water > 8000`, `idle 5`
+for cargo unchanged for 5 seconds), counting what the chests, barrels, vaults on every carriage
+and tanks hold. Still to do: fuel, train doors, and the train map. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
 station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a
 sturdy sheet and paper) is written in the air (stations to go round, the wait at each) and

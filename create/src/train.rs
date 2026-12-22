@@ -1129,6 +1129,9 @@ pub struct Stop {
     pub items: Option<(String, char, u32)>,
     /// `IdleCargoCondition`: seconds the cargo has gone unchanged: `idle 5`.
     pub idle: Option<u32>,
+    /// `FluidThresholdCondition`: millibuckets of a fluid (or `any`) in the train's tanks:
+    /// `fluids water > 8000`.
+    pub fluids: Option<(String, char, u32)>,
 }
 
 impl Stop {
@@ -1157,7 +1160,7 @@ impl Stop {
                     st.idle = next;
                     i += 1;
                 }
-                "items" if i + 1 < words.len() => {
+                "items" | "fluids" if i + 1 < words.len() => {
                     let what = words[i + 1].to_ascii_lowercase();
                     let what = if what == "any" || what.contains(':') { what } else { format!("minecraft:{what}") };
                     // `> 32`, `>32`, or a bare number for "at least".
@@ -1172,7 +1175,11 @@ impl Stop {
                         Some(w) => ('>', w.parse::<u32>().ok().map(|n| n.saturating_sub(1)), 2),
                         None => ('>', Some(0), 1),
                     };
-                    st.items = Some((what, op, n.unwrap_or(0)));
+                    if w == "items" {
+                        st.items = Some((what, op, n.unwrap_or(0)));
+                    } else {
+                        st.fluids = Some((what, op, n.unwrap_or(0)));
+                    }
                     i += used;
                 }
                 _ => {
@@ -1206,6 +1213,22 @@ fn ready(c: &Create, t: &Train, id: i32) -> bool {
     if let Some(n) = st.riders {
         let aboard = server::passengers(id).into_iter().filter(|p| server::get_player(*p).is_some()).count() as u32;
         if aboard < n {
+            return false;
+        }
+    }
+    if let Some((what, op, n)) = &st.fluids {
+        let have: u32 = std::iter::once(t.id)
+            .chain(t.cars.iter().map(|c| c.id))
+            .flat_map(|id| crate::cargo::fluids(&crate::contraption::uuid(id)))
+            .filter(|(f, _)| what == "any" || f == what)
+            .map(|(_, n)| n)
+            .sum();
+        let ok = match op {
+            '<' => have < *n,
+            '=' => have == *n,
+            _ => have > *n,
+        };
+        if !ok {
             return false;
         }
     }
@@ -1337,6 +1360,8 @@ mod tests {
         assert_eq!((s.delay, s.redstone, s.time, s.riders), (Some(10), true, Some(6000), Some(2)));
         let s = Stop::parse("Mine [items coal > 32 idle 5]");
         assert_eq!((s.items, s.idle), (Some(("minecraft:coal".into(), '>', 32)), Some(5)));
+        let s = Stop::parse("Tanker [fluids water >= 1000]");
+        assert_eq!(s.fluids, Some(("minecraft:water".into(), '>', 1000)));
         let s = Stop::parse("Mine [items any <1]");
         assert_eq!(s.items, Some(("any".into(), '<', 1)));
     }
@@ -1380,7 +1405,7 @@ pub fn schedule_stack(wait: u32, stops: &[String]) -> ItemStack {
 pub fn schedule_form(player: &Player, held: &ItemStack) -> Option<u32> {
     let (wait, stops) = written(held).unwrap_or((5, Vec::new()));
     let f = Form::input("Train Schedule")
-        .text("Stations to go round, by name; what to wait for in brackets: [10s redstone time 6000 riders 1 items coal > 32 idle 5]", "Station 1, Station 2 [redstone]", &stops.join(", "))
+        .text("Stations to go round, by name; what to wait for in brackets: [10s redstone time 6000 riders 1 items coal > 32 fluids water > 1000 idle 5]", "Station 1, Station 2 [redstone]", &stops.join(", "))
         .slider("Wait at each station (seconds)", 0.0, 60.0, 1.0, wait as f32)
         .submit("Write");
     player.show_form(&f).ok()

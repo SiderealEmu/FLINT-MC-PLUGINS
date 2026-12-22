@@ -3373,6 +3373,29 @@ def main():
     dropped = passed(op, f"if entity @e[type=item,x=150,y={fy},z={zv},distance=..6]")
     expect("iron_ingot x5" in full and "iron_ingot x5" in kept and not dropped, f"a pushed vault keeps its items ({full} / {at}: {kept} / dropped {dropped})")
 
+    # 132. A fluid tank pushed by a piston keeps its water on the way and where it stops.
+    zk = 1600
+    near(152, fy, zk - 3)
+    op.run(f"fill 146 {fy} {zk - 1} 158 {fy + 2} {zk + 1} air")
+    op.run(f"fill 146 {fy - 1} {zk - 1} 158 {fy - 1} {zk + 1} minecraft:stone")
+    op.run(f"fill 147 {fy} {zk} 148 {fy} {zk} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 149 {fy} {zk} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 150 {fy} {zk} create:fluid_tank", 0.5)
+    give_held("minecraft:water_bucket")
+    poured = use_until(150, fy, zk, 1, "minecraft:water 1000")
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 149 {fy} {zk - 1} create:creative_motor[facing=south]")
+    for _ in range(5):
+        op.pump(1.5)
+    if passed(op, f"if block 150 {fy} {zk} create:fluid_tank"):
+        op.run(f"setblock 149 {fy} {zk - 1} air")
+        op.run(f"setblock 149 {fy} {zk + 1} create:creative_motor[facing=north]")
+        for _ in range(5):
+            op.pump(1.5)
+    at = next((x for x in range(151, 156) if passed(op, f"if block {x} {fy} {zk} create:fluid_tank")), None)
+    kept = info(op, at, fy, zk) if at else ""
+    expect(poured and "minecraft:water 1000" in kept, f"a pushed tank keeps its water ({poured} / {at}: {kept})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

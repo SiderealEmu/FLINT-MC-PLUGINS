@@ -467,6 +467,24 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
             crate::cargo::stash(&key, rel(ck.1, middle), v);
         }
     }
+    // So do fluid tanks with their fluid.
+    let mut tanks: Vec<Key> = Vec::new();
+    for p in blocks {
+        if let Some(ck) = c.tank_of.get(&(dim, *p)).copied() {
+            if !tanks.contains(&ck) {
+                tanks.push(ck);
+            }
+        }
+    }
+    for ck in tanks {
+        if let Some(t) = c.tanks.remove(&ck) {
+            for p in crate::fluids::tank_blocks(&t, ck.1) {
+                c.tank_of.remove(&(dim, p));
+            }
+            delete_thing(&ck);
+            crate::cargo::stash_tank(&key, rel(ck.1, middle), t.capacity(), t.fluid.clone());
+        }
+    }
     for (b, s) in states {
         if s.starts_with("create:") {
             c.changed(b, &s, "minecraft:air");
@@ -557,6 +575,12 @@ pub fn land(c: &mut Create, id: i32) -> bool {
                 let dd = d.clone();
                 crate::deployer::save_deployer(&r, &dd);
             }
+        }
+    }
+    // The tanks it carried have their fluid again.
+    for (r, _, fluid) in crate::cargo::take_tanks(&key) {
+        if let Some((f, n)) = fluid {
+            crate::fluids::fill(c, &(dim, place(r)), &f, n, false);
         }
     }
     // The vaults it carried have their items again; what no longer fits drops.
