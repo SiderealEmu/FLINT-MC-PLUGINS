@@ -34,19 +34,11 @@ impl From<Loc> for Location {
 }
 
 pub fn dim_number(d: Dimension) -> u8 {
-    match d {
-        Dimension::Overworld => 0,
-        Dimension::Nether => 1,
-        Dimension::TheEnd => 2,
-    }
+    dims::code(d)
 }
 
 pub fn dim_from(d: u8) -> Dimension {
-    match d {
-        1 => Dimension::Nether,
-        2 => Dimension::TheEnd,
-        _ => Dimension::Overworld,
-    }
+    dims::from_code(d)
 }
 
 impl std::fmt::Display for Loc {

@@ -1130,7 +1130,10 @@ impl Skywright {
     fn ask_height(&mut self, p: &Player, held: f64, here: f64, about: Asked) {
         let (low, high) = match p.location.dimension {
             Dimension::Overworld => (-60.0, 319.0),
-            _ => (1.0, 255.0),
+            d => {
+                let (low, high) = dims::heights(d, (-64, 319));
+                (low as f64 + 1.0, high as f64)
+            }
         };
         let held = orders::height(held);
         let at = held.unwrap_or(here).round().clamp(low, high);
@@ -1341,10 +1344,8 @@ fn tell_height(p: &Player, held: f64) {
 }
 
 fn in_world(p: &BlockPos) -> bool {
-    match p.dimension {
-        Dimension::Overworld => (-64..320).contains(&p.y),
-        _ => (0..256).contains(&p.y),
-    }
+    let (low, high) = dims::heights(p.dimension, (-64, 319));
+    (low..=high).contains(&p.y)
 }
 
 impl Plugin for Skywright {

@@ -6,27 +6,24 @@ use crate::names;
 use flint_plugin::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// A block's place: dimension (0 overworld, 1 nether, 2 end), x, y, z.
+/// A block's place: dimension (0 overworld, 1 nether, 2 end, then those of data packs), x, y, z.
 pub type Spot = (u8, i32, i32, i32);
 
 pub fn dim_of(d: u8) -> Dimension {
-    match d {
-        1 => Dimension::Nether,
-        2 => Dimension::TheEnd,
-        _ => Dimension::Overworld,
-    }
+    dims::from_code(d)
 }
 
 pub fn dim_code(d: Dimension) -> u8 {
-    match d {
-        Dimension::Overworld => 0,
-        Dimension::Nether => 1,
-        Dimension::TheEnd => 2,
-    }
+    dims::code(d)
 }
 
 pub fn dim_name(d: u8) -> &'static str {
-    ["§aOverworld", "§cNether", "§eThe End"][d.min(2) as usize]
+    match d {
+        0 => "§aOverworld",
+        1 => "§cNether",
+        2 => "§eThe End",
+        d => dims::id(dims::from_code(d)),
+    }
 }
 
 pub fn spot(p: BlockPos) -> Spot {
