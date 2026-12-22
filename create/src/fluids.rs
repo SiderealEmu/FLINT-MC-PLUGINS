@@ -1090,6 +1090,10 @@ pub fn filling(item: &str, fluid: &str) -> Option<(u32, &'static [Out], Option<&
     if let Some(r) = crate::data::FILLING.iter().find(|r| r.items.first().is_some_and(|(a, _)| a.contains(&item)) && r.fluids.first().is_some_and(|f| f.0 == fluid)) {
         return Some((r.fluids[0].1, r.results, None));
     }
+    // `GenericItemFilling`: a glass bottle takes a bottle's worth of water.
+    if item == "minecraft:glass_bottle" && fluid == "minecraft:water" {
+        return Some((250, &[], Some("minecraft:potion")));
+    }
     if item == "minecraft:bucket" {
         let full = match fluid {
             "minecraft:water" => "minecraft:water_bucket",

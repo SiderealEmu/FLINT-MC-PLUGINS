@@ -310,7 +310,14 @@ def basin(create, kind, tags, skipped):
                 fluids.append((ing["fluid"], ing["amount"]))
                 continue
             if t == "neoforge:block_tag":
-                ing = {"tag": ing["tag"]}
+                # The blocks' items: the basin holds the block as an item.
+                bt = Tags("/", "block")
+                bt.root = os.path.join(os.path.dirname(tags.root), "block")
+                blocks = bt.items({"minecraft:convertable_to_mud": "minecraft:convertible_to_mud"}.get(ing["tag"], ing["tag"]))
+                if not blocks:
+                    ok = False
+                    break
+                ing = [{"item": b} for b in blocks]
                 t = ""
             if t == "neoforge:tag":
                 fl = FLUID_TAGS.get(ing["tag"])

@@ -44,9 +44,13 @@ pub enum Point {
     Composter,
     Anchor,
     Crafter,
+    /// `JukeboxPoint`: a disc goes in when it is empty, and is taken out again.
+    Jukebox,
+    /// `CampfirePoint`: food to cook goes into a free place on it.
+    Campfire,
 }
 
-const POINTS: [(Point, &str); 13] = [
+const POINTS: [(Point, &str); 15] = [
     (Point::Basin, "basin"),
     (Point::Belt, "belt"),
     (Point::Burner, "blaze_burner"),
@@ -60,6 +64,8 @@ const POINTS: [(Point, &str); 13] = [
     (Point::Saw, "saw"),
     (Point::Composter, "composter"),
     (Point::Anchor, "respawn_anchor"),
+    (Point::Jukebox, "jukebox"),
+    (Point::Campfire, "campfire"),
 ];
 
 impl Point {
@@ -71,7 +77,7 @@ impl Point {
     }
     /// `DepositOnlyArmInteractionPoint`: nothing is taken from these.
     pub fn deposit_only(self) -> bool {
-        matches!(self, Point::Burner | Point::Funnel | Point::Crusher | Point::Saw | Point::Anchor | Point::Crafter)
+        matches!(self, Point::Burner | Point::Funnel | Point::Crusher | Point::Saw | Point::Anchor | Point::Crafter | Point::Campfire)
     }
     fn display(self) -> &'static str {
         match self {
@@ -88,6 +94,8 @@ impl Point {
             Point::Composter => "Composter",
             Point::Anchor => "Respawn Anchor",
             Point::Crafter => "Mechanical Crafter",
+            Point::Jukebox => "Jukebox",
+            Point::Campfire => "Campfire",
         }
     }
 }
@@ -282,6 +290,8 @@ pub fn classify(c: &Create, k: &Key) -> Option<Point> {
     match world::id(&server::get_block(state::block_pos(k))) {
         "minecraft:composter" => Some(Point::Composter),
         "minecraft:respawn_anchor" => Some(Point::Anchor),
+        "minecraft:jukebox" => Some(Point::Jukebox),
+        "minecraft:campfire" | "minecraft:soul_campfire" => Some(Point::Campfire),
         _ => None,
     }
 }
@@ -351,6 +361,32 @@ pub fn insert(c: &mut Create, k: &Key, point: Point, id: &str, count: u32, simul
             count - put
         }
         Point::Composter => compost(c, k, id, count, simulate),
+        Point::Jukebox => {
+            let pos = state::block_pos(k);
+            let empty = server::container(pos).is_some_and(|s| s.first().is_some_and(|x| x.is_none()));
+            if !id.starts_with("minecraft:music_disc_") || !empty {
+                return count;
+            }
+            if !simulate && server::set_container_slot(pos, 0, Some(&ItemStack::new(id, 1))).is_err() {
+                return count;
+            }
+            count - 1
+        }
+        Point::Campfire => {
+            let pos = state::block_pos(k);
+            let lit = world::prop(&server::get_block(pos), "lit") != Some("false");
+            let free = server::container(pos).map(|s| s.iter().filter(|x| x.is_none()).count() as u32).unwrap_or(0);
+            if !lit || free == 0 || !crate::recipes::campfire_cooks(id) {
+                return count;
+            }
+            if simulate {
+                return count - 1;
+            }
+            match server::insert_item(pos, &ItemStack::new(id, 1), None) {
+                Ok(None) => count - 1,
+                _ => count,
+            }
+        }
         // `RespawnAnchorPoint`: glowstone charges it.
         Point::Anchor => {
             let pos = state::block_pos(k);
@@ -375,6 +411,17 @@ pub fn extract(c: &mut Create, k: &Key, point: Point, max: u32, accept: &dyn Fn(
     }
     match point {
         Point::Deployer => crate::deployer::deployer_extract(c, k, max, accept, simulate),
+        Point::Jukebox => {
+            let pos = state::block_pos(k);
+            let disc = server::container(pos)?.into_iter().next().flatten()?;
+            if !accept(&disc.id) || max == 0 {
+                return None;
+            }
+            if !simulate {
+                let _ = server::set_container_slot(pos, 0, None);
+            }
+            Some(Stack { id: disc.id, count: 1 })
+        }
         // `ComposterPoint`: the bone meal of a ripe composter, from below.
         Point::Composter => {
             let pos = state::block_pos(k);

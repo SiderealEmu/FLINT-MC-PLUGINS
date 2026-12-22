@@ -242,6 +242,24 @@ pub fn form(player: &Player, e: &Ejector) -> Result<u32, String> {
     player.show_form(&form)
 }
 
+/// Where an ejector at `k` throws to reach `target` (`EjectorTargetHandler`): it must be in
+/// line with it along x or z, not straight above or below, and within 32 blocks. The way
+/// it faces, and how far ahead and up.
+pub fn aim(target: Key, k: Key) -> Option<(Dir, i32, i32)> {
+    let (dx, dz) = (target.1.x - k.1.x, target.1.z - k.1.z);
+    if target.0 != k.0 || (dx == 0 && dz == 0) || dx.abs() > 32 || dz.abs() > 32 {
+        return None;
+    }
+    let d = match (dx, dz) {
+        (0, z) if z > 0 => Dir::South,
+        (0, _) => Dir::North,
+        (x, 0) if x > 0 => Dir::East,
+        (_, 0) => Dir::West,
+        _ => return None,
+    };
+    Some((d, (dx + dz).abs(), target.1.y - k.1.y))
+}
+
 pub fn set_target(c: &mut Create, k: Key, ahead: i32, up: i32) {
     if let Some(e) = c.ejectors.get_mut(&k) {
         e.ahead = ahead.clamp(0, 32);

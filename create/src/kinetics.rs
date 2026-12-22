@@ -125,6 +125,11 @@ impl Dir {
     pub fn ccw(self) -> Dir {
         self.cw().opposite()
     }
+    /// This side's bit in a set of sides.
+    pub fn bit(self) -> u8 {
+        1 << (self as u8)
+    }
+
     pub fn opposite(self) -> Dir {
         match self {
             Dir::Down => Dir::Up,
@@ -406,6 +411,16 @@ pub struct Node {
     pub target: f32,
     /// For a chain conveyor, the chains it is on (conveyors joined by chains turn alike).
     pub group: Option<u32>,
+    /// Sides whose shaft the wrench has taken out (an encased cogwheel's ends, `TOP_SHAFT`
+    /// and `BOTTOM_SHAFT`), as `Dir::bit`s.
+    pub closed: u8,
+}
+
+impl Node {
+    /// Whether a shaft leaves it through that side.
+    pub fn shaft_towards(&self, face: Dir) -> bool {
+        self.part.has_shaft_towards(face) && self.closed & face.bit() == 0
+    }
 }
 
 /// `ChainDriveBlock.updateShape` as a chain drive is placed: its chain runs toward the first
@@ -525,8 +540,8 @@ pub fn speed_modifier(from: Pos, f: &Node, to: Pos, t: &Node, from_source: Optio
 
     let by_axis = aligned
         && adjacent
-        && f.part.has_shaft_towards(direction)
-        && t.part.has_shaft_towards(direction.opposite());
+        && f.shaft_towards(direction)
+        && t.shaft_towards(direction.opposite());
     let by_gears = f.part.is_small_cog() && t.part.is_small_cog();
 
     // Axis <-> axis. The receiving part has no source yet as speed reaches it, so its own
@@ -790,11 +805,11 @@ mod tests {
 
     fn axis(kind: Kind, a: Axis) -> Node {
         let part = Part::new(kind, Orient::Axis(a));
-        Node { part, generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0, group: None }
+        Node { part, generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0, group: None, closed: 0 }
     }
     fn facing(kind: Kind, d: Dir, generated: f32) -> Node {
         let part = Part::new(kind, Orient::Facing(d));
-        Node { part, generated, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0, group: None }
+        Node { part, generated, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0, group: None, closed: 0 }
     }
     fn motor(d: Dir, rpm: f32) -> Node {
         facing(Kind::CreativeMotor, d, convert_to_direction(rpm, d))
@@ -906,7 +921,7 @@ mod tests {
         // A millstone on top of that is too much.
         w.insert(Pos::new(0, 0, -1), axis(Kind::Shaft, Axis::Z));
         w.insert(Pos::new(0, 0, -2), axis(Kind::Gearbox, Axis::X));
-        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: 0.0, target: 0.0, group: None });
+        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: 0.0, target: 0.0, group: None, closed: 0 });
         let s = solve(&w, Pos::new(0, 0, 0));
         assert!(s.network(Pos::new(0, 0, 0)).unwrap().overstressed());
         assert_eq!(s.speed(Pos::new(0, 0, 1)), 0.0);

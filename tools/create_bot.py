@@ -1767,8 +1767,19 @@ def main():
     op.run("clear CreateOp", 0.3)
     op.run(f"item replace entity CreateOp hotbar.0 from block 101 {fy} {zk} container.0", 0.4)
     op.send(54, struct.pack('>h', 0)); op.pump(0.3)
+    # Used without sneaking, a package is thrown: it lands a few blocks away.
+    op.use_item(0, 0)
+    op.pump(1.5)
+    flew = passed(op, "if entity @e[type=item,distance=2.5..12,nbt={Item:{components:{\"minecraft:item_model\":\"create:cardboard_package\"}}}]")
+    held = "cardboard" in "".join(op.run("data get entity CreateOp Inventory", 0.4))
+    expect(flew and not held, f"a package used in the air is thrown ({flew}, {held})")
+    op.run("kill @e[type=item]", 0.3)
+    op.run(f"item replace entity CreateOp hotbar.0 from block 101 {fy} {zk} container.0", 0.4)
+    op.sneak(True)
+    op.pump(0.3)
     op.use_item(0, 0)
     op.pump(0.8)
+    op.sneak(False)
     got = "".join(op.run("clear CreateOp minecraft:diamond 0", 0.4))
     expect("5" in got, f"opening the package gives its items ({got})")
 
@@ -2101,6 +2112,26 @@ def main():
     left = any("Found 2" in x for x in op.run("clear CreateOp minecraft:gold_ingot 0", 0.5))
     expect("Counter" in got and "diamond x2" in got and "count: 3" in paid and left, f"the shop takes the gold and sends the diamonds ({got[:250]} / {paid} / {left} / {info(op, 102, fy, zs3 + 2)})")
 
+    # 91. Shopping lists: an empty hand on the cloth twice puts two lots on a list, and the
+    # list used on the stock ticker pays six gold and sends four diamonds.
+    op.run("clear CreateOp", 0.3)
+    op.send(54, struct.pack(">h", 0)); op.pump(0.3)
+    op.use_on(102, fy, zs3 + 2, 1)
+    op.pump(0.6)
+    op.use_on(102, fy, zs3 + 2, 1)
+    op.pump(0.6)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.5))
+    listed = "shopping_list" in inv and "4 diamond" in inv
+    op.run("give CreateOp minecraft:gold_ingot 6", 0.4)
+    near(104, fy, zs3)
+    op.use_on(104, fy, zs3 + 2, 1)
+    op.pump(1.5)
+    got = "".join(op.run(f"data get block 101 {fy} {zs3} Items", 0.5))
+    paid = "".join(op.run(f"data get block 104 {fy} {zs3 + 3} Items", 0.5))
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.5))
+    expect(listed and "diamond x4" in got and "count: 9" in paid and "shopping_list" not in inv and "gold" not in inv,
+           f"a shopping list checked out at the ticker pays and orders ({listed} / {got[:300]} / {paid} / {inv[:200]})")
+
     # 87. Copper shingles: an axe scrapes exposed ones back to fresh copper, honeycomb waxes
     # them, and an axe takes the wax off.
     zk = 940
@@ -2144,6 +2175,114 @@ def main():
     got = "".join(op.run(f"data get block 100 {fy} {zh2 + 1} Items", 0.5))
     kept = any("Found 5" in x for x in op.run("clear CreateOp minecraft:dirt 0", 0.5))
     expect("iron_ingot" in got and "dirt" not in got and kept, f"the hatch lets in only what its filter allows ({got} / {kept})")
+
+    # 89. A wrench on an encased cogwheel's end takes that shaft out: the shaft beyond it
+    # stops, and a second turn of the wrench puts it back.
+    ze = 980
+    near(100, fy, ze - 3)
+    op.run(f"fill 98 {fy} {ze - 1} 104 {fy + 2} {ze + 1} air")
+    op.run(f"setblock 99 {fy} {ze} create:creative_motor[facing=east]")
+    op.run(f"setblock 100 {fy} {ze} create:andesite_encased_cogwheel[axis=x]")
+    op.run(f"setblock 101 {fy} {ze} create:shaft[axis=x]", 1.0)
+    before = info(op, 101, fy, ze)
+    give_held("create:wrench")
+    op.use_on(100, fy, ze, 5)
+    op.pump(1.2)
+    cut = info(op, 101, fy, ze)
+    op.use_on(100, fy, ze, 5)
+    op.pump(1.2)
+    back = info(op, 101, fy, ze)
+    op.run("clear CreateOp", 0.3)
+    expect("16 RPM" in before and "16 RPM" not in cut and "16 RPM" in back, f"the wrench takes an encased cogwheel's shaft end out and back ({before} / {cut} / {back})")
+
+    # 90. A chute over a deployer drops a chest's iron into the deployer's hand.
+    zd = 1000
+    near(100, fy, zd - 3)
+    op.run(f"fill 98 {fy} {zd - 1} 102 {fy + 3} {zd + 1} air")
+    op.run(f"setblock 100 {fy} {zd} create:deployer[facing=down]")
+    op.run(f"setblock 100 {fy + 1} {zd} create:chute")
+    op.run(f"setblock 100 {fy + 2} {zd} chest{{Items:[{{Slot:0b,id:\"minecraft:iron_ingot\",count:5}}]}}", 0.5)
+    t = ""
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 100, fy, zd)
+        if "iron_ingot x5" in t:
+            break
+    expect("iron_ingot x5" in t, f"a chute feeds a deployer's hand ({t})")
+
+    # 92. Sneak-clicking a chest with an ejector in hand picks it as the target: the ejector
+    # placed five blocks west of it faces east and throws five ahead, one up.
+    zj = 1020
+    near(100, fy, zj - 3)
+    op.run(f"fill 98 {fy} {zj - 1} 107 {fy + 3} {zj + 1} air")
+    op.run(f"setblock 105 {fy + 1} {zj} minecraft:chest", 0.4)
+    give_held("create:weighted_ejector")
+    op.sneak(True)
+    op.pump(0.3)
+    op.use_on(105, fy + 1, zj, 1)
+    op.pump(0.5)
+    op.sneak(False)
+    op.pump(0.3)
+    op.use_on(100, fy - 1, zj, 1)
+    op.pump(0.8)
+    t = info(op, 100, fy, zj)
+    faces = passed(op, f"if block 100 {fy} {zj} create:weighted_ejector[facing=east]")
+    op.run("clear CreateOp", 0.3)
+    expect(faces and "5 ahead, 1 up" in t, f"an ejector placed after picking a target aims at it ({faces}, {t})")
+
+    # 93. Mechanical arms put a disc from a depot into a jukebox, and raw beef from a depot
+    # onto a lit campfire.
+    def arm_to(za, target, item):
+        near(100, fy, za - 3)
+        op.run(f"fill 97 {fy} {za - 2} 104 {fy + 3} {za + 2} air")
+        op.run(f"setblock 102 {fy} {za} create:depot")
+        op.run(f"setblock 98 {fy} {za} {target}")
+        op.run(f"setblock 100 {fy} {za} stone")
+        give_held("create:mechanical_arm", 1)
+        op.use_on(102, fy, za, 1)
+        op.pump(0.6)
+        op.use_on(98, fy, za, 1)
+        op.pump(0.6)
+        op.use_on(98, fy, za, 1)
+        op.pump(0.6)
+        op.use_on(100, fy, za, 1)
+        op.pump(1.0)
+        op.run("clear CreateOp", 0.3)
+        op.run(f"setblock 101 {fy} {za} create:creative_motor[facing=up]")
+        op.run(f"setblock 101 {fy + 1} {za} create:cogwheel[axis=y]", 0.6)
+        op.run(f"summon item 102.5 {fy + 1.0} {za}.5 {{Item:{{id:\"{item}\",count:1}}}}", 0.3)
+        r = ""
+        for _ in range(10):
+            op.pump(1.5)
+            r = "".join(op.run(f"data get block 98 {fy} {za}", 0.5))
+            if item in r:
+                break
+        return r + " ARM " + info(op, 100, fy + 1, za)
+    disc = arm_to(1040, "minecraft:jukebox", "minecraft:music_disc_cat")
+    beef = arm_to(1050, "minecraft:campfire", "minecraft:beef")
+    expect("music_disc_cat" in disc and "minecraft:beef" in beef, f"arms fill a jukebox and a campfire ({disc[:200]} / {beef[:200]})")
+
+    # 94. A spout with water fills a glass bottle on a depot into a water bottle.
+    zw2 = 1060
+    near(100, fy, zw2 - 3)
+    op.run(f"fill 98 {fy} {zw2 - 1} 102 {fy + 3} {zw2 + 1} air")
+    op.run(f"setblock 100 {fy} {zw2} create:depot")
+    op.run(f"setblock 100 {fy + 2} {zw2} create:spout", 0.5)
+    give_held("minecraft:water_bucket")
+    op.use_on(100, fy + 2, zw2, 2)
+    op.pump(0.6)
+    op.run(f"summon item 100.5 {fy + 1.0} {zw2}.5 {{Item:{{id:\"minecraft:glass_bottle\",count:1}}}}", 0.3)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 100, fy, zw2)
+        if "potion" in t:
+            break
+    op.run("clear CreateOp", 0.3)
+    op.use_on(100, fy, zw2, 1)
+    op.pump(0.6)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.5))
+    expect("potion" in t and "minecraft:water" in inv and "potion_contents" in inv, f"the spout fills a water bottle ({t} / {inv[:200]})")
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")

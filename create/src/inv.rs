@@ -19,7 +19,7 @@ pub fn has_inventory(c: &Create, k: &Key) -> bool {
         || crate::interfaces::is_item_interface(c, k)
         || crate::belt::is_belt(c, k)
         || crate::vault::is_vault(c, k)
-        || c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Millstone)
+        || c.parts.get(k).is_some_and(|e| matches!(e.part.kind, Kind::Millstone | Kind::Deployer))
         || server::container(state::block_pos(k)).is_some()
 }
 
@@ -71,6 +71,9 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
     }
     if crate::interfaces::is_item_interface(c, k) {
         return crate::interfaces::insert(c, k, id, count, simulate);
+    }
+    if c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Deployer) {
+        return crate::deployer::hand_insert(c, k, id, count, simulate);
     }
     if c.chutes.contains_key(k) {
         return crate::chute::chute_insert(c, k, id, count, simulate, 1.0);
@@ -143,6 +146,9 @@ pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool,
     }
     if c.chutes.contains_key(k) {
         return None;
+    }
+    if c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Deployer) {
+        return crate::deployer::hand_extract(c, k, max, accept, simulate);
     }
     if c.packagers.contains_key(k) {
         return crate::packages::extract(c, k, accept, simulate);

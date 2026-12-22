@@ -317,6 +317,7 @@ pub fn content() -> Content {
         .item(CustomItem::new("schematic", "Schematic", tex!("schematic")).max_stack(1))
         .item(CustomItem::new("schematic_and_quill", "Schematic and Quill", tex!("schematic_and_quill")).max_stack(1))
         .item(CustomItem::new("clipboard", "Clipboard", tex!("clipboard")).max_stack(1))
+        .item(CustomItem::new("shopping_list", "Shopping List", tex!("clipboard")).max_stack(1))
         .item(CustomItem::new("filter", "List Filter", tex!("filter")).max_stack(1))
         .item(CustomItem::new("attribute_filter", "Attribute Filter", tex!("attribute_filter")).max_stack(1))
         .item(CustomItem::new("linked_controller", "Linked Controller", tex!("linked_controller")).max_stack(1))
@@ -635,5 +636,5 @@ pub fn content() -> Content {
                 .makes(result, count),
         );
     }
-    c
+    crate::worldgen::land(c)
 }

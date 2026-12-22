@@ -5,6 +5,7 @@
 
 pub mod assembly;
 pub mod blocks;
+pub mod worldgen;
 pub mod crafter;
 pub mod bearing;
 pub mod contraption;

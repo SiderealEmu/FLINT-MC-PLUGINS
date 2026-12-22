@@ -77,7 +77,7 @@ fn place_vertical_gearbox(c: &mut Create, player: &Player, pos: BlockPos, face: 
     let mut clash = false;
     for side in [Dir::North, Dir::South, Dir::East, Dir::West] {
         if let Some(n) = c.parts.get(&(at.0, at.1.offset(side))) {
-            if n.part.has_shaft_towards(side.opposite()) {
+            if n.part.has_shaft_towards(side.opposite()) && n.st.closed & side.opposite().bit() == 0 {
                 match preferred {
                     Some(a) if a != side.axis() => clash = true,
                     _ => preferred = Some(side.axis()),

@@ -174,6 +174,7 @@ pub static MIXING: &[Basin] = &[
     Basin { name: "dough_by_mixing", items: &[(&["create:wheat_flour"], 1)], fluids: &[("minecraft:water", 1000)], heat: Heat::None, results: &[Out { item: "create:dough", count: 1, chance: 1.0 }], fluid_results: &[] },
     Basin { name: "honey", items: &[(&["minecraft:honey_block"], 1)], fluids: &[], heat: Heat::Heated, results: &[], fluid_results: &[("create:honey", 1000)] },
     Basin { name: "lava_from_cobble", items: &[(&["minecraft:blackstone", "minecraft:cobbled_deepslate", "minecraft:cobblestone"], 1)], fluids: &[], heat: Heat::Superheated, results: &[], fluid_results: &[("minecraft:lava", 50)] },
+    Basin { name: "mud_by_mixing", items: &[(&["minecraft:coarse_dirt", "minecraft:dirt", "minecraft:rooted_dirt"], 1)], fluids: &[("minecraft:water", 250)], heat: Heat::None, results: &[Out { item: "minecraft:mud", count: 1, chance: 1.0 }], fluid_results: &[] },
     Basin { name: "tea", items: &[(&["minecraft:acacia_leaves", "minecraft:azalea_leaves", "minecraft:birch_leaves", "minecraft:cherry_leaves", "minecraft:dark_oak_leaves", "minecraft:flowering_azalea_leaves", "minecraft:jungle_leaves", "minecraft:mangrove_leaves", "minecraft:oak_leaves", "minecraft:orange_poplar_leaves", "minecraft:pale_oak_leaves", "minecraft:red_poplar_leaves", "minecraft:spruce_leaves", "minecraft:yellow_poplar_leaves"], 1)], fluids: &[("minecraft:water", 250), ("create:milk", 250)], heat: Heat::Heated, results: &[], fluid_results: &[("create:tea", 500)] },
 ];
 

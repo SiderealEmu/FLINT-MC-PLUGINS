@@ -143,6 +143,10 @@ pub fn stack(id: &str, count: u8) -> ItemStack {
     if let Some(n) = crate::packages::number_of_id(id) {
         return crate::packages::stack(n);
     }
+    // The only potion the plugin makes is a water bottle (the spout's).
+    if id == "minecraft:potion" {
+        return ItemStack::new(id, count).components(r#"{"minecraft:potion_contents":{"potion":"minecraft:water"}}"#);
+    }
     if !id.contains(MARK) {
         return ItemStack::new(id, count);
     }

@@ -76,6 +76,8 @@ pub struct State {
     /// A sequenced gearshift's modifier for the step it runs (0 while idle); set from its
     /// program, which the plugin keeps (`crate::sequencer`).
     pub seq_mod: i8,
+    /// An encased cogwheel's shaft ends the wrench took out, as `Dir::bit`s.
+    pub closed: u8,
 }
 
 fn stack_str(s: &Stack) -> String {
@@ -105,6 +107,9 @@ pub fn encode(st: &State) -> String {
     if let Some(a) = st.chain {
         parts.push(format!("c={}", a.name()));
     }
+    if st.closed != 0 {
+        parts.push(format!("x={}", st.closed));
+    }
     parts.join(";")
 }
 
@@ -117,6 +122,7 @@ pub fn decode(s: &str) -> State {
             "i" => st.input = parse_stack(v),
             "o" => st.outputs = v.split(',').filter_map(parse_stack).collect(),
             "t" => st.timer = v.parse().unwrap_or(0),
+            "x" => st.closed = v.parse().unwrap_or(0),
             "c" => st.chain = crate::kinetics::Axis::ALL.into_iter().find(|a| a.name() == v),
             _ => {}
         }

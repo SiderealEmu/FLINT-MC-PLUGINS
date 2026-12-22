@@ -1062,3 +1062,44 @@ pub fn set_shown(id: i32, shown: bool) {
 pub fn wants_on_belt(c: &Create, k: &Key, item: &str) -> bool {
     c.deployers.get(k).is_some_and(|d| !d.punch && d.held.as_ref().is_some_and(|h| depot_recipe(item, h).is_some()))
 }
+
+// ---------------------------------------------------------------- funnels and chutes
+
+/// Items put into a deployer by a funnel, chute or arm (`DeployerItemHandler.insertItem`):
+/// they go into its hand, which takes one kind of item, up to a stack. What does not fit.
+pub fn hand_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    let d = c.deployers.entry(*k).or_default();
+    if !d.overflow.is_empty() {
+        return count;
+    }
+    let max = crate::inv::max_stack(id);
+    let have = match &d.held {
+        None => 0,
+        Some(h) if crate::assembly::id_of(h) == id && h.name.is_none() && h.enchantments.is_empty() && h.damage == 0 => h.count as u32,
+        Some(_) => return count,
+    };
+    let put = max.saturating_sub(have).min(count);
+    if put > 0 && !simulate {
+        d.held = Some(crate::assembly::stack(id, (have + put) as u8));
+        let d = d.clone();
+        save_deployer(k, &d);
+    }
+    count - put
+}
+
+/// What a funnel or chute takes out of a deployer (`DeployerItemHandler.extractItem`): what
+/// it picked up and cannot hold. Create also gives up a held item that its filter says
+/// it is not meant to hold. This port takes only the overflow: a held item stays.
+pub fn hand_extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    let d = c.deployers.get_mut(k)?;
+    let i = d.overflow.iter().position(|s| accept(&s.id))?;
+    let n = d.overflow[i].count.min(max);
+    let id = d.overflow[i].id.clone();
+    if !simulate {
+        d.overflow[i].count -= n;
+        d.overflow.retain(|s| s.count > 0);
+        let d = d.clone();
+        save_deployer(k, &d);
+    }
+    Some(Stack { id, count: n })
+}

@@ -122,6 +122,11 @@ fn cook(table: &'static [(&str, &str, u8)], item: &str) -> Option<(&'static str,
 }
 
 /// Whether a furnace (or blast furnace) can cook an item.
+/// Whether a campfire cooks an item (vanilla's campfire recipes are its smoking ones).
+pub fn campfire_cooks(item: &str) -> bool {
+    item.starts_with("minecraft:") && cook(data::SMOKING, item).is_some()
+}
+
 pub fn smelting(item: &str) -> bool {
     cook(data::SMELTING, item).is_some() || cook(data::BLASTING, item).is_some()
 }

@@ -253,6 +253,29 @@ pub fn open(player: &Player, held: &ItemStack) -> bool {
     true
 }
 
+/// Throwing a package (`PackageItem.releaseUsing`): it flies where the player looks and
+/// lands as a package anyone can pick up. Flint does not say how long the button was held,
+/// so every throw is a full one.
+pub fn throw(player: &Player, held: &ItemStack) -> bool {
+    let inv = server::inventory(player.id);
+    let Some(slot) = (0..9u8).find(|i| inv.get(*i as usize).and_then(|s| s.as_ref()).is_some_and(|s| number(s).is_some() && number(s) == number(held))) else { return false };
+    let mut one = held.clone();
+    one.count = 1;
+    if player.game_mode != GameMode::Creative {
+        let mut left = held.clone();
+        left.count -= 1;
+        let _ = server::set_slot(player.id, slot, (left.count > 0).then_some(&left));
+    }
+    let l = player.location;
+    let (yaw, pitch) = ((l.yaw as f64).to_radians(), (l.pitch as f64).to_radians());
+    let look = Vec3 { x: -yaw.sin() * pitch.cos(), y: -pitch.sin(), z: yaw.cos() * pitch.cos() };
+    let at = Location { x: l.x + look.x, y: l.y + 0.9 + look.y, z: l.z + look.z, ..l };
+    let Ok(id) = server::drop_item(&one, at) else { return false };
+    server::set_velocity(id, Vec3 { x: look.x * 1.2, y: look.y * 1.2 + 0.1, z: look.z * 1.2 });
+    server::play_sound("minecraft:entity.snowball.throw", l, 0.5, 0.5, None);
+    true
+}
+
 /// A packager's state.
 #[derive(Clone, Debug, Default)]
 pub struct Packager {

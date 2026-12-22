@@ -58,9 +58,10 @@ whole stacks, redstone lock) and slanted chutes (a chute beside a column over no
 items down and across into it; Flint does not say which face was clicked, so the slant is
 picked from the chutes around it).
 
-Still to do: dyeing belts; arms hung from a ceiling and arms that
-play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
-target picked by clicking.
+Arms put discs into jukeboxes (and take them out) and food on lit campfires, and the
+ejector's target is picked by sneak-clicking a block with the ejector in hand before it is
+placed. Still to do: dyeing belts; arms hung from a ceiling; vanilla hoppers feeding deployers (funnels, chutes and
+arms do: items go into the deployer's hand, and what it cannot hold comes out).
 
 ## Phase 3: processing
 
@@ -81,8 +82,10 @@ Done since: the mechanical crafter (chains of any shape and size, vanilla and Cr
 crafting plus Create's mechanical crafting recipes, slot covers, redstone starts, arm, funnel
 and chute input, output into the block it points at or onto a belt), sequenced assembly,
 brass casing and its parts, and crafters' connected inputs (the wrench on the side between
-two crafters). Still to do: zinc ore
-generation (needs world generation in the API), mud mixing (needs block tags in recipes).
+two crafters). Zinc ore is in new land (veins of 12, eight a chunk, -63 to 70), and so are
+patches of Create's stones with the vanilla stones of each pattern (`AllLayerPatterns`, one
+patch in eighteen chunks; clusters of veins, as Flint has no layered-ore feature;
+`tools/create_land_check.py` counts them in a normal world). Mud mixes from dirt, coarse dirt or rooted dirt and water.
 
 ## Phase 4: fluids
 
@@ -97,8 +100,8 @@ opened and shut with the wrench), the hose pulley (Create's range of 128 and the
 body of 10,000 water blocks).
 
 Still to do: glass pipes (a look only), honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
-water bottles from the spout (needs potion contents on items), tank boilers for the steam
-engine.
+other potions as fluids (the spout fills water bottles; potions in tanks need a potion
+fluid). (Tank boilers are done: see the steam engine below.)
 
 ## Phase 5: contraptions
 
@@ -211,8 +214,7 @@ The steam whistle blows on a heated boiler while powered (half-block pipe extens
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own
 whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitch.
 
-Still to do: the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
-face was clicked; encased cogwheels keep a shaft out of each end), the stone palettes' slabs,
+The wrench on an encased cogwheel's end takes that shaft out and puts it back. Still to do: the stone palettes' slabs,
 stairs and walls (Flint has room for 30 slab states and no stair or wall shape yet; the
 84 palette cubes, windows and framed glass are done; window panes need a pane shape), Create's advancements, the ponder scenes as books. Done here too: cuckoo
 clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
@@ -253,4 +255,7 @@ thin shapes) and shops are done: a cloth set to sell an item for a price takes t
 from a buyer's hand into a container by the nearest stock ticker and sends the goods to the
 ticker's address.
 
-Still to do: players throwing packages, the shopping list and seated stock keepers.
+An empty hand on a shop's cloth puts its offer on a shopping list; the list handed to the
+stock keeper (a mob seated by the ticker) or used on the ticker pays for everything on it
+and sends the order. Packages used in the air are thrown (sneaking opens them); Flint does
+not say how long the button was held, so every throw is a full one.
