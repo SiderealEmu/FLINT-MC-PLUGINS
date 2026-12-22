@@ -297,6 +297,7 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("linked") => crate::logistics::load(c, k, data),
             Some("conveyor") => crate::chainconv::load_conveyor(c, k, data),
             Some("frogport") => crate::chainconv::load_frog(c, k, data),
+            Some("interface") => crate::interfaces::load(c, k, data),
             Some("toolbox") => crate::toolbox::load(c, k),
             Some("schematicannon") => crate::schematic::load(c, k, data),
             Some("elevator") => crate::elevator::load(c, k, data),

@@ -96,7 +96,7 @@ Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (
 opened and shut with the wrench), the hose pulley (Create's range of 128 and the endless
 body of 10,000 water blocks).
 
-Still to do: glass pipes (a look only), the portable fluid interface, honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
+Still to do: glass pipes (a look only), honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
 water bottles from the spout (needs potion contents on items), tank boilers for the steam
 engine.
 
@@ -118,9 +118,14 @@ running along turning gantry shafts to the end of the line), the clockwork beari
 and minute hands, three modes), seats, and the actors drills, saws (felling trees),
 harvesters and ploughs, the elevator pulley (floors, calls, Create's speeding up and
 slowing down), redstone contacts and minecart contraptions (the cart assembler sits under
-a vanilla rail, since Flint has no plugin rails) are done too. Still to do: gantry
-carriages driving powered shafts, coupled carts, deployers and other actors working while
-they move.
+a vanilla rail, since Flint has no plugin rails) are done too. So are the mechanical roller
+(tunnel mode: it crushes what stands in the two blocks over the ground ahead and hurts what
+is there) and portable storage and fluid interfaces (two facing each other trade with the
+containers or tanks joined to the far one; a redstone signal keeps them apart). Still to do:
+gantry carriages driving powered shafts, coupled carts, deployers and other actors working
+while they move, the roller's paving modes and the interfaces stopping a structure that is
+still moving (both need Flint to let a plugin reach the contents of a moving structure),
+contraption controls.
 
 ## Phase 6: trains
 
@@ -157,10 +162,19 @@ links, observers and switches), toolboxes (the swap-hands key takes from and put
 into the nearest), schematics (quill, table, deploying turned or mirrored) and the
 schematicannon (one block every 10 ticks from neighbouring containers, gunpowder as fuel).
 
-Still to do: diving boots' weight under water, the attribute filter, the schematicannon
-replacing blocks already there.
+The attribute filter is done too: whitelist (any or all) or blacklist of up to nine
+attributes, each one way or the other: placeable, washable, smeltable, smokable, blastable,
+hauntable, crushable, millable, pressable, holds fluid, does not stack, wearable, furnace
+fuel, fire resistant, package, item tag, mod. (Attributes about one stack, such as
+enchanted, renamed or damaged, need the whole stack, which filters are not given.)
+
+Still to do: diving boots' weight under water, the schematicannon replacing blocks already
+there.
 
 ## Also
+
+The nozzle on an encased fan pushes everything within the fan's reach away from it (or
+pulls it in, when the fan sucks), as in Create.
 
 Done: steam engines and fluid tank boilers (Create's size, water and heat levels, passive
 heat, engines sharing a boiler, 16 to 64 RPM and 1024 SU per RPM of efficiency).
@@ -210,6 +224,11 @@ one chain item per 2.5 blocks; joined conveyors turn together) and package frogp
 packages take the shortest way to a matching frogport, or go round) are done too; packages
 on chains show as item displays.
 
-Still to do: postboxes (and trains carrying packages), the
+Postboxes (all sixteen colours) work with trains: a train stopping at a station takes on
+what the postboxes within four blocks of it are sending, and leaves there the packages a
+postbox at that station is addressed for (into the container under it, or kept for a
+funnel). Packages a train carries drop where it is taken apart.
+
+Still to do: the
 repackager, the factory gauge, table cloths and shops, ordering any amount from the ticker,
 and players throwing packages.

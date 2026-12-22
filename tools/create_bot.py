@@ -1819,6 +1819,128 @@ def main():
     finfo = "".join(op.run(f"create info 110 {fy + 1} {zc + 2}", 0.4))
     expect("Dock" in got and "emerald" in got, f"the package rides the chain to the Dock frogport's chest ({got} / {finfo})")
 
+    # 75. A nozzle on a turning fan blows an armor stand away from it.
+    import re as _re
+    zn = 720
+    near(112, fy, zn - 4)
+    op.run(f"fill 108 {fy} {zn - 3} 120 {fy + 3} {zn + 3} air")
+    op.run(f"setblock 110 {fy} {zn} create:creative_motor[facing=east]")
+    op.run(f"setblock 111 {fy} {zn} create:encased_fan[facing=east]")
+    op.run(f"setblock 112 {fy} {zn} create:nozzle[facing=east]", 0.4)
+    op.run(f"summon armor_stand 115.5 {fy} {zn}.5 {{Tags:[\"nz\"]}}", 3.5)
+    pos = "".join(op.run("data get entity @e[type=armor_stand,tag=nz,limit=1] Pos", 0.4))
+    m = _re.search(r"\[([-\d.]+)d", pos)
+    px = float(m[1]) if m else 0.0
+    op.run("kill @e[type=armor_stand,tag=nz]")
+    expect(px > 116.0, f"the nozzle blows the armor stand away ({pos})")
+
+    # 76. Two portable storage interfaces facing each other: what a chute drops into one
+    # goes into the chest behind the other.
+    zp = 740
+    near(112, fy, zp - 4)
+    op.run(f"fill 108 {fy} {zp - 2} 116 {fy + 3} {zp + 2} air")
+    op.run(f"setblock 111 {fy} {zp} create:portable_storage_interface[facing=east]")
+    op.run(f"setblock 112 {fy} {zp} create:portable_storage_interface[facing=west]")
+    op.run(f"setblock 113 {fy} {zp} minecraft:chest", 0.4)
+    pinfo = "".join(op.run(f"create info 111 {fy} {zp}", 0.4))
+    op.run(f"setblock 111 {fy + 1} {zp} create:chute", 0.4)
+    op.run(f'setblock 111 {fy + 2} {zp} chest{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:8}}]}}', 4)
+    got = "".join(op.run(f"data get block 113 {fy} {zp} Items", 0.5))
+    expect("engaged" in pinfo and "iron_ingot" in got, f"the interfaces pass the ingots to the far chest ({pinfo} / {got})")
+
+    # 77. An attribute filter set to "can be washed" on a smart chute passes the gravel and
+    # sand from a chest but not the iron.
+    za = 760
+    near(101, fy, za)
+    op.run(f"fill 99 {fy - 1} {za - 1} 103 {fy + 2} {za + 1} air")
+    op.run(f"setblock 100 {fy - 1} {za} chest")
+    op.run(f"setblock 100 {fy} {za} create:smart_chute", 0.5)
+    give_held("create:attribute_filter")
+    op.run("create attributes any washable", 0.5)
+    op.use_on(100, fy, za, 5)
+    op.pump(0.6)
+    op.run("clear CreateOp", 0.3)
+    shown = info(op, 100, fy, za)
+    op.run(f'setblock 100 {fy + 1} {za} chest{{Items:[{{Slot:0b,id:"minecraft:gravel",count:3}},{{Slot:1b,id:"minecraft:iron_ingot",count:4}},{{Slot:2b,id:"minecraft:sand",count:2}}]}}', 0.5)
+    r = ""
+    for _ in range(10):
+        op.pump(1.0)
+        r = "".join(op.run(f"data get block 100 {fy - 1} {za} Items", 0.5))
+        if "gravel" in r and "sand" in r:
+            break
+    op.pump(1.0)
+    r = "".join(op.run(f"data get block 100 {fy - 1} {za} Items", 0.5))
+    expect("gravel" in r and "sand" in r and "iron" not in r and "washed" in shown, f"the attribute filter passes only washable items ({shown}, {r})")
+
+    # 78. A piston pushes a mechanical roller: it crushes the stones in the two blocks of
+    # its way and rolls on.
+    zr = 780
+    near(152, fy, zr - 4)
+    op.run(f"fill 146 {fy} {zr - 1} 156 {fy + 2} {zr + 1} air")
+    op.run(f"fill 146 {fy - 1} {zr - 1} 156 {fy - 1} {zr + 1} minecraft:stone")
+    op.run(f"fill 147 {fy} {zr} 149 {fy} {zr} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 150 {fy} {zr} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 151 {fy} {zr} create:mechanical_roller[facing=east]", 0.3)
+    op.run(f"setblock 153 {fy} {zr} minecraft:cobblestone")
+    op.run(f"setblock 153 {fy + 1} {zr} minecraft:cobblestone", 0.3)
+    rolled = False
+    for side in (-1, 1):
+        op.run(f"setblock 150 {fy} {zr - 1} air")
+        op.run(f"setblock 150 {fy} {zr + 1} air", 0.3)
+        op.run(f"setblock 150 {fy} {zr + side} create:creative_motor[facing={'south' if side < 0 else 'north'}]")
+        for _ in range(6):
+            op.pump(1.5)
+            rolled = passed(op, f"if block 154 {fy} {zr} create:mechanical_roller[facing=east]")
+            if rolled:
+                break
+        if rolled or passed(op, f"if block 151 {fy} {zr} create:mechanical_piston_head") or passed(op, f"if block 151 {fy} {zr} create:piston_extension_pole"):
+            break
+    crushed = passed(op, f"if block 153 {fy + 1} {zr} minecraft:air")
+    expect(rolled and crushed, f"the roller crushes its way through ({rolled}, {crushed})")
+
+    # 79. Postboxes: a packager feeds a package addressed "Depot" into a postbox by
+    # station Alpha; a train stopping at Alpha takes it on and leaves it at station Beta's
+    # postbox called Depot, which puts it in the chest under it.
+    zq = 800
+    near(224, fy, zq - 4)
+    op.run(f"fill 218 {fy} {zq - 1} 244 {fy + 3} {zq + 5} air")
+    op.run(f"fill 220 {fy} {zq} 242 {fy} {zq} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zq + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zq + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zq} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zq} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zq} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zq} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zq, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 1, zq, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zq + 1} name Gamma2", 0.3)
+    op.run(f"create station 238 {fy} {zq + 1} name Delta2", 0.3)
+    op.run(f"setblock 222 {fy} {zq + 3} create:white_postbox[facing=north]")
+    op.run(f"setblock 222 {fy} {zq + 5} minecraft:chest")
+    op.run(f"setblock 222 {fy} {zq + 4} create:packager[facing=north]", 0.4)
+    op.run(f"create address 222 {fy} {zq + 4} Depot")
+    op.run(f"item replace block 222 {fy} {zq + 5} container.0 with minecraft:lapis_lazuli 6", 0.3)
+    op.run(f"setblock 223 {fy} {zq + 4} minecraft:redstone_block", 1.0)
+    op.run(f"setblock 238 {fy - 1} {zq + 3} minecraft:chest")
+    op.run(f"setblock 238 {fy} {zq + 3} create:red_postbox[facing=north]", 0.4)
+    op.run(f"create address 238 {fy} {zq + 3} Depot")
+    sent = info(op, 222, fy, zq + 3)
+    op.run(f"create station 222 {fy} {zq + 1} assemble", 0.6)
+    op.run(f"create station 222 {fy} {zq + 1} schedule 0 Gamma2,Delta2", 0.3)
+    near(236, fy, zq - 4)
+    got = ""
+    for _ in range(20):
+        op.pump(1.0)
+        got = "".join(op.run(f"data get block 238 {fy - 1} {zq + 3} Items", 0.3))
+        if "lapis" in got:
+            break
+    op.run(f"create station 222 {fy} {zq + 1} schedule 0 Gamma2", 0.3)
+    expect("Depot" in got and "lapis" in got, f"a train carries the package between the postboxes ({sent} / {got})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

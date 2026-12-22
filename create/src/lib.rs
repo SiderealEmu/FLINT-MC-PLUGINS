@@ -34,6 +34,8 @@ pub mod gadgets;
 pub mod packages;
 pub mod logistics;
 pub mod chainconv;
+pub mod interfaces;
+pub mod attrfilter;
 pub mod data;
 pub mod kinetics;
 pub mod recipes;

@@ -454,6 +454,12 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
     let Orient::Facing(facing) = c.parts[&k].part.orient else { return };
     // `getMaxDistance`: 3 blocks, up to 20 at 256 RPM.
     let max = 3.0 + (speed.abs() / 256.0).min(1.0) * (20.0 - 3.0);
+    // A nozzle on the fan's front spreads its air all round instead.
+    let front = k.1.offset(facing);
+    if world::id(&world::block_at(&k, front)) == "create:nozzle" {
+        nozzle(c, (k.0, front), max, convert_to_direction(speed, facing) > 0.0);
+        return;
+    }
     {
         let st = &mut c.parts.get_mut(&k).unwrap().st;
         st.fan_check -= 1;
@@ -548,6 +554,38 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
                 }
                 _ => {}
             }
+        }
+    }
+}
+
+/// `NozzleBlockEntity.tick`: everything within the fan's reach of the nozzle (and in its
+/// sight) is pushed away from it, or pulled in when the fan sucks.
+fn nozzle(c: &mut Create, k: Key, range: f32, pushing: bool) {
+    let center = state::block_pos(&k).center();
+    let range = range as f64;
+    if c.tick % 3 == 0 {
+        let r = c.random() as f64;
+        let start = center.offset((r - 0.5) * range, (c.random() as f64 - 0.5) * range / 2.0, (c.random() as f64 - 0.5) * range);
+        let _ = server::spawn_particle("minecraft:poof", if pushing { center } else { start }, 1, Vec3::new(0.3, 0.3, 0.3), 0.02, None);
+    }
+    let online: Vec<Player> = server::online_players();
+    for ent in server::entities_near(center, range) {
+        if crate::deployer::is_shown(ent.id) || ent.kind == "minecraft:item_display" || ent.kind == "minecraft:interaction" {
+            continue;
+        }
+        let player = online.iter().find(|p| p.id == ent.id);
+        if player.is_some_and(|p| p.sneaking || matches!(p.game_mode, GameMode::Creative | GameMode::Spectator)) {
+            continue;
+        }
+        let d = (ent.location.x - center.x, ent.location.y - center.y, ent.location.z - center.z);
+        let dist = (d.0 * d.0 + d.1 * d.1 + d.2 * d.2).sqrt();
+        if dist > range || dist < 0.01 || (!pushing && dist < 1.5) {
+            continue;
+        }
+        let factor = if ent.kind == "minecraft:item" { 1.0 / 128.0 } else { 1.0 / 32.0 };
+        let s = (range - dist) * if pushing { 1.0 } else { -1.0 } * factor / dist;
+        if let Some(v) = server::velocity(ent.id) {
+            server::set_velocity(ent.id, Vec3::new(v.x + d.0 * s, v.y + d.1 * s, v.z + d.2 * s));
         }
     }
 }

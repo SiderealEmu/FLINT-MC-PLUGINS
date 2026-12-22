@@ -27,7 +27,7 @@ SUPPORTED = {
     "andesite_alloy", "andesite_alloy_block", "andesite_casing", "iron_sheet", "golden_sheet",
     "copper_sheet", "wheat_flour", "dough", "propeller", "wrench", "goggles", "shaft",
     "cogwheel", "large_cogwheel", "andesite_encased_shaft", "gearbox", "vertical_gearbox",
-    "clutch", "gearshift", "encased_fan", "hand_crank", "water_wheel", "large_water_wheel", "flywheel", "cuckoo_clock", "mysterious_cuckoo_clock", "peculiar_bell", "haunted_bell", "desk_bell", "placard", "item_hatch", "tree_fertilizer", "vertical_gearbox", "transmitter", "pulp", "cardboard", "cardboard_block", "packager", "package_filter", "stock_link", "stock_ticker", "redstone_requester", "chain_conveyor", "package_frogport", "millstone",
+    "clutch", "gearshift", "encased_fan", "hand_crank", "water_wheel", "large_water_wheel", "flywheel", "cuckoo_clock", "mysterious_cuckoo_clock", "peculiar_bell", "haunted_bell", "desk_bell", "placard", "item_hatch", "tree_fertilizer", "vertical_gearbox", "transmitter", "pulp", "cardboard", "cardboard_block", "packager", "package_filter", "stock_link", "stock_ticker", "redstone_requester", "chain_conveyor", "package_frogport", "nozzle", "portable_storage_interface", "portable_fluid_interface", "attribute_filter", "mechanical_roller", "white_postbox", "orange_postbox", "magenta_postbox", "light_blue_postbox", "yellow_postbox", "lime_postbox", "pink_postbox", "gray_postbox", "light_gray_postbox", "cyan_postbox", "purple_postbox", "blue_postbox", "brown_postbox", "green_postbox", "red_postbox", "black_postbox", "millstone",
     "mechanical_press", "mechanical_drill", "mechanical_saw", "speedometer", "stressometer",
     "creative_motor",
     # Processing (phase 3).
@@ -73,6 +73,23 @@ RENAMED = {}
 # NeoForge's common tags ("c:"), as the vanilla item or tag that stands for them in a
 # game without other mods.
 COMMON = {
+    "c:slimeballs": "minecraft:slime_ball",
+    "c:dyes/white": "minecraft:white_dye",
+    "c:dyes/orange": "minecraft:orange_dye",
+    "c:dyes/magenta": "minecraft:magenta_dye",
+    "c:dyes/light_blue": "minecraft:light_blue_dye",
+    "c:dyes/yellow": "minecraft:yellow_dye",
+    "c:dyes/lime": "minecraft:lime_dye",
+    "c:dyes/pink": "minecraft:pink_dye",
+    "c:dyes/gray": "minecraft:gray_dye",
+    "c:dyes/light_gray": "minecraft:light_gray_dye",
+    "c:dyes/cyan": "minecraft:cyan_dye",
+    "c:dyes/purple": "minecraft:purple_dye",
+    "c:dyes/blue": "minecraft:blue_dye",
+    "c:dyes/brown": "minecraft:brown_dye",
+    "c:dyes/green": "minecraft:green_dye",
+    "c:dyes/red": "minecraft:red_dye",
+    "c:dyes/black": "minecraft:black_dye",
     "c:ingots/iron": "minecraft:iron_ingot",
     "c:ingots/gold": "minecraft:gold_ingot",
     "c:ingots/copper": "minecraft:copper_ingot",
