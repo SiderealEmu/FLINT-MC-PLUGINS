@@ -784,6 +784,16 @@ def main():
             ks = ", ".join(f"({rust_str(k)}, {rust_str(v)})" for k, v in sorted(keys.items()))
             lines.append(f"    Craft::Shaped {{ name: {rust_str(name)}, pattern: &[{pat}], keys: &[{ks}], result: {rust_str(item)}, count: {count} }},")
         else:
+            # A crafting table takes only real tags: a tag of the port's own becomes one
+            # recipe for each item in it.
+            own = [i for i in a if i.startswith("#flint:")]
+            if own:
+                t = own[0]
+                for n, member in enumerate(m for m in tags.items(t[1:]) if m != item):
+                    alt = [member if i == t else i for i in a]
+                    ings = ", ".join(rust_str(i) for i in alt)
+                    lines.append(f"    Craft::Shapeless {{ name: {rust_str(f'{name}_{n}')}, ingredients: &[{ings}], result: {rust_str(item)}, count: {count} }},")
+                continue
             ings = ", ".join(rust_str(i) for i in a)
             lines.append(f"    Craft::Shapeless {{ name: {rust_str(name)}, ingredients: &[{ings}], result: {rust_str(item)}, count: {count} }},")
     lines.append("];")
