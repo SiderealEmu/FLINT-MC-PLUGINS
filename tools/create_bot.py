@@ -3117,9 +3117,13 @@ def main():
     op.run(f"fill 199 {fy} {zl - 2} 208 {fy + 2} {zl + 2} air")
     op.run(f"setblock 202 {fy} {zl} create:empty_blaze_burner", 0.4)
     give_held("minecraft:flint_and_steel")
-    op.use_on(202, fy, zl, 1)
-    op.pump(0.6)
-    lit = passed(op, f"if block 202 {fy} {zl} create:lit_blaze_burner")
+    lit = False
+    for _ in range(3):
+        op.use_on(202, fy, zl, 1)
+        op.pump(0.8)
+        lit = passed(op, f"if block 202 {fy} {zl} create:lit_blaze_burner")
+        if lit:
+            break
     op.run(f"setblock 200 {fy} {zl} create:creative_motor[facing=east]")
     op.run(f"setblock 201 {fy} {zl} create:encased_fan[facing=east]")
     op.run(f"fill 206 {fy} {zl - 1} 206 {fy + 2} {zl + 1} stone")
