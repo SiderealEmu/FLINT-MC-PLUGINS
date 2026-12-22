@@ -1052,6 +1052,13 @@ def main():
     rect(rp, 7, 2, 9, 14, (120, 88, 54))
     rect(rp, 5, 5, 11, 11, BRASS[0])
     save("repackager_side", rp)
+    fg = casing()
+    disc(fg, 8, 8, 6, (230, 226, 210), BRASS[2])
+    rect(fg, 7, 4, 9, 9, DRED)
+    save("factory_gauge_front", fg)
+    fs = casing()
+    rect(fs, 0, 6, 16, 10, BRASS[1])
+    save("factory_gauge_side", fs)
     for name, col in (("controls_on", (60, 190, 70)), ("controls_off", (200, 50, 40))):
         img = casing()
         rect(img, 3, 3, 13, 13, (40, 40, 44))

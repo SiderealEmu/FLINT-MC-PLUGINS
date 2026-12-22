@@ -311,6 +311,10 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     }
 }
 
+pub fn address_of(c: &Create, k: &Key) -> String {
+    address(c, k)
+}
+
 /// The address on a sign stuck to the packager (`updateSignAddress`), else the one an
 /// operator gave it.
 fn address(c: &Create, k: &Key) -> String {

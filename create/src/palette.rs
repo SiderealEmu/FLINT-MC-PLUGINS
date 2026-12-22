@@ -214,3 +214,24 @@ pub const IRON_BLOCKS: &[(&str, &str, &[u8])] = &[
     ("industrial_iron_block", "Industrial Iron Block", pal!("industrial_iron_block")),
     ("weathered_iron_block", "Weathered Iron Block", pal!("weathered_iron_block")),
 ];
+
+/// Copper shingles and tiles: id, name, picture. Each weathers to the next stage over
+/// time unless waxed (`copper` module).
+pub const COPPER: &[(&str, &str, &[u8])] = &[
+    ("copper_shingles", "Copper Shingles", pal!("copper_shingles")),
+    ("waxed_copper_shingles", "Waxed Copper Shingles", pal!("copper_shingles")),
+    ("copper_tiles", "Copper Tiles", pal!("copper_tiles")),
+    ("waxed_copper_tiles", "Waxed Copper Tiles", pal!("copper_tiles")),
+    ("exposed_copper_shingles", "Exposed Copper Shingles", pal!("exposed_copper_shingles")),
+    ("waxed_exposed_copper_shingles", "Waxed Exposed Copper Shingles", pal!("exposed_copper_shingles")),
+    ("exposed_copper_tiles", "Exposed Copper Tiles", pal!("exposed_copper_tiles")),
+    ("waxed_exposed_copper_tiles", "Waxed Exposed Copper Tiles", pal!("exposed_copper_tiles")),
+    ("weathered_copper_shingles", "Weathered Copper Shingles", pal!("weathered_copper_shingles")),
+    ("waxed_weathered_copper_shingles", "Waxed Weathered Copper Shingles", pal!("weathered_copper_shingles")),
+    ("weathered_copper_tiles", "Weathered Copper Tiles", pal!("weathered_copper_tiles")),
+    ("waxed_weathered_copper_tiles", "Waxed Weathered Copper Tiles", pal!("weathered_copper_tiles")),
+    ("oxidized_copper_shingles", "Oxidized Copper Shingles", pal!("oxidized_copper_shingles")),
+    ("waxed_oxidized_copper_shingles", "Waxed Oxidized Copper Shingles", pal!("oxidized_copper_shingles")),
+    ("oxidized_copper_tiles", "Oxidized Copper Tiles", pal!("oxidized_copper_tiles")),
+    ("waxed_oxidized_copper_tiles", "Waxed Oxidized Copper Tiles", pal!("oxidized_copper_tiles")),
+];

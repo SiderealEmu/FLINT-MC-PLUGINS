@@ -2050,6 +2050,101 @@ def main():
     out = "".join(op.run(f"data get block 103 {fy} {zr2} Items", 0.5))
     expect(mid.count("Mid") >= 2 and out.count("Out") >= 2 and "Mid" not in out, f"the repackager puts the split order back together ({mid[:300]} / {out[:300]})")
 
+    # 85. A factory gauge on a packager wants ten iron in its chest: it orders them from its
+    # network, which packs them addressed to the gauge's factory.
+    import re as _re
+    zg2 = 900
+    near(100, fy, zg2 - 4)
+    op.run(f"fill 97 {fy} {zg2 - 2} 110 {fy + 2} {zg2 + 4} air")
+    op.run(f"setblock 99 {fy} {zg2} minecraft:chest")
+    op.run(f"setblock 100 {fy} {zg2} create:packager[facing=east]")
+    op.run(f"setblock 101 {fy} {zg2} minecraft:chest")
+    op.run(f"setblock 100 {fy + 1} {zg2} create:stock_link", 0.4)
+    op.run(f"item replace block 99 {fy} {zg2} container.0 with minecraft:iron_ingot 30", 0.3)
+    linfo = "".join(op.run(f"create info 100 {fy + 1} {zg2}", 0.4))
+    net = (_re.search(r"#(\d+)", linfo) or [None, "0"])[1]
+    op.run(f"setblock 104 {fy} {zg2 + 3} minecraft:chest")
+    op.run(f"setblock 105 {fy} {zg2 + 3} create:packager[facing=east]")
+    op.run(f"setblock 105 {fy + 1} {zg2 + 3} create:factory_gauge[facing=up]", 0.4)
+    op.run(f"create network 105 {fy + 1} {zg2 + 3} {net}")
+    op.run(f"create address 105 {fy + 1} {zg2 + 3} Factory")
+    op.run(f"create gauge 105 {fy + 1} {zg2 + 3} iron_ingot*10", 2.5)
+    got = "".join(op.run(f"data get block 101 {fy} {zg2} Items", 0.5))
+    ginfo = info(op, 105, fy + 1, zg2 + 3)
+    expect("Factory" in got and "iron ingot x10" in got, f"the gauge orders what its chest lacks ({got[:300]} / {ginfo})")
+
+    # 86. A shop: a table cloth sells two diamonds for three gold. Bought, the gold goes into
+    # the chest by the stock ticker and the diamonds are sent to the ticker's address.
+    import re as _re
+    zs3 = 920
+    near(100, fy, zs3 - 4)
+    op.run(f"fill 97 {fy} {zs3 - 2} 110 {fy + 2} {zs3 + 4} air")
+    op.run(f"setblock 99 {fy} {zs3} minecraft:chest")
+    op.run(f"setblock 100 {fy} {zs3} create:packager[facing=east]")
+    op.run(f"setblock 101 {fy} {zs3} minecraft:chest")
+    op.run(f"setblock 100 {fy + 1} {zs3} create:stock_link", 0.4)
+    op.run(f"item replace block 99 {fy} {zs3} container.0 with minecraft:diamond 10", 0.3)
+    linfo = "".join(op.run(f"create info 100 {fy + 1} {zs3}", 0.4))
+    net = (_re.search(r"#(\d+)", linfo) or [None, "0"])[1]
+    op.run(f"setblock 104 {fy} {zs3 + 2} create:stock_ticker", 0.4)
+    op.run(f"setblock 104 {fy} {zs3 + 3} minecraft:chest")
+    op.run(f"create network 104 {fy} {zs3 + 2} {net}")
+    op.run(f"create address 104 {fy} {zs3 + 2} Counter")
+    op.run(f"setblock 102 {fy} {zs3 + 2} create:red_table_cloth", 0.4)
+    op.run(f"create shop 102 {fy} {zs3 + 2} diamond*2 gold_ingot*3", 0.3)
+    near(102, fy, zs3)
+    give_held("minecraft:gold_ingot", 5)
+    op.use_on(102, fy, zs3 + 2, 1)
+    op.pump(1.5)
+    got = "".join(op.run(f"data get block 101 {fy} {zs3} Items", 0.5))
+    paid = "".join(op.run(f"data get block 104 {fy} {zs3 + 3} Items", 0.5))
+    left = any("Found 2" in x for x in op.run("clear CreateOp minecraft:gold_ingot 0", 0.5))
+    expect("Counter" in got and "diamond x2" in got and "count: 3" in paid and left, f"the shop takes the gold and sends the diamonds ({got[:250]} / {paid} / {left} / {info(op, 102, fy, zs3 + 2)})")
+
+    # 87. Copper shingles: an axe scrapes exposed ones back to fresh copper, honeycomb waxes
+    # them, and an axe takes the wax off.
+    zk = 940
+    near(100, fy, zk - 2)
+    op.run(f"fill 98 {fy} {zk - 1} 103 {fy + 2} {zk + 1} air")
+    op.run(f"setblock 100 {fy} {zk} create:exposed_copper_shingles", 0.4)
+    give_held("minecraft:iron_axe")
+    op.use_on(100, fy, zk, 2)
+    op.pump(0.6)
+    scraped = passed(op, f"if block 100 {fy} {zk} create:copper_shingles")
+    give_held("minecraft:honeycomb", 2)
+    op.use_on(100, fy, zk, 2)
+    op.pump(0.6)
+    waxed = passed(op, f"if block 100 {fy} {zk} create:waxed_copper_shingles")
+    give_held("minecraft:iron_axe")
+    op.use_on(100, fy, zk, 2)
+    op.pump(0.6)
+    unwaxed = passed(op, f"if block 100 {fy} {zk} create:copper_shingles")
+    expect(scraped and waxed and unwaxed, f"copper shingles scrape, wax and unwax ({scraped}, {waxed}, {unwaxed})")
+
+    # 88. An item hatch given a filter for iron: sneaking at it puts the iron from the
+    # inventory into the chest behind, and keeps the dirt.
+    zh2 = 960
+    near(100, fy, zh2 - 2)
+    op.run(f"fill 98 {fy} {zh2 - 1} 103 {fy + 2} {zh2 + 2} air")
+    op.run(f"setblock 100 {fy} {zh2 + 1} minecraft:chest")
+    op.run(f"setblock 100 {fy} {zh2} create:item_hatch", 0.4)
+    give_held("create:filter")
+    op.run("create filter allow minecraft:iron_ingot", 0.5)
+    op.use_on(100, fy, zh2, 2)
+    op.pump(0.6)
+    shown = info(op, 100, fy, zh2)
+    op.run("clear CreateOp", 0.3)
+    op.run("item replace entity CreateOp inventory.0 with minecraft:iron_ingot 7")
+    op.run("item replace entity CreateOp inventory.1 with minecraft:dirt 5", 0.4)
+    op.sneak(True)
+    op.pump(0.3)
+    op.use_on(100, fy, zh2, 2)
+    op.pump(0.6)
+    op.sneak(False)
+    got = "".join(op.run(f"data get block 100 {fy} {zh2 + 1} Items", 0.5))
+    kept = any("Found 5" in x for x in op.run("clear CreateOp minecraft:dirt 0", 0.5))
+    expect("iron_ingot" in got and "dirt" not in got and kept, f"the hatch lets in only what its filter allows ({got} / {kept})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

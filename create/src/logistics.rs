@@ -21,6 +21,23 @@ use crate::world;
 pub const STOCK_LINK: &str = "create:stock_link";
 pub const STOCK_TICKER: &str = "create:stock_ticker";
 pub const REQUESTER: &str = "create:redstone_requester";
+pub const GAUGE: &str = "create:factory_gauge";
+/// `FactoryPanelBehaviour.PROMISE_TIMEOUT`-like: how long a gauge counts what it ordered
+/// as on the way.
+const PROMISE_TICKS: u64 = 20 * 30;
+
+/// A factory gauge (`FactoryPanelBehaviour`): keeps `target` of `item` in the container
+/// of the packager it is on. Low, it orders the item from its network (restocking), or,
+/// given a recipe (the requester's `order` field: what one craft takes), what one craft
+/// takes for as many crafts as make up the shortfall, `per` made by each.
+#[derive(Clone, Debug, Default)]
+pub struct Gauge {
+    pub item: String,
+    pub target: u32,
+    pub per: u32,
+    pub promised: u32,
+    pub until: u64,
+}
 const NET_KEY: &str = "create_network";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,6 +45,7 @@ pub enum What {
     Link,
     Ticker,
     Requester,
+    Gauge,
 }
 
 #[derive(Clone, Debug)]
@@ -45,6 +63,7 @@ fn what_of(id: &str) -> Option<What> {
         STOCK_LINK => Some(What::Link),
         STOCK_TICKER => Some(What::Ticker),
         REQUESTER => Some(What::Requester),
+        GAUGE => Some(What::Gauge),
         _ => None,
     }
 }
@@ -68,20 +87,28 @@ fn save(c: &Create, k: &Key) {
         What::Link => "link",
         What::Ticker => "ticker",
         What::Requester => "requester",
+        What::Gauge => "gauge",
     };
-    save_thing(k, "linked", format!("{w}|{}|{}|{}", l.net, l.address.replace('|', ""), order.join(",")));
+    let g = c.gauges.get(k).map(|g| format!("|{};{};{}", g.item, g.target, g.per)).unwrap_or_default();
+    save_thing(k, "linked", format!("{w}|{}|{}|{}{g}", l.net, l.address.replace('|', ""), order.join(",")));
 }
 
 pub fn load(c: &mut Create, k: Key, data: &str) {
-    let f: Vec<&str> = data.splitn(4, '|').collect();
+    let f: Vec<&str> = data.splitn(5, '|').collect();
     if f.len() < 4 {
         return;
     }
     let what = match f[0] {
         "ticker" => What::Ticker,
         "requester" => What::Requester,
+        "gauge" => What::Gauge,
         _ => What::Link,
     };
+    if let Some(g) = f.get(4) {
+        let p: Vec<&str> = g.split(';').collect();
+        let n = |i: usize| p.get(i).and_then(|v| v.parse().ok()).unwrap_or(0);
+        c.gauges.insert(k, Gauge { item: p.first().unwrap_or(&"").to_string(), target: n(1), per: n(2).max(1), promised: 0, until: 0 });
+    }
     let order = f[3]
         .split(',')
         .filter_map(|e| e.rsplit_once('*').and_then(|(id, n)| Some((id.to_string(), n.parse().ok()?))))
@@ -117,6 +144,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     let (was, is) = (what_of(old), what_of(new));
     if was.is_some() && is.is_none() {
         c.linked.remove(&k);
+        c.gauges.remove(&k);
         delete_thing(&k);
     }
     if let (Some(w), false) = (is, c.linked.contains_key(&k)) {
@@ -313,8 +341,123 @@ pub fn interact(c: &mut Create, player: &Player, k: &Key, held: Option<&ItemStac
             save(c, k);
             true
         }
+        What::Gauge => {
+            let g = c.gauges.entry(*k).or_insert(Gauge { per: 1, ..Default::default() });
+            match held {
+                Some(h) if what_of(&h.id).is_none() => {
+                    let id = crate::assembly::id_of(h);
+                    if g.item == id {
+                        g.target += if player.sneaking { 1 } else { h.count as u32 };
+                    } else {
+                        g.item = id;
+                        g.target = h.count as u32;
+                    }
+                }
+                None if player.sneaking => g.target = 0,
+                _ => {}
+            }
+            let s = describe(c, k).unwrap_or_default();
+            player.send_action_bar(&s);
+            save(c, k);
+            true
+        }
         What::Link => false,
     }
+}
+
+/// The packager a gauge sits on.
+fn gauge_packager(c: &Create, k: &Key) -> Option<Key> {
+    Dir::ALL.into_iter().map(|d| (k.0, k.1.offset(d))).find(|n| c.packagers.contains_key(n))
+}
+
+fn gauge_have(c: &Create, k: &Key, item: &str) -> u32 {
+    let Some(p) = gauge_packager(c, k) else { return 0 };
+    server::container(container_of(&p)).unwrap_or_default().into_iter().flatten().filter(|s| crate::assembly::id_of(s) == item).map(|s| s.count as u32).sum()
+}
+
+/// Gauges top up what they watch.
+fn gauges_tick(c: &mut Create) {
+    let now = c.tick;
+    let keys: Vec<Key> = c.gauges.keys().copied().collect();
+    for k in keys {
+        if !world::loaded(&k) {
+            continue;
+        }
+        let Some(l) = c.linked.get(&k).cloned() else { continue };
+        let Some(mut g) = c.gauges.get(&k).cloned() else { continue };
+        if g.item.is_empty() || g.target == 0 {
+            continue;
+        }
+        if g.promised > 0 && now >= g.until {
+            g.promised = 0;
+        }
+        let have = gauge_have(c, &k, &g.item);
+        if have + g.promised >= g.target {
+            c.gauges.insert(k, g);
+            continue;
+        }
+        let missing = g.target - have - g.promised;
+        let mut addr = address(c, &k);
+        if addr.is_empty() {
+            addr = gauge_packager(c, &k).map(|p| crate::packages::address_of(c, &p)).unwrap_or_default();
+        }
+        let ordered = if l.order.is_empty() {
+            let n = missing.min(64 * crate::packages::SLOTS as u32);
+            n - request(c, l.net, &crate::assembly::stack(&g.item, 1), n, &addr)
+        } else {
+            let crafts = missing.div_ceil(g.per.max(1)).min(64);
+            let mut ok = true;
+            for (id, amt) in &l.order {
+                if request(c, l.net, &crate::assembly::stack(id, 1), amt * crafts, &addr) > 0 {
+                    ok = false;
+                }
+            }
+            if ok { crafts * g.per.max(1) } else { 0 }
+        };
+        if ordered > 0 {
+            g.promised += ordered;
+            g.until = now + PROMISE_TICKS;
+        }
+        c.gauges.insert(k, g);
+    }
+}
+
+/// `/create gauge <x> <y> <z> <item>*<target> [per <n>] [recipe <item>*<n>,...]`
+pub fn set_gauge(c: &mut Create, k: &Key, args: &[String]) -> bool {
+    if !c.linked.get(k).is_some_and(|l| l.what == What::Gauge) {
+        return false;
+    }
+    let Some(first) = args.first() else { return false };
+    let (id, n) = first.rsplit_once('*').unwrap_or((first, "1"));
+    let id = if id.contains(':') { id.to_string() } else { format!("minecraft:{id}") };
+    let g = c.gauges.entry(*k).or_insert(Gauge { per: 1, ..Default::default() });
+    g.item = id;
+    g.target = n.parse().unwrap_or(1);
+    g.promised = 0;
+    let mut i = 1;
+    let mut recipe = None;
+    while i + 1 < args.len() + 1 && i < args.len() {
+        match args[i].as_str() {
+            "per" => g.per = args.get(i + 1).and_then(|v| v.parse().ok()).unwrap_or(1).max(1),
+            "recipe" => recipe = args.get(i + 1).cloned(),
+            _ => {}
+        }
+        i += 2;
+    }
+    if let Some(r) = recipe {
+        if let Some(l) = c.linked.get_mut(k) {
+            l.order = r
+                .split(',')
+                .filter_map(|e| {
+                    let (id, n) = e.rsplit_once('*').unwrap_or((e, "1"));
+                    let id = if id.contains(':') { id.to_string() } else { format!("minecraft:{id}") };
+                    Some((id, n.parse().ok()?))
+                })
+                .collect();
+        }
+    }
+    save(c, k);
+    true
 }
 
 /// The amounts a ticker's screen offers to order (0: a stack of the item).
@@ -360,6 +503,9 @@ pub fn menu_click(c: &mut Create, player: &Player, menu: u32, slot: u32) {
 
 /// Requesters send their order when redstone first reaches them.
 pub fn tick(c: &mut Create) {
+    if c.tick % 20 == 7 {
+        gauges_tick(c);
+    }
     let keys: Vec<Key> = c.linked.iter().filter(|(_, l)| l.what == What::Requester).map(|(k, _)| *k).collect();
     for k in keys {
         if !world::loaded(&k) {
@@ -388,6 +534,19 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
         What::Requester => {
             let order: Vec<String> = l.order.iter().map(|(id, n)| format!("{} x{n}", id.trim_start_matches("minecraft:"))).collect();
             format!("§6Redstone Requester§7: network §f#{} §7| order §f{} §7| address §f{}", l.net, if order.is_empty() { "none".into() } else { order.join(", ") }, address(c, k))
+        }
+        What::Gauge => {
+            let g = c.gauges.get(k).cloned().unwrap_or_default();
+            let recipe: Vec<String> = l.order.iter().map(|(id, n)| format!("{} x{n}", id.trim_start_matches("minecraft:"))).collect();
+            format!(
+                "§6Factory Gauge§7: {} §f{}§7/§f{} §7| network §f#{} §7| {}{}",
+                if g.item.is_empty() { "nothing".to_string() } else { g.item.trim_start_matches("minecraft:").to_string() },
+                gauge_have(c, k, &g.item),
+                g.target,
+                l.net,
+                if recipe.is_empty() { "restocking".to_string() } else { format!("recipe §f{}§7 makes §f{}", recipe.join(", "), g.per) },
+                if g.promised > 0 { format!(" §7| §f{}§7 on the way", g.promised) } else { String::new() }
+            )
         }
     })
 }
