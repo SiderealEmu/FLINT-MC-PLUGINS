@@ -1,0 +1,328 @@
+//! Finding what each player looks at, and showing it.
+
+use crate::config::{self, Choice, Config, Place};
+use crate::facts::{self, Fit, State};
+use crate::names;
+use flint_plugin::prelude::*;
+use flint_plugin::{BarColor, BlockPos, BossBar, Command, CommandSender, Form, FormResponse, FormValue, RayStops, RayTarget, TagKind, storage};
+use std::collections::HashMap;
+
+const BAR: &str = "look";
+/// Looks that find nothing before the line goes: the eye slips off things all the time, and
+/// other bars would jump up and down.
+const LINGER: u8 = 2;
+/// Text above the hotbar fades after about two seconds, so it is said again.
+const SAY_AGAIN: u64 = 20;
+/// How near a boss is when a Bedrock player's bar is left to it.
+const BOSS_RANGE: f64 = 64.0;
+const GAP: &str = " §8| ";
+
+/// What a player is shown.
+#[derive(Clone, PartialEq, Debug)]
+struct Line {
+    text: String,
+    progress: f32,
+    color: BarColor,
+}
+
+struct Viewer {
+    uuid: String,
+    choice: Choice,
+    shown: Option<Line>,
+    place: Place,
+    missed: u8,
+    /// The tick the text above the hotbar was last sent at.
+    said: u64,
+    /// A boss is near, and its bar needs the place.
+    boss: bool,
+}
+
+pub struct Whatsit {
+    cfg: Config,
+    viewers: HashMap<i32, Viewer>,
+    forms: HashMap<u32, i32>,
+    /// What the plugins that add blocks are called.
+    sources: HashMap<String, String>,
+    turns: u64,
+}
+
+fn key(uuid: &str) -> String {
+    format!("player/{uuid}")
+}
+
+/// Mobs with a bar of their own at the top of the screen, or in a raid that has one.
+fn is_boss(e: &Entity) -> bool {
+    match e.kind.as_str() {
+        "minecraft:ender_dragon" | "minecraft:wither" | "minecraft:ravager" | "minecraft:pillager" | "minecraft:vindicator" | "minecraft:evoker" => true,
+        "minecraft:player" | "minecraft:iron_golem" | "minecraft:warden" => false,
+        // Other plugins' bosses: named and hard to kill.
+        _ => e.name.is_some() && e.max_health >= 40.0,
+    }
+}
+
+/// Entities worth a name: mobs and what one rides. Players have theirs over their heads.
+fn worth_naming(e: &Entity) -> bool {
+    let kind = names::split(&e.kind).1;
+    if matches!(kind, "player" | "armor_stand") {
+        return false;
+    }
+    e.max_health > 0.0 || kind.ends_with("minecart") || kind.ends_with("boat") || kind.ends_with("raft")
+}
+
+impl Viewer {
+    fn load(p: &Player, first: Choice) -> Viewer {
+        let choice = storage::get(&key(&p.uuid)).and_then(|s| Choice::from_text(&s)).unwrap_or(first);
+        Viewer { uuid: p.uuid.clone(), choice, shown: None, place: choice.place, missed: 0, said: 0, boss: false }
+    }
+
+    fn hide(&mut self, id: i32) {
+        if self.shown.take().is_some() {
+            match self.place {
+                Place::Top => server::remove_boss_bar(id, BAR),
+                Place::Hotbar => server::send_action_bar(id, ""),
+            }
+        }
+    }
+
+    fn show(&mut self, id: i32, line: Line, now: u64) {
+        if self.place != self.choice.place {
+            self.hide(id);
+            self.place = self.choice.place;
+        }
+        let same = self.shown.as_ref() == Some(&line);
+        match self.place {
+            Place::Top if !same => server::set_boss_bar(id, BAR, &BossBar::new(&line.text, line.progress).color(line.color)),
+            Place::Hotbar if !same || now >= self.said + SAY_AGAIN => {
+                server::send_action_bar(id, &line.text);
+                self.said = now;
+            }
+            _ => {}
+        }
+        self.shown = Some(line);
+    }
+}
+
+impl Whatsit {
+    fn name(&self, id: &str, known: fn(&str) -> String) -> String {
+        self.cfg.names.get(id).cloned().unwrap_or_else(|| known(id))
+    }
+
+    /// What the plugin or data pack with this id is called.
+    fn source(&mut self, space: &str) -> String {
+        if !self.sources.contains_key(space) {
+            self.sources.extend(server::plugins().into_iter().map(|p| (p.id, names::plugin(&p.name))));
+        }
+        self.sources.entry(space.to_string()).or_insert_with(|| names::plugin(space)).clone()
+    }
+
+    /// The line about a block. `pos` is where it is, unless it is part of a moving structure.
+    fn block_line(&mut self, p: &Player, c: &Choice, state: &str, pos: Option<BlockPos>) -> Option<Line> {
+        let s = State::new(state);
+        if facts::unseen(s.id) {
+            return None;
+        }
+        let mut text = format!("§f{}", self.name(s.id, names::block));
+        let mut progress = 0.0;
+        if c.details {
+            let data = pos.filter(|_| facts::has_data(s.id)).and_then(server::block_data);
+            if let Some((what, part)) = facts::detail(&s, data.as_deref()) {
+                text += &format!("{GAP}§e{what}");
+                progress = part.unwrap_or(0.0);
+            }
+        }
+        let digs = matches!(p.game_mode, GameMode::Survival | GameMode::Adventure);
+        if c.tool && digs && pos.is_some() {
+            if let Some(info) = server::get_block_info(s.id) {
+                if info.hardness < 0.0 {
+                    text += &format!("{GAP}§cUnbreakable");
+                } else if let Some(kind) = info.tool.filter(|_| info.hardness > 0.0) {
+                    let held = p.held_item.as_ref().map(|i| i.id.as_str());
+                    let tag = facts::KINDS.iter().find(|k| k.0 == kind).map_or("", |k| k.1);
+                    let same = held.is_some_and(|h| server::has_tag(TagKind::Item, h, tag));
+                    let name = facts::tool_name(kind, info.needs);
+                    text += &match facts::fit(held, same, info.needs) {
+                        Fit::Right => format!("{GAP}§a{name} ✔"),
+                        Fit::Wrong => format!("{GAP}§c{name} ✘"),
+                        Fit::Neither => format!("{GAP}§7{name}"),
+                    };
+                }
+            }
+        }
+        self.add_source(&mut text, c, s.id);
+        Some(Line { text, progress, color: BarColor::Green })
+    }
+
+    fn mob_line(&mut self, c: &Choice, e: &Entity) -> Line {
+        let kind = self.name(&e.kind, names::entity);
+        let mut text = match &e.name {
+            Some(n) if *n != kind => format!("§f{n}§r §7({kind})"),
+            _ => format!("§f{kind}"),
+        };
+        let mut progress = 0.0;
+        if e.max_health > 0.0 {
+            text += &format!("{GAP}§c{}/{} ❤", hearts(e.health), hearts(e.max_health));
+            progress = (e.health / e.max_health).clamp(0.0, 1.0);
+        }
+        self.add_source(&mut text, c, &e.kind);
+        Line { text, progress, color: BarColor::Red }
+    }
+
+    fn add_source(&mut self, text: &mut String, c: &Choice, id: &str) {
+        let space = names::split(id).0;
+        if c.source && space != "minecraft" {
+            *text += &format!("{GAP}§b{}", self.source(space));
+        }
+    }
+
+    /// What there is to say about what a player looks at.
+    fn look(&mut self, p: &Player, c: &Choice) -> Option<Line> {
+        let eyes = p.eyes();
+        let (way, reach) = (eyes.direction(), self.cfg.reach);
+        let ray = |stops| server::raycast(eyes, way, reach, stops, Some(p.id));
+        let mut hit = ray(if c.mobs { RayStops::BLOCKS | RayStops::ENTITIES } else { RayStops::BLOCKS });
+        if let Some(RayTarget::Entity(e)) = hit.as_ref().map(|h| &h.target) {
+            // (Who hides from players must not be given away here.)
+            if worth_naming(e) && !is_boss(e) && !server::effects(e.id).iter().any(|f| f.id == "minecraft:invisibility") {
+                return Some(self.mob_line(c, e));
+            }
+            hit = ray(RayStops::BLOCKS);
+        }
+        // Ships, trains and what else moves in one piece.
+        let ship = server::raycast_structures(eyes, way, reach);
+        if let Some(s) = ship.filter(|s| hit.as_ref().is_none_or(|h| s.distance < h.distance)) {
+            return self.block_line(p, c, &s.block, None);
+        }
+        let hit = hit.or_else(|| ray(RayStops::FLUIDS))?;
+        let RayTarget::Block(b) = hit.target else { return None };
+        // A line that ends at the top of water names what is in the water: a plant, a slab.
+        self.block_line(p, c, &b.block, Some(b.pos))
+    }
+
+    fn turn(&mut self) {
+        self.turns += 1;
+        let now = server::current_tick();
+        for p in server::online_players() {
+            let first = self.cfg.at_first;
+            let v = self.viewers.entry(p.id).or_insert_with(|| Viewer::load(&p, first));
+            let c = v.choice;
+            // Bedrock's screen has room for one bar.
+            if p.edition == Edition::Bedrock && c.on && c.place == Place::Top && (self.turns + p.id as u64).is_multiple_of(5) {
+                v.boss = server::entities_near(p.location, BOSS_RANGE).iter().any(is_boss);
+            }
+            let boss = v.boss && c.place == Place::Top;
+            let line = if c.on && p.health > 0.0 && !boss { self.look(&p, &c) } else { None };
+            let Some(v) = self.viewers.get_mut(&p.id) else { continue };
+            match line {
+                Some(line) => {
+                    v.missed = 0;
+                    v.show(p.id, line, now);
+                }
+                None => {
+                    v.missed = v.missed.saturating_add(1);
+                    if v.missed >= LINGER || !c.on || boss {
+                        v.hide(p.id);
+                    }
+                }
+            }
+        }
+    }
+
+    fn change(&mut self, p: &Player, f: impl FnOnce(&mut Choice)) {
+        let first = self.cfg.at_first;
+        let v = self.viewers.entry(p.id).or_insert_with(|| Viewer::load(p, first));
+        f(&mut v.choice);
+        if let Err(e) = storage::set(&key(&v.uuid), v.choice.to_text()) {
+            flint_plugin::warn!("cannot keep a player's settings: {e}");
+        }
+    }
+
+    fn settings(&mut self, p: &Player) {
+        let c = self.viewers.get(&p.id).map_or(self.cfg.at_first, |v| v.choice);
+        let form = Form::input("What am I looking at?")
+            .toggle("Show it", c.on)
+            .dropdown("Place", &["Top of the screen", "Above the hotbar"], (c.place == Place::Hotbar) as u32)
+            .toggle("Mobs too, with their health", c.mobs)
+            .toggle("The tool a block needs", c.tool)
+            .toggle("Growth, smelting and the like", c.details)
+            .toggle("The plugin a block is from", c.source)
+            .submit("Save");
+        match p.show_form(&form) {
+            Ok(n) => {
+                self.forms.insert(n, p.id);
+            }
+            Err(e) => p.send_message(&format!("§c{e}")),
+        }
+    }
+}
+
+/// Health in half hearts, without needless decimals.
+fn hearts(h: f32) -> String {
+    let h = (h * 10.0).ceil() / 10.0;
+    if h.fract() == 0.0 { format!("{h:.0}") } else { format!("{h:.1}") }
+}
+
+impl Plugin for Whatsit {
+    fn enable() -> Result<Self, String> {
+        let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
+        Command::new("whatsit").description("The line that says what you look at").usage("/whatsit [on | off | top | hotbar]").register()?;
+        server::schedule(cfg.every_ticks, cfg.every_ticks);
+        Ok(Whatsit { cfg, viewers: HashMap::new(), forms: HashMap::new(), sources: HashMap::new(), turns: 0 })
+    }
+
+    fn on_timer(&mut self, _task: u32) -> Outcome {
+        self.turn();
+        Outcome::Allow
+    }
+
+    fn on_quit(&mut self, player: Player) -> Outcome {
+        self.viewers.remove(&player.id);
+        self.forms.retain(|_, p| *p != player.id);
+        Outcome::Allow
+    }
+
+    fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
+        let CommandSender::Player(p) = sender else {
+            server::reply("Only players look at things");
+            return Outcome::Allow;
+        };
+        match args.first().map(String::as_str) {
+            None => self.settings(&p),
+            Some("on") => {
+                self.change(&p, |c| c.on = true);
+                server::reply("You are told what you look at");
+            }
+            Some("off") => {
+                self.change(&p, |c| c.on = false);
+                server::reply("You are no longer told what you look at");
+            }
+            Some("top") => {
+                self.change(&p, |c| (c.on, c.place) = (true, Place::Top));
+                server::reply("It is at the top of the screen now");
+            }
+            Some("hotbar") => {
+                self.change(&p, |c| (c.on, c.place) = (true, Place::Hotbar));
+                server::reply("It is above the hotbar now");
+            }
+            Some(_) => server::reply("§c/whatsit [on | off | top | hotbar]"),
+        }
+        Outcome::Allow
+    }
+
+    fn on_complete(&mut self, _sender: CommandSender, _command: String, args: Vec<String>) -> Option<Vec<String>> {
+        let typed = args.last().map_or("", String::as_str);
+        (args.len() <= 1).then(|| ["on", "off", "top", "hotbar"].into_iter().filter(|o| o.starts_with(typed)).map(String::from).collect())
+    }
+
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if self.forms.remove(&form).is_none() {
+            return Outcome::Allow;
+        }
+        let FormResponse::Values(v) = response else { return Outcome::Allow };
+        if let [FormValue::Toggle(on), FormValue::Choice(place), FormValue::Toggle(mobs), FormValue::Toggle(tool), FormValue::Toggle(details), FormValue::Toggle(source)] = v[..] {
+            let place = if place == 1 { Place::Hotbar } else { Place::Top };
+            self.change(&player, |c| *c = Choice { on, place, mobs, tool, details, source });
+            player.send_message("Saved");
+        }
+        Outcome::Allow
+    }
+}

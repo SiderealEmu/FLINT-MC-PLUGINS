@@ -457,6 +457,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "whatsit"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "wildlands"
 version = "0.1.0"
 dependencies = [
