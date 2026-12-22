@@ -1255,6 +1255,9 @@ fn cargo(t: &Train) -> Vec<(String, u32)> {
                 *all.entry(crate::assembly::id_of(&s)).or_default() += s.count as u32;
             }
         }
+        for s in crate::cargo::stacks(&crate::contraption::uuid(id)) {
+            *all.entry(s.id).or_default() += s.count;
+        }
     }
     all.into_iter().collect()
 }

@@ -141,7 +141,7 @@ paves (plugin API 0.50): a block item used on it sets what it lays, an empty han
 through its modes (tunnel pave, straight fill, wide fill), and it takes the blocks from the
 chests and barrels of its structure. A storage interface on a moving structure (a cart, a
 train at a station) that comes to stand before a standing one lets the standing one reach the
-structure's chests and barrels, and hoppers feed storage interfaces. Still to do: gantry
+structure's chests, barrels and item vaults, and hoppers feed storage interfaces. Item vaults keep their items while they ride a structure and where it is put down (they used to spill). Still to do: gantry
 carriages driving powered shafts, fluid interfaces on moving structures, the interfaces
 pausing a structure that passes by,
 switching contraption controls while moving (Flint structures take no clicks). An actor's item

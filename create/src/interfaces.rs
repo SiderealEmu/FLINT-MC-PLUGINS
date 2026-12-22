@@ -115,7 +115,7 @@ pub fn is_fluid_interface(c: &Create, k: &Key) -> bool {
 /// A storage interface on a moving structure in front of this one
 /// (`PortableStorageInterfaceMovement`): this one then reaches the structure's chests and
 /// barrels while it is there. None when none is, or a redstone signal keeps it apart.
-fn moving_storage(c: &Create, k: &Key) -> Option<Vec<StructurePos>> {
+fn moving_storage(c: &Create, k: &Key) -> Option<(String, Vec<StructurePos>)> {
     if c.interfaces.get(k) != Some(&false) {
         return None;
     }
@@ -139,14 +139,15 @@ fn moving_storage(c: &Create, k: &Key) -> Option<Vec<StructurePos>> {
                     .is_some_and(|m| (m.x - front.x).abs() < 0.8 && (m.y - front.y).abs() < 0.8 && (m.z - front.z).abs() < 0.8)
         })
     })?;
-    Some(
+    Some((
+        crate::contraption::uuid(id),
         server::structure_blocks(id)
             .into_iter()
             .filter(|sb| world::id(&sb.block) != ITEMS)
             .map(|sb| StructurePos { structure: id, x: sb.x, y: sb.y, z: sb.z })
             .filter(|p| p.items().is_some())
             .collect(),
-    )
+    ))
 }
 
 fn moving_insert(stores: &[StructurePos], id: &str, count: u32, simulate: bool) -> u32 {
@@ -195,8 +196,9 @@ fn moving_extract(stores: &[StructurePos], max: u32, accept: &dyn Fn(&str) -> bo
 
 pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
     if partner(c, k).is_none() {
-        if let Some(stores) = moving_storage(c, k) {
-            return moving_insert(&stores, id, count, simulate);
+        if let Some((uuid, stores)) = moving_storage(c, k) {
+            let left = crate::cargo::insert(&uuid, id, count, simulate);
+            return moving_insert(&stores, id, left, simulate);
         }
     }
     let mut left = count;
@@ -211,8 +213,8 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
 
 pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
     if partner(c, k).is_none() {
-        if let Some(stores) = moving_storage(c, k) {
-            return moving_extract(&stores, max, accept, simulate);
+        if let Some((uuid, stores)) = moving_storage(c, k) {
+            return crate::cargo::extract(&uuid, max, accept, simulate).or_else(|| moving_extract(&stores, max, accept, simulate));
         }
     }
     for s in storage(c, k, false) {
@@ -249,7 +251,7 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
     Some(match partner(c, k) {
         Some(_) => format!("§6{name}§7: §aengaged§7, reaching §f{}§7 {}", storage(c, k, fluid).len(), if fluid { "tanks" } else { "containers" }),
         None => match moving_storage(c, k) {
-            Some(stores) => format!("§6{name}§7: §aengaged§7 with a moving structure, reaching §f{}§7 containers", stores.len()),
+            Some((uuid, stores)) => format!("§6{name}§7: §aengaged§7 with a moving structure, reaching §f{}§7 containers", stores.len() + crate::cargo::has(&uuid) as usize),
             None => format!("§6{name}§7: idle (needs another interface facing it)"),
         },
     })

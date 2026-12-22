@@ -3344,6 +3344,35 @@ def main():
             break
     expect(re.search(r"Bob: 12.*Alice: 7", t) is not None, f"a display link writes a scoreboard on a board ({t} / {info(op, 210, fy + 1, zs)})")
 
+    # 131. An item vault pushed by a piston keeps its items on the way and where it stops.
+    zv = 1580
+    near(152, fy, zv - 4)
+    op.run(f"fill 146 {fy} {zv - 1} 158 {fy + 2} {zv + 1} air")
+    op.run(f"fill 146 {fy - 1} {zv - 1} 158 {fy - 1} {zv + 1} minecraft:stone")
+    op.run(f"fill 147 {fy} {zv} 148 {fy} {zv} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 149 {fy} {zv} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 150 {fy} {zv} create:item_vault[facing=east]", 0.4)
+    op.run(f'setblock 150 {fy + 1} {zv} minecraft:hopper[facing=down]{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:5}}]}}', 0.4)
+    full = ""
+    for _ in range(6):
+        op.pump(1.0)
+        full = info(op, 150, fy, zv)
+        if "iron_ingot x5" in full:
+            break
+    op.run(f"setblock 150 {fy + 1} {zv} air", 0.3)
+    op.run(f"setblock 149 {fy} {zv - 1} create:creative_motor[facing=south]")
+    for _ in range(5):
+        op.pump(1.5)
+    if passed(op, f"if block 150 {fy} {zv} create:item_vault"):
+        op.run(f"setblock 149 {fy} {zv - 1} air")
+        op.run(f"setblock 149 {fy} {zv + 1} create:creative_motor[facing=north]")
+        for _ in range(5):
+            op.pump(1.5)
+    at = next((x for x in range(151, 156) if passed(op, f"if block {x} {fy} {zv} create:item_vault")), None)
+    kept = info(op, at, fy, zv) if at else ""
+    dropped = passed(op, f"if entity @e[type=item,x=150,y={fy},z={zv},distance=..6]")
+    expect("iron_ingot x5" in full and "iron_ingot x5" in kept and not dropped, f"a pushed vault keeps its items ({full} / {at}: {kept} / dropped {dropped})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -448,6 +448,25 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
             MOVING_FILTERS.with(|m| m.borrow_mut().insert((key.clone(), rel(*p, middle)), f));
         }
     }
+    // Vaults go along with their items (`MountedStorageManager`), so taking their blocks
+    // away does not spill them.
+    let mut vaults: Vec<Key> = Vec::new();
+    for p in blocks {
+        if let Some(ck) = c.vault_of.get(&(dim, *p)).copied() {
+            if !vaults.contains(&ck) {
+                vaults.push(ck);
+            }
+        }
+    }
+    for ck in vaults {
+        if let Some(v) = c.vaults.remove(&ck) {
+            for p in v.blocks(ck.1) {
+                c.vault_of.remove(&(dim, p));
+            }
+            delete_thing(&ck);
+            crate::cargo::stash(&key, rel(ck.1, middle), v);
+        }
+    }
     for (b, s) in states {
         if s.starts_with("create:") {
             c.changed(b, &s, "minecraft:air");
@@ -537,6 +556,18 @@ pub fn land(c: &mut Create, id: i32) -> bool {
                 d.punch = *punch;
                 let dd = d.clone();
                 crate::deployer::save_deployer(&r, &dd);
+            }
+        }
+    }
+    // The vaults it carried have their items again; what no longer fits drops.
+    for (r, v) in crate::cargo::take_all(&key) {
+        let k = (dim, place(r));
+        for st in v.stacks {
+            let mut left = crate::inv::insert(c, &k, &st.id, st.count, false);
+            while left > 0 {
+                let n = left.min(64);
+                let _ = server::drop_item(&crate::assembly::stack(&st.id, n as u8), state::block_pos(&k).center());
+                left -= n;
             }
         }
     }
