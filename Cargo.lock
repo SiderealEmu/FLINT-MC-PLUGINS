@@ -88,7 +88,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.39.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#d67bad738f7afae96b1cd035e76899b805219f36"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#c0d809017212c53f70d0f4182c9ea593aae92569"
 dependencies = [
  "wit-bindgen",
 ]
