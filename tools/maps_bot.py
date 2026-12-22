@@ -185,6 +185,16 @@ def main():
         right = max(x for x, _ in seen)
         expect((w, h) == (70, 77) and right <= 208, f"it is {w} by {h} in the corner (to {right})")
         print(f"      {size} bytes, {len(set(seen.values()))} colours")
+        # The game shows the icons of effects in that corner: good ones in one row, bad ones below.
+        top = min(y for _, y in seen)
+        for effect, by in ("speed", 24), ("poison", 50):
+            op.pk.clear()
+            op.run(f"effect give @s {effect} 60")
+            op.pump(1.5)
+            tops = [min(y for _, y in s) for s, _ in pictures(op) if s]
+            expect(tops and tops[-1] == top + by, f"it stands below the icon of {effect}")
+        op.run("effect clear @s")
+        op.pump(1.5)
     op.pk.clear()
     op.pump(2)
     expect(len(pictures(op)) == 0, "it is not sent again while nothing changes")

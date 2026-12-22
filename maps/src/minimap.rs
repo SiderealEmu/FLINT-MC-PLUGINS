@@ -39,6 +39,21 @@ impl Size {
     }
 }
 
+/// Effects Java shows in its second row of icons (`MobEffect.isBeneficial` is false).
+const SECOND_ROW: [&str; 21] = [
+    "slowness", "mining_fatigue", "instant_damage", "nausea", "blindness", "hunger", "weakness", "poison", "wither", "glowing", "levitation", "unluck", "darkness",
+    "bad_omen", "wind_charged", "weaving", "oozing", "infested", "trial_omen", "raid_omen", "freezing",
+];
+
+/// How far from the top the minimap stands. The game shows the icons of a player's effects
+/// in the top right corner, 24 pixels high in two rows (at 1 and at 27): it goes below them.
+pub fn down<'a>(corner: ScreenCorner, effects: impl Iterator<Item = &'a str>) -> u8 {
+    if corner != ScreenCorner::TopRight {
+        return 3;
+    }
+    effects.map(|id| if SECOND_ROW.contains(&id.trim_start_matches("minecraft:")) { 53 } else { 27 }).max().unwrap_or(3)
+}
+
 pub fn corner_named(n: &str) -> Option<ScreenCorner> {
     CORNERS.iter().find(|c| c.0 == n).map(|c| c.1)
 }
@@ -334,6 +349,15 @@ mod tests {
         (0..p.height).map(|y| (0..p.width).map(|x| match p.pixels[(y * p.width + x) as usize] {
             0 => ' ', WHITE => '#', FRAME => '.', EDGE => '+', 0xffb0_2030 => 'o', _ => ':',
         }).collect::<String>() + "\n").collect()
+    }
+
+    #[test]
+    fn it_stands_below_the_icons_of_effects() {
+        let down = |c, e: &[&str]| down(c, e.iter().copied());
+        assert_eq!(down(ScreenCorner::TopRight, &[]), 3);
+        assert_eq!(down(ScreenCorner::TopRight, &["minecraft:speed", "minecraft:night_vision"]), 27);
+        assert_eq!(down(ScreenCorner::TopRight, &["minecraft:poison", "minecraft:speed"]), 53);
+        assert_eq!(down(ScreenCorner::TopLeft, &["minecraft:poison"]), 3);
     }
 
     #[test]

@@ -346,7 +346,9 @@ impl Maps {
             let mut pic = minimap::draw(&v, l.yaw, y, &marks, |bx, bz| land[((bz - z0) / scale * v.n + (bx - x0) / scale) as usize]);
             minimap::few_colors(&mut pic, 120);
             let away = if corner == ScreenCorner::Top { 0 } else { 3 };
-            let picture = ScreenPicture { width: pic.width as u8, height: pic.height as u8, pixels: pic.pixels, corner, x: away, y: 3 };
+            let effects = server::effects(p.id);
+            let down = minimap::down(corner, effects.iter().map(|e| e.id.as_str()));
+            let picture = ScreenPicture { width: pic.width as u8, height: pic.height as u8, pixels: pic.pixels, corner, x: away, y: down };
             match server::show_picture(p.id, "minimap", &picture) {
                 Ok(()) => {
                     self.visitors.entry(p.id).and_modify(|v| v.shown = true);
@@ -434,7 +436,7 @@ impl Maps {
             return server::reply("Took the map back");
         }
         match self.give_map(p) {
-            Ok(()) => server::reply("Here is your minimap: hold it in either hand. /minimap again takes it back, /minimap settings changes how it looks"),
+            Ok(()) => server::reply("Here is your minimap: hold it in either hand. /minimap item takes it back, /minimap settings changes how it looks"),
             Err(e) => error(&e),
         }
     }
