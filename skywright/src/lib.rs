@@ -6,6 +6,7 @@
 pub mod blocks;
 pub mod flight;
 pub mod hull;
+mod orders;
 
 pub mod content;
 pub mod plugin;

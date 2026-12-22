@@ -11,6 +11,10 @@ pub const MAINSPRING: &str = "skywright:mainspring";
 pub const BUOYSTONE: &str = "skywright:buoystone";
 pub const FIN: &str = "skywright:fin";
 pub const CHOCK: &str = "skywright:chock";
+pub const TELEGRAPH: &str = "skywright:telegraph";
+pub const WEATHERGLASS: &str = "skywright:weatherglass";
+pub const LOOKOUT: &str = "skywright:harbour_lookout";
+pub const BELL: &str = "skywright:harbour_bell";
 
 /// The block's id without its state.
 pub fn id(state: &str) -> &str {
@@ -76,6 +80,11 @@ pub fn is_land(state: &str) -> bool {
     LAND.contains(&p) || p.ends_with("_ore") || p.ends_with("_leaves") || p.ends_with("_sapling")
 }
 
+/// Skywright's blocks that belong to the harbour and never to a ship.
+pub fn stays(state: &str) -> bool {
+    matches!(id(state), CHOCK | LOOKOUT | BELL)
+}
+
 /// Whether a block fills its whole space: it holds hot air in, and hides what is behind it
 /// (glass holds air but hides nothing, see `hides`).
 pub fn is_full(state: &str) -> bool {
@@ -114,6 +123,7 @@ pub fn weight(state: &str) -> f64 {
         SAILCLOTH => return 0.15,
         FIN | BENCH => return 0.5,
         BUOYSTONE => return 0.5,
+        TELEGRAPH | WEATHERGLASS => return 1.0,
         AIRSCREW => return 1.5,
         EMBER_BOX | HELM => return 2.0,
         MAINSPRING | CLATTER_ENGINE => return 4.0,

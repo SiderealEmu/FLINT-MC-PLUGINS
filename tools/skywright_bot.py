@@ -259,7 +259,89 @@ def main():
         op.pump(2.0)
         a = ship()
         expect(a and a[2] > fy + 4, f"with nobody at the helm she keeps her height ({a})")
-    # 7. With the Create plugin loaded too, a shaft winds a mainspring.
+    # 7. A ferry with nobody aboard: a bell casts her off, a weatherglass and a telegraph fly
+    # her, and the lookout of the next harbour rings the bell there.
+    op.run("kill @e[tag=skywright]")
+    op.run(f"gamemode creative {NAME}")
+    op.run(f"tp {NAME} 100.5 {fy} 103.5 180 0", 2.0)
+    op.run(f"fill 98 {fy} 99 102 {fy} 101 oak_planks")
+    op.run(f"setblock 100 {h} 100 skywright:helm[facing=south]")
+    op.run(f"setblock 101 {h} 100 skywright:clatter_engine[facing=south]")
+    op.run(f"setblock 99 {h} 100 skywright:telegraph")
+    op.run(f"setblock 98 {h} 100 skywright:weatherglass")
+    op.run(f"fill 98 {fy} 98 102 {fy} 98 skywright:buoystone")
+    op.run(f"setblock 100 {fy} 102 skywright:airscrew[facing=south]")
+    op.run(f"setblock 104 {fy} 103 skywright:harbour_bell")
+    # The next harbour, 75 blocks north.
+    op.run(f"setblock 100 {fy} 25 skywright:harbour_lookout")
+    op.run(f"setblock 101 {fy} 25 skywright:harbour_bell")
+    op.run(f"setblock 99 {fy} 25 redstone_lamp", 0.5)
+    op.run(f"give {NAME} coal 64", 0.4)
+    op.use_on(101, h, 100)
+    op.pump(0.4)
+
+    # Redstone sets a telegraph, and so does a hand.
+    op.run(f"setblock 99 {h} 99 redstone_wire[power=9]", 0.1)
+    op.run(f"setblock 99 {h} 99 air", 0.3)
+    for n in range(8):
+        if passed(f"if block 99 {h} 100 skywright:telegraph[order=full]"):
+            break
+        op.use_on(99, h, 100)
+        op.pump(0.4)
+    expect(n > 0 and passed(f"if block 99 {h} 100 skywright:telegraph[order=full]"), f"the telegraph goes round to full ahead by hand ({n} turns)")
+    op.run(f"setblock 99 {h + 1} 100 redstone_block", 0.5)
+    expect(passed(f"if block 99 {h} 100 skywright:telegraph[order=stop]"), "a full redstone signal stops engines")
+    op.run(f"setblock 99 {h + 1} 100 air", 0.3)
+    for _ in range(3):
+        op.use_on(99, h, 100)
+        op.pump(0.4)
+    goal = fy + 12
+    op.use_on(98, h, 100)
+    op.pump(0.6)
+    d_ = dialog(op) or {}
+    expect("Weatherglass" in json.dumps(d_) and "Height" in json.dumps(d_), f"the weatherglass asks for a height ({json.dumps(d_)[:300]})")
+    acts = json.dumps(d_)
+    form = re.search(r'"form": "?(\d+)', acts)
+    names = re.findall(r'"key": "([^"]+)"', acts)
+    if form and len(names) == 2:
+        press(op, {"form": int(form.group(1)), names[0]: True, names[1]: float(goal)}, 0.8)
+
+    def ferry():
+        r = " ".join(op.run("ship list", 0.3))
+        m = [tuple(int(v) for v in t) for t in re.findall(r"(\d+) blocks at (-?\d+) (-?\d+) (-?\d+), heading (\d+)", r)]
+        return next((t for t in m if 80 < t[1] < 120), None)
+
+    op.run(f"tp {NAME} 104.5 {fy} 105.5", 0.6)
+    op.chat.clear()
+    op.use_on(104, fy, 103)
+    op.pump(1.0)
+    said = list(op.chat)
+    left = ferry()
+    expect(left and any("casts off" in t for t in said), f"a harbour bell casts her off with nobody aboard ({left} {said})")
+    expect(passed(f"if block 99 {fy} 25 redstone_lamp[lit=false]"), "the next harbour's lookout sees nothing yet")
+    op.run(f"tp {NAME} 110.5 {fy} 60.5", 0.6)
+    top = left[2] if left else 0
+    for _ in range(60):
+        at = ferry()
+        if at is None:
+            break
+        top = max(top, at[2])
+        op.pump(0.7)
+    expect(abs(top - goal) <= 2, f"she climbs to her height and holds it ({top}, wanted {goal})")
+    expect(ferry() is None and passed(f"if block 101 {fy} 25 skywright:harbour_bell"), f"she comes to the next harbour, whose lookout rings the bell that docks her ({at})")
+    op.pump(0.8)
+    expect(passed(f"if block 99 {fy} 25 redstone_lamp[lit=false]"), "and the lookout falls silent once she is docked")
+    op.run(f"tp {NAME} 101.5 {fy} 27.5", 0.6)
+    op.chat.clear()
+    op.use_on(101, fy, 25)
+    op.pump(1.0)
+    said = list(op.chat)
+    again = ferry()
+    expect(again and any("casts off" in t for t in said), f"rung again she casts off from there ({again} {said})")
+    op.pump(1.5)
+    expect(ferry() is not None, "and the harbour she leaves does not call her back at once")
+
+    # 8. With the Create plugin loaded too, a shaft winds a mainspring.
     if "create" in " ".join(op.run("plugins", 0.4)).lower():
         op.run(f"tp {NAME} 40.5 {fy} 40.5", 1.0)
         op.run(f"setblock 42 {fy} 40 create:creative_motor[facing=east]")

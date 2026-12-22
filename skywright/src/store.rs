@@ -83,6 +83,10 @@ pub fn init() -> Result<(), String> {
         CREATE TABLE IF NOT EXISTS charges (
             dim INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL,
             charge REAL NOT NULL, PRIMARY KEY (dim, x, y, z)
+        );
+        CREATE TABLE IF NOT EXISTS marks (
+            dim INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL,
+            name TEXT NOT NULL, PRIMARY KEY (dim, x, y, z)
         )",
     )
 }
@@ -136,10 +140,10 @@ pub fn save_ship(id: i64, name: &str, m: &Motion, hull: &[Block]) {
             "UPDATE ships SET name = ?, x = ?, y = ?, z = ?, yaw = ? WHERE id = ?",
             &[name.into(), real(m.pos[0]), real(m.pos[1]), real(m.pos[2]), real(m.yaw), id.into()],
         )?;
-        for b in hull.iter().filter(|b| holds_charge(&b.state)) {
+        for b in hull.iter().filter(|b| holds_charge(&b.state) || crate::blocks::id(&b.state) == crate::blocks::TELEGRAPH) {
             db::execute(
-                "UPDATE ship_blocks SET charge = ? WHERE ship = ? AND x = ? AND y = ? AND z = ?",
-                &[real(b.charge), id.into(), (b.at[0] as i64).into(), (b.at[1] as i64).into(), (b.at[2] as i64).into()],
+                "UPDATE ship_blocks SET charge = ?, state = ? WHERE ship = ? AND x = ? AND y = ? AND z = ?",
+                &[real(b.charge), b.state.as_str().into(), id.into(), (b.at[0] as i64).into(), (b.at[1] as i64).into(), (b.at[2] as i64).into()],
             )?;
         }
         Ok(())
@@ -194,10 +198,10 @@ pub fn ships() -> Result<Vec<SavedShip>, String> {
     Ok(out)
 }
 
-/// Blocks with fuel or winding of their own.
+/// Blocks with a number of their own: fuel, winding, or the height a weatherglass holds.
 pub fn holds_charge(state: &str) -> bool {
     use crate::blocks::*;
-    matches!(id(state), EMBER_BOX | CLATTER_ENGINE | MAINSPRING)
+    matches!(id(state), EMBER_BOX | CLATTER_ENGINE | MAINSPRING | WEATHERGLASS)
 }
 
 pub fn set_charge(s: Spot, charge: f64) {
@@ -224,6 +228,44 @@ pub fn charges() -> Result<HashMap<Spot, f64>, String> {
         .map(|r| {
             let n = |i: usize| r[i].as_i64().unwrap_or(0);
             ((n(0), n(1) as i32, n(2) as i32, n(3) as i32), r[4].as_f64().unwrap_or(0.0))
+        })
+        .collect())
+}
+
+/// Blocks whose places have to be known without looking for them: helms, so that a harbour
+/// bell finds the ships around it, lookouts, which have to keep watch, and the parts that
+/// obey redstone.
+pub fn is_marked(state: &str) -> bool {
+    use crate::blocks::*;
+    matches!(id(state), HELM | LOOKOUT | BELL | TELEGRAPH)
+}
+
+/// Remembers where a marked block stands. `name` is the ship's, for a helm that has one.
+pub fn set_mark(s: Spot, name: &str) {
+    let r = db::execute(
+        "INSERT OR REPLACE INTO marks (dim, x, y, z, name) VALUES (?, ?, ?, ?, ?)",
+        &[s.0.into(), (s.1 as i64).into(), (s.2 as i64).into(), (s.3 as i64).into(), name.into()],
+    );
+    if let Err(e) = r {
+        warn!("could not note a helm or lookout: {e}");
+    }
+}
+
+pub fn drop_mark(s: Spot) {
+    let _ = db::execute(
+        "DELETE FROM marks WHERE dim = ? AND x = ? AND y = ? AND z = ?",
+        &[s.0.into(), (s.1 as i64).into(), (s.2 as i64).into(), (s.3 as i64).into()],
+    );
+}
+
+pub fn marks() -> Result<HashMap<Spot, String>, String> {
+    let rows = db::query("SELECT dim, x, y, z, name FROM marks", &[])?;
+    Ok(rows
+        .rows
+        .iter()
+        .map(|r| {
+            let n = |i: usize| r[i].as_i64().unwrap_or(0);
+            ((n(0), n(1) as i32, n(2) as i32, n(3) as i32), r[4].as_str().unwrap_or("").to_string())
         })
         .collect())
 }
