@@ -167,6 +167,13 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   way it turns). It needs at least 8 sails (windmill sails, sail frames or wool) on its
   face and makes 1 RPM for every 8, up to 16, with 512 SU for each RPM. Dye a sail to
   colour it; shears take the canvas off.
+- **Rope pulley:** turned one way it lets its rope down, the other it winds it in (a
+  512th of the speed in blocks a tick). The magnet takes along the block under it and what
+  is stuck to that; with nothing under it, the rope goes down until it meets something and
+  picks it up. It stops at the top, at a block in the way, or when the shaft stops.
+- **Gantry:** put a gantry carriage on a line of gantry shafts, facing away from them.
+  When the shafts turn, the carriage runs along the line with what is on its face, until
+  the line ends, something is in the way or the shafts stop.
 - **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,
   each hold one item. A new crafter points at the crafter it was placed beside (the wrench
   turns where it points); items pass along the pointing to the last crafter, which crafts

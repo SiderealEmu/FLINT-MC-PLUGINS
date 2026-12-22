@@ -82,6 +82,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::HosePulley => FacingTex { front: tex!("hose_pulley_front"), back: tex!("hose_pulley_side"), side: tex!("hose_pulley_side") },
         Kind::Crafter => FacingTex { front: tex!("crafter_front"), back: tex!("crafter_back"), side: tex!("crafter_side") },
         Kind::Piston => FacingTex { front: tex!("piston_front"), back: tex!("piston_back"), side: tex!("piston_side") },
+        Kind::GantryShaft => FacingTex { front: tex!("gantry_shaft_end"), back: tex!("gantry_shaft_end"), side: tex!("gantry_shaft_side") },
         Kind::Bearing => FacingTex { front: tex!("bearing_front"), back: tex!("machine_back"), side: tex!("bearing_side") },
         Kind::Windmill => FacingTex { front: tex!("windmill_front"), back: tex!("machine_back"), side: tex!("bearing_side") },
         Kind::StickyPiston => FacingTex { front: tex!("sticky_piston_front"), back: tex!("piston_back"), side: tex!("piston_side") },
@@ -104,6 +105,7 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::Arm, _) => Faces { side: tex!("arm_side"), top: tex!("arm_top"), bottom: tex!("brass_casing"), front: None },
         (Kind::Turntable, _) => Faces { side: tex!("turntable_side"), top: tex!("turntable_top"), bottom: tex!("shaft_end"), front: None },
         (Kind::SpeedController, _) => Faces { side: tex!("speed_controller_side"), top: tex!("speed_controller_top"), bottom: tex!("brass_casing"), front: None },
+        (Kind::RopePulley, _) => Faces { side: tex!("pulley_side"), top: tex!("andesite_casing"), bottom: tex!("rope"), front: Some(tex!("pulley_end")) },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
             Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
@@ -132,7 +134,8 @@ fn material(kind: Kind) -> BlockMaterial {
             WOODEN
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
-        Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill => WOODEN,
+        Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
+        Kind::GantryShaft => BlockMaterial::Metal,
         Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
         Kind::BrassEncasedShaft
@@ -393,6 +396,9 @@ pub fn content() -> Content {
         .block(CustomBlock::new("linear_chassis", "Linear Chassis", tex!("linear_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("secondary_linear_chassis", "Secondary Linear Chassis", tex!("secondary_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("radial_chassis", "Radial Chassis", tex!("radial_chassis_side")).top(tex!("radial_chassis_end")).bottom(tex!("radial_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
+        .block(CustomBlock::new("gantry_carriage", "Gantry Carriage", tex!("gantry_carriage_side")).front(tex!("gantry_carriage_front")).bottom(tex!("gantry_carriage_back")).material(WOODEN).hardness(1.5).turns(BlockTurn::Facing))
+        .block(CustomBlock::new("rope", "Rope", tex!("rope")).material(BlockMaterial::Wool).hardness(0.5).drops_nothing())
+        .block(CustomBlock::new("pulley_magnet", "Pulley Magnet", tex!("pulley_magnet_side")).top(tex!("rope")).bottom(tex!("pulley_magnet_bottom")).material(BlockMaterial::Metal).hardness(0.5).drops_nothing())
         .block(CustomBlock::new("sail_frame", "Windmill Sail Frame", tex!("sail_frame")).material(BlockMaterial::Wool).hardness(0.8).turns(BlockTurn::Facing))
         .item(CustomItem::new("super_glue", "Super Glue", tex!("super_glue")).max_stack(1))
         .block(CustomBlock::new("nixie_tube", "Nixie Tube", tex!("nixie_side")).front(tex!("nixie_front")).material(BlockMaterial::Metal).hardness(1.0).turns(BlockTurn::Horizontal).light(4));

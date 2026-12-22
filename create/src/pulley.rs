@@ -1,0 +1,324 @@
+//! The rope pulley (`content/contraptions/pulley`).
+//!
+//! Turned one way it lets its rope down, turned the other it winds it in, a 512th of the
+//! speed in blocks a tick (at most about half a block). The magnet at the end of the rope
+//! takes along the block under it and whatever is glued, stuck or held by a chassis to that
+//! (`PulleyContraption`); with nothing under it the rope goes down until it meets
+//! something, and picks that up. It stops at the top, at a block in the way or when the shaft
+//! stops, and puts its load down there with the rope hanging above it.
+
+use crate::contraption;
+use crate::kinetics::{Dir, Kind, Pos};
+use crate::plugin::Create;
+use crate::processing::{delete_thing, save_thing};
+use crate::state::{self, Key};
+use crate::world;
+use flint_plugin::prelude::*;
+use std::collections::HashSet;
+
+pub const ROPE: &str = "create:rope";
+pub const MAGNET: &str = "create:pulley_magnet";
+/// `maxRopeLength`.
+const MAX_ROPE: i32 = 384;
+
+#[derive(Clone, Debug)]
+pub struct Run {
+    pub magnet: i32,
+    pub load: Option<i32>,
+    pub magnet_at: Location,
+    pub load_at: Option<Location>,
+    pub from: f32,
+    /// Blocks a tick (down when positive), and the length it stops at.
+    pub v: f32,
+    pub limit: f32,
+    pub moving: Vec<Pos>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Pulley {
+    /// How far down the magnet is (0: in the pulley).
+    pub offset: f32,
+    pub run: Option<Run>,
+    pub tried: f32,
+    pub problem: Option<String>,
+}
+
+pub fn is_pulley(id: &str) -> bool {
+    id == "create:rope_pulley"
+}
+
+fn below(k: &Key, n: i32) -> Pos {
+    k.1.add(0, -n, 0)
+}
+
+fn save(c: &Create, k: &Key) {
+    if let Some(p) = c.pulleys.get(k) {
+        let offset = p.run.as_ref().map(|r| r.limit).unwrap_or(p.offset);
+        let run = p.run.as_ref().map(|r| format!("{}|{}", contraption::uuid(r.magnet), r.load.map(contraption::uuid).unwrap_or_default())).unwrap_or_default();
+        save_thing(k, "pulley", format!("{offset}|{run}"));
+    }
+}
+
+pub fn load(c: &mut Create, k: Key, data: &str) {
+    let p: Vec<&str> = data.split('|').collect();
+    let offset: f32 = p.first().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+    c.pulleys.insert(k, Pulley { offset, run: None, tried: 0.0, problem: None });
+    let (magnet, load) = (p.get(1).copied().unwrap_or(""), p.get(2).copied().unwrap_or(""));
+    if !magnet.is_empty() {
+        c.pulley_orphans.push((k, magnet.to_string(), load.to_string()));
+    }
+}
+
+/// After a restart, a load left moving is put down on the nearest block and the rope
+/// hung down to where the pulley was taking it.
+fn restore(c: &mut Create) {
+    for (k, magnet, load) in std::mem::take(&mut c.pulley_orphans) {
+        let Some(p) = c.pulleys.get(&k).cloned() else { continue };
+        if let Some(id) = contraption::find(&load) {
+            let _ = server::drive_structure(id, StructureMotion::STILL);
+            if let Some(st) = server::get_structure(id) {
+                let at = st.at;
+                let _ = server::move_structure(id, Vec3::new(at.x.floor() + 0.5, at.y.floor() + 0.5, at.z.floor() + 0.5), Turn::NONE, 0);
+            }
+            contraption::land(c, id);
+        }
+        if let Some(id) = contraption::find(&magnet) {
+            server::remove_entity(id);
+        }
+        hang(&k, 0, p.offset as i32);
+    }
+}
+
+/// Puts rope down from the pulley to `n` blocks below it, the magnet last, and takes away
+/// any rope below that down to `old`.
+fn hang(k: &Key, old: i32, n: i32) {
+    for i in 1..=n {
+        let id = if i == n { MAGNET } else { ROPE };
+        let q = state::block_pos(&(k.0, below(k, i)));
+        let here = server::get_block(q);
+        if !contraption::needs_moving(&here) || matches!(world::id(&here), ROPE | MAGNET) {
+            let _ = server::set_block(q, id);
+        }
+    }
+    for i in n + 1..=old {
+        let q = state::block_pos(&(k.0, below(k, i)));
+        if matches!(world::id(&server::get_block(q)), ROPE | MAGNET) {
+            let _ = server::set_block(q, "minecraft:air");
+        }
+    }
+}
+
+pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
+    let k = state::key(&pos);
+    let (o, n) = (world::id(old), world::id(new));
+    if is_pulley(o) && !is_pulley(n) {
+        if let Some(p) = c.pulleys.remove(&k) {
+            if let Some(r) = p.run {
+                if let Some(id) = r.load {
+                    contraption::land(c, id);
+                }
+                server::remove_entity(r.magnet);
+            }
+            // Its rope goes with it.
+            let mut i = 1;
+            while matches!(world::id(&contraption::block(k.0, below(&k, i))), ROPE | MAGNET) && i <= MAX_ROPE {
+                let _ = server::set_block(state::block_pos(&(k.0, below(&k, i))), "minecraft:air");
+                i += 1;
+            }
+        }
+        delete_thing(&k);
+    }
+    if is_pulley(n) && !c.pulleys.contains_key(&k) {
+        c.pulleys.insert(k, Pulley { offset: 0.0, run: None, tried: 0.0, problem: None });
+        save(c, &k);
+    }
+}
+
+/// `PulleyBlockEntity.assemble`.
+fn assemble(c: &mut Create, k: Key, v: f32) -> Result<(), String> {
+    // The rope already out.
+    let mut n = 0;
+    while n < MAX_ROPE && matches!(world::id(&contraption::block(k.0, below(&k, n + 1))), ROPE | MAGNET) {
+        n += 1;
+    }
+    let range = (k.1.y - 1 - (-64)).clamp(0, MAX_ROPE);
+    if (v > 0.0 && n >= range) || (v < 0.0 && n <= 0) {
+        if let Some(p) = c.pulleys.get_mut(&k) {
+            p.offset = n as f32;
+        }
+        return Ok(());
+    }
+    let anchor = below(&k, n + 1);
+    let s = contraption::block(k.0, anchor);
+    let rope: HashSet<Pos> = (0..=n).map(|i| below(&k, i)).collect();
+    let load = if contraption::needs_moving(&s) && !contraption::brittle(&s) { contraption::gather(c, k.0, &[anchor], None, &rope)? } else { Vec::new() };
+    let mut moving: HashSet<Pos> = load.iter().copied().collect();
+    if n > 0 {
+        moving.insert(below(&k, n));
+    }
+    let d = if v > 0.0 { Dir::Down } else { Dir::Up };
+    let most = if v > 0.0 { range - n } else { n };
+    let free = contraption::free_travel(k.0, &moving, d, most, &rope);
+    if free == 0 {
+        return Err("blocked".into());
+    }
+    let limit = if v > 0.0 { n + free } else { n - free } as f32;
+    // The magnet goes on as a structure, the rope stays and is let out or taken in.
+    let magnet_at = state::block_pos(&(k.0, below(&k, n))).center();
+    if n > 0 {
+        let _ = server::set_block(state::block_pos(&(k.0, below(&k, n))), "minecraft:air");
+    }
+    let magnet = server::spawn_structure(&[StructureBlock::new(0, 0, 0, MAGNET)], magnet_at)?;
+    let (load_id, load_at) = if load.is_empty() {
+        (None, None)
+    } else {
+        match contraption::lift(c, k.0, &load, anchor) {
+            Ok(id) => (Some(id), Some(state::block_pos(&(k.0, anchor)).center())),
+            Err(e) => {
+                server::remove_entity(magnet);
+                hang(&k, n, n);
+                return Err(e);
+            }
+        }
+    };
+    contraption::drive(magnet, Dir::Down, v as f64);
+    if let Some(id) = load_id {
+        contraption::drive(id, Dir::Down, v as f64);
+    }
+    let p = c.pulleys.get_mut(&k).ok_or("gone")?;
+    p.offset = n as f32;
+    p.run = Some(Run { magnet, load: load_id, magnet_at, load_at, from: n as f32, v, limit, moving: moving.into_iter().collect() });
+    p.problem = None;
+    save(c, &k);
+    Ok(())
+}
+
+fn finish(c: &mut Create, k: Key, n: i32) -> bool {
+    let Some(p) = c.pulleys.get(&k).cloned() else { return true };
+    let Some(r) = p.run.clone() else { return true };
+    let shift = n as f64 - r.from as f64;
+    let to = |l: &Location| Vec3::new(l.x, l.y - shift, l.z);
+    let _ = server::move_structure(r.magnet, to(&r.magnet_at), Turn::NONE, 0);
+    if let (Some(id), Some(l)) = (r.load, r.load_at.as_ref()) {
+        let _ = server::move_structure(id, to(l), Turn::NONE, 0);
+        if !contraption::land(c, id) {
+            let _ = server::drive_structure(id, StructureMotion::STILL);
+            let _ = server::drive_structure(r.magnet, StructureMotion::STILL);
+            if let Some(p) = c.pulleys.get_mut(&k) {
+                if let Some(run) = p.run.as_mut() {
+                    run.v = 0.0;
+                    run.limit = n as f32;
+                }
+            }
+            return false;
+        }
+    }
+    server::remove_entity(r.magnet);
+    let old = (p.offset.ceil() as i32).max(r.from as i32);
+    hang(&k, old, n);
+    if let Some(p) = c.pulleys.get_mut(&k) {
+        p.run = None;
+        p.offset = n as f32;
+    }
+    save(c, &k);
+    true
+}
+
+pub fn tick(c: &mut Create) {
+    if !c.pulley_orphans.is_empty() && c.tick > 40 {
+        restore(c);
+    }
+    let keys: Vec<Key> = c.pulleys.keys().copied().collect();
+    for k in keys {
+        if !world::loaded(&k) {
+            continue;
+        }
+        let speed = if c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::RopePulley) { c.speed_at(&k) } else { 0.0 };
+        let v = (speed / 512.0).clamp(-0.49, 0.49);
+        let Some(p) = c.pulleys.get(&k).cloned() else { continue };
+        let Some(r) = p.run.clone() else {
+            if v != 0.0 && v != p.tried {
+                let res = assemble(c, k, v);
+                if let Some(p) = c.pulleys.get_mut(&k) {
+                    p.tried = v;
+                    p.problem = res.err();
+                }
+            } else if v == 0.0 {
+                if let Some(p) = c.pulleys.get_mut(&k) {
+                    p.tried = 0.0;
+                }
+            }
+            continue;
+        };
+        if r.v == 0.0 {
+            finish(c, k, r.limit as i32);
+            continue;
+        }
+        if v == 0.0 || v.signum() != r.v.signum() {
+            let n = p.offset.round() as i32;
+            let n = if r.v > 0.0 { n.min(r.limit as i32) } else { n.max(r.limit as i32) };
+            finish(c, k, n);
+            if let Some(p) = c.pulleys.get_mut(&k) {
+                p.tried = 0.0;
+            }
+            continue;
+        }
+        if v != r.v {
+            contraption::drive(r.magnet, Dir::Down, v as f64);
+            if let Some(id) = r.load {
+                contraption::drive(id, Dir::Down, v as f64);
+            }
+        }
+        let next = p.offset + v;
+        // Rope above the magnet: let out as it goes down, wound in as it comes up.
+        let (was, now) = (p.offset.floor() as i32, next.floor() as i32);
+        if now > was {
+            for i in was.max(1)..=now.min(r.limit as i32 - 1) {
+                let q = state::block_pos(&(k.0, below(&k, i)));
+                if world::is_air(&server::get_block(q)) {
+                    let _ = server::set_block(q, ROPE);
+                }
+            }
+        } else if now < was {
+            for i in (now.max(0) + 1)..=was {
+                let q = state::block_pos(&(k.0, below(&k, i)));
+                if world::id(&server::get_block(q)) == ROPE {
+                    let _ = server::set_block(q, "minecraft:air");
+                }
+            }
+        }
+        let shift = (p.offset - r.from).round() as i32;
+        let set: HashSet<Pos> = r.moving.iter().map(|q| q.add(0, -shift, 0)).collect();
+        contraption::carry(k.0, &contraption::tops(&set), Dir::Down, v as f64);
+        let done = if v > 0.0 { next >= r.limit } else { next <= r.limit };
+        // With nothing on the magnet yet, it picks up what it meets (`lazyTick`).
+        let meets = r.load.is_none() && v > 0.0 && {
+            let s = contraption::block(k.0, below(&k, next.floor() as i32 + 1));
+            contraption::needs_moving(&s) && !contraption::brittle(&s)
+        };
+        if done || meets {
+            let n = if done { r.limit as i32 } else { next.floor() as i32 };
+            finish(c, k, n);
+            if meets {
+                if let Some(p) = c.pulleys.get_mut(&k) {
+                    p.tried = 0.0;
+                }
+            }
+        } else if let Some(p) = c.pulleys.get_mut(&k) {
+            p.offset = next;
+            if let Some(run) = p.run.as_mut() {
+                run.v = v;
+            }
+        }
+    }
+}
+
+pub fn describe(c: &Create, k: &Key) -> Option<String> {
+    let p = c.pulleys.get(k)?;
+    let state = match (&p.run, &p.problem) {
+        (Some(r), _) => format!("§amoving §7{} §f{:.2} §7blocks a tick", if r.v > 0.0 { "down" } else { "up" }, r.v.abs()),
+        (None, Some(e)) => format!("§c{e}"),
+        _ => "§fstill".to_string(),
+    };
+    Some(format!("rope §f{} §7| {state}", p.offset.round() as i32))
+}

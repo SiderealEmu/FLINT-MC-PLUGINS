@@ -95,6 +95,10 @@ pub struct Create {
     pub carried: HashMap<String, crate::contraption::Carried>,
     pub bearings: HashMap<Key, crate::bearing::Bearing>,
     pub bearing_orphans: Vec<(Key, String, u32)>,
+    pub pulleys: HashMap<Key, crate::pulley::Pulley>,
+    pub pulley_orphans: Vec<(Key, String, String)>,
+    pub carriages: HashMap<Key, crate::gantry::Carriage>,
+    pub gantry_runs: Vec<crate::gantry::Run>,
     switch_forms: HashMap<u32, Key>,
     seq_forms: HashMap<u32, Key>,
     pub tanks: HashMap<Key, crate::fluids::Tank>,
@@ -337,6 +341,8 @@ impl Create {
         crate::contraption::block_changed(self, pos, old, new);
         crate::piston::block_changed(self, pos, old, new);
         crate::bearing::block_changed(self, pos, old, new);
+        crate::pulley::block_changed(self, pos, old, new);
+        crate::gantry::block_changed(self, pos, old, new);
     }
 
     fn tick(&mut self) {
@@ -380,6 +386,8 @@ impl Create {
         crate::nixie::tick(self);
         crate::piston::tick(self);
         crate::bearing::tick(self);
+        crate::pulley::tick(self);
+        crate::gantry::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -427,6 +435,9 @@ impl Create {
             return s;
         }
         if let Some(s) = crate::contraption::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::gantry::describe(self, k) {
             return s;
         }
         if let Some(s) = crate::steam::describe_engine(self, k) {
@@ -499,6 +510,9 @@ impl Create {
                 }
                 if e.part.kind == Kind::Crafter {
                     s += &crate::crafter::describe(self, k);
+                }
+                if let Some(p) = crate::pulley::describe(self, k) {
+                    s += &format!(" §7| {p}");
                 }
                 if let Some(b) = crate::bearing::describe(self, k) {
                     s += &format!(" §7| {b}");
@@ -759,6 +773,10 @@ fn place_sound(kind: Kind) -> &'static str {
 impl Plugin for Create {
     fn content() -> Content {
         content::content()
+    }
+
+    fn disable(&mut self) {
+        crate::gantry::land_all(self);
     }
 
     fn enable() -> Result<Self, String> {

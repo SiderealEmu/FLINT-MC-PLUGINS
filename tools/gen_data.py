@@ -54,7 +54,7 @@ SUPPORTED = {
     # Contraptions.
     "mechanical_piston", "sticky_mechanical_piston", "piston_extension_pole", "linear_chassis",
     "secondary_linear_chassis", "radial_chassis", "super_glue", "mechanical_bearing", "windmill_bearing",
-    "sail_frame", "white_sail",
+    "sail_frame", "white_sail", "rope_pulley", "gantry_shaft", "gantry_carriage",
     "andesite_tunnel", "brass_tunnel",
     # Fluids.
     "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",
