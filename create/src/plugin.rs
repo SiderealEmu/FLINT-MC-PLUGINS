@@ -515,6 +515,12 @@ impl Create {
             }
             let line = self.describe(&k, e, wearing);
             p.send_action_bar(&line);
+            if e.part.kind == Kind::Stressometer {
+                let (cap, used) = self.stress.get(&k).copied().unwrap_or((0.0, 0.0));
+                if cap > 0.0 && used >= cap {
+                    crate::advancements::award(self, &p.name, "stressometer_maxed");
+                }
+            }
         }
     }
 
@@ -846,6 +852,14 @@ impl Create {
         }
         if self.tick % 10 == 0 {
             server::play_sound("minecraft:block.wooden_button.click_on", state::block_pos(&k).center(), 0.5, 0.75, None);
+        }
+        // `HandCrankBlock.useItemOn`: turning it tires the player (32 RPM × 0.01), unless
+        // they turn it with an extendo grip.
+        if player.held_item.as_ref().is_none_or(|s| s.id != crate::extendo::GRIP) {
+            server::add_exhaustion(player.id, 0.32);
+        }
+        if player.food == 0 {
+            crate::advancements::award(self, &player.name, "hand_crank_000");
         }
     }
 

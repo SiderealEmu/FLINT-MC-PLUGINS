@@ -100,6 +100,7 @@ pub fn wrench(c: &mut Create, player: &Player, k: Key) {
         f.extended = !f.extended;
         let what = if f.extended { "reaches out over the belt" } else { "draws back" };
         server::send_action_bar(player.id, &format!("§6Funnel§7: {what}"));
+
     } else {
         f.extracting = !f.extracting;
         let what = if f.extracting { "§eextracts from" } else { "§ainserts into" };
@@ -107,6 +108,12 @@ pub fn wrench(c: &mut Create, player: &Player, k: Key) {
     }
     let f = f.clone();
     save_funnel(&k, &f);
+    // Two funnels reaching out to each other over the belt.
+    let d = facing(&k);
+    let o: Key = (k.0, k.1.offset(d));
+    if along && f.extended && c.funnels.get(&o).is_some_and(|g| g.extended) && facing(&o) == d.opposite() {
+        crate::advancements::award(c, &player.name, "belt_funnel_kiss");
+    }
     server::play_sound("minecraft:block.wooden_trapdoor.click", state::block_pos(&k).center(), 0.6, 1.2, None);
 }
 

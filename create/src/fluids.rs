@@ -932,7 +932,8 @@ fn hose_search(c: &mut Create, k: &Key) {
             }
         }
     }
-    let infinite = seen.len() >= HOSE_THRESHOLD && !rf.lava;
+    // `bottomlessFluidMode` ALLOW_BY_TAG: water and lava (`create:bottomless/allow`).
+    let infinite = seen.len() >= HOSE_THRESHOLD;
     let d2 = |p: &Pos| (p.x - root.x).pow(2) + (p.z - root.z).pow(2);
     // Taken from the end of the list: the highest, then the furthest.
     sources.sort_by_key(|p| (p.y, d2(p)));
@@ -958,7 +959,12 @@ fn hose_pull(c: &mut Create, k: &Key, simulate: bool) -> Option<String> {
     }
     if c.hoses[k].infinite {
         let s = world::block_at(k, hose_root(c, k));
-        return world::fluid(&s).filter(|f| !f.lava).map(|_| "minecraft:water".to_string());
+        let f = world::fluid(&s)?;
+        if f.lava {
+            crate::advancements::note(k, "hose_pulley_lava");
+            return Some("minecraft:lava".to_string());
+        }
+        return Some("minecraft:water".to_string());
     }
     loop {
         let p = *c.hoses[k].sources.last()?;
@@ -991,13 +997,11 @@ fn hose_deposit(c: &mut Create, k: &Key, fluid: &str, simulate: bool) -> bool {
     let lava = fluid == "minecraft:lava";
     let dim = k.0;
     let root = hose_root(c, k);
-    if !lava {
-        if c.hoses[k].searched.is_none() {
-            hose_search(c, k);
-        }
-        if c.hoses[k].infinite {
-            return true;
-        }
+    if c.hoses[k].searched.is_none() {
+        hose_search(c, k);
+    }
+    if c.hoses[k].infinite && world::fluid(&world::block_at(k, root)).is_some_and(|f| f.lava == lava) {
+        return true;
     }
     let ok = |s: &str| replaceable(s) && world::fluid(s).is_none_or(|f| f.lava == lava);
     if root == k.1 || !ok(&world::block_at(k, root)) {

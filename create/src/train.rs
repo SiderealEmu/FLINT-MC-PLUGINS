@@ -617,6 +617,9 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
                 t.until = 0;
             }
             say(if schedule.is_empty() { "§cthe schedule is empty" } else { "§aschedule started" });
+            if !schedule.is_empty() {
+                crate::advancements::award(c, &player.name, "conductor");
+            }
         }
         (Some(id), 3) => {
             if let Some(t) = c.trains.get_mut(&id) {
@@ -725,6 +728,15 @@ pub fn tick(c: &mut Create) {
                     want = Some(top);
                 } else if k.backward {
                     want = Some(-top);
+                }
+            }
+            // `Train.tick`: a driver taking the train past a red signal.
+            if t.speed != 0.0 && (now + id as u64) % 5 == 0 {
+                let front = if t.speed > 0.0 { t.a.max(t.b.unwrap_or(t.a)) } else { t.a.min(t.b.unwrap_or(t.a)) };
+                if signal_hold(c, &t, id, t.speed > 0.0).is_some_and(|h| (h - front).abs() < 1.5) {
+                    if let Some(p) = server::get_player(d) {
+                        crate::advancements::award(c, &p.name, "red_signal");
+                    }
                 }
             }
         } else if !t.schedule.is_empty() && now >= t.until {
