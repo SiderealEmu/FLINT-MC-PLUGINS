@@ -249,6 +249,9 @@ pub enum Kind {
     GantryShaft,
     /// The windmill bearing (`WindmillBearingBlock`): a source, turning the shaft behind it.
     Windmill,
+    /// The clockwork bearing (`ClockworkBearingBlock`): driven from behind, it turns clock
+    /// hands to the time of day.
+    Clockwork,
 }
 
 /// How a part sits in the world.
@@ -300,7 +303,7 @@ impl Part {
             // A creative motor's shaft points out of its face.
             (Kind::CreativeMotor, Orient::Facing(f)) => face == f,
             // Cranks, drills, saws and fans take their shaft from behind.
-            (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill, Orient::Facing(f)) => face == f.opposite(),
+            (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork, Orient::Facing(f)) => face == f.opposite(),
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
@@ -334,7 +337,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::RopePulley => 4.0,
+            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Clockwork | Kind::RopePulley => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm | Kind::Crafter => 2.0,
             _ => 0.0,
         }

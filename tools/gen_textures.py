@@ -786,6 +786,16 @@ def main():
         wf.putpixel((8, i), WOOD_DARK)
     disc(wf, 8, 8, 1, IRON_DARK)
     save("windmill_front", wf)
+    # Clockwork bearing: a brass face with hour marks, on brass casing.
+    cf = casing()
+    disc(cf, 8, 8, 6, BRASS[0], BRASS_DARK)
+    for (x, y) in [(8, 3), (13, 8), (8, 13), (3, 8)]:
+        cf.putpixel((x, y), IRON_DARK)
+    disc(cf, 8, 8, 1, IRON_DARK)
+    save("clockwork_front", cf)
+    cs = casing()
+    rect(cs, 2, 2, 14, 4, BRASS[0])
+    save("clockwork_side", cs)
     # Sails: a wooden frame, with dyed canvas.
     sf = new()
     rect(sf, 0, 0, 16, 16, HOLE)
@@ -801,6 +811,11 @@ def main():
         img = new([rgb, tuple(min(255, v + 14) for v in rgb), tuple(max(0, v - 14) for v in rgb)])
         frame(img, WOOD_DARK, WOOD[0], 1)
         save(f"{color}_sail", img)
+        # Seat side: the dyed cushion over a wooden base.
+        st = new([rgb, tuple(min(255, v + 14) for v in rgb), tuple(max(0, v - 14) for v in rgb)])
+        rect(st, 0, 12, 16, 16, WOOD[0])
+        rect(st, 0, 12, 16, 13, WOOD_DARK)
+        save(f"{color}_seat", st)
     # Rope pulley: andesite casing with a coil of rope; rope; the magnet.
     pe = shaft_end()
     save("pulley_end", pe)
@@ -843,6 +858,22 @@ def main():
     gsd = casing()
     rect(gsd, 2, 11, 14, 14, IRON_DARK)
     save("gantry_carriage_side", gsd)
+    # Harvester: andesite casing with iron blades; plough: an iron share.
+    hf = casing()
+    for x in range(3, 14, 3):
+        rect(hf, x, 2, x + 1, 14, IRON[0])
+    rect(hf, 2, 12, 14, 14, IRON_DARK)
+    save("harvester_front", hf)
+    hs = casing()
+    rect(hs, 2, 10, 14, 12, IRON[2])
+    save("harvester_side", hs)
+    pf = casing()
+    for i in range(10):
+        rect(pf, 3 + i // 2, 3 + i, 13 - i // 2, 4 + i, IRON[0] if i % 2 else IRON[2])
+    save("plough_front", pf)
+    psd = casing()
+    rect(psd, 2, 9, 14, 13, IRON_DARK)
+    save("plough_side", psd)
     # Super glue: a little tube with a green cap.
     glue = new()
     for i in range(4, 12):

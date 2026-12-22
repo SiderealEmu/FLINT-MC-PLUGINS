@@ -291,6 +291,7 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("glue") => crate::contraption::load_glue(c, k, data),
             Some("chassis") => crate::contraption::load_chassis(c, k, data),
             Some("nixie") => crate::nixie::load(c, k, data),
+            Some("seat") => crate::seat::load(c, k),
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
                 c.burners.insert(k, Burner { fuel: f.parse().unwrap_or(0), burn: b.parse().unwrap_or(0) });

@@ -84,6 +84,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::Piston => FacingTex { front: tex!("piston_front"), back: tex!("piston_back"), side: tex!("piston_side") },
         Kind::GantryShaft => FacingTex { front: tex!("gantry_shaft_end"), back: tex!("gantry_shaft_end"), side: tex!("gantry_shaft_side") },
         Kind::Bearing => FacingTex { front: tex!("bearing_front"), back: tex!("machine_back"), side: tex!("bearing_side") },
+        Kind::Clockwork => FacingTex { front: tex!("clockwork_front"), back: tex!("machine_back"), side: tex!("clockwork_side") },
         Kind::Windmill => FacingTex { front: tex!("windmill_front"), back: tex!("machine_back"), side: tex!("bearing_side") },
         Kind::StickyPiston => FacingTex { front: tex!("sticky_piston_front"), back: tex!("piston_back"), side: tex!("piston_side") },
         _ => unreachable!("not a facing part"),
@@ -135,6 +136,7 @@ fn material(kind: Kind) -> BlockMaterial {
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
+        Kind::Clockwork => BlockMaterial::Metal,
         Kind::GantryShaft => BlockMaterial::Metal,
         Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
@@ -197,6 +199,27 @@ pub const PLAIN_BLOCKS: &[(&str, &str, BlockMaterial, Option<ToolLevel>, f32)] =
     ("scoria", "Scoria", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
     ("veridium", "Veridium", BlockMaterial::Stone, Some(ToolLevel::Wood), 1.25),
 ];
+
+fn seat_texture(color: &str) -> &'static [u8] {
+    match color {
+        "white" => tex!("white_seat"),
+        "orange" => tex!("orange_seat"),
+        "magenta" => tex!("magenta_seat"),
+        "light_blue" => tex!("light_blue_seat"),
+        "yellow" => tex!("yellow_seat"),
+        "lime" => tex!("lime_seat"),
+        "pink" => tex!("pink_seat"),
+        "gray" => tex!("gray_seat"),
+        "light_gray" => tex!("light_gray_seat"),
+        "cyan" => tex!("cyan_seat"),
+        "purple" => tex!("purple_seat"),
+        "blue" => tex!("blue_seat"),
+        "brown" => tex!("brown_seat"),
+        "green" => tex!("green_seat"),
+        "red" => tex!("red_seat"),
+        _ => tex!("black_seat"),
+    }
+}
 
 fn sail_texture(color: &str) -> &'static [u8] {
     match color {
@@ -388,6 +411,11 @@ pub fn content() -> Content {
         let display = if color == "white" { "Windmill Sail".to_string() } else { display };
         c = c.block(CustomBlock::new(&name, &display, sail_texture(color)).material(BlockMaterial::Wool).hardness(0.8).turns(BlockTurn::Facing));
     }
+    for color in crate::bearing::COLORS {
+        let name = format!("{color}_seat");
+        let words = color.split('_').map(|w| { let mut ch = w.chars(); ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join(" ");
+        c = c.block(CustomBlock::new(&name, &format!("{words} Seat"), seat_texture(color)).top(sail_texture(color)).material(BlockMaterial::Wool).hardness(0.8).shape(BlockShape::Slab));
+    }
     c = c
         .block(CustomBlock::new("steam_whistle", "Steam Whistle", tex!("whistle_side")).front(tex!("whistle_front")).top(tex!("whistle_top")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("steam_whistle_extension", "Steam Whistle Extension", tex!("whistle_side")).top(tex!("whistle_top")).bottom(tex!("whistle_top")).material(BlockMaterial::Metal).hardness(1.5).drops_nothing())
@@ -396,6 +424,8 @@ pub fn content() -> Content {
         .block(CustomBlock::new("linear_chassis", "Linear Chassis", tex!("linear_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("secondary_linear_chassis", "Secondary Linear Chassis", tex!("secondary_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("radial_chassis", "Radial Chassis", tex!("radial_chassis_side")).top(tex!("radial_chassis_end")).bottom(tex!("radial_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
+        .block(CustomBlock::new("mechanical_harvester", "Mechanical Harvester", tex!("harvester_side")).front(tex!("harvester_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
+        .block(CustomBlock::new("mechanical_plough", "Mechanical Plough", tex!("plough_side")).front(tex!("plough_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("gantry_carriage", "Gantry Carriage", tex!("gantry_carriage_side")).front(tex!("gantry_carriage_front")).bottom(tex!("gantry_carriage_back")).material(WOODEN).hardness(1.5).turns(BlockTurn::Facing))
         .block(CustomBlock::new("rope", "Rope", tex!("rope")).material(BlockMaterial::Wool).hardness(0.5).drops_nothing())
         .block(CustomBlock::new("pulley_magnet", "Pulley Magnet", tex!("pulley_magnet_side")).top(tex!("rope")).bottom(tex!("pulley_magnet_bottom")).material(BlockMaterial::Metal).hardness(0.5).drops_nothing())

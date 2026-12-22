@@ -18,6 +18,10 @@ pub const LINEAR: &str = "create:linear_chassis";
 pub const SECONDARY: &str = "create:secondary_linear_chassis";
 pub const RADIAL: &str = "create:radial_chassis";
 pub const GLUE: &str = "create:super_glue";
+pub const DRILL: &str = "create:mechanical_drill";
+pub const SAW: &str = "create:mechanical_saw";
+pub const HARVESTER: &str = "create:mechanical_harvester";
+pub const PLOUGH: &str = "create:mechanical_plough";
 /// `maxBlocksMoved`, and the most Flint moves in one structure.
 pub const MAX_BLOCKS: usize = 2048;
 /// `maxChassisRange`.
@@ -135,8 +139,11 @@ pub fn movable(s: &str) -> bool {
 /// Which way a block leans on its neighbour (`BlockMovementChecks.isBlockAttachedTowards`
 /// for vanilla's hanging and standing blocks), if it does.
 fn attached_to(s: &str) -> Vec<Dir> {
-    let id = world::id(s).strip_prefix("minecraft:").unwrap_or("");
     let f = facing(s);
+    if matches!(world::id(s), HARVESTER | PLOUGH) {
+        return f.map(|f| vec![f.opposite()]).unwrap_or_default();
+    }
+    let id = world::id(s).strip_prefix("minecraft:").unwrap_or("");
     if id.ends_with("wall_torch") || id == "ladder" || id.ends_with("_wall_sign") || id.ends_with("_wall_banner") || id == "tripwire_hook" || id.ends_with("_wall_hanging_sign") {
         return f.map(|f| vec![f.opposite()]).unwrap_or_default();
     }
@@ -176,7 +183,9 @@ fn attached_to(s: &str) -> Vec<Dir> {
 /// `BlockMovementChecks.isBrittle`: blocks that hang on another and are not pushed along
 /// a line by themselves.
 pub fn brittle(s: &str) -> bool {
-    !attached_to(s).is_empty()
+    // Harvesters and ploughs hang on the block behind them, but are no torch: a piston
+    // pushes them (`BlockMovementChecks.isBrittle` leaves them out).
+    !matches!(world::id(s), HARVESTER | PLOUGH) && !attached_to(s).is_empty()
 }
 
 /// `BlockMovementChecks.isNotSupportive`: the sides that push nothing on (a drill's bit,
@@ -342,6 +351,9 @@ pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &
         if moving.contains(&p.offset(d)) {
             continue;
         }
+        // A drill or saw leading the way breaks what is in front of it (only what nothing
+        // breaks stops it).
+        let breaks = matches!(world::id(&block(dim, *p)), DRILL | SAW) && facing(&block(dim, *p)) == Some(d);
         let mut q = *p;
         for step in 0..free {
             q = q.offset(d);
@@ -351,7 +363,11 @@ pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &
             if through.contains(&q) {
                 continue;
             }
-            if needs_moving(&block(dim, q)) {
+            let s = block(dim, q);
+            // Crops have nothing to bump into (no collision shape): a structure passes
+            // through them, and its harvesters and ploughs work them on the way.
+            let soft = ripe(&s).is_some() && !matches!(world::id(&s), "minecraft:pumpkin" | "minecraft:melon" | "minecraft:cocoa");
+            if needs_moving(&s) && !soft && !(breaks && movable(&s)) {
                 free = step;
                 break;
             }
@@ -461,6 +477,121 @@ pub fn land(c: &mut Create, id: i32) -> bool {
         }
     }
     true
+}
+
+/// Crops a harvester takes when ripe (`HarvesterMovementBehaviour`), with the age they
+/// are ripe at; it plants them again.
+fn ripe(s: &str) -> Option<bool> {
+    let id = world::id(s);
+    let age: i32 = world::prop(s, "age").and_then(|a| a.parse().ok()).unwrap_or(-1);
+    match id {
+        "minecraft:wheat" | "minecraft:carrots" | "minecraft:potatoes" => Some(age >= 7),
+        "minecraft:beetroots" | "minecraft:nether_wart" => Some(age >= 3),
+        "minecraft:cocoa" => Some(age >= 2),
+        "minecraft:sweet_berry_bush" => Some(age >= 2),
+        "minecraft:pumpkin" | "minecraft:melon" => Some(true),
+        _ => None,
+    }
+}
+
+/// What the actors on a moving structure do (`MovementBehaviour`s): drills break the block
+/// in front of them, saws fell what they cut (a whole tree for a log), harvesters take ripe
+/// crops and plant them again, ploughs break plants and turn dirt to farmland.
+pub fn act(id: i32) {
+    let Some(st) = server::get_structure(id) else { return };
+    let l = st.at;
+    for b in server::structure_blocks(id) {
+        let kind = world::id(&b.block);
+        if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH) {
+            continue;
+        }
+        let Some(f) = facing(&b.block) else { continue };
+        let v = st.turn.apply(Vec3::new(b.x as f64, b.y as f64, b.z as f64));
+        let (fx, fy, fz) = f.normal();
+        let fv = st.turn.apply(Vec3::new(fx as f64, fy as f64, fz as f64));
+        let Some(front) = Dir::ALL.into_iter().find(|n| {
+            let (a, bb, cc) = n.normal();
+            (a as f64 - fv.x).abs() < 0.5 && (bb as f64 - fv.y).abs() < 0.5 && (cc as f64 - fv.z).abs() < 0.5
+        }) else {
+            continue;
+        };
+        let here = Pos::new((l.x + v.x).floor() as i32, (l.y + v.y).floor() as i32, (l.z + v.z).floor() as i32);
+        let ahead = here.offset(front);
+        let at = |p: Pos| BlockPos::in_dimension(l.dimension, p.x, p.y, p.z);
+        let s = server::get_block(at(ahead));
+        match kind {
+            DRILL | SAW => {
+                if !needs_moving(&s) || !movable(&s) || server::get_block_info(&s).is_some_and(|i| i.hardness < 0.0) {
+                    continue;
+                }
+                if kind == SAW && world::id(&s).ends_with("_log") {
+                    fell(l.dimension, ahead);
+                } else {
+                    server::break_block(at(ahead), true);
+                }
+            }
+            HARVESTER => {
+                for p in [here, ahead] {
+                    let s = server::get_block(at(p));
+                    match ripe(&s) {
+                        Some(true) => {
+                            let id = world::id(&s).to_string();
+                            server::break_block(at(p), true);
+                            if !matches!(id.as_str(), "minecraft:pumpkin" | "minecraft:melon") {
+                                let replant = match world::prop(&s, "facing") {
+                                    Some(fc) => format!("{id}[facing={fc}]"),
+                                    None => id,
+                                };
+                                let _ = server::set_block(at(p), &replant);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {
+                // Plough: plants make way; dirt and grass under its path become farmland.
+                if needs_moving(&s) && brittle(&s) || !needs_moving(&s) && !world::is_air(&s) && world::fluid(&s).is_none() {
+                    server::break_block(at(ahead), true);
+                }
+                let under = at(ahead.offset(Dir::Down));
+                if matches!(world::id(&server::get_block(under)), "minecraft:dirt" | "minecraft:grass_block" | "minecraft:dirt_path") {
+                    let _ = server::set_block(under, "minecraft:farmland");
+                }
+            }
+        }
+    }
+}
+
+/// `TreeCutter`: the logs joined to a cut log, and the leaves on them, come down.
+fn fell(dim: Dimension, start: Pos) {
+    let mut frontier = VecDeque::from([start]);
+    let mut seen = HashSet::new();
+    let mut n = 0;
+    while let Some(p) = frontier.pop_front() {
+        if !seen.insert(p) || n > 256 {
+            continue;
+        }
+        let b = BlockPos::in_dimension(dim, p.x, p.y, p.z);
+        let s = server::get_block(b);
+        let id = world::id(&s);
+        let log = id.ends_with("_log") || id.ends_with("_stem");
+        let leaves = id.ends_with("_leaves") && world::prop(&s, "persistent") != Some("true");
+        if !(log || leaves) {
+            continue;
+        }
+        server::break_block(b, true);
+        n += 1;
+        for dx in -1..=1 {
+            for dy in 0..=1 {
+                for dz in -1..=1 {
+                    if (dx, dy, dz) != (0, 0, 0) {
+                        frontier.push_back(p.add(dx, dy, dz));
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// The entity id of a structure saved by its uuid (ids change with a restart).
@@ -621,6 +752,10 @@ fn show_glue(g: &Glue) {
 
 /// Which side of the block at `k` the player is looking at.
 pub fn clicked_face(player: &Player, k: &Key) -> Option<Dir> {
+    // The click being handled says (API 0.29); otherwise, where they look.
+    if let Some(b) = server::clicked().filter(|b| state::key(&b.pos) == *k) {
+        return Dir::from_name(direction_name(b.face));
+    }
     let b = player.target_block(8.0)?;
     (state::key(&b.pos) == *k).then(|| Dir::from_name(direction_name(b.face))).flatten()
 }

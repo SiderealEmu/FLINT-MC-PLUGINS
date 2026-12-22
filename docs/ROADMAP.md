@@ -113,10 +113,11 @@ by hand) and sails (dyed with dye, cleared with shears). Glue and chassis settin
 Flint's structures are not solid: players walk through moving blocks. Mobs and players
 standing on top of a moving piston load are carried with it. The rope pulley
 (rope let out and wound in, the magnet picking up what it meets) and gantries (carriages
-running along turning gantry shafts to the end of the line) are done too. Still to do: the
-elevator pulley, gantry carriages driving powered shafts, the clockwork bearing, minecart contraptions and contraption actors (drills,
-saws, harvesters, ploughs, deployers working while they move), seats, the redstone contact,
-schematics and the schematicannon.
+running along turning gantry shafts to the end of the line), the clockwork bearing (hour
+and minute hands, three modes), seats, and the actors drills, saws (felling trees),
+harvesters and ploughs are done too. Still to do: the elevator pulley, gantry carriages
+driving powered shafts, minecart contraptions, deployers and other actors working while
+they move, the redstone contact, schematics and the schematicannon.
 
 ## Phase 6: trains
 

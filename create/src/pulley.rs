@@ -290,6 +290,9 @@ pub fn tick(c: &mut Create) {
         let shift = (p.offset - r.from).round() as i32;
         let set: HashSet<Pos> = r.moving.iter().map(|q| q.add(0, -shift, 0)).collect();
         contraption::carry(k.0, &contraption::tops(&set), Dir::Down, v as f64);
+        if let (Some(id), true) = (r.load, c.tick % 2 == 0) {
+            contraption::act(id);
+        }
         let done = if v > 0.0 { next >= r.limit } else { next <= r.limit };
         // With nothing on the magnet yet, it picks up what it meets (`lazyTick`).
         let meets = r.load.is_none() && v > 0.0 && {

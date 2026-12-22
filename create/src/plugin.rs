@@ -83,6 +83,7 @@ pub struct Create {
     pub gadgets: HashMap<Key, crate::redstone::Thing>,
     pub whistles: HashMap<Key, crate::whistle::Whistle>,
     pub nixies: HashMap<Key, crate::nixie::Tube>,
+    pub seats: HashMap<Key, crate::seat::Seat>,
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
     /// the first corner each player glued, chassis and their range forms.
     pub pistons: HashMap<Key, crate::piston::Piston>,
@@ -338,6 +339,7 @@ impl Create {
         crate::redstone::block_changed(self, pos, old, new);
         crate::whistle::block_changed(self, pos, old, new);
         crate::nixie::block_changed(self, pos, old, new);
+        crate::seat::block_changed(self, pos, old, new);
         crate::contraption::block_changed(self, pos, old, new);
         crate::piston::block_changed(self, pos, old, new);
         crate::bearing::block_changed(self, pos, old, new);
@@ -384,6 +386,7 @@ impl Create {
         crate::redstone::tick(self);
         crate::whistle::tick(self);
         crate::nixie::tick(self);
+        crate::seat::tick(self);
         crate::piston::tick(self);
         crate::bearing::tick(self);
         crate::pulley::tick(self);
@@ -933,7 +936,7 @@ impl Plugin for Create {
         // Super glue, and slime on chassis.
         let here_state = server::get_block(pos);
         let chassis = matches!(world::id(&here_state), crate::contraption::LINEAR | crate::contraption::SECONDARY | crate::contraption::RADIAL);
-        if crate::bearing::is_bearing(world::id(&here_state)) && held.is_empty() && self.bearings.get(&k).is_some_and(|b| b.windmill) {
+        if crate::bearing::is_bearing(world::id(&here_state)) && held.is_empty() && self.bearings.get(&k).is_some_and(|b| b.windmill || (b.clock && player.sneaking)) {
             if self.first_use(player.id) {
                 crate::bearing::interact(self, &player, k, held);
             }
@@ -1082,6 +1085,9 @@ impl Plugin for Create {
             if crate::whistle::interact(self, &player, k, held, held == WRENCH) {
                 return Outcome::Cancel;
             }
+        }
+        if crate::seat::is_seat(here_id) && crate::seat::interact(self, &player, k, held) {
+            return Outcome::Cancel;
         }
         if here_id == crate::nixie::NIXIE && crate::nixie::interact(self, &player, k, item.as_ref()) {
             return Outcome::Cancel;
