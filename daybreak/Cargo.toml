@@ -2,7 +2,7 @@
 name = "daybreak"
 version = "0.1.0"
 edition = "2024"
-description = "One prettier look for both editions: light, sky, water and block pictures"
+description = "One prettier look for both editions: light, sky and water"
 authors = ["Flint MC plugins"]
 license = "MIT"
 

@@ -169,18 +169,6 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
     ]
 }
 
-/// How a block's picture takes light: which pictures go with it.
-pub fn texture_set(name: &str) -> Value {
-    json!({
-        "format_version": "1.21.30",
-        "minecraft:texture_set": {
-            "color": name,
-            "metalness_emissive_roughness_subsurface": format!("{name}_mers"),
-            "heightmap": format!("{name}_height"),
-        }
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
