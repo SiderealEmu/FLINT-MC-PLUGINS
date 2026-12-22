@@ -319,6 +319,11 @@ The crafting blueprint hangs on a wall like an item frame: sneak-using it writes
 (a 3x3 grid), using it crafts the recipe from the player's inventory, and a sneaking wrench
 takes it down.
 
+The creative crate hands out endless stacks of the item used on it and swallows whatever
+goes in; the creative fluid tank pours out endless amounts of the fluid a bucket set it to
+and takes in any fluid without filling. The creative blaze cake lights a blaze burner for
+good, each further cake stepping it from kindled to seething to smouldering and round again.
+
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
 turn invisible instead of unseen, and the box shape and armour trims are not shown.

@@ -37,7 +37,7 @@ SUPPORTED = {
     "copper_nugget", "experience_nugget", "experience_block", "brass_ingot", "brass_nugget", "brass_sheet",
     "brass_block", "cinder_flour", "powdered_obsidian", "asurine", "crimsite", "limestone", "ochrum",
     "scorchia", "scoria", "veridium", "mechanical_mixer", "basin", "blaze_burner", "empty_blaze_burner",
-    "blaze_cake_base", "blaze_cake", "whisk",
+    "blaze_cake_base", "blaze_cake", "creative_blaze_cake", "creative_crate", "creative_fluid_tank", "whisk",
     # The deployer and depot.
     "deployer", "depot", "brass_hand", "electron_tube", "rose_quartz", "polished_rose_quartz",
     "sand_paper", "red_sand_paper",

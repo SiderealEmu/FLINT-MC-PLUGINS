@@ -10,6 +10,7 @@ pub mod coupling;
 pub mod blueprint;
 pub mod blocks;
 pub mod cardboard;
+pub mod creative;
 pub mod worldgen;
 pub mod crafter;
 pub mod bearing;

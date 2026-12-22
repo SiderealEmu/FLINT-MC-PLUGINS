@@ -20,6 +20,7 @@ pub fn has_inventory(c: &Create, k: &Key) -> bool {
         || crate::belt::is_belt(c, k)
         || crate::vault::is_vault(c, k)
         || c.parts.get(k).is_some_and(|e| matches!(e.part.kind, Kind::Millstone | Kind::Deployer))
+        || crate::creative::is_crate(k)
         || server::container(state::block_pos(k)).is_some()
 }
 
@@ -46,6 +47,9 @@ fn add_to(v: &mut Vec<Stack>, id: &str, mut n: u32, slots: usize, simulate: bool
 
 /// Puts items into a block (`ItemHandlerHelper.insertItemStacked`): what does not fit.
 pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    if let Some(left) = crate::creative::insert(k) {
+        return left;
+    }
     if let Some(b) = c.basins.get_mut(k) {
         let left = add_to(&mut b.inputs, id, count, 9, simulate);
         if !simulate && left != count {
@@ -129,6 +133,9 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
 /// Takes up to `max` items of one kind out of a block that `accept` wants
 /// (`ItemHelper.extract`, upto mode): what was taken.
 pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    if let Some(got) = crate::creative::extract(k, max, accept) {
+        return got;
+    }
     if let Some(b) = c.basins.get_mut(k) {
         let i = b.outputs.iter().position(|s| accept(&s.id))?;
         let n = b.outputs[i].count.min(max);

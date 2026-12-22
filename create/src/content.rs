@@ -370,6 +370,11 @@ pub fn content() -> Content {
     c = c.item(CustomItem::new("experience_nugget", "Nugget of Experience", tex!("experience_nugget")));
     // The blaze cake is a burner's fuel (it superheats).
     c = c.item(CustomItem::new("blaze_cake", "Blaze Cake", tex!("blaze_cake")));
+    c = c.item(CustomItem::new("creative_blaze_cake", "Creative Blaze Cake", tex!("creative_blaze_cake")));
+    // The creative crate and fluid tank: endless supplies for testing builds.
+    c = c
+        .block(CustomBlock::new("creative_crate", "Creative Crate", tex!("creative_crate_side")).top(tex!("creative_crate_top")).bottom(tex!("creative_crate_top")).material(BlockMaterial::Metal).hardness(-1.0))
+        .block(CustomBlock::new("creative_fluid_tank", "Creative Fluid Tank", tex!("creative_fluid_tank_side")).top(tex!("creative_fluid_tank_top")).bottom(tex!("creative_fluid_tank_top")).material(BlockMaterial::Metal).hardness(-1.0));
     // Sand paper polishes (8 uses, `SandPaperItem`).
     c = c
         .item(CustomItem::new("sand_paper", "Sand Paper", tex!("sand_paper")).max_stack(1))

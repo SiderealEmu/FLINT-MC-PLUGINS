@@ -2993,6 +2993,59 @@ def main():
     expect("Blueprint makes 4 minecraft:stick" in r and "minecraft:stick" in inv and "oak_planks" not in inv, f"a crafting blueprint crafts sticks from planks ({r}, {inv[:200]})")
     op.run("kill @e[type=item_frame]", 0.3)
 
+    # 120. Creative pieces: a creative crate set to cobblestone feeds an extracting funnel
+    # without running out; a creative tank set to lava keeps a pump filling a tank; a
+    # creative blaze cake steps a burner through its heats and keeps it there.
+    zc = 1360
+    near(203, fy, zc - 3)
+    op.run(f"fill 198 {fy} {zc - 3} 210 {fy + 3} {zc + 8} air")
+    op.run(f"setblock 203 {fy} {zc} create:creative_crate")
+    op.run(f"setblock 202 {fy} {zc} create:andesite_funnel[facing=west]", 0.5)
+    give_held("minecraft:cobblestone")
+    use_until(203, fy, zc, 1, "minecraft:cobblestone")
+    give_held("create:wrench")
+    op.use_on(202, fy, zc, 1)
+    op.pump(0.6)
+    got = 0
+    for _ in range(6):
+        op.pump(1.0)
+        got = passed(op, f"if entity @e[type=item,x=199,y={fy - 1},z={zc - 2},dx=4,dy=3,dz=4,nbt={{Item:{{id:\"minecraft:cobblestone\"}}}}]")
+        if got:
+            break
+    expect(got and "minecraft:cobblestone" in info(op, 203, fy, zc), f"a creative crate hands cobblestone to a funnel ({info(op, 203, fy, zc)} / {info(op, 202, fy, zc)})")
+    op.run("kill @e[type=item]", 0.3)
+    import re
+    zt = zc + 3
+    op.run(f"setblock 203 {fy} {zt} create:creative_fluid_tank")
+    op.run(f"setblock 204 {fy} {zt} create:fluid_pipe")
+    op.run(f"setblock 205 {fy} {zt} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 206 {fy} {zt} create:fluid_pipe")
+    op.run(f"setblock 207 {fy} {zt} create:fluid_tank", 0.5)
+    near(203, fy, zt - 2)
+    give_held("minecraft:lava_bucket")
+    use_until(203, fy, zt, 1, "minecraft:lava")
+    op.run(f"setblock 205 {fy + 1} {zt} create:cogwheel[axis=x]")
+    op.run(f"setblock 204 {fy + 1} {zt} create:creative_motor[facing=east]", 0.5)
+    t = ""
+    for _ in range(12):
+        op.pump(1.5)
+        t = info(op, 207, fy, zt)
+        m = re.search(r"minecraft:lava (\d+)", t)
+        if m and int(m.group(1)) >= 3000:
+            break
+    m = re.search(r"minecraft:lava (\d+)", t)
+    expect(m and int(m.group(1)) >= 3000 and "minecraft:lava" in info(op, 203, fy, zt), f"a creative tank keeps a pump filling a tank with lava ({t})")
+    zb = zc + 6
+    op.run(f"setblock 203 {fy} {zb} create:blaze_burner", 0.4)
+    near(203, fy, zb - 2)
+    seen = []
+    for _ in range(3):
+        give_held("create:creative_blaze_cake")
+        op.use_on(203, fy, zb, 1)
+        op.pump(0.8)
+        seen.append(next((b for b in ("blaze_burner_seething", "blaze_burner_kindled") if passed(op, f"if block 203 {fy} {zb} create:{b}")), "blaze_burner"))
+    expect(seen == ["blaze_burner_kindled", "blaze_burner_seething", "blaze_burner"], f"a creative blaze cake steps the burner through its heats ({seen})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

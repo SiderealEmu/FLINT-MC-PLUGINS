@@ -38,7 +38,8 @@ pub struct Basin {
 /// A blaze burner's fuel (`BlazeBurnerBlockEntity`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Burner {
-    /// 0 none, 1 normal fuel, 2 special (blaze cake).
+    /// 0 none, 1 normal fuel, 2 special (blaze cake), 3 creative (the creative blaze cake:
+    /// `burn` then holds the heat it keeps, 0 smouldering, 1 kindled, 2 seething).
     pub fuel: u8,
     pub burn: i32,
 }
@@ -53,6 +54,8 @@ pub struct Crusher {
     /// Items it threw out, which fall through without being crushed again.
     pub bypass: HashSet<i32>,
 }
+
+pub const CREATIVE_CAKE: &str = "create:creative_blaze_cake";
 
 // `BlazeBurnerBlockEntity` constants.
 const MAX_HEAT_CAPACITY: i32 = 10000;
@@ -81,6 +84,7 @@ impl Burner {
     /// `BlazeBurnerBlockEntity.getHeatLevel`.
     pub fn heat(&self) -> HeatLevel {
         match self.fuel {
+            3 => [HeatLevel::Smouldering, HeatLevel::Kindled, HeatLevel::Seething][self.burn.clamp(0, 2) as usize],
             2 => HeatLevel::Seething,
             1 if (self.burn as f64) / (MAX_HEAT_CAPACITY as f64) < 0.0125 => HeatLevel::Fading,
             1 => HeatLevel::Kindled,
@@ -99,6 +103,20 @@ impl Burner {
 
     /// `tryUpdateFuel` for a player's item: whether it was taken.
     pub fn add_fuel(&mut self, item: &str) -> bool {
+        // `BlazeBurnerBlockEntity.applyCreativeFuel`: the creative cake keeps it burning for
+        // good, each one going on to the next heat.
+        if item == CREATIVE_CAKE {
+            if self.fuel == 3 {
+                self.burn = (self.burn + 1) % 3;
+            } else {
+                self.fuel = 3;
+                self.burn = 1;
+            }
+            return true;
+        }
+        if self.fuel == 3 {
+            return false;
+        }
         let Some((fuel, mut time)) = fuel_of(item) else { return false };
         if fuel < self.fuel {
             return false;
@@ -117,6 +135,9 @@ impl Burner {
 
     /// One tick of burning (`BlazeBurnerBlockEntity.tick`).
     fn tick(&mut self) {
+        if self.fuel == 3 {
+            return;
+        }
         if self.burn > 0 {
             self.burn -= 1;
         }
@@ -290,6 +311,7 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("pulley") => crate::pulley::load(c, k, data),
             Some("glue") => crate::contraption::load_glue(c, k, data),
             Some("controls") => crate::contraption::load_controls_filter(k, data),
+            Some(kind @ ("ccrate" | "ctank")) => crate::creative::load(c, k, kind, data),
             Some("chassis") => crate::contraption::load_chassis(c, k, data),
             Some("nixie") => crate::nixie::load(c, k, data),
             Some("seat") => crate::seat::load(c, k),
@@ -483,7 +505,7 @@ pub fn use_burner(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
         return false;
     }
     let b = *b;
-    if player.game_mode != GameMode::Creative {
+    if player.game_mode != GameMode::Creative && held != CREATIVE_CAKE {
         if held == "minecraft:lava_bucket" {
             swap_held(player, held, "minecraft:bucket");
         } else {

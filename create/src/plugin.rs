@@ -424,6 +424,7 @@ impl Create {
         crate::seat::block_changed(self, pos, old, new);
         crate::toolbox::block_changed(self, pos, old, new);
         crate::gadgets::block_changed(self, pos, old, new);
+        crate::creative::block_changed(pos, old, new);
         crate::packages::block_changed(self, pos, old, new);
         crate::wheels::block_changed(self, pos, old, new);
         crate::logistics::block_changed(self, pos, old, new);
@@ -540,6 +541,9 @@ impl Create {
 
     /// What goggles show on a basin or blaze burner (`BasinBlockEntity.addToGoggleTooltip`).
     fn describe_other(&self, k: &Key) -> String {
+        if let Some(s) = crate::creative::describe(k) {
+            return s;
+        }
         if let Some(b) = self.basins.get(k) {
             let mut parts: Vec<String> = Vec::new();
             for s in b.inputs.iter().chain(b.outputs.iter()) {
@@ -1268,6 +1272,12 @@ impl Plugin for Create {
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         if crate::gadgets::interact(self, &player, hand, item.as_ref(), block) {
             return Outcome::Cancel;
+        }
+        if let Some(b) = block.filter(|_| hand == Hand::MainHand && !player.sneaking) {
+            let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+            if crate::creative::interact(&player, held, b) {
+                return Outcome::Cancel;
+            }
         }
         // Copper shingles and tiles: axes scrape, honeycomb waxes.
         if hand == Hand::MainHand {
