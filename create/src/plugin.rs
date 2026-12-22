@@ -505,6 +505,7 @@ impl Create {
         crate::elevator::tick(self);
         crate::cart::tick(self);
         crate::display::tick(self);
+        crate::interfaces::tick(self);
         crate::train::tick(self);
         if self.tick % crate::trainmap::EVERY == 7 {
             crate::trainmap::update(self);

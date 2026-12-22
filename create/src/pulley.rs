@@ -263,6 +263,10 @@ pub fn tick(c: &mut Create) {
             }
             continue;
         }
+        let ids: Vec<i32> = std::iter::once(r.magnet).chain(r.load).collect();
+        if crate::interfaces::pause(&ids, Dir::Down, v as f64) {
+            continue;
+        }
         if v != r.v {
             contraption::drive(r.magnet, Dir::Down, v as f64);
             if let Some(id) = r.load {

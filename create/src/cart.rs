@@ -233,6 +233,11 @@ fn wrap(a: f64) -> f64 {
     a
 }
 
+thread_local! {
+    /// Carts held by a storage interface, and how they were going.
+    static HELD: std::cell::RefCell<std::collections::HashMap<i32, Vec3>> = Default::default();
+}
+
 pub fn tick(c: &mut Create) {
     crate::coupling::tick();
     // Assemblers meet carts.
@@ -320,6 +325,16 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         let v = server::velocity(cart).unwrap_or(Vec3::new(0.0, 0.0, 0.0));
+        // A storage interface aboard that meets a standing one holds the cart while they
+        // trade (`MinecartContraptionItem`'s stall), and it rolls on as it was going after.
+        if crate::interfaces::stalled(m.id) {
+            HELD.with(|h| {
+                h.borrow_mut().entry(cart).or_insert(v);
+            });
+            server::set_velocity(cart, Vec3::new(0.0, v.y, 0.0));
+        } else if let Some(was) = HELD.with(|h| h.borrow_mut().remove(&cart)) {
+            server::set_velocity(cart, was);
+        }
         let mut heading = m.heading;
         if m.mode != 2 && (v.x * v.x + v.z * v.z) > 1e-4 {
             heading = follow(m.heading, v.x, v.z);

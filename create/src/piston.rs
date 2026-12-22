@@ -370,6 +370,11 @@ pub fn tick(c: &mut Create) {
                     }
                     continue;
                 }
+                // A storage interface on it holds it while it trades.
+                let ids: Vec<i32> = std::iter::once(r.arm).chain(r.load).collect();
+                if crate::interfaces::pause(&ids, p.facing, v as f64) {
+                    continue;
+                }
                 if v != r.v {
                     contraption::drive(r.arm, p.facing, v as f64);
                     if let Some(id) = r.load {

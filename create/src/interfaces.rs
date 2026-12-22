@@ -8,6 +8,11 @@
 //! stops, so the interface on it meets the stationary one as a block. The storage reached
 //! is every container, vault or tank joined to the far interface, block to block, up to 64.
 //! A redstone signal on either interface keeps them from engaging, as in Create.
+//!
+//! A piston, pulley, gantry or cart whose interface passes a standing one stops there while
+//! they trade (`PortableStorageInterfaceMovement`'s stall): a little over half a second at
+//! first, and three more seconds after each thing that goes across (`psiTimeout`), then it
+//! goes on. A train stops at stations by itself, so it is never held.
 
 use std::collections::{HashSet, VecDeque};
 
@@ -207,11 +212,89 @@ fn moving_extract(stores: &[StructurePos], max: u32, accept: &dyn Fn(&str) -> bo
     None
 }
 
+/// `PortableStorageInterfaceBlockEntity.ANIMATION`, and the timer a new link starts with
+/// and the one each transfer sets (`psiTimeout`, 60 ticks, and the animation).
+const ANIMATION: i32 = 4;
+const STARTED: i32 = 6 + ANIMATION * 2;
+const TIMEOUT: i32 = 60 + ANIMATION;
+
+thread_local! {
+    /// Moving structures held by a standing interface: structure id -> ticks left.
+    static STALLS: std::cell::RefCell<std::collections::HashMap<i32, i32>> = Default::default();
+    /// Structures stopped for an interface, to start again when it lets go.
+    static HELD: std::cell::RefCell<HashSet<i32>> = Default::default();
+}
+
+fn transferred(uuid: &str) {
+    STALLS.with(|s| {
+        for (id, t) in s.borrow_mut().iter_mut() {
+            if *t > ANIMATION && crate::contraption::uuid(*id) == uuid {
+                *t = TIMEOUT;
+            }
+        }
+    });
+}
+
+/// Whether an interface holds this structure where it is.
+pub fn stalled(id: i32) -> bool {
+    STALLS.with(|s| s.borrow().get(&id).is_some_and(|t| *t > ANIMATION))
+}
+
+/// For a mover each tick: true while an interface holds any of its structures (they are
+/// stopped, and driven on at `v` blocks a tick along `d` once it lets go).
+pub fn pause(ids: &[i32], d: Dir, v: f64) -> bool {
+    let Some(&first) = ids.first() else { return false };
+    let stall = ids.iter().any(|id| stalled(*id));
+    let was = HELD.with(|h| h.borrow().contains(&first));
+    if stall && !was {
+        for &id in ids {
+            let _ = server::drive_structure(id, StructureMotion::STILL);
+        }
+        HELD.with(|h| h.borrow_mut().insert(first));
+    } else if !stall && was {
+        for &id in ids {
+            crate::contraption::drive(id, d, v);
+        }
+        HELD.with(|h| h.borrow_mut().remove(&first));
+    }
+    stall
+}
+
+/// Each tick: standing interfaces take hold of the moving ones that come before them.
+pub fn tick(c: &Create) {
+    if c.interfaces.is_empty() || server::structures().is_empty() {
+        STALLS.with(|s| s.borrow_mut().clear());
+        return;
+    }
+    let trains: HashSet<i32> = c.trains.iter().flat_map(|(id, t)| std::iter::once(*id).chain(t.cars.iter().map(|car| car.id))).collect();
+    let mut seen = HashSet::new();
+    for (k, fluid) in &c.interfaces {
+        if !world::loaded(k) || partner(c, k).is_some() {
+            continue;
+        }
+        if let Some(id) = moving_partner(k, if *fluid { FLUIDS } else { ITEMS }).filter(|id| !trains.contains(id)) {
+            seen.insert(id);
+        }
+    }
+    STALLS.with(|s| {
+        let mut s = s.borrow_mut();
+        s.retain(|id, _| seen.contains(id));
+        for id in seen {
+            let t = s.entry(id).or_insert(STARTED);
+            *t = (*t - 1).max(0);
+        }
+    });
+}
+
 pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
     if partner(c, k).is_none() {
         if let Some((uuid, stores)) = moving_storage(c, k) {
             let left = crate::cargo::insert(&uuid, id, count, simulate);
-            return moving_insert(&stores, id, left, simulate);
+            let left = moving_insert(&stores, id, left, simulate);
+            if !simulate && left < count {
+                transferred(&uuid);
+            }
+            return left;
         }
     }
     let mut left = count;
@@ -227,7 +310,11 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
 pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
     if partner(c, k).is_none() {
         if let Some((uuid, stores)) = moving_storage(c, k) {
-            return crate::cargo::extract(&uuid, max, accept, simulate).or_else(|| moving_extract(&stores, max, accept, simulate));
+            let got = crate::cargo::extract(&uuid, max, accept, simulate).or_else(|| moving_extract(&stores, max, accept, simulate));
+            if !simulate && got.is_some() {
+                transferred(&uuid);
+            }
+            return got;
         }
     }
     for s in storage(c, k, false) {
@@ -240,7 +327,11 @@ pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool,
 
 pub fn fill(c: &mut Create, k: &Key, fluid: &str, amount: u32, simulate: bool) -> u32 {
     if let Some(uuid) = moving_tanks(c, k) {
-        return crate::cargo::fill(&uuid, fluid, amount, simulate);
+        let put = crate::cargo::fill(&uuid, fluid, amount, simulate);
+        if !simulate && put > 0 {
+            transferred(&uuid);
+        }
+        return put;
     }
     let mut put = 0;
     for s in storage(c, k, true) {
@@ -254,7 +345,11 @@ pub fn fill(c: &mut Create, k: &Key, fluid: &str, amount: u32, simulate: bool) -
 
 pub fn drain(c: &mut Create, k: &Key, fluid: Option<&str>, max: u32, simulate: bool) -> Option<crate::fluids::Amount> {
     if let Some(uuid) = moving_tanks(c, k) {
-        return crate::cargo::drain(&uuid, fluid, max, simulate);
+        let got = crate::cargo::drain(&uuid, fluid, max, simulate);
+        if !simulate && got.is_some() {
+            transferred(&uuid);
+        }
+        return got;
     }
     for s in storage(c, k, true) {
         if let Some(got) = crate::fluids::drain(c, &s, fluid, max, simulate) {
