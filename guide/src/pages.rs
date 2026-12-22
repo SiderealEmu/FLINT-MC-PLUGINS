@@ -1,0 +1,101 @@
+//! What the menu tells about a plugin. The owner's own page counts first, then what the plugin
+//! says itself (topic `guide:page`), then the page that comes with this plugin. A plugin with
+//! none of them still has its description and its commands.
+
+use serde::Deserialize;
+use std::collections::BTreeMap;
+
+/// Text the player asks for before it is shown.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Spoiler {
+    pub title: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Page {
+    pub name: String,
+    /// One short line, for the list.
+    pub summary: String,
+    pub about: String,
+    /// What it adds, one line each.
+    pub adds: Vec<String>,
+    /// How to begin with it.
+    pub start: String,
+    /// What the owner should know before switching it off.
+    pub owner: String,
+    pub spoilers: Vec<Spoiler>,
+}
+
+pub fn read(text: &str) -> Result<Page, String> {
+    toml::from_str(text).map_err(|e| e.message().to_string())
+}
+
+macro_rules! bundled {
+    ($($id:literal),* $(,)?) => {
+        /// The pages of the official plugins.
+        pub const BUNDLED: &[(&str, &str)] = &[$(($id, include_str!(concat!("../data/pages/", $id, ".toml")))),*];
+    };
+}
+bundled!["biometitles", "compendium", "create", "emberdeep", "essentials", "guide", "landmarks", "maps", "pangaea", "skills", "skywright", "uniquemobs", "waystones", "whatsit", "wildlands"];
+
+/// All pages, by the plugin's id.
+#[derive(Default)]
+pub struct Pages {
+    bundled: BTreeMap<String, Page>,
+    told: BTreeMap<String, Page>,
+    owners: BTreeMap<String, Page>,
+}
+
+impl Pages {
+    pub fn new() -> Pages {
+        let bundled = BUNDLED.iter().filter_map(|(id, text)| Some((id.to_string(), read(text).ok()?))).collect();
+        Pages { bundled, ..Pages::default() }
+    }
+
+    pub fn tell(&mut self, id: &str, page: Page) {
+        self.told.insert(id.to_string(), page);
+    }
+
+    pub fn set_owners(&mut self, id: &str, page: Page) {
+        self.owners.insert(id.to_string(), page);
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Page> {
+        [&self.owners, &self.told, &self.bundled].into_iter().find_map(|p| p.get(id))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_bundled_page_reads_and_fits() {
+        for (id, text) in BUNDLED {
+            let p = read(text).unwrap_or_else(|e| panic!("{id}: {e}"));
+            assert!(!p.name.is_empty() && !p.about.is_empty() && !p.start.is_empty(), "{id}");
+            // It stands on one line of a button.
+            assert!((1..=60).contains(&p.summary.chars().count()), "{id}: {}", p.summary);
+            for s in &p.spoilers {
+                assert!(!s.title.is_empty() && s.title.chars().count() <= 60, "{id}: {}", s.title);
+                assert!((1..3500).contains(&s.text.chars().count()), "{id}: {}", s.title);
+            }
+        }
+    }
+
+    #[test]
+    fn the_owners_page_counts_first() {
+        let mut p = Pages::new();
+        let named = |name: &str| Page { name: name.into(), ..Page::default() };
+        assert_eq!(p.get("maps").unwrap().name, "Maps");
+        p.tell("maps", named("told"));
+        assert_eq!(p.get("maps").unwrap().name, "told");
+        p.set_owners("maps", named("owner's"));
+        assert_eq!(p.get("maps").unwrap().name, "owner's");
+        assert!(p.get("nobody").is_none());
+        assert!(read("nmae = \"x\"").is_err(), "a slip is told, not swallowed");
+    }
+}

@@ -1,0 +1,19 @@
+name = "Essentials"
+summary = "Homes, teleports, money, kits and everyday commands"
+about = """
+The everyday commands of the server: save a home, ask to teleport to a friend, send mail, pay each other and pick up kits. Staff use it to look after the server.
+"""
+adds = [
+  "Homes, warps and going back to where you were",
+  "Teleport requests between players",
+  "Money, selling, and signs that buy and sell",
+  "Private messages and mail",
+  "Kits",
+  "Moderation and world tools for staff",
+]
+start = """
+Stand somewhere you like and type /sethome. From then on /home brings you back.
+/tpa <player> asks a player whether you may come over.
+The command list below shows the ones you may use.
+"""
+owner = "Without it, bans made with its commands do not hold, and homes and money cannot be used. Its data is kept for when it comes back."

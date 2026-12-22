@@ -1,0 +1,14 @@
+name = "Whatsit"
+summary = "Says what you are looking at"
+about = """
+Look at a block or a mob and a line at the top of the screen says what it is, and which plugin it is from.
+"""
+adds = [
+  "Whether the tool in your hand will do",
+  "How far a crop has grown, or a furnace has smelted",
+  "Redstone power, honey, cauldrons, note blocks and what a spawner spawns",
+  "The health of a mob",
+]
+start = """
+It is on already. /whatsit opens your own settings: on or off, at the top of the screen or above the hotbar, and what it says.
+"""

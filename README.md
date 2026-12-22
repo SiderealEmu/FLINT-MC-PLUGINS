@@ -15,6 +15,7 @@ to install on their side.
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
+| [`guide`](guide) | A menu of the server's plugins: what each adds, spoilers if you ask for them, and switches for the owner |
 | [`landmarks`](landmarks) | 66 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
@@ -38,7 +39,7 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.51 (the version of `flint-plugin` in `Cargo.lock`).
+built for 0.55 (the version of `flint-plugin` in `Cargo.lock`).
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save.
@@ -77,6 +78,6 @@ with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot
 Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/emberdeep_bot.py` for Emberdeep, `tools/biometitles_bot.py` for Biome Titles,
-`tools/whatsit_bot.py` for Whatsit, and
+`tools/whatsit_bot.py` for Whatsit, `tools/guide_bot.py` for Guide, and
 `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.
