@@ -2354,6 +2354,41 @@ def main():
     op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
     expect("written" in w and "a train is here" in there, f"a schedule item sends the train to Kappa ({w}, {there})")
 
+    # 98. A schedule stop that waits for a redstone signal: the train stays at Lambda until
+    # the station is powered, then goes on to Mu.
+    zt = 1120
+    near(224, fy, zt - 4)
+    op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 2} air")
+    op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zt} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zt} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} name Lambda", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} name Mu", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6)
+    op.run(f"create station 222 {fy} {zt + 1} schedule 0 Lambda [redstone], Mu", 0.3)
+    op.pump(4.0)
+    held = "a train is here" in info(op, 222, fy, zt + 1)
+    op.run(f"setblock 222 {fy} {zt + 2} redstone_block", 0.3)
+    near(236, fy, zt - 4)
+    there = ""
+    for _ in range(15):
+        op.pump(1.0)
+        there = info(op, 238, fy, zt + 1)
+        if "a train is here" in there:
+            break
+    op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
+    expect(held and "a train is here" in there, f"the train waits at Lambda for a signal, then goes to Mu ({held}, {there})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

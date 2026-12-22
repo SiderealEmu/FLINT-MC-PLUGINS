@@ -739,8 +739,9 @@ pub fn tick(c: &mut Create) {
                     }
                 }
             }
-        } else if !t.schedule.is_empty() && now >= t.until {
-            let name = t.schedule[t.stop % t.schedule.len()].clone();
+        } else if !t.schedule.is_empty() && now >= t.until && ready(c, &t, id) {
+            let entry = Stop::parse(&t.schedule[t.stop % t.schedule.len()]);
+            let name = entry.station.clone();
             match station_named(c, t.dim, &name) {
                 Some((_, to)) if plan(&mut t, to) => {
                     let at = place_of(&t, to).unwrap_or(t.a);
@@ -771,7 +772,7 @@ pub fn tick(c: &mut Create) {
                             crate::chainconv::train_stop(c, id, sk);
                         }
                         t.stop += 1;
-                        t.until = now + t.wait as u64 * 20;
+                        t.until = now + entry.delay.unwrap_or(t.wait) as u64 * 20;
                     } else if left.abs() <= brake {
                         want = Some(left.signum() * (2.0 * ACCEL * 0.8 * left.abs()).sqrt().min(top));
                     } else {
@@ -804,6 +805,81 @@ pub fn tick(c: &mut Create) {
         }
         c.trains.insert(id, t);
     }
+}
+
+/// One entry of a schedule (`ScheduleEntry`): the station to travel to, and what the train
+/// waits for there before it goes on (`ScheduleWaitCondition`s), written after the name in
+/// brackets: `Beta [10s redstone time 6000 riders 1]`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stop {
+    pub station: String,
+    /// `ScheduledDelay`: seconds to wait (the schedule's wait when not given).
+    pub delay: Option<u32>,
+    /// `RedstoneLinkCondition`, here a redstone signal at the station.
+    pub redstone: bool,
+    /// `TimeOfDayCondition`: the time of day (ticks, 0 to 23999) to leave at.
+    pub time: Option<u32>,
+    /// `PlayerPassengerCondition`: players aboard before it leaves.
+    pub riders: Option<u32>,
+}
+
+impl Stop {
+    pub fn parse(s: &str) -> Stop {
+        let (name, conds) = match s.split_once('[') {
+            Some((n, c)) => (n, c.trim_end_matches(']')),
+            None => (s, ""),
+        };
+        let mut st = Stop { station: name.trim().to_string(), ..Default::default() };
+        let words: Vec<&str> = conds.split_whitespace().collect();
+        let mut i = 0;
+        while i < words.len() {
+            let w = words[i].to_ascii_lowercase();
+            let next = words.get(i + 1).and_then(|n| n.parse::<u32>().ok());
+            match w.as_str() {
+                "redstone" => st.redstone = true,
+                "time" if next.is_some() => {
+                    st.time = next.map(|t| t % 24000);
+                    i += 1;
+                }
+                "riders" if next.is_some() => {
+                    st.riders = next;
+                    i += 1;
+                }
+                _ => {
+                    if let Some(n) = w.strip_suffix('s').and_then(|n| n.parse().ok()) {
+                        st.delay = Some(n);
+                    }
+                }
+            }
+            i += 1;
+        }
+        st
+    }
+}
+
+/// Whether the conditions of the stop the train waits at are met.
+fn ready(c: &Create, t: &Train, id: i32) -> bool {
+    if t.stop == 0 || t.until == 0 {
+        return true;
+    }
+    let st = Stop::parse(&t.schedule[(t.stop - 1) % t.schedule.len()]);
+    if st.redstone && !station_named(c, t.dim, &st.station).is_some_and(|(k, _)| world::powered(&k)) {
+        return false;
+    }
+    if let Some(at) = st.time {
+        // Leaves within a quarter of a minute's worth of game time after the hour.
+        let now = server::time_of_day() % 24000;
+        if (now + 24000 - at) % 24000 > 300 {
+            return false;
+        }
+    }
+    if let Some(n) = st.riders {
+        let aboard = server::passengers(id).into_iter().filter(|p| server::get_player(*p).is_some()).count() as u32;
+        if aboard < n {
+            return false;
+        }
+    }
+    true
 }
 
 /// `/create station <x> <y> <z> <what>`: `name <name>`, `assemble`, `apart`, `drive`,
@@ -864,6 +940,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn schedule_stops() {
+        assert_eq!(Stop::parse(" Beta "), Stop { station: "Beta".into(), ..Default::default() });
+        let s = Stop::parse("North End [10s redstone time 6000 riders 2]");
+        assert_eq!(s.station, "North End");
+        assert_eq!((s.delay, s.redstone, s.time, s.riders), (Some(10), true, Some(6000), Some(2)));
+    }
+
+    #[test]
     fn headings() {
         assert_eq!(heading_of(1.0, 0.0), 0.0);
         assert_eq!(heading_of(0.0, -1.0), 90.0);
@@ -902,7 +986,7 @@ pub fn schedule_stack(wait: u32, stops: &[String]) -> ItemStack {
 pub fn schedule_form(player: &Player, held: &ItemStack) -> Option<u32> {
     let (wait, stops) = written(held).unwrap_or((5, Vec::new()));
     let f = Form::input("Train Schedule")
-        .text("Stations to go round, by name", "Station 1, Station 2", &stops.join(", "))
+        .text("Stations to go round, by name; what to wait for in brackets: [10s redstone time 6000 riders 1]", "Station 1, Station 2 [redstone]", &stops.join(", "))
         .slider("Wait at each station (seconds)", 0.0, 60.0, 1.0, wait as f32)
         .submit("Write");
     player.show_form(&f).ok()
