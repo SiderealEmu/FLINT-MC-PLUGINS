@@ -4,6 +4,7 @@
 //! `cargo test`; the rest talks to the server.
 
 pub mod blocks;
+pub mod deck;
 pub mod flight;
 pub mod hull;
 mod orders;

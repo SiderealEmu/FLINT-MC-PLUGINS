@@ -50,6 +50,11 @@ or a mainspring to turn them. Use the helm to cast off; it tells you what the wh
 - An airship with wheels can taxi. Jump lifts her off.
 - Telegraphs, harbour bells and lookouts work for carts too.
 
+You can walk about on deck while she flies: let go of the helm or a bench, or just stand there
+when she casts off. Full blocks, slabs, stairs, fences and chests carry you and stop you. When
+she turns, you turn round with her but keep looking the same way. Step over the edge and you
+fall.
+
 Ships in the air survive a restart, and so do their crews' seats. If the server crashes
 right after a ship cast off or docked, before the world was saved, she is put back where she
 was, or back in the air if the world no longer holds her.
@@ -98,7 +103,8 @@ Redstone sets the telegraph of a docked ship: 1 to 3 slow, 4 to 7 half, 8 to 11 
 
 ## Limits for now
 
-- A ship in the air is not solid. Crew need a seat, and nobody can walk on a moving deck.
+- While she climbs nobody on deck can jump, and they float a hand's breadth over it.
+- On Bedrock, walking on a ship in the air is untested. Take a seat there.
 - Bedrock cannot turn single blocks, so there a turning ship's blocks move to their right
   places but each stays square to the world.
 - An airscrew's blades need open air in front of them: they go through whatever is there.
