@@ -123,6 +123,18 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   angle, turn for a distance, wait some ticks, wait for a redstone pulse, end), each at
   forwards, back or double speed.
 - **Turntable:** turned from below, it turns players, mobs and items standing on it.
+- **Redstone link:** use an item on it for the first half of its frequency, or sneak for
+  the second (the same item again clears it); sneak with an empty hand to switch between
+  transmitter and receiver. Receivers give the strongest signal sent on their frequency
+  within 256 blocks.
+- **Analog lever:** use it to raise its strength by one, sneak to lower it; the new
+  strength reaches its neighbours after 15 ticks.
+- **Threshold switch:** watches the inventory or tank behind it and turns on at or above
+  one amount, off at or below another (128 and 64 items at first); use it with an empty
+  hand for its settings (amounts, items or stacks, inverted), or with an item to count
+  only that item.
+- **Smart observer:** gives a short pulse while what is behind it holds, carries (a belt)
+  or is the item it filters (use an item on it; anything when unset).
 - **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,
   each hold one item. A new crafter points at the crafter it was placed beside (the wrench
   turns where it points); items pass along the pointing to the last crafter, which crafts

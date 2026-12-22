@@ -507,6 +507,17 @@ pub fn drain(c: &mut Create, k: &Key, fluid: Option<&str>, max: u32, simulate: b
     got
 }
 
+/// The fluid a tank, spout, item drain or basin holds, without taking any.
+pub fn peek(c: &Create, k: &Key) -> Option<Amount> {
+    if let Some(ck) = c.tank_of.get(k) {
+        return c.tanks.get(ck)?.fluid.clone();
+    }
+    if let Some(b) = c.basins.get(k) {
+        return b.fluids_out.first().or(b.fluids_in.first()).cloned();
+    }
+    c.spouts.get(k).or(c.drains.get(k))?.fluid.clone()
+}
+
 // ---------------------------------------------------------------- pipes and pumps
 
 fn pump_facing(c: &Create, k: &Key) -> Option<Dir> {

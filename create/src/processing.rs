@@ -283,6 +283,7 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("engine") => crate::steam::load(c, k),
             Some("sequencer") => crate::sequencer::load(c, k, data),
             Some("crafter") => crate::crafter::load(c, k, data),
+            Some("gadget") => crate::redstone::load(c, k, data),
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
                 c.burners.insert(k, Burner { fuel: f.parse().unwrap_or(0), burn: b.parse().unwrap_or(0) });

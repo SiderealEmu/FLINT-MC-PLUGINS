@@ -80,6 +80,8 @@ pub struct Create {
     /// Sequenced gearshifts' programs, and their forms waiting for an answer.
     pub sequencers: HashMap<Key, crate::sequencer::Sequencer>,
     pub crafters: HashMap<Key, crate::crafter::Crafter>,
+    pub gadgets: HashMap<Key, crate::redstone::Thing>,
+    switch_forms: HashMap<u32, Key>,
     seq_forms: HashMap<u32, Key>,
     pub tanks: HashMap<Key, crate::fluids::Tank>,
     pub tank_of: HashMap<Key, Key>,
@@ -319,6 +321,7 @@ impl Create {
         crate::sequencer::tick(self);
         crate::turntable::tick(self);
         crate::crafter::tick(self);
+        crate::redstone::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -354,6 +357,9 @@ impl Create {
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
         }
         if let Some(s) = crate::fluids::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::redstone::describe(self, k) {
             return s;
         }
         if let Some(s) = crate::steam::describe_engine(self, k) {
@@ -687,6 +693,7 @@ impl Plugin for Create {
         state::init()?;
         crate::processing::init()?;
         crate::processing::load(&mut me)?;
+        crate::redstone::restore(&me);
         for (k, part, st) in state::load()? {
             me.parts.insert(k, Entry { part, st });
             me.dirty.insert(k);
@@ -757,6 +764,7 @@ impl Plugin for Create {
         crate::steam::block_changed(self, pos, &old, &new);
         crate::sequencer::block_changed(self, pos, &old, &new);
         crate::crafter::block_changed(self, pos, &old, &new);
+        crate::redstone::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -795,6 +803,10 @@ impl Plugin for Create {
     /// A clutch or gearshift hears its redstone (`neighborChanged` in Create).
     fn on_redstone(&mut self, pos: BlockPos, _block: String, power: u8, _was: u8) -> Outcome {
         let k = state::key(&pos);
+        if self.gadgets.contains_key(&k) {
+            crate::redstone::redstone(self, k, power);
+            return Outcome::Allow;
+        }
         if let Some(e) = self.parts.get_mut(&k) {
             let powered = power > 0;
             if e.part.kind == Kind::ChainGearshift && e.st.signal != power {
@@ -971,6 +983,19 @@ impl Plugin for Create {
             }
             return Outcome::Cancel;
         }
+        if crate::redstone::is_gadget(here_id) && self.gadgets.contains_key(&k) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if held != WRENCH {
+                if crate::redstone::interact(self, &player, k, held).is_some() {
+                    if let Some(id) = crate::redstone::form(self, &player, &k) {
+                        self.switch_forms.insert(id, k);
+                    }
+                }
+                return Outcome::Cancel;
+            }
+        }
         if here_id == crate::chute::SMART_CHUTE {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -1078,6 +1103,12 @@ impl Plugin for Create {
                 if n.len() == 2 {
                     crate::ejector::set_target(self, k, n[0].round() as i32, n[1].round() as i32);
                 }
+            }
+            return Outcome::Allow;
+        }
+        if let Some(k) = self.switch_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::redstone::set_form(self, k, values);
             }
             return Outcome::Allow;
         }

@@ -123,6 +123,14 @@ trains) run through deployers, presses, spouts and saws on depots and belts, kee
 step on the item (custom data, with Create's tooltip as lore) and rolling the weighted
 result pool at the end.
 
+Redstone: the redstone link (two-item frequencies, transmitter and receiver, 256 blocks),
+the analog lever (with Create's 15-tick delay), the threshold switch (items or stacks, fluids in
+buckets, filter, inverted) and the smart observer (blocks, belt items, inventories, tanks; a
+6-tick pulse). Plugin blocks give off redstone the same way to every side, so the receiver
+also powers the side it faces. Still to do here: nixie tubes and display links/boards (text
+on blocks), the brass diodes and rose quartz lamp (they need output to one side), the
+redstone contact (contraptions), the linked controller.
+
 Still to do: the steam whistle, the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
 face was clicked; encased cogwheels keep a shaft out of each end), the decoration blocks (palettes,
 windows, copper), Create's advancements, the ponder scenes as books.

@@ -343,6 +343,17 @@ pub fn content() -> Content {
         )
         .block(CustomBlock::new("spout", "Spout", tex!("spout_side")).top(tex!("spout_top")).bottom(tex!("spout_bottom")).material(BlockMaterial::Metal).hardness(1.5))
         .block(CustomBlock::new("item_drain", "Item Drain", tex!("item_drain_side")).top(tex!("item_drain_top")).bottom(tex!("copper_casing")).material(BlockMaterial::Metal).hardness(1.5));
+
+    // Redstone: links, the analog lever, the threshold switch and the smart observer, each
+    // facing away from the block it is on.
+    for (id, name, front, side, material) in [
+        ("redstone_link", "Redstone Link", tex!("redstone_link_front"), tex!("redstone_link_side"), BlockMaterial::Metal),
+        ("analog_lever", "Analog Lever", tex!("analog_lever_front"), tex!("andesite_casing"), WOODEN),
+        ("stockpile_switch", "Threshold Switch", tex!("threshold_switch_front"), tex!("brass_casing"), BlockMaterial::Metal),
+        ("content_observer", "Smart Observer", tex!("smart_observer_front"), tex!("brass_casing"), BlockMaterial::Metal),
+    ] {
+        c = c.block(CustomBlock::new(id, name, side).front(front).material(material).hardness(1.0).turns(BlockTurn::Facing).emits_redstone());
+    }
     // Foods the spout makes (`AllFoods`): nutrition, and saturation as nutrition x modifier x 2.
     c = c
         .item(CustomItem::new("honeyed_apple", "Honeyed Apple", tex!("honeyed_apple")).food(FoodSpec::new(8, 12.8)))

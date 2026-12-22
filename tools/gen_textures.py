@@ -687,6 +687,38 @@ def main():
         cover.putpixel((i, 12), BRASS_DARK)
         cover.putpixel((12, i), BRASS_DARK)
     save("crafter_slot_cover", cover)
+    # Redstone link: a brass plate with two frequency slots and a redstone dot.
+    lf = new(WOOD)
+    frame(lf, BRASS_DARK, BRASS[1], 2)
+    rect(lf, 3, 4, 7, 8, HOLE)
+    rect(lf, 9, 4, 13, 8, HOLE)
+    disc(lf, 8, 11, 2, RED, (120, 20, 20))
+    save("redstone_link_front", lf)
+    ls = new(WOOD)
+    frame(ls, BRASS_DARK, BRASS[1], 2)
+    rect(ls, 2, 7, 14, 9, RED)
+    save("redstone_link_side", ls)
+    # Analog lever: andesite casing with a lever and a dial.
+    al = casing()
+    disc(al, 8, 8, 5, ANDESITE[3], SHAFT)
+    rect(al, 7, 3, 9, 9, WOOD_DARK)
+    disc(al, 8, 3, 1, RED)
+    save("analog_lever_front", al)
+    # Threshold switch: a gauge with a redstone bar.
+    ts = new(WOOD)
+    frame(ts, BRASS_DARK, BRASS[1], 2)
+    rect(ts, 4, 3, 12, 13, HOLE)
+    for i, y in enumerate(range(11, 3, -2)):
+        rect(ts, 5, y, 11, y + 1, RED if i < 2 else (70, 30, 30))
+    save("threshold_switch_front", ts)
+    # Smart observer: an observer's face in brass, with a filter slot.
+    so = new(WOOD)
+    frame(so, BRASS_DARK, BRASS[1], 2)
+    rect(so, 3, 4, 13, 9, HOLE)
+    disc(so, 5, 6, 1, RED)
+    disc(so, 10, 6, 1, RED)
+    rect(so, 6, 11, 10, 14, ANDESITE[0])
+    save("smart_observer_front", so)
     # Brass encased shaft and cogwheels: the shaft's hub in brass casing; encased cogwheels
     # show their teeth through a slot round the sides.
     def brass():
