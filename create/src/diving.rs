@@ -23,6 +23,9 @@ const DATA: &str = "create_air";
 pub const MAX_AIR: u32 = 900;
 
 const HEAD: usize = 39;
+const FEET: usize = 36;
+pub const COPPER_BOOTS: &str = "create:copper_diving_boots";
+pub const NETHERITE_BOOTS: &str = "create:netherite_diving_boots";
 const CHEST: usize = 38;
 
 pub fn is_tank(id: &str) -> bool {
@@ -139,6 +142,35 @@ pub fn tick(c: &mut Create) {
     }
     if c.tick % 20 == 0 {
         breathe();
+        c.heavy = server::online_players()
+            .into_iter()
+            .filter(|p| !matches!(p.game_mode, GameMode::Spectator))
+            .filter(|p| server::inventory(p.id).get(FEET).and_then(|s| s.as_ref()).is_some_and(|s| matches!(s.id.as_str(), COPPER_BOOTS | NETHERITE_BOOTS)))
+            .map(|p| p.id)
+            .collect();
+    }
+    heavy_boots(c);
+}
+
+/// `DivingBootsItem.accelerateDescentUnderwater`: in water, boots pull their wearer down
+/// (0.05 a tick more), and a jump from the bottom pushes off at 0.5.
+fn heavy_boots(c: &Create) {
+    for &id in &c.heavy {
+        let Some(e) = server::get_entity(id) else { continue };
+        let l = e.location;
+        let at = BlockPos::in_dimension(l.dimension, l.x.floor() as i32, (l.y + 0.2).floor() as i32, l.z.floor() as i32);
+        if !crate::world::fluid(&server::get_block(at)).is_some_and(|f| !f.lava) {
+            continue;
+        }
+        if server::get_flight(id).is_some_and(|f| f.flying) {
+            continue;
+        }
+        let ground = server::on_ground(id);
+        let jump = server::held_keys(id).is_some_and(|k| k.jump);
+        let dy = if jump && ground { 0.5 } else if ground { 0.0 } else { -0.05 };
+        if dy != 0.0 {
+            server::add_velocity(id, Vec3::new(0.0, dy, 0.0));
+        }
     }
 }
 

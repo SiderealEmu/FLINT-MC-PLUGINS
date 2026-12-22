@@ -57,7 +57,13 @@ pub struct Create {
     pub chain_first: HashMap<i32, Key>,
     pub interfaces: HashMap<Key, bool>,
     pub cargo: HashMap<i32, Vec<u32>>,
+    pub heavy: Vec<i32>,
+    pub diodes: HashMap<Key, crate::diodes::Diode>,
+    pub diodes_check: Vec<Key>,
+    pub lamps: HashMap<Key, bool>,
+    pub lamp_input: std::collections::HashSet<Key>,
     pub ticker_menus: HashMap<u32, (Key, Vec<ItemStack>)>,
+    pub ticker_amounts: HashMap<u32, u32>,
     pub toolbox_menus: HashMap<u32, Key>,
     pub clipboard_forms: HashMap<u32, ()>,
     pub reach: HashMap<i32, u8>,
@@ -404,6 +410,7 @@ impl Create {
         crate::logistics::block_changed(self, pos, old, new);
         crate::chainconv::block_changed(self, pos, old, new);
         crate::interfaces::block_changed(self, pos, old, new);
+        crate::diodes::block_changed(self, pos, old, new);
         crate::schematic::block_changed(self, pos, old, new);
         crate::elevator::block_changed(self, pos, old, new);
         crate::cart::block_changed(self, pos, old, new);
@@ -454,6 +461,7 @@ impl Create {
         crate::packages::tick(self);
         crate::logistics::tick(self);
         crate::chainconv::tick(self);
+        crate::diodes::tick(self);
         self.solve_dirty();
         machines::tick(self);
         crate::fluids::tick(self);
@@ -519,6 +527,9 @@ impl Create {
             return s;
         }
         if let Some(s) = crate::interfaces::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::diodes::describe(self, k) {
             return s;
         }
         if self.frogports.contains_key(k) {
@@ -1018,6 +1029,8 @@ impl Plugin for Create {
     fn on_menu_close(&mut self, _player: Player, menu: u32) -> Outcome {
         self.filter_menus.remove(&menu);
         self.attr_menus.remove(&menu);
+        self.ticker_menus.remove(&menu);
+        self.ticker_amounts.remove(&menu);
         self.toolbox_menus.remove(&menu);
         Outcome::Allow
     }
@@ -1122,6 +1135,34 @@ impl Plugin for Create {
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         if crate::gadgets::interact(self, &player, hand, item.as_ref(), block) {
             return Outcome::Cancel;
+        }
+        // Contraption controls switch the actors of the structure they go on.
+        if hand == Hand::MainHand {
+            if let Some(b) = block {
+                let here = server::get_block(b);
+                let id = world::id(&here);
+                if id == crate::contraption::CONTROLS || id == crate::contraption::CONTROLS_OFF {
+                    if self.first_use(player.id) {
+                        let to = if id == crate::contraption::CONTROLS { crate::contraption::CONTROLS_OFF } else { crate::contraption::CONTROLS };
+                        let f = world::prop(&here, "facing").unwrap_or("north");
+                        let _ = server::set_block(b, &format!("{to}[facing={f}]"));
+                        player.send_action_bar(if to == crate::contraption::CONTROLS { "§6Contraption Controls§7: actors §aon" } else { "§6Contraption Controls§7: actors §coff" });
+                    }
+                    return Outcome::Cancel;
+                }
+            }
+        }
+        // Diodes and latches are set by hand; lamps light by hand.
+        if hand == Hand::MainHand {
+            if let Some(b) = block {
+                let k = state::key(&b);
+                if (self.diodes.contains_key(&k) || self.lamps.contains_key(&k)) && item.as_ref().is_none_or(|i| i.id == "create:wrench" || !i.id.contains(':') || server::get_block_info(&i.id).is_none()) {
+                    if self.first_use(player.id) {
+                        crate::diodes::interact(self, &player, k);
+                    }
+                    return Outcome::Cancel;
+                }
+            }
         }
         // Chains join chain conveyors; packages go into frogports by hand.
         if hand == Hand::MainHand {
@@ -1737,6 +1778,17 @@ impl Plugin for Create {
                     crate::packages::set_address(self, k, &addr) || crate::logistics::set_address(self, &k, &addr) || crate::chainconv::set_address(self, &k, &addr)
                 };
                 server::reply(if ok { "Address set." } else { "§cNo packager, stock ticker or requester there." });
+                return Outcome::Allow;
+            }
+            Some("delay") if args.len() == 5 => {
+                // `/create delay <x> <y> <z> <ticks>`: a brass diode's delay.
+                let n: Vec<i32> = args[1..5].iter().filter_map(|a| a.parse().ok()).collect();
+                if !p.has_permission(GIVE_PERMISSION) || n.len() != 4 {
+                    return Outcome::Allow;
+                }
+                let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                let ok = crate::diodes::set_delay(self, &k, n[3].max(0) as u32);
+                server::reply(if ok { "Delay set." } else { "§cNo diode there." });
                 return Outcome::Allow;
             }
             Some("chain") if args.len() == 7 => {

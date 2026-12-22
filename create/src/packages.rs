@@ -24,6 +24,9 @@ use crate::world;
 
 pub const PACKAGE: &str = "create:cardboard_package";
 pub const PACKAGER: &str = "create:packager";
+/// The repackager (`RepackagerBlockEntity`): passes single packages on readdressed, and
+/// puts the pieces of a split order back together once they have all arrived.
+pub const REPACKAGER: &str = "create:repackager";
 pub const PACKAGE_FILTER: &str = "create:package_filter";
 const MARK: &str = "create:cardboard_package@";
 const KEY: &str = "create_package";
@@ -44,7 +47,27 @@ thread_local! {
 }
 
 pub fn init() -> Result<(), String> {
-    db::batch("CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY, address TEXT NOT NULL, items TEXT NOT NULL)")
+    db::batch(
+        "CREATE TABLE IF NOT EXISTS packages (id INTEGER PRIMARY KEY, address TEXT NOT NULL, items TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS fragments (id INTEGER PRIMARY KEY, ord INTEGER NOT NULL, idx INTEGER NOT NULL, last INTEGER NOT NULL)",
+    )
+}
+
+/// Marks packages as the pieces of one order (`PackageItem.setOrder`): the order's number.
+pub fn fragment(pieces: &[u32]) -> u32 {
+    let ord = db::query_value("SELECT COALESCE(MAX(ord), 0) + 1 FROM fragments", &[]).ok().flatten().and_then(|v| v.as_i64()).unwrap_or(1);
+    for (i, n) in pieces.iter().enumerate() {
+        let last = (i + 1 == pieces.len()) as i64;
+        let _ = db::execute("INSERT OR REPLACE INTO fragments (id, ord, idx, last) VALUES (?, ?, ?, ?)", &[(*n as i64).into(), ord.into(), (i as i64).into(), last.into()]);
+    }
+    ord as u32
+}
+
+/// Which order a package is a piece of, which piece, and whether it is the last.
+pub fn fragment_of(n: u32) -> Option<(u32, u32, bool)> {
+    let rows = db::query("SELECT ord, idx, last FROM fragments WHERE id = ?", &[(n as i64).into()]).ok()?;
+    let r = rows.rows.first()?;
+    Some((r.first()?.as_i64()? as u32, r.get(1)?.as_i64()? as u32, r.get(2)?.as_i64()? == 1))
 }
 
 fn esc(s: &str) -> String {
@@ -113,6 +136,7 @@ pub fn make(address: &str, items: Vec<ItemStack>) -> u32 {
 pub fn forget(n: u32) {
     CACHE.with(|c| c.borrow_mut().remove(&n));
     let _ = db::execute("DELETE FROM packages WHERE id = ?", &[(n as i64).into()]);
+    let _ = db::execute("DELETE FROM fragments WHERE id = ?", &[(n as i64).into()]);
 }
 
 /// A package as an item in the world, with its address and contents in its lore.
@@ -274,7 +298,7 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
 
 pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     let k = state::key(&pos);
-    let (was, is) = (world::id(old) == PACKAGER, world::id(new) == PACKAGER);
+    let (was, is) = (matches!(world::id(old), PACKAGER | REPACKAGER), matches!(world::id(new), PACKAGER | REPACKAGER));
     if is && !was {
         added(c, k);
     } else if was && !is {
@@ -328,6 +352,9 @@ pub fn sign_text(data: &str) -> String {
 /// `attemptToSend`: up to nine stacks from the container behind become one package (a
 /// package found there alone is sent as it is, readdressed).
 pub fn pack(c: &mut Create, k: Key) -> bool {
+    if world::id(&server::get_block(state::block_pos(&k))) == REPACKAGER {
+        return repack(c, k);
+    }
     let src = behind(&k);
     let pos = state::block_pos(&src);
     let mut items: Vec<ItemStack> = Vec::new();
@@ -377,6 +404,90 @@ pub fn pack(c: &mut Create, k: Key) -> bool {
         p.held = Some(n);
     } else {
         p.queue.push(n);
+    }
+    server::play_sound("minecraft:block.wool.place", state::block_pos(&k).center(), 1.0, 0.8, None);
+    save(c, &k);
+    true
+}
+
+fn hold(c: &mut Create, k: &Key, n: u32) {
+    let p = c.packagers.entry(*k).or_default();
+    if p.held.is_none() {
+        p.held = Some(n);
+    } else {
+        p.queue.push(n);
+    }
+}
+
+fn readdress(n: u32, addr: &str) {
+    if addr.is_empty() {
+        return;
+    }
+    if let Some(mut p) = get(n) {
+        p.address = addr.to_string();
+        let _ = db::execute("UPDATE packages SET address = ? WHERE id = ?", &[addr.into(), (n as i64).into()]);
+        CACHE.with(|cc| cc.borrow_mut().insert(n, p));
+    }
+}
+
+/// `RepackagerBlockEntity.attemptToRepackage`: the first whole package in the container
+/// behind goes on (readdressed by a sign), or an order whose pieces are all there is put
+/// back together into as few packages as hold it.
+fn repack(c: &mut Create, k: Key) -> bool {
+    let pos = state::block_pos(&behind(&k));
+    let Some(slots) = server::container(pos) else { return false };
+    let addr = address(c, &k);
+    let mut orders: HashMap<u32, (Vec<(usize, u32, u32)>, Option<u32>)> = HashMap::new();
+    for (i, s) in slots.iter().enumerate() {
+        let Some(n) = s.as_ref().and_then(number) else { continue };
+        match fragment_of(n) {
+            None => {
+                let _ = server::set_container_slot(pos, i as u32, None);
+                readdress(n, &addr);
+                hold(c, &k, n);
+                save(c, &k);
+                return true;
+            }
+            Some((ord, idx, last)) => {
+                let e = orders.entry(ord).or_default();
+                e.0.push((i, n, idx));
+                if last {
+                    e.1 = Some(idx);
+                }
+            }
+        }
+    }
+    let done = orders.into_iter().find(|(_, (pieces, last))| last.is_some_and(|l| (0..=l).all(|i| pieces.iter().any(|p| p.2 == i))));
+    let Some((_, (mut pieces, _))) = done else { return false };
+    pieces.sort_by_key(|p| p.2);
+    let mut items: Vec<ItemStack> = Vec::new();
+    let mut to = addr.clone();
+    for (slot, n, _) in &pieces {
+        let _ = server::set_container_slot(pos, *slot as u32, None);
+        if let Some(p) = get(*n) {
+            if to.is_empty() {
+                to = p.address.clone();
+            }
+            for it in p.items {
+                let max = crate::inv::max_stack(&crate::assembly::id_of(&it)) as u8;
+                let mut left = it.count;
+                for have in items.iter_mut().filter(|h| h.id == it.id && h.components == it.components && h.name == it.name && h.enchantments.is_empty() && it.enchantments.is_empty()) {
+                    let room = max.saturating_sub(have.count).min(left);
+                    have.count += room;
+                    left -= room;
+                }
+                if left > 0 {
+                    let mut rest = it.clone();
+                    rest.count = left;
+                    items.push(rest);
+                }
+            }
+        }
+        forget(*n);
+    }
+    for chunk in items.chunks(SLOTS) {
+        let n = make(&to, chunk.to_vec());
+        hold(c, &k, n);
     }
     server::play_sound("minecraft:block.wool.place", state::block_pos(&k).center(), 1.0, 0.8, None);
     save(c, &k);
@@ -459,6 +570,9 @@ fn take_held(c: &mut Create, k: &Key) {
 /// For `inv`: a packager takes packages (unpacking them) and gives its held package.
 pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
     let Some(n) = number_of_id(id) else { return count };
+    if world::id(&server::get_block(state::block_pos(k))) == REPACKAGER {
+        return count;
+    }
     if count == 0 || !unpack(c, k, n, simulate) {
         return count;
     }

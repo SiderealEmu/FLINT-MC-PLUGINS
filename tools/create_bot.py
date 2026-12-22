@@ -1941,6 +1941,115 @@ def main():
     op.run(f"create station 222 {fy} {zq + 1} schedule 0 Gamma2", 0.3)
     expect("Depot" in got and "lapis" in got, f"a train carries the package between the postboxes ({sent} / {got})")
 
+    # 80. A pulse extender set to 2 seconds keeps the lamp in front lit after its input
+    # goes, then lets it go out.
+    zd2 = 820
+    near(120, fy, zd2 - 4)
+    op.run(f"fill 116 {fy} {zd2 - 2} 126 {fy + 2} {zd2 + 8} air")
+    op.run(f"setblock 120 {fy} {zd2} create:pulse_extender[facing=east]")
+    op.run(f"setblock 121 {fy} {zd2} minecraft:redstone_lamp", 0.4)
+    op.run(f"create delay 120 {fy} {zd2} 40", 0.3)
+    op.run(f"setblock 119 {fy} {zd2} minecraft:redstone_block", 0.6)
+    on = passed(op, f"if block 121 {fy} {zd2} minecraft:redstone_lamp[lit=true]")
+    op.run(f"setblock 119 {fy} {zd2} air", 0.8)
+    held = passed(op, f"if block 121 {fy} {zd2} minecraft:redstone_lamp[lit=true]")
+    op.pump(2.5)
+    off = passed(op, f"if block 121 {fy} {zd2} minecraft:redstone_lamp[lit=false]")
+    side = passed(op, f"if block 120 {fy} {zd2 + 1} minecraft:air")
+    expect(on and held and off, f"the pulse extender holds the signal for its delay ({on}, {held}, {off}, {info(op, 120, fy, zd2)})")
+
+    # 81. A powered latch: a signal at its back turns it on and it stays on; one at its
+    # side turns it off. A toggle latch switches at each new signal.
+    zl2 = zd2 + 4
+    op.run(f"setblock 120 {fy} {zl2} create:powered_latch[facing=east]")
+    op.run(f"setblock 121 {fy} {zl2} minecraft:redstone_lamp", 0.4)
+    op.run(f"setblock 119 {fy} {zl2} minecraft:redstone_block", 0.5)
+    op.run(f"setblock 119 {fy} {zl2} air", 0.6)
+    latched = passed(op, f"if block 121 {fy} {zl2} minecraft:redstone_lamp[lit=true]")
+    op.run(f"setblock 120 {fy} {zl2 - 1} minecraft:redstone_block", 0.5)
+    op.run(f"setblock 120 {fy} {zl2 - 1} air", 0.6)
+    reset = passed(op, f"if block 121 {fy} {zl2} minecraft:redstone_lamp[lit=false]")
+    zt2 = zd2 + 7
+    op.run(f"setblock 120 {fy} {zt2} create:powered_toggle_latch[facing=east]")
+    op.run(f"setblock 121 {fy} {zt2} minecraft:redstone_lamp", 0.4)
+    op.run(f"setblock 119 {fy} {zt2} minecraft:redstone_block", 0.5)
+    op.run(f"setblock 119 {fy} {zt2} air", 0.6)
+    t_on = passed(op, f"if block 121 {fy} {zt2} minecraft:redstone_lamp[lit=true]")
+    op.run(f"setblock 119 {fy} {zt2} minecraft:redstone_block", 0.5)
+    op.run(f"setblock 119 {fy} {zt2} air", 0.6)
+    t_off = passed(op, f"if block 121 {fy} {zt2} minecraft:redstone_lamp[lit=false]")
+    expect(latched and reset and t_on and t_off, f"latches set, reset and toggle ({latched}, {reset}, {t_on}, {t_off})")
+
+    # 82. Two rose quartz lamps side by side: a signal lights one and the other goes out.
+    zq2 = 840
+    near(120, fy, zq2 - 4)
+    op.run(f"fill 116 {fy} {zq2 - 2} 126 {fy + 2} {zq2 + 2} air")
+    op.run(f"setblock 120 {fy} {zq2} create:rose_quartz_lamp")
+    op.run(f"setblock 121 {fy} {zq2} create:rose_quartz_lamp", 0.4)
+    op.run(f"setblock 119 {fy} {zq2} minecraft:redstone_block", 0.8)
+    a_lit = passed(op, f"if block 120 {fy} {zq2} create:rose_quartz_lamp_lit") and passed(op, f"if block 121 {fy} {zq2} create:rose_quartz_lamp")
+    op.run(f"setblock 119 {fy} {zq2} air", 0.4)
+    op.run(f"setblock 122 {fy} {zq2} minecraft:redstone_block", 0.8)
+    b_lit = passed(op, f"if block 121 {fy} {zq2} create:rose_quartz_lamp_lit") and passed(op, f"if block 120 {fy} {zq2} create:rose_quartz_lamp")
+    expect(a_lit and b_lit, f"a rose quartz lamp lights and puts out the one joined to it ({a_lit}, {b_lit})")
+
+    # 83. Contraption controls switched off ride in front of a roller: pushed into a
+    # cobblestone, the roller leaves it be.
+    zc2 = 860
+    near(152, fy, zc2 - 4)
+    op.run(f"fill 146 {fy} {zc2 - 1} 158 {fy + 2} {zc2 + 1} air")
+    op.run(f"fill 146 {fy - 1} {zc2 - 1} 158 {fy - 1} {zc2 + 1} minecraft:stone")
+    op.run(f"fill 147 {fy} {zc2} 149 {fy} {zc2} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 150 {fy} {zc2} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 151 {fy} {zc2} create:contraption_controls[facing=north]")
+    op.run(f"setblock 152 {fy} {zc2} create:mechanical_roller[facing=east]", 0.3)
+    op.run(f"setblock 154 {fy} {zc2} minecraft:cobblestone", 0.3)
+    give_held("minecraft:stick")
+    op.use_on(151, fy, zc2, 2)
+    op.pump(0.6)
+    off = passed(op, f"if block 151 {fy} {zc2} create:contraption_controls_off")
+    op.run(f"setblock 150 {fy} {zc2 - 1} create:creative_motor[facing=south]")
+    for _ in range(4):
+        op.pump(1.5)
+    if passed(op, f"if block 151 {fy} {zc2} create:mechanical_piston_head") or passed(op, f"if block 151 {fy} {zc2} create:piston_extension_pole"):
+        pass
+    else:
+        op.run(f"setblock 150 {fy} {zc2 - 1} air")
+        op.run(f"setblock 150 {fy} {zc2 + 1} create:creative_motor[facing=north]")
+        for _ in range(4):
+            op.pump(1.5)
+    kept = passed(op, f"if block 154 {fy} {zc2} minecraft:cobblestone")
+    moved = passed(op, f"if block 153 {fy} {zc2} create:mechanical_roller[facing=east]")
+    where = [x for x in range(150, 156) if passed(op, f"if block {x} {fy} {zc2} create:mechanical_roller[facing=east]", 0.2)]
+    expect(off and kept and moved, f"switched-off controls keep the roller idle ({off}, {kept}, {moved}, roller at {where}, {info(op, 150, fy, zc2)})")
+
+    # 84. An order of ten stacks goes as two pieces; a repackager waits for both, then puts
+    # the order back together, addressed anew.
+    import re as _re
+    zr2 = 880
+    near(100, fy, zr2 - 4)
+    op.run(f"fill 97 {fy} {zr2 - 2} 110 {fy + 2} {zr2 + 2} air")
+    op.run(f"setblock 99 {fy} {zr2} minecraft:chest")
+    op.run(f"setblock 100 {fy} {zr2} create:packager[facing=east]")
+    op.run(f"setblock 101 {fy} {zr2} minecraft:chest")
+    op.run(f"setblock 102 {fy} {zr2} create:repackager[facing=east]")
+    op.run(f"setblock 103 {fy} {zr2} minecraft:chest")
+    op.run(f"setblock 100 {fy + 1} {zr2} create:stock_link", 0.4)
+    for i in range(10):
+        op.run(f"item replace block 99 {fy} {zr2} container.{i} with minecraft:cobblestone 64", 0.1)
+    linfo = "".join(op.run(f"create info 100 {fy + 1} {zr2}", 0.4))
+    net = (_re.search(r"#(\d+)", linfo) or [None, "0"])[1]
+    op.run(f"setblock 106 {fy} {zr2} create:redstone_requester", 0.4)
+    op.run(f"create network 106 {fy} {zr2} {net}")
+    op.run(f"create requester 106 {fy} {zr2} cobblestone*640")
+    op.run(f"create address 106 {fy} {zr2} Mid")
+    op.run(f"create address 102 {fy} {zr2} Out", 0.3)
+    op.run(f"setblock 107 {fy} {zr2} minecraft:redstone_block", 1.5)
+    mid = "".join(op.run(f"data get block 101 {fy} {zr2} Items", 0.5))
+    op.run(f"setblock 102 {fy + 1} {zr2} minecraft:redstone_block", 1.5)
+    out = "".join(op.run(f"data get block 103 {fy} {zr2} Items", 0.5))
+    expect(mid.count("Mid") >= 2 and out.count("Out") >= 2 and "Mid" not in out, f"the repackager puts the split order back together ({mid[:300]} / {out[:300]})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
