@@ -60,8 +60,8 @@ picked from the chutes around it).
 
 Arms put discs into jukeboxes (and take them out) and food on lit campfires, and the
 ejector's target is picked by sneak-clicking a block with the ejector in hand before it is
-placed. Still to do: dyeing belts; arms hung from a ceiling; vanilla hoppers feeding deployers (funnels, chutes and
-arms do: items go into the deployer's hand, and what it cannot hold comes out).
+placed. Vanilla hoppers pointing into a depot, basin, chute, crafter, packager, deployer or
+vault hand it an item every eight ticks. Still to do: dyeing belts; arms hung from a ceiling.
 
 ## Phase 3: processing
 

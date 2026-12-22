@@ -2306,6 +2306,18 @@ def main():
     got = (has_adv("root"), has_adv("andesite_alloy"), has_adv("encased_fan"), has_adv("super_glue"), has_adv("train"))
     expect(got == (True, True, True, True, False), f"advancements are granted for what was done ({got})")
 
+    # 96. Vanilla hoppers feed Create's inventories: one over a depot drops its ingot onto
+    # it, one pointing into a deployer puts cobblestone in its hand.
+    near(100, fy, 1090)
+    op.run(f"fill 98 {fy} 1088 104 {fy + 2} 1092 air")
+    op.run(f"setblock 100 {fy} 1090 create:depot")
+    op.run(f"setblock 100 {fy + 1} 1090 hopper[facing=down]{{Items:[{{Slot:0b,id:\"minecraft:iron_ingot\",count:1}}]}}")
+    op.run(f"setblock 103 {fy} 1090 create:deployer[facing=east]")
+    op.run(f"setblock 102 {fy} 1090 hopper[facing=east]{{Items:[{{Slot:0b,id:\"minecraft:cobblestone\",count:2}}]}}", 0.3)
+    op.pump(2.0)
+    t, u = info(op, 100, fy, 1090), info(op, 103, fy, 1090)
+    expect("iron_ingot" in t and "cobblestone" in u, f"hoppers feed a depot and a deployer ({t} / {u})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

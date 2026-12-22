@@ -472,6 +472,7 @@ impl Create {
         crate::logistics::tick(self);
         crate::chainconv::tick(self);
         crate::diodes::tick(self);
+        crate::inv::hoppers(self);
         crate::copper::tick(self);
         self.solve_dirty();
         machines::tick(self);

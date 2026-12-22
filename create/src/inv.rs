@@ -2,7 +2,7 @@
 //! same way for vanilla containers and for the port's own blocks (basins, depots,
 //! millstones, chutes). Chutes and funnels move items through it.
 
-use crate::kinetics::Kind;
+use crate::kinetics::{Dir, Kind};
 use crate::machines::STACK;
 use crate::plugin::Create;
 use crate::state::{self, Key, Stack};
@@ -215,4 +215,46 @@ pub fn max_stack(id: &str) -> u32 {
         return 16;
     }
     STACK
+}
+
+/// Vanilla hoppers pointing into one of Create's inventories hand it an item every eight
+/// ticks (a hopper's cooldown): Create's blocks take items from hoppers through their item
+/// handlers. Flint's hoppers only know vanilla containers, so the plugin moves the item.
+pub fn hoppers(c: &mut Create) {
+    if c.tick % 8 != 0 {
+        return;
+    }
+    let mut keys: Vec<Key> = Vec::new();
+    keys.extend(c.basins.keys().copied());
+    keys.extend(c.depots.keys().copied());
+    keys.extend(c.chutes.keys().copied());
+    keys.extend(c.crafters.keys().copied());
+    keys.extend(c.packagers.keys().copied());
+    keys.extend(c.parts.iter().filter(|(_, e)| e.part.kind == Kind::Deployer).map(|(k, _)| *k));
+    keys.extend(c.vault_of.keys().copied());
+    for k in keys {
+        if !crate::world::loaded(&k) {
+            continue;
+        }
+        for d in Dir::ALL {
+            let at = state::block_pos(&(k.0, k.1.offset(d)));
+            let s = server::get_block(at);
+            if crate::world::id(&s) != "minecraft:hopper" || crate::world::prop(&s, "facing") != Some(d.opposite().name()) {
+                continue;
+            }
+            if crate::world::prop(&s, "enabled") == Some("false") {
+                continue;
+            }
+            let Some(slots) = server::container(at) else { continue };
+            for (i, slot) in slots.iter().enumerate() {
+                let Some(st) = slot else { continue };
+                if insert(c, &k, &st.id, 1, false) == 0 {
+                    let mut rest = st.clone();
+                    rest.count -= 1;
+                    let _ = server::set_container_slot(at, i as u32, if rest.count == 0 { None } else { Some(&rest) });
+                    break;
+                }
+            }
+        }
+    }
 }
