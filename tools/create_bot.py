@@ -246,7 +246,7 @@ def main():
     op.run(f"setblock 54 {fy + 2} {z} create:mechanical_press[facing=east]")
     op.run(f"setblock 54 {g} {z} chest")
     op.run(f"setblock 54 {fy} {z} create:basin", 0.6)
-    op.run(f"summon item 54.5 {fy + 0.4} {z}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:9}}}}", 0.3)
+    op.run(f"summon item 54.5 {fy + 1.1} {z}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:9}}}}", 0.3)
     r = []
     for _ in range(10):
         op.pump(2.5)

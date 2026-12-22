@@ -259,6 +259,14 @@ def main():
         op.pump(2.0)
         a = ship()
         expect(a and a[2] > fy + 4, f"with nobody at the helm she keeps her height ({a})")
+        # Whoever is on foot aboard stands on unseen shulkers, one in each block around them.
+        solid = count("@e[type=shulker,tag=skywright]")
+        expect(solid > 8 and passed(f"at {NAME} if entity @e[type=shulker,tag=skywright,distance=..3]"), f"the deck is solid around who walks on it ({solid})")
+        op.run(f"tp {NAME} 60.5 {fy} 60.5", 0.8)
+        op.pump(0.5)
+        expect(count("@e[type=shulker,tag=skywright]") == 0, "and only there")
+        op.run(f"attribute {NAME} minecraft:gravity get", 0.3)
+        expect(any("0.08" in t for t in op.chat), f"they weigh as much as ever ({op.chat[-2:]})")
     # 7. A ferry with nobody aboard: a bell casts her off, a weatherglass and a telegraph fly
     # her, and the lookout of the next harbour rings the bell there.
     op.run("kill @e[tag=skywright]")
