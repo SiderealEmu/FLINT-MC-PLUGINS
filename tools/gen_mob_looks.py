@@ -171,24 +171,36 @@ def beard(colour, length=3):
     return paint
 
 
-def specs(frame, glass):
+def specs(frame, glass, eyes=True):
+    """Two lenses with a rim above them, a bridge over the nose and arms to the ears."""
+
     def paint(pic):
         for b in (pic.head, pic.hat):
-            b.rect(b.front, 3, 8, 1, frame, grain=0)
-            b.rect(b.front, 4, 3, 1, glass, grain=0)
-            b.rect(b.front + 5, 4, 3, 1, glass, grain=0)
-            b.rect(b.front - 4, 3, 4, 1, frame, grain=0)
-            b.rect(b.left, 3, 4, 1, frame, grain=0)
+            for x in (0, 5):
+                b.rect(b.front + x, 3, 3, 1, frame, grain=0)
+                b.rect(b.front + x, 4, 3, 1, glass, grain=0)
+                if eyes:
+                    b.px(b.front + x + 1, 4, BLACK, grain=0)
+            b.rect(b.front + 3, 4, 2, 1, frame, grain=0)
+            b.rect(b.front - 5, 4, 5, 1, frame, grain=0)
+            b.rect(b.left, 4, 5, 1, frame, grain=0)
 
     return paint
 
 
 def mohawk(colour):
+    """A strip of hair over a shaved head."""
+
     def paint(pic):
+        for x in (0, pic.head.left, pic.head.back):
+            for y in range(4 if x == pic.head.back else 3):
+                for i in range(8):
+                    if (i + y) % 2 == 0:
+                        pic.head.px(x + i, y, shade(SKIN, 0.78), skin=True)
         for b in (pic.head, pic.hat):
             b.end(colour, x=3, w=2, grain=0.15)
-            b.rect(b.back + 3, 0, 2, 5, colour, grain=0.15)
-            b.rect(b.front + 3, 0, 2, 1, colour, grain=0.15)
+            b.rect(b.back + 3, 0, 2, 6, colour, grain=0.15)
+            b.rect(b.front + 3, 0, 2, 2, colour, grain=0.15)
 
     return paint
 
@@ -233,7 +245,7 @@ def faces():
          extra=lambda p: (p.hat.rect(p.hat.front + 3, 5, 2, 1, hexc("e2302f"), grain=0), p.hat.rect(5, 1, 3, 4, hexc("d8452c"), grain=0.12), p.hat.rect(p.hat.left, 1, 3, 4, hexc("d8452c"), grain=0.12)))
     head("brains", ["PpPpPPpP", "dPPpPpPd", "SddddddS", "SSSSSSSS", "SWBSSBWS", "SSSssSSS", "SdBBBBdS", "SSSrSSSS"], P=hexc("d58b94"), p=hexc("a85a68"), r=hexc("8f2b28"),
          extra=lambda p: (p.head.end(hexc("cf828c"), grain=0.2), [p.head.rect(x, 0, 8, 1, hexc("c87a86"), grain=0.2) for x in (0, p.head.left, p.head.back)]))
-    head("cool", ["HHHHHHHH", "HHHHhHHH", "HSSSSSHH", "SSSSSSSS", "SSSSSSSS", "SSSssSSS", "SSSSBBSS", "SSSSSSSS"], hair=dark, sides=3, back=5, extra=specs(hexc("101014"), hexc("2a2c3c")))
+    head("cool", ["HHHHHHHH", "HHHHhHHH", "HSSSSSHH", "SSSSSSSS", "SSSSSSSS", "SSSssSSS", "SSSSBBSS", "SSSSSSSS"], hair=dark, sides=3, back=5, extra=specs(hexc("101014"), hexc("2a2c3c"), eyes=False))
     head("jogger", ["HHHHHHHH", "RRRRRRRR", "RRRRRRRR", "SSSSSSSS", "SWBSSBWS", "SSSssSSS", "SSBBBBSS", "SSSSSSSS"], hair=brown, sides=5, back=6, R=hexc("e05a7a"),
          extra=lambda p: [b.ring(1, 2, hexc("e05a7a")) or b.ring(2, 1, WHITE) for b in (p.head, p.hat)])
 
@@ -312,7 +324,7 @@ def shirts():
 
     shirt("hoodie", hexc("6b6f7a"), paint=hoodie)
     shirt("band_shirt", hexc("1f1d24"), sleeves=5, paint=lambda p, b, a: b.art(f + 1, 2, ["RRRRRR", ".WBWB.", ".WWWW.", "..WW.."], {"R": hexc("c33a2c"), "W": white, "B": BLACK}))
-    shirt("striped", white, sleeves=6, paint=lambda p, b, a: [box.ring(y, 1, hexc("2f5fa8")) for box, h in ((b, 12), (a, 6)) for y in range(1, h, 2)])
+    shirt("striped", white, sleeves=6, paint=lambda p, b, a: [box.ring(y, 1, hexc("2f5fa8")) for box, h in ((b, 12), (a, 6)) for y in range(1, h, 3)])
 
     def suit(p, b, a):
         b.art(f, 0, ["ccWRWcc.", ".cWRWc..", "..cRc...", "...R....", "...w...."], {"W": white, "R": hexc("a5262f"), "c": hexc("34343e"), "w": hexc("c9b45c")})

@@ -850,12 +850,13 @@ impl UniqueMobs {
     fn bestiary(&self, p: &Player) {
         let beaten = |k: &str| storage::get_as::<u32>(&format!("kills/{}/{k}", p.uuid)).unwrap_or(0);
         let all: u32 = KINDS.iter().map(|k| beaten(k.id)).sum();
+        // No colour codes: Java's book screen draws a hard shadow behind any text after one.
         let mut book = Book::new("Bestiary", "Unique Mobs").page(&format!(
-            "§lBestiary§r\n\nSome monsters have a name, better gear and a few tricks.\n\nMore stars mean a harder fight and better loot.\n\nYou have beaten §4{all}§0."
+            "☠ Bestiary\n\nSome monsters have a name, better gear and a few tricks.\n\nMore stars mean a harder fight and better loot.\n\nYou have beaten {all}."
         ));
         for k in KINDS {
             let from: Vec<String> = k.from.iter().map(|m| looks::title(m)).collect();
-            book = book.page(&format!("§l{}§r\n§8{}§0\n\n{}\n\nBeaten: §4{}§0", k.title, from.join(", "), k.about, beaten(k.id)));
+            book = book.page(&format!("☠ {}\n({})\n\n{}\n\nBeaten: {}", k.title, from.join(", "), k.about, beaten(k.id)));
         }
         if let Err(e) = p.show_book(&book) {
             server::reply(&format!("§cThe bestiary cannot be shown: {e}"));
