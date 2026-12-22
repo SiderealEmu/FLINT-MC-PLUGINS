@@ -1255,6 +1255,7 @@ pub static CRAFTING: &[Craft] = &[
     Craft::Shaped { name: "kinetics_millstone", pattern: &["C", "S", "I"], keys: &[("C", "create:cogwheel"), ("I", "minecraft:stone"), ("S", "create:andesite_casing")], result: "create:millstone", count: 1 },
     Craft::Shaped { name: "kinetics_propeller", pattern: &[" S ", "SCS", " S "], keys: &[("C", "create:andesite_alloy"), ("S", "create:iron_sheet")], result: "create:propeller", count: 1 },
     Craft::Shaped { name: "kinetics_shaft", pattern: &["A", "A"], keys: &[("A", "create:andesite_alloy")], result: "create:shaft", count: 8 },
+    Craft::Shaped { name: "kinetics_smart_chute", pattern: &["I", "S", "P"], keys: &[("I", "create:brass_sheet"), ("P", "create:electron_tube"), ("S", "create:chute")], result: "create:smart_chute", count: 1 },
     Craft::Shaped { name: "kinetics_speedometer", pattern: &["C", "A"], keys: &[("A", "create:andesite_casing"), ("C", "minecraft:compass")], result: "create:speedometer", count: 1 },
     Craft::Shapeless { name: "kinetics_speedometer_from_conversion", ingredients: &["create:stressometer"], result: "create:speedometer", count: 1 },
     Craft::Shapeless { name: "kinetics_stressometer_from_conversion", ingredients: &["create:speedometer"], result: "create:stressometer", count: 1 },
