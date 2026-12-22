@@ -27,6 +27,8 @@ pub enum Slope {
     Upward,
     Downward,
     Vertical,
+    /// Between upright shafts, on its side.
+    Sideways,
 }
 
 impl Slope {
@@ -36,6 +38,7 @@ impl Slope {
             Slope::Upward => "u",
             Slope::Downward => "d",
             Slope::Vertical => "v",
+            Slope::Sideways => "s",
         }
     }
     fn parse(s: &str) -> Slope {
@@ -43,6 +46,7 @@ impl Slope {
             "u" => Slope::Upward,
             "d" => Slope::Downward,
             "v" => Slope::Vertical,
+            "s" => Slope::Sideways,
             _ => Slope::Horizontal,
         }
     }
@@ -91,6 +95,8 @@ pub struct Belt {
     pub positive: bool,
     /// Stale item entities from before a restart are cleared once.
     pub cleaned: bool,
+    /// Segments in casing (`BeltBlockEntity.casing`), by index: true for brass.
+    pub casings: Vec<(i32, bool)>,
 }
 
 impl Belt {
@@ -99,7 +105,7 @@ impl Belt {
     }
     /// `canTransportObjects`.
     pub fn carries(&self) -> bool {
-        self.slope != Slope::Vertical
+        !matches!(self.slope, Slope::Vertical | Slope::Sideways)
     }
     fn index_of(&self, p: Pos) -> Option<i32> {
         self.segs.iter().position(|&s| s == p).map(|i| i as i32)
@@ -152,7 +158,8 @@ fn movement_facing(rpm: f32, facing: Dir) -> Dir {
 fn encode(b: &Belt) -> String {
     let segs: Vec<String> = b.segs.iter().map(|p| format!("{},{},{}", p.x, p.y, p.z)).collect();
     let items: Vec<String> = b.items.iter().map(|i| format!("{}*{}@{}", i.id, i.count, i.pos)).collect();
-    format!("{}|{}|{}|{}|{}", b.facing.name(), b.slope.name(), b.positive as u8, segs.join(";"), items.join(";"))
+    let casings: Vec<String> = b.casings.iter().map(|(i, brass)| format!("{i}{}", if *brass { "b" } else { "a" })).collect();
+    format!("{}|{}|{}|{}|{}|{}", b.facing.name(), b.slope.name(), b.positive as u8, segs.join(";"), items.join(";"), casings.join(";"))
 }
 
 pub fn load_belt(data: &str) -> Option<Belt> {
@@ -179,7 +186,16 @@ pub fn load_belt(data: &str) -> Option<Belt> {
             Some(Item::new(pos, id, n.parse().ok()?, pos as i32, None))
         })
         .collect();
-    (segs.len() >= 2).then_some(Belt { segs, facing, slope, items, positive, cleaned: false })
+    let casings = f
+        .next()
+        .unwrap_or("")
+        .split(';')
+        .filter_map(|s| {
+            let brass = s.ends_with('b');
+            Some((s.trim_end_matches(['a', 'b']).parse().ok()?, brass))
+        })
+        .collect();
+    (segs.len() >= 2).then_some(Belt { segs, facing, slope, items, positive, cleaned: false, casings })
 }
 
 pub fn save(c: &Create, k: &Key) {
@@ -242,9 +258,6 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
         _ => Axis::Y,
     };
     let axis = axis_of(&first);
-    if axis == Axis::Y {
-        return Err("belts between upright shafts are not supported yet");
-    }
     if axis.choose(x, y, z) != 0 {
         return Err("the shafts are not side by side");
     }
@@ -254,6 +267,9 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
     }
     if axis != axis_of(&second) {
         return Err("the shafts point different ways");
+    }
+    if axis == Axis::Y && x != 0 && z != 0 {
+        return Err("not in a straight line");
     }
     let (s1, s2) = (c.theory.get(&first).copied().unwrap_or(0.0), c.theory.get(&second).copied().unwrap_or(0.0));
     if s1 != 0.0 && s2 != 0.0 && s1.signum() != s2.signum() {
@@ -321,14 +337,18 @@ fn create(c: &mut Create, start: Key, end: Key) {
     }
     segs.push(b);
 
+    // Between upright shafts the belt lies on its side.
+    let sideways = matches!(c.parts.get(&start).map(|e| e.part.orient), Some(Orient::Axis(Axis::Y)));
+    let slope = if sideways { Slope::Sideways } else { slope };
+    let (plain, pulley_kind) = if sideways { (Kind::SideBelt, Kind::SideBeltPulley) } else { (Kind::Belt, Kind::BeltPulley) };
     let ck = (dim, a);
-    let belt = Belt { segs: segs.clone(), facing, slope, items: Vec::new(), positive: true, cleaned: true };
+    let belt = Belt { segs: segs.clone(), facing, slope, items: Vec::new(), positive: true, cleaned: true, casings: Vec::new() };
     insert(c, ck, belt);
     save(c, &ck);
     for (i, &p) in segs.iter().enumerate() {
         let k = (dim, p);
         let pulley = i == 0 || i == segs.len() - 1 || c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::Shaft);
-        let part = Part::new(if pulley { Kind::BeltPulley } else { Kind::Belt }, Orient::Facing(facing));
+        let part = Part::new(if pulley { pulley_kind } else { plain }, Orient::Facing(facing));
         set_part(c, k, part);
     }
     let mid = state::block_pos(&(dim, segs[segs.len() / 2])).center();
@@ -386,6 +406,7 @@ pub fn removed(c: &mut Create, k: Key, was_pulley: bool) {
         }
     }
     let shaft_axis = match b.facing.axis() {
+        _ if b.slope == Slope::Sideways => Axis::Y,
         Axis::X => Axis::Z,
         _ => Axis::X,
     };
@@ -399,9 +420,9 @@ pub fn removed(c: &mut Create, k: Key, was_pulley: bool) {
             continue;
         }
         let Some(e) = c.parts.get(&sk) else { continue };
-        if e.part.kind == Kind::BeltPulley {
+        if matches!(e.part.kind, Kind::BeltPulley | Kind::SideBeltPulley) {
             set_part(c, sk, Part::new(Kind::Shaft, Orient::Axis(shaft_axis)));
-        } else if e.part.kind == Kind::Belt {
+        } else if matches!(e.part.kind, Kind::Belt | Kind::SideBelt) {
             c.parts.remove(&sk);
             state::delete(&sk);
             c.dirty.insert(sk);
@@ -578,13 +599,26 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
             }
             true
         }
+        // Andesite or brass casing encases the segment (`BeltBlock.useItemOn`).
+        Some(s) if s.id == "create:andesite_casing" || s.id == "create:brass_casing" => {
+            let brass = s.id == "create:brass_casing";
+            let Some(b) = c.belts.get_mut(&ck) else { return false };
+            let Some(index) = b.index_of(k.1) else { return false };
+            b.casings.retain(|(i, _)| *i != index);
+            b.casings.push((index, brass));
+            save(c, &ck);
+            server::play_sound(if brass { "minecraft:block.wood.place" } else { "minecraft:block.stone.place" }, state::block_pos(&k).center(), 0.75, 0.8, None);
+            true
+        }
         // A shaft on a plain segment makes it a pulley.
         Some(s) if s.id == "create:shaft" => {
             let Some(e) = c.parts.get(&k) else { return false };
-            if e.part.kind != Kind::Belt {
-                return false;
-            }
-            let part = Part::new(Kind::BeltPulley, e.part.orient);
+            let pulley = match e.part.kind {
+                Kind::Belt => Kind::BeltPulley,
+                Kind::SideBelt => Kind::SideBeltPulley,
+                _ => return false,
+            };
+            let part = Part::new(pulley, e.part.orient);
             set_part(c, k, part);
             if player.game_mode != GameMode::Creative {
                 server::take_item(player.id, "create:shaft", 1);
@@ -1259,10 +1293,28 @@ pub fn fan_over(c: &mut Create, k: &Key, kind: FanKind) {
 }
 
 /// `/create info` on a segment.
+/// `BeltBlock.onWrenched`: a wrench takes a segment's casing off. False if it had none.
+pub fn uncase(c: &mut Create, k: Key) -> bool {
+    let Some(ck) = c.belt_of.get(&k).copied() else { return false };
+    let Some(b) = c.belts.get_mut(&ck) else { return false };
+    let Some(index) = b.index_of(k.1) else { return false };
+    let before = b.casings.len();
+    b.casings.retain(|(i, _)| *i != index);
+    if b.casings.len() == before {
+        return false;
+    }
+    save(c, &ck);
+    server::play_sound("minecraft:block.wood.hit", state::block_pos(&k).center(), 0.7, 1.2, None);
+    true
+}
+
 pub fn describe(c: &Create, k: &Key) -> String {
     let Some(ck) = c.belt_of.get(k) else { return String::new() };
     let Some(b) = c.belts.get(ck) else { return String::new() };
     let mut s = format!(" §7| {} long", b.len());
+    if let Some((_, brass)) = b.index_of(k.1).and_then(|i| b.casings.iter().find(|(j, _)| *j == i)) {
+        s += if *brass { " §7| §fbrass casing" } else { " §7| §fandesite casing" };
+    }
     if let Some((id, n)) = stack_at(c, k) {
         s += &format!(" §7| holds §f{id} x{n}");
     }
@@ -1276,7 +1328,7 @@ mod tests {
     fn belt(len: i32, facing: Dir, slope: Slope) -> Belt {
         let (nx, _, nz) = facing.normal();
         let segs = (0..len).map(|i| Pos::new(i * nx, i * slope.verticality(), i * nz)).collect();
-        Belt { segs, facing, slope, items: Vec::new(), positive: true, cleaned: true }
+        Belt { segs, facing, slope, items: Vec::new(), positive: true, cleaned: true, casings: Vec::new() }
     }
 
     #[test]
@@ -1307,10 +1359,15 @@ mod tests {
     fn saved_and_loaded() {
         let mut b = belt(3, Dir::West, Slope::Downward);
         add(&mut b, Item::new(1.25, "minecraft:iron_ingot", 5, 1, None));
+        b.casings = vec![(0, true), (2, false)];
         let back = load_belt(&encode(&b)).unwrap();
+        assert_eq!(back.casings, b.casings);
         assert_eq!(back.segs, b.segs);
         assert_eq!(back.facing, Dir::West);
         assert_eq!(back.slope, Slope::Downward);
         assert_eq!((back.items[0].id.as_str(), back.items[0].count, back.items[0].pos), ("minecraft:iron_ingot", 5, 1.25));
+        // Belts saved before casings still load.
+        let old = "west|d|1|0,0,0;-1,-1,0|";
+        assert!(load_belt(old).is_some_and(|b| b.casings.is_empty()));
     }
 }

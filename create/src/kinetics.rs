@@ -196,6 +196,10 @@ pub enum Kind {
     /// laid over).
     Belt,
     BeltPulley,
+    /// A belt between upright shafts (`BeltSlope.SIDEWAYS`): it lies on its side, turns about
+    /// the vertical and carries nothing.
+    SideBelt,
+    SideBeltPulley,
     /// The mechanical arm: a small cog on its base (`ArmBlock implements ICogWheel`).
     Arm,
     /// A shaft in brass casing: the same as one in andesite casing.
@@ -241,6 +245,7 @@ impl Part {
             Orient::Axis(a) => a,
             // The deployer's shaft runs across it (`DirectionalAxisKineticBlock`): this port
             // keeps it level, through its sides.
+            Orient::Facing(_) if matches!(self.kind, Kind::SideBelt | Kind::SideBeltPulley) => Axis::Y,
             Orient::Facing(d) if matches!(self.kind, Kind::Deployer | Kind::Ejector | Kind::Belt | Kind::BeltPulley) => match d.axis() {
                 Axis::X => Axis::Z,
                 _ => Axis::X,
@@ -262,7 +267,8 @@ impl Part {
             // Cranks, drills, saws and fans take their shaft from behind.
             (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan, Orient::Facing(f)) => face == f.opposite(),
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
-            (Kind::Belt, _) => false,
+            (Kind::Belt | Kind::SideBelt, _) => false,
+            (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
             (_, Orient::Axis(a)) => face.axis() == a,
             (Kind::Deployer | Kind::Ejector | Kind::BeltPulley, _) => face.axis() == self.rotation_axis(),
             _ => false,
@@ -315,7 +321,7 @@ impl Part {
     }
 
     pub fn is_belt(&self) -> bool {
-        matches!(self.kind, Kind::Belt | Kind::BeltPulley)
+        matches!(self.kind, Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley)
     }
 }
 
