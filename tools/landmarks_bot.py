@@ -207,7 +207,10 @@ def attacks(op):
         op.seen.clear()
         before, want = op.health, {w for a, w in words.items() if a in f["attacks"]}
         heard, spots, t, helpers = set(), set(), time.time(), 0
-        for i in range(26 if f["boss"] else 14):
+        for i in range(45):
+            # A rare attack may take a while to come.
+            if i >= (26 if f["boss"] else 14) and heard == want:
+                break
             # Back and forth, near and far.
             op.run(f"tp @s {X + .5} {Y} {Z + (.5 if i % 6 < 3 else 9.5)} 180 0", 0.9)
             heard |= {w for w in want if raw(op, w)}
