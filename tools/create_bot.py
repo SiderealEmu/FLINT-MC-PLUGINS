@@ -3529,6 +3529,42 @@ def main():
         expect({"Station Rho", "Station Sigma"} <= seen and {"Train to Sigma", "Train at Sigma"} <= seen and not any(m.startswith("Train ") for m in after),
                f"the maps show the stations and the train between them ({sorted(seen)}, after: {after})")
 
+    # 140. A cart whose storage interface passes a standing one stops there while a hopper
+    # over the standing one sends its dirt across, then rolls on (`PortableStorageInterface
+    # Movement`'s stall).
+    zi2 = 1740
+    near(193, fy, zi2 - 3)
+    op.run(f"kill @e[type=minecart,x=195,y={fy},z={zi2},distance=..20]", 0.3)
+    op.run(f"fill 186 {fy - 1} {zi2 - 2} 204 {fy + 4} {zi2 + 1} air")
+    op.run(f"fill 186 {fy - 2} {zi2 - 2} 204 {fy - 1} {zi2 + 1} minecraft:stone")
+    op.run(f"setblock 190 {fy - 1} {zi2} create:cart_assembler")
+    op.run(f"setblock 190 {fy - 1} {zi2 + 1} minecraft:redstone_block")
+    op.run(f"fill 189 {fy} {zi2} 203 {fy} {zi2} minecraft:rail[shape=east_west]")
+    op.run(f"fill 191 {fy - 1} {zi2} 193 {fy - 1} {zi2} minecraft:redstone_block")
+    op.run(f"fill 191 {fy} {zi2} 193 {fy} {zi2} minecraft:powered_rail[shape=east_west,powered=true]")
+    op.run(f"setblock 190 {fy + 1} {zi2} minecraft:chest", 0.3)
+    op.run(f"setblock 190 {fy + 2} {zi2} minecraft:slime_block")
+    op.run(f"setblock 190 {fy + 3} {zi2} create:portable_storage_interface[facing=north]", 0.3)
+    op.run(f"summon minecart 190.5 {fy} {zi2}.5", 1.5)
+    op.run(f"setblock 195 {fy + 3} {zi2 - 1} create:portable_storage_interface[facing=south]", 0.3)
+    op.run(f'setblock 195 {fy + 4} {zi2 - 1} minecraft:hopper[facing=down]{{Items:[{{Slot:0b,id:"minecraft:dirt",count:3}}]}}', 0.3)
+    op.run(f"execute as @e[type=minecart,x=190.5,y={fy},z={zi2}.5,distance=..2] run data merge entity @s {{Motion:[0.7d,0d,0d]}}", 0.1)
+
+    def cart_x():
+        r = "".join(op.run(f"execute as @e[type=minecart,x=195,y={fy},z={zi2},distance=..12] run data get entity @s Pos[0]", 0.05))
+        m = __import__("re").findall(r"(-?\d+\.\d+)d", r)
+        return float(m[0]) if m else None
+
+    xs = []
+    for _ in range(40):
+        op.pump(0.2)
+        xs.append(cart_x())
+    at_psi = [x for x in xs if x is not None and abs(x - 195.5) < 0.9]
+    left = "".join(op.run(f"data get block 195 {fy + 4} {zi2 - 1} Items", 0.4))
+    emptied = "dirt" not in left
+    expect(len(at_psi) >= 4 and emptied and xs[-1] is not None and xs[-1] > 196.6,
+           f"a passing cart stops at a storage interface while it trades, then rolls on ({[round(x, 1) if x else x for x in xs]}, {left})")
+
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
     near(100, fy, zp - 2)

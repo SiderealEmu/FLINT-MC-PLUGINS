@@ -163,6 +163,10 @@ pub fn tick(c: &mut Create) {
             }
             continue;
         }
+        if crate::interfaces::pause(&[r.id], r.d, v.abs() as f64) {
+            i += 1;
+            continue;
+        }
         if v != r.v {
             contraption::drive(r.id, r.d, v.abs() as f64);
         }

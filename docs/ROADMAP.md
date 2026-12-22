@@ -142,8 +142,9 @@ paves (plugin API 0.50): a block item used on it sets what it lays, an empty han
 through its modes (tunnel pave, straight fill, wide fill), and it takes the blocks from the
 chests and barrels of its structure. A storage interface on a moving structure (a cart, a
 train at a station) that comes to stand before a standing one lets the standing one reach the
-structure's chests, barrels and item vaults, and hoppers feed storage interfaces. Item vaults and fluid tanks keep what they hold while they ride a structure and where it is put down (vaults used to spill, tanks to lose their fluid), and fluid interfaces reach a moving structure's tanks. Still to do: gantry
-carriages driving powered shafts, and the interfaces pausing a structure that passes by. Contraption controls on a moving
+structure's chests, barrels and item vaults, and hoppers feed storage interfaces. Item vaults and fluid tanks keep what they hold while they ride a structure and where it is put down (vaults used to spill, tanks to lose their fluid), and fluid interfaces reach a moving structure's tanks. A piston, pulley, gantry or cart whose
+storage or fluid interface passes a standing one stops there while they trade, and goes on once nothing has gone across for three seconds. Still to do: gantry
+carriages driving powered shafts. Contraption controls on a moving
 structure switch with a click (plugin API 0.50). An actor's item
 used on contraption controls sets which actors they stop (sneaking with an empty hand
 clears it), and the setting goes along with the structure. Moving drills and saws hurt what
