@@ -690,6 +690,9 @@ fn take_from_world(c: &mut Create, end: (Key, Dir)) {
     }
     let s = server::get_block(pos);
     let Some(f) = source_in(&s) else { return };
+    if f == "minecraft:water" {
+        crate::advancements::note(&end.0, "water_supply");
+    }
     if world::prop(&s, "waterlogged") == Some("true") {
         let _ = server::set_block(pos, &s.replace("waterlogged=true", "waterlogged=false"));
     } else {
@@ -950,6 +953,9 @@ fn hose_pull(c: &mut Create, k: &Key, simulate: bool) -> Option<String> {
         hose_search(c, k);
     }
     let dim = k.0;
+    if !simulate {
+        crate::advancements::note(k, "hose_pulley");
+    }
     if c.hoses[k].infinite {
         let s = world::block_at(k, hose_root(c, k));
         return world::fluid(&s).filter(|f| !f.lava).map(|_| "minecraft:water".to_string());

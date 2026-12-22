@@ -191,6 +191,9 @@ fn launch(c: &mut Create, k: Key, e: &Ejector, riders: &[Entity]) {
     }
     // Mobs and players standing on it.
     for r in riders {
+        if let Some(p) = server::get_player(r.id).filter(|_| e.ahead > 30) {
+            crate::advancements::award(c, &p.name, "ejector_maxed");
+        }
         let mut at = start;
         at.yaw = r.location.yaw;
         at.pitch = r.location.pitch;

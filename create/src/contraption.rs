@@ -359,6 +359,11 @@ pub fn gather(c: &Create, dim: u8, start: &[Pos], forced: Option<Dir>, anchors: 
             return Err(format!("more than {MAX_BLOCKS} blocks"));
         }
     }
+    if out.iter().any(|p| matches!(world::id(&block(dim, *p)), DRILL | SAW | HARVESTER | PLOUGH | ROLLER)) {
+        if let Some(s) = start.first() {
+            crate::advancements::note(&(dim, *s), "contraption_actors");
+        }
+    }
     Ok(out)
 }
 
@@ -779,6 +784,7 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str)
             show_glue(&g);
             let n = (g.max.x - g.min.x + 1) * (g.max.y - g.min.y + 1) * (g.max.z - g.min.z + 1);
             server::send_action_bar(player.id, &format!("§6Super Glue§7: glued §f{n} §7blocks"));
+            crate::advancements::award(c, &player.name, "super_glue");
         }
         _ => {
             c.glue_first.insert(player.id, k);
