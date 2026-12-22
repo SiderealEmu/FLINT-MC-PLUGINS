@@ -29,6 +29,13 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub const TRACK: &str = "create:track";
 pub const STATION: &str = "create:track_station";
 pub const BOGEY: &str = "create:small_bogey";
+/// The large bogey (`LARGE_BOGEY`): the wrench on a bogey switches sizes.
+pub const LARGE_BOGEY: &str = "create:large_bogey";
+pub const CASING: &str = "create:railway_casing";
+
+fn is_bogey(s: &str) -> bool {
+    matches!(world::id(s), BOGEY | LARGE_BOGEY)
+}
 pub const CONTROLS: &str = "create:controls";
 pub const SIGNAL: &str = "create:track_signal";
 pub const OBSERVER: &str = "create:track_observer";
@@ -506,12 +513,8 @@ fn train_at(c: &Create, track: Pos) -> Option<i32> {
     }).map(|(id, _)| *id)
 }
 
-/// `TrainStationBlockEntity.assemble`: the bogeys on the line through the station, and
-/// what is built on them.
-fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
-    let start = station_track(&k).ok_or("no track beside the station")?;
-    let dim = k.0;
-    // The line both ways.
+/// The track a station puts a train together on: the line through its piece both ways.
+fn station_line(dim: u8, start: Pos) -> Vec<Pos> {
     let mut line = vec![start];
     for dir in [0, 1] {
         let mut prev = start;
@@ -537,7 +540,16 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
             line.extend(part);
         }
     }
-    let bogeys: Vec<usize> = (0..line.len()).filter(|i| world::id(&contraption::block(dim, line[*i].offset(Dir::Up))) == BOGEY).collect();
+    line
+}
+
+/// `TrainStationBlockEntity.assemble`: the bogeys on the line through the station, and
+/// what is built on them.
+fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
+    let start = station_track(&k).ok_or("no track beside the station")?;
+    let dim = k.0;
+    let line = station_line(dim, start);
+    let bogeys: Vec<usize> = (0..line.len()).filter(|i| is_bogey(&contraption::block(dim, line[*i].offset(Dir::Up)))).collect();
     if bogeys.is_empty() {
         return Err("no bogey on the track here".into());
     }
@@ -1171,4 +1183,55 @@ pub fn hand_schedule(c: &mut Create, player: &Player, k: Key, held: &ItemStack) 
     }
     say("§athe train takes the schedule");
     crate::advancements::award(c, &player.name, "conductor");
+}
+
+// ---------------------------------------------------------------- making bogeys
+
+/// `StationBlockEntity.trackClicked`: railway casing used on the track a station puts trains
+/// together on makes a bogey above it; the wrench on a bogey there switches its size.
+/// Whether the click was taken.
+pub fn track_clicked(c: &Create, player: &Player, at: BlockPos, held: &str) -> bool {
+    let k = state::key(&at);
+    let here = server::get_block(at);
+    let (track, bogey) = if is_track(&here) {
+        (k.1, None)
+    } else if is_bogey(&here) && held == crate::plugin::WRENCH {
+        (k.1.offset(Dir::Down), Some(here.clone()))
+    } else {
+        return false;
+    };
+    if bogey.is_none() && held != CASING {
+        return false;
+    }
+    let near_station = c.stations.keys().filter(|s| s.0 == k.0 && (s.1.x - track.x).abs() <= MAX_LENGTH as i32 && (s.1.z - track.z).abs() <= MAX_LENGTH as i32).any(|s| station_track(s).is_some_and(|st| station_line(k.0, st).contains(&track)));
+    if !near_station {
+        if bogey.is_none() {
+            server::send_action_bar(player.id, "§cBogeys are made on the track by a station");
+            return true;
+        }
+        return false;
+    }
+    let up = state::block_pos(&(k.0, track.offset(Dir::Up)));
+    if let Some(old) = bogey {
+        let facing = world::prop(&old, "facing").unwrap_or("north").to_string();
+        let to = if world::id(&old) == BOGEY { LARGE_BOGEY } else { BOGEY };
+        let _ = server::set_block(up, &format!("{to}[facing={facing}]"));
+        server::play_sound("minecraft:block.copper.place", up.center(), 0.6, 1.2, None);
+        return true;
+    }
+    let above = server::get_block(up);
+    if server::get_block_info(&above).is_some_and(|i| i.hardness < 0.0) {
+        return true;
+    }
+    if !world::is_air(&above) {
+        server::break_block(up, true);
+    }
+    let along = axis_of(&here).unwrap_or(Dir::North);
+    let _ = server::set_block(up, &format!("{BOGEY}[facing={}]", along.name()));
+    server::play_sound("minecraft:block.netherite_block.place", up.center(), 0.8, 0.8, None);
+    if player.game_mode != GameMode::Creative {
+        server::take_item(player.id, CASING, 1);
+    }
+    server::send_action_bar(player.id, "§6Bogey made");
+    true
 }

@@ -2503,6 +2503,23 @@ def main():
     row = "".join("B" if passed(op, f"if block {x} {fy + 1} {zt} create:small_bogey", 0.1) else "C" if passed(op, f"if block {x} {fy + 1} {zt} create:railway_casing", 0.1) else "K" if passed(op, f"if block {x} {fy + 1} {zt} create:controls", 0.1) else "." for x in range(228, 242))
     expect(gone and "a train is here" in there and "BCKB.BC" in row, f"two carriages run as one train and land with their gap ({r}, {gone}, {there}, row from 228: {row})")
 
+    # 104. Railway casing used on a station's track makes a bogey; the wrench makes it large.
+    zt = 1180
+    near(224, fy, zt - 3)
+    op.run(f"fill 218 {fy} {zt - 1} 232 {fy + 3} {zt + 1} air")
+    op.run(f"fill 220 {fy} {zt} 230 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station", 0.3)
+    give_held("create:railway_casing", 2)
+    op.use_on(224, fy, zt, 1)
+    op.pump(0.6)
+    made = passed(op, f"if block 224 {fy + 1} {zt} create:small_bogey[facing=east]")
+    give_held("create:wrench")
+    op.use_on(224, fy + 1, zt, 1)
+    op.pump(0.6)
+    large = passed(op, f"if block 224 {fy + 1} {zt} create:large_bogey")
+    op.run("clear CreateOp", 0.3)
+    expect(made and large, f"casing on the track makes a bogey, the wrench a large one ({made}, {large})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -530,7 +530,8 @@ pub fn content() -> Content {
         .block(CustomBlock::new("radial_chassis", "Radial Chassis", tex!("radial_chassis_side")).top(tex!("radial_chassis_end")).bottom(tex!("radial_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("track", "Train Track", tex!("track_side")).top(tex!("track_top")).material(BlockMaterial::Metal).hardness(0.8).shape(BlockShape::Slab).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("track_station", "Train Station", tex!("station_side")).top(tex!("station_top")).material(BlockMaterial::Metal).hardness(1.5))
-        .block(CustomBlock::new("small_bogey", "Small Bogey", tex!("bogey_side")).top(tex!("railway_casing")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
+        .block(CustomBlock::new("small_bogey", "Small Bogey", tex!("bogey_side")).top(tex!("railway_casing")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal).drops("create:railway_casing", 1, 1))
+        .block(CustomBlock::new("large_bogey", "Large Bogey", tex!("large_bogey_side")).top(tex!("railway_casing")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal).drops("create:railway_casing", 1, 1))
         .block(CustomBlock::new("controls", "Train Controls", tex!("controls_side")).front(tex!("controls_front")).top(tex!("controls_top")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(
             CustomBlock::new("track_signal", "Train Signal", tex!("signal_side")).front(tex!("signal_green")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal)

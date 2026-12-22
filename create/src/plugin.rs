@@ -1313,6 +1313,15 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
         }
+        // Railway casing on a station's track makes a bogey; the wrench switches its size.
+        if hand == Hand::MainHand {
+            if let Some(b) = block {
+                let id = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+                if matches!(id, crate::train::CASING | WRENCH) && self.first_use(player.id) && crate::train::track_clicked(self, &player, b, id) {
+                    return Outcome::Cancel;
+                }
+            }
+        }
         // A schedule used in the air opens its editor; on a station, the train there takes it.
         if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::train::SCHEDULE) {
             if self.first_use(player.id) {
