@@ -246,6 +246,9 @@ pub enum Kind {
     RopePulley,
     /// The elevator pulley (`ElevatorPulleyBlock`): the same, carrying a cabin to floors.
     ElevatorPulley,
+    /// A backtank set down (`BacktankBlock`): driven from below, it fills with air.
+    Backtank,
+    NetheriteBacktank,
     /// The gantry shaft (`GantryShaftBlock`): a shaft along the way it faces; carriages run
     /// along a turning line of them.
     GantryShaft,
@@ -301,7 +304,7 @@ impl Part {
             // Gearboxes have shafts on the four sides around their axis.
             (Kind::Gearbox, Orient::Axis(a)) => face.axis() != a,
             // The millstone is driven from below (`MillstoneBlock`).
-            (Kind::Millstone | Kind::Turntable, _) => face == Dir::Down,
+            (Kind::Millstone | Kind::Turntable | Kind::Backtank | Kind::NetheriteBacktank, _) => face == Dir::Down,
             // A creative motor's shaft points out of its face.
             (Kind::CreativeMotor, Orient::Facing(f)) => face == f,
             // Cranks, drills, saws and fans take their shaft from behind.
@@ -339,7 +342,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Clockwork | Kind::RopePulley | Kind::ElevatorPulley => 4.0,
+            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Clockwork | Kind::RopePulley | Kind::ElevatorPulley | Kind::Backtank | Kind::NetheriteBacktank => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm | Kind::Crafter => 2.0,
             _ => 0.0,
         }
