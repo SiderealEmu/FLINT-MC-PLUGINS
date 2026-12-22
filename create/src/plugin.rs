@@ -51,6 +51,10 @@ pub struct Create {
     pub small: crate::gadgets::Gadgets,
     pub packagers: HashMap<Key, crate::packages::Packager>,
     pub linked: HashMap<Key, crate::logistics::Linked>,
+    pub conveyors: HashMap<Key, crate::chainconv::Conveyor>,
+    pub rides: Vec<crate::chainconv::Ride>,
+    pub frogports: HashMap<Key, crate::chainconv::Frogport>,
+    pub chain_first: HashMap<i32, Key>,
     pub ticker_menus: HashMap<u32, (Key, Vec<ItemStack>)>,
     pub toolbox_menus: HashMap<u32, Key>,
     pub clipboard_forms: HashMap<u32, ()>,
@@ -326,7 +330,7 @@ impl Create {
             }
             let dim = k.0;
             let sol = {
-                let view = View { parts: &self.parts, belt_of: &self.belt_of, dim };
+                let view = View { parts: &self.parts, belt_of: &self.belt_of, conveyors: &self.conveyors, dim };
                 kinetics::solve(&view, k.1)
             };
             if let Some(p) = sol.destroy {
@@ -395,6 +399,7 @@ impl Create {
         crate::packages::block_changed(self, pos, old, new);
         crate::wheels::block_changed(self, pos, old, new);
         crate::logistics::block_changed(self, pos, old, new);
+        crate::chainconv::block_changed(self, pos, old, new);
         crate::schematic::block_changed(self, pos, old, new);
         crate::elevator::block_changed(self, pos, old, new);
         crate::cart::block_changed(self, pos, old, new);
@@ -444,6 +449,7 @@ impl Create {
         crate::gadgets::tick(self);
         crate::packages::tick(self);
         crate::logistics::tick(self);
+        crate::chainconv::tick(self);
         self.solve_dirty();
         machines::tick(self);
         crate::fluids::tick(self);
@@ -507,6 +513,11 @@ impl Create {
         }
         if let Some(s) = crate::logistics::describe(self, k) {
             return s;
+        }
+        if self.frogports.contains_key(k) {
+            if let Some(s) = crate::chainconv::describe(self, k) {
+                return s;
+            }
         }
         if let Some(s) = crate::fluids::describe(self, k) {
             return s;
@@ -810,6 +821,7 @@ impl Create {
 struct View<'a> {
     parts: &'a HashMap<Key, Entry>,
     belt_of: &'a HashMap<Key, Key>,
+    conveyors: &'a HashMap<Key, crate::chainconv::Conveyor>,
     dim: u8,
 }
 
@@ -828,7 +840,11 @@ impl kinetics::World for View<'_> {
                 Kind::SequencedGearshift => e.st.seq_mod as f32,
                 _ => 0.0,
             },
+            group: self.conveyors.get(&(self.dim, pos)).and_then(|cv| cv.group),
         })
+    }
+    fn linked(&self, pos: Pos) -> Vec<Pos> {
+        self.conveyors.get(&(self.dim, pos)).map(|cv| cv.links.clone()).unwrap_or_default()
     }
 }
 
@@ -1094,6 +1110,24 @@ impl Plugin for Create {
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         if crate::gadgets::interact(self, &player, hand, item.as_ref(), block) {
             return Outcome::Cancel;
+        }
+        // Chains join chain conveyors; packages go into frogports by hand.
+        if hand == Hand::MainHand {
+            if let (Some(b), Some(h)) = (block, item.as_ref()) {
+                let k = state::key(&b);
+                if h.id == "minecraft:chain" && self.parts.get(&k).is_some_and(|e| e.part.kind == Kind::ChainConveyor) {
+                    if self.first_use(player.id) {
+                        crate::chainconv::use_chain(self, &player, k);
+                    }
+                    return Outcome::Cancel;
+                }
+                if h.id == crate::packages::PACKAGE && self.frogports.contains_key(&k) {
+                    if self.first_use(player.id) {
+                        crate::chainconv::give_package(self, &player, &k, h);
+                    }
+                    return Outcome::Cancel;
+                }
+            }
         }
         // Stock links tune linked items; tickers list stock; requesters take orders.
         if hand == Hand::MainHand {
@@ -1676,9 +1710,24 @@ impl Plugin for Create {
                 let addr = args[4..].join(" ");
                 let ok = p.has_permission(GIVE_PERMISSION) && n.len() == 3 && {
                     let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
-                    crate::packages::set_address(self, k, &addr) || crate::logistics::set_address(self, &k, &addr)
+                    crate::packages::set_address(self, k, &addr) || crate::logistics::set_address(self, &k, &addr) || crate::chainconv::set_address(self, &k, &addr)
                 };
                 server::reply(if ok { "Address set." } else { "§cNo packager, stock ticker or requester there." });
+                return Outcome::Allow;
+            }
+            Some("chain") if args.len() == 7 => {
+                // `/create chain <x> <y> <z> <x> <y> <z>`: joins two chain conveyors.
+                let n: Vec<i32> = args[1..7].iter().filter_map(|a| a.parse().ok()).collect();
+                if !p.has_permission(GIVE_PERMISSION) || n.len() != 6 {
+                    return Outcome::Allow;
+                }
+                let d = p.location.dimension;
+                let a = state::key(&BlockPos::in_dimension(d, n[0], n[1], n[2]));
+                let b = state::key(&BlockPos::in_dimension(d, n[3], n[4], n[5]));
+                match crate::chainconv::connect(self, a, b) {
+                    Ok(cost) => server::reply(&format!("Joined ({cost} chains).")),
+                    Err(e) => server::reply(&format!("§c{e}")),
+                }
                 return Outcome::Allow;
             }
             Some(cmd @ ("network" | "requester")) if args.len() == 5 => {
@@ -1816,7 +1865,7 @@ impl Plugin for Create {
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                 match self.parts.get(&k) {
                     Some(e) => {
-                        let extra = crate::diving::describe(self, &k).or_else(|| crate::gadgets::describe_clock(self, &k)).map(|s| format!(" §7| {s}")).unwrap_or_default();
+                        let extra = crate::diving::describe(self, &k).or_else(|| crate::gadgets::describe_clock(self, &k)).or_else(|| crate::chainconv::describe(self, &k)).map(|s| format!(" §7| {s}")).unwrap_or_default();
                         server::reply(&format!("{}{extra}", self.describe(&k, e, true)))
                     }
                     None => server::reply(&self.describe_other(&k)),

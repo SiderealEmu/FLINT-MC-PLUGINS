@@ -15,6 +15,7 @@ pub fn has_inventory(c: &Create, k: &Key) -> bool {
         || c.chutes.contains_key(k)
         || c.crafters.contains_key(k)
         || c.packagers.contains_key(k)
+        || c.frogports.contains_key(k)
         || crate::belt::is_belt(c, k)
         || crate::vault::is_vault(c, k)
         || c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Millstone)
@@ -63,6 +64,9 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
     }
     if c.packagers.contains_key(k) {
         return crate::packages::insert(c, k, id, count, simulate);
+    }
+    if c.frogports.contains_key(k) {
+        return crate::chainconv::insert(c, k, id, count, simulate);
     }
     if c.chutes.contains_key(k) {
         return crate::chute::chute_insert(c, k, id, count, simulate, 1.0);
@@ -138,6 +142,9 @@ pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool,
     }
     if c.packagers.contains_key(k) {
         return crate::packages::extract(c, k, accept, simulate);
+    }
+    if c.frogports.contains_key(k) {
+        return crate::chainconv::extract(c, k, accept, simulate);
     }
     if crate::belt::is_belt(c, k) {
         return crate::belt::extract_at(c, k, max, accept, simulate).map(|(id, count)| Stack { id, count });

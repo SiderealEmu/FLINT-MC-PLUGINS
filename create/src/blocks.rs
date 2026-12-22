@@ -46,6 +46,7 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::WaterWheel, name: "water_wheel", display: "Water Wheel", style: Style::Axis },
     Def { kind: Kind::LargeWaterWheel, name: "large_water_wheel", display: "Large Water Wheel", style: Style::Axis },
     Def { kind: Kind::Flywheel, name: "flywheel", display: "Flywheel", style: Style::Axis },
+    Def { kind: Kind::ChainConveyor, name: "chain_conveyor", display: "Chain Conveyor", style: Style::Fixed },
     Def { kind: Kind::CuckooClock, name: "cuckoo_clock", display: "Cuckoo Clock", style: Style::HorizontalFacing },
     Def { kind: Kind::MysteriousCuckooClock, name: "mysterious_cuckoo_clock", display: "Cuckoo Clock", style: Style::HorizontalFacing },
     Def { kind: Kind::CreativeMotor, name: "creative_motor", display: "Creative Motor", style: Style::Facing },

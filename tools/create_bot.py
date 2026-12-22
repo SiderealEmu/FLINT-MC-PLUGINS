@@ -1794,6 +1794,31 @@ def main():
     left = "".join(op.run(f"data get block 99 {fy} {zl} Items", 0.5))
     expect("Home" in got and "diamond x3" in got and "count: 7" in left, f"the requester's order is packed and sent ({linfo} / {got} / {left})")
 
+    # 74. Chains join two chain conveyors (the far one turns too); a packager feeds a
+    # package addressed "Dock" into a frogport, which sends it along the chain to the
+    # frogport called Dock, and that one puts it in the chest under it.
+    zc = 680
+    near(112, fy, zc - 4)
+    op.run(f"fill 106 {fy} {zc - 2} 118 {fy + 3} {zc + 6} air")
+    op.run(f"setblock 110 {fy} {zc} create:creative_motor[facing=up]")
+    op.run(f"setblock 110 {fy + 1} {zc} create:chain_conveyor")
+    op.run(f"setblock 114 {fy + 1} {zc} create:chain_conveyor", 0.4)
+    joined = "".join(op.run(f"create chain 110 {fy + 1} {zc} 114 {fy + 1} {zc}", 0.8))
+    far = "".join(op.run(f"create info 114 {fy + 1} {zc}", 0.4))
+    expect("Joined" in joined and "RPM" in far and " 0 RPM" not in far, f"chains join the conveyors and the far one turns ({joined} / {far})")
+    op.run(f"setblock 110 {fy + 1} {zc + 2} create:package_frogport")
+    op.run(f"setblock 114 {fy} {zc + 2} minecraft:chest")
+    op.run(f"setblock 114 {fy + 1} {zc + 2} create:package_frogport", 0.4)
+    op.run(f"create address 114 {fy + 1} {zc + 2} Dock")
+    op.run(f"setblock 110 {fy + 1} {zc + 4} minecraft:chest")
+    op.run(f"setblock 110 {fy + 1} {zc + 3} create:packager[facing=north]", 0.4)
+    op.run(f"create address 110 {fy + 1} {zc + 3} Dock")
+    op.run(f"item replace block 110 {fy + 1} {zc + 4} container.0 with minecraft:emerald 5", 0.3)
+    op.run(f"setblock 111 {fy + 1} {zc + 3} minecraft:redstone_block", 12)
+    got = "".join(op.run(f"data get block 114 {fy} {zc + 2} Items", 0.5))
+    finfo = "".join(op.run(f"create info 110 {fy + 1} {zc + 2}", 0.4))
+    expect("Dock" in got and "emerald" in got, f"the package rides the chain to the Dock frogport's chest ({got} / {finfo})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

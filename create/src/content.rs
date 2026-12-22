@@ -98,6 +98,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
 fn faces(kind: Kind, style: Style) -> Faces {
     match (kind, style) {
         (Kind::Millstone, _) => Faces { side: tex!("millstone_side"), top: tex!("millstone_top"), bottom: tex!("millstone_bottom"), front: None },
+        (Kind::ChainConveyor, _) => Faces { side: tex!("chain_conveyor_side"), top: tex!("chain_conveyor_top"), bottom: tex!("chain_conveyor_top"), front: None },
         (Kind::CuckooClock, _) => Faces { side: tex!("clock_side"), top: tex!("clock_top"), bottom: tex!("clock_side"), front: Some(tex!("clock_front")) },
         (Kind::MysteriousCuckooClock, _) => Faces { side: tex!("clock_side"), top: tex!("clock_top"), bottom: tex!("clock_side"), front: Some(tex!("mysterious_clock_front")) },
         (Kind::Ejector, _) => Faces { side: tex!("deployer_side"), top: tex!("ejector_top"), bottom: tex!("andesite_casing"), front: Some(tex!("ejector_front")) },
@@ -144,7 +145,7 @@ fn material(kind: Kind) -> BlockMaterial {
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
         Kind::Clockwork | Kind::ElevatorPulley | Kind::Backtank | Kind::NetheriteBacktank => BlockMaterial::Metal,
-        Kind::GantryShaft | Kind::Flywheel => BlockMaterial::Metal,
+        Kind::GantryShaft | Kind::Flywheel | Kind::ChainConveyor => BlockMaterial::Metal,
         Kind::CuckooClock | Kind::MysteriousCuckooClock => WOODEN,
         Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
@@ -524,6 +525,7 @@ pub fn content() -> Content {
         .block(CustomBlock::new("packager", "Packager", tex!("packager_side")).front(tex!("packager_front")).material(BlockMaterial::Metal).hardness(2.0).turns(BlockTurn::Facing))
         .item(CustomItem::new("cardboard_package", "Package", tex!("cardboard_package")).max_stack(1))
         .item(CustomItem::new("package_filter", "Package Filter", tex!("package_filter")))
+        .block(CustomBlock::new("package_frogport", "Package Frogport", tex!("frogport_side")).top(tex!("frogport_top")).material(BlockMaterial::Metal).hardness(1.5))
         .block(CustomBlock::new("stock_link", "Stock Link", tex!("stock_link")).material(BlockMaterial::Metal).hardness(1.0))
         .block(CustomBlock::new("stock_ticker", "Stock Ticker", tex!("stock_ticker_side")).top(tex!("stock_ticker_top")).material(BlockMaterial::Metal).hardness(1.5))
         .block(CustomBlock::new("redstone_requester", "Redstone Requester", tex!("requester_side")).top(tex!("requester_top")).material(BlockMaterial::Metal).hardness(1.5))

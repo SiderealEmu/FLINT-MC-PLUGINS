@@ -27,7 +27,7 @@ SUPPORTED = {
     "andesite_alloy", "andesite_alloy_block", "andesite_casing", "iron_sheet", "golden_sheet",
     "copper_sheet", "wheat_flour", "dough", "propeller", "wrench", "goggles", "shaft",
     "cogwheel", "large_cogwheel", "andesite_encased_shaft", "gearbox", "vertical_gearbox",
-    "clutch", "gearshift", "encased_fan", "hand_crank", "water_wheel", "large_water_wheel", "flywheel", "cuckoo_clock", "mysterious_cuckoo_clock", "peculiar_bell", "haunted_bell", "desk_bell", "placard", "item_hatch", "tree_fertilizer", "vertical_gearbox", "transmitter", "pulp", "cardboard", "cardboard_block", "packager", "package_filter", "stock_link", "stock_ticker", "redstone_requester", "millstone",
+    "clutch", "gearshift", "encased_fan", "hand_crank", "water_wheel", "large_water_wheel", "flywheel", "cuckoo_clock", "mysterious_cuckoo_clock", "peculiar_bell", "haunted_bell", "desk_bell", "placard", "item_hatch", "tree_fertilizer", "vertical_gearbox", "transmitter", "pulp", "cardboard", "cardboard_block", "packager", "package_filter", "stock_link", "stock_ticker", "redstone_requester", "chain_conveyor", "package_frogport", "millstone",
     "mechanical_press", "mechanical_drill", "mechanical_saw", "speedometer", "stressometer",
     "creative_motor",
     # Processing (phase 3).

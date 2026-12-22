@@ -204,8 +204,12 @@ Done: cardboard and pulp, packages (up to nine stacks and an address; contents k
 plugin's database so stacks keep their data), the packager (redstone packs the container
 behind it, sign address, unpacking packages put into it), package filters on funnels,
 tunnels and chutes, stock links, the stock ticker (stock list, ordering a stack) and the
-redstone requester.
+redstone requester. Chain conveyors (joined with chains up to 32 blocks, four chains each,
+one chain item per 2.5 blocks; joined conveyors turn together) and package frogports
+(catch packages addressed to them into the container below, send packages put into them;
+packages take the shortest way to a matching frogport, or go round) are done too; packages
+on chains show as item displays.
 
-Still to do: chain conveyors, frogports and postboxes (and trains carrying packages), the
+Still to do: postboxes (and trains carrying packages), the
 repackager, the factory gauge, table cloths and shops, ordering any amount from the ticker,
 and players throwing packages.

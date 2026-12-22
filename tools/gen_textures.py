@@ -1480,6 +1480,25 @@ def main():
     rqt = casing()
     disc(rqt, 8, 8, 3, RED, (120, 20, 20))
     save("requester_top", rqt)
+    ccs = casing()
+    rect(ccs, 0, 6, 16, 10, IRON_DARK)
+    for x in range(0, 14, 3):
+        rect(ccs, x, 7, x + 2, 9, (150, 150, 156))
+    save("chain_conveyor_side", ccs)
+    cct = new(BACKING)
+    disc(cct, 8, 8, 7, (150, 150, 156), IRON_DARK)
+    disc(cct, 8, 8, 3, ANDESITE[1], None)
+    shaft_end(cct)
+    save("chain_conveyor_top", cct)
+    frs = casing()
+    rect(frs, 3, 4, 13, 12, (90, 160, 80))
+    rect(frs, 4, 5, 6, 7, BLACK)
+    rect(frs, 10, 5, 12, 7, BLACK)
+    rect(frs, 5, 9, 11, 10, (200, 80, 90))
+    save("frogport_side", frs)
+    frt = casing()
+    disc(frt, 8, 8, 5, (90, 160, 80), (60, 120, 50))
+    save("frogport_top", frt)
 
 
 if __name__ == "__main__":
