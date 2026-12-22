@@ -77,6 +77,9 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Valve, name: "fluid_valve", display: "Fluid Valve", style: Style::Facing },
     Def { kind: Kind::HosePulley, name: "hose_pulley", display: "Hose Pulley", style: Style::HorizontalFacing },
     Def { kind: Kind::PoweredShaft, name: "powered_shaft", display: "Shaft", style: Style::Axis },
+    Def { kind: Kind::SpeedController, name: "rotation_speed_controller", display: "Rotation Speed Controller", style: Style::Horizontal },
+    Def { kind: Kind::Turntable, name: "turntable", display: "Turntable", style: Style::Fixed },
+    Def { kind: Kind::SequencedGearshift, name: "sequenced_gearshift", display: "Sequenced Gearshift", style: Style::Axis },
 ];
 
 pub fn def(kind: Kind) -> &'static Def {

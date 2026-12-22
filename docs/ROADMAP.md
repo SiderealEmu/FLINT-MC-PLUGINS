@@ -111,7 +111,10 @@ Tracks, stations, signals, schedules. Needs everything above.
 Done: steam engines and fluid tank boilers (Create's size, water and heat levels, passive
 heat, engines sharing a boiler, 16 to 64 RPM and 1024 SU per RPM of efficiency).
 
-Still to do: the steam whistle, rotation speed controller, sequenced gearshift, the
-turntable, the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
+Done too: the rotation speed controller (set with a form), the sequenced gearshift (five
+steps of turn by angle, turn for distance, delay, await and end, set with a form; Create's
+timing), the turntable.
+
+Still to do: the steam whistle, the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
 face was clicked; encased cogwheels keep a shaft out of each end), the decoration blocks (palettes,
 windows, copper), Create's advancements, the ponder scenes as books.

@@ -224,6 +224,14 @@ pub enum Kind {
     HosePulley,
     /// A shaft a steam engine drives (`PoweredShaftBlock`): a shaft that is a source.
     PoweredShaft,
+    /// The rotation speed controller (`SpeedControllerBlock`): a shaft through it, and the
+    /// large cogwheel on top turns at the speed it is set to.
+    SpeedController,
+    /// The sequenced gearshift (`SequencedGearshiftBlock`): passes the turn on only while
+    /// its program runs, at the speed each step asks.
+    SequencedGearshift,
+    /// The turntable (`TurntableBlock`): turns about the vertical, driven from below.
+    Turntable,
 }
 
 /// How a part sits in the world.
@@ -271,7 +279,7 @@ impl Part {
             // Gearboxes have shafts on the four sides around their axis.
             (Kind::Gearbox, Orient::Axis(a)) => face.axis() != a,
             // The millstone is driven from below (`MillstoneBlock`).
-            (Kind::Millstone, _) => face == Dir::Down,
+            (Kind::Millstone | Kind::Turntable, _) => face == Dir::Down,
             // A creative motor's shaft points out of its face.
             (Kind::CreativeMotor, Orient::Facing(f)) => face == f,
             // Cranks, drills, saws and fans take their shaft from behind.
@@ -309,7 +317,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley => 4.0,
+            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm => 2.0,
             _ => 0.0,
         }
@@ -329,7 +337,7 @@ impl Part {
     /// (`DirectionalShaftHalvesBlockEntity`) turn their sides differently depending on
     /// which side the power comes from.
     fn has_halves(&self) -> bool {
-        matches!(self.kind, Kind::Gearbox | Kind::Clutch | Kind::Gearshift)
+        matches!(self.kind, Kind::Gearbox | Kind::Clutch | Kind::Gearshift | Kind::SequencedGearshift)
     }
 
     pub fn is_belt(&self) -> bool {
@@ -354,6 +362,8 @@ pub struct Node {
     pub chain: Option<Axis>,
     /// For a source, the stress capacity it adds per RPM it makes (`calculateAddedStressCapacity`).
     pub capacity: f32,
+    /// A speed controller's target speed, or a sequenced gearshift's modifier for its step.
+    pub target: f32,
 }
 
 /// `ChainDriveBlock.updateShape` as a chain drive is placed: its chain runs toward the first
@@ -452,6 +462,8 @@ fn axis_modifier(node: &Node, dir: Dir, source: Option<Dir>) -> f32 {
         }
         Kind::Clutch if dir != source && node.powered => 0.0,
         Kind::Gearshift if dir != source && node.powered => -1.0,
+        // `SequencedGearshiftBlockEntity.getRotationSpeedModifier`.
+        Kind::SequencedGearshift if dir != source => node.target,
         _ => 1.0,
     }
 }
@@ -475,6 +487,12 @@ pub fn speed_modifier(from: Pos, f: &Node, to: Pos, t: &Node, from_source: Optio
     // modifier is 1, as in Create.
     if by_axis {
         return axis_modifier(f, direction, from_source);
+    }
+
+    // `isLargeCogToSpeedController`: a speed controller drives the large cogwheel on top
+    // (the solver gives the cogwheel the controller's target speed).
+    if controls(from, f, to, t) {
+        return 1.0;
     }
 
     // `BeltBlockEntity.propagateRotationTo`: the segments of one belt all turn alike.
@@ -525,6 +543,16 @@ pub fn speed_modifier(from: Pos, f: &Node, to: Pos, t: &Node, from_source: Optio
         }
     }
     0.0
+}
+
+/// `RotationPropagator.isLargeCogToSpeedController`: a large cogwheel lying level on top of
+/// a speed controller, across the controller's shaft.
+pub fn controls(from: Pos, f: &Node, to: Pos, t: &Node) -> bool {
+    if f.part.kind != Kind::SpeedController || !t.part.is_large_cog() || to != from.offset(Dir::Up) {
+        return false;
+    }
+    let axis = t.part.rotation_axis();
+    axis != Axis::Y && axis != f.part.rotation_axis()
 }
 
 /// `RotationPropagator.isLargeToSmallCog`; the offset goes from the large cog to the small.
@@ -638,7 +666,9 @@ pub fn solve_parts(world: &impl World, members: &[Pos]) -> Solution {
                     if m == 0.0 {
                         continue;
                     }
-                    let new_speed = cur_speed * m;
+                    // `SpeedControllerBlockEntity.getConveyedSpeed`: the target, whatever the
+                    // controller turns at.
+                    let new_speed = if controls(cur, &cn, nb, nn) { if cur_speed == 0.0 { 0.0 } else { cn.target } } else { cur_speed * m };
                     if new_speed.abs() > MAX_SPEED {
                         sol.destroy = Some(cur);
                         return sol;
@@ -706,11 +736,11 @@ mod tests {
 
     fn axis(kind: Kind, a: Axis) -> Node {
         let part = Part::new(kind, Orient::Axis(a));
-        Node { part, generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity() }
+        Node { part, generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0 }
     }
     fn facing(kind: Kind, d: Dir, generated: f32) -> Node {
         let part = Part::new(kind, Orient::Facing(d));
-        Node { part, generated, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity() }
+        Node { part, generated, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0 }
     }
     fn motor(d: Dir, rpm: f32) -> Node {
         facing(Kind::CreativeMotor, d, convert_to_direction(rpm, d))
@@ -822,7 +852,7 @@ mod tests {
         // A millstone on top of that is too much.
         w.insert(Pos::new(0, 0, -1), axis(Kind::Shaft, Axis::Z));
         w.insert(Pos::new(0, 0, -2), axis(Kind::Gearbox, Axis::X));
-        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: 0.0 });
+        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: 0.0, target: 0.0 });
         let s = solve(&w, Pos::new(0, 0, 0));
         assert!(s.network(Pos::new(0, 0, 0)).unwrap().overstressed());
         assert_eq!(s.speed(Pos::new(0, 0, 1)), 0.0);

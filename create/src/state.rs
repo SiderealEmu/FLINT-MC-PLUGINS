@@ -81,6 +81,9 @@ pub struct State {
     // which way it turns the shaft. Worked out again from the boiler, so not saved.
     pub engine: f32,
     pub engine_dir: i8,
+    /// A sequenced gearshift's modifier for the step it runs (0 while idle); set from its
+    /// program, which the plugin keeps (`crate::sequencer`).
+    pub seq_mod: i8,
 }
 
 fn stack_str(s: &Stack) -> String {

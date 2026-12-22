@@ -55,6 +55,7 @@ fn axis_tex(kind: Kind) -> AxisTex {
         Kind::ChainDrive => AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("chain_drive_side"), side_v: tex!("chain_drive_side") },
         Kind::ChainGearshift => AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("chain_gearshift_side"), side_v: tex!("chain_gearshift_side") },
         Kind::Clutch => AxisTex { end: tex!("clutch_end"), side_h: tex!("clutch_side"), side_v: tex!("clutch_side") },
+        Kind::SequencedGearshift => AxisTex { end: tex!("shaft_end"), side_h: tex!("sequencer_side"), side_v: tex!("sequencer_side") },
         Kind::Gearshift => AxisTex { end: tex!("gearshift_end"), side_h: tex!("gearshift_side"), side_v: tex!("gearshift_side") },
         Kind::WaterWheel => AxisTex { end: tex!("water_wheel_face"), side_h: tex!("water_wheel_side"), side_v: tex!("water_wheel_side") },
         Kind::Speedometer => AxisTex { end: tex!("machine_back"), side_h: tex!("speedometer_face"), side_v: tex!("speedometer_face") },
@@ -96,6 +97,8 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::SideBeltPulley, _) => Faces { side: tex!("belt_top"), top: tex!("shaft_end"), bottom: tex!("shaft_end"), front: Some(tex!("belt_side")) },
         (Kind::Mixer, _) => Faces { side: tex!("mixer_side"), top: tex!("mixer_top"), bottom: tex!("mixer_bottom"), front: None },
         (Kind::Arm, _) => Faces { side: tex!("arm_side"), top: tex!("arm_top"), bottom: tex!("brass_casing"), front: None },
+        (Kind::Turntable, _) => Faces { side: tex!("turntable_side"), top: tex!("turntable_top"), bottom: tex!("shaft_end"), front: None },
+        (Kind::SpeedController, _) => Faces { side: tex!("speed_controller_side"), top: tex!("speed_controller_top"), bottom: tex!("brass_casing"), front: None },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
             Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
@@ -137,6 +140,7 @@ fn material(kind: Kind) -> BlockMaterial {
         Kind::Pump | Kind::Valve => BlockMaterial::Metal,
         Kind::HosePulley => WOODEN,
         Kind::PoweredShaft => BlockMaterial::Metal,
+        Kind::SpeedController | Kind::SequencedGearshift | Kind::Turntable => WOODEN,
     }
 }
 
