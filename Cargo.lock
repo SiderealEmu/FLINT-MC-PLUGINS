@@ -87,8 +87,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.36.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#782f8afe441ef5eb273e294d86108100b21a3483"
+version = "0.39.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#d67bad738f7afae96b1cd035e76899b805219f36"
 dependencies = [
  "wit-bindgen",
 ]
@@ -196,6 +196,14 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "pangaea"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+ "serde_json",
 ]
 
 [[package]]

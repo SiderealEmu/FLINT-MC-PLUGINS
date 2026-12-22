@@ -9,6 +9,7 @@ to install on their side.
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
+| [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
@@ -27,7 +28,7 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.36 (the version of `flint-plugin` in `Cargo.lock`).
+built for 0.39 (the version of `flint-plugin` in `Cargo.lock`).
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
 
@@ -37,6 +38,7 @@ built for 0.36 (the version of `flint-plugin` in `Cargo.lock`).
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, `tools/maps_bot.py` for Maps, `tools/uniquemobs_bot.py` for Unique Mobs, and
+Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
+Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, and
 `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.
