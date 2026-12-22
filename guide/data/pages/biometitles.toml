@@ -1,0 +1,8 @@
+name = "Biome Titles"
+summary = "Shows a biome's name when you enter it"
+about = """
+Walk into a biome and its name shows on the screen: big the first time, smaller after that. The Nether, the End and other dimensions show their names too.
+"""
+start = """
+There is nothing to do but travel. /biometitles lists the biomes you have found, and /biometitles off stops the names for you.
+"""
