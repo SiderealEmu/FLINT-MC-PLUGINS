@@ -117,7 +117,7 @@ fn active(c: &Create, k: &Key) -> bool {
 /// while powered.
 pub fn accepts(c: &Create, k: &Key, id: &str) -> bool {
     let Some(ch) = c.chutes.get(k) else { return false };
-    ch.item.is_none() && (!ch.smart || (ch.filter.as_deref().map_or(true, |f| f == id) && !world::powered(k)))
+    ch.item.is_none() && (!ch.smart || (ch.filter.as_deref().map_or(true, |f| crate::filter::matches(f, id)) && !world::powered(k)))
 }
 
 /// A smart chute's filter: the item used on it, or none with an empty hand.
@@ -127,7 +127,7 @@ pub fn set_filter(c: &mut Create, player: &Player, k: Key, item: Option<&str>) -
         return false;
     }
     ch.filter = item.map(|s| s.to_string());
-    let what = item.unwrap_or("anything");
+    let what = item.map(crate::filter::show).unwrap_or_else(|| "anything".into());
     server::send_action_bar(player.id, &format!("§6Smart Chute§7: lets through §f{what}"));
     let ch = ch.clone();
     save_chute(&k, &ch);
@@ -327,7 +327,7 @@ fn take_input(c: &mut Create, k: &Key, m: f32) {
     if !active(c, k) || c.chutes[k].facing.is_some() {
         return;
     }
-    let pass = move |id: &str| filter.as_deref().map_or(true, |f| f == id);
+    let pass = move |id: &str| filter.as_deref().map_or(true, |f| crate::filter::matches(f, id));
     let amount = if smart { 64 } else { 16 };
     let (from, at) = if m < 0.0 { ((k.0, k.1.add(0, 1, 0)), 1.0) } else { ((k.0, k.1.add(0, -1, 0)), 0.0) };
     if !c.chutes.contains_key(&from) && inv::has_inventory(c, &from) {
@@ -393,7 +393,7 @@ pub fn describe(ch: &Chute) -> String {
         what += &format!(" §7| slants down to the {}", d.opposite().name());
     }
     if ch.smart {
-        let filter = ch.filter.as_deref().map(|x| format!(" §7| only §f{x}")).unwrap_or_default();
+        let filter = ch.filter.as_deref().map(|x| format!(" §7| §f{}", crate::filter::show(x))).unwrap_or_default();
         return format!("§6Smart Chute§7: §f{what}{filter}");
     }
     format!("§6Chute§7: §f{what}")

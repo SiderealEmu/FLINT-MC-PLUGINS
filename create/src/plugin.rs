@@ -39,6 +39,17 @@ pub struct Create {
     last_use: HashMap<i32, u64>,
     pub cannon_ready: HashMap<i32, u64>,
     pub mirroring: bool,
+    pub quills: HashMap<i32, (Option<Key>, Option<Key>)>,
+    pub quill_forms: HashMap<u32, ()>,
+    pub table_forms: HashMap<u32, Vec<String>>,
+    pub cannons: HashMap<Key, crate::schematic::Cannon>,
+    pub toolboxes: std::collections::HashSet<Key>,
+    pub toolbox_menus: HashMap<u32, Key>,
+    pub clipboard_forms: HashMap<u32, ()>,
+    pub reach: HashMap<i32, u8>,
+    pub filter_menus: HashMap<u32, (i32, u8)>,
+    pub remotes: HashMap<i32, crate::controller::Remote>,
+    pub backtanks: HashMap<Key, crate::diving::Tank>,
     pub wand_forms: HashMap<u32, ()>,
     pub shots: HashMap<i32, crate::cannon::Shot>,
     /// Creative motor forms waiting for an answer: form id -> motor.
@@ -363,6 +374,8 @@ impl Create {
         crate::whistle::block_changed(self, pos, old, new);
         crate::nixie::block_changed(self, pos, old, new);
         crate::seat::block_changed(self, pos, old, new);
+        crate::toolbox::block_changed(self, pos, old, new);
+        crate::schematic::block_changed(self, pos, old, new);
         crate::elevator::block_changed(self, pos, old, new);
         crate::cart::block_changed(self, pos, old, new);
         crate::display::block_changed(self, pos, old, new);
@@ -419,6 +432,10 @@ impl Create {
         crate::display::tick(self);
         crate::train::tick(self);
         crate::cannon::tick(self);
+        crate::diving::tick(self);
+        crate::controller::tick(self);
+        crate::extendo::tick(self);
+        crate::schematic::tick(self);
         crate::piston::tick(self);
         crate::bearing::tick(self);
         crate::pulley::tick(self);
@@ -489,6 +506,9 @@ impl Create {
         }
         if let Some(f) = self.funnels.get(k) {
             return crate::funnel::describe(f);
+        }
+        if let Some(s) = crate::schematic::describe(self, k) {
+            return s;
         }
         if let Some(s) = crate::tunnel::describe(self, k) {
             return s;
@@ -826,12 +846,14 @@ impl Plugin for Create {
         crate::gantry::land_all(self);
         crate::cart::land_all(self);
         crate::train::land_all(self);
+        crate::extendo::clear(self);
     }
 
     fn enable() -> Result<Self, String> {
         let mut me = Create { rng: 0x9E37_79B9_7F4A_7C15 ^ server::game_time(), ..Create::default() };
         state::init()?;
         crate::processing::init()?;
+        crate::schematic::init()?;
         crate::processing::load(&mut me)?;
         crate::redstone::restore(&me);
         for (k, part, st) in state::load()? {
@@ -876,14 +898,45 @@ impl Plugin for Create {
         if player.held_item.as_ref().is_some_and(|i| i.id == crate::arm::ARM) && crate::arm::deselect(self, &player, k) {
             return Outcome::Cancel;
         }
+        if let Some(kind) = self.parts.get(&k).map(|e| e.part.kind).filter(|kd| matches!(kd, Kind::Backtank | Kind::NetheriteBacktank)) {
+            crate::diving::removed(self, k, kind, player.game_mode != GameMode::Creative);
+        }
         if self.parts.contains_key(&k) {
             self.remove_part(k);
         }
         Outcome::Allow
     }
 
-    fn on_block_change(&mut self, pos: BlockPos, old: String, new: String, _cause: BlockCause) -> Outcome {
+    fn on_block_change(&mut self, pos: BlockPos, old: String, new: String, cause: BlockCause) -> Outcome {
+        let k = state::key(&pos);
+        if self.backtanks.contains_key(&k) && world::id(&new) != world::id(&old) {
+            let kind = if world::id(&old) == "create:netherite_backtank_block" { Kind::NetheriteBacktank } else { Kind::Backtank };
+            crate::diving::removed(self, k, kind, cause == BlockCause::Explosion);
+        }
         self.changed(pos, &old, &new);
+        Outcome::Allow
+    }
+
+    fn on_swap_hands(&mut self, player: Player) -> Outcome {
+        if crate::toolbox::key(self, &player) {
+            return Outcome::Cancel;
+        }
+        Outcome::Allow
+    }
+
+    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
+        if self.toolbox_menus.contains_key(&menu) {
+            crate::toolbox::click(self, &player, menu, slot);
+        }
+        if self.filter_menus.contains_key(&menu) {
+            crate::filter::click(self, &player, menu, slot);
+        }
+        Outcome::Allow
+    }
+
+    fn on_menu_close(&mut self, _player: Player, menu: u32) -> Outcome {
+        self.filter_menus.remove(&menu);
+        self.toolbox_menus.remove(&menu);
         Outcome::Allow
     }
 
@@ -985,6 +1038,71 @@ impl Plugin for Create {
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        // Schematics: the quill marks corners and saves, the table writes empty schematics,
+        // a schematic is set down on a block, and the cannon takes schematics and gunpowder.
+        if hand == Hand::MainHand {
+            let here = block.map(|b| server::get_block(b)).unwrap_or_default();
+            let hid = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+            if world::id(&here) == crate::schematic::CANNON {
+                let k = state::key(&block.unwrap());
+                if self.first_use(player.id) && crate::schematic::use_cannon(self, &player, k) {
+                    return Outcome::Cancel;
+                }
+            } else if world::id(&here) == crate::schematic::TABLE && hid == crate::schematic::EMPTY {
+                if self.first_use(player.id) {
+                    crate::schematic::table(self, &player);
+                }
+                return Outcome::Cancel;
+            } else if hid == crate::schematic::QUILL {
+                if self.first_use(player.id) {
+                    match block {
+                        Some(b) => crate::schematic::quill_on(self, &player, b),
+                        None => crate::schematic::quill_air(self, &player),
+                    }
+                }
+                return Outcome::Cancel;
+            } else if hid == crate::schematic::SCHEMATIC {
+                if let Some(b) = block {
+                    let face = server::clicked().map(|c| c.face).or_else(|| player.target_block(8.0).map(|t| t.face)).unwrap_or(Direction::Up);
+                    if self.first_use(player.id) {
+                        crate::schematic::deploy(&player, b, face);
+                    }
+                    return Outcome::Cancel;
+                }
+            }
+        }
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::clipboard::CLIPBOARD) {
+            if self.first_use(player.id) {
+                let used = block.map(|b| state::key(&b)).is_some_and(|k| crate::clipboard::use_on(self, &player, &k));
+                if !used && block.is_none() {
+                    crate::clipboard::open(self, &player);
+                }
+            }
+            return Outcome::Cancel;
+        }
+        if hand == Hand::MainHand && block.is_none() && item.as_ref().is_some_and(|i| i.id == crate::filter::FILTER) {
+            if self.first_use(player.id) {
+                crate::filter::open(self, &player);
+            }
+            return Outcome::Cancel;
+        }
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::controller::CONTROLLER) {
+            if self.first_use(player.id) {
+                let on_link = block.map(|b| state::key(&b)).is_some_and(|k| crate::controller::use_on_link(self, &player, &k));
+                if !on_link {
+                    crate::controller::toggle(self, &player);
+                }
+            }
+            return Outcome::Cancel;
+        }
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| crate::diving::is_tank(&i.id)) {
+            if let (Some(b), Some(st)) = (block, item.as_ref()) {
+                let face = server::clicked().map(|c| c.face).or_else(|| player.target_block(8.0).map(|t| t.face)).unwrap_or(Direction::Up);
+                if self.first_use(player.id) && crate::diving::set_down(self, &player, st, b, face) {
+                    return Outcome::Cancel;
+                }
+            }
+        }
         if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::symmetry::WAND) {
             if self.first_use(player.id) {
                 match (block, server::clicked()) {
@@ -1193,7 +1311,7 @@ impl Plugin for Create {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
             }
-            if !crate::tunnel::use_tunnel(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+            if !crate::tunnel::use_tunnel(self, &player, k, crate::filter::filter_string(item.as_ref()).as_deref()) {
                 if let Some(t) = self.tunnels.get(&k) {
                     if let Ok(id) = crate::tunnel::form(&player, t) {
                         self.tunnel_forms.insert(id, k);
@@ -1210,6 +1328,9 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
         }
+        if crate::toolbox::is_toolbox(here_id) && held.ends_with("_dye") && self.first_use(player.id) && crate::toolbox::dye(self, &player, k, held) {
+            return Outcome::Cancel;
+        }
         if crate::seat::is_seat(here_id) && crate::seat::interact(self, &player, k, held) {
             return Outcome::Cancel;
         }
@@ -1221,7 +1342,8 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
             if held != WRENCH {
-                if crate::redstone::interact(self, &player, k, held).is_some() {
+                let fheld = crate::filter::filter_string(item.as_ref()).unwrap_or_default();
+                if crate::redstone::interact(self, &player, k, &fheld).is_some() {
                     if let Some(id) = crate::redstone::form(self, &player, &k) {
                         self.switch_forms.insert(id, k);
                     }
@@ -1233,7 +1355,7 @@ impl Plugin for Create {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
             }
-            if crate::chute::set_filter(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+            if crate::chute::set_filter(self, &player, k, crate::filter::filter_string(item.as_ref()).as_deref()) {
                 return Outcome::Cancel;
             }
         }
@@ -1245,7 +1367,7 @@ impl Plugin for Create {
                 crate::funnel::wrench(self, &player, k);
                 return Outcome::Cancel;
             }
-            if crate::funnel::set_filter(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+            if crate::funnel::set_filter(self, &player, k, crate::filter::filter_string(item.as_ref()).as_deref()) {
                 return Outcome::Cancel;
             }
         }
@@ -1314,6 +1436,33 @@ impl Plugin for Create {
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if self.quill_forms.remove(&form).is_some() {
+            if let FormResponse::Values(values) = response {
+                if let Some(FormValue::Text(name)) = values.into_iter().next() {
+                    match crate::schematic::save_selection(self, &player, &name) {
+                        Ok(n) => player.send_message(&format!("§6Schematic saved§7: {n} blocks. Write it onto an empty schematic at a schematic table.")),
+                        Err(e) => player.send_message(&format!("§c{e}")),
+                    }
+                }
+            }
+            return Outcome::Allow;
+        }
+        if let Some(list) = self.table_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                if let Some(FormValue::Choice(i)) = values.into_iter().next() {
+                    if let Some(name) = list.get(i as usize) {
+                        crate::schematic::write(&player, name);
+                    }
+                }
+            }
+            return Outcome::Allow;
+        }
+        if self.clipboard_forms.remove(&form).is_some() {
+            if let FormResponse::Values(values) = response {
+                crate::clipboard::form(&player, values);
+            }
+            return Outcome::Allow;
+        }
         if self.wand_forms.remove(&form).is_some() {
             if let FormResponse::Values(values) = response {
                 crate::symmetry::form(&player, values);
@@ -1398,6 +1547,47 @@ impl Plugin for Create {
             return Outcome::Allow;
         };
         match args.first().map(String::as_str) {
+            Some("controller") if args.len() == 6 && args[1] == "bind" => {
+                // `/create controller bind <button 0-5> <x> <y> <z>`: binds a button of the
+                // held controller to a link's frequency, for operators.
+                let n: Vec<i32> = args[2..].iter().filter_map(|a| a.parse().ok()).collect();
+                let k = state::key(&BlockPos::in_dimension(p.location.dimension, n.get(1).copied().unwrap_or(0), n.get(2).copied().unwrap_or(0), n.get(3).copied().unwrap_or(0)));
+                let ok = n.len() == 4 && crate::redstone::frequency_of(self, &k).is_some_and(|f| crate::controller::bind(&p, n[0] as usize, f));
+                server::reply(if ok { "Button bound." } else { "§cHold a linked controller, and name a button 0-5 and a redstone link." });
+                return Outcome::Allow;
+            }
+            Some("filter") if args.len() >= 2 && matches!(args[1].as_str(), "allow" | "deny") => {
+                // `/create filter allow|deny <item>...`: the filter screen's list, for operators.
+                let ok = crate::filter::set_list(&p, args[1] == "deny", &args[2..]);
+                server::reply(if ok { "Filter set." } else { "§cHold a filter." });
+                return Outcome::Allow;
+            }
+            Some("clipboard") if args.len() >= 2 => {
+                // `/create clipboard <entry>;<entry>...` (a leading `+` ticks one): the
+                // clipboard's form, for operators.
+                let line = args[1..].join(" ");
+                let entries = line.split(';').filter(|e| !e.trim().is_empty()).map(|e| (e.trim().starts_with('+'), e.trim().trim_start_matches('+').to_string())).collect();
+                let ok = crate::clipboard::write(&p, entries);
+                server::reply(if ok { "Clipboard written." } else { "§cHold a clipboard." });
+                return Outcome::Allow;
+            }
+            Some("schematic") if args.len() >= 3 && matches!(args[1].as_str(), "save" | "write") => {
+                // `/create schematic save <name>` (the quill's form) and `write <name>` (the
+                // table's), for operators.
+                let name = args[2..].join(" ");
+                let msg = if args[1] == "save" {
+                    match crate::schematic::save_selection(self, &p, &name) {
+                        Ok(n) => format!("Saved {n} blocks."),
+                        Err(e) => format!("§c{e}"),
+                    }
+                } else if crate::schematic::write(&p, &name) {
+                    "Written.".to_string()
+                } else {
+                    "§cHold an empty schematic, and name a saved build.".to_string()
+                };
+                server::reply(&msg);
+                return Outcome::Allow;
+            }
             Some("mirror") if args.len() == 2 => {
                 // `/create mirror <0-4>`: the wand form's choice of mirror, for operators.
                 let ok = args[1].parse::<usize>().is_ok_and(|i| crate::symmetry::set_kind(&p, i));
@@ -1494,7 +1684,10 @@ impl Plugin for Create {
                 }
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                 match self.parts.get(&k) {
-                    Some(e) => server::reply(&self.describe(&k, e, true)),
+                    Some(e) => {
+                        let extra = crate::diving::describe(self, &k).map(|s| format!(" §7| {s}")).unwrap_or_default();
+                        server::reply(&format!("{}{extra}", self.describe(&k, e, true)))
+                    }
                     None => server::reply(&self.describe_other(&k)),
                 }
             }

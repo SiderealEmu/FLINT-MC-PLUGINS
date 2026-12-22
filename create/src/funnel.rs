@@ -117,7 +117,7 @@ pub fn set_filter(c: &mut Create, player: &Player, k: Key, item: Option<&str>) -
         return false;
     }
     f.filter = item.map(|s| s.to_string());
-    let what = item.unwrap_or("anything");
+    let what = item.map(crate::filter::show).unwrap_or_else(|| "anything".into());
     server::send_action_bar(player.id, &format!("§6Brass Funnel§7: lets through §f{what}"));
     let f = f.clone();
     save_funnel(&k, &f);
@@ -125,7 +125,7 @@ pub fn set_filter(c: &mut Create, player: &Player, k: Key, item: Option<&str>) -
 }
 
 pub fn passes(f: &Funnel, id: &str) -> bool {
-    f.filter.as_deref().map_or(true, |x| x == id)
+    f.filter.as_deref().map_or(true, |x| crate::filter::matches(x, id))
 }
 
 /// `FunnelBlockEntity.tick` for every funnel.
@@ -184,7 +184,7 @@ fn push_to_belt(c: &mut Create, k: Key, dir: Dir, behind: Key, seg: Key, f: Funn
         return;
     }
     let filter = f.filter.clone();
-    let accept = move |id: &str| filter.as_deref().map_or(true, |x| x == id);
+    let accept = move |id: &str| filter.as_deref().map_or(true, |x| crate::filter::matches(x, id));
     let Some(s) = inv::extract(c, &behind, 64, &accept, true) else { return };
     let fits = s.count - crate::belt::insert_at(c, &seg, Some(dir), &s.id, s.count, true);
     if fits == 0 {
@@ -225,7 +225,7 @@ fn extract(c: &mut Create, k: Key, dir: Dir, behind: Key, f: Funnel) {
         return;
     }
     let filter = f.filter.clone();
-    let accept = move |id: &str| filter.as_deref().map_or(true, |x| x == id);
+    let accept = move |id: &str| filter.as_deref().map_or(true, |x| crate::filter::matches(x, id));
     let Some(s) = inv::extract(c, &behind, 64, &accept, false) else { return };
     let Ok(id) = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(64) as u8), out) else {
         // Put it back rather than lose it.
@@ -243,7 +243,7 @@ pub fn describe(f: &Funnel) -> String {
     let name = if f.brass { "Brass Funnel" } else { "Andesite Funnel" };
     let mode = if f.extracting { "extracts" } else { "inserts" };
     let mode = if f.extended { format!("{mode} §7| §freaches over the belt") } else { mode.to_string() };
-    let filter = f.filter.as_deref().map(|x| format!(" §7| only §f{x}")).unwrap_or_default();
+    let filter = f.filter.as_deref().map(|x| format!(" §7| §f{}", crate::filter::show(x))).unwrap_or_default();
     format!("§6{name}§7: §f{mode}{filter}")
 }
 
