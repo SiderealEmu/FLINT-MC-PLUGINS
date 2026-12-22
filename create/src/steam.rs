@@ -115,7 +115,7 @@ fn heat_of(c: &Create, k: &Key) -> i32 {
     }
     let s = world::block_at(k, k.1);
     match world::id(&s) {
-        "minecraft:magma_block" | "minecraft:lava" | "minecraft:fire" | "minecraft:soul_fire" => 0,
+        "minecraft:magma_block" | "minecraft:lava" | "minecraft:fire" | "minecraft:soul_fire" | crate::processing::LIT_BURNER | crate::processing::LIT_SOUL_BURNER => 0,
         "minecraft:campfire" | "minecraft:soul_campfire" if world::prop(&s, "lit") != Some("false") => 0,
         _ => -1,
     }

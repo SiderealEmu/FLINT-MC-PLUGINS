@@ -331,8 +331,13 @@ walking off or the lectern going stops it; sneak-using it takes the controller b
 
 The copper valve handle turns its shaft by a set angle per use (45° to start; `/create valve
 <degrees>` sets -180 to 180, the value box), backwards when sneaking. Without sequence
-contexts the angle is turned by time at 32 RPM rather than stopped exactly. The fifteen dyed
+contexts the angle is turned by time at 32 RPM rather than stopped exactly. The sixteen dyed
 handles are still to do: each needs its own part kind.
+
+Flint and steel lights an empty blaze burner without a blaze (the lit blaze burner): it heats
+boilers and basins passively, soul sand or soil gives it a soul flame, and a shovel puts it
+out (Flint has no call to wear the tool down). Fans now count blaze burners as catalysts: a
+lit or smouldering burner smokes, a soul-flamed one haunts, a kindled or seething one blasts.
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they

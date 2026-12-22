@@ -480,7 +480,7 @@ def main():
     rect(basin_top, 2, 2, 14, 14, (60, 62, 60))
     save("basin_top", basin_top)
     # Blaze burner: an iron cage, empty or with a blaze inside.
-    for state, inside in [("empty", BLACK), ("smouldering", (120, 60, 20)), ("kindled", (250, 160, 30)), ("seething", (90, 170, 250))]:
+    for state, inside in [("empty", BLACK), ("smouldering", (120, 60, 20)), ("kindled", (250, 160, 30)), ("seething", (90, 170, 250)), ("lit", (230, 110, 20)), ("lit_soul", (50, 190, 210))]:
         side = new([inside])
         if state != "empty":
             noise(side, [inside, (min(inside[0] + 40, 255), min(inside[1] + 40, 255), inside[2])], (4, 4, 12, 12))

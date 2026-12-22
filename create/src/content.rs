@@ -478,6 +478,12 @@ pub fn content() -> Content {
         c = c.block(b);
     }
 
+    // A blaze burner lit with flint and steel, no blaze in it (`LitBlazeBurnerBlock`), with
+    // a regular or soul flame.
+    for (id, name, tex, light) in [("lit_blaze_burner", "Lit Blaze Burner", tex!("blaze_burner_lit"), 13), ("lit_blaze_burner_soul", "Lit Blaze Burner (Soul)", tex!("blaze_burner_lit_soul"), 10)] {
+        c = c.block(CustomBlock::new(id, name, tex).material(BlockMaterial::Metal).hardness(1.5).light(light).drops("create:empty_blaze_burner", 1, 1));
+    }
+
     // Kinetic blocks: one per part, turning the way Create's does.
     // Fluids: copper casing, pipes, tanks, the spout and the item drain.
     c = c

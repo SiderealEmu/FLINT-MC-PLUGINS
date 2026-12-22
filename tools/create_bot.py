@@ -3103,6 +3103,41 @@ def main():
     still = info(op, 203, fy, zv)
     expect("32 RPM" in turning and "32 RPM" not in still and "turns §f180" in shown, f"a valve handle turns its shaft briefly and takes an angle ({turning} / {still} / {r} / {shown})")
 
+    # 123. Flint and steel lights an empty blaze burner; a fan blowing through the lit burner
+    # smokes beef. Soul sand turns its flame blue, and a shovel puts it out.
+    zl = 1410
+    near(203, fy, zl - 3)
+    op.run(f"fill 199 {fy} {zl - 2} 208 {fy + 2} {zl + 2} air")
+    op.run(f"setblock 202 {fy} {zl} create:empty_blaze_burner", 0.4)
+    give_held("minecraft:flint_and_steel")
+    op.use_on(202, fy, zl, 1)
+    op.pump(0.6)
+    lit = passed(op, f"if block 202 {fy} {zl} create:lit_blaze_burner")
+    op.run(f"setblock 200 {fy} {zl} create:creative_motor[facing=east]")
+    op.run(f"setblock 201 {fy} {zl} create:encased_fan[facing=east]")
+    op.run(f"fill 206 {fy} {zl - 1} 206 {fy + 2} {zl + 1} stone")
+    op.run(f"fill 203 {fy} {zl - 1} 205 {fy} {zl - 1} stone")
+    op.run(f"fill 203 {fy} {zl + 1} 205 {fy} {zl + 1} stone", 0.6)
+    op.run(f"summon item 204.5 {fy + 0.2} {zl}.5 {{Item:{{id:\"minecraft:beef\",count:1}}}}", 0.3)
+    op.pump(8.0)
+    smoked = False
+    for _ in range(8):
+        smoked = passed(op, f"if entity @e[type=item,x=202,y={fy - 1},z={zl - 2},dx=5,dy=3,dz=4,nbt={{Item:{{id:\"minecraft:cooked_beef\"}}}}]")
+        if smoked:
+            break
+        op.pump(2.0)
+    op.run(f"setblock 200 {fy} {zl} air", 0.3)
+    give_held("minecraft:soul_sand")
+    op.use_on(202, fy, zl, 1)
+    op.pump(0.6)
+    soul = passed(op, f"if block 202 {fy} {zl} create:lit_blaze_burner_soul")
+    give_held("minecraft:iron_shovel")
+    op.use_on(202, fy, zl, 1)
+    op.pump(0.6)
+    out = passed(op, f"if block 202 {fy} {zl} create:empty_blaze_burner")
+    expect(lit and smoked and soul and out, f"a lit blaze burner smokes beef, takes a soul flame and goes out (lit {lit}, smoked {smoked}, soul {soul}, out {out})")
+    op.run("kill @e[type=item]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -1302,6 +1302,9 @@ impl Plugin for Create {
             if crate::creative::interact(&player, held, b) {
                 return Outcome::Cancel;
             }
+            if crate::processing::use_lit_burner(b, held) {
+                return Outcome::Cancel;
+            }
         }
         // Copper shingles and tiles: axes scrape, honeycomb waxes.
         if hand == Hand::MainHand {

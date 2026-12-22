@@ -25,6 +25,8 @@ pub const BURNER: &str = "create:blaze_burner";
 pub const BURNER_KINDLED: &str = "create:blaze_burner_kindled";
 pub const BURNER_SEETHING: &str = "create:blaze_burner_seething";
 pub const EMPTY_BURNER: &str = "create:empty_blaze_burner";
+pub const LIT_BURNER: &str = "create:lit_blaze_burner";
+pub const LIT_SOUL_BURNER: &str = "create:lit_blaze_burner_soul";
 
 /// What a basin holds (`BasinBlockEntity`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -395,7 +397,7 @@ pub fn heat_under(c: &Create, basin: &Key) -> HeatLevel {
     let lit = world::prop(&s, "lit") != Some("false");
     // `AllBlockTags.PASSIVE_BOILER_HEATERS`.
     match id {
-        "minecraft:fire" | "minecraft:soul_fire" | "minecraft:lava" | "minecraft:magma_block" => HeatLevel::Smouldering,
+        "minecraft:fire" | "minecraft:soul_fire" | "minecraft:lava" | "minecraft:magma_block" | LIT_BURNER | LIT_SOUL_BURNER => HeatLevel::Smouldering,
         "minecraft:campfire" | "minecraft:soul_campfire" if lit => HeatLevel::Smouldering,
         _ => HeatLevel::None,
     }
@@ -517,6 +519,34 @@ pub fn use_burner(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
     server::play_sound(if b.fuel == 2 { "minecraft:entity.blaze.shoot" } else { "minecraft:entity.blaze.ambient" }, pos.center(), 0.5, 1.0, None);
     show_burner(c, k);
     true
+}
+
+/// Lighting and putting out an empty blaze burner (`BlazeBurnerBlock.useItemOn` with flint
+/// and steel, `LitBlazeBurnerBlock.useItemOn`): flint and steel lights it, soul sand or soil
+/// turns the flame blue, a shovel puts it out. True when it was one of these. (Flint gives
+/// plugins no way to wear a held tool, so the flint and steel or shovel takes no damage.)
+pub fn use_lit_burner(pos: BlockPos, held: &str) -> bool {
+    let here = server::get_block(pos);
+    let id = world::id(&here);
+    let at = pos.center();
+    match (id, held) {
+        (EMPTY_BURNER, "minecraft:flint_and_steel") => {
+            let _ = server::set_block(pos, LIT_BURNER);
+            server::play_sound("minecraft:item.flintandsteel.use", at, 1.0, 1.0, None);
+            true
+        }
+        (LIT_BURNER, "minecraft:soul_sand" | "minecraft:soul_soil") => {
+            let _ = server::set_block(pos, LIT_SOUL_BURNER);
+            server::play_sound("minecraft:block.soul_sand.place", at, 1.0, 1.0, None);
+            true
+        }
+        (LIT_BURNER | LIT_SOUL_BURNER, h) if h.ends_with("_shovel") => {
+            let _ = server::set_block(pos, EMPTY_BURNER);
+            server::play_sound("minecraft:block.fire.extinguish", at, 0.5, 2.0, None);
+            true
+        }
+        _ => false,
+    }
 }
 
 /// An empty blaze burner used on a blaze catches it (`BlazeBurnerBlockItem.interactLivingEntity`).

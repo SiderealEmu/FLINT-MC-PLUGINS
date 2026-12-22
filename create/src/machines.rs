@@ -452,6 +452,11 @@ fn catalyst(s: &str) -> Option<FanKind> {
         "minecraft:campfire" if lit => Some(FanKind::Smoking),
         "minecraft:soul_fire" => Some(FanKind::Haunting),
         "minecraft:soul_campfire" if lit => Some(FanKind::Haunting),
+        // Blaze burners: a lit one smokes (or haunts, with a soul flame), a smouldering one
+        // smokes, a kindled or seething one blasts.
+        crate::processing::LIT_BURNER | crate::processing::BURNER => Some(FanKind::Smoking),
+        crate::processing::LIT_SOUL_BURNER => Some(FanKind::Haunting),
+        crate::processing::BURNER_KINDLED | crate::processing::BURNER_SEETHING => Some(FanKind::Blasting),
         _ => None,
     }
 }
