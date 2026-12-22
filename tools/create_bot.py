@@ -3419,6 +3419,21 @@ def main():
         said += b"".join(d for _, d in op.pk)
     expect(boxes and b"actors" in said and "off".encode() in said, f"contraption controls on a cart switch with a click ({boxes}, {said[-120:]!r})")
 
+    # 134. A potion poured into a tank is a potion fluid of its kind, and a glass bottle filled
+    # from the tank is that potion again.
+    zq2 = 1640
+    near(100, fy, zq2 - 2)
+    op.run(f"fill 98 {fy} {zq2 - 1} 102 {fy + 2} {zq2 + 1} air")
+    op.run(f"setblock 100 {fy} {zq2} create:fluid_tank", 0.5)
+    give_held('minecraft:potion[potion_contents={potion:"minecraft:swiftness"}]')
+    poured = use_until(100, fy, zq2, 1, "potion#swiftness 250")
+    give_held("minecraft:glass_bottle")
+    op.use_on(100, fy, zq2, 1)
+    op.pump(0.8)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.5))
+    op.run("clear CreateOp", 0.3)
+    expect(poured and "minecraft:swiftness" in inv, f"a potion goes into a tank and back into a bottle ({poured} / {info(op, 100, fy, zq2)} / {inv[-160:]})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -1910,7 +1910,8 @@ impl Plugin for Create {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
             }
-            if crate::fluids::use_holder(self, &player, k, held) {
+            let full = item.as_ref().map(crate::assembly::id_of).unwrap_or_default();
+            if crate::fluids::use_holder(self, &player, k, &full) {
                 return Outcome::Cancel;
             }
             if here_id == crate::fluids::DRAIN && crate::deployer::use_depot(self, &player, k, item.clone()) {

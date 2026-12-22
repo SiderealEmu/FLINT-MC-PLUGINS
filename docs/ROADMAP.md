@@ -107,8 +107,9 @@ body of 10,000 water blocks).
 The wrench gives a straight pipe a window (a glass pipe, a pipe like any other) and takes it
 away again. Pipes draw from a full beehive or bee nest (250 mB of honey), a lava cauldron
 and a full water cauldron. Still to do: honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
-other potions as fluids (the spout fills water bottles; potions in tanks need a potion
-fluid). (Tank boilers are done: see the steam engine below.)
+Potions are fluids of their kind and bottle (`create:potion#swiftness`,
+splash and lingering too): bottles pour into tanks and drains, and spouts and a glass bottle
+used on a tank fill them again. (Tank boilers are done: see the steam engine below.)
 
 ## Phase 5: contraptions
 

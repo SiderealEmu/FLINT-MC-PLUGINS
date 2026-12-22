@@ -143,9 +143,12 @@ pub fn stack(id: &str, count: u8) -> ItemStack {
     if let Some(n) = crate::packages::number_of_id(id) {
         return crate::packages::stack(n);
     }
-    // The only potion the plugin makes is a water bottle (the spout's).
-    if id == "minecraft:potion" {
-        return ItemStack::new(id, count).components(r#"{"minecraft:potion_contents":{"potion":"minecraft:water"}}"#);
+    // Potions carry their kind after a `#` (`minecraft:potion#swiftness`); a plain
+    // `minecraft:potion` is a water bottle (the spout's).
+    if let Some(bottle) = POTIONS.iter().find(|b| id == **b || id.strip_prefix(**b).is_some_and(|r| r.starts_with('#'))) {
+        let kind = id.split_once('#').map(|x| x.1).unwrap_or("water");
+        let kind = if kind.contains(':') { kind.to_string() } else { format!("minecraft:{kind}") };
+        return ItemStack::new(bottle, count).components(&format!(r#"{{"minecraft:potion_contents":{{"potion":"{kind}"}}}}"#));
     }
     if !id.contains(MARK) {
         return ItemStack::new(id, count);
@@ -166,9 +169,27 @@ pub fn stack(id: &str, count: u8) -> ItemStack {
 
 /// The id the plugin uses for an item stack from the world: with its step when it is part
 /// way through an assembly.
+/// The bottles a potion comes in.
+pub const POTIONS: [&str; 3] = ["minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion"];
+
+/// The kind of potion in a stack's `potion_contents` (`minecraft:swiftness`), if any.
+fn potion_kind(components: &str) -> Option<String> {
+    let at = components.find("potion_contents")?;
+    let rest = &components[at..];
+    let p = rest.find("potion\"").or_else(|| rest.find("potion:")).map(|i| i + 7).or_else(|| rest.find("\"potion\"").map(|i| i + 9))?;
+    let tail = rest[p..].trim_start_matches([':', ' ', '"']);
+    let kind: String = tail.chars().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | '_' | '.' | '-' | '/')).collect();
+    (!kind.is_empty()).then_some(kind)
+}
+
 pub fn id_of(s: &ItemStack) -> String {
     if let Some(n) = crate::packages::number(s) {
         return crate::packages::id_for(n);
+    }
+    if POTIONS.contains(&s.id.as_str()) {
+        let kind = s.components.as_deref().and_then(potion_kind).unwrap_or_else(|| "minecraft:water".into());
+        let short = kind.strip_prefix("minecraft:").unwrap_or(&kind);
+        return if short == "water" && s.id == "minecraft:potion" { s.id.clone() } else { format!("{}#{short}", s.id) };
     }
     let step = s.components.as_deref().and_then(|c| {
         let at = c.find(KEY)? + KEY.len();
@@ -184,6 +205,17 @@ pub fn id_of(s: &ItemStack) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn potions_keep_their_kind() {
+        let s = stack("minecraft:potion#swiftness", 1);
+        assert_eq!(s.id, "minecraft:potion");
+        assert_eq!(id_of(&s), "minecraft:potion#swiftness");
+        assert_eq!(id_of(&stack("minecraft:potion", 1)), "minecraft:potion");
+        assert_eq!(id_of(&stack("minecraft:splash_potion#healing", 1)), "minecraft:splash_potion#healing");
+        let snbt = ItemStack::new("minecraft:potion", 1).components("{potion_contents: {potion: \"minecraft:long_night_vision\"}}");
+        assert_eq!(id_of(&snbt), "minecraft:potion#long_night_vision");
+    }
 
     #[test]
     fn steps_and_results() {
