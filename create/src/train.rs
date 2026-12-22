@@ -676,6 +676,7 @@ fn disassemble(c: &mut Create, id: i32) -> bool {
         crate::chainconv::train_gone(c, id, state::block_pos(&(t.dim, p.add(0, 1, 0))));
     }
     c.trains.remove(&id);
+    DERAILED.with(|d| d.borrow_mut().remove(&id));
     true
 }
 
@@ -834,6 +835,37 @@ fn plan(t: &mut Train, to: Pos) -> bool {
     false
 }
 
+thread_local! {
+    /// Trains that crashed (`Train.derailed`): they move no more until taken apart.
+    static DERAILED: std::cell::RefCell<HashSet<i32>> = std::cell::RefCell::new(HashSet::new());
+    /// Where each player riding a train got on.
+    static BOARDED: std::cell::RefCell<HashMap<i32, Location>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// `long_travel`: getting off a train over 5000 blocks from where one got on.
+fn field_trip(c: &mut Create) {
+    if c.trains.is_empty() && BOARDED.with(|b| b.borrow().is_empty()) {
+        return;
+    }
+    for p in server::online_players() {
+        let riding = server::vehicle(p.id).is_some_and(|v| c.trains.contains_key(&v) || c.train_cars.contains_key(&v));
+        let start = BOARDED.with(|b| b.borrow().get(&p.id).copied());
+        match (riding, start) {
+            (true, None) => BOARDED.with(|b| {
+                b.borrow_mut().insert(p.id, p.location);
+            }),
+            (false, Some(s)) => {
+                BOARDED.with(|b| b.borrow_mut().remove(&p.id));
+                let far = (p.location.x - s.x).hypot(p.location.z - s.z);
+                if far > 5000.0 {
+                    crate::advancements::award(c, &p.name, "long_travel");
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 pub fn tick(c: &mut Create) {
     if c.tick % 10 == 0 && !c.signals.is_empty() {
         show_signals(c);
@@ -841,12 +873,16 @@ pub fn tick(c: &mut Create) {
     if c.tick % 4 == 0 && !c.track_observers.is_empty() {
         watch(c);
     }
+    if c.tick % 10 == 0 {
+        field_trip(c);
+    }
     let ids: Vec<i32> = c.trains.keys().copied().collect();
     let now = c.tick;
     for id in ids {
         let Some(mut t) = c.trains.get(&id).cloned() else { continue };
         if server::get_structure(id).is_none() {
             c.trains.remove(&id);
+            DERAILED.with(|d| d.borrow_mut().remove(&id));
             continue;
         }
         // A driver who got off lets go.
@@ -931,6 +967,10 @@ pub fn tick(c: &mut Create) {
             t.speed += d;
         }
         t.speed = t.speed.clamp(-top, top);
+        if DERAILED.with(|d| d.borrow().contains(&id)) {
+            // A crashed train stays where it is until it is taken apart.
+            t.speed = 0.0;
+        }
         if t.speed != 0.0 {
             let v = t.speed;
             if !advance(&mut t, v) {
@@ -947,8 +987,113 @@ pub fn tick(c: &mut Create) {
             if now % 2 == 0 {
                 contraption::act(id);
             }
+            run_over(c, &t, id);
+            crash(c, &mut t, id);
         }
         c.trains.insert(id, t);
+    }
+}
+
+const HOSTILE: &[&str] = &[
+    "zombie", "husk", "drowned", "skeleton", "stray", "bogged", "creeper", "spider", "cave_spider", "witch", "pillager",
+    "vindicator", "evoker", "ravager", "slime", "magma_cube", "blaze", "ghast", "piglin_brute", "hoglin", "zoglin",
+    "zombified_piglin", "wither_skeleton", "enderman", "endermite", "silverfish", "phantom", "vex", "guardian",
+    "elder_guardian", "shulker", "breeze", "zombie_villager", "warden",
+];
+
+/// Whether a player is aboard a train (on any of its carriages).
+fn aboard(c: &Create, train: i32, t: &Train, player: i32) -> bool {
+    server::vehicle(player).is_some_and(|v| v == train || t.cars.iter().any(|car| car.id == v) || c.train_cars.get(&v) == Some(&train))
+}
+
+/// The place a block and a half ahead of the leading bogey, the way the train goes.
+fn nose(t: &Train) -> (f64, f64, f64) {
+    if t.speed >= 0.0 {
+        t.point(t.hi() + 1.5)
+    } else {
+        t.point(t.lo() - 1.5)
+    }
+}
+
+/// `CarriageContraptionEntity`'s running over: what stands in front of a train going fast
+/// is hurt and thrown aside; a hostile mob hit while a player drives is `train_roadkill`.
+fn run_over(c: &mut Create, t: &Train, id: i32) {
+    if t.speed.abs() < 0.1 {
+        return;
+    }
+    let (x, y, z) = nose(t);
+    let at = Location { x, y: y + 1.0, z, ..state::block_pos(&(t.dim, Pos::new(0, 0, 0))).center() };
+    let hit = (t.speed.abs() * 10.0) as f32;
+    for e in server::entities_near(at.clone(), 1.6) {
+        if e.kind == "minecraft:item" || e.kind.ends_with("_display") || e.kind.ends_with("armor_stand") || e.health <= 0.0 {
+            continue;
+        }
+        if server::get_player(e.id).is_some() && aboard(c, id, t, e.id) || server::vehicle(e.id).is_some() {
+            continue;
+        }
+        server::damage(e.id, hit, None);
+        let (dx, dz) = (e.location.x - x, e.location.z - z);
+        let n = dx.hypot(dz).max(0.1);
+        server::add_velocity(e.id, Vec3::new(dx / n * 0.6 + t.speed.signum() * 0.2, 0.4, dz / n * 0.6));
+        let kind = e.kind.trim_start_matches("minecraft:");
+        if HOSTILE.contains(&kind) {
+            if let Some(p) = t.driver.and_then(server::get_player) {
+                crate::advancements::award(c, &p.name, "train_roadkill");
+            }
+        }
+    }
+}
+
+/// `Train.collideWithOtherTrains`: a train running into another stops dead, and so does the
+/// other; whoever rides either sees it (`train_crash`), and a driver backing into it gets
+/// `train_crash_backwards`.
+fn crash(c: &mut Create, t: &mut Train, id: i32) {
+    let (x, y, z) = nose(t);
+    let mut hit = None;
+    for (oid, o) in c.trains.iter() {
+        if *oid == id || o.dim != t.dim {
+            continue;
+        }
+        let (lo, hi) = (o.lo() - 1.5, o.hi() + 1.5);
+        let mut s = lo;
+        while s <= hi {
+            let (px, py, pz) = o.point(s);
+            if (px - x).powi(2) + (pz - z).powi(2) < 1.0 && (py - y).abs() < 2.0 {
+                hit = Some(*oid);
+                break;
+            }
+            s += 0.5;
+        }
+        if hit.is_some() {
+            break;
+        }
+    }
+    let Some(oid) = hit else { return };
+    let backwards = t.speed < 0.0;
+    t.speed = 0.0;
+    if let Some(o) = c.trains.get_mut(&oid) {
+        o.speed = 0.0;
+    }
+    DERAILED.with(|d| {
+        let mut d = d.borrow_mut();
+        d.insert(id);
+        d.insert(oid);
+    });
+    let at = Location { x, y: y + 1.0, z, ..state::block_pos(&(t.dim, Pos::new(0, 0, 0))).center() };
+    server::play_sound("minecraft:entity.generic.explode", at.clone(), 1.0, 1.2, None);
+    let _ = server::spawn_particle("minecraft:explosion", at, 3, Vec3::new(0.5, 0.5, 0.5), 0.0, None);
+    let other = c.trains.get(&oid).cloned();
+    let riders: Vec<Player> = server::online_players()
+        .into_iter()
+        .filter(|p| aboard(c, id, t, p.id) || other.as_ref().is_some_and(|o| aboard(c, oid, o, p.id)))
+        .collect();
+    for p in riders {
+        crate::advancements::award(c, &p.name, "train_crash");
+    }
+    if backwards {
+        if let Some(p) = t.driver.and_then(server::get_player) {
+            crate::advancements::award(c, &p.name, "train_crash_backwards");
+        }
     }
 }
 

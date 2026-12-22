@@ -160,7 +160,8 @@ so they bend apart on turns (six or more earn the long train advancement). Bogey
 station's track, and the wrench switches a small bogey to a large one. Sneak-using track on one place and then another lays a
 run between them (one piece of track each): straight one way, a corner, straight the
 other way, climbing a block at a time on the straight parts (Create bends one smooth curve;
-Flint has no curved shapes). Still to do: cargo conditions on schedules (Flint does not let a plugin see what a moving
+Flint has no curved shapes). A train going fast hurts and throws aside what stands on the track ahead, and a
+train running into another stops dead with a bang, and both stay derailed until taken apart. Still to do: cargo conditions on schedules (Flint does not let a plugin see what a moving
 train carries), fuel, train doors, and the train map. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
 station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a
@@ -299,9 +300,11 @@ stressometer reading full, a hand crank turned until hungry (turning it tires th
 as Create's does), a water wheel turned by lava, twelve whistle pitches on one tank, two
 belt funnels reaching for each other, giving a train a schedule and driving it past a red
 signal. A machine gives it to the players within 16 blocks (Create gives it to whoever
-placed it). Still to do: the triggers for what is not built yet (glass pipes, coupled and
-picked-up carts, train crashes, portals and whistles, long trains, foods) and a few
-others.
+placed it). Picked-up carts, long trains, train crashes (also backing into one), road kill, a
+field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
+small one are given too. Still to do: the triggers for what is not built yet (portals,
+whistles on trains, self-laying carts, timetables on display boards) and a few others
+(chained drains, crossing streams, colliding potato cannon shots, cardboard trims).
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they

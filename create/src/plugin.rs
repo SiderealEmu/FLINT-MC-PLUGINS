@@ -384,6 +384,7 @@ impl Create {
     /// machines there follow.
     pub fn changed(&mut self, pos: BlockPos, old: &str, new: &str) {
         let k = state::key(&pos);
+        shifting_gears(&k, pos, new);
         {
             use crate::contraption::{CONTROLS, CONTROLS_OFF};
             if matches!(world::id(old), CONTROLS | CONTROLS_OFF) && !matches!(world::id(new), CONTROLS | CONTROLS_OFF) {
@@ -2234,5 +2235,32 @@ impl Plugin for Create {
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.last_use.remove(&player.id);
         Outcome::Allow
+    }
+}
+
+/// `shifting_gears`: a large cogwheel set diagonally next to a small one on the same axis,
+/// or a small one next to a large one, so that they mesh.
+fn shifting_gears(k: &Key, pos: BlockPos, new: &str) {
+    const SMALL: &str = "create:cogwheel";
+    const LARGE: &str = "create:large_cogwheel";
+    let id = world::id(new);
+    let other = match id {
+        SMALL => LARGE,
+        LARGE => SMALL,
+        _ => return,
+    };
+    let Some(axis) = world::prop(new, "axis").map(str::to_string) else { return };
+    let (a, b): ((i32, i32, i32), (i32, i32, i32)) = match axis.as_str() {
+        "x" => ((0, 1, 0), (0, 0, 1)),
+        "y" => ((1, 0, 0), (0, 0, 1)),
+        _ => ((1, 0, 0), (0, 1, 0)),
+    };
+    for (s, t) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
+        let at = pos.offset(a.0 * s + b.0 * t, a.1 * s + b.1 * t, a.2 * s + b.2 * t);
+        let st = server::get_block(at);
+        if world::id(&st) == other && world::prop(&st, "axis") == Some(axis.as_str()) {
+            crate::advancements::note(k, "shifting_gears");
+            return;
+        }
     }
 }

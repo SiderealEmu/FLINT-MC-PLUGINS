@@ -2647,6 +2647,53 @@ def main():
     expect(moved, f"a coupled cart is pulled along by the cart it is tied to (carts {a_ids[:1]} {b_ids[:1]})")
     op.run("kill @e[type=minecart]", 0.3)
 
+    # 109. A train on its schedule runs over a pig standing on the track (hurting it), then
+    # crashes into a train standing further on and stops dead short of its station.
+    import re
+    zr = 1240
+    near(226, fy, zr - 4)
+    op.run(f"fill 218 {fy} {zr - 1} 264 {fy + 3} {zr + 1} air")
+    op.run(f"fill 220 {fy} {zr} 240 {fy} {zr} create:track[facing=east]")
+    op.run(f"fill 244 {fy} {zr} 262 {fy} {zr} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zr + 1} create:track_station")
+    op.run(f"setblock 248 {fy} {zr + 1} create:track_station")
+    op.run(f"setblock 258 {fy} {zr + 1} create:track_station")
+    for x0 in (223, 249):
+        op.run(f"setblock {x0} {fy + 1} {zr} create:small_bogey[facing=east]")
+        op.run(f"setblock {x0 + 1} {fy + 1} {zr} create:railway_casing")
+        op.run(f"setblock {x0 + 2} {fy + 1} {zr} create:controls[facing=east]")
+        op.run(f"setblock {x0 + 3} {fy + 1} {zr} create:small_bogey[facing=east]", 0.4)
+    near(237, fy, zr - 4)
+    give_held("create:super_glue")
+    for x0 in (223, 249):
+        near(x0 + 1, fy, zr - 2)
+        op.use_on(x0, fy + 1, zr, 2)
+        op.pump(0.5)
+        op.use_on(x0 + 3, fy + 1, zr, 2)
+        op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    near(237, fy, zr - 4)
+    op.run(f"create station 222 {fy} {zr + 1} name Rho", 0.3)
+    op.run(f"create station 248 {fy} {zr + 1} name Sigma", 0.3)
+    op.run(f"create station 258 {fy} {zr + 1} name Tau", 0.3)
+    # The two stretches are joined once each train is put together on its own.
+    op.run(f"create station 248 {fy} {zr + 1} assemble", 0.6)
+    op.run(f"create station 222 {fy} {zr + 1} assemble", 0.6)
+    op.run(f"fill 241 {fy} {zr} 243 {fy} {zr} create:track[facing=east]", 0.4)
+    op.run(f"summon pig 238.5 {fy + 1} {zr}.5 {{NoAI:1b,Tags:[\"roadpig\"]}}", 0.4)
+    op.run(f"create station 222 {fy} {zr + 1} schedule 0 Tau", 0.3)
+    for _ in range(14):
+        op.pump(1.0)
+    hp = "".join(op.run("data get entity @e[tag=roadpig,limit=1] Health", 0.4))
+    m = re.search(r"([\d.]+)f", hp)
+    hurt = (m is None) or float(m.group(1)) < 10.0
+    there = info(op, 258, fy, zr + 1)
+    stopped = "a train is here" not in there
+    expect(hurt, f"a running train hurts a pig on the track ({hp})")
+    expect(stopped, f"a train crashing into another stops short of its station ({there})")
+    op.run(f"create station 248 {fy} {zr + 1} apart", 0.6)
+    op.run("kill @e[tag=roadpig]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
