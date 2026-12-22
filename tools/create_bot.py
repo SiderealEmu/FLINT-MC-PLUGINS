@@ -3220,6 +3220,220 @@ def main():
     expect(len(grown) >= 3, f"a moving deployer bone-meals the wheat it passes ({grown})")
     op.run("kill @e[type=minecart]", 0.3)
 
+    # 127. A roller set to pave with stone bricks and fill straight down, pushed by a piston
+    # with a chest of stone bricks: it lays the ground under its way and fills the pit there.
+    zp = 1500
+    near(152, fy, zp - 4)
+    op.run(f"fill 146 {fy - 3} {zp - 1} 158 {fy + 2} {zp + 1} air")
+    op.run(f"fill 146 {fy - 4} {zp - 1} 158 {fy - 4} {zp + 1} minecraft:stone")
+    op.run(f"fill 146 {fy - 1} {zp - 1} 158 {fy - 1} {zp + 1} minecraft:stone")
+    op.run(f"fill 153 {fy - 3} {zp} 155 {fy - 1} {zp} air")
+    op.run(f"fill 147 {fy} {zp} 148 {fy} {zp} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 149 {fy} {zp} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 150 {fy} {zp} minecraft:chest[facing=north]")
+    op.run(f"item replace block 150 {fy} {zp} container.0 with minecraft:stone_bricks 32")
+    op.run(f"setblock 151 {fy} {zp} create:mechanical_roller[facing=east]", 0.4)
+    give_held("minecraft:stone_bricks")
+    op.use_on(151, fy, zp, 1)
+    op.pump(0.6)
+    op.run("clear CreateOp", 0.3)
+    op.use_on(151, fy, zp, 1)
+    op.pump(0.6)
+    t = " ".join(op.said[-3:]) if hasattr(op, "said") else ""
+    op.run(f"setblock 149 {fy} {zp - 1} create:creative_motor[facing=south]")
+    for _ in range(5):
+        op.pump(1.5)
+    if not passed(op, f"if block 153 {fy - 1} {zp} minecraft:stone_bricks"):
+        op.run(f"setblock 149 {fy} {zp - 1} air")
+        op.run(f"setblock 149 {fy} {zp + 1} create:creative_motor[facing=north]")
+        for _ in range(5):
+            op.pump(1.5)
+    ground = [x for x in range(152, 156) if passed(op, f"if block {x} {fy - 1} {zp} minecraft:stone_bricks")]
+    filled = [y for y in (fy - 2, fy - 3) if passed(op, f"if block 153 {y} {zp} minecraft:stone_bricks")]
+    expect(len(ground) >= 2 and filled, f"a roller paves its way and fills the pit under it ({ground}, {filled})")
+
+    # 128. A storage interface riding a cart (slimed onto its chest) stands before a standing one: a hopper over the
+    # standing one fills the chest on the cart through the two.
+    zi = 1520
+    near(193, fy, zi - 3)
+    op.run(f"fill 186 {fy - 1} {zi - 2} 200 {fy + 4} {zi + 1} air")
+    op.run(f"fill 186 {fy - 2} {zi - 2} 200 {fy - 2} {zi + 1} minecraft:stone")
+    op.run(f"setblock 190 {fy - 1} {zi} create:cart_assembler")
+    op.run(f"setblock 190 {fy - 1} {zi + 1} minecraft:redstone_block")
+    op.run(f"fill 189 {fy} {zi} 199 {fy} {zi} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 190 {fy + 1} {zi} minecraft:chest", 0.3)
+    op.run(f"setblock 190 {fy + 2} {zi} minecraft:slime_block")
+    op.run(f"setblock 190 {fy + 3} {zi} create:portable_storage_interface[facing=north]", 0.3)
+    op.run(f"summon minecart 190.5 {fy} {zi}.5", 1.5)
+    op.run(f"setblock 190 {fy + 3} {zi - 1} create:portable_storage_interface[facing=south]", 0.5)
+    op.run(f'setblock 190 {fy + 4} {zi - 1} minecraft:hopper[facing=down]{{Items:[{{Slot:0b,id:"minecraft:dirt",count:5}}]}}', 0.5)
+    t = ""
+    moved = False
+    for _ in range(8):
+        op.pump(1.0)
+        t = info(op, 190, fy + 3, zi - 1)
+        moved = passed(op, f"if entity @e[type=minecart,distance=..20,nbt={{}}]") and not passed(op, f"if block 190 {fy + 4} {zi - 1} minecraft:hopper{{Items:[{{Slot:0b,id:\"minecraft:dirt\",count:5}}]}}")
+        if moved:
+            break
+    left = "".join(op.run(f"data get block 190 {fy + 4} {zi - 1} Items", 0.4))
+    expect("moving structure" in t and moved, f"a storage interface on a cart takes items from a standing one ({t} / {left})")
+
+    # 129. A schedule stop that waits for cargo: the train stays at Nu until its barrel holds
+    # more than 2 coal, which a hopper puts in through a storage interface on the train and
+    # a standing one, then it goes on to Xi.
+    zt = 1540
+    near(224, fy, zt - 4)
+    op.run(f"fill 218 {fy} {zt - 2} 244 {fy + 3} {zt + 2} air")
+    op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt} minecraft:barrel[facing=up]")
+    op.run(f"setblock 225 {fy + 1} {zt} create:portable_storage_interface[facing=north]")
+    op.run(f"setblock 226 {fy + 1} {zt} create:controls[facing=east]")
+    op.run(f"setblock 227 {fy + 1} {zt} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.use_on(227, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} name Nu", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} name Xi", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6)
+    op.run(f"create station 222 {fy} {zt + 1} schedule 0 Nu [items coal > 2], Xi", 0.3)
+    op.pump(4.0)
+    held = "a train is here" in info(op, 222, fy, zt + 1)
+    # The train stops with its pivot bogey on the station's mark, a block back from where it
+    # was put together: its interface is then at 224.
+    op.run(f"setblock 224 {fy + 1} {zt - 1} create:portable_storage_interface[facing=south]", 0.4)
+    op.run(f'setblock 224 {fy + 2} {zt - 1} minecraft:hopper[facing=down]{{Items:[{{Slot:0b,id:"minecraft:coal",count:3}}]}}', 0.4)
+    near(236, fy, zt - 4)
+    there = ""
+    for _ in range(20):
+        op.pump(1.0)
+        there = info(op, 238, fy, zt + 1)
+        if "a train is here" in there:
+            break
+    op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
+    expect(held and "a train is here" in there, f"the train waits at Nu for its cargo, then goes to Xi ({held}, {there})")
+
+    # 130. A display link on a command block writes the best scores of the objective named in
+    # its text on a display board.
+    import re
+    zs = 1560
+    near(212, fy, zs - 3)
+    op.run(f"fill 206 {fy} {zs - 1} 218 {fy + 3} {zs + 3} air")
+    op.run("scoreboard objectives add laps dummy", 0.2)
+    op.run("scoreboard players set Alice laps 7", 0.2)
+    op.run("scoreboard players set Bob laps 12", 0.2)
+    op.run(f"setblock 210 {fy} {zs} minecraft:command_block", 0.3)
+    op.run(f"fill 213 {fy} {zs + 2} 214 {fy + 1} {zs + 2} create:display_board[facing=south]", 0.4)
+    give_held("create:display_link")
+    op.use_on(213, fy + 1, zs + 2, 3)
+    op.pump(0.6)
+    op.use_on(210, fy, zs, 1)
+    op.pump(0.8)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create link 210 {fy + 1} {zs} laps", 0.3)
+    t = ""
+    for _ in range(5):
+        op.pump(1.0)
+        t = info(op, 213, fy + 1, zs + 2)
+        if "Bob: 12" in t:
+            break
+    expect(re.search(r"Bob: 12.*Alice: 7", t) is not None, f"a display link writes a scoreboard on a board ({t} / {info(op, 210, fy + 1, zs)})")
+
+    # 131. An item vault pushed by a piston keeps its items on the way and where it stops.
+    zv = 1580
+    near(152, fy, zv - 4)
+    op.run(f"fill 146 {fy} {zv - 1} 158 {fy + 2} {zv + 1} air")
+    op.run(f"fill 146 {fy - 1} {zv - 1} 158 {fy - 1} {zv + 1} minecraft:stone")
+    op.run(f"fill 147 {fy} {zv} 148 {fy} {zv} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 149 {fy} {zv} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 150 {fy} {zv} create:item_vault[facing=east]", 0.4)
+    op.run(f'setblock 150 {fy + 1} {zv} minecraft:hopper[facing=down]{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:5}}]}}', 0.4)
+    full = ""
+    for _ in range(6):
+        op.pump(1.0)
+        full = info(op, 150, fy, zv)
+        if "iron_ingot x5" in full:
+            break
+    op.run(f"setblock 150 {fy + 1} {zv} air", 0.3)
+    op.run(f"setblock 149 {fy} {zv - 1} create:creative_motor[facing=south]")
+    for _ in range(5):
+        op.pump(1.5)
+    if passed(op, f"if block 150 {fy} {zv} create:item_vault"):
+        op.run(f"setblock 149 {fy} {zv - 1} air")
+        op.run(f"setblock 149 {fy} {zv + 1} create:creative_motor[facing=north]")
+        for _ in range(5):
+            op.pump(1.5)
+    at = next((x for x in range(151, 156) if passed(op, f"if block {x} {fy} {zv} create:item_vault")), None)
+    kept = info(op, at, fy, zv) if at else ""
+    dropped = passed(op, f"if entity @e[type=item,x=150,y={fy},z={zv},distance=..6]")
+    expect("iron_ingot x5" in full and "iron_ingot x5" in kept and not dropped, f"a pushed vault keeps its items ({full} / {at}: {kept} / dropped {dropped})")
+
+    # 132. A fluid tank pushed by a piston keeps its water on the way and where it stops.
+    zk = 1600
+    near(152, fy, zk - 3)
+    op.run(f"fill 146 {fy} {zk - 1} 158 {fy + 2} {zk + 1} air")
+    op.run(f"fill 146 {fy - 1} {zk - 1} 158 {fy - 1} {zk + 1} minecraft:stone")
+    op.run(f"fill 147 {fy} {zk} 148 {fy} {zk} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 149 {fy} {zk} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 150 {fy} {zk} create:fluid_tank", 0.5)
+    give_held("minecraft:water_bucket")
+    poured = use_until(150, fy, zk, 1, "minecraft:water 1000")
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 149 {fy} {zk - 1} create:creative_motor[facing=south]")
+    for _ in range(5):
+        op.pump(1.5)
+    if passed(op, f"if block 150 {fy} {zk} create:fluid_tank"):
+        op.run(f"setblock 149 {fy} {zk - 1} air")
+        op.run(f"setblock 149 {fy} {zk + 1} create:creative_motor[facing=north]")
+        for _ in range(5):
+            op.pump(1.5)
+    at = next((x for x in range(151, 156) if passed(op, f"if block {x} {fy} {zk} create:fluid_tank")), None)
+    kept = info(op, at, fy, zk) if at else ""
+    expect(poured and "minecraft:water 1000" in kept, f"a pushed tank keeps its water ({poured} / {at}: {kept})")
+
+    # 133. Contraption controls riding a cart can be switched with a click while it moves:
+    # the click lands on the box Flint puts where the block is.
+    zc4 = 1620
+    near(193, fy, zc4 - 3)
+    op.run(f"fill 186 {fy - 1} {zc4 - 2} 200 {fy + 4} {zc4 + 1} air")
+    op.run(f"fill 186 {fy - 2} {zc4 - 2} 200 {fy - 2} {zc4 + 1} minecraft:stone")
+    op.run(f"setblock 190 {fy - 1} {zc4} create:cart_assembler")
+    op.run(f"setblock 190 {fy - 1} {zc4 + 1} minecraft:redstone_block")
+    op.run(f"fill 189 {fy} {zc4} 199 {fy} {zc4} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 190 {fy + 1} {zc4} minecraft:slime_block")
+    op.run(f"setblock 190 {fy + 2} {zc4} create:contraption_controls[facing=north]", 0.3)
+    op.run(f"tp CreateOp 190.5 {fy} {zc4 - 2}.5 0 0", 0.5)
+    before = len(op.events)
+    op.run(f"summon minecart 190.5 {fy} {zc4}.5", 2.0)
+    boxes = [e[1] for e in op.events[before:] if e[0] == "add_entity" and e[2] == 72]
+    said = b""
+    for eid in boxes:
+        op.pk.clear()
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
+        op.pump(0.8)
+        said += b"".join(d for _, d in op.pk)
+    expect(boxes and b"actors" in said and "off".encode() in said, f"contraption controls on a cart switch with a click ({boxes}, {said[-120:]!r})")
+
+    # 134. A potion poured into a tank is a potion fluid of its kind, and a glass bottle filled
+    # from the tank is that potion again.
+    zq2 = 1640
+    near(100, fy, zq2 - 2)
+    op.run(f"fill 98 {fy} {zq2 - 1} 102 {fy + 2} {zq2 + 1} air")
+    op.run(f"setblock 100 {fy} {zq2} create:fluid_tank", 0.5)
+    give_held('minecraft:potion[potion_contents={potion:"minecraft:swiftness"}]')
+    poured = use_until(100, fy, zq2, 1, "potion#swiftness 250")
+    give_held("minecraft:glass_bottle")
+    op.use_on(100, fy, zq2, 1)
+    op.pump(0.8)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.5))
+    op.run("clear CreateOp", 0.3)
+    expect(poured and "minecraft:swiftness" in inv, f"a potion goes into a tank and back into a bottle ({poured} / {info(op, 100, fy, zq2)} / {inv[-160:]})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
