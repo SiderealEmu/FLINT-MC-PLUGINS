@@ -80,6 +80,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::Pump => FacingTex { front: tex!("pump_front"), back: tex!("fluid_pipe_end"), side: tex!("pump_side") },
         Kind::Valve => FacingTex { front: tex!("valve_front"), back: tex!("valve_front"), side: tex!("valve_side") },
         Kind::HosePulley => FacingTex { front: tex!("hose_pulley_front"), back: tex!("hose_pulley_side"), side: tex!("hose_pulley_side") },
+        Kind::Crafter => FacingTex { front: tex!("crafter_front"), back: tex!("crafter_back"), side: tex!("crafter_side") },
         _ => unreachable!("not a facing part"),
     }
 }
@@ -141,6 +142,7 @@ fn material(kind: Kind) -> BlockMaterial {
         Kind::HosePulley => WOODEN,
         Kind::PoweredShaft => BlockMaterial::Metal,
         Kind::SpeedController | Kind::SequencedGearshift | Kind::Turntable => WOODEN,
+        Kind::Crafter => BlockMaterial::Metal,
     }
 }
 
@@ -167,6 +169,7 @@ pub const MATERIALS: &[(&str, &str)] = &[
     ("incomplete_precision_mechanism", "Incomplete Precision Mechanism"),
     ("unprocessed_obsidian_sheet", "Unprocessed Obsidian Sheet"),
     ("sturdy_sheet", "Sturdy Sheet"),
+    ("crafter_slot_cover", "Crafter Slot Cover"),
     ("rose_quartz", "Rose Quartz"),
     ("polished_rose_quartz", "Polished Rose Quartz"),
 ];
@@ -211,6 +214,7 @@ fn texture(name: &str) -> &'static [u8] {
         "incomplete_precision_mechanism" => tex!("incomplete_precision_mechanism"),
         "unprocessed_obsidian_sheet" => tex!("unprocessed_obsidian_sheet"),
         "sturdy_sheet" => tex!("sturdy_sheet"),
+        "crafter_slot_cover" => tex!("crafter_slot_cover"),
         "rose_quartz" => tex!("rose_quartz"),
         "polished_rose_quartz" => tex!("polished_rose_quartz"),
         "zinc_ore" => tex!("zinc_ore"),

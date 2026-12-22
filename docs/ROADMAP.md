@@ -45,7 +45,7 @@ see-through plugin blocks for belt models).
 
 Item vaults (joining into cuboids up to 3 wide and 3x as long, 20 stacks a block) and the
 mechanical arm (points picked with its item, range 5, Create's phases, speed and selection
-modes, every arm target Create has except the jukebox, campfire, mechanical crafter and
+modes, every arm target Create has except the jukebox, campfire and
 packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism.
 
 Belt funnels (taking passing items, stopping them when facing the flow, pushing items on,
@@ -76,7 +76,11 @@ Done (as cube blocks until Flint has see-through plugin blocks for the spinning 
   recipes.
 - Zinc, brass, crushed ores, experience nuggets, the stone types and their materials.
 
-Still to do: mechanical crafter, sequenced assembly, brass casing and its parts, zinc ore
+Done since: the mechanical crafter (chains of any shape and size, vanilla and Create
+crafting plus Create's mechanical crafting recipes, slot covers, redstone starts, arm, funnel
+and chute input, output into the block it points at or onto a belt), sequenced assembly,
+brass casing and its parts. Still to do: crafters' connected inputs (Create links them with
+the wrench on an edge, which Flint cannot tell apart), zinc ore
 generation (needs world generation in the API), mud mixing (needs block tags in recipes).
 
 ## Phase 4: fluids

@@ -13,6 +13,7 @@ pub fn has_inventory(c: &Create, k: &Key) -> bool {
     c.basins.contains_key(k)
         || c.depots.contains_key(k)
         || c.chutes.contains_key(k)
+        || c.crafters.contains_key(k)
         || crate::belt::is_belt(c, k)
         || crate::vault::is_vault(c, k)
         || c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Millstone)
@@ -55,6 +56,9 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
             return count;
         }
         return crate::deployer::depot_insert(c, k, id, count, simulate);
+    }
+    if c.crafters.contains_key(k) {
+        return crate::crafter::insert(c, k, id, count, simulate);
     }
     if c.chutes.contains_key(k) {
         return crate::chute::chute_insert(c, k, id, count, simulate, 1.0);

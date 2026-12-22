@@ -79,6 +79,7 @@ pub struct Create {
     pub boilers: HashMap<Key, crate::steam::Boiler>,
     /// Sequenced gearshifts' programs, and their forms waiting for an answer.
     pub sequencers: HashMap<Key, crate::sequencer::Sequencer>,
+    pub crafters: HashMap<Key, crate::crafter::Crafter>,
     seq_forms: HashMap<u32, Key>,
     pub tanks: HashMap<Key, crate::fluids::Tank>,
     pub tank_of: HashMap<Key, Key>,
@@ -317,6 +318,7 @@ impl Create {
         crate::steam::tick(self);
         crate::sequencer::tick(self);
         crate::turntable::tick(self);
+        crate::crafter::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -421,6 +423,9 @@ impl Create {
                 }
                 if e.part.kind == Kind::SequencedGearshift {
                     s += &crate::sequencer::describe(self, k);
+                }
+                if e.part.kind == Kind::Crafter {
+                    s += &crate::crafter::describe(self, k);
                 }
                 if e.part.kind == Kind::SpeedController {
                     s += &format!(" §7| set to §f{} RPM", e.st.motor_speed);
@@ -751,6 +756,7 @@ impl Plugin for Create {
         crate::fluids::block_changed(self, pos, &old, &new);
         crate::steam::block_changed(self, pos, &old, &new);
         crate::sequencer::block_changed(self, pos, &old, &new);
+        crate::crafter::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -798,6 +804,10 @@ impl Plugin for Create {
             }
             if e.part.kind == Kind::SequencedGearshift {
                 crate::sequencer::redstone(self, k, powered);
+                return Outcome::Allow;
+            }
+            if e.part.kind == Kind::Crafter {
+                crate::crafter::redstone(self, k, powered);
                 return Outcome::Allow;
             }
             if matches!(e.part.kind, Kind::Clutch | Kind::Gearshift) && e.st.powered != powered {
@@ -872,6 +882,14 @@ impl Plugin for Create {
                     return Outcome::Cancel;
                 }
                 return Outcome::Allow;
+            }
+            if kind == Kind::Crafter && !player.sneaking {
+                if held == WRENCH {
+                    crate::crafter::wrench(self, &player, k);
+                } else {
+                    crate::crafter::interact(self, &player, k, item.as_ref());
+                }
+                return Outcome::Cancel;
             }
             if held == WRENCH {
                 return self.wrench(&player, k);
@@ -1151,6 +1169,8 @@ impl Plugin for Create {
                     ("create:rotation_speed_controller", 1),
                     ("create:sequenced_gearshift", 1),
                     ("create:turntable", 1),
+                    ("create:mechanical_crafter", 9),
+                    ("create:crafter_slot_cover", 4),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

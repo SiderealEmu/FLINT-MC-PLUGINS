@@ -232,6 +232,9 @@ pub enum Kind {
     SequencedGearshift,
     /// The turntable (`TurntableBlock`): turns about the vertical, driven from below.
     Turntable,
+    /// The mechanical crafter (`MechanicalCrafterBlock`): faces one of four ways, turning
+    /// about that axis as a small cog, so crafters side by side drive each other.
+    Crafter,
 }
 
 /// How a part sits in the world.
@@ -298,7 +301,7 @@ impl Part {
     /// `ICogWheel.isSmallCog`. The millstone and the mixer are small cogs too: cogwheels
     /// beside them drive them (`MillstoneBlock`, `MechanicalMixerBlock implements ICogWheel`).
     pub fn is_small_cog(&self) -> bool {
-        matches!(self.kind, Kind::Cogwheel | Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm | Kind::Pump)
+        matches!(self.kind, Kind::Cogwheel | Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm | Kind::Pump | Kind::Crafter)
     }
     /// `ICogWheel.isLargeCog`.
     pub fn is_large_cog(&self) -> bool {
@@ -318,7 +321,7 @@ impl Part {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
             Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable => 4.0,
-            Kind::Fan | Kind::Ejector | Kind::Arm => 2.0,
+            Kind::Fan | Kind::Ejector | Kind::Arm | Kind::Crafter => 2.0,
             _ => 0.0,
         }
     }

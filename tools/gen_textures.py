@@ -662,6 +662,31 @@ def main():
         sturdy.putpixel((i, 3), (110, 90, 140))
         sturdy.putpixel((2, min(i + 1, 12)), (110, 90, 140))
     save("sturdy_sheet", sturdy)
+    # Mechanical crafter: brass casing with the slot on its front, a cog's teeth round its
+    # sides and a plain back.
+    cf = new(WOOD)
+    frame(cf, BRASS_DARK, BRASS[1], 2)
+    rect(cf, 4, 4, 12, 12, BRASS_DARK)
+    rect(cf, 5, 5, 11, 11, HOLE)
+    save("crafter_front", cf)
+    cs = new(WOOD)
+    frame(cs, BRASS_DARK, BRASS[1], 2)
+    rect(cs, 0, 6, 16, 10, WOOD_DARK)
+    for x in range(1, 16, 3):
+        rect(cs, x, 6, x + 2, 10, WOOD[1])
+    save("crafter_side", cs)
+    cb = new(WOOD)
+    frame(cb, BRASS_DARK, BRASS[1], 2)
+    disc(cb, 8, 8, 3, BRASS[0], BRASS_DARK)
+    save("crafter_back", cb)
+    # Crafter slot cover: a small brass plate.
+    cover = new()
+    rect(cover, 3, 3, 13, 13, BRASS[0])
+    noise(cover, BRASS, (4, 4, 12, 12))
+    for i in range(3, 13):
+        cover.putpixel((i, 12), BRASS_DARK)
+        cover.putpixel((12, i), BRASS_DARK)
+    save("crafter_slot_cover", cover)
     # Brass encased shaft and cogwheels: the shaft's hub in brass casing; encased cogwheels
     # show their teeth through a slot round the sides.
     def brass():
