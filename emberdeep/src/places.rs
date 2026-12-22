@@ -1,0 +1,83 @@
+//! Names and a line about each biome and building.
+
+/// A biome of the new Nether: its id below `emberdeep:`, its name, its colour, a line about it.
+pub static BIOMES: &[(&str, &str, &str, &str)] = &[
+    ("quartz_steppe", "Quartz Steppe", "§f", "Pale halls full of crystal. Rich in quartz."),
+    ("ashfall", "Ashfall", "§7", "Grey dunes under an endless fall of ash."),
+    ("sulfur_fens", "Sulfur Fens", "§e", "Yellow mud, bubbling pools and slime."),
+    ("red_dunes", "Red Dunes", "§6", "A buried desert, with bones as tall as houses."),
+    ("charwood", "Charwood", "§8", "A forest that never stopped burning."),
+    ("mushroom_vault", "Mushroom Vault", "§d", "Quiet caves of giant mushrooms. Hardly anything hunts here."),
+    ("hanging_gardens", "Hanging Gardens", "§a", "Moss and trees that grow down from the roof."),
+    ("magma_rifts", "Magma Rifts", "§c", "Deep cracks where the lava sea breathes."),
+    ("soulfrost", "Soulfrost", "§b", "The one cold place down here. The ice remembers."),
+    ("gilded_hollows", "Gilded Hollows", "§6", "Gold in every wall, and piglins to guard it."),
+    ("weeping_spires", "Weeping Spires", "§5", "Towers of crying obsidian, watched by endermen."),
+];
+
+/// The buildings the wayfinder knows: the id below `emberdeep:` and the name.
+pub static BUILDINGS: &[(&str, &str)] = &[
+    ("cinder_citadel", "Cinder Citadel"),
+    ("pale_reliquary", "Pale Reliquary"),
+    ("ember_foundry", "Ember Foundry"),
+    ("glass_observatory", "Glass Observatory"),
+    ("bone_barrow", "Bone Barrow"),
+    ("wayfarers_tower", "Wayfarer's Tower"),
+    ("hanging_shrine", "Hanging Shrine"),
+    ("gold_camp", "Gold Camp"),
+    ("fen_hut", "Fen Hut"),
+    ("charred_ruin", "Charred Ruin"),
+];
+
+pub fn biome(id: &str) -> Option<usize> {
+    let short = id.strip_prefix("emberdeep:")?;
+    BIOMES.iter().position(|b| b.0 == short)
+}
+
+/// Which way something lies: `north-west`. South is +z, east is +x.
+pub fn bearing(dx: f64, dz: f64) -> &'static str {
+    const WAYS: [&str; 8] = ["south", "south-west", "west", "north-west", "north", "north-east", "east", "south-east"];
+    let turn = (-dx).atan2(dz).to_degrees().rem_euclid(360.0);
+    WAYS[((turn + 22.5) / 45.0) as usize % 8]
+}
+
+/// The x and z in what `/locate` answers: `... is at [120, ~, -48] (129 blocks away)`.
+pub fn located(answer: &str) -> Option<(f64, f64)> {
+    let inside = answer.split_once('[')?.1.split_once(']')?.0;
+    let mut parts = inside.split(',').map(str::trim);
+    let x = parts.next()?.parse().ok()?;
+    let z = parts.next_back()?.parse().ok()?;
+    Some((x, z))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::files::FILES;
+
+    #[test]
+    fn every_place_has_its_files() {
+        let has = |p: String| FILES.iter().any(|(f, _)| *f == p);
+        for b in BIOMES {
+            assert!(has(format!("emberdeep/worldgen/biome/{}.json", b.0)), "{}", b.0);
+        }
+        for b in BUILDINGS {
+            assert!(has(format!("emberdeep/worldgen/structure/{}.json", b.0)), "{}", b.0);
+        }
+        let count = |folder: &str| FILES.iter().filter(|(f, _)| f.starts_with(folder)).count();
+        assert_eq!(count("emberdeep/worldgen/biome/"), BIOMES.len());
+        assert_eq!(count("emberdeep/worldgen/structure/"), BUILDINGS.len());
+    }
+
+    #[test]
+    fn bearings_follow_the_compass() {
+        assert_eq!([bearing(0.0, -9.0), bearing(9.0, 0.0), bearing(0.0, 9.0), bearing(-9.0, 0.0)], ["north", "east", "south", "west"]);
+        assert_eq!([bearing(5.0, -5.0), bearing(-5.0, 5.0)], ["north-east", "south-west"]);
+    }
+
+    #[test]
+    fn locate_answers_are_read() {
+        assert_eq!(located("The nearest emberdeep:gold_camp is at [336, ~, -480] (12 blocks away)"), Some((336.0, -480.0)));
+        assert_eq!(located("Could not find a structure"), None);
+    }
+}
