@@ -1,0 +1,40 @@
+name = "Landmarks"
+summary = "66 structures to find, some with bosses"
+about = """
+Camps by the road, castles, towers, giants, ruins under the sea and in the sky: 66 structures for the overworld. Many are guarded, and all have chests of their own.
+"""
+adds = [
+  "23 small wayside places and 21 big ones on land",
+  "6 places at sea, 6 in the sky and 10 underground",
+  "26 items: weapons and tools with powers, relic armor, trophies and more",
+  "17 mobs, bosses among them",
+  "A journal of the places you have found, also on the map if Maps is installed",
+]
+start = """
+Just walk. Small places are a few hundred blocks apart.
+A Pathfinder points to any kind of place: make it from a compass, 2 copper ingots and 4 relic fragments, or find one in a chest.
+/landmarks opens your journal.
+"""
+[[spoilers]]
+title = "How to wake a boss"
+text = """
+Nine places hold a boss asleep under a seal of lodestone. Touch the seal to wake it. The first win always leaves the boss's weapon. After that the seal sleeps for five days.
+"""
+[[spoilers]]
+title = "The nine bosses and where they sleep"
+text = """
+Stone Warden: Sitting Colossus
+Hollow Watcher: Black Monolith
+Sun Devourer: Ziggurat of the Sun
+Winter Queen: Frost Citadel
+Rootmother: Elder Tree
+Storm Regent: Skyhold
+King Below: Deep Hold
+Drowned Choirmaster: Sunken Cathedral
+The Undefeated: Grand Colosseum
+"""
+[[spoilers]]
+title = "Champions and the relic armor"
+text = """
+Eight champions live in other places, such as the baron in the Old Castle. A full set of relic armor takes away fall damage.
+"""
