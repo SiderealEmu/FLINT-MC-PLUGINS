@@ -2424,6 +2424,25 @@ def main():
     op.run(f"setblock 100 {fy - 1} {zf} stone")
     expect("create:honey" in t and emptied and has_adv("honey_drain"), f"pipes draw honey from a full beehive ({t}, {emptied})")
 
+    # 101. Two punching deployers facing each other meet fist to fist, and punch nothing.
+    z = 1150
+    near(101, fy, z - 3)
+    op.run(f"fill 98 {fy} {z - 2} 106 {fy + 2} {z + 2} air")
+    op.run(f"setblock 100 {fy} {z} create:deployer[facing=east]")
+    op.run(f"setblock 103 {fy} {z} create:deployer[facing=west]")
+    op.run(f"setblock 102 {fy + 1} {z} stone", 0.3)
+    op.run("clear CreateOp", 0.3)
+    op.sneak(True)
+    op.use_on(100, fy, z, 1)
+    op.pump(0.4)
+    op.use_on(103, fy, z, 1)
+    op.pump(0.4)
+    op.sneak(False)
+    op.run(f"setblock 100 {fy} {z - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 103 {fy} {z - 1} create:creative_motor[facing=south]", 0.3)
+    op.pump(4.0)
+    expect(has_adv("fist_bump"), f"punching deployers bump fists ({info(op, 100, fy, z)} / {info(op, 103, fy, z)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

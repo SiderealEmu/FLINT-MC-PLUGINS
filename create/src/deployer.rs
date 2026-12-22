@@ -38,6 +38,8 @@ pub struct Deployer {
     pub breaking: Option<(Pos, f32)>,
     /// What it picked up and cannot hold (`overflowItems`): it stops until they are taken.
     pub overflow: Vec<Stack>,
+    /// Reaching out to meet a punching deployer facing it (`fistBump`).
+    pub bump: bool,
 }
 
 /// A depot's contents (`DepotBehaviour`): the item on it, what processing made besides,
@@ -113,7 +115,7 @@ pub fn load_deployer(data: &str) -> Deployer {
     let timer = next().parse().unwrap_or(0);
     let overflow = parse_stacks(next());
     let held = decode_stack(next());
-    Deployer { held, punch, phase, timer, breaking: None, overflow }
+    Deployer { held, punch, phase, timer, breaking: None, overflow, bump: false }
 }
 
 pub fn save_depot(k: &Key, d: &Depot) {
@@ -570,6 +572,22 @@ pub fn tick(c: &mut Create, k: Key, speed: f32) {
                 c.deployers.get_mut(&k).unwrap().timer = ts * 10;
                 return;
             }
+            // `startFistBump`: two punching deployers facing each other two to four blocks
+            // apart meet in the middle instead of punching.
+            if punch && !c.deployers[&k].bump {
+                let partner = (2..5).map(|i| { let (x, y, z) = f.normal(); (k.0, k.1.add(x * i, y * i, z * i)) }).find(|p| c.parts.get(p).is_some_and(|e| e.part.kind == crate::kinetics::Kind::Deployer));
+                if let Some(p) = partner {
+                    if facing(c, &p) == f.opposite() && c.deployers.get(&p).is_some_and(|d| d.punch) && c.speed_at(&p) != 0.0 {
+                        for q in [k, p] {
+                            let d = c.deployers.entry(q).or_default();
+                            d.bump = true;
+                            d.phase = Phase::Expanding;
+                            d.timer = 1000;
+                        }
+                        return;
+                    }
+                }
+            }
             if world::powered(&k) {
                 return;
             }
@@ -577,6 +595,15 @@ pub fn tick(c: &mut Create, k: Key, speed: f32) {
             d.phase = Phase::Expanding;
             d.timer = 1000;
             server::play_sound("minecraft:block.piston.extend", state::block_pos(&k).center(), 0.15, 1.6, None);
+        }
+        Phase::Expanding if c.deployers[&k].bump => {
+            // `triggerFistBump`: the fists meet.
+            c.deployers.get_mut(&k).unwrap().bump = false;
+            server::play_sound("minecraft:entity.player.attack.knockback", state::block_pos(&k).center(), 0.4, 1.4, None);
+            crate::advancements::note(&k, "fist_bump");
+            let d = c.deployers.get_mut(&k).unwrap();
+            d.phase = Phase::Retracting;
+            d.timer = 1000;
         }
         Phase::Expanding => {
             if f == Dir::Down && crate::belt::is_belt(c, &tkey) {
