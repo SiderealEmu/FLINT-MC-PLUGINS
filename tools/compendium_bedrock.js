@@ -26,11 +26,11 @@ async function main() {
   const write = c.write.bind(c)
   c.write = (name, params) => { if (name !== 'resource_pack_client_response') write(name, params) }
   const answerPack = (status, name, ids) => write('resource_pack_client_response', { response_status: status, response_status_name: name, resourcepackids: ids || [] })
-  let listed = 0
+  let toCome = 0
   const packs = {}
   c.once('resource_packs_info', p => {
     const all = p.texture_packs || []
-    listed = all.length
+    toCome = all.length
     if (all.length) answerPack('send_packs', 'downloading', all.map(t => `${packId(t.uuid)}_${t.version}`))
     else answerPack('completed', 'resourcepackstackfinished')
   })
@@ -43,7 +43,7 @@ async function main() {
     const pack = packs[p.pack_id]
     pack.bytes += p.payload.length
     if (++pack.got < pack.pieces) write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: pack.got })
-    else if (Object.keys(packs).length === listed && Object.values(packs).every(k => k.got === k.pieces)) answerPack('have_all_packs', 'downloadingfinished')
+    else if (Object.keys(packs).length === toCome && Object.values(packs).every(k => k.got === k.pieces)) answerPack('have_all_packs', 'downloadingfinished')
   })
   c.once('resource_pack_stack', () => answerPack('completed', 'resourcepackstackfinished'))
   let start
@@ -52,7 +52,7 @@ async function main() {
   c.once('start_game', p => { start = p; c.queue('request_chunk_radius', { chunk_radius: 10 }) })
   await new Promise(r => c.once('spawn', r))
   await sleep(1000)
-  check('the packs arrive whole', listed > 0 && Object.keys(packs).length === listed && Object.values(packs).every(k => k.bytes === k.size), packs)
+  check('the packs arrive whole', toCome > 0 && Object.keys(packs).length === toCome && Object.values(packs).every(k => k.bytes === k.size), packs)
   const own = ((got.item_registry || [])[0] || {}).itemstates || []
   check('the book is a real Bedrock item', own.some(i => i.name === 'compendium:compendium'), own.length)
 
