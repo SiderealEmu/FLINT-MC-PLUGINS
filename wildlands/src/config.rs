@@ -1,7 +1,21 @@
 //! The server owner's settings: `plugins/wildlands/config.toml`.
 
-use crate::list;
-use crate::pack::Choice;
+use crate::made::BIOMES;
+use std::collections::HashSet;
+
+/// What the owner chose.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Choice {
+    /// Biomes that are turned off, without `wildlands:`.
+    pub off: HashSet<String>,
+}
+
+impl Choice {
+    /// The vanilla biome in the place of one that is off.
+    pub fn stand_in(&self, id: &str) -> Option<&'static str> {
+        BIOMES.iter().find(|b| b.id == id && self.off.contains(id)).map(|b| b.like)
+    }
+}
 
 pub const DEFAULT: &str = r#"# Wildlands settings. They are read when the server starts, and shape land made from then on.
 # Land that is there already stays as it is.
@@ -18,7 +32,6 @@ caves = true
 pub fn parse(text: &str) -> (Choice, Vec<String>) {
     let mut choice = Choice::default();
     let mut problems = Vec::new();
-    let known: Vec<&str> = list::all().iter().map(|b| b.id).collect();
     for (n, line) in text.lines().enumerate() {
         let line = line.split('#').next().unwrap_or("").trim();
         if line.is_empty() {
@@ -32,14 +45,14 @@ pub fn parse(text: &str) -> (Choice, Vec<String>) {
         let value = value.trim().trim_matches('"').trim();
         match (key.trim(), value) {
             ("caves", "true") => {}
-            ("caves", "false") => choice.off.extend(list::caves().iter().map(|b| b.id.to_string())),
+            ("caves", "false") => choice.off.extend(BIOMES.iter().filter(|b| b.cave).map(|b| b.id.to_string())),
             ("caves", v) => problem(format!("\"{v}\" is neither true nor false")),
             ("off", v) => {
                 for name in v.split(',').map(str::trim).filter(|n| !n.is_empty()) {
                     // "Volcanic Peaks" and "wildlands:volcanic_peaks" are fine too.
                     let id = name.to_lowercase().replace(' ', "_");
                     let id = id.trim_start_matches("wildlands:");
-                    if known.contains(&id) {
+                    if BIOMES.iter().any(|b| b.id == id) {
                         choice.off.insert(id.to_string());
                     } else {
                         problem(format!("there is no biome \"{name}\""));

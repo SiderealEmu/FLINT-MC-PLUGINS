@@ -680,6 +680,8 @@ fn coasts() -> Vec<Biome> {
             .steep("basalt")
             .shape(0.6, "vent", Shape::Vent(9), BURNT)
             .shape(0.5, "columns", Shape::Columns(8, 4), BASALT)
+            // Cones that stand on the sea floor, and out of the water where that is shallow.
+            .sunken(0.35, "cone", Shape::Spire(22, 6), BURNT)
             .drawn_trees(0.4, "palm", Shape::Palm(7), PALM),
         biome("kelp_forest", "ocean", 0.5, 0.5, ColdOcean)
             .water("#3a8a8c")

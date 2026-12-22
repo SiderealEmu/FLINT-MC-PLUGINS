@@ -437,6 +437,7 @@ dependencies = [
 name = "wildlands"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "flint-plugin 0.36.0",
  "serde_json",
 ]

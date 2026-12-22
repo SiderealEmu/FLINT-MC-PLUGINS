@@ -1,9 +1,9 @@
 //! The plugin itself: it hands its world files to the server, and has one command that
 //! tells players where they are.
 
-use crate::config;
-use crate::list;
-use crate::pack::{self, Choice};
+use crate::climate;
+use crate::config::{self, Choice};
+use crate::made::{self, BIOMES};
 use flint_plugin::prelude::*;
 
 pub struct Wildlands {
@@ -21,10 +21,9 @@ fn title(id: &str) -> String {
 
 impl Wildlands {
     fn list(&self) -> String {
-        let all = list::all();
-        let on = all.len() - self.choice.off.len();
-        let names: Vec<String> = all.iter().map(|b| format!("{}{}", if self.choice.off.contains(b.id) { "§8§m" } else { "§a" }, b.id)).collect();
-        format!("§e{on} of {} biomes are in this world:§r {}", all.len(), names.join("§r§7, "))
+        let on = BIOMES.len() - self.choice.off.len();
+        let names: Vec<String> = BIOMES.iter().map(|b| format!("{}{}", if self.choice.off.contains(b.id) { "§8§m" } else { "§a" }, b.id)).collect();
+        format!("§e{on} of {} biomes are in this world:§r {}", BIOMES.len(), names.join("§r§7, "))
     }
 
     fn here(sender: &CommandSender) -> String {
@@ -38,7 +37,8 @@ impl Wildlands {
 impl Plugin for Wildlands {
     fn content() -> Content {
         let (choice, _) = config::parse(&flint_plugin::config_text(config::DEFAULT));
-        pack::build(&choice).into_iter().fold(Content::new(), |c, f| if f.merge { c.merge_world_file(&f.path, f.contents) } else { c.world_file(&f.path, f.contents) })
+        let c = made::files().fold(Content::new(), |c, f| if f.merge { c.merge_world_file(f.path, f.contents) } else { c.world_file(f.path, f.contents) });
+        c.merge_world_file("minecraft/dimension/overworld.json", climate::dimension(&|b| choice.stand_in(b)))
     }
 
     fn enable() -> Result<Self, String> {
@@ -48,7 +48,7 @@ impl Plugin for Wildlands {
         }
         permission::declare("wildlands.use", "See which biome you are in with /wildlands", 0)?;
         Command::new("wildlands").description("The biome you are in, and all of them").usage("/wildlands [list]").permission("wildlands.use").register()?;
-        flint_plugin::info!("{} biomes", list::all().len() - choice.off.len());
+        flint_plugin::info!("{} biomes", BIOMES.len() - choice.off.len());
         Ok(Wildlands { choice })
     }
 

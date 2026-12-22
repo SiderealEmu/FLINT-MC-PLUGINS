@@ -5,8 +5,8 @@
 //! uses. The shape of the land follows the same values, so the biomes suit it, also where
 //! another plugin builds larger continents and mountains from them.
 
-use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::fmt::Write;
 
 /// Bounds of the five steps of temperature and of humidity.
 const TEMPERATURE: [f32; 6] = [-1.0, -0.45, -0.15, 0.2, 0.55, 1.0];
@@ -82,14 +82,14 @@ const PLATEAU: [Table; 2] = [
         ["~geyser_basin", "~geyser_basin", "~alpine_meadow", "~golden_grove", "~redwood_forest"],
         ["cherry_grove", "~amethyst_heights", "cherry_grove", "~floating_isles", "~lilac_heights"],
         ["~basalt_plateau", "~basalt_plateau", "~birch_heights", "~jungle_highlands", "~flowering_jungle"],
-        ["~ashen_mesa", "eroded_badlands", "~white_mesa", "~blooming_mesa", "~blooming_mesa"],
+        ["~ashen_mesa", "~ashen_mesa", "~white_mesa", "~blooming_mesa", "~blooming_mesa"],
     ],
 ];
 
 /// Broken hills.
 const HILLS: [Table; 2] = [
     [
-        ["windswept_gravelly_hills", "windswept_gravelly_hills", "windswept_hills", "windswept_forest", "windswept_forest"],
+        ["windswept_gravelly_hills", "~frostspire_crags", "~frostspire_crags", "windswept_forest", "windswept_forest"],
         ["windswept_gravelly_hills", "~granite_crags", "windswept_hills", "windswept_forest", "~pine_crags"],
         ["windswept_hills", "~boulder_meadow", "windswept_hills", "windswept_forest", "windswept_forest"],
         ["windswept_savanna", "windswept_savanna", "~granite_crags", "~karst_jungle", "~karst_jungle"],
@@ -125,15 +125,15 @@ const SLOPES: [Table; 2] = [
 const PEAKS: [Table; 2] = [
     [
         ["jagged_peaks", "jagged_peaks", "jagged_peaks", "~glacial_spires", "~glacial_spires"],
-        ["jagged_peaks", "jagged_peaks", "jagged_peaks", "jagged_peaks", "jagged_peaks"],
+        ["~granite_peaks", "~granite_peaks", "jagged_peaks", "jagged_peaks", "jagged_peaks"],
         ["jagged_peaks", "jagged_peaks", "jagged_peaks", "~emerald_peaks", "~emerald_peaks"],
         ["stony_peaks", "stony_peaks", "stony_peaks", "~emerald_peaks", "~emerald_peaks"],
         ["badlands", "badlands", "~painted_peaks", "~painted_peaks", "wooded_badlands"],
     ],
     [
         ["frozen_peaks", "~glacial_spires", "~glacial_spires", "frozen_peaks", "frozen_peaks"],
-        ["~granite_peaks", "~granite_peaks", "frozen_peaks", "frozen_peaks", "frozen_peaks"],
-        ["~granite_peaks", "stony_peaks", "frozen_peaks", "~emerald_peaks", "~emerald_peaks"],
+        ["~granite_peaks", "~granite_peaks", "~granite_peaks", "frozen_peaks", "frozen_peaks"],
+        ["~granite_peaks", "~granite_peaks", "frozen_peaks", "~emerald_peaks", "~emerald_peaks"],
         ["~volcanic_peaks", "~volcanic_peaks", "~volcanic_peaks", "stony_peaks", "~emerald_peaks"],
         ["~volcanic_peaks", "~volcanic_peaks", "~painted_peaks", "~painted_peaks", "~painted_peaks"],
     ],
@@ -141,14 +141,14 @@ const PEAKS: [Table; 2] = [
 
 const WETLAND: [Table; 2] = [
     [
-        ["snowy_plains", "snowy_plains", "~frozen_marsh", "~frozen_marsh", "~frozen_marsh"],
+        ["snowy_plains", "~frozen_marsh", "~frozen_marsh", "~frozen_marsh", "~frozen_marsh"],
         ["swamp", "swamp", "swamp", "~peat_bog", "~peat_bog"],
         ["~reed_fen", "~reed_fen", "swamp", "swamp", "~willow_bayou"],
         ["mangrove_swamp", "mangrove_swamp", "mangrove_swamp", "mangrove_swamp", "mangrove_swamp"],
         ["~mudflats", "~mudflats", "~mudflats", "mangrove_swamp", "mangrove_swamp"],
     ],
     [
-        ["snowy_plains", "~frozen_marsh", "~frozen_marsh", "~frozen_marsh", "~frozen_marsh"],
+        ["~frozen_marsh", "~frozen_marsh", "~frozen_marsh", "~frozen_marsh", "~frozen_marsh"],
         ["~reed_fen", "~peat_bog", "~peat_bog", "~peat_bog", "swamp"],
         ["~reed_fen", "swamp", "~orchid_swamp", "~orchid_swamp", "~willow_bayou"],
         ["~reed_fen", "~orchid_swamp", "~willow_bayou", "~willow_bayou", "~willow_bayou"],
@@ -387,22 +387,22 @@ fn cells(lo: [usize; 5], hi: [usize; 5]) -> Vec<[usize; 5]> {
     out
 }
 
-/// The list as a dimension's biome source.
-pub fn source(entries: &[Entry]) -> Value {
-    let list: Vec<Value> = entries
-        .iter()
-        .map(|e| {
-            let v: Vec<Value> = e.span.iter().map(|&(lo, hi)| if lo == hi { json!(short(lo)) } else { json!([short(lo), short(hi)]) }).collect();
-            json!({"biome": e.biome, "parameters": {"temperature": v[0], "humidity": v[1], "continentalness": v[2], "erosion": v[3], "depth": v[4], "weirdness": v[5], "offset": 0.0}})
-        })
-        .collect();
+/// The change to the overworld that puts the biomes there, for all but those `stand_in` names
+/// another for. Written straight to text: it has thousands of entries, and the server is
+/// waiting to start.
+pub fn dimension(stand_in: &dyn Fn(&str) -> Option<&'static str>) -> String {
     // Vanilla's own source names a preset; that must go for the list to count.
-    json!({"type": "minecraft:multi_noise", "preset": null, "biomes": list})
-}
-
-/// The number as written here, without the tail a wider float gives it.
-fn short(v: f32) -> f64 {
-    (v as f64 * 10000.0).round() / 10000.0
+    let mut out = String::from(r#"{"generator":{"biome_source":{"type":"minecraft:multi_noise","preset":null,"biomes":["#);
+    for (n, e) in entries(stand_in).iter().enumerate() {
+        out.push_str(if n == 0 { "" } else { "," });
+        let _ = write!(out, r#"{{"biome":"{}","parameters":{{"offset":0.0"#, e.biome);
+        for (name, (lo, hi)) in ["temperature", "humidity", "continentalness", "erosion", "depth", "weirdness"].iter().zip(e.span) {
+            let _ = write!(out, r#","{name}":[{lo:?},{hi:?}]"#);
+        }
+        out.push_str("}}");
+    }
+    out.push_str("]}}}");
+    out
 }
 
 #[cfg(test)]
@@ -444,5 +444,14 @@ mod tests {
         for b in crate::tags::OVERWORLD {
             assert!(used.contains(&format!("minecraft:{b}")), "{b} is gone");
         }
+    }
+
+    #[test]
+    fn a_biome_that_is_off_gives_its_place_away() {
+        let with = dimension(&|_| None);
+        let without = dimension(&|b| (b == "steppe").then_some("plains"));
+        assert!(with.contains("wildlands:steppe") && !without.contains("wildlands:steppe"));
+        let v: serde_json::Value = serde_json::from_str(&with).unwrap();
+        assert_eq!(v["generator"]["biome_source"]["biomes"].as_array().unwrap().len(), entries(&|_| None).len());
     }
 }

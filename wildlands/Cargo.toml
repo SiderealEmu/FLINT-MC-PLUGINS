@@ -11,4 +11,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", branch = "claude/project-thread-d2ks1s" }
+flate2 = "1"
+serde_json = "1"
+
+[build-dependencies]
+flate2 = "1"
 serde_json = "1"

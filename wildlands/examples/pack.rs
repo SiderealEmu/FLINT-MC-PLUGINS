@@ -28,10 +28,12 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [out, vanilla] = &args[..] else { panic!("pack <folder> <vanilla data folder>") };
     let off = std::env::var("OFF").unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(String::from).collect();
-    for f in wildlands::pack::build(&wildlands::pack::Choice { off }) {
-        let mut contents = f.contents;
-        if f.merge {
-            let path = f.path.trim_start_matches("minecraft/");
+    let choice = wildlands::config::Choice { off };
+    let dimension = wildlands::climate::dimension(&|b| choice.stand_in(b)).into_bytes();
+    let made = wildlands::made::files().map(|f| (f.path, f.merge, f.contents.to_vec()));
+    for (file, merged, mut contents) in made.chain([("minecraft/dimension/overworld.json", true, dimension)]) {
+        if merged {
+            let path = file.trim_start_matches("minecraft/");
             let mut base: Value = if path == "dimension/overworld.json" {
                 let preset: Value = serde_json::from_slice(&std::fs::read(Path::new(vanilla).join("worldgen/world_preset/normal.json")).unwrap()).unwrap();
                 preset["dimensions"]["minecraft:overworld"].clone()
@@ -41,7 +43,7 @@ fn main() {
             merge(&mut base, serde_json::from_slice(&contents).unwrap());
             contents = base.to_string().into_bytes();
         }
-        let path = Path::new(out).join("data").join(&f.path);
+        let path = Path::new(out).join("data").join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, contents).unwrap();
     }

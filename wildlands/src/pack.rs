@@ -1,11 +1,10 @@
 //! Puts everything together into the files a data pack would hold.
 
 use crate::biome::{Biome, Ground, step};
-use crate::climate;
 use crate::json::full;
 use crate::tags::TAGS;
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 /// One file of a data pack.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,13 +14,6 @@ pub struct File {
     pub contents: Vec<u8>,
     /// Only the keys it has replace those of the file that is there; the rest stays.
     pub merge: bool,
-}
-
-/// What the owner chose.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Choice {
-    /// Biomes that are turned off, without `wildlands:`.
-    pub off: HashSet<String>,
 }
 
 fn when(cond: Value, then: Value) -> Value {
@@ -126,17 +118,15 @@ fn material(biomes: &[Biome]) -> Value {
     sequence(rules)
 }
 
-/// Every file, for what the owner chose.
-pub fn build(choice: &Choice) -> Vec<File> {
-    let all = crate::list::all();
-    let likes: BTreeMap<&str, &'static str> = all.iter().map(|b| (b.id, b.like)).collect();
-    let stand_in = |id: &str| if choice.off.contains(id) { likes.get(id).copied() } else { None };
+/// Every file but the one that says where each biome lies ([`climate::dimension`]): these are
+/// the same whatever the owner chose. A biome that is off is still known, since a world may
+/// hold land of it from before.
+pub fn build(all: &[Biome]) -> Vec<File> {
     let mut out = Vec::new();
     let mut json = |path: String, v: Value, merge: bool| out.push(File { path, contents: v.to_string().into_bytes(), merge });
     let mut tags: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     let mut templates = Vec::new();
-    // A biome that is off is still known: a world may hold land of it from before.
-    for b in &all {
+    for b in all {
         json(format!("wildlands/worldgen/biome/{}.json", b.id), b.json(), false);
         for (step, name, feature) in &b.features {
             debug_assert!(*step < step::COUNT);
@@ -152,11 +142,10 @@ pub fn build(choice: &Choice) -> Vec<File> {
         // Tags add to the game's by themselves.
         json(format!("minecraft/tags/worldgen/biome/{t}.json"), json!({"values": ids}), false);
     }
-    json("wildlands/worldgen/material_rule/overworld.json".into(), material(&all), false);
+    json("wildlands/worldgen/material_rule/overworld.json".into(), material(all), false);
     for settings in ["overworld", "large_biomes", "amplified"] {
         json(format!("minecraft/worldgen/noise_settings/{settings}.json"), json!({"material_rule": "wildlands:overworld"}), true);
     }
-    json("minecraft/dimension/overworld.json".into(), json!({"generator": {"biome_source": climate::source(&climate::entries(&stand_in))}}), true);
     out.extend(templates);
     out
 }
@@ -164,10 +153,11 @@ pub fn build(choice: &Choice) -> Vec<File> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashSet;
 
     #[test]
     fn files_are_whole() {
-        let files = build(&Choice::default());
+        let files = build(&crate::list::all());
         let paths: HashSet<&str> = files.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(paths.len(), files.len(), "two files of one name");
         // Every feature and template a file names is there.
@@ -182,13 +172,5 @@ mod tests {
             }
         }
         println!("{} files, {} bytes", files.len(), files.iter().map(|f| f.contents.len()).sum::<usize>());
-    }
-
-    #[test]
-    fn a_biome_that_is_off_gives_its_place_away() {
-        let files = build(&Choice { off: ["steppe".to_string()].into() });
-        let dim = files.iter().find(|f| f.path == "minecraft/dimension/overworld.json").unwrap();
-        assert!(!String::from_utf8_lossy(&dim.contents).contains("wildlands:steppe"));
-        assert!(files.iter().any(|f| f.path == "wildlands/worldgen/biome/steppe.json"));
     }
 }

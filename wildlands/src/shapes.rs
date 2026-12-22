@@ -3,8 +3,10 @@
 //! puts into the land. Where a shape has no block, the land stays as it is.
 
 use crate::json::full;
+use flate2::{Compression, write::GzEncoder};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use std::io::Write;
 
 /// The data version of the game Flint speaks (26.4.1), which templates have to name.
 const DATA_VERSION: i32 = 5141;
@@ -566,26 +568,9 @@ fn save(c: &Canvas) -> Vec<u8> {
     gzip(&out)
 }
 
-/// A gzip file whose content is stored as it is.
 fn gzip(data: &[u8]) -> Vec<u8> {
-    let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
-    let mut parts = data.chunks(65535).peekable();
-    while let Some(p) = parts.next() {
-        out.push(parts.peek().is_none() as u8);
-        out.extend((p.len() as u16).to_le_bytes());
-        out.extend((!(p.len() as u16)).to_le_bytes());
-        out.extend(p);
-    }
-    let mut crc = !0u32;
-    for &b in data {
-        crc ^= b as u32;
-        for _ in 0..8 {
-            crc = if crc & 1 == 1 { crc >> 1 ^ 0xEDB8_8320 } else { crc >> 1 };
-        }
-    }
-    out.extend((!crc).to_le_bytes());
-    out.extend((data.len() as u32).to_le_bytes());
-    out
+    let mut out = GzEncoder::new(Vec::new(), Compression::best());
+    out.write_all(data).and_then(|()| out.finish()).expect("memory does not fail")
 }
 
 /// The lowest layer drawn, which is where the template begins.
