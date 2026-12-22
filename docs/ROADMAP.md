@@ -79,8 +79,8 @@ Done (as cube blocks until Flint has see-through plugin blocks for the spinning 
 Done since: the mechanical crafter (chains of any shape and size, vanilla and Create
 crafting plus Create's mechanical crafting recipes, slot covers, redstone starts, arm, funnel
 and chute input, output into the block it points at or onto a belt), sequenced assembly,
-brass casing and its parts. Still to do: crafters' connected inputs (Create links them with
-the wrench on an edge, which Flint cannot tell apart), zinc ore
+brass casing and its parts, and crafters' connected inputs (the wrench on the side between
+two crafters). Still to do: zinc ore
 generation (needs world generation in the API), mud mixing (needs block tags in recipes).
 
 ## Phase 4: fluids
@@ -123,7 +123,16 @@ they move, schematics and the schematicannon.
 
 ## Phase 6: trains
 
-Tracks, stations, signals, schedules. Needs everything above.
+Done (first part): block-by-block track (straight, slopes, turns where pieces cross,
+junctions), train stations (named, assembling and taking apart), small bogeys, train
+controls, railway casing, driving while riding the train (Flint's held keys), schedules
+(going round named stations, waiting, routing through junctions, backing up), Create's
+speeds and acceleration, and actors working on trains. The whole train is one rigid
+structure following its first and last bogey.
+
+Still to do: Create's curved track between two points, signals and track sections, several
+carriages bending apart, large bogeys, track observers, the schedule item and its other
+instructions, fuel, train doors, and the train map.
 
 ## Also
 
@@ -144,8 +153,11 @@ the analog lever (with Create's 15-tick delay), the threshold switch (items or s
 buckets, filter, inverted) and the smart observer (blocks, belt items, inventories, tanks; a
 6-tick pulse). Plugin blocks give off redstone the same way to every side, so the receiver
 also powers the side it faces. Nixie tubes show the signal or a name tag's text along a row
-(text displays on their fronts, dyed by row). Still to do here: display links/boards, the brass diodes and rose quartz lamp (they need output to one side), the
-redstone contact (contraptions), the linked controller.
+(text displays on their fronts, dyed by row). Display links read a source (speed, stress,
+fill level, item list, time on a clockwork bearing, nixie text, a depot's item, custom text)
+and write it to display boards (joined boards, a line per row), nixie rows or signs. Still to
+do here: the brass diodes and rose quartz lamp (they need output to one side), the linked
+controller, more display sources (train stations, boilers, scoreboards).
 
 The steam whistle blows on a heated boiler while powered (half-block pipe extensions lower
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own

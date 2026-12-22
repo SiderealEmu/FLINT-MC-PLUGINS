@@ -17,6 +17,8 @@ pub mod whistle;
 pub mod seat;
 pub mod elevator;
 pub mod cart;
+pub mod display;
+pub mod train;
 pub mod data;
 pub mod kinetics;
 pub mod recipes;
