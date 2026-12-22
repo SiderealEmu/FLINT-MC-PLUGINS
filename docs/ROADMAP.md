@@ -137,8 +137,7 @@ come to (rails take the shape of the rail behind, so a cart can lay its own way)
 (tunnel mode: it crushes what stands in the two blocks over the ground ahead and hurts what
 is there) and portable storage and fluid interfaces (two facing each other trade with the
 containers or tanks joined to the far one; a redstone signal keeps them apart). Still to do:
-gantry carriages driving powered shafts, other actors (deployers punching or using
-items other than blocks) working while they move, the roller's paving modes and the interfaces stopping a structure that is
+gantry carriages driving powered shafts, the roller's paving modes and the interfaces stopping a structure that is
 still moving (both need Flint to let a plugin reach the contents of a moving structure),
 switching contraption controls while moving (Flint structures take no clicks). An actor's item
 used on contraption controls sets which actors they stop (sneaking with an empty hand
@@ -348,6 +347,10 @@ Metal girders lie along the way they are placed; one used on a lying shaft encas
 girder-encased shaft), and a sneaking wrench takes it out again. Girders do not join up into
 beams or reach out onto a shaft from the side, and brackets are not there (Flint draws no
 second model over a part).
+
+Deployers on a moving structure do what a standing deployer does at each new place they
+reach: set blocks down, use tools, bone meal, buckets and shears, hit what stands there, and
+in punch mode break the block ahead outright.
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they

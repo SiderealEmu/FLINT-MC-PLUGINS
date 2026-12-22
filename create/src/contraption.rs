@@ -567,6 +567,9 @@ thread_local! {
     static MOVING_FILTERS: std::cell::RefCell<HashMap<(String, Pos), String>> = Default::default();
     /// What moving deployers hold, and whether they punch.
     static MOVING_HANDS: std::cell::RefCell<HashMap<(String, Pos), (ItemStack, bool)>> = Default::default();
+    /// Moving deployers' uses waiting for the next tick (they need the machines' state):
+    /// the hand's key, the deployer's block, the way it faces, and the block ahead.
+    static MOVING_USES: std::cell::RefCell<Vec<((String, Pos), BlockPos, Dir, BlockPos)>> = Default::default();
     /// Set while a cart's structure acts.
     static ON_CART: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -619,13 +622,20 @@ pub fn act_on_cart(id: i32) {
 /// `DeployerMovementBehaviour.visitNewPosition`: a moving deployer in use mode places the
 /// block it holds where it comes to, if there is room; rails take the shape of the rail
 /// behind them.
-fn deploy(me: &str, rel_at: Pos, ahead: BlockPos, back: BlockPos) {
+fn deploy(me: &str, rel_at: Pos, here: BlockPos, front: Dir, ahead: BlockPos, back: BlockPos) {
     let key = (me.to_string(), rel_at);
     let Some((h, punch)) = MOVING_HANDS.with(|m| m.borrow().get(&key).cloned()) else { return };
-    if punch || h.count == 0 || !world::is_passable(&server::get_block(ahead)) {
+    if h.count == 0 {
         return;
     }
     let id = crate::assembly::id_of(&h);
+    // Anything but setting a block down in the open goes the way a standing deployer works
+    // (`DeployerMovementBehaviour.activate`): punching, tools, bone meal, buckets, shears.
+    let placing = !punch && world::is_passable(&server::get_block(ahead)) && crate::deployer::block_item(&id);
+    if !placing {
+        MOVING_USES.with(|u| u.borrow_mut().push((key, here, front, ahead)));
+        return;
+    }
     let mut state = id.clone();
     if id.ends_with("rail") {
         let behind = server::get_block(back);
@@ -644,6 +654,20 @@ fn deploy(me: &str, rel_at: Pos, ahead: BlockPos, back: BlockPos) {
     });
     if id.ends_with("rail") && ON_CART.with(|c| c.get()) {
         crate::advancements::note_at(ahead.center(), "self_deploying");
+    }
+}
+
+/// The moving deployers' waiting uses, done with the machines' state at hand.
+pub fn run_moving_uses(c: &mut Create) {
+    let uses = MOVING_USES.with(|u| std::mem::take(&mut *u.borrow_mut()));
+    for (key, here, front, ahead) in uses {
+        let Some((h, punch)) = MOVING_HANDS.with(|m| m.borrow().get(&key).cloned()) else { continue };
+        let left = crate::deployer::activate_moving(c, here, front, ahead, (h.count > 0).then_some(h.clone()), punch);
+        MOVING_HANDS.with(|m| {
+            if let Some(e) = m.borrow_mut().get_mut(&key) {
+                e.0 = left.unwrap_or(ItemStack { count: 0, ..h });
+            }
+        });
     }
 }
 
@@ -693,7 +717,7 @@ pub fn act(id: i32) {
                 // The rail behind: towards the structure's middle along the way it is out.
                 let (dx, dz) = if v.x.abs() >= v.z.abs() { (-(v.x.signum() as i32), 0) } else { (0, -(v.z.signum() as i32)) };
                 let back = Pos::new(ahead.x + dx, ahead.y, ahead.z + dz);
-                deploy(&me, Pos::new(b.x, b.y, b.z), at(ahead), at(back));
+                deploy(&me, Pos::new(b.x, b.y, b.z), at(here), front, at(ahead), at(back));
             }
             continue;
         }

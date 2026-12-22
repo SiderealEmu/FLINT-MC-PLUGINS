@@ -3184,6 +3184,38 @@ def main():
     op.run(f"setblock 201 {fy} {zg} air")
     expect(encased and "16 RPM" in t, f"a girder encases a shaft that still turns ({encased}, {t})")
 
+    # 126. A deployer holding bone meal, facing sideways on a minecart's load, grows the
+    # wheat beside the track as the cart passes (moving deployers use items as standing
+    # ones do).
+    zm = 1440
+    near(198, fy, zm - 3)
+    op.run(f"fill 186 {fy - 1} {zm - 1} 215 {fy + 3} {zm + 2} air")
+    op.run(f"fill 186 {fy} {zm + 1} 215 {fy} {zm + 1} stone")
+    op.run(f"fill 186 {fy - 1} {zm} 215 {fy - 1} {zm} stone")
+    op.run(f"fill 186 {fy + 1} {zm + 1} 215 {fy + 1} {zm + 1} farmland")
+    op.run(f"fill 198 {fy + 2} {zm + 1} 212 {fy + 2} {zm + 1} wheat[age=0]")
+    op.run(f"setblock 196 {fy - 1} {zm} create:cart_assembler")
+    op.run(f"fill 190 {fy} {zm} 214 {fy} {zm} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 196 {fy + 1} {zm} minecraft:oak_planks")
+    op.run(f"setblock 196 {fy + 2} {zm} create:deployer[facing=south]", 0.5)
+    give_held("minecraft:bone_meal", 32)
+    op.use_on(196, fy + 2, zm, 2)
+    op.pump(0.5)
+    give_held("create:super_glue")
+    op.use_on(196, fy + 1, zm, 2)
+    op.pump(0.5)
+    op.use_on(196, fy + 2, zm, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 196 {fy - 1} {zm + 1} minecraft:redstone_block")
+    op.run(f"summon minecart 196.5 {fy} {zm}.5", 1.2)
+    op.run(f"execute as @e[type=minecart,x=196.5,y={fy},z={zm}.5,distance=..1] run data merge entity @s {{Motion:[0.3d,0d,0d]}}", 0.2)
+    for _ in range(6):
+        op.pump(1.0)
+    grown = [x for x in range(198, 213) if not passed(op, f"if block {x} {fy + 2} {zm + 1} minecraft:wheat[age=0]", 0.3)]
+    expect(len(grown) >= 3, f"a moving deployer bone-meals the wheat it passes ({grown})")
+    op.run("kill @e[type=minecart]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

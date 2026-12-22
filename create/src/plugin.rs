@@ -507,6 +507,7 @@ impl Create {
         crate::cannon::tick(self);
         crate::diving::tick(self);
         crate::controller::tick(self);
+        crate::contraption::run_moving_uses(self);
         crate::extendo::tick(self);
         crate::schematic::tick(self);
         crate::piston::tick(self);
