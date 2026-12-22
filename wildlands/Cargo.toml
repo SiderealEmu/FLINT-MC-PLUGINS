@@ -1,0 +1,19 @@
+[package]
+name = "wildlands"
+version = "0.1.0"
+edition = "2024"
+description = "Wildlands for Flint: about ninety new overworld biomes made of vanilla blocks only"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { workspace = true }
+flate2 = "1"
+serde_json = "1"
+
+[build-dependencies]
+flate2 = "1"
+serde_json = "1"

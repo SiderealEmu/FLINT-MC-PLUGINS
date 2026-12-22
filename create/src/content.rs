@@ -352,7 +352,9 @@ pub fn content() -> Content {
         }
         c = c.block(b);
     }
-    for &(name, stone, result, count) in crate::palette::CUTTING {
+    // Create's own stones are plugin items, which the stonecutter cannot take: the saw cuts
+    // those (`recipes::cutting`).
+    for &(name, stone, result, count) in crate::palette::CUTTING.iter().filter(|r| r.1.starts_with("minecraft:")) {
         c = c.recipe(CustomRecipe::stonecutting(name, stone).makes(result, count));
     }
     for &(name, block, slab) in crate::palette::SLABS {
