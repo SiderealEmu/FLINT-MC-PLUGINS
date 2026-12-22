@@ -71,7 +71,9 @@ pub struct Create {
     tunnel_forms: HashMap<u32, Key>,
     /// Fluids: pipes, tanks by their lowest corner and each tank block's tank, spouts,
     /// item drains (whose items sit in `depots`), and what open pipe ends are moving.
-    pub pipes: HashSet<Key>,
+    pub pipes: HashMap<Key, crate::fluids::Pipe>,
+    pub valves: HashMap<Key, crate::fluids::Valve>,
+    pub hoses: HashMap<Key, crate::fluids::Hose>,
     pub tanks: HashMap<Key, crate::fluids::Tank>,
     pub tank_of: HashMap<Key, Key>,
     pub spouts: HashMap<Key, crate::fluids::Small>,
@@ -392,6 +394,9 @@ impl Create {
                     if let Some(a) = self.arms.get(k) {
                         s += &crate::arm::describe(a);
                     }
+                }
+                if let Some(extra) = crate::fluids::describe_part(self, k) {
+                    s += &extra;
                 }
                 if e.part.kind == Kind::Ejector {
                     if let Some(ej) = self.ejectors.get(k) {
@@ -913,6 +918,16 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
         }
+        // Pipes: copper casing encases one, the wrench opens and shuts an encased pipe's face
+        // towards the player, and a smart pipe takes the fluid of the item used on it.
+        if matches!(here_id, crate::fluids::PIPE | crate::fluids::ENCASED_PIPE | crate::fluids::SMART_PIPE) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::fluids::use_pipe(self, &player, k, held) {
+                return Outcome::Cancel;
+            }
+        }
         // Fluid tanks, spouts and item drains: buckets and bottles pour in or fill up.
         if matches!(here_id, crate::fluids::TANK | crate::fluids::SPOUT | crate::fluids::DRAIN) {
             if !self.first_use(player.id) {
@@ -1067,6 +1082,10 @@ impl Plugin for Create {
                     ("create:fluid_tank", 8),
                     ("create:spout", 1),
                     ("create:item_drain", 1),
+                    ("create:fluid_valve", 2),
+                    ("create:smart_fluid_pipe", 2),
+                    ("create:copper_casing", 4),
+                    ("create:hose_pulley", 1),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

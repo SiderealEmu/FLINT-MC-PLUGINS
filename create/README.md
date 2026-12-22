@@ -102,6 +102,14 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   filling recipes); an **item drain** empties the items dropped on it into its tank (water,
   lava and milk buckets, honey bottles, builder's tea). Buckets pour into or fill from tanks,
   spouts and drains by hand. Copper casing comes from copper on a stripped log.
+  A **fluid valve** is a straight pipe with a shaft across it: turning forwards opens it,
+  turning back shuts it, and it stays as it is while the shaft stands still. A **smart
+  fluid pipe** lets through only the fluid of the item last used on it (an empty hand lets
+  anything through). Copper casing on a pipe encases it, open where it was joined; the
+  wrench opens or shuts the face towards you. A **hose pulley** lowers its hose as it turns
+  (raises it turning back) and, through the pipe on its left side, takes source blocks from
+  the fluid under it, highest and furthest first, or puts them down; a body of water of
+  10,000 blocks or more never runs dry.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

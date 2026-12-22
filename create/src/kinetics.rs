@@ -218,6 +218,10 @@ pub enum Kind {
     /// The mechanical pump (`PumpBlock`): a small cog on the axis it faces along, with a
     /// shaft out of each end.
     Pump,
+    /// The fluid valve (`FluidValveBlock`): a straight pipe with a shaft across it.
+    Valve,
+    /// The hose pulley (`HosePulleyBlock`): faces one of four ways, its shaft across.
+    HosePulley,
 }
 
 /// How a part sits in the world.
@@ -249,6 +253,7 @@ impl Part {
             // The deployer's shaft runs across it (`DirectionalAxisKineticBlock`): this port
             // keeps it level, through its sides.
             Orient::Facing(_) if matches!(self.kind, Kind::SideBelt | Kind::SideBeltPulley) => Axis::Y,
+            Orient::Facing(d) if self.kind == Kind::HosePulley => d.cw().axis(),
             Orient::Facing(d) if matches!(self.kind, Kind::Deployer | Kind::Ejector | Kind::Belt | Kind::BeltPulley) => match d.axis() {
                 Axis::X => Axis::Z,
                 _ => Axis::X,
@@ -272,7 +277,8 @@ impl Part {
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
-            (Kind::Pump, Orient::Facing(f)) => face.axis() == f.axis(),
+            (Kind::Pump | Kind::Valve, Orient::Facing(f)) => face.axis() == f.axis(),
+            (Kind::HosePulley, _) => face.axis() == self.rotation_axis(),
             (_, Orient::Axis(a)) => face.axis() == a,
             (Kind::Deployer | Kind::Ejector | Kind::BeltPulley, _) => face.axis() == self.rotation_axis(),
             _ => false,
@@ -301,7 +307,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer | Kind::Deployer | Kind::Pump => 4.0,
+            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm => 2.0,
             _ => 0.0,
         }
