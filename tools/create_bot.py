@@ -2694,6 +2694,37 @@ def main():
     op.run(f"create station 248 {fy} {zr + 1} apart", 0.6)
     op.run("kill @e[tag=roadpig]", 0.3)
 
+    # 110. A belt carries a water bucket into a row of two item drains: the first empties
+    # it, and the empty bucket goes on across the second and out onto the ground beyond.
+    zd = 1260
+    near(213, fy, zd + 3)
+    op.run(f"fill 206 {fy - 1} {zd - 2} 224 {fy + 3} {zd + 2} air")
+    op.run(f"fill 206 {fy - 1} {zd - 2} 224 {fy - 1} {zd + 2} stone")
+    op.run(f"setblock 210 {fy} {zd - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 210 {fy} {zd} create:shaft[axis=z]")
+    op.run(f"setblock 216 {fy} {zd} create:shaft[axis=z]", 0.6)
+    give_held("create:belt_connector", 2)
+    for _ in range(3):
+        op.use_on(210, fy, zd, 1)
+        op.pump(0.6)
+        op.use_on(216, fy, zd, 1)
+        op.pump(0.8)
+        if "Mechanical Belt" in info(op, 213, fy, zd):
+            break
+    op.run("clear CreateOp", 0.3)
+    # It carries west: drains at its west end, in a row.
+    op.run(f"setblock 209 {fy} {zd} create:item_drain")
+    op.run(f"setblock 208 {fy} {zd} create:item_drain", 0.5)
+    op.run(f'summon item 215.5 {fy + 1.2} {zd}.5 {{Item:{{id:"minecraft:water_bucket",count:1}}}}', 0.3)
+    out = False
+    for _ in range(15):
+        op.pump(1.0)
+        if passed(op, f"if entity @e[type=item,x=206,y={fy},z={zd},dx=2,dy=2,dz=1,nbt={{Item:{{id:\"minecraft:bucket\"}}}}]"):
+            out = True
+            break
+    first = info(op, 209, fy, zd)
+    expect(out and "water 1000" in first, f"a bucket crosses a row of drains, emptied on the way, and comes out beyond ({out}, {first}, {info(op, 208, fy, zd)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -21,7 +21,7 @@ use crate::recipes::Out;
 use crate::state::{self, Key};
 use crate::world;
 use flint_plugin::prelude::*;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 pub const PIPE: &str = "create:fluid_pipe";
 pub const TANK: &str = "create:fluid_tank";
@@ -1225,13 +1225,73 @@ pub fn spout_wants(c: &Create, spout: &Key, item: &str) -> bool {
     filling(item, &fluid).is_some_and(|(need, _, _)| have >= need)
 }
 
+thread_local! {
+    /// Items crossing a drain (`ItemDrainBlockEntity.heldItem.insertedFrom`): the way each
+    /// goes, and the ticks it has been on its way.
+    static CROSSING: std::cell::RefCell<HashMap<Key, (Dir, u32)>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// Ticks an item takes to cross a drain.
+const CROSS_TIME: u32 = 10;
+
+/// An item came into a drain from the side, going `d`: it goes on through, and out the
+/// far side once drained.
+pub fn entered_drain(c: &Create, k: &Key, d: Dir) {
+    if c.drains.contains_key(k) && d.axis() != Axis::Y {
+        CROSSING.with(|x| x.borrow_mut().insert(*k, (d, 0)));
+    }
+}
+
+/// An item that is drained (or has nothing to give) goes on out of the far side: into the
+/// next drain, onto a belt or depot, or out into the world.
+fn cross(c: &mut Create, k: Key, held: &crate::state::Stack) -> bool {
+    let Some((d, t)) = CROSSING.with(|x| x.borrow().get(&k).copied()) else { return false };
+    if t < CROSS_TIME {
+        CROSSING.with(|x| x.borrow_mut().insert(k, (d, t + 1)));
+        return true;
+    }
+    let out: Key = (k.0, k.1.offset(d));
+    let left = match crate::belt::direct_insert(c, &out, d, &held.id, held.count, false) {
+        Some(left) => left,
+        None => {
+            let at = state::block_pos(&out);
+            if !world::is_air(&server::get_block(at)) {
+                return true;
+            }
+            let mut l = at.center();
+            l.y -= 0.4;
+            let _ = server::drop_item(&crate::assembly::stack(&held.id, held.count.min(64) as u8), l);
+            0
+        }
+    };
+    if left == held.count {
+        return true;
+    }
+    if c.drains.contains_key(&out) {
+        crate::advancements::note(&k, "chained_drain");
+    }
+    let d2 = c.depots.get_mut(&k).unwrap();
+    d2.held = if left == 0 { None } else { Some(crate::state::Stack { id: held.id.clone(), count: left }) };
+    let dd = d2.clone();
+    deployer::save_depot(&k, &dd);
+    deployer::refresh(c, &k);
+    if left == 0 {
+        CROSSING.with(|x| x.borrow_mut().remove(&k));
+    }
+    true
+}
+
 /// `ItemDrainBlockEntity.tick`: empties the items on it one at a time into its tank.
 fn drain_tick(c: &mut Create, k: Key) {
     let Some(held) = c.depots.get(&k).and_then(|d| d.held.clone()) else {
         c.drains.get_mut(&k).unwrap().timer = 0;
+        CROSSING.with(|x| x.borrow_mut().remove(&k));
         return;
     };
-    let Some(((fluid, n), left)) = emptying(&held.id) else { return };
+    let Some(((fluid, n), left)) = emptying(&held.id) else {
+        cross(c, k, &held);
+        return;
+    };
     let s = c.drains.get_mut(&k).unwrap();
     if fill_one(&mut s.fluid.clone(), DRAIN_CAPACITY, &fluid, n, true) < n {
         return;

@@ -244,6 +244,10 @@ pub fn use_depot(c: &mut Create, player: &Player, k: Key, item: Option<ItemStack
 // ---------------------------------------------------------------- depots
 
 /// Shows a depot's item as a still item entity resting on it, that nothing picks up.
+pub fn refresh(c: &mut Create, k: &Key) {
+    show(c, k);
+}
+
 fn show(c: &mut Create, k: &Key) {
     let Some(d) = c.depots.get_mut(k) else { return };
     if let Some(id) = d.shown.take() {
