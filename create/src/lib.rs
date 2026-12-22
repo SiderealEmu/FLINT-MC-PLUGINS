@@ -39,6 +39,7 @@ pub mod schematic;
 pub mod palette;
 pub mod wheels;
 pub mod gadgets;
+mod shine;
 pub mod packages;
 pub mod logistics;
 pub mod chainconv;

@@ -27,5 +27,5 @@ It needs a Flint with `java_file`, `bedrock_file` and `look` in its plugin API (
   fast it runs on a real graphics card is not known.
 - The Bedrock pack follows Microsoft's documentation and a scripted client loads it. Nobody has looked at it in a real
   Bedrock game yet.
-- On Java, reflections go by a list of the game's blocks. Those of our other plugins (Create's machines) do not shine yet.
+- On Java, reflections on the game's own blocks go by a list in the companion mod. Create's machines bring their own (`create/assets/shine`), for both editions; our other plugins' blocks do not shine yet.
 - On Bedrock, how each block shines is up to the game's own Vibrant Visuals.
