@@ -143,8 +143,7 @@ through its modes (tunnel pave, straight fill, wide fill), and it takes the bloc
 chests and barrels of its structure. A storage interface on a moving structure (a cart, a
 train at a station) that comes to stand before a standing one lets the standing one reach the
 structure's chests, barrels and item vaults, and hoppers feed storage interfaces. Item vaults and fluid tanks keep what they hold while they ride a structure and where it is put down (vaults used to spill, tanks to lose their fluid), and fluid interfaces reach a moving structure's tanks. A piston, pulley, gantry or cart whose
-storage or fluid interface passes a standing one stops there while they trade, and goes on once nothing has gone across for three seconds. Still to do: gantry
-carriages driving powered shafts. Contraption controls on a moving
+storage or fluid interface passes a standing one stops there while they trade, and goes on once nothing has gone across for three seconds. A redstone signal on a gantry shaft line powers the whole line: it carries no carriage then, and a carriage on it turns with the line through its pinion (a motor on the carriage's shaft drives the line, or the line drives the carriage's shaft). Contraption controls on a moving
 structure switch with a click (plugin API 0.50). An actor's item
 used on contraption controls sets which actors they stop (sneaking with an empty hand
 clears it), and the setting goes along with the structure. Moving drills and saws hurt what

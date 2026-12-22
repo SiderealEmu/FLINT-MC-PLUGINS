@@ -107,6 +107,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::HosePulley => FacingTex { front: tex!("hose_pulley_front"), back: tex!("hose_pulley_side"), side: tex!("hose_pulley_side") },
         Kind::Crafter => FacingTex { front: tex!("crafter_front"), back: tex!("crafter_back"), side: tex!("crafter_side") },
         Kind::Piston => FacingTex { front: tex!("piston_front"), back: tex!("piston_back"), side: tex!("piston_side") },
+        Kind::GantryCarriage => FacingTex { front: tex!("gantry_carriage_front"), back: tex!("gantry_carriage_back"), side: tex!("gantry_carriage_side") },
         Kind::GantryShaft => FacingTex { front: tex!("gantry_shaft_end"), back: tex!("gantry_shaft_end"), side: tex!("gantry_shaft_side") },
         Kind::Bearing => FacingTex { front: tex!("bearing_front"), back: tex!("machine_back"), side: tex!("bearing_side") },
         Kind::Clockwork => FacingTex { front: tex!("clockwork_front"), back: tex!("machine_back"), side: tex!("clockwork_side") },
@@ -167,7 +168,7 @@ fn material(kind: Kind) -> BlockMaterial {
             WOODEN
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
-        Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
+        Kind::GantryCarriage | Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
         Kind::Clockwork | Kind::ElevatorPulley | Kind::Backtank | Kind::NetheriteBacktank => BlockMaterial::Metal,
         Kind::GantryShaft | Kind::Flywheel | Kind::ChainConveyor | Kind::ValveHandle(_) => BlockMaterial::Metal,
         Kind::CuckooClock | Kind::MysteriousCuckooClock => WOODEN,
@@ -639,7 +640,6 @@ pub fn content() -> Content {
         .block(CustomBlock::new("mechanical_harvester", "Mechanical Harvester", tex!("harvester_side")).front(tex!("harvester_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("mechanical_roller", "Mechanical Roller", tex!("roller_side")).front(tex!("roller_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("mechanical_plough", "Mechanical Plough", tex!("plough_side")).front(tex!("plough_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
-        .block(CustomBlock::new("gantry_carriage", "Gantry Carriage", tex!("gantry_carriage_side")).front(tex!("gantry_carriage_front")).bottom(tex!("gantry_carriage_back")).material(WOODEN).hardness(1.5).turns(BlockTurn::Facing))
         .block(CustomBlock::new("rope", "Rope", tex!("rope")).material(BlockMaterial::Wool).hardness(0.5).drops_nothing())
         .block(CustomBlock::new("pulley_magnet", "Pulley Magnet", tex!("pulley_magnet_side")).top(tex!("rope")).bottom(tex!("pulley_magnet_bottom")).material(BlockMaterial::Metal).hardness(0.5).drops_nothing())
         .block(CustomBlock::new("portable_storage_interface", "Portable Storage Interface", tex!("psi_side")).front(tex!("psi_front")).material(BlockMaterial::Metal).hardness(2.0).turns(BlockTurn::Facing))
