@@ -1,0 +1,78 @@
+//! The plugin itself: it hands its world files to the server, and has one command that
+//! tells players where they are.
+
+use crate::config;
+use crate::list;
+use crate::pack::{self, Choice};
+use flint_plugin::prelude::*;
+
+pub struct Wildlands {
+    choice: Choice,
+}
+
+/// `volcanic_peaks` as people write it.
+fn title(id: &str) -> String {
+    let words = id.split(':').next_back().unwrap_or(id).split('_').map(|w| {
+        let mut c = w.chars();
+        c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+impl Wildlands {
+    fn list(&self) -> String {
+        let all = list::all();
+        let on = all.len() - self.choice.off.len();
+        let names: Vec<String> = all.iter().map(|b| format!("{}{}", if self.choice.off.contains(b.id) { "§8§m" } else { "§a" }, b.id)).collect();
+        format!("§e{on} of {} biomes are in this world:§r {}", all.len(), names.join("§r§7, "))
+    }
+
+    fn here(sender: &CommandSender) -> String {
+        let Some(p) = sender.player() else { return "§cThe console stands nowhere. Try /wildlands list.".into() };
+        let biome = server::biome(p.block_pos());
+        let whose = if biome.starts_with("wildlands:") { "one of Wildlands' biomes" } else { "not one of Wildlands' biomes" };
+        format!("§eYou are in §a{}§e, {whose}.", title(&biome))
+    }
+}
+
+impl Plugin for Wildlands {
+    fn content() -> Content {
+        let (choice, _) = config::parse(&flint_plugin::config_text(config::DEFAULT));
+        pack::build(&choice).into_iter().fold(Content::new(), |c, f| if f.merge { c.merge_world_file(&f.path, f.contents) } else { c.world_file(&f.path, f.contents) })
+    }
+
+    fn enable() -> Result<Self, String> {
+        let (choice, problems) = config::parse(&flint_plugin::config_text(config::DEFAULT));
+        for p in problems {
+            flint_plugin::warn!("config.toml, {p}");
+        }
+        permission::declare("wildlands.use", "See which biome you are in with /wildlands", 0)?;
+        Command::new("wildlands").description("The biome you are in, and all of them").usage("/wildlands [list]").permission("wildlands.use").register()?;
+        flint_plugin::info!("{} biomes", list::all().len() - choice.off.len());
+        Ok(Wildlands { choice })
+    }
+
+    fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
+        match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+            [] => server::reply(&Self::here(&sender)),
+            ["list"] => server::reply(&self.list()),
+            _ => return Outcome::Cancel,
+        }
+        Outcome::Allow
+    }
+
+    fn on_complete(&mut self, _sender: CommandSender, _command: String, args: Vec<String>) -> Option<Vec<String>> {
+        Some(if args.len() == 1 && "list".starts_with(&args[0].to_lowercase()) { vec!["list".into()] } else { Vec::new() })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::title;
+
+    #[test]
+    fn names_read_well() {
+        assert_eq!(title("wildlands:volcanic_peaks"), "Volcanic Peaks");
+        assert_eq!(title("minecraft:plains"), "Plains");
+    }
+}
