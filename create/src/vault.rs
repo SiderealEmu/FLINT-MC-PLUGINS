@@ -52,7 +52,7 @@ fn offset(p: Pos, axis: Axis, l: i32, a: i32, b: i32) -> Pos {
     }
 }
 
-fn encode(v: &Vault) -> String {
+pub fn encode(v: &Vault) -> String {
     let items: Vec<String> = v.stacks.iter().map(|s| format!("{}*{}", s.id, s.count)).collect();
     format!("{}|{}|{}|{}", v.axis.name(), v.width, v.length, items.join(";"))
 }
@@ -212,7 +212,7 @@ fn regroup(c: &mut Create, k: Key, here: Option<Axis>) {
     }
 }
 
-fn put(v: &mut Vault, id: &str, mut n: u32, simulate: bool) -> u32 {
+pub fn put(v: &mut Vault, id: &str, mut n: u32, simulate: bool) -> u32 {
     let max = max_stack(id);
     let slots = v.slots() as usize;
     let mut copy;

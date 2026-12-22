@@ -421,6 +421,7 @@ fn rel(p: Pos, middle: Pos) -> Pos {
 /// among them are forgotten (their machines stop) until they are put down again.
 pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32, String> {
     let states: Vec<(BlockPos, String)> = blocks.iter().map(|p| (state::block_pos(&(dim, *p)), block(dim, *p))).collect();
+    let controls_at: Vec<Pos> = blocks.iter().zip(&states).filter(|(_, (_, s))| matches!(world::id(s), CONTROLS | CONTROLS_OFF)).map(|(p, _)| rel(*p, middle)).collect();
     let id = server::lift_structure(&states.iter().map(|(b, _)| *b).collect::<Vec<_>>(), state::block_pos(&(dim, middle)))?;
     let set: HashSet<Pos> = blocks.iter().copied().collect();
     let mut carried = Carried::default();
@@ -448,12 +449,54 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
             MOVING_FILTERS.with(|m| m.borrow_mut().insert((key.clone(), rel(*p, middle)), f));
         }
     }
+    // Vaults go along with their items (`MountedStorageManager`), so taking their blocks
+    // away does not spill them.
+    let mut vaults: Vec<Key> = Vec::new();
+    for p in blocks {
+        if let Some(ck) = c.vault_of.get(&(dim, *p)).copied() {
+            if !vaults.contains(&ck) {
+                vaults.push(ck);
+            }
+        }
+    }
+    for ck in vaults {
+        if let Some(v) = c.vaults.remove(&ck) {
+            for p in v.blocks(ck.1) {
+                c.vault_of.remove(&(dim, p));
+            }
+            delete_thing(&ck);
+            crate::cargo::stash(&key, rel(ck.1, middle), v);
+        }
+    }
+    // So do fluid tanks with their fluid.
+    let mut tanks: Vec<Key> = Vec::new();
+    for p in blocks {
+        if let Some(ck) = c.tank_of.get(&(dim, *p)).copied() {
+            if !tanks.contains(&ck) {
+                tanks.push(ck);
+            }
+        }
+    }
+    for ck in tanks {
+        if let Some(t) = c.tanks.remove(&ck) {
+            for p in crate::fluids::tank_blocks(&t, ck.1) {
+                c.tank_of.remove(&(dim, p));
+            }
+            delete_thing(&ck);
+            crate::cargo::stash_tank(&key, rel(ck.1, middle), t.capacity(), t.fluid.clone());
+        }
+    }
     for (b, s) in states {
         if s.starts_with("create:") {
             c.changed(b, &s, "minecraft:air");
         }
     }
     c.carried.insert(uuid(id), carried);
+    // Contraption controls can be switched while the structure moves.
+    let controls: Vec<StructurePos> = controls_at.iter().map(|r| StructurePos { structure: id, x: r.x, y: r.y, z: r.z }).collect();
+    if !controls.is_empty() {
+        let _ = server::set_structure_clicks(id, &StructureClicks::These(controls));
+    }
     Ok(id)
 }
 
@@ -537,6 +580,24 @@ pub fn land(c: &mut Create, id: i32) -> bool {
                 d.punch = *punch;
                 let dd = d.clone();
                 crate::deployer::save_deployer(&r, &dd);
+            }
+        }
+    }
+    // The tanks it carried have their fluid again.
+    for (r, _, fluid) in crate::cargo::take_tanks(&key) {
+        if let Some((f, n)) = fluid {
+            crate::fluids::fill(c, &(dim, place(r)), &f, n, false);
+        }
+    }
+    // The vaults it carried have their items again; what no longer fits drops.
+    for (r, v) in crate::cargo::take_all(&key) {
+        let k = (dim, place(r));
+        for st in v.stacks {
+            let mut left = crate::inv::insert(c, &k, &st.id, st.count, false);
+            while left > 0 {
+                let n = left.min(64);
+                let _ = server::drop_item(&crate::assembly::stack(&st.id, n as u8), state::block_pos(&k).center());
+                left -= n;
             }
         }
     }
@@ -671,6 +732,104 @@ pub fn run_moving_uses(c: &mut Create) {
     }
 }
 
+/// A roller's paving (`RollerBlockEntity`): the block it lays, from its filter slot, and how
+/// (`RollingMode`): `tunnel` lays only the ground under it, `straight` also fills the gap
+/// beneath down to the ground, `wide` fills it widening by a block on each side at each step
+/// down. Kept as "block|mode" with the controls' filters, so it travels the same way.
+pub const ROLLER_MODES: [&str; 3] = ["tunnel", "straight", "wide"];
+
+pub fn roller_setting(k: &Key) -> (Option<String>, &'static str) {
+    let Some(s) = controls_filter(k) else { return (None, ROLLER_MODES[0]) };
+    let (block, mode) = s.split_once('|').unwrap_or((s.as_str(), ROLLER_MODES[0]));
+    let mode = ROLLER_MODES.into_iter().find(|m| *m == mode).unwrap_or(ROLLER_MODES[0]);
+    ((!block.is_empty()).then(|| block.to_string()), mode)
+}
+
+pub fn set_roller_setting(k: Key, block: Option<&str>, mode: &str) {
+    if block.is_none() && mode == ROLLER_MODES[0] {
+        set_controls_filter(k, None);
+    } else {
+        set_controls_filter(k, Some(&format!("{}|{mode}", block.unwrap_or(""))));
+    }
+}
+
+/// Takes one `block` from the structure's chests and barrels.
+fn take_from_stores(id: i32, block: &str, stores: &mut Option<Vec<StructurePos>>) -> bool {
+    let list = stores.get_or_insert_with(|| {
+        server::structure_blocks(id)
+            .into_iter()
+            .map(|b| StructurePos { structure: id, x: b.x, y: b.y, z: b.z })
+            .filter(|p| p.items().is_some())
+            .collect()
+    });
+    list.iter().any(|p| p.extract(Some(block), 1).ok().flatten().is_some_and(|i| i.count > 0))
+}
+
+/// `RollerMovementBehaviour`'s paving where a roller comes to: the ground under it becomes
+/// its block, and in the fill modes the air beneath down to solid ground (12 blocks at most).
+fn pave(id: i32, setting: &str, here: Pos, front: Dir, at: &dyn Fn(Pos) -> BlockPos, stores: &mut Option<Vec<StructurePos>>) {
+    let (block, mode) = setting.split_once('|').unwrap_or((setting, "tunnel"));
+    if block.is_empty() || server::get_block_info(block).is_none() {
+        return;
+    }
+    let side = if matches!(front, Dir::North | Dir::South) { Dir::East } else { Dir::South };
+    let ground = here.offset(Dir::Down);
+    let mut lay = |p: Pos| -> bool {
+        let s = server::get_block(at(p));
+        if world::id(&s) == block {
+            return true;
+        }
+        let replaceable = world::is_passable(&s) || (movable(&s) && server::get_block_info(&s).is_some_and(|i| i.hardness >= 0.0 && i.hardness < 50.0));
+        if !replaceable || !take_from_stores(id, block, stores) {
+            return false;
+        }
+        if !world::is_air(&s) && !world::is_passable(&s) {
+            server::break_block(at(p), false);
+        }
+        server::set_block(at(p), block).is_ok()
+    };
+    if !lay(ground) || mode == "tunnel" {
+        return;
+    }
+    for depth in 1..=12 {
+        let width = if mode == "wide" { depth } else { 0 };
+        let mut any_air = false;
+        for w in -width..=width {
+            let (sx, _, sz) = side.normal();
+            let p = Pos::new(ground.x + sx * w, ground.y - depth, ground.z + sz * w);
+            if world::is_passable(&server::get_block(at(p))) {
+                any_air = true;
+                if !lay(p) {
+                    return;
+                }
+            }
+        }
+        if !any_air {
+            return;
+        }
+    }
+}
+
+/// A player uses contraption controls on a moving structure: they switch its actors on or
+/// off (`ContraptionControlsMovement`).
+pub fn click_moving(player: &Player, click: &StructureClick) -> bool {
+    if click.attack {
+        return false;
+    }
+    let pos = click.target.pos;
+    let Some(s) = pos.block() else { return false };
+    let id = world::id(&s);
+    if !matches!(id, CONTROLS | CONTROLS_OFF) {
+        return false;
+    }
+    let to = if id == CONTROLS { CONTROLS_OFF } else { CONTROLS };
+    let f = world::prop(&s, "facing").unwrap_or("north");
+    if pos.set_block(&format!("{to}[facing={f}]")).is_ok() {
+        player.send_action_bar(if to == CONTROLS { "§6Contraption Controls§7: actors §aon" } else { "§6Contraption Controls§7: actors §coff" });
+    }
+    true
+}
+
 pub fn act(id: i32) {
     let Some(st) = server::get_structure(id) else { return };
     let l = st.at;
@@ -681,6 +840,8 @@ pub fn act(id: i32) {
         .filter(|b| world::id(&b.block) == CONTROLS_OFF)
         .map(|b| MOVING_FILTERS.with(|f| f.borrow().get(&(me.clone(), Pos::new(b.x, b.y, b.z))).cloned()))
         .collect();
+    // The structure's chests and barrels, found when a roller first needs paving blocks.
+    let mut stores: Option<Vec<StructurePos>> = None;
     for b in blocks {
         let kind = world::id(&b.block);
         if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT | crate::deployer::DEPLOYER) {
@@ -778,6 +939,12 @@ pub fn act(id: i32) {
                 for e in server::entities_near(mid, 1.0) {
                     if e.kind != "minecraft:item" && !e.kind.ends_with("_display") {
                         server::damage(e.id, 2.0, None);
+                    }
+                }
+                if entered {
+                    let setting = MOVING_FILTERS.with(|f| f.borrow().get(&(me.clone(), Pos::new(b.x, b.y, b.z))).cloned());
+                    if let Some(setting) = setting {
+                        pave(id, &setting, here, front, &at, &mut stores);
                     }
                 }
             }

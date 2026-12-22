@@ -4,6 +4,7 @@
 //! with `cargo test`. The rest talks to the server.
 
 pub mod assembly;
+pub mod cargo;
 pub mod adv_data;
 pub mod advancements;
 pub mod coupling;

@@ -239,6 +239,7 @@ pub fn hoppers(c: &mut Create) {
     keys.extend(c.packagers.keys().copied());
     keys.extend(c.parts.iter().filter(|(_, e)| e.part.kind == Kind::Deployer).map(|(k, _)| *k));
     keys.extend(c.vault_of.keys().copied());
+    keys.extend(c.interfaces.iter().filter(|(_, fluid)| !**fluid).map(|(k, _)| *k));
     for k in keys {
         if !crate::world::loaded(&k) {
             continue;
