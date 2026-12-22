@@ -19,9 +19,12 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   other way); the **water wheel** turns at 8 RPM in flowing water; the **creative motor**
   turns at any speed you set (use it to open its settings).
 - **Carrying rotation:** **shafts**, **cogwheels** (side by side they mesh and reverse;
-  a **large cogwheel** diagonal to a small one gears 2:1), **encased shafts** (use andesite
-  casing on a shaft), **gearboxes** (turn corners), **clutches** (redstone stops them) and
-  **gearshifts** (redstone reverses them).
+  a **large cogwheel** diagonal to a small one gears 2:1), **encased shafts and
+  cogwheels** (use andesite or brass casing on a shaft or cogwheel; sneak with a wrench to
+  take the casing off), **gearboxes** (turn corners), **clutches** (redstone stops them),
+  **gearshifts** (redstone reverses them), **encased chain drives** (a row of them turns
+  together, even with their axes crossed) and **adjustable chain gearshifts** (a redstone
+  signal slows the chain down into them, to half speed at full signal).
 - **Stress:** every source adds stress units (SU) and every machine uses them, more the
   faster it turns. Too much use and the whole network stops (overstressed). Two sources
   turning against each other, or anything faster than 256 RPM, break a part.

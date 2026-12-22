@@ -647,6 +647,28 @@ def main():
     disc(pm, 5, 6, 1, HOLE)
     disc(pm, 10, 10, 1, HOLE)
     save("precision_mechanism", pm)
+    # Brass encased shaft and cogwheels: the shaft's hub in brass casing; encased cogwheels
+    # show their teeth through a slot round the sides.
+    def brass():
+        img = new(WOOD)
+        frame(img, BRASS_DARK, BRASS[1], 2)
+        return img
+    save("brass_encased_shaft_end", shaft_end(brass()))
+    for name, base in (("andesite_encased_cog_side", casing()), ("brass_encased_cog_side", brass())):
+        rect(base, 2, 6, 14, 10, HOLE)
+        for x in range(2, 14, 2):
+            rect(base, x, 7, x + 1, 9, WOOD[1])
+        save(name, base)
+    # Chain drives: andesite casing with the chain running round; the adjustable gearshift
+    # has an electron tube's red glow on it.
+    for name in ("chain_drive_side", "chain_gearshift_side"):
+        img = casing()
+        for y in range(2, 14):
+            img.putpixel((4, y), IRON_DARK if y % 2 else IRON[0])
+            img.putpixel((11, y), IRON_DARK if y % 2 else IRON[0])
+        if name == "chain_gearshift_side":
+            disc(img, 8, 8, 2, (200, 60, 50), BRASS_DARK)
+        save(name, img)
 
 
 if __name__ == "__main__":

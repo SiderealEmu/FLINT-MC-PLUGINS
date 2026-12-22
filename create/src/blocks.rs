@@ -59,6 +59,18 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Belt, name: "belt", display: "Mechanical Belt", style: Style::HorizontalFacing },
     Def { kind: Kind::BeltPulley, name: "belt_pulley", display: "Mechanical Belt", style: Style::HorizontalFacing },
     Def { kind: Kind::Arm, name: "mechanical_arm", display: "Mechanical Arm", style: Style::Fixed },
+    Def { kind: Kind::BrassEncasedShaft, name: "brass_encased_shaft", display: "Brass Encased Shaft", style: Style::Axis },
+    Def { kind: Kind::AndesiteEncasedCogwheel, name: "andesite_encased_cogwheel", display: "Andesite Encased Cogwheel", style: Style::Axis },
+    Def { kind: Kind::BrassEncasedCogwheel, name: "brass_encased_cogwheel", display: "Brass Encased Cogwheel", style: Style::Axis },
+    Def {
+        kind: Kind::AndesiteEncasedLargeCogwheel,
+        name: "andesite_encased_large_cogwheel",
+        display: "Andesite Encased Large Cogwheel",
+        style: Style::Axis,
+    },
+    Def { kind: Kind::BrassEncasedLargeCogwheel, name: "brass_encased_large_cogwheel", display: "Brass Encased Large Cogwheel", style: Style::Axis },
+    Def { kind: Kind::ChainDrive, name: "encased_chain_drive", display: "Encased Chain Drive", style: Style::Axis },
+    Def { kind: Kind::ChainGearshift, name: "adjustable_chain_gearshift", display: "Adjustable Chain Gearshift", style: Style::Axis },
 ];
 
 pub fn def(kind: Kind) -> &'static Def {
@@ -108,6 +120,34 @@ pub fn block_id(part: Part) -> String {
         (_, Orient::Facing(f)) => format!("create:{}[facing={}]", d.name, f.name()),
         (_, Orient::Fixed) => format!("create:{}", d.name),
     }
+}
+
+/// What a casing was put around, for the encased parts (`EncasingHandler`).
+pub fn encased_inner(kind: Kind) -> Option<Kind> {
+    match kind {
+        Kind::EncasedShaft | Kind::BrassEncasedShaft => Some(Kind::Shaft),
+        Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel => Some(Kind::Cogwheel),
+        Kind::AndesiteEncasedLargeCogwheel | Kind::BrassEncasedLargeCogwheel => Some(Kind::LargeCogwheel),
+        _ => None,
+    }
+}
+
+/// The encased part a casing makes of a bare one.
+pub fn encase(kind: Kind, casing: &str) -> Option<Kind> {
+    let brass = match casing {
+        "create:andesite_casing" => false,
+        "create:brass_casing" => true,
+        _ => return None,
+    };
+    Some(match (kind, brass) {
+        (Kind::Shaft, false) => Kind::EncasedShaft,
+        (Kind::Shaft, true) => Kind::BrassEncasedShaft,
+        (Kind::Cogwheel, false) => Kind::AndesiteEncasedCogwheel,
+        (Kind::Cogwheel, true) => Kind::BrassEncasedCogwheel,
+        (Kind::LargeCogwheel, false) => Kind::AndesiteEncasedLargeCogwheel,
+        (Kind::LargeCogwheel, true) => Kind::BrassEncasedLargeCogwheel,
+        _ => return None,
+    })
 }
 
 /// The item a part is placed from (the block's own id).

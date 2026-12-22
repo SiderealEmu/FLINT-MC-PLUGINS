@@ -8,7 +8,8 @@ Flint first (see [API-GAPS.md](API-GAPS.md)).
 ## Phase 1: rotation and the first machines (done)
 
 - The kinetic network, ported from Create's `RotationPropagator` and `KineticNetwork`:
-  shafts, cogwheels and large cogwheels (2:1), encased shafts, gearboxes, clutches and
+  shafts, cogwheels and large cogwheels (2:1), encased shafts and cogwheels (andesite and
+  brass), gearboxes, clutches, gearshifts, encased chain drives and adjustable chain
   gearshifts; fastest source wins; opposite sources, loops that disagree and anything above
   256 RPM break a part; stress capacity and impact with Create's default values; an
   overstressed network stops.
@@ -93,6 +94,7 @@ Tracks, stations, signals, schedules. Needs everything above.
 
 ## Also
 
-Steam engines and the flywheel, rotation speed controller, sequenced gearshift, adjustable
-chain gearshift, encased chain drives, the turntable, the decoration blocks (palettes,
+Steam engines and the flywheel, rotation speed controller, sequenced gearshift, the
+turntable, the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
+face was clicked; encased cogwheels keep a shaft out of each end), the decoration blocks (palettes,
 windows, copper), Create's advancements, the ponder scenes as books.
