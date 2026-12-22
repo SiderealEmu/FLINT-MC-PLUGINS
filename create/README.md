@@ -144,6 +144,29 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   named name tag on one to spread the name along the row of tubes facing the same way,
   two letters each, read left to right; a signal brings the number back. A dye colours
   the whole row.
+- **Mechanical piston:** put extension poles behind it (in line, as many as it should
+  reach). Turned one way it pushes its head out, with the block in front and everything in a
+  line behind that, plus whatever is stuck to those; turned the other way it pulls back in
+  (a sticky piston brings the block on its head along). It moves a 512th of the speed in
+  blocks a tick (at most about half a block) and stops at the end, at a block in the way, or
+  when the shaft stops, putting everything down there.
+- **Chassis:** a linear chassis takes along the blocks in a line off its ends (up to its
+  range, 8 at first: use it with an empty hand to change it), but only off a sticky end
+  unless it is pushed that way; use a slime ball on an end to make it sticky (again for both
+  ends), and sneak with an empty hand to take the slime off. A radial chassis takes along the
+  blocks round its sticky sides within its range. Chassis touching each other move together.
+- **Super glue:** use it on one block and then on another to glue the box between; glued
+  blocks move together. Sneak and use it inside a glued box to remove the glue. Slime and
+  honey blocks stick to their neighbours too, and torches, ladders, buttons, rails and the
+  like go along with the block they hang on.
+- **Mechanical bearing:** driven from behind, it picks up what is on its face (the block
+  there and what is glued, stuck or held by a chassis to it) and turns it, Create's speed
+  times 3/10 degrees a tick; when the shaft stops it puts the blocks down turned the
+  nearest quarter.
+- **Windmill bearing:** use it with an empty hand to start or stop it (sneak to change the
+  way it turns). It needs at least 8 sails (windmill sails, sail frames or wool) on its
+  face and makes 1 RPM for every 8, up to 16, with 512 SU for each RPM. Dye a sail to
+  colour it; shears take the canvas off.
 - **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,
   each hold one item. A new crafter points at the crafter it was placed beside (the wrench
   turns where it points); items pass along the pointing to the last crafter, which crafts

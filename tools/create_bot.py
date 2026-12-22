@@ -976,6 +976,98 @@ def main():
     t = info(op, 91, fy, zw) + " / " + info(op, 90, fy, zw)
     expect('"Hi"' in t and '"Bo"' in t, f"a name tag spreads its text along the row ({t})")
 
+    # 40. A mechanical piston with three poles behind it pushes a stone, and the stone
+    # glued on top of it, three blocks out; turned the other way it pulls its poles back
+    # in and leaves the stones there.
+    zp = 150
+    op.run(f"fill 96 {fy} {zp - 2} 106 {fy + 3} {zp + 2} air")
+    op.run(f"fill 97 {fy} {zp} 99 {fy} {zp} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 100 {fy} {zp} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 101 {fy} {zp} minecraft:stone")
+    op.run(f"setblock 101 {fy + 1} {zp} minecraft:stone", 0.3)
+    near(101, fy, zp - 3)
+    give_held("create:super_glue")
+    op.use_on(101, fy, zp, 2)
+    op.pump(0.5)
+    op.use_on(101, fy + 1, zp, 2)
+    op.pump(0.5)
+
+    def drive(side):
+        """Turns the piston's shaft from one side or the other (z - 1 or z + 1)."""
+        op.run(f"setblock 100 {fy} {zp - 1} air")
+        op.run(f"setblock 100 {fy} {zp + 1} air", 0.3)
+        if side < 0:
+            op.run(f"setblock 100 {fy} {zp - 1} create:creative_motor[facing=south]")
+        else:
+            op.run(f"setblock 100 {fy} {zp + 1} create:creative_motor[facing=north]")
+
+    side = -1
+    drive(side)
+    op.pump(2.0)
+    if passed(op, f"if block 101 {fy} {zp} minecraft:stone"):
+        side = 1
+        drive(side)
+    out = False
+    for _ in range(8):
+        op.pump(1.5)
+        out = passed(op, f"if block 104 {fy} {zp} minecraft:stone")
+        if out:
+            break
+    op.pump(0.5)
+    t = info(op, 100, fy, zp)
+    glued = passed(op, f"if block 104 {fy + 1} {zp} minecraft:stone") and passed(op, f"if block 101 {fy + 1} {zp} minecraft:air")
+    arm = passed(op, f"if block 103 {fy} {zp} create:mechanical_piston_head") and passed(op, f"if block 101 {fy} {zp} create:piston_extension_pole") and passed(op, f"if block 98 {fy} {zp} minecraft:air")
+    expect(out and glued and arm, f"the piston pushes the glued stones out three blocks ({out}, {glued}, {arm}, {t})")
+    drive(-side)
+    back = False
+    for _ in range(8):
+        op.pump(1.5)
+        back = passed(op, f"if block 97 {fy} {zp} create:piston_extension_pole")
+        if back:
+            break
+    op.pump(0.5)
+    stays = passed(op, f"if block 104 {fy} {zp} minecraft:stone") and passed(op, f"if block 101 {fy} {zp} minecraft:air")
+    expect(back and stays, f"turned back, it pulls its poles in and leaves the stones ({back}, {stays}, {info(op, 100, fy, zp)})")
+
+    # 41. A mechanical bearing turns a slime block and the stone stuck to it, and puts
+    # them down a quarter-turn on when its shaft stops; a windmill bearing with nine glued
+    # wool sails, started by hand, turns the shaft behind it at 1 RPM.
+    zb2 = 160
+    op.run(f"fill 108 {fy} {zb2 - 2} 113 {fy + 3} {zb2 + 2} air")
+    op.run(f"setblock 110 {fy} {zb2} create:mechanical_bearing[facing=up]")
+    op.run(f"setblock 110 {fy + 1} {zb2} minecraft:slime_block")
+    op.run(f"setblock 111 {fy + 1} {zb2} minecraft:stone", 0.3)
+    op.run(f"setblock 110 {fy - 1} {zb2} create:creative_motor[facing=up]", 1.5)
+    moving = passed(op, f"if block 111 {fy + 1} {zb2} minecraft:air")
+    t = info(op, 110, fy, zb2)
+    op.pump(1.0)
+    op.run(f"setblock 110 {fy - 1} {zb2} minecraft:stone", 1.5)
+    spots = [(111, zb2), (109, zb2), (110, zb2 + 1), (110, zb2 - 1)]
+    landed = [p for p in spots if passed(op, f"if block {p[0]} {fy + 1} {p[1]} minecraft:stone")]
+    slime = passed(op, f"if block 110 {fy + 1} {zb2} minecraft:slime_block")
+    expect(moving and slime and len(landed) == 1, f"the bearing turns its blocks and puts them down ({moving}, {slime}, {landed}, {t})")
+    zw2 = 170
+    op.run(f"fill 118 {fy} {zw2 - 2} 122 {fy + 4} {zw2 + 3} air")
+    op.run(f"setblock 120 {fy + 2} {zw2} create:windmill_bearing[facing=north]")
+    op.run(f"setblock 120 {fy + 2} {zw2 + 1} create:shaft[axis=z]")
+    op.run(f"fill 119 {fy + 1} {zw2 - 1} 121 {fy + 3} {zw2 - 1} minecraft:white_wool", 0.3)
+    near(120, fy, zw2 - 4)
+    give_held("create:super_glue")
+    op.use_on(119, fy + 1, zw2 - 1, 2)
+    op.pump(0.5)
+    op.use_on(121, fy + 3, zw2 - 1, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    near(122, fy, zw2 + 1)
+    op.use_on(120, fy + 2, zw2, 5)
+    op.pump(2.0)
+    t = info(op, 120, fy + 2, zw2 + 1) + " / " + info(op, 120, fy + 2, zw2)
+    expect("1 RPM" in t and "9 §7sails" in t, f"the windmill turns the shaft behind it ({t})")
+    op.use_on(120, fy + 2, zw2, 5)
+    op.pump(3.0)
+    wool = sum(1 for x in (119, 120, 121) for y in (1, 2, 3) if passed(op, f"if block {x} {fy + y} {zw2 - 1} minecraft:white_wool", 0.2))
+    expect(wool == 9, f"stopped, the windmill puts its sails down ({wool} of 9, {info(op, 120, fy + 2, zw2)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

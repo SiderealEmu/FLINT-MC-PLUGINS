@@ -6,7 +6,10 @@
 pub mod assembly;
 pub mod blocks;
 pub mod crafter;
+pub mod bearing;
+pub mod contraption;
 pub mod nixie;
+pub mod piston;
 pub mod redstone;
 pub mod whistle;
 pub mod data;
