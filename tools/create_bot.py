@@ -2749,6 +2749,31 @@ def main():
     expect(len(met) == 1, f"water and lava pumped into one pipe meet and leave cobblestone ({met}, {info(op, 201, fy, zx)}, {info(op, 207, fy, zx)})")
     op.run(f"fill 198 {fy - 1} {zx - 1} 210 {fy + 2} {zx + 1} air", 0.3)
 
+    # 112. A pump pushing water out of an open pipe end onto a lava source turns it to obsidian.
+    zo = 1280
+    near(202, fy, zo - 3)
+    op.run(f"fill 198 {fy - 1} {zo - 1} 207 {fy + 2} {zo + 1} stone")
+    op.run(f"fill 198 {fy} {zo} 207 {fy + 2} {zo} air")
+    op.run(f"setblock 200 {fy} {zo} create:fluid_tank")
+    op.run(f"setblock 201 {fy} {zo} create:fluid_pipe")
+    op.run(f"setblock 202 {fy} {zo} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 203 {fy} {zo} create:fluid_pipe")
+    op.run(f"setblock 204 {fy} {zo} minecraft:lava")
+    op.run(f"fill 205 {fy} {zo} 205 {fy + 1} {zo} stone")
+    op.run(f"setblock 204 {fy + 1} {zo} stone", 0.5)
+    give_held("minecraft:water_bucket")
+    use_until(200, fy, zo, 1, "minecraft:water 1000")
+    op.run(f"setblock 202 {fy + 1} {zo} create:cogwheel[axis=x]")
+    op.run(f"setblock 201 {fy + 1} {zo} create:creative_motor[facing=east]", 0.5)
+    obs = False
+    for _ in range(8):
+        op.pump(1.0)
+        if passed(op, f"if block 204 {fy} {zo} minecraft:obsidian", 0.2):
+            obs = True
+            break
+    expect(obs, f"water poured from a pipe onto lava makes obsidian ({info(op, 200, fy, zo)})")
+    op.run(f"fill 198 {fy - 1} {zo - 1} 207 {fy + 2} {zo + 1} air", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

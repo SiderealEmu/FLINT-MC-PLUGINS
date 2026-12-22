@@ -743,7 +743,8 @@ fn room_in_world(c: &Create, end: (Key, Dir), fluid: &str) -> bool {
     }
     if let Some(f) = world::fluid(&s) {
         let same = (fluid == "minecraft:lava") == f.lava;
-        return same && source_in(&s).is_none();
+        // A different fluid there takes it too, and the two make a block (`spill`).
+        return !same || source_in(&s).is_none();
     }
     world::is_passable(&s)
 }
@@ -757,9 +758,23 @@ fn open_fill(c: &mut Create, end: (Key, Dir), fluid: &str, amount: u32, simulate
     if !simulate && o.fluid.as_ref().is_some_and(|(_, n)| *n >= BUCKET) {
         o.fluid = None;
         let at = state::at(&end.0, end.0 .1.offset(end.1));
-        let _ = server::set_block(at, fluid);
+        let here = server::get_block(at);
+        let _ = server::set_block(at, spill(fluid, &here).unwrap_or(fluid));
     }
     put
+}
+
+/// `FluidReactions.handlePipeSpillCollision`: water poured onto lava makes obsidian (onto
+/// flowing lava, cobblestone); lava poured onto water makes stone (onto flowing water,
+/// cobblestone).
+fn spill(fluid: &str, world: &str) -> Option<&'static str> {
+    let f = world::fluid(world)?;
+    let source = source_in(world).is_some();
+    match (fluid == "minecraft:lava", f.lava) {
+        (false, true) => Some(if source { "minecraft:obsidian" } else { "minecraft:cobblestone" }),
+        (true, false) => Some(if source { "minecraft:stone" } else { "minecraft:cobblestone" }),
+        _ => None,
+    }
 }
 
 fn open_drain(c: &mut Create, end: (Key, Dir), fluid: Option<&str>, max: u32, simulate: bool) -> Option<Amount> {

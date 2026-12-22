@@ -96,7 +96,8 @@ spouts filling items on depots and belts, item drains (an item coming in from th
 off a belt or another drain, is emptied and goes on out of the far side), copper casing, Create's filling and
 emptying recipes and the foods they make. Two pumps pushing different fluids into the
 same pipes break the pipe where the flows meet, leaving cobblestone for water and lava
-(limestone for honey, scoria for chocolate). Fluid arrives through the pipes at once instead
+(limestone for honey, scoria for chocolate). A pipe pouring water onto lava makes
+obsidian (cobblestone on flowing lava), and lava onto water makes stone. Fluid arrives through the pipes at once instead
 of flowing along them, and the pump does not split its pressure over branches.
 
 Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (faces
