@@ -1050,6 +1050,26 @@ fn nose(t: &Train) -> (f64, f64, f64) {
     }
 }
 
+/// Each train for the train map: its id, what it is doing, its dimension and where its
+/// middle is.
+pub fn on_map(c: &Create) -> Vec<(i32, String, u8, (f64, f64, f64))> {
+    let mut out: Vec<_> = c.trains.iter().map(|(id, t)| {
+        let n = t.schedule.len();
+        let station = |i: usize| Stop::parse(&t.schedule[i % n]).station;
+        let name = if n == 0 {
+            if t.driver.is_some() { "Train (driven)".to_string() } else { "Train".to_string() }
+        } else if t.speed == 0.0 && t.stop > 0 && c.tick < t.until {
+            // Arrived: the stop already counts on to the next one.
+            format!("Train at {}", station(t.stop - 1))
+        } else {
+            format!("Train to {}", station(t.stop))
+        };
+        (*id, name, t.dim, t.point((t.lo() + t.hi()) / 2.0))
+    }).collect();
+    out.sort_by_key(|x| x.0);
+    out
+}
+
 /// `CarriageContraptionEntity`'s running over: what stands in front of a train going fast
 /// is hurt and thrown aside; a hostile mob hit while a player drives is `train_roadkill`.
 fn run_over(c: &mut Create, t: &Train, id: i32) {

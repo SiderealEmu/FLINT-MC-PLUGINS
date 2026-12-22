@@ -506,6 +506,9 @@ impl Create {
         crate::cart::tick(self);
         crate::display::tick(self);
         crate::train::tick(self);
+        if self.tick % crate::trainmap::EVERY == 7 {
+            crate::trainmap::update(self);
+        }
         crate::cannon::tick(self);
         crate::diving::tick(self);
         crate::controller::tick(self);
@@ -1219,6 +1222,10 @@ impl Plugin for Create {
     /// <side>` is answered on `create:speed` with the same and the signed RPM the part
     /// gives on that side (0 when it has no shaft there).
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic == "maps:ready" {
+            crate::trainmap::maps_ready(self);
+            return Outcome::Allow;
+        }
         if topic == "compendium:recipes?" {
             for m in crate::compendium::messages() {
                 server::publish("compendium:recipes", &m);
