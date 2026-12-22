@@ -1,0 +1,9 @@
+name = "Daybreak"
+summary = "Better light, shadows and water"
+about = """
+The sun casts real shadows, metal and wet ground reflect what is around them, and the water is clearer. Blocks keep the pictures you know.
+"""
+start = """
+Bedrock: switch on Vibrant Visuals in the video settings, if your device has it. Java: it needs the Flint companion mod with Iris and Sodium. K switches it off and on there.
+"""
+owner = "Without it, the world looks like the plain game again. Nothing in the world itself changes."

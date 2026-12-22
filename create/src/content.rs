@@ -722,5 +722,5 @@ pub fn content() -> Content {
                 .makes(result, count),
         );
     }
-    crate::advancements::files(crate::worldgen::land(c))
+    crate::shine::add(crate::advancements::files(crate::worldgen::land(c)))
 }
