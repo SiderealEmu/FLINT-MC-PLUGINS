@@ -42,6 +42,7 @@ pub fn dim_key(d: Dimension) -> &'static str {
         Dimension::Overworld => "overworld",
         Dimension::Nether => "the_nether",
         Dimension::TheEnd => "the_end",
+        d => dims::id(d),
     }
 }
 
