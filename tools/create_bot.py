@@ -2403,6 +2403,27 @@ def main():
     op.run("clear CreateOp", 0.3)
     expect(glass and back and has_adv("glass_pipe"), f"the wrench turns a straight pipe to glass and back ({glass}, {back})")
 
+    # 100. Pipes draw honey from a full beehive (250 mB, emptying it).
+    zf = 1140
+    near(100, fy, zf - 3)
+    op.run(f"fill 98 {fy - 1} {zf - 2} 104 {fy + 3} {zf + 2} air")
+    op.run(f"setblock 100 {fy - 1} {zf} beehive[facing=south,honey_level=5]")
+    op.run(f"setblock 100 {fy} {zf} create:fluid_pipe")
+    op.run(f"setblock 100 {fy + 1} {zf} create:mechanical_pump[facing=up]")
+    op.run(f"setblock 100 {fy + 2} {zf} create:fluid_tank")
+    op.run(f"setblock 101 {fy + 1} {zf} create:cogwheel[axis=y]")
+    op.run(f"setblock 101 {fy} {zf} create:creative_motor[facing=up]", 0.5)
+    t = ""
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 100, fy + 2, zf)
+        if "honey" in t:
+            break
+    emptied = passed(op, f"if block 100 {fy - 1} {zf} beehive[honey_level=0]")
+    op.run(f"fill 98 {fy - 1} {zf - 2} 104 {fy + 3} {zf + 2} air")
+    op.run(f"setblock 100 {fy - 1} {zf} stone")
+    expect("create:honey" in t and emptied and has_adv("honey_drain"), f"pipes draw honey from a full beehive ({t}, {emptied})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

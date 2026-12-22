@@ -683,6 +683,20 @@ fn source_in(s: &str) -> Option<&'static str> {
     }
 }
 
+/// `VanillaFluidTargets.drainBlock`: blocks pipes draw from directly. A full beehive or bee
+/// nest gives 250 mB of honey, a lava cauldron or a full water cauldron a bucket's worth.
+/// The fluid, how much, and what the block becomes.
+fn vanilla_target(s: &str) -> Option<(&'static str, u32, String)> {
+    match world::id(s) {
+        "minecraft:beehive" | "minecraft:bee_nest" if world::prop(s, "honey_level") == Some("5") => {
+            Some(("create:honey", 250, s.replace("honey_level=5", "honey_level=0")))
+        }
+        "minecraft:lava_cauldron" => Some(("minecraft:lava", BUCKET, "minecraft:cauldron".into())),
+        "minecraft:water_cauldron" if world::prop(s, "level") == Some("3") => Some(("minecraft:water", BUCKET, "minecraft:cauldron".into())),
+        _ => None,
+    }
+}
+
 /// `removeFluidFromSpace`: a source block in front of the open end goes into it.
 fn take_from_world(c: &mut Create, end: (Key, Dir)) {
     let at = (end.0 .0, end.0 .1.offset(end.1));
@@ -691,6 +705,14 @@ fn take_from_world(c: &mut Create, end: (Key, Dir)) {
         return;
     }
     let s = server::get_block(pos);
+    if let Some((f, n, after)) = vanilla_target(&s) {
+        let _ = server::set_block(pos, &after);
+        if f == "create:honey" {
+            crate::advancements::note(&end.0, "honey_drain");
+        }
+        c.open_ends.insert(end, OpenEnd { fluid: Some((f.to_string(), n)) });
+        return;
+    }
     let Some(f) = source_in(&s) else { return };
     if f == "minecraft:water" {
         crate::advancements::note(&end.0, "water_supply");
@@ -743,8 +765,12 @@ fn open_drain(c: &mut Create, end: (Key, Dir), fluid: Option<&str>, max: u32, si
         if simulate {
             // What it would draw from the world.
             let at = (end.0 .0, end.0 .1.offset(end.1));
-            let f = source_in(&world::block_at(&at, at.1))?;
-            return (fluid.is_none_or(|x| x == f)).then(|| (f.to_string(), max.min(BUCKET)));
+            let s = world::block_at(&at, at.1);
+            let (f, n) = match vanilla_target(&s) {
+                Some((f, n, _)) => (f, n),
+                None => (source_in(&s)?, BUCKET),
+            };
+            return (fluid.is_none_or(|x| x == f)).then(|| (f.to_string(), max.min(n)));
         }
         take_from_world(c, end);
     }
