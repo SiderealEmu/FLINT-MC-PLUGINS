@@ -1811,6 +1811,17 @@ impl Plugin for Create {
                 server::reply(if ok { "Address set." } else { "§cNo packager, stock ticker or requester there." });
                 return Outcome::Allow;
             }
+            Some("cannon") if args.len() == 6 && args[4] == "replace" => {
+                // `/create cannon <x> <y> <z> replace <none|solid|any|empty>`
+                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                if !p.has_permission(GIVE_PERMISSION) || n.len() != 3 {
+                    return Outcome::Allow;
+                }
+                let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                let ok = crate::schematic::set_replace(self, &k, &args[5]);
+                server::reply(if ok { "Replace mode set." } else { "§cNo schematicannon there, or no such mode." });
+                return Outcome::Allow;
+            }
             Some("shop") if args.len() == 6 => {
                 // `/create shop <x> <y> <z> <item>*<n> <price>*<n>`
                 let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();

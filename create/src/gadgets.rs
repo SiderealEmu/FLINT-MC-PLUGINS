@@ -54,6 +54,8 @@ pub struct Gadgets {
     /// Peculiar bells to look at next tick: Flint writes a placed block only after telling
     /// of it, so a bell put over soul fire turns haunted a tick later.
     pub to_haunt: Vec<BlockPos>,
+    /// Item hatches' filters (`ItemHatchBlockEntity.filtering`).
+    pub hatch_filters: HashMap<Key, String>,
 }
 
 fn sound(pos: BlockPos, name: &str, volume: f32, pitch: f32) {
@@ -171,7 +173,16 @@ pub fn interact(c: &mut Create, player: &Player, hand: Hand, item: Option<&ItemS
         }
         (ITEM_HATCH, Some(b)) => {
             if c.first_use(player.id) {
-                use_hatch(player, b);
+                let k = state::key(&b);
+                match item {
+                    // A filter (or, sneaking, any item) in hand sets what the hatch lets in;
+                    // an empty hand clears it.
+                    Some(h) if h.id == crate::filter::FILTER || h.id == crate::attrfilter::ATTRIBUTE_FILTER => {
+                        set_hatch_filter(c, player, k, crate::filter::filter_string(Some(h)));
+                    }
+                    None if !player.sneaking => set_hatch_filter(c, player, k, None),
+                    _ => use_hatch(player, b, c.small.hatch_filters.get(&k).cloned()),
+                }
             }
             return true;
         }
@@ -371,7 +382,27 @@ pub fn load_placard(c: &mut Create, k: Key, data: &str) {
 
 /// `ItemHatchBlock.useItemOn`: the held stack goes into the container behind the hatch;
 /// sneaking, everything outside the hotbar does.
-fn use_hatch(player: &Player, b: BlockPos) {
+fn set_hatch_filter(c: &mut Create, player: &Player, k: Key, f: Option<String>) {
+    match f {
+        Some(f) => {
+            player.send_action_bar(&format!("§6Item Hatch§7: lets in §f{}", crate::filter::show(&f)));
+            save_thing(&k, "hatch", f.clone());
+            c.small.hatch_filters.insert(k, f);
+        }
+        None => {
+            if c.small.hatch_filters.remove(&k).is_some() {
+                delete_thing(&k);
+                player.send_action_bar("§6Item Hatch§7: lets in anything");
+            }
+        }
+    }
+}
+
+pub fn load_hatch(c: &mut Create, k: Key, data: &str) {
+    c.small.hatch_filters.insert(k, data.to_string());
+}
+
+fn use_hatch(player: &Player, b: BlockPos, filter: Option<String>) {
     let Some(target) = [Dir::Down, Dir::Up, Dir::North, Dir::South, Dir::West, Dir::East]
         .iter()
         .map(|d| {
@@ -393,6 +424,9 @@ fn use_hatch(player: &Player, b: BlockPos) {
     let mut any = false;
     for i in slots {
         let Some(Some(s)) = inv.get(i).cloned() else { continue };
+        if filter.as_ref().is_some_and(|f| !crate::filter::matches(f, &crate::assembly::id_of(&s))) {
+            continue;
+        }
         if let Ok(left) = server::insert_item(target, &s, None) {
             let put = s.count - left.as_ref().map(|l| l.count).unwrap_or(0);
             if put > 0 {
@@ -426,6 +460,9 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
         c.small.pulses.remove(&k);
         c.small.rang.remove(&k);
         c.small.clocks.remove(&k);
+        if world::id(old) == ITEM_HATCH && c.small.hatch_filters.remove(&k).is_some() {
+            delete_thing(&k);
+        }
     }
     let soul = is_soul_fire;
     if world::id(new) == PECULIAR_BELL {

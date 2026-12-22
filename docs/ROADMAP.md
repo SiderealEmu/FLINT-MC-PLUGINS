@@ -173,7 +173,9 @@ enchanted, renamed or damaged, need the whole stack, which filters are not given
 Diving boots weigh their wearer down in water (0.05 a tick, a 0.5 push off the bottom when
 jumping), as in Create.
 
-Still to do: the schematicannon replacing blocks already there.
+The schematicannon's replace modes are done (`/create cannon x y z replace none|solid|any|empty`:
+leave solid blocks, replace them with solid ones, or with anything; schematics keep no air,
+so "empty" works as "any").
 
 ## Also
 
@@ -215,7 +217,7 @@ stairs and walls (Flint has room for 30 slab states and no stair or wall shape y
 84 palette cubes, windows and framed glass are done; window panes need a pane shape), Create's advancements, the ponder scenes as books. Done here too: cuckoo
 clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
 bells (soul spots where mobs can spawn; block light is worked out from the lights nearby,
-without walls), placards, item hatches (no filter slot yet) and tree fertilizer. Copper
+without walls), placards, item hatches (a filter used on one sets what it lets in) and tree fertilizer. Copper
 shingles and tiles (cut from copper ingots) weather through four stages at about vanilla's
 pace; an axe scrapes a stage off or takes wax off, honeycomb waxes them. Their slabs and
 stairs wait with the palettes'.

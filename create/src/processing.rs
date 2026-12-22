@@ -301,6 +301,7 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("diode") => crate::diodes::load(c, k, data),
             Some("shop") => crate::shops::load(c, k, data),
             Some("copper") => crate::copper::load(c, k),
+            Some("hatch") => crate::gadgets::load_hatch(c, k, data),
             Some("toolbox") => crate::toolbox::load(c, k),
             Some("schematicannon") => crate::schematic::load(c, k, data),
             Some("elevator") => crate::elevator::load(c, k, data),

@@ -77,6 +77,9 @@ pub struct Cannon {
     pub placed: u32,
     pub missing: Option<String>,
     pub cooldown: u64,
+    /// `SchematicannonBlockEntity.replaceMode`: 0 leaves solid blocks, 1 replaces solid
+    /// blocks with solid ones, 2 replaces them with anything, 3 also clears them.
+    pub replace: u8,
 }
 
 pub fn init() -> Result<(), String> {
@@ -329,7 +332,8 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
     let cannon = Cannon {
         schematic: f.get(4).filter(|s| !s.is_empty()).and_then(|s| decode_placed(s)),
         next: n(0) as usize,
-        running: n(1) == 1,
+        running: n(1) & 1 == 1,
+        replace: (n(1) >> 1).min(3) as u8,
         fuel: n(2),
         placed: n(3),
         missing: None,
@@ -341,7 +345,7 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
 fn save(c: &Create, k: &Key) {
     if let Some(m) = c.cannons.get(k) {
         let s = m.schematic.as_ref().map(encode_placed).unwrap_or_default();
-        save_thing(k, "schematicannon", format!("{}#{}#{}#{}#{s}", m.next, m.running as u8, m.fuel, m.placed));
+        save_thing(k, "schematicannon", format!("{}#{}#{}#{}#{s}", m.next, m.running as u8 | m.replace << 1, m.fuel, m.placed));
     }
 }
 
@@ -436,6 +440,7 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         let Some(m) = c.cannons.get(&k) else { continue };
+        let replace = m.replace;
         if m.cooldown > now {
             continue;
         }
@@ -471,10 +476,20 @@ pub fn tick(c: &mut Create) {
                 next += 1;
                 continue;
             }
-            if !world::is_air(&here) && !server::get_block_info(&here).is_some_and(|b| b.replaceable) {
-                // Create's cannon clears the way; ours leaves what stands there.
-                next += 1;
-                continue;
+            let soft = world::is_air(&here) || server::get_block_info(&here).is_some_and(|b| b.replaceable);
+            if !soft {
+                // `ReplaceMode`: what stands there stays, unless the cannon is set to replace it
+                // (with solid blocks only, or with anything).
+                let want_solid = server::get_block_info(&want).is_some_and(|b| b.solid);
+                let replaces = match replace {
+                    0 => false,
+                    1 => want_solid,
+                    _ => true,
+                };
+                if !replaces || server::get_block_info(&here).is_some_and(|b| b.hardness < 0.0) {
+                    next += 1;
+                    continue;
+                }
             }
             if let Some(item) = item_for(&want) {
                 if fuel == 0 {
@@ -517,6 +532,19 @@ pub fn tick(c: &mut Create) {
     }
 }
 
+pub fn set_replace(c: &mut Create, k: &Key, mode: &str) -> bool {
+    let Some(m) = c.cannons.get_mut(k) else { return false };
+    m.replace = match mode {
+        "0" | "none" => 0,
+        "1" | "solid" => 1,
+        "2" | "any" => 2,
+        "3" | "empty" => 3,
+        _ => return false,
+    };
+    save(c, k);
+    true
+}
+
 pub fn describe(c: &Create, k: &Key) -> Option<String> {
     let m = c.cannons.get(k)?;
     let what = match &m.schematic {
@@ -528,7 +556,8 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
         }
     };
     let missing = m.missing.as_ref().map(|s| format!(" §7| §cneeds {s}")).unwrap_or_default();
-    Some(format!("§6Schematicannon§7: {what} §7| fuel §f{}{missing}", m.fuel))
+    let mode = ["leaves solid blocks", "replaces solid with solid", "replaces solid with any", "replaces solid with any"][m.replace.min(3) as usize];
+    Some(format!("§6Schematicannon§7: {what} §7| fuel §f{} §7| {mode}{missing}", m.fuel))
 }
 
 #[cfg(test)]

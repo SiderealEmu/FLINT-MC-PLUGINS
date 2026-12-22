@@ -2121,6 +2121,30 @@ def main():
     unwaxed = passed(op, f"if block 100 {fy} {zk} create:copper_shingles")
     expect(scraped and waxed and unwaxed, f"copper shingles scrape, wax and unwax ({scraped}, {waxed}, {unwaxed})")
 
+    # 88. An item hatch given a filter for iron: sneaking at it puts the iron from the
+    # inventory into the chest behind, and keeps the dirt.
+    zh2 = 960
+    near(100, fy, zh2 - 2)
+    op.run(f"fill 98 {fy} {zh2 - 1} 103 {fy + 2} {zh2 + 2} air")
+    op.run(f"setblock 100 {fy} {zh2 + 1} minecraft:chest")
+    op.run(f"setblock 100 {fy} {zh2} create:item_hatch", 0.4)
+    give_held("create:filter")
+    op.run("create filter allow minecraft:iron_ingot", 0.5)
+    op.use_on(100, fy, zh2, 2)
+    op.pump(0.6)
+    shown = info(op, 100, fy, zh2)
+    op.run("clear CreateOp", 0.3)
+    op.run("item replace entity CreateOp inventory.0 with minecraft:iron_ingot 7")
+    op.run("item replace entity CreateOp inventory.1 with minecraft:dirt 5", 0.4)
+    op.sneak(True)
+    op.pump(0.3)
+    op.use_on(100, fy, zh2, 2)
+    op.pump(0.6)
+    op.sneak(False)
+    got = "".join(op.run(f"data get block 100 {fy} {zh2 + 1} Items", 0.5))
+    kept = any("Found 5" in x for x in op.run("clear CreateOp minecraft:dirt 0", 0.5))
+    expect("iron_ingot" in got and "dirt" not in got and kept, f"the hatch lets in only what its filter allows ({got} / {kept})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
