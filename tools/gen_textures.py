@@ -840,6 +840,17 @@ def main():
     eside2 = brass_casing.copy()
     rect(eside2, 4, 2, 12, 4, RED)
     save("elevator_contact_side", eside2)
+    # Cart assembler: andesite casing with iron rails across the top.
+    ct = casing()
+    for x in (4, 11):
+        rect(ct, x, 1, x + 1, 15, IRON[0])
+    for y in range(2, 15, 3):
+        rect(ct, 3, y, 13, y + 1, WOOD_DARK)
+    save("cart_assembler_top", ct)
+    csd = casing()
+    rect(csd, 1, 2, 15, 4, IRON_DARK)
+    rect(csd, 6, 8, 10, 12, RED)
+    save("cart_assembler_side", csd)
     # Rope pulley: andesite casing with a coil of rope; rope; the magnet.
     pe = shaft_end()
     save("pulley_end", pe)

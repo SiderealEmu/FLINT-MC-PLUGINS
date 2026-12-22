@@ -1275,6 +1275,30 @@ def main():
     landed = passed(op, f"if block 180 {ye + 4} {ze} minecraft:slime_block") and passed(op, f"if block 181 {ye + 4} {ze} create:redstone_contact")
     expect(picked and up and landed, f"the elevator carries its cabin to the floor called ({picked}, {up}, {landed}, {t}, {passed(op, f'if block 180 {ye + 8} {ze} create:elevator_pulley')}, {info(op, 179, ye + 8, ze)})")
 
+    # 49. A minecart rolls over a powered cart assembler under a rail and takes the stone
+    # standing on the rail along; an unpowered assembler further on puts it down there.
+    zr = 250
+    near(193, fy, zr - 4)
+    op.run(f"fill 186 {fy} {zr - 1} 200 {fy + 3} {zr + 1} air")
+    op.run(f"setblock 190 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"setblock 196 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"setblock 190 {fy - 1} {zr + 1} minecraft:redstone_block")
+    op.run(f"fill 189 {fy} {zr} 199 {fy} {zr} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 190 {fy + 1} {zr} minecraft:stone", 0.5)
+    op.run(f"summon minecart 190.5 {fy} {zr}.5 {{Motion:[0.4d,0d,0d]}}")
+    rode = False
+    for _ in range(4):
+        op.pump(0.25)
+        rode = rode or passed(op, f"if block 190 {fy + 1} {zr} minecraft:air", 0.2)
+    down = False
+    for _ in range(10):
+        op.pump(1.0)
+        if passed(op, f"if block 196 {fy + 1} {zr} minecraft:stone"):
+            down = True
+            break
+    expect(rode and down, f"a minecart carries the stone from one assembler to the next ({rode}, {down}, {info(op, 190, fy - 1, zr)})")
+    op.run("kill @e[type=minecart]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -425,6 +425,7 @@ pub fn content() -> Content {
         .block(CustomBlock::new("linear_chassis", "Linear Chassis", tex!("linear_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("secondary_linear_chassis", "Secondary Linear Chassis", tex!("secondary_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("radial_chassis", "Radial Chassis", tex!("radial_chassis_side")).top(tex!("radial_chassis_end")).bottom(tex!("radial_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
+        .block(CustomBlock::new("cart_assembler", "Cart Assembler", tex!("cart_assembler_side")).top(tex!("cart_assembler_top")).material(BlockMaterial::Metal).hardness(1.5))
         .block(CustomBlock::new("redstone_contact", "Redstone Contact", tex!("contact_side")).front(tex!("contact_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing).emits_redstone())
         .block(CustomBlock::new("elevator_contact", "Elevator Contact", tex!("elevator_contact_side")).front(tex!("elevator_contact_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing).emits_redstone())
         .block(CustomBlock::new("mechanical_harvester", "Mechanical Harvester", tex!("harvester_side")).front(tex!("harvester_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))

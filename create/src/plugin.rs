@@ -90,6 +90,8 @@ pub struct Create {
     pub contacts: std::collections::HashSet<Key>,
     pub contacts_dirty: std::collections::HashSet<Key>,
     pub pulses: HashMap<Key, u64>,
+    pub assemblers: HashMap<Key, crate::cart::Assembler>,
+    pub mounts: HashMap<i32, crate::cart::Mount>,
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
     /// the first corner each player glued, chassis and their range forms.
     pub pistons: HashMap<Key, crate::piston::Piston>,
@@ -347,6 +349,7 @@ impl Create {
         crate::nixie::block_changed(self, pos, old, new);
         crate::seat::block_changed(self, pos, old, new);
         crate::elevator::block_changed(self, pos, old, new);
+        crate::cart::block_changed(self, pos, old, new);
         crate::contraption::block_changed(self, pos, old, new);
         crate::piston::block_changed(self, pos, old, new);
         crate::bearing::block_changed(self, pos, old, new);
@@ -395,6 +398,7 @@ impl Create {
         crate::nixie::tick(self);
         crate::seat::tick(self);
         crate::elevator::tick(self);
+        crate::cart::tick(self);
         crate::piston::tick(self);
         crate::bearing::tick(self);
         crate::pulley::tick(self);
@@ -449,6 +453,9 @@ impl Create {
             return s;
         }
         if let Some(s) = crate::gantry::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::cart::describe(self, k) {
             return s;
         }
         if let Some(s) = crate::steam::describe_engine(self, k) {
@@ -791,6 +798,7 @@ impl Plugin for Create {
 
     fn disable(&mut self) {
         crate::gantry::land_all(self);
+        crate::cart::land_all(self);
     }
 
     fn enable() -> Result<Self, String> {
@@ -956,6 +964,12 @@ impl Plugin for Create {
         if crate::bearing::is_bearing(world::id(&here_state)) && held.is_empty() && self.bearings.get(&k).is_some_and(|b| b.windmill || (b.clock && player.sneaking)) {
             if self.first_use(player.id) {
                 crate::bearing::interact(self, &player, k, held);
+            }
+            return Outcome::Cancel;
+        }
+        if held.is_empty() && !player.sneaking && world::id(&here_state) == crate::cart::ASSEMBLER {
+            if self.first_use(player.id) {
+                crate::cart::interact(self, &player, k);
             }
             return Outcome::Cancel;
         }
