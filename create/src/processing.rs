@@ -295,6 +295,9 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("elevator") => crate::elevator::load(c, k, data),
             Some("contact") => crate::elevator::load_contact(c, k),
             Some("cart_assembler") => crate::cart::load(c, k, data),
+            Some("display_link") => crate::display::load_link(c, k, data),
+            Some("board") => crate::display::load_board(c, k, data),
+            Some("station") => crate::train::load_station(c, k, data),
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
                 c.burners.insert(k, Burner { fuel: f.parse().unwrap_or(0), burn: b.parse().unwrap_or(0) });

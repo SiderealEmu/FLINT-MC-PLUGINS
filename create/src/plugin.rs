@@ -92,6 +92,15 @@ pub struct Create {
     pub pulses: HashMap<Key, u64>,
     pub assemblers: HashMap<Key, crate::cart::Assembler>,
     pub mounts: HashMap<i32, crate::cart::Mount>,
+    pub links: HashMap<Key, crate::display::Link>,
+    pub link_choice: HashMap<i32, Key>,
+    pub link_forms: HashMap<u32, Key>,
+    pub board_text: HashMap<Key, Vec<String>>,
+    pub board_shown: HashMap<Key, Vec<i32>>,
+    pub boards_dirty: std::collections::HashSet<Key>,
+    pub stations: HashMap<Key, crate::train::Station>,
+    pub station_forms: HashMap<u32, Key>,
+    pub trains: HashMap<i32, crate::train::Train>,
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
     /// the first corner each player glued, chassis and their range forms.
     pub pistons: HashMap<Key, crate::piston::Piston>,
@@ -350,6 +359,8 @@ impl Create {
         crate::seat::block_changed(self, pos, old, new);
         crate::elevator::block_changed(self, pos, old, new);
         crate::cart::block_changed(self, pos, old, new);
+        crate::display::block_changed(self, pos, old, new);
+        crate::train::block_changed(self, pos, old, new);
         crate::contraption::block_changed(self, pos, old, new);
         crate::piston::block_changed(self, pos, old, new);
         crate::bearing::block_changed(self, pos, old, new);
@@ -399,6 +410,8 @@ impl Create {
         crate::seat::tick(self);
         crate::elevator::tick(self);
         crate::cart::tick(self);
+        crate::display::tick(self);
+        crate::train::tick(self);
         crate::piston::tick(self);
         crate::bearing::tick(self);
         crate::pulley::tick(self);
@@ -456,6 +469,12 @@ impl Create {
             return s;
         }
         if let Some(s) = crate::cart::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::display::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::train::describe(self, k) {
             return s;
         }
         if let Some(s) = crate::steam::describe_engine(self, k) {
@@ -799,6 +818,7 @@ impl Plugin for Create {
     fn disable(&mut self) {
         crate::gantry::land_all(self);
         crate::cart::land_all(self);
+        crate::train::land_all(self);
     }
 
     fn enable() -> Result<Self, String> {
@@ -826,13 +846,17 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
-    fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
+    fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, face: Direction) -> Outcome {
         if let Some(part) = blocks::parse(&block) {
             let out = self.place(&player, pos, part);
             if part.kind == Kind::Arm {
                 crate::arm::placed(self, &player, state::key(&pos));
             }
             return out;
+        }
+        if world::id(&block) == crate::display::LINK {
+            let f = Dir::from_name(crate::contraption::direction_name(face)).unwrap_or(Dir::Up);
+            crate::display::placed(self, &player, pos, f);
         }
         Outcome::Allow
     }
@@ -964,6 +988,25 @@ impl Plugin for Create {
         if crate::bearing::is_bearing(world::id(&here_state)) && held.is_empty() && self.bearings.get(&k).is_some_and(|b| b.windmill || (b.clock && player.sneaking)) {
             if self.first_use(player.id) {
                 crate::bearing::interact(self, &player, k, held);
+            }
+            return Outcome::Cancel;
+        }
+        if held == crate::display::LINK && !player.sneaking && crate::display::choose(self, &player, pos) {
+            return Outcome::Cancel;
+        }
+        if held.is_empty() && !player.sneaking && world::id(&here_state) == crate::train::STATION {
+            if self.first_use(player.id) {
+                if let Some(id) = crate::train::form(self, &player, &k) {
+                    self.station_forms.insert(id, k);
+                }
+            }
+            return Outcome::Cancel;
+        }
+        if held.is_empty() && !player.sneaking && world::id(&here_state) == crate::display::LINK {
+            if self.first_use(player.id) {
+                if let Some(id) = crate::display::form(self, &player, &k) {
+                    self.link_forms.insert(id, k);
+                }
             }
             return Outcome::Cancel;
         }
@@ -1230,7 +1273,13 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
-    fn on_form_response(&mut self, _player: Player, form: u32, response: FormResponse) -> Outcome {
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(k) = self.station_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::train::set_form(self, &player, k, values);
+            }
+            return Outcome::Allow;
+        }
         if let Some(k) = self.tunnel_forms.remove(&form) {
             if let FormResponse::Values(values) = response {
                 if let Some(FormValue::Choice(i)) = values.into_iter().find(|v| matches!(v, FormValue::Choice(_))) {
@@ -1253,6 +1302,12 @@ impl Plugin for Create {
                 if n.len() == 2 {
                     crate::ejector::set_target(self, k, n[0].round() as i32, n[1].round() as i32);
                 }
+            }
+            return Outcome::Allow;
+        }
+        if let Some(k) = self.link_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::display::set_form(self, k, values);
             }
             return Outcome::Allow;
         }
@@ -1297,6 +1352,20 @@ impl Plugin for Create {
             return Outcome::Allow;
         };
         match args.first().map(String::as_str) {
+            Some("station") if args.len() >= 5 => {
+                // `/create station <x> <y> <z> <what>`: what the station's form does, for
+                // operators and command blocks.
+                if !p.has_permission(GIVE_PERMISSION) {
+                    server::reply("§cThat takes the permission create.give.");
+                    return Outcome::Allow;
+                }
+                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                if n.len() != 3 {
+                    return Outcome::Cancel;
+                }
+                let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                server::reply(&crate::train::command(self, &p, k, &args[4..]));
+            }
             Some("give") => {
                 if !p.has_permission(GIVE_PERMISSION) {
                     server::reply("§cYou may not hand out Create's parts (that takes the permission create.give).");
