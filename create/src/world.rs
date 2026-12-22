@@ -8,6 +8,25 @@ use crate::kinetics::{Axis, Dir, Pos};
 use crate::state::{self, Key};
 use flint_plugin::prelude::*;
 
+thread_local! {
+    /// Where the players are this tick (`note_players`).
+    static PLAYERS: std::cell::RefCell<Vec<Location>> = std::cell::RefCell::new(Vec::new());
+}
+
+/// Once a tick: where the players stand, for `in_play`.
+pub fn note_players() {
+    let at: Vec<Location> = server::online_players().into_iter().map(|p| p.location).collect();
+    PLAYERS.with(|p| *p.borrow_mut() = at);
+}
+
+/// Whether the entities around a place are surely in the world: a player is within four
+/// chunks. Flint puts entities away with their chunk some way out while the chunk's blocks
+/// stay loaded, so an item shown on a belt or depot out there is gone without anyone taking
+/// it; showing it again would only have it put away again, and saved once more each time.
+pub fn in_play(at: &Location) -> bool {
+    PLAYERS.with(|p| p.borrow().iter().any(|l| l.dimension == at.dimension && (l.x - at.x).abs() < 64.0 && (l.z - at.z).abs() < 64.0))
+}
+
 pub fn loaded(k: &Key) -> bool {
     server::is_loaded(state::block_pos(k))
 }
@@ -19,6 +38,20 @@ pub fn block_at(k: &Key, p: Pos) -> String {
 /// The block's id without its state.
 pub fn id(state: &str) -> &str {
     state.split('[').next().unwrap_or(state)
+}
+
+/// A block state with one property set (`open=true` on a door); unchanged if it has none.
+pub fn with_prop(state: &str, name: &str, value: &str) -> String {
+    let Some((id, rest)) = state.split_once('[') else { return state.to_string() };
+    let inner = rest.strip_suffix(']').unwrap_or(rest);
+    let parts: Vec<String> = inner
+        .split(',')
+        .map(|kv| match kv.split_once('=') {
+            Some((k, _)) if k == name => format!("{k}={value}"),
+            _ => kv.to_string(),
+        })
+        .collect();
+    format!("{id}[{}]", parts.join(","))
 }
 
 /// One property of a block state (`level` of `minecraft:water[level=3]`).

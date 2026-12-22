@@ -868,6 +868,7 @@ fn show(c: &mut Create, k: &Key, a: &mut Arm) {
                 server::set_velocity(e.id, Vec3::new(0.0, 0.0, 0.0));
             }
         }
+        _ if !crate::world::in_play(&at) => {}
         _ => {
             hide(a.shown.take());
             if let Ok(id) = server::drop_item(&crate::assembly::stack(&h.id, h.count.min(STACK) as u8), at) {

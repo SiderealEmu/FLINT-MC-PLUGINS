@@ -29,6 +29,57 @@ pub const ROLLER: &str = "create:mechanical_roller";
 /// rollers stand idle.
 pub const CONTROLS: &str = "create:contraption_controls";
 pub const CONTROLS_OFF: &str = "create:contraption_controls_off";
+/// Create's sliding doors and train trapdoors, which open and shut on a moving structure.
+pub const DOORS: &[&str] = &[
+    "create:andesite_door", "create:brass_door", "create:copper_door", "create:train_door", "create:framed_glass_door",
+    "create:train_trapdoor", "create:framed_glass_trapdoor",
+];
+
+thread_local! {
+    /// Structures whose doors are locked: trains on the move.
+    static LOCKED: std::cell::RefCell<HashSet<i32>> = std::cell::RefCell::new(HashSet::new());
+}
+
+pub fn lock(id: i32, locked: bool) {
+    LOCKED.with(|l| {
+        if locked {
+            l.borrow_mut().insert(id);
+        } else {
+            l.borrow_mut().remove(&id);
+        }
+    });
+}
+
+fn moving(id: i32) -> bool {
+    LOCKED.with(|l| l.borrow().contains(&id))
+}
+
+pub fn is_door(state: &str) -> bool {
+    DOORS.contains(&world::id(state))
+}
+
+/// Opens or shuts every sliding door of a structure (`SlidingDoorMovementBehaviour`): a
+/// train's at the station it stops at. Says whether any door was there.
+pub fn set_doors(id: i32, open: bool) -> bool {
+    let v = if open { "true" } else { "false" };
+    let mut any = false;
+    for b in server::structure_blocks(id) {
+        if !is_door(&b.block) {
+            continue;
+        }
+        any = true;
+        if world::prop(&b.block, "open") != Some(v) {
+            let _ = StructurePos { structure: id, x: b.x, y: b.y, z: b.z }.set_block(&world::with_prop(&b.block, "open", v));
+        }
+    }
+    if any {
+        if let Some(st) = server::get_structure(id) {
+            let sound = if open { "minecraft:block.copper_door.open" } else { "minecraft:block.copper_door.close" };
+            server::play_sound(sound, st.at, 0.6, 1.2, None);
+        }
+    }
+    any
+}
 /// `maxBlocksMoved`, and the most Flint moves in one structure.
 pub const MAX_BLOCKS: usize = 2048;
 /// `maxChassisRange`.
@@ -150,7 +201,8 @@ fn attached_to(s: &str) -> Vec<Dir> {
     if matches!(world::id(s), HARVESTER | PLOUGH | ROLLER) {
         return f.map(|f| vec![f.opposite()]).unwrap_or_default();
     }
-    let id = world::id(s).strip_prefix("minecraft:").unwrap_or("");
+    // Create's own sliding doors stand as vanilla's do.
+    let id = world::id(s).strip_prefix("minecraft:").unwrap_or(if is_door(s) { world::id(s) } else { "" });
     if id.ends_with("wall_torch") || id == "ladder" || id.ends_with("_wall_sign") || id.ends_with("_wall_banner") || id == "tripwire_hook" || id.ends_with("_wall_hanging_sign") {
         return f.map(|f| vec![f.opposite()]).unwrap_or_default();
     }
@@ -421,7 +473,7 @@ fn rel(p: Pos, middle: Pos) -> Pos {
 /// among them are forgotten (their machines stop) until they are put down again.
 pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32, String> {
     let states: Vec<(BlockPos, String)> = blocks.iter().map(|p| (state::block_pos(&(dim, *p)), block(dim, *p))).collect();
-    let controls_at: Vec<Pos> = blocks.iter().zip(&states).filter(|(_, (_, s))| matches!(world::id(s), CONTROLS | CONTROLS_OFF)).map(|(p, _)| rel(*p, middle)).collect();
+    let controls_at: Vec<Pos> = blocks.iter().zip(&states).filter(|(_, (_, s))| matches!(world::id(s), CONTROLS | CONTROLS_OFF) || is_door(s)).map(|(p, _)| rel(*p, middle)).collect();
     let id = server::lift_structure(&states.iter().map(|(b, _)| *b).collect::<Vec<_>>(), state::block_pos(&(dim, middle)))?;
     let set: HashSet<Pos> = blocks.iter().copied().collect();
     let mut carried = Carried::default();
@@ -492,7 +544,7 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
         }
     }
     c.carried.insert(uuid(id), carried);
-    // Contraption controls can be switched while the structure moves.
+    // Contraption controls can be switched while the structure moves, and doors opened.
     let controls: Vec<StructurePos> = controls_at.iter().map(|r| StructurePos { structure: id, x: r.x, y: r.y, z: r.z }).collect();
     if !controls.is_empty() {
         let _ = server::set_structure_clicks(id, &StructureClicks::These(controls));
@@ -819,6 +871,32 @@ pub fn click_moving(player: &Player, click: &StructureClick) -> bool {
     let pos = click.target.pos;
     let Some(s) = pos.block() else { return false };
     let id = world::id(&s);
+    if is_door(&s) {
+        // A train's doors stay shut while it moves (`SlidingDoorBlock.use`, `isLocked`).
+        if moving(pos.structure) {
+            player.send_action_bar("§7The doors are locked while the train moves");
+            return true;
+        }
+        let open = world::prop(&s, "open") != Some("true");
+        let v = if open { "true" } else { "false" };
+        let _ = pos.set_block(&world::with_prop(&s, "open", v));
+        // The other half of a door.
+        let dy = match world::prop(&s, "half") {
+            Some("lower") => 1,
+            Some("upper") => -1,
+            _ => 0,
+        };
+        if dy != 0 {
+            let other = StructurePos { structure: pos.structure, x: pos.x, y: pos.y + dy, z: pos.z };
+            if let Some(o) = other.block().filter(|o| world::id(o) == id) {
+                let _ = other.set_block(&world::with_prop(&o, "open", v));
+            }
+        }
+        if let Some(st) = server::get_structure(pos.structure) {
+            server::play_sound(if open { "minecraft:block.copper_door.open" } else { "minecraft:block.copper_door.close" }, st.at, 0.6, 1.2, None);
+        }
+        return true;
+    }
     if !matches!(id, CONTROLS | CONTROLS_OFF) {
         return false;
     }

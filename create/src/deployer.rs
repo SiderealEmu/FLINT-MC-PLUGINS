@@ -288,6 +288,9 @@ fn depot_items(c: &mut Create) {
         let shown = d.shown;
         // The shown item can vanish (a /kill); show it again.
         if d.held.is_some() && shown.map_or(true, |id| server::get_entity(id).is_none()) {
+            if !world::in_play(&state::block_pos(&k).center()) {
+                continue;
+            }
             show(c, &k);
             continue;
         }
@@ -1104,6 +1107,21 @@ pub fn describe_depot(d: &Depot) -> String {
 thread_local! {
     /// Item entities that only show what is on a depot: machines leave them alone.
     static SHOWN: std::cell::RefCell<std::collections::HashSet<i32>> = Default::default();
+}
+
+/// Removes items shown by belts, depots and arms that stand in a chunk but are no longer shown.
+pub fn clear_stale_shown(chunk: &ChunkPos) {
+    let (x0, z0) = (chunk.x * 16, chunk.z * 16);
+    let center = Location { dimension: chunk.dimension, x: x0 as f64 + 8.0, y: 128.0, z: z0 as f64 + 8.0, yaw: 0.0, pitch: 0.0 };
+    for e in server::entities_near(center, 200.0) {
+        let (ex, ez) = (e.location.x.floor() as i32, e.location.z.floor() as i32);
+        if e.kind != "minecraft:item" || ex >> 4 != chunk.x || ez >> 4 != chunk.z || is_shown(e.id) {
+            continue;
+        }
+        if server::entity_data(e.id).is_some_and(|d| d.contains("create_depot") || d.contains("create_belt") || d.contains("create_arm")) {
+            server::remove_entity(e.id);
+        }
+    }
 }
 
 pub fn is_shown(id: i32) -> bool {

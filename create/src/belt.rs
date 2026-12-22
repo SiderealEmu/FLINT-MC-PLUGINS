@@ -453,6 +453,7 @@ fn show(dim: u8, b: &mut Belt) {
                     server::set_velocity(e.id, Vec3::new(0.0, 0.0, 0.0));
                 }
             }
+            _ if !crate::world::in_play(&at) => {}
             _ => {
                 hide(it.shown.take());
                 if let Ok(id) = server::drop_item(&crate::assembly::stack(&it.id, it.count.min(STACK) as u8), at) {

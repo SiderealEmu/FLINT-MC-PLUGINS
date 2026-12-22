@@ -3434,6 +3434,78 @@ def main():
     op.run("clear CreateOp", 0.3)
     expect(poured and "minecraft:swiftness" in inv, f"a potion goes into a tank and back into a bottle ({poured} / {info(op, 100, fy, zq2)} / {inv[-160:]})")
 
+    # 135. A train door set down in the world opens with a click, both halves.
+    zd = 1660
+    near(100, fy, zd - 2)
+    op.run(f"fill 98 {fy} {zd - 1} 102 {fy + 2} {zd + 1} air")
+    op.run(f"setblock 100 {fy} {zd} create:train_door[facing=north,half=lower,hinge=left,open=false,powered=false]")
+    op.run(f"setblock 100 {fy + 1} {zd} create:train_door[facing=north,half=upper,hinge=left,open=false,powered=false]", 0.4)
+    op.run("clear CreateOp", 0.3)
+    opened = False
+    for _ in range(3):
+        op.use_on(100, fy, zd, 2)
+        op.pump(0.6)
+        opened = passed(op, f"if block 100 {fy} {zd} create:train_door[open=true]") and passed(op, f"if block 100 {fy + 1} {zd} create:train_door[open=true]")
+        if opened:
+            break
+    expect(opened, "a train door opens with a click, both halves")
+
+    # 136. A train with a train door aboard opens it at the station it stops at.
+    zt2 = 1680
+    near(224, fy, zt2 - 4)
+    op.run(f"fill 218 {fy} {zt2 - 2} 244 {fy + 4} {zt2 + 2} air")
+    op.run(f"fill 220 {fy} {zt2} 242 {fy} {zt2} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt2 + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt2 + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt2} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt2} create:railway_casing")
+    op.run(f"setblock 224 {fy + 2} {zt2} create:train_door[facing=north,half=lower,hinge=left,open=false,powered=false]")
+    op.run(f"setblock 224 {fy + 3} {zt2} create:train_door[facing=north,half=upper,hinge=left,open=false,powered=false]")
+    op.run(f"setblock 225 {fy + 1} {zt2} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zt2} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zt2, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 1, zt2, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt2 + 1} name Omicron", 0.3)
+    op.run(f"create station 238 {fy} {zt2 + 1} name Pi", 0.3)
+    op.run(f"create station 222 {fy} {zt2 + 1} assemble", 0.6)
+    op.run(f"create station 222 {fy} {zt2 + 1} schedule 0 Pi", 0.3)
+    near(236, fy, zt2 - 4)
+    there = ""
+    for _ in range(20):
+        op.pump(1.0)
+        there = info(op, 238, fy, zt2 + 1)
+        if "a train is here" in there:
+            break
+    op.pump(1.0)
+    op.run(f"create station 238 {fy} {zt2 + 1} apart", 0.8)
+    door_open = [x for x in range(226, 244) if passed(op, f"if block {x} {fy + 2} {zt2} create:train_door[open=true]", 0.2)]
+    expect("a train is here" in there and door_open, f"a train's door opens at the station it stops at ({there}, open at {door_open})")
+
+    # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
+    zp = 1700
+    near(100, fy, zp - 2)
+    op.run(f"fill 98 {fy} {zp - 1} 102 {fy + 2} {zp + 1} air")
+    op.run(f"setblock 100 {fy} {zp} minecraft:oxidized_copper", 0.4)
+    give_held("create:sand_paper")
+    op.use_on(100, fy, zp, 1)
+    op.pump(0.6)
+    scraped = passed(op, f"if block 100 {fy} {zp} minecraft:weathered_copper")
+    inv = "".join(op.run("data get entity CreateOp SelectedItem", 0.5))
+    expect(scraped and "damage" in inv, f"sand paper scrapes oxidized copper and wears ({scraped}, {inv[-160:]})")
+
+    # 138. Sand paper held in use polishes the rose quartz in the other hand.
+    give_held("create:sand_paper")
+    op.run('item replace entity CreateOp weapon.offhand with recovery_compass[custom_data={"flint:item":"create:rose_quartz"}] 2', 0.4)
+    op.use_item(0.0, 0.0)
+    op.pump(2.5)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.5))
+    op.run("clear CreateOp", 0.3)
+    expect("create:polished_rose_quartz" in inv, f"sand paper held in use polishes rose quartz ({inv[-200:]})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
