@@ -236,5 +236,22 @@ def main():
     d.rectangle((7, 11, 8, 12), fill=CREAM)
     save("bell", img)
 
+    # Road wheel: its rim, its spokes, and all of it for where the model does not show.
+    img, d = new([INK, (38, 32, 42), (44, 36, 46)])
+    for x in range(0, 16, 4):
+        d.line((x, 0, x, 15), fill=TEAL_DARK)
+    d.line((0, 0, 15, 0), fill=TEAL[0])
+    save("wheel_tire", img)
+    img, d = planks()
+    save("wheel_spoke", img)
+    img, d = new(WOOD)
+    d.rectangle((0, 0, 15, 15), fill=WOOD_DARK)
+    d.ellipse((0, 0, 15, 15), fill=INK, outline=TEAL[0])
+    d.ellipse((3, 3, 12, 12), fill=WOOD_DARK)
+    for a, b in (((7, 3), (8, 12)), ((3, 7), (12, 8))):
+        d.rectangle((*a, *b), fill=WOOD_LIGHT)
+    d.ellipse((5, 5, 10, 10), fill=TEAL_LIGHT, outline=TEAL_DARK)
+    save("wheel_front", img)
+
 
 main()

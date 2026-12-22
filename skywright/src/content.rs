@@ -9,6 +9,13 @@ macro_rules! tex {
     };
 }
 
+fn road_wheel() -> CustomModel {
+    CustomModel::new("road_wheel", include_str!("../assets/road_wheel.json"))
+        .texture("tire", tex!("wheel_tire"))
+        .texture("spoke", tex!("wheel_spoke"))
+        .texture("boss", tex!("airscrew_boss"))
+}
+
 /// The airscrew, or a part of it: they share their pictures.
 fn airscrew(name: &str, shape: &str) -> CustomModel {
     let mut m = CustomModel::new(name, shape);
@@ -67,6 +74,14 @@ pub fn content() -> Content {
         .block(CustomBlock::new("buoystone", "Buoystone", tex!("buoystone")).material(Stone).hardness(2.0).light(5))
         .block(CustomBlock::new("fin", "Fin", tex!("fin")).material(Wool).hardness(0.8))
         .block(
+            CustomBlock::new("road_wheel", "Road Wheel", tex!("wheel_tire"))
+                .front(tex!("wheel_front"))
+                .material(Wood)
+                .turns(BlockTurn::Horizontal)
+                .model("road_wheel"),
+        )
+        .model(road_wheel())
+        .block(
             CustomBlock::new("telegraph", "Order Telegraph", tex!("telegraph_side"))
                 .top(tex!("telegraph_stop"))
                 .bottom(tex!("brasswood"))
@@ -118,6 +133,13 @@ pub fn content() -> Content {
                 .key('P', "#minecraft:planks")
                 .key('I', "minecraft:iron_ingot")
                 .makes("skywright:airscrew", 1),
+        )
+        .recipe(
+            CustomRecipe::shaped("road_wheel", &["KPK", "PIP", "KPK"])
+                .key('K', "minecraft:dried_kelp")
+                .key('P', "#minecraft:planks")
+                .key('I', "minecraft:iron_ingot")
+                .makes("skywright:road_wheel", 2),
         )
         .recipe(
             CustomRecipe::shaped("clatter_engine", &["IPI", "CFC", "III"])

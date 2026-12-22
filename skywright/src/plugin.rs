@@ -29,6 +29,8 @@ const WORLD_SAVED: u64 = 11 * 60 * 20;
 /// How far in front of the middle of its housing an airscrew's blades turn, as on the block's
 /// own model.
 const BLADES_OUT: f64 = 10.5 / 16.0;
+/// How far wheels lift a ship in a tick as they climb a step.
+const STEP: f64 = 0.25;
 
 struct Shown {
     entity: i32,
@@ -45,6 +47,8 @@ enum Part {
     /// The blades of an airscrew, in front of its housing (which way that is, as the ship was
     /// launched).
     Blades(Direction),
+    /// A road wheel, facing the way it did as the ship was launched.
+    Wheel,
 }
 
 struct Ship {
@@ -66,7 +70,11 @@ struct Ship {
     sent: Option<([f64; 3], f64)>,
     /// How fast the airscrews were last told to turn.
     spin: f32,
+    /// How fast each road wheel was last told to turn, by its entity.
+    rolling: HashMap<i32, f32>,
     landed: bool,
+    /// While her wheels climb a step: the height it takes her to.
+    step: Option<f64>,
     /// Where she cast off, until she is well away from there.
     leaving: Option<[f64; 3]>,
     used: Used,
@@ -108,7 +116,9 @@ impl Ship {
             crew: HashMap::new(),
             sent: None,
             spin: 0.0,
+            rolling: HashMap::new(),
             landed: false,
+            step: None,
             leaving: None,
             used: Used::default(),
             berths: Vec::new(),
@@ -142,7 +152,7 @@ impl Ship {
         let up = match part {
             Part::Click => -0.52,
             Part::Block if is_seat(self.state(at)) => 0.5,
-            Part::Block => 0.0,
+            Part::Block | Part::Wheel => 0.0,
             Part::Blades(to) => {
                 let (dx, dy, dz) = to.step();
                 let [ox, oz] = flight::turned([dx as f64 * BLADES_OUT, dz as f64 * BLADES_OUT], self.motion.yaw);
@@ -166,6 +176,14 @@ impl Ship {
                         Ok(entity) => shown.push(Shown { entity, at, part }),
                         Err(e) => warn!("an airscrew of {} cannot be shown: {e}", self.name),
                     }
+                }
+                continue;
+            }
+            if id(&state) == blocks::WHEEL {
+                let to = Direction::facing(&state).unwrap_or(Direction::North);
+                match self.show_model("skywright:road_wheel", to, self.stand(at, Part::Wheel), glide) {
+                    Ok(entity) => shown.push(Shown { entity, at, part: Part::Wheel }),
+                    Err(e) => warn!("a wheel of {} cannot be shown: {e}", self.name),
                 }
                 continue;
             }
@@ -194,6 +212,7 @@ impl Ship {
         (self.shown, self.seats) = (shown, seats);
         self.sent = Some((self.motion.pos, self.motion.yaw));
         self.spin = 0.0;
+        self.rolling.clear();
     }
 
     /// Puts a model there that turns and glides with the ship, facing `to` as she was launched.
@@ -219,6 +238,22 @@ impl Ship {
             }
         }
         self.spin = degrees;
+    }
+
+    /// Turns the wheels as fast as the ground goes by under them.
+    fn roll_wheels(&mut self) {
+        let grounded = self.landed || self.step.is_some();
+        for s in self.shown.iter().filter(|s| s.part == Part::Wheel) {
+            let facing = blocks::prop(self.state(s.at), "facing").unwrap_or("north");
+            let degrees = if grounded { flight::wheel_spin(&self.rig, &self.motion, s.at, facing) } else { 0.0 };
+            if self.rolling.get(&s.entity).copied().unwrap_or(0.0) == degrees {
+                continue;
+            }
+            if let Err(e) = server::spin_model(s.entity, ModelAxis::Z, degrees) {
+                warn!("a wheel of {} does not turn: {e}", self.name);
+            }
+            self.rolling.insert(s.entity, degrees);
+        }
     }
 
     fn hide(&mut self) {
@@ -249,6 +284,11 @@ impl Ship {
     fn charge(&self, kind: &str) -> f64 {
         self.hull.iter().filter(|b| id(&b.state) == kind).map(|b| b.charge).sum()
     }
+}
+
+/// The height at which a ship stands on whole blocks, at or just below this one.
+fn rest(y: f64) -> f64 {
+    (y - 0.5 + 1e-6).floor() + 0.5
 }
 
 fn is_seat(state: &str) -> bool {
@@ -301,15 +341,27 @@ fn report(rig: &Rig, hull: &[Block]) -> String {
     if rig.hot_lift > 0.0 {
         s += &format!(" (hot air {:.0})", rig.hot_lift);
     }
-    if !rig.can_fly() {
-        s += "\n\n§cToo heavy to fly.§r She needs a bigger envelope over an ember box, buoystones or upright airscrews.";
+    if rig.wheels > 0.0 {
+        s += &format!("\nWheels: {:.0}, which carry {:.0}", rig.wheels, rig.wheels * flight::WHEEL_CARRY);
+    }
+    if rig.idle_wheels > 0.0 {
+        s += &format!("\n§6{:.0} of her wheels cannot roll.§r They belong at her very bottom, facing out to her sides.", rig.idle_wheels);
+    }
+    if rig.wheels > 0.0 && !rig.can_fly() {
+        s += if rig.weight > rig.wheels * flight::WHEEL_CARRY {
+            "\n\n§6Too heavy for her wheels.§r She will be slow. More wheels carry more."
+        } else {
+            "\n\nShe is too heavy to fly, so she drives on her wheels."
+        };
+    } else if !rig.can_fly() {
+        s += "\n\n§cToo heavy to fly.§r She needs a bigger envelope over an ember box, buoystones or upright airscrews. Or give her road wheels and drive.";
     } else if rig.hot_lift > 0.0 && hot == 0.0 && rig.stone_lift < rig.weight {
         s += "\n\n§6The ember boxes are cold.§r Use coal on them before you cast off.";
     }
-    if rig.screws() == 0.0 {
+    if rig.screws() == 0.0 && rig.wheels == 0.0 {
         s += "\n\nNo airscrews: she will go up and down, and turn a little, but not travel.";
     } else if drives == 0.0 {
-        s += "\n\n§6Nothing drives the airscrews.§r Fuel a clatter engine or wind a mainspring.";
+        s += "\n\n§6Nothing drives her.§r Fuel a clatter engine or wind a mainspring.";
     }
     s
 }
@@ -366,8 +418,8 @@ impl Skywright {
         if hull.iter().any(|b| !server::is_loaded(world::block_at(helm, b.at))) {
             return Err("Part of the ship is too far away.".into());
         }
-        if by.is_none() && (hull.len() < 2 || !Rig::of(&hull).can_fly()) {
-            return Err("She cannot fly.".into());
+        if by.is_none() && (hull.len() < 2 || !Rig::of(&hull).can_go()) {
+            return Err("She can neither fly nor roll.".into());
         }
         for b in &mut hull {
             if !blocks::spills(&b.state) {
@@ -433,7 +485,8 @@ impl Skywright {
         }
         server::play_sound("minecraft:item.armor.equip_leather", c, 1.0, 0.6, None);
         if let Some(p) = by {
-            p.send_message("§6Cast off! §7Forward and back drive her, left and right turn her, jump climbs, sprint sinks. Use the helm or /ship dock to put her down; sneaking lets go of the helm.");
+            let rises = if ship.rig.can_fly() { ", jump climbs, sprint sinks" } else { "" };
+            p.send_message(&format!("§6Cast off! §7Forward and back drive her, left and right turn her{rises}. Use the helm or /ship dock to put her down; sneaking lets go of the helm."));
         }
         self.ships.push(ship);
         self.open.clear();
@@ -588,10 +641,16 @@ impl Skywright {
         let was = ship.motion;
         let mut m = was;
         let mut used = flight::steer(&ship.rig, &mut m, helm, hot, drives);
-        if ship.landed && (helm.climb <= 0.0 || m.vel[1] <= 0.0) {
+        let on_wheels = ship.rig.wheels > 0.0 && (ship.landed || ship.step.is_some());
+        if (ship.landed || ship.step.is_some()) && (helm.climb <= 0.0 || m.vel[1] <= 0.0) {
             // On the ground with nobody asking to climb: the fires are banked.
-            m.vel = [m.vel[0] * 0.7, 0.0, m.vel[2] * 0.7];
+            m.vel[1] = 0.0;
             used.heat = 0.0;
+            if ship.rig.wheels > 0.0 {
+                used.drive = used.drive.max(flight::roll(&ship.rig, &mut m, helm, drives));
+            } else {
+                m.vel = [m.vel[0] * 0.7, 0.0, m.vel[2] * 0.7];
+            }
         }
         flight::burn(&mut ship.hull, used);
         ship.used = used;
@@ -599,6 +658,12 @@ impl Skywright {
             if v.abs() < 1e-4 {
                 *v = 0.0;
             }
+        }
+
+        // Wheels climb a step one block high, a bit each tick, and go on once they are up.
+        let stepping = ship.step.is_some();
+        if let Some(top) = ship.step {
+            m.vel[1] = (top - m.pos[1]).clamp(0.0, STEP);
         }
 
         // Move all at once if nothing is in the way, else each way that is still free.
@@ -609,6 +674,7 @@ impl Skywright {
         let moving = to.pos != was.pos || to.yaw != was.yaw;
         if moving && Self::blocked(&mut self.open, ship, &to) && !Self::blocked(&mut self.open, ship, &was) {
             to = m;
+            let speed = (m.vel[0], m.vel[2]);
             for a in [1, 0, 2] {
                 let mut t = to;
                 t.pos[a] += m.vel[a];
@@ -624,13 +690,38 @@ impl Skywright {
             } else {
                 to.yaw = t.yaw;
             }
+            let stopped = (to.vel[0], to.vel[2]) != speed;
+            if on_wheels && stopped && ship.step.is_none() && to.vel[1] <= 0.0 {
+                let top = rest(was.pos[1]) + 1.0;
+                let up = Motion { pos: [was.pos[0], top, was.pos[2]], ..was };
+                let over = Motion { pos: [was.pos[0] + speed.0, top, was.pos[2] + speed.1], ..was };
+                if !Self::blocked(&mut self.open, ship, &up) && !Self::blocked(&mut self.open, ship, &over) {
+                    ship.step = Some(top);
+                }
+            }
+            if ship.step.is_some() && speed != (0.0, 0.0) {
+                // She keeps pushing against the step while she climbs it.
+                (to.vel[0], to.vel[2]) = speed;
+            }
+        }
+        if let Some(top) = ship.step {
+            to.vel[1] = 0.0;
+            // Up, or something came in the way above her since.
+            if to.pos[1] >= top - 1e-6 || (stepping && to.pos[1] <= was.pos[1]) {
+                ship.step = None;
+            }
         }
         to.yaw = to.yaw.rem_euclid(360.0);
         ship.motion = to;
-        if self.tick % 5 == 0 || to.vel[1] < 0.0 {
+        if on_wheels || self.tick % 5 == 0 || to.vel[1] < 0.0 {
             let mut under = to;
             under.pos[1] -= 0.12;
             ship.landed = Self::blocked(&mut self.open, ship, &under);
+            // Wheels stand on the ground, not a little above it.
+            let ground = Motion { pos: [to.pos[0], rest(to.pos[1]), to.pos[2]], ..to };
+            if ship.landed && ship.rig.wheels > 0.0 && ship.step.is_none() && to.vel[1] <= 0.0 && ground.pos[1] < to.pos[1] && !Self::blocked(&mut self.open, ship, &ground) {
+                ship.motion.pos[1] = ground.pos[1];
+            }
         }
 
         if self.tick % ship.stride() == 0 {
@@ -638,6 +729,7 @@ impl Skywright {
         }
         if self.tick % 5 == 0 {
             ship.spin_screws(flight::screw_spin(used, helm, drives));
+            ship.roll_wheels();
         }
         if self.tick % 10 == 0 {
             Self::signs_of_life(ship, helm);
@@ -655,7 +747,7 @@ impl Skywright {
         if ship.rig.hot_lift > 0.0 {
             line += &format!(" §7| heat {} §f{}", bar(ship.used.heat), time(ship.charge(blocks::EMBER_BOX)));
         }
-        if ship.rig.screws() > 0.0 {
+        if ship.rig.screws() + ship.rig.wheels > 0.0 {
             let engine = ship.charge(blocks::CLATTER_ENGINE);
             let spring = ship.charge(blocks::MAINSPRING);
             line += &match (engine > 0.0, spring > 0.0) {
@@ -1480,6 +1572,7 @@ impl Plugin for Skywright {
                     ("ember_box", 2),
                     ("clatter_engine", 1),
                     ("airscrew", 4),
+                    ("road_wheel", 8),
                     ("mainspring", 1),
                     ("fin", 4),
                     ("buoystone", 8),
