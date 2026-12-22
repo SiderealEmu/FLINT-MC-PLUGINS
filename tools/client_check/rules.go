@@ -99,7 +99,7 @@ func get(v any, path ...string) any {
 	return v
 }
 
-func checkPackets(seen map[uint32][][]byte, zipped []byte) {
+func checkPackets(seen map[uint32][][]byte, packs [][]byte) {
 	var sg packet.StartGame
 	var ir packet.ItemRegistry
 	if !read(seen, &sg) || !read(seen, &ir) {
@@ -168,8 +168,8 @@ func checkPackets(seen map[uint32][][]byte, zipped []byte) {
 	checkRecipes(seen, byID, byName)
 	checkCommands(seen)
 	checkEntities(seen)
-	if zipped != nil {
-		checkPack(zipped, sg.Blocks, ir.Items)
+	if packs != nil {
+		checkPacks(packs, sg.Blocks, ir.Items)
 	} else {
 		fmt.Println("ok   no resource pack")
 	}

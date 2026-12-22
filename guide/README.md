@@ -74,7 +74,7 @@ file on the server wins over that.
 
 ## What it needs
 
-A Flint server whose plugin API has `plugin-standings` (newer than 0.53).
+A Flint server with plugin API 0.55, like the other plugins here.
 
 ## Testing
 

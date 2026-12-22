@@ -57,16 +57,23 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	seen, zipped, err := join(flag.Arg(0), time.Duration(*prompt)*time.Second, time.Duration(*stay)*time.Second)
+	seen, packs, err := join(flag.Arg(0), time.Duration(*prompt)*time.Second, time.Duration(*stay)*time.Second)
 	if err != nil {
 		fail("join", "%v", err)
 	}
-	if zipped != nil && *out != "" {
-		if err := os.WriteFile(*out, zipped, 0o644); err != nil {
+	for i, zipped := range packs {
+		name := *out
+		if name == "" {
+			break
+		}
+		if i > 0 {
+			name = fmt.Sprintf("%s.%d.mcpack", strings.TrimSuffix(name, ".mcpack"), i+1)
+		}
+		if err := os.WriteFile(name, zipped, 0o644); err != nil {
 			fail("pack", "%v", err)
 		}
 	}
-	checkPackets(seen, zipped)
+	checkPackets(seen, packs)
 	keys := make([]string, 0, len(notes))
 	for k := range notes {
 		keys = append(keys, k)
@@ -87,8 +94,8 @@ func main() {
 	fmt.Println("PASS client_check")
 }
 
-// join plays the client and returns the payloads the server sent by packet id, and the pack.
-func join(url string, prompt, stay time.Duration) (map[uint32][][]byte, []byte, error) {
+// join plays the client and returns the payloads the server sent by packet id, and the packs.
+func join(url string, prompt, stay time.Duration) (map[uint32][][]byte, [][]byte, error) {
 	seen := map[uint32][][]byte{}
 	var mu sync.Mutex
 	var asked bool
@@ -127,16 +134,18 @@ func join(url string, prompt, stay time.Duration) (map[uint32][][]byte, []byte, 
 		return copySeen(), nil, fmt.Errorf("could not connect: %w", err)
 	}
 	defer conn.Close()
-	var zipped []byte
+	var packs [][]byte
+	size := 0
 	for _, p := range conn.ResourcePacks() {
 		b := make([]byte, p.Len())
 		if _, err := p.ReadAt(b, 0); err != nil {
 			return copySeen(), nil, fmt.Errorf("reading the pack: %w", err)
 		}
-		zipped = b
+		packs = append(packs, b)
+		size += len(b)
 	}
 	if err := conn.DoSpawn(); err != nil {
-		return copySeen(), zipped, fmt.Errorf("did not spawn: %w", err)
+		return copySeen(), packs, fmt.Errorf("did not spawn: %w", err)
 	}
 	end := time.Now().Add(stay)
 	_ = conn.SetReadDeadline(end)
@@ -147,17 +156,17 @@ func join(url string, prompt, stay time.Duration) (map[uint32][][]byte, []byte, 
 			if time.Now().After(end.Add(-100 * time.Millisecond)) {
 				break
 			}
-			return copySeen(), zipped, fmt.Errorf("thrown out after spawning: %w", err)
+			return copySeen(), packs, fmt.Errorf("thrown out after spawning: %w", err)
 		}
 		if _, ok := pk.(*packet.LevelChunk); ok {
 			chunks++
 		}
 	}
 	if chunks == 0 {
-		return copySeen(), zipped, fmt.Errorf("no chunks came")
+		return copySeen(), packs, fmt.Errorf("no chunks came")
 	}
-	fmt.Printf("ok   joined, spawned and stayed %v (%d chunks, pack %d KiB)\n", stay, chunks, len(zipped)/1024)
-	return copySeen(), zipped, nil
+	fmt.Printf("ok   joined, spawned and stayed %v (%d chunks, %d packs of %d KiB)\n", stay, chunks, len(packs), size/1024)
+	return copySeen(), packs, nil
 }
 
 func own(name string) bool {
