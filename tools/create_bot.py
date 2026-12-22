@@ -3085,6 +3085,24 @@ def main():
     back = passed(op, f"if block 203 {fy} {zl} minecraft:lectern") and "linked_controller" in "".join(op.run("data get entity CreateOp Inventory", 0.5))
     expect(placed and lit and off and back, f"a lectern controller works the link and gives the controller back (placed {placed}, lit {lit}, off {off}, back {back})")
 
+    # 122. A copper valve handle on a shaft, set to 180 degrees with /create valve, turns it
+    # at 32 RPM for a moment per use, then stops.
+    zv = 1395
+    near(203, fy, zv - 3)
+    op.run(f"fill 200 {fy} {zv - 1} 206 {fy + 2} {zv + 1} air")
+    op.run(f"setblock 203 {fy} {zv} create:shaft[axis=y]")
+    op.run(f"setblock 203 {fy + 1} {zv} create:copper_valve_handle[facing=up]", 0.5)
+    op.run("clear CreateOp", 0.3)
+    r = " ".join(op.run(f"tp CreateOp 203.5 {fy + 3} {zv}.5 0 90", 0.4) + op.run("create valve 180", 0.5))
+    shown = info(op, 203, fy + 1, zv)
+    near(203, fy, zv - 3)
+    op.use_on(203, fy + 1, zv, 1)
+    op.pump(0.05)
+    turning = info(op, 203, fy, zv)
+    op.pump(2.0)
+    still = info(op, 203, fy, zv)
+    expect("32 RPM" in turning and "32 RPM" not in still and "turns §f180" in shown, f"a valve handle turns its shaft briefly and takes an angle ({turning} / {still} / {r} / {shown})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

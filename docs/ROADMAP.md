@@ -329,6 +329,11 @@ the player at its buttons: their movement keys press the buttons from the lecter
 stay put while they do (Flint has no input lock, so they are held in place). Using it again,
 walking off or the lectern going stops it; sneak-using it takes the controller back.
 
+The copper valve handle turns its shaft by a set angle per use (45° to start; `/create valve
+<degrees>` sets -180 to 180, the value box), backwards when sneaking. Without sequence
+contexts the angle is turned by time at 32 RPM rather than stopped exactly. The fifteen dyed
+handles are still to do: each needs its own part kind.
+
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
 turn invisible instead of unseen, and the box shape and armour trims are not shown.

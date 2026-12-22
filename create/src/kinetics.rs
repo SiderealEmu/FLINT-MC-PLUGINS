@@ -184,6 +184,8 @@ pub enum Kind {
     Clutch,
     Gearshift,
     HandCrank,
+    /// The copper valve handle (`ValveHandleBlock`): a crank that turns a set angle per use.
+    ValveHandle,
     WaterWheel,
     /// The large water wheel (`LargeWaterWheelBlock`): three blocks across.
     LargeWaterWheel,
@@ -325,7 +327,7 @@ impl Part {
             // A creative motor's shaft points out of its face.
             (Kind::CreativeMotor, Orient::Facing(f)) => face == f,
             // Cranks, drills, saws and fans take their shaft from behind.
-            (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork | Kind::CuckooClock | Kind::MysteriousCuckooClock, Orient::Facing(f)) => face == f.opposite(),
+            (Kind::HandCrank | Kind::ValveHandle | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork | Kind::CuckooClock | Kind::MysteriousCuckooClock, Orient::Facing(f)) => face == f.opposite(),
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
@@ -369,7 +371,7 @@ impl Part {
     /// Stress capacity in SU per RPM of the source's own speed (`CStress` defaults).
     pub fn capacity(&self) -> f32 {
         match self.kind {
-            Kind::HandCrank => 8.0,
+            Kind::HandCrank | Kind::ValveHandle => 8.0,
             Kind::WaterWheel => 32.0,
             Kind::LargeWaterWheel => 128.0,
             Kind::CreativeMotor => 16384.0,

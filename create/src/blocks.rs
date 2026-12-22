@@ -43,6 +43,7 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Clutch, name: "clutch", display: "Clutch", style: Style::Axis },
     Def { kind: Kind::Gearshift, name: "gearshift", display: "Gearshift", style: Style::Axis },
     Def { kind: Kind::HandCrank, name: "hand_crank", display: "Hand Crank", style: Style::Facing },
+    Def { kind: Kind::ValveHandle, name: "copper_valve_handle", display: "Copper Valve Handle", style: Style::Facing },
     Def { kind: Kind::WaterWheel, name: "water_wheel", display: "Water Wheel", style: Style::Axis },
     Def { kind: Kind::LargeWaterWheel, name: "large_water_wheel", display: "Large Water Wheel", style: Style::Axis },
     Def { kind: Kind::Flywheel, name: "flywheel", display: "Flywheel", style: Style::Axis },

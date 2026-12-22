@@ -191,7 +191,7 @@ impl Create {
     pub fn generated(e: &Entry) -> f32 {
         match (e.part.kind, e.part.orient) {
             // `HandCrankBlockEntity.getGeneratedSpeed`: 32 RPM while in use.
-            (Kind::HandCrank, Orient::Facing(f)) if e.st.in_use > 0 => {
+            (Kind::HandCrank | Kind::ValveHandle, Orient::Facing(f)) if e.st.in_use > 0 => {
                 convert_to_direction(if e.st.backwards { -32.0 } else { 32.0 }, f)
             }
             (Kind::CreativeMotor, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
@@ -457,7 +457,7 @@ impl Create {
         for k in &keys {
             let e = self.parts.get_mut(k).unwrap();
             match e.part.kind {
-                Kind::HandCrank if e.st.in_use > 0 => {
+                Kind::HandCrank | Kind::ValveHandle if e.st.in_use > 0 => {
                     e.st.in_use -= 1;
                     if e.st.in_use == 0 {
                         self.dirty.insert(*k);
@@ -692,6 +692,9 @@ impl Create {
                 if e.part.kind == Kind::SpeedController {
                     s += &format!(" §7| set to §f{} RPM", e.st.motor_speed);
                 }
+                if e.part.kind == Kind::ValveHandle {
+                    s += &format!(" §7| turns §f{}°", valve_angle(&e.st));
+                }
                 if let Some(extra) = crate::fluids::describe_part(self, k) {
                     s += &extra;
                 }
@@ -880,6 +883,26 @@ impl Create {
         if player.food == 0 {
             crate::advancements::award(self, &player.name, "hand_crank_000");
         }
+    }
+
+    /// `ValveHandleBlockEntity.activate`: one use turns the handle by its set angle (45° to
+    /// start with) at 32 RPM, backwards when sneaking. A handle turned by something else, or
+    /// still turning, does nothing.
+    fn turn_valve(&mut self, player: &Player, k: Key) {
+        if self.theory.get(&k).is_some_and(|t| *t != 0.0) && self.parts.get(&k).is_some_and(|e| e.st.in_use == 0) {
+            return;
+        }
+        let Some(e) = self.parts.get_mut(&k) else { return };
+        if e.st.in_use > 0 {
+            return;
+        }
+        let angle = valve_angle(&e.st);
+        // 32 RPM is 9.6° a tick. Create overshoots and lets the sequence stop it at the angle;
+        // without sequences here, it turns for as long as the angle takes.
+        e.st.in_use = ((angle.unsigned_abs() as f32 / 9.6).round() as u32).max(1);
+        e.st.backwards = (angle < 0) ^ player.sneaking;
+        self.dirty.insert(k);
+        server::play_sound("minecraft:block.copper.hit", state::block_pos(&k).center(), 0.7, 1.0, None);
     }
 
     fn motor_form(&mut self, player: &Player, k: Key) {
@@ -1698,6 +1721,10 @@ impl Plugin for Create {
                     self.turn_crank(&player, k);
                     return Outcome::Cancel;
                 }
+                Kind::ValveHandle => {
+                    self.turn_valve(&player, k);
+                    return Outcome::Cancel;
+                }
                 Kind::CreativeMotor | Kind::SpeedController => {
                     self.motor_form(&player, k);
                     return Outcome::Cancel;
@@ -2009,6 +2036,23 @@ impl Plugin for Create {
             return Outcome::Allow;
         };
         match args.first().map(String::as_str) {
+            Some("valve") if args.len() == 2 => {
+                // `/create valve <degrees>`: the angle the valve handle looked at turns per use
+                // (its value box, -180 to 180; negative turns the other way).
+                let angle = args[1].parse::<i32>().ok().filter(|a| *a != 0 && a.abs() <= 180);
+                let at = world::looked_at(&p, 8.0).map(|b| state::key(&b));
+                let ok = match (angle, at) {
+                    (Some(a), Some(k)) if self.parts.get(&k).is_some_and(|e| e.part.kind == Kind::ValveHandle) => {
+                        let e = self.parts.get_mut(&k).unwrap();
+                        e.st.motor_speed = a;
+                        state::save(&k, e.part, &e.st);
+                        true
+                    }
+                    _ => false,
+                };
+                server::reply(if ok { "Valve handle set." } else { "§cLook at a valve handle and give an angle from -180 to 180." });
+                return Outcome::Allow;
+            }
             Some("controller") if args.len() == 6 && args[1] == "bind" => {
                 // `/create controller bind <button 0-5> <x> <y> <z>`: binds a button of the
                 // held controller to a link's frequency, for operators.
@@ -2344,4 +2388,10 @@ fn shifting_gears(k: &Key, pos: BlockPos, new: &str) {
             return;
         }
     }
+}
+
+/// A valve handle's angle in degrees (kept in `motor_speed`; 0 means the starting 45°),
+/// negative turning the other way.
+pub fn valve_angle(st: &State) -> i32 {
+    if st.motor_speed == 0 { 45 } else { st.motor_speed.clamp(-180, 180) }
 }
