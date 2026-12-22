@@ -16,12 +16,14 @@ to install on their side.
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
+| [`landmarks`](landmarks) | 66 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals |
+| [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is |
 | [`wildlands`](wildlands) | 94 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves |
 
 ## Building
@@ -76,7 +78,7 @@ with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot
 Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/emberdeep_bot.py` for Emberdeep, `tools/biometitles_bot.py` for Biome Titles,
-`tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
-Compendium, and
+`tools/whatsit_bot.py` for Whatsit, `tools/compendium_bot.py` (and
+`tools/compendium_bedrock.js` for a Bedrock player) for Compendium, and
 `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.

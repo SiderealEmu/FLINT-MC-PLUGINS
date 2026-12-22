@@ -1,0 +1,1 @@
+{"criteria":{"start":{"trigger":"minecraft:tick"}},"display":{"announce_to_chat":false,"background":"minecraft:gui/advancements/backgrounds/adventure","description":"The world is full of things that somebody built","frame":"task","icon":{"id":"minecraft:spyglass"},"show_toast":false,"title":"Landmarks"}}
