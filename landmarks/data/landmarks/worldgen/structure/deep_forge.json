@@ -1,0 +1,1 @@
+{"biomes":"#landmarks:has_structure/deep_forge","max_distance_from_center":128,"size":2,"spawn_overrides":{},"start_height":{"max_inclusive":{"absolute":-14},"min_inclusive":{"absolute":-42},"type":"minecraft:uniform"},"start_pool":"landmarks:deep_forge/0_0_0","step":"underground_structures","terrain_adaptation":"none","type":"minecraft:jigsaw","use_expansion_hack":false}

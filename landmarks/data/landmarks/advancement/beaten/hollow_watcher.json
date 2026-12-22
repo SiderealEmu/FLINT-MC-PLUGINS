@@ -1,0 +1,1 @@
+{"criteria":{"beaten":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Wake what sleeps in the Black Monolith, and win","frame":"challenge","icon":{"id":"minecraft:lodestone"},"show_toast":true,"title":"Do Not Blink"},"parent":"landmarks:found/black_monolith"}
