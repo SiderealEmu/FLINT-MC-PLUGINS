@@ -1259,6 +1259,15 @@ def main():
     for y in (0, 15):
         rect(pipe_side, 3, y, 13, y + 1, COPPER_DARK)
     save("fluid_pipe_side", pipe_side)
+    # Glass pipe: copper bands at the ends, a pane of glass between them.
+    glass_side = new()
+    rect(glass_side, 4, 0, 12, 16, (200, 225, 235))
+    rect(glass_side, 4, 0, 5, 16, (150, 185, 200))
+    rect(glass_side, 11, 0, 12, 16, (150, 185, 200))
+    rect(glass_side, 6, 3, 7, 9, (250, 252, 255))
+    for y in (0, 1, 14, 15):
+        rect(glass_side, 3, y, 13, y + 1, COPPER_DARK if y in (0, 15) else COPPER[0])
+    save("glass_fluid_pipe_side", glass_side)
     pipe_end = new()
     disc(pipe_end, 8, 8, 5, COPPER[0], COPPER_DARK)
     disc(pipe_end, 8, 8, 3, HOLE)

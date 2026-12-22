@@ -2389,6 +2389,20 @@ def main():
     op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
     expect(held and "a train is here" in there, f"the train waits at Lambda for a signal, then goes to Mu ({held}, {there})")
 
+    # 99. The wrench gives a straight pipe a window (a glass pipe), and takes it away again.
+    near(100, fy, 1130)
+    op.run(f"fill 98 {fy} 1128 104 {fy + 2} 1132 air")
+    op.run(f"fill 99 {fy} 1130 101 {fy} 1130 create:fluid_pipe", 0.3)
+    give_held("create:wrench")
+    op.use_on(100, fy, 1130, 1)
+    op.pump(0.5)
+    glass = passed(op, f"if block 100 {fy} 1130 create:glass_fluid_pipe[axis=x]")
+    op.use_on(100, fy, 1130, 1)
+    op.pump(0.5)
+    back = passed(op, f"if block 100 {fy} 1130 create:fluid_pipe")
+    op.run("clear CreateOp", 0.3)
+    expect(glass and back and has_adv("glass_pipe"), f"the wrench turns a straight pipe to glass and back ({glass}, {back})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

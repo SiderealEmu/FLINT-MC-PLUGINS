@@ -100,7 +100,8 @@ Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (
 opened and shut with the wrench), the hose pulley (Create's range of 128 and the endless
 body of 10,000 water blocks).
 
-Still to do: glass pipes (a look only), honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
+The wrench gives a straight pipe a window (a glass pipe, a pipe like any other) and takes it
+away again. Still to do: honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
 other potions as fluids (the spout fills water bottles; potions in tanks need a potion
 fluid). (Tank boilers are done: see the steam engine below.)
 

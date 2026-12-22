@@ -465,6 +465,15 @@ pub fn content() -> Content {
         )
         .block(CustomBlock::new("fluid_pipe", "Fluid Pipe", tex!("fluid_pipe_side")).top(tex!("fluid_pipe_end")).bottom(tex!("fluid_pipe_end")).material(BlockMaterial::Metal).hardness(1.0))
         .block(
+            CustomBlock::new("glass_fluid_pipe", "Glass Fluid Pipe", tex!("glass_fluid_pipe_side"))
+                .top(tex!("fluid_pipe_end"))
+                .bottom(tex!("fluid_pipe_end"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.0)
+                .drops("create:fluid_pipe", 1, 1)
+                .turns(BlockTurn::Axis),
+        )
+        .block(
             CustomBlock::new("fluid_tank", "Fluid Tank", tex!("fluid_tank_side"))
                 .top(tex!("fluid_tank_top"))
                 .bottom(tex!("fluid_tank_top"))

@@ -1679,7 +1679,7 @@ impl Plugin for Create {
         }
         // Pipes: copper casing encases one, the wrench opens and shuts an encased pipe's face
         // towards the player, and a smart pipe takes the fluid of the item used on it.
-        if matches!(here_id, crate::fluids::PIPE | crate::fluids::ENCASED_PIPE | crate::fluids::SMART_PIPE) {
+        if matches!(here_id, crate::fluids::PIPE | crate::fluids::GLASS_PIPE | crate::fluids::ENCASED_PIPE | crate::fluids::SMART_PIPE) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
             }

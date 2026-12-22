@@ -28,6 +28,8 @@ pub const TANK: &str = "create:fluid_tank";
 pub const SPOUT: &str = "create:spout";
 pub const DRAIN: &str = "create:item_drain";
 pub const ENCASED_PIPE: &str = "create:encased_fluid_pipe";
+/// A straight pipe the wrench has given a window (`GlassFluidPipeBlock`): a pipe like any other.
+pub const GLASS_PIPE: &str = "create:glass_fluid_pipe";
 pub const SMART_PIPE: &str = "create:smart_fluid_pipe";
 pub const VALVE: &str = "create:fluid_valve";
 pub const HOSE: &str = "create:hose_pulley";
@@ -236,7 +238,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new_state: &str) 
         return;
     }
     match old {
-        PIPE | ENCASED_PIPE | SMART_PIPE => {
+        PIPE | GLASS_PIPE | ENCASED_PIPE | SMART_PIPE => {
             c.pipes.remove(&k);
             delete_thing(&k);
         }
@@ -261,7 +263,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new_state: &str) 
     }
     c.open_ends.retain(|(p, _), _| *p != k);
     match new {
-        PIPE => {
+        PIPE | GLASS_PIPE => {
             c.pipes.insert(k, Pipe::Plain);
             save_pipe(c, &k);
         }
@@ -1322,6 +1324,30 @@ pub fn use_pipe(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
                 server::take_item(player.id, COPPER_CASING, 1);
             }
             server::play_sound("minecraft:block.copper.place", at.center(), 1.0, 1.0, None);
+            true
+        }
+        // `FluidPipeBlock.onWrenched`: a straight pipe gets a window, and loses it again.
+        Some(Pipe::Plain) if held == crate::plugin::WRENCH => {
+            let glass = world::id(&server::get_block(at)) == GLASS_PIPE;
+            let sides = pipe_sides(c, &k);
+            let to = if glass {
+                PIPE.to_string()
+            } else if sides.len() == 2 && sides[0] == sides[1].opposite() {
+                format!("{GLASS_PIPE}[axis={}]", match sides[0].axis() {
+                    crate::kinetics::Axis::X => "x",
+                    crate::kinetics::Axis::Y => "y",
+                    crate::kinetics::Axis::Z => "z",
+                })
+            } else {
+                return false;
+            };
+            if server::set_block(at, &to).is_err() {
+                return false;
+            }
+            server::play_sound("minecraft:block.glass.place", at.center(), 0.8, 1.2, None);
+            if !glass {
+                crate::advancements::award(c, &player.name, "glass_pipe");
+            }
             true
         }
         Some(Pipe::Encased(mask)) if held == crate::plugin::WRENCH => {
