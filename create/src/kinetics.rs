@@ -242,6 +242,11 @@ pub enum Kind {
     /// The mechanical bearing (`MechanicalBearingBlock`): driven from behind, it turns what
     /// is on its face.
     Bearing,
+    /// The rope pulley (`PulleyBlock`): a shaft through it, level.
+    RopePulley,
+    /// The gantry shaft (`GantryShaftBlock`): a shaft along the way it faces; carriages run
+    /// along a turning line of them.
+    GantryShaft,
     /// The windmill bearing (`WindmillBearingBlock`): a source, turning the shaft behind it.
     Windmill,
 }
@@ -299,7 +304,7 @@ impl Part {
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
-            (Kind::Pump | Kind::Valve, Orient::Facing(f)) => face.axis() == f.axis(),
+            (Kind::Pump | Kind::Valve | Kind::GantryShaft, Orient::Facing(f)) => face.axis() == f.axis(),
             (Kind::HosePulley, _) => face.axis() == self.rotation_axis(),
             (_, Orient::Axis(a)) => face.axis() == a,
             (Kind::Deployer | Kind::Ejector | Kind::BeltPulley | Kind::Piston | Kind::StickyPiston, _) => face.axis() == self.rotation_axis(),
@@ -329,7 +334,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing => 4.0,
+            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::RopePulley => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm | Kind::Crafter => 2.0,
             _ => 0.0,
         }

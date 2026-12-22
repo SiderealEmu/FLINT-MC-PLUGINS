@@ -1068,6 +1068,67 @@ def main():
     wool = sum(1 for x in (119, 120, 121) for y in (1, 2, 3) if passed(op, f"if block {x} {fy + y} {zw2 - 1} minecraft:white_wool", 0.2))
     expect(wool == 9, f"stopped, the windmill puts its sails down ({wool} of 9, {info(op, 120, fy + 2, zw2)})")
 
+    # 42. A rope pulley lets its rope down to a stone, picks it up and lowers it to the
+    # ground; wound back in, it lifts the stone up under itself.
+    zr2 = 180
+    py = fy + 6
+    near(130, fy, zr2 - 4)
+    op.run(f"fill 128 {fy} {zr2 - 1} 132 {py + 1} {zr2 + 1} air")
+    op.run(f"setblock 130 {py} {zr2} create:rope_pulley[facing=east]")
+    op.run(f"setblock 130 {fy + 3} {zr2} minecraft:stone", 0.3)
+
+    def turn_pulley(side):
+        op.run(f"setblock 129 {py} {zr2} air")
+        op.run(f"setblock 131 {py} {zr2} air", 0.3)
+        if side < 0:
+            op.run(f"setblock 129 {py} {zr2} create:creative_motor[facing=east]")
+        else:
+            op.run(f"setblock 131 {py} {zr2} create:creative_motor[facing=west]")
+
+    pside = -1
+    turn_pulley(pside)
+    op.pump(1.5)
+    if not passed(op, f"if block 130 {py - 1} {zr2} create:rope") and not passed(op, f"if block 130 {py - 1} {zr2} create:pulley_magnet"):
+        pside = 1
+        turn_pulley(pside)
+    down = False
+    for _ in range(12):
+        op.pump(1.5)
+        down = passed(op, f"if block 130 {fy} {zr2} minecraft:stone")
+        if down:
+            break
+    op.pump(1.0)
+    rope = passed(op, f"if block 130 {py - 2} {zr2} create:rope") and passed(op, f"if block 130 {fy + 1} {zr2} create:pulley_magnet")
+    expect(down and rope, f"the pulley lowers the stone to the ground on its rope ({down}, {rope}, {info(op, 130, py, zr2)})")
+    turn_pulley(-pside)
+    up = False
+    for _ in range(12):
+        op.pump(1.5)
+        up = passed(op, f"if block 130 {py - 1} {zr2} minecraft:stone")
+        if up:
+            break
+    gone = passed(op, f"if block 130 {fy + 2} {zr2} minecraft:air")
+    expect(up and gone, f"wound in, it lifts the stone up under itself ({up}, {gone}, {info(op, 130, py, zr2)})")
+
+    # 43. A gantry carriage on a turning line of gantry shafts runs to the end of the line
+    # with the stone on it.
+    zg = 190
+    near(142, fy, zg - 4)
+    op.run(f"fill 138 {fy} {zg - 1} 147 {fy + 3} {zg + 1} air")
+    op.run(f"fill 140 {fy} {zg} 145 {fy} {zg} create:gantry_shaft[facing=east]")
+    op.run(f"setblock 142 {fy + 1} {zg} create:gantry_carriage[facing=up]")
+    op.run(f"setblock 142 {fy + 2} {zg} minecraft:stone", 0.3)
+    op.run(f"setblock 139 {fy} {zg} create:creative_motor[facing=east]")
+    end = None
+    for _ in range(10):
+        op.pump(1.5)
+        for x in (140, 145):
+            if passed(op, f"if block {x} {fy + 2} {zg} minecraft:stone") and passed(op, f"if block {x} {fy + 1} {zg} create:gantry_carriage"):
+                end = x
+        if end:
+            break
+    expect(end is not None and passed(op, f"if block 142 {fy + 2} {zg} minecraft:air"), f"the carriage runs to the end of its shafts ({end}, {info(op, 142, fy + 1, zg)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

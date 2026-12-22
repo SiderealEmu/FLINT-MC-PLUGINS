@@ -111,8 +111,10 @@ windmill bearing (sails and wool, one RPM per eight sails up to 16, 512 SU per R
 by hand) and sails (dyed with dye, cleared with shears). Glue and chassis settings ride along.
 
 Flint's structures are not solid: players walk through moving blocks. Mobs and players
-standing on top of a moving piston load are carried with it. Still to do: gantries, rope and
-elevator pulleys, the clockwork bearing, minecart contraptions and contraption actors (drills,
+standing on top of a moving piston load are carried with it. The rope pulley
+(rope let out and wound in, the magnet picking up what it meets) and gantries (carriages
+running along turning gantry shafts to the end of the line) are done too. Still to do: the
+elevator pulley, gantry carriages driving powered shafts, the clockwork bearing, minecart contraptions and contraption actors (drills,
 saws, harvesters, ploughs, deployers working while they move), seats, the redstone contact,
 schematics and the schematicannon.
 
