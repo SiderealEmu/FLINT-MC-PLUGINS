@@ -131,6 +131,7 @@ def main():
 
     run("gamerule advance_time false")
     run("gamerule spawn_mobs false")
+    run("difficulty peaceful")  # flat worlds have slimes
     run("gamerule keep_inventory false")
     run("kill @e[type=!player]")
     run(f"gamemode survival {who}")
