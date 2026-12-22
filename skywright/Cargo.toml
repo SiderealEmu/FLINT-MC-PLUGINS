@@ -10,6 +10,6 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Riding and held keys are in plugin API 0.20, which FLINT-MC#14 adds. Once that is merged this
-# becomes `{ workspace = true }` like the other plugins'.
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "92bc76195c838be6018553c34d9c24c2a7408ebd" }
+# Riding and held keys came with plugin API 0.24. This becomes `{ workspace = true }` like the
+# other plugins' once the whole workspace moves to an API that new.
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "57cacac2049c993ebdea072d211d9f7144c398df" }
