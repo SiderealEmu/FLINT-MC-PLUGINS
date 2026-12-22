@@ -9,6 +9,17 @@ macro_rules! tex {
     };
 }
 
+/// The airscrew, or a part of it: they share their pictures.
+fn airscrew(name: &str, shape: &str) -> CustomModel {
+    let mut m = CustomModel::new(name, shape);
+    for (key, picture) in [("side", tex!("airscrew_side")), ("blade", tex!("airscrew_blade")), ("boss", tex!("airscrew_boss"))] {
+        if shape.contains(&format!("#{key}\"")) {
+            m = m.texture(key, picture);
+        }
+    }
+    m
+}
+
 pub fn content() -> Content {
     use BlockMaterial::{Metal, Stone, Wood, Wool};
     Content::new()
@@ -36,8 +47,13 @@ pub fn content() -> Content {
                 .bottom(tex!("airscrew_side"))
                 .front(tex!("airscrew_front"))
                 .material(Wood)
-                .turns(BlockTurn::Facing),
+                .turns(BlockTurn::Facing)
+                .model("airscrew"),
         )
+        .model(airscrew("airscrew", include_str!("../assets/airscrew.json")))
+        // In the air the housing and the blades are two models, so that the blades can spin.
+        .model(airscrew("airscrew_body", include_str!("../assets/airscrew_body.json")))
+        .model(airscrew("airscrew_blades", include_str!("../assets/airscrew_blades.json")))
         .block(
             CustomBlock::new("clatter_engine", "Clatter Engine", tex!("engine_side"))
                 .top(tex!("engine_top"))

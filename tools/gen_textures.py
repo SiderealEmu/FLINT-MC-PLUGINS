@@ -238,7 +238,8 @@ ITEMS = {"andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_
          "crushed_raw_zinc", "raw_zinc", "zinc_ingot", "zinc_nugget", "copper_nugget", "brass_ingot",
          "brass_nugget", "brass_sheet", "experience_nugget", "cinder_flour", "powdered_obsidian", "whisk",
          "blaze_cake_base", "blaze_cake", "brass_hand", "electron_tube", "rose_quartz",
-         "polished_rose_quartz", "sand_paper", "red_sand_paper"}
+         "polished_rose_quartz", "sand_paper", "red_sand_paper", "honeyed_apple", "sweet_roll",
+         "chocolate_glazed_berries", "bar_of_chocolate", "builders_tea"}
 # Blocks are drawn solid (Flint's plugin blocks are full, opaque cubes for now), so the
 # bare shafts and cogs stand in front of a dark backing.
 BACKING = [(52, 54, 56), (58, 60, 62), (48, 50, 52)]
@@ -533,6 +534,11 @@ def main():
     frame(chute_top, IRON_DARK, IRON[1], 2)
     rect(chute_top, 3, 3, 13, 13, (40, 40, 42))
     save("chute_top", chute_top)
+    smart = chute_side.copy()
+    rect(smart, 0, 0, 16, 3, BRASS[1])
+    rect(smart, 0, 13, 16, 16, BRASS[1])
+    rect(smart, 6, 6, 10, 10, BRASS[2])
+    save("smart_chute_side", smart)
     # Funnels: a casing ring around a dark mouth with flaps.
     for name, pal, dark in [("andesite_funnel", ANDESITE, CASING_EDGE), ("brass_funnel", BRASS, BRASS_DARK)]:
         front = new(pal)
@@ -624,6 +630,16 @@ def main():
     tunnel_top = casing()
     rect(tunnel_top, 6, 2, 10, 14, ANDESITE[3])
     save("andesite_tunnel_top", tunnel_top)
+    # Brass tunnel: the same arch in brass casing.
+    btunnel_side = new(WOOD)
+    frame(btunnel_side, BRASS_DARK, BRASS[1], 2)
+    rect(btunnel_side, 3, 6, 13, 16, HOLE)
+    rect(btunnel_side, 3, 6, 13, 7, BRASS_DARK)
+    save("brass_tunnel_side", btunnel_side)
+    btunnel_top = new(WOOD)
+    frame(btunnel_top, BRASS_DARK, BRASS[1], 2)
+    rect(btunnel_top, 6, 2, 10, 14, BRASS[0])
+    save("brass_tunnel_top", btunnel_top)
     # Precision mechanism: a gold plate with cogs and a brass ring.
     pm = new()
     disc(pm, 8, 8, 7, GOLD[2], GOLD_DARK)
@@ -632,6 +648,248 @@ def main():
     disc(pm, 5, 6, 1, HOLE)
     disc(pm, 10, 10, 1, HOLE)
     save("precision_mechanism", pm)
+    # Incomplete precision mechanism: the plate with only one cog on it yet.
+    ipm = new()
+    disc(ipm, 8, 8, 7, GOLD[2], GOLD_DARK)
+    disc(ipm, 5, 6, 3, BRASS[0], BRASS_DARK)
+    disc(ipm, 5, 6, 1, HOLE)
+    save("incomplete_precision_mechanism", ipm)
+    # Obsidian sheets: a dark purple sheet, rough before pressing, with a rim after.
+    OBS = [(52, 34, 78), (64, 44, 94), (40, 26, 62)]
+    save("unprocessed_obsidian_sheet", sheet(OBS, (28, 18, 44)))
+    sturdy = sheet(OBS, (28, 18, 44))
+    for i in range(2, 14):
+        sturdy.putpixel((i, 3), (110, 90, 140))
+        sturdy.putpixel((2, min(i + 1, 12)), (110, 90, 140))
+    save("sturdy_sheet", sturdy)
+    # Mechanical crafter: brass casing with the slot on its front, a cog's teeth round its
+    # sides and a plain back.
+    cf = new(WOOD)
+    frame(cf, BRASS_DARK, BRASS[1], 2)
+    rect(cf, 4, 4, 12, 12, BRASS_DARK)
+    rect(cf, 5, 5, 11, 11, HOLE)
+    save("crafter_front", cf)
+    cs = new(WOOD)
+    frame(cs, BRASS_DARK, BRASS[1], 2)
+    rect(cs, 0, 6, 16, 10, WOOD_DARK)
+    for x in range(1, 16, 3):
+        rect(cs, x, 6, x + 2, 10, WOOD[1])
+    save("crafter_side", cs)
+    cb = new(WOOD)
+    frame(cb, BRASS_DARK, BRASS[1], 2)
+    disc(cb, 8, 8, 3, BRASS[0], BRASS_DARK)
+    save("crafter_back", cb)
+    # Crafter slot cover: a small brass plate.
+    cover = new()
+    rect(cover, 3, 3, 13, 13, BRASS[0])
+    noise(cover, BRASS, (4, 4, 12, 12))
+    for i in range(3, 13):
+        cover.putpixel((i, 12), BRASS_DARK)
+        cover.putpixel((12, i), BRASS_DARK)
+    save("crafter_slot_cover", cover)
+    # Redstone link: a brass plate with two frequency slots and a redstone dot.
+    lf = new(WOOD)
+    frame(lf, BRASS_DARK, BRASS[1], 2)
+    rect(lf, 3, 4, 7, 8, HOLE)
+    rect(lf, 9, 4, 13, 8, HOLE)
+    disc(lf, 8, 11, 2, RED, (120, 20, 20))
+    save("redstone_link_front", lf)
+    ls = new(WOOD)
+    frame(ls, BRASS_DARK, BRASS[1], 2)
+    rect(ls, 2, 7, 14, 9, RED)
+    save("redstone_link_side", ls)
+    # Analog lever: andesite casing with a lever and a dial.
+    al = casing()
+    disc(al, 8, 8, 5, ANDESITE[3], SHAFT)
+    rect(al, 7, 3, 9, 9, WOOD_DARK)
+    disc(al, 8, 3, 1, RED)
+    save("analog_lever_front", al)
+    # Threshold switch: a gauge with a redstone bar.
+    ts = new(WOOD)
+    frame(ts, BRASS_DARK, BRASS[1], 2)
+    rect(ts, 4, 3, 12, 13, HOLE)
+    for i, y in enumerate(range(11, 3, -2)):
+        rect(ts, 5, y, 11, y + 1, RED if i < 2 else (70, 30, 30))
+    save("threshold_switch_front", ts)
+    # Smart observer: an observer's face in brass, with a filter slot.
+    so = new(WOOD)
+    frame(so, BRASS_DARK, BRASS[1], 2)
+    rect(so, 3, 4, 13, 9, HOLE)
+    disc(so, 5, 6, 1, RED)
+    disc(so, 10, 6, 1, RED)
+    rect(so, 6, 11, 10, 14, ANDESITE[0])
+    save("smart_observer_front", so)
+    # Brass encased shaft and cogwheels: the shaft's hub in brass casing; encased cogwheels
+    # show their teeth through a slot round the sides.
+    def brass():
+        img = new(WOOD)
+        frame(img, BRASS_DARK, BRASS[1], 2)
+        return img
+    save("brass_encased_shaft_end", shaft_end(brass()))
+    for name, base in (("andesite_encased_cog_side", casing()), ("brass_encased_cog_side", brass())):
+        rect(base, 2, 6, 14, 10, HOLE)
+        for x in range(2, 14, 2):
+            rect(base, x, 7, x + 1, 9, WOOD[1])
+        save(name, base)
+    # Chain drives: andesite casing with the chain running round; the adjustable gearshift
+    # has an electron tube's red glow on it.
+    for name in ("chain_drive_side", "chain_gearshift_side"):
+        img = casing()
+        for y in range(2, 14):
+            img.putpixel((4, y), IRON_DARK if y % 2 else IRON[0])
+            img.putpixel((11, y), IRON_DARK if y % 2 else IRON[0])
+        if name == "chain_gearshift_side":
+            disc(img, 8, 8, 2, (200, 60, 50), BRASS_DARK)
+        save(name, img)
+
+    # Fluids: copper casing, pipes, the pump, the tank, the spout and the item drain.
+    def copper():
+        img = new(WOOD)
+        frame(img, COPPER_DARK, COPPER[1], 2)
+        return img
+    save("copper_casing", copper())
+    pipe_side = new()
+    rect(pipe_side, 4, 0, 12, 16, COPPER[0])
+    rect(pipe_side, 4, 0, 5, 16, COPPER_DARK)
+    rect(pipe_side, 11, 0, 12, 16, COPPER_DARK)
+    rect(pipe_side, 6, 0, 7, 16, COPPER[1])
+    for y in (0, 15):
+        rect(pipe_side, 3, y, 13, y + 1, COPPER_DARK)
+    save("fluid_pipe_side", pipe_side)
+    pipe_end = new()
+    disc(pipe_end, 8, 8, 5, COPPER[0], COPPER_DARK)
+    disc(pipe_end, 8, 8, 3, HOLE)
+    save("fluid_pipe_end", pipe_end)
+    pump_side = copper()
+    rect(pump_side, 2, 6, 14, 10, HOLE)
+    for x in range(2, 14, 2):
+        rect(pump_side, x, 7, x + 1, 9, WOOD[1])
+    rect(pump_side, 7, 2, 9, 6, COPPER[1])
+    rect(pump_side, 6, 3, 10, 4, COPPER[1])
+    save("pump_side", pump_side)
+    pump_front = copper()
+    disc(pump_front, 8, 8, 5, COPPER[0], COPPER_DARK)
+    disc(pump_front, 8, 8, 3, HOLE)
+    save("pump_front", pump_front)
+    tank_side = new([(120, 150, 170), (130, 160, 180), (112, 140, 160)])
+    frame(tank_side, COPPER_DARK, COPPER[1], 2)
+    for y in (5, 10):
+        rect(tank_side, 2, y, 14, y + 1, (170, 200, 214))
+    save("fluid_tank_side", tank_side)
+    tank_top = copper()
+    rect(tank_top, 3, 3, 13, 13, (60, 80, 96))
+    disc(tank_top, 8, 8, 2, COPPER[0], COPPER_DARK)
+    save("fluid_tank_top", tank_top)
+    spout_side = copper()
+    rect(spout_side, 4, 10, 12, 16, COPPER[2])
+    rect(spout_side, 6, 12, 10, 16, (60, 40, 30))
+    save("spout_side", spout_side)
+    spout_top = copper()
+    disc(spout_top, 8, 8, 4, COPPER[0], COPPER_DARK)
+    disc(spout_top, 8, 8, 2, HOLE)
+    save("spout_top", spout_top)
+    spout_bottom = copper()
+    disc(spout_bottom, 8, 8, 2, HOLE)
+    save("spout_bottom", spout_bottom)
+    drain_side = copper()
+    rect(drain_side, 2, 0, 14, 4, IRON[2])
+    save("item_drain_side", drain_side)
+    drain_top = copper()
+    rect(drain_top, 2, 2, 14, 14, HOLE)
+    for x in range(3, 14, 3):
+        rect(drain_top, x, 2, x + 1, 14, IRON[0])
+    save("item_drain_top", drain_top)
+    # Valves, smart and encased pipes, the hose pulley.
+    save("valve_front", shaft_end(copper()))
+    valve_side = new()
+    rect(valve_side, 4, 0, 12, 16, COPPER[0])
+    rect(valve_side, 4, 0, 5, 16, COPPER_DARK)
+    rect(valve_side, 11, 0, 12, 16, COPPER_DARK)
+    rect(valve_side, 2, 5, 14, 11, IRON[2])
+    rect(valve_side, 7, 1, 9, 5, IRON_DARK)
+    rect(valve_side, 4, 1, 12, 2, (190, 50, 40))
+    save("valve_side", valve_side)
+    encased = copper()
+    disc(encased, 8, 8, 3, COPPER[0], COPPER_DARK)
+    disc(encased, 8, 8, 1, HOLE)
+    save("encased_pipe", encased)
+    smart_side = new()
+    rect(smart_side, 4, 0, 12, 16, COPPER[0])
+    rect(smart_side, 4, 0, 5, 16, COPPER_DARK)
+    rect(smart_side, 11, 0, 12, 16, COPPER_DARK)
+    rect(smart_side, 3, 5, 13, 11, BRASS[0])
+    rect(smart_side, 6, 7, 10, 9, (200, 60, 50))
+    save("smart_pipe_side", smart_side)
+    smart_end = new()
+    disc(smart_end, 8, 8, 5, BRASS[0], BRASS_DARK)
+    disc(smart_end, 8, 8, 3, HOLE)
+    save("smart_pipe_end", smart_end)
+    hose_side = copper()
+    disc(hose_side, 8, 8, 5, (60, 60, 64), (40, 40, 44))
+    disc(hose_side, 8, 8, 2, SHAFT, SHAFT_LIGHT)
+    save("hose_pulley_side", hose_side)
+    hose_front = copper()
+    rect(hose_front, 5, 5, 11, 11, (60, 60, 64))
+    disc(hose_front, 8, 8, 2, HOLE)
+    save("hose_pulley_front", hose_front)
+    # Steam engine: a copper casing with a piston and a brass flywheel on its face.
+    engine_side = copper()
+    rect(engine_side, 3, 6, 13, 10, IRON[2])
+    rect(engine_side, 3, 6, 13, 7, IRON_DARK)
+    save("steam_engine_side", engine_side)
+    engine_front = copper()
+    disc(engine_front, 8, 8, 6, BRASS[0], BRASS_DARK)
+    disc(engine_front, 8, 8, 2, SHAFT, SHAFT_LIGHT)
+    save("steam_engine_front", engine_front)
+    # Rotation speed controller and sequenced gearshift, in brass casing.
+    rsc_side = brass()
+    rect(rsc_side, 0, 7, 16, 9, SHAFT)
+    rect(rsc_side, 6, 2, 10, 6, (60, 120, 200))
+    save("speed_controller_side", rsc_side)
+    rsc_top = brass()
+    rect(rsc_top, 2, 6, 14, 10, HOLE)
+    rect(rsc_top, 6, 2, 10, 14, BRASS[2])
+    save("speed_controller_top", rsc_top)
+    seq = brass()
+    for i, x in enumerate(range(3, 13, 2)):
+        rect(seq, x, 4, x + 1, 12, (200, 60, 50) if i % 2 else (230, 200, 90))
+    save("sequencer_side", seq)
+    # Turntable: a wooden disc on an andesite base.
+    tt_top = casing()
+    disc(tt_top, 8, 8, 7, WOOD[1], WOOD_DARK)
+    disc(tt_top, 8, 8, 2, SHAFT, SHAFT_LIGHT)
+    save("turntable_top", tt_top)
+    tt_side = casing()
+    rect(tt_side, 0, 0, 16, 4, WOOD[1])
+    rect(tt_side, 0, 3, 16, 4, WOOD_DARK)
+    save("turntable_side", tt_side)
+    # Foods made by the spout.
+    apple = new()
+    disc(apple, 8, 9, 5, (200, 40, 40), (130, 20, 20))
+    rect(apple, 7, 2, 9, 5, WOOD_DARK)
+    for x, y in ((5, 6), (6, 7), (9, 6), (10, 8), (7, 10), (11, 11)):
+        apple.putpixel((x, y), (240, 180, 40))
+    save("honeyed_apple", apple)
+    roll = new()
+    disc(roll, 8, 9, 5, (210, 160, 100), (150, 100, 50))
+    rect(roll, 4, 6, 12, 8, (246, 240, 226))
+    save("sweet_roll", roll)
+    berries = new()
+    for cx, cy in ((6, 7), (10, 7), (8, 11)):
+        disc(berries, cx, cy, 3, (96, 56, 32), (60, 34, 20))
+        berries.putpixel((cx - 1, cy - 1), (200, 40, 60))
+    save("chocolate_glazed_berries", berries)
+    bar = new()
+    rect(bar, 3, 4, 13, 12, (100, 60, 36))
+    for x in (6, 9):
+        rect(bar, x, 4, x + 1, 12, (70, 40, 24))
+    rect(bar, 3, 8, 13, 9, (70, 40, 24))
+    save("bar_of_chocolate", bar)
+    tea = new()
+    rect(tea, 4, 4, 12, 14, (230, 230, 236))
+    rect(tea, 5, 6, 11, 13, (150, 96, 50))
+    rect(tea, 12, 6, 14, 10, (230, 230, 236))
+    save("builders_tea", tea)
 
 
 if __name__ == "__main__":

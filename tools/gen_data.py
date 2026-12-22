@@ -41,10 +41,23 @@ SUPPORTED = {
     "deployer", "depot", "brass_hand", "electron_tube", "rose_quartz", "polished_rose_quartz",
     "sand_paper", "red_sand_paper",
     # Logistics.
-    "chute", "andesite_funnel", "brass_funnel", "weighted_ejector", "belt_connector", "item_vault",
+    "chute", "smart_chute", "brass_encased_shaft", "andesite_encased_cogwheel", "brass_encased_cogwheel",
+    "andesite_encased_large_cogwheel", "brass_encased_large_cogwheel", "encased_chain_drive", "adjustable_chain_gearshift", "andesite_funnel", "brass_funnel", "weighted_ejector", "belt_connector", "item_vault",
     # The mechanical arm.
     "mechanical_arm", "brass_casing", "precision_mechanism",
-    "andesite_tunnel",
+    # Sequenced assembly.
+    "incomplete_precision_mechanism", "unprocessed_obsidian_sheet", "sturdy_sheet",
+    # The mechanical crafter.
+    "mechanical_crafter", "crafter_slot_cover",
+    # Redstone.
+    "redstone_link", "analog_lever", "stockpile_switch", "content_observer",
+    "andesite_tunnel", "brass_tunnel",
+    # Fluids.
+    "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",
+    "fluid_valve", "smart_fluid_pipe", "hose_pulley", "steam_engine",
+    "rotation_speed_controller", "sequenced_gearshift", "turntable",
+    "honey", "milk", "chocolate", "builders_tea", "honeyed_apple", "sweet_roll", "chocolate_glazed_berries",
+    "bar_of_chocolate", "glowstone_dust",
 }
 
 # Items Create names that the port gives another id.
@@ -72,6 +85,9 @@ COMMON = {
     "c:raw_materials/gold": "minecraft:raw_gold",
     "c:raw_materials/copper": "minecraft:raw_copper",
     "c:obsidians": "minecraft:obsidian",
+    "c:dusts/obsidian": "create:powdered_obsidian",
+    "c:player_workstations/crafting_tables": "minecraft:crafting_table",
+    "c:sands/colorless": "minecraft:sand",
     "c:crops/wheat": "minecraft:wheat",
     "c:ingots/zinc": "create:zinc_ingot",
     "c:ingots/brass": "create:brass_ingot",
@@ -484,6 +500,122 @@ def stonecutting(vanilla, tags):
     return sorted(set(out))
 
 
+def sequenced(create, tags, skipped):
+    """Sequenced assembly: the item it starts from, the transitional item, the steps (each
+    a deploying, pressing, filling or cutting recipe), the loops and the weighted results."""
+    folder = os.path.join(create, "src/generated/resources/data/create/recipe/sequenced_assembly")
+    out = []
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name)) as f:
+            r = json.load(f)
+        inputs = expand(r["ingredient"], tags)
+        trans = r["transitional_item"]["id"]
+        steps, ok = [], bool(inputs) and known(trans)
+        for st in r["sequence"] if ok else []:
+            t = st["type"].split(":")[1]
+            extra = st["ingredients"][1:]
+            if t == "deploying":
+                held = expand(extra[0], tags)
+                if not held:
+                    ok = False
+                    break
+                steps.append(f"AsmStep::Deploy(&[{', '.join(rust_str(i) for i in held)}])")
+            elif t == "pressing":
+                steps.append("AsmStep::Press")
+            elif t == "cutting":
+                steps.append("AsmStep::Cut")
+            elif t == "filling":
+                fl = extra[0]
+                fluid = fl.get("fluid") or FLUID_TAGS.get(fl.get("tag"))
+                if fluid is None:
+                    ok = False
+                    break
+                steps.append(f"AsmStep::Fill({rust_str(fluid)}, {fl['amount']})")
+            else:
+                ok = False
+                break
+        results = []
+        for res in r["results"] if ok else []:
+            item = RENAMED.get(res["id"], res["id"])
+            if known(item):
+                results.append((item, res.get("chance", 1.0)))
+            elif not results:
+                ok = False
+                break
+        if not ok or not results:
+            skipped.append(f"sequenced_assembly/{name}")
+            continue
+        out.append((name[:-5], inputs, trans, r.get("loops", 1), steps, results))
+    return out
+
+
+def trim(pattern):
+    """`ShapedRecipePattern.shrink`: the pattern without empty rows and columns round it."""
+    rows = [r for r in pattern]
+    while rows and not rows[0].strip():
+        rows.pop(0)
+    while rows and not rows[-1].strip():
+        rows.pop()
+    if not rows:
+        return rows
+    w = max(len(r) for r in rows)
+    rows = [r.ljust(w) for r in rows]
+    left = min(len(r) - len(r.lstrip()) for r in rows if r.strip())
+    right = max(len(r.rstrip()) for r in rows)
+    return [r[left:right] for r in rows]
+
+
+def grid_recipes(create, vanilla, tags, skipped):
+    """Every crafting recipe the mechanical crafter makes: vanilla's and Create's crafting
+    table recipes (`allowRegularCraftingInCrafter`), then Create's mechanical crafting.
+    Each is ("shaped", name, rows of ingredient lists or None, mirrored ok, result, count)
+    or ("shapeless", name, ingredient lists, result, count)."""
+    sources = []
+    folder = os.path.join(vanilla, "data", "minecraft", "recipe")
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".json"):
+            sources.append((name[:-5], os.path.join(folder, name)))
+    root = os.path.join(create, "src/generated/resources/data/create/recipe/crafting")
+    for dirpath, _, files in sorted(os.walk(root)):
+        for name in sorted(files):
+            rel = os.path.relpath(os.path.join(dirpath, name), root)[:-5].replace("/", "_")
+            sources.append(("create_" + rel, os.path.join(dirpath, name)))
+    mech = os.path.join(create, "src/generated/resources/data/create/recipe/mechanical_crafting")
+    for name in sorted(os.listdir(mech)):
+        sources.append(("mechanical_" + name[:-5], os.path.join(mech, name)))
+    out = []
+    for name, path in sources:
+        with open(path) as f:
+            r = json.load(f)
+        t = r.get("type")
+        if needs_mods(r) or t not in ("minecraft:crafting_shaped", "minecraft:crafting_shapeless", "create:mechanical_crafting"):
+            continue
+        res = r.get("result", {})
+        item = RENAMED.get(res.get("id", ""), res.get("id", ""))
+        if not item or not known(item):
+            continue
+        count = res.get("count", 1)
+        if t == "minecraft:crafting_shapeless":
+            ings = [expand(i, tags) for i in r["ingredients"]]
+            if not ings or any(not i for i in ings):
+                skipped.append(f"grid/{name}")
+                continue
+            out.append(("shapeless", name, ings, item, count))
+            continue
+        keys, ok = {}, True
+        for k, ing in r["key"].items():
+            keys[k] = expand(ing, tags)
+            if not keys[k]:
+                ok = False
+        if not ok:
+            skipped.append(f"grid/{name}")
+            continue
+        rows = [[keys[ch] if ch != " " else None for ch in row] for row in trim(r["pattern"])]
+        mirrored = r.get("accept_mirrored", True) if t == "create:mechanical_crafting" else True
+        out.append(("shaped", name, rows, mirrored, item, count))
+    return out
+
+
 def main():
     create, vanilla, target = sys.argv[1:4]
     tags = Tags(vanilla)
@@ -492,7 +624,7 @@ def main():
         "//! Generated by tools/gen_data.py from Create's recipes and vanilla's cooking",
         "//! recipes. Do not edit by hand: change the script and run it again.",
         "",
-        "use crate::recipes::{Basin, Craft, Heat, Out, Proc};",
+        "use crate::recipes::{AsmStep, Assembly, Basin, Craft, Grid, Heat, Out, Proc};",
         "",
     ]
 
@@ -506,7 +638,7 @@ def main():
         lines.append("];")
         lines.append("")
 
-    for kind, const in [("mixing", "MIXING"), ("compacting", "COMPACTING")]:
+    for kind, const in [("mixing", "MIXING"), ("compacting", "COMPACTING"), ("filling", "FILLING"), ("emptying", "EMPTYING")]:
         lines.append(f"pub static {const}: &[Basin] = &[")
         for name, items, fluids, heat, results, fluid_results in basin(create, kind, tags, skipped):
             its = ", ".join(f"(&[{', '.join(rust_str(i) for i in acc)}], {n})" for acc, n in items)
@@ -517,6 +649,43 @@ def main():
             lines.append(f"    Basin {{ name: {rust_str(name)}, items: &[{its}], fluids: &[{fls}], heat: {h}, results: &[{outs}], fluid_results: &[{fouts}] }},")
         lines.append("];")
         lines.append("")
+
+    lines.append("/// Sequenced assembly recipes.")
+    lines.append("pub static SEQUENCED: &[Assembly] = &[")
+    for name, inputs, trans, loops, steps, results in sequenced(create, tags, skipped):
+        ins = ", ".join(rust_str(i) for i in inputs)
+        res = ", ".join(f"({rust_str(i)}, {float(ch)!r})" for i, ch in results)
+        lines.append(f"    Assembly {{ name: {rust_str(name)}, inputs: &[{ins}], transitional: {rust_str(trans)}, loops: {loops}, steps: &[{', '.join(steps)}], results: &[{res}] }},")
+    lines.append("];")
+    lines.append("")
+
+    ings, index = [], {}
+    def ing(items):
+        key = tuple(items)
+        if key not in index:
+            index[key] = len(ings) + 1
+            ings.append(items)
+        return index[key]
+    grid_rows = []
+    for g in grid_recipes(create, vanilla, tags, skipped):
+        if g[0] == "shaped":
+            _, name, rows, mirrored, item, count = g
+            cells = ", ".join(str(ing(c) if c else 0) for row in rows for c in row)
+            grid_rows.append(f"    Grid::Shaped {{ name: {rust_str(name)}, width: {len(rows[0])}, height: {len(rows)}, cells: &[{cells}], mirrored: {'true' if mirrored else 'false'}, result: {rust_str(item)}, count: {count} }},")
+        else:
+            _, name, lists, item, count = g
+            grid_rows.append(f"    Grid::Shapeless {{ name: {rust_str(name)}, ingredients: &[{', '.join(str(ing(l)) for l in lists)}], result: {rust_str(item)}, count: {count} }},")
+    lines.append("/// Ingredients of the crafter's recipes: the items each accepts (GRID cells count from 1).")
+    lines.append("pub static GRID_INGREDIENTS: &[&[&str]] = &[")
+    for items in ings:
+        lines.append(f"    &[{', '.join(rust_str(i) for i in items)}],")
+    lines.append("];")
+    lines.append("")
+    lines.append("/// The mechanical crafter's recipes: vanilla and Create crafting, then mechanical crafting.")
+    lines.append("pub static GRID: &[Grid] = &[")
+    lines += grid_rows
+    lines.append("];")
+    lines.append("")
 
     packing, shapeless = vanilla_crafting(vanilla, tags)
     for const, rows, doc in [("PACKING", packing, "Vanilla crafting recipes a press packs in a basin (a full 2x2 or 3x3 grid of one item)."),

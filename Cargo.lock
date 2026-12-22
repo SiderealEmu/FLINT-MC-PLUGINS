@@ -39,7 +39,7 @@ dependencies = [
 name = "create"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.17.0",
+ "flint-plugin 0.28.0",
 ]
 
 [[package]]
@@ -53,7 +53,7 @@ name = "essentials"
 version = "0.1.0"
 dependencies = [
  "fastrand",
- "flint-plugin 0.23.0",
+ "flint-plugin 0.29.0",
  "serde",
  "serde_json",
  "toml",
@@ -87,14 +87,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.17.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#8054a0ec8d5a8390f5e210ca17fed007d9ddbaf3"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.18.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=35a2ecd3568f4c74eb041d88b80a0d2d639799c6#35a2ecd3568f4c74eb041d88b80a0d2d639799c6"
 dependencies = [
@@ -111,16 +103,16 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.20.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=92bc76195c838be6018553c34d9c24c2a7408ebd#92bc76195c838be6018553c34d9c24c2a7408ebd"
+version = "0.28.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#02df40327283d8d4b72d926b019a87ef6df99a15"
 dependencies = [
  "wit-bindgen",
 ]
 
 [[package]]
 name = "flint-plugin"
-version = "0.23.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=0a497c011495b8b223e9ef422de02b87725d27a1#0a497c011495b8b223e9ef422de02b87725d27a1"
+version = "0.29.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c65d327595d4f44758db8f017d1c02d9895a39e0#c65d327595d4f44758db8f017d1c02d9895a39e0"
 dependencies = [
  "wit-bindgen",
 ]
@@ -339,7 +331,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "skills"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.17.0",
+ "flint-plugin 0.28.0",
  "toml",
 ]
 
@@ -347,7 +339,7 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.20.0",
+ "flint-plugin 0.28.0",
 ]
 
 [[package]]
@@ -454,7 +446,7 @@ dependencies = [
 name = "waystones"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.17.0",
+ "flint-plugin 0.28.0",
 ]
 
 [[package]]

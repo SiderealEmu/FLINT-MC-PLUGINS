@@ -1032,8 +1032,8 @@ impl Plugin for Essentials {
         if self.hidden(&p.uuid) { Outcome::Cancel } else { Outcome::Allow }
     }
 
-    fn on_damage(&mut self, p: Player, _amount: f32, cause: String, attacker: Option<i32>) -> Outcome {
-        self.damage(&p, &cause, attacker)
+    fn on_damage(&mut self, p: Player, _amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
+        self.damage(&p, &cause, attacker).into()
     }
 
     fn on_death(&mut self, p: Player, message: String) -> Outcome {

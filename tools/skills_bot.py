@@ -146,6 +146,11 @@ class Play:
         self.op.send(46)
         self.op.pump(secs)
 
+    def jab(self, secs=0.5):
+        """A spear's attack: the client says it stabs, the server finds what it hits."""
+        self.op.send(41, vi(9) + javabot.pos_long(0, 0, 0) + bytes([0]) + vi(0))
+        self.op.pump(secs)
+
     def summon(self, kind, x, z, nbt="", y=None):
         self.run(f"summon {kind} {x} {self.fy if y is None else y} {z} {nbt}", 0.5)
         for d in self.op.got(1):  # add_entity: id, uuid, type, position
@@ -375,23 +380,28 @@ def melee(p):
     p.run(f"effect give {p.name} resistance 600 4 true")
     n = 0
 
-    def dummy(dx=0.0):
+    def dummy(dz=0.0):
         nonlocal n
         n += 1
         p.run("kill @e[type=husk,distance=..30]", 0.2)
-        return p.summon("husk", x + dx, z, MOB % (f"d{n}", 200, 200)), f"d{n}"
+        return p.summon("husk", x, z + dz, MOB % (f"d{n}", 200, 200)), f"d{n}"
 
     def blow(item, tag=None, eid=None):
+        spear = bool(item) and item.endswith("_spear")
         if item:
             p.hold(item)
         else:
             p.empty_hand()
         if eid is None:
-            eid, tag = dummy()
+            # A spear only reaches what is two blocks away or more.
+            eid, tag = dummy(1.0 if spear else 0.0)
         p.op.pump(1.3)
         h = p.health(tag)
         p.op.look_at(x, p.fy + 1, z)
-        p.attack(eid, 0.5)
+        if spear:
+            p.jab()
+        else:
+            p.attack(eid, 0.5)
         return h - p.health(tag)
 
     for item, skill, plain in [("iron_sword", "swords", 6), ("iron_axe", "axes", 9), (None, "unarmed", 1), ("mace", "maces", 6), ("iron_spear", "spears", None), ("trident", "tridents", 9)]:
@@ -403,6 +413,28 @@ def melee(p):
         p.level(skill, 100)
         most = max(blow(item) for _ in range(2))
         p.expect(most > first + 0.9, f"  a master hits harder ({first} to {most})")
+
+    # A mob from a spawner teaches nothing (experience.spawner_mobs is 0).
+    p.run("kill @e[type=husk,distance=..30]", 0.2)
+    p.op.pk.clear()
+    husk = f'{{id:"minecraft:husk",NoAI:1b,Silent:1b,Tags:["born"],Pos:[{x}d,{p.fy}d,{z}d]}}'
+    light = "{block_light_limit:[0,15],sky_light_limit:[0,15]}"
+    at = f"{p.x0} {p.fy} 5"
+    p.run(f"setblock {at} spawner{{Delay:0s,SpawnCount:1s,SpawnRange:1s,MaxNearbyEntities:1s,SpawnData:{{entity:{husk},custom_spawn_rules:{light}}}}}", 2.0)
+    born = [rvi(d, 0)[0] for d in p.op.got(1)]
+    p.run(f"setblock {at} air")
+    lives = p.passed("if entity @e[tag=born]")
+    p.hold("iron_sword")
+    p.level("swords", 0)
+    before, h = p.xp("swords"), p.health("born")
+    p.op.pump(1.0)
+    p.op.look_at(x, p.fy + 1, z)
+    if born:
+        p.attack(born[-1], 0.5)
+    hurt = h - p.health("born")
+    p.expect(lives and hurt > 0 and p.xp("swords") == before, f"a mob from a spawner teaches nothing ({hurt} damage, {before} to {p.xp('swords')})")
+    p.run("kill @e[type=husk,distance=..30]", 0.2)
+    p.level("swords", 100)
 
     # Rupture: bleeding goes on after the blow.
     bled = False
@@ -510,8 +542,8 @@ def falls(p):
     p.run("gamerule natural_health_regeneration true")
 
 
-def interact(p, eid, secs=0.4):
-    p.op.send(26, vi(eid) + vi(0) + b"\x00" + b"\x00")
+def interact(p, eid, secs=0.4, sneaking=False):
+    p.op.send(26, vi(eid) + vi(0) + b"\x00" + bytes([sneaking]))
     p.op.pump(secs)
 
 
@@ -535,7 +567,7 @@ def pets(p):
     p.op.pump(0.2)
     p.hold("bone", 64)
     p.op.chat.clear()
-    interact(p, wolf)
+    interact(p, wolf, sneaking=True)
     said = p.heard()
     p.op.sneak(False)
     p.op.send(13)

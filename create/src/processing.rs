@@ -267,6 +267,9 @@ pub fn load(c: &mut Create) -> Result<(), String> {
                     crate::belt::insert(c, k, b);
                 }
             }
+            Some("tunnel") => {
+                c.tunnels.insert(k, crate::tunnel::load(data));
+            }
             Some("arm") => crate::arm::load(c, k, data),
             Some("vault") => {
                 if let Some(v) = crate::vault::load_vault(data) {
@@ -276,6 +279,11 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("depot") => {
                 c.depots.insert(k, crate::deployer::load_depot(data));
             }
+            Some(kind @ ("pipe" | "tank" | "spout" | "drain" | "valve" | "hose")) => crate::fluids::load(c, k, kind, data),
+            Some("engine") => crate::steam::load(c, k),
+            Some("sequencer") => crate::sequencer::load(c, k, data),
+            Some("crafter") => crate::crafter::load(c, k, data),
+            Some("gadget") => crate::redstone::load(c, k, data),
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
                 c.burners.insert(k, Burner { fuel: f.parse().unwrap_or(0), burn: b.parse().unwrap_or(0) });
@@ -379,7 +387,7 @@ fn give(player: &Player, id: &str, mut n: u32) {
     while n > 0 {
         let c = n.min(STACK);
         if player.give(id, c as u8).is_err() {
-            let _ = server::drop_item(&ItemStack::new(id, c as u8), player.location);
+            let _ = server::drop_item(&crate::assembly::stack(id, c as u8), player.location);
         }
         n -= c;
     }
@@ -565,7 +573,7 @@ fn basin_items(c: &mut Create, k: Key) {
                 .or_else(|| slots.iter().position(|s| s.is_none()));
             if let Some(slot) = target {
                 let count = slots[slot].as_ref().map(|s| s.count).unwrap_or(0) + 1;
-                if server::set_container_slot(below, slot as u32, Some(&ItemStack::new(&first.id, count))).is_ok() {
+                if server::set_container_slot(below, slot as u32, Some(&crate::assembly::stack(&first.id, count))).is_ok() {
                     let out = &mut b.outputs[0];
                     out.count -= 1;
                     if out.count == 0 {
@@ -917,7 +925,7 @@ fn crusher(c: &mut Create, k: Key, pos: BlockPos, facing: Dir, crushing_speed: f
             if past || facing.axis() == Axis::Y {
                 if server::remove_entity(e.id) {
                     let time = recipes::crushing(&stack.id).map(|r| r.time).unwrap_or(100);
-                    cr.input = Some(Stack { id: stack.id.clone(), count: stack.count as u32 });
+                    cr.input = Some(Stack { id: crate::assembly::id_of(&stack), count: stack.count as u32 });
                     cr.remaining = if time == 0 { 100.0 } else { time as f32 };
                     cr.applied = false;
                 }
@@ -968,7 +976,7 @@ fn crusher(c: &mut Create, k: Key, pos: BlockPos, facing: Dir, crushing_speed: f
         let mut n = s.count;
         while n > 0 {
             let put = n.min(STACK);
-            if let Ok(id) = server::drop_item(&ItemStack::new(&s.id, put as u8), out_pos) {
+            if let Ok(id) = server::drop_item(&crate::assembly::stack(&s.id, put as u8), out_pos) {
                 server::set_velocity(id, out_speed);
                 c.crushers.get_mut(&k).unwrap().bypass.insert(id);
             }

@@ -63,7 +63,7 @@ fn decode_stack(s: &str) -> Option<ItemStack> {
     if p.len() < 3 || p[0].is_empty() {
         return None;
     }
-    let mut it = ItemStack::new(p[0], p[1].parse().unwrap_or(1));
+    let mut it = crate::assembly::stack(p[0], p[1].parse().unwrap_or(1));
     it.damage = p[2].parse().unwrap_or(0);
     if let Some(e) = p.get(3) {
         for x in e.split(';').filter(|x| !x.is_empty()) {
@@ -134,22 +134,27 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     let k = state::key(&pos);
     let (old, new) = (world::id(old), world::id(new));
     if old == DEPOT && new != DEPOT {
-        if let Some(d) = c.depots.remove(&k) {
-            if let Some(id) = d.shown {
-                server::remove_entity(id);
-            }
-            let mut all: Vec<Stack> = d.held.into_iter().collect();
-            all.extend(d.outputs);
-            for s in all {
-                let _ = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), pos.center());
-            }
-        }
-        delete_thing(&k);
+        drop_depot(c, &k);
     }
     if new == DEPOT && !c.depots.contains_key(&k) {
         c.depots.insert(k, Depot::default());
         save_depot(&k, &Depot::default());
     }
+}
+
+/// A depot (or an item drain) went away: what was on it drops.
+pub fn drop_depot(c: &mut Create, k: &Key) {
+    if let Some(d) = c.depots.remove(k) {
+        if let Some(id) = d.shown {
+            server::remove_entity(id);
+        }
+        let mut all: Vec<Stack> = d.held.into_iter().collect();
+        all.extend(d.outputs);
+        for s in all {
+            let _ = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(64) as u8), state::block_pos(k).center());
+        }
+    }
+    delete_thing(k);
 }
 
 /// A deployer part went away.
@@ -160,7 +165,7 @@ pub fn removed(c: &mut Create, k: &Key) {
             let _ = server::drop_item(&h, at);
         }
         for s in d.overflow {
-            let _ = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), at);
+            let _ = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(64) as u8), at);
         }
         delete_thing(k);
     }
@@ -196,7 +201,7 @@ pub fn use_deployer(c: &mut Create, player: &Player, k: Key, item: Option<ItemSt
         let _ = player.give_stack(&h);
     }
     for s in std::mem::take(&mut d.overflow) {
-        let _ = player.give(&s.id, s.count.min(64) as u8);
+        let _ = player.give_stack(&crate::assembly::stack(&s.id, s.count.min(64) as u8));
     }
     d.held = item;
     server::play_sound("minecraft:entity.item.pickup", player.location, 0.2, 1.0, Some(player.id));
@@ -215,7 +220,7 @@ pub fn use_depot(c: &mut Create, player: &Player, k: Key, item: Option<ItemStack
                 return false;
             }
             for s in all {
-                let _ = player.give(&s.id, s.count.min(64) as u8);
+                let _ = player.give_stack(&crate::assembly::stack(&s.id, s.count.min(64) as u8));
             }
             server::play_sound("minecraft:entity.item.pickup", player.location, 0.2, 1.0, Some(player.id));
         }
@@ -224,7 +229,7 @@ pub fn use_depot(c: &mut Create, player: &Player, k: Key, item: Option<ItemStack
                 return false;
             }
             take_from_player(player, &it);
-            d.held = Some(Stack { id: it.id.clone(), count: it.count as u32 });
+            d.held = Some(Stack { id: crate::assembly::id_of(&it), count: it.count as u32 });
             server::play_sound("minecraft:entity.item_frame.add_item", state::block_pos(&k).center(), 0.5, 1.0, None);
         }
     }
@@ -252,7 +257,7 @@ fn show(c: &mut Create, k: &Key) {
     }
     let Some(d) = c.depots.get_mut(k) else { return };
     let Some(s) = &d.held else { return };
-    if let Ok(id) = server::drop_item(&ItemStack::new(&s.id, 1), top) {
+    if let Ok(id) = server::drop_item(&crate::assembly::stack(&s.id, 1), top) {
         let _ = server::merge_entity_data(id, "{NoGravity:1b,PickupDelay:32767s,Age:-32768s,Invulnerable:1b,Tags:[\"create_depot\"]}");
         server::set_velocity(id, Vec3::new(0.0, 0.0, 0.0));
         d.shown = Some(id);
@@ -297,7 +302,7 @@ fn depot_items(c: &mut Create) {
                     if room == it.count {
                         server::remove_entity(it.id);
                     } else {
-                        let _ = server::set_item_entity(it.id, &ItemStack::new(&it.item, (it.count - room) as u8));
+                        let _ = server::set_item_entity(it.id, &crate::assembly::stack(&it.item, (it.count - room) as u8));
                     }
                     changed = true;
                 }
@@ -314,6 +319,9 @@ fn depot_items(c: &mut Create) {
 
 /// A deploying recipe (or sand paper polishing) for an item, with what the deployer holds.
 fn depot_recipe(item: &str, held: &ItemStack) -> Option<(&'static [Out], bool)> {
+    if let Some(r) = crate::assembly::deploying(item, &held.id) {
+        return Some((r, false));
+    }
     if matches!(held.id.as_str(), "create:sand_paper" | "create:red_sand_paper") {
         if let Some(r) = data::POLISHING.iter().find(|r| r.inputs.contains(&item)) {
             return Some((r.results, false));
@@ -391,7 +399,7 @@ pub fn deployer_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: 
     if !simulate && put > 0 {
         match &mut d.held {
             Some(h) => h.count += put as u8,
-            None => d.held = Some(ItemStack::new(id, put as u8)),
+            None => d.held = Some(crate::assembly::stack(id, put as u8)),
         }
         let dd = d.clone();
         save_deployer(k, &dd);
@@ -812,7 +820,7 @@ fn swap_held(c: &mut Create, k: &Key, item: &str) {
             d.held.as_mut().unwrap().count -= 1;
             d.overflow.push(Stack { id: item.to_string(), count: 1 });
         } else {
-            d.held = Some(ItemStack::new(item, 1));
+            d.held = Some(crate::assembly::stack(item, 1));
         }
     }
 }

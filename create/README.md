@@ -19,9 +19,12 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   other way); the **water wheel** turns at 8 RPM in flowing water; the **creative motor**
   turns at any speed you set (use it to open its settings).
 - **Carrying rotation:** **shafts**, **cogwheels** (side by side they mesh and reverse;
-  a **large cogwheel** diagonal to a small one gears 2:1), **encased shafts** (use andesite
-  casing on a shaft), **gearboxes** (turn corners), **clutches** (redstone stops them) and
-  **gearshifts** (redstone reverses them).
+  a **large cogwheel** diagonal to a small one gears 2:1), **encased shafts and
+  cogwheels** (use andesite or brass casing on a shaft or cogwheel; sneak with a wrench to
+  take the casing off), **gearboxes** (turn corners), **clutches** (redstone stops them),
+  **gearshifts** (redstone reverses them), **encased chain drives** (a row of them turns
+  together, even with their axes crossed) and **adjustable chain gearshifts** (a redstone
+  signal slows the chain down into them, to half speed at full signal).
 - **Stress:** every source adds stress units (SU) and every machine uses them, more the
   faster it turns. Too much use and the whole network stops (overstressed). Two sources
   turning against each other, or anything faster than 256 RPM, break a part.
@@ -47,7 +50,11 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   press over a depot presses the item on it.
 - **Chutes:** stacked, they carry items down from a container or what is dropped on them
   into the container, chute or open air below; an encased fan under or over the column
-  blows the items up instead. Basins, depots and millstones take items from them too.
+  blows the items up instead. Basins, depots and millstones take items from them too. A
+  chute put beside a column, over nothing, slants down into the column's chute below.
+- **Smart chutes:** chutes with a filter (use an item on one; an empty hand clears it). They
+  take and pass on only that item, pull whole stacks from containers, and stop while
+  powered by redstone.
 - **Funnels** (andesite and brass): on a container, chute, basin or depot they put items
   thrown into them inside; use a wrench to make one extract instead, dropping what is
   behind it in front. Use an item on a brass funnel to filter by it (an empty hand clears
@@ -61,12 +68,18 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   end: into another belt, a depot, chute, basin, millstone or a funnel facing it, or off the
   end. A press or a deployer facing down two blocks above a belt holds each item under it
   and works on it; a fan's air over a belt processes what passes. Use an empty hand on a belt
-  to take items off; use a shaft on it to add a pulley there. A funnel standing on a belt
+  to take items off; use a shaft on it to add a pulley there, and andesite or brass casing to
+  encase a segment (a wrench takes the casing off). Between two upright shafts a belt lies on
+  its side: it carries the turn across but no items. A funnel standing on a belt
   takes items as they pass into what it is on (facing across the belt, or against the
   flow, where it stops them); one facing along the flow, or across it set to extract with
   the wrench, puts its inventory's items on the belt. An **andesite tunnel** on a belt hands
   one item of each stack passing under it to every belt, depot, chute, basin or funnel
-  beside it.
+  beside it. A **brass tunnel** takes each stack and shares it over its outputs (on along
+  the belt and to each side), linking with brass tunnels on parallel belts beside it. Use it
+  with an empty hand to choose split, forced split, round robin, forced round robin, prefer
+  nearest, randomize or synchronize; use an item on it to filter the side facing you (sneak
+  with an empty hand to clear that side).
 - **Item vaults:** vault blocks side by side join into one store of 20 stacks per block, a
   square up to 3 wide and up to three times as long along the way they face. Funnels,
   chutes and belts fill and empty them; break one and the rest regroup.
@@ -78,6 +91,63 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   millstones, funnels, blaze burners, crushing wheels, saws facing up, composters and
   respawn anchors, as Create's does. Redstone stops it taking; use it with an empty hand
   to choose round robin, forced round robin or first target.
+- **Fluids:** a turning **mechanical pump** pulls through the pipes behind it and pushes
+  through the pipes in front of it, up to 16 blocks each way, at half its speed in
+  millibuckets a tick. Pipes join to pipes, pumps, **fluid tanks**, basins, spouts and item
+  drains beside them; a pipe that joins only one thing is open at its far end, where it
+  draws source blocks of water or lava from the world or puts them down. Tank blocks join
+  into tanks up to 3 wide and 32 high, 8 buckets a block. A **spout** fills the item on a
+  depot or belt two blocks below it (buckets, glass bottles of honey, honeyed apples, sweet
+  rolls, chocolate glazed berries, builder's tea, blaze cakes and the rest of Create's
+  filling recipes); an **item drain** empties the items dropped on it into its tank (water,
+  lava and milk buckets, honey bottles, builder's tea). Buckets pour into or fill from tanks,
+  spouts and drains by hand. Copper casing comes from copper on a stripped log.
+  A **fluid valve** is a straight pipe with a shaft across it: turning forwards opens it,
+  turning back shuts it, and it stays as it is while the shaft stands still. A **smart
+  fluid pipe** lets through only the fluid of the item last used on it (an empty hand lets
+  anything through). Copper casing on a pipe encases it, open where it was joined; the
+  wrench opens or shuts the face towards you. A **hose pulley** lowers its hose as it turns
+  (raises it turning back) and, through the pipe on its left side, takes source blocks from
+  the fluid under it, highest and furthest first, or puts them down; a body of water of
+  10,000 blocks or more never runs dry.
+- **Steam engines:** a steam engine on a fluid tank makes the tank a boiler, which takes all
+  the water pumped into it. Its level is the least of its size (a level per 4 tank blocks),
+  its water (a level per 10 mB a tick) and its heat (a level per blaze burner kindled under
+  it, two seething; a smouldering burner, campfire, fire, magma or lava is passive heat, an
+  eighth of an engine). Put a shaft two blocks out from the engine, across it: the engine
+  turns it at 16 to 64 RPM with up to 16,384 SU. More engines than levels share the power.
+- **Rotation speed controller:** fed through its shaft, it turns the large cogwheel lying
+  on top of it (across its shaft) at the speed it is set to; use it to set the speed.
+- **Sequenced gearshift:** passes the turn on only while its program runs. A redstone
+  signal starts it once; use it with an empty hand to set up to five steps (turn by an
+  angle, turn for a distance, wait some ticks, wait for a redstone pulse, end), each at
+  forwards, back or double speed.
+- **Turntable:** turned from below, it turns players, mobs and items standing on it.
+- **Redstone link:** use an item on it for the first half of its frequency, or sneak for
+  the second (the same item again clears it); sneak with an empty hand to switch between
+  transmitter and receiver. Receivers give the strongest signal sent on their frequency
+  within 256 blocks.
+- **Analog lever:** use it to raise its strength by one, sneak to lower it; the new
+  strength reaches its neighbours after 15 ticks.
+- **Threshold switch:** watches the inventory or tank behind it and turns on at or above
+  one amount, off at or below another (128 and 64 items at first); use it with an empty
+  hand for its settings (amounts, items or stacks, inverted), or with an item to count
+  only that item.
+- **Smart observer:** gives a short pulse while what is behind it holds, carries (a belt)
+  or is the item it filters (use an item on it; anything when unset).
+- **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,
+  each hold one item. A new crafter points at the crafter it was placed beside (the wrench
+  turns where it points); items pass along the pointing to the last crafter, which crafts
+  the grid they make (any crafting table recipe, or Create's bigger mechanical crafting
+  ones such as the crushing wheel) and puts the result into what it points at. They start
+  once every crafter holds an item or a slot cover, or on a redstone signal. An empty hand
+  takes an item back; using one while they work throws the whole grid out.
+- **Sequenced assembly:** a golden sheet becomes a precision mechanism after five loops
+  of a deployer adding a cogwheel, a large cogwheel and an iron nugget; powdered
+  obsidian becomes a sturdy sheet after a spout fills it with lava and a press presses it
+  twice. The steps run on depots and belts under the machines, in order; the item shows
+  its progress and next step in its tooltip, and the end rolls Create's result pool
+  (a precision mechanism most of the time, sometimes scrap).
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

@@ -111,6 +111,19 @@ def main():
     t = info(op, 2, fy, z)
     expect("0 RPM" in t, f"a torch powering the stone beside it stops it too ({t})")
 
+    # 3b. Encased chain drives in a row turn together; an adjustable chain gearshift at the
+    # end turns at half speed with a full redstone signal.
+    z = 42
+    op.run(f"setblock 0 {fy} {z} create:creative_motor[facing=up]")
+    op.run(f"setblock 0 {fy + 1} {z} create:encased_chain_drive")
+    op.run(f"setblock 1 {fy + 1} {z} create:encased_chain_drive")
+    op.run(f"setblock 2 {fy + 1} {z} create:adjustable_chain_gearshift", 0.6)
+    t = info(op, 2, fy + 1, z)
+    expect("16 RPM" in t, f"the chain carries the motor's turn along ({t})")
+    op.run(f"setblock 2 {fy + 1} {z + 1} redstone_block", 1.0)
+    t = info(op, 2, fy + 1, z)
+    expect("8 RPM" in t, f"a full signal halves the gearshift's speed ({t})")
+
     # 4. Two motors turning one shaft opposite ways: a part breaks.
     z = 11
     op.run(f"setblock 0 {fy} {z} create:creative_motor[facing=east]")
@@ -275,6 +288,18 @@ def main():
             print("  (click did not take:", t, ")")
         return False
 
+    # 14b. Brass casing used on a cogwheel encases it, and it still meshes.
+    z = 42
+    op.run(f"setblock 6 {fy} {z} create:creative_motor[facing=up]")
+    op.run(f"setblock 6 {fy + 1} {z} create:cogwheel")
+    op.run(f"setblock 7 {fy + 1} {z} create:cogwheel", 0.6)
+    near(6, fy + 1, z - 2)
+    give_held("create:brass_casing")
+    use_until(6, fy + 1, z, 2, "Brass Encased Cogwheel")
+    op.run("clear CreateOp", 0.3)
+    t = info(op, 7, fy + 1, z)
+    expect("Brass Encased Cogwheel" in info(op, 6, fy + 1, z) and "16 RPM" in t, f"brass casing encases the cogwheel, which still meshes ({t})")
+
     # 15. A deployer holding cobblestone places it two blocks ahead.
     z = 20
     op.run(f"setblock 47 {fy} {z - 1} create:creative_motor[facing=south]")
@@ -331,6 +356,45 @@ def main():
     op.pump(6.0)
     r = op.run(f"data get block 42 {g} {z} Items", 0.5)
     expect("iron_ingot" in "".join(r) and "count: 20" in "".join(r), f"chutes carry the chest's ingots down into the chest below ({r})")
+
+    # 19b. A smart chute filtered to gold takes only the gold out of a chest of iron and
+    # gold, and while powered it takes nothing.
+    z = 40
+    op.run(f"setblock 42 {g} {z} chest")
+    op.run(f"setblock 42 {fy} {z} create:smart_chute", 0.5)
+    near(43, fy, z)
+    give_held("minecraft:gold_ingot")
+    use_until(42, fy, z, 5, "minecraft:gold_ingot")
+    op.run("clear CreateOp", 0.3)
+    op.run(f'setblock 42 {fy + 1} {z} chest{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:20}},{{Slot:1b,id:"minecraft:gold_ingot",count:7}}]}}', 0.5)
+    for _ in range(8):
+        op.pump(1.0)
+        r = "".join(op.run(f"data get block 42 {g} {z} Items", 0.5))
+        if "gold_ingot" in r and "count: 7" in r:
+            break
+    expect("gold_ingot" in r and "count: 7" in r and "iron_ingot" not in r, f"the smart chute passes only the gold ({r})")
+    op.run(f"setblock 41 {fy} {z} redstone_block", 0.3)
+    op.run(f'setblock 42 {fy + 1} {z} chest{{Items:[{{Slot:1b,id:"minecraft:gold_ingot",count:5}}]}}', 0.5)
+    op.pump(3.0)
+    r = "".join(op.run(f"data get block 42 {fy + 1} {z} Items", 0.5))
+    expect("count: 5" in r, f"a powered smart chute takes nothing ({r})")
+
+    # 19c. A chute put beside a column, over nothing, slants down into it: a chest's coal goes
+    # down a chute, across through the slanted one, and down the column into a chest.
+    z = 40
+    op.run(f"setblock 46 {g} {z} chest")
+    op.run(f"setblock 46 {fy} {z} create:chute")
+    op.run(f"setblock 47 {fy + 1} {z} create:chute", 0.5)
+    t = info(op, 47, fy + 1, z)
+    expect("slants down to the west" in t, f"the chute over nothing slants into the column ({t})")
+    op.run(f"setblock 47 {fy + 2} {z} create:chute")
+    op.run(f'setblock 47 {fy + 3} {z} chest{{Items:[{{Slot:0b,id:"minecraft:coal",count:12}}]}}', 0.5)
+    for _ in range(8):
+        op.pump(1.0)
+        r = "".join(op.run(f"data get block 46 {g} {z} Items", 0.5))
+        if "count: 12" in r:
+            break
+    expect("coal" in r and "count: 12" in r, f"the coal comes down through the slanted chute ({r})")
 
     # 20. A funnel on top of a chest puts items thrown into it into the chest.
     z = 16
@@ -397,6 +461,39 @@ def main():
             break
     expect("create:iron_sheet" in t, f"the belt carries the ingot under the press into a depot ({t} / {info(op, 12, fy, z)})")
 
+    # 23b. A belt between two upright shafts lies on its side and carries the turn across
+    # to a shaft on the far pulley.
+    zs = 46  # (tests 24 on go on using the first belt's z)
+    op.run(f"setblock 10 {fy} {zs} create:creative_motor[facing=up]")
+    op.run(f"setblock 10 {fy + 1} {zs} create:shaft")
+    op.run(f"setblock 14 {fy + 1} {zs} create:shaft")
+    op.run(f"setblock 14 {fy + 2} {zs} create:shaft", 0.6)
+    near(12, fy, zs + 2)
+    give_held("create:belt_connector", 2)
+    t = ""
+    for _ in range(3):
+        op.use_on(10, fy + 1, zs, 1)
+        op.pump(0.6)
+        op.use_on(14, fy + 1, zs, 1)
+        op.pump(0.8)
+        t = info(op, 12, fy + 1, zs)
+        if "Mechanical Belt" in t:
+            break
+        print("  (belt not laid:", t, ")")
+    t2 = info(op, 14, fy + 2, zs)
+    expect("Mechanical Belt" in t and "16 RPM" in t2, f"a sideways belt turns the shaft on its far pulley ({t} / {t2})")
+    op.run("clear CreateOp", 0.3)
+    # Casing on a segment encases it; a wrench takes the casing off again.
+    give_held("create:andesite_casing")
+    cased = use_until(12, fy + 1, zs, 3, "andesite casing")
+    give_held("create:wrench")
+    op.use_on(12, fy + 1, zs, 3)
+    op.pump(0.6)
+    t = info(op, 12, fy + 1, zs)
+    expect(cased and "casing" not in t, f"andesite casing encases a belt segment and a wrench takes it off ({t})")
+    op.run("clear CreateOp", 0.3)
+    near(13, fy, z + 2)
+
     # 24. A deployer with sand paper over the same belt polishes rose quartz going by.
     op.run(f"setblock 9 {fy} {z} air")
     op.run(f"setblock 9 {fy} {z} create:depot")
@@ -437,6 +534,13 @@ def main():
         if "emerald" in t:
             break
     expect("emerald" in t, f"a funnel at the belt's start puts the chest's emeralds on it ({t})")
+    # A wrench makes a funnel facing along a flat belt reach out over it.
+    give_held("create:wrench")
+    op.use_on(16, fy + 1, z, 3)
+    op.pump(0.6)
+    t = info(op, 16, fy + 1, z)
+    expect("reaches over the belt" in t, f"the wrench extends the belt funnel ({t})")
+    op.run("clear CreateOp", 0.3)
 
     # 25c. An andesite tunnel on the belt with a depot beside it splits one item off a stack.
     op.run(f"setblock 9 {fy} {z} air")
@@ -457,6 +561,22 @@ def main():
         if "lapis" in t2:
             break
     expect("lapis_lazuli x1" in t and "lapis_lazuli x2" in t2, f"the tunnel hands one lapis to the depot beside it, the rest ride on ({t} / {t2})")
+
+    # 25d. A brass tunnel with depots on both sides splits a stack three ways (Split mode).
+    op.run(f"setblock 14 {fy + 1} {z} air")
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 12 {fy} {z - 1} create:depot")
+    op.run(f"setblock 12 {fy} {z + 1} create:depot")
+    op.run(f"setblock 12 {fy + 1} {z} create:brass_tunnel", 0.6)
+    op.run(f"summon item 16.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:coal\",count:6}}}}", 0.3)
+    t = ""
+    for _ in range(12):
+        op.pump(1.5)
+        t = " / ".join(info(op, 12, fy, z + dz) for dz in (-1, 1)) + " / " + info(op, 9, fy, z)
+        if t.count("coal x2") == 3:
+            break
+    expect(t.count("coal x2") == 3, f"the brass tunnel splits the coal evenly over both sides and on ({t} / {info(op, 12, fy + 1, z)})")
 
     # 25. Two item vault blocks in a row join into one vault, which a chute fills.
     z = 2
@@ -501,6 +621,327 @@ def main():
         if "iron_ingot" in t:
             break
     expect("iron_ingot" in t, f"the arm carries the ingots from one depot to the other ({t} / {info(op, 20, fy + 1, z)})")
+
+    # 27. Fluids: a bucket of water poured into a tank; a turning pump pushes it along the
+    # pipes into a second tank.
+    zf = 60
+    op.run(f"setblock 30 {fy} {zf} create:fluid_tank")
+    op.run(f"setblock 31 {fy} {zf} create:fluid_pipe")
+    op.run(f"setblock 32 {fy} {zf} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 33 {fy} {zf} create:fluid_pipe")
+    op.run(f"setblock 34 {fy} {zf} create:fluid_tank", 0.5)
+    near(30, fy, zf - 2)
+    give_held("minecraft:water_bucket")
+    expect(use_until(30, fy, zf, 1, "minecraft:water 1000"), f"a water bucket pours into the tank ({info(op, 30, fy, zf)})")
+    op.run(f"setblock 32 {fy + 1} {zf} create:cogwheel[axis=x]")
+    op.run(f"setblock 31 {fy + 1} {zf} create:creative_motor[facing=east]", 0.5)
+    t = ""
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 34, fy, zf)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"the pump moves water from one tank to the other ({t} / {info(op, 32, fy, zf)})")
+
+    # 27a. A tank block set on top joins it into one taller tank holding the water.
+    op.run(f"setblock 30 {fy + 1} {zf} create:fluid_tank", 0.6)
+    t = info(op, 30, fy + 1, zf)
+    expect("/ 16000 mB" in t and "1x2x1" in t and "minecraft:water" in t, f"two tank blocks join into one tank ({t})")
+
+    # 27b. A spout with lava over a depot fills the bucket on it.
+    op.run(f"setblock 38 {fy} {zf} create:depot")
+    op.run(f"setblock 38 {fy + 2} {zf} create:spout", 0.5)
+    near(38, fy + 2, zf - 2)
+    give_held("minecraft:lava_bucket")
+    use_until(38, fy + 2, zf, 2, "minecraft:lava 1000")
+    op.run(f"summon item 38.5 {fy + 1.0} {zf}.5 {{Item:{{id:\"minecraft:bucket\",count:1}}}}", 0.3)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 38, fy, zf)
+        if "lava_bucket" in t:
+            break
+    expect("lava_bucket" in t, f"the spout fills the bucket on the depot with lava ({t} / {info(op, 38, fy + 2, zf)})")
+
+    # 27c. An item drain empties a water bucket dropped on it, and an empty bucket used on it
+    # takes the water back out.
+    op.run(f"setblock 42 {fy} {zf} create:item_drain", 0.5)
+    op.run(f"summon item 42.5 {fy + 1.0} {zf}.5 {{Item:{{id:\"minecraft:water_bucket\",count:1}}}}", 0.3)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 42, fy, zf)
+        if "minecraft:water 1000" in t:
+            break
+    expect("minecraft:water 1000" in t and "minecraft:bucket" in t, f"the drain empties the water bucket ({t})")
+
+    # 27d. A pump whose back pipe ends in a pool draws water from it into a tank.
+    op.run(f"fill 46 {fy - 1} {zf - 1} 48 {fy - 1} {zf + 1} water")
+    op.run(f"setblock 47 {fy} {zf} create:fluid_pipe")
+    op.run(f"setblock 47 {fy + 1} {zf} create:mechanical_pump[facing=up]")
+    op.run(f"setblock 47 {fy + 2} {zf} create:fluid_tank")
+    op.run(f"setblock 48 {fy + 1} {zf} create:cogwheel[axis=y]")
+    op.run(f"setblock 48 {fy} {zf} create:creative_motor[facing=up]", 0.5)
+    t = ""
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 47, fy + 2, zf)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"the pump draws water from the pool through an open pipe end ({t})")
+
+    # 28. A fluid valve between the pump and a tank keeps the water back until its shaft
+    # turns forwards and opens it.
+    zv = 64
+    op.run(f"setblock 50 {fy} {zv} create:fluid_tank")
+    op.run(f"setblock 51 {fy} {zv} create:fluid_pipe")
+    op.run(f"setblock 52 {fy} {zv} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 53 {fy} {zv} create:fluid_valve[facing=up]")
+    op.run(f"setblock 54 {fy} {zv} create:fluid_pipe")
+    op.run(f"setblock 55 {fy} {zv} create:fluid_tank", 0.5)
+    near(50, fy, zv - 2)
+    give_held("minecraft:water_bucket")
+    use_until(50, fy, zv, 1, "minecraft:water 1000")
+    op.run(f"setblock 52 {fy + 1} {zv} create:cogwheel[axis=x]")
+    op.run(f"setblock 51 {fy + 1} {zv} create:creative_motor[facing=east]", 3.0)
+    t = info(op, 55, fy, zv)
+    expect("empty" in t and "shut" in info(op, 53, fy, zv), f"the shut valve keeps the water back ({t} / {info(op, 53, fy, zv)})")
+    op.run(f"setblock 53 {fy - 1} {zv} create:creative_motor[facing=up]", 0.5)
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 55, fy, zv)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"the valve opens as its shaft turns and lets the water through ({t} / {info(op, 53, fy, zv)})")
+
+    # 29. A smart pipe set to lava keeps water back; cleared, it lets it through.
+    zs2 = 68
+    op.run(f"setblock 50 {fy} {zs2} create:fluid_tank")
+    op.run(f"setblock 51 {fy} {zs2} create:fluid_pipe")
+    op.run(f"setblock 52 {fy} {zs2} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 53 {fy} {zs2} create:smart_fluid_pipe[facing=east]")
+    op.run(f"setblock 54 {fy} {zs2} create:fluid_pipe")
+    op.run(f"setblock 55 {fy} {zs2} create:fluid_tank", 0.5)
+    near(53, fy, zs2 - 2)
+    give_held("minecraft:lava_bucket")
+    expect(use_until(53, fy, zs2, 2, "minecraft:lava"), f"a lava bucket sets the smart pipe's filter ({info(op, 53, fy, zs2)})")
+    near(50, fy, zs2 - 2)
+    give_held("minecraft:water_bucket")
+    use_until(50, fy, zs2, 1, "minecraft:water 1000")
+    op.run(f"setblock 52 {fy + 1} {zs2} create:cogwheel[axis=x]")
+    op.run(f"setblock 51 {fy + 1} {zs2} create:creative_motor[facing=east]", 3.0)
+    t = info(op, 55, fy, zs2)
+    expect("empty" in t, f"the smart pipe set to lava keeps the water back ({t})")
+    near(53, fy, zs2 - 2)
+    op.run("clear CreateOp", 0.3)
+    use_until(53, fy, zs2, 2, "any fluid")
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 55, fy, zs2)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"cleared, the smart pipe lets the water through ({t})")
+
+    # 30. Copper casing on a pipe encases it, open where it was joined; the wrench opens
+    # the face towards the player.
+    give_held("create:copper_casing")
+    near(54, fy, zs2 - 2)
+    use_until(54, fy, zs2, 2, "Encased Fluid Pipe")
+    t = info(op, 54, fy, zs2)
+    expect("Encased Fluid Pipe" in t and "open west, east" in t, f"copper casing encases the pipe ({t})")
+    give_held("create:wrench")
+    use_until(54, fy, zs2, 2, "north")
+    t = info(op, 54, fy, zs2)
+    expect("open north, west, east" in t, f"the wrench opens the encased pipe's face ({t})")
+
+    # 31. A hose pulley lowers its hose into a pool, and a pump draws the pool's water up
+    # through it into a tank.
+    zh = 74
+    op.run(f"fill 60 {fy - 3} {zh - 2} 64 {fy - 1} {zh + 2} water")
+    op.run(f"setblock 62 {fy + 1} {zh} create:hose_pulley[facing=south]")
+    op.run(f"setblock 63 {fy + 1} {zh} create:fluid_pipe")
+    op.run(f"setblock 64 {fy + 1} {zh} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 65 {fy + 1} {zh} create:fluid_tank")
+    op.run(f"setblock 64 {fy + 2} {zh} create:cogwheel[axis=x]")
+    op.run(f"setblock 65 {fy + 2} {zh} create:creative_motor[facing=west]")
+    op.run(f"setblock 61 {fy + 1} {zh} create:creative_motor[facing=east]", 0.5)
+    t = ""
+    for _ in range(14):
+        op.pump(1.5)
+        t = info(op, 65, fy + 1, zh)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"the hose pulley draws the pool's water into the tank ({t} / {info(op, 62, fy + 1, zh)})")
+
+    # 32. A steam engine on a four-block tank over a blaze burner, with water pumped in at
+    # 16 mB a tick, makes a passive boiler that turns the shaft two blocks out.
+    zb = 80
+    op.run(f"fill 63 {fy - 1} {zb - 1} 65 {fy - 1} {zb + 1} water")
+    op.run(f"setblock 64 {fy} {zb} create:fluid_pipe")
+    op.run(f"setblock 64 {fy + 1} {zb} create:mechanical_pump[facing=up]")
+    op.run(f"fill 64 {fy + 2} {zb} 69 {fy + 2} {zb} create:fluid_pipe")
+    op.run(f"setblock 70 {fy} {zb} create:blaze_burner")
+    op.run(f"fill 70 {fy + 1} {zb} 70 {fy + 4} {zb} create:fluid_tank")
+    op.run(f"setblock 71 {fy + 2} {zb} create:steam_engine")
+    op.run(f"setblock 73 {fy + 2} {zb} create:shaft[axis=z]")
+    op.run(f"setblock 65 {fy + 1} {zb} create:cogwheel")
+    op.run(f"setblock 66 {fy + 1} {zb + 1} create:large_cogwheel")
+    op.run(f"setblock 66 {fy} {zb + 1} create:creative_motor[facing=up]", 0.5)
+    t = ""
+    for _ in range(10):
+        op.pump(1.5)
+        t = info(op, 73, fy + 2, zb)
+        if "adds" in t:
+            break
+    expect("16 RPM" in t and "adds §f2048 SU" in t, f"the steam engine turns the shaft ({t} / {info(op, 70, fy + 1, zb)} / {info(op, 64, fy + 1, zb)})")
+
+    # 33. A rotation speed controller fed at 8 RPM turns the large cogwheel on top at the
+    # 16 RPM it is set to.
+    zc = 94
+    op.run(f"setblock 80 {fy} {zc} create:creative_motor[facing=east]")
+    op.run(f"setblock 81 {fy} {zc} create:cogwheel[axis=x]")
+    op.run(f"setblock 81 {fy + 1} {zc + 1} create:large_cogwheel[axis=x]")
+    op.run(f"setblock 82 {fy + 1} {zc + 1} create:rotation_speed_controller[facing=east]")
+    op.run(f"setblock 82 {fy + 2} {zc + 1} create:large_cogwheel[axis=z]", 1.0)
+    t = info(op, 82, fy + 2, zc + 1)
+    expect("16 RPM" in t and "8 RPM" in info(op, 82, fy + 1, zc + 1), f"the speed controller sets the cogwheel's speed ({t} / {info(op, 82, fy + 1, zc + 1)})")
+
+    # 34. A sequenced gearshift passes nothing on until a redstone signal runs its program
+    # (turn 90 degrees, then end), then stops again.
+    zq = 98
+    op.run(f"setblock 80 {fy} {zq} create:creative_motor[facing=east]")
+    op.run(f"setblock 81 {fy} {zq} create:cogwheel[axis=x]")
+    op.run(f"setblock 81 {fy + 1} {zq + 1} create:large_cogwheel[axis=x]")
+    op.run(f"setblock 82 {fy + 1} {zq + 1} create:sequenced_gearshift[axis=x]")
+    op.run(f"setblock 83 {fy + 1} {zq + 1} create:shaft[axis=x]", 1.0)
+    before = info(op, 83, fy + 1, zq + 1)
+    op.run(f"setblock 82 {fy + 2} {zq + 1} redstone_block", 0.2)
+    during = info(op, 83, fy + 1, zq + 1)
+    op.pump(3.0)
+    after = info(op, 83, fy + 1, zq + 1) + " / " + info(op, 82, fy + 1, zq + 1)
+    expect("0 RPM" in before and "8 RPM" in during and "0 RPM" in after and "idle" in after,
+           f"the sequenced gearshift turns its output 90 degrees on a signal ({before} / {during} / {after})")
+
+    # 35. A turntable turns a mob standing on it.
+    import re
+    zt = 102
+    op.run(f"setblock 80 {fy} {zt} create:turntable")
+    op.run(f"setblock 80 {fy - 1} {zt} create:creative_motor[facing=up]")
+    op.run(f"summon minecraft:armor_stand 80.5 {fy + 1} {zt}.5 {{Rotation:[0f,0f],NoGravity:1b,Tags:[\"tt\"]}}", 1.5)
+    r = " ".join(op.run("data get entity @e[tag=tt,limit=1] Rotation[0]", 0.5))
+    m = re.search(r"(-?[0-9.]+)f", r)
+    yaw = float(m.group(1)) if m else 0.0
+    expect(abs(yaw) > 5, f"the turntable turns the armor stand on it ({r})")
+
+    # 36. Sequenced assembly: a spout with lava starts powdered obsidian off as an
+    # unprocessed obsidian sheet (step 1 of 3); a press over a depot takes one at its last
+    # step to a sturdy sheet; a deployer with a cogwheel starts a golden sheet off as an
+    # incomplete precision mechanism.
+    zs = 108
+    op.run(f"setblock 80 {fy} {zs} create:depot")
+    op.run(f"setblock 80 {fy + 2} {zs} create:spout", 0.5)
+    near(80, fy + 2, zs - 2)
+    give_held("minecraft:lava_bucket")
+    use_until(80, fy + 2, zs, 2, "minecraft:lava 1000")
+    op.run(f"summon item 80.5 {fy + 1.0} {zs}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:powdered_obsidian\"}}}}}}}}", 0.3)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 80, fy, zs)
+        if "unprocessed_obsidian_sheet" in t:
+            break
+    expect("unprocessed_obsidian_sheet" in t, f"the spout fills powdered obsidian with lava as the first assembly step ({t})")
+    op.run(f"setblock 84 {fy} {zs} create:depot")
+    op.run(f"setblock 83 {fy + 2} {zs} create:creative_motor[facing=east]")
+    op.run(f"setblock 84 {fy + 2} {zs} create:mechanical_press[facing=east]", 0.6)
+    op.run(f"summon item 84.5 {fy + 1.3} {zs}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:unprocessed_obsidian_sheet\",create_step:2}}}}}}}}")
+    op.pump(8.0)
+    t = info(op, 84, fy, zs)
+    expect("create:sturdy_sheet" in t, f"the press finishes the obsidian sheet into a sturdy sheet ({t})")
+    zd = 112
+    op.run(f"setblock 80 {fy} {zd} create:depot")
+    op.run(f"setblock 79 {fy + 2} {zd} create:creative_motor[facing=east]")
+    op.run(f"setblock 80 {fy + 2} {zd} create:deployer[facing=down]", 0.6)
+    near(80, fy, zd - 2)
+    give_held("create:cogwheel", 4)
+    use_until(80, fy + 2, zd, 4, "cogwheel")
+    op.run(f"summon item 80.5 {fy + 1.3} {zd}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:golden_sheet\"}}}}}}}}")
+    op.pump(6.0)
+    t = info(op, 80, fy, zd)
+    expect("incomplete_precision_mechanism" in t, f"the deployer starts a golden sheet off as a precision mechanism ({t} / {info(op, 80, fy + 2, zd)})")
+
+    # 37. Four mechanical crafters in a square, driven by a cogwheel beside them, pass four
+    # oak planks along their chain and craft a crafting table into the depot above the last.
+    zc2 = 116
+    op.run(f"setblock 82 {fy} {zc2 - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 82 {fy} {zc2} create:cogwheel[axis=z]")
+    for (cx, cy) in ((80, fy), (81, fy), (80, fy + 1), (81, fy + 1)):
+        op.run(f"setblock {cx} {cy} {zc2} create:mechanical_crafter[facing=south]", 0.3)
+    op.run(f"setblock 80 {fy + 2} {zc2} create:depot", 0.5)
+    print("  ", info(op, 81, fy + 1, zc2), "/", info(op, 80, fy + 1, zc2))
+    near(80, fy, zc2 + 2)
+    for (cx, cy) in ((80, fy), (81, fy), (80, fy + 1), (81, fy + 1)):
+        give_held("minecraft:oak_planks", 1)
+        op.use_on(cx, cy, zc2, 3)
+        op.pump(0.6)
+    t = ""
+    for _ in range(12):
+        op.pump(2.0)
+        t = info(op, 80, fy + 2, zc2)
+        if "crafting_table" in t:
+            break
+    expect("crafting_table" in t, f"the crafters craft a crafting table into the depot ({t} / {info(op, 80, fy + 1, zc2)} / {info(op, 81, fy, zc2)})")
+
+    # 38. Redstone: two links tuned to a diamond, one turned into a receiver, pass a
+    # redstone block's signal to a lamp; an analog lever raised three times gives
+    # strength 3; a smart observer filtering cobblestone sees it in the chest behind it; a
+    # threshold switch on a chest turns on once the chest holds 128 items or more.
+    zr = 120
+    op.run(f"setblock 80 {fy} {zr} create:redstone_link[facing=north]")
+    op.run(f"setblock 86 {fy} {zr} create:redstone_link[facing=north]")
+    op.run(f"setblock 87 {fy} {zr} minecraft:redstone_lamp", 0.3)
+    near(83, fy, zr - 2)
+    give_held("minecraft:diamond")
+    op.use_on(80, fy, zr, 2)
+    op.pump(0.5)
+    op.use_on(86, fy, zr, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.sneak(True)
+    op.use_on(86, fy, zr, 2)
+    op.pump(0.5)
+    op.sneak(False)
+    op.run(f"setblock 79 {fy} {zr} minecraft:redstone_block", 1.0)
+    t = info(op, 86, fy, zr) + " / " + info(op, 80, fy, zr)
+    lamp = passed(op, f"if block 87 {fy} {zr} minecraft:redstone_lamp[lit=true]")
+    expect(lamp and "gives §f15" in t, f"the receiving link lights the lamp ({lamp}, {t})")
+    op.run(f"setblock 82 {fy} {zr + 3} create:analog_lever[facing=north]")
+    op.run(f"setblock 83 {fy} {zr + 3} minecraft:redstone_lamp", 0.3)
+    near(82, fy, zr + 1)
+    op.run("clear CreateOp", 0.3)
+    for _ in range(3):
+        op.use_on(82, fy, zr + 3, 2)
+        op.pump(0.4)
+    op.pump(1.2)
+    t = info(op, 82, fy, zr + 3)
+    lamp = passed(op, f"if block 83 {fy} {zr + 3} minecraft:redstone_lamp[lit=true]")
+    expect(lamp and "gives §f3" in t, f"the analog lever gives strength 3 ({lamp}, {t})")
+    op.run(f"setblock 80 {fy} {zr + 6} minecraft:chest")
+    op.run(f"item replace block 80 {fy} {zr + 6} container.0 with minecraft:cobblestone 5")
+    op.run(f"setblock 80 {fy} {zr + 5} create:content_observer[facing=north]", 0.3)
+    op.run(f"setblock 84 {fy} {zr + 6} minecraft:chest")
+    for slot in range(3):
+        op.run(f"item replace block 84 {fy} {zr + 6} container.{slot} with minecraft:cobblestone 64")
+    op.run(f"setblock 84 {fy} {zr + 5} create:stockpile_switch[facing=north]", 0.3)
+    near(82, fy, zr + 3)
+    give_held("minecraft:cobblestone")
+    op.use_on(80, fy, zr + 5, 2)
+    op.pump(1.0)
+    t = info(op, 80, fy, zr + 5)
+    expect("cobblestone" in t and "gives §f15" in t, f"the smart observer sees cobblestone in the chest ({t})")
+    op.pump(1.0)
+    t = info(op, 84, fy, zr + 5)
+    expect("192" in t and "gives §f15" in t, f"the threshold switch turns on over a full chest ({t})")
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")

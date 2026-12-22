@@ -43,9 +43,10 @@ pub enum Point {
     Saw,
     Composter,
     Anchor,
+    Crafter,
 }
 
-const POINTS: [(Point, &str); 12] = [
+const POINTS: [(Point, &str); 13] = [
     (Point::Basin, "basin"),
     (Point::Belt, "belt"),
     (Point::Burner, "blaze_burner"),
@@ -55,6 +56,7 @@ const POINTS: [(Point, &str); 12] = [
     (Point::Depot, "depot"),
     (Point::Funnel, "funnel"),
     (Point::Millstone, "millstone"),
+    (Point::Crafter, "mechanical_crafter"),
     (Point::Saw, "saw"),
     (Point::Composter, "composter"),
     (Point::Anchor, "respawn_anchor"),
@@ -69,7 +71,7 @@ impl Point {
     }
     /// `DepositOnlyArmInteractionPoint`: nothing is taken from these.
     pub fn deposit_only(self) -> bool {
-        matches!(self, Point::Burner | Point::Funnel | Point::Crusher | Point::Saw | Point::Anchor)
+        matches!(self, Point::Burner | Point::Funnel | Point::Crusher | Point::Saw | Point::Anchor | Point::Crafter)
     }
     fn display(self) -> &'static str {
         match self {
@@ -85,6 +87,7 @@ impl Point {
             Point::Saw => "Mechanical Saw",
             Point::Composter => "Composter",
             Point::Anchor => "Respawn Anchor",
+            Point::Crafter => "Mechanical Crafter",
         }
     }
 }
@@ -263,6 +266,7 @@ pub fn classify(c: &Create, k: &Key) -> Option<Point> {
         match (e.part.kind, e.part.orient) {
             (Kind::Deployer, _) => return Some(Point::Deployer),
             (Kind::Millstone, _) => return Some(Point::Millstone),
+            (Kind::Crafter, _) => return Some(Point::Crafter),
             // `SawType`: only a saw facing up.
             (Kind::Saw, Orient::Facing(Dir::Up)) => return Some(Point::Saw),
             _ => {}
@@ -292,6 +296,7 @@ pub fn insert(c: &mut Create, k: &Key, point: Point, id: &str, count: u32, simul
     match point {
         Point::Basin | Point::Belt | Point::Chute | Point::Depot | Point::Millstone => inv::insert(c, k, id, count, simulate),
         Point::Deployer => crate::deployer::deployer_insert(c, k, id, count, simulate),
+        Point::Crafter => crate::crafter::insert(c, k, id, count, simulate),
         // `FunnelPoint.insert`: through the funnel into what it is on.
         Point::Funnel => {
             let Some(f) = c.funnels.get(k) else { return count };
@@ -339,7 +344,7 @@ pub fn insert(c: &mut Create, k: &Key, point: Point, id: &str, count: u32, simul
             }
             let put = count.min(max_stack(id));
             if !simulate {
-                if let Ok(e) = server::drop_item(&ItemStack::new(id, put as u8), above.center().offset(0.0, -0.45, 0.0)) {
+                if let Ok(e) = server::drop_item(&crate::assembly::stack(id, put as u8), above.center().offset(0.0, -0.45, 0.0)) {
                     server::set_velocity(e, Vec3::new(0.0, 0.0, 0.0));
                 }
             }
@@ -575,7 +580,7 @@ pub fn removed(c: &mut Create, k: &Key) {
     let Some(a) = c.arms.remove(k) else { return };
     hide(a.shown);
     if let Some(h) = a.held {
-        let _ = server::drop_item(&ItemStack::new(&h.id, h.count.min(STACK) as u8), state::block_pos(k).center());
+        let _ = server::drop_item(&crate::assembly::stack(&h.id, h.count.min(STACK) as u8), state::block_pos(k).center());
     }
 }
 
@@ -799,7 +804,7 @@ fn show(c: &mut Create, k: &Key, a: &mut Arm) {
     };
     let at = hand_at(k, a);
     match a.shown.and_then(server::get_entity) {
-        Some(e) if e.item.as_ref().is_some_and(|s| s.id == h.id && s.count as u32 == h.count.min(STACK)) => {
+        Some(e) if e.item.as_ref().is_some_and(|s| crate::assembly::id_of(s) == h.id && s.count as u32 == h.count.min(STACK)) => {
             if e.location.distance(&at) > 0.01 {
                 server::teleport(e.id, at);
                 server::set_velocity(e.id, Vec3::new(0.0, 0.0, 0.0));
@@ -807,7 +812,7 @@ fn show(c: &mut Create, k: &Key, a: &mut Arm) {
         }
         _ => {
             hide(a.shown.take());
-            if let Ok(id) = server::drop_item(&ItemStack::new(&h.id, h.count.min(STACK) as u8), at) {
+            if let Ok(id) = server::drop_item(&crate::assembly::stack(&h.id, h.count.min(STACK) as u8), at) {
                 let _ = server::merge_entity_data(id, "{NoGravity:1b,PickupDelay:32767s,Age:-32768s,Invulnerable:1b,Tags:[\"create_arm\"]}");
                 server::set_velocity(id, Vec3::new(0.0, 0.0, 0.0));
                 crate::deployer::set_shown(id, true);

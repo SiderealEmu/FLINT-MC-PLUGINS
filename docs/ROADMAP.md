@@ -8,7 +8,8 @@ Flint first (see [API-GAPS.md](API-GAPS.md)).
 ## Phase 1: rotation and the first machines (done)
 
 - The kinetic network, ported from Create's `RotationPropagator` and `KineticNetwork`:
-  shafts, cogwheels and large cogwheels (2:1), encased shafts, gearboxes, clutches and
+  shafts, cogwheels and large cogwheels (2:1), encased shafts and cogwheels (andesite and
+  brass), gearboxes, clutches, gearshifts, encased chain drives and adjustable chain
   gearshifts; fastest source wins; opposite sources, loops that disagree and anything above
   256 RPM break a part; stress capacity and impact with Create's default values; an
   overstressed network stops.
@@ -38,18 +39,25 @@ block apart, and at the end go into another belt, a depot, chute, basin, millsto
 funnel facing it, stop at a solid block, or fly off; players and mobs ride too; presses and
 deployers above hold items and work on them, fans' air processes them; an empty hand takes
 items off, a shaft on a segment adds a pulley; breaking a segment takes the belt apart.
+Sideways belts between upright shafts (rotation only, as in Create) and belt casings
+(andesite or brass per segment, taken off with the wrench; drawn the same until Flint has
+see-through plugin blocks for belt models).
 
 Item vaults (joining into cuboids up to 3 wide and 3x as long, 20 stacks a block) and the
 mechanical arm (points picked with its item, range 5, Create's phases, speed and selection
-modes, every arm target Create has except the jukebox, campfire, mechanical crafter and
-packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism
-item (its sequenced assembly recipe comes with phase 5).
+modes, every arm target Create has except the jukebox, campfire and
+packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism.
 
-Belt funnels (taking passing items, stopping them when facing the flow, pushing items on)
-and andesite tunnels (one item of each stack to each side output).
+Belt funnels (taking passing items, stopping them when facing the flow, pushing items on,
+reaching out over a flat belt with the wrench)
+and andesite tunnels (one item of each stack to each side output). Brass tunnels: Create's
+seven distribution modes, linked tunnels on parallel belts, side filters (set by the side
+facing the player, since Flint does not say which face was clicked). Smart chutes (filter,
+whole stacks, redstone lock) and slanted chutes (a chute beside a column over nothing hands
+items down and across into it; Flint does not say which face was clicked, so the slant is
+picked from the chutes around it).
 
-Still to do: belts between upright shafts (sideways belts), belt casings, brass tunnels,
-dyeing belts, extended belt funnels, diagonal chutes, smart chutes; arms hung from a ceiling and arms that
+Still to do: dyeing belts; arms hung from a ceiling and arms that
 play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
 target picked by clicking.
 
@@ -68,13 +76,28 @@ Done (as cube blocks until Flint has see-through plugin blocks for the spinning 
   recipes.
 - Zinc, brass, crushed ores, experience nuggets, the stone types and their materials.
 
-Still to do: mechanical crafter, sequenced assembly, brass casing and its parts, zinc ore
+Done since: the mechanical crafter (chains of any shape and size, vanilla and Create
+crafting plus Create's mechanical crafting recipes, slot covers, redstone starts, arm, funnel
+and chute input, output into the block it points at or onto a belt), sequenced assembly,
+brass casing and its parts. Still to do: crafters' connected inputs (Create links them with
+the wrench on an edge, which Flint cannot tell apart), zinc ore
 generation (needs world generation in the API), mud mixing (needs block tags in recipes).
 
 ## Phase 4: fluids
 
-Pipes, pumps, tanks, valves, spouts, item drains, hose pulley, honey and chocolate. Needs
-fluids (#10).
+Done: fluid pipes (open ends draw and place water and lava source blocks), the mechanical
+pump (Create's range of 16 and its transfer speed), fluid tanks (joined up to 3x3x32),
+spouts filling items on depots and belts, item drains, copper casing, Create's filling and
+emptying recipes and the foods they make. Fluid arrives through the pipes at once instead
+of flowing along them, and the pump does not split its pressure over branches.
+
+Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (faces
+opened and shut with the wrench), the hose pulley (Create's range of 128 and the endless
+body of 10,000 water blocks).
+
+Still to do: glass pipes (a look only), the portable fluid interface, honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
+water bottles from the spout (needs potion contents on items), tank boilers for the steam
+engine.
 
 ## Phase 5: contraptions
 
@@ -88,6 +111,26 @@ Tracks, stations, signals, schedules. Needs everything above.
 
 ## Also
 
-Steam engines and the flywheel, rotation speed controller, sequenced gearshift, adjustable
-chain gearshift, encased chain drives, the turntable, the decoration blocks (palettes,
+Done: steam engines and fluid tank boilers (Create's size, water and heat levels, passive
+heat, engines sharing a boiler, 16 to 64 RPM and 1024 SU per RPM of efficiency).
+
+Done too: the rotation speed controller (set with a form), the sequenced gearshift (five
+steps of turn by angle, turn for distance, delay, await and end, set with a form; Create's
+timing), the turntable.
+
+Sequenced assembly: Create's recipes (precision mechanism, sturdy sheet; the track waits for
+trains) run through deployers, presses, spouts and saws on depots and belts, keeping the
+step on the item (custom data, with Create's tooltip as lore) and rolling the weighted
+result pool at the end.
+
+Redstone: the redstone link (two-item frequencies, transmitter and receiver, 256 blocks),
+the analog lever (with Create's 15-tick delay), the threshold switch (items or stacks, fluids in
+buckets, filter, inverted) and the smart observer (blocks, belt items, inventories, tanks; a
+6-tick pulse). Plugin blocks give off redstone the same way to every side, so the receiver
+also powers the side it faces. Still to do here: nixie tubes and display links/boards (text
+on blocks), the brass diodes and rose quartz lamp (they need output to one side), the
+redstone contact (contraptions), the linked controller.
+
+Still to do: the steam whistle, the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
+face was clicked; encased cogwheels keep a shaft out of each end), the decoration blocks (palettes,
 windows, copper), Create's advancements, the ponder scenes as books.

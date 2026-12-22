@@ -25,12 +25,25 @@ const FUEL_FULL: f64 = 64_000.0;
 /// Ticks until the world has surely been saved since a ship cast off or docked (Flint saves
 /// it every five minutes).
 const WORLD_SAVED: u64 = 11 * 60 * 20;
+/// How far in front of the middle of its housing an airscrew's blades turn, as on the block's
+/// own model.
+const BLADES_OUT: f64 = 10.5 / 16.0;
 
 struct Shown {
     entity: i32,
     at: Cell,
-    /// A clickable box rather than a block.
-    click: bool,
+    part: Part,
+}
+
+/// What an entity of a ship shows of its cell.
+#[derive(Clone, Copy, PartialEq)]
+enum Part {
+    Block,
+    /// A clickable box over it.
+    Click,
+    /// The blades of an airscrew, in front of its housing (which way that is, as the ship was
+    /// launched).
+    Blades(Direction),
 }
 
 struct Ship {
@@ -50,6 +63,8 @@ struct Ship {
     crew: HashMap<i32, Cell>,
     /// The motion the clients were last sent.
     sent: Option<([f64; 3], f64)>,
+    /// How fast the airscrews were last told to turn.
+    spin: f32,
     landed: bool,
     used: Used,
     /// Where the saved world may still show her, and the tick when it no longer can.
@@ -89,6 +104,7 @@ impl Ship {
             seats: Vec::new(),
             crew: HashMap::new(),
             sent: None,
+            spin: 0.0,
             landed: false,
             used: Used::default(),
             berths: Vec::new(),
@@ -116,15 +132,19 @@ impl Ship {
     }
 
     /// Where the entity for a cell stands: blocks by their middle, seats by their top (so
-    /// riders sit on them), clickable boxes by their underside.
-    fn stand(&self, at: Cell, click: bool) -> Location {
-        let [x, y, z] = flight::place(&self.motion, at);
-        let up = if click {
-            -0.52
-        } else if is_seat(self.state(at)) {
-            0.5
-        } else {
-            0.0
+    /// riders sit on them), clickable boxes by their underside, blades in front.
+    fn stand(&self, at: Cell, part: Part) -> Location {
+        let [mut x, y, mut z] = flight::place(&self.motion, at);
+        let up = match part {
+            Part::Click => -0.52,
+            Part::Block if is_seat(self.state(at)) => 0.5,
+            Part::Block => 0.0,
+            Part::Blades(to) => {
+                let (dx, dy, dz) = to.step();
+                let [ox, oz] = flight::turned([dx as f64 * BLADES_OUT, dz as f64 * BLADES_OUT], self.motion.yaw);
+                (x, z) = (x + ox, z + oz);
+                dy as f64 * BLADES_OUT
+            }
         };
         Location { yaw: self.motion.yaw as f32, ..Location::in_dimension(self.dimension, x, y + up, z) }
     }
@@ -135,14 +155,24 @@ impl Ship {
         let mut seats = Vec::new();
         for &at in &self.skin {
             let state = self.state(at).to_string();
+            if id(&state) == blocks::AIRSCREW {
+                let to = Direction::facing(&state).unwrap_or(Direction::North);
+                for (model, part) in [("skywright:airscrew_body", Part::Block), ("skywright:airscrew_blades", Part::Blades(to))] {
+                    match self.show_model(model, to, self.stand(at, part), glide) {
+                        Ok(entity) => shown.push(Shown { entity, at, part }),
+                        Err(e) => warn!("an airscrew of {} cannot be shown: {e}", self.name),
+                    }
+                }
+                continue;
+            }
             let sink = if is_seat(&state) { "-1.0f" } else { "-0.5f" };
             let data = format!(
                 "{{Tags:[\"{TAG}\"],teleport_duration:{glide},block_state:{},transformation:{{translation:[-0.5f,{sink},-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
                 world::state_snbt(&state)
             );
-            match server::spawn_entity("minecraft:block_display", self.stand(at, false), Some(&data)) {
+            match server::spawn_entity("minecraft:block_display", self.stand(at, Part::Block), Some(&data)) {
                 Ok(entity) => {
-                    shown.push(Shown { entity, at, click: false });
+                    shown.push(Shown { entity, at, part: Part::Block });
                     if is_seat(&state) {
                         seats.push((at, entity));
                     }
@@ -151,14 +181,40 @@ impl Ship {
             }
             if is_seat(&state) || store::holds_charge(&state) {
                 let data = format!("{{Tags:[\"{TAG}\"],width:1.04f,height:1.04f,response:1b}}");
-                if let Ok(entity) = server::spawn_entity("minecraft:interaction", self.stand(at, true), Some(&data)) {
-                    shown.push(Shown { entity, at, click: true });
+                if let Ok(entity) = server::spawn_entity("minecraft:interaction", self.stand(at, Part::Click), Some(&data)) {
+                    shown.push(Shown { entity, at, part: Part::Click });
                 }
             }
         }
         seats.sort_by_key(|(c, _)| (*c != [0; 3], *c));
         (self.shown, self.seats) = (shown, seats);
         self.sent = Some((self.motion.pos, self.motion.yaw));
+        self.spin = 0.0;
+    }
+
+    /// Puts a model there that turns and glides with the ship, facing `to` as she was launched.
+    fn show_model(&self, model: &str, to: Direction, at: Location, glide: u64) -> Result<i32, String> {
+        let entity = server::spawn_model(model, at, ModelPose::facing(to))?;
+        if let Err(e) = server::merge_entity_data(entity, &format!("{{Tags:[\"{TAG}\"],teleport_duration:{glide}}}")) {
+            server::remove_entity(entity);
+            return Err(e);
+        }
+        // A new model always looks south; the ship may be turned.
+        server::teleport(entity, at);
+        Ok(entity)
+    }
+
+    /// Turns the airscrews' blades this fast from now on.
+    fn spin_screws(&mut self, degrees: f32) {
+        if self.spin == degrees {
+            return;
+        }
+        for s in self.shown.iter().filter(|s| matches!(s.part, Part::Blades(_))) {
+            if let Err(e) = server::spin_model(s.entity, ModelAxis::Z, degrees) {
+                warn!("an airscrew of {} does not turn: {e}", self.name);
+            }
+        }
+        self.spin = degrees;
     }
 
     fn hide(&mut self) {
@@ -176,7 +232,7 @@ impl Ship {
             return;
         }
         for s in &self.shown {
-            server::teleport(s.entity, self.stand(s.at, s.click));
+            server::teleport(s.entity, self.stand(s.at, s.part));
         }
         self.sent = Some(now);
     }
@@ -546,6 +602,9 @@ impl Skywright {
         if self.tick % ship.stride() == 0 {
             ship.move_entities();
         }
+        if self.tick % 5 == 0 {
+            ship.spin_screws(flight::screw_spin(used, helm, drives));
+        }
         if self.tick % 10 == 0 {
             Self::signs_of_life(ship, helm);
         }
@@ -702,7 +761,7 @@ impl Skywright {
     fn sweep(&self, near: Location) {
         let ours: HashSet<i32> = self.ships.iter().flat_map(|s| s.shown.iter().map(|e| e.entity)).collect();
         for e in server::entities_near(near, hull::REACH as f64 * 2.0) {
-            let kind = matches!(e.kind.as_str(), "minecraft:block_display" | "minecraft:interaction");
+            let kind = matches!(e.kind.as_str(), "minecraft:block_display" | "minecraft:item_display" | "minecraft:interaction");
             if kind && !ours.contains(&e.id) && server::entity_data(e.id).is_some_and(|d| d.contains(&format!("\"{TAG}\""))) {
                 server::remove_entity(e.id);
             }
@@ -737,7 +796,7 @@ impl Skywright {
         let cell = [x as i32, y as i32, z as i32];
         if let Some((_, seat)) = self.ships[i].seats.iter().find(|(c, e)| *c == cell && server::passengers(*e).is_empty()) {
             // Beside the seat first: she may have flown on.
-            server::teleport(p.id, Location { yaw: p.location.yaw, pitch: p.location.pitch, ..self.ships[i].stand(cell, false) });
+            server::teleport(p.id, Location { yaw: p.location.yaw, pitch: p.location.pitch, ..self.ships[i].stand(cell, Part::Block) });
             let _ = server::mount(p.id, *seat);
         }
         storage::delete(&key);

@@ -27,6 +27,8 @@ pub enum Slope {
     Upward,
     Downward,
     Vertical,
+    /// Between upright shafts, on its side.
+    Sideways,
 }
 
 impl Slope {
@@ -36,6 +38,7 @@ impl Slope {
             Slope::Upward => "u",
             Slope::Downward => "d",
             Slope::Vertical => "v",
+            Slope::Sideways => "s",
         }
     }
     fn parse(s: &str) -> Slope {
@@ -43,6 +46,7 @@ impl Slope {
             "u" => Slope::Upward,
             "d" => Slope::Downward,
             "v" => Slope::Vertical,
+            "s" => Slope::Sideways,
             _ => Slope::Horizontal,
         }
     }
@@ -91,6 +95,8 @@ pub struct Belt {
     pub positive: bool,
     /// Stale item entities from before a restart are cleared once.
     pub cleaned: bool,
+    /// Segments in casing (`BeltBlockEntity.casing`), by index: true for brass.
+    pub casings: Vec<(i32, bool)>,
 }
 
 impl Belt {
@@ -99,7 +105,7 @@ impl Belt {
     }
     /// `canTransportObjects`.
     pub fn carries(&self) -> bool {
-        self.slope != Slope::Vertical
+        !matches!(self.slope, Slope::Vertical | Slope::Sideways)
     }
     fn index_of(&self, p: Pos) -> Option<i32> {
         self.segs.iter().position(|&s| s == p).map(|i| i as i32)
@@ -152,7 +158,8 @@ fn movement_facing(rpm: f32, facing: Dir) -> Dir {
 fn encode(b: &Belt) -> String {
     let segs: Vec<String> = b.segs.iter().map(|p| format!("{},{},{}", p.x, p.y, p.z)).collect();
     let items: Vec<String> = b.items.iter().map(|i| format!("{}*{}@{}", i.id, i.count, i.pos)).collect();
-    format!("{}|{}|{}|{}|{}", b.facing.name(), b.slope.name(), b.positive as u8, segs.join(";"), items.join(";"))
+    let casings: Vec<String> = b.casings.iter().map(|(i, brass)| format!("{i}{}", if *brass { "b" } else { "a" })).collect();
+    format!("{}|{}|{}|{}|{}|{}", b.facing.name(), b.slope.name(), b.positive as u8, segs.join(";"), items.join(";"), casings.join(";"))
 }
 
 pub fn load_belt(data: &str) -> Option<Belt> {
@@ -179,7 +186,16 @@ pub fn load_belt(data: &str) -> Option<Belt> {
             Some(Item::new(pos, id, n.parse().ok()?, pos as i32, None))
         })
         .collect();
-    (segs.len() >= 2).then_some(Belt { segs, facing, slope, items, positive, cleaned: false })
+    let casings = f
+        .next()
+        .unwrap_or("")
+        .split(';')
+        .filter_map(|s| {
+            let brass = s.ends_with('b');
+            Some((s.trim_end_matches(['a', 'b']).parse().ok()?, brass))
+        })
+        .collect();
+    (segs.len() >= 2).then_some(Belt { segs, facing, slope, items, positive, cleaned: false, casings })
 }
 
 pub fn save(c: &Create, k: &Key) {
@@ -242,9 +258,6 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
         _ => Axis::Y,
     };
     let axis = axis_of(&first);
-    if axis == Axis::Y {
-        return Err("belts between upright shafts are not supported yet");
-    }
     if axis.choose(x, y, z) != 0 {
         return Err("the shafts are not side by side");
     }
@@ -254,6 +267,9 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
     }
     if axis != axis_of(&second) {
         return Err("the shafts point different ways");
+    }
+    if axis == Axis::Y && x != 0 && z != 0 {
+        return Err("not in a straight line");
     }
     let (s1, s2) = (c.theory.get(&first).copied().unwrap_or(0.0), c.theory.get(&second).copied().unwrap_or(0.0));
     if s1 != 0.0 && s2 != 0.0 && s1.signum() != s2.signum() {
@@ -321,14 +337,18 @@ fn create(c: &mut Create, start: Key, end: Key) {
     }
     segs.push(b);
 
+    // Between upright shafts the belt lies on its side.
+    let sideways = matches!(c.parts.get(&start).map(|e| e.part.orient), Some(Orient::Axis(Axis::Y)));
+    let slope = if sideways { Slope::Sideways } else { slope };
+    let (plain, pulley_kind) = if sideways { (Kind::SideBelt, Kind::SideBeltPulley) } else { (Kind::Belt, Kind::BeltPulley) };
     let ck = (dim, a);
-    let belt = Belt { segs: segs.clone(), facing, slope, items: Vec::new(), positive: true, cleaned: true };
+    let belt = Belt { segs: segs.clone(), facing, slope, items: Vec::new(), positive: true, cleaned: true, casings: Vec::new() };
     insert(c, ck, belt);
     save(c, &ck);
     for (i, &p) in segs.iter().enumerate() {
         let k = (dim, p);
         let pulley = i == 0 || i == segs.len() - 1 || c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::Shaft);
-        let part = Part::new(if pulley { Kind::BeltPulley } else { Kind::Belt }, Orient::Facing(facing));
+        let part = Part::new(if pulley { pulley_kind } else { plain }, Orient::Facing(facing));
         set_part(c, k, part);
     }
     let mid = state::block_pos(&(dim, segs[segs.len() / 2])).center();
@@ -381,11 +401,12 @@ pub fn removed(c: &mut Create, k: Key, was_pulley: bool) {
         let mut n = it.count;
         while n > 0 {
             let put = n.min(STACK);
-            let _ = server::drop_item(&ItemStack::new(&it.id, put as u8), at);
+            let _ = server::drop_item(&crate::assembly::stack(&it.id, put as u8), at);
             n -= put;
         }
     }
     let shaft_axis = match b.facing.axis() {
+        _ if b.slope == Slope::Sideways => Axis::Y,
         Axis::X => Axis::Z,
         _ => Axis::X,
     };
@@ -399,9 +420,9 @@ pub fn removed(c: &mut Create, k: Key, was_pulley: bool) {
             continue;
         }
         let Some(e) = c.parts.get(&sk) else { continue };
-        if e.part.kind == Kind::BeltPulley {
+        if matches!(e.part.kind, Kind::BeltPulley | Kind::SideBeltPulley) {
             set_part(c, sk, Part::new(Kind::Shaft, Orient::Axis(shaft_axis)));
-        } else if e.part.kind == Kind::Belt {
+        } else if matches!(e.part.kind, Kind::Belt | Kind::SideBelt) {
             c.parts.remove(&sk);
             state::delete(&sk);
             c.dirty.insert(sk);
@@ -425,7 +446,7 @@ fn show(dim: u8, b: &mut Belt) {
         let it = &mut b.items[i];
         let alive = it.shown.and_then(server::get_entity);
         match alive {
-            Some(e) if e.item.as_ref().is_some_and(|s| s.id == it.id && s.count as u32 == it.count.min(STACK)) => {
+            Some(e) if e.item.as_ref().is_some_and(|s| crate::assembly::id_of(s) == it.id && s.count as u32 == it.count.min(STACK)) => {
                 if e.location.distance(&at) > 0.01 {
                     server::teleport(e.id, at);
                     server::set_velocity(e.id, Vec3::new(0.0, 0.0, 0.0));
@@ -433,7 +454,7 @@ fn show(dim: u8, b: &mut Belt) {
             }
             _ => {
                 hide(it.shown.take());
-                if let Ok(id) = server::drop_item(&ItemStack::new(&it.id, it.count.min(STACK) as u8), at) {
+                if let Ok(id) = server::drop_item(&crate::assembly::stack(&it.id, it.count.min(STACK) as u8), at) {
                     let _ = server::merge_entity_data(id, "{NoGravity:1b,PickupDelay:32767s,Age:-32768s,Invulnerable:1b,Tags:[\"create_belt\"]}");
                     server::set_velocity(id, Vec3::new(0.0, 0.0, 0.0));
                     crate::deployer::set_shown(id, true);
@@ -566,8 +587,8 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
                 let mut n = it.count;
                 while n > 0 {
                     let put = n.min(STACK);
-                    if player.give(&it.id, put as u8).is_err() {
-                        let _ = server::drop_item(&ItemStack::new(&it.id, put as u8), player.location);
+                    if player.give_stack(&crate::assembly::stack(&it.id, put as u8)).is_err() {
+                        let _ = server::drop_item(&crate::assembly::stack(&it.id, put as u8), player.location);
                     }
                     n -= put;
                 }
@@ -578,13 +599,26 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
             }
             true
         }
+        // Andesite or brass casing encases the segment (`BeltBlock.useItemOn`).
+        Some(s) if s.id == "create:andesite_casing" || s.id == "create:brass_casing" => {
+            let brass = s.id == "create:brass_casing";
+            let Some(b) = c.belts.get_mut(&ck) else { return false };
+            let Some(index) = b.index_of(k.1) else { return false };
+            b.casings.retain(|(i, _)| *i != index);
+            b.casings.push((index, brass));
+            save(c, &ck);
+            server::play_sound(if brass { "minecraft:block.wood.place" } else { "minecraft:block.stone.place" }, state::block_pos(&k).center(), 0.75, 0.8, None);
+            true
+        }
         // A shaft on a plain segment makes it a pulley.
         Some(s) if s.id == "create:shaft" => {
             let Some(e) = c.parts.get(&k) else { return false };
-            if e.part.kind != Kind::Belt {
-                return false;
-            }
-            let part = Part::new(Kind::BeltPulley, e.part.orient);
+            let pulley = match e.part.kind {
+                Kind::Belt => Kind::BeltPulley,
+                Kind::SideBelt => Kind::SideBeltPulley,
+                _ => return false,
+            };
+            let part = Part::new(pulley, e.part.orient);
             set_part(c, k, part);
             if player.game_mode != GameMode::Creative {
                 server::take_item(player.id, "create:shaft", 1);
@@ -663,6 +697,10 @@ fn holds(c: &Create, dim: u8, seg: Pos, item: &str) -> bool {
         return true;
     }
     let above = (dim, seg.add(0, 2, 0));
+    // A spout with the fluid to fill it (`SpoutBlockEntity.onItemReceived`).
+    if crate::fluids::spout_wants(c, &above, item) {
+        return true;
+    }
     let Some(e) = c.parts.get(&above) else { return false };
     if c.speed_at(&above) == 0.0 {
         return false;
@@ -676,72 +714,125 @@ fn holds(c: &Create, dim: u8, seg: Pos, item: &str) -> bool {
 
 pub const ANDESITE_TUNNEL: &str = "create:andesite_tunnel";
 
-/// Whether something beside a tunnel's segment takes items handed sideways
-/// (`BeltTunnelBlock.hasValidOutput`, `DirectBeltInputBehaviour`); puts one in unless
-/// `simulate`.
+/// What beside a belt takes items handed to it from `d`'s way (`DirectBeltInputBehaviour`,
+/// `canInsertFromSide`): None when nothing there does, else what does not fit.
+pub fn direct_insert(c: &mut Create, out: &Key, d: Dir, id: &str, count: u32, simulate: bool) -> Option<u32> {
+    if let Some(ck) = c.belt_of.get(out).copied() {
+        let b = c.belts.get(&ck)?;
+        let rpm = c.speed_at(&ck);
+        if !b.carries() || rpm == 0.0 || movement_facing(rpm, b.facing) == d.opposite() {
+            return None;
+        }
+        return Some(insert_at(c, out, Some(d), id, count, simulate));
+    }
+    if let Some(f) = c.funnels.get(out) {
+        if crate::funnel::facing_of(out) != d.opposite() || f.extracting {
+            return None;
+        }
+        if !crate::funnel::passes(f, id) || world::powered(out) {
+            return Some(count);
+        }
+        let behind: Key = (out.0, out.1.offset(d));
+        return Some(inv::insert(c, &behind, id, count, simulate));
+    }
+    if c.depots.contains_key(out) || c.chutes.contains_key(out) || c.basins.contains_key(out) {
+        return Some(inv::insert(c, out, id, count, simulate));
+    }
+    None
+}
+
 fn side_output(c: &mut Create, out: &Key, d: Dir, id: &str, simulate: bool) -> bool {
     if let Some(b) = c.belt_of.get(out).and_then(|ck| c.belts.get(ck)) {
         if b.facing.axis() != d.axis() {
             return false;
         }
-        return insert_at(c, out, Some(d), id, 1, simulate) == 0;
     }
-    if let Some(f) = c.funnels.get(out) {
-        if crate::funnel::facing_of(out) != d.opposite() || f.extracting || !crate::funnel::passes(f, id) || world::powered(out) {
-            return false;
-        }
-        let behind: Key = (out.0, out.1.offset(d));
-        return inv::insert(c, &behind, id, 1, simulate) == 0;
-    }
-    if c.depots.contains_key(out) || c.chutes.contains_key(out) || c.basins.contains_key(out) {
-        return inv::insert(c, out, id, 1, simulate) == 0;
-    }
-    false
+    direct_insert(c, out, d, id, 1, simulate) == Some(0)
 }
 
 /// `flapTunnelsAndCheckIfStuck` for andesite tunnels: a stack coming under a tunnel that
 /// has outputs on its sides leaves one item for each side. True when an output on a side
 /// is full and the stack must wait.
-fn tunnel_split(c: &mut Create, ck: Key, i: usize, pos: f32, next: f32, positive: bool, mf: Dir) -> bool {
+enum TunnelHit {
+    Pass,
+    /// It waits at the end of its segment.
+    Stuck,
+    /// A brass tunnel took it to hand out.
+    Taken,
+}
+
+fn tunnel_enter(c: &mut Create, ck: Key, i: usize, pos: f32, next: f32, positive: bool, mf: Dir) -> TunnelHit {
     let cur = pos as i32;
     let mut up = next as i32;
     if !positive && next == 0.0 {
         up = -1;
     }
     if cur == up || up < 0 || up >= c.belts[&ck].len() {
-        return false;
+        return TunnelHit::Pass;
     }
     let dim = ck.0;
     let seg = c.belts[&ck].segs[up as usize];
     let tk = (dim, seg.add(0, 1, 0));
-    if world::id(&server::get_block(state::block_pos(&tk))) != ANDESITE_TUNNEL {
-        return false;
-    }
     let id = c.belts[&ck].items[i].id.clone();
+    if c.tunnels.contains_key(&tk) {
+        let count = c.belts[&ck].items[i].count;
+        return match crate::tunnel::accept(c, &tk, mf.opposite(), &id, count) {
+            Some(true) => TunnelHit::Taken,
+            Some(false) => TunnelHit::Stuck,
+            None => TunnelHit::Pass,
+        };
+    }
+    if world::id(&server::get_block(state::block_pos(&tk))) != ANDESITE_TUNNEL {
+        return TunnelHit::Pass;
+    }
     for d in [mf.cw(), mf.ccw()] {
         if c.belts[&ck].items[i].count <= 1 {
             break;
         }
         // Another tunnel beside it closes that side.
-        if world::id(&server::get_block(state::block_pos(&(dim, tk.1.offset(d))))) == ANDESITE_TUNNEL {
+        if is_tunnel(c, &(dim, tk.1.offset(d))) {
             continue;
         }
         let out = (dim, seg.offset(d));
         if !side_output(c, &out, d, &id, true) {
             // A side that takes items but is full holds the stack back.
             if has_side_output(c, &out, d) {
-                return true;
+                return TunnelHit::Stuck;
             }
             continue;
         }
         side_output(c, &out, d, &id, false);
         c.belts.get_mut(&ck).unwrap().items[i].count -= 1;
     }
-    false
+    TunnelHit::Pass
+}
+
+/// Whether a tunnel of either kind stands there.
+pub fn is_tunnel(c: &Create, k: &Key) -> bool {
+    c.tunnels.contains_key(k) || world::id(&server::get_block(state::block_pos(k))) == ANDESITE_TUNNEL
+}
+
+/// For a block standing on a flat belt: the segment under it, the way the belt carries
+/// items, and its speed.
+pub fn under(c: &Create, k: &Key) -> Option<(Key, Dir, f32)> {
+    let seg = (k.0, k.1.add(0, -1, 0));
+    let ck = c.belt_of.get(&seg)?;
+    let b = c.belts.get(ck)?;
+    if b.slope != Slope::Horizontal {
+        return None;
+    }
+    let rpm = c.speed_at(ck);
+    Some((seg, movement_facing(rpm, b.facing), rpm))
+}
+
+/// The axis of the belt under a block.
+pub fn axis_under(c: &Create, k: &Key) -> Option<Axis> {
+    let seg = (k.0, k.1.add(0, -1, 0));
+    c.belt_of.get(&seg).and_then(|ck| c.belts.get(ck)).map(|b| b.facing.axis())
 }
 
 /// Whether there is an output on that side at all, full or not.
-fn has_side_output(c: &Create, out: &Key, d: Dir) -> bool {
+pub fn has_side_output(c: &Create, out: &Key, d: Dir) -> bool {
     if let Some(b) = c.belt_of.get(out).and_then(|ck| c.belts.get(ck)) {
         return b.facing.axis() == d.axis();
     }
@@ -777,7 +868,10 @@ fn check_funnels(c: &mut Create, ck: Key, i: usize, pos: f32, next: f32, positiv
             continue;
         }
         let blocking = ff == mf.opposite();
-        let entry = here as f32 + 0.5;
+        let mut entry = here as f32 + 0.5;
+        if f.extended {
+            entry += if positive { -0.499 } else { 0.499 };
+        }
         let crossed = if positive { next > entry } else { next < entry };
         if !crossed {
             return FunnelHit::Pass;
@@ -914,12 +1008,24 @@ fn move_items(c: &mut Create, ck: Key, rpm: f32) -> bool {
         let next = pos + limited;
 
         // Tunnels split stacks as they come in (`BeltTunnelInteractionHandler`).
-        if horizontal && !no_movement && tunnel_split(c, ck, i, pos, next, positive, mf) {
-            let b = c.belts.get_mut(&ck).unwrap();
-            b.items[i].pos = pos.floor() + if positive { 0.99 } else { 0.01 };
-            changed = true;
-            i += 1;
-            continue;
+        if horizontal && !no_movement {
+            match tunnel_enter(c, ck, i, pos, next, positive, mf) {
+                TunnelHit::Pass => {}
+                TunnelHit::Stuck => {
+                    let b = c.belts.get_mut(&ck).unwrap();
+                    b.items[i].pos = pos.floor() + if positive { 0.99 } else { 0.01 };
+                    changed = true;
+                    i += 1;
+                    continue;
+                }
+                TunnelHit::Taken => {
+                    let b = c.belts.get_mut(&ck).unwrap();
+                    let it = b.items.remove(i);
+                    hide(it.shown);
+                    changed = true;
+                    continue;
+                }
+            }
         }
 
         // Funnels on the belt take it as it passes (`BeltFunnelInteractionHandler`).
@@ -1013,7 +1119,7 @@ fn eject(dim: u8, b: &Belt, it: &Item, rpm: f32, mf: Dir) {
     let mut n = it.count;
     while n > 0 {
         let put = n.min(STACK);
-        if let Ok(id) = server::drop_item(&ItemStack::new(&it.id, put as u8), out) {
+        if let Ok(id) = server::drop_item(&crate::assembly::stack(&it.id, put as u8), out) {
             server::set_velocity(id, Vec3::new(nx as f64 * speed, ny as f64 * speed + 1.0 / 8.0, nz as f64 * speed));
         }
         n -= put;
@@ -1099,6 +1205,15 @@ pub fn held_item(c: &Create, k: &Key) -> Option<String> {
     let b = c.belts.get(ck)?;
     let index = b.index_of(k.1)? as f32;
     b.items.iter().find(|s| s.locked && s.pos > index && s.pos <= index + 1.0).map(|s| s.id.clone())
+}
+
+/// The items on a belt segment within `within` of its middle (`handleCenteredProcessingOnAllItems`);
+/// None when the block is no belt.
+pub fn items_near_middle(c: &Create, k: &Key, within: f32) -> Option<Vec<String>> {
+    let ck = c.belt_of.get(k)?;
+    let b = c.belts.get(ck)?;
+    let mid = b.index_of(k.1)? as f32 + 0.5;
+    Some(b.items.iter().filter(|s| (s.pos - mid).abs() <= within).map(|s| s.id.clone()).collect())
 }
 
 /// A machine turns one of the held items into `made` (`TransportedResult`): the rest stay
@@ -1194,10 +1309,28 @@ pub fn fan_over(c: &mut Create, k: &Key, kind: FanKind) {
 }
 
 /// `/create info` on a segment.
+/// `BeltBlock.onWrenched`: a wrench takes a segment's casing off. False if it had none.
+pub fn uncase(c: &mut Create, k: Key) -> bool {
+    let Some(ck) = c.belt_of.get(&k).copied() else { return false };
+    let Some(b) = c.belts.get_mut(&ck) else { return false };
+    let Some(index) = b.index_of(k.1) else { return false };
+    let before = b.casings.len();
+    b.casings.retain(|(i, _)| *i != index);
+    if b.casings.len() == before {
+        return false;
+    }
+    save(c, &ck);
+    server::play_sound("minecraft:block.wood.hit", state::block_pos(&k).center(), 0.7, 1.2, None);
+    true
+}
+
 pub fn describe(c: &Create, k: &Key) -> String {
     let Some(ck) = c.belt_of.get(k) else { return String::new() };
     let Some(b) = c.belts.get(ck) else { return String::new() };
     let mut s = format!(" §7| {} long", b.len());
+    if let Some((_, brass)) = b.index_of(k.1).and_then(|i| b.casings.iter().find(|(j, _)| *j == i)) {
+        s += if *brass { " §7| §fbrass casing" } else { " §7| §fandesite casing" };
+    }
     if let Some((id, n)) = stack_at(c, k) {
         s += &format!(" §7| holds §f{id} x{n}");
     }
@@ -1211,7 +1344,7 @@ mod tests {
     fn belt(len: i32, facing: Dir, slope: Slope) -> Belt {
         let (nx, _, nz) = facing.normal();
         let segs = (0..len).map(|i| Pos::new(i * nx, i * slope.verticality(), i * nz)).collect();
-        Belt { segs, facing, slope, items: Vec::new(), positive: true, cleaned: true }
+        Belt { segs, facing, slope, items: Vec::new(), positive: true, cleaned: true, casings: Vec::new() }
     }
 
     #[test]
@@ -1242,10 +1375,15 @@ mod tests {
     fn saved_and_loaded() {
         let mut b = belt(3, Dir::West, Slope::Downward);
         add(&mut b, Item::new(1.25, "minecraft:iron_ingot", 5, 1, None));
+        b.casings = vec![(0, true), (2, false)];
         let back = load_belt(&encode(&b)).unwrap();
+        assert_eq!(back.casings, b.casings);
         assert_eq!(back.segs, b.segs);
         assert_eq!(back.facing, Dir::West);
         assert_eq!(back.slope, Slope::Downward);
         assert_eq!((back.items[0].id.as_str(), back.items[0].count, back.items[0].pos), ("minecraft:iron_ingot", 5, 1.25));
+        // Belts saved before casings still load.
+        let old = "west|d|1|0,0,0;-1,-1,0|";
+        assert!(load_belt(old).is_some_and(|b| b.casings.is_empty()));
     }
 }

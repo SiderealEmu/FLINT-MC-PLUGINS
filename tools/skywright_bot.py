@@ -154,8 +154,28 @@ def main():
     expect(items == 0, f"nothing dropped ({items} items {what})")
     shells = count("@e[type=block_display,tag=skywright]")
     expect(shells > 100, f"she is shown as {shells} block displays")
+    models = "@e[type=item_display,tag=skywright]"
+    expect(count(models) == 4, f"each airscrew is a housing and its blades ({count(models)} models)")
     rides = " ".join(op.run(f"data get entity {NAME} RootVehicle.Entity.id", 0.3))
     print("     vehicle:", rides[:160])
+
+    def screws():
+        """The models of the airscrews: how each is turned and where it is."""
+        out = []
+        for k in range(4):
+            at = f"execute as {models[:-1]},sort=nearest,limit={k + 1}] run data get entity @s "
+            turn = re.findall(r"\[([^\]]*)\]", " ".join(op.run(at + "transformation.left_rotation", 0.2)))
+            pos = re.findall(r"\[([^\]]*)\]", " ".join(op.run(at + "Pos", 0.2)))
+            out = list(zip(turn, [[float(v.strip(" d")) for v in p.split(",")] for p in pos]))
+        return out
+
+    # The engine has fuel, so the blades idle; the housings stand still. They were placed
+    # facing south, with the blades in front.
+    a, b = screws(), screws()
+    body = [p[2] for (t, p), (u, _) in zip(a, b) if t == u]
+    turning = [p[2] for (t, p), (u, _) in zip(a, b) if t != u]
+    expect(len(body) == 2 and len(turning) == 2, f"the blades of both airscrews turn ({a} -> {b})")
+    expect(body and turning and all(abs(t - body[0] - 10.5 / 16) < 0.01 for t in turning), f"in front of their housings ({body}, {turning})")
 
     # 3. Climbing, holding height, driving, turning.
     start = at
@@ -201,6 +221,7 @@ def main():
     expect(hp == 20.0, f"flying and docking did her pilot no harm ({hp})")
     left = count("@e[tag=skywright]")
     expect(left == 0, f"no display is left behind ({left})")
+    expect(count(models) == 0, "nor any airscrew's models")
     hx, hy, hz = low[1], None, low[3]
     spot = None
     for yy in range(fy - 1, fy + 4):

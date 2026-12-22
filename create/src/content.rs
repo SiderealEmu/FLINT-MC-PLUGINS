@@ -38,14 +38,24 @@ struct FacingTex {
 
 fn axis_tex(kind: Kind) -> AxisTex {
     match kind {
-        Kind::Shaft => AxisTex { end: tex!("shaft_end"), side_h: tex!("shaft_side_h"), side_v: tex!("shaft_side_v") },
+        Kind::Shaft | Kind::PoweredShaft => AxisTex { end: tex!("shaft_end"), side_h: tex!("shaft_side_h"), side_v: tex!("shaft_side_v") },
         Kind::Cogwheel => AxisTex { end: tex!("cogwheel_face"), side_h: tex!("cogwheel_side_h"), side_v: tex!("cogwheel_side_v") },
         Kind::LargeCogwheel => {
             AxisTex { end: tex!("large_cogwheel_face"), side_h: tex!("large_cogwheel_side_h"), side_v: tex!("large_cogwheel_side_v") }
         }
         Kind::EncasedShaft => AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("encased_shaft_side"), side_v: tex!("encased_shaft_side") },
         Kind::Gearbox => AxisTex { end: tex!("gearbox_top"), side_h: tex!("gearbox_side"), side_v: tex!("gearbox_side") },
+        Kind::BrassEncasedShaft => AxisTex { end: tex!("brass_encased_shaft_end"), side_h: tex!("brass_casing"), side_v: tex!("brass_casing") },
+        Kind::AndesiteEncasedCogwheel | Kind::AndesiteEncasedLargeCogwheel => {
+            AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("andesite_encased_cog_side"), side_v: tex!("andesite_encased_cog_side") }
+        }
+        Kind::BrassEncasedCogwheel | Kind::BrassEncasedLargeCogwheel => {
+            AxisTex { end: tex!("brass_encased_shaft_end"), side_h: tex!("brass_encased_cog_side"), side_v: tex!("brass_encased_cog_side") }
+        }
+        Kind::ChainDrive => AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("chain_drive_side"), side_v: tex!("chain_drive_side") },
+        Kind::ChainGearshift => AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("chain_gearshift_side"), side_v: tex!("chain_gearshift_side") },
         Kind::Clutch => AxisTex { end: tex!("clutch_end"), side_h: tex!("clutch_side"), side_v: tex!("clutch_side") },
+        Kind::SequencedGearshift => AxisTex { end: tex!("shaft_end"), side_h: tex!("sequencer_side"), side_v: tex!("sequencer_side") },
         Kind::Gearshift => AxisTex { end: tex!("gearshift_end"), side_h: tex!("gearshift_side"), side_v: tex!("gearshift_side") },
         Kind::WaterWheel => AxisTex { end: tex!("water_wheel_face"), side_h: tex!("water_wheel_side"), side_v: tex!("water_wheel_side") },
         Kind::Speedometer => AxisTex { end: tex!("machine_back"), side_h: tex!("speedometer_face"), side_v: tex!("speedometer_face") },
@@ -67,6 +77,10 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::CreativeMotor => FacingTex { front: tex!("motor_front"), back: tex!("motor_side"), side: tex!("motor_side") },
         Kind::Deployer => FacingTex { front: tex!("deployer_front"), back: tex!("deployer_back"), side: tex!("deployer_side") },
         Kind::Ejector => FacingTex { front: tex!("ejector_front"), back: tex!("andesite_casing"), side: tex!("deployer_side") },
+        Kind::Pump => FacingTex { front: tex!("pump_front"), back: tex!("fluid_pipe_end"), side: tex!("pump_side") },
+        Kind::Valve => FacingTex { front: tex!("valve_front"), back: tex!("valve_front"), side: tex!("valve_side") },
+        Kind::HosePulley => FacingTex { front: tex!("hose_pulley_front"), back: tex!("hose_pulley_side"), side: tex!("hose_pulley_side") },
+        Kind::Crafter => FacingTex { front: tex!("crafter_front"), back: tex!("crafter_back"), side: tex!("crafter_side") },
         _ => unreachable!("not a facing part"),
     }
 }
@@ -79,8 +93,13 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::Ejector, _) => Faces { side: tex!("deployer_side"), top: tex!("ejector_top"), bottom: tex!("andesite_casing"), front: Some(tex!("ejector_front")) },
         (Kind::Belt, _) => Faces { side: tex!("belt_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
         (Kind::BeltPulley, _) => Faces { side: tex!("belt_pulley_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
+        // On its side: the belt's face looks sideways, its edges up and down.
+        (Kind::SideBelt, _) => Faces { side: tex!("belt_top"), top: tex!("belt_side"), bottom: tex!("belt_side"), front: Some(tex!("belt_side")) },
+        (Kind::SideBeltPulley, _) => Faces { side: tex!("belt_top"), top: tex!("shaft_end"), bottom: tex!("shaft_end"), front: Some(tex!("belt_side")) },
         (Kind::Mixer, _) => Faces { side: tex!("mixer_side"), top: tex!("mixer_top"), bottom: tex!("mixer_bottom"), front: None },
         (Kind::Arm, _) => Faces { side: tex!("arm_side"), top: tex!("arm_top"), bottom: tex!("brass_casing"), front: None },
+        (Kind::Turntable, _) => Faces { side: tex!("turntable_side"), top: tex!("turntable_top"), bottom: tex!("shaft_end"), front: None },
+        (Kind::SpeedController, _) => Faces { side: tex!("speed_controller_side"), top: tex!("speed_controller_top"), bottom: tex!("brass_casing"), front: None },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
             Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
@@ -110,8 +129,20 @@ fn material(kind: Kind) -> BlockMaterial {
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector => WOODEN,
-        Kind::Belt | Kind::BeltPulley => BlockMaterial::Wool,
+        Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
+        Kind::BrassEncasedShaft
+        | Kind::AndesiteEncasedCogwheel
+        | Kind::BrassEncasedCogwheel
+        | Kind::AndesiteEncasedLargeCogwheel
+        | Kind::BrassEncasedLargeCogwheel
+        | Kind::ChainDrive
+        | Kind::ChainGearshift => WOODEN,
+        Kind::Pump | Kind::Valve => BlockMaterial::Metal,
+        Kind::HosePulley => WOODEN,
+        Kind::PoweredShaft => BlockMaterial::Metal,
+        Kind::SpeedController | Kind::SequencedGearshift | Kind::Turntable => WOODEN,
+        Kind::Crafter => BlockMaterial::Metal,
     }
 }
 
@@ -135,6 +166,10 @@ pub const MATERIALS: &[(&str, &str)] = &[
     ("brass_hand", "Brass Hand"),
     ("electron_tube", "Electron Tube"),
     ("precision_mechanism", "Precision Mechanism"),
+    ("incomplete_precision_mechanism", "Incomplete Precision Mechanism"),
+    ("unprocessed_obsidian_sheet", "Unprocessed Obsidian Sheet"),
+    ("sturdy_sheet", "Sturdy Sheet"),
+    ("crafter_slot_cover", "Crafter Slot Cover"),
     ("rose_quartz", "Rose Quartz"),
     ("polished_rose_quartz", "Polished Rose Quartz"),
 ];
@@ -176,6 +211,10 @@ fn texture(name: &str) -> &'static [u8] {
         "brass_hand" => tex!("brass_hand"),
         "electron_tube" => tex!("electron_tube"),
         "precision_mechanism" => tex!("precision_mechanism"),
+        "incomplete_precision_mechanism" => tex!("incomplete_precision_mechanism"),
+        "unprocessed_obsidian_sheet" => tex!("unprocessed_obsidian_sheet"),
+        "sturdy_sheet" => tex!("sturdy_sheet"),
+        "crafter_slot_cover" => tex!("crafter_slot_cover"),
         "rose_quartz" => tex!("rose_quartz"),
         "polished_rose_quartz" => tex!("polished_rose_quartz"),
         "zinc_ore" => tex!("zinc_ore"),
@@ -257,7 +296,9 @@ pub fn content() -> Content {
                 .turns(BlockTurn::Horizontal),
         )
         .block(CustomBlock::new("andesite_tunnel", "Andesite Tunnel", tex!("andesite_tunnel_side")).top(tex!("andesite_tunnel_top")).bottom(tex!("andesite_tunnel_top")).material(WOODEN).hardness(1.0))
+        .block(CustomBlock::new("brass_tunnel", "Brass Tunnel", tex!("brass_tunnel_side")).top(tex!("brass_tunnel_top")).bottom(tex!("brass_tunnel_top")).material(BlockMaterial::Metal).hardness(1.0))
         .block(CustomBlock::new("chute", "Chute", tex!("chute_side")).top(tex!("chute_top")).bottom(tex!("chute_top")).material(BlockMaterial::Metal).hardness(2.5))
+        .block(CustomBlock::new("smart_chute", "Smart Chute", tex!("smart_chute_side")).top(tex!("chute_top")).bottom(tex!("chute_top")).material(BlockMaterial::Metal).hardness(2.5))
         .block(CustomBlock::new("depot", "Depot", tex!("depot_side")).top(tex!("depot_top")).bottom(tex!("andesite_casing")).material(BlockMaterial::Stone).hardness(1.5))
         .block(CustomBlock::new("basin", "Basin", tex!("basin_side")).top(tex!("basin_top")).bottom(tex!("basin_side")).material(BlockMaterial::Stone).hardness(1.5))
         .block(
@@ -280,15 +321,66 @@ pub fn content() -> Content {
     }
 
     // Kinetic blocks: one per part, turning the way Create's does.
+    // Fluids: copper casing, pipes, tanks, the spout and the item drain.
+    c = c
+        .block(CustomBlock::new("copper_casing", "Copper Casing", tex!("copper_casing")).material(WOODEN))
+        .block(CustomBlock::new("steam_engine", "Steam Engine", tex!("steam_engine_side")).front(tex!("steam_engine_front")).material(BlockMaterial::Metal).hardness(2.0).turns(BlockTurn::Facing))
+        .block(CustomBlock::new("encased_fluid_pipe", "Encased Fluid Pipe", tex!("encased_pipe")).material(WOODEN).hardness(1.5).drops("create:fluid_pipe", 1, 1))
+        .block(
+            CustomBlock::new("smart_fluid_pipe", "Smart Fluid Pipe", tex!("smart_pipe_side"))
+                .front(tex!("smart_pipe_end"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.0)
+                .turns(BlockTurn::Facing),
+        )
+        .block(CustomBlock::new("fluid_pipe", "Fluid Pipe", tex!("fluid_pipe_side")).top(tex!("fluid_pipe_end")).bottom(tex!("fluid_pipe_end")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(
+            CustomBlock::new("fluid_tank", "Fluid Tank", tex!("fluid_tank_side"))
+                .top(tex!("fluid_tank_top"))
+                .bottom(tex!("fluid_tank_top"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.5),
+        )
+        .block(CustomBlock::new("spout", "Spout", tex!("spout_side")).top(tex!("spout_top")).bottom(tex!("spout_bottom")).material(BlockMaterial::Metal).hardness(1.5))
+        .block(CustomBlock::new("item_drain", "Item Drain", tex!("item_drain_side")).top(tex!("item_drain_top")).bottom(tex!("copper_casing")).material(BlockMaterial::Metal).hardness(1.5));
+
+    // Redstone: links, the analog lever, the threshold switch and the smart observer, each
+    // facing away from the block it is on.
+    for (id, name, front, side, material) in [
+        ("redstone_link", "Redstone Link", tex!("redstone_link_front"), tex!("redstone_link_side"), BlockMaterial::Metal),
+        ("analog_lever", "Analog Lever", tex!("analog_lever_front"), tex!("andesite_casing"), WOODEN),
+        ("stockpile_switch", "Threshold Switch", tex!("threshold_switch_front"), tex!("brass_casing"), BlockMaterial::Metal),
+        ("content_observer", "Smart Observer", tex!("smart_observer_front"), tex!("brass_casing"), BlockMaterial::Metal),
+    ] {
+        c = c.block(CustomBlock::new(id, name, side).front(front).material(material).hardness(1.0).turns(BlockTurn::Facing).emits_redstone());
+    }
+    // Foods the spout makes (`AllFoods`): nutrition, and saturation as nutrition x modifier x 2.
+    c = c
+        .item(CustomItem::new("honeyed_apple", "Honeyed Apple", tex!("honeyed_apple")).food(FoodSpec::new(8, 12.8)))
+        .item(CustomItem::new("sweet_roll", "Sweet Roll", tex!("sweet_roll")).food(FoodSpec::new(6, 9.6)))
+        .item(CustomItem::new("chocolate_glazed_berries", "Chocolate Glazed Berries", tex!("chocolate_glazed_berries")).food(FoodSpec::new(7, 11.2)))
+        .item(CustomItem::new("bar_of_chocolate", "Bar of Chocolate", tex!("bar_of_chocolate")).food(FoodSpec::new(6, 3.6)))
+        .item(
+            CustomItem::new("builders_tea", "Builder's Tea", tex!("builders_tea"))
+                .max_stack(16)
+                .food(FoodSpec::new(1, 1.2).drink().always_edible().effect(Effect::new("minecraft:haste", 180, 0), 1.0)),
+        );
     for d in DEFS {
         let f = faces(d.kind, d.style);
         let mut b = CustomBlock::new(d.name, d.display, f.side).top(f.top).bottom(f.bottom).material(material(d.kind)).turns(blocks::turn(d.style));
         if let Some(front) = f.front {
             b = b.front(front);
         }
-        if matches!(d.kind, Kind::Belt | Kind::BeltPulley) {
+        if matches!(d.kind, Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley) {
             // A belt comes from (and gives back) the belt item, laid between two shafts.
             b = b.hardness(0.8).drops(crate::belt::CONNECTOR, 1, 1);
+        }
+        // Encased shafts and cogwheels give back what was encased (`encasedBase`'s loot).
+        if d.kind == Kind::PoweredShaft {
+            b = b.drops("create:shaft", 1, 1);
+        }
+        if let Some(inner) = blocks::encased_inner(d.kind) {
+            b = b.drops(&blocks::item_id(inner), 1, 1);
         }
         c = c.block(b);
     }

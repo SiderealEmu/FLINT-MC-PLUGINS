@@ -3,7 +3,10 @@
 //! The pure parts (`kinetics`, `recipes`, `blocks`) have no Flint calls and are tested
 //! with `cargo test`. The rest talks to the server.
 
+pub mod assembly;
 pub mod blocks;
+pub mod crafter;
+pub mod redstone;
 pub mod data;
 pub mod kinetics;
 pub mod recipes;
@@ -19,7 +22,12 @@ mod chute;
 mod funnel;
 mod vault;
 mod arm;
+mod tunnel;
 mod ejector;
+mod fluids;
+mod steam;
+mod sequencer;
+mod turntable;
 pub mod state;
 pub mod world;
 

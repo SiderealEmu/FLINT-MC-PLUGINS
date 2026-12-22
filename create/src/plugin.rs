@@ -66,6 +66,28 @@ pub struct Create {
     pub arm_locks: HashSet<Key>,
     arm_forms: HashMap<u32, Key>,
     pub ripening: Vec<(Key, u64)>,
+    /// Brass tunnels, and their mode forms.
+    pub tunnels: HashMap<Key, crate::tunnel::Tunnel>,
+    tunnel_forms: HashMap<u32, Key>,
+    /// Fluids: pipes, tanks by their lowest corner and each tank block's tank, spouts,
+    /// item drains (whose items sit in `depots`), and what open pipe ends are moving.
+    pub pipes: HashMap<Key, crate::fluids::Pipe>,
+    pub valves: HashMap<Key, crate::fluids::Valve>,
+    pub hoses: HashMap<Key, crate::fluids::Hose>,
+    /// Steam engines, and the tanks they make boilers of (by the tank's lowest corner).
+    pub engines: HashSet<Key>,
+    pub boilers: HashMap<Key, crate::steam::Boiler>,
+    /// Sequenced gearshifts' programs, and their forms waiting for an answer.
+    pub sequencers: HashMap<Key, crate::sequencer::Sequencer>,
+    pub crafters: HashMap<Key, crate::crafter::Crafter>,
+    pub gadgets: HashMap<Key, crate::redstone::Thing>,
+    switch_forms: HashMap<u32, Key>,
+    seq_forms: HashMap<u32, Key>,
+    pub tanks: HashMap<Key, crate::fluids::Tank>,
+    pub tank_of: HashMap<Key, Key>,
+    pub spouts: HashMap<Key, crate::fluids::Small>,
+    pub drains: HashMap<Key, crate::fluids::Small>,
+    pub open_ends: HashMap<(Key, crate::kinetics::Dir), crate::fluids::OpenEnd>,
 }
 
 impl Create {
@@ -89,8 +111,20 @@ impl Create {
             (Kind::CreativeMotor, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
             // `WaterWheelBlockEntity.getGeneratedSpeed`: 8 RPM for a small wheel.
             (Kind::WaterWheel, _) => e.st.flow.clamp(-1, 1) as f32 * 8.0,
+            // `PoweredShaftBlockEntity.getGeneratedSpeed`: 16 RPM times its engine's level.
+            (Kind::PoweredShaft, _) if e.st.engine > 0.0 => e.st.engine_dir as f32 * 16.0 * crate::steam::speed_modifier(e.st.engine),
             _ => 0.0,
         }
+    }
+
+    /// The stress capacity a source adds per RPM: its kind's, or for a shaft a steam engine
+    /// drives, the engine's 1024 SU shared by its efficiency over its speed
+    /// (`PoweredShaftBlockEntity.calculateAddedStressCapacity`).
+    pub fn capacity(e: &Entry) -> f32 {
+        if e.part.kind == Kind::PoweredShaft {
+            return e.st.engine * crate::steam::ENGINE_CAPACITY / crate::steam::speed_modifier(e.st.engine);
+        }
+        e.part.capacity()
     }
 
     pub fn speed_at(&self, k: &Key) -> f32 {
@@ -98,9 +132,13 @@ impl Create {
     }
 
     pub fn add_part(&mut self, k: Key, part: Part, mut st: State) {
-        if matches!(part.kind, Kind::Clutch | Kind::Gearshift) {
+        if matches!(part.kind, Kind::Clutch | Kind::Gearshift | Kind::ChainGearshift) {
             // Later changes come as `on_redstone`.
             st.powered = world::powered(&k);
+            st.signal = server::redstone_power(state::block_pos(&k));
+        }
+        if part.is_chain() && st.chain.is_none() {
+            self.join_chain(k, part, &mut st);
         }
         state::save(&k, part, &st);
         self.parts.insert(k, Entry { part, st });
@@ -114,9 +152,49 @@ impl Create {
     }
 
     /// Forgets a part that is gone from the world; its machine's items drop.
+    /// `ChainDriveBlock.updateShape`: a chain drive put down joins the chain beside it, and
+    /// lone drives beside it join its chain.
+    fn join_chain(&mut self, k: Key, part: Part, st: &mut State) {
+        let at = |p: Pos| self.parts.get(&(k.0, p)).map(|n| (n.part, n.st.chain));
+        st.chain = crate::kinetics::chain_axis(k.1, part, at);
+        let Some(axis) = st.chain else { return };
+        for d in Dir::ALL.into_iter().filter(|d| d.axis() == axis) {
+            let q = (k.0, k.1.offset(d));
+            if let Some(n) = self.parts.get_mut(&q) {
+                if n.part.is_chain() && n.st.chain.is_none() && n.part.rotation_axis() != axis {
+                    n.st.chain = Some(axis);
+                    state::save(&q, n.part, &n.st);
+                    self.dirty.insert(q);
+                }
+            }
+        }
+    }
+
+    /// A chain drive taken away: drives left with no chain neighbour fall off the chain.
+    fn leave_chain(&mut self, k: Key, axis: Axis) {
+        for d in Dir::ALL.into_iter().filter(|d| d.axis() == axis) {
+            let q = (k.0, k.1.offset(d));
+            let Some(n) = self.parts.get(&q) else { continue };
+            if !n.part.is_chain() || n.st.chain != Some(axis) {
+                continue;
+            }
+            let other = (q.0, q.1.offset(d));
+            if self.parts.get(&other).is_some_and(|o| o.part.is_chain() && o.st.chain == Some(axis)) {
+                continue;
+            }
+            let n = self.parts.get_mut(&q).unwrap();
+            n.st.chain = None;
+            state::save(&q, n.part, &n.st);
+            self.dirty.insert(q);
+        }
+    }
+
     pub fn remove_part(&mut self, k: Key) {
         let Some(e) = self.parts.remove(&k) else { return };
         state::delete(&k);
+        if let Some(axis) = e.st.chain {
+            self.leave_chain(k, axis);
+        }
         if e.part.kind == Kind::Deployer {
             crate::deployer::removed(self, &k);
         }
@@ -127,7 +205,7 @@ impl Create {
             crate::arm::removed(self, &k);
         }
         if e.part.is_belt() {
-            crate::belt::removed(self, k, e.part.kind == Kind::BeltPulley);
+            crate::belt::removed(self, k, matches!(e.part.kind, Kind::BeltPulley | Kind::SideBeltPulley));
         }
         machines::drop_contents(k, &e);
         self.forget(k);
@@ -238,6 +316,12 @@ impl Create {
 
         self.solve_dirty();
         machines::tick(self);
+        crate::fluids::tick(self);
+        crate::steam::tick(self);
+        crate::sequencer::tick(self);
+        crate::turntable::tick(self);
+        crate::crafter::tick(self);
+        crate::redstone::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -272,8 +356,20 @@ impl Create {
             let heat = crate::processing::heat_under(self, k);
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
         }
+        if let Some(s) = crate::fluids::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::redstone::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::steam::describe_engine(self, k) {
+            return s;
+        }
         if let Some(f) = self.funnels.get(k) {
             return crate::funnel::describe(f);
+        }
+        if let Some(s) = crate::tunnel::describe(self, k) {
+            return s;
         }
         if let Some(s) = crate::vault::describe(self, k) {
             return s;
@@ -313,7 +409,7 @@ impl Create {
                 if impact > 0.0 {
                     s += &format!(" §7| uses §f{} SU", fmt(impact));
                 }
-                let made = e.part.capacity() * Create::generated(e).abs();
+                let made = Create::capacity(e) * Create::generated(e).abs();
                 if made > 0.0 {
                     s += &format!(" §7| adds §f{} SU", fmt(made));
                 }
@@ -330,6 +426,18 @@ impl Create {
                     if let Some(a) = self.arms.get(k) {
                         s += &crate::arm::describe(a);
                     }
+                }
+                if e.part.kind == Kind::SequencedGearshift {
+                    s += &crate::sequencer::describe(self, k);
+                }
+                if e.part.kind == Kind::Crafter {
+                    s += &crate::crafter::describe(self, k);
+                }
+                if e.part.kind == Kind::SpeedController {
+                    s += &format!(" §7| set to §f{} RPM", e.st.motor_speed);
+                }
+                if let Some(extra) = crate::fluids::describe_part(self, k) {
+                    s += &extra;
                 }
                 if e.part.kind == Kind::Ejector {
                     if let Some(ej) = self.ejectors.get(k) {
@@ -352,7 +460,7 @@ impl Create {
         let orient = self.placement(player, k, base.kind, d.style);
         let part = Part::new(base.kind, orient);
         let mut st = State::default();
-        if base.kind == Kind::CreativeMotor {
+        if matches!(base.kind, Kind::CreativeMotor | Kind::SpeedController) {
             st.motor_speed = 16;
         }
         if orient == base.orient {
@@ -437,6 +545,18 @@ impl Create {
         let part = e.part;
         let pos = state::block_pos(&k);
         if player.sneaking {
+            // Sneak-wrench takes the casing off an encased part (`onSneakWrenched`).
+            if let Some(inner) = blocks::encased_inner(part.kind) {
+                let bare = Part::new(inner, part.orient);
+                if server::set_block(pos, &blocks::block_id(bare)).is_ok() {
+                    let st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+                    self.speed.remove(&k);
+                    self.forget(k);
+                    self.add_part(k, bare, st);
+                    server::play_sound("minecraft:block.wood.break", pos.center(), 0.7, 1.0, None);
+                }
+                return Outcome::Cancel;
+            }
             // Sneak-wrench picks a part up.
             server::break_block(pos, false);
             self.remove_part(k);
@@ -452,7 +572,12 @@ impl Create {
             return Outcome::Cancel;
         }
         if server::set_block(pos, &blocks::block_id(next)).is_ok() {
-            let st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+            let mut st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+            // A chain drive turned leaves its chain and looks for one again
+            // (`updateAfterWrenched`).
+            if let Some(axis) = st.chain.take() {
+                self.leave_chain(k, axis);
+            }
             self.speed.remove(&k);
             self.forget(k);
             self.add_part(k, next, st);
@@ -478,8 +603,13 @@ impl Create {
 
     fn motor_form(&mut self, player: &Player, k: Key) {
         let Some(e) = self.parts.get(&k) else { return };
-        let form = Form::input("Creative Motor")
-            .label("Rotation speed in RPM. Negative turns the other way.")
+        let (title, what) = if e.part.kind == Kind::SpeedController {
+            ("Rotation Speed Controller", "The speed the large cogwheel on top turns at, in RPM.")
+        } else {
+            ("Creative Motor", "Rotation speed in RPM. Negative turns the other way.")
+        };
+        let form = Form::input(title)
+            .label(what)
             .slider("Speed", -256.0, 256.0, 1.0, e.st.motor_speed as f32)
             .submit("Set");
         if let Ok(id) = player.show_form(&form) {
@@ -502,6 +632,14 @@ impl kinetics::World for View<'_> {
             generated: Create::generated(e),
             powered: e.st.powered,
             belt: self.belt_of.get(&(self.dim, pos)).map(|k| k.1),
+            signal: e.st.signal,
+            chain: e.st.chain,
+            capacity: Create::capacity(e),
+            target: match e.part.kind {
+                Kind::SpeedController => e.st.motor_speed as f32,
+                Kind::SequencedGearshift => e.st.seq_mod as f32,
+                _ => 0.0,
+            },
         })
     }
 }
@@ -555,6 +693,7 @@ impl Plugin for Create {
         state::init()?;
         crate::processing::init()?;
         crate::processing::load(&mut me)?;
+        crate::redstone::restore(&me);
         for (k, part, st) in state::load()? {
             me.parts.insert(k, Entry { part, st });
             me.dirty.insert(k);
@@ -574,7 +713,7 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
-    fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String) -> Outcome {
+    fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
         if let Some(part) = blocks::parse(&block) {
             let out = self.place(&player, pos, part);
             if part.kind == Kind::Arm {
@@ -609,7 +748,7 @@ impl Plugin for Create {
             if let Some(p) = blocks::parse(&new) {
                 // Placed by a command (`/setblock`, `/fill`) or another plugin.
                 let mut st = State::default();
-                if p.kind == Kind::CreativeMotor {
+                if matches!(p.kind, Kind::CreativeMotor | Kind::SpeedController) {
                     st.motor_speed = 16;
                 }
                 self.add_part(k, p, st);
@@ -620,6 +759,12 @@ impl Plugin for Create {
         crate::chute::block_changed(self, pos, &old, &new);
         crate::funnel::block_changed(self, pos, &old, &new);
         crate::vault::block_changed(self, pos, &old, &new);
+        crate::tunnel::block_changed(self, pos, &old, &new);
+        crate::fluids::block_changed(self, pos, &old, &new);
+        crate::steam::block_changed(self, pos, &old, &new);
+        crate::sequencer::block_changed(self, pos, &old, &new);
+        crate::crafter::block_changed(self, pos, &old, &new);
+        crate::redstone::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -658,8 +803,25 @@ impl Plugin for Create {
     /// A clutch or gearshift hears its redstone (`neighborChanged` in Create).
     fn on_redstone(&mut self, pos: BlockPos, _block: String, power: u8, _was: u8) -> Outcome {
         let k = state::key(&pos);
+        if self.gadgets.contains_key(&k) {
+            crate::redstone::redstone(self, k, power);
+            return Outcome::Allow;
+        }
         if let Some(e) = self.parts.get_mut(&k) {
             let powered = power > 0;
+            if e.part.kind == Kind::ChainGearshift && e.st.signal != power {
+                e.st.signal = power;
+                e.st.powered = powered;
+                self.dirty.insert(k);
+            }
+            if e.part.kind == Kind::SequencedGearshift {
+                crate::sequencer::redstone(self, k, powered);
+                return Outcome::Allow;
+            }
+            if e.part.kind == Kind::Crafter {
+                crate::crafter::redstone(self, k, powered);
+                return Outcome::Allow;
+            }
             if matches!(e.part.kind, Kind::Clutch | Kind::Gearshift) && e.st.powered != powered {
                 e.st.powered = powered;
                 state::save(&k, e.part, &e.st);
@@ -717,12 +879,14 @@ impl Plugin for Create {
                 crate::belt::use_connector(self, &player, k);
                 return Outcome::Cancel;
             }
-            if matches!(kind, Kind::Belt | Kind::BeltPulley) {
+            if Part::new(kind, Orient::Fixed).is_belt() {
                 // A wrench does not turn a belt; sneaking with one takes it apart.
                 if held == WRENCH {
                     if player.sneaking {
                         server::break_block(pos, true);
                         self.remove_part(k);
+                    } else {
+                        crate::belt::uncase(self, k);
                     }
                     return Outcome::Cancel;
                 }
@@ -730,6 +894,14 @@ impl Plugin for Create {
                     return Outcome::Cancel;
                 }
                 return Outcome::Allow;
+            }
+            if kind == Kind::Crafter && !player.sneaking {
+                if held == WRENCH {
+                    crate::crafter::wrench(self, &player, k);
+                } else {
+                    crate::crafter::interact(self, &player, k, item.as_ref());
+                }
+                return Outcome::Cancel;
             }
             if held == WRENCH {
                 return self.wrench(&player, k);
@@ -739,8 +911,16 @@ impl Plugin for Create {
                     self.turn_crank(&player, k);
                     return Outcome::Cancel;
                 }
-                Kind::CreativeMotor => {
+                Kind::CreativeMotor | Kind::SpeedController => {
                     self.motor_form(&player, k);
+                    return Outcome::Cancel;
+                }
+                Kind::SequencedGearshift if item.is_none() => {
+                    if let Some(s) = self.sequencers.get(&k) {
+                        if let Ok(id) = crate::sequencer::form(&player, s) {
+                            self.seq_forms.insert(id, k);
+                        }
+                    }
                     return Outcome::Cancel;
                 }
                 Kind::Deployer => {
@@ -768,13 +948,13 @@ impl Plugin for Create {
                     machines::millstone_take(self, &player, k);
                     return Outcome::Cancel;
                 }
-                // Casing on a bare shaft encases it (Create's `EncasingHandler`).
-                Kind::Shaft if held == "create:andesite_casing" => {
+                // Casing on a bare shaft or cogwheel encases it (Create's `EncasingHandler`).
+                k2 if blocks::encase(k2, held).is_some() => {
                     let part = self.parts[&k].part;
-                    let encased = Part::new(Kind::EncasedShaft, part.orient);
+                    let encased = Part::new(blocks::encase(k2, held).unwrap(), part.orient);
                     if server::set_block(pos, &blocks::block_id(encased)).is_ok() {
                         if player.game_mode != GameMode::Creative {
-                            server::take_item(player.id, "create:andesite_casing", 1);
+                            server::take_item(player.id, held, 1);
                         }
                         self.parts.get_mut(&k).unwrap().part = encased;
                         state::save(&k, encased, &self.parts[&k].st);
@@ -790,6 +970,40 @@ impl Plugin for Create {
         // Basins and blaze burners.
         let here = server::get_block(pos);
         let here_id = world::id(&here);
+        if here_id == crate::tunnel::BRASS_TUNNEL {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if !crate::tunnel::use_tunnel(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                if let Some(t) = self.tunnels.get(&k) {
+                    if let Ok(id) = crate::tunnel::form(&player, t) {
+                        self.tunnel_forms.insert(id, k);
+                    }
+                }
+            }
+            return Outcome::Cancel;
+        }
+        if crate::redstone::is_gadget(here_id) && self.gadgets.contains_key(&k) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if held != WRENCH {
+                if crate::redstone::interact(self, &player, k, held).is_some() {
+                    if let Some(id) = crate::redstone::form(self, &player, &k) {
+                        self.switch_forms.insert(id, k);
+                    }
+                }
+                return Outcome::Cancel;
+            }
+        }
+        if here_id == crate::chute::SMART_CHUTE {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::chute::set_filter(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                return Outcome::Cancel;
+            }
+        }
         if crate::funnel::is_funnel(here_id) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -799,6 +1013,28 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
             if crate::funnel::set_filter(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                return Outcome::Cancel;
+            }
+        }
+        // Pipes: copper casing encases one, the wrench opens and shuts an encased pipe's face
+        // towards the player, and a smart pipe takes the fluid of the item used on it.
+        if matches!(here_id, crate::fluids::PIPE | crate::fluids::ENCASED_PIPE | crate::fluids::SMART_PIPE) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::fluids::use_pipe(self, &player, k, held) {
+                return Outcome::Cancel;
+            }
+        }
+        // Fluid tanks, spouts and item drains: buckets and bottles pour in or fill up.
+        if matches!(here_id, crate::fluids::TANK | crate::fluids::SPOUT | crate::fluids::DRAIN) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::fluids::use_holder(self, &player, k, held) {
+                return Outcome::Cancel;
+            }
+            if here_id == crate::fluids::DRAIN && crate::deployer::use_depot(self, &player, k, item.clone()) {
                 return Outcome::Cancel;
             }
         }
@@ -845,6 +1081,14 @@ impl Plugin for Create {
     }
 
     fn on_form_response(&mut self, _player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(k) = self.tunnel_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                if let Some(FormValue::Choice(i)) = values.into_iter().find(|v| matches!(v, FormValue::Choice(_))) {
+                    crate::tunnel::set_mode(self, k, i);
+                }
+            }
+            return Outcome::Allow;
+        }
         if let Some(k) = self.arm_forms.remove(&form) {
             if let FormResponse::Values(values) = response {
                 if let Some(FormValue::Choice(i)) = values.into_iter().find(|v| matches!(v, FormValue::Choice(_))) {
@@ -859,6 +1103,18 @@ impl Plugin for Create {
                 if n.len() == 2 {
                     crate::ejector::set_target(self, k, n[0].round() as i32, n[1].round() as i32);
                 }
+            }
+            return Outcome::Allow;
+        }
+        if let Some(k) = self.switch_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::redstone::set_form(self, k, values);
+            }
+            return Outcome::Allow;
+        }
+        if let Some(k) = self.seq_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::sequencer::set_program(self, k, values);
             }
             return Outcome::Allow;
         }
@@ -918,6 +1174,10 @@ impl Plugin for Create {
                     ("create:depot", 2),
                     ("create:sand_paper", 1),
                     ("create:chute", 8),
+                    ("create:smart_chute", 2),
+                    ("create:encased_chain_drive", 4),
+                    ("create:adjustable_chain_gearshift", 1),
+                    ("create:brass_casing", 4),
                     ("create:andesite_funnel", 4),
                     ("create:weighted_ejector", 2),
                     ("create:belt_connector", 8),
@@ -926,6 +1186,22 @@ impl Plugin for Create {
                     ("create:mechanical_arm", 2),
                     ("create:brass_casing", 8),
                     ("create:andesite_tunnel", 4),
+                    ("create:brass_tunnel", 4),
+                    ("create:fluid_pipe", 16),
+                    ("create:mechanical_pump", 2),
+                    ("create:fluid_tank", 8),
+                    ("create:spout", 1),
+                    ("create:item_drain", 1),
+                    ("create:fluid_valve", 2),
+                    ("create:smart_fluid_pipe", 2),
+                    ("create:copper_casing", 4),
+                    ("create:hose_pulley", 1),
+                    ("create:steam_engine", 2),
+                    ("create:rotation_speed_controller", 1),
+                    ("create:sequenced_gearshift", 1),
+                    ("create:turntable", 1),
+                    ("create:mechanical_crafter", 9),
+                    ("create:crafter_slot_cover", 4),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);
