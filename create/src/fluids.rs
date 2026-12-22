@@ -21,7 +21,7 @@ use crate::recipes::Out;
 use crate::state::{self, Key};
 use crate::world;
 use flint_plugin::prelude::*;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 pub const PIPE: &str = "create:fluid_pipe";
 pub const TANK: &str = "create:fluid_tank";
@@ -743,7 +743,8 @@ fn room_in_world(c: &Create, end: (Key, Dir), fluid: &str) -> bool {
     }
     if let Some(f) = world::fluid(&s) {
         let same = (fluid == "minecraft:lava") == f.lava;
-        return same && source_in(&s).is_none();
+        // A different fluid there takes it too, and the two make a block (`spill`).
+        return !same || source_in(&s).is_none();
     }
     world::is_passable(&s)
 }
@@ -757,9 +758,23 @@ fn open_fill(c: &mut Create, end: (Key, Dir), fluid: &str, amount: u32, simulate
     if !simulate && o.fluid.as_ref().is_some_and(|(_, n)| *n >= BUCKET) {
         o.fluid = None;
         let at = state::at(&end.0, end.0 .1.offset(end.1));
-        let _ = server::set_block(at, fluid);
+        let here = server::get_block(at);
+        let _ = server::set_block(at, spill(fluid, &here).unwrap_or(fluid));
     }
     put
+}
+
+/// `FluidReactions.handlePipeSpillCollision`: water poured onto lava makes obsidian (onto
+/// flowing lava, cobblestone); lava poured onto water makes stone (onto flowing water,
+/// cobblestone).
+fn spill(fluid: &str, world: &str) -> Option<&'static str> {
+    let f = world::fluid(world)?;
+    let source = source_in(world).is_some();
+    match (fluid == "minecraft:lava", f.lava) {
+        (false, true) => Some(if source { "minecraft:obsidian" } else { "minecraft:cobblestone" }),
+        (true, false) => Some(if source { "minecraft:stone" } else { "minecraft:cobblestone" }),
+        _ => None,
+    }
 }
 
 fn open_drain(c: &mut Create, end: (Key, Dir), fluid: Option<&str>, max: u32, simulate: bool) -> Option<Amount> {
@@ -804,6 +819,10 @@ fn pump_tick(c: &mut Create, k: Key) {
     let rate = ((speed.abs() / 2.0) as u32).max(1);
     let sources = endpoints(c, &k, front.opposite());
     let targets = endpoints(c, &k, front);
+    // What it pushes meets what other pumps push (`collisions`), even with nowhere to go.
+    if let Some(fluid) = sources.iter().find_map(|(s, sf)| end_drain(c, *s, sf.as_deref(), rate, true).map(|f| f.0)) {
+        PUSHING.with(|x| x.borrow_mut().push((k, front, fluid)));
+    }
     if sources.is_empty() || targets.is_empty() {
         return;
     }
@@ -833,6 +852,78 @@ fn pump_tick(c: &mut Create, k: Key) {
             }
         }
         if moved > 0 {
+            return;
+        }
+    }
+}
+
+thread_local! {
+    /// Pumps pushing this tick: the pump, the side it pushes out of, and the fluid.
+    static PUSHING: std::cell::RefCell<Vec<(Key, Dir, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The pipes a pump's side reaches, each with how far it is.
+fn pipes_from(c: &Create, pump: &Key, side: Dir) -> HashMap<Key, usize> {
+    let mut out = HashMap::new();
+    let mut queue: VecDeque<(Key, Vec<Dir>, usize)> = VecDeque::from([(*pump, vec![side], 0usize)]);
+    while let Some((p, sides, dist)) = queue.pop_front() {
+        for d in sides {
+            let n = (p.0, p.1.offset(d));
+            if n == *pump || !is_pipe(c, &n) || dist >= RANGE || out.contains_key(&n) {
+                continue;
+            }
+            let back = pipe_sides(c, &n);
+            if !back.contains(&d.opposite()) {
+                continue;
+            }
+            out.insert(n, dist + 1);
+            queue.push_back((n, back.into_iter().filter(|&x| x != d.opposite()).collect(), dist + 1));
+        }
+    }
+    out
+}
+
+/// What two fluids leave where they meet (`FluidReactions.handlePipeFlowCollision`):
+/// cobblestone for water and lava, Create's lava interactions for honey and chocolate.
+fn meeting(a: &str, b: &str) -> &'static str {
+    let lava = |x: &str| x == "minecraft:lava";
+    let other = if lava(a) { b } else if lava(b) { a } else { return "minecraft:air" };
+    match other {
+        "minecraft:water" => "minecraft:cobblestone",
+        "create:honey" => "create:limestone",
+        "create:chocolate" => "create:scoria",
+        _ => "minecraft:air",
+    }
+}
+
+/// Pumps pushing different fluids into the same pipes: where the two flows meet (the pipe
+/// as far from one pump as from the other), the pipe breaks, and what the fluids make of
+/// each other takes its place; `cross_streams`.
+fn collisions(c: &mut Create) {
+    let pushes = PUSHING.with(|x| std::mem::take(&mut *x.borrow_mut()));
+    if pushes.len() < 2 || pushes.iter().all(|p| p.2 == pushes[0].2) {
+        return;
+    }
+    let reach: Vec<(String, HashMap<Key, usize>)> = pushes.iter().map(|(k, d, f)| (f.clone(), pipes_from(c, k, *d))).collect();
+    for i in 0..reach.len() {
+        for j in i + 1..reach.len() {
+            if reach[i].0 == reach[j].0 {
+                continue;
+            }
+            let meet = reach[i]
+                .1
+                .iter()
+                .filter_map(|(p, di)| reach[j].1.get(p).map(|dj| (*p, (*di as i64 - *dj as i64).abs())))
+                .min_by_key(|(p, gap)| (*gap, p.1.x, p.1.y, p.1.z));
+            let Some((at, _)) = meet else { continue };
+            let pos = state::block_pos(&at);
+            let old = server::get_block(pos);
+            let into = meeting(&reach[i].0, &reach[j].0);
+            let _ = server::break_block(pos, true);
+            let _ = server::set_block(pos, into);
+            c.changed(pos, &old, into);
+            server::play_sound("minecraft:block.fire.extinguish", pos.center(), 0.6, 1.0, None);
+            crate::advancements::note(&at, "cross_streams");
             return;
         }
     }
@@ -1225,13 +1316,73 @@ pub fn spout_wants(c: &Create, spout: &Key, item: &str) -> bool {
     filling(item, &fluid).is_some_and(|(need, _, _)| have >= need)
 }
 
+thread_local! {
+    /// Items crossing a drain (`ItemDrainBlockEntity.heldItem.insertedFrom`): the way each
+    /// goes, and the ticks it has been on its way.
+    static CROSSING: std::cell::RefCell<HashMap<Key, (Dir, u32)>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// Ticks an item takes to cross a drain.
+const CROSS_TIME: u32 = 10;
+
+/// An item came into a drain from the side, going `d`: it goes on through, and out the
+/// far side once drained.
+pub fn entered_drain(c: &Create, k: &Key, d: Dir) {
+    if c.drains.contains_key(k) && d.axis() != Axis::Y {
+        CROSSING.with(|x| x.borrow_mut().insert(*k, (d, 0)));
+    }
+}
+
+/// An item that is drained (or has nothing to give) goes on out of the far side: into the
+/// next drain, onto a belt or depot, or out into the world.
+fn cross(c: &mut Create, k: Key, held: &crate::state::Stack) -> bool {
+    let Some((d, t)) = CROSSING.with(|x| x.borrow().get(&k).copied()) else { return false };
+    if t < CROSS_TIME {
+        CROSSING.with(|x| x.borrow_mut().insert(k, (d, t + 1)));
+        return true;
+    }
+    let out: Key = (k.0, k.1.offset(d));
+    let left = match crate::belt::direct_insert(c, &out, d, &held.id, held.count, false) {
+        Some(left) => left,
+        None => {
+            let at = state::block_pos(&out);
+            if !world::is_air(&server::get_block(at)) {
+                return true;
+            }
+            let mut l = at.center();
+            l.y -= 0.4;
+            let _ = server::drop_item(&crate::assembly::stack(&held.id, held.count.min(64) as u8), l);
+            0
+        }
+    };
+    if left == held.count {
+        return true;
+    }
+    if c.drains.contains_key(&out) {
+        crate::advancements::note(&k, "chained_drain");
+    }
+    let d2 = c.depots.get_mut(&k).unwrap();
+    d2.held = if left == 0 { None } else { Some(crate::state::Stack { id: held.id.clone(), count: left }) };
+    let dd = d2.clone();
+    deployer::save_depot(&k, &dd);
+    deployer::refresh(c, &k);
+    if left == 0 {
+        CROSSING.with(|x| x.borrow_mut().remove(&k));
+    }
+    true
+}
+
 /// `ItemDrainBlockEntity.tick`: empties the items on it one at a time into its tank.
 fn drain_tick(c: &mut Create, k: Key) {
     let Some(held) = c.depots.get(&k).and_then(|d| d.held.clone()) else {
         c.drains.get_mut(&k).unwrap().timer = 0;
+        CROSSING.with(|x| x.borrow_mut().remove(&k));
         return;
     };
-    let Some(((fluid, n), left)) = emptying(&held.id) else { return };
+    let Some(((fluid, n), left)) = emptying(&held.id) else {
+        cross(c, k, &held);
+        return;
+    };
     let s = c.drains.get_mut(&k).unwrap();
     if fill_one(&mut s.fluid.clone(), DRAIN_CAPACITY, &fluid, n, true) < n {
         return;
@@ -1266,6 +1417,7 @@ pub fn tick(c: &mut Create) {
             pump_tick(c, k);
         }
     }
+    collisions(c);
     let spouts: Vec<Key> = c.spouts.keys().copied().collect();
     for k in spouts {
         spout_tick(c, k);

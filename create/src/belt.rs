@@ -687,7 +687,11 @@ fn insert_into(c: &mut Create, k: &Key, mf: Dir, id: &str, count: u32) -> u32 {
     if c.funnels.contains_key(k) {
         return crate::funnel::insert_through(c, k, id, count);
     }
-    inv::insert(c, k, id, count, false)
+    let left = inv::insert(c, k, id, count, false);
+    if left < count {
+        crate::fluids::entered_drain(c, k, mf);
+    }
+    left
 }
 
 /// A machine above the segment wants to hold the item still and work on it
@@ -737,7 +741,11 @@ pub fn direct_insert(c: &mut Create, out: &Key, d: Dir, id: &str, count: u32, si
         return Some(inv::insert(c, &behind, id, count, simulate));
     }
     if c.depots.contains_key(out) || c.chutes.contains_key(out) || c.basins.contains_key(out) {
-        return Some(inv::insert(c, out, id, count, simulate));
+        let left = inv::insert(c, out, id, count, simulate);
+        if !simulate && left < count {
+            crate::fluids::entered_drain(c, out, d);
+        }
+        return Some(left);
     }
     None
 }

@@ -373,14 +373,15 @@ pub fn gather(c: &Create, dim: u8, start: &[Pos], forced: Option<Dir>, anchors: 
 pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &HashSet<Pos>) -> i32 {
     let mut free = most;
     // Switched-off contraption controls keep the actors from breaking anything.
-    let idle = moving.iter().any(|p| world::id(&block(dim, *p)) == CONTROLS_OFF);
+    let offs: Vec<Option<String>> = moving.iter().filter(|p| world::id(&block(dim, **p)) == CONTROLS_OFF).map(|p| controls_filter(&(dim, *p))).collect();
     for p in moving {
         if moving.contains(&p.offset(d)) {
             continue;
         }
         // A drill or saw leading the way breaks what is in front of it (only what nothing
         // breaks stops it).
-        let breaks = !idle && matches!(world::id(&block(dim, *p)), DRILL | SAW | ROLLER) && facing(&block(dim, *p)) == Some(d);
+        let here = block(dim, *p);
+        let breaks = matches!(world::id(&here), DRILL | SAW | ROLLER) && !stops(&offs, world::id(&here)) && facing(&here) == Some(d);
         let mut q = *p;
         for step in 0..free {
             q = q.offset(d);
@@ -434,6 +435,13 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
         delete_thing(&glue_key(g));
     }
     c.glue = staying;
+    let key = uuid(id);
+    for p in blocks {
+        if let Some(f) = controls_filter(&(dim, *p)) {
+            set_controls_filter((dim, *p), None);
+            MOVING_FILTERS.with(|m| m.borrow_mut().insert((key.clone(), rel(*p, middle)), f));
+        }
+    }
     for (b, s) in states {
         if s.starts_with("create:") {
             c.changed(b, &s, "minecraft:air");
@@ -491,6 +499,14 @@ pub fn land(c: &mut Create, id: i32) -> bool {
         c.chassis.insert(k, Chassis { sticky, range: ch.range });
         save_chassis(c, &k);
     }
+    let moved: Vec<((String, Pos), String)> = MOVING_FILTERS.with(|m| {
+        let mut m = m.borrow_mut();
+        let mine: Vec<(String, Pos)> = m.keys().filter(|(u, _)| *u == key).cloned().collect();
+        mine.into_iter().filter_map(|k| m.remove(&k).map(|f| (k, f))).collect()
+    });
+    for ((_, r), f) in moved {
+        set_controls_filter((dim, place(r)), Some(&f));
+    }
     for (a, b) in carried.glue {
         let (a, b) = (place(a), place(b));
         let g = Glue { dim, min: Pos::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)), max: Pos::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)) };
@@ -522,6 +538,44 @@ fn ripe(s: &str) -> Option<bool> {
 }
 
 thread_local! {
+    /// Contraption controls' filters (`ContraptionControlsBlockEntity.filtering`): which
+    /// kind of actor a switched-off controls block stops (all of them without one). Those
+    /// standing in the world by place, those on moving structures by structure and place in
+    /// it.
+    static FILTERS: std::cell::RefCell<HashMap<Key, String>> = Default::default();
+    static MOVING_FILTERS: std::cell::RefCell<HashMap<(String, Pos), String>> = Default::default();
+}
+
+/// Sets (or with `None` clears) the filter of the controls at `k`.
+pub fn set_controls_filter(k: Key, filter: Option<&str>) {
+    FILTERS.with(|f| match filter {
+        Some(x) => {
+            f.borrow_mut().insert(k, x.to_string());
+            save_thing(&k, "controls", x.to_string());
+        }
+        None => {
+            if f.borrow_mut().remove(&k).is_some() {
+                delete_thing(&k);
+            }
+        }
+    });
+}
+
+pub fn load_controls_filter(k: Key, data: &str) {
+    FILTERS.with(|f| f.borrow_mut().insert(k, data.to_string()));
+}
+
+pub fn controls_filter(k: &Key) -> Option<String> {
+    FILTERS.with(|f| f.borrow().get(k).cloned())
+}
+
+/// Whether switched-off controls among `offs` stop an actor of kind `kind`: any without a
+/// filter stops every actor, one with a filter only actors of that kind.
+fn stops(offs: &[Option<String>], kind: &str) -> bool {
+    offs.iter().any(|f| f.as_deref().is_none_or(|x| x == kind))
+}
+
+thread_local! {
     /// The block each actor of a moving structure last reached: entities are hurt and thrown
     /// once for each new block (`visitNewPosition`).
     static VISITED: std::cell::RefCell<HashMap<(i32, i32, i32, i32), Pos>> = Default::default();
@@ -534,12 +588,18 @@ pub fn act(id: i32) {
     let Some(st) = server::get_structure(id) else { return };
     let l = st.at;
     let blocks = server::structure_blocks(id);
-    if blocks.iter().any(|b| world::id(&b.block) == CONTROLS_OFF) {
-        return;
-    }
+    let me = uuid(id);
+    let offs: Vec<Option<String>> = blocks
+        .iter()
+        .filter(|b| world::id(&b.block) == CONTROLS_OFF)
+        .map(|b| MOVING_FILTERS.with(|f| f.borrow().get(&(me.clone(), Pos::new(b.x, b.y, b.z))).cloned()))
+        .collect();
     for b in blocks {
         let kind = world::id(&b.block);
         if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT) {
+            continue;
+        }
+        if kind != crate::elevator::CONTACT && stops(&offs, kind) {
             continue;
         }
         let Some(f) = facing(&b.block) else { continue };

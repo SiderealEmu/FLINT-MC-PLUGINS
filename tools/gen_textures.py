@@ -895,6 +895,10 @@ def main():
     disc(bs, 4, 11, 3, IRON_DARK)
     disc(bs, 12, 11, 3, IRON_DARK)
     save("bogey_side", bs)
+    lb = rc.copy()
+    disc(lb, 8, 9, 6, IRON_DARK)
+    disc(lb, 8, 9, 2, (90, 94, 104))
+    save("large_bogey_side", lb)
     cf = rc.copy()
     rect(cf, 3, 3, 13, 9, (30, 34, 40))
     rect(cf, 4, 4, 8, 6, (120, 200, 230))
@@ -1001,6 +1005,24 @@ def main():
     for y in (5, 8, 11):
         rect(ts, 5, y, 11, y + 1, (60, 60, 70))
     save("schedule", ts)
+    # Minecart contraption: a cart with a crate of andesite casing riding it.
+    mc = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(mc, 1, 9, 15, 14, (110, 110, 118))
+    rect(mc, 2, 10, 14, 13, (70, 70, 78))
+    disc(mc, 4, 14, 1, (40, 40, 44))
+    disc(mc, 12, 14, 1, (40, 40, 44))
+    rect(mc, 4, 2, 12, 9, (160, 150, 130))
+    rect(mc, 5, 3, 11, 8, (120, 110, 95))
+    save("minecart_contraption", mc)
+    # Minecart coupling: two andesite hooks joined by an iron bar, corner to corner.
+    cp = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for i in range(4, 12):
+        rect(cp, i, 15 - i - 1, i + 1, 15 - i, (190, 190, 196))
+    disc(cp, 3, 12, 2, (150, 146, 128))
+    disc(cp, 12, 3, 2, (150, 146, 128))
+    disc(cp, 3, 12, 1, (0, 0, 0, 0))
+    disc(cp, 12, 3, 1, (0, 0, 0, 0))
+    save("minecart_coupling", cp)
     # List filter: a brass frame round a mesh.
     fl = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     rect(fl, 2, 2, 14, 14, (200, 160, 60))

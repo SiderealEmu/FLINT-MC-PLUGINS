@@ -29,6 +29,13 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub const TRACK: &str = "create:track";
 pub const STATION: &str = "create:track_station";
 pub const BOGEY: &str = "create:small_bogey";
+/// The large bogey (`LARGE_BOGEY`): the wrench on a bogey switches sizes.
+pub const LARGE_BOGEY: &str = "create:large_bogey";
+pub const CASING: &str = "create:railway_casing";
+
+fn is_bogey(s: &str) -> bool {
+    matches!(world::id(s), BOGEY | LARGE_BOGEY)
+}
 pub const CONTROLS: &str = "create:controls";
 pub const SIGNAL: &str = "create:track_signal";
 pub const OBSERVER: &str = "create:track_observer";
@@ -68,6 +75,20 @@ pub struct Train {
     pub pick: i8,
     /// Where along the path a red signal holds it (checked every few ticks).
     pub held: Option<f64>,
+    /// The carriages behind or ahead of the first (`Carriage`): each its own structure,
+    /// following the same track a set distance from the first carriage's pivot bogey, and
+    /// turning on its own bogeys, so carriages bend apart on curves.
+    pub cars: Vec<Car>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Car {
+    pub id: i32,
+    /// Its pivot bogey and far bogey, along the track from the first carriage's pivot.
+    pub da: f64,
+    pub db: Option<f64>,
+    pub yaw0: f64,
+    pub heading: f64,
 }
 
 fn is_track(s: &str) -> bool {
@@ -183,6 +204,26 @@ fn route(dim: u8, from: Pos, not: Option<Pos>, to: Pos) -> Option<Vec<Pos>> {
 }
 
 impl Train {
+    /// The places along the track of every bogey of every carriage.
+    fn bogeys(&self) -> Vec<f64> {
+        let mut v = vec![self.a];
+        v.extend(self.b);
+        for car in &self.cars {
+            v.push(self.a + car.da);
+            v.extend(car.db.map(|d| self.a + d));
+        }
+        v
+    }
+
+    /// The rearmost and the foremost bogey along the track.
+    fn lo(&self) -> f64 {
+        self.bogeys().into_iter().fold(f64::MAX, f64::min)
+    }
+
+    fn hi(&self) -> f64 {
+        self.bogeys().into_iter().fold(f64::MIN, f64::max)
+    }
+
     fn point(&self, s: f64) -> (f64, f64, f64) {
         let n = self.pts.len();
         let s = s.clamp(0.0, (n - 1) as f64);
@@ -195,7 +236,7 @@ impl Train {
     /// Room on the track ahead of the front (the larger of the bogeys' places) and behind
     /// the back, laying more path as needed.
     fn extend(&mut self) {
-        let front = self.a.max(self.b.unwrap_or(self.a));
+        let front = self.hi();
         while (self.pts.len() as f64 - 1.0) - front < 4.0 && self.pts.len() >= 2 {
             let n = self.pts.len();
             match next_piece(self.dim, self.pts[n - 2], self.pts[n - 1], if self.speed >= 0.0 { self.pick } else { 0 }) {
@@ -203,7 +244,7 @@ impl Train {
                 _ => break,
             }
         }
-        let back = self.a.min(self.b.unwrap_or(self.a));
+        let back = self.lo();
         while back < 4.0 && self.pts.len() >= 2 {
             match next_piece(self.dim, self.pts[1], self.pts[0], if self.speed < 0.0 { -self.pick } else { 0 }) {
                 Some(p) if !self.pts[..8.min(self.pts.len())].contains(&p) => {
@@ -218,12 +259,12 @@ impl Train {
                 }
                 _ => break,
             }
-            if self.a.min(self.b.unwrap_or(self.a)) >= 4.0 {
+            if self.lo() >= 4.0 {
                 break;
             }
         }
         // Forget track far behind.
-        let back = self.a.min(self.b.unwrap_or(self.a));
+        let back = self.lo();
         if back > 24.0 {
             let cut = (back - 8.0).floor() as usize;
             self.pts.drain(..cut);
@@ -236,26 +277,45 @@ impl Train {
 
     /// Where the structure goes now, and its turn.
     fn pose(&mut self) -> (Vec3, f64) {
-        let (ax, ay, az) = self.point(self.a);
-        let h = match self.b {
-            Some(b) if (b - self.a).abs() > 0.01 => {
+        let (at, h) = self.pose_at(self.a, self.b, self.heading);
+        self.heading = h;
+        (at, self.heading - self.yaw0)
+    }
+
+    /// Where a carriage with its pivot bogey at `a` and far bogey at `b` goes, and its
+    /// heading (kept near `was`, so it does not jump a whole turn).
+    fn pose_at(&self, a: f64, b: Option<f64>, was: f64) -> (Vec3, f64) {
+        let (ax, ay, az) = self.point(a);
+        let h = match b {
+            Some(b) if (b - a).abs() > 0.01 => {
                 let (bx, _, bz) = self.point(b);
-                let (dx, dz) = if self.a > b { (ax - bx, az - bz) } else { (bx - ax, bz - az) };
+                let (dx, dz) = if a > b { (ax - bx, az - bz) } else { (bx - ax, bz - az) };
                 heading_of(dx, dz)
             }
             _ => {
-                let (nx, _, nz) = self.point(self.a + 0.5);
-                let (px, _, pz) = self.point(self.a - 0.5);
+                let (nx, _, nz) = self.point(a + 0.5);
+                let (px, _, pz) = self.point(a - 0.5);
                 heading_of(nx - px, nz - pz)
             }
         };
-        self.heading = unwrap_near(self.heading, h);
-        (Vec3::new(ax, ay + 1.0, az), self.heading - self.yaw0)
+        (Vec3::new(ax, ay + 1.0, az), unwrap_near(was, h))
+    }
+
+    /// Where each further carriage goes, and its turn.
+    fn car_poses(&mut self) -> Vec<(i32, Vec3, f64)> {
+        let mut out = Vec::new();
+        for i in 0..self.cars.len() {
+            let car = self.cars[i].clone();
+            let (at, h) = self.pose_at(self.a + car.da, car.db.map(|d| self.a + d), car.heading);
+            self.cars[i].heading = h;
+            out.push((car.id, at, h - car.yaw0));
+        }
+        out
     }
 
     /// Whether the track bends under or just ahead of the train.
     fn turning(&self) -> bool {
-        let s = if self.speed >= 0.0 { self.a.max(self.b.unwrap_or(self.a)) } else { self.a.min(self.b.unwrap_or(self.a)) };
+        let s = if self.speed >= 0.0 { self.hi() } else { self.lo() };
         let i = s.round() as i64;
         let dir = if self.speed >= 0.0 { 1 } else { -1 };
         let at = |k: i64| self.pts.get(k as usize).copied();
@@ -337,8 +397,8 @@ fn signal_pieces(c: &Create, dim: u8) -> HashMap<Pos, Key> {
 fn occupied(c: &Create, dim: u8) -> HashMap<Pos, i32> {
     let mut out = HashMap::new();
     for (id, t) in c.trains.iter().filter(|(_, t)| t.dim == dim) {
-        let lo = t.a.min(t.b.unwrap_or(t.a)).floor().max(0.0) as usize;
-        let hi = (t.a.max(t.b.unwrap_or(t.a)).ceil() as usize).min(t.pts.len().saturating_sub(1));
+        let lo = t.lo().floor().max(0.0) as usize;
+        let hi = (t.hi().ceil() as usize).min(t.pts.len().saturating_sub(1));
         for p in &t.pts[lo..=hi.max(lo)] {
             out.insert(*p, *id);
         }
@@ -385,7 +445,7 @@ fn signal_hold(c: &Create, t: &Train, id: i32, fwd: bool) -> Option<f64> {
         return None;
     }
     let occ = occupied(c, t.dim);
-    let (lo, hi) = (t.a.min(t.b.unwrap_or(t.a)), t.a.max(t.b.unwrap_or(t.a)));
+    let (lo, hi) = (t.lo(), t.hi());
     let reach = (t.speed * t.speed / (2.0 * ACCEL * 0.8) + 8.0).ceil() as i64;
     let start = if fwd { hi.ceil() as i64 } else { lo.floor() as i64 };
     let step = if fwd { 1 } else { -1 };
@@ -447,18 +507,14 @@ fn station_named(c: &Create, dim: u8, name: &str) -> Option<(Key, Pos)> {
 /// The train standing at a station, if any.
 fn train_at(c: &Create, track: Pos) -> Option<i32> {
     c.trains.iter().find(|(_, t)| {
-        let lo = t.a.min(t.b.unwrap_or(t.a)).floor() as usize;
-        let hi = t.a.max(t.b.unwrap_or(t.a)).ceil() as usize;
+        let lo = t.lo().max(0.0).floor() as usize;
+        let hi = t.hi().ceil() as usize;
         t.pts.get(lo.saturating_sub(1)..(hi + 2).min(t.pts.len())).is_some_and(|s| s.contains(&track))
     }).map(|(id, _)| *id)
 }
 
-/// `TrainStationBlockEntity.assemble`: the bogeys on the line through the station, and
-/// what is built on them.
-fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
-    let start = station_track(&k).ok_or("no track beside the station")?;
-    let dim = k.0;
-    // The line both ways.
+/// The track a station puts a train together on: the line through its piece both ways.
+fn station_line(dim: u8, start: Pos) -> Vec<Pos> {
     let mut line = vec![start];
     for dir in [0, 1] {
         let mut prev = start;
@@ -484,8 +540,19 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
             line.extend(part);
         }
     }
-    let bogeys: Vec<usize> = (0..line.len()).filter(|i| world::id(&contraption::block(dim, line[*i].offset(Dir::Up))) == BOGEY).collect();
-    let (&first, &last) = (bogeys.first().ok_or("no bogey on the track here")?, bogeys.last().unwrap());
+    line
+}
+
+/// `TrainStationBlockEntity.assemble`: the bogeys on the line through the station, and
+/// what is built on them.
+fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
+    let start = station_track(&k).ok_or("no track beside the station")?;
+    let dim = k.0;
+    let line = station_line(dim, start);
+    let bogeys: Vec<usize> = (0..line.len()).filter(|i| is_bogey(&contraption::block(dim, line[*i].offset(Dir::Up)))).collect();
+    if bogeys.is_empty() {
+        return Err("no bogey on the track here".into());
+    }
     let tracks: HashSet<Pos> = line.iter().copied().collect();
     let mut anchors = tracks.clone();
     anchors.insert(k.1);
@@ -494,9 +561,30 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
     if !blocks.iter().any(|p| world::id(&contraption::block(dim, *p)) == CONTROLS) {
         return Err("the train needs train controls".into());
     }
+    // A steam whistle aboard honks when the driver sprints (`Train.determineHonk`): the
+    // lowest whistle's sound.
+    let whistle = blocks.iter().filter(|p| world::id(&contraption::block(dim, **p)) == crate::whistle::WHISTLE).map(|p| c.whistles.get(&(dim, *p)).map(|w| w.size).unwrap_or(0)).max();
+    // Carriages: the blocks that hang together, each on its own one or two bogeys.
+    let groups = carriages(&blocks, &bogeys.iter().map(|i| (*i, line[*i].offset(Dir::Up))).collect::<Vec<_>>())?;
+    // The first carriage is the one with the controls; the rest follow it.
+    let lead = groups.iter().position(|(g, _)| g.iter().any(|p| world::id(&contraption::block(dim, *p)) == CONTROLS)).unwrap_or(0);
+    let (lead_blocks, lead_bogeys) = &groups[lead];
+    let (first, last) = (*lead_bogeys.first().unwrap(), *lead_bogeys.last().unwrap());
     let pivot = line[last].offset(Dir::Up);
-    let id = contraption::lift(c, dim, &blocks, pivot)?;
+    let id = contraption::lift(c, dim, lead_blocks, pivot)?;
+    if let Some(size) = whistle {
+        HORNS.with(|h| h.borrow_mut().insert(id, size));
+    }
     let (a, b) = (last as f64, (first != last).then_some(first as f64));
+    let mut cars = Vec::new();
+    for (i, (g, bs)) in groups.iter().enumerate() {
+        if i == lead {
+            continue;
+        }
+        let (f, l) = (*bs.first().unwrap(), *bs.last().unwrap());
+        let cid = contraption::lift(c, dim, g, line[l].offset(Dir::Up))?;
+        cars.push(Car { id: cid, da: l as f64 - a, db: (f != l).then_some(f as f64 - a), yaw0: 0.0, heading: 0.0 });
+    }
     let mut t = Train {
         id,
         dim,
@@ -513,11 +601,57 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
         heading: 0.0,
         pick: 0,
         held: None,
+        cars,
     };
     let (_, _) = t.pose();
     t.yaw0 = t.heading;
+    let _ = t.car_poses();
+    for car in t.cars.iter_mut() {
+        car.yaw0 = car.heading;
+    }
+    for car in &t.cars {
+        c.train_cars.insert(car.id, id);
+    }
     c.trains.insert(id, t);
     Ok(id)
+}
+
+/// Splits a train's blocks into carriages: the groups of blocks that touch, each with the
+/// line indices of the bogeys under it (in order along the track).
+fn carriages(blocks: &[Pos], bogeys: &[(usize, Pos)]) -> Result<Vec<(Vec<Pos>, Vec<usize>)>, String> {
+    let all: HashSet<Pos> = blocks.iter().copied().collect();
+    let mut seen: HashSet<Pos> = HashSet::new();
+    let mut out = Vec::new();
+    for &start in blocks {
+        if !seen.insert(start) {
+            continue;
+        }
+        let mut group = vec![start];
+        let mut q = VecDeque::from([start]);
+        while let Some(p) = q.pop_front() {
+            for d in Dir::ALL {
+                let n = p.offset(d);
+                if all.contains(&n) && seen.insert(n) {
+                    group.push(n);
+                    q.push_back(n);
+                }
+            }
+        }
+        let set: HashSet<Pos> = group.iter().copied().collect();
+        let mut on: Vec<usize> = bogeys.iter().filter(|(_, p)| set.contains(p)).map(|(i, _)| *i).collect();
+        on.sort();
+        if on.is_empty() {
+            return Err("a carriage has no bogey under it".into());
+        }
+        if on.len() > 2 {
+            // Create's carriages stand on one or two bogeys; more than that, and they are
+            // one rigid carriage over its first and last.
+            on = vec![on[0], *on.last().unwrap()];
+        }
+        out.push((group, on));
+    }
+    out.sort_by_key(|(_, on)| on[0]);
+    Ok(out)
 }
 
 /// Puts a train down square on the track where it stands.
@@ -533,13 +667,23 @@ fn disassemble(c: &mut Create, id: i32) -> bool {
     if let Some(d) = t.driver {
         server::dismount(d);
     }
+    for (cid, cat, cturn) in t.car_poses() {
+        let q = (cturn / 90.0).round() * 90.0;
+        let _ = server::move_structure(cid, cat, Turn::about(Vec3::new(0.0, 1.0, 0.0), q), 0);
+    }
     if !contraption::land(c, id) {
         return false;
+    }
+    for car in &t.cars {
+        contraption::land(c, car.id);
+        c.train_cars.remove(&car.id);
     }
     if let Some(p) = t.pts.first() {
         crate::chainconv::train_gone(c, id, state::block_pos(&(t.dim, p.add(0, 1, 0))));
     }
     c.trains.remove(&id);
+    DERAILED.with(|d| d.borrow_mut().remove(&id));
+    HORNS.with(|h| h.borrow_mut().remove(&id));
     true
 }
 
@@ -594,9 +738,12 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
     let say = |m: &str| server::send_action_bar(player.id, &format!("§6Train Station§7: {m}"));
     match (here, choice) {
         (None, 1) => match assemble(c, k) {
-            Ok(_) => {
+            Ok(id) => {
                 say("§atrain put together");
                 crate::advancements::award(c, &player.name, "train");
+                if c.trains.get(&id).is_some_and(|t| t.cars.len() + 1 >= 6) {
+                    crate::advancements::award(c, &player.name, "long_train");
+                }
             }
             Err(e) => say(&format!("§c{e}")),
         },
@@ -649,7 +796,7 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
 fn advance(t: &mut Train, ds: f64) -> bool {
     t.extend();
     let n = t.pts.len() as f64 - 1.0;
-    let (lo, hi) = (t.a.min(t.b.unwrap_or(t.a)), t.a.max(t.b.unwrap_or(t.a)));
+    let (lo, hi) = (t.lo(), t.hi());
     let room = if ds >= 0.0 { n - hi } else { -lo };
     let ok = if ds >= 0.0 { ds <= room } else { ds >= room };
     let ds = if ok { ds } else { room };
@@ -672,7 +819,7 @@ fn plan(t: &mut Train, to: Pos) -> bool {
         return true;
     }
     // Ahead: from the front end; else behind, from the back end.
-    let (lo, hi) = (t.a.min(t.b.unwrap_or(t.a)), t.a.max(t.b.unwrap_or(t.a)));
+    let (lo, hi) = (t.lo(), t.hi());
     let hi_i = (hi.round() as usize).min(t.pts.len() - 1);
     let lo_i = lo.round() as usize;
     let prev = |i: usize, back: bool| if back { t.pts.get(i + 1).copied() } else { i.checked_sub(1).and_then(|j| t.pts.get(j)).copied() };
@@ -695,6 +842,39 @@ fn plan(t: &mut Train, to: Pos) -> bool {
     false
 }
 
+thread_local! {
+    /// Trains with a steam whistle aboard, and its size.
+    static HORNS: std::cell::RefCell<HashMap<i32, u8>> = std::cell::RefCell::new(HashMap::new());
+    /// Trains that crashed (`Train.derailed`): they move no more until taken apart.
+    static DERAILED: std::cell::RefCell<HashSet<i32>> = std::cell::RefCell::new(HashSet::new());
+    /// Where each player riding a train got on.
+    static BOARDED: std::cell::RefCell<HashMap<i32, Location>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// `long_travel`: getting off a train over 5000 blocks from where one got on.
+fn field_trip(c: &mut Create) {
+    if c.trains.is_empty() && BOARDED.with(|b| b.borrow().is_empty()) {
+        return;
+    }
+    for p in server::online_players() {
+        let riding = server::vehicle(p.id).is_some_and(|v| c.trains.contains_key(&v) || c.train_cars.contains_key(&v));
+        let start = BOARDED.with(|b| b.borrow().get(&p.id).copied());
+        match (riding, start) {
+            (true, None) => BOARDED.with(|b| {
+                b.borrow_mut().insert(p.id, p.location);
+            }),
+            (false, Some(s)) => {
+                BOARDED.with(|b| b.borrow_mut().remove(&p.id));
+                let far = (p.location.x - s.x).hypot(p.location.z - s.z);
+                if far > 5000.0 {
+                    crate::advancements::award(c, &p.name, "long_travel");
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 pub fn tick(c: &mut Create) {
     if c.tick % 10 == 0 && !c.signals.is_empty() {
         show_signals(c);
@@ -702,12 +882,17 @@ pub fn tick(c: &mut Create) {
     if c.tick % 4 == 0 && !c.track_observers.is_empty() {
         watch(c);
     }
+    if c.tick % 10 == 0 {
+        field_trip(c);
+    }
     let ids: Vec<i32> = c.trains.keys().copied().collect();
     let now = c.tick;
     for id in ids {
         let Some(mut t) = c.trains.get(&id).cloned() else { continue };
         if server::get_structure(id).is_none() {
             c.trains.remove(&id);
+            DERAILED.with(|d| d.borrow_mut().remove(&id));
+            HORNS.with(|h| h.borrow_mut().remove(&id));
             continue;
         }
         // A driver who got off lets go.
@@ -720,6 +905,9 @@ pub fn tick(c: &mut Create) {
         let mut want: Option<f64> = None;
         if let Some(d) = t.driver {
             let keys = server::held_keys(d);
+            if keys.as_ref().is_some_and(|k| k.sprint) && now % 10 == 0 {
+                honk(c, id, d);
+            }
             if let Some(k) = keys {
                 t.pick = if k.left { -1 } else if k.right { 1 } else { 0 };
                 if k.jump {
@@ -732,7 +920,7 @@ pub fn tick(c: &mut Create) {
             }
             // `Train.tick`: a driver taking the train past a red signal.
             if t.speed != 0.0 && (now + id as u64) % 5 == 0 {
-                let front = if t.speed > 0.0 { t.a.max(t.b.unwrap_or(t.a)) } else { t.a.min(t.b.unwrap_or(t.a)) };
+                let front = if t.speed > 0.0 { t.hi() } else { t.lo() };
                 if signal_hold(c, &t, id, t.speed > 0.0).is_some_and(|h| (h - front).abs() < 1.5) {
                     if let Some(p) = server::get_player(d) {
                         crate::advancements::award(c, &p.name, "red_signal");
@@ -747,8 +935,8 @@ pub fn tick(c: &mut Create) {
                     let at = place_of(&t, to).unwrap_or(t.a);
                     // Stop with the leading bogey at the station (leading as the train came
                     // towards it: a small overshoot backs up to the same bogey).
-                    let mid = (t.a + t.b.unwrap_or(t.a)) / 2.0;
-                    let front = if at >= mid { t.a.max(t.b.unwrap_or(t.a)) } else { t.a.min(t.b.unwrap_or(t.a)) };
+                    let mid = (t.lo() + t.hi()) / 2.0;
+                    let front = if at >= mid { t.hi() } else { t.lo() };
                     let mut left = at - front;
                     if (now + id as u64) % 5 == 0 {
                         t.held = signal_hold(c, &t, id, left >= 0.0);
@@ -792,6 +980,10 @@ pub fn tick(c: &mut Create) {
             t.speed += d;
         }
         t.speed = t.speed.clamp(-top, top);
+        if DERAILED.with(|d| d.borrow().contains(&id)) {
+            // A crashed train stays where it is until it is taken apart.
+            t.speed = 0.0;
+        }
         if t.speed != 0.0 {
             let v = t.speed;
             if !advance(&mut t, v) {
@@ -799,11 +991,122 @@ pub fn tick(c: &mut Create) {
             }
             let (at, turn) = t.pose();
             let _ = server::move_structure(id, at, Turn::about(Vec3::new(0.0, 1.0, 0.0), turn), 1);
+            for (cid, cat, cturn) in t.car_poses() {
+                let _ = server::move_structure(cid, cat, Turn::about(Vec3::new(0.0, 1.0, 0.0), cturn), 1);
+                if now % 2 == 0 {
+                    contraption::act(cid);
+                }
+            }
             if now % 2 == 0 {
                 contraption::act(id);
             }
+            run_over(c, &t, id);
+            crash(c, &mut t, id);
         }
         c.trains.insert(id, t);
+    }
+}
+
+const HOSTILE: &[&str] = &[
+    "zombie", "husk", "drowned", "skeleton", "stray", "bogged", "creeper", "spider", "cave_spider", "witch", "pillager",
+    "vindicator", "evoker", "ravager", "slime", "magma_cube", "blaze", "ghast", "piglin_brute", "hoglin", "zoglin",
+    "zombified_piglin", "wither_skeleton", "enderman", "endermite", "silverfish", "phantom", "vex", "guardian",
+    "elder_guardian", "shulker", "breeze", "zombie_villager", "warden",
+];
+
+/// Whether a player is aboard a train (on any of its carriages).
+fn aboard(c: &Create, train: i32, t: &Train, player: i32) -> bool {
+    server::vehicle(player).is_some_and(|v| v == train || t.cars.iter().any(|car| car.id == v) || c.train_cars.get(&v) == Some(&train))
+}
+
+/// The place a block and a half ahead of the leading bogey, the way the train goes.
+fn nose(t: &Train) -> (f64, f64, f64) {
+    if t.speed >= 0.0 {
+        t.point(t.hi() + 1.5)
+    } else {
+        t.point(t.lo() - 1.5)
+    }
+}
+
+/// `CarriageContraptionEntity`'s running over: what stands in front of a train going fast
+/// is hurt and thrown aside; a hostile mob hit while a player drives is `train_roadkill`.
+fn run_over(c: &mut Create, t: &Train, id: i32) {
+    if t.speed.abs() < 0.1 {
+        return;
+    }
+    let (x, y, z) = nose(t);
+    let at = Location { x, y: y + 1.0, z, ..state::block_pos(&(t.dim, Pos::new(0, 0, 0))).center() };
+    let hit = (t.speed.abs() * 10.0) as f32;
+    for e in server::entities_near(at.clone(), 1.6) {
+        if e.kind == "minecraft:item" || e.kind.ends_with("_display") || e.kind.ends_with("armor_stand") || e.health <= 0.0 {
+            continue;
+        }
+        if server::get_player(e.id).is_some() && aboard(c, id, t, e.id) || server::vehicle(e.id).is_some() {
+            continue;
+        }
+        server::damage(e.id, hit, None);
+        let (dx, dz) = (e.location.x - x, e.location.z - z);
+        let n = dx.hypot(dz).max(0.1);
+        server::add_velocity(e.id, Vec3::new(dx / n * 0.6 + t.speed.signum() * 0.2, 0.4, dz / n * 0.6));
+        let kind = e.kind.trim_start_matches("minecraft:");
+        if HOSTILE.contains(&kind) {
+            if let Some(p) = t.driver.and_then(server::get_player) {
+                crate::advancements::award(c, &p.name, "train_roadkill");
+            }
+        }
+    }
+}
+
+/// `Train.collideWithOtherTrains`: a train running into another stops dead, and so does the
+/// other; whoever rides either sees it (`train_crash`), and a driver backing into it gets
+/// `train_crash_backwards`.
+fn crash(c: &mut Create, t: &mut Train, id: i32) {
+    let (x, y, z) = nose(t);
+    let mut hit = None;
+    for (oid, o) in c.trains.iter() {
+        if *oid == id || o.dim != t.dim {
+            continue;
+        }
+        let (lo, hi) = (o.lo() - 1.5, o.hi() + 1.5);
+        let mut s = lo;
+        while s <= hi {
+            let (px, py, pz) = o.point(s);
+            if (px - x).powi(2) + (pz - z).powi(2) < 1.0 && (py - y).abs() < 2.0 {
+                hit = Some(*oid);
+                break;
+            }
+            s += 0.5;
+        }
+        if hit.is_some() {
+            break;
+        }
+    }
+    let Some(oid) = hit else { return };
+    let backwards = t.speed < 0.0;
+    t.speed = 0.0;
+    if let Some(o) = c.trains.get_mut(&oid) {
+        o.speed = 0.0;
+    }
+    DERAILED.with(|d| {
+        let mut d = d.borrow_mut();
+        d.insert(id);
+        d.insert(oid);
+    });
+    let at = Location { x, y: y + 1.0, z, ..state::block_pos(&(t.dim, Pos::new(0, 0, 0))).center() };
+    server::play_sound("minecraft:entity.generic.explode", at.clone(), 1.0, 1.2, None);
+    let _ = server::spawn_particle("minecraft:explosion", at, 3, Vec3::new(0.5, 0.5, 0.5), 0.0, None);
+    let other = c.trains.get(&oid).cloned();
+    let riders: Vec<Player> = server::online_players()
+        .into_iter()
+        .filter(|p| aboard(c, id, t, p.id) || other.as_ref().is_some_and(|o| aboard(c, oid, o, p.id)))
+        .collect();
+    for p in riders {
+        crate::advancements::award(c, &p.name, "train_crash");
+    }
+    if backwards {
+        if let Some(p) = t.driver.and_then(server::get_player) {
+            crate::advancements::award(c, &p.name, "train_crash_backwards");
+        }
     }
 }
 
@@ -940,6 +1243,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn track_runs() {
+        let r = track_run(Pos::new(0, 0, 0), Pos::new(3, 1, 2), Some(Dir::East)).unwrap();
+        let ps: Vec<(i32, i32, i32)> = r.iter().map(|(p, _)| (p.x, p.y, p.z)).collect();
+        assert_eq!(ps, vec![(1, 1, 0), (2, 1, 0), (3, 1, 0), (3, 1, 1), (3, 1, 2)]);
+        assert_eq!(r[2].1, Dir::East);
+        assert_eq!(r[3].1, Dir::South);
+        assert!(track_run(Pos::new(0, 0, 0), Pos::new(1, 3, 0), None).is_err());
+    }
+
+    #[test]
     fn schedule_stops() {
         assert_eq!(Stop::parse(" Beta "), Stop { station: "Beta".into(), ..Default::default() });
         let s = Stop::parse("North End [10s redstone time 6000 riders 2]");
@@ -1038,4 +1351,217 @@ pub fn hand_schedule(c: &mut Create, player: &Player, k: Key, held: &ItemStack) 
     }
     say("§athe train takes the schedule");
     crate::advancements::award(c, &player.name, "conductor");
+}
+
+// ---------------------------------------------------------------- making bogeys
+
+/// `StationBlockEntity.trackClicked`: railway casing used on the track a station puts trains
+/// together on makes a bogey above it; the wrench on a bogey there switches its size.
+/// Whether the click was taken.
+pub fn track_clicked(c: &Create, player: &Player, at: BlockPos, held: &str) -> bool {
+    let k = state::key(&at);
+    let here = server::get_block(at);
+    let (track, bogey) = if is_track(&here) {
+        (k.1, None)
+    } else if is_bogey(&here) && held == crate::plugin::WRENCH {
+        (k.1.offset(Dir::Down), Some(here.clone()))
+    } else {
+        return false;
+    };
+    if bogey.is_none() && held != CASING {
+        return false;
+    }
+    let near_station = c.stations.keys().filter(|s| s.0 == k.0 && (s.1.x - track.x).abs() <= MAX_LENGTH as i32 && (s.1.z - track.z).abs() <= MAX_LENGTH as i32).any(|s| station_track(s).is_some_and(|st| station_line(k.0, st).contains(&track)));
+    if !near_station {
+        if bogey.is_none() {
+            server::send_action_bar(player.id, "§cBogeys are made on the track by a station");
+            return true;
+        }
+        return false;
+    }
+    let up = state::block_pos(&(k.0, track.offset(Dir::Up)));
+    if let Some(old) = bogey {
+        let facing = world::prop(&old, "facing").unwrap_or("north").to_string();
+        let to = if world::id(&old) == BOGEY { LARGE_BOGEY } else { BOGEY };
+        let _ = server::set_block(up, &format!("{to}[facing={facing}]"));
+        server::play_sound("minecraft:block.copper.place", up.center(), 0.6, 1.2, None);
+        return true;
+    }
+    let above = server::get_block(up);
+    if server::get_block_info(&above).is_some_and(|i| i.hardness < 0.0) {
+        return true;
+    }
+    if !world::is_air(&above) {
+        server::break_block(up, true);
+    }
+    let along = axis_of(&here).unwrap_or(Dir::North);
+    let _ = server::set_block(up, &format!("{BOGEY}[facing={}]", along.name()));
+    server::play_sound("minecraft:block.netherite_block.place", up.center(), 0.8, 0.8, None);
+    if player.game_mode != GameMode::Creative {
+        server::take_item(player.id, CASING, 1);
+    }
+    server::send_action_bar(player.id, "§6Bogey made");
+    true
+}
+
+// ---------------------------------------------------------------- laying track
+
+/// Laying a run of track between two places (`TrackPlacement`): Create bends one smooth
+/// curve between them; here the run goes straight along one way and then the other,
+/// turning at a corner piece, and climbs or drops a block at a time on the straight parts.
+/// The pieces to lay from `from` to `to`, with the way each runs; `first` says which way
+/// to go first (the way the track at `from` runs, if it is track).
+pub fn track_run(from: Pos, to: Pos, first: Option<Dir>) -> Result<Vec<(Pos, Dir)>, String> {
+    let (dx, dz) = (to.x - from.x, to.z - from.z);
+    let x_first = match first.map(|d| d.axis()) {
+        Some(crate::kinetics::Axis::Z) => dz == 0,
+        _ => dx != 0,
+    };
+    let leg = |n: i32, along_x: bool| -> Vec<Dir> {
+        let d = if along_x { if n > 0 { Dir::East } else { Dir::West } } else if n > 0 { Dir::South } else { Dir::North };
+        vec![d; n.unsigned_abs() as usize]
+    };
+    let mut steps = if x_first { leg(dx, true) } else { leg(dz, false) };
+    let corner = steps.len();
+    steps.extend(if x_first { leg(dz, false) } else { leg(dx, true) });
+    if steps.len() > 64 {
+        return Err("too long: at most 64 pieces at a time".into());
+    }
+    // Climbs (or drops) go on straight steps whose piece and the one before it run the same
+    // way: not onto or off the corner, nor the first step off a turn.
+    let dy = to.y - from.y;
+    let mut climbs: Vec<usize> = Vec::new();
+    for i in 0..steps.len() {
+        let before = if i == 0 { first.unwrap_or(steps[0]) } else { steps[i - 1] };
+        let corner_piece = corner > 0 && corner < steps.len() && (i == corner - 1 || i == corner);
+        if before.axis() == steps[i].axis() && !corner_piece && steps.get(i + 1).is_none_or(|n| n.axis() == steps[i].axis()) {
+            climbs.push(i);
+        }
+    }
+    if climbs.len() < dy.unsigned_abs() as usize {
+        return Err("too steep: track climbs at most a block for each block along".into());
+    }
+    let climb_at: HashSet<usize> = climbs.into_iter().take(dy.unsigned_abs() as usize).collect();
+    let mut out = Vec::new();
+    let mut p = from;
+    for (i, d) in steps.iter().enumerate() {
+        p = p.offset(*d);
+        if climb_at.contains(&i) {
+            p = p.add(0, dy.signum(), 0);
+        }
+        // A corner piece runs the way the run arrives at it.
+        out.push((p, *d));
+    }
+    Ok(out)
+}
+
+/// Sneak-using track: the first click marks where the run starts, the second lays it.
+pub fn lay_track(c: &mut Create, player: &Player, clicked: BlockPos, face: Option<Direction>) -> bool {
+    let k = state::key(&clicked);
+    let here = server::get_block(clicked);
+    let spot = if is_track(&here) {
+        k.1
+    } else if face == Some(Direction::Up) || face.is_none() {
+        k.1.offset(Dir::Up)
+    } else {
+        return false;
+    };
+    let say = |m: &str| server::send_action_bar(player.id, &format!("§6Track§7: {m}"));
+    let Some((sd, start)) = c.track_start.remove(&player.id) else {
+        c.track_start.insert(player.id, (k.0, spot));
+        say("now sneak-click where the run ends");
+        return true;
+    };
+    if sd != k.0 || start == spot {
+        say("§cstart again");
+        return true;
+    }
+    let first = track_at(sd, start).and_then(|s| axis_of(&s));
+    let run = match track_run(start, spot, first) {
+        Ok(r) => r,
+        Err(e) => {
+            say(&format!("§c{e}"));
+            return true;
+        }
+    };
+    // The start piece is already there when it is track; the rest must be free.
+    let pieces: Vec<(Pos, Dir)> = run.into_iter().filter(|(p, _)| track_at(sd, *p).is_none()).collect();
+    for (p, _) in &pieces {
+        let s = contraption::block(sd, *p);
+        if !world::is_air(&s) && !world::is_passable(&s) {
+            say("§csomething is in the way");
+            return true;
+        }
+    }
+    let need = pieces.len() as u32 + if track_at(sd, start).is_none() { 1 } else { 0 };
+    if player.game_mode != GameMode::Creative {
+        let have: u32 = server::inventory(player.id).iter().flatten().filter(|s| s.id == TRACK).map(|s| s.count as u32).sum();
+        if have < need {
+            say(&format!("§cneeds {need} track"));
+            return true;
+        }
+        server::take_item(player.id, TRACK, need);
+    }
+    if track_at(sd, start).is_none() {
+        let d = pieces.first().map(|(_, d)| *d).unwrap_or(Dir::North);
+        let _ = server::set_block(state::block_pos(&(sd, start)), &format!("{TRACK}[facing={}]", d.name()));
+    }
+    for (p, d) in &pieces {
+        let _ = server::set_block(state::block_pos(&(sd, *p)), &format!("{TRACK}[facing={}]", d.name()));
+    }
+    server::play_sound("minecraft:block.metal.place", state::block_pos(&(sd, spot)).center(), 0.8, 1.0, None);
+    say(&format!("laid {need} pieces"));
+    true
+}
+
+/// `StationSummaryDisplaySource` / `TrainTimetable`: for a station, each train whose
+/// schedule calls there, with when it is due: `Now` for one standing there, else the time
+/// at full speed over the straight distance (`in 12s`, `in 3min`).
+pub fn timetable(c: &Create, k: &Key) -> Option<Vec<String>> {
+    let s = c.stations.get(k)?;
+    let track = station_track(k)?;
+    let here = train_at(c, track);
+    let mut rows: Vec<(f64, String)> = Vec::new();
+    let mut ids: Vec<&i32> = c.trains.keys().collect();
+    ids.sort();
+    for (n, id) in ids.into_iter().enumerate() {
+        let t = &c.trains[id];
+        if t.dim != k.0 {
+            continue;
+        }
+        let calls = t.schedule.iter().any(|e| Stop::parse(e).station.eq_ignore_ascii_case(&s.name));
+        if Some(*id) == here && (calls || t.schedule.is_empty()) {
+            rows.push((0.0, format!("Train {} Now", n + 1)));
+            continue;
+        }
+        if !calls {
+            continue;
+        }
+        let (x, _, z) = t.point(t.a);
+        let d = ((x - track.x as f64).powi(2) + (z - track.z as f64).powi(2)).sqrt();
+        let secs = d / TOP / 20.0 + (t.until.saturating_sub(c.tick) as f64) / 20.0;
+        let when = if secs < 60.0 { format!("in {}s", secs.ceil() as i64) } else { format!("in {}min", (secs / 60.0).ceil() as i64) };
+        rows.push((secs, format!("Train {} {when}", n + 1)));
+    }
+    rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    Some(rows.into_iter().map(|r| r.1).collect())
+}
+
+/// The driver sprinting sounds the train's whistle, if it has one (`HonkPacket`); doing so
+/// while moving is `train_whistle`.
+fn honk(c: &mut Create, id: i32, driver: i32) {
+    let Some(size) = HORNS.with(|h| h.borrow().get(&id).copied()) else { return };
+    let Some(st) = server::get_structure(id) else { return };
+    let sound = match size {
+        0 => "minecraft:block.note_block.chime",
+        1 => "minecraft:block.note_block.flute",
+        _ => "minecraft:block.note_block.didgeridoo",
+    };
+    server::play_sound(sound, st.at.clone(), 3.0, 0.8, None);
+    let _ = server::spawn_particle("minecraft:cloud", st.at.offset(0.0, 1.5, 0.0), 4, Vec3::new(0.2, 0.3, 0.2), 0.02, None);
+    if c.trains.get(&id).is_some_and(|t| t.speed.abs() > 0.01) {
+        if let Some(p) = server::get_player(driver) {
+            crate::advancements::award(c, &p.name, "train_whistle");
+        }
+    }
 }

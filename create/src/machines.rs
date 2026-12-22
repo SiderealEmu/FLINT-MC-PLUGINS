@@ -11,7 +11,7 @@ use crate::recipes::{self, FanKind};
 use crate::state::{self, Key, Stack};
 use crate::world;
 use flint_plugin::prelude::*;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 pub const STACK: u32 = 64;
 
@@ -344,6 +344,7 @@ fn press(c: &mut Create, k: Key, speed: f32) {
         if st.run_ticks == CYCLE / 2 && speed != 0.0 {
             if let Some(r) = pressing {
                 crate::advancements::note(&k, "mechanical_press");
+                tracks_pressed(&k, r);
                 if on_belt {
                     let made = recipes::roll_results(r, &mut || 1.0).into_iter().map(|(i, n)| (i.to_string(), n as u32)).collect();
                     crate::belt::process_held(c, &basin, made);
@@ -397,6 +398,7 @@ fn press(c: &mut Create, k: Key, speed: f32) {
             let made: Vec<(String, u32)> = recipes::roll_results(r, &mut || 1.0).into_iter().map(|(i, n)| (i.to_string(), n as u32)).collect();
             replace_item(&it, it.count - 1, &made);
             crate::advancements::note(&k, "mechanical_press");
+            tracks_pressed(&k, r);
             let _ = server::spawn_particle("minecraft:crit", below.center(), 6, Vec3::new(0.2, 0.05, 0.2), 0.05, None);
         }
         server::play_sound("minecraft:block.anvil.land", pos.center(), 0.25, 0.75 + speed.abs() / 1024.0, None);
@@ -412,6 +414,28 @@ fn press(c: &mut Create, k: Key, speed: f32) {
     st.run_ticks += step;
     if prev < CYCLE / 2 && st.run_ticks >= CYCLE / 2 {
         st.run_ticks = CYCLE / 2;
+    }
+}
+
+thread_local! {
+    /// Train track each press has made (`MechanicalPressBlockEntity.tracksCreated`).
+    static TRACKS: std::cell::RefCell<HashMap<Key, u32>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// Counts the track a press makes: past 1000 from one press is `track_crafting_factory`.
+fn tracks_pressed(k: &Key, r: &recipes::Proc) {
+    let n: u32 = r.results.iter().filter(|o| o.item.ends_with("track") && o.chance >= 1.0).map(|o| o.count as u32).sum();
+    if n == 0 {
+        return;
+    }
+    let total = TRACKS.with(|t| {
+        let mut t = t.borrow_mut();
+        let e = t.entry(*k).or_insert(0);
+        *e += n;
+        *e
+    });
+    if total >= 1000 {
+        crate::advancements::note(k, "track_crafting_factory");
     }
 }
 

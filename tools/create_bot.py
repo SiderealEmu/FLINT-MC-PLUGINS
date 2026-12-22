@@ -2464,6 +2464,450 @@ def main():
     op.run("kill @e[type=armor_stand,tag=pl]", 0.3)
     expect(xs and max(xs) > 155.0, f"a pushed plough throws the armour stand ahead (x {xs}, {info(op, 150, fy, zp)})")
 
+    # 103. A train of two carriages (a gap between them) runs to its station as one train
+    # and is put down with the gap kept.
+    zt = 1170
+    near(224, fy, zt - 4)
+    op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 1} air")
+    op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zt} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 228 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 229 {fy + 1} {zt} create:railway_casing", 0.5)
+    give_held("create:super_glue")
+    for a2, b2 in ((223, 226), (228, 229)):
+        near(a2 + 1, fy, zt - 3)
+        op.use_on(a2, fy + 1, zt, 2)
+        op.pump(0.5)
+        op.use_on(b2, fy + 1, zt, 2)
+        op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} name Nu", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} name Xi", 0.3)
+    r = " ".join(op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6))
+    gone = passed(op, f"if block 229 {fy + 1} {zt} minecraft:air") and passed(op, f"if block 223 {fy + 1} {zt} minecraft:air")
+    op.run(f"create station 222 {fy} {zt + 1} schedule 0 Xi", 0.3)
+    near(236, fy, zt - 4)
+    there = ""
+    for _ in range(15):
+        op.pump(1.0)
+        there = info(op, 238, fy, zt + 1)
+        if "a train is here" in there:
+            break
+    op.pump(1.0)
+    op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
+    row = "".join("B" if passed(op, f"if block {x} {fy + 1} {zt} create:small_bogey", 0.1) else "C" if passed(op, f"if block {x} {fy + 1} {zt} create:railway_casing", 0.1) else "K" if passed(op, f"if block {x} {fy + 1} {zt} create:controls", 0.1) else "." for x in range(228, 242))
+    expect(gone and "a train is here" in there and "BCKB.BC" in row, f"two carriages run as one train and land with their gap ({r}, {gone}, {there}, row from 228: {row})")
+
+    # 104. Railway casing used on a station's track makes a bogey; the wrench makes it large.
+    zt = 1180
+    near(224, fy, zt - 3)
+    op.run(f"fill 218 {fy} {zt - 1} 232 {fy + 3} {zt + 1} air")
+    op.run(f"fill 220 {fy} {zt} 230 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station", 0.3)
+    give_held("create:railway_casing", 2)
+    op.use_on(224, fy, zt, 1)
+    op.pump(0.6)
+    made = passed(op, f"if block 224 {fy + 1} {zt} create:small_bogey[facing=east]")
+    give_held("create:wrench")
+    op.use_on(224, fy + 1, zt, 1)
+    op.pump(0.6)
+    large = passed(op, f"if block 224 {fy + 1} {zt} create:large_bogey")
+    op.run("clear CreateOp", 0.3)
+    expect(made and large, f"casing on the track makes a bogey, the wrench a large one ({made}, {large})")
+
+    # 105. Sneak-using track on two places lays a run between them, turning at a corner.
+    zt = 1190
+    near(223, fy, zt - 2)
+    op.run(f"fill 218 {fy} {zt - 1} 230 {fy + 3} {zt + 5} air")
+    give_held("create:track", 64)
+    op.sneak(True)
+    op.use_on(220, fy - 1, zt, 1)
+    op.pump(0.6)
+    near(226, fy, zt + 2)
+    op.sneak(True)
+    op.use_on(226, fy - 1, zt + 4, 1)
+    op.pump(0.6)
+    op.sneak(False)
+    op.run("clear CreateOp", 0.3)
+    op.pump(0.5)
+    laid = [x for x in range(220, 227) if passed(op, f"if block {x} {fy} {zt} create:track", 0.3)]
+    down = [z for z in range(zt + 1, zt + 5) if passed(op, f"if block 226 {fy} {z} create:track[facing=south]", 0.3)]
+    expect(len(laid) == 7 and len(down) == 4, f"a run of track is laid between two places ({laid}, {down})")
+
+    # 106. Contraption controls set to drills and switched off leave a roller working: pushed
+    # into a cobblestone, the roller crushes it.
+    zc3 = 1200
+    near(152, fy, zc3 - 4)
+    op.run(f"fill 146 {fy} {zc3 - 1} 158 {fy + 2} {zc3 + 1} air")
+    op.run(f"fill 146 {fy - 1} {zc3 - 1} 158 {fy - 1} {zc3 + 1} minecraft:stone")
+    op.run(f"fill 147 {fy} {zc3} 149 {fy} {zc3} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 150 {fy} {zc3} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 151 {fy} {zc3} create:contraption_controls[facing=north]")
+    op.run(f"setblock 152 {fy} {zc3} create:mechanical_roller[facing=east]", 0.3)
+    op.run(f"setblock 154 {fy} {zc3} minecraft:cobblestone", 0.3)
+    give_held("create:mechanical_drill")
+    op.use_on(151, fy, zc3, 2)
+    op.pump(0.6)
+    give_held("minecraft:stick")
+    op.use_on(151, fy, zc3, 2)
+    op.pump(0.6)
+    off = passed(op, f"if block 151 {fy} {zc3} create:contraption_controls_off")
+    op.run(f"setblock 150 {fy} {zc3 - 1} create:creative_motor[facing=south]")
+    for _ in range(4):
+        op.pump(1.5)
+    if not (passed(op, f"if block 151 {fy} {zc3} create:mechanical_piston_head") or passed(op, f"if block 151 {fy} {zc3} create:piston_extension_pole")):
+        op.run(f"setblock 150 {fy} {zc3 - 1} air")
+        op.run(f"setblock 150 {fy} {zc3 + 1} create:creative_motor[facing=north]")
+        for _ in range(4):
+            op.pump(1.5)
+    crushed = not passed(op, f"if block 154 {fy} {zc3} minecraft:cobblestone")
+    op.run("clear CreateOp", 0.3)
+    expect(off and crushed, f"controls set to drills leave the roller working ({off}, {crushed}, {info(op, 150, fy, zc3)})")
+
+    # 107. A loaded minecart picked up with a wrench (sneaking) becomes an item, chest
+    # contents and all; used on a rail, it is a loaded cart again.
+    import re
+    zr = 1210
+    near(193, fy, zr - 3)
+    op.run(f"fill 186 {fy} {zr - 1} 200 {fy + 3} {zr + 1} air")
+    op.run(f"setblock 190 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"setblock 190 {fy - 1} {zr + 1} minecraft:redstone_block")
+    op.run(f"fill 189 {fy} {zr} 199 {fy} {zr} minecraft:rail[shape=east_west]")
+    op.run(f'setblock 190 {fy + 1} {zr} minecraft:chest{{Items:[{{Slot:0b,id:"minecraft:diamond",count:3}}]}}', 0.5)
+    before = len(op.events)
+    op.run(f"summon minecart 190.5 {fy} {zr}.5", 1.0)
+    carts = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    op.pump(1.0)
+    rode = passed(op, f"if block 190 {fy + 1} {zr} minecraft:air")
+    give_held("create:wrench")
+    op.run(f"tp CreateOp 191.5 {fy} {zr - 1}.5", 0.4)
+    op.sneak(True)
+    for eid in carts:
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x01")
+        op.pump(0.4)
+    op.sneak(False)
+    op.pump(0.5)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.6))
+    got = "minecart_contraption" in inv
+    gone = not passed(op, "if entity @e[type=minecart,distance=..40]")
+    back = chest = False
+    m = re.search(r'Slot: (\d+)b[^{}]*?(?:\{[^{}]*?\{[^{}]*minecart_contraption)', inv)
+    if got:
+        slot = None
+        for part in re.split(r'\}, \{', inv):
+            if "minecart_contraption" in part:
+                sm = re.search(r'Slot: (\d+)b', part)
+                slot = int(sm.group(1)) if sm else None
+        if slot is not None and slot != 0:
+            op.run(f"item replace entity CreateOp hotbar.0 from entity CreateOp {'hotbar.' + str(slot) if slot < 9 else 'inventory.' + str(slot - 9)}", 0.3)
+        op.run(f"setblock 190 {fy - 1} {zr} stone", 0.3)
+        op.run(f"setblock 190 {fy - 1} {zr + 1} stone", 0.3)
+        op.use_on(194, fy, zr, 1)
+        op.pump(1.0)
+        back = passed(op, "if entity @e[type=minecart,distance=..40]") and passed(op, f"if block 194 {fy + 1} {zr} minecraft:air")
+        op.run(f"setblock 196 {fy - 1} {zr} create:cart_assembler", 0.3)
+        op.run(f"summon armor_stand 194.5 {fy} {zr}.5 {{Invisible:1b,NoGravity:1b}}", 0.2)
+        op.run(f"kill @e[type=armor_stand]", 0.2)
+        op.run("execute as @e[type=minecart] run data merge entity @s {Motion:[0.4d,0d,0d]}", 0.2)
+        for _ in range(10):
+            op.pump(1.0)
+            if passed(op, f"if block 196 {fy + 1} {zr} minecraft:chest"):
+                chest = True
+                break
+        chest = chest and "diamond" in "".join(op.run(f"data get block 196 {fy + 1} {zr} Items", 0.4))
+    expect(rode and got and gone, f"a wrench picks up a loaded cart as an item ({rode}, {got}, {gone}, carts {carts})")
+    expect(back and chest, f"the item puts the cart back on a rail, and its chest still holds the diamonds ({back}, {chest})")
+    op.run("kill @e[type=minecart]", 0.3)
+
+    # 108. Two carts tied with a minecart coupling: the front one pushed away pulls the
+    # back one after it.
+    zr = 1220
+    near(193, fy, zr - 3)
+    op.run(f"fill 186 {fy - 1} {zr - 1} 230 {fy + 3} {zr + 1} air")
+    op.run(f"fill 186 {fy - 1} {zr} 230 {fy - 1} {zr} stone")
+    op.run(f"fill 186 {fy} {zr} 230 {fy} {zr} minecraft:rail[shape=east_west]", 0.5)
+    before = len(op.events)
+    op.run(f"summon minecart 190.5 {fy} {zr}.5", 0.6)
+    a_ids = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    before = len(op.events)
+    op.run(f"summon minecart 193.5 {fy} {zr}.5", 0.6)
+    b_ids = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    give_held("create:minecart_coupling")
+    op.run(f"tp CreateOp 191.5 {fy} {zr - 1}.5", 0.4)
+    for eid in a_ids[:1] + b_ids[:1]:
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
+        op.pump(0.4)
+    op.run(f"execute as @e[type=minecart,x=193,y={fy},z={zr},distance=..1] run data merge entity @s {{Motion:[0.8d,0d,0d]}}", 0.2)
+    op.pump(3.0)
+    moved = not passed(op, f"if entity @e[type=minecart,x=190.5,y={fy},z={zr}.5,distance=..1]")
+    expect(moved, f"a coupled cart is pulled along by the cart it is tied to (carts {a_ids[:1]} {b_ids[:1]})")
+    op.run("kill @e[type=minecart]", 0.3)
+
+    # 109. A train on its schedule runs over a pig standing on the track (hurting it), then
+    # crashes into a train standing further on and stops dead short of its station.
+    import re
+    zr = 1240
+    near(226, fy, zr - 4)
+    op.run(f"fill 218 {fy} {zr - 1} 264 {fy + 3} {zr + 1} air")
+    op.run(f"fill 220 {fy} {zr} 240 {fy} {zr} create:track[facing=east]")
+    op.run(f"fill 244 {fy} {zr} 262 {fy} {zr} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zr + 1} create:track_station")
+    op.run(f"setblock 248 {fy} {zr + 1} create:track_station")
+    op.run(f"setblock 258 {fy} {zr + 1} create:track_station")
+    for x0 in (223, 249):
+        op.run(f"setblock {x0} {fy + 1} {zr} create:small_bogey[facing=east]")
+        op.run(f"setblock {x0 + 1} {fy + 1} {zr} create:railway_casing")
+        op.run(f"setblock {x0 + 2} {fy + 1} {zr} create:controls[facing=east]")
+        op.run(f"setblock {x0 + 3} {fy + 1} {zr} create:small_bogey[facing=east]", 0.4)
+    near(237, fy, zr - 4)
+    give_held("create:super_glue")
+    for x0 in (223, 249):
+        near(x0 + 1, fy, zr - 2)
+        op.use_on(x0, fy + 1, zr, 2)
+        op.pump(0.5)
+        op.use_on(x0 + 3, fy + 1, zr, 2)
+        op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    near(237, fy, zr - 4)
+    op.run(f"create station 222 {fy} {zr + 1} name Rho", 0.3)
+    op.run(f"create station 248 {fy} {zr + 1} name Sigma", 0.3)
+    op.run(f"create station 258 {fy} {zr + 1} name Tau", 0.3)
+    # The two stretches are joined once each train is put together on its own.
+    op.run(f"create station 248 {fy} {zr + 1} assemble", 0.6)
+    op.run(f"create station 222 {fy} {zr + 1} assemble", 0.6)
+    op.run(f"fill 241 {fy} {zr} 243 {fy} {zr} create:track[facing=east]", 0.4)
+    op.run(f"summon pig 238.5 {fy + 1} {zr}.5 {{NoAI:1b,Tags:[\"roadpig\"]}}", 0.4)
+    op.run(f"create station 222 {fy} {zr + 1} schedule 0 Tau", 0.3)
+    for _ in range(14):
+        op.pump(1.0)
+    hp = "".join(op.run("data get entity @e[tag=roadpig,limit=1] Health", 0.4))
+    m = re.search(r"([\d.]+)f", hp)
+    hurt = (m is None) or float(m.group(1)) < 10.0
+    there = info(op, 258, fy, zr + 1)
+    stopped = "a train is here" not in there
+    expect(hurt, f"a running train hurts a pig on the track ({hp})")
+    expect(stopped, f"a train crashing into another stops short of its station ({there})")
+    op.run(f"create station 248 {fy} {zr + 1} apart", 0.6)
+    op.run("kill @e[tag=roadpig]", 0.3)
+
+    # 110. A belt carries a water bucket into a row of two item drains: the first empties
+    # it, and the empty bucket goes on across the second and out onto the ground beyond.
+    zd = 1260
+    near(213, fy, zd + 3)
+    op.run(f"fill 206 {fy - 1} {zd - 2} 224 {fy + 3} {zd + 2} air")
+    op.run(f"fill 206 {fy - 1} {zd - 2} 224 {fy - 1} {zd + 2} stone")
+    op.run(f"setblock 210 {fy} {zd - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 210 {fy} {zd} create:shaft[axis=z]")
+    op.run(f"setblock 216 {fy} {zd} create:shaft[axis=z]", 0.6)
+    give_held("create:belt_connector", 2)
+    for _ in range(3):
+        op.use_on(210, fy, zd, 1)
+        op.pump(0.6)
+        op.use_on(216, fy, zd, 1)
+        op.pump(0.8)
+        if "Mechanical Belt" in info(op, 213, fy, zd):
+            break
+    op.run("clear CreateOp", 0.3)
+    # It carries west: drains at its west end, in a row.
+    op.run(f"setblock 209 {fy} {zd} create:item_drain")
+    op.run(f"setblock 208 {fy} {zd} create:item_drain", 0.5)
+    op.run(f'summon item 215.5 {fy + 1.2} {zd}.5 {{Item:{{id:"minecraft:water_bucket",count:1}}}}', 0.3)
+    out = False
+    for _ in range(15):
+        op.pump(1.0)
+        if passed(op, f"if entity @e[type=item,x=206,y={fy},z={zd},dx=2,dy=2,dz=1,nbt={{Item:{{id:\"minecraft:bucket\"}}}}]"):
+            out = True
+            break
+    first = info(op, 209, fy, zd)
+    expect(out and "water 1000" in first, f"a bucket crosses a row of drains, emptied on the way, and comes out beyond ({out}, {first}, {info(op, 208, fy, zd)})")
+
+    # 111. Two pumps push water and lava into one line of pipes from either end: where the
+    # flows meet, the pipe breaks and cobblestone is left in its place.
+    zx = 1270
+    near(204, fy, zx - 3)
+    op.run(f"fill 198 {fy - 1} {zx - 1} 210 {fy + 2} {zx + 1} stone")
+    op.run(f"fill 198 {fy + 1} {zx} 210 {fy + 2} {zx} air")
+    op.run(f"setblock 200 {fy} {zx} minecraft:water")
+    op.run(f"setblock 201 {fy} {zx} create:mechanical_pump[facing=east]")
+    op.run(f"fill 202 {fy} {zx} 206 {fy} {zx} create:fluid_pipe")
+    op.run(f"setblock 207 {fy} {zx} create:mechanical_pump[facing=west]")
+    op.run(f"setblock 208 {fy} {zx} minecraft:lava", 0.5)
+    op.run(f"setblock 201 {fy + 1} {zx} create:cogwheel[axis=x]")
+    op.run(f"setblock 207 {fy + 1} {zx} create:cogwheel[axis=x]")
+    op.run(f"setblock 200 {fy + 1} {zx} create:creative_motor[facing=east]")
+    op.run(f"setblock 208 {fy + 1} {zx} create:creative_motor[facing=west]", 0.5)
+    met = []
+    for _ in range(8):
+        op.pump(1.0)
+        met = [x for x in range(202, 207) if passed(op, f"if block {x} {fy} {zx} minecraft:cobblestone", 0.2)]
+        if met:
+            break
+    expect(len(met) == 1, f"water and lava pumped into one pipe meet and leave cobblestone ({met}, {info(op, 201, fy, zx)}, {info(op, 207, fy, zx)})")
+    op.run(f"fill 198 {fy - 1} {zx - 1} 210 {fy + 2} {zx + 1} air", 0.3)
+
+    # 112. A pump pushing water out of an open pipe end onto a lava source turns it to obsidian.
+    zo = 1280
+    near(202, fy, zo - 3)
+    op.run(f"fill 198 {fy - 1} {zo - 1} 207 {fy + 2} {zo + 1} stone")
+    op.run(f"fill 198 {fy} {zo} 207 {fy + 2} {zo} air")
+    op.run(f"setblock 200 {fy} {zo} create:fluid_tank")
+    op.run(f"setblock 201 {fy} {zo} create:fluid_pipe")
+    op.run(f"setblock 202 {fy} {zo} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 203 {fy} {zo} create:fluid_pipe")
+    op.run(f"setblock 204 {fy} {zo} minecraft:lava")
+    op.run(f"fill 205 {fy} {zo} 205 {fy + 1} {zo} stone")
+    op.run(f"setblock 204 {fy + 1} {zo} stone", 0.5)
+    give_held("minecraft:water_bucket")
+    use_until(200, fy, zo, 1, "minecraft:water 1000")
+    op.run(f"setblock 202 {fy + 1} {zo} create:cogwheel[axis=x]")
+    op.run(f"setblock 201 {fy + 1} {zo} create:creative_motor[facing=east]", 0.5)
+    obs = False
+    for _ in range(8):
+        op.pump(1.0)
+        if passed(op, f"if block 204 {fy} {zo} minecraft:obsidian", 0.2):
+            obs = True
+            break
+    expect(obs, f"water poured from a pipe onto lava makes obsidian ({info(op, 200, fy, zo)})")
+    op.run(f"fill 198 {fy - 1} {zo - 1} 207 {fy + 2} {zo + 1} air", 0.3)
+
+    # 113. A display link on a station writes its timetable on a display board: a train
+    # due there, then the train standing there.
+    zt = 1290
+    near(230, fy, zt - 4)
+    op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 3} air")
+    op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zt} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zt} create:small_bogey[facing=east]", 0.5)
+    near(225, fy, zt - 2)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.run(f"create station 222 {fy} {zt + 1} name Phi", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} name Chi", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6)
+    op.run(f"fill 236 {fy} {zt + 3} 237 {fy + 1} {zt + 3} create:display_board[facing=south]", 0.4)
+    near(237, fy, zt - 1)
+    give_held("create:display_link")
+    op.use_on(236, fy + 1, zt + 3, 3)
+    op.pump(0.6)
+    op.use_on(238, fy, zt + 1, 1)
+    op.pump(0.8)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} schedule 3 Chi", 0.3)
+    due = now = ""
+    for _ in range(20):
+        op.pump(1.0)
+        t = info(op, 236, fy + 1, zt + 3)
+        if "Train 1 in" in t:
+            due = t
+        if "Train 1 Now" in t:
+            now = t
+            break
+    expect(bool(due) and bool(now), f"a station's timetable on a display board shows the train due, then there ({due} / {now} / {info(op, 238, fy + 1, zt + 1)})")
+    op.run(f"create station 238 {fy} {zt + 1} apart", 0.6)
+
+    # 114. A display link on a boiler's tank writes the boiler's status on a display board.
+    zb2 = 1300
+    near(212, fy, zb2 - 3)
+    op.run(f"fill 206 {fy} {zb2 - 1} 218 {fy + 3} {zb2 + 3} air")
+    op.run(f"setblock 210 {fy} {zb2} create:fluid_tank")
+    op.run(f"setblock 211 {fy} {zb2} create:steam_engine", 0.5)
+    op.run(f"fill 213 {fy} {zb2 + 2} 214 {fy + 1} {zb2 + 2} create:display_board[facing=south]", 0.4)
+    give_held("create:display_link")
+    op.use_on(213, fy + 1, zb2 + 2, 3)
+    op.pump(0.6)
+    op.use_on(210, fy, zb2, 1)
+    op.pump(0.8)
+    op.run("clear CreateOp", 0.3)
+    t = ""
+    for _ in range(5):
+        op.pump(1.0)
+        t = info(op, 213, fy + 1, zb2 + 2)
+        if "Boiler" in t:
+            break
+    expect("Boiler" in t, f"a display link writes a boiler's status on a board ({t} / {info(op, 210, fy + 1, zb2)} / {info(op, 210, fy, zb2)})")
+
+    # 115. A steam whistle on a train sounds when its driver sprints: doing it while moving
+    # is the train_whistle advancement.
+    zw = 1310
+    near(230, fy, zw - 4)
+    op.run(f"fill 218 {fy} {zw - 1} 244 {fy + 3} {zw + 1} air")
+    op.run(f"fill 220 {fy} {zw} 242 {fy} {zw} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zw + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zw} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zw} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zw} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zw} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 2} {zw} create:steam_whistle", 0.5)
+    near(225, fy, zw - 2)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zw, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 2, zw, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zw + 1} name Omega", 0.3)
+    op.run(f"create station 222 {fy} {zw + 1} assemble", 0.6)
+    lifted = passed(op, f"if block 224 {fy + 2} {zw} minecraft:air")
+    op.run(f"create station 222 {fy} {zw + 1} drive", 1.0)
+    for _ in range(12):
+        op.send(43, bytes([0x01 | 0x40]))
+        op.pump(0.25)
+    op.send(43, bytes([0]))
+    op.pump(0.5)
+    whistled = passed(op, "if entity @a[name=CreateOp,advancements={create:train_whistle=true}]")
+    expect(lifted and whistled, f"a driver sprinting sounds the train's whistle ({lifted}, {whistled})")
+    op.sneak(True)
+    op.pump(0.3)
+    op.sneak(False)
+
+    # 116. Two coupled carts share one load: picked up over a powered assembler, it rides
+    # between them along the rail and is put down at the next assembler.
+    zr = 1320
+    near(198, fy, zr - 3)
+    op.run(f"fill 186 {fy - 1} {zr - 1} 215 {fy + 3} {zr + 1} air")
+    op.run(f"fill 186 {fy - 1} {zr} 215 {fy - 1} {zr} stone")
+    op.run(f"setblock 196 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"setblock 208 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"fill 188 {fy} {zr} 213 {fy} {zr} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 196 {fy + 1} {zr} minecraft:oak_planks", 0.5)
+    before = len(op.events)
+    op.run(f"summon minecart 196.5 {fy} {zr}.5", 0.6)
+    a_ids = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    before = len(op.events)
+    op.run(f"summon minecart 193.5 {fy} {zr}.5", 0.6)
+    b_ids = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    give_held("create:minecart_coupling")
+    op.run(f"tp CreateOp 195 {fy} {zr - 1}.5", 0.4)
+    for eid in a_ids[:1] + b_ids[:1]:
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
+        op.pump(0.4)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 196 {fy - 1} {zr + 1} minecraft:redstone_block", 1.0)
+    lifted = passed(op, f"if block 196 {fy + 1} {zr} minecraft:air")
+    op.run(f"execute as @e[type=minecart,x=195,y={fy},z={zr}.5,distance=..4] run data merge entity @s {{Motion:[0.6d,0d,0d]}}", 0.2)
+    down = False
+    for _ in range(12):
+        op.pump(1.0)
+        if passed(op, f"if block 208 {fy + 1} {zr} minecraft:oak_planks", 0.2):
+            down = True
+            break
+    trailed = not passed(op, f"if entity @e[type=minecart,x=193.5,y={fy},z={zr}.5,distance=..1]")
+    xs = "".join(op.run(f"execute as @e[type=minecart,distance=..60] run data get entity @s Pos[0]", 0.4))
+    expect(lifted and down and trailed, f"two coupled carts carry one load to the next assembler ({lifted}, {down}, {trailed}, {xs})")
+    op.run("kill @e[type=minecart]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

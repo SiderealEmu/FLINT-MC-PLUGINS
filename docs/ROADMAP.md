@@ -92,8 +92,12 @@ patch in eighteen chunks; clusters of veins, as Flint has no layered-ore feature
 
 Done: fluid pipes (open ends draw and place water and lava source blocks), the mechanical
 pump (Create's range of 16 and its transfer speed), fluid tanks (joined up to 3x3x32),
-spouts filling items on depots and belts, item drains, copper casing, Create's filling and
-emptying recipes and the foods they make. Fluid arrives through the pipes at once instead
+spouts filling items on depots and belts, item drains (an item coming in from the side,
+off a belt or another drain, is emptied and goes on out of the far side), copper casing, Create's filling and
+emptying recipes and the foods they make. Two pumps pushing different fluids into the
+same pipes break the pipe where the flows meet, leaving cobblestone for water and lava
+(limestone for honey, scoria for chocolate). A pipe pouring water onto lava makes
+obsidian (cobblestone on flowing lava), and lava onto water makes stone. Fluid arrives through the pipes at once instead
 of flowing along them, and the pump does not split its pressure over branches.
 
 Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (faces
@@ -124,14 +128,20 @@ running along turning gantry shafts to the end of the line), the clockwork beari
 and minute hands, three modes), seats, and the actors drills, saws (felling trees),
 harvesters and ploughs, the elevator pulley (floors, calls, Create's speeding up and
 slowing down), redstone contacts and minecart contraptions (the cart assembler sits under
-a vanilla rail, since Flint has no plugin rails) are done too. So are the mechanical roller
+a vanilla rail, since Flint has no plugin rails; sneaking with a wrench picks a loaded cart
+up as a Minecart Contraption item, containers and all, and the item used on a rail puts it
+back; minecart couplings tie two carts so each pulls the other along, and a wrench takes
+them off; a coupled pair picked up by an assembler carries one load between them, turned
+the way they line up) are done too. So are the mechanical roller
 (tunnel mode: it crushes what stands in the two blocks over the ground ahead and hurts what
 is there) and portable storage and fluid interfaces (two facing each other trade with the
 containers or tanks joined to the far one; a redstone signal keeps them apart). Still to do:
-gantry carriages driving powered shafts, coupled carts, deployers and other actors working
+gantry carriages driving powered shafts, deployers and other actors working
 while they move, the roller's paving modes and the interfaces stopping a structure that is
 still moving (both need Flint to let a plugin reach the contents of a moving structure),
-contraption controls' filter and switching them while moving. Moving drills and saws hurt what
+switching contraption controls while moving (Flint structures take no clicks). An actor's item
+used on contraption controls sets which actors they stop (sneaking with an empty hand
+clears it), and the setting goes along with the structure. Moving drills and saws hurt what
 stands where they go, and they and ploughs throw it ahead (`throwEntity`). (Contraption controls are
 done otherwise: used by hand they switch off, and a structure carrying them switched off
 has its drills, saws, harvesters, ploughs and rollers stand idle.)
@@ -149,8 +159,14 @@ Done (second part): train signals (sections of track between signals; red while 
 section holds another train or the signal has a redstone signal, and scheduled trains wait
 before a red one) and train observers (a signal while a train is over their track).
 
-Still to do: Create's curved track between two points, several carriages bending apart,
-large bogeys, cargo conditions on schedules (Flint does not let a plugin see what a moving
+A train can be several carriages: blocks that hang together on their own one or two bogeys
+are a carriage, each its own structure following the track a set distance from the first,
+so they bend apart on turns (six or more earn the long train advancement). Bogeys are made as in Create: railway casing used on a
+station's track, and the wrench switches a small bogey to a large one. Sneak-using track on one place and then another lays a
+run between them (one piece of track each): straight one way, a corner, straight the
+other way, climbing a block at a time on the straight parts (Create bends one smooth curve;
+Flint has no curved shapes). A train going fast hurts and throws aside what stands on the track ahead, and a
+train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Still to do: cargo conditions on schedules (Flint does not let a plugin see what a moving
 train carries), fuel, train doors, and the train map. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
 station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a
@@ -214,9 +230,11 @@ hand in ticks, seconds then minutes, or `/create delay`), the powered latch (set
 back, reset from a side) and the powered toggle latch; rose quartz lamps light at a new
 signal and put out the lamps joined to them, and a lit one gives off 15. Nixie tubes show the signal or a name tag's text along a row
 (text displays on their fronts, dyed by row). Display links read a source (speed, stress,
-fill level, item list, time on a clockwork bearing, nixie text, a depot's item, custom text)
+fill level, item list, time on a clockwork bearing, nixie text, a depot's item, a train
+station's timetable (each train calling there and when it is due), a boiler's status,
+custom text)
 and write it to display boards (joined boards, a line per row), nixie rows or signs. Still to
-do here: more display sources (train stations, boilers, scoreboards).
+do here: more display sources (scoreboards, which Flint does not show plugins).
 
 The steam whistle blows on a heated boiler while powered (half-block pipe extensions lower
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own
@@ -289,9 +307,11 @@ stressometer reading full, a hand crank turned until hungry (turning it tires th
 as Create's does), a water wheel turned by lava, twelve whistle pitches on one tank, two
 belt funnels reaching for each other, giving a train a schedule and driving it past a red
 signal. A machine gives it to the players within 16 blocks (Create gives it to whoever
-placed it). Still to do: the triggers for what is not built yet (glass pipes, coupled and
-picked-up carts, train crashes, portals and whistles, long trains, foods) and a few
-others.
+placed it). Picked-up carts, long trains, train crashes (also backing into one), road kill, a
+field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
+small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals,
+self-laying carts) and a few others
+(colliding potato cannon shots, cardboard trims).
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they

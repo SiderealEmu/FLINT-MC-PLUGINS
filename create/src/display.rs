@@ -259,6 +259,9 @@ pub fn modes(c: &Create, src: &Key) -> Vec<&'static str> {
             out.push("Stress");
         }
     }
+    if c.tank_of.get(src).is_some_and(|t| crate::steam::describe_boiler(c, t).is_some()) {
+        out.push("Boiler status");
+    }
     if crate::redstone::level(c, src, "").is_some() {
         out.push("Fill level");
         if !c.tank_of.contains_key(src) {
@@ -270,6 +273,9 @@ pub fn modes(c: &Create, src: &Key) -> Vec<&'static str> {
     }
     if c.depots.contains_key(src) {
         out.push("Item on depot");
+    }
+    if c.stations.contains_key(src) {
+        out.push("Train timetable");
     }
     out.push("Custom text");
     out
@@ -335,6 +341,29 @@ fn read(c: &Create, src: &Key, l: &Link) -> Vec<String> {
             counts.into_iter().map(|(id, n)| format!("{} {}", short(n), name(&id))).collect()
         }
         "Nixie text" => vec![c.nixies.get(src).and_then(|t| t.text.clone()).unwrap_or_else(|| c.nixies.get(src).map(crate::nixie::shown).unwrap_or_default())],
+        "Boiler status" => {
+            // `BoilerDisplaySource`: the boiler's level, its parts, and what it gives.
+            let text = c.tank_of.get(src).and_then(|t| crate::steam::describe_boiler(c, t)).unwrap_or_default();
+            let mut plain = String::new();
+            let mut skip = false;
+            for ch in text.chars() {
+                if skip {
+                    skip = false;
+                } else if ch == '§' {
+                    skip = true;
+                } else {
+                    plain.push(ch);
+                }
+            }
+            plain.split(" | ").map(|s| s.trim().to_string()).collect()
+        }
+        "Train timetable" => {
+            let rows = crate::train::timetable(c, src).unwrap_or_default();
+            if rows.iter().any(|r| !r.ends_with("Now")) {
+                crate::advancements::note(src, "display_board_0");
+            }
+            if rows.is_empty() { vec!["No trains".to_string()] } else { rows }
+        }
         "Item on depot" => vec![c.depots.get(src).and_then(|d| d.held.as_ref()).map(|s| name(&s.id)).unwrap_or_default()],
         _ => vec![l.text.clone()],
     }

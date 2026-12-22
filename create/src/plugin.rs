@@ -144,6 +144,8 @@ pub struct Create {
     pub station_forms: HashMap<u32, Key>,
     pub schedule_forms: HashSet<u32>,
     pub trains: HashMap<i32, crate::train::Train>,
+    /// Further carriages' structures, and the train (its first carriage) they belong to.
+    pub train_cars: HashMap<i32, i32>,
     pub signals: std::collections::HashSet<Key>,
     pub track_observers: std::collections::HashSet<Key>,
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
@@ -152,6 +154,8 @@ pub struct Create {
     pub piston_orphans: Vec<(Key, i32, String, String)>,
     pub glue: Vec<crate::contraption::Glue>,
     pub glue_first: HashMap<i32, Key>,
+    /// Where a player's run of track starts (sneak-using track).
+    pub track_start: HashMap<i32, Key>,
     pub chassis: HashMap<Key, crate::contraption::Chassis>,
     pub chassis_forms: HashMap<u32, Key>,
     /// Chassis and glue riding on moving structures, by the structure's uuid.
@@ -380,6 +384,13 @@ impl Create {
     /// machines there follow.
     pub fn changed(&mut self, pos: BlockPos, old: &str, new: &str) {
         let k = state::key(&pos);
+        shifting_gears(&k, pos, new);
+        {
+            use crate::contraption::{CONTROLS, CONTROLS_OFF};
+            if matches!(world::id(old), CONTROLS | CONTROLS_OFF) && !matches!(world::id(new), CONTROLS | CONTROLS_OFF) {
+                crate::contraption::set_controls_filter(k, None);
+            }
+        }
         if self.parts.contains_key(&k) {
             match blocks::parse(new) {
                 Some(p) if p == self.parts[&k].part => {}
@@ -1115,6 +1126,23 @@ impl Plugin for Create {
         if hand == Hand::MainHand && crate::processing::catch_blaze(&player, &entity, &held) {
             return Outcome::Cancel;
         }
+        // Couplings tie carts together; a wrench takes them off.
+        if hand == Hand::MainHand && held == crate::coupling::ITEM {
+            if self.first_use(player.id) {
+                crate::coupling::used(self, &player, &entity);
+            }
+            return Outcome::Cancel;
+        }
+        if hand == Hand::MainHand && held == WRENCH && !player.sneaking && entity.kind.ends_with("minecart") && crate::coupling::undo(&entity) {
+            return Outcome::Cancel;
+        }
+        // Sneaking with a wrench on a loaded cart picks it up with its load.
+        if hand == Hand::MainHand && held == WRENCH && player.sneaking && self.mounts.contains_key(&entity.id) {
+            if self.first_use(player.id) {
+                crate::cart::pick_up(self, &player, &entity);
+            }
+            return Outcome::Cancel;
+        }
         // A shopping list handed to a seated stock keeper.
         if hand == Hand::MainHand && held == crate::shops::LIST {
             if let Some(t) = crate::shops::keeper_ticker(self, entity.id) {
@@ -1244,6 +1272,25 @@ impl Plugin for Create {
             if let Some(b) = block {
                 let here = server::get_block(b);
                 let id = world::id(&here);
+                let held_id = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+                let actor = matches!(held_id, crate::contraption::DRILL | crate::contraption::SAW | crate::contraption::HARVESTER | crate::contraption::PLOUGH | crate::contraption::ROLLER);
+                if (id == crate::contraption::CONTROLS || id == crate::contraption::CONTROLS_OFF) && (actor || (item.is_none() && player.sneaking)) {
+                    // An actor's item sets which actors the controls stop; sneaking with an
+                    // empty hand clears it (`ContraptionControlsBlockEntity.filtering`).
+                    if self.first_use(player.id) {
+                        let k = state::key(&b);
+                        let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+                        use crate::contraption::{DRILL, HARVESTER, PLOUGH, ROLLER, SAW};
+                        if matches!(held, DRILL | SAW | HARVESTER | PLOUGH | ROLLER) {
+                            crate::contraption::set_controls_filter(k, Some(held));
+                            player.send_action_bar(&format!("§6Contraption Controls§7: switch §f{}", held.trim_start_matches("create:").replace('_', " ")));
+                        } else {
+                            crate::contraption::set_controls_filter(k, None);
+                            player.send_action_bar("§6Contraption Controls§7: switch §fevery actor");
+                        }
+                    }
+                    return Outcome::Cancel;
+                }
                 if id == crate::contraption::CONTROLS || id == crate::contraption::CONTROLS_OFF {
                     if self.first_use(player.id) {
                         let to = if id == crate::contraption::CONTROLS { crate::contraption::CONTROLS_OFF } else { crate::contraption::CONTROLS };
@@ -1309,6 +1356,41 @@ impl Plugin for Create {
                 self.ejector_aim.insert(player.id, state::key(&b));
                 player.send_action_bar("§6Ejector target set: place the ejector in line with it");
                 return Outcome::Cancel;
+            }
+        }
+        // A picked-up minecart contraption goes back onto a rail.
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::cart::ITEM) {
+            if let Some(b) = block {
+                if self.first_use(player.id) {
+                    crate::cart::place(self, &player, b, item.as_ref().unwrap());
+                }
+            }
+            return Outcome::Cancel;
+        }
+        // Sneak-using track lays a run between two clicked places.
+        if hand == Hand::MainHand && player.sneaking && item.as_ref().is_some_and(|i| i.id == crate::train::TRACK) {
+            if let Some(b) = block {
+                if self.first_use(player.id) {
+                    let face = server::clicked().map(|c| c.face);
+                    crate::train::lay_track(self, &player, b, face);
+                }
+                return Outcome::Cancel;
+            }
+        }
+        // Railway casing on a station's track makes a bogey; the wrench switches its size.
+        if hand == Hand::MainHand {
+            if let Some(b) = block {
+                let id = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+                let target = world::id(&server::get_block(b)).to_string();
+                let on_track = target == crate::train::TRACK || (id == WRENCH && matches!(target.as_str(), crate::train::BOGEY | crate::train::LARGE_BOGEY));
+                if matches!(id, crate::train::CASING | WRENCH) && on_track {
+                    if self.first_use(player.id) && crate::train::track_clicked(self, &player, b, id) {
+                        return Outcome::Cancel;
+                    }
+                    if id == crate::train::CASING {
+                        return Outcome::Cancel;
+                    }
+                }
             }
         }
         // A schedule used in the air opens its editor; on a station, the train there takes it.
@@ -2153,5 +2235,32 @@ impl Plugin for Create {
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.last_use.remove(&player.id);
         Outcome::Allow
+    }
+}
+
+/// `shifting_gears`: a large cogwheel set diagonally next to a small one on the same axis,
+/// or a small one next to a large one, so that they mesh.
+fn shifting_gears(k: &Key, pos: BlockPos, new: &str) {
+    const SMALL: &str = "create:cogwheel";
+    const LARGE: &str = "create:large_cogwheel";
+    let id = world::id(new);
+    let other = match id {
+        SMALL => LARGE,
+        LARGE => SMALL,
+        _ => return,
+    };
+    let Some(axis) = world::prop(new, "axis").map(str::to_string) else { return };
+    let (a, b): ((i32, i32, i32), (i32, i32, i32)) = match axis.as_str() {
+        "x" => ((0, 1, 0), (0, 0, 1)),
+        "y" => ((1, 0, 0), (0, 0, 1)),
+        _ => ((1, 0, 0), (0, 1, 0)),
+    };
+    for (s, t) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
+        let at = pos.offset(a.0 * s + b.0 * t, a.1 * s + b.1 * t, a.2 * s + b.2 * t);
+        let st = server::get_block(at);
+        if world::id(&st) == other && world::prop(&st, "axis") == Some(axis.as_str()) {
+            crate::advancements::note(k, "shifting_gears");
+            return;
+        }
     }
 }

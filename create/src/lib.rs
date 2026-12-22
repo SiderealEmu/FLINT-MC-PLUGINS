@@ -6,6 +6,7 @@
 pub mod assembly;
 pub mod adv_data;
 pub mod advancements;
+pub mod coupling;
 pub mod blocks;
 pub mod cardboard;
 pub mod worldgen;
