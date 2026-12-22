@@ -77,6 +77,8 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::Deployer => FacingTex { front: tex!("deployer_front"), back: tex!("deployer_back"), side: tex!("deployer_side") },
         Kind::Ejector => FacingTex { front: tex!("ejector_front"), back: tex!("andesite_casing"), side: tex!("deployer_side") },
         Kind::Pump => FacingTex { front: tex!("pump_front"), back: tex!("fluid_pipe_end"), side: tex!("pump_side") },
+        Kind::Valve => FacingTex { front: tex!("valve_front"), back: tex!("valve_front"), side: tex!("valve_side") },
+        Kind::HosePulley => FacingTex { front: tex!("hose_pulley_front"), back: tex!("hose_pulley_side"), side: tex!("hose_pulley_side") },
         _ => unreachable!("not a facing part"),
     }
 }
@@ -132,7 +134,8 @@ fn material(kind: Kind) -> BlockMaterial {
         | Kind::BrassEncasedLargeCogwheel
         | Kind::ChainDrive
         | Kind::ChainGearshift => WOODEN,
-        Kind::Pump => BlockMaterial::Metal,
+        Kind::Pump | Kind::Valve => BlockMaterial::Metal,
+        Kind::HosePulley => WOODEN,
     }
 }
 
@@ -306,6 +309,14 @@ pub fn content() -> Content {
     // Fluids: copper casing, pipes, tanks, the spout and the item drain.
     c = c
         .block(CustomBlock::new("copper_casing", "Copper Casing", tex!("copper_casing")).material(WOODEN))
+        .block(CustomBlock::new("encased_fluid_pipe", "Encased Fluid Pipe", tex!("encased_pipe")).material(WOODEN).hardness(1.5).drops("create:fluid_pipe", 1, 1))
+        .block(
+            CustomBlock::new("smart_fluid_pipe", "Smart Fluid Pipe", tex!("smart_pipe_side"))
+                .front(tex!("smart_pipe_end"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.0)
+                .turns(BlockTurn::Facing),
+        )
         .block(CustomBlock::new("fluid_pipe", "Fluid Pipe", tex!("fluid_pipe_side")).top(tex!("fluid_pipe_end")).bottom(tex!("fluid_pipe_end")).material(BlockMaterial::Metal).hardness(1.0))
         .block(
             CustomBlock::new("fluid_tank", "Fluid Tank", tex!("fluid_tank_side"))

@@ -88,8 +88,11 @@ spouts filling items on depots and belts, item drains, copper casing, Create's f
 emptying recipes and the foods they make. Fluid arrives through the pipes at once instead
 of flowing along them, and the pump does not split its pressure over branches.
 
-Still to do: valves, smart pipes, encased pipes, the hose pulley, the portable fluid
-interface, honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
+Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (faces
+opened and shut with the wrench), the hose pulley (Create's range of 128 and the endless
+body of 10,000 water blocks).
+
+Still to do: glass pipes (a look only), the portable fluid interface, honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
 water bottles from the spout (needs potion contents on items), tank boilers for the steam
 engine.
 

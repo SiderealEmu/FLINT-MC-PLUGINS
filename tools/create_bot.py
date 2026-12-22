@@ -690,6 +690,89 @@ def main():
             break
     expect("minecraft:water" in t, f"the pump draws water from the pool through an open pipe end ({t})")
 
+    # 28. A fluid valve between the pump and a tank keeps the water back until its shaft
+    # turns forwards and opens it.
+    zv = 64
+    op.run(f"setblock 50 {fy} {zv} create:fluid_tank")
+    op.run(f"setblock 51 {fy} {zv} create:fluid_pipe")
+    op.run(f"setblock 52 {fy} {zv} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 53 {fy} {zv} create:fluid_valve[facing=up]")
+    op.run(f"setblock 54 {fy} {zv} create:fluid_pipe")
+    op.run(f"setblock 55 {fy} {zv} create:fluid_tank", 0.5)
+    near(50, fy, zv - 2)
+    give_held("minecraft:water_bucket")
+    use_until(50, fy, zv, 1, "minecraft:water 1000")
+    op.run(f"setblock 52 {fy + 1} {zv} create:cogwheel[axis=x]")
+    op.run(f"setblock 51 {fy + 1} {zv} create:creative_motor[facing=east]", 3.0)
+    t = info(op, 55, fy, zv)
+    expect("empty" in t and "shut" in info(op, 53, fy, zv), f"the shut valve keeps the water back ({t} / {info(op, 53, fy, zv)})")
+    op.run(f"setblock 53 {fy - 1} {zv} create:creative_motor[facing=up]", 0.5)
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 55, fy, zv)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"the valve opens as its shaft turns and lets the water through ({t} / {info(op, 53, fy, zv)})")
+
+    # 29. A smart pipe set to lava keeps water back; cleared, it lets it through.
+    zs2 = 68
+    op.run(f"setblock 50 {fy} {zs2} create:fluid_tank")
+    op.run(f"setblock 51 {fy} {zs2} create:fluid_pipe")
+    op.run(f"setblock 52 {fy} {zs2} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 53 {fy} {zs2} create:smart_fluid_pipe[facing=east]")
+    op.run(f"setblock 54 {fy} {zs2} create:fluid_pipe")
+    op.run(f"setblock 55 {fy} {zs2} create:fluid_tank", 0.5)
+    near(53, fy, zs2 - 2)
+    give_held("minecraft:lava_bucket")
+    expect(use_until(53, fy, zs2, 2, "minecraft:lava"), f"a lava bucket sets the smart pipe's filter ({info(op, 53, fy, zs2)})")
+    near(50, fy, zs2 - 2)
+    give_held("minecraft:water_bucket")
+    use_until(50, fy, zs2, 1, "minecraft:water 1000")
+    op.run(f"setblock 52 {fy + 1} {zs2} create:cogwheel[axis=x]")
+    op.run(f"setblock 51 {fy + 1} {zs2} create:creative_motor[facing=east]", 3.0)
+    t = info(op, 55, fy, zs2)
+    expect("empty" in t, f"the smart pipe set to lava keeps the water back ({t})")
+    near(53, fy, zs2 - 2)
+    op.run("clear CreateOp", 0.3)
+    use_until(53, fy, zs2, 2, "any fluid")
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 55, fy, zs2)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"cleared, the smart pipe lets the water through ({t})")
+
+    # 30. Copper casing on a pipe encases it, open where it was joined; the wrench opens
+    # the face towards the player.
+    give_held("create:copper_casing")
+    near(54, fy, zs2 - 2)
+    use_until(54, fy, zs2, 2, "Encased Fluid Pipe")
+    t = info(op, 54, fy, zs2)
+    expect("Encased Fluid Pipe" in t and "open west, east" in t, f"copper casing encases the pipe ({t})")
+    give_held("create:wrench")
+    use_until(54, fy, zs2, 2, "north")
+    t = info(op, 54, fy, zs2)
+    expect("open north, west, east" in t, f"the wrench opens the encased pipe's face ({t})")
+
+    # 31. A hose pulley lowers its hose into a pool, and a pump draws the pool's water up
+    # through it into a tank.
+    zh = 74
+    op.run(f"fill 60 {fy - 3} {zh - 2} 64 {fy - 1} {zh + 2} water")
+    op.run(f"setblock 62 {fy + 1} {zh} create:hose_pulley[facing=south]")
+    op.run(f"setblock 63 {fy + 1} {zh} create:fluid_pipe")
+    op.run(f"setblock 64 {fy + 1} {zh} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 65 {fy + 1} {zh} create:fluid_tank")
+    op.run(f"setblock 64 {fy + 2} {zh} create:cogwheel[axis=x]")
+    op.run(f"setblock 65 {fy + 2} {zh} create:creative_motor[facing=west]")
+    op.run(f"setblock 61 {fy + 1} {zh} create:creative_motor[facing=east]", 0.5)
+    t = ""
+    for _ in range(14):
+        op.pump(1.5)
+        t = info(op, 65, fy + 1, zh)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"the hose pulley draws the pool's water into the tank ({t} / {info(op, 62, fy + 1, zh)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
