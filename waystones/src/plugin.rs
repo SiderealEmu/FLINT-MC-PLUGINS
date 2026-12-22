@@ -526,7 +526,7 @@ impl Plugin for Waystones {
         Outcome::Cancel
     }
 
-    fn on_block_place(&mut self, player: Player, at: BlockPos, block: String) -> Outcome {
+    fn on_block_place(&mut self, player: Player, at: BlockPos, block: String, _face: Direction) -> Outcome {
         let Some(part) = Part::parse(&block) else { return Outcome::Allow };
         let no = |why: &str| {
             player.send_message(&format!("§c{why}."));
@@ -585,11 +585,11 @@ impl Plugin for Waystones {
         if blocks.iter().any(|b| self.store.at(spot(*b)).is_some()) { Outcome::Cancel } else { Outcome::Allow }
     }
 
-    fn on_damage(&mut self, player: Player, _amount: f32, _cause: String, _attacker: Option<i32>) -> Outcome {
+    fn on_damage(&mut self, player: Player, _amount: f32, _cause: String, _attacker: Option<i32>) -> DamageOutcome {
         if self.config.cancel_on_damage && self.charging.remove(&player.id).is_some() {
             player.send_action_bar("§cYou were hurt: the trip is off");
         }
-        Outcome::Allow
+        DamageOutcome::Allow
     }
 
     fn on_death(&mut self, player: Player, _message: String) -> Outcome {

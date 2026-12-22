@@ -129,9 +129,9 @@ def main():
         r = run(f"clear {who} {item} 0")
         return next((int(w) for line in r for w in line.split() if w.isdigit()), 0)
 
-    run("gamerule doDaylightCycle false")
-    run("gamerule doMobSpawning false")
-    run("gamerule keepInventory false")
+    run("gamerule advance_time false")
+    run("gamerule spawn_mobs false")
+    run("gamerule keep_inventory false")
     run("kill @e[type=!player]")
     run(f"gamemode survival {who}")
     run("tp WayOp 0.5 ~ 0.5", 0.6)
@@ -307,6 +307,7 @@ def main():
         expect(near(1200, -2), f"a global stone costs nothing ({me.pos}, {me.chat})")
 
         # 17. A tie between two players.
+        run(f"clear {who}")  # what the cow dropped would be in the hand instead
         run("waystones give tether_feather WayOp")
         run(f"tp WayOp 1200.5 {fy} 2.5")
         tp(1200, 4)

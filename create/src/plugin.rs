@@ -713,7 +713,7 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
-    fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String) -> Outcome {
+    fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
         if let Some(part) = blocks::parse(&block) {
             let out = self.place(&player, pos, part);
             if part.kind == Kind::Arm {
