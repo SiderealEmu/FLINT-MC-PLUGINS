@@ -68,6 +68,9 @@ pub struct Crafter {
     pub countdown: i32,
     pub grid: Vec<Cell>,
     pub powered: bool,
+    /// Sides joined to the crafter there (`ConnectedInputHandler`): items put into one go
+    /// to the first free slot of the group. A bit per `Dir::ALL` index.
+    pub links: u8,
 }
 
 fn encode(c: &Crafter) -> String {
@@ -75,7 +78,7 @@ fn encode(c: &Crafter) -> String {
     let grid: Vec<String> = c.grid.iter().map(|(x, y, s)| format!("{x},{y},{}*{}", s.id, s.count)).collect();
     let phase = PHASES.iter().position(|p| *p == c.phase).unwrap_or(0);
     let point = POINTINGS.iter().position(|p| *p == c.pointing).unwrap_or(0);
-    format!("{point}|{slot}|{}|{phase}|{}|{}|{}", c.covered as u8, c.countdown, c.powered as u8, grid.join(";"))
+    format!("{point}|{slot}|{}|{phase}|{}|{}|{}|{}", c.covered as u8, c.countdown, c.powered as u8, grid.join(";"), c.links)
 }
 
 fn stack_of(s: &str) -> Option<Stack> {
@@ -104,6 +107,7 @@ fn decode(s: &str) -> Crafter {
         countdown: n(4),
         powered: n(5) == 1,
         grid,
+        links: n(7) as u8,
     }
 }
 
@@ -515,9 +519,62 @@ pub fn redstone(c: &mut Create, k: Key, powered: bool) {
     }
 }
 
+fn bit(d: Dir) -> u8 {
+    1 << Dir::ALL.iter().position(|x| *x == d).unwrap_or(0)
+}
+
+/// Whether two neighbouring crafters are joined: both say so, and face the same way.
+fn joined(c: &Create, k: &Key, d: Dir) -> bool {
+    let n = (k.0, k.1.offset(d));
+    facing(c, k).is_some()
+        && facing(c, k) == facing(c, &n)
+        && c.crafters.get(k).is_some_and(|cr| cr.links & bit(d) != 0)
+        && c.crafters.get(&n).is_some_and(|cr| cr.links & bit(d.opposite()) != 0)
+}
+
+/// The crafters joined to `k`, top row first, each row from its left as the front is seen
+/// (`ConnectedInput.data`, in a steady order).
+pub fn group(c: &Create, k: &Key) -> Vec<Key> {
+    let mut out = vec![*k];
+    let mut i = 0;
+    while i < out.len() && out.len() < 64 {
+        let at = out[i];
+        for d in Dir::ALL {
+            let n = (at.0, at.1.offset(d));
+            if !out.contains(&n) && joined(c, &at, d) {
+                out.push(n);
+            }
+        }
+        i += 1;
+    }
+    if let Some(f) = facing(c, k) {
+        let right = f.ccw();
+        let (rx, _, rz) = right.normal();
+        out.sort_by_key(|q| (-q.1.y, q.1.x * rx + q.1.z * rz));
+    }
+    out
+}
+
+/// Automation puts items into a crafter's group: each goes to the first free slot.
+pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    let mut left = count;
+    let mut taken: Vec<Key> = Vec::new();
+    for m in group(c, k) {
+        if left == 0 {
+            break;
+        }
+        let free = c.crafters.get(&m).is_some_and(|cr| cr.phase == Phase::Idle && !cr.covered && cr.slot.is_none());
+        if free && !taken.contains(&m) {
+            left = insert_one(c, &m, id, left, simulate);
+            taken.push(m);
+        }
+    }
+    left
+}
+
 /// Puts items into a crafter's slot (`Inventory.insertItem`: one item, only while idle and
 /// uncovered): what does not fit.
-pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+pub fn insert_one(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
     let Some(cr) = c.crafters.get_mut(k) else { return count };
     if count == 0 || cr.phase != Phase::Idle || cr.covered || cr.slot.is_some() {
         return count;
@@ -531,10 +588,14 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
     count - 1
 }
 
-/// `MechanicalCrafterBlock.useItemOn`. Flint does not say which face was clicked, so any
-/// face counts as the front.
+/// `MechanicalCrafterBlock.useItemOn`: on the front only (the other faces do nothing).
 pub fn interact(c: &mut Create, player: &Player, k: Key, item: Option<&ItemStack>) {
     let Some(cr) = c.crafters.get(&k) else { return };
+    if let (Some(face), Some(f)) = (crate::contraption::clicked_face(player, &k), facing(c, &k)) {
+        if face != f {
+            return;
+        }
+    }
     if cr.phase != Phase::Idle {
         eject_all(c, &k);
         return;
@@ -554,7 +615,7 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, item: Option<&ItemStack
         }
         Some(it) => {
             let id = crate::assembly::id_of(it);
-            if insert(c, &k, &id, 1, false) == 0 && player.game_mode != GameMode::Creative {
+            if insert_one(c, &k, &id, 1, false) == 0 && player.game_mode != GameMode::Creative {
                 server::take_item(player.id, &it.id, 1);
             }
         }
@@ -573,8 +634,34 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, item: Option<&ItemStack
     }
 }
 
-/// `onWrenched` on the front: the crafter points the next way round.
+/// `onWrenched`: on the front the crafter points the next way round; on a side with a
+/// crafter beside it facing the same way, the two join their inputs, or part
+/// (`ConnectedInputHandler.toggleConnection`).
 pub fn wrench(c: &mut Create, player: &Player, k: Key) {
+    let f = facing(c, &k);
+    if let (Some(face), Some(f)) = (crate::contraption::clicked_face(player, &k), f) {
+        if face.axis() != f.axis() {
+            let n = (k.0, k.1.offset(face));
+            if facing(c, &n) != Some(f) || !c.crafters.contains_key(&n) {
+                return;
+            }
+            let on = !joined(c, &k, face);
+            for (at, d) in [(k, face), (n, face.opposite())] {
+                if let Some(cr) = c.crafters.get_mut(&at) {
+                    if on {
+                        cr.links |= bit(d);
+                    } else {
+                        cr.links &= !bit(d);
+                    }
+                }
+                save(c, &at);
+            }
+            let word = if on { "inputs joined" } else { "inputs parted" };
+            server::send_action_bar(player.id, &format!("§6Mechanical Crafter§7: §f{word} §7({} in the group)", group(c, &k).len()));
+            server::play_sound("minecraft:block.copper.place", state::block_pos(&k).center(), 0.6, 1.2, None);
+            return;
+        }
+    }
     let Some(cr) = c.crafters.get_mut(&k) else { return };
     let i = POINTINGS.iter().position(|p| *p == cr.pointing).unwrap_or(0);
     cr.pointing = POINTINGS[(i + 1) % 4];
@@ -632,6 +719,10 @@ pub fn describe(c: &Create, k: &Key) -> String {
     };
     let grid: Vec<String> = cr.grid.iter().filter(|c| c.2.count > 0).map(|c| format!("{} x{}", c.2.id, c.2.count)).collect();
     let mut s = format!(" §7| points §f{} §7| slot §f{slot} §7| {:?}", cr.pointing.name(), cr.phase);
+    let n = group(c, k).len();
+    if n > 1 {
+        s += &format!(" §7| inputs joined with §f{}", n - 1);
+    }
     if !grid.is_empty() {
         s += &format!(" §7| holds §f{}", grid.join(", "));
     }

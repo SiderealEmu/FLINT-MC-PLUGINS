@@ -384,6 +384,9 @@ pub fn tick(c: &mut Create) {
                 let s = shift.round() as i32;
                 let now: HashSet<Pos> = r.moving.iter().map(|q| q.add(x * s, y * s, z * s)).collect();
                 contraption::carry(k.0, &contraption::tops(&now), p.facing, v as f64);
+                if let (Some(id), true) = (r.load, c.tick % 2 == 0) {
+                    contraption::act(id);
+                }
                 if done {
                     finish(c, k, r.limit as i32);
                 } else if let Some(p) = c.pistons.get_mut(&k) {

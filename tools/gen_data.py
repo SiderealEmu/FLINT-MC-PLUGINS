@@ -55,6 +55,8 @@ SUPPORTED = {
     "mechanical_piston", "sticky_mechanical_piston", "piston_extension_pole", "linear_chassis",
     "secondary_linear_chassis", "radial_chassis", "super_glue", "mechanical_bearing", "windmill_bearing",
     "sail_frame", "white_sail", "rope_pulley", "gantry_shaft", "gantry_carriage",
+    "mechanical_harvester", "mechanical_plough", "clockwork_bearing",
+    *[f"{c}_seat" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")],
     "andesite_tunnel", "brass_tunnel",
     # Fluids.
     "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",

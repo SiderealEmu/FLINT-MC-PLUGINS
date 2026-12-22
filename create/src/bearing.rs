@@ -20,6 +20,9 @@ use std::collections::HashSet;
 
 pub const BEARING: &str = "create:mechanical_bearing";
 pub const WINDMILL: &str = "create:windmill_bearing";
+pub const CLOCKWORK: &str = "create:clockwork_bearing";
+/// The clock hands' modes (`ClockHands`): which hand shows what.
+const MODES: [&str; 3] = ["hour hand first", "minute hand first", "hour hand first, 24-hour"];
 /// `windmillSailsPerRPM`, `minimumWindmillSails`.
 const SAILS_PER_RPM: u32 = 8;
 const MIN_SAILS: u32 = 8;
@@ -55,17 +58,24 @@ pub struct Bearing {
     /// A windmill's way round (`RotationDirection`), and whether it is set going.
     pub clockwise: bool,
     pub on: bool,
+    /// A clockwork bearing: its minute hand (the structure beyond the hour hand) and how
+    /// far that is turned, and its mode.
+    pub clock: bool,
+    pub minute: Option<i32>,
+    pub minute_angle: f32,
+    pub mode: u8,
 }
 
 pub fn is_bearing(id: &str) -> bool {
-    id == BEARING || id == WINDMILL
+    id == BEARING || id == WINDMILL || id == CLOCKWORK
 }
 
 fn save(c: &Create, k: &Key) {
     if let Some(b) = c.bearings.get(k) {
         let uuid = b.run.as_ref().map(|r| contraption::uuid(r.id)).unwrap_or_default();
         let sails = b.run.as_ref().map(|r| r.sails).unwrap_or(0);
-        save_thing(k, "bearing", format!("{}|{}|{}|{}|{}|{}", b.facing.name(), b.windmill as u8, b.clockwise as u8, b.on as u8, sails, uuid));
+        let minute = b.minute.map(contraption::uuid).unwrap_or_default();
+        save_thing(k, "bearing", format!("{}|{}|{}|{}|{}|{}|{}|{}|{}", b.facing.name(), b.windmill as u8, b.clockwise as u8, b.on as u8, sails, uuid, b.clock as u8, b.mode, minute));
     }
 }
 
@@ -81,10 +91,17 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
         problem: None,
         clockwise: p.get(2) != Some(&"0"),
         on: p.get(3) == Some(&"1"),
+        clock: p.get(6) == Some(&"1"),
+        minute: None,
+        minute_angle: 0.0,
+        mode: p.get(7).and_then(|s| s.parse().ok()).unwrap_or(0) % 3,
     };
     let sails: u32 = p.get(4).and_then(|s| s.parse().ok()).unwrap_or(0);
     if let Some(uuid) = p.get(5).filter(|s| !s.is_empty()) {
         c.bearing_orphans.push((k, uuid.to_string(), sails));
+    }
+    if let Some(uuid) = p.get(8).filter(|s| !s.is_empty()) {
+        c.bearing_orphans.push((k, uuid.to_string(), u32::MAX));
     }
     c.bearings.insert(k, b);
 }
@@ -99,6 +116,18 @@ fn restore(c: &mut Create) {
             continue;
         };
         let at = server::get_structure(id).map(|s| s.at).unwrap_or_else(|| state::block_pos(&k).center());
+        if c.bearings.get(&k).is_some_and(|b| b.clock) || sails == u32::MAX {
+            // Clock hands go back to twelve and down; they pick themselves up again and
+            // find the time.
+            let _ = server::move_structure(id, Vec3::new(at.x, at.y, at.z), Turn::NONE, 0);
+            contraption::land(c, id);
+            if let Some(b) = c.bearings.get_mut(&k) {
+                b.run = None;
+                b.minute = None;
+                b.tried = 0.0;
+            }
+            continue;
+        }
         if let Some(b) = c.bearings.get_mut(&k) {
             b.run = Some(Spin { id, at, sails, rate: f32::NAN });
         }
@@ -113,13 +142,30 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
         if let Some(b) = c.bearings.remove(&k) {
             if let Some(r) = &b.run {
                 snap_and_land(c, &b, r);
+                if let Some(m) = b.minute {
+                    let mb = Bearing { angle: b.minute_angle, ..b.clone() };
+                    snap_and_land(c, &mb, &Spin { id: m, at: r.at, sails: 0, rate: 0.0 });
+                }
             }
         }
         delete_thing(&k);
     }
     if is_bearing(n) && !c.bearings.contains_key(&k) {
         let facing = world::prop(new, "facing").and_then(Dir::from_name).unwrap_or(Dir::Up);
-        c.bearings.insert(k, Bearing { facing, windmill: n == WINDMILL, angle: 0.0, run: None, tried: 0.0, problem: None, clockwise: true, on: false });
+        c.bearings.insert(k, Bearing {
+            facing,
+            windmill: n == WINDMILL,
+            angle: 0.0,
+            run: None,
+            tried: 0.0,
+            problem: None,
+            clockwise: true,
+            on: false,
+            clock: n == CLOCKWORK,
+            minute: None,
+            minute_angle: 0.0,
+            mode: 0,
+        });
         save(c, &k);
     }
 }
@@ -162,9 +208,15 @@ fn stop(c: &mut Create, k: Key) -> bool {
     if !snap_and_land(c, &b, &r) {
         return false;
     }
+    if let Some(m) = b.minute {
+        let mb = Bearing { angle: b.minute_angle, ..b.clone() };
+        snap_and_land(c, &mb, &Spin { id: m, at: r.at, sails: 0, rate: 0.0 });
+    }
     if let Some(b) = c.bearings.get_mut(&k) {
         b.run = None;
         b.angle = 0.0;
+        b.minute = None;
+        b.minute_angle = 0.0;
     }
     if b.windmill {
         set_generated(c, k, 0);
@@ -199,8 +251,12 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         let Some(b) = c.bearings.get(&k).cloned() else { continue };
-        let part = c.parts.get(&k).is_some_and(|e| matches!(e.part.kind, Kind::Bearing | Kind::Windmill));
+        let part = c.parts.get(&k).is_some_and(|e| matches!(e.part.kind, Kind::Bearing | Kind::Windmill | Kind::Clockwork));
         let speed = if part { c.speed_at(&k) } else { 0.0 };
+        if b.clock {
+            clock_tick(c, k, &b, speed);
+            continue;
+        }
         if b.windmill {
             match &b.run {
                 None if b.on => {
@@ -271,10 +327,120 @@ pub fn tick(c: &mut Create) {
     }
 }
 
+/// `ClockworkContraption.assembleClockworkAt`: the hour hand is what is on the bearing's
+/// face; the minute hand is what is on the hour hand's far end without being part of it.
+fn assemble_clock(c: &mut Create, k: Key) -> Result<(Spin, Option<i32>), String> {
+    let b = c.bearings.get(&k).cloned().ok_or("gone")?;
+    let front = k.1.offset(b.facing);
+    let hour = contraption::gather(c, k.0, &[front], None, &HashSet::from([k.1]))?;
+    if hour.is_empty() {
+        return Err("nothing on its face".into());
+    }
+    let set: HashSet<crate::kinetics::Pos> = hour.iter().copied().collect();
+    let mut n = 0;
+    let mut q = front;
+    while n < 16 && set.contains(&q) {
+        n += 1;
+        q = q.offset(b.facing);
+    }
+    let mut minute = Vec::new();
+    if n > 0 && contraption::needs_moving(&contraption::block(k.0, q)) {
+        let mut anchors = set.clone();
+        anchors.insert(k.1);
+        minute = contraption::gather(c, k.0, &[q], None, &anchors)?;
+    }
+    let id = contraption::lift(c, k.0, &hour, front)?;
+    let m = if minute.is_empty() { None } else { Some(contraption::lift(c, k.0, &minute, q)?) };
+    let at = state::block_pos(&(k.0, front)).center();
+    Ok((Spin { id, at, sails: 0, rate: 0.0 }, m))
+}
+
+/// The hands' targets, in degrees about the way the bearing faces (`getHourTarget`,
+/// `getMinuteTarget`): clockwise seen from the front, twelve where the hand started.
+pub fn clock_targets(time: u32, mode: u8) -> (f32, f32) {
+    let day = (time % 24000) as i32;
+    let hours = (day / 1000 + 6) % 24;
+    let minutes = (day % 1000) * 60 / 1000;
+    let hour12 = -360.0 / 12.0 * (hours % 12) as f32;
+    let hour24 = -360.0 / 24.0 * hours as f32;
+    let minute = -360.0 / 60.0 * minutes as f32;
+    match mode {
+        1 => (minute, hour12),
+        2 => (hour24, minute),
+        _ => (hour12, minute),
+    }
+}
+
+/// A hand's speed this tick: towards its target the short way, no faster than `most`.
+fn toward(angle: f32, target: f32, most: f32) -> f32 {
+    let mut d = (target - angle) % 360.0;
+    if d > 180.0 {
+        d -= 360.0;
+    } else if d < -180.0 {
+        d += 360.0;
+    }
+    d.clamp(-most, most)
+}
+
+fn clock_tick(c: &mut Create, k: Key, b: &Bearing, speed: f32) {
+    let Some(r) = b.run.clone() else {
+        if speed != 0.0 && speed != b.tried {
+            let res = assemble_clock(c, k);
+            if let Some(bb) = c.bearings.get_mut(&k) {
+                bb.tried = speed;
+                match res {
+                    Ok((spin, m)) => {
+                        bb.run = Some(spin);
+                        bb.minute = m;
+                        bb.angle = 0.0;
+                        bb.minute_angle = 0.0;
+                        bb.problem = None;
+                    }
+                    Err(e) => bb.problem = Some(e),
+                }
+            }
+            save(c, &k);
+        } else if speed == 0.0 {
+            if let Some(bb) = c.bearings.get_mut(&k) {
+                bb.tried = 0.0;
+            }
+        }
+        return;
+    };
+    if speed == 0.0 {
+        stop(c, k);
+        return;
+    }
+    // `getAngularSpeed`; the hour hand goes at half of it.
+    let most = (speed * 3.0 / 10.0).abs();
+    let (ht, mt) = clock_targets(server::time_of_day(), b.mode);
+    let hr = toward(b.angle, ht, most / 2.0);
+    turn(c, k, b, &r, hr);
+    if let Some(m) = b.minute {
+        let mr = toward(b.minute_angle, mt, most);
+        if mr == 0.0 {
+            return;
+        }
+        let a = match c.bearings.get_mut(&k) {
+            Some(bb) => {
+                bb.minute_angle = (bb.minute_angle + mr) % 360.0;
+                bb.minute_angle
+            }
+            None => return,
+        };
+        if let Some(at) = server::get_structure(m).map(|s| s.at) {
+            let _ = server::move_structure(m, Vec3::new(at.x, at.y, at.z), Turn::about(axis(b.facing), a as f64), 1);
+        }
+    }
+}
+
 /// Keeps the structure turning at `rate` degrees a tick.
 fn turn(c: &mut Create, k: Key, b: &Bearing, r: &Spin, rate: f32) {
     if rate != r.rate {
         let _ = server::drive_structure(r.id, StructureMotion::turning(axis(b.facing), rate as f64));
+    }
+    if rate != 0.0 && c.tick % 2 == 0 {
+        contraption::act(r.id);
     }
     if let Some(bb) = c.bearings.get_mut(&k) {
         bb.angle = (bb.angle + rate) % 360.0;
@@ -288,6 +454,12 @@ fn turn(c: &mut Create, k: Key, b: &Bearing, r: &Spin, rate: f32) {
 /// the way it goes round. True when it was used.
 pub fn interact(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
     let Some(b) = c.bearings.get_mut(&k) else { return false };
+    if b.clock && held.is_empty() && player.sneaking {
+        b.mode = (b.mode + 1) % 3;
+        server::send_action_bar(player.id, &format!("§6Clockwork Bearing§7: §f{}", MODES[b.mode as usize]));
+        save(c, &k);
+        return true;
+    }
     if !b.windmill || !held.is_empty() {
         return false;
     }
@@ -331,6 +503,7 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
     let b = c.bearings.get(k)?;
     let state = match (&b.run, &b.problem) {
         (Some(r), _) if b.windmill => format!("§aturning §7with §f{} §7sails ({} RPM)", r.sails, windmill_rpm(b, r.sails).abs()),
+        (Some(_), _) if b.clock => format!("§ashowing the time §7({}, {} hand{})", MODES[b.mode as usize], if b.minute.is_some() { 2 } else { 1 }, if b.minute.is_some() { "s" } else { "" }),
         (Some(_), _) => "§aturning".to_string(),
         (None, Some(e)) => format!("§c{e}"),
         (None, None) if b.windmill => "§fstopped §7(use with an empty hand to start)".to_string(),
@@ -347,8 +520,22 @@ mod tests {
     fn sails() {
         assert!(is_sail("create:white_sail") && is_sail("create:sail_frame") && is_sail("minecraft:red_wool"));
         assert!(!is_sail("minecraft:stone"));
-        let b = Bearing { facing: Dir::Up, windmill: true, angle: 0.0, run: None, tried: 0.0, problem: None, clockwise: false, on: true };
+        let b = Bearing { facing: Dir::Up, windmill: true, angle: 0.0, run: None, tried: 0.0, problem: None, clockwise: false, on: true, clock: false, minute: None, minute_angle: 0.0, mode: 0 };
         assert_eq!(windmill_rpm(&b, 8), -1);
         assert_eq!(windmill_rpm(&b, 200), -16);
+    }
+
+    #[test]
+    fn clock() {
+        // Dawn (time 0) is six o'clock: the hour hand half way round, the minute hand up.
+        assert_eq!(clock_targets(0, 0), (-180.0, 0.0));
+        // Noon (6000), 12:30 (6500).
+        assert_eq!(clock_targets(6000, 0), (0.0, 0.0));
+        assert_eq!(clock_targets(6500, 0), (0.0, -180.0));
+        assert_eq!(clock_targets(6000, 2), (-180.0, 0.0));
+        assert_eq!(toward(0.0, -180.0, 4.0), -4.0);
+        assert_eq!(toward(-178.0, -180.0, 4.0), -2.0);
+        assert_eq!(toward(-350.0, 0.0, 4.0), -4.0);
+        assert_eq!(toward(-10.0, -350.0, 4.0), 4.0);
     }
 }

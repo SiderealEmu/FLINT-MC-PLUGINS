@@ -174,13 +174,25 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 - **Gantry:** put a gantry carriage on a line of gantry shafts, facing away from them.
   When the shafts turn, the carriage runs along the line with what is on its face, until
   the line ends, something is in the way or the shafts stop.
+- **Contraption actors:** drills and saws on a moving structure break what they run into
+  (a saw fells the whole tree from a log), harvesters reap ripe crops and plant them
+  again, and ploughs clear plants and turn dirt and grass into farmland. Moving
+  structures pass through crops.
+- **Clockwork bearing:** driven from behind, it turns what is on its face as an hour hand
+  and what is on the hour hand's far end (not stuck to it) as a minute hand, to the time
+  of day. Sneak-use it with an empty hand to change which hand shows what (hours first,
+  minutes first, or a 24-hour hour hand).
+- **Seats:** use one to sit down (sneak to get up). A mob that walks onto a seat sits
+  too; use the seat to send it off. Dye recolours a seat.
 - **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,
   each hold one item. A new crafter points at the crafter it was placed beside (the wrench
   turns where it points); items pass along the pointing to the last crafter, which crafts
   the grid they make (any crafting table recipe, or Create's bigger mechanical crafting
   ones such as the crushing wheel) and puts the result into what it points at. They start
   once every crafter holds an item or a slot cover, or on a redstone signal. An empty hand
-  takes an item back; using one while they work throws the whole grid out.
+  takes an item back; using one while they work throws the whole grid out. Items are put
+  in through the front. A wrench on the side between two crafters joins their inputs, so
+  what a funnel, belt or arm puts into one fills the first free slot of the group.
 - **Sequenced assembly:** a golden sheet becomes a precision mechanism after five loops
   of a deployer adding a cogwheel, a large cogwheel and an iron nugget; powdered
   obsidian becomes a sturdy sheet after a spout fills it with lava and a press presses it

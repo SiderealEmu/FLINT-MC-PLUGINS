@@ -1129,6 +1129,121 @@ def main():
             break
     expect(end is not None and passed(op, f"if block 142 {fy + 2} {zg} minecraft:air"), f"the carriage runs to the end of its shafts ({end}, {info(op, 142, fy + 1, zg)})")
 
+    # 44. Actors on a moving structure: a piston pushes a drill through two stones, and
+    # pushes a harvester over ripe wheat, which it reaps and plants again.
+    def rig(z, front):
+        op.run(f"fill 146 {fy} {z - 1} 156 {fy + 2} {z + 1} air")
+        op.run(f"fill 147 {fy} {z} 149 {fy} {z} create:piston_extension_pole[facing=east]")
+        op.run(f"setblock 150 {fy} {z} create:mechanical_piston[facing=east]")
+        op.run(f"setblock 151 {fy} {z} {front}", 0.3)
+
+    def push(z, done):
+        """Drives the piston at row z from whichever side extends it, until done()."""
+        for side in (-1, 1):
+            op.run(f"setblock 150 {fy} {z - 1} air")
+            op.run(f"setblock 150 {fy} {z + 1} air", 0.3)
+            if side < 0:
+                op.run(f"setblock 150 {fy} {z - 1} create:creative_motor[facing=south]")
+            else:
+                op.run(f"setblock 150 {fy} {z + 1} create:creative_motor[facing=north]")
+            for _ in range(6):
+                op.pump(1.5)
+                if done():
+                    return True
+            if passed(op, f"if block 151 {fy} {z} create:mechanical_piston_head") or passed(op, f"if block 151 {fy} {z} create:piston_extension_pole"):
+                return False
+        return False
+
+    zd = 200
+    near(152, fy, zd - 4)
+    rig(zd, "create:mechanical_drill[facing=east]")
+    op.run(f"setblock 153 {fy} {zd} minecraft:stone")
+    op.run(f"setblock 154 {fy} {zd} minecraft:stone", 0.3)
+    drilled = push(zd, lambda: passed(op, f"if block 154 {fy} {zd} create:mechanical_drill[facing=east]"))
+    clear = passed(op, f"if block 153 {fy} {zd} create:piston_extension_pole") or passed(op, f"if block 153 {fy} {zd} create:mechanical_piston_head")
+    expect(drilled and clear, f"a pushed drill bores through the stones in its way ({drilled}, {clear}, {info(op, 150, fy, zd)})")
+
+    zh = 206
+    near(152, fy, zh - 4)
+    op.run("clear CreateOp", 0.3)
+    op.run("kill @e[type=item]", 0.3)
+    rig(zh, "create:mechanical_harvester[facing=east]")
+    op.run(f"fill 152 {fy - 1} {zh} 154 {fy - 1} {zh} minecraft:farmland")
+    op.run(f"fill 152 {fy} {zh} 154 {fy} {zh} minecraft:wheat[age=7]", 0.3)
+    reaped = push(zh, lambda: passed(op, f"if block 154 {fy} {zh} create:mechanical_harvester[facing=east]"))
+    op.pump(1.0)
+    dropped = passed(op, 'if entity @e[type=item,nbt={Item:{id:"minecraft:wheat"}}]') or any("Found" in x for x in op.run("clear CreateOp minecraft:wheat 0", 0.5))
+    expect(reaped and dropped, f"a pushed harvester reaps the ripe wheat it passes through ({reaped}, {dropped})")
+
+    # 45. Seats: a dye recolours one; a pig put on it sits down, and is sent off when a
+    # player uses the seat; then the player sits on it.
+    zs = 214
+    near(152, fy, zs - 3)
+    op.run(f"fill 150 {fy} {zs - 1} 154 {fy + 2} {zs + 1} air")
+    op.run(f"setblock 152 {fy} {zs} create:white_seat", 0.5)
+    give_held("minecraft:red_dye")
+    op.use_on(152, fy, zs, 1)
+    op.pump(0.6)
+    red = passed(op, f"if block 152 {fy} {zs} create:red_seat")
+    op.run(f'summon pig 152.5 {fy + 0.6} {zs + 0.5} {{Tags:["seattest"],NoAI:1b}}')
+    sat = False
+    for _ in range(6):
+        op.pump(0.5)
+        sat = passed(op, "as @e[type=pig,tag=seattest] on vehicle if entity @s[tag=create_seat]")
+        if sat:
+            break
+    give_held("minecraft:stick")
+    op.use_on(152, fy, zs, 1)
+    op.pump(0.6)
+    off = not passed(op, "as @e[type=pig,tag=seattest] on vehicle if entity @s[tag=create_seat]")
+    op.run("kill @e[type=pig,tag=seattest]", 0.5)
+    op.use_on(152, fy, zs, 1)
+    op.pump(0.8)
+    seated = passed(op, "as CreateOp on vehicle if entity @s[tag=create_seat]")
+    expect(red and sat and off and seated, f"seats take a dye, seat a mob, send it off and seat a player ({red}, {sat}, {off}, {seated})")
+    op.run("ride CreateOp dismount", 0.5)
+
+    # 46. A clockwork bearing turns a glued two-block hour hand and, beyond it, a glued
+    # three-block minute hand to the time (half past three in the afternoon), and puts them
+    # down there when its shaft stops.
+    zc, yc = 220, fy + 3
+    op.run(f"fill 157 {fy} {zc - 2} 163 {fy + 6} {zc + 3} air")
+    op.run(f"setblock 160 {yc} {zc} create:clockwork_bearing[facing=south]")
+    op.run(f"fill 160 {yc} {zc + 1} 160 {yc + 1} {zc + 1} minecraft:stone")
+    op.run(f"fill 160 {yc} {zc + 2} 160 {yc + 2} {zc + 2} minecraft:stone", 0.3)
+    near(156, fy, zc + 1)
+    give_held("create:super_glue")
+    for (y, z) in ((yc, zc + 1), (yc + 1, zc + 1), (yc, zc + 2), (yc + 2, zc + 2)):
+        op.use_on(160, y, z, 4)
+        op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run("time set 9500")
+    op.run(f"setblock 160 {yc} {zc - 1} create:creative_motor[facing=south]", 4.0)
+    t = info(op, 160, yc, zc)
+    op.run(f"setblock 160 {yc} {zc - 1} minecraft:air", 2.0)
+    hour = passed(op, f"if block 161 {yc} {zc + 1} minecraft:stone") and passed(op, f"if block 160 {yc + 1} {zc + 1} minecraft:air")
+    minute = passed(op, f"if block 160 {yc - 2} {zc + 2} minecraft:stone") and passed(op, f"if block 160 {yc + 2} {zc + 2} minecraft:air")
+    expect(hour and minute, f"the clockwork bearing sets its hands to half past three ({hour}, {minute}, {t})")
+    op.run("time set 6000")
+
+    # 47. A wrench on the side between two crafters joins their inputs: two planks put
+    # into one through a funnel fill both.
+    zx = 230
+    near(170, fy, zx + 3)
+    op.run(f"fill 168 {fy} {zx - 1} 173 {fy + 2} {zx + 1} air")
+    op.run(f"setblock 170 {fy} {zx} create:mechanical_crafter[facing=south]")
+    op.run(f"setblock 171 {fy} {zx} create:mechanical_crafter[facing=south]", 0.5)
+    give_held("create:wrench")
+    op.use_on(170, fy, zx, 5)
+    op.pump(0.6)
+    joined = "joined with" in info(op, 171, fy, zx)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 170 {fy + 1} {zx} create:andesite_funnel[facing=up]", 0.5)
+    op.run(f"summon item 170.5 {fy + 1.3} {zx}.5 {{Item:{{id:\"minecraft:oak_planks\",count:2}}}}")
+    op.pump(3.0)
+    a, b = info(op, 170, fy, zx), info(op, 171, fy, zx)
+    expect(joined and "oak_planks" in a and "oak_planks" in b, f"joined crafters share their input ({joined}, {a} / {b})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

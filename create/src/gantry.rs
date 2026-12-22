@@ -170,6 +170,9 @@ pub fn tick(c: &mut Create) {
         let s = r.moved.round() as i32;
         let now: HashSet<Pos> = r.moving.iter().map(|q| q.add(x * s, y * s, z * s)).collect();
         contraption::carry(r.shaft.0, &contraption::tops(&now), r.d, v.abs() as f64);
+        if c.tick % 2 == 0 {
+            contraption::act(r.id);
+        }
         let next = r.moved + v.abs();
         if next >= r.limit {
             if !finish(c, i, r.limit as i32) {
