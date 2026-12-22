@@ -761,6 +761,15 @@ def main():
     rect(hose_front, 5, 5, 11, 11, (60, 60, 64))
     disc(hose_front, 8, 8, 2, HOLE)
     save("hose_pulley_front", hose_front)
+    # Steam engine: a copper casing with a piston and a brass flywheel on its face.
+    engine_side = copper()
+    rect(engine_side, 3, 6, 13, 10, IRON[2])
+    rect(engine_side, 3, 6, 13, 7, IRON_DARK)
+    save("steam_engine_side", engine_side)
+    engine_front = copper()
+    disc(engine_front, 8, 8, 6, BRASS[0], BRASS_DARK)
+    disc(engine_front, 8, 8, 2, SHAFT, SHAFT_LIGHT)
+    save("steam_engine_front", engine_front)
     # Foods made by the spout.
     apple = new()
     disc(apple, 8, 9, 5, (200, 40, 40), (130, 20, 20))

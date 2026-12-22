@@ -74,6 +74,9 @@ pub struct Create {
     pub pipes: HashMap<Key, crate::fluids::Pipe>,
     pub valves: HashMap<Key, crate::fluids::Valve>,
     pub hoses: HashMap<Key, crate::fluids::Hose>,
+    /// Steam engines, and the tanks they make boilers of (by the tank's lowest corner).
+    pub engines: HashSet<Key>,
+    pub boilers: HashMap<Key, crate::steam::Boiler>,
     pub tanks: HashMap<Key, crate::fluids::Tank>,
     pub tank_of: HashMap<Key, Key>,
     pub spouts: HashMap<Key, crate::fluids::Small>,
@@ -102,8 +105,20 @@ impl Create {
             (Kind::CreativeMotor, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
             // `WaterWheelBlockEntity.getGeneratedSpeed`: 8 RPM for a small wheel.
             (Kind::WaterWheel, _) => e.st.flow.clamp(-1, 1) as f32 * 8.0,
+            // `PoweredShaftBlockEntity.getGeneratedSpeed`: 16 RPM times its engine's level.
+            (Kind::PoweredShaft, _) if e.st.engine > 0.0 => e.st.engine_dir as f32 * 16.0 * crate::steam::speed_modifier(e.st.engine),
             _ => 0.0,
         }
+    }
+
+    /// The stress capacity a source adds per RPM: its kind's, or for a shaft a steam engine
+    /// drives, the engine's 1024 SU shared by its efficiency over its speed
+    /// (`PoweredShaftBlockEntity.calculateAddedStressCapacity`).
+    pub fn capacity(e: &Entry) -> f32 {
+        if e.part.kind == Kind::PoweredShaft {
+            return e.st.engine * crate::steam::ENGINE_CAPACITY / crate::steam::speed_modifier(e.st.engine);
+        }
+        e.part.capacity()
     }
 
     pub fn speed_at(&self, k: &Key) -> f32 {
@@ -296,6 +311,7 @@ impl Create {
         self.solve_dirty();
         machines::tick(self);
         crate::fluids::tick(self);
+        crate::steam::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -331,6 +347,9 @@ impl Create {
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
         }
         if let Some(s) = crate::fluids::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::steam::describe_engine(self, k) {
             return s;
         }
         if let Some(f) = self.funnels.get(k) {
@@ -377,7 +396,7 @@ impl Create {
                 if impact > 0.0 {
                     s += &format!(" §7| uses §f{} SU", fmt(impact));
                 }
-                let made = e.part.capacity() * Create::generated(e).abs();
+                let made = Create::capacity(e) * Create::generated(e).abs();
                 if made > 0.0 {
                     s += &format!(" §7| adds §f{} SU", fmt(made));
                 }
@@ -588,6 +607,7 @@ impl kinetics::World for View<'_> {
             belt: self.belt_of.get(&(self.dim, pos)).map(|k| k.1),
             signal: e.st.signal,
             chain: e.st.chain,
+            capacity: Create::capacity(e),
         })
     }
 }
@@ -708,6 +728,7 @@ impl Plugin for Create {
         crate::vault::block_changed(self, pos, &old, &new);
         crate::tunnel::block_changed(self, pos, &old, &new);
         crate::fluids::block_changed(self, pos, &old, &new);
+        crate::steam::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -1086,6 +1107,7 @@ impl Plugin for Create {
                     ("create:smart_fluid_pipe", 2),
                     ("create:copper_casing", 4),
                     ("create:hose_pulley", 1),
+                    ("create:steam_engine", 2),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

@@ -110,6 +110,12 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   (raises it turning back) and, through the pipe on its left side, takes source blocks from
   the fluid under it, highest and furthest first, or puts them down; a body of water of
   10,000 blocks or more never runs dry.
+- **Steam engines:** a steam engine on a fluid tank makes the tank a boiler, which takes all
+  the water pumped into it. Its level is the least of its size (a level per 4 tank blocks),
+  its water (a level per 10 mB a tick) and its heat (a level per blaze burner kindled under
+  it, two seething; a smouldering burner, campfire, fire, magma or lava is passive heat, an
+  eighth of an engine). Put a shaft two blocks out from the engine, across it: the engine
+  turns it at 16 to 64 RPM with up to 16,384 SU. More engines than levels share the power.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

@@ -38,7 +38,7 @@ struct FacingTex {
 
 fn axis_tex(kind: Kind) -> AxisTex {
     match kind {
-        Kind::Shaft => AxisTex { end: tex!("shaft_end"), side_h: tex!("shaft_side_h"), side_v: tex!("shaft_side_v") },
+        Kind::Shaft | Kind::PoweredShaft => AxisTex { end: tex!("shaft_end"), side_h: tex!("shaft_side_h"), side_v: tex!("shaft_side_v") },
         Kind::Cogwheel => AxisTex { end: tex!("cogwheel_face"), side_h: tex!("cogwheel_side_h"), side_v: tex!("cogwheel_side_v") },
         Kind::LargeCogwheel => {
             AxisTex { end: tex!("large_cogwheel_face"), side_h: tex!("large_cogwheel_side_h"), side_v: tex!("large_cogwheel_side_v") }
@@ -136,6 +136,7 @@ fn material(kind: Kind) -> BlockMaterial {
         | Kind::ChainGearshift => WOODEN,
         Kind::Pump | Kind::Valve => BlockMaterial::Metal,
         Kind::HosePulley => WOODEN,
+        Kind::PoweredShaft => BlockMaterial::Metal,
     }
 }
 
@@ -309,6 +310,7 @@ pub fn content() -> Content {
     // Fluids: copper casing, pipes, tanks, the spout and the item drain.
     c = c
         .block(CustomBlock::new("copper_casing", "Copper Casing", tex!("copper_casing")).material(WOODEN))
+        .block(CustomBlock::new("steam_engine", "Steam Engine", tex!("steam_engine_side")).front(tex!("steam_engine_front")).material(BlockMaterial::Metal).hardness(2.0).turns(BlockTurn::Facing))
         .block(CustomBlock::new("encased_fluid_pipe", "Encased Fluid Pipe", tex!("encased_pipe")).material(WOODEN).hardness(1.5).drops("create:fluid_pipe", 1, 1))
         .block(
             CustomBlock::new("smart_fluid_pipe", "Smart Fluid Pipe", tex!("smart_pipe_side"))
@@ -349,6 +351,9 @@ pub fn content() -> Content {
             b = b.hardness(0.8).drops(crate::belt::CONNECTOR, 1, 1);
         }
         // Encased shafts and cogwheels give back what was encased (`encasedBase`'s loot).
+        if d.kind == Kind::PoweredShaft {
+            b = b.drops("create:shaft", 1, 1);
+        }
         if let Some(inner) = blocks::encased_inner(d.kind) {
             b = b.drops(&blocks::item_id(inner), 1, 1);
         }
