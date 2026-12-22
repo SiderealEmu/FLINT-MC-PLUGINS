@@ -233,7 +233,7 @@ def gauge(kind):
     return img
 
 
-ITEMS = {"transmitter", "pulp", "cardboard", "cardboard_package", "package_filter", "vertical_gearbox", "tree_fertilizer", "placard", "andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_flour", "dough",
+ITEMS = {"cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots", "transmitter", "pulp", "cardboard", "cardboard_package", "package_filter", "vertical_gearbox", "tree_fertilizer", "placard", "andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_flour", "dough",
          "propeller", "wrench", "goggles", "crushed_raw_iron", "crushed_raw_gold", "crushed_raw_copper",
          "crushed_raw_zinc", "raw_zinc", "zinc_ingot", "zinc_nugget", "copper_nugget", "brass_ingot",
          "brass_nugget", "brass_sheet", "experience_nugget", "cinder_flour", "powdered_obsidian", "whisk",
@@ -1583,6 +1583,74 @@ def main():
         rect(fr, 5, 5, 11, 11, BLACK)
         rect(fr, 7, 5, 9, 11, metal[0])
         save(name + "_front", fr)
+
+    cardboard_armour()
+
+
+CARDBOARD_ARMOUR = {
+    "cardboard_helmet": [
+        "................",
+        "................",
+        "................",
+        "...##########...",
+        "..#oooooooooo#..",
+        "..#oxxxxxxxxo#..",
+        "..#o#......#o#..",
+        "..#o#......#o#..",
+        "..###......###..",
+    ],
+    "cardboard_chestplate": [
+        "................",
+        "..###......###..",
+        "..#o##....##o#..",
+        "..#oo######oo#..",
+        "..#oooxxxxooo#..",
+        "...##oooooo##...",
+        ".....#oxxo#.....",
+        ".....#oooo#.....",
+        ".....#oxxo#.....",
+        ".....#oooo#.....",
+        ".....######.....",
+    ],
+    "cardboard_leggings": [
+        "................",
+        "....########....",
+        "....#oxxxxo#....",
+        "....#oooooo#....",
+        "....#oo##oo#....",
+        "....#ox##xo#....",
+        "....#oo##oo#....",
+        "....#ox##xo#....",
+        "....#oo##oo#....",
+        "....####.####...",
+    ],
+    "cardboard_boots": [
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "...###....###...",
+        "...#o#....#o#...",
+        "...#x#....#x#...",
+        "..##o#....#o##..",
+        "..#oo#....#oo#..",
+        "..####....####..",
+    ],
+}
+
+
+def cardboard_armour():
+    """The cardboard armour (Create 6): brown card with darker folds."""
+    colours = {"#": (110, 80, 48, 255), "o": (180, 140, 96, 255), "x": (150, 112, 72, 255)}
+    for name, rows in CARDBOARD_ARMOUR.items():
+        img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        top = (16 - len(rows)) // 2
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch in colours:
+                    img.putpixel((x, y + top), colours[ch])
+        save(name, img)
 
 
 if __name__ == "__main__":

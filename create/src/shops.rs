@@ -109,8 +109,12 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
                 }
             }
         }
+        let ready = !s.item.is_empty() && !s.price.is_empty();
         c.shops.insert(k, s);
         save(c, &k);
+        if ready {
+            crate::advancements::award(c, &player.name, "table_cloth_shop");
+        }
         player.send_action_bar(&describe(c, &k).unwrap_or_default());
         return true;
     }
@@ -258,6 +262,9 @@ pub fn checkout(c: &mut Create, player: &Player, ticker: &Key) -> bool {
     }
     let rest = (!left.is_empty()).then(|| list_stack(c, &left));
     let _ = server::set_slot(player.id, slot, rest.as_ref());
+    if left.len() < entries(&held).len() {
+        crate::advancements::award(c, &player.name, "stock_ticker");
+    }
     if said.is_empty() {
         player.send_action_bar("§6Stock keeper§7: §cnothing on the list is sold here");
     } else {

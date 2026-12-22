@@ -198,6 +198,7 @@ fn millstone_process(c: &mut Create, k: Key, _roll: f32) {
     let Some(input) = c.parts[&k].st.input.clone() else { return };
     let Some(r) = recipes::milling(&input.id) else { return };
     let results = recipes::roll_results(r, &mut || c.random());
+    crate::advancements::note(&k, "millstone");
     let e = c.parts.get_mut(&k).unwrap();
     let st = &mut e.st;
     let mut inp = input;
@@ -342,6 +343,7 @@ fn press(c: &mut Create, k: Key, speed: f32) {
         }
         if st.run_ticks == CYCLE / 2 && speed != 0.0 {
             if let Some(r) = pressing {
+                crate::advancements::note(&k, "mechanical_press");
                 if on_belt {
                     let made = recipes::roll_results(r, &mut || 1.0).into_iter().map(|(i, n)| (i.to_string(), n as u32)).collect();
                     crate::belt::process_held(c, &basin, made);
@@ -350,7 +352,9 @@ fn press(c: &mut Create, k: Key, speed: f32) {
                 }
             }
             if let Some(r) = found {
-                crate::processing::apply(c, &basin, r);
+                if crate::processing::apply(c, &basin, r) {
+                    crate::advancements::note(&k, "compacting");
+                }
                 let _ = server::spawn_particle("minecraft:crit", pos.offset(0, -2, 0).center(), 6, Vec3::new(0.2, 0.2, 0.2), 0.05, None);
             }
             server::play_sound("minecraft:block.anvil.land", pos.center(), 0.25, 0.75 + speed.abs() / 1024.0, None);
@@ -392,6 +396,7 @@ fn press(c: &mut Create, k: Key, speed: f32) {
             let r = recipes::pressing(&it.item).unwrap();
             let made: Vec<(String, u32)> = recipes::roll_results(r, &mut || 1.0).into_iter().map(|(i, n)| (i.to_string(), n as u32)).collect();
             replace_item(&it, it.count - 1, &made);
+            crate::advancements::note(&k, "mechanical_press");
             let _ = server::spawn_particle("minecraft:crit", below.center(), 6, Vec3::new(0.2, 0.05, 0.2), 0.05, None);
         }
         server::play_sound("minecraft:block.anvil.land", pos.center(), 0.25, 0.75 + speed.abs() / 1024.0, None);
@@ -624,6 +629,7 @@ fn fan_item(c: &mut Create, id: i32, kind: FanKind) {
     }
     c.fan_items.remove(&id);
     let Some(e) = server::get_entity(id) else { return };
+    crate::advancements::note_at(e.location, "fan_processing");
     let mut made: Vec<(String, u32)> = Vec::new();
     for _ in 0..count {
         let out = recipes::fan_process(kind, &item, &mut || c.random()).unwrap_or_default();
@@ -831,6 +837,7 @@ fn saw_items(c: &mut Create, k: Key, speed: f32) {
         if e.st.timer <= 0 {
             e.st.input = None;
             replace_item(&it, it.count - 1, &[(result, n as u32)]);
+            crate::advancements::note(&k, "saw_processing");
             server::play_sound("minecraft:ui.stonecutter.take_result", above.center(), 0.4, 1.0, None);
         }
         break;

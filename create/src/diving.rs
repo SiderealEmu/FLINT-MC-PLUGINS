@@ -197,6 +197,7 @@ fn breathe() {
         if !under_water && !lava_ok {
             continue;
         }
+        crate::advancements::note_at(p.location, if lava_ok { "diving_suit_lava" } else { "diving_suit" });
         if lava_ok {
             server::add_effect(p.id, &Effect { id: "minecraft:fire_resistance".into(), amplifier: 0, duration: 40, particles: false });
         } else {

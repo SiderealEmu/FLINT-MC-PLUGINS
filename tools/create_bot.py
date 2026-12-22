@@ -2284,6 +2284,21 @@ def main():
     inv = "".join(op.run("data get entity CreateOp Inventory", 0.5))
     expect("potion" in t and "minecraft:water" in inv and "potion_contents" in inv, f"the spout fills a water bottle ({t} / {inv[:200]})")
 
+    # 95. Create's advancements: the root on joining, Sturdier Rocks for holding andesite
+    # alloy, Wind Maker for placing an encased fan.
+    def has_adv(a):
+        return passed(op, f"if entity @a[name=CreateOp,advancements={{create:{a}=true}}]")
+    give_held("create:andesite_alloy")
+    op.pump(2.5)
+    near(100, fy, 1077)
+    op.run(f"fill 98 {fy} 1078 102 {fy + 2} 1082 air")
+    give_held("create:encased_fan")
+    op.use_on(100, fy - 1, 1080, 1)
+    op.pump(1.0)
+    op.run("clear CreateOp", 0.3)
+    got = (has_adv("root"), has_adv("andesite_alloy"), has_adv("encased_fan"), has_adv("train"))
+    expect(got == (True, True, True, False), f"advancements are granted for what was done ({got})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

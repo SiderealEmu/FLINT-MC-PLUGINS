@@ -768,6 +768,17 @@ fn collect(c: &mut Create, k: &Key, a: &mut Arm) {
 fn deposit(c: &mut Create, k: &Key, a: &mut Arm) {
     if let (Some(t), Some(h)) = (a.targeted().filter(|t| valid(c, k.0, t)), a.held.clone()) {
         let left = insert(c, &(k.0, t.pos), t.point, &h.id, h.count, false);
+        if left < h.count {
+            crate::advancements::note(k, "mechanical_arm");
+            match t.point {
+                Point::Burner => crate::advancements::note(k, "arm_blaze_burner"),
+                Point::Jukebox => crate::advancements::note(k, "musical_arm"),
+                _ => {}
+            }
+            if a.outputs.len() >= 10 {
+                crate::advancements::note(k, "arm_many_targets");
+            }
+        }
         a.held = (left > 0).then(|| Stack { id: h.id, count: left });
     }
     a.rest(if a.held.is_none() { Phase::SearchInputs } else { Phase::SearchOutputs });

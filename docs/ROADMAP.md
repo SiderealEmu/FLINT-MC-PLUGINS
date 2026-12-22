@@ -216,7 +216,8 @@ whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitc
 
 The wrench on an encased cogwheel's end takes that shaft out and puts it back. Still to do: the stone palettes' slabs,
 stairs and walls (Flint has room for 30 slab states and no stair or wall shape yet; the
-84 palette cubes, windows and framed glass are done; window panes need a pane shape), Create's advancements, the ponder scenes as books. Done here too: cuckoo
+84 palette cubes, windows and framed glass are done; window panes need a pane shape), the ponder scenes as books, and the triggers of the
+advancements listed below. Done here too: cuckoo
 clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
 bells (soul spots where mobs can spawn; block light is worked out from the lights nearby,
 without walls), placards, item hatches (a filter used on one sets what it lets in) and tree fertilizer. Copper
@@ -259,3 +260,23 @@ An empty hand on a shop's cloth puts its offer on a shopping list; the list hand
 stock keeper (a mob seated by the ticker) or used on the ticker pays for everything on it
 and sends the order. Packages used in the air are thrown (sneaking opens them); Flint does
 not say how long the button was held, so every throw is a full one.
+
+## Advancements
+
+Create's 102 advancements are a tab of their own in the advancement screen (data pack files
+the plugin brings; each is granted by the plugin). Earned now: the root on joining; those
+for having an item (alloys, casings, cardboard, sheets, tracks and the rest Create counts);
+placing a fan, pump, deployer, crafter, crushing wheel, water wheel or speed controller;
+connecting a belt; the press, compacting, the mixer, the millstone, fan processing and the
+saw at work; funnels, chutes and arms moving items (an arm feeding a burner, playing a
+jukebox, with ten outputs); spouts and drains; windmills (and the strongest), clockwork
+bearings, trains; packagers, frogports, factory gauges, shops and stock keepers; steam
+engines (and the fullest boiler), whistles, haunted bells, display links, linked
+controllers, cuckoo clocks at bedtime, diving in water and lava, goggles with a wrench,
+two extendo grips and full cardboard armour. A machine gives it to the players within 16
+blocks (Create gives it to whoever placed it). Still to do: the other triggers (the
+"maxed" feats, collisions, crashes and the rest).
+
+Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
+all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
+turn invisible instead of unseen, and the box shape and armour trims are not shown.

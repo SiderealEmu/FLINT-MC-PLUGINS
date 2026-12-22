@@ -191,6 +191,7 @@ pub fn tick(c: &mut Create) {
         .map(|(k, w)| (*k, w.clone()))
         .collect();
     for (k, w) in blowing {
+        crate::advancements::note(&k, "steam_whistle");
         let at = state::block_pos(&k).center();
         let f = 2f32.powf(-(w.halves as f32) / 12.0);
         let sound = match w.size {

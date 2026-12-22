@@ -210,6 +210,12 @@ pub fn tick(c: &mut Create) {
         }
         let size = c.tanks.get(&tank).map(|t| t.width * t.width * t.height).unwrap_or(0);
         let eff = c.boilers[&tank].efficiency(size).clamp(0.0, 1.0);
+        if eff > 0.0 {
+            crate::advancements::note(&k, "steam_engine");
+            if c.boilers[&tank].level(size) >= 18 {
+                crate::advancements::note(&k, "steam_engine_maxed");
+            }
+        }
         let axis = c.parts[&shaft].part.rotation_axis();
         // `conveyedSpeedLevel`.
         let mut dir: i8 = if eff == 0.0 || axis == Axis::Y { 1 } else { convert_to_direction(1.0, out) as i8 };

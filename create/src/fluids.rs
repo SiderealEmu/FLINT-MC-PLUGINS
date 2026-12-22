@@ -1153,6 +1153,7 @@ fn spout_tick(c: &mut Create, k: Key) {
     }
     s.timer = 0;
     drain(c, &k, Some(&fluid), need, false);
+    crate::advancements::note(&k, "spout");
     let outs = made(results, whole);
     if c.depots.contains_key(&under) {
         deployer::process_depot(c, &under, &outs);
@@ -1186,6 +1187,7 @@ fn drain_tick(c: &mut Create, k: Key) {
     }
     s.timer = 0;
     fill_one(&mut s.fluid, DRAIN_CAPACITY, &fluid, n, false);
+    crate::advancements::note(&k, "drain");
     save_small(c, &k);
     deployer::process_depot(c, &k, &[Out { item: left, count: 1, chance: 1.0 }]);
     server::play_sound("minecraft:item.bucket.empty", state::block_pos(&k).center(), 0.5, 1.2, None);

@@ -150,6 +150,9 @@ pub fn tick(c: &mut Create) {
         }
         let k = state::key(&BlockPos { dimension: p.location.dimension, x: p.location.x.floor() as i32, y: p.location.y.floor() as i32, z: p.location.z.floor() as i32 });
         let moved = k.0 != r.dim || k.1 != r.at;
+        if !now.is_empty() && now != r.sending {
+            crate::advancements::note_at(p.location, "linked_controller");
+        }
         if now != r.sending || (moved && !now.is_empty()) {
             for f in r.sending.iter().chain(now.iter()) {
                 touched.push((r.dim, f.clone()));

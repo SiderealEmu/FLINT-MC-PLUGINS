@@ -238,6 +238,9 @@ fn down(c: &mut Create, k: &Key, simulate: bool) -> bool {
     let slanted = c.chutes[k].facing.is_some();
     if !c.chutes.contains_key(&below) && inv::has_inventory(c, &below) {
         let left = inv::insert(c, &below, &item.id, item.count, simulate);
+        if !simulate && left != item.count {
+            crate::advancements::note(k, "chute");
+        }
         if !simulate {
             let pos = c.chutes[k].pos;
             set_item(c, k, Some(Stack { id: item.id.clone(), count: left }), pos);

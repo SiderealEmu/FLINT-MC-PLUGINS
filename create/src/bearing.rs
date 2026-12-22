@@ -263,6 +263,10 @@ pub fn tick(c: &mut Create) {
                     // Start (after a right-click, or again after a restart).
                     match assemble(c, k) {
                         Ok(spin) => {
+                            crate::advancements::note(&k, "windmill");
+                            if spin.sails >= 16 * SAILS_PER_RPM {
+                                crate::advancements::note(&k, "windmill_maxed");
+                            }
                             let rpm = windmill_rpm(&b, spin.sails);
                             if let Some(bb) = c.bearings.get_mut(&k) {
                                 bb.run = Some(spin);
@@ -390,6 +394,7 @@ fn clock_tick(c: &mut Create, k: Key, b: &Bearing, speed: f32) {
                 bb.tried = speed;
                 match res {
                     Ok((spin, m)) => {
+                        crate::advancements::note(&k, "clockwork_bearing");
                         bb.run = Some(spin);
                         bb.minute = m;
                         bb.angle = 0.0;

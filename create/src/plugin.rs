@@ -92,6 +92,7 @@ pub struct Create {
     ejector_forms: HashMap<u32, Key>,
     /// The block each player picked as the next ejector's target (sneak-click with one).
     pub ejector_aim: HashMap<i32, Key>,
+    pub granted: crate::advancements::Granted,
     /// Belts by their first segment, each segment's belt, and the shaft a player picked
     /// first with the belt item.
     pub belts: HashMap<Key, crate::belt::Belt>,
@@ -433,6 +434,8 @@ impl Create {
     fn tick(&mut self) {
         self.tick += 1;
         let tick = self.tick;
+        crate::advancements::tick(self);
+        crate::cardboard::tick(self);
 
         // Cranks run down; wheels and redstone are looked at now and then.
         let keys: Vec<Key> = self.parts.keys().copied().collect();
@@ -979,6 +982,19 @@ impl Plugin for Create {
             let out = self.place(&player, pos, part);
             if part.kind == Kind::Arm {
                 crate::arm::placed(self, &player, state::key(&pos));
+            }
+            let placed = match part.kind {
+                Kind::Fan => Some("encased_fan"),
+                Kind::Pump => Some("mechanical_pump_0"),
+                Kind::Deployer => Some("deployer"),
+                Kind::Crafter => Some("mechanical_crafter"),
+                Kind::CrushingWheel => Some("crushing_wheel"),
+                Kind::WaterWheel | Kind::LargeWaterWheel => Some("water_wheel"),
+                Kind::SpeedController => Some("speed_controller"),
+                _ => None,
+            };
+            if let Some(id) = placed {
+                crate::advancements::award(self, &player.name, id);
             }
             if part.kind == Kind::Ejector {
                 let k = state::key(&pos);

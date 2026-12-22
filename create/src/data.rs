@@ -2150,6 +2150,10 @@ pub static GRID: &[Grid] = &[
     Grid::Shaped { name: "yellow_wool_stairs", width: 3, height: 3, cells: &[605, 0, 0, 605, 605, 0, 605, 605, 605], mirrored: true, result: "minecraft:yellow_wool_stairs", count: 4 },
     Grid::Shapeless { name: "create_appliances_attribute_filter_clear", ingredients: &[611], result: "create:attribute_filter", count: 1 },
     Grid::Shapeless { name: "create_appliances_book", ingredients: &[612, 70, 70, 70], result: "minecraft:book", count: 1 },
+    Grid::Shaped { name: "create_appliances_cardboard_boots", width: 3, height: 2, cells: &[612, 0, 612, 612, 0, 612], mirrored: true, result: "create:cardboard_boots", count: 1 },
+    Grid::Shaped { name: "create_appliances_cardboard_chestplate", width: 3, height: 3, cells: &[612, 0, 612, 612, 612, 612, 612, 612, 612], mirrored: true, result: "create:cardboard_chestplate", count: 1 },
+    Grid::Shaped { name: "create_appliances_cardboard_helmet", width: 3, height: 2, cells: &[612, 612, 612, 612, 0, 612], mirrored: true, result: "create:cardboard_helmet", count: 1 },
+    Grid::Shaped { name: "create_appliances_cardboard_leggings", width: 3, height: 3, cells: &[612, 612, 612, 612, 0, 612, 612, 0, 612], mirrored: true, result: "create:cardboard_leggings", count: 1 },
     Grid::Shaped { name: "create_appliances_chain_from_zinc", width: 1, height: 3, cells: &[613, 614, 613], mirrored: true, result: "minecraft:chain", count: 1 },
     Grid::Shaped { name: "create_appliances_clipboard", width: 1, height: 3, cells: &[615, 70, 26], mirrored: true, result: "create:clipboard", count: 1 },
     Grid::Shapeless { name: "create_appliances_clipboard_clear", ingredients: &[616], result: "create:clipboard", count: 1 },
@@ -3443,6 +3447,10 @@ pub static STONECUTTING: &[(&str, &str, u8)] = &[
 
 /// Create's crafting-table recipes for the items this port has.
 pub static CRAFTING: &[Craft] = &[
+    Craft::Shaped { name: "appliances_cardboard_boots", pattern: &["P P", "P P"], keys: &[("P", "create:cardboard")], result: "create:cardboard_boots", count: 1 },
+    Craft::Shaped { name: "appliances_cardboard_chestplate", pattern: &["P P", "PPP", "PPP"], keys: &[("P", "create:cardboard")], result: "create:cardboard_chestplate", count: 1 },
+    Craft::Shaped { name: "appliances_cardboard_helmet", pattern: &["PPP", "P P"], keys: &[("P", "create:cardboard")], result: "create:cardboard_helmet", count: 1 },
+    Craft::Shaped { name: "appliances_cardboard_leggings", pattern: &["PPP", "P P", "P P"], keys: &[("P", "create:cardboard")], result: "create:cardboard_leggings", count: 1 },
     Craft::Shaped { name: "appliances_clipboard", pattern: &["A", "P", "G"], keys: &[("A", "create:andesite_alloy"), ("G", "#minecraft:planks"), ("P", "minecraft:paper")], result: "create:clipboard", count: 1 },
     Craft::Shaped { name: "appliances_copper_backtank", pattern: &["AGA", "PBP", " P "], keys: &[("A", "create:andesite_alloy"), ("B", "minecraft:copper_block"), ("G", "create:shaft"), ("P", "minecraft:copper_ingot")], result: "create:copper_backtank", count: 1 },
     Craft::Shaped { name: "appliances_copper_diving_boots", pattern: &["P P", "P P", "G G"], keys: &[("G", "create:andesite_alloy"), ("P", "minecraft:copper_ingot")], result: "create:copper_diving_boots", count: 1 },

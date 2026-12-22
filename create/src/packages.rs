@@ -433,6 +433,7 @@ pub fn pack(c: &mut Create, k: Key) -> bool {
         p.queue.push(n);
     }
     server::play_sound("minecraft:block.wool.place", state::block_pos(&k).center(), 1.0, 0.8, None);
+    crate::advancements::note(&k, "packager");
     save(c, &k);
     true
 }
@@ -517,6 +518,7 @@ fn repack(c: &mut Create, k: Key) -> bool {
         hold(c, &k, n);
     }
     server::play_sound("minecraft:block.wool.place", state::block_pos(&k).center(), 1.0, 0.8, None);
+    crate::advancements::note(&k, "packager");
     save(c, &k);
     true
 }

@@ -808,6 +808,7 @@ pub fn mixer(c: &mut Create, k: Key, speed: f32) {
                 st.progress = -1;
                 if let Some(r) = find(c, &basin, Mode::Mixing) {
                     if apply(c, &basin, r) {
+                        crate::advancements::note(&k, "mechanical_mixer");
                         spill(c, &basin);
                         // Continue mixing (`continueWithPreviousRecipe`).
                         if find(c, &basin, Mode::Mixing).is_some_and(|n| std::ptr::eq(n, r)) {

@@ -342,6 +342,9 @@ fn read(c: &Create, src: &Key, l: &Link) -> Vec<String> {
 
 /// Sends lines to the target.
 fn write(c: &mut Create, dim: u8, target: Pos, line: usize, lines: &[String]) {
+    if lines.iter().any(|l| !l.is_empty()) {
+        crate::advancements::note(&(dim, target), "display_link");
+    }
     let s = crate::contraption::block(dim, target);
     let id = world::id(&s).to_string();
     if id == BOARD {

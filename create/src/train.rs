@@ -594,7 +594,10 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
     let say = |m: &str| server::send_action_bar(player.id, &format!("§6Train Station§7: {m}"));
     match (here, choice) {
         (None, 1) => match assemble(c, k) {
-            Ok(_) => say("§atrain put together"),
+            Ok(_) => {
+                say("§atrain put together");
+                crate::advancements::award(c, &player.name, "train");
+            }
             Err(e) => say(&format!("§c{e}")),
         },
         (Some(id), 1) => {
