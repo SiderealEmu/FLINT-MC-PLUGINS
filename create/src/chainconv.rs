@@ -19,6 +19,17 @@ use crate::state::{self, Key};
 use crate::world;
 
 pub const FROGPORT: &str = "create:package_frogport";
+/// How near a station a postbox must be to serve its trains.
+const POST_RANGE: i32 = 4;
+
+/// Postboxes (`PostboxBlockEntity`), one for each dye colour: package ports for trains.
+pub fn is_postbox(id: &str) -> bool {
+    id.starts_with("create:") && id.ends_with("_postbox")
+}
+
+fn is_port(id: &str) -> bool {
+    id == FROGPORT || is_postbox(id)
+}
 /// `maxChainConveyorLength` and `maxChainConveyorConnections`.
 const MAX_LENGTH: f64 = 32.0;
 const MAX_CHAINS: usize = 4;
@@ -227,7 +238,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
             let _ = server::drop_item(&ItemStack::new("minecraft:chain", refund.min(64) as u8), pos.center());
         }
     }
-    let (was, is) = (world::id(old) == FROGPORT, world::id(new) == FROGPORT);
+    let (was, is) = (is_port(world::id(old)), is_port(world::id(new)));
     if is && !was {
         c.frogports.entry(k).or_default();
         save_frog(c, &k);
@@ -284,10 +295,58 @@ fn conveyor_of(c: &Create, frog: &Key) -> Option<Key> {
         .copied()
 }
 
+fn near(a: &Key, b: &Key, r: i32) -> bool {
+    a.0 == b.0 && (a.1.x - b.1.x).abs() <= r && (a.1.y - b.1.y).abs() <= r && (a.1.z - b.1.z).abs() <= r
+}
+
+fn postboxes_at(c: &Create, station: &Key) -> Vec<Key> {
+    c.frogports.keys().filter(|k| near(k, station, POST_RANGE) && is_postbox(world::id(&server::get_block(state::block_pos(k))))).copied().collect()
+}
+
+/// A train stopped at a station (`ScheduleRuntime` with postboxes): it drops the packages
+/// it carries that a postbox there is addressed for, and takes on what the postboxes there
+/// are sending.
+pub fn train_stop(c: &mut Create, train: i32, station: Key) {
+    let boxes = postboxes_at(c, &station);
+    if boxes.is_empty() {
+        return;
+    }
+    let cargo = c.cargo.remove(&train).unwrap_or_default();
+    let mut keep = Vec::new();
+    for n in cargo {
+        let address = crate::packages::get(n).map(|p| p.address).unwrap_or_default();
+        match boxes.iter().find(|b| {
+            let a = frog_address(c, b);
+            !a.is_empty() && crate::packages::match_address(&address, &a)
+        }) {
+            Some(b) => catch(c, *b, n),
+            None => keep.push(n),
+        }
+    }
+    for b in &boxes {
+        if let Some(f) = c.frogports.get_mut(b) {
+            if !f.outgoing.is_empty() {
+                keep.append(&mut f.outgoing);
+                save_frog(c, b);
+            }
+        }
+    }
+    if !keep.is_empty() {
+        c.cargo.insert(train, keep);
+    }
+}
+
+/// A train taken apart drops the packages it carried.
+pub fn train_gone(c: &mut Create, train: i32, at: BlockPos) {
+    for n in c.cargo.remove(&train).unwrap_or_default() {
+        let _ = server::drop_item(&crate::packages::stack(n), at.center());
+    }
+}
+
 /// The frogports at a conveyor whose address a package matches.
 fn catcher(c: &Create, at: Key, address: &str) -> Option<Key> {
     let frogs: Vec<Key> = c.frogports.keys().copied().collect();
-    frogs.into_iter().find(|f| conveyor_of(c, f) == Some(at) && {
+    frogs.into_iter().find(|f| conveyor_of(c, f) == Some(at) && world::id(&server::get_block(state::block_pos(f))) == FROGPORT && {
         let a = frog_address(c, f);
         !a.is_empty() && crate::packages::match_address(address, &a)
     })
@@ -396,6 +455,9 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         let Some(cv) = conveyor_of(c, &f) else { continue };
+        if world::id(&server::get_block(state::block_pos(&f))) != FROGPORT {
+            continue;
+        }
         if speed_at(c, &cv) == 0.0 {
             continue;
         }
@@ -459,6 +521,17 @@ pub fn extract(c: &mut Create, k: &Key, accept: &dyn Fn(&str) -> bool, simulate:
 }
 
 pub fn describe(c: &Create, k: &Key) -> Option<String> {
+    if let Some(f) = c.frogports.get(k).filter(|_| is_postbox(world::id(&server::get_block(state::block_pos(k))))) {
+        let a = frog_address(c, k);
+        let st = c.stations.keys().any(|s| near(s, k, POST_RANGE));
+        return Some(format!(
+            "§6Postbox§7: address §f{} §7| {} §7| sending §f{}§7, holding §f{}",
+            if a.is_empty() { "none".to_string() } else { a },
+            if st { "§aat a station" } else { "§cno station near" },
+            f.outgoing.len(),
+            f.received.len()
+        ));
+    }
     if let Some(f) = c.frogports.get(k) {
         let cv = conveyor_of(c, k);
         return Some(format!(

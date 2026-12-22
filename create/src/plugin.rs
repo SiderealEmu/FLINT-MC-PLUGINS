@@ -56,6 +56,7 @@ pub struct Create {
     pub frogports: HashMap<Key, crate::chainconv::Frogport>,
     pub chain_first: HashMap<i32, Key>,
     pub interfaces: HashMap<Key, bool>,
+    pub cargo: HashMap<i32, Vec<u32>>,
     pub ticker_menus: HashMap<u32, (Key, Vec<ItemStack>)>,
     pub toolbox_menus: HashMap<u32, Key>,
     pub clipboard_forms: HashMap<u32, ()>,

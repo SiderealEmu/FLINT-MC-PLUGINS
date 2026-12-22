@@ -1898,6 +1898,49 @@ def main():
     crushed = passed(op, f"if block 153 {fy + 1} {zr} minecraft:air")
     expect(rolled and crushed, f"the roller crushes its way through ({rolled}, {crushed})")
 
+    # 79. Postboxes: a packager feeds a package addressed "Depot" into a postbox by
+    # station Alpha; a train stopping at Alpha takes it on and leaves it at station Beta's
+    # postbox called Depot, which puts it in the chest under it.
+    zq = 800
+    near(224, fy, zq - 4)
+    op.run(f"fill 218 {fy} {zq - 1} 244 {fy + 3} {zq + 5} air")
+    op.run(f"fill 220 {fy} {zq} 242 {fy} {zq} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zq + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zq + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zq} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zq} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zq} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zq} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zq, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 1, zq, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zq + 1} name Gamma2", 0.3)
+    op.run(f"create station 238 {fy} {zq + 1} name Delta2", 0.3)
+    op.run(f"setblock 222 {fy} {zq + 3} create:white_postbox[facing=north]")
+    op.run(f"setblock 222 {fy} {zq + 5} minecraft:chest")
+    op.run(f"setblock 222 {fy} {zq + 4} create:packager[facing=north]", 0.4)
+    op.run(f"create address 222 {fy} {zq + 4} Depot")
+    op.run(f"item replace block 222 {fy} {zq + 5} container.0 with minecraft:lapis_lazuli 6", 0.3)
+    op.run(f"setblock 223 {fy} {zq + 4} minecraft:redstone_block", 1.0)
+    op.run(f"setblock 238 {fy - 1} {zq + 3} minecraft:chest")
+    op.run(f"setblock 238 {fy} {zq + 3} create:red_postbox[facing=north]", 0.4)
+    op.run(f"create address 238 {fy} {zq + 3} Depot")
+    sent = info(op, 222, fy, zq + 3)
+    op.run(f"create station 222 {fy} {zq + 1} assemble", 0.6)
+    op.run(f"create station 222 {fy} {zq + 1} schedule 0 Gamma2,Delta2", 0.3)
+    near(236, fy, zq - 4)
+    got = ""
+    for _ in range(20):
+        op.pump(1.0)
+        got = "".join(op.run(f"data get block 238 {fy - 1} {zq + 3} Items", 0.3))
+        if "lapis" in got:
+            break
+    op.run(f"create station 222 {fy} {zq + 1} schedule 0 Gamma2", 0.3)
+    expect("Depot" in got and "lapis" in got, f"a train carries the package between the postboxes ({sent} / {got})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

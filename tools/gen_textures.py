@@ -1016,6 +1016,15 @@ def main():
     for x in range(2, 14, 3):
         rect(rf, x, 6, x + 1, 15, IRON_DARK)
     save("roller_front", rf)
+    pf = new(WOOD)
+    frame(pf, WOOD_DARK, WOOD[0], 1)
+    rect(pf, 3, 4, 13, 7, BLACK)
+    rect(pf, 4, 10, 12, 13, (170, 170, 178))
+    save("postbox_front", pf)
+    pt = new(WOOD)
+    frame(pt, WOOD_DARK, WOOD[0], 1)
+    rect(pt, 2, 2, 14, 14, ANDESITE[1])
+    save("postbox_top", pt)
     # Linked controller: a brass pad with a D-pad and two buttons.
     lc = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     rect(lc, 1, 4, 15, 13, (200, 160, 60))

@@ -224,6 +224,11 @@ one chain item per 2.5 blocks; joined conveyors turn together) and package frogp
 packages take the shortest way to a matching frogport, or go round) are done too; packages
 on chains show as item displays.
 
-Still to do: postboxes (and trains carrying packages), the
+Postboxes (all sixteen colours) work with trains: a train stopping at a station takes on
+what the postboxes within four blocks of it are sending, and leaves there the packages a
+postbox at that station is addressed for (into the container under it, or kept for a
+funnel). Packages a train carries drop where it is taken apart.
+
+Still to do: the
 repackager, the factory gauge, table cloths and shops, ordering any amount from the ticker,
 and players throwing packages.

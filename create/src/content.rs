@@ -488,6 +488,14 @@ pub fn content() -> Content {
         let name = format!("{color}_seat");
         let words = color.split('_').map(|w| { let mut ch = w.chars(); ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join(" ");
         c = c.block(CustomBlock::new(&name, &format!("{words} Seat"), seat_texture(color)).top(sail_texture(color)).material(BlockMaterial::Wool).hardness(0.8).shape(BlockShape::Slab));
+        c = c.block(
+            CustomBlock::new(&format!("{color}_postbox"), &format!("{words} Postbox"), sail_texture(color))
+                .front(tex!("postbox_front"))
+                .top(tex!("postbox_top"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.5)
+                .turns(BlockTurn::Horizontal),
+        );
     }
     c = c
         .block(CustomBlock::new("steam_whistle", "Steam Whistle", tex!("whistle_side")).front(tex!("whistle_front")).top(tex!("whistle_top")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))

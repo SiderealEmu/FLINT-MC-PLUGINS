@@ -536,6 +536,9 @@ fn disassemble(c: &mut Create, id: i32) -> bool {
     if !contraption::land(c, id) {
         return false;
     }
+    if let Some(p) = t.pts.first() {
+        crate::chainconv::train_gone(c, id, state::block_pos(&(t.dim, p.add(0, 1, 0))));
+    }
     c.trains.remove(&id);
     true
 }
@@ -749,6 +752,9 @@ pub fn tick(c: &mut Create) {
                         t.speed = 0.0;
                     } else if left.abs() < 0.05 && t.speed.abs() < ACCEL * 2.0 {
                         t.speed = 0.0;
+                        if let Some((sk, _)) = station_named(c, t.dim, &name) {
+                            crate::chainconv::train_stop(c, id, sk);
+                        }
                         t.stop += 1;
                         t.until = now + t.wait as u64 * 20;
                     } else if left.abs() <= brake {
