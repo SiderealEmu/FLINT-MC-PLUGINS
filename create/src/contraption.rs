@@ -437,6 +437,12 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
     c.glue = staying;
     let key = uuid(id);
     for p in blocks {
+        // Deployers take what they hold along (`DeployerMovementBehaviour`).
+        if let Some(d) = c.deployers.get_mut(&(dim, *p)) {
+            if let Some(h) = d.held.take() {
+                MOVING_HANDS.with(|m| m.borrow_mut().insert((key.clone(), rel(*p, middle)), (h, d.punch)));
+            }
+        }
         if let Some(f) = controls_filter(&(dim, *p)) {
             set_controls_filter((dim, *p), None);
             MOVING_FILTERS.with(|m| m.borrow_mut().insert((key.clone(), rel(*p, middle)), f));
@@ -507,6 +513,11 @@ pub fn land(c: &mut Create, id: i32) -> bool {
     for ((_, r), f) in moved {
         set_controls_filter((dim, place(r)), Some(&f));
     }
+    let hands: Vec<((String, Pos), (ItemStack, bool))> = MOVING_HANDS.with(|m| {
+        let mut m = m.borrow_mut();
+        let mine: Vec<(String, Pos)> = m.keys().filter(|(u, _)| *u == key).cloned().collect();
+        mine.into_iter().filter_map(|k| m.remove(&k).map(|f| (k, f))).collect()
+    });
     for (a, b) in carried.glue {
         let (a, b) = (place(a), place(b));
         let g = Glue { dim, min: Pos::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)), max: Pos::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)) };
@@ -517,6 +528,16 @@ pub fn land(c: &mut Create, id: i32) -> bool {
         let s = server::get_block(b);
         if s.starts_with("create:") {
             c.changed(b, "minecraft:air", &s);
+        }
+        if world::id(&s) == crate::deployer::DEPLOYER {
+            let r = state::key(&b);
+            if let Some((_, (h, punch))) = hands.iter().find(|((_, rp), _)| place(*rp) == r.1) {
+                let d = c.deployers.entry(r).or_default();
+                d.held = Some(h.clone());
+                d.punch = *punch;
+                let dd = d.clone();
+                crate::deployer::save_deployer(&r, &dd);
+            }
         }
     }
     true
@@ -544,6 +565,10 @@ thread_local! {
     /// it.
     static FILTERS: std::cell::RefCell<HashMap<Key, String>> = Default::default();
     static MOVING_FILTERS: std::cell::RefCell<HashMap<(String, Pos), String>> = Default::default();
+    /// What moving deployers hold, and whether they punch.
+    static MOVING_HANDS: std::cell::RefCell<HashMap<(String, Pos), (ItemStack, bool)>> = Default::default();
+    /// Set while a cart's structure acts.
+    static ON_CART: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Sets (or with `None` clears) the filter of the controls at `k`.
@@ -584,6 +609,44 @@ thread_local! {
 /// What the actors on a moving structure do (`MovementBehaviour`s): drills break the block
 /// in front of them, saws fell what they cut (a whole tree for a log), harvesters take ripe
 /// crops and plant them again, ploughs break plants and turn dirt to farmland.
+/// A structure riding a minecart acts (`self_deploying` is earned there).
+pub fn act_on_cart(id: i32) {
+    ON_CART.with(|c| c.set(true));
+    act(id);
+    ON_CART.with(|c| c.set(false));
+}
+
+/// `DeployerMovementBehaviour.visitNewPosition`: a moving deployer in use mode places the
+/// block it holds where it comes to, if there is room; rails take the shape of the rail
+/// behind them.
+fn deploy(me: &str, rel_at: Pos, ahead: BlockPos, back: BlockPos) {
+    let key = (me.to_string(), rel_at);
+    let Some((h, punch)) = MOVING_HANDS.with(|m| m.borrow().get(&key).cloned()) else { return };
+    if punch || h.count == 0 || !world::is_passable(&server::get_block(ahead)) {
+        return;
+    }
+    let id = crate::assembly::id_of(&h);
+    let mut state = id.clone();
+    if id.ends_with("rail") {
+        let behind = server::get_block(back);
+        if let Some(shape) = world::prop(&behind, "shape") {
+            let shape = if shape.contains('_') && !shape.starts_with("ascending") && !matches!(shape, "north_south" | "east_west") { "north_south" } else { shape };
+            state = format!("{id}[shape={shape}]");
+        }
+    }
+    if server::set_block(ahead, &state).is_err() {
+        return;
+    }
+    MOVING_HANDS.with(|m| {
+        if let Some(e) = m.borrow_mut().get_mut(&key) {
+            e.0.count -= 1;
+        }
+    });
+    if id.ends_with("rail") && ON_CART.with(|c| c.get()) {
+        crate::advancements::note_at(ahead.center(), "self_deploying");
+    }
+}
+
 pub fn act(id: i32) {
     let Some(st) = server::get_structure(id) else { return };
     let l = st.at;
@@ -596,7 +659,7 @@ pub fn act(id: i32) {
         .collect();
     for b in blocks {
         let kind = world::id(&b.block);
-        if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT) {
+        if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT | crate::deployer::DEPLOYER) {
             continue;
         }
         if kind != crate::elevator::CONTACT && stops(&offs, kind) {
@@ -625,6 +688,15 @@ pub fn act(id: i32) {
             }
             v.insert((id, b.x, b.y, b.z), ahead) != Some(ahead)
         });
+        if kind == crate::deployer::DEPLOYER {
+            if entered {
+                // The rail behind: towards the structure's middle along the way it is out.
+                let (dx, dz) = if v.x.abs() >= v.z.abs() { (-(v.x.signum() as i32), 0) } else { (0, -(v.z.signum() as i32)) };
+                let back = Pos::new(ahead.x + dx, ahead.y, ahead.z + dz);
+                deploy(&me, Pos::new(b.x, b.y, b.z), at(ahead), at(back));
+            }
+            continue;
+        }
         if entered && matches!(kind, DRILL | SAW | PLOUGH) {
             let (fx, fy, fz) = front.normal();
             let boost = Vec3::new(fx as f64 * 0.5, fy as f64 * 0.5 + 0.125, fz as f64 * 0.5);

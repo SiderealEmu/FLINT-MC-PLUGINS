@@ -2908,6 +2908,36 @@ def main():
     expect(lifted and down and trailed, f"two coupled carts carry one load to the next assembler ({lifted}, {down}, {trailed}, {xs})")
     op.run("kill @e[type=minecart]", 0.3)
 
+    # 117. A deployer holding rails, facing down at the front of a minecart's load, lays
+    # rail ahead of the cart as it goes (self_deploying).
+    zr = 1330
+    near(198, fy, zr - 3)
+    op.run(f"fill 186 {fy - 1} {zr - 1} 215 {fy + 3} {zr + 1} air")
+    op.run(f"fill 186 {fy - 1} {zr} 215 {fy - 1} {zr} stone")
+    op.run(f"setblock 196 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"fill 190 {fy} {zr} 197 {fy} {zr} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 196 {fy + 1} {zr} minecraft:oak_planks")
+    op.run(f"setblock 197 {fy + 1} {zr} create:deployer[facing=down]", 0.5)
+    give_held("minecraft:rail", 16)
+    op.use_on(197, fy + 1, zr, 2)
+    op.pump(0.5)
+    give_held("create:super_glue")
+    op.use_on(196, fy + 1, zr, 2)
+    op.pump(0.5)
+    op.use_on(197, fy + 1, zr, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 196 {fy - 1} {zr + 1} minecraft:redstone_block")
+    op.run(f"summon minecart 196.5 {fy} {zr}.5", 1.2)
+    lifted = passed(op, f"if block 197 {fy + 1} {zr} minecraft:air")
+    op.run(f"execute as @e[type=minecart,x=196.5,y={fy},z={zr}.5,distance=..1] run data merge entity @s {{Motion:[0.3d,0d,0d]}}", 0.2)
+    for _ in range(6):
+        op.pump(1.0)
+    laid = [x for x in range(198, 212) if passed(op, f"if block {x} {fy} {zr} minecraft:rail", 0.3)]
+    adv = passed(op, "if entity @a[name=CreateOp,advancements={create:self_deploying=true}]")
+    expect(lifted and len(laid) >= 3 and adv, f"a cart's deployer lays rail ahead of it ({lifted}, {laid}, {adv})")
+    op.run("kill @e[type=minecart]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -27,6 +27,8 @@ pub enum Phase {
     Retracting,
 }
 
+pub const DEPLOYER: &str = "create:deployer";
+
 /// A deployer's own state.
 #[derive(Clone, Debug, Default)]
 pub struct Deployer {

@@ -132,12 +132,13 @@ a vanilla rail, since Flint has no plugin rails; sneaking with a wrench picks a 
 up as a Minecart Contraption item, containers and all, and the item used on a rail puts it
 back; minecart couplings tie two carts so each pulls the other along, and a wrench takes
 them off; a coupled pair picked up by an assembler carries one load between them, turned
-the way they line up) are done too. So are the mechanical roller
+the way they line up). Moving deployers take what they hold along and place it where they
+come to (rails take the shape of the rail behind, so a cart can lay its own way) are done too. So are the mechanical roller
 (tunnel mode: it crushes what stands in the two blocks over the ground ahead and hurts what
 is there) and portable storage and fluid interfaces (two facing each other trade with the
 containers or tanks joined to the far one; a redstone signal keeps them apart). Still to do:
-gantry carriages driving powered shafts, deployers and other actors working
-while they move, the roller's paving modes and the interfaces stopping a structure that is
+gantry carriages driving powered shafts, other actors (deployers punching or using
+items other than blocks) working while they move, the roller's paving modes and the interfaces stopping a structure that is
 still moving (both need Flint to let a plugin reach the contents of a moving structure),
 switching contraption controls while moving (Flint structures take no clicks). An actor's item
 used on contraption controls sets which actors they stop (sneaking with an empty hand
@@ -309,8 +310,7 @@ belt funnels reaching for each other, giving a train a schedule and driving it p
 signal. A machine gives it to the players within 16 blocks (Create gives it to whoever
 placed it). Picked-up carts, long trains, train crashes (also backing into one), road kill, a
 field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
-small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals,
-self-laying carts) and a few others
+small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals) and a few others
 (colliding potato cannon shots, cardboard trims).
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
