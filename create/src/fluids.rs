@@ -395,7 +395,7 @@ fn regroup(c: &mut Create, k: Key, here: bool) {
 
 /// Whether something at `k` holds fluid that pipes can reach (`Capabilities.FluidHandler`).
 pub fn is_handler(c: &Create, k: &Key) -> bool {
-    c.tank_of.contains_key(k) || c.basins.contains_key(k) || c.spouts.contains_key(k) || c.drains.contains_key(k) || c.hoses.contains_key(k)
+    c.tank_of.contains_key(k) || c.basins.contains_key(k) || c.spouts.contains_key(k) || c.drains.contains_key(k) || c.hoses.contains_key(k) || crate::interfaces::is_fluid_interface(c, k)
 }
 
 /// Whether a holder at `k` can be reached from its side `face`: a hose pulley only takes
@@ -434,6 +434,9 @@ fn drain_one(slot: &mut Option<Amount>, fluid: Option<&str>, max: u32, simulate:
 
 /// Puts fluid in: how much went in.
 pub fn fill(c: &mut Create, k: &Key, fluid: &str, amount: u32, simulate: bool) -> u32 {
+    if crate::interfaces::is_fluid_interface(c, k) {
+        return crate::interfaces::fill(c, k, fluid, amount, simulate);
+    }
     if let Some(ck) = c.tank_of.get(k).copied() {
         if crate::steam::is_boiler(c, &ck) {
             return crate::steam::boiler_fill(c, &ck, fluid, amount, simulate);
@@ -473,6 +476,9 @@ pub fn fill(c: &mut Create, k: &Key, fluid: &str, amount: u32, simulate: bool) -
 
 /// Takes fluid out (of the one fluid given, or whichever it has).
 pub fn drain(c: &mut Create, k: &Key, fluid: Option<&str>, max: u32, simulate: bool) -> Option<Amount> {
+    if crate::interfaces::is_fluid_interface(c, k) {
+        return crate::interfaces::drain(c, k, fluid, max, simulate);
+    }
     if let Some(ck) = c.tank_of.get(k).copied() {
         if crate::steam::is_boiler(c, &ck) {
             return None;

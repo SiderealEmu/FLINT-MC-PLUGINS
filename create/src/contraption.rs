@@ -23,6 +23,7 @@ pub const DRILL: &str = "create:mechanical_drill";
 pub const SAW: &str = "create:mechanical_saw";
 pub const HARVESTER: &str = "create:mechanical_harvester";
 pub const PLOUGH: &str = "create:mechanical_plough";
+pub const ROLLER: &str = "create:mechanical_roller";
 /// `maxBlocksMoved`, and the most Flint moves in one structure.
 pub const MAX_BLOCKS: usize = 2048;
 /// `maxChassisRange`.
@@ -141,7 +142,7 @@ pub fn movable(s: &str) -> bool {
 /// for vanilla's hanging and standing blocks), if it does.
 fn attached_to(s: &str) -> Vec<Dir> {
     let f = facing(s);
-    if matches!(world::id(s), HARVESTER | PLOUGH) {
+    if matches!(world::id(s), HARVESTER | PLOUGH | ROLLER) {
         return f.map(|f| vec![f.opposite()]).unwrap_or_default();
     }
     let id = world::id(s).strip_prefix("minecraft:").unwrap_or("");
@@ -186,7 +187,7 @@ fn attached_to(s: &str) -> Vec<Dir> {
 pub fn brittle(s: &str) -> bool {
     // Harvesters and ploughs hang on the block behind them, but are no torch: a piston
     // pushes them (`BlockMovementChecks.isBrittle` leaves them out).
-    !matches!(world::id(s), HARVESTER | PLOUGH) && !attached_to(s).is_empty()
+    !matches!(world::id(s), HARVESTER | PLOUGH | ROLLER) && !attached_to(s).is_empty()
 }
 
 /// `BlockMovementChecks.isNotSupportive`: the sides that push nothing on (a drill's bit,
@@ -367,7 +368,7 @@ pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &
         }
         // A drill or saw leading the way breaks what is in front of it (only what nothing
         // breaks stops it).
-        let breaks = matches!(world::id(&block(dim, *p)), DRILL | SAW) && facing(&block(dim, *p)) == Some(d);
+        let breaks = matches!(world::id(&block(dim, *p)), DRILL | SAW | ROLLER) && facing(&block(dim, *p)) == Some(d);
         let mut q = *p;
         for step in 0..free {
             q = q.offset(d);
@@ -516,7 +517,7 @@ pub fn act(id: i32) {
     let l = st.at;
     for b in server::structure_blocks(id) {
         let kind = world::id(&b.block);
-        if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | crate::elevator::CONTACT) {
+        if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT) {
             continue;
         }
         let Some(f) = facing(&b.block) else { continue };
@@ -549,6 +550,27 @@ pub fn act(id: i32) {
                     fell(l.dimension, ahead);
                 } else {
                     server::break_block(at(ahead), true);
+                }
+            }
+            ROLLER => {
+                // `RollerMovementBehaviour` in tunnel mode: what stands in the two blocks
+                // over the ground ahead is crushed (portals and tracks are left), and
+                // what is there gets hurt.
+                for p in [ahead, ahead.offset(Dir::Up)] {
+                    let s = server::get_block(at(p));
+                    let info = server::get_block_info(&s);
+                    if world::is_air(&s) || !info.as_ref().is_some_and(|i| i.solid && i.hardness >= 0.0) || world::id(&s).contains("portal") || world::id(&s).contains("track") {
+                        continue;
+                    }
+                    if movable(&s) {
+                        server::break_block(at(p), true);
+                    }
+                }
+                let mid = at(ahead).center();
+                for e in server::entities_near(mid, 1.0) {
+                    if e.kind != "minecraft:item" && !e.kind.ends_with("_display") {
+                        server::damage(e.id, 2.0, None);
+                    }
                 }
             }
             HARVESTER => {

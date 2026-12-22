@@ -1000,6 +1000,22 @@ def main():
         rect(fl, i, 4, i + 1, 12, (150, 150, 160))
         rect(fl, 4, i, 12, i + 1, (150, 150, 160))
     save("filter", fl)
+    # Attribute filter: an iron frame round a mesh with a dot in it.
+    af = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(af, 2, 2, 14, 14, (170, 170, 178))
+    rect(af, 4, 4, 12, 12, (60, 60, 70))
+    for i in range(4, 12, 2):
+        rect(af, i, 4, i + 1, 12, (110, 110, 120))
+    rect(af, 6, 6, 10, 10, (90, 180, 220))
+    save("attribute_filter", af)
+    rs = casing()
+    disc(rs, 8, 10, 5, (100, 100, 106), IRON_DARK)
+    save("roller_side", rs)
+    rf = casing()
+    rect(rf, 1, 6, 15, 15, (100, 100, 106))
+    for x in range(2, 14, 3):
+        rect(rf, x, 6, x + 1, 15, IRON_DARK)
+    save("roller_front", rf)
     # Linked controller: a brass pad with a D-pad and two buttons.
     lc = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     rect(lc, 1, 4, 15, 13, (200, 160, 60))
@@ -1499,6 +1515,26 @@ def main():
     frt = casing()
     disc(frt, 8, 8, 5, (90, 160, 80), (60, 120, 50))
     save("frogport_top", frt)
+    nzs = new(BACKING)
+    rect(nzs, 3, 0, 13, 16, ANDESITE[1])
+    rect(nzs, 5, 0, 11, 16, ANDESITE[2])
+    for y in (2, 7, 12):
+        rect(nzs, 3, y, 13, y + 1, IRON_DARK)
+    save("nozzle_side", nzs)
+    nzf = new(BACKING)
+    disc(nzf, 8, 8, 6, ANDESITE[1], IRON_DARK)
+    disc(nzf, 8, 8, 3, BLACK, None)
+    save("nozzle_front", nzf)
+    for name, metal in (("psi", ANDESITE), ("pfi", ((182, 108, 72), (196, 122, 84), (210, 140, 100), (160, 92, 60)))):
+        sd = casing()
+        rect(sd, 0, 0, 16, 5, metal[1])
+        rect(sd, 0, 4, 16, 5, IRON_DARK)
+        save(name + "_side", sd)
+        fr = casing()
+        rect(fr, 3, 3, 13, 13, metal[2])
+        rect(fr, 5, 5, 11, 11, BLACK)
+        rect(fr, 7, 5, 9, 11, metal[0])
+        save(name + "_front", fr)
 
 
 if __name__ == "__main__":

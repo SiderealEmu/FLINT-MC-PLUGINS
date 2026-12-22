@@ -121,6 +121,11 @@ fn cook(table: &'static [(&str, &str, u8)], item: &str) -> Option<(&'static str,
     own.iter().find(|r| r.1 == item).map(|r| (r.2, r.3))
 }
 
+/// Whether a furnace (or blast furnace) can cook an item.
+pub fn smelting(item: &str) -> bool {
+    cook(data::SMELTING, item).is_some() || cook(data::BLASTING, item).is_some()
+}
+
 /// What the fan does to an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FanKind {

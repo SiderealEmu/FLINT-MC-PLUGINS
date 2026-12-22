@@ -47,6 +47,9 @@ pub fn matches(filter: &str, id: &str) -> bool {
     if let Some(addr) = filter.strip_prefix("@a:") {
         return crate::packages::address_of_id(id).is_some_and(|a| crate::packages::match_address(&a, addr));
     }
+    if let Some(a) = crate::attrfilter::Attrs::decode(filter) {
+        return a.allows(id);
+    }
     match List::decode(filter) {
         Some(l) => l.allows(id),
         None => filter == id,
@@ -57,6 +60,9 @@ pub fn matches(filter: &str, id: &str) -> bool {
 pub fn show(filter: &str) -> String {
     if let Some(addr) = filter.strip_prefix("@a:") {
         return format!("packages to {addr}");
+    }
+    if let Some(s) = crate::attrfilter::show(filter) {
+        return s;
     }
     match List::decode(filter) {
         Some(l) => {
@@ -81,6 +87,9 @@ pub fn filter_string(stack: Option<&ItemStack>) -> Option<String> {
     let s = stack?;
     if s.id == FILTER {
         return Some(list_of(s).encode());
+    }
+    if s.id == crate::attrfilter::ATTRIBUTE_FILTER {
+        return Some(crate::attrfilter::attrs_of(s).encode());
     }
     if s.id == crate::packages::PACKAGE_FILTER {
         return Some(format!("@a:{}", crate::packages::filter_address(s)));

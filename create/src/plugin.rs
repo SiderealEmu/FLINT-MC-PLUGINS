@@ -55,11 +55,13 @@ pub struct Create {
     pub rides: Vec<crate::chainconv::Ride>,
     pub frogports: HashMap<Key, crate::chainconv::Frogport>,
     pub chain_first: HashMap<i32, Key>,
+    pub interfaces: HashMap<Key, bool>,
     pub ticker_menus: HashMap<u32, (Key, Vec<ItemStack>)>,
     pub toolbox_menus: HashMap<u32, Key>,
     pub clipboard_forms: HashMap<u32, ()>,
     pub reach: HashMap<i32, u8>,
     pub filter_menus: HashMap<u32, (i32, u8)>,
+    pub attr_menus: HashMap<u32, crate::attrfilter::Screen>,
     pub remotes: HashMap<i32, crate::controller::Remote>,
     pub backtanks: HashMap<Key, crate::diving::Tank>,
     pub wand_forms: HashMap<u32, ()>,
@@ -400,6 +402,7 @@ impl Create {
         crate::wheels::block_changed(self, pos, old, new);
         crate::logistics::block_changed(self, pos, old, new);
         crate::chainconv::block_changed(self, pos, old, new);
+        crate::interfaces::block_changed(self, pos, old, new);
         crate::schematic::block_changed(self, pos, old, new);
         crate::elevator::block_changed(self, pos, old, new);
         crate::cart::block_changed(self, pos, old, new);
@@ -512,6 +515,9 @@ impl Create {
             return s;
         }
         if let Some(s) = crate::logistics::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::interfaces::describe(self, k) {
             return s;
         }
         if self.frogports.contains_key(k) {
@@ -1001,11 +1007,16 @@ impl Plugin for Create {
         if self.filter_menus.contains_key(&menu) {
             crate::filter::click(self, &player, menu, slot);
         }
+        if self.attr_menus.contains_key(&menu) {
+            crate::attrfilter::click(self, &player, menu, slot);
+            return Outcome::Cancel;
+        }
         Outcome::Allow
     }
 
     fn on_menu_close(&mut self, _player: Player, menu: u32) -> Outcome {
         self.filter_menus.remove(&menu);
+        self.attr_menus.remove(&menu);
         self.toolbox_menus.remove(&menu);
         Outcome::Allow
     }
@@ -1192,6 +1203,12 @@ impl Plugin for Create {
                 if !used && block.is_none() {
                     crate::clipboard::open(self, &player);
                 }
+            }
+            return Outcome::Cancel;
+        }
+        if hand == Hand::MainHand && block.is_none() && item.as_ref().is_some_and(|i| i.id == crate::attrfilter::ATTRIBUTE_FILTER) {
+            if self.first_use(player.id) {
+                crate::attrfilter::open(self, &player);
             }
             return Outcome::Cancel;
         }
@@ -1677,6 +1694,12 @@ impl Plugin for Create {
                 server::reply(if ok { "Filter set." } else { "§cHold a filter." });
                 return Outcome::Allow;
             }
+            Some("attributes") if args.len() >= 2 => {
+                // `/create attributes any|all|deny <attr>...`: the attribute filter's screen, for operators.
+                let ok = crate::attrfilter::set(&p, &args[1], &args[2..]);
+                server::reply(if ok { "Attribute filter set." } else { "§cHold an attribute filter." });
+                return Outcome::Allow;
+            }
             Some("clipboard") if args.len() >= 2 => {
                 // `/create clipboard <entry>;<entry>...` (a leading `+` ticks one): the
                 // clipboard's form, for operators.
@@ -1865,7 +1888,7 @@ impl Plugin for Create {
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                 match self.parts.get(&k) {
                     Some(e) => {
-                        let extra = crate::diving::describe(self, &k).or_else(|| crate::gadgets::describe_clock(self, &k)).or_else(|| crate::chainconv::describe(self, &k)).map(|s| format!(" §7| {s}")).unwrap_or_default();
+                        let extra = crate::diving::describe(self, &k).or_else(|| crate::gadgets::describe_clock(self, &k)).or_else(|| crate::chainconv::describe(self, &k)).or_else(|| crate::interfaces::describe(self, &k)).map(|s| format!(" §7| {s}")).unwrap_or_default();
                         server::reply(&format!("{}{extra}", self.describe(&k, e, true)))
                     }
                     None => server::reply(&self.describe_other(&k)),
