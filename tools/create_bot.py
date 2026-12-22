@@ -2303,7 +2303,7 @@ def main():
     op.use_on(102, fy + 1, 1080, 2)
     op.pump(0.5)
     op.run("clear CreateOp", 0.3)
-    got = (has_adv("root"), has_adv("andesite_alloy"), has_adv("encased_fan"), has_adv("super_glue"), has_adv("train"))
+    got = (has_adv("root"), has_adv("andesite_alloy"), has_adv("encased_fan"), has_adv("super_glue"), has_adv("train_crash"))
     expect(got == (True, True, True, True, False), f"advancements are granted for what was done ({got})")
 
     # 96. Vanilla hoppers feed Create's inventories: one over a depot drops its ingot onto
