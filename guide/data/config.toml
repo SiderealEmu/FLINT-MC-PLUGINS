@@ -1,0 +1,11 @@
+# Settings of the Guide plugin. After a change: /plugins reload
+
+# Tell players about /guide the first time they join.
+welcome = true
+
+# Show the spoiler sections. Players still have to open them and say yes to a warning.
+spoilers = true
+
+# Plugins players do not see in the list, by id: ["essentials"]. Whoever may manage the
+# plugins sees them all.
+hidden = []

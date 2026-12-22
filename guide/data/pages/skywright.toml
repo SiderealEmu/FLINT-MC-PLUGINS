@@ -1,0 +1,20 @@
+name = "Skywright"
+summary = "Build ships that fly and carts that drive"
+about = """
+Build a ship out of blocks, fill its envelope with hot air and fly it. Or put it on wheels and drive. Friends can ride along.
+"""
+adds = [
+  "Helm, crew benches and sailcloth",
+  "Ember boxes and buoystones for lift",
+  "Airscrews, engines and mainsprings to move",
+  "Road wheels for carts",
+  "Telegraphs, weatherglasses, bells and lookouts for ships that fly themselves",
+]
+start = """
+1. Build a deck and put a helm on it. The bow is on the far side of the wheel.
+2. Put an ember box on the deck and an envelope of sailcloth above it: closed at the sides and top, open underneath. Hold it up with fences.
+3. Add an airscrew or two and a clatter engine.
+4. Use coal on the ember box and on the engine, then use the helm.
+In the air: forward, back, left and right steer, jump climbs, sprint sinks and sneak lets go of the helm. /ship dock puts it down.
+"""
+owner = "Dock the ships that are in the air before you switch it off."

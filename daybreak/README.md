@@ -19,7 +19,7 @@ change. Both editions follow it, as far as each can.
 
 ## Building
 
-It needs a Flint with `java_file`, `bedrock_file` and `look` in its plugin API (FLINT-MC PR 39).
+It needs a Flint server with plugin API 0.55, like the other plugins here.
 
 ## State
 

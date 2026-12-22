@@ -123,8 +123,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.51.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#daaccc48bec3e2ba7dfef2e1ac626b21e9ff64d9"
+version = "0.55.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#bdef5c3432ddffcdcf480a75267feb4d4bf93e07"
 dependencies = [
  "wit-bindgen",
 ]
@@ -134,6 +134,15 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
+
+[[package]]
+name = "guide"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "hashbrown"

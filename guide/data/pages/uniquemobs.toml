@@ -1,0 +1,35 @@
+name = "Unique Mobs"
+summary = "Monsters with faces, clothes and mini-bosses"
+about = """
+Zombies, skeletons and their kin have faces and clothes of their own. Now and then one of them is a mini-boss: named, bigger and better armed.
+"""
+adds = [
+  "Drawn faces, shirts, trousers and shoes that monsters wear and sometimes drop",
+  "Mini-bosses in three strengths, shown by stars on their name",
+  "Their armour and named weapons, if you win",
+]
+start = """
+Mini-bosses are rare. There are more of them far from spawn, and none on the world's first day.
+/bestiary is a book of the ones you have beaten.
+"""
+[[spoilers]]
+title = "The mini-bosses and what they do"
+text = """
+Butcher (zombies): wounds that keep bleeding
+Plague Doctor (zombies): clouds of poison under your feet
+Gravedigger (zombies): digs up more zombies
+Riot Guard (zombies): arrows bounce off
+Sand Pharaoh (husks): blinds you and calls husks
+Drowned Admiral (drowned): drags you to it
+Dread Ranger (skeletons, bogged, parched): five arrows at once
+Frost Reaver (strays): bursts of cold that slow and hurt
+Ember Knight (wither skeletons): fireballs, and a sword that burns
+Broodmother (spiders): poison, and cave spiders when it dies
+Walking Bomb (creepers): a big blast on a long fuse
+"""
+[[spoilers]]
+title = "The traits they can have"
+text = """
+Veterans (one star) have one trait, Elites two and Nightmares three:
+Swift, Tough, Brute, Regenerating, Thorny, Vampiric, Blinking, Venomous, Frosty, Stormcaller and Undying.
+"""

@@ -1,0 +1,34 @@
+name = "Create"
+summary = "Machines that run on rotating shafts"
+about = """
+Water wheels, windmills and steam engines turn shafts and cogwheels, and machines use that turning to grind, press, mix, wash, dig, saw and craft. Belts, pipes and trains carry things between them.
+It is a port of the Create mod. Nobody has to install anything.
+"""
+adds = [
+  "Power: hand crank, water wheels, windmills, steam engines",
+  "Machines: millstone, press, mixer, fan, drill, saw, deployer, crafters",
+  "Transport: belts, funnels, chutes, tunnels, mechanical arms, packages",
+  "Fluids: pumps, pipes, tanks, spouts and drains",
+  "Moving structures: pistons, bearings, pulleys, gantries, elevators",
+  "Trains with tracks, stations, signals and schedules",
+  "Tools and gear: wrench, goggles, potato cannon, diving gear, toolboxes",
+  "Decoration: windows, glass, stone palettes, display boards",
+]
+start = """
+1. Make andesite alloy from andesite and iron nuggets.
+2. Use it on a stripped log to get andesite casing.
+3. Put a water wheel in flowing water and join it to a millstone with shafts and cogwheels.
+Wear engineer's goggles to see how fast a part turns. Every source gives stress units and every machine uses some. If they use too much, everything stops.
+"""
+[[spoilers]]
+title = "Two odd clocks and an odd bell"
+text = """
+The cuckoo clock puts on a show at noon and at dusk. The mysterious cuckoo clock does too, but its show ends with an explosion.
+The peculiar bell turns into a haunted bell over soul fire. Ring it and soul flames show the dark spots within 10 blocks where monsters can spawn.
+"""
+[[spoilers]]
+title = "How to make a precision mechanism"
+text = """
+Start with a golden sheet. Deployers add a cogwheel, a large cogwheel and an iron nugget, and the whole round is done five times. It usually ends in a precision mechanism, and sometimes in scrap.
+Sturdy sheets are made in steps too: a spout fills powdered obsidian with lava, then a press presses it twice.
+"""
