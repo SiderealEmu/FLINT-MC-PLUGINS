@@ -2443,6 +2443,27 @@ def main():
     op.pump(4.0)
     expect(has_adv("fist_bump"), f"punching deployers bump fists ({info(op, 100, fy, z)} / {info(op, 103, fy, z)})")
 
+    # 102. A plough pushed into an armour stand throws it ahead.
+    import re
+    zp = 1160
+    near(152, fy, zp - 4)
+    op.run(f"fill 146 {fy} {zp - 1} 162 {fy + 2} {zp + 1} air")
+    op.run(f"fill 147 {fy} {zp} 149 {fy} {zp} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 150 {fy} {zp} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 151 {fy} {zp} create:mechanical_plough[facing=east]", 0.3)
+    op.run(f"summon armor_stand 153.5 {fy} {zp}.5 {{Tags:[\"pl\"]}}", 0.5)
+    op.run(f"setblock 150 {fy} {zp + 1} create:creative_motor[facing=north]", 0.3)
+    xs = []
+    for _ in range(6):
+        op.pump(1.0)
+        pos = "".join(op.run("data get entity @e[type=armor_stand,tag=pl,limit=1] Pos", 0.3))
+        m = re.search(r"\[(-?[0-9.]+)d", pos)
+        if m:
+            xs.append(float(m.group(1)))
+    op.run(f"setblock 150 {fy} {zp + 1} air", 0.3)
+    op.run("kill @e[type=armor_stand,tag=pl]", 0.3)
+    expect(xs and max(xs) > 155.0, f"a pushed plough throws the armour stand ahead (x {xs}, {info(op, 150, fy, zp)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
