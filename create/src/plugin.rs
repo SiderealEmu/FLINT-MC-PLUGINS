@@ -1354,8 +1354,15 @@ impl Plugin for Create {
         if hand == Hand::MainHand {
             if let Some(b) = block {
                 let id = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
-                if matches!(id, crate::train::CASING | WRENCH) && self.first_use(player.id) && crate::train::track_clicked(self, &player, b, id) {
-                    return Outcome::Cancel;
+                let target = world::id(&server::get_block(b)).to_string();
+                let on_track = target == crate::train::TRACK || (id == WRENCH && matches!(target.as_str(), crate::train::BOGEY | crate::train::LARGE_BOGEY));
+                if matches!(id, crate::train::CASING | WRENCH) && on_track {
+                    if self.first_use(player.id) && crate::train::track_clicked(self, &player, b, id) {
+                        return Outcome::Cancel;
+                    }
+                    if id == crate::train::CASING {
+                        return Outcome::Cancel;
+                    }
                 }
             }
         }
