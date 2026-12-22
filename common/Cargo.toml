@@ -1,0 +1,9 @@
+[package]
+name = "common"
+version = "0.1.0"
+edition = "2024"
+description = "What several of these plugins need alike"
+license = "MIT"
+
+[dependencies]
+flint-plugin = { workspace = true }

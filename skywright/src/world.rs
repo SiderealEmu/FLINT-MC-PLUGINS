@@ -4,19 +4,11 @@ use crate::hull::Cell;
 use flint_plugin::prelude::*;
 
 pub fn dim_id(d: Dimension) -> i64 {
-    match d {
-        Dimension::Overworld => 0,
-        Dimension::Nether => 1,
-        Dimension::TheEnd => 2,
-    }
+    common::dimension_code(d).into()
 }
 
 pub fn dimension(id: i64) -> Dimension {
-    match id {
-        1 => Dimension::Nether,
-        2 => Dimension::TheEnd,
-        _ => Dimension::Overworld,
-    }
+    common::dimension_from(id as u8)
 }
 
 /// The world block a cell of a docked ship is in, its helm at `helm`.

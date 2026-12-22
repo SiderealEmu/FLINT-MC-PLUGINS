@@ -149,7 +149,7 @@ impl Maps {
             .iter()
             .filter(|(d, ..)| self.render.draws(*d))
             .map(|(d, id, name)| {
-                let layers: Vec<&str> = self.render.layers(*d as u8).into_iter().map(Layer::name).collect();
+                let layers: Vec<&str> = self.render.layers(common::dimension_code(*d)).into_iter().map(Layer::name).collect();
                 json!({ "id": id, "name": name, "layers": layers, "spawn": (*d == spawn.dimension).then(|| [spawn.x.floor(), spawn.y.floor(), spawn.z.floor()]) })
             })
             .collect();
@@ -302,7 +302,7 @@ impl Maps {
             return true;
         }
         let (x, y, z) = (l.x.floor() as i32, l.y.floor() as i32 + 1, l.z.floor() as i32);
-        let Some(c) = self.render.chunk(l.dimension as u8, x >> 4, z >> 4) else { return false };
+        let Some(c) = self.render.chunk(common::dimension_code(l.dimension), x >> 4, z >> 4) else { return false };
         let (bx, bz) = ((x & 15) as usize, (z & 15) as usize);
         let covered = c.data.surface[bz * 16 + bx] > y;
         // In a house some light of the sky comes in; between, it stays as it was.
@@ -336,7 +336,7 @@ impl Maps {
         });
         let marks = self.marks(p, visible);
         let scale = if under { 1 } else { minimap::ZOOMS[choice.zoom as usize % minimap::ZOOMS.len()].1 };
-        let dim = l.dimension as u8;
+        let dim = common::dimension_code(l.dimension);
         if on {
             let size = choice.size.as_deref().and_then(minimap::Size::named).or(minimap::Size::named(&self.cfg.minimap.size)).unwrap_or(minimap::Size::Medium);
             let corner = choice.corner.as_deref().and_then(minimap::corner_named).or(minimap::corner_named(&self.cfg.minimap.corner)).unwrap_or(ScreenCorner::TopRight);
@@ -503,7 +503,7 @@ impl Maps {
             if !self.render.draws(d) {
                 return error(&format!("{} is not among the worlds in config.toml", dim_name(d)));
             }
-            self.render.render_all(d as u8);
+            self.render.render_all(common::dimension_code(d));
             return server::reply(&format!("Drawing all of {}. /map status tells how far it is, /map cancel stops it", dim_name(d)));
         }
         let (Some(p), Ok(r)) = (p, what.parse::<i32>()) else { return error("Usage: /map render [radius in blocks|overworld|the_nether|the_end]") };
@@ -514,7 +514,7 @@ impl Maps {
             return error("This world is not among the worlds in config.toml");
         }
         let b = p.block_pos();
-        let n = self.render.render_around(b.dimension as u8, b.x >> 4, b.z >> 4, (r + 15) / 16);
+        let n = self.render.render_around(common::dimension_code(b.dimension), b.x >> 4, b.z >> 4, (r + 15) / 16);
         server::reply(&format!("Drawing {n} chunks around you"));
     }
 
@@ -787,7 +787,7 @@ impl Plugin for Maps {
         }
         let every = self.cfg.minimap.every_ticks.clamp(1, 200) as u64;
         let players = server::online_players();
-        let at: Vec<(u8, i32, i32)> = players.iter().map(|p| (p.location.dimension as u8, p.location.x as i32 >> 4, p.location.z as i32 >> 4)).collect();
+        let at: Vec<(u8, i32, i32)> = players.iter().map(|p| (common::dimension_code(p.location.dimension), p.location.x as i32 >> 4, p.location.z as i32 >> 4)).collect();
         if self.cfg.minimap.enabled && players.iter().any(|p| (t + p.id as u64) % every == 0) {
             let visible = self.visible(&players);
             for p in players.iter().filter(|p| (t + p.id as u64) % every == 0) {

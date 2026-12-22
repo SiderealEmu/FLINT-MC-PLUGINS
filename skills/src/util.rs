@@ -38,11 +38,7 @@ pub fn unix() -> u64 {
 }
 
 pub fn dim_key(d: Dimension) -> &'static str {
-    match d {
-        Dimension::Overworld => "overworld",
-        Dimension::Nether => "the_nether",
-        Dimension::TheEnd => "the_end",
-    }
+    common::dimension_key(d)
 }
 
 pub fn same_pos(a: BlockPos, b: BlockPos) -> bool {

@@ -10,19 +10,11 @@ use flint_plugin::warn;
 pub type Key = (u8, Pos);
 
 pub fn dim_id(d: Dimension) -> u8 {
-    match d {
-        Dimension::Overworld => 0,
-        Dimension::Nether => 1,
-        Dimension::TheEnd => 2,
-    }
+    common::dimension_code(d)
 }
 
 pub fn dimension(id: u8) -> Dimension {
-    match id {
-        1 => Dimension::Nether,
-        2 => Dimension::TheEnd,
-        _ => Dimension::Overworld,
-    }
+    common::dimension_from(id)
 }
 
 pub fn key(b: &BlockPos) -> Key {

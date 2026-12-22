@@ -133,8 +133,9 @@ impl Default for Minimap {
 pub const DIMENSIONS: [(Dimension, &str, &str); 3] =
     [(Dimension::Overworld, "overworld", "Overworld"), (Dimension::Nether, "the_nether", "The Nether"), (Dimension::TheEnd, "the_end", "The End")];
 
+/// A dimension of a data pack has a minimap, but no web map, and no name of its own.
 pub fn dim_name(d: Dimension) -> &'static str {
-    DIMENSIONS[d as usize].1
+    DIMENSIONS.iter().find(|k| k.0 == d).map_or("elsewhere", |k| k.1)
 }
 
 pub fn dim_named(name: &str) -> Option<Dimension> {
@@ -169,7 +170,7 @@ mod tests {
         assert_eq!(dim_named("minecraft:the_nether"), Some(Dimension::Nether));
         assert_eq!(dim_named("nether"), Some(Dimension::Nether));
         for (i, d) in DIMENSIONS.iter().enumerate() {
-            assert_eq!(d.0 as usize, i);
+            assert_eq!(common::dimension_code(d.0) as usize, i);
         }
     }
 }

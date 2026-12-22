@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+common = { workspace = true }
 flint-plugin = { workspace = true }
 miniz_oxide = "0.8"
 serde = { version = "1", features = ["derive"] }
