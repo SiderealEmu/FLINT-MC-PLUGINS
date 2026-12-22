@@ -1,0 +1,1 @@
+{"criteria":{"beaten":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Wake what sleeps in the Elder Tree, and win","frame":"challenge","icon":{"id":"minecraft:lodestone"},"show_toast":true,"title":"Uprooted"},"parent":"landmarks:found/elder_tree"}

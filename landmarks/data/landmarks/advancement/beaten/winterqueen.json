@@ -1,0 +1,1 @@
+{"criteria":{"beaten":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Wake what sleeps in the Frost Citadel, and win","frame":"challenge","icon":{"id":"minecraft:lodestone"},"show_toast":true,"title":"Thaw"},"parent":"landmarks:found/frost_citadel"}

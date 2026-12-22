@@ -1,0 +1,1 @@
+{"biomes":"#landmarks:has_structure/smugglers_vault","max_distance_from_center":128,"size":2,"spawn_overrides":{},"start_height":{"max_inclusive":{"absolute":40},"min_inclusive":{"absolute":0},"type":"minecraft:uniform"},"start_pool":"landmarks:smugglers_vault/0_0_0","step":"underground_structures","terrain_adaptation":"none","type":"minecraft:jigsaw","use_expansion_hack":false}
