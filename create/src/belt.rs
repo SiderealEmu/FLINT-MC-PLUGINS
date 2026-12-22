@@ -401,7 +401,7 @@ pub fn removed(c: &mut Create, k: Key, was_pulley: bool) {
         let mut n = it.count;
         while n > 0 {
             let put = n.min(STACK);
-            let _ = server::drop_item(&ItemStack::new(&it.id, put as u8), at);
+            let _ = server::drop_item(&crate::assembly::stack(&it.id, put as u8), at);
             n -= put;
         }
     }
@@ -446,7 +446,7 @@ fn show(dim: u8, b: &mut Belt) {
         let it = &mut b.items[i];
         let alive = it.shown.and_then(server::get_entity);
         match alive {
-            Some(e) if e.item.as_ref().is_some_and(|s| s.id == it.id && s.count as u32 == it.count.min(STACK)) => {
+            Some(e) if e.item.as_ref().is_some_and(|s| crate::assembly::id_of(s) == it.id && s.count as u32 == it.count.min(STACK)) => {
                 if e.location.distance(&at) > 0.01 {
                     server::teleport(e.id, at);
                     server::set_velocity(e.id, Vec3::new(0.0, 0.0, 0.0));
@@ -454,7 +454,7 @@ fn show(dim: u8, b: &mut Belt) {
             }
             _ => {
                 hide(it.shown.take());
-                if let Ok(id) = server::drop_item(&ItemStack::new(&it.id, it.count.min(STACK) as u8), at) {
+                if let Ok(id) = server::drop_item(&crate::assembly::stack(&it.id, it.count.min(STACK) as u8), at) {
                     let _ = server::merge_entity_data(id, "{NoGravity:1b,PickupDelay:32767s,Age:-32768s,Invulnerable:1b,Tags:[\"create_belt\"]}");
                     server::set_velocity(id, Vec3::new(0.0, 0.0, 0.0));
                     crate::deployer::set_shown(id, true);
@@ -587,8 +587,8 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
                 let mut n = it.count;
                 while n > 0 {
                     let put = n.min(STACK);
-                    if player.give(&it.id, put as u8).is_err() {
-                        let _ = server::drop_item(&ItemStack::new(&it.id, put as u8), player.location);
+                    if player.give_stack(&crate::assembly::stack(&it.id, put as u8)).is_err() {
+                        let _ = server::drop_item(&crate::assembly::stack(&it.id, put as u8), player.location);
                     }
                     n -= put;
                 }
@@ -1119,7 +1119,7 @@ fn eject(dim: u8, b: &Belt, it: &Item, rpm: f32, mf: Dir) {
     let mut n = it.count;
     while n > 0 {
         let put = n.min(STACK);
-        if let Ok(id) = server::drop_item(&ItemStack::new(&it.id, put as u8), out) {
+        if let Ok(id) = server::drop_item(&crate::assembly::stack(&it.id, put as u8), out) {
             server::set_velocity(id, Vec3::new(nx as f64 * speed, ny as f64 * speed + 1.0 / 8.0, nz as f64 * speed));
         }
         n -= put;

@@ -31,6 +31,29 @@ pub enum Heat {
     Superheated,
 }
 
+/// One step of a sequenced assembly: the recipe it runs on the transitional item.
+#[derive(Debug)]
+pub enum AsmStep {
+    /// A deployer holding one of these items.
+    Deploy(&'static [&'static str]),
+    Press,
+    /// A spout with this much of a fluid (millibuckets).
+    Fill(&'static str, u32),
+    Cut,
+}
+
+/// A sequenced assembly recipe (`SequencedAssemblyRecipe`).
+#[derive(Debug)]
+pub struct Assembly {
+    pub name: &'static str,
+    pub inputs: &'static [&'static str],
+    pub transitional: &'static str,
+    pub loops: u32,
+    pub steps: &'static [AsmStep],
+    /// The result pool with weights; the first is the main result.
+    pub results: &'static [(&'static str, f32)],
+}
+
 /// A recipe made in a basin: mixing (under a mixer) or compacting (under a press).
 #[derive(Debug)]
 pub struct Basin {
@@ -60,6 +83,9 @@ pub fn milling(item: &str) -> Option<&'static Proc> {
     find(data::MILLING, item)
 }
 pub fn pressing(item: &str) -> Option<&'static Proc> {
+    if let Some(p) = crate::assembly::pressing(item) {
+        return Some(p);
+    }
     find(data::PRESSING, item)
 }
 pub fn splashing(item: &str) -> Option<&'static Proc> {
@@ -196,6 +222,9 @@ mod tests {
 /// stripped, a stripped log is sawn into six planks: `CuttingRecipeGen`'s wood types),
 /// then the stonecutter's first option. Returns the result and the recipe's time.
 pub fn cutting(item: &str) -> Option<((String, u8), u32)> {
+    if let Some(r) = crate::assembly::cutting(item) {
+        return Some(r);
+    }
     if let Some(r) = find(data::CUTTING, item) {
         return Some(((r.results[0].item.to_string(), r.results[0].count), r.time));
     }

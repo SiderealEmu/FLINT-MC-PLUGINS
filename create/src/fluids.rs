@@ -1067,6 +1067,9 @@ fn hose_drain(c: &mut Create, k: &Key, fluid: Option<&str>, max: u32, simulate: 
 /// `GenericItemFilling` and filling recipes: what an item becomes with fluid, and how much
 /// it takes.
 pub fn filling(item: &str, fluid: &str) -> Option<(u32, &'static [Out], Option<&'static str>)> {
+    if let Some((n, r)) = crate::assembly::filling(item, fluid) {
+        return Some((n, r, None));
+    }
     if let Some(r) = crate::data::FILLING.iter().find(|r| r.items.first().is_some_and(|(a, _)| a.contains(&item)) && r.fluids.first().is_some_and(|f| f.0 == fluid)) {
         return Some((r.fluids[0].1, r.results, None));
     }
@@ -1248,7 +1251,7 @@ fn swap_held(player: &Player, from: &str, to: &str) {
     }
     server::take_item(player.id, from, 1);
     if to != "minecraft:air" && player.give(to, 1).is_err() {
-        let _ = server::drop_item(&ItemStack::new(to, 1), player.location);
+        let _ = server::drop_item(&crate::assembly::stack(to, 1), player.location);
     }
 }
 

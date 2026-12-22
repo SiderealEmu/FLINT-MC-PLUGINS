@@ -88,7 +88,7 @@ pub fn removed(c: &mut Create, k: &Key) {
         }
         let at = state::block_pos(k).center();
         for s in d.held.into_iter().chain(d.outputs) {
-            let _ = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), at);
+            let _ = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(64) as u8), at);
         }
     }
 }
@@ -184,7 +184,7 @@ fn launch(c: &mut Create, k: Key, e: &Ejector, riders: &[Entity]) {
         deployer::save_depot(&k, &dd);
     }
     for s in stacks {
-        if let Ok(id) = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), start) {
+        if let Ok(id) = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(64) as u8), start) {
             server::set_velocity(id, vel);
             c.flights.push(Flight { entity: id, target, ticks: ticks.ceil() as i32 });
         }
@@ -224,7 +224,7 @@ pub fn tick_flights(c: &mut Create) {
             if left == 0 {
                 server::remove_entity(f.entity);
             } else if left != item.count as u32 {
-                let _ = server::set_item_entity(f.entity, &ItemStack::new(&item.id, left as u8));
+                let _ = server::set_item_entity(f.entity, &crate::assembly::stack(&item.id, left as u8));
             }
             break;
         }

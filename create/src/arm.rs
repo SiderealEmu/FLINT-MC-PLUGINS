@@ -339,7 +339,7 @@ pub fn insert(c: &mut Create, k: &Key, point: Point, id: &str, count: u32, simul
             }
             let put = count.min(max_stack(id));
             if !simulate {
-                if let Ok(e) = server::drop_item(&ItemStack::new(id, put as u8), above.center().offset(0.0, -0.45, 0.0)) {
+                if let Ok(e) = server::drop_item(&crate::assembly::stack(id, put as u8), above.center().offset(0.0, -0.45, 0.0)) {
                     server::set_velocity(e, Vec3::new(0.0, 0.0, 0.0));
                 }
             }
@@ -575,7 +575,7 @@ pub fn removed(c: &mut Create, k: &Key) {
     let Some(a) = c.arms.remove(k) else { return };
     hide(a.shown);
     if let Some(h) = a.held {
-        let _ = server::drop_item(&ItemStack::new(&h.id, h.count.min(STACK) as u8), state::block_pos(k).center());
+        let _ = server::drop_item(&crate::assembly::stack(&h.id, h.count.min(STACK) as u8), state::block_pos(k).center());
     }
 }
 
@@ -799,7 +799,7 @@ fn show(c: &mut Create, k: &Key, a: &mut Arm) {
     };
     let at = hand_at(k, a);
     match a.shown.and_then(server::get_entity) {
-        Some(e) if e.item.as_ref().is_some_and(|s| s.id == h.id && s.count as u32 == h.count.min(STACK)) => {
+        Some(e) if e.item.as_ref().is_some_and(|s| crate::assembly::id_of(s) == h.id && s.count as u32 == h.count.min(STACK)) => {
             if e.location.distance(&at) > 0.01 {
                 server::teleport(e.id, at);
                 server::set_velocity(e.id, Vec3::new(0.0, 0.0, 0.0));
@@ -807,7 +807,7 @@ fn show(c: &mut Create, k: &Key, a: &mut Arm) {
         }
         _ => {
             hide(a.shown.take());
-            if let Ok(id) = server::drop_item(&ItemStack::new(&h.id, h.count.min(STACK) as u8), at) {
+            if let Ok(id) = server::drop_item(&crate::assembly::stack(&h.id, h.count.min(STACK) as u8), at) {
                 let _ = server::merge_entity_data(id, "{NoGravity:1b,PickupDelay:32767s,Age:-32768s,Invulnerable:1b,Tags:[\"create_arm\"]}");
                 server::set_velocity(id, Vec3::new(0.0, 0.0, 0.0));
                 crate::deployer::set_shown(id, true);

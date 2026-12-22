@@ -141,7 +141,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     if is_chute(old) && old != new {
         if let Some(ch) = c.chutes.remove(&k) {
             if let Some(s) = ch.item {
-                let _ = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), pos.center());
+                let _ = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(64) as u8), pos.center());
             }
         }
         delete_thing(&k);
@@ -264,7 +264,7 @@ fn down(c: &mut Create, k: &Key, simulate: bool) -> bool {
     }
     if !simulate {
         let at = state::block_pos(k).center().offset(0.0, -0.75, 0.0);
-        if let Ok(id) = server::drop_item(&ItemStack::new(&item.id, item.count.min(64) as u8), at) {
+        if let Ok(id) = server::drop_item(&crate::assembly::stack(&item.id, item.count.min(64) as u8), at) {
             server::set_velocity(id, Vec3::new(0.0, -0.25, 0.0));
         }
         set_item(c, k, None, 0.5);
@@ -305,7 +305,7 @@ fn up(c: &mut Create, k: &Key, simulate: bool) -> bool {
     }
     if !simulate {
         let at = state::block_pos(k).center().offset(0.0, 0.5, 0.0);
-        if let Ok(id) = server::drop_item(&ItemStack::new(&item.id, item.count.min(64) as u8), at) {
+        if let Ok(id) = server::drop_item(&crate::assembly::stack(&item.id, item.count.min(64) as u8), at) {
             server::set_velocity(id, Vec3::new(0.0, 0.25, 0.0));
         }
         set_item(c, k, None, 0.5);

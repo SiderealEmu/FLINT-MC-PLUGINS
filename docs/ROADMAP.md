@@ -46,8 +46,7 @@ see-through plugin blocks for belt models).
 Item vaults (joining into cuboids up to 3 wide and 3x as long, 20 stacks a block) and the
 mechanical arm (points picked with its item, range 5, Create's phases, speed and selection
 modes, every arm target Create has except the jukebox, campfire, mechanical crafter and
-packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism
-item (its sequenced assembly recipe comes with phase 5).
+packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism.
 
 Belt funnels (taking passing items, stopping them when facing the flow, pushing items on,
 reaching out over a flat belt with the wrench)
@@ -114,6 +113,11 @@ heat, engines sharing a boiler, 16 to 64 RPM and 1024 SU per RPM of efficiency).
 Done too: the rotation speed controller (set with a form), the sequenced gearshift (five
 steps of turn by angle, turn for distance, delay, await and end, set with a form; Create's
 timing), the turntable.
+
+Sequenced assembly: Create's recipes (precision mechanism, sturdy sheet; the track waits for
+trains) run through deployers, presses, spouts and saws on depots and belts, keeping the
+step on the item (custom data, with Create's tooltip as lore) and rolling the weighted
+result pool at the end.
 
 Still to do: the steam whistle, the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
 face was clicked; encased cogwheels keep a shaft out of each end), the decoration blocks (palettes,

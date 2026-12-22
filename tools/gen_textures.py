@@ -648,6 +648,20 @@ def main():
     disc(pm, 5, 6, 1, HOLE)
     disc(pm, 10, 10, 1, HOLE)
     save("precision_mechanism", pm)
+    # Incomplete precision mechanism: the plate with only one cog on it yet.
+    ipm = new()
+    disc(ipm, 8, 8, 7, GOLD[2], GOLD_DARK)
+    disc(ipm, 5, 6, 3, BRASS[0], BRASS_DARK)
+    disc(ipm, 5, 6, 1, HOLE)
+    save("incomplete_precision_mechanism", ipm)
+    # Obsidian sheets: a dark purple sheet, rough before pressing, with a rim after.
+    OBS = [(52, 34, 78), (64, 44, 94), (40, 26, 62)]
+    save("unprocessed_obsidian_sheet", sheet(OBS, (28, 18, 44)))
+    sturdy = sheet(OBS, (28, 18, 44))
+    for i in range(2, 14):
+        sturdy.putpixel((i, 3), (110, 90, 140))
+        sturdy.putpixel((2, min(i + 1, 12)), (110, 90, 140))
+    save("sturdy_sheet", sturdy)
     # Brass encased shaft and cogwheels: the shaft's hub in brass casing; encased cogwheels
     # show their teeth through a slot round the sides.
     def brass():
