@@ -520,8 +520,8 @@ def falls(p):
     p.run("gamerule natural_health_regeneration true")
 
 
-def interact(p, eid, secs=0.4):
-    p.op.send(26, vi(eid) + vi(0) + b"\x00" + b"\x00")
+def interact(p, eid, secs=0.4, sneaking=False):
+    p.op.send(26, vi(eid) + vi(0) + b"\x00" + bytes([sneaking]))
     p.op.pump(secs)
 
 
@@ -545,7 +545,7 @@ def pets(p):
     p.op.pump(0.2)
     p.hold("bone", 64)
     p.op.chat.clear()
-    interact(p, wolf)
+    interact(p, wolf, sneaking=True)
     said = p.heard()
     p.op.sneak(False)
     p.op.send(13)
