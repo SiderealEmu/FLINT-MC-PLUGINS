@@ -173,7 +173,7 @@ other way, climbing a block at a time on the straight parts (Create bends one sm
 Flint has no curved shapes). A train going fast hurts and throws aside what stands on the track ahead, and a
 train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Schedules wait for cargo too (`items coal > 32`, `items any < 1`, `fluids water > 8000`, `idle 5`
 for cargo unchanged for 5 seconds), counting what the chests, barrels, vaults on every carriage
-and tanks hold. Sliding doors (andesite, brass, copper, train and framed glass) and train and framed glass trapdoors open by hand and by redstone; on a train they open when it stops at a station and are locked while it moves (a click opens them on a standing one). Still to do: fuel and the train map. A schedule's stops can say what the
+and tanks hold. Sliding doors (andesite, brass, copper, train and framed glass) and train and framed glass trapdoors open by hand and by redstone; on a train they open when it stops at a station and are locked while it moves (a click opens them on a standing one). With the Maps plugin on the server, its maps show every station and each train, where it is going or the station it waits at (Create's train map). Still to do: fuel. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
 station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a
 sturdy sheet and paper) is written in the air (stations to go round, the wait at each) and

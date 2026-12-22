@@ -3485,6 +3485,50 @@ def main():
     door_open = [x for x in range(226, 244) if passed(op, f"if block {x} {fy + 2} {zt2} create:train_door[open=true]", 0.2)]
     expect("a train is here" in there and door_open, f"a train's door opens at the station it stops at ({there}, open at {door_open})")
 
+    # 139. With the Maps plugin on the server (its web map at CREATE_MAPS, like
+    # http://127.0.0.1:8124), its maps show the stations and the trains going between them.
+    maps = __import__("os").environ.get("CREATE_MAPS")
+    if maps:
+        import urllib.request
+
+        def marks():
+            try:
+                return [m.get("name", "") for m in __import__("json").loads(urllib.request.urlopen(maps + "/markers.json", timeout=3).read()).get("markers", [])]
+            except Exception as e:  # noqa: BLE001
+                return [f"error {e}"]
+
+        zt3 = 1720
+        near(224, fy, zt3 - 4)
+        op.run(f"fill 218 {fy} {zt3 - 2} 244 {fy + 4} {zt3 + 2} air")
+        op.run(f"fill 220 {fy} {zt3} 242 {fy} {zt3} create:track[facing=east]")
+        op.run(f"setblock 222 {fy} {zt3 + 1} create:track_station")
+        op.run(f"setblock 238 {fy} {zt3 + 1} create:track_station")
+        op.run(f"setblock 223 {fy + 1} {zt3} create:small_bogey[facing=east]")
+        op.run(f"setblock 224 {fy + 1} {zt3} create:railway_casing")
+        op.run(f"setblock 225 {fy + 1} {zt3} create:controls[facing=east]")
+        op.run(f"setblock 226 {fy + 1} {zt3} create:small_bogey[facing=east]", 0.5)
+        give_held("create:super_glue")
+        op.use_on(223, fy + 1, zt3, 2)
+        op.pump(0.5)
+        op.use_on(226, fy + 1, zt3, 2)
+        op.pump(0.5)
+        op.run("clear CreateOp", 0.3)
+        op.run(f"create station 222 {fy} {zt3 + 1} name Rho", 0.3)
+        op.run(f"create station 238 {fy} {zt3 + 1} name Sigma", 0.3)
+        op.run(f"create station 222 {fy} {zt3 + 1} assemble", 0.6)
+        op.run(f"create station 222 {fy} {zt3 + 1} schedule 5 Sigma", 0.3)
+        seen = set()
+        for _ in range(16):
+            op.pump(1.0)
+            seen |= set(marks())
+            if "Train at Sigma" in seen:
+                break
+        op.run(f"create station 238 {fy} {zt3 + 1} apart", 0.8)
+        op.pump(2.5)
+        after = marks()
+        expect({"Station Rho", "Station Sigma"} <= seen and {"Train to Sigma", "Train at Sigma"} <= seen and not any(m.startswith("Train ") for m in after),
+               f"the maps show the stations and the train between them ({sorted(seen)}, after: {after})")
+
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
     near(100, fy, zp - 2)
