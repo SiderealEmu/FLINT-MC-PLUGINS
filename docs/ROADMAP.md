@@ -127,10 +127,14 @@ Redstone: the redstone link (two-item frequencies, transmitter and receiver, 256
 the analog lever (with Create's 15-tick delay), the threshold switch (items or stacks, fluids in
 buckets, filter, inverted) and the smart observer (blocks, belt items, inventories, tanks; a
 6-tick pulse). Plugin blocks give off redstone the same way to every side, so the receiver
-also powers the side it faces. Still to do here: nixie tubes and display links/boards (text
-on blocks), the brass diodes and rose quartz lamp (they need output to one side), the
+also powers the side it faces. Nixie tubes show the signal or a name tag's text along a row
+(text displays on their fronts, dyed by row). Still to do here: display links/boards, the brass diodes and rose quartz lamp (they need output to one side), the
 redstone contact (contraptions), the linked controller.
 
-Still to do: the steam whistle, the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
+The steam whistle blows on a heated boiler while powered (half-block pipe extensions lower
+its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own
+whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitch.
+
+Still to do: the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
 face was clicked; encased cogwheels keep a shaft out of each end), the decoration blocks (palettes,
 windows, copper), Create's advancements, the ponder scenes as books.

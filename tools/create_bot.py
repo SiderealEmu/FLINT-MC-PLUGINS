@@ -943,6 +943,39 @@ def main():
     t = info(op, 84, fy, zr + 5)
     expect("192" in t and "gives §f15" in t, f"the threshold switch turns on over a full chest ({t})")
 
+    # 39. A steam whistle on the side of a tank over a lit blaze burner gets two halves of
+    # pipe and blows once powered; two nixie tubes show a redstone signal, then a name
+    # tag's text spread from left to right.
+    zw = 132
+    op.run(f"setblock 70 {fy} {zw} create:blaze_burner")
+    op.run(f"setblock 70 {fy + 1} {zw} create:fluid_tank")
+    op.run(f"setblock 71 {fy + 1} {zw} create:steam_whistle[facing=east]", 0.5)
+    near(73, fy, zw)
+    give_held("create:steam_whistle", 4)
+    for _ in range(2):
+        op.use_on(71, fy + 1, zw, 1)
+        op.pump(0.5)
+    op.run(f"setblock 72 {fy + 1} {zw} minecraft:redstone_block", 1.5)
+    t = info(op, 71, fy + 1, zw)
+    pipe = passed(op, f"if block 71 {fy + 2} {zw} create:steam_whistle_extension")
+    expect(pipe and "pitch §fE" in t and "§asteam" in t and "§apowered" in t, f"the whistle blows a lower note with its pipe ({pipe}, {t})")
+    op.run(f"setblock 71 {fy + 1} {zw} minecraft:air", 0.5)
+    pipe = passed(op, f"if block 71 {fy + 2} {zw} minecraft:air")
+    expect(pipe, "the whistle's pipe goes when the whistle is broken")
+    op.run(f"setblock 90 {fy} {zw} create:nixie_tube[facing=north]")
+    op.run(f"setblock 91 {fy} {zw} create:nixie_tube[facing=north]")
+    op.run(f"setblock 91 {fy} {zw + 1} minecraft:redstone_block", 1.5)
+    t = info(op, 91, fy, zw)
+    shown = passed(op, f"if entity @e[type=text_display,tag=create_nixie,x=91,y={fy},z={zw - 1},distance=..2]")
+    expect('"15"' in t and shown, f"a nixie tube shows its redstone signal ({shown}, {t})")
+    op.run(f"setblock 91 {fy} {zw + 1} minecraft:air", 0.5)
+    near(90, fy, zw - 2)
+    give_held('minecraft:name_tag[custom_name="HiBob"]')
+    op.use_on(90, fy, zw, 2)
+    op.pump(1.0)
+    t = info(op, 91, fy, zw) + " / " + info(op, 90, fy, zw)
+    expect('"Hi"' in t and '"Bo"' in t, f"a name tag spreads its text along the row ({t})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -354,6 +354,10 @@ pub fn content() -> Content {
     ] {
         c = c.block(CustomBlock::new(id, name, side).front(front).material(material).hardness(1.0).turns(BlockTurn::Facing).emits_redstone());
     }
+    c = c
+        .block(CustomBlock::new("steam_whistle", "Steam Whistle", tex!("whistle_side")).front(tex!("whistle_front")).top(tex!("whistle_top")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
+        .block(CustomBlock::new("steam_whistle_extension", "Steam Whistle Extension", tex!("whistle_side")).top(tex!("whistle_top")).bottom(tex!("whistle_top")).material(BlockMaterial::Metal).hardness(1.5).drops_nothing())
+        .block(CustomBlock::new("nixie_tube", "Nixie Tube", tex!("nixie_side")).front(tex!("nixie_front")).material(BlockMaterial::Metal).hardness(1.0).turns(BlockTurn::Horizontal).light(4));
     // Foods the spout makes (`AllFoods`): nutrition, and saturation as nutrition x modifier x 2.
     c = c
         .item(CustomItem::new("honeyed_apple", "Honeyed Apple", tex!("honeyed_apple")).food(FoodSpec::new(8, 12.8)))

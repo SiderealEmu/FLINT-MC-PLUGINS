@@ -135,6 +135,15 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   only that item.
 - **Smart observer:** gives a short pulse while what is behind it holds, carries (a belt)
   or is the item it filters (use an item on it; anything when unset).
+- **Steam whistle:** on the side or top of a boiler's tank, it blows while it gets a
+  redstone signal and the boiler has heat (a whistle alone counts as using the boiler).
+  Use another whistle on it to add half a block of pipe above (up to six blocks), each
+  half a semitone lower; the wrench changes its size (small, medium, large: an octave
+  apart). Breaking it takes its pipe with it.
+- **Nixie tube:** shows the redstone signal it gets ("00" to "15") on its front. Use a
+  named name tag on one to spread the name along the row of tubes facing the same way,
+  two letters each, read left to right; a signal brings the number back. A dye colours
+  the whole row.
 - **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,
   each hold one item. A new crafter points at the crafter it was placed beside (the wrench
   turns where it points); items pass along the pointing to the last crafter, which crafts

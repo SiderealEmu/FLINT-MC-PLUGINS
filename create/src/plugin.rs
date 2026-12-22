@@ -81,6 +81,8 @@ pub struct Create {
     pub sequencers: HashMap<Key, crate::sequencer::Sequencer>,
     pub crafters: HashMap<Key, crate::crafter::Crafter>,
     pub gadgets: HashMap<Key, crate::redstone::Thing>,
+    pub whistles: HashMap<Key, crate::whistle::Whistle>,
+    pub nixies: HashMap<Key, crate::nixie::Tube>,
     switch_forms: HashMap<u32, Key>,
     seq_forms: HashMap<u32, Key>,
     pub tanks: HashMap<Key, crate::fluids::Tank>,
@@ -322,6 +324,8 @@ impl Create {
         crate::turntable::tick(self);
         crate::crafter::tick(self);
         crate::redstone::tick(self);
+        crate::whistle::tick(self);
+        crate::nixie::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -360,6 +364,12 @@ impl Create {
             return s;
         }
         if let Some(s) = crate::redstone::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::whistle::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::nixie::describe(self, k) {
             return s;
         }
         if let Some(s) = crate::steam::describe_engine(self, k) {
@@ -765,6 +775,8 @@ impl Plugin for Create {
         crate::sequencer::block_changed(self, pos, &old, &new);
         crate::crafter::block_changed(self, pos, &old, &new);
         crate::redstone::block_changed(self, pos, &old, &new);
+        crate::whistle::block_changed(self, pos, &old, &new);
+        crate::nixie::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -805,6 +817,14 @@ impl Plugin for Create {
         let k = state::key(&pos);
         if self.gadgets.contains_key(&k) {
             crate::redstone::redstone(self, k, power);
+            return Outcome::Allow;
+        }
+        if self.whistles.contains_key(&k) {
+            crate::whistle::redstone(self, k, power);
+            return Outcome::Allow;
+        }
+        if self.nixies.contains_key(&k) {
+            crate::nixie::redstone(self, k, power);
             return Outcome::Allow;
         }
         if let Some(e) = self.parts.get_mut(&k) {
@@ -981,6 +1001,17 @@ impl Plugin for Create {
                     }
                 }
             }
+            return Outcome::Cancel;
+        }
+        if matches!(here_id, crate::whistle::WHISTLE | crate::whistle::EXTENSION) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::whistle::interact(self, &player, k, held, held == WRENCH) {
+                return Outcome::Cancel;
+            }
+        }
+        if here_id == crate::nixie::NIXIE && crate::nixie::interact(self, &player, k, item.as_ref()) {
             return Outcome::Cancel;
         }
         if crate::redstone::is_gadget(here_id) && self.gadgets.contains_key(&k) {

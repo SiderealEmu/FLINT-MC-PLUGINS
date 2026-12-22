@@ -50,7 +50,7 @@ SUPPORTED = {
     # The mechanical crafter.
     "mechanical_crafter", "crafter_slot_cover",
     # Redstone.
-    "redstone_link", "analog_lever", "stockpile_switch", "content_observer",
+    "redstone_link", "analog_lever", "stockpile_switch", "content_observer", "steam_whistle", "nixie_tube",
     "andesite_tunnel", "brass_tunnel",
     # Fluids.
     "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",

@@ -6,7 +6,9 @@
 pub mod assembly;
 pub mod blocks;
 pub mod crafter;
+pub mod nixie;
 pub mod redstone;
+pub mod whistle;
 pub mod data;
 pub mod kinetics;
 pub mod recipes;
