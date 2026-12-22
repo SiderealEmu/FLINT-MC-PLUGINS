@@ -833,6 +833,43 @@ def main():
     yaw = float(m.group(1)) if m else 0.0
     expect(abs(yaw) > 5, f"the turntable turns the armor stand on it ({r})")
 
+    # 36. Sequenced assembly: a spout with lava starts powdered obsidian off as an
+    # unprocessed obsidian sheet (step 1 of 3); a press over a depot takes one at its last
+    # step to a sturdy sheet; a deployer with a cogwheel starts a golden sheet off as an
+    # incomplete precision mechanism.
+    zs = 108
+    op.run(f"setblock 80 {fy} {zs} create:depot")
+    op.run(f"setblock 80 {fy + 2} {zs} create:spout", 0.5)
+    near(80, fy + 2, zs - 2)
+    give_held("minecraft:lava_bucket")
+    use_until(80, fy + 2, zs, 2, "minecraft:lava 1000")
+    op.run(f"summon item 80.5 {fy + 1.0} {zs}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:powdered_obsidian\"}}}}}}}}", 0.3)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 80, fy, zs)
+        if "unprocessed_obsidian_sheet" in t:
+            break
+    expect("unprocessed_obsidian_sheet" in t, f"the spout fills powdered obsidian with lava as the first assembly step ({t})")
+    op.run(f"setblock 84 {fy} {zs} create:depot")
+    op.run(f"setblock 83 {fy + 2} {zs} create:creative_motor[facing=east]")
+    op.run(f"setblock 84 {fy + 2} {zs} create:mechanical_press[facing=east]", 0.6)
+    op.run(f"summon item 84.5 {fy + 1.3} {zs}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:unprocessed_obsidian_sheet\",create_step:2}}}}}}}}")
+    op.pump(8.0)
+    t = info(op, 84, fy, zs)
+    expect("create:sturdy_sheet" in t, f"the press finishes the obsidian sheet into a sturdy sheet ({t})")
+    zd = 112
+    op.run(f"setblock 80 {fy} {zd} create:depot")
+    op.run(f"setblock 79 {fy + 2} {zd} create:creative_motor[facing=east]")
+    op.run(f"setblock 80 {fy + 2} {zd} create:deployer[facing=down]", 0.6)
+    near(80, fy, zd - 2)
+    give_held("create:cogwheel", 4)
+    use_until(80, fy + 2, zd, 4, "cogwheel")
+    op.run(f"summon item 80.5 {fy + 1.3} {zd}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:golden_sheet\"}}}}}}}}")
+    op.pump(6.0)
+    t = info(op, 80, fy, zd)
+    expect("incomplete_precision_mechanism" in t, f"the deployer starts a golden sheet off as a precision mechanism ({t} / {info(op, 80, fy + 2, zd)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

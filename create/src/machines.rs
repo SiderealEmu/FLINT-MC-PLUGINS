@@ -29,7 +29,7 @@ pub fn item_entities(center: Location, radius: f64) -> Vec<ItemEnt> {
         .filter(|e| e.kind == "minecraft:item" && !crate::deployer::is_shown(e.id))
         .filter_map(|e| {
             let item = e.item?;
-            Some(ItemEnt { id: e.id, item: item.id, count: item.count as u32, at: e.location })
+            Some(ItemEnt { id: e.id, item: crate::assembly::id_of(&item), count: item.count as u32, at: e.location })
         })
         .collect()
 }
@@ -47,7 +47,7 @@ pub fn drop_stacks(stacks: &[(String, u32)], at: Location) {
     for (id, mut n) in stacks.iter().cloned() {
         while n > 0 {
             let c = n.min(STACK);
-            let _ = server::drop_item(&ItemStack::new(&id, c as u8), at);
+            let _ = server::drop_item(&crate::assembly::stack(&id, c as u8), at);
             n -= c;
         }
     }
@@ -72,7 +72,7 @@ pub fn replace_item(e: &ItemEnt, left: u32, made: &[(String, u32)]) {
         None
     };
     let changed = match kept {
-        Some((id, n)) => server::set_item_entity(e.id, &ItemStack::new(&id, n as u8)).is_ok(),
+        Some((id, n)) => server::set_item_entity(e.id, &crate::assembly::stack(&id, n as u8)).is_ok(),
         None => server::remove_entity(e.id),
     };
     if !changed {
@@ -256,7 +256,7 @@ fn millstone_feed(c: &mut Create, k: Key, pos: BlockPos) {
                     .or_else(|| slots.iter().position(|s| s.is_none()));
                 if let Some(slot) = target {
                     let count = slots[slot].as_ref().map(|s| s.count).unwrap_or(0) + 1;
-                    if server::set_container_slot(below, slot as u32, Some(&ItemStack::new(&first.id, count))).is_ok() {
+                    if server::set_container_slot(below, slot as u32, Some(&crate::assembly::stack(&first.id, count))).is_ok() {
                         let out = &mut e.st.outputs[0];
                         out.count -= 1;
                         if out.count == 0 {
@@ -288,8 +288,8 @@ pub fn millstone_take(c: &mut Create, player: &Player, k: Key) {
         let mut n = s.count;
         while n > 0 {
             let c = n.min(STACK);
-            if player.give(&s.id, c as u8).is_err() {
-                let _ = server::drop_item(&ItemStack::new(&s.id, c as u8), player.location);
+            if player.give_stack(&crate::assembly::stack(&s.id, c as u8)).is_err() {
+                let _ = server::drop_item(&crate::assembly::stack(&s.id, c as u8), player.location);
             }
             n -= c;
         }
@@ -556,7 +556,7 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
 /// (150 ticks) per 16 items, then the whole stack turns.
 fn fan_item(c: &mut Create, id: i32, kind: FanKind) {
     let Some(stack) = server::get_entity(id).and_then(|e| e.item) else { return };
-    let (item, count) = (stack.id, stack.count as u32);
+    let (item, count) = (crate::assembly::id_of(&stack), stack.count as u32);
     let entry = c.fan_items.entry(id).or_insert((kind, -2));
     if entry.0 != kind || entry.1 == -2 {
         let mut none = || 1.0;

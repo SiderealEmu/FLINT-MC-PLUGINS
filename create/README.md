@@ -123,6 +123,12 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   angle, turn for a distance, wait some ticks, wait for a redstone pulse, end), each at
   forwards, back or double speed.
 - **Turntable:** turned from below, it turns players, mobs and items standing on it.
+- **Sequenced assembly:** a golden sheet becomes a precision mechanism after five loops
+  of a deployer adding a cogwheel, a large cogwheel and an iron nugget; powdered
+  obsidian becomes a sturdy sheet after a spout fills it with lava and a press presses it
+  twice. The steps run on depots and belts under the machines, in order; the item shows
+  its progress and next step in its tooltip, and the end rolls Create's result pool
+  (a precision mechanism most of the time, sometimes scrap).
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

@@ -96,7 +96,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     if old == BRASS_TUNNEL && new != BRASS_TUNNEL {
         if let Some(t) = c.tunnels.remove(&k) {
             if let Some(s) = t.stack {
-                let _ = server::drop_item(&ItemStack::new(&s.id, s.count.min(STACK) as u8), pos.center());
+                let _ = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(STACK) as u8), pos.center());
             }
         }
         delete_thing(&k);
@@ -227,7 +227,7 @@ fn insert_into(c: &mut Create, tk: &Key, side: Dir, id: &str, count: u32, simula
             let mut n = count;
             while n > 0 {
                 let put = n.min(STACK);
-                if let Ok(e) = server::drop_item(&ItemStack::new(id, put as u8), at) {
+                if let Ok(e) = server::drop_item(&crate::assembly::stack(id, put as u8), at) {
                     server::set_velocity(e, Vec3::new(nx as f64 * 0.125, 0.125, nz as f64 * 0.125));
                 }
                 n -= put;

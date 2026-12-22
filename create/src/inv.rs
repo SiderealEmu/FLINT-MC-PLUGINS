@@ -90,7 +90,7 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
                 break;
             }
             let (have, fits) = match s {
-                Some(s) if pass == 0 && s.id == id && s.name.is_none() && s.enchantments.is_empty() => (s.count as u32, true),
+                Some(s) if pass == 0 && crate::assembly::id_of(s) == id && s.name.is_none() && s.enchantments.is_empty() => (s.count as u32, true),
                 None if pass == 1 => (0, true),
                 _ => (0, false),
             };
@@ -98,7 +98,7 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
                 continue;
             }
             let put = (max - have).min(n);
-            if !simulate && server::set_container_slot(pos, i as u32, Some(&ItemStack::new(id, (have + put) as u8))).is_err() {
+            if !simulate && server::set_container_slot(pos, i as u32, Some(&crate::assembly::stack(id, (have + put) as u8))).is_err() {
                 continue;
             }
             n -= put;
@@ -155,7 +155,7 @@ pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool,
             continue;
         }
         let Some(s) = s else { continue };
-        if !accept(&s.id) || s.name.is_some() || !s.enchantments.is_empty() || (s.components.is_some() && s.id.starts_with("minecraft:")) {
+        if !accept(&crate::assembly::id_of(s)) || s.name.is_some() || !s.enchantments.is_empty() || (s.components.is_some() && s.id.starts_with("minecraft:")) {
             continue;
         }
         let n = (s.count as u32).min(max);
@@ -164,7 +164,7 @@ pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool,
             rest.count -= n as u8;
             let _ = server::set_container_slot(pos, i as u32, if rest.count == 0 { None } else { Some(&rest) });
         }
-        return Some(Stack { id: s.id.clone(), count: n });
+        return Some(Stack { id: crate::assembly::id_of(s), count: n });
     }
     None
 }

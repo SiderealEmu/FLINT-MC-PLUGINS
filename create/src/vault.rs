@@ -203,7 +203,7 @@ fn regroup(c: &mut Create, k: Key, here: Option<Axis>) {
         let mut n = n;
         while n > 0 {
             let d = n.min(64);
-            let _ = server::drop_item(&ItemStack::new(&s.id, d as u8), state::block_pos(&k).center());
+            let _ = server::drop_item(&crate::assembly::stack(&s.id, d as u8), state::block_pos(&k).center());
             n -= d;
         }
     }

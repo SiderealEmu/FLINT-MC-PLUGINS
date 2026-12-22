@@ -3,6 +3,7 @@
 //! The pure parts (`kinetics`, `recipes`, `blocks`) have no Flint calls and are tested
 //! with `cargo test`. The rest talks to the server.
 
+pub mod assembly;
 pub mod blocks;
 pub mod data;
 pub mod kinetics;
