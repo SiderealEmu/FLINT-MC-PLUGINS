@@ -14,7 +14,8 @@ Flint first (see [API-GAPS.md](API-GAPS.md)).
   256 RPM break a part; stress capacity and impact with Create's default values; an
   overstressed network stops.
 - Sources: hand crank (32 RPM, 256 SU), water wheel (8 RPM, 256 SU, driven by the fluid's
-  real flow), creative motor (-256 to 256 RPM).
+  real flow), large water wheel (4 RPM, 512 SU, its structure put down a tick later),
+  creative motor (-256 to 256 RPM). Flywheels and vertical gearboxes too.
 - Machines: millstone (all of Create's milling recipes, hopper in, container out), press
   (in-world pressing), encased fan (pushing and pulling entities, washing, smoking,
   blasting, haunting), drill, saw (fells whole trees; facing up it cuts items).
@@ -191,4 +192,24 @@ whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitc
 Still to do: the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
 face was clicked; encased cogwheels keep a shaft out of each end), the stone palettes' slabs,
 stairs and walls (Flint has room for 30 slab states and no stair or wall shape yet; the
-84 palette cubes are done), windows and copper decorations, Create's advancements, the ponder scenes as books.
+84 palette cubes, windows and framed glass are done; window panes need a pane shape), copper
+decorations, Create's advancements, the ponder scenes as books. Done here too: cuckoo
+clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
+bells (soul spots where mobs can spawn; block light is worked out from the lights nearby,
+without walls), placards, item hatches (no filter slot yet) and tree fertilizer.
+
+## Logistics (Create 6)
+
+Done: cardboard and pulp, packages (up to nine stacks and an address; contents kept in the
+plugin's database so stacks keep their data), the packager (redstone packs the container
+behind it, sign address, unpacking packages put into it), package filters on funnels,
+tunnels and chutes, stock links, the stock ticker (stock list, ordering a stack) and the
+redstone requester. Chain conveyors (joined with chains up to 32 blocks, four chains each,
+one chain item per 2.5 blocks; joined conveyors turn together) and package frogports
+(catch packages addressed to them into the container below, send packages put into them;
+packages take the shortest way to a matching frogport, or go round) are done too; packages
+on chains show as item displays.
+
+Still to do: postboxes (and trains carrying packages), the
+repackager, the factory gauge, table cloths and shops, ordering any amount from the ticker,
+and players throwing packages.

@@ -180,6 +180,17 @@ pub enum Kind {
     Gearshift,
     HandCrank,
     WaterWheel,
+    /// The large water wheel (`LargeWaterWheelBlock`): three blocks across.
+    LargeWaterWheel,
+    /// The flywheel (`FlywheelBlock`): a heavy wheel on a shaft, turned by it.
+    Flywheel,
+    /// The chain conveyor (`ChainConveyorBlock`): turns about the vertical, driven from
+    /// above or below, and turns the conveyors its chains join it to.
+    ChainConveyor,
+    /// The cuckoo clock (`CuckooClockBlock`), plain and mysterious: faces one of four ways,
+    /// driven from behind.
+    CuckooClock,
+    MysteriousCuckooClock,
     CreativeMotor,
     Millstone,
     Press,
@@ -305,10 +316,11 @@ impl Part {
             (Kind::Gearbox, Orient::Axis(a)) => face.axis() != a,
             // The millstone is driven from below (`MillstoneBlock`).
             (Kind::Millstone | Kind::Turntable | Kind::Backtank | Kind::NetheriteBacktank, _) => face == Dir::Down,
+            (Kind::ChainConveyor, _) => face.axis() == Axis::Y,
             // A creative motor's shaft points out of its face.
             (Kind::CreativeMotor, Orient::Facing(f)) => face == f,
             // Cranks, drills, saws and fans take their shaft from behind.
-            (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork, Orient::Facing(f)) => face == f.opposite(),
+            (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork | Kind::CuckooClock | Kind::MysteriousCuckooClock, Orient::Facing(f)) => face == f.opposite(),
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
@@ -344,6 +356,7 @@ impl Part {
             Kind::Press | Kind::CrushingWheel => 8.0,
             Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Clockwork | Kind::RopePulley | Kind::ElevatorPulley | Kind::Backtank | Kind::NetheriteBacktank => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm | Kind::Crafter => 2.0,
+            Kind::CuckooClock | Kind::MysteriousCuckooClock | Kind::ChainConveyor => 1.0,
             _ => 0.0,
         }
     }
@@ -353,6 +366,7 @@ impl Part {
         match self.kind {
             Kind::HandCrank => 8.0,
             Kind::WaterWheel => 32.0,
+            Kind::LargeWaterWheel => 128.0,
             Kind::CreativeMotor => 16384.0,
             Kind::Windmill => 512.0,
             _ => 0.0,
@@ -390,6 +404,8 @@ pub struct Node {
     pub capacity: f32,
     /// A speed controller's target speed, or a sequenced gearshift's modifier for its step.
     pub target: f32,
+    /// For a chain conveyor, the chains it is on (conveyors joined by chains turn alike).
+    pub group: Option<u32>,
 }
 
 /// `ChainDriveBlock.updateShape` as a chain drive is placed: its chain runs toward the first
@@ -415,6 +431,10 @@ fn chain_modifier(node: &Node) -> f32 {
 /// The parts around the change being worked out.
 pub trait World {
     fn node(&self, pos: Pos) -> Option<Node>;
+    /// Parts joined to this one from further away (chain conveyors' chains).
+    fn linked(&self, _pos: Pos) -> Vec<Pos> {
+        Vec::new()
+    }
 }
 
 impl World for HashMap<Pos, Node> {
@@ -526,6 +546,11 @@ pub fn speed_modifier(from: Pos, f: &Node, to: Pos, t: &Node, from_source: Optio
         return if f.belt.is_some() && f.belt == t.belt { 1.0 } else { 0.0 };
     }
 
+    // `ChainConveyorBlockEntity.propagateRotationTo`: conveyors joined by chains turn alike.
+    if f.part.kind == Kind::ChainConveyor && t.part.kind == Kind::ChainConveyor && !adjacent {
+        return if f.group.is_some() && f.group == t.group { 1.0 } else { 0.0 };
+    }
+
     // `ChainDriveBlock.areBlocksConnected`: chain drives side by side on one chain.
     if f.part.is_chain() && t.part.is_chain() {
         let joined = adjacent && f.chain == Some(dir_axis) && t.chain == Some(dir_axis);
@@ -592,8 +617,11 @@ fn large_to_small(large: &Node, small: &Node, dx: i32, dy: i32, dz: i32) -> bool
 
 /// The positions a part can connect to: its six faces, and for cogwheels the twelve
 /// positions across its edges (`addPropagationLocations`).
-fn candidates(pos: Pos, node: &Node, out: &mut Vec<Pos>) {
+fn candidates(world: &impl World, pos: Pos, node: &Node, out: &mut Vec<Pos>) {
     out.clear();
+    if node.part.kind == Kind::ChainConveyor {
+        out.extend(world.linked(pos));
+    }
     for d in Dir::ALL {
         out.push(pos.offset(d));
     }
@@ -625,7 +653,7 @@ pub fn component(world: &impl World, start: Pos) -> Vec<Pos> {
     let mut around = Vec::new();
     while let Some(cur) = queue.pop_front() {
         let cn = world.node(cur).unwrap();
-        candidates(cur, &cn, &mut around);
+        candidates(world, cur, &cn, &mut around);
         for &nb in &around {
             if seen.contains(&nb) {
                 continue;
@@ -685,7 +713,7 @@ pub fn solve_parts(world: &impl World, members: &[Pos]) -> Solution {
                 let cn = nodes[&cur];
                 let (cur_speed, parent) = tree[&cur];
                 let source_side = parent.map(|p| Dir::nearest(p.x - cur.x, p.y - cur.y, p.z - cur.z));
-                candidates(cur, &cn, &mut around);
+                candidates(world, cur, &cn, &mut around);
                 for &nb in &around {
                     let Some(nn) = nodes.get(&nb) else { continue };
                     let m = speed_modifier(cur, &cn, nb, nn, source_side);
@@ -762,11 +790,11 @@ mod tests {
 
     fn axis(kind: Kind, a: Axis) -> Node {
         let part = Part::new(kind, Orient::Axis(a));
-        Node { part, generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0 }
+        Node { part, generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0, group: None }
     }
     fn facing(kind: Kind, d: Dir, generated: f32) -> Node {
         let part = Part::new(kind, Orient::Facing(d));
-        Node { part, generated, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0 }
+        Node { part, generated, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity(), target: 0.0, group: None }
     }
     fn motor(d: Dir, rpm: f32) -> Node {
         facing(Kind::CreativeMotor, d, convert_to_direction(rpm, d))
@@ -878,7 +906,7 @@ mod tests {
         // A millstone on top of that is too much.
         w.insert(Pos::new(0, 0, -1), axis(Kind::Shaft, Axis::Z));
         w.insert(Pos::new(0, 0, -2), axis(Kind::Gearbox, Axis::X));
-        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: 0.0, target: 0.0 });
+        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: 0.0, target: 0.0, group: None });
         let s = solve(&w, Pos::new(0, 0, 0));
         assert!(s.network(Pos::new(0, 0, 0)).unwrap().overstressed());
         assert_eq!(s.speed(Pos::new(0, 0, 1)), 0.0);

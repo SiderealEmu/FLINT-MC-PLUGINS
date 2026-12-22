@@ -140,6 +140,111 @@ def ring_top(p):
     return img
 
 
+# Windows: id, name, frame colour (light, dark), the planks or block around the glass.
+WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped"]
+WOOD_COLORS = {
+    "oak": ((184, 148, 95), (120, 92, 56)), "spruce": ((130, 98, 60), (84, 60, 36)),
+    "birch": ((214, 200, 140), (160, 146, 96)), "jungle": ((170, 122, 86), (112, 78, 52)),
+    "acacia": ((176, 94, 54), (120, 60, 34)), "dark_oak": ((86, 60, 36), (52, 36, 20)),
+    "mangrove": ((128, 54, 50), (82, 32, 30)), "cherry": ((226, 178, 170), (170, 120, 116)),
+    "bamboo": ((210, 190, 90), (150, 132, 54)), "crimson": ((118, 54, 80), (74, 30, 50)),
+    "warped": ((50, 130, 124), (30, 84, 80)),
+}
+IRON_WINDOWS = [
+    ("ornate_iron", "Ornate Iron", "minecraft:iron_nugget", ((200, 200, 204), (110, 110, 116))),
+    ("industrial_iron", "Industrial Iron", "create:industrial_iron_block", ((112, 112, 116), (70, 70, 74))),
+    ("weathered_iron", "Weathered Iron", "create:weathered_iron_block", ((140, 120, 96), (90, 74, 58))),
+]
+GLASS = (200, 226, 236, 70)
+GLASS_SHINE = (240, 250, 255, 140)
+
+
+def glass_base():
+    img = Image.new("RGBA", (16, 16), GLASS)
+    for i in range(3, 7):
+        img.putpixel((i, 9 - i), GLASS_SHINE)
+        img.putpixel((i + 5, 14 - i), GLASS_SHINE)
+    return img
+
+
+def window(light, dark, ornate=False):
+    img = glass_base()
+    for i in range(16):
+        for (x, y) in ((i, 0), (0, i), (i, 15), (15, i)):
+            img.putpixel((x, y), dark)
+        if 0 < i < 15:
+            for (x, y) in ((i, 1), (1, i)):
+                img.putpixel((x, y), light)
+    for i in range(1, 15):
+        img.putpixel((7, i), dark)
+        img.putpixel((8, i), light)
+    if ornate:
+        for i in range(1, 15):
+            img.putpixel((i, 7), dark)
+    return img
+
+
+def framed(kind):
+    img = glass_base()
+    edge = (180, 190, 194, 255)
+    for i in range(16):
+        if kind in ("framed", "horizontal", "tiled"):
+            img.putpixel((i, 0), edge)
+            img.putpixel((i, 15), edge)
+        if kind in ("framed", "vertical", "tiled"):
+            img.putpixel((0, i), edge)
+            img.putpixel((15, i), edge)
+        if kind == "tiled":
+            img.putpixel((i, 7), edge)
+            img.putpixel((7, i), edge)
+    return img
+
+
+def iron_block(light, dark):
+    img = Image.new("RGBA", (16, 16))
+    for y in range(16):
+        for x in range(16):
+            img.putpixel((x, y), rng.choice([light, light, dark]) if (x in (0, 15) or y in (0, 15)) else rng.choice([light, light, tuple((a + b) // 2 for a, b in zip(light, dark))]))
+    for x in range(16):
+        img.putpixel((x, 0), dark)
+        img.putpixel((x, 15), dark)
+    for (x, y) in ((3, 3), (12, 3), (3, 12), (12, 12)):
+        img.putpixel((x, y), dark)
+    return img
+
+
+def windows(out):
+    """Windows, framed glass and the two iron blocks: pictures, and lines for palette.rs."""
+    rows = []
+    for w in WOODS:
+        light, dark = WOOD_COLORS[w]
+        window(light, dark).save(os.path.join(ASSETS, f"{w}_window.png"))
+        rows.append((f"{w}_window", title(w) + " Window", f"{w}_window", f"minecraft:{w}_planks" if w != "bamboo" else "minecraft:bamboo_planks"))
+    for iid, name, frame, (light, dark) in IRON_WINDOWS:
+        window(light, dark, iid == "ornate_iron").save(os.path.join(ASSETS, f"{iid}_window.png"))
+        rows.append((f"{iid}_window", name + " Window", f"{iid}_window", frame))
+    for kind, name in (("framed", "Framed Glass"), ("horizontal", "Horizontal Framed Glass"), ("vertical", "Vertical Framed Glass"), ("tiled", "Tiled Glass")):
+        gid = "framed_glass" if kind == "framed" else ("tiled_glass" if kind == "tiled" else f"{kind}_framed_glass")
+        framed(kind).save(os.path.join(ASSETS, gid + ".png"))
+        rows.append((gid, name, gid, None))
+    iron_block((112, 112, 116), (70, 70, 74)).save(os.path.join(ASSETS, "industrial_iron_block.png"))
+    iron_block((140, 120, 96), (90, 74, 58)).save(os.path.join(ASSETS, "weathered_iron_block.png"))
+    out.append("")
+    out.append("/// See-through glass blocks: id, name, picture, and for windows what frames the glass")
+    out.append("/// (`#` in ` # ` / `#X#`, two windows); framed glass is cut from glass.")
+    out.append("pub const WINDOWS: &[(&str, &str, &[u8], Option<&str>)] = &[")
+    for wid, name, pic, frame in rows:
+        f = f'Some("{frame}")' if frame else "None"
+        out.append(f'    ("{wid}", "{name}", pal!("{pic}"), {f}),')
+    out.append("];")
+    out.append("")
+    out.append("/// Industrial and weathered iron blocks, cut from iron ingots (two each).")
+    out.append("pub const IRON_BLOCKS: &[(&str, &str, &[u8])] = &[")
+    out.append('    ("industrial_iron_block", "Industrial Iron Block", pal!("industrial_iron_block")),')
+    out.append('    ("weathered_iron_block", "Weathered Iron Block", pal!("weathered_iron_block")),')
+    out.append("];")
+
+
 def title(s):
     return " ".join(w[:1].upper() + w[1:] for w in s.split("_"))
 
@@ -208,6 +313,7 @@ def main():
         if kind == "slab":
             out.append(f'    ("{name}", "{inp}", "{outp}"),')
     out.append("];")
+    windows(out)
     with open(os.path.join(ROOT, "src", "palette.rs"), "w") as f:
         f.write("\n".join(out) + "\n")
     print(len(blocks), "blocks,", len(recipes), "recipes")
