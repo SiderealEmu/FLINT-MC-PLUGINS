@@ -363,7 +363,7 @@ impl Renderer {
             }
             job.meshes.pop();
             let around: mesh::Around = std::array::from_fn(|i| self.chunk(dim, near(i as i32).0, near(i as i32).1));
-            let t0=Instant::now(); let built = mesh::build(&around, dim == Dimension::Nether as u8); flint_plugin::info!("T mesh {} x", t0.elapsed().as_micros()); if let Some(data) = built {
+            if let Some(data) = mesh::build(&around, dim == Dimension::Nether as u8) {
                 let file = mesh_file(dim, mx, mz);
                 // Often what changed cannot be seen.
                 if std::fs::read(format!("/web/tiles/{file}")).ok().as_deref() != Some(&data[..]) {
