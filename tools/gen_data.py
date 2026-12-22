@@ -24,7 +24,7 @@ import sys
 
 # Create items this port adds. Keep in step with create/src/content.rs.
 SUPPORTED = {
-    "cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots",
+    "schedule", "cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots",
     "andesite_alloy", "andesite_alloy_block", "andesite_casing", "iron_sheet", "golden_sheet",
     "copper_sheet", "wheat_flour", "dough", "propeller", "wrench", "goggles", "shaft",
     "cogwheel", "large_cogwheel", "andesite_encased_shaft", "gearbox", "vertical_gearbox",
@@ -120,6 +120,7 @@ COMMON = {
     "c:nuggets/brass": "create:brass_nugget",
     "c:nuggets/copper": "create:copper_nugget",
     "c:plates/brass": "create:brass_sheet",
+    "c:plates/obsidian": "create:sturdy_sheet",
     "c:raw_materials/zinc": "create:raw_zinc",
     "c:storage_blocks/zinc": "create:zinc_block",
     "c:storage_blocks/brass": "create:brass_block",

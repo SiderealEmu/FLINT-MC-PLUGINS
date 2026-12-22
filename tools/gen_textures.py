@@ -992,6 +992,15 @@ def main():
     for y in (6, 8, 10, 12):
         rect(cb, 5, y, 11, y + 1, (90, 90, 100))
     save("clipboard", cb)
+    # Train schedule: a rolled paper timetable with a red track line and stops.
+    ts = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(ts, 3, 2, 13, 14, (232, 222, 196))
+    rect(ts, 2, 1, 14, 3, (190, 170, 130))
+    rect(ts, 2, 13, 14, 15, (190, 170, 130))
+    rect(ts, 7, 3, 9, 13, (170, 50, 45))
+    for y in (5, 8, 11):
+        rect(ts, 5, y, 11, y + 1, (60, 60, 70))
+    save("schedule", ts)
     # List filter: a brass frame round a mesh.
     fl = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     rect(fl, 2, 2, 14, 14, (200, 160, 60))

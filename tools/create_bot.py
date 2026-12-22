@@ -2318,6 +2318,42 @@ def main():
     t, u = info(op, 100, fy, 1090), info(op, 103, fy, 1090)
     expect("iron_ingot" in t and "cobblestone" in u, f"hoppers feed a depot and a deployer ({t} / {u})")
 
+    # 97. A train schedule item, written with the stations to go to and used on the station
+    # the train stands at, sends the train on its way.
+    zt = 1110
+    near(224, fy, zt - 4)
+    op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 1} air")
+    op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zt} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zt} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} name Iota", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} name Kappa", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6)
+    give_held("create:schedule")
+    w = " ".join(op.run("create writeschedule 0 Kappa", 0.3))
+    op.use_on(222, fy, zt + 1, 1)
+    op.pump(0.5)
+    near(236, fy, zt - 4)
+    there = ""
+    for _ in range(15):
+        op.pump(1.0)
+        there = info(op, 238, fy, zt + 1)
+        if "a train is here" in there:
+            break
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
+    expect("written" in w and "a train is here" in there, f"a schedule item sends the train to Kappa ({w}, {there})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

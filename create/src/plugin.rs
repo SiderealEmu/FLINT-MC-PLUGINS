@@ -142,6 +142,7 @@ pub struct Create {
     pub boards_dirty: std::collections::HashSet<Key>,
     pub stations: HashMap<Key, crate::train::Station>,
     pub station_forms: HashMap<u32, Key>,
+    pub schedule_forms: HashSet<u32>,
     pub trains: HashMap<i32, crate::train::Train>,
     pub signals: std::collections::HashSet<Key>,
     pub track_observers: std::collections::HashSet<Key>,
@@ -1310,6 +1311,22 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
         }
+        // A schedule used in the air opens its editor; on a station, the train there takes it.
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::train::SCHEDULE) {
+            if self.first_use(player.id) {
+                let held = item.as_ref().unwrap();
+                match block {
+                    Some(b) if world::id(&server::get_block(b)) == crate::train::STATION => crate::train::hand_schedule(self, &player, state::key(&b), held),
+                    Some(_) => return Outcome::Allow,
+                    None => {
+                        if let Some(id) = crate::train::schedule_form(&player, held) {
+                            self.schedule_forms.insert(id);
+                        }
+                    }
+                }
+            }
+            return Outcome::Cancel;
+        }
         // A package used in the air opens when sneaking, and is thrown otherwise.
         if hand == Hand::MainHand && block.is_none() && item.as_ref().is_some_and(|i| i.id == crate::packages::PACKAGE) {
             if self.first_use(player.id) {
@@ -1758,6 +1775,12 @@ impl Plugin for Create {
             }
             return Outcome::Allow;
         }
+        if self.schedule_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::train::write_schedule(&player, values);
+            }
+            return Outcome::Allow;
+        }
         if let Some(k) = self.station_forms.remove(&form) {
             if let FormResponse::Values(values) = response {
                 crate::train::set_form(self, &player, k, values);
@@ -1972,6 +1995,13 @@ impl Plugin for Create {
                     }
                 };
                 server::reply(if ok { "Done." } else { "§cNothing of that kind there." });
+                return Outcome::Allow;
+            }
+            Some("writeschedule") if args.len() >= 3 => {
+                // `/create writeschedule <wait> <station>,<station>...`: writes on the held schedule.
+                let wait: u32 = args[1].parse().unwrap_or(5);
+                let stops: Vec<String> = args[2..].join(" ").split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+                server::reply(if crate::train::set_held_schedule(p.id, wait, &stops) { "Schedule written." } else { "§cHold a train schedule." });
                 return Outcome::Allow;
             }
             Some("packagefilter") if args.len() >= 2 => {

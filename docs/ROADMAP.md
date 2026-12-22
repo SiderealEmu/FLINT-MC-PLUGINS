@@ -61,7 +61,8 @@ picked from the chutes around it).
 Arms put discs into jukeboxes (and take them out) and food on lit campfires, and the
 ejector's target is picked by sneak-clicking a block with the ejector in hand before it is
 placed. Vanilla hoppers pointing into a depot, basin, chute, crafter, packager, deployer or
-vault hand it an item every eight ticks. Still to do: dyeing belts; arms hung from a ceiling.
+vault hand it an item every eight ticks. Arms work the same hung from a ceiling (Create's
+ceiling arm differs only in looks). Still to do: dyeing belts.
 
 ## Phase 3: processing
 
@@ -146,8 +147,10 @@ section holds another train or the signal has a redstone signal, and scheduled t
 before a red one) and train observers (a signal while a train is over their track).
 
 Still to do: Create's curved track between two points, several carriages bending apart,
-large bogeys, the schedule item and its other instructions, fuel, train doors, and the
-train map.
+large bogeys, the schedule item's other instructions (waiting for cargo, redstone or a
+time of day), fuel, train doors, and the train map. The train schedule item (four from a
+sturdy sheet and paper) is written in the air (stations to go round, the wait at each) and
+used on the station a train stands at, which sends it off.
 
 ## Equipment
 

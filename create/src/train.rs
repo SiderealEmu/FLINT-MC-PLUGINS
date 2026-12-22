@@ -870,3 +870,88 @@ mod tests {
         assert!((unwrap_near(170.0, -170.0) - 190.0).abs() < 1e-9);
     }
 }
+
+// ---------------------------------------------------------------- the schedule item
+
+/// A train schedule (`ScheduleItem`): stations to go round and the wait at each, written
+/// on the item and handed to a train at its station.
+pub const SCHEDULE: &str = "create:schedule";
+const SCHED_KEY: &str = "create_schedule";
+
+/// What a schedule says: the wait in seconds and the stations, if anything is written.
+pub fn written(s: &ItemStack) -> Option<(u32, Vec<String>)> {
+    let c = s.components.as_deref()?;
+    let at = c.find(SCHED_KEY)?;
+    let body: String = c[at + SCHED_KEY.len()..].trim_start_matches([':', ' ', '"']).chars().take_while(|ch| *ch != '"').collect();
+    let (wait, stops) = body.split_once('|')?;
+    let stops: Vec<String> = stops.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+    (!stops.is_empty()).then(|| (wait.parse().unwrap_or(5), stops))
+}
+
+/// A schedule with `stops` written on it, and lore listing them.
+pub fn schedule_stack(wait: u32, stops: &[String]) -> ItemStack {
+    let clean: Vec<String> = stops.iter().map(|s| s.replace(['"', '|', '\\', ','], "")).filter(|s| !s.is_empty()).collect();
+    let mut st = ItemStack::new(SCHEDULE, 1).components(&format!("{{\"minecraft:custom_data\":{{{SCHED_KEY}:\"{wait}|{}\"}}}}", clean.join(",")));
+    for s in &clean {
+        st = st.lore(&format!("§7Travel to §f{s}"));
+    }
+    st.lore(&format!("§8Wait {wait}s at each"))
+}
+
+/// The schedule editor (`ScheduleScreen`), as a form.
+pub fn schedule_form(player: &Player, held: &ItemStack) -> Option<u32> {
+    let (wait, stops) = written(held).unwrap_or((5, Vec::new()));
+    let f = Form::input("Train Schedule")
+        .text("Stations to go round, by name", "Station 1, Station 2", &stops.join(", "))
+        .slider("Wait at each station (seconds)", 0.0, 60.0, 1.0, wait as f32)
+        .submit("Write");
+    player.show_form(&f).ok()
+}
+
+/// Writes the form's answers on the schedule in the player's hand.
+pub fn write_schedule(player: &Player, values: Vec<FormValue>) {
+    let mut stops = Vec::new();
+    let mut wait = 5u32;
+    for v in values {
+        match v {
+            FormValue::Text(t) => stops = t.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
+            FormValue::Number(n) => wait = n.round().max(0.0) as u32,
+            _ => {}
+        }
+    }
+    set_held_schedule(player.id, wait, &stops);
+}
+
+/// Writes on the first schedule in the hotbar: whether there was one.
+pub fn set_held_schedule(player: i32, wait: u32, stops: &[String]) -> bool {
+    let inv = server::inventory(player);
+    let Some(slot) = (0..9u8).find(|i| inv.get(*i as usize).and_then(|s| s.as_ref()).is_some_and(|s| s.id == SCHEDULE)) else { return false };
+    let count = inv[slot as usize].as_ref().map(|s| s.count).unwrap_or(1);
+    let mut st = schedule_stack(wait, stops);
+    st.count = count;
+    let _ = server::set_slot(player, slot, Some(&st));
+    true
+}
+
+/// A schedule used on a station with a train at it: the train takes it and sets off
+/// (`ScheduleItem.interactLivingEntity`, handed to the train's conductor).
+pub fn hand_schedule(c: &mut Create, player: &Player, k: Key, held: &ItemStack) {
+    let say = |m: &str| server::send_action_bar(player.id, &format!("§6Train Schedule§7: {m}"));
+    let Some((wait, stops)) = written(held) else {
+        say("§cnothing is written on it yet (use it in the air)");
+        return;
+    };
+    let Some(id) = station_track(&k).and_then(|p| train_at(c, p)) else {
+        say("§cno train is at this station");
+        return;
+    };
+    if let Some(t) = c.trains.get_mut(&id) {
+        t.schedule = stops;
+        t.wait = wait;
+        t.stop = 0;
+        t.until = 0;
+        t.driver = None;
+    }
+    say("§athe train takes the schedule");
+    crate::advancements::award(c, &player.name, "conductor");
+}
