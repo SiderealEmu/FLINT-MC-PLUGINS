@@ -4,8 +4,7 @@ A minimap on the screen in the game, and a map of the world for browsers, flat a
 It works for Java and Bedrock players, with nothing to install on their side.
 
 Maps is an original plugin with its own drawing, icons and web page. It needs a Flint server
-with plugin API 0.19 (whole chunks, pictures on the screen, web sites), which
-[FLINT-MC#16](https://github.com/SiderealEmu/FLINT-MC/pull/16) adds.
+with plugin API 0.28.
 
 ## Setting it up
 
