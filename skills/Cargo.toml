@@ -11,5 +11,5 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # Plugin API 0.20 (FLINT-MC PR 17). Once that is on main: { workspace = true }.
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "c3a4118c20f1e383cffc1d823301ac77e9c89176" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02df40327283d8d4b72d926b019a87ef6df99a15" }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

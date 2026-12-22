@@ -414,6 +414,28 @@ def melee(p):
         most = max(blow(item) for _ in range(2))
         p.expect(most > first + 0.9, f"  a master hits harder ({first} to {most})")
 
+    # A mob from a spawner teaches nothing (experience.spawner_mobs is 0).
+    p.run("kill @e[type=husk,distance=..30]", 0.2)
+    p.op.pk.clear()
+    husk = f'{{id:"minecraft:husk",NoAI:1b,Silent:1b,Tags:["born"],Pos:[{x}d,{p.fy}d,{z}d]}}'
+    light = "{block_light_limit:[0,15],sky_light_limit:[0,15]}"
+    at = f"{p.x0} {p.fy} 5"
+    p.run(f"setblock {at} spawner{{Delay:0s,SpawnCount:1s,SpawnRange:1s,MaxNearbyEntities:1s,SpawnData:{{entity:{husk},custom_spawn_rules:{light}}}}}", 2.0)
+    born = [rvi(d, 0)[0] for d in p.op.got(1)]
+    p.run(f"setblock {at} air")
+    lives = p.passed("if entity @e[tag=born]")
+    p.hold("iron_sword")
+    p.level("swords", 0)
+    before, h = p.xp("swords"), p.health("born")
+    p.op.pump(1.0)
+    p.op.look_at(x, p.fy + 1, z)
+    if born:
+        p.attack(born[-1], 0.5)
+    hurt = h - p.health("born")
+    p.expect(lives and hurt > 0 and p.xp("swords") == before, f"a mob from a spawner teaches nothing ({hurt} damage, {before} to {p.xp('swords')})")
+    p.run("kill @e[type=husk,distance=..30]", 0.2)
+    p.level("swords", 100)
+
     # Rupture: bleeding goes on after the blow.
     bled = False
     for _ in range(6):

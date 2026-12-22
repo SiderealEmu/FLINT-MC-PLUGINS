@@ -201,6 +201,8 @@ impl Skills {
         let mut each = xp::mob(&t.kind);
         if t.player {
             each *= self.cfg.pvp_xp;
+        } else if self.cfg.spawner_xp != 1.0 && server::spawn_reason(t.id).is_some_and(|r| matches!(r.as_str(), "spawner" | "trial_spawner")) {
+            each *= self.cfg.spawner_xp;
         }
         self.earn(p, skill, each * dmg.min(t.health).max(0.0) as f64);
     }
