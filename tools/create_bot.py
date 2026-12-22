@@ -111,6 +111,19 @@ def main():
     t = info(op, 2, fy, z)
     expect("0 RPM" in t, f"a torch powering the stone beside it stops it too ({t})")
 
+    # 3b. Encased chain drives in a row turn together; an adjustable chain gearshift at the
+    # end turns at half speed with a full redstone signal.
+    z = 42
+    op.run(f"setblock 0 {fy} {z} create:creative_motor[facing=up]")
+    op.run(f"setblock 0 {fy + 1} {z} create:encased_chain_drive")
+    op.run(f"setblock 1 {fy + 1} {z} create:encased_chain_drive")
+    op.run(f"setblock 2 {fy + 1} {z} create:adjustable_chain_gearshift", 0.6)
+    t = info(op, 2, fy + 1, z)
+    expect("16 RPM" in t, f"the chain carries the motor's turn along ({t})")
+    op.run(f"setblock 2 {fy + 1} {z + 1} redstone_block", 1.0)
+    t = info(op, 2, fy + 1, z)
+    expect("8 RPM" in t, f"a full signal halves the gearshift's speed ({t})")
+
     # 4. Two motors turning one shaft opposite ways: a part breaks.
     z = 11
     op.run(f"setblock 0 {fy} {z} create:creative_motor[facing=east]")
@@ -274,6 +287,18 @@ def main():
                 return True
             print("  (click did not take:", t, ")")
         return False
+
+    # 14b. Brass casing used on a cogwheel encases it, and it still meshes.
+    z = 42
+    op.run(f"setblock 6 {fy} {z} create:creative_motor[facing=up]")
+    op.run(f"setblock 6 {fy + 1} {z} create:cogwheel")
+    op.run(f"setblock 7 {fy + 1} {z} create:cogwheel", 0.6)
+    near(6, fy + 1, z - 2)
+    give_held("create:brass_casing")
+    use_until(6, fy + 1, z, 2, "Brass Encased Cogwheel")
+    op.run("clear CreateOp", 0.3)
+    t = info(op, 7, fy + 1, z)
+    expect("Brass Encased Cogwheel" in info(op, 6, fy + 1, z) and "16 RPM" in t, f"brass casing encases the cogwheel, which still meshes ({t})")
 
     # 15. A deployer holding cobblestone places it two blocks ahead.
     z = 20
