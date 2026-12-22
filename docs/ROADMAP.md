@@ -273,9 +273,17 @@ jukebox, with ten outputs); spouts and drains; windmills (and the strongest), cl
 bearings, trains; packagers, frogports, factory gauges, shops and stock keepers; steam
 engines (and the fullest boiler), whistles, haunted bells, display links, linked
 controllers, cuckoo clocks at bedtime, diving in water and lava, goggles with a wrench,
-two extendo grips and full cardboard armour. A machine gives it to the players within 16
-blocks (Create gives it to whoever placed it). Still to do: the other triggers (the
-"maxed" feats, collisions, crashes and the rest).
+two extendo grips and full cardboard armour; super glue, contraptions carrying drills,
+saws, harvesters, ploughs or rollers, a pipe drawing water, the hose pulley (and an endless
+lava pool: lava counts as bottomless, as Create's tag has it), a launch of over 30 blocks,
+crushing wheels at full speed, a rope pulley 200 blocks down, a crafter under 5 RPM, a
+stressometer reading full, a hand crank turned until hungry (turning it tires the player,
+as Create's does), a water wheel turned by lava, twelve whistle pitches on one tank, two
+belt funnels reaching for each other, giving a train a schedule and driving it past a red
+signal. A machine gives it to the players within 16 blocks (Create gives it to whoever
+placed it). Still to do: the triggers for what is not built yet (glass pipes, coupled and
+picked-up carts, train crashes, portals and whistles, long trains, foods) and a few
+others.
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
