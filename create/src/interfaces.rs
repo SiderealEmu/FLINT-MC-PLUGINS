@@ -112,7 +112,93 @@ pub fn is_fluid_interface(c: &Create, k: &Key) -> bool {
     c.interfaces.get(k) == Some(&true)
 }
 
+/// A storage interface on a moving structure in front of this one
+/// (`PortableStorageInterfaceMovement`): this one then reaches the structure's chests and
+/// barrels while it is there. None when none is, or a redstone signal keeps it apart.
+fn moving_storage(c: &Create, k: &Key) -> Option<Vec<StructurePos>> {
+    if c.interfaces.get(k) != Some(&false) {
+        return None;
+    }
+    let d = facing(k)?;
+    let b = state::block_pos(k);
+    if server::redstone_power(b) > 0 {
+        return None;
+    }
+    // The middle of the place in front, and an interface of a structure whose middle is
+    // within most of a block of it (a train stops where its bogeys sit, not on the grid).
+    let (x, y, z) = d.normal();
+    let c0 = b.center();
+    let front = Vec3::new(c0.x + x as f64, c0.y + y as f64, c0.z + z as f64);
+    let id = server::structures().into_iter().find(|&id| {
+        server::get_structure(id).is_some_and(|st| {
+            let l = st.at;
+            l.dimension == c0.dimension && (l.x - front.x).powi(2) + (l.y - front.y).powi(2) + (l.z - front.z).powi(2) < 64.0 * 64.0
+        }) && server::structure_blocks(id).iter().any(|sb| {
+            world::id(&sb.block) == ITEMS
+                && server::structure_point(id, Vec3::new(sb.x as f64, sb.y as f64, sb.z as f64))
+                    .is_some_and(|m| (m.x - front.x).abs() < 0.8 && (m.y - front.y).abs() < 0.8 && (m.z - front.z).abs() < 0.8)
+        })
+    })?;
+    Some(
+        server::structure_blocks(id)
+            .into_iter()
+            .filter(|sb| world::id(&sb.block) != ITEMS)
+            .map(|sb| StructurePos { structure: id, x: sb.x, y: sb.y, z: sb.z })
+            .filter(|p| p.items().is_some())
+            .collect(),
+    )
+}
+
+fn moving_insert(stores: &[StructurePos], id: &str, count: u32, simulate: bool) -> u32 {
+    let mut left = count;
+    for p in stores {
+        if left == 0 {
+            break;
+        }
+        if simulate {
+            let room: u32 = p.items().unwrap_or_default().iter().map(|s| match s {
+                None => 64,
+                Some(s) if crate::assembly::id_of(s) == id => 64u32.saturating_sub(s.count as u32),
+                _ => 0,
+            }).sum();
+            left -= left.min(room);
+            continue;
+        }
+        let n = left.min(64);
+        match p.insert(&crate::assembly::stack(id, n as u8)) {
+            Ok(None) => left -= n,
+            Ok(Some(back)) => left -= n - (back.count as u32).min(n),
+            Err(_) => {}
+        }
+    }
+    left
+}
+
+fn moving_extract(stores: &[StructurePos], max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    for p in stores {
+        for s in p.items().unwrap_or_default().into_iter().flatten() {
+            let id = crate::assembly::id_of(&s);
+            if s.count == 0 || !accept(&id) {
+                continue;
+            }
+            let n = max.min(s.count as u32);
+            if simulate {
+                return Some(Stack { id, count: n });
+            }
+            if let Ok(Some(got)) = p.extract(Some(&s.id), n as u8) {
+                return Some(Stack { id, count: got.count as u32 });
+            }
+        }
+    }
+    None
+}
+
 pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    if partner(c, k).is_none() {
+        if let Some(stores) = moving_storage(c, k) {
+            return moving_insert(&stores, id, count, simulate);
+        }
+    }
     let mut left = count;
     for s in storage(c, k, false) {
         if left == 0 {
@@ -124,6 +210,11 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
 }
 
 pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    if partner(c, k).is_none() {
+        if let Some(stores) = moving_storage(c, k) {
+            return moving_extract(&stores, max, accept, simulate);
+        }
+    }
     for s in storage(c, k, false) {
         if let Some(got) = crate::inv::extract(c, &s, max, accept, simulate) {
             return Some(got);
@@ -157,6 +248,9 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
     let name = if fluid { "Portable Fluid Interface" } else { "Portable Storage Interface" };
     Some(match partner(c, k) {
         Some(_) => format!("§6{name}§7: §aengaged§7, reaching §f{}§7 {}", storage(c, k, fluid).len(), if fluid { "tanks" } else { "containers" }),
-        None => format!("§6{name}§7: idle (needs another interface facing it)"),
+        None => match moving_storage(c, k) {
+            Some(stores) => format!("§6{name}§7: §aengaged§7 with a moving structure, reaching §f{}§7 containers", stores.len()),
+            None => format!("§6{name}§7: idle (needs another interface facing it)"),
+        },
     })
 }

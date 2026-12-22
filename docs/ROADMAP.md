@@ -136,9 +136,14 @@ the way they line up). Moving deployers take what they hold along and place it w
 come to (rails take the shape of the rail behind, so a cart can lay its own way) are done too. So are the mechanical roller
 (tunnel mode: it crushes what stands in the two blocks over the ground ahead and hurts what
 is there) and portable storage and fluid interfaces (two facing each other trade with the
-containers or tanks joined to the far one; a redstone signal keeps them apart). Still to do:
-gantry carriages driving powered shafts, the roller's paving modes and the interfaces stopping a structure that is
-still moving (both need Flint to let a plugin reach the contents of a moving structure),
+containers or tanks joined to the far one; a redstone signal keeps them apart). The roller
+paves (plugin API 0.50): a block item used on it sets what it lays, an empty hand steps
+through its modes (tunnel pave, straight fill, wide fill), and it takes the blocks from the
+chests and barrels of its structure. A storage interface on a moving structure (a cart, a
+train at a station) that comes to stand before a standing one lets the standing one reach the
+structure's chests and barrels, and hoppers feed storage interfaces. Still to do: gantry
+carriages driving powered shafts, fluid interfaces on moving structures, the interfaces
+pausing a structure that passes by,
 switching contraption controls while moving (Flint structures take no clicks). An actor's item
 used on contraption controls sets which actors they stop (sneaking with an empty hand
 clears it), and the setting goes along with the structure. Moving drills and saws hurt what
@@ -166,8 +171,9 @@ station's track, and the wrench switches a small bogey to a large one. Sneak-usi
 run between them (one piece of track each): straight one way, a corner, straight the
 other way, climbing a block at a time on the straight parts (Create bends one smooth curve;
 Flint has no curved shapes). A train going fast hurts and throws aside what stands on the track ahead, and a
-train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Still to do: cargo conditions on schedules (Flint does not let a plugin see what a moving
-train carries), fuel, train doors, and the train map. A schedule's stops can say what the
+train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Schedules wait for cargo too (`items coal > 32`, `items any < 1`, `idle 5`
+for cargo unchanged for 5 seconds), counting what the chests and barrels on every carriage
+hold. Still to do: fluid cargo conditions, fuel, train doors, and the train map. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
 station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a
 sturdy sheet and paper) is written in the air (stations to go round, the wait at each) and
@@ -234,7 +240,9 @@ fill level, item list, time on a clockwork bearing, nixie text, a depot's item, 
 station's timetable (each train calling there and when it is due), a boiler's status,
 custom text)
 and write it to display boards (joined boards, a line per row), nixie rows or signs. Still to
-do here: more display sources (scoreboards, which Flint does not show plugins).
+do here: more display sources. A link on a command block shows the best scores of the
+objective named in its text (`ScoreboardDisplaySource`; operators can set the text with
+`/create link <x> <y> <z> <objective>`).
 
 The steam whistle blows on a heated boiler while powered (half-block pipe extensions lower
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own

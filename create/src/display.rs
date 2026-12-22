@@ -277,6 +277,11 @@ pub fn modes(c: &Create, src: &Key) -> Vec<&'static str> {
     if c.stations.contains_key(src) {
         out.push("Train timetable");
     }
+    // `ScoreboardDisplaySource`: a command block shows the best scores of the objective
+    // named in the link's text.
+    if id.ends_with("command_block") {
+        out.push("Scoreboard");
+    }
     out.push("Custom text");
     out
 }
@@ -363,6 +368,16 @@ fn read(c: &Create, src: &Key, l: &Link) -> Vec<String> {
                 crate::advancements::note(src, "display_board_0");
             }
             if rows.is_empty() { vec!["No trains".to_string()] } else { rows }
+        }
+        "Scoreboard" => {
+            let objective = l.text.trim();
+            let mut scores = if objective.is_empty() { Vec::new() } else { server::scores(objective) };
+            scores.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            if scores.is_empty() {
+                vec![if objective.is_empty() { "No objective".to_string() } else { format!("No scores for {objective}") }]
+            } else {
+                scores.into_iter().take(16).map(|(who, n)| format!("{who}: {n}")).collect()
+            }
         }
         "Item on depot" => vec![c.depots.get(src).and_then(|d| d.held.as_ref()).map(|s| name(&s.id)).unwrap_or_default()],
         _ => vec![l.text.clone()],
@@ -455,6 +470,14 @@ pub fn form(c: &Create, player: &Player, k: &Key) -> Option<u32> {
         .slider("Line of the target", 1.0, 16.0, 1.0, l.line as f32 + 1.0)
         .submit("Done");
     player.show_form(&form).ok()
+}
+
+pub fn set_text(c: &mut Create, k: Key, text: &str) -> bool {
+    let Some(l) = c.links.get_mut(&k) else { return false };
+    l.text = text.chars().take(64).collect();
+    l.sent.clear();
+    save_link(c, &k);
+    true
 }
 
 pub fn set_form(c: &mut Create, k: Key, values: Vec<FormValue>) {

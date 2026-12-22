@@ -388,7 +388,8 @@ impl Create {
         shifting_gears(&k, pos, new);
         {
             use crate::contraption::{CONTROLS, CONTROLS_OFF};
-            if matches!(world::id(old), CONTROLS | CONTROLS_OFF) && !matches!(world::id(new), CONTROLS | CONTROLS_OFF) {
+            let kept = |s: &str| matches!(world::id(s), CONTROLS | CONTROLS_OFF | crate::contraption::ROLLER);
+            if kept(old) && world::id(old) != world::id(new) && !(matches!(world::id(old), CONTROLS | CONTROLS_OFF) && matches!(world::id(new), CONTROLS | CONTROLS_OFF)) {
                 crate::contraption::set_controls_filter(k, None);
             }
         }
@@ -1336,6 +1337,36 @@ impl Plugin for Create {
                 }
             }
         }
+        // A roller's paving: a block item sets what it lays, an empty hand steps through its
+        // modes, sneaking with an empty hand clears both (`RollerBlockEntity` filter and
+        // `RollingMode` scroll value).
+        if hand == Hand::MainHand {
+            if let Some(b) = block {
+                let here = server::get_block(b);
+                let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+                let block_item = !held.is_empty() && !held.starts_with("create:") && server::get_block_info(held).is_some_and(|i| i.solid);
+                if world::id(&here) == crate::contraption::ROLLER && (block_item || held.is_empty()) {
+                    if self.first_use(player.id) {
+                        use crate::contraption::{roller_setting, set_roller_setting, ROLLER_MODES};
+                        let k = state::key(&b);
+                        let (mut paving, mut mode) = roller_setting(&k);
+                        if block_item {
+                            paving = Some(held.to_string());
+                        } else if player.sneaking {
+                            paving = None;
+                            mode = ROLLER_MODES[0];
+                        } else {
+                            let i = ROLLER_MODES.iter().position(|m| *m == mode).unwrap_or(0);
+                            mode = ROLLER_MODES[(i + 1) % ROLLER_MODES.len()];
+                        }
+                        set_roller_setting(k, paving.as_deref(), mode);
+                        let what = paving.as_deref().map_or("nothing (it only flattens)".to_string(), |p| p.trim_start_matches("minecraft:").replace('_', " "));
+                        player.send_action_bar(&format!("§6Mechanical Roller§7: paves with §f{what} §7| §f{mode}"));
+                    }
+                    return Outcome::Cancel;
+                }
+            }
+        }
         // Contraption controls switch the actors of the structure they go on.
         if hand == Hand::MainHand {
             if let Some(b) = block {
@@ -2067,6 +2098,17 @@ impl Plugin for Create {
                     _ => false,
                 };
                 server::reply(if ok { "Valve handle set." } else { "§cLook at a valve handle and give an angle from -180 to 180." });
+                return Outcome::Allow;
+            }
+            Some("link") if args.len() >= 5 => {
+                // `/create link <x> <y> <z> <text...>`: a display link's text (its form's text
+                // field), which is also the objective a scoreboard source shows.
+                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let ok = n.len() == 3 && {
+                    let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                    crate::display::set_text(self, k, &args[4..].join(" "))
+                };
+                server::reply(if ok { "Display link set." } else { "§cNo display link there." });
                 return Outcome::Allow;
             }
             Some("controller") if args.len() == 6 && args[1] == "bind" => {

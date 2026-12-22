@@ -671,6 +671,84 @@ pub fn run_moving_uses(c: &mut Create) {
     }
 }
 
+/// A roller's paving (`RollerBlockEntity`): the block it lays, from its filter slot, and how
+/// (`RollingMode`): `tunnel` lays only the ground under it, `straight` also fills the gap
+/// beneath down to the ground, `wide` fills it widening by a block on each side at each step
+/// down. Kept as "block|mode" with the controls' filters, so it travels the same way.
+pub const ROLLER_MODES: [&str; 3] = ["tunnel", "straight", "wide"];
+
+pub fn roller_setting(k: &Key) -> (Option<String>, &'static str) {
+    let Some(s) = controls_filter(k) else { return (None, ROLLER_MODES[0]) };
+    let (block, mode) = s.split_once('|').unwrap_or((s.as_str(), ROLLER_MODES[0]));
+    let mode = ROLLER_MODES.into_iter().find(|m| *m == mode).unwrap_or(ROLLER_MODES[0]);
+    ((!block.is_empty()).then(|| block.to_string()), mode)
+}
+
+pub fn set_roller_setting(k: Key, block: Option<&str>, mode: &str) {
+    if block.is_none() && mode == ROLLER_MODES[0] {
+        set_controls_filter(k, None);
+    } else {
+        set_controls_filter(k, Some(&format!("{}|{mode}", block.unwrap_or(""))));
+    }
+}
+
+/// Takes one `block` from the structure's chests and barrels.
+fn take_from_stores(id: i32, block: &str, stores: &mut Option<Vec<StructurePos>>) -> bool {
+    let list = stores.get_or_insert_with(|| {
+        server::structure_blocks(id)
+            .into_iter()
+            .map(|b| StructurePos { structure: id, x: b.x, y: b.y, z: b.z })
+            .filter(|p| p.items().is_some())
+            .collect()
+    });
+    list.iter().any(|p| p.extract(Some(block), 1).ok().flatten().is_some_and(|i| i.count > 0))
+}
+
+/// `RollerMovementBehaviour`'s paving where a roller comes to: the ground under it becomes
+/// its block, and in the fill modes the air beneath down to solid ground (12 blocks at most).
+fn pave(id: i32, setting: &str, here: Pos, front: Dir, at: &dyn Fn(Pos) -> BlockPos, stores: &mut Option<Vec<StructurePos>>) {
+    let (block, mode) = setting.split_once('|').unwrap_or((setting, "tunnel"));
+    if block.is_empty() || server::get_block_info(block).is_none() {
+        return;
+    }
+    let side = if matches!(front, Dir::North | Dir::South) { Dir::East } else { Dir::South };
+    let ground = here.offset(Dir::Down);
+    let mut lay = |p: Pos| -> bool {
+        let s = server::get_block(at(p));
+        if world::id(&s) == block {
+            return true;
+        }
+        let replaceable = world::is_passable(&s) || (movable(&s) && server::get_block_info(&s).is_some_and(|i| i.hardness >= 0.0 && i.hardness < 50.0));
+        if !replaceable || !take_from_stores(id, block, stores) {
+            return false;
+        }
+        if !world::is_air(&s) && !world::is_passable(&s) {
+            server::break_block(at(p), false);
+        }
+        server::set_block(at(p), block).is_ok()
+    };
+    if !lay(ground) || mode == "tunnel" {
+        return;
+    }
+    for depth in 1..=12 {
+        let width = if mode == "wide" { depth } else { 0 };
+        let mut any_air = false;
+        for w in -width..=width {
+            let (sx, _, sz) = side.normal();
+            let p = Pos::new(ground.x + sx * w, ground.y - depth, ground.z + sz * w);
+            if world::is_passable(&server::get_block(at(p))) {
+                any_air = true;
+                if !lay(p) {
+                    return;
+                }
+            }
+        }
+        if !any_air {
+            return;
+        }
+    }
+}
+
 pub fn act(id: i32) {
     let Some(st) = server::get_structure(id) else { return };
     let l = st.at;
@@ -681,6 +759,8 @@ pub fn act(id: i32) {
         .filter(|b| world::id(&b.block) == CONTROLS_OFF)
         .map(|b| MOVING_FILTERS.with(|f| f.borrow().get(&(me.clone(), Pos::new(b.x, b.y, b.z))).cloned()))
         .collect();
+    // The structure's chests and barrels, found when a roller first needs paving blocks.
+    let mut stores: Option<Vec<StructurePos>> = None;
     for b in blocks {
         let kind = world::id(&b.block);
         if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT | crate::deployer::DEPLOYER) {
@@ -778,6 +858,12 @@ pub fn act(id: i32) {
                 for e in server::entities_near(mid, 1.0) {
                     if e.kind != "minecraft:item" && !e.kind.ends_with("_display") {
                         server::damage(e.id, 2.0, None);
+                    }
+                }
+                if entered {
+                    let setting = MOVING_FILTERS.with(|f| f.borrow().get(&(me.clone(), Pos::new(b.x, b.y, b.z))).cloned());
+                    if let Some(setting) = setting {
+                        pave(id, &setting, here, front, &at, &mut stores);
                     }
                 }
             }
