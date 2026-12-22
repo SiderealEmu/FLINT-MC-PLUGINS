@@ -95,14 +95,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.19.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7b9ba0a03a54635a95c193cd53ef331814bbd73a#7b9ba0a03a54635a95c193cd53ef331814bbd73a"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.28.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC#02df40327283d8d4b72d926b019a87ef6df99a15"
 dependencies = [
@@ -181,7 +173,7 @@ dependencies = [
 name = "maps"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.19.0",
+ "flint-plugin 0.28.0",
  "miniz_oxide 0.8.9",
  "serde",
  "serde_json",
