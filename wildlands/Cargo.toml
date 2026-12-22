@@ -10,7 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", branch = "claude/project-thread-d2ks1s" }
+flint-plugin = { workspace = true }
 flate2 = "1"
 serde_json = "1"
 

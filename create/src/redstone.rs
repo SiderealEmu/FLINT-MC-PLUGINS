@@ -90,7 +90,7 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
     }
 }
 
-fn save(c: &Create, k: &Key) {
+pub fn save(c: &Create, k: &Key) {
     if let Some(t) = c.gadgets.get(k) {
         save_thing(k, "gadget", encode(t));
     }
@@ -160,6 +160,16 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
 
 // ---------------------------------------------------------------- links
 
+/// A redstone link's frequency (for the linked controller).
+pub fn frequency_of(c: &Create, k: &Key) -> Option<(String, String)> {
+    link_frequency(c, k)
+}
+
+/// Receivers on a frequency look again at what is sent on it (a controller changed).
+pub fn refresh(c: &mut Create, dim: u8, freq: &(String, String)) {
+    update_network(c, dim, freq);
+}
+
 fn link_frequency(c: &Create, k: &Key) -> Option<(String, String)> {
     match &c.gadgets.get(k)?.gadget {
         Gadget::Link { first, second, .. } => Some((first.clone(), second.clone())),
@@ -184,7 +194,8 @@ fn update_network(c: &mut Create, dim: u8, freq: &(String, String)) {
         if !receiver {
             continue;
         }
-        let power = links.iter().filter(|(o, r, _)| !r && in_range(&o.1, &k.1)).map(|l| l.2).max().unwrap_or(0);
+        let remote = c.remotes.values().any(|r| r.dim == dim && r.sending.contains(freq) && in_range(&r.at, &k.1));
+        let power = links.iter().filter(|(o, r, _)| !r && in_range(&o.1, &k.1)).map(|l| l.2).max().unwrap_or(0).max(if remote { 15 } else { 0 });
         set_output(c, k, power);
     }
 }
@@ -266,7 +277,7 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: &str) -> Option<u
                 return Some(0);
             }
             *filter = if filter == held { String::new() } else { held.to_string() };
-            let shown = if filter.is_empty() { "anything".to_string() } else { filter.clone() };
+            let shown = if filter.is_empty() { "anything".to_string() } else { crate::filter::show(filter) };
             server::send_action_bar(player.id, &format!("§6Filter§7: §f{shown}"));
             save(c, &k);
             None
@@ -324,7 +335,7 @@ pub fn set_form(c: &mut Create, k: Key, values: Vec<FormValue>) {
 /// How much of `filter` (anything when empty) a block holds, and how much it could hold
 /// (`updateCurrentLevel`): items, or buckets for fluids.
 pub fn level(c: &Create, k: &Key, filter: &str) -> Option<(i64, i64)> {
-    let fits = |id: &str| filter.is_empty() || id == filter;
+    let fits = |id: &str| filter.is_empty() || crate::filter::matches(filter, id);
     if let Some(ck) = c.vault_of.get(k) {
         let v = c.vaults.get(ck)?;
         let cur: i64 = v.stacks.iter().filter(|s| fits(&s.id)).map(|s| s.count as i64).sum();
@@ -389,9 +400,9 @@ fn update_switch(c: &mut Create, k: &Key) {
 /// Whether what an observer faces matches its filter now.
 fn observed(c: &Create, k: &Key, t: &Thing, filter: &str) -> bool {
     let tk = target(t, k);
-    let fits = |id: &str| filter.is_empty() || id == filter;
+    let fits = |id: &str| filter.is_empty() || crate::filter::matches(filter, id);
     // The block itself.
-    if !filter.is_empty() && world::id(&server::get_block(state::block_pos(&tk))) == filter {
+    if !filter.is_empty() && crate::filter::matches(filter, world::id(&server::get_block(state::block_pos(&tk)))) {
         return true;
     }
     // Items passing the middle of a belt.

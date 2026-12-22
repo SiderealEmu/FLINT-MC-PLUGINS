@@ -904,6 +904,111 @@ def main():
     ctp = rc.copy()
     rect(ctp, 7, 3, 9, 13, IRON[0])
     save("controls_top", ctp)
+    # Diving gear: copper or netherite backtank (tanks with a gauge), helmet with a round
+    # window, heavy boots; and the placed backtank's sides and top.
+    def gear(base, dark, kind):
+        g = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        if kind == "tank":
+            rect(g, 3, 2, 7, 15, base)
+            rect(g, 9, 2, 13, 15, base)
+            rect(g, 3, 2, 13, 4, dark)
+            disc(g, 8, 8, 2, (230, 230, 230))
+        elif kind == "helmet":
+            rect(g, 3, 3, 13, 13, base)
+            rect(g, 3, 12, 13, 14, dark)
+            disc(g, 8, 8, 3, (120, 190, 220))
+        else:
+            rect(g, 3, 6, 7, 14, base)
+            rect(g, 9, 6, 13, 14, base)
+            rect(g, 2, 12, 7, 15, dark)
+            rect(g, 9, 12, 14, 15, dark)
+        return g
+    for metal, base, dark in (("copper", (196, 112, 72), (130, 70, 45)), ("netherite", (76, 70, 76), (40, 36, 40))):
+        save(f"{metal}_backtank", gear(base, dark, "tank"))
+        save(f"{metal}_diving_helmet", gear(base, dark, "helmet"))
+        save(f"{metal}_diving_boots", gear(base, dark, "boots"))
+        side = Image.new("RGBA", (16, 16), dark + (255,))
+        rect(side, 1, 1, 7, 16, base)
+        rect(side, 9, 1, 15, 16, base)
+        disc(side, 8, 6, 2, (230, 230, 230))
+        top = Image.new("RGBA", (16, 16), dark + (255,))
+        disc(top, 4, 8, 3, base)
+        disc(top, 12, 8, 3, base)
+        prefix = "" if metal == "copper" else "netherite_"
+        save(f"{prefix}backtank_side", side)
+        save(f"{prefix}backtank_top", top)
+    # Extendo grip: a long scissor arm with a brass grabber at the end.
+    eg = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for i in range(1, 12):
+        rect(eg, i, 15 - i - 1, i + 1, 15 - i, (110, 80, 50) if i % 2 else (150, 110, 70))
+    rect(eg, 11, 1, 15, 5, (200, 160, 60))
+    rect(eg, 12, 2, 14, 4, (90, 70, 30))
+    save("extendo_grip", eg)
+    # Toolbox: a brass box (the lid takes the dye colour of the sail texture) with a latch.
+    tb = Image.new("RGBA", (16, 16), (170, 130, 50, 255))
+    rect(tb, 0, 0, 16, 4, (120, 90, 35))
+    rect(tb, 0, 12, 16, 16, (120, 90, 35))
+    save("toolbox_side", tb)
+    tf = tb.copy()
+    rect(tf, 6, 3, 10, 8, (210, 200, 180))
+    rect(tf, 7, 4, 9, 6, (80, 70, 60))
+    save("toolbox_front", tf)
+    # Schematics: blue paper (empty, or with a white plan), a quill on it; the table (a
+    # sloped desk of planks) and the cannon (a dark barrel on andesite).
+    def paper(drawn, quill=False):
+        p = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        rect(p, 2, 3, 14, 14, (60, 110, 190))
+        rect(p, 2, 3, 4, 14, (40, 80, 150))
+        if drawn:
+            rect(p, 6, 6, 12, 7, (230, 240, 255))
+            rect(p, 6, 6, 7, 12, (230, 240, 255))
+            rect(p, 6, 11, 12, 12, (230, 240, 255))
+            rect(p, 11, 6, 12, 12, (230, 240, 255))
+        if quill:
+            for i in range(6):
+                rect(p, 9 + i // 2, 1 + i, 11 + i // 2, 2 + i, (245, 245, 240))
+        return p
+    save("empty_schematic", paper(False))
+    save("schematic", paper(True))
+    save("schematic_and_quill", paper(True, True))
+    st = Image.new("RGBA", (16, 16), (150, 105, 60, 255))
+    rect(st, 0, 0, 16, 3, (110, 75, 40))
+    save("schematic_table_side", st)
+    stt = Image.new("RGBA", (16, 16), (150, 105, 60, 255))
+    rect(stt, 2, 2, 14, 14, (60, 110, 190))
+    save("schematic_table_top", stt)
+    sc = casing()
+    rect(sc, 3, 0, 13, 16, (50, 50, 56))
+    save("schematicannon_side", sc)
+    sct = casing()
+    disc(sct, 8, 8, 5, (50, 50, 56))
+    disc(sct, 8, 8, 3, (20, 20, 24))
+    save("schematicannon_top", sct)
+    # Clipboard: a wooden board with a clip and lines of writing.
+    cb = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(cb, 3, 2, 13, 15, (150, 105, 60))
+    rect(cb, 4, 4, 12, 14, (235, 230, 215))
+    rect(cb, 6, 1, 10, 4, (160, 160, 170))
+    for y in (6, 8, 10, 12):
+        rect(cb, 5, y, 11, y + 1, (90, 90, 100))
+    save("clipboard", cb)
+    # List filter: a brass frame round a mesh.
+    fl = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(fl, 2, 2, 14, 14, (200, 160, 60))
+    rect(fl, 4, 4, 12, 12, (60, 60, 70))
+    for i in range(4, 12, 2):
+        rect(fl, i, 4, i + 1, 12, (150, 150, 160))
+        rect(fl, 4, i, 12, i + 1, (150, 150, 160))
+    save("filter", fl)
+    # Linked controller: a brass pad with a D-pad and two buttons.
+    lc = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(lc, 1, 4, 15, 13, (200, 160, 60))
+    rect(lc, 1, 11, 15, 13, (150, 110, 40))
+    rect(lc, 3, 7, 7, 9, (50, 45, 40))
+    rect(lc, 4, 6, 6, 10, (50, 45, 40))
+    disc(lc, 11, 7, 1, (200, 40, 40))
+    disc(lc, 12, 9, 1, (40, 40, 200))
+    save("linked_controller", lc)
     # Wand of symmetry: a dark rod with a glowing blue crystal on top.
     ws = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     for i in range(2, 11):

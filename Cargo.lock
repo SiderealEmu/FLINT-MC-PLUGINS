@@ -40,14 +40,14 @@ name = "create"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin 0.38.0",
+ "flint-plugin",
 ]
 
 [[package]]
 name = "dims"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.38.0",
+ "flint-plugin",
 ]
 
 [[package]]
@@ -62,7 +62,7 @@ version = "0.1.0"
 dependencies = [
  "dims",
  "fastrand",
- "flint-plugin 0.38.0",
+ "flint-plugin",
  "serde",
  "serde_json",
  "toml",
@@ -96,16 +96,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.38.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#432003f11285f145125ace68fa7f575880406da9"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.39.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#bac13a9635860ce491bfb4cb7502670798cdfa36"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#32df848c0e2c01e35cb92b613791ba29aa165c78"
 dependencies = [
  "wit-bindgen",
 ]
@@ -183,7 +175,7 @@ name = "maps"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin 0.38.0",
+ "flint-plugin",
  "miniz_oxide 0.8.9",
  "serde",
  "serde_json",
@@ -214,6 +206,14 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "pangaea"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+ "serde_json",
 ]
 
 [[package]]
@@ -326,7 +326,7 @@ name = "skills"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin 0.38.0",
+ "flint-plugin",
  "toml",
 ]
 
@@ -335,7 +335,7 @@ name = "skywright"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin 0.38.0",
+ "flint-plugin",
 ]
 
 [[package]]
@@ -398,7 +398,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "uniquemobs"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.38.0",
+ "flint-plugin",
  "png",
  "serde",
  "toml",
@@ -443,7 +443,7 @@ name = "waystones"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin 0.38.0",
+ "flint-plugin",
 ]
 
 [[package]]
@@ -451,7 +451,7 @@ name = "wildlands"
 version = "0.1.0"
 dependencies = [
  "flate2",
- "flint-plugin 0.39.0",
+ "flint-plugin",
  "serde_json",
 ]
 

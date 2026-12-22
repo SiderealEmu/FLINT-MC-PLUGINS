@@ -82,9 +82,13 @@ def main():
         if b not in places:
             continue
         x, y, z = places[b]
-        op.run(f"tp WildOp {x}.5 {y} {z}.5", 3)
         want = " ".join(w.capitalize() for w in b.split("_"))
-        m = run("wildlands", r"You are in ([A-Za-z ]+), (.*)\.")
+        # /locate gives the nearest edge, and the game blurs edges by a few blocks: step around it.
+        for dx, dz, dy in [(0, 0, 0), (6, 0, 0), (-6, 0, 0), (0, 6, 0), (0, -6, 0), (0, 0, -6)]:
+            op.run(f"tp WildOp {x + dx}.5 {y + dy} {z + dz}.5", 3 if not (dx or dz or dy) else 1)
+            m = run("wildlands", r"You are in ([A-Za-z ]+), (.*)\.")
+            if m and m[1] == want:
+                break
         expect(m and m[1] == want and m[2].startswith("one of"), f"/wildlands at {b} says {m and m[1]}")
         # Counts them by turning them into barriers, in this world nobody keeps.
         found = 0

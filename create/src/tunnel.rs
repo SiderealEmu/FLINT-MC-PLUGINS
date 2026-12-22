@@ -169,7 +169,7 @@ fn distributes(c: &Create, k: &Key) -> bool {
 
 fn filter_ok(c: &Create, k: &Key, side: Dir, id: &str) -> bool {
     match &c.tunnels.get(k).and_then(|t| t.filters[side_index(side)].clone()) {
-        Some(f) => f == id,
+        Some(f) => crate::filter::matches(f, id),
         None => true,
     }
 }
@@ -510,7 +510,7 @@ pub fn use_tunnel(c: &mut Create, player: &Player, k: Key, held: Option<&str>) -
     t.filters[side_index(side)] = held.map(|s| s.to_string());
     let t = t.clone();
     save(&k, &t);
-    let what = held.unwrap_or("anything");
+    let what = held.map(crate::filter::show).unwrap_or_else(|| "anything".into());
     server::send_action_bar(player.id, &format!("§6Brass Tunnel§7, {} side: lets through §f{what}", side.name()));
     true
 }
