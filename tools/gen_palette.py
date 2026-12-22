@@ -35,7 +35,10 @@ STONES = [
     ("veridium", "Veridium", "create:veridium", [(60, 120, 96), (76, 138, 112), (48, 100, 80)]),
 ]
 
-WITH_SLABS = True
+WITH_SLABS = False
+# Stairs take 80 block states each and Flint holds 4096 for all plugins together: the
+# palettes' 98 stairs alone would need 7840, so they wait.
+WITH_STAIRS = False
 
 rng = random.Random(11)
 
@@ -323,11 +326,12 @@ def main():
                 stairs = slab[: -len("_slab")] + "_stairs"
                 stairs_name = slab_name[: -len(" Slab")] + " Stairs"
                 blocks.append((slab, slab_name, side, top, "slab"))
-                blocks.append((stairs, stairs_name, side, top, "stairs"))
                 recipes.append(("cut", f"{slab}_from_{stone}_stonecutting", source, f"create:{slab}", 2))
-                recipes.append(("cut", f"{stairs}_from_{stone}_stonecutting", source, f"create:{stairs}", 1))
                 recipes.append(("slab", slab, f"create:{vid}", f"create:{slab}", 6))
-                recipes.append(("stairs", stairs, f"create:{vid}", f"create:{stairs}", 4))
+                if WITH_STAIRS:
+                    blocks.append((stairs, stairs_name, side, top, "stairs"))
+                    recipes.append(("cut", f"{stairs}_from_{stone}_stonecutting", source, f"create:{stairs}", 1))
+                    recipes.append(("stairs", stairs, f"create:{vid}", f"create:{stairs}", 4))
 
     out = [
         "//! Create's stone palettes, written by `tools/gen_palette.py`: do not edit by hand.",

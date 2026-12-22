@@ -560,7 +560,7 @@ impl Skills {
     fn arrows_tick(&mut self) {
         self.combat.flying.retain(|&id, f| {
             let Some(v) = server::velocity(id) else { return false };
-            let bolt = *f.bolt.get_or_insert_with(|| server::entity_data(id).is_some_and(|d| d.contains("weapon: {id: \"minecraft:crossbow\"") || d.contains("weapon:{id:\"minecraft:crossbow\"")));
+            let bolt = *f.bolt.get_or_insert_with(|| server::entity_data(id).is_some_and(|d| d.contains("weapon") && d.contains("\"minecraft:crossbow\"")));
             f.speed = bolt.then_some(v);
             // One that lies still has landed.
             v.x * v.x + v.y * v.y + v.z * v.z > 1e-4
