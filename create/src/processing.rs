@@ -312,6 +312,7 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("glue") => crate::contraption::load_glue(c, k, data),
             Some("controls") => crate::contraption::load_controls_filter(k, data),
             Some(kind @ ("ccrate" | "ctank")) => crate::creative::load(c, k, kind, data),
+            Some("lectern") => crate::controller::load_lectern(k, data),
             Some("chassis") => crate::contraption::load_chassis(c, k, data),
             Some("nixie") => crate::nixie::load(c, k, data),
             Some("seat") => crate::seat::load(c, k),

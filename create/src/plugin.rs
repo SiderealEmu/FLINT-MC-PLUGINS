@@ -425,6 +425,7 @@ impl Create {
         crate::toolbox::block_changed(self, pos, old, new);
         crate::gadgets::block_changed(self, pos, old, new);
         crate::creative::block_changed(pos, old, new);
+        crate::controller::block_changed(self, pos, old, new);
         crate::packages::block_changed(self, pos, old, new);
         crate::wheels::block_changed(self, pos, old, new);
         crate::logistics::block_changed(self, pos, old, new);
@@ -1524,7 +1525,18 @@ impl Plugin for Create {
             }
             return Outcome::Cancel;
         }
+        if let Some(b) = block.filter(|b| hand == Hand::MainHand && world::id(&server::get_block(*b)) == crate::controller::LECTERN) {
+            if self.first_use(player.id) {
+                crate::controller::use_lectern(self, &player, b);
+            }
+            return Outcome::Cancel;
+        }
         if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::controller::CONTROLLER) {
+            if let (Some(b), Some(st)) = (block, item.as_ref()) {
+                if !player.sneaking && crate::controller::put_on_lectern(&player, st, b) {
+                    return Outcome::Cancel;
+                }
+            }
             if self.first_use(player.id) {
                 let on_link = block.map(|b| state::key(&b)).is_some_and(|k| crate::controller::use_on_link(self, &player, &k));
                 if !on_link {

@@ -324,6 +324,11 @@ goes in; the creative fluid tank pours out endless amounts of the fluid a bucket
 and takes in any fluid without filling. The creative blaze cake lights a blaze burner for
 good, each further cake stepping it from kindled to seething to smouldering and round again.
 
+A linked controller used on a lectern sets down there as a lectern controller. Using it puts
+the player at its buttons: their movement keys press the buttons from the lectern, and they
+stay put while they do (Flint has no input lock, so they are held in place). Using it again,
+walking off or the lectern going stops it; sneak-using it takes the controller back.
+
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
 turn invisible instead of unseen, and the box shape and armour trims are not shown.

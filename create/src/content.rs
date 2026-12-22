@@ -370,6 +370,16 @@ pub fn content() -> Content {
     c = c.item(CustomItem::new("experience_nugget", "Nugget of Experience", tex!("experience_nugget")));
     // The blaze cake is a burner's fuel (it superheats).
     c = c.item(CustomItem::new("blaze_cake", "Blaze Cake", tex!("blaze_cake")));
+    // A linked controller set down on a lectern (`LecternControllerBlock`).
+    c = c.block(
+        CustomBlock::new("lectern_controller", "Lectern Controller", tex!("lectern_controller_side"))
+            .top(tex!("lectern_controller_top"))
+            .bottom(tex!("lectern_controller_bottom"))
+            .material(WOODEN)
+            .hardness(2.5)
+            .turns(BlockTurn::Horizontal)
+            .drops("minecraft:lectern", 1, 1),
+    );
     c = c.item(CustomItem::new("creative_blaze_cake", "Creative Blaze Cake", tex!("creative_blaze_cake")));
     // The creative crate and fluid tank: endless supplies for testing builds.
     c = c

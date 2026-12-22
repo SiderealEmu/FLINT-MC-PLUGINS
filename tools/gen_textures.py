@@ -1351,6 +1351,21 @@ def main():
     ccrate_top = new(CREATIVE)
     frame(ccrate_top, (70, 30, 90), (230, 170, 230), 2)
     save("creative_crate_top", ccrate_top)
+    # The lectern controller: an oak lectern with the controller's grey box and buttons on top.
+    OAK = [(162, 130, 78), (176, 142, 88), (148, 118, 70)]
+    lec_side = new(OAK)
+    frame(lec_side, (100, 76, 44), OAK[1], 1)
+    rect(lec_side, 6, 3, 10, 14, (120, 92, 54))
+    save("lectern_controller_side", lec_side)
+    lec_top = new(OAK)
+    rect(lec_top, 3, 4, 13, 12, (90, 90, 96))
+    for x, y in ((5, 7), (7, 5), (7, 9), (9, 7)):
+        rect(lec_top, x, y, x + 2, y + 2, (200, 60, 50))
+    rect(lec_top, 11, 6, 12, 10, (60, 200, 220))
+    save("lectern_controller_top", lec_top)
+    lec_bottom = new(OAK)
+    frame(lec_bottom, (100, 76, 44), OAK[1], 1)
+    save("lectern_controller_bottom", lec_bottom)
     spout_side = copper()
     rect(spout_side, 4, 10, 12, 16, COPPER[2])
     rect(spout_side, 6, 12, 10, 16, (60, 40, 30))
