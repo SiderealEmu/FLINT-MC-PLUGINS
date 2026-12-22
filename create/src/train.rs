@@ -30,6 +30,8 @@ pub const TRACK: &str = "create:track";
 pub const STATION: &str = "create:track_station";
 pub const BOGEY: &str = "create:small_bogey";
 pub const CONTROLS: &str = "create:controls";
+pub const SIGNAL: &str = "create:track_signal";
+pub const OBSERVER: &str = "create:track_observer";
 /// `trainTopSpeed`, `trainTurningTopSpeed`, `trainAcceleration`, in blocks and ticks.
 const TOP: f64 = 28.0 / 20.0;
 const TURNING: f64 = 14.0 / 20.0;
@@ -64,6 +66,8 @@ pub struct Train {
     pub heading: f64,
     /// The way picked for the next junction: -1 left, 1 right, 0 straight.
     pub pick: i8,
+    /// Where along the path a red signal holds it (checked every few ticks).
+    pub held: Option<f64>,
 }
 
 fn is_track(s: &str) -> bool {
@@ -273,6 +277,22 @@ pub fn load_station(c: &mut Create, k: Key, data: &str) {
 pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     let k = state::key(&pos);
     let (o, n) = (world::id(old), world::id(new));
+    if o == OBSERVER && n != OBSERVER {
+        c.track_observers.remove(&k);
+        delete_thing(&k);
+    }
+    if n == OBSERVER && !c.track_observers.contains(&k) {
+        c.track_observers.insert(k);
+        save_thing(&k, "track_observer", String::new());
+    }
+    if o == SIGNAL && n != SIGNAL {
+        c.signals.remove(&k);
+        delete_thing(&k);
+    }
+    if n == SIGNAL && !c.signals.contains(&k) {
+        c.signals.insert(k);
+        save_thing(&k, "signal", String::new());
+    }
     if o == STATION && n != STATION {
         c.stations.remove(&k);
         delete_thing(&k);
@@ -281,6 +301,129 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
         let name = format!("Station {}", c.stations.len() + 1);
         c.stations.insert(k, Station { name });
         save_station(c, &k);
+    }
+}
+
+pub fn load_signal(c: &mut Create, k: Key) {
+    c.signals.insert(k);
+}
+
+pub fn load_observer(c: &mut Create, k: Key) {
+    c.track_observers.insert(k);
+}
+
+/// Track observers (`TrackObserverBlockEntity`) give a signal while a train is over their
+/// piece of track.
+fn watch(c: &Create) {
+    let dims: HashSet<u8> = c.track_observers.iter().map(|k| k.0).collect();
+    for dim in dims {
+        let occ = occupied(c, dim);
+        for k in c.track_observers.iter().filter(|k| k.0 == dim) {
+            if !world::loaded(k) {
+                continue;
+            }
+            let on = station_track(k).is_some_and(|p| occ.contains_key(&p));
+            let _ = server::set_redstone_output(state::block_pos(k), if on { 15 } else { 0 });
+        }
+    }
+}
+
+/// The track pieces signals stand beside, with the signal.
+fn signal_pieces(c: &Create, dim: u8) -> HashMap<Pos, Key> {
+    c.signals.iter().filter(|k| k.0 == dim).filter_map(|k| Some((station_track(k)?, *k))).collect()
+}
+
+/// The pieces each train stands on.
+fn occupied(c: &Create, dim: u8) -> HashMap<Pos, i32> {
+    let mut out = HashMap::new();
+    for (id, t) in c.trains.iter().filter(|(_, t)| t.dim == dim) {
+        let lo = t.a.min(t.b.unwrap_or(t.a)).floor().max(0.0) as usize;
+        let hi = (t.a.max(t.b.unwrap_or(t.a)).ceil() as usize).min(t.pts.len().saturating_sub(1));
+        for p in &t.pts[lo..=hi.max(lo)] {
+            out.insert(*p, *id);
+        }
+    }
+    out
+}
+
+/// The section of track a piece is in (`SignalEdgeGroup`): the pieces reached without
+/// passing a signal's piece.
+fn section(dim: u8, start: Pos, signals: &HashMap<Pos, Key>) -> HashSet<Pos> {
+    let mut seen = HashSet::from([start]);
+    let mut todo = vec![start];
+    while let Some(p) = todo.pop() {
+        if seen.len() > 2048 {
+            break;
+        }
+        if signals.contains_key(&p) && p != start {
+            continue;
+        }
+        for n in links(dim, p) {
+            if seen.insert(n) {
+                todo.push(n);
+            }
+        }
+    }
+    seen
+}
+
+/// Whether a signal shows red for a train coming over its piece from `from`: the section
+/// beyond holds another train, or the signal has a redstone signal.
+fn red(dim: u8, piece: Pos, beyond: Pos, sig: &Key, signals: &HashMap<Pos, Key>, occ: &HashMap<Pos, i32>, me: i32) -> bool {
+    if server::redstone_power(state::block_pos(sig)) > 0 {
+        return true;
+    }
+    let _ = piece;
+    section(dim, beyond, signals).iter().any(|p| occ.get(p).is_some_and(|id| *id != me))
+}
+
+/// The place before the first signal ahead of the train (forwards or back) that shows
+/// it red, if any (`TrainNavigation`).
+fn signal_hold(c: &Create, t: &Train, id: i32, fwd: bool) -> Option<f64> {
+    let sigs = signal_pieces(c, t.dim);
+    if sigs.is_empty() {
+        return None;
+    }
+    let occ = occupied(c, t.dim);
+    let (lo, hi) = (t.a.min(t.b.unwrap_or(t.a)), t.a.max(t.b.unwrap_or(t.a)));
+    let reach = (t.speed * t.speed / (2.0 * ACCEL * 0.8) + 8.0).ceil() as i64;
+    let start = if fwd { hi.ceil() as i64 } else { lo.floor() as i64 };
+    let step = if fwd { 1 } else { -1 };
+    for n in 0..=reach {
+        let i = start + n * step;
+        if i < 0 {
+            break;
+        }
+        let (Some(p), Some(nx)) = (t.pts.get(i as usize).copied(), t.pts.get((i + step).max(0) as usize).copied()) else { break };
+        if let Some(sig) = sigs.get(&p) {
+            if red(t.dim, p, nx, sig, &sigs, &occ, id) {
+                return Some(i as f64 - step as f64 * 0.5);
+            }
+            return None;
+        }
+    }
+    None
+}
+
+/// Shows each signal's state (`SignalBlockEntity`): red while a section beside it holds a
+/// train or it has a redstone signal.
+fn show_signals(c: &Create) {
+    let dims: HashSet<u8> = c.signals.iter().map(|k| k.0).collect();
+    for dim in dims {
+        let sigs = signal_pieces(c, dim);
+        let occ = occupied(c, dim);
+        for (piece, sig) in &sigs {
+            if !world::loaded(sig) {
+                continue;
+            }
+            let busy = server::redstone_power(state::block_pos(sig)) > 0
+                || links(dim, *piece).into_iter().any(|n| section(dim, n, &sigs).iter().any(|p| occ.contains_key(p) && !(occ.contains_key(piece) && occ.get(p) == occ.get(piece))));
+            let want = if busy { "red" } else { "green" };
+            let pos = state::block_pos(sig);
+            if world::prop(&server::get_block(pos), "state") != Some(want) {
+                let _ = server::set_block_property(pos, "state", want);
+            }
+        }
     }
 }
 
@@ -369,6 +512,7 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
         until: 0,
         heading: 0.0,
         pick: 0,
+        held: None,
     };
     let (_, _) = t.pose();
     t.yaw0 = t.heading;
@@ -543,6 +687,12 @@ fn plan(t: &mut Train, to: Pos) -> bool {
 }
 
 pub fn tick(c: &mut Create) {
+    if c.tick % 10 == 0 && !c.signals.is_empty() {
+        show_signals(c);
+    }
+    if c.tick % 4 == 0 && !c.track_observers.is_empty() {
+        watch(c);
+    }
     let ids: Vec<i32> = c.trains.keys().copied().collect();
     let now = c.tick;
     for id in ids {
@@ -580,9 +730,24 @@ pub fn tick(c: &mut Create) {
                     // towards it: a small overshoot backs up to the same bogey).
                     let mid = (t.a + t.b.unwrap_or(t.a)) / 2.0;
                     let front = if at >= mid { t.a.max(t.b.unwrap_or(t.a)) } else { t.a.min(t.b.unwrap_or(t.a)) };
-                    let left = at - front;
+                    let mut left = at - front;
+                    if (now + id as u64) % 5 == 0 {
+                        t.held = signal_hold(c, &t, id, left >= 0.0);
+                    }
+                    if let Some(h) = t.held {
+                        let to_signal = h - front;
+                        if to_signal.signum() == left.signum() && to_signal.abs() < left.abs() {
+                            left = to_signal;
+                        } else if to_signal.abs() < 1.0 {
+                            // Ran a little past the place to stop: stop here.
+                            left = 0.0;
+                        }
+                    }
                     let brake = t.speed * t.speed / (2.0 * ACCEL * 0.8) + t.speed.abs();
-                    if left.abs() < 0.05 && t.speed.abs() < ACCEL * 2.0 {
+                    if left.abs() < 0.05 && t.speed.abs() < ACCEL * 2.0 && t.held.is_some() && (at - front).abs() >= 0.05 {
+                        // Waiting at a red signal.
+                        t.speed = 0.0;
+                    } else if left.abs() < 0.05 && t.speed.abs() < ACCEL * 2.0 {
                         t.speed = 0.0;
                         t.stop += 1;
                         t.until = now + t.wait as u64 * 20;
@@ -654,6 +819,14 @@ pub fn command(c: &mut Create, player: &Player, k: Key, args: &[String]) -> Stri
 }
 
 pub fn describe(c: &Create, k: &Key) -> Option<String> {
+    if c.track_observers.contains(k) {
+        let on = station_track(k).is_some_and(|p| occupied(c, k.0).contains_key(&p));
+        return Some(format!("§6Track Observer§7: {}", if on { "§aa train is over it" } else { "§fno train" }));
+    }
+    if c.signals.contains(k) {
+        let st = world::prop(&server::get_block(state::block_pos(k)), "state").unwrap_or("green").to_string();
+        return Some(format!("§6Train Signal§7: §f{st}"));
+    }
     let s = c.stations.get(k)?;
     let here = station_track(k).and_then(|p| train_at(c, p)).and_then(|id| c.trains.get(&id));
     let t = match here {

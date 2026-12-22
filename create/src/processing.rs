@@ -298,6 +298,8 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("display_link") => crate::display::load_link(c, k, data),
             Some("board") => crate::display::load_board(c, k, data),
             Some("station") => crate::train::load_station(c, k, data),
+            Some("signal") => crate::train::load_signal(c, k),
+            Some("track_observer") => crate::train::load_observer(c, k),
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
                 c.burners.insert(k, Burner { fuel: f.parse().unwrap_or(0), burn: b.parse().unwrap_or(0) });
