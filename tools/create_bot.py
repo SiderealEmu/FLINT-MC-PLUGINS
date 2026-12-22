@@ -2774,6 +2774,48 @@ def main():
     expect(obs, f"water poured from a pipe onto lava makes obsidian ({info(op, 200, fy, zo)})")
     op.run(f"fill 198 {fy - 1} {zo - 1} 207 {fy + 2} {zo + 1} air", 0.3)
 
+    # 113. A display link on a station writes its timetable on a display board: a train
+    # due there, then the train standing there.
+    zt = 1290
+    near(230, fy, zt - 4)
+    op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 3} air")
+    op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zt} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zt} create:small_bogey[facing=east]", 0.5)
+    near(225, fy, zt - 2)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.run(f"create station 222 {fy} {zt + 1} name Phi", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} name Chi", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6)
+    op.run(f"fill 236 {fy} {zt + 3} 237 {fy + 1} {zt + 3} create:display_board[facing=south]", 0.4)
+    near(237, fy, zt - 1)
+    give_held("create:display_link")
+    op.use_on(236, fy + 1, zt + 3, 3)
+    op.pump(0.6)
+    op.use_on(238, fy, zt + 1, 1)
+    op.pump(0.8)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} schedule 3 Chi", 0.3)
+    due = now = ""
+    for _ in range(20):
+        op.pump(1.0)
+        t = info(op, 236, fy + 1, zt + 3)
+        if "Train 1 in" in t:
+            due = t
+        if "Train 1 Now" in t:
+            now = t
+            break
+    expect(bool(due) and bool(now), f"a station's timetable on a display board shows the train due, then there ({due} / {now} / {info(op, 238, fy + 1, zt + 1)})")
+    op.run(f"create station 238 {fy} {zt + 1} apart", 0.6)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

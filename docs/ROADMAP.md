@@ -229,9 +229,10 @@ hand in ticks, seconds then minutes, or `/create delay`), the powered latch (set
 back, reset from a side) and the powered toggle latch; rose quartz lamps light at a new
 signal and put out the lamps joined to them, and a lit one gives off 15. Nixie tubes show the signal or a name tag's text along a row
 (text displays on their fronts, dyed by row). Display links read a source (speed, stress,
-fill level, item list, time on a clockwork bearing, nixie text, a depot's item, custom text)
+fill level, item list, time on a clockwork bearing, nixie text, a depot's item, a train
+station's timetable (each train calling there and when it is due), custom text)
 and write it to display boards (joined boards, a line per row), nixie rows or signs. Still to
-do here: more display sources (train stations, boilers, scoreboards).
+do here: more display sources (boilers, scoreboards).
 
 The steam whistle blows on a heated boiler while powered (half-block pipe extensions lower
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own
@@ -307,7 +308,7 @@ signal. A machine gives it to the players within 16 blocks (Create gives it to w
 placed it). Picked-up carts, long trains, train crashes (also backing into one), road kill, a
 field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
 small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals,
-whistles on trains, self-laying carts, timetables on display boards) and a few others
+whistles on trains, self-laying carts) and a few others
 (colliding potato cannon shots, cardboard trims).
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in

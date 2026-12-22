@@ -1500,3 +1500,36 @@ pub fn lay_track(c: &mut Create, player: &Player, clicked: BlockPos, face: Optio
     say(&format!("laid {need} pieces"));
     true
 }
+
+/// `StationSummaryDisplaySource` / `TrainTimetable`: for a station, each train whose
+/// schedule calls there, with when it is due: `Now` for one standing there, else the time
+/// at full speed over the straight distance (`in 12s`, `in 3min`).
+pub fn timetable(c: &Create, k: &Key) -> Option<Vec<String>> {
+    let s = c.stations.get(k)?;
+    let track = station_track(k)?;
+    let here = train_at(c, track);
+    let mut rows: Vec<(f64, String)> = Vec::new();
+    let mut ids: Vec<&i32> = c.trains.keys().collect();
+    ids.sort();
+    for (n, id) in ids.into_iter().enumerate() {
+        let t = &c.trains[id];
+        if t.dim != k.0 {
+            continue;
+        }
+        let calls = t.schedule.iter().any(|e| Stop::parse(e).station.eq_ignore_ascii_case(&s.name));
+        if Some(*id) == here && (calls || t.schedule.is_empty()) {
+            rows.push((0.0, format!("Train {} Now", n + 1)));
+            continue;
+        }
+        if !calls {
+            continue;
+        }
+        let (x, _, z) = t.point(t.a);
+        let d = ((x - track.x as f64).powi(2) + (z - track.z as f64).powi(2)).sqrt();
+        let secs = d / TOP / 20.0 + (t.until.saturating_sub(c.tick) as f64) / 20.0;
+        let when = if secs < 60.0 { format!("in {}s", secs.ceil() as i64) } else { format!("in {}min", (secs / 60.0).ceil() as i64) };
+        rows.push((secs, format!("Train {} {when}", n + 1)));
+    }
+    rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    Some(rows.into_iter().map(|r| r.1).collect())
+}
