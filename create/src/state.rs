@@ -56,6 +56,10 @@ pub struct State {
     pub flow: i32,
     /// Clutch and gearshift: redstone power.
     pub powered: bool,
+    /// Adjustable chain gearshift: the redstone signal's strength.
+    pub signal: u8,
+    /// Chain drives: the axis their chain runs along (`CONNECTED_ALONG_FIRST_COORDINATE`).
+    pub chain: Option<crate::kinetics::Axis>,
     // Millstone (`MillstoneBlockEntity`): one input slot, nine output slots, a timer.
     pub input: Option<Stack>,
     pub outputs: Vec<Stack>,
@@ -99,6 +103,9 @@ pub fn encode(st: &State) -> String {
     if st.timer != 0 {
         parts.push(format!("t={}", st.timer));
     }
+    if let Some(a) = st.chain {
+        parts.push(format!("c={}", a.name()));
+    }
     parts.join(";")
 }
 
@@ -111,6 +118,7 @@ pub fn decode(s: &str) -> State {
             "i" => st.input = parse_stack(v),
             "o" => st.outputs = v.split(',').filter_map(parse_stack).collect(),
             "t" => st.timer = v.parse().unwrap_or(0),
+            "c" => st.chain = crate::kinetics::Axis::ALL.into_iter().find(|a| a.name() == v),
             _ => {}
         }
     }

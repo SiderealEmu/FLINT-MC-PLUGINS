@@ -198,6 +198,19 @@ pub enum Kind {
     BeltPulley,
     /// The mechanical arm: a small cog on its base (`ArmBlock implements ICogWheel`).
     Arm,
+    /// A shaft in brass casing: the same as one in andesite casing.
+    BrassEncasedShaft,
+    /// Cogwheels in casing (`EncasedCogwheelBlock`): they mesh like bare ones, with a shaft
+    /// out of each end.
+    AndesiteEncasedCogwheel,
+    BrassEncasedCogwheel,
+    AndesiteEncasedLargeCogwheel,
+    BrassEncasedLargeCogwheel,
+    /// The encased chain drive (`ChainDriveBlock`): a line of them turns together.
+    ChainDrive,
+    /// The adjustable chain gearshift (`ChainGearshiftBlockEntity`): a chain drive whose
+    /// redstone signal changes how fast the chain turns it.
+    ChainGearshift,
 }
 
 /// How a part sits in the world.
@@ -259,11 +272,15 @@ impl Part {
     /// `ICogWheel.isSmallCog`. The millstone and the mixer are small cogs too: cogwheels
     /// beside them drive them (`MillstoneBlock`, `MechanicalMixerBlock implements ICogWheel`).
     pub fn is_small_cog(&self) -> bool {
-        matches!(self.kind, Kind::Cogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm)
+        matches!(self.kind, Kind::Cogwheel | Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm)
     }
     /// `ICogWheel.isLargeCog`.
     pub fn is_large_cog(&self) -> bool {
-        self.kind == Kind::LargeCogwheel
+        matches!(self.kind, Kind::LargeCogwheel | Kind::AndesiteEncasedLargeCogwheel | Kind::BrassEncasedLargeCogwheel)
+    }
+
+    pub fn is_chain(&self) -> bool {
+        matches!(self.kind, Kind::ChainDrive | Kind::ChainGearshift)
     }
     fn is_cog(&self) -> bool {
         self.is_small_cog() || self.is_large_cog()
@@ -312,6 +329,31 @@ pub struct Node {
     pub powered: bool,
     /// For a belt segment, where its belt starts: segments of one belt turn together.
     pub belt: Option<Pos>,
+    /// An adjustable chain gearshift's redstone signal (0 to 15).
+    pub signal: u8,
+    /// For a chain drive, the axis its chain runs along (`getConnectionAxis`), if it is
+    /// joined to another.
+    pub chain: Option<Axis>,
+}
+
+/// `ChainDriveBlock.updateShape` as a chain drive is placed: its chain runs toward the first
+/// chain drive beside it (in `Iterate.directions` order) that does not turn about that
+/// side's axis and is not already on a chain running another way. `at` says what part is
+/// where, with its chain's axis.
+pub fn chain_axis(pos: Pos, part: Part, at: impl Fn(Pos) -> Option<(Part, Option<Axis>)>) -> Option<Axis> {
+    let axis = part.rotation_axis();
+    Dir::ALL.into_iter().filter(|d| d.axis() != axis).find_map(|d| {
+        let (n, chain) = at(pos.offset(d))?;
+        (n.is_chain() && n.rotation_axis() != d.axis() && chain.is_none_or(|c| c == d.axis())).then_some(d.axis())
+    })
+}
+
+/// `ChainGearshiftBlockEntity.getModifierForSignal`.
+fn chain_modifier(node: &Node) -> f32 {
+    if node.part.kind != Kind::ChainGearshift || node.signal == 0 {
+        return 1.0;
+    }
+    1.0 + (node.signal as f32 + 1.0) / 16.0
 }
 
 /// The parts around the change being worked out.
@@ -418,6 +460,12 @@ pub fn speed_modifier(from: Pos, f: &Node, to: Pos, t: &Node, from_source: Optio
     // `BeltBlockEntity.propagateRotationTo`: the segments of one belt all turn alike.
     if f.part.is_belt() && t.part.is_belt() {
         return if f.belt.is_some() && f.belt == t.belt { 1.0 } else { 0.0 };
+    }
+
+    // `ChainDriveBlock.areBlocksConnected`: chain drives side by side on one chain.
+    if f.part.is_chain() && t.part.is_chain() {
+        let joined = adjacent && f.chain == Some(dir_axis) && t.chain == Some(dir_axis);
+        return if joined { chain_modifier(f) / chain_modifier(t) } else { 0.0 };
     }
 
     // Large gear <-> large gear, at right angles across an edge.
@@ -637,10 +685,10 @@ mod tests {
     use super::*;
 
     fn axis(kind: Kind, a: Axis) -> Node {
-        Node { part: Part::new(kind, Orient::Axis(a)), generated: 0.0, powered: false, belt: None }
+        Node { part: Part::new(kind, Orient::Axis(a)), generated: 0.0, powered: false, belt: None, signal: 0, chain: None }
     }
     fn facing(kind: Kind, d: Dir, generated: f32) -> Node {
-        Node { part: Part::new(kind, Orient::Facing(d)), generated, powered: false, belt: None }
+        Node { part: Part::new(kind, Orient::Facing(d)), generated, powered: false, belt: None, signal: 0, chain: None }
     }
     fn motor(d: Dir, rpm: f32) -> Node {
         facing(Kind::CreativeMotor, d, convert_to_direction(rpm, d))
@@ -752,7 +800,7 @@ mod tests {
         // A millstone on top of that is too much.
         w.insert(Pos::new(0, 0, -1), axis(Kind::Shaft, Axis::Z));
         w.insert(Pos::new(0, 0, -2), axis(Kind::Gearbox, Axis::X));
-        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None });
+        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None });
         let s = solve(&w, Pos::new(0, 0, 0));
         assert!(s.network(Pos::new(0, 0, 0)).unwrap().overstressed());
         assert_eq!(s.speed(Pos::new(0, 0, 1)), 0.0);
@@ -830,5 +878,37 @@ mod tests {
         w.insert(Pos::new(1, 0, 1), axis(Kind::Cogwheel, Axis::Y));
         let s = solve(&w, Pos::new(0, 0, 0));
         assert!(s.destroy.is_some());
+    }
+
+    #[test]
+    fn chains_and_encased_cogs() {
+        let mut w = HashMap::new();
+        // A motor under a chain drive; two more drives beside it along x carry the turn,
+        // the last an adjustable gearshift at full signal (Create's 1 + 16/16: half speed).
+        w.insert(Pos::new(0, -1, 0), motor(Dir::Up, 32.0));
+        for x in 0..3 {
+            let kind = if x == 2 { Kind::ChainGearshift } else { Kind::ChainDrive };
+            w.insert(Pos::new(x, 0, 0), axis(kind, Axis::Y));
+        }
+        for x in 0..3 {
+            let p = Pos::new(x, 0, 0);
+            let c = chain_axis(p, w[&p].part, |q| w.get(&q).map(|n: &Node| (n.part, n.chain)));
+            assert_eq!(c, Some(Axis::X));
+            w.get_mut(&p).unwrap().chain = c;
+        }
+        // A drive put on top of the chain does not join it: the chain already runs along x.
+        let top = Pos::new(1, 1, 0);
+        assert_eq!(chain_axis(top, Part::new(Kind::ChainDrive, Orient::Axis(Axis::Y)), |q| w.get(&q).map(|n: &Node| (n.part, n.chain))), None);
+        w.get_mut(&Pos::new(2, 0, 0)).unwrap().signal = 15;
+        // An encased cogwheel meshes with a bare one.
+        w.insert(Pos::new(0, 1, 0), axis(Kind::Shaft, Axis::Y));
+        let s = solve(&w, Pos::new(0, 0, 0));
+        assert_eq!(s.theoretical[&Pos::new(1, 0, 0)], s.theoretical[&Pos::new(0, 0, 0)]);
+        assert_eq!(s.theoretical[&Pos::new(2, 0, 0)], s.theoretical[&Pos::new(0, 0, 0)] / 2.0);
+        w.insert(Pos::new(5, 0, 0), axis(Kind::BrassEncasedCogwheel, Axis::Y));
+        w.insert(Pos::new(5, -1, 0), motor(Dir::Up, 16.0));
+        w.insert(Pos::new(6, 0, 0), axis(Kind::Cogwheel, Axis::Y));
+        let s = solve(&w, Pos::new(5, 0, 0));
+        assert_eq!(s.theoretical[&Pos::new(6, 0, 0)], -s.theoretical[&Pos::new(5, 0, 0)]);
     }
 }

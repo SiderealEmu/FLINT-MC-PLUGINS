@@ -101,9 +101,13 @@ impl Create {
     }
 
     pub fn add_part(&mut self, k: Key, part: Part, mut st: State) {
-        if matches!(part.kind, Kind::Clutch | Kind::Gearshift) {
+        if matches!(part.kind, Kind::Clutch | Kind::Gearshift | Kind::ChainGearshift) {
             // Later changes come as `on_redstone`.
             st.powered = world::powered(&k);
+            st.signal = server::redstone_power(state::block_pos(&k));
+        }
+        if part.is_chain() && st.chain.is_none() {
+            self.join_chain(k, part, &mut st);
         }
         state::save(&k, part, &st);
         self.parts.insert(k, Entry { part, st });
@@ -117,9 +121,49 @@ impl Create {
     }
 
     /// Forgets a part that is gone from the world; its machine's items drop.
+    /// `ChainDriveBlock.updateShape`: a chain drive put down joins the chain beside it, and
+    /// lone drives beside it join its chain.
+    fn join_chain(&mut self, k: Key, part: Part, st: &mut State) {
+        let at = |p: Pos| self.parts.get(&(k.0, p)).map(|n| (n.part, n.st.chain));
+        st.chain = crate::kinetics::chain_axis(k.1, part, at);
+        let Some(axis) = st.chain else { return };
+        for d in Dir::ALL.into_iter().filter(|d| d.axis() == axis) {
+            let q = (k.0, k.1.offset(d));
+            if let Some(n) = self.parts.get_mut(&q) {
+                if n.part.is_chain() && n.st.chain.is_none() && n.part.rotation_axis() != axis {
+                    n.st.chain = Some(axis);
+                    state::save(&q, n.part, &n.st);
+                    self.dirty.insert(q);
+                }
+            }
+        }
+    }
+
+    /// A chain drive taken away: drives left with no chain neighbour fall off the chain.
+    fn leave_chain(&mut self, k: Key, axis: Axis) {
+        for d in Dir::ALL.into_iter().filter(|d| d.axis() == axis) {
+            let q = (k.0, k.1.offset(d));
+            let Some(n) = self.parts.get(&q) else { continue };
+            if !n.part.is_chain() || n.st.chain != Some(axis) {
+                continue;
+            }
+            let other = (q.0, q.1.offset(d));
+            if self.parts.get(&other).is_some_and(|o| o.part.is_chain() && o.st.chain == Some(axis)) {
+                continue;
+            }
+            let n = self.parts.get_mut(&q).unwrap();
+            n.st.chain = None;
+            state::save(&q, n.part, &n.st);
+            self.dirty.insert(q);
+        }
+    }
+
     pub fn remove_part(&mut self, k: Key) {
         let Some(e) = self.parts.remove(&k) else { return };
         state::delete(&k);
+        if let Some(axis) = e.st.chain {
+            self.leave_chain(k, axis);
+        }
         if e.part.kind == Kind::Deployer {
             crate::deployer::removed(self, &k);
         }
@@ -443,6 +487,18 @@ impl Create {
         let part = e.part;
         let pos = state::block_pos(&k);
         if player.sneaking {
+            // Sneak-wrench takes the casing off an encased part (`onSneakWrenched`).
+            if let Some(inner) = blocks::encased_inner(part.kind) {
+                let bare = Part::new(inner, part.orient);
+                if server::set_block(pos, &blocks::block_id(bare)).is_ok() {
+                    let st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+                    self.speed.remove(&k);
+                    self.forget(k);
+                    self.add_part(k, bare, st);
+                    server::play_sound("minecraft:block.wood.break", pos.center(), 0.7, 1.0, None);
+                }
+                return Outcome::Cancel;
+            }
             // Sneak-wrench picks a part up.
             server::break_block(pos, false);
             self.remove_part(k);
@@ -458,7 +514,12 @@ impl Create {
             return Outcome::Cancel;
         }
         if server::set_block(pos, &blocks::block_id(next)).is_ok() {
-            let st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+            let mut st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+            // A chain drive turned leaves its chain and looks for one again
+            // (`updateAfterWrenched`).
+            if let Some(axis) = st.chain.take() {
+                self.leave_chain(k, axis);
+            }
             self.speed.remove(&k);
             self.forget(k);
             self.add_part(k, next, st);
@@ -508,6 +569,8 @@ impl kinetics::World for View<'_> {
             generated: Create::generated(e),
             powered: e.st.powered,
             belt: self.belt_of.get(&(self.dim, pos)).map(|k| k.1),
+            signal: e.st.signal,
+            chain: e.st.chain,
         })
     }
 }
@@ -667,6 +730,11 @@ impl Plugin for Create {
         let k = state::key(&pos);
         if let Some(e) = self.parts.get_mut(&k) {
             let powered = power > 0;
+            if e.part.kind == Kind::ChainGearshift && e.st.signal != power {
+                e.st.signal = power;
+                e.st.powered = powered;
+                self.dirty.insert(k);
+            }
             if matches!(e.part.kind, Kind::Clutch | Kind::Gearshift) && e.st.powered != powered {
                 e.st.powered = powered;
                 state::save(&k, e.part, &e.st);
@@ -775,13 +843,13 @@ impl Plugin for Create {
                     machines::millstone_take(self, &player, k);
                     return Outcome::Cancel;
                 }
-                // Casing on a bare shaft encases it (Create's `EncasingHandler`).
-                Kind::Shaft if held == "create:andesite_casing" => {
+                // Casing on a bare shaft or cogwheel encases it (Create's `EncasingHandler`).
+                k2 if blocks::encase(k2, held).is_some() => {
                     let part = self.parts[&k].part;
-                    let encased = Part::new(Kind::EncasedShaft, part.orient);
+                    let encased = Part::new(blocks::encase(k2, held).unwrap(), part.orient);
                     if server::set_block(pos, &blocks::block_id(encased)).is_ok() {
                         if player.game_mode != GameMode::Creative {
-                            server::take_item(player.id, "create:andesite_casing", 1);
+                            server::take_item(player.id, held, 1);
                         }
                         self.parts.get_mut(&k).unwrap().part = encased;
                         state::save(&k, encased, &self.parts[&k].st);
@@ -809,6 +877,14 @@ impl Plugin for Create {
                 }
             }
             return Outcome::Cancel;
+        }
+        if here_id == crate::chute::SMART_CHUTE {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::chute::set_filter(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                return Outcome::Cancel;
+            }
         }
         if crate::funnel::is_funnel(here_id) {
             if !self.first_use(player.id) {
@@ -946,6 +1022,10 @@ impl Plugin for Create {
                     ("create:depot", 2),
                     ("create:sand_paper", 1),
                     ("create:chute", 8),
+                    ("create:smart_chute", 2),
+                    ("create:encased_chain_drive", 4),
+                    ("create:adjustable_chain_gearshift", 1),
+                    ("create:brass_casing", 4),
                     ("create:andesite_funnel", 4),
                     ("create:weighted_ejector", 2),
                     ("create:belt_connector", 8),

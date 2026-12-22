@@ -45,6 +45,15 @@ fn axis_tex(kind: Kind) -> AxisTex {
         }
         Kind::EncasedShaft => AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("encased_shaft_side"), side_v: tex!("encased_shaft_side") },
         Kind::Gearbox => AxisTex { end: tex!("gearbox_top"), side_h: tex!("gearbox_side"), side_v: tex!("gearbox_side") },
+        Kind::BrassEncasedShaft => AxisTex { end: tex!("brass_encased_shaft_end"), side_h: tex!("brass_casing"), side_v: tex!("brass_casing") },
+        Kind::AndesiteEncasedCogwheel | Kind::AndesiteEncasedLargeCogwheel => {
+            AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("andesite_encased_cog_side"), side_v: tex!("andesite_encased_cog_side") }
+        }
+        Kind::BrassEncasedCogwheel | Kind::BrassEncasedLargeCogwheel => {
+            AxisTex { end: tex!("brass_encased_shaft_end"), side_h: tex!("brass_encased_cog_side"), side_v: tex!("brass_encased_cog_side") }
+        }
+        Kind::ChainDrive => AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("chain_drive_side"), side_v: tex!("chain_drive_side") },
+        Kind::ChainGearshift => AxisTex { end: tex!("encased_shaft_end"), side_h: tex!("chain_gearshift_side"), side_v: tex!("chain_gearshift_side") },
         Kind::Clutch => AxisTex { end: tex!("clutch_end"), side_h: tex!("clutch_side"), side_v: tex!("clutch_side") },
         Kind::Gearshift => AxisTex { end: tex!("gearshift_end"), side_h: tex!("gearshift_side"), side_v: tex!("gearshift_side") },
         Kind::WaterWheel => AxisTex { end: tex!("water_wheel_face"), side_h: tex!("water_wheel_side"), side_v: tex!("water_wheel_side") },
@@ -112,6 +121,13 @@ fn material(kind: Kind) -> BlockMaterial {
         Kind::Mixer | Kind::Deployer | Kind::Ejector => WOODEN,
         Kind::Belt | Kind::BeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
+        Kind::BrassEncasedShaft
+        | Kind::AndesiteEncasedCogwheel
+        | Kind::BrassEncasedCogwheel
+        | Kind::AndesiteEncasedLargeCogwheel
+        | Kind::BrassEncasedLargeCogwheel
+        | Kind::ChainDrive
+        | Kind::ChainGearshift => WOODEN,
     }
 }
 
@@ -259,6 +275,7 @@ pub fn content() -> Content {
         .block(CustomBlock::new("andesite_tunnel", "Andesite Tunnel", tex!("andesite_tunnel_side")).top(tex!("andesite_tunnel_top")).bottom(tex!("andesite_tunnel_top")).material(WOODEN).hardness(1.0))
         .block(CustomBlock::new("brass_tunnel", "Brass Tunnel", tex!("brass_tunnel_side")).top(tex!("brass_tunnel_top")).bottom(tex!("brass_tunnel_top")).material(BlockMaterial::Metal).hardness(1.0))
         .block(CustomBlock::new("chute", "Chute", tex!("chute_side")).top(tex!("chute_top")).bottom(tex!("chute_top")).material(BlockMaterial::Metal).hardness(2.5))
+        .block(CustomBlock::new("smart_chute", "Smart Chute", tex!("smart_chute_side")).top(tex!("chute_top")).bottom(tex!("chute_top")).material(BlockMaterial::Metal).hardness(2.5))
         .block(CustomBlock::new("depot", "Depot", tex!("depot_side")).top(tex!("depot_top")).bottom(tex!("andesite_casing")).material(BlockMaterial::Stone).hardness(1.5))
         .block(CustomBlock::new("basin", "Basin", tex!("basin_side")).top(tex!("basin_top")).bottom(tex!("basin_side")).material(BlockMaterial::Stone).hardness(1.5))
         .block(
@@ -290,6 +307,10 @@ pub fn content() -> Content {
         if matches!(d.kind, Kind::Belt | Kind::BeltPulley) {
             // A belt comes from (and gives back) the belt item, laid between two shafts.
             b = b.hardness(0.8).drops(crate::belt::CONNECTOR, 1, 1);
+        }
+        // Encased shafts and cogwheels give back what was encased (`encasedBase`'s loot).
+        if let Some(inner) = blocks::encased_inner(d.kind) {
+            b = b.drops(&blocks::item_id(inner), 1, 1);
         }
         c = c.block(b);
     }

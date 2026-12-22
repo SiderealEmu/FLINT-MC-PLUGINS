@@ -1230,6 +1230,7 @@ pub static STONECUTTING: &[(&str, &str, u8)] = &[
 /// Create's crafting-table recipes for the items this port has.
 pub static CRAFTING: &[Craft] = &[
     Craft::Shapeless { name: "appliances_dough", ingredients: &["create:wheat_flour", "minecraft:water_bucket"], result: "create:dough", count: 1 },
+    Craft::Shapeless { name: "kinetics_adjustable_chain_gearshift", ingredients: &["create:encased_chain_drive", "create:electron_tube"], result: "create:adjustable_chain_gearshift", count: 1 },
     Craft::Shaped { name: "kinetics_basin", pattern: &["A A", "AAA"], keys: &[("A", "create:andesite_alloy")], result: "create:basin", count: 1 },
     Craft::Shaped { name: "kinetics_belt_connector", pattern: &["DDD", "DDD"], keys: &[("D", "minecraft:dried_kelp")], result: "create:belt_connector", count: 1 },
     Craft::Shaped { name: "kinetics_brass_hand", pattern: &[" A ", "BBB", " B "], keys: &[("A", "create:andesite_alloy"), ("B", "create:brass_sheet")], result: "create:brass_hand", count: 1 },
@@ -1239,6 +1240,8 @@ pub static CRAFTING: &[Craft] = &[
     Craft::Shaped { name: "kinetics_deployer", pattern: &["B", "C", "I"], keys: &[("B", "create:electron_tube"), ("C", "create:andesite_casing"), ("I", "create:brass_hand")], result: "create:deployer", count: 1 },
     Craft::Shapeless { name: "kinetics_depot", ingredients: &["create:andesite_alloy", "create:andesite_casing"], result: "create:depot", count: 1 },
     Craft::Shaped { name: "kinetics_empty_blaze_burner", pattern: &[" I ", "IAI", " I "], keys: &[("A", "minecraft:netherrack"), ("I", "create:iron_sheet")], result: "create:empty_blaze_burner", count: 1 },
+    Craft::Shapeless { name: "kinetics_encased_chain_drive", ingredients: &["create:andesite_casing", "minecraft:iron_nugget", "minecraft:iron_nugget", "minecraft:iron_nugget"], result: "create:encased_chain_drive", count: 1 },
+    Craft::Shapeless { name: "kinetics_encased_chain_drive_from_zinc", ingredients: &["create:andesite_casing", "create:zinc_nugget", "create:zinc_nugget", "create:zinc_nugget"], result: "create:encased_chain_drive", count: 1 },
     Craft::Shaped { name: "kinetics_encased_fan", pattern: &["S", "A", "P"], keys: &[("A", "create:andesite_casing"), ("P", "create:propeller"), ("S", "create:shaft")], result: "create:encased_fan", count: 1 },
     Craft::Shaped { name: "kinetics_gearbox", pattern: &[" C ", "CBC", " C "], keys: &[("B", "create:andesite_casing"), ("C", "create:cogwheel")], result: "create:gearbox", count: 1 },
     Craft::Shapeless { name: "kinetics_gearshift", ingredients: &["create:andesite_casing", "create:cogwheel", "minecraft:redstone"], result: "create:gearshift", count: 1 },
@@ -1255,6 +1258,7 @@ pub static CRAFTING: &[Craft] = &[
     Craft::Shaped { name: "kinetics_millstone", pattern: &["C", "S", "I"], keys: &[("C", "create:cogwheel"), ("I", "minecraft:stone"), ("S", "create:andesite_casing")], result: "create:millstone", count: 1 },
     Craft::Shaped { name: "kinetics_propeller", pattern: &[" S ", "SCS", " S "], keys: &[("C", "create:andesite_alloy"), ("S", "create:iron_sheet")], result: "create:propeller", count: 1 },
     Craft::Shaped { name: "kinetics_shaft", pattern: &["A", "A"], keys: &[("A", "create:andesite_alloy")], result: "create:shaft", count: 8 },
+    Craft::Shaped { name: "kinetics_smart_chute", pattern: &["I", "S", "P"], keys: &[("I", "create:brass_sheet"), ("P", "create:electron_tube"), ("S", "create:chute")], result: "create:smart_chute", count: 1 },
     Craft::Shaped { name: "kinetics_speedometer", pattern: &["C", "A"], keys: &[("A", "create:andesite_casing"), ("C", "minecraft:compass")], result: "create:speedometer", count: 1 },
     Craft::Shapeless { name: "kinetics_speedometer_from_conversion", ingredients: &["create:stressometer"], result: "create:speedometer", count: 1 },
     Craft::Shapeless { name: "kinetics_stressometer_from_conversion", ingredients: &["create:speedometer"], result: "create:stressometer", count: 1 },
