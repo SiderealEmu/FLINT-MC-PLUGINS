@@ -2725,6 +2725,30 @@ def main():
     first = info(op, 209, fy, zd)
     expect(out and "water 1000" in first, f"a bucket crosses a row of drains, emptied on the way, and comes out beyond ({out}, {first}, {info(op, 208, fy, zd)})")
 
+    # 111. Two pumps push water and lava into one line of pipes from either end: where the
+    # flows meet, the pipe breaks and cobblestone is left in its place.
+    zx = 1270
+    near(204, fy, zx - 3)
+    op.run(f"fill 198 {fy - 1} {zx - 1} 210 {fy + 2} {zx + 1} stone")
+    op.run(f"fill 198 {fy + 1} {zx} 210 {fy + 2} {zx} air")
+    op.run(f"setblock 200 {fy} {zx} minecraft:water")
+    op.run(f"setblock 201 {fy} {zx} create:mechanical_pump[facing=east]")
+    op.run(f"fill 202 {fy} {zx} 206 {fy} {zx} create:fluid_pipe")
+    op.run(f"setblock 207 {fy} {zx} create:mechanical_pump[facing=west]")
+    op.run(f"setblock 208 {fy} {zx} minecraft:lava", 0.5)
+    op.run(f"setblock 201 {fy + 1} {zx} create:cogwheel[axis=x]")
+    op.run(f"setblock 207 {fy + 1} {zx} create:cogwheel[axis=x]")
+    op.run(f"setblock 200 {fy + 1} {zx} create:creative_motor[facing=east]")
+    op.run(f"setblock 208 {fy + 1} {zx} create:creative_motor[facing=west]", 0.5)
+    met = []
+    for _ in range(8):
+        op.pump(1.0)
+        met = [x for x in range(202, 207) if passed(op, f"if block {x} {fy} {zx} minecraft:cobblestone", 0.2)]
+        if met:
+            break
+    expect(len(met) == 1, f"water and lava pumped into one pipe meet and leave cobblestone ({met}, {info(op, 201, fy, zx)}, {info(op, 207, fy, zx)})")
+    op.run(f"fill 198 {fy - 1} {zx - 1} 210 {fy + 2} {zx + 1} air", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

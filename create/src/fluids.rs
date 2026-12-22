@@ -804,6 +804,10 @@ fn pump_tick(c: &mut Create, k: Key) {
     let rate = ((speed.abs() / 2.0) as u32).max(1);
     let sources = endpoints(c, &k, front.opposite());
     let targets = endpoints(c, &k, front);
+    // What it pushes meets what other pumps push (`collisions`), even with nowhere to go.
+    if let Some(fluid) = sources.iter().find_map(|(s, sf)| end_drain(c, *s, sf.as_deref(), rate, true).map(|f| f.0)) {
+        PUSHING.with(|x| x.borrow_mut().push((k, front, fluid)));
+    }
     if sources.is_empty() || targets.is_empty() {
         return;
     }
@@ -833,6 +837,78 @@ fn pump_tick(c: &mut Create, k: Key) {
             }
         }
         if moved > 0 {
+            return;
+        }
+    }
+}
+
+thread_local! {
+    /// Pumps pushing this tick: the pump, the side it pushes out of, and the fluid.
+    static PUSHING: std::cell::RefCell<Vec<(Key, Dir, String)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The pipes a pump's side reaches, each with how far it is.
+fn pipes_from(c: &Create, pump: &Key, side: Dir) -> HashMap<Key, usize> {
+    let mut out = HashMap::new();
+    let mut queue: VecDeque<(Key, Vec<Dir>, usize)> = VecDeque::from([(*pump, vec![side], 0usize)]);
+    while let Some((p, sides, dist)) = queue.pop_front() {
+        for d in sides {
+            let n = (p.0, p.1.offset(d));
+            if n == *pump || !is_pipe(c, &n) || dist >= RANGE || out.contains_key(&n) {
+                continue;
+            }
+            let back = pipe_sides(c, &n);
+            if !back.contains(&d.opposite()) {
+                continue;
+            }
+            out.insert(n, dist + 1);
+            queue.push_back((n, back.into_iter().filter(|&x| x != d.opposite()).collect(), dist + 1));
+        }
+    }
+    out
+}
+
+/// What two fluids leave where they meet (`FluidReactions.handlePipeFlowCollision`):
+/// cobblestone for water and lava, Create's lava interactions for honey and chocolate.
+fn meeting(a: &str, b: &str) -> &'static str {
+    let lava = |x: &str| x == "minecraft:lava";
+    let other = if lava(a) { b } else if lava(b) { a } else { return "minecraft:air" };
+    match other {
+        "minecraft:water" => "minecraft:cobblestone",
+        "create:honey" => "create:limestone",
+        "create:chocolate" => "create:scoria",
+        _ => "minecraft:air",
+    }
+}
+
+/// Pumps pushing different fluids into the same pipes: where the two flows meet (the pipe
+/// as far from one pump as from the other), the pipe breaks, and what the fluids make of
+/// each other takes its place; `cross_streams`.
+fn collisions(c: &mut Create) {
+    let pushes = PUSHING.with(|x| std::mem::take(&mut *x.borrow_mut()));
+    if pushes.len() < 2 || pushes.iter().all(|p| p.2 == pushes[0].2) {
+        return;
+    }
+    let reach: Vec<(String, HashMap<Key, usize>)> = pushes.iter().map(|(k, d, f)| (f.clone(), pipes_from(c, k, *d))).collect();
+    for i in 0..reach.len() {
+        for j in i + 1..reach.len() {
+            if reach[i].0 == reach[j].0 {
+                continue;
+            }
+            let meet = reach[i]
+                .1
+                .iter()
+                .filter_map(|(p, di)| reach[j].1.get(p).map(|dj| (*p, (*di as i64 - *dj as i64).abs())))
+                .min_by_key(|(p, gap)| (*gap, p.1.x, p.1.y, p.1.z));
+            let Some((at, _)) = meet else { continue };
+            let pos = state::block_pos(&at);
+            let old = server::get_block(pos);
+            let into = meeting(&reach[i].0, &reach[j].0);
+            let _ = server::break_block(pos, true);
+            let _ = server::set_block(pos, into);
+            c.changed(pos, &old, into);
+            server::play_sound("minecraft:block.fire.extinguish", pos.center(), 0.6, 1.0, None);
+            crate::advancements::note(&at, "cross_streams");
             return;
         }
     }
@@ -1326,6 +1402,7 @@ pub fn tick(c: &mut Create) {
             pump_tick(c, k);
         }
     }
+    collisions(c);
     let spouts: Vec<Key> = c.spouts.keys().copied().collect();
     for k in spouts {
         spout_tick(c, k);

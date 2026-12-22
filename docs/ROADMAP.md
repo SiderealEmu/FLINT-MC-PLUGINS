@@ -94,7 +94,9 @@ Done: fluid pipes (open ends draw and place water and lava source blocks), the m
 pump (Create's range of 16 and its transfer speed), fluid tanks (joined up to 3x3x32),
 spouts filling items on depots and belts, item drains (an item coming in from the side,
 off a belt or another drain, is emptied and goes on out of the far side), copper casing, Create's filling and
-emptying recipes and the foods they make. Fluid arrives through the pipes at once instead
+emptying recipes and the foods they make. Two pumps pushing different fluids into the
+same pipes break the pipe where the flows meet, leaving cobblestone for water and lava
+(limestone for honey, scoria for chocolate). Fluid arrives through the pipes at once instead
 of flowing along them, and the pump does not split its pressure over branches.
 
 Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (faces
@@ -303,9 +305,9 @@ belt funnels reaching for each other, giving a train a schedule and driving it p
 signal. A machine gives it to the players within 16 blocks (Create gives it to whoever
 placed it). Picked-up carts, long trains, train crashes (also backing into one), road kill, a
 field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
-small one, and an item crossing a row of drains are given too. Still to do: the triggers for what is not built yet (portals,
+small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals,
 whistles on trains, self-laying carts, timetables on display boards) and a few others
-(crossing streams, colliding potato cannon shots, cardboard trims).
+(colliding potato cannon shots, cardboard trims).
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
