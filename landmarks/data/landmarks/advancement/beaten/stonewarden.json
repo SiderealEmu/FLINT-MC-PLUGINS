@@ -1,0 +1,1 @@
+{"criteria":{"beaten":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Wake what sleeps in the Sitting Colossus, and win","frame":"challenge","icon":{"id":"minecraft:lodestone"},"show_toast":true,"title":"Heart of Stone"},"parent":"landmarks:found/sitting_colossus"}
