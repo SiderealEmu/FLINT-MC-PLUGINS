@@ -52,7 +52,10 @@ Under ground it shows the cave around them. `/minimap settings` opens a form for
 corner, zoom and what is shown; each player has their own.
 
 On Java the picture hangs on a boss bar, so real boss bars move down by one. Servers that do
-not want this can turn it off for all with `enabled = false` under `[minimap]`.
+not want this can turn it off for all with `enabled = false` under `[minimap]`. In the top
+right corner it moves down while the game shows the icons of potion effects there. A server
+cannot know how wide a player's window is, so in wide windows the minimap stands a little in
+from the side.
 
 ## Commands
 
