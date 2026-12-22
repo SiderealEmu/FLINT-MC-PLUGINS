@@ -43,6 +43,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "emberdeep"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -88,7 +97,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.36.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#782f8afe441ef5eb273e294d86108100b21a3483"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#9f74109b5f68670b934b674372d07d013491bef0"
 dependencies = [
  "wit-bindgen",
 ]

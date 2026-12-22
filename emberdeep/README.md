@@ -108,6 +108,11 @@ players, villagers, golems or animals people keep.
 
 `plugins/emberdeep/config.toml` is written on the first start.
 
+## What it needs
+
+A Flint server that lets plugins bring world files (FLINT-MC pull request 21 and later).
+Land that already exists in a world stays as it is: only new parts of the Nether change.
+
 ## How it is made
 
 `tools/emberdeep/gen.py` writes the world files (`data/`) and the list of them

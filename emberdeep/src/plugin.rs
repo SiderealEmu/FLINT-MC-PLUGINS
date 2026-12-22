@@ -134,7 +134,7 @@ fn footing(l: &Location) -> Option<Location> {
         let feet = l.block().offset(0, dy, 0);
         let below = server::get_block(feet.offset(0, -1, 0));
         let fluid = below.starts_with("minecraft:lava") || below.starts_with("minecraft:water");
-        (!open(&below) && !fluid && open(&server::get_block(feet)) && open(&server::get_block(feet.offset(0, 1, 0)))).then(|| Location { y: feet.y as f64, ..*l })
+        (!open(&below) && !fluid && open(&server::get_block(feet)) && open(&server::get_block(feet.offset(0, 1, 0)))).then_some(Location { y: feet.y as f64, ..*l })
     })
 }
 
@@ -333,12 +333,11 @@ impl Plugin for Emberdeep {
             }
             return DamageOutcome::Change(hit);
         }
-        if let Some(p) = player.filter(|_| short == "player_attack" && elites::may_be(&entity.kind)) {
-            if elite_of(entity.id).is_some_and(|e| e.tricks.contains(&Trick::Thorns)) {
+        if let Some(p) = player.filter(|_| short == "player_attack" && elites::may_be(&entity.kind))
+            && elite_of(entity.id).is_some_and(|e| e.tricks.contains(&Trick::Thorns)) {
                 server::damage(p.id, (amount * 0.2).clamp(0.5, 3.0), None);
                 particles("minecraft:end_rod", &up(&entity.location, 1.2), 8, 0.4, 0.1);
             }
-        }
         DamageOutcome::Allow
     }
 
@@ -468,7 +467,7 @@ impl Plugin for Emberdeep {
             }
         }
         self.burst(now, &players);
-        if self.beat % ACT == 0 {
+        if self.beat.is_multiple_of(ACT) {
             for id in self.live.keys().copied().collect::<Vec<_>>() {
                 match server::get_entity(id).filter(|e| e.health > 0.0) {
                     Some(e) => self.act(id, &e, &players, now),
@@ -480,10 +479,10 @@ impl Plugin for Emberdeep {
             }
             self.show_bars(&players);
         }
-        if self.beat % LOOK == 0 {
+        if self.beat.is_multiple_of(LOOK) {
             self.look_at_players(&players);
         }
-        if self.beat % SEARCH == 0 && self.known.len() > self.live.len() {
+        if self.beat.is_multiple_of(SEARCH) && self.known.len() > self.live.len() {
             self.search(&players);
         }
         Outcome::Allow
@@ -545,7 +544,7 @@ impl Plugin for Emberdeep {
                 for (id, b) in &all {
                     self.dismiss(*id, b);
                 }
-                server::reply(&format!("Sent {} bosses back to sleep.", all.len()));
+                server::reply(&if all.len() == 1 { "Sent 1 boss back to sleep.".to_string() } else { format!("Sent {} bosses back to sleep.", all.len()) });
             }
             ["reload"] => match Config::load() {
                 Ok(c) => {
@@ -886,11 +885,10 @@ impl Emberdeep {
                 continue;
             }
             for e in server::entities(d) {
-                if !self.live.contains_key(&e.id) {
-                    if let Some((boss, altar)) = self.known.get(&e.uuid).copied() {
+                if !self.live.contains_key(&e.id)
+                    && let Some((boss, altar)) = self.known.get(&e.uuid).copied() {
                         self.follow(&e, boss, altar);
                     }
-                }
             }
         }
     }
