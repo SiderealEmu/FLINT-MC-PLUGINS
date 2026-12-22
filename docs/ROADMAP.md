@@ -82,8 +82,16 @@ generation (needs world generation in the API), mud mixing (needs block tags in 
 
 ## Phase 4: fluids
 
-Pipes, pumps, tanks, valves, spouts, item drains, hose pulley, honey and chocolate. Needs
-fluids (#10).
+Done: fluid pipes (open ends draw and place water and lava source blocks), the mechanical
+pump (Create's range of 16 and its transfer speed), fluid tanks (joined up to 3x3x32),
+spouts filling items on depots and belts, item drains, copper casing, Create's filling and
+emptying recipes and the foods they make. Fluid arrives through the pipes at once instead
+of flowing along them, and the pump does not split its pressure over branches.
+
+Still to do: valves, smart pipes, encased pipes, the hose pulley, the portable fluid
+interface, honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
+water bottles from the spout (needs potion contents on items), tank boilers for the steam
+engine.
 
 ## Phase 5: contraptions
 

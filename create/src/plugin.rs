@@ -69,6 +69,14 @@ pub struct Create {
     /// Brass tunnels, and their mode forms.
     pub tunnels: HashMap<Key, crate::tunnel::Tunnel>,
     tunnel_forms: HashMap<u32, Key>,
+    /// Fluids: pipes, tanks by their lowest corner and each tank block's tank, spouts,
+    /// item drains (whose items sit in `depots`), and what open pipe ends are moving.
+    pub pipes: HashSet<Key>,
+    pub tanks: HashMap<Key, crate::fluids::Tank>,
+    pub tank_of: HashMap<Key, Key>,
+    pub spouts: HashMap<Key, crate::fluids::Small>,
+    pub drains: HashMap<Key, crate::fluids::Small>,
+    pub open_ends: HashMap<(Key, crate::kinetics::Dir), crate::fluids::OpenEnd>,
 }
 
 impl Create {
@@ -285,6 +293,7 @@ impl Create {
 
         self.solve_dirty();
         machines::tick(self);
+        crate::fluids::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -318,6 +327,9 @@ impl Create {
             }
             let heat = crate::processing::heat_under(self, k);
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
+        }
+        if let Some(s) = crate::fluids::describe(self, k) {
+            return s;
         }
         if let Some(f) = self.funnels.get(k) {
             return crate::funnel::describe(f);
@@ -690,6 +702,7 @@ impl Plugin for Create {
         crate::funnel::block_changed(self, pos, &old, &new);
         crate::vault::block_changed(self, pos, &old, &new);
         crate::tunnel::block_changed(self, pos, &old, &new);
+        crate::fluids::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -900,6 +913,18 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
         }
+        // Fluid tanks, spouts and item drains: buckets and bottles pour in or fill up.
+        if matches!(here_id, crate::fluids::TANK | crate::fluids::SPOUT | crate::fluids::DRAIN) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::fluids::use_holder(self, &player, k, held) {
+                return Outcome::Cancel;
+            }
+            if here_id == crate::fluids::DRAIN && crate::deployer::use_depot(self, &player, k, item.clone()) {
+                return Outcome::Cancel;
+            }
+        }
         if here_id == crate::deployer::DEPOT {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -1037,6 +1062,11 @@ impl Plugin for Create {
                     ("create:brass_casing", 8),
                     ("create:andesite_tunnel", 4),
                     ("create:brass_tunnel", 4),
+                    ("create:fluid_pipe", 16),
+                    ("create:mechanical_pump", 2),
+                    ("create:fluid_tank", 8),
+                    ("create:spout", 1),
+                    ("create:item_drain", 1),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

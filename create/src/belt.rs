@@ -697,6 +697,10 @@ fn holds(c: &Create, dim: u8, seg: Pos, item: &str) -> bool {
         return true;
     }
     let above = (dim, seg.add(0, 2, 0));
+    // A spout with the fluid to fill it (`SpoutBlockEntity.onItemReceived`).
+    if crate::fluids::spout_wants(c, &above, item) {
+        return true;
+    }
     let Some(e) = c.parts.get(&above) else { return false };
     if c.speed_at(&above) == 0.0 {
         return false;

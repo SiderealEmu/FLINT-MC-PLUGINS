@@ -622,6 +622,74 @@ def main():
             break
     expect("iron_ingot" in t, f"the arm carries the ingots from one depot to the other ({t} / {info(op, 20, fy + 1, z)})")
 
+    # 27. Fluids: a bucket of water poured into a tank; a turning pump pushes it along the
+    # pipes into a second tank.
+    zf = 60
+    op.run(f"setblock 30 {fy} {zf} create:fluid_tank")
+    op.run(f"setblock 31 {fy} {zf} create:fluid_pipe")
+    op.run(f"setblock 32 {fy} {zf} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 33 {fy} {zf} create:fluid_pipe")
+    op.run(f"setblock 34 {fy} {zf} create:fluid_tank", 0.5)
+    near(30, fy, zf - 2)
+    give_held("minecraft:water_bucket")
+    expect(use_until(30, fy, zf, 1, "minecraft:water 1000"), f"a water bucket pours into the tank ({info(op, 30, fy, zf)})")
+    op.run(f"setblock 32 {fy + 1} {zf} create:cogwheel[axis=x]")
+    op.run(f"setblock 31 {fy + 1} {zf} create:creative_motor[facing=east]", 0.5)
+    t = ""
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 34, fy, zf)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"the pump moves water from one tank to the other ({t} / {info(op, 32, fy, zf)})")
+
+    # 27a. A tank block set on top joins it into one taller tank holding the water.
+    op.run(f"setblock 30 {fy + 1} {zf} create:fluid_tank", 0.6)
+    t = info(op, 30, fy + 1, zf)
+    expect("/ 16000 mB" in t and "1x2x1" in t and "minecraft:water" in t, f"two tank blocks join into one tank ({t})")
+
+    # 27b. A spout with lava over a depot fills the bucket on it.
+    op.run(f"setblock 38 {fy} {zf} create:depot")
+    op.run(f"setblock 38 {fy + 2} {zf} create:spout", 0.5)
+    near(38, fy + 2, zf - 2)
+    give_held("minecraft:lava_bucket")
+    use_until(38, fy + 2, zf, 2, "minecraft:lava 1000")
+    op.run(f"summon item 38.5 {fy + 1.0} {zf}.5 {{Item:{{id:\"minecraft:bucket\",count:1}}}}", 0.3)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 38, fy, zf)
+        if "lava_bucket" in t:
+            break
+    expect("lava_bucket" in t, f"the spout fills the bucket on the depot with lava ({t} / {info(op, 38, fy + 2, zf)})")
+
+    # 27c. An item drain empties a water bucket dropped on it, and an empty bucket used on it
+    # takes the water back out.
+    op.run(f"setblock 42 {fy} {zf} create:item_drain", 0.5)
+    op.run(f"summon item 42.5 {fy + 1.0} {zf}.5 {{Item:{{id:\"minecraft:water_bucket\",count:1}}}}", 0.3)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 42, fy, zf)
+        if "minecraft:water 1000" in t:
+            break
+    expect("minecraft:water 1000" in t and "minecraft:bucket" in t, f"the drain empties the water bucket ({t})")
+
+    # 27d. A pump whose back pipe ends in a pool draws water from it into a tank.
+    op.run(f"fill 46 {fy - 1} {zf - 1} 48 {fy - 1} {zf + 1} water")
+    op.run(f"setblock 47 {fy} {zf} create:fluid_pipe")
+    op.run(f"setblock 47 {fy + 1} {zf} create:mechanical_pump[facing=up]")
+    op.run(f"setblock 47 {fy + 2} {zf} create:fluid_tank")
+    op.run(f"setblock 48 {fy + 1} {zf} create:cogwheel[axis=y]")
+    op.run(f"setblock 48 {fy} {zf} create:creative_motor[facing=up]", 0.5)
+    t = ""
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 47, fy + 2, zf)
+        if "minecraft:water" in t:
+            break
+    expect("minecraft:water" in t, f"the pump draws water from the pool through an open pipe end ({t})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
