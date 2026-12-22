@@ -7,6 +7,7 @@
 
 use crate::blocks::{self, id};
 use crate::content;
+use crate::deck::{self, Pose, Walker};
 use crate::flight::{self, Helm, Motion, Rig, Used};
 use crate::hull::{self, Block, Cell, Trouble};
 use crate::orders;
@@ -14,7 +15,7 @@ use crate::store::{self, Berth, Spot};
 use crate::world;
 use flint_plugin::prelude::*;
 use flint_plugin::{info, storage, warn};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 const GIVE: &str = "skywright.give";
 const FLY: &str = "skywright.fly";
@@ -67,7 +68,17 @@ struct Ship {
     /// Who sat where when last looked.
     crew: HashMap<i32, Cell>,
     /// The motion the clients were last sent.
-    sent: Option<([f64; 3], f64)>,
+    sent: Option<Pose>,
+    /// The one before, which they glide from, and when that began.
+    sent_from: Pose,
+    sent_at: u64,
+    /// Where clients showed her in the last ticks, the latest first.
+    past: VecDeque<Pose>,
+    /// Her blocks that carry people, and the unseen entities that do it, where they are.
+    solid: HashMap<Cell, f64>,
+    footing: HashMap<Cell, [i32; 2]>,
+    /// Who walks about on her.
+    walkers: HashMap<i32, Walker>,
     /// How fast the airscrews were last told to turn.
     spin: f32,
     /// How fast each road wheel was last told to turn, by its entity.
@@ -102,7 +113,9 @@ struct Moored {
 impl Ship {
     fn new(id: i64, name: String, dimension: Dimension, motion: Motion, hull: Vec<Block>) -> Ship {
         let rig = Rig::of(&hull);
-        let skin = hull::visible(&hull).into_iter().map(|i| hull[i].at).collect();
+        let skin: Vec<Cell> = hull::visible(&hull).into_iter().map(|i| hull[i].at).collect();
+        let mut solid = deck::solid(&hull);
+        solid.retain(|c, _| skin.contains(c));
         Ship {
             id,
             name,
@@ -115,6 +128,12 @@ impl Ship {
             seats: Vec::new(),
             crew: HashMap::new(),
             sent: None,
+            sent_from: (motion.pos, motion.yaw),
+            sent_at: 0,
+            past: VecDeque::new(),
+            solid,
+            footing: HashMap::new(),
+            walkers: HashMap::new(),
             spin: 0.0,
             rolling: HashMap::new(),
             landed: false,
@@ -210,7 +229,8 @@ impl Ship {
         }
         seats.sort_by_key(|(c, _)| (*c != [0; 3], *c));
         (self.shown, self.seats) = (shown, seats);
-        self.sent = Some((self.motion.pos, self.motion.yaw));
+        self.sent_from = (self.motion.pos, self.motion.yaw);
+        self.sent = Some(self.sent_from);
         self.spin = 0.0;
         self.rolling.clear();
     }
@@ -260,12 +280,64 @@ impl Ship {
         for s in self.shown.drain(..) {
             server::remove_entity(s.entity);
         }
+        for [box_, under] in std::mem::take(&mut self.footing).into_values() {
+            server::remove_entity(box_);
+            server::remove_entity(under);
+        }
+        for who in std::mem::take(&mut self.walkers).into_keys() {
+            weigh(who, true);
+        }
+        self.past.clear();
         self.seats.clear();
         self.crew.clear();
         self.sent = None;
     }
 
-    fn move_entities(&mut self) {
+    /// How clients show her at a tick, and how far she then moves in each: not at all once
+    /// the last glide is over.
+    fn glide(&self, tick: u64) -> (Pose, bool) {
+        let to = self.sent.unwrap_or(self.sent_from);
+        let gone = (tick - self.sent_at + 1) as f64 / self.stride() as f64;
+        (deck::between(self.sent_from, to, gone.min(1.0)), gone <= 1.0 && to != self.sent_from)
+    }
+
+    fn footing_at(&self, at: Cell) -> Location {
+        let on = [at[0] as f64, at[1] as f64 - 0.5 - self.solid.get(&at).copied().unwrap_or(0.0), at[2] as f64];
+        let [x, y, z] = deck::ashore(self.sent.unwrap_or(self.sent_from), on);
+        Location::in_dimension(self.dimension, x, y, z)
+    }
+
+    /// Makes these of her blocks solid, and no others.
+    fn set_footing(&mut self, wanted: &HashSet<Cell>) {
+        let glide = self.stride();
+        let gone: Vec<Cell> = self.footing.keys().filter(|c| !wanted.contains(*c)).copied().collect();
+        for c in gone {
+            for e in self.footing.remove(&c).unwrap_or_default() {
+                server::remove_entity(e);
+            }
+        }
+        for &c in wanted {
+            if self.footing.contains_key(&c) {
+                continue;
+            }
+            let data = format!(
+                "{{Tags:[\"{TAG}\"],teleport_duration:{glide},Passengers:[{{id:\"minecraft:shulker\",Tags:[\"{TAG}\"],NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,AttachFace:0b}}]}}"
+            );
+            match server::spawn_entity("minecraft:block_display", self.footing_at(c), Some(&data)) {
+                Ok(under) => {
+                    let Some(&box_) = server::passengers(under).first() else {
+                        server::remove_entity(under);
+                        continue;
+                    };
+                    server::add_effect(box_, &Effect { id: "minecraft:invisibility".into(), amplifier: 0, duration: -1, particles: false });
+                    self.footing.insert(c, [box_, under]);
+                }
+                Err(e) => warn!("{} gets no solid deck: {e}", self.name),
+            }
+        }
+    }
+
+    fn move_entities(&mut self, tick: u64) {
         let now = (self.motion.pos, self.motion.yaw);
         if self.sent == Some(now) {
             return;
@@ -273,7 +345,12 @@ impl Ship {
         for s in &self.shown {
             server::teleport(s.entity, self.stand(s.at, s.part));
         }
+        self.sent_from = self.glide(tick.saturating_sub(1).max(self.sent_at)).0;
         self.sent = Some(now);
+        self.sent_at = tick;
+        for (&c, [_, under]) in &self.footing {
+            server::teleport(*under, self.footing_at(c));
+        }
     }
 
     fn save(&self) {
@@ -289,6 +366,13 @@ impl Ship {
 /// The height at which a ship stands on whole blocks, at or just below this one.
 fn rest(y: f64) -> f64 {
     (y - 0.5 + 1e-6).floor() + 0.5
+}
+
+/// Gives somebody their weight back, or takes it.
+fn weigh(who: i32, heavy: bool) {
+    let Some(e) = server::get_entity(who) else { return };
+    let what = if heavy { "remove skywright:deck".to_string() } else { "add skywright:deck -1 add_multiplied_total".to_string() };
+    server::run_command(&format!("attribute {} minecraft:gravity modifier {what}", e.uuid));
 }
 
 fn is_seat(state: &str) -> bool {
@@ -317,6 +401,8 @@ pub struct Skywright {
     marks: HashMap<Spot, String>,
     /// The signal each lookout was last told to give, and each bell and telegraph last heard.
     signals: HashMap<Spot, u8>,
+    /// Everybody who could be walking on a ship, as of this tick.
+    afoot: Vec<Player>,
     forms: HashMap<u32, Asked>,
     last_use: HashMap<i32, u64>,
     /// Whether hulls can pass a place, remembered for a second.
@@ -467,7 +553,7 @@ impl Skywright {
             Some((_, seat)) if server::mount(who.id, seat).is_ok() => {
                 free.remove(0);
             }
-            _ => who.send_message("§6The ship cast off without a seat for you: she has no free bench."),
+            _ => who.send_message("§6You are aboard. §7She has no free bench for you, so mind the edge."),
         };
         if let Some(p) = by {
             board(p);
@@ -574,6 +660,13 @@ impl Skywright {
         self.moored.push(Moored { id: ship.id, dimension: ship.dimension, at, berths: std::mem::take(&mut ship.berths), until: self.tick + WORLD_SAVED });
         for who in &crew {
             server::dismount(*who);
+        }
+        // Whoever walks about stays where they are on her, which is square to the world now.
+        let square = (ship.motion.pos, ship.motion.yaw);
+        for (&who, w) in &ship.walkers {
+            let Some(e) = server::get_entity(who) else { continue };
+            let [x, y, z] = deck::ashore(square, w.on);
+            server::teleport(who, Location { x, y: y + 0.05, z, ..e.location });
         }
         ship.hide();
         for (who, seat) in decks {
@@ -725,8 +818,9 @@ impl Skywright {
         }
 
         if self.tick % ship.stride() == 0 {
-            ship.move_entities();
+            ship.move_entities(self.tick);
         }
+        Self::carry(ship, self.tick, &self.afoot);
         if self.tick % 5 == 0 {
             ship.spin_screws(flight::screw_spin(used, helm, drives));
             ship.roll_wheels();
@@ -737,6 +831,60 @@ impl Skywright {
         if self.tick % 200 == 0 {
             ship.save();
         }
+    }
+
+    /// Keeps those who walk about on a ship where they are on her.
+    fn carry(ship: &mut Ship, tick: u64, afoot: &[Player]) {
+        let (now, moves) = ship.glide(tick);
+        let before = ship.past.front().copied().unwrap_or(now);
+        ship.past.push_front(now);
+        ship.past.truncate(40);
+        let mut walkers = HashMap::new();
+        let mut wanted = HashSet::new();
+        for p in afoot.iter().filter(|p| p.location.dimension == ship.dimension && !ship.crew.contains_key(&p.id)) {
+            let l = p.location;
+            let far = (0..3).map(|a| ([l.x, l.y, l.z][a] - now.0[a]).abs()).fold(0.0, f64::max);
+            if far > hull::REACH as f64 + 8.0 {
+                continue;
+            }
+            // What a client says is from when it last saw the ship: some ticks ago.
+            let ago = server::ping(p.id).map_or(2, |ms| (ms as usize).div_ceil(50) + 1).min(ship.past.len() - 1);
+            let on = deck::aboard(ship.past[ago], [l.x, l.y, l.z]);
+            let near = deck::around(&ship.solid, on);
+            if near.is_empty() {
+                continue;
+            }
+            wanted.extend(near);
+            let old = ship.walkers.get(&p.id).copied();
+            let Some(top) = deck::under(&ship.solid, on) else { continue };
+            let mut walker = old.unwrap_or_default();
+            walker.on = on;
+            let ground = server::on_ground(p.id);
+            if on[1] < top - 0.02 {
+                // The deck has risen into their feet, and they would fall through it.
+                let [x, y, z] = deck::ashore(now, [on[0], top + deck::HOVER, on[2]]);
+                server::teleport(p.id, Location { x, y, z, ..l });
+                walker.given = [0.0; 3];
+            }
+            // How the deck under them moves in this tick.
+            let (a, b) = (deck::ashore(before, on), deck::ashore(now, on));
+            let with = if moves { std::array::from_fn(|i| b[i] - a[i]) } else { [0.0; 3] };
+            let was = walker;
+            let by = walker.push(with, ground);
+            if walker.light != was.light {
+                weigh(p.id, !walker.light);
+            }
+            if by.iter().any(|v| v.abs() > 1e-4) {
+                server::add_velocity(p.id, Vec3 { x: by[0], y: by[1], z: by[2] });
+            }
+            walkers.insert(p.id, walker);
+        }
+        for (who, walker) in std::mem::replace(&mut ship.walkers, walkers) {
+            if walker.light && !ship.walkers.contains_key(&who) {
+                weigh(who, true);
+            }
+        }
+        ship.set_footing(&wanted);
     }
 
     /// The crew's instruments, smoke and noise.
@@ -886,9 +1034,9 @@ impl Skywright {
     /// Takes away ships' entities that belong to no ship any more (the server stopped
     /// before it could).
     fn sweep(&self, near: Location) {
-        let ours: HashSet<i32> = self.ships.iter().flat_map(|s| s.shown.iter().map(|e| e.entity)).collect();
+        let ours: HashSet<i32> = self.ships.iter().flat_map(|s| s.shown.iter().map(|e| e.entity).chain(s.footing.values().flatten().copied())).collect();
         for e in server::entities_near(near, hull::REACH as f64 * 2.0) {
-            let kind = matches!(e.kind.as_str(), "minecraft:block_display" | "minecraft:item_display" | "minecraft:interaction");
+            let kind = matches!(e.kind.as_str(), "minecraft:block_display" | "minecraft:item_display" | "minecraft:interaction" | "minecraft:shulker");
             if kind && !ours.contains(&e.id) && server::entity_data(e.id).is_some_and(|d| d.contains(&format!("\"{TAG}\""))) {
                 server::remove_entity(e.id);
             }
@@ -1257,6 +1405,10 @@ impl Plugin for Skywright {
         if self.tick % 10 == 0 {
             self.keep_watch();
         }
+        self.afoot.clear();
+        if self.ships.iter().any(Ship::awake) {
+            self.afoot = server::online_players().into_iter().filter(|p| p.game_mode != GameMode::Spectator && server::vehicle(p.id).is_none()).collect();
+        }
         for i in 0..self.ships.len() {
             if self.ships[i].awake() {
                 self.fly(i);
@@ -1600,6 +1752,8 @@ impl Plugin for Skywright {
     }
 
     fn on_join(&mut self, player: Player) -> Outcome {
+        // Somebody who left a climbing deck in a hurry weighs something again.
+        weigh(player.id, true);
         self.reseat(&player, None);
         Outcome::Allow
     }

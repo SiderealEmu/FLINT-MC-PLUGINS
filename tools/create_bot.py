@@ -246,7 +246,7 @@ def main():
     op.run(f"setblock 54 {fy + 2} {z} create:mechanical_press[facing=east]")
     op.run(f"setblock 54 {g} {z} chest")
     op.run(f"setblock 54 {fy} {z} create:basin", 0.6)
-    op.run(f"summon item 54.5 {fy + 0.4} {z}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:9}}}}", 0.3)
+    op.run(f"summon item 54.5 {fy + 1.1} {z}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:9}}}}", 0.3)
     r = []
     for _ in range(10):
         op.pump(2.5)
@@ -1298,6 +1298,65 @@ def main():
             break
     expect(rode and down, f"a minecart carries the stone from one assembler to the next ({rode}, {down}, {info(op, 190, fy - 1, zr)})")
     op.run("kill @e[type=minecart]", 0.3)
+
+    # 50. A display link placed on a creative motor, after being used on a display board,
+    # writes the motor's speed on the board.
+    zl = 260
+    near(212, fy, zl + 3)
+    op.run(f"fill 208 {fy} {zl - 1} 216 {fy + 3} {zl + 1} air")
+    op.run(f"fill 209 {fy} {zl} 210 {fy + 1} {zl} create:display_board[facing=south]")
+    op.run(f"setblock 212 {fy} {zl} create:creative_motor[facing=east]")
+    op.run(f"setblock 213 {fy} {zl} create:shaft[axis=x]", 0.5)
+    give_held("create:display_link")
+    op.use_on(209, fy + 1, zl, 3)
+    op.pump(0.6)
+    op.use_on(213, fy, zl, 1)
+    op.pump(0.8)
+    placed = passed(op, f"if block 213 {fy + 1} {zl} create:display_link")
+    t = ""
+    for _ in range(5):
+        op.pump(1.0)
+        t = info(op, 209, fy + 1, zl)
+        if "16 RPM" in t:
+            break
+    expect(placed and "16 RPM" in t, f"the display link writes the motor's speed on the board ({placed}, {t}, {info(op, 213, fy + 1, zl)})")
+    op.run("clear CreateOp", 0.3)
+
+    # 51. A train (two bogeys, a casing and controls, glued) is put together at station
+    # Alpha, runs to station Beta on its schedule, and is taken apart there.
+    zt = 270
+    near(224, fy, zt - 4)
+    op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 1} air")
+    op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zt} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zt} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 1, zt, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} name Alpha", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} name Beta", 0.3)
+    r = " ".join(op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6))
+    built = "a train is here" in r and passed(op, f"if block 223 {fy + 1} {zt} minecraft:air")
+    op.run(f"create station 222 {fy} {zt + 1} schedule 0 Beta", 0.3)
+    near(236, fy, zt - 4)
+    there = ""
+    for _ in range(15):
+        op.pump(1.0)
+        there = info(op, 238, fy, zt + 1)
+        if "a train is here" in there:
+            break
+    op.pump(1.0)
+    r2 = " ".join(op.run(f"create station 238 {fy} {zt + 1} apart", 0.8))
+    landed = passed(op, f"if block 238 {fy + 1} {zt} create:small_bogey") and passed(op, f"if block 237 {fy + 1} {zt} create:controls")
+    where = [x for x in range(226, 243) if passed(op, f"if block {x} {fy + 1} {zt} create:small_bogey", 0.2)]
+    expect(built and "a train is here" in there and landed, f"a train runs from Alpha to Beta on its schedule ({built}, {r}, {there}, {landed}, {r2}, bogeys at {where})")
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")

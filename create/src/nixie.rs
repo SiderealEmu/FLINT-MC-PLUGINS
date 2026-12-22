@@ -199,20 +199,29 @@ pub fn redstone(c: &mut Create, k: Key, power: u8) {
     show(c, &k);
 }
 
+/// Spreads text along the row a tube is in (a name tag, or a display link).
+pub fn set_row_text(c: &mut Create, k: Key, text: &str) {
+    for (i, r) in row(c, &k).into_iter().enumerate() {
+        let changed = c.nixies.get(&r).is_some_and(|t| t.text.as_deref() != Some(text) || t.index != i as u32);
+        if !changed {
+            continue;
+        }
+        if let Some(t) = c.nixies.get_mut(&r) {
+            t.text = Some(text.to_string());
+            t.index = i as u32;
+        }
+        save(c, &r);
+        show(c, &r);
+    }
+}
+
 /// Right-click with a named name tag (its text along the row) or a dye (the row's colour).
 pub fn interact(c: &mut Create, player: &Player, k: Key, item: Option<&ItemStack>) -> bool {
     let Some(it) = item else { return false };
     if it.id == "minecraft:name_tag" {
         let Some(name) = &it.name else { return false };
         let text = strip(name);
-        for (i, r) in row(c, &k).into_iter().enumerate() {
-            if let Some(t) = c.nixies.get_mut(&r) {
-                t.text = Some(text.clone());
-                t.index = i as u32;
-            }
-            save(c, &r);
-            show(c, &r);
-        }
+        set_row_text(c, k, &text);
         server::play_sound("minecraft:block.amethyst_block.hit", player.location, 0.5, 1.4, Some(player.id));
         return true;
     }

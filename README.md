@@ -28,7 +28,7 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.33 (the version of `flint-plugin` in `Cargo.lock`).
+built for 0.36 (the version of `flint-plugin` in `Cargo.lock`).
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
 
