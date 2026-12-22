@@ -157,24 +157,14 @@ fn has_a_use(block: &str) -> bool {
 }
 
 fn save_pos(p: BlockPos) -> String {
-    let d = match p.dimension {
-        Dimension::Overworld => 0,
-        Dimension::Nether => 1,
-        Dimension::TheEnd => 2,
-    };
-    format!("{d} {} {} {}", p.x, p.y, p.z)
+    format!("{} {} {} {}", dims::code(p.dimension), p.x, p.y, p.z)
 }
 
 /// `cinder_king 1 120 44 -8` as a boss is written down: which one, and its altar.
 fn read_boss(text: &str) -> Option<(usize, BlockPos)> {
     let mut w = text.split(' ');
     let boss = bosses::named(w.next()?)?;
-    let dimension = match w.next()? {
-        "0" => Dimension::Overworld,
-        "1" => Dimension::Nether,
-        "2" => Dimension::TheEnd,
-        _ => return None,
-    };
+    let dimension = dims::from_code(w.next()?.parse().ok()?);
     let mut n = || w.next()?.parse::<i32>().ok();
     Some((boss, BlockPos::in_dimension(dimension, n()?, n()?, n()?)))
 }
@@ -880,10 +870,12 @@ impl Emberdeep {
 
     /// Find bosses that came back with their chunk.
     fn search(&mut self, players: &[Player]) {
-        for d in [Dimension::Nether, Dimension::Overworld, Dimension::TheEnd] {
-            if !players.iter().any(|p| p.location.dimension == d) || !self.known.values().any(|k| k.1.dimension == d) {
+        let mut looked: Vec<Dimension> = Vec::new();
+        for d in players.iter().map(|p| p.location.dimension) {
+            if looked.contains(&d) || !self.known.values().any(|k| k.1.dimension == d) {
                 continue;
             }
+            looked.push(d);
             for e in server::entities(d) {
                 if !self.live.contains_key(&e.id)
                     && let Some((boss, altar)) = self.known.get(&e.uuid).copied() {
@@ -1277,7 +1269,7 @@ mod tests {
             let (boss, pos) = read_boss(&format!("{} {}", b.id, save_pos(altar))).unwrap();
             assert_eq!((boss, pos.x, pos.y, pos.z, pos.dimension == Dimension::Nether), (i, 120, 44, -8, true));
         }
-        assert!(["", "nobody 1 1 1 1", "cinder_king 7 1 1 1", "cinder_king 1 1 1"].iter().all(|t| read_boss(t).is_none()));
+        assert!(["", "nobody 1 1 1 1", "cinder_king x 1 1 1", "cinder_king 1 1 1"].iter().all(|t| read_boss(t).is_none()));
     }
 
     #[test]
