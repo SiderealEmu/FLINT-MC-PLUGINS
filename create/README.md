@@ -16,12 +16,15 @@ or craft them with Create's recipes, starting from **andesite alloy** (andesite 
 nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 
 - **Sources:** the **hand crank** turns at 32 RPM while you use it (sneak to turn it the
-  other way); the **water wheel** turns at 8 RPM in flowing water; the **creative motor**
-  turns at any speed you set (use it to open its settings).
+  other way); the **water wheel** turns at 8 RPM in flowing water, and the **large water
+  wheel** (three blocks across; water must flow past its rim, two blocks out) at 4 RPM with
+  four times the stress capacity; the **creative motor** turns at any speed you set (use it
+  to open its settings).
 - **Carrying rotation:** **shafts**, **cogwheels** (side by side they mesh and reverse;
   a **large cogwheel** diagonal to a small one gears 2:1), **encased shafts and
   cogwheels** (use andesite or brass casing on a shaft or cogwheel; sneak with a wrench to
-  take the casing off), **gearboxes** (turn corners), **clutches** (redstone stops them),
+  take the casing off), **gearboxes** (turn corners; the **vertical gearbox** item puts one
+  down on its side), **flywheels**, **clutches** (redstone stops them),
   **gearshifts** (redstone reverses them), **encased chain drives** (a row of them turns
   together, even with their axes crossed) and **adjustable chain gearshifts** (a redstone
   signal slows the chain down into them, to half speed at full signal).
@@ -260,6 +263,38 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   pauses it, sneaking with an empty hand stops it and gives the schematic back): it places
   one block every half second from the containers beside it. Operators:
   `/create schematic save <name>` and `/create schematic write <name>`.
+- **Cuckoo clock:** driven from behind, it keeps the time (`/create info` shows it) and
+  puts on a show at noon and at dusk. The mysterious cuckoo clock's show ends with an
+  explosion. Operators: `/create clock show <x> <y> <z>`.
+- **Bells:** the desk bell gives a redstone pulse when rung. The peculiar bell turns into
+  a haunted bell over soul fire (or in a haunting fan); ringing a haunted bell shows soul
+  flames on the dark spots within 10 blocks where mobs can spawn, and holding one shows
+  those within 3.
+- **Placard:** use an item on it to put it up; using the same item again gives a redstone
+  pulse (a list filter put up matches by its list). Hit it to take the item back.
+- **Item hatch:** on a container, using it puts your held stack in; sneaking puts in
+  everything outside your hotbar.
+- **Tree fertilizer:** grows a sapling into a full tree at once (a big one where its kind
+  has one).
+- **Packages and the packager:** a packager faces away from the container behind it. A
+  redstone pulse packs up to nine stacks from that container into one package, addressed
+  by a sign on the packager (operators: `/create address <x> <y> <z> <address>`). The
+  package goes into the belt, depot, chute or container in front, or waits there for a
+  funnel to take it. A package put into a packager is unpacked into the container behind
+  it. Use a package in the air to open it. Packages keep their items' names, enchantments
+  and data. A **package filter** on a funnel, tunnel or smart chute lets through only
+  packages to its address, and `*` works as a wildcard (operators:
+  `/create packagefilter <address>`).
+- **Stock links, stock ticker, redstone requester:** a stock link on a packager joins it to
+  a network. Use a stock link, ticker or requester item on a placed stock link to tune it
+  to that network before you put it down. The stock ticker lists everything in the
+  network's containers; click an item to order a stack, sent to the ticker's address (a
+  sign on it). A redstone requester sends its order on a redstone pulse: use it with an
+  item to add that item to the order, or sneak with an empty hand to clear it. Operators:
+  `/create network <x> <y> <z> <net>` and
+  `/create requester <x> <y> <z> <item>*<count>,...`.
+- **Windows and glass:** windows of every wood, ornate, industrial and weathered iron, and
+  framed, horizontal, vertical and tiled glass; industrial and weathered iron blocks.
 - **Stone palettes:** cut, polished cut, cut bricks, small bricks, layered and pillar
   blocks of granite, diorite, andesite, calcite, dripstone, deepslate, tuff, asurine,
   crimsite, limestone, ochrum, scorchia, scoria and veridium, from the stonecutter.

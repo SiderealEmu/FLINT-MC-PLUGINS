@@ -44,6 +44,14 @@ pub struct Create {
     pub table_forms: HashMap<u32, Vec<String>>,
     pub cannons: HashMap<Key, crate::schematic::Cannon>,
     pub toolboxes: std::collections::HashSet<Key>,
+    /// Large water wheels waiting to put down their structure, and each structure block's
+    /// wheel.
+    pub wheels_pending: std::collections::HashSet<Key>,
+    pub wheel_structs: std::collections::HashMap<Key, Key>,
+    pub small: crate::gadgets::Gadgets,
+    pub packagers: HashMap<Key, crate::packages::Packager>,
+    pub linked: HashMap<Key, crate::logistics::Linked>,
+    pub ticker_menus: HashMap<u32, (Key, Vec<ItemStack>)>,
     pub toolbox_menus: HashMap<u32, Key>,
     pub clipboard_forms: HashMap<u32, ()>,
     pub reach: HashMap<i32, u8>,
@@ -166,6 +174,8 @@ impl Create {
             (Kind::Windmill, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
             // `WaterWheelBlockEntity.getGeneratedSpeed`: 8 RPM for a small wheel.
             (Kind::WaterWheel, _) => e.st.flow.clamp(-1, 1) as f32 * 8.0,
+            // A large one: 4 RPM.
+            (Kind::LargeWaterWheel, _) => e.st.flow.clamp(-1, 1) as f32 * 4.0,
             // `PoweredShaftBlockEntity.getGeneratedSpeed`: 16 RPM times its engine's level.
             (Kind::PoweredShaft, _) if e.st.engine > 0.0 => e.st.engine_dir as f32 * 16.0 * crate::steam::speed_modifier(e.st.engine),
             _ => 0.0,
@@ -203,6 +213,9 @@ impl Create {
         }
         if part.kind == Kind::Arm {
             crate::arm::added(self, k);
+        }
+        if part.kind == Kind::LargeWaterWheel {
+            crate::wheels::added(self, k);
         }
     }
 
@@ -258,6 +271,9 @@ impl Create {
         }
         if e.part.kind == Kind::Arm {
             crate::arm::removed(self, &k);
+        }
+        if e.part.kind == Kind::LargeWaterWheel {
+            crate::wheels::removed(self, k);
         }
         if e.part.is_belt() {
             crate::belt::removed(self, k, matches!(e.part.kind, Kind::BeltPulley | Kind::SideBeltPulley));
@@ -375,6 +391,10 @@ impl Create {
         crate::nixie::block_changed(self, pos, old, new);
         crate::seat::block_changed(self, pos, old, new);
         crate::toolbox::block_changed(self, pos, old, new);
+        crate::gadgets::block_changed(self, pos, old, new);
+        crate::packages::block_changed(self, pos, old, new);
+        crate::wheels::block_changed(self, pos, old, new);
+        crate::logistics::block_changed(self, pos, old, new);
         crate::schematic::block_changed(self, pos, old, new);
         crate::elevator::block_changed(self, pos, old, new);
         crate::cart::block_changed(self, pos, old, new);
@@ -403,9 +423,13 @@ impl Create {
                     }
                 }
                 // `lazyTick`: water can change its flow without telling neighbours.
-                Kind::WaterWheel if (tick + hash(k)) % 10 == 0 => {
+                Kind::WaterWheel | Kind::LargeWaterWheel if (tick + hash(k)) % 10 == 0 => {
                     if world::loaded(k) {
-                        let flow = world::water_wheel_flow(k, e.part.rotation_axis());
+                        let flow = if e.part.kind == Kind::LargeWaterWheel {
+                            crate::wheels::flow(k, e.part.rotation_axis())
+                        } else {
+                            world::water_wheel_flow(k, e.part.rotation_axis())
+                        };
                         if flow != e.st.flow {
                             e.st.flow = flow;
                             self.dirty.insert(*k);
@@ -416,6 +440,10 @@ impl Create {
             }
         }
 
+        crate::wheels::tick(self);
+        crate::gadgets::tick(self);
+        crate::packages::tick(self);
+        crate::logistics::tick(self);
         self.solve_dirty();
         machines::tick(self);
         crate::fluids::tick(self);
@@ -473,6 +501,12 @@ impl Create {
             }
             let heat = crate::processing::heat_under(self, k);
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
+        }
+        if let Some(s) = crate::packages::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::logistics::describe(self, k) {
+            return s;
         }
         if let Some(s) = crate::fluids::describe(self, k) {
             return s;
@@ -685,7 +719,7 @@ impl Create {
     }
 
     /// One use per player per tick: a click can arrive as two events.
-    fn first_use(&mut self, player: i32) -> bool {
+    pub fn first_use(&mut self, player: i32) -> bool {
         let now = server::current_tick();
         if self.last_use.get(&player) == Some(&now) {
             return false;
@@ -854,6 +888,7 @@ impl Plugin for Create {
         state::init()?;
         crate::processing::init()?;
         crate::schematic::init()?;
+        crate::packages::init()?;
         crate::processing::load(&mut me)?;
         crate::redstone::restore(&me);
         for (k, part, st) in state::load()? {
@@ -884,6 +919,7 @@ impl Plugin for Create {
             }
             return out;
         }
+        crate::logistics::placed(self, &player, pos, &block);
         if world::id(&block) == crate::display::LINK {
             let f = Dir::from_name(crate::contraption::direction_name(face)).unwrap_or(Dir::Up);
             crate::display::placed(self, &player, pos, f);
@@ -891,7 +927,18 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
+    fn on_block_hit(&mut self, player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
+        // `PlacardBlock.attack`: hitting a placard takes its item back.
+        if world::id(&block) == crate::gadgets::PLACARD && crate::gadgets::take_placard(self, &player, pos) {
+            return Outcome::Cancel;
+        }
+        Outcome::Allow
+    }
+
     fn on_block_break(&mut self, player: Player, pos: BlockPos, block: String) -> Outcome {
+        if world::id(&block) == crate::gadgets::PLACARD && crate::gadgets::take_placard(self, &player, pos) {
+            return Outcome::Cancel;
+        }
         crate::symmetry::broken(self, &player, pos, &block);
         let k = state::key(&pos);
         // With the arm in hand, breaking a picked point forgets it instead.
@@ -903,6 +950,9 @@ impl Plugin for Create {
         }
         if self.parts.contains_key(&k) {
             self.remove_part(k);
+        }
+        if self.wheel_structs.contains_key(&k) {
+            crate::wheels::structure_broken(self, k, player.game_mode != GameMode::Creative);
         }
         Outcome::Allow
     }
@@ -927,6 +977,10 @@ impl Plugin for Create {
     fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
         if self.toolbox_menus.contains_key(&menu) {
             crate::toolbox::click(self, &player, menu, slot);
+        }
+        if self.ticker_menus.contains_key(&menu) {
+            crate::logistics::menu_click(self, &player, menu, slot);
+            return Outcome::Cancel;
         }
         if self.filter_menus.contains_key(&menu) {
             crate::filter::click(self, &player, menu, slot);
@@ -1038,6 +1092,33 @@ impl Plugin for Create {
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        if crate::gadgets::interact(self, &player, hand, item.as_ref(), block) {
+            return Outcome::Cancel;
+        }
+        // Stock links tune linked items; tickers list stock; requesters take orders.
+        if hand == Hand::MainHand {
+            if let Some(b) = block {
+                let k = state::key(&b);
+                if self.linked.contains_key(&k) {
+                    if self.first_use(player.id) {
+                        let tuned = item.as_ref().is_some_and(|h| crate::logistics::tune(self, &player, h, &k));
+                        if !tuned {
+                            crate::logistics::interact(self, &player, &k, item.as_ref());
+                        }
+                    }
+                    if !(item.is_some() && self.linked.get(&k).is_some_and(|l| l.what == crate::logistics::What::Link) && !item.as_ref().is_some_and(|h| h.id.starts_with("create:stock") || h.id == crate::logistics::REQUESTER)) {
+                        return Outcome::Cancel;
+                    }
+                }
+            }
+        }
+        // A package used in the air opens.
+        if hand == Hand::MainHand && block.is_none() && item.as_ref().is_some_and(|i| i.id == crate::packages::PACKAGE) {
+            if self.first_use(player.id) {
+                crate::packages::open(&player, item.as_ref().unwrap());
+            }
+            return Outcome::Cancel;
+        }
         // Schematics: the quill marks corners and saves, the table writes empty schematics,
         // a schematic is set down on a block, and the cannon takes schematics and gunpowder.
         if hand == Hand::MainHand {
@@ -1588,6 +1669,56 @@ impl Plugin for Create {
                 server::reply(&msg);
                 return Outcome::Allow;
             }
+            Some("address") if args.len() >= 5 => {
+                // `/create address <x> <y> <z> <address>`: a packager's address, where it has
+                // no sign.
+                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let addr = args[4..].join(" ");
+                let ok = p.has_permission(GIVE_PERMISSION) && n.len() == 3 && {
+                    let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                    crate::packages::set_address(self, k, &addr) || crate::logistics::set_address(self, &k, &addr)
+                };
+                server::reply(if ok { "Address set." } else { "§cNo packager, stock ticker or requester there." });
+                return Outcome::Allow;
+            }
+            Some(cmd @ ("network" | "requester")) if args.len() == 5 => {
+                // `/create network <x> <y> <z> <net>` and `/create requester <x> <y> <z>
+                // <item>*<count>,...`, for operators.
+                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let ok = p.has_permission(GIVE_PERMISSION) && n.len() == 3 && {
+                    let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                    if cmd == "network" {
+                        args[4].parse().is_ok_and(|net| crate::logistics::set_net(self, &k, net))
+                    } else {
+                        crate::logistics::set_order(self, &k, &args[4])
+                    }
+                };
+                server::reply(if ok { "Done." } else { "§cNothing of that kind there." });
+                return Outcome::Allow;
+            }
+            Some("packagefilter") if args.len() >= 2 => {
+                // `/create packagefilter <address>`: the held package filter's address.
+                let addr = args[1..].join(" ");
+                let inv = server::inventory(p.id);
+                let slot = (0..9u8).find(|i| inv.get(*i as usize).and_then(|s| s.as_ref()).is_some_and(|s| s.id == crate::packages::PACKAGE_FILTER));
+                match slot {
+                    Some(s) => {
+                        let _ = server::set_slot(p.id, s, Some(&crate::packages::filter_stack(&addr)));
+                        server::reply("Package filter set.");
+                    }
+                    None => server::reply("§cHold a package filter."),
+                }
+                return Outcome::Allow;
+            }
+            Some("clock") if args.len() == 5 && args[1] == "show" => {
+                // `/create clock show <x> <y> <z>`: a cuckoo clock puts on its show now.
+                let n: Vec<i32> = args[2..].iter().filter_map(|a| a.parse().ok()).collect();
+                let ok = p.has_permission(GIVE_PERMISSION)
+                    && n.len() == 3
+                    && crate::gadgets::start_show(self, state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2])));
+                server::reply(if ok { "The show starts." } else { "§cNo cuckoo clock there." });
+                return Outcome::Allow;
+            }
             Some("mirror") if args.len() == 2 => {
                 // `/create mirror <0-4>`: the wand form's choice of mirror, for operators.
                 let ok = args[1].parse::<usize>().is_ok_and(|i| crate::symmetry::set_kind(&p, i));
@@ -1685,7 +1816,7 @@ impl Plugin for Create {
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                 match self.parts.get(&k) {
                     Some(e) => {
-                        let extra = crate::diving::describe(self, &k).map(|s| format!(" §7| {s}")).unwrap_or_default();
+                        let extra = crate::diving::describe(self, &k).or_else(|| crate::gadgets::describe_clock(self, &k)).map(|s| format!(" §7| {s}")).unwrap_or_default();
                         server::reply(&format!("{}{extra}", self.describe(&k, e, true)))
                     }
                     None => server::reply(&self.describe_other(&k)),

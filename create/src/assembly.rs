@@ -140,6 +140,9 @@ fn describe(s: &AsmStep) -> String {
 /// An item stack as the world holds it: a transitional item gets its step as data and
 /// Create's tooltip as lore.
 pub fn stack(id: &str, count: u8) -> ItemStack {
+    if let Some(n) = crate::packages::number_of_id(id) {
+        return crate::packages::stack(n);
+    }
     if !id.contains(MARK) {
         return ItemStack::new(id, count);
     }
@@ -160,6 +163,9 @@ pub fn stack(id: &str, count: u8) -> ItemStack {
 /// The id the plugin uses for an item stack from the world: with its step when it is part
 /// way through an assembly.
 pub fn id_of(s: &ItemStack) -> String {
+    if let Some(n) = crate::packages::number(s) {
+        return crate::packages::id_for(n);
+    }
     let step = s.components.as_deref().and_then(|c| {
         let at = c.find(KEY)? + KEY.len();
         let digits: String = c[at..].trim_start_matches([':', ' ', '"']).chars().take_while(|c| c.is_ascii_digit()).collect();

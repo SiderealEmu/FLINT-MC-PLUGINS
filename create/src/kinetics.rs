@@ -180,6 +180,14 @@ pub enum Kind {
     Gearshift,
     HandCrank,
     WaterWheel,
+    /// The large water wheel (`LargeWaterWheelBlock`): three blocks across.
+    LargeWaterWheel,
+    /// The flywheel (`FlywheelBlock`): a heavy wheel on a shaft, turned by it.
+    Flywheel,
+    /// The cuckoo clock (`CuckooClockBlock`), plain and mysterious: faces one of four ways,
+    /// driven from behind.
+    CuckooClock,
+    MysteriousCuckooClock,
     CreativeMotor,
     Millstone,
     Press,
@@ -308,7 +316,7 @@ impl Part {
             // A creative motor's shaft points out of its face.
             (Kind::CreativeMotor, Orient::Facing(f)) => face == f,
             // Cranks, drills, saws and fans take their shaft from behind.
-            (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork, Orient::Facing(f)) => face == f.opposite(),
+            (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork | Kind::CuckooClock | Kind::MysteriousCuckooClock, Orient::Facing(f)) => face == f.opposite(),
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
@@ -344,6 +352,7 @@ impl Part {
             Kind::Press | Kind::CrushingWheel => 8.0,
             Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Clockwork | Kind::RopePulley | Kind::ElevatorPulley | Kind::Backtank | Kind::NetheriteBacktank => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm | Kind::Crafter => 2.0,
+            Kind::CuckooClock | Kind::MysteriousCuckooClock => 1.0,
             _ => 0.0,
         }
     }
@@ -353,6 +362,7 @@ impl Part {
         match self.kind {
             Kind::HandCrank => 8.0,
             Kind::WaterWheel => 32.0,
+            Kind::LargeWaterWheel => 128.0,
             Kind::CreativeMotor => 16384.0,
             Kind::Windmill => 512.0,
             _ => 0.0,

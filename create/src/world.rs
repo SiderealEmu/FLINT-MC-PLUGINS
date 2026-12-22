@@ -145,12 +145,16 @@ fn rotate90(v: [f64; 3], axis: Axis) -> [f64; 3] {
 /// `WaterWheelBlockEntity.determineAndApplyFlowScore` for a small wheel: each fluid
 /// flowing past one of its four rims pushes it one way or the other.
 pub fn water_wheel_flow(k: &Key, axis: Axis) -> i32 {
+    let offsets: Vec<(i32, i32, i32)> = Dir::ALL.iter().filter(|d| d.axis() != axis).map(|d| d.normal()).collect();
+    wheel_flow(k, axis, &offsets)
+}
+
+/// `determineAndApplyFlowScore`: water flowing past each offset pushes the wheel one way
+/// or the other, by how it lines up with the wheel's turn there.
+pub fn wheel_flow(k: &Key, axis: Axis, offsets: &[(i32, i32, i32)]) -> i32 {
     let mut score = 0;
-    for d in Dir::ALL {
-        if d.axis() == axis {
-            continue;
-        }
-        let p = k.1.offset(d);
+    for &(ox, oy, oz) in offsets {
+        let p = k.1.add(ox, oy, oz);
         let mut flow = flow_at(k, p);
         // Only flow across the wheel's plane counts.
         match axis {
@@ -162,8 +166,7 @@ pub fn water_wheel_flow(k: &Key, axis: Axis) -> i32 {
         if flow == [0.0; 3] {
             continue;
         }
-        let (nx, ny, nz) = d.normal();
-        let motion = rotate90([nx as f64, ny as f64, nz as f64], axis);
+        let motion = rotate90(normalize([ox as f64, oy as f64, oz as f64]), axis);
         let dot = flow[0] * motion[0] + flow[1] * motion[1] + flow[2] * motion[2];
         if dot.abs() > 0.5 {
             score += dot.signum() as i32;

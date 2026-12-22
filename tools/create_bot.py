@@ -1629,10 +1629,170 @@ def main():
 
     # 62. Palette blocks: cut granite bricks and an asurine pillar stand in the
     # world.
+    zs = 600
+    near(100, fy, zs)
     op.run(f"setblock 100 {fy} {zs + 4} create:cut_granite_bricks")
     op.run(f"setblock 101 {fy} {zs + 4} create:asurine_pillar[axis=x]", 0.3)
     pal = passed(op, f"if block 100 {fy} {zs + 4} create:cut_granite_bricks") and passed(op, f"if block 101 {fy} {zs + 4} create:asurine_pillar[axis=x]")
     expect(pal, f"palette blocks are placed ({pal})")
+
+    # 63. Windows and framed glass stand in the world.
+    op.run(f"setblock 102 {fy} {zs + 4} create:oak_window")
+    op.run(f"setblock 103 {fy} {zs + 4} create:tiled_glass", 0.3)
+    win = passed(op, f"if block 102 {fy} {zs + 4} create:oak_window") and passed(op, f"if block 103 {fy} {zs + 4} create:tiled_glass")
+    expect(win, f"windows are placed ({win})")
+
+    # 64. A large water wheel puts its structure down around it, and goes when a piece of
+    # the structure is broken.
+    zw = 470
+    near(100, fy, zw - 4)
+    op.run(f"fill 96 {fy} {zw - 2} 104 {fy + 4} {zw + 2} air")
+    op.run(f"setblock 100 {fy + 1} {zw} create:large_water_wheel[axis=z]", 1.0)
+    ring = passed(op, f"if block 99 {fy} {zw} create:water_wheel_structure") and passed(op, f"if block 101 {fy + 2} {zw} create:water_wheel_structure")
+    expect(ring, f"the large water wheel puts down its structure ({ring})")
+    op.run("gamemode creative CreateOp", 0.3)
+    op.look_at(101.5, fy + 2.5, zw + 0.5)
+    op.dig(101, fy + 2, zw)
+    op.pump(0.8)
+    op.run("gamemode survival CreateOp", 0.3)
+    gone = passed(op, f"if block 100 {fy + 1} {zw} minecraft:air") and passed(op, f"if block 99 {fy} {zw} minecraft:air")
+    expect(gone, f"breaking its structure breaks the wheel ({gone})")
+
+    # 65. The vertical gearbox's item puts a gearbox down on its side.
+    zv = 480
+    near(100, fy, zv - 3)
+    op.run(f"fill 98 {fy} {zv - 1} 102 {fy + 2} {zv + 1} air")
+    op.run(f"setblock 100 {fy - 1} {zv} minecraft:stone", 0.3)
+    give_held("create:vertical_gearbox")
+    op.look_at(100.5, fy - 0.5, zv + 0.5)
+    op.use_on(100, fy - 1, zv, 1)
+    op.pump(0.8)
+    vg = "".join(op.run(f"create info 100 {fy} {zv}", 0.4))
+    expect("Gearbox" in vg and (passed(op, f"if block 100 {fy} {zv} create:gearbox[axis=x]") or passed(op, f"if block 100 {fy} {zv} create:gearbox[axis=z]")), f"the vertical gearbox lies on its side ({vg})")
+
+    # 66. A desk bell rung by hand lights the lamp beside it.
+    zb = 490
+    near(100, fy, zb - 3)
+    op.run(f"fill 98 {fy} {zb - 1} 103 {fy + 2} {zb + 1} air")
+    op.run(f"setblock 100 {fy} {zb} create:desk_bell")
+    op.run(f"setblock 101 {fy} {zb} minecraft:redstone_lamp", 0.4)
+    give_held("minecraft:stick")
+    op.run("clear CreateOp", 0.3)
+    op.use_on(100, fy, zb, 1)
+    op.pump(0.3)
+    bell = passed(op, f"if block 101 {fy} {zb} minecraft:redstone_lamp[lit=true]", 0.1)
+    expect(bell, f"the desk bell gives a pulse ({bell})")
+
+    # 67. A placard holds an item; the same item used on it lights the lamp, another does
+    # not.
+    zp = 500
+    near(100, fy, zp - 3)
+    op.run(f"fill 98 {fy} {zp - 1} 103 {fy + 2} {zp + 1} air")
+    op.run(f"setblock 100 {fy} {zp} create:placard")
+    op.run(f"setblock 101 {fy} {zp} minecraft:redstone_lamp", 0.4)
+    give_held("minecraft:iron_ingot", 3)
+    op.use_on(100, fy, zp, 1)
+    op.pump(0.6)
+    give_held("minecraft:dirt")
+    op.use_on(100, fy, zp, 1)
+    op.pump(0.4)
+    wrong = passed(op, f"if block 101 {fy} {zp} minecraft:redstone_lamp[lit=true]", 0.1)
+    give_held("minecraft:iron_ingot")
+    op.use_on(100, fy, zp, 1)
+    op.pump(0.3)
+    right = passed(op, f"if block 101 {fy} {zp} minecraft:redstone_lamp[lit=true]", 0.1)
+    expect(right and not wrong, f"the placard answers its own item only (right {right}, wrong {wrong})")
+
+    # 68. An item hatch on a chest puts the held stack into it.
+    zh = 510
+    near(100, fy, zh - 3)
+    op.run(f"fill 98 {fy} {zh - 1} 103 {fy + 2} {zh + 1} air")
+    op.run(f"setblock 100 {fy} {zh} minecraft:chest")
+    op.run(f"setblock 100 {fy + 1} {zh} create:item_hatch", 0.4)
+    give_held("minecraft:cobblestone", 5)
+    op.use_on(100, fy + 1, zh, 2)
+    op.pump(0.6)
+    hatch = "".join(op.run(f"data get block 100 {fy} {zh} Items", 0.5))
+    expect("cobblestone" in hatch, f"the item hatch fills the chest ({hatch})")
+
+    # 69. Tree fertilizer grows a sapling into a tree at once.
+    zf = 520
+    near(100, fy, zf - 5)
+    op.run(f"fill 95 {fy} {zf - 4} 105 {fy + 12} {zf + 4} air")
+    op.run(f"setblock 100 {fy - 1} {zf} minecraft:grass_block")
+    op.run(f"setblock 100 {fy} {zf} minecraft:birch_sapling", 0.4)
+    give_held("create:tree_fertilizer")
+    op.use_on(100, fy, zf, 1)
+    op.pump(1.0)
+    tree = passed(op, f"if block 100 {fy} {zf} minecraft:birch_log")
+    expect(tree, f"tree fertilizer grows the tree ({tree})")
+
+    # 70. A turning mysterious cuckoo clock's show ends with a bang that takes it away.
+    zc = 530
+    near(100, fy, zc - 5)
+    op.run(f"fill 97 {fy} {zc - 2} 103 {fy + 2} {zc + 2} air")
+    op.run(f"setblock 100 {fy} {zc} create:mysterious_cuckoo_clock")
+    op.run(f"setblock 100 {fy} {zc + 1} create:creative_motor[facing=north]", 0.8)
+    clock = "".join(op.run(f"create info 100 {fy} {zc}", 0.4))
+    op.run(f"create clock show 100 {fy} {zc}", 3.5)
+    boom = passed(op, f"if block 100 {fy} {zc} minecraft:air")
+    expect("RPM" in clock and boom, f"the mysterious clock's surprise goes off ({clock}, gone {boom})")
+
+    # 71. A peculiar bell over soul fire turns haunted.
+    zq = 540
+    near(100, fy, zq - 3)
+    op.run(f"fill 98 {fy} {zq - 1} 102 {fy + 2} {zq + 1} air")
+    op.run(f"setblock 100 {fy - 1} {zq} minecraft:soul_soil")
+    op.run(f"setblock 100 {fy} {zq} minecraft:soul_fire")
+    op.run(f"setblock 100 {fy + 1} {zq} create:peculiar_bell", 0.6)
+    haunted = passed(op, f"if block 100 {fy + 1} {zq} create:haunted_bell")
+    expect(haunted, f"the peculiar bell over soul fire is haunted ({haunted})")
+
+    # 72. A packager packs the chest behind it into an addressed package on a redstone
+    # pulse and puts it in the chest in front; opening the package gives the items back.
+    zk = 550
+    near(100, fy, zk - 4)
+    op.run(f"fill 97 {fy} {zk - 2} 104 {fy + 2} {zk + 2} air")
+    op.run(f"setblock 99 {fy} {zk} minecraft:chest")
+    op.run(f"setblock 100 {fy} {zk} create:packager[facing=east]")
+    op.run(f"setblock 101 {fy} {zk} minecraft:chest", 0.4)
+    op.run(f"item replace block 99 {fy} {zk} container.0 with minecraft:diamond 5")
+    op.run(f"item replace block 99 {fy} {zk} container.1 with minecraft:emerald 3", 0.3)
+    op.run(f"create address 100 {fy} {zk} Storage", 0.3)
+    op.run(f"setblock 100 {fy + 1} {zk} minecraft:redstone_block", 1.0)
+    boxed = "".join(op.run(f"data get block 101 {fy} {zk} Items", 0.5))
+    empty = "".join(op.run(f"data get block 99 {fy} {zk} Items", 0.5))
+    pinfo = "".join(op.run(f"create info 100 {fy} {zk}", 0.4))
+    expect("cardboard_package" in boxed and "diamond" not in empty and "Storage" in pinfo, f"the packager packs the chest ({boxed} / {empty} / {pinfo})")
+    op.run("clear CreateOp", 0.3)
+    op.run(f"item replace entity CreateOp hotbar.0 from block 101 {fy} {zk} container.0", 0.4)
+    op.send(54, struct.pack('>h', 0)); op.pump(0.3)
+    op.use_item(0, 0)
+    op.pump(0.8)
+    got = "".join(op.run("clear CreateOp minecraft:diamond 0", 0.4))
+    expect("5" in got, f"opening the package gives its items ({got})")
+
+    # 73. A redstone requester on the same network as a stock link orders diamonds: the
+    # packager under the link packs three into a package addressed to the requester.
+    import re as _re
+    zl = 560
+    near(100, fy, zl - 4)
+    op.run(f"fill 97 {fy} {zl - 2} 106 {fy + 2} {zl + 2} air")
+    op.run(f"setblock 99 {fy} {zl} minecraft:chest")
+    op.run(f"setblock 100 {fy} {zl} create:packager[facing=east]")
+    op.run(f"setblock 101 {fy} {zl} minecraft:chest")
+    op.run(f"setblock 100 {fy + 1} {zl} create:stock_link", 0.4)
+    op.run(f"item replace block 99 {fy} {zl} container.0 with minecraft:diamond 10", 0.3)
+    linfo = "".join(op.run(f"create info 100 {fy + 1} {zl}", 0.4))
+    net = (_re.search(r"#(\d+)", linfo) or [None, "0"])[1]
+    op.run(f"setblock 104 {fy} {zl} create:redstone_requester", 0.4)
+    op.run(f"create network 104 {fy} {zl} {net}")
+    op.run(f"create requester 104 {fy} {zl} diamond*3")
+    op.run(f"create address 104 {fy} {zl} Home", 0.3)
+    op.run(f"setblock 105 {fy} {zl} minecraft:redstone_block", 1.2)
+    got = "".join(op.run(f"data get block 101 {fy} {zl} Items", 0.5))
+    left = "".join(op.run(f"data get block 99 {fy} {zl} Items", 0.5))
+    expect("Home" in got and "diamond x3" in got and "count: 7" in left, f"the requester's order is packed and sent ({linfo} / {got} / {left})")
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")

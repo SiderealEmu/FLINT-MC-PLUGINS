@@ -233,7 +233,7 @@ def gauge(kind):
     return img
 
 
-ITEMS = {"andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_flour", "dough",
+ITEMS = {"transmitter", "pulp", "cardboard", "cardboard_package", "package_filter", "vertical_gearbox", "tree_fertilizer", "placard", "andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_flour", "dough",
          "propeller", "wrench", "goggles", "crushed_raw_iron", "crushed_raw_gold", "crushed_raw_copper",
          "crushed_raw_zinc", "raw_zinc", "zinc_ingot", "zinc_nugget", "copper_nugget", "brass_ingot",
          "brass_nugget", "brass_sheet", "experience_nugget", "cinder_flour", "powdered_obsidian", "whisk",
@@ -1320,6 +1320,166 @@ def main():
     rect(tea, 5, 6, 11, 13, (150, 96, 50))
     rect(tea, 12, 6, 14, 10, (230, 230, 236))
     save("builders_tea", tea)
+
+    # The large water wheel: dark paddles on spruce, a hub in the middle; its structure
+    # blocks show paddles only.
+    big = new(WOOD)
+    for i in range(16):
+        big.putpixel((i, 7), WOOD_DARK)
+        big.putpixel((7, i), WOOD_DARK)
+    disc(big, 8, 8, 4, WOOD_DARK, None)
+    shaft_end(big)
+    save("large_water_wheel_face", big)
+    bside = new(WOOD)
+    for x in range(0, 16, 4):
+        rect(bside, x, 0, x + 2, 16, WOOD_DARK)
+    save("large_water_wheel_side", bside)
+    struct = new(WOOD)
+    for x in range(0, 16, 4):
+        rect(struct, x, 0, x + 1, 16, WOOD_DARK)
+    rect(struct, 0, 0, 16, 1, WOOD_DARK)
+    save("water_wheel_structure", struct)
+    # The flywheel: a brass rim with spokes.
+    fly = new(BACKING)
+    disc(fly, 8, 8, 7.5, GOLD[0], GOLD_DARK)
+    disc(fly, 8, 8, 5.5, (52, 54, 56), None)
+    for i in range(3, 13):
+        fly.putpixel((i, 7), GOLD_DARK)
+        fly.putpixel((7, i), GOLD_DARK)
+    shaft_end(fly)
+    save("flywheel_face", fly)
+    fside = new(GOLD)
+    rect(fside, 0, 0, 16, 2, GOLD_DARK)
+    rect(fside, 0, 14, 16, 16, GOLD_DARK)
+    save("flywheel_side", fside)
+
+    # The cuckoo clock: a wooden house with a dial; the mysterious one has a creeper's face
+    # under the dial.
+    cside = new(WOOD)
+    rect(cside, 0, 0, 16, 2, WOOD_DARK)
+    save("clock_side", cside)
+    ctop = new(WOOD)
+    for i in range(16):
+        ctop.putpixel((i, 8), WOOD_DARK)
+    save("clock_top", ctop)
+    for name, below in (("clock_front", None), ("mysterious_clock_front", (80, 160, 60))):
+        f = new(WOOD)
+        disc(f, 8, 6, 4.5, (236, 230, 210), WOOD_DARK)
+        rect(f, 8, 3, 9, 7, BLACK)
+        rect(f, 8, 6, 11, 7, BLACK)
+        rect(f, 6, 12, 10, 15, WOOD_DARK)
+        if below:
+            rect(f, 6, 12, 10, 15, below)
+            f.putpixel((7, 13), BLACK)
+            f.putpixel((8, 13), BLACK)
+        save(name, f)
+    # Bells: brass, the haunted one blue-grey with a soul glow.
+    for name, body, dark in (("peculiar_bell", GOLD[0], GOLD_DARK), ("haunted_bell", (90, 110, 120), (40, 60, 70))):
+        b = new(BACKING)
+        rect(b, 5, 3, 11, 12, body)
+        rect(b, 3, 10, 13, 13, body)
+        rect(b, 3, 12, 13, 13, dark)
+        rect(b, 7, 1, 9, 3, dark)
+        if name == "haunted_bell":
+            b.putpixel((7, 7), (120, 220, 230))
+            b.putpixel((8, 7), (120, 220, 230))
+        save(name, b)
+    db = casing()
+    disc(db, 8, 8, 4, GOLD[0], GOLD_DARK)
+    save("desk_bell_top", db)
+    save("desk_bell_side", casing())
+    # The placard: a brass frame round a see-through middle.
+    pl = new()
+    rect(pl, 0, 0, 16, 2, GOLD_DARK)
+    rect(pl, 0, 14, 16, 16, GOLD_DARK)
+    rect(pl, 0, 0, 2, 16, GOLD_DARK)
+    rect(pl, 14, 0, 16, 16, GOLD_DARK)
+    rect(pl, 1, 1, 15, 2, GOLD[0])
+    rect(pl, 1, 1, 2, 15, GOLD[0])
+    save("placard", pl)
+    hatch = casing()
+    rect(hatch, 3, 3, 13, 13, IRON[0])
+    for y in (5, 8, 11):
+        rect(hatch, 4, y, 12, y + 1, IRON_DARK)
+    save("item_hatch", hatch)
+    # Items: the vertical gearbox, and the tree fertilizer's bag.
+    vg = new()
+    rect(vg, 3, 3, 13, 13, ANDESITE[1])
+    rect(vg, 3, 3, 13, 4, CASING_EDGE)
+    rect(vg, 3, 12, 13, 13, CASING_EDGE)
+    disc(vg, 8, 8, 3, WOOD[0], WOOD_DARK)
+    save("vertical_gearbox", vg)
+    tf = new()
+    rect(tf, 4, 5, 12, 14, (210, 200, 170))
+    rect(tf, 5, 3, 11, 5, (180, 170, 140))
+    disc(tf, 8, 9, 2.5, (80, 170, 70), (50, 120, 40))
+    save("tree_fertilizer", tf)
+
+    # Logistics: pulp, cardboard, the cardboard block, packages, the package filter and the
+    # packager.
+    CARD = [(180, 140, 96), (192, 152, 106), (166, 128, 86)]
+    CARD_DARK = (120, 90, 58)
+    pulp = new()
+    disc(pulp, 8, 9, 5, (200, 190, 160), (150, 140, 110))
+    save("pulp", pulp)
+    tr = new()
+    rect(tr, 7, 1, 9, 7, COPPER[0])
+    rect(tr, 3, 7, 13, 10, COPPER[2])
+    rect(tr, 5, 10, 11, 13, RED)
+    save("transmitter", tr)
+    card = new()
+    rect(card, 2, 3, 14, 13, CARD[0])
+    rect(card, 2, 12, 14, 13, CARD_DARK)
+    save("cardboard", card)
+    cb = new(CARD)
+    for y in (4, 8, 12):
+        rect(cb, 0, y, 16, y + 1, CARD_DARK)
+    save("cardboard_block", cb)
+    pk = new()
+    rect(pk, 2, 3, 14, 14, CARD[0])
+    rect(pk, 2, 3, 14, 5, CARD[1])
+    rect(pk, 7, 3, 9, 14, (210, 190, 130))
+    rect(pk, 2, 13, 14, 14, CARD_DARK)
+    save("cardboard_package", pk)
+    pf = new()
+    rect(pf, 2, 6, 14, 10, (220, 220, 220))
+    rect(pf, 1, 7, 3, 9, (160, 160, 170))
+    rect(pf, 13, 7, 15, 9, (160, 160, 170))
+    rect(pf, 5, 7, 11, 9, CARD[0])
+    save("package_filter", pf)
+    ps = casing()
+    rect(ps, 3, 3, 13, 13, CARD[0])
+    rect(ps, 7, 3, 9, 13, (210, 190, 130))
+    save("packager_side", ps)
+    pfr = casing()
+    rect(pfr, 3, 3, 13, 13, HOLE)
+    for y in (5, 8, 11):
+        rect(pfr, 3, y, 13, y + 1, IRON_DARK)
+    save("packager_front", pfr)
+    link = new(BACKING)
+    rect(link, 4, 4, 12, 12, GOLD[0])
+    rect(link, 7, 1, 9, 4, IRON_DARK)
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x + 0.5 - 8, y + 0.5 - 8)
+            if 5.5 < d <= 6.5:
+                link.putpixel((x, y), (120, 200, 230))
+    save("stock_link", link)
+    st = casing()
+    rect(st, 3, 3, 13, 9, (40, 60, 50))
+    for x in range(4, 12, 2):
+        rect(st, x, 8 - (x % 5), x + 1, 8, (100, 220, 120))
+    save("stock_ticker_side", st)
+    stt = casing()
+    rect(stt, 4, 4, 12, 12, GOLD[0])
+    save("stock_ticker_top", stt)
+    rq = casing()
+    rect(rq, 4, 4, 12, 12, CARD[0])
+    rect(rq, 7, 4, 9, 12, RED)
+    save("requester_side", rq)
+    rqt = casing()
+    disc(rqt, 8, 8, 3, RED, (120, 20, 20))
+    save("requester_top", rqt)
 
 
 if __name__ == "__main__":

@@ -43,6 +43,10 @@ impl List {
 /// Whether a block's filter lets an item through: an item id matches itself; a list
 /// filter its list.
 pub fn matches(filter: &str, id: &str) -> bool {
+    // A package filter: packages whose address it matches.
+    if let Some(addr) = filter.strip_prefix("@a:") {
+        return crate::packages::address_of_id(id).is_some_and(|a| crate::packages::match_address(&a, addr));
+    }
     match List::decode(filter) {
         Some(l) => l.allows(id),
         None => filter == id,
@@ -51,6 +55,9 @@ pub fn matches(filter: &str, id: &str) -> bool {
 
 /// How a filter shows in a block's info.
 pub fn show(filter: &str) -> String {
+    if let Some(addr) = filter.strip_prefix("@a:") {
+        return format!("packages to {addr}");
+    }
     match List::decode(filter) {
         Some(l) => {
             let names: Vec<&str> = l.items.iter().map(|i| i.trim_start_matches("minecraft:")).collect();
@@ -74,6 +81,9 @@ pub fn filter_string(stack: Option<&ItemStack>) -> Option<String> {
     let s = stack?;
     if s.id == FILTER {
         return Some(list_of(s).encode());
+    }
+    if s.id == crate::packages::PACKAGE_FILTER {
+        return Some(format!("@a:{}", crate::packages::filter_address(s)));
     }
     Some(s.id.clone())
 }
