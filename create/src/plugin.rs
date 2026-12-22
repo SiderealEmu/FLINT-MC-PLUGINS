@@ -1125,6 +1125,13 @@ impl Plugin for Create {
         if hand == Hand::MainHand && crate::processing::catch_blaze(&player, &entity, &held) {
             return Outcome::Cancel;
         }
+        // Sneaking with a wrench on a loaded cart picks it up with its load.
+        if hand == Hand::MainHand && held == WRENCH && player.sneaking && self.mounts.contains_key(&entity.id) {
+            if self.first_use(player.id) {
+                crate::cart::pick_up(self, &player, &entity);
+            }
+            return Outcome::Cancel;
+        }
         // A shopping list handed to a seated stock keeper.
         if hand == Hand::MainHand && held == crate::shops::LIST {
             if let Some(t) = crate::shops::keeper_ticker(self, entity.id) {
@@ -1339,6 +1346,15 @@ impl Plugin for Create {
                 player.send_action_bar("§6Ejector target set: place the ejector in line with it");
                 return Outcome::Cancel;
             }
+        }
+        // A picked-up minecart contraption goes back onto a rail.
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::cart::ITEM) {
+            if let Some(b) = block {
+                if self.first_use(player.id) {
+                    crate::cart::place(self, &player, b, item.as_ref().unwrap());
+                }
+            }
+            return Outcome::Cancel;
         }
         // Sneak-using track lays a run between two clicked places.
         if hand == Hand::MainHand && player.sneaking && item.as_ref().is_some_and(|i| i.id == crate::train::TRACK) {

@@ -1005,6 +1005,15 @@ def main():
     for y in (5, 8, 11):
         rect(ts, 5, y, 11, y + 1, (60, 60, 70))
     save("schedule", ts)
+    # Minecart contraption: a cart with a crate of andesite casing riding it.
+    mc = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(mc, 1, 9, 15, 14, (110, 110, 118))
+    rect(mc, 2, 10, 14, 13, (70, 70, 78))
+    disc(mc, 4, 14, 1, (40, 40, 44))
+    disc(mc, 12, 14, 1, (40, 40, 44))
+    rect(mc, 4, 2, 12, 9, (160, 150, 130))
+    rect(mc, 5, 3, 11, 8, (120, 110, 95))
+    save("minecart_contraption", mc)
     # List filter: a brass frame round a mesh.
     fl = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     rect(fl, 2, 2, 14, 14, (200, 160, 60))

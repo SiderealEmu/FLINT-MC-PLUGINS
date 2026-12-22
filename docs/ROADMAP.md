@@ -124,7 +124,9 @@ running along turning gantry shafts to the end of the line), the clockwork beari
 and minute hands, three modes), seats, and the actors drills, saws (felling trees),
 harvesters and ploughs, the elevator pulley (floors, calls, Create's speeding up and
 slowing down), redstone contacts and minecart contraptions (the cart assembler sits under
-a vanilla rail, since Flint has no plugin rails) are done too. So are the mechanical roller
+a vanilla rail, since Flint has no plugin rails; sneaking with a wrench picks a loaded cart
+up as a Minecart Contraption item, containers and all, and the item used on a rail puts it
+back) are done too. So are the mechanical roller
 (tunnel mode: it crushes what stands in the two blocks over the ground ahead and hurts what
 is there) and portable storage and fluid interfaces (two facing each other trade with the
 containers or tanks joined to the far one; a redstone signal keeps them apart). Still to do:

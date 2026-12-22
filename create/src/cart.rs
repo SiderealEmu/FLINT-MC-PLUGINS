@@ -324,3 +324,137 @@ mod tests {
         assert!((follow(170.0, -1.0, 0.1) - 185.7106).abs() < 1e-3);
     }
 }
+
+// ---------------------------------------------------------------- picking carts up
+
+/// A minecart contraption as an item (`MinecartContraptionItem`): the cart and what rode
+/// it, with the contents of its containers.
+pub const ITEM: &str = "create:minecart_contraption";
+const ITEM_KEY: &str = "create_cart";
+/// The most blocks a cart picked up may carry.
+const MOST: usize = 256;
+
+/// `MinecartContraptionItem.wrenchCanBeUsedToPickUpMinecartContraptions`: sneaking with a
+/// wrench on a loaded cart puts it down where it is and picks cart and load up together.
+pub fn pick_up(c: &mut Create, player: &Player, cart: &Entity) -> bool {
+    let Some(m) = c.mounts.get(&cart.id).cloned() else { return false };
+    let say = |s: &str| server::send_action_bar(player.id, &format!("§6Minecart Contraption§7: {s}"));
+    let Some(st) = server::get_structure(m.id) else { return false };
+    if st.blocks as usize > MOST {
+        say(&format!("§ctoo big to carry (at most {MOST} blocks)"));
+        return true;
+    }
+    // Down square where it stands, then read off and taken away.
+    let quarter = ((m.heading - m.start) / 90.0).round() * 90.0;
+    let at = st.at;
+    let base = Vec3::new(at.x.floor() + 0.5, (at.y - 0.5).round() + 0.5, at.z.floor() + 0.5);
+    let _ = server::move_structure(m.id, base, Turn::about(up(), quarter), 0);
+    let places = contraption::places(m.id);
+    if !contraption::land(c, m.id) {
+        say("§csomething is in the way");
+        return true;
+    }
+    c.mounts.remove(&cart.id);
+    let origin = (base.x.floor() as i32, base.y.floor() as i32, base.z.floor() as i32);
+    let mut entries = Vec::new();
+    for b in &places {
+        let s = server::get_block(*b);
+        if world::is_air(&s) {
+            continue;
+        }
+        let items = server::container(*b).map(|slots| {
+            slots
+                .iter()
+                .enumerate()
+                .filter_map(|(i, x)| x.as_ref().map(|x| format!("{i}~{}~{}", x.id, x.count)))
+                .collect::<Vec<_>>()
+                .join("^")
+        });
+        entries.push(format!("{},{},{}={}{}", b.x - origin.0, b.y - origin.1, b.z - origin.2, s.replace(['"', ';'], ""), items.map(|i| format!("#{i}")).unwrap_or_default()));
+    }
+    // Containers first emptied, so nothing spills.
+    for b in &places {
+        if let Some(slots) = server::container(*b) {
+            for i in 0..slots.len() {
+                let _ = server::set_container_slot(*b, i as u32, None);
+            }
+        }
+    }
+    for b in &places {
+        let _ = server::set_block(*b, "minecraft:air");
+    }
+    server::remove_entity(cart.id);
+    let item = ItemStack::new(ITEM, 1).components(&format!("{{\"minecraft:custom_data\":{{{ITEM_KEY}:\"{}\"}}}}", entries.join(";"))).lore(&format!("§7{} blocks", entries.len()));
+    if server::give_item(player.id, &item).is_err() {
+        let _ = server::drop_item(&item, player.location);
+    }
+    crate::advancements::award(c, &player.name, "cart_pickup");
+    say("§apicked up");
+    true
+}
+
+fn entries_of(s: &ItemStack) -> Vec<String> {
+    let Some(comp) = s.components.as_deref() else { return Vec::new() };
+    let Some(at) = comp.find(ITEM_KEY) else { return Vec::new() };
+    let body: String = comp[at + ITEM_KEY.len()..].trim_start_matches([':', ' ', '"']).chars().take_while(|ch| *ch != '"').collect();
+    body.split(';').filter(|e| !e.is_empty()).map(str::to_string).collect()
+}
+
+/// The item used on a rail: a cart goes onto it with its load, which is picked up again
+/// to ride it.
+pub fn place(c: &mut Create, player: &Player, rail: BlockPos, held: &ItemStack) -> bool {
+    let say = |s: &str| server::send_action_bar(player.id, &format!("§6Minecart Contraption§7: {s}"));
+    if !world::id(&server::get_block(rail)).ends_with("rail") {
+        return false;
+    }
+    let mut blocks: Vec<(BlockPos, String, Option<String>)> = Vec::new();
+    for e in entries_of(held) {
+        let Some((pos, rest)) = e.split_once('=') else { continue };
+        let v: Vec<i32> = pos.split(',').filter_map(|x| x.parse().ok()).collect();
+        if v.len() != 3 {
+            continue;
+        }
+        let (state, items) = match rest.split_once('#') {
+            Some((s, i)) => (s.to_string(), Some(i.to_string())),
+            None => (rest.to_string(), None),
+        };
+        blocks.push((BlockPos::in_dimension(rail.dimension, rail.x + v[0], rail.y + v[1], rail.z + v[2]), state, items));
+    }
+    if blocks.is_empty() {
+        return false;
+    }
+    if blocks.iter().any(|(b, _, _)| !world::is_air(&server::get_block(*b))) {
+        say("§cthere is no room for its load here");
+        return true;
+    }
+    let mid = rail.center();
+    let Ok(cart) = server::spawn_entity("minecraft:minecart", Location { y: rail.y as f64 + 0.0625, ..mid }, None) else { return true };
+    for (b, s, items) in &blocks {
+        let _ = server::set_block(*b, s);
+        if let Some(items) = items {
+            for it in items.split('^').filter(|x| !x.is_empty()) {
+                let p: Vec<&str> = it.split('~').collect();
+                if let [slot, id, n] = p[..] {
+                    let _ = server::set_container_slot(*b, slot.parse().unwrap_or(0), Some(&crate::assembly::stack(id, n.parse().unwrap_or(1))));
+                }
+            }
+        }
+        c.changed(*b, "minecraft:air", s);
+    }
+    let k = state::key(&rail);
+    let rail_at = k.1;
+    let tops: Vec<crate::kinetics::Pos> = blocks.iter().map(|(b, _, _)| state::key(b).1).collect();
+    let lifted = contraption::lift(c, k.0, &tops, rail_at);
+    let Ok(id) = lifted else {
+        say("§ccould not load the cart");
+        return true;
+    };
+    let heading = rail_heading(&server::get_block(rail));
+    let rise = 0.5 - 0.0625;
+    c.mounts.insert(cart, Mount { id, mode: 0, rise, heading, start: heading });
+    if player.game_mode != GameMode::Creative {
+        server::take_item(player.id, ITEM, 1);
+    }
+    say("§aon the rails");
+    true
+}

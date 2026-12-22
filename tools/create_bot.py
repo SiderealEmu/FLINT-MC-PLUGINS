@@ -2568,6 +2568,61 @@ def main():
     op.run("clear CreateOp", 0.3)
     expect(off and crushed, f"controls set to drills leave the roller working ({off}, {crushed}, {info(op, 150, fy, zc3)})")
 
+    # 107. A loaded minecart picked up with a wrench (sneaking) becomes an item, chest
+    # contents and all; used on a rail, it is a loaded cart again.
+    import re
+    zr = 1210
+    near(193, fy, zr - 3)
+    op.run(f"fill 186 {fy} {zr - 1} 200 {fy + 3} {zr + 1} air")
+    op.run(f"setblock 190 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"setblock 190 {fy - 1} {zr + 1} minecraft:redstone_block")
+    op.run(f"fill 189 {fy} {zr} 199 {fy} {zr} minecraft:rail[shape=east_west]")
+    op.run(f'setblock 190 {fy + 1} {zr} minecraft:chest{{Items:[{{Slot:0b,id:"minecraft:diamond",count:3}}]}}', 0.5)
+    before = len(op.events)
+    op.run(f"summon minecart 190.5 {fy} {zr}.5", 1.0)
+    carts = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    op.pump(1.0)
+    rode = passed(op, f"if block 190 {fy + 1} {zr} minecraft:air")
+    give_held("create:wrench")
+    op.run(f"tp CreateOp 191.5 {fy} {zr - 1}.5", 0.4)
+    op.sneak(True)
+    for eid in carts:
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x01")
+        op.pump(0.4)
+    op.sneak(False)
+    op.pump(0.5)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.6))
+    got = "minecart_contraption" in inv
+    gone = not passed(op, "if entity @e[type=minecart,distance=..40]")
+    back = chest = False
+    m = re.search(r'Slot: (\d+)b[^{}]*?(?:\{[^{}]*?\{[^{}]*minecart_contraption)', inv)
+    if got:
+        slot = None
+        for part in re.split(r'\}, \{', inv):
+            if "minecart_contraption" in part:
+                sm = re.search(r'Slot: (\d+)b', part)
+                slot = int(sm.group(1)) if sm else None
+        if slot is not None and slot != 0:
+            op.run(f"item replace entity CreateOp hotbar.0 from entity CreateOp {'hotbar.' + str(slot) if slot < 9 else 'inventory.' + str(slot - 9)}", 0.3)
+        op.run(f"setblock 190 {fy - 1} {zr} stone", 0.3)
+        op.run(f"setblock 190 {fy - 1} {zr + 1} stone", 0.3)
+        op.use_on(194, fy, zr, 1)
+        op.pump(1.0)
+        back = passed(op, "if entity @e[type=minecart,distance=..40]") and passed(op, f"if block 194 {fy + 1} {zr} minecraft:air")
+        op.run(f"setblock 196 {fy - 1} {zr} create:cart_assembler", 0.3)
+        op.run(f"summon armor_stand 194.5 {fy} {zr}.5 {{Invisible:1b,NoGravity:1b}}", 0.2)
+        op.run(f"kill @e[type=armor_stand]", 0.2)
+        op.run("execute as @e[type=minecart] run data merge entity @s {Motion:[0.4d,0d,0d]}", 0.2)
+        for _ in range(10):
+            op.pump(1.0)
+            if passed(op, f"if block 196 {fy + 1} {zr} minecraft:chest"):
+                chest = True
+                break
+        chest = chest and "diamond" in "".join(op.run(f"data get block 196 {fy + 1} {zr} Items", 0.4))
+    expect(rode and got and gone, f"a wrench picks up a loaded cart as an item ({rode}, {got}, {gone}, carts {carts})")
+    expect(back and chest, f"the item puts the cart back on a rail, and its chest still holds the diamonds ({back}, {chest})")
+    op.run("kill @e[type=minecart]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
