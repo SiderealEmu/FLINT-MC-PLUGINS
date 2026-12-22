@@ -864,7 +864,10 @@ fn check_funnels(c: &mut Create, ck: Key, i: usize, pos: f32, next: f32, positiv
             continue;
         }
         let blocking = ff == mf.opposite();
-        let entry = here as f32 + 0.5;
+        let mut entry = here as f32 + 0.5;
+        if f.extended {
+            entry += if positive { -0.499 } else { 0.499 };
+        }
         let crossed = if positive { next > entry } else { next < entry };
         if !crossed {
             return FunnelHit::Pass;
