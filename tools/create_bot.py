@@ -2464,6 +2464,45 @@ def main():
     op.run("kill @e[type=armor_stand,tag=pl]", 0.3)
     expect(xs and max(xs) > 155.0, f"a pushed plough throws the armour stand ahead (x {xs}, {info(op, 150, fy, zp)})")
 
+    # 103. A train of two carriages (a gap between them) runs to its station as one train
+    # and is put down with the gap kept.
+    zt = 1170
+    near(224, fy, zt - 4)
+    op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 1} air")
+    op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zt} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zt} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 228 {fy + 1} {zt} create:small_bogey[facing=east]")
+    op.run(f"setblock 229 {fy + 1} {zt} create:railway_casing", 0.5)
+    give_held("create:super_glue")
+    for a2, b2 in ((223, 226), (228, 229)):
+        near(a2 + 1, fy, zt - 3)
+        op.use_on(a2, fy + 1, zt, 2)
+        op.pump(0.5)
+        op.use_on(b2, fy + 1, zt, 2)
+        op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zt + 1} name Nu", 0.3)
+    op.run(f"create station 238 {fy} {zt + 1} name Xi", 0.3)
+    r = " ".join(op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6))
+    gone = passed(op, f"if block 229 {fy + 1} {zt} minecraft:air") and passed(op, f"if block 223 {fy + 1} {zt} minecraft:air")
+    op.run(f"create station 222 {fy} {zt + 1} schedule 0 Xi", 0.3)
+    near(236, fy, zt - 4)
+    there = ""
+    for _ in range(15):
+        op.pump(1.0)
+        there = info(op, 238, fy, zt + 1)
+        if "a train is here" in there:
+            break
+    op.pump(1.0)
+    op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
+    row = "".join("B" if passed(op, f"if block {x} {fy + 1} {zt} create:small_bogey", 0.1) else "C" if passed(op, f"if block {x} {fy + 1} {zt} create:railway_casing", 0.1) else "K" if passed(op, f"if block {x} {fy + 1} {zt} create:controls", 0.1) else "." for x in range(228, 242))
+    expect(gone and "a train is here" in there and "BCKB.BC" in row, f"two carriages run as one train and land with their gap ({r}, {gone}, {there}, row from 228: {row})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

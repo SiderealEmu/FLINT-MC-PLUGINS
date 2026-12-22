@@ -144,6 +144,8 @@ pub struct Create {
     pub station_forms: HashMap<u32, Key>,
     pub schedule_forms: HashSet<u32>,
     pub trains: HashMap<i32, crate::train::Train>,
+    /// Further carriages' structures, and the train (its first carriage) they belong to.
+    pub train_cars: HashMap<i32, i32>,
     pub signals: std::collections::HashSet<Key>,
     pub track_observers: std::collections::HashSet<Key>,
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,

@@ -68,6 +68,20 @@ pub struct Train {
     pub pick: i8,
     /// Where along the path a red signal holds it (checked every few ticks).
     pub held: Option<f64>,
+    /// The carriages behind or ahead of the first (`Carriage`): each its own structure,
+    /// following the same track a set distance from the first carriage's pivot bogey, and
+    /// turning on its own bogeys, so carriages bend apart on curves.
+    pub cars: Vec<Car>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Car {
+    pub id: i32,
+    /// Its pivot bogey and far bogey, along the track from the first carriage's pivot.
+    pub da: f64,
+    pub db: Option<f64>,
+    pub yaw0: f64,
+    pub heading: f64,
 }
 
 fn is_track(s: &str) -> bool {
@@ -183,6 +197,26 @@ fn route(dim: u8, from: Pos, not: Option<Pos>, to: Pos) -> Option<Vec<Pos>> {
 }
 
 impl Train {
+    /// The places along the track of every bogey of every carriage.
+    fn bogeys(&self) -> Vec<f64> {
+        let mut v = vec![self.a];
+        v.extend(self.b);
+        for car in &self.cars {
+            v.push(self.a + car.da);
+            v.extend(car.db.map(|d| self.a + d));
+        }
+        v
+    }
+
+    /// The rearmost and the foremost bogey along the track.
+    fn lo(&self) -> f64 {
+        self.bogeys().into_iter().fold(f64::MAX, f64::min)
+    }
+
+    fn hi(&self) -> f64 {
+        self.bogeys().into_iter().fold(f64::MIN, f64::max)
+    }
+
     fn point(&self, s: f64) -> (f64, f64, f64) {
         let n = self.pts.len();
         let s = s.clamp(0.0, (n - 1) as f64);
@@ -195,7 +229,7 @@ impl Train {
     /// Room on the track ahead of the front (the larger of the bogeys' places) and behind
     /// the back, laying more path as needed.
     fn extend(&mut self) {
-        let front = self.a.max(self.b.unwrap_or(self.a));
+        let front = self.hi();
         while (self.pts.len() as f64 - 1.0) - front < 4.0 && self.pts.len() >= 2 {
             let n = self.pts.len();
             match next_piece(self.dim, self.pts[n - 2], self.pts[n - 1], if self.speed >= 0.0 { self.pick } else { 0 }) {
@@ -203,7 +237,7 @@ impl Train {
                 _ => break,
             }
         }
-        let back = self.a.min(self.b.unwrap_or(self.a));
+        let back = self.lo();
         while back < 4.0 && self.pts.len() >= 2 {
             match next_piece(self.dim, self.pts[1], self.pts[0], if self.speed < 0.0 { -self.pick } else { 0 }) {
                 Some(p) if !self.pts[..8.min(self.pts.len())].contains(&p) => {
@@ -218,12 +252,12 @@ impl Train {
                 }
                 _ => break,
             }
-            if self.a.min(self.b.unwrap_or(self.a)) >= 4.0 {
+            if self.lo() >= 4.0 {
                 break;
             }
         }
         // Forget track far behind.
-        let back = self.a.min(self.b.unwrap_or(self.a));
+        let back = self.lo();
         if back > 24.0 {
             let cut = (back - 8.0).floor() as usize;
             self.pts.drain(..cut);
@@ -236,26 +270,45 @@ impl Train {
 
     /// Where the structure goes now, and its turn.
     fn pose(&mut self) -> (Vec3, f64) {
-        let (ax, ay, az) = self.point(self.a);
-        let h = match self.b {
-            Some(b) if (b - self.a).abs() > 0.01 => {
+        let (at, h) = self.pose_at(self.a, self.b, self.heading);
+        self.heading = h;
+        (at, self.heading - self.yaw0)
+    }
+
+    /// Where a carriage with its pivot bogey at `a` and far bogey at `b` goes, and its
+    /// heading (kept near `was`, so it does not jump a whole turn).
+    fn pose_at(&self, a: f64, b: Option<f64>, was: f64) -> (Vec3, f64) {
+        let (ax, ay, az) = self.point(a);
+        let h = match b {
+            Some(b) if (b - a).abs() > 0.01 => {
                 let (bx, _, bz) = self.point(b);
-                let (dx, dz) = if self.a > b { (ax - bx, az - bz) } else { (bx - ax, bz - az) };
+                let (dx, dz) = if a > b { (ax - bx, az - bz) } else { (bx - ax, bz - az) };
                 heading_of(dx, dz)
             }
             _ => {
-                let (nx, _, nz) = self.point(self.a + 0.5);
-                let (px, _, pz) = self.point(self.a - 0.5);
+                let (nx, _, nz) = self.point(a + 0.5);
+                let (px, _, pz) = self.point(a - 0.5);
                 heading_of(nx - px, nz - pz)
             }
         };
-        self.heading = unwrap_near(self.heading, h);
-        (Vec3::new(ax, ay + 1.0, az), self.heading - self.yaw0)
+        (Vec3::new(ax, ay + 1.0, az), unwrap_near(was, h))
+    }
+
+    /// Where each further carriage goes, and its turn.
+    fn car_poses(&mut self) -> Vec<(i32, Vec3, f64)> {
+        let mut out = Vec::new();
+        for i in 0..self.cars.len() {
+            let car = self.cars[i].clone();
+            let (at, h) = self.pose_at(self.a + car.da, car.db.map(|d| self.a + d), car.heading);
+            self.cars[i].heading = h;
+            out.push((car.id, at, h - car.yaw0));
+        }
+        out
     }
 
     /// Whether the track bends under or just ahead of the train.
     fn turning(&self) -> bool {
-        let s = if self.speed >= 0.0 { self.a.max(self.b.unwrap_or(self.a)) } else { self.a.min(self.b.unwrap_or(self.a)) };
+        let s = if self.speed >= 0.0 { self.hi() } else { self.lo() };
         let i = s.round() as i64;
         let dir = if self.speed >= 0.0 { 1 } else { -1 };
         let at = |k: i64| self.pts.get(k as usize).copied();
@@ -337,8 +390,8 @@ fn signal_pieces(c: &Create, dim: u8) -> HashMap<Pos, Key> {
 fn occupied(c: &Create, dim: u8) -> HashMap<Pos, i32> {
     let mut out = HashMap::new();
     for (id, t) in c.trains.iter().filter(|(_, t)| t.dim == dim) {
-        let lo = t.a.min(t.b.unwrap_or(t.a)).floor().max(0.0) as usize;
-        let hi = (t.a.max(t.b.unwrap_or(t.a)).ceil() as usize).min(t.pts.len().saturating_sub(1));
+        let lo = t.lo().floor().max(0.0) as usize;
+        let hi = (t.hi().ceil() as usize).min(t.pts.len().saturating_sub(1));
         for p in &t.pts[lo..=hi.max(lo)] {
             out.insert(*p, *id);
         }
@@ -385,7 +438,7 @@ fn signal_hold(c: &Create, t: &Train, id: i32, fwd: bool) -> Option<f64> {
         return None;
     }
     let occ = occupied(c, t.dim);
-    let (lo, hi) = (t.a.min(t.b.unwrap_or(t.a)), t.a.max(t.b.unwrap_or(t.a)));
+    let (lo, hi) = (t.lo(), t.hi());
     let reach = (t.speed * t.speed / (2.0 * ACCEL * 0.8) + 8.0).ceil() as i64;
     let start = if fwd { hi.ceil() as i64 } else { lo.floor() as i64 };
     let step = if fwd { 1 } else { -1 };
@@ -447,8 +500,8 @@ fn station_named(c: &Create, dim: u8, name: &str) -> Option<(Key, Pos)> {
 /// The train standing at a station, if any.
 fn train_at(c: &Create, track: Pos) -> Option<i32> {
     c.trains.iter().find(|(_, t)| {
-        let lo = t.a.min(t.b.unwrap_or(t.a)).floor() as usize;
-        let hi = t.a.max(t.b.unwrap_or(t.a)).ceil() as usize;
+        let lo = t.lo().max(0.0).floor() as usize;
+        let hi = t.hi().ceil() as usize;
         t.pts.get(lo.saturating_sub(1)..(hi + 2).min(t.pts.len())).is_some_and(|s| s.contains(&track))
     }).map(|(id, _)| *id)
 }
@@ -485,7 +538,9 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
         }
     }
     let bogeys: Vec<usize> = (0..line.len()).filter(|i| world::id(&contraption::block(dim, line[*i].offset(Dir::Up))) == BOGEY).collect();
-    let (&first, &last) = (bogeys.first().ok_or("no bogey on the track here")?, bogeys.last().unwrap());
+    if bogeys.is_empty() {
+        return Err("no bogey on the track here".into());
+    }
     let tracks: HashSet<Pos> = line.iter().copied().collect();
     let mut anchors = tracks.clone();
     anchors.insert(k.1);
@@ -494,9 +549,24 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
     if !blocks.iter().any(|p| world::id(&contraption::block(dim, *p)) == CONTROLS) {
         return Err("the train needs train controls".into());
     }
+    // Carriages: the blocks that hang together, each on its own one or two bogeys.
+    let groups = carriages(&blocks, &bogeys.iter().map(|i| (*i, line[*i].offset(Dir::Up))).collect::<Vec<_>>())?;
+    // The first carriage is the one with the controls; the rest follow it.
+    let lead = groups.iter().position(|(g, _)| g.iter().any(|p| world::id(&contraption::block(dim, *p)) == CONTROLS)).unwrap_or(0);
+    let (lead_blocks, lead_bogeys) = &groups[lead];
+    let (first, last) = (*lead_bogeys.first().unwrap(), *lead_bogeys.last().unwrap());
     let pivot = line[last].offset(Dir::Up);
-    let id = contraption::lift(c, dim, &blocks, pivot)?;
+    let id = contraption::lift(c, dim, lead_blocks, pivot)?;
     let (a, b) = (last as f64, (first != last).then_some(first as f64));
+    let mut cars = Vec::new();
+    for (i, (g, bs)) in groups.iter().enumerate() {
+        if i == lead {
+            continue;
+        }
+        let (f, l) = (*bs.first().unwrap(), *bs.last().unwrap());
+        let cid = contraption::lift(c, dim, g, line[l].offset(Dir::Up))?;
+        cars.push(Car { id: cid, da: l as f64 - a, db: (f != l).then_some(f as f64 - a), yaw0: 0.0, heading: 0.0 });
+    }
     let mut t = Train {
         id,
         dim,
@@ -513,11 +583,57 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
         heading: 0.0,
         pick: 0,
         held: None,
+        cars,
     };
     let (_, _) = t.pose();
     t.yaw0 = t.heading;
+    let _ = t.car_poses();
+    for car in t.cars.iter_mut() {
+        car.yaw0 = car.heading;
+    }
+    for car in &t.cars {
+        c.train_cars.insert(car.id, id);
+    }
     c.trains.insert(id, t);
     Ok(id)
+}
+
+/// Splits a train's blocks into carriages: the groups of blocks that touch, each with the
+/// line indices of the bogeys under it (in order along the track).
+fn carriages(blocks: &[Pos], bogeys: &[(usize, Pos)]) -> Result<Vec<(Vec<Pos>, Vec<usize>)>, String> {
+    let all: HashSet<Pos> = blocks.iter().copied().collect();
+    let mut seen: HashSet<Pos> = HashSet::new();
+    let mut out = Vec::new();
+    for &start in blocks {
+        if !seen.insert(start) {
+            continue;
+        }
+        let mut group = vec![start];
+        let mut q = VecDeque::from([start]);
+        while let Some(p) = q.pop_front() {
+            for d in Dir::ALL {
+                let n = p.offset(d);
+                if all.contains(&n) && seen.insert(n) {
+                    group.push(n);
+                    q.push_back(n);
+                }
+            }
+        }
+        let set: HashSet<Pos> = group.iter().copied().collect();
+        let mut on: Vec<usize> = bogeys.iter().filter(|(_, p)| set.contains(p)).map(|(i, _)| *i).collect();
+        on.sort();
+        if on.is_empty() {
+            return Err("a carriage has no bogey under it".into());
+        }
+        if on.len() > 2 {
+            // Create's carriages stand on one or two bogeys; more than that, and they are
+            // one rigid carriage over its first and last.
+            on = vec![on[0], *on.last().unwrap()];
+        }
+        out.push((group, on));
+    }
+    out.sort_by_key(|(_, on)| on[0]);
+    Ok(out)
 }
 
 /// Puts a train down square on the track where it stands.
@@ -533,8 +649,16 @@ fn disassemble(c: &mut Create, id: i32) -> bool {
     if let Some(d) = t.driver {
         server::dismount(d);
     }
+    for (cid, cat, cturn) in t.car_poses() {
+        let q = (cturn / 90.0).round() * 90.0;
+        let _ = server::move_structure(cid, cat, Turn::about(Vec3::new(0.0, 1.0, 0.0), q), 0);
+    }
     if !contraption::land(c, id) {
         return false;
+    }
+    for car in &t.cars {
+        contraption::land(c, car.id);
+        c.train_cars.remove(&car.id);
     }
     if let Some(p) = t.pts.first() {
         crate::chainconv::train_gone(c, id, state::block_pos(&(t.dim, p.add(0, 1, 0))));
@@ -594,9 +718,12 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
     let say = |m: &str| server::send_action_bar(player.id, &format!("§6Train Station§7: {m}"));
     match (here, choice) {
         (None, 1) => match assemble(c, k) {
-            Ok(_) => {
+            Ok(id) => {
                 say("§atrain put together");
                 crate::advancements::award(c, &player.name, "train");
+                if c.trains.get(&id).is_some_and(|t| t.cars.len() + 1 >= 6) {
+                    crate::advancements::award(c, &player.name, "long_train");
+                }
             }
             Err(e) => say(&format!("§c{e}")),
         },
@@ -649,7 +776,7 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
 fn advance(t: &mut Train, ds: f64) -> bool {
     t.extend();
     let n = t.pts.len() as f64 - 1.0;
-    let (lo, hi) = (t.a.min(t.b.unwrap_or(t.a)), t.a.max(t.b.unwrap_or(t.a)));
+    let (lo, hi) = (t.lo(), t.hi());
     let room = if ds >= 0.0 { n - hi } else { -lo };
     let ok = if ds >= 0.0 { ds <= room } else { ds >= room };
     let ds = if ok { ds } else { room };
@@ -672,7 +799,7 @@ fn plan(t: &mut Train, to: Pos) -> bool {
         return true;
     }
     // Ahead: from the front end; else behind, from the back end.
-    let (lo, hi) = (t.a.min(t.b.unwrap_or(t.a)), t.a.max(t.b.unwrap_or(t.a)));
+    let (lo, hi) = (t.lo(), t.hi());
     let hi_i = (hi.round() as usize).min(t.pts.len() - 1);
     let lo_i = lo.round() as usize;
     let prev = |i: usize, back: bool| if back { t.pts.get(i + 1).copied() } else { i.checked_sub(1).and_then(|j| t.pts.get(j)).copied() };
@@ -732,7 +859,7 @@ pub fn tick(c: &mut Create) {
             }
             // `Train.tick`: a driver taking the train past a red signal.
             if t.speed != 0.0 && (now + id as u64) % 5 == 0 {
-                let front = if t.speed > 0.0 { t.a.max(t.b.unwrap_or(t.a)) } else { t.a.min(t.b.unwrap_or(t.a)) };
+                let front = if t.speed > 0.0 { t.hi() } else { t.lo() };
                 if signal_hold(c, &t, id, t.speed > 0.0).is_some_and(|h| (h - front).abs() < 1.5) {
                     if let Some(p) = server::get_player(d) {
                         crate::advancements::award(c, &p.name, "red_signal");
@@ -747,8 +874,8 @@ pub fn tick(c: &mut Create) {
                     let at = place_of(&t, to).unwrap_or(t.a);
                     // Stop with the leading bogey at the station (leading as the train came
                     // towards it: a small overshoot backs up to the same bogey).
-                    let mid = (t.a + t.b.unwrap_or(t.a)) / 2.0;
-                    let front = if at >= mid { t.a.max(t.b.unwrap_or(t.a)) } else { t.a.min(t.b.unwrap_or(t.a)) };
+                    let mid = (t.lo() + t.hi()) / 2.0;
+                    let front = if at >= mid { t.hi() } else { t.lo() };
                     let mut left = at - front;
                     if (now + id as u64) % 5 == 0 {
                         t.held = signal_hold(c, &t, id, left >= 0.0);
@@ -799,6 +926,12 @@ pub fn tick(c: &mut Create) {
             }
             let (at, turn) = t.pose();
             let _ = server::move_structure(id, at, Turn::about(Vec3::new(0.0, 1.0, 0.0), turn), 1);
+            for (cid, cat, cturn) in t.car_poses() {
+                let _ = server::move_structure(cid, cat, Turn::about(Vec3::new(0.0, 1.0, 0.0), cturn), 1);
+                if now % 2 == 0 {
+                    contraption::act(cid);
+                }
+            }
             if now % 2 == 0 {
                 contraption::act(id);
             }

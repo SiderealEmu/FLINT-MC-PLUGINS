@@ -149,7 +149,9 @@ Done (second part): train signals (sections of track between signals; red while 
 section holds another train or the signal has a redstone signal, and scheduled trains wait
 before a red one) and train observers (a signal while a train is over their track).
 
-Still to do: Create's curved track between two points, several carriages bending apart,
+A train can be several carriages: blocks that hang together on their own one or two bogeys
+are a carriage, each its own structure following the track a set distance from the first,
+so they bend apart on turns (six or more earn the long train advancement). Still to do: Create's curved track between two points,
 large bogeys, cargo conditions on schedules (Flint does not let a plugin see what a moving
 train carries), fuel, train doors, and the train map. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
