@@ -328,6 +328,7 @@ pub fn content() -> Content {
         .item(CustomItem::new("shopping_list", "Shopping List", tex!("clipboard")).max_stack(1))
         .item(CustomItem::new("schedule", "Train Schedule", tex!("schedule")))
         .item(CustomItem::new("minecart_coupling", "Minecart Coupling", tex!("minecart_coupling")))
+        .item(CustomItem::new("crafting_blueprint", "Crafting Blueprint", tex!("crafting_blueprint")))
         .item(CustomItem::new("cardboard_sword", "Cardboard Sword", tex!("cardboard_sword")).max_stack(1).handheld().tool(ToolSpec::new(ToolKind::Sword, ToolTier::Wood).durability(59).attack_damage(1.0).attack_speed(1.6)))
         .item(CustomItem::new("minecart_contraption", "Minecart Contraption", tex!("minecart_contraption")).max_stack(1))
         // Cardboard armour (`CardboardArmorItem`, `AllArmorMaterials.CARDBOARD`): one point each.

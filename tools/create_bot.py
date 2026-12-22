@@ -2968,6 +2968,30 @@ def main():
     expect(bound and tiles and unhurt and flung, f"string binds cardboard; the cardboard sword knocks back without hurting ({bound}, {tiles}, {hp}, {flung}, {pigs})")
     op.run("kill @e[tag=swordpig]", 0.3)
 
+    # 119. A crafting blueprint hung on a wall, written with the stick recipe, crafts sticks
+    # from the player's planks when used.
+    zbp = 1350
+    near(203, fy, zbp - 3)
+    op.run(f"fill 198 {fy} {zbp - 3} 208 {fy + 3} {zbp + 1} air")
+    op.run(f"fill 198 {fy} {zbp} 208 {fy + 2} {zbp} stone", 0.4)
+    give_held("create:crafting_blueprint")
+    op.use_on(203, fy + 1, zbp, 2)
+    op.pump(0.8)
+    r = " ".join(op.run("create blueprint -,oak_planks,-,-,oak_planks,-,-,-,-", 0.6))
+    before = len(op.events)
+    frames = []
+    out = "".join(op.run(f"data get entity @e[type=item_frame,limit=1,sort=nearest] UUID", 0.4))
+    op.run("clear CreateOp", 0.3)
+    op.run("give CreateOp oak_planks 2", 0.4)
+    # The frame's entity id, from when it was added.
+    ids = [e[1] for e in op.events if e[0] == "add_entity"]
+    for eid in ids[-6:]:
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
+        op.pump(0.3)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.6))
+    expect("Blueprint makes 4 minecraft:stick" in r and "minecraft:stick" in inv and "oak_planks" not in inv, f"a crafting blueprint crafts sticks from planks ({r}, {inv[:200]})")
+    op.run("kill @e[type=item_frame]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

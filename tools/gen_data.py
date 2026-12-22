@@ -24,7 +24,7 @@ import sys
 
 # Create items this port adds. Keep in step with create/src/content.rs.
 SUPPORTED = {
-    "schedule", "cardboard_sword", "bound_cardboard_block", "rose_quartz_block", "rose_quartz_tiles", "small_rose_quartz_tiles", "minecart_coupling", "minecart_contraption", "cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots",
+    "schedule", "crafting_blueprint", "cardboard_sword", "bound_cardboard_block", "rose_quartz_block", "rose_quartz_tiles", "small_rose_quartz_tiles", "minecart_coupling", "minecart_contraption", "cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots",
     "andesite_alloy", "andesite_alloy_block", "andesite_casing", "iron_sheet", "golden_sheet",
     "copper_sheet", "wheat_flour", "dough", "propeller", "wrench", "goggles", "shaft",
     "cogwheel", "large_cogwheel", "andesite_encased_shaft", "gearbox", "vertical_gearbox",

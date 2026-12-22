@@ -69,6 +69,7 @@ pub struct Create {
     pub ticker_amounts: HashMap<u32, u32>,
     pub toolbox_menus: HashMap<u32, Key>,
     pub clipboard_forms: HashMap<u32, ()>,
+    pub blueprint_forms: HashMap<u32, i32>,
     pub reach: HashMap<i32, u8>,
     pub filter_menus: HashMap<u32, (i32, u8)>,
     pub attr_menus: HashMap<u32, crate::attrfilter::Screen>,
@@ -1141,6 +1142,21 @@ impl Plugin for Create {
         if hand == Hand::MainHand && crate::processing::catch_blaze(&player, &entity, &held) {
             return Outcome::Cancel;
         }
+        // Crafting blueprints: used, they craft; sneaking, the recipe is written.
+        if hand == Hand::MainHand && crate::blueprint::is_blueprint(&entity) {
+            if self.first_use(player.id) {
+                if player.sneaking && held == WRENCH {
+                    // Taken down again.
+                    let _ = server::drop_item(&ItemStack::new(crate::blueprint::ITEM, 1), entity.location);
+                    server::remove_entity(entity.id);
+                } else if player.sneaking {
+                    crate::blueprint::open(self, &player, entity.id);
+                } else {
+                    crate::blueprint::craft(&player, entity.id);
+                }
+            }
+            return Outcome::Cancel;
+        }
         // Couplings tie carts together; a wrench takes them off.
         if hand == Hand::MainHand && held == crate::coupling::ITEM {
             if self.first_use(player.id) {
@@ -1370,6 +1386,15 @@ impl Plugin for Create {
             if let Some(b) = block {
                 self.ejector_aim.insert(player.id, state::key(&b));
                 player.send_action_bar("§6Ejector target set: place the ejector in line with it");
+                return Outcome::Cancel;
+            }
+        }
+        // A crafting blueprint hangs on the side it is used on.
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::blueprint::ITEM) {
+            if let (Some(b), Some(face)) = (block, server::clicked().map(|c| c.face)) {
+                if self.first_use(player.id) {
+                    crate::blueprint::hang(&player, b, face);
+                }
                 return Outcome::Cancel;
             }
         }
@@ -1860,6 +1885,12 @@ impl Plugin for Create {
             }
             return Outcome::Allow;
         }
+        if let Some(id) = self.blueprint_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::blueprint::form(&player, id, values);
+            }
+            return Outcome::Allow;
+        }
         if self.clipboard_forms.remove(&form).is_some() {
             if let FormResponse::Values(values) = response {
                 crate::clipboard::form(&player, values);
@@ -2092,6 +2123,19 @@ impl Plugin for Create {
                     }
                 };
                 server::reply(if ok { "Done." } else { "§cNothing of that kind there." });
+                return Outcome::Allow;
+            }
+            Some("blueprint") if args.len() >= 2 => {
+                // `/create blueprint <9 items, comma-separated, - for empty>`: writes the
+                // nearest crafting blueprint's recipe.
+                let items: Vec<String> = args[1..].join(" ").split(',').map(|x| x.trim().to_string()).collect();
+                let near = server::entities_near(p.location, 6.0).into_iter().find(crate::blueprint::is_blueprint);
+                let r = near.map(|e| crate::blueprint::set(e.id, &items));
+                server::reply(&match r {
+                    Some(Some((r, n))) => format!("Blueprint makes {n} {r}."),
+                    Some(None) => "§cThat is no recipe.".into(),
+                    None => "§cNo blueprint near.".into(),
+                });
                 return Outcome::Allow;
             }
             Some("writeschedule") if args.len() >= 3 => {

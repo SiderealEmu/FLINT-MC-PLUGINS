@@ -1570,6 +1570,13 @@ def main():
     rect(sw, 1, 9, 3, 11, CARD[1])
     rect(sw, 5, 13, 7, 15, CARD[1])
     save("cardboard_sword", sw)
+    # Crafting blueprint: a blue sheet with a white 3x3 grid.
+    bp = new()
+    rect(bp, 1, 1, 15, 15, (50, 90, 170))
+    for i in (2, 6, 10, 14):
+        rect(bp, i, 2, i + 1, 15, (220, 230, 250))
+        rect(bp, 2, i, 15, i + 1, (220, 230, 250))
+    save("crafting_blueprint", bp)
     pk = new()
     rect(pk, 2, 3, 14, 14, CARD[0])
     rect(pk, 2, 3, 14, 5, CARD[1])

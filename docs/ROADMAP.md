@@ -315,6 +315,9 @@ small one, an item crossing a row of drains and two fluids meeting in pipes are 
 
 The cardboard sword hurts nothing but sends what it hits flying back; string used on a
 cardboard block binds it. Rose quartz blocks and big and small rose quartz tiles are there.
+The crafting blueprint hangs on a wall like an item frame: sneak-using it writes its recipe
+(a 3x3 grid), using it crafts the recipe from the player's inventory, and a sneaking wrench
+takes it down.
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
