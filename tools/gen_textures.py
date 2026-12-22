@@ -719,6 +719,41 @@ def main():
     disc(so, 10, 6, 1, RED)
     rect(so, 6, 11, 10, 14, ANDESITE[0])
     save("smart_observer_front", so)
+    # Steam whistle: a brass pipe with a mouth slot; its extension is plain pipe.
+    ws = new()
+    rect(ws, 4, 0, 12, 16, BRASS[0])
+    noise(ws, BRASS, (5, 0, 11, 16))
+    rect(ws, 4, 0, 5, 16, BRASS_DARK)
+    rect(ws, 11, 0, 12, 16, BRASS_DARK)
+    save("whistle_side", ws)
+    wf = new()
+    rect(wf, 4, 0, 12, 16, BRASS[0])
+    noise(wf, BRASS, (5, 0, 11, 16))
+    rect(wf, 4, 0, 5, 16, BRASS_DARK)
+    rect(wf, 11, 0, 12, 16, BRASS_DARK)
+    rect(wf, 5, 9, 11, 11, HOLE)
+    save("whistle_front", wf)
+    wt = new()
+    disc(wt, 8, 8, 4, BRASS[0], BRASS_DARK)
+    disc(wt, 8, 8, 2, HOLE)
+    save("whistle_top", wt)
+    # Nixie tube: a dark glass tube on a brass base, with a filament grid.
+    nf = new()
+    rect(nf, 2, 1, 14, 13, (40, 34, 30))
+    for x in (2, 13):
+        rect(nf, x, 1, x + 1, 13, (90, 84, 78))
+    for y in range(3, 12, 2):
+        rect(nf, 4, y, 12, y + 1, (70, 50, 40))
+    rect(nf, 1, 13, 15, 16, BRASS[0])
+    rect(nf, 1, 15, 15, 16, BRASS_DARK)
+    save("nixie_front", nf)
+    ns = new()
+    rect(ns, 2, 1, 14, 13, (40, 34, 30))
+    for x in (2, 13):
+        rect(ns, x, 1, x + 1, 13, (90, 84, 78))
+    rect(ns, 1, 13, 15, 16, BRASS[0])
+    rect(ns, 1, 15, 15, 16, BRASS_DARK)
+    save("nixie_side", ns)
     # Brass encased shaft and cogwheels: the shaft's hub in brass casing; encased cogwheels
     # show their teeth through a slot round the sides.
     def brass():

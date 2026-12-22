@@ -36,6 +36,8 @@ pub struct Boiler {
     /// The best water rate lately, in mB a tick.
     pub supply: f32,
     pub engines: u32,
+    /// Steam whistles on it (`attachedWhistles`): they keep it working too.
+    pub whistles: u32,
     pub active_heat: i32,
     pub passive: bool,
 }
@@ -123,7 +125,12 @@ fn heat_of(c: &Create, k: &Key) -> i32 {
 
 /// Whether a tank is a working boiler (engines on it): it takes water and gives none.
 pub fn is_boiler(c: &Create, tank: &Key) -> bool {
-    c.boilers.get(tank).is_some_and(|b| b.engines > 0)
+    c.boilers.get(tank).is_some_and(|b| b.engines + b.whistles > 0)
+}
+
+/// `BoilerData.isActive` with heat: what makes a whistle on it blow.
+pub fn steaming(c: &Create, tank: &Key) -> bool {
+    c.boilers.get(tank).is_some_and(|b| b.engines + b.whistles > 0 && (b.passive || b.active_heat > 0))
 }
 
 /// `BoilerFluidHandler.fill`: water only, all of it, counted towards the supply.
@@ -142,7 +149,7 @@ pub fn boiler_fill(c: &mut Create, tank: &Key, fluid: &str, amount: u32, simulat
 /// Engines find their boilers and shafts; boilers sample their water and heat
 /// (`BoilerData.tick`, `SteamEngineBlockEntity.tick`).
 pub fn tick(c: &mut Create) {
-    if c.engines.is_empty() && c.boilers.is_empty() {
+    if c.engines.is_empty() && c.boilers.is_empty() && c.whistles.is_empty() {
         return;
     }
     if c.tick % SAMPLE_RATE != 0 {
@@ -161,8 +168,13 @@ pub fn tick(c: &mut Create) {
             found.push((k, tank, out));
         }
     }
-    c.boilers.retain(|k, _| on.contains_key(k));
-    for (tank, n) in &on {
+    let whistled = crate::whistle::attached(c);
+    c.boilers.retain(|k, _| on.contains_key(k) || whistled.contains_key(k));
+    let mut tanks: Vec<Key> = on.keys().chain(whistled.keys()).copied().collect();
+    tanks.sort_by_key(|k| (k.0, k.1.x, k.1.y, k.1.z));
+    tanks.dedup();
+    for tank in &tanks {
+        let n = &on.get(tank).copied().unwrap_or(0);
         let width = c.tanks.get(tank).map(|t| t.width).unwrap_or(1);
         let mut active = 0;
         let mut passive = false;
@@ -178,6 +190,7 @@ pub fn tick(c: &mut Create) {
         }
         let b = c.boilers.entry(*tank).or_default();
         b.engines = *n;
+        b.whistles = whistled.get(tank).copied().unwrap_or(0);
         b.active_heat = active;
         b.passive = passive && active == 0;
         b.samples[b.index] = b.gathered as f32 / SAMPLE_RATE as f32;
@@ -269,7 +282,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
 
 /// What goggles show on a boiler (`BoilerData.addToGoggleTooltip`).
 pub fn describe_boiler(c: &Create, tank: &Key) -> Option<String> {
-    let b = c.boilers.get(tank).filter(|b| b.engines > 0)?;
+    let b = c.boilers.get(tank).filter(|b| b.engines + b.whistles > 0)?;
     let size = c.tanks.get(tank).map(|t| t.width * t.width * t.height).unwrap_or(0);
     let level = b.level(size);
     let status = if b.is_passive(size) {
