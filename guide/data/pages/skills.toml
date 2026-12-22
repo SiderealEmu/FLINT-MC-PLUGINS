@@ -1,0 +1,29 @@
+name = "Skills"
+summary = "You get better at whatever you do"
+about = """
+19 skills level up while you play. Mining makes you a better miner, fighting with a sword makes you a better swordfighter. Levels unlock perks that work by themselves, and abilities you set off yourself.
+It plays like the well-known mcMMO plugin.
+"""
+adds = [
+  "Fighting: archery, axes, crossbows, maces, spears, swords, taming, tridents, unarmed",
+  "Gathering: excavation, fishing, herbalism, mining, woodcutting",
+  "More: acrobatics, alchemy, repair, salvage, smelting",
+  "Eight abilities, such as felling a whole tree at once",
+  "Parties that share experience, and leaderboards",
+]
+start = """
+/skills opens a menu with your levels. Pick a skill to see its perks.
+To use an ability, right-click with the tool in your hand, then use the tool within four seconds. On Bedrock you can also sneak twice quickly.
+Blocks that players put down teach you nothing.
+"""
+[[spoilers]]
+title = "Repair, salvage and calling animals"
+text = """
+Right-click a block of iron with worn gear to repair it, and a block of gold to take gear apart.
+Sneak and right-click with ten bones, raw cod or apples to call a wolf, a cat or a horse.
+"""
+[[spoilers]]
+title = "What the special tonics are brewed from"
+text = """
+Alchemy brews eight tonics from awkward potions. The ingredients are carrot, pumpkin, quartz, kelp, apple, lapis, obsidian and prismarine crystals.
+"""

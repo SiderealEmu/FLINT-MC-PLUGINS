@@ -1,0 +1,17 @@
+name = "Maps"
+summary = "A minimap, and a map of the world for your browser"
+about = """
+A small map of the land around you, and a web page with the whole world on it, flat or in 3D. The web map needs the server's owner to switch it on.
+"""
+adds = [
+  "A minimap on the screen for Java players who took the server's resource pack",
+  "The same map as an item to hold, for everybody else",
+  "Your own waypoints",
+  "A web map with players, places, day and night, and caves",
+]
+start = """
+/minimap turns the map on the screen on or off.
+/minimap item gives you a map to hold (Bedrock players use this one).
+/waypoint add <name> marks where you stand.
+/map gives you the address of the web map. /map hide keeps you off it.
+"""

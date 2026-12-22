@@ -1,0 +1,59 @@
+name = "Emberdeep"
+summary = "A new Nether with new places, monsters and bosses"
+about = """
+The Nether has eleven new biomes between the ones you know, with hills, rifts and high halls. There are buildings to explore, stronger monsters, bosses and new gear.
+Only parts of the Nether where nobody has been yet are new.
+"""
+adds = [
+  "Eleven Nether biomes, from quartz caves to a frozen valley",
+  "Ten kinds of buildings with loot",
+  "Stronger monsters, each with a trick of its own",
+  "Bosses that wait to be called",
+  "New weapons, tools, armour and food",
+]
+start = """
+Go through a Nether portal and walk until you reach land nobody has seen. The name of a new biome shows when you enter it.
+Your journal keeps the places you found: /emberdeep
+"""
+owner = "Its Nether is made from vanilla blocks and stays if you switch the plugin off, but its biomes and buildings are then unknown to the world. Make a backup first."
+[[spoilers]]
+title = "The biomes"
+text = """
+Quartz Steppe: pale halls full of crystal, rich in quartz
+Ashfall: grey dunes and dead trees under falling ash
+Sulfur Fens: yellow mud, bubbling pools and slime
+Red Dunes: a buried desert with giant ribs
+Charwood: a burnt forest where the ground still glows
+Mushroom Vault: quiet caves of giant mushrooms
+Hanging Gardens: trees that grow down from the roof
+Magma Rifts: deep cracks, fire and falling lava
+Soulfrost: ice, snow and soul fire
+Gilded Hollows: gold in the walls, and piglins who mind it
+Weeping Spires: towers of crying obsidian, watched by endermen
+"""
+[[spoilers]]
+title = "The bosses and how to call them"
+text = """
+Look for a sigil in the chests around an altar, or make one from shards. Use it on the altar's lodestone. You can also build an altar: a lodestone on crying obsidian, with the boss's own block beside the obsidian.
+
+The Cinder King (Ember Sigil, gilded blackstone): jump over the rings of fire, keep moving under the rain and stay close.
+The Pale Abbot (Pale Sigil, calcite): frost runs along the ground. Get away when snow swirls around him.
+The Slagbeast (Forge Sigil, waxed cut copper): wait while its shell glows. When it cracks, your blows count half again.
+
+Below half health a boss is quicker. It has more health the more players are there.
+"""
+[[spoilers]]
+title = "What the special gear does"
+text = """
+Kingsbrand: a wave of fire rolls ahead
+Ash Reaper: cuts everything around you
+Abbot's Crook: a burst of frost around you
+Foundry Maul: slams the ground and throws monsters up
+Ember Bow: its arrows burst into flame
+Soul Censer: hold and let go for a beam of souls that heals you
+Smelter's Pick: ores come out smelted
+Gale Horn: blows monsters away and lifts you
+Wayfinder: points to the nearest building of a kind
+Cinder armour, whole set: fire cannot hurt you
+Rime armour, whole set: you are swift and attackers slow down
+"""

@@ -1,0 +1,4 @@
+name = "Guide"
+summary = "This menu"
+about = "Shows which plugins this server has, what they add and how to begin with them. Whoever runs the server manages the plugins here."
+start = "/guide opens it. /guide create goes straight to one plugin."

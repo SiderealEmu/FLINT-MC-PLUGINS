@@ -14,6 +14,7 @@ to install on their side.
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
+| [`guide`](guide) | A menu of the server's plugins: what each adds, spoilers if you ask for them, and switches for the owner |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
@@ -73,6 +74,6 @@ top of the file for how to run it. `tools/essentials_bot.py` does the same for E
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
 Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
-`tools/emberdeep_bot.py` for Emberdeep, and
+`tools/emberdeep_bot.py` for Emberdeep, `tools/guide_bot.py` for Guide, and
 `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.

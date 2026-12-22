@@ -1,0 +1,29 @@
+name = "Wildlands"
+summary = "94 new biomes made of vanilla blocks"
+about = """
+The overworld has 94 new biomes among the ones you know, with their own ground, plants, trees and rock formations. Everything is made of the game's own blocks.
+Only land that nobody has been to yet has them.
+"""
+adds = [
+  "New forests, deserts, wetlands, mountains, coasts and snowy lands",
+  "New caves",
+  "New kinds of trees, such as maples, palms and redwoods",
+]
+start = "Explore new land. /wildlands says which biome you are in."
+owner = "Without it, land that was made with it reads as plains. The blocks stay."
+[[spoilers]]
+title = "All biomes on the surface"
+text = """
+Snow: Frostbloom Meadow, Snowy Birchwood, Winterberry Forest, Frozen Steppe, Snowy Pinewood, Glacier, Snowy Cherry Grove, Frozen Marsh
+Cool: Steppe, Heather Moor, Golden Grove, Mossy Boulderwood, Wildflower Prairie, Mixed Woodland, Redwood Forest, Fernwood
+Mild: Lavender Fields, Maple Forest, Gloomwood, Prairie, Silver Birch Dell, Ancient Oakwood, Blossom Orchard, Bluebell Wood
+Warm: Chaparral, Olive Grove, Golden Savanna, Baobab Savanna, Rainforest, Azalea Thicket, Flowering Jungle
+Deserts: Red Desert, Dune Sea, Scrub Desert, Palm Oasis, Salt Flats, Cactus Garden, Rocky Desert
+Highlands: Geyser Basin, Alpine Meadow, Highland Pines, Amethyst, Birch and Lilac Heights, Floating Isles, Jungle Highlands, Basalt Plateau, and the White, Painted, Ashen and Blooming Mesas
+Mountains: Frostspire, Granite, Pine and Mossy Crags, Chalk Downs, Boulder Meadow, Karst Jungle, Sandstone Spires, Rocky Highlands, Alpine Pines, Wildflower and Volcanic Slopes, Glacial Spires, and the Granite, Emerald, Volcanic and Painted Peaks
+Wetlands: Peat Bog, Orchid Swamp, Willow Bayou, Reed Fen, Mudflats
+Coasts and seas: Pebble, Palm and Black Beach, Basalt Shore, Chalk Cliffs, Tropical and Volcanic Isle, Kelp Forest, Seagrass Meadows, Coral Gardens, Thermal Vents
+"""
+[[spoilers]]
+title = "All caves"
+text = "Fungal, Crystal, Ember, Granite, Marble, Sandstone, Overgrown and Boneyard Caves, the Glowing Grotto and the Spider Den."

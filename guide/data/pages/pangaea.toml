@@ -1,0 +1,23 @@
+name = "Pangaea"
+summary = "Huge continents, oceans and mountain ranges"
+about = """
+The overworld is much bigger in shape: continents with real oceans between them, mountain ranges that run for thousands of blocks, wide valleys and long rivers.
+Only land that nobody has been to yet looks like this.
+"""
+adds = [
+  "Continents about 10 to 15 km across",
+  "Oceans up to 110 blocks deep, with islands",
+  "Mountain ranges with peaks near the top of the world",
+  "Plateaus, desert dunes and stone pillars in some jungles",
+]
+start = "Just explore. Take a boat and food: the next continent is far away."
+owner = "It shapes the land. Without it, new chunks become vanilla's, with cliffs where they meet the old ones. Set it up before a world is made."
+[[spoilers]]
+title = "What is under the mountains"
+text = """
+Where a river meets a mountain range it does not stop. It goes on in a tunnel you can sail through.
+Far below, near the bottom of the world, there are rivers of lava.
+"""
+[[spoilers]]
+title = "What is out at sea"
+text = "A few islands lie far out in the widest seas. Ocean monuments stand on the deeper parts of the floor."
