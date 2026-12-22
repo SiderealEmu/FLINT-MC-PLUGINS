@@ -767,7 +767,7 @@ mod tests {
         let (w, h, cells) = input(&onto);
         assert_eq!((w, h), (2, 2));
         assert_eq!(cells, vec![Some("c".to_string()), None, Some("a".to_string()), Some("b".to_string())]);
-        let cr = Crafter { pointing: Pointing::Left, slot: Some(Stack { id: "minecraft:stick".into(), count: 1 }), covered: false, phase: Phase::Exporting, countdown: 400, grid: onto, powered: true };
+        let cr = Crafter { pointing: Pointing::Left, slot: Some(Stack { id: "minecraft:stick".into(), count: 1 }), covered: false, phase: Phase::Exporting, countdown: 400, grid: onto, powered: true, links: 0 };
         assert_eq!(decode(&encode(&cr)), cr);
         assert_eq!(target_dir(Dir::South, Pointing::Right), Dir::East);
     }
