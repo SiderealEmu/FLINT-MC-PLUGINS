@@ -39,7 +39,7 @@ dependencies = [
 name = "create"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.28.0",
+ "flint-plugin",
 ]
 
 [[package]]
@@ -53,7 +53,7 @@ name = "essentials"
 version = "0.1.0"
 dependencies = [
  "fastrand",
- "flint-plugin 0.28.0",
+ "flint-plugin",
  "serde",
  "serde_json",
  "toml",
@@ -83,14 +83,6 @@ dependencies = [
  "crc32fast",
  "miniz_oxide 0.9.1",
  "zlib-rs",
-]
-
-[[package]]
-name = "flint-plugin"
-version = "0.19.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7b9ba0a03a54635a95c193cd53ef331814bbd73a#7b9ba0a03a54635a95c193cd53ef331814bbd73a"
-dependencies = [
- "wit-bindgen",
 ]
 
 [[package]]
@@ -173,7 +165,7 @@ dependencies = [
 name = "maps"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.19.0",
+ "flint-plugin",
  "miniz_oxide 0.8.9",
  "serde",
  "serde_json",
@@ -315,7 +307,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "skills"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.28.0",
+ "flint-plugin",
  "toml",
 ]
 
@@ -323,7 +315,7 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.28.0",
+ "flint-plugin",
 ]
 
 [[package]]
@@ -386,7 +378,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "uniquemobs"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.28.0",
+ "flint-plugin",
  "png",
  "serde",
  "toml",
@@ -430,7 +422,7 @@ dependencies = [
 name = "waystones"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.28.0",
+ "flint-plugin",
 ]
 
 [[package]]

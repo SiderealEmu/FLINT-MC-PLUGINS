@@ -85,12 +85,9 @@ pub fn register() -> Result<(), String> {
     }
     for s in Skill::ALL {
         let key = s.key();
-        // Essentials has a /repair of its own, which then wins.
+        // /repair is what admins expect of Essentials: it repairs an item.
         let name = if s == Skill::Repair { REPAIRING } else { &key };
-        let mut cmd = Command::new(name).description(&format!("Your {} level and perks", s.name())).usage(&format!("/{name} [player]"));
-        if s == Skill::Repair {
-            cmd = cmd.alias(&key);
-        }
+        let cmd = Command::new(name).description(&format!("Your {} level and perks", s.name())).usage(&format!("/{name} [player]"));
         if let Err(e) = cmd.register() {
             flint_plugin::warn!("no /{name}: {e}");
         }
