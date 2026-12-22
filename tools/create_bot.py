@@ -773,6 +773,28 @@ def main():
             break
     expect("minecraft:water" in t, f"the hose pulley draws the pool's water into the tank ({t} / {info(op, 62, fy + 1, zh)})")
 
+    # 32. A steam engine on a four-block tank over a blaze burner, with water pumped in at
+    # 16 mB a tick, makes a passive boiler that turns the shaft two blocks out.
+    zb = 80
+    op.run(f"fill 63 {fy - 1} {zb - 1} 65 {fy - 1} {zb + 1} water")
+    op.run(f"setblock 64 {fy} {zb} create:fluid_pipe")
+    op.run(f"setblock 64 {fy + 1} {zb} create:mechanical_pump[facing=up]")
+    op.run(f"fill 64 {fy + 2} {zb} 69 {fy + 2} {zb} create:fluid_pipe")
+    op.run(f"setblock 70 {fy} {zb} create:blaze_burner")
+    op.run(f"fill 70 {fy + 1} {zb} 70 {fy + 4} {zb} create:fluid_tank")
+    op.run(f"setblock 71 {fy + 2} {zb} create:steam_engine")
+    op.run(f"setblock 73 {fy + 2} {zb} create:shaft[axis=z]")
+    op.run(f"setblock 65 {fy + 1} {zb} create:cogwheel")
+    op.run(f"setblock 66 {fy + 1} {zb + 1} create:large_cogwheel")
+    op.run(f"setblock 66 {fy} {zb + 1} create:creative_motor[facing=up]", 0.5)
+    t = ""
+    for _ in range(10):
+        op.pump(1.5)
+        t = info(op, 73, fy + 2, zb)
+        if "adds" in t:
+            break
+    expect("16 RPM" in t and "adds §f2048 SU" in t, f"the steam engine turns the shaft ({t} / {info(op, 70, fy + 1, zb)} / {info(op, 64, fy + 1, zb)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

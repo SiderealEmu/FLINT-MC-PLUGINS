@@ -222,6 +222,8 @@ pub enum Kind {
     Valve,
     /// The hose pulley (`HosePulleyBlock`): faces one of four ways, its shaft across.
     HosePulley,
+    /// A shaft a steam engine drives (`PoweredShaftBlock`): a shaft that is a source.
+    PoweredShaft,
 }
 
 /// How a part sits in the world.
@@ -350,6 +352,8 @@ pub struct Node {
     /// For a chain drive, the axis its chain runs along (`getConnectionAxis`), if it is
     /// joined to another.
     pub chain: Option<Axis>,
+    /// For a source, the stress capacity it adds per RPM it makes (`calculateAddedStressCapacity`).
+    pub capacity: f32,
 }
 
 /// `ChainDriveBlock.updateShape` as a chain drive is placed: its chain runs toward the first
@@ -682,7 +686,7 @@ pub fn solve_parts(world: &impl World, members: &[Pos]) -> Solution {
                 let n = nodes[&p];
                 network.stress += n.part.impact() * speed.abs();
                 if n.generated != 0.0 {
-                    network.capacity += n.part.capacity() * n.generated.abs();
+                    network.capacity += n.capacity * n.generated.abs();
                 }
                 network.members.push(p);
                 sol.theoretical.insert(p, speed);
@@ -701,10 +705,12 @@ mod tests {
     use super::*;
 
     fn axis(kind: Kind, a: Axis) -> Node {
-        Node { part: Part::new(kind, Orient::Axis(a)), generated: 0.0, powered: false, belt: None, signal: 0, chain: None }
+        let part = Part::new(kind, Orient::Axis(a));
+        Node { part, generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity() }
     }
     fn facing(kind: Kind, d: Dir, generated: f32) -> Node {
-        Node { part: Part::new(kind, Orient::Facing(d)), generated, powered: false, belt: None, signal: 0, chain: None }
+        let part = Part::new(kind, Orient::Facing(d));
+        Node { part, generated, powered: false, belt: None, signal: 0, chain: None, capacity: part.capacity() }
     }
     fn motor(d: Dir, rpm: f32) -> Node {
         facing(Kind::CreativeMotor, d, convert_to_direction(rpm, d))
@@ -816,7 +822,7 @@ mod tests {
         // A millstone on top of that is too much.
         w.insert(Pos::new(0, 0, -1), axis(Kind::Shaft, Axis::Z));
         w.insert(Pos::new(0, 0, -2), axis(Kind::Gearbox, Axis::X));
-        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None });
+        w.insert(Pos::new(0, 1, -2), Node { part: Part::new(Kind::Millstone, Orient::Fixed), generated: 0.0, powered: false, belt: None, signal: 0, chain: None, capacity: 0.0 });
         let s = solve(&w, Pos::new(0, 0, 0));
         assert!(s.network(Pos::new(0, 0, 0)).unwrap().overstressed());
         assert_eq!(s.speed(Pos::new(0, 0, 1)), 0.0);

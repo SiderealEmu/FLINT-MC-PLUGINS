@@ -435,6 +435,9 @@ fn drain_one(slot: &mut Option<Amount>, fluid: Option<&str>, max: u32, simulate:
 /// Puts fluid in: how much went in.
 pub fn fill(c: &mut Create, k: &Key, fluid: &str, amount: u32, simulate: bool) -> u32 {
     if let Some(ck) = c.tank_of.get(k).copied() {
+        if crate::steam::is_boiler(c, &ck) {
+            return crate::steam::boiler_fill(c, &ck, fluid, amount, simulate);
+        }
         let t = c.tanks.get_mut(&ck).unwrap();
         let cap = t.capacity();
         let put = fill_one(&mut t.fluid, cap, fluid, amount, simulate);
@@ -471,6 +474,9 @@ pub fn fill(c: &mut Create, k: &Key, fluid: &str, amount: u32, simulate: bool) -
 /// Takes fluid out (of the one fluid given, or whichever it has).
 pub fn drain(c: &mut Create, k: &Key, fluid: Option<&str>, max: u32, simulate: bool) -> Option<Amount> {
     if let Some(ck) = c.tank_of.get(k).copied() {
+        if crate::steam::is_boiler(c, &ck) {
+            return None;
+        }
         let got = drain_one(&mut c.tanks.get_mut(&ck).unwrap().fluid, fluid, max, simulate);
         if !simulate && got.is_some() {
             save_tank(c, &ck);
@@ -1327,7 +1333,8 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
     };
     if let Some(ck) = c.tank_of.get(k) {
         let t = &c.tanks[ck];
-        return Some(show("Fluid Tank", &t.fluid, t.capacity()) + &format!(" §7| {}x{}x{}", t.width, t.height, t.width));
+        let boiler = crate::steam::describe_boiler(c, ck).map(|b| format!(" §7| {b}")).unwrap_or_default();
+        return Some(show("Fluid Tank", &t.fluid, t.capacity()) + &format!(" §7| {}x{}x{}", t.width, t.height, t.width) + &boiler);
     }
     if let Some(s) = c.spouts.get(k) {
         return Some(show("Spout", &s.fluid, SPOUT_CAPACITY));
