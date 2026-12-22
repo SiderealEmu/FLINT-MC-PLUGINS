@@ -77,6 +77,9 @@ pub struct Create {
     /// Steam engines, and the tanks they make boilers of (by the tank's lowest corner).
     pub engines: HashSet<Key>,
     pub boilers: HashMap<Key, crate::steam::Boiler>,
+    /// Sequenced gearshifts' programs, and their forms waiting for an answer.
+    pub sequencers: HashMap<Key, crate::sequencer::Sequencer>,
+    seq_forms: HashMap<u32, Key>,
     pub tanks: HashMap<Key, crate::fluids::Tank>,
     pub tank_of: HashMap<Key, Key>,
     pub spouts: HashMap<Key, crate::fluids::Small>,
@@ -312,6 +315,8 @@ impl Create {
         machines::tick(self);
         crate::fluids::tick(self);
         crate::steam::tick(self);
+        crate::sequencer::tick(self);
+        crate::turntable::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -414,6 +419,12 @@ impl Create {
                         s += &crate::arm::describe(a);
                     }
                 }
+                if e.part.kind == Kind::SequencedGearshift {
+                    s += &crate::sequencer::describe(self, k);
+                }
+                if e.part.kind == Kind::SpeedController {
+                    s += &format!(" §7| set to §f{} RPM", e.st.motor_speed);
+                }
                 if let Some(extra) = crate::fluids::describe_part(self, k) {
                     s += &extra;
                 }
@@ -438,7 +449,7 @@ impl Create {
         let orient = self.placement(player, k, base.kind, d.style);
         let part = Part::new(base.kind, orient);
         let mut st = State::default();
-        if base.kind == Kind::CreativeMotor {
+        if matches!(base.kind, Kind::CreativeMotor | Kind::SpeedController) {
             st.motor_speed = 16;
         }
         if orient == base.orient {
@@ -581,8 +592,13 @@ impl Create {
 
     fn motor_form(&mut self, player: &Player, k: Key) {
         let Some(e) = self.parts.get(&k) else { return };
-        let form = Form::input("Creative Motor")
-            .label("Rotation speed in RPM. Negative turns the other way.")
+        let (title, what) = if e.part.kind == Kind::SpeedController {
+            ("Rotation Speed Controller", "The speed the large cogwheel on top turns at, in RPM.")
+        } else {
+            ("Creative Motor", "Rotation speed in RPM. Negative turns the other way.")
+        };
+        let form = Form::input(title)
+            .label(what)
             .slider("Speed", -256.0, 256.0, 1.0, e.st.motor_speed as f32)
             .submit("Set");
         if let Ok(id) = player.show_form(&form) {
@@ -608,6 +624,11 @@ impl kinetics::World for View<'_> {
             signal: e.st.signal,
             chain: e.st.chain,
             capacity: Create::capacity(e),
+            target: match e.part.kind {
+                Kind::SpeedController => e.st.motor_speed as f32,
+                Kind::SequencedGearshift => e.st.seq_mod as f32,
+                _ => 0.0,
+            },
         })
     }
 }
@@ -715,7 +736,7 @@ impl Plugin for Create {
             if let Some(p) = blocks::parse(&new) {
                 // Placed by a command (`/setblock`, `/fill`) or another plugin.
                 let mut st = State::default();
-                if p.kind == Kind::CreativeMotor {
+                if matches!(p.kind, Kind::CreativeMotor | Kind::SpeedController) {
                     st.motor_speed = 16;
                 }
                 self.add_part(k, p, st);
@@ -729,6 +750,7 @@ impl Plugin for Create {
         crate::tunnel::block_changed(self, pos, &old, &new);
         crate::fluids::block_changed(self, pos, &old, &new);
         crate::steam::block_changed(self, pos, &old, &new);
+        crate::sequencer::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -773,6 +795,10 @@ impl Plugin for Create {
                 e.st.signal = power;
                 e.st.powered = powered;
                 self.dirty.insert(k);
+            }
+            if e.part.kind == Kind::SequencedGearshift {
+                crate::sequencer::redstone(self, k, powered);
+                return Outcome::Allow;
             }
             if matches!(e.part.kind, Kind::Clutch | Kind::Gearshift) && e.st.powered != powered {
                 e.st.powered = powered;
@@ -855,8 +881,16 @@ impl Plugin for Create {
                     self.turn_crank(&player, k);
                     return Outcome::Cancel;
                 }
-                Kind::CreativeMotor => {
+                Kind::CreativeMotor | Kind::SpeedController => {
                     self.motor_form(&player, k);
+                    return Outcome::Cancel;
+                }
+                Kind::SequencedGearshift if item.is_none() => {
+                    if let Some(s) = self.sequencers.get(&k) {
+                        if let Ok(id) = crate::sequencer::form(&player, s) {
+                            self.seq_forms.insert(id, k);
+                        }
+                    }
                     return Outcome::Cancel;
                 }
                 Kind::Deployer => {
@@ -1029,6 +1063,12 @@ impl Plugin for Create {
             }
             return Outcome::Allow;
         }
+        if let Some(k) = self.seq_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::sequencer::set_program(self, k, values);
+            }
+            return Outcome::Allow;
+        }
         let Some(k) = self.motor_forms.remove(&form) else { return Outcome::Allow };
         if let FormResponse::Values(values) = response {
             for v in values {
@@ -1108,6 +1148,9 @@ impl Plugin for Create {
                     ("create:copper_casing", 4),
                     ("create:hose_pulley", 1),
                     ("create:steam_engine", 2),
+                    ("create:rotation_speed_controller", 1),
+                    ("create:sequenced_gearshift", 1),
+                    ("create:turntable", 1),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

@@ -795,6 +795,44 @@ def main():
             break
     expect("16 RPM" in t and "adds §f2048 SU" in t, f"the steam engine turns the shaft ({t} / {info(op, 70, fy + 1, zb)} / {info(op, 64, fy + 1, zb)})")
 
+    # 33. A rotation speed controller fed at 8 RPM turns the large cogwheel on top at the
+    # 16 RPM it is set to.
+    zc = 94
+    op.run(f"setblock 80 {fy} {zc} create:creative_motor[facing=east]")
+    op.run(f"setblock 81 {fy} {zc} create:cogwheel[axis=x]")
+    op.run(f"setblock 81 {fy + 1} {zc + 1} create:large_cogwheel[axis=x]")
+    op.run(f"setblock 82 {fy + 1} {zc + 1} create:rotation_speed_controller[facing=east]")
+    op.run(f"setblock 82 {fy + 2} {zc + 1} create:large_cogwheel[axis=z]", 1.0)
+    t = info(op, 82, fy + 2, zc + 1)
+    expect("16 RPM" in t and "8 RPM" in info(op, 82, fy + 1, zc + 1), f"the speed controller sets the cogwheel's speed ({t} / {info(op, 82, fy + 1, zc + 1)})")
+
+    # 34. A sequenced gearshift passes nothing on until a redstone signal runs its program
+    # (turn 90 degrees, then end), then stops again.
+    zq = 98
+    op.run(f"setblock 80 {fy} {zq} create:creative_motor[facing=east]")
+    op.run(f"setblock 81 {fy} {zq} create:cogwheel[axis=x]")
+    op.run(f"setblock 81 {fy + 1} {zq + 1} create:large_cogwheel[axis=x]")
+    op.run(f"setblock 82 {fy + 1} {zq + 1} create:sequenced_gearshift[axis=x]")
+    op.run(f"setblock 83 {fy + 1} {zq + 1} create:shaft[axis=x]", 1.0)
+    before = info(op, 83, fy + 1, zq + 1)
+    op.run(f"setblock 82 {fy + 2} {zq + 1} redstone_block", 0.2)
+    during = info(op, 83, fy + 1, zq + 1)
+    op.pump(3.0)
+    after = info(op, 83, fy + 1, zq + 1) + " / " + info(op, 82, fy + 1, zq + 1)
+    expect("0 RPM" in before and "8 RPM" in during and "0 RPM" in after and "idle" in after,
+           f"the sequenced gearshift turns its output 90 degrees on a signal ({before} / {during} / {after})")
+
+    # 35. A turntable turns a mob standing on it.
+    import re
+    zt = 102
+    op.run(f"setblock 80 {fy} {zt} create:turntable")
+    op.run(f"setblock 80 {fy - 1} {zt} create:creative_motor[facing=up]")
+    op.run(f"summon minecraft:armor_stand 80.5 {fy + 1} {zt}.5 {{Rotation:[0f,0f],NoGravity:1b,Tags:[\"tt\"]}}", 1.5)
+    r = " ".join(op.run("data get entity @e[tag=tt,limit=1] Rotation[0]", 0.5))
+    m = re.search(r"(-?[0-9.]+)f", r)
+    yaw = float(m.group(1)) if m else 0.0
+    expect(abs(yaw) > 5, f"the turntable turns the armor stand on it ({r})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

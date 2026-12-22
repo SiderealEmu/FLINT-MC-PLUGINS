@@ -116,6 +116,13 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   it, two seething; a smouldering burner, campfire, fire, magma or lava is passive heat, an
   eighth of an engine). Put a shaft two blocks out from the engine, across it: the engine
   turns it at 16 to 64 RPM with up to 16,384 SU. More engines than levels share the power.
+- **Rotation speed controller:** fed through its shaft, it turns the large cogwheel lying
+  on top of it (across its shaft) at the speed it is set to; use it to set the speed.
+- **Sequenced gearshift:** passes the turn on only while its program runs. A redstone
+  signal starts it once; use it with an empty hand to set up to five steps (turn by an
+  angle, turn for a distance, wait some ticks, wait for a redstone pulse, end), each at
+  forwards, back or double speed.
+- **Turntable:** turned from below, it turns players, mobs and items standing on it.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

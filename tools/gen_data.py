@@ -49,6 +49,7 @@ SUPPORTED = {
     # Fluids.
     "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",
     "fluid_valve", "smart_fluid_pipe", "hose_pulley", "steam_engine",
+    "rotation_speed_controller", "sequenced_gearshift", "turntable",
     "honey", "milk", "chocolate", "builders_tea", "honeyed_apple", "sweet_roll", "chocolate_glazed_berries",
     "bar_of_chocolate", "glowstone_dust",
 }

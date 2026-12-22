@@ -770,6 +770,28 @@ def main():
     disc(engine_front, 8, 8, 6, BRASS[0], BRASS_DARK)
     disc(engine_front, 8, 8, 2, SHAFT, SHAFT_LIGHT)
     save("steam_engine_front", engine_front)
+    # Rotation speed controller and sequenced gearshift, in brass casing.
+    rsc_side = brass()
+    rect(rsc_side, 0, 7, 16, 9, SHAFT)
+    rect(rsc_side, 6, 2, 10, 6, (60, 120, 200))
+    save("speed_controller_side", rsc_side)
+    rsc_top = brass()
+    rect(rsc_top, 2, 6, 14, 10, HOLE)
+    rect(rsc_top, 6, 2, 10, 14, BRASS[2])
+    save("speed_controller_top", rsc_top)
+    seq = brass()
+    for i, x in enumerate(range(3, 13, 2)):
+        rect(seq, x, 4, x + 1, 12, (200, 60, 50) if i % 2 else (230, 200, 90))
+    save("sequencer_side", seq)
+    # Turntable: a wooden disc on an andesite base.
+    tt_top = casing()
+    disc(tt_top, 8, 8, 7, WOOD[1], WOOD_DARK)
+    disc(tt_top, 8, 8, 2, SHAFT, SHAFT_LIGHT)
+    save("turntable_top", tt_top)
+    tt_side = casing()
+    rect(tt_side, 0, 0, 16, 4, WOOD[1])
+    rect(tt_side, 0, 3, 16, 4, WOOD_DARK)
+    save("turntable_side", tt_side)
     # Foods made by the spout.
     apple = new()
     disc(apple, 8, 9, 5, (200, 40, 40), (130, 20, 20))

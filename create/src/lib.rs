@@ -23,6 +23,8 @@ mod tunnel;
 mod ejector;
 mod fluids;
 mod steam;
+mod sequencer;
+mod turntable;
 pub mod state;
 pub mod world;
 
