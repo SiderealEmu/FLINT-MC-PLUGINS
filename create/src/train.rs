@@ -1085,6 +1085,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn track_runs() {
+        let r = track_run(Pos::new(0, 0, 0), Pos::new(3, 1, 2), Some(Dir::East)).unwrap();
+        let ps: Vec<(i32, i32, i32)> = r.iter().map(|(p, _)| (p.x, p.y, p.z)).collect();
+        assert_eq!(ps, vec![(1, 1, 0), (2, 1, 0), (3, 1, 0), (3, 1, 1), (3, 1, 2)]);
+        assert_eq!(r[2].1, Dir::East);
+        assert_eq!(r[3].1, Dir::South);
+        assert!(track_run(Pos::new(0, 0, 0), Pos::new(1, 3, 0), None).is_err());
+    }
+
+    #[test]
     fn schedule_stops() {
         assert_eq!(Stop::parse(" Beta "), Stop { station: "Beta".into(), ..Default::default() });
         let s = Stop::parse("North End [10s redstone time 6000 riders 2]");
@@ -1233,5 +1243,115 @@ pub fn track_clicked(c: &Create, player: &Player, at: BlockPos, held: &str) -> b
         server::take_item(player.id, CASING, 1);
     }
     server::send_action_bar(player.id, "§6Bogey made");
+    true
+}
+
+// ---------------------------------------------------------------- laying track
+
+/// Laying a run of track between two places (`TrackPlacement`): Create bends one smooth
+/// curve between them; here the run goes straight along one way and then the other,
+/// turning at a corner piece, and climbs or drops a block at a time on the straight parts.
+/// The pieces to lay from `from` to `to`, with the way each runs; `first` says which way
+/// to go first (the way the track at `from` runs, if it is track).
+pub fn track_run(from: Pos, to: Pos, first: Option<Dir>) -> Result<Vec<(Pos, Dir)>, String> {
+    let (dx, dz) = (to.x - from.x, to.z - from.z);
+    let x_first = match first.map(|d| d.axis()) {
+        Some(crate::kinetics::Axis::Z) => dz == 0,
+        _ => dx != 0,
+    };
+    let leg = |n: i32, along_x: bool| -> Vec<Dir> {
+        let d = if along_x { if n > 0 { Dir::East } else { Dir::West } } else if n > 0 { Dir::South } else { Dir::North };
+        vec![d; n.unsigned_abs() as usize]
+    };
+    let mut steps = if x_first { leg(dx, true) } else { leg(dz, false) };
+    let corner = steps.len();
+    steps.extend(if x_first { leg(dz, false) } else { leg(dx, true) });
+    if steps.len() > 64 {
+        return Err("too long: at most 64 pieces at a time".into());
+    }
+    // Climbs (or drops) go on straight steps whose piece and the one before it run the same
+    // way: not onto or off the corner, nor the first step off a turn.
+    let dy = to.y - from.y;
+    let mut climbs: Vec<usize> = Vec::new();
+    for i in 0..steps.len() {
+        let before = if i == 0 { first.unwrap_or(steps[0]) } else { steps[i - 1] };
+        let corner_piece = corner > 0 && corner < steps.len() && (i == corner - 1 || i == corner);
+        if before.axis() == steps[i].axis() && !corner_piece && steps.get(i + 1).is_none_or(|n| n.axis() == steps[i].axis()) {
+            climbs.push(i);
+        }
+    }
+    if climbs.len() < dy.unsigned_abs() as usize {
+        return Err("too steep: track climbs at most a block for each block along".into());
+    }
+    let climb_at: HashSet<usize> = climbs.into_iter().take(dy.unsigned_abs() as usize).collect();
+    let mut out = Vec::new();
+    let mut p = from;
+    for (i, d) in steps.iter().enumerate() {
+        p = p.offset(*d);
+        if climb_at.contains(&i) {
+            p = p.add(0, dy.signum(), 0);
+        }
+        // A corner piece runs the way the run arrives at it.
+        out.push((p, *d));
+    }
+    Ok(out)
+}
+
+/// Sneak-using track: the first click marks where the run starts, the second lays it.
+pub fn lay_track(c: &mut Create, player: &Player, clicked: BlockPos, face: Option<Direction>) -> bool {
+    let k = state::key(&clicked);
+    let here = server::get_block(clicked);
+    let spot = if is_track(&here) {
+        k.1
+    } else if face == Some(Direction::Up) || face.is_none() {
+        k.1.offset(Dir::Up)
+    } else {
+        return false;
+    };
+    let say = |m: &str| server::send_action_bar(player.id, &format!("§6Track§7: {m}"));
+    let Some((sd, start)) = c.track_start.remove(&player.id) else {
+        c.track_start.insert(player.id, (k.0, spot));
+        say("now sneak-click where the run ends");
+        return true;
+    };
+    if sd != k.0 || start == spot {
+        say("§cstart again");
+        return true;
+    }
+    let first = track_at(sd, start).and_then(|s| axis_of(&s));
+    let run = match track_run(start, spot, first) {
+        Ok(r) => r,
+        Err(e) => {
+            say(&format!("§c{e}"));
+            return true;
+        }
+    };
+    // The start piece is already there when it is track; the rest must be free.
+    let pieces: Vec<(Pos, Dir)> = run.into_iter().filter(|(p, _)| track_at(sd, *p).is_none()).collect();
+    for (p, _) in &pieces {
+        let s = contraption::block(sd, *p);
+        if !world::is_air(&s) && !world::is_passable(&s) {
+            say("§csomething is in the way");
+            return true;
+        }
+    }
+    let need = pieces.len() as u32 + if track_at(sd, start).is_none() { 1 } else { 0 };
+    if player.game_mode != GameMode::Creative {
+        let have: u32 = server::inventory(player.id).iter().flatten().filter(|s| s.id == TRACK).map(|s| s.count as u32).sum();
+        if have < need {
+            say(&format!("§cneeds {need} track"));
+            return true;
+        }
+        server::take_item(player.id, TRACK, need);
+    }
+    if track_at(sd, start).is_none() {
+        let d = pieces.first().map(|(_, d)| *d).unwrap_or(Dir::North);
+        let _ = server::set_block(state::block_pos(&(sd, start)), &format!("{TRACK}[facing={}]", d.name()));
+    }
+    for (p, d) in &pieces {
+        let _ = server::set_block(state::block_pos(&(sd, *p)), &format!("{TRACK}[facing={}]", d.name()));
+    }
+    server::play_sound("minecraft:block.metal.place", state::block_pos(&(sd, spot)).center(), 0.8, 1.0, None);
+    say(&format!("laid {need} pieces"));
     true
 }

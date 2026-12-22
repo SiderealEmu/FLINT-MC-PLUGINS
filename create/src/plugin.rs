@@ -154,6 +154,8 @@ pub struct Create {
     pub piston_orphans: Vec<(Key, i32, String, String)>,
     pub glue: Vec<crate::contraption::Glue>,
     pub glue_first: HashMap<i32, Key>,
+    /// Where a player's run of track starts (sneak-using track).
+    pub track_start: HashMap<i32, Key>,
     pub chassis: HashMap<Key, crate::contraption::Chassis>,
     pub chassis_forms: HashMap<u32, Key>,
     /// Chassis and glue riding on moving structures, by the structure's uuid.
@@ -1310,6 +1312,16 @@ impl Plugin for Create {
             if let Some(b) = block {
                 self.ejector_aim.insert(player.id, state::key(&b));
                 player.send_action_bar("§6Ejector target set: place the ejector in line with it");
+                return Outcome::Cancel;
+            }
+        }
+        // Sneak-using track lays a run between two clicked places.
+        if hand == Hand::MainHand && player.sneaking && item.as_ref().is_some_and(|i| i.id == crate::train::TRACK) {
+            if let Some(b) = block {
+                if self.first_use(player.id) {
+                    let face = server::clicked().map(|c| c.face);
+                    crate::train::lay_track(self, &player, b, face);
+                }
                 return Outcome::Cancel;
             }
         }

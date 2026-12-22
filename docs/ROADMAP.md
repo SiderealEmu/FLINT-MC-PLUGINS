@@ -152,8 +152,10 @@ before a red one) and train observers (a signal while a train is over their trac
 A train can be several carriages: blocks that hang together on their own one or two bogeys
 are a carriage, each its own structure following the track a set distance from the first,
 so they bend apart on turns (six or more earn the long train advancement). Bogeys are made as in Create: railway casing used on a
-station's track, and the wrench switches a small bogey to a large one. Still to do: Create's
-curved track between two points, cargo conditions on schedules (Flint does not let a plugin see what a moving
+station's track, and the wrench switches a small bogey to a large one. Sneak-using track on one place and then another lays a
+run between them (one piece of track each): straight one way, a corner, straight the
+other way, climbing a block at a time on the straight parts (Create bends one smooth curve;
+Flint has no curved shapes). Still to do: cargo conditions on schedules (Flint does not let a plugin see what a moving
 train carries), fuel, train doors, and the train map. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
 station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a

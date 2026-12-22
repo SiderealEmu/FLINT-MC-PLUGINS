@@ -2520,6 +2520,24 @@ def main():
     op.run("clear CreateOp", 0.3)
     expect(made and large, f"casing on the track makes a bogey, the wrench a large one ({made}, {large})")
 
+    # 105. Sneak-using track on two places lays a run between them, turning at a corner.
+    zt = 1190
+    near(223, fy, zt - 2)
+    op.run(f"fill 218 {fy} {zt - 1} 230 {fy + 3} {zt + 5} air")
+    give_held("create:track", 64)
+    op.sneak(True)
+    op.use_on(220, fy - 1, zt, 1)
+    op.pump(0.6)
+    near(226, fy, zt + 2)
+    op.sneak(True)
+    op.use_on(226, fy - 1, zt + 4, 1)
+    op.pump(0.6)
+    op.sneak(False)
+    op.run("clear CreateOp", 0.3)
+    laid = [x for x in range(220, 227) if passed(op, f"if block {x} {fy} {zt} create:track", 0.1)]
+    down = [z for z in range(zt + 1, zt + 5) if passed(op, f"if block 226 {fy} {z} create:track[facing=south]", 0.1)]
+    expect(len(laid) == 7 and len(down) == 4, f"a run of track is laid between two places ({laid}, {down})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
