@@ -100,6 +100,7 @@ pub fn wrench(c: &mut Create, player: &Player, k: Key) {
         f.extended = !f.extended;
         let what = if f.extended { "reaches out over the belt" } else { "draws back" };
         server::send_action_bar(player.id, &format!("§6Funnel§7: {what}"));
+
     } else {
         f.extracting = !f.extracting;
         let what = if f.extracting { "§eextracts from" } else { "§ainserts into" };
@@ -107,6 +108,12 @@ pub fn wrench(c: &mut Create, player: &Player, k: Key) {
     }
     let f = f.clone();
     save_funnel(&k, &f);
+    // Two funnels reaching out to each other over the belt.
+    let d = facing(&k);
+    let o: Key = (k.0, k.1.offset(d));
+    if along && f.extended && c.funnels.get(&o).is_some_and(|g| g.extended) && facing(&o) == d.opposite() {
+        crate::advancements::award(c, &player.name, "belt_funnel_kiss");
+    }
     server::play_sound("minecraft:block.wooden_trapdoor.click", state::block_pos(&k).center(), 0.6, 1.2, None);
 }
 
@@ -171,6 +178,7 @@ fn collect(c: &mut Create, k: Key, behind: Key, f: &Funnel) {
         if left == it.count {
             continue;
         }
+        crate::advancements::note(&k, "funnel");
         crate::machines::replace_item(&it, left, &[]);
         server::play_sound("minecraft:block.wooden_trapdoor.open", pos.center(), 0.3, 1.6, None);
     }
@@ -227,6 +235,7 @@ fn extract(c: &mut Create, k: Key, dir: Dir, behind: Key, f: Funnel) {
     let filter = f.filter.clone();
     let accept = move |id: &str| filter.as_deref().map_or(true, |x| crate::filter::matches(x, id));
     let Some(s) = inv::extract(c, &behind, 64, &accept, false) else { return };
+    crate::advancements::note(&k, "funnel");
     let Ok(id) = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(64) as u8), out) else {
         // Put it back rather than lose it.
         inv::insert(c, &behind, &s.id, s.count, false);

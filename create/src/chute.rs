@@ -238,6 +238,9 @@ fn down(c: &mut Create, k: &Key, simulate: bool) -> bool {
     let slanted = c.chutes[k].facing.is_some();
     if !c.chutes.contains_key(&below) && inv::has_inventory(c, &below) {
         let left = inv::insert(c, &below, &item.id, item.count, simulate);
+        if !simulate && left != item.count {
+            crate::advancements::note(k, "chute");
+        }
         if !simulate {
             let pos = c.chutes[k].pos;
             set_item(c, k, Some(Stack { id: item.id.clone(), count: left }), pos);
@@ -342,6 +345,10 @@ fn take_input(c: &mut Create, k: &Key, m: f32) {
             continue;
         }
         server::remove_entity(it.id);
+        // `AbstractChuteBlock.updateEntityAfterFallOn`: a thrown package caught by a chute.
+        if let Some(name) = crate::packages::thrower(it.id) {
+            crate::advancements::award(c, &name, "package_chute_throw");
+        }
         set_item(c, k, Some(Stack { id: it.item.clone(), count: it.count }), at);
         return;
     }

@@ -317,6 +317,13 @@ pub fn content() -> Content {
         .item(CustomItem::new("schematic", "Schematic", tex!("schematic")).max_stack(1))
         .item(CustomItem::new("schematic_and_quill", "Schematic and Quill", tex!("schematic_and_quill")).max_stack(1))
         .item(CustomItem::new("clipboard", "Clipboard", tex!("clipboard")).max_stack(1))
+        .item(CustomItem::new("shopping_list", "Shopping List", tex!("clipboard")).max_stack(1))
+        .item(CustomItem::new("schedule", "Train Schedule", tex!("schedule")))
+        // Cardboard armour (`CardboardArmorItem`, `AllArmorMaterials.CARDBOARD`): one point each.
+        .item(CustomItem::new("cardboard_helmet", "Cardboard Helmet", tex!("cardboard_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(1)))
+        .item(CustomItem::new("cardboard_chestplate", "Cardboard Chestplate", tex!("cardboard_chestplate")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Leather).protection(1)))
+        .item(CustomItem::new("cardboard_leggings", "Cardboard Leggings", tex!("cardboard_leggings")).armour(ArmourSpec::new(ArmourPiece::Leggings, ArmourLook::Leather).protection(1)))
+        .item(CustomItem::new("cardboard_boots", "Cardboard Boots", tex!("cardboard_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Leather).protection(1)))
         .item(CustomItem::new("filter", "List Filter", tex!("filter")).max_stack(1))
         .item(CustomItem::new("attribute_filter", "Attribute Filter", tex!("attribute_filter")).max_stack(1))
         .item(CustomItem::new("linked_controller", "Linked Controller", tex!("linked_controller")).max_stack(1))
@@ -457,6 +464,15 @@ pub fn content() -> Content {
                 .turns(BlockTurn::Facing),
         )
         .block(CustomBlock::new("fluid_pipe", "Fluid Pipe", tex!("fluid_pipe_side")).top(tex!("fluid_pipe_end")).bottom(tex!("fluid_pipe_end")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(
+            CustomBlock::new("glass_fluid_pipe", "Glass Fluid Pipe", tex!("glass_fluid_pipe_side"))
+                .top(tex!("fluid_pipe_end"))
+                .bottom(tex!("fluid_pipe_end"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.0)
+                .drops("create:fluid_pipe", 1, 1)
+                .turns(BlockTurn::Axis),
+        )
         .block(
             CustomBlock::new("fluid_tank", "Fluid Tank", tex!("fluid_tank_side"))
                 .top(tex!("fluid_tank_top"))
@@ -635,5 +651,5 @@ pub fn content() -> Content {
                 .makes(result, count),
         );
     }
-    c
+    crate::advancements::files(crate::worldgen::land(c))
 }

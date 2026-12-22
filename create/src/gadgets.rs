@@ -77,7 +77,7 @@ fn place_vertical_gearbox(c: &mut Create, player: &Player, pos: BlockPos, face: 
     let mut clash = false;
     for side in [Dir::North, Dir::South, Dir::East, Dir::West] {
         if let Some(n) = c.parts.get(&(at.0, at.1.offset(side))) {
-            if n.part.has_shaft_towards(side.opposite()) {
+            if n.part.has_shaft_towards(side.opposite()) && n.st.closed & side.opposite().bit() == 0 {
                 match preferred {
                     Some(a) if a != side.axis() => clash = true,
                     _ => preferred = Some(side.axis()),
@@ -220,6 +220,7 @@ fn ring_desk_bell(c: &mut Create, b: BlockPos) {
 fn ring_bell(c: &mut Create, b: BlockPos, haunted: bool) {
     let k = state::key(&b);
     if haunted {
+        crate::advancements::note(&k, "haunted_bell");
         let now = server::current_tick();
         if c.small.rang.get(&k).is_some_and(|t| now < t + HAUNTED_RECHARGE) {
             return;
@@ -595,6 +596,10 @@ fn clocks(c: &mut Create) {
         }
         c.small.clocks.insert(k, (show, v));
         let surprise = show == Show::Surprise;
+        if v == 1 && show == Show::Creeper {
+            // `CuckooClockBlockEntity`: the bedtime show.
+            crate::advancements::note(&k, "cuckoo_clock");
+        }
         if v == 1 {
             sound(pos, "minecraft:block.note_block.chime", 2.0, 0.5);
         }

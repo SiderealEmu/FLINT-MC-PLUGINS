@@ -474,6 +474,7 @@ pub fn tick(c: &mut Create) {
 
 /// A frogport catches a package: into the container under it, else kept.
 fn catch(c: &mut Create, f: Key, n: u32) {
+    crate::advancements::note(&f, "frogport");
     let below = state::block_pos(&(f.0, f.1.add(0, -1, 0)));
     let stack = crate::packages::stack(n);
     let put = server::container(below).is_some() && server::insert_item(below, &stack, None).is_ok_and(|left| left.is_none_or(|l| l.count == 0));

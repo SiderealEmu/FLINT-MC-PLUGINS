@@ -808,6 +808,7 @@ pub fn mixer(c: &mut Create, k: Key, speed: f32) {
                 st.progress = -1;
                 if let Some(r) = find(c, &basin, Mode::Mixing) {
                     if apply(c, &basin, r) {
+                        crate::advancements::note(&k, "mechanical_mixer");
                         spill(c, &basin);
                         // Continue mixing (`continueWithPreviousRecipe`).
                         if find(c, &basin, Mode::Mixing).is_some_and(|n| std::ptr::eq(n, r)) {
@@ -914,6 +915,9 @@ fn crushers(c: &mut Create) {
 }
 
 fn crusher(c: &mut Create, k: Key, pos: BlockPos, facing: Dir, crushing_speed: f32) {
+    if crushing_speed * 50.0 > crate::kinetics::MAX_SPEED - 1.0 {
+        crate::advancements::note(&k, "crusher_maxed_0000");
+    }
     let speed = crushing_speed * 4.0;
     let center = pos.center();
     let (fx, fy, fz) = facing.normal();

@@ -90,6 +90,9 @@ pub struct Create {
     pub ejectors: HashMap<Key, crate::ejector::Ejector>,
     pub flights: Vec<crate::ejector::Flight>,
     ejector_forms: HashMap<u32, Key>,
+    /// The block each player picked as the next ejector's target (sneak-click with one).
+    pub ejector_aim: HashMap<i32, Key>,
+    pub granted: crate::advancements::Granted,
     /// Belts by their first segment, each segment's belt, and the shaft a player picked
     /// first with the belt item.
     pub belts: HashMap<Key, crate::belt::Belt>,
@@ -139,6 +142,7 @@ pub struct Create {
     pub boards_dirty: std::collections::HashSet<Key>,
     pub stations: HashMap<Key, crate::train::Station>,
     pub station_forms: HashMap<u32, Key>,
+    pub schedule_forms: HashSet<u32>,
     pub trains: HashMap<i32, crate::train::Train>,
     pub signals: std::collections::HashSet<Key>,
     pub track_observers: std::collections::HashSet<Key>,
@@ -431,6 +435,8 @@ impl Create {
     fn tick(&mut self) {
         self.tick += 1;
         let tick = self.tick;
+        crate::advancements::tick(self);
+        crate::cardboard::tick(self);
 
         // Cranks run down; wheels and redstone are looked at now and then.
         let keys: Vec<Key> = self.parts.keys().copied().collect();
@@ -467,6 +473,7 @@ impl Create {
         crate::logistics::tick(self);
         crate::chainconv::tick(self);
         crate::diodes::tick(self);
+        crate::inv::hoppers(self);
         crate::copper::tick(self);
         self.solve_dirty();
         machines::tick(self);
@@ -510,6 +517,12 @@ impl Create {
             }
             let line = self.describe(&k, e, wearing);
             p.send_action_bar(&line);
+            if e.part.kind == Kind::Stressometer {
+                let (cap, used) = self.stress.get(&k).copied().unwrap_or((0.0, 0.0));
+                if cap > 0.0 && used >= cap {
+                    crate::advancements::award(self, &p.name, "stressometer_maxed");
+                }
+            }
         }
     }
 
@@ -716,7 +729,7 @@ impl Create {
         if !player.sneaking {
             for d in Dir::ALL {
                 if let Some(n) = self.parts.get(&(k.0, k.1.offset(d))) {
-                    if n.part.has_shaft_towards(d.opposite()) {
+                    if n.part.has_shaft_towards(d.opposite()) && n.st.closed & d.opposite().bit() == 0 {
                         offered.push(d);
                     }
                 }
@@ -742,8 +755,11 @@ impl Create {
                 }
                 Orient::Axis(blocks::horizontal_look(player.location.yaw).axis())
             }
-            // The ejector throws the way the player looks.
-            Style::HorizontalFacing => Orient::Facing(blocks::horizontal_look(player.location.yaw)),
+            // The ejector throws at the target picked for it, or the way the player looks.
+            Style::HorizontalFacing => match self.ejector_aim.get(&player.id).and_then(|t| crate::ejector::aim(*t, k)).filter(|_| kind == Kind::Ejector) {
+                Some((d, _, _)) => Orient::Facing(d),
+                None => Orient::Facing(blocks::horizontal_look(player.location.yaw)),
+            },
             Style::Facing => {
                 if offered.len() == 1 {
                     let d = offered[0];
@@ -792,6 +808,20 @@ impl Create {
             server::play_sound("minecraft:entity.item.pickup", pos.center(), 0.6, 1.0, None);
             return Outcome::Cancel;
         }
+        // The wrench on an encased cogwheel's end takes that shaft out, or puts it back
+        // (`EncasedCogwheelBlock.onWrenched`).
+        if matches!(part.kind, Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel | Kind::AndesiteEncasedLargeCogwheel | Kind::BrassEncasedLargeCogwheel) {
+            let face = server::clicked().filter(|c| state::key(&c.pos) == k).and_then(|c| Dir::from_name(crate::contraption::direction_name(c.face)));
+            if let Some(face) = face.filter(|f| f.axis() == part.rotation_axis()) {
+                let mut st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+                st.closed ^= face.bit();
+                self.speed.remove(&k);
+                self.forget(k);
+                self.add_part(k, part, st);
+                server::play_sound("minecraft:block.wood.hit", pos.center(), 0.7, 1.2, None);
+                return Outcome::Cancel;
+            }
+        }
         let style = blocks::def(part.kind).style;
         let next = Part::new(part.kind, blocks::next_orient(style, part.orient));
         if next == part {
@@ -824,6 +854,14 @@ impl Create {
         }
         if self.tick % 10 == 0 {
             server::play_sound("minecraft:block.wooden_button.click_on", state::block_pos(&k).center(), 0.5, 0.75, None);
+        }
+        // `HandCrankBlock.useItemOn`: turning it tires the player (32 RPM × 0.01), unless
+        // they turn it with an extendo grip.
+        if player.held_item.as_ref().is_none_or(|s| s.id != crate::extendo::GRIP) {
+            server::add_exhaustion(player.id, 0.32);
+        }
+        if player.food == 0 {
+            crate::advancements::award(self, &player.name, "hand_crank_000");
         }
     }
 
@@ -868,6 +906,7 @@ impl kinetics::World for View<'_> {
                 _ => 0.0,
             },
             group: self.conveyors.get(&(self.dim, pos)).and_then(|cv| cv.group),
+            closed: e.st.closed,
         })
     }
     fn linked(&self, pos: Pos) -> Vec<Pos> {
@@ -959,6 +998,25 @@ impl Plugin for Create {
             let out = self.place(&player, pos, part);
             if part.kind == Kind::Arm {
                 crate::arm::placed(self, &player, state::key(&pos));
+            }
+            let placed = match part.kind {
+                Kind::Fan => Some("encased_fan"),
+                Kind::Pump => Some("mechanical_pump_0"),
+                Kind::Deployer => Some("deployer"),
+                Kind::Crafter => Some("mechanical_crafter"),
+                Kind::CrushingWheel => Some("crushing_wheel"),
+                Kind::WaterWheel | Kind::LargeWaterWheel => Some("water_wheel"),
+                Kind::SpeedController => Some("speed_controller"),
+                _ => None,
+            };
+            if let Some(id) = placed {
+                crate::advancements::award(self, &player.name, id);
+            }
+            if part.kind == Kind::Ejector {
+                let k = state::key(&pos);
+                if let Some((_, ahead, up)) = self.ejector_aim.remove(&player.id).and_then(|t| crate::ejector::aim(t, k)) {
+                    crate::ejector::set_target(self, k, ahead, up);
+                }
             }
             return out;
         }
@@ -1057,6 +1115,13 @@ impl Plugin for Create {
         if hand == Hand::MainHand && crate::processing::catch_blaze(&player, &entity, &held) {
             return Outcome::Cancel;
         }
+        // A shopping list handed to a seated stock keeper.
+        if hand == Hand::MainHand && held == crate::shops::LIST {
+            if let Some(t) = crate::shops::keeper_ticker(self, entity.id) {
+                crate::shops::checkout(self, &player, &t);
+                return Outcome::Cancel;
+            }
+        }
         Outcome::Allow
     }
 
@@ -1077,7 +1142,7 @@ impl Plugin for Create {
         let Some(side) = Dir::from_name(w[4]) else { return Outcome::Allow };
         let k = (d, Pos::new(x, y, z));
         let rpm = match self.parts.get(&k) {
-            Some(e) if e.part.has_shaft_towards(side) => self.speed_at(&k),
+            Some(e) if e.part.has_shaft_towards(side) && e.st.closed & side.bit() == 0 => self.speed_at(&k),
             _ => 0.0,
         };
         server::publish("create:speed", &format!("{d} {x} {y} {z} {} {}", w[4], fmt(rpm)));
@@ -1157,6 +1222,13 @@ impl Plugin for Create {
         if hand == Hand::MainHand {
             if let Some(b) = block {
                 let k = state::key(&b);
+                // A shopping list used on a stock ticker is checked out there.
+                if item.as_ref().is_some_and(|i| i.id == crate::shops::LIST) && self.linked.get(&k).is_some_and(|l| l.what == crate::logistics::What::Ticker) {
+                    if self.first_use(player.id) {
+                        crate::shops::checkout(self, &player, &k);
+                    }
+                    return Outcome::Cancel;
+                }
                 if crate::shops::is_cloth(world::id(&server::get_block(b))) && (player.sneaking || self.shops.contains_key(&k)) {
                     if self.first_use(player.id) {
                         if !crate::shops::interact(self, &player, k, item.as_ref()) {
@@ -1230,10 +1302,39 @@ impl Plugin for Create {
                 }
             }
         }
-        // A package used in the air opens.
+        // Sneak-clicking a block with an ejector in hand picks it as the ejector's target
+        // (`EjectorTargetHandler`).
+        if hand == Hand::MainHand && player.sneaking && item.as_ref().is_some_and(|i| i.id == "create:weighted_ejector") {
+            if let Some(b) = block {
+                self.ejector_aim.insert(player.id, state::key(&b));
+                player.send_action_bar("§6Ejector target set: place the ejector in line with it");
+                return Outcome::Cancel;
+            }
+        }
+        // A schedule used in the air opens its editor; on a station, the train there takes it.
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::train::SCHEDULE) {
+            if self.first_use(player.id) {
+                let held = item.as_ref().unwrap();
+                match block {
+                    Some(b) if world::id(&server::get_block(b)) == crate::train::STATION => crate::train::hand_schedule(self, &player, state::key(&b), held),
+                    Some(_) => return Outcome::Allow,
+                    None => {
+                        if let Some(id) = crate::train::schedule_form(&player, held) {
+                            self.schedule_forms.insert(id);
+                        }
+                    }
+                }
+            }
+            return Outcome::Cancel;
+        }
+        // A package used in the air opens when sneaking, and is thrown otherwise.
         if hand == Hand::MainHand && block.is_none() && item.as_ref().is_some_and(|i| i.id == crate::packages::PACKAGE) {
             if self.first_use(player.id) {
-                crate::packages::open(&player, item.as_ref().unwrap());
+                if player.sneaking {
+                    crate::packages::open(&player, item.as_ref().unwrap());
+                } else {
+                    crate::packages::throw(&player, item.as_ref().unwrap());
+                }
             }
             return Outcome::Cancel;
         }
@@ -1578,7 +1679,7 @@ impl Plugin for Create {
         }
         // Pipes: copper casing encases one, the wrench opens and shuts an encased pipe's face
         // towards the player, and a smart pipe takes the fluid of the item used on it.
-        if matches!(here_id, crate::fluids::PIPE | crate::fluids::ENCASED_PIPE | crate::fluids::SMART_PIPE) {
+        if matches!(here_id, crate::fluids::PIPE | crate::fluids::GLASS_PIPE | crate::fluids::ENCASED_PIPE | crate::fluids::SMART_PIPE) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
             }
@@ -1671,6 +1772,12 @@ impl Plugin for Create {
         if self.wand_forms.remove(&form).is_some() {
             if let FormResponse::Values(values) = response {
                 crate::symmetry::form(&player, values);
+            }
+            return Outcome::Allow;
+        }
+        if self.schedule_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::train::write_schedule(&player, values);
             }
             return Outcome::Allow;
         }
@@ -1888,6 +1995,13 @@ impl Plugin for Create {
                     }
                 };
                 server::reply(if ok { "Done." } else { "§cNothing of that kind there." });
+                return Outcome::Allow;
+            }
+            Some("writeschedule") if args.len() >= 3 => {
+                // `/create writeschedule <wait> <station>,<station>...`: writes on the held schedule.
+                let wait: u32 = args[1].parse().unwrap_or(5);
+                let stops: Vec<String> = args[2..].join(" ").split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+                server::reply(if crate::train::set_held_schedule(p.id, wait, &stops) { "Schedule written." } else { "§cHold a train schedule." });
                 return Outcome::Allow;
             }
             Some("packagefilter") if args.len() >= 2 => {

@@ -11,7 +11,7 @@ use crate::processing::{delete_thing, save_thing};
 use crate::state::{self, Key};
 use crate::world;
 use flint_plugin::prelude::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub const WHISTLE: &str = "create:steam_whistle";
 pub const EXTENSION: &str = "create:steam_whistle_extension";
@@ -184,6 +184,20 @@ pub fn tick(c: &mut Create) {
     if c.whistles.is_empty() || c.tick % 4 != 0 {
         return;
     }
+    // `BoilerData.checkPipeOrganAdvancement`: twelve whistles of different pitches on one tank.
+    if c.tick % 100 == 0 {
+        let mut pitches: HashMap<Key, HashSet<(u8, u8)>> = HashMap::new();
+        for (k, w) in &c.whistles {
+            if let Some(t) = tank_of(c, k, w) {
+                pitches.entry(t).or_default().insert((w.size, w.halves));
+            }
+        }
+        for (t, p) in pitches {
+            if p.len() >= 12 {
+                crate::advancements::note(&t, "pipe_organ");
+            }
+        }
+    }
     let blowing: Vec<(Key, Whistle)> = c
         .whistles
         .iter()
@@ -191,6 +205,7 @@ pub fn tick(c: &mut Create) {
         .map(|(k, w)| (*k, w.clone()))
         .collect();
     for (k, w) in blowing {
+        crate::advancements::note(&k, "steam_whistle");
         let at = state::block_pos(&k).center();
         let f = 2f32.powf(-(w.halves as f32) / 12.0);
         let sound = match w.size {

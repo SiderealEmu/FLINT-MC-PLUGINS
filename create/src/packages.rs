@@ -253,6 +253,46 @@ pub fn open(player: &Player, held: &ItemStack) -> bool {
     true
 }
 
+thread_local! {
+    /// Thrown packages still in the air, and who threw them (`PackageEntity.tossedBy`).
+    static THROWN: std::cell::RefCell<std::collections::HashMap<i32, String>> = Default::default();
+}
+
+/// Who threw the package entity `id`, if a player did (and forgets it).
+pub fn thrower(id: i32) -> Option<String> {
+    THROWN.with(|t| t.borrow_mut().remove(&id))
+}
+
+/// Throwing a package (`PackageItem.releaseUsing`): it flies where the player looks and
+/// lands as a package anyone can pick up. Flint does not say how long the button was held,
+/// so every throw is a full one.
+pub fn throw(player: &Player, held: &ItemStack) -> bool {
+    let inv = server::inventory(player.id);
+    let Some(slot) = (0..9u8).find(|i| inv.get(*i as usize).and_then(|s| s.as_ref()).is_some_and(|s| number(s).is_some() && number(s) == number(held))) else { return false };
+    let mut one = held.clone();
+    one.count = 1;
+    if player.game_mode != GameMode::Creative {
+        let mut left = held.clone();
+        left.count -= 1;
+        let _ = server::set_slot(player.id, slot, (left.count > 0).then_some(&left));
+    }
+    let l = player.location;
+    let (yaw, pitch) = ((l.yaw as f64).to_radians(), (l.pitch as f64).to_radians());
+    let look = Vec3 { x: -yaw.sin() * pitch.cos(), y: -pitch.sin(), z: yaw.cos() * pitch.cos() };
+    let at = Location { x: l.x + look.x, y: l.y + 0.9 + look.y, z: l.z + look.z, ..l };
+    let Ok(id) = server::drop_item(&one, at) else { return false };
+    server::set_velocity(id, Vec3 { x: look.x * 1.2, y: look.y * 1.2 + 0.1, z: look.z * 1.2 });
+    server::play_sound("minecraft:entity.snowball.throw", l, 0.5, 0.5, None);
+    THROWN.with(|t| {
+        let mut t = t.borrow_mut();
+        if t.len() > 256 {
+            t.clear();
+        }
+        t.insert(id, player.name.clone());
+    });
+    true
+}
+
 /// A packager's state.
 #[derive(Clone, Debug, Default)]
 pub struct Packager {
@@ -410,6 +450,7 @@ pub fn pack(c: &mut Create, k: Key) -> bool {
         p.queue.push(n);
     }
     server::play_sound("minecraft:block.wool.place", state::block_pos(&k).center(), 1.0, 0.8, None);
+    crate::advancements::note(&k, "packager");
     save(c, &k);
     true
 }
@@ -494,6 +535,7 @@ fn repack(c: &mut Create, k: Key) -> bool {
         hold(c, &k, n);
     }
     server::play_sound("minecraft:block.wool.place", state::block_pos(&k).center(), 1.0, 0.8, None);
+    crate::advancements::note(&k, "packager");
     save(c, &k);
     true
 }

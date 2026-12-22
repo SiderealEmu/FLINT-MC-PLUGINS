@@ -38,6 +38,8 @@ pub struct Deployer {
     pub breaking: Option<(Pos, f32)>,
     /// What it picked up and cannot hold (`overflowItems`): it stops until they are taken.
     pub overflow: Vec<Stack>,
+    /// Reaching out to meet a punching deployer facing it (`fistBump`).
+    pub bump: bool,
 }
 
 /// A depot's contents (`DepotBehaviour`): the item on it, what processing made besides,
@@ -113,7 +115,7 @@ pub fn load_deployer(data: &str) -> Deployer {
     let timer = next().parse().unwrap_or(0);
     let overflow = parse_stacks(next());
     let held = decode_stack(next());
-    Deployer { held, punch, phase, timer, breaking: None, overflow }
+    Deployer { held, punch, phase, timer, breaking: None, overflow, bump: false }
 }
 
 pub fn save_depot(k: &Key, d: &Depot) {
@@ -570,6 +572,22 @@ pub fn tick(c: &mut Create, k: Key, speed: f32) {
                 c.deployers.get_mut(&k).unwrap().timer = ts * 10;
                 return;
             }
+            // `startFistBump`: two punching deployers facing each other two to four blocks
+            // apart meet in the middle instead of punching.
+            if punch && !c.deployers[&k].bump {
+                let partner = (2..5).map(|i| { let (x, y, z) = f.normal(); (k.0, k.1.add(x * i, y * i, z * i)) }).find(|p| c.parts.get(p).is_some_and(|e| e.part.kind == crate::kinetics::Kind::Deployer));
+                if let Some(p) = partner {
+                    if facing(c, &p) == f.opposite() && c.deployers.get(&p).is_some_and(|d| d.punch) && c.speed_at(&p) != 0.0 {
+                        for q in [k, p] {
+                            let d = c.deployers.entry(q).or_default();
+                            d.bump = true;
+                            d.phase = Phase::Expanding;
+                            d.timer = 1000;
+                        }
+                        return;
+                    }
+                }
+            }
             if world::powered(&k) {
                 return;
             }
@@ -577,6 +595,15 @@ pub fn tick(c: &mut Create, k: Key, speed: f32) {
             d.phase = Phase::Expanding;
             d.timer = 1000;
             server::play_sound("minecraft:block.piston.extend", state::block_pos(&k).center(), 0.15, 1.6, None);
+        }
+        Phase::Expanding if c.deployers[&k].bump => {
+            // `triggerFistBump`: the fists meet.
+            c.deployers.get_mut(&k).unwrap().bump = false;
+            server::play_sound("minecraft:entity.player.attack.knockback", state::block_pos(&k).center(), 0.4, 1.4, None);
+            crate::advancements::note(&k, "fist_bump");
+            let d = c.deployers.get_mut(&k).unwrap();
+            d.phase = Phase::Retracting;
+            d.timer = 1000;
         }
         Phase::Expanding => {
             if f == Dir::Down && crate::belt::is_belt(c, &tkey) {
@@ -1061,4 +1088,45 @@ pub fn set_shown(id: i32, shown: bool) {
 /// (`BeltDeployerCallbacks.onItemReceived`).
 pub fn wants_on_belt(c: &Create, k: &Key, item: &str) -> bool {
     c.deployers.get(k).is_some_and(|d| !d.punch && d.held.as_ref().is_some_and(|h| depot_recipe(item, h).is_some()))
+}
+
+// ---------------------------------------------------------------- funnels and chutes
+
+/// Items put into a deployer by a funnel, chute or arm (`DeployerItemHandler.insertItem`):
+/// they go into its hand, which takes one kind of item, up to a stack. What does not fit.
+pub fn hand_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    let d = c.deployers.entry(*k).or_default();
+    if !d.overflow.is_empty() {
+        return count;
+    }
+    let max = crate::inv::max_stack(id);
+    let have = match &d.held {
+        None => 0,
+        Some(h) if crate::assembly::id_of(h) == id && h.name.is_none() && h.enchantments.is_empty() && h.damage == 0 => h.count as u32,
+        Some(_) => return count,
+    };
+    let put = max.saturating_sub(have).min(count);
+    if put > 0 && !simulate {
+        d.held = Some(crate::assembly::stack(id, (have + put) as u8));
+        let d = d.clone();
+        save_deployer(k, &d);
+    }
+    count - put
+}
+
+/// What a funnel or chute takes out of a deployer (`DeployerItemHandler.extractItem`): what
+/// it picked up and cannot hold. Create also gives up a held item that its filter says
+/// it is not meant to hold. This port takes only the overflow: a held item stays.
+pub fn hand_extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    let d = c.deployers.get_mut(k)?;
+    let i = d.overflow.iter().position(|s| accept(&s.id))?;
+    let n = d.overflow[i].count.min(max);
+    let id = d.overflow[i].id.clone();
+    if !simulate {
+        d.overflow[i].count -= n;
+        d.overflow.retain(|s| s.count > 0);
+        let d = d.clone();
+        save_deployer(k, &d);
+    }
+    Some(Stack { id, count: n })
 }

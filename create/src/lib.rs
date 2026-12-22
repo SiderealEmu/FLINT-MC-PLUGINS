@@ -4,7 +4,11 @@
 //! with `cargo test`. The rest talks to the server.
 
 pub mod assembly;
+pub mod adv_data;
+pub mod advancements;
 pub mod blocks;
+pub mod cardboard;
+pub mod worldgen;
 pub mod crafter;
 pub mod bearing;
 pub mod contraption;

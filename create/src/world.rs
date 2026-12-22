@@ -170,6 +170,9 @@ pub fn wheel_flow(k: &Key, axis: Axis, offsets: &[(i32, i32, i32)]) -> i32 {
         let dot = flow[0] * motion[0] + flow[1] * motion[1] + flow[2] * motion[2];
         if dot.abs() > 0.5 {
             score += dot.signum() as i32;
+            if fluid(&block_at(k, p)).is_some_and(|f| f.lava) {
+                crate::advancements::note(k, "lava_wheel_00000");
+            }
         }
     }
     score

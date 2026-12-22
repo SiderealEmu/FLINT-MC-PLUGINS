@@ -594,7 +594,10 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
     let say = |m: &str| server::send_action_bar(player.id, &format!("§6Train Station§7: {m}"));
     match (here, choice) {
         (None, 1) => match assemble(c, k) {
-            Ok(_) => say("§atrain put together"),
+            Ok(_) => {
+                say("§atrain put together");
+                crate::advancements::award(c, &player.name, "train");
+            }
             Err(e) => say(&format!("§c{e}")),
         },
         (Some(id), 1) => {
@@ -614,6 +617,9 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
                 t.until = 0;
             }
             say(if schedule.is_empty() { "§cthe schedule is empty" } else { "§aschedule started" });
+            if !schedule.is_empty() {
+                crate::advancements::award(c, &player.name, "conductor");
+            }
         }
         (Some(id), 3) => {
             if let Some(t) = c.trains.get_mut(&id) {
@@ -724,8 +730,18 @@ pub fn tick(c: &mut Create) {
                     want = Some(-top);
                 }
             }
-        } else if !t.schedule.is_empty() && now >= t.until {
-            let name = t.schedule[t.stop % t.schedule.len()].clone();
+            // `Train.tick`: a driver taking the train past a red signal.
+            if t.speed != 0.0 && (now + id as u64) % 5 == 0 {
+                let front = if t.speed > 0.0 { t.a.max(t.b.unwrap_or(t.a)) } else { t.a.min(t.b.unwrap_or(t.a)) };
+                if signal_hold(c, &t, id, t.speed > 0.0).is_some_and(|h| (h - front).abs() < 1.5) {
+                    if let Some(p) = server::get_player(d) {
+                        crate::advancements::award(c, &p.name, "red_signal");
+                    }
+                }
+            }
+        } else if !t.schedule.is_empty() && now >= t.until && ready(c, &t, id) {
+            let entry = Stop::parse(&t.schedule[t.stop % t.schedule.len()]);
+            let name = entry.station.clone();
             match station_named(c, t.dim, &name) {
                 Some((_, to)) if plan(&mut t, to) => {
                     let at = place_of(&t, to).unwrap_or(t.a);
@@ -756,7 +772,7 @@ pub fn tick(c: &mut Create) {
                             crate::chainconv::train_stop(c, id, sk);
                         }
                         t.stop += 1;
-                        t.until = now + t.wait as u64 * 20;
+                        t.until = now + entry.delay.unwrap_or(t.wait) as u64 * 20;
                     } else if left.abs() <= brake {
                         want = Some(left.signum() * (2.0 * ACCEL * 0.8 * left.abs()).sqrt().min(top));
                     } else {
@@ -789,6 +805,81 @@ pub fn tick(c: &mut Create) {
         }
         c.trains.insert(id, t);
     }
+}
+
+/// One entry of a schedule (`ScheduleEntry`): the station to travel to, and what the train
+/// waits for there before it goes on (`ScheduleWaitCondition`s), written after the name in
+/// brackets: `Beta [10s redstone time 6000 riders 1]`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stop {
+    pub station: String,
+    /// `ScheduledDelay`: seconds to wait (the schedule's wait when not given).
+    pub delay: Option<u32>,
+    /// `RedstoneLinkCondition`, here a redstone signal at the station.
+    pub redstone: bool,
+    /// `TimeOfDayCondition`: the time of day (ticks, 0 to 23999) to leave at.
+    pub time: Option<u32>,
+    /// `PlayerPassengerCondition`: players aboard before it leaves.
+    pub riders: Option<u32>,
+}
+
+impl Stop {
+    pub fn parse(s: &str) -> Stop {
+        let (name, conds) = match s.split_once('[') {
+            Some((n, c)) => (n, c.trim_end_matches(']')),
+            None => (s, ""),
+        };
+        let mut st = Stop { station: name.trim().to_string(), ..Default::default() };
+        let words: Vec<&str> = conds.split_whitespace().collect();
+        let mut i = 0;
+        while i < words.len() {
+            let w = words[i].to_ascii_lowercase();
+            let next = words.get(i + 1).and_then(|n| n.parse::<u32>().ok());
+            match w.as_str() {
+                "redstone" => st.redstone = true,
+                "time" if next.is_some() => {
+                    st.time = next.map(|t| t % 24000);
+                    i += 1;
+                }
+                "riders" if next.is_some() => {
+                    st.riders = next;
+                    i += 1;
+                }
+                _ => {
+                    if let Some(n) = w.strip_suffix('s').and_then(|n| n.parse().ok()) {
+                        st.delay = Some(n);
+                    }
+                }
+            }
+            i += 1;
+        }
+        st
+    }
+}
+
+/// Whether the conditions of the stop the train waits at are met.
+fn ready(c: &Create, t: &Train, id: i32) -> bool {
+    if t.stop == 0 || t.until == 0 {
+        return true;
+    }
+    let st = Stop::parse(&t.schedule[(t.stop - 1) % t.schedule.len()]);
+    if st.redstone && !station_named(c, t.dim, &st.station).is_some_and(|(k, _)| world::powered(&k)) {
+        return false;
+    }
+    if let Some(at) = st.time {
+        // Leaves within a quarter of a minute's worth of game time after the hour.
+        let now = server::time_of_day() % 24000;
+        if (now + 24000 - at) % 24000 > 300 {
+            return false;
+        }
+    }
+    if let Some(n) = st.riders {
+        let aboard = server::passengers(id).into_iter().filter(|p| server::get_player(*p).is_some()).count() as u32;
+        if aboard < n {
+            return false;
+        }
+    }
+    true
 }
 
 /// `/create station <x> <y> <z> <what>`: `name <name>`, `assemble`, `apart`, `drive`,
@@ -849,9 +940,102 @@ mod tests {
     use super::*;
 
     #[test]
+    fn schedule_stops() {
+        assert_eq!(Stop::parse(" Beta "), Stop { station: "Beta".into(), ..Default::default() });
+        let s = Stop::parse("North End [10s redstone time 6000 riders 2]");
+        assert_eq!(s.station, "North End");
+        assert_eq!((s.delay, s.redstone, s.time, s.riders), (Some(10), true, Some(6000), Some(2)));
+    }
+
+    #[test]
     fn headings() {
         assert_eq!(heading_of(1.0, 0.0), 0.0);
         assert_eq!(heading_of(0.0, -1.0), 90.0);
         assert!((unwrap_near(170.0, -170.0) - 190.0).abs() < 1e-9);
     }
+}
+
+// ---------------------------------------------------------------- the schedule item
+
+/// A train schedule (`ScheduleItem`): stations to go round and the wait at each, written
+/// on the item and handed to a train at its station.
+pub const SCHEDULE: &str = "create:schedule";
+const SCHED_KEY: &str = "create_schedule";
+
+/// What a schedule says: the wait in seconds and the stations, if anything is written.
+pub fn written(s: &ItemStack) -> Option<(u32, Vec<String>)> {
+    let c = s.components.as_deref()?;
+    let at = c.find(SCHED_KEY)?;
+    let body: String = c[at + SCHED_KEY.len()..].trim_start_matches([':', ' ', '"']).chars().take_while(|ch| *ch != '"').collect();
+    let (wait, stops) = body.split_once('|')?;
+    let stops: Vec<String> = stops.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+    (!stops.is_empty()).then(|| (wait.parse().unwrap_or(5), stops))
+}
+
+/// A schedule with `stops` written on it, and lore listing them.
+pub fn schedule_stack(wait: u32, stops: &[String]) -> ItemStack {
+    let clean: Vec<String> = stops.iter().map(|s| s.replace(['"', '|', '\\', ','], "")).filter(|s| !s.is_empty()).collect();
+    let mut st = ItemStack::new(SCHEDULE, 1).components(&format!("{{\"minecraft:custom_data\":{{{SCHED_KEY}:\"{wait}|{}\"}}}}", clean.join(",")));
+    for s in &clean {
+        st = st.lore(&format!("§7Travel to §f{s}"));
+    }
+    st.lore(&format!("§8Wait {wait}s at each"))
+}
+
+/// The schedule editor (`ScheduleScreen`), as a form.
+pub fn schedule_form(player: &Player, held: &ItemStack) -> Option<u32> {
+    let (wait, stops) = written(held).unwrap_or((5, Vec::new()));
+    let f = Form::input("Train Schedule")
+        .text("Stations to go round, by name; what to wait for in brackets: [10s redstone time 6000 riders 1]", "Station 1, Station 2 [redstone]", &stops.join(", "))
+        .slider("Wait at each station (seconds)", 0.0, 60.0, 1.0, wait as f32)
+        .submit("Write");
+    player.show_form(&f).ok()
+}
+
+/// Writes the form's answers on the schedule in the player's hand.
+pub fn write_schedule(player: &Player, values: Vec<FormValue>) {
+    let mut stops = Vec::new();
+    let mut wait = 5u32;
+    for v in values {
+        match v {
+            FormValue::Text(t) => stops = t.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
+            FormValue::Number(n) => wait = n.round().max(0.0) as u32,
+            _ => {}
+        }
+    }
+    set_held_schedule(player.id, wait, &stops);
+}
+
+/// Writes on the first schedule in the hotbar: whether there was one.
+pub fn set_held_schedule(player: i32, wait: u32, stops: &[String]) -> bool {
+    let inv = server::inventory(player);
+    let Some(slot) = (0..9u8).find(|i| inv.get(*i as usize).and_then(|s| s.as_ref()).is_some_and(|s| s.id == SCHEDULE)) else { return false };
+    let count = inv[slot as usize].as_ref().map(|s| s.count).unwrap_or(1);
+    let mut st = schedule_stack(wait, stops);
+    st.count = count;
+    let _ = server::set_slot(player, slot, Some(&st));
+    true
+}
+
+/// A schedule used on a station with a train at it: the train takes it and sets off
+/// (`ScheduleItem.interactLivingEntity`, handed to the train's conductor).
+pub fn hand_schedule(c: &mut Create, player: &Player, k: Key, held: &ItemStack) {
+    let say = |m: &str| server::send_action_bar(player.id, &format!("§6Train Schedule§7: {m}"));
+    let Some((wait, stops)) = written(held) else {
+        say("§cnothing is written on it yet (use it in the air)");
+        return;
+    };
+    let Some(id) = station_track(&k).and_then(|p| train_at(c, p)) else {
+        say("§cno train is at this station");
+        return;
+    };
+    if let Some(t) = c.trains.get_mut(&id) {
+        t.schedule = stops;
+        t.wait = wait;
+        t.stop = 0;
+        t.until = 0;
+        t.driver = None;
+    }
+    say("§athe train takes the schedule");
+    crate::advancements::award(c, &player.name, "conductor");
 }

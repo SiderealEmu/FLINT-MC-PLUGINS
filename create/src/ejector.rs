@@ -191,6 +191,9 @@ fn launch(c: &mut Create, k: Key, e: &Ejector, riders: &[Entity]) {
     }
     // Mobs and players standing on it.
     for r in riders {
+        if let Some(p) = server::get_player(r.id).filter(|_| e.ahead > 30) {
+            crate::advancements::award(c, &p.name, "ejector_maxed");
+        }
         let mut at = start;
         at.yaw = r.location.yaw;
         at.pitch = r.location.pitch;
@@ -240,6 +243,24 @@ pub fn form(player: &Player, e: &Ejector) -> Result<u32, String> {
         .slider("Up", -32.0, 32.0, 1.0, e.up as f32)
         .submit("Set");
     player.show_form(&form)
+}
+
+/// Where an ejector at `k` throws to reach `target` (`EjectorTargetHandler`): it must be in
+/// line with it along x or z, not straight above or below, and within 32 blocks. The way
+/// it faces, and how far ahead and up.
+pub fn aim(target: Key, k: Key) -> Option<(Dir, i32, i32)> {
+    let (dx, dz) = (target.1.x - k.1.x, target.1.z - k.1.z);
+    if target.0 != k.0 || (dx == 0 && dz == 0) || dx.abs() > 32 || dz.abs() > 32 {
+        return None;
+    }
+    let d = match (dx, dz) {
+        (0, z) if z > 0 => Dir::South,
+        (0, _) => Dir::North,
+        (x, 0) if x > 0 => Dir::East,
+        (_, 0) => Dir::West,
+        _ => return None,
+    };
+    Some((d, (dx + dz).abs(), target.1.y - k.1.y))
 }
 
 pub fn set_target(c: &mut Create, k: Key, ahead: i32, up: i32) {

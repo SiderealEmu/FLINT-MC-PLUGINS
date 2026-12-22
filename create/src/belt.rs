@@ -241,6 +241,7 @@ pub fn use_connector(c: &mut Create, player: &Player, k: Key) {
         return;
     }
     create(c, first, k);
+    crate::advancements::award(c, &player.name, "belt");
     if player.game_mode != GameMode::Creative {
         server::take_item(player.id, CONNECTOR, 1);
     }
@@ -1276,6 +1277,7 @@ pub fn fan_over(c: &mut Create, k: &Key, kind: FanKind) {
             }
         }
         // Done: the whole stack turns.
+        crate::advancements::note(k, "fan_processing");
         let mut made: Vec<(String, u32)> = Vec::new();
         for _ in 0..count {
             let out = recipes::fan_process(kind, &id, &mut || c.random()).unwrap_or_default();

@@ -420,6 +420,10 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         let speed = countdown_speed(c, &k);
+        let rpm = c.speed_at(&k).abs();
+        if lazy && rpm > 0.0 && rpm < 5.0 {
+            crate::advancements::note(&k, "crafter_lazy_000");
+        }
         let pos = state::block_pos(&k);
         let phase = c.crafters[&k].phase;
         match phase {

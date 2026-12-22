@@ -233,7 +233,7 @@ def gauge(kind):
     return img
 
 
-ITEMS = {"transmitter", "pulp", "cardboard", "cardboard_package", "package_filter", "vertical_gearbox", "tree_fertilizer", "placard", "andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_flour", "dough",
+ITEMS = {"cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots", "transmitter", "pulp", "cardboard", "cardboard_package", "package_filter", "vertical_gearbox", "tree_fertilizer", "placard", "andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_flour", "dough",
          "propeller", "wrench", "goggles", "crushed_raw_iron", "crushed_raw_gold", "crushed_raw_copper",
          "crushed_raw_zinc", "raw_zinc", "zinc_ingot", "zinc_nugget", "copper_nugget", "brass_ingot",
          "brass_nugget", "brass_sheet", "experience_nugget", "cinder_flour", "powdered_obsidian", "whisk",
@@ -992,6 +992,15 @@ def main():
     for y in (6, 8, 10, 12):
         rect(cb, 5, y, 11, y + 1, (90, 90, 100))
     save("clipboard", cb)
+    # Train schedule: a rolled paper timetable with a red track line and stops.
+    ts = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(ts, 3, 2, 13, 14, (232, 222, 196))
+    rect(ts, 2, 1, 14, 3, (190, 170, 130))
+    rect(ts, 2, 13, 14, 15, (190, 170, 130))
+    rect(ts, 7, 3, 9, 13, (170, 50, 45))
+    for y in (5, 8, 11):
+        rect(ts, 5, y, 11, y + 1, (60, 60, 70))
+    save("schedule", ts)
     # List filter: a brass frame round a mesh.
     fl = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     rect(fl, 2, 2, 14, 14, (200, 160, 60))
@@ -1250,6 +1259,15 @@ def main():
     for y in (0, 15):
         rect(pipe_side, 3, y, 13, y + 1, COPPER_DARK)
     save("fluid_pipe_side", pipe_side)
+    # Glass pipe: copper bands at the ends, a pane of glass between them.
+    glass_side = new()
+    rect(glass_side, 4, 0, 12, 16, (200, 225, 235))
+    rect(glass_side, 4, 0, 5, 16, (150, 185, 200))
+    rect(glass_side, 11, 0, 12, 16, (150, 185, 200))
+    rect(glass_side, 6, 3, 7, 9, (250, 252, 255))
+    for y in (0, 1, 14, 15):
+        rect(glass_side, 3, y, 13, y + 1, COPPER_DARK if y in (0, 15) else COPPER[0])
+    save("glass_fluid_pipe_side", glass_side)
     pipe_end = new()
     disc(pipe_end, 8, 8, 5, COPPER[0], COPPER_DARK)
     disc(pipe_end, 8, 8, 3, HOLE)
@@ -1583,6 +1601,74 @@ def main():
         rect(fr, 5, 5, 11, 11, BLACK)
         rect(fr, 7, 5, 9, 11, metal[0])
         save(name + "_front", fr)
+
+    cardboard_armour()
+
+
+CARDBOARD_ARMOUR = {
+    "cardboard_helmet": [
+        "................",
+        "................",
+        "................",
+        "...##########...",
+        "..#oooooooooo#..",
+        "..#oxxxxxxxxo#..",
+        "..#o#......#o#..",
+        "..#o#......#o#..",
+        "..###......###..",
+    ],
+    "cardboard_chestplate": [
+        "................",
+        "..###......###..",
+        "..#o##....##o#..",
+        "..#oo######oo#..",
+        "..#oooxxxxooo#..",
+        "...##oooooo##...",
+        ".....#oxxo#.....",
+        ".....#oooo#.....",
+        ".....#oxxo#.....",
+        ".....#oooo#.....",
+        ".....######.....",
+    ],
+    "cardboard_leggings": [
+        "................",
+        "....########....",
+        "....#oxxxxo#....",
+        "....#oooooo#....",
+        "....#oo##oo#....",
+        "....#ox##xo#....",
+        "....#oo##oo#....",
+        "....#ox##xo#....",
+        "....#oo##oo#....",
+        "....####.####...",
+    ],
+    "cardboard_boots": [
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "...###....###...",
+        "...#o#....#o#...",
+        "...#x#....#x#...",
+        "..##o#....#o##..",
+        "..#oo#....#oo#..",
+        "..####....####..",
+    ],
+}
+
+
+def cardboard_armour():
+    """The cardboard armour (Create 6): brown card with darker folds."""
+    colours = {"#": (110, 80, 48, 255), "o": (180, 140, 96, 255), "x": (150, 112, 72, 255)}
+    for name, rows in CARDBOARD_ARMOUR.items():
+        img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        top = (16 - len(rows)) // 2
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch in colours:
+                    img.putpixel((x, y + top), colours[ch])
+        save(name, img)
 
 
 if __name__ == "__main__":

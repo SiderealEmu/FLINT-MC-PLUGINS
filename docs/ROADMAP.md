@@ -58,9 +58,11 @@ whole stacks, redstone lock) and slanted chutes (a chute beside a column over no
 items down and across into it; Flint does not say which face was clicked, so the slant is
 picked from the chutes around it).
 
-Still to do: dyeing belts; arms hung from a ceiling and arms that
-play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
-target picked by clicking.
+Arms put discs into jukeboxes (and take them out) and food on lit campfires, and the
+ejector's target is picked by sneak-clicking a block with the ejector in hand before it is
+placed. Vanilla hoppers pointing into a depot, basin, chute, crafter, packager, deployer or
+vault hand it an item every eight ticks. Arms work the same hung from a ceiling (Create's
+ceiling arm differs only in looks). Still to do: dyeing belts.
 
 ## Phase 3: processing
 
@@ -81,8 +83,10 @@ Done since: the mechanical crafter (chains of any shape and size, vanilla and Cr
 crafting plus Create's mechanical crafting recipes, slot covers, redstone starts, arm, funnel
 and chute input, output into the block it points at or onto a belt), sequenced assembly,
 brass casing and its parts, and crafters' connected inputs (the wrench on the side between
-two crafters). Still to do: zinc ore
-generation (needs world generation in the API), mud mixing (needs block tags in recipes).
+two crafters). Zinc ore is in new land (veins of 12, eight a chunk, -63 to 70), and so are
+patches of Create's stones with the vanilla stones of each pattern (`AllLayerPatterns`, one
+patch in eighteen chunks; clusters of veins, as Flint has no layered-ore feature;
+`tools/create_land_check.py` counts them in a normal world). Mud mixes from dirt, coarse dirt or rooted dirt and water.
 
 ## Phase 4: fluids
 
@@ -96,9 +100,11 @@ Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (
 opened and shut with the wrench), the hose pulley (Create's range of 128 and the endless
 body of 10,000 water blocks).
 
-Still to do: glass pipes (a look only), honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
-water bottles from the spout (needs potion contents on items), tank boilers for the steam
-engine.
+The wrench gives a straight pipe a window (a glass pipe, a pipe like any other) and takes it
+away again. Pipes draw from a full beehive or bee nest (250 mB of honey), a lava cauldron
+and a full water cauldron. Still to do: honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
+other potions as fluids (the spout fills water bottles; potions in tanks need a potion
+fluid). (Tank boilers are done: see the steam engine below.)
 
 ## Phase 5: contraptions
 
@@ -125,7 +131,8 @@ containers or tanks joined to the far one; a redstone signal keeps them apart). 
 gantry carriages driving powered shafts, coupled carts, deployers and other actors working
 while they move, the roller's paving modes and the interfaces stopping a structure that is
 still moving (both need Flint to let a plugin reach the contents of a moving structure),
-contraption controls' filter and switching them while moving. (Contraption controls are
+contraption controls' filter and switching them while moving. Moving drills and saws hurt what
+stands where they go, and they and ploughs throw it ahead (`throwEntity`). (Contraption controls are
 done otherwise: used by hand they switch off, and a structure carrying them switched off
 has its drills, saws, harvesters, ploughs and rollers stand idle.)
 
@@ -143,8 +150,12 @@ section holds another train or the signal has a redstone signal, and scheduled t
 before a red one) and train observers (a signal while a train is over their track).
 
 Still to do: Create's curved track between two points, several carriages bending apart,
-large bogeys, the schedule item and its other instructions, fuel, train doors, and the
-train map.
+large bogeys, cargo conditions on schedules (Flint does not let a plugin see what a moving
+train carries), fuel, train doors, and the train map. A schedule's stops can say what the
+train waits for there, in brackets after the name: a delay, a redstone signal at the
+station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a
+sturdy sheet and paper) is written in the air (stations to go round, the wait at each) and
+used on the station a train stands at, which sends it off.
 
 ## Equipment
 
@@ -211,10 +222,10 @@ The steam whistle blows on a heated boiler while powered (half-block pipe extens
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own
 whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitch.
 
-Still to do: the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
-face was clicked; encased cogwheels keep a shaft out of each end), the stone palettes' slabs,
+The wrench on an encased cogwheel's end takes that shaft out and puts it back. Still to do: the stone palettes' slabs,
 stairs and walls (Flint has room for 30 slab states and no stair or wall shape yet; the
-84 palette cubes, windows and framed glass are done; window panes need a pane shape), Create's advancements, the ponder scenes as books. Done here too: cuckoo
+84 palette cubes, windows and framed glass are done; window panes need a pane shape), the ponder scenes as books, and the triggers of the
+advancements listed below. Done here too: cuckoo
 clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
 bells (soul spots where mobs can spawn; block light is worked out from the lights nearby,
 without walls), placards, item hatches (a filter used on one sets what it lets in) and tree fertilizer. Copper
@@ -253,4 +264,35 @@ thin shapes) and shops are done: a cloth set to sell an item for a price takes t
 from a buyer's hand into a container by the nearest stock ticker and sends the goods to the
 ticker's address.
 
-Still to do: players throwing packages, the shopping list and seated stock keepers.
+An empty hand on a shop's cloth puts its offer on a shopping list; the list handed to the
+stock keeper (a mob seated by the ticker) or used on the ticker pays for everything on it
+and sends the order. Packages used in the air are thrown (sneaking opens them); Flint does
+not say how long the button was held, so every throw is a full one.
+
+## Advancements
+
+Create's 102 advancements are a tab of their own in the advancement screen (data pack files
+the plugin brings; each is granted by the plugin). Earned now: the root on joining; those
+for having an item (alloys, casings, cardboard, sheets, tracks and the rest Create counts);
+placing a fan, pump, deployer, crafter, crushing wheel, water wheel or speed controller;
+connecting a belt; the press, compacting, the mixer, the millstone, fan processing and the
+saw at work; funnels, chutes and arms moving items (an arm feeding a burner, playing a
+jukebox, with ten outputs); spouts and drains; windmills (and the strongest), clockwork
+bearings, trains; packagers, frogports, factory gauges, shops and stock keepers; steam
+engines (and the fullest boiler), whistles, haunted bells, display links, linked
+controllers, cuckoo clocks at bedtime, diving in water and lava, goggles with a wrench,
+two extendo grips and full cardboard armour; super glue, contraptions carrying drills,
+saws, harvesters, ploughs or rollers, a pipe drawing water, the hose pulley (and an endless
+lava pool: lava counts as bottomless, as Create's tag has it), a launch of over 30 blocks,
+crushing wheels at full speed, a rope pulley 200 blocks down, a crafter under 5 RPM, a
+stressometer reading full, a hand crank turned until hungry (turning it tires the player,
+as Create's does), a water wheel turned by lava, twelve whistle pitches on one tank, two
+belt funnels reaching for each other, giving a train a schedule and driving it past a red
+signal. A machine gives it to the players within 16 blocks (Create gives it to whoever
+placed it). Still to do: the triggers for what is not built yet (glass pipes, coupled and
+picked-up carts, train crashes, portals and whistles, long trains, foods) and a few
+others.
+
+Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
+all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
+turn invisible instead of unseen, and the box shape and armour trims are not shown.

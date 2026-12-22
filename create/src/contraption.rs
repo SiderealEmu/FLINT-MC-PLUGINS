@@ -12,7 +12,7 @@ use crate::processing::{delete_thing, save_thing};
 use crate::state::{self, Key};
 use crate::world;
 use flint_plugin::prelude::*;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 pub const LINEAR: &str = "create:linear_chassis";
 pub const SECONDARY: &str = "create:secondary_linear_chassis";
@@ -359,6 +359,11 @@ pub fn gather(c: &Create, dim: u8, start: &[Pos], forced: Option<Dir>, anchors: 
             return Err(format!("more than {MAX_BLOCKS} blocks"));
         }
     }
+    if out.iter().any(|p| matches!(world::id(&block(dim, *p)), DRILL | SAW | HARVESTER | PLOUGH | ROLLER)) {
+        if let Some(s) = start.first() {
+            crate::advancements::note(&(dim, *s), "contraption_actors");
+        }
+    }
     Ok(out)
 }
 
@@ -516,6 +521,12 @@ fn ripe(s: &str) -> Option<bool> {
     }
 }
 
+thread_local! {
+    /// The block each actor of a moving structure last reached: entities are hurt and thrown
+    /// once for each new block (`visitNewPosition`).
+    static VISITED: std::cell::RefCell<HashMap<(i32, i32, i32, i32), Pos>> = Default::default();
+}
+
 /// What the actors on a moving structure do (`MovementBehaviour`s): drills break the block
 /// in front of them, saws fell what they cut (a whole tree for a log), harvesters take ripe
 /// crops and plant them again, ploughs break plants and turn dirt to farmland.
@@ -545,6 +556,36 @@ pub fn act(id: i32) {
         let ahead = here.offset(front);
         let at = |p: Pos| BlockPos::in_dimension(l.dimension, p.x, p.y, p.z);
         let s = server::get_block(at(ahead));
+        // `BlockBreakingMovementBehaviour.visitNewPosition`: drills and saws hurt what stands
+        // where they go, and they and ploughs throw it ahead (`throwEntity`).
+        let entered = VISITED.with(|v| {
+            let mut v = v.borrow_mut();
+            if v.len() > 4096 {
+                v.clear();
+            }
+            v.insert((id, b.x, b.y, b.z), ahead) != Some(ahead)
+        });
+        if entered && matches!(kind, DRILL | SAW | PLOUGH) {
+            let (fx, fy, fz) = front.normal();
+            let boost = Vec3::new(fx as f64 * 0.5, fy as f64 * 0.5 + 0.125, fz as f64 * 0.5);
+            let b = at(ahead);
+            for e in server::entities_near(b.center(), 1.0) {
+                let inside = |v: f64, lo: i32| v >= lo as f64 - 0.3 && v < lo as f64 + 1.3;
+                if e.kind == "minecraft:item" || e.kind.ends_with("_display") || !inside(e.location.x, b.x) || !inside(e.location.y, b.y - 1) || !inside(e.location.z, b.z) {
+                    continue;
+                }
+                if server::vehicle(e.id) == Some(id) {
+                    continue;
+                }
+                if kind != PLOUGH {
+                    server::damage(e.id, 5.0, None);
+                }
+                server::add_velocity(e.id, boost);
+                if kind == PLOUGH && e.kind == "minecraft:falling_block" {
+                    crate::advancements::note_at(e.location, "anvil_plough");
+                }
+            }
+        }
         match kind {
             crate::elevator::CONTACT => {
                 if world::id(&s) == crate::elevator::CONTACT
@@ -779,6 +820,7 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str)
             show_glue(&g);
             let n = (g.max.x - g.min.x + 1) * (g.max.y - g.min.y + 1) * (g.max.z - g.min.z + 1);
             server::send_action_bar(player.id, &format!("§6Super Glue§7: glued §f{n} §7blocks"));
+            crate::advancements::award(c, &player.name, "super_glue");
         }
         _ => {
             c.glue_first.insert(player.id, k);

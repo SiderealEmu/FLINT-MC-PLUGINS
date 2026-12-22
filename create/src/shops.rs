@@ -6,6 +6,9 @@
 //! empty hand clears it. Only whoever set it up can change it. `/create shop x y z
 //! <item>*<n> <price>*<n>` does the same for operators.
 //!
+//! Anyone using the cloth with an empty hand (or a shopping list) puts the offer on their
+//! shopping list; handing the list to the stock keeper (a mob seated by the ticker), or
+//! using it on the ticker, pays for everything on it and sends the order.
 //! Anyone using the cloth while holding the price buys: the stock ticker nearest the cloth
 //! (within 16 blocks) must have that much in its network's stock. The payment goes into a
 //! container next to the ticker (or drops there), and the goods are packed and sent to the
@@ -106,37 +109,44 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
                 }
             }
         }
+        let ready = !s.item.is_empty() && !s.price.is_empty();
         c.shops.insert(k, s);
         save(c, &k);
+        if ready {
+            crate::advancements::award(c, &player.name, "table_cloth_shop");
+        }
         player.send_action_bar(&describe(c, &k).unwrap_or_default());
         return true;
     }
     let Some(s) = shop.filter(|s| !s.item.is_empty() && !s.price.is_empty()) else { return false };
-    let Some(t) = ticker_near(c, &k) else {
-        player.send_action_bar("§6Shop§7: §cno stock ticker near");
+    // An empty hand, or the list itself, puts the offer on the player's shopping list
+    // (`ShoppingListItem`); the stock keeper takes the payment when the list is handed in.
+    if held.is_none_or(|h| h.id == LIST) {
+        add_to_list(c, player, &k, &s);
         return true;
-    };
+    }
+    match buy(c, player, &k, 1) {
+        Ok(m) | Err(m) => player.send_action_bar(&m),
+    }
+    true
+}
+
+/// Buys an offer `times` over: the stock must be there, and the price comes out of the
+/// player's inventory. What it says to the player.
+fn buy(c: &mut Create, player: &Player, k: &Key, times: u32) -> Result<String, String> {
+    let s = c.shops.get(k).cloned().filter(|s| !s.item.is_empty() && !s.price.is_empty()).ok_or("§6Shop§7: §cthat shop is gone")?;
+    let t = ticker_near(c, k).ok_or("§6Shop§7: §cno stock ticker near")?;
+    let (count, cost) = (s.count * times, s.cost * times);
     let net = c.linked.get(&t).map(|l| l.net).unwrap_or(0);
     let stock: u32 = crate::logistics::summary(c, net).iter().filter(|(st, _)| crate::assembly::id_of(st) == s.item).map(|(_, n)| *n).sum();
-    if stock < s.count {
-        player.send_action_bar("§6Shop§7: §cout of stock");
-        return true;
+    if stock < count {
+        return Err(format!("§6Shop§7: §cout of {}", name(&s.item)));
     }
-    // The price, from the hand.
-    let inv = server::inventory(player.id);
-    let slot = (0..9u8).find(|i| inv.get(*i as usize).and_then(|x| x.as_ref()).is_some_and(|x| crate::assembly::id_of(x) == s.price && x.count as u32 >= s.cost));
-    let creative = player.game_mode == GameMode::Creative;
-    let Some(slot) = slot.or(if creative { Some(255) } else { None }) else {
-        player.send_action_bar(&format!("§6Shop§7: §ccosts {} {}", s.cost, name(&s.price)));
-        return true;
-    };
-    if slot != 255 {
-        let mut rest = inv[slot as usize].clone().unwrap();
-        rest.count -= s.cost as u8;
-        let _ = server::set_slot(player.id, slot, if rest.count == 0 { None } else { Some(&rest) });
+    if player.game_mode != GameMode::Creative && !take(player, &s.price, cost) {
+        return Err(format!("§6Shop§7: §ccosts {} {}", cost, name(&s.price)));
     }
     // The payment goes to the shopkeeper's side of the counter.
-    let mut left = s.cost;
+    let mut left = cost;
     for d in Dir::ALL {
         if left == 0 {
             break;
@@ -146,14 +156,133 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
             left = crate::inv::insert(c, &n, &s.price, left, false);
         }
     }
-    if left > 0 {
-        let _ = server::drop_item(&crate::assembly::stack(&s.price, left as u8), state::block_pos(&t).center());
+    while left > 0 {
+        let n = left.min(64);
+        let _ = server::drop_item(&crate::assembly::stack(&s.price, n as u8), state::block_pos(&t).center());
+        left -= n;
     }
     let addr = crate::logistics::address(c, &t);
-    let missing = crate::logistics::request(c, net, &crate::assembly::stack(&s.item, 1), s.count, &addr);
-    server::play_sound("minecraft:entity.villager.yes", state::block_pos(&k).center(), 1.0, 1.0, None);
-    player.send_action_bar(&format!("§6Shop§7: bought §f{} {}§7, sent to §f{}", s.count - missing, name(&s.item), if addr.is_empty() { "the counter" } else { &addr }));
+    let missing = crate::logistics::request(c, net, &crate::assembly::stack(&s.item, 1), count, &addr);
+    server::play_sound("minecraft:entity.villager.yes", state::block_pos(k).center(), 1.0, 1.0, None);
+    Ok(format!("§6Shop§7: bought §f{} {}§7, sent to §f{}", count - missing, name(&s.item), if addr.is_empty() { "the counter" } else { &addr }))
+}
+
+/// Takes `n` of an item out of a player's inventory, or nothing when there are not as many.
+fn take(player: &Player, id: &str, n: u32) -> bool {
+    let inv = server::inventory(player.id);
+    let slots: Vec<(u8, ItemStack)> = inv.iter().enumerate().take(36).filter_map(|(i, x)| x.clone().filter(|x| crate::assembly::id_of(x) == id).map(|x| (i as u8, x))).collect();
+    if slots.iter().map(|(_, x)| x.count as u32).sum::<u32>() < n {
+        return false;
+    }
+    let mut left = n;
+    for (i, mut x) in slots {
+        if left == 0 {
+            break;
+        }
+        let t = left.min(x.count as u32);
+        x.count -= t as u8;
+        left -= t;
+        let _ = server::set_slot(player.id, i, if x.count == 0 { None } else { Some(&x) });
+    }
     true
+}
+
+// ---------------------------------------------------------------- shopping lists
+
+pub const LIST: &str = "create:shopping_list";
+const LIST_KEY: &str = "create_shop_list";
+
+/// The offers on a list: each shop's place and how many times it is bought.
+fn entries(s: &ItemStack) -> Vec<(Key, u32)> {
+    let Some(c) = s.components.as_deref() else { return Vec::new() };
+    let Some(at) = c.find(LIST_KEY) else { return Vec::new() };
+    let body: String = c[at + LIST_KEY.len()..].trim_start_matches([':', ' ', '"']).chars().take_while(|ch| *ch != '"').collect();
+    body.split(';')
+        .filter_map(|e| {
+            let (pos, n) = e.split_once('*')?;
+            let v: Vec<i32> = pos.split(',').filter_map(|x| x.parse().ok()).collect();
+            (v.len() == 4).then(|| ((v[0] as u8, crate::kinetics::Pos::new(v[1], v[2], v[3])), n.parse().unwrap_or(1)))
+        })
+        .collect()
+}
+
+fn list_stack(c: &Create, list: &[(Key, u32)]) -> ItemStack {
+    let body: Vec<String> = list.iter().map(|(k, n)| format!("{},{},{},{}*{n}", k.0, k.1.x, k.1.y, k.1.z)).collect();
+    let mut st = ItemStack::new(LIST, 1).components(&format!("{{\"minecraft:custom_data\":{{{LIST_KEY}:\"{}\"}}}}", body.join(";")));
+    for (k, n) in list {
+        if let Some(s) = c.shops.get(k) {
+            st = st.lore(&format!("§7{} {} §8for §7{} {}", s.count * n, name(&s.item), s.cost * n, name(&s.price)));
+        }
+    }
+    st
+}
+
+fn add_to_list(c: &Create, player: &Player, k: &Key, s: &Shop) {
+    let inv = server::inventory(player.id);
+    let found = inv.iter().enumerate().take(36).find_map(|(i, x)| x.clone().filter(|x| x.id == LIST).map(|x| (i as u8, x)));
+    let mut list = found.as_ref().map(|(_, x)| entries(x)).unwrap_or_default();
+    match list.iter_mut().find(|(e, _)| e == k) {
+        Some((_, n)) => *n += 1,
+        None => list.push((*k, 1)),
+    }
+    let st = list_stack(c, &list);
+    match found {
+        Some((i, _)) => {
+            let _ = server::set_slot(player.id, i, Some(&st));
+        }
+        None => {
+            let _ = player.give_stack(&st);
+        }
+    }
+    let n = list.iter().find(|(e, _)| e == k).map(|(_, n)| *n).unwrap_or(1);
+    server::play_sound("minecraft:item.book.page_turn", player.location, 1.0, 1.0, Some(player.id));
+    player.send_action_bar(&format!("§6Shopping list§7: §f{} {} §7(x{n})", s.count, name(&s.item)));
+}
+
+/// Handing a shopping list to a stock keeper, or using it on the stock ticker: every offer
+/// on it from a shop of this ticker is bought, and the list is used up. Offers it cannot
+/// pay for or that are out of stock stay on the list.
+pub fn checkout(c: &mut Create, player: &Player, ticker: &Key) -> bool {
+    let inv = server::inventory(player.id);
+    let Some((slot, held)) = inv.iter().enumerate().take(9).find_map(|(i, x)| x.clone().filter(|x| x.id == LIST).map(|x| (i as u8, x))) else { return false };
+    let mut left = Vec::new();
+    let mut said = Vec::new();
+    for (k, n) in entries(&held) {
+        if ticker_near(c, &k) != Some(*ticker) {
+            left.push((k, n));
+            continue;
+        }
+        match buy(c, player, &k, n) {
+            Ok(m) => said.push(m),
+            Err(m) => {
+                said.push(m);
+                left.push((k, n));
+            }
+        }
+    }
+    let rest = (!left.is_empty()).then(|| list_stack(c, &left));
+    let _ = server::set_slot(player.id, slot, rest.as_ref());
+    if left.len() < entries(&held).len() {
+        crate::advancements::award(c, &player.name, "stock_ticker");
+    }
+    if said.is_empty() {
+        player.send_action_bar("§6Stock keeper§7: §cnothing on the list is sold here");
+    } else {
+        for m in said {
+            player.send_message(&m);
+        }
+    }
+    true
+}
+
+/// The stock ticker a seated stock keeper works at: a mob sitting on a seat next to one.
+pub fn keeper_ticker(c: &Create, mob: i32) -> Option<Key> {
+    let (seat, _) = c.seats.iter().find(|(_, s)| s.ridden.is_some_and(|r| server::passengers(r).contains(&mob)))?;
+    c.linked
+        .iter()
+        .filter(|(t, l)| l.what == crate::logistics::What::Ticker && t.0 == seat.0)
+        .find(|(t, _)| (t.1.x - seat.1.x).abs() <= 2 && (t.1.y - seat.1.y).abs() <= 1 && (t.1.z - seat.1.z).abs() <= 2)
+        .map(|(t, _)| *t)
 }
 
 pub fn describe(c: &Create, k: &Key) -> Option<String> {

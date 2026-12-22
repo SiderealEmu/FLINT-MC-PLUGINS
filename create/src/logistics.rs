@@ -415,6 +415,7 @@ fn gauges_tick(c: &mut Create) {
             if ok { crafts * g.per.max(1) } else { 0 }
         };
         if ordered > 0 {
+            crate::advancements::note(&k, "factory_gauge");
             g.promised += ordered;
             g.until = now + PROMISE_TICKS;
         }

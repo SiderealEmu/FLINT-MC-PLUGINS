@@ -270,6 +270,9 @@ pub fn tick(c: &mut Create) {
             }
         }
         let next = p.offset + v;
+        if p.offset < 200.0 && next >= 200.0 {
+            crate::advancements::note(&k, "pulley_maxed");
+        }
         // Rope above the magnet: let out as it goes down, wound in as it comes up.
         let (was, now) = (p.offset.floor() as i32, next.floor() as i32);
         if now > was {

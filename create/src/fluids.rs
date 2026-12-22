@@ -28,6 +28,8 @@ pub const TANK: &str = "create:fluid_tank";
 pub const SPOUT: &str = "create:spout";
 pub const DRAIN: &str = "create:item_drain";
 pub const ENCASED_PIPE: &str = "create:encased_fluid_pipe";
+/// A straight pipe the wrench has given a window (`GlassFluidPipeBlock`): a pipe like any other.
+pub const GLASS_PIPE: &str = "create:glass_fluid_pipe";
 pub const SMART_PIPE: &str = "create:smart_fluid_pipe";
 pub const VALVE: &str = "create:fluid_valve";
 pub const HOSE: &str = "create:hose_pulley";
@@ -111,6 +113,8 @@ pub struct Hose {
 pub struct Small {
     pub fluid: Option<Amount>,
     pub timer: i32,
+    /// Foods a spout has made (Balanced Diet): glazed berries, honeyed apple, sweet roll.
+    pub foods: u8,
 }
 
 /// The fluid moving through the open end of a pipe (`OpenEndFluidHandler`: a bucket's worth
@@ -150,10 +154,10 @@ pub fn load(c: &mut Create, k: Key, kind: &str, data: &str) {
             insert_tank(c, k, Tank { width: w, height: h, fluid: p.get(2).and_then(|x| parse_amount(x)) });
         }
         "spout" => {
-            c.spouts.insert(k, Small { fluid: parse_amount(data), timer: 0 });
+            c.spouts.insert(k, Small { fluid: parse_amount(data), ..Default::default() });
         }
         "drain" => {
-            c.drains.insert((k.0.wrapping_add(DRAIN_ROW), k.1), Small { fluid: parse_amount(data), timer: 0 });
+            c.drains.insert((k.0.wrapping_add(DRAIN_ROW), k.1), Small { fluid: parse_amount(data), ..Default::default() });
             c.depots.entry((k.0.wrapping_add(DRAIN_ROW), k.1)).or_default();
         }
         _ => {}
@@ -236,7 +240,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new_state: &str) 
         return;
     }
     match old {
-        PIPE | ENCASED_PIPE | SMART_PIPE => {
+        PIPE | GLASS_PIPE | ENCASED_PIPE | SMART_PIPE => {
             c.pipes.remove(&k);
             delete_thing(&k);
         }
@@ -261,7 +265,7 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new_state: &str) 
     }
     c.open_ends.retain(|(p, _), _| *p != k);
     match new {
-        PIPE => {
+        PIPE | GLASS_PIPE => {
             c.pipes.insert(k, Pipe::Plain);
             save_pipe(c, &k);
         }
@@ -681,6 +685,20 @@ fn source_in(s: &str) -> Option<&'static str> {
     }
 }
 
+/// `VanillaFluidTargets.drainBlock`: blocks pipes draw from directly. A full beehive or bee
+/// nest gives 250 mB of honey, a lava cauldron or a full water cauldron a bucket's worth.
+/// The fluid, how much, and what the block becomes.
+fn vanilla_target(s: &str) -> Option<(&'static str, u32, String)> {
+    match world::id(s) {
+        "minecraft:beehive" | "minecraft:bee_nest" if world::prop(s, "honey_level") == Some("5") => {
+            Some(("create:honey", 250, s.replace("honey_level=5", "honey_level=0")))
+        }
+        "minecraft:lava_cauldron" => Some(("minecraft:lava", BUCKET, "minecraft:cauldron".into())),
+        "minecraft:water_cauldron" if world::prop(s, "level") == Some("3") => Some(("minecraft:water", BUCKET, "minecraft:cauldron".into())),
+        _ => None,
+    }
+}
+
 /// `removeFluidFromSpace`: a source block in front of the open end goes into it.
 fn take_from_world(c: &mut Create, end: (Key, Dir)) {
     let at = (end.0 .0, end.0 .1.offset(end.1));
@@ -689,7 +707,18 @@ fn take_from_world(c: &mut Create, end: (Key, Dir)) {
         return;
     }
     let s = server::get_block(pos);
+    if let Some((f, n, after)) = vanilla_target(&s) {
+        let _ = server::set_block(pos, &after);
+        if f == "create:honey" {
+            crate::advancements::note(&end.0, "honey_drain");
+        }
+        c.open_ends.insert(end, OpenEnd { fluid: Some((f.to_string(), n)) });
+        return;
+    }
     let Some(f) = source_in(&s) else { return };
+    if f == "minecraft:water" {
+        crate::advancements::note(&end.0, "water_supply");
+    }
     if world::prop(&s, "waterlogged") == Some("true") {
         let _ = server::set_block(pos, &s.replace("waterlogged=true", "waterlogged=false"));
     } else {
@@ -738,8 +767,12 @@ fn open_drain(c: &mut Create, end: (Key, Dir), fluid: Option<&str>, max: u32, si
         if simulate {
             // What it would draw from the world.
             let at = (end.0 .0, end.0 .1.offset(end.1));
-            let f = source_in(&world::block_at(&at, at.1))?;
-            return (fluid.is_none_or(|x| x == f)).then(|| (f.to_string(), max.min(BUCKET)));
+            let s = world::block_at(&at, at.1);
+            let (f, n) = match vanilla_target(&s) {
+                Some((f, n, _)) => (f, n),
+                None => (source_in(&s)?, BUCKET),
+            };
+            return (fluid.is_none_or(|x| x == f)).then(|| (f.to_string(), max.min(n)));
         }
         take_from_world(c, end);
     }
@@ -929,7 +962,8 @@ fn hose_search(c: &mut Create, k: &Key) {
             }
         }
     }
-    let infinite = seen.len() >= HOSE_THRESHOLD && !rf.lava;
+    // `bottomlessFluidMode` ALLOW_BY_TAG: water and lava (`create:bottomless/allow`).
+    let infinite = seen.len() >= HOSE_THRESHOLD;
     let d2 = |p: &Pos| (p.x - root.x).pow(2) + (p.z - root.z).pow(2);
     // Taken from the end of the list: the highest, then the furthest.
     sources.sort_by_key(|p| (p.y, d2(p)));
@@ -950,9 +984,17 @@ fn hose_pull(c: &mut Create, k: &Key, simulate: bool) -> Option<String> {
         hose_search(c, k);
     }
     let dim = k.0;
+    if !simulate {
+        crate::advancements::note(k, "hose_pulley");
+    }
     if c.hoses[k].infinite {
         let s = world::block_at(k, hose_root(c, k));
-        return world::fluid(&s).filter(|f| !f.lava).map(|_| "minecraft:water".to_string());
+        let f = world::fluid(&s)?;
+        if f.lava {
+            crate::advancements::note(k, "hose_pulley_lava");
+            return Some("minecraft:lava".to_string());
+        }
+        return Some("minecraft:water".to_string());
     }
     loop {
         let p = *c.hoses[k].sources.last()?;
@@ -985,13 +1027,11 @@ fn hose_deposit(c: &mut Create, k: &Key, fluid: &str, simulate: bool) -> bool {
     let lava = fluid == "minecraft:lava";
     let dim = k.0;
     let root = hose_root(c, k);
-    if !lava {
-        if c.hoses[k].searched.is_none() {
-            hose_search(c, k);
-        }
-        if c.hoses[k].infinite {
-            return true;
-        }
+    if c.hoses[k].searched.is_none() {
+        hose_search(c, k);
+    }
+    if c.hoses[k].infinite && world::fluid(&world::block_at(k, root)).is_some_and(|f| f.lava == lava) {
+        return true;
     }
     let ok = |s: &str| replaceable(s) && world::fluid(s).is_none_or(|f| f.lava == lava);
     if root == k.1 || !ok(&world::block_at(k, root)) {
@@ -1090,6 +1130,10 @@ pub fn filling(item: &str, fluid: &str) -> Option<(u32, &'static [Out], Option<&
     if let Some(r) = crate::data::FILLING.iter().find(|r| r.items.first().is_some_and(|(a, _)| a.contains(&item)) && r.fluids.first().is_some_and(|f| f.0 == fluid)) {
         return Some((r.fluids[0].1, r.results, None));
     }
+    // `GenericItemFilling`: a glass bottle takes a bottle's worth of water.
+    if item == "minecraft:glass_bottle" && fluid == "minecraft:water" {
+        return Some((250, &[], Some("minecraft:potion")));
+    }
     if item == "minecraft:bucket" {
         let full = match fluid {
             "minecraft:water" => "minecraft:water_bucket",
@@ -1149,7 +1193,23 @@ fn spout_tick(c: &mut Create, k: Key) {
     }
     s.timer = 0;
     drain(c, &k, Some(&fluid), need, false);
+    crate::advancements::note(&k, "spout");
     let outs = made(results, whole);
+    let food = outs.iter().fold(0u8, |m, o| {
+        m | match o.item {
+            "create:chocolate_glazed_berries" => 1,
+            "create:honeyed_apple" => 2,
+            "create:sweet_roll" => 4,
+            _ => 0,
+        }
+    });
+    if food != 0 {
+        let s = c.spouts.get_mut(&k).unwrap();
+        s.foods |= food;
+        if s.foods == 7 {
+            crate::advancements::note(&k, "foods");
+        }
+    }
     if c.depots.contains_key(&under) {
         deployer::process_depot(c, &under, &outs);
     } else {
@@ -1182,6 +1242,7 @@ fn drain_tick(c: &mut Create, k: Key) {
     }
     s.timer = 0;
     fill_one(&mut s.fluid, DRAIN_CAPACITY, &fluid, n, false);
+    crate::advancements::note(&k, "drain");
     save_small(c, &k);
     deployer::process_depot(c, &k, &[Out { item: left, count: 1, chance: 1.0 }]);
     server::play_sound("minecraft:item.bucket.empty", state::block_pos(&k).center(), 0.5, 1.2, None);
@@ -1306,6 +1367,30 @@ pub fn use_pipe(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
                 server::take_item(player.id, COPPER_CASING, 1);
             }
             server::play_sound("minecraft:block.copper.place", at.center(), 1.0, 1.0, None);
+            true
+        }
+        // `FluidPipeBlock.onWrenched`: a straight pipe gets a window, and loses it again.
+        Some(Pipe::Plain) if held == crate::plugin::WRENCH => {
+            let glass = world::id(&server::get_block(at)) == GLASS_PIPE;
+            let sides = pipe_sides(c, &k);
+            let to = if glass {
+                PIPE.to_string()
+            } else if sides.len() == 2 && sides[0] == sides[1].opposite() {
+                format!("{GLASS_PIPE}[axis={}]", match sides[0].axis() {
+                    crate::kinetics::Axis::X => "x",
+                    crate::kinetics::Axis::Y => "y",
+                    crate::kinetics::Axis::Z => "z",
+                })
+            } else {
+                return false;
+            };
+            if server::set_block(at, &to).is_err() {
+                return false;
+            }
+            server::play_sound("minecraft:block.glass.place", at.center(), 0.8, 1.2, None);
+            if !glass {
+                crate::advancements::award(c, &player.name, "glass_pipe");
+            }
             true
         }
         Some(Pipe::Encased(mask)) if held == crate::plugin::WRENCH => {
