@@ -1,0 +1,7 @@
+{
+	"credit": "The airscrew's housing without its blades, for a ship in the air.",
+	"elements": [
+		{"from": [0, 0, 0], "to": [16, 16, 16], "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#side"}, "south": {"uv": [0, 0, 16, 16], "texture": "#side"}, "east": {"uv": [0, 0, 16, 16], "texture": "#side"}, "west": {"uv": [0, 0, 16, 16], "texture": "#side"}, "up": {"uv": [0, 0, 16, 16], "texture": "#side"}, "down": {"uv": [0, 0, 16, 16], "texture": "#side"}}},
+		{"from": [7, 7, -1], "to": [9, 9, 0], "faces": {"north": {"uv": [0, 0, 2, 2], "texture": "#boss"}, "south": {"uv": [0, 0, 2, 2], "texture": "#boss"}, "east": {"uv": [0, 0, 1, 2], "texture": "#boss"}, "west": {"uv": [0, 0, 1, 2], "texture": "#boss"}, "up": {"uv": [0, 0, 2, 1], "texture": "#boss"}, "down": {"uv": [0, 0, 2, 1], "texture": "#boss"}}}
+	]
+}
