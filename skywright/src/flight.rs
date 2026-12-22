@@ -210,6 +210,17 @@ pub fn burn(hull: &mut [Block], used: Used) {
     }
 }
 
+/// How fast the airscrews are seen to turn, in degrees a tick: idling while something can
+/// drive them, faster the harder they work, and backwards when she goes astern. In steps,
+/// because each change is sent to everyone near.
+pub fn screw_spin(used: Used, helm: Helm, drives: f64) -> f32 {
+    if drives <= 0.0 {
+        return 0.0;
+    }
+    let speed = 6.0 + 10.0 * (used.drive.clamp(0.0, 1.0) * 3.0).ceil() as f32;
+    if helm.throttle < 0.0 { -speed } else { speed }
+}
+
 /// The share of ember boxes with fuel, and how many drives can run.
 pub fn supplies(hull: &[Block]) -> (f64, f64) {
     let (mut boxes, mut lit, mut engines, mut springs) = (0.0, 0.0, 0.0, 0.0);
@@ -331,5 +342,16 @@ mod tests {
         assert_eq!(supplies(&b), (0.0, 1.0));
         burn(&mut b, Used { heat: 0.0, drive: 1.0 });
         assert_eq!(b[2].charge, 99.0);
+    }
+
+    #[test]
+    fn airscrews_are_seen_to_work() {
+        let (idle, full) = (Used::default(), Used { heat: 0.0, drive: 1.0 });
+        let ahead = Helm { throttle: 1.0, ..Helm::default() };
+        let astern = Helm { throttle: -1.0, ..Helm::default() };
+        assert_eq!(screw_spin(full, ahead, 0.0), 0.0, "nothing drives them");
+        assert_eq!(screw_spin(idle, Helm::default(), 1.0), 6.0);
+        assert_eq!(screw_spin(full, ahead, 1.0), 36.0);
+        assert_eq!(screw_spin(full, astern, 1.0), -36.0);
     }
 }
