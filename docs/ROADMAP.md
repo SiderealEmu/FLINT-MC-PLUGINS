@@ -115,9 +115,11 @@ standing on top of a moving piston load are carried with it. The rope pulley
 (rope let out and wound in, the magnet picking up what it meets) and gantries (carriages
 running along turning gantry shafts to the end of the line), the clockwork bearing (hour
 and minute hands, three modes), seats, and the actors drills, saws (felling trees),
-harvesters and ploughs are done too. Still to do: the elevator pulley, gantry carriages
-driving powered shafts, minecart contraptions, deployers and other actors working while
-they move, the redstone contact, schematics and the schematicannon.
+harvesters and ploughs, the elevator pulley (floors, calls, Create's speeding up and
+slowing down), redstone contacts and minecart contraptions (the cart assembler sits under
+a vanilla rail, since Flint has no plugin rails) are done too. Still to do: gantry
+carriages driving powered shafts, coupled carts, deployers and other actors working while
+they move, schematics and the schematicannon.
 
 ## Phase 6: trains
 

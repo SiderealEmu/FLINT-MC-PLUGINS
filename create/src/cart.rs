@@ -1,0 +1,326 @@
+//! Minecart contraptions (`content/contraptions/mounted`).
+//!
+//! Flint has no rails of a plugin's own, so the cart assembler goes under a vanilla rail
+//! instead of being one: what it does depends on that rail, as Create's does on the rail
+//! it was made from. A regular rail assembles while the assembler has a redstone signal and
+//! takes apart without one; a powered rail does the same and also speeds the cart on, or
+//! brakes it to a stop; a detector rail assembles onto an empty cart and takes apart a
+//! loaded one; an activator rail takes apart only while powered. Assembling picks up what
+//! stands on the rail (and what is joined to it), which then rides the cart, turning as the
+//! cart turns, its drills and harvesters working; taken apart, it is put down square on the
+//! rail. Use the assembler with an empty hand to change how the structure turns.
+
+use crate::contraption;
+use crate::kinetics::Dir;
+use crate::plugin::Create;
+use crate::processing::{delete_thing, save_thing};
+use crate::state::{self, Key};
+use crate::world;
+use flint_plugin::prelude::*;
+use std::collections::HashSet;
+
+pub const ASSEMBLER: &str = "create:cart_assembler";
+/// `CartMovementMode`.
+const MODES: [&str; 3] = ["turns with the cart", "turns with the cart, waiting while it turns", "never turns"];
+/// `assemblyCooldown`.
+const COOLDOWN: u64 = 8;
+
+#[derive(Clone, Debug, Default)]
+pub struct Assembler {
+    pub mode: u8,
+    pub until: u64,
+    pub problem: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Mount {
+    pub id: i32,
+    pub mode: u8,
+    /// How high the structure's middle is above the cart.
+    pub rise: f64,
+    /// The way the cart runs, and the way it ran when the structure was picked up
+    /// (degrees about the vertical, anticlockwise from east, seen from above).
+    pub heading: f64,
+    pub start: f64,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Action {
+    Assemble,
+    AssembleAccelerate,
+    Disassemble,
+    DisassembleBrake,
+    Pass,
+}
+
+fn save(c: &Create, k: &Key) {
+    if let Some(a) = c.assemblers.get(k) {
+        save_thing(k, "cart_assembler", a.mode.to_string());
+    }
+}
+
+pub fn load(c: &mut Create, k: Key, data: &str) {
+    c.assemblers.insert(k, Assembler { mode: data.parse().unwrap_or(0) % 3, ..Default::default() });
+}
+
+pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
+    let k = state::key(&pos);
+    let (o, n) = (world::id(old), world::id(new));
+    if o == ASSEMBLER && n != ASSEMBLER {
+        c.assemblers.remove(&k);
+        delete_thing(&k);
+    }
+    if n == ASSEMBLER && !c.assemblers.contains_key(&k) {
+        c.assemblers.insert(k, Assembler::default());
+        save(c, &k);
+    }
+}
+
+/// Empty hand: the next way of turning.
+pub fn interact(c: &mut Create, player: &Player, k: Key) -> bool {
+    let Some(a) = c.assemblers.get_mut(&k) else { return false };
+    a.mode = (a.mode + 1) % 3;
+    server::send_action_bar(player.id, &format!("§6Cart Assembler§7: the structure §f{}", MODES[a.mode as usize]));
+    save(c, &k);
+    true
+}
+
+/// `CartAssemblerBlock.getActionForCart`, for the rail above the assembler.
+fn action(rail: &str, powered: bool, loaded: bool) -> Action {
+    match world::id(rail) {
+        "minecraft:rail" => {
+            if powered {
+                Action::Assemble
+            } else {
+                Action::Disassemble
+            }
+        }
+        "minecraft:powered_rail" => {
+            if powered {
+                Action::AssembleAccelerate
+            } else {
+                Action::DisassembleBrake
+            }
+        }
+        "minecraft:detector_rail" => {
+            if loaded {
+                Action::Disassemble
+            } else {
+                Action::AssembleAccelerate
+            }
+        }
+        "minecraft:activator_rail" => {
+            if powered {
+                Action::Disassemble
+            } else {
+                Action::Pass
+            }
+        }
+        _ => Action::Pass,
+    }
+}
+
+fn is_cart(kind: &str) -> bool {
+    matches!(kind, "minecraft:minecart" | "minecraft:furnace_minecart" | "minecraft:chest_minecart")
+}
+
+/// The way a rail runs, as a heading.
+fn rail_heading(rail: &str) -> f64 {
+    match world::prop(rail, "shape") {
+        Some(s) if s.starts_with("north") || s.starts_with("ascending_north") || s.starts_with("ascending_south") => 90.0,
+        _ => 0.0,
+    }
+}
+
+fn up() -> Vec3 {
+    Vec3::new(0.0, 1.0, 0.0)
+}
+
+/// Picks up what stands on the rail and sets it riding the cart.
+fn assemble(c: &mut Create, k: Key, cart: &Entity, rail: &str) -> Result<(), String> {
+    if !server::passengers(cart.id).is_empty() {
+        return Err("the cart has a rider".into());
+    }
+    let rail_at = k.1.offset(Dir::Up);
+    let top = rail_at.offset(Dir::Up);
+    if !contraption::needs_moving(&contraption::block(k.0, top)) {
+        return Err("nothing stands on the rail".into());
+    }
+    let blocks = contraption::gather(c, k.0, &[top], None, &HashSet::from([k.1, rail_at]))?;
+    let id = contraption::lift(c, k.0, &blocks, rail_at)?;
+    let mid = state::block_pos(&(k.0, rail_at)).center();
+    let heading = rail_heading(rail);
+    let mode = c.assemblers.get(&k).map(|a| a.mode).unwrap_or(0);
+    c.mounts.insert(cart.id, Mount { id, mode, rise: mid.y - cart.location.y, heading, start: heading });
+    Ok(())
+}
+
+/// Puts the structure down square on the rail over the assembler.
+fn disassemble(c: &mut Create, k: Key, cart: i32) -> bool {
+    let Some(m) = c.mounts.get(&cart).cloned() else { return true };
+    let quarter = ((m.heading - m.start) / 90.0).round() * 90.0;
+    let mid = state::block_pos(&(k.0, k.1.offset(Dir::Up))).center();
+    let _ = server::move_structure(m.id, Vec3::new(mid.x, mid.y, mid.z), Turn::about(up(), quarter), 0);
+    if !contraption::land(c, m.id) {
+        return false;
+    }
+    c.mounts.remove(&cart);
+    true
+}
+
+/// Puts down every structure riding a cart where it is (when the plugin stops).
+pub fn land_all(c: &mut Create) {
+    for (_, m) in std::mem::take(&mut c.mounts) {
+        if let Some(st) = server::get_structure(m.id) {
+            let quarter = ((m.heading - m.start) / 90.0).round() * 90.0;
+            let at = st.at;
+            let _ = server::move_structure(m.id, Vec3::new(at.x.floor() + 0.5, (at.y - 0.5).round() + 0.5, at.z.floor() + 0.5), Turn::about(up(), quarter), 0);
+        }
+        contraption::land(c, m.id);
+    }
+}
+
+/// The heading of a cart's motion closest to `now` (forwards or backwards: a structure
+/// does not spin round when its cart backs up).
+pub fn follow(now: f64, vx: f64, vz: f64) -> f64 {
+    let d = (-vz).atan2(vx).to_degrees();
+    let mut best = d;
+    for cand in [d, d + 180.0, d - 180.0, d + 360.0, d - 360.0] {
+        if wrap(cand - now).abs() < wrap(best - now).abs() {
+            best = cand;
+        }
+    }
+    now + wrap(best - now)
+}
+
+fn wrap(a: f64) -> f64 {
+    let mut a = a % 360.0;
+    if a > 180.0 {
+        a -= 360.0;
+    } else if a < -180.0 {
+        a += 360.0;
+    }
+    a
+}
+
+pub fn tick(c: &mut Create) {
+    // Assemblers meet carts.
+    let keys: Vec<Key> = c.assemblers.keys().copied().collect();
+    for k in keys {
+        if !world::loaded(&k) || c.assemblers.get(&k).is_some_and(|a| c.tick < a.until) {
+            continue;
+        }
+        let rail_at = k.1.offset(Dir::Up);
+        let rail = contraption::block(k.0, rail_at);
+        if !world::id(&rail).ends_with("rail") {
+            continue;
+        }
+        let mid = state::block_pos(&(k.0, rail_at)).center();
+        let Some(cart) = server::entities_near(mid, 0.8).into_iter().find(|e| is_cart(&e.kind)) else { continue };
+        let pos = state::block_pos(&k);
+        let powered = server::redstone_power(pos) > 0 || world::prop(&rail, "powered") == Some("true");
+        let loaded = c.mounts.contains_key(&cart.id);
+        let act = action(&rail, powered, loaded);
+        let mut done = false;
+        match act {
+            Action::Assemble | Action::AssembleAccelerate if !loaded => {
+                let res = assemble(c, k, &cart, &rail);
+                done = res.is_ok();
+                if let Some(a) = c.assemblers.get_mut(&k) {
+                    a.problem = res.err();
+                }
+            }
+            Action::Disassemble | Action::DisassembleBrake if loaded => {
+                done = disassemble(c, k, cart.id);
+            }
+            _ => {}
+        }
+        let v = server::velocity(cart.id).unwrap_or(Vec3::new(0.0, 0.0, 0.0));
+        match act {
+            Action::AssembleAccelerate => {
+                let speed = (v.x * v.x + v.z * v.z).sqrt();
+                if speed > 1.0 / 128.0 {
+                    let s = 0.4 / speed;
+                    server::set_velocity(cart.id, Vec3::new(v.x * s, v.y, v.z * s));
+                }
+            }
+            Action::DisassembleBrake => {
+                let l = cart.location;
+                server::set_velocity(cart.id, Vec3::new((mid.x - l.x) / 16.0, 0.0, (mid.z - l.z) / 16.0));
+            }
+            _ => {}
+        }
+        if done || act != Action::Pass {
+            if let Some(a) = c.assemblers.get_mut(&k) {
+                a.until = c.tick + COOLDOWN;
+            }
+        }
+    }
+    // Structures ride their carts.
+    let carts: Vec<i32> = c.mounts.keys().copied().collect();
+    for cart in carts {
+        let Some(m) = c.mounts.get(&cart).cloned() else { continue };
+        let Some(e) = server::get_entity(cart) else {
+            // The cart is gone: the structure is put down where it is.
+            if let Some(st) = server::get_structure(m.id) {
+                let at = st.at;
+                let quarter = ((m.heading - m.start) / 90.0).round() * 90.0;
+                let _ = server::move_structure(m.id, Vec3::new(at.x.floor() + 0.5, (at.y - 0.5).round() + 0.5, at.z.floor() + 0.5), Turn::about(up(), quarter), 0);
+            }
+            contraption::land(c, m.id);
+            c.mounts.remove(&cart);
+            continue;
+        };
+        let v = server::velocity(cart).unwrap_or(Vec3::new(0.0, 0.0, 0.0));
+        let mut heading = m.heading;
+        if m.mode != 2 && (v.x * v.x + v.z * v.z) > 1e-4 {
+            heading = follow(m.heading, v.x, v.z);
+            if m.mode == 1 && (heading - m.heading).abs() > 1.0 {
+                // Waits while it turns: hold the cart a moment.
+                server::set_velocity(cart, Vec3::new(v.x * 0.5, v.y, v.z * 0.5));
+            }
+        }
+        let l = e.location;
+        let _ = server::move_structure(m.id, Vec3::new(l.x, l.y + m.rise, l.z), Turn::about(up(), heading - m.start), 1);
+        if let Some(mm) = c.mounts.get_mut(&cart) {
+            mm.heading = heading;
+        }
+        if c.tick % 2 == 0 {
+            contraption::act(m.id);
+        }
+    }
+}
+
+pub fn describe(c: &Create, k: &Key) -> Option<String> {
+    let a = c.assemblers.get(k)?;
+    let rail = contraption::block(k.0, k.1.offset(Dir::Up));
+    let on = if world::id(&rail).ends_with("rail") { world::id(&rail).trim_start_matches("minecraft:").replace('_', " ") } else { "no rail above".into() };
+    let mut s = format!("§6Cart Assembler§7: under §f{on} §7| the structure §f{}", MODES[a.mode as usize]);
+    if let Some(p) = &a.problem {
+        s += &format!(" §7| §c{p}");
+    }
+    Some(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn actions() {
+        assert_eq!(action("minecraft:rail[shape=east_west]", true, false), Action::Assemble);
+        assert_eq!(action("minecraft:rail[shape=east_west]", false, true), Action::Disassemble);
+        assert_eq!(action("minecraft:activator_rail[powered=false,shape=east_west]", false, true), Action::Pass);
+        assert_eq!(action("minecraft:detector_rail[powered=false,shape=east_west]", false, false), Action::AssembleAccelerate);
+    }
+
+    #[test]
+    fn follows_without_spinning_round() {
+        assert!((follow(0.0, 1.0, 0.0) - 0.0).abs() < 1e-9);
+        // Backing up keeps the heading.
+        assert!((follow(0.0, -1.0, 0.0) - 0.0).abs() < 1e-9);
+        // Turning north (towards -z) is a quarter anticlockwise.
+        assert!((follow(0.0, 0.0, -1.0) - 90.0).abs() < 1e-9);
+        assert!((follow(170.0, -1.0, 0.1) - 185.7106).abs() < 1e-3);
+    }
+}

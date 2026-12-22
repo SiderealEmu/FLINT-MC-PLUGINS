@@ -1244,6 +1244,61 @@ def main():
     a, b = info(op, 170, fy, zx), info(op, 171, fy, zx)
     expect(joined and "oak_planks" in a and "oak_planks" in b, f"joined crafters share their input ({joined}, {a} / {b})")
 
+    # 48. An elevator pulley picks up its cabin (a slime block with a redstone contact on
+    # its side); a redstone signal on the upper floor's elevator contact calls it up there,
+    # and the contact pulses when it arrives; used again, the pulley puts the cabin down.
+    ze, ye = 240, fy + 1
+    op.run(f"fill 176 {fy} {ze - 2} 184 {fy + 10} {ze + 2} air")
+    op.run(f"setblock 180 {ye + 8} {ze} create:elevator_pulley[facing=east]")
+    op.run(f"setblock 179 {ye + 8} {ze} create:creative_motor[facing=east]")
+    op.run(f"setblock 180 {ye} {ze} minecraft:slime_block")
+    op.run(f"setblock 181 {ye} {ze} create:redstone_contact[facing=east]")
+    op.run(f"setblock 182 {ye} {ze} create:elevator_contact[facing=west]")
+    op.run(f"setblock 182 {ye + 4} {ze} create:elevator_contact[facing=west]")
+    op.run(f"setblock 178 {ye + 7} {ze} minecraft:stone", 0.5)
+    near(178, ye + 8, ze)
+    op.run("clear CreateOp", 0.3)
+    op.use_on(180, ye + 8, ze, 4)
+    op.pump(1.0)
+    picked = passed(op, f"if block 180 {ye} {ze} minecraft:air")
+    op.run(f"setblock 182 {ye + 5} {ze} minecraft:redstone_block", 0.5)
+    up = False
+    t = ""
+    for _ in range(12):
+        op.pump(1.0)
+        t = info(op, 180, ye + 8, ze)
+        if f"cabin at §f{ye + 4}" in t:
+            up = True
+            break
+    op.use_on(180, ye + 8, ze, 4)
+    op.pump(1.0)
+    landed = passed(op, f"if block 180 {ye + 4} {ze} minecraft:slime_block") and passed(op, f"if block 181 {ye + 4} {ze} create:redstone_contact")
+    expect(picked and up and landed, f"the elevator carries its cabin to the floor called ({picked}, {up}, {landed}, {t}, {passed(op, f'if block 180 {ye + 8} {ze} create:elevator_pulley')}, {info(op, 179, ye + 8, ze)})")
+
+    # 49. A minecart rolls over a powered cart assembler under a rail and takes the stone
+    # standing on the rail along; an unpowered assembler further on puts it down there.
+    zr = 250
+    near(193, fy, zr - 4)
+    op.run(f"fill 186 {fy} {zr - 1} 200 {fy + 3} {zr + 1} air")
+    op.run(f"setblock 190 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"setblock 196 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"setblock 190 {fy - 1} {zr + 1} minecraft:redstone_block")
+    op.run(f"fill 189 {fy} {zr} 199 {fy} {zr} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 190 {fy + 1} {zr} minecraft:stone", 0.5)
+    op.run(f"summon minecart 190.5 {fy} {zr}.5 {{Motion:[0.4d,0d,0d]}}")
+    rode = False
+    for _ in range(4):
+        op.pump(0.25)
+        rode = rode or passed(op, f"if block 190 {fy + 1} {zr} minecraft:air", 0.2)
+    down = False
+    for _ in range(10):
+        op.pump(1.0)
+        if passed(op, f"if block 196 {fy + 1} {zr} minecraft:stone"):
+            down = True
+            break
+    expect(rode and down, f"a minecart carries the stone from one assembler to the next ({rode}, {down}, {info(op, 190, fy - 1, zr)})")
+    op.run("kill @e[type=minecart]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
