@@ -881,7 +881,7 @@ impl Plugin for Essentials {
         signs::broken(self, &p, pos)
     }
 
-    fn on_block_place(&mut self, p: Player, pos: BlockPos, block: String) -> Outcome {
+    fn on_block_place(&mut self, p: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
         if !self.may_build(&p, &block, false) {
             return Outcome::Cancel;
         }
@@ -931,8 +931,8 @@ impl Plugin for Essentials {
         Outcome::Allow
     }
 
-    fn on_damage(&mut self, p: Player, _amount: f32, cause: String, attacker: Option<i32>) -> Outcome {
-        self.damage(&p, &cause, attacker)
+    fn on_damage(&mut self, p: Player, _amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
+        self.damage(&p, &cause, attacker).into()
     }
 
     fn on_death(&mut self, p: Player, message: String) -> Outcome {

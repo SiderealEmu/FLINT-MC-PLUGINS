@@ -39,7 +39,7 @@ dependencies = [
 name = "create"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.17.0",
+ "flint-plugin 0.28.0",
 ]
 
 [[package]]
@@ -53,7 +53,7 @@ name = "essentials"
 version = "0.1.0"
 dependencies = [
  "fastrand",
- "flint-plugin 0.17.0",
+ "flint-plugin 0.28.0",
  "serde",
  "serde_json",
  "toml",
@@ -87,14 +87,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.17.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#8054a0ec8d5a8390f5e210ca17fed007d9ddbaf3"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.18.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=35a2ecd3568f4c74eb041d88b80a0d2d639799c6#35a2ecd3568f4c74eb041d88b80a0d2d639799c6"
 dependencies = [
@@ -111,16 +103,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.24.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=57cacac2049c993ebdea072d211d9f7144c398df#57cacac2049c993ebdea072d211d9f7144c398df"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.28.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=02df40327283d8d4b72d926b019a87ef6df99a15#02df40327283d8d4b72d926b019a87ef6df99a15"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#02df40327283d8d4b72d926b019a87ef6df99a15"
 dependencies = [
  "wit-bindgen",
 ]
@@ -347,7 +331,7 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.24.0",
+ "flint-plugin 0.28.0",
 ]
 
 [[package]]
@@ -454,7 +438,7 @@ dependencies = [
 name = "waystones"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.17.0",
+ "flint-plugin 0.28.0",
 ]
 
 [[package]]

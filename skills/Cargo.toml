@@ -10,6 +10,5 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Plugin API 0.28. Once the workspace is there too: { workspace = true }.
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02df40327283d8d4b72d926b019a87ef6df99a15" }
+flint-plugin = { workspace = true }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
