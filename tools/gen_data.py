@@ -61,6 +61,7 @@ SUPPORTED = {
     *[f"{c}_toolbox" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")],
     "andesite_tunnel", "brass_tunnel",
     # Fluids.
+    "track", "incomplete_track", "industrial_iron_block", "weathered_iron_block", "industrial_iron_window", "weathered_iron_window",
     "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",
     "fluid_valve", "smart_fluid_pipe", "hose_pulley", "steam_engine",
     "rotation_speed_controller", "sequenced_gearshift", "turntable",
@@ -164,6 +165,13 @@ COMMON = {
     "c:stripped_woods": "#flint:stripped_woods",
     # Create's own tag of what pulps (bamboo, sugar cane and saplings): saplings stand for it.
     "create:pulpifiable": "#minecraft:saplings",
+    # The slabs train track is laid on (`AllItemTags.SLEEPERS`).
+    "create:sleepers": "#flint:sleepers",
+    "c:sands/red": "minecraft:red_sand",
+    # Create's stone types, each the stone itself (its palette cuts are not blocks here).
+    **{f"create:stone_types/{s}": f"create:{s}" for s in ("asurine", "crimsite", "ochrum", "veridium", "limestone", "scorchia", "scoria")},
+    "create:stone_types/diorite": "minecraft:diorite",
+    "create:stone_types/tuff": "minecraft:tuff",
 }
 
 
@@ -180,6 +188,9 @@ class Tags:
             out = [i for i in self.items("minecraft:logs") if "stripped" in i and not i.endswith(("_wood", "_hyphae"))]
             self.cache[tag] = out
             return out
+        if tag == "flint:sleepers":
+            self.cache[tag] = ["minecraft:stone_slab", "minecraft:smooth_stone_slab", "minecraft:andesite_slab"]
+            return self.cache[tag]
         if tag == "flint:stripped_woods":
             out = [i for i in self.items("minecraft:logs") if "stripped" in i and i.endswith(("_wood", "_hyphae"))]
             self.cache[tag] = out

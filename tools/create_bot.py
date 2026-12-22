@@ -3138,6 +3138,30 @@ def main():
     expect(lit and smoked and soul and out, f"a lit blaze burner smokes beef, takes a soul flame and goes out (lit {lit}, smoked {smoked}, soul {soul}, out {out})")
     op.run("kill @e[type=item]", 0.3)
 
+    # 124. A fan blowing through water weathers an industrial iron block.
+    zw = 1420
+    near(203, fy, zw - 3)
+    op.run(f"fill 199 {fy - 1} {zw - 2} 208 {fy - 1} {zw + 2} stone")
+    op.run(f"fill 199 {fy} {zw - 2} 208 {fy + 2} {zw + 2} air")
+    op.run(f"setblock 200 {fy} {zw} create:creative_motor[facing=east]")
+    op.run(f"setblock 201 {fy} {zw} create:encased_fan[facing=east]")
+    op.run(f"setblock 202 {fy - 1} {zw} stone")
+    op.run(f"setblock 202 {fy} {zw} water")
+    op.run(f"fill 206 {fy} {zw - 1} 206 {fy + 2} {zw + 1} stone")
+    op.run(f"fill 203 {fy} {zw - 1} 205 {fy} {zw - 1} stone")
+    op.run(f"fill 203 {fy} {zw + 1} 205 {fy} {zw + 1} stone", 0.6)
+    op.run(f"summon item 204.5 {fy + 0.2} {zw}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:industrial_iron_block\"}}}}}}}}", 0.3)
+    op.pump(8.0)
+    washed = False
+    for _ in range(8):
+        washed = passed(op, 'if entity @e[type=item,nbt={Item:{components:{"minecraft:custom_data":{"flint:item":"create:weathered_iron_block"}}}}]')
+        if washed:
+            break
+        op.pump(2.0)
+    expect(washed, "a fan through water weathers an industrial iron block")
+    op.run(f"setblock 200 {fy} {zw} air")
+    op.run("kill @e[type=item]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

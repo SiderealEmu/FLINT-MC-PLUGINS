@@ -339,6 +339,11 @@ boilers and basins passively, soul sand or soil gives it a soul flame, and a sho
 out (Flint has no call to wear the tool down). Fans now count blaze burners as catalysts: a
 lit or smouldering burner smokes, a soul-flamed one haunts, a kindled or seething one blasts.
 
+Train track is made as Create makes it: a stone, smooth stone or andesite slab gets two iron or
+zinc nuggets from deployers and a press (sequenced assembly, through incomplete track). Red
+sand paper is crafted from paper and red sand, Create's stones crush back into zinc, copper,
+iron or gold bits, and washing weathers industrial iron blocks and windows.
+
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
 turn invisible instead of unseen, and the box shape and armour trims are not shown.

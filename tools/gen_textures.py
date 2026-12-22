@@ -682,6 +682,12 @@ def main():
     disc(ipm, 5, 6, 3, BRASS[0], BRASS_DARK)
     disc(ipm, 5, 6, 1, HOLE)
     save("incomplete_precision_mechanism", ipm)
+    # Incomplete track: a stone sleeper with one iron rail on it.
+    itrack = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(itrack, 1, 7, 15, 11, (150, 150, 150))
+    rect(itrack, 1, 10, 15, 11, (110, 110, 110))
+    rect(itrack, 4, 5, 6, 8, (190, 190, 196))
+    save("incomplete_track", itrack)
     # Obsidian sheets: a dark purple sheet, rough before pressing, with a rim after.
     OBS = [(52, 34, 78), (64, 44, 94), (40, 26, 62)]
     save("unprocessed_obsidian_sheet", sheet(OBS, (28, 18, 44)))
