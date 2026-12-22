@@ -315,7 +315,7 @@ pub fn tick(c: &mut Create) {
                 mm.heading = heading;
             }
             if c.tick % 2 == 0 {
-                contraption::act(m.id);
+                contraption::act_on_cart(m.id);
             }
             continue;
         }
@@ -334,7 +334,7 @@ pub fn tick(c: &mut Create) {
             mm.heading = heading;
         }
         if c.tick % 2 == 0 {
-            contraption::act(m.id);
+            contraption::act_on_cart(m.id);
         }
     }
 }

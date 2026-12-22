@@ -173,6 +173,9 @@ pub fn convert_to_direction(speed: f32, d: Dir) -> f32 {
     if d.positive() { speed } else { -speed }
 }
 
+/// The sixteen dye colours, in Minecraft's order.
+pub const DYES: [&str; 16] = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"];
+
 /// Every kinetic part this port knows.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
@@ -180,10 +183,15 @@ pub enum Kind {
     Cogwheel,
     LargeCogwheel,
     EncasedShaft,
+    /// A shaft run through a metal girder (`GirderEncasedShaftBlock`): lying down only.
+    GirderShaft,
     Gearbox,
     Clutch,
     Gearshift,
     HandCrank,
+    /// A valve handle (`ValveHandleBlock`): a crank that turns a set angle per use. 0 is the
+    /// copper one, 1 to 16 the dyed ones (white to black).
+    ValveHandle(u8),
     WaterWheel,
     /// The large water wheel (`LargeWaterWheelBlock`): three blocks across.
     LargeWaterWheel,
@@ -325,7 +333,7 @@ impl Part {
             // A creative motor's shaft points out of its face.
             (Kind::CreativeMotor, Orient::Facing(f)) => face == f,
             // Cranks, drills, saws and fans take their shaft from behind.
-            (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork | Kind::CuckooClock | Kind::MysteriousCuckooClock, Orient::Facing(f)) => face == f.opposite(),
+            (Kind::HandCrank | Kind::ValveHandle(_) | Kind::Drill | Kind::Saw | Kind::Fan | Kind::Bearing | Kind::Windmill | Kind::Clockwork | Kind::CuckooClock | Kind::MysteriousCuckooClock, Orient::Facing(f)) => face == f.opposite(),
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
@@ -369,7 +377,7 @@ impl Part {
     /// Stress capacity in SU per RPM of the source's own speed (`CStress` defaults).
     pub fn capacity(&self) -> f32 {
         match self.kind {
-            Kind::HandCrank => 8.0,
+            Kind::HandCrank | Kind::ValveHandle(_) => 8.0,
             Kind::WaterWheel => 32.0,
             Kind::LargeWaterWheel => 128.0,
             Kind::CreativeMotor => 16384.0,

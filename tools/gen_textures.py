@@ -401,6 +401,52 @@ def main():
     crank_side = new(WOOD)
     frame(crank_side, WOOD_DARK, WOOD[1], 1)
     save("crank_side", crank_side)
+    # The copper valve handle: a copper wheel with four spokes.
+    valve_front = new(COPPER)
+    disc(valve_front, 8, 8, 6, COPPER[1], COPPER_DARK)
+    disc(valve_front, 8, 8, 4, (70, 70, 76))
+    rect(valve_front, 7, 2, 9, 14, COPPER_DARK)
+    rect(valve_front, 2, 7, 14, 9, COPPER_DARK)
+    disc(valve_front, 8, 8, 2, COPPER[0], COPPER_DARK)
+    save("valve_handle_front", valve_front)
+    # Metal girder: two dark iron flanges along the edges joined by a lattice, open between.
+    GIRDER = (70, 72, 78)
+    GIRDER_LIGHT = (110, 112, 120)
+    g_side = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(g_side, 0, 0, 16, 3, GIRDER)
+    rect(g_side, 0, 13, 16, 16, GIRDER)
+    rect(g_side, 0, 2, 16, 3, GIRDER_LIGHT)
+    for i in range(3, 13):
+        g_side.putpixel((i, i), GIRDER_LIGHT)
+        g_side.putpixel((15 - i, i), GIRDER_LIGHT)
+        g_side.putpixel((min(15, i + 1), i), GIRDER)
+        g_side.putpixel((max(0, 14 - i), i), GIRDER)
+    save("girder_side", g_side)
+    g_end = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(g_end, 2, 2, 14, 5, GIRDER)
+    rect(g_end, 2, 11, 14, 14, GIRDER)
+    rect(g_end, 6, 5, 10, 11, GIRDER_LIGHT)
+    save("girder_end", g_end)
+    g_shaft = g_end.copy()
+    disc(g_shaft, 8, 8, 3, (150, 150, 156), (90, 90, 96))
+    save("girder_shaft_end", g_shaft)
+    # The dyed valve handles: the same wheel in each dye colour.
+    DYE_RGB = {"white": (240, 240, 240), "orange": (240, 130, 40), "magenta": (200, 80, 200), "light_blue": (110, 170, 230),
+               "yellow": (240, 210, 60), "lime": (130, 200, 50), "pink": (240, 150, 180), "gray": (80, 80, 84),
+               "light_gray": (160, 160, 160), "cyan": (40, 150, 160), "purple": (130, 60, 180), "blue": (60, 70, 170),
+               "brown": (120, 80, 50), "green": (80, 110, 40), "red": (170, 50, 40), "black": (30, 30, 34)}
+    for colour, rgb in DYE_RGB.items():
+        dark = tuple(max(0, v - 60) for v in rgb)
+        dv = new([rgb])
+        disc(dv, 8, 8, 6, rgb, dark)
+        disc(dv, 8, 8, 4, (70, 70, 76))
+        rect(dv, 7, 2, 9, 14, dark)
+        rect(dv, 2, 7, 14, 9, dark)
+        disc(dv, 8, 8, 2, rgb, dark)
+        save(f"{colour}_valve_handle_front", dv)
+    valve_side = new(COPPER)
+    rect(valve_side, 7, 0, 9, 16, COPPER_DARK)
+    save("valve_handle_side", valve_side)
     motor_side = new([(110, 60, 120), (130, 70, 140), (96, 50, 104)])
     frame(motor_side, (70, 30, 80), MAGENTA, 1)
     save("motor_side", motor_side)
@@ -425,6 +471,7 @@ def main():
     save("powdered_obsidian", flour([(46, 30, 70), (60, 40, 90), (34, 22, 54)]))
     save("blaze_cake_base", flour([(236, 214, 160), (220, 196, 140), (200, 120, 60)]))
     save("blaze_cake", flour([(250, 170, 40), (255, 210, 80), (220, 110, 30)]))
+    save("creative_blaze_cake", flour([(200, 90, 220), (240, 150, 250), (150, 60, 190)]))
     whisk = new()
     for y in range(2, 10):
         whisk.putpixel((8, y), SHAFT)
@@ -468,7 +515,7 @@ def main():
     rect(basin_top, 2, 2, 14, 14, (60, 62, 60))
     save("basin_top", basin_top)
     # Blaze burner: an iron cage, empty or with a blaze inside.
-    for state, inside in [("empty", BLACK), ("smouldering", (120, 60, 20)), ("kindled", (250, 160, 30)), ("seething", (90, 170, 250))]:
+    for state, inside in [("empty", BLACK), ("smouldering", (120, 60, 20)), ("kindled", (250, 160, 30)), ("seething", (90, 170, 250)), ("lit", (230, 110, 20)), ("lit_soul", (50, 190, 210))]:
         side = new([inside])
         if state != "empty":
             noise(side, [inside, (min(inside[0] + 40, 255), min(inside[1] + 40, 255), inside[2])], (4, 4, 12, 12))
@@ -524,6 +571,22 @@ def main():
             if abs(x - 8) + abs(y - 8) <= 5:
                 prq.putpixel((x, y), ROSE[1] if (x + y) % 3 else (255, 190, 200))
     save("polished_rose_quartz", prq)
+    # Rose quartz blocks: a speckled block, big tiles and small tiles.
+    rqb = new(ROSE[0])
+    for y in range(16):
+        for x in range(16):
+            if rng.random() < 0.35:
+                rqb.putpixel((x, y), rng.choice(ROSE))
+    save("rose_quartz_block", rqb)
+    for name, step in (("rose_quartz_tiles", 8), ("small_rose_quartz_tiles", 4)):
+        t = new(ROSE[1])
+        for y in range(16):
+            for x in range(16):
+                if x % step == 0 or y % step == 0:
+                    t.putpixel((x, y), ROSE[2])
+                elif (x % step == 1 or y % step == 1):
+                    t.putpixel((x, y), (255, 170, 185))
+        save(name, t)
     # Chute: an iron pipe, open at both ends.
     chute_side = new(IRON)
     for y in (0, 1, 14, 15):
@@ -654,6 +717,12 @@ def main():
     disc(ipm, 5, 6, 3, BRASS[0], BRASS_DARK)
     disc(ipm, 5, 6, 1, HOLE)
     save("incomplete_precision_mechanism", ipm)
+    # Incomplete track: a stone sleeper with one iron rail on it.
+    itrack = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(itrack, 1, 7, 15, 11, (150, 150, 150))
+    rect(itrack, 1, 10, 15, 11, (110, 110, 110))
+    rect(itrack, 4, 5, 6, 8, (190, 190, 196))
+    save("incomplete_track", itrack)
     # Obsidian sheets: a dark purple sheet, rough before pressing, with a rim after.
     OBS = [(52, 34, 78), (64, 44, 94), (40, 26, 62)]
     save("unprocessed_obsidian_sheet", sheet(OBS, (28, 18, 44)))
@@ -1314,6 +1383,41 @@ def main():
     rect(tank_top, 3, 3, 13, 13, (60, 80, 96))
     disc(tank_top, 8, 8, 2, COPPER[0], COPPER_DARK)
     save("fluid_tank_top", tank_top)
+    # Creative pieces: purple and pink, like Create's creative tier.
+    CREATIVE = [(120, 60, 150), (140, 76, 170), (104, 50, 130)]
+    ctank_side = new([(150, 110, 190), (164, 124, 204), (138, 100, 176)])
+    frame(ctank_side, (70, 30, 90), CREATIVE[1], 2)
+    for y in (5, 10):
+        rect(ctank_side, 2, y, 14, y + 1, (230, 170, 230))
+    save("creative_fluid_tank_side", ctank_side)
+    ctank_top = new(CREATIVE)
+    rect(ctank_top, 3, 3, 13, 13, (60, 30, 80))
+    disc(ctank_top, 8, 8, 2, (230, 170, 230), (70, 30, 90))
+    save("creative_fluid_tank_top", ctank_top)
+    ccrate_side = new(CREATIVE)
+    frame(ccrate_side, (70, 30, 90), (230, 170, 230), 2)
+    rect(ccrate_side, 4, 4, 12, 12, (60, 30, 80))
+    rect(ccrate_side, 7, 5, 9, 11, (230, 170, 230))
+    rect(ccrate_side, 5, 7, 11, 9, (230, 170, 230))
+    save("creative_crate_side", ccrate_side)
+    ccrate_top = new(CREATIVE)
+    frame(ccrate_top, (70, 30, 90), (230, 170, 230), 2)
+    save("creative_crate_top", ccrate_top)
+    # The lectern controller: an oak lectern with the controller's grey box and buttons on top.
+    OAK = [(162, 130, 78), (176, 142, 88), (148, 118, 70)]
+    lec_side = new(OAK)
+    frame(lec_side, (100, 76, 44), OAK[1], 1)
+    rect(lec_side, 6, 3, 10, 14, (120, 92, 54))
+    save("lectern_controller_side", lec_side)
+    lec_top = new(OAK)
+    rect(lec_top, 3, 4, 13, 12, (90, 90, 96))
+    for x, y in ((5, 7), (7, 5), (7, 9), (9, 7)):
+        rect(lec_top, x, y, x + 2, y + 2, (200, 60, 50))
+    rect(lec_top, 11, 6, 12, 10, (60, 200, 220))
+    save("lectern_controller_top", lec_top)
+    lec_bottom = new(OAK)
+    frame(lec_bottom, (100, 76, 44), OAK[1], 1)
+    save("lectern_controller_bottom", lec_bottom)
     spout_side = copper()
     rect(spout_side, 4, 10, 12, 16, COPPER[2])
     rect(spout_side, 6, 12, 10, 16, (60, 40, 30))
@@ -1539,6 +1643,28 @@ def main():
     for y in (4, 8, 12):
         rect(cb, 0, y, 16, y + 1, CARD_DARK)
     save("cardboard_block", cb)
+    bcb = new(CARD)
+    for y in (4, 8, 12):
+        rect(bcb, 0, y, 16, y + 1, CARD_DARK)
+    rect(bcb, 7, 0, 9, 16, (235, 235, 225))
+    rect(bcb, 0, 7, 16, 9, (235, 235, 225))
+    save("bound_cardboard_block", bcb)
+    sw = new()
+    for i in range(3, 13):
+        rect(sw, i, 15 - i - 2, i + 2, 15 - i, CARD[0])
+    for i in range(4, 12):
+        sw.putpixel((i + 1, 15 - i - 1), CARD_DARK)
+    rect(sw, 2, 11, 5, 14, CARD_DARK)
+    rect(sw, 1, 9, 3, 11, CARD[1])
+    rect(sw, 5, 13, 7, 15, CARD[1])
+    save("cardboard_sword", sw)
+    # Crafting blueprint: a blue sheet with a white 3x3 grid.
+    bp = new()
+    rect(bp, 1, 1, 15, 15, (50, 90, 170))
+    for i in (2, 6, 10, 14):
+        rect(bp, i, 2, i + 1, 15, (220, 230, 250))
+        rect(bp, 2, i, 15, i + 1, (220, 230, 250))
+    save("crafting_blueprint", bp)
     pk = new()
     rect(pk, 2, 3, 14, 14, CARD[0])
     rect(pk, 2, 3, 14, 5, CARD[1])

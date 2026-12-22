@@ -27,6 +27,8 @@ pub enum Phase {
     Retracting,
 }
 
+pub const DEPLOYER: &str = "create:deployer";
+
 /// A deployer's own state.
 #[derive(Clone, Debug, Default)]
 pub struct Deployer {
@@ -842,6 +844,37 @@ fn activate(c: &mut Create, k: &Key, f: Dir, target: Pos) {
             server::play_sound("minecraft:block.stone.place", at.center(), 1.0, 0.8, None);
         }
     }
+}
+
+/// Whether an item sets a block down (and so a moving deployer places it as it goes).
+pub fn block_item(item: &str) -> bool {
+    block_for(item).is_some() || item.ends_with("rail")
+}
+
+/// A deployer on a moving structure using its held item on the block ahead, as a standing
+/// one would: what it holds afterwards. Punching breaks the block outright (it passes each
+/// place once). What it picks up and cannot hold drops where it is.
+pub fn activate_moving(c: &mut Create, here: BlockPos, f: Dir, ahead: BlockPos, held: Option<ItemStack>, punch: bool) -> Option<ItemStack> {
+    let k = state::key(&here);
+    let before = c.deployers.insert(k, Deployer { held, punch, ..Default::default() });
+    let target = state::key(&ahead).1;
+    // A punch hits what stands there, or digs; digging goes on until the block is broken.
+    activate(c, &k, f, target);
+    for _ in 0..64 {
+        if !punch || c.deployers[&k].breaking.is_none() {
+            break;
+        }
+        let s = server::get_block(ahead);
+        mine(c, &k, target, &s);
+    }
+    let d = c.deployers.remove(&k).unwrap_or_default();
+    if let Some(b) = before {
+        c.deployers.insert(k, b);
+    }
+    for s in d.overflow {
+        let _ = server::drop_item(&crate::assembly::stack(&s.id, s.count.min(64) as u8), here.center());
+    }
+    d.held
 }
 
 fn swap_held(c: &mut Create, k: &Key, item: &str) {

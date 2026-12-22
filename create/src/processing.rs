@@ -25,6 +25,8 @@ pub const BURNER: &str = "create:blaze_burner";
 pub const BURNER_KINDLED: &str = "create:blaze_burner_kindled";
 pub const BURNER_SEETHING: &str = "create:blaze_burner_seething";
 pub const EMPTY_BURNER: &str = "create:empty_blaze_burner";
+pub const LIT_BURNER: &str = "create:lit_blaze_burner";
+pub const LIT_SOUL_BURNER: &str = "create:lit_blaze_burner_soul";
 
 /// What a basin holds (`BasinBlockEntity`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -38,7 +40,8 @@ pub struct Basin {
 /// A blaze burner's fuel (`BlazeBurnerBlockEntity`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Burner {
-    /// 0 none, 1 normal fuel, 2 special (blaze cake).
+    /// 0 none, 1 normal fuel, 2 special (blaze cake), 3 creative (the creative blaze cake:
+    /// `burn` then holds the heat it keeps, 0 smouldering, 1 kindled, 2 seething).
     pub fuel: u8,
     pub burn: i32,
 }
@@ -53,6 +56,8 @@ pub struct Crusher {
     /// Items it threw out, which fall through without being crushed again.
     pub bypass: HashSet<i32>,
 }
+
+pub const CREATIVE_CAKE: &str = "create:creative_blaze_cake";
 
 // `BlazeBurnerBlockEntity` constants.
 const MAX_HEAT_CAPACITY: i32 = 10000;
@@ -81,6 +86,7 @@ impl Burner {
     /// `BlazeBurnerBlockEntity.getHeatLevel`.
     pub fn heat(&self) -> HeatLevel {
         match self.fuel {
+            3 => [HeatLevel::Smouldering, HeatLevel::Kindled, HeatLevel::Seething][self.burn.clamp(0, 2) as usize],
             2 => HeatLevel::Seething,
             1 if (self.burn as f64) / (MAX_HEAT_CAPACITY as f64) < 0.0125 => HeatLevel::Fading,
             1 => HeatLevel::Kindled,
@@ -99,6 +105,20 @@ impl Burner {
 
     /// `tryUpdateFuel` for a player's item: whether it was taken.
     pub fn add_fuel(&mut self, item: &str) -> bool {
+        // `BlazeBurnerBlockEntity.applyCreativeFuel`: the creative cake keeps it burning for
+        // good, each one going on to the next heat.
+        if item == CREATIVE_CAKE {
+            if self.fuel == 3 {
+                self.burn = (self.burn + 1) % 3;
+            } else {
+                self.fuel = 3;
+                self.burn = 1;
+            }
+            return true;
+        }
+        if self.fuel == 3 {
+            return false;
+        }
         let Some((fuel, mut time)) = fuel_of(item) else { return false };
         if fuel < self.fuel {
             return false;
@@ -117,6 +137,9 @@ impl Burner {
 
     /// One tick of burning (`BlazeBurnerBlockEntity.tick`).
     fn tick(&mut self) {
+        if self.fuel == 3 {
+            return;
+        }
         if self.burn > 0 {
             self.burn -= 1;
         }
@@ -290,6 +313,8 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("pulley") => crate::pulley::load(c, k, data),
             Some("glue") => crate::contraption::load_glue(c, k, data),
             Some("controls") => crate::contraption::load_controls_filter(k, data),
+            Some(kind @ ("ccrate" | "ctank")) => crate::creative::load(c, k, kind, data),
+            Some("lectern") => crate::controller::load_lectern(k, data),
             Some("chassis") => crate::contraption::load_chassis(c, k, data),
             Some("nixie") => crate::nixie::load(c, k, data),
             Some("seat") => crate::seat::load(c, k),
@@ -372,7 +397,7 @@ pub fn heat_under(c: &Create, basin: &Key) -> HeatLevel {
     let lit = world::prop(&s, "lit") != Some("false");
     // `AllBlockTags.PASSIVE_BOILER_HEATERS`.
     match id {
-        "minecraft:fire" | "minecraft:soul_fire" | "minecraft:lava" | "minecraft:magma_block" => HeatLevel::Smouldering,
+        "minecraft:fire" | "minecraft:soul_fire" | "minecraft:lava" | "minecraft:magma_block" | LIT_BURNER | LIT_SOUL_BURNER => HeatLevel::Smouldering,
         "minecraft:campfire" | "minecraft:soul_campfire" if lit => HeatLevel::Smouldering,
         _ => HeatLevel::None,
     }
@@ -483,7 +508,7 @@ pub fn use_burner(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
         return false;
     }
     let b = *b;
-    if player.game_mode != GameMode::Creative {
+    if player.game_mode != GameMode::Creative && held != CREATIVE_CAKE {
         if held == "minecraft:lava_bucket" {
             swap_held(player, held, "minecraft:bucket");
         } else {
@@ -494,6 +519,34 @@ pub fn use_burner(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
     server::play_sound(if b.fuel == 2 { "minecraft:entity.blaze.shoot" } else { "minecraft:entity.blaze.ambient" }, pos.center(), 0.5, 1.0, None);
     show_burner(c, k);
     true
+}
+
+/// Lighting and putting out an empty blaze burner (`BlazeBurnerBlock.useItemOn` with flint
+/// and steel, `LitBlazeBurnerBlock.useItemOn`): flint and steel lights it, soul sand or soil
+/// turns the flame blue, a shovel puts it out. True when it was one of these. (Flint gives
+/// plugins no way to wear a held tool, so the flint and steel or shovel takes no damage.)
+pub fn use_lit_burner(pos: BlockPos, held: &str) -> bool {
+    let here = server::get_block(pos);
+    let id = world::id(&here);
+    let at = pos.center();
+    match (id, held) {
+        (EMPTY_BURNER, "minecraft:flint_and_steel") => {
+            let _ = server::set_block(pos, LIT_BURNER);
+            server::play_sound("minecraft:item.flintandsteel.use", at, 1.0, 1.0, None);
+            true
+        }
+        (LIT_BURNER, "minecraft:soul_sand" | "minecraft:soul_soil") => {
+            let _ = server::set_block(pos, LIT_SOUL_BURNER);
+            server::play_sound("minecraft:block.soul_sand.place", at, 1.0, 1.0, None);
+            true
+        }
+        (LIT_BURNER | LIT_SOUL_BURNER, h) if h.ends_with("_shovel") => {
+            let _ = server::set_block(pos, EMPTY_BURNER);
+            server::play_sound("minecraft:block.fire.extinguish", at, 0.5, 2.0, None);
+            true
+        }
+        _ => false,
+    }
 }
 
 /// An empty blaze burner used on a blaze catches it (`BlazeBurnerBlockItem.interactLivingEntity`).

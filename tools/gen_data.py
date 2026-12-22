@@ -24,7 +24,7 @@ import sys
 
 # Create items this port adds. Keep in step with create/src/content.rs.
 SUPPORTED = {
-    "schedule", "minecart_coupling", "minecart_contraption", "cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots",
+    "schedule", "crafting_blueprint", "cardboard_sword", "bound_cardboard_block", "rose_quartz_block", "rose_quartz_tiles", "small_rose_quartz_tiles", "minecart_coupling", "minecart_contraption", "cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots",
     "andesite_alloy", "andesite_alloy_block", "andesite_casing", "iron_sheet", "golden_sheet",
     "copper_sheet", "wheat_flour", "dough", "propeller", "wrench", "goggles", "shaft",
     "cogwheel", "large_cogwheel", "andesite_encased_shaft", "gearbox", "vertical_gearbox",
@@ -37,7 +37,7 @@ SUPPORTED = {
     "copper_nugget", "experience_nugget", "experience_block", "brass_ingot", "brass_nugget", "brass_sheet",
     "brass_block", "cinder_flour", "powdered_obsidian", "asurine", "crimsite", "limestone", "ochrum",
     "scorchia", "scoria", "veridium", "mechanical_mixer", "basin", "blaze_burner", "empty_blaze_burner",
-    "blaze_cake_base", "blaze_cake", "whisk",
+    "blaze_cake_base", "blaze_cake", "creative_blaze_cake", "creative_crate", "creative_fluid_tank", "lectern_controller", "copper_valve_handle", *[f"{c}_valve_handle" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")], "lit_blaze_burner", "whisk",
     # The deployer and depot.
     "deployer", "depot", "brass_hand", "electron_tube", "rose_quartz", "polished_rose_quartz",
     "sand_paper", "red_sand_paper",
@@ -61,6 +61,7 @@ SUPPORTED = {
     *[f"{c}_toolbox" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")],
     "andesite_tunnel", "brass_tunnel",
     # Fluids.
+    "track", "incomplete_track", "metal_girder", "metal_girder_encased_shaft", "industrial_iron_block", "weathered_iron_block", "industrial_iron_window", "weathered_iron_window",
     "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",
     "fluid_valve", "smart_fluid_pipe", "hose_pulley", "steam_engine",
     "rotation_speed_controller", "sequenced_gearshift", "turntable",
@@ -164,7 +165,18 @@ COMMON = {
     "c:stripped_woods": "#flint:stripped_woods",
     # Create's own tag of what pulps (bamboo, sugar cane and saplings): saplings stand for it.
     "create:pulpifiable": "#minecraft:saplings",
+    # The slabs train track is laid on (`AllItemTags.SLEEPERS`).
+    "create:sleepers": "#flint:sleepers",
+    "create:valve_handles": "#flint:valve_handles",
+    "c:sands/red": "minecraft:red_sand",
+    # Create's stone types, each the stone itself (its palette cuts are not blocks here).
+    **{f"create:stone_types/{s}": f"create:{s}" for s in ("asurine", "crimsite", "ochrum", "veridium", "limestone", "scorchia", "scoria")},
+    "create:stone_types/diorite": "minecraft:diorite",
+    "create:stone_types/tuff": "minecraft:tuff",
 }
+
+
+DYES = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
 
 
 class Tags:
@@ -180,6 +192,12 @@ class Tags:
             out = [i for i in self.items("minecraft:logs") if "stripped" in i and not i.endswith(("_wood", "_hyphae"))]
             self.cache[tag] = out
             return out
+        if tag == "flint:valve_handles":
+            self.cache[tag] = ["create:copper_valve_handle"] + [f"create:{c}_valve_handle" for c in DYES]
+            return self.cache[tag]
+        if tag == "flint:sleepers":
+            self.cache[tag] = ["minecraft:stone_slab", "minecraft:smooth_stone_slab", "minecraft:andesite_slab"]
+            return self.cache[tag]
         if tag == "flint:stripped_woods":
             out = [i for i in self.items("minecraft:logs") if "stripped" in i and i.endswith(("_wood", "_hyphae"))]
             self.cache[tag] = out
@@ -766,6 +784,16 @@ def main():
             ks = ", ".join(f"({rust_str(k)}, {rust_str(v)})" for k, v in sorted(keys.items()))
             lines.append(f"    Craft::Shaped {{ name: {rust_str(name)}, pattern: &[{pat}], keys: &[{ks}], result: {rust_str(item)}, count: {count} }},")
         else:
+            # A crafting table takes only real tags: a tag of the port's own becomes one
+            # recipe for each item in it.
+            own = [i for i in a if i.startswith("#flint:")]
+            if own:
+                t = own[0]
+                for n, member in enumerate(m for m in tags.items(t[1:]) if m != item):
+                    alt = [member if i == t else i for i in a]
+                    ings = ", ".join(rust_str(i) for i in alt)
+                    lines.append(f"    Craft::Shapeless {{ name: {rust_str(f'{name}_{n}')}, ingredients: &[{ings}], result: {rust_str(item)}, count: {count} }},")
+                continue
             ings = ", ".join(rust_str(i) for i in a)
             lines.append(f"    Craft::Shapeless {{ name: {rust_str(name)}, ingredients: &[{ings}], result: {rust_str(item)}, count: {count} }},")
     lines.append("];")

@@ -76,6 +76,24 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::Saw => FacingTex { front: tex!("saw_front"), back: tex!("machine_back"), side: tex!("machine_side") },
         Kind::Fan => FacingTex { front: tex!("fan_front"), back: tex!("machine_back"), side: tex!("machine_side") },
         Kind::HandCrank => FacingTex { front: tex!("crank_front"), back: tex!("machine_back"), side: tex!("crank_side") },
+        Kind::ValveHandle(0) => FacingTex { front: tex!("valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(1) => FacingTex { front: tex!("white_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(2) => FacingTex { front: tex!("orange_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(3) => FacingTex { front: tex!("magenta_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(4) => FacingTex { front: tex!("light_blue_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(5) => FacingTex { front: tex!("yellow_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(6) => FacingTex { front: tex!("lime_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(7) => FacingTex { front: tex!("pink_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(8) => FacingTex { front: tex!("gray_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(9) => FacingTex { front: tex!("light_gray_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(10) => FacingTex { front: tex!("cyan_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(11) => FacingTex { front: tex!("purple_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(12) => FacingTex { front: tex!("blue_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(13) => FacingTex { front: tex!("brown_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(14) => FacingTex { front: tex!("green_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(15) => FacingTex { front: tex!("red_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(16) => FacingTex { front: tex!("black_valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
+        Kind::ValveHandle(_) => FacingTex { front: tex!("valve_handle_front"), back: tex!("machine_back"), side: tex!("valve_handle_side") },
         Kind::CreativeMotor => FacingTex { front: tex!("motor_front"), back: tex!("motor_side"), side: tex!("motor_side") },
         Kind::Deployer => FacingTex { front: tex!("deployer_front"), back: tex!("deployer_back"), side: tex!("deployer_side") },
         Kind::Ejector => FacingTex { front: tex!("ejector_front"), back: tex!("andesite_casing"), side: tex!("deployer_side") },
@@ -115,6 +133,7 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::Backtank, _) => Faces { side: tex!("backtank_side"), top: tex!("backtank_top"), bottom: tex!("andesite_casing"), front: None },
         (Kind::NetheriteBacktank, _) => Faces { side: tex!("netherite_backtank_side"), top: tex!("netherite_backtank_top"), bottom: tex!("andesite_casing"), front: None },
         (Kind::ElevatorPulley, _) => Faces { side: tex!("elevator_pulley_side"), top: tex!("brass_casing"), bottom: tex!("elevator_belt"), front: Some(tex!("elevator_pulley_end")) },
+        (Kind::GirderShaft, _) => Faces { side: tex!("girder_side"), top: tex!("girder_side"), bottom: tex!("girder_shaft_end"), front: Some(tex!("girder_shaft_end")) },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
             Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
@@ -145,10 +164,10 @@ fn material(kind: Kind) -> BlockMaterial {
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
         Kind::Clockwork | Kind::ElevatorPulley | Kind::Backtank | Kind::NetheriteBacktank => BlockMaterial::Metal,
-        Kind::GantryShaft | Kind::Flywheel | Kind::ChainConveyor => BlockMaterial::Metal,
+        Kind::GantryShaft | Kind::Flywheel | Kind::ChainConveyor | Kind::ValveHandle(_) => BlockMaterial::Metal,
         Kind::CuckooClock | Kind::MysteriousCuckooClock => WOODEN,
         Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
-        Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
+        Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm | Kind::GirderShaft => BlockMaterial::Metal,
         Kind::BrassEncasedShaft
         | Kind::AndesiteEncasedCogwheel
         | Kind::BrassEncasedCogwheel
@@ -188,6 +207,7 @@ pub const MATERIALS: &[(&str, &str)] = &[
     ("electron_tube", "Electron Tube"),
     ("precision_mechanism", "Precision Mechanism"),
     ("incomplete_precision_mechanism", "Incomplete Precision Mechanism"),
+    ("incomplete_track", "Incomplete Track"),
     ("unprocessed_obsidian_sheet", "Unprocessed Obsidian Sheet"),
     ("sturdy_sheet", "Sturdy Sheet"),
     ("crafter_slot_cover", "Crafter Slot Cover"),
@@ -199,6 +219,10 @@ pub const MATERIALS: &[(&str, &str)] = &[
 pub const PLAIN_BLOCKS: &[(&str, &str, BlockMaterial, Option<ToolLevel>, f32)] = &[
     ("zinc_ore", "Zinc Ore", BlockMaterial::Stone, Some(ToolLevel::Stone), 3.0),
     ("cardboard_block", "Cardboard Block", BlockMaterial::Wool, None, 0.5),
+    ("bound_cardboard_block", "Bound Block of Cardboard", BlockMaterial::Wool, None, 0.5),
+    ("rose_quartz_block", "Block of Rose Quartz", BlockMaterial::Stone, Some(ToolLevel::Wood), 0.8),
+    ("rose_quartz_tiles", "Rose Quartz Tiles", BlockMaterial::Stone, Some(ToolLevel::Wood), 0.8),
+    ("small_rose_quartz_tiles", "Small Rose Quartz Tiles", BlockMaterial::Stone, Some(ToolLevel::Wood), 0.8),
     ("deepslate_zinc_ore", "Deepslate Zinc Ore", BlockMaterial::Stone, Some(ToolLevel::Stone), 4.5),
     ("raw_zinc_block", "Block of Raw Zinc", BlockMaterial::Stone, Some(ToolLevel::Stone), 5.0),
     ("zinc_block", "Block of Zinc", BlockMaterial::Metal, Some(ToolLevel::Stone), 5.0),
@@ -276,6 +300,7 @@ fn texture(name: &str) -> &'static [u8] {
         "electron_tube" => tex!("electron_tube"),
         "precision_mechanism" => tex!("precision_mechanism"),
         "incomplete_precision_mechanism" => tex!("incomplete_precision_mechanism"),
+        "incomplete_track" => tex!("incomplete_track"),
         "unprocessed_obsidian_sheet" => tex!("unprocessed_obsidian_sheet"),
         "sturdy_sheet" => tex!("sturdy_sheet"),
         "crafter_slot_cover" => tex!("crafter_slot_cover"),
@@ -298,6 +323,10 @@ fn texture(name: &str) -> &'static [u8] {
         "transmitter" => tex!("transmitter"),
         "cardboard" => tex!("cardboard"),
         "cardboard_block" => tex!("cardboard_block"),
+        "bound_cardboard_block" => tex!("bound_cardboard_block"),
+        "rose_quartz_block" => tex!("rose_quartz_block"),
+        "rose_quartz_tiles" => tex!("rose_quartz_tiles"),
+        "small_rose_quartz_tiles" => tex!("small_rose_quartz_tiles"),
         _ => unreachable!("no texture for {name}"),
     }
 }
@@ -320,6 +349,8 @@ pub fn content() -> Content {
         .item(CustomItem::new("shopping_list", "Shopping List", tex!("clipboard")).max_stack(1))
         .item(CustomItem::new("schedule", "Train Schedule", tex!("schedule")))
         .item(CustomItem::new("minecart_coupling", "Minecart Coupling", tex!("minecart_coupling")))
+        .item(CustomItem::new("crafting_blueprint", "Crafting Blueprint", tex!("crafting_blueprint")))
+        .item(CustomItem::new("cardboard_sword", "Cardboard Sword", tex!("cardboard_sword")).max_stack(1).handheld().tool(ToolSpec::new(ToolKind::Sword, ToolTier::Wood).durability(59).attack_damage(1.0).attack_speed(1.6)))
         .item(CustomItem::new("minecart_contraption", "Minecart Contraption", tex!("minecart_contraption")).max_stack(1))
         // Cardboard armour (`CardboardArmorItem`, `AllArmorMaterials.CARDBOARD`): one point each.
         .item(CustomItem::new("cardboard_helmet", "Cardboard Helmet", tex!("cardboard_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(1)))
@@ -360,6 +391,32 @@ pub fn content() -> Content {
     c = c.item(CustomItem::new("experience_nugget", "Nugget of Experience", tex!("experience_nugget")));
     // The blaze cake is a burner's fuel (it superheats).
     c = c.item(CustomItem::new("blaze_cake", "Blaze Cake", tex!("blaze_cake")));
+    // The metal girder (`GirderBlock`): an iron beam lying along the way it was placed,
+    // open between its flanges.
+    c = c.block(
+        CustomBlock::new("metal_girder", "Metal Girder", tex!("girder_side"))
+            .top(tex!("girder_end"))
+            .bottom(tex!("girder_end"))
+            .material(BlockMaterial::Metal)
+            .hardness(2.0)
+            .see_through()
+            .turns(BlockTurn::Axis),
+    );
+    // A linked controller set down on a lectern (`LecternControllerBlock`).
+    c = c.block(
+        CustomBlock::new("lectern_controller", "Lectern Controller", tex!("lectern_controller_side"))
+            .top(tex!("lectern_controller_top"))
+            .bottom(tex!("lectern_controller_bottom"))
+            .material(WOODEN)
+            .hardness(2.5)
+            .turns(BlockTurn::Horizontal)
+            .drops("minecraft:lectern", 1, 1),
+    );
+    c = c.item(CustomItem::new("creative_blaze_cake", "Creative Blaze Cake", tex!("creative_blaze_cake")));
+    // The creative crate and fluid tank: endless supplies for testing builds.
+    c = c
+        .block(CustomBlock::new("creative_crate", "Creative Crate", tex!("creative_crate_side")).top(tex!("creative_crate_top")).bottom(tex!("creative_crate_top")).material(BlockMaterial::Metal).hardness(-1.0))
+        .block(CustomBlock::new("creative_fluid_tank", "Creative Fluid Tank", tex!("creative_fluid_tank_side")).top(tex!("creative_fluid_tank_top")).bottom(tex!("creative_fluid_tank_top")).material(BlockMaterial::Metal).hardness(-1.0));
     // Sand paper polishes (8 uses, `SandPaperItem`).
     c = c
         .item(CustomItem::new("sand_paper", "Sand Paper", tex!("sand_paper")).max_stack(1))
@@ -450,6 +507,12 @@ pub fn content() -> Content {
             b = b.drops("create:blaze_burner", 1, 1);
         }
         c = c.block(b);
+    }
+
+    // A blaze burner lit with flint and steel, no blaze in it (`LitBlazeBurnerBlock`), with
+    // a regular or soul flame.
+    for (id, name, tex, light) in [("lit_blaze_burner", "Lit Blaze Burner", tex!("blaze_burner_lit"), 13), ("lit_blaze_burner_soul", "Lit Blaze Burner (Soul)", tex!("blaze_burner_lit_soul"), 10)] {
+        c = c.block(CustomBlock::new(id, name, tex).material(BlockMaterial::Metal).hardness(1.5).light(light).drops("create:empty_blaze_burner", 1, 1));
     }
 
     // Kinetic blocks: one per part, turning the way Create's does.

@@ -2777,6 +2777,7 @@ def main():
 
     # 113. A display link on a station writes its timetable on a display board: a train
     # due there, then the train standing there.
+    import re
     zt = 1290
     near(230, fy, zt - 4)
     op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 3} air")
@@ -2809,9 +2810,9 @@ def main():
     for _ in range(20):
         op.pump(1.0)
         t = info(op, 236, fy + 1, zt + 3)
-        if "Train 1 in" in t:
+        if re.search(r"Train \d+ in", t):
             due = t
-        if "Train 1 Now" in t:
+        if re.search(r"Train \d+ Now", t):
             now = t
             break
     expect(bool(due) and bool(now), f"a station's timetable on a display board shows the train due, then there ({due} / {now} / {info(op, 238, fy + 1, zt + 1)})")
@@ -2906,6 +2907,317 @@ def main():
     trailed = not passed(op, f"if entity @e[type=minecart,x=193.5,y={fy},z={zr}.5,distance=..1]")
     xs = "".join(op.run(f"execute as @e[type=minecart,distance=..60] run data get entity @s Pos[0]", 0.4))
     expect(lifted and down and trailed, f"two coupled carts carry one load to the next assembler ({lifted}, {down}, {trailed}, {xs})")
+    op.run("kill @e[type=minecart]", 0.3)
+
+    # 117. A deployer holding rails, facing down at the front of a minecart's load, lays
+    # rail ahead of the cart as it goes (self_deploying).
+    zr = 1330
+    near(198, fy, zr - 3)
+    op.run(f"fill 186 {fy - 1} {zr - 1} 215 {fy + 3} {zr + 1} air")
+    op.run(f"fill 186 {fy - 1} {zr} 215 {fy - 1} {zr} stone")
+    op.run(f"setblock 196 {fy - 1} {zr} create:cart_assembler")
+    op.run(f"fill 190 {fy} {zr} 197 {fy} {zr} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 196 {fy + 1} {zr} minecraft:oak_planks")
+    op.run(f"setblock 197 {fy + 1} {zr} create:deployer[facing=down]", 0.5)
+    give_held("minecraft:rail", 16)
+    op.use_on(197, fy + 1, zr, 2)
+    op.pump(0.5)
+    give_held("create:super_glue")
+    op.use_on(196, fy + 1, zr, 2)
+    op.pump(0.5)
+    op.use_on(197, fy + 1, zr, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 196 {fy - 1} {zr + 1} minecraft:redstone_block")
+    op.run(f"summon minecart 196.5 {fy} {zr}.5", 1.2)
+    lifted = passed(op, f"if block 197 {fy + 1} {zr} minecraft:air")
+    op.run(f"execute as @e[type=minecart,x=196.5,y={fy},z={zr}.5,distance=..1] run data merge entity @s {{Motion:[0.3d,0d,0d]}}", 0.2)
+    for _ in range(6):
+        op.pump(1.0)
+    laid = [x for x in range(198, 212) if passed(op, f"if block {x} {fy} {zr} minecraft:rail", 0.3)]
+    adv = passed(op, "if entity @a[name=CreateOp,advancements={create:self_deploying=true}]")
+    expect(lifted and len(laid) >= 3 and adv, f"a cart's deployer lays rail ahead of it ({lifted}, {laid}, {adv})")
+    op.run("kill @e[type=minecart]", 0.3)
+
+    # 118. String used on a cardboard block binds it; rose quartz tiles are a block; the
+    # cardboard sword hurts nothing but knocks a pig back.
+    import re
+    zq2 = 1340
+    near(203, fy, zq2 - 3)
+    op.run(f"fill 196 {fy} {zq2 - 2} 212 {fy + 3} {zq2 + 4} air")
+    op.run(f"fill 196 {fy - 1} {zq2 - 2} 212 {fy - 1} {zq2 + 4} stone")
+    op.run(f"setblock 200 {fy} {zq2} create:cardboard_block")
+    op.run(f"setblock 201 {fy} {zq2} create:small_rose_quartz_tiles", 0.4)
+    give_held("minecraft:string")
+    op.use_on(200, fy, zq2, 1)
+    op.pump(0.6)
+    bound = passed(op, f"if block 200 {fy} {zq2} create:bound_cardboard_block")
+    tiles = passed(op, f"if block 201 {fy} {zq2} create:small_rose_quartz_tiles")
+    before = len(op.events)
+    op.run(f"summon pig 204.5 {fy} {zq2}.5 {{Tags:[\"swordpig\"]}}", 0.6)
+    pigs = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    give_held("create:cardboard_sword")
+    op.run(f"tp CreateOp 202.5 {fy} {zq2}.5 -90 0", 0.5)
+    for eid in pigs[:1]:
+        op.send(1, javabot.vi(eid))  # attack (26.4)
+        op.send(46)  # and the arm swing
+        op.pump(1.0)
+    hp = "".join(op.run("data get entity @e[tag=swordpig,limit=1] Health", 0.4))
+    m = re.search(r"([\d.]+)f", hp)
+    unhurt = m is not None and float(m.group(1)) >= 10.0
+    flung = not passed(op, f"if entity @e[tag=swordpig,x=204.5,y={fy},z={zq2}.5,distance=..0.6]")
+    expect(bound and tiles and unhurt and flung, f"string binds cardboard; the cardboard sword knocks back without hurting ({bound}, {tiles}, {hp}, {flung}, {pigs})")
+    op.run("kill @e[tag=swordpig]", 0.3)
+
+    # 119. A crafting blueprint hung on a wall, written with the stick recipe, crafts sticks
+    # from the player's planks when used.
+    zbp = 1350
+    near(203, fy, zbp - 3)
+    op.run(f"fill 198 {fy} {zbp - 3} 208 {fy + 3} {zbp + 1} air")
+    op.run(f"fill 198 {fy} {zbp} 208 {fy + 2} {zbp} stone", 0.4)
+    give_held("create:crafting_blueprint")
+    op.use_on(203, fy + 1, zbp, 2)
+    op.pump(0.8)
+    r = " ".join(op.run("create blueprint -,oak_planks,-,-,oak_planks,-,-,-,-", 0.6))
+    before = len(op.events)
+    frames = []
+    out = "".join(op.run(f"data get entity @e[type=item_frame,limit=1,sort=nearest] UUID", 0.4))
+    op.run("clear CreateOp", 0.3)
+    op.run("give CreateOp oak_planks 2", 0.4)
+    # The frame's entity id, from when it was added.
+    ids = [e[1] for e in op.events if e[0] == "add_entity"]
+    for eid in ids[-6:]:
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
+        op.pump(0.3)
+    inv = "".join(op.run("data get entity CreateOp Inventory", 0.6))
+    expect("Blueprint makes 4 minecraft:stick" in r and "minecraft:stick" in inv and "oak_planks" not in inv, f"a crafting blueprint crafts sticks from planks ({r}, {inv[:200]})")
+    op.run("kill @e[type=item_frame]", 0.3)
+
+    # 120. Creative pieces: a creative crate set to cobblestone feeds an extracting funnel
+    # without running out; a creative tank set to lava keeps a pump filling a tank; a
+    # creative blaze cake steps a burner through its heats and keeps it there.
+    zc = 1360
+    near(203, fy, zc - 3)
+    op.run(f"fill 198 {fy} {zc - 3} 210 {fy + 3} {zc + 8} air")
+    op.run(f"setblock 203 {fy} {zc} create:creative_crate")
+    op.run(f"setblock 202 {fy} {zc} create:andesite_funnel[facing=west]", 0.5)
+    give_held("minecraft:cobblestone")
+    use_until(203, fy, zc, 1, "minecraft:cobblestone")
+    give_held("create:wrench")
+    op.use_on(202, fy, zc, 1)
+    op.pump(0.6)
+    got = 0
+    for _ in range(6):
+        op.pump(1.0)
+        got = passed(op, f"if entity @e[type=item,x=199,y={fy - 1},z={zc - 2},dx=4,dy=3,dz=4,nbt={{Item:{{id:\"minecraft:cobblestone\"}}}}]")
+        if got:
+            break
+    expect(got and "minecraft:cobblestone" in info(op, 203, fy, zc), f"a creative crate hands cobblestone to a funnel ({info(op, 203, fy, zc)} / {info(op, 202, fy, zc)})")
+    op.run("kill @e[type=item]", 0.3)
+    import re
+    zt = zc + 3
+    op.run(f"setblock 203 {fy} {zt} create:creative_fluid_tank")
+    op.run(f"setblock 204 {fy} {zt} create:fluid_pipe")
+    op.run(f"setblock 205 {fy} {zt} create:mechanical_pump[facing=east]")
+    op.run(f"setblock 206 {fy} {zt} create:fluid_pipe")
+    op.run(f"setblock 207 {fy} {zt} create:fluid_tank", 0.5)
+    near(203, fy, zt - 2)
+    give_held("minecraft:lava_bucket")
+    use_until(203, fy, zt, 1, "minecraft:lava")
+    op.run(f"setblock 205 {fy + 1} {zt} create:cogwheel[axis=x]")
+    op.run(f"setblock 204 {fy + 1} {zt} create:creative_motor[facing=east]", 0.5)
+    t = ""
+    for _ in range(12):
+        op.pump(1.5)
+        t = info(op, 207, fy, zt)
+        m = re.search(r"minecraft:lava (\d+)", t)
+        if m and int(m.group(1)) >= 3000:
+            break
+    m = re.search(r"minecraft:lava (\d+)", t)
+    expect(m and int(m.group(1)) >= 3000 and "minecraft:lava" in info(op, 203, fy, zt), f"a creative tank keeps a pump filling a tank with lava ({t})")
+    zb = zc + 6
+    op.run(f"setblock 203 {fy} {zb} create:blaze_burner", 0.4)
+    near(203, fy, zb - 2)
+    seen = []
+    for _ in range(3):
+        give_held("create:creative_blaze_cake")
+        op.use_on(203, fy, zb, 1)
+        op.pump(0.8)
+        seen.append(next((b for b in ("blaze_burner_seething", "blaze_burner_kindled") if passed(op, f"if block 203 {fy} {zb} create:{b}")), "blaze_burner"))
+    expect(seen == ["blaze_burner_kindled", "blaze_burner_seething", "blaze_burner"], f"a creative blaze cake steps the burner through its heats ({seen})")
+
+    # 121. A linked controller set down on a lectern: a player using the lectern works its
+    # buttons from there (forward lights the lamp on the bound link), and sneak-using it
+    # takes the controller back.
+    zl = 1380
+    near(203, fy, zl - 3)
+    op.run(f"fill 198 {fy} {zl - 3} 208 {fy + 2} {zl + 2} air")
+    op.run(f"setblock 206 {fy} {zl} create:redstone_link[facing=north]")
+    op.run(f"setblock 207 {fy} {zl} minecraft:redstone_lamp", 0.3)
+    give_held("minecraft:diamond")
+    op.use_on(206, fy, zl, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.sneak(True)
+    op.use_on(206, fy, zl, 2)
+    op.pump(0.5)
+    op.sneak(False)
+    op.pump(0.3)
+    give_held("create:linked_controller")
+    op.run(f"create controller bind 0 206 {fy} {zl}", 0.5)
+    op.run(f"setblock 203 {fy} {zl} minecraft:lectern[facing=south]", 0.4)
+    op.use_on(203, fy, zl, 1)
+    op.pump(0.6)
+    placed = passed(op, f"if block 203 {fy} {zl} create:lectern_controller")
+    op.run("clear CreateOp", 0.3)
+    op.use_on(203, fy, zl, 1)
+    op.pump(0.6)
+    op.send(43, bytes([0x01]))
+    op.pump(1.0)
+    lit = passed(op, f"if block 207 {fy} {zl} minecraft:redstone_lamp[lit=true]")
+    op.send(43, bytes([0]))
+    op.pump(1.0)
+    off = passed(op, f"if block 207 {fy} {zl} minecraft:redstone_lamp[lit=false]")
+    op.sneak(True)
+    op.use_on(203, fy, zl, 1)
+    op.pump(0.6)
+    op.sneak(False)
+    back = passed(op, f"if block 203 {fy} {zl} minecraft:lectern") and "linked_controller" in "".join(op.run("data get entity CreateOp Inventory", 0.5))
+    expect(placed and lit and off and back, f"a lectern controller works the link and gives the controller back (placed {placed}, lit {lit}, off {off}, back {back})")
+
+    # 122. A copper valve handle on a shaft, set to 180 degrees with /create valve, turns it
+    # at 32 RPM for a moment per use, then stops.
+    zv = 1395
+    near(203, fy, zv - 3)
+    op.run(f"fill 200 {fy} {zv - 1} 206 {fy + 2} {zv + 1} air")
+    op.run(f"setblock 203 {fy} {zv} create:shaft[axis=y]")
+    op.run(f"setblock 203 {fy + 1} {zv} create:copper_valve_handle[facing=up]", 0.5)
+    op.run("clear CreateOp", 0.3)
+    r = " ".join(op.run(f"tp CreateOp 203.5 {fy + 3} {zv}.5 0 90", 0.4) + op.run("create valve 180", 0.5))
+    shown = info(op, 203, fy + 1, zv)
+    near(203, fy, zv - 3)
+    op.use_on(203, fy + 1, zv, 1)
+    op.pump(0.05)
+    turning = info(op, 203, fy, zv)
+    op.pump(2.0)
+    still = info(op, 203, fy, zv)
+    expect("32 RPM" in turning and "32 RPM" not in still and "turns §f180" in shown, f"a valve handle turns its shaft briefly and takes an angle ({turning} / {still} / {r} / {shown})")
+    # A dye recolours the handle and keeps its angle.
+    give_held("minecraft:red_dye")
+    op.use_on(203, fy + 1, zv, 1)
+    op.pump(0.6)
+    red = passed(op, f"if block 203 {fy + 1} {zv} create:red_valve_handle[facing=up]")
+    shown = info(op, 203, fy + 1, zv)
+    expect(red and "Red Valve Handle" in shown and "turns §f180" in shown, f"red dye turns the valve handle red ({red}, {shown})")
+
+    # 123. Flint and steel lights an empty blaze burner; a fan blowing through the lit burner
+    # smokes beef. Soul sand turns its flame blue, and a shovel puts it out.
+    zl = 1410
+    near(203, fy, zl - 3)
+    op.run(f"fill 199 {fy} {zl - 2} 208 {fy + 2} {zl + 2} air")
+    op.run(f"setblock 202 {fy} {zl} create:empty_blaze_burner", 0.4)
+    give_held("minecraft:flint_and_steel")
+    lit = False
+    for _ in range(3):
+        op.use_on(202, fy, zl, 1)
+        op.pump(0.8)
+        lit = passed(op, f"if block 202 {fy} {zl} create:lit_blaze_burner")
+        if lit:
+            break
+    op.run(f"setblock 200 {fy} {zl} create:creative_motor[facing=east]")
+    op.run(f"setblock 201 {fy} {zl} create:encased_fan[facing=east]")
+    op.run(f"fill 206 {fy} {zl - 1} 206 {fy + 2} {zl + 1} stone")
+    op.run(f"fill 203 {fy} {zl - 1} 205 {fy} {zl - 1} stone")
+    op.run(f"fill 203 {fy} {zl + 1} 205 {fy} {zl + 1} stone", 0.6)
+    op.run(f"summon item 204.5 {fy + 0.2} {zl}.5 {{Item:{{id:\"minecraft:beef\",count:1}}}}", 0.3)
+    op.pump(8.0)
+    smoked = False
+    for _ in range(8):
+        smoked = passed(op, f"if entity @e[type=item,x=202,y={fy - 1},z={zl - 2},dx=5,dy=3,dz=4,nbt={{Item:{{id:\"minecraft:cooked_beef\"}}}}]")
+        if smoked:
+            break
+        op.pump(2.0)
+    op.run(f"setblock 200 {fy} {zl} air", 0.3)
+    give_held("minecraft:soul_sand")
+    op.use_on(202, fy, zl, 1)
+    op.pump(0.6)
+    soul = passed(op, f"if block 202 {fy} {zl} create:lit_blaze_burner_soul")
+    give_held("minecraft:iron_shovel")
+    op.use_on(202, fy, zl, 1)
+    op.pump(0.6)
+    out = passed(op, f"if block 202 {fy} {zl} create:empty_blaze_burner")
+    expect(lit and smoked and soul and out, f"a lit blaze burner smokes beef, takes a soul flame and goes out (lit {lit}, smoked {smoked}, soul {soul}, out {out})")
+    op.run("kill @e[type=item]", 0.3)
+
+    # 124. A fan blowing through water weathers an industrial iron block.
+    zw = 1420
+    near(203, fy, zw - 3)
+    op.run(f"fill 199 {fy - 1} {zw - 2} 208 {fy - 1} {zw + 2} stone")
+    op.run(f"fill 199 {fy} {zw - 2} 208 {fy + 2} {zw + 2} air")
+    op.run(f"setblock 200 {fy} {zw} create:creative_motor[facing=east]")
+    op.run(f"setblock 201 {fy} {zw} create:encased_fan[facing=east]")
+    op.run(f"setblock 202 {fy - 1} {zw} stone")
+    op.run(f"setblock 202 {fy} {zw} water")
+    op.run(f"fill 206 {fy} {zw - 1} 206 {fy + 2} {zw + 1} stone")
+    op.run(f"fill 203 {fy} {zw - 1} 205 {fy} {zw - 1} stone")
+    op.run(f"fill 203 {fy} {zw + 1} 205 {fy} {zw + 1} stone", 0.6)
+    op.run(f"summon item 204.5 {fy + 0.2} {zw}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:industrial_iron_block\"}}}}}}}}", 0.3)
+    op.pump(8.0)
+    washed = False
+    for _ in range(8):
+        washed = passed(op, 'if entity @e[type=item,nbt={Item:{components:{"minecraft:custom_data":{"flint:item":"create:weathered_iron_block"}}}}]')
+        if washed:
+            break
+        op.pump(2.0)
+    expect(washed, "a fan through water weathers an industrial iron block")
+    op.run(f"setblock 200 {fy} {zw} air")
+    op.run("kill @e[type=item]", 0.3)
+
+    # 125. A metal girder used on a lying shaft encases it; the shaft still carries the turn.
+    zg = 1430
+    near(203, fy, zg - 3)
+    op.run(f"fill 199 {fy} {zg - 1} 208 {fy + 2} {zg + 1} air")
+    op.run(f"setblock 201 {fy} {zg} create:creative_motor[facing=east]")
+    op.run(f"setblock 202 {fy} {zg} create:shaft[axis=x]")
+    op.run(f"setblock 203 {fy} {zg} create:shaft[axis=x]", 0.5)
+    give_held("create:metal_girder")
+    op.use_on(202, fy, zg, 2)
+    op.pump(0.8)
+    encased = passed(op, f"if block 202 {fy} {zg} create:metal_girder_encased_shaft")
+    t = info(op, 203, fy, zg)
+    op.run(f"setblock 201 {fy} {zg} air")
+    expect(encased and "16 RPM" in t, f"a girder encases a shaft that still turns ({encased}, {t})")
+
+    # 126. A deployer holding bone meal, facing sideways on a minecart's load, grows the
+    # wheat beside the track as the cart passes (moving deployers use items as standing
+    # ones do).
+    zm = 1440
+    near(198, fy, zm - 3)
+    op.run(f"fill 186 {fy - 1} {zm - 1} 215 {fy + 3} {zm + 2} air")
+    op.run(f"fill 186 {fy} {zm + 1} 215 {fy} {zm + 1} stone")
+    op.run(f"fill 186 {fy - 1} {zm} 215 {fy - 1} {zm} stone")
+    op.run(f"fill 186 {fy + 1} {zm + 1} 215 {fy + 1} {zm + 1} farmland")
+    op.run(f"fill 198 {fy + 2} {zm + 1} 212 {fy + 2} {zm + 1} wheat[age=0]")
+    op.run(f"setblock 196 {fy - 1} {zm} create:cart_assembler")
+    op.run(f"fill 190 {fy} {zm} 214 {fy} {zm} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 196 {fy + 1} {zm} minecraft:oak_planks")
+    op.run(f"setblock 196 {fy + 2} {zm} create:deployer[facing=south]", 0.5)
+    give_held("minecraft:bone_meal", 32)
+    op.use_on(196, fy + 2, zm, 2)
+    op.pump(0.5)
+    give_held("create:super_glue")
+    op.use_on(196, fy + 1, zm, 2)
+    op.pump(0.5)
+    op.use_on(196, fy + 2, zm, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"setblock 196 {fy - 1} {zm + 1} minecraft:redstone_block")
+    op.run(f"summon minecart 196.5 {fy} {zm}.5", 1.2)
+    op.run(f"execute as @e[type=minecart,x=196.5,y={fy},z={zm}.5,distance=..1] run data merge entity @s {{Motion:[0.3d,0d,0d]}}", 0.2)
+    for _ in range(6):
+        op.pump(1.0)
+    grown = [x for x in range(198, 213) if not passed(op, f"if block {x} {fy + 2} {zm + 1} minecraft:wheat[age=0]", 0.3)]
+    expect(len(grown) >= 3, f"a moving deployer bone-meals the wheat it passes ({grown})")
     op.run("kill @e[type=minecart]", 0.3)
 
     ok = sum(RESULTS)

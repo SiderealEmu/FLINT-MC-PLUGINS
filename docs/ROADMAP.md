@@ -132,12 +132,12 @@ a vanilla rail, since Flint has no plugin rails; sneaking with a wrench picks a 
 up as a Minecart Contraption item, containers and all, and the item used on a rail puts it
 back; minecart couplings tie two carts so each pulls the other along, and a wrench takes
 them off; a coupled pair picked up by an assembler carries one load between them, turned
-the way they line up) are done too. So are the mechanical roller
+the way they line up). Moving deployers take what they hold along and place it where they
+come to (rails take the shape of the rail behind, so a cart can lay its own way) are done too. So are the mechanical roller
 (tunnel mode: it crushes what stands in the two blocks over the ground ahead and hurts what
 is there) and portable storage and fluid interfaces (two facing each other trade with the
 containers or tanks joined to the far one; a redstone signal keeps them apart). Still to do:
-gantry carriages driving powered shafts, deployers and other actors working
-while they move, the roller's paving modes and the interfaces stopping a structure that is
+gantry carriages driving powered shafts, the roller's paving modes and the interfaces stopping a structure that is
 still moving (both need Flint to let a plugin reach the contents of a moving structure),
 switching contraption controls while moving (Flint structures take no clicks). An actor's item
 used on contraption controls sets which actors they stop (sneaking with an empty hand
@@ -309,9 +309,48 @@ belt funnels reaching for each other, giving a train a schedule and driving it p
 signal. A machine gives it to the players within 16 blocks (Create gives it to whoever
 placed it). Picked-up carts, long trains, train crashes (also backing into one), road kill, a
 field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
-small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals,
-self-laying carts) and a few others
+small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals) and a few others
 (colliding potato cannon shots, cardboard trims).
+
+The cardboard sword hurts nothing but sends what it hits flying back; string used on a
+cardboard block binds it. Rose quartz blocks and big and small rose quartz tiles are there.
+The crafting blueprint hangs on a wall like an item frame: sneak-using it writes its recipe
+(a 3x3 grid), using it crafts the recipe from the player's inventory, and a sneaking wrench
+takes it down.
+
+The creative crate hands out endless stacks of the item used on it and swallows whatever
+goes in; the creative fluid tank pours out endless amounts of the fluid a bucket set it to
+and takes in any fluid without filling. The creative blaze cake lights a blaze burner for
+good, each further cake stepping it from kindled to seething to smouldering and round again.
+
+A linked controller used on a lectern sets down there as a lectern controller. Using it puts
+the player at its buttons: their movement keys press the buttons from the lectern, and they
+stay put while they do (Flint has no input lock, so they are held in place). Using it again,
+walking off or the lectern going stops it; sneak-using it takes the controller back.
+
+The copper valve handle turns its shaft by a set angle per use (45° to start; `/create valve
+<degrees>` sets -180 to 180, the value box), backwards when sneaking. Without sequence
+contexts the angle is turned by time at 32 RPM rather than stopped exactly. A dye recolours a
+handle (the sixteen dyed handles, crafted from any handle and a dye too).
+
+Flint and steel lights an empty blaze burner without a blaze (the lit blaze burner): it heats
+boilers and basins passively, soul sand or soil gives it a soul flame, and a shovel puts it
+out (Flint has no call to wear the tool down). Fans now count blaze burners as catalysts: a
+lit or smouldering burner smokes, a soul-flamed one haunts, a kindled or seething one blasts.
+
+Train track is made as Create makes it: a stone, smooth stone or andesite slab gets two iron or
+zinc nuggets from deployers and a press (sequenced assembly, through incomplete track). Red
+sand paper is crafted from paper and red sand, Create's stones crush back into zinc, copper,
+iron or gold bits, and washing weathers industrial iron blocks and windows.
+
+Metal girders lie along the way they are placed; one used on a lying shaft encases it (the
+girder-encased shaft), and a sneaking wrench takes it out again. Girders do not join up into
+beams or reach out onto a shaft from the side, and brackets are not there (Flint draws no
+second model over a part).
+
+Deployers on a moving structure do what a standing deployer does at each new place they
+reach: set blocks down, use tools, bone meal, buckets and shears, hit what stands there, and
+in punch mode break the block ahead outright.
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they

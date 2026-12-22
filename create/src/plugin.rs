@@ -69,6 +69,7 @@ pub struct Create {
     pub ticker_amounts: HashMap<u32, u32>,
     pub toolbox_menus: HashMap<u32, Key>,
     pub clipboard_forms: HashMap<u32, ()>,
+    pub blueprint_forms: HashMap<u32, i32>,
     pub reach: HashMap<i32, u8>,
     pub filter_menus: HashMap<u32, (i32, u8)>,
     pub attr_menus: HashMap<u32, crate::attrfilter::Screen>,
@@ -190,7 +191,7 @@ impl Create {
     pub fn generated(e: &Entry) -> f32 {
         match (e.part.kind, e.part.orient) {
             // `HandCrankBlockEntity.getGeneratedSpeed`: 32 RPM while in use.
-            (Kind::HandCrank, Orient::Facing(f)) if e.st.in_use > 0 => {
+            (Kind::HandCrank | Kind::ValveHandle(_), Orient::Facing(f)) if e.st.in_use > 0 => {
                 convert_to_direction(if e.st.backwards { -32.0 } else { 32.0 }, f)
             }
             (Kind::CreativeMotor, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
@@ -423,6 +424,8 @@ impl Create {
         crate::seat::block_changed(self, pos, old, new);
         crate::toolbox::block_changed(self, pos, old, new);
         crate::gadgets::block_changed(self, pos, old, new);
+        crate::creative::block_changed(pos, old, new);
+        crate::controller::block_changed(self, pos, old, new);
         crate::packages::block_changed(self, pos, old, new);
         crate::wheels::block_changed(self, pos, old, new);
         crate::logistics::block_changed(self, pos, old, new);
@@ -454,7 +457,7 @@ impl Create {
         for k in &keys {
             let e = self.parts.get_mut(k).unwrap();
             match e.part.kind {
-                Kind::HandCrank if e.st.in_use > 0 => {
+                Kind::HandCrank | Kind::ValveHandle(_) if e.st.in_use > 0 => {
                     e.st.in_use -= 1;
                     if e.st.in_use == 0 {
                         self.dirty.insert(*k);
@@ -504,6 +507,7 @@ impl Create {
         crate::cannon::tick(self);
         crate::diving::tick(self);
         crate::controller::tick(self);
+        crate::contraption::run_moving_uses(self);
         crate::extendo::tick(self);
         crate::schematic::tick(self);
         crate::piston::tick(self);
@@ -539,6 +543,9 @@ impl Create {
 
     /// What goggles show on a basin or blaze burner (`BasinBlockEntity.addToGoggleTooltip`).
     fn describe_other(&self, k: &Key) -> String {
+        if let Some(s) = crate::creative::describe(k) {
+            return s;
+        }
         if let Some(b) = self.basins.get(k) {
             let mut parts: Vec<String> = Vec::new();
             for s in b.inputs.iter().chain(b.outputs.iter()) {
@@ -685,6 +692,9 @@ impl Create {
                 }
                 if e.part.kind == Kind::SpeedController {
                     s += &format!(" §7| set to §f{} RPM", e.st.motor_speed);
+                }
+                if matches!(e.part.kind, Kind::ValveHandle(_)) {
+                    s += &format!(" §7| turns §f{}°", valve_angle(&e.st));
                 }
                 if let Some(extra) = crate::fluids::describe_part(self, k) {
                     s += &extra;
@@ -874,6 +884,26 @@ impl Create {
         if player.food == 0 {
             crate::advancements::award(self, &player.name, "hand_crank_000");
         }
+    }
+
+    /// `ValveHandleBlockEntity.activate`: one use turns the handle by its set angle (45° to
+    /// start with) at 32 RPM, backwards when sneaking. A handle turned by something else, or
+    /// still turning, does nothing.
+    fn turn_valve(&mut self, player: &Player, k: Key) {
+        if self.theory.get(&k).is_some_and(|t| *t != 0.0) && self.parts.get(&k).is_some_and(|e| e.st.in_use == 0) {
+            return;
+        }
+        let Some(e) = self.parts.get_mut(&k) else { return };
+        if e.st.in_use > 0 {
+            return;
+        }
+        let angle = valve_angle(&e.st);
+        // 32 RPM is 9.6° a tick. Create overshoots and lets the sequence stop it at the angle;
+        // without sequences here, it turns for as long as the angle takes.
+        e.st.in_use = ((angle.unsigned_abs() as f32 / 9.6).round() as u32).max(1);
+        e.st.backwards = (angle < 0) ^ player.sneaking;
+        self.dirty.insert(k);
+        server::play_sound("minecraft:block.copper.hit", state::block_pos(&k).center(), 0.7, 1.0, None);
     }
 
     fn motor_form(&mut self, player: &Player, k: Key) {
@@ -1121,9 +1151,39 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
+    /// `CardboardSwordItem`: a hit with the cardboard sword hurts nothing, but sends what it
+    /// hits flying back.
+    fn on_entity_damage(&mut self, entity: Entity, _amount: f32, _cause: String, attacker: Option<i32>) -> DamageOutcome {
+        // Allow, not Unhandled: Flint stops asking a plugin that answers Unhandled.
+        let Some(p) = attacker.and_then(server::get_player) else { return DamageOutcome::Allow };
+        if p.held_item.as_ref().map(|i| i.id.as_str()) != Some(crate::cardboard::SWORD) {
+            return DamageOutcome::Allow;
+        }
+        let (dx, dz) = (entity.location.x - p.location.x, entity.location.z - p.location.z);
+        let n = dx.hypot(dz).max(0.01);
+        server::add_velocity(entity.id, Vec3::new(dx / n * 1.2, 0.45, dz / n * 1.2));
+        server::play_sound("minecraft:entity.player.attack.knockback", entity.location, 1.0, 1.4, None);
+        DamageOutcome::Cancel
+    }
+
     fn on_interact_entity(&mut self, player: Player, entity: Entity, hand: Hand) -> Outcome {
         let held = player.held_item.as_ref().map(|i| i.id.clone()).unwrap_or_default();
         if hand == Hand::MainHand && crate::processing::catch_blaze(&player, &entity, &held) {
+            return Outcome::Cancel;
+        }
+        // Crafting blueprints: used, they craft; sneaking, the recipe is written.
+        if hand == Hand::MainHand && crate::blueprint::is_blueprint(&entity) {
+            if self.first_use(player.id) {
+                if player.sneaking && held == WRENCH {
+                    // Taken down again.
+                    let _ = server::drop_item(&ItemStack::new(crate::blueprint::ITEM, 1), entity.location);
+                    server::remove_entity(entity.id);
+                } else if player.sneaking {
+                    crate::blueprint::open(self, &player, entity.id);
+                } else {
+                    crate::blueprint::craft(&player, entity.id);
+                }
+            }
             return Outcome::Cancel;
         }
         // Couplings tie carts together; a wrench takes them off.
@@ -1237,6 +1297,15 @@ impl Plugin for Create {
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         if crate::gadgets::interact(self, &player, hand, item.as_ref(), block) {
             return Outcome::Cancel;
+        }
+        if let Some(b) = block.filter(|_| hand == Hand::MainHand && !player.sneaking) {
+            let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+            if crate::creative::interact(&player, held, b) {
+                return Outcome::Cancel;
+            }
+            if crate::processing::use_lit_burner(b, held) {
+                return Outcome::Cancel;
+            }
         }
         // Copper shingles and tiles: axes scrape, honeycomb waxes.
         if hand == Hand::MainHand {
@@ -1358,6 +1427,15 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
         }
+        // A crafting blueprint hangs on the side it is used on.
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::blueprint::ITEM) {
+            if let (Some(b), Some(face)) = (block, server::clicked().map(|c| c.face)) {
+                if self.first_use(player.id) {
+                    crate::blueprint::hang(&player, b, face);
+                }
+                return Outcome::Cancel;
+            }
+        }
         // A picked-up minecart contraption goes back onto a rail.
         if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::cart::ITEM) {
             if let Some(b) = block {
@@ -1474,7 +1552,18 @@ impl Plugin for Create {
             }
             return Outcome::Cancel;
         }
+        if let Some(b) = block.filter(|b| hand == Hand::MainHand && world::id(&server::get_block(*b)) == crate::controller::LECTERN) {
+            if self.first_use(player.id) {
+                crate::controller::use_lectern(self, &player, b);
+            }
+            return Outcome::Cancel;
+        }
         if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::controller::CONTROLLER) {
+            if let (Some(b), Some(st)) = (block, item.as_ref()) {
+                if !player.sneaking && crate::controller::put_on_lectern(&player, st, b) {
+                    return Outcome::Cancel;
+                }
+            }
             if self.first_use(player.id) {
                 let on_link = block.map(|b| state::key(&b)).is_some_and(|k| crate::controller::use_on_link(self, &player, &k));
                 if !on_link {
@@ -1636,6 +1725,22 @@ impl Plugin for Create {
                     self.turn_crank(&player, k);
                     return Outcome::Cancel;
                 }
+                Kind::ValveHandle(colour) => {
+                    // `ValveHandleBlock.clicked`: a dye of another colour recolours it (the dye
+                    // is kept), otherwise it turns.
+                    let dyed = held.strip_suffix("_dye").and_then(|c| crate::kinetics::DYES.iter().position(|d| format!("minecraft:{d}") == c)).map(|i| i as u8 + 1);
+                    if let Some(to) = dyed.filter(|to| *to != colour) {
+                        let next = Part::new(Kind::ValveHandle(to), self.parts[&k].part.orient);
+                        if server::set_block(state::block_pos(&k), &blocks::block_id(next)).is_ok() {
+                            let st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+                            self.forget(k);
+                            self.add_part(k, next, st);
+                        }
+                        return Outcome::Cancel;
+                    }
+                    self.turn_valve(&player, k);
+                    return Outcome::Cancel;
+                }
                 Kind::CreativeMotor | Kind::SpeedController => {
                     self.motor_form(&player, k);
                     return Outcome::Cancel;
@@ -1674,7 +1779,7 @@ impl Plugin for Create {
                     return Outcome::Cancel;
                 }
                 // Casing on a bare shaft or cogwheel encases it (Create's `EncasingHandler`).
-                k2 if blocks::encase(k2, held).is_some() => {
+                k2 if blocks::encase(k2, held).is_some() && !(held == blocks::GIRDER && self.parts[&k].part.rotation_axis() == crate::kinetics::Axis::Y) => {
                     let part = self.parts[&k].part;
                     let encased = Part::new(blocks::encase(k2, held).unwrap(), part.orient);
                     if server::set_block(pos, &blocks::block_id(encased)).is_ok() {
@@ -1845,6 +1950,12 @@ impl Plugin for Create {
             }
             return Outcome::Allow;
         }
+        if let Some(id) = self.blueprint_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                crate::blueprint::form(&player, id, values);
+            }
+            return Outcome::Allow;
+        }
         if self.clipboard_forms.remove(&form).is_some() {
             if let FormResponse::Values(values) = response {
                 crate::clipboard::form(&player, values);
@@ -1941,6 +2052,23 @@ impl Plugin for Create {
             return Outcome::Allow;
         };
         match args.first().map(String::as_str) {
+            Some("valve") if args.len() == 2 => {
+                // `/create valve <degrees>`: the angle the valve handle looked at turns per use
+                // (its value box, -180 to 180; negative turns the other way).
+                let angle = args[1].parse::<i32>().ok().filter(|a| *a != 0 && a.abs() <= 180);
+                let at = world::looked_at(&p, 8.0).map(|b| state::key(&b));
+                let ok = match (angle, at) {
+                    (Some(a), Some(k)) if self.parts.get(&k).is_some_and(|e| matches!(e.part.kind, Kind::ValveHandle(_))) => {
+                        let e = self.parts.get_mut(&k).unwrap();
+                        e.st.motor_speed = a;
+                        state::save(&k, e.part, &e.st);
+                        true
+                    }
+                    _ => false,
+                };
+                server::reply(if ok { "Valve handle set." } else { "§cLook at a valve handle and give an angle from -180 to 180." });
+                return Outcome::Allow;
+            }
             Some("controller") if args.len() == 6 && args[1] == "bind" => {
                 // `/create controller bind <button 0-5> <x> <y> <z>`: binds a button of the
                 // held controller to a link's frequency, for operators.
@@ -2077,6 +2205,19 @@ impl Plugin for Create {
                     }
                 };
                 server::reply(if ok { "Done." } else { "§cNothing of that kind there." });
+                return Outcome::Allow;
+            }
+            Some("blueprint") if args.len() >= 2 => {
+                // `/create blueprint <9 items, comma-separated, - for empty>`: writes the
+                // nearest crafting blueprint's recipe.
+                let items: Vec<String> = args[1..].join(" ").split(',').map(|x| x.trim().to_string()).collect();
+                let near = server::entities_near(p.location, 6.0).into_iter().find(crate::blueprint::is_blueprint);
+                let r = near.map(|e| crate::blueprint::set(e.id, &items));
+                server::reply(&match r {
+                    Some(Some((r, n))) => format!("Blueprint makes {n} {r}."),
+                    Some(None) => "§cThat is no recipe.".into(),
+                    None => "§cNo blueprint near.".into(),
+                });
                 return Outcome::Allow;
             }
             Some("writeschedule") if args.len() >= 3 => {
@@ -2263,4 +2404,10 @@ fn shifting_gears(k: &Key, pos: BlockPos, new: &str) {
             return;
         }
     }
+}
+
+/// A valve handle's angle in degrees (kept in `motor_speed`; 0 means the starting 45°),
+/// negative turning the other way.
+pub fn valve_angle(st: &State) -> i32 {
+    if st.motor_speed == 0 { 45 } else { st.motor_speed.clamp(-180, 180) }
 }
