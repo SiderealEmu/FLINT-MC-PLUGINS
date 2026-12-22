@@ -384,6 +384,12 @@ impl Create {
     /// machines there follow.
     pub fn changed(&mut self, pos: BlockPos, old: &str, new: &str) {
         let k = state::key(&pos);
+        {
+            use crate::contraption::{CONTROLS, CONTROLS_OFF};
+            if matches!(world::id(old), CONTROLS | CONTROLS_OFF) && !matches!(world::id(new), CONTROLS | CONTROLS_OFF) {
+                crate::contraption::set_controls_filter(k, None);
+            }
+        }
         if self.parts.contains_key(&k) {
             match blocks::parse(new) {
                 Some(p) if p == self.parts[&k].part => {}
@@ -1248,6 +1254,25 @@ impl Plugin for Create {
             if let Some(b) = block {
                 let here = server::get_block(b);
                 let id = world::id(&here);
+                let held_id = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+                let actor = matches!(held_id, crate::contraption::DRILL | crate::contraption::SAW | crate::contraption::HARVESTER | crate::contraption::PLOUGH | crate::contraption::ROLLER);
+                if (id == crate::contraption::CONTROLS || id == crate::contraption::CONTROLS_OFF) && (actor || (item.is_none() && player.sneaking)) {
+                    // An actor's item sets which actors the controls stop; sneaking with an
+                    // empty hand clears it (`ContraptionControlsBlockEntity.filtering`).
+                    if self.first_use(player.id) {
+                        let k = state::key(&b);
+                        let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+                        use crate::contraption::{DRILL, HARVESTER, PLOUGH, ROLLER, SAW};
+                        if matches!(held, DRILL | SAW | HARVESTER | PLOUGH | ROLLER) {
+                            crate::contraption::set_controls_filter(k, Some(held));
+                            player.send_action_bar(&format!("§6Contraption Controls§7: switch §f{}", held.trim_start_matches("create:").replace('_', " ")));
+                        } else {
+                            crate::contraption::set_controls_filter(k, None);
+                            player.send_action_bar("§6Contraption Controls§7: switch §fevery actor");
+                        }
+                    }
+                    return Outcome::Cancel;
+                }
                 if id == crate::contraption::CONTROLS || id == crate::contraption::CONTROLS_OFF {
                     if self.first_use(player.id) {
                         let to = if id == crate::contraption::CONTROLS { crate::contraption::CONTROLS_OFF } else { crate::contraption::CONTROLS };

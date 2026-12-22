@@ -2538,6 +2538,36 @@ def main():
     down = [z for z in range(zt + 1, zt + 5) if passed(op, f"if block 226 {fy} {z} create:track[facing=south]", 0.1)]
     expect(len(laid) == 7 and len(down) == 4, f"a run of track is laid between two places ({laid}, {down})")
 
+    # 106. Contraption controls set to drills and switched off leave a roller working: pushed
+    # into a cobblestone, the roller crushes it.
+    zc3 = 1200
+    near(152, fy, zc3 - 4)
+    op.run(f"fill 146 {fy} {zc3 - 1} 158 {fy + 2} {zc3 + 1} air")
+    op.run(f"fill 146 {fy - 1} {zc3 - 1} 158 {fy - 1} {zc3 + 1} minecraft:stone")
+    op.run(f"fill 147 {fy} {zc3} 149 {fy} {zc3} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 150 {fy} {zc3} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 151 {fy} {zc3} create:contraption_controls[facing=north]")
+    op.run(f"setblock 152 {fy} {zc3} create:mechanical_roller[facing=east]", 0.3)
+    op.run(f"setblock 154 {fy} {zc3} minecraft:cobblestone", 0.3)
+    give_held("create:mechanical_drill")
+    op.use_on(151, fy, zc3, 2)
+    op.pump(0.6)
+    give_held("minecraft:stick")
+    op.use_on(151, fy, zc3, 2)
+    op.pump(0.6)
+    off = passed(op, f"if block 151 {fy} {zc3} create:contraption_controls_off")
+    op.run(f"setblock 150 {fy} {zc3 - 1} create:creative_motor[facing=south]")
+    for _ in range(4):
+        op.pump(1.5)
+    if not (passed(op, f"if block 151 {fy} {zc3} create:mechanical_piston_head") or passed(op, f"if block 151 {fy} {zc3} create:piston_extension_pole")):
+        op.run(f"setblock 150 {fy} {zc3 - 1} air")
+        op.run(f"setblock 150 {fy} {zc3 + 1} create:creative_motor[facing=north]")
+        for _ in range(4):
+            op.pump(1.5)
+    crushed = not passed(op, f"if block 154 {fy} {zc3} minecraft:cobblestone")
+    op.run("clear CreateOp", 0.3)
+    expect(off and crushed, f"controls set to drills leave the roller working ({off}, {crushed}, {info(op, 150, fy, zc3)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

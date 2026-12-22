@@ -131,7 +131,9 @@ containers or tanks joined to the far one; a redstone signal keeps them apart). 
 gantry carriages driving powered shafts, coupled carts, deployers and other actors working
 while they move, the roller's paving modes and the interfaces stopping a structure that is
 still moving (both need Flint to let a plugin reach the contents of a moving structure),
-contraption controls' filter and switching them while moving. Moving drills and saws hurt what
+switching contraption controls while moving (Flint structures take no clicks). An actor's item
+used on contraption controls sets which actors they stop (sneaking with an empty hand
+clears it), and the setting goes along with the structure. Moving drills and saws hurt what
 stands where they go, and they and ploughs throw it ahead (`throwEntity`). (Contraption controls are
 done otherwise: used by hand they switch off, and a structure carrying them switched off
 has its drills, saws, harvesters, ploughs and rollers stand idle.)
