@@ -26,17 +26,24 @@ async function main() {
   const write = c.write.bind(c)
   c.write = (name, params) => { if (name !== 'resource_pack_client_response') write(name, params) }
   const answerPack = (status, name, ids) => write('resource_pack_client_response', { response_status: status, response_status_name: name, resourcepackids: ids || [] })
-  let info, size = 0, chunks = 0
+  let listed = 0
+  const packs = {}
   c.once('resource_packs_info', p => {
-    const packs = p.texture_packs || []
-    if (packs.length) answerPack('send_packs', 'downloading', packs.map(t => `${packId(t.uuid)}_${t.version}`))
+    const all = p.texture_packs || []
+    listed = all.length
+    if (all.length) answerPack('send_packs', 'downloading', all.map(t => `${packId(t.uuid)}_${t.version}`))
     else answerPack('completed', 'resourcepackstackfinished')
   })
-  c.on('resource_pack_data_info', p => { info = p; write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: 0 }) })
+  // (Flint can send several packs, one after the other or together.)
+  c.on('resource_pack_data_info', p => {
+    packs[p.pack_id] = { size: Number(p.size), pieces: p.chunk_count, got: 0, bytes: 0 }
+    write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: 0 })
+  })
   c.on('resource_pack_chunk_data', p => {
-    size += p.payload.length
-    if (++chunks < info.chunk_count) write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: chunks })
-    else answerPack('have_all_packs', 'downloadingfinished')
+    const pack = packs[p.pack_id]
+    pack.bytes += p.payload.length
+    if (++pack.got < pack.pieces) write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: pack.got })
+    else if (Object.keys(packs).length === listed && Object.values(packs).every(k => k.got === k.pieces)) answerPack('have_all_packs', 'downloadingfinished')
   })
   c.once('resource_pack_stack', () => answerPack('completed', 'resourcepackstackfinished'))
   let start
@@ -45,7 +52,7 @@ async function main() {
   c.once('start_game', p => { start = p; c.queue('request_chunk_radius', { chunk_radius: 10 }) })
   await new Promise(r => c.once('spawn', r))
   await sleep(1000)
-  check('the pack arrives whole', info && Number(info.size) === size, [size, chunks])
+  check('the packs arrive whole', listed > 0 && Object.keys(packs).length === listed && Object.values(packs).every(k => k.bytes === k.size), packs)
   const own = ((got.item_registry || [])[0] || {}).itemstates || []
   check('the book is a real Bedrock item', own.some(i => i.name === 'compendium:compendium'), own.length)
 
