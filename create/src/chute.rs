@@ -345,6 +345,10 @@ fn take_input(c: &mut Create, k: &Key, m: f32) {
             continue;
         }
         server::remove_entity(it.id);
+        // `AbstractChuteBlock.updateEntityAfterFallOn`: a thrown package caught by a chute.
+        if let Some(name) = crate::packages::thrower(it.id) {
+            crate::advancements::award(c, &name, "package_chute_throw");
+        }
         set_item(c, k, Some(Stack { id: it.item.clone(), count: it.count }), at);
         return;
     }

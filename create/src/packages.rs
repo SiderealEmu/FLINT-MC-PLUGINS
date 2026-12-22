@@ -253,6 +253,16 @@ pub fn open(player: &Player, held: &ItemStack) -> bool {
     true
 }
 
+thread_local! {
+    /// Thrown packages still in the air, and who threw them (`PackageEntity.tossedBy`).
+    static THROWN: std::cell::RefCell<std::collections::HashMap<i32, String>> = Default::default();
+}
+
+/// Who threw the package entity `id`, if a player did (and forgets it).
+pub fn thrower(id: i32) -> Option<String> {
+    THROWN.with(|t| t.borrow_mut().remove(&id))
+}
+
 /// Throwing a package (`PackageItem.releaseUsing`): it flies where the player looks and
 /// lands as a package anyone can pick up. Flint does not say how long the button was held,
 /// so every throw is a full one.
@@ -273,6 +283,13 @@ pub fn throw(player: &Player, held: &ItemStack) -> bool {
     let Ok(id) = server::drop_item(&one, at) else { return false };
     server::set_velocity(id, Vec3 { x: look.x * 1.2, y: look.y * 1.2 + 0.1, z: look.z * 1.2 });
     server::play_sound("minecraft:entity.snowball.throw", l, 0.5, 0.5, None);
+    THROWN.with(|t| {
+        let mut t = t.borrow_mut();
+        if t.len() > 256 {
+            t.clear();
+        }
+        t.insert(id, player.name.clone());
+    });
     true
 }
 
