@@ -796,6 +796,13 @@ impl Emberdeep {
             return p.send_action_bar("§7The stone does not know this sigil.");
         };
         let near = |at: BlockPos| at.dimension == altar.dimension && at.center().distance(&altar.center()) < 2.0 * ARENA;
+        // A boss that is gone without having died (peaceful, a deleted chunk) keeps no altar.
+        self.search(std::slice::from_ref(p));
+        let awake = |uuid: &String| self.live.values().any(|b| b.uuid == *uuid);
+        let gone: Vec<String> = self.known.iter().filter(|(uuid, k)| near(k.1) && !awake(uuid)).map(|k| k.0.clone()).collect();
+        for uuid in gone {
+            self.forget(&uuid);
+        }
         if self.waking.iter().any(|w| near(w.altar)) || self.known.values().any(|k| near(k.1)) {
             return p.send_action_bar("§7Something is awake here already.");
         }
@@ -1117,7 +1124,7 @@ impl Emberdeep {
     fn burst(&mut self, now: u64, players: &[Player]) {
         let due: Vec<Burst> = self.bursts.extract_if(.., |b| b.due <= now).collect();
         // Players see where it will hurt; their own powers need no warning.
-        for b in self.bursts.iter().filter(|b| b.by != By::Player(0) && matches!(b.by, By::Boss(_)) && b.due < now + 30) {
+        for b in self.bursts.iter().filter(|b| matches!(b.by, By::Boss(_)) && b.due < now + 30) {
             let n = (b.to * 4.0) as u32;
             for k in 0..n {
                 let a = (k as f64 + (now % 4) as f64 / 4.0) * TAU / n as f64;

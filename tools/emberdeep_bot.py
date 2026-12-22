@@ -153,6 +153,16 @@ def altars(op):
     left = " ".join(op.run("data get entity @e[type=item,limit=1,sort=nearest] Item", 0.3))
     expect(not any("passed" in x for x in here) and "pale_sigil" in left, "a boss nobody fights goes back to sleep and leaves the sigil")
     op.run("gamemode creative @s", 0.2)
+    arena(op)
+    at = call(op, "pale_abbot")
+    here = health_of(op, "evoker")
+    op.run("difficulty peaceful", 1.0)
+    gone = health_of(op, "evoker")
+    op.run("difficulty normal", 0.3)
+    hold(op, "emberdeep:pale_sigil")
+    op.use_on(*at)
+    op.pump(3.8)
+    expect(here and not gone and health_of(op, "evoker"), "an altar works again after its boss vanished on peaceful")
 
 
 def bosses(op):
