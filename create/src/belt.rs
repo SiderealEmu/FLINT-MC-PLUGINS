@@ -1207,6 +1207,15 @@ pub fn held_item(c: &Create, k: &Key) -> Option<String> {
     b.items.iter().find(|s| s.locked && s.pos > index && s.pos <= index + 1.0).map(|s| s.id.clone())
 }
 
+/// The items on a belt segment within `within` of its middle (`handleCenteredProcessingOnAllItems`);
+/// None when the block is no belt.
+pub fn items_near_middle(c: &Create, k: &Key, within: f32) -> Option<Vec<String>> {
+    let ck = c.belt_of.get(k)?;
+    let b = c.belts.get(ck)?;
+    let mid = b.index_of(k.1)? as f32 + 0.5;
+    Some(b.items.iter().filter(|s| (s.pos - mid).abs() <= within).map(|s| s.id.clone()).collect())
+}
+
 /// A machine turns one of the held items into `made` (`TransportedResult`): the rest stay
 /// held, the results go on along the belt, and the item is let go.
 pub fn process_held(c: &mut Create, k: &Key, made: Vec<(String, u32)>) {

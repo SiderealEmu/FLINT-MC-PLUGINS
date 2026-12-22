@@ -892,6 +892,57 @@ def main():
             break
     expect("crafting_table" in t, f"the crafters craft a crafting table into the depot ({t} / {info(op, 80, fy + 1, zc2)} / {info(op, 81, fy, zc2)})")
 
+    # 38. Redstone: two links tuned to a diamond, one turned into a receiver, pass a
+    # redstone block's signal to a lamp; an analog lever raised three times gives
+    # strength 3; a smart observer filtering cobblestone sees it in the chest behind it; a
+    # threshold switch on a chest turns on once the chest holds 128 items or more.
+    zr = 120
+    op.run(f"setblock 80 {fy} {zr} create:redstone_link[facing=north]")
+    op.run(f"setblock 86 {fy} {zr} create:redstone_link[facing=north]")
+    op.run(f"setblock 87 {fy} {zr} minecraft:redstone_lamp", 0.3)
+    near(83, fy, zr - 2)
+    give_held("minecraft:diamond")
+    op.use_on(80, fy, zr, 2)
+    op.pump(0.5)
+    op.use_on(86, fy, zr, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.sneak(True)
+    op.use_on(86, fy, zr, 2)
+    op.pump(0.5)
+    op.sneak(False)
+    op.run(f"setblock 79 {fy} {zr} minecraft:redstone_block", 1.0)
+    t = info(op, 86, fy, zr) + " / " + info(op, 80, fy, zr)
+    lamp = passed(op, f"if block 87 {fy} {zr} minecraft:redstone_lamp[lit=true]")
+    expect(lamp and "gives §f15" in t, f"the receiving link lights the lamp ({lamp}, {t})")
+    op.run(f"setblock 82 {fy} {zr + 3} create:analog_lever[facing=north]")
+    op.run(f"setblock 83 {fy} {zr + 3} minecraft:redstone_lamp", 0.3)
+    near(82, fy, zr + 1)
+    op.run("clear CreateOp", 0.3)
+    for _ in range(3):
+        op.use_on(82, fy, zr + 3, 2)
+        op.pump(0.4)
+    op.pump(1.2)
+    t = info(op, 82, fy, zr + 3)
+    lamp = passed(op, f"if block 83 {fy} {zr + 3} minecraft:redstone_lamp[lit=true]")
+    expect(lamp and "gives §f3" in t, f"the analog lever gives strength 3 ({lamp}, {t})")
+    op.run(f"setblock 80 {fy} {zr + 6} minecraft:chest")
+    op.run(f"item replace block 80 {fy} {zr + 6} container.0 with minecraft:cobblestone 5")
+    op.run(f"setblock 80 {fy} {zr + 5} create:content_observer[facing=north]", 0.3)
+    op.run(f"setblock 84 {fy} {zr + 6} minecraft:chest")
+    for slot in range(3):
+        op.run(f"item replace block 84 {fy} {zr + 6} container.{slot} with minecraft:cobblestone 64")
+    op.run(f"setblock 84 {fy} {zr + 5} create:stockpile_switch[facing=north]", 0.3)
+    near(82, fy, zr + 3)
+    give_held("minecraft:cobblestone")
+    op.use_on(80, fy, zr + 5, 2)
+    op.pump(1.0)
+    t = info(op, 80, fy, zr + 5)
+    expect("cobblestone" in t and "gives §f15" in t, f"the smart observer sees cobblestone in the chest ({t})")
+    op.pump(1.0)
+    t = info(op, 84, fy, zr + 5)
+    expect("192" in t and "gives §f15" in t, f"the threshold switch turns on over a full chest ({t})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
