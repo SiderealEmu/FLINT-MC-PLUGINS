@@ -423,10 +423,12 @@ pub fn content() -> Content {
         .item(CustomItem::new("red_sand_paper", "Red Sand Paper", tex!("red_sand_paper")).max_stack(1));
     // The stone palettes: cut, polished, bricks, small bricks, layered and pillar blocks of
     // fourteen stones, and slabs (`AllPaletteBlockPatterns`).
-    for &(id, name, side, top, slab) in crate::palette::BLOCKS {
+    for &(id, name, side, top, shape) in crate::palette::BLOCKS {
         let mut b = CustomBlock::new(id, name, side).top(top).bottom(top).material(BlockMaterial::Stone).hardness(1.25).needs(ToolLevel::Wood);
-        if slab {
-            b = b.shape(BlockShape::Slab);
+        match shape {
+            "slab" => b = b.shape(BlockShape::Halves).waterlogs(),
+            "stairs" => b = b.shape(BlockShape::Stairs).waterlogs(),
+            _ => {}
         }
         if id.ends_with("_pillar") {
             b = b.turns(BlockTurn::Axis);
@@ -440,6 +442,9 @@ pub fn content() -> Content {
     }
     for &(name, block, slab) in crate::palette::SLABS {
         c = c.recipe(CustomRecipe::shaped(name, &["XXX"]).key('X', block).makes(slab, 6));
+    }
+    for &(name, block, stairs) in crate::palette::STAIRS {
+        c = c.recipe(CustomRecipe::shaped(name, &["X  ", "XX ", "XXX"]).key('X', block).makes(stairs, 4));
     }
     // Windows and framed glass (`AllPaletteBlocks`): see-through, cut or framed from glass.
     for &(id, name, pic, frame) in crate::palette::WINDOWS {

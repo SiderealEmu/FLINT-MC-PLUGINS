@@ -240,9 +240,11 @@ The steam whistle blows on a heated boiler while powered (half-block pipe extens
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own
 whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitch.
 
-The wrench on an encased cogwheel's end takes that shaft out and puts it back. Still to do: the stone palettes' slabs,
-stairs and walls (Flint has room for 30 slab states and no stair or wall shape yet; the
-84 palette cubes, windows and framed glass are done; window panes need a pane shape), the ponder scenes as books, and the triggers of the
+The wrench on an encased cogwheel's end takes that shaft out and puts it back. The stone palettes' cut, polished cut,
+brick and small brick blocks have stairs and slabs (plugin API 0.51; on Java only four of
+each have their own look, the rest show as vanilla stone stairs and slabs, while Bedrock
+shows them all). Still to do: the palettes' walls (no wall shape yet) and window panes (no
+pane shape), the ponder scenes as books, and the triggers of the
 advancements listed below. Done here too: cuckoo
 clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
 bells (soul spots where mobs can spawn; block light is worked out from the lights nearby,

@@ -3220,6 +3220,20 @@ def main():
     expect(len(grown) >= 3, f"a moving deployer bone-meals the wheat it passes ({grown})")
     op.run("kill @e[type=minecart]", 0.3)
 
+    # 127. Palette stairs and slabs: stairs face the way they are set, and two slabs make a
+    # double one.
+    zs = 1450
+    near(203, fy, zs - 3)
+    op.run(f"fill 199 {fy} {zs - 1} 208 {fy + 2} {zs + 1} air")
+    op.run(f"setblock 202 {fy} {zs} create:cut_granite_stairs[facing=east]", 0.4)
+    stairs = passed(op, f"if block 202 {fy} {zs} create:cut_granite_stairs[facing=east]")
+    op.run(f"setblock 204 {fy} {zs} create:cut_granite_slab[type=bottom]", 0.4)
+    give_held("create:cut_granite_slab", 2)
+    op.use_on(204, fy, zs, 1)
+    op.pump(0.8)
+    double = passed(op, f"if block 204 {fy} {zs} create:cut_granite_slab[type=double]")
+    expect(stairs and double, f"palette stairs and slabs ({stairs}, {double})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
