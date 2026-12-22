@@ -233,6 +233,10 @@ fn insert_tank(c: &mut Create, k: Key, t: Tank) {
 // ---------------------------------------------------------------- blocks coming and going
 
 /// A block changed: pipes, tanks, spouts and drains come and go.
+pub fn tank_blocks(t: &Tank, at: crate::kinetics::Pos) -> Vec<crate::kinetics::Pos> {
+    t.blocks(at)
+}
+
 pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new_state: &str) {
     let k = state::key(&pos);
     let (old, new) = (world::id(old), world::id(new_state));
@@ -1227,9 +1231,15 @@ pub fn filling(item: &str, fluid: &str) -> Option<(u32, &'static [Out], Option<&
     if let Some(r) = crate::data::FILLING.iter().find(|r| r.items.first().is_some_and(|(a, _)| a.contains(&item)) && r.fluids.first().is_some_and(|f| f.0 == fluid)) {
         return Some((r.fluids[0].1, r.results, None));
     }
-    // `GenericItemFilling`: a glass bottle takes a bottle's worth of water.
+    // `GenericItemFilling`: a glass bottle takes a bottle's worth of water, or of a potion
+    // (`PotionFluidHandler`: the fluid keeps the potion and its bottle).
     if item == "minecraft:glass_bottle" && fluid == "minecraft:water" {
         return Some((250, &[], Some("minecraft:potion")));
+    }
+    if item == "minecraft:glass_bottle" {
+        if let Some(bottled) = fluid.strip_prefix("create:").filter(|f| f.contains("potion#")) {
+            return Some((250, &[], Some(intern(format!("minecraft:{bottled}")))));
+        }
     }
     if item == "minecraft:bucket" {
         let full = match fluid {
@@ -1250,6 +1260,15 @@ pub fn emptying(item: &str) -> Option<(Amount, &'static str)> {
         let (f, n) = r.fluid_results.first()?;
         return Some(((f.to_string(), *n), left));
     }
+    // A potion empties into a potion fluid of its kind and bottle; a water bottle into water.
+    if item == "minecraft:potion" {
+        return Some((("minecraft:water".to_string(), 250), "minecraft:glass_bottle"));
+    }
+    if let Some(bottle) = crate::assembly::POTIONS.iter().find(|b| item == **b || item.strip_prefix(**b).is_some_and(|r| r.starts_with('#'))) {
+        let kind = item.split_once('#').map(|x| x.1).unwrap_or("water");
+        let name = bottle.trim_start_matches("minecraft:");
+        return Some(((format!("create:{name}#{kind}"), 250), "minecraft:glass_bottle"));
+    }
     let f = match item {
         "minecraft:water_bucket" => "minecraft:water",
         "minecraft:lava_bucket" => "minecraft:lava",
@@ -1257,6 +1276,15 @@ pub fn emptying(item: &str) -> Option<(Amount, &'static str)> {
         _ => return None,
     };
     Some(((f.to_string(), BUCKET), "minecraft:bucket"))
+}
+
+thread_local! {
+    static NAMES: std::cell::RefCell<std::collections::HashMap<String, &'static str>> = Default::default();
+}
+
+/// A lasting copy of an item id made on the way (potions by kind): each one is made once.
+fn intern(s: String) -> &'static str {
+    NAMES.with(|n| *n.borrow_mut().entry(s.clone()).or_insert_with(|| Box::leak(s.into_boxed_str())))
 }
 
 fn made(results: &'static [Out], whole: Option<&'static str>) -> Vec<Out> {
@@ -1478,6 +1506,19 @@ pub fn use_holder(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
         server::play_sound(if fluid == "minecraft:lava" { "minecraft:item.bucket.fill_lava" } else { "minecraft:item.bucket.fill" }, at, 1.0, 1.0, None);
         return true;
     }
+    // A glass bottle takes a bottle's worth of what fills a bottle: water, honey, potions.
+    if held == "minecraft:glass_bottle" {
+        let Some((fluid, _)) = drain(c, &k, None, 250, true) else { return true };
+        let Some((need, results, whole)) = filling(held, &fluid) else { return true };
+        if drain(c, &k, Some(&fluid), need, true).is_none_or(|(_, n)| n < need) {
+            return true;
+        }
+        let Some(full) = whole.or_else(|| results.first().map(|o| o.item)) else { return true };
+        drain(c, &k, Some(&fluid), need, false);
+        swap_held(player, held, full);
+        server::play_sound("minecraft:item.bottle.fill", at, 1.0, 1.0, None);
+        return true;
+    }
     false
 }
 
@@ -1485,8 +1526,8 @@ fn swap_held(player: &Player, from: &str, to: &str) {
     if player.game_mode == GameMode::Creative {
         return;
     }
-    server::take_item(player.id, from, 1);
-    if to != "minecraft:air" && player.give(to, 1).is_err() {
+    server::take_item(player.id, from.split('#').next().unwrap_or(from), 1);
+    if to != "minecraft:air" && player.give_stack(&crate::assembly::stack(to, 1)).is_err() {
         let _ = server::drop_item(&crate::assembly::stack(to, 1), player.location);
     }
 }
@@ -1633,6 +1674,9 @@ mod tests {
         assert_eq!((n, outs[0].item), (250, "minecraft:honey_bottle"));
         assert_eq!(emptying("minecraft:honey_bottle").map(|e| e.1), Some("minecraft:glass_bottle"));
         assert!(filling("minecraft:stone", "minecraft:water").is_none());
+        assert_eq!(emptying("minecraft:potion#swiftness"), Some((("create:potion#swiftness".to_string(), 250), "minecraft:glass_bottle")));
+        assert_eq!(filling("minecraft:glass_bottle", "create:potion#swiftness").unwrap().2, Some("minecraft:potion#swiftness"));
+        assert_eq!(filling("minecraft:glass_bottle", "create:splash_potion#healing").unwrap().2, Some("minecraft:splash_potion#healing"));
     }
 
     #[test]

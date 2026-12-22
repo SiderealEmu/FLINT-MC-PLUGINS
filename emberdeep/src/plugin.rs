@@ -439,6 +439,14 @@ impl Plugin for Emberdeep {
 
     // ---------- the beat ----------
 
+    fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
+        if topic == "biometitles:ready" {
+            let all: Vec<String> = BIOMES.iter().map(|(id, name, colour, about)| format!("emberdeep:{id}|{name}|{colour}|{about}")).collect();
+            server::publish("biometitles:biome", &all.join("\n"));
+        }
+        Outcome::Unhandled
+    }
+
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.beat += 1;
         let now = server::current_tick();
@@ -1218,8 +1226,11 @@ impl Emberdeep {
         let n = after.split(',').count();
         let _ = storage::set(&key, &after);
         if self.config.players.biome_titles {
-            p.send_title(&format!("{colour}{name}"), &format!("§7{about}"));
-            server::play_sound("minecraft:block.amethyst_block.chime", p.location, 1.0, 0.6, Some(p.id));
+            // The Biome Titles plugin shows every biome's name, these too (`on_message`).
+            if !server::plugins().iter().any(|p| p.id == "biometitles") {
+                p.send_title(&format!("{colour}{name}"), &format!("§7{about}"));
+                server::play_sound("minecraft:block.amethyst_block.chime", p.location, 1.0, 0.6, Some(p.id));
+            }
             if n == BIOMES.len() {
                 p.send_message("§6You have found every place of the Emberdeep.");
             }

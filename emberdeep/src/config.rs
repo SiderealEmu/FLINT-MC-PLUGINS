@@ -31,7 +31,8 @@ health_per_player = 0.5
 announce = true
 
 [players]
-# Show a biome's name when a player finds it for the first time.
+# Show a biome's name when a player finds it for the first time (with the Biome Titles
+# plugin, that one shows them, by its own settings).
 biome_titles = true
 "#;
 
