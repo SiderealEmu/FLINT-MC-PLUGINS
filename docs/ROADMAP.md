@@ -313,6 +313,9 @@ field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshi
 small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals) and a few others
 (colliding potato cannon shots, cardboard trims).
 
+The cardboard sword hurts nothing but sends what it hits flying back; string used on a
+cardboard block binds it. Rose quartz blocks and big and small rose quartz tiles are there.
+
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
 turn invisible instead of unseen, and the box shape and armour trims are not shown.

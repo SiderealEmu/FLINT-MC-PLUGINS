@@ -1121,6 +1121,21 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
+    /// `CardboardSwordItem`: a hit with the cardboard sword hurts nothing, but sends what it
+    /// hits flying back.
+    fn on_entity_damage(&mut self, entity: Entity, _amount: f32, _cause: String, attacker: Option<i32>) -> DamageOutcome {
+        // Allow, not Unhandled: Flint stops asking a plugin that answers Unhandled.
+        let Some(p) = attacker.and_then(server::get_player) else { return DamageOutcome::Allow };
+        if p.held_item.as_ref().map(|i| i.id.as_str()) != Some(crate::cardboard::SWORD) {
+            return DamageOutcome::Allow;
+        }
+        let (dx, dz) = (entity.location.x - p.location.x, entity.location.z - p.location.z);
+        let n = dx.hypot(dz).max(0.01);
+        server::add_velocity(entity.id, Vec3::new(dx / n * 1.2, 0.45, dz / n * 1.2));
+        server::play_sound("minecraft:entity.player.attack.knockback", entity.location, 1.0, 1.4, None);
+        DamageOutcome::Cancel
+    }
+
     fn on_interact_entity(&mut self, player: Player, entity: Entity, hand: Hand) -> Outcome {
         let held = player.held_item.as_ref().map(|i| i.id.clone()).unwrap_or_default();
         if hand == Hand::MainHand && crate::processing::catch_blaze(&player, &entity, &held) {

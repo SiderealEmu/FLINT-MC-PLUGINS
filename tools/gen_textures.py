@@ -524,6 +524,22 @@ def main():
             if abs(x - 8) + abs(y - 8) <= 5:
                 prq.putpixel((x, y), ROSE[1] if (x + y) % 3 else (255, 190, 200))
     save("polished_rose_quartz", prq)
+    # Rose quartz blocks: a speckled block, big tiles and small tiles.
+    rqb = new(ROSE[0])
+    for y in range(16):
+        for x in range(16):
+            if rng.random() < 0.35:
+                rqb.putpixel((x, y), rng.choice(ROSE))
+    save("rose_quartz_block", rqb)
+    for name, step in (("rose_quartz_tiles", 8), ("small_rose_quartz_tiles", 4)):
+        t = new(ROSE[1])
+        for y in range(16):
+            for x in range(16):
+                if x % step == 0 or y % step == 0:
+                    t.putpixel((x, y), ROSE[2])
+                elif (x % step == 1 or y % step == 1):
+                    t.putpixel((x, y), (255, 170, 185))
+        save(name, t)
     # Chute: an iron pipe, open at both ends.
     chute_side = new(IRON)
     for y in (0, 1, 14, 15):
@@ -1539,6 +1555,21 @@ def main():
     for y in (4, 8, 12):
         rect(cb, 0, y, 16, y + 1, CARD_DARK)
     save("cardboard_block", cb)
+    bcb = new(CARD)
+    for y in (4, 8, 12):
+        rect(bcb, 0, y, 16, y + 1, CARD_DARK)
+    rect(bcb, 7, 0, 9, 16, (235, 235, 225))
+    rect(bcb, 0, 7, 16, 9, (235, 235, 225))
+    save("bound_cardboard_block", bcb)
+    sw = new()
+    for i in range(3, 13):
+        rect(sw, i, 15 - i - 2, i + 2, 15 - i, CARD[0])
+    for i in range(4, 12):
+        sw.putpixel((i + 1, 15 - i - 1), CARD_DARK)
+    rect(sw, 2, 11, 5, 14, CARD_DARK)
+    rect(sw, 1, 9, 3, 11, CARD[1])
+    rect(sw, 5, 13, 7, 15, CARD[1])
+    save("cardboard_sword", sw)
     pk = new()
     rect(pk, 2, 3, 14, 14, CARD[0])
     rect(pk, 2, 3, 14, 5, CARD[1])

@@ -2,6 +2,8 @@
 //! pieces hides as a box. Create makes them unseen to mobs; Flint gives plugins no say in
 //! what mobs target, so here they turn invisible (mobs then see them from much closer only).
 
+pub const SWORD: &str = "create:cardboard_sword";
+
 use flint_plugin::prelude::*;
 
 const PIECES: [(usize, &str); 4] = [(36, "create:cardboard_boots"), (37, "create:cardboard_leggings"), (38, "create:cardboard_chestplate"), (39, "create:cardboard_helmet")];

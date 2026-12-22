@@ -2938,6 +2938,36 @@ def main():
     expect(lifted and len(laid) >= 3 and adv, f"a cart's deployer lays rail ahead of it ({lifted}, {laid}, {adv})")
     op.run("kill @e[type=minecart]", 0.3)
 
+    # 118. String used on a cardboard block binds it; rose quartz tiles are a block; the
+    # cardboard sword hurts nothing but knocks a pig back.
+    import re
+    zq2 = 1340
+    near(203, fy, zq2 - 3)
+    op.run(f"fill 196 {fy} {zq2 - 2} 212 {fy + 3} {zq2 + 4} air")
+    op.run(f"fill 196 {fy - 1} {zq2 - 2} 212 {fy - 1} {zq2 + 4} stone")
+    op.run(f"setblock 200 {fy} {zq2} create:cardboard_block")
+    op.run(f"setblock 201 {fy} {zq2} create:small_rose_quartz_tiles", 0.4)
+    give_held("minecraft:string")
+    op.use_on(200, fy, zq2, 1)
+    op.pump(0.6)
+    bound = passed(op, f"if block 200 {fy} {zq2} create:bound_cardboard_block")
+    tiles = passed(op, f"if block 201 {fy} {zq2} create:small_rose_quartz_tiles")
+    before = len(op.events)
+    op.run(f"summon pig 204.5 {fy} {zq2}.5 {{Tags:[\"swordpig\"]}}", 0.6)
+    pigs = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    give_held("create:cardboard_sword")
+    op.run(f"tp CreateOp 202.5 {fy} {zq2}.5 -90 0", 0.5)
+    for eid in pigs[:1]:
+        op.send(1, javabot.vi(eid))  # attack (26.4)
+        op.send(46)  # and the arm swing
+        op.pump(1.0)
+    hp = "".join(op.run("data get entity @e[tag=swordpig,limit=1] Health", 0.4))
+    m = re.search(r"([\d.]+)f", hp)
+    unhurt = m is not None and float(m.group(1)) >= 10.0
+    flung = not passed(op, f"if entity @e[tag=swordpig,x=204.5,y={fy},z={zq2}.5,distance=..0.6]")
+    expect(bound and tiles and unhurt and flung, f"string binds cardboard; the cardboard sword knocks back without hurting ({bound}, {tiles}, {hp}, {flung}, {pigs})")
+    op.run("kill @e[tag=swordpig]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

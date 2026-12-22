@@ -199,6 +199,10 @@ pub const MATERIALS: &[(&str, &str)] = &[
 pub const PLAIN_BLOCKS: &[(&str, &str, BlockMaterial, Option<ToolLevel>, f32)] = &[
     ("zinc_ore", "Zinc Ore", BlockMaterial::Stone, Some(ToolLevel::Stone), 3.0),
     ("cardboard_block", "Cardboard Block", BlockMaterial::Wool, None, 0.5),
+    ("bound_cardboard_block", "Bound Block of Cardboard", BlockMaterial::Wool, None, 0.5),
+    ("rose_quartz_block", "Block of Rose Quartz", BlockMaterial::Stone, Some(ToolLevel::Wood), 0.8),
+    ("rose_quartz_tiles", "Rose Quartz Tiles", BlockMaterial::Stone, Some(ToolLevel::Wood), 0.8),
+    ("small_rose_quartz_tiles", "Small Rose Quartz Tiles", BlockMaterial::Stone, Some(ToolLevel::Wood), 0.8),
     ("deepslate_zinc_ore", "Deepslate Zinc Ore", BlockMaterial::Stone, Some(ToolLevel::Stone), 4.5),
     ("raw_zinc_block", "Block of Raw Zinc", BlockMaterial::Stone, Some(ToolLevel::Stone), 5.0),
     ("zinc_block", "Block of Zinc", BlockMaterial::Metal, Some(ToolLevel::Stone), 5.0),
@@ -298,6 +302,10 @@ fn texture(name: &str) -> &'static [u8] {
         "transmitter" => tex!("transmitter"),
         "cardboard" => tex!("cardboard"),
         "cardboard_block" => tex!("cardboard_block"),
+        "bound_cardboard_block" => tex!("bound_cardboard_block"),
+        "rose_quartz_block" => tex!("rose_quartz_block"),
+        "rose_quartz_tiles" => tex!("rose_quartz_tiles"),
+        "small_rose_quartz_tiles" => tex!("small_rose_quartz_tiles"),
         _ => unreachable!("no texture for {name}"),
     }
 }
@@ -320,6 +328,7 @@ pub fn content() -> Content {
         .item(CustomItem::new("shopping_list", "Shopping List", tex!("clipboard")).max_stack(1))
         .item(CustomItem::new("schedule", "Train Schedule", tex!("schedule")))
         .item(CustomItem::new("minecart_coupling", "Minecart Coupling", tex!("minecart_coupling")))
+        .item(CustomItem::new("cardboard_sword", "Cardboard Sword", tex!("cardboard_sword")).max_stack(1).handheld().tool(ToolSpec::new(ToolKind::Sword, ToolTier::Wood).durability(59).attack_damage(1.0).attack_speed(1.6)))
         .item(CustomItem::new("minecart_contraption", "Minecart Contraption", tex!("minecart_contraption")).max_stack(1))
         // Cardboard armour (`CardboardArmorItem`, `AllArmorMaterials.CARDBOARD`): one point each.
         .item(CustomItem::new("cardboard_helmet", "Cardboard Helmet", tex!("cardboard_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(1)))
