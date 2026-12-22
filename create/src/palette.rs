@@ -185,3 +185,32 @@ pub const CUTTING: &[(&str, &str, &str, u8)] = &[
 /// Slabs at the crafting table: name, the block (three in a row), the slab (six).
 pub const SLABS: &[(&str, &str, &str)] = &[
 ];
+
+/// See-through glass blocks: id, name, picture, and for windows what frames the glass
+/// (`#` in ` # ` / `#X#`, two windows); framed glass is cut from glass.
+pub const WINDOWS: &[(&str, &str, &[u8], Option<&str>)] = &[
+    ("oak_window", "Oak Window", pal!("oak_window"), Some("minecraft:oak_planks")),
+    ("spruce_window", "Spruce Window", pal!("spruce_window"), Some("minecraft:spruce_planks")),
+    ("birch_window", "Birch Window", pal!("birch_window"), Some("minecraft:birch_planks")),
+    ("jungle_window", "Jungle Window", pal!("jungle_window"), Some("minecraft:jungle_planks")),
+    ("acacia_window", "Acacia Window", pal!("acacia_window"), Some("minecraft:acacia_planks")),
+    ("dark_oak_window", "Dark Oak Window", pal!("dark_oak_window"), Some("minecraft:dark_oak_planks")),
+    ("mangrove_window", "Mangrove Window", pal!("mangrove_window"), Some("minecraft:mangrove_planks")),
+    ("cherry_window", "Cherry Window", pal!("cherry_window"), Some("minecraft:cherry_planks")),
+    ("bamboo_window", "Bamboo Window", pal!("bamboo_window"), Some("minecraft:bamboo_planks")),
+    ("crimson_window", "Crimson Window", pal!("crimson_window"), Some("minecraft:crimson_planks")),
+    ("warped_window", "Warped Window", pal!("warped_window"), Some("minecraft:warped_planks")),
+    ("ornate_iron_window", "Ornate Iron Window", pal!("ornate_iron_window"), Some("minecraft:iron_nugget")),
+    ("industrial_iron_window", "Industrial Iron Window", pal!("industrial_iron_window"), Some("create:industrial_iron_block")),
+    ("weathered_iron_window", "Weathered Iron Window", pal!("weathered_iron_window"), Some("create:weathered_iron_block")),
+    ("framed_glass", "Framed Glass", pal!("framed_glass"), None),
+    ("horizontal_framed_glass", "Horizontal Framed Glass", pal!("horizontal_framed_glass"), None),
+    ("vertical_framed_glass", "Vertical Framed Glass", pal!("vertical_framed_glass"), None),
+    ("tiled_glass", "Tiled Glass", pal!("tiled_glass"), None),
+];
+
+/// Industrial and weathered iron blocks, cut from iron ingots (two each).
+pub const IRON_BLOCKS: &[(&str, &str, &[u8])] = &[
+    ("industrial_iron_block", "Industrial Iron Block", pal!("industrial_iron_block")),
+    ("weathered_iron_block", "Weathered Iron Block", pal!("weathered_iron_block")),
+];

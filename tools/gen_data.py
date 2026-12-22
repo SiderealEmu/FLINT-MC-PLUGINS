@@ -27,7 +27,7 @@ SUPPORTED = {
     "andesite_alloy", "andesite_alloy_block", "andesite_casing", "iron_sheet", "golden_sheet",
     "copper_sheet", "wheat_flour", "dough", "propeller", "wrench", "goggles", "shaft",
     "cogwheel", "large_cogwheel", "andesite_encased_shaft", "gearbox", "vertical_gearbox",
-    "clutch", "gearshift", "encased_fan", "hand_crank", "water_wheel", "millstone",
+    "clutch", "gearshift", "encased_fan", "hand_crank", "water_wheel", "large_water_wheel", "flywheel", "cuckoo_clock", "mysterious_cuckoo_clock", "peculiar_bell", "haunted_bell", "desk_bell", "placard", "item_hatch", "tree_fertilizer", "vertical_gearbox", "transmitter", "pulp", "cardboard", "cardboard_block", "packager", "package_filter", "stock_link", "stock_ticker", "redstone_requester", "chain_conveyor", "package_frogport", "millstone",
     "mechanical_press", "mechanical_drill", "mechanical_saw", "speedometer", "stressometer",
     "creative_motor",
     # Processing (phase 3).
@@ -68,7 +68,7 @@ SUPPORTED = {
 }
 
 # Items Create names that the port gives another id.
-RENAMED = {"create:vertical_gearbox": "create:gearbox"}
+RENAMED = {}
 
 # NeoForge's common tags ("c:"), as the vanilla item or tag that stands for them in a
 # game without other mods.
@@ -143,6 +143,8 @@ COMMON = {
     "c:cobblestones": "#minecraft:stone_crafting_materials",
     "c:stripped_logs": "#flint:stripped_logs",
     "c:stripped_woods": "#flint:stripped_woods",
+    # Create's own tag of what pulps (bamboo, sugar cane and saplings): saplings stand for it.
+    "create:pulpifiable": "#minecraft:saplings",
 }
 
 

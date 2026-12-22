@@ -58,6 +58,8 @@ fn axis_tex(kind: Kind) -> AxisTex {
         Kind::SequencedGearshift => AxisTex { end: tex!("shaft_end"), side_h: tex!("sequencer_side"), side_v: tex!("sequencer_side") },
         Kind::Gearshift => AxisTex { end: tex!("gearshift_end"), side_h: tex!("gearshift_side"), side_v: tex!("gearshift_side") },
         Kind::WaterWheel => AxisTex { end: tex!("water_wheel_face"), side_h: tex!("water_wheel_side"), side_v: tex!("water_wheel_side") },
+        Kind::LargeWaterWheel => AxisTex { end: tex!("large_water_wheel_face"), side_h: tex!("large_water_wheel_side"), side_v: tex!("large_water_wheel_side") },
+        Kind::Flywheel => AxisTex { end: tex!("flywheel_face"), side_h: tex!("flywheel_side"), side_v: tex!("flywheel_side") },
         Kind::Speedometer => AxisTex { end: tex!("machine_back"), side_h: tex!("speedometer_face"), side_v: tex!("speedometer_face") },
         Kind::Stressometer => AxisTex { end: tex!("machine_back"), side_h: tex!("stressometer_face"), side_v: tex!("stressometer_face") },
         Kind::Press => AxisTex { end: tex!("press_end"), side_h: tex!("press_side"), side_v: tex!("press_side") },
@@ -96,6 +98,9 @@ fn facing_tex(kind: Kind) -> FacingTex {
 fn faces(kind: Kind, style: Style) -> Faces {
     match (kind, style) {
         (Kind::Millstone, _) => Faces { side: tex!("millstone_side"), top: tex!("millstone_top"), bottom: tex!("millstone_bottom"), front: None },
+        (Kind::ChainConveyor, _) => Faces { side: tex!("chain_conveyor_side"), top: tex!("chain_conveyor_top"), bottom: tex!("chain_conveyor_top"), front: None },
+        (Kind::CuckooClock, _) => Faces { side: tex!("clock_side"), top: tex!("clock_top"), bottom: tex!("clock_side"), front: Some(tex!("clock_front")) },
+        (Kind::MysteriousCuckooClock, _) => Faces { side: tex!("clock_side"), top: tex!("clock_top"), bottom: tex!("clock_side"), front: Some(tex!("mysterious_clock_front")) },
         (Kind::Ejector, _) => Faces { side: tex!("deployer_side"), top: tex!("ejector_top"), bottom: tex!("andesite_casing"), front: Some(tex!("ejector_front")) },
         (Kind::Belt, _) => Faces { side: tex!("belt_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
         (Kind::BeltPulley, _) => Faces { side: tex!("belt_pulley_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
@@ -133,14 +138,15 @@ const WOODEN: BlockMaterial = BlockMaterial::Metal;
 /// What a part's block is made of (its sounds, the tool that digs it fast).
 fn material(kind: Kind) -> BlockMaterial {
     match kind {
-        Kind::Cogwheel | Kind::LargeCogwheel | Kind::HandCrank | Kind::WaterWheel => WOODEN,
+        Kind::Cogwheel | Kind::LargeCogwheel | Kind::HandCrank | Kind::WaterWheel | Kind::LargeWaterWheel => WOODEN,
         Kind::EncasedShaft | Kind::Gearbox | Kind::Clutch | Kind::Gearshift | Kind::Fan | Kind::Speedometer | Kind::Stressometer => {
             WOODEN
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
         Kind::Clockwork | Kind::ElevatorPulley | Kind::Backtank | Kind::NetheriteBacktank => BlockMaterial::Metal,
-        Kind::GantryShaft => BlockMaterial::Metal,
+        Kind::GantryShaft | Kind::Flywheel | Kind::ChainConveyor => BlockMaterial::Metal,
+        Kind::CuckooClock | Kind::MysteriousCuckooClock => WOODEN,
         Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
         Kind::BrassEncasedShaft
@@ -165,6 +171,9 @@ pub const MATERIALS: &[(&str, &str)] = &[
     ("crushed_raw_copper", "Crushed Copper Ore"),
     ("crushed_raw_zinc", "Crushed Zinc Ore"),
     ("raw_zinc", "Raw Zinc"),
+    ("pulp", "Pulp"),
+    ("transmitter", "Transmitter"),
+    ("cardboard", "Cardboard"),
     ("zinc_ingot", "Zinc Ingot"),
     ("zinc_nugget", "Zinc Nugget"),
     ("copper_nugget", "Copper Nugget"),
@@ -189,6 +198,7 @@ pub const MATERIALS: &[(&str, &str)] = &[
 /// Plain blocks: id, name, material, the tool level digging needs (None: any), hardness.
 pub const PLAIN_BLOCKS: &[(&str, &str, BlockMaterial, Option<ToolLevel>, f32)] = &[
     ("zinc_ore", "Zinc Ore", BlockMaterial::Stone, Some(ToolLevel::Stone), 3.0),
+    ("cardboard_block", "Cardboard Block", BlockMaterial::Wool, None, 0.5),
     ("deepslate_zinc_ore", "Deepslate Zinc Ore", BlockMaterial::Stone, Some(ToolLevel::Stone), 4.5),
     ("raw_zinc_block", "Block of Raw Zinc", BlockMaterial::Stone, Some(ToolLevel::Stone), 5.0),
     ("zinc_block", "Block of Zinc", BlockMaterial::Metal, Some(ToolLevel::Stone), 5.0),
@@ -284,6 +294,10 @@ fn texture(name: &str) -> &'static [u8] {
         "scorchia" => tex!("scorchia"),
         "scoria" => tex!("scoria"),
         "veridium" => tex!("veridium"),
+        "pulp" => tex!("pulp"),
+        "transmitter" => tex!("transmitter"),
+        "cardboard" => tex!("cardboard"),
+        "cardboard_block" => tex!("cardboard_block"),
         _ => unreachable!("no texture for {name}"),
     }
 }
@@ -359,6 +373,19 @@ pub fn content() -> Content {
     }
     for &(name, block, slab) in crate::palette::SLABS {
         c = c.recipe(CustomRecipe::shaped(name, &["XXX"]).key('X', block).makes(slab, 6));
+    }
+    // Windows and framed glass (`AllPaletteBlocks`): see-through, cut or framed from glass.
+    for &(id, name, pic, frame) in crate::palette::WINDOWS {
+        c = c.block(CustomBlock::new(id, name, pic).material(BlockMaterial::Stone).hardness(0.3).see_through());
+        match frame {
+            Some(f) => c = c.recipe(CustomRecipe::shaped(id, &[" # ", "#X#"]).key('#', f).key('X', "minecraft:glass").makes(&format!("create:{id}"), 2)),
+            None => c = c.recipe(CustomRecipe::stonecutting(&format!("{id}_from_glass_stonecutting"), "minecraft:glass").makes(&format!("create:{id}"), 1)),
+        }
+    }
+    for &(id, name, pic) in crate::palette::IRON_BLOCKS {
+        c = c
+            .block(CustomBlock::new(id, name, pic).material(BlockMaterial::Metal).hardness(5.0).needs(ToolLevel::Stone))
+            .recipe(CustomRecipe::stonecutting(&format!("{id}_from_ingots_iron_stonecutting"), "minecraft:iron_ingot").makes(&format!("create:{id}"), 2));
     }
     for &(id, name, material, needs, hardness) in PLAIN_BLOCKS {
         let mut b = CustomBlock::new(id, name, texture(id)).material(material).hardness(hardness);
@@ -495,6 +522,21 @@ pub fn content() -> Content {
         .block(CustomBlock::new("gantry_carriage", "Gantry Carriage", tex!("gantry_carriage_side")).front(tex!("gantry_carriage_front")).bottom(tex!("gantry_carriage_back")).material(WOODEN).hardness(1.5).turns(BlockTurn::Facing))
         .block(CustomBlock::new("rope", "Rope", tex!("rope")).material(BlockMaterial::Wool).hardness(0.5).drops_nothing())
         .block(CustomBlock::new("pulley_magnet", "Pulley Magnet", tex!("pulley_magnet_side")).top(tex!("rope")).bottom(tex!("pulley_magnet_bottom")).material(BlockMaterial::Metal).hardness(0.5).drops_nothing())
+        .block(CustomBlock::new("packager", "Packager", tex!("packager_side")).front(tex!("packager_front")).material(BlockMaterial::Metal).hardness(2.0).turns(BlockTurn::Facing))
+        .item(CustomItem::new("cardboard_package", "Package", tex!("cardboard_package")).max_stack(1))
+        .item(CustomItem::new("package_filter", "Package Filter", tex!("package_filter")))
+        .block(CustomBlock::new("package_frogport", "Package Frogport", tex!("frogport_side")).top(tex!("frogport_top")).material(BlockMaterial::Metal).hardness(1.5))
+        .block(CustomBlock::new("stock_link", "Stock Link", tex!("stock_link")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(CustomBlock::new("stock_ticker", "Stock Ticker", tex!("stock_ticker_side")).top(tex!("stock_ticker_top")).material(BlockMaterial::Metal).hardness(1.5))
+        .block(CustomBlock::new("redstone_requester", "Redstone Requester", tex!("requester_side")).top(tex!("requester_top")).material(BlockMaterial::Metal).hardness(1.5))
+        .block(CustomBlock::new("desk_bell", "Desk Bell", tex!("desk_bell_side")).top(tex!("desk_bell_top")).material(BlockMaterial::Metal).hardness(0.8).emits_redstone())
+        .block(CustomBlock::new("peculiar_bell", "Peculiar Bell", tex!("peculiar_bell")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(CustomBlock::new("haunted_bell", "Haunted Bell", tex!("haunted_bell")).material(BlockMaterial::Metal).hardness(1.0).light(4))
+        .block(CustomBlock::new("placard", "Placard", tex!("placard")).material(BlockMaterial::Metal).hardness(0.5).see_through().emits_redstone())
+        .block(CustomBlock::new("item_hatch", "Item Hatch", tex!("item_hatch")).material(BlockMaterial::Metal).hardness(1.5))
+        .item(CustomItem::new("vertical_gearbox", "Vertical Gearbox", tex!("vertical_gearbox")))
+        .item(CustomItem::new("tree_fertilizer", "Tree Fertilizer", tex!("tree_fertilizer")))
+        .block(CustomBlock::new("water_wheel_structure", "Large Water Wheel", tex!("water_wheel_structure")).material(WOODEN).hardness(2.0).drops_nothing())
         .block(CustomBlock::new("sail_frame", "Windmill Sail Frame", tex!("sail_frame")).material(BlockMaterial::Wool).hardness(0.8).turns(BlockTurn::Facing))
         .item(CustomItem::new("super_glue", "Super Glue", tex!("super_glue")).max_stack(1))
         .block(CustomBlock::new("nixie_tube", "Nixie Tube", tex!("nixie_side")).front(tex!("nixie_front")).material(BlockMaterial::Metal).hardness(1.0).turns(BlockTurn::Horizontal).light(4));
