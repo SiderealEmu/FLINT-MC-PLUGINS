@@ -182,6 +182,40 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   and what is on the hour hand's far end (not stuck to it) as a minute hand, to the time
   of day. Sneak-use it with an empty hand to change which hand shows what (hours first,
   minutes first, or a 24-hour hour hand).
+- **Elevator pulley:** use it with an empty hand while its shaft turns to pick up the
+  cabin hanging below it (use it again to put the cabin down). The cabin needs one
+  redstone contact on a side; elevator contacts on the wall in front of that contact,
+  facing the cabin, are its floors. A redstone signal on a floor's contact, or using it
+  with an empty hand, calls the cabin there; it speeds up and slows down as Create's does,
+  and the floor's contact pulses when it arrives.
+- **Minecart contraptions:** Flint has no rails of a plugin's own, so the cart assembler
+  goes *under* a vanilla rail. What stands on the rail (and what is joined to it) rides a
+  minecart that rolls over the assembler, turning as the cart turns, its drills and
+  harvesters working. Under a regular rail the assembler picks up with a redstone signal
+  and puts down without one; under a powered rail it does the same and speeds the cart on
+  or brakes it; under a detector rail it loads an empty cart and unloads a full one; under
+  an activator rail it only unloads, while powered. Use the assembler with an empty hand to
+  choose how the structure turns.
+- **Display link and board:** use a display link's item on a display board, a nixie tube
+  or a sign, then place the link on the block to read. Every second (unless it has a
+  redstone signal) it writes what it reads: a part's speed or stress, how full a container
+  or tank is, the items in it, the time on a clockwork bearing, a nixie row's text, a
+  depot's item, or text of your own. Use the link with an empty hand to choose what it
+  shows and on which line. Display boards facing the same way join; each row is a line,
+  four characters to a block.
+- **Trains:** lay train track block by block (each piece runs the way it faces; pieces join
+  ahead and behind, one block up or down for a slope, and the line turns where a piece meets
+  one running across it). Put a train station beside the track, bogeys on the track and the
+  train on them (glued, as any contraption) with train controls on it. Use the station
+  with an empty hand to name it, put together the train standing there or take it apart,
+  board it to drive (forward and back, jump to brake, left and right at junctions, sneak
+  to get off), or give it a schedule of stations to go round, waiting at each. Trains reach
+  28 blocks a second (14 on turns), gaining 3 a second each second, find their way through
+  junctions and back up to a station behind them. Operators can do the same with
+  `/create station <x> <y> <z> name|assemble|apart|drive|schedule <wait> <stations>|stop`.
+  The whole train is one rigid structure for now.
+- **Redstone contact:** two facing each other both give a signal; one moving on a
+  structure past another gives it a pulse.
 - **Seats:** use one to sit down (sneak to get up). A mob that walks onto a seat sits
   too; use the seat to send it off. Dye recolours a seat.
 - **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,
