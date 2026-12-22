@@ -9,7 +9,7 @@ allow_flight = true, and ops.json naming MarkOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/landmarks_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: seals, bosses, champions, attacks, gear, loot, places. All of them when none is named.
+Parts: seals, bosses, champions, attacks, gear, loot, places, halls. All of them when none is named.
 `places` takes ids after it (`places:windmill,old_castle`), and `places:2/3` is the second
 third of all: it goes to one of each in the world as it was made, and finds it.
 """
@@ -344,6 +344,93 @@ def loot(op):
         expect("Unlocked" in r2 or "No new recipes" in r2, f"there is a recipe for {r} ({r2})")
 
 
+def chunk_blocks(d, state):
+    """Where a block state is in a chunk packet (id 47): the chunk, and its places there."""
+    import struct
+    vi = javabot.rvi
+    cx, cz = struct.unpack(">ii", d[:8])
+    n, j = vi(d, 8)
+    for _ in range(n):  # height maps
+        _, j = vi(d, j)
+        size, j = vi(d, j)
+        j += 8 * size
+    _, j = vi(d, j)
+    out = []
+    for sec in range(24):
+        j += 4  # how many blocks and fluids
+        for kind, cells in (("block", 4096), ("biome", 4096)):
+            bits, j = d[j], j + 1
+            palette = None
+            if bits == 0:
+                _, j = vi(d, j)
+                continue
+            if bits <= 8:
+                size, j = vi(d, j)
+                palette = []
+                for _ in range(size):
+                    v, j = vi(d, j)
+                    palette.append(v)
+            each = 64 // bits
+            words = -(-cells // each)
+            if kind == "block" and (palette is None or state in palette):
+                longs = struct.unpack(f">{words}Q", d[j:j + 8 * words])
+                want = palette.index(state) if palette is not None else state
+                for i in range(cells):
+                    if longs[i // each] >> (i % each * bits) & (1 << bits) - 1 == want:
+                        out.append((cx * 16 + (i & 15), sec * 16 - 64 + (i >> 8), cz * 16 + (i >> 4 & 15)))
+            j += 8 * words
+    return out
+
+
+def halls(op, only=""):
+    """The nine bosses where they belong: every seal in the world as it was made wakes its own."""
+    state = 26016  # minecraft:lodestone
+    for id, name, group, size, boss in (p for p in PLACES if p[4] and (not only or p[0] in only.split(","))):
+        op.run("gamemode spectator @s", 0.1)
+        op.said.clear()
+        said = " ".join(op.run(f"landmarks locate {id}", 0.5) + op.said)
+        m = re.search(r"is at (-?\d+) ~ (-?\d+)", said)
+        if not m:
+            expect(False, f"{name}: none near ({said})")
+            continue
+        x, z = map(int, m.groups())
+        op.run(f"tp @s {x + 3000} 300 {z}", 1.0)
+        op.seen.clear()
+        op.run(f"tp @s {x + 8} 120 {z + 8}", 5.0)
+        found = []
+        for pid, d in op.seen:
+            if len(d) > 4000 and pid == CHUNK:
+                found += chunk_blocks(d, state)
+        found = [f for f in found if abs(f[0] - x) < 90 and abs(f[2] - z) < 90]
+        if not expect(len(found) == 1, f"{name} has one seal: {found}"):
+            continue
+        at = found[0]
+        op.run("landmarks clear", 0.1)
+        op.run(f"tp @s {at[0] + 2.5} {at[1]} {at[2] + .5}", 1.0)
+        op.run("gamemode survival @s", 0.1)
+        tough(op)
+        hold(op, "minecraft:air")
+        op.run("attribute @s minecraft:gravity base set 0", 0.1)
+        op.seen.clear()
+        op.use_on(*at)
+        op.pump(3.9)
+        who = f"@e[type=landmarks:{boss},limit=1]"
+        pos = [float(p) for p in re.findall(r"-?[\d.]+(?=d)", data(op, who, "Pos"))]
+        near = len(pos) == 3 and abs(pos[0] - at[0]) < 8 and abs(pos[2] - at[2]) < 8 and abs(pos[1] - at[1]) < 4
+        expect(near, f"and {boss} steps out beside it: seal {at}, boss {[round(p, 1) for p in pos]}")
+        op.pump(10)
+        pos = [float(p) for p in re.findall(r"-?[\d.]+(?=d)", data(op, who, "Pos"))]
+        blessed = any(raw(op, w) for w in ("not where it belongs",))
+        expect(len(pos) == 3 and not blessed and op.health < 1000, f"and fights ({1000 - op.health:.0f} hurt, now at {[round(p, 1) for p in pos]})")
+        op.run("landmarks clear", 0.2)
+        tough(op, False)
+    op.run("attribute @s minecraft:gravity base set 0.08", 0.1)
+    op.run("gamemode creative @s", 0.1)
+
+
+CHUNK = 47
+
+
 def places(op, which=""):
     ids = [p for p in PLACES]
     if "/" in which:
@@ -410,9 +497,9 @@ def main():
     if op.health <= 0:
         op.send(12, b"\x00")
         op.pump(1.0)
-    parts = {"seals": seals, "bosses": bosses, "champions": champions, "attacks": attacks, "gear": gear, "loot": loot, "places": places}
+    parts = {"seals": seals, "bosses": bosses, "champions": champions, "attacks": attacks, "gear": gear, "loot": loot, "places": places, "halls": halls}
     names = sys.argv[5:] or list(parts)
-    if any(not n.startswith("places") for n in names):
+    if any(not n.startswith(("places", "halls")) for n in names):
         op.run(f"execute in minecraft:overworld run tp @s {X + .5} {Y} {Z + .5}", 3)
         op.run(f"fill {X - 24} {Y - 1} {Z - 24} {X + 24} {Y - 1} {Z + 24} minecraft:polished_blackstone", 0.3)
     for name in names:
