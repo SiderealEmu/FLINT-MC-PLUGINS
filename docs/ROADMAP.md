@@ -101,9 +101,20 @@ engine.
 
 ## Phase 5: contraptions
 
-Mechanical bearings and windmills (windmill bearing as a source), pistons, gantries,
-pulleys, minecart contraptions, schematics and the schematicannon. Needs plugin entities
-and moving structures (#11).
+Built on Flint's moving structures (plugin API 0.23+). Done: the mechanical piston and
+sticky piston (extension poles, Create's speed and range, pushing the line in front and what
+is stuck to it, stopping at blocks in the way), linear, secondary and radial chassis (sticky
+sides with slime, range form), super glue (two corners glue a box; sneak to remove), slime
+and honey sticking, hanging blocks going along, the mechanical bearing (turns at speed * 3/10
+degrees a tick, puts its blocks down turned the nearest quarter when its shaft stops), the
+windmill bearing (sails and wool, one RPM per eight sails up to 16, 512 SU per RPM, started
+by hand) and sails (dyed with dye, cleared with shears). Glue and chassis settings ride along.
+
+Flint's structures are not solid: players walk through moving blocks. Mobs and players
+standing on top of a moving piston load are carried with it. Still to do: gantries, rope and
+elevator pulleys, the clockwork bearing, minecart contraptions and contraption actors (drills,
+saws, harvesters, ploughs, deployers working while they move), seats, the redstone contact,
+schematics and the schematicannon.
 
 ## Phase 6: trains
 

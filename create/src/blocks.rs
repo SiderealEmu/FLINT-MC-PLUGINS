@@ -81,6 +81,10 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Turntable, name: "turntable", display: "Turntable", style: Style::Fixed },
     Def { kind: Kind::Crafter, name: "mechanical_crafter", display: "Mechanical Crafter", style: Style::HorizontalFacing },
     Def { kind: Kind::SequencedGearshift, name: "sequenced_gearshift", display: "Sequenced Gearshift", style: Style::Axis },
+    Def { kind: Kind::Piston, name: "mechanical_piston", display: "Mechanical Piston", style: Style::Facing },
+    Def { kind: Kind::StickyPiston, name: "sticky_mechanical_piston", display: "Sticky Mechanical Piston", style: Style::Facing },
+    Def { kind: Kind::Bearing, name: "mechanical_bearing", display: "Mechanical Bearing", style: Style::Facing },
+    Def { kind: Kind::Windmill, name: "windmill_bearing", display: "Windmill Bearing", style: Style::Facing },
 ];
 
 pub fn def(kind: Kind) -> &'static Def {

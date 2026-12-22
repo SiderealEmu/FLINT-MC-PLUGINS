@@ -1,0 +1,671 @@
+//! Contraptions (`content/contraptions`): blocks picked up from the world and moved as one.
+//!
+//! What a piston, bearing, pulley or gantry takes along is found the way Create's
+//! `Contraption.searchMovedStructure` finds it: from the block in front of it, every block in
+//! the way it moves, everything stuck to those by slime or honey, by super glue or by a
+//! chassis, and what hangs on them (torches, ladders, buttons, rails...). Flint's moving
+//! structures carry them; when they stop they are put back down as blocks.
+
+use crate::kinetics::{Axis, Dir, Pos};
+use crate::plugin::Create;
+use crate::processing::{delete_thing, save_thing};
+use crate::state::{self, Key};
+use crate::world;
+use flint_plugin::prelude::*;
+use std::collections::{HashSet, VecDeque};
+
+pub const LINEAR: &str = "create:linear_chassis";
+pub const SECONDARY: &str = "create:secondary_linear_chassis";
+pub const RADIAL: &str = "create:radial_chassis";
+pub const GLUE: &str = "create:super_glue";
+/// `maxBlocksMoved`, and the most Flint moves in one structure.
+pub const MAX_BLOCKS: usize = 2048;
+/// `maxChassisRange`.
+pub const MAX_CHASSIS_RANGE: u8 = 16;
+/// How far apart the corners of one patch of glue can be (`SuperGlueSelectionHandler`).
+const GLUE_RANGE: i32 = 24;
+
+/// A patch of super glue (`SuperGlueEntity`): the blocks in the box stick to each other.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glue {
+    pub dim: u8,
+    pub min: Pos,
+    pub max: Pos,
+}
+
+impl Glue {
+    fn contains(&self, dim: u8, p: Pos) -> bool {
+        dim == self.dim && (self.min.x..=self.max.x).contains(&p.x) && (self.min.y..=self.max.y).contains(&p.y) && (self.min.z..=self.max.z).contains(&p.z)
+    }
+}
+
+/// A chassis's sticky sides (one bit per `Dir::ALL` entry) and its range.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Chassis {
+    pub sticky: u8,
+    pub range: u8,
+}
+
+fn bit(d: Dir) -> u8 {
+    1 << Dir::ALL.iter().position(|x| *x == d).unwrap()
+}
+
+/// Glue rows sit under the dimension's own (`things` keeps one row per place).
+const GLUE_DIM: u8 = 150;
+
+pub fn load_glue(c: &mut Create, k: Key, data: &str) {
+    let n: Vec<i32> = data.split('|').filter_map(|s| s.parse().ok()).collect();
+    if n.len() == 3 {
+        c.glue.push(Glue { dim: k.0 - GLUE_DIM, min: k.1, max: Pos::new(n[0], n[1], n[2]) });
+    }
+}
+
+pub fn load_chassis(c: &mut Create, k: Key, data: &str) {
+    let n: Vec<u8> = data.split('|').filter_map(|s| s.parse().ok()).collect();
+    if n.len() == 2 {
+        c.chassis.insert(k, Chassis { sticky: n[0], range: n[1] });
+    }
+}
+
+fn save_chassis(c: &Create, k: &Key) {
+    if let Some(ch) = c.chassis.get(k) {
+        save_thing(k, "chassis", format!("{}|{}", ch.sticky, ch.range));
+    }
+}
+
+fn glue_key(g: &Glue) -> Key {
+    (g.dim + GLUE_DIM, g.min)
+}
+
+pub fn is_glued(c: &Create, dim: u8, a: Pos, d: Dir) -> bool {
+    let b = a.offset(d);
+    c.glue.iter().any(|g| g.contains(dim, a) && g.contains(dim, b))
+}
+
+pub fn block(dim: u8, p: Pos) -> String {
+    server::get_block(state::block_pos(&(dim, p)))
+}
+
+fn is_chassis(id: &str) -> bool {
+    matches!(id, LINEAR | SECONDARY | RADIAL)
+}
+
+fn axis_of(s: &str) -> Axis {
+    match world::prop(s, "axis") {
+        Some("x") => Axis::X,
+        Some("z") => Axis::Z,
+        _ => Axis::Y,
+    }
+}
+
+fn facing(s: &str) -> Option<Dir> {
+    world::prop(s, "facing").and_then(Dir::from_name)
+}
+
+/// `BlockMovementChecks.isMovementNecessary`: air, fluids and what a block can be put into
+/// stay where they are.
+pub fn needs_moving(s: &str) -> bool {
+    if world::is_air(s) || world::id(s) == "minecraft:water" || world::id(s) == "minecraft:lava" {
+        return false;
+    }
+    !matches!(
+        world::id(s),
+        "minecraft:short_grass" | "minecraft:tall_grass" | "minecraft:fern" | "minecraft:large_fern" | "minecraft:dead_bush"
+            | "minecraft:fire" | "minecraft:soul_fire" | "minecraft:vine" | "minecraft:seagrass" | "minecraft:tall_seagrass"
+            | "minecraft:light" | "minecraft:structure_void" | "minecraft:bubble_column"
+    ) && s != "minecraft:snow[layers=1]"
+}
+
+/// `BlockMovementChecks.isMovementAllowed`: what nothing moves.
+pub fn movable(s: &str) -> bool {
+    let id = world::id(s);
+    if matches!(world::prop(s, "extended"), Some("true")) && matches!(id, "minecraft:piston" | "minecraft:sticky_piston") {
+        return false;
+    }
+    !matches!(
+        id,
+        "minecraft:bedrock" | "minecraft:obsidian" | "minecraft:crying_obsidian" | "minecraft:respawn_anchor" | "minecraft:barrier"
+            | "minecraft:end_portal_frame" | "minecraft:end_portal" | "minecraft:nether_portal" | "minecraft:end_gateway"
+            | "minecraft:reinforced_deepslate" | "minecraft:command_block" | "minecraft:chain_command_block"
+            | "minecraft:repeating_command_block" | "minecraft:structure_block" | "minecraft:jigsaw" | "minecraft:moving_piston"
+            | "minecraft:piston_head" | "minecraft:test_block" | "minecraft:test_instance_block"
+    )
+}
+
+/// Which way a block leans on its neighbour (`BlockMovementChecks.isBlockAttachedTowards`
+/// for vanilla's hanging and standing blocks), if it does.
+fn attached_to(s: &str) -> Vec<Dir> {
+    let id = world::id(s).strip_prefix("minecraft:").unwrap_or("");
+    let f = facing(s);
+    if id.ends_with("wall_torch") || id == "ladder" || id.ends_with("_wall_sign") || id.ends_with("_wall_banner") || id == "tripwire_hook" || id.ends_with("_wall_hanging_sign") {
+        return f.map(|f| vec![f.opposite()]).unwrap_or_default();
+    }
+    if id.ends_with("_button") || id == "lever" || id == "grindstone" {
+        return match world::prop(s, "face") {
+            Some("floor") => vec![Dir::Down],
+            Some("ceiling") => vec![Dir::Up],
+            _ => f.map(|f| vec![f.opposite()]).unwrap_or_default(),
+        };
+    }
+    if id == "lantern" || id == "soul_lantern" || id.ends_with("copper_lantern") {
+        return vec![if world::prop(s, "hanging") == Some("true") { Dir::Up } else { Dir::Down }];
+    }
+    if id.ends_with("_hanging_sign") {
+        return vec![Dir::Up];
+    }
+    if id.ends_with("_door") {
+        return if world::prop(s, "half") == Some("upper") { vec![Dir::Down] } else { vec![Dir::Down, Dir::Up] };
+    }
+    if id == "bell" {
+        return match world::prop(s, "attachment") {
+            Some("ceiling") => vec![Dir::Up],
+            Some("floor") => vec![Dir::Down],
+            _ => f.map(|f| vec![f, f.opposite()]).unwrap_or_default(),
+        };
+    }
+    let below = id == "torch" || id == "redstone_torch" || id == "soul_torch" || id.contains("copper_torch") && !id.contains("wall")
+        || id == "redstone_wire" || id.ends_with("rail") || id.ends_with("_carpet") || id.ends_with("pressure_plate")
+        || id == "repeater" || id == "comparator" || id.ends_with("_sign") || id.ends_with("_banner") || id == "flower_pot"
+        || id.starts_with("potted_") || id.ends_with("_sapling") || id == "cake" || id == "candle" || id.ends_with("_candle");
+    if below {
+        return vec![Dir::Down];
+    }
+    Vec::new()
+}
+
+/// `BlockMovementChecks.isBrittle`: blocks that hang on another and are not pushed along
+/// a line by themselves.
+pub fn brittle(s: &str) -> bool {
+    !attached_to(s).is_empty()
+}
+
+/// `BlockMovementChecks.isNotSupportive`: the sides that push nothing on (a drill's bit,
+/// a saw's blade, a bearing's or piston head's face).
+fn not_supportive(s: &str, d: Dir) -> bool {
+    let id = world::id(s);
+    matches!(id, "create:mechanical_drill" | "create:mechanical_saw" | "create:mechanical_bearing" | "create:windmill_bearing" | "create:mechanical_piston_head")
+        && facing(s) == Some(d)
+}
+
+/// Slime and honey (`IBlockStateExtension.canStickTo`): either sticks to anything but the
+/// other.
+fn sticks(a: &str, b: &str) -> bool {
+    let (a, b) = (world::id(a), world::id(b));
+    let sticky = |x: &str| x == "minecraft:slime_block" || x == "minecraft:honey_block";
+    (sticky(a) || sticky(b)) && !(sticky(a) && sticky(b) && a != b)
+}
+
+/// A chassis's sticky side for a face, if that face can be sticky (`getGlueableSide`).
+fn glueable(s: &str, face: Dir) -> bool {
+    let axis = axis_of(s);
+    match world::id(s) {
+        LINEAR | SECONDARY => face.axis() == axis,
+        RADIAL => face.axis() != axis,
+        _ => false,
+    }
+}
+
+fn chassis_of(c: &Create, dim: u8, p: Pos) -> Chassis {
+    c.chassis.get(&(dim, p)).copied().unwrap_or(Chassis { sticky: 0, range: MAX_CHASSIS_RANGE / 2 })
+}
+
+/// `ChassisBlockEntity.addAttachedChasses` and `getIncludedBlockPositions`.
+fn chassis_blocks(c: &Create, dim: u8, p: Pos, s: &str, forced: Option<Dir>) -> (Vec<Pos>, Vec<Pos>) {
+    let id = world::id(s);
+    let axis = axis_of(s);
+    let ch = chassis_of(c, dim, p);
+    let range = ch.range as i32;
+    let mut more = Vec::new();
+    let mut included = Vec::new();
+    if id == RADIAL {
+        for d in Dir::ALL.into_iter().filter(|d| d.axis() == axis) {
+            let n = block(dim, p.offset(d));
+            if world::id(&n) == RADIAL && axis_of(&n) == axis {
+                more.push(p.offset(d));
+            }
+        }
+        for face in Dir::ALL.into_iter().filter(|d| d.axis() != axis) {
+            if ch.sticky & bit(face) == 0 {
+                continue;
+            }
+            let mut frontier = VecDeque::from([p.offset(face)]);
+            let mut seen = HashSet::new();
+            while let Some(q) = frontier.pop_front() {
+                if !seen.insert(q) {
+                    continue;
+                }
+                let (dx, dy, dz) = ((q.x - p.x) as f32, (q.y - p.y) as f32, (q.z - p.z) as f32);
+                if (dx * dx + dy * dy + dz * dz).sqrt() >= range as f32 + 0.5 {
+                    continue;
+                }
+                let qs = block(dim, q);
+                if !needs_moving(&qs) || brittle(&qs) {
+                    continue;
+                }
+                included.push(q);
+                for d in Dir::ALL.into_iter().filter(|d| d.axis() != axis) {
+                    if !not_supportive(&qs, d) {
+                        frontier.push_back(q.offset(d));
+                    }
+                }
+            }
+        }
+        return (more, included);
+    }
+    for d in Dir::ALL {
+        let n = block(dim, p.offset(d));
+        if world::id(&n) == id && axis_of(&n) == axis {
+            more.push(p.offset(d));
+        }
+    }
+    for face in Dir::ALL.into_iter().filter(|d| d.axis() == axis) {
+        let sticky = ch.sticky & bit(face) != 0;
+        if forced != Some(face) && !sticky {
+            continue;
+        }
+        for i in 1..=range {
+            let q = Pos::new(p.x + face.normal().0 * i, p.y + face.normal().1 * i, p.z + face.normal().2 * i);
+            let qs = block(dim, q);
+            if !needs_moving(&qs) || brittle(&qs) {
+                break;
+            }
+            included.push(q);
+            if not_supportive(&qs, face) {
+                break;
+            }
+        }
+    }
+    (more, included)
+}
+
+/// `Contraption.searchMovedStructure`: the blocks that go along, starting from `start`,
+/// moving `forced` (pistons, pulleys and gantries) or turning (bearings). `anchors` stay.
+pub fn gather(c: &Create, dim: u8, start: &[Pos], forced: Option<Dir>, anchors: &HashSet<Pos>) -> Result<Vec<Pos>, String> {
+    let mut frontier: VecDeque<Pos> = start.iter().copied().collect();
+    let mut visited = HashSet::new();
+    let mut out = Vec::new();
+    while let Some(p) = frontier.pop_front() {
+        if !visited.insert(p) || anchors.contains(&p) {
+            continue;
+        }
+        if !(-64..320).contains(&p.y) {
+            continue;
+        }
+        let s = block(dim, p);
+        if !needs_moving(&s) {
+            continue;
+        }
+        if !movable(&s) {
+            return Err(format!("{} at {} {} {} cannot be moved", world::id(&s), p.x, p.y, p.z));
+        }
+        if is_chassis(world::id(&s)) {
+            let (more, included) = chassis_blocks(c, dim, p, &s, forced);
+            frontier.extend(more.into_iter().chain(included).filter(|q| !visited.contains(q)));
+        }
+        for d in Dir::ALL {
+            let q = p.offset(d);
+            if visited.contains(&q) || anchors.contains(&q) {
+                continue;
+            }
+            let qs = block(dim, q);
+            if !needs_moving(&qs) {
+                continue;
+            }
+            if !movable(&qs) {
+                if Some(d) == forced {
+                    return Err(format!("{} at {} {} {} is in the way", world::id(&qs), q.x, q.y, q.z));
+                }
+                continue;
+            }
+            let glued = is_glued(c, dim, p, d);
+            let hangs = attached_to(&qs).contains(&d.opposite());
+            let stuck = !brittle(&qs) && sticks(&s, &qs) && !not_supportive(&s, d) && !not_supportive(&qs, d.opposite());
+            let pushed = Some(d) == forced && !not_supportive(&s, d);
+            if glued || hangs || stuck || pushed {
+                frontier.push_back(q);
+            }
+        }
+        out.push(p);
+        if out.len() > MAX_BLOCKS {
+            return Err(format!("more than {MAX_BLOCKS} blocks"));
+        }
+    }
+    Ok(out)
+}
+
+/// How far a set of blocks can go `d` (at most `most` blocks) before something that does
+/// not make way is in front of one of them. `through` are places that count as free (the
+/// block driving them, which its own poles pass through).
+pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &HashSet<Pos>) -> i32 {
+    let mut free = most;
+    for p in moving {
+        if moving.contains(&p.offset(d)) {
+            continue;
+        }
+        let mut q = *p;
+        for step in 0..free {
+            q = q.offset(d);
+            if moving.contains(&q) {
+                break;
+            }
+            if through.contains(&q) {
+                continue;
+            }
+            if needs_moving(&block(dim, q)) {
+                free = step;
+                break;
+            }
+        }
+    }
+    free
+}
+
+/// What goes along with a structure besides its blocks: its chassis's sticky sides and
+/// range, and its patches of glue (`SuperGlueEntity` rides with the contraption), as places
+/// counted from the block it turns round.
+#[derive(Clone, Debug, Default)]
+pub struct Carried {
+    pub chassis: Vec<(Pos, Chassis)>,
+    pub glue: Vec<(Pos, Pos)>,
+}
+
+fn rel(p: Pos, middle: Pos) -> Pos {
+    Pos::new(p.x - middle.x, p.y - middle.y, p.z - middle.z)
+}
+
+/// Picks blocks up as a moving structure turning round `middle`; the port's own blocks
+/// among them are forgotten (their machines stop) until they are put down again.
+pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32, String> {
+    let states: Vec<(BlockPos, String)> = blocks.iter().map(|p| (state::block_pos(&(dim, *p)), block(dim, *p))).collect();
+    let id = server::lift_structure(&states.iter().map(|(b, _)| *b).collect::<Vec<_>>(), state::block_pos(&(dim, middle)))?;
+    let set: HashSet<Pos> = blocks.iter().copied().collect();
+    let mut carried = Carried::default();
+    for p in blocks {
+        if let Some(ch) = c.chassis.get(&(dim, *p)) {
+            carried.chassis.push((rel(*p, middle), *ch));
+        }
+    }
+    let (going, staying): (Vec<Glue>, Vec<Glue>) = c.glue.iter().partition(|g| set.iter().any(|p| g.contains(dim, *p)));
+    for g in &going {
+        carried.glue.push((rel(g.min, middle), rel(g.max, middle)));
+        delete_thing(&glue_key(g));
+    }
+    c.glue = staying;
+    for (b, s) in states {
+        if s.starts_with("create:") {
+            c.changed(b, &s, "minecraft:air");
+        }
+    }
+    c.carried.insert(uuid(id), carried);
+    Ok(id)
+}
+
+/// Where the blocks of a structure are now, rounded to the nearest block.
+pub fn places(id: i32) -> Vec<BlockPos> {
+    let Some(st) = server::get_structure(id) else { return Vec::new() };
+    server::structure_blocks(id)
+        .into_iter()
+        .map(|b| {
+            let v = st.turn.apply(Vec3::new(b.x as f64, b.y as f64, b.z as f64));
+            let l = &st.at;
+            BlockPos::in_dimension(l.dimension, (l.x + v.x).floor() as i32, (l.y + v.y).floor() as i32, (l.z + v.z).floor() as i32)
+        })
+        .collect()
+}
+
+/// Puts a structure's blocks down where it is; the port's own blocks among them start
+/// working again there, and its chassis and glue come back where they landed. False when
+/// something is in the way (it stays a structure).
+pub fn land(c: &mut Create, id: i32) -> bool {
+    let at = places(id);
+    let Some(st) = server::get_structure(id) else { return false };
+    let key = uuid(id);
+    if server::land_structure(id).is_err() {
+        return false;
+    }
+    let dim = state::dim_id(st.at.dimension);
+    let place = |r: Pos| {
+        let v = st.turn.apply(Vec3::new(r.x as f64, r.y as f64, r.z as f64));
+        Pos::new((st.at.x + v.x).floor() as i32, (st.at.y + v.y).floor() as i32, (st.at.z + v.z).floor() as i32)
+    };
+    let carried = c.carried.remove(&key).unwrap_or_default();
+    for (r, ch) in carried.chassis {
+        // Sticky sides turn with the chassis.
+        let mut sticky = 0;
+        for d in Dir::ALL {
+            if ch.sticky & bit(d) != 0 {
+                let (x, y, z) = d.normal();
+                let v = st.turn.apply(Vec3::new(x as f64, y as f64, z as f64));
+                if let Some(nd) = Dir::ALL.into_iter().find(|n| {
+                    let (a, b, cc) = n.normal();
+                    (a as f64 - v.x).abs() < 0.5 && (b as f64 - v.y).abs() < 0.5 && (cc as f64 - v.z).abs() < 0.5
+                }) {
+                    sticky |= bit(nd);
+                }
+            }
+        }
+        let k = (dim, place(r));
+        c.chassis.insert(k, Chassis { sticky, range: ch.range });
+        save_chassis(c, &k);
+    }
+    for (a, b) in carried.glue {
+        let (a, b) = (place(a), place(b));
+        let g = Glue { dim, min: Pos::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)), max: Pos::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)) };
+        save_thing(&glue_key(&g), "glue", format!("{}|{}|{}", g.max.x, g.max.y, g.max.z));
+        c.glue.push(g);
+    }
+    for b in at {
+        let s = server::get_block(b);
+        if s.starts_with("create:") {
+            c.changed(b, "minecraft:air", &s);
+        }
+    }
+    true
+}
+
+/// The entity id of a structure saved by its uuid (ids change with a restart).
+pub fn find(uuid: &str) -> Option<i32> {
+    server::structures().into_iter().find(|id| server::get_entity(*id).is_some_and(|e| e.uuid == uuid))
+}
+
+pub fn uuid(id: i32) -> String {
+    server::get_entity(id).map(|e| e.uuid).unwrap_or_default()
+}
+
+/// Sends a structure straight on at `v` blocks a tick.
+pub fn drive(id: i32, d: Dir, v: f64) {
+    let (x, y, z) = d.normal();
+    let motion = StructureMotion { velocity: Vec3::new(x as f64 * v, y as f64 * v, z as f64 * v), ..StructureMotion::STILL };
+    let _ = server::drive_structure(id, motion);
+}
+
+/// Carries what stands on the moving blocks along with them (`ContraptionCollider`, for
+/// riders on top): mobs, items and players on a block's top face go where it goes.
+pub fn carry(dim: u8, top: &[Pos], d: Dir, v: f64) {
+    if top.is_empty() {
+        return;
+    }
+    let (x, y, z) = d.normal();
+    let first = state::block_pos(&(dim, top[0])).center();
+    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for p in top {
+        lo = [lo[0].min(p.x as f64), lo[1].min(p.y as f64), lo[2].min(p.z as f64)];
+        hi = [hi[0].max(p.x as f64 + 1.0), hi[1].max(p.y as f64 + 1.0), hi[2].max(p.z as f64 + 1.0)];
+    }
+    let reach = ((hi[0] - lo[0]).powi(2) + (hi[2] - lo[2]).powi(2)).sqrt() + 2.0;
+    let centre = Location { x: (lo[0] + hi[0]) / 2.0, y: hi[1], z: (lo[2] + hi[2]) / 2.0, ..first };
+    for e in server::entities_near(centre, reach) {
+        let l = e.location;
+        let on = top.iter().any(|p| {
+            let surface = p.y as f64 + 1.0;
+            l.x >= p.x as f64 && l.x < p.x as f64 + 1.0 && l.z >= p.z as f64 && l.z < p.z as f64 + 1.0 && l.y >= surface - 0.3 && l.y <= surface + 0.6
+        });
+        if on && e.kind != "minecraft:text_display" {
+            let top_y = top.iter().filter(|p| l.x >= p.x as f64 && l.x < p.x as f64 + 1.0 && l.z >= p.z as f64 && l.z < p.z as f64 + 1.0).map(|p| p.y as f64 + 1.0).fold(f64::MIN, f64::max);
+            let ny = if y != 0 { top_y + y as f64 * v } else { top_y };
+            e.teleport(Location { x: l.x + x as f64 * v, y: ny.max(l.y.min(top_y)), z: l.z + z as f64 * v, ..l });
+        }
+    }
+}
+
+/// The blocks of a set whose top face is open (nothing of the set above them).
+pub fn tops(set: &HashSet<Pos>) -> Vec<Pos> {
+    set.iter().filter(|p| !set.contains(&p.offset(Dir::Up))).copied().collect()
+}
+
+/// A chassis or glue block changed: chassis are remembered with their sticky sides.
+pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
+    let k = state::key(&pos);
+    if is_chassis(world::id(old)) && !is_chassis(world::id(new)) {
+        if c.chassis.remove(&k).is_some() {
+            delete_thing(&k);
+        }
+    }
+}
+
+/// Use on a chassis: a slime ball (or super glue) makes the side clicked sticky, or every
+/// side when that one already is; sneaking with an empty hand takes the slime off it; an
+/// empty hand sets its range. Super glue elsewhere: two clicks glue the box between.
+pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str) -> bool {
+    if is_chassis(world::id(here)) {
+        let face = clicked_face(player, &k);
+        let slime = held == "minecraft:slime_ball" || held == GLUE;
+        if slime || (held.is_empty() && player.sneaking) {
+            let Some(face) = face.filter(|f| glueable(here, *f)) else { return slime };
+            let mut ch = chassis_of(c, k.0, k.1);
+            if slime && ch.sticky & bit(face) != 0 {
+                for d in Dir::ALL.into_iter().filter(|d| glueable(here, *d)) {
+                    ch.sticky |= bit(d);
+                }
+            } else if slime {
+                ch.sticky |= bit(face);
+            } else {
+                ch.sticky &= !bit(face);
+            }
+            c.chassis.insert(k, ch);
+            save_chassis(c, &k);
+            let sound = if slime { "minecraft:block.slime_block.place" } else { "minecraft:block.slime_block.break" };
+            server::play_sound(sound, state::block_pos(&k).center(), 0.5, 1.0, None);
+            return true;
+        }
+        if held.is_empty() {
+            let ch = chassis_of(c, k.0, k.1);
+            let form = Form::input("Chassis")
+                .label("How many blocks out from each sticky side (or along it) the chassis takes along.")
+                .slider("Range", 1.0, MAX_CHASSIS_RANGE as f32, 1.0, ch.range as f32)
+                .submit("Set");
+            if let Ok(id) = player.show_form(&form) {
+                c.chassis_forms.insert(id, k);
+            }
+            return true;
+        }
+        if held != GLUE {
+            return false;
+        }
+    }
+    if held != GLUE {
+        return false;
+    }
+    if player.sneaking {
+        let before = c.glue.len();
+        let gone: Vec<Glue> = c.glue.iter().filter(|g| g.contains(k.0, k.1)).copied().collect();
+        c.glue.retain(|g| !g.contains(k.0, k.1));
+        for g in &gone {
+            delete_thing(&glue_key(g));
+        }
+        if c.glue.len() != before {
+            server::play_sound("minecraft:block.slime_block.break", state::block_pos(&k).center(), 0.5, 1.0, None);
+            server::send_action_bar(player.id, "§6Super Glue§7: removed");
+        }
+        return true;
+    }
+    match c.glue_first.remove(&player.id) {
+        Some(first) if first.0 == k.0 => {
+            let (a, b) = (first.1, k.1);
+            if (a.x - b.x).abs() > GLUE_RANGE || (a.y - b.y).abs() > GLUE_RANGE || (a.z - b.z).abs() > GLUE_RANGE {
+                server::send_action_bar(player.id, "§cToo far apart");
+                return true;
+            }
+            let g = Glue { dim: k.0, min: Pos::new(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)), max: Pos::new(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)) };
+            c.glue.retain(|o| o.dim != g.dim || o.min != g.min);
+            c.glue.push(g);
+            save_thing(&glue_key(&g), "glue", format!("{}|{}|{}", g.max.x, g.max.y, g.max.z));
+            server::play_sound("minecraft:block.slime_block.place", state::block_pos(&k).center(), 0.5, 1.2, None);
+            show_glue(&g);
+            let n = (g.max.x - g.min.x + 1) * (g.max.y - g.min.y + 1) * (g.max.z - g.min.z + 1);
+            server::send_action_bar(player.id, &format!("§6Super Glue§7: glued §f{n} §7blocks"));
+        }
+        _ => {
+            c.glue_first.insert(player.id, k);
+            server::send_action_bar(player.id, "§6Super Glue§7: now click the opposite corner");
+        }
+    }
+    true
+}
+
+/// A form's answer: the chassis's range.
+pub fn range_form(c: &mut Create, k: Key, range: f32) {
+    let mut ch = chassis_of(c, k.0, k.1);
+    ch.range = (range as u8).clamp(1, MAX_CHASSIS_RANGE);
+    c.chassis.insert(k, ch);
+    save_chassis(c, &k);
+}
+
+/// Slime drips round the edges of a glued box, so it can be seen.
+fn show_glue(g: &Glue) {
+    let at = |x: i32, y: i32, z: i32| state::block_pos(&(g.dim, Pos::new(x, y, z))).center();
+    for (x, y, z) in [(g.min.x, g.min.y, g.min.z), (g.max.x, g.max.y, g.max.z), (g.min.x, g.max.y, g.max.z), (g.max.x, g.min.y, g.min.z)] {
+        let _ = server::spawn_particle("minecraft:item_slime", at(x, y, z), 12, Vec3::new(0.4, 0.4, 0.4), 0.0, None);
+    }
+}
+
+/// Which side of the block at `k` the player is looking at.
+pub fn clicked_face(player: &Player, k: &Key) -> Option<Dir> {
+    let b = player.target_block(8.0)?;
+    (state::key(&b.pos) == *k).then(|| Dir::from_name(direction_name(b.face))).flatten()
+}
+
+pub fn direction_name(d: Direction) -> &'static str {
+    match d {
+        Direction::Up => "up",
+        Direction::Down => "down",
+        Direction::North => "north",
+        Direction::South => "south",
+        Direction::West => "west",
+        Direction::East => "east",
+    }
+}
+
+pub fn describe(c: &Create, k: &Key) -> Option<String> {
+    let s = block(k.0, k.1);
+    if !is_chassis(world::id(&s)) {
+        return None;
+    }
+    let ch = chassis_of(c, k.0, k.1);
+    let sticky: Vec<&str> = Dir::ALL.into_iter().filter(|d| ch.sticky & bit(*d) != 0).map(|d| d.name()).collect();
+    Some(format!(
+        "§6Chassis§7: range §f{} §7| sticky: §f{}",
+        ch.range,
+        if sticky.is_empty() { "none".to_string() } else { sticky.join(", ") }
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rules() {
+        assert!(sticks("minecraft:slime_block", "minecraft:stone"));
+        assert!(!sticks("minecraft:slime_block", "minecraft:honey_block"));
+        assert!(sticks("minecraft:slime_block", "minecraft:slime_block"));
+        assert!(!sticks("minecraft:stone", "minecraft:dirt"));
+        assert_eq!(attached_to("minecraft:wall_torch[facing=east]"), vec![Dir::West]);
+        assert_eq!(attached_to("minecraft:torch"), vec![Dir::Down]);
+        assert_eq!(attached_to("minecraft:stone_button[face=ceiling,facing=north,powered=false]"), vec![Dir::Up]);
+        assert!(!needs_moving("minecraft:short_grass"));
+        assert!(!movable("minecraft:obsidian"));
+        let g = Glue { dim: 0, min: Pos::new(0, 0, 0), max: Pos::new(1, 0, 0) };
+        assert!(g.contains(0, Pos::new(1, 0, 0)) && !g.contains(0, Pos::new(2, 0, 0)));
+    }
+}

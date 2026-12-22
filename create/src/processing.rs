@@ -285,6 +285,10 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("crafter") => crate::crafter::load(c, k, data),
             Some("gadget") => crate::redstone::load(c, k, data),
             Some("whistle") => crate::whistle::load(c, k, data),
+            Some("piston") => crate::piston::load(c, k, data),
+            Some("bearing") => crate::bearing::load(c, k, data),
+            Some("glue") => crate::contraption::load_glue(c, k, data),
+            Some("chassis") => crate::contraption::load_chassis(c, k, data),
             Some("nixie") => crate::nixie::load(c, k, data),
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));

@@ -719,6 +719,94 @@ def main():
     disc(so, 10, 6, 1, RED)
     rect(so, 6, 11, 10, 14, ANDESITE[0])
     save("smart_observer_front", so)
+    # Mechanical piston: andesite casing round a wooden head plate; the shaft through its
+    # sides; extension poles are wooden rods with iron bands.
+    SLIME = [(110, 190, 90), (128, 210, 104), (96, 170, 78)]
+    ps = casing()
+    rect(ps, 2, 2, 14, 5, WOOD[0])
+    noise(ps, WOOD, (2, 2, 14, 5))
+    save("piston_side", ps)
+    save("piston_back", shaft_end())
+    for name, plate in (("piston_front", WOOD), ("sticky_piston_front", SLIME)):
+        pf = casing()
+        rect(pf, 3, 3, 13, 13, plate[0])
+        noise(pf, plate, (3, 3, 13, 13))
+        disc(pf, 8, 8, 2, IRON_DARK)
+        save(name, pf)
+    pole = new()
+    rect(pole, 0, 0, 16, 16, HOLE)
+    rect(pole, 5, 0, 11, 16, WOOD[0])
+    noise(pole, WOOD, (6, 0, 10, 16))
+    for y in (2, 13):
+        rect(pole, 5, y, 11, y + 1, IRON_DARK)
+    save("pole_side", pole)
+    pe = new()
+    rect(pe, 0, 0, 16, 16, HOLE)
+    disc(pe, 8, 8, 3, WOOD[0], IRON_DARK)
+    save("pole_end", pe)
+    ph = new(WOOD)
+    frame(ph, IRON_DARK, IRON[2], 1)
+    disc(ph, 8, 8, 2, IRON_DARK)
+    save("piston_head", ph)
+    # Chassis: wooden frames, the secondary one with darker boards; the radial one round.
+    for name, board in (("linear_chassis_side", WOOD), ("secondary_chassis_side", [(120, 86, 50), (134, 98, 58), (106, 76, 44)])):
+        img = new(board)
+        frame(img, WOOD_DARK, CASING_EDGE_LIGHT, 2)
+        for i in range(2, 14):
+            img.putpixel((i, i), WOOD_DARK)
+            img.putpixel((15 - i, i), WOOD_DARK)
+        save(name, img)
+    le = new(WOOD)
+    frame(le, WOOD_DARK, CASING_EDGE_LIGHT, 2)
+    rect(le, 5, 5, 11, 11, WOOD_DARK)
+    save("linear_chassis_end", le)
+    rs = new(WOOD)
+    frame(rs, WOOD_DARK, CASING_EDGE_LIGHT, 2)
+    for y in range(3, 13, 3):
+        rect(rs, 2, y, 14, y + 1, WOOD_DARK)
+    save("radial_chassis_side", rs)
+    re = new(WOOD)
+    frame(re, WOOD_DARK, CASING_EDGE_LIGHT, 2)
+    disc(re, 8, 8, 4, WOOD[1], WOOD_DARK)
+    save("radial_chassis_end", re)
+    # Bearings: a wooden turntable face on andesite casing; the windmill's in brass-edged
+    # wood with spokes.
+    bf = casing()
+    disc(bf, 8, 8, 6, WOOD[0], WOOD_DARK)
+    noise(bf, WOOD, (4, 4, 12, 12))
+    disc(bf, 8, 8, 2, IRON_DARK)
+    save("bearing_front", bf)
+    bs = casing()
+    rect(bs, 2, 2, 14, 4, WOOD[0])
+    save("bearing_side", bs)
+    wf = casing()
+    disc(wf, 8, 8, 6, WOOD[1], WOOD_DARK)
+    for i in range(2, 15):
+        wf.putpixel((i, 8), WOOD_DARK)
+        wf.putpixel((8, i), WOOD_DARK)
+    disc(wf, 8, 8, 1, IRON_DARK)
+    save("windmill_front", wf)
+    # Sails: a wooden frame, with dyed canvas.
+    sf = new()
+    rect(sf, 0, 0, 16, 16, HOLE)
+    frame(sf, WOOD_DARK, WOOD[0], 2)
+    for i in range(2, 14, 4):
+        rect(sf, i, 2, i + 1, 14, WOOD[2])
+    save("sail_frame", sf)
+    DYES = {"white": (236, 236, 236), "orange": (240, 118, 20), "magenta": (190, 70, 180), "light_blue": (60, 176, 218),
+            "yellow": (248, 198, 40), "lime": (112, 186, 26), "pink": (236, 140, 170), "gray": (64, 68, 72),
+            "light_gray": (142, 142, 134), "cyan": (22, 138, 146), "purple": (122, 42, 172), "blue": (52, 56, 160),
+            "brown": (114, 72, 40), "green": (84, 110, 28), "red": (160, 40, 34), "black": (24, 24, 28)}
+    for color, rgb in DYES.items():
+        img = new([rgb, tuple(min(255, v + 14) for v in rgb), tuple(max(0, v - 14) for v in rgb)])
+        frame(img, WOOD_DARK, WOOD[0], 1)
+        save(f"{color}_sail", img)
+    # Super glue: a little tube with a green cap.
+    glue = new()
+    for i in range(4, 12):
+        rect(glue, i, 15 - i - 2, i + 3, 15 - i + 1, IRON[0] if i % 3 else IRON[2])
+    rect(glue, 11, 2, 14, 5, SLIME[0])
+    save("super_glue", glue)
     # Steam whistle: a brass pipe with a mouth slot; its extension is plain pipe.
     ws = new()
     rect(ws, 4, 0, 12, 16, BRASS[0])

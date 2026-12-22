@@ -83,6 +83,18 @@ pub struct Create {
     pub gadgets: HashMap<Key, crate::redstone::Thing>,
     pub whistles: HashMap<Key, crate::whistle::Whistle>,
     pub nixies: HashMap<Key, crate::nixie::Tube>,
+    /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
+    /// the first corner each player glued, chassis and their range forms.
+    pub pistons: HashMap<Key, crate::piston::Piston>,
+    pub piston_orphans: Vec<(Key, i32, String, String)>,
+    pub glue: Vec<crate::contraption::Glue>,
+    pub glue_first: HashMap<i32, Key>,
+    pub chassis: HashMap<Key, crate::contraption::Chassis>,
+    pub chassis_forms: HashMap<u32, Key>,
+    /// Chassis and glue riding on moving structures, by the structure's uuid.
+    pub carried: HashMap<String, crate::contraption::Carried>,
+    pub bearings: HashMap<Key, crate::bearing::Bearing>,
+    pub bearing_orphans: Vec<(Key, String, u32)>,
     switch_forms: HashMap<u32, Key>,
     seq_forms: HashMap<u32, Key>,
     pub tanks: HashMap<Key, crate::fluids::Tank>,
@@ -111,6 +123,8 @@ impl Create {
                 convert_to_direction(if e.st.backwards { -32.0 } else { 32.0 }, f)
             }
             (Kind::CreativeMotor, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
+            // `WindmillBearingBlockEntity.getGeneratedSpeed`, set from its sails.
+            (Kind::Windmill, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
             // `WaterWheelBlockEntity.getGeneratedSpeed`: 8 RPM for a small wheel.
             (Kind::WaterWheel, _) => e.st.flow.clamp(-1, 1) as f32 * 8.0,
             // `PoweredShaftBlockEntity.getGeneratedSpeed`: 16 RPM times its engine's level.
@@ -287,6 +301,44 @@ impl Create {
         }
     }
 
+    /// A block changed, by a player, the world, a command or a contraption: the parts and
+    /// machines there follow.
+    pub fn changed(&mut self, pos: BlockPos, old: &str, new: &str) {
+        let k = state::key(&pos);
+        if self.parts.contains_key(&k) {
+            match blocks::parse(new) {
+                Some(p) if p == self.parts[&k].part => {}
+                _ => self.remove_part(k),
+            }
+        }
+        if !self.parts.contains_key(&k) {
+            if let Some(p) = blocks::parse(new) {
+                // Placed by a command (`/setblock`, `/fill`) or another plugin.
+                let mut st = State::default();
+                if matches!(p.kind, Kind::CreativeMotor | Kind::SpeedController) {
+                    st.motor_speed = 16;
+                }
+                self.add_part(k, p, st);
+            }
+        }
+        crate::processing::block_changed(self, pos, old, new);
+        crate::deployer::block_changed(self, pos, old, new);
+        crate::chute::block_changed(self, pos, old, new);
+        crate::funnel::block_changed(self, pos, old, new);
+        crate::vault::block_changed(self, pos, old, new);
+        crate::tunnel::block_changed(self, pos, old, new);
+        crate::fluids::block_changed(self, pos, old, new);
+        crate::steam::block_changed(self, pos, old, new);
+        crate::sequencer::block_changed(self, pos, old, new);
+        crate::crafter::block_changed(self, pos, old, new);
+        crate::redstone::block_changed(self, pos, old, new);
+        crate::whistle::block_changed(self, pos, old, new);
+        crate::nixie::block_changed(self, pos, old, new);
+        crate::contraption::block_changed(self, pos, old, new);
+        crate::piston::block_changed(self, pos, old, new);
+        crate::bearing::block_changed(self, pos, old, new);
+    }
+
     fn tick(&mut self) {
         self.tick += 1;
         let tick = self.tick;
@@ -326,6 +378,8 @@ impl Create {
         crate::redstone::tick(self);
         crate::whistle::tick(self);
         crate::nixie::tick(self);
+        crate::piston::tick(self);
+        crate::bearing::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -370,6 +424,9 @@ impl Create {
             return s;
         }
         if let Some(s) = crate::nixie::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::contraption::describe(self, k) {
             return s;
         }
         if let Some(s) = crate::steam::describe_engine(self, k) {
@@ -442,6 +499,12 @@ impl Create {
                 }
                 if e.part.kind == Kind::Crafter {
                     s += &crate::crafter::describe(self, k);
+                }
+                if let Some(b) = crate::bearing::describe(self, k) {
+                    s += &format!(" §7| {b}");
+                }
+                if let Some(p) = crate::piston::describe(self, k) {
+                    s += &format!(" §7| {}", p.split_once("§7: ").map(|x| x.1).unwrap_or(&p));
                 }
                 if e.part.kind == Kind::SpeedController {
                     s += &format!(" §7| set to §f{} RPM", e.st.motor_speed);
@@ -747,36 +810,7 @@ impl Plugin for Create {
     }
 
     fn on_block_change(&mut self, pos: BlockPos, old: String, new: String, _cause: BlockCause) -> Outcome {
-        let k = state::key(&pos);
-        if self.parts.contains_key(&k) {
-            match blocks::parse(&new) {
-                Some(p) if p == self.parts[&k].part => {}
-                _ => self.remove_part(k),
-            }
-        }
-        if !self.parts.contains_key(&k) {
-            if let Some(p) = blocks::parse(&new) {
-                // Placed by a command (`/setblock`, `/fill`) or another plugin.
-                let mut st = State::default();
-                if matches!(p.kind, Kind::CreativeMotor | Kind::SpeedController) {
-                    st.motor_speed = 16;
-                }
-                self.add_part(k, p, st);
-            }
-        }
-        crate::processing::block_changed(self, pos, &old, &new);
-        crate::deployer::block_changed(self, pos, &old, &new);
-        crate::chute::block_changed(self, pos, &old, &new);
-        crate::funnel::block_changed(self, pos, &old, &new);
-        crate::vault::block_changed(self, pos, &old, &new);
-        crate::tunnel::block_changed(self, pos, &old, &new);
-        crate::fluids::block_changed(self, pos, &old, &new);
-        crate::steam::block_changed(self, pos, &old, &new);
-        crate::sequencer::block_changed(self, pos, &old, &new);
-        crate::crafter::block_changed(self, pos, &old, &new);
-        crate::redstone::block_changed(self, pos, &old, &new);
-        crate::whistle::block_changed(self, pos, &old, &new);
-        crate::nixie::block_changed(self, pos, &old, &new);
+        self.changed(pos, &old, &new);
         Outcome::Allow
     }
 
@@ -878,6 +912,26 @@ impl Plugin for Create {
         }
         let k = state::key(&pos);
         let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
+        // Super glue, and slime on chassis.
+        let here_state = server::get_block(pos);
+        let chassis = matches!(world::id(&here_state), crate::contraption::LINEAR | crate::contraption::SECONDARY | crate::contraption::RADIAL);
+        if crate::bearing::is_bearing(world::id(&here_state)) && held.is_empty() && self.bearings.get(&k).is_some_and(|b| b.windmill) {
+            if self.first_use(player.id) {
+                crate::bearing::interact(self, &player, k, held);
+            }
+            return Outcome::Cancel;
+        }
+        if (held.ends_with("_dye") || held == "minecraft:shears") && crate::bearing::dye_sail(&player, pos, &here_state, held) {
+            return Outcome::Cancel;
+        }
+        if held == crate::contraption::GLUE || (chassis && (held.is_empty() || held == "minecraft:slime_ball")) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::contraption::interact(self, &player, k, &here_state, held) {
+                return Outcome::Cancel;
+            }
+        }
 
         // The arm item picks the points of the arm about to be placed.
         if held == crate::arm::ARM && !player.sneaking {
@@ -1133,6 +1187,14 @@ impl Plugin for Create {
                 let n: Vec<f64> = values.into_iter().filter_map(|v| if let FormValue::Number(n) = v { Some(n as f64) } else { None }).collect();
                 if n.len() == 2 {
                     crate::ejector::set_target(self, k, n[0].round() as i32, n[1].round() as i32);
+                }
+            }
+            return Outcome::Allow;
+        }
+        if let Some(k) = self.chassis_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                if let Some(FormValue::Number(n)) = values.first() {
+                    crate::contraption::range_form(self, k, *n);
                 }
             }
             return Outcome::Allow;
