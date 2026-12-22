@@ -58,6 +58,8 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Ejector, name: "weighted_ejector", display: "Weighted Ejector", style: Style::HorizontalFacing },
     Def { kind: Kind::Belt, name: "belt", display: "Mechanical Belt", style: Style::HorizontalFacing },
     Def { kind: Kind::BeltPulley, name: "belt_pulley", display: "Mechanical Belt", style: Style::HorizontalFacing },
+    Def { kind: Kind::SideBelt, name: "sideways_belt", display: "Mechanical Belt", style: Style::HorizontalFacing },
+    Def { kind: Kind::SideBeltPulley, name: "sideways_belt_pulley", display: "Mechanical Belt", style: Style::HorizontalFacing },
     Def { kind: Kind::Arm, name: "mechanical_arm", display: "Mechanical Arm", style: Style::Fixed },
     Def { kind: Kind::BrassEncasedShaft, name: "brass_encased_shaft", display: "Brass Encased Shaft", style: Style::Axis },
     Def { kind: Kind::AndesiteEncasedCogwheel, name: "andesite_encased_cogwheel", display: "Andesite Encased Cogwheel", style: Style::Axis },
@@ -71,6 +73,9 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::BrassEncasedLargeCogwheel, name: "brass_encased_large_cogwheel", display: "Brass Encased Large Cogwheel", style: Style::Axis },
     Def { kind: Kind::ChainDrive, name: "encased_chain_drive", display: "Encased Chain Drive", style: Style::Axis },
     Def { kind: Kind::ChainGearshift, name: "adjustable_chain_gearshift", display: "Adjustable Chain Gearshift", style: Style::Axis },
+    Def { kind: Kind::Pump, name: "mechanical_pump", display: "Mechanical Pump", style: Style::Facing },
+    Def { kind: Kind::Valve, name: "fluid_valve", display: "Fluid Valve", style: Style::Facing },
+    Def { kind: Kind::HosePulley, name: "hose_pulley", display: "Hose Pulley", style: Style::HorizontalFacing },
 ];
 
 pub fn def(kind: Kind) -> &'static Def {

@@ -187,5 +187,13 @@ def main():
             img.putpixel((x, y), (CLOTH[0] if (x + y) % 6 < 3 else INK) + (255,))
     save("chock", img)
 
+    # A blade, and the boss that holds four of them.
+    img, d = new(CLOTH)
+    d.rectangle((0, 0, 15, 15), outline=CLOTH_DARK)
+    d.line((2, 0, 2, 15), fill=CREAM)
+    save("airscrew_blade", img)
+    img, d = metal()
+    save("airscrew_boss", img)
+
 
 main()

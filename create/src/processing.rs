@@ -279,6 +279,7 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("depot") => {
                 c.depots.insert(k, crate::deployer::load_depot(data));
             }
+            Some(kind @ ("pipe" | "tank" | "spout" | "drain")) => crate::fluids::load(c, k, kind, data),
             Some("burner") => {
                 let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
                 c.burners.insert(k, Burner { fuel: f.parse().unwrap_or(0), burn: b.parse().unwrap_or(0) });

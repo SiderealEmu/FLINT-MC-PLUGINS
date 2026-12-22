@@ -69,6 +69,16 @@ pub struct Create {
     /// Brass tunnels, and their mode forms.
     pub tunnels: HashMap<Key, crate::tunnel::Tunnel>,
     tunnel_forms: HashMap<u32, Key>,
+    /// Fluids: pipes, tanks by their lowest corner and each tank block's tank, spouts,
+    /// item drains (whose items sit in `depots`), and what open pipe ends are moving.
+    pub pipes: HashMap<Key, crate::fluids::Pipe>,
+    pub valves: HashMap<Key, crate::fluids::Valve>,
+    pub hoses: HashMap<Key, crate::fluids::Hose>,
+    pub tanks: HashMap<Key, crate::fluids::Tank>,
+    pub tank_of: HashMap<Key, Key>,
+    pub spouts: HashMap<Key, crate::fluids::Small>,
+    pub drains: HashMap<Key, crate::fluids::Small>,
+    pub open_ends: HashMap<(Key, crate::kinetics::Dir), crate::fluids::OpenEnd>,
 }
 
 impl Create {
@@ -174,7 +184,7 @@ impl Create {
             crate::arm::removed(self, &k);
         }
         if e.part.is_belt() {
-            crate::belt::removed(self, k, e.part.kind == Kind::BeltPulley);
+            crate::belt::removed(self, k, matches!(e.part.kind, Kind::BeltPulley | Kind::SideBeltPulley));
         }
         machines::drop_contents(k, &e);
         self.forget(k);
@@ -285,6 +295,7 @@ impl Create {
 
         self.solve_dirty();
         machines::tick(self);
+        crate::fluids::tick(self);
         if tick % 4 == 0 {
             self.show_goggles();
         }
@@ -318,6 +329,9 @@ impl Create {
             }
             let heat = crate::processing::heat_under(self, k);
             return format!("§6Basin§7 ({heat:?}): §f{}", if parts.is_empty() { "empty".to_string() } else { parts.join(", ") });
+        }
+        if let Some(s) = crate::fluids::describe(self, k) {
+            return s;
         }
         if let Some(f) = self.funnels.get(k) {
             return crate::funnel::describe(f);
@@ -380,6 +394,9 @@ impl Create {
                     if let Some(a) = self.arms.get(k) {
                         s += &crate::arm::describe(a);
                     }
+                }
+                if let Some(extra) = crate::fluids::describe_part(self, k) {
+                    s += &extra;
                 }
                 if e.part.kind == Kind::Ejector {
                     if let Some(ej) = self.ejectors.get(k) {
@@ -690,6 +707,7 @@ impl Plugin for Create {
         crate::funnel::block_changed(self, pos, &old, &new);
         crate::vault::block_changed(self, pos, &old, &new);
         crate::tunnel::block_changed(self, pos, &old, &new);
+        crate::fluids::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -792,12 +810,14 @@ impl Plugin for Create {
                 crate::belt::use_connector(self, &player, k);
                 return Outcome::Cancel;
             }
-            if matches!(kind, Kind::Belt | Kind::BeltPulley) {
+            if Part::new(kind, Orient::Fixed).is_belt() {
                 // A wrench does not turn a belt; sneaking with one takes it apart.
                 if held == WRENCH {
                     if player.sneaking {
                         server::break_block(pos, true);
                         self.remove_part(k);
+                    } else {
+                        crate::belt::uncase(self, k);
                     }
                     return Outcome::Cancel;
                 }
@@ -895,6 +915,28 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
             if crate::funnel::set_filter(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                return Outcome::Cancel;
+            }
+        }
+        // Pipes: copper casing encases one, the wrench opens and shuts an encased pipe's face
+        // towards the player, and a smart pipe takes the fluid of the item used on it.
+        if matches!(here_id, crate::fluids::PIPE | crate::fluids::ENCASED_PIPE | crate::fluids::SMART_PIPE) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::fluids::use_pipe(self, &player, k, held) {
+                return Outcome::Cancel;
+            }
+        }
+        // Fluid tanks, spouts and item drains: buckets and bottles pour in or fill up.
+        if matches!(here_id, crate::fluids::TANK | crate::fluids::SPOUT | crate::fluids::DRAIN) {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::fluids::use_holder(self, &player, k, held) {
+                return Outcome::Cancel;
+            }
+            if here_id == crate::fluids::DRAIN && crate::deployer::use_depot(self, &player, k, item.clone()) {
                 return Outcome::Cancel;
             }
         }
@@ -1035,6 +1077,15 @@ impl Plugin for Create {
                     ("create:brass_casing", 8),
                     ("create:andesite_tunnel", 4),
                     ("create:brass_tunnel", 4),
+                    ("create:fluid_pipe", 16),
+                    ("create:mechanical_pump", 2),
+                    ("create:fluid_tank", 8),
+                    ("create:spout", 1),
+                    ("create:item_drain", 1),
+                    ("create:fluid_valve", 2),
+                    ("create:smart_fluid_pipe", 2),
+                    ("create:copper_casing", 4),
+                    ("create:hose_pulley", 1),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

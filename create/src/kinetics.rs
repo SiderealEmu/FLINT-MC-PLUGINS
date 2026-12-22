@@ -196,6 +196,10 @@ pub enum Kind {
     /// laid over).
     Belt,
     BeltPulley,
+    /// A belt between upright shafts (`BeltSlope.SIDEWAYS`): it lies on its side, turns about
+    /// the vertical and carries nothing.
+    SideBelt,
+    SideBeltPulley,
     /// The mechanical arm: a small cog on its base (`ArmBlock implements ICogWheel`).
     Arm,
     /// A shaft in brass casing: the same as one in andesite casing.
@@ -211,6 +215,13 @@ pub enum Kind {
     /// The adjustable chain gearshift (`ChainGearshiftBlockEntity`): a chain drive whose
     /// redstone signal changes how fast the chain turns it.
     ChainGearshift,
+    /// The mechanical pump (`PumpBlock`): a small cog on the axis it faces along, with a
+    /// shaft out of each end.
+    Pump,
+    /// The fluid valve (`FluidValveBlock`): a straight pipe with a shaft across it.
+    Valve,
+    /// The hose pulley (`HosePulleyBlock`): faces one of four ways, its shaft across.
+    HosePulley,
 }
 
 /// How a part sits in the world.
@@ -241,6 +252,8 @@ impl Part {
             Orient::Axis(a) => a,
             // The deployer's shaft runs across it (`DirectionalAxisKineticBlock`): this port
             // keeps it level, through its sides.
+            Orient::Facing(_) if matches!(self.kind, Kind::SideBelt | Kind::SideBeltPulley) => Axis::Y,
+            Orient::Facing(d) if self.kind == Kind::HosePulley => d.cw().axis(),
             Orient::Facing(d) if matches!(self.kind, Kind::Deployer | Kind::Ejector | Kind::Belt | Kind::BeltPulley) => match d.axis() {
                 Axis::X => Axis::Z,
                 _ => Axis::X,
@@ -262,7 +275,10 @@ impl Part {
             // Cranks, drills, saws and fans take their shaft from behind.
             (Kind::HandCrank | Kind::Drill | Kind::Saw | Kind::Fan, Orient::Facing(f)) => face == f.opposite(),
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
-            (Kind::Belt, _) => false,
+            (Kind::Belt | Kind::SideBelt, _) => false,
+            (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
+            (Kind::Pump | Kind::Valve, Orient::Facing(f)) => face.axis() == f.axis(),
+            (Kind::HosePulley, _) => face.axis() == self.rotation_axis(),
             (_, Orient::Axis(a)) => face.axis() == a,
             (Kind::Deployer | Kind::Ejector | Kind::BeltPulley, _) => face.axis() == self.rotation_axis(),
             _ => false,
@@ -272,7 +288,7 @@ impl Part {
     /// `ICogWheel.isSmallCog`. The millstone and the mixer are small cogs too: cogwheels
     /// beside them drive them (`MillstoneBlock`, `MechanicalMixerBlock implements ICogWheel`).
     pub fn is_small_cog(&self) -> bool {
-        matches!(self.kind, Kind::Cogwheel | Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm)
+        matches!(self.kind, Kind::Cogwheel | Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm | Kind::Pump)
     }
     /// `ICogWheel.isLargeCog`.
     pub fn is_large_cog(&self) -> bool {
@@ -291,7 +307,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer | Kind::Deployer => 4.0,
+            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm => 2.0,
             _ => 0.0,
         }
@@ -315,7 +331,7 @@ impl Part {
     }
 
     pub fn is_belt(&self) -> bool {
-        matches!(self.kind, Kind::Belt | Kind::BeltPulley)
+        matches!(self.kind, Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley)
     }
 }
 

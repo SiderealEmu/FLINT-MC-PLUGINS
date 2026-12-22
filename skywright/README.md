@@ -7,9 +7,8 @@ Skywright is an original plugin with its own parts, rules and pictures. It works
 own. With the [Create](../create) plugin beside it, Create's shafts can wind its
 mainsprings.
 
-It needs a Flint server with plugin API 0.20 (riding and held keys), which
-[FLINT-MC#14](https://github.com/SiderealEmu/FLINT-MC/pull/14) adds. A 0.20 server only loads
-plugins built for 0.20, so rebuild the others for it too.
+It needs a Flint server with plugin API 0.24, the first with riding and held keys. A server
+only loads plugins built for its own API version, so rebuild the others for it too.
 
 ## A first ship
 
@@ -52,7 +51,7 @@ was, or back in the air if the world no longer holds her.
 | Sailcloth | Light and airtight |
 | Ember Box | Heats up to 150 blocks of air trapped above it. Each lifts the weight of a plank block |
 | Buoystone | Lifts the weight of 8 plank blocks, without fuel |
-| Airscrew | Drives the ship along the line it points. Pointing across, it helps her turn; upright, it lifts |
+| Airscrew | Drives the ship along the line it points. Pointing across, it helps her turn; upright, it lifts. In the air its blades spin, faster the harder it works |
 | Clatter Engine | Burns fuel to turn up to 4 airscrews at full power |
 | Mainspring | The same without fuel, for ten minutes, once a shaft has wound it |
 | Fin | Makes a moving ship turn faster |
@@ -71,6 +70,7 @@ kelp blocks, logs and planks burn.
 - A ship in the air is not solid. Crew need a seat, and nobody can walk on a moving deck.
 - Bedrock cannot turn single blocks, so there a turning ship's blocks move to their right
   places but each stays square to the world.
+- An airscrew's blades need open air in front of them: they go through whatever is there.
 - Chests and machines cannot be used in the air. Dock first.
 
 ## Winding mainsprings

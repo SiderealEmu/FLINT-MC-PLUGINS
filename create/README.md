@@ -68,7 +68,9 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   end: into another belt, a depot, chute, basin, millstone or a funnel facing it, or off the
   end. A press or a deployer facing down two blocks above a belt holds each item under it
   and works on it; a fan's air over a belt processes what passes. Use an empty hand on a belt
-  to take items off; use a shaft on it to add a pulley there. A funnel standing on a belt
+  to take items off; use a shaft on it to add a pulley there, and andesite or brass casing to
+  encase a segment (a wrench takes the casing off). Between two upright shafts a belt lies on
+  its side: it carries the turn across but no items. A funnel standing on a belt
   takes items as they pass into what it is on (facing across the belt, or against the
   flow, where it stops them); one facing along the flow, or across it set to extract with
   the wrench, puts its inventory's items on the belt. An **andesite tunnel** on a belt hands
@@ -89,6 +91,25 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   millstones, funnels, blaze burners, crushing wheels, saws facing up, composters and
   respawn anchors, as Create's does. Redstone stops it taking; use it with an empty hand
   to choose round robin, forced round robin or first target.
+- **Fluids:** a turning **mechanical pump** pulls through the pipes behind it and pushes
+  through the pipes in front of it, up to 16 blocks each way, at half its speed in
+  millibuckets a tick. Pipes join to pipes, pumps, **fluid tanks**, basins, spouts and item
+  drains beside them; a pipe that joins only one thing is open at its far end, where it
+  draws source blocks of water or lava from the world or puts them down. Tank blocks join
+  into tanks up to 3 wide and 32 high, 8 buckets a block. A **spout** fills the item on a
+  depot or belt two blocks below it (buckets, glass bottles of honey, honeyed apples, sweet
+  rolls, chocolate glazed berries, builder's tea, blaze cakes and the rest of Create's
+  filling recipes); an **item drain** empties the items dropped on it into its tank (water,
+  lava and milk buckets, honey bottles, builder's tea). Buckets pour into or fill from tanks,
+  spouts and drains by hand. Copper casing comes from copper on a stripped log.
+  A **fluid valve** is a straight pipe with a shaft across it: turning forwards opens it,
+  turning back shuts it, and it stays as it is while the shaft stands still. A **smart
+  fluid pipe** lets through only the fluid of the item last used on it (an empty hand lets
+  anything through). Copper casing on a pipe encases it, open where it was joined; the
+  wrench opens or shuts the face towards you. A **hose pulley** lowers its hose as it turns
+  (raises it turning back) and, through the pipe on its left side, takes source blocks from
+  the fluid under it, highest and furthest first, or puts them down; a body of water of
+  10,000 blocks or more never runs dry.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

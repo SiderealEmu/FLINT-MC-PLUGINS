@@ -39,6 +39,9 @@ block apart, and at the end go into another belt, a depot, chute, basin, millsto
 funnel facing it, stop at a solid block, or fly off; players and mobs ride too; presses and
 deployers above hold items and work on them, fans' air processes them; an empty hand takes
 items off, a shaft on a segment adds a pulley; breaking a segment takes the belt apart.
+Sideways belts between upright shafts (rotation only, as in Create) and belt casings
+(andesite or brass per segment, taken off with the wrench; drawn the same until Flint has
+see-through plugin blocks for belt models).
 
 Item vaults (joining into cuboids up to 3 wide and 3x as long, 20 stacks a block) and the
 mechanical arm (points picked with its item, range 5, Create's phases, speed and selection
@@ -46,7 +49,8 @@ modes, every arm target Create has except the jukebox, campfire, mechanical craf
 packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism
 item (its sequenced assembly recipe comes with phase 5).
 
-Belt funnels (taking passing items, stopping them when facing the flow, pushing items on)
+Belt funnels (taking passing items, stopping them when facing the flow, pushing items on,
+reaching out over a flat belt with the wrench)
 and andesite tunnels (one item of each stack to each side output). Brass tunnels: Create's
 seven distribution modes, linked tunnels on parallel belts, side filters (set by the side
 facing the player, since Flint does not say which face was clicked). Smart chutes (filter,
@@ -54,8 +58,7 @@ whole stacks, redstone lock) and slanted chutes (a chute beside a column over no
 items down and across into it; Flint does not say which face was clicked, so the slant is
 picked from the chutes around it).
 
-Still to do: belts between upright shafts (sideways belts), belt casings,
-dyeing belts, extended belt funnels; arms hung from a ceiling and arms that
+Still to do: dyeing belts; arms hung from a ceiling and arms that
 play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
 target picked by clicking.
 
@@ -79,8 +82,19 @@ generation (needs world generation in the API), mud mixing (needs block tags in 
 
 ## Phase 4: fluids
 
-Pipes, pumps, tanks, valves, spouts, item drains, hose pulley, honey and chocolate. Needs
-fluids (#10).
+Done: fluid pipes (open ends draw and place water and lava source blocks), the mechanical
+pump (Create's range of 16 and its transfer speed), fluid tanks (joined up to 3x3x32),
+spouts filling items on depots and belts, item drains, copper casing, Create's filling and
+emptying recipes and the foods they make. Fluid arrives through the pipes at once instead
+of flowing along them, and the pump does not split its pressure over branches.
+
+Also done: fluid valves, smart fluid pipes (fluid filter), encased fluid pipes (faces
+opened and shut with the wrench), the hose pulley (Create's range of 128 and the endless
+body of 10,000 water blocks).
+
+Still to do: glass pipes (a look only), the portable fluid interface, honey and chocolate as fluid blocks in the world (needs fluids in the API, #10),
+water bottles from the spout (needs potion contents on items), tank boilers for the steam
+engine.
 
 ## Phase 5: contraptions
 

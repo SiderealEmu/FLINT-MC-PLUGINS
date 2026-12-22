@@ -21,6 +21,7 @@ mod vault;
 mod arm;
 mod tunnel;
 mod ejector;
+mod fluids;
 pub mod state;
 pub mod world;
 

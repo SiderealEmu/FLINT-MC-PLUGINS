@@ -76,6 +76,9 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::CreativeMotor => FacingTex { front: tex!("motor_front"), back: tex!("motor_side"), side: tex!("motor_side") },
         Kind::Deployer => FacingTex { front: tex!("deployer_front"), back: tex!("deployer_back"), side: tex!("deployer_side") },
         Kind::Ejector => FacingTex { front: tex!("ejector_front"), back: tex!("andesite_casing"), side: tex!("deployer_side") },
+        Kind::Pump => FacingTex { front: tex!("pump_front"), back: tex!("fluid_pipe_end"), side: tex!("pump_side") },
+        Kind::Valve => FacingTex { front: tex!("valve_front"), back: tex!("valve_front"), side: tex!("valve_side") },
+        Kind::HosePulley => FacingTex { front: tex!("hose_pulley_front"), back: tex!("hose_pulley_side"), side: tex!("hose_pulley_side") },
         _ => unreachable!("not a facing part"),
     }
 }
@@ -88,6 +91,9 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::Ejector, _) => Faces { side: tex!("deployer_side"), top: tex!("ejector_top"), bottom: tex!("andesite_casing"), front: Some(tex!("ejector_front")) },
         (Kind::Belt, _) => Faces { side: tex!("belt_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
         (Kind::BeltPulley, _) => Faces { side: tex!("belt_pulley_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
+        // On its side: the belt's face looks sideways, its edges up and down.
+        (Kind::SideBelt, _) => Faces { side: tex!("belt_top"), top: tex!("belt_side"), bottom: tex!("belt_side"), front: Some(tex!("belt_side")) },
+        (Kind::SideBeltPulley, _) => Faces { side: tex!("belt_top"), top: tex!("shaft_end"), bottom: tex!("shaft_end"), front: Some(tex!("belt_side")) },
         (Kind::Mixer, _) => Faces { side: tex!("mixer_side"), top: tex!("mixer_top"), bottom: tex!("mixer_bottom"), front: None },
         (Kind::Arm, _) => Faces { side: tex!("arm_side"), top: tex!("arm_top"), bottom: tex!("brass_casing"), front: None },
         (Kind::Press, _) => {
@@ -119,7 +125,7 @@ fn material(kind: Kind) -> BlockMaterial {
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector => WOODEN,
-        Kind::Belt | Kind::BeltPulley => BlockMaterial::Wool,
+        Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
         Kind::BrassEncasedShaft
         | Kind::AndesiteEncasedCogwheel
@@ -128,6 +134,8 @@ fn material(kind: Kind) -> BlockMaterial {
         | Kind::BrassEncasedLargeCogwheel
         | Kind::ChainDrive
         | Kind::ChainGearshift => WOODEN,
+        Kind::Pump | Kind::Valve => BlockMaterial::Metal,
+        Kind::HosePulley => WOODEN,
     }
 }
 
@@ -298,13 +306,45 @@ pub fn content() -> Content {
     }
 
     // Kinetic blocks: one per part, turning the way Create's does.
+    // Fluids: copper casing, pipes, tanks, the spout and the item drain.
+    c = c
+        .block(CustomBlock::new("copper_casing", "Copper Casing", tex!("copper_casing")).material(WOODEN))
+        .block(CustomBlock::new("encased_fluid_pipe", "Encased Fluid Pipe", tex!("encased_pipe")).material(WOODEN).hardness(1.5).drops("create:fluid_pipe", 1, 1))
+        .block(
+            CustomBlock::new("smart_fluid_pipe", "Smart Fluid Pipe", tex!("smart_pipe_side"))
+                .front(tex!("smart_pipe_end"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.0)
+                .turns(BlockTurn::Facing),
+        )
+        .block(CustomBlock::new("fluid_pipe", "Fluid Pipe", tex!("fluid_pipe_side")).top(tex!("fluid_pipe_end")).bottom(tex!("fluid_pipe_end")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(
+            CustomBlock::new("fluid_tank", "Fluid Tank", tex!("fluid_tank_side"))
+                .top(tex!("fluid_tank_top"))
+                .bottom(tex!("fluid_tank_top"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.5),
+        )
+        .block(CustomBlock::new("spout", "Spout", tex!("spout_side")).top(tex!("spout_top")).bottom(tex!("spout_bottom")).material(BlockMaterial::Metal).hardness(1.5))
+        .block(CustomBlock::new("item_drain", "Item Drain", tex!("item_drain_side")).top(tex!("item_drain_top")).bottom(tex!("copper_casing")).material(BlockMaterial::Metal).hardness(1.5));
+    // Foods the spout makes (`AllFoods`): nutrition, and saturation as nutrition x modifier x 2.
+    c = c
+        .item(CustomItem::new("honeyed_apple", "Honeyed Apple", tex!("honeyed_apple")).food(FoodSpec::new(8, 12.8)))
+        .item(CustomItem::new("sweet_roll", "Sweet Roll", tex!("sweet_roll")).food(FoodSpec::new(6, 9.6)))
+        .item(CustomItem::new("chocolate_glazed_berries", "Chocolate Glazed Berries", tex!("chocolate_glazed_berries")).food(FoodSpec::new(7, 11.2)))
+        .item(CustomItem::new("bar_of_chocolate", "Bar of Chocolate", tex!("bar_of_chocolate")).food(FoodSpec::new(6, 3.6)))
+        .item(
+            CustomItem::new("builders_tea", "Builder's Tea", tex!("builders_tea"))
+                .max_stack(16)
+                .food(FoodSpec::new(1, 1.2).drink().always_edible().effect(Effect::new("minecraft:haste", 180, 0), 1.0)),
+        );
     for d in DEFS {
         let f = faces(d.kind, d.style);
         let mut b = CustomBlock::new(d.name, d.display, f.side).top(f.top).bottom(f.bottom).material(material(d.kind)).turns(blocks::turn(d.style));
         if let Some(front) = f.front {
             b = b.front(front);
         }
-        if matches!(d.kind, Kind::Belt | Kind::BeltPulley) {
+        if matches!(d.kind, Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley) {
             // A belt comes from (and gives back) the belt item, laid between two shafts.
             b = b.hardness(0.8).drops(crate::belt::CONNECTOR, 1, 1);
         }
