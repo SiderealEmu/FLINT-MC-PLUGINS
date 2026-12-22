@@ -27,13 +27,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
-name = "common"
-version = "0.1.0"
-dependencies = [
- "flint-plugin",
-]
-
-[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -46,7 +39,14 @@ dependencies = [
 name = "create"
 version = "0.1.0"
 dependencies = [
- "common",
+ "dims",
+ "flint-plugin",
+]
+
+[[package]]
+name = "dims"
+version = "0.1.0"
+dependencies = [
  "flint-plugin",
 ]
 
@@ -60,7 +60,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "essentials"
 version = "0.1.0"
 dependencies = [
- "common",
+ "dims",
  "fastrand",
  "flint-plugin",
  "serde",
@@ -97,7 +97,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.39.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#bac13a9635860ce491bfb4cb7502670798cdfa36"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#32df848c0e2c01e35cb92b613791ba29aa165c78"
 dependencies = [
  "wit-bindgen",
 ]
@@ -174,7 +174,7 @@ dependencies = [
 name = "maps"
 version = "0.1.0"
 dependencies = [
- "common",
+ "dims",
  "flint-plugin",
  "miniz_oxide 0.8.9",
  "serde",
@@ -325,7 +325,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "skills"
 version = "0.1.0"
 dependencies = [
- "common",
+ "dims",
  "flint-plugin",
  "toml",
 ]
@@ -334,7 +334,7 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
- "common",
+ "dims",
  "flint-plugin",
 ]
 
@@ -442,7 +442,7 @@ dependencies = [
 name = "waystones"
 version = "0.1.0"
 dependencies = [
- "common",
+ "dims",
  "flint-plugin",
 ]
 

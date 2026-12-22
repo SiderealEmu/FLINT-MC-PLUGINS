@@ -34,11 +34,11 @@ impl From<Loc> for Location {
 }
 
 pub fn dim_number(d: Dimension) -> u8 {
-    common::dimension_code(d)
+    dims::code(d)
 }
 
 pub fn dim_from(d: u8) -> Dimension {
-    common::dimension_from(d)
+    dims::from_code(d)
 }
 
 impl std::fmt::Display for Loc {

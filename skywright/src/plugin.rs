@@ -1131,7 +1131,7 @@ impl Skywright {
         let (low, high) = match p.location.dimension {
             Dimension::Overworld => (-60.0, 319.0),
             d => {
-                let (low, high) = common::height(d);
+                let (low, high) = dims::heights(d, (-64, 319));
                 (low as f64 + 1.0, high as f64)
             }
         };
@@ -1344,7 +1344,7 @@ fn tell_height(p: &Player, held: f64) {
 }
 
 fn in_world(p: &BlockPos) -> bool {
-    let (low, high) = common::height(p.dimension);
+    let (low, high) = dims::heights(p.dimension, (-64, 319));
     (low..=high).contains(&p.y)
 }
 

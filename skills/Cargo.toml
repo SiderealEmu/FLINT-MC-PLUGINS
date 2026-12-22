@@ -10,6 +10,6 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-common = { workspace = true }
+dims = { workspace = true }
 flint-plugin = { workspace = true }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

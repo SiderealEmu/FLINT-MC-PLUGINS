@@ -3,27 +3,31 @@
 use flint_plugin::{BlockPos, Dimension, Location, server};
 
 pub fn dim_title(d: Dimension) -> &'static str {
-    common::dimension_name(d)
+    match d {
+        Dimension::Overworld => "the Overworld",
+        Dimension::Nether => "the Nether",
+        Dimension::TheEnd => "the End",
+        d => dims::id(d),
+    }
 }
 
 /// The id vanilla's commands use.
-pub fn dim_id(d: Dimension) -> String {
-    d.id()
+pub fn dim_id(d: Dimension) -> &'static str {
+    dims::id(d)
 }
 
 pub fn dim_named(s: &str) -> Option<Dimension> {
-    let s = s.to_ascii_lowercase();
-    Some(match s.trim_start_matches("minecraft:") {
+    Some(match s.to_ascii_lowercase().trim_start_matches("minecraft:") {
         "overworld" | "world" | "normal" => Dimension::Overworld,
         "nether" | "the_nether" | "world_nether" => Dimension::Nether,
         "end" | "the_end" | "world_the_end" => Dimension::TheEnd,
-        _ => return Dimension::named(&s),
+        other => return Dimension::named(other),
     })
 }
 
 /// Lowest and highest block of a dimension.
 pub fn height(d: Dimension) -> (i32, i32) {
-    common::height(d)
+    dims::heights(d, (-64, 319))
 }
 
 /// The block's name without namespace and state: `oak_stairs`.

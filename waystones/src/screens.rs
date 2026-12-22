@@ -344,7 +344,7 @@ impl Waystones {
                 None => dims.first().copied(),
                 Some(d) => dims.iter().copied().find(|&n| n > d),
             };
-            nav.push(entry("compass", &format!("§fShowing: {}", v.dim.map_or("all dimensions".into(), dim_name)), Act::List(View { dim: next, page: 0, ..v.clone() })));
+            nav.push(entry("compass", &format!("§fShowing: {}", v.dim.map_or("all dimensions", dim_name)), Act::List(View { dim: next, page: 0, ..v.clone() })));
         }
         if total > 8 || !v.query.is_empty() {
             let title = if v.query.is_empty() { "§fSearch".to_string() } else { format!("§fSearch: \"{}\"", v.query) };

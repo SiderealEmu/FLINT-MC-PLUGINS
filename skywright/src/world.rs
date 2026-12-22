@@ -4,11 +4,11 @@ use crate::hull::Cell;
 use flint_plugin::prelude::*;
 
 pub fn dim_id(d: Dimension) -> i64 {
-    common::dimension_code(d).into()
+    dims::code(d) as i64
 }
 
 pub fn dimension(id: i64) -> Dimension {
-    common::dimension_from(id as u8)
+    dims::from_code(id as u8)
 }
 
 /// The world block a cell of a docked ship is in, its helm at `helm`.

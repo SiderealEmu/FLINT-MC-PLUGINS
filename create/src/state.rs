@@ -10,11 +10,11 @@ use flint_plugin::warn;
 pub type Key = (u8, Pos);
 
 pub fn dim_id(d: Dimension) -> u8 {
-    common::dimension_code(d)
+    dims::code(d)
 }
 
 pub fn dimension(id: u8) -> Dimension {
-    common::dimension_from(id)
+    dims::from_code(id)
 }
 
 pub fn key(b: &BlockPos) -> Key {

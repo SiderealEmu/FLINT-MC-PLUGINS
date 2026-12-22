@@ -30,6 +30,9 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.39 (the version of `flint-plugin` in `Cargo.lock`).
 
+`dims` is no plugin but a small library they share: it gives a data pack's dimension a number
+that a plugin can save.
+
 `cargo test` runs the plugins' own tests (the parts that need no server).
 
 ## Before anyone gets the files: the join test
