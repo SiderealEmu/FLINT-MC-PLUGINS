@@ -90,13 +90,15 @@ def call(op, name):
     return at
 
 
-def bar_titles(op):
-    return [b[1] for b in boss_bars(op) if b[0] in (0, 3)]
+def bars(op):
+    """The boss bar packets since the last clear."""
+    op.pk = list(op.seen)
+    return boss_bars(op)
 
 
 def raw(op, words):
     """Whether any packet since the last clear carries these words."""
-    return any(words.encode() in d for _, d in op.pk)
+    return any(words.encode() in d for _, d in op.seen)
 
 
 def health_of(op, mob):
@@ -133,13 +135,13 @@ def altars(op):
     arena(op)
     at = altar(op, "pale_abbot")
     hold(op, "emberdeep:ember_sigil")
-    op.pk.clear()
+    op.seen.clear()
     op.use_on(*at)
     op.pump(0.5)
     expect(raw(op, "does not know this sigil"), "an altar refuses another boss's sigil")
     op.run("gamemode survival @s", 0.2)
     hold(op, "emberdeep:pale_sigil")
-    op.pk.clear()
+    op.seen.clear()
     op.use_on(*at)
     op.pump(0.6)
     expect("pale_sigil" not in data(op, "@s", "Inventory"), "the altar takes the sigil")
@@ -148,7 +150,7 @@ def altars(op):
     op.run("gamemode spectator @s", 0.1)
     op.pump(24)
     here = op.run("execute if entity @e[type=evoker]", 0.3)
-    left = " ".join(op.run("data get entity @e[type=item,limit=1] Item", 0.3))
+    left = " ".join(op.run("data get entity @e[type=item,limit=1,sort=nearest] Item", 0.3))
     expect(not any("passed" in x for x in here) and "pale_sigil" in left, "a boss nobody fights goes back to sleep and leaves the sigil")
     op.run("gamemode creative @s", 0.2)
 
@@ -156,11 +158,11 @@ def altars(op):
 def bosses(op):
     for name, (mob, _, heart, title) in BOSSES.items():
         arena(op)
-        op.pk.clear()
+        op.seen.clear()
         call(op, name)
         who = f"@e[type={mob},limit=1,name=!nobody]"
         full = health_of(op, mob)
-        titles = bar_titles(op)
+        titles = [b[1] for b in bars(op) if b[0] in (0, 3)]
         expect(full and full >= 250 and any(title in t for t in titles), f"{title} stands there with {full} health and a boss bar")
         op.run(f"damage {who} 30 minecraft:lava", 0.3)
         lava = health_of(op, mob)
@@ -174,7 +176,8 @@ def bosses(op):
         if name == "slagbeast":
             op.run(f"data merge entity {who} {{Health:250f}}", 0.1)
         op.pump(0.5)
-        before, op.pk[:], shell = op.health, [], False
+        before, shell = op.health, False
+        op.seen.clear()
         for _ in range(16):
             op.pump(1.0)
             shell = shell or raw(op, "shell closed")
@@ -191,20 +194,20 @@ def bosses(op):
             expect(raw(op, "shell cracked"), "then the shell cracks")
         op.run("gamemode creative @s", 0.1)
         op.run("clear @s", 0.1)
-        op.chat.clear()
+        op.said.clear()
         for _ in range(40):
-            if not any("passed" in x for x in op.run(f"execute if entity @e[type={mob},name=\"The {title}\"]", 0.1)) and any("beat" in c for c in op.chat):
+            if not any("passed" in x for x in op.run(f"execute if entity @e[type={mob},name=\"The {title}\"]", 0.1)) and any("beat" in c for c in op.said):
                 break
             op.run(f"damage {who} 100 minecraft:player_attack by @s", 0.5)
         got = data(op, "@s", "Inventory")
         expect(heart in got and "minecraft:diamond" in got, f"{title} falls, and who fought it gets its heart")
-        expect(any(f"beat The {title}" in re.sub("§.", "", c) for c in op.chat), "everyone hears of it")
-        op.pk.clear()
+        expect(any(f"beat The {title}" in re.sub("§.", "", c) for c in op.said), "everyone hears of it")
+        op.seen.clear()
         op.pump(0.5)
-        expect(not boss_bars(op), "the boss bar is gone")
+        expect(not bars(op), "the boss bar is gone")
         op.run("clear @s", 0.1)
         op.run("attribute @s minecraft:max_health base set 20", 0.1)
-    op.pk.clear()
+    op.seen.clear()
     op.run("emberdeep journal", 0.6)
     expect(raw(op, "Beaten: 1") and raw(op, "Places found"), "the journal counts them")
 
@@ -274,7 +277,7 @@ def gear(op):
     javabot_dig(op, bx, by, bz)
     op.run("tp @e[type=item] @s", 0.8)
     inv = data(op, "@s", "Inventory")
-    expect("minecraft:iron_ingot" in inv and "raw_iron" not in inv, "the smelter's pick digs ingots")
+    expect("minecraft:iron_ingot" in inv and "raw_iron" not in inv, f"the smelter's pick digs ingots ({re.findall('minecraft:[a-z_]*i[a-z_]*', inv)})")
     # Armour.
     for set_, effect in (("cinder", "fire_resistance"), ("rime", "speed")):
         op.run("effect clear @s", 0.1)
@@ -300,7 +303,7 @@ def gear(op):
     arena(op)
     op.run("gamemode creative @s", 0.2)
     hold(op, "emberdeep:wayfinder")
-    op.pk.clear()
+    op.seen.clear()
     op.use_item(0, 0)
     op.pump(1.5)
     expect(raw(op, "Cinder Citadel") and raw(op, "blocks to the"), "the wayfinder points to a citadel")
@@ -312,7 +315,7 @@ def javabot_dig(op, x, y, z):
     op.send(41, javabot.vi(0) + javabot.pos_long(x, y, z) + bytes([1]) + javabot.vi(op.dig_seq))
     op.pump(1.6)
     op.dig_seq += 1
-    op.send(41, javabot.vi(2) + javabot.pos_long(x, y, z) + bytes([1]) + javabot.vi(op.dig_seq))
+    op.send(41, javabot.vi(3) + javabot.pos_long(x, y, z) + bytes([1]) + javabot.vi(op.dig_seq))
     op.pump(0.5)
 
 
@@ -333,7 +336,7 @@ def land(op):
     found = set()
     names = ("Quartz Steppe", "Ashfall", "Sulfur Fens", "Red Dunes", "Charwood", "Mushroom Vault", "Hanging Gardens", "Magma Rifts", "Soulfrost", "Gilded Hollows", "Weeping Spires")
     for i in range(40):
-        op.pk.clear()
+        op.seen.clear()
         op.run(f"tp @s {(i % 8) * 110 + 60} {50 + i % 3 * 12} {(i // 8) * 110 + 60}", 2.2)
         found |= {n for n in names if raw(op, n)}
         if len(found) >= 6:
@@ -347,6 +350,16 @@ def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     javabot.setup(host, port, out, {})
     op = join("EmberOp", out)
+    # What came in since a test last cleared it: `run` forgets packets and chat each time.
+    op.seen, op.said, take = [], [], op.on_packet
+
+    def on_packet(pid, d):
+        n = len(op.chat)
+        take(pid, d)
+        op.seen.append((pid, d))
+        op.said += op.chat[n:]
+
+    op.on_packet = on_packet
     for line in ("gamerule spawn_mobs false", "gamerule keep_inventory true", "gamerule natural_health_regeneration false", "difficulty normal", "gamemode creative @s", "clear @s"):
         op.run(line, 0.15)
     if op.health <= 0:
