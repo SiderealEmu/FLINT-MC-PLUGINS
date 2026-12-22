@@ -1,14 +1,16 @@
-# Official plugins for the Flint Minecraft server. Each member builds one `.wasm` plugin:
+# Official plugins for the Flint Minecraft server. Each member but `dims`, which they share,
+# builds one `.wasm` plugin:
 #
 #     cargo build --release --target wasm32-wasip2
 #
 # puts `target/wasm32-wasip2/release/<name>.wasm` in place to drop into a server's `plugins/`.
 [workspace]
-members = ["create", "emberdeep", "essentials", "maps", "skills", "skywright", "uniquemobs", "waystones"]
+members = ["create", "dims", "emberdeep", "essentials", "maps", "pangaea", "skills", "skywright", "uniquemobs", "waystones"]
 resolver = "3"
 
 [workspace.dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", branch = "claude/project-thread-d2ks1s" }
+dims = { path = "dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC" }
 
 # Small, fast plugins (as Flint's own examples are built).
 [profile.release]

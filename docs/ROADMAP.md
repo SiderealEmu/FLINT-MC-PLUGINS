@@ -119,7 +119,7 @@ harvesters and ploughs, the elevator pulley (floors, calls, Create's speeding up
 slowing down), redstone contacts and minecart contraptions (the cart assembler sits under
 a vanilla rail, since Flint has no plugin rails) are done too. Still to do: gantry
 carriages driving powered shafts, coupled carts, deployers and other actors working while
-they move, schematics and the schematicannon.
+they move.
 
 ## Phase 6: trains
 
@@ -130,9 +130,34 @@ controls, railway casing, driving while riding the train (Flint's held keys), sc
 speeds and acceleration, and actors working on trains. The whole train is one rigid
 structure following its first and last bogey.
 
-Still to do: Create's curved track between two points, signals and track sections, several
-carriages bending apart, large bogeys, track observers, the schedule item and its other
-instructions, fuel, train doors, and the train map.
+Done (second part): train signals (sections of track between signals; red while the next
+section holds another train or the signal has a redstone signal, and scheduled trains wait
+before a red one) and train observers (a signal while a train is over their track).
+
+Still to do: Create's curved track between two points, several carriages bending apart,
+large bogeys, the schedule item and its other instructions, fuel, train doors, and the
+train map.
+
+## Equipment
+
+Done: the potato cannon (Create's 23 kinds of ammunition with their damage, speed,
+knockback, reload, splitting, fire, effects and planting) and the wand of symmetry (plane,
+two planes, diagonal and three planes; mirrored placing and breaking within 50 blocks,
+using blocks from the inventory in survival; the mirror lives on the wand). Stickers hold
+the block on their face to a moving structure while powered.
+
+Done too: diving gear (copper and netherite backtanks holding 900 air, filled by rotation
+when set down at Create's rate; diving helmets breathing from them under water, netherite
+ones in lava), the linked controller (six buttons bound to redstone link frequencies,
+binding from a link), the list filter (18 items, whitelist or blacklist, on funnels,
+tunnels, smart chutes, observers and switches), the extendo grip (3 more blocks of reach,
+5 with two) and the clipboard (a checklist, and copying settings between funnels, chutes,
+links, observers and switches), toolboxes (the swap-hands key takes from and puts back
+into the nearest), schematics (quill, table, deploying turned or mirrored) and the
+schematicannon (one block every 10 ticks from neighbouring containers, gunpowder as fuel).
+
+Still to do: diving boots' weight under water, the attribute filter, the schematicannon
+replacing blocks already there.
 
 ## Also
 
@@ -164,5 +189,6 @@ its pitch by semitones; the wrench sets its size); Flint has no way to play Crea
 whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitch.
 
 Still to do: the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
-face was clicked; encased cogwheels keep a shaft out of each end), the decoration blocks (palettes,
-windows, copper), Create's advancements, the ponder scenes as books.
+face was clicked; encased cogwheels keep a shaft out of each end), the stone palettes' slabs,
+stairs and walls (Flint has room for 30 slab states and no stair or wall shape yet; the
+84 palette cubes are done), windows and copper decorations, Create's advancements, the ponder scenes as books.

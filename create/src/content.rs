@@ -107,6 +107,8 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::Turntable, _) => Faces { side: tex!("turntable_side"), top: tex!("turntable_top"), bottom: tex!("shaft_end"), front: None },
         (Kind::SpeedController, _) => Faces { side: tex!("speed_controller_side"), top: tex!("speed_controller_top"), bottom: tex!("brass_casing"), front: None },
         (Kind::RopePulley, _) => Faces { side: tex!("pulley_side"), top: tex!("andesite_casing"), bottom: tex!("rope"), front: Some(tex!("pulley_end")) },
+        (Kind::Backtank, _) => Faces { side: tex!("backtank_side"), top: tex!("backtank_top"), bottom: tex!("andesite_casing"), front: None },
+        (Kind::NetheriteBacktank, _) => Faces { side: tex!("netherite_backtank_side"), top: tex!("netherite_backtank_top"), bottom: tex!("andesite_casing"), front: None },
         (Kind::ElevatorPulley, _) => Faces { side: tex!("elevator_pulley_side"), top: tex!("brass_casing"), bottom: tex!("elevator_belt"), front: Some(tex!("elevator_pulley_end")) },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
@@ -137,7 +139,7 @@ fn material(kind: Kind) -> BlockMaterial {
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
-        Kind::Clockwork | Kind::ElevatorPulley => BlockMaterial::Metal,
+        Kind::Clockwork | Kind::ElevatorPulley | Kind::Backtank | Kind::NetheriteBacktank => BlockMaterial::Metal,
         Kind::GantryShaft => BlockMaterial::Metal,
         Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
@@ -290,6 +292,21 @@ pub fn content() -> Content {
     let mut c = Content::new()
         // Materials.
         .item(CustomItem::new("andesite_alloy", "Andesite Alloy", tex!("andesite_alloy")))
+        .item(CustomItem::new("copper_backtank", "Copper Backtank", tex!("copper_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Copper)))
+        .item(CustomItem::new("copper_diving_helmet", "Copper Diving Helmet", tex!("copper_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Copper)))
+        .item(CustomItem::new("copper_diving_boots", "Copper Diving Boots", tex!("copper_diving_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Copper)))
+        .item(CustomItem::new("netherite_backtank", "Netherite Backtank", tex!("netherite_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Netherite)))
+        .item(CustomItem::new("netherite_diving_helmet", "Netherite Diving Helmet", tex!("netherite_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Netherite)))
+        .item(CustomItem::new("netherite_diving_boots", "Netherite Diving Boots", tex!("netherite_diving_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Netherite)))
+        .item(CustomItem::new("extendo_grip", "Extendo Grip", tex!("extendo_grip")).max_stack(1).handheld())
+        .item(CustomItem::new("empty_schematic", "Empty Schematic", tex!("empty_schematic")))
+        .item(CustomItem::new("schematic", "Schematic", tex!("schematic")).max_stack(1))
+        .item(CustomItem::new("schematic_and_quill", "Schematic and Quill", tex!("schematic_and_quill")).max_stack(1))
+        .item(CustomItem::new("clipboard", "Clipboard", tex!("clipboard")).max_stack(1))
+        .item(CustomItem::new("filter", "List Filter", tex!("filter")).max_stack(1))
+        .item(CustomItem::new("linked_controller", "Linked Controller", tex!("linked_controller")).max_stack(1))
+        .item(CustomItem::new("wand_of_symmetry", "Wand of Symmetry", tex!("wand_of_symmetry")).max_stack(1).handheld())
+        .item(CustomItem::new("potato_cannon", "Potato Cannon", tex!("potato_cannon")).max_stack(1).handheld())
         .item(CustomItem::new("iron_sheet", "Iron Sheet", tex!("iron_sheet")))
         .item(CustomItem::new("belt_connector", "Mechanical Belt", tex!("belt_connector")))
         .item(CustomItem::new("golden_sheet", "Golden Sheet", tex!("golden_sheet")))
@@ -323,6 +340,24 @@ pub fn content() -> Content {
     c = c
         .item(CustomItem::new("sand_paper", "Sand Paper", tex!("sand_paper")).max_stack(1))
         .item(CustomItem::new("red_sand_paper", "Red Sand Paper", tex!("red_sand_paper")).max_stack(1));
+    // The stone palettes: cut, polished, bricks, small bricks, layered and pillar blocks of
+    // fourteen stones, and slabs (`AllPaletteBlockPatterns`).
+    for &(id, name, side, top, slab) in crate::palette::BLOCKS {
+        let mut b = CustomBlock::new(id, name, side).top(top).bottom(top).material(BlockMaterial::Stone).hardness(1.25).needs(ToolLevel::Wood);
+        if slab {
+            b = b.shape(BlockShape::Slab);
+        }
+        if id.ends_with("_pillar") {
+            b = b.turns(BlockTurn::Axis);
+        }
+        c = c.block(b);
+    }
+    for &(name, stone, result, count) in crate::palette::CUTTING {
+        c = c.recipe(CustomRecipe::stonecutting(name, stone).makes(result, count));
+    }
+    for &(name, block, slab) in crate::palette::SLABS {
+        c = c.recipe(CustomRecipe::shaped(name, &["XXX"]).key('X', block).makes(slab, 6));
+    }
     for &(id, name, material, needs, hardness) in PLAIN_BLOCKS {
         let mut b = CustomBlock::new(id, name, texture(id)).material(material).hardness(hardness);
         if let Some(level) = needs {
@@ -413,6 +448,13 @@ pub fn content() -> Content {
         c = c.block(CustomBlock::new(&name, &display, sail_texture(color)).material(BlockMaterial::Wool).hardness(0.8).turns(BlockTurn::Facing));
     }
     for color in crate::bearing::COLORS {
+        let name = format!("{color}_toolbox");
+        let words = color.split('_').map(|w| { let mut ch = w.chars(); ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join(" ");
+        c = c.block(
+            CustomBlock::new(&name, &format!("{words} Toolbox"), tex!("toolbox_side")).top(sail_texture(color)).front(tex!("toolbox_front")).material(BlockMaterial::Metal).hardness(1.0).turns(BlockTurn::Horizontal).holds(BlockHolds::chest(1)),
+        );
+    }
+    for color in crate::bearing::COLORS {
         let name = format!("{color}_seat");
         let words = color.split('_').map(|w| { let mut ch = w.chars(); ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join(" ");
         c = c.block(CustomBlock::new(&name, &format!("{words} Seat"), seat_texture(color)).top(sail_texture(color)).material(BlockMaterial::Wool).hardness(0.8).shape(BlockShape::Slab));
@@ -429,6 +471,17 @@ pub fn content() -> Content {
         .block(CustomBlock::new("track_station", "Train Station", tex!("station_side")).top(tex!("station_top")).material(BlockMaterial::Metal).hardness(1.5))
         .block(CustomBlock::new("small_bogey", "Small Bogey", tex!("bogey_side")).top(tex!("railway_casing")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("controls", "Train Controls", tex!("controls_side")).front(tex!("controls_front")).top(tex!("controls_top")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
+        .block(
+            CustomBlock::new("track_signal", "Train Signal", tex!("signal_side")).front(tex!("signal_green")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal)
+                .property("state", [BlockValue::new("green").front(tex!("signal_green")), BlockValue::new("red").front(tex!("signal_red"))]),
+        )
+        .block(CustomBlock::new("track_observer", "Train Observer", tex!("track_observer_side")).top(tex!("track_observer_top")).material(BlockMaterial::Metal).hardness(1.5).emits_redstone())
+        .block(
+            CustomBlock::new("sticker", "Sticker", tex!("andesite_casing")).front(tex!("sticker_in")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing)
+                .property("extended", [BlockValue::new("false").front(tex!("sticker_in")), BlockValue::new("true").front(tex!("sticker_out"))]),
+        )
+        .block(CustomBlock::new("schematic_table", "Schematic Table", tex!("schematic_table_side")).top(tex!("schematic_table_top")).material(WOODEN).hardness(2.0).turns(BlockTurn::Horizontal))
+        .block(CustomBlock::new("schematicannon", "Schematicannon", tex!("schematicannon_side")).top(tex!("schematicannon_top")).material(BlockMaterial::Metal).hardness(2.0))
         .block(CustomBlock::new("railway_casing", "Train Casing", tex!("railway_casing")).material(BlockMaterial::Metal).hardness(2.0))
         .block(CustomBlock::new("display_link", "Display Link", tex!("display_link_side")).front(tex!("display_link_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing))
         .block(CustomBlock::new("display_board", "Display Board", tex!("display_board_side")).front(tex!("display_board_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
@@ -465,6 +518,10 @@ pub fn content() -> Content {
             b = b.hardness(0.8).drops(crate::belt::CONNECTOR, 1, 1);
         }
         // Encased shafts and cogwheels give back what was encased (`encasedBase`'s loot).
+        // A backtank set down gives back the worn backtank, with its air (`diving`).
+        if matches!(d.kind, Kind::Backtank | Kind::NetheriteBacktank) {
+            b = b.drops_nothing();
+        }
         if d.kind == Kind::PoweredShaft {
             b = b.drops("create:shaft", 1, 1);
         }

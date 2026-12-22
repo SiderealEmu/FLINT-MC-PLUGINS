@@ -38,6 +38,8 @@ impl Layer {
     }
 }
 
+/// The Nether in `DIMENSIONS`.
+const NETHER: u8 = 1;
 /// (dimension, x, z) of a tile, a region or a chunk.
 type Place = (u8, i32, i32);
 type TileKey = (u8, Layer, u8, i32, i32);
@@ -117,7 +119,7 @@ fn write(file: &str, data: &[u8]) {
 
 impl Renderer {
     pub fn new(c: &Config) -> Renderer {
-        let dims: Vec<u8> = c.render.worlds.iter().filter_map(|w| config::dim_named(w)).map(|d| d as u8).collect();
+        let dims: Vec<u8> = c.render.worlds.iter().filter_map(|w| config::dim_named(w)).filter_map(config::dim_index).collect();
         let mut r = Renderer {
             caves: c.render.caves,
             three_d: c.render.three_d,
@@ -195,7 +197,7 @@ impl Renderer {
     }
 
     pub fn draws(&self, d: Dimension) -> bool {
-        self.dims.contains(&(d as u8))
+        config::dim_index(d).is_some_and(|d| self.dims.contains(&d))
     }
 
     pub fn layers(&self, dim: u8) -> Vec<Layer> {
@@ -336,7 +338,7 @@ impl Renderer {
                 for (layer, tile, changed) in &mut job.tiles {
                     let cut = match layer {
                         Layer::Caves => Cut::Caves,
-                        Layer::Surface if dim == Dimension::Nether as u8 => Cut::UnderRoof,
+                        Layer::Surface if dim == NETHER => Cut::UnderRoof,
                         Layer::Surface => Cut::Top,
                     };
                     *changed |= tile.put((x & 7) as usize, (z & 7) as usize, &c, &c.columns(cut));
@@ -363,7 +365,7 @@ impl Renderer {
             }
             job.meshes.pop();
             let around: mesh::Around = std::array::from_fn(|i| self.chunk(dim, near(i as i32).0, near(i as i32).1));
-            if let Some(data) = mesh::build(&around, dim == Dimension::Nether as u8) {
+            if let Some(data) = mesh::build(&around, dim == NETHER) {
                 let file = mesh_file(dim, mx, mz);
                 // Often what changed cannot be seen.
                 if std::fs::read(format!("/web/tiles/{file}")).ok().as_deref() != Some(&data[..]) {

@@ -7,16 +7,13 @@ pub fn dim_title(d: Dimension) -> &'static str {
         Dimension::Overworld => "the Overworld",
         Dimension::Nether => "the Nether",
         Dimension::TheEnd => "the End",
+        d => dims::id(d),
     }
 }
 
 /// The id vanilla's commands use.
 pub fn dim_id(d: Dimension) -> &'static str {
-    match d {
-        Dimension::Overworld => "minecraft:overworld",
-        Dimension::Nether => "minecraft:the_nether",
-        Dimension::TheEnd => "minecraft:the_end",
-    }
+    dims::id(d)
 }
 
 pub fn dim_named(s: &str) -> Option<Dimension> {
@@ -24,16 +21,13 @@ pub fn dim_named(s: &str) -> Option<Dimension> {
         "overworld" | "world" | "normal" => Dimension::Overworld,
         "nether" | "the_nether" | "world_nether" => Dimension::Nether,
         "end" | "the_end" | "world_the_end" => Dimension::TheEnd,
-        _ => return None,
+        other => return Dimension::named(other),
     })
 }
 
 /// Lowest and highest block of a dimension.
 pub fn height(d: Dimension) -> (i32, i32) {
-    match d {
-        Dimension::Overworld => (-64, 319),
-        _ => (0, 255),
-    }
+    dims::heights(d, (-64, 319))
 }
 
 /// The block's name without namespace and state: `oak_stairs`.

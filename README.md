@@ -10,6 +10,7 @@ to install on their side.
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
+| [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
@@ -30,7 +31,33 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.39 (the version of `flint-plugin` in `Cargo.lock`).
 
+`dims` is no plugin but a small library they share: it gives a data pack's dimension a number
+that a plugin can save.
+
 `cargo test` runs the plugins' own tests (the parts that need no server).
+
+## Before anyone gets the files: the join test
+
+    tools/join_test.sh <flint binary> <folder with the .wasm files>
+
+Run it on every set of files, always with all the plugins together. It starts a server of
+its own, joins it as a Bedrock console does (over NetherNet, waiting at the resource pack
+question as a person would) and with the official Java game, and says PASS or FAILED. It
+takes about a minute. `tools/java_client/setup.sh` installs what the Java part needs;
+`--no-java` leaves that part out.
+
+Scripted Bedrock clients read past mistakes that make an Xbox leave with "Door" and no
+reason. So `tools/client_check` checks what the server sends against Mojang's own data:
+
+- every block has its item at the number the game looks for it at (`255 - block number`);
+- the data of blocks and items has the types Mojang's own has, and nothing is left over in a
+  packet, there twice, or named in a recipe or the creative list without being there;
+- the pack has no file twice, only names and pictures consoles take, and every picture,
+  shape and texture that something asks for.
+
+It can't draw the game or know the rules only the real game has. Its NOTE lines name data
+that Mojang's blocks and items have no example of. A new kind of content still needs one look
+on a real console, phone or PC.
 
 ## Testing on a real server
 
@@ -38,6 +65,8 @@ built for 0.39 (the version of `flint-plugin` in `Cargo.lock`).
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, `tools/maps_bot.py` for Maps, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/emberdeep_bot.py` for Emberdeep, and
+Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
+Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs,
+`tools/emberdeep_bot.py` for Emberdeep and
 `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.

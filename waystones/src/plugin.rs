@@ -5,7 +5,7 @@ use crate::content::{self, Part};
 use crate::data;
 use crate::plates::{Breaking, Placing};
 use crate::screens::{Ask, Open, Places, Sort, View};
-use crate::store::{Access, Point, Spot, Store, dim_code, dim_name, pos, spot, up};
+use crate::store::{Access, Point, Spot, Store, dim_code, dim_name, dim_of, pos, spot, up};
 use crate::travel::{Charge, Dest, Landing, Via, passable, way_of};
 use flint_plugin::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -120,9 +120,9 @@ impl Waystones {
             _ => return,
         };
         let gone = gone || p.packed || p.access == Access::Private;
-        let dim = ["overworld", "the_nether", "the_end"][p.at.0 as usize];
+        let dim = dims::id(dim_of(p.at.0));
         let body = format!(
-            "{{\"id\":{id},\"kind\":\"{kind}\",\"block\":{},\"name\":{},\"dimension\":\"minecraft:{dim}\",\"x\":{},\"y\":{},\"z\":{},\"global\":{},\"gone\":{gone}}}",
+            "{{\"id\":{id},\"kind\":\"{kind}\",\"block\":{},\"name\":{},\"dimension\":\"{dim}\",\"x\":{},\"y\":{},\"z\":{},\"global\":{},\"gone\":{gone}}}",
             json(&p.part.id()),
             json(&p.name),
             p.at.1,

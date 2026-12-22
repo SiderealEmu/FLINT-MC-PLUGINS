@@ -310,7 +310,7 @@ pub fn remove(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let all = match (&ctx.who, radius) {
         (Some(p), Some(r)) => server::entities_near(p.location, r),
         (Some(p), None) => server::entities(p.location.dimension),
-        (None, _) => [Dimension::Overworld, Dimension::Nether, Dimension::TheEnd].into_iter().flat_map(server::entities).collect(),
+        (None, _) => server::dimensions().into_iter().flat_map(|d| server::entities(d.dimension)).collect(),
     };
     let mut n = 0;
     let mut kept = 0;

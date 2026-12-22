@@ -214,6 +214,55 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   junctions and back up to a station behind them. Operators can do the same with
   `/create station <x> <y> <z> name|assemble|apart|drive|schedule <wait> <stations>|stop`.
   The whole train is one rigid structure for now.
+- **Train signals:** put one beside the track. It splits the line into sections and shows
+  red while the section beyond it holds another train (or it has a redstone signal); a
+  train on a schedule waits before a red signal. A **train observer** beside the track
+  gives a signal while a train is over it.
+- **Sticker:** while powered it sticks out and holds the block on its face, so the block
+  moves with any structure the sticker is part of.
+- **Potato cannon:** use it to fire the first ammunition in your inventory: potatoes,
+  carrots, berries (in bursts), apples, melons, pies, cakes, fish and more, each with
+  Create's damage, speed, knockback and reload. Potatoes and carrots plant themselves on
+  farmland; baked potatoes and blaze cakes set targets alight; poisonous potatoes, glow
+  berries and honeyed apples give their effect.
+- **Wand of symmetry:** use it on a block to put a mirror beside that face (turned the way
+  you face); while the wand is in your hotbar, blocks you place or break within 50 blocks
+  of the mirror are placed or broken on its other sides too, turned as a mirror turns them
+  (in survival each copy takes a block from your inventory). Use it in the air to turn the
+  mirror off; sneak and use it in the air to choose one plane, two planes (straight or
+  diagonal) or three. Operators: `/create mirror <0-4>`.
+- **Diving gear:** wear a backtank as a chestplate and a diving helmet, and you breathe
+  under water from the backtank's air (one unit a second; netherite gear also keeps you
+  from burning in lava). Use a backtank on a block to set it down: driven from below it
+  fills with air (900 at most), faster the faster it turns; break it to take it back with
+  its air.
+- **Linked controller:** use it on a redstone link, then press a button (forward, back,
+  left, right, jump or sneak) to bind that button to the link's frequency. Use it in the
+  air to turn it on: while you hold it, the buttons you press power the receivers on
+  their frequencies. Operators: `/create controller bind <0-5> <x> <y> <z>`.
+- **List filter:** use it in the air to open it: click your items to list them, click a
+  listed one to take it off, click the paper to switch between whitelist and blacklist.
+  Use it on a brass funnel, brass tunnel, smart chute, smart observer or threshold switch
+  to filter by the list. Operators: `/create filter allow|deny <items>`.
+- **Extendo grip:** hold it to reach 3 blocks further (5 with one in each hand).
+- **Clipboard:** use it in the air to write a checklist of up to eight entries and tick
+  them off. Sneak and use it on a brass funnel, smart chute, redstone link, smart observer
+  or threshold switch to copy its settings, then use it on another of the same kind to
+  paste them. Operators: `/create clipboard <entry>;<entry>...`.
+- **Toolbox:** sixteen dyed boxes of nine slots; use one to open it, dye recolours it.
+  Within 10 blocks, press the swap-hands key to pick a tool out of the nearest one, or
+  sneak and press it to put the held item back.
+- **Schematics:** use the schematic and quill on two corners (up to 32 blocks each way),
+  then in the air to save the box under a name. With an empty schematic in hand, use the
+  schematic table and pick a saved one to write it. Using a written schematic on a block
+  sets it down there, turned the way you face; the wand of symmetry's mirror flips it.
+  Load it into a schematicannon (gunpowder gives 400 shots each, an empty hand starts or
+  pauses it, sneaking with an empty hand stops it and gives the schematic back): it places
+  one block every half second from the containers beside it. Operators:
+  `/create schematic save <name>` and `/create schematic write <name>`.
+- **Stone palettes:** cut, polished cut, cut bricks, small bricks, layered and pillar
+  blocks of granite, diorite, andesite, calcite, dripstone, deepslate, tuff, asurine,
+  crimsite, limestone, ochrum, scorchia, scoria and veridium, from the stonecutter.
 - **Redstone contact:** two facing each other both give a signal; one moving on a
   structure past another gives it a pulse.
 - **Seats:** use one to sit down (sneak to get up). A mob that walks onto a seat sits

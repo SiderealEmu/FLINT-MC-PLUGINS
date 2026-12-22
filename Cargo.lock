@@ -39,6 +39,14 @@ dependencies = [
 name = "create"
 version = "0.1.0"
 dependencies = [
+ "dims",
+ "flint-plugin",
+]
+
+[[package]]
+name = "dims"
+version = "0.1.0"
+dependencies = [
  "flint-plugin",
 ]
 
@@ -46,6 +54,7 @@ dependencies = [
 name = "emberdeep"
 version = "0.1.0"
 dependencies = [
+ "dims",
  "flint-plugin",
  "serde",
  "toml",
@@ -61,6 +70,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "essentials"
 version = "0.1.0"
 dependencies = [
+ "dims",
  "fastrand",
  "flint-plugin",
  "serde",
@@ -97,7 +107,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.39.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#d67bad738f7afae96b1cd035e76899b805219f36"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#32df848c0e2c01e35cb92b613791ba29aa165c78"
 dependencies = [
  "wit-bindgen",
 ]
@@ -174,6 +184,7 @@ dependencies = [
 name = "maps"
 version = "0.1.0"
 dependencies = [
+ "dims",
  "flint-plugin",
  "miniz_oxide 0.8.9",
  "serde",
@@ -205,6 +216,14 @@ checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
 dependencies = [
  "adler2",
  "simd-adler32",
+]
+
+[[package]]
+name = "pangaea"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+ "serde_json",
 ]
 
 [[package]]
@@ -316,6 +335,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "skills"
 version = "0.1.0"
 dependencies = [
+ "dims",
  "flint-plugin",
  "toml",
 ]
@@ -324,6 +344,7 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
+ "dims",
  "flint-plugin",
 ]
 
@@ -431,6 +452,7 @@ dependencies = [
 name = "waystones"
 version = "0.1.0"
 dependencies = [
+ "dims",
  "flint-plugin",
 ]
 

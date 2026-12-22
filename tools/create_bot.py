@@ -1358,6 +1358,282 @@ def main():
     where = [x for x in range(226, 243) if passed(op, f"if block {x} {fy + 1} {zt} create:small_bogey", 0.2)]
     expect(built and "a train is here" in there and landed, f"a train runs from Alpha to Beta on its schedule ({built}, {r}, {there}, {landed}, {r2}, bogeys at {where})")
 
+    # 52. A train signal with a redstone signal shows red and holds a train on its schedule
+    # before it; without the signal the train goes on to its station.
+    zs2 = 280
+    near(224, fy, zs2 - 4)
+    op.run(f"fill 218 {fy} {zs2 - 1} 244 {fy + 3} {zs2 + 2} air")
+    op.run(f"fill 220 {fy} {zs2} 242 {fy} {zs2} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zs2 + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zs2 + 1} create:track_station")
+    op.run(f"setblock 231 {fy} {zs2 + 1} create:track_signal[facing=north]")
+    op.run(f"setblock 233 {fy} {zs2 - 1} create:track_observer")
+    op.run(f"setblock 231 {fy} {zs2 + 2} minecraft:redstone_block")
+    op.run(f"setblock 223 {fy + 1} {zs2} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zs2} create:controls[facing=east]")
+    op.run(f"setblock 225 {fy + 1} {zs2} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zs2, 2)
+    op.pump(0.5)
+    op.use_on(225, fy + 1, zs2, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zs2 + 1} name Gamma", 0.3)
+    op.run(f"create station 238 {fy} {zs2 + 1} name Delta", 0.3)
+    op.run(f"create station 222 {fy} {zs2 + 1} assemble", 0.5)
+    op.run(f"create station 222 {fy} {zs2 + 1} schedule 0 Delta", 0.3)
+    near(232, fy, zs2 - 4)
+    op.pump(7.0)
+    sig = info(op, 231, fy, zs2 + 1)
+    held = "red" in sig and "no train" in info(op, 238, fy, zs2 + 1)
+    watched = info(op, 233, fy, zs2 - 1)
+    op.run(f"setblock 231 {fy} {zs2 + 2} minecraft:air", 0.3)
+    there = ""
+    for _ in range(12):
+        op.pump(1.0)
+        there = info(op, 238, fy, zs2 + 1)
+        if "a train is here" in there:
+            break
+    op.pump(1.0)
+    op.run(f"create station 238 {fy} {zs2 + 1} apart", 0.6)
+    expect(held and "a train is here" in there, f"a red signal holds the train, then lets it go ({held}, {sig}, {there})")
+    passing = ""
+    op.run(f"create station 238 {fy} {zs2 + 1} assemble", 0.5)
+    op.run(f"create station 238 {fy} {zs2 + 1} schedule 0 Gamma", 0.3)
+    for _ in range(14):
+        op.pump(0.5)
+        passing = info(op, 233, fy, zs2 - 1)
+        if "a train is over it" in passing:
+            break
+    op.pump(8.0)
+    op.run(f"create station 222 {fy} {zs2 + 1} apart", 0.6)
+    expect("no train" in watched and "a train is over it" in passing, f"a track observer sees a train pass ({watched}, {passing})")
+
+    # 53. A powered sticker sticks out and holds the stone on its face: a piston pushes
+    # the sticker and takes the stone along.
+    zk = 320
+    near(101, fy, zk - 3)
+    op.run(f"fill 96 {fy} {zk - 2} 108 {fy + 3} {zk + 2} air")
+    op.run(f"fill 97 {fy} {zk} 99 {fy} {zk} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 100 {fy} {zk} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 101 {fy} {zk} create:sticker[facing=up]")
+    op.run(f"setblock 101 {fy + 1} {zk} minecraft:stone", 0.3)
+    op.run(f"setblock 101 {fy} {zk + 1} minecraft:redstone_block", 1.0)
+    stuck_out = passed(op, f"if block 101 {fy} {zk} create:sticker[extended=true]")
+    op.run(f"setblock 100 {fy} {zk - 1} create:creative_motor[facing=south]")
+    moved = False
+    for _ in range(8):
+        op.pump(1.5)
+        moved = passed(op, f"if block 104 {fy + 1} {zk} minecraft:stone") or passed(op, f"if block 104 {fy + 1} {zk} minecraft:stone")
+        if moved or passed(op, f"if block 101 {fy} {zk} minecraft:air") and passed(op, f"if block 101 {fy + 1} {zk} minecraft:stone"):
+            break
+    if not moved and passed(op, f"if block 101 {fy} {zk} create:sticker"):
+        op.run(f"setblock 100 {fy} {zk - 1} air")
+        op.run(f"setblock 100 {fy} {zk + 1} create:creative_motor[facing=north]")
+        for _ in range(8):
+            op.pump(1.5)
+            moved = passed(op, f"if block 104 {fy + 1} {zk} minecraft:stone")
+            if moved:
+                break
+    expect(stuck_out and moved, f"a powered sticker takes the stone on its face along ({stuck_out}, {moved}, {info(op, 100, fy, zk)})")
+
+    # 54. The potato cannon fires a potato from the inventory; landing on farmland it
+    # plants potatoes.
+    zc = 340
+    near(100, fy, zc)
+    op.run(f"fill 96 {fy} {zc - 2} 104 {fy + 4} {zc + 8} air")
+    op.run(f"fill 96 {fy - 1} {zc - 2} 104 {fy - 1} {zc + 8} minecraft:stone")
+    op.run(f"fill 99 {fy - 1} {zc + 3} 101 {fy - 1} {zc + 6} minecraft:farmland")
+    near(100, fy, zc)
+    give_held("create:potato_cannon")
+    op.run("give CreateOp minecraft:potato 2", 0.5)
+    yaw, pitch = op.look_at(100.5, fy - 0.1, zc + 4.5)
+    op.use_item(yaw, pitch)
+    planted = False
+    for _ in range(6):
+        op.pump(0.5)
+        planted = any(passed(op, f"if block 100 {fy} {zc + dz} minecraft:potatoes") for dz in (3, 4, 5, 6))
+        if planted:
+            break
+    used = not passed(op, "if entity @a[name=CreateOp,nbt={Inventory:[{id:\"minecraft:potato\",count:2}]}]")
+    expect(planted, f"the potato cannon plants a potato on farmland ({planted}, {used})")
+
+    # 55. A wand of symmetry: its mirror goes beside the block it is used on, and a block
+    # placed near it is placed on the mirror's other side too; broken, both go.
+    zw = 360
+    near(100, fy, zw - 5)
+    op.run(f"fill 96 {fy} {zw - 6} 104 {fy + 4} {zw + 6} air")
+    op.run(f"fill 96 {fy - 1} {zw - 6} 104 {fy - 1} {zw + 6} minecraft:stone")
+    near(100, fy, zw - 5)
+    op.run("gamemode creative CreateOp", 0.3)
+    give_held("create:wand_of_symmetry")
+    op.use_on(100, fy - 1, zw, 1)
+    op.pump(0.6)
+    op.run("give CreateOp minecraft:oak_planks 8", 0.4)
+    op.send(54, struct.pack('>h', 1))
+    op.pump(0.3)
+    op.use_on(100, fy - 1, zw - 2, 1)
+    op.pump(0.8)
+    one = passed(op, f"if block 100 {fy} {zw - 2} minecraft:oak_planks")
+    other = passed(op, f"if block 100 {fy} {zw + 2} minecraft:oak_planks")
+    op.dig(100, fy, zw - 2)
+    op.pump(0.8)
+    gone = passed(op, f"if block 100 {fy} {zw + 2} minecraft:air")
+    op.run("gamemode survival CreateOp", 0.3)
+    expect(one and other and gone, f"the wand of symmetry mirrors placing and breaking ({one}, {other}, {gone})")
+
+    # 56. A backtank set down on a creative motor fills with air while it turns.
+    zb = 380
+    near(100, fy, zb - 3)
+    op.run(f"fill 98 {fy} {zb - 1} 102 {fy + 3} {zb + 1} air")
+    op.run(f"setblock 100 {fy} {zb} create:creative_motor[facing=up]", 0.5)
+    give_held("create:copper_backtank")
+    op.use_on(100, fy, zb, 1)
+    op.pump(1.0)
+    placed = passed(op, f"if block 100 {fy + 1} {zb} create:copper_backtank_block")
+    import re as _re
+    air = 0
+    for _ in range(8):
+        op.pump(1.0)
+        m = _re.search(r"air §f(\d+)", info(op, 100, fy + 1, zb))
+        air = int(m.group(1)) if m else 0
+        if air >= 5:
+            break
+    expect(placed and air >= 5, f"a turning backtank fills with air ({placed}, {air}, {info(op, 100, fy + 1, zb)})")
+
+    # 57. A linked controller with its sneak button bound to a link's frequency: turned
+    # on, sneaking powers the receiving link (and its lamp); letting go turns it off.
+    zl = 400
+    near(100, fy, zl - 3)
+    op.run(f"fill 98 {fy} {zl - 1} 103 {fy + 2} {zl + 1} air")
+    op.run(f"setblock 100 {fy} {zl} create:redstone_link[facing=north]")
+    op.run(f"setblock 101 {fy} {zl} minecraft:redstone_lamp", 0.3)
+    give_held("minecraft:emerald")
+    op.use_on(100, fy, zl, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.sneak(True)
+    op.use_on(100, fy, zl, 2)
+    op.pump(0.5)
+    op.sneak(False)
+    op.pump(0.3)
+    give_held("create:linked_controller")
+    op.run(f"create controller bind 5 100 {fy} {zl}", 0.5)
+    op.use_item(0, 0)
+    op.pump(0.5)
+    op.sneak(True)
+    op.pump(1.0)
+    lit = passed(op, f"if block 101 {fy} {zl} minecraft:redstone_lamp[lit=true]")
+    op.sneak(False)
+    op.pump(1.0)
+    off = passed(op, f"if block 101 {fy} {zl} minecraft:redstone_lamp[lit=false]")
+    expect(lit and off, f"the linked controller sends while its button is held ({lit}, {off}, {info(op, 100, fy, zl)})")
+
+    # 58. A list filter set to block coal, put on a smart chute: the chute passes a
+    # chest's iron and gold but leaves the coal.
+    zf = 420
+    near(101, fy, zf)
+    op.run(f"fill 99 {fy - 1} {zf - 1} 103 {fy + 2} {zf + 1} air")
+    op.run(f"setblock 100 {fy - 1} {zf} chest")
+    op.run(f"setblock 100 {fy} {zf} create:smart_chute", 0.5)
+    give_held("create:filter")
+    op.run("create filter deny minecraft:coal", 0.5)
+    op.use_on(100, fy, zf, 5)
+    op.pump(0.6)
+    op.run("clear CreateOp", 0.3)
+    shown = info(op, 100, fy, zf)
+    op.run(f'setblock 100 {fy + 1} {zf} chest{{Items:[{{Slot:0b,id:"minecraft:coal",count:6}},{{Slot:1b,id:"minecraft:iron_ingot",count:4}},{{Slot:2b,id:"minecraft:gold_ingot",count:3}}]}}', 0.5)
+    r = ""
+    for _ in range(10):
+        op.pump(1.0)
+        r = "".join(op.run(f"data get block 100 {fy - 1} {zf} Items", 0.5))
+        if "iron_ingot" in r and "gold_ingot" in r:
+            break
+    op.pump(1.0)
+    r = "".join(op.run(f"data get block 100 {fy - 1} {zf} Items", 0.5))
+    expect("iron_ingot" in r and "gold_ingot" in r and "coal" not in r and "anything but coal" in shown, f"a blacklist filter keeps the coal back ({shown}, {r})")
+
+    # 58b. A clipboard copies the filter off that smart chute (sneaking) and pastes it
+    # onto another.
+    op.run(f"setblock 102 {fy} {zf} create:smart_chute", 0.5)
+    near(101, fy, zf - 2)
+    give_held("create:clipboard")
+    op.sneak(True)
+    op.use_on(100, fy, zf, 2)
+    op.pump(0.6)
+    op.sneak(False)
+    op.pump(0.3)
+    op.use_on(102, fy, zf, 2)
+    op.pump(0.6)
+    pasted = info(op, 102, fy, zf)
+    op.run("clear CreateOp", 0.3)
+    expect("anything but coal" in pasted, f"the clipboard copies and pastes a filter ({pasted})")
+
+    # 59. Holding an extendo grip reaches 3 blocks further; putting it away takes that
+    # back.
+    give_held("create:extendo_grip")
+    op.pump(1.0)
+    far = "".join(op.run("attribute CreateOp minecraft:block_interaction_range get", 0.5))
+    op.run("clear CreateOp", 0.3)
+    op.pump(1.0)
+    near_again = "".join(op.run("attribute CreateOp minecraft:block_interaction_range get", 0.5))
+    expect("7.5" in far and "4.5" in near_again, f"the extendo grip adds 3 blocks of reach ({far} / {near_again})")
+
+    # 60. A toolbox: sneaking and pressing the swap-hands key near it puts the held item
+    # back into it.
+    zt = 440
+    near(100, fy, zt - 3)
+    op.run(f"fill 98 {fy} {zt - 1} 102 {fy + 2} {zt + 1} air")
+    op.run(f"setblock 100 {fy} {zt} create:brown_toolbox", 0.5)
+    give_held("minecraft:iron_pickaxe")
+    op.sneak(True)
+    op.pump(0.3)
+    op.send(41, javabot.vi(8) + javabot.pos_long(0, 0, 0) + bytes([0]) + javabot.vi(0))
+    op.pump(0.8)
+    op.sneak(False)
+    r = "".join(op.run(f"data get block 100 {fy} {zt} Items", 0.5))
+    expect("iron_pickaxe" in r, f"the held tool goes back into the toolbox ({r})")
+
+    # 61. Schematics: the quill saves a stone with planks on it, the table's choice writes
+    # it on an empty schematic, set down beside it and loaded into a schematicannon with a
+    # chest of stone, planks and gunpowder, the cannon builds it.
+    zs = 460
+    near(102, fy, zs - 3)
+    op.run(f"fill 98 {fy} {zs - 2} 110 {fy + 3} {zs + 4} air")
+    op.run(f"setblock 100 {fy} {zs} minecraft:stone")
+    op.run(f"setblock 100 {fy + 1} {zs} minecraft:oak_planks", 0.3)
+    give_held("create:schematic_and_quill")
+    op.use_on(100, fy, zs, 2)
+    op.pump(0.5)
+    op.use_on(100, fy + 1, zs, 2)
+    op.pump(0.5)
+    saved = "".join(op.run("create schematic save hut", 0.5))
+    give_held("create:empty_schematic")
+    written = "".join(op.run("create schematic write hut", 0.5))
+    op.pump(0.3)
+    op.use_on(106, fy - 1, zs, 1)
+    op.pump(0.5)
+    op.run(f"setblock 104 {fy} {zs + 2} create:schematicannon")
+    op.run(f'setblock 104 {fy} {zs + 3} chest{{Items:[{{Slot:0b,id:"minecraft:stone",count:2}},{{Slot:1b,id:"minecraft:oak_planks",count:2}},{{Slot:2b,id:"minecraft:gunpowder",count:1}}]}}', 0.5)
+    op.use_on(104, fy, zs + 2, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.use_on(104, fy, zs + 2, 2)
+    built = False
+    for _ in range(10):
+        op.pump(0.5)
+        built = passed(op, f"if block 106 {fy} {zs} minecraft:stone") and passed(op, f"if block 106 {fy + 1} {zs} minecraft:oak_planks")
+        if built:
+            break
+    expect(built, f"the schematicannon builds the saved schematic ({saved}, {written}, {info(op, 104, fy, zs + 2)})")
+
+    # 62. Palette blocks: cut granite bricks and an asurine pillar stand in the
+    # world.
+    op.run(f"setblock 100 {fy} {zs + 4} create:cut_granite_bricks")
+    op.run(f"setblock 101 {fy} {zs + 4} create:asurine_pillar[axis=x]", 0.3)
+    pal = passed(op, f"if block 100 {fy} {zs + 4} create:cut_granite_bricks") and passed(op, f"if block 101 {fy} {zs + 4} create:asurine_pillar[axis=x]")
+    expect(pal, f"palette blocks are placed ({pal})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

@@ -55,8 +55,9 @@ SUPPORTED = {
     "mechanical_piston", "sticky_mechanical_piston", "piston_extension_pole", "linear_chassis",
     "secondary_linear_chassis", "radial_chassis", "super_glue", "mechanical_bearing", "windmill_bearing",
     "sail_frame", "white_sail", "rope_pulley", "gantry_shaft", "gantry_carriage",
-    "mechanical_harvester", "mechanical_plough", "clockwork_bearing", "elevator_pulley", "redstone_contact", "elevator_contact", "cart_assembler", "display_link", "display_board", "track_station", "controls", "railway_casing",
+    "mechanical_harvester", "mechanical_plough", "clockwork_bearing", "elevator_pulley", "redstone_contact", "elevator_contact", "cart_assembler", "display_link", "display_board", "track_station", "controls", "railway_casing", "track_signal", "track_observer", "sticker", "potato_cannon", "wand_of_symmetry", "copper_backtank", "copper_diving_helmet", "copper_diving_boots", "netherite_backtank", "netherite_diving_helmet", "netherite_diving_boots", "linked_controller", "filter", "extendo_grip", "clipboard", "empty_schematic", "schematic_and_quill", "schematic_table", "schematicannon",
     *[f"{c}_seat" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")],
+    *[f"{c}_toolbox" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")],
     "andesite_tunnel", "brass_tunnel",
     # Fluids.
     "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",
