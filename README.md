@@ -4,6 +4,11 @@ Official plugins for the [Flint](https://github.com/SiderealEmu/FLINT-MC) Minecr
 Each plugin is one `.wasm` file that works for Java and Bedrock players alike, with nothing
 to install on their side.
 
+> [!WARNING]
+> **These plugins are in early, active development, and you should expect issues.** There
+> are bugs and missing features, and things can change between versions. Keep a backup of any
+> world you use them on.
+
 | Plugin | What it is |
 |---|---|
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
