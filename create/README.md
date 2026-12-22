@@ -55,6 +55,33 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 - **Weighted ejector:** turned by a shaft, it throws what lands on it (items, or you) along
   Create's arc to a spot it is set to; use it with an empty hand to set how far ahead and
   how high. Items that land on a depot, chute or container go in.
+- **Mechanical belts:** use the belt item on a shaft, then on another shaft in line with it
+  (along the ground, up a 45° slope, or straight up, up to 20 blocks) to lay a belt. It turns
+  with its shafts and carries what is dropped on it, and whoever stands on it, to its far
+  end: into another belt, a depot, chute, basin, millstone or a funnel facing it, or off the
+  end. A press or a deployer facing down two blocks above a belt holds each item under it
+  and works on it; a fan's air over a belt processes what passes. Use an empty hand on a belt
+  to take items off; use a shaft on it to add a pulley there. A funnel standing on a belt
+  takes items as they pass into what it is on (facing across the belt, or against the
+  flow, where it stops them); one facing along the flow, or across it set to extract with
+  the wrench, puts its inventory's items on the belt. An **andesite tunnel** on a belt hands
+  one item of each stack passing under it to every belt, depot, chute, basin or funnel
+  beside it. A **brass tunnel** takes each stack and shares it over its outputs (on along
+  the belt and to each side), linking with brass tunnels on parallel belts beside it. Use it
+  with an empty hand to choose split, forced split, round robin, forced round robin, prefer
+  nearest, randomize or synchronize; use an item on it to filter the side facing you (sneak
+  with an empty hand to clear that side).
+- **Item vaults:** vault blocks side by side join into one store of 20 stacks per block, a
+  square up to 3 wide and up to three times as long along the way they face. Funnels,
+  chutes and belts fill and empty them; break one and the rest regroup.
+- **Mechanical arm:** before placing it, right-click blocks with the arm item: the first
+  click on a block makes it a place to take from, a second click a place to put into, and
+  breaking it with the arm in hand forgets it. Place the arm within 5 blocks of its points
+  and turn it with a cogwheel beside it; it carries items from its inputs to whichever
+  output has room. It works with depots, ejectors, belts, basins, chutes, deployers,
+  millstones, funnels, blaze burners, crushing wheels, saws facing up, composters and
+  respawn anchors, as Create's does. Redstone stops it taking; use it with an empty hand
+  to choose round robin, forced round robin or first target.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

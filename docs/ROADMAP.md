@@ -31,8 +31,29 @@ press over it), chutes (gravity and fans, containers, basins, depots, millstones
 and brass funnels (collecting, extracting with the wrench, brass filters, redstone) and the
 weighted ejector (Create's launch arc, target set by a form, items and players).
 
-Still to do: belts, diagonal chutes, smart chutes, mechanical arms, item vaults; hoppers and
-funnels feeding deployers; funnels on belts; the ejector's target picked by clicking.
+Mechanical belts: laid between two shafts in line (flat, 45° slopes or straight up) with
+the belt item, up to 20 long; the whole belt turns as one part and its pulleys pass rotation
+on; items dropped on it ride along at Create's speed (RPM / 480 blocks a tick), spaced a
+block apart, and at the end go into another belt, a depot, chute, basin, millstone or a
+funnel facing it, stop at a solid block, or fly off; players and mobs ride too; presses and
+deployers above hold items and work on them, fans' air processes them; an empty hand takes
+items off, a shaft on a segment adds a pulley; breaking a segment takes the belt apart.
+
+Item vaults (joining into cuboids up to 3 wide and 3x as long, 20 stacks a block) and the
+mechanical arm (points picked with its item, range 5, Create's phases, speed and selection
+modes, every arm target Create has except the jukebox, campfire, mechanical crafter and
+packager, which wait on Flint APIs or later parts). Brass casing and the precision mechanism
+item (its sequenced assembly recipe comes with phase 5).
+
+Belt funnels (taking passing items, stopping them when facing the flow, pushing items on)
+and andesite tunnels (one item of each stack to each side output). Brass tunnels: Create's
+seven distribution modes, linked tunnels on parallel belts, side filters (set by the side
+facing the player, since Flint does not say which face was clicked).
+
+Still to do: belts between upright shafts (sideways belts), belt casings,
+dyeing belts, extended belt funnels, diagonal chutes, smart chutes; arms hung from a ceiling and arms that
+play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
+target picked by clicking.
 
 ## Phase 3: processing
 

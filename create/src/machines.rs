@@ -5,7 +5,7 @@
 //! `FanProcessing`), the drill and saw (`BlockBreakingKineticBlockEntity`, the saw felling
 //! whole trees like `TreeCutter` and cutting items dropped on it).
 
-use crate::kinetics::{Dir, Kind, Orient, Pos, convert_to_direction};
+use crate::kinetics::{Axis, Dir, Kind, Orient, Pos, convert_to_direction};
 use crate::plugin::{Create, Entry};
 use crate::recipes::{self, FanKind};
 use crate::state::{self, Key, Stack};
@@ -103,13 +103,13 @@ pub fn on_speed_changed(_k: Key, e: &mut Entry, _before: f32, _after: f32) {
 }
 
 pub fn tick(c: &mut Create) {
-    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw | Kind::Mixer | Kind::Deployer | Kind::Ejector)).map(|(k, _)| *k).collect();
+    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw | Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Arm)).map(|(k, _)| *k).collect();
     let mut fanned: HashSet<i32> = HashSet::new();
     for k in keys {
         let speed = c.speed_at(&k);
         let kind = c.parts[&k].part.kind;
         let running = matches!(kind, Kind::Press | Kind::Mixer) && c.parts[&k].st.running;
-        if speed == 0.0 && !running && kind != Kind::Ejector && !(kind == Kind::Millstone && c.tick % 4 == 0) {
+        if speed == 0.0 && !running && !matches!(kind, Kind::Ejector | Kind::Arm) && !(kind == Kind::Millstone && c.tick % 4 == 0) {
             continue;
         }
         if !world::loaded(&k) {
@@ -121,6 +121,7 @@ pub fn tick(c: &mut Create) {
             Kind::Mixer => crate::processing::mixer(c, k, speed),
             Kind::Deployer => crate::deployer::tick(c, k, speed),
             Kind::Ejector => crate::ejector::tick(c, k, speed),
+            Kind::Arm => crate::arm::tick(c, k, speed),
             Kind::Fan => fan(c, k, speed, &mut fanned),
             Kind::Drill | Kind::Saw => breaker(c, k, speed),
             _ => {}
@@ -132,6 +133,10 @@ pub fn tick(c: &mut Create) {
     crate::chute::tick(c);
     crate::funnel::tick(c);
     crate::ejector::tick_flights(c);
+    crate::arm::tick_all(c);
+    crate::tunnel::tick(c);
+    crate::arm::belt_locks(c);
+    crate::belt::tick(c);
 }
 
 // ---------------------------------------------------------------- millstone
@@ -307,10 +312,17 @@ fn press(c: &mut Create, k: Key, speed: f32) {
     // Over a basin the press compacts and packs instead (`MechanicalPressBlockEntity` as a
     // `BasinOperatingBlockEntity`).
     let basin = (k.0, k.1.add(0, -2, 0));
-    let on_depot = c.depots.contains_key(&basin);
+    let on_belt = crate::belt::is_belt(c, &basin);
+    let on_depot = c.depots.contains_key(&basin) || on_belt;
     if c.basins.contains_key(&basin) || on_depot {
-        // Over a depot the press presses the item on it (`BeltPressingCallbacks`).
-        let pressing = if on_depot && speed != 0.0 { crate::deployer::depot_item(c, &basin).and_then(|i| recipes::pressing(&i)) } else { None };
+        // Over a depot or a belt the press presses the item there (`BeltPressingCallbacks`).
+        let pressing = if !on_depot || speed == 0.0 {
+            None
+        } else if on_belt {
+            crate::belt::held_item(c, &basin).and_then(|i| recipes::pressing(&i))
+        } else {
+            crate::deployer::depot_item(c, &basin).and_then(|i| recipes::pressing(&i))
+        };
         let found = if on_depot || speed == 0.0 { None } else { crate::processing::find(c, &basin, crate::processing::Mode::Compacting) };
         let ready = found.is_some() || pressing.is_some();
         let e = c.parts.get_mut(&k).unwrap();
@@ -330,7 +342,12 @@ fn press(c: &mut Create, k: Key, speed: f32) {
         }
         if st.run_ticks == CYCLE / 2 && speed != 0.0 {
             if let Some(r) = pressing {
-                crate::deployer::process_depot(c, &basin, r.results);
+                if on_belt {
+                    let made = recipes::roll_results(r, &mut || 1.0).into_iter().map(|(i, n)| (i.to_string(), n as u32)).collect();
+                    crate::belt::process_held(c, &basin, made);
+                } else {
+                    crate::deployer::process_depot(c, &basin, r.results);
+                }
             }
             if let Some(r) = found {
                 crate::processing::apply(c, &basin, r);
@@ -467,8 +484,27 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
         let _ = server::spawn_particle("minecraft:cloud", center.offset(nx * d, ny * d, nz * d), 1, Vec3::new(0.2, 0.2, 0.2), 0.0, None);
     }
 
+    // Belts in the air (or just under it) have their items worked on.
+    let (fx, fy, fz) = facing.normal();
+    for i in 1..=(reach.ceil() as i32) {
+        let Some(kind) = path.get((i - 1) as usize).copied().flatten() else { continue };
+        let p = k.1.add(fx * i, fy * i, fz * i);
+        for below in [0, 1] {
+            let bk = (k.0, p.add(0, -below, 0));
+            if crate::belt::is_belt(c, &bk) {
+                crate::belt::fan_over(c, &bk, kind);
+            }
+            if facing.axis() == Axis::Y {
+                break;
+            }
+        }
+    }
+
     let online: Vec<Player> = server::online_players();
     for ent in server::entities_near(mid, reach as f64 / 2.0 + 1.5) {
+        if crate::deployer::is_shown(ent.id) {
+            continue;
+        }
         // Inside the air current's box: the fan's column, from its face to the reach.
         let rel = (ent.location.x - center.x, ent.location.y + 0.25 - center.y, ent.location.z - center.z);
         let along = rel.0 * nx + rel.1 * ny + rel.2 * nz;

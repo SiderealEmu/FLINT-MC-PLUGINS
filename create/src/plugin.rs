@@ -51,6 +51,24 @@ pub struct Create {
     pub ejectors: HashMap<Key, crate::ejector::Ejector>,
     pub flights: Vec<crate::ejector::Flight>,
     ejector_forms: HashMap<u32, Key>,
+    /// Belts by their first segment, each segment's belt, and the shaft a player picked
+    /// first with the belt item.
+    pub belts: HashMap<Key, crate::belt::Belt>,
+    pub belt_of: HashMap<Key, Key>,
+    pub belt_first: HashMap<i32, Key>,
+    /// Item vaults by their lowest corner, and each vault block's vault.
+    pub vaults: HashMap<Key, crate::vault::Vault>,
+    pub vault_of: HashMap<Key, Key>,
+    /// Mechanical arms, the points each player picked with the arm item (take, and what
+    /// the point is), belt segments arms hold items on, arm forms, and composters ripening.
+    pub arms: HashMap<Key, crate::arm::Arm>,
+    pub arm_select: HashMap<i32, Vec<(Key, (bool, crate::arm::Point))>>,
+    pub arm_locks: HashSet<Key>,
+    arm_forms: HashMap<u32, Key>,
+    pub ripening: Vec<(Key, u64)>,
+    /// Brass tunnels, and their mode forms.
+    pub tunnels: HashMap<Key, crate::tunnel::Tunnel>,
+    tunnel_forms: HashMap<u32, Key>,
 }
 
 impl Create {
@@ -93,6 +111,9 @@ impl Create {
         if part.kind == Kind::Ejector {
             crate::ejector::added(self, k);
         }
+        if part.kind == Kind::Arm {
+            crate::arm::added(self, k);
+        }
     }
 
     /// Forgets a part that is gone from the world; its machine's items drop.
@@ -104,6 +125,12 @@ impl Create {
         }
         if e.part.kind == Kind::Ejector {
             crate::ejector::removed(self, &k);
+        }
+        if e.part.kind == Kind::Arm {
+            crate::arm::removed(self, &k);
+        }
+        if e.part.is_belt() {
+            crate::belt::removed(self, k, e.part.kind == Kind::BeltPulley);
         }
         machines::drop_contents(k, &e);
         self.forget(k);
@@ -153,7 +180,7 @@ impl Create {
             }
             let dim = k.0;
             let sol = {
-                let view = View { parts: &self.parts, dim };
+                let view = View { parts: &self.parts, belt_of: &self.belt_of, dim };
                 kinetics::solve(&view, k.1)
             };
             if let Some(p) = sol.destroy {
@@ -251,6 +278,12 @@ impl Create {
         if let Some(f) = self.funnels.get(k) {
             return crate::funnel::describe(f);
         }
+        if let Some(s) = crate::tunnel::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::vault::describe(self, k) {
+            return s;
+        }
         if let Some(ch) = self.chutes.get(k) {
             return crate::chute::describe(ch);
         }
@@ -293,8 +326,16 @@ impl Create {
                 if cap > 0.0 {
                     s += &format!(" §7| network {}", stress_word(used, cap));
                 }
+                if e.part.is_belt() {
+                    s += &crate::belt::describe(self, k);
+                }
                 if e.part.kind == Kind::Deployer {
                     s += &crate::deployer::describe_deployer(&self.deployers.get(k).cloned().unwrap_or_default());
+                }
+                if e.part.kind == Kind::Arm {
+                    if let Some(a) = self.arms.get(k) {
+                        s += &crate::arm::describe(a);
+                    }
                 }
                 if e.part.kind == Kind::Ejector {
                     if let Some(ej) = self.ejectors.get(k) {
@@ -456,12 +497,18 @@ impl Create {
 /// The parts of one dimension, as the solver sees them.
 struct View<'a> {
     parts: &'a HashMap<Key, Entry>,
+    belt_of: &'a HashMap<Key, Key>,
     dim: u8,
 }
 
 impl kinetics::World for View<'_> {
     fn node(&self, pos: Pos) -> Option<Node> {
-        self.parts.get(&(self.dim, pos)).map(|e| Node { part: e.part, generated: Create::generated(e), powered: e.st.powered })
+        self.parts.get(&(self.dim, pos)).map(|e| Node {
+            part: e.part,
+            generated: Create::generated(e),
+            powered: e.st.powered,
+            belt: self.belt_of.get(&(self.dim, pos)).map(|k| k.1),
+        })
     }
 }
 
@@ -535,13 +582,21 @@ impl Plugin for Create {
 
     fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String) -> Outcome {
         if let Some(part) = blocks::parse(&block) {
-            return self.place(&player, pos, part);
+            let out = self.place(&player, pos, part);
+            if part.kind == Kind::Arm {
+                crate::arm::placed(self, &player, state::key(&pos));
+            }
+            return out;
         }
         Outcome::Allow
     }
 
-    fn on_block_break(&mut self, _player: Player, pos: BlockPos, _block: String) -> Outcome {
+    fn on_block_break(&mut self, player: Player, pos: BlockPos, _block: String) -> Outcome {
         let k = state::key(&pos);
+        // With the arm in hand, breaking a picked point forgets it instead.
+        if player.held_item.as_ref().is_some_and(|i| i.id == crate::arm::ARM) && crate::arm::deselect(self, &player, k) {
+            return Outcome::Cancel;
+        }
         if self.parts.contains_key(&k) {
             self.remove_part(k);
         }
@@ -570,6 +625,8 @@ impl Plugin for Create {
         crate::deployer::block_changed(self, pos, &old, &new);
         crate::chute::block_changed(self, pos, &old, &new);
         crate::funnel::block_changed(self, pos, &old, &new);
+        crate::vault::block_changed(self, pos, &old, &new);
+        crate::tunnel::block_changed(self, pos, &old, &new);
         Outcome::Allow
     }
 
@@ -647,14 +704,43 @@ impl Plugin for Create {
         let k = state::key(&pos);
         let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
 
+        // The arm item picks the points of the arm about to be placed.
+        if held == crate::arm::ARM && !player.sneaking {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::arm::select(self, &player, k) {
+                return Outcome::Cancel;
+            }
+            self.last_use.remove(&player.id);
+        }
+
         if self.parts.contains_key(&k) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
             }
+            let kind = self.parts[&k].part.kind;
+            if held == crate::belt::CONNECTOR && kind == Kind::Shaft {
+                crate::belt::use_connector(self, &player, k);
+                return Outcome::Cancel;
+            }
+            if matches!(kind, Kind::Belt | Kind::BeltPulley) {
+                // A wrench does not turn a belt; sneaking with one takes it apart.
+                if held == WRENCH {
+                    if player.sneaking {
+                        server::break_block(pos, true);
+                        self.remove_part(k);
+                    }
+                    return Outcome::Cancel;
+                }
+                if crate::belt::interact(self, &player, k, item.as_ref()) {
+                    return Outcome::Cancel;
+                }
+                return Outcome::Allow;
+            }
             if held == WRENCH {
                 return self.wrench(&player, k);
             }
-            let kind = self.parts[&k].part.kind;
             match kind {
                 Kind::HandCrank => {
                     self.turn_crank(&player, k);
@@ -675,6 +761,13 @@ impl Plugin for Create {
                         if let Ok(id) = crate::ejector::form(&player, &e) {
                             self.ejector_forms.insert(id, k);
                         }
+                    }
+                    return Outcome::Cancel;
+                }
+                Kind::Arm if item.is_none() => {
+                    let a = self.arms.get(&k).cloned().unwrap_or_default();
+                    if let Ok(id) = crate::arm::form(&player, &a) {
+                        self.arm_forms.insert(id, k);
                     }
                     return Outcome::Cancel;
                 }
@@ -704,6 +797,19 @@ impl Plugin for Create {
         // Basins and blaze burners.
         let here = server::get_block(pos);
         let here_id = world::id(&here);
+        if here_id == crate::tunnel::BRASS_TUNNEL {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if !crate::tunnel::use_tunnel(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                if let Some(t) = self.tunnels.get(&k) {
+                    if let Ok(id) = crate::tunnel::form(&player, t) {
+                        self.tunnel_forms.insert(id, k);
+                    }
+                }
+            }
+            return Outcome::Cancel;
+        }
         if crate::funnel::is_funnel(here_id) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -759,6 +865,22 @@ impl Plugin for Create {
     }
 
     fn on_form_response(&mut self, _player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(k) = self.tunnel_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                if let Some(FormValue::Choice(i)) = values.into_iter().find(|v| matches!(v, FormValue::Choice(_))) {
+                    crate::tunnel::set_mode(self, k, i);
+                }
+            }
+            return Outcome::Allow;
+        }
+        if let Some(k) = self.arm_forms.remove(&form) {
+            if let FormResponse::Values(values) = response {
+                if let Some(FormValue::Choice(i)) = values.into_iter().find(|v| matches!(v, FormValue::Choice(_))) {
+                    crate::arm::set_mode(self, k, i);
+                }
+            }
+            return Outcome::Allow;
+        }
         if let Some(k) = self.ejector_forms.remove(&form) {
             if let FormResponse::Values(values) = response {
                 let n: Vec<f64> = values.into_iter().filter_map(|v| if let FormValue::Number(n) = v { Some(n as f64) } else { None }).collect();
@@ -826,7 +948,13 @@ impl Plugin for Create {
                     ("create:chute", 8),
                     ("create:andesite_funnel", 4),
                     ("create:weighted_ejector", 2),
+                    ("create:belt_connector", 8),
+                    ("create:item_vault", 8),
                     ("create:brass_funnel", 4),
+                    ("create:mechanical_arm", 2),
+                    ("create:brass_casing", 8),
+                    ("create:andesite_tunnel", 4),
+                    ("create:brass_tunnel", 4),
                 ];
                 for (item, n) in kit {
                     let _ = p.give(item, *n);

@@ -561,6 +561,87 @@ def main():
         noise(paper, pal, (3, 2, 13, 14))
         rect(paper, 3, 2, 13, 3, (240, 240, 236))
         save(name, paper)
+    # Mechanical belt: dark rubber with treads across it, and a pulley's hub on its sides.
+    RUBBER = [(46, 46, 50), (54, 54, 58), (40, 40, 44)]
+    belt_top = new(RUBBER)
+    for y in range(1, 16, 4):
+        rect(belt_top, 1, y, 15, y + 1, (70, 70, 76))
+    rect(belt_top, 0, 0, 1, 16, (30, 30, 32))
+    rect(belt_top, 15, 0, 16, 16, (30, 30, 32))
+    save("belt_top", belt_top)
+    belt_side = new(ANDESITE)
+    rect(belt_side, 0, 3, 16, 13, RUBBER[1])
+    rect(belt_side, 0, 3, 16, 4, (30, 30, 32))
+    rect(belt_side, 0, 12, 16, 13, (30, 30, 32))
+    save("belt_side", belt_side)
+    pulley = new(ANDESITE)
+    rect(pulley, 0, 3, 16, 13, RUBBER[1])
+    disc(pulley, 8, 8, 4, SHAFT, SHAFT_LIGHT)
+    disc(pulley, 8, 8, 1, HOLE)
+    save("belt_pulley_side", pulley)
+    connector = new()
+    disc(connector, 8, 8, 6, RUBBER[1], (30, 30, 32))
+    disc(connector, 8, 8, 3, (30, 30, 32))
+    disc(connector, 8, 8, 2, (0, 0, 0, 0))
+    save("belt_connector", connector)
+    # Item vault: a blue-grey iron box with riveted bands, and a hatch on its ends.
+    VAULT = [(78, 90, 112), (88, 100, 122), (70, 82, 102)]
+    for name in ("item_vault_side", "item_vault_top", "item_vault_end"):
+        img = new(VAULT)
+        frame(img, (50, 58, 72), (110, 120, 140), 2)
+        if name == "item_vault_side":
+            rect(img, 0, 7, 16, 9, (50, 58, 72))
+        if name == "item_vault_top":
+            rect(img, 7, 0, 9, 16, (50, 58, 72))
+        if name == "item_vault_end":
+            disc(img, 8, 8, 4, GOLD[2], GOLD_DARK)
+            disc(img, 8, 8, 1, HOLE)
+        for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
+            img.putpixel((x, y), (150, 160, 176))
+        save(name, img)
+    # Brass casing: the andesite casing's frame on a dark wooden face, in brass.
+    brass_casing = new(WOOD)
+    frame(brass_casing, BRASS_DARK, BRASS[1], 2)
+    save("brass_casing", brass_casing)
+    # Mechanical arm: a brass casing base with a turntable on top and the arm's joint.
+    arm_side = new(WOOD)
+    frame(arm_side, BRASS_DARK, BRASS[1], 2)
+    rect(arm_side, 0, 0, 16, 5, BRASS[2])
+    rect(arm_side, 0, 4, 16, 5, BRASS_DARK)
+    rect(arm_side, 6, 0, 10, 4, BRASS[0])
+    save("arm_side", arm_side)
+    arm_top = new(WOOD)
+    frame(arm_top, BRASS_DARK, BRASS[1], 2)
+    disc(arm_top, 8, 8, 5, BRASS[0], BRASS_DARK)
+    rect(arm_top, 6, 2, 10, 14, BRASS[2])
+    disc(arm_top, 8, 8, 2, SHAFT, SHAFT_LIGHT)
+    save("arm_top", arm_top)
+    # Andesite tunnel: a casing arch with a dark opening on its sides.
+    tunnel_side = casing()
+    rect(tunnel_side, 3, 6, 13, 16, HOLE)
+    rect(tunnel_side, 3, 6, 13, 7, (60, 60, 62))
+    save("andesite_tunnel_side", tunnel_side)
+    tunnel_top = casing()
+    rect(tunnel_top, 6, 2, 10, 14, ANDESITE[3])
+    save("andesite_tunnel_top", tunnel_top)
+    # Brass tunnel: the same arch in brass casing.
+    btunnel_side = new(WOOD)
+    frame(btunnel_side, BRASS_DARK, BRASS[1], 2)
+    rect(btunnel_side, 3, 6, 13, 16, HOLE)
+    rect(btunnel_side, 3, 6, 13, 7, BRASS_DARK)
+    save("brass_tunnel_side", btunnel_side)
+    btunnel_top = new(WOOD)
+    frame(btunnel_top, BRASS_DARK, BRASS[1], 2)
+    rect(btunnel_top, 6, 2, 10, 14, BRASS[0])
+    save("brass_tunnel_top", btunnel_top)
+    # Precision mechanism: a gold plate with cogs and a brass ring.
+    pm = new()
+    disc(pm, 8, 8, 7, GOLD[2], GOLD_DARK)
+    disc(pm, 5, 6, 3, BRASS[0], BRASS_DARK)
+    disc(pm, 10, 10, 3, IRON[0], IRON_DARK)
+    disc(pm, 5, 6, 1, HOLE)
+    disc(pm, 10, 10, 1, HOLE)
+    save("precision_mechanism", pm)
 
 
 if __name__ == "__main__":

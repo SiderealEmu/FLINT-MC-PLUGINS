@@ -234,8 +234,12 @@ def main():
     op.run(f"setblock 54 {g} {z} chest")
     op.run(f"setblock 54 {fy} {z} create:basin", 0.6)
     op.run(f"summon item 54.5 {fy + 0.4} {z}.5 {{Item:{{id:\"minecraft:iron_nugget\",count:9}}}}", 0.3)
-    op.pump(12.0)
-    r = op.run(f"data get block 54 {g} {z} Items", 0.5)
+    r = []
+    for _ in range(10):
+        op.pump(2.5)
+        r = op.run(f"data get block 54 {g} {z} Items", 0.5)
+        if "minecraft:iron_ingot" in "".join(r):
+            break
     expect("minecraft:iron_ingot" in "".join(r), f"the press packs nuggets into an ingot ({r})")
 
     import struct
@@ -359,6 +363,160 @@ def main():
     op.pump(5.0)
     t = info(op, 57, fy, z)
     expect("minecraft:diamond x2" in t, f"the ejector throws the diamonds onto the depot ({t} / {info(op, 56, fy, z)})")
+
+    # 23. A belt laid between two shafts with the belt item carries an ingot under a press,
+    # which presses it on the way, into the depot at its end.
+    z = 36
+    op.run(f"setblock 10 {fy} {z - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 10 {fy} {z} create:shaft[axis=z]")
+    op.run(f"setblock 16 {fy} {z} create:shaft[axis=z]")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 17 {fy} {z} create:depot")
+    op.run(f"setblock 12 {fy + 2} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 13 {fy + 2} {z} create:mechanical_press[facing=east]", 0.6)
+    near(13, fy, z + 2)
+    give_held("create:belt_connector", 2)
+    laid = ""
+    for _ in range(3):
+        op.use_on(10, fy, z, 1)
+        op.pump(0.6)
+        op.use_on(16, fy, z, 1)
+        op.pump(0.8)
+        laid = info(op, 13, fy, z)
+        if "Mechanical Belt" in laid:
+            break
+        print("  (belt not laid:", laid, ")")
+    expect("Mechanical Belt" in laid and "16 RPM" in laid, f"the belt item lays a turning belt between the shafts ({laid})")
+    # Turning this way, it carries items west (Create flips the sense along x).
+    op.run(f"summon item 15.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:iron_ingot\",count:1}}}}", 0.3)
+    t = ""
+    for _ in range(12):
+        op.pump(2.0)
+        t = info(op, 17, fy, z) + " / " + info(op, 9, fy, z)
+        if "create:iron_sheet" in t:
+            break
+    expect("create:iron_sheet" in t, f"the belt carries the ingot under the press into a depot ({t} / {info(op, 12, fy, z)})")
+
+    # 24. A deployer with sand paper over the same belt polishes rose quartz going by.
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 10 {fy + 2} {z} create:creative_motor[facing=east]")
+    op.run(f"setblock 11 {fy + 2} {z} create:deployer[facing=down]", 0.6)
+    give_held("create:sand_paper")
+    use_until(11, fy + 2, z, 4, "sand_paper")
+    op.run(f"summon item 15.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:rose_quartz\"}}}}}}}}", 0.3)
+    t = ""
+    for _ in range(12):
+        op.pump(2.0)
+        t = info(op, 9, fy, z)
+        if "create:polished_rose_quartz" in t:
+            break
+    expect("create:polished_rose_quartz" in t, f"the deployer polishes the rose quartz on the belt ({t} / {info(op, 11, fy + 2, z)})")
+
+    # 25b. Funnels on the belt: one facing across it takes a passing ingot into the chest
+    # behind it; one at the belt's start, facing along it, puts a chest's emeralds on it.
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 15 {fy + 1} {z + 1} chest")
+    op.run(f"setblock 15 {fy + 1} {z} create:andesite_funnel[facing=north]", 0.6)
+    op.run(f"summon item 16.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:gold_ingot\",count:2}}}}", 0.3)
+    r = []
+    for _ in range(8):
+        op.pump(1.5)
+        r = op.run(f"data get block 15 {fy + 1} {z + 1} Items", 0.5)
+        if "gold_ingot" in "".join(r):
+            break
+    expect("gold_ingot" in "".join(r), f"a funnel on the belt takes the passing gold into its chest ({r})")
+    op.run(f"setblock 15 {fy + 1} {z} air")
+    op.run(f'setblock 17 {fy + 1} {z} chest{{Items:[{{Slot:0b,id:"minecraft:emerald",count:5}}]}}')
+    op.run(f"setblock 16 {fy + 1} {z} create:andesite_funnel[facing=west]", 0.6)
+    t = ""
+    for _ in range(10):
+        op.pump(1.5)
+        t = info(op, 9, fy, z)
+        if "emerald" in t:
+            break
+    expect("emerald" in t, f"a funnel at the belt's start puts the chest's emeralds on it ({t})")
+
+    # 25c. An andesite tunnel on the belt with a depot beside it splits one item off a stack.
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 14 {fy} {z + 1} create:depot")
+    op.run(f"setblock 14 {fy + 1} {z} create:andesite_tunnel", 0.6)
+    op.run(f"summon item 16.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:lapis_lazuli\",count:3}}}}", 0.3)
+    t = ""
+    for _ in range(8):
+        op.pump(1.5)
+        t = info(op, 14, fy, z + 1)
+        if "lapis" in t:
+            break
+    t2 = ""
+    for _ in range(10):
+        op.pump(1.5)
+        t2 = info(op, 9, fy, z)
+        if "lapis" in t2:
+            break
+    expect("lapis_lazuli x1" in t and "lapis_lazuli x2" in t2, f"the tunnel hands one lapis to the depot beside it, the rest ride on ({t} / {t2})")
+
+    # 25d. A brass tunnel with depots on both sides splits a stack three ways (Split mode).
+    op.run(f"setblock 14 {fy + 1} {z} air")
+    op.run(f"setblock 9 {fy} {z} air")
+    op.run(f"setblock 9 {fy} {z} create:depot")
+    op.run(f"setblock 12 {fy} {z - 1} create:depot")
+    op.run(f"setblock 12 {fy} {z + 1} create:depot")
+    op.run(f"setblock 12 {fy + 1} {z} create:brass_tunnel", 0.6)
+    op.run(f"summon item 16.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:coal\",count:6}}}}", 0.3)
+    t = ""
+    for _ in range(12):
+        op.pump(1.5)
+        t = " / ".join(info(op, 12, fy, z + dz) for dz in (-1, 1)) + " / " + info(op, 9, fy, z)
+        if t.count("coal x2") == 3:
+            break
+    expect(t.count("coal x2") == 3, f"the brass tunnel splits the coal evenly over both sides and on ({t} / {info(op, 12, fy + 1, z)})")
+
+    # 25. Two item vault blocks in a row join into one vault, which a chute fills.
+    z = 2
+    op.run(f"setblock 24 {fy} {z} create:item_vault[facing=east]")
+    op.run(f"setblock 25 {fy} {z} create:item_vault[facing=east]", 0.5)
+    op.run(f"setblock 24 {fy + 1} {z} create:chute")
+    op.run(f'setblock 24 {fy + 2} {z} chest{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:30}}]}}', 0.5)
+    t = ""
+    for _ in range(6):
+        op.pump(1.5)
+        t = info(op, 25, fy, z)
+        if "iron_ingot x30" in t:
+            break
+    expect("1x1x2" in t and "iron_ingot x30" in t, f"the vault joins up and takes what the chute brings ({t})")
+
+    # 26. A mechanical arm, told with its item to take from one depot and put on another,
+    # carries an ingot across once a cogwheel beside it turns.
+    z = 6
+    op.run(f"setblock 22 {fy} {z} create:depot")
+    op.run(f"setblock 18 {fy} {z + 2} create:depot")
+    op.run(f"setblock 20 {fy} {z} stone")
+    near(20, fy, z + 3)
+    give_held("create:mechanical_arm", 2)
+    op.use_on(22, fy, z, 1)
+    op.pump(0.6)
+    # The first click on a block takes from it; a second click on the other depot puts there.
+    op.use_on(18, fy, z + 2, 1)
+    op.pump(0.6)
+    op.use_on(18, fy, z + 2, 1)
+    op.pump(0.6)
+    op.use_on(20, fy, z, 1)
+    op.pump(1.0)
+    t = info(op, 20, fy + 1, z)
+    expect("1 in, 1 out" in t, f"the arm item picks points and places the arm ({t})")
+    op.run(f"setblock 19 {fy} {z} create:creative_motor[facing=up]")
+    op.run(f"setblock 19 {fy + 1} {z} create:cogwheel[axis=y]", 0.6)
+    op.run(f"summon item 22.5 {fy + 1.0} {z}.5 {{Item:{{id:\"minecraft:iron_ingot\",count:3}}}}", 0.3)
+    t = ""
+    for _ in range(10):
+        op.pump(1.5)
+        t = info(op, 18, fy, z + 2)
+        if "iron_ingot" in t:
+            break
+    expect("iron_ingot" in t, f"the arm carries the ingots from one depot to the other ({t} / {info(op, 20, fy + 1, z)})")
 
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")

@@ -926,7 +926,7 @@ impl Plugin for Skywright {
         Outcome::Allow
     }
 
-    fn on_block_place(&mut self, _player: Player, pos: BlockPos, block: String) -> Outcome {
+    fn on_block_place(&mut self, _player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
         if store::holds_charge(&block) {
             let s = store::spot(&pos);
             self.charges.insert(s, 0.0);

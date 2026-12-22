@@ -262,6 +262,20 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("chute") => {
                 c.chutes.insert(k, crate::chute::load_chute(data));
             }
+            Some("belt") => {
+                if let Some(b) = crate::belt::load_belt(data) {
+                    crate::belt::insert(c, k, b);
+                }
+            }
+            Some("tunnel") => {
+                c.tunnels.insert(k, crate::tunnel::load(data));
+            }
+            Some("arm") => crate::arm::load(c, k, data),
+            Some("vault") => {
+                if let Some(v) = crate::vault::load_vault(data) {
+                    crate::vault::insert(c, k, v);
+                }
+            }
             Some("depot") => {
                 c.depots.insert(k, crate::deployer::load_depot(data));
             }
@@ -461,6 +475,11 @@ pub fn catch_blaze(player: &Player, entity: &Entity, held: &str) -> bool {
     give(player, BURNER, 1);
     server::play_sound("minecraft:entity.blaze.hurt", entity.location, 1.0, 1.0, None);
     true
+}
+
+/// A burner's fuel changed: keep it, and show its heat.
+pub fn burner_changed(c: &mut Create, k: Key) {
+    show_burner(c, k);
 }
 
 /// Puts the block that shows a burner's heat in place.

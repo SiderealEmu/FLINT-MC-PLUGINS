@@ -337,6 +337,27 @@ fn deploy_on_depot(c: &mut Create, k: &Key, depot: Key) -> bool {
     true
 }
 
+/// `BeltDeployerCallbacks.activate` on the item a belt holds under the deployer.
+fn deploy_on_belt(c: &mut Create, k: &Key, seg: Key) -> bool {
+    let Some(held) = c.deployers[k].held.clone() else { return false };
+    let Some(on) = crate::belt::held_item(c, &seg) else { return false };
+    let Some((results, keep)) = depot_recipe(&on, &held) else { return false };
+    let mut made = Vec::new();
+    for o in results {
+        if o.chance >= 1.0 || c.random() < o.chance {
+            made.push((o.item.to_string(), o.count as u32));
+        }
+    }
+    crate::belt::process_held(c, &seg, made);
+    if !keep {
+        use_up(c, k, 1);
+    }
+    let at = state::block_pos(&seg).center().offset(0.0, 0.5, 0.0);
+    let _ = server::spawn_particle("minecraft:crit", at, 4, Vec3::new(0.2, 0.1, 0.2), 0.05, None);
+    server::play_sound("minecraft:block.anvil.use", at, 0.25, 1.4, None);
+    true
+}
+
 /// Puts items on a depot (`DepotItemHandler`): only when it holds nothing or the same.
 pub fn depot_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
     let Some(d) = c.depots.get_mut(k) else { return count };
@@ -356,6 +377,61 @@ pub fn depot_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: boo
         show(c, k);
     }
     count - put
+}
+
+/// `DeployerItemHandler.insertItem`: into the deployer's hand, if empty or the same item.
+pub fn deployer_insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> u32 {
+    let d = c.deployers.entry(*k).or_default();
+    let max = crate::inv::max_stack(id);
+    let put = match &d.held {
+        None => count.min(max),
+        Some(h) if h.id == id && plain(h) => max.saturating_sub(h.count as u32).min(count),
+        Some(_) => 0,
+    };
+    if !simulate && put > 0 {
+        match &mut d.held {
+            Some(h) => h.count += put as u8,
+            None => d.held = Some(ItemStack::new(id, put as u8)),
+        }
+        let dd = d.clone();
+        save_deployer(k, &dd);
+    }
+    count - put
+}
+
+fn plain(s: &ItemStack) -> bool {
+    s.name.is_none() && s.enchantments.is_empty() && s.components.is_none()
+}
+
+/// `DeployerItemHandler.extractItem`: what it could not hold first, then its hand.
+pub fn deployer_extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool, simulate: bool) -> Option<Stack> {
+    let d = c.deployers.get_mut(k)?;
+    let taken = if let Some(i) = d.overflow.iter().position(|s| accept(&s.id)) {
+        let n = d.overflow[i].count.min(max);
+        let id = d.overflow[i].id.clone();
+        if !simulate {
+            d.overflow[i].count -= n;
+            d.overflow.retain(|s| s.count > 0);
+        }
+        Stack { id, count: n }
+    } else {
+        // Tools with damage or names stay: the arm only moves plain items.
+        let h = d.held.as_mut().filter(|h| accept(&h.id) && plain(h))?;
+        let n = (h.count as u32).min(max);
+        let id = h.id.clone();
+        if !simulate {
+            h.count -= n as u8;
+            if h.count == 0 {
+                d.held = None;
+            }
+        }
+        Stack { id, count: n }
+    };
+    if !simulate {
+        let dd = c.deployers[k].clone();
+        save_deployer(k, &dd);
+    }
+    Some(taken)
 }
 
 /// Takes items off a depot: what processing made first, then the item on it.
@@ -468,8 +544,14 @@ pub fn tick(c: &mut Create, k: Key, speed: f32) {
                 return;
             }
             let punch = d.punch;
-            // Over a depot, the deployer waits for an item it has a recipe for.
-            if f == Dir::Down && c.depots.contains_key(&tkey) {
+            // Over a depot or belt, the deployer waits for an item it has a recipe for.
+            if f == Dir::Down && crate::belt::is_belt(c, &tkey) {
+                let ready = !punch && d.held.as_ref().is_some_and(|h| crate::belt::held_item(c, &tkey).is_some_and(|on| depot_recipe(&on, h).is_some()));
+                if !ready {
+                    c.deployers.get_mut(&k).unwrap().timer = ts * 10;
+                    return;
+                }
+            } else if f == Dir::Down && c.depots.contains_key(&tkey) {
                 let ready = !punch
                     && d.held.as_ref().is_some_and(|h| c.depots[&tkey].held.as_ref().is_some_and(|on| depot_recipe(&on.id, h).is_some()));
                 if !ready {
@@ -489,7 +571,9 @@ pub fn tick(c: &mut Create, k: Key, speed: f32) {
             server::play_sound("minecraft:block.piston.extend", state::block_pos(&k).center(), 0.15, 1.6, None);
         }
         Phase::Expanding => {
-            if f == Dir::Down && c.depots.contains_key(&tkey) {
+            if f == Dir::Down && crate::belt::is_belt(c, &tkey) {
+                deploy_on_belt(c, &k, tkey);
+            } else if f == Dir::Down && c.depots.contains_key(&tkey) {
                 deploy_on_depot(c, &k, tkey);
             } else {
                 activate(c, &k, f, target);
@@ -952,4 +1036,21 @@ thread_local! {
 
 pub fn is_shown(id: i32) -> bool {
     SHOWN.with(|s| s.borrow().contains(&id))
+}
+
+/// Marks an item entity as only showing something (a belt's items), or not.
+pub fn set_shown(id: i32, shown: bool) {
+    SHOWN.with(|s| {
+        if shown {
+            s.borrow_mut().insert(id);
+        } else {
+            s.borrow_mut().remove(&id);
+        }
+    });
+}
+
+/// Whether a deployer facing down over a belt would work on `item` there
+/// (`BeltDeployerCallbacks.onItemReceived`).
+pub fn wants_on_belt(c: &Create, k: &Key, item: &str) -> bool {
+    c.deployers.get(k).is_some_and(|d| !d.punch && d.held.as_ref().is_some_and(|h| depot_recipe(item, h).is_some()))
 }
