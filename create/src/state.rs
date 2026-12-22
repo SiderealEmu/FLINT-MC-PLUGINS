@@ -77,6 +77,10 @@ pub struct State {
     pub fan_reach: f32,
     pub fan_path: Vec<Option<crate::recipes::FanKind>>,
     pub fan_check: i32,
+    // A shaft a steam engine drives (`PoweredShaftBlockEntity`): the engine's efficiency and
+    // which way it turns the shaft. Worked out again from the boiler, so not saved.
+    pub engine: f32,
+    pub engine_dir: i8,
 }
 
 fn stack_str(s: &Stack) -> String {

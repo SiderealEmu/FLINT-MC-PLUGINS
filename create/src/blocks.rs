@@ -76,6 +76,7 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Pump, name: "mechanical_pump", display: "Mechanical Pump", style: Style::Facing },
     Def { kind: Kind::Valve, name: "fluid_valve", display: "Fluid Valve", style: Style::Facing },
     Def { kind: Kind::HosePulley, name: "hose_pulley", display: "Hose Pulley", style: Style::HorizontalFacing },
+    Def { kind: Kind::PoweredShaft, name: "powered_shaft", display: "Shaft", style: Style::Axis },
 ];
 
 pub fn def(kind: Kind) -> &'static Def {

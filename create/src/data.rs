@@ -1287,6 +1287,7 @@ pub static CRAFTING: &[Craft] = &[
     Craft::Shaped { name: "kinetics_speedometer", pattern: &["C", "A"], keys: &[("A", "create:andesite_casing"), ("C", "minecraft:compass")], result: "create:speedometer", count: 1 },
     Craft::Shapeless { name: "kinetics_speedometer_from_conversion", ingredients: &["create:stressometer"], result: "create:speedometer", count: 1 },
     Craft::Shaped { name: "kinetics_spout", pattern: &["T", "P"], keys: &[("P", "minecraft:dried_kelp"), ("T", "create:copper_casing")], result: "create:spout", count: 1 },
+    Craft::Shaped { name: "kinetics_steam_engine", pattern: &["P", "A", "C"], keys: &[("A", "create:andesite_alloy"), ("C", "minecraft:copper_block"), ("P", "create:golden_sheet")], result: "create:steam_engine", count: 1 },
     Craft::Shapeless { name: "kinetics_stressometer_from_conversion", ingredients: &["create:speedometer"], result: "create:stressometer", count: 1 },
     Craft::Shaped { name: "kinetics_vertical_gearbox", pattern: &["C C", " B ", "C C"], keys: &[("B", "create:andesite_casing"), ("C", "create:cogwheel")], result: "create:gearbox", count: 1 },
     Craft::Shaped { name: "kinetics_water_wheel", pattern: &["SSS", "SCS", "SSS"], keys: &[("C", "create:shaft"), ("S", "#minecraft:planks")], result: "create:water_wheel", count: 1 },
