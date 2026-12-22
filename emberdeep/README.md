@@ -119,3 +119,4 @@ Land that already exists in a world stays as it is: only new parts of the Nether
 (`src/files.rs`); `check.py` compares them with the game's own reports; `shares.py` finds how
 much of the land each biome gets; `textures.py` draws the pictures. `tools/emberdeep_bot.py`
 plays the plugin on a real server.
+`tools/emberdeep_bedrock.js` walks a scripted Bedrock player through it.

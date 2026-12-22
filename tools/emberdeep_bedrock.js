@@ -1,0 +1,131 @@
+// A Bedrock player goes through Emberdeep's Nether, holds its items and meets its bosses, on a
+// running Flint server with emberdeep.wasm (offline mode, flat overworld, rcon on):
+//   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/emberdeep_bedrock.js <port> <rcon port> [rcon password]
+// A scripted client is not a console: it reads every packet but draws nothing.
+const bedrock = require('bedrock-protocol')
+const net = require('net')
+const [port, rport, rpass] = [+process.argv[2], +process.argv[3], process.argv[4] || 'x']
+const NAME = 'BedEmber'
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const show = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 300)
+let bad = 0
+const check = (what, ok, detail) => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', what, show(detail)) }
+
+// A pack's id as the game reads it: each half of the UUID turned around.
+function packId(u) {
+  const h = u.replace(/-/g, ''), turn = s => s.match(/../g).reverse().join('')
+  const x = turn(h.slice(0, 16)) + turn(h.slice(16))
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`
+}
+
+function rcon() {
+  const s = net.connect(rport, '127.0.0.1'), waiting = new Map()
+  let buf = Buffer.alloc(0), next = 1
+  s.on('data', d => {
+    buf = Buffer.concat([buf, d])
+    while (buf.length >= 4 && buf.length >= 4 + buf.readInt32LE(0)) {
+      const n = buf.readInt32LE(0), w = waiting.get(buf.readInt32LE(4))
+      waiting.delete(buf.readInt32LE(4))
+      if (w) w(buf.slice(12, 2 + n).toString())
+      buf = buf.slice(4 + n)
+    }
+  })
+  const send = (type, text) => new Promise(resolve => {
+    const id = next++, body = Buffer.from(text), b = Buffer.alloc(14 + body.length)
+    b.writeInt32LE(10 + body.length, 0); b.writeInt32LE(id, 4); b.writeInt32LE(type, 8); body.copy(b, 12)
+    waiting.set(id, resolve); s.write(b)
+  })
+  return send(3, rpass).then(() => ({ cmd: c => send(2, c), end: () => s.end() }))
+}
+
+async function main() {
+  const r = await rcon()
+  const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: NAME, raknetBackend: 'jsp-raknet', version: '1.26.70' })
+  let log = [], closed = null, start, info, size = 0, chunks = 0
+  const of = name => log.filter(l => l[0] === name).map(l => l[1])
+  c.on('packet', d => log.push([d.data.name, d.data.params]))
+  c.on('error', e => { bad++; console.log('ERR', e && e.message) })
+  c.on('close', () => { closed = closed || 'closed' })
+  c.on('disconnect', p => { closed = p })
+  // The pack is fetched as the game does it.
+  const write = c.write.bind(c)
+  c.write = (name, params) => { if (name !== 'resource_pack_client_response') write(name, params) }
+  const answer = (status, name, ids) => write('resource_pack_client_response', { response_status: status, response_status_name: name, resourcepackids: ids || [] })
+  c.once('resource_packs_info', p => {
+    const packs = p.texture_packs || []
+    if (packs.length) answer('send_packs', 'downloading', packs.map(t => `${packId(t.uuid)}_${t.version}`))
+    else answer('completed', 'resourcepackstackfinished')
+  })
+  c.on('resource_pack_data_info', p => { info = p; write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: 0 }) })
+  c.on('resource_pack_chunk_data', p => {
+    size += p.payload.length
+    if (++chunks < info.chunk_count) write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: chunks })
+    else answer('have_all_packs', 'downloadingfinished')
+  })
+  c.once('resource_pack_stack', () => answer('completed', 'resourcepackstackfinished'))
+  c.once('start_game', p => { start = p })
+  await new Promise((resolve, reject) => { c.once('spawn', resolve); setTimeout(() => reject(new Error('no spawn after 20 s')), 20000) })
+  c.queue('set_local_player_as_initialized', { runtime_entity_id: start.runtime_entity_id })
+  await sleep(1000)
+  check('the pack arrives whole', info && Number(info.size) === size, [size, chunks])
+  const items = ((of('item_registry')[0] || {}).itemstates || []).filter(i => i.name.startsWith('emberdeep:'))
+  check('all 27 items are Bedrock items', items.length === 27, items.length)
+  const biomes = show((of('biome_definition_list')[0] || {}).string_list || [])
+  console.log('biome list', biomes.length)
+
+  await r.cmd(`op ${NAME}`)
+  await r.cmd(`gamemode creative ${NAME}`)
+  await r.cmd('gamerule spawn_mobs false')
+  for (const i of items) {
+    log = []
+    await r.cmd(`item replace entity ${NAME} weapon.mainhand with ${i.name}`)
+    await sleep(120)
+    const seen = of('inventory_slot').some(p => p.item && p.item.network_id === i.runtime_id)
+    if (!seen) check(`${i.name} reaches the hand`, false, of('inventory_slot'))
+  }
+  check('every item was put in the hand', !closed, items.length)
+
+  // The land: each biome is found, and its chunks arrive as the Nether's.
+  const IN = 'execute in minecraft:the_nether '
+  log = []
+  await r.cmd(IN + `run tp ${NAME} 0 70 0`)
+  await sleep(3000)
+  check('the Nether is one change of dimension', show(of('change_dimension').map(p => p.dimension)) === '[1]', of('change_dimension').map(p => p.dimension))
+  let good = 0, titles = 0
+  const names = ['ashfall', 'charwood', 'gilded_hollows', 'hanging_gardens', 'magma_rifts', 'mushroom_vault', 'quartz_steppe', 'red_dunes', 'soulfrost', 'sulfur_fens', 'weeping_spires']
+  for (const b of names) {
+    const at = /\[(-?\d+), (-?\d+), (-?\d+)\]/.exec(await r.cmd(IN + `run locate biome emberdeep:${b}`))
+    if (!at) { check(`${b} is found`, false, at); continue }
+    log = []
+    await r.cmd(IN + `run tp ${NAME} ${at[1]} ${Math.max(+at[2], 34)} ${at[3]}`)
+    await sleep(3000)
+    const near = of('level_chunk').filter(k => k.dimension === 1).length + of('subchunk').length
+    if (near > 0 || of('network_chunk_publisher_update').length) good++
+    if (of('set_title').length) titles++
+    if (closed) break
+  }
+  check('all eleven biomes are walked through', good === 11 && !closed, [good, titles, closed])
+  check('the biomes say their names', titles >= 5, titles)
+
+  // The bosses: the bar, the gear they wear, and a while of their powers.
+  await r.cmd(`execute in minecraft:overworld run tp ${NAME} 200 -60 200`)
+  await sleep(2500)
+  await r.cmd('difficulty normal')
+  for (const [boss, mob, title] of [['cinder_king', 'wither_skeleton', 'Cinder King'], ['pale_abbot', 'evocation_illager', 'Pale Abbot'], ['slagbeast', 'ravager', 'Slagbeast']]) {
+    await r.cmd(`gamemode survival ${NAME}`)
+    await r.cmd(`effect give ${NAME} minecraft:resistance 60 4 true`)
+    log = []
+    c.queue('command_request', { command: `/emberdeep boss ${boss}`, origin: { type: 'player', uuid: '00000000-0000-0000-0000-000000000000', request_id: '', player_entity_id: 0n }, internal: false, version: '1' })
+    await sleep(9000)
+    check(`${title} comes`, of('add_entity').some(e => e.entity_type === `minecraft:${mob}`), of('add_entity').map(e => e.entity_type))
+    check('  with a bar', of('boss_event').some(b => show(b).includes(title)), of('boss_event')[0])
+    check('  still connected', !closed, closed)
+    await r.cmd('emberdeep clear')
+    await r.cmd('kill @e[type=!player]')
+    await sleep(500)
+  }
+  console.log(bad ? 'SOME FAILED' : 'ALL PASS')
+  c.close(); r.end()
+  setTimeout(() => process.exit(bad ? 1 : 0), 300)
+}
+main().catch(e => { console.log('FAIL', e); process.exit(1) })
