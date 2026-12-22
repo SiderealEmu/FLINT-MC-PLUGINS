@@ -3396,6 +3396,29 @@ def main():
     kept = info(op, at, fy, zk) if at else ""
     expect(poured and "minecraft:water 1000" in kept, f"a pushed tank keeps its water ({poured} / {at}: {kept})")
 
+    # 133. Contraption controls riding a cart can be switched with a click while it moves:
+    # the click lands on the box Flint puts where the block is.
+    zc4 = 1620
+    near(193, fy, zc4 - 3)
+    op.run(f"fill 186 {fy - 1} {zc4 - 2} 200 {fy + 4} {zc4 + 1} air")
+    op.run(f"fill 186 {fy - 2} {zc4 - 2} 200 {fy - 2} {zc4 + 1} minecraft:stone")
+    op.run(f"setblock 190 {fy - 1} {zc4} create:cart_assembler")
+    op.run(f"setblock 190 {fy - 1} {zc4 + 1} minecraft:redstone_block")
+    op.run(f"fill 189 {fy} {zc4} 199 {fy} {zc4} minecraft:rail[shape=east_west]")
+    op.run(f"setblock 190 {fy + 1} {zc4} minecraft:slime_block")
+    op.run(f"setblock 190 {fy + 2} {zc4} create:contraption_controls[facing=north]", 0.3)
+    op.run(f"tp CreateOp 190.5 {fy} {zc4 - 2}.5 0 0", 0.5)
+    before = len(op.events)
+    op.run(f"summon minecart 190.5 {fy} {zc4}.5", 2.0)
+    boxes = [e[1] for e in op.events[before:] if e[0] == "add_entity" and e[2] == 72]
+    said = b""
+    for eid in boxes:
+        op.pk.clear()
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
+        op.pump(0.8)
+        said += b"".join(d for _, d in op.pk)
+    expect(boxes and b"actors" in said and "off".encode() in said, f"contraption controls on a cart switch with a click ({boxes}, {said[-120:]!r})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

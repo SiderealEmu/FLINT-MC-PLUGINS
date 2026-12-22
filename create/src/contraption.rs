@@ -421,6 +421,7 @@ fn rel(p: Pos, middle: Pos) -> Pos {
 /// among them are forgotten (their machines stop) until they are put down again.
 pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32, String> {
     let states: Vec<(BlockPos, String)> = blocks.iter().map(|p| (state::block_pos(&(dim, *p)), block(dim, *p))).collect();
+    let controls_at: Vec<Pos> = blocks.iter().zip(&states).filter(|(_, (_, s))| matches!(world::id(s), CONTROLS | CONTROLS_OFF)).map(|(p, _)| rel(*p, middle)).collect();
     let id = server::lift_structure(&states.iter().map(|(b, _)| *b).collect::<Vec<_>>(), state::block_pos(&(dim, middle)))?;
     let set: HashSet<Pos> = blocks.iter().copied().collect();
     let mut carried = Carried::default();
@@ -491,6 +492,11 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
         }
     }
     c.carried.insert(uuid(id), carried);
+    // Contraption controls can be switched while the structure moves.
+    let controls: Vec<StructurePos> = controls_at.iter().map(|r| StructurePos { structure: id, x: r.x, y: r.y, z: r.z }).collect();
+    if !controls.is_empty() {
+        let _ = server::set_structure_clicks(id, &StructureClicks::These(controls));
+    }
     Ok(id)
 }
 
@@ -802,6 +808,26 @@ fn pave(id: i32, setting: &str, here: Pos, front: Dir, at: &dyn Fn(Pos) -> Block
             return;
         }
     }
+}
+
+/// A player uses contraption controls on a moving structure: they switch its actors on or
+/// off (`ContraptionControlsMovement`).
+pub fn click_moving(player: &Player, click: &StructureClick) -> bool {
+    if click.attack {
+        return false;
+    }
+    let pos = click.target.pos;
+    let Some(s) = pos.block() else { return false };
+    let id = world::id(&s);
+    if !matches!(id, CONTROLS | CONTROLS_OFF) {
+        return false;
+    }
+    let to = if id == CONTROLS { CONTROLS_OFF } else { CONTROLS };
+    let f = world::prop(&s, "facing").unwrap_or("north");
+    if pos.set_block(&format!("{to}[facing={f}]")).is_ok() {
+        player.send_action_bar(if to == CONTROLS { "§6Contraption Controls§7: actors §aon" } else { "§6Contraption Controls§7: actors §coff" });
+    }
+    true
 }
 
 pub fn act(id: i32) {

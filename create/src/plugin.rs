@@ -2077,6 +2077,13 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
+    fn on_structure_click(&mut self, player: Player, click: StructureClick) -> Outcome {
+        if crate::contraption::click_moving(&player, &click) {
+            return Outcome::Cancel;
+        }
+        Outcome::Allow
+    }
+
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let CommandSender::Player(p) = sender else {
             server::reply(&format!("Create: {} kinetic parts, {} turning", self.parts.len(), self.speed.values().filter(|s| **s != 0.0).count()));
