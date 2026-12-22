@@ -845,6 +845,8 @@ fn plan(t: &mut Train, to: Pos) -> bool {
 thread_local! {
     /// Trains with a steam whistle aboard, and its size.
     static HORNS: std::cell::RefCell<HashMap<i32, u8>> = std::cell::RefCell::new(HashMap::new());
+    /// Trains standing at a station with their doors open.
+    static DOORS_OPEN: std::cell::RefCell<HashSet<i32>> = std::cell::RefCell::new(HashSet::new());
     /// Trains that crashed (`Train.derailed`): they move no more until taken apart.
     static DERAILED: std::cell::RefCell<HashSet<i32>> = std::cell::RefCell::new(HashSet::new());
     /// Where each player riding a train got on.
@@ -892,6 +894,7 @@ pub fn tick(c: &mut Create) {
         if server::get_structure(id).is_none() {
             c.trains.remove(&id);
             DERAILED.with(|d| d.borrow_mut().remove(&id));
+            DOORS_OPEN.with(|d| d.borrow_mut().remove(&id));
             HORNS.with(|h| h.borrow_mut().remove(&id));
             continue;
         }
@@ -959,6 +962,14 @@ pub fn tick(c: &mut Create) {
                         if let Some((sk, _)) = station_named(c, t.dim, &name) {
                             crate::chainconv::train_stop(c, id, sk);
                         }
+                        // `StationBlockEntity`'s door control: the doors open at the platform.
+                        let mut any = contraption::set_doors(id, true);
+                        for car in &t.cars {
+                            any |= contraption::set_doors(car.id, true);
+                        }
+                        if any {
+                            DOORS_OPEN.with(|d| d.borrow_mut().insert(id));
+                        }
                         t.stop += 1;
                         t.until = now + entry.delay.unwrap_or(t.wait) as u64 * 20;
                     } else if left.abs() <= brake {
@@ -983,6 +994,17 @@ pub fn tick(c: &mut Create) {
         if DERAILED.with(|d| d.borrow().contains(&id)) {
             // A crashed train stays where it is until it is taken apart.
             t.speed = 0.0;
+        }
+        // Doors shut as the train sets off, and stay locked while it moves.
+        contraption::lock(id, t.speed != 0.0);
+        for car in &t.cars {
+            contraption::lock(car.id, t.speed != 0.0);
+        }
+        if t.speed != 0.0 && DOORS_OPEN.with(|d| d.borrow_mut().remove(&id)) {
+            contraption::set_doors(id, false);
+            for car in &t.cars {
+                contraption::set_doors(car.id, false);
+            }
         }
         if t.speed != 0.0 {
             let v = t.speed;

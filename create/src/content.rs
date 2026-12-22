@@ -7,6 +7,11 @@ use crate::kinetics::Kind;
 use crate::recipes::Craft;
 use flint_plugin::prelude::*;
 
+/// How sand paper is held while it polishes (`SandPaperItem.getUseDuration`).
+fn sanding() -> HeldSpec {
+    HeldSpec::new(HeldPose::Brush).lasts(crate::sandpaper::TIME).speed(0.2).durability(crate::sandpaper::USES)
+}
+
 macro_rules! tex {
     ($name:literal) => {
         include_bytes!(concat!("../assets/", $name, ".png")) as &'static [u8]
@@ -350,7 +355,7 @@ pub fn content() -> Content {
         .item(CustomItem::new("schedule", "Train Schedule", tex!("schedule")))
         .item(CustomItem::new("minecart_coupling", "Minecart Coupling", tex!("minecart_coupling")))
         .item(CustomItem::new("crafting_blueprint", "Crafting Blueprint", tex!("crafting_blueprint")))
-        .item(CustomItem::new("cardboard_sword", "Cardboard Sword", tex!("cardboard_sword")).max_stack(1).handheld().tool(ToolSpec::new(ToolKind::Sword, ToolTier::Wood).durability(59).attack_damage(1.0).attack_speed(1.6)))
+        .item(CustomItem::new("cardboard_sword", "Cardboard Sword", tex!("cardboard_sword")).max_stack(1).handheld().tool(ToolSpec::new(ToolKind::Sword, ToolTier::Wood).durability(59).attack_damage(1.0).attack_speed(1.6)).repaired_by(&["create:cardboard"]))
         .item(CustomItem::new("minecart_contraption", "Minecart Contraption", tex!("minecart_contraption")).max_stack(1))
         // Cardboard armour (`CardboardArmorItem`, `AllArmorMaterials.CARDBOARD`): one point each.
         .item(CustomItem::new("cardboard_helmet", "Cardboard Helmet", tex!("cardboard_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(1)))
@@ -417,10 +422,11 @@ pub fn content() -> Content {
     c = c
         .block(CustomBlock::new("creative_crate", "Creative Crate", tex!("creative_crate_side")).top(tex!("creative_crate_top")).bottom(tex!("creative_crate_top")).material(BlockMaterial::Metal).hardness(-1.0))
         .block(CustomBlock::new("creative_fluid_tank", "Creative Fluid Tank", tex!("creative_fluid_tank_side")).top(tex!("creative_fluid_tank_top")).bottom(tex!("creative_fluid_tank_top")).material(BlockMaterial::Metal).hardness(-1.0));
-    // Sand paper polishes (8 uses, `SandPaperItem`).
+    // Sand paper polishes what the other hand holds when held in use for a moment, and
+    // scrapes copper (8 uses, `SandPaperItem`).
     c = c
-        .item(CustomItem::new("sand_paper", "Sand Paper", tex!("sand_paper")).max_stack(1))
-        .item(CustomItem::new("red_sand_paper", "Red Sand Paper", tex!("red_sand_paper")).max_stack(1));
+        .item(CustomItem::new("sand_paper", "Sand Paper", tex!("sand_paper")).max_stack(1).held(sanding()))
+        .item(CustomItem::new("red_sand_paper", "Red Sand Paper", tex!("red_sand_paper")).max_stack(1).held(sanding()));
     // The stone palettes: cut, polished, bricks, small bricks, layered and pillar blocks of
     // fourteen stones, and slabs (`AllPaletteBlockPatterns`).
     for &(id, name, side, top, shape) in crate::palette::BLOCKS {
@@ -615,6 +621,16 @@ pub fn content() -> Content {
         .block(CustomBlock::new("schematic_table", "Schematic Table", tex!("schematic_table_side")).top(tex!("schematic_table_top")).material(WOODEN).hardness(2.0).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("schematicannon", "Schematicannon", tex!("schematicannon_side")).top(tex!("schematicannon_top")).material(BlockMaterial::Metal).hardness(2.0))
         .block(CustomBlock::new("railway_casing", "Train Casing", tex!("railway_casing")).material(BlockMaterial::Metal).hardness(2.0))
+        // Sliding doors (`SlidingDoorBlock`): two blocks high, opened by hand and by redstone,
+        // and on a train by the station it stops at (`train::doors`). Train and framed glass
+        // trapdoors (`TrainTrapdoorBlock`).
+        .block(CustomBlock::door("andesite_door", "Andesite Door", tex!("andesite_door_bottom"), tex!("andesite_door_top")).material(BlockMaterial::Metal).hardness(3.0))
+        .block(CustomBlock::door("brass_door", "Brass Door", tex!("brass_door_bottom"), tex!("brass_door_top")).material(BlockMaterial::Metal).hardness(3.0))
+        .block(CustomBlock::door("copper_door", "Copper Door", tex!("copper_door_bottom"), tex!("copper_door_top")).material(BlockMaterial::Metal).hardness(3.0))
+        .block(CustomBlock::door("train_door", "Train Door", tex!("train_door_bottom"), tex!("train_door_top")).material(BlockMaterial::Metal).hardness(3.0))
+        .block(CustomBlock::door("framed_glass_door", "Framed Glass Door", tex!("framed_glass_door_bottom"), tex!("framed_glass_door_top")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(CustomBlock::trapdoor("train_trapdoor", "Train Trapdoor", tex!("train_trapdoor")).material(BlockMaterial::Metal).hardness(3.0))
+        .block(CustomBlock::trapdoor("framed_glass_trapdoor", "Framed Glass Trapdoor", tex!("framed_glass_trapdoor")).material(BlockMaterial::Metal).hardness(1.0))
         .block(CustomBlock::new("display_link", "Display Link", tex!("display_link_side")).front(tex!("display_link_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing))
         .block(CustomBlock::new("display_board", "Display Board", tex!("display_board_side")).front(tex!("display_board_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("cart_assembler", "Cart Assembler", tex!("cart_assembler_side")).top(tex!("cart_assembler_top")).material(BlockMaterial::Metal).hardness(1.5))

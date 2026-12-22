@@ -450,6 +450,7 @@ impl Create {
     fn tick(&mut self) {
         self.tick += 1;
         let tick = self.tick;
+        world::note_players();
         crate::advancements::tick(self);
         crate::cardboard::tick(self);
 
@@ -1308,6 +1309,16 @@ impl Plugin for Create {
                 return Outcome::Cancel;
             }
         }
+        // Sand paper: scrapes vanilla copper, and polishes only with something to polish.
+        if let Some(i) = item.as_ref().filter(|i| crate::sandpaper::is_paper(&i.id)) {
+            if let Some(b) = block {
+                if crate::sandpaper::scrape(&player, hand, i, b) {
+                    return Outcome::Cancel;
+                }
+            } else if !crate::sandpaper::can_polish(&player, hand) {
+                return Outcome::Cancel;
+            }
+        }
         // Copper shingles and tiles: axes scrape, honeycomb waxes.
         if hand == Hand::MainHand {
             if let Some(b) = block {
@@ -2078,6 +2089,11 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
+    fn on_item_release(&mut self, player: Player, item: ItemStack, hand: Hand, ticks: u32, finished: bool) -> Outcome {
+        crate::sandpaper::release(&player, &item, hand, ticks, finished);
+        Outcome::Allow
+    }
+
     fn on_structure_click(&mut self, player: Player, click: StructureClick) -> Outcome {
         if crate::contraption::click_moving(&player, &click) {
             return Outcome::Cancel;
@@ -2421,6 +2437,18 @@ impl Plugin for Create {
     fn on_complete(&mut self, _sender: CommandSender, _command: String, args: Vec<String>) -> Option<Vec<String>> {
         let last = args.last().map(String::as_str).unwrap_or("");
         (args.len() <= 1).then(|| ["give", "info"].iter().filter(|o| o.starts_with(last)).map(|o| o.to_string()).collect())
+    }
+
+    /// A chunk's entities came back: items a belt, depot or arm showed before they were put
+    /// away with it are shown afresh, so the old ones go.
+    fn on_chunk_load(&mut self, chunk: ChunkPos, _new: bool) -> Outcome {
+        let inside = |p: Pos| p.x >> 4 == chunk.x && p.z >> 4 == chunk.z;
+        let ours = self.depots.keys().chain(self.arms.keys()).any(|k| inside(k.1))
+            || self.belts.iter().any(|(k, b)| b.segs.iter().any(|s| inside(*s)) || inside(k.1));
+        if ours {
+            crate::deployer::clear_stale_shown(&chunk);
+        }
+        Outcome::Allow
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {

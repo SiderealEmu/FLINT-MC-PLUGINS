@@ -29,7 +29,7 @@ Flint first (see [API-GAPS.md](API-GAPS.md)).
 
 Done: the deployer (use and punch modes, placing, item application, tools, buckets, bone
 meal, shears, mining with its tool) and the depot (deploying recipes, sand paper, the
-press over it), chutes (gravity and fans, containers, basins, depots, millstones), andesite
+press over it; sand paper in hand also polishes what the other hand holds when held for a moment, scrapes weathering and wax off copper, and wears out after eight uses), chutes (gravity and fans, containers, basins, depots, millstones), andesite
 and brass funnels (collecting, extracting with the wrench, brass filters, redstone) and the
 weighted ejector (Create's launch arc, target set by a form, items and players).
 
@@ -173,7 +173,7 @@ other way, climbing a block at a time on the straight parts (Create bends one sm
 Flint has no curved shapes). A train going fast hurts and throws aside what stands on the track ahead, and a
 train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Schedules wait for cargo too (`items coal > 32`, `items any < 1`, `fluids water > 8000`, `idle 5`
 for cargo unchanged for 5 seconds), counting what the chests, barrels, vaults on every carriage
-and tanks hold. Still to do: fuel, train doors, and the train map. A schedule's stops can say what the
+and tanks hold. Sliding doors (andesite, brass, copper, train and framed glass) and train and framed glass trapdoors open by hand and by redstone; on a train they open when it stops at a station and are locked while it moves (a click opens them on a standing one). Still to do: fuel and the train map. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
 station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a
 sturdy sheet and paper) is written in the air (stations to go round, the wait at each) and
@@ -249,11 +249,12 @@ its pitch by semitones; the wrench sets its size); Flint has no way to play Crea
 whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitch.
 
 The wrench on an encased cogwheel's end takes that shaft out and puts it back. Still to do: the stone palettes' slabs,
-stairs and walls (plugin API 0.51 has vanilla-style stairs and slabs, but a stair takes 80
-of the 4096 plugin block states all plugins share, so 98 of them don't fit, and on Java only
-four slabs can have a look of their own; tools/gen_palette.py WITH_SLABS and WITH_STAIRS make
-them; no wall shape yet; the 84 palette cubes, windows and framed glass are done; window panes
-need a pane shape), the ponder scenes as books, and the triggers of the
+stairs and walls (Flint has vanilla-style stairs and slabs since plugin API 0.51 and walls and
+panes since 0.54, but a stair takes 80 of the 4096 plugin block states all plugins share, so 98
+of them don't fit; on Java only four slabs, 16 fences and walls and four panes of all plugins
+together can have a look of their own, and the palettes have 56 walls; tools/gen_palette.py
+WITH_SLABS and WITH_STAIRS make slabs and stairs; the 84 palette cubes, windows and framed glass
+are done), the ponder scenes as books, and the triggers of the
 advancements listed below. Done here too: cuckoo
 clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
 bells (soul spots where mobs can spawn; block light is worked out from the lights nearby,

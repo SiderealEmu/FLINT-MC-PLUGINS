@@ -91,7 +91,8 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
     let s = server::get_block(pos);
     let Some((st, kind, waxed)) = parse(world::id(&s)) else { return false };
     let Some(h) = held else { return false };
-    let (to, sound, particle) = if h.id.ends_with("_axe") {
+    let paper = crate::sandpaper::is_paper(&h.id);
+    let (to, sound, particle) = if h.id.ends_with("_axe") || paper {
         if waxed {
             (id_of(st, kind, false), "minecraft:item.axe.wax_off", "minecraft:wax_off")
         } else if st > 0 {
@@ -108,6 +109,9 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
         return false;
     };
     set(c, &k, &to);
+    if paper {
+        let _ = server::wear_item(player.id, Hand::MainHand, 1);
+    }
     server::play_sound(sound, pos.center(), 1.0, 1.0, None);
     let _ = server::spawn_particle(particle, pos.center(), 8, Vec3::new(0.4, 0.4, 0.4), 0.0, None);
     true
