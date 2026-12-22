@@ -33,7 +33,8 @@ sky). Villages, strongholds, mineshafts and the game's other structures, its mob
 variants appear in them as in the vanilla biome each is most like.
 
 `/wildlands` says which biome you are in and `/wildlands list` names them all.
-`/locate biome wildlands:maple_forest` finds one (for operators).
+`/locate biome wildlands:maple_forest` finds one (for operators). It looks 6400 blocks far, and
+a few biomes may lie further away than that, as some of vanilla's do.
 
 ## Settings
 
