@@ -5,6 +5,7 @@
 
 pub mod assembly;
 pub mod cargo;
+pub mod compendium;
 pub mod sandpaper;
 pub mod adv_data;
 pub mod advancements;

@@ -1219,6 +1219,12 @@ impl Plugin for Create {
     /// <side>` is answered on `create:speed` with the same and the signed RPM the part
     /// gives on that side (0 when it has no shaft there).
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic == "compendium:recipes?" {
+            for m in crate::compendium::messages() {
+                server::publish("compendium:recipes", &m);
+            }
+            return Outcome::Allow;
+        }
         if topic != "create:speed?" {
             return Outcome::Allow;
         }

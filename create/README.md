@@ -322,6 +322,9 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   to see a part's speed and its network's stress; the **speedometer** and
   **stressometer** show them to anyone who looks.
 - `/create info` (or `/create info x y z`) describes a part, a basin, a burner or a depot.
+- With the **Compendium** plugin on the server, its book shows how Create's machines make
+  things: milling, crushing, pressing, fan washing and haunting, sawing, mixing, compacting,
+  spouts, drains, deployers, sequenced assembly and mechanical crafters.
 
 ## What is different from Create, for now
 
