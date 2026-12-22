@@ -66,6 +66,32 @@ pub fn content() -> Content {
         .block(CustomBlock::new("mainspring", "Mainspring", tex!("mainspring")).top(tex!("rivets")).bottom(tex!("rivets")).material(Metal).hardness(3.0))
         .block(CustomBlock::new("buoystone", "Buoystone", tex!("buoystone")).material(Stone).hardness(2.0).light(5))
         .block(CustomBlock::new("fin", "Fin", tex!("fin")).material(Wool).hardness(0.8))
+        .block(
+            CustomBlock::new("telegraph", "Order Telegraph", tex!("telegraph_side"))
+                .top(tex!("telegraph_stop"))
+                .bottom(tex!("brasswood"))
+                .material(Wood)
+                .property(
+                    "order",
+                    [
+                        BlockValue::new("stop"),
+                        BlockValue::new("slow").top(tex!("telegraph_slow")),
+                        BlockValue::new("half").top(tex!("telegraph_half")),
+                        BlockValue::new("full").top(tex!("telegraph_full")),
+                        BlockValue::new("astern").top(tex!("telegraph_astern")),
+                    ],
+                ),
+        )
+        .block(CustomBlock::new("weatherglass", "Weatherglass", tex!("weatherglass")).top(tex!("brasswood")).bottom(tex!("brasswood")).material(Wood))
+        .block(
+            CustomBlock::new("harbour_lookout", "Harbour Lookout", tex!("lookout"))
+                .top(tex!("rivets"))
+                .bottom(tex!("rivets"))
+                .material(Metal)
+                .hardness(2.0)
+                .emits_redstone(),
+        )
+        .block(CustomBlock::new("harbour_bell", "Harbour Bell", tex!("bell")).top(tex!("rivets")).bottom(tex!("rivets")).material(Metal).hardness(2.0))
         .block(CustomBlock::new("chock", "Chock", tex!("chock")).material(Wood).hardness(1.0))
         .recipe(
             CustomRecipe::shaped("helm", &[" S ", "SCS", "PPP"])
@@ -115,5 +141,34 @@ pub fn content() -> Content {
                 .makes("skywright:buoystone", 4),
         )
         .recipe(CustomRecipe::shaped("fin", &["CC", "CC", "S "]).key('C', "skywright:sailcloth").key('S', "minecraft:stick").makes("skywright:fin", 2))
+        .recipe(
+            CustomRecipe::shaped("telegraph", &[" C ", "RPR", "PPP"])
+                .key('C', "minecraft:clock")
+                .key('R', "minecraft:redstone")
+                .key('P', "#minecraft:planks")
+                .makes("skywright:telegraph", 1),
+        )
+        .recipe(
+            CustomRecipe::shaped("weatherglass", &["PGP", "PQP", "PRP"])
+                .key('P', "#minecraft:planks")
+                .key('G', "minecraft:glass_pane")
+                .key('Q', "minecraft:quartz")
+                .key('R', "minecraft:redstone")
+                .makes("skywright:weatherglass", 1),
+        )
+        .recipe(
+            CustomRecipe::shaped("harbour_lookout", &["CSC", "CRC", "CCC"])
+                .key('C', "minecraft:copper_ingot")
+                .key('S', "minecraft:spyglass")
+                .key('R', "minecraft:redstone")
+                .makes("skywright:harbour_lookout", 1),
+        )
+        .recipe(
+            CustomRecipe::shaped("harbour_bell", &["CCC", "CGC", "CRC"])
+                .key('C', "minecraft:copper_ingot")
+                .key('G', "minecraft:gold_ingot")
+                .key('R', "minecraft:redstone")
+                .makes("skywright:harbour_bell", 1),
+        )
         .recipe(CustomRecipe::shaped("chock", &["S  ", "SS ", "SSS"]).key('S', "minecraft:stick").makes("skywright:chock", 4))
 }

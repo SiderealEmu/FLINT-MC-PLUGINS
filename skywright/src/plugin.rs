@@ -9,6 +9,7 @@ use crate::blocks::{self, id};
 use crate::content;
 use crate::flight::{self, Helm, Motion, Rig, Used};
 use crate::hull::{self, Block, Cell, Trouble};
+use crate::orders;
 use crate::store::{self, Berth, Spot};
 use crate::world;
 use flint_plugin::prelude::*;
@@ -66,6 +67,8 @@ struct Ship {
     /// How fast the airscrews were last told to turn.
     spin: f32,
     landed: bool,
+    /// Where she cast off, until she is well away from there.
+    leaving: Option<[f64; 3]>,
     used: Used,
     /// Where the saved world may still show her, and the tick when it no longer can.
     berths: Vec<Berth>,
@@ -106,6 +109,7 @@ impl Ship {
             sent: None,
             spin: 0.0,
             landed: false,
+            leaving: None,
             used: Used::default(),
             berths: Vec::new(),
             berths_until: 0,
@@ -179,7 +183,7 @@ impl Ship {
                 }
                 Err(e) => warn!("a block of {} cannot be shown: {e}", self.name),
             }
-            if is_seat(&state) || store::holds_charge(&state) {
+            if is_seat(&state) || store::holds_charge(&state) || id(&state) == blocks::TELEGRAPH {
                 let data = format!("{{Tags:[\"{TAG}\"],width:1.04f,height:1.04f,response:1b}}");
                 if let Ok(entity) = server::spawn_entity("minecraft:interaction", self.stand(at, Part::Click), Some(&data)) {
                     shown.push(Shown { entity, at, part: Part::Click });
@@ -256,6 +260,9 @@ enum Asked {
     Launch(BlockPos),
     Aboard(i64),
     Rename(i64),
+    /// The height a weatherglass should hold: one in the world, or one aboard.
+    Height(BlockPos),
+    HeightAboard(i64, Cell),
 }
 
 #[derive(Default)]
@@ -266,6 +273,10 @@ pub struct Skywright {
     charges: HashMap<Spot, f64>,
     /// Charges that changed since they were last written.
     unsaved: HashSet<Spot>,
+    /// Helms (with their ships' names), lookouts, bells and telegraphs that stand in the world.
+    marks: HashMap<Spot, String>,
+    /// The signal each lookout was last told to give, and each bell and telegraph last heard.
+    signals: HashMap<Spot, u8>,
     forms: HashMap<u32, Asked>,
     last_use: HashMap<i32, u64>,
     /// Whether hulls can pass a place, remembered for a second.
@@ -346,13 +357,17 @@ impl Skywright {
         }
     }
 
-    fn launch(&mut self, p: &Player, helm: BlockPos) -> Result<(), String> {
+    /// Casts a ship off, by a player at her helm or (`by`: none) by a harbour bell.
+    fn launch(&mut self, by: Option<&Player>, helm: BlockPos) -> Result<(), String> {
         if id(&server::get_block(helm)) != blocks::HELM {
             return Err("The helm is gone.".into());
         }
         let mut hull = self.survey(helm)?;
         if hull.iter().any(|b| !server::is_loaded(world::block_at(helm, b.at))) {
             return Err("Part of the ship is too far away.".into());
+        }
+        if by.is_none() && (hull.len() < 2 || !Rig::of(&hull).can_fly()) {
+            return Err("She cannot fly.".into());
         }
         for b in &mut hull {
             if !blocks::spills(&b.state) {
@@ -361,7 +376,12 @@ impl Skywright {
         }
         let c = helm.center();
         let motion = Motion { pos: [c.x, c.y, c.z], yaw: 0.0, vel: [0.0; 3], spin: 0.0 };
-        let name = format!("{}'s ship", p.name);
+        let berth = store::spot(&helm);
+        let name = match (self.marks.get(&berth).filter(|n| !n.is_empty()), by) {
+            (Some(name), _) => name.clone(),
+            (None, Some(p)) => format!("{}'s ship", p.name),
+            (None, None) => "A nameless ship".to_string(),
+        };
         // Written down first: whatever happens next, the blocks are not lost.
         let mut berths = vec![Berth { helm: [helm.x, helm.y, helm.z], quarters: 0 }];
         let was = self.moored.iter().position(|m| m.dimension == helm.dimension && m.at.helm == berths[0].helm).map(|n| self.moored.remove(n));
@@ -369,6 +389,7 @@ impl Skywright {
             berths.extend(m.berths.iter().map(|b| b.seen_from(m.at.quarters)));
         }
         let number = store::add_ship(&name, helm.dimension, &motion, &hull, &berths, was.map(|m| m.id))?;
+        self.unmark(berth);
         let mut order: Vec<&Block> = hull.iter().collect();
         order.sort_by_key(|b| (blocks::lift_order(&b.state), b.at[1]));
         for b in order {
@@ -384,6 +405,7 @@ impl Skywright {
         }
         let mut ship = Ship::new(number, name, helm.dimension, motion, hull);
         ship.landed = true;
+        ship.leaving = Some(ship.motion.pos);
         ship.berths = berths;
         ship.berths_until = self.tick + WORLD_SAVED;
         ship.show();
@@ -395,11 +417,13 @@ impl Skywright {
             }
             _ => who.send_message("§6The ship cast off without a seat for you: she has no free bench."),
         };
-        board(p);
+        if let Some(p) = by {
+            board(p);
+        }
         let deck: HashSet<Cell> = ship.hull.iter().map(|b| b.at).collect();
         for o in server::online_players() {
             let l = &o.location;
-            if o.id == p.id || l.dimension != helm.dimension || o.game_mode == GameMode::Spectator {
+            if by.is_some_and(|p| o.id == p.id) || l.dimension != helm.dimension || o.game_mode == GameMode::Spectator {
                 continue;
             }
             let feet = world::cell_of([l.x, l.y - 0.2, l.z]);
@@ -408,7 +432,9 @@ impl Skywright {
             }
         }
         server::play_sound("minecraft:item.armor.equip_leather", c, 1.0, 0.6, None);
-        p.send_message("§6Cast off! §7Forward and back drive her, left and right turn her, jump climbs, sprint sinks. Use the helm or /ship dock to put her down; sneaking lets go of the helm.");
+        if let Some(p) = by {
+            p.send_message("§6Cast off! §7Forward and back drive her, left and right turn her, jump climbs, sprint sinks. Use the helm or /ship dock to put her down; sneaking lets go of the helm.");
+        }
         self.ships.push(ship);
         self.open.clear();
         Ok(())
@@ -476,11 +502,15 @@ impl Skywright {
                 self.charges.insert(s, b.charge);
                 store::set_charge(s, b.charge);
             }
+            if store::is_marked(&b.state) {
+                self.mark(store::spot(&at), "");
+            }
         }
         for block in lost {
             let l = Location::in_dimension(ship.dimension, ship.motion.pos[0], ship.motion.pos[1] + 1.0, ship.motion.pos[2]);
             let _ = server::drop_item(&ItemStack::new(&block, 1), l);
         }
+        self.mark((world::dim_id(ship.dimension), helm_at[0], helm_at[1], helm_at[2]), &ship.name);
         // Her entry is kept until the world is saved with her in it.
         let at = Berth { helm: helm_at, quarters: quarters.rem_euclid(4) };
         ship.motion = Motion { pos: at.helm.map(|v| v as f64 + 0.5), yaw: square, vel: [0.0; 3], spin: 0.0 };
@@ -543,12 +573,16 @@ impl Skywright {
             }
         }
         ship.crew = crew;
+        if ship.leaving.is_some_and(|from| (0..3).map(|a| (ship.motion.pos[a] - from[a]).powi(2)).sum::<f64>() > orders::AWAY.powi(2)) {
+            ship.leaving = None;
+        }
         let axis = |plus: bool, minus: bool| plus as i32 as f64 - minus as i32 as f64;
         let helm = pilot.and_then(server::held_keys).map_or(Helm::default(), |k| Helm {
             throttle: axis(k.forward, k.backward),
             turn: axis(k.right, k.left),
             climb: axis(k.jump, k.sprint),
         });
+        let helm = orders::follow(&ship.hull, ship.motion.pos[1], helm);
 
         let (hot, drives) = flight::supplies(&ship.hull);
         let was = ship.motion;
@@ -678,6 +712,7 @@ impl Skywright {
             let stands = docked.filter(|b| found(b) > 0).or_else(|| ship.berths.iter().copied().find(|b| found(b) * 2 > ship.hull.len()));
             if let Some(b) = stands {
                 let ship = self.ships.remove(i);
+                self.mark((world::dim_id(ship.dimension), b.helm[0], b.helm[1], b.helm[2]), &ship.name);
                 if docked != Some(b) {
                     info!("{} is back where she cast off: the world was not saved since", ship.name);
                     for h in ship.hull.iter().filter(|h| store::holds_charge(&h.state)) {
@@ -835,6 +870,141 @@ impl Skywright {
         Some(have + worth)
     }
 
+    // ---------- standing orders and harbours ----------
+
+    fn mark(&mut self, s: Spot, name: &str) {
+        if self.marks.get(&s).is_none_or(|n| n != name) {
+            self.marks.insert(s, name.to_string());
+            store::set_mark(s, name);
+        }
+    }
+
+    fn unmark(&mut self, s: Spot) {
+        self.signals.remove(&s);
+        if self.marks.remove(&s).is_some() {
+            store::drop_mark(s);
+        }
+    }
+
+    /// Asks which height the weatherglass a player used should hold.
+    fn ask_height(&mut self, p: &Player, held: f64, here: f64, about: Asked) {
+        let (low, high) = match p.location.dimension {
+            Dimension::Overworld => (-60.0, 319.0),
+            _ => (1.0, 255.0),
+        };
+        let held = orders::height(held);
+        let at = held.unwrap_or(here).round().clamp(low, high);
+        let form = Form::input("Weatherglass").toggle("Hold a height", held.is_some()).slider("Height", low as f32, high as f32, 1.0, at as f32).submit("Set it");
+        if let Ok(f) = p.show_form(&form) {
+            self.forms.insert(f, about);
+        }
+    }
+
+    /// Sets the telegraph of a ship in the air, and shows it.
+    fn give_order(&mut self, i: usize, at: Cell, order: &str) {
+        let ship = &mut self.ships[i];
+        let Some(b) = ship.hull.iter_mut().find(|b| b.at == at) else { return };
+        b.state = format!("{}[order={order}]", blocks::TELEGRAPH);
+        let look = format!("{{block_state:{}}}", world::state_snbt(&b.state));
+        if let Some(s) = ship.shown.iter().find(|s| s.at == at && s.part == Part::Block) {
+            if let Err(e) = server::merge_entity_data(s.entity, &look) {
+                warn!("the telegraph of {} does not show its order: {e}", ship.name);
+            }
+        }
+        ship.save();
+    }
+
+    /// Lookouts give a signal while a ship in the air is near; bells and telegraphs listen.
+    fn keep_watch(&mut self) {
+        let posts: Vec<Spot> = self.marks.keys().copied().collect();
+        let mut listeners = Vec::new();
+        for s in posts {
+            let at = BlockPos::in_dimension(world::dimension(s.0), s.1, s.2, s.3);
+            if !server::is_loaded(at) {
+                self.signals.remove(&s);
+                continue;
+            }
+            let state = server::get_block(at);
+            if !store::is_marked(&state) {
+                self.unmark(s);
+                continue;
+            }
+            if matches!(id(&state), blocks::BELL | blocks::TELEGRAPH) {
+                listeners.push((s, at, state));
+                continue;
+            }
+            if id(&state) != blocks::LOOKOUT {
+                continue;
+            }
+            let seen = self.ships.iter().filter(|v| v.awake() && v.leaving.is_none() && world::dim_id(v.dimension) == s.0);
+            let nearest = seen.map(|v| orders::off([s.1, s.2, s.3], v.motion.pos)).min_by(f64::total_cmp);
+            let signal = orders::sighting(nearest);
+            if self.signals.get(&s) != Some(&signal) {
+                match server::set_redstone_output(at, signal) {
+                    Ok(()) => {
+                        self.signals.insert(s, signal);
+                    }
+                    Err(e) => warn!("a harbour lookout gives no signal: {e}"),
+                }
+            }
+        }
+        // Flint does not tell a plugin what its own calls lead to, so a lookout's signal
+        // reaches a bell or a telegraph without `on_redstone`: they are asked here.
+        for (s, at, state) in listeners {
+            let power = server::redstone_power(at);
+            let was = self.signals.get(&s).copied().unwrap_or(power);
+            self.hear(at, &state, power, was);
+        }
+    }
+
+    /// A bell or a telegraph gets `power` where it got `was`. Each change counts once,
+    /// whether Flint tells of it or the watch finds it.
+    fn hear(&mut self, pos: BlockPos, block: &str, power: u8, was: u8) {
+        let was = self.signals.insert(store::spot(&pos), power).unwrap_or(was);
+        if power == was {
+            return;
+        }
+        match id(block) {
+            blocks::TELEGRAPH => {
+                if let Some(order) = orders::order_of_signal(power).filter(|o| *o != orders::order(block)) {
+                    if let Err(e) = server::set_block_property(pos, "order", order) {
+                        warn!("a telegraph does not take its order: {e}");
+                    }
+                }
+            }
+            blocks::BELL if was == 0 => {
+                // Nobody is there to be told why not.
+                let _ = self.ring(pos);
+            }
+            _ => {}
+        }
+    }
+
+    /// A harbour bell: the nearest ship in the air docks, or else the nearest docked one casts
+    /// off.
+    fn ring(&mut self, bell: BlockPos) -> Result<String, String> {
+        server::play_sound("minecraft:block.bell.use", bell.center(), 2.0, 0.8, None);
+        let (d, from) = (world::dim_id(bell.dimension), [bell.x, bell.y, bell.z]);
+        let near = |pos: [f64; 3]| Some(orders::off(from, pos)).filter(|d| *d <= orders::EARSHOT);
+        let flying = self.ships.iter().enumerate().filter(|(_, s)| s.awake() && s.doubt.is_none() && s.dimension == bell.dimension);
+        let ship = flying.filter_map(|(i, s)| near(s.motion.pos).map(|d| (i, d))).min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((i, _)) = ship {
+            let name = self.ships[i].name.clone();
+            return self.dock(i).map(|()| format!("§6{name} docks."));
+        }
+        let mut helms: Vec<(Spot, f64)> =
+            self.marks.keys().filter(|s| s.0 == d).filter_map(|s| near([s.1, s.2, s.3].map(|v| v as f64 + 0.5)).map(|d| (*s, d))).collect();
+        helms.sort_by(|a, b| a.1.total_cmp(&b.1));
+        for (s, _) in helms {
+            let at = BlockPos::in_dimension(bell.dimension, s.1, s.2, s.3);
+            if server::is_loaded(at) && id(&server::get_block(at)) == blocks::HELM {
+                self.launch(None, at)?;
+                return Ok(format!("§6{} casts off.", self.ships.last().map_or("", |s| &s.name)));
+            }
+        }
+        Err("No ship is within earshot.".into())
+    }
+
     // ---------- mainsprings and Create's shafts ----------
 
     /// Asks the Create plugin how fast the parts beside each docked mainspring turn; the
@@ -903,6 +1073,33 @@ impl Skywright {
     }
 }
 
+fn tell_order(p: &Player, order: &str) {
+    let what = match order {
+        "slow" => "Slow ahead",
+        "half" => "Half ahead",
+        "full" => "Full ahead",
+        "astern" => "Full astern",
+        _ => "Stop engines",
+    };
+    server::play_sound("minecraft:block.note_block.bell", p.location, 0.6, 1.4, None);
+    p.send_action_bar(&format!("§7Telegraph: §f{what}"));
+}
+
+/// The charge a weatherglass gets from the answer to its form.
+fn height_of(answer: &[FormValue]) -> Option<f64> {
+    match answer {
+        [FormValue::Toggle(on), FormValue::Number(h)] if h.is_finite() => Some(orders::charge(on.then_some(h.round() as f64))),
+        _ => None,
+    }
+}
+
+fn tell_height(p: &Player, held: f64) {
+    p.send_action_bar(&match orders::height(held) {
+        Some(h) => format!("§7Weatherglass: holding §f{h:.0}"),
+        None => "§7Weatherglass: holding no height".to_string(),
+    });
+}
+
 fn in_world(p: &BlockPos) -> bool {
     match p.dimension {
         Dimension::Overworld => (-64..320).contains(&p.y),
@@ -917,7 +1114,7 @@ impl Plugin for Skywright {
 
     fn enable() -> Result<Self, String> {
         store::init()?;
-        let mut me = Skywright { charges: store::charges()?, ..Skywright::default() };
+        let mut me = Skywright { charges: store::charges()?, marks: store::marks()?, ..Skywright::default() };
         for s in store::ships()? {
             if s.hull.is_empty() {
                 continue;
@@ -965,6 +1162,9 @@ impl Plugin for Skywright {
             self.wake_and_rest();
             self.ask_shafts();
         }
+        if self.tick % 10 == 0 {
+            self.keep_watch();
+        }
         for i in 0..self.ships.len() {
             if self.ships[i].awake() {
                 self.fly(i);
@@ -985,7 +1185,15 @@ impl Plugin for Skywright {
         Outcome::Allow
     }
 
-    fn on_block_place(&mut self, _player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
+    fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
+        // A bell flies ships for whoever wires it up.
+        if id(&block) == blocks::BELL && !player.has_permission(FLY) {
+            player.send_message("§cYou may not fly ships here (that takes the permission skywright.fly).");
+            return Outcome::Cancel;
+        }
+        if store::is_marked(&block) {
+            self.mark(store::spot(&pos), "");
+        }
         if store::holds_charge(&block) {
             let s = store::spot(&pos);
             self.charges.insert(s, 0.0);
@@ -1001,11 +1209,27 @@ impl Plugin for Skywright {
             self.unsaved.remove(&s);
             store::drop_charge(s);
         }
+        if store::is_marked(&block) {
+            self.unmark(store::spot(&pos));
+        }
+        Outcome::Allow
+    }
+
+    fn on_redstone(&mut self, pos: BlockPos, block: String, power: u8, was: u8) -> Outcome {
+        if !matches!(id(&block), blocks::BELL | blocks::TELEGRAPH) {
+            return Outcome::Unhandled;
+        }
+        self.hear(pos, &block, power, was);
         Outcome::Allow
     }
 
     fn on_block_change(&mut self, pos: BlockPos, old: String, new: String, _cause: BlockCause) -> Outcome {
         let s = store::spot(&pos);
+        if store::is_marked(&new) && !self.marks.contains_key(&s) {
+            self.mark(s, "");
+        } else if store::is_marked(&old) && id(&old) != id(&new) {
+            self.unmark(s);
+        }
         if store::holds_charge(&old) && id(&old) != id(&new) && self.charges.remove(&s).is_some() {
             self.unsaved.remove(&s);
             store::drop_charge(s);
@@ -1032,7 +1256,41 @@ impl Plugin for Skywright {
         match id(&state) {
             blocks::HELM => {
                 if self.first_use(player.id) {
+                    // Helms from before there were bells are noted when they are used.
+                    if !self.marks.contains_key(&store::spot(&pos)) {
+                        self.mark(store::spot(&pos), "");
+                    }
                     self.ask_launch(&player, pos);
+                }
+                Outcome::Cancel
+            }
+            blocks::TELEGRAPH => {
+                if self.first_use(player.id) {
+                    let order = orders::next_order(orders::order(&state));
+                    match server::set_block_property(pos, "order", order) {
+                        Ok(()) => tell_order(&player, order),
+                        Err(e) => warn!("a telegraph does not take its order: {e}"),
+                    }
+                }
+                Outcome::Cancel
+            }
+            blocks::WEATHERGLASS => {
+                if self.first_use(player.id) {
+                    let held = self.charges.get(&store::spot(&pos)).copied().unwrap_or(0.0);
+                    self.ask_height(&player, held, pos.y as f64, Asked::Height(pos));
+                }
+                Outcome::Cancel
+            }
+            blocks::BELL => {
+                if self.first_use(player.id) {
+                    if player.has_permission(FLY) {
+                        match self.ring(pos) {
+                            Ok(said) => player.send_message(&said),
+                            Err(e) => player.send_message(&format!("§c{e}")),
+                        }
+                    } else {
+                        player.send_message("§cYou may not fly ships here (that takes the permission skywright.fly).");
+                    }
                 }
                 Outcome::Cancel
             }
@@ -1059,6 +1317,21 @@ impl Plugin for Skywright {
         }
         let on = self.aboard(player.id);
         let state = self.ships[i].state(at).to_string();
+        if matches!(id(&state), blocks::TELEGRAPH | blocks::WEATHERGLASS) {
+            if on != Some(i) {
+                player.send_action_bar("§7Only her crew can set that.");
+            } else if id(&state) == blocks::TELEGRAPH {
+                let order = orders::next_order(orders::order(&state));
+                self.give_order(i, at, order);
+                tell_order(&player, order);
+            } else {
+                let s = &self.ships[i];
+                let held = s.hull.iter().find(|b| b.at == at).map_or(0.0, |b| b.charge);
+                let (here, ship) = (s.motion.pos[1], s.id);
+                self.ask_height(&player, held, here, Asked::HeightAboard(ship, at));
+            }
+            return Outcome::Cancel;
+        }
         if store::holds_charge(&state) {
             let Some(b) = self.ships[i].hull.iter_mut().find(|b| b.at == at) else { return Outcome::Cancel };
             if let Some(now) = Self::stoke(&player, &state, b.charge) {
@@ -1110,7 +1383,7 @@ impl Plugin for Skywright {
                 let c = helm.center();
                 if player.location.dimension != helm.dimension || player.location.distance(&c) > 10.0 {
                     player.send_message("§cYou are too far from the helm.");
-                } else if let Err(e) = self.launch(&player, helm) {
+                } else if let Err(e) = self.launch(Some(&player), helm) {
                     player.send_message(&format!("§c{e}"));
                 }
             }
@@ -1130,6 +1403,25 @@ impl Plugin for Skywright {
             (Asked::Rename(ship), FormResponse::Values(v)) => {
                 if let (Some(i), Some(FormValue::Text(name))) = (steers(self, ship), v.into_iter().next()) {
                     self.rename(i, &name);
+                }
+            }
+            (Asked::Height(pos), FormResponse::Values(v)) => {
+                let near = player.location.dimension == pos.dimension && player.location.distance(&pos.center()) <= 10.0;
+                if let Some(held) = height_of(&v).filter(|_| near && id(&server::get_block(pos)) == blocks::WEATHERGLASS) {
+                    let s = store::spot(&pos);
+                    self.charges.insert(s, held);
+                    store::set_charge(s, held);
+                    tell_height(&player, held);
+                }
+            }
+            (Asked::HeightAboard(ship, at), FormResponse::Values(v)) => {
+                let on = self.aboard(player.id).filter(|i| self.ships[*i].id == ship);
+                if let (Some(i), Some(held)) = (on, height_of(&v)) {
+                    if let Some(b) = self.ships[i].hull.iter_mut().find(|b| b.at == at) {
+                        b.charge = held;
+                        self.ships[i].save();
+                        tell_height(&player, held);
+                    }
                 }
             }
             _ => {}
@@ -1192,6 +1484,8 @@ impl Plugin for Skywright {
                     ("fin", 4),
                     ("buoystone", 8),
                     ("chock", 8),
+                    ("telegraph", 1),
+                    ("weatherglass", 1),
                     ("sailcloth", 64),
                     ("sailcloth", 64),
                     ("sailcloth", 64),
