@@ -344,6 +344,11 @@ zinc nuggets from deployers and a press (sequenced assembly, through incomplete 
 sand paper is crafted from paper and red sand, Create's stones crush back into zinc, copper,
 iron or gold bits, and washing weathers industrial iron blocks and windows.
 
+Metal girders lie along the way they are placed; one used on a lying shaft encases it (the
+girder-encased shaft), and a sneaking wrench takes it out again. Girders do not join up into
+beams or reach out onto a shaft from the side, and brackets are not there (Flint draws no
+second model over a part).
+
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in
 all four hides the player as a box. Flint gives plugins no say in what mobs target, so they
 turn invisible instead of unseen, and the box shape and armour trims are not shown.

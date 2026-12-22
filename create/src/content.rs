@@ -133,6 +133,7 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::Backtank, _) => Faces { side: tex!("backtank_side"), top: tex!("backtank_top"), bottom: tex!("andesite_casing"), front: None },
         (Kind::NetheriteBacktank, _) => Faces { side: tex!("netherite_backtank_side"), top: tex!("netherite_backtank_top"), bottom: tex!("andesite_casing"), front: None },
         (Kind::ElevatorPulley, _) => Faces { side: tex!("elevator_pulley_side"), top: tex!("brass_casing"), bottom: tex!("elevator_belt"), front: Some(tex!("elevator_pulley_end")) },
+        (Kind::GirderShaft, _) => Faces { side: tex!("girder_side"), top: tex!("girder_side"), bottom: tex!("girder_shaft_end"), front: Some(tex!("girder_shaft_end")) },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
             Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
@@ -166,7 +167,7 @@ fn material(kind: Kind) -> BlockMaterial {
         Kind::GantryShaft | Kind::Flywheel | Kind::ChainConveyor | Kind::ValveHandle(_) => BlockMaterial::Metal,
         Kind::CuckooClock | Kind::MysteriousCuckooClock => WOODEN,
         Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
-        Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
+        Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm | Kind::GirderShaft => BlockMaterial::Metal,
         Kind::BrassEncasedShaft
         | Kind::AndesiteEncasedCogwheel
         | Kind::BrassEncasedCogwheel
@@ -390,6 +391,17 @@ pub fn content() -> Content {
     c = c.item(CustomItem::new("experience_nugget", "Nugget of Experience", tex!("experience_nugget")));
     // The blaze cake is a burner's fuel (it superheats).
     c = c.item(CustomItem::new("blaze_cake", "Blaze Cake", tex!("blaze_cake")));
+    // The metal girder (`GirderBlock`): an iron beam lying along the way it was placed,
+    // open between its flanges.
+    c = c.block(
+        CustomBlock::new("metal_girder", "Metal Girder", tex!("girder_side"))
+            .top(tex!("girder_end"))
+            .bottom(tex!("girder_end"))
+            .material(BlockMaterial::Metal)
+            .hardness(2.0)
+            .see_through()
+            .turns(BlockTurn::Axis),
+    );
     // A linked controller set down on a lectern (`LecternControllerBlock`).
     c = c.block(
         CustomBlock::new("lectern_controller", "Lectern Controller", tex!("lectern_controller_side"))

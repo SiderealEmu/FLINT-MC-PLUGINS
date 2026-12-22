@@ -39,6 +39,7 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Cogwheel, name: "cogwheel", display: "Cogwheel", style: Style::Axis },
     Def { kind: Kind::LargeCogwheel, name: "large_cogwheel", display: "Large Cogwheel", style: Style::Axis },
     Def { kind: Kind::EncasedShaft, name: "andesite_encased_shaft", display: "Andesite Encased Shaft", style: Style::Axis },
+    Def { kind: Kind::GirderShaft, name: "metal_girder_encased_shaft", display: "Metal Girder Encased Shaft", style: Style::Horizontal },
     Def { kind: Kind::Gearbox, name: "gearbox", display: "Gearbox", style: Style::Axis },
     Def { kind: Kind::Clutch, name: "clutch", display: "Clutch", style: Style::Axis },
     Def { kind: Kind::Gearshift, name: "gearshift", display: "Gearshift", style: Style::Axis },
@@ -167,15 +168,20 @@ pub fn block_id(part: Part) -> String {
 /// What a casing was put around, for the encased parts (`EncasingHandler`).
 pub fn encased_inner(kind: Kind) -> Option<Kind> {
     match kind {
-        Kind::EncasedShaft | Kind::BrassEncasedShaft => Some(Kind::Shaft),
+        Kind::EncasedShaft | Kind::BrassEncasedShaft | Kind::GirderShaft => Some(Kind::Shaft),
         Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel => Some(Kind::Cogwheel),
         Kind::AndesiteEncasedLargeCogwheel | Kind::BrassEncasedLargeCogwheel => Some(Kind::LargeCogwheel),
         _ => None,
     }
 }
 
-/// The encased part a casing makes of a bare one.
+pub const GIRDER: &str = "create:metal_girder";
+
+/// The encased part a casing makes of a bare one (a girder only takes a lying shaft).
 pub fn encase(kind: Kind, casing: &str) -> Option<Kind> {
+    if casing == GIRDER {
+        return (kind == Kind::Shaft).then_some(Kind::GirderShaft);
+    }
     let brass = match casing {
         "create:andesite_casing" => false,
         "create:brass_casing" => true,

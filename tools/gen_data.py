@@ -61,7 +61,7 @@ SUPPORTED = {
     *[f"{c}_toolbox" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")],
     "andesite_tunnel", "brass_tunnel",
     # Fluids.
-    "track", "incomplete_track", "industrial_iron_block", "weathered_iron_block", "industrial_iron_window", "weathered_iron_window",
+    "track", "incomplete_track", "metal_girder", "metal_girder_encased_shaft", "industrial_iron_block", "weathered_iron_block", "industrial_iron_window", "weathered_iron_window",
     "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",
     "fluid_valve", "smart_fluid_pipe", "hose_pulley", "steam_engine",
     "rotation_speed_controller", "sequenced_gearshift", "turntable",

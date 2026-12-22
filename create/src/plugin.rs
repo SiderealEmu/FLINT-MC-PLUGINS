@@ -1778,7 +1778,7 @@ impl Plugin for Create {
                     return Outcome::Cancel;
                 }
                 // Casing on a bare shaft or cogwheel encases it (Create's `EncasingHandler`).
-                k2 if blocks::encase(k2, held).is_some() => {
+                k2 if blocks::encase(k2, held).is_some() && !(held == blocks::GIRDER && self.parts[&k].part.rotation_axis() == crate::kinetics::Axis::Y) => {
                     let part = self.parts[&k].part;
                     let encased = Part::new(blocks::encase(k2, held).unwrap(), part.orient);
                     if server::set_block(pos, &blocks::block_id(encased)).is_ok() {

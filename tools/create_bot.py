@@ -3169,6 +3169,21 @@ def main():
     op.run(f"setblock 200 {fy} {zw} air")
     op.run("kill @e[type=item]", 0.3)
 
+    # 125. A metal girder used on a lying shaft encases it; the shaft still carries the turn.
+    zg = 1430
+    near(203, fy, zg - 3)
+    op.run(f"fill 199 {fy} {zg - 1} 208 {fy + 2} {zg + 1} air")
+    op.run(f"setblock 201 {fy} {zg} create:creative_motor[facing=east]")
+    op.run(f"setblock 202 {fy} {zg} create:shaft[axis=x]")
+    op.run(f"setblock 203 {fy} {zg} create:shaft[axis=x]", 0.5)
+    give_held("create:metal_girder")
+    op.use_on(202, fy, zg, 2)
+    op.pump(0.8)
+    encased = passed(op, f"if block 202 {fy} {zg} create:metal_girder_encased_shaft")
+    t = info(op, 203, fy, zg)
+    op.run(f"setblock 201 {fy} {zg} air")
+    expect(encased and "16 RPM" in t, f"a girder encases a shaft that still turns ({encased}, {t})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

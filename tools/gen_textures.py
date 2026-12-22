@@ -409,6 +409,27 @@ def main():
     rect(valve_front, 2, 7, 14, 9, COPPER_DARK)
     disc(valve_front, 8, 8, 2, COPPER[0], COPPER_DARK)
     save("valve_handle_front", valve_front)
+    # Metal girder: two dark iron flanges along the edges joined by a lattice, open between.
+    GIRDER = (70, 72, 78)
+    GIRDER_LIGHT = (110, 112, 120)
+    g_side = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(g_side, 0, 0, 16, 3, GIRDER)
+    rect(g_side, 0, 13, 16, 16, GIRDER)
+    rect(g_side, 0, 2, 16, 3, GIRDER_LIGHT)
+    for i in range(3, 13):
+        g_side.putpixel((i, i), GIRDER_LIGHT)
+        g_side.putpixel((15 - i, i), GIRDER_LIGHT)
+        g_side.putpixel((min(15, i + 1), i), GIRDER)
+        g_side.putpixel((max(0, 14 - i), i), GIRDER)
+    save("girder_side", g_side)
+    g_end = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    rect(g_end, 2, 2, 14, 5, GIRDER)
+    rect(g_end, 2, 11, 14, 14, GIRDER)
+    rect(g_end, 6, 5, 10, 11, GIRDER_LIGHT)
+    save("girder_end", g_end)
+    g_shaft = g_end.copy()
+    disc(g_shaft, 8, 8, 3, (150, 150, 156), (90, 90, 96))
+    save("girder_shaft_end", g_shaft)
     # The dyed valve handles: the same wheel in each dye colour.
     DYE_RGB = {"white": (240, 240, 240), "orange": (240, 130, 40), "magenta": (200, 80, 200), "light_blue": (110, 170, 230),
                "yellow": (240, 210, 60), "lime": (130, 200, 50), "pink": (240, 150, 180), "gray": (80, 80, 84),

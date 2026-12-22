@@ -183,6 +183,8 @@ pub enum Kind {
     Cogwheel,
     LargeCogwheel,
     EncasedShaft,
+    /// A shaft run through a metal girder (`GirderEncasedShaftBlock`): lying down only.
+    GirderShaft,
     Gearbox,
     Clutch,
     Gearshift,
