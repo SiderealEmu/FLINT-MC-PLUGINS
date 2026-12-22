@@ -215,6 +215,9 @@ pub enum Kind {
     /// The adjustable chain gearshift (`ChainGearshiftBlockEntity`): a chain drive whose
     /// redstone signal changes how fast the chain turns it.
     ChainGearshift,
+    /// The mechanical pump (`PumpBlock`): a small cog on the axis it faces along, with a
+    /// shaft out of each end.
+    Pump,
 }
 
 /// How a part sits in the world.
@@ -269,6 +272,7 @@ impl Part {
             // `BeltBlock.hasShaftTowards`: only where the belt has a pulley.
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
+            (Kind::Pump, Orient::Facing(f)) => face.axis() == f.axis(),
             (_, Orient::Axis(a)) => face.axis() == a,
             (Kind::Deployer | Kind::Ejector | Kind::BeltPulley, _) => face.axis() == self.rotation_axis(),
             _ => false,
@@ -278,7 +282,7 @@ impl Part {
     /// `ICogWheel.isSmallCog`. The millstone and the mixer are small cogs too: cogwheels
     /// beside them drive them (`MillstoneBlock`, `MechanicalMixerBlock implements ICogWheel`).
     pub fn is_small_cog(&self) -> bool {
-        matches!(self.kind, Kind::Cogwheel | Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm)
+        matches!(self.kind, Kind::Cogwheel | Kind::AndesiteEncasedCogwheel | Kind::BrassEncasedCogwheel | Kind::Millstone | Kind::Mixer | Kind::Arm | Kind::Pump)
     }
     /// `ICogWheel.isLargeCog`.
     pub fn is_large_cog(&self) -> bool {
@@ -297,7 +301,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer | Kind::Deployer => 4.0,
+            Kind::Mixer | Kind::Deployer | Kind::Pump => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm => 2.0,
             _ => 0.0,
         }

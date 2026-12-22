@@ -46,6 +46,10 @@ SUPPORTED = {
     # The mechanical arm.
     "mechanical_arm", "brass_casing", "precision_mechanism",
     "andesite_tunnel", "brass_tunnel",
+    # Fluids.
+    "fluid_pipe", "mechanical_pump", "fluid_tank", "spout", "item_drain", "copper_casing",
+    "honey", "milk", "chocolate", "builders_tea", "honeyed_apple", "sweet_roll", "chocolate_glazed_berries",
+    "bar_of_chocolate", "glowstone_dust",
 }
 
 # Items Create names that the port gives another id.
@@ -507,7 +511,7 @@ def main():
         lines.append("];")
         lines.append("")
 
-    for kind, const in [("mixing", "MIXING"), ("compacting", "COMPACTING")]:
+    for kind, const in [("mixing", "MIXING"), ("compacting", "COMPACTING"), ("filling", "FILLING"), ("emptying", "EMPTYING")]:
         lines.append(f"pub static {const}: &[Basin] = &[")
         for name, items, fluids, heat, results, fluid_results in basin(create, kind, tags, skipped):
             its = ", ".join(f"(&[{', '.join(rust_str(i) for i in acc)}], {n})" for acc, n in items)

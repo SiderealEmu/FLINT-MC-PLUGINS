@@ -76,6 +76,7 @@ fn facing_tex(kind: Kind) -> FacingTex {
         Kind::CreativeMotor => FacingTex { front: tex!("motor_front"), back: tex!("motor_side"), side: tex!("motor_side") },
         Kind::Deployer => FacingTex { front: tex!("deployer_front"), back: tex!("deployer_back"), side: tex!("deployer_side") },
         Kind::Ejector => FacingTex { front: tex!("ejector_front"), back: tex!("andesite_casing"), side: tex!("deployer_side") },
+        Kind::Pump => FacingTex { front: tex!("pump_front"), back: tex!("fluid_pipe_end"), side: tex!("pump_side") },
         _ => unreachable!("not a facing part"),
     }
 }
@@ -131,6 +132,7 @@ fn material(kind: Kind) -> BlockMaterial {
         | Kind::BrassEncasedLargeCogwheel
         | Kind::ChainDrive
         | Kind::ChainGearshift => WOODEN,
+        Kind::Pump => BlockMaterial::Metal,
     }
 }
 
@@ -301,6 +303,30 @@ pub fn content() -> Content {
     }
 
     // Kinetic blocks: one per part, turning the way Create's does.
+    // Fluids: copper casing, pipes, tanks, the spout and the item drain.
+    c = c
+        .block(CustomBlock::new("copper_casing", "Copper Casing", tex!("copper_casing")).material(WOODEN))
+        .block(CustomBlock::new("fluid_pipe", "Fluid Pipe", tex!("fluid_pipe_side")).top(tex!("fluid_pipe_end")).bottom(tex!("fluid_pipe_end")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(
+            CustomBlock::new("fluid_tank", "Fluid Tank", tex!("fluid_tank_side"))
+                .top(tex!("fluid_tank_top"))
+                .bottom(tex!("fluid_tank_top"))
+                .material(BlockMaterial::Metal)
+                .hardness(1.5),
+        )
+        .block(CustomBlock::new("spout", "Spout", tex!("spout_side")).top(tex!("spout_top")).bottom(tex!("spout_bottom")).material(BlockMaterial::Metal).hardness(1.5))
+        .block(CustomBlock::new("item_drain", "Item Drain", tex!("item_drain_side")).top(tex!("item_drain_top")).bottom(tex!("copper_casing")).material(BlockMaterial::Metal).hardness(1.5));
+    // Foods the spout makes (`AllFoods`): nutrition, and saturation as nutrition x modifier x 2.
+    c = c
+        .item(CustomItem::new("honeyed_apple", "Honeyed Apple", tex!("honeyed_apple")).food(FoodSpec::new(8, 12.8)))
+        .item(CustomItem::new("sweet_roll", "Sweet Roll", tex!("sweet_roll")).food(FoodSpec::new(6, 9.6)))
+        .item(CustomItem::new("chocolate_glazed_berries", "Chocolate Glazed Berries", tex!("chocolate_glazed_berries")).food(FoodSpec::new(7, 11.2)))
+        .item(CustomItem::new("bar_of_chocolate", "Bar of Chocolate", tex!("bar_of_chocolate")).food(FoodSpec::new(6, 3.6)))
+        .item(
+            CustomItem::new("builders_tea", "Builder's Tea", tex!("builders_tea"))
+                .max_stack(16)
+                .food(FoodSpec::new(1, 1.2).drink().always_edible().effect(Effect::new("minecraft:haste", 180, 0), 1.0)),
+        );
     for d in DEFS {
         let f = faces(d.kind, d.style);
         let mut b = CustomBlock::new(d.name, d.display, f.side).top(f.top).bottom(f.bottom).material(material(d.kind)).turns(blocks::turn(d.style));

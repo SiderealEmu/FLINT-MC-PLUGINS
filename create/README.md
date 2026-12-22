@@ -91,6 +91,17 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   millstones, funnels, blaze burners, crushing wheels, saws facing up, composters and
   respawn anchors, as Create's does. Redstone stops it taking; use it with an empty hand
   to choose round robin, forced round robin or first target.
+- **Fluids:** a turning **mechanical pump** pulls through the pipes behind it and pushes
+  through the pipes in front of it, up to 16 blocks each way, at half its speed in
+  millibuckets a tick. Pipes join to pipes, pumps, **fluid tanks**, basins, spouts and item
+  drains beside them; a pipe that joins only one thing is open at its far end, where it
+  draws source blocks of water or lava from the world or puts them down. Tank blocks join
+  into tanks up to 3 wide and 32 high, 8 buckets a block. A **spout** fills the item on a
+  depot or belt two blocks below it (buckets, glass bottles of honey, honeyed apples, sweet
+  rolls, chocolate glazed berries, builder's tea, blaze cakes and the rest of Create's
+  filling recipes); an **item drain** empties the items dropped on it into its tank (water,
+  lava and milk buckets, honey bottles, builder's tea). Buckets pour into or fill from tanks,
+  spouts and drains by hand. Copper casing comes from copper on a stripped log.
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and

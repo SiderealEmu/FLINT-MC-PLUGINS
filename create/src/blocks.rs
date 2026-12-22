@@ -73,6 +73,7 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::BrassEncasedLargeCogwheel, name: "brass_encased_large_cogwheel", display: "Brass Encased Large Cogwheel", style: Style::Axis },
     Def { kind: Kind::ChainDrive, name: "encased_chain_drive", display: "Encased Chain Drive", style: Style::Axis },
     Def { kind: Kind::ChainGearshift, name: "adjustable_chain_gearshift", display: "Adjustable Chain Gearshift", style: Style::Axis },
+    Def { kind: Kind::Pump, name: "mechanical_pump", display: "Mechanical Pump", style: Style::Facing },
 ];
 
 pub fn def(kind: Kind) -> &'static Def {

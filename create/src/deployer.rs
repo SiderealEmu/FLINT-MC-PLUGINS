@@ -134,22 +134,27 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     let k = state::key(&pos);
     let (old, new) = (world::id(old), world::id(new));
     if old == DEPOT && new != DEPOT {
-        if let Some(d) = c.depots.remove(&k) {
-            if let Some(id) = d.shown {
-                server::remove_entity(id);
-            }
-            let mut all: Vec<Stack> = d.held.into_iter().collect();
-            all.extend(d.outputs);
-            for s in all {
-                let _ = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), pos.center());
-            }
-        }
-        delete_thing(&k);
+        drop_depot(c, &k);
     }
     if new == DEPOT && !c.depots.contains_key(&k) {
         c.depots.insert(k, Depot::default());
         save_depot(&k, &Depot::default());
     }
+}
+
+/// A depot (or an item drain) went away: what was on it drops.
+pub fn drop_depot(c: &mut Create, k: &Key) {
+    if let Some(d) = c.depots.remove(k) {
+        if let Some(id) = d.shown {
+            server::remove_entity(id);
+        }
+        let mut all: Vec<Stack> = d.held.into_iter().collect();
+        all.extend(d.outputs);
+        for s in all {
+            let _ = server::drop_item(&ItemStack::new(&s.id, s.count.min(64) as u8), state::block_pos(k).center());
+        }
+    }
+    delete_thing(k);
 }
 
 /// A deployer part went away.

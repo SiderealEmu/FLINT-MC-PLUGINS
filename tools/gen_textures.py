@@ -238,7 +238,8 @@ ITEMS = {"andesite_alloy", "iron_sheet", "golden_sheet", "copper_sheet", "wheat_
          "crushed_raw_zinc", "raw_zinc", "zinc_ingot", "zinc_nugget", "copper_nugget", "brass_ingot",
          "brass_nugget", "brass_sheet", "experience_nugget", "cinder_flour", "powdered_obsidian", "whisk",
          "blaze_cake_base", "blaze_cake", "brass_hand", "electron_tube", "rose_quartz",
-         "polished_rose_quartz", "sand_paper", "red_sand_paper"}
+         "polished_rose_quartz", "sand_paper", "red_sand_paper", "honeyed_apple", "sweet_roll",
+         "chocolate_glazed_berries", "bar_of_chocolate", "builders_tea"}
 # Blocks are drawn solid (Flint's plugin blocks are full, opaque cubes for now), so the
 # bare shafts and cogs stand in front of a dark backing.
 BACKING = [(52, 54, 56), (58, 60, 62), (48, 50, 52)]
@@ -669,6 +670,91 @@ def main():
         if name == "chain_gearshift_side":
             disc(img, 8, 8, 2, (200, 60, 50), BRASS_DARK)
         save(name, img)
+
+    # Fluids: copper casing, pipes, the pump, the tank, the spout and the item drain.
+    def copper():
+        img = new(WOOD)
+        frame(img, COPPER_DARK, COPPER[1], 2)
+        return img
+    save("copper_casing", copper())
+    pipe_side = new()
+    rect(pipe_side, 4, 0, 12, 16, COPPER[0])
+    rect(pipe_side, 4, 0, 5, 16, COPPER_DARK)
+    rect(pipe_side, 11, 0, 12, 16, COPPER_DARK)
+    rect(pipe_side, 6, 0, 7, 16, COPPER[1])
+    for y in (0, 15):
+        rect(pipe_side, 3, y, 13, y + 1, COPPER_DARK)
+    save("fluid_pipe_side", pipe_side)
+    pipe_end = new()
+    disc(pipe_end, 8, 8, 5, COPPER[0], COPPER_DARK)
+    disc(pipe_end, 8, 8, 3, HOLE)
+    save("fluid_pipe_end", pipe_end)
+    pump_side = copper()
+    rect(pump_side, 2, 6, 14, 10, HOLE)
+    for x in range(2, 14, 2):
+        rect(pump_side, x, 7, x + 1, 9, WOOD[1])
+    rect(pump_side, 7, 2, 9, 6, COPPER[1])
+    rect(pump_side, 6, 3, 10, 4, COPPER[1])
+    save("pump_side", pump_side)
+    pump_front = copper()
+    disc(pump_front, 8, 8, 5, COPPER[0], COPPER_DARK)
+    disc(pump_front, 8, 8, 3, HOLE)
+    save("pump_front", pump_front)
+    tank_side = new([(120, 150, 170), (130, 160, 180), (112, 140, 160)])
+    frame(tank_side, COPPER_DARK, COPPER[1], 2)
+    for y in (5, 10):
+        rect(tank_side, 2, y, 14, y + 1, (170, 200, 214))
+    save("fluid_tank_side", tank_side)
+    tank_top = copper()
+    rect(tank_top, 3, 3, 13, 13, (60, 80, 96))
+    disc(tank_top, 8, 8, 2, COPPER[0], COPPER_DARK)
+    save("fluid_tank_top", tank_top)
+    spout_side = copper()
+    rect(spout_side, 4, 10, 12, 16, COPPER[2])
+    rect(spout_side, 6, 12, 10, 16, (60, 40, 30))
+    save("spout_side", spout_side)
+    spout_top = copper()
+    disc(spout_top, 8, 8, 4, COPPER[0], COPPER_DARK)
+    disc(spout_top, 8, 8, 2, HOLE)
+    save("spout_top", spout_top)
+    spout_bottom = copper()
+    disc(spout_bottom, 8, 8, 2, HOLE)
+    save("spout_bottom", spout_bottom)
+    drain_side = copper()
+    rect(drain_side, 2, 0, 14, 4, IRON[2])
+    save("item_drain_side", drain_side)
+    drain_top = copper()
+    rect(drain_top, 2, 2, 14, 14, HOLE)
+    for x in range(3, 14, 3):
+        rect(drain_top, x, 2, x + 1, 14, IRON[0])
+    save("item_drain_top", drain_top)
+    # Foods made by the spout.
+    apple = new()
+    disc(apple, 8, 9, 5, (200, 40, 40), (130, 20, 20))
+    rect(apple, 7, 2, 9, 5, WOOD_DARK)
+    for x, y in ((5, 6), (6, 7), (9, 6), (10, 8), (7, 10), (11, 11)):
+        apple.putpixel((x, y), (240, 180, 40))
+    save("honeyed_apple", apple)
+    roll = new()
+    disc(roll, 8, 9, 5, (210, 160, 100), (150, 100, 50))
+    rect(roll, 4, 6, 12, 8, (246, 240, 226))
+    save("sweet_roll", roll)
+    berries = new()
+    for cx, cy in ((6, 7), (10, 7), (8, 11)):
+        disc(berries, cx, cy, 3, (96, 56, 32), (60, 34, 20))
+        berries.putpixel((cx - 1, cy - 1), (200, 40, 60))
+    save("chocolate_glazed_berries", berries)
+    bar = new()
+    rect(bar, 3, 4, 13, 12, (100, 60, 36))
+    for x in (6, 9):
+        rect(bar, x, 4, x + 1, 12, (70, 40, 24))
+    rect(bar, 3, 8, 13, 9, (70, 40, 24))
+    save("bar_of_chocolate", bar)
+    tea = new()
+    rect(tea, 4, 4, 12, 14, (230, 230, 236))
+    rect(tea, 5, 6, 11, 13, (150, 96, 50))
+    rect(tea, 12, 6, 14, 10, (230, 230, 236))
+    save("builders_tea", tea)
 
 
 if __name__ == "__main__":
