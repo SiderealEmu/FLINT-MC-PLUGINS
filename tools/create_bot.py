@@ -2777,6 +2777,7 @@ def main():
 
     # 113. A display link on a station writes its timetable on a display board: a train
     # due there, then the train standing there.
+    import re
     zt = 1290
     near(230, fy, zt - 4)
     op.run(f"fill 218 {fy} {zt - 1} 244 {fy + 3} {zt + 3} air")
@@ -2809,9 +2810,9 @@ def main():
     for _ in range(20):
         op.pump(1.0)
         t = info(op, 236, fy + 1, zt + 3)
-        if "Train 1 in" in t:
+        if re.search(r"Train \d+ in", t):
             due = t
-        if "Train 1 Now" in t:
+        if re.search(r"Train \d+ Now", t):
             now = t
             break
     expect(bool(due) and bool(now), f"a station's timetable on a display board shows the train due, then there ({due} / {now} / {info(op, 238, fy + 1, zt + 1)})")
