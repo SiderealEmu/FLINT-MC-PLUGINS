@@ -331,8 +331,8 @@ walking off or the lectern going stops it; sneak-using it takes the controller b
 
 The copper valve handle turns its shaft by a set angle per use (45° to start; `/create valve
 <degrees>` sets -180 to 180, the value box), backwards when sneaking. Without sequence
-contexts the angle is turned by time at 32 RPM rather than stopped exactly. The sixteen dyed
-handles are still to do: each needs its own part kind.
+contexts the angle is turned by time at 32 RPM rather than stopped exactly. A dye recolours a
+handle (the sixteen dyed handles, crafted from any handle and a dye too).
 
 Flint and steel lights an empty blaze burner without a blaze (the lit blaze burner): it heats
 boilers and basins passively, soul sand or soil gives it a soul flame, and a shovel puts it

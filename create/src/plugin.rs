@@ -191,7 +191,7 @@ impl Create {
     pub fn generated(e: &Entry) -> f32 {
         match (e.part.kind, e.part.orient) {
             // `HandCrankBlockEntity.getGeneratedSpeed`: 32 RPM while in use.
-            (Kind::HandCrank | Kind::ValveHandle, Orient::Facing(f)) if e.st.in_use > 0 => {
+            (Kind::HandCrank | Kind::ValveHandle(_), Orient::Facing(f)) if e.st.in_use > 0 => {
                 convert_to_direction(if e.st.backwards { -32.0 } else { 32.0 }, f)
             }
             (Kind::CreativeMotor, Orient::Facing(f)) => convert_to_direction(e.st.motor_speed as f32, f),
@@ -457,7 +457,7 @@ impl Create {
         for k in &keys {
             let e = self.parts.get_mut(k).unwrap();
             match e.part.kind {
-                Kind::HandCrank | Kind::ValveHandle if e.st.in_use > 0 => {
+                Kind::HandCrank | Kind::ValveHandle(_) if e.st.in_use > 0 => {
                     e.st.in_use -= 1;
                     if e.st.in_use == 0 {
                         self.dirty.insert(*k);
@@ -692,7 +692,7 @@ impl Create {
                 if e.part.kind == Kind::SpeedController {
                     s += &format!(" §7| set to §f{} RPM", e.st.motor_speed);
                 }
-                if e.part.kind == Kind::ValveHandle {
+                if matches!(e.part.kind, Kind::ValveHandle(_)) {
                     s += &format!(" §7| turns §f{}°", valve_angle(&e.st));
                 }
                 if let Some(extra) = crate::fluids::describe_part(self, k) {
@@ -1724,7 +1724,19 @@ impl Plugin for Create {
                     self.turn_crank(&player, k);
                     return Outcome::Cancel;
                 }
-                Kind::ValveHandle => {
+                Kind::ValveHandle(colour) => {
+                    // `ValveHandleBlock.clicked`: a dye of another colour recolours it (the dye
+                    // is kept), otherwise it turns.
+                    let dyed = held.strip_suffix("_dye").and_then(|c| crate::kinetics::DYES.iter().position(|d| format!("minecraft:{d}") == c)).map(|i| i as u8 + 1);
+                    if let Some(to) = dyed.filter(|to| *to != colour) {
+                        let next = Part::new(Kind::ValveHandle(to), self.parts[&k].part.orient);
+                        if server::set_block(state::block_pos(&k), &blocks::block_id(next)).is_ok() {
+                            let st = std::mem::take(&mut self.parts.get_mut(&k).unwrap().st);
+                            self.forget(k);
+                            self.add_part(k, next, st);
+                        }
+                        return Outcome::Cancel;
+                    }
                     self.turn_valve(&player, k);
                     return Outcome::Cancel;
                 }
@@ -2045,7 +2057,7 @@ impl Plugin for Create {
                 let angle = args[1].parse::<i32>().ok().filter(|a| *a != 0 && a.abs() <= 180);
                 let at = world::looked_at(&p, 8.0).map(|b| state::key(&b));
                 let ok = match (angle, at) {
-                    (Some(a), Some(k)) if self.parts.get(&k).is_some_and(|e| e.part.kind == Kind::ValveHandle) => {
+                    (Some(a), Some(k)) if self.parts.get(&k).is_some_and(|e| matches!(e.part.kind, Kind::ValveHandle(_))) => {
                         let e = self.parts.get_mut(&k).unwrap();
                         e.st.motor_speed = a;
                         state::save(&k, e.part, &e.st);

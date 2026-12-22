@@ -409,6 +409,20 @@ def main():
     rect(valve_front, 2, 7, 14, 9, COPPER_DARK)
     disc(valve_front, 8, 8, 2, COPPER[0], COPPER_DARK)
     save("valve_handle_front", valve_front)
+    # The dyed valve handles: the same wheel in each dye colour.
+    DYE_RGB = {"white": (240, 240, 240), "orange": (240, 130, 40), "magenta": (200, 80, 200), "light_blue": (110, 170, 230),
+               "yellow": (240, 210, 60), "lime": (130, 200, 50), "pink": (240, 150, 180), "gray": (80, 80, 84),
+               "light_gray": (160, 160, 160), "cyan": (40, 150, 160), "purple": (130, 60, 180), "blue": (60, 70, 170),
+               "brown": (120, 80, 50), "green": (80, 110, 40), "red": (170, 50, 40), "black": (30, 30, 34)}
+    for colour, rgb in DYE_RGB.items():
+        dark = tuple(max(0, v - 60) for v in rgb)
+        dv = new([rgb])
+        disc(dv, 8, 8, 6, rgb, dark)
+        disc(dv, 8, 8, 4, (70, 70, 76))
+        rect(dv, 7, 2, 9, 14, dark)
+        rect(dv, 2, 7, 14, 9, dark)
+        disc(dv, 8, 8, 2, rgb, dark)
+        save(f"{colour}_valve_handle_front", dv)
     valve_side = new(COPPER)
     rect(valve_side, 7, 0, 9, 16, COPPER_DARK)
     save("valve_handle_side", valve_side)

@@ -3102,6 +3102,13 @@ def main():
     op.pump(2.0)
     still = info(op, 203, fy, zv)
     expect("32 RPM" in turning and "32 RPM" not in still and "turns §f180" in shown, f"a valve handle turns its shaft briefly and takes an angle ({turning} / {still} / {r} / {shown})")
+    # A dye recolours the handle and keeps its angle.
+    give_held("minecraft:red_dye")
+    op.use_on(203, fy + 1, zv, 1)
+    op.pump(0.6)
+    red = passed(op, f"if block 203 {fy + 1} {zv} create:red_valve_handle[facing=up]")
+    shown = info(op, 203, fy + 1, zv)
+    expect(red and "Red Valve Handle" in shown and "turns §f180" in shown, f"red dye turns the valve handle red ({red}, {shown})")
 
     # 123. Flint and steel lights an empty blaze burner; a fan blowing through the lit burner
     # smokes beef. Soul sand turns its flame blue, and a shovel puts it out.

@@ -37,7 +37,7 @@ SUPPORTED = {
     "copper_nugget", "experience_nugget", "experience_block", "brass_ingot", "brass_nugget", "brass_sheet",
     "brass_block", "cinder_flour", "powdered_obsidian", "asurine", "crimsite", "limestone", "ochrum",
     "scorchia", "scoria", "veridium", "mechanical_mixer", "basin", "blaze_burner", "empty_blaze_burner",
-    "blaze_cake_base", "blaze_cake", "creative_blaze_cake", "creative_crate", "creative_fluid_tank", "lectern_controller", "copper_valve_handle", "lit_blaze_burner", "whisk",
+    "blaze_cake_base", "blaze_cake", "creative_blaze_cake", "creative_crate", "creative_fluid_tank", "lectern_controller", "copper_valve_handle", *[f"{c}_valve_handle" for c in ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")], "lit_blaze_burner", "whisk",
     # The deployer and depot.
     "deployer", "depot", "brass_hand", "electron_tube", "rose_quartz", "polished_rose_quartz",
     "sand_paper", "red_sand_paper",
@@ -167,12 +167,16 @@ COMMON = {
     "create:pulpifiable": "#minecraft:saplings",
     # The slabs train track is laid on (`AllItemTags.SLEEPERS`).
     "create:sleepers": "#flint:sleepers",
+    "create:valve_handles": "#flint:valve_handles",
     "c:sands/red": "minecraft:red_sand",
     # Create's stone types, each the stone itself (its palette cuts are not blocks here).
     **{f"create:stone_types/{s}": f"create:{s}" for s in ("asurine", "crimsite", "ochrum", "veridium", "limestone", "scorchia", "scoria")},
     "create:stone_types/diorite": "minecraft:diorite",
     "create:stone_types/tuff": "minecraft:tuff",
 }
+
+
+DYES = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black")
 
 
 class Tags:
@@ -188,6 +192,9 @@ class Tags:
             out = [i for i in self.items("minecraft:logs") if "stripped" in i and not i.endswith(("_wood", "_hyphae"))]
             self.cache[tag] = out
             return out
+        if tag == "flint:valve_handles":
+            self.cache[tag] = ["create:copper_valve_handle"] + [f"create:{c}_valve_handle" for c in DYES]
+            return self.cache[tag]
         if tag == "flint:sleepers":
             self.cache[tag] = ["minecraft:stone_slab", "minecraft:smooth_stone_slab", "minecraft:andesite_slab"]
             return self.cache[tag]
