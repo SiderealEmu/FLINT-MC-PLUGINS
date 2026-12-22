@@ -2623,6 +2623,30 @@ def main():
     expect(back and chest, f"the item puts the cart back on a rail, and its chest still holds the diamonds ({back}, {chest})")
     op.run("kill @e[type=minecart]", 0.3)
 
+    # 108. Two carts tied with a minecart coupling: the front one pushed away pulls the
+    # back one after it.
+    zr = 1220
+    near(193, fy, zr - 3)
+    op.run(f"fill 186 {fy - 1} {zr - 1} 230 {fy + 3} {zr + 1} air")
+    op.run(f"fill 186 {fy - 1} {zr} 230 {fy - 1} {zr} stone")
+    op.run(f"fill 186 {fy} {zr} 230 {fy} {zr} minecraft:rail[shape=east_west]", 0.5)
+    before = len(op.events)
+    op.run(f"summon minecart 190.5 {fy} {zr}.5", 0.6)
+    a_ids = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    before = len(op.events)
+    op.run(f"summon minecart 193.5 {fy} {zr}.5", 0.6)
+    b_ids = [e[1] for e in op.events[before:] if e[0] == "add_entity"]
+    give_held("create:minecart_coupling")
+    op.run(f"tp CreateOp 191.5 {fy} {zr - 1}.5", 0.4)
+    for eid in a_ids[:1] + b_ids[:1]:
+        op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
+        op.pump(0.4)
+    op.run(f"execute as @e[type=minecart,x=193,y={fy},z={zr},distance=..1] run data merge entity @s {{Motion:[0.8d,0d,0d]}}", 0.2)
+    op.pump(3.0)
+    moved = not passed(op, f"if entity @e[type=minecart,x=190.5,y={fy},z={zr}.5,distance=..1]")
+    expect(moved, f"a coupled cart is pulled along by the cart it is tied to (carts {a_ids[:1]} {b_ids[:1]})")
+    op.run("kill @e[type=minecart]", 0.3)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

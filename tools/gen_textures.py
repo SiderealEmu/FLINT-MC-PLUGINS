@@ -1014,6 +1014,15 @@ def main():
     rect(mc, 4, 2, 12, 9, (160, 150, 130))
     rect(mc, 5, 3, 11, 8, (120, 110, 95))
     save("minecart_contraption", mc)
+    # Minecart coupling: two andesite hooks joined by an iron bar, corner to corner.
+    cp = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for i in range(4, 12):
+        rect(cp, i, 15 - i - 1, i + 1, 15 - i, (190, 190, 196))
+    disc(cp, 3, 12, 2, (150, 146, 128))
+    disc(cp, 12, 3, 2, (150, 146, 128))
+    disc(cp, 3, 12, 1, (0, 0, 0, 0))
+    disc(cp, 12, 3, 1, (0, 0, 0, 0))
+    save("minecart_coupling", cp)
     # List filter: a brass frame round a mesh.
     fl = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     rect(fl, 2, 2, 14, 14, (200, 160, 60))

@@ -1125,6 +1125,16 @@ impl Plugin for Create {
         if hand == Hand::MainHand && crate::processing::catch_blaze(&player, &entity, &held) {
             return Outcome::Cancel;
         }
+        // Couplings tie carts together; a wrench takes them off.
+        if hand == Hand::MainHand && held == crate::coupling::ITEM {
+            if self.first_use(player.id) {
+                crate::coupling::used(self, &player, &entity);
+            }
+            return Outcome::Cancel;
+        }
+        if hand == Hand::MainHand && held == WRENCH && !player.sneaking && entity.kind.ends_with("minecart") && crate::coupling::undo(&entity) {
+            return Outcome::Cancel;
+        }
         // Sneaking with a wrench on a loaded cart picks it up with its load.
         if hand == Hand::MainHand && held == WRENCH && player.sneaking && self.mounts.contains_key(&entity.id) {
             if self.first_use(player.id) {

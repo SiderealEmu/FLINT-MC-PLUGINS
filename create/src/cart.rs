@@ -204,6 +204,7 @@ fn wrap(a: f64) -> f64 {
 }
 
 pub fn tick(c: &mut Create) {
+    crate::coupling::tick();
     // Assemblers meet carts.
     let keys: Vec<Key> = c.assemblers.keys().copied().collect();
     for k in keys {
@@ -388,7 +389,9 @@ pub fn pick_up(c: &mut Create, player: &Player, cart: &Entity) -> bool {
     if server::give_item(player.id, &item).is_err() {
         let _ = server::drop_item(&item, player.location);
     }
-    crate::advancements::award(c, &player.name, "cart_pickup");
+    if entries.len() >= 200 {
+        crate::advancements::award(c, &player.name, "cart_pickup");
+    }
     say("§apicked up");
     true
 }

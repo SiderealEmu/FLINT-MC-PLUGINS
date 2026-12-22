@@ -319,6 +319,7 @@ pub fn content() -> Content {
         .item(CustomItem::new("clipboard", "Clipboard", tex!("clipboard")).max_stack(1))
         .item(CustomItem::new("shopping_list", "Shopping List", tex!("clipboard")).max_stack(1))
         .item(CustomItem::new("schedule", "Train Schedule", tex!("schedule")))
+        .item(CustomItem::new("minecart_coupling", "Minecart Coupling", tex!("minecart_coupling")))
         .item(CustomItem::new("minecart_contraption", "Minecart Contraption", tex!("minecart_contraption")).max_stack(1))
         // Cardboard armour (`CardboardArmorItem`, `AllArmorMaterials.CARDBOARD`): one point each.
         .item(CustomItem::new("cardboard_helmet", "Cardboard Helmet", tex!("cardboard_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(1)))
