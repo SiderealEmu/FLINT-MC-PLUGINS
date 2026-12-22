@@ -165,7 +165,7 @@ station's track, and the wrench switches a small bogey to a large one. Sneak-usi
 run between them (one piece of track each): straight one way, a corner, straight the
 other way, climbing a block at a time on the straight parts (Create bends one smooth curve;
 Flint has no curved shapes). A train going fast hurts and throws aside what stands on the track ahead, and a
-train running into another stops dead with a bang, and both stay derailed until taken apart. Still to do: cargo conditions on schedules (Flint does not let a plugin see what a moving
+train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Still to do: cargo conditions on schedules (Flint does not let a plugin see what a moving
 train carries), fuel, train doors, and the train map. A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
 station, a time of day, or players aboard (`Beta [10s redstone time 6000 riders 1]`). The train schedule item (four from a
@@ -309,7 +309,7 @@ signal. A machine gives it to the players within 16 blocks (Create gives it to w
 placed it). Picked-up carts, long trains, train crashes (also backing into one), road kill, a
 field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
 small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals,
-whistles on trains, self-laying carts) and a few others
+self-laying carts) and a few others
 (colliding potato cannon shots, cardboard trims).
 
 Cardboard armour (helmet, chestplate, leggings, boots) is made from cardboard; sneaking in

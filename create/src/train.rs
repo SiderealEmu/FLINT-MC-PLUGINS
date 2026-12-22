@@ -561,6 +561,9 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
     if !blocks.iter().any(|p| world::id(&contraption::block(dim, *p)) == CONTROLS) {
         return Err("the train needs train controls".into());
     }
+    // A steam whistle aboard honks when the driver sprints (`Train.determineHonk`): the
+    // lowest whistle's sound.
+    let whistle = blocks.iter().filter(|p| world::id(&contraption::block(dim, **p)) == crate::whistle::WHISTLE).map(|p| c.whistles.get(&(dim, *p)).map(|w| w.size).unwrap_or(0)).max();
     // Carriages: the blocks that hang together, each on its own one or two bogeys.
     let groups = carriages(&blocks, &bogeys.iter().map(|i| (*i, line[*i].offset(Dir::Up))).collect::<Vec<_>>())?;
     // The first carriage is the one with the controls; the rest follow it.
@@ -569,6 +572,9 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
     let (first, last) = (*lead_bogeys.first().unwrap(), *lead_bogeys.last().unwrap());
     let pivot = line[last].offset(Dir::Up);
     let id = contraption::lift(c, dim, lead_blocks, pivot)?;
+    if let Some(size) = whistle {
+        HORNS.with(|h| h.borrow_mut().insert(id, size));
+    }
     let (a, b) = (last as f64, (first != last).then_some(first as f64));
     let mut cars = Vec::new();
     for (i, (g, bs)) in groups.iter().enumerate() {
@@ -677,6 +683,7 @@ fn disassemble(c: &mut Create, id: i32) -> bool {
     }
     c.trains.remove(&id);
     DERAILED.with(|d| d.borrow_mut().remove(&id));
+    HORNS.with(|h| h.borrow_mut().remove(&id));
     true
 }
 
@@ -836,6 +843,8 @@ fn plan(t: &mut Train, to: Pos) -> bool {
 }
 
 thread_local! {
+    /// Trains with a steam whistle aboard, and its size.
+    static HORNS: std::cell::RefCell<HashMap<i32, u8>> = std::cell::RefCell::new(HashMap::new());
     /// Trains that crashed (`Train.derailed`): they move no more until taken apart.
     static DERAILED: std::cell::RefCell<HashSet<i32>> = std::cell::RefCell::new(HashSet::new());
     /// Where each player riding a train got on.
@@ -883,6 +892,7 @@ pub fn tick(c: &mut Create) {
         if server::get_structure(id).is_none() {
             c.trains.remove(&id);
             DERAILED.with(|d| d.borrow_mut().remove(&id));
+            HORNS.with(|h| h.borrow_mut().remove(&id));
             continue;
         }
         // A driver who got off lets go.
@@ -895,6 +905,9 @@ pub fn tick(c: &mut Create) {
         let mut want: Option<f64> = None;
         if let Some(d) = t.driver {
             let keys = server::held_keys(d);
+            if keys.as_ref().is_some_and(|k| k.sprint) && now % 10 == 0 {
+                honk(c, id, d);
+            }
             if let Some(k) = keys {
                 t.pick = if k.left { -1 } else if k.right { 1 } else { 0 };
                 if k.jump {
@@ -1532,4 +1545,23 @@ pub fn timetable(c: &Create, k: &Key) -> Option<Vec<String>> {
     }
     rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     Some(rows.into_iter().map(|r| r.1).collect())
+}
+
+/// The driver sprinting sounds the train's whistle, if it has one (`HonkPacket`); doing so
+/// while moving is `train_whistle`.
+fn honk(c: &mut Create, id: i32, driver: i32) {
+    let Some(size) = HORNS.with(|h| h.borrow().get(&id).copied()) else { return };
+    let Some(st) = server::get_structure(id) else { return };
+    let sound = match size {
+        0 => "minecraft:block.note_block.chime",
+        1 => "minecraft:block.note_block.flute",
+        _ => "minecraft:block.note_block.didgeridoo",
+    };
+    server::play_sound(sound, st.at.clone(), 3.0, 0.8, None);
+    let _ = server::spawn_particle("minecraft:cloud", st.at.offset(0.0, 1.5, 0.0), 4, Vec3::new(0.2, 0.3, 0.2), 0.02, None);
+    if c.trains.get(&id).is_some_and(|t| t.speed.abs() > 0.01) {
+        if let Some(p) = server::get_player(driver) {
+            crate::advancements::award(c, &p.name, "train_whistle");
+        }
+    }
 }

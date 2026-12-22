@@ -2837,6 +2837,40 @@ def main():
             break
     expect("Boiler" in t, f"a display link writes a boiler's status on a board ({t} / {info(op, 210, fy + 1, zb2)} / {info(op, 210, fy, zb2)})")
 
+    # 115. A steam whistle on a train sounds when its driver sprints: doing it while moving
+    # is the train_whistle advancement.
+    zw = 1310
+    near(230, fy, zw - 4)
+    op.run(f"fill 218 {fy} {zw - 1} 244 {fy + 3} {zw + 1} air")
+    op.run(f"fill 220 {fy} {zw} 242 {fy} {zw} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zw + 1} create:track_station")
+    op.run(f"setblock 223 {fy + 1} {zw} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zw} create:railway_casing")
+    op.run(f"setblock 225 {fy + 1} {zw} create:controls[facing=east]")
+    op.run(f"setblock 226 {fy + 1} {zw} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 2} {zw} create:steam_whistle", 0.5)
+    near(225, fy, zw - 2)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zw, 2)
+    op.pump(0.5)
+    op.use_on(226, fy + 2, zw, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zw + 1} name Omega", 0.3)
+    op.run(f"create station 222 {fy} {zw + 1} assemble", 0.6)
+    lifted = passed(op, f"if block 224 {fy + 2} {zw} minecraft:air")
+    op.run(f"create station 222 {fy} {zw + 1} drive", 1.0)
+    for _ in range(12):
+        op.send(43, bytes([0x01 | 0x40]))
+        op.pump(0.25)
+    op.send(43, bytes([0]))
+    op.pump(0.5)
+    whistled = passed(op, "if entity @a[name=CreateOp,advancements={create:train_whistle=true}]")
+    expect(lifted and whistled, f"a driver sprinting sounds the train's whistle ({lifted}, {whistled})")
+    op.sneak(True)
+    op.pump(0.3)
+    op.sneak(False)
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
