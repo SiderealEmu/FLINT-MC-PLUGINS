@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/png"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/sandertv/gophertunnel/minecraft/nbt"
@@ -176,6 +177,12 @@ func checkPacks(zipped [][]byte, blocks []protocol.BlockEntry, items []protocol.
 					}
 				}
 			}
+		}
+	}
+	for key := range categories {
+		named := slices.ContainsFunc(packs, func(p pack) bool { return bytes.Contains(p.files["texts/en_US.lang"], []byte(key+"=")) })
+		if !named {
+			fail("creative", "no pack has a name for the category %s", key)
 		}
 	}
 	fmt.Printf("ok   read %d packs: %d files, %d shapes\n", len(packs), len(files), len(geometry))

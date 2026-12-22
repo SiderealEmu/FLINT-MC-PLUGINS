@@ -12,6 +12,7 @@ to install on their side.
 | Plugin | What it is |
 |---|---|
 | [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it |
+| [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
@@ -79,6 +80,8 @@ with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot
 Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/emberdeep_bot.py` for Emberdeep, `tools/biometitles_bot.py` for Biome Titles,
-`tools/whatsit_bot.py` for Whatsit, `tools/guide_bot.py` for Guide, and
+`tools/whatsit_bot.py` for Whatsit, `tools/guide_bot.py` for Guide,
+`tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
+Compendium, and
 `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.
