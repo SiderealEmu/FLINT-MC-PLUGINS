@@ -2,7 +2,7 @@
 
 Server management for a [Flint](https://github.com/SiderealEmu/FLINT-MC) server: homes,
 warps, teleport requests, kits, an economy, private messages and mail, moderation, item and
-world tools, and signs that do things. About 140 commands in one plugin, for Java and
+world tools, flying and hiding for staff, and signs that do things. About 155 commands in one plugin, for Java and
 Bedrock players alike.
 
 It follows the command names people know from EssentialsX, but it is a new plugin written
@@ -53,6 +53,20 @@ they do not hold. `/unban` lifts both kinds.
 `[protect]` in the config keeps creepers, TNT, fire, fluids and endermen from changing the
 world, turns off kinds of damage, and lists blocks and items nobody may use.
 
+## Hiding and looking
+
+`/vanish` takes you out of the world, the player list, `/list`, `/near`, `/seen` and tab
+completion for everyone without `essentials.vanish.see`. Nobody reads that you left or came,
+you pick nothing up, and you are still hidden when you come back later. Your chat still
+carries your name.
+
+`/invsee` and `/enderchest` open the real thing: what you move there moves, if you have
+`essentials.invsee.modify` or `essentials.enderchest.modify`, and the server log keeps who
+opened what. `/disposal` throws away for good whatever is put in.
+
+`/ptime` and `/pweather` last until the player leaves; `/fly` and its speed stay. A walking
+speed is the game's own attribute and stays until `/speed walk 1`.
+
 ## Signs
 
 Write a sign whose first line is one of these; clicking it does the rest. Making them needs
@@ -70,6 +84,7 @@ line 4 is a price, it is money (`$10`) or goods (`5 diamond`), and may be left e
 | `[Buy]`, `[Sell]` | how many | the item | the money |
 | `[Trade]` | what you want: `$5` or `1 diamond` | what you give, and how many times: `16 bread:5` | |
 | `[Free]` | `16 bread` | | |
+| `[Workbench]`, `[Anvil]`, `[Grindstone]`, `[Cartography]`, `[Loom]`, `[Smithing]`, `[Stonecutter]` | | | price |
 | `[Balance]`, `[Mail]`, `[Info]`, `[Disposal]` | (`[Info]`: its text) | | |
 
 A `[Trade]` sign takes its goods from you when you make it. Click it to collect what it
@@ -103,20 +118,10 @@ cannot pay.
 
 ## What is missing, for now
 
-Flint's plugin API does not reach these yet, so the commands for them do not exist here:
-
-- flying outside creative mode, and flying and walking speed (`/fly`, `/speed`)
-- hiding a player (`/vanish`)
-- inventories to change by hand: `/invsee` and `/endersee` show a copy that staff can take
-  things out of, and nothing can be put in
-- workbenches and anvils without the block (`/workbench`, `/anvil`...), and a bin window
-- time and weather for one player (`/ptime`, `/pweather`)
-- setting players on fire or freezing them (`/burn`, `/ice`), and their ping
-- names over heads and in the player list, and changing the game's own join, leave and
-  death lines
-
-`/tpr` keeps one distant chunk loaded for a moment with `/forceload`, which operators see
-in chat.
+- Names over heads, and names in Bedrock's player list, stay the players' own.
+- `/invsee` and `/enderchest` need their owner online.
+- Someone hidden with `/vanish` is still found by mobs and by the game's own commands and
+  selectors, and what they do to blocks can be seen.
 
 Flint's own `/tp`, `/give`, `/gamemode`, `/time`, `/weather`, `/clear`, `/xp` and `/kill`
 stay as they are. `/ban`, `/kick`, `/msg`, `/me`, `/list` and `/enchant` are this plugin's;

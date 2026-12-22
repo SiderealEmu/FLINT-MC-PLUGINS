@@ -56,7 +56,7 @@ pub fn antioch(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
 
 pub fn nuke(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let targets = match a.first() {
-        Some(n) if n != "*" => vec![e.target(n)?],
+        Some(n) if n != "*" => vec![e.target(ctx, n)?],
         Some(_) => server::online_players(),
         None => vec![ctx.me()?.clone()],
     };

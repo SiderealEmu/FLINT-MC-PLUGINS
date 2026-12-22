@@ -120,6 +120,9 @@ section!(Messages {
     motd: Vec<String> = Vec::new(),
     rules: Vec<String> = Vec::new(),
     info: Vec<String> = Vec::new(),
+    join: String = "{MESSAGE}".into(),
+    quit: String = "{MESSAGE}".into(),
+    death: String = "{MESSAGE}".into(),
     announcements: Vec<String> = Vec::new(),
     #[serde(deserialize_with = "secs")]
     announcement_interval: i64 = 600,
@@ -129,6 +132,7 @@ section!(Messages {
 section!(Chat {
     enabled: bool = true,
     format: String = "{PREFIX}&f<{DISPLAYNAME}&f> {MESSAGE}".into(),
+    player_list: String = "{STATE}{PREFIX}&f{DISPLAYNAME}".into(),
     radius: f64 = 0.0,
     ranks: Vec<Rank> = Vec::new(),
 });

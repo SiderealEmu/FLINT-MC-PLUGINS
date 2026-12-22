@@ -9,8 +9,8 @@ both spam thresholds in flint.toml at 0 (the bots type faster than people):
     python3 tools/essentials_bot.py config > <server folder>/plugins/essentials/config.toml
     python3 tools/essentials_bot.py <flint tools folder> <host> <port> <outdir> [part...]
 
-Parts (places, teleports, kits, economy, talking, moderation, items, players, worlds, signs,
-last) can each run alone, so several servers can share the work. Afterwards, restart the server and run it once more with `again` as a fifth argument: that
+Parts (places, teleports, kits, economy, talking, moderation, items, players, worlds, staff,
+signs, last) can each run alone, so several servers can share the work. Afterwards, restart the server and run it once more with `again` as a fifth argument: that
 checks what must still be there.
 """
 
@@ -40,6 +40,8 @@ max-range = 900
 kit = "hello"
 [messages]
 motd = ["Hi {PLAYER}, {ONLINE} here"]
+quit = "&8{DISPLAYNAME} is gone"
+death = "&4{MESSAGE}"
 [messages.commands]
 discord = ["Join us: example"]
 [commands.cost]
@@ -160,6 +162,9 @@ def click(who, x, y, z):
 
 def prepare(op):
     """What a part needs that another part tests, so each can run alone."""
+    # A wild slime can kill a test player, whose clicks and looks count for nothing then.
+    op.run("gamerule spawn_mobs false", 0.1)
+    op.run("kill @e[type=slime]", 0.1)
     op.run("perm player Alice add essentials.bypass.teleport-delay", 0.1)
     op.run("tp EssOp 30 -60 30", 0.3)
     op.run("setwarp Market", 0.1)
@@ -451,9 +456,16 @@ def items(op, al, bob):
     slot = next((s for (w, s), v in op.slots.items() if w == op.window and w and v[1] == 5), None)
     expect(slot is not None, "/invsee shows her diamonds")
     if slot is not None:
-        op.click(slot)
+        op.click(slot, 0, 1)
         op.pump(0.4)
-        expect(count(op, "Alice", "diamond") == 0 and count(op, "EssOp", "diamond") == 5, "and lets staff take them, once")
+        expect(count(op, "Alice", "diamond") == 0 and count(op, "EssOp", "diamond") == 5, "staff may take them")
+        mine = next((s for (w, s), v in op.slots.items() if w == op.window and v[1] == 5), None)
+        op.click(mine, 0, 0)
+        op.pump(0.2)
+        op.click(0, 0, 0)
+        op.pump(0.4)
+        r = bare(op.run("execute if items entity Alice container.9 diamond", 0.2))
+        expect("passed" in r and count(op, "EssOp", "diamond") == 0, f"and put them back ({r})")
     op.close()
     op.run("clear EssOp", 0.2)
     op.run("i stick 1", 0.2)
@@ -551,6 +563,120 @@ def worlds(op, al, bob):
     says(op, "gc", "ticks a second")
 
 
+def opened(who):
+    """The titles and kinds of the screens opened since the last command."""
+    return [d for p, d in who.pk if p == 61]
+
+
+def staff(op, al, bob):
+    out = sys.argv[4]
+    # Flying and speed.
+    op.run("gms", 0.2)
+    says(op, "fly", "Flying: on")
+    flags = [d[0] for p, d in op.pk if p == 66]
+    expect(flags and flags[-1] & 4, f"/fly lets the client fly ({flags})")
+    says(op, "speed fly 3", "Flying speed: 3")
+    speed = [struct.unpack(">f", d[1:5])[0] for p, d in op.pk if p == 66]
+    expect(speed and abs(speed[-1] - 0.15) < 1e-6, f"three times as fast ({speed})")
+    says(op, "speed walk 2 Alice", "Alice has the walking speed 2")
+    r = bare(op.run("attribute Alice minecraft:movement_speed base get", 0.2))
+    expect("0.2" in r, f"Alice walks twice as fast ({r})")
+    says(op, "speed walk 1 Alice", "1")
+    says(op, "speed 11", no=("speed: 11",))
+    says(op, "speed fly 1", "1")
+    says(op, "fly Alice", "Alice has flying on")
+    says(op, "fly Alice off", "Alice has flying off")
+    quiet(al)
+    says(al, "fly", no=("Flying",))
+    says(al, "ping", "Your ping")
+
+    # Hiding.
+    quiet(op, al, bob)
+    op.run("tp Alice EssOp", 0.3)
+    says(op, "vanish", "You are hidden")
+    says(al, "list", "2 of", no=("EssOp",))
+    says(op, "list", "3 of", "[hidden]")
+    says(al, "msg EssOp hi", "not online")
+    says(al, "tpa EssOp", "not online")
+    says(al, "seen EssOp", "was here")
+    says(al, "motd", "2 here")
+    op.run("clear EssOp", 0.1)
+    op.run("execute at EssOp run summon item ~ ~ ~ {Item:{id:apple,count:1},PickupDelay:0}", 0.6)
+    expect(count(op, "EssOp", "apple") == 0, "who is hidden picks nothing up")
+    op.run("tp Alice ~20 ~ ~", 0.2)
+    quiet(al)
+    late = join("Late", out)
+    names = b"".join(d for p, d in late.pk if p == 72)
+    expect(b"Alice" in names and b"EssOp" not in names, "who joins does not see them")
+    says(late, "list", no=("EssOp",))
+    quiet(al)
+    late.sock.close()
+    hears(al, "Late is gone", secs=1.0)
+    says(op, "vanish", "Everyone sees you")
+    says(al, "list", "3 of", "EssOp")
+    says(op, "vanish Alice", "Alice is hidden")
+    says(op, "vanish Alice off", "seen by everyone")
+
+    # Names in the player list: the rank, and who is away.
+    quiet(al, op)
+    al.pk.clear()
+    op.run("nick EssOp Boss", 0.2)
+    op.run("afk", 0.2)
+    al.pump(1.4)
+    names = b"".join(d for p, d in al.pk if p == 72)
+    expect(b"[Admin]" in names and b"Boss" in names and b"[away]" in names, "the player list has ranks, nicknames and who is away")
+    op.run("nick off", 0.2)
+
+    # Screens without a block.
+    kinds = {}
+    for cmd in ("workbench", "anvil", "grindstone", "cartographytable", "loom", "smithingtable", "stonecutter", "disposal"):
+        op.run(cmd, 0.3)
+        kinds[cmd] = [javabot.rvi(d, javabot.rvi(d, 0)[1])[0] for d in opened(op)]
+        op.close()
+        op.pump(0.1)
+    expect(list(kinds.values()) == [[13], [9], [16], [24], [19], [22], [25], [3]], f"every workstation opens ({kinds})")
+    op.run("enderchest Alice", 0.3)
+    expect(len(opened(op)) == 1, "and Alice's ender chest")
+    op.close()
+    al.run("disposal", 0.3)
+    expect(len(opened(al)) == 1, "everyone may throw things away")
+    al.close()
+    al.run("invsee Bob", 0.3)
+    expect(not opened(al), "but not open inventories")
+
+    # A sky of one's own.
+    says(op, "ptime @midnight", "For you it is 00:00 now, and stays so")
+    says(op, "ptime 6pm Alice", "Alice: For you it is 18:00 now")
+    hears(al, "18:00")
+    says(op, "ptime 25:00", no=("For you",))
+    says(op, "pweather storm Alice", "there is a storm")
+    al.pump(0.2)
+    rain = [d[0] for p, d in al.pk if p == 40]
+    expect(1 in rain, f"it rains for Alice ({rain})")
+    says(op, "pweather reset Alice", "own weather")
+    says(op, "ptime reset", "own time")
+    says(op, "ptime reset Alice", "own time")
+
+    # Fire and frost.
+    op.run("god Alice on", 0.2)
+    says(op, "burn Alice 30", "Alice burns for 30 seconds")
+    r = bare(op.run("data get entity Alice Fire", 0.2))
+    expect(re.search(r"data: [345]\d\ds?$", r), f"she is on fire ({r})")
+    says(op, "ext Alice", "not on fire")
+    r = bare(op.run("data get entity Alice Fire", 0.2))
+    expect(re.search(r"data: (-\d+|0)s?$", r), f"and is not any more ({r})")
+    says(op, "ice Alice", "Alice freezes")
+    r = bare(op.run("data get entity Alice TicksFrozen", 0.2))
+    expect(re.search(r"data: [45]\d\d$", r), f"she is cold ({r})")
+    op.run("god Alice off", 0.2)
+    says(op, "whois Alice", "May fly: no", "hidden: no", "ping:")
+    quiet(bob)
+    op.run("kill Alice", 0.3)
+    hears(bob, "Alice was killed")
+    al.send(12, b"\x00")
+    al.pump(0.8)
+
+
 def signs(op, al, bob):
     x, y, z = 200, -60, 200
     op.run("gms", 0.2)
@@ -602,6 +728,17 @@ def signs(op, al, bob):
     op.run(f"setblock {x + 4} {y} {z} air", 0.3)
     hears(bob, "got back what your [Trade] sign held", secs=11)
     expect(count(op, "Bob", "apple") == 8, "Bob gets back the apples of a sign that is gone")
+    op.run(f"tp EssOp {x + 9} {y} {z - 2}", 0.3)
+    write_sign(op, op, x + 8, y, z, ["[Workbench]", "", "", ""])
+    write_sign(op, op, x + 10, y, z, ["[Disposal]", "", "", ""])
+    op.run(f"tp Alice {x + 9} {y} {z - 2}", 0.4)
+    al.pump(0.3)
+    for dx in (8, 10):
+        al.pk.clear()
+        r = click(al, x + dx, y, z)
+        expect(len(opened(al)) == 1, f"a sign opens a screen ({r!r})")
+        al.close()
+        al.pump(0.2)
     # The colours of a sign.
     write_sign(op, al, x + 6, y, z, ["&cred", "", "", ""])
     r = " ".join(op.run(f"data get block {x + 6} {y} {z} front_text.messages", 0.2))
@@ -622,11 +759,20 @@ def last(op, al, bob):
     op.run("nick Bob Bobby", 0.2)
     op.run("tempban Nobody2 1h", 0.2)
     op.run("mail send Bob for later", 0.2)
+    op.run("perm player Bob add essentials.vanish", 0.2)
+    says(bob, "vanish", "You are hidden")
+    op.run("gms", 0.2)
+    says(op, "fly on", "Flying: on")
     says(op, "essentials reload", "Config read again")
     says(op, "essentials help", "Commands")
 
 
 def again(op, al, bob):
+    says(al, "list", "2 of", no=("Bob",))
+    r = says(op, "whois Bob", "hidden: yes")
+    says(op, "whois EssOp", "May fly: yes")
+    says(bob, "vanish", "Everyone sees you")
+    says(al, "list", "3 of", "Bob")
     says(al, "bal", "$77")
     says(al, "homes", "base", "three")
     says(al, "warp", "Market")
@@ -638,6 +784,7 @@ def again(op, al, bob):
     al.pump(0.3)
     op.run("eco set Alice 10", 0.2)
     al.run("sethome x", 0.2)
+    # (Made by the part `signs`.)
     r = click(al, 200, -60, 200)
     expect(near(al, 30, 30) or "Market" in r, f"the [Warp] sign still works ({al.pos}, {r!r})")
 
@@ -654,7 +801,7 @@ def main():
         expect(count(op, "Alice", "bread") == 3, "a newcomer gets the newcomers' kit")
         op.run("gamerule spawn_mobs false", 0.2)
         only = sys.argv[5:]
-        for part in (places, teleports, kits, economy, talking, moderation, items, players, worlds, signs, last):
+        for part in (places, teleports, kits, economy, talking, moderation, items, players, worlds, staff, signs, last):
             if only and part.__name__ not in only:
                 continue
             print(f"--- {part.__name__}", flush=True)

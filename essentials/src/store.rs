@@ -106,6 +106,11 @@ pub struct User {
     pub unlimited: BTreeSet<String>,
     pub god: bool,
     pub socialspy: bool,
+    /// Flies outside creative mode, and how fast (1 when unset).
+    pub fly: bool,
+    pub fly_speed: Option<f32>,
+    /// Hidden from other players since then.
+    pub vanished: Option<i64>,
     pub msg_off: bool,
     pub tp_off: bool,
     pub tp_auto: bool,

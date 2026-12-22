@@ -8,19 +8,19 @@ use crate::world::{self, dim_named, dim_title};
 use flint_plugin::prelude::*;
 
 pub fn tpa(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    let to = e.target(a.first().ok_or(Fail::Usage)?)?;
+    let to = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
     e.ask(ctx, &to, false)
 }
 
 pub fn tpahere(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    let to = e.target(a.first().ok_or(Fail::Usage)?)?;
+    let to = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
     e.ask(ctx, &to, true)
 }
 
 pub fn tpaall(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let me = ctx.me()?.uuid.clone();
     let mut n = 0;
-    for p in server::online_players().into_iter().filter(|p| p.uuid != me) {
+    for p in server::online_players().into_iter().filter(|p| p.uuid != me && ctx.sees(p)) {
         n += e.ask(ctx, &p, true).is_ok() as usize;
     }
     if n == 0 { Err("Nobody to ask".into()) } else { Ok(()) }
@@ -78,7 +78,7 @@ pub fn tpdeny(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 pub fn tpacancel(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let me = ctx.me()?.uuid.clone();
-    let only = a.first().map(|n| e.target(n)).transpose()?.map(|p| p.uuid);
+    let only = a.first().map(|n| e.target(ctx, n)).transpose()?.map(|p| p.uuid);
     let mut n = 0;
     for (uuid, s) in e.online.iter_mut().filter(|(u, _)| only.as_ref().is_none_or(|o| o == *u)) {
         let before = s.requests.len();
@@ -117,16 +117,16 @@ pub fn tptoggle(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 pub fn tphere(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let me = ctx.me()?.clone();
-    let p = e.target(a.first().ok_or(Fail::Usage)?)?;
+    let p = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
     e.arrive(&p, me.location, &e.display(&me));
     ctx.say(format!("§aBrought §e{}", e.display(&p)));
     Ok(())
 }
 
 pub fn tpo(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    let first = e.target(a.first().ok_or(Fail::Usage)?)?;
+    let first = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
     let (who, to) = match a.get(1) {
-        Some(n) => (first, e.target(n)?),
+        Some(n) => (first, e.target(ctx, n)?),
         None => (ctx.me()?.clone(), first),
     };
     e.arrive(&who, to.location, &e.display(&to));
@@ -138,7 +138,7 @@ pub fn tpo(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 pub fn tpall(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let to = match a.first() {
-        Some(n) => e.target(n)?,
+        Some(n) => e.target(ctx, n)?,
         None => ctx.me()?.clone(),
     };
     let name = e.display(&to);
@@ -153,7 +153,7 @@ pub fn tpall(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 pub fn tpoffline(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let me = ctx.me()?.clone();
     let name = a.first().ok_or(Fail::Usage)?;
-    if let Some(p) = e.find_online(name) {
+    if let Some(p) = e.find_online(name).filter(|p| ctx.sees(p)) {
         e.arrive(&me, p.location, &e.display(&p));
         return Ok(());
     }

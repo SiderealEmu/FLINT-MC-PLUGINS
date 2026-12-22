@@ -72,6 +72,11 @@ impl Ctx {
         }
     }
 
+    /// Whether they know that a player is here: not of someone who vanished.
+    pub fn sees(&self, p: &Player) -> bool {
+        self.who.as_ref().is_none_or(|w| w.uuid == p.uuid || w.can_see(p))
+    }
+
     pub fn is(&self, p: &Player) -> bool {
         self.who.as_ref().is_some_and(|w| w.uuid == p.uuid)
     }
@@ -80,8 +85,6 @@ impl Ctx {
 /// An item menu someone has open.
 pub enum Menu {
     Kits(Vec<String>),
-    /// Someone's inventory or ender chest: their UUID, and whether it is the chest.
-    Inventory(String, bool),
     /// Only to look at.
     View,
 }
@@ -103,6 +106,8 @@ pub struct Session {
     pub confirm: Option<(String, i64)>,
     pub menu: Option<(u32, Menu)>,
     pub joined: i64,
+    /// Their name in the player list, where it is not the game's own.
+    pub listed: Option<String>,
     /// A sign's text to paste (/editsign copy).
     pub sign_copy: Vec<String>,
 }
@@ -313,8 +318,8 @@ impl Essentials {
         exact.or(starts.first().copied()).and_then(|s| server::get_player(s.id))
     }
 
-    pub fn target(&self, name: &str) -> Res<Player> {
-        self.find_online(name).ok_or_else(|| format!("{} is not online", plain(name)).into())
+    pub fn target(&self, ctx: &Ctx, name: &str) -> Res<Player> {
+        self.find_online(name).filter(|p| ctx.sees(p)).ok_or_else(|| format!("{} is not online", plain(name)).into())
     }
 
     /// Who a command is about: the named player (`*` for everyone), if the sender has
@@ -328,7 +333,7 @@ impl Essentials {
                 if all.is_empty() { Err("Nobody is online".into()) } else { Ok(all) }
             }
             Some(name) => {
-                let p = self.target(name)?;
+                let p = self.target(ctx, name)?;
                 if !ctx.is(&p) {
                     ctx.need(&format!("{node}.others"))?;
                 }
@@ -374,7 +379,7 @@ impl Essentials {
             Some(p) => (p.name.clone(), self.display(p), world::dim_title(p.location.dimension), self.money(store::balance(&p.uuid).unwrap_or(0))),
             None => ("Console".into(), "Console".into(), "the Overworld", self.money(0)),
         };
-        let online = self.online.len().to_string();
+        let online = self.online.values().filter(|s| s.user.vanished.is_none()).count().to_string();
         let max = server::get_server_info().max_players.to_string();
         fill(
             &color(template),
@@ -424,7 +429,10 @@ impl Essentials {
         if first {
             u.first_join = now();
         }
-        u.last_join = now();
+        // Nobody learns from /seen that someone hidden came.
+        if u.vanished.is_none() {
+            u.last_join = now();
+        }
         store::save_user(&u, cents(self.cfg.economy.starting_balance))?;
         let s = Session {
             id: p.id,
@@ -438,10 +446,98 @@ impl Essentials {
             confirm: None,
             menu: None,
             joined: now(),
+            listed: None,
             sign_copy: Vec::new(),
         };
         self.online.insert(p.uuid.clone(), s);
         Ok(first)
+    }
+
+    /// What a player had switched on when they left: flying, its speed, and being hidden.
+    fn restore(&mut self, p: &Player) {
+        let Some(s) = self.online.get(&p.uuid) else { return };
+        let (fly, speed, hidden) = (s.user.fly && p.has_permission("essentials.fly"), s.user.fly_speed, s.user.vanished.is_some());
+        if fly || speed.is_some() {
+            // Whoever left in the air is still in the air.
+            let l = p.location;
+            let below = BlockPos { dimension: l.dimension, x: l.x.floor() as i32, y: (l.y - 0.1).floor() as i32, z: l.z.floor() as i32 };
+            let flying = p.flight().flying || fly && world::name(&server::get_block(below)) == "air";
+            p.set_flight(Flight { allowed: fly, flying, speed: speed.unwrap_or(1.0) });
+        }
+        if hidden && self.stays_hidden(p) {
+            p.send_message("§6You are still hidden. §e/vanish§6 brings you back");
+        }
+    }
+
+    /// Hide someone who had vanished. Who may not vanish any more is seen again.
+    fn stays_hidden(&mut self, p: &Player) -> bool {
+        if p.has_permission("essentials.vanish") {
+            p.hide(Some("essentials.vanish.see"));
+            return true;
+        }
+        if let Err(e) = self.edit(&p.uuid, |u| u.vanished = None) {
+            warn!("{e}");
+        }
+        p.show();
+        false
+    }
+
+    pub fn hidden(&self, uuid: &str) -> bool {
+        self.online.get(uuid).is_some_and(|s| s.user.vanished.is_some())
+    }
+
+    /// The line everyone reads when a player joins, leaves or dies.
+    fn announcement(&mut self, p: &Player, kind: Announcement, message: &str) -> ChatOutcome {
+        // A player who joins has no session yet.
+        let user = match self.user(&p.uuid) {
+            Ok(u) => u.unwrap_or_default(),
+            Err(e) => {
+                warn!("{e}");
+                Default::default()
+            }
+        };
+        if user.vanished.is_some() && (kind != Announcement::Join || self.stays_hidden(p)) {
+            return ChatOutcome::Cancel;
+        }
+        let m = &self.cfg.messages;
+        let line = match kind {
+            Announcement::Join => &m.join,
+            Announcement::Quit => &m.quit,
+            Announcement::Death => &m.death,
+        };
+        if line == "{MESSAGE}" {
+            return ChatOutcome::Allow;
+        }
+        if line.is_empty() {
+            return ChatOutcome::Cancel;
+        }
+        let display = if user.uuid.is_empty() { p.name.clone() } else { self.shown(&user) };
+        ChatOutcome::Rewrite(fill(
+            &color(line),
+            &[("PLAYER", &p.name), ("DISPLAYNAME", &display), ("PREFIX", &self.prefix(p)), ("WORLD", world::dim_title(p.location.dimension)), ("MESSAGE", message)],
+        ))
+    }
+
+    /// Keep a player's name in Java's player list as the config has it.
+    fn list_name(&mut self, p: &Player) {
+        let line = &self.cfg.chat.player_list;
+        let Some(s) = self.online.get(&p.uuid) else { return };
+        let name = (!line.is_empty()).then(|| {
+            let state = if s.user.vanished.is_some() {
+                "§8[hidden] "
+            } else if s.afk.is_some() {
+                "§7[away] "
+            } else {
+                ""
+            };
+            fill(&color(line), &[("PLAYER", &p.name), ("DISPLAYNAME", &self.display(p)), ("PREFIX", &self.prefix(p)), ("STATE", state)])
+        });
+        if name != s.listed {
+            p.set_list_name(name.as_deref());
+            if let Some(s) = self.online.get_mut(&p.uuid) {
+                s.listed = name;
+            }
+        }
     }
 
     fn welcome(&mut self, uuid: &str) {
@@ -525,6 +621,10 @@ impl Essentials {
                 self.check_idle(&p);
             }
             self.check_sentences(&p);
+            self.list_name(&p);
+            if self.hidden(&p.uuid) && self.seconds % 2 == 0 {
+                p.send_action_bar("§7You are hidden");
+            }
         }
         if self.seconds % 10 == 0 {
             signs::sweep(self);
@@ -542,18 +642,6 @@ impl Essentials {
             for uuid in self.online.keys().cloned().collect::<Vec<_>>() {
                 self.save_time(&uuid);
             }
-        }
-        // Open views of other players' inventories follow what happens in them.
-        let views: Vec<(String, String, bool)> = self
-            .online
-            .iter()
-            .filter_map(|(v, s)| match &s.menu {
-                Some((_, Menu::Inventory(t, ender))) => Some((v.clone(), t.clone(), *ender)),
-                _ => None,
-            })
-            .collect();
-        for (viewer, target, ender) in views {
-            commands::items::refresh_view(self, &viewer, &target, ender);
         }
     }
 
@@ -589,7 +677,7 @@ impl Essentials {
     }
 
     pub fn afk_said(&self, uuid: &str, msg: &str) {
-        if self.cfg.afk.announce {
+        if self.cfg.afk.announce && !self.hidden(uuid) {
             server::broadcast(msg);
         } else if let Some(p) = self.player(uuid) {
             p.send_message(msg);
@@ -741,6 +829,7 @@ impl Plugin for Essentials {
         e.register()?;
         for p in server::online_players() {
             e.open_session(&p)?;
+            e.restore(&p);
         }
         if !e.cfg.discord.webhook.is_empty() && !http::allowed(&e.cfg.discord.webhook) {
             warn!("Discord is not allowed yet: add  essentials = [\"discord.com\"]  under [plugins.network] in flint.toml");
@@ -754,7 +843,6 @@ impl Plugin for Essentials {
         for uuid in self.online.keys().cloned().collect::<Vec<_>>() {
             self.save_time(&uuid);
         }
-        self.stop_random();
     }
 
     fn on_login(&mut self, name: String, uuid: String, _edition: Edition, address: Option<String>) -> LoginOutcome {
@@ -785,6 +873,7 @@ impl Plugin for Essentials {
                 return Outcome::Allow;
             }
         };
+        self.restore(&p);
         let soon = server::current_tick() + 5;
         if first {
             if !self.cfg.newcomers.announce.is_empty() {
@@ -802,7 +891,7 @@ impl Plugin for Essentials {
             self.later.push((soon, Later::Teleport(p.uuid.clone(), place.loc.into())));
         }
         self.later.push((soon, Later::Welcome(p.uuid.clone())));
-        if self.cfg.discord.joins {
+        if self.cfg.discord.joins && !self.hidden(&p.uuid) {
             self.discord(&format!("➡️ {} joined", p.name));
         }
         Outcome::Allow
@@ -811,9 +900,12 @@ impl Plugin for Essentials {
     fn on_quit(&mut self, p: Player) -> Outcome {
         if let Some(s) = self.online.get_mut(&p.uuid) {
             s.last = p.location;
-            s.user.last_quit = now();
+            if s.user.vanished.is_none() {
+                s.user.last_quit = now();
+            }
             s.user.exempt = p.has_permission("essentials.punish.exempt");
         }
+        let hidden = self.hidden(&p.uuid);
         self.save_time(&p.uuid);
         self.online.remove(&p.uuid);
         self.pending.retain(|x| x.uuid != p.uuid);
@@ -821,10 +913,14 @@ impl Plugin for Essentials {
         for s in self.online.values_mut() {
             s.requests.retain(|r| r.from != p.uuid);
         }
-        if self.cfg.discord.joins {
+        if self.cfg.discord.joins && !hidden {
             self.discord(&format!("⬅️ {} left", p.name));
         }
         Outcome::Allow
+    }
+
+    fn on_announce(&mut self, p: Player, kind: Announcement, message: String) -> ChatOutcome {
+        self.announcement(&p, kind, &message)
     }
 
     fn on_chat(&mut self, p: Player, message: String) -> ChatOutcome {
@@ -931,6 +1027,11 @@ impl Plugin for Essentials {
         Outcome::Allow
     }
 
+    fn on_pickup_item(&mut self, p: Player, _item: ItemStack, _entity: i32) -> Outcome {
+        // Things that vanish into thin air would give a hidden player away.
+        if self.hidden(&p.uuid) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
     fn on_damage(&mut self, p: Player, _amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
         self.damage(&p, &cause, attacker).into()
     }
@@ -942,7 +1043,7 @@ impl Plugin for Essentials {
                 p.send_message("§7Use §e/back§7 to return to where you died");
             }
         }
-        if self.cfg.discord.deaths {
+        if self.cfg.discord.deaths && !self.hidden(&p.uuid) {
             self.discord(&format!("💀 {message}"));
         }
         Outcome::Allow

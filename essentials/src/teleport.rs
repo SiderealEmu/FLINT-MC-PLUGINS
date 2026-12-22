@@ -32,8 +32,6 @@ pub struct Random {
     uuid: String,
     dim: Dimension,
     at: (i32, i32),
-    /// The chunk was kept loaded for this and must be let go.
-    held: bool,
     tries: u32,
     /// Tick this place was asked for.
     since: u64,
@@ -231,7 +229,7 @@ impl Essentials {
         }
         let d = p.location.dimension;
         p.send_action_bar("§6Looking for a safe place...");
-        let r = self.pick(Random { uuid: p.uuid.clone(), dim: d, at: (0, 0), held: false, tries: 0, since: 0 });
+        let r = self.pick(Random { uuid: p.uuid.clone(), dim: d, at: (0, 0), tries: 0, since: 0 });
         self.random.push(r);
         Ok(())
     }
@@ -245,29 +243,16 @@ impl Essentials {
         r.at = (cx + (far * angle.cos()) as i32, cz + (far * angle.sin()) as i32);
         r.tries += 1;
         r.since = server::current_tick();
-        let here = BlockPos { dimension: r.dim, x: r.at.0, y: 64, z: r.at.1 };
-        r.held = !server::is_loaded(here) && {
-            let out = server::run_command(&format!("execute in {} run forceload add {} {}", world::dim_id(r.dim), r.at.0, r.at.1));
-            !out.iter().any(|l| l.contains("No chunks"))
-        };
         r
-    }
-
-    fn let_go(r: &Random) {
-        if r.held {
-            server::run_command(&format!("execute in {} run forceload remove {} {}", world::dim_id(r.dim), r.at.0, r.at.1));
-        }
     }
 
     pub fn run_random(&mut self) {
         let tick = server::current_tick();
         for r in std::mem::take(&mut self.random) {
             let Some(p) = self.player(&r.uuid) else {
-                Self::let_go(&r);
                 continue;
             };
-            let here = BlockPos { dimension: r.dim, x: r.at.0, y: 64, z: r.at.1 };
-            let loaded = server::is_loaded(here);
+            let loaded = server::load_chunk(ChunkPos { dimension: r.dim, x: r.at.0 >> 4, z: r.at.1 >> 4 });
             if !loaded && tick - r.since < PATIENCE {
                 self.random.push(r);
                 continue;
@@ -284,15 +269,12 @@ impl Essentials {
                             s.cooldowns.insert("#random".into(), until);
                         }
                     }
-                    Self::let_go(&r);
                 }
                 None if r.tries < TRIES => {
-                    Self::let_go(&r);
                     let next = self.pick(r);
                     self.random.push(next);
                 }
                 _ => {
-                    Self::let_go(&r);
                     p.send_message("§cFound no safe place. Try again");
                 }
             }
@@ -300,17 +282,6 @@ impl Essentials {
     }
 
     pub fn drop_random(&mut self, uuid: &str) {
-        self.random.retain(|r| {
-            if r.uuid == uuid {
-                Self::let_go(r);
-            }
-            r.uuid != uuid
-        });
-    }
-
-    pub fn stop_random(&mut self) {
-        for r in std::mem::take(&mut self.random) {
-            Self::let_go(&r);
-        }
+        self.random.retain(|r| r.uuid != uuid);
     }
 }

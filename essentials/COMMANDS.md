@@ -116,6 +116,9 @@ the operator level).
 | `/heal [player]` | Heal and feed | operators (2) |
 | `/feed [player]` (also `/eat`) | Fill the hunger bar | operators (2) |
 | `/god [player] [on \| off]` (also `/godmode`, `/tgm`) | Take no damage | admins (3) |
+| `/fly [player] [on \| off]` (also `/flight`) | Fly outside creative mode | operators (2) |
+| `/speed [fly \| walk] <0-10> [player]` | Fly or walk faster (1 is normal) | operators (2) |
+| `/vanish [player] [on \| off]` (also `/v`) | Hide from other players, or come back | operators (2) |
 | `/gm <survival \| creative \| adventure \| spectator> [player]` | Change game mode | operators (2) |
 | `/gms [player]` | Survival mode | operators (2) |
 | `/gmc [player]` | Creative mode | operators (2) |
@@ -123,6 +126,10 @@ the operator level).
 | `/gmsp [player]` | Spectator mode | operators (2) |
 | `/exp [show \| give \| set \| reset] [player] [points \| 5L]` | See or change experience | operators (2) |
 | `/potion <effect \| clear> [seconds] [level] [player]` (also `/effects`) | Give effects | operators (2) |
+| `/burn <player> <seconds>` | Set a player on fire | admins (3) |
+| `/ext [player]` (also `/extinguish`) | Put out a fire | operators (2) |
+| `/ice [player]` (also `/freeze`) | Freeze a player for ten seconds | admins (3) |
+| `/ping [player]` (also `/latency`) | How long the server takes to reach someone | everyone |
 | `/suicide` | Die | everyone |
 | `/whois <player>` | What there is to know about a player | operators (2) |
 | `/seen <player \| address>` (also `/alts`) | When a player was last here | everyone |
@@ -151,8 +158,16 @@ the operator level).
 | `/condense [item]` (also `/compact`, `/blocks`) | Pack ingots, gems and the like into blocks | everyone |
 | `/clearinventory [player] [item \| **] [amount]` (also `/ci`) | Empty an inventory | operators (2) |
 | `/clearinventoryconfirmtoggle [on \| off]` | Be asked before /clearinventory | operators (2) |
-| `/invsee <player>` (also `/inventorysee`) | Look into a player's inventory | operators (2) |
-| `/endersee [player]` (also `/echestsee`) | Look into an ender chest | operators (2) |
+| `/invsee <player>` (also `/inventorysee`) | Open a player's inventory | operators (2) |
+| `/enderchest [player]` (also `/echest`, `/endersee`, `/ec`) | Open an ender chest | operators (2) |
+| `/workbench` (also `/craft`, `/wb`, `/crafting`) | Open a crafting table | operators (2) |
+| `/anvil` | Open an anvil | operators (2) |
+| `/grindstone` | Open a grindstone | operators (2) |
+| `/cartographytable` (also `/cartography`, `/carttable`) | Open a cartography table | operators (2) |
+| `/loom` | Open a loom | operators (2) |
+| `/smithingtable` (also `/smithing`, `/smithtable`) | Open a smithing table | operators (2) |
+| `/stonecutter` | Open a stonecutter | operators (2) |
+| `/disposal` (also `/trash`, `/bin`) | Throw things away for good | everyone |
 | `/powertool [command \| a:command \| c:message \| l: \| d:]` (also `/pt`) | Run a command by using the item in your hand | admins (3) |
 | `/powertooltoggle [on \| off]` (also `/ptt`) | Switch your powertools off or on | admins (3) |
 | `/unlimited <item \| list \| clear>` (also `/ul`) | Never run out of a block you place | admins (3) |
@@ -167,6 +182,8 @@ the operator level).
 | `/sun [time]` (also `/clearsky`) | Clear the sky | operators (2) |
 | `/rain [time]` | Let it rain | operators (2) |
 | `/storm [time]` (also `/thunder`) | Start a thunderstorm | operators (2) |
+| `/ptime <time \| @time \| reset> [player]` (also `/playertime`) | A time of day only you see (with @ it stands still) | operators (2) |
+| `/pweather <sun \| rain \| storm \| reset> [player]` (also `/playerweather`) | A weather only you see | operators (2) |
 | `/lightning [player]` (also `/smite`, `/shock`) | Strike with lightning | admins (3) |
 | `/tree [kind]` | Grow a tree where you look | admins (3) |
 | `/bigtree [spruce \| jungle \| dark_oak]` | Grow a big tree where you look | admins (3) |
@@ -258,8 +275,17 @@ the operator level).
 | `essentials.potion.others` | Give others effects | operators (2) |
 | `essentials.exp.others` | See and change others' experience | operators (2) |
 | `essentials.clearinventory.others` | Clear others' inventories | admins (3) |
-| `essentials.invsee.modify` | Take things out of inventories you look into | admins (3) |
+| `essentials.fly.others` | Let others fly | operators (2) |
+| `essentials.speed.others` | Change others' speed | operators (2) |
+| `essentials.vanish.others` | Hide others | admins (3) |
+| `essentials.vanish.see` | See players who are hidden | operators (2) |
+| `essentials.ext.others` | Put out others | operators (2) |
+| `essentials.ice.others` | Freeze others | operators (2) |
+| `essentials.ptime.others` | Change the time others see | operators (2) |
+| `essentials.pweather.others` | Change the weather others see | operators (2) |
+| `essentials.invsee.modify` | Change inventories you look into | admins (3) |
 | `essentials.enderchest.others` | Look into others' ender chests | admins (3) |
+| `essentials.enderchest.modify` | Change others' ender chests | admins (3) |
 | `essentials.enchant.unsafe` | Enchantments beyond the game's levels | admins (3) |
 | `essentials.repair.all` | Repair everything you carry at once | operators (2) |
 | `essentials.editsign.others` | Change signs with /editsign | operators (2) |

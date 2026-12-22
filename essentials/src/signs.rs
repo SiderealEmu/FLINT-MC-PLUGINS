@@ -4,7 +4,7 @@
 //! nobody can make one by any other way than writing it with the permission to.
 
 use crate::chat::codes;
-use crate::commands::{economy, kits, places};
+use crate::commands::{economy, items as screens, kits, places};
 use crate::items;
 use crate::plugin::{Ctx, Essentials, Fail, Res};
 use crate::store::{self, Sign, SignPos, dim_number};
@@ -14,6 +14,7 @@ use flint_plugin::warn;
 
 const KINDS: &[&str] = &[
     "balance", "buy", "disposal", "enchant", "free", "gamemode", "heal", "info", "kit", "mail", "repair", "sell", "spawn", "time", "trade", "warp", "weather", "randomteleport",
+    "workbench", "anvil", "grindstone", "cartography", "loom", "smithing", "stonecutter",
 ];
 
 fn key(p: BlockPos) -> SignPos {
@@ -315,15 +316,14 @@ fn run(e: &mut Essentials, ctx: &Ctx, p: &Player, pos: BlockPos) -> Res {
             }
             Ok(())
         }
-        "disposal" => {
-            let held = p.held_item.as_ref().ok_or("Hold what you want to throw away")?;
-            if !economy::confirmed(e, p, &format!("dispose {} {}", held.id, held.count)) {
-                ctx.say(format!("§6Throw away {} {}? Click again", held.count, items::title(&held.id)));
-                return Ok(());
-            }
-            server::set_slot(p.id, crate::commands::items::selected(p)?, None)?;
-            Ok(())
-        }
+        "disposal" => screens::disposal(e, ctx, &[]),
+        "workbench" => paid(e, &mut |e| screens::workbench(e, ctx, &[])),
+        "anvil" => paid(e, &mut |e| screens::anvil(e, ctx, &[])),
+        "grindstone" => paid(e, &mut |e| screens::grindstone(e, ctx, &[])),
+        "cartography" => paid(e, &mut |e| screens::cartography(e, ctx, &[])),
+        "loom" => paid(e, &mut |e| screens::loom(e, ctx, &[])),
+        "smithing" => paid(e, &mut |e| screens::smithing(e, ctx, &[])),
+        "stonecutter" => paid(e, &mut |e| screens::stonecutter(e, ctx, &[])),
         "free" => {
             let Good::Item(s, n) = Good::parse(&l[1])? else { return Err(Fail::Usage) };
             Ok(kits::give(p, &s, n)?)
