@@ -87,14 +87,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.18.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=35a2ecd3568f4c74eb041d88b80a0d2d639799c6#35a2ecd3568f4c74eb041d88b80a0d2d639799c6"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.19.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7b9ba0a03a54635a95c193cd53ef331814bbd73a#7b9ba0a03a54635a95c193cd53ef331814bbd73a"
 dependencies = [
@@ -394,7 +386,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "uniquemobs"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.18.0",
+ "flint-plugin 0.28.0",
  "png",
  "serde",
  "toml",

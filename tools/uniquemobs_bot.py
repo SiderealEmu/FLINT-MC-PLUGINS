@@ -158,7 +158,7 @@ def main():
 
     for kind, distance, secs, wants in (
         ("butcher", 2, 9, "wither"), ("plague_doctor", 6, 9, "@e[type=area_effect_cloud]"), ("sand_pharaoh", 5, 9, "blindness"), ("dread_ranger", 9, 12, "@e[type=arrow]"),
-        ("frost_reaver", 3, 12, "slowness"), ("ember_knight", 9, 10, "sound blaze.shoot"), ("broodmother", 2, 9, "poison"),
+        ("frost_reaver", 3, 12, "slowness"), ("ember_knight", 14, 10, "sound blaze.shoot"), ("broodmother", 2, 9, "poison"),
         ("gravedigger", 6, 9, '@e[type=zombie,nbt=!{CustomNameVisible:1b}]'), ("drowned_admiral", 14, 9, "sound riptide_1"),
     ):
         expect(fight(kind, distance, secs, wants), f"{kind} does its trick: {wants}")

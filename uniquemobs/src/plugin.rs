@@ -206,12 +206,12 @@ impl Plugin for UniqueMobs {
         Outcome::Allow
     }
 
-    fn on_damage(&mut self, player: Player, amount: f32, cause: String, attacker: Option<i32>) -> Outcome {
-        let Some(boss) = attacker.and_then(|a| self.live.get(&a).map(|b| (a, b))) else { return Outcome::Allow };
+    fn on_damage(&mut self, player: Player, amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
+        let Some(boss) = attacker.and_then(|a| self.live.get(&a).map(|b| (a, b))) else { return DamageOutcome::Allow };
         let (id, b) = boss;
         // Its bites and blows, not its spells and arrows.
         if cause != "minecraft:mob_attack" && cause != "minecraft:mob_attack_no_aggro" {
-            return Outcome::Allow;
+            return DamageOutcome::Allow;
         }
         let m = &b.make;
         let longer = m.tier as u32;
@@ -230,19 +230,19 @@ impl Plugin for UniqueMobs {
             server::set_health(id, healed);
             particles("minecraft:heart", &at_height(&b.at, 2.2), 2, 0.3, 0.0);
         }
-        Outcome::Allow
+        DamageOutcome::Allow
     }
 
-    fn on_entity_damage(&mut self, entity: Entity, amount: f32, cause: String, attacker: Option<i32>) -> Outcome {
-        let Some(b) = self.live.get_mut(&entity.id) else { return Outcome::Allow };
+    fn on_entity_damage(&mut self, entity: Entity, amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
+        let Some(b) = self.live.get_mut(&entity.id) else { return DamageOutcome::Allow };
         let cause = cause.strip_prefix("minecraft:").unwrap_or(&cause);
         if matches!(cause, "generic_kill" | "out_of_world" | "outside_border") {
-            return Outcome::Allow;
+            return DamageOutcome::Allow;
         }
         b.at = entity.location;
         if b.make.does(Skill::ArrowProof) && matches!(cause, "arrow" | "trident" | "thrown" | "fireworks") {
             server::play_sound("minecraft:item.shield.block", entity.location, 1.0, 0.8, None);
-            return Outcome::Cancel;
+            return DamageOutcome::Cancel;
         }
         // `amount` is before armour, so it is never too late for this.
         if b.make.has(Trait::Undying) && !b.make.risen && amount >= entity.health {
@@ -252,14 +252,14 @@ impl Plugin for UniqueMobs {
             particles("minecraft:totem_of_undying", &at_height(&entity.location, 1.0), 40, 0.5, 0.4);
             let (uuid, make) = (b.uuid.clone(), b.make.clone());
             self.remember(&uuid, make);
-            return Outcome::Cancel;
+            return DamageOutcome::Cancel;
         }
         if b.make.has(Trait::Thorny) && cause == "player_attack" {
             if let Some(a) = attacker {
                 server::damage(a, (amount * 0.25).min(4.0), None);
             }
         }
-        Outcome::Allow
+        DamageOutcome::Allow
     }
 
     fn on_entity_death(&mut self, entity: Entity, killer: Option<i32>) -> Outcome {
