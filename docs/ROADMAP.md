@@ -230,9 +230,10 @@ back, reset from a side) and the powered toggle latch; rose quartz lamps light a
 signal and put out the lamps joined to them, and a lit one gives off 15. Nixie tubes show the signal or a name tag's text along a row
 (text displays on their fronts, dyed by row). Display links read a source (speed, stress,
 fill level, item list, time on a clockwork bearing, nixie text, a depot's item, a train
-station's timetable (each train calling there and when it is due), custom text)
+station's timetable (each train calling there and when it is due), a boiler's status,
+custom text)
 and write it to display boards (joined boards, a line per row), nixie rows or signs. Still to
-do here: more display sources (boilers, scoreboards).
+do here: more display sources (scoreboards, which Flint does not show plugins).
 
 The steam whistle blows on a heated boiler while powered (half-block pipe extensions lower
 its pitch by semitones; the wrench sets its size); Flint has no way to play Create's own

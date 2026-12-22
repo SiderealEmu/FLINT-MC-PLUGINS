@@ -2816,6 +2816,27 @@ def main():
     expect(bool(due) and bool(now), f"a station's timetable on a display board shows the train due, then there ({due} / {now} / {info(op, 238, fy + 1, zt + 1)})")
     op.run(f"create station 238 {fy} {zt + 1} apart", 0.6)
 
+    # 114. A display link on a boiler's tank writes the boiler's status on a display board.
+    zb2 = 1300
+    near(212, fy, zb2 - 3)
+    op.run(f"fill 206 {fy} {zb2 - 1} 218 {fy + 3} {zb2 + 3} air")
+    op.run(f"setblock 210 {fy} {zb2} create:fluid_tank")
+    op.run(f"setblock 211 {fy} {zb2} create:steam_engine", 0.5)
+    op.run(f"fill 213 {fy} {zb2 + 2} 214 {fy + 1} {zb2 + 2} create:display_board[facing=south]", 0.4)
+    give_held("create:display_link")
+    op.use_on(213, fy + 1, zb2 + 2, 3)
+    op.pump(0.6)
+    op.use_on(210, fy, zb2, 1)
+    op.pump(0.8)
+    op.run("clear CreateOp", 0.3)
+    t = ""
+    for _ in range(5):
+        op.pump(1.0)
+        t = info(op, 213, fy + 1, zb2 + 2)
+        if "Boiler" in t:
+            break
+    expect("Boiler" in t, f"a display link writes a boiler's status on a board ({t} / {info(op, 210, fy + 1, zb2)} / {info(op, 210, fy, zb2)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
