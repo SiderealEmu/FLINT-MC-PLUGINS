@@ -18,6 +18,7 @@ pub const LINEAR: &str = "create:linear_chassis";
 pub const SECONDARY: &str = "create:secondary_linear_chassis";
 pub const RADIAL: &str = "create:radial_chassis";
 pub const GLUE: &str = "create:super_glue";
+pub const STICKER: &str = "create:sticker";
 pub const DRILL: &str = "create:mechanical_drill";
 pub const SAW: &str = "create:mechanical_saw";
 pub const HARVESTER: &str = "create:mechanical_harvester";
@@ -196,6 +197,19 @@ fn not_supportive(s: &str, d: Dir) -> bool {
         && facing(s) == Some(d)
 }
 
+/// An extended sticker holds the block its face is against (`StickerBlock`).
+fn sticker_holds(s: &str, d: Dir) -> bool {
+    world::id(s) == STICKER && world::prop(s, "extended") == Some("true") && facing(s) == Some(d)
+}
+
+/// Stickers stick out while powered (`StickerBlock.neighborChanged`).
+pub fn sticker_power(pos: BlockPos, block: &str, power: u8) {
+    let want = if power > 0 { "true" } else { "false" };
+    if world::prop(block, "extended") != Some(want) {
+        let _ = server::set_block_property(pos, "extended", want);
+    }
+}
+
 /// Slime and honey (`IBlockStateExtension.canStickTo`): either sticks to anything but the
 /// other.
 fn sticks(a: &str, b: &str) -> bool {
@@ -326,7 +340,7 @@ pub fn gather(c: &Create, dim: u8, start: &[Pos], forced: Option<Dir>, anchors: 
                 }
                 continue;
             }
-            let glued = is_glued(c, dim, p, d);
+            let glued = is_glued(c, dim, p, d) || sticker_holds(&s, d) || sticker_holds(&qs, d.opposite());
             let hangs = attached_to(&qs).contains(&d.opposite());
             let stuck = !brittle(&qs) && sticks(&s, &qs) && !not_supportive(&s, d) && !not_supportive(&qs, d.opposite());
             let pushed = Some(d) == forced && !not_supportive(&s, d);

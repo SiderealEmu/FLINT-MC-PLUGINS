@@ -290,6 +290,8 @@ pub fn content() -> Content {
     let mut c = Content::new()
         // Materials.
         .item(CustomItem::new("andesite_alloy", "Andesite Alloy", tex!("andesite_alloy")))
+        .item(CustomItem::new("wand_of_symmetry", "Wand of Symmetry", tex!("wand_of_symmetry")).max_stack(1).handheld())
+        .item(CustomItem::new("potato_cannon", "Potato Cannon", tex!("potato_cannon")).max_stack(1).handheld())
         .item(CustomItem::new("iron_sheet", "Iron Sheet", tex!("iron_sheet")))
         .item(CustomItem::new("belt_connector", "Mechanical Belt", tex!("belt_connector")))
         .item(CustomItem::new("golden_sheet", "Golden Sheet", tex!("golden_sheet")))
@@ -429,6 +431,15 @@ pub fn content() -> Content {
         .block(CustomBlock::new("track_station", "Train Station", tex!("station_side")).top(tex!("station_top")).material(BlockMaterial::Metal).hardness(1.5))
         .block(CustomBlock::new("small_bogey", "Small Bogey", tex!("bogey_side")).top(tex!("railway_casing")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("controls", "Train Controls", tex!("controls_side")).front(tex!("controls_front")).top(tex!("controls_top")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
+        .block(
+            CustomBlock::new("track_signal", "Train Signal", tex!("signal_side")).front(tex!("signal_green")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal)
+                .property("state", [BlockValue::new("green").front(tex!("signal_green")), BlockValue::new("red").front(tex!("signal_red"))]),
+        )
+        .block(CustomBlock::new("track_observer", "Train Observer", tex!("track_observer_side")).top(tex!("track_observer_top")).material(BlockMaterial::Metal).hardness(1.5).emits_redstone())
+        .block(
+            CustomBlock::new("sticker", "Sticker", tex!("andesite_casing")).front(tex!("sticker_in")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing)
+                .property("extended", [BlockValue::new("false").front(tex!("sticker_in")), BlockValue::new("true").front(tex!("sticker_out"))]),
+        )
         .block(CustomBlock::new("railway_casing", "Train Casing", tex!("railway_casing")).material(BlockMaterial::Metal).hardness(2.0))
         .block(CustomBlock::new("display_link", "Display Link", tex!("display_link_side")).front(tex!("display_link_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing))
         .block(CustomBlock::new("display_board", "Display Board", tex!("display_board_side")).front(tex!("display_board_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))

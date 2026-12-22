@@ -214,6 +214,23 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   junctions and back up to a station behind them. Operators can do the same with
   `/create station <x> <y> <z> name|assemble|apart|drive|schedule <wait> <stations>|stop`.
   The whole train is one rigid structure for now.
+- **Train signals:** put one beside the track. It splits the line into sections and shows
+  red while the section beyond it holds another train (or it has a redstone signal); a
+  train on a schedule waits before a red signal. A **train observer** beside the track
+  gives a signal while a train is over it.
+- **Sticker:** while powered it sticks out and holds the block on its face, so the block
+  moves with any structure the sticker is part of.
+- **Potato cannon:** use it to fire the first ammunition in your inventory: potatoes,
+  carrots, berries (in bursts), apples, melons, pies, cakes, fish and more, each with
+  Create's damage, speed, knockback and reload. Potatoes and carrots plant themselves on
+  farmland; baked potatoes and blaze cakes set targets alight; poisonous potatoes, glow
+  berries and honeyed apples give their effect.
+- **Wand of symmetry:** use it on a block to put a mirror beside that face (turned the way
+  you face); while the wand is in your hotbar, blocks you place or break within 50 blocks
+  of the mirror are placed or broken on its other sides too, turned as a mirror turns them
+  (in survival each copy takes a block from your inventory). Use it in the air to turn the
+  mirror off; sneak and use it in the air to choose one plane, two planes (straight or
+  diagonal) or three. Operators: `/create mirror <0-4>`.
 - **Redstone contact:** two facing each other both give a signal; one moving on a
   structure past another gives it a pulse.
 - **Seats:** use one to sit down (sneak to get up). A mob that walks onto a seat sits
