@@ -152,6 +152,10 @@ def main():
     # A plugin's recipe, by the plugin's name; words nobody has.
     search("create wrench")
     expect(own(4) == "create:wrench" and own(25) == "create:wrench", f"plugins' items and recipes are in it ({own(4)}, {own(25)})")
+    # Create's machines tell how they make things.
+    search("create wheat flour")
+    expect(own(4) == "create:wheat_flour" and own(23) == "create:millstone" and "Millstone" in name(23) and vanilla(20) == item_id("wheat"),
+           f"a plugin's machine recipe shows the machine ({own(4)}, {own(23)}, {name(23)})")
     search("qqzz")
     expect(not things() and any("0 items" in x for x in page[49][2].get("lore", [])), "a search can find nothing")
 
