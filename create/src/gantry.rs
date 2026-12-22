@@ -123,6 +123,10 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         let Some((shaft, line)) = shaft_under(c, &k) else { continue };
+        // On a powered line the carriage turns with the shafts instead of running along.
+        if c.parts.get(&shaft).is_some_and(|e| e.st.powered) {
+            continue;
+        }
         let v = (-c.speed_at(&shaft) / 512.0).clamp(-0.49, 0.49);
         let tried = c.carriages.get(&k).map(|g| g.tried).unwrap_or(0.0);
         if v != 0.0 && v != tried {
@@ -155,7 +159,8 @@ pub fn tick(c: &mut Create) {
             }
             continue;
         }
-        let v = (-c.speed_at(&r.shaft) / 512.0).clamp(-0.49, 0.49);
+        let powered = c.parts.get(&r.shaft).is_some_and(|e| e.st.powered);
+        let v = if powered { 0.0 } else { (-c.speed_at(&r.shaft) / 512.0).clamp(-0.49, 0.49) };
         if v == 0.0 || v.signum() != r.v.signum() {
             let n = (r.moved.round() as i32).min(r.limit as i32);
             if !finish(c, i, n) {
@@ -208,4 +213,64 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
         None if shaft_under(c, k).is_some() => "§6Gantry Carriage§7: §fon its shaft".to_string(),
         None => "§6Gantry Carriage§7: §cnot on a gantry shaft".to_string(),
     })
+}
+
+/// The sides of a carriage at `k` facing `f` that have no shaft (`closed`): its shaft runs
+/// along the axis that is neither its facing's nor that of the gantry shaft line behind it
+/// (`cycleAxisIfNecessary`), or the first other axis when it sits on none.
+pub fn carriage_closed(c: &Create, k: Key, f: Dir) -> u8 {
+    let behind = (k.0, k.1.offset(f.opposite()));
+    let line = c.parts.get(&behind).and_then(|e| match (e.part.kind, e.part.orient) {
+        (Kind::GantryShaft, Orient::Facing(d)) if d.axis() != f.axis() => Some(d.axis()),
+        _ => None,
+    });
+    let others: Vec<_> = crate::kinetics::Axis::ALL.into_iter().filter(|a| *a != f.axis()).collect();
+    let shaft = match line {
+        Some(l) => others.iter().copied().find(|a| *a != l).unwrap_or(others[0]),
+        None => others[0],
+    };
+    Dir::ALL.into_iter().filter(|d| d.axis() != f.axis() && d.axis() != shaft).fold(0, |m, d| m | d.bit())
+}
+
+/// Sets the carriages around `k` (a gantry shaft or a carriage that changed) to the shaft
+/// lines behind them.
+pub fn refit_carriages(c: &mut Create, k: Key) {
+    for q in std::iter::once(k.1).chain(Dir::ALL.into_iter().map(|d| k.1.offset(d))) {
+        let q = (k.0, q);
+        let Some(e) = c.parts.get(&q) else { continue };
+        let (Kind::GantryCarriage, Orient::Facing(f)) = (e.part.kind, e.part.orient) else { continue };
+        let closed = carriage_closed(c, q, f);
+        let e = c.parts.get_mut(&q).unwrap();
+        if e.st.closed != closed {
+            e.st.closed = closed;
+            state::save(&q, e.part, &e.st);
+            c.dirty.insert(q);
+        }
+    }
+}
+
+/// `GantryShaftBlock`'s POWERED: a redstone signal on any shaft of a line powers the whole
+/// line. A powered line carries no carriage; instead its carriages turn with it.
+pub fn power_line(c: &mut Create, k: Key) {
+    let Some(Orient::Facing(d)) = c.parts.get(&k).filter(|e| e.part.kind == Kind::GantryShaft).map(|e| e.part.orient) else { return };
+    let mut line = vec![k];
+    for dir in [d, d.opposite()] {
+        let mut q = k;
+        loop {
+            q = (q.0, q.1.offset(dir));
+            if line.len() > 512 || !is_shaft(c, &q, d) {
+                break;
+            }
+            line.push(q);
+        }
+    }
+    let on = line.iter().any(world::powered);
+    for q in line {
+        let e = c.parts.get_mut(&q).unwrap();
+        if e.st.powered != on {
+            e.st.powered = on;
+            state::save(&q, e.part, &e.st);
+            c.dirty.insert(q);
+        }
+    }
 }

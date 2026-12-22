@@ -107,6 +107,7 @@ pub const DEFS: &[Def] = &[
     Def { kind: Kind::Piston, name: "mechanical_piston", display: "Mechanical Piston", style: Style::Facing },
     Def { kind: Kind::StickyPiston, name: "sticky_mechanical_piston", display: "Sticky Mechanical Piston", style: Style::Facing },
     Def { kind: Kind::GantryShaft, name: "gantry_shaft", display: "Gantry Shaft", style: Style::Facing },
+    Def { kind: Kind::GantryCarriage, name: "gantry_carriage", display: "Gantry Carriage", style: Style::Facing },
     Def { kind: Kind::RopePulley, name: "rope_pulley", display: "Rope Pulley", style: Style::Horizontal },
     Def { kind: Kind::ElevatorPulley, name: "elevator_pulley", display: "Elevator Pulley", style: Style::Horizontal },
     Def { kind: Kind::Backtank, name: "copper_backtank_block", display: "Copper Backtank", style: Style::Fixed },

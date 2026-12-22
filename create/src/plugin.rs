@@ -230,9 +230,16 @@ impl Create {
         if part.is_chain() && st.chain.is_none() {
             self.join_chain(k, part, &mut st);
         }
+        if let (Kind::GantryCarriage, Orient::Facing(f)) = (part.kind, part.orient) {
+            st.closed = crate::gantry::carriage_closed(self, k, f);
+        }
         state::save(&k, part, &st);
         self.parts.insert(k, Entry { part, st });
         self.dirty.insert(k);
+        if part.kind == Kind::GantryShaft {
+            crate::gantry::power_line(self, k);
+            crate::gantry::refit_carriages(self, k);
+        }
         if part.kind == Kind::Ejector {
             crate::ejector::added(self, k);
         }
@@ -290,6 +297,12 @@ impl Create {
         }
         if e.part.kind == Kind::Deployer {
             crate::deployer::removed(self, &k);
+        }
+        if let (Kind::GantryShaft, Orient::Facing(d)) = (e.part.kind, e.part.orient) {
+            crate::gantry::refit_carriages(self, k);
+            for n in [k.1.offset(d), k.1.offset(d.opposite())] {
+                crate::gantry::power_line(self, (k.0, n));
+            }
         }
         if e.part.kind == Kind::Ejector {
             crate::ejector::removed(self, &k);
@@ -1291,6 +1304,10 @@ impl Plugin for Create {
             }
             if e.part.kind == Kind::Crafter {
                 crate::crafter::redstone(self, k, powered);
+                return Outcome::Allow;
+            }
+            if e.part.kind == Kind::GantryShaft {
+                crate::gantry::power_line(self, k);
                 return Outcome::Allow;
             }
             if matches!(e.part.kind, Kind::Clutch | Kind::Gearshift) && e.st.powered != powered {

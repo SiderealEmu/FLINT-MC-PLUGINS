@@ -276,6 +276,11 @@ pub enum Kind {
     /// The gantry shaft (`GantryShaftBlock`): a shaft along the way it faces; carriages run
     /// along a turning line of them.
     GantryShaft,
+    /// The gantry carriage (`GantryCarriageBlock`, a `DirectionalAxisKineticBlock`): a shaft
+    /// runs through it across the way it faces, along the axis that is neither its facing's
+    /// nor its gantry shaft line's (the other sides are kept `closed`). On a powered gantry
+    /// shaft line it turns with the line through its pinion.
+    GantryCarriage,
     /// The windmill bearing (`WindmillBearingBlock`): a source, turning the shaft behind it.
     Windmill,
     /// The clockwork bearing (`ClockworkBearingBlock`): driven from behind, it turns clock
@@ -338,6 +343,7 @@ impl Part {
             (Kind::Belt | Kind::SideBelt, _) => false,
             (Kind::SideBeltPulley, _) => face.axis() == Axis::Y,
             (Kind::Pump | Kind::Valve | Kind::GantryShaft, Orient::Facing(f)) => face.axis() == f.axis(),
+            (Kind::GantryCarriage, Orient::Facing(f)) => face.axis() != f.axis(),
             (Kind::HosePulley, _) => face.axis() == self.rotation_axis(),
             (_, Orient::Axis(a)) => face.axis() == a,
             (Kind::Deployer | Kind::Ejector | Kind::BeltPulley | Kind::Piston | Kind::StickyPiston, _) => face.axis() == self.rotation_axis(),
@@ -514,6 +520,17 @@ impl Solution {
 
 /// `RotationPropagator.getAxisModifier`: how a part with halves turns the side `dir`,
 /// given that its power arrives from `source`.
+/// `GantryCarriageBlockEntity.getGantryPinionModifier`.
+pub fn pinion(shaft: Dir, pinion: Dir) -> f32 {
+    let m = if shaft.positive() { 1.0 } else { -1.0 };
+    match shaft.axis() {
+        Axis::Y if matches!(pinion, Dir::North | Dir::East) => -m,
+        Axis::X if matches!(pinion, Dir::Down | Dir::South) => -m,
+        Axis::Z if matches!(pinion, Dir::Up | Dir::West) => -m,
+        _ => m,
+    }
+}
+
 fn axis_modifier(node: &Node, dir: Dir, source: Option<Dir>) -> f32 {
     let Some(source) = source else { return 1.0 };
     if !node.part.has_halves() {
@@ -556,6 +573,16 @@ pub fn speed_modifier(from: Pos, f: &Node, to: Pos, t: &Node, from_source: Optio
     // modifier is 1, as in Create.
     if by_axis {
         return axis_modifier(f, direction, from_source);
+    }
+
+    // `GantryShaftBlockEntity.propagateRotationTo` and `GantryCarriageBlockEntity`'s: a
+    // powered gantry shaft and the carriage facing away from it turn together.
+    if adjacent {
+        match (f.part.kind, f.part.orient, t.part.kind, t.part.orient) {
+            (Kind::GantryShaft, Orient::Facing(sd), Kind::GantryCarriage, Orient::Facing(cf)) if f.powered && cf == direction => return pinion(sd, cf),
+            (Kind::GantryCarriage, Orient::Facing(cf), Kind::GantryShaft, Orient::Facing(sd)) if t.powered && cf == direction.opposite() => return pinion(sd, cf),
+            _ => {}
+        }
     }
 
     // `isLargeCogToSpeedController`: a speed controller drives the large cogwheel on top
@@ -821,6 +848,24 @@ mod tests {
     }
     fn motor(d: Dir, rpm: f32) -> Node {
         facing(Kind::CreativeMotor, d, convert_to_direction(rpm, d))
+    }
+
+    #[test]
+    fn powered_gantry_shaft_turns_its_carriage() {
+        let shaft = facing(Kind::GantryShaft, Dir::East, 0.0);
+        let carriage = facing(Kind::GantryCarriage, Dir::Up, 0.0);
+        let (a, b) = (Pos::new(0, 0, 0), Pos::new(0, 1, 0));
+        assert_eq!(speed_modifier(a, &shaft, b, &carriage, None), 0.0);
+        let on = Node { powered: true, ..shaft };
+        assert_eq!(speed_modifier(a, &on, b, &carriage, None), 1.0);
+        assert_eq!(speed_modifier(b, &carriage, a, &on, None), 1.0);
+        // Facing the other way (towards the shaft) it is not on it.
+        let down = facing(Kind::GantryCarriage, Dir::Down, 0.0);
+        assert_eq!(speed_modifier(a, &on, b, &down, None), 0.0);
+        assert_eq!(pinion(Dir::West, Dir::Up), -1.0);
+        assert_eq!(pinion(Dir::East, Dir::South), -1.0);
+        assert_eq!(pinion(Dir::East, Dir::North), 1.0);
+        assert_eq!(pinion(Dir::Up, Dir::North), -1.0);
     }
 
     #[test]

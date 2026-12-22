@@ -3565,6 +3565,22 @@ def main():
     expect(len(at_psi) >= 4 and emptied and xs[-1] is not None and xs[-1] > 196.6,
            f"a passing cart stops at a storage interface while it trades, then rolls on ({[round(x, 1) if x else x for x in xs]}, {left})")
 
+    # 141. A powered gantry shaft line carries no carriage: a motor turning the carriage turns
+    # the whole line through its pinion instead (`GantryShaftBlock` POWERED).
+    zg2 = 1760
+    near(142, fy, zg2 - 5)
+    op.run(f"fill 138 {fy} {zg2 - 3} 147 {fy + 3} {zg2 + 1} air")
+    op.run(f"fill 140 {fy} {zg2} 145 {fy} {zg2} create:gantry_shaft[facing=east]")
+    op.run(f"setblock 140 {fy} {zg2 + 1} minecraft:redstone_block")
+    op.run(f"setblock 142 {fy + 1} {zg2} create:gantry_carriage[facing=up]")
+    op.run(f"setblock 142 {fy + 2} {zg2} minecraft:stone", 0.3)
+    op.run(f"setblock 142 {fy + 1} {zg2 - 1} create:shaft[axis=z]")
+    op.run(f"setblock 142 {fy + 1} {zg2 - 2} create:creative_motor[facing=south]", 1.0)
+    op.pump(2.0)
+    far = info(op, 145, fy, zg2)
+    stayed = passed(op, f"if block 142 {fy + 1} {zg2} create:gantry_carriage") and passed(op, f"if block 142 {fy + 2} {zg2} minecraft:stone")
+    expect("16 RPM" in far and stayed, f"a carriage on a powered gantry line turns the line instead of running along it ({far}, stayed {stayed})")
+
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
     near(100, fy, zp - 2)
