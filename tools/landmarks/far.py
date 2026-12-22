@@ -83,7 +83,7 @@ def galleon():
                 c.set(x, -2, z, c.r.choice(['barrel[facing=up,open=false]', 'spruce_planks', HAYB, 'tnt[unstable=false]']))
     c.chest(0, -3, -14, 'galleon', 'south'); c.chest(0, -3, 14, 'galleon', 'north'); c.set(0, 0, 4, lamp('soul_lantern'))
     c.box(-6, 0, -12, 6, 0, 14, 'air') if False else None
-    c.champion(0, d + 1, -9, 'ghost_captain')
+    c.champion(0, d + 1, -9, 'captain')
     for q in ((-3, d + 1, 3), (3, d + 1, 10), (-2, d + 1, 14)):
         c.guard(*q, 'drowned' if q[2] < 12 else 'skeleton', 'Lost Sailor', head='leather_helmet', hand='iron_sword' if q[2] < 12 else 'bow', health=28)
     place('ghost_galleon', 'Ghost Galleon', 'It has been sailing without a wind for a hundred years. The captain still gives orders.', c, land(OCEAN, DEEP), 'sea', 7, 'large', icon='black_banner')
@@ -289,7 +289,7 @@ def corsair():
     c.flag(0, d + 6, -16, 'black')
     # a rope down, from a plank over the side
     c.box(5, d, 4, 8, d, 4, 'spruce_planks'); c.box(5, d + 1, 4, 5, d + 2, 4, 'air'); rope(c, 8, d - 1, 4)
-    c.champion(0, d + 1, 4, 'corsair_captain')
+    c.champion(0, d + 1, 4, 'corsair')
     c.guard(-2, d + 1, 9, 'pillager', 'Sky Corsair', hand='crossbow'); c.guard(2, d + 1, -5, 'pillager', 'Sky Corsair', hand='crossbow'); c.guard(-2, d + 1, -3, 'vindicator', 'Sky Corsair', hand='iron_axe', health=30); c.guard(0, Y + 1, 8, 'vindicator', 'Sky Corsair', hand='iron_axe', health=30)
     place('sky_corsair', 'Sky Corsair', 'A pirate ship under a red and black balloon. They left a rope out, which was careless.', c, land(PLAINS, SAVANNA, DESERT, MEADOW, FOREST, TAIGA), 'sky', 7, 'large', icon='crossbow')
 
@@ -485,7 +485,7 @@ def below():
     for q in ((3, 8), (-5, 7)):  # what is wrapped up and hangs
         for y in range(4, 7):
             c.set(q[0], y, q[1], 'white_wool')
-    c.chest(3, 5, 8, 'nest', 'south'); c.chest(-2, 1, -8, 'nest', 'south'); c.skull(1, 1, -7, 3); c.skull(-6, 1, 3, 9); c.champion(0, 1, 0, 'brood_mother')
+    c.chest(3, 5, 8, 'nest', 'south'); c.chest(-2, 1, -8, 'nest', 'south'); c.skull(1, 1, -7, 3); c.skull(-6, 1, 3, 9); c.champion(0, 1, 0, 'broodmother')
     place('spider_nest', 'Brood Nest', 'The threads lead to the middle. She felt you come in.', c, ANY, 'under', 8, 'medium', height=low, step='underground_structures', icon='cobweb')
 
     # smugglers
@@ -571,7 +571,7 @@ def below():
         x, z = round(math.cos(a) * 9.8), round(math.sin(a) * 9.8)
         c.box(x - 1, 0, z - 1, x + 1, 11, z + 1, s); c.box(x, 1, z, x, 3, z, 'lava[level=0]') if False else None
         c.furnace(x - (1 if x > 0 else -1), 1, z, 'west' if x > 0 else 'east', 'blast_furnace', True); c.set(x, 6, z + (-1 if z > 0 else 1), 'shroomlight')
-    c.champion(0, 1, 4, 'forge_master'); c.chest(-6, 1, -3, 'forge_treasure', 'east') if False else c.chest(0, 1, -12, 'forge_treasure', 'south'); c.chest(-3, 1, -5, 'arms', 'south'); c.set(4, 1, -4, 'smithing_table'); c.set(-5, 1, 2, 'cauldron'); c.set(5, 1, 2, 'grindstone[face=floor,facing=north]')
+    c.champion(0, 1, 4, 'forgemaster'); c.chest(-6, 1, -3, 'forge_treasure', 'east') if False else c.chest(0, 1, -12, 'forge_treasure', 'south'); c.chest(-3, 1, -5, 'arms', 'south'); c.set(4, 1, -4, 'smithing_table'); c.set(-5, 1, 2, 'cauldron'); c.set(5, 1, 2, 'grindstone[face=floor,facing=north]')
     c.guard(13, 1, 3, 'zombie', 'Forge Hand', hand='iron_pickaxe', chest='leather_chestplate', health=30); c.guard(-13, 1, -4, 'zombie', 'Forge Hand', hand='iron_axe', chest='leather_chestplate', health=30)
     drips(c, .02, CHAIN)
     place('deep_forge', 'Deep Forge', 'The hammer never stops. Bring something to put the fire out, or bring steel.', c, ANY, 'under', 7, 'large', height=between(-42, -14), step='underground_structures', icon='blast_furnace')

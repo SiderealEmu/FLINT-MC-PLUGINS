@@ -2,15 +2,15 @@
 
 #[rustfmt::skip]
 pub static FILES: &[(&str, &[u8])] = &[
-    ("landmarks/advancement/beaten/drowned_choirmaster.json", include_bytes!("../data/landmarks/advancement/beaten/drowned_choirmaster.json")),
-    ("landmarks/advancement/beaten/hollow_watcher.json", include_bytes!("../data/landmarks/advancement/beaten/hollow_watcher.json")),
+    ("landmarks/advancement/beaten/choirmaster.json", include_bytes!("../data/landmarks/advancement/beaten/choirmaster.json")),
+    ("landmarks/advancement/beaten/devourer.json", include_bytes!("../data/landmarks/advancement/beaten/devourer.json")),
     ("landmarks/advancement/beaten/king_below.json", include_bytes!("../data/landmarks/advancement/beaten/king_below.json")),
+    ("landmarks/advancement/beaten/regent.json", include_bytes!("../data/landmarks/advancement/beaten/regent.json")),
     ("landmarks/advancement/beaten/rootmother.json", include_bytes!("../data/landmarks/advancement/beaten/rootmother.json")),
-    ("landmarks/advancement/beaten/stone_warden.json", include_bytes!("../data/landmarks/advancement/beaten/stone_warden.json")),
-    ("landmarks/advancement/beaten/storm_regent.json", include_bytes!("../data/landmarks/advancement/beaten/storm_regent.json")),
-    ("landmarks/advancement/beaten/sun_devourer.json", include_bytes!("../data/landmarks/advancement/beaten/sun_devourer.json")),
+    ("landmarks/advancement/beaten/stonewarden.json", include_bytes!("../data/landmarks/advancement/beaten/stonewarden.json")),
     ("landmarks/advancement/beaten/undefeated.json", include_bytes!("../data/landmarks/advancement/beaten/undefeated.json")),
-    ("landmarks/advancement/beaten/winter_queen.json", include_bytes!("../data/landmarks/advancement/beaten/winter_queen.json")),
+    ("landmarks/advancement/beaten/watcher.json", include_bytes!("../data/landmarks/advancement/beaten/watcher.json")),
+    ("landmarks/advancement/beaten/winterqueen.json", include_bytes!("../data/landmarks/advancement/beaten/winterqueen.json")),
     ("landmarks/advancement/found/airship_wreck.json", include_bytes!("../data/landmarks/advancement/found/airship_wreck.json")),
     ("landmarks/advancement/found/apiary.json", include_bytes!("../data/landmarks/advancement/found/apiary.json")),
     ("landmarks/advancement/found/bandit_camp.json", include_bytes!("../data/landmarks/advancement/found/bandit_camp.json")),

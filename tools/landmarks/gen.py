@@ -47,8 +47,8 @@ def advancements():
             advancement('beaten/' + p['boss'], BOSSES[p['boss']], f'Wake what sleeps in the {p["name"]}, and win', 'lodestone', 'found/' + p['id'], {'beaten': {'trigger': 'minecraft:impossible'}}, 'challenge')
 
 
-BOSSES = {'stone_warden': 'Heart of Stone', 'hollow_watcher': 'Do Not Blink', 'sun_devourer': 'After Sunset', 'winter_queen': 'Thaw', 'rootmother': 'Uprooted',
-          'storm_regent': 'Clear Skies', 'king_below': 'Long Live the King', 'drowned_choirmaster': 'Last Verse', 'undefeated': 'Defeated'}
+BOSSES = {'stonewarden': 'Heart of Stone', 'watcher': 'Do Not Blink', 'devourer': 'After Sunset', 'winterqueen': 'Thaw', 'rootmother': 'Uprooted',
+          'regent': 'Clear Skies', 'king_below': 'Long Live the King', 'choirmaster': 'Last Verse', 'undefeated': 'Defeated'}
 
 
 def everything():

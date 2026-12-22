@@ -107,7 +107,7 @@ def colossus():
             top = max((y for y in range(8, 82) if (x, y, z) in c.b and c.b[(x, y, z)] != 'air'), default=None)
             if top and c.r.random() < .3 and '[' not in c.b[(x, top, z)] and top != 23:
                 c.set(x, top, z, 'grass_block[snowy=false]')
-    place('sitting_colossus', 'Sitting Colossus', 'A stone giant that sat down to rest. There is a door in its foot, and its heart is still beating.', c, land(PLAINS, SAVANNA, MEADOW, HILLS, TAIGA), 'land', 5, 'colossal', boss='stone_warden', icon='chiseled_tuff')
+    place('sitting_colossus', 'Sitting Colossus', 'A stone giant that sat down to rest. There is a door in its foot, and its heart is still beating.', c, land(PLAINS, SAVANNA, MEADOW, HILLS, TAIGA), 'land', 5, 'colossal', boss='stonewarden', icon='chiseled_tuff')
 
 
 def monolith():
@@ -180,7 +180,7 @@ def monolith():
             c.box(x, y + 1, z, x, H - 1, z, 'purpur_pillar[axis=y]'); c.set(x, y + 6, z, 'pearlescent_froglight[axis=y]')
     c.dome(0, H - 9, 0, 6, {'tinted_glass': 2, 'purple_stained_glass': 1}, 1, 1.1); c.box(-1, H - 8, -1, 1, H - 6, 1, 'sea_lantern')
     c.chest(-W + 3, y + 1, 0, 'monolith_treasure', 'east'); c.chest(W - 3, y + 1, 3, 'monolith', 'west')
-    place('black_monolith', 'Black Monolith', 'A slab of black stone as high as a mountain. It has a door, eight floors and an eye.', c, land(PLAINS, TAIGA, SNOW, SAVANNA, FOREST, DESERT), 'land', 5, 'colossal', boss='hollow_watcher', icon='obsidian')
+    place('black_monolith', 'Black Monolith', 'A slab of black stone as high as a mountain. It has a door, eight floors and an eye.', c, land(PLAINS, TAIGA, SNOW, SAVANNA, FOREST, DESERT), 'land', 5, 'colossal', boss='watcher', icon='obsidian')
 
 
 def ziggurat():
@@ -270,7 +270,7 @@ def ziggurat():
     c.box(-18, 1, 22, -17, 3, 39, 'air'); c.box(-18, 0, 22, -17, 0, 40, 'cut_sandstone'); c.box(-18, 1, 39, -17, 3, 40, 'suspicious_sand[dusted=0]') if False else c.box(-18, 1, 40, -17, 3, 40, 'sand')
     c.box(-19, 1, 28, -16, 3, 33, 'air'); c.spawner(-19, 1, 30, 'husk', 'spider')
     c.guard(-10, 1, -8, 'husk', 'Sun Guard', head='golden_helmet', chest='golden_chestplate', hand='golden_sword', health=36); c.guard(-8, 1, 10, 'parched', 'Sun Archer', head='golden_helmet', hand='bow')
-    place('sun_ziggurat', 'Ziggurat of the Sun', 'Seven terraces and a temple. Below it, in a hall without a window, somebody keeps a sun.', c, land(DESERT, BADLANDS, JUNGLE, SAVANNA), 'land', 7, 'colossal', boss='sun_devourer', icon='chiseled_sandstone')
+    place('sun_ziggurat', 'Ziggurat of the Sun', 'Seven terraces and a temple. Below it, in a hall without a window, somebody keeps a sun.', c, land(DESERT, BADLANDS, JUNGLE, SAVANNA), 'land', 7, 'colossal', boss='devourer', icon='chiseled_sandstone')
 
 
 def citadel():
@@ -341,7 +341,7 @@ def citadel():
     for q in ((-8, 1, 24), (8, 1, 24), (20, 1, 12)):
         c.guard(*q, 'stray', 'Rime Guard', head='iron_helmet', chest='iron_chestplate', hand='iron_sword', health=34)
     c.mob(-22, 1, 8, 'polar_bear')
-    place('frost_citadel', 'Frost Citadel', 'A palace of ice under a glass sky. Its queen has not had visitors for an age.', c, land(SNOW, ['grove', 'snowy_slopes', 'snowy_taiga', 'frozen_peaks']), 'land', 12, 'colossal', boss='winter_queen', icon='blue_ice')
+    place('frost_citadel', 'Frost Citadel', 'A palace of ice under a glass sky. Its queen has not had visitors for an age.', c, land(SNOW, ['grove', 'snowy_slopes', 'snowy_taiga', 'frozen_peaks']), 'land', 12, 'colossal', boss='winterqueen', icon='blue_ice')
 
 
 def eldertree():
@@ -578,7 +578,7 @@ def skyhold():
         c.guard(*q, 'skeleton' if q[2] else 'zombie', 'Sky Sentinel', head='iron_helmet', chest='iron_chestplate', hand='bow' if q[2] else 'iron_spear', health=34)
     c.chest(47, Y + 10, 21, 'sky', 'north'); c.chest(-49, Y - 5, 13, 'islet', 'north'); c.chest(-31, Y + 15, -41, 'islet', 'north'); c.chest(37, Y - 3, -35, 'islet', 'north')
     c.mob(20, y + 1, 20, 'allay')
-    place('skyhold', 'Skyhold', 'A white fortress on a floating island. The water in the glass pillar carries you up.', c, land(PLAINS, FOREST, SAVANNA, TAIGA, DESERT, SNOW, SWAMP), 'land', 5, 'colossal', boss='storm_regent', icon='feather')
+    place('skyhold', 'Skyhold', 'A white fortress on a floating island. The water in the glass pillar carries you up.', c, land(PLAINS, FOREST, SAVANNA, TAIGA, DESERT, SNOW, SWAMP), 'land', 5, 'colossal', boss='regent', icon='feather')
 
 
 def deephold():
@@ -743,7 +743,7 @@ def cathedral():
         y = max(k[1] for k in c.b if k[0] == x and k[2] == z) if _ < 24 else None
         if y and c.b[(x, y, z)].split('[')[0] in s:
             c.set(x, y + 1, z, c.r.choice(['brain_coral_block', 'tube_coral_block', 'fire_coral_block', 'seagrass', 'sea_pickle[pickles=3,waterlogged=true]']))
-    place('sunken_cathedral', 'Sunken Cathedral', 'It went down whole, and stayed dry. The doors hold the sea back. You can hear singing.', c, land(DEEP, ['deep_ocean', 'deep_cold_ocean', 'deep_lukewarm_ocean']), 'sea', 5, 'colossal', height=on_ground(floor=True), boss='drowned_choirmaster', icon='prismarine')
+    place('sunken_cathedral', 'Sunken Cathedral', 'It went down whole, and stayed dry. The doors hold the sea back. You can hear singing.', c, land(DEEP, ['deep_ocean', 'deep_cold_ocean', 'deep_lukewarm_ocean']), 'sea', 5, 'colossal', height=on_ground(floor=True), boss='choirmaster', icon='prismarine')
 
 
 def build():

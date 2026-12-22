@@ -89,7 +89,7 @@ const ZOMBIE: &str = "minecraft:zombie";
 
 pub static FOES: &[Foe] = &[
     Foe {
-        id: "stone_warden",
+        id: "stonewarden",
         name: "The Stone Warden",
         like: ZOMBIE,
         mark: Some("minecraft:chiseled_tuff_bricks"),
@@ -108,7 +108,7 @@ pub static FOES: &[Foe] = &[
         about: "It keeps the heart of the Sitting Colossus. Jump over the rings. When it folds its arms, blades slide off: wait until it opens, then strike hard.",
     },
     Foe {
-        id: "hollow_watcher",
+        id: "watcher",
         name: "The Hollow Watcher",
         like: ZOMBIE,
         mark: Some("minecraft:purpur_pillar"),
@@ -127,7 +127,7 @@ pub static FOES: &[Foe] = &[
         about: "It waits at the top of the Black Monolith. When it says that its eye opens, turn away from it. When you feel it pull, run the other way.",
     },
     Foe {
-        id: "sun_devourer",
+        id: "devourer",
         name: "The Sun Devourer",
         like: "minecraft:ravager",
         mark: Some("minecraft:chiseled_sandstone"),
@@ -146,7 +146,7 @@ pub static FOES: &[Foe] = &[
         about: "It lies under the Ziggurat of the Sun. It runs straight: step aside. Keep moving when the sky falls, and leave its side when its mane glows.",
     },
     Foe {
-        id: "winter_queen",
+        id: "winterqueen",
         name: "The Winter Queen",
         like: ZOMBIE,
         mark: Some("minecraft:chiseled_quartz_block"),
@@ -184,7 +184,7 @@ pub static FOES: &[Foe] = &[
         about: "She grew under the Elder Tree. Leave the green circles before the roots close. She feeds on what she calls: kill it first.",
     },
     Foe {
-        id: "storm_regent",
+        id: "regent",
         name: "The Storm Regent",
         like: ZOMBIE,
         mark: Some("minecraft:waxed_chiseled_copper"),
@@ -222,7 +222,7 @@ pub static FOES: &[Foe] = &[
         about: "He sits in the Deep Hold and will not share. Jump over the rings of his hammer, and do not let his guards live: he takes their strength.",
     },
     Foe {
-        id: "drowned_choirmaster",
+        id: "choirmaster",
         name: "The Drowned Choirmaster",
         like: ZOMBIE,
         mark: Some("minecraft:prismarine_bricks"),
@@ -261,7 +261,7 @@ pub static FOES: &[Foe] = &[
     },
     // ---- champions
     Foe {
-        id: "hollow_baron",
+        id: "baron",
         name: "The Hollow Baron",
         like: ZOMBIE,
         mark: None,
@@ -280,7 +280,7 @@ pub static FOES: &[Foe] = &[
         about: "An empty suit of armour on the throne of the Old Castle.",
     },
     Foe {
-        id: "mad_arcanist",
+        id: "arcanist",
         name: "The Mad Arcanist",
         like: ZOMBIE,
         mark: None,
@@ -299,7 +299,7 @@ pub static FOES: &[Foe] = &[
         about: "Lives at the top of a tower that leans, and has no time for visitors.",
     },
     Foe {
-        id: "bandit_chief",
+        id: "chief",
         name: "The Bandit Chief",
         like: ZOMBIE,
         mark: None,
@@ -337,7 +337,7 @@ pub static FOES: &[Foe] = &[
         about: "Still digs in the crypt of the Ruined Abbey. Nobody asked for so many graves.",
     },
     Foe {
-        id: "ghost_captain",
+        id: "captain",
         name: "The Ghost Captain",
         like: ZOMBIE,
         mark: None,
@@ -356,7 +356,7 @@ pub static FOES: &[Foe] = &[
         about: "Commands the Ghost Galleon. The course has not changed in a hundred years.",
     },
     Foe {
-        id: "corsair_captain",
+        id: "corsair",
         name: "The Corsair Captain",
         like: ZOMBIE,
         mark: None,
@@ -375,7 +375,7 @@ pub static FOES: &[Foe] = &[
         about: "Flies the Sky Corsair, and has never paid for a landing.",
     },
     Foe {
-        id: "forge_master",
+        id: "forgemaster",
         name: "The Forge Master",
         like: ZOMBIE,
         mark: None,
@@ -394,7 +394,7 @@ pub static FOES: &[Foe] = &[
         about: "Works in the Deep Forge, day and night, since there is neither down there.",
     },
     Foe {
-        id: "brood_mother",
+        id: "broodmother",
         name: "The Brood Mother",
         like: "minecraft:spider",
         mark: None,
@@ -445,8 +445,8 @@ macro_rules! shapes {
     };
 }
 shapes!(
-    "stone_warden", "hollow_watcher", "sun_devourer", "winter_queen", "rootmother", "storm_regent", "king_below", "drowned_choirmaster", "undefeated", "hollow_baron", "mad_arcanist",
-    "bandit_chief", "gravekeeper", "ghost_captain", "corsair_captain", "forge_master", "brood_mother"
+    "stonewarden", "watcher", "devourer", "winterqueen", "rootmother", "regent", "king_below", "choirmaster", "undefeated", "baron", "arcanist",
+    "chief", "gravekeeper", "captain", "corsair", "forgemaster", "broodmother"
 );
 
 impl Foe {

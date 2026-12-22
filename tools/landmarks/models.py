@@ -348,8 +348,8 @@ def eyes(w, y, gap, col, size=(2, 1), brow=None):
 
 
 # ================================================================ the bosses
-def stone_warden():
-    m = Model('stone_warden')
+def stonewarden():
+    m = Model('stonewarden')
     glow = FLAME[4]
     hip, top, _ = biped(m, (8, 14, 8), (20, 16, 12), (8, 24, 9), (0, 0, 0), STONE, kinds=('stone',) * 4, gap=2)
     m.box('torso', -7, hip - 3, -5, 14, 4, 10, STONE, 'stone'); m.box('torso', -11, top - 7, -7, 22, 9, 14, STONE, 'stone', marks={'front': {**dots(FLAME[2], (9, 5), (12, 5), (8, 6), (13, 6)), **dots(glow, (10, 5), (11, 5), (9, 6), (12, 6), (10, 7), (11, 7))}})
@@ -376,8 +376,8 @@ def robe(m, r, w, top, d, flare=4, kind='cloth', bone='root', y0=1):
         m.box(bone, -w / 2 - g / 2 * 1, top - b, -d / 2 - g / 2, w + g, b - a, d + g, r, kind)
 
 
-def hollow_watcher():
-    m = Model('hollow_watcher')
+def watcher():
+    m = Model('watcher')
     m.bone('root', (0, 0, 0)); m.bone('torso', (0, 16, 0), 'root'); m.bone('head', (0, 34, 0), 'torso')
     robe(m, VOID, 10, 20, 7, 6, y0=3)
     for i, x in enumerate((-7, -3, 2, 6)):  # rags
@@ -402,9 +402,9 @@ def hollow_watcher():
     moves(m, float_=True, heavy=1.2)
 
 
-def sun_devourer():
+def devourer():
     """A lion of sandstone with the sun for a mane."""
-    m = Model('sun_devourer')
+    m = Model('devourer')
     m.bone('root', (0, 0, 0)); m.bone('torso', (0, 20, 0), 'root')
     m.box('torso', -8, 14, -10, 16, 15, 24, SAND, 'stone', marks={'left': {(x, y): GOLD[4] for x, y in ((4, 5), (5, 4), (6, 5), (10, 5), (11, 4), (12, 5), (16, 5), (17, 4), (18, 5))}, 'right': {(x, y): GOLD[4] for x, y in ((4, 5), (5, 4), (6, 5), (10, 5), (11, 4), (12, 5), (16, 5), (17, 4), (18, 5))}})
     m.box('torso', -9, 15, -13, 18, 16, 10, SAND, 'stone'); m.box('torso', -6, 29, -8, 12, 2, 20, GOLD, 'plate')
@@ -436,8 +436,8 @@ def sun_devourer():
     m.anim('rise', 2.4, False, root={'position': [(0, 0, -40, 0), (.1, 0, -40, 0), (.75, 0, 0, 0), (1, 0, 0, 0)]})
 
 
-def winter_queen():
-    m = Model('winter_queen')
+def winterqueen():
+    m = Model('winterqueen')
     m.bone('root', (0, 0, 0)); m.bone('torso', (0, 20, 0), 'root'); m.bone('head', (0, 34, 0), 'torso')
     robe(m, SNOW, 8, 20, 6, 10, y0=0)
     for i in range(8):  # icicles round the hem
@@ -485,8 +485,8 @@ def rootmother():
     moves(m, 14, heavy=1.4, twohand=True)
 
 
-def storm_regent():
-    m = Model('storm_regent')
+def regent():
+    m = Model('regent')
     hip, top, _ = biped(m, (5, 16, 5), (12, 14, 7), (4, 15, 5), (8, 8, 8), STEEL, kinds=('plate',) * 4, gap=1)
     m.box('torso', -7, top - 7, -5, 14, 7, 10, STEEL, 'plate', marks={'front': {(x, y): STORM[5] for x, y in ((8, 0), (7, 1), (7, 2), (6, 3), (7, 3), (8, 3), (7, 4), (6, 5), (6, 6))}}); m.box('torso', -6.5, hip - 1, -4, 13, 3, 8, GOLD, 'plate')
     m.box('torso', -3, hip - 11, -4, 6, 11, 1, CLOTH_BLUE, 'cloth'); m.box('torso', -5, hip - 10, 3, 10, 10, 1, CLOTH_BLUE, 'cloth')
@@ -519,8 +519,8 @@ def king_below():
     moves(m, 24, heavy=1.3, twohand=False)
 
 
-def drowned_choirmaster():
-    m = Model('drowned_choirmaster')
+def choirmaster():
+    m = Model('choirmaster')
     m.bone('root', (0, 0, 0)); m.bone('torso', (0, 18, 0), 'root'); m.bone('head', (0, 34, 0), 'torso')
     robe(m, CLOTH_GREEN, 10, 18, 8, 6, y0=4)
     for i in range(8):  # arms of a squid under the robe
@@ -570,8 +570,8 @@ def human(name, skin, shirt, trousers, face, sleeve=None, kinds=('cloth', 'cloth
     return m, hip, top
 
 
-def hollow_baron():
-    m, hip, top = human('hollow_baron', DEEP, STEEL, STEEL, eyes(8, 4, 2, STORM[5]), kinds=('plate',) * 4)
+def baron():
+    m, hip, top = human('baron', DEEP, STEEL, STEEL, eyes(8, 4, 2, STORM[5]), kinds=('plate',) * 4)
     m.box('head', -5, top - .5, -5, 10, 9, 10, STEEL, 'plate', marks={'front': {**{(x, y): DEEP[0] for x in range(2, 8) for y in (4, 5)}, (3, 4): STORM[5], (6, 4): STORM[5], **{(4, y): DEEP[0] for y in range(6, 9)}, **{(5, y): DEEP[0] for y in range(6, 9)}}}); m.box('head', -5.5, top + 7, -5.5, 11, 2, 11, GOLD, 'plate')
     for x in (-5, -1, 3):
         m.box('head', x, top + 9, -5.5, 2, 3, 2, GOLD, 'plate'); m.box('head', x, top + 9, 3.5, 2, 3, 2, GOLD, 'plate')
@@ -581,8 +581,8 @@ def hollow_baron():
     moves(m)
 
 
-def mad_arcanist():
-    m, hip, top = human('mad_arcanist', SKIN, CLOTH_BLUE, CLOTH_BLUE, {**eyes(8, 3, 2, VIOLET[4], (2, 1), GREY[4]), (3, 6): SKIN[0], (4, 6): SKIN[0]})
+def arcanist():
+    m, hip, top = human('arcanist', SKIN, CLOTH_BLUE, CLOTH_BLUE, {**eyes(8, 3, 2, VIOLET[4], (2, 1), GREY[4]), (3, 6): SKIN[0], (4, 6): SKIN[0]})
     robe(m, CLOTH_BLUE, 8, hip + 2, 5, 4, y0=0)
     m.box('torso', -4.5, hip, -2.6, 9, 12, 5, CLOTH_BLUE, 'cloth', marks={'front': {(4, y): GOLD[4] for y in range(12)}}); m.box('head', -3, top - 6, -5, 6, 9, 2, GREY, 'cloth'); m.box('head', -4.5, top - 1, 0, 9, 7, 5, GREY, 'cloth'); m.box('head', -1, top + 2, -5.5, 2, 3, 2, SKIN)
     m.box('head', -7, top + 6, -7, 14, 1, 14, CLOTH_BLUE, 'cloth'); m.box('head', -4, top + 7, -4, 8, 4, 8, CLOTH_BLUE, 'cloth', marks={'front': {(x, 3): GOLD[4] for x in range(8)}}); m.bone('tip', (0, top + 11, 0), 'head', (-14, 0, 10)); m.box('tip', -2.5, top + 10, -2.5, 5, 5, 5, CLOTH_BLUE, 'cloth'); m.box('tip', -1, top + 15, -1, 2, 4, 2, CLOTH_BLUE, 'cloth')
@@ -595,8 +595,8 @@ def mad_arcanist():
     moves(m, 10)
 
 
-def bandit_chief():
-    m, hip, top = human('bandit_chief', SKIN, RUST, CLOTH_BLACK, {**eyes(8, 3, 2, SNOW[5], (1, 1), BEARD[0]), (5, 3): CLOTH_BLACK[0], (6, 3): CLOTH_BLACK[0], (5, 2): CLOTH_BLACK[0], (6, 2): CLOTH_BLACK[0], (4, 2): CLOTH_BLACK[0], (7, 1): CLOTH_BLACK[0], (3, 6): SKIN[0], (4, 6): SKIN[0], (5, 6): SKIN[0]}, sleeve=SKIN)
+def chief():
+    m, hip, top = human('chief', SKIN, RUST, CLOTH_BLACK, {**eyes(8, 3, 2, SNOW[5], (1, 1), BEARD[0]), (5, 3): CLOTH_BLACK[0], (6, 3): CLOTH_BLACK[0], (5, 2): CLOTH_BLACK[0], (6, 2): CLOTH_BLACK[0], (4, 2): CLOTH_BLACK[0], (7, 1): CLOTH_BLACK[0], (3, 6): SKIN[0], (4, 6): SKIN[0], (5, 6): SKIN[0]}, sleeve=SKIN)
     m.box('head', -4.5, top - 2, -4.6, 9, 4, 4, BEARD, 'cloth'); m.box('head', -4.5, top + 5, -4.5, 9, 4, 9, CLOTH_RED, 'cloth'); m.box('head', 2, top + 1, 3.5, 2, 6, 2, CLOTH_RED, 'cloth')
     m.box('torso', -5, hip + 5, -3, 10, 8, 6, BARK, 'fur'); m.box('torso', -4.5, hip, -2.6, 9, 3, 5, WOOD, 'plate', marks={'front': dots(GOLD[4], (4, 1), (4, 0), (3, 1), (5, 1))}); m.both('arm_l', 'arm_r', 3, top - 3, -3.5, 7, 5, 7, BARK, 'fur'); m.both('fore_l', 'fore_r', 3.5, top - 10, -2.5, 5, 4, 5, RUST, 'plate'); m.both('shin_l', 'shin_r', -.5, 0, -3, 5, 5, 6, RUST, 'cloth')
     m.box('fore_r', -7, top - 12, -14, 2, 2, 20, WOOD, 'bark'); m.box('fore_r', -7, top - 18, -14, 2, 13, 6, STEEL, 'crystal'); m.box('fore_r', -7, top - 16, -17, 2, 9, 3, STEEL, 'crystal')
@@ -610,8 +610,8 @@ def gravekeeper():
     moves(m, 16)
 
 
-def ghost_captain():
-    m, hip, top = human('ghost_captain', SEA, CLOTH_BLACK, CLOTH_BLACK, {**eyes(8, 3, 2, SNOW[5], (2, 1), SEA[0])})
+def captain():
+    m, hip, top = human('captain', SEA, CLOTH_BLACK, CLOTH_BLACK, {**eyes(8, 3, 2, SNOW[5], (2, 1), SEA[0])})
     m.box('head', -4, top - 5, -5, 8, 6, 2, SEA, 'cloth'); m.box('head', -2, top - 9, -5, 2, 5, 2, SEA); m.box('head', 1, top - 8, -5, 2, 4, 2, SEA)
     m.box('head', -7, top + 6, -5, 14, 2, 10, CLOTH_BLACK, 'cloth', marks={'front': {(x, 0): GOLD[4] for x in range(14)}}); m.box('head', -5, top + 8, -5.5, 10, 4, 3, CLOTH_BLACK, 'cloth', marks={'front': {(4, 1): BONE[5], (5, 1): BONE[5], (4, 2): BONE[5], (5, 2): BONE[5], (3, 3): BONE[4], (6, 3): BONE[4], (3, 0): BONE[4], (6, 0): BONE[4]}}); m.box('head', -4, top + 8, -2, 8, 3, 6, CLOTH_BLACK, 'cloth')
     m.box('torso', -4.5, hip - 6, -3, 9, 18, 6, CLOTH_BLUE, 'cloth', marks={'front': {**{(x, y): BONE[4] for x in (3, 4, 5) for y in range(0, 11)}, **{(2, y): GOLD[4] for y in range(1, 17, 3)}, **{(6, y): GOLD[4] for y in range(1, 17, 3)}}}); m.both('arm_l', 'arm_r', 3.5, top - 3, -3, 6, 4, 6, GOLD, 'plate'); m.both('fore_l', 'fore_r', 3.5, top - 9, -2.5, 5, 3, 5, CLOTH_BLUE, 'plate')
@@ -619,8 +619,8 @@ def ghost_captain():
     moves(m)
 
 
-def corsair_captain():
-    m, hip, top = human('corsair_captain', SKIN, CLOTH_RED, WOOD, {(3, 6): SKIN[0], (4, 6): SKIN[0], (5, 6): SKIN[0]})
+def corsair():
+    m, hip, top = human('corsair', SKIN, CLOTH_RED, WOOD, {(3, 6): SKIN[0], (4, 6): SKIN[0], (5, 6): SKIN[0]})
     m.box('head', -4.5, top + 3, -5, 9, 3, 2, WOOD, 'plate', marks={'front': {**dots(STORM[4], (1, 1), (2, 1), (6, 1), (7, 1)), (4, 1): WOOD[0]}}); m.box('head', -4.5, top + 4, -4.5, 9, 5, 9, WOOD, 'cloth'); m.box('head', -5.5, top, -3, 2, 6, 5, GREY, 'fur'); m.box('head', 3.5, top, -3, 2, 6, 5, GREY, 'fur')
     m.box('torso', -4.5, hip - 5, -2.8, 9, 17, 6, CLOTH_RED, 'cloth', marks={'front': {**{(4, y): GOLD[4] for y in range(1, 17, 2)}, **{(x, 11): WOOD[1] for x in range(9)}}}); m.box('torso', -4, top - 11, 3, 8, 10, 4, COPPER, 'plate'); m.box('torso', -3, top - 1, 4, 2, 4, 2, COPPER, 'plate'); m.box('torso', 1, top - 1, 4, 2, 6, 2, COPPER, 'plate')
     for e in (-1, 1):  # small folded wings of canvas
@@ -629,8 +629,8 @@ def corsair_captain():
     moves(m)
 
 
-def forge_master():
-    m = Model('forge_master')
+def forgemaster():
+    m = Model('forgemaster')
     hip, top, _ = biped(m, (6, 10, 6), (16, 14, 10), (6, 18, 7), (8, 8, 8), RUST, RUST, DEEP, RUST, ('flat', 'flat', 'flat', 'plate'), gap=2)
     m.cubes[-1]['marks'] = {'front': {**eyes(8, 3, 2, FLAME[5], (2, 1), DEEP[0])}}
     m.box('torso', -6, hip - 5, -6, 12, 15, 1, WOOD, 'cloth', marks={'front': dots(FLAME[3], (3, 4), (8, 7), (5, 10), (2, 12))}); m.box('torso', -8.5, hip, -5.5, 17, 3, 11, DEEP, 'plate'); m.box('head', -4.5, top - 4, -6, 9, 7, 3, DEEP, 'cloth'); m.box('head', -5, top + 5, -5, 10, 5, 10, DEEP, 'plate', marks={'front': {(x, 3): FLAME[4] for x in range(2, 8)}}); m.box('head', -2, top + 10, -2, 4, 4, 4, DEEP, 'plate'); m.box('head', -1, top + 14, -1, 2, 2, 2, FLAME, 'glow')
@@ -639,8 +639,8 @@ def forge_master():
     moves(m, 22, heavy=1.2)
 
 
-def brood_mother():
-    m = Model('brood_mother')
+def broodmother():
+    m = Model('broodmother')
     m.bone('root', (0, 0, 0)); m.bone('torso', (0, 9, 0), 'root')
     chitin = CLOTH_BLACK
     m.box('torso', -6, 6, -7, 12, 8, 12, chitin, 'fur'); m.bone('belly', (0, 11, 5), 'torso', (-12, 0, 0)); m.box('belly', -10, 4, 5, 20, 16, 20, chitin, 'fur', marks={'back': {(x, y): CORAL[3] for x, y in ((9, 4), (10, 4), (8, 5), (11, 5), (9, 7), (10, 7), (8, 9), (9, 9), (10, 9), (11, 9))}, 'up': {(x, y): CORAL[3] for x in range(20) for y in range(20) if abs(x - 9.5) < 1 + abs(y % 8 - 4) and y % 8 != 4 and 3 < y < 18}}); m.box('belly', -7, 20, 8, 14, 2, 14, chitin, 'fur')
@@ -668,8 +668,8 @@ def brood_mother():
         m.anims[n] = m.anims['cast']
 
 
-BOSSES = [stone_warden, hollow_watcher, sun_devourer, winter_queen, rootmother, storm_regent, king_below, drowned_choirmaster, undefeated]
-CHAMPIONS = [hollow_baron, mad_arcanist, bandit_chief, gravekeeper, ghost_captain, corsair_captain, forge_master, brood_mother]
+BOSSES = [stonewarden, watcher, devourer, winterqueen, rootmother, regent, king_below, choirmaster, undefeated]
+CHAMPIONS = [baron, arcanist, chief, gravekeeper, captain, corsair, forgemaster, broodmother]
 for f in BOSSES + CHAMPIONS:
     f()
 

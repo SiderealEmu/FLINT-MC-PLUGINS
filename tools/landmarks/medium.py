@@ -86,7 +86,7 @@ def castle():
         c.set(*q, candle(3))
     c.guard(-8, 1, -8, 'zombie', 'Hollow Knight', head='iron_helmet', chest='iron_chestplate', hand='iron_sword', health=40)
     c.guard(8, 1, -6, 'skeleton', 'Castle Archer', head='chainmail_helmet', hand='bow')
-    c.champion(0, 2, -16, 'hollow_baron')
+    c.champion(0, 2, -16, 'baron')
     # the yard
     c.box(-20, 0, 2, -12, 0, 12, 'coarse_dirt')
     c.shell(-22, 1, 0, -14, 5, 8, {'oak_planks': 3, 'spruce_planks': 1}); c.gable(-22, 0, -14, 8, 5, 'spruce', 'oak_planks'); c.box(-21, 5, 1, -15, 5, 7, 'air'); c.box(-18, 1, 8, -17, 3, 8, 'air')
@@ -219,7 +219,7 @@ def mage_tower():
     c.set(2, 1, -2, 'crafting_table'); c.set(-3, 1, 1, 'potted_warped_fungus'); c.pot(3, 1, 2, 'pots')
     c.guard(lean(12) - 2, 12, 2, 'vindicator', 'Enchanted Servant', head='golden_helmet', hand='golden_axe')
     c.guard(lean(23), 23, 0, 'witch', 'Apprentice'); c.guard(2, 1, 0, 'vindicator', 'Enchanted Servant', head='golden_helmet', hand='golden_axe')
-    c.champion(lean(34), 34, 1, 'mad_arcanist')
+    c.champion(lean(34), 34, 1, 'arcanist')
     place('mage_tower', "Arcanist's Tower", 'It leans, and should have fallen long ago. The one at the top holds it up by being angry.', c, land(FOREST, DARK, TAIGA, SWAMP, MEADOW, HILLS), 'land', 9, 'medium', icon='enchanting_table')
 
 
@@ -265,7 +265,7 @@ def fort():
     for q in ((4, 1, 8), (-4, 1, 9)):
         c.guard(*q, 'pillager', 'Bandit', hand='crossbow')
     c.guard(-5, 1, -6, 'vindicator', 'Bandit Cutthroat', hand='iron_axe', health=34); c.guard(5, 1, -6, 'vindicator', 'Bandit Cutthroat', hand='iron_axe', health=34); c.mob(6, 1, 2, 'ravager') if False else None
-    c.champion(0, 1, -11, 'bandit_chief')
+    c.champion(0, 1, -11, 'chief')
     place('bandit_fort', 'Bandit Fort', 'Palisade, towers and a chief with a price on their head. There are people in the cage.', c, land(PLAINS, TAIGA, SAVANNA, FOREST, SNOW), 'land', 10, 'medium', icon='crossbow')
 
 
