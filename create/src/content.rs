@@ -259,6 +259,7 @@ pub fn content() -> Content {
         .block(CustomBlock::new("andesite_tunnel", "Andesite Tunnel", tex!("andesite_tunnel_side")).top(tex!("andesite_tunnel_top")).bottom(tex!("andesite_tunnel_top")).material(WOODEN).hardness(1.0))
         .block(CustomBlock::new("brass_tunnel", "Brass Tunnel", tex!("brass_tunnel_side")).top(tex!("brass_tunnel_top")).bottom(tex!("brass_tunnel_top")).material(BlockMaterial::Metal).hardness(1.0))
         .block(CustomBlock::new("chute", "Chute", tex!("chute_side")).top(tex!("chute_top")).bottom(tex!("chute_top")).material(BlockMaterial::Metal).hardness(2.5))
+        .block(CustomBlock::new("smart_chute", "Smart Chute", tex!("smart_chute_side")).top(tex!("chute_top")).bottom(tex!("chute_top")).material(BlockMaterial::Metal).hardness(2.5))
         .block(CustomBlock::new("depot", "Depot", tex!("depot_side")).top(tex!("depot_top")).bottom(tex!("andesite_casing")).material(BlockMaterial::Stone).hardness(1.5))
         .block(CustomBlock::new("basin", "Basin", tex!("basin_side")).top(tex!("basin_top")).bottom(tex!("basin_side")).material(BlockMaterial::Stone).hardness(1.5))
         .block(

@@ -533,6 +533,11 @@ def main():
     frame(chute_top, IRON_DARK, IRON[1], 2)
     rect(chute_top, 3, 3, 13, 13, (40, 40, 42))
     save("chute_top", chute_top)
+    smart = chute_side.copy()
+    rect(smart, 0, 0, 16, 3, BRASS[1])
+    rect(smart, 0, 13, 16, 16, BRASS[1])
+    rect(smart, 6, 6, 10, 10, BRASS[2])
+    save("smart_chute_side", smart)
     # Funnels: a casing ring around a dark mouth with flaps.
     for name, pal, dark in [("andesite_funnel", ANDESITE, CASING_EDGE), ("brass_funnel", BRASS, BRASS_DARK)]:
         front = new(pal)

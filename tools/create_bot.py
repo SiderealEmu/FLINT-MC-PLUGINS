@@ -332,6 +332,45 @@ def main():
     r = op.run(f"data get block 42 {g} {z} Items", 0.5)
     expect("iron_ingot" in "".join(r) and "count: 20" in "".join(r), f"chutes carry the chest's ingots down into the chest below ({r})")
 
+    # 19b. A smart chute filtered to gold takes only the gold out of a chest of iron and
+    # gold, and while powered it takes nothing.
+    z = 40
+    op.run(f"setblock 42 {g} {z} chest")
+    op.run(f"setblock 42 {fy} {z} create:smart_chute", 0.5)
+    near(43, fy, z)
+    give_held("minecraft:gold_ingot")
+    use_until(42, fy, z, 5, "minecraft:gold_ingot")
+    op.run("clear CreateOp", 0.3)
+    op.run(f'setblock 42 {fy + 1} {z} chest{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:20}},{{Slot:1b,id:"minecraft:gold_ingot",count:7}}]}}', 0.5)
+    for _ in range(8):
+        op.pump(1.0)
+        r = "".join(op.run(f"data get block 42 {g} {z} Items", 0.5))
+        if "gold_ingot" in r and "count: 7" in r:
+            break
+    expect("gold_ingot" in r and "count: 7" in r and "iron_ingot" not in r, f"the smart chute passes only the gold ({r})")
+    op.run(f"setblock 41 {fy} {z} redstone_block", 0.3)
+    op.run(f'setblock 42 {fy + 1} {z} chest{{Items:[{{Slot:1b,id:"minecraft:gold_ingot",count:5}}]}}', 0.5)
+    op.pump(3.0)
+    r = "".join(op.run(f"data get block 42 {fy + 1} {z} Items", 0.5))
+    expect("count: 5" in r, f"a powered smart chute takes nothing ({r})")
+
+    # 19c. A chute put beside a column, over nothing, slants down into it: a chest's coal goes
+    # down a chute, across through the slanted one, and down the column into a chest.
+    z = 40
+    op.run(f"setblock 46 {g} {z} chest")
+    op.run(f"setblock 46 {fy} {z} create:chute")
+    op.run(f"setblock 47 {fy + 1} {z} create:chute", 0.5)
+    t = info(op, 47, fy + 1, z)
+    expect("slants down to the west" in t, f"the chute over nothing slants into the column ({t})")
+    op.run(f"setblock 47 {fy + 2} {z} create:chute")
+    op.run(f'setblock 47 {fy + 3} {z} chest{{Items:[{{Slot:0b,id:"minecraft:coal",count:12}}]}}', 0.5)
+    for _ in range(8):
+        op.pump(1.0)
+        r = "".join(op.run(f"data get block 46 {g} {z} Items", 0.5))
+        if "count: 12" in r:
+            break
+    expect("coal" in r and "count: 12" in r, f"the coal comes down through the slanted chute ({r})")
+
     # 20. A funnel on top of a chest puts items thrown into it into the chest.
     z = 16
     op.run(f"setblock 38 {fy} {z} chest")

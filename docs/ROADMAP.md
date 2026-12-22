@@ -48,10 +48,13 @@ item (its sequenced assembly recipe comes with phase 5).
 Belt funnels (taking passing items, stopping them when facing the flow, pushing items on)
 and andesite tunnels (one item of each stack to each side output). Brass tunnels: Create's
 seven distribution modes, linked tunnels on parallel belts, side filters (set by the side
-facing the player, since Flint does not say which face was clicked).
+facing the player, since Flint does not say which face was clicked). Smart chutes (filter,
+whole stacks, redstone lock) and slanted chutes (a chute beside a column over nothing hands
+items down and across into it; Flint does not say which face was clicked, so the slant is
+picked from the chutes around it).
 
 Still to do: belts between upright shafts (sideways belts), belt casings,
-dyeing belts, extended belt funnels, diagonal chutes, smart chutes; arms hung from a ceiling and arms that
+dyeing belts, extended belt funnels; arms hung from a ceiling and arms that
 play jukeboxes or cook on campfires; hoppers and funnels feeding deployers; the ejector's
 target picked by clicking.
 

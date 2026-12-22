@@ -810,6 +810,14 @@ impl Plugin for Create {
             }
             return Outcome::Cancel;
         }
+        if here_id == crate::chute::SMART_CHUTE {
+            if !self.first_use(player.id) {
+                return Outcome::Cancel;
+            }
+            if crate::chute::set_filter(self, &player, k, item.as_ref().map(|i| i.id.as_str())) {
+                return Outcome::Cancel;
+            }
+        }
         if crate::funnel::is_funnel(here_id) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -946,6 +954,7 @@ impl Plugin for Create {
                     ("create:depot", 2),
                     ("create:sand_paper", 1),
                     ("create:chute", 8),
+                    ("create:smart_chute", 2),
                     ("create:andesite_funnel", 4),
                     ("create:weighted_ejector", 2),
                     ("create:belt_connector", 8),

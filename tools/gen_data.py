@@ -41,7 +41,7 @@ SUPPORTED = {
     "deployer", "depot", "brass_hand", "electron_tube", "rose_quartz", "polished_rose_quartz",
     "sand_paper", "red_sand_paper",
     # Logistics.
-    "chute", "andesite_funnel", "brass_funnel", "weighted_ejector", "belt_connector", "item_vault",
+    "chute", "smart_chute", "andesite_funnel", "brass_funnel", "weighted_ejector", "belt_connector", "item_vault",
     # The mechanical arm.
     "mechanical_arm", "brass_casing", "precision_mechanism",
     "andesite_tunnel", "brass_tunnel",

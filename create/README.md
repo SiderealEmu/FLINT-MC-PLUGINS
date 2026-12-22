@@ -47,7 +47,11 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   press over a depot presses the item on it.
 - **Chutes:** stacked, they carry items down from a container or what is dropped on them
   into the container, chute or open air below; an encased fan under or over the column
-  blows the items up instead. Basins, depots and millstones take items from them too.
+  blows the items up instead. Basins, depots and millstones take items from them too. A
+  chute put beside a column, over nothing, slants down into the column's chute below.
+- **Smart chutes:** chutes with a filter (use an item on one; an empty hand clears it). They
+  take and pass on only that item, pull whole stacks from containers, and stop while
+  powered by redstone.
 - **Funnels** (andesite and brass): on a container, chute, basin or depot they put items
   thrown into them inside; use a wrench to make one extract instead, dropping what is
   behind it in front. Use an item on a brass funnel to filter by it (an empty hand clears
