@@ -904,6 +904,47 @@ def main():
     ctp = rc.copy()
     rect(ctp, 7, 3, 9, 13, IRON[0])
     save("controls_top", ctp)
+    # Wand of symmetry: a dark rod with a glowing blue crystal on top.
+    ws = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for i in range(2, 11):
+        rect(ws, i, 15 - i - 1, i + 2, 15 - i + 1, (70, 60, 80))
+    rect(ws, 10, 2, 14, 6, (90, 200, 240))
+    rect(ws, 11, 3, 13, 5, (200, 245, 255))
+    save("wand_of_symmetry", ws)
+    # Potato cannon: a copper barrel on a brass grip, held diagonally.
+    pc = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for i in range(3, 14):
+        rect(pc, i - 1, 15 - i - 1, i + 2, 15 - i + 2, (196, 120, 70))
+    for i in range(11, 15):
+        rect(pc, i - 1, 15 - i - 1, i + 1, 15 - i + 1, (60, 40, 30))
+    rect(pc, 2, 11, 6, 15, (200, 160, 60))
+    rect(pc, 6, 8, 8, 10, (230, 200, 90))
+    save("potato_cannon", pc)
+    # Sticker: andesite casing with a slime pad, flat or pushed out.
+    sti = casing()
+    rect(sti, 4, 4, 12, 12, (70, 120, 60))
+    save("sticker_in", sti)
+    sto = casing()
+    rect(sto, 2, 2, 14, 14, (110, 200, 90))
+    rect(sto, 5, 5, 11, 11, (150, 230, 120))
+    save("sticker_out", sto)
+    # Train signal: a lamp on train casing, green or red.
+    for name, lamp in (("signal_green", (60, 220, 90)), ("signal_red", (230, 50, 40))):
+        sg = rc.copy()
+        rect(sg, 4, 2, 12, 14, (24, 24, 28))
+        disc(sg, 8, 8, 3, lamp)
+        save(name, sg)
+    sgs = rc.copy()
+    rect(sgs, 6, 0, 10, 16, (40, 42, 48))
+    save("signal_side", sgs)
+    # Train observer: casing with a pressure plate and a red eye.
+    to = rc.copy()
+    rect(to, 2, 2, 14, 14, (150, 150, 156))
+    rect(to, 6, 6, 10, 10, RED)
+    save("track_observer_top", to)
+    tos = rc.copy()
+    rect(tos, 0, 0, 16, 3, (150, 150, 156))
+    save("track_observer_side", tos)
     # Rope pulley: andesite casing with a coil of rope; rope; the magnet.
     pe = shaft_end()
     save("pulley_end", pe)
