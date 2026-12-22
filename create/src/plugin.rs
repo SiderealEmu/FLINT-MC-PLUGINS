@@ -174,7 +174,7 @@ impl Create {
             crate::arm::removed(self, &k);
         }
         if e.part.is_belt() {
-            crate::belt::removed(self, k, e.part.kind == Kind::BeltPulley);
+            crate::belt::removed(self, k, matches!(e.part.kind, Kind::BeltPulley | Kind::SideBeltPulley));
         }
         machines::drop_contents(k, &e);
         self.forget(k);
@@ -792,12 +792,14 @@ impl Plugin for Create {
                 crate::belt::use_connector(self, &player, k);
                 return Outcome::Cancel;
             }
-            if matches!(kind, Kind::Belt | Kind::BeltPulley) {
+            if Part::new(kind, Orient::Fixed).is_belt() {
                 // A wrench does not turn a belt; sneaking with one takes it apart.
                 if held == WRENCH {
                     if player.sneaking {
                         server::break_block(pos, true);
                         self.remove_part(k);
+                    } else {
+                        crate::belt::uncase(self, k);
                     }
                     return Outcome::Cancel;
                 }

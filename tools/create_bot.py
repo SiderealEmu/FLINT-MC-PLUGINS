@@ -461,6 +461,39 @@ def main():
             break
     expect("create:iron_sheet" in t, f"the belt carries the ingot under the press into a depot ({t} / {info(op, 12, fy, z)})")
 
+    # 23b. A belt between two upright shafts lies on its side and carries the turn across
+    # to a shaft on the far pulley.
+    zs = 46  # (tests 24 on go on using the first belt's z)
+    op.run(f"setblock 10 {fy} {zs} create:creative_motor[facing=up]")
+    op.run(f"setblock 10 {fy + 1} {zs} create:shaft")
+    op.run(f"setblock 14 {fy + 1} {zs} create:shaft")
+    op.run(f"setblock 14 {fy + 2} {zs} create:shaft", 0.6)
+    near(12, fy, zs + 2)
+    give_held("create:belt_connector", 2)
+    t = ""
+    for _ in range(3):
+        op.use_on(10, fy + 1, zs, 1)
+        op.pump(0.6)
+        op.use_on(14, fy + 1, zs, 1)
+        op.pump(0.8)
+        t = info(op, 12, fy + 1, zs)
+        if "Mechanical Belt" in t:
+            break
+        print("  (belt not laid:", t, ")")
+    t2 = info(op, 14, fy + 2, zs)
+    expect("Mechanical Belt" in t and "16 RPM" in t2, f"a sideways belt turns the shaft on its far pulley ({t} / {t2})")
+    op.run("clear CreateOp", 0.3)
+    # Casing on a segment encases it; a wrench takes the casing off again.
+    give_held("create:andesite_casing")
+    cased = use_until(12, fy + 1, zs, 3, "andesite casing")
+    give_held("create:wrench")
+    op.use_on(12, fy + 1, zs, 3)
+    op.pump(0.6)
+    t = info(op, 12, fy + 1, zs)
+    expect(cased and "casing" not in t, f"andesite casing encases a belt segment and a wrench takes it off ({t})")
+    op.run("clear CreateOp", 0.3)
+    near(13, fy, z + 2)
+
     # 24. A deployer with sand paper over the same belt polishes rose quartz going by.
     op.run(f"setblock 9 {fy} {z} air")
     op.run(f"setblock 9 {fy} {z} create:depot")

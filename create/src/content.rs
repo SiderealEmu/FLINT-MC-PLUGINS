@@ -88,6 +88,9 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::Ejector, _) => Faces { side: tex!("deployer_side"), top: tex!("ejector_top"), bottom: tex!("andesite_casing"), front: Some(tex!("ejector_front")) },
         (Kind::Belt, _) => Faces { side: tex!("belt_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
         (Kind::BeltPulley, _) => Faces { side: tex!("belt_pulley_side"), top: tex!("belt_top"), bottom: tex!("belt_top"), front: Some(tex!("belt_side")) },
+        // On its side: the belt's face looks sideways, its edges up and down.
+        (Kind::SideBelt, _) => Faces { side: tex!("belt_top"), top: tex!("belt_side"), bottom: tex!("belt_side"), front: Some(tex!("belt_side")) },
+        (Kind::SideBeltPulley, _) => Faces { side: tex!("belt_top"), top: tex!("shaft_end"), bottom: tex!("shaft_end"), front: Some(tex!("belt_side")) },
         (Kind::Mixer, _) => Faces { side: tex!("mixer_side"), top: tex!("mixer_top"), bottom: tex!("mixer_bottom"), front: None },
         (Kind::Arm, _) => Faces { side: tex!("arm_side"), top: tex!("arm_top"), bottom: tex!("brass_casing"), front: None },
         (Kind::Press, _) => {
@@ -119,7 +122,7 @@ fn material(kind: Kind) -> BlockMaterial {
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector => WOODEN,
-        Kind::Belt | Kind::BeltPulley => BlockMaterial::Wool,
+        Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
         Kind::BrassEncasedShaft
         | Kind::AndesiteEncasedCogwheel
@@ -304,7 +307,7 @@ pub fn content() -> Content {
         if let Some(front) = f.front {
             b = b.front(front);
         }
-        if matches!(d.kind, Kind::Belt | Kind::BeltPulley) {
+        if matches!(d.kind, Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley) {
             // A belt comes from (and gives back) the belt item, laid between two shafts.
             b = b.hardness(0.8).drops(crate::belt::CONNECTOR, 1, 1);
         }
