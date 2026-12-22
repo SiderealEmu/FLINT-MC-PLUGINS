@@ -244,6 +244,8 @@ pub enum Kind {
     Bearing,
     /// The rope pulley (`PulleyBlock`): a shaft through it, level.
     RopePulley,
+    /// The elevator pulley (`ElevatorPulleyBlock`): the same, carrying a cabin to floors.
+    ElevatorPulley,
     /// The gantry shaft (`GantryShaftBlock`): a shaft along the way it faces; carriages run
     /// along a turning line of them.
     GantryShaft,
@@ -337,7 +339,7 @@ impl Part {
         match self.kind {
             Kind::Millstone | Kind::Drill | Kind::Saw => 4.0,
             Kind::Press | Kind::CrushingWheel => 8.0,
-            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Clockwork | Kind::RopePulley => 4.0,
+            Kind::Mixer | Kind::Deployer | Kind::Pump | Kind::HosePulley | Kind::Turntable | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Clockwork | Kind::RopePulley | Kind::ElevatorPulley => 4.0,
             Kind::Fan | Kind::Ejector | Kind::Arm | Kind::Crafter => 2.0,
             _ => 0.0,
         }

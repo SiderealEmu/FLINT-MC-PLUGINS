@@ -182,6 +182,14 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   and what is on the hour hand's far end (not stuck to it) as a minute hand, to the time
   of day. Sneak-use it with an empty hand to change which hand shows what (hours first,
   minutes first, or a 24-hour hour hand).
+- **Elevator pulley:** use it with an empty hand while its shaft turns to pick up the
+  cabin hanging below it (use it again to put the cabin down). The cabin needs one
+  redstone contact on a side; elevator contacts on the wall in front of that contact,
+  facing the cabin, are its floors. A redstone signal on a floor's contact, or using it
+  with an empty hand, calls the cabin there; it speeds up and slows down as Create's does,
+  and the floor's contact pulses when it arrives.
+- **Redstone contact:** two facing each other both give a signal; one moving on a
+  structure past another gives it a pulse.
 - **Seats:** use one to sit down (sneak to get up). A mob that walks onto a seat sits
   too; use the seat to send it off. Dye recolours a seat.
 - **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,

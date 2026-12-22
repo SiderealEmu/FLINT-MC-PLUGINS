@@ -107,6 +107,7 @@ fn faces(kind: Kind, style: Style) -> Faces {
         (Kind::Turntable, _) => Faces { side: tex!("turntable_side"), top: tex!("turntable_top"), bottom: tex!("shaft_end"), front: None },
         (Kind::SpeedController, _) => Faces { side: tex!("speed_controller_side"), top: tex!("speed_controller_top"), bottom: tex!("brass_casing"), front: None },
         (Kind::RopePulley, _) => Faces { side: tex!("pulley_side"), top: tex!("andesite_casing"), bottom: tex!("rope"), front: Some(tex!("pulley_end")) },
+        (Kind::ElevatorPulley, _) => Faces { side: tex!("elevator_pulley_side"), top: tex!("brass_casing"), bottom: tex!("elevator_belt"), front: Some(tex!("elevator_pulley_end")) },
         (Kind::Press, _) => {
             let t = axis_tex(Kind::Press);
             Faces { side: t.side_h, top: tex!("andesite_casing"), bottom: tex!("press_bottom"), front: None }
@@ -136,7 +137,7 @@ fn material(kind: Kind) -> BlockMaterial {
         }
         Kind::Millstone | Kind::CrushingWheel => BlockMaterial::Stone,
         Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Piston | Kind::StickyPiston | Kind::Bearing | Kind::Windmill | Kind::RopePulley => WOODEN,
-        Kind::Clockwork => BlockMaterial::Metal,
+        Kind::Clockwork | Kind::ElevatorPulley => BlockMaterial::Metal,
         Kind::GantryShaft => BlockMaterial::Metal,
         Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley => BlockMaterial::Wool,
         Kind::Shaft | Kind::Press | Kind::Drill | Kind::Saw | Kind::CreativeMotor | Kind::Arm => BlockMaterial::Metal,
@@ -424,6 +425,8 @@ pub fn content() -> Content {
         .block(CustomBlock::new("linear_chassis", "Linear Chassis", tex!("linear_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("secondary_linear_chassis", "Secondary Linear Chassis", tex!("secondary_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
         .block(CustomBlock::new("radial_chassis", "Radial Chassis", tex!("radial_chassis_side")).top(tex!("radial_chassis_end")).bottom(tex!("radial_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
+        .block(CustomBlock::new("redstone_contact", "Redstone Contact", tex!("contact_side")).front(tex!("contact_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing).emits_redstone())
+        .block(CustomBlock::new("elevator_contact", "Elevator Contact", tex!("elevator_contact_side")).front(tex!("elevator_contact_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Facing).emits_redstone())
         .block(CustomBlock::new("mechanical_harvester", "Mechanical Harvester", tex!("harvester_side")).front(tex!("harvester_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("mechanical_plough", "Mechanical Plough", tex!("plough_side")).front(tex!("plough_front")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("gantry_carriage", "Gantry Carriage", tex!("gantry_carriage_side")).front(tex!("gantry_carriage_front")).bottom(tex!("gantry_carriage_back")).material(WOODEN).hardness(1.5).turns(BlockTurn::Facing))

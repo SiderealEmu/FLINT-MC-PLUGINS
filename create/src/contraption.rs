@@ -502,7 +502,7 @@ pub fn act(id: i32) {
     let l = st.at;
     for b in server::structure_blocks(id) {
         let kind = world::id(&b.block);
-        if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH) {
+        if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | crate::elevator::CONTACT) {
             continue;
         }
         let Some(f) = facing(&b.block) else { continue };
@@ -520,6 +520,13 @@ pub fn act(id: i32) {
         let at = |p: Pos| BlockPos::in_dimension(l.dimension, p.x, p.y, p.z);
         let s = server::get_block(at(ahead));
         match kind {
+            crate::elevator::CONTACT => {
+                if world::id(&s) == crate::elevator::CONTACT
+                    && world::prop(&s, "facing").and_then(Dir::from_name) == Some(front.opposite())
+                {
+                    crate::elevator::touch(at(ahead));
+                }
+            }
             DRILL | SAW => {
                 if !needs_moving(&s) || !movable(&s) || server::get_block_info(&s).is_some_and(|i| i.hardness < 0.0) {
                     continue;

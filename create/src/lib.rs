@@ -15,6 +15,7 @@ pub mod pulley;
 pub mod redstone;
 pub mod whistle;
 pub mod seat;
+pub mod elevator;
 pub mod data;
 pub mod kinetics;
 pub mod recipes;

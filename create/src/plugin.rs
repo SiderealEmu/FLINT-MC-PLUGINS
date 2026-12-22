@@ -84,6 +84,12 @@ pub struct Create {
     pub whistles: HashMap<Key, crate::whistle::Whistle>,
     pub nixies: HashMap<Key, crate::nixie::Tube>,
     pub seats: HashMap<Key, crate::seat::Seat>,
+    pub elevators: HashMap<Key, crate::elevator::Elevator>,
+    pub elevator_orphans: Vec<(Key, String)>,
+    pub columns: HashMap<crate::elevator::Column, Key>,
+    pub contacts: std::collections::HashSet<Key>,
+    pub contacts_dirty: std::collections::HashSet<Key>,
+    pub pulses: HashMap<Key, u64>,
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
     /// the first corner each player glued, chassis and their range forms.
     pub pistons: HashMap<Key, crate::piston::Piston>,
@@ -340,6 +346,7 @@ impl Create {
         crate::whistle::block_changed(self, pos, old, new);
         crate::nixie::block_changed(self, pos, old, new);
         crate::seat::block_changed(self, pos, old, new);
+        crate::elevator::block_changed(self, pos, old, new);
         crate::contraption::block_changed(self, pos, old, new);
         crate::piston::block_changed(self, pos, old, new);
         crate::bearing::block_changed(self, pos, old, new);
@@ -387,6 +394,7 @@ impl Create {
         crate::whistle::tick(self);
         crate::nixie::tick(self);
         crate::seat::tick(self);
+        crate::elevator::tick(self);
         crate::piston::tick(self);
         crate::bearing::tick(self);
         crate::pulley::tick(self);
@@ -515,6 +523,9 @@ impl Create {
                     s += &crate::crafter::describe(self, k);
                 }
                 if let Some(p) = crate::pulley::describe(self, k) {
+                    s += &format!(" §7| {p}");
+                }
+                if let Some(p) = crate::elevator::describe(self, k) {
                     s += &format!(" §7| {p}");
                 }
                 if let Some(b) = crate::bearing::describe(self, k) {
@@ -868,8 +879,14 @@ impl Plugin for Create {
     }
 
     /// A clutch or gearshift hears its redstone (`neighborChanged` in Create).
-    fn on_redstone(&mut self, pos: BlockPos, _block: String, power: u8, _was: u8) -> Outcome {
+    fn on_redstone(&mut self, pos: BlockPos, block: String, power: u8, was: u8) -> Outcome {
         let k = state::key(&pos);
+        if world::id(&block) == crate::elevator::FLOOR {
+            if power > 0 && was == 0 {
+                crate::elevator::call(self, pos);
+            }
+            return Outcome::Allow;
+        }
         if self.gadgets.contains_key(&k) {
             crate::redstone::redstone(self, k, power);
             return Outcome::Allow;
@@ -939,6 +956,16 @@ impl Plugin for Create {
         if crate::bearing::is_bearing(world::id(&here_state)) && held.is_empty() && self.bearings.get(&k).is_some_and(|b| b.windmill || (b.clock && player.sneaking)) {
             if self.first_use(player.id) {
                 crate::bearing::interact(self, &player, k, held);
+            }
+            return Outcome::Cancel;
+        }
+        if held.is_empty() && !player.sneaking && matches!(world::id(&here_state), crate::elevator::PULLEY | crate::elevator::FLOOR) {
+            if self.first_use(player.id) {
+                if world::id(&here_state) == crate::elevator::PULLEY {
+                    crate::elevator::clicked(self, &player, k);
+                } else if !crate::elevator::call(self, pos) {
+                    server::send_action_bar(player.id, "§6Elevator Contact§7: §cno cabin runs along this wall");
+                }
             }
             return Outcome::Cancel;
         }
