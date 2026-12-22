@@ -31,6 +31,14 @@ pub enum Heat {
     Superheated,
 }
 
+/// A recipe the mechanical crafter makes. Cells and ingredients index
+/// `data::GRID_INGREDIENTS` from 1 (0: an empty cell).
+#[derive(Debug)]
+pub enum Grid {
+    Shaped { name: &'static str, width: u8, height: u8, cells: &'static [u16], mirrored: bool, result: &'static str, count: u8 },
+    Shapeless { name: &'static str, ingredients: &'static [u16], result: &'static str, count: u8 },
+}
+
 /// One step of a sequenced assembly: the recipe it runs on the transitional item.
 #[derive(Debug)]
 pub enum AsmStep {

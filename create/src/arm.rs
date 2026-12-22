@@ -43,9 +43,10 @@ pub enum Point {
     Saw,
     Composter,
     Anchor,
+    Crafter,
 }
 
-const POINTS: [(Point, &str); 12] = [
+const POINTS: [(Point, &str); 13] = [
     (Point::Basin, "basin"),
     (Point::Belt, "belt"),
     (Point::Burner, "blaze_burner"),
@@ -55,6 +56,7 @@ const POINTS: [(Point, &str); 12] = [
     (Point::Depot, "depot"),
     (Point::Funnel, "funnel"),
     (Point::Millstone, "millstone"),
+    (Point::Crafter, "mechanical_crafter"),
     (Point::Saw, "saw"),
     (Point::Composter, "composter"),
     (Point::Anchor, "respawn_anchor"),
@@ -69,7 +71,7 @@ impl Point {
     }
     /// `DepositOnlyArmInteractionPoint`: nothing is taken from these.
     pub fn deposit_only(self) -> bool {
-        matches!(self, Point::Burner | Point::Funnel | Point::Crusher | Point::Saw | Point::Anchor)
+        matches!(self, Point::Burner | Point::Funnel | Point::Crusher | Point::Saw | Point::Anchor | Point::Crafter)
     }
     fn display(self) -> &'static str {
         match self {
@@ -85,6 +87,7 @@ impl Point {
             Point::Saw => "Mechanical Saw",
             Point::Composter => "Composter",
             Point::Anchor => "Respawn Anchor",
+            Point::Crafter => "Mechanical Crafter",
         }
     }
 }
@@ -263,6 +266,7 @@ pub fn classify(c: &Create, k: &Key) -> Option<Point> {
         match (e.part.kind, e.part.orient) {
             (Kind::Deployer, _) => return Some(Point::Deployer),
             (Kind::Millstone, _) => return Some(Point::Millstone),
+            (Kind::Crafter, _) => return Some(Point::Crafter),
             // `SawType`: only a saw facing up.
             (Kind::Saw, Orient::Facing(Dir::Up)) => return Some(Point::Saw),
             _ => {}
@@ -292,6 +296,7 @@ pub fn insert(c: &mut Create, k: &Key, point: Point, id: &str, count: u32, simul
     match point {
         Point::Basin | Point::Belt | Point::Chute | Point::Depot | Point::Millstone => inv::insert(c, k, id, count, simulate),
         Point::Deployer => crate::deployer::deployer_insert(c, k, id, count, simulate),
+        Point::Crafter => crate::crafter::insert(c, k, id, count, simulate),
         // `FunnelPoint.insert`: through the funnel into what it is on.
         Point::Funnel => {
             let Some(f) = c.funnels.get(k) else { return count };

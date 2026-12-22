@@ -5,6 +5,7 @@
 
 pub mod assembly;
 pub mod blocks;
+pub mod crafter;
 pub mod data;
 pub mod kinetics;
 pub mod recipes;

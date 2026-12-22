@@ -123,6 +123,13 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   angle, turn for a distance, wait some ticks, wait for a redstone pulse, end), each at
   forwards, back or double speed.
 - **Turntable:** turned from below, it turns players, mobs and items standing on it.
+- **Mechanical crafter:** crafters side by side, facing the same way and turned as cogs,
+  each hold one item. A new crafter points at the crafter it was placed beside (the wrench
+  turns where it points); items pass along the pointing to the last crafter, which crafts
+  the grid they make (any crafting table recipe, or Create's bigger mechanical crafting
+  ones such as the crushing wheel) and puts the result into what it points at. They start
+  once every crafter holds an item or a slot cover, or on a redstone signal. An empty hand
+  takes an item back; using one while they work throws the whole grid out.
 - **Sequenced assembly:** a golden sheet becomes a precision mechanism after five loops
   of a deployer adding a cogwheel, a large cogwheel and an iron nugget; powdered
   obsidian becomes a sturdy sheet after a spout fills it with lava and a press presses it

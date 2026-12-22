@@ -870,6 +870,28 @@ def main():
     t = info(op, 80, fy, zd)
     expect("incomplete_precision_mechanism" in t, f"the deployer starts a golden sheet off as a precision mechanism ({t} / {info(op, 80, fy + 2, zd)})")
 
+    # 37. Four mechanical crafters in a square, driven by a cogwheel beside them, pass four
+    # oak planks along their chain and craft a crafting table into the depot above the last.
+    zc2 = 116
+    op.run(f"setblock 82 {fy} {zc2 - 1} create:creative_motor[facing=south]")
+    op.run(f"setblock 82 {fy} {zc2} create:cogwheel[axis=z]")
+    for (cx, cy) in ((80, fy), (81, fy), (80, fy + 1), (81, fy + 1)):
+        op.run(f"setblock {cx} {cy} {zc2} create:mechanical_crafter[facing=south]", 0.3)
+    op.run(f"setblock 80 {fy + 2} {zc2} create:depot", 0.5)
+    print("  ", info(op, 81, fy + 1, zc2), "/", info(op, 80, fy + 1, zc2))
+    near(80, fy, zc2 + 2)
+    for (cx, cy) in ((80, fy), (81, fy), (80, fy + 1), (81, fy + 1)):
+        give_held("minecraft:oak_planks", 1)
+        op.use_on(cx, cy, zc2, 3)
+        op.pump(0.6)
+    t = ""
+    for _ in range(12):
+        op.pump(2.0)
+        t = info(op, 80, fy + 2, zc2)
+        if "crafting_table" in t:
+            break
+    expect("crafting_table" in t, f"the crafters craft a crafting table into the depot ({t} / {info(op, 80, fy + 1, zc2)} / {info(op, 81, fy, zc2)})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
