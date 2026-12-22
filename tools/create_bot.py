@@ -534,6 +534,13 @@ def main():
         if "emerald" in t:
             break
     expect("emerald" in t, f"a funnel at the belt's start puts the chest's emeralds on it ({t})")
+    # A wrench makes a funnel facing along a flat belt reach out over it.
+    give_held("create:wrench")
+    op.use_on(16, fy + 1, z, 3)
+    op.pump(0.6)
+    t = info(op, 16, fy + 1, z)
+    expect("reaches over the belt" in t, f"the wrench extends the belt funnel ({t})")
+    op.run("clear CreateOp", 0.3)
 
     # 25c. An andesite tunnel on the belt with a depot beside it splits one item off a stack.
     op.run(f"setblock 9 {fy} {z} air")

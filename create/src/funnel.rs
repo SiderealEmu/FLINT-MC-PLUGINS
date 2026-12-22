@@ -24,6 +24,9 @@ pub struct Funnel {
     pub brass: bool,
     pub extracting: bool,
     pub filter: Option<String>,
+    /// A funnel on a flat belt facing along it, reaching out over the belt
+    /// (`BeltFunnelBlock.Shape.EXTENDED`): it meets items at the near edge of its segment.
+    pub extended: bool,
     pub cooldown: i32,
     /// The last item it dropped: it waits until that has moved away (`lastObserved`).
     pub last: Option<i32>,
@@ -34,15 +37,18 @@ pub fn is_funnel(id: &str) -> bool {
 }
 
 pub fn save_funnel(k: &Key, f: &Funnel) {
-    save_thing(k, "funnel", format!("{}|{}|{}", f.brass as u8, f.extracting as u8, f.filter.clone().unwrap_or_default()));
+    save_thing(k, "funnel", format!("{}|{}|{}|{}", f.brass as u8, f.extracting as u8, f.extended as u8, f.filter.clone().unwrap_or_default()));
 }
 
 pub fn load_funnel(data: &str) -> Funnel {
-    let p: Vec<&str> = data.splitn(3, '|').collect();
+    let p: Vec<&str> = data.splitn(4, '|').collect();
+    // Saved before extended funnels: brass|extracting|filter.
+    let (extended, filter) = if p.len() == 4 { (p[2] == "1", p.get(3)) } else { (false, p.get(2)) };
     Funnel {
         brass: p.first() == Some(&"1"),
         extracting: p.get(1) == Some(&"1"),
-        filter: p.get(2).filter(|f| !f.is_empty()).map(|f| f.to_string()),
+        extended,
+        filter: filter.filter(|f| !f.is_empty()).map(|f| f.to_string()),
         cooldown: 0,
         last: None,
     }
@@ -86,10 +92,19 @@ pub fn insert_through(c: &mut Create, k: &Key, id: &str, count: u32) -> u32 {
 
 /// The wrench switches a funnel between collecting and extracting.
 pub fn wrench(c: &mut Create, player: &Player, k: Key) {
+    // `BeltFunnelBlock.onWrenched`: on a flat belt, facing along it, the funnel reaches out
+    // over the belt or draws back.
+    let along = crate::belt::under(c, &k).is_some() && crate::belt::axis_under(c, &k) == Some(facing_of(&k).axis());
     let Some(f) = c.funnels.get_mut(&k) else { return };
-    f.extracting = !f.extracting;
-    let what = if f.extracting { "§eextracts from" } else { "§ainserts into" };
-    server::send_action_bar(player.id, &format!("§6Funnel§7: {what} §7what it is on"));
+    if along {
+        f.extended = !f.extended;
+        let what = if f.extended { "reaches out over the belt" } else { "draws back" };
+        server::send_action_bar(player.id, &format!("§6Funnel§7: {what}"));
+    } else {
+        f.extracting = !f.extracting;
+        let what = if f.extracting { "§eextracts from" } else { "§ainserts into" };
+        server::send_action_bar(player.id, &format!("§6Funnel§7: {what} §7what it is on"));
+    }
     let f = f.clone();
     save_funnel(&k, &f);
     server::play_sound("minecraft:block.wooden_trapdoor.click", state::block_pos(&k).center(), 0.6, 1.2, None);
@@ -227,6 +242,23 @@ fn extract(c: &mut Create, k: Key, dir: Dir, behind: Key, f: Funnel) {
 pub fn describe(f: &Funnel) -> String {
     let name = if f.brass { "Brass Funnel" } else { "Andesite Funnel" };
     let mode = if f.extracting { "extracts" } else { "inserts" };
+    let mode = if f.extended { format!("{mode} §7| §freaches over the belt") } else { mode.to_string() };
     let filter = f.filter.as_deref().map(|x| format!(" §7| only §f{x}")).unwrap_or_default();
     format!("§6{name}§7: §f{mode}{filter}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn funnels_round_trip() {
+        let f = Funnel { brass: true, extended: true, filter: Some("minecraft:coal".into()), ..Default::default() };
+        let data = format!("{}|{}|{}|{}", f.brass as u8, f.extracting as u8, f.extended as u8, f.filter.clone().unwrap());
+        let back = load_funnel(&data);
+        assert!(back.brass && back.extended && !back.extracting && back.filter.as_deref() == Some("minecraft:coal"));
+        // Funnels saved before extended ones still load.
+        let old = load_funnel("1|1|minecraft:coal");
+        assert!(old.extracting && !old.extended && old.filter.as_deref() == Some("minecraft:coal"));
+    }
 }
