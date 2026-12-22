@@ -69,9 +69,9 @@ def build(biomes):
             'debug_functions': [], 'default_fluid': 'minecraft:lava', 'disable_mob_generation': False,
             'legacy_random_source': True, 'material_rule': f'{NS}:nether', 'noise': {'height': height, 'min_y': 0},
             'noise_router': router, 'sea_level': 32, 'spawn_target': []})
-        put(f'{NS}/dimension{tall}', {
+        put('tall/minecraft/dimension/the_nether' if tall else 'minecraft/dimension/the_nether', {
             'type': 'minecraft:the_nether',  # 256 blocks high already
-            'generator': {'type': 'minecraft:noise', 'settings': f'{NS}:nether{tall}', 'biome_source': source(biomes)}})
+            'generator': {'type': 'minecraft:noise', 'settings': f'{NS}:nether{tall}', 'biome_source': {**source(biomes), 'preset': None}}})  # merged into the game's file: null takes its preset out
     put(f'{NS}/worldgen/material_rule/nether', materials(biomes))
 
 

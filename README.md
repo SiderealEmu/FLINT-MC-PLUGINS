@@ -7,6 +7,7 @@ to install on their side.
 | Plugin | What it is |
 |---|---|
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
+| [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
@@ -37,6 +38,6 @@ built for 0.33 (the version of `flint-plugin` in `Cargo.lock`).
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, `tools/maps_bot.py` for Maps, `tools/uniquemobs_bot.py` for Unique Mobs, and
+Skywright, `tools/maps_bot.py` for Maps, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/emberdeep_bot.py` for Emberdeep, and
 `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.
