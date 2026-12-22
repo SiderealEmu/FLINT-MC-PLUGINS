@@ -559,7 +559,7 @@ impl UniqueMobs {
 
     /// Find mini-bosses that came back with their chunk.
     fn search(&mut self, players: &[Player]) {
-        for d in [Dimension::Overworld, Dimension::Nether, Dimension::TheEnd] {
+        for d in server::dimensions().into_iter().map(|d| d.dimension) {
             if !players.iter().any(|p| p.location.dimension == d) {
                 continue;
             }

@@ -39,7 +39,15 @@ dependencies = [
 name = "create"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.36.0",
+ "dims",
+ "flint-plugin 0.38.0",
+]
+
+[[package]]
+name = "dims"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.38.0",
 ]
 
 [[package]]
@@ -52,8 +60,9 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "essentials"
 version = "0.1.0"
 dependencies = [
+ "dims",
  "fastrand",
- "flint-plugin 0.36.0",
+ "flint-plugin 0.38.0",
  "serde",
  "serde_json",
  "toml",
@@ -87,8 +96,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.36.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC#782f8afe441ef5eb273e294d86108100b21a3483"
+version = "0.38.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC#432003f11285f145125ace68fa7f575880406da9"
 dependencies = [
  "wit-bindgen",
 ]
@@ -96,7 +105,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.39.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#d67bad738f7afae96b1cd035e76899b805219f36"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?branch=claude%2Fproject-thread-d2ks1s#bac13a9635860ce491bfb4cb7502670798cdfa36"
 dependencies = [
  "wit-bindgen",
 ]
@@ -173,7 +182,8 @@ dependencies = [
 name = "maps"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.36.0",
+ "dims",
+ "flint-plugin 0.38.0",
  "miniz_oxide 0.8.9",
  "serde",
  "serde_json",
@@ -315,7 +325,8 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "skills"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.36.0",
+ "dims",
+ "flint-plugin 0.38.0",
  "toml",
 ]
 
@@ -323,7 +334,8 @@ dependencies = [
 name = "skywright"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.36.0",
+ "dims",
+ "flint-plugin 0.38.0",
 ]
 
 [[package]]
@@ -386,7 +398,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "uniquemobs"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.36.0",
+ "flint-plugin 0.38.0",
  "png",
  "serde",
  "toml",
@@ -430,7 +442,8 @@ dependencies = [
 name = "waystones"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.36.0",
+ "dims",
+ "flint-plugin 0.38.0",
 ]
 
 [[package]]

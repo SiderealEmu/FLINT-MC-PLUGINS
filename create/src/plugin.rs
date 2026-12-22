@@ -37,6 +37,10 @@ pub struct Create {
     pub fan_items: HashMap<i32, (crate::recipes::FanKind, i32)>,
     /// The last tick each player used something, so one click counts once.
     last_use: HashMap<i32, u64>,
+    pub cannon_ready: HashMap<i32, u64>,
+    pub mirroring: bool,
+    pub wand_forms: HashMap<u32, ()>,
+    pub shots: HashMap<i32, crate::cannon::Shot>,
     /// Creative motor forms waiting for an answer: form id -> motor.
     motor_forms: HashMap<u32, Key>,
     /// What basins hold, blaze burners' fuel, and the blocks between crushing wheels.
@@ -101,6 +105,8 @@ pub struct Create {
     pub stations: HashMap<Key, crate::train::Station>,
     pub station_forms: HashMap<u32, Key>,
     pub trains: HashMap<i32, crate::train::Train>,
+    pub signals: std::collections::HashSet<Key>,
+    pub track_observers: std::collections::HashSet<Key>,
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
     /// the first corner each player glued, chassis and their range forms.
     pub pistons: HashMap<Key, crate::piston::Piston>,
@@ -412,6 +418,7 @@ impl Create {
         crate::cart::tick(self);
         crate::display::tick(self);
         crate::train::tick(self);
+        crate::cannon::tick(self);
         crate::piston::tick(self);
         crate::bearing::tick(self);
         crate::pulley::tick(self);
@@ -847,6 +854,7 @@ impl Plugin for Create {
     }
 
     fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, face: Direction) -> Outcome {
+        crate::symmetry::placed(self, &player, pos, &block);
         if let Some(part) = blocks::parse(&block) {
             let out = self.place(&player, pos, part);
             if part.kind == Kind::Arm {
@@ -861,7 +869,8 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
-    fn on_block_break(&mut self, player: Player, pos: BlockPos, _block: String) -> Outcome {
+    fn on_block_break(&mut self, player: Player, pos: BlockPos, block: String) -> Outcome {
+        crate::symmetry::broken(self, &player, pos, &block);
         let k = state::key(&pos);
         // With the arm in hand, breaking a picked point forgets it instead.
         if player.held_item.as_ref().is_some_and(|i| i.id == crate::arm::ARM) && crate::arm::deselect(self, &player, k) {
@@ -875,6 +884,14 @@ impl Plugin for Create {
 
     fn on_block_change(&mut self, pos: BlockPos, old: String, new: String, _cause: BlockCause) -> Outcome {
         self.changed(pos, &old, &new);
+        Outcome::Allow
+    }
+
+    fn on_projectile_hit(&mut self, projectile: Entity, _shooter: Option<i32>, hit: ProjectileHit) -> Outcome {
+        if crate::cannon::hit(self, &projectile, &hit) {
+            server::remove_entity(projectile.id);
+            return Outcome::Cancel;
+        }
         Outcome::Allow
     }
 
@@ -913,6 +930,10 @@ impl Plugin for Create {
     /// A clutch or gearshift hears its redstone (`neighborChanged` in Create).
     fn on_redstone(&mut self, pos: BlockPos, block: String, power: u8, was: u8) -> Outcome {
         let k = state::key(&pos);
+        if world::id(&block) == crate::contraption::STICKER {
+            crate::contraption::sticker_power(pos, &block, power);
+            return Outcome::Allow;
+        }
         if world::id(&block) == crate::elevator::FLOOR {
             if power > 0 && was == 0 {
                 crate::elevator::call(self, pos);
@@ -964,6 +985,25 @@ impl Plugin for Create {
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::symmetry::WAND) {
+            if self.first_use(player.id) {
+                match (block, server::clicked()) {
+                    (Some(b), Some(cl)) => crate::symmetry::use_on(&player, b, cl.face),
+                    (Some(b), None) => match player.target_block(8.0) {
+                        Some(t) => crate::symmetry::use_on(&player, b, t.face),
+                        None => crate::symmetry::use_on(&player, b, Direction::Up),
+                    },
+                    (None, _) => crate::symmetry::use_air(self, &player),
+                }
+            }
+            return Outcome::Cancel;
+        }
+        if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == crate::cannon::CANNON) {
+            if self.first_use(player.id) {
+                crate::cannon::fire(self, &player);
+            }
+            return Outcome::Cancel;
+        }
         // Nuggets of experience (`ExperienceNuggetItem.use`): 3 experience each; sneaking
         // uses the whole stack.
         if hand == Hand::MainHand && item.as_ref().is_some_and(|i| i.id == "create:experience_nugget") {
@@ -1274,6 +1314,12 @@ impl Plugin for Create {
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if self.wand_forms.remove(&form).is_some() {
+            if let FormResponse::Values(values) = response {
+                crate::symmetry::form(&player, values);
+            }
+            return Outcome::Allow;
+        }
         if let Some(k) = self.station_forms.remove(&form) {
             if let FormResponse::Values(values) = response {
                 crate::train::set_form(self, &player, k, values);
@@ -1352,6 +1398,12 @@ impl Plugin for Create {
             return Outcome::Allow;
         };
         match args.first().map(String::as_str) {
+            Some("mirror") if args.len() == 2 => {
+                // `/create mirror <0-4>`: the wand form's choice of mirror, for operators.
+                let ok = args[1].parse::<usize>().is_ok_and(|i| crate::symmetry::set_kind(&p, i));
+                server::reply(if ok { "Mirror set." } else { "§cHold a wand of symmetry with a mirror, and give 0 to 4." });
+                return Outcome::Allow;
+            }
             Some("station") if args.len() >= 5 => {
                 // `/create station <x> <y> <z> <what>`: what the station's form does, for
                 // operators and command blocks.

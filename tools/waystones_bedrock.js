@@ -40,7 +40,9 @@ async function main() {
   })
   c.once('resource_pack_stack', () => answerPack('completed', 'resourcepackstackfinished'))
   let start
-  c.once('start_game', p => { start = p })
+  // The library asks for chunks half a second after it joins, which is too early while a
+  // bigger pack is still on its way. The game asks once it has started.
+  c.once('start_game', p => { start = p; c.queue('request_chunk_radius', { chunk_radius: 10 }) })
   await new Promise(r => c.once('spawn', r))
   await sleep(1000)
   check('the pack arrives whole', info && Number(info.size) === size, [size, chunks])

@@ -28,9 +28,35 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.36 (the version of `flint-plugin` in `Cargo.lock`).
+built for 0.38 (the version of `flint-plugin` in `Cargo.lock`).
+
+`dims` is no plugin but a small library they share: it gives a data pack's dimension a number
+that a plugin can save.
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
+
+## Before anyone gets the files: the join test
+
+    tools/join_test.sh <flint binary> <folder with the .wasm files>
+
+Run it on every set of files, always with all the plugins together. It starts a server of
+its own, joins it as a Bedrock console does (over NetherNet, waiting at the resource pack
+question as a person would) and with the official Java game, and says PASS or FAILED. It
+takes about a minute. `tools/java_client/setup.sh` installs what the Java part needs;
+`--no-java` leaves that part out.
+
+Scripted Bedrock clients read past mistakes that make an Xbox leave with "Door" and no
+reason. So `tools/client_check` checks what the server sends against Mojang's own data:
+
+- every block has its item at the number the game looks for it at (`255 - block number`);
+- the data of blocks and items has the types Mojang's own has, and nothing is left over in a
+  packet, there twice, or named in a recipe or the creative list without being there;
+- the pack has no file twice, only names and pictures consoles take, and every picture,
+  shape and texture that something asks for.
+
+It can't draw the game or know the rules only the real game has. Its NOTE lines name data
+that Mojang's blocks and items have no example of. A new kind of content still needs one look
+on a real console, phone or PC.
 
 ## Testing on a real server
 

@@ -1,0 +1,10 @@
+[package]
+name = "dims"
+version = "0.1.0"
+edition = "2024"
+description = "Numbers for dimensions that a plugin can save, those of data packs included"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]
+flint-plugin = { workspace = true }

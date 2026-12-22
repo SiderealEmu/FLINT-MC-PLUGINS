@@ -10,4 +10,5 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+dims = { workspace = true }
 flint-plugin = { workspace = true }

@@ -1358,6 +1358,130 @@ def main():
     where = [x for x in range(226, 243) if passed(op, f"if block {x} {fy + 1} {zt} create:small_bogey", 0.2)]
     expect(built and "a train is here" in there and landed, f"a train runs from Alpha to Beta on its schedule ({built}, {r}, {there}, {landed}, {r2}, bogeys at {where})")
 
+    # 52. A train signal with a redstone signal shows red and holds a train on its schedule
+    # before it; without the signal the train goes on to its station.
+    zs2 = 280
+    near(224, fy, zs2 - 4)
+    op.run(f"fill 218 {fy} {zs2 - 1} 244 {fy + 3} {zs2 + 2} air")
+    op.run(f"fill 220 {fy} {zs2} 242 {fy} {zs2} create:track[facing=east]")
+    op.run(f"setblock 222 {fy} {zs2 + 1} create:track_station")
+    op.run(f"setblock 238 {fy} {zs2 + 1} create:track_station")
+    op.run(f"setblock 231 {fy} {zs2 + 1} create:track_signal[facing=north]")
+    op.run(f"setblock 233 {fy} {zs2 - 1} create:track_observer")
+    op.run(f"setblock 231 {fy} {zs2 + 2} minecraft:redstone_block")
+    op.run(f"setblock 223 {fy + 1} {zs2} create:small_bogey[facing=east]")
+    op.run(f"setblock 224 {fy + 1} {zs2} create:controls[facing=east]")
+    op.run(f"setblock 225 {fy + 1} {zs2} create:small_bogey[facing=east]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(223, fy + 1, zs2, 2)
+    op.pump(0.5)
+    op.use_on(225, fy + 1, zs2, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station 222 {fy} {zs2 + 1} name Gamma", 0.3)
+    op.run(f"create station 238 {fy} {zs2 + 1} name Delta", 0.3)
+    op.run(f"create station 222 {fy} {zs2 + 1} assemble", 0.5)
+    op.run(f"create station 222 {fy} {zs2 + 1} schedule 0 Delta", 0.3)
+    near(232, fy, zs2 - 4)
+    op.pump(7.0)
+    sig = info(op, 231, fy, zs2 + 1)
+    held = "red" in sig and "no train" in info(op, 238, fy, zs2 + 1)
+    watched = info(op, 233, fy, zs2 - 1)
+    op.run(f"setblock 231 {fy} {zs2 + 2} minecraft:air", 0.3)
+    there = ""
+    for _ in range(12):
+        op.pump(1.0)
+        there = info(op, 238, fy, zs2 + 1)
+        if "a train is here" in there:
+            break
+    op.pump(1.0)
+    op.run(f"create station 238 {fy} {zs2 + 1} apart", 0.6)
+    expect(held and "a train is here" in there, f"a red signal holds the train, then lets it go ({held}, {sig}, {there})")
+    passing = ""
+    op.run(f"create station 238 {fy} {zs2 + 1} assemble", 0.5)
+    op.run(f"create station 238 {fy} {zs2 + 1} schedule 0 Gamma", 0.3)
+    for _ in range(14):
+        op.pump(0.5)
+        passing = info(op, 233, fy, zs2 - 1)
+        if "a train is over it" in passing:
+            break
+    op.pump(8.0)
+    op.run(f"create station 222 {fy} {zs2 + 1} apart", 0.6)
+    expect("no train" in watched and "a train is over it" in passing, f"a track observer sees a train pass ({watched}, {passing})")
+
+    # 53. A powered sticker sticks out and holds the stone on its face: a piston pushes
+    # the sticker and takes the stone along.
+    zk = 320
+    near(101, fy, zk - 3)
+    op.run(f"fill 96 {fy} {zk - 2} 108 {fy + 3} {zk + 2} air")
+    op.run(f"fill 97 {fy} {zk} 99 {fy} {zk} create:piston_extension_pole[facing=east]")
+    op.run(f"setblock 100 {fy} {zk} create:mechanical_piston[facing=east]")
+    op.run(f"setblock 101 {fy} {zk} create:sticker[facing=up]")
+    op.run(f"setblock 101 {fy + 1} {zk} minecraft:stone", 0.3)
+    op.run(f"setblock 101 {fy} {zk + 1} minecraft:redstone_block", 1.0)
+    stuck_out = passed(op, f"if block 101 {fy} {zk} create:sticker[extended=true]")
+    op.run(f"setblock 100 {fy} {zk - 1} create:creative_motor[facing=south]")
+    moved = False
+    for _ in range(8):
+        op.pump(1.5)
+        moved = passed(op, f"if block 104 {fy + 1} {zk} minecraft:stone") or passed(op, f"if block 104 {fy + 1} {zk} minecraft:stone")
+        if moved or passed(op, f"if block 101 {fy} {zk} minecraft:air") and passed(op, f"if block 101 {fy + 1} {zk} minecraft:stone"):
+            break
+    if not moved and passed(op, f"if block 101 {fy} {zk} create:sticker"):
+        op.run(f"setblock 100 {fy} {zk - 1} air")
+        op.run(f"setblock 100 {fy} {zk + 1} create:creative_motor[facing=north]")
+        for _ in range(8):
+            op.pump(1.5)
+            moved = passed(op, f"if block 104 {fy + 1} {zk} minecraft:stone")
+            if moved:
+                break
+    expect(stuck_out and moved, f"a powered sticker takes the stone on its face along ({stuck_out}, {moved}, {info(op, 100, fy, zk)})")
+
+    # 54. The potato cannon fires a potato from the inventory; landing on farmland it
+    # plants potatoes.
+    zc = 340
+    near(100, fy, zc)
+    op.run(f"fill 96 {fy} {zc - 2} 104 {fy + 4} {zc + 8} air")
+    op.run(f"fill 96 {fy - 1} {zc - 2} 104 {fy - 1} {zc + 8} minecraft:stone")
+    op.run(f"fill 99 {fy - 1} {zc + 3} 101 {fy - 1} {zc + 6} minecraft:farmland")
+    near(100, fy, zc)
+    give_held("create:potato_cannon")
+    op.run("give CreateOp minecraft:potato 2", 0.5)
+    yaw, pitch = op.look_at(100.5, fy - 0.1, zc + 4.5)
+    op.use_item(yaw, pitch)
+    planted = False
+    for _ in range(6):
+        op.pump(0.5)
+        planted = any(passed(op, f"if block 100 {fy} {zc + dz} minecraft:potatoes") for dz in (3, 4, 5, 6))
+        if planted:
+            break
+    used = not passed(op, "if entity @a[name=CreateOp,nbt={Inventory:[{id:\"minecraft:potato\",count:2}]}]")
+    expect(planted, f"the potato cannon plants a potato on farmland ({planted}, {used})")
+
+    # 55. A wand of symmetry: its mirror goes beside the block it is used on, and a block
+    # placed near it is placed on the mirror's other side too; broken, both go.
+    zw = 360
+    near(100, fy, zw - 5)
+    op.run(f"fill 96 {fy} {zw - 6} 104 {fy + 4} {zw + 6} air")
+    op.run(f"fill 96 {fy - 1} {zw - 6} 104 {fy - 1} {zw + 6} minecraft:stone")
+    near(100, fy, zw - 5)
+    op.run("gamemode creative CreateOp", 0.3)
+    give_held("create:wand_of_symmetry")
+    op.use_on(100, fy - 1, zw, 1)
+    op.pump(0.6)
+    op.run("give CreateOp minecraft:oak_planks 8", 0.4)
+    op.send(54, struct.pack('>h', 1))
+    op.pump(0.3)
+    op.use_on(100, fy - 1, zw - 2, 1)
+    op.pump(0.8)
+    one = passed(op, f"if block 100 {fy} {zw - 2} minecraft:oak_planks")
+    other = passed(op, f"if block 100 {fy} {zw + 2} minecraft:oak_planks")
+    op.dig(100, fy, zw - 2)
+    op.pump(0.8)
+    gone = passed(op, f"if block 100 {fy} {zw + 2} minecraft:air")
+    op.run("gamemode survival CreateOp", 0.3)
+    expect(one and other and gone, f"the wand of symmetry mirrors placing and breaking ({one}, {other}, {gone})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)

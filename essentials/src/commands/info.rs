@@ -27,7 +27,7 @@ pub fn gc(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let col = if tps > 18.0 { "§a" } else if tps > 12.0 { "§e" } else { "§c" };
     ctx.say(format!("§6Flint {}, Java {}, Bedrock {}", i.version, i.java_version, i.bedrock_version));
     ctx.say(format!("§6Up for §f{}§6, {col}{tps:.1}§6 ticks a second", duration(server::current_tick() as i64 / 20)));
-    for d in [Dimension::Overworld, Dimension::Nether, Dimension::TheEnd] {
+    for d in server::dimensions().into_iter().map(|d| d.dimension) {
         let all = server::entities(d);
         if !all.is_empty() {
             let players = all.iter().filter(|x| x.is_player()).count();

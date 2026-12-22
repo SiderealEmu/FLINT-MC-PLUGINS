@@ -130,9 +130,24 @@ controls, railway casing, driving while riding the train (Flint's held keys), sc
 speeds and acceleration, and actors working on trains. The whole train is one rigid
 structure following its first and last bogey.
 
-Still to do: Create's curved track between two points, signals and track sections, several
-carriages bending apart, large bogeys, track observers, the schedule item and its other
-instructions, fuel, train doors, and the train map.
+Done (second part): train signals (sections of track between signals; red while the next
+section holds another train or the signal has a redstone signal, and scheduled trains wait
+before a red one) and train observers (a signal while a train is over their track).
+
+Still to do: Create's curved track between two points, several carriages bending apart,
+large bogeys, the schedule item and its other instructions, fuel, train doors, and the
+train map.
+
+## Equipment
+
+Done: the potato cannon (Create's 23 kinds of ammunition with their damage, speed,
+knockback, reload, splitting, fire, effects and planting) and the wand of symmetry (plane,
+two planes, diagonal and three planes; mirrored placing and breaking within 50 blocks,
+using blocks from the inventory in survival; the mirror lives on the wand). Stickers hold
+the block on their face to a moving structure while powered.
+
+Still to do: extendo grip, toolbox, clipboard, linked controller, backtank and diving gear,
+schematics and the schematicannon.
 
 ## Also
 

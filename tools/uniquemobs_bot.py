@@ -97,7 +97,7 @@ def main():
                 print(kind, tier, r, health, geared, title)
             clear(op)
         expect(all(ok), f"{kind} comes in three tiers with its name, gear, health and boss bar")
-    op.run("uniquemobs boss butcher 3", 0.4)
+    op.run("uniquemobs boss butcher 3", 1)  # its bar comes within half a second
     op.pk.clear()
     op.run("uniquemobs clear", 0.6)
     expect(any(b[0] == 1 for b in boss_bars(op)), "the boss bar goes with the mini-boss")

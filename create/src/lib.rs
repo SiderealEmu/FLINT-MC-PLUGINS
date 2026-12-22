@@ -19,6 +19,8 @@ pub mod elevator;
 pub mod cart;
 pub mod display;
 pub mod train;
+pub mod cannon;
+pub mod symmetry;
 pub mod data;
 pub mod kinetics;
 pub mod recipes;
