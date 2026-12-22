@@ -113,6 +113,8 @@ pub struct Hose {
 pub struct Small {
     pub fluid: Option<Amount>,
     pub timer: i32,
+    /// Foods a spout has made (Balanced Diet): glazed berries, honeyed apple, sweet roll.
+    pub foods: u8,
 }
 
 /// The fluid moving through the open end of a pipe (`OpenEndFluidHandler`: a bucket's worth
@@ -152,10 +154,10 @@ pub fn load(c: &mut Create, k: Key, kind: &str, data: &str) {
             insert_tank(c, k, Tank { width: w, height: h, fluid: p.get(2).and_then(|x| parse_amount(x)) });
         }
         "spout" => {
-            c.spouts.insert(k, Small { fluid: parse_amount(data), timer: 0 });
+            c.spouts.insert(k, Small { fluid: parse_amount(data), ..Default::default() });
         }
         "drain" => {
-            c.drains.insert((k.0.wrapping_add(DRAIN_ROW), k.1), Small { fluid: parse_amount(data), timer: 0 });
+            c.drains.insert((k.0.wrapping_add(DRAIN_ROW), k.1), Small { fluid: parse_amount(data), ..Default::default() });
             c.depots.entry((k.0.wrapping_add(DRAIN_ROW), k.1)).or_default();
         }
         _ => {}
@@ -1193,6 +1195,21 @@ fn spout_tick(c: &mut Create, k: Key) {
     drain(c, &k, Some(&fluid), need, false);
     crate::advancements::note(&k, "spout");
     let outs = made(results, whole);
+    let food = outs.iter().fold(0u8, |m, o| {
+        m | match o.item {
+            "create:chocolate_glazed_berries" => 1,
+            "create:honeyed_apple" => 2,
+            "create:sweet_roll" => 4,
+            _ => 0,
+        }
+    });
+    if food != 0 {
+        let s = c.spouts.get_mut(&k).unwrap();
+        s.foods |= food;
+        if s.foods == 7 {
+            crate::advancements::note(&k, "foods");
+        }
+    }
     if c.depots.contains_key(&under) {
         deployer::process_depot(c, &under, &outs);
     } else {
