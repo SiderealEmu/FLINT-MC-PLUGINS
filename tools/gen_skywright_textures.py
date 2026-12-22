@@ -195,5 +195,46 @@ def main():
     img, d = metal()
     save("airscrew_boss", img)
 
+    # Order telegraph: a dial with a pointer, which each order turns another way.
+    img, d = planks()
+    d.rectangle((0, 0, 15, 15), outline=WOOD_LIGHT)
+    d.rectangle((5, 2, 10, 15), fill=TEAL[0], outline=TEAL_DARK)
+    d.line((7, 4, 7, 13), fill=TEAL_LIGHT)
+    save("telegraph_side", img)
+    for name, turn, colour in (("stop", 90, INK), ("slow", 50, EMBER[0]), ("half", 15, EMBER[1]), ("full", -25, EMBER[2]), ("astern", 160, STONE[2])):
+        img, d = metal()
+        d.ellipse((1, 1, 14, 14), fill=CREAM, outline=INK)
+        for mark in (90, 50, 15, -25, 160):
+            a = math.radians(mark)
+            d.point((round(7.5 + 5 * math.cos(a)), round(7.5 - 5 * math.sin(a))), fill=TEAL_DARK)
+        a = math.radians(turn)
+        d.line((7.5, 7.5, 7.5 + 5 * math.cos(a), 7.5 - 5 * math.sin(a)), fill=colour, width=2)
+        d.rectangle((7, 7, 8, 8), fill=INK)
+        save("telegraph_" + name, img)
+
+    # Weatherglass: a tube of blue liquid on a scale.
+    img, d = planks()
+    d.rectangle((4, 1, 11, 14), fill=CREAM, outline=WOOD_DARK)
+    d.rectangle((7, 2, 8, 12), fill=GLOW)
+    d.rectangle((7, 6, 8, 12), fill=STONE[1])
+    d.ellipse((6, 10, 9, 13), fill=STONE[2])
+    for y in (3, 5, 7, 9):
+        d.line((9, y, 10, y), fill=INK)
+    save("weatherglass", img)
+
+    # Harbour lookout: a lens that watches the sky.
+    img, d = metal()
+    d.ellipse((3, 3, 12, 12), fill=INK, outline=CLOTH_DARK)
+    d.ellipse((5, 5, 10, 10), fill=STONE[1])
+    d.rectangle((6, 6, 7, 7), fill=GLOW)
+    save("lookout", img)
+
+    # Harbour bell.
+    img, d = metal()
+    d.rectangle((3, 3, 12, 13), fill=INK)
+    d.polygon(((6, 4), (9, 4), (10, 9), (12, 11), (3, 11), (5, 9)), fill=CLOTH[1], outline=CLOTH_DARK)
+    d.rectangle((7, 11, 8, 12), fill=CREAM)
+    save("bell", img)
+
 
 main()

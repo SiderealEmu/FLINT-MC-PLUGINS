@@ -55,14 +55,32 @@ was, or back in the air if the world no longer holds her.
 | Mainspring | The same without fuel, for ten minutes, once a shaft has wound it |
 | Fin | Makes a moving ship turn faster |
 | Chock | Marks where the ship ends |
+| Order Telegraph | Holds the ship's speed with nobody at the helm: stop, slow, half, full or astern |
+| Weatherglass | Holds the ship at a height you set |
+| Harbour Lookout | Gives a redstone signal while a ship in the air is within 32 blocks, stronger the nearer she is |
+| Harbour Bell | Docks the nearest ship in the air within 32 blocks, or else casts off the nearest docked one. Ring it by hand or with redstone |
 
 Wool weighs 0.3, planks 1, stone 3 and metal 6. Coal, charcoal, blaze rods, lava, dried
 kelp blocks, logs and planks burn.
 
+## Ships that fly themselves
+
+Put a telegraph and a weatherglass on a ship. Use them before she casts off, or from a seat
+aboard; she then follows them whenever the pilot leaves those keys alone. She flies straight
+the way her bow points, so aim her at the next harbour.
+
+A harbour is a bell with a lookout beside it. Ring the bell to send her off. When she comes
+within sight of the next harbour's lookout, it rings the bell there and she docks. A harbour
+does not call back a ship that has just left it until she has been 40 blocks away. She needs
+room to dock: if there is none she flies on.
+
+Redstone sets the telegraph of a docked ship: 1 to 3 slow, 4 to 7 half, 8 to 11 full, 12 to
+14 astern, 15 stop. When the signal ends the order stays.
+
 ## Commands and permissions
 
 - `/ship info`, `/ship dock`, `/ship name <name>`, `/ship list` (operators), `/ship give`.
-- `skywright.fly` (everyone by default) and `skywright.give` (level 2).
+- `skywright.fly` (everyone by default, needed to place or ring a harbour bell too) and `skywright.give` (level 2).
 
 ## Limits for now
 
@@ -71,6 +89,8 @@ kelp blocks, logs and planks burn.
   places but each stays square to the world.
 - An airscrew's blades need open air in front of them: they go through whatever is there.
 - Chests and machines cannot be used in the air. Dock first.
+- Ships only fly where the world is loaded. One with nobody aboard waits when no player is
+  near, and goes on when somebody is.
 
 ## Winding mainsprings
 

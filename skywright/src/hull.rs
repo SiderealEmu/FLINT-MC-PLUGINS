@@ -42,7 +42,7 @@ pub enum Trouble {
 }
 
 /// Every block that hangs together with the helm at [0, 0, 0], sides touching. The land and
-/// chocks are left behind.
+/// chocks (and a harbour's bells and lookouts) are left behind.
 pub fn gather(mut look: impl FnMut(Cell) -> String) -> Result<Vec<(Cell, String)>, Trouble> {
     let mut seen: HashSet<Cell> = HashSet::from([[0; 3]]);
     let mut queue = VecDeque::from([[0; 3]]);
@@ -50,7 +50,7 @@ pub fn gather(mut look: impl FnMut(Cell) -> String) -> Result<Vec<(Cell, String)
     while let Some(c) = queue.pop_front() {
         let state = look(c);
         if c != [0; 3] {
-            if blocks::is_land(&state) || blocks::id(&state) == blocks::CHOCK {
+            if blocks::is_land(&state) || blocks::stays(&state) {
                 continue;
             }
             if blocks::id(&state) == blocks::HELM {
