@@ -110,7 +110,7 @@ players, villagers, golems or animals people keep.
 
 ## What it needs
 
-A Flint server with plugin API 0.42, like the other plugins here.
+A Flint server with plugin API 0.51, like the other plugins here.
 Land that already exists in a world stays as it is: only new parts of the Nether change.
 
 ## How it is made

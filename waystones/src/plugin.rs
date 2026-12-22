@@ -622,7 +622,7 @@ impl Plugin for Waystones {
         Outcome::Allow
     }
 
-    fn on_menu_close(&mut self, player: Player, menu: u32) -> Outcome {
+    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
         self.page_closed(player.id, menu, true);
         Outcome::Allow
     }

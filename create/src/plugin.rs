@@ -1134,7 +1134,7 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
-    fn on_menu_close(&mut self, _player: Player, menu: u32) -> Outcome {
+    fn on_menu_close(&mut self, _player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
         self.filter_menus.remove(&menu);
         self.attr_menus.remove(&menu);
         self.ticker_menus.remove(&menu);
