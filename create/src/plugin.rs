@@ -57,6 +57,9 @@ pub struct Create {
     pub chain_first: HashMap<i32, Key>,
     pub interfaces: HashMap<Key, bool>,
     pub cargo: HashMap<i32, Vec<u32>>,
+    pub gauges: HashMap<Key, crate::logistics::Gauge>,
+    pub shops: HashMap<Key, crate::shops::Shop>,
+    pub coppers: std::collections::HashSet<Key>,
     pub heavy: Vec<i32>,
     pub diodes: HashMap<Key, crate::diodes::Diode>,
     pub diodes_check: Vec<Key>,
@@ -411,6 +414,8 @@ impl Create {
         crate::chainconv::block_changed(self, pos, old, new);
         crate::interfaces::block_changed(self, pos, old, new);
         crate::diodes::block_changed(self, pos, old, new);
+        crate::shops::block_changed(self, pos, old, new);
+        crate::copper::block_changed(self, pos, old, new);
         crate::schematic::block_changed(self, pos, old, new);
         crate::elevator::block_changed(self, pos, old, new);
         crate::cart::block_changed(self, pos, old, new);
@@ -462,6 +467,7 @@ impl Create {
         crate::logistics::tick(self);
         crate::chainconv::tick(self);
         crate::diodes::tick(self);
+        crate::copper::tick(self);
         self.solve_dirty();
         machines::tick(self);
         crate::fluids::tick(self);
@@ -530,6 +536,9 @@ impl Create {
             return s;
         }
         if let Some(s) = crate::diodes::describe(self, k) {
+            return s;
+        }
+        if let Some(s) = crate::shops::describe(self, k) {
             return s;
         }
         if self.frogports.contains_key(k) {
@@ -1135,6 +1144,28 @@ impl Plugin for Create {
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         if crate::gadgets::interact(self, &player, hand, item.as_ref(), block) {
             return Outcome::Cancel;
+        }
+        // Copper shingles and tiles: axes scrape, honeycomb waxes.
+        if hand == Hand::MainHand {
+            if let Some(b) = block {
+                if world::id(&server::get_block(b)).contains("copper_") && crate::copper::interact(self, &player, state::key(&b), item.as_ref()) {
+                    return Outcome::Cancel;
+                }
+            }
+        }
+        // Table cloths: shop counters.
+        if hand == Hand::MainHand {
+            if let Some(b) = block {
+                let k = state::key(&b);
+                if crate::shops::is_cloth(world::id(&server::get_block(b))) && (player.sneaking || self.shops.contains_key(&k)) {
+                    if self.first_use(player.id) {
+                        if !crate::shops::interact(self, &player, k, item.as_ref()) {
+                            return Outcome::Allow;
+                        }
+                    }
+                    return Outcome::Cancel;
+                }
+            }
         }
         // Contraption controls switch the actors of the structure they go on.
         if hand == Hand::MainHand {
@@ -1778,6 +1809,33 @@ impl Plugin for Create {
                     crate::packages::set_address(self, k, &addr) || crate::logistics::set_address(self, &k, &addr) || crate::chainconv::set_address(self, &k, &addr)
                 };
                 server::reply(if ok { "Address set." } else { "§cNo packager, stock ticker or requester there." });
+                return Outcome::Allow;
+            }
+            Some("shop") if args.len() == 6 => {
+                // `/create shop <x> <y> <z> <item>*<n> <price>*<n>`
+                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                if !p.has_permission(GIVE_PERMISSION) || n.len() != 3 {
+                    return Outcome::Allow;
+                }
+                let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                let split = |s: &str| {
+                    let (id, c) = s.rsplit_once('*').unwrap_or((s, "1"));
+                    (id.to_string(), c.parse::<u32>().unwrap_or(1))
+                };
+                let ((item, count), (price, cost)) = (split(&args[4]), split(&args[5]));
+                crate::shops::set(self, &k, &p.name, &item, count, &price, cost);
+                server::reply("Shop set.");
+                return Outcome::Allow;
+            }
+            Some("gauge") if args.len() >= 5 => {
+                // `/create gauge <x> <y> <z> <item>*<target> [per <n>] [recipe <item>*<n>,...]`
+                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                if !p.has_permission(GIVE_PERMISSION) || n.len() != 3 {
+                    return Outcome::Allow;
+                }
+                let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
+                let ok = crate::logistics::set_gauge(self, &k, &args[4..]);
+                server::reply(if ok { "Gauge set." } else { "§cNo factory gauge there." });
                 return Outcome::Allow;
             }
             Some("delay") if args.len() == 5 => {

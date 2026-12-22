@@ -212,11 +212,13 @@ whistle sound, so it plays a note block's flute, chime or didgeridoo at the pitc
 Still to do: the wrench toggling an encased cogwheel's shaft ends (Flint does not say which
 face was clicked; encased cogwheels keep a shaft out of each end), the stone palettes' slabs,
 stairs and walls (Flint has room for 30 slab states and no stair or wall shape yet; the
-84 palette cubes, windows and framed glass are done; window panes need a pane shape), copper
-decorations, Create's advancements, the ponder scenes as books. Done here too: cuckoo
+84 palette cubes, windows and framed glass are done; window panes need a pane shape), Create's advancements, the ponder scenes as books. Done here too: cuckoo
 clocks (noon and dusk shows, the mysterious one's surprise), desk, peculiar and haunted
 bells (soul spots where mobs can spawn; block light is worked out from the lights nearby,
-without walls), placards, item hatches (no filter slot yet) and tree fertilizer.
+without walls), placards, item hatches (no filter slot yet) and tree fertilizer. Copper
+shingles and tiles (cut from copper ingots) weather through four stages at about vanilla's
+pace; an axe scrapes a stage off or takes wax off, honeycomb waxes them. Their slabs and
+stairs wait with the palettes'.
 
 ## Logistics (Create 6)
 
@@ -240,5 +242,13 @@ repackager waits for every piece in the container behind it, then puts them back
 (readdressed by its sign); single packages pass through readdressed. The stock ticker's
 screen orders 1, 8, 16, a stack, 256 or 576 of an item.
 
-Still to do: the factory gauge, table cloths and shops,
-and players throwing packages.
+The factory gauge is done in part: on a packager, it keeps a set amount of an item in that
+packager's container, ordering the shortfall from its network (restocking), or, given a
+recipe, ordering what that many crafts take; it counts what it ordered as on the way for 30
+seconds. Gauges joined into a panel, and the panel's screen, wait; `/create gauge` sets one.
+Table cloths (sixteen colours, andesite, brass and copper; full blocks, since Flint has no
+thin shapes) and shops are done: a cloth set to sell an item for a price takes the price
+from a buyer's hand into a container by the nearest stock ticker and sends the goods to the
+ticker's address.
+
+Still to do: players throwing packages, the shopping list and seated stock keepers.

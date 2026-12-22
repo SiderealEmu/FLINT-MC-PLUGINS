@@ -383,6 +383,12 @@ pub fn content() -> Content {
             None => c = c.recipe(CustomRecipe::stonecutting(&format!("{id}_from_glass_stonecutting"), "minecraft:glass").makes(&format!("create:{id}"), 1)),
         }
     }
+    for &(id, name, pic) in crate::palette::COPPER {
+        if id == "copper_shingles" || id == "copper_tiles" {
+            c = c.recipe(CustomRecipe::stonecutting(&format!("{id}_from_ingots_copper_stonecutting"), "minecraft:copper_ingot").makes(&format!("create:{id}"), 2));
+        }
+        c = c.block(CustomBlock::new(id, name, pic).material(BlockMaterial::Metal).hardness(3.0).needs(ToolLevel::Stone));
+    }
     for &(id, name, pic) in crate::palette::IRON_BLOCKS {
         c = c
             .block(CustomBlock::new(id, name, pic).material(BlockMaterial::Metal).hardness(5.0).needs(ToolLevel::Stone))
@@ -488,6 +494,7 @@ pub fn content() -> Content {
         let name = format!("{color}_seat");
         let words = color.split('_').map(|w| { let mut ch = w.chars(); ch.next().map(|f| f.to_uppercase().collect::<String>() + ch.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join(" ");
         c = c.block(CustomBlock::new(&name, &format!("{words} Seat"), seat_texture(color)).top(sail_texture(color)).material(BlockMaterial::Wool).hardness(0.8).shape(BlockShape::Slab));
+        c = c.block(CustomBlock::new(&format!("{color}_table_cloth"), &format!("{words} Table Cloth"), sail_texture(color)).top(sail_texture(color)).material(BlockMaterial::Wool).hardness(0.5));
         c = c.block(
             CustomBlock::new(&format!("{color}_postbox"), &format!("{words} Postbox"), sail_texture(color))
                 .front(tex!("postbox_front"))
@@ -549,6 +556,10 @@ pub fn content() -> Content {
         .item(CustomItem::new("cardboard_package", "Package", tex!("cardboard_package")).max_stack(1))
         .item(CustomItem::new("package_filter", "Package Filter", tex!("package_filter")))
         .block(CustomBlock::new("package_frogport", "Package Frogport", tex!("frogport_side")).top(tex!("frogport_top")).material(BlockMaterial::Metal).hardness(1.5))
+        .block(CustomBlock::new("andesite_table_cloth", "Andesite Table Cover", tex!("andesite_casing")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(CustomBlock::new("brass_table_cloth", "Brass Table Cover", tex!("brass_casing")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(CustomBlock::new("copper_table_cloth", "Copper Table Cover", tex!("copper_casing")).material(BlockMaterial::Metal).hardness(1.0))
+        .block(CustomBlock::new("factory_gauge", "Factory Gauge", tex!("factory_gauge_side")).front(tex!("factory_gauge_front")).material(BlockMaterial::Metal).hardness(1.0).see_through().turns(BlockTurn::Facing))
         .block(CustomBlock::new("stock_link", "Stock Link", tex!("stock_link")).material(BlockMaterial::Metal).hardness(1.0))
         .block(CustomBlock::new("stock_ticker", "Stock Ticker", tex!("stock_ticker_side")).top(tex!("stock_ticker_top")).material(BlockMaterial::Metal).hardness(1.5))
         .block(CustomBlock::new("redstone_requester", "Redstone Requester", tex!("requester_side")).top(tex!("requester_top")).material(BlockMaterial::Metal).hardness(1.5))

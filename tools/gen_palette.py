@@ -245,6 +245,46 @@ def windows(out):
     out.append("];")
 
 
+COPPER_STAGES = [
+    ("", "", ((196, 110, 78), (150, 78, 54))),
+    ("exposed_", "Exposed ", ((168, 124, 98), (124, 88, 68))),
+    ("weathered_", "Weathered ", ((108, 152, 112), (78, 112, 82))),
+    ("oxidized_", "Oxidized ", ((84, 170, 142), (58, 126, 104))),
+]
+
+
+def copper_pattern(kind, light, dark):
+    img = Image.new("RGBA", (16, 16), light)
+    mid = tuple((a + b) // 2 for a, b in zip(light, dark))
+    for y in range(16):
+        for x in range(16):
+            if kind == "shingles":
+                row = y // 4
+                edge = y % 4 == 3 or (x + (row % 2) * 4) % 8 == 0
+            else:
+                edge = x % 8 == 7 or y % 8 == 7
+            img.putpixel((x, y), dark if edge else rng.choice([light, light, mid]))
+    return img
+
+
+def copper(out):
+    """Copper shingles and tiles in their four stages of weathering (waxed ones look the same)."""
+    rows = []
+    for prefix, words, (light, dark) in COPPER_STAGES:
+        for kind, name in (("shingles", "Copper Shingles"), ("tiles", "Copper Tiles")):
+            pic = f"{prefix}copper_{kind}"
+            copper_pattern(kind, light, dark).save(os.path.join(ASSETS, pic + ".png"))
+            rows.append((pic, words + name, pic))
+            rows.append(("waxed_" + pic, "Waxed " + words + name, pic))
+    out.append("")
+    out.append("/// Copper shingles and tiles: id, name, picture. Each weathers to the next stage over")
+    out.append("/// time unless waxed (`copper` module).")
+    out.append("pub const COPPER: &[(&str, &str, &[u8])] = &[")
+    for cid, name, pic in rows:
+        out.append(f'    ("{cid}", "{name}", pal!("{pic}")),')
+    out.append("];")
+
+
 def title(s):
     return " ".join(w[:1].upper() + w[1:] for w in s.split("_"))
 
@@ -314,6 +354,7 @@ def main():
             out.append(f'    ("{name}", "{inp}", "{outp}"),')
     out.append("];")
     windows(out)
+    copper(out)
     with open(os.path.join(ROOT, "src", "palette.rs"), "w") as f:
         f.write("\n".join(out) + "\n")
     print(len(blocks), "blocks,", len(recipes), "recipes")

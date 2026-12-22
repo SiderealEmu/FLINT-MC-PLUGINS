@@ -299,6 +299,8 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("frogport") => crate::chainconv::load_frog(c, k, data),
             Some("interface") => crate::interfaces::load(c, k, data),
             Some("diode") => crate::diodes::load(c, k, data),
+            Some("shop") => crate::shops::load(c, k, data),
+            Some("copper") => crate::copper::load(c, k),
             Some("toolbox") => crate::toolbox::load(c, k),
             Some("schematicannon") => crate::schematic::load(c, k, data),
             Some("elevator") => crate::elevator::load(c, k, data),
