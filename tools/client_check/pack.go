@@ -51,7 +51,8 @@ func readPack(b []byte) pack {
 	}
 	for name, data := range p.files {
 		switch {
-		case name == "texts/languages.json": // A list, the only file of that kind.
+		case name == "texts/languages.json":
+			// The one file that is a list: the languages the pack has names in.
 			var v []string
 			if err := json.Unmarshal(data, &v); err != nil {
 				fail("pack", "%s: %v", name, err)
