@@ -705,6 +705,7 @@ impl Saga {
             if let Some(w) = &whereto {
                 // Ten blocks more or less do not matter there.
                 let w = match away {
+                    Some(d) if d < 5.0 => "§bright here".into(),
                     Some(d) => format!("§b{} blocks {}", (d as i32 / 5) * 5, here.map_or("", |l| compass(&p.location, &l))),
                     None => w.clone(),
                 };
@@ -1778,8 +1779,8 @@ impl Plugin for Saga {
     }
 
     fn on_advancement(&mut self, player: Player, advancement: String, _title: Option<String>) -> Outcome {
-        if let Some(place) = advancement.strip_prefix("landmarks:found/") {
-            self.note(&player, &Event::Found(&format!("landmarks:{place}")));
+        if let Some((by, place)) = advancement.split_once(":found/") {
+            self.note(&player, &Event::Found(&format!("{by}:{place}")));
         }
         Outcome::Allow
     }

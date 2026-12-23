@@ -16,6 +16,7 @@ use crate::recipes::{self, FanKind};
 use crate::state::{self, Key, State};
 use crate::{blocks, world};
 use flint_plugin::prelude::*;
+use flint_plugin::{storage, warn};
 
 pub const CONNECTOR: &str = "create:belt_connector";
 /// `maxBeltLength`.
@@ -432,9 +433,75 @@ pub fn removed(c: &mut Create, k: Key, was_pulley: bool) {
     }
 }
 
+// ---------------------------------------------------------------- going along with a structure
+
+fn riding_key(uuid: &str) -> String {
+    format!("cargobelt/{uuid}")
+}
+
+/// Belts whose every segment is lifted go along whole, with what lies on them; one that is
+/// only partly on the structure comes apart as when it is broken. `middle` is the block
+/// the structure turns round.
+pub fn stash(c: &mut Create, dim: u8, blocks: &std::collections::HashSet<Pos>, middle: Pos, uuid: &str) {
+    let whole: Vec<Key> = c.belts.iter().filter(|(k, b)| k.0 == dim && b.segs.iter().all(|s| blocks.contains(s))).map(|(k, _)| *k).collect();
+    let mut kept = Vec::new();
+    for ck in whole {
+        let Some(mut b) = c.belts.remove(&ck) else { continue };
+        delete_thing(&ck);
+        for s in &mut b.segs {
+            c.belt_of.remove(&(dim, *s));
+            *s = Pos::new(s.x - middle.x, s.y - middle.y, s.z - middle.z);
+        }
+        for it in &mut b.items {
+            hide(it.shown.take());
+        }
+        kept.push(encode(&b));
+    }
+    if !kept.is_empty() {
+        if let Err(e) = storage::set(&riding_key(uuid), kept.join("\n")) {
+            warn!("the belts of a structure cannot be saved: {e}");
+        }
+    }
+}
+
+/// The structure has another entity now.
+pub fn moved(old: &str, new: &str) {
+    if let Some(v) = storage::get(&riding_key(old)) {
+        storage::delete(&riding_key(old));
+        let _ = storage::set(&riding_key(new), v);
+    }
+}
+
+/// The belts a structure carried run again where it was put down; `place` tells where one
+/// of its blocks landed.
+pub fn land(c: &mut Create, dim: u8, uuid: &str, place: &dyn Fn(Pos) -> Pos) {
+    let Some(kept) = storage::get(&riding_key(uuid)) else { return };
+    storage::delete(&riding_key(uuid));
+    let zero = place(Pos::new(0, 0, 0));
+    for mut b in kept.lines().filter_map(load_belt) {
+        let turned = |d: Dir| {
+            let p = place(Pos::new(0, 0, 0).offset(d));
+            Dir::ALL.into_iter().find(|n| zero.offset(*n) == p)
+        };
+        for s in &mut b.segs {
+            *s = place(*s);
+        }
+        // A belt tipped over, or one with a segment that was lost on the way, does not run.
+        let whole = b.segs.iter().all(|s| c.parts.get(&(dim, *s)).is_some_and(|e| e.part.is_belt()));
+        let (Some(facing), Some(Dir::Up), true) = (turned(b.facing), turned(Dir::Up), whole) else { continue };
+        b.facing = facing;
+        let ck = (dim, b.segs[0]);
+        for s in &b.segs {
+            c.dirty.insert((dim, *s));
+        }
+        insert(c, ck, b);
+        save(c, &ck);
+    }
+}
+
 // ---------------------------------------------------------------- showing items
 
-fn hide(shown: Option<i32>) {
+pub fn hide(shown: Option<i32>) {
     if let Some(id) = shown {
         server::remove_entity(id);
         crate::deployer::set_shown(id, false);

@@ -1,7 +1,7 @@
 # Emberdeep
 
 A new Nether. Eleven new biomes between the five you know, land with hills, rifts and high
-halls, ten kinds of buildings, a stronger monster in every new biome, and three bosses that
+halls, thirteen kinds of buildings, a stronger monster in every new biome, and three bosses that
 wait to be called. Everything in the land is made of vanilla blocks; the gear is the
 plugin's own and comes with the resource pack the server sends. Java and Bedrock players
 have nothing to install.
@@ -51,6 +51,15 @@ The three big ones are put together from pieces, different each time, and always
 - **Glass Observatory**, **Bone Barrow** (with suspicious sand to brush), **Wayfarer's Tower**
   (somebody raised a ghast on top), **Hanging Shrine**, **Gold Camp**, **Fen Hut** and
   **Charred Ruin**.
+- **Lanternhold**: the one safe place, and never far (mostly within 600 blocks). A vault full
+  of lanterns with a square, a hall, homes, a forge and a market under it. Nothing hostile
+  comes inside, its people trade, and the hall has a charged respawn anchor.
+- **Hushed Shrine**: a camp the frost took in its sleep. Its keepers rise when you come near;
+  the last leaves a key, and the key opens the vault.
+- **Lost Caravan**: two wagons on an old road, raiders at the fire, and one wayfarer in a cage
+  who trades with whoever frees them.
+
+No two of them stand in each other. They also keep away from fortresses and bastions.
 
 ## Bosses
 
@@ -112,6 +121,23 @@ players, villagers, golems or animals people keep.
 
 A Flint server with plugin API 0.67, like the other plugins here.
 Land that already exists in a world stays as it is: only new parts of the Nether change.
+
+## For other plugins
+
+Each of these is published on the topic `saga:did`, as `<player uuid> <what> 1`:
+
+| What | When |
+|---|---|
+| `emberdeep:found/<building or biome>` | A player comes there for the first time |
+| `emberdeep:beat/<boss>` | A boss falls, for everyone who shares the win |
+| `emberdeep:elite/<monster>` | A player beats a stronger monster |
+
+The names are those of `/locate` and of the commands above. `found/` and `beat/` are also
+advancements without a display (`emberdeep:found/lanternhold`), so a plugin that comes later
+can ask the server what a player did before.
+
+The open floor in the middle of Lanternhold (13 blocks across, a shroomlight in its centre)
+is kept free for what other plugins put there.
 
 ## How it is made
 

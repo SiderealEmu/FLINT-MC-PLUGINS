@@ -41,7 +41,7 @@ function rcon() {
 async function main() {
   const r = await rcon()
   const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: NAME, raknetBackend: 'jsp-raknet', version: '1.26.70' })
-  let log = [], closed = null, start, info, size = 0, chunks = 0
+  let log = [], closed = null, start
   const of = name => log.filter(l => l[0] === name).map(l => l[1])
   c.on('packet', d => log.push([d.data.name, d.data.params]))
   c.on('error', e => { bad++; console.log('ERR', e && e.message) })
@@ -56,18 +56,21 @@ async function main() {
     if (packs.length) answer('send_packs', 'downloading', packs.map(t => `${packId(t.uuid)}_${t.version}`))
     else answer('completed', 'resourcepackstackfinished')
   })
-  c.on('resource_pack_data_info', p => { info = p; write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: 0 }) })
+  // The plugins' pack and, on newer servers, one with Java's look.
+  const packs = new Map()
+  c.on('resource_pack_data_info', p => { packs.set(p.pack_id, { want: Number(p.size), of: p.chunk_count, size: 0, chunks: 0 }); write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: 0 }) })
   c.on('resource_pack_chunk_data', p => {
-    size += p.payload.length
-    if (++chunks < info.chunk_count) write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: chunks })
-    else answer('have_all_packs', 'downloadingfinished')
+    const k = packs.get(p.pack_id)
+    k.size += p.payload.length
+    if (++k.chunks < k.of) write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: k.chunks })
+    else if ([...packs.values()].every(q => q.chunks === q.of)) answer('have_all_packs', 'downloadingfinished')
   })
   c.once('resource_pack_stack', () => answer('completed', 'resourcepackstackfinished'))
   c.once('start_game', p => { start = p })
   await new Promise((resolve, reject) => { c.once('spawn', resolve); setTimeout(() => reject(new Error('no spawn after 20 s')), 20000) })
   c.queue('set_local_player_as_initialized', { runtime_entity_id: start.runtime_entity_id })
   await sleep(1000)
-  check('the pack arrives whole', info && Number(info.size) === size, [size, chunks])
+  check('the packs arrive whole', packs.size > 0 && [...packs.values()].every(q => q.size === q.want), [...packs.values()])
   const items = ((of('item_registry')[0] || {}).itemstates || []).filter(i => i.name.startsWith('emberdeep:'))
   check('all 27 items are Bedrock items', items.length === 27, items.length)
   const biomes = show((of('biome_definition_list')[0] || {}).string_list || [])
@@ -79,8 +82,11 @@ async function main() {
   for (const i of items) {
     log = []
     await r.cmd(`item replace entity ${NAME} weapon.mainhand with ${i.name}`)
-    await sleep(120)
-    const seen = of('inventory_slot').some(p => p.item && p.item.network_id === i.runtime_id)
+    let seen = false
+    for (let n = 0; n < 20 && !seen; n++) {
+      await sleep(100)
+      seen = of('inventory_slot').some(p => p.item && p.item.network_id === i.runtime_id)
+    }
     if (!seen) check(`${i.name} reaches the hand`, false, of('inventory_slot'))
   }
   check('every item was put in the hand', !closed, items.length)
@@ -106,6 +112,17 @@ async function main() {
   }
   check('all eleven biomes are walked through', good === 11 && !closed, [good, titles, closed])
   check('the biomes say their names', titles >= 5, titles)
+
+  // The new places, with who lives there.
+  await r.cmd(`gamemode creative ${NAME}`)
+  for (const [place, mob, half] of [['lanternhold', 'minecraft:villager_v2', 23], ['hushed_shrine', null, 0], ['lost_caravan', 'minecraft:piglin', 0]]) {
+    const at = /\[(-?\d+), [^,]+, (-?\d+)\]/.exec(await r.cmd(IN + `positioned 2000 60 2000 run locate structure emberdeep:${place}`))
+    log = []
+    if (at) await r.cmd(IN + `run tp ${NAME} ${at[1]} 64 ${at[2]}`)
+    await sleep(6000)
+    const who = [...new Set(of('add_entity').map(e => e.entity_type))]
+    check(`${place} is visited`, at && !closed && (!mob || who.includes(mob)), [at && at[0], who, closed])
+  }
 
   // The bosses: the bar, the gear they wear, and a while of their powers.
   await r.cmd(`execute in minecraft:overworld run tp ${NAME} 200 -60 200`)

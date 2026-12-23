@@ -172,15 +172,39 @@ done = [
 reward = ["minecraft:netherite_ingot 1", "minecraft:enchanted_golden_apple 1", "minecraft:gold_block 4", "money 500", "xp 800"]
 
 [[quest]]
+id = "lanternhold"
+title = "A Window with a Light in It"
+chapter = 7
+giver = "isk"
+after = ["slagbeast"]
+minutes = 40
+about = "There is a fourth road, and Isk never talks about it. At the end of it is a wall with lamps in it, and behind the wall live people who came through a gate and never found the way back."
+offer = [
+  "I said three roads. There are four. I do not sell the fourth one. There is a wall, with lamps in it, and behind the wall are people. From above. They came through gates, and the gates went out, and they stayed. They call it Lanternhold.",
+  "I have stood outside it many times. I know when they change the guard. I know what they have for supper on Sundays. I have never knocked. What if one of them says, 'Oh, there you are'? What if none of them does?",
+]
+yes = "I will knock for you"
+steps = [
+  ["find emberdeep:lanternhold | Find Lanternhold", "!emberdeep have minecraft:lantern,minecraft:soul_lantern 4 | Have 4 lanterns, to put in a window"],
+  ["give minecraft:bread,minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_chicken,minecraft:cooked_mutton,minecraft:mushroom_stew,minecraft:baked_potato 8 isk | Bring Isk 8 good things to eat, for a guest does not come with empty hands"],
+]
+say.voice1 = ["Somebody has scratched names into the wall by the gate, and a year next to each. At the bottom is a small one, very low down, as if the person who wrote it had been kneeling. Beside it somebody has left a lamp burning."]
+done = [
+  "I went. I knocked. I had bread in both hands, so I knocked with my foot. A big woman opened, with a hammer, and she looked at me, and she looked at the bread. She said, 'You are letting the heat in.'",
+  "They did not know my name. But they have a lamp for everybody who has not come back yet, and one of them was for four children. They let me blow one out. That is what one does, when somebody is found.",
+]
+reward = ["minecraft:gold_ingot 16", "minecraft:ancient_debris 2", "emberdeep:ember_fruit 4", "money 300", "xp 600"]
+
+[[quest]]
 id = "ash_names"
 title = "Keep"
 chapter = 7
 giver = "isk"
-after = ["slagbeast", "brass"]
+after = ["lanternhold", "brass"]
 minutes = 40
 about = "The roads are walked, and Isk has nothing left to sell me. She keeps finding reasons to stay by the gate."
 offer = [
-  "So. That was the third road. I am paid. You can go up now, to your door, and I will go back to the bastion. That is the deal.",
+  "So. That was the last road. I am paid. You can go up now, to your door, and I will go back to the bastion. That is the deal.",
   "It is a good deal. I made it myself. Why do you look at me like that? Do not put me on the scale if you are not going to say the word.",
 ]
 yes = "Keep."

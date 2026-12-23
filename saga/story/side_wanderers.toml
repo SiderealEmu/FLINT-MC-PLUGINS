@@ -230,6 +230,33 @@ done = ["She asked me what one WEARS! I told her gold. She is making herself an 
 reward = ["emberdeep:ember_fruit 4", "minecraft:ancient_debris 1", "minecraft:emerald 10", "xp 450"]
 
 [[quest]]
+id = "s_shrine"
+title = "The House That Holds Its Breath"
+giver = "isk"
+after = ["pale_abbot"]
+needs = ["emberdeep"]
+minutes = 35
+about = "Some of the Hushed went down into the Nether, long before the Three. They built a place there where nobody is allowed to speak."
+offer = ["Your grey people, without the faces. We have them too. Very old ones. They have a house, and it is so quiet in there that you can hear your own eyes. They keep something in a box. I would like to know what a person puts in a box when they have forgotten everything."]
+steps = [["find emberdeep:hushed_shrine | Find a Hushed Shrine"], ["kill any 6 | Win against those who keep it", "talk aldous | Tell Aldous what they were guarding"]]
+say.aldous = ["A box, with a lock, and four of them round it for three hundred years. And they did not know what was in it? No. No, but they knew that it was theirs. That is a great deal, you know. I have buried people with less."]
+done = ["So they forgot their names, and they did not forget to look after something. Hm. My grandmother would have kept them, too."]
+reward = ["minecraft:ancient_debris 2", "minecraft:emerald 14", "xp 500"]
+
+[[quest]]
+id = "s_caravan"
+title = "Goods in Transit"
+giver = "isk"
+after = ["deep_heat"]
+needs = ["emberdeep"]
+minutes = 30
+about = "A caravan set out for Lanternhold and did not arrive. Isk calls it bad for business. She has asked about it four times."
+offer = ["There was a caravan. Lamps, cloth, one very loud man called Ivo. It is late. I do not care about Ivo. He owes me two bars, that is all. If somebody had put him in a cage, for example, then I would lose two bars. So."]
+steps = [["find emberdeep:lost_caravan | Find the lost caravan"], ["kill any 4 | Beat the raiders", "give minecraft:gold_ingot 4 isk | Bring Isk 4 gold ingots of the caravan's money"]]
+done = ["He is out? He is loud? Good. That is, good for the two bars. ... He used to give me the ends of the bread, when I was small. Do not tell him that I sent you."]
+reward = ["minecraft:gold_block 1", "minecraft:lantern 8", "minecraft:emerald 10", "xp 400"]
+
+[[quest]]
 id = "s_barrow"
 title = "Bones of the Road"
 giver = "isk"

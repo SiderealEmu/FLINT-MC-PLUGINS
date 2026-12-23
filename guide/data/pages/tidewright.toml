@@ -1,0 +1,22 @@
+name = "Tidewright"
+summary = "Build boats and submarines and drive them"
+about = """
+Build a boat or a submarine out of blocks and sail it. You walk about on board while it moves, and a closed hull stays dry inside at the bottom of the sea. With Create, your machines come along: shafts turn the screws.
+"""
+adds = [
+  "The Ship's Wheel, which turns a hull into a ship",
+  "Oars, canvas for sails, and rudders",
+  "Ship's screws, turned by Create's shafts",
+  "Ballast tanks to dive, bilge pumps to stay dry",
+  "Pressure plating, deep lamps and echo sounders for the deep",
+  "Bollards, which keep a pier from sailing away with you",
+]
+start = """
+1. Build a hull on the water. Sides must stand higher than the water, and blocks must touch side to side.
+2. Put a Ship's Wheel in it. The bow is on the far side of the wheel. Add oars at the water line, or canvas above.
+3. Use the wheel. It says whether she floats and what is missing. Press Cast off.
+At sea: forward, back, left and right steer, and sneak lets go of the wheel. Use the wheel while you steer to dock her as blocks again.
+A submarine is a closed hull with ballast tanks inside: sprint dives and jump rises. Glass holds to 40 blocks, plating to 160. An open hatch lets the sea in.
+A screw goes into the stern with its blades out, and a Create shaft into its back. Steam engines burn coal at sea and take more from chests aboard. Windmills and water wheels only work ashore.
+"""
+owner = "Dock the ships that are at sea before you switch it off. They are not lost if you don't, but nobody can steer them until it is on again. Players need the permission tidewright.sail, which all have at first."
