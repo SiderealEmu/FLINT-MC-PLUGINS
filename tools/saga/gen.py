@@ -293,6 +293,20 @@ def finish(name, b, **spots):
     SPOTS[name] = {'size': size, 'middle': [-lo[k] for k in range(3)], 'spots': {k: list(v) for k, v in spots.items()}}
 
 
+def fence(b, y, cells, wood='spruce', walls=()):
+    """A fence on these x, z, each joined to its neighbours and to the solid blocks at `walls`."""
+    cells = set(cells) - set(walls)
+    for x, z in cells:
+        joined = {'east': (x + 1, z), 'north': (x, z - 1), 'south': (x, z + 1), 'west': (x - 1, z)}
+        sides = {k: str(q in cells or q in walls).lower() for k, q in joined.items()}
+        b.set(x, y, z, f"{wood}_fence[east={sides['east']},north={sides['north']},south={sides['south']},waterlogged=false,west={sides['west']}]")
+
+
+def rim(r):
+    """The cells along the edge of a square floor that reaches r blocks from the middle."""
+    return [(x, z) for x in range(-r, r + 1) for z in range(-r, r + 1) if max(abs(x), abs(z)) == r]
+
+
 def house(seed, wood, w, d, h, floor=None, wall=None, roof=None, stone=STONE, along='z', chimney=True):
     """A timbered house, its door to the south, 0 0 0 in its middle. w and d are half its sides."""
     b = Build(seed)
@@ -341,13 +355,12 @@ def plaza():
     b.set(0, 0, 0, 'hay_block[axis=y]')
     for x, z, f in ((-3, 0, 'west'), (-3, 1, 'west'), (-3, -1, 'west'), (3, 0, 'east'), (3, 1, 'east'), (3, -1, 'east'), (-1, 3, 'south'), (0, 3, 'south'), (1, 3, 'south')):
         b.set(x, 1, z, stairs('spruce', f))
-    # The notice board.
+    # The notice board, on two posts, with a little roof.
     for x in (5, 7):
-        b.box(x, 1, -4, x, 3, -4, 'spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]')
-    b.box(5, 2, -5, 7, 3, -5, 'spruce_planks')
-    b.box(5, 4, -5, 7, 4, -5, slab('spruce'))
-    b.set(5, 4, -4, slab('spruce')), b.set(7, 4, -4, slab('spruce')), b.set(6, 4, -4, slab('spruce'))
-    b.set(6, 2, -4, 'spruce_wall_sign[facing=south,waterlogged=false]', {'id': 'minecraft:sign', 'is_waxed': common.Byte(1), 'front_text': {'messages': ['', 'WORK', 'ask Tobin', '']}})
+        b.set(x, 1, -4, 'spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]')
+    b.box(5, 2, -4, 7, 3, -4, 'spruce_planks')
+    b.box(5, 4, -5, 7, 4, -3, slab('spruce'))
+    b.set(6, 2, -3, 'spruce_wall_sign[facing=south,waterlogged=false]', {'id': 'minecraft:sign', 'is_waxed': common.Byte(1), 'front_text': {'messages': ['', 'WORK', 'ask Tobin', '']}})
     for x, z in ((-6, -5), (-6, 5), (6, 5), (6, -1)):
         b.set(x, 1, z, 'cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]')
         b.box(x, 2, z, x, 3, z, 'spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]')
@@ -401,12 +414,16 @@ def forge():
     b.set(5, 1, -4, 'water_cauldron[level=3]'), b.set(-5, 1, -2, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'})
     b.set(-5, 1, -3, 'coal_block'), b.set(-5, 2, -3, 'coal_block'), b.set(-5, 1, -1, 'coal_block')
     for x in (-3, 3):
-        b.set(x, 4, 2, lamp(hang=True)), b.set(x, 5, 2, log('dark_oak_log', 'x'))
+        b.box(x, 5, -5, x, 5, 5, log('dark_oak_log', 'z')), b.set(x, 4, 2, lamp(hang=True))
+    b.box(-5, 4, 5, 5, 4, 5, log('dark_oak_log', 'x'))
     finish('forge', b, forge=(0, 1, -2, 0), guest=(0, 1, 3, 180))
 
 
 def lodge():
     b = house(4, 'oak', 5, 4, 4, roof='spruce', wall=log('spruce_log', 'x'))
+    for p, block in list(b.b.items()):  # The logs of the long walls lie along them.
+        if abs(p[0]) == 5 and p[1] < 5 and block == log('spruce_log', 'x'):
+            b.set(*p, log('spruce_log', 'z'))
     b.set(-4, 1, -3, 'fletching_table'), b.set(4, 1, -3, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'}), b.set(3, 1, -3, 'composter[level=4]')
     b.bed(-4, 1, 2, 'north', 'green')
     for x, p in ((-2, 'fern'), (0, 'poppy'), (2, 'azure_bluet')):
@@ -451,12 +468,12 @@ def workshop():
     b.set(4, 1, -4, 'blast_furnace[facing=south,lit=true]', {'id': 'minecraft:blast_furnace'}), b.set(3, 1, -4, 'copper_block'), b.set(3, 2, -4, 'lightning_rod[facing=up,powered=false,waterlogged=false]')
     b.set(5, 1, -2, 'iron_block'), b.set(5, 1, -1, 'cut_copper'), b.set(5, 2, -1, 'copper_bulb[lit=true,powered=false]')
     b.set(-5, 1, 0, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'}), b.set(-5, 1, 1, 'redstone_lamp[lit=true]'), b.set(-5, 2, 1, 'stone_button[face=floor,facing=north,powered=false]')
-    # A great wheel against the wall.
+    # A great wheel beside the wall, clear of the eaves, on an axle that goes through to the inside.
     for a in range(0, 360, 12):
-        b.set(7, 4 + round(3 * math.sin(math.radians(a))), round(3 * math.cos(math.radians(a))), 'stripped_spruce_wood[axis=y]')
+        b.set(8, 4 + round(3 * math.sin(math.radians(a))), round(3 * math.cos(math.radians(a))), 'stripped_spruce_wood[axis=y]')
     for k in range(-3, 4):
-        b.set(7, 4, k, log('spruce_log', 'z')), b.set(7, 4 + k, 0, log('spruce_log', 'y'))
-    b.set(7, 4, 0, 'copper_block')
+        b.set(8, 4, k, log('spruce_log', 'z')), b.set(8, 4 + k, 0, log('spruce_log', 'y'))
+    b.box(6, 4, 0, 7, 4, 0, log('stripped_spruce_log', 'x')), b.set(8, 4, 0, 'copper_block')
     finish('workshop', b, workshop=(0, 1, -2, 0), guest=(0, 1, 3, 180))
 
 
@@ -465,7 +482,7 @@ def archive():
     for x in (-4, 4):
         for z in (-4, -3, -1, 1, 3, 4) if x < 0 else (-4, -3, -1, 1, 3):
             b.box(x, 1, z, x, 4, z, 'bookshelf')
-    b.box(-3, 1, -4, 3, 4, -4, 'bookshelf'), b.box(0, 1, -4, 0, 4, -4, 'chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=true,slot_2_occupied=false,slot_3_occupied=true,slot_4_occupied=true,slot_5_occupied=true]', )
+    b.box(-3, 1, -4, 3, 1, -4, 'bookshelf'), b.box(-2, 2, -4, 2, 4, -4, 'bookshelf'), b.box(0, 1, -4, 0, 4, -4, 'chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=true,slot_2_occupied=false,slot_3_occupied=true,slot_4_occupied=true,slot_5_occupied=true]', )
     b.box(-1, 1, -1, 1, 1, -1, 'dark_oak_planks'), b.set(-1, 2, -1, candle(3)), b.lectern(2, 1, 1, 'north'), b.set(3, 1, 2, stairs('dark_oak', 'east'))
     finish('archive', b, archive=(0, 1, -2, 0), guest=(0, 1, 2, 180))
 
@@ -483,18 +500,22 @@ def dock():
         b.box(x, 9, z, x, 13, z, log('spruce_log'))
     for k in range(1, 15):
         b.set(-3, k, -4, 'ladder[facing=south,waterlogged=false]'), b.set(-3, k, -5, 'spruce_planks')
+    b.box(-3, -1, -5, -3, 0, -5, 'cobblestone')
     b.set(-3, 8, -4, 'ladder[facing=south,waterlogged=false]'), b.set(-3, 14, -4, 'ladder[facing=south,waterlogged=false]')
-    for k in range(-5, 6):
-        for x, z in ((k, -5), (k, 5), (-5, k), (5, k)):
-            if (x, z) != (0, 5):
-                b.set(x, 15, z, 'spruce_fence[east=%s,north=%s,south=%s,waterlogged=false,west=%s]' % tuple(str(v).lower() for v in (abs(z) == 5 and x < 5, abs(x) == 5 and z > -5, abs(x) == 5 and z < 5, abs(z) == 5 and x > -5)))
-    b.box(-1, 14, 6, 1, 14, 11, slab('spruce', 'top'))
+    # The gangplank, on two beams, with rails and with gates at its end for whoever comes by air.
+    b.box(-2, 14, 6, 2, 14, 11, 'spruce_planks')
+    for x in (-2, 2):
+        b.box(x, 13, -5, x, 13, 10, log('spruce_log', 'z'))
+    fence(b, 9, rim(5), walls=[(-3, -5)])  # The ladder's back stands there.
+    fence(b, 15, [q for q in rim(5) if q[1] != 5 or abs(q[0]) > 1] + [(x, z) for x in (-2, 2) for z in range(6, 12)], walls=[(-1, 11), (1, 11)])
+    b.box(-1, 15, 11, 1, 15, 11, 'spruce_fence_gate[facing=south,in_wall=false,open=false,powered=false]')
+    for x in (-2, 2):
+        b.set(x, 16, 11, lamp())
     for x, z in ((-5, -5), (5, -5), (-5, 5), (5, 5)):
         b.set(x, 16, z, lamp())
     b.set(3, 1, -3, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'}), b.set(3, 2, -3, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'}), b.set(2, 1, -3, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'})
     for x in (-3, 3):
         b.set(x, 7, 3, lamp(hang=True))
-    b.box(-2, 7, -4, 2, 7, -4, 'red_wool')
     finish('dock', b, dock=(0, 1, -2, 0), guest=(0, 1, 2, 180))
 
 
@@ -529,10 +550,14 @@ def pond():
                     deep = 3 if d < .5 else 2
                     for y in range(-deep, 1):
                         b.set(x, y, z, 'water[level=0]')
-                    b.set(x, -deep - 1, z, b.pick({'clay': 1, 'sand': 2, 'gravel': 1}))
+                    b.set(x, -deep - 1, z, b.pick({'clay': 1, 'sand': 2, 'gravel': 1})), b.set(x, -deep - 2, z, 'dirt')
                 else:
                     b.set(x, 0, z, b.pick({'grass_block[snowy=false]': 4, 'sand': 1, 'coarse_dirt': 1})), b.set(x, -1, z, 'dirt'), b.set(x, -2, z, 'dirt'), b.set(x, -3, z, 'dirt')
     b.box(-1, 0, -5, 1, 0, 1, slab('spruce', 'top').replace('waterlogged=false', 'waterlogged=true'))
+    for x in (-1, 0, 1):  # On the shore the pier is solid, so that no water gets out.
+        for z in (-5, -4):
+            if math.hypot(x / 6.2, z / 5.2) >= .82 or z == -5:
+                b.set(x, 0, z, 'spruce_planks')
     b.set(1, 1, 0, lamp()), b.set(-1, 1, -5, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'})
     b.set(2, 1, -4, 'air')
     for x, z in ((3, 1), (-3, 2), (2, 3)):
@@ -548,7 +573,7 @@ def bell():
         b.set(0, 1, z, stairs('stone_brick', 'south' if z < 0 else 'north'))
     b.box(-2, 2, 0, -2, 7, 0, log('dark_oak_log')), b.box(2, 2, 0, 2, 7, 0, log('dark_oak_log')), b.box(-3, 7, 0, 3, 7, 0, log('dark_oak_log', 'x'))
     b.box(-3, 8, -1, 3, 8, -1, stairs('dark_oak', 'south')), b.box(-3, 8, 1, 3, 8, 1, stairs('dark_oak', 'north')), b.box(-3, 8, 0, 3, 8, 0, 'dark_oak_planks')
-    b.box(0, 4, 0, 0, 6, 0, log('stripped_dark_oak_log'))
+    b.box(0, 4, 0, 0, 6, 0, 'iron_chain[axis=y,waterlogged=false]')
     b.set(0, 3, 0, 'bell[attachment=ceiling,facing=north,powered=false]', {'id': 'minecraft:bell'})
     for x in (-3, 3):
         b.set(x, 1, 3, lamp())
@@ -563,7 +588,7 @@ def camp():
         for k in range(-2, 3):
             for h in range(3):
                 x, z = (cx + (k if f == 'south' else 0), cz + (k if f != 'south' else 0))
-                if abs(k) == 2 - h:
+                if abs(k) in (2 - h, 3 - h) and abs(k) < 3:
                     for q in range(-1, 2):
                         b.set(x + (q if f != 'south' else 0), 1 + h, z + (q if f == 'south' else 0), col + '_wool')
         b.set(cx, 1, cz, col + '_carpet')
@@ -597,7 +622,9 @@ def mast():
             for z in (-2 + k // 2, 2 - k // 2):
                 b.box(x, 1 + k * 7, z, x, 7 + k * 7, z, log('spruce_log'))
         b.box(-3 + k // 2, 7 + k * 7, -3 + k // 2, 3 - k // 2, 7 + k * 7, 3 - k // 2, 'spruce_planks')
-    b.box(0, 1, -1 , 0, 28, -1, 'spruce_planks')
+    for k in range(4):
+        fence(b, 8 + k * 7, rim(3 - k // 2))
+    b.box(0, 1, -1, 0, 28, -1, 'spruce_planks')
     b.box(0, 1, 0, 0, 28, 0, 'ladder[facing=south,waterlogged=false]')
     b.box(0, 29, -1, 0, 36, -1, log('spruce_log')), b.set(0, 37, -1, lamp())
     for y in (32, 33, 34):
@@ -609,7 +636,10 @@ def mast():
 
 
 def study():
-    b = house(15, 'dark_oak', 6, 4, 4, roof='deepslate_tile', wall={'white_terracotta': 5, 'stripped_dark_oak_wood[axis=y]': 1})
+    b = house(15, 'dark_oak', 6, 4, 4, roof='deepslate_tile', wall={'white_terracotta': 5, 'calcite': 1})
+    for x in (-2, 2):  # Timber posts from the ground into the gables.
+        for z in (-4, 4):
+            b.box(x, 2, z, x, 9, z, 'stripped_dark_oak_wood[axis=y]'), b.set(x, 4, z, log('dark_oak_log', 'x'))
     b.box(1, 1, -3, 1, 4, 3, 'dark_oak_planks'), b.box(1, 1, 1, 1, 2, 1, 'air')
     # One room is bare. In the other nothing was touched.
     b.bed(4, 1, 1, 'north', 'yellow'), b.set(5, 1, -3, 'bookshelf'), b.set(3, 1, -3, 'potted_dandelion'), b.set(4, 1, -3, 'chest[facing=south,type=single,waterlogged=false]', {'id': 'minecraft:chest'}), b.set(3, 1, 3, 'yellow_carpet')
@@ -639,7 +669,7 @@ def unwritten():
             if d <= r:
                 b.set(x, 0, z, b.pick({'smooth_quartz': 6, 'calcite': 3, 'white_concrete': 2} if d > 6.5 or d < 5.5 else {'light_gray_concrete': 1}))
                 for y in range(-1, -int(3 + (r - d) * .55 + b.r.random() * 2), -1):
-                    b.set(x, y, z, b.pick({'calcite': 4, 'diorite': 2, 'white_concrete_powder': 0.0001}))
+                    b.set(x, y, z, b.pick({'calcite': 4, 'diorite': 2}))
     for k in range(9):
         a = math.tau * k / 9 - math.pi / 2
         x, z = round(math.cos(a) * 18), round(math.sin(a) * 18)

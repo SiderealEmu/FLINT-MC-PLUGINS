@@ -10,8 +10,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub const REACH: i32 = 3300;
 /// How wide a spot counts as touched, in blocks.
 const CELL: i32 = 8;
-/// How far round a player land may be there that is not saved yet, in chunks.
-const SEEN: i32 = 14;
+/// How far round a player land may be there that is not saved yet, in chunks: the furthest a
+/// server lets anybody see, and a bit.
+const SEEN: i32 = 34;
 
 /// Which of its 32 by 32 chunks are there.
 type Region = [u32; 32];
@@ -32,7 +33,9 @@ fn over(cx: i32, cz: i32) -> BlockPos {
     Dimension::Overworld.block(cx * 16 + 8, 64, cz * 16 + 8)
 }
 
-/// Land round the players that may not be saved yet.
+/// Land round the players that is there, saved or not. What is only about to be made does not
+/// count: `untouched` takes it for new, and the two have to agree, or the Hearth ends up beside
+/// land that its houses may not use.
 fn seen() -> HashSet<(i32, i32)> {
     let mut out = HashSet::new();
     for p in server::online_players().iter().filter(|p| p.location.dimension == Dimension::Overworld) {
@@ -43,6 +46,7 @@ fn seen() -> HashSet<(i32, i32)> {
             }
         }
     }
+    out.retain(|(cx, cz)| server::is_loaded(over(*cx, *cz)));
     out
 }
 
