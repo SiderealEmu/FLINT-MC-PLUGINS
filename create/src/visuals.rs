@@ -172,6 +172,10 @@ pub fn tick(c: &Create) {
     }
     SHOWN.with(|s| {
         let mut shown = s.borrow_mut();
+        // Where new models went up this time: the models near them start their turn again
+        // with them, so that all of them stand alike (Create works every part's angle out
+        // from one clock; Flint counts a model's turn from when it began to spin).
+        let mut fresh: Vec<Key> = Vec::new();
         let gone: Vec<Key> = shown.keys().filter(|k| !want.contains_key(*k)).copied().collect();
         for k in gone {
             let s = shown.remove(&k).unwrap();
@@ -192,6 +196,7 @@ pub fn tick(c: &Create) {
                             let _ = server::spin_model(entity, ModelAxis::Y, spin);
                             shown.insert(k, Shown { entity, spin });
                             set_turning(&k, true);
+                            fresh.push(k);
                         }
                         Err(e) => {
                             flint_plugin::warn!("could not show a turning part: {e}");
@@ -200,8 +205,25 @@ pub fn tick(c: &Create) {
                 }
             }
         }
+        if !fresh.is_empty() {
+            for (k, s) in shown.iter() {
+                if fresh.iter().any(|f| near(f, k)) {
+                    let _ = server::spin_model(s.entity, ModelAxis::Y, 0.0);
+                    let _ = server::spin_model(s.entity, ModelAxis::Y, s.spin);
+                }
+            }
+        }
     });
 }
+
+/// Close enough that a player looking at one sees the other (and parts that turn together
+/// are seldom further apart).
+fn near(a: &Key, b: &Key) -> bool {
+    a.0 == b.0 && (a.1.x - b.1.x).abs() <= RESYNC && (a.1.y - b.1.y).abs() <= RESYNC && (a.1.z - b.1.z).abs() <= RESYNC
+}
+
+/// How far around a new turning part the models start their turn again with it, in blocks.
+const RESYNC: i32 = 48;
 
 /// Puts the blocks at these places back to their own look and takes their models away
 /// (before a structure lifts them, so it carries parts that can be seen).
