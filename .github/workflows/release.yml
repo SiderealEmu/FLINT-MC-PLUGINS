@@ -1,0 +1,99 @@
+# Builds every plugin and publishes them as pre-releases, so that a Flint server (and Flint
+# Panel's Install buttons) can get them with
+#   /plugins get https://github.com/SiderealEmu/FLINT-MC-PLUGINS/releases/download/current/plugins.json <id>
+#
+# Two releases get the files: one for the tag, and `current`, which always has the newest files
+# and plugins.json, the list Flint reads (id -> version, file, sha256). The list is needed because
+# Flint's github:owner/name addresses only look at full releases, never at pre-releases.
+#
+# Start it by pushing a tag (git tag v2026.12.23 && git push origin v2026.12.23), or from the
+# Actions tab with a tag name. Each file is named <plugin>-<version>.wasm, the version being the
+# one in the plugin's Cargo.toml: Flint reads it from the name and checks it against the file,
+# and `/plugins updates` offers a plugin again only when that version goes up.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag for the release (made from the chosen branch if it does not exist), e.g. v2026.12.23
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust with the WebAssembly target
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-wasip2
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: wasm-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build the plugins
+        run: cargo build --locked --release --target wasm32-wasip2 --workspace
+
+      - name: Name each file for its plugin and version
+        run: |
+          mkdir dist
+          # Every crate that builds a .wasm file (a cdylib) is a plugin; the rest are libraries.
+          cargo metadata --format-version 1 --no-deps \
+            | jq -r '.packages[] | select(any(.targets[]; .kind | index("cdylib"))) | "\(.name) \(.version)"' \
+            | while read -r name version; do
+                file="target/wasm32-wasip2/release/${name//-/_}.wasm"
+                test -f "$file" || { echo "::error::$file was not built"; exit 1; }
+                cp "$file" "dist/${name}-${version}.wasm"
+              done
+          ls -l dist
+          (cd dist && sha256sum *.wasm > SHA256SUMS.txt)
+          # The list Flint reads: each plugin's version, file (beside the list) and SHA-256.
+          (cd dist && for f in *.wasm; do
+             stem="${f%.wasm}"; id="${stem%-*}"; version="${stem##*-}"
+             jq -n --arg id "$id" --arg version "$version" --arg file "$f" --arg sha256 "$(sha256sum "$f" | cut -d' ' -f1)" \
+               '{($id): {version: $version, file: $file, sha256: $sha256}}'
+           done | jq -s 'add' > plugins.json)
+          cat dist/plugins.json
+
+      - name: Publish the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(git rev-parse --short HEAD)
+          notes="Every plugin, built from ${commit}. Pre-release: expect issues. Install one on a Flint server with
+          /plugins get https://github.com/${GITHUB_REPOSITORY}/releases/download/current/plugins.json <plugin>
+          or from Flint Panel's Plugins tab."
+          # The release for this tag.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Flint plugins $TAG" --notes "$notes" --prerelease
+          fi
+          # `current`: the newest files, under the same address every time.
+          if ! gh release view current > /dev/null 2>&1; then
+            gh release create current --target "$GITHUB_SHA" --title "Flint plugins (newest)" --notes "$notes" --prerelease
+          fi
+          gh release edit current --notes "$notes (from $TAG)" --prerelease
+          gh release upload current dist/* --clobber
+          # Plugin files whose version went up leave an old file behind; remove those.
+          gh release view current --json assets --jq '.assets[].name' | while read -r name; do
+            test -f "dist/$name" || gh release delete-asset current "$name" --yes
+          done
