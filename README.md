@@ -26,6 +26,7 @@ to install on their side.
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
+| [`tidewright`](tidewright) | Boats and submarines built out of blocks: rowed, sailed or driven by Create's shafts, and dry inside at the bottom of the sea |
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals |
 | [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is |
@@ -82,7 +83,7 @@ on a real console, phone or PC.
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
+Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/emberdeep_bot.py` for Emberdeep, `tools/biometitles_bot.py` for Biome Titles,
 `tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/guide_bot.py` for Guide,
