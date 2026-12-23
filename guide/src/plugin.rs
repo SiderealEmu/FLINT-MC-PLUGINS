@@ -18,8 +18,8 @@ macro_rules! icons {
 
 /// A picture for each plugin with a page of ours, and one for the others.
 /// `tools/gen_panel_icons.py` draws them.
-const ICONS: [(&str, &[u8]); 18] = icons![
-    "armsmaster" "biometitles" "compendium" "create" "daybreak" "emberdeep" "essentials" "guide" "landmarks" "maps" "pangaea" "skills" "skywright"
+const ICONS: [(&str, &[u8]); 19] = icons![
+    "armsmaster" "biometitles" "compendium" "create" "daybreak" "emberdeep" "essentials" "guide" "horizons" "landmarks" "maps" "pangaea" "skills" "skywright"
     "uniquemobs" "waystones" "whatsit" "wildlands" "other"
 ];
 

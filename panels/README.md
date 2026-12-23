@@ -21,7 +21,8 @@ Hand the plugin's `on_menu_click`, `on_menu_close` and `on_form_response` to `cl
 
 - A list of any length turns its own pages. Such a list has only the first two buttons below for
   itself. `show_at` opens it at the page a row is on.
-- `Card::item` has Java show an item in the icon's place. Bedrock keeps the icon.
+- `Card::item` has Java show an item in the icon's place. Bedrock keeps the icon, or shows what
+  `Card::picture` names: any picture in the packs, the game's own too.
 - Icons every plugin may use are in `assets/icons`, named `flint_panels:<name>`.
 
 For the game's own kinds of screens:

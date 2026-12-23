@@ -3,8 +3,8 @@
 
     python3 tools/gen_panel_screen.py
 
-Bedrock draws the forms of a server with `ui/server_form.json`. The file made here puts three
-screens into it, `cards`, `rows` and `text`, for forms whose title starts with a mark. All 32
+Bedrock draws the forms of a server with `ui/server_form.json`. The file made here puts the
+screens `cards`, `rows` and `text` into it, for forms whose title starts with a mark. All 32
 buttons a form of Flint's can have are there, each with a place (`panels/src/bedrock.rs` fills
 them):
 
@@ -18,6 +18,11 @@ A button's text starts with letters that are not for reading, always as many:
     24  its picture, textures/flint_panels/icon/<24 letters>.png
      4  its bar, textures/flint_panels/bar_<b05_>.png, or "none"
      8  its box, textures/flint_panels/box_<grey____>.png
+
+A fourth screen, `items`, is `cards` with pictures from anywhere in the packs, the game's own too.
+Its first letters are PATH instead of 24: a path under textures/, a Z if the picture is a strip of
+several of which the first counts, and capitals that fill it up: A, BB, CCCC and so on, each at
+most once, so that taking each of them out leaves the path.
 
 Only patterns the game's own files use are used here, because nothing but the game can try them:
 a stack with a `collection_name` and children with a `collection_index`, pictures and words that
@@ -37,7 +42,10 @@ that is how every pack that is known to work does it. Every other chest stays th
 import json
 import os
 
-ICON, BAR, BOX = 24, 28, 36
+ICON, PATH = 24, 64
+# How long the parts after the picture are: the bar and the box.
+BAR, BOX = 4, 8
+FILL = [chr(ord("A") + n) * 2**n for n in range(7)]
 W, H = 320, 206
 CELL = [71, 26]
 SIDE = 4 * CELL[0]
@@ -68,29 +76,42 @@ def shown_by(mark, name="#title_text"):
     return [{"binding_name": name}, view(f"(not (({name} - {mark}) = {name}))", "#visible")]
 
 
-def button(size, icon, label, bar=None):
+def button(size, icon, label, bar=None, head=ICON):
     """A button of the collection: its box, its picture, its words, its bar, and what shows that
-    the pointer is on it."""
+    the pointer is on it. `head`: how many letters say its picture."""
+    past_bar, past_box = head + BAR, head + BAR + BOX
+    place = {"type": "image", "layer": 3, "size": [16, 16], **at(*icon)}
+    if head == ICON:
+        pictures = [{"icon": {**place, "bindings": [
+            TEXT, view(first(head), "#icon"), view("('textures/flint_panels/icon/' + #icon)", "#texture"),
+        ]}}]
+    else:
+        path = "#head"
+        for fill in [*FILL, "Z"]:
+            path = f"({path} - '{fill}')"
+        found = [TEXT, view(first(head), "#head"), view(path, "#path"), view("('textures/' + #path)", "#texture")]
+        pictures = [
+            {"icon": {**place, "bindings": [*found, view("((#head - 'Z') = #head)", "#visible")]}},
+            {"strip": {**place, "uv": [0, 0], "uv_size": [16, 16], "bindings": [*found, view("(not ((#head - 'Z') = #head))", "#visible")]}},
+        ]
     controls = [
         {"face": {"type": "image", "layer": 1, "size": ["100%", "100%"], "bindings": [
-            TEXT, view(f"({first(BOX)} - {first(BAR)})", "#box"), view("('textures/flint_panels/box_' + #box)", "#texture"),
+            TEXT, view(f"({first(past_box)} - {first(past_bar)})", "#box"), view("('textures/flint_panels/box_' + #box)", "#texture"),
         ]}},
-        {"icon": {"type": "image", "layer": 3, "size": [16, 16], **at(*icon), "bindings": [
-            TEXT, view(first(ICON), "#icon"), view("('textures/flint_panels/icon/' + #icon)", "#texture"),
-        ]}},
+        *pictures,
         {"default": {"type": "panel", "size": ["100%", "100%"]}},
         {"hover": picture("white", layer=2, size=["100%", "100%"], alpha=0.25)},
         {"pressed": picture("white", layer=2, size=["100%", "100%"], alpha=0.1)},
     ]
     if label:
         x, y, w, h, scale = label
-        controls.insert(2, {"label": {
+        controls.insert(1 + len(pictures), {"label": {
             "type": "label", "layer": 4, "size": [w, h], **at(x, y), "text": "#words", "color": [1.0, 1.0, 1.0], "shadow": True,
-            "font_scale_factor": scale, "bindings": [TEXT, view(first(BOX), "#head"), view("(#form_button_text - #head)", "#words")],
+            "font_scale_factor": scale, "bindings": [TEXT, view(first(past_box), "#front"), view("(#form_button_text - #front)", "#words")],
         }})
     if bar:
-        controls.insert(3, {"bar": {"type": "image", "layer": 3, "size": [40, 3], **at(*bar), "bindings": [
-            TEXT, view(f"({first(BAR)} - {first(ICON)})", "#bar"), view("('textures/flint_panels/bar_' + #bar)", "#texture"),
+        controls.insert(2 + len(pictures), {"bar": {"type": "image", "layer": 3, "size": [40, 3], **at(*bar), "bindings": [
+            TEXT, view(f"({first(past_bar)} - {first(head)})", "#bar"), view("('textures/flint_panels/bar_' + #bar)", "#texture"),
             view("(not (#bar = 'none'))", "#visible"),
         ]}})
     return {
@@ -118,8 +139,40 @@ def words(index):
     }}
 
 
+def cards(card):
+    lines = [{f"line_{y}": stack("horizontal", [SIDE, CELL[1]], [cell(card, 4 * y + x, CELL) for x in range(4)])} for y in range(5)]
+    return {
+        "type": "panel", "size": [SIDE, 5 * CELL[1]],
+        "controls": [
+            {"over": {"type": "stack_panel", "orientation": "horizontal", "size": [SIDE - CELL[0], 10], "layer": 2, "collection_name": "form_buttons",
+                      **at(CELL[0] + 1, -12), "controls": [words(29), words(30), words(31)]}},
+            {"lines": {"type": "stack_panel", "orientation": "vertical", "size": [SIDE, 5 * CELL[1]], **at(0, 0), "controls": lines}},
+        ],
+    }
+
+
+def panel(foot, tab):
+    return {
+        "type": "panel", "size": [W, H], "layer": 5, "$about|default": True, "bindings": shown_by("$mark"),
+        "controls": [
+            {"frame": picture("frame", size=["100%", "100%"], layer=1)},
+            {"title": {
+                "type": "label", "layer": 4, "size": [W - 40, 10], **at(9, 8), "text": "#words", "color": [1.0, 1.0, 1.0],
+                "bindings": [{"binding_name": "#title_text"}, view("(#title_text - $mark)", "#words")],
+            }},
+            {"about": {
+                "type": "label", "ignored": "(not $about)", "layer": 4, "size": [SIDE, 10], **at(9, 24), "text": "#form_text", "color": [1.0, 1.0, 1.0],
+                "bindings": [{"binding_name": "#form_text"}],
+            }},
+            {"middle@$middle": {"layer": 2, **at(8, 36)}},
+            {"below": stack("horizontal", [SIDE, CELL[1]], [cell(foot, 25 + i, CELL) for i in range(4)], layer=2, **at(8, 172))},
+            {"tabs": stack("vertical", [24, 5 * CELL[1]], [cell(tab, 20 + i, [24, CELL[1]]) for i in range(5)], layer=2, **at(288, 36))},
+            {"close@server_form.flint_close": {"layer": 2, **at(288, 172)}},
+        ],
+    }
+
+
 def screen():
-    lines = [{f"line_{y}": stack("horizontal", [SIDE, CELL[1]], [cell("flint_card", 4 * y + x, CELL) for x in range(4)])} for y in range(5)]
     rows = [{f"row_{i}@server_form.flint_row": {"collection_index": i}} for i in range(20)]
     return {
         "namespace": "server_form",
@@ -131,39 +184,18 @@ def screen():
             "controls": [
                 {"plain@server_form.long_form": {"bindings": [
                     {"binding_name": "#title_text"},
-                    view("(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text) and ((#title_text - 'flint:text:') = #title_text))", "#visible"),
+                    view("(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text) and ((#title_text - 'flint:text:') = #title_text) and ((#title_text - 'flint:items:') = #title_text))", "#visible"),
                 ]}},
                 {"cards@server_form.flint_panel": {"$mark": "flint:cards:", "$middle": "server_form.flint_cards"}},
                 {"rows@server_form.flint_panel": {"$mark": "flint:rows:", "$middle": "server_form.flint_rows"}},
                 {"text@server_form.flint_panel": {"$mark": "flint:text:", "$middle": "server_form.flint_text", "$about": False}},
+                {"items@server_form.flint_item_panel": {"$mark": "flint:items:", "$middle": "server_form.flint_items"}},
             ],
         },
-        "flint_panel": {
-            "type": "panel", "size": [W, H], "layer": 5, "$about|default": True, "bindings": shown_by("$mark"),
-            "controls": [
-                {"frame": picture("frame", size=["100%", "100%"], layer=1)},
-                {"title": {
-                    "type": "label", "layer": 4, "size": [W - 40, 10], **at(9, 8), "text": "#words", "color": [1.0, 1.0, 1.0],
-                    "bindings": [{"binding_name": "#title_text"}, view("(#title_text - $mark)", "#words")],
-                }},
-                {"about": {
-                    "type": "label", "ignored": "(not $about)", "layer": 4, "size": [SIDE, 10], **at(9, 24), "text": "#form_text", "color": [1.0, 1.0, 1.0],
-                    "bindings": [{"binding_name": "#form_text"}],
-                }},
-                {"middle@$middle": {"layer": 2, **at(8, 36)}},
-                {"below": stack("horizontal", [SIDE, CELL[1]], [cell("flint_foot", 25 + i, CELL) for i in range(4)], layer=2, **at(8, 172))},
-                {"tabs": stack("vertical", [24, 5 * CELL[1]], [cell("flint_tab", 20 + i, [24, CELL[1]]) for i in range(5)], layer=2, **at(288, 36))},
-                {"close@server_form.flint_close": {"layer": 2, **at(288, 172)}},
-            ],
-        },
-        "flint_cards": {
-            "type": "panel", "size": [SIDE, 5 * CELL[1]],
-            "controls": [
-                {"over": {"type": "stack_panel", "orientation": "horizontal", "size": [SIDE - CELL[0], 10], "layer": 2, "collection_name": "form_buttons",
-                          **at(CELL[0] + 1, -12), "controls": [words(29), words(30), words(31)]}},
-                {"lines": {"type": "stack_panel", "orientation": "vertical", "size": [SIDE, 5 * CELL[1]], **at(0, 0), "controls": lines}},
-            ],
-        },
+        "flint_panel": panel("flint_foot", "flint_tab"),
+        "flint_item_panel": panel("flint_item_foot", "flint_item_tab"),
+        "flint_cards": cards("flint_card"),
+        "flint_items": cards("flint_item"),
         "flint_rows": {
             "type": "panel", "size": [SIDE, 5 * CELL[1]],
             "controls": [{"scrolling@common.scrolling_panel": {
@@ -195,6 +227,9 @@ def screen():
         "flint_row@common.button": button([SIDE - 14, 36], (5, 10), (26, 5, SIDE - 46, 27, 0.8)),
         "flint_foot@common.button": button([CELL[0] - 1, CELL[1] - 1], (4, 4), (23, 6, 47, 14, 0.65)),
         "flint_tab@common.button": button([24, CELL[1] - 1], (4, 4), None),
+        "flint_item@common.button": button([CELL[0] - 1, CELL[1] - 1], (3, 4), (21, 3, 49, 20, 0.6), head=PATH),
+        "flint_item_foot@common.button": button([CELL[0] - 1, CELL[1] - 1], (4, 4), (23, 6, 47, 14, 0.65), head=PATH),
+        "flint_item_tab@common.button": button([24, CELL[1] - 1], (4, 4), None, head=PATH),
         "flint_close@common.button": {
             "$pressed_button_name": "button.menu_exit", "size": [24, CELL[1] - 1],
             "controls": [

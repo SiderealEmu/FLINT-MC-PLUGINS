@@ -45,6 +45,10 @@ pub struct Card {
     pub icon: String,
     /// An item that Java shows in the icon's place, by its id.
     pub item: Option<String>,
+    /// A picture that Bedrock shows in the icon's place, on cards: its path under `textures/` in
+    /// the packs, the game's own too (`items/apple`), at most 64 small letters. With a `|` behind
+    /// it, it is a strip of several, and the first is shown.
+    pub picture: String,
     pub tone: Tone,
     pub name: String,
     /// A few letters that say the most: a level, `On`. On a row, a line below the name.
@@ -61,6 +65,10 @@ impl Card {
     }
     pub fn item(mut self, id: &str) -> Card {
         self.item = Some(id.into());
+        self
+    }
+    pub fn picture(mut self, path: &str) -> Card {
+        self.picture = path.into();
         self
     }
     pub fn tone(mut self, tone: Tone) -> Card {
@@ -133,7 +141,7 @@ macro_rules! icons {
 
 /// What a player clicked. A Bedrock form is gone from the screen then, so show the next page,
 /// or the same one again.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Press {
     /// A card or a row, counted from 0.
     Card(usize),
