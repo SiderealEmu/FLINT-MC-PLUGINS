@@ -14,6 +14,7 @@ what the machines did with /execute.
 """
 
 import json
+import struct
 import sys
 
 if sys.argv[1] == "ops":
@@ -3812,6 +3813,36 @@ def main():
     op.run(f"forceload remove {ow - 16} {zp - 4} {ow + 16} {zp + 24}")
     op.run(nether + f"forceload remove {nx - 12} {nz - 24} {nx + 12} {nz + 8}", 0.3)
     expect(went and placed and there and left and commuter and in_nether, f"trains run through a nether portal: to a station in the Nether, and driven with their driver (went through {went}, track beyond {placed}, arrived {there}, gone here {left}, commuter {commuter}, driver in the Nether {in_nether}, still aboard {aboard})")
+
+    # 148. Cogwheels are placed as Create places them (`CogWheelBlock.isValidCogwheelPosition`,
+    # `CogwheelBlockItem`'s placement helpers): a small cog right beside a large one in
+    # its plane is refused; used on the large one off its shaft, it goes on the diagonal,
+    # where it meshes and turns; a small cog beside that small one is placed and turns too.
+    import struct
+    import javabot
+    zc = 2800
+    near(100, fy, zc - 4)
+    op.run(f"fill 97 {fy} {zc - 3} 104 {fy + 3} {zc + 2} air")
+    op.run(f"setblock 100 {fy} {zc} create:creative_motor[facing=up]")
+    op.run(f"setblock 100 {fy + 1} {zc} create:large_cogwheel[axis=y]")
+    op.run(f"setblock 101 {fy} {zc} minecraft:stone")
+    op.run(f"setblock 102 {fy} {zc - 1} minecraft:stone", 1.0)
+    give_held("create:cogwheel")
+    op.use_on(101, fy, zc, 1)
+    op.pump(0.8)
+    refused = passed(op, f"if block 101 {fy + 1} {zc} minecraft:air")
+    give_held("create:cogwheel")
+    op.dig_seq += 1
+    op.send(66, javabot.vi(0) + javabot.pos_long(100, fy + 1, zc) + javabot.vi(1) + struct.pack('>fff', 0.9, 1.0, 0.5) + b'\x00\x00' + javabot.vi(op.dig_seq))
+    op.pump(0.8)
+    diagonal = passed(op, f"if block 101 {fy + 1} {zc - 1} create:cogwheel[axis=y]")
+    give_held("create:cogwheel")
+    op.use_on(102, fy, zc - 1, 1)
+    op.pump(1.5)
+    beside = passed(op, f"if block 102 {fy + 1} {zc - 1} create:cogwheel[axis=y]")
+    turning = [passed(op, f"if block {x} {fy + 1} {zc - 1} create:cogwheel[turning=turning]") for x in (101, 102)]
+    op.run("clear CreateOp", 0.3)
+    expect(refused and diagonal and beside and all(turning), f"cogwheels go where Create lets them: none beside a large one, the diagonal by its helper, and small beside small (refused {refused}, diagonal {diagonal}, beside {beside}, turning {turning})")
 
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
