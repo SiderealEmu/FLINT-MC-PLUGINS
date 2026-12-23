@@ -268,10 +268,14 @@ def chain(p, which, name):
 
 
 def done_of(p):
-    for line in p.op.run("saga done", 0.2):
-        if line.startswith("["):
-            return json.loads(line)
-    return []
+    p.sync()
+    p.op.run("saga done", 0.2)
+    for _ in range(100):
+        for line in p.op.chat:
+            if line.startswith("[") and line.endswith("]") and "SagaOp:" not in line:
+                return json.loads(line)
+        p.op.pump(0.1)
+    raise SystemExit("no answer to /saga done")
 
 
 def story(p):
@@ -280,10 +284,17 @@ def story(p):
 
 def side(p):
     p.hearth()
+    sides = [i for i, q in QUESTS.items() if not q.get("chapter")]
     if len(done_of(p)) < 30:  # On its own: as if the story were nearly over.
+        # Corvin is there only until the shelves are empty, and what he asked for ends with him.
+        p.run(f"saga goto {QUESTS['empty_shelves']['after'][0]}", 0.5)
+        p.run("saga skip", 0.5)
+        his = [i for i in sides if QUESTS[i]["giver"] == "corvin"]
+        chain(p, his, "Corvin's side quests")
+        sides = [i for i in sides if i not in his]
         p.run("saga goto home", 0.5)
         p.run("saga skip", 0.5)
-    chain(p, [i for i, q in QUESTS.items() if not q.get("chapter")], "side quests")
+    chain(p, sides, "side quests")
 
 
 def middle_step(p, id, word):
