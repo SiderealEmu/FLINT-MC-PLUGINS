@@ -519,6 +519,7 @@ impl Create {
         crate::cart::tick(self);
         crate::display::tick(self);
         crate::interfaces::tick(self);
+        crate::visuals::tick(self);
         crate::train::tick(self);
         if self.tick % crate::trainmap::EVERY == 7 {
             crate::trainmap::update(self);
@@ -1019,6 +1020,7 @@ impl Plugin for Create {
     }
 
     fn disable(&mut self) {
+        crate::visuals::hide_all();
         crate::gantry::land_all(self);
         crate::cart::land_all(self);
         crate::train::land_all(self);
@@ -2479,6 +2481,7 @@ impl Plugin for Create {
         if ours {
             crate::deployer::clear_stale_shown(&chunk);
         }
+        crate::visuals::clear_stale(self, &chunk);
         Outcome::Allow
     }
 
