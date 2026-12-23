@@ -1,6 +1,6 @@
 [package]
 name = "emberdeep"
-version = "0.1.0"
+version = "0.1.2"
 edition = "2024"
 description = "Emberdeep for Flint: a new Nether with eleven biomes, buildings, elite monsters, three bosses and gear"
 authors = ["Flint MC plugins"]

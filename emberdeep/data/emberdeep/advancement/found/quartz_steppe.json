@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Pale halls full of crystal","frame":"task","icon":{"id":"minecraft:quartz"},"show_toast":false,"title":"Quartz Steppe"},"parent":"emberdeep:lands"}

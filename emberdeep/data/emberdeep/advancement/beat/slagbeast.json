@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":true,"description":"Wake the Slagbeast at its altar, and win","frame":"challenge","icon":{"id":"minecraft:lava_bucket"},"show_toast":true,"title":"Cooled Down"},"parent":"emberdeep:found/ember_foundry"}

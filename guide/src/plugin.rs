@@ -1,5 +1,6 @@
 //! The command, the answers players give, and what the owner's buttons set off.
 
+use crate::advancements::{self, Book};
 use crate::folder::{find, runs};
 use crate::hub;
 use crate::pages::{self, Pages};
@@ -18,8 +19,8 @@ macro_rules! icons {
 
 /// A picture for each plugin with a page of ours, and one for the others.
 /// `tools/gen_panel_icons.py` draws them.
-const ICONS: [(&str, &[u8]); 23] = icons![
-    "armsmaster" "biometitles" "compendium" "create" "daybreak" "emberdeep" "emotes" "essentials" "fathoms" "guide" "horizons" "landmarks" "lastlight" "maps" "pangaea" "skills" "skywright"
+const ICONS: [(&str, &[u8]); 24] = icons![
+    "armsmaster" "biometitles" "compendium" "create" "daybreak" "emberdeep" "emotes" "essentials" "fathoms" "guide" "horizons" "landmarks" "lastlight" "maps" "pangaea" "saga" "skills" "skywright"
     "tidewright" "uniquemobs" "waystones" "whatsit" "wildlands" "other"
 ];
 
@@ -45,13 +46,14 @@ struct Config {
     item: bool,
     g_key: bool,
     emote: bool,
+    toasts: bool,
     spoilers: bool,
     hidden: Vec<String>,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { welcome: true, item: true, g_key: true, emote: true, spoilers: true, hidden: Vec::new() }
+        Config { welcome: true, item: true, g_key: true, emote: true, toasts: true, spoilers: true, hidden: Vec::new() }
     }
 }
 
@@ -142,7 +144,10 @@ impl Guide {
     }
 
     fn show(&mut self, p: &Player, at: &At) {
-        let Shown { panel, acts, row } = self.menu(p, |m| m.show(at));
+        let Shown { panel, acts, row } = match at {
+            At::Advancements(_) | At::Tab(..) | At::Advancement(..) => Book::of(p).show(at),
+            _ => self.menu(p, |m| m.show(at)),
+        };
         match self.panels.show_at(p, panel, row) {
             Ok(()) => {
                 self.acts.insert(p.id, acts);
@@ -267,6 +272,7 @@ impl Plugin for Guide {
         permission::declare(MANAGE, "Switching plugins on and off and reloading them in the guide", OWNER)?;
         Command::new("guide").description("See the server's plugins and what they add").usage("/guide [plugin]").alias("pl").permission(USE).register()?;
         Command::new("menu").description("Skills, maps and all else the plugins here add").usage("/menu [item | emote on|off]").permission(USE).register()?;
+        Command::new("advancements").description("What there is to achieve, and what you have done").usage("/advancements").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
         Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
@@ -279,6 +285,10 @@ impl Plugin for Guide {
         };
         if command == "menu" {
             self.on_menu_command(&p, &args);
+            return Outcome::Allow;
+        }
+        if command == "advancements" {
+            self.show(&p, &At::Advancements(String::new()));
             return Outcome::Allow;
         }
         let asked = args.join(" ");
@@ -310,7 +320,7 @@ impl Plugin for Guide {
                 _ => Vec::new(),
             });
         }
-        if args.len() > 1 {
+        if args.len() > 1 || command == "advancements" {
             return None;
         }
         Some(self.menu(&p, |m| m.seen().iter().map(|s| s.info.id.clone()).collect()))
@@ -340,6 +350,13 @@ impl Plugin for Guide {
     fn on_join(&mut self, player: Player) -> Outcome {
         if self.config.welcome || self.config.item {
             self.welcomes.insert(server::schedule(WELCOME_AFTER, 0), player.id);
+        }
+        Outcome::Allow
+    }
+
+    fn on_advancement(&mut self, player: Player, advancement: String, title: Option<String>) -> Outcome {
+        if let Some(title) = title.filter(|_| self.config.toasts) {
+            advancements::tell(&player, &advancement, &title);
         }
         Outcome::Allow
     }

@@ -105,6 +105,9 @@ impl Skills {
         if every > 0 && total / every > power / every {
             server::broadcast(&format!("§6{} §ereached a power level of §a{}§e!", p.name, total / every * every));
         }
+        if let Some(o) = self.players.get(&id) {
+            crate::advancements::levels(&p, &self.cfg, &o.prof);
+        }
         server::publish("skills:level_up", &format!("{} {} {after}", p.uuid, s.key()));
     }
 

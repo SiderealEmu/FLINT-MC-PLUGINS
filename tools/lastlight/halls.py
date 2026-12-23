@@ -3,6 +3,7 @@ import math
 
 import kit
 import growth
+import mend
 from base import NS
 from kit import SIDES, TAU, candle, lamp, slab, stairs
 
@@ -59,6 +60,20 @@ class Build(kit.Build):
         self.nbt = {at(p): n for p, n in self.nbt.items()}
         self.entities = [(at(p), n) for p, n in self.entities]
 
+    def tree(self, x, y, z, h, wood='oak', leaf=None, r=2.6):
+        """As the kit's, also where the air has been cleared: leaves only grow where nothing is."""
+        for p in [p for p, s in self.b.items() if s == 'air' and math.dist(p, (x, y + h, z)) <= r + 1]:
+            del self.b[p]
+        super().tree(x, y, z, h, wood, leaf, r)
+
+    rod, settle = mend.rod, mend.settle
+
+    def floor(self, x, z, y, low=-3):
+        """How high something put down at `y` comes to lie."""
+        while self.b.get((x, y - 1, z), 'air') == 'air' and y > low:
+            y -= 1
+        return y
+
     def sign(self, x, y, z, facing):
         """A sign with nothing on it."""
         self.set(x, y, z, f'pale_oak_wall_sign[facing={facing},waterlogged=false]', {'id': 'minecraft:sign'})
@@ -91,7 +106,8 @@ def wayfarers_rest():
         c.tube(0, 1, 6, 0, 9.4, RIND, None)
         c.crumble(1, 1, 6, scale=3.0)
         for f, (dx, dz) in SIDES.items():
-            c.box(dx * 9 - abs(dz), 1, dz * 9 - abs(dx), dx * 9 + abs(dz), 3, dz * 9 + abs(dx), 'air')
+            c.box(dx * 9 - abs(dz), 1, dz * 9 - abs(dx), dx * 9 + abs(dz), 6, dz * 9 + abs(dx), 'air')
+        c.settle()
         # Half a roof on four posts, over the beds and the hearth.
         for x, z in ((-6, -5), (6, -5), (-6, -1), (6, -1)):
             c.box(x, 1, z, x, 4, z, LOG)
@@ -142,7 +158,7 @@ def star_shrine():
 
 def waylight():
     c = Build('waylight')
-    c.disc(0, 0, 0, 5, HUSH)
+    c.disc(0, 0, 0, 5.1, HUSH)
     c.tube(0, 1, 24, 0, 3.4, HUSH, 'air')
     c.ring(0, 1, 0, 4.2, slab('end_stone_brick'), 1)
     for y in (8, 16, 24):
@@ -153,9 +169,11 @@ def waylight():
         c.set(-2, y, 0, 'ladder[facing=east,waterlogged=false]')
         c.set(-3, y, 0, f'{NS}:hushstone_bricks')
     c.gate(3, 1, 0, 'west', 'pale_oak')
+    c.box(4, 1, -1, 4, 1, 1, 'air')  # on a slab one would not fit through the door
     for y in (4, 12, 20):
         c.box(0, y, 3, 0, y + 1, 3, 'purple_stained_glass')
         c.box(0, y, -3, 0, y + 1, -3, 'purple_stained_glass')
+    c.ring(0, 25, 0, 4.2, 'end_stone_bricks')  # nobody steps off by mistake
     # The light itself.
     for x, z in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
         c.box(x, 25, z, x, 29, z, 'purpur_pillar[axis=y]')
@@ -197,6 +215,7 @@ def voidfarer():
     """A ship that sailed the void, broken in two."""
     c = Build('voidfarer')
     c.foot = 4
+    dish = lambda up, z, w: round(up - 1 + 3.4 * min(abs(z) / w, 1) ** 2.2)
     for part, x0, tilt in ((0, -11, .22), (1, 6, -.3)):
         n = 15 if part == 0 else 12
         for k in range(n):
@@ -208,26 +227,34 @@ def voidfarer():
                 d = abs(z) / w
                 if d > 1:
                     continue
-                y0 = round(up - 1 + 3.4 * d ** 2.2)
+                y0 = dish(up, z, w)
+                side = dish(up, abs(z) + 1, w) if (abs(z) + 1) / w <= 1 else y0  # no gaps where the hull curves up
                 for y in range(y0, up + 6):
-                    skin = y == y0 or d > 1 - 1.15 / w
+                    skin = y == y0 or y < side or d > 1 - 1.15 / w
                     if skin and c.r.random() > .06:
                         c.set(x, y, z, PLANK if y != up + 5 else 'purpur_block')
                     elif not skin:
                         c.set(x, y, z, 'air')
                 if d <= 1 - 1.15 / w and c.r.random() < .8:
                     c.set(x, up + 3, z, slab('pale_oak', 'top'))
-    c.line((-4, 4, 0), (-7, 19, 3), LOG, 0)
+    c.rod((-4, 0, 0), (-7, 19, 3), LOG)
     for y in (10, 14):
-        c.line((-7, y, -4), (-4, y, 6), LOG)
+        c.rod((-7, y, -4), (-4, y, 6), LOG)
     for z in range(-3, 6):
         for y in range(10, 14):
             if c.r.random() < .55:
                 c.set(round(-5.5 - (y - 10) * .2), y, z, 'purple_wool')
+    for (x, y, z), b in list(c.b.items()):
+        if b == LOG and 'slab' in c.b.get((x, y + 1, z), ''):
+            c.set(x, y + 1, z, PLANK)
+    c.settle()
     c.rubble(13, 24, {PLANK: 3, 'purpur_block': 1, 'cobweb': 1}, 6)
-    c.chest(-8, 1, 0, 'ship', 'east')
-    c.chest(9, 1, 1, 'ship', 'west')
-    c.chest(-10, 3, 0, 'ship_treasure', 'east', 'chest')
+    # The chests stand on the floor of the hold, a hatch open over each, and the best on deck.
+    for x, z, f in ((-8, 0, 'east'), (9, 1, 'west')):
+        c.box(x - 1, 3, z - 1, x + 1, 5, z + 1, 'air')
+        c.chest(x, c.floor(x, z, 3), z, 'ship', f)
+    c.set(-10, 3, 0, PLANK)
+    c.chest(-10, 4, 0, 'ship_treasure', 'east', 'chest')
     c.mob(-6, 2, 1, f'{NS}:gloamling')
     c.mob(8, 2, 0, f'{NS}:gloamling')
     c.mob(2, 2, 2, f'{NS}:gloamling')
@@ -248,11 +275,12 @@ def dragon_graveyard():
                 a = math.pi * q / 12 * .84
                 p = (s * math.sin(a) * r * .9, r * 1.35 - (1 - math.cos(a)) * r, z + math.sin(a) * 1.5)
                 if last and not (k in (3, 7) and q > 7):
-                    c.line(last, p, 'bone_block[axis=y]')
-                    c.line((last[0], last[1], last[2] + 1), (p[0], p[1], p[2] + 1), 'bone_block[axis=y]')
+                    c.rod(last, p, 'bone_block[axis=y]')
+                    c.rod((last[0], last[1], last[2] + 1), (p[0], p[1], p[2] + 1), 'bone_block[axis=y]')
                 last = p
         c.blob(0, round(r * 1.35), z, 1.5, 1.3, 2.4, 'bone_block[axis=z]')
     growth.skull(c, (0, 0, -21), 2.1)
+    c.box(-1, 1, -17, 1, 3, -10, 'air')  # the way in, where her neck was
     for k in range(9):  # the tail
         c.blob(round(math.sin(k * .5) * 3), max(1, 3 - k // 3), 24 + k * 2, 1.4 - k * .1, 1.2, 1.5, 'bone_block[axis=z]')
     c.chest(0, 1, -17, 'graveyard_treasure', 'south')
@@ -266,11 +294,15 @@ def dragon_graveyard():
 
 def observatory():
     c = Build('observatory')
-    c.disc(0, 0, 0, 11, RIND)
+    c.disc(0, 0, 0, 11.2, RIND)
     c.tube(0, 1, 13, 0, 9.4, RIND, 'air')
     for k in range(12):
         x, z = round(math.cos(k / 12 * TAU) * 9.6), round(math.sin(k / 12 * TAU) * 9.6)
-        c.box(x, 0, z, x, 14, z, 'purpur_pillar[axis=y]')
+        c.box(x, 0 if k != 3 else 5, z, x, 14, z, 'purpur_pillar[axis=y]')
+    # The one over the door stands on a porch.
+    for x in (-2, 2):
+        c.box(x, 0, 10, x, 3, 10, 'purpur_pillar[axis=y]')
+    c.box(-2, 4, 10, 2, 4, 10, 'purpur_block')
     for k in range(12):
         a = (k + .5) / 12 * TAU
         x, z = round(math.cos(a) * 8.9), round(math.sin(a) * 8.9)
@@ -278,7 +310,11 @@ def observatory():
     c.disc(0, 7, 0, 8.3, PLANK)
     c.disc(0, 7, 0, 3.2, 'air')
     c.ring(0, 7, 0, 4.2, 'end_stone_bricks')
-    c.ring(0, 8, 0, 4.2, 'purple_stained_glass_pane')
+    for x in range(-5, 6):  # a railing without gaps at the slanting corners
+        for z in range(-5, 6):
+            if 3.2 < math.hypot(x, z) <= 4.5 and min(math.hypot(x + i, z + j) for i in (-1, 0, 1) for j in (-1, 0, 1)) <= 3.2:
+                c.set(x, 7, z, 'end_stone_bricks')
+                c.set(x, 8, z, 'purple_stained_glass_pane')
     c.ring(0, 14, 0, 9.8, 'end_stone_bricks', 1.6)
     c.dome(0, 14, 0, 9.4, {'tinted_glass': 6, 'purple_stained_glass': 2}, .9)
     for y in range(15, 25):  # the slit
@@ -335,6 +371,10 @@ def glass_garden():
         c.box(0, 8, z, 0, 9, z, CHAIN)
         c.set(0, 7, z, HUNG)
     c.crumble(3, 6, 14, scale=2.2)
+    for z in (-6, 0, 6):  # a lamp hangs only where there is still a roof to hang it on
+        if any(c.b.get((0, y, z), 'air') == 'air' for y in range(7, 11)):
+            c.box(0, 7, z, 0, 9, z, 'air')
+    c.settle()
     c.chest(0, 1, 0, 'garden', 'south')
     c.set(0, 1, -4, 'composter[level=4]')
     c.mob(1, 1, 6, f'{NS}:shardback')
@@ -344,7 +384,7 @@ def glass_garden():
 
 def rime_vault():
     c = Build('rime')
-    c.disc(0, 0, 0, 12, {'packed_ice': 5, 'snow_block': 3})
+    c.disc(0, 0, 0, 12.2, {'packed_ice': 5, 'snow_block': 3})
     c.dome(0, 0, 0, 12, {'packed_ice': 8, 'blue_ice': 3, 'light_blue_stained_glass': 1}, .8, 1.6)
     for x in range(-10, 11):
         for z in range(-10, 11):
@@ -352,9 +392,11 @@ def rime_vault():
                 if x * x + z * z + (y / .8) ** 2 < 104 and (x, y, z) not in c.b:
                     c.set(x, y, z, 'air')
     c.box(-1, 1, 8, 1, 4, 13, 'air')
-    for y in range(1, 6):
-        c.set(-2, y, 12, 'blue_ice'); c.set(2, y, 12, 'blue_ice')
-    c.box(-2, 5, 12, 2, 5, 12, 'blue_ice')
+    for z in range(8, 13):  # a passage through the ice
+        for x in range(-2, 3):
+            for y in range(1, 6):
+                if (abs(x) == 2 or y == 5) and (z > 10 or c.b.get((x, y, z), 'air') != 'air'):
+                    c.set(x, y, z, 'blue_ice')
     for k in range(6):
         x, z = round(math.cos(k / 6 * TAU) * 7), round(math.sin(k / 6 * TAU) * 7)
         c.box(x, 1, z, x, 5, z, 'blue_ice')
@@ -389,7 +431,7 @@ def gloam_lodge():
     c.set(4, 1, -2, 'crafting_table')
     c.chest(-2, 1, -3, 'lodge', 'south')
     c.chest(4, 1, 1, 'lodge', 'west', 'barrel')
-    c.set(0, 4, 0, HUNG); c.set(0, 5, 0, CHAIN); c.set(0, 6, 0, CHAIN); c.set(0, 7, 0, CHAIN)
+    c.set(0, 4, 0, HUNG); c.set(0, 5, 0, CHAIN); c.set(0, 6, 0, CHAIN); c.box(0, 7, 0, 0, 9, 0, CHAIN)
     c.box(-1, 1, 0, 1, 1, 1, 'purple_carpet')
     c.pot(2, 1, -3)
     kit.place('gloam_lodge', 'Gloam Lodge', 'Somebody lived among the dark trees, and liked it.', c, own('gloamwood'), 'wayside', 22, 'medium', spawns=NOBODY, icon='pale_oak_door')
@@ -402,7 +444,7 @@ def unwritten_archive():
     c.shell(-W, 0, -L, W, 15, 22, HUSH, 'air', {f'{NS}:hushstone_bricks': 6, 'polished_deepslate': 2}, HUSH)
     for z in range(-L, 23, 7):
         for s in (-1, 1):
-            c.box(s * W, 0, z, s * W, 18, z, f'{NS}:hushstone')
+            c.box(s * W, 0, z, s * W, 16, z, f'{NS}:hushstone')
             c.box(s * 6, 1, z, s * 6, 14, z, 'purpur_pillar[axis=y]')
             for k in range(1, 4):
                 c.set(s * (6 - k), 14, z, f'{NS}:hushstone_bricks')
@@ -426,7 +468,7 @@ def unwritten_archive():
                     for dz in range(4):
                         for y in range(y0, y0 + 4):
                             (c.shelf(s * x, y, z + dz, 'west' if s > 0 else 'east') if c.r.random() < .62 else c.set(s * x, y, z + dz, PLANK if c.r.random() < .9 else 'cobweb'))
-                        if c.r.random() < .3:
+                        if c.r.random() < .3 and c.b[s * x, y0 + 2, z + dz] != 'cobweb':
                             c.sign(s * x - s, y0 + 2, z + dz, 'west' if s > 0 else 'east')
         # Stairs up.
         for k in range(7):
@@ -434,9 +476,12 @@ def unwritten_archive():
             for h in range(1, 4):
                 c.set(s * 8, 1 + k + h, 13 + k, 'air')
             c.box(s * 8, 1, 13 + k, s * 8, k, 13 + k, f'{NS}:hushstone_bricks') if k else None
+        c.set(s * 8, 8, 15, 'pale_oak_fence')
+        c.box(s * 9, 8, 16, s * 9, 8, 18, 'pale_oak_fence')
     # The rotunda, where the names were kept.
     R = 17
     z0 = -L - R + 3
+    nave = {p: s for p, s in c.b.items() if p[2] >= -L and p[1] < 16}
     c.disc(0, 0, z0, R, HUSH)
     for y in range(1, 17):
         c.disc(0, y, z0, R - 1.2, 'air')
@@ -444,8 +489,9 @@ def unwritten_archive():
     for k in range(int(R * .7) + 1):
         q = math.sqrt(max(0, R * R - (k / .7) ** 2))
         c.disc(0, 17 + k, z0, q - 1.3, 'air')
-        c.ring(0, 17 + k, z0, q, {**HUSH, 'tinted_glass': 1}, 2.4 if k > 6 else 1.5)
+        c.ring(0, 17 + k, z0, q, {**HUSH, 'tinted_glass': 1}, max(1.6, q - math.sqrt(max(0, R * R - ((k + 1) / .7) ** 2)) + 1.2))  # each course rests on the one below
     c.disc(0, 17 + int(R * .7) + 1, z0, 4, HUSH)
+    c.b.update(nave)  # the round wall ends at the nave and does not run through it
     c.box(-3, 1, -L - 1, 3, 9, -L + 1, 'air')
     for s in (-1, 1):
         c.box(s * 4, 1, -L, s * 4, 11, -L, 'purpur_pillar[axis=y]')
@@ -496,7 +542,7 @@ def unwritten_archive():
 
 def shattered_court():
     c = Build('court')
-    R = 19
+    R = 19.15
     floor = {'purpur_block': 5, 'purple_terracotta': 2, 'amethyst_block': 1}
     c.round(R, floor, clear=16)
     c.ring(0, 0, 0, R, 'end_stone_bricks', 1.5)
@@ -511,8 +557,14 @@ def shattered_court():
         c.line((x * R, 0, z * R), (x * (R - 6), h, z * (R - 6)), glass, 1.6)
         c.line((x * R, 0, z * R), (x * (R - 2), h * .35, z * (R - 2)), 'amethyst_block', 1.9)
     for k in range(7):  # threads of glass from blade to blade
-        a, b = k / 7 * TAU, (k + 3) / 7 * TAU
-        c.line((math.cos(a) * 14, 12 + k % 3, math.sin(a) * 14), (math.cos(b) * 14, 13 - k % 2, math.sin(b) * 14), 'magenta_stained_glass')
+        m = (k + 3) % 7
+        if 2 in (k, m):  # no blade stands there
+            continue
+        ends = []
+        for q in (k, m):
+            a, h = q / 7 * TAU, 11 + (q * 10) % 8
+            ends.append(tuple(round(v) for v in (math.cos(a) * (R - 5), h * .84, math.sin(a) * (R - 5))))
+        c.rod(*ends, 'magenta_stained_glass')
     # The throne.
     c.box(-3, 1, -15, 3, 1, -11, 'purpur_block')
     c.box(-2, 2, -15, 2, 2, -13, 'amethyst_block')
@@ -573,7 +625,7 @@ def starfall_crown():
             c.set(x, -4, z, CAP)
     c.box(-1, -1, 10, 1, 3, 17, 'air')
     c.box(-2, -8, 9, 2, 2, 18, HUSH)
-    for k in range(10):
+    for k in range(-1, 10):
         for w in (-1, 0, 1):
             c.set(w, 2 - k, 18 - k, stairs('purpur', 'south'))
             for h in range(1, 5):
@@ -590,14 +642,14 @@ def starfall_crown():
 
 def cloud_cloister():
     c = Build('cloister')
-    c.round(11, {'smooth_quartz': 6, 'end_stone_bricks': 2}, clear=9)
+    c.round(11.2, {'smooth_quartz': 6, 'end_stone_bricks': 2}, clear=9)
     c.disc(0, 0, 0, 6, MOSS)
     for k in range(12):
         x, z = round(math.cos(k / 12 * TAU) * 9), round(math.sin(k / 12 * TAU) * 9)
         c.box(x, 1, z, x, 5, z, 'quartz_pillar[axis=y]')
         c.set(x, 6, z, 'chiseled_quartz_block')
-    c.ring(0, 6, 0, 10, 'quartz_bricks', 2.4)
-    c.ring(0, 7, 0, 10, slab('quartz'), 2.4)
+    c.ring(0, 6, 0, 10.2, 'quartz_bricks', 2.6)
+    c.ring(0, 7, 0, 10.2, slab('quartz'), 2.6)
     c.disc(0, 0, 0, 2.2, 'water[level=0]')
     c.disc(0, -1, 0, 3, 'end_stone')
     c.box(0, 0, 0, 0, 2, 0, 'quartz_pillar[axis=y]')

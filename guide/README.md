@@ -32,6 +32,13 @@ page says what it does, what it adds and how to begin. From there:
 
 The first time someone joins, one line in the chat tells them about the menu.
 
+## Advancements
+
+`/advancements`, or the button in the main menu, shows what there is to achieve: a tab for each
+plugin and those of the game, with how far the player is. It shows as much as Java's own screen
+(the L key) does. Bedrock has no such screen for what a server adds, and shows nothing when a
+player gets one, so the Guide also tells Bedrock players at the top of the screen.
+
 ## For whoever runs the server
 
 Operators of level 4 (or anyone with the permission `guide.manage`) also see plugins that are
@@ -63,6 +70,7 @@ If you switch the Guide itself off, `/plugins on guide` brings it back.
 | `item` | `true` | Give every player the Menu item once |
 | `g_key` | `true` | Java's G key and Escape menu list what the plugins show (from the next start on) |
 | `emote` | `true` | On Bedrock, an emote opens the main menu, if the plugin [`emotes`](../emotes) is there |
+| `toasts` | `true` | Tell Bedrock players at the top of the screen when they get an advancement of a plugin |
 | `spoilers` | `true` | Show the spoiler sections at all |
 | `hidden` | `[]` | Ids of plugins players do not see in the list |
 
@@ -104,3 +112,4 @@ A Flint server with plugin API 0.67, like the other plugins here.
 `cargo test -p guide` checks the pages and the menu. `tools/guide_bot.py` plays it on a running
 server as a Java player and an operator, `tools/guide_bedrock.js` as a Bedrock player.
 `tools/menu_bot.py` goes through the main menu with all plugins there.
+`tools/advancements_bot.py` and `tools/advancements_bedrock.js` test the advancements and their screen.

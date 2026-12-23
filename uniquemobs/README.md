@@ -60,6 +60,11 @@ its named weapon. The armour protects like iron and can be worn.
 By default 1.5% of the monsters that could be one are, more of them far from spawn, none in
 the world's first day or near the spawn point, and never from monster spawners.
 
+### Advancements
+
+A tab of advancements goes with them: one for each kind of mini-boss, and for ten, fifty and all of
+them. Those beaten before count when a player joins.
+
 ## Commands
 
 | Command | What it does | Who |

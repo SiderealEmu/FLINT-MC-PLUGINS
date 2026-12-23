@@ -5,6 +5,7 @@ open from two sides, six pictures on one sheet each.
     python3 tools/structures/photo.py <flint binary> <plugin folder> <output folder> [name ...]
         [--plugins <folder of .wasm>]   needed when buildings hold the plugins' own blocks
         [--around]                      eight sides and from above, instead of the cuts
+        [--dry]                         without water, for buildings at the bottom of the sea
         [--at x,y,z]                    a close look at one place of a building (coordinates
                                         as check.py gives them), from four sides
 
@@ -52,22 +53,23 @@ class Stage:
         """Blocks to stand somewhere of their own; gives the corner they count from."""
         org = (self.n * STEP + 256, lift, 256)
         self.n += 1
-        tiles = {}
-        for p, s in blocks.items():
+        tiles, y0 = {}, min(p[1] for p in blocks)  # from the lowest block: nothing can be put below the world
+        for (x, y, z), s in blocks.items():
+            p = (x, y - y0, z)
             t = tuple(v // SIZE for v in p)
             tiles.setdefault(t, {})[tuple(p[i] - t[i] * SIZE for i in range(3))] = s
         put = []
         for t, b in sorted(tiles.items(), key=lambda v: v[0][1]):
             name = f'{self.n}_{"_".join(map(str, t)).replace("-", "m")}'
             open(f'{self.pack}/data/look/structure/{name}.nbt', 'wb').write(template(b))
-            put.append(f'place template look:{name} ' + ' '.join(str(org[i] + t[i] * SIZE) for i in range(3)) + ' none none 1.0 0 strict')
+            put.append(f'place template look:{name} ' + ' '.join(str(org[i] + t[i] * SIZE + (y0 if i == 1 else 0)) for i in range(3)) + ' none none 1.0 0 strict')
         self.places.append(put)
         return org, put
 
     def start(self):
         port = 25900 + os.getpid() % 90
         open(self.dir + '/flint.toml', 'w').write(f'level_type = "flat"\nseed = "1"\ngenerate_structures = false\nonline_mode = false\nallow_flight = true\nspawn_protection = 0\n[java]\nbind = "127.0.0.1:{port}"\n[bedrock]\nbind = "127.0.0.1:{port + 1000}"\n')
-        self.log = open(self.dir + '/log.txt', 'w')
+        self.log = open(self.dir + '/log.txt', 'a')
         env = dict(os.environ, FLINT_VANILLA_DIR=os.environ.get('FLINT_VANILLA_DIR', '/tmp/vanilla'))
         self.server = subprocess.Popen([os.path.abspath(self.flint)], cwd=self.dir, stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT, env=env, text=True)
         self.wait('Bedrock Edition listening', 120)
@@ -81,13 +83,26 @@ class Stage:
         game = os.path.join(self.dir, 'game')
         os.makedirs(game)
         open(game + '/options.txt', 'w').write('renderDistance:14\nsimulationDistance:5\nmaxFps:20\ngraphicsMode:0\nenableVsync:false\nonboardAccessibility:false\nskipMultiplayerWarning:true\njoinedFirstServer:true\ntutorialStep:none\npauseOnLostFocus:false\nguiScale:2\nnarrator:0\nrenderClouds:"false"\ngamma:1.0\nbobView:false\nfovEffectScale:0.0\nchunkSectionFadeInTime:0.0\nresourcePacks:[]\n')
-        self.game = subprocess.Popen(['bash', os.path.join(HERE, '../java_client/client.sh'), 'Looker', str(port)], env=dict(os.environ, MC_DISPLAY=self.screen, MC_HOME=game), stdout=open(self.dir + '/game.txt', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
-        self.wait('Looker', 180, ' joined', lambda: self.x11('xdotool', 'mousemove', '357', '376', 'click', '1'))
-        time.sleep(4)
+        for again in range(4):
+            self.game = subprocess.Popen(['bash', os.path.join(HERE, '../java_client/client.sh'), 'Looker', str(port)], env=dict(os.environ, MC_DISPLAY=self.screen, MC_HOME=game), stdout=open(self.dir + '/game.txt', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
+            self.wait('Looker', 180, ' joined', lambda: self.x11('xdotool', 'mousemove', '357', '376', 'click', '1'))
+            time.sleep(4)
+            # Now and then the game drops out while it joins (chunks come before it is ready).
+            if not self.dropped():
+                break
+            os.killpg(self.game.pid, signal.SIGTERM)
+            self.game.wait()
+            self.log.truncate(0)
+            self.log.seek(0)
+        else:
+            raise SystemExit('the game was dropped four times while it joined')
         self.say('gamemode spectator Looker')
         self.say('effect give Looker night_vision infinite 0 true')
         time.sleep(1)
         self.x11('xdotool', 'mousemove', '512', '300', 'key', 'F1')
+
+    def dropped(self):
+        return 'no outbound protocol' in open(self.dir + '/game.txt', errors='replace').read() or any('Looker' in l and ' left' in l for l in open(self.dir + '/log.txt', errors='replace'))
 
     def x11(self, *cmd):
         return subprocess.run(cmd, env=dict(os.environ, DISPLAY=self.screen), stderr=subprocess.DEVNULL)
@@ -171,6 +186,7 @@ def main(args):
         args.pop(i)
         return args.pop(i) if value else True
     wasm, around, spot = flag('--plugins', True), flag('--around'), flag('--at', True)
+    dry = flag('--dry')
     flint, data, out = args[:3]
     data = os.path.join(data, 'data') if os.path.isdir(os.path.join(data, 'data')) else data
     os.makedirs(out, exist_ok=True)
@@ -180,6 +196,8 @@ def main(args):
         g = w.ground if w.ground is not None and w.ground <= hi[1] else None
         base = lo[1] if g is None else g
         whole = {p: s for p, s in w.b.items() if p[1] >= base and p[0] >= lo[0] - 8}
+        if dry:
+            whole = {p: s.replace('waterlogged=true', 'waterlogged=false') for p, s in whole.items() if not s.startswith(('water', 'seagrass', 'bubble_column'))}
         lift = GROUND + (1 if g is None else 0) - base
         if spot:
             at = [int(v) for v in spot.split(',')]
@@ -204,6 +222,8 @@ def main(args):
         stage.start()
         for w, views in todo:
             name, last, files, shape = w.name.split(':')[-1].replace('/', '_'), None, [], []
+            if stage.dropped():
+                raise SystemExit('the game lost its connection')
             for k, (org, put, box, yaw, pitch, near) in enumerate(views):
                 fresh = org != last
                 if fresh:

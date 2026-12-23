@@ -256,6 +256,7 @@ impl Skills {
         }
         server::play_sound("minecraft:block.beacon.activate", p.location, 0.6, 1.6, None);
         self.start_cooldown(p.id, a);
+        crate::advancements::used(p, a);
         let secs = (length / 20) as u32 + 1;
         match a {
             Ability::SuperBreaker | Ability::GigaDrill => {
@@ -341,6 +342,7 @@ impl Skills {
         if let Some(o) = self.players.get_mut(&p.id) {
             // So that leaderboards and /inspect know them from the start.
             o.prof.save(&p.uuid, &p.name);
+            crate::advancements::levels(p, &self.cfg, &o.prof);
         }
         if sidebar {
             self.show_sidebar(p.id);

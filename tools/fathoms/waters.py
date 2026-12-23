@@ -5,7 +5,7 @@ Where each biome lies is said in `seas/src/lib.rs`.
 """
 import gzip, io, json, math, random, zlib
 
-from base import NS, VANILLA
+from base import NS, VANILLA, crumble, knit
 import common
 from common import FILES, Byte, mc, put, state
 
@@ -83,6 +83,7 @@ def save(biome, name, draw, variants):
     for n in range(variants):
         c = Shape(zlib.crc32(f'{biome}/{name}/{n}'.encode()))
         draw(c, c.r)
+        knit(c)
         assert c.b and c.reach() <= 15, (biome, name, c.reach())
         lo, hi = c.size()
         size = [hi[i] - lo[i] + 1 for i in range(3)]
@@ -329,7 +330,7 @@ def whalefall_flats():
     def spine(c, r):
         for x in range(-13, 14, 2):
             y = round(1.2 * math.sin(x * .3))
-            c.set(x, y, round(2 * math.sin(x * .17)), bone('x'))
+            c.box(x, min(y, 0), round(2 * math.sin(x * .17)), x, y, round(2 * math.sin(x * .17)), bone('x'))
             if r.random() < .6:
                 c.set(x, y + 1, round(2 * math.sin(x * .17)), bone('y'))
     b.shape(.3, 'ribs', ribs, 6).shape(.12, 'skull', skull, 3).shape(.2, 'spine', spine, 3).shape(.35, 'boulder', boulder({'andesite': 3, 'stone': 2, 'tuff': 1}, 1.4, 3))
@@ -351,6 +352,8 @@ def titan_kelp_forest():
                     c.set(x + dx, y, z + dz, c.pick({'jungle_wood[axis=y]': 3, 'mossy_cobblestone': .0001, 'moss_block': 1, 'dried_kelp_block': 1}))
                 if y > 4 and y % 5 == 0:
                     t = r.random() * TAU
+                    for k in (0, 1, 2):
+                        c.b.setdefault((x + round(math.cos(t) * k), y, z + round(math.sin(t) * k)), c.pick(blade))
                     c.set(x + round(math.cos(t) * 2), y, z + round(math.sin(t) * 2), 'ochre_froglight[axis=y]')  # the float at the foot of a blade
                     for k in range(3, r.randint(6, 9)):
                         for w in (0, 1):
@@ -362,12 +365,13 @@ def titan_kelp_forest():
                 q = r.uniform(0, 4)
                 t = r.random() * TAU
                 c.set(round(math.cos(t) * q), h + r.randint(-2, 0), round(math.sin(t) * q), c.pick(blade))
+            knit(c); crumble(c, 'jungle_leaves', 'azalea_leaves', fill=None)
         return draw
     # The tallest that still ends under water.
     for h, n in ((22, .55), (34, .6), (46, .6)):
         b.shape(n, f'titan_{h}' if h < 40 else 'titan', titan(h), 3, over=h + 1)
     b.shape(.6, 'boulder', boulder({'mossy_cobblestone': 3, 'stone': 2, 'andesite': 1, 'moss_block': 1}, 1.6, 3.8))
-    b.kelp(26, 8, 34).plant(1.5, 'grass', 'minecraft:seagrass_mid' if False else 'minecraft:seagrass_short', 24).simple(1, 'moss', {'sea_pickle[pickles=2,waterlogged=true]': 1}, 3, 5)
+    b.kelp(26, 8, 34).plant(1.5, 'grass', 'minecraft:seagrass_short', 24).simple(1, 'moss', {'sea_pickle[pickles=2,waterlogged=true]': 1}, 3, 5)
     b.done()
 
 

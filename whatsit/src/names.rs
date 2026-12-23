@@ -74,6 +74,8 @@ const OURS: &[(&str, &str)] = &[
     ("create:water_wheel_structure", "Large Water Wheel"),
     ("create:white_sail", "Windmill Sail"),
     ("create:zinc_block", "Block of Zinc"),
+    ("lastlight:dust", "Pale Dust"),
+    ("lastlight:starmetal_block", "Block of Starmetal"),
     ("skywright:bench", "Crew Bench"),
     ("skywright:telegraph", "Order Telegraph"),
     ("tidewright:helm", "Ship's Wheel"),

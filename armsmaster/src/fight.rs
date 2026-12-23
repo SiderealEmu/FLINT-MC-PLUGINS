@@ -1,5 +1,6 @@
 //! Blows, special moves, rolls and arrows.
 
+use crate::advancements;
 use crate::arms::{Arm, Bow, Perk, Special, arm};
 use crate::config::Config;
 use crate::reach::{Sweep, meets, seen_from};
@@ -299,6 +300,12 @@ impl Fight {
     /// What the weapon does to whom it met besides hurting them.
     fn after(&mut self, p: &Player, a: &Arm, step: u8, met: &[(Entity, f32)]) {
         let third = step == 2 && self.rules.blows.combos;
+        if third {
+            advancements::give(p, "combo");
+        }
+        if met.len() >= 5 {
+            advancements::give(p, "crowd");
+        }
         let perk = a.famous.map(|f| f.perk);
         let first = &met[0].0;
         for (e, damage) in met {
@@ -478,6 +485,7 @@ impl Fight {
         if let Some(f) = self.all.get_mut(&id) {
             f.row = None;
         }
+        advancements::special(p, a.kind.name);
         a.kind.rest
     }
 
@@ -514,6 +522,7 @@ impl Fight {
         particles("minecraft:poof", feet.offset(0.0, 0.1, 0.0), 6, 0.25, 0.02);
         sound("minecraft:entity.breeze.slide", feet, 0.35, 1.5);
         sound("minecraft:item.armor.equip_leather", feet, 0.7, 0.8);
+        advancements::give(p, "roll");
     }
 
     /// Somebody is about to be hurt.
@@ -526,6 +535,7 @@ impl Fight {
         if self.now < f.safe {
             particles("minecraft:cloud", p.location.offset(0.0, 0.8, 0.0), 4, 0.3, 0.02);
             sound("minecraft:entity.player.attack.nodamage", p.location, 0.6, 1.5);
+            advancements::give(p, "dodge");
             return DamageOutcome::Cancel;
         }
         if self.now < f.twirls {

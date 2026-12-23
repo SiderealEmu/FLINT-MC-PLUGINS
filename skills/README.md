@@ -50,6 +50,10 @@ wolf, a cat or a horse.
 Blocks that players put down teach nothing when broken again, also after a piston moved
 them, after they fell, and after a restart.
 
+### Advancements
+
+A tab of advancements goes with it: first levels, mastery of each skill, all abilities, a party.
+
 ## Commands
 
 The names in brackets are those mcMMO players know.

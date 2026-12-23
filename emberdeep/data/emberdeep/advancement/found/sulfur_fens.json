@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Yellow mud, bubbling pools and slime","frame":"task","icon":{"id":"minecraft:slime_ball"},"show_toast":false,"title":"Sulfur Fens"},"parent":"emberdeep:lands"}

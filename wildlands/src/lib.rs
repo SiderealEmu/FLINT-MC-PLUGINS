@@ -9,6 +9,7 @@
 //! - [`made`]: those files, made when the plugin is built.
 //! - [`json`]: small helpers that write those files' parts.
 
+pub mod advancements;
 pub mod biome;
 pub mod climate;
 pub mod config;

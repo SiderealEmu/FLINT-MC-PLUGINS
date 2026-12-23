@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Gold in every wall, and piglins to guard it","frame":"task","icon":{"id":"minecraft:gilded_blackstone"},"show_toast":false,"title":"Gilded Hollows"},"parent":"emberdeep:lands"}
