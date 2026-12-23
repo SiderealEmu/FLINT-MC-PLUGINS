@@ -1,1 +1,1 @@
-{"placement":{"salt":380216654,"separation":4,"spacing":12,"type":"minecraft:random_spread"},"structures":[{"structure":"emberdeep:fen_hut","weight":1}]}
+{"placement":{"exclusion_zone":{"chunk_count":4,"other_set":"emberdeep:lanternhold"},"flint:exclusion_zones":[{"chunk_count":5,"other_set":"minecraft:nether_complexes"},{"chunk_count":3,"other_set":"emberdeep:lost_caravan"},{"chunk_count":2,"other_set":"emberdeep:wayfarers_tower"}],"salt":380216654,"separation":3,"spacing":9,"type":"minecraft:random_spread"},"structures":[{"structure":"emberdeep:fen_hut","weight":1}]}

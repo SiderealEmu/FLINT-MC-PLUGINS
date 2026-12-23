@@ -148,6 +148,17 @@ static CHESTS: &[(&str, f32, &[(&str, u8, u32)])] = &[
     ("hut", 0.4, &[("vault_stew", 2, 1), ("ember_fruit", 2, 1)]),
     ("camp", 0.25, &[("ember_shard", 2, 3), ("ember_fruit", 2, 2)]),
     ("ruin", 0.3, &[("ember_shard", 2, 4), ("ember_sigil", 1, 1)]),
+    ("lanternhold", 0.3, &[("ember_fruit", 2, 2), ("vault_stew", 1, 2)]),
+    ("hushed_camp", 0.4, &[("rime_shard", 3, 4), ("pale_sigil", 1, 1)]),
+    ("hushed_shrine", 1.0, &[("rime_shard", 8, 4), ("pale_sigil", 1, 3), ("soul_censer", 1, 1)]),
+    ("lost_caravan", 0.4, &[("wayfinder", 1, 1), ("ember_fruit", 3, 3), ("ember_shard", 3, 3)]),
+];
+
+/// What the traders of Lanternhold and the road sell beside the game's own things: how a trader
+/// is tagged, then the item, how many, and the price in emeralds.
+pub static TRADERS: &[(&str, &[(&str, u8, u8)])] = &[
+    ("emberdeep_smith", &[("ember_shard", 2, 5), ("rime_shard", 2, 5), ("forge_sigil", 1, 18), ("smelters_pick", 1, 48)]),
+    ("emberdeep_wayfarer", &[("ember_fruit", 2, 3), ("vault_stew", 1, 4), ("wayfinder", 1, 20), ("gale_horn", 1, 40)]),
 ];
 
 pub fn loot() -> Vec<LootChange> {
@@ -202,6 +213,9 @@ mod tests {
         for (table, _, things) in CHESTS {
             assert!(FILES.iter().any(|(f, _)| *f == format!("emberdeep/loot_table/chests/{table}.json")), "{table}");
             assert!(things.iter().all(|t| ITEMS.iter().any(|i| i.0 == t.0)), "{table}");
+        }
+        for (trader, goods) in TRADERS {
+            assert!(goods.iter().all(|g| ITEMS.iter().any(|i| i.0 == g.0) && g.1 > 0 && (1..=64).contains(&g.2)), "{trader}");
         }
     }
 
