@@ -4,10 +4,18 @@ use crate::made::BIOMES;
 use std::collections::HashSet;
 
 /// What the owner chose.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Choice {
     /// Biomes that are turned off, without `wildlands:`.
     pub off: HashSet<String>,
+    /// Whether the sea biomes of the plugin Fathoms are in the world where it is installed.
+    pub fathoms: bool,
+}
+
+impl Default for Choice {
+    fn default() -> Self {
+        Self { off: HashSet::new(), fathoms: true }
+    }
 }
 
 impl Choice {
@@ -26,6 +34,9 @@ off = ""
 
 # The ten cave biomes. false: only vanilla's caves.
 caves = true
+
+# The sea biomes of the plugin Fathoms, where that is installed too.
+fathoms = true
 "#;
 
 /// Reads the settings; a line that is wrong is left out and reported.
@@ -47,6 +58,8 @@ pub fn parse(text: &str) -> (Choice, Vec<String>) {
             ("caves", "true") => {}
             ("caves", "false") => choice.off.extend(BIOMES.iter().filter(|b| b.cave).map(|b| b.id.to_string())),
             ("caves", v) => problem(format!("\"{v}\" is neither true nor false")),
+            ("fathoms", v @ ("true" | "false")) => choice.fathoms = v == "true",
+            ("fathoms", v) => problem(format!("\"{v}\" is neither true nor false")),
             ("off", v) => {
                 for name in v.split(',').map(str::trim).filter(|n| !n.is_empty()) {
                     // "Volcanic Peaks" and "wildlands:volcanic_peaks" are fine too.
@@ -76,9 +89,10 @@ mod tests {
 
     #[test]
     fn biomes_and_caves_can_be_off() {
-        let (c, problems) = parse("off = \"steppe, wildlands:Glacier, nowhere\" # mine\ncaves = false\nsize = 3");
+        let (c, problems) = parse("off = \"steppe, wildlands:Glacier, nowhere\" # mine\ncaves = false\nfathoms = false\nsize = 3");
         assert!(c.off.contains("steppe") && c.off.contains("glacier") && c.off.contains("spider_den"));
         assert_eq!(c.off.len(), 12);
-        assert_eq!(problems, ["line 1: there is no biome \"nowhere\"", "line 3: there is no setting \"size\""]);
+        assert!(!c.fathoms);
+        assert_eq!(problems, ["line 1: there is no biome \"nowhere\"", "line 4: there is no setting \"size\""]);
     }
 }

@@ -28,8 +28,8 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [out, vanilla] = &args[..] else { panic!("pack <folder> <vanilla data folder>") };
     let off = std::env::var("OFF").unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(String::from).collect();
-    let choice = wildlands::config::Choice { off };
-    let dimension = wildlands::climate::dimension(&|b| choice.stand_in(b)).into_bytes();
+    let choice = wildlands::config::Choice { off, ..Default::default() };
+    let dimension = wildlands::climate::dimension(&|b| choice.stand_in(b), false).into_bytes();
     let made = wildlands::made::files().map(|f| (f.path, f.merge, f.contents.to_vec()));
     for (file, merged, mut contents) in made.chain([("minecraft/dimension/overworld.json", true, dimension)]) {
         if merged {
