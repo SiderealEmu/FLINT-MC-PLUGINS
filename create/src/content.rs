@@ -155,10 +155,10 @@ fn faces(kind: Kind, style: Style) -> Faces {
     }
 }
 
-/// Create's wooden parts and casings sound like wood but never burn. Flint's wood material
-/// copies oak planks, fire and all, so until a plugin block can opt out of burning they
-/// are made of metal: a fan blowing through fire would otherwise set itself alight.
-const WOODEN: BlockMaterial = BlockMaterial::Metal;
+/// Create's wooden parts and casings: an axe digs them and they sound like wood, but they
+/// never burn (every wooden block of ours is made `fireproof` at the end of `content`), so
+/// a fan blowing through fire does not set itself alight.
+const WOODEN: BlockMaterial = BlockMaterial::Wood;
 
 /// What a part's block is made of (its sounds, the tool that digs it fast).
 fn material(kind: Kind) -> BlockMaterial {
@@ -747,6 +747,11 @@ pub fn content() -> Content {
                 .experience(xp)
                 .makes(result, count),
         );
+    }
+    for b in c.blocks.iter_mut() {
+        if b.material == BlockMaterial::Wood {
+            b.fireproof = true;
+        }
     }
     crate::shine::add(crate::advancements::files(crate::worldgen::land(c)))
 }

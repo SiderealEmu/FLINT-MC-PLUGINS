@@ -17,19 +17,19 @@ Ordered by how much of Create each one holds back.
 | 5 | **Redstone power at a position** (`redstone_power(pos) -> u8`, vanilla's `getBestNeighborSignal`) | Clutch, gearshift, sequenced gearshift, speed controllers with redstone, contraption assembly, every redstone-driven Create part | **Done in API 0.15** (FLINT-MC#12): `server::redstone_power` |
 | 6 | **Item entities' stacks** in the `entity` record (plugin item ids included), and a call to change one | Millstone and saw inputs, the press, the fan, belts, chutes, everything that handles loose items | **Done in API 0.15** (FLINT-MC#12): `entity.item` and `server::set_item_entity`. Whether an item is on the ground still comes from its SNBT |
 | 7 | **Block hardness and tool data** (`block_info(state)`) | The drill and saw's breaking speed, which blocks they may break | **Hardness done in API 0.15** (FLINT-MC#12): `server::block_hardness`. Tool data (which tool digs a block) is still missing |
-| 8 | **Block-breaking progress for other players to see** (`destroyBlockProgress`) | The cracks drills and saws show | Hit sounds and particles |
+| 8 | **Block-breaking progress for other players to see** (`destroyBlockProgress`) | The cracks drills and saws show | **Done in Flint (`show_cracks`)**: drills, saws and deployers show their cracks |
 | 9 | **Container insertion and extraction rules** (`insert_item(pos, stack) -> leftover`, `extract_item`), and plugin blocks that are containers hoppers can feed | Millstone, depots, basins, vaults, funnels, chutes and every hopper link | The plugin pulls from a hopper pointing into the millstone and writes slots of the container below itself |
 | 10 | **Fluids**: a fluid's flow vector, placing and taking fluids of plugin blocks, fluid tanks | Water wheels (flow), pumps, pipes, tanks, spouts, basins, the item drain | The plugin works out vanilla's `getFlow` itself from block states |
 | 11 | **Entities of a plugin's own** with models (or moving block structures) | Contraptions (bearings, pistons, pulleys, gantries, minecart contraptions), trains, seats, the potato cannon | Not started |
 | 12 | **Ray casts** (`raycast(from, direction, range) -> hit block, face`) | Goggles overlay, the wrench's face, Create's "look at the part" displays | A 0.1-block step walk with `get_block` |
-| 13 | **The face a block was placed against** in `on_block_place` | Create's placement rules (axis of the face clicked) | The player's look direction, and shafts already pointing at the spot |
+| 13 | **The face a block was placed against** in `on_block_place` | Create's placement rules (axis of the face clicked) | **Done in Flint**: `on_block_place` gives the face |
 | 14 | **Worn looks of a plugin's own** for armour | Engineer's goggles look like a leather cap | Leather look |
 | 15 | **Hiding a plugin block's item from the creative inventory** | The orientation variants clutter Bedrock's creative inventory | **Gone with #2** in API 0.14 |
-| 16 | **Hunger and exhaustion** (`add_exhaustion`) | The hand crank drains hunger as you turn it | Turning is free |
+| 16 | **Hunger and exhaustion** (`add_exhaustion`) | The hand crank drains hunger as you turn it | **Done in Flint (`add_exhaustion`)**: turning a crank tires the player |
 | 17 | **Smithing, brewing and custom recipe types in the recipe book** | Sequenced assembly, mechanical crafting, the recipe viewer (JEI-like) | Not started |
-| 18 | **Fire on entities** (`set_fire(entity, ticks)`) | Fan fire and lava set mobs alight | Damage only |
-| 19 | **Wooden blocks that do not burn**: the wood material copies oak planks, fire included | Casings, cogwheels, fans, deployers: a fan blowing through fire burns itself | Those blocks use the metal material (pickaxe, metal sounds) |
-| 20 | **Block entity contents of vanilla blocks**: a campfire's cooking items, a jukebox's record | Mechanical arms putting food on campfires and records in jukeboxes | Arms cannot pick campfires or jukeboxes |
+| 18 | **Fire on entities** (`set_fire(entity, ticks)`) | Fan fire and lava set mobs alight | **Done in Flint (`set_on_fire`, `fire_ticks`)**: fans set mobs alight and put them out |
+| 19 | **Wooden blocks that do not burn**: the wood material copies oak planks, fire included | Casings, cogwheels, fans, deployers: a fan blowing through fire burns itself | **Done in Flint (`CustomBlock::fireproof`)**: wooden parts are wood that never burns |
+| 20 | **Block entity contents of vanilla blocks**: a campfire's cooking items, a jukebox's record | Mechanical arms putting food on campfires and records in jukeboxes | **Done in Flint (`container`, `set_container_slot`)**: arms feed campfires and jukeboxes |
 
 ## Order of the Flint pull requests
 
