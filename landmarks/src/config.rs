@@ -14,7 +14,7 @@ pub const DEFAULT: &str = r#"# Landmarks. /landmarks reload reads this again, ex
 density = 1.0
 # The same for each size. The bigger a place is, the farther it is to the next of its size:
 # never less than 80 blocks for small ones, 225 for medium, 430 for large, 900 for colossal,
-# and mostly half as much again or more.
+# and mostly half as much again or more. (A Flint server from before 2026-12-23: 400 for all but the small ones.)
 small = 1.0
 medium = 1.0
 large = 1.0
