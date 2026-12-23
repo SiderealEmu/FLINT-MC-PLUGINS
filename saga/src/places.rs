@@ -2,6 +2,7 @@
 //! or, when that is too far, one the plugin has built in land where nobody has been.
 
 use crate::config::Config;
+use crate::taken::{self, Taken};
 use flint_plugin::prelude::*;
 use flint_plugin::{ChunkPos, LogLevel, log, storage};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -119,7 +120,7 @@ impl Places {
     }
 
     /// Goes on with the search. `home` is the Hearth.
-    pub fn work(&mut self, home: &Location, config: &Config) {
+    pub fn work(&mut self, home: &Location, taken: &Taken) {
         while self.asked.len() < 3 {
             let Some(id) = self.waiting.pop_front() else { break };
             match Places::from(home, &id).find_structure(&id) {
@@ -144,14 +145,14 @@ impl Places {
                     Err(_) => self.settle(&id, far),
                 }
             } else {
-                self.next_try(id, far, home, config, 0);
+                self.next_try(id, far, home, taken, 0);
             }
         }
-        self.build(home, config);
+        self.build(home, taken);
     }
 
     /// Land for one more try.
-    fn next_try(&mut self, id: String, far: Option<BlockPos>, home: &Location, _config: &Config, first: usize) {
+    fn next_try(&mut self, id: String, far: Option<BlockPos>, home: &Location, taken: &Taken, first: usize) {
         let mut hash = id.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
         let middle = if at_sea(&id) { self.sea.unwrap_or(home.block()) } else { home.block() };
         let (start, step) = if at_sea(&id) { (60.0, 90.0) } else { (620.0, 110.0) };
@@ -161,12 +162,11 @@ impl Places {
             let r = start + step * tries as f64;
             let at = BlockPos::new(middle.x + (a.to_radians().cos() * r) as i32, 64, middle.z + (a.to_radians().sin() * r) as i32);
             // Only where nobody has been: nothing of a player's is in the way there.
-            let (cx, cz) = (at.x >> 4, at.z >> 4);
-            let been = (-1..=1).any(|i| (-1..=1).any(|j| server::saved_chunks(at.dimension, (cx + i * 5) >> 5, (cz + j * 5) >> 5).iter().any(|c| (c.x - cx).abs() <= 6 && (c.z - cz).abs() <= 6)));
+            let reach = 104;
+            let been = taken.touched(at.x, at.z, reach + 16) || !taken::unmade(at.x, at.z, reach + 16);
             if been {
                 continue;
             }
-            let reach = 104;
             let held = at.dimension.chunks((at.x - reach, at.z - reach), (at.x + reach, at.z + reach));
             if server::hold_chunks(&held).is_ok() {
                 self.building = Some((id, Step::Build { tries, held, at, since: server::current_tick(), far }));
@@ -184,21 +184,23 @@ impl Places {
         self.set(id, far.map_or(Found::None, Found::At));
     }
 
-    fn build(&mut self, home: &Location, config: &Config) {
+    fn build(&mut self, home: &Location, taken: &Taken) {
         let Some((id, Step::Build { tries, held, at, since, far })) = self.building.take() else { return };
         let ready = held.iter().all(|c| server::is_loaded(at.dimension.block(c.x * 16, 64, c.z * 16)));
         if !ready && server::current_tick() < since + 20 * 180 {
             self.building = Some((id, Step::Build { tries, held, at, since, far }));
             return;
         }
-        let made = if ready { at.place_structure(&id) } else { Err("the land does not come".into()) };
+        let made = if taken.touched(at.x, at.z, 104) {
+            Err("somebody has begun to build there".into())
+        } else if ready { at.place_structure(&id) } else { Err("the land does not come".into()) };
         server::release_chunks(&held);
         match made {
             Ok(()) => {
                 log(LogLevel::Info, &format!("built {id} at {} {}", at.x, at.z));
                 self.set(&id, Found::At(at));
             }
-            Err(_) if tries < 13 => self.next_try(id, far, home, config, tries + 1),
+            Err(_) if tries < 13 => self.next_try(id, far, home, taken, tries + 1),
             Err(e) => {
                 log(LogLevel::Info, &format!("{id} cannot be built: {e}"));
                 self.settle(&id, far);

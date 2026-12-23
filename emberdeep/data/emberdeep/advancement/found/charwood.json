@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"A forest that never stopped burning","frame":"task","icon":{"id":"minecraft:charcoal"},"show_toast":false,"title":"Charwood"},"parent":"emberdeep:lands"}

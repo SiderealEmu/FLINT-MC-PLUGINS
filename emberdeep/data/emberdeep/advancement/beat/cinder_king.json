@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":true,"description":"Wake the Cinder King at his altar, and win","frame":"challenge","icon":{"id":"minecraft:netherite_sword"},"show_toast":true,"title":"The King Is Out"},"parent":"emberdeep:found/cinder_citadel"}

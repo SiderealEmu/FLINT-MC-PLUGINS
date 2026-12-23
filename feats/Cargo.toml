@@ -1,0 +1,11 @@
+[package]
+name = "feats"
+version = "0.1.0"
+edition = "2024"
+description = "Advancements for Flint plugins: a tab of a plugin's own, described in a table"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]
+flint-plugin = { workspace = true }
+serde_json = "1"

@@ -58,6 +58,11 @@ Trips from stones, warp stones, portals and feathers cost one experience point f
 100 blocks, 27 at most, and 27 to another dimension. Scrolls, plates and global waystones
 are free. All of it can be changed.
 
+### Advancements
+
+A tab of advancements goes with it: waystones found, and each way of travelling. What a player
+found before there were any counts when they join.
+
 ## For the server's owner
 
 Settings are in `plugins/waystones/config.toml`, each explained there: costs, who comes

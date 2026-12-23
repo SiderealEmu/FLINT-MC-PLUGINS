@@ -4,7 +4,8 @@ use crate::brewing::TONICS;
 use flint_plugin::prelude::*;
 
 pub fn content() -> Content {
-    let mut c = crate::screens::content(Content::new());
+    let c = crate::screens::content(Content::new());
+    let mut c = feats::content(c, "skills", "minecraft:block/smooth_stone", &crate::advancements::all());
     for t in TONICS {
         c = c
             .item(
