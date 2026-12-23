@@ -129,6 +129,24 @@ impl Waystones {
         }
     }
 
+    /// A stone another plugin wants (`<dimension> <x> <y> <z> <name>`). The one that is there
+    /// already is as good.
+    pub fn raise(&mut self, words: &str) -> Result<i64, String> {
+        let mut w = words.splitn(5, ' ');
+        let d = w.next().and_then(Dimension::named).ok_or("no such dimension")?;
+        let mut n = || w.next().and_then(|n| n.parse::<i32>().ok()).ok_or("three numbers are needed");
+        let at = (dims::code(d), n()?, n()?, n()?);
+        let name = w.next().map(str::trim).filter(|n| !n.is_empty()).ok_or("it needs a name")?.chars().take(32).collect();
+        if let Some(p) = self.store.at(at) {
+            return Ok(p.id);
+        }
+        let under = server::get_block(pos(up(at, -1)));
+        let part = Part::Way { style: style(at.0, &under, &server::biome(pos(at)), at.2, 0), top: false };
+        server::set_block(pos(up(at, 1)), &part.half(true).id())?;
+        server::set_block(pos(at), &part.id())?;
+        self.adopt(at, part, 2, name)
+    }
+
     /// Takes in a stone nobody placed: the world's, or one from a command.
     pub fn adopt(&mut self, at: Spot, part: Part, front: u8, name: String) -> Result<i64, String> {
         let id = self.store.add(Point {

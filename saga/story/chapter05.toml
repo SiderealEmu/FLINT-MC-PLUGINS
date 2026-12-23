@@ -1,0 +1,167 @@
+# Chapter 5: Old Roads
+
+[[quest]]
+id = "five_stones"
+title = "Stones That Remember"
+chapter = 5
+giver = "tobin"
+after = ["three_lines"]
+minutes = 50
+about = "The next two Keepers sit in the snow and in the sand. Without the waystones, that is a month on foot. So we need the waystones."
+offer = [
+  "Right! Snow is there, sand is there, and we are here, and I have worked it out: it is four hundred sandwiches away. Or we use the stones like the Wayfarers did.",
+  "Every stone you touch is a door that stays open for you. Touch enough of them, and you are never more than a short walk from anywhere. I have dreamt of this since I was six. Do NOT tell Nell that I packed all the sandwiches.",
+]
+yes = "Your secret is safe"
+steps = [
+  ["stones 4 | Find 4 more waystones", "did waystones:travelled 2 | Travel by waystone twice", "!waystones biomes 8 | See 8 kinds of land", "!waystones craft minecraft:ender_chest | Make an ender chest"],
+]
+done = [
+  "Did your ears pop? Mine popped! And there is a smell, like snow and pennies. You just STEP, and it is another day somewhere!",
+  "One odd thing. When I touch a stone, it glows a little. When you touch one, it glows like it has been waiting. I have not told the others. I thought that you should know first.",
+]
+reward = ["waystones:warp_scroll 3", "minecraft:ender_pearl 6", "minecraft:emerald 8", "xp 250"]
+
+[[quest]]
+id = "crossroads"
+title = "The Inn at the Crossroads"
+chapter = 5
+giver = "nell"
+after = ["five_stones"]
+minutes = 35
+about = "Nell once had a rival. She has never forgiven him for his pies. She would like to know if he is still alive, so she can go on not forgiving him."
+offer = [
+  "There was another inn, at the crossroads. Run by a man called Osric. He put raisins in things. In MEAT. We did not speak for eleven years.",
+  "Would you look in on him? I do not care, of course. Take him a proper meal. And look at the guest book. He was vain about that guest book. Everybody who was anybody signed it.",
+]
+yes = "I will look in on him"
+steps = [
+  ["have minecraft:pumpkin_pie,minecraft:cake,minecraft:rabbit_stew,minecraft:beetroot_soup 1 | Have a proper meal to bring", "find landmarks:crossroads_inn | Find a crossroads inn", "!landmarks breed 4 | Raise 4 animals"],
+  ["trade 2 | Trade with somebody twice", "sleep | Sleep a night on the road"],
+]
+say.voice1 = ["The guest book lies open. Every page is blank, down to the last one. There somebody has written, pressing hard: NELL WAS RIGHT ABOUT THE RAISINS."]
+done = [
+  "He wrote that? In the book? Where people could see?",
+  "Eleven years, and I never once went over there. It was an hour's walk. Put it down somewhere, {name}. Put 'Osric'. Put 'good crust'. Oh, that stupid man.",
+]
+reward = ["minecraft:golden_carrot 16", "minecraft:emerald 10", "money 200", "xp 200"]
+
+[[quest]]
+id = "winterqueen"
+title = "The Fourth Keeper"
+chapter = 5
+giver = "corvin"
+after = ["five_stones"]
+minutes = 65
+about = "The Winter Queen was never a queen. She was a schoolteacher who kept the pass open for the children. She sits in the Frost Citadel now."
+offer = [
+  "The Winter Queen. The title came later. She taught a village school on a mountain pass, and when it snowed she walked ahead of the children and beat the path flat. Every morning, for thirty years.",
+  "She will be cold, and very quick. Carry milk, wear something warm, and do not stand still. Schoolteachers can tell.",
+]
+yes = "I will keep moving"
+steps = [
+  ["biome snow,ice,frozen,cold,frost | Walk into the snow", "find landmarks:frost_citadel | Find the Frost Citadel", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
+  ["beat landmarks:winterqueen | Wake and beat the Winter Queen", "!landmarks stand keeper4 | Wake and beat the Winter Queen's shade"],
+]
+say.voice1 = ["In the great hall of ice there are small coats on hooks. One hook has no coat."]
+done = [
+  "'White for the first of her seven winters' snow.' Seven. She lived for seven winters. So it is a real child. Somebody's girl.",
+  "Mine was six. I did not mean to say that out loud. Would you please forget that I did? No, that is a poor choice of words. Good night, {name}.",
+]
+reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 14", "xp 550"]
+end_scene = "word4"
+
+[[quest]]
+id = "bones"
+title = "What Lies Under Sand"
+chapter = 5
+giver = "wren"
+after = ["winterqueen"]
+minutes = 40
+about = "Something very large died in the sand once. Wren wants to pay her respects. I am to bring a brush."
+offer = [
+  "There are bones out there as long as a street. A dragon. It was not killed. It lay down. I want to know what makes a dragon lie down.",
+  "Bring a brush and be gentle. The ground tells you everything, if you do not shout at it with a shovel.",
+]
+yes = "Gently, then"
+steps = [
+  ["craft minecraft:brush | Make a brush", "find landmarks:dragon_bones | Find the dragon's bones", "!landmarks biome desert,badlands,dune,mesa | Walk into the sand", "break minecraft:sand,minecraft:red_sand,minecraft:gravel,minecraft:suspicious_sand,minecraft:suspicious_gravel 24 | Look under 24 blocks of sand or gravel"],
+]
+done = [
+  "Curled up. Nose to tail. That is how they sleep with a clutch, and there was no clutch. It had forgotten that there were no eggs. Or it had forgotten that there had been any.",
+  "So it works on dragons too. Names are not only for people. I will go and tell the badgers what they are called. Just in case.",
+]
+reward = ["minecraft:bone_block 16", "minecraft:diamond 3", "skill excavation 1500", "xp 220"]
+
+[[quest]]
+id = "devourer"
+title = "The Fifth Keeper"
+chapter = 5
+giver = "corvin"
+after = ["bones"]
+minutes = 65
+about = "In the Sun Ziggurat sits a Keeper with a mouth like a furnace. Corvin has translated the door. It says DO NOT, eleven times."
+offer = [
+  "The Sun Ziggurat. The door has an inscription that I read as 'do not', repeated eleven times, in eleven hands. Eleven people came by and agreed.",
+  "The Sun Devourer was a painter. She did doors. Suns, mostly. She ground her colors out of the sand and people said that you could warm your hands on them. Then she took the fifth line inside herself, and it has been burning ever since.",
+]
+yes = "Do not, eleven times. Going in"
+steps = [
+  ["find landmarks:sun_ziggurat | Find the Sun Ziggurat", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
+  ["beat landmarks:devourer | Wake and beat the Sun Devourer", "!landmarks stand keeper5 | Wake and beat the Sun Devourer's shade"],
+]
+say.voice1 = ["On the inside of the door there is a small, crooked sun, in chalk, at the height of a child's hand. Under it are two letters. I, and L."]
+done = [
+  "'Gold for the sun that she drew on the door.' And you saw it. The very one? With letters beside it?",
+  "I and L. She was learning to write her name. She got two letters in, and somebody called her to supper. I need some air.",
+]
+reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 16", "money 400", "xp 600"]
+end_scene = "word5"
+
+[[quest]]
+id = "twelve_lands"
+title = "Twelve Lands"
+chapter = 5
+giver = "wren"
+after = ["devourer"]
+minutes = 60
+about = "The Quiet empties one valley at a time. Wren wants to know what is still alive, so I am to go and look at twelve different lands."
+offer = [
+  "Five of nine. While you woke the dead, I listened to the living. Whole valleys have gone silent in the west. I need to know how far it has come.",
+  "Walk through twelve lands. Take note of what lives there. I do not need numbers. Just come back, and tell me that it is still there.",
+]
+yes = "I will tell you all of it"
+steps = [["biomes 12 | Walk through 12 different lands", "tame 1 | Make a friend of an animal", "breed 3 | Help 3 young ones into the world"]]
+done = [
+  "Frogs. You told me about the frogs for ten minutes. Thank you. I needed the frogs.",
+  "It has not reached everything. But it is not spreading like a sickness does. It spreads like a search. It is going from house to house. {name}, I think it is looking for somebody.",
+]
+reward = ["minecraft:diamond 4", "minecraft:lead 4", "skill taming 1500", "xp 350"]
+
+[[quest]]
+id = "five_words"
+title = "Halfway"
+chapter = 5
+giver = "maren"
+after = ["twelve_lands", "crossroads"]
+minutes = 30
+about = "Five lines of nine. Maren wants to stop for one evening and be glad about it. I am to bring something to drink."
+offer = [
+  "Five! Halfway and a bit! I say that we stop, for one night, and are glad about it. That is an order. I am not in charge of anything, but it is an order.",
+  "Bring something sweet to drink, and some lanterns, and a piece of music if you can find one. The rest of us will see to the food. Nell will see to the food.",
+]
+yes = "One night off. With pleasure"
+steps = [
+  ["have minecraft:honey_bottle,minecraft:potion,minecraft:milk_bucket,minecraft:sweet_berries,minecraft:apple 4 | Find 4 sweet things to share", "have minecraft:lantern,minecraft:soul_lantern,#minecraft:candles 6 | Have 6 lanterns or candles", "craft minecraft:jukebox,minecraft:note_block | Make a jukebox or a note block"],
+  ["go hearth 20 | Come to the feast at the Hearth", "talk corvin | Sit with Corvin for a while"],
+]
+say.corvin = [
+  "They are happy. Look at them. Brannoc is dancing. I believe that is dancing.",
+  "Lio would have loved this. My daughter. Lio. There, that is the first time I have said it in two years, and the roof is still up. She had a cough. It was only a cough. I would give every book I ever read not to know how it ended.",
+]
+done = [
+  "I saw you with Corvin. Did he tell you? He has never told me. I hear him through the wall, saying a name. I have never asked.",
+  "Perhaps I should have. Well. Tomorrow. There is always tomorrow. The next Keeper is up in the sky, by the way. I left that for the end, because I did not want to spoil the pie.",
+]
+reward = ["minecraft:cake 1", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 10", "xp 300"]
+end_scene = "chapter"

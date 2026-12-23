@@ -60,10 +60,11 @@ fn is_boss(e: &Entity) -> bool {
     }
 }
 
-/// Entities worth a name: mobs and what one rides. Players have theirs over their heads.
+/// Entities worth a name: mobs and what one rides. Players, and
+/// people made of mannequins, have theirs over their heads.
 fn worth_naming(e: &Entity) -> bool {
     let kind = names::split(&e.kind).1;
-    if matches!(kind, "player" | "armor_stand") {
+    if matches!(kind, "player" | "mannequin" | "armor_stand") {
         return false;
     }
     e.max_health > 0.0 || kind.ends_with("minecart") || kind.ends_with("boat") || kind.ends_with("raft")

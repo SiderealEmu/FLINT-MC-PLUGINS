@@ -1,0 +1,156 @@
+//! Who stands where. Everybody is there for those players only whose story has them there, so
+//! two players in different chapters see different people. Nobody is kept by the world: they
+//! are put up again whenever somebody comes near.
+
+use crate::story::Person;
+use flint_plugin::prelude::*;
+use flint_plugin::{LogLevel, log, storage};
+use std::collections::HashMap;
+
+/// From how far one sees them.
+const SEEN: f64 = 72.0;
+
+struct Standing {
+    entity: i32,
+    uuid: String,
+    at: Location,
+    seen: Vec<String>,
+    marked: Vec<String>,
+}
+
+/// Somebody who should be somewhere, for one player.
+pub struct Wish {
+    pub person: String,
+    pub at: Location,
+    pub player: String,
+    /// They have something to say.
+    pub marked: bool,
+}
+
+#[derive(Default)]
+pub struct People {
+    /// By person and place, since players can be in different chapters.
+    here: HashMap<(String, (i32, i32, i32)), Standing>,
+    /// Where in the world's own places people stand, once somebody came there.
+    pub spots: HashMap<String, Location>,
+}
+
+fn write(l: &Location) -> String {
+    format!("{} {} {} {} {}", dims::code(l.dimension), l.x, l.y, l.z, l.yaw)
+}
+
+fn read(text: &str) -> Option<Location> {
+    let mut w = text.split(' ').map(|n| n.parse::<f64>().ok());
+    let d = dims::from_code(w.next()?? as u8);
+    Some(Location { dimension: d, x: w.next()??, y: w.next()??, z: w.next()??, yaw: w.next()?? as f32, pitch: 0.0 })
+}
+
+impl People {
+    pub fn load() -> People {
+        let spots = storage::keys("spot/").into_iter().filter_map(|k| Some((k["spot/".len()..].to_string(), read(&storage::get(&k)?)?))).collect();
+        People { spots, ..People::default() }
+    }
+
+    /// Somebody stands here from now on.
+    pub fn settle(&mut self, key: &str, at: Location) {
+        if let Err(e) = storage::set(&format!("spot/{key}"), write(&at)) {
+            log(LogLevel::Warn, &format!("where {key} stands cannot be saved: {e}"));
+        }
+        self.spots.insert(key.into(), at);
+    }
+
+    /// Who an entity is.
+    pub fn who(&self, entity: i32) -> Option<&str> {
+        self.here.iter().find(|(_, s)| s.entity == entity).map(|(k, _)| k.0.as_str())
+    }
+
+    /// Puts up who is missing, takes away whom nobody sees.
+    pub fn arrange(&mut self, wishes: Vec<Wish>, players: &[Player], look: &dyn Fn(&str) -> Option<Person>) {
+        let mut want: HashMap<(String, (i32, i32, i32)), (Location, Vec<String>, Vec<String>)> = HashMap::new();
+        for w in wishes {
+            let near = players.iter().any(|p| p.uuid == w.player && p.location.dimension == w.at.dimension && p.location.distance(&w.at) < SEEN);
+            if !near {
+                continue;
+            }
+            let b = w.at.block();
+            let e = want.entry((w.person, (b.x, b.y, b.z))).or_insert((w.at, Vec::new(), Vec::new()));
+            if w.marked {
+                e.2.push(w.player.clone());
+            }
+            e.1.push(w.player);
+        }
+        let gone: Vec<_> = self.here.iter().filter(|(k, s)| !want.contains_key(*k) || server::entity_by_uuid(&s.uuid).is_none()).map(|(k, _)| k.clone()).collect();
+        for k in gone {
+            if let Some(s) = self.here.remove(&k)
+                && let Some(e) = server::entity_by_uuid(&s.uuid)
+            {
+                server::remove_entity(e.id);
+            }
+        }
+        for (k, (at, mut seen, mut marked)) in want {
+            seen.sort();
+            marked.sort();
+            if let Some(s) = self.here.get_mut(&k) {
+                if s.seen != seen {
+                    let _ = server::set_seen_by(s.entity, Some(&seen));
+                    s.seen = seen;
+                }
+                s.marked = marked;
+                continue;
+            }
+            if !server::is_loaded(at.block()) {
+                continue;
+            }
+            let Some(p) = look(&k.0) else { continue };
+            let npc = Npc::new(&format!("§e{}", p.name)).described(&p.line).skin(NpcSkin::Custom(p.id.clone())).watching(9.0);
+            match npc.spawn(at) {
+                Ok(e) => {
+                    let _ = server::set_seen_by(e.id, Some(&seen));
+                    let _ = e.set_saved(false);
+                    for (slot, item) in dress(&p.id) {
+                        let _ = server::set_equipment(e.id, slot, Some(&ItemStack::new(item, 1)), Some(0.0));
+                    }
+                    self.here.insert(k, Standing { entity: e.id, uuid: e.uuid, at, seen, marked });
+                }
+                Err(e) => log(LogLevel::Warn, &format!("{} cannot stand there: {e}", p.name)),
+            }
+        }
+    }
+
+    /// A sign over those who have something to say, for whom they have it.
+    pub fn marks(&self, players: &[Player]) {
+        for s in self.here.values() {
+            for p in players.iter().filter(|p| s.marked.contains(&p.uuid) && p.location.dimension == s.at.dimension && p.location.distance(&s.at) < 32.0) {
+                for k in 0..4 {
+                    let _ = server::spawn_particle("minecraft:wax_on", s.at.offset(0.0, 2.75 + k as f64 * 0.16, 0.0), 1, Vec3::new(0.02, 0.0, 0.02), 0.0, Some(p.id));
+                }
+            }
+        }
+    }
+
+    pub fn clear(&mut self) {
+        for (_, s) in self.here.drain() {
+            if let Some(e) = server::entity_by_uuid(&s.uuid) {
+                server::remove_entity(e.id);
+            }
+        }
+    }
+}
+
+/// What somebody holds.
+fn dress(person: &str) -> Vec<(EquipmentSlot, &'static str)> {
+    use EquipmentSlot::{MainHand, OffHand};
+    match person {
+        "maren" => vec![(MainHand, "minecraft:writable_book")],
+        "nell" => vec![(MainHand, "minecraft:wooden_shovel"), (OffHand, "minecraft:bowl")],
+        "brannoc" => vec![(MainHand, "minecraft:mace")],
+        "tobin" => vec![(MainHand, "minecraft:filled_map")],
+        "wren" => vec![(MainHand, "minecraft:bow")],
+        "aldous" => vec![(MainHand, "minecraft:iron_shovel"), (OffHand, "minecraft:lantern")],
+        "corvin" => vec![(MainHand, "minecraft:book")],
+        "ines" => vec![(MainHand, "minecraft:spyglass")],
+        "isk" => vec![(MainHand, "minecraft:golden_sword")],
+        "petrik" => vec![(MainHand, "minecraft:fishing_rod")],
+        _ => Vec::new(),
+    }
+}

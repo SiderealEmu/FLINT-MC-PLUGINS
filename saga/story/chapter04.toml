@@ -1,0 +1,197 @@
+# Chapter 4: The Nine
+
+[[quest]]
+id = "library"
+title = "Under the Shelves"
+chapter = 4
+giver = "maren"
+after = ["station"]
+ends = "corvin"
+minutes = 35
+about = "Somewhere under the ground there is a library, and in it a scholar who keeps the rest. The rest of what?"
+offer = [
+  "A buried library! My mother used to say that when we lost our shoes. 'Look in the buried library.' And you tell me that it is real, and that there is a list.",
+  "Go and knock, {name}. Politely. A person who has lived with books that long may have got out of the habit of company.",
+]
+yes = "I will knock"
+steps = [["find landmarks:buried_library | Find the buried library", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "talk corvin | Talk to the scholar"]]
+say.corvin = [
+  "Please do not lean on that shelf. It is the only thing holding up the fourteenth century. You are real? Forgive me, I have asked that of several people who were not.",
+  "Corvin Ashe. I read. It is not much of a trade, but there is little competition left. You have a page of the Nine? May I? My hands are clean, I promise. They are always clean.",
+]
+done = [
+  "The Long Verse. Nine lines, nine Keepers. I have looked for that sentence for eleven years, and you found it in a dead man's sleeve.",
+  "I will come with you. Do not ask me why. I would tell you that it is for the sake of knowledge, and it would be nearly true.",
+]
+reward = ["minecraft:bookshelf 6", "minecraft:lapis_lazuli 16", "xp 120"]
+
+[[quest]]
+id = "letters"
+title = "Letters That Bite"
+chapter = 4
+giver = "corvin"
+after = ["library"]
+minutes = 40
+about = "Corvin says an enchantment is only a word that somebody meant. I need to learn to mean some."
+offer = [
+  "Before you wake a Keeper, you need better letters on your blade. That is all an enchantment is, you know. A word, written by somebody who meant it, in a script that things obey.",
+  "Build a table. Surround it with books. And carry the Compendium, if you do not already. It is the one book that I have not been able to finish.",
+]
+yes = "Teach me to mean it"
+steps = [
+  ["craft minecraft:enchanting_table | Make an enchanting table", "place minecraft:bookshelf 8 | Set up 8 bookshelves"],
+  ["enchant 3 | Enchant 3 things", "craft compendium:compendium | Make a Compendium"],
+]
+done = [
+  "Neatly done. You have a good hand. It is a very old hand, if I may say so. Nobody has made that stroke, there, for a hundred years. Where did you learn it?",
+  "You do not know. No. Of course not. How interesting.",
+]
+reward = ["minecraft:experience_bottle 16", "minecraft:lapis_lazuli 16", "xp 150"]
+
+[[quest]]
+id = "ready_for_stone"
+title = "Dressed for Company"
+chapter = 4
+giver = "brannoc"
+after = ["library"]
+minutes = 50
+about = "Brannoc has heard what a Keeper is. He wants me in diamond before I go anywhere near one."
+offer = [
+  "A giant made of stone. Guarding a poem. I have had some strange orders in my life, but at least nobody made me fight a poem.",
+  "Diamond, then. A weapon and at least two pieces to wear. And potions, or golden apples, or whatever keeps you upright. I will not make another marker. I am out of nails.",
+]
+yes = "Diamond it is"
+steps = [
+  ["below -40 | Go down to height -40", "have minecraft:diamond 8 | Find 8 diamonds"],
+  ["craft minecraft:diamond_helmet,minecraft:diamond_chestplate,minecraft:diamond_leggings,minecraft:diamond_boots 2 | Make 2 pieces of diamond armor", "craft minecraft:diamond_sword,minecraft:diamond_axe,minecraft:diamond_spear,armsmaster:* | Make a diamond weapon", "have minecraft:golden_apple,minecraft:enchanted_golden_apple 2 | Have 2 golden apples"],
+]
+done = [
+  "There. Now you look expensive. They hate that.",
+  "Listen. Big things are slow, and slow things show you what they are going to do. Watch the shoulders. Then be somewhere else.",
+]
+reward = ["minecraft:golden_apple 3", "minecraft:arrow 64", "skill mining 1000", "xp 180"]
+
+[[quest]]
+id = "warden"
+title = "The First Keeper"
+chapter = 4
+giver = "corvin"
+after = ["letters", "ready_for_stone"]
+minutes = 60
+about = "The Stone Warden sits in the Sitting Colossus and holds the first line of the Long Verse. It has been there for so long that birds nest on it."
+offer = [
+  "The first of the Nine is the Stone Warden. He was a mason. He built hearths, for villages, for nothing. Then he let himself be walled up inside a statue. The histories say that he asked for a view.",
+  "There will be a seal, a lodestone. Touch it, and he wakes. He will not know you. When he falls, listen. It is not the body that has the line. It is the silence after it.",
+]
+yes = "I will listen"
+during = "The Sitting Colossus. You can hardly miss it. That was rather the point of it."
+steps = [
+  ["find landmarks:sitting_colossus | Find the Sitting Colossus", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
+  ["beat landmarks:stonewarden | Wake and beat the Stone Warden", "!landmarks stand keeper1 | Wake and beat the Stone Warden's shade"],
+]
+say.voice1 = ["The statue is huge, and its hands are open, as if it had been warming them."]
+done = [
+  "Say it again. Slowly. 'Stone for the hearth where the small fire lay.'",
+  "It is a lullaby. Do you hear? The meter of it, long, short, short. The mightiest binding ever made by human hands, and it is something that you sing to a child.",
+]
+reward = ["minecraft:diamond 5", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 12", "money 300", "xp 400"]
+end_scene = "word1"
+
+[[quest]]
+id = "first_word"
+title = "The First Hush"
+chapter = 4
+giver = "maren"
+after = ["warden"]
+minutes = 30
+about = "The night after the first line was spoken, the birds stopped. Something has heard us."
+offer = [
+  "Did you hear it? No. That is what I mean. The crickets. They have stopped.",
+  "It knows. You spoke a line of the Verse out loud, and it turned over in its sleep. They are coming, {name}. Not the lost ones. The others. Stay near the fire, and whatever you do, make noise!",
+]
+yes = "Let them come"
+steps = [["stand first_hush | Hold the Hearth against the Hushed"], ["talk corvin | Ask Corvin what they are"]]
+say.corvin = [
+  "The Hushed. I had only read about them. They were never people. They are holes in the shape of people. It cuts them out of the places where somebody is missing.",
+  "They will come at night now, wherever you are. I am sorry. I should have said that there might be a price. I think I knew it, and hoped that you would not ask.",
+]
+done = [
+  "Everybody is here. I counted. I counted three times.",
+  "Nell threw a pan at one. A pan! It went straight through it, and she has been furious ever since. We will be all right, {name}. We are too cross to be erased.",
+]
+reward = ["minecraft:totem_of_undying 1", "minecraft:emerald 10", "xp 300"]
+
+[[quest]]
+id = "rootmother"
+title = "The Second Keeper"
+chapter = 4
+giver = "wren"
+after = ["first_word"]
+minutes = 65
+about = "Wren knows a tree so large that it has weather. The Rootmother sleeps at the bottom of it."
+offer = [
+  "I know where the second one is. I have known for years. There is a tree. I will not tell you how large, because you will think that I am joking, and I do not joke.",
+  "She was a midwife and a grafter of apple trees. Then she went down among the roots and became one. Things live in there that love her. Take fire, but do not use it on the tree. I will know.",
+]
+yes = "No fire on the tree"
+steps = [
+  ["find landmarks:elder_tree | Find the Elder Tree", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "biome jungle,forest,taiga,grove,wood | Stand in a forest"],
+  ["beat landmarks:rootmother | Wake and beat the Rootmother", "!landmarks stand keeper2 | Wake and beat the Rootmother's shade"],
+]
+say.voice1 = ["There are initials cut in the bark, high up, in a child's letters. The tree has grown around them, and kept them."]
+done = [
+  "'Root for the branch at the break of the day.' She delivered half the valley. She would have said that into a lot of small ears.",
+  "I went there, when you were done. I sat with her for a while. A new shoot has come up in the middle. I did not cut it. I do not joke, and I do not cry either, so I do not know what that was.",
+]
+reward = ["minecraft:diamond 5", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 12", "skill herbalism 1500", "xp 450"]
+end_scene = "word2"
+
+[[quest]]
+id = "undefeated"
+title = "The Third Keeper"
+chapter = 4
+giver = "brannoc"
+after = ["rootmother"]
+minutes = 60
+about = "He never lost a fight. Then he agreed to stand in an empty arena until somebody beat him. Nobody has come for a hundred years."
+offer = [
+  "I knew of the third one long before I knew of the Nine. Every soldier does. The Undefeated. Two hundred bouts in the Grand Colosseum, and not one lost. They say that he used to help the other fellow up.",
+  "Think about it. A hundred years on the sand, listening for footsteps. Do him the honor of a proper fight, {name}. And when it is over, hold out your hand.",
+]
+yes = "I will hold out my hand"
+steps = [
+  ["find landmarks:grand_colosseum | Find the Grand Colosseum", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "kill any 30 | Win 30 fights on the way"],
+  ["beat landmarks:undefeated | Wake and beat the Undefeated", "!landmarks stand keeper3 | Beat the shade of the Undefeated"],
+]
+say.voice1 = ["The sand is raked. Somebody has raked it every single day."]
+done = [
+  "'Hand to hold fast when the others let go.' And did you? Hold out your hand?",
+  "Good. Good. Excuse me. There is smoke in here. It is a forge, there is always smoke.",
+]
+reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 14", "money 300", "skill swords 1500", "xp 500"]
+end_scene = "word3"
+
+[[quest]]
+id = "three_lines"
+title = "A Tune with Gaps"
+chapter = 4
+giver = "corvin"
+after = ["undefeated"]
+minutes = 25
+about = "Three lines out of nine. Corvin has started to hum in his sleep. So have I, they say."
+offer = [
+  "Three. Shall I tell you what troubles me? A lullaby has somebody in it. This one goes round and round a person and never says who. 'The small fire.' 'The branch.' 'When the others let go.' There is a hole in the middle of it, and it is the size of a child.",
+  "I would like you to listen at some of the old places. They keep echoes. Hold your lantern near them, and be patient.",
+]
+yes = "I will listen for echoes"
+steps = [["echoes 8 | Hear 8 echoes at old places", "!landmarks sunrise 0 | Watch the sun come up"], ["talk maren | Tell Maren what you heard"]]
+say.maren = [
+  "'Come in now, it is getting dark.' You heard that? In a ruin, with nobody there? I have said that sentence a thousand times. Not to anybody here.",
+  "I had a little brother. I am nearly sure of it.",
+]
+done = [
+  "Yes. I heard some of them too, when I was looking for this place. One of them sounded like somebody I used to know.",
+  "It is nothing. Dust. You should ask Tobin about the roads. The next Keepers are a long way off.",
+]
+reward = ["minecraft:experience_bottle 24", "minecraft:emerald 8", "xp 250"]
+end_scene = "chapter"

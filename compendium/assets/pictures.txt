@@ -3015,6 +3015,10 @@ lastlight:unwriter items/lastlight/unwriter
 lastlight:void_feather items/lastlight/void_feather
 lastlight:void_silk items/lastlight/void_silk
 lastlight:voidwisp_spawn_egg items/lastlight/voidwisp_spawn_egg
+saga:lantern items/saga/lantern
+saga:name_ribbon items/saga/name_ribbon
+saga:page items/saga/page
+saga:reckoning items/saga/reckoning
 skills:dolphin_tonic items/skills/dolphin_tonic
 skills:haste_tonic items/skills/haste_tonic
 skills:luck_tonic items/skills/luck_tonic

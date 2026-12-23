@@ -493,6 +493,7 @@ impl Waystones {
         }
         self.charge_price(player, price);
         self.spend(player, &via);
+        server::publish("saga:did", &format!("{} waystones:travelled 1", player.uuid));
         poof(to, None);
         if dest == Dest::Memorial {
             self.close_memorial(&player.uuid);

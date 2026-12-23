@@ -1,0 +1,20 @@
+[package]
+name = "saga"
+version = "0.1.0"
+edition = "2024"
+description = "Saga for Flint: The Long Quiet, a story campaign of more than 40 hours with characters to talk to, a village that grows, main and side quests, and a part in it for every other plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dims = { workspace = true }
+flint-plugin = { workspace = true }
+panels = { workspace = true }
+titles = { workspace = true }
+sight = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

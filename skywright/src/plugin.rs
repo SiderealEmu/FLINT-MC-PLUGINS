@@ -452,6 +452,8 @@ pub struct Skywright {
     afoot: Vec<Player>,
     forms: HashMap<u32, Asked>,
     last_use: HashMap<i32, u64>,
+    /// Where whoever is aboard was a second ago, and how far they flew since it was last told.
+    flown: HashMap<i32, (Location, f64)>,
     /// Whether hulls can pass a place, remembered for a second.
     open: HashMap<(i64, Cell), bool>,
     /// How near somebody must be for a ship to be shown.
@@ -630,6 +632,7 @@ impl Skywright {
         }
         server::play_sound("minecraft:item.armor.equip_leather", c, 1.0, 0.6, None);
         if let Some(p) = by {
+            server::publish("saga:did", &format!("{} skywright:launched 1", p.uuid));
             let rises = if ship.rig.can_fly() { ", jump climbs, sprint sinks" } else { "" };
             p.send_message(&format!("§6Cast off! §7Forward and back drive her, left and right turn her{rises}. Use the helm or /ship dock to put her down; sneaking lets go of the helm."));
         }
@@ -1445,6 +1448,28 @@ impl Skywright {
 
     // ---------- people ----------
 
+    /// Tells other plugins how far players fly (`saga:did` with `<uuid> skywright:flew <blocks>`).
+    fn log_flights(&mut self) {
+        if self.ships.is_empty() {
+            return self.flown.clear();
+        }
+        for p in server::online_players() {
+            if !self.aboard(p.id).is_some_and(|i| !self.ships[i].landed) {
+                self.flown.remove(&p.id);
+                continue;
+            }
+            let (was, far) = self.flown.entry(p.id).or_insert((p.location, 0.0));
+            if was.dimension == p.location.dimension {
+                *far += was.distance(&p.location);
+            }
+            *was = p.location;
+            if *far >= 20.0 {
+                server::publish("saga:did", &format!("{} skywright:flew {}", p.uuid, *far as u32));
+                *far = 0.0;
+            }
+        }
+    }
+
     fn aboard(&self, player: i32) -> Option<usize> {
         let v = server::vehicle(player)?;
         self.ships.iter().position(|s| s.seats.iter().any(|(_, e)| *e == v))
@@ -1557,6 +1582,9 @@ impl Plugin for Skywright {
             self.forget_berths(false);
             self.wake_and_rest();
             self.ask_shafts();
+        }
+        if self.tick % 20 == 11 {
+            self.log_flights();
         }
         if self.tick % 10 == 0 {
             self.keep_watch();
@@ -1937,6 +1965,7 @@ impl Plugin for Skywright {
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.remember(&player);
         self.last_use.remove(&player.id);
+        self.flown.remove(&player.id);
         Outcome::Allow
     }
 }
