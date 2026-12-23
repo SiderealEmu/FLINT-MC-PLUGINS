@@ -56,6 +56,25 @@ fn block_name(state: &str) -> String {
     }
     let mut parts: Vec<(&str, &str)> = rest.trim_end_matches(']').split(',').filter_map(|p| p.split_once('=')).collect();
     parts.sort();
+    // Players' games are shown other plugins' blocks as states of these that look the same as others
+    // (Flint's `data::java_blocks`), with a picture of their own. So the real ones go by the plainest
+    // state that looks like them, or a forest in autumn would be drawn as somebody's machines.
+    let id = id.replace("minecraft:waxed_", "minecraft:");
+    let is = |ends: &[&str]| ends.iter().any(|e| id.ends_with(e));
+    for (k, v) in &mut parts {
+        *v = match *k {
+            "distance" if is(&["_leaves"]) => "7",
+            "persistent" if is(&["_leaves"]) => "false",
+            "instrument" => "harp",
+            "powered" if is(&["note_block", "_door", "_trapdoor", "_fence_gate", "tripwire", "lightning_rod"]) => "false",
+            "disarmed" => "false",
+            "side_chain" => "unconnected",
+            "stage" if is(&["_sapling"]) => "0",
+            "age" if is(&["sugar_cane", "kelp", "_vines"]) => "0",
+            "power" if is(&["sculk_sensor"]) => "0",
+            _ => v,
+        };
+    }
     parts.iter().fold(format!("{id}_STATE_"), |name, (k, v)| name + "{" + k + ":" + v + "}")
 }
 
@@ -399,6 +418,16 @@ mod tests {
         assert_eq!(block_name("minecraft:oak_stairs[half=top,facing=east]"), "minecraft:oak_stairs_STATE_{facing:east}{half:top}");
         assert_eq!(block_name("minecraft:stone"), "minecraft:stone_STATE_");
         assert_eq!(block_name("minecraft:cave_air"), "AIR");
+    }
+
+    /// The states that other plugins' blocks borrow in players' games are not sent.
+    #[test]
+    fn real_blocks_keep_off_borrowed_states() {
+        let leaves = "minecraft:orange_poplar_leaves_STATE_{distance:7}{persistent:false}{waterlogged:false}";
+        assert_eq!(block_name("minecraft:orange_poplar_leaves[distance=2,persistent=true,waterlogged=false]"), leaves);
+        assert_eq!(block_name("minecraft:waxed_cut_copper_slab[type=top,waterlogged=false]"), "minecraft:cut_copper_slab_STATE_{type:top}{waterlogged:false}");
+        assert_eq!(block_name("minecraft:sugar_cane[age=9]"), "minecraft:sugar_cane_STATE_{age:0}");
+        assert_eq!(block_name("minecraft:wheat[age=7]"), "minecraft:wheat_STATE_{age:7}");
     }
 
     #[test]
