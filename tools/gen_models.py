@@ -95,6 +95,23 @@ def water_wheel():
     return els
 
 
+def large_water_wheel():
+    """A large water wheel turning round y, three blocks across (-16 to 32, the most a model
+    may reach): an axle, a hub and sixteen paddles out to the rim, with a rim board across
+    each paddle's end."""
+    els = [axle(), box([2, 1, 2], [14, 15, 14], "hub")]
+    for a in (None, 22.5, 45, -22.5):
+        els.append(box([-16, 1, 6.75], [2, 15, 9.25], "paddle", a))
+        els.append(box([14, 1, 6.75], [32, 15, 9.25], "paddle", a))
+        els.append(box([6.75, 1, -16], [9.25, 15, 2], "paddle", a))
+        els.append(box([6.75, 1, 14], [9.25, 15, 32], "paddle", a))
+        els.append(box([-16, 0, 4.5], [-14, 16, 11.5], "wheel", a))
+        els.append(box([30, 0, 4.5], [32, 16, 11.5], "wheel", a))
+        els.append(box([4.5, 0, -16], [11.5, 16, -14], "wheel", a))
+        els.append(box([4.5, 0, 30], [11.5, 16, 32], "wheel", a))
+    return els
+
+
 def blank():
     return [box([7.9, 7.9, 7.9], [8.1, 8.1, 8.1], "clear")]
 
@@ -105,6 +122,7 @@ MODELS = {
     "large_cogwheel": ("A large cogwheel: an axle, a wide wheel and sixteen teeth round y.", cog(14.5, 4, [0, 22.5, 45, -22.5, -45, 90, 67.5, 112.5], 2.4, 3)),
     "flywheel": ("A flywheel: an axle, a heavy wheel and its hub round y.", cog(14, 4, [], 2, 3.5)),
     "water_wheel": ("A water wheel: an axle, a hub and eight paddles round y.", water_wheel()),
+    "large_water_wheel": ("A large water wheel: an axle, a hub and sixteen paddles round y, three blocks across.", large_water_wheel()),
     "crank": ("A hand crank turning round y.", crank()),
     "crank_block": ("A hand crank, its front to the north.", to_north(crank())),
     "blank": ("Nothing to see: what a part's block shows while its turning model stands in it.", blank()),
