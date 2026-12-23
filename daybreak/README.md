@@ -25,7 +25,8 @@ It needs a Flint server with plugin API 0.67, like the other plugins here.
 
 - Seen in the official Java game (26.4.1), in all three dimensions, but only with a processor doing the drawing: how
   fast it runs on a real graphics card is not known.
-- The Bedrock pack follows Microsoft's documentation and a scripted client loads it. Nobody has looked at it in a real
-  Bedrock game yet.
+- The Bedrock pack was once seen on an Xbox, where the picture got brighter until it was white. Its sun was 1,000 times
+  as bright as in the game's own files (the documentation gives real lux). All light is on the game's own scale now, and
+  settings cannot leave it. That version was not seen on a real Bedrock device yet.
 - On Java, reflections on the game's own blocks go by a list in the companion mod. Create's machines bring their own (`create/assets/shine`), for both editions; our other plugins' blocks do not shine yet.
 - On Bedrock, how each block shines is up to the game's own Vibrant Visuals.
