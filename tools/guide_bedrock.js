@@ -69,6 +69,25 @@ async function main() {
   // A form that comes by itself.
   const wait = async want => { for (let i = 0; i < 100; i++) { await sleep(200); if ((got.modal_form_request || []).length && read() && title() === want) return } }
 
+  // The Menu item, which every player gets, and what it opens.
+  const none = { network_id: 0, count: 0, metadata: 0, has_stack_id: false, block_runtime_id: 0, extra: { has_nbt: 'false', can_place_on: [], can_destroy: [] } }
+  c.queue('mob_equipment', { runtime_entity_id: start.runtime_entity_id, item: none, slot: 8, selected_slot: 8, window_id: 'inventory' })
+  await sleep(5000)
+  got.modal_form_request = []
+  c.queue('inventory_transaction', { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: 'item_use', actions: [],
+    transaction_data: { action_type: 'click_air', trigger_type: 'player_input', block_position: { x: 0, y: 0, z: 0 }, face: 255, hotbar_slot: 8, hand: 'main_hand', held_item: none,
+      player_pos: start.player_position, click_pos: { x: 0, y: 0, z: 0 }, block_runtime_id: 0, client_prediction: 'success', client_cooldown_state: 'off' } } })
+  await sleep(1000)
+  read()
+  check('the Menu item opens the main menu', title() === 'flint:cards:MENU' && labels().includes('Minimap'), [title(), labels()])
+  save('menu')
+  await pick('Shortcuts')
+  check('the ways to it are told, without the key that Bedrock does not have', title() === 'flint:text:SHORTCUTS' && !shown.content.includes('G key'), shown && shown.content)
+  await run('/menu')
+  read()
+  await pick('Minimap', 1500)
+  check("a button opens the plugin's own screen", shown && /minimap/i.test(shown.title), shown && shown.title)
+
   await run('/guide')
   read()
   check('the list opens as a drawn form', title() && title().startsWith('flint:rows:PLUGINS') && labels().includes('Create'), [title(), labels()])

@@ -132,13 +132,13 @@ pub fn form(p: &Panel, page: usize) -> Form {
             }),
             _ if n < BELOW => p.tabs.get(n - TAB).map(|c| button(c, "")),
             _ if n < HEADS => foot[n - BELOW].as_ref().map(|c| button(c, &format!("§f{}\n§7{}", c.name, c.value))),
-            _ => matches!(p.body, Body::Cards(_)).then(|| p.heads[n - HEADS + 1].clone()),
+            _ => matches!(p.body, Body::Cards(_) | Body::Wide(_)).then(|| p.heads[n - HEADS + 1].clone()),
         }
         .unwrap_or_default();
     }
     let (mark, words) = match &p.body {
         Body::Rows(_) => ("flint:rows:", &p.note),
-        Body::Cards(_) => ("flint:cards:", &p.heads[0]),
+        Body::Cards(_) | Body::Wide(_) => ("flint:cards:", &p.heads[0]),
         Body::Text(t) => ("flint:text:", t),
     };
     let title = if plain(&p.right).is_empty() { p.title.clone() } else { format!("{}  §r{}", p.title, p.right) };

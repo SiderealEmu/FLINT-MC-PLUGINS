@@ -1,7 +1,14 @@
 # Settings of the Guide plugin. After a change: /plugins reload
 
-# Tell players about /guide the first time they join.
+# Tell players about the menu the first time they join.
 welcome = true
+
+# Give every player the Menu item once. Without it, /menu item still hands it out.
+item = true
+
+# Java's G key ("Quick Actions") and a button in the Escape menu list what the plugins show.
+# A change counts from the next start of the server.
+g_key = true
 
 # Show the spoiler sections. Players still have to open them and say yes to a warning.
 spoilers = true

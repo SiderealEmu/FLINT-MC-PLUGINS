@@ -12,6 +12,10 @@ start = """
 Mini-bosses are rare. There are more of them far from spawn, and none on the world's first day.
 /bestiary is a book of the ones you have beaten.
 """
+[[open]]
+name = "Bestiary"
+about = "The mini-bosses you have beaten"
+command = "bestiary"
 [[spoilers]]
 title = "The mini-bosses and what they do"
 text = """

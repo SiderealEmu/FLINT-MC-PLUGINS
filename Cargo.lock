@@ -164,6 +164,7 @@ dependencies = [
  "flint-plugin",
  "panels",
  "serde",
+ "serde_json",
  "toml",
 ]
 

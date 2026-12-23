@@ -15,3 +15,17 @@ start = """
 /waypoint add <name> marks where you stand.
 /map gives you the address of the web map. /map hide keeps you off it.
 """
+[[open]]
+name = "Minimap"
+about = "Settings of the small map"
+command = "minimap settings"
+[[open]]
+name = "World map"
+about = "The map for your browser"
+command = "map"
+icon = "flint_panels:compass"
+[[open]]
+name = "Waypoints"
+about = "The places you marked"
+command = "waypoint list"
+icon = "flint_panels:tag"

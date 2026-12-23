@@ -138,9 +138,9 @@ def java_dialog():
 
 
 def java_boxes():
-    """Cards and buttons of two slots, rows of eight, tabs of one: a sheet each, a kind a line."""
+    """Cards and buttons of two slots, wide ones of four, rows of eight, tabs of one: a sheet each, a kind a line."""
     sheets = {}
-    for name, w in [("card", 35), ("row", 143), ("tab", 17)]:
+    for name, w in [("card", 35), ("row", 143), ("tab", 17), ("wide", 71)]:
         # A card is there once without a bar and once for each sixteenth a bar can be filled.
         states = range(-1, 17) if name == "card" else [-1]
         p = new((w + 1) * len(states), 18 * len(KINDS))

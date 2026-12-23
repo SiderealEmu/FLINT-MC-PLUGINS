@@ -47,7 +47,13 @@ const CELL: i32 = 24;
 const ACCENTS: i32 = 2;
 
 /// Rows of a list on one page.
-pub const PAGE: usize = 5;
+const PAGE: usize = 5;
+/// How many of a panel's cells are on one page.
+pub fn per_page(p: &Panel) -> usize {
+    if matches!(p.body, Body::Wide(_)) { 2 * PAGE } else { PAGE }
+}
+/// How wide the name on a wide button can be.
+const NAME: i32 = 50;
 const LINES: usize = 6;
 /// How wide the words on a row can be.
 const ROOM: i32 = 121;
@@ -76,6 +82,8 @@ const BUTTON: usize = IN_LINE + 3 * LINES;
 /// Words in a dialog.
 const PLAIN: usize = BUTTON + 1;
 const PLAIN_SMALL: usize = PLAIN + 1;
+/// The name on a wide button, for each line of them.
+const NAMES: usize = PLAIN_SMALL + 1;
 
 fn heights() -> Vec<(Font, i32)> {
     let mut all = vec![(Font::Big, -4), (Font::Small, 9)];
@@ -86,6 +94,7 @@ fn heights() -> Vec<(Font, i32)> {
     all.push((Font::Small, TOP + SLOT * (LINES as i32 - 1) + 6));
     // Where the game's own letters would be.
     all.extend([(Font::Big, 6), (Font::Small, 6)]);
+    all.extend((0..PAGE as i32).map(|line| (Font::Small, TOP + SLOT * line + 6)));
     all
 }
 
@@ -100,7 +109,7 @@ const BODY: usize = 4096;
 
 /// The boxes: their sheet's name, how wide they are, and how many of each tone there are (a card
 /// without a bar and with one of 0 to 16 pixels).
-const SHEETS: [(&str, i32, u32); 3] = [("card", 35, 18), ("row", 143, 1), ("tab", 17, 1)];
+const SHEETS: [(&str, i32, u32); 4] = [("card", 35, 18), ("row", 143, 1), ("tab", 17, 1), ("wide", 71, 1)];
 const TONES: u32 = 6;
 /// Letters set aside for the boxes of one line.
 const PER_BOX_LINE: u32 = 256;
@@ -160,6 +169,7 @@ pub fn files(content: Content) -> Content {
         ("sheet", include_bytes!("../assets/java/sheet.png")),
         ("card", include_bytes!("../assets/java/card.png")),
         ("row", include_bytes!("../assets/java/row.png")),
+        ("wide", include_bytes!("../assets/java/wide.png")),
         ("tab", include_bytes!("../assets/java/tab.png")),
         ("big", include_bytes!("../assets/java/big.png")),
         ("small", include_bytes!("../assets/java/small.png")),
@@ -324,6 +334,13 @@ fn draw_card(pen: &mut Pen, line: usize, column: usize, c: &Card) {
     pen.write(from + (room + 1 - width(&value, font)).max(0) / 2, height, &value);
 }
 
+/// A button of four slots, with its name beside the picture.
+fn draw_wide(pen: &mut Pen, line: usize, column: usize, c: &Card) {
+    let x = LEFT + 4 * SLOT * column as i32;
+    pen.put(x, line, 3, c.tone, 0);
+    pen.write(x + 19, NAMES + line, &fit(&c.name, Font::Small, NAME));
+}
+
 /// `letters`: how much of the second line there is room for in the title.
 fn draw_row(pen: &mut Pen, line: usize, c: &Card, letters: usize) {
     pen.put(LEFT, line, 1, c.tone, 0);
@@ -350,7 +367,7 @@ fn fits(title: &str) -> bool {
 
 /// Whether nothing of the panel has to be cut.
 pub fn whole(p: &Panel) -> bool {
-    (0..pages(p, PAGE)).all(|page| fits(&write_title(p, page, &below(p, page, PAGE), usize::MAX)))
+    (0..pages(p, per_page(p))).all(|page| fits(&write_title(p, page, &below(p, page, per_page(p)), usize::MAX)))
 }
 
 fn write_title(p: &Panel, page: usize, foot: &[Option<Card>; FOOT], letters: usize) -> String {
@@ -365,7 +382,7 @@ fn write_title(p: &Panel, page: usize, foot: &[Option<Card>; FOOT], letters: usi
                 pen.write(LEFT + 1 + 2 * SLOT * n as i32, HEAD, head);
             }
         }
-        Body::Rows(_) => pen.write(LEFT + 1, HEAD, &fit(&p.note, Font::Small, 160)),
+        Body::Rows(_) | Body::Wide(_) => pen.write(LEFT + 1, HEAD, &fit(&p.note, Font::Small, 160)),
     }
     // Line by line, so that the pen has little way to go.
     for line in 0..LINES {
@@ -373,6 +390,8 @@ fn write_title(p: &Panel, page: usize, foot: &[Option<Card>; FOOT], letters: usi
             foot.iter().enumerate().for_each(|(n, c)| c.iter().for_each(|c| draw_card(&mut pen, line, n, c)));
         } else if let Body::Cards(_) = p.body {
             (0..PER_LINE).for_each(|n| p.cell(line * PER_LINE + n).into_iter().for_each(|c| draw_card(&mut pen, line, n, c)));
+        } else if let Body::Wide(_) = p.body {
+            (0..2).for_each(|n| p.cell(page * 2 * PAGE + 2 * line + n).into_iter().for_each(|c| draw_wide(&mut pen, line, n, c)));
         } else if let Some(row) = p.cell(page * PAGE + line) {
             draw_row(&mut pen, line, row, letters);
         }
@@ -542,7 +561,7 @@ fn item(icon: Option<&str>, c: &Card) -> ItemStack {
 }
 
 pub fn menu(p: &Panel, page: usize) -> ItemMenu {
-    let foot = below(p, page, PAGE);
+    let foot = below(p, page, per_page(p));
     let mut m = ItemMenu::new(&title(p, page, &foot), LINES as u8);
     // The picture is in a card's first slot; the others only answer to the mouse.
     let mut put = |first: usize, wide: usize, c: &Card| {
@@ -557,6 +576,11 @@ pub fn menu(p: &Panel, page: usize) -> ItemMenu {
                 if let Some(c) = c {
                     put(n / PER_LINE * 9 + n % PER_LINE * 2, 2, c);
                 }
+            }
+        }
+        Body::Wide(cards) => {
+            for (n, c) in cards.iter().skip(page * 2 * PAGE).take(2 * PAGE).enumerate() {
+                put(n / 2 * 9 + n % 2 * 4, 4, c);
             }
         }
         Body::Rows(rows) => {
@@ -595,15 +619,20 @@ pub fn press(p: &Panel, page: usize, slot: u32) -> Option<Click> {
         (_, 8) => p.tabs.get(line).map(|_| Press::Tab(line))?,
         (5, _) => {
             let n = column / 2;
-            below(p, page, PAGE)[n].as_ref()?;
+            let per = per_page(p);
+            below(p, page, per)[n].as_ref()?;
             match n {
-                2 if pages(p, PAGE) > 1 => return Some(Click::Page(page - 1)),
-                3 if pages(p, PAGE) > 1 => return Some(Click::Page(page + 1)),
+                2 if pages(p, per) > 1 => return Some(Click::Page(page - 1)),
+                3 if pages(p, per) > 1 => return Some(Click::Page(page + 1)),
                 _ => Press::Foot(n),
             }
         }
         _ => {
-            let n = if matches!(p.body, Body::Rows(_)) { page * PAGE + line } else { line * PER_LINE + column / 2 };
+            let n = match p.body {
+                Body::Rows(_) => page * PAGE + line,
+                Body::Wide(_) => 2 * (page * PAGE + line) + column / 4,
+                _ => line * PER_LINE + column / 2,
+            };
             p.cell(n).map(|_| Press::Card(n))?
         }
     };
@@ -721,6 +750,14 @@ mod tests {
         };
         assert_eq!([0, 7, 8, 17, 36, 45, 47, 49, 51, 53].map(|s| at(0, s)), ["Card(0)", "Card(0)", "Tab(0)", "-", "Card(4)", "Foot(0)", "-", "-", "page 1", "Closed"]);
         assert_eq!([0, 9, 18, 49, 51].map(|s| at(1, s)), ["Card(5)", "Card(6)", "-", "page 0", "-"]);
+        p.body = Body::Wide((0..13).map(card).collect());
+        let at = |page, slot| match press(&p, page, slot) {
+            Some(Click::Press(p)) => format!("{p:?}"),
+            Some(Click::Page(n)) => format!("page {n}"),
+            None => "-".into(),
+        };
+        assert_eq!([at(0, 3), at(0, 4), at(0, 9), at(1, 9), at(1, 13), at(0, 51), at(0, 48)], ["Card(0)", "Card(1)", "Card(2)", "Card(12)", "-", "page 1", "-"]);
+        assert_eq!(menu(&p, 1).items.iter().filter(|i| i.slot % 9 < 8 && i.slot < 45).count(), 12);
         p.body = Body::Cards(vec![Some(card(0)), None, None, None, Some(card(4))]);
         let at = |slot| matches!(press(&p, 0, slot), Some(Click::Press(Press::Card(4))));
         assert_eq!([1, 2, 9, 10, 11].map(at), [false, false, true, true, false]);

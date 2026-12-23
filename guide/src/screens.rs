@@ -12,6 +12,9 @@ const BODY: usize = 4096;
 /// Where in the menu a player is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum At {
+    /// The main menu, and the page about the ways to open it.
+    Menu,
+    Ways,
     /// The list, turned to where a plugin is.
     List(Option<String>),
     Plugin(String),
@@ -30,6 +33,10 @@ pub enum At {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
     Go(At),
+    /// Runs a plugin's command for the player.
+    Run(String),
+    /// Hands out the item that opens the main menu.
+    Item,
     Switch(String, bool),
     Reload,
     /// `/plugins check` or `/plugins stopped`, whose answers come in the chat.
@@ -39,6 +46,7 @@ pub enum Act {
 /// Who looks.
 #[derive(Clone, Copy, Debug)]
 pub struct Viewer {
+    pub bedrock: bool,
     /// May manage the plugins.
     pub manages: bool,
     /// Has the level Flint asks for `/plugins`, so its answers come to them.
@@ -52,6 +60,8 @@ pub struct Menu<'a> {
     pub pages: &'a Pages,
     pub hidden: &'a [String],
     pub viewer: Viewer,
+    /// Java's G key opens the main menu.
+    pub g_key: bool,
     /// Whether the player may use a command.
     pub may_use: &'a dyn Fn(&CommandSpec) -> bool,
 }
@@ -64,31 +74,31 @@ pub struct Shown {
     pub row: usize,
 }
 
-fn icon(name: &str) -> String {
+pub fn icon(name: &str) -> String {
     format!("flint_panels:{name}")
 }
 
 /// A page as it is put together.
-struct Draft {
-    panel: Panel,
-    acts: Vec<(Press, Act)>,
+pub struct Draft {
+    pub panel: Panel,
+    pub acts: Vec<(Press, Act)>,
     row: usize,
 }
 
 impl Draft {
-    fn new(title: &str, body: Body) -> Draft {
+    pub fn new(title: &str, body: Body) -> Draft {
         Draft { panel: Panel::new(&format!("§6{title}"), body), acts: Vec::new(), row: 0 }
     }
-    fn text(title: &str) -> Draft {
+    pub fn text(title: &str) -> Draft {
         Draft::new(title, Body::Text(String::new()))
     }
-    fn rows(title: &str, note: &str) -> Draft {
+    pub fn rows(title: &str, note: &str) -> Draft {
         let mut d = Draft::new(title, Body::Rows(Vec::new()));
         d.panel.note = note.into();
         d
     }
     /// A paragraph, with an empty line before it.
-    fn say(&mut self, text: &str) {
+    pub fn say(&mut self, text: &str) {
         let Body::Text(body) = &mut self.panel.body else { return };
         let text = text.trim();
         if !text.is_empty() {
@@ -98,29 +108,34 @@ impl Draft {
             body.push_str(text);
         }
     }
-    fn row(&mut self, card: Card, act: Act) {
+    pub fn row(&mut self, card: Card, act: Act) {
         let Body::Rows(rows) = &mut self.panel.body else { return };
         self.acts.push((Press::Card(rows.len()), act));
         rows.push(card);
     }
     /// The next button below.
-    fn button(&mut self, card: Card, act: Act) {
+    pub fn button(&mut self, card: Card, act: Act) {
         self.acts.push((Press::Foot(self.panel.foot.len()), act));
         self.panel.foot.push(Some(card));
     }
-    fn back(&mut self, at: At) {
+    pub fn back(&mut self, at: At) {
         self.button(Card::new(&icon("left"), "Back"), Act::Go(at));
     }
     fn tab(&mut self, card: Card, act: Act) {
         self.acts.push((Press::Tab(self.panel.tabs.len()), act));
         self.panel.tabs.push(card);
     }
-    fn done(mut self) -> Shown {
+    pub fn done(mut self) -> Shown {
         if let Body::Text(t) = &mut self.panel.body {
             *t = cut(t, BODY);
         }
         Shown { panel: self.panel, acts: self.acts, row: self.row }
     }
+}
+
+/// A plugin's picture.
+pub fn picture(id: &str) -> String {
+    format!("guide:{}", if BUNDLED.iter().any(|b| b.0 == id) { id } else { "other" })
 }
 
 /// Text cut to so many characters, with dots where it was cut.
@@ -177,6 +192,8 @@ impl Menu<'_> {
         let page = |p: &PluginStanding| self.pages.get(&p.info.id).cloned().unwrap_or_default();
         let spoilers = |id: &str| plugin(id).filter(|_| self.viewer.spoilers).map(|p| (p, page(p))).filter(|(_, g)| !g.spoilers.is_empty());
         let shown = match at {
+            At::Menu => Some(self.main()),
+            At::Ways => Some(self.ways()),
             At::List(id) => Some(self.list(id.as_deref())),
             At::Plugin(id) => plugin(id).map(|p| self.plugin(p, &page(p))),
             At::Commands(id, n) => plugin(id).map(|p| self.commands(p, *n)),
@@ -215,8 +232,7 @@ impl Menu<'_> {
         for p in seen {
             let summary = self.pages.get(&p.info.id).map(|g| g.summary.as_str()).filter(|s| !s.is_empty()).unwrap_or(&p.info.description);
             let summary = cut(summary.lines().next().unwrap_or(""), 60);
-            let picture = if BUNDLED.iter().any(|b| b.0 == p.info.id) { p.info.id.as_str() } else { "other" };
-            let card = Card::new(&format!("guide:{picture}"), &self.name(p));
+            let card = Card::new(&picture(&p.info.id), &self.name(p));
             let card = if self.viewer.manages {
                 let (state, tone) = Self::state(p);
                 card.value(state).tone(tone).about(&format!("§7{summary}"))
@@ -225,11 +241,12 @@ impl Menu<'_> {
             };
             d.row(card, Act::Go(At::Plugin(p.info.id.clone())));
         }
+        d.button(Card::new(&icon("home"), "Main menu"), Act::Go(At::Menu));
         self.tabs(&mut d, false);
         d.done()
     }
 
-    fn usable<'p>(&self, p: &'p PluginStanding) -> Vec<&'p CommandSpec> {
+    pub fn usable<'p>(&self, p: &'p PluginStanding) -> Vec<&'p CommandSpec> {
         p.commands.iter().filter(|c| (self.may_use)(c)).collect()
     }
 
@@ -390,8 +407,8 @@ mod tests {
     use super::*;
     use crate::folder::tests::plugin;
 
-    const PLAYER: Viewer = Viewer { manages: false, owner: false, spoilers: true };
-    const OWNER: Viewer = Viewer { manages: true, owner: true, spoilers: true };
+    const PLAYER: Viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
+    const OWNER: Viewer = Viewer { bedrock: false, manages: true, owner: true, spoilers: true };
 
     fn command(name: &str, op_level: u8) -> CommandSpec {
         CommandSpec { name: name.into(), description: "Does it".into(), usage: format!("/{name}"), aliases: vec![], op_level, permission: None }
@@ -413,7 +430,7 @@ mod tests {
         let (all, pages) = (folder(), Pages::new());
         let hidden: Vec<String> = hidden.iter().map(|h| h.to_string()).collect();
         let may_use = |c: &CommandSpec| viewer.manages || c.op_level == 0;
-        f(Menu { all: &all, problems: &["junk.wasm is not used".into()], pages: &pages, hidden: &hidden, viewer, may_use: &may_use })
+        f(Menu { all: &all, problems: &["junk.wasm is not used".into()], pages: &pages, hidden: &hidden, viewer, g_key: true, may_use: &may_use })
     }
 
     /// The words of a page (a list's note), and the names of what can be clicked.
@@ -421,7 +438,7 @@ mod tests {
         let (body, mut names) = match &s.panel.body {
             Body::Text(t) => (t.clone(), Vec::new()),
             Body::Rows(r) => (s.panel.note.clone(), r.iter().map(|c| c.name.clone()).collect()),
-            Body::Cards(_) => unreachable!(),
+            Body::Cards(_) | Body::Wide(_) => unreachable!(),
         };
         names.extend(s.panel.foot.iter().flatten().chain(&s.panel.tabs).map(|c| c.name.clone()));
         assert_eq!(names.len(), s.acts.len());
@@ -433,7 +450,7 @@ mod tests {
     fn players_see_what_runs_and_no_switches() {
         with(PLAYER, &["bank"], |m| {
             let shown = m.show(&At::List(None));
-            assert_eq!(text(&shown).1, ["Create", "Shop"]);
+            assert_eq!(text(&shown).1, ["Create", "Shop", "Main menu"]);
             let Body::Rows(rows) = &shown.panel.body else { panic!("not a list") };
             assert_eq!((rows[0].value.as_str(), rows[0].icon.as_str(), rows[1].icon.as_str()), ("§7Machines that run on rotating shafts", "guide:create", "guide:other"));
             let (body, buttons) = text(&m.show(&At::Plugin("create".into())));
@@ -468,7 +485,7 @@ mod tests {
             let shown = m.show(&At::List(Some("old".into())));
             let (note, buttons) = text(&shown);
             assert!(note.contains("1 not running, 1 switched off"), "{note}");
-            assert_eq!(buttons, ["Bank", "Create", "Maps", "Old", "Shop", "Plugins", "Manage plugins"]);
+            assert_eq!(buttons, ["Bank", "Create", "Maps", "Old", "Shop", "Main menu", "Plugins", "Manage plugins"]);
             assert_eq!(shown.row, 3);
             let Body::Rows(rows) = &shown.panel.body else { panic!("not a list") };
             assert_eq!(rows.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(), ["§aOn", "§aOn", "§7Off", "§cNot running", "§aOn"]);
@@ -488,7 +505,7 @@ mod tests {
     fn every_page_of_the_official_plugins_fits() {
         let all: Vec<_> = crate::pages::BUNDLED.iter().map(|(id, _)| plugin(id, PluginState::Running, &[], &[])).collect();
         let (pages, may_use) = (Pages::new(), |_: &CommandSpec| true);
-        let m = Menu { all: &all, problems: &[], pages: &pages, hidden: &[], viewer: OWNER, may_use: &may_use };
+        let m = Menu { all: &all, problems: &[], pages: &pages, hidden: &[], viewer: OWNER, g_key: true, may_use: &may_use };
         for (id, _) in crate::pages::BUNDLED {
             let id = id.to_string();
             let spoilers = pages.get(&id).unwrap().spoilers.len();
