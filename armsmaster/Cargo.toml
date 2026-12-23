@@ -1,6 +1,6 @@
 [package]
 name = "armsmaster"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Armsmaster for Flint: eighteen kinds of weapons with combos, sweeping blows, special moves, a combat roll and thirty-six famous arms to find"
 authors = ["Flint MC plugins"]

@@ -16,7 +16,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "armsmaster"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",
@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "emberdeep"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
@@ -206,7 +206,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "guide"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "pangaea"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",
@@ -420,7 +420,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims",
  "feats",
@@ -510,7 +510,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "skills"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims",
  "feats",
@@ -521,7 +521,7 @@ dependencies = [
 
 [[package]]
 name = "skywright"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims",
  "feats",
@@ -542,7 +542,7 @@ dependencies = [
 
 [[package]]
 name = "tidewright"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims",
  "feats",
@@ -610,7 +610,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "uniquemobs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",
@@ -656,7 +656,7 @@ dependencies = [
 
 [[package]]
 name = "waystones"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims",
  "feats",
@@ -667,7 +667,7 @@ dependencies = [
 
 [[package]]
 name = "whatsit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -677,7 +677,7 @@ dependencies = [
 
 [[package]]
 name = "wildlands"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "feats",
  "flate2",

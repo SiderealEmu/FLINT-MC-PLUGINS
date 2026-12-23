@@ -112,6 +112,7 @@ def main():
     # Emberdeep: into the Nether, where its lands are.
     run("execute in minecraft:the_nether run tp @s 0 100 0", 6.0)
     earns("emberdeep:root", "going to the Nether")
+    run("execute in minecraft:the_nether run fillbiome -8 96 -8 8 112 8 emberdeep:charwood", 1.0)
     earns("emberdeep:lands", "a land of Emberdeep")
     run("execute in minecraft:overworld run tp @s 8 251 8", 3.0)
 
