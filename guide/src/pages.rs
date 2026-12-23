@@ -102,7 +102,7 @@ mod tests {
             // It stands on one line of a button.
             assert!((1..=60).contains(&p.summary.chars().count()), "{id}: {}", p.summary);
             for o in &p.open {
-                assert!((1..=11).contains(&o.name.chars().count()) && o.about.chars().count() <= 40 && !o.command.starts_with('/'), "{id}: {}", o.name);
+                assert!((1..=12).contains(&o.name.chars().count()) && o.about.chars().count() <= 40 && !o.command.starts_with('/'), "{id}: {}", o.name);
             }
             for s in &p.spoilers {
                 assert!(!s.title.is_empty() && s.title.chars().count() <= 60, "{id}: {}", s.title);

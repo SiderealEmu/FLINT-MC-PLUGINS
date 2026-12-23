@@ -126,6 +126,10 @@ replaces the ship that left from there.
 - `/ship info`, `/ship dock`, `/ship name <name>`, `/ship list` (operators), `/ship give`.
 - `skywright.fly` (everyone by default, needed to place or ring a harbour bell too) and `skywright.give` (level 2).
 
+### Advancements
+
+A tab of advancements goes with it: taking off, distance and height, docking, a crew, a cart.
+
 ## Limits for now
 
 - While she climbs nobody on deck can jump, and they float a hand's breadth over it.

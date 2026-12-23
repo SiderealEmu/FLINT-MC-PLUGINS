@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Moss and trees that grow down from the roof","frame":"task","icon":{"id":"minecraft:spore_blossom"},"show_toast":false,"title":"Hanging Gardens"},"parent":"emberdeep:lands"}

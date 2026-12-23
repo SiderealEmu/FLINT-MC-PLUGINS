@@ -12,6 +12,7 @@
 //! - `fight`: blows, special moves, rolls and arrows
 //! - `plugin`: events and commands
 
+pub mod advancements;
 pub mod arms;
 pub mod art;
 pub mod config;

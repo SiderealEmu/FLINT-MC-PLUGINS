@@ -206,7 +206,8 @@ macro_rules! icons {
 pub const ICONS: [(&str, &[u8]); 6] = icons!["waystone" "sharestone" "portstone" "plate" "soul" "go"];
 
 pub fn content() -> Content {
-    let mut c = panels::content(Content::new(), "waystones", &ICONS)
+    let c = feats::content(Content::new(), "waystones", "minecraft:block/polished_blackstone_bricks", &crate::advancements::all());
+    let mut c = panels::content(c, "waystones", &ICONS)
         .item(item("warp_stone", "Warp Stone").max_stack(1).glint())
         .item(item("warp_dust", "Warp Dust"))
         .item(item("dormant_shard", "Dormant Shard"))

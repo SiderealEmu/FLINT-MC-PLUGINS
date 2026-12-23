@@ -23,6 +23,10 @@ cliffs where it meets the old.
 
 Caves, ores, structures and villages are vanilla's and go where they always went.
 
+### Advancements
+
+A tab of advancements goes with it: high mountains, an underground river, an ocean trench.
+
 ## With other world generation
 
 Pangaea only changes the shape of the land. Which biome grows where still follows vanilla's
