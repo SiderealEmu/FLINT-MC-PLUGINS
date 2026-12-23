@@ -10,9 +10,45 @@ or computed here; nothing comes from another pack or mod. `check.py` checks what
 import json, os, shutil, struct
 
 import base
+import chests
+import places
 import waters
 from base import GAME, HOME, NS
-from common import FILES, put
+from common import FILES, mc, put
+from kit import PLACES
+
+
+def advancement(id, title, about, icon, parent=None, criteria=None, frame='task'):
+    """The plugin itself says what was found, so `found/` shows no toast."""
+    d = {'icon': {'id': mc(icon)}, 'title': title, 'description': about, 'frame': frame, 'announce_to_chat': False, 'show_toast': parent is not None and not id.startswith('found/')}
+    if parent is None:
+        d['background'] = 'minecraft:gui/advancements/backgrounds/adventure'
+    a = {'display': d, 'criteria': criteria or {'told': {'trigger': 'minecraft:impossible'}}}
+    if parent:
+        a['parent'] = f'{NS}:{parent}'
+    put(f'{NS}/advancement/{id}', a)
+
+
+def there(ids):
+    ids = [f'{NS}:{i}' for i in ids]
+    return {'trigger': 'minecraft:location', 'conditions': {'player': {'type': 'minecraft:entity_properties', 'entity': 'this', 'predicate': {'minecraft:location': {'structures': ids}}}}}
+
+
+BEATEN = {'kraken': ('Let Go', "Ring the bell in the Kraken's Maw, and win"), 'empress': ('Long Live the Sea', 'Ring the bell in the Sunken City, and win'), 'foreman': ('End of Shift', 'Beat the Foreman of the Deep Station')}
+
+
+def advancements():
+    advancement('root', 'Fathoms', 'Most of the world is under water', 'nautilus_shell', criteria={'start': {'trigger': 'minecraft:tick'}})
+    advancement('deep/twilight', 'Out of the Light', 'Swim below height 45', 'glow_ink_sac', 'root')
+    advancement('deep/midnight', 'Midnight at Noon', 'Swim below height 20', 'ink_sac', 'deep/twilight')
+    advancement('deep/abyss', 'The Bottom of It', 'Swim below height 0', 'sculk', 'deep/midnight', frame='goal')
+    advancement('pearl', 'The World Is Yours', 'Find a pearl in an oyster bed', 'white_dye', 'root')
+    advancement('places', 'Somebody Was Here', 'Find a place under the sea', 'compass', 'root', {'found': there([p['id'] for p in PLACES])})
+    for p in PLACES:
+        advancement('found/' + p['id'], p['name'], p['about'], p['icon'], 'places', {'found': there([p['id']])}, 'goal' if p['size'] == 'large' else 'task')
+    for id, (title, about) in BEATEN.items():
+        home = next((p['id'] for p in PLACES if p['boss'] == id), 'deep_station')
+        advancement('beaten/' + id, title, about, 'bell' if id != 'foreman' else 'iron_pickaxe', 'found/' + home, frame='challenge')
 
 
 def everything():
@@ -20,6 +56,12 @@ def everything():
     for t, ids in waters.TAGS.items():
         put(f'minecraft/tags/worldgen/biome/{t}', {'values': ids})
     put(f'{NS}/tags/worldgen/biome/deep_sea', {'values': [f'{NS}:{b}' for b in waters.BIOMES]})
+    # Where the great places may stand: every deep sea there is.
+    put(f'{NS}/tags/worldgen/biome/deep_floor', {'values': ['#minecraft:is_deep_ocean']})
+    places.draw()
+    put(f'{NS}/tags/worldgen/structure/places', {'values': [f"{NS}:{p['id']}" for p in PLACES]})
+    chests.draw()
+    advancements()
 
 
 def vanilla_land():
@@ -53,6 +95,12 @@ def write():
     with open(os.path.join(HOME, 'src/files.rs'), 'w') as f:
         f.write('//! The world files, in the order of their paths. Written by tools/fathoms/gen.py.\n\n#[rustfmt::skip]\npub static FILES: &[(&str, &[u8])] = &[\n')
         f.writelines(f'    ("{p}", include_bytes!("../data/{p}")),\n' for p in sorted(FILES))
+        f.write('];\n')
+    with open(os.path.join(HOME, 'src/list.rs'), 'w') as f:
+        f.write('//! Every place there is. Written by tools/fathoms/gen.py.\n\nuse crate::places::{Place, Size::*};\n\n#[rustfmt::skip]\npub static PLACES: &[Place] = &[\n')
+        for p in PLACES:
+            boss = f'Some({rust(p["boss"])})' if p['boss'] else 'None'
+            f.write(f'    Place {{ id: {rust(p["id"])}, name: {rust(p["name"])}, about: {rust(p["about"])}, size: {p["size"].title()}, weight: {p["weight"]}, boss: {boss}, icon: {rust(mc(p["icon"]))} }},\n')
         f.write('];\n')
     with open(os.path.join(HOME, 'src/vanilla.bin'), 'wb') as f:
         f.write(vanilla_land())

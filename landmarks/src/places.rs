@@ -272,7 +272,11 @@ pub fn sets(w: &World) -> BTreeMap<String, String> {
     for size in SIZES {
         for (i, level) in Level::ALL.into_iter().enumerate() {
             let thin = [1.0, SKY, BELOW][i];
-            if let Some(set) = set(w, size.grid(), thin, |p| (p.size == size && Level::of(p.group) == level).then_some(1.0)) {
+            let made = set(w, size.grid(), thin, |p| (p.size == size && Level::of(p.group) == level).then_some(1.0));
+            // The four above the ground are always there, if need be with nothing in them: other
+            // plugins (Fathoms) keep their places off them by name.
+            let made = made.or_else(|| (level == Level::Ground).then(|| Set { spacing: 1500.0, separation: 1499.0, list: String::new() }));
+            if let Some(set) = made {
                 found.push((format!("landmarks:{}{}", size.id(), level.ending()), size.salt() + 77 * i as u32, vec![(ONE_ZONE, 1)], size.away(level), set));
             }
         }
@@ -373,9 +377,10 @@ mod tests {
         }
         assert!(file(&all, "small").contains("landmarks:medium") && file(&all, "large").contains("minecraft:villages"));
         let some = sets(&World { medium: 0.0, sea: 0.0, without: vec!["old_well".into()], ..World::default() });
-        assert_eq!(some.len(), 5 + 4 + 2);
+        assert_eq!(some.len(), 6 + 4 + 2);
+        assert!(file(&some, "medium").contains("\"structures\":[]"));
         let small = file(&some, "small");
-        assert!(!small.contains("old_well") && !small.contains("diving_bell") && !small.contains("landmarks:medium"));
+        assert!(!small.contains("old_well") && !small.contains("diving_bell") && !small.contains("landmarks:medium_below"));
         assert!(!file(&some, "one_big").contains("windmill"));
         assert!(file(&sets(&World { density: 4.0, ..World::default() }), "small").contains("\"spacing\":5,\"separation\":3"));
         // More at sea makes more places, and more of them sea places.

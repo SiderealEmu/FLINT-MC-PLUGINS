@@ -1,0 +1,1 @@
+{"criteria":{"told":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Ring the bell in the Kraken's Maw, and win","frame":"challenge","icon":{"id":"minecraft:bell"},"show_toast":true,"title":"Let Go"},"parent":"fathoms:found/krakens_maw"}
