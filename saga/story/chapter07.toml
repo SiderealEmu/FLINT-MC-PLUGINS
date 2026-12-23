@@ -1,0 +1,224 @@
+# Chapter 7: Below the Fire
+
+[[quest]]
+id = "ember_road"
+title = "The Ember Road"
+chapter = 7
+giver = "corvin"
+after = ["star_room"]
+ends = "isk"
+minutes = 40
+about = "Before the Nine, there were Three. They took the name out of the Reckoning and carried it down into the Nether, to burn it."
+offer = [
+  "I have found the place in the histories where a page was cut out. And I have found who cut it. Before the Nine there were Three. They took the name itself, the one that the Verse goes round, and carried it down to where everything burns.",
+  "We do not know if it burned. They never came back to say. A frame of obsidian, a spark, and you can ask them. Go carefully. Things down there buy and sell, and they will weigh you with their eyes.",
+]
+yes = "A frame and a spark"
+steps = [
+  ["have minecraft:obsidian 10 | Have 10 obsidian", "have minecraft:flint_and_steel,minecraft:fire_charge 1 | Have something that makes a spark"],
+  ["dim minecraft:the_nether | Step through into the Nether"],
+  ["talk isk | Talk to whoever is waiting by the gate"],
+]
+say.isk = [
+  "Stop. Turn round. Again. Hm. About sixty bars, and you would haggle. Good! I am Isk. I guide on the Ember Road. I have not guided anybody yet, but that is because you are the first.",
+  "My people came through a gate when I was four. They went back for the others, and the gate went out. The piglins found me. They put me on the scale, and the old sow said 'Keep.' So I was kept. What are you selling?",
+]
+done = [
+  "Three old ones, from above, who carried a thing to the fire. Everybody down here knows that story. It is how we get children to sleep. 'Be good, or the Abbot will write you down.'",
+  "They are not dead. They are not well, either. I can show you. I take gold. For you, I take gold and a story.",
+]
+reward = ["minecraft:gold_ingot 24", "potion long_fire_resistance 3", "xp 300"]
+
+[[quest]]
+id = "burner"
+title = "A Blaze in a Cage"
+chapter = 7
+giver = "orla"
+after = ["ember_road"]
+minutes = 50
+about = "Orla needs a heat that never goes out. In the Nether, heat has legs and a bad temper."
+offer = [
+  "You have been to the Nether! What is the heat like? Is it dry? Never mind. I need you to bring me some of it. Alive.",
+  "The Wayfarers kept blazes in little iron cages. It sounds cruel, and then you see one of them get a cake, and you are not sure who works for whom. With a fire like that we can mix brass. And with brass, we can make anything.",
+]
+yes = "One blaze, alive"
+steps = [
+  ["find minecraft:fortress | Find a Nether fortress", "have minecraft:blaze_rod 8 | Take 8 blaze rods", "adv create:burner | Catch a blaze in a burner"],
+  ["adv create:mechanical_mixer | Get a mechanical mixer going", "!create craft minecraft:brewing_stand | Make a brewing stand", "!create have minecraft:quartz 64 | Have 64 quartz"],
+]
+say.voice1 = ["The blaze looks at you through the bars. It has a very small face, and it seems to have a complaint."]
+done = [
+  "I am going to call it Mister Pickle. Do not laugh. Everything gets a name in my workshop. That is a rule now.",
+  "Careful with that mixer. My teacher lost a braid in one. Oh! She had a braid! I had forgotten that she had a braid! Write that next to the sugar.",
+]
+reward = ["create:brass_ingot 16", "minecraft:blaze_powder 16", "xp 400"]
+
+[[quest]]
+id = "brass"
+title = "The Color of Clever"
+chapter = 7
+giver = "orla"
+after = ["burner"]
+minutes = 45
+about = "Copper, zinc, and a blaze in a good mood. Orla says that brass is where machines begin to think."
+offer = [
+  "Copper and zinc, in a basin, with Mister Pickle underneath. That makes brass. Andesite does as it is told. Brass makes up its mind.",
+  "I want casings and I want a good stack of it. I am drawing something. I will not say what. It is for the wall, in case what comes next is what I think comes next.",
+]
+yes = "I will feed Mister Pickle"
+steps = [
+  ["adv create:brass | Make brass", "adv create:brass_casing | Make a brass casing", "have create:brass_ingot 32 | Have 32 brass ingots", "!create have minecraft:gold_ingot,minecraft:copper_ingot 64 | Have 64 gold or copper ingots", "!create craft minecraft:comparator,minecraft:observer 6 | Make 6 comparators or observers"],
+]
+done = [
+  "Smell it! Go on! That is what clever smells like.",
+  "It is a bell. What I am drawing. The biggest one that anybody ever made, with a machine to ring it, and names on the inside. If that thing wants silence, I am going to be the worst neighbor it has ever had.",
+]
+reward = ["create:precision_mechanism 1", "minecraft:diamond 4", "xp 450"]
+
+[[quest]]
+id = "deep_heat"
+title = "Isk's Price"
+chapter = 7
+giver = "isk"
+after = ["ember_road"]
+minutes = 50
+about = "Isk will take me to the Three. First I am to learn how one behaves down here, and that is to be paid for."
+offer = [
+  "You walk like somebody with a door to go home to. Down here, that gets you eaten. So first you learn. Wear gold. Bow to no one. Trade fair. See the lands. There are more of them than there used to be.",
+  "And every place has its strong one. When you beat a strong one, everybody hears of it. Then the road gets shorter. I do not know why. My grandmother said so. The one with the tusks.",
+]
+yes = "Teach me the road"
+steps = [
+  ["craft minecraft:golden_helmet,minecraft:golden_boots,minecraft:golden_chestplate,minecraft:golden_leggings | Make something golden to wear", "biomes 5 | See 5 lands of the Nether", "kill any 30 | Win 30 fights"],
+  ["kill elite 2 | Beat 2 of the strong ones of the Nether", "!emberdeep kill minecraft:wither_skeleton,minecraft:piglin_brute,minecraft:blaze 12 | Beat 12 blazes, brutes or wither skeletons", "give minecraft:gold_ingot 16 isk | Pay Isk 16 gold ingots"],
+]
+done = [
+  "Heavy gold. No clippings. You are an honest person, and I will tell people so, and it will do you no good at all.",
+  "Now I owe you a road. There are three. One is hot, one is cold, and one is loud.",
+]
+reward = ["minecraft:ancient_debris 2", "minecraft:gold_block 2", "emberdeep:ember_shard 4", "xp 450"]
+
+[[quest]]
+id = "cinder_king"
+title = "The One Who Carried"
+chapter = 7
+giver = "isk"
+after = ["deep_heat"]
+minutes = 65
+about = "The first of the Three held the name in his bare hands and walked into the fire with it. He is still burning. He calls himself a king now."
+offer = [
+  "The hot road. In the Cinder Citadel sits a king, and he is on fire, and he will not go out. Isk's grandmother said that he carried something in his hands and would not let go, not even to save the hands.",
+  "The altar wants a sigil. Strong ones carry the shards for it, and there are some in the chests. The guards were his friends. They do not know it any more. Drink something against the heat. I will be behind you. Quite far behind you.",
+]
+yes = "Hot road first"
+during = "He sits in the Cinder Citadel. There is an altar. It wants a sigil. Shards make a sigil."
+steps = [
+  ["have emberdeep:ember_sigil 1 | Make or find an Ember Sigil", "find emberdeep:cinder_citadel | Find the Cinder Citadel", "!emberdeep find minecraft:bastion_remnant | Find a bastion"],
+  ["beat emberdeep:cinder_king | Beat the Cinder King", "!emberdeep stand ember_shades | Beat what the fire kept"],
+]
+say.voice1 = ["His hands are cupped. All this time, and they are still cupped round something that is not there."]
+done = [
+  "He said something? At the end? 'It would not burn.' Hm.",
+  "I have thought about that. You can melt gold, and it is still gold. Perhaps a name is like that. Perhaps it is the only thing that is.",
+]
+reward = ["minecraft:ancient_debris 3", "minecraft:enchanted_golden_apple 1", "emberdeep:rime_shard 2", "money 400", "xp 700"]
+
+[[quest]]
+id = "pale_abbot"
+title = "The One Who Wrote"
+chapter = 7
+giver = "isk"
+after = ["cinder_king"]
+minutes = 65
+about = "The second of the Three tried to write the name down where the Quiet would not look. He wrote it on himself. Then he forgot how to read."
+offer = [
+  "The cold road. Yes, there is cold down here. Under the soul sand it is so cold that the fire is blue. The Pale Abbot sits in his Reliquary, and he writes, and he writes. Nobody can read it. He cannot, either.",
+  "I was afraid of him when I was small. I am still small. Bring him the pale sigil, and bring somebody who can hit things.",
+]
+yes = "Cold road second"
+steps = [
+  ["have emberdeep:pale_sigil 1 | Make or find a Pale Sigil", "find emberdeep:pale_reliquary | Find the Pale Reliquary", "!emberdeep biome soul | Walk through the Soul Sand Valley", "!emberdeep have minecraft:soul_sand,minecraft:soul_soil 32 | Take 32 soul sand"],
+  ["beat emberdeep:pale_abbot | Beat the Pale Abbot", "!emberdeep kill minecraft:wither_skeleton,minecraft:skeleton,minecraft:ghast 15 | Beat 15 skeletons or ghasts"],
+]
+say.voice1 = ["The walls are covered in writing, from floor to roof. It is one word. It is always the same word, and it swims away when you look straight at it."]
+done = [
+  "You could almost read it? I could not. But I am not good with letters. The word starts with a straight line, that is all I saw. Like a person who stands up.",
+  "He fell so lightly. Like paper. When I was four, somebody wrote on my hand, so that I would not get lost. I had it for years. Then I had a bath. I never told anybody that.",
+]
+reward = ["minecraft:ancient_debris 3", "minecraft:enchanted_golden_apple 1", "emberdeep:ember_shard 4", "xp 750"]
+
+[[quest]]
+id = "slagbeast"
+title = "The One Who Dug"
+chapter = 7
+giver = "isk"
+after = ["pale_abbot"]
+minutes = 65
+about = "The third of the Three dug a hole for the name, and went on digging. Now there is a Foundry, and something in it that used to be a woman with a shovel."
+offer = [
+  "The loud road. You hear it before you see it. The Ember Foundry. It has been running since the Three came, and nobody ever told it to stop.",
+  "The third one was a digger. She said, if it does not burn, and it cannot be hidden in words, I will put it deeper than anything. And she dug, and the iron got into her. They call her the Slagbeast. I do not like that. I call her Auntie.",
+]
+yes = "Loud road last"
+steps = [
+  ["have emberdeep:forge_sigil 1 | Make or find a Forge Sigil", "find emberdeep:ember_foundry | Find the Ember Foundry", "!emberdeep have minecraft:magma_block,minecraft:basalt 48 | Take 48 basalt or magma"],
+  ["beat emberdeep:slagbeast | Beat the Slagbeast", "!emberdeep stand ember_shades | Beat what the fire kept"],
+]
+say.voice1 = ["At the bottom of the pit is a small tin box, with a lullaby scratched on the lid. It is empty. Somebody came back for it."]
+done = [
+  "Empty? Then somebody took the name out again. Somebody who knew where it was. One of your Wayfarers, long after.",
+  "Why would you go through all of this to fetch a name back, and then not tell anybody? Unless you hid it somewhere better. Unless you hid it in somebody.",
+]
+reward = ["minecraft:netherite_ingot 1", "minecraft:enchanted_golden_apple 1", "minecraft:gold_block 4", "money 500", "xp 800"]
+
+[[quest]]
+id = "lanternhold"
+title = "A Window with a Light in It"
+chapter = 7
+giver = "isk"
+after = ["slagbeast"]
+minutes = 40
+about = "There is a fourth road, and Isk never talks about it. At the end of it is a wall with lamps in it, and behind the wall live people who came through a gate and never found the way back."
+offer = [
+  "I said three roads. There are four. I do not sell the fourth one. There is a wall, with lamps in it, and behind the wall are people. From above. They came through gates, and the gates went out, and they stayed. They call it Lanternhold.",
+  "I have stood outside it many times. I know when they change the guard. I know what they have for supper on Sundays. I have never knocked. What if one of them says, 'Oh, there you are'? What if none of them does?",
+]
+yes = "I will knock for you"
+steps = [
+  ["find emberdeep:lanternhold | Find Lanternhold", "!emberdeep have minecraft:lantern,minecraft:soul_lantern 4 | Have 4 lanterns, to put in a window"],
+  ["give minecraft:bread,minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_chicken,minecraft:cooked_mutton,minecraft:mushroom_stew,minecraft:baked_potato 8 isk | Bring Isk 8 good things to eat, for a guest does not come with empty hands"],
+]
+say.voice1 = ["Somebody has scratched names into the wall by the gate, and a year next to each. At the bottom is a small one, very low down, as if the person who wrote it had been kneeling. Beside it somebody has left a lamp burning."]
+done = [
+  "I went. I knocked. I had bread in both hands, so I knocked with my foot. A big woman opened, with a hammer, and she looked at me, and she looked at the bread. She said, 'You are letting the heat in.'",
+  "They did not know my name. But they have a lamp for everybody who has not come back yet, and one of them was for four children. They let me blow one out. That is what one does, when somebody is found.",
+]
+reward = ["minecraft:gold_ingot 16", "minecraft:ancient_debris 2", "emberdeep:ember_fruit 4", "money 300", "xp 600"]
+
+[[quest]]
+id = "ash_names"
+title = "Keep"
+chapter = 7
+giver = "isk"
+after = ["lanternhold", "brass"]
+minutes = 40
+about = "The roads are walked, and Isk has nothing left to sell me. She keeps finding reasons to stay by the gate."
+offer = [
+  "So. That was the last road. I am paid. You can go up now, to your door, and I will go back to the bastion. That is the deal.",
+  "It is a good deal. I made it myself. Why do you look at me like that? Do not put me on the scale if you are not going to say the word.",
+]
+yes = "Keep."
+steps = [
+  ["craft minecraft:netherite_scrap,minecraft:netherite_ingot,minecraft:netherite_upgrade_smithing_template,minecraft:lodestone,minecraft:respawn_anchor,minecraft:magma_cream | Craft something that will remember the fire (a lodestone, a respawn anchor, magma cream...)", "have minecraft:crying_obsidian,minecraft:glowstone,minecraft:ancient_debris,minecraft:netherite_scrap 8 | Bring 8 good things from below"],
+  ["dim minecraft:overworld | Go home", "talk maren | Tell Maren that there is one more for supper"],
+]
+say.maren = [
+  "One more? From WHERE? Is she cold? Does she eat? Of course she can stay, what sort of question is that! What is her name? I, S, K. There. In the book.",
+  "She asked me what it costs, to be in the book. I had to go and look at the soup for a while.",
+]
+done = [
+  "She wrote it down and did not ask for anything. I checked. I asked her three times.",
+  "The sky is ridiculous. It goes all the way up. But there is a wall behind me, and there is soup, and I am in a book. So that is all right.",
+]
+reward = ["minecraft:netherite_scrap 4", "minecraft:emerald 16", "xp 500"]
+end_scene = "chapter"

@@ -409,6 +409,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "saga"
+version = "0.1.0"
+dependencies = [
+ "dims",
+ "flint-plugin 0.67.0",
+ "panels",
+ "serde",
+ "serde_json",
+ "sight",
+ "titles",
+ "toml",
+]
+
+[[package]]
 name = "seas"
 version = "0.1.0"
 

@@ -356,7 +356,9 @@ impl Fight {
     pub fn touch_seal(&mut self, p: &Player, seal: BlockPos) -> bool {
         let Some(foe) = foes::sealed_by(&server::get_block(seal.offset(0, -1, 0))) else { return false };
         let b = &FOES[foe];
-        if self.rules.only_at_home && !at_home(seal, foe) {
+        // Whoever has to beat it in a story does not have to wait for it, nor find another.
+        let called = matches!(server::ask("saga", "may_wake", &format!("{} {}", p.uuid, b.id)), Ok(Some(a)) if a == "yes");
+        if self.rules.only_at_home && !called && !at_home(seal, foe) {
             if !p.has_permission(crate::plugin::ADMIN) {
                 p.send_action_bar("§7The seal is silent. This is not where it belongs.");
                 return true;
@@ -375,7 +377,7 @@ impl Fight {
             let until = storage::get_as::<u64>(&key).unwrap_or(0);
             if until <= time {
                 storage::delete(&key);
-            } else if read_pos(&key["asleep/".len()..]).is_some_and(near) {
+            } else if !called && read_pos(&key["asleep/".len()..]).is_some_and(near) {
                 let days = (until - time) as f64 / DAY;
                 p.send_action_bar(&if days < 1.0 { format!("§7{} will be back within a day.", b.name) } else { format!("§7{} will be back in {} days.", b.name, days.ceil()) });
                 sound("minecraft:block.respawn_anchor.deplete", seal.center(), 0.6, 0.5);

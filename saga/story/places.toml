@@ -1,0 +1,225 @@
+# The chapters, the places the story builds, and its fights.
+
+[[chapter]]
+title = "A Name Written Down"
+about = "I woke on a hillside with nothing, not even a name. There was smoke on the wind."
+[[chapter]]
+title = "What Walks at Night"
+about = "The dead here wear their own clothes. Somebody should ask them who they were."
+[[chapter]]
+title = "The Wheel Turns"
+about = "The Wayfarers left machines behind, and an engineer who talks to them."
+[[chapter]]
+title = "The Nine"
+about = "Nine Keepers let themselves be buried alive to hold the Quiet asleep. The seals are failing."
+[[chapter]]
+title = "Old Roads"
+about = "The waystones remember the way to snow and to sand. Two more Keepers wait at the ends of it."
+[[chapter]]
+title = "Wings"
+about = "One of the Nine sits in a fortress in the sky. So we will need a ship, and somebody mad enough to fly her."
+[[chapter]]
+title = "Below the Fire"
+about = "Three Wayfarers carried a name down into the Nether to burn it. They are still down there."
+[[chapter]]
+title = "The Drowned Choir"
+about = "On still nights the sea sings. Petrik says that it did not use to."
+[[chapter]]
+title = "The King and the Eye"
+about = "Two words are left. One is under a mountain of stone and the other has been watching me all along."
+[[chapter]]
+title = "The Long Night"
+about = "The book is gone, and so is the man we trusted with it. The Quiet is awake."
+[[chapter]]
+title = "Where Names Go"
+about = "At the end of everything there is a place with no words in it. That is where he went. That is where I go."
+
+[[site]]
+id = "bell1"
+name = "The Bell of Morning"
+build = "bell"
+far = 260
+way = 80
+[[site]]
+id = "bell2"
+name = "The Bell of Noon"
+build = "bell"
+far = 300
+way = 200
+[[site]]
+id = "bell3"
+name = "The Bell of Evening"
+build = "bell"
+far = 280
+way = 320
+[[site]]
+id = "cold_camp"
+name = "The Cold Camp"
+build = "camp"
+far = 330
+way = 20
+[[site]]
+id = "hill_camp"
+name = "The Camp on the Hill"
+build = "camp"
+far = 420
+way = 150
+[[site]]
+id = "keeper_ring"
+name = "The Keepers' Ring"
+build = "ring"
+far = 480
+way = 260
+[[site]]
+id = "mast_east"
+name = "The East Mast"
+build = "mast"
+far = 750
+way = 95
+[[site]]
+id = "mast_west"
+name = "The West Mast"
+build = "mast"
+far = 800
+way = 280
+[[site]]
+id = "study"
+name = "Corvin's House"
+build = "study"
+far = 620
+way = 45
+[[site]]
+id = "first_stone"
+name = "The First Stone"
+build = "cairn"
+far = 540
+way = 120
+
+# ---- fights
+
+[[stand]]
+id = "drill"
+name = "Brannoc's Drill"
+at = "hearth"
+waves = ["minecraft:zombie*3", "minecraft:zombie*3 minecraft:skeleton*2", "minecraft:husk*4 minecraft:skeleton*2"]
+calls = ["Three of them! Keep your feet moving!", "Bows at the back. Close in, or find a wall!", "Last lot. Show me the roll!"]
+[[stand]]
+id = "starred"
+name = "The One with the Star"
+at = "site:cold_camp"
+waves = ["minecraft:zombie*4", "starred:gravedigger:1 minecraft:zombie*2"]
+calls = ["Something moves between the tents.", "A big one, with a spade. It knows what it is doing."]
+[[stand]]
+id = "first_hush"
+name = "The First Hush"
+at = "hearth"
+waves = ["saga:hushed*4", "saga:hushed*5 saga:hushed_archer*2", "saga:hushed*4 saga:hushed_archer*2 saga:herald"]
+calls = ["The birds have stopped.", "They have no faces. They have no FACES!", "One of them is speaking, and there is no sound."]
+[[stand]]
+id = "camp_hush"
+name = "The Camp on the Hill"
+at = "site:hill_camp"
+waves = ["saga:hushed*5", "saga:hushed*5 saga:hushed_archer*3", "saga:herald saga:hushed*4"]
+calls = ["The fire is burning. It makes no noise.", "More of them, out of the grass.", "A Herald. It points at you."]
+[[stand]]
+id = "study_hush"
+name = "Corvin's House"
+at = "site:study"
+waves = ["saga:hushed*6 saga:hushed_archer*2", "saga:herald*2 saga:hushed*4"]
+calls = ["He left somebody to mind the door.", "Two Heralds. He really does not want to be followed."]
+[[stand]]
+id = "ring_hush"
+name = "The Keepers' Ring"
+at = "site:keeper_ring"
+waves = ["saga:hushed*8 saga:hushed_archer*3", "saga:herald saga:hushed*8", "saga:herald*2 saga:hushed_archer*4"]
+calls = ["They stand between the stones, where the Nine once stood.", "The middle stone is shaking.", "They will not let the ring be used again."]
+[[stand]]
+id = "long_night"
+name = "The Long Night"
+at = "hearth"
+waves = [
+  "saga:hushed*8",
+  "saga:hushed*8 saga:hushed_archer*4",
+  "minecraft:zombie*8 minecraft:skeleton*5 saga:hushed*4",
+  "saga:herald*2 saga:hushed*8",
+  "saga:hushed*10 saga:hushed_archer*6",
+  "starred:butcher:2 minecraft:zombie*8 saga:hushed*4",
+  "saga:herald*3 saga:hushed*8 saga:hushed_archer*4",
+  "saga:herald*4 saga:hushed*12 saga:hushed_archer*6",
+]
+calls = [
+  "Here they come. Nobody leaves the light!",
+  "Archers! Nell, away from the window!",
+  "Those are ours. Those are people! Aldous, talk to them!",
+  "Heralds, at both ends. Hold the forge!",
+  "The bell is out. Somebody ring it. RING IT!",
+  "That one has a cleaver. Of course it has a cleaver.",
+  "Say the lines! All of you, out loud, say the lines!",
+  "The sky is getting light. Once more! Once more, for every name in the book!",
+]
+# In worlds without Landmarks the Keepers wait at the ring.
+[[stand]]
+id = "keeper1"
+name = "The Stone Warden's Shade"
+at = "site:keeper_ring"
+waves = ["saga:hushed*4", "saga:shade"]
+[[stand]]
+id = "keeper2"
+name = "The Rootmother's Shade"
+at = "site:keeper_ring"
+waves = ["minecraft:spider*4 saga:hushed*3", "saga:shade"]
+[[stand]]
+id = "keeper3"
+name = "The Shade of the Undefeated"
+at = "site:keeper_ring"
+waves = ["saga:shade"]
+[[stand]]
+id = "keeper4"
+name = "The Winter Queen's Shade"
+at = "site:keeper_ring"
+waves = ["minecraft:stray*5", "saga:shade"]
+[[stand]]
+id = "keeper5"
+name = "The Sun Devourer's Shade"
+at = "site:keeper_ring"
+waves = ["minecraft:husk*6", "saga:shade"]
+[[stand]]
+id = "keeper6"
+name = "The Storm Regent's Shade"
+at = "site:keeper_ring"
+waves = ["saga:hushed_archer*6", "saga:shade"]
+[[stand]]
+id = "keeper7"
+name = "The Choirmaster's Shade"
+at = "site:keeper_ring"
+waves = ["minecraft:drowned*6", "saga:shade"]
+[[stand]]
+id = "keeper8"
+name = "The Shade of the King Below"
+at = "site:keeper_ring"
+waves = ["minecraft:skeleton*6 saga:herald", "saga:shade"]
+[[stand]]
+id = "keeper9"
+name = "The Hollow Watcher's Shade"
+at = "site:keeper_ring"
+waves = ["saga:hushed*8 saga:herald*2", "saga:shade"]
+[[stand]]
+id = "ember_shades"
+name = "What the Fire Kept"
+at = "here"
+waves = ["minecraft:wither_skeleton*3 minecraft:blaze*2", "saga:shade"]
+[[stand]]
+id = "bounty_butcher"
+name = "The Butcher of the Hill"
+at = "site:hill_camp"
+waves = ["starred:butcher:2 minecraft:zombie*3"]
+[[stand]]
+id = "bounty_ranger"
+name = "The Dread Ranger"
+at = "site:cold_camp"
+waves = ["starred:dread_ranger:2 minecraft:skeleton*3"]
+[[stand]]
+id = "bounty_knight"
+name = "The Ember Knight"
+at = "site:keeper_ring"
+waves = ["starred:ember_knight:3"]

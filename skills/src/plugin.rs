@@ -630,6 +630,25 @@ impl Plugin for Skills {
         Outcome::Allow
     }
 
+    /// `level` with `<uuid> <skill|total|any>`: the level, all levels together or the best one.
+    fn on_ask(&mut self, _from: String, question: String, details: String) -> Reply {
+        if question != "level" {
+            return Reply::Pass;
+        }
+        let (uuid, what) = details.split_once(' ').unwrap_or((&details, "total"));
+        let Some(p) = server::player_by_uuid(uuid) else { return Reply::Refuse("they are not here".into()) };
+        let Some(o) = self.players.get(&p.id) else { return Reply::Answer("0".into()) };
+        let n = match what {
+            "total" => o.prof.power(),
+            "any" => o.prof.levels.iter().copied().max().unwrap_or(0),
+            s => match Skill::parse(s) {
+                Some(s) => o.prof.levels[s.i()],
+                None => return Reply::Refuse(format!("there is no skill {s}")),
+            },
+        };
+        Reply::Answer(n.to_string())
+    }
+
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
         self.told(&topic, &payload);
         Outcome::Allow

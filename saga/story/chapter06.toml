@@ -1,0 +1,171 @@
+# Chapter 6: Wings
+
+[[quest]]
+id = "wreck"
+title = "The Captain Without a Ship"
+chapter = 6
+giver = "tobin"
+after = ["five_words"]
+ends = "ines"
+minutes = 30
+about = "A ship lies on a hillside, nowhere near water. Somebody sits on top of it and sings rude songs."
+offer = [
+  "You need to get up into the sky? I have found just the person! She has crashed! No, wait, that came out wrong. She has survived crashing. Four times, she says. That is experience!",
+  "Her ship is on a hillside. She sits on top and will not come down, because then it would be a wreck, and as long as she sits on it, it is only parked.",
+]
+yes = "Sounds like our sort of person"
+steps = [["find landmarks:airship_wreck | Find the airship wreck", "!landmarks go mast_west 18 | Go to the West Mast", "talk ines | Talk to the captain"]]
+say.ines = [
+  "She is not wrecked, she is parked! Halloran, Ines Halloran, captain of the Merry Widow, four masts, no engine, some holes. Have you got anything to eat?",
+  "Skyhold? You want to go to SKYHOLD? Nobody goes there. The wind up there has a will. It threw me down like a plate. Oh, I am in. I have been in since you said it. I want a word with that wind.",
+]
+done = [
+  "So. We cannot use the Widow. She is resting. We will build you one, from the keel up, and then you will fly her, because a captain who did not build her ship is a passenger with a hat.",
+  "I am told that you have an engineer. Is she any good? Does she shout? I can only work with people who shout.",
+]
+reward = ["skywright:sailcloth 32", "minecraft:emerald 8", "xp 200"]
+
+[[quest]]
+id = "sailcloth"
+title = "Keel, Cloth, Fire"
+chapter = 6
+giver = "ines"
+after = ["wreck"]
+minutes = 50
+about = "Sailcloth to hold the air, fire to heat it, screws to push, fins to steer, a helm to stand behind. And the nerve."
+offer = [
+  "Listen well, I only explain it once, and then I explain it again. The cloth holds hot air. The ember box makes the air hot. The airscrew pushes. The fin stops her from spinning like a drunk. The helm is where you stand and look fearless.",
+  "Start with a shipwright's bench. Everything else comes off that. Do not skimp on cloth! Everybody skimps on cloth. Ask me how I know.",
+]
+yes = "No skimping on cloth"
+during = "Cloth, fire, screw, fin, helm. Sing it, if it helps. I have a tune."
+steps = [
+  ["craft skywright:bench | Make a shipwright's bench", "have skywright:sailcloth 48 | Have 48 sailcloth", "craft skywright:ember_box | Make an ember box", "!skywright craft #minecraft:harnesses,minecraft:white_harness,minecraft:firework_rocket | Make fireworks or a harness", "!skywright have minecraft:string,minecraft:white_wool 32 | Have 32 string or white wool"],
+  ["craft skywright:airscrew 2 | Make 2 airscrews", "craft skywright:fin 2 | Make 2 fins", "craft skywright:helm | Make a helm", "craft skywright:clatter_engine,skywright:mainspring | Make an engine or a mainspring", "!skywright have minecraft:phantom_membrane,minecraft:feather 16 | Have 16 feathers or membranes"],
+]
+say.voice1 = ["Orla and Ines have met. They have been shouting for an hour. It seems to be going very well."]
+done = [
+  "Look at that heap. That is a ship. It does not know it yet.",
+  "Orla has opinions about my engine. I have opinions about her face. We are getting on wonderfully. I have not had a proper argument since my first mate forgot that he disagreed with me.",
+]
+reward = ["skywright:buoystone 4", "skywright:sailcloth 48", "minecraft:coal_block 8", "xp 300"]
+
+[[quest]]
+id = "maiden_flight"
+title = "The Maiden Flight"
+chapter = 6
+giver = "ines"
+after = ["sailcloth"]
+minutes = 60
+about = "Build a ship. Put your hand on the helm. Do not look down. Then look down, because it is wonderful."
+offer = [
+  "Now you put her together. A deck, a bag of cloth with a fire under it, screws at the back, helm in front. Small is fine. Small is good! My first one was a chair.",
+  "When you take the helm, she wakes up. She will feel wrong, like standing on a large dog. That is right. Then you take her up over the clouds, and you do not come down until you have seen a morning from there.",
+]
+yes = "Clear the deck"
+during = "Too heavy? More cloth. Too slow? More fire. Upside down? Tell me about it over a drink."
+steps = [
+  ["did skywright:launched 1 | Take a ship of your own into the air", "!skywright above 160 | Climb to height 160"],
+  ["did skywright:flew 600 | Fly 600 blocks", "above 180 | Rise above height 180", "!skywright above 200 | Climb to height 200"],
+]
+say.voice1 = ["The ground lets go. It does it quite suddenly, like somebody who has made up their mind."]
+done = [
+  "I watched you from the hill. You wobbled! You hit a tree! You FLEW!",
+  "What will you call her? She has to have a name, you know, or she is only planks. Write it on her. Big letters. Big enough that something would need a very long time to rub it out.",
+]
+reward = ["skywright:weatherglass 1", "skywright:chock 1", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 12", "xp 500"]
+end_scene = "flight"
+
+[[quest]]
+id = "cloud_shrine"
+title = "What the Clouds Kept"
+chapter = 6
+giver = "ines"
+after = ["maiden_flight"]
+minutes = 40
+about = "There are islands in the sky. Ines has seen lights on them. She thought she was drunk. She was, but the lights were real."
+offer = [
+  "Skyhold has a gale around it that would skin a cow. The old captains knew a way in. They used to stop at a shrine on a cloud, and ring something, and say please.",
+  "I never went. I do not say please. You have a nicer face. Find a shrine or a ruin up there, and see what they left.",
+]
+yes = "I will say please"
+steps = [
+  ["find landmarks:cloud_shrine | Find a cloud shrine", "find landmarks:sky_ruin | Find a sky ruin", "!landmarks above 220 | Climb to height 220"],
+]
+done = [
+  "A log book! Let me see. 'The Regent holds the storm on a string, and she lets it out when she is lonely.' The Regent. So that is who threw me down.",
+  "Here, at the end. 'Went up again with a new kite for her. She likes the red ones.' Somebody used to bring her kites, {name}. A storm that likes kites.",
+]
+reward = ["minecraft:wind_charge 16", "minecraft:diamond 3", "minecraft:emerald 8", "xp 300"]
+
+[[quest]]
+id = "corsair"
+title = "The Sky Corsair"
+chapter = 6
+giver = "ines"
+after = ["cloud_shrine"]
+minutes = 45
+about = "Her first mate forgot which ship was his. He has been attacking all of them, to be on the safe side."
+offer = [
+  "There is one more thing between us and the Hold. A black ship. I know her captain. Rook. He was my first mate for nine years.",
+  "Something came aboard one night, with no face. In the morning he looked at me as if I were a stranger who was standing in his kitchen. He took a ship and went. He attacks anything that flies. I think that he is looking for his. You had better do it. I cannot.",
+]
+yes = "I will find him"
+steps = [
+  ["find landmarks:sky_corsair | Find the corsair's ship", "beat landmarks:corsair | Beat the Sky Corsair", "!landmarks go mast_east 18 | Go to the East Mast", "!landmarks kill minecraft:phantom,dead 15 | Beat 15 phantoms or walking dead"],
+]
+done = [
+  "He had it in his pocket? The button? I gave him that button in our first year. 'So you know whose coat you are in.' Nine years of jokes, about a button.",
+  "He did not know why he kept it. But he kept it. Let us go and tear that wind a new one.",
+]
+reward = ["minecraft:diamond 4", "minecraft:totem_of_undying 1", "money 400", "xp 450"]
+
+[[quest]]
+id = "regent"
+title = "The Sixth Keeper"
+chapter = 6
+giver = "ines"
+after = ["corsair"]
+minutes = 65
+about = "Skyhold, on its island in the storm. The Storm Regent is up there with a whole sky to herself, and nobody to fly a kite with."
+offer = [
+  "This is the one. Skyhold. We go up at dawn, she throws everything at us, and we laugh. That is the whole plan. I have never had a better one.",
+  "Take feathers for falling, or water, or a parachute, or faith. And if you see a kite up there, {name}, a red one, do not step on it.",
+]
+yes = "At dawn, then"
+steps = [
+  ["find landmarks:skyhold | Reach Skyhold", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
+  ["beat landmarks:regent | Wake and beat the Storm Regent", "!landmarks stand keeper6 | Wake and beat the Storm Regent's shade"],
+]
+say.voice1 = ["A scrap of red cloth is caught on the gate. There is a word sewn into it, and it is torn. What is left ends in S, E."]
+done = [
+  "'Wind for the kite that comes down no more.' Oh. Oh, no. I came here to be angry with her.",
+  "The wind has dropped, do you feel that? For the first time in a hundred years there is just weather. I am going to sit here for a bit. Wake me if anybody needs shouting at.",
+]
+reward = ["minecraft:elytra 1", "minecraft:firework_rocket 64", "minecraft:diamond 6", "minecraft:emerald 16", "xp 700"]
+end_scene = "word6"
+
+[[quest]]
+id = "star_room"
+title = "The Star Room"
+chapter = 6
+giver = "corvin"
+after = ["regent"]
+minutes = 40
+about = "Corvin wants to check something in an old observatory. He has gone pale, and he will not say why."
+offer = [
+  "Letters. I, L, on the door. S, E, on the kite. I should be glad. I have been awake since you told me.",
+  "There is a star observatory. They named stars there. They kept a list of who was given which. If a Wayfarer had a child, she had a star. Would you look for it? A small one, I imagine. She was only small.",
+]
+yes = "I will look for a small star"
+steps = [
+  ["find landmarks:star_observatory | Find the star observatory", "!landmarks above 150 | Climb to height 150", "have minecraft:amethyst_shard,minecraft:amethyst_block 8 | Bring 8 amethyst for the lenses"],
+  ["sunrise 100 | Watch the sky until sunrise, at height 100 or above"],
+]
+say.voice1 = ["The great lens still turns. It points at an empty piece of sky, and somebody has drawn a circle round the nothing."]
+done = [
+  "An empty place, with a circle. So the star was there, and it has been taken out. Out of the sky, {name}. Do you understand what it costs to do that? Somebody did not only want to forget her. They wanted there never to have been anything to forget.",
+  "I used to think that it was a monster. I am no longer sure that I can hate it.",
+]
+reward = ["minecraft:spyglass 1", "minecraft:experience_bottle 32", "minecraft:diamond 4", "xp 400"]
+end_scene = "chapter"

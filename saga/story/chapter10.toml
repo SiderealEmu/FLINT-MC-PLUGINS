@@ -1,0 +1,127 @@
+# Chapter 10: The Long Night
+
+[[quest]]
+id = "arcanist"
+title = "The Mage's Door"
+chapter = 10
+giver = "aldous"
+after = ["empty_shelves"]
+minutes = 50
+about = "Something in a mage's tower knows how the Hushed are made. It might tell me how they are unmade. It will not want to."
+offer = [
+  "I have buried people for thirty years, and I cannot bury those faceless ones. There is nothing there to say goodbye to. I need to know what they are, before they come again.",
+  "There is a mage's tower. The Arcanist in it studied the Quiet, up close. I am told that it studied him back. Bring me his notes. Bring yourself also.",
+]
+yes = "Notes and self. Both"
+steps = [
+  ["find landmarks:mage_tower | Find a mage's tower", "beat landmarks:arcanist | Beat the Arcanist", "!landmarks find minecraft:mansion | Find a woodland mansion", "!landmarks kill minecraft:witch,minecraft:evoker,minecraft:vindicator,minecraft:pillager 6 | Beat 6 witches or illagers"],
+]
+done = [
+  "'A hush is the outline that a person leaves. It can be filled. One need only say who is missing.' Oh. Oh, that is simple. That is terribly simple.",
+  "So we do not only fight them. We read to them. I have three hundred and six names in my book. I had better start on my voice. Nell! Is there honey?",
+]
+reward = ["minecraft:diamond 8", "splash strong_healing 4", "minecraft:enchanted_golden_apple 1", "xp 600"]
+
+[[quest]]
+id = "the_bell"
+title = "The Loudest Bell"
+chapter = 10
+giver = "orla"
+after = ["empty_shelves"]
+minutes = 70
+about = "Orla's bell needs clockwork finer than hair. She has not slept, and she is singing to a blaze."
+offer = [
+  "The bell. It is time. I need a precision mechanism, several, the finest work there is. Gold sheet, cogs, a deployer with a steady hand, and it fails half the time, and then you swear, and then it works.",
+  "And bronze. Well, copper. A lot. I want them to hear it at the bottom of the sea. I have written my teacher's name on the inside. I remembered it. Agnes! It was AGNES! It came to me in the bath!",
+]
+yes = "For Agnes"
+during = "Precision mechanisms! The tiny ones! Swearing helps. I have tested it."
+steps = [
+  ["adv create:precision_mechanism | Make a precision mechanism", "have create:precision_mechanism 2 | Have 2 precision mechanisms", "!create craft minecraft:clock,minecraft:comparator,minecraft:repeater 8 | Make 8 clocks, comparators or repeaters"],
+  ["give minecraft:copper_block,minecraft:exposed_copper 12 orla | Bring Orla 12 blocks of copper", "give minecraft:gold_ingot 24 orla | Bring Orla 24 gold ingots"],
+]
+say.voice1 = ["You hold it to your ear. It ticks. It sounds like something small that is very sure of itself."]
+done = [
+  "I hung it last night. I have not rung it. I am saving it. It is the only shot we get at a first impression.",
+  "Everybody wrote something inside. Tobin wrote his own name, four times. Isk drew a pig. There is a space left for you, near the rim.",
+]
+reward = ["minecraft:bell 1", "create:precision_mechanism 2", "minecraft:emerald 16", "xp 800"]
+
+[[quest]]
+id = "walls"
+title = "Everybody Carries Something"
+chapter = 10
+giver = "brannoc"
+after = ["empty_shelves"]
+minutes = 55
+about = "Brannoc walks round the village and counts paces. Then he counts us. He does not say which number worries him."
+offer = [
+  "Eleven people, no wall. I have held worse with fewer. I have also lost better with more. Never mind that.",
+  "I want arrows, I want iron, I want food for two days, and I want light in every corner. No dark places. They love a dark place. And see to your own things. If there is something you have been meaning to finish, finish it.",
+]
+yes = "No dark places"
+steps = [
+  ["give minecraft:arrow 128 brannoc | Bring Brannoc 128 arrows", "give minecraft:iron_ingot 48 brannoc | Bring Brannoc 48 iron ingots", "give minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_mutton,minecraft:cooked_chicken,minecraft:bread,minecraft:baked_potato 32 brannoc | Bring Brannoc 32 pieces of food"],
+  ["craft minecraft:lantern,minecraft:torch,minecraft:soul_lantern 32 | Make 32 torches or lanterns", "enchant 4 | Enchant 4 more things", "skill total 150 | Reach skill level 150 in all", "talk nell | Look in on Nell"],
+]
+say.nell = [
+  "I am making stew. I have been making stew since noon. There are eleven of us and I have cut up forty carrots, and I cannot seem to stop.",
+  "Sit down for a minute, would you? You do not have to say anything. Just sit where I can see you.",
+]
+done = [
+  "Good. That is all of it, then. That is a good pile of arrows. My old sergeant would have wept.",
+  "I never told you. The sixty that I trained. I sent them out, and I came back alone, and by the time that I got home I could not have told you one name. I thought it was the Quiet. It was only me. I did not want to know them. I would like to know them. After.",
+]
+reward = ["minecraft:netherite_ingot 1", "minecraft:enchanted_golden_apple 2", "minecraft:emerald 12", "xp 700"]
+
+[[quest]]
+id = "long_night"
+title = "The Long Night"
+chapter = 10
+giver = "maren"
+after = ["arcanist", "the_bell", "walls"]
+minutes = 50
+about = "Tonight."
+offer = [
+  "It is tonight. The frogs stopped an hour ago. Wren came in and sat down by the fire, and she never does that.",
+  "I am no good at speeches. When you came down that hill, there was me, and a fire. Look at it now. Look at it, {name}! Whatever happens, this happened. It cannot un-happen that. Not if one of us is left who can say so.",
+  "Are you ready? Then ring for them. Let us be a nuisance.",
+]
+yes = "Let us be a nuisance"
+during = "Stay in the light! Stay together! And keep talking!"
+steps = [["stand long_night | Hold the Hearth through the Long Night"], ["talk maren | Find Maren"]]
+say.maren = [
+  "I am here. I am here, I am all right. It is morning. Do you hear that? That is a blackbird. That is one single, very brave, very stupid blackbird.",
+  "They held hands. When the bell cracked, they made a ring round the fire, all of them, and shouted names. Aldous had his book, and the rest just shouted whoever they could think of. Nell shouted 'Osric'. And some of the Hushed stopped, {name}. They stopped, and they had faces. And they lay down.",
+]
+done = [
+  "Everybody. All eleven. I have counted until the numbers stopped making sense.",
+  "It is not over. He is still out there with my book. But last night it wanted us to be nobody, and we said no. It has never heard that word before. I think it did not know what to do with it.",
+]
+reward = ["minecraft:netherite_ingot 2", "minecraft:totem_of_undying 2", "minecraft:enchanted_golden_apple 2", "minecraft:emerald_block 4", "money 1000", "xp 2000"]
+end_scene = "dawn"
+
+[[quest]]
+id = "titans"
+title = "The Titan's Tomb"
+chapter = 10
+giver = "wren"
+after = ["long_night"]
+minutes = 50
+about = "Wren followed the tracks of the Hushed back to where they came from. They all lead to one place, and from there they lead nowhere."
+offer = [
+  "They leave tracks. Only one kind, straight, like a ruled line. I followed them back. They come out of the Titans' Tomb. That is the oldest place there is.",
+  "There is a door in there that I cannot see. I can see where the dust does not fall. He went through it. I think that you have to go the long way round.",
+]
+yes = "Show me where the dust does not fall"
+steps = [
+  ["find landmarks:titans_tomb | Find the Titans' Tomb", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "!landmarks stand ring_hush | Clear the Keepers' Ring"],
+  ["have minecraft:ender_pearl 12 | Have 12 ender pearls", "have minecraft:blaze_powder 12 | Have 12 blaze powder"],
+]
+say.voice1 = ["On the back wall, somebody has written in chalk, quite recently, in a neat hand: I AM SORRY ABOUT THE DUST."]
+done = [
+  "He apologized for the DUST? I could hit him. I could hit him and then give him a blanket.",
+  "The end of everything. That is where the first one went to ask. There is an old gate to it. Pearls and fire will show you the way, they always fly toward it. Go. I will keep the fire. I do not say that often.",
+]
+reward = ["minecraft:ender_eye 6", "minecraft:diamond 8", "minecraft:emerald 12", "xp 900"]
+end_scene = "chapter"

@@ -243,6 +243,7 @@ impl Waystones {
         }
         p.send_message(&format!("§7You have found the waystone §b{}§7. You can travel here from any other waystone.", s.name));
         let _ = p.show_toast(&Toast::new("§bWaystone found").message(&s.name).icon(&s.part.id()));
+        server::publish("saga:did", &format!("{} waystones:found 1", p.uuid));
         let at = pos(up(s.at, 1)).center();
         server::play_sound("minecraft:block.beacon.activate", at, 0.8, 1.5, None);
         let _ = server::spawn_particle("minecraft:end_rod", at.offset(0.0, 1.0, 0.0), 30, Vec3::new(0.4, 0.6, 0.4), 0.05, None);
@@ -665,6 +666,18 @@ impl Plugin for Waystones {
         };
         let last = args.last().map(|a| a.to_lowercase()).unwrap_or_default();
         Some(list.into_iter().filter(|w| w.to_lowercase().starts_with(&last)).collect())
+    }
+
+    /// `raise` with `<dimension> <x> <y> <z> <name>`: a stone of the world's own there, with its
+    /// foot in that block. The answer is its number.
+    fn on_ask(&mut self, _from: String, question: String, details: String) -> Reply {
+        if question != "raise" {
+            return Reply::Pass;
+        }
+        match self.raise(&details) {
+            Ok(id) => Reply::Answer(id.to_string()),
+            Err(e) => Reply::Refuse(e),
+        }
     }
 
     /// `waystones:list` from another plugin: every stone is announced to it again.

@@ -1,0 +1,522 @@
+# Side quests: Wren, Isk, Petrik, and the wide world.
+
+[[quest]]
+id = "s_tracks"
+title = "Leave Fewer Tracks"
+giver = "wren"
+after = ["roof"]
+minutes = 20
+about = "Wren thinks that I walk like furniture. She has a cure."
+offer = ["You walk like furniture. I heard you coming yesterday. I was in the next valley. Learn something from the animals. Sit with some. Feed them. When they stop looking up, you are doing it right."]
+steps = [["breed 4 | Feed animals until 4 young ones are born", "have minecraft:leather,minecraft:feather,minecraft:rabbit_hide 8 | Have 8 leather, feathers or hides"]]
+done = ["A cow followed you here. That is not what I meant. But it is not nothing."]
+reward = ["minecraft:leather_boots 1", "minecraft:emerald 4", "skill taming 500", "xp 60"]
+
+[[quest]]
+id = "s_wolf"
+title = "Something That Waits by the Door"
+giver = "wren"
+after = ["faces"]
+minutes = 20
+about = "Wren says that nobody should walk alone at night, and that people do not count."
+offer = ["You need somebody with a nose. People are no good for this. They talk. Find something that has made up its mind to come with you. It cannot be forced. You offer, and then you look away."]
+steps = [["tame 1 | Win the trust of an animal"], ["give minecraft:bone,minecraft:cod,minecraft:salmon,minecraft:wheat_seeds 8 wren | Bring Wren 8 bones, fish or seeds"]]
+done = ["Good. Give it a name. Say it out loud every day. That one, at least, will never forget it. They are better at names than we are. They only have the one."]
+reward = ["minecraft:name_tag 2", "minecraft:wolf_armor 1", "xp 90"]
+
+[[quest]]
+id = "s_garden"
+title = "Seeds of Everywhere"
+giver = "wren"
+after = ["twelve_lands"]
+minutes = 40
+about = "Wren wants to plant a garden with something in it from every land that is still awake."
+offer = ["If it gets everything in the end, I want there to be one square of ground that has a bit of all of it. Saplings and flowers. From as many places as you can reach. Do not pick the last of anything."]
+steps = [["give #minecraft:saplings 8 wren | Bring Wren 8 saplings", "give #minecraft:small_flowers 16 wren | Bring Wren 16 flowers", "give minecraft:cactus,minecraft:bamboo,minecraft:vine,minecraft:lily_pad,minecraft:moss_block 8 wren | Bring Wren 8 plants of the hot or wet lands"]]
+done = ["They are arguing already. The cactus and the lily. Good. A garden where nothing argues is only a picture."]
+reward = ["minecraft:emerald 14", "minecraft:sniffer_egg 1", "skill herbalism 1500", "xp 350"]
+
+[[quest]]
+id = "s_hunter"
+title = "The Hunters' Camp"
+giver = "wren"
+after = ["steel"]
+minutes = 25
+about = "Wren once belonged to a band of hunters. She would like to know what they left behind when they left her behind."
+offer = ["There were six of us. One morning I woke up, and there were five beds, and they looked at me and asked whose dog I was. I went away. I would like you to go to one of the old camps, and see if there is a sixth bed."]
+steps = [["find landmarks:hunters_camp | Find a hunters' camp", "!landmarks go cold_camp 14 | Look round the cold camp"], ["craft minecraft:bow,minecraft:crossbow,minecraft:arrow | Make a bow, a crossbow or arrows"]]
+done = ["Six. Six beds, and one had a bird on it, cut into the wood. I cut that. So they did not forget me on purpose. They only forgot. It is a great difference. I had not expected how great."]
+reward = ["minecraft:spectral_arrow 32", "minecraft:emerald 8", "skill archery 800", "xp 180"]
+
+[[quest]]
+id = "s_witches"
+title = "Three Women and a Pot"
+giver = "wren"
+after = ["rootmother"]
+minutes = 25
+about = "Wren needs a remedy for a sick badger. The witches know one. They charge."
+offer = ["There is a badger. She is ill. Do not look at me like that, I am allowed to know a badger. The witches meet in a circle, and they know what is good for badgers. Be careful. They are not wicked. They are bored."]
+steps = [["find landmarks:witch_circle | Find a witches' circle", "give minecraft:nether_wart,minecraft:spider_eye,minecraft:red_mushroom,minecraft:glowstone_dust,minecraft:fermented_spider_eye 8 wren | Bring Wren 8 things for a remedy"]]
+done = ["She bit me. She is much better."]
+reward = ["potion strong_regeneration 3", "minecraft:emerald 8", "skill alchemy 1200", "xp 200"]
+
+[[quest]]
+id = "s_spiders"
+title = "The Nursery"
+giver = "wren"
+after = ["warden"]
+minutes = 35
+about = "Something under the hill is raising far too many children."
+offer = ["I am on the side of nearly everything that has legs. But there is a nest under the hill, and it has begun to eat the deer, and there will be no deer. She is a good mother. I want you to know that I know it."]
+steps = [["find landmarks:spider_nest | Find the spiders' nest", "beat landmarks:broodmother | Beat the Broodmother", "!landmarks kill minecraft:spider,minecraft:cave_spider 25 | Beat 25 spiders"]]
+done = ["The small ones will scatter. Some will live. That is how it ought to be. A few of everything."]
+reward = ["minecraft:diamond 4", "minecraft:cobweb 8", "xp 350"]
+
+[[quest]]
+id = "s_fallen_star"
+title = "A Fallen Star"
+giver = "wren"
+after = ["star_room"]
+minutes = 25
+about = "Something fell out of the sky, long ago. Wren has always thought that it was only a rock. Now she wonders whose it was."
+offer = ["You told me about the empty place in the sky. I know where a star came down. I have walked past it for years. I never thought that somebody might be missing it. Go and stand there for a while. That is all. Somebody should."]
+steps = [["find landmarks:fallen_star | Find the fallen star", "!landmarks have minecraft:amethyst_shard 16 | Find 16 amethyst shards", "sunrise 0 | Keep it company until morning"]]
+done = ["It was warm? After all this time? Hm. I will go tonight. I will bring it a blanket. Do not tell the others."]
+reward = ["minecraft:end_crystal 1", "minecraft:diamond 5", "xp 400"]
+
+[[quest]]
+id = "s_bandits"
+title = "Baron of Nothing"
+giver = "tobin"
+after = ["windmill"]
+minutes = 40
+about = "A bandit baron has declared himself lord of the roads. He charges a toll. In names."
+offer = ["He does not want money! He makes people say their names, and he writes them in a ledger, and laughs. He thinks that if he owns enough of them, it will take somebody else first. Please go and explain to him that it does not work like that. Loudly."]
+steps = [["find landmarks:bandit_fort | Find the bandits' fort", "beat landmarks:baron | Beat the Bandit Baron", "!landmarks kill minecraft:pillager,minecraft:vindicator 10 | Beat 10 pillagers or vindicators"]]
+done = ["The ledger! Two thousand names! He kept them so NEATLY! Aldous is going to cry. Maren is going to cry. I am crying. The worst man in the country has saved half of it, by accident, out of spite!"]
+reward = ["minecraft:diamond 5", "minecraft:emerald 16", "money 400", "xp 400"]
+
+[[quest]]
+id = "s_castle"
+title = "The Chief of the Old Castle"
+giver = "brannoc"
+after = ["steel"]
+minutes = 40
+about = "Goblins, or something like them, have taken a castle. Brannoc was stationed there. He left his good boots."
+offer = ["I served two winters in that castle. Draughty place. It has been taken over by a chief with a great many friends. I would not mind that so much, but I left my good boots under the bed in the north room. If you could see your way."]
+steps = [["find landmarks:old_castle | Find the old castle", "beat landmarks:chief | Beat the chief", "!landmarks find minecraft:pillager_outpost | Find an outpost", "!landmarks kill any 25 | Win 25 fights"]]
+done = ["They were still there? Under the bed? Give them here. ... No. They do not fit. I must have had smaller feet when I was braver."]
+reward = ["minecraft:diamond 4", "minecraft:iron_boots 1", "money 250", "xp 300"]
+
+[[quest]]
+id = "s_sword"
+title = "The Giant's Sword"
+giver = "brannoc"
+after = ["s_castle"]
+minutes = 20
+about = "There is a sword in the ground out there, as tall as a church. Brannoc would like a professional opinion."
+offer = ["A sword as big as a church, point down in a field. Nobody knows who left it. I have one question. Is it a good one? The edge, the balance, is it a real sword, or is it a statue of a sword? It has bothered me for forty years."]
+steps = [["find landmarks:giants_sword | Find the giant's sword", "find landmarks:stone_head | Find a great stone head", "!landmarks above 110 | Climb to height 110"]]
+done = ["An edge? A real edge? With a nick in it! So somebody USED it. Then there was a somebody. That is the best and the worst thing that I have heard all week."]
+reward = ["minecraft:iron_block 4", "minecraft:emerald 8", "skill swords 1000", "xp 200"]
+
+[[quest]]
+id = "s_maze"
+title = "Lost on Purpose"
+giver = "tobin"
+after = ["five_stones"]
+minutes = 30
+about = "Tobin has heard of a maze. A mapmaker, he says, ought to have been properly lost at least once."
+offer = ["I get lost all the time, but only by accident! A maze is where you get lost PROFESSIONALLY. They planted it for a wedding. The bride never found the middle, and the groom waited, and I need to know whether there is a bench."]
+steps = [["find landmarks:hedge_maze | Find the hedge maze", "!landmarks biomes 9 | Get lost in 9 lands"]]
+done = ["There is a bench! With two cushions! And two names, so she did find it! It just took a while! Oh, I am going to tell EVERYBODY."]
+reward = ["minecraft:emerald 10", "minecraft:rose_bush 8", "xp 220"]
+
+[[quest]]
+id = "s_stilts"
+title = "The Village That Would Not Get Wet"
+giver = "petrik"
+after = ["petrik"]
+minutes = 30
+about = "Petrik was born in a village on stilts. He would like to know whether his mother's boat is still tied up."
+offer = ["Born over water, me. A house on legs. The cradle was a boat, so that if the house went, I would not. There was a blue one, with an eye painted on it. Go and look, if you pass."]
+steps = [["find landmarks:stilt_village | Find the village on stilts", "find landmarks:fishers_dock | Find a fisher's dock", "!landmarks place #minecraft:planks 24 | Lay 24 planks", "!landmarks fish 10 | Catch 10 fish"]]
+done = ["Blue? With an eye? And the rope still good? She tied a good knot. That is a double becket. I have never seen anybody else tie it like that."]
+reward = ["minecraft:nautilus_shell 3", "minecraft:emerald 10", "xp 250"]
+
+[[quest]]
+id = "s_big_fish"
+title = "The One That Got Away"
+giver = "petrik"
+after = ["petrik"]
+minutes = 30
+about = "There is a fish. It has insulted Petrik for forty years."
+offer = ["There is a fish. I will say no more about him. He knows what he did. Catch a few dozen, and if one of them looks at you as if it had met you before, that is him. Let him go. Tell him I said that we are even."]
+steps = [["fish 25 | Catch 25 fish"]]
+done = ["He winked? He WINKED? Even, I said. EVEN. Forty years, and he winks. Oh, he is a splendid animal."]
+reward = ["minecraft:enchanted_book 1", "minecraft:nautilus_shell 3", "skill fishing 2500", "xp 300"]
+
+[[quest]]
+id = "s_statue"
+title = "The Lady Under the Waves"
+giver = "petrik"
+after = ["better_lungs"]
+minutes = 35
+about = "A statue stands on the sea floor. Fishermen used to lower flowers to her. Petrik is the last one who does."
+offer = ["They put her up on the cliff to look out for the boats. Then the cliff went. She is still looking. I let a flower down on a line every spring. I would like to know if any of them arrived."]
+steps = [["find landmarks:drowned_statue | Find the drowned statue", "find landmarks:diving_bell | Find the old diving bell", "!landmarks find minecraft:shipwreck | Find a shipwreck", "have #minecraft:small_flowers 3 | Bring 3 flowers"]]
+done = ["In her lap? All sixty? All of them, in her LAP? Go away. I have something in my eye. It is a boat."]
+reward = ["minecraft:heart_of_the_sea 1", "minecraft:emerald 14", "xp 400"]
+
+[[quest]]
+id = "s_ice"
+title = "The Ship That Wintered"
+giver = "petrik"
+after = ["winterqueen", "petrik"]
+minutes = 30
+about = "A ship was caught in the ice with a hold full of oranges. Petrik has thought about those oranges for years."
+offer = ["Frozen in, she was, up north, and full of oranges. I was a boy. I had never seen an orange. I thought about it every winter for sixty years. They will be gone. But go and look."]
+steps = [["find landmarks:frozen_ship | Find the ship in the ice", "find landmarks:ice_hut | Find an ice hut", "!landmarks biome snow,ice,frozen | Walk into the snow", "have minecraft:blue_ice,minecraft:packed_ice 8 | Bring 8 packed or blue ice"]]
+done = ["One. You found one. It has been frozen solid for sixty years, and it is orange. It is really ORANGE. I am not going to eat it. I am just going to have it."]
+reward = ["minecraft:blue_ice 16", "minecraft:diamond 4", "xp 350"]
+
+[[quest]]
+id = "s_reef"
+title = "Colors for a Blind Man's Wall"
+giver = "petrik"
+after = ["choirmaster"]
+minutes = 25
+about = "Petrik's eyes are going. He would like to put some color near the bed while he can still see it."
+offer = ["It goes at the edges first. I can still see you. Mostly hat. I would like some coral, the bright sort, and set it where I wake up. I will learn it by heart while I can. Then I will always have it."]
+steps = [["find landmarks:coral_court | Find the coral court", "!landmarks biome warm_ocean,lukewarm,coral,reef | Find warm waters", "give #minecraft:coral_blocks,#minecraft:corals,minecraft:sea_lantern,minecraft:prismarine_crystals 8 petrik | Bring Petrik 8 pieces of coral or sea light"]]
+done = ["That is red. That one is, what do you call it, the loud one. Pink. And that is the blue of the boat. I have it. I have it now. You could blow out the sun, and I would have it."]
+reward = ["minecraft:sea_lantern 16", "minecraft:conduit 1", "xp 450"]
+
+[[quest]]
+id = "s_isk_sun"
+title = "What the Sun Costs"
+giver = "isk"
+after = ["ash_names"]
+minutes = 20
+about = "Isk does not trust the sun. It gives warmth, and it never sends a bill."
+offer = ["Every day it comes. It warms everybody. Nobody pays. That is how you get a customer. First free, and then... I want to pay it now, before it asks. Bring gold, and show me where it comes up."]
+steps = [["have minecraft:gold_ingot 8 | Bring 8 gold ingots", "sunrise 80 | Go up high and meet the sun (height 80 or above)"]]
+done = ["You held up the gold, and it shone on the gold. So it has looked at it, and it did not take it. Then we are even. Hm. I like it a bit better now."]
+reward = ["minecraft:golden_carrot 16", "minecraft:emerald 8", "xp 250"]
+
+[[quest]]
+id = "s_isk_pig"
+title = "Grandmother Tusk"
+giver = "isk"
+after = ["ash_names"]
+minutes = 40
+about = "The old sow who said 'Keep' is still alive. Isk has made her something, and cannot go herself, because she would stay."
+offer = ["If I go, I will stay. I know me. So you go. Down there, where they trade. She will be old. She will pretend that she does not know my name. Give her people gold, and tell them that the small one eats well."]
+steps = [["dim minecraft:the_nether | Go down to the Nether", "find minecraft:bastion_remnant | Find a bastion", "find emberdeep:gold_camp | Find a gold camp"], ["give minecraft:gilded_blackstone,minecraft:gold_block 2 isk | Bring Isk 2 gilded blackstone or gold blocks from there"]]
+done = ["This piece. There is a mark on it. That is my weight. She scratched it in when I was four. She KEPT it. She kept my number, all this time. That is, in Bastion, that is a very rude and tender thing to do."]
+reward = ["minecraft:netherite_scrap 3", "minecraft:gold_block 2", "xp 500"]
+
+[[quest]]
+id = "s_nether_garden"
+title = "Gardens Below"
+giver = "isk"
+after = ["deep_heat"]
+minutes = 40
+about = "People up here think that the Nether is only fire. Isk is offended, and wants it put right."
+offer = ["Nell said, 'It must have been horrible.' HORRIBLE! There are gardens that hang from the roof! There are towers of glass! Go and see the good places, and then go and tell her. Use many words."]
+steps = [["find emberdeep:hanging_shrine | Find a hanging shrine", "find emberdeep:glass_observatory | Find a glass observatory", "find emberdeep:wayfarers_tower | Find a Wayfarers' tower", "!emberdeep biomes 5 | See 5 lands of the Nether", "biome hanging,mushroom,crimson,warped | Walk in a garden of the Nether"], ["talk nell | Tell Nell about it"]]
+say.nell = ["Gardens. From the ROOF. And mushrooms that glow. Well, now I feel foolish. Do you suppose that she would show me? Is it very hot? What does one wear?"]
+done = ["She asked me what one WEARS! I told her gold. She is making herself an apron with gold buttons. I am so proud that I could bite something."]
+reward = ["emberdeep:ember_fruit 4", "minecraft:ancient_debris 1", "minecraft:emerald 10", "xp 450"]
+
+[[quest]]
+id = "s_shrine"
+title = "The House That Holds Its Breath"
+giver = "isk"
+after = ["pale_abbot"]
+needs = ["emberdeep"]
+minutes = 35
+about = "Some of the Hushed went down into the Nether, long before the Three. They built a place there where nobody is allowed to speak."
+offer = ["Your grey people, without the faces. We have them too. Very old ones. They have a house, and it is so quiet in there that you can hear your own eyes. They keep something in a box. I would like to know what a person puts in a box when they have forgotten everything."]
+steps = [["find emberdeep:hushed_shrine | Find a Hushed Shrine"], ["kill any 6 | Win against those who keep it", "talk aldous | Tell Aldous what they were guarding"]]
+say.aldous = ["A box, with a lock, and four of them round it for three hundred years. And they did not know what was in it? No. No, but they knew that it was theirs. That is a great deal, you know. I have buried people with less."]
+done = ["So they forgot their names, and they did not forget to look after something. Hm. My grandmother would have kept them, too."]
+reward = ["minecraft:ancient_debris 2", "minecraft:emerald 14", "xp 500"]
+
+[[quest]]
+id = "s_caravan"
+title = "Goods in Transit"
+giver = "isk"
+after = ["deep_heat"]
+needs = ["emberdeep"]
+minutes = 30
+about = "A caravan set out for Lanternhold and did not arrive. Isk calls it bad for business. She has asked about it four times."
+offer = ["There was a caravan. Lamps, cloth, one very loud man called Ivo. It is late. I do not care about Ivo. He owes me two bars, that is all. If somebody had put him in a cage, for example, then I would lose two bars. So."]
+steps = [["find emberdeep:lost_caravan | Find the lost caravan"], ["kill any 4 | Beat the raiders", "give minecraft:gold_ingot 4 isk | Bring Isk 4 gold ingots of the caravan's money"]]
+done = ["He is out? He is loud? Good. That is, good for the two bars. ... He used to give me the ends of the bread, when I was small. Do not tell him that I sent you."]
+reward = ["minecraft:gold_block 1", "minecraft:lantern 8", "minecraft:emerald 10", "xp 400"]
+
+[[quest]]
+id = "s_barrow"
+title = "Bones of the Road"
+giver = "isk"
+after = ["pale_abbot"]
+minutes = 35
+about = "Isk's own people are down there somewhere, the ones who went back for the others."
+offer = ["They went back for the rest. My mother and the others. There is a barrow of bones that nobody made on purpose. I have never looked. Would you look? I do not need to know everything. I need to know if they were together."]
+steps = [["find emberdeep:bone_barrow | Find the bone barrow", "find emberdeep:charred_ruin | Find a charred ruin", "!emberdeep biome soul | Walk through the Soul Sand Valley", "!emberdeep have minecraft:bone_block 8 | Bring 8 bone blocks"], ["talk aldous | Ask Aldous to come"]]
+say.aldous = ["Down there? With my knees? ... Of course. Of course I will come. Let me find my spade. Does she have a name for me? For any of them? No matter. We will write 'those who went back'. There are worse things to be called."]
+done = ["Together. All in one place, holding on. He said the words, and his hat caught fire a little. It was the best funeral that there has ever been in the Nether."]
+reward = ["minecraft:netherite_ingot 1", "minecraft:emerald 16", "xp 600"]
+
+[[quest]]
+id = "s_echoes"
+title = "Everything They Left"
+giver = "maren"
+after = ["three_lines"]
+minutes = 90
+about = "The old places keep echoes. Maren wants as many as I can carry. She has a lot of empty pages."
+offer = ["You hear things in those places that the rest of us cannot. It is only a sentence here and there. But that is all anybody ever leaves, isn't it? A sentence here and there. Bring me forty of them, and I will have a proper book."]
+steps = [["echoes 20 | Hear 20 echoes in all"], ["echoes 40 | Hear 40 echoes in all"]]
+say.voice1 = ["Twenty. Put next to each other, they begin to sound like a village."]
+needs = ["landmarks"]
+done = ["Forty. I read it from front to back last night. Do you know what they talk about, mostly? Supper. And whether it will rain. I have never loved anything so much."]
+reward = ["minecraft:netherite_ingot 2", "minecraft:enchanted_golden_apple 2", "minecraft:emerald_block 3", "xp 1500"]
+
+[[quest]]
+id = "s_favours"
+title = "Neighbors"
+giver = "maren"
+after = ["the_stone"]
+minutes = 10
+about = "Maren keeps a list of who helped whom. It is not for settling up. She just likes to read it."
+offer = ["People here need things. They will not always say so. Do a few kindnesses, and see what happens. I am keeping a list. Not for settling up! I just like to read it before bed."]
+steps = [["favours 5 | Do 5 favors for people"], ["favours 15 | Do 15 favors for people"], ["favours 30 | Do 30 favors for people"]]
+say.voice1 = ["Somebody has left a pair of warm socks by your bed. There is no note."]
+say.voice2 = ["Somebody has carved a bird on your side of the bench."]
+done = ["Thirty. I read it out at supper while you were gone. Nobody said anything. Then Brannoc said, 'Well, that is a neighbor.' From him, that is a poem."]
+reward = ["minecraft:beacon 1", "minecraft:enchanted_golden_apple 3", "money 2000", "xp 2500"]
+
+[[quest]]
+id = "s_house"
+title = "A Door of Your Own"
+giver = "nell"
+after = ["the_stone"]
+minutes = 40
+about = "Nell thinks that I should have a house. Not to live in, necessarily. To have."
+offer = ["You sleep in my inn, or in a hole. I have seen the hole. A person ought to have a door. Four walls, a bed, a chest, and something entirely useless on the windowsill. Build it where you like. Put a light in the window."]
+steps = [["place #minecraft:planks,#minecraft:logs,minecraft:cobblestone,#minecraft:stone_bricks,minecraft:bricks 120 | Build with 120 blocks of wood or stone", "place #minecraft:doors | Hang a door", "place #minecraft:beds | Set up a bed", "place minecraft:glass,minecraft:glass_pane,minecraft:tinted_glass 6 | Put in 6 windows", "place minecraft:flower_pot,minecraft:decorated_pot,minecraft:painting,minecraft:item_frame | Add something useless"]]
+done = ["What did you put on the sill? ... Good. That is a home, then. I will not say that I am touched. I will say that I am bringing you a pot."]
+reward = ["minecraft:flower_pot 2", "minecraft:lantern 6", "minecraft:emerald 10", "xp 200"]
+
+[[quest]]
+id = "s_money"
+title = "Honest Work"
+giver = "nell"
+after = ["iron"]
+minutes = 20
+about = "There is such a thing as money, says Nell. It is what you give people so that they will not be offended by your thanks."
+offer = ["The board by Tobin always has work on it. Little things, paid. Do one. Then come and spend it badly. That is how a village starts, you know. Not with walls. With somebody owing somebody for eggs."]
+steps = [["favours 2 | Do 2 favors for people", "trade 1 | Trade something with somebody"]]
+done = ["Overcharged you, did they? Good! They are taking you for a local."]
+reward = ["money 200", "minecraft:emerald 6", "xp 80"]
+
+[[quest]]
+id = "s_colors"
+title = "Names for the Lands"
+giver = "wren"
+after = ["devourer"]
+minutes = 30
+about = "Every land has a name, and it says it once, when you come in. Wren wants me to learn to hear it."
+offer = ["When you walk into a new country, it tells you what it is called. Once. Quietly. Most people are talking just then. Go through six more, and shut up at every border."]
+steps = [["biomes 6 | Walk through 6 lands, and listen at each border", "biome flower,cherry,meadow,garden,lavender,bloom | Find a land in blossom"]]
+done = ["What was the last one called? ... Yes. That is how it says it, too."]
+reward = ["minecraft:emerald 10", "minecraft:pink_petals 16", "xp 250"]
+
+[[quest]]
+id = "s_vessel"
+title = "Petrik's Last Boat"
+giver = "petrik"
+after = ["choirmaster"]
+needs = ["tidewright"]
+minutes = 45
+about = "Petrik would like to go down and see what he has been fishing over for sixty years. He needs a boat that sinks on purpose."
+offer = ["Every boat I had went down once. Never on purpose. Your Orla says that there are some now that go down and come UP again. I would like to see one. I would like to see the choir, now that they are asleep. From a chair, with a window."]
+steps = [["did tidewright:cast_off 1 | Cast off in a vessel of your own", "most tidewright:dived 20 | Dive 20 blocks deep in it"], ["did tidewright:sailed 1500 | Sail 1500 blocks"]]
+done = ["It was dark, and then you put the lamp on. All those pews. All that kelp, going like corn in the wind. I said thank you to them. For the company. Sixty years is a long time to have company and not know it."]
+reward = ["minecraft:heart_of_the_sea 1", "minecraft:diamond 8", "xp 700"]
+
+[[quest]]
+id = "s_wither"
+title = "A Thing with Three Heads"
+giver = "isk"
+after = ["ash_names"]
+minutes = 45
+about = "Isk knows how to make a thing with three heads. She thinks it only fair to mention it."
+offer = ["I should tell you. If you put four soul sands and three black skulls together, something wakes up, and it hates everything. The Three knew it. They used its heart to light the way. You could use a light like that. I am only saying. I am not saying do it NEAR here."]
+steps = [["kill minecraft:wither | Wake and beat the Wither, far from anybody's house"], ["craft minecraft:beacon | Make a beacon out of its heart"]]
+done = ["I saw it from the inn! A line of light, all the way up! Tobin said it was the most beautiful thing that he had ever seen, and I said, you should have seen it when it had heads."]
+reward = ["minecraft:netherite_ingot 2", "minecraft:diamond_block 2", "xp 1500"]
+
+[[quest]]
+id = "s_rest"
+title = "Aground in the Sky"
+giver = "ines"
+after = ["the_dragon"]
+needs = ["lastlight"]
+minutes = 45
+about = "Beyond the dragon there are more islands, and on one of them lies a ship. Ines wants to know how it got there."
+offer = ["Islands! In a sky with no up! And a SHIP ran aground on one? On WHAT? Who sailed her? {name}, I have to know. Find her, and look for a mooring ring. If there is a mooring ring, then they meant to stop there. And if one can stop there, I am going."]
+yes = "I will look for the ring"
+steps = [["dim minecraft:the_end | Go to the End", "find lastlight:voidfarer | Find the ship that ran aground"], ["find lastlight:cloud_cloister | Find the garden above the islands", "kill lastlight:* 10 | Beat 10 creatures of the outer islands"]]
+say.voice1 = ["There is a mooring ring, worn thin. She has been here many times. Only the last time, nobody came back to cast off."]
+done = ["A RING! Worn through! Then they came and went, like it was a corner shop! Right. I am going to need a bigger coat."]
+reward = ["minecraft:shulker_box 1", "minecraft:diamond 8", "minecraft:emerald 16", "xp 1200"]
+
+[[quest]]
+id = "s_tenth_line"
+title = "The Tenth Line"
+giver = "aldous"
+after = ["home"]
+minutes = 30
+about = "The Long Verse had nine lines, and a tenth that nobody was ever told. Aldous thinks that it ought to be carved."
+offer = ["'Ilse, my Ilse, come home from your play.' I have been humming it since you came back. It ought to be in stone. At the First Stone, where her hands are. I will do the lettering. I need something to letter on, and I need you to read it out."]
+steps = [["give minecraft:smooth_stone,minecraft:polished_andesite,minecraft:chiseled_stone_bricks,minecraft:quartz_block 8 aldous | Bring Aldous 8 fine stones", "give #minecraft:small_flowers 7 aldous | Bring Aldous 7 flowers, one for each winter"], ["touch first_stone | Read the line at the First Stone"]]
+say.voice1 = ["You read it out. The wind picks up a little, the way it does for a kite."]
+done = ["All ten. It was made to be sung to somebody, and now it has been. I have closed my book, {name}. I am going to open another one. I thought that I might write down people who are alive."]
+reward = ["minecraft:enchanted_golden_apple 2", "minecraft:emerald_block 2", "xp 2000"]
+
+[[quest]]
+id = "s_fair"
+title = "The Fair Is Still On"
+giver = "nell"
+after = ["crossroads"]
+needs = ["landmarks"]
+minutes = 35
+about = "There was a fair that went from town to town. Nell went once, long before the eleven years, with a young man who put raisins in things."
+offer = ["There was a wheel, as high as a house, and one sat in it. We went up and I screamed all the way round. He held my hand, and his had flour on it. That was before the raisins. That was before any of it. Is it still there, do you think? The wheel?"]
+yes = "I will find the wheel"
+steps = [["find landmarks:fairground | Find the fairground"], ["give minecraft:apple 3 nell | Bring Nell 3 apples", "give minecraft:sugar 3 nell | Bring Nell 3 sugar", "give minecraft:stick 3 nell | Bring Nell 3 sticks"]]
+say.voice1 = ["A small shoe lies under the wheel, and next to it a very old apple core. The seats rock a little, all of them, as if people had just got off."]
+done = ["Oh, that is the smell. That is it exactly. He bought me one, and he said, 'If you do not stop screaming, Nell, I shall have to marry you.' And I stopped! I stopped, the fool that I was. Have one. Mind your teeth."]
+reward = ["minecraft:golden_apple 2", "minecraft:emerald 10", "xp 400"]
+
+[[quest]]
+id = "s_post"
+title = "The Morning Post"
+giver = "ines"
+after = ["maiden_flight"]
+needs = ["landmarks"]
+minutes = 45
+about = "Some of the old ships still keep to their round, with nobody at the helm. Ines calls it bad seamanship. She also calls it the most beautiful thing that she has ever heard."
+offer = ["There's a mast, inland, and a ship on it called the Morning Post. She leaves on time, she flies her round, she comes back on time. And there's NOBODY ABOARD! Forty years! And the Idle Duchess, she's bigger yet, she just wanders about like a cow. Go and see them, {name}. Salute, if nobody's looking."]
+yes = "I will salute"
+steps = [["find landmarks:airship_mast | Find the airship mast", "find landmarks:wandering_blimp | Find the landing of the Idle Duchess", "find landmarks:balloon_camp | Find a balloonist's camp"], ["give minecraft:paper 6 ines | Bring Ines 6 sheets of paper, for the letters that were never fetched"]]
+say.voice1 = ["In the mail room lies a sack of letters, tied with string. On the label somebody has written: not yet. They will come and ask."]
+done = ["Letters! You read me some of the names! Do you know what this is? It's a list! Of people! With ADDRESSES! Aldous will cry. I'll take them round myself. Somebody ought to be aboard a mail ship."]
+reward = ["minecraft:emerald 16", "minecraft:spyglass 1", "xp 500"]
+
+[[quest]]
+id = "s_market"
+title = "A Market with No Street"
+giver = "petrik"
+after = ["regent"]
+needs = ["fathoms"]
+minutes = 40
+about = "Out on the open sea there is a market that floats. Petrik used to go every spring. He says that the fish there are terrible, and that he misses it."
+offer = ["There is a market out there. On the water. No street to it, and no road, you just bump into it one day. A fellow there buys pearls. He never says a word more than he has to. I liked him very much. ... Shh. Go and see if he is still there. Do not ask him how he is. He hates that."]
+yes = "I will not ask him how he is"
+steps = [["find fathoms:sea_market | Find the Sea Market", "find fathoms:drifters_raft | Find a drifter's raft"], ["give fathoms:pearl 2 petrik | Bring Petrik 2 pearls"]]
+say.voice1 = ["A lamp, a mat, a pair of scales. Somebody has scratched a line of small fish into the counter, one for every spring. There is room for more."]
+done = ["Still there. Good. Did he say anything? 'Hm'? He said HM? Well. He must have taken to you."]
+reward = ["minecraft:emerald 14", "minecraft:nautilus_shell 2", "xp 450"]
+
+[[quest]]
+id = "s_station"
+title = "Somebody Left the Light On"
+giver = "orla"
+after = ["choirmaster"]
+needs = ["fathoms"]
+minutes = 60
+about = "Orla's people once built a workshop at the bottom of the sea. It is dry inside. She wants to know who still keeps it dry."
+offer = ["At the BOTTOM! Of the SEA! With a door! And pumps! Agnes said that the foreman never came up again, because there was always one more thing to see to. That was a hundred years ago, {name}. And there is still a light on down there. Who is seeing to it?"]
+yes = "I will knock"
+steps = [["find fathoms:bathysphere | Find a sunken bathysphere", "find fathoms:deep_station | Find the Deep Station"], ["beat fathoms:foreman | Beat the Foreman"]]
+say.voice1 = ["On the wall hangs a duty list. The same name stands in every line, in the same hand, down to the floor, and then on along the next wall."]
+done = ["He was still at work. All alone. Because nobody ever told him that the shift was over. ... I am going to put my tools down now, and go and eat supper with everybody. Come on. That is an order."]
+reward = ["minecraft:diamond 6", "minecraft:emerald 18", "xp 900"]
+
+[[quest]]
+id = "s_kraken"
+title = "Eight Arms and a Grudge"
+giver = "ines"
+after = ["choirmaster"]
+needs = ["fathoms"]
+minutes = 60
+about = "Something at the bottom of the sea took three of Ines's anchors. She takes it personally."
+offer = ["THREE anchors! I drop one, something pulls on it, and I am short an anchor! It has got arms like masts. I'd go down myself, but I'm a woman of the air, and also it'd eat me. Ring the bell down there. It can't abide the bell. And {name}? Cut the arms first. Always the arms."]
+yes = "The arms first"
+steps = [["find fathoms:lost_anchor | Find a lost anchor", "find fathoms:krakens_maw | Find the Kraken's Maw"], ["beat fathoms:kraken | Ring the bell and beat the Kraken"]]
+say.voice1 = ["Anchors lie all round the bell, dozens of them, in neat rows. It had been keeping them. One has a ribbon tied to it."]
+done = ["In ROWS? It put them in rows? Oh, now I feel bad. It was only collecting! ... No. No, I don't. Three anchors!"]
+reward = ["minecraft:netherite_ingot 1", "minecraft:emerald 20", "xp 1200"]
+
+[[quest]]
+id = "s_empress"
+title = "The City That Held Its Breath"
+giver = "aldous"
+after = ["choirmaster"]
+needs = ["fathoms"]
+minutes = 65
+about = "There is a whole city under the sea, and Aldous has no names for it. Not one. It bothers him at night."
+offer = ["A whole city. Bakers, and children, and somebody who lit the lamps. It went down in one night, and nobody wrote one of them down. I read out the names every morning, and every morning I stop there, for a moment, for them. I would like to have something to say in that moment."]
+yes = "I will look for names"
+steps = [["find fathoms:drowned_village | Find a drowned village", "find fathoms:sunken_city | Find the Sunken City"], ["beat fathoms:empress | Ring the bell and beat the Pearl Empress"]]
+say.voice1 = ["Over every door in the city there is a small shell, and in every shell a word. You cannot read them all. You read as many as you have breath for."]
+done = ["Forty-one names. Forty-one! And you learned them by heart, down there, holding your breath? Sit down. Say them to me. Slowly. I have got all evening, and I have just cut a new pen."]
+reward = ["minecraft:netherite_ingot 1", "minecraft:emerald 20", "xp 1200"]
+
+[[quest]]
+id = "s_vesper"
+title = "The Last Light On"
+giver = "wren"
+after = ["the_dragon"]
+needs = ["lastlight"]
+minutes = 60
+about = "Wren says that the stars all came from one place, and that somebody up there is still holding the last one."
+offer = ["The moths told me. There were a lot of stars, and they fell down, and she kept one. And she won't let anybody near it, because of what happened to the others. I think that she is just scared, {name}. Bring me something soft from up there? And tell her that it's all right. You might have to shout."]
+yes = "I will tell her"
+steps = [["find lastlight:star_shrine | Find a star shrine", "give lastlight:void_silk 2 wren | Bring Wren 2 void silk"], ["find lastlight:starfall_crown | Find the Starfall Crown"], ["beat lastlight:vesper | Beat Vesper, the Last Light"]]
+say.voice1 = ["Every shrine has room for a star. In every one the room is empty, and somebody has polished it all the same."]
+done = ["Is it dark up there now? ... No, look. There! That one. It wasn't there yesterday. She let go of it. I knew that she would."]
+reward = ["minecraft:netherite_ingot 1", "minecraft:glowstone 32", "minecraft:emerald 20", "xp 1500"]
+
+[[quest]]
+id = "s_glass"
+title = "A Queen of Splinters"
+giver = "isk"
+after = ["the_dragon"]
+needs = ["lastlight"]
+minutes = 55
+about = "Isk once sold a mirror to somebody who sold it on through the last gate. The buyer has not stopped looking into it."
+offer = ["I sold a mirror once. A good one. It went through three gates and it was never paid for. Now I hear that there is a court of glass out there, and a queen in it, and that she is made of what she looked at. I do not want the mirror back. I want to know if it was my mirror."]
+yes = "I will look into it"
+steps = [["find lastlight:glass_garden | Find the Glass Garden", "find lastlight:shattered_court | Find the Shattered Court"], ["beat lastlight:shardqueen | Beat the Shard Queen"]]
+say.voice1 = ["You see yourself in every wall, a little late, as if each of you had to think about it first."]
+done = ["There was a small mark in the corner? Like a hoof? Then it was mine. So. The debt is paid, and I am sorry for it. I will write on the next one: do not look for longer than you must."]
+reward = ["minecraft:netherite_ingot 1", "minecraft:gold_block 4", "xp 1500"]
+
+[[quest]]
+id = "s_astronomer"
+title = "Past the Edge of the Paper"
+giver = "tobin"
+after = ["the_dragon"]
+needs = ["lastlight"]
+minutes = 55
+about = "Tobin has drawn a map of a place that has no north. He would like somebody to check it."
+offer = ["There's no north there! None! I asked Ines, and she LAUGHED. But there is a tower with a telescope, so somebody was measuring something. If he has a map, just a look, please. Don't take it. All right, take it. No! Don't. But look."]
+yes = "Only a look"
+steps = [["find lastlight:waylight | Find a waylight", "find lastlight:observatory | Find the Blind Observatory"], ["beat lastlight:astronomer | Beat the Blind Astronomer"], ["find lastlight:dragon_graveyard | Find where the first dragon lies"]]
+say.voice1 = ["The charts are full of holes. He pricked each star through with a needle, so that he could read them with his fingers."]
+done = ["With his FINGERS? So he never needed north. He just needed to know what was next to what. ... Give me that pen. I have been doing this wrong all along."]
+reward = ["minecraft:diamond 8", "minecraft:spyglass 1", "minecraft:emerald 18", "xp 1300"]

@@ -1,0 +1,23 @@
+//! Saga: The Long Quiet, a story to play through in any world. `story` has what is written in
+//! `story/*.toml`, `goal` what quests can ask for, `progress` the rules of getting on in them;
+//! none of these know the server. The rest does: `land` finds and builds, `village` is the
+//! Hearth, `places` where in the world things are, `people` who stands where, `screens` what
+//! they say and the journal, `fights` the waves, `finale` the end, and `plugin` holds it together.
+
+mod config;
+mod content;
+mod fights;
+mod finale;
+mod goal;
+mod land;
+mod people;
+mod places;
+mod plugin;
+mod progress;
+mod rng;
+mod screens;
+mod shop;
+mod story;
+mod village;
+
+flint_plugin::export!(plugin::Saga);
