@@ -8,19 +8,11 @@ pictures.
 |---|---|
 | Bedrock, with Vibrant Visuals on (Settings, Video) | everything |
 | Java, with the [companion mod](https://github.com/SiderealEmu/FLINT-MC/tree/main/companion), Iris and Sodium | everything; it goes off again when they leave the server |
-| Everyone else | the game as it always was |
+| Everyone else | the game as it always was, but for the shapes of the clouds |
 
-## Clouds
-
-| Player | Shapes | Colours |
-|---|---|---|
-| Java with the mod | soft heaps with depth, which drift and throw shadows | from the sun and the sky: gold and pink when the sun is low, blue at night, a grey ceiling in rain |
-| Java without it | the game's flat boxes, in rounder and bigger groups | the game's own, and warm at sunrise and sunset |
-| Bedrock | the same rounder groups, as the game's flat boxes | the game's own; Vibrant Visuals lights them by the sun |
-
-A Bedrock pack can change the shapes only: their height and thickness are the game's, and it has no way to draw soft
-ones. The pattern comes from `tools/gen_clouds.py`. The colours on Java are a timeline of the plugin's own, so no
-biome, dimension or other plugin's file is changed. The `cloud.` settings are for the mod only.
+The clouds have rounder, bigger groups than the game's own. The pattern (`tools/gen_clouds.py`) is the same picture for
+every player, with or without the mod, because a Bedrock pack can change nothing else about them. So nothing else is
+changed on Java either: both editions are meant to look alike.
 
 Java players turn the look off with K, and it stays off the next time. Quality has four levels in Iris' screen.
 
