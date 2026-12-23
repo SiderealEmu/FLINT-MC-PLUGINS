@@ -1,10 +1,10 @@
 // A Bedrock player reads the Guide's menu, and as an operator switches Maps off and on, on a
 // running Flint server with guide.wasm, create.wasm and maps.wasm (offline mode, reading
 // console commands from a file):
-//   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/guide_bedrock.js <port> <console file>
+//   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/guide_bedrock.js <port> <console file> [folder for the forms]
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
-const [port, consoleFile] = [+process.argv[2], process.argv[3]]
+const [port, consoleFile, out] = [+process.argv[2], process.argv[3], process.argv[4]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
 let failed = 0
@@ -58,42 +58,48 @@ async function main() {
   const answer = async (value, ms) => {
     got.modal_form_request = []
     c.queue('modal_form_response', { form_id: shown.id, has_response_data: true, data: JSON.stringify(value), has_cancel_reason: false })
-    await sleep(ms || 700)
+    await sleep(ms === undefined ? 700 : ms)
     return read()
   }
-  const pick = async (text, ms) => answer(shown.buttons.findIndex(b => b.text.startsWith(text)), ms)
-  const labels = () => (shown && shown.buttons || []).map(b => b.text)
-  const title = () => shown && shown.title
+  // A panel's places: rows, tabs, buttons below; a button's words come after 36 letters.
+  const labels = () => (shown && shown.buttons || []).map(b => b.text.slice(36).replace(/§./g, '').split('\n')[0].split(' - ')[0])
+  const pick = async (text, ms) => answer(shown.buttons.findIndex((b, n) => labels()[n].startsWith(text)), ms)
+  const title = () => shown && shown.title.replace(/§./g, '').trim()
+  const save = name => out && fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(shown))
   // A form that comes by itself.
   const wait = async want => { for (let i = 0; i < 100; i++) { await sleep(200); if ((got.modal_form_request || []).length && read() && title() === want) return } }
 
   await run('/guide')
   read()
-  check('the list opens as a form', shown && shown.type === 'form' && labels().some(l => l.startsWith('Create\n')) && !labels().includes('Manage plugins'), labels())
+  check('the list opens as a drawn form', title() && title().startsWith('flint:rows:PLUGINS') && labels().includes('Create'), [title(), labels()])
+  save('guide')
   await pick('Create')
-  check('a plugin has a page', title() === 'Create' && shown.content.includes('What it adds'), title())
+  check('a plugin has a page', title() === 'flint:text:CREATE' && shown.content.includes('What it adds') && labels().slice(25, 27).join() === 'Back,Commands (1)', [title(), labels()])
+  save('create')
   await pick('Spoilers')
-  check('spoilers ask first', shown && shown.type === 'modal' && shown.button1 === 'Show me', shown)
-  await answer(true)
+  check('spoilers ask first', title() === 'flint:text:SPOILERS' && labels().includes('Show me'), [title(), labels()])
+  await pick('Show me')
   check('then show titles', labels().includes('Two odd clocks and an odd bell'), labels())
   await pick('Two odd clocks')
-  check('then the spoiler', shown && shown.content.includes('explosion'), shown)
+  check('then the spoiler', shown && shown.content.includes('explosion'), shown && shown.content)
 
   fs.appendFileSync(consoleFile, 'op BedGuide\n')
   await sleep(700)
+  await run('/guide')
+  read()
+  save('guide_owner')
   await run('/guide maps')
   read()
   check('an operator may switch it off', labels().includes('Switch off'), labels())
   await pick('Switch off')
-  got.modal_form_request = []
-  c.queue('modal_form_response', { form_id: shown.id, has_response_data: true, data: 'true', has_cancel_reason: false })
-  await wait('Maps')
-  check('the menu comes back with it off', title() === 'Maps' && labels().includes('Switch on'), [title(), labels()])
+  save('switch')
+  await pick('Switch off', 0)
+  await wait('flint:text:MAPS')
+  check('the menu comes back with it off', title() === 'flint:text:MAPS' && labels().includes('Switch on'), [title(), labels()])
   await pick('Switch on')
-  got.modal_form_request = []
-  c.queue('modal_form_response', { form_id: shown.id, has_response_data: true, data: 'true', has_cancel_reason: false })
-  await wait('Maps')
-  check('and on again', title() === 'Maps' && labels().includes('Switch off'), [title(), labels()])
+  await pick('Switch on', 0)
+  await wait('flint:text:MAPS')
+  check('and on again', title() === 'flint:text:MAPS' && labels().includes('Switch off'), [title(), labels()])
   c.close()
   process.exit(failed ? 1 : 0)
 }

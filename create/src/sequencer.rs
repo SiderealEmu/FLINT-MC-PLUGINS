@@ -286,7 +286,7 @@ pub fn form(player: &Player, s: &Sequencer) -> Result<u32, String> {
             .slider("Amount", 0.0, 600.0, 1.0, ins.value as f32)
             .dropdown("Speed", &SPEED_NAMES, speed);
     }
-    player.show_form(&f.submit("Set"))
+    panels::show_form(player, &f.submit("Set"))
 }
 
 /// The form's answer: steps up to the first End (as Create's screen keeps them).

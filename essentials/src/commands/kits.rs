@@ -137,7 +137,7 @@ fn menu(e: &mut Essentials, p: &Player, mut list: Vec<String>) -> Res {
         });
         m = m.item(i as u32, it.lore("§8Right-click to look inside"));
     }
-    let n = p.show_menu(&m)?;
+    let n = panels::show_menu(p, &m)?;
     if let Some(s) = e.session(&p.uuid) {
         s.menu = Some((n, Menu::Kits(list)));
     }
@@ -158,7 +158,7 @@ fn preview(e: &mut Essentials, p: &Player, name: &str) -> Res {
     for (i, (s, n)) in kit.items.iter().take(54).enumerate() {
         m = m.item(i as u32, ItemStack { count: (*n).min(64) as u8, ..s.clone() });
     }
-    let n = p.show_menu(&m)?;
+    let n = panels::show_menu(p, &m)?;
     if let Some(s) = e.session(&p.uuid) {
         s.menu = Some((n, Menu::View));
     }

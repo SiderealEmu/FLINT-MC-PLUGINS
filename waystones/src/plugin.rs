@@ -17,7 +17,10 @@ pub struct Waystones {
     pub tick: u64,
     /// The last tick each player used something: one click can arrive as several events.
     last_use: HashMap<i32, u64>,
+    pub panels: panels::Panels,
     pub open: HashMap<i32, Open>,
+    /// The row that was clicked, while its click is answered.
+    pub row: usize,
     pub asks: HashMap<i32, (u32, Ask)>,
     pub sorts: HashMap<String, Sort>,
     pub charging: HashMap<i32, Charge>,
@@ -433,7 +436,9 @@ impl Plugin for Waystones {
             seed: server::get_server_info().seed,
             tick: 0,
             last_use: HashMap::new(),
+            panels: panels::Panels::default(),
             open: HashMap::new(),
+            row: 0,
             asks: HashMap::new(),
             sorts: HashMap::new(),
             charging: HashMap::new(),
@@ -459,6 +464,7 @@ impl Plugin for Waystones {
 
     fn on_quit(&mut self, player: Player) -> Outcome {
         let id = player.id;
+        self.panels.forget(id);
         self.open.remove(&id);
         self.asks.remove(&id);
         self.charging.remove(&id);
@@ -620,12 +626,16 @@ impl Plugin for Waystones {
     }
 
     fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, click: MenuClick) -> Outcome {
-        self.pressed(&player, menu, true, slot, click == MenuClick::Secondary);
+        if let Some(press) = self.panels.clicked(&player, menu, slot) {
+            self.pressed(&player, press, click == MenuClick::Secondary);
+        }
         Outcome::Allow
     }
 
     fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        self.page_closed(player.id, menu, true);
+        if let Some(press) = self.panels.closed(&player, menu) {
+            self.pressed(&player, press, false);
+        }
         Outcome::Allow
     }
 

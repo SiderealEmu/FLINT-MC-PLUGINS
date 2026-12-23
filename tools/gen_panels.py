@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Draws what every panel is made of (panels/assets), for both editions:
 
-    python3 tools/gen_panels.py <folder with 6x10-ISO8859-1.pcf.gz and 5x7-ISO8859-1.pcf.gz>
+    python3 tools/gen_panels.py [folder with 6x10-ISO8859-1.pcf.gz and 5x7-ISO8859-1.pcf.gz]
+
+Without the folder the letters stay as they are.
 
 The letters are those of the X11 fonts "6x10" and "5x7" (package xfonts-base; "Public domain
 font. Share and enjoy."), each as wide as what is drawn of it. The rest is our own.
@@ -101,6 +103,40 @@ def java_panel():
     return p
 
 
+def java_chest(rows):
+    """A chest screen with so many rows: the same frame, with a place for every item."""
+    less = 18 * (6 - rows)
+    w, h = 176 + 2 * LEFT, 222 + TOP + 5 - less
+    p = new(256, 256)
+    d = ImageDraw.Draw(p)
+    frame(d, 0, 0, w, h)
+    d.rectangle((3, 3, w - 4, TOP + 4), rgb(BACK2))
+    d.line((3, TOP + 5, w - 4, TOP + 5), rgb(EDGE2))
+    at = lambda x, y: (x + LEFT, y + TOP)
+    _, y = at(0, 126 - less)
+    d.line((3, y + 1, w - 4, y + 1), rgb(EDGE2))
+    d.line((3, y + 2, w - 4, y + 2), rgb(EDGE))
+    for r in range(rows + 4):
+        for c in range(9):
+            y = 17 + 18 * r if r < rows else 138 - less + 18 * (r - rows) + (4 if r == rows + 3 else 0)
+            sunk(d, *at(7 + 18 * c, y), 18, 18)
+    return p
+
+
+def java_dialog():
+    """What is behind the words of a dialog: its title, a button (the game's own has a white edge
+    around it when the pointer is on it), and the two halves of a line of text, three times."""
+    banner = new(240, 20)
+    d = ImageDraw.Draw(banner)
+    frame(d, 0, 0, 240, 20)
+    key = new(148, 18)
+    box(ImageDraw.Draw(key), 0, 0, 148, 18, "grey")
+    sheet = new(290, 27)
+    d = ImageDraw.Draw(sheet)
+    frame(d, 0, 0, 290, 27)
+    return {"banner": banner, "key": key, "sheet": sheet}
+
+
 def java_boxes():
     """Cards and buttons of two slots, rows of eight, tabs of one: a sheet each, a kind a line."""
     sheets = {}
@@ -137,6 +173,42 @@ def bedrock_pictures():
     p = new(4, 4)
     ImageDraw.Draw(p).rectangle((0, 0, 3, 3), rgb("ffffff"))
     pictures["white"] = p
+    # A form: the frame with a line for its title. Chests: the same without the line.
+    p = new(24, 40)
+    d = ImageDraw.Draw(p)
+    frame(d, 0, 0, 24, 40)
+    d.rectangle((3, 3, 20, 19), rgb(BACK2))
+    d.line((3, 20, 20, 20), rgb(EDGE2))
+    sunk(d, 6, 22, 12, 12)
+    pictures["dialog"] = p
+    p = new(16, 16)
+    frame(ImageDraw.Draw(p), 0, 0, 16, 16)
+    pictures["box"] = p
+    p = new(12, 12)
+    d = ImageDraw.Draw(p)
+    frame(d, 0, 0, 12, 12)
+    d.rectangle((3, 3, 8, 8), rgb(BACK2))
+    pictures["header"] = p
+    p = new(18, 18)
+    sunk(ImageDraw.Draw(p), 0, 0, 18, 18)
+    pictures["cell"] = p
+    for name, edge in [("sunk", None), ("sunk_on", GOLD)]:
+        p = new(8, 8)
+        d = ImageDraw.Draw(p)
+        sunk(d, 0, 0, 8, 8)
+        if edge:
+            d.rectangle((0, 0, 7, 7), outline=rgb(edge))
+        pictures[name] = p
+    for name in ["switch_on", "switch_off", "switch_on_hover", "switch_off_hover"]:
+        on, hover = "on" in name.split("_"), name.endswith("hover")
+        p = new(30, 16)
+        d = ImageDraw.Draw(p)
+        sunk(d, 0, 2, 30, 12)
+        d.rectangle((2, 4, 27, 11), rgb("33502f" if on else "2a2c38"))
+        if hover:
+            d.rectangle((0, 2, 29, 13), outline=rgb("ffffff"))
+        box(d, 16 if on else 0, 0, 14, 16, "green" if on else "grey")
+        pictures[name] = p
     for k, c in BARS.items():
         for n in range(21):
             p = new(40, 3)
@@ -221,11 +293,17 @@ def save(p, *name):
 
 if __name__ == "__main__":
     save(java_panel(), "java", "panel.png")
+    for rows in range(1, 7):
+        save(java_chest(rows), "java", f"chest{rows}.png")
+    for name, picture in java_dialog().items():
+        save(picture, "java", name + ".png")
     for name, sheet in java_boxes().items():
         save(sheet, "java", name + ".png")
     for name, picture in bedrock_pictures().items():
         save(picture, "bedrock", name + ".png")
-    shutil.copy(os.path.join(OUT, "..", "..", "skills", "assets", "icons", "close.png"), os.path.join(OUT, "bedrock"))
+    shutil.copy(os.path.join(OUT, "icons", "close.png"), os.path.join(OUT, "bedrock"))
+    if len(sys.argv) < 2:
+        sys.exit()
     for name, source in [("big", "6x10"), ("small", "5x7")]:
         sheet, widths = letters(os.path.join(sys.argv[1], source + "-ISO8859-1.pcf.gz"), CLEARER if name == "small" else {})
         save(sheet, "java", name + ".png")

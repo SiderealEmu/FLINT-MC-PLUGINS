@@ -82,7 +82,7 @@ impl Compendium {
             return;
         }
         let menu = slots.iter().fold(ItemMenu::new("Compendium", (SLOTS / 9) as u8), |m, (slot, (s, _))| m.item(*slot, s.clone()));
-        match player.show_menu(&menu) {
+        match panels::show_menu(player, &menu) {
             Ok(menu) => {
                 self.reading.insert(player.id, Reading { menu, page, trail, slots });
             }
@@ -121,7 +121,7 @@ impl Compendium {
             _ => String::new(),
         };
         let form = Form::input("Compendium").text("Find an item (a plugin's name works too)", "Item name", &before).submit("Search");
-        match player.show_form(&form) {
+        match panels::show_form(player, &form) {
             Ok(form) => {
                 self.searching.insert(player.id, (form, was.map(|r| (r.page, r.trail))));
             }
@@ -172,7 +172,7 @@ impl Plugin for Compendium {
     }
 
     fn content() -> Content {
-        Content::new()
+        panels::content(Content::new(), "compendium", &[])
             .item(CustomItem::new("compendium", "Compendium", include_bytes!("../assets/compendium.png")).max_stack(1))
             .recipe(CustomRecipe::shapeless("compendium", &["minecraft:book", "minecraft:compass"]).makes(BOOK, 1))
     }

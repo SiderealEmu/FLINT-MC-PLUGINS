@@ -1,8 +1,8 @@
 //! A panel as a Bedrock form with a button for every place, which the pack's
 //! `ui/server_form.json` draws. `tools/gen_panel_screen.py` writes that file and says what the
-//! letters before a button's words mean.
+//! letters before a button's words mean. It gives other forms and chest screens our colours too.
 
-use crate::{Body, CARDS, Card, FOOT, Panel, Press, TABS, Tone, plain};
+use crate::{Body, CARDS, Card, FOOT, Panel, Press, TABS, Tone, below, plain};
 use flint_plugin::prelude::*;
 
 /// Where the tabs, the buttons below and the words over the columns begin.
@@ -26,7 +26,24 @@ macro_rules! bars {
 
 type Picture = (&'static str, &'static [u8]);
 
-const BOXES: [Picture; 9] = pictures!["box_grey____" "box_red_____" "box_green___" "box_blue____" "box_gold____" "box_dark____" "frame" "white" "close"];
+const BOXES: [Picture; 19] = pictures![
+    "box_grey____" "box_red_____" "box_green___" "box_blue____" "box_gold____" "box_dark____" "frame" "white" "close"
+    "dialog" "box" "header" "cell" "sunk" "sunk_on" "switch_on" "switch_off" "switch_on_hover" "switch_off_hover"
+];
+/// The pictures that are stretched: how wide their edges are (left, top, right, below), which stay
+/// as they are, and their size.
+const STRETCHED: [(&str, [u8; 4], [u8; 2]); 7] = [
+    ("frame", [4; 4], [12, 12]),
+    ("dialog", [9, 23, 9, 9], [24, 40]),
+    ("box", [5; 4], [16, 16]),
+    ("header", [3; 4], [12, 12]),
+    ("cell", [2; 4], [18, 18]),
+    ("sunk", [2; 4], [8, 8]),
+    ("sunk_on", [2; 4], [8, 8]),
+];
+/// What the title of a chest screen starts with that the pack draws as ours: codes that show
+/// nothing (`BOX_MARK` in `tools/gen_panel_screen.py`).
+const BOX_MARK: &str = "§r§f§r";
 /// A picture for each twentieth a bar can be filled.
 const BARS: [[Picture; 21]; 4] = [
     bars!["r": "00" "01" "02" "03" "04" "05" "06" "07" "08" "09" "10" "11" "12" "13" "14" "15" "16" "17" "18" "19" "20"],
@@ -38,14 +55,29 @@ const BARS: [[Picture; 21]; 4] = [
 pub fn files(mut content: Content) -> Content {
     for (name, png) in BOXES.iter().chain(BARS.iter().flatten()).copied() {
         content = content.bedrock_file(&format!("textures/flint_panels/{name}.png"), png);
-        let edge = if name == "frame" { 4 } else { 2 };
-        let side = if name == "frame" { 12 } else { 8 };
-        if name == "frame" || name.starts_with("box_") {
-            // Its edges keep their width, and the rest is stretched.
-            content = content.bedrock_file(&format!("textures/flint_panels/{name}.json"), format!("{{\"nineslice_size\": {edge}, \"base_size\": [{side}, {side}]}}"));
+        let boxes = name.starts_with("box_").then_some(([2; 4], [8, 8]));
+        if let Some((edge, size)) = STRETCHED.iter().find(|s| s.0 == name).map(|s| (s.1, s.2)).or(boxes) {
+            content = content.bedrock_file(&format!("textures/flint_panels/{name}.json"), format!("{{\"nineslice_size\": {edge:?}, \"base_size\": {size:?}}}"));
         }
     }
-    content.bedrock_file("ui/server_form.json", include_str!("../assets/server_form.json"))
+    content
+        .bedrock_file("ui/server_form.json", include_str!("../assets/server_form.json"))
+        .bedrock_file("ui/ui_common.json", include_str!("../assets/ui_common.json"))
+        .bedrock_file("ui/chest_screen.json", include_str!("../assets/chest_screen.json"))
+        .bedrock_file("ui/pocket_containers.json", include_str!("../assets/pocket_containers.json"))
+}
+
+pub fn box_title(text: &str) -> String {
+    format!("{BOX_MARK}§6{}", plain(text))
+}
+
+/// The pack gives every form our colours but a question with two answers, which is another screen
+/// of the game's: it is asked as a list of two.
+pub fn plain_form(f: &Form) -> Form {
+    match f {
+        Form::Confirm(c) => Form::menu(&c.title, &c.body).button(&c.yes).button(&c.no),
+        f => f.clone(),
+    }
 }
 
 /// An icon's name in the pack and in a button's text: always as long.
@@ -83,12 +115,13 @@ fn button(c: &Card, words: &str) -> String {
     format!("{}{}{}{}", icon_name(&c.icon), bar(c), tone(c.tone), words.replace("§8", "§7"))
 }
 
-pub fn form(p: &Panel) -> Form {
+pub fn form(p: &Panel, page: usize) -> Form {
     let rows = matches!(p.body, Body::Rows(_));
+    let foot = below(p, page, CARDS);
     let mut buttons = vec![String::new(); ALL];
     for (n, text) in buttons.iter_mut().enumerate() {
         *text = match n {
-            _ if n < TAB => p.cell(n).map(|c| {
+            _ if n < TAB => p.cell(page * CARDS + n).map(|c| {
                 let words = match (rows, c.about.first()) {
                     (false, _) => format!("§f{}\n§7{}", c.name, c.value),
                     (true, Some(about)) if c.value.is_empty() => format!("§f{}\n§7{about}", c.name),
@@ -98,23 +131,27 @@ pub fn form(p: &Panel) -> Form {
                 button(c, &words)
             }),
             _ if n < BELOW => p.tabs.get(n - TAB).map(|c| button(c, "")),
-            _ if n < HEADS => p.foot.get(n - BELOW).and_then(|c| c.as_ref()).map(|c| button(c, &format!("§f{}\n§7{}", c.name, c.value))),
-            _ => (!rows).then(|| p.heads[n - HEADS + 1].clone()),
+            _ if n < HEADS => foot[n - BELOW].as_ref().map(|c| button(c, &format!("§f{}\n§7{}", c.name, c.value))),
+            _ => matches!(p.body, Body::Cards(_)).then(|| p.heads[n - HEADS + 1].clone()),
         }
         .unwrap_or_default();
     }
-    let mark = if rows { "flint:rows:" } else { "flint:cards:" };
+    let (mark, words) = match &p.body {
+        Body::Rows(_) => ("flint:rows:", &p.note),
+        Body::Cards(_) => ("flint:cards:", &p.heads[0]),
+        Body::Text(t) => ("flint:text:", t),
+    };
     let title = if plain(&p.right).is_empty() { p.title.clone() } else { format!("{}  §r{}", p.title, p.right) };
-    let form = Form::menu(&format!("{mark}{title}"), if rows { &p.note } else { &p.heads[0] });
+    let form = Form::menu(&format!("{mark}{title}"), words);
     buttons.iter().fold(form, |f, b| f.button(b))
 }
 
 /// What the button of this number is. None: a place without one.
-pub fn press(p: &Panel, n: usize) -> Option<Press> {
+pub fn press(p: &Panel, page: usize, n: usize) -> Option<Press> {
     match n {
-        _ if n < TAB => p.cell(n).map(|_| Press::Card(n)),
+        _ if n < TAB => p.cell(page * CARDS + n).map(|_| Press::Card(page * CARDS + n)),
         _ if n < BELOW => p.tabs.get(n - TAB).map(|_| Press::Tab(n - TAB)),
-        _ if n < HEADS => p.foot.get(n - BELOW)?.as_ref().map(|_| Press::Foot(n - BELOW)),
+        _ if n < HEADS => below(p, page, CARDS)[n - BELOW].as_ref().map(|_| Press::Foot(n - BELOW)),
         _ => None,
     }
 }
@@ -133,7 +170,7 @@ mod tests {
 
     #[test]
     fn a_form_has_a_button_for_every_place() {
-        let Form::Buttons(f) = form(&panel()) else { panic!("not a menu") };
+        let Form::Buttons(f) = form(&panel(), 0) else { panic!("not a menu") };
         assert_eq!(f.title, "flint:cards:§6SKILLS  §r§fPower 7");
         assert_eq!(f.buttons.len(), 32);
         assert_eq!(f.buttons[0], "skills_mining___________g10_green___§fMining\n§7Level 7");
@@ -142,8 +179,26 @@ mod tests {
     }
 
     #[test]
+    fn a_long_list_has_pages() {
+        let p = Panel::new("T", Body::Rows((0..25).map(|n| Card::new("a:b", &format!("Row {n}"))).collect()));
+        let texts = |page| {
+            let Form::Buttons(f) = form(&p, page) else { panic!("not a menu") };
+            f.buttons
+        };
+        assert!(texts(0)[BELOW + 3].contains("Next page") && texts(0)[BELOW + 2].is_empty());
+        assert!(texts(1)[4].contains("Row 24") && texts(1)[5].is_empty() && texts(1)[BELOW + 2].contains("Previous page"));
+        assert_eq!([press(&p, 1, 4), press(&p, 1, 5)], [Some(Press::Card(24)), None]);
+    }
+
+    #[test]
+    fn questions_are_lists_of_two() {
+        let Form::Buttons(f) = plain_form(&Form::confirm("Leave?", "Sure?", "Leave", "Stay")) else { panic!("not a menu") };
+        assert_eq!(f.buttons, ["Leave", "Stay"]);
+    }
+
+    #[test]
     fn only_what_is_there_can_be_pressed() {
         let p = panel();
-        assert_eq!([0, 1, 20, 21, 25, 26, 31].map(|n| press(&p, n)), [Some(Press::Card(0)), None, Some(Press::Tab(0)), None, None, Some(Press::Foot(1)), None]);
+        assert_eq!([0, 1, 20, 21, 25, 26, 31].map(|n| press(&p, 0, n)), [Some(Press::Card(0)), None, Some(Press::Tab(0)), None, None, Some(Press::Foot(1)), None]);
     }
 }

@@ -40,7 +40,7 @@ fn has_a_use(block: &str) -> bool {
 
 impl Plugin for Landmarks {
     fn content() -> Content {
-        let mut c = Content::new();
+        let mut c = panels::content(Content::new(), "landmarks", &[]);
         for i in gear::items() {
             c = c.item(i);
         }
@@ -608,7 +608,7 @@ impl Landmarks {
     }
 
     fn open(&mut self, p: &Player, menu: &ItemMenu, shows: Option<Group>) {
-        match p.show_menu(menu) {
+        match panels::show_menu(p, menu) {
             Ok(id) => drop(self.menus.insert(id, shows)),
             Err(e) => log(LogLevel::Warn, &format!("the pathfinder cannot open: {e}")),
         }

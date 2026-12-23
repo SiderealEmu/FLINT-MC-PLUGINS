@@ -196,8 +196,17 @@ fn item(name: &str, title: &str) -> CustomItem {
     CustomItem::new(name, title, png(name))
 }
 
+macro_rules! icons {
+    ($($name:literal)*) => {
+        [$(($name, include_bytes!(concat!("../assets/icons/", $name, ".png")) as &[u8])),*]
+    };
+}
+
+/// The plugin's own pictures on its pages (`tools/gen_panel_icons.py` draws them).
+pub const ICONS: [(&str, &[u8]); 6] = icons!["waystone" "sharestone" "portstone" "plate" "soul" "go"];
+
 pub fn content() -> Content {
-    let mut c = Content::new()
+    let mut c = panels::content(Content::new(), "waystones", &ICONS)
         .item(item("warp_stone", "Warp Stone").max_stack(1).glint())
         .item(item("warp_dust", "Warp Dust"))
         .item(item("dormant_shard", "Dormant Shard"))

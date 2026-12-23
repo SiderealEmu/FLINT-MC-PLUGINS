@@ -145,7 +145,7 @@ pub fn open(c: &mut Create, player: &Player) {
     let Some(stack) = player.held_item.as_ref() else { return };
     let Some(slot) = held_slot(player) else { return };
     let l = list_of(stack);
-    if let Ok(id) = server::show_menu(player.id, &menu(&l, &offered(player.id))) {
+    if let Ok(id) = panels::show_menu(player, &menu(&l, &offered(player.id))) {
         c.filter_menus.insert(id, (player.id, slot));
     }
 }

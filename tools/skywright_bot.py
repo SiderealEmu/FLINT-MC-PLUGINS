@@ -30,7 +30,8 @@ if sys.argv[1] == "ops":
 
 sys.path.insert(0, sys.argv[1])
 from javabot import vi  # noqa: E402
-from plugin_bot import dialog, join, press  # noqa: E402
+from panel_words import dialog  # noqa: E402
+from plugin_bot import join, press  # noqa: E402
 import javabot  # noqa: E402
 
 RESULTS = []

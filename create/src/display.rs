@@ -469,7 +469,7 @@ pub fn form(c: &Create, player: &Player, k: &Key) -> Option<u32> {
         .text("Custom text", "Text to show", &l.text)
         .slider("Line of the target", 1.0, 16.0, 1.0, l.line as f32 + 1.0)
         .submit("Done");
-    player.show_form(&form).ok()
+    panels::show_form(player, &form).ok()
 }
 
 pub fn set_text(c: &mut Create, k: Key, text: &str) -> bool {

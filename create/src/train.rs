@@ -740,7 +740,7 @@ pub fn form(c: &Create, player: &Player, k: &Key) -> Option<u32> {
         .text("Schedule: stations to go round, by name", "Station 1, Station 2", &sched)
         .slider("Wait at each station (seconds)", 0.0, 60.0, 1.0, wait as f32)
         .submit("Done");
-    player.show_form(&f).ok()
+    panels::show_form(player, &f).ok()
 }
 
 pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>) {
@@ -1819,7 +1819,7 @@ pub fn schedule_form(player: &Player, held: &ItemStack) -> Option<u32> {
         .text("Stations to go round, by name; what to wait for in brackets: [10s redstone time 6000 riders 1 items coal > 32 fluids water > 1000 idle 5]", "Station 1, Station 2 [redstone]", &stops.join(", "))
         .slider("Wait at each station (seconds)", 0.0, 60.0, 1.0, wait as f32)
         .submit("Write");
-    player.show_form(&f).ok()
+    panels::show_form(player, &f).ok()
 }
 
 /// Writes the form's answers on the schedule in the player's hand.

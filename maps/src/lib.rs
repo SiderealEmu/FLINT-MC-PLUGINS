@@ -485,7 +485,7 @@ impl Maps {
         let sizes = minimap::SIZES.map(|s| s.0);
         let corners = minimap::CORNERS.map(|s| s.0);
         let form = Form::input("Minimap")
-            .toggle("Show it on the screen (Java)", c.on.unwrap_or(m.on_at_first))
+            .toggle("Show it on the screen", c.on.unwrap_or(m.on_at_first))
             .dropdown("Size", &sizes, place(&sizes, c.size.as_deref().unwrap_or(&m.size)))
             .dropdown("Place", &corners, place(&corners, c.corner.as_deref().unwrap_or(&m.corner)))
             .dropdown("View", &minimap::ZOOMS.map(|z| z.0), c.zoom)
@@ -493,7 +493,7 @@ impl Maps {
             .toggle("Markers", !c.no_markers)
             .toggle("Hide me from everyone's maps", c.hidden)
             .submit("Save");
-        match p.show_form(&form) {
+        match panels::show_form(p, &form) {
             Ok(n) => {
                 self.forms.insert(n, p.id);
             }
@@ -728,7 +728,7 @@ impl Plugin for Maps {
     fn content() -> Content {
         // This runs before the plugin starts: the config decides whether the pack is needed.
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).unwrap_or_default();
-        if cfg.minimap.enabled { Content::new().pictures() } else { Content::new() }
+        if cfg.minimap.enabled { panels::content(Content::new().pictures(), "maps", &[]) } else { Content::new() }
     }
 
     fn enable() -> Result<Self, String> {
