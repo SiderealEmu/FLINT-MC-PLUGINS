@@ -119,7 +119,8 @@ impl Ship {
         let rig = Rig::of(&hull);
         let skin: Vec<Cell> = hull::visible(&hull).into_iter().map(|i| hull[i].at).collect();
         let mut solid = deck::solid(&hull);
-        solid.retain(|c, _| skin.contains(c));
+        let seen: HashSet<Cell> = skin.iter().copied().collect();
+        solid.retain(|c, _| seen.contains(c));
         Ship {
             id,
             name,
