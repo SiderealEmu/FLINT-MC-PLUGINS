@@ -688,11 +688,21 @@ pub fn content() -> Content {
                 .max_stack(16)
                 .food(FoodSpec::new(1, 1.2).drink().always_edible().effect(Effect::new("minecraft:haste", 180, 0), 1.0)),
         );
+    for m in crate::visuals::models() {
+        c = c.model(m);
+    }
     for d in DEFS {
         let f = faces(d.kind, d.style);
         let mut b = CustomBlock::new(d.name, d.display, f.side).top(f.top).bottom(f.bottom).material(material(d.kind)).turns(blocks::turn(d.style));
         if let Some(front) = f.front {
             b = b.front(front);
+        }
+        // Parts drawn with a model of their shape, which turns while they do (`visuals`).
+        if let Some(m) = crate::visuals::model_of(d.kind) {
+            b = b.model(m).property(crate::visuals::TURNING, [BlockValue::new("still"), BlockValue::new("turning").model("blank")]);
+            if d.kind == Kind::Shaft {
+                b = b.shape(BlockShape::Rod);
+            }
         }
         if matches!(d.kind, Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley) {
             // A belt comes from (and gives back) the belt item, laid between two shafts.
