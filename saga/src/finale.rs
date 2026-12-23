@@ -89,8 +89,8 @@ impl Finale {
             Some(d) => d,
             None => {
                 let mut w = NewWorld::empty("unwritten");
-                w.dimension_type = Some("minecraft:the_end".into());
-                w.biome = Some("minecraft:the_end".into());
+                w.dimension_type = Some("saga:unwritten".into());
+                w.biome = Some("saga:unwritten".into());
                 w.open()?
             }
         };

@@ -430,6 +430,11 @@ def last_fight(p, spare):
                 p.op.run("damage @e[type=saga:scholar,limit=1,sort=nearest] 60 minecraft:generic", 0.1)
             p.op.run(f"damage @e[type={foe},limit=1,sort=nearest] 70 minecraft:generic", 0.1)
         p.op.pk.clear()
+    wild = p.op.run("execute as @e[type=minecraft:ender_dragon] run data get entity @s Pos", 0.4) + p.op.run("execute as @e[type=minecraft:enderman,distance=..60] run data get entity @s Pos", 0.4)
+    wild = [w for w in wild if "entity data" in w]
+    expect(not wild, f"{how}: no dragon and no endermen in the last place ({wild[:2]})")
+    holes = [w for w in p.op.run("execute in saga:unwritten run fill -16 80 -16 16 80 16 minecraft:smooth_quartz keep", 0.4) if "filled" in w]
+    expect(holes == ["No blocks were filled"], f"{how}: its floor is whole ({holes})")
     expect(kneels, f"{how}: the Quiet comes, is beaten through its shields and kneels (stones {stones} times, bars {sorted(seen)})")
     if not kneels:
         return

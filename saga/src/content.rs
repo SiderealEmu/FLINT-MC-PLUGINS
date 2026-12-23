@@ -87,7 +87,9 @@ pub fn content() -> Content {
     for (name, nbt) in BUILDINGS {
         c = c.world_file(&format!("saga/structure/{name}.nbt"), nbt);
     }
-    c
+    // The last place looks like the End, but no dragon and no endermen come to it.
+    c = c.world_file("saga/dimension_type/unwritten.json", include_bytes!("../data/worldgen/type.json"));
+    c.world_file("saga/worldgen/biome/unwritten.json", include_bytes!("../data/worldgen/biome.json"))
 }
 
 #[cfg(test)]
