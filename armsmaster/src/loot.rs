@@ -30,6 +30,11 @@ static PLAIN: &[(&str, f32, &str)] = &[
     ("emberdeep:chests/citadel_arms", 0.6, "diamond"),
     ("emberdeep:chests/reliquary", 0.15, "diamond"),
     ("emberdeep:chests/foundry", 0.15, "diamond"),
+    ("lastlight:chests/silent", 0.15, "diamond"),
+    ("lastlight:chests/ship", 0.2, "diamond"),
+    ("lastlight:chests/graveyard", 0.2, "diamond"),
+    ("lastlight:chests/rime", 0.2, "diamond"),
+    ("lastlight:chests/vault", 0.2, "diamond"),
     ("minecraft:chests/simple_dungeon", 0.12, "iron"),
     ("minecraft:chests/abandoned_mineshaft", 0.06, "iron"),
     ("minecraft:chests/pillager_outpost", 0.2, "iron"),
@@ -71,6 +76,14 @@ static FINE: &[(&str, f32, &[&str])] = &[
     ("emberdeep:chests/tower_top", 0.3, &["stormtalons", "swarmcaller"]),
     ("emberdeep:chests/barrow", 0.2, &["nightmower", "crimson_dusk"]),
     ("emberdeep:chests/observatory", 0.2, &["moonfang", "monsoon_pole"]),
+    ("lastlight:chests/ship_treasure", 0.4, &["captains_share", "saltbite", "windcutter"]),
+    ("lastlight:chests/graveyard_treasure", 0.5, &["last_harvest", "hearthsplitter"]),
+    ("lastlight:chests/observatory_treasure", 0.5, &["moonfang", "monsoon_pole"]),
+    ("lastlight:chests/rime_treasure", 0.5, &["winters_needle", "rimehook"]),
+    ("lastlight:chests/archive_treasure", 0.6, &["nightmower", "farewell"]),
+    ("lastlight:chests/court_treasure", 0.6, &["duelists_regret", "crimson_dusk"]),
+    ("lastlight:chests/crown_treasure", 0.75, &["skypiercer", "stormtongue", "worldtamer"]),
+    ("lastlight:chests/vault_treasure", 0.5, &["anvil_of_the_deep", "gatewarden"]),
     ("minecraft:chests/end_city_treasure", 0.08, &["skypiercer", "nightmower", "farewell", "duelists_regret"]),
     ("minecraft:chests/ancient_city", 0.08, &["anvil_of_the_deep", "widows_bell", "hailmaker"]),
     ("minecraft:chests/bastion_treasure", 0.15, &["cinderbrand", "red_thunder", "captains_share"]),
@@ -96,6 +109,11 @@ static BOSSES: &[(&str, f64, &[&str])] = &[
     ("landmarks:corsair", 0.2, &["thunderbox", "windcutter"]),
     ("landmarks:forgemaster", 0.2, &["emberlash", "worldtamer"]),
     ("landmarks:broodmother", 0.2, &["viperlash", "adderkiss"]),
+    ("lastlight:vesper", 0.4, &["skypiercer", "farewell", "moonfang"]),
+    ("lastlight:nameless", 0.4, &["nightmower", "widows_bell"]),
+    ("lastlight:shardqueen", 0.4, &["duelists_regret", "crimson_dusk"]),
+    ("lastlight:shepherd", 0.2, &["last_harvest", "frostwhistle"]),
+    ("lastlight:astronomer", 0.2, &["monsoon_pole", "moonfang"]),
 ];
 
 /// The same by the names they bear, for those that are one of the game's own mobs.
@@ -169,9 +187,10 @@ mod tests {
                 assert!(std::path::Path::new(&file).exists(), "{file}");
             }
         }
-        let foes = std::fs::read_to_string(format!("{root}/landmarks/src/foes.rs")).unwrap();
         for (kind, ..) in BOSSES {
-            assert!(foes.contains(&format!("id: \"{}\"", kind.split_once(':').unwrap().1)), "{kind}");
+            let (plugin, foe) = kind.split_once(':').unwrap();
+            let foes = std::fs::read_to_string(format!("{root}/{plugin}/src/foes.rs")).unwrap();
+            assert!(foes.contains(&format!("id: \"{foe}\"")), "{kind}");
         }
         let bosses = std::fs::read_to_string(format!("{root}/emberdeep/src/bosses.rs")).unwrap();
         for (name, ..) in NAMED {

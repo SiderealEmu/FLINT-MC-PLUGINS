@@ -50,11 +50,11 @@ recipe book, in Compendium and in the Guide.
 
 ## Where weapons are
 
-- Smaller places of Landmarks and Emberdeep, and some of the game's own chests, hold iron
+- Smaller places of Landmarks, Emberdeep and Lastlight, and some of the game's own chests, hold iron
   and diamond ones.
 - The treasures at the heart of the great places hold famous ones, each kind of place its
   own: the ice ones lie in the frost palace, a captain's in his ship.
-- The bosses and champions of Landmarks and Emberdeep leave some of theirs, and so do the
+- The bosses and champions of Landmarks, Emberdeep and Lastlight leave some of theirs, and so do the
   mini-bosses of Unique Mobs, the more stars the better.
 
 Without those plugins a few of the game's rarest chests hold famous ones.

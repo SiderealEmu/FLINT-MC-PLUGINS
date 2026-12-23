@@ -624,6 +624,7 @@ SHAPES = {
     "emotes": [("re", "t", 5, 1, 10, 5), ("pt", "k", 6, 3, 9, 3), ("re", "u", 5, 6, 10, 10), ("li", "t", 4, 6, 1, 3), ("li", "t", 4, 7, 1, 4), ("li", "t", 11, 6, 14, 3), ("li", "t", 11, 7, 14, 4), ("re", "b", 5, 11, 7, 14), ("re", "b", 9, 11, 10, 14)],
     "essentials": [("po", "b", 2, 12, 8, 6, 10, 8, 4, 14), ("re", "s", 7, 2, 13, 6), ("re", "g", 7, 5, 13, 7), ("re", "s", 6, 3, 7, 5)],
     "landmarks": [("re", "g", 4, 4, 11, 14), ("re", "s", 3, 2, 4, 5), ("re", "s", 7, 2, 8, 5), ("re", "s", 11, 2, 12, 5), ("re", "s", 3, 5, 12, 6), ("re", "d", 7, 10, 8, 14), ("re", "y", 7, 7, 8, 8)],
+    "lastlight": [("el", "P", 1, 9, 14, 14), ("re", "P", 3, 9, 12, 11), ("po", "p", 1, 10, 8, 8, 14, 10, 8, 12), ("po", "y", 8, 0, 9, 3, 12, 4, 9, 5, 8, 8, 7, 5, 4, 4, 7, 3), ("pt", "w", 8, 4, 7, 4, 8, 3, 8, 5)],
     "maps": [("po", "t", 1, 3, 5, 2, 10, 4, 14, 2, 14, 12, 10, 13, 5, 11, 1, 13), ("po", "e", 2, 6, 5, 4, 7, 7, 4, 10, 2, 9), ("po", "u", 9, 9, 13, 7, 13, 11, 10, 12), ("pt", "r", 9, 6, 11, 4, 10, 5, 11, 6, 9, 4)],
     "horizons": [("el", "y", 5, 2, 11, 8), ("po", "s", 1, 9, 4, 5, 7, 8, 11, 6, 14, 9, 14, 10, 1, 10), ("po", "u", 1, 10, 5, 8, 9, 10, 12, 8, 14, 10, 14, 12, 1, 12), ("po", "e", 1, 12, 4, 11, 9, 12, 14, 11, 14, 13, 1, 13)],
     "pangaea": [("po", "g", 1, 13, 6, 3, 7, 3, 12, 13), ("po", "d", 7, 13, 10, 6, 11, 6, 14, 13), ("po", "w", 5, 6, 6, 3, 7, 3, 8, 6, 7, 5, 6, 7), ("re", "e", 1, 12, 14, 13)],
@@ -662,7 +663,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep emotes essentials guide=book horizons landmarks maps pangaea skills=star skywright tidewright uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep emotes essentials guide=book horizons landmarks lastlight maps pangaea skills=star skywright tidewright uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
