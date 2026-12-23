@@ -1,5 +1,5 @@
 // A Bedrock player reads the Guide's menu, and as an operator switches Maps off and on, on a
-// running Flint server with guide.wasm, create.wasm and maps.wasm (offline mode, reading
+// running Flint server with guide.wasm, emotes.wasm, create.wasm and maps.wasm (offline mode, reading
 // console commands from a file):
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/guide_bedrock.js <port> <console file> [folder for the forms]
 const bedrock = require('bedrock-protocol')
@@ -83,6 +83,30 @@ async function main() {
   save('menu')
   await pick('Shortcuts')
   check('the ways to it are told, without the key that Bedrock does not have', title() === 'flint:text:SHORTCUTS' && !shown.content.includes('G key'), shown && shown.content)
+  check('so is the emote, with a switch', shown && shown.content.includes('An emote') && labels().includes('Emote off'), labels())
+
+  const emote = async () => {
+    got.text = []
+    got.modal_form_request = []
+    c.queue('emote', { entity_id: start.runtime_entity_id, emote_id: '4c8ae710-df2e-47cd-814d-cc7bf21a3d67', emote_length_ticks: 60, xuid: '', platform_id: '', flags: 0 })
+    await sleep(1500)
+    read()
+  }
+  const told = word => (got.text || []).some(t => JSON.stringify(t, (k, x) => typeof x === 'bigint' ? x.toString() : x).includes(word))
+  await emote()
+  check('an emote opens the main menu, and says how to stop that', title() === 'flint:cards:MENU' && told('/menu emote off'), [title(), got.text])
+  await emote()
+  check('it says so only once', title() === 'flint:cards:MENU' && !told('/menu emote off'), [title(), got.text])
+  await pick('Shortcuts')
+  got.text = []
+  await pick('Emote off')
+  check('the button switches it off', told('no longer'), got.text)
+  await emote()
+  check('then an emote opens nothing', shown === undefined, title())
+  await run('/menu emote on')
+  await emote()
+  check('/menu emote on brings it back', title() === 'flint:cards:MENU', title())
+
   await run('/menu')
   read()
   await pick('Minimap', 1500)

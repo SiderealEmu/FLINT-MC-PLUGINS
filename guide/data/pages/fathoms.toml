@@ -1,0 +1,43 @@
+name = "Fathoms"
+summary = "A living ocean with new biomes, places and diving gear"
+about = """
+Nine underwater biomes, from pearl shoals to trenches where no light falls. Rays, sharks, jellyfish and singing whales live in them, and twelve kinds of places wait on the sea floor. New gear lets you stay down there.
+"""
+adds = [
+  "9 sea biomes: kelp forests of giants, drowned woods, smoking vents, the abyssal plain and more",
+  "13 kinds of animals and monsters, one you can ride",
+  "12 places to find, on the floor and afloat",
+  "Diving gear, a sea scooter, sonar, air bells and a harpoon gun",
+  "Weapons with powers, pearls to trade and a metal from the deep",
+  "A logbook of the places you have found, also on the map if Maps is installed",
+]
+start = """
+1. Make a Diving Helmet from 5 copper ingots, a glass pane and 2 leather. It holds three minutes of air and fills up above the water. The Diving Suit doubles that, and flippers make you faster.
+2. Take an Air Bell along. Put it down and you can breathe around it.
+3. Dig oyster beds in shallow sand for pearls. The Pearlmonger at a Sea Market takes them as money.
+4. A Sonar shows what is near and points to a place. Sneak and use it to choose which.
+A Sea Scooter pulls you where you look while you hold use. A manta ray that trusts you, with a saddle on it, carries you without needing air.
+/fathoms opens your logbook.
+"""
+owner = "The biomes and places are made only in land where nobody has been yet. With Wildlands on the server, its config decides whether the sea biomes come."
+[[open]]
+name = "Fathoms"
+about = "The places you have found"
+command = "fathoms"
+[[spoilers]]
+title = "How to tame a manta ray, and what a whale wants"
+text = """
+Give a manta ray pufferfish until hearts show, then put a saddle on it. A blue whale likes jelly, which jellyfish drop. It pays with ambergris, worth a lot of pearls.
+"""
+[[spoilers]]
+title = "The two bosses"
+text = """
+The Kraken lies in the Kraken's Maw and the Pearl Empress in the Sunken City. Ring the bell there to call them. After a win they stay away for five days.
+The Kraken: cut its arms first. When the last one is gone its head is open for a while.
+The Empress: swim over or under the shining tide, and keep your blows while her shell is closed.
+"""
+[[spoilers]]
+title = "The champion, and the best gear"
+text = """
+The Foreman still works in the Deep Station. Abyssal metal lies there, in the great chests, and as ore under the deep sea. With it diving gear becomes abyssal gear: air without end, and nothing down there stings.
+"""

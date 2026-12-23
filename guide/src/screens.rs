@@ -37,6 +37,8 @@ pub enum Act {
     Run(String),
     /// Hands out the item that opens the main menu.
     Item,
+    /// Whether their emotes open the menu.
+    Emote(bool),
     Switch(String, bool),
     Reload,
     /// `/plugins check` or `/plugins stopped`, whose answers come in the chat.
@@ -62,6 +64,8 @@ pub struct Menu<'a> {
     pub viewer: Viewer,
     /// Java's G key opens the main menu.
     pub g_key: bool,
+    /// Whether an emote opens the menu for this player. None: it can't, for anyone or on Java.
+    pub emote: Option<bool>,
     /// Whether the player may use a command.
     pub may_use: &'a dyn Fn(&CommandSpec) -> bool,
 }
@@ -430,7 +434,7 @@ mod tests {
         let (all, pages) = (folder(), Pages::new());
         let hidden: Vec<String> = hidden.iter().map(|h| h.to_string()).collect();
         let may_use = |c: &CommandSpec| viewer.manages || c.op_level == 0;
-        f(Menu { all: &all, problems: &["junk.wasm is not used".into()], pages: &pages, hidden: &hidden, viewer, g_key: true, may_use: &may_use })
+        f(Menu { all: &all, problems: &["junk.wasm is not used".into()], pages: &pages, hidden: &hidden, viewer, g_key: true, emote: None, may_use: &may_use })
     }
 
     /// The words of a page (a list's note), and the names of what can be clicked.
@@ -505,7 +509,7 @@ mod tests {
     fn every_page_of_the_official_plugins_fits() {
         let all: Vec<_> = crate::pages::BUNDLED.iter().map(|(id, _)| plugin(id, PluginState::Running, &[], &[])).collect();
         let (pages, may_use) = (Pages::new(), |_: &CommandSpec| true);
-        let m = Menu { all: &all, problems: &[], pages: &pages, hidden: &[], viewer: OWNER, g_key: true, may_use: &may_use };
+        let m = Menu { all: &all, problems: &[], pages: &pages, hidden: &[], viewer: OWNER, g_key: true, emote: None, may_use: &may_use };
         for (id, _) in crate::pages::BUNDLED {
             let id = id.to_string();
             let spoilers = pages.get(&id).unwrap().spoilers.len();

@@ -10,6 +10,10 @@ item = true
 # A change counts from the next start of the server.
 g_key = true
 
+# On Bedrock, an emote opens the main menu. Needs the plugin "emotes". Players can turn it off
+# for themselves with /menu emote off.
+emote = true
+
 # Show the spoiler sections. Players still have to open them and say yes to a warning.
 spoilers = true
 

@@ -343,6 +343,11 @@ impl Create {
         self.remove_part(k);
     }
 
+    /// Every part that hangs together with this one.
+    pub fn component(&self, dim: u8, start: crate::kinetics::Pos) -> Vec<crate::kinetics::Pos> {
+        kinetics::component(&View { parts: &self.parts, belt_of: &self.belt_of, conveyors: &self.conveyors, dim }, start)
+    }
+
     /// Works out again the networks of the parts marked dirty.
     fn solve_dirty(&mut self) {
         let mut done: HashSet<Key> = HashSet::new();
@@ -777,6 +782,30 @@ impl Create {
         } else {
             self.placement(player, k, base.kind, d.style)
         };
+        // `LargeWaterWheelBlockItem.place`: a large wheel that does not fit goes one block
+        // further out from the side clicked (an upright wheel set on the ground stands a
+        // block up), else is not placed, and the player sees the space it needs.
+        if base.kind == Kind::LargeWaterWheel {
+            let axis = Part::new(base.kind, orient).rotation_axis();
+            if !crate::wheels::fits(k.0, k.1, axis) {
+                let f = Dir::from_name(crate::contraption::direction_name(face)).unwrap_or(Dir::Up);
+                let further = k.1.offset(f);
+                if f.axis() != axis && crate::wheels::free(k.0, further) && crate::wheels::fits(k.0, further, axis) {
+                    let part = Part::new(base.kind, orient);
+                    let there = state::block_pos(&(k.0, further));
+                    if server::set_block(there, &blocks::block_id(part)).is_ok() {
+                        if player.game_mode != GameMode::Creative {
+                            server::take_item(player.id, &blocks::item_id(base.kind), 1);
+                        }
+                        server::play_sound(place_sound(base.kind), there.center(), 1.0, 0.8, None);
+                        self.add_part((k.0, further), part, State::default());
+                    }
+                } else {
+                    crate::wheels::not_enough_space(player, k.0, k.1, axis);
+                }
+                return Outcome::Cancel;
+            }
+        }
         let part = Part::new(base.kind, orient);
         let mut st = State::default();
         if matches!(base.kind, Kind::CreativeMotor | Kind::SpeedController) {
@@ -1301,6 +1330,9 @@ impl Plugin for Create {
             for m in crate::compendium::messages() {
                 server::publish("compendium:recipes", &m);
             }
+            return Outcome::Allow;
+        }
+        if crate::guest::message(self, &topic, &payload) {
             return Outcome::Allow;
         }
         if topic != "create:speed?" {

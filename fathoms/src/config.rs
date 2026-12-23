@@ -120,6 +120,9 @@ impl Config {
         clean(&mut c.bosses.health_per_player, 5.0);
         clean(&mut c.bosses.return_days, 10_000.0);
         c.players.air_seconds = c.players.air_seconds.clamp(10, 86_400);
+        if let Some(unknown) = c.world.without.iter().find(|id| crate::places::named(id).is_none()) {
+            return Err(format!("config.toml: `without` names \"{unknown}\", and there is no such place"));
+        }
         Ok(c)
     }
 
