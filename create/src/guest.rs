@@ -153,7 +153,9 @@ fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32, Str
             c.basins.remove(&k);
             c.chutes.remove(&k);
             c.tunnels.remove(&k);
-            c.depots.remove(&k);
+            if let Some(d) = c.depots.remove(&k) {
+                crate::belt::hide(d.shown);
+            }
             rows.push((k, kind, data));
         }
     }

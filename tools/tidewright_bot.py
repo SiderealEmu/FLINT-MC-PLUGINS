@@ -12,14 +12,16 @@ naming ShipOp at level 4, allow_flight = true, and a flat world that is a sea of
     python3 tools/tidewright_bot.py ops > <server folder>/ops.json
     python3 tools/tidewright_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-The parts are boat, submarine and steam; all of them when none is named. The scripted client is
+The parts are boat, submarine, steam and cargo; all of them when none is named. The scripted client is
 not carried by what it stands on, so the bot walks along with the ship it is on.
 """
 
 import json
 import math
+import os
 import re
 import struct
+import subprocess
 import sys
 import time
 
@@ -353,9 +355,69 @@ def steam(c):
     expect(lit == ["blaze_burner_kindled"], f"her burner is back and still burns ({lit})")
 
 
+def cargo(c):
+    """A raft with a belt, a depot and a basin: Create's machines come back with what they hold.
+    With FLINT_RESTART (a command that starts the server again with the same world) she is also
+    left at sea over a restart, with the bot aboard."""
+    op = c.op
+    x, z = 600, 0
+    op.run(f"tp {NAME} {x}.5 2 {z}.5", 1.5)
+    op.run(f"fill {x - 4} -1 {z - 4} {x + 4} -1 {z + 4} oak_planks", 0.2)
+    op.run(f"setblock {x} 0 {z + 1} tidewright:helm[facing=south]", 0.1)
+    op.run(f"setblock {x - 4} 0 {z - 2} create:creative_motor[facing=east]", 0.1)
+    # Something at both ends, so that what lies on the belt stays on it.
+    op.run(f"setblock {x - 3} 0 {z - 3} oak_planks", 0.1)
+    op.run(f"setblock {x - 3} 0 {z + 3} oak_planks", 0.1)
+    op.run(f"setblock {x + 2} 0 {z - 3} create:depot", 0.1)
+    op.run(f"setblock {x + 3} 0 {z} barrel", 0.1)
+    for i in (0, 4):
+        op.run(f"setblock {x - 3} 0 {z - 2 + i} create:shaft[axis=x]", 0.1)
+    op.run(f"clear {NAME}", 0.1)
+    op.run(f"give {NAME} create:belt_connector", 0.3)
+    op.run(f"tp {NAME} {x - 1}.5 0 {z}.5", 0.6)
+    op.use_on(x - 3, 0, z - 2)
+    op.pump(0.3)
+    op.use_on(x - 3, 0, z + 2)
+    op.pump(0.8)
+    held = [k for k in ("belt", "belt_pulley") if c.passed(f"if block {x - 3} 0 {z} create:{k}")]
+    expect(held, f"a belt lies on her deck ({held})")
+    op.run(f"clear {NAME}", 0.1)
+    op.run(f"give {NAME} diamond 5", 0.3)
+    op.use_on(x + 2, 0, z - 3)
+    op.pump(0.4)
+    on = " ".join(op.run(f"create info {x + 2} 0 {z - 3}", 0.3))
+    op.run(f'summon item {x - 3}.5 1.2 {z}.5 {{Item:{{id:"minecraft:diamond",count:3}}}}', 5.0)
+    belt = " ".join(op.run(f"create info {x - 3} 0 {z}", 0.3))
+    op.run(f"tp {NAME} {x}.5 0 {z + 2}.5", 0.5)
+    op.use_on(x, 0, z + 1)
+    op.pump(1.0)
+    c.on = (0, 0.5, 2)
+    c.answer(0)
+    s = c.follow()
+    expect(s, f"she casts off ({s}, depot: {on})")
+    if os.environ.get("FLINT_RESTART"):
+        op.pump(1.0)
+        subprocess.run(os.environ["FLINT_RESTART"], shell=True, check=True)
+        c.op = op = join(NAME, sys.argv[4])
+        with_boxes(op)
+        op.pump(3.0)
+        s = c.ship()
+        expect(s and s[0] > 80, f"she is still at sea after a restart ({s})")
+        expect(s and math.dist(op.pos, s[1:4]) < 4, f"and who left aboard is aboard ({op.pos})")
+    c.use((0, 1, 1), (0, 0.5, 2))
+    x, y, z = dock(c, 0)
+    now = " ".join(op.run(f"create info {x + 2} {y + 1} {z - 3}", 0.3))
+    expect("iamond" in on and on == now, f"the depot still holds the diamonds ({now})")
+    now = " ".join(op.run(f"create info {x - 3} {y + 1} {z}", 0.3))
+    lies = " ".join(op.run("data get entity @e[type=item,tag=create_belt,limit=1]", 0.4))
+    expect("16 RPM" in belt and belt == now and "count: 3" in lies, f"the belt runs again with what lay on it ({now}, {lies})")
+    r = " ".join(op.run(f"kill @e[type=item,x={x - 9},y=-6,z={z - 9},dx=18,dy=12,dz=18]", 0.4))
+    expect("2 entities" in r, f"nothing was dropped: only the two shown items are there ({r})")
+
+
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
-    parts = sys.argv[5:] or ["boat", "submarine", "steam"]
+    parts = sys.argv[5:] or ["boat", "submarine", "steam", "cargo"]
     javabot.setup(host, port, out, {})
     op = join(NAME, out)
     with_boxes(op)
