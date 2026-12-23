@@ -1,0 +1,10 @@
+[package]
+name = "titles"
+version = "0.1.0"
+edition = "2024"
+description = "Shows a plugin's title through Biome Titles, so that all titles look alike and wait for each other"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]
+flint-plugin = { workspace = true }

@@ -44,7 +44,7 @@ A Flint server only loads plugins built for its own plugin API version. The plug
 built for 0.55 (the version of `flint-plugin` in `Cargo.lock`).
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
-that a plugin can save.
+that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`.
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
 

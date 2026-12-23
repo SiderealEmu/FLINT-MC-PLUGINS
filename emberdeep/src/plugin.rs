@@ -444,7 +444,7 @@ impl Plugin for Emberdeep {
             let all: Vec<String> = BIOMES.iter().map(|(id, name, colour, about)| format!("emberdeep:{id}|{name}|{colour}|{about}")).collect();
             server::publish("biometitles:biome", &all.join("\n"));
         }
-        Outcome::Unhandled
+        Outcome::Allow // Who answers `Unhandled` is not asked again.
     }
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
@@ -854,7 +854,10 @@ impl Emberdeep {
         sound(b.roar, at, 2.0, 0.6);
         particles("minecraft:explosion_emitter", &at, 1, 0.0, 0.0);
         for p in &near {
-            p.send_title(&format!("§6{}", b.name), &format!("§7{}", b.greeting));
+            let (name, line) = (format!("§6{}", b.name), format!("§7{}", b.greeting));
+            if !titles::show_now(p, &name, &line) {
+                p.send_title(&name, &line);
+            }
         }
         if let Err(e) = storage::set(&format!("boss/{}", mob.uuid), format!("{} {}", b.id, save_pos(w.altar))) {
             log(LogLevel::Warn, &format!("a boss cannot be saved: {e}"));
@@ -947,7 +950,10 @@ impl Emberdeep {
             server::give_experience(p.id, 250);
             let key = format!("beaten/{}/{}", p.uuid, b.id);
             let _ = storage::set(&key, storage::get_as::<u32>(&key).unwrap_or(0) + 1);
-            p.send_title("§6Victory", &format!("§7{} is no more", b.name));
+            let (name, line) = ("§6Victory", format!("§7{} is no more", b.name));
+            if !titles::show_now(p, name, &line) {
+                p.send_title(name, &line);
+            }
         }
         if self.config.bosses.announce && !winners.is_empty() {
             let names: Vec<&str> = winners.iter().map(|p| p.name.as_str()).collect();

@@ -3,16 +3,19 @@
 //!
 //! - [`walk`]: when a player has come into a biome.
 //! - [`names`]: what it is called and how that looks.
+//! - [`java`]: how Java shows it high up and small. For Bedrock a file of its interface
+//!   (`assets/hud_screen.json`) says that, for all titles.
 //! - [`config`]: the settings.
 
 pub mod config;
+pub mod java;
 pub mod names;
 pub mod walk;
 
 use config::Config;
 use flint_plugin::prelude::*;
 use flint_plugin::{storage, warn};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use walk::{Entered, Walk};
 
 /// How often players are looked at, in ticks.
@@ -26,6 +29,14 @@ struct Look {
     about: String,
 }
 
+struct Title {
+    name: String,
+    line: String,
+    /// With its pitch.
+    sound: Option<(String, f32)>,
+    chat: Option<String>,
+}
+
 struct Visitor {
     /// None until the land around them is loaded.
     walk: Option<Walk>,
@@ -33,6 +44,9 @@ struct Visitor {
     found: Vec<String>,
     /// They turned the titles off.
     off: bool,
+    /// Titles that wait, and the tick the one on the screen is gone.
+    titles: VecDeque<Title>,
+    busy: u64,
 }
 
 struct BiomeTitles {
@@ -60,10 +74,34 @@ fn read_look(line: &str) -> Option<(String, Look)> {
     (id.contains(':') && !name.is_empty()).then(|| (id.to_string(), Look { name: name.to_string(), colour: colour.unwrap_or_else(|| names::colour(id)), about }))
 }
 
+/// What `biometitles:title` says: `player id|name|line below`.
+fn read_title(payload: &str) -> Option<(Player, &str, &str)> {
+    let mut parts = payload.splitn(3, '|');
+    let player = server::get_player(parts.next()?.parse().ok()?)?;
+    Some((player, parts.next()?, parts.next().unwrap_or("")))
+}
+
+fn draw(p: &Player, name: &str, line: &str, [fade_in, stay, fade_out]: [u32; 3]) {
+    let send = |title: &str, below: &str| server::send_title(p.id, title, below, fade_in, stay, fade_out);
+    // An empty text is a space: else the line of the title before stays.
+    let below = if line.is_empty() { " " } else { line };
+    if p.edition == Edition::Bedrock {
+        return send(name, below);
+    }
+    // True for who has the pack, which holds the fonts.
+    if server::can_show_pictures(p.id)
+        && let Some(text) = java::text(name, line)
+    {
+        return send(" ", &text);
+    }
+    // The smaller of the game's own two.
+    send(" ", name);
+}
+
 impl Visitor {
     fn load(p: &Player) -> Visitor {
         let found = storage::get(&found_key(&p.uuid)).unwrap_or_default();
-        Visitor { walk: None, found: found.split(',').filter(|b| !b.is_empty()).map(str::to_string).collect(), off: storage::get(&off_key(&p.uuid)).is_some() }
+        Visitor { walk: None, found: found.split(',').filter(|b| !b.is_empty()).map(str::to_string).collect(), off: storage::get(&off_key(&p.uuid)).is_some(), titles: VecDeque::new(), busy: 0 }
     }
 }
 
@@ -81,10 +119,8 @@ impl BiomeTitles {
         format!("§{}{}", self.config.colour(id).unwrap_or(colour), self.config.name(id).unwrap_or(&name))
     }
 
-    fn show(&self, p: &Player, biome: &str, dimension: Option<&str>, new: bool) {
-        let (title, line) = names::screen(&self.biome(biome), dimension.map(|d| self.dimension(d)).as_deref(), new, self.config.big);
-        let [fade_in, stay, fade_out] = self.config.times();
-        server::send_title(p.id, &title, &line, fade_in, stay, fade_out);
+    fn show(&mut self, p: &Player, biome: &str, dimension: Option<&str>, new: bool, now: u64) {
+        let (name, line) = names::screen(&self.biome(biome), dimension.map(|d| self.dimension(d)).as_deref(), new);
         let c = &self.config;
         let sound = if new && !c.new_sound.is_empty() {
             &c.new_sound
@@ -93,14 +129,37 @@ impl BiomeTitles {
         } else {
             &c.sound
         };
-        if !sound.is_empty() {
-            server::play_sound(sound, p.location, 1.0, if new { 0.6 } else { 1.0 }, Some(p.id));
+        let sound = (sound.clone(), if new { 0.6 } else { 1.0 });
+        let chat = self.looks.get(biome).filter(|l| new && !l.about.is_empty()).map(|l| format!("{}§7: {}", self.biome(biome), l.about));
+        self.queue(p, Title { name, line, sound: Some(sound), chat }, dimension.is_some(), now);
+    }
+
+    /// Shows a title when the one on the screen is gone, or at once and in its place.
+    fn queue(&mut self, p: &Player, title: Title, at_once: bool, now: u64) {
+        let v = self.visitors.entry(p.id).or_insert_with(|| Visitor::load(p));
+        if at_once {
+            v.titles.clear();
+            v.busy = 0;
         }
-        if new
-            && let Some(l) = self.looks.get(biome)
-            && !l.about.is_empty()
-        {
-            p.send_message(&format!("{}§7: {}", self.biome(biome), l.about));
+        // Nobody wants to read about where they were half a minute ago.
+        if v.titles.len() < 3 {
+            v.titles.push_back(title);
+        }
+        self.next(p, now);
+    }
+
+    /// Shows the title that waits, if it is its turn.
+    fn next(&mut self, p: &Player, now: u64) {
+        let Some(v) = self.visitors.get_mut(&p.id).filter(|v| now >= v.busy) else { return };
+        let Some(t) = v.titles.pop_front() else { return };
+        let times = self.config.times();
+        v.busy = now + times.iter().map(|t| *t as u64).sum::<u64>();
+        draw(p, &t.name, &t.line, times);
+        if let Some((sound, pitch)) = t.sound.filter(|s| !s.0.is_empty()) {
+            server::play_sound(&sound, p.location, 1.0, pitch, Some(p.id));
+        }
+        if let Some(chat) = t.chat {
+            p.send_message(&chat);
         }
     }
 
@@ -132,7 +191,7 @@ impl BiomeTitles {
             return;
         }
         walk.told(now);
-        self.show(p, &biome, dimension, new);
+        self.show(p, &biome, dimension, new, now);
     }
 
     fn command(&mut self, sender: &CommandSender, args: &[&str]) -> Result<(), String> {
@@ -159,10 +218,10 @@ impl BiomeTitles {
             }
             ["show", biome] if admin => {
                 let p = player()?;
-                self.show(p, &names::full(biome), None, true);
+                self.show(p, &names::full(biome), None, true, server::current_tick());
             }
             ["reload"] if admin => {
-                self.config = Config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
+                self.config = Config::parse(&config::text()).map_err(|e| format!("config.toml: {e}"))?;
                 server::reply("§aThe settings of Biome Titles are read again.");
             }
             ["show" | "reload", ..] if !admin => return Err("You may not do that".into()),
@@ -173,13 +232,17 @@ impl BiomeTitles {
 }
 
 impl Plugin for BiomeTitles {
+    fn content() -> Content {
+        java::files(Content::new()).bedrock_file("ui/hud_screen.json", include_str!("../assets/hud_screen.json"))
+    }
+
     fn enable() -> Result<Self, String> {
         flint_plugin::permission::declare(ADMIN, "Try out biome titles and read the settings again", 2)?;
         Command::new("biometitles")
             .description("The biomes you have found, and whether their names show")
             .usage("/biometitles [found | on | off | show <biome> | reload]")
             .register()?;
-        let config = Config::parse(&flint_plugin::config_text(config::DEFAULT)).unwrap_or_else(|e| {
+        let config = Config::parse(&config::text()).unwrap_or_else(|e| {
             warn!("config.toml is not used: {e}");
             Config::default()
         });
@@ -199,6 +262,7 @@ impl Plugin for BiomeTitles {
         self.visitors.retain(|id, _| ids.contains(id));
         for p in &online {
             self.look_at(p, now);
+            self.next(p, now);
         }
         Outcome::Unhandled
     }
@@ -212,7 +276,13 @@ impl Plugin for BiomeTitles {
         if topic == "biometitles:biome" {
             self.looks.extend(payload.lines().filter_map(read_look));
         }
-        Outcome::Unhandled
+        if let "biometitles:title" | "biometitles:title_now" = topic.as_str()
+            && let Some((p, name, line)) = read_title(&payload)
+        {
+            let title = Title { name: name.into(), line: line.into(), sound: None, chat: None };
+            self.queue(&p, title, topic.ends_with("now"), server::current_tick());
+        }
+        Outcome::Allow // Who answers `Unhandled` is not asked again.
     }
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {

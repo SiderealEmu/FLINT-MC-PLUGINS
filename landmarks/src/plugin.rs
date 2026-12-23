@@ -404,7 +404,9 @@ impl Landmarks {
         let _ = storage::set(&format!("found/{}", p.uuid), all.join(","));
         if self.config.players.titles {
             // Names are too wide for the big line of some screens.
-            p.send_title("§6Discovered", &format!("§e{}", q.name));
+            if !titles::show(p, &format!("§e{}", q.name), "§6Discovered") {
+                p.send_title("§6Discovered", &format!("§e{}", q.name));
+            }
             p.send_action_bar(&format!("§7{}", q.about));
             server::play_sound("minecraft:block.amethyst_block.chime", p.location, 1.0, 0.6, Some(p.id));
             if PLACES.iter().all(|q| found.contains(q.id)) {

@@ -29,14 +29,14 @@ if sys.argv[1] == "prepare":
         json.dump([{"uuid": str(uuid.UUID(bytes=bytes(h))), "name": "BiomeOp", "level": 4, "bypassesPlayerLimit": False}], f)
     os.makedirs(f"{folder}/plugins/biometitles", exist_ok=True)
     with open(f"{folder}/plugins/biometitles/config.toml", "w") as f:
-        f.write('settle_seconds = 1.0\nrepeat_seconds = 15\ngap_seconds = 1\nskip = ["river"]\n[names]\ndesert = "The Dry Sea"\n[colours]\ndesert = "gold"\n')
+        f.write('settle_seconds = 1.0\nrepeat_seconds = 15\ngap_seconds = 1\nfade_in_seconds = 0.2\nstay_seconds = 0.6\nfade_out_seconds = 0.2\nskip = ["river"]\n[names]\ndesert = "The Dry Sea"\n[colours]\ndesert = "gold"\n')
     sys.exit(0)
 
 sys.path.insert(0, sys.argv[1])
 import javabot  # noqa: E402
 from plugin_bot import join, text  # noqa: E402
 
-SUBTITLE, TITLE = 115, 117
+SUBTITLE = 115
 RESULTS = []
 
 
@@ -51,15 +51,19 @@ def main():
     op = join("BiomeOp", out)
 
     def screen():
-        """The titles that came since the last look, as (title, line below)."""
-        shown, below = [], None
+        """The titles that came since the last look, as (name, line below)."""
+        shown = []
         for pid, data in op.pk:
             if pid == SUBTITLE:
-                below = plain(text(data, 0)[0])
-            elif pid == TITLE:
-                shown.append((plain(text(data, 0)[0]), below))
+                shown.append(read(plain(text(data, 0)[0])))
         op.pk.clear()
         return shown
+
+    def read(s):
+        """Name and line are in alphabets of their own (biometitles/src/java.rs)."""
+        name = "".join(chr(ord(c) - 0xE000 + 32) for c in s if 0xE000 <= ord(c) < 0xE0E0)
+        line = "".join(chr(ord(c) - 0xE0E0 + 32) for c in s if 0xE0E0 <= ord(c) < 0xE1C0)
+        return name, line
 
     def plain(s):
         return re.sub("§.", "", s)
@@ -93,12 +97,12 @@ def main():
     expect("River" not in before, "and says nothing of a biome that is left out")
 
     s = go(DESERT)
-    expect(s == [("The Dry Sea", "New biome")], f"a first visit has big letters, and the owner's name for it ({s})")
+    expect(s == [("The Dry Sea", "New biome")], f"a first visit says so, with the owner's name for it ({s})")
     chimes = [snd for snd in op.sounds if "chime" in snd[0]]
     expect(len(chimes) == 1, f"and a chime ({chimes})")
     op.run("biometitles show windswept_gravelly_hills", 0.6)
     s = screen()
-    expect(s == [(" ", "New biome: Windswept Gravelly Hills")], f"a long name goes below ({s})")
+    expect(s == [("Windswept Gravelly Hills", "New biome")], f"a long name goes above the line too ({s})")
 
     s = go(RIVER)
     expect(s == [], f"a biome that is left out shows nothing ({s})")
@@ -120,6 +124,7 @@ def main():
     s = screen()
     expect(len(s) == 1 and s[0][0] == "The Nether" and s[0][1].startswith("New biome: "), f"the Nether says its name and the biome ({s})")
     chat = [plain(c) for c in op.chat]
+    expect(not any("title" in c for c in chat), "no operator is told of every title")
     name = s[0][1].removeprefix("New biome: ") if s else "?"
     expect(any(c.startswith(name + ": ") for c in chat), f"Emberdeep's biome has its line in the chat ({chat[-2:]})")
     op.pk.clear()
@@ -128,7 +133,15 @@ def main():
     expect(s == [("The Overworld", "Cherry Grove")], f"the way back does too ({s})")
 
     s = go(DESERT)
-    expect(s == [(" ", "The Dry Sea")], f"a biome seen before has small letters ({s})")
+    expect(s == [("The Dry Sea", "")], f"a biome seen before has only its name ({s})")
+
+    op.pk.clear()
+    op.run("biometitles off", 0.2)
+    op.run("emberdeep boss cinder_king", 1.0)
+    s = screen()
+    expect(len(s) == 1 and s[0][0] == "The Cinder King" and s[0][1], f"another plugin's title has the same look, and a player who wants no biomes gets it too ({s})")
+    op.run("kill @e[type=!player]", 0.3)
+    op.run("biometitles on", 0.2)
 
     op.chat.clear()
     op.run("biometitles reload", 0.5)
