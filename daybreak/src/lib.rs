@@ -6,13 +6,16 @@
 //! game's own pictures.
 
 pub mod bedrock;
-pub mod clouds;
 pub mod look;
 
 use flint_plugin::prelude::*;
 use look::Look;
 
 struct Daybreak;
+
+/// Where there is cloud (tools/gen_clouds.py). It is all a Bedrock pack can change about clouds, so
+/// it is all we change on Java too.
+const CLOUDS: &[u8] = include_bytes!("../assets/clouds.png");
 
 /// The owner's settings.
 fn owner() -> (Look, Vec<String>) {
@@ -26,7 +29,8 @@ impl Plugin for Daybreak {
         for (path, json) in bedrock::files(&look) {
             c = c.bedrock_file(path, json.to_string());
         }
-        clouds::add(c)
+        c.java_file("minecraft/textures/environment/clouds.png", CLOUDS)
+            .bedrock_file("textures/environment/clouds.png", CLOUDS)
     }
 
     fn enable() -> Result<Self, String> {
