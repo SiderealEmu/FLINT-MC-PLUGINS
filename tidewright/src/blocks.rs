@@ -54,6 +54,11 @@ pub fn is_screw(state: &str) -> bool {
     matches!(id(state), SCREW | SCREW_HOUSING)
 }
 
+/// Create's blaze burner, however hot it is.
+pub fn is_burner(state: &str) -> bool {
+    id(state).starts_with("create:blaze_burner")
+}
+
 pub fn is_canvas(state: &str) -> bool {
     let i = id(state);
     i == CANVAS || i == "create:sail_frame" || i == "skywright:sailcloth" || (i.starts_with("create:") && i.ends_with("_sail"))
@@ -110,7 +115,7 @@ pub fn is_tight(state: &str) -> bool {
         return prop(state, "open") != Some("true");
     }
     let i = id(state);
-    if matches!(i, SCREW | RUDDER | OAR) {
+    if matches!(i, HELM | SCREW | RUDDER | OAR) {
         return false;
     }
     let p = path(state);

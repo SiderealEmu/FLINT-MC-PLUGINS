@@ -17,17 +17,21 @@ use std::collections::{HashMap, HashSet};
 pub const TAG: &str = "tidewright";
 /// Ticks a model takes to glide to where it is told to go. It is told that far ahead.
 const GLIDE: f64 = 4.0;
-/// How far in front of the middle of its housing the blades of a screw turn.
-const BLADES_OUT: f64 = 0.406;
+/// How far in front of the middle of its housing, just clear of it, the blades of a screw turn.
+const BLADES_OUT: f64 = 0.62;
 /// Who is this near sees the inside of a ship dry.
 const SEEN_FROM: f64 = 48.0;
 /// Nobody this near: she lies still.
 const AWAKE: f64 = 100.0;
 /// How long a place stays dry to the eye after the ship has left it, for clients that lag.
-const LINGER: u64 = 5;
+const LINGER: u64 = 3;
 /// Places a tick the sea fills, and a pump clears by hand and by engine.
 const POUR: f64 = 0.25;
 const PUMP: [f64; 2] = [0.1, 0.3];
+/// What the one at the wheel bails out of a ship without a pump.
+const BAIL: f64 = 0.03;
+/// Ticks a ship has to settle in the water after casting off before it can lap over her sides.
+const SETTLE: u32 = 100;
 
 struct Blades {
     at: Cell,
@@ -71,6 +75,7 @@ pub struct Ship {
     /// Hatches somebody else may have opened or shut.
     pub recheck: Vec<Cell>,
     pub unsaved: bool,
+    settle: u32,
     /// Blocks sailed with this pilot, and the deepest dive, since quests were last told.
     log: (f64, f64),
 }
@@ -104,7 +109,8 @@ fn takes_clicks(state: &str) -> bool {
         || i.ends_with("_gate")
         || is_store(state)
         || station(state).is_some()
-        || matches!(i, "create:blaze_burner" | "create:contraption_controls" | "create:contraption_controls_off")
+        || blocks::is_burner(state)
+        || matches!(i, "create:contraption_controls" | "create:contraption_controls_off")
 }
 
 pub fn station(state: &str) -> Option<Workstation> {
@@ -183,6 +189,7 @@ impl Ship {
             stores,
             recheck: Vec::new(),
             unsaved: true,
+            settle: 0,
             log: (0.0, 0.0),
         })
     }
@@ -355,6 +362,11 @@ impl Ship {
 
     // ---------- the helm ----------
 
+    /// She has just cast off.
+    pub fn launched(&mut self) {
+        self.settle = SETTLE;
+    }
+
     pub fn take_helm(&mut self, p: &Player) {
         self.let_go();
         self.pilot = Some(p.id);
@@ -518,12 +530,14 @@ impl Ship {
         self.find_surface();
         let up = self.surface.map_or(-1e6, |s| s - self.m.pos[1]);
         // Water in and out.
-        let mut changed = self.hull.seep(sea::line(up), POUR);
+        self.settle = self.settle.saturating_sub(1);
+        let mut changed = self.settle == 0 && self.hull.seep(sea::line(up), POUR);
         if tick % 20 == 0 {
             (_, self.worst, self.leak) = sea::strain(&self.hull, up);
         }
         let was = self.hull.water().round();
         let pumps = self.rig.pumps as f64 * PUMP[self.power.turns() as usize];
+        let pumps = if self.pilot.is_some() { pumps.max(BAIL) } else { pumps };
         let bilge = pumps > 0.0 && self.hull.water() > 0.0 && !self.hull.open(sea::line(up));
         if self.leak > 0.0 || bilge {
             self.hull.pump(if bilge { pumps } else { 0.0 } - self.leak);
@@ -610,8 +624,8 @@ impl Ship {
             self.veiled_at = Some(self.m);
             self.needed.clear();
             let top = self.surface.map_or(-1e6, |s| s + 0.2);
-            let soon = Motion { pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i] * 3.0), yaw: self.m.yaw + self.m.spin * 3.0, ..self.m };
-            let poses = [self.m, soon];
+            let soon = |t: f64| Motion { pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i] * t), yaw: self.m.yaw + self.m.spin * t, ..self.m };
+            let poses = [self.m, soon(2.5), soon(5.0)];
             let poses = if self.m.vel == [0.0; 3] && self.m.spin == 0.0 { &poses[..1] } else { &poses[..] };
             for c in &self.dry {
                 for m in poses {

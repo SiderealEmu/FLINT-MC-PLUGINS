@@ -14,8 +14,8 @@ pub const TANK_HOLDS: f64 = 8.0;
 const RISE: f64 = 0.16;
 /// Push of one screw at 64 RPM, one oar, and one block of canvas in a fair wind.
 const SCREW_PUSH: f64 = 2.0;
-const OAR_PUSH: f64 = 0.2;
-const CANVAS_PUSH: f64 = 0.07;
+const OAR_PUSH: f64 = 0.15;
+const CANVAS_PUSH: f64 = 0.045;
 const MOST_OARS: f64 = 8.0;
 const DRAG: f64 = 1.1;
 const TOP_SPEED: f64 = 0.7;
@@ -251,12 +251,18 @@ pub fn steer(rig: &Rig, m: &mut Motion, trim: &mut Trim, helm: Helm, drive: &Dri
     };
     // Air blown into the tanks lifts her more than empty ones would, as long as she is under.
     let least = if trim.hold.is_some() { -0.2 * rig.most_lift() } else { 0.0 };
-    let step = (most / 50.0).max(0.4);
+    let step = (most / 30.0).max(0.4);
     trim.ballast = (trim.ballast + (wanted - trim.ballast).clamp(-step, step)).clamp(least, most);
     m.vel[1] += GRAVITY * (lift - weight - trim.ballast) / mass;
+    // Once she is under, her planes do the rest: a dive must not take for ever because her
+    // tanks are only just big enough.
+    if let (Some(v), true) = (goal, helm.climb != 0.0 && up > top && rig.dives() && flooded < 0.05 * rig.most_lift()) {
+        m.vel[1] += (v - m.vel[1]) * 0.06;
+    }
     // Water slows her, the air does not.
     let wet = (lift / rig.most_lift().max(0.1)).clamp(0.0, 1.0);
-    m.vel[1] = (m.vel[1] * (0.99 - 0.05 * wet)).clamp(-0.6, 0.35);
+    let slows = if trim.hold.is_some() || flooded > 1.0 { 0.05 } else { 0.14 };
+    m.vel[1] = (m.vel[1] * (0.99 - slows * wet)).clamp(-0.6, 0.35);
 
     // Ahead and astern along the keel; she slips sideways only a little.
     let ahead = turned(rig.ahead, m.yaw);

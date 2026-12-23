@@ -34,6 +34,8 @@ struct Plan {
     middle: BlockPos,
     /// Counted from there.
     blocks: Vec<(Cell, String)>,
+    /// Blocks that only touch her with an edge.
+    left: usize,
     /// She only wants to know what she is like.
     ask: bool,
     power: Power,
@@ -106,7 +108,6 @@ fn did(who: &str, what: &str, amount: u32) {
 /// What a ship can do, in a few lines.
 fn report(hull: &Hull, rig: &Rig, power: &Power) -> String {
     let mut s = format!("Blocks: {}\nWeight: {:.0} of the {:.0} she can carry\n", hull.blocks.len(), rig.weight, rig.most_lift());
-    let top = hull.hi[1] as f64 + 0.5;
     match rig.floats(rig.weight) {
         None => s += "\n§cShe would sink.§r Close her hull so there is air inside, or build her of lighter blocks.\n",
         Some(up) => {
@@ -120,7 +121,10 @@ fn report(hull: &Hull, rig: &Rig, power: &Power) -> String {
             if h.water() > 0.0 && rig.floats(rig.weight + h.water()).is_none() {
                 s += "\n§cWater would come in over her sides, and she would sink.§r Build the sides higher, or close the holes below the water.\n";
             } else {
-                s += &format!("She floats with {:.1} blocks above the water.\n", (top - up).max(0.0));
+                s += &format!("She floats, {:.1} blocks deep in the water.\n", up - hull.lo[1] as f64 + 0.5);
+                if h.water() >= 1.0 {
+                    s += "§6The sea comes in somewhere:§r there is a hole below the water, or a side is too low.\n";
+                }
             }
         }
     }
@@ -156,7 +160,8 @@ fn report(hull: &Hull, rig: &Rig, power: &Power) -> String {
         s += &format!("Driven by {}.", drives.join(", "));
     }
     if power.needs_fuel() {
-        s += &format!("\nFuel in the burners: {:.0} minutes. She takes more coal from the chests aboard.", power.fuel / power.burners as f64 / 1200.0);
+        let left = (power.fuel / power.burners as f64 / 20.0) as u64;
+        s += &format!("\nFuel in the burners for {}:{:02}. She takes more coal from the chests aboard.", left / 60, left % 60);
     }
     s
 }
@@ -194,6 +199,7 @@ impl Tidewright {
         if found.iter().any(|(c, _)| !server::is_loaded(helm.offset(c[0], c[1], c[2]))) {
             return Err("Part of the ship is too far away.".into());
         }
+        let left = hull::left_behind(&found, |c| server::get_block(helm.offset(c[0], c[1], c[2])));
         let mid: Cell = std::array::from_fn(|i| {
             let (lo, hi) = found.iter().fold((i32::MAX, i32::MIN), |(a, b), (c, _)| (a.min(c[i]), b.max(c[i])));
             (lo + hi).div_euclid(2)
@@ -205,8 +211,8 @@ impl Tidewright {
             blocks.into_iter().map(|(c, s)| (c, if id(&s) == blocks::SCREW { blocks::renamed(&s, blocks::SCREW_HOUSING) } else { s })).collect();
         let world = |c: &Cell| [middle.x + c[0], middle.y + c[1], middle.z + c[2]];
         let of = |f: fn(&str) -> bool| list(blocks.iter().filter(|(_, s)| f(s)).map(|(c, _)| world(c)));
-        let (screws, burners) = (of(blocks::is_screw), of(|s| id(s) == "create:blaze_burner"));
-        let plan = Plan { who, helm, middle, blocks, ask, power: Power::default(), wet: HashSet::new() };
+        let (screws, burners) = (of(blocks::is_screw), of(blocks::is_burner));
+        let plan = Plan { who, helm, middle, blocks, left, ask, power: Power::default(), wet: HashSet::new() };
         let t = self.wait(Pending::Plant(plan));
         server::publish("create:plant?", &format!("{t} {} {screws} {burners}", dims::code(helm.dimension)));
         Ok(())
@@ -219,7 +225,11 @@ impl Tidewright {
         let Some(p) = player(plan.who) else { return };
         if plan.ask {
             let hull = Hull::of(plan.blocks.iter().cloned());
-            let form = Form::menu("Ready to cast off?", &report(&hull, &Rig::of(&hull), &plan.power)).button("Cast off").button("Name her").button("Not yet");
+            let mut about = report(&hull, &Rig::of(&hull), &plan.power);
+            if plan.left > 0 {
+                about += &format!("\n§6{} blocks touch her only at an edge and will stay behind.§r Join them side to side.", plan.left);
+            }
+            let form = Form::menu("Ready to cast off?", &about).button("Cast off").button("Name her").button("Not yet");
             if let Ok(f) = panels::show_form(&p, &form) {
                 self.forms.insert(f, Asked::CastOff(plan.helm));
             }
@@ -280,6 +290,7 @@ impl Tidewright {
                 }
             }
         }
+        ship.launched();
         ship.save();
         ship.look_round(&server::online_players());
         if let Some(p) = &p {
@@ -598,7 +609,7 @@ impl Tidewright {
             server::play_sound(&format!("minecraft:block.{what}.{}", if open { "open" } else { "close" }), l, 1.0, 1.0, None);
             return;
         }
-        if id(state) == "create:blaze_burner" {
+        if blocks::is_burner(state) {
             let item = p.held_item.as_ref().map(|i| i.id.clone()).unwrap_or_default();
             if s.power.fuel < 0.0 || !s.power.needs_fuel() {
                 return p.send_action_bar("§7This burner needs nothing.");
@@ -684,7 +695,7 @@ impl Tidewright {
         }
         match self.pending.remove(&t).map(|(_, p)| p) {
             Some(Pending::Plant(plan)) => {
-                let burners = plan.blocks.iter().filter(|(_, s)| id(s) == "create:blaze_burner").count();
+                let burners = plan.blocks.iter().filter(|(_, s)| blocks::is_burner(s)).count();
                 let power = Power::read(rest, burners, [plan.middle.x, plan.middle.y, plan.middle.z]);
                 self.surveyed(plan, Some(power.unwrap_or_default()));
             }

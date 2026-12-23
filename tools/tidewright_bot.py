@@ -296,9 +296,66 @@ def submarine(c):
     expect("1 block" in r, f"her motor is back ({r})")
 
 
+def steam(c):
+    """A barge with a boiler, a steam engine and a coal fire: her screw runs on fuel at sea."""
+    op = c.op
+    x, z = 400, 0
+    op.run(f"tp {NAME} {x + 7}.5 2 {z}.5", 1.5)
+    op.run(f"fill {x} -1 {z - 3} {x + 14} 0 {z + 3} oak_planks", 0.3)
+    op.run(f"fill {x + 1} 0 {z - 2} {x + 13} 0 {z + 2} air", 0.3)
+    # Water comes in through the floor and is pumped into the boiler.
+    op.run(f"fill {x + 3} -1 {z} {x + 3} 0 {z} create:fluid_pipe", 0.1)
+    op.run(f"setblock {x + 3} 1 {z} create:mechanical_pump[facing=up]", 0.1)
+    op.run(f"fill {x + 3} 2 {z} {x + 8} 2 {z} create:fluid_pipe", 0.1)
+    op.run(f"setblock {x + 9} 0 {z} create:blaze_burner", 0.1)
+    op.run(f"fill {x + 9} 1 {z} {x + 9} 4 {z} create:fluid_tank", 0.1)
+    op.run(f"setblock {x + 10} 2 {z} create:steam_engine", 0.1)
+    op.run(f"setblock {x + 12} 2 {z} create:shaft[axis=z]", 0.1)
+    op.run(f"setblock {x + 4} 1 {z} create:cogwheel", 0.1)
+    op.run(f"setblock {x + 5} 1 {z + 1} create:large_cogwheel", 0.1)
+    op.run(f"setblock {x + 5} 0 {z + 1} create:creative_motor[facing=up]", 0.1)
+    # Down to the screw, which has to be in the water.
+    op.run(f"fill {x + 12} -1 {z + 1} {x + 12} 2 {z + 1} create:encased_chain_drive[axis=z]", 0.1)
+    op.run(f"fill {x + 12} -1 {z + 2} {x + 12} -1 {z + 3} create:shaft[axis=z]", 0.1)
+    op.run(f"setblock {x + 12} -1 {z + 4} tidewright:screw[facing=south]", 0.1)
+    op.run(f"setblock {x + 7} 0 {z + 1} tidewright:helm[facing=south]", 0.1)
+    op.run(f"setblock {x + 7} 0 {z + 3} barrel{{Items:[{{Slot:0b,id:\"minecraft:coal\",count:9}}]}}", 0.1)
+    op.run(f"give {NAME} coal 8", 0.2)
+    op.run(f"tp {NAME} {x + 8}.5 0 {z + 1}.5", 0.8)
+    for _ in range(2):
+        op.use_on(x + 9, 0, z)
+        op.pump(0.5)
+    told = ""
+    for _ in range(12):
+        op.pump(1.5)
+        told = " ".join(op.run(f"create info {x + 12} -1 {z + 3}", 0.3))
+        if "16 RPM" in told or "32 RPM" in told or "64 RPM" in told:
+            break
+    expect("RPM" in told and " 0 RPM" not in told, f"steam turns the shaft ({told} / {' '.join(op.run(f'create info {x + 9} 1 {z}', 0.3))})")
+    op.use_on(x + 7, 0, z + 1)
+    op.pump(1.0)
+    d = json.dumps(dialog(op) or {})
+    expect("1 of 1 screws" in d and "Fuel in the burners" in d, f"the wheel knows about her engine and her fire ({d[:700]})")
+    c.on = (0, 0, 1.5)
+    c.answer(0)
+    s = c.follow()
+    expect(s, f"she casts off ({s})")
+    if not s:
+        return
+    before = " ".join(op.run("vessel info", 0.4))
+    c.keys(FORWARD, 8)
+    f = c.follow()
+    expect(f[3] < s[3] - 5, f"steam drives her ({s} -> {f})")
+    expect("Fuel in the burners for" in before, f"her fire has fuel ({before[-140:]})")
+    c.keys(BACK, 5)
+    x, y, z = dock(c, 0)
+    lit = [b for b in ("blaze_burner", "blaze_burner_kindled") if "1 block" in " ".join(op.run(f"fill {x - 9} {y - 6} {z - 9} {x + 9} {y + 6} {z + 9} minecraft:gold_block replace create:{b}", 0.5))]
+    expect(lit == ["blaze_burner_kindled"], f"her burner is back and still burns ({lit})")
+
+
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
-    parts = sys.argv[5:] or ["boat", "submarine"]
+    parts = sys.argv[5:] or ["boat", "submarine", "steam"]
     javabot.setup(host, port, out, {})
     op = join(NAME, out)
     with_boxes(op)

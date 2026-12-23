@@ -60,6 +60,29 @@ pub fn gather(mut look: impl FnMut(Cell) -> String) -> Result<Vec<(Cell, String)
     Ok(out)
 }
 
+/// Blocks that touch a ship's only with an edge: they stay behind, which their builder may not
+/// expect.
+pub fn left_behind(ship: &[(Cell, String)], mut look: impl FnMut(Cell) -> String) -> usize {
+    let mine: HashSet<Cell> = ship.iter().map(|(c, _)| *c).collect();
+    let mut near = HashSet::new();
+    for c in &mine {
+        for (i, a) in SIDES.iter().enumerate() {
+            for b in SIDES.iter().skip(i + 1) {
+                let n = add(add(*c, *a), *b);
+                if !mine.contains(&n) {
+                    near.insert(n);
+                }
+            }
+        }
+    }
+    near.into_iter()
+        .filter(|c| {
+            let s = look(*c);
+            !blocks::is_land(&s) && blocks::id(&s) != blocks::BOLLARD && !SIDES.iter().any(|d| mine.contains(&add(*c, *d)))
+        })
+        .count()
+}
+
 /// A room of the ship: empty places water cannot simply stand in, joined to each other.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Room {
@@ -423,5 +446,16 @@ pub mod tests {
         assert_eq!(gather(world).unwrap().len(), 6);
         assert_eq!(gather(|c| if c == [0; 3] { "tidewright:helm".into() } else { PLANKS.into() }), Err(Trouble::TooBig));
         assert_eq!(gather(|c| if c[0] == 1 { "tidewright:helm".into() } else { "minecraft:air".into() }), Err(Trouble::TwoHelms));
+    }
+
+    #[test]
+    fn what_hangs_on_by_an_edge_stays_behind() {
+        let look = |c: Cell| match c {
+            [0..=2, 0, 0] | [3, 1, 0] => "minecraft:oak_planks".to_string(),
+            [0, -1, _] => "minecraft:sand".into(),
+            _ => "minecraft:air".into(),
+        };
+        let ship = gather(look).unwrap();
+        assert_eq!((ship.len(), left_behind(&ship, look)), (3, 1));
     }
 }
