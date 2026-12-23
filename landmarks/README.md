@@ -39,11 +39,16 @@ Each place has a size, and the bigger it is, the farther it is to the next one o
 | Large | 430 blocks | Old Castle, Ruined Abbey, Grand Colosseum, Dragon Bones, Broken Viaduct, Ghost Galleon |
 | Colossal | 900 blocks | Sitting Colossus, Black Monolith, Ziggurat of the Sun, Frost Citadel, Elder Tree, Skyhold, Deep Hold, Sunken Cathedral |
 
-Things in the sky and below the ground have the same distances among themselves. Large things
-stay away from villages, and small ones from large ones. A place is made only where the
-ground is level enough for its size, so nothing stands at the edge of a cliff. This last needs a
-Flint server with [FLINT-MC PR 41](https://github.com/SiderealEmu/FLINT-MC/pull/41); an older
-one makes places on steep ground too.
+Things in the sky have the same distances among themselves, those below the ground about
+three quarters of them. No place stands in another, whatever their sizes, and they keep off
+villages and the game's other structures. A place is made only where the ground is level enough for
+its size, so nothing stands at the edge of a cliff.
+
+This needs a Flint server with [FLINT-MC PR 41](https://github.com/SiderealEmu/FLINT-MC/pull/41)
+(2026-12-23 or later). An older one can keep a kind of place off only one other. There the
+plugin uses a simpler arrangement by itself: everything medium or bigger is at least 400 blocks
+from the next, the biggest are the rarest, and small places keep off them. But small camps can touch
+a village, places below the ground can run into trial chambers, and nobody looks for cliffs.
 
 Every kind of place has a goal in the advancements. The first time a player finds one, its
 name is shown, and it is put on the maps if [Maps](../maps) is there. `/landmarks` opens a

@@ -118,9 +118,9 @@ impl Size {
     fn grid(self) -> (f64, f64) {
         match self {
             Size::Small => (10.0, 6.0),
-            Size::Medium => (22.0, 15.0),
-            Size::Large => (36.0, 28.0),
-            Size::Colossal => (63.0, 58.0),
+            Size::Medium => (18.0, 15.0),
+            Size::Large => (31.0, 28.0),
+            Size::Colossal => (60.0, 58.0),
         }
     }
 
@@ -134,21 +134,58 @@ impl Size {
         }
     }
 
-    /// Other sets this one keeps away from, and by how many chunks. The game itself knows only
-    /// the first; Flint looks at all of them.
-    fn away(self, level: Level) -> &'static [(&'static str, u32)] {
-        match (level, self) {
-            (Level::Ground, Size::Small) => &[("landmarks:medium", 4), ("landmarks:large", 6), ("landmarks:colossal", 8)],
-            (Level::Ground, Size::Medium) => &[("minecraft:villages", 6), ("landmarks:large", 8), ("landmarks:colossal", 11)],
-            (Level::Ground, Size::Large) => &[("minecraft:villages", 7), ("landmarks:colossal", 11)],
-            (Level::Ground, Size::Colossal) => &[("minecraft:villages", 7)],
+    /// Other sets this one keeps away from, and by how many chunks from start to start: enough
+    /// for the biggest of both. No set may keep off one that, by whatever way, keeps off it.
+    fn away(self, level: Level) -> Vec<(&'static str, u32)> {
+        let ours: &[(&str, u32)] = match (level, self) {
+            (Level::Ground, Size::Small) => &[
+                ("landmarks:medium", 6),
+                ("landmarks:large", 8),
+                ("landmarks:colossal", 8),
+                ("landmarks:medium_below", 4),
+                ("landmarks:large_below", 5),
+            ],
+            (Level::Ground, Size::Medium) => &[("landmarks:large", 9), ("landmarks:colossal", 11)],
+            (Level::Ground, Size::Large) => &[("landmarks:colossal", 11)],
+            (Level::Ground, Size::Colossal) => &[],
             (Level::Sky, Size::Small) => &[("landmarks:small", 6)],
             (Level::Sky, Size::Medium) => &[("landmarks:medium", 13), ("landmarks:large", 10), ("landmarks:colossal", 13), ("landmarks:large_sky", 10)],
             (Level::Sky, Size::Large | Size::Colossal) => &[("landmarks:large", 16), ("landmarks:colossal", 16)],
-            (Level::Below, _) => &[],
-        }
+            (Level::Below, Size::Small | Size::Medium) => &[("landmarks:large_below", 7), ("landmarks:medium", 6), ("landmarks:large", 7), ("landmarks:colossal", 7)],
+            (Level::Below, Size::Large | Size::Colossal) => &[("landmarks:medium", 6), ("landmarks:large", 7), ("landmarks:colossal", 7)],
+        };
+        // The game's own, which reach that far themselves.
+        let wide = if self == Size::Small { 1 } else { 3 };
+        let game: &[(&str, u32)] = match level {
+            Level::Ground => &GAME_ABOVE,
+            Level::Sky => &[],
+            Level::Below => &GAME_BELOW,
+        };
+        // The server counts every spot of a set, also where nothing is made: too long a list
+        // leaves no room for the big ones.
+        let game = game.iter().filter(|(_, reach)| *reach > 0 || self != Size::Colossal);
+        ours.iter().copied().chain(game.map(|&(set, reach)| (set, reach + wide))).collect()
     }
 }
+
+/// The game's own structures at the surface, and how many chunks they reach from their start.
+const GAME_ABOVE: [(&str, u32); 12] = [
+    ("minecraft:villages", 4),
+    ("minecraft:pillager_outposts", 2),
+    ("minecraft:woodland_mansions", 4),
+    ("minecraft:ocean_monuments", 2),
+    ("minecraft:trail_ruins", 1),
+    ("minecraft:abandoned_camp", 1),
+    ("minecraft:ruined_portals", 0),
+    ("minecraft:desert_pyramids", 0),
+    ("minecraft:jungle_temples", 0),
+    ("minecraft:igloos", 0),
+    ("minecraft:swamp_huts", 0),
+    ("minecraft:shipwrecks", 0),
+];
+
+/// And those below the ground.
+const GAME_BELOW: [(&str, u32); 4] = [("minecraft:trial_chambers", 5), ("minecraft:ancient_cities", 6), ("minecraft:strongholds", 5), ("minecraft:ocean_monuments", 1)];
 
 /// Places of one size are in one set, whatever land they like: only that keeps every two of
 /// them apart. But what hangs in the sky or lies in caves fits nearly everywhere, and would
@@ -180,55 +217,112 @@ impl Level {
     }
 }
 
-/// The set of all places of a size on one level: how far apart, and the list of them. None when
-/// nothing is left in it.
-fn set(w: &World, size: Size, level: Level) -> Option<(f64, f64, String)> {
-    let of: Vec<(&Place, f64)> = PLACES
-        .iter()
-        .filter(|p| p.size == size && Level::of(p.group) == level && !w.without.iter().any(|o| o == p.id))
-        .map(|p| (p, p.weight as f64 * p.group.wanted(w)))
+/// One set: how far apart its places are, in chunks, and the list of them.
+struct Set {
+    spacing: f64,
+    separation: f64,
+    list: String,
+}
+
+/// The set of the places `which` picks with how much of each, on this grid. None when nothing
+/// is left in it.
+fn set(w: &World, grid: (f64, f64), thin: f64, which: impl Fn(&Place) -> Option<f64>) -> Option<Set> {
+    let all = || PLACES.iter().filter_map(|p| Some((p, which(p)?)));
+    let of: Vec<(&Place, f64)> = all()
+        .filter(|(p, _)| !w.without.iter().any(|o| o == p.id))
+        .map(|(p, share)| (p, share * p.weight as f64 * p.size.wanted(w) * p.group.wanted(w)))
         .filter(|(_, much)| *much > 0.0)
         .collect();
     // Twice as many of one kind are also more places all together.
-    let usual: u32 = of.iter().map(|(p, _)| p.weight).sum();
-    let many = size.wanted(w) * of.iter().map(|(_, much)| much).sum::<f64>() / usual.max(1) as f64;
-    if many < 0.01 {
+    let usual: f64 = of.iter().map(|(p, _)| which(p).unwrap_or(0.0) * p.weight as f64).sum();
+    let many = of.iter().map(|(_, much)| much).sum::<f64>() / usual.max(f64::MIN_POSITIVE);
+    if of.is_empty() || many < 0.01 {
         return None;
     }
-    // Few things hang in the sky: nothing there is ever turned down for the ground.
-    let many = if level == Level::Sky { many * 0.35 } else { many };
+    let many = many * thin;
     let list = of.iter().map(|(p, much)| format!("{{\"structure\":\"landmarks:{}\",\"weight\":{}}}", p.id, (much * 10.0).round().max(1.0))).collect::<Vec<_>>();
-    let (spacing, separation) = size.grid();
+    let (spacing, separation) = grid;
     // Twice as many need a grid finer by the root of two.
     let spacing = (spacing / many.sqrt()).round().clamp(3.0, 1500.0);
-    Some((spacing, (separation / many.sqrt()).round().clamp(1.0, spacing - 1.0), list.join(",")))
+    Some(Set { spacing, separation: (separation / many.sqrt()).round().clamp(1.0, spacing - 1.0), list: list.join(",") })
 }
 
+/// Few things hang in the sky: nothing there is ever turned down for the ground.
+const SKY: f64 = 0.35;
+/// And below it much is in the way: caves full of the game's own places, and cellars.
+const BELOW: f64 = 2.0;
+
+/// In every chunk; without a structure in it.
+const EVERYWHERE: &str = "landmarks:everywhere";
+/// In every chunk where the server looks only at the game's own `exclusion_zone`, else nowhere.
+const ONE_ZONE: &str = "landmarks:one_zone";
+
 /// The structure sets as world files.
+///
+/// There are two arrangements, and the server's own rules pick one. A set can keep off only one
+/// other in the game (`exclusion_zone`), which is too few to have four sizes at distances of
+/// their own: a castle and a fort would stand in one another. Flint also reads a longer list
+/// (`flint:exclusion_zones`) since its PR 41. So:
+/// - `landmarks:<size>` and so on, one for each size, keep off `ONE_ZONE`: a server that does not
+///   know the longer list makes none of them.
+/// - `landmarks:one_*` have everything of some size on one grid, so that one zone is enough. On
+///   the longer list they keep off `EVERYWHERE`: a server that knows it makes none of these.
 pub fn sets(w: &World) -> BTreeMap<String, String> {
-    let mut found = Vec::new();
+    let mut found: Vec<(String, u32, Vec<(&str, u32)>, Vec<(&str, u32)>, Set)> = Vec::new();
     for size in SIZES {
         for (i, level) in Level::ALL.into_iter().enumerate() {
-            if let Some(set) = set(w, size, level) {
-                found.push((format!("landmarks:{}{}", size.id(), level.ending()), size.salt() + 77 * i as u32, size.away(level), set));
+            let thin = [1.0, SKY, BELOW][i];
+            if let Some(set) = set(w, size.grid(), thin, |p| (p.size == size && Level::of(p.group) == level).then_some(1.0)) {
+                found.push((format!("landmarks:{}{}", size.id(), level.ending()), size.salt() + 77 * i as u32, vec![(ONE_ZONE, 1)], size.away(level), set));
             }
         }
     }
-    let there = |other: &str| !other.starts_with("landmarks:") || found.iter().any(|(id, ..)| id == other);
-    let zone = |(other, chunks): &(&str, u32)| format!("{{\"other_set\":\"{other}\",\"chunk_count\":{chunks}}}");
-    let file = |(id, salt, away, (spacing, separation, list)): &(String, u32, &[(&str, u32)], (f64, f64, String))| {
-        let away: Vec<String> = away.iter().filter(|(other, _)| there(other)).map(zone).collect();
-        let away = match away.as_slice() {
-            [] => String::new(),
-            [one] => format!(",\"exclusion_zone\":{one}"),
-            [one, more @ ..] => format!(",\"exclusion_zone\":{one},\"flint:exclusion_zones\":[{}]", more.join(",")),
-        };
-        (
-            format!("landmarks/worldgen/structure_set/{}.json", id.trim_start_matches("landmarks:")),
-            format!("{{\"structures\":[{list}],\"placement\":{{\"type\":\"minecraft:random_spread\",\"spacing\":{spacing},\"separation\":{separation},\"salt\":{salt}{away}}}}}"),
-        )
+    // On one grid the bigger ones are the rarer ones.
+    let rare = |size: Size| match size {
+        Size::Small => 1.0,
+        Size::Medium => 0.66,
+        Size::Large => 0.26,
+        Size::Colossal => 0.08,
     };
-    found.iter().map(file).collect()
+    // How much of a size there is, evenly shared among the places that have it.
+    let share = |p: &Place, level: Level| {
+        let all: u32 = PLACES.iter().filter(|q| q.size == p.size && Level::of(q.group) == level).map(|q| q.weight).sum();
+        100.0 * rare(p.size) / all.max(1) as f64
+    };
+    // The Diving Bell is small, but reaches down to where the places below are.
+    let wide = |p: &Place| p.size != Size::Small || p.id == "diving_bell";
+    let big = |p: &Place| (Level::of(p.group) == Level::Ground && wide(p)).then(|| share(p, Level::Ground));
+    let small = |p: &Place| (Level::of(p.group) == Level::Ground && !wide(p)).then(|| share(p, Level::Ground));
+    let below = |p: &Place| (Level::of(p.group) == Level::Below).then(|| share(p, Level::Below));
+    let sky = |p: &Place| (Level::of(p.group) == Level::Sky).then(|| share(p, Level::Sky));
+    for (id, salt, zone, set) in [
+        ("landmarks:one_big", 340_118_207, ("minecraft:villages", 8), set(w, (33.0, 27.0), 1.0, big)),
+        ("landmarks:one_small", 340_118_284, ("landmarks:one_big", 8), set(w, (10.0, 6.0), 1.0, small)),
+        ("landmarks:one_below", 340_118_361, ("landmarks:one_big", 8), set(w, (20.0, 12.0), 1.0, below)),
+        ("landmarks:one_sky", 340_118_438, ("landmarks:one_big", 11), set(w, (22.0, 15.0), SKY, sky)),
+    ] {
+        if let Some(set) = set {
+            found.push((id.into(), salt, vec![zone], vec![(EVERYWHERE, 1)], set));
+        }
+    }
+    let every = || Set { spacing: 1.0, separation: 0.0, list: String::new() };
+    found.push((EVERYWHERE.into(), 1, vec![], vec![], every()));
+    found.push((ONE_ZONE.into(), 2, vec![], vec![(EVERYWHERE, 1)], every()));
+
+    let there = |other: &str| !other.starts_with("landmarks:") || found.iter().any(|(id, ..)| id == other);
+    let zones = |of: &[(&str, u32)]| -> Vec<String> { of.iter().filter(|(other, _)| there(other)).map(|(other, chunks)| format!("{{\"other_set\":\"{other}\",\"chunk_count\":{chunks}}}")).collect() };
+    found
+        .iter()
+        .map(|(id, salt, one, more, Set { spacing, separation, list })| {
+            let one = zones(one).first().map_or(String::new(), |z| format!(",\"exclusion_zone\":{z}"));
+            let more = zones(more);
+            let more = if more.is_empty() { String::new() } else { format!(",\"flint:exclusion_zones\":[{}]", more.join(",")) };
+            (
+                format!("landmarks/worldgen/structure_set/{}.json", id.trim_start_matches("landmarks:")),
+                format!("{{\"structures\":[{list}],\"placement\":{{\"type\":\"minecraft:random_spread\",\"spacing\":{spacing},\"separation\":{separation},\"salt\":{salt}{one}{more}}}}}"),
+            )
+        })
+        .collect()
 }
 
 pub fn named(id: &str) -> Option<usize> {
@@ -271,20 +365,55 @@ mod tests {
     fn sets_follow_the_config() {
         let file = |all: &BTreeMap<String, String>, n: &str| all[&format!("landmarks/worldgen/structure_set/{n}.json")].clone();
         let all = sets(&World::default());
-        assert_eq!(all.len(), 8);
+        assert_eq!(all.len(), 14);
+        // Once in each of the two arrangements.
         for p in PLACES {
-            assert_eq!(all.values().filter(|s| s.contains(&format!("\"landmarks:{}\"", p.id))).count(), 1, "{}", p.id);
+            let (one, own): (Vec<_>, Vec<_>) = all.iter().filter(|(_, s)| s.contains(&format!("\"landmarks:{}\"", p.id))).partition(|(n, _)| n.contains("/one_"));
+            assert_eq!((one.len(), own.len()), (1, 1), "{}", p.id);
         }
         assert!(file(&all, "small").contains("landmarks:medium") && file(&all, "large").contains("minecraft:villages"));
-        assert!(!file(&all, "medium_below").contains("exclusion"));
         let some = sets(&World { medium: 0.0, sea: 0.0, without: vec!["old_well".into()], ..World::default() });
-        assert_eq!(some.len(), 5);
+        assert_eq!(some.len(), 5 + 4 + 2);
         let small = file(&some, "small");
         assert!(!small.contains("old_well") && !small.contains("diving_bell") && !small.contains("landmarks:medium"));
+        assert!(!file(&some, "one_big").contains("windmill"));
         assert!(file(&sets(&World { density: 4.0, ..World::default() }), "small").contains("\"spacing\":5,\"separation\":3"));
         // More at sea makes more places, and more of them sea places.
         let sea = file(&sets(&World { sea: 4.0, ..World::default() }), "medium");
-        assert!(sea.contains("\"landmarks:coral_court\",\"weight\":400") && sea.contains("\"landmarks:windmill\",\"weight\":100") && !sea.contains("\"spacing\":22"));
+        assert!(sea.contains("\"landmarks:coral_court\",\"weight\":400") && sea.contains("\"landmarks:windmill\",\"weight\":100") && !sea.contains("\"spacing\":18"));
+    }
+
+    /// Every two sizes above the ground keep off each other, in whichever arrangement the server
+    /// makes, and no set asks in a circle (the server would never find an answer).
+    #[test]
+    fn nothing_stands_in_another() {
+        let all = sets(&World::default());
+        let zones = |text: &str| -> Vec<String> { text.split("\"other_set\":\"").skip(1).map(|t| t.split('"').next().unwrap().to_string()).collect() };
+        let of = |id: &str| zones(&all[&format!("landmarks/worldgen/structure_set/{}.json", id.trim_start_matches("landmarks:"))]);
+        let sizes = ["small", "medium", "large", "colossal", "medium_below", "large_below"].map(|s| format!("landmarks:{s}"));
+        for (i, a) in sizes.iter().enumerate() {
+            for b in &sizes[i + 1..] {
+                assert!(of(a).contains(b) || of(b).contains(a), "{a} and {b}");
+            }
+        }
+        for (path, text) in &all {
+            let own = path.rsplit('/').next().unwrap().trim_end_matches(".json");
+            let one = zones(text.split("flint:exclusion_zones").next().unwrap());
+            match own {
+                "everywhere" => assert!(zones(text).is_empty()),
+                "one_zone" => assert_eq!((one.len(), zones(text)), (0, vec![EVERYWHERE.to_string()])),
+                _ if own.starts_with("one_") => assert_eq!((one.len(), zones(text).last().unwrap().as_str()), (1, EVERYWHERE)),
+                _ => assert_eq!(one, [ONE_ZONE]),
+            }
+            let mut next = zones(text);
+            for _ in 0..all.len() {
+                assert!(!next.contains(&format!("landmarks:{own}")), "{own} keeps off itself");
+                next = next.iter().filter(|n| n.starts_with("landmarks:")).flat_map(|n| of(n)).collect();
+                next.sort();
+                next.dedup();
+            }
+            assert!(next.iter().all(|n| !n.starts_with("landmarks:")), "{own} asks in a circle");
+        }
     }
 
     #[test]
