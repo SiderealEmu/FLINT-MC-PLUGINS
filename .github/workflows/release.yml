@@ -1,0 +1,74 @@
+# Builds every plugin and publishes them in one GitHub release, so that a Flint server (and
+# Flint Panel's Install buttons) can get them with `/plugins get github:SiderealEmu/FLINT-MC-PLUGINS <id>`.
+#
+# Start it by pushing a tag (git tag v2026.12.23 && git push origin v2026.12.23), or from the
+# Actions tab with a tag name. Each file is named <plugin>-<version>.wasm, the version being the
+# one in the plugin's Cargo.toml: Flint reads it from the name and checks it against the file,
+# and `/plugins updates` offers a plugin again only when that version goes up.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag for the release (made from the chosen branch if it does not exist), e.g. v2026.12.23
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust with the WebAssembly target
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-wasip2
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: wasm-${{ hashFiles('Cargo.lock') }}
+
+      - name: Build the plugins
+        run: cargo build --locked --release --target wasm32-wasip2 --workspace
+
+      - name: Name each file for its plugin and version
+        run: |
+          mkdir dist
+          # Every crate that builds a .wasm file (a cdylib) is a plugin; the rest are libraries.
+          cargo metadata --format-version 1 --no-deps \
+            | jq -r '.packages[] | select(any(.targets[]; .kind | index("cdylib"))) | "\(.name) \(.version)"' \
+            | while read -r name version; do
+                file="target/wasm32-wasip2/release/${name//-/_}.wasm"
+                test -f "$file" || { echo "::error::$file was not built"; exit 1; }
+                cp "$file" "dist/${name}-${version}.wasm"
+              done
+          ls -l dist
+          (cd dist && sha256sum *.wasm > SHA256SUMS.txt)
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Every plugin, built from $(git rev-parse --short HEAD). Install one on a Flint server with
+          /plugins get github:${GITHUB_REPOSITORY} <plugin>, or from Flint Panel's Plugins tab."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Flint plugins $TAG" --notes "$notes" --latest
+          fi
