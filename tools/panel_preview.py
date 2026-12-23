@@ -77,7 +77,13 @@ class Screen:
                 continue
             full = f"{space}.{name}"
             if full in self.elements and not vanilla:
-                self.elements[full][1].update(body)
+                was = self.elements[full][1]
+                for change in body.get("modifications", []):
+                    if change.get("operation") != "insert_back" or not isinstance(was.get(change.get("array_name")), list):
+                        problem(f"{full}: a change this does not know, or to a list the game does not have: {change.get('array_name')}")
+                        continue
+                    was[change["array_name"]] = was[change["array_name"]] + change["value"]
+                was.update({k: v for k, v in body.items() if k != "modifications"})
             else:
                 self.elements[full] = (self.full(base, space), dict(body))
 
@@ -124,6 +130,8 @@ class Screen:
         for layer in reversed(layers):
             some = layer.get("variables") or []
             for block in some if isinstance(some, list) else [some]:
+                if "$container_title" in str(block.get("requires")):
+                    problem(f"{name}: the game does not know $container_title in a condition, only a copy of it")
                 if self.value(block.get("requires", True), variables):
                     variables.update({k.partition("|")[0]: v for k, v in block.items() if k.startswith("$")})
         if name.startswith("$"):
@@ -203,7 +211,10 @@ class Sum:
         if t[0] == "'":
             return t[1:-1]
         if t[0] == "$":
-            return self.variables.get(t, "")
+            v = self.variables.get(t, "")
+            while isinstance(v, str) and v in self.variables:  # A copy of another.
+                v = self.variables[v]
+            return v
         if t[0] == "#":
             if t not in self.bag and "flint" in self.text:
                 problem(f"nothing sets {t} before {self.text}")
@@ -280,7 +291,7 @@ class Box:
 
     def fitting(self):
         """How many places a grid that fits the screen has: phones show it so."""
-        n = {"container_items": 9 * self.form.get("rows", 0), "inventory_items": 27, "hotbar_items": 9}.get(self.collection[0], 0)
+        n = {"container_items": 9 * self.form.get("rows", 0), "inventory_items": 27, "hotbar_items": 9, "combined_hotbar_and_inventory_items": 36}.get(self.collection[0], 0)
         return 6, -(-n // 6)
 
     def field(self):
@@ -389,7 +400,7 @@ class Box:
 
     def text(self):
         text = self.get("text") or ""
-        return str(self.bag.get(text) or self.known().get(text) or "" if text.startswith("#") else {"container.inventory": "Inventory"}.get(text, text))
+        return str(self.bag.get(text) or self.known().get(text) or "" if text.startswith("#") else {"container.inventory": "Inventory", "chestScreen.header.player": "Inventory"}.get(text, text))
 
     def draw(self, out, x, y, layer, clip):
         """Collects (layer, order, picture, x, y, clip)."""
@@ -514,7 +525,9 @@ def main():
     if form["type"] == "chest":
         size = "small" if form["rows"] <= 3 else "large"
         s.outer["$container_title"] = form["title"]
-        top = Box(s, form, f"chest@{'pocket_containers' if pocket else 'chest'}.{size}_chest_panel", {}, s.outer, "chest")
+        # The game's screen chooses the panel, by the title and the kind of screen.
+        chosen = s.build(f"screen@chest.{size}_chest_screen", {}, s.outer, "chest")[2]
+        top = Box(s, form, f"chest@{chosen['$screen_content']}", {}, chosen, "chest")
     else:
         factory = next(c["server_form_factory"] for c in s.elements["server_form.main_screen_content"][1]["controls"])
         top = Box(s, form, "form" + factory["control_ids"]["custom_form" if form["type"] == "custom_form" else "long_form"], {}, s.outer, "server_form")
