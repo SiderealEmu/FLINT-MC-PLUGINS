@@ -8,7 +8,7 @@ use flint_plugin::ScreenCorner;
 use std::collections::HashMap;
 
 /// See-through, the dark of what was not made or drawn yet, and black.
-const NOTHING: u32 = 0xff14_161a;
+pub const NOTHING: u32 = 0xff14_161a;
 const FRAME: u32 = 0xff0c_0d10;
 const EDGE: u32 = 0xffc9_ccd1;
 const WHITE: u32 = 0xffff_ffff;
@@ -269,14 +269,20 @@ pub fn heading(yaw: f32) -> i32 {
 /// game's own maps are: lighter where it rises to the south, darker where it falls. Few
 /// colours, so that there is little to send.
 pub fn colored(t: &Tile) -> Vec<u32> {
+    let mut out = vec![NOTHING; t.cells.len()];
+    recolor(t, &mut out, (0, SIDE), (0, SIDE));
+    out
+}
+
+/// The same for a part of a tile, after a chunk was drawn into it.
+pub fn recolor(t: &Tile, out: &mut [u32], (x0, x1): (usize, usize), (z0, z1): (usize, usize)) {
     let mut known: HashMap<(u16, u8, u8), Rgb> = HashMap::new();
-    let mut out = Vec::with_capacity(t.cells.len());
-    for (i, c) in t.cells.iter().enumerate() {
+    for i in (z0..z1.min(SIDE)).flat_map(|z| (x0..x1).map(move |x| z * SIDE + x)) {
+        let c = &t.cells[i];
         let north = if i >= SIDE { t.cells[i - SIDE] } else { t.cells[i + SIDE] };
         let rise = if i >= SIDE { c.height - north.height } else { north.height - c.height };
-        out.push(pixel(c, if north.block == 0 { 0 } else { rise }, &mut known, &t.blocks, &t.biomes));
+        out[i] = pixel(c, if north.block == 0 { 0 } else { rise }, &mut known, &t.blocks, &t.biomes);
     }
-    out
 }
 
 fn pixel(c: &Column, rise: i16, known: &mut HashMap<(u16, u8, u8), Rgb>, blocks: &[String], biomes: &[String]) -> u32 {
