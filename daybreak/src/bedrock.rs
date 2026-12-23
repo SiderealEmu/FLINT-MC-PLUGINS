@@ -4,6 +4,11 @@
 //! The game brings settings of its own for each biome, and they win over a pack's general ones.
 //! So the pack defines the game's own names anew (`minecraft:default_atmospherics`), which
 //! every biome that is not special goes by.
+//!
+//! Light has to stay on the scale of the game's own files, where the sun at noon is 100.
+//! Microsoft's documentation shows real lux instead (100,000), which this pack had at first: a
+//! thousand times what the game's special biomes next door have. On an Xbox the picture then got
+//! brighter and brighter until it was white.
 
 use crate::look::Look;
 use serde_json::{Value, json};
@@ -31,6 +36,9 @@ where
     })
 }
 
+/// The sun at noon in the game's own files, and the most it is in any of them.
+const NOON: f64 = 100.0;
+
 /// Every file of the pack but the pictures.
 pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
     let n = |name| look.number(name);
@@ -38,7 +46,9 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
     let usual = Look::read("").0;
     // How much of the usual there is of something.
     let part = |name| if usual.number(name) == 0.0 { 1.0 } else { n(name) / usual.number(name) };
-    let sun = part("sun.strength");
+    let noon = (NOON * part("sun.strength")).clamp(0.0, NOON);
+    let moon = (0.4 * part("moon.strength")).clamp(0.0, 1.0);
+    let glare = (0.75 * n("glare")).clamp(0.0, 1.0);
     let mist = part("mist").clamp(0.0, 20.0);
     vec![
         (
@@ -51,12 +61,15 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                         "orbital": {
                             "sun": {
                                 "illuminance": {
-                                    "0.0": 100_000.0 * sun, "0.17": 64_000.0 * sun, "0.23": 16_000.0 * sun, "0.25": 5_000.0 * sun, "0.28": 200.0 * sun,
-                                    "0.3": 1.0, "0.7": 1.0, "0.72": 200.0 * sun, "0.75": 5_000.0 * sun, "0.77": 16_000.0 * sun, "0.83": 64_000.0 * sun, "1.0": 100_000.0 * sun,
+                                    "0.0": noon, "0.05": noon, "0.282": 0.01 * noon, "0.2915": 0.0001 * noon, "0.292": 0.0,
+                                    "0.709": 0.0, "0.719": 0.01 * noon, "0.95": noon, "1.0": noon,
                                 },
                                 "color": day(hex(c("sun.high")), hex(c("sun.low")), hex(c("sun.low"))),
                             },
-                            "moon": { "illuminance": 0.4 * part("moon.strength"), "color": hex(c("moon.color")) },
+                            "moon": {
+                                "illuminance": { "0.0": 0.0, "0.2": 0.0, "0.225": moon, "0.735": moon, "0.75": 0.0, "1.0": 0.0 },
+                                "color": hex(c("moon.color")),
+                            },
                             "orbital_offset_degrees": -n("sun.tilt"),
                         }
                     },
@@ -72,16 +85,17 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                 "format_version": "1.21.40",
                 "minecraft:atmosphere_settings": {
                     "description": { "identifier": "minecraft:default_atmospherics" },
+                    // (These are the game's own; the colours are the look's.)
                     "horizon_blend_stops": {
                         "min": 0.0,
-                        "start": day(0.28, 0.34, 0.25),
-                        "mie_start": day(0.5, 0.75, 0.3),
-                        "max": day(0.25, 0.32, 0.22),
+                        "start": { "0.0": 0.8, "0.25": 0.5, "0.301": 0.25, "0.75": 0.25, "0.827": 0.5, "1.0": 0.8 },
+                        "mie_start": { "0.0": 0.5, "0.1": 0.5, "0.2": 1.0, "0.8": 1.0, "0.9": 0.5, "1.0": 0.5 },
+                        "max": 0.25,
                     },
-                    "rayleigh_strength": day(0.9, 0.35, 0.45),
-                    "sun_mie_strength": day(1.0 * n("glare"), 3.2 * n("glare"), 0.8 * n("glare")),
-                    "moon_mie_strength": day(0.0, 0.1, 0.9),
-                    "sun_glare_shape": day(15.0, 12.0, 5.0),
+                    "rayleigh_strength": { "0.0": 10.0, "0.139": 10.0, "0.25": 5.0, "0.717": 5.0, "0.929": 10.0, "1.0": 10.0 },
+                    "sun_mie_strength": { "0.0": 0.0, "0.2": 0.0, "0.25": glare, "0.4": 0.0, "0.6": 0.0, "0.75": glare, "0.8": 0.0, "1.0": 0.0 },
+                    "moon_mie_strength": 0.0,
+                    "sun_glare_shape": { "0.0": 0.0, "0.2": 0.0, "0.25": 0.07, "0.4": 0.0, "0.6": 0.0, "0.75": 0.05, "0.8": 0.0, "1.0": 0.0 },
                     "sky_zenith_color": day(hex(c("day.zenith")), hex(c("dusk.zenith")), hex(c("night.zenith"))),
                     "sky_horizon_color": day(hex(c("day.horizon")), hex(c("dusk.horizon")), hex(c("night.horizon"))),
                 }
@@ -95,11 +109,11 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                     "description": { "identifier": "minecraft:default_color_grading" },
                     "color_grading": {
                         "midtones": {
-                            "contrast": vec![1.09 * n("contrast"); 3],
-                            "gain": c("tint").map(|x| x * n("exposure")),
+                            "contrast": vec![(1.09 * n("contrast")).clamp(0.8, 1.4); 3],
+                            "gain": c("tint").map(|x| (x * n("exposure")).clamp(0.25, 1.5)),
                             "gamma": [2.2, 2.2, 2.2],
                             "offset": [0.0, 0.0, 0.0],
-                            "saturation": vec![n("saturation"); 3],
+                            "saturation": vec![n("saturation").clamp(0.0, 2.0); 3],
                         },
                     },
                     "tone_mapping": { "operator": "generic" },
@@ -188,5 +202,36 @@ mod tests {
         let waves = &of("water/water.json")["minecraft:water_settings"]["waves"];
         assert_eq!((waves["depth"].as_f64(), waves["speed"].as_f64()), (Some(3.0), Some(0.01)));
         assert_eq!(of("lighting/global.json")["minecraft:lighting_settings"]["sky"]["intensity"], 1.0);
+    }
+
+    /// The most there is of something anywhere in `v`, whatever the time of day.
+    fn most(v: &Value) -> f64 {
+        match v {
+            Value::Object(o) => o.values().map(most).fold(0.0, f64::max),
+            Value::Array(a) => a.iter().map(most).fold(0.0, f64::max),
+            v => v.as_f64().expect("a number"),
+        }
+    }
+
+    #[test]
+    fn light_stays_on_the_game_s_own_scale() {
+        // The most in Mojang's own files (bedrock-samples 1.26.70), as the settings are and with wild ones.
+        for owner in ["", "sun.strength = 5000\nmoon.strength = 900\nglare = 80\nexposure = 50\ntint = 9 9 9\ncontrast = 30"] {
+            let look = Look::read(owner).0;
+            let of = |path: &str| files(&look).into_iter().find(|f| f.0 == path).unwrap().1;
+            let light = &of("lighting/global.json")["minecraft:lighting_settings"];
+            let lamps = &light["directional_lights"]["orbital"];
+            assert!(most(&lamps["sun"]["illuminance"]) <= 100.0);
+            assert!(most(&lamps["moon"]["illuminance"]) <= 1.0);
+            assert!(most(&light["ambient"]["illuminance"]) <= 0.5);
+            let sky = &of("atmospherics/atmospherics.json")["minecraft:atmosphere_settings"];
+            assert!(most(&sky["rayleigh_strength"]) <= 10.0);
+            assert!(most(&sky["sun_mie_strength"]) <= 1.0);
+            assert!(most(&sky["moon_mie_strength"]) <= 1.0);
+            assert!(most(&sky["sun_glare_shape"]) <= 0.08);
+            let picture = &of("color_grading/color_grading.json")["minecraft:color_grading_settings"]["color_grading"]["midtones"];
+            assert!(most(&picture["gain"]) <= 1.5);
+            assert!(most(&picture["contrast"]) <= 1.4);
+        }
     }
 }
