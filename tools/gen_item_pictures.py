@@ -155,7 +155,8 @@ def plugins(pack):
         if not m:
             continue
         kind, plugin, name = m.groups()
-        base = re.sub("_(top|bottom|front|back|side)$", "", name)
+        # (Not `_top`: that can be the upper block of two, as of a waystone.)
+        base = re.sub("_(bottom|front|back|side)$", "", name)
         if kind == "blocks" and base != name and f"textures/blocks/{plugin}/{base}.png" in names:
             continue  # A face of a block.
         front = f"textures/blocks/{plugin}/{name}_front.png"
