@@ -1,0 +1,10 @@
+[package]
+name = "sight"
+version = "0.1.0"
+edition = "2024"
+description = "Whether a player can see a mob, so that nothing gives it away through a wall"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]
+flint-plugin = { workspace = true }

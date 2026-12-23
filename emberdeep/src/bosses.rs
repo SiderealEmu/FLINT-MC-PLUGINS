@@ -157,7 +157,7 @@ impl Boss {
         .iter()
         .map(|(n, v)| format!("{{id:\"minecraft:{n}\",base:{v:.3}d}}"))
         .collect();
-        format!("{{CustomName:\"§6{}\",CustomNameVisible:1b,CanPickUpLoot:0b,PersistenceRequired:1b,attributes:[{}],Health:{max_health:.1}f}}", self.name, attrs.join(","))
+        format!("{{CustomName:\"§6{}\",CustomNameVisible:0b,CanPickUpLoot:0b,PersistenceRequired:1b,attributes:[{}],Health:{max_health:.1}f}}", self.name, attrs.join(","))
     }
 
     /// What each player who fought it gets.

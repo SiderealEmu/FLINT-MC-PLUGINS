@@ -9,7 +9,7 @@ allow_flight = true, and ops.json naming MarkOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/landmarks_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: seals, bosses, champions, attacks, gear, loot, places, halls. All of them when none is named.
+Parts: seals, bosses, walls, champions, attacks, gear, loot, places, halls. All of them when none is named.
 `places` takes ids after it (`places:windmill,old_castle`), and `places:2/3` is the second
 third of all: it goes to one of each in the world as it was made, and finds it.
 """
@@ -480,6 +480,31 @@ def places(op, which=""):
     op.run("gamemode creative @s", 0.2)
 
 
+def walls(op):
+    """A wall hides a boss: its bar goes, and comes back when it can be seen."""
+    arena(op)
+    op.run("landmarks boss undefeated", 1.0)
+    who = "@e[type=landmarks:undefeated,limit=1]"
+    op.run(f"data merge entity {who} {{NoAI:1b}}", 0.1)
+
+    def bar(secs, *lines):
+        """Whether a bar comes (0) or goes (1) in this time, from these commands on."""
+        op.seen.clear()
+        for line in lines:
+            op.run(line, 0.1)
+        op.pump(secs)
+        return [b[0] for b in bars(op) if b[0] in (0, 1)]
+
+    wall = f"fill {X - 12} {Y} {Z + 5} {X + 12} {Y + 10} {Z + 5} minecraft:"
+    expect(health_of(op, "landmarks:undefeated") and "CustomNameVisible" not in data(op, who), "its name is not on show through walls")
+    op.run(wall + "stone", 0.1)
+    op.run(f"tp {who} {X + .5} {Y} {Z + 10.5}", 0.1)
+    expect(bar(12.5) == [1], "behind a wall its bar goes, and stays away")
+    back = bar(1.5, wall + "glass")
+    expect(back == [0], f"through glass it is seen ({back})")
+    op.run(wall + "air", 0.1)
+
+
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     javabot.setup(host, port, out, {})
@@ -500,7 +525,7 @@ def main():
     if op.health <= 0:
         op.send(12, b"\x00")
         op.pump(1.0)
-    parts = {"seals": seals, "bosses": bosses, "champions": champions, "attacks": attacks, "gear": gear, "loot": loot, "places": places, "halls": halls}
+    parts = {"seals": seals, "bosses": bosses, "walls": walls, "champions": champions, "attacks": attacks, "gear": gear, "loot": loot, "places": places, "halls": halls}
     names = sys.argv[5:] or list(parts)
     if any(not n.startswith(("places", "halls")) for n in names):
         op.run(f"execute in minecraft:overworld run tp @s {X + .5} {Y} {Z + .5}", 3)

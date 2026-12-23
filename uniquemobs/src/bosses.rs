@@ -416,7 +416,7 @@ impl Make {
         let attrs: Vec<String> = attrs.iter().map(|(n, v)| format!("{{id:\"minecraft:{n}\",base:{v:.4}d}}")).collect();
         let bomb = if self.does(Skill::BigBang) { format!(",ExplosionRadius:{}b,Fuse:{}s", 3 + self.tier, 38 + 4 * self.tier) } else { String::new() };
         format!(
-            "{{CustomName:\"{name}\",CustomNameVisible:1b,CanPickUpLoot:0b,attributes:[{}],Health:{health:.1}f{bomb}}}",
+            "{{CustomName:\"{name}\",CustomNameVisible:0b,CanPickUpLoot:0b,attributes:[{}],Health:{health:.1}f{bomb}}}",
             attrs.join(",")
         )
     }

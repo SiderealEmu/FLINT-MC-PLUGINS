@@ -8,6 +8,7 @@ use crate::foes::{self, Attack, Element, FOES};
 use crate::rng::Rng;
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
+use sight::Sight;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -108,6 +109,7 @@ pub struct Fight {
     waking: Vec<Waking>,
     pub bursts: Vec<Burst>,
     bars: HashSet<(i32, i32)>,
+    sight: Sight,
 }
 
 pub fn up(l: &Location, h: f64) -> Location {
@@ -234,7 +236,7 @@ fn at_home(seal: BlockPos, foe: usize) -> bool {
 
 impl Fight {
     pub fn new(rules: Bosses, rng: Rng) -> Fight {
-        Fight { rules, rng, live: HashMap::new(), waking: Vec::new(), bursts: Vec::new(), bars: HashSet::new() }
+        Fight { rules, rng, live: HashMap::new(), waking: Vec::new(), bursts: Vec::new(), bars: HashSet::new(), sight: Sight::new(200) }
     }
 
     pub fn is_live(&self, id: i32) -> bool {
@@ -421,6 +423,7 @@ impl Fight {
                     p.send_title("§6It wakes", &format!("§e{}", b.name));
                 }
                 p.send_action_bar(&format!("§7{}", b.greeting));
+                self.sight.told(p.id, mob.id, server::current_tick());
             }
         }
         self.follow(&mob, foe, seal);
@@ -984,8 +987,11 @@ impl Fight {
             let bar = BossBar::new(&title, (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0)).color(colour).style(style);
             let far = if kind.is_boss() { ARENA + 8.0 } else { NOTICE + 8.0 };
             for p in players.iter().filter(|p| p.location.dimension == b.at.dimension && p.location.distance(&b.at) < far) {
-                p.set_boss_bar(&format!("landmark{id}"), &bar);
-                shown.insert((p.id, *id));
+                // A bar would give away what is behind a wall.
+                if self.sight.sees(p, *id, &b.at, now) {
+                    p.set_boss_bar(&format!("landmark{id}"), &bar);
+                    shown.insert((p.id, *id));
+                }
             }
         }
         for (player, id) in self.bars.difference(&shown) {

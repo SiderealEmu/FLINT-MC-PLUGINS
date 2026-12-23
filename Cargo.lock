@@ -81,6 +81,7 @@ dependencies = [
  "dims",
  "flint-plugin",
  "serde",
+ "sight",
  "titles",
  "toml",
 ]
@@ -198,6 +199,7 @@ dependencies = [
  "dims",
  "flint-plugin",
  "serde",
+ "sight",
  "titles",
  "toml",
 ]
@@ -371,6 +373,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sight"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+]
+
+[[package]]
 name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -463,6 +472,7 @@ dependencies = [
  "flint-plugin",
  "png",
  "serde",
+ "sight",
  "toml",
 ]
 

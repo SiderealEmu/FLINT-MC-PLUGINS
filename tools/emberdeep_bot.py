@@ -8,7 +8,7 @@ naming EmberOp at level 4:
     python3 tools/emberdeep_bot.py ops > <server>/ops.json
     python3 tools/emberdeep_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: elites, altars, bosses, gear, loot, land. All of them when none is named.
+Parts: elites, altars, bosses, walls, gear, loot, land. All of them when none is named.
 """
 
 import json
@@ -356,6 +356,31 @@ def land(op):
     op.run("gamemode creative @s", 0.2)
 
 
+def walls(op):
+    """A wall hides a boss: its bar goes, and comes back when it can be seen."""
+    arena(op)
+    op.run("emberdeep boss cinder_king", 4.0)
+    who = "@e[type=wither_skeleton,limit=1]"
+    op.run(f"data merge entity {who} {{NoAI:1b}}", 0.1)
+
+    def bar(secs, *lines):
+        """Whether a bar comes (0) or goes (1) in this time, from these commands on."""
+        op.seen.clear()
+        for line in lines:
+            op.run(line, 0.1)
+        op.pump(secs)
+        return [b[0] for b in bars(op) if b[0] in (0, 1)]
+
+    wall = f"fill {X - 12} {Y} {Z + 5} {X + 12} {Y + 10} {Z + 5} minecraft:"
+    expect(health_of(op, "wither_skeleton") and "CustomNameVisible" not in data(op, who), "its name is not on show through walls")
+    op.run(wall + "stone", 0.1)
+    op.run(f"tp {who} {X + .5} {Y} {Z + 10.5}", 0.1)
+    expect(bar(12.5) == [1], "behind a wall its bar goes, and stays away")
+    back = bar(1.5, wall + "glass")
+    expect(back == [0], f"through glass it is seen ({back})")
+    op.run(wall + "air", 0.1)
+
+
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     javabot.setup(host, port, out, {})
@@ -377,7 +402,7 @@ def main():
         op.pump(1.0)
     op.run(f"execute in minecraft:the_nether run tp @s {X + .5} {Y} {Z + .5}", 3)
     op.run(f"fill {X - 15} {Y - 3} {Z - 15} {X + 15} {Y - 1} {Z + 15} minecraft:polished_blackstone", 0.3)
-    parts = {"elites": elites, "altars": altars, "bosses": bosses, "gear": gear, "loot": loot, "land": land}
+    parts = {"elites": elites, "altars": altars, "bosses": bosses, "walls": walls, "gear": gear, "loot": loot, "land": land}
     for name in sys.argv[5:] or parts:
         parts[name](op)
     clear(op)

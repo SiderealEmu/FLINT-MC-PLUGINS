@@ -7,6 +7,7 @@ use crate::looks::{self, Custom, FACES, ID, SKELETON_FACES};
 use crate::rng::Rng;
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, color, log, storage};
+use sight::Sight;
 use std::collections::{HashMap, HashSet};
 
 /// Ticks between two looks at the mini-bosses.
@@ -56,6 +57,7 @@ pub struct UniqueMobs {
     soon: Vec<(u64, Soon)>,
     /// Boss bars on screens: player and mini-boss.
     bars: HashSet<(i32, i32)>,
+    sight: Sight,
     searched: u64,
     /// Heads to fetch, and those on their way.
     to_fetch: Vec<(String, String)>,
@@ -157,6 +159,7 @@ impl Plugin for UniqueMobs {
             known: HashMap::new(),
             soon: Vec::new(),
             bars: HashSet::new(),
+            sight: Sight::new(100),
             searched: 0,
             to_fetch: Vec::new(),
             fetching: HashMap::new(),
@@ -573,6 +576,8 @@ impl UniqueMobs {
                 }
                 if let Some(make) = self.known.get(&e.uuid).cloned() {
                     let name = e.name.clone().unwrap_or_else(|| make.kind().title.to_string());
+                    // Those of older versions showed their name through walls.
+                    let _ = server::merge_entity_data(e.id, "{CustomNameVisible:0b}");
                     self.follow(&e, make, name);
                 }
             }
@@ -777,6 +782,7 @@ impl UniqueMobs {
 
     fn show_bars(&mut self, players: &[Player]) {
         let range = self.config.bosses.bar_range;
+        let now = server::current_tick();
         let mut shown = HashSet::new();
         for p in players {
             let mut near: Vec<(f64, i32)> = self
@@ -787,8 +793,10 @@ impl UniqueMobs {
                 .filter(|(d, _)| *d < range)
                 .collect();
             near.sort_by(|a, b| a.0.total_cmp(&b.0));
-            for (_, id) in near.into_iter().take(BARS) {
-                let b = &self.live[&id];
+            // Only those the player can see: a bar would give away what is behind a wall.
+            let (live, sight) = (&self.live, &mut self.sight);
+            for (_, id) in near.into_iter().filter(|(_, id)| sight.sees(p, *id, &live[id].at, now)).take(BARS) {
+                let b = &live[&id];
                 let colour = [BarColor::Yellow, BarColor::Red, BarColor::Purple][b.make.tier as usize - 1];
                 let title = format!("{} §7{}", b.name, b.make.traits_line());
                 p.set_boss_bar(&format!("boss{id}"), &BossBar::new(&title, (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0)).color(colour));
