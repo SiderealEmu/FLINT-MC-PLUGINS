@@ -9,6 +9,7 @@ everything it finds is a mistake (a ruin may have a hole in its fence), but ever
 worth a look. What it knows:
 
     gap        half a block of air between a slab and what stands on it or hangs under it
+    short      a post, a trunk or a wall that ends just below the roof it should carry
     loose      blocks that touch nothing that touches the ground
     corner     a few blocks that hang on the rest by an edge or a corner only
     railing    a railing one can slip through where it goes round a corner slantwise
@@ -89,13 +90,17 @@ def check(w):
     out = []
     b = {p: kind(s) for p, s in w.b.items()}
     g = w.ground
-    if g is None:
+    lo, hi = w.box()
+    if g is not None and lo[1] > g + 8:
+        g = None  # it hangs in the sky
+    if w.buried:
+        at = lambda p: b.get(p) or EARTH
+    elif g is None:
         at = lambda p: b.get(p, NOTHING)
     else:
         at = lambda p: b.get(p) or (EARTH if p[1] <= g else NOTHING)
     say = lambda what, p, words: out.append((what, p, words))
     up = lambda p, k=1: (p[0], p[1] + k, p[2])
-    lo, hi = w.box()
     edge = g is None  # what lies at a piece's outside may hold on to the next piece
     rim = lambda p: edge and (p[0] in (lo[0], hi[0]) or p[2] in (lo[2], hi[2]) or p[1] in (lo[1], hi[1]))
 
@@ -106,7 +111,19 @@ def check(w):
         # half gaps
         if k.low and not over.air and not over.liquid and not over.leaf and not over.climb and not over.plant and not over.low and not over.trap and not over.n.endswith('_wall_banner') and 'wall_' not in over.n and over.p.get('hanging') != 'true':
             say('gap', p, f'{over.n} over a low {k.n}')
-        if k.high and (under.p.get('hanging') == 'true' or under.post or under.p.get('axis') == 'y'):
+        # a post or a trunk that ends just below what it should carry
+        if (k.post or k.p.get('axis') == 'y') and over.air and p[1] > (g or 0) and at(up(p, -1)).s == k.s:
+            for n in (2, 3):
+                q = at(up(p, n))
+                if (q.solid or q.slab or q.stairs) and not q.leaf:
+                    say('short', p, f'{k.n} ends {n - 1} below {q.n}')
+                if not q.air:
+                    break
+        elif k.solid and not k.slab and not k.stairs and over.air and p[1] > (g or 0) and all(at(up(p, -n)).solid for n in (1, 2)) and p not in w.nbt:
+            q = at(up(p, 2))  # a wall, and a slit under the eaves
+            if q.stairs and q.p.get('half') == 'bottom':
+                say('short', p, f'a wall of {k.n} ends 1 below {q.n}')
+        if k.high and (under.p.get('hanging') == 'true' or under.post or under.p.get('axis') == 'y' and at(up(p, -2)).s == under.s):
             say('gap', p, f'{under.n} under a high {k.n}')
         # weight and holds
         if (k.n in HEAVY or k.n.endswith('_concrete_powder')) and under.soft and not rim(p):
@@ -198,7 +215,7 @@ def check(w):
         return not free(up(p, -1)) or f.trap and f.p.get('open') == 'false' or at(p).climb or f.climb
     def drop(p):
         n = 0
-        while free(up(p, -n - 1)) and not at(up(p, -n)).liquid and n < 12 and p[1] - n > Y0:
+        while free(up(p, -n - 1)) and not at(up(p, -n)).liquid and not at(up(p, -n)).climb and n < 12 and p[1] - n > Y0:
             n += 1
         return n
     start = []
@@ -216,6 +233,8 @@ def check(w):
             if at(p).climb or at(up(p, -1)).climb:
                 to += [(x, y + 1, z)] if at(p).climb else []
                 to += [(x, y - 1, z)]
+            if at(up(p)).climb:
+                to.append((x, y + 1, z))
             if at(up(p, -1)).trap:
                 to.append((x, y - 1, z))
             for dx, dz in SIDES.values():
@@ -241,10 +260,10 @@ def check(w):
             walk = max(walk, f, key=len)
     def sees(p):
         for q in walk:
-            d = [p[0] - q[0], p[1] - q[1] - 1, p[2] - q[2]]
+            d = [p[0] - q[0], p[1] - q[1] - 1.12, p[2] - q[2]]  # from the eyes
             if max(map(abs, d)) <= 3:
                 for n in range(1, 8):
-                    c = (round(q[0] + d[0] * n / 8), round(q[1] + 1 + d[1] * n / 8), round(q[2] + d[2] * n / 8))
+                    c = (round(q[0] + d[0] * n / 8), round(q[1] + 1.12 + d[1] * n / 8), round(q[2] + d[2] * n / 8))
                     if c != p and not free(c) and not at(c).small:
                         break
                 else:
@@ -252,7 +271,23 @@ def check(w):
         return False
     for p, k in b.items():
         if (k.n in ('chest', 'trapped_chest', 'barrel') and p in w.nbt and w.nbt[p].get('LootTable')) and not sees(p):
-            say('far', p, k.n)
+            # Where the way there breaks off: the two closest cells of what can be walked.
+            near = [q for q in ((p[0] + i, p[1] + j, p[2] + l) for i in (-1, 0, 1) for j in (-2, -1, 0, 1) for l in (-1, 0, 1)) if stands(q)]
+            if not near or not walk:
+                say('far', p, f'{k.n}, nobody can stand by it')
+                continue
+            room = flood(near) - walk
+            by = {}
+            for q in walk:
+                by.setdefault((q[0] >> 3, q[1] >> 3, q[2] >> 3), []).append(q)
+            best = None
+            for r in room:
+                for i in range(27):
+                    for q in by.get(((r[0] >> 3) + i % 3 - 1, (r[1] >> 3) + i // 3 % 3 - 1, (r[2] >> 3) + i // 9 - 1), ()):
+                        d = sum(abs(q[n] - r[n]) for n in range(3))
+                        if best is None or d < best[0]:
+                            best = (d, q, r)
+            say('far', p, k.n + (f', the way ends at {" ".join(map(str, best[1]))} and starts again at {" ".join(map(str, best[2]))}' if best else ', far from any way'))
 
     # railings
     rails = {p for p, k in b.items() if (k.post or k.pane or k.trap and k.p.get('open') == 'true') and not free(up(p, -1)) and free(up(p)) and not at(up(p, -1)).post}

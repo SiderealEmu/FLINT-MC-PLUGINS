@@ -107,8 +107,7 @@ def camps():
     c = Build('miners')
     c.patch(9, {'gravel': 3, 'coarse_dirt': 3, 'stone': 2, 'cobblestone': 2})
     c.clear(9, 7)
-    c.box(-3, 1, -7, 3, 5, -4, STONE); c.box(-1, 1, -7, 1, 3, -3, 'air')  # a mouth in a heap of stone
-    c.blob(0, 4, -7, 5, 4, 3, STONE, .3, keep=True)
+    c.blob(0, 1, -7, 6.5, 6, 3.6, STONE, .25); c.box(-2, 1, -5, 2, 4, -4, STONE); c.crumbs()  # a mouth in a heap of stone
     c.box(-1, 1, -7, 1, 3, -4, 'air')
     for x in (-1, 1):
         c.box(x, 1, -4, x, 3, -4, log('stripped_oak_log'))
@@ -207,7 +206,7 @@ def stones():
     c = Build('sword')
     c.patch(7, {'coarse_dirt': 3, 'cobblestone': 2, 'gravel': 2})
     for y in range(-6, 18):
-        w = 2 if y < 16 else 1
+        w = 2
         for x in range(-w, w + 1):
             c.set(x, y, 0, 'iron_block' if abs(x) < 1 else 'polished_diorite' if abs(x) == 1 else 'smooth_stone')
     c.box(-6, 18, -1, 6, 19, 1, 'waxed_cut_copper'); c.box(-7, 19, -1, -6, 20, 1, 'waxed_copper_block'); c.box(6, 19, -1, 7, 20, 1, 'waxed_copper_block')
@@ -225,13 +224,13 @@ def stones():
         c = Build(f'arch{v}')
         s = OLD if v else {'sandstone': 3, 'cut_sandstone': 3, 'chiseled_sandstone': 1}
         for x in (-7, 7):
-            c.box(x - 1, 0, -2, x + 1, 10, 2, s)
+            c.box(x - 1, 0, -2, x + 1, 13, 2, s)  # up into the arch
             c.box(x - 2, 0, -3, x + 2, 1, 3, s)
         for x in range(-8, 9):
             y = 9 + round(math.sqrt(max(0, 1 - (x / 7.5) ** 2)) * 5)
             c.box(x, y, -2, x, 16, 2, s)
         c.box(-10, 16, -3, 10, 16, 3, s)
-        c.ruin(.35, 5, 18)
+        c.ruin(.22, 6, 18)
         c.patch(5, PATH if v else {'smooth_sandstone': 1, 'sand': 2})
         c.rubble(8, 12, s)
         c.vines(.05) if v else None
@@ -254,6 +253,7 @@ def shrines():
         c.box(-2, 1, -3, 2, 1, -1, 'polished_andesite'); c.box(-1, 2, -3, 1, 3, -2, wood + '_planks'); c.set(0, 2, -2, 'air'); c.set(0, 3, -2, 'air')
         c.set(0, 2, -3, 'gold_block' if not v else 'emerald_block')
         c.gable(-1, -3, 1, -2, 4, wood)
+        c.box(0, 4, -3, 0, 5, -2, wood + '_planks')  # closed up to the ridge
         for x in (-2, 2):
             c.set(x, 2, -1, lamp(lampk))
         c.chest(0, 1, -4, 'shrine', 'north')
@@ -275,7 +275,7 @@ def shrines():
         for y in (0, 1):
             c.disc(x, h + y, z, r - y, f'{k}_mushroom_block')
         c.box(x, h, z, x, h, z, 'shroomlight')
-    c.set(0, 0, 0, 'netherrack'); c.set(0, 1, 0, fire('soul_campfire')); c.set(0, 3, 0, 'water_cauldron[level=3]')
+    c.set(0, 0, 0, 'netherrack'); c.set(0, 1, 0, fire('soul_campfire')); c.set(0, 2, 0, 'water_cauldron[level=3]')
     c.set(2, 1, 0, 'brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]', {'id': 'minecraft:brewing_stand'})
     c.chest(-2, 1, 0, 'witch', 'east')
     for q in ((2, 1, 3), (-2, 1, 3), (0, 1, -3)):
@@ -314,7 +314,7 @@ def cabin(seed, wood, base, snow=False, porch=True):
         c.box(-4, 0, 4, 4, 0, 6, wood + '_planks')
         for x in (-4, 4):
             c.box(x, 1, 6, x, 3, 6, wood + '_fence')
-        c.box(-4, 4, 4, 4, 4, 6, slab(wood)); c.box(-3, 1, 6, -1, 1, 6, wood + '_fence'); c.box(1, 1, 6, 3, 1, 6, wood + '_fence')
+        c.box(-4, 4, 4, 4, 4, 6, slab(wood)); c.box(-4, 4, 4, 4, 4, 4, wood + '_planks'); c.box(-3, 1, 6, -1, 1, 6, wood + '_fence'); c.box(1, 1, 6, 3, 1, 6, wood + '_fence')
         c.set(3, 1, 4, 'barrel[facing=up,open=false]'); c.set(-3, 1, 4, log(wood + '_log', 'x'))
         for x in range(-4, 5):
             for z in (4, 5, 6):
@@ -356,6 +356,7 @@ def cabins():
         for y in range(1, h + 1):
             c.set(0, y, 2, 'ladder[facing=south,waterlogged=false]')
         c.set(0, h + 1, 2, 'air')
+        c.box(-1, h + 4, -1, 1, h + 4, 1, log(wood + '_wood'))  # the trunk goes on through the roof
         c.bed(-3, h + 1, -2, 'north', 'green'); c.chest(3, h + 1, -3, 'cabin', 'south'); c.set(2, h + 1, -3, 'crafting_table')
         c.set(-3, h + 3, 0, lamp(hang=True)); c.set(3, h + 3, 0, lamp(hang=True))
         c.mob(3, h + 1, 3, 'parrot')
@@ -393,8 +394,8 @@ def cabins():
         for y in range(1, 11):
             for q in (-3, 3):  # crossed braces
                 k = (y - 1) % 5
-                c.set(-2 + k, y, q, wood + '_fence') if y < 11 else None
-                c.set(q, y, 2 - k, wood + '_fence')
+                for j in (k, min(4, k + 1)):  # each two wide, so that they join
+                    c.set(-2 + j, y, q, wood + '_fence'); c.set(q, y, 2 - j, wood + '_fence')
         for y in range(1, 11):
             c.box(-1, y, -1, 1, y, 1, 'air'); c.set(0, y, 0, log(f'stripped_{wood}_log')); c.set(0, y, 1, 'ladder[facing=south,waterlogged=false]')
         c.box(-4, 11, -4, 4, 11, 4, wood + '_planks'); c.set(0, 11, 1, 'ladder[facing=south,waterlogged=false]'); c.set(0, 11, 0, log(f'stripped_{wood}_log'))
@@ -405,7 +406,7 @@ def cabins():
                 c.box(x, 12, z, x, 15, z, log(wood + '_log'))
         for k in range(5):
             c.walls(-4 + k, 16 + k, -4 + k, 4 - k, 16 + k, 4 - k, wood + '_planks') if k < 4 else c.set(0, 20, 0, wood + '_fence')
-        c.set(0, 15, 0, lamp(hang=True)); c.set(0, 16, 0, wood + '_planks')
+        c.hang(0, 15, 0)
         c.chest(2, 12, -3, 'bandits' if v else 'tower', 'south'); c.set(-2, 12, -3, 'bell[attachment=floor,facing=north,powered=false]', {'id': 'minecraft:bell'})
         for q in ((-2, 12, 2), (2, 12, 2)):
             c.guard(*q, 'pillager' if v else 'skeleton', 'Lookout', hand='crossbow' if v else 'bow', head=None if v else 'iron_helmet')
@@ -431,6 +432,8 @@ def odds():
             c.set(0, 1, 3 + k, w + '_fence')
         for z in (-3, 0) if v else (-3,):
             c.box(-1, 5, z, 1, 5, z + 1, 'white_wool'); c.box(-2, 3, z, -2, 4, z + 1, 'white_wool'); c.box(2, 3, z, 2, 4, z + 1, 'white_wool')
+            for x in (-1, 1):  # one cloth, not three
+                c.box(x, 4, z, x, 4, z + 1, 'white_wool')
         c.chest(0, 3, -2, 'caravan', 'south'); c.set(1, 3, 0, 'barrel[facing=up,open=false]'); c.set(-1, 3, 1, HAY)
         c.set(-4, 1, 1, 'barrel[facing=north,open=false]'); c.set(4, 1, -1, HAY)
         c.skull(3, 1, -3, 5)
@@ -514,7 +517,12 @@ def odds():
         c.box(x, 1, z, x, 1, z, 'stripped_oak_log[axis=y]'); c.set(x, 0, z, 'dirt')
         c.set(x, 2, z, 'beehive[facing=south,honey_level=5]', {'id': 'minecraft:beehive', 'bees': [{'entity_data': {'id': 'minecraft:bee'}, 'min_ticks_in_hive': 600, 'ticks_in_hive': 0}] * 2})
         c.set(x, 3, z, slab('oak'))
-    c.shell(3, 0, 2, 7, 4, 6, 'oak_planks', floor='oak_planks', roof=slab('oak')); c.gate(5, 1, 2, 'south'); c.chest(5, 1, 5, 'farm', 'north'); c.set(4, 1, 5, 'crafting_table'); c.set(3, 2, 4, 'glass_pane')
+    c.shell(3, 0, 2, 7, 3, 6, 'birch_planks', floor='oak_planks')
+    for x in (3, 7):
+        for z in (2, 6):
+            c.box(x, 0, z, x, 3, z, log('stripped_oak_log'))
+    c.gable(3, 2, 7, 6, 4, 'oak', 'birch_planks'); c.box(4, 4, 3, 6, 4, 5, 'air'); c.hang(5, 4, 4)
+    c.gate(5, 1, 2, 'south'); c.chest(5, 1, 5, 'farm', 'north'); c.set(4, 1, 5, 'crafting_table'); c.set(3, 2, 4, 'glass_pane'); c.set(7, 2, 4, 'glass_pane'); c.set(5, 5, 2, 'honeycomb_block')
     place('apiary', "Beekeeper's Garden", 'Honey in every hive. Mind the bees, or make some smoke.', [c], land(MEADOW, PLAINS, FOREST), 'wayside', 6, 'small', adapt='beard_thin', icon='honeycomb')
 
     c = Build('icehut')

@@ -230,9 +230,10 @@ def main(args):
                     stage.stand(org, put)
                     last = org
                 files.append(f'{stage.dir}/{k}.png')
-                shape.append(stage.shoot(box, yaw, pitch, files[-1], 3.5 if fresh else 1.4, near))
+                shape.append(stage.shoot(box, yaw, pitch, files[-1], 3.5 + len(w.b) / 12000 if fresh else 1.4, near))
             wide = 2 if len(files) == 4 else 3 if sum(shape) / len(shape) > .8 else len(files)
-            subprocess.run(['montage', *files, '-tile', f'{wide}x', '-geometry', f'{1536 // wide}x620+3+3', '-quality', '88', f'{out}/{name}.jpg'], check=True)
+            high = min(620, int(1536 / wide / min(shape)))
+            subprocess.run(['montage', *files, '-tile', f'{wide}x', '-geometry', f'{1536 // wide}x{high}+3+3', '-quality', '88', f'{out}/{name}.jpg'], check=True)
             print(name, flush=True)
     finally:
         stage.stop()

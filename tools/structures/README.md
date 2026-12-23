@@ -5,7 +5,7 @@ files first. Buildings that a generator cut into tiles are put together again; p
 picks at random are looked at one by one.
 
 **`check.py`** finds what is wrong with a building without starting the game: half blocks of air
-over slabs, parts that hang in the air, railings one can slip through, sand over nothing, chests
+over slabs, posts and walls that end just short of a roof, parts that hang in the air, railings one can slip through, sand over nothing, chests
 nobody can open or get to. The list of what it knows is at the top of the file.
 
     python3 tools/structures/check.py lastlight

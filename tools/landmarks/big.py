@@ -76,20 +76,25 @@ def colossus():
     c.box(-12, 19, -16, -10, 26, -10, 'air'); c.steps(-11, 11, -4, 'north', 13, 'polished_tuff', 1, 'polished_tuff')
     for k in range(5):  # the shaft comes out behind the wall of the hall
         c.box(-12, 20 + k, -16, -10, 27, -14 - 0, 'air')
-    c.box(-12, 23, -16, -10, 23, -16, 'polished_tuff')
+    c.steps(-11, 11, -4, 'north', 13, 'polished_tuff', 1, 'polished_tuff')
+    c.box(-9, 24, -14, -9, 24, -9, 'polished_tuff_wall'); c.box(-13, 24, -9, -10, 24, -9, 'polished_tuff_wall'); c.box(-13, 24, -14, -13, 24, -10, 'polished_tuff_wall')
     for x in (-10, 0, 10):
         for z in (-13, 0):
             if (x, z) != (-10, -13):
                 c.box(x, 24, z, x, 44, z, 'polished_tuff'); c.set(x, 30, z, 'ochre_froglight[axis=y]')
     c.blob(0, 38, -6, 4, 5, 4, {'redstone_block': 2, 'magma_block': 2, 'shroomlight': 1}, .2)
-    for q in ((0, 43, -6), (4, 43, -3), (-4, 43, -9)):
-        c.line(q, (q[0] // 2, 40, -6), CHAIN)
+    for x, z in ((2, -6), (0, -3), (-2, -8)):  # it hangs from the ceiling
+        y = 44
+        c.set(x, 45, z, 'polished_tuff')
+        while c.get(x, y, z) == 'air':
+            c.set(x, y, z, CHAIN); y -= 1
     c.seal(0, 24, -6, 'chiseled_tuff_bricks')
     c.chest(13, 24, 2, 'colossus', 'north'); c.chest(-13, 24, 2, 'colossus', 'north'); c.chest(12, 11, -17, 'tower', 'south')
-    for y in range(24, 63):  # to the head
-        c.set(0, y, -16, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -17, 'polished_tuff') if y < 46 else None
+    for y in range(24, 46):  # to the head
+        c.set(0, y, -17, 'polished_tuff')
+    c.box(0, 45, -16, 0, 50, -16, 'polished_tuff')
     for y in range(45, 63):
-        c.set(0, y, -16, 'polished_tuff'); c.set(0, y, -7, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -8, 'polished_tuff'); c.set(0, y, -6, 'air')
+        c.set(0, y, -7, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -8, 'polished_tuff'); c.set(0, y, -6, 'air')
     c.box(0, 46, -15, 0, 48, -7, 'air'); c.box(0, 45, -15, 0, 45, -15, 'ladder[facing=south,waterlogged=false]'); c.box(0, 46, -15, 0, 47, -15, 'air')
     for y in range(24, 47):
         c.set(0, y, -15, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -16, 'polished_tuff')
@@ -138,10 +143,11 @@ def monolith():
     for i, y in enumerate(floors[:-1]):  # stairs along the narrow ends, one side then the other
         e = 1 if i % 2 else -1
         x = e * (W - 3)
-        c.box(x - 1, y + 14, -D + 3, x + 1, y + 14, D - 5, 'air')
+        c.box(x - 1, y + 14, D - 17, x + 1, y + 14, D - 5, 'air')
         c.steps(x, y + 1, D - 4 - 0, 'north', 14, 'polished_blackstone_brick', 1, 'polished_blackstone_bricks')
-        for z in range(-D + 3, D - 3):
+        for z in range(D - 16, D - 3):  # a railing round the hole, open where the stair comes up
             c.set(x - e * 2, y + 15, z, 'polished_blackstone_brick_wall')
+        c.box(x - 1, y + 15, D - 4, x + 1, y + 15, D - 4, 'polished_blackstone_brick_wall')
         m = i % 7
         if m == 0:  # the door hall
             c.box(-3, 1, D - 1, 3, 7, D, 'air'); c.box(-4, 1, D, -4, 8, D, 'crying_obsidian'); c.box(4, 1, D, 4, 8, D, 'crying_obsidian'); c.box(-4, 8, D, 4, 8, D, 'crying_obsidian')
@@ -156,7 +162,7 @@ def monolith():
                 for pz in range(-8, 9):
                     if r.random() < .5 and abs(px) not in (0, 13) and (px, pz) not in ((0, 0),):
                         c.set(px, y, pz, 'air')
-            c.chest(0, y + 1, 0, 'monolith', 'south'); c.set(0, y, 0, 'crying_obsidian'); c.spawner(0, y + 5, 0, 'phantom' if False else 'spider', 'cave_spider')
+            c.chest(0, y + 1, 0, 'monolith', 'south'); c.set(0, y, 0, 'crying_obsidian'); c.spawner(0, y + 5, 0, 'spider', 'cave_spider'); c.box(0, y + 6, 0, 0, y + 13, 0, CHAIN)
         elif m == 3:  # garden of glass
             for _ in range(26):
                 q = (r.randint(-13, 13), r.randint(-8, 8))
@@ -171,15 +177,15 @@ def monolith():
                 c.box(q, y + 1, -5, q, y + 2, -5, 'air'); c.skull(q + 1, y + 1, -9, 6)
             c.spawner(-3, y + 1, -8, 'zombie', 'skeleton'); c.chest(9, y + 1, -10, 'crypt', 'south'); c.guard(0, y + 1, 4, 'vindicator', 'Hollow Jailer', head='netherite_helmet', hand='iron_axe', health=36)
         else:  # the mirror hall
-            c.box(-6, y + 1, -10, 6, y + 9, -10, 'tinted_glass'); c.chest(0, y + 1, -8, 'monolith', 'south'); c.guard(-4, y + 1, 0, 'evoker', 'Hollow Reader'); c.guard(4, y + 1, 0, 'vindicator', 'Hollow Jailer', head='netherite_helmet', hand='iron_axe', health=36)
+            c.box(-6, y + 1, -10, 6, y + 9, -10, 'tinted_glass'); c.chest(3, y + 1, -8, 'monolith', 'south'); c.guard(-4, y + 1, 0, 'evoker', 'Hollow Reader'); c.guard(4, y + 1, 0, 'vindicator', 'Hollow Jailer', head='netherite_helmet', hand='iron_axe', health=36)
     y = floors[-1]  # the top: one tall room
     c.box(-W + 2, y + 1, -D + 2, W - 2, H - 1, D - 2, 'air')
     c.disc(0, y, 0, 9.5, {'crying_obsidian': 1, 'purpur_block': 3}); c.disc(0, y, 0, 7, 'polished_deepslate'); c.seal(0, y + 1, 0, 'purpur_pillar[axis=y]')
     for x in (-13, 13):
         for z in (-8, 8):
             c.box(x, y + 1, z, x, H - 1, z, 'purpur_pillar[axis=y]'); c.set(x, y + 6, z, 'pearlescent_froglight[axis=y]')
-    c.dome(0, H - 9, 0, 6, {'tinted_glass': 2, 'purple_stained_glass': 1}, 1, 1.1); c.box(-1, H - 8, -1, 1, H - 6, 1, 'sea_lantern')
-    c.chest(-W + 3, y + 1, 0, 'monolith_treasure', 'east'); c.chest(W - 3, y + 1, 3, 'monolith', 'west')
+    c.dome(0, H - 9, 0, 6, {'tinted_glass': 2, 'purple_stained_glass': 1}, 1, 1.1); c.box(-1, H - 8, -1, 1, H - 6, 1, 'sea_lantern'); c.box(0, H - 5, 0, 0, H - 4, 0, 'purpur_pillar[axis=y]'); c.box(-1, H - 2, -1, 1, H - 1, 1, 'purpur_block')
+    c.chest(-12, y + 1, 0, 'monolith_treasure', 'east'); c.chest(W - 3, y + 1, 3, 'monolith', 'west')
     place('black_monolith', 'Black Monolith', 'A slab of black stone as high as a mountain. It has a door, eight floors and an eye.', c, land(PLAINS, TAIGA, SNOW, SAVANNA, FOREST, DESERT), 'land', 5, 'colossal', boss='watcher', icon='obsidian')
 
 
@@ -209,12 +215,18 @@ def ziggurat():
         z = B - 1 - round(t * 30 / (T * H)) + 6 - 6
         q = B + 8 - t
     for y in range(1, top + 1):
-        z = B + 9 - y + 0
+        z = B + 19 - y  # comes out at the top's edge, so its foot lies well before the wall
         if z < 10:
             break
+        if z > B:
+            c.box(-5, 0, z, 5, y - 1, z, s); c.box(-5, -10, z, 5, -1, z, s) if y < 3 else c.walls(-5, -10, z, 5, -1, z, s)
         c.box(-4, max(0, y - 6), z, 4, y - 1, z, s); c.box(-4, y, z, 4, y, z, stairs('smooth_sandstone', 'north')); c.box(-4, y + 1, z, 4, y + 5, z, 'air')
         for e in (-5, 5):
             c.box(e, max(0, y - 5), z, e, y + 1, z, red)
+        for x in range(-5, 6):  # solid down to the terrace below it
+            k = y - (7 if abs(x) < 5 else 6)
+            while k >= 0 and c.b.get((x, k, z), 'air') == 'air':
+                c.set(x, k, z, 'sandstone' if abs(x) < 5 else c.pick(s)); k -= 1
     last = B + 9 - 10
     # the temple on top
     c.box(-9, top - 1, -9, 9, top - 1, 10, 'smooth_red_sandstone')
@@ -285,7 +297,9 @@ def citadel():
         c.ring(0, y, 0, 30, wall, 2)
     for i in range(48):
         a = i / 48 * TAU
-        c.set(round(math.cos(a) * 29), 9 + i % 2, round(math.sin(a) * 29), 'packed_ice')
+        x, z = round(math.cos(a) * 29), round(math.sin(a) * 29)
+        if c.get(x, 8, z) not in (None, 'air'):
+            c.box(x, 9, z, x, 9 + i % 2, z, 'packed_ice')
     def spire(x, z, r, h, tip):
         for y in range(-6, h):
             q = r * (1 - .25 * y / h)
@@ -327,11 +341,11 @@ def citadel():
         x, z = e * 14, -14
         for y in range(1, 39):
             c.disc(x, y, z, 5 * (1 - .25 * y / 40) - 1.4, 'air')
-        for y in (12, 25, 37):
+        for y in (12, 25, 35):
             c.disc(x, y, z, 3.4, 'packed_ice')
-        for y in range(1, 38):
+        for y in range(1, 36):
             c.set(x, y, z - 2, 'ladder[facing=south,waterlogged=false]'); c.set(x, y, z - 3, 'packed_ice')
-        c.box(x - e * 5, 1, z + 2, x - e * 1, 3, z + 3, 'air'); c.chest(x + e, 38, z, 'frost', 'west' if e > 0 else 'east'); c.set(x, 11, z + 1, lamp('soul_lantern', True)); c.set(x, 24, z + 1, lamp('soul_lantern', True))
+        c.box(x - e * 5, 1, z + 2, x - e * 1, 3, z + 3, 'air'); c.chest(x + e, 36, z, 'frost', 'west' if e > 0 else 'east'); c.set(x, 11, z + 1, lamp('soul_lantern', True)); c.set(x, 24, z + 1, lamp('soul_lantern', True))
         c.guard(x, 13, z + 1, 'stray', 'Rime Archer', head='iron_helmet', hand='bow'); c.guard(x, 26, z + 1, 'stray', 'Rime Archer', head='iron_helmet', hand='bow')
     for i in range(10):  # shards of ice in the court
         a = i / 10 * TAU + .5
@@ -341,6 +355,7 @@ def citadel():
     for q in ((-8, 1, 24), (8, 1, 24), (20, 1, 12)):
         c.guard(*q, 'stray', 'Rime Guard', head='iron_helmet', chest='iron_chestplate', hand='iron_sword', health=34)
     c.mob(-22, 1, 8, 'polar_bear')
+    c.crumbs()
     place('frost_citadel', 'Frost Citadel', 'A palace of ice under a glass sky. Its queen has not had visitors for an age.', c, land(SNOW, ['grove', 'snowy_slopes', 'snowy_taiga', 'frozen_peaks']), 'land', 12, 'colossal', boss='winterqueen', icon='blue_ice')
 
 
@@ -364,6 +379,11 @@ def eldertree():
                         c.set(x, y, z, c.pick(bark))
                     elif y > 0:
                         c.set(x, y, z, 'air')
+    for y in range(H + 1, H + 12):  # the trunk closes, and goes on into the crown
+        for x in range(-9, 10):
+            for z in range(-9, 10):
+                if math.hypot(x, z) <= radius(H, math.atan2(z, x)) * math.sqrt(1 - ((y - H) / 13) ** 2):
+                    c.set(x, y, z, c.pick(bark))
     for a in ang:  # roots over the ground
         p = (math.cos(a) * 13, 4, math.sin(a) * 13); q = (math.cos(a + .2) * 27, -4, math.sin(a + .2) * 27)
         c.line(p, q, bark, 2)
@@ -406,9 +426,11 @@ def eldertree():
                     c.set(x, y, z, 'oak_planks')
     for y in (4, 12, 24, 32, 44, 52):
         for t in range(3):
-            x, z = round(math.cos(t * 2.1 + y) * 5.5), round(math.sin(t * 2.1 + y) * 5.5)
-            if c.get(x, y, z) == 'air':
-                c.set(x, y, z, 'shroomlight')
+            for k in range(11, 40):  # in the inner side of the bark
+                x, z = round(math.cos(t * 2.1 + y) * k / 2), round(math.sin(t * 2.1 + y) * k / 2)
+                if c.get(x, y, z) != 'air':
+                    c.set(x, y, z, 'shroomlight')
+                    break
     for d in range(4, 22):
         x, z = round(math.cos(1.57) * d), round(math.sin(1.57) * d)
         c.box(x - 1, 1, z, x + 1, 4, z, 'air'); c.box(x - 1, 0, z, x + 1, 0, z, 'oak_planks' if d < 14 else 'moss_block')
@@ -428,7 +450,12 @@ def eldertree():
         for j in (9, 10, 11):
             x, z = round(math.cos(a) * j), round(math.sin(a) * j)
             c.box(x, y, z, x, y + 1, z, 'air')
-        c.chest(cx, y, cz, 'elder', 'north'); c.bed(cx + 1, y, cz, 'south', 'green') ; c.set(cx, y + 3, cz, lamp(hang=True))
+        for j in range(16, 25):  # the door, towards the trunk
+            x, z = round(math.cos(a) * j / 2), round(math.sin(a) * j / 2)
+            for p in ((x, z), (x + 1, z), (x, z + 1)):
+                if math.hypot(p[0] - cx, p[1] - cz) > 3.2:
+                    c.box(p[0], y, p[1], p[0], y + 1, p[1], 'air')
+        c.chest(cx, y, cz, 'elder', 'north'); c.bed(cx + 1, y, cz, 'south', 'green'); c.hang(cx, y + 3, cz)
         c.guard(cx - 1, y, cz, 'skeleton' if y > 30 else 'zombie', 'Rootbound', head='leather_helmet', hand='bow' if y > 30 else 'wooden_axe', health=28)
     c.box(-5, 58, -5, 5, 60, 5, 'air') if False else None
     c.chest(5, 58, 3, 'elder', 'west') if c.get(5, 57, 3) else None
@@ -514,16 +541,27 @@ def skyhold():
                     c.set(x, y, z, 'waxed_oxidized_copper' if abs(x) == abs(z) else 'light_blue_stained_glass')
                 else:
                     c.set(x, y, z, 'bubble_column[drag=false]')
-    for p, q, d, s in (((46, Y + 9, 20), 10, 9, 5.0), ((-48, Y - 6, 12), 9, 8, 6.0), ((-30, Y + 14, -42), 9, 9, 7.0), ((38, Y - 4, -34), 11, 10, 8.0)):
+    for p, q, d, s in (((46, Y + 6, 20), 10, 9, 5.0), ((-48, Y - 6, 12), 9, 8, 6.0), ((-30, Y + 6, -42), 9, 9, 7.0), ((38, Y - 4, -34), 11, 10, 8.0)):
         island(c, *p, q, d, seed=s)
         c.tree(p[0] + 2, p[1] + 1, p[2] - 2, 6, 'birch' if s < 7 else 'cherry')
-    for a, b in (((36, Y + 1, 14), (42, Y + 9, 18)), ((-36, Y + 1, 8), (-42, Y - 5, 11)), ((28, Y + 1, -26), (32, Y - 3, -30)), ((-22, Y + 1, -32), (-26, Y + 14, -37))):
-        n = 30
-        for i in range(n + 1):
-            t = i / n
-            x, y, z = [a[k] + (b[k] - a[k]) * t for k in range(3)]
+    for a, b in (((36, Y + 1, 14), (42, Y + 6, 18)), ((-36, Y + 1, 8), (-42, Y - 5, 11)), ((28, Y + 1, -26), (32, Y - 3, -30)), ((-22, Y + 1, -32), (-27, Y + 6, -38))):
+        x, y, z = a
+        way = [a]
+        while (x, z) != (b[0], b[2]):  # one block at a time, so that every step can be walked
+            if abs(b[0] - x) >= abs(b[2] - z):
+                x += 1 if b[0] > x else -1
+            else:
+                z += 1 if b[2] > z else -1
+            y += (b[1] > y) - (b[1] < y)
+            way.append((x, y, z))
+        for x, y, z in way:
             for w in (0, 1):
-                c.set(round(x), round(y), round(z) + w, 'quartz_bricks')
+                c.set(x, y, z + w, 'quartz_bricks'); c.set(x, y - 1, z + w, 'quartz_bricks')
+        for x, y, z in way:
+            for w in (0, 1):
+                for h in (1, 2, 3):
+                    if c.get(x, y + h, z + w) != 'quartz_bricks':
+                        c.set(x, y + h, z + w, 'air')
     # court and keep
     y = Y
     c.disc(0, y, 6, 25, {'smooth_quartz': 3, 'polished_diorite': 2}); c.disc(0, y, 6, 16, 'light_blue_terracotta'); c.disc(0, y, 6, 14, {'smooth_quartz': 4, 'polished_diorite': 1})
@@ -576,7 +614,7 @@ def skyhold():
     c.box(18, y - 1, 10, 24, y - 1, 16, 'clay') if False else None
     for q in ((-10, y + 1, 0), (10, y + 1, 0), (0, y + 1, -20)):
         c.guard(*q, 'skeleton' if q[2] else 'zombie', 'Sky Sentinel', head='iron_helmet', chest='iron_chestplate', hand='bow' if q[2] else 'iron_spear', health=34)
-    c.chest(47, Y + 10, 21, 'sky', 'north'); c.chest(-49, Y - 5, 13, 'islet', 'north'); c.chest(-31, Y + 15, -41, 'islet', 'north'); c.chest(37, Y - 3, -35, 'islet', 'north')
+    c.chest(47, Y + 7, 21, 'sky', 'north'); c.chest(-49, Y - 5, 13, 'islet', 'north'); c.chest(-31, Y + 7, -41, 'islet', 'north'); c.chest(37, Y - 3, -35, 'islet', 'north')
     c.mob(20, y + 1, 20, 'allay')
     place('skyhold', 'Skyhold', 'A white fortress on a floating island. The water in the glass pillar carries you up.', c, land(PLAINS, FOREST, SAVANNA, TAIGA, DESERT, SNOW, SWAMP), 'land', 5, 'colossal', boss='regent', icon='feather')
 
@@ -633,9 +671,8 @@ def deephold():
             c.box(x - 1, F + 1, z - 1, x + 1, F + H - 1, z + 1, 'polished_deepslate'); c.box(x - 2, F + 1, z - 2, x + 2, F + 2, z + 2, 'chiseled_deepslate'); c.box(x - 2, F + H - 3, z - 2, x + 2, F + H - 1, z + 2, 'deepslate_tiles')
             for q in ((x - e * 2, z),):
                 c.set(q[0], F + 7, q[1], 'pearlescent_froglight[axis=y]'); c.set(q[0], F + 15, q[1], 'pearlescent_froglight[axis=y]')
-        for k in range(13):  # ribs of the vault
-            a = k / 12 * TAU / 2
-            c.set(round(math.cos(a) * 9), F + H - 7 + round(math.sin(a) * 6), z, 'polished_deepslate')
+        for x in range(-9, 10):  # ribs that carry the vault
+            c.box(x, F + H - 8 + round(math.sqrt(1 - (x / 10) ** 2) * 6), z, x, F + H - 1, z, 'polished_deepslate')
     c.box(-2, F, 3, 2, F, 60, 'red_nether_bricks') ; c.box(-1, F, 3, 1, F, 60, 'polished_blackstone')
     for z in range(12, 48, 9):
         for e in (-1, 1):
@@ -698,11 +735,11 @@ def cathedral():
         for x in range(-W - 1, W + 2):
             h = H + round(math.sqrt(max(0, 1 - (x / (W + 2)) ** 2)) * 10)
             for y in range(H, h + 1):
-                c.set(x, y, z, c.pick(s) if y > h - 2 or abs(z) >= L else 'air')
+                c.set(x, y, z, c.pick(s) if y > h - 2 or abs(z) >= L or abs(x) >= W else 'air')
         if z % 6 == 0 and abs(z) < L:
-            for k in range(30):
-                a = k / 29 * TAU / 2
-                c.set(round(math.cos(a) * (W - 1)), H + round(math.sin(a) * 8) - 1, z, 'waxed_oxidized_copper')
+            under = lambda x: H - 2 + round(math.sqrt(1 - (x / (W + 2)) ** 2) * 10)
+            for x in range(-W + 1, W):  # ribs along the inside of the vault
+                c.box(x, min(under(x), under(x - 1 if x < 0 else x + 1) + 1), z, x, under(x), z, 'waxed_oxidized_copper')
     for z in range(-L + 7, L - 6, 6):
         for x in (-8, 8):
             c.box(x, 1, z, x, H + 4, z, 'prismarine_bricks'); c.box(x - 1, 1, z - 1, x + 1, 1, z + 1, 'dark_prismarine'); c.set(x, 6, z, 'sea_lantern')
@@ -712,7 +749,7 @@ def cathedral():
     # the bell towers in front, and the way in through a lock with two doors
     for e in (-1, 1):
         c.box(e * 8, 0, L - 2, e * 15, 24, L + 5, s); c.box(e * 9, 1, L - 1, e * 14, 22, L + 4, 'air'); c.box(e * 8 + (0 if e > 0 else 0), 1, L - 1, e * 8, 3, L, 'air') if False else None
-        c.box(e * 10, 1, L - 3, e * 11, 3, L - 1, 'air'); c.set(e * 12, 21, L + 1, 'bell[attachment=ceiling,facing=north,powered=false]', {'id': 'minecraft:bell'})
+        c.box(e * 10, 1, L - 3, e * 11, 3, L - 1, 'air'); c.set(e * 12, 22, L + 1, 'bell[attachment=ceiling,facing=north,powered=false]', {'id': 'minecraft:bell'})
         for y in range(1, 20):
             c.set(e * 14, y, L + 2, f'ladder[facing={"west" if e > 0 else "east"},waterlogged=false]')
         c.box(e * 9, 19, L - 1, e * 14, 19, L + 4, 'dark_oak_planks'); c.set(e * 14, 19, L + 2, f'ladder[facing={"west" if e > 0 else "east"},waterlogged=false]')

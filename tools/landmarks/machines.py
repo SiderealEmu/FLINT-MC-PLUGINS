@@ -386,9 +386,11 @@ def airship(c, w, x, y, z, half, r, cloth, table='airship'):
     c.box(x - 1, y, z - 7, x + 1, y, z - 7, 'spruce_planks')
     c.walls(x - 2, y + 1, z - 6, x + 2, y + 1, z + 6, 'dark_oak_fence')
     for e in (-2, 2):  # ways aboard
-        c.box(x + e, y + 1, z - 1, x + e, y + 1, z + 1, 'air')
+        c.set(x + e, y + 1, z, f'dark_oak_fence_gate[facing={"east" if e > 0 else "west"},in_wall=false,open=false,powered=false]')
     # the cabin with the engine, aft
     c.box(x - 2, y + 1, z + 3, x + 2, y + 3, z + 6, PLANK); c.box(x - 1, y + 1, z + 4, x + 1, y + 3, z + 5, 'air'); c.box(x - 2, y + 4, z + 3, x + 2, y + 4, z + 6, slab('dark_oak'))
+    for e in (-2, 2):  # where the rigging holds the roof
+        c.set(x + e, y + 4, z + 6, 'dark_oak_planks')
     c.box(x, y + 1, z + 3, x, y + 2, z + 3, 'air')
     for e in (-2, 2):
         c.box(x + e, y + 2, z + 4, x + e, y + 2, z + 5, 'yellow_stained_glass')
@@ -466,11 +468,6 @@ def mast():
                 c.set(x, y, z, 'stripped_dark_oak_log[axis=y]')
         if y % 6 == 0 or y == 15:
             c.walls(-r, y, -r, r, y, r, 'stripped_spruce_log[axis=x]')
-        else:
-            k = (y % 6) - 3
-            for x, z in ((k, r), (k, -r), (r, k), (-r, k)):
-                if abs(k) < r:
-                    c.set(x, y, z, 'iron_bars')
     for y in range(1, D + 1):
         c.set(0, y, 0, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -1, 'stripped_spruce_log[axis=y]')
     c.box(-4, D, -4, 4, D, 4, 'spruce_planks'); c.set(0, D, 0, 'ladder[facing=south,waterlogged=false]'); c.set(0, D, -1, 'stripped_spruce_log[axis=y]'); c.walls(-4, D + 1, -4, 4, D + 1, 4, 'dark_oak_fence')
@@ -478,6 +475,7 @@ def mast():
     # the gangway
     S = 12
     c.box(4, D, -1, S - 4, D, 1, 'spruce_planks'); c.box(4, D + 1, 0, 4, D + 1, 0, 'air'); c.box(5, D + 1, -1, S - 4, D + 1, -1, 'dark_oak_fence'); c.box(5, D + 1, 1, S - 4, D + 1, 1, 'dark_oak_fence'); c.box(4, D - 1, 0, S - 5, D - 1, 0, 'stripped_dark_oak_log[axis=x]')
+    c.box(S - 4, D - 1, -1, S - 3, D - 1, 1, 'spruce_planks')  # a step down before the ship: at one height the two would be one
     for e in (-1, 1):
         c.set(S - 4, D + 2, e, lamp())
     for x, z in ((-4, -4), (-4, 4)):
@@ -514,7 +512,7 @@ def wandering():
     w = c.work('skywright', 0, 1, 0)
     helm, ship = airship(c, w, 0, Y, 0, 17, 5.1, bands('red', 'white'))
     # a rope down to the field, while nobody flies her
-    c.set(3, Y, 0, 'spruce_planks'); rope(c, w, 3, Y - 1, 0)
+    rope(c, w, 3, Y, 0)
     home = [v + .5 for v in helm]
     # She rises, goes round, and comes down to let people on.
     w.sail(helm, 'The Idle Duchess', [(home[0], home[1] - Y + 4, home[2], 900)] + around(helm, 70, 1, 20), room([(x, y - Y + 4, z) for x, y, z in ship], low=3))
@@ -523,7 +521,14 @@ def wandering():
 
 
 def rope(c, w, x, y, z, y1=2):
-    for k in range(y, y1, -1):
+    """Down past the end of a plank at deck height, from a beam over it."""
+    c.box(x, y, z - 1, x, y, z + 1, 'spruce_planks')
+    for e in (-1, 1):
+        w.put(x, y + 1, z + e, 'minecraft:air', 'dark_oak_fence'); w.put(x, y + 2, z + e, 'minecraft:air', 'dark_oak_fence'); w.put(x, y + 3, z + e, 'minecraft:air', 'dark_oak_fence')
+    for a, b in ((0, -1), (0, 0), (0, 1), (1, 0)):
+        w.put(x + a, y + 4, z + b, 'minecraft:air', 'dark_oak_planks')
+    x += 1
+    for k in range(y + 3, y1, -1):
         w.put(x, k, z, 'minecraft:air', f'cave_vines_plant[berries={str(k % 5 == 0).lower()}]')
     w.put(x, y1, z, 'minecraft:air', 'cave_vines[age=25,berries=true]')
 

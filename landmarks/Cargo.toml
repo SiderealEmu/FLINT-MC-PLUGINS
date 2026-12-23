@@ -1,6 +1,6 @@
 [package]
 name = "landmarks"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Landmarks for Flint: 66 structures from wayside camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses, eight champions and their gear"
 authors = ["Flint MC plugins"]
