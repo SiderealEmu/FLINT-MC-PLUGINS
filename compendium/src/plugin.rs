@@ -2,8 +2,9 @@
 
 use crate::index::Index;
 use crate::machines::{self, Made};
-use crate::screens::{Act, Page, SLOTS, Shown, Side, Way, show};
+use crate::screens::{Act, Page, Side, Way, show};
 use flint_plugin::prelude::*;
+use panels::{Panels, Press};
 use std::collections::{BTreeMap, HashMap};
 
 const BOOK: &str = "compendium:compendium";
@@ -17,12 +18,11 @@ const MOST_MADE: usize = 20_000;
 
 /// The book in a player's hands.
 struct Reading {
-    menu: u32,
     page: Page,
     /// The pages before this one.
     trail: Vec<Page>,
-    /// What is in the slots now, and what a click there does.
-    slots: BTreeMap<u32, (ItemStack, Option<Act>)>,
+    /// What a press on the page does.
+    acts: HashMap<Press, Act>,
 }
 
 pub struct Compendium {
@@ -30,6 +30,7 @@ pub struct Compendium {
     /// What plugins' machines make, by plugin.
     made: BTreeMap<String, Vec<Made>>,
     reading: HashMap<i32, Reading>,
+    panels: Panels,
     /// Open search forms, and where the player was in the book.
     searching: HashMap<i32, (u32, Option<(Page, Vec<Page>)>)>,
     /// The last tick each player used the book: one click can arrive as several events.
@@ -57,25 +58,17 @@ impl Compendium {
         player.game_mode == GameMode::Creative && player.has_permission(TAKE)
     }
 
-    /// Shows a player a page: in the menu they have open, or in a new one.
+    /// Shows a player a page.
     fn turn_to(&mut self, player: &Player, page: Page, trail: Vec<Page>) {
-        let Shown { slots } = show(&self.index, &page, &self.ways(&page), Self::may_take(player));
-        if let Some(r) = self.reading.get_mut(&player.id) {
-            for slot in 0..SLOTS as u32 {
-                let (old, new) = (r.slots.get(&slot).map(|s| &s.0), slots.get(&slot).map(|s| &s.0));
-                if old != new {
-                    player.set_menu_item(slot, new);
-                }
+        let shown = show(&self.index, &page, &self.ways(&page), Self::may_take(player));
+        match self.panels.show(player, shown.panel) {
+            Ok(()) => {
+                self.reading.insert(player.id, Reading { page, trail, acts: shown.acts });
             }
-            (r.page, r.trail, r.slots) = (page, trail, slots);
-            return;
-        }
-        let menu = slots.iter().fold(ItemMenu::new("Compendium", (SLOTS / 9) as u8), |m, (slot, (s, _))| m.item(*slot, s.clone()));
-        match panels::show_menu(player, &menu) {
-            Ok(menu) => {
-                self.reading.insert(player.id, Reading { menu, page, trail, slots });
+            Err(e) => {
+                self.reading.remove(&player.id);
+                player.send_message(&format!("§cThe book does not open: {e}"));
             }
-            Err(e) => player.send_message(&format!("§cThe book does not open: {e}")),
         }
     }
 
@@ -85,7 +78,6 @@ impl Compendium {
             player.send_message("§cYou may not use the Compendium here.");
             return;
         }
-        self.reading.remove(&player.id);
         let text = text.trim();
         if text.is_empty() {
             self.turn_to(player, Page::Home, Vec::new());
@@ -105,6 +97,7 @@ impl Compendium {
 
     fn ask_search(&mut self, player: &Player) {
         let was = self.reading.remove(&player.id);
+        self.panels.close(player);
         let before = match was.as_ref().map(|r| &r.page) {
             Some(Page::Found { text, .. }) => text.clone(),
             _ => String::new(),
@@ -118,9 +111,18 @@ impl Compendium {
         }
     }
 
-    fn act(&mut self, player: &Player, act: Act) {
+    /// Does what was pressed.
+    fn pressed(&mut self, player: &Player, press: Press) {
+        if press == Press::Closed {
+            self.reading.remove(&player.id);
+            return;
+        }
         let Some(r) = self.reading.get(&player.id) else { return };
         let (now, mut trail) = (r.page.clone(), r.trail.clone());
+        let Some(act) = r.acts.get(&press).cloned() else {
+            self.again(player, now, trail);
+            return;
+        };
         match act {
             Act::Open(page) => {
                 if page != now {
@@ -138,19 +140,22 @@ impl Compendium {
             }
             Act::Home => self.turn_to(player, Page::Home, Vec::new()),
             Act::Search => self.ask_search(player),
-            Act::Close => {
-                self.reading.remove(&player.id);
-                player.close_menu();
-            }
             Act::Take(id, count) => {
                 // (They may have left creative mode with the book open.)
-                let now = server::get_player(player.id);
-                if now.is_some_and(|p| Self::may_take(&p)) {
+                if server::get_player(player.id).is_some_and(|p| Self::may_take(&p)) {
                     if let Err(e) = player.give(&id, count) {
                         player.send_message(&format!("§c{e}"));
                     }
                 }
+                self.again(player, now, trail);
             }
+        }
+    }
+
+    /// The same page once more: a Bedrock form is gone after a press.
+    fn again(&mut self, player: &Player, page: Page, trail: Vec<Page>) {
+        if player.edition == Edition::Bedrock {
+            self.turn_to(player, page, trail);
         }
     }
 }
@@ -173,10 +178,16 @@ impl Plugin for Compendium {
         let plugins: Vec<(String, String)> = server::plugins().into_iter().map(|p| (p.id, p.name)).collect();
         let index = Index::new(server::items(), &plugins);
         flint_plugin::info!("{} items in {} categories", index.entries.len(), index.categories.len());
+        let without = index.without_picture();
+        if !without.is_empty() {
+            // Not the server owner's doing: tools/gen_item_pictures.py has to be run again.
+            flint_plugin::info!("Bedrock players see a tag in place of {} items' pictures: {}", without.len(), without[..without.len().min(8)].join(", "));
+        }
         Ok(Compendium {
             index,
             made: BTreeMap::new(),
             reading: HashMap::new(),
+            panels: Panels::default(),
             searching: HashMap::new(),
             last_use: HashMap::new(),
             asks: server::schedule(ASK_AFTER, 0),
@@ -227,21 +238,24 @@ impl Plugin for Compendium {
     }
 
     fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        let act = self.reading.get(&player.id).filter(|r| r.menu == menu).and_then(|r| r.slots.get(&slot)?.1.clone());
-        if let Some(act) = act {
-            self.act(&player, act);
+        if let Some(press) = self.panels.clicked(&player, menu, slot) {
+            self.pressed(&player, press);
         }
         Outcome::Allow
     }
 
     fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        if self.reading.get(&player.id).is_some_and(|r| r.menu == menu) {
-            self.reading.remove(&player.id);
+        if let Some(press) = self.panels.closed(&player, menu) {
+            self.pressed(&player, press);
         }
         Outcome::Allow
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(press) = self.panels.answered(&player, form, &response) {
+            self.pressed(&player, press);
+            return Outcome::Allow;
+        }
         if self.searching.get(&player.id).is_none_or(|s| s.0 != form) {
             return Outcome::Allow;
         }
@@ -268,6 +282,7 @@ impl Plugin for Compendium {
 
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.reading.remove(&player.id);
+        self.panels.forget(player.id);
         self.searching.remove(&player.id);
         self.last_use.remove(&player.id);
         Outcome::Allow
