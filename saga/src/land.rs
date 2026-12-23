@@ -1,0 +1,281 @@
+//! The ground: how high it is, whether somebody lives there, and buildings put onto it.
+
+use crate::content;
+use flint_plugin::prelude::*;
+use flint_plugin::template;
+use serde::{Deserialize, Serialize};
+
+/// The top of the ground at a column.
+#[derive(Clone, Copy, Debug)]
+pub struct Ground {
+    pub y: i32,
+    pub wet: bool,
+    /// Its block is not one the land itself is made of.
+    pub built: bool,
+}
+
+pub fn short(block: &str) -> &str {
+    let id = block.split(['[', '{']).next().unwrap_or(block);
+    id.strip_prefix("minecraft:").unwrap_or(id)
+}
+
+/// What stands on the ground and is not ground: air, plants, trees.
+fn above_ground(id: &str) -> bool {
+    matches!(id, "air" | "cave_air" | "void_air" | "snow" | "vine" | "bamboo" | "cactus" | "sugar_cane" | "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "leaf_litter" | "pumpkin" | "melon" | "cocoa" | "bee_nest" | "moss_carpet" | "pink_petals" | "wildflowers" | "sweet_berry_bush")
+        || ["_log", "_leaves", "_wood", "_mushroom", "mushroom_block", "mushroom_stem", "_tulip", "_sapling", "_propagule", "_roots", "_bush", "_grass", "_azalea"].iter().any(|e| id.ends_with(e))
+        || server::has_tag(TagKind::Block, id, "minecraft:flowers")
+}
+
+/// Blocks land is made of by itself.
+fn natural(id: &str) -> bool {
+    matches!(id, "grass_block" | "dirt" | "coarse_dirt" | "rooted_dirt" | "podzol" | "mycelium" | "mud" | "clay" | "gravel" | "sand" | "red_sand" | "sandstone" | "red_sandstone" | "snow_block" | "powder_snow" | "ice" | "packed_ice" | "blue_ice" | "moss_block" | "pale_moss_block" | "calcite" | "tuff" | "basalt" | "smooth_basalt" | "water" | "lava" | "bedrock" | "muddy_mangrove_roots" | "granite" | "diorite" | "andesite" | "stone" | "deepslate" | "netherrack" | "end_stone")
+        || id.ends_with("terracotta") && !id.contains("glazed")
+        || id.ends_with("_ore")
+        || id.starts_with("infested_")
+}
+
+pub fn ground(d: Dimension, x: i32, z: i32) -> Option<Ground> {
+    let mut y = server::highest_block(d, x, z)?;
+    let low = y - 40;
+    while y > low {
+        let block = server::get_block(BlockPos::in_dimension(d, x, y, z));
+        let id = short(&block);
+        if !above_ground(id) {
+            return Some(Ground { y, wet: id == "water" || id == "lava" || id.contains("kelp") || id.contains("seagrass") || block.contains("waterlogged=true") || id.ends_with("ice"), built: !natural(id) && !id.contains("kelp") && !id.contains("seagrass") });
+        }
+        y -= 1;
+    }
+    Some(Ground { y, wet: false, built: false })
+}
+
+/// Something one can stand in.
+pub fn open(block: &str) -> bool {
+    let id = short(block);
+    matches!(id, "air" | "cave_air" | "void_air" | "snow" | "short_grass" | "fern" | "light" | "vine" | "glow_lichen" | "crimson_roots" | "warped_roots" | "leaf_litter") || id.ends_with("carpet")
+}
+
+fn firm(block: &str) -> bool {
+    !open(block) && !matches!(short(block), "water" | "lava" | "fire" | "magma_block" | "campfire" | "soul_campfire" | "cactus" | "lily_pad") && server::get_block_info(block).is_none_or(|i| i.solid)
+}
+
+/// The nearest place to stand at a column, some blocks up or down from a height.
+pub fn footing(l: &Location, reach: i32) -> Option<Location> {
+    let at = l.block();
+    (0..=reach).flat_map(|n| [n, -n]).find_map(|dy| {
+        let feet = at.offset(0, dy, 0);
+        let ok = firm(&server::get_block(feet.offset(0, -1, 0))) && open(&server::get_block(feet)) && open(&server::get_block(feet.offset(0, 1, 0)));
+        ok.then(|| Location { x: feet.x as f64 + 0.5, y: feet.y as f64, z: feet.z as f64 + 0.5, ..*l })
+    })
+}
+
+/// A free spot to stand, as near to `away` blocks from here as there is, looking back here.
+pub fn beside(l: &Location, away: f64) -> Option<Location> {
+    let first = (l.yaw as f64 + 90.0).to_radians();
+    for r in [away, away + 1.5, away - 1.0, away + 3.0, 1.5] {
+        for k in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6] {
+            let a = first + k as f64 * std::f64::consts::PI / 6.0;
+            let at = l.offset(a.cos() * r, 0.0, a.sin() * r);
+            if let Some(mut f) = footing(&at, 3) {
+                f.yaw = facing(&f, l);
+                f.pitch = 0.0;
+                return Some(f);
+            }
+        }
+    }
+    None
+}
+
+/// The yaw that looks from one place to another.
+pub fn facing(from: &Location, to: &Location) -> f32 {
+    (-(to.x - from.x)).atan2(to.z - from.z).to_degrees() as f32
+}
+
+pub fn flat(a: &Location, b: &Location) -> f64 {
+    (a.x - b.x).hypot(a.z - b.z)
+}
+
+/// A place on a map turned so many quarters clockwise.
+fn turned(turn: u8, x: f64, z: f64) -> (f64, f64) {
+    match turn % 4 {
+        0 => (x, z),
+        1 => (-z, x),
+        2 => (-x, -z),
+        _ => (z, -x),
+    }
+}
+
+/// A building that stands in the world: its middle, at the height of the ground.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Built {
+    pub plan: String,
+    pub dimension: String,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub turn: u8,
+}
+
+impl Built {
+    pub fn new(plan: &str, at: BlockPos, turn: u8) -> Built {
+        Built { plan: plan.into(), dimension: at.dimension.id(), x: at.x, y: at.y, z: at.z, turn }
+    }
+
+    pub fn dim(&self) -> Dimension {
+        Dimension::named(&self.dimension).unwrap_or(Dimension::Overworld)
+    }
+
+    pub fn middle(&self) -> Location {
+        self.dim().at(self.x as f64 + 0.5, self.y as f64 + 1.0, self.z as f64 + 0.5)
+    }
+
+    /// Where something in it is, by its name in the plan.
+    pub fn spot(&self, name: &str) -> Option<Location> {
+        let s = content::plan(&self.plan)?.spots.get(name)?;
+        let (x, z) = turned(self.turn, s[0], s[2]);
+        Some(Location { yaw: s[3] as f32 + 90.0 * self.turn as f32, ..self.dim().at(self.x as f64 + 0.5 + x, self.y as f64 + s[1], self.z as f64 + 0.5 + z) })
+    }
+
+    /// The lowest and the highest block of it.
+    pub fn bounds(&self) -> (BlockPos, BlockPos) {
+        let Some(p) = content::plan(&self.plan) else { return (self.middle().block(), self.middle().block()) };
+        let a = turned(self.turn, -p.middle[0] as f64, -p.middle[2] as f64);
+        let b = turned(self.turn, (p.size[0] - 1 - p.middle[0]) as f64, (p.size[2] - 1 - p.middle[2]) as f64);
+        let at = |x: f64, y: i32, z: f64| self.dim().block(self.x + x as i32, self.y + y, self.z + z as i32);
+        (at(a.0.min(b.0), -p.middle[1], a.1.min(b.1)), at(a.0.max(b.0), p.size[1] - 1 - p.middle[1], a.1.max(b.1)))
+    }
+
+    pub fn holds(&self, at: &BlockPos, margin: i32) -> bool {
+        let (a, b) = self.bounds();
+        at.dimension == self.dim() && (a.x - margin..=b.x + margin).contains(&at.x) && (a.z - margin..=b.z + margin).contains(&at.z) && (a.y - 8..=b.y + 8).contains(&at.y)
+    }
+
+    /// Puts it into the world. The chunks must be there.
+    pub fn build(&self) -> Result<(), String> {
+        let p = content::plan(&self.plan).ok_or("no such building")?;
+        let (a, b) = self.bounds();
+        let d = self.dim();
+        let round = matches!(self.plan.as_str(), "camp" | "ring" | "cairn" | "pond" | "unwritten");
+        // Nothing hangs over it: the land above is taken away, trees too.
+        if !round {
+            server::fill_blocks(d.block(a.x, self.y + 1, a.z), d.block(b.x, b.y + 8, b.z), "minecraft:air")?;
+        } else if self.plan != "unwritten" {
+            for x in a.x..=b.x {
+                for z in a.z..=b.z {
+                    if ((x - self.x) as f64).hypot((z - self.z) as f64) <= (b.x - a.x) as f64 / 2.0 + 0.4 {
+                        server::fill_blocks(d.block(x, self.y + 1, z), d.block(x, b.y + 8, z), "minecraft:air")?;
+                    }
+                }
+            }
+        }
+        let (cx, cz) = turned(self.turn, p.middle[0] as f64, p.middle[2] as f64);
+        let turn = [TemplateTurn::None, TemplateTurn::Right, TemplateTurn::Around, TemplateTurn::Left][self.turn as usize % 4];
+        template::place(&format!("saga:{}", self.plan), d.block(self.x - cx as i32, self.y - p.middle[1], self.z - cz as i32), TemplatePlacing::turned(turn))?;
+        if matches!(self.plan.as_str(), "unwritten" | "pond") {
+            return Ok(());
+        }
+        // Nor does it hang in the air: walls go down to the ground below.
+        for x in a.x..=b.x {
+            for z in a.z..=b.z {
+                let here = server::get_block(d.block(x, self.y, z));
+                if open(&here) || short(&here) == "water" {
+                    continue;
+                }
+                let edge = x == a.x || x == b.x || z == a.z || z == b.z;
+                let mut y = a.y.min(self.y) - 1;
+                while y > self.y - 28 {
+                    let block = server::get_block(d.block(x, y, z));
+                    let id = short(&block);
+                    if !above_ground(id) && id != "water" && id != "lava" && !id.contains("kelp") && !id.contains("seagrass") {
+                        break;
+                    }
+                    let fill = if edge { if (x * 7 + z * 3 + y * 5) % 4 == 0 { "minecraft:mossy_cobblestone" } else { "minecraft:cobblestone" } } else { "minecraft:dirt" };
+                    server::set_block(d.block(x, y, z), fill)?;
+                    y -= 1;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// How well some ground is suited: its height, and the worse the higher the number.
+pub fn judge(d: Dimension, x: i32, z: i32, half: i32) -> Option<(i32, f64)> {
+    let mut heights = Vec::new();
+    let mut bad = 0.0;
+    let step = (half / 3).max(2);
+    let mut u = -half;
+    while u <= half {
+        let mut v = -half;
+        while v <= half {
+            let g = ground(d, x + u, z + v)?;
+            heights.push(g.y);
+            bad += if g.wet { 6.0 } else { 0.0 } + if g.built { 40.0 } else { 0.0 };
+            v += step;
+        }
+        u += step;
+    }
+    heights.sort_unstable();
+    let n = heights.len();
+    let middle = heights[n / 2];
+    let uneven: f64 = heights.iter().map(|h| ((h - middle).abs() as f64 - 1.0).max(0.0)).sum::<f64>() / n as f64;
+    Some((middle, uneven * 4.0 + bad / n as f64 * 3.0 + (heights[n - 1] - heights[0]) as f64 * 0.3))
+}
+
+/// A path along the ground from one place to another.
+pub fn path(from: &Location, to: &Location) {
+    let n = flat(from, to).ceil() as i32 * 2;
+    let d = from.dimension;
+    let mut last = None;
+    for k in 0..=n {
+        let t = k as f64 / n.max(1) as f64;
+        let (x, z) = ((from.x + (to.x - from.x) * t).floor() as i32, (from.z + (to.z - from.z) * t).floor() as i32);
+        for (dx, dz) in [(0, 0), (1, 0), (0, 1)] {
+            let Some(g) = ground(d, x + dx, z + dz) else { continue };
+            let at = d.block(x + dx, g.y, z + dz);
+            let block = server::get_block(at);
+            let new = if g.wet { "minecraft:spruce_planks" } else if matches!(short(&block), "grass_block" | "dirt" | "podzol" | "coarse_dirt" | "mycelium") { "minecraft:dirt_path" } else if matches!(short(&block), "sand" | "red_sand" | "snow_block" | "mud") { "minecraft:gravel" } else { continue };
+            if new == "minecraft:dirt_path" && !open(&server::get_block(at.offset(0, 1, 0))) {
+                continue;
+            }
+            let over = at.offset(0, 1, 0);
+            if !short(&server::get_block(over)).contains("air") {
+                let _ = server::set_block(over, "minecraft:air");
+            }
+            let _ = server::set_block(at, new);
+        }
+        // A light halfway.
+        if k == n / 2 && last.is_none() {
+            let (sx, sz) = ((to.z - from.z).signum() as i32 * 2, -(to.x - from.x).signum() as i32 * 2);
+            if let Some(g) = ground(d, x + sx, z + sz).filter(|g| !g.wet && !g.built) {
+                let post = d.block(x + sx, g.y, z + sz);
+                let _ = server::set_block(post.offset(0, 1, 0), "minecraft:cobblestone_wall");
+                let _ = server::set_block(post.offset(0, 2, 0), "minecraft:spruce_fence");
+                let _ = server::set_block(post.offset(0, 3, 0), "minecraft:lantern");
+            }
+            last = Some(());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn buildings_turn_about_their_middle() {
+        let b = |turn| Built { plan: "inn".into(), dimension: "minecraft:overworld".into(), x: 100, y: 64, z: -50, turn };
+        // The door is at the south; turned once it looks west, to a fire that lies there.
+        let p = content::plan("inn").unwrap();
+        assert_eq!(turned(1, 0.0, 1.0), (-1.0, 0.0));
+        assert_eq!(turned(3, 0.0, 1.0), (1.0, 0.0));
+        assert_eq!(p.spots["guest"][3], 180.0);
+        assert_eq!(b(2).turn, 2);
+    }
+
+    #[test]
+    fn yaw_points_the_way() {
+        let from = Location::new(0.0, 0.0, 0.0);
+        assert!((facing(&from, &Location::new(0.0, 0.0, 5.0))).abs() < 0.01);
+        assert!((facing(&from, &Location::new(-5.0, 0.0, 0.0)) - 90.0).abs() < 0.01);
+    }
+}

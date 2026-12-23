@@ -339,6 +339,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "saga"
+version = "0.1.0"
+dependencies = [
+ "dims",
+ "flint-plugin",
+ "panels",
+ "serde",
+ "serde_json",
+ "sight",
+ "titles",
+ "toml",
+]
+
+[[package]]
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"

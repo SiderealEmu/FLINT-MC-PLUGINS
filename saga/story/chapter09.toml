@@ -1,0 +1,127 @@
+# Chapter 9: The King and the Eye
+
+[[quest]]
+id = "forgemaster"
+title = "The Deep Forge"
+chapter = 9
+giver = "brannoc"
+after = ["first_wayfarer"]
+minutes = 50
+about = "Brannoc learned his trade from a man who learned it from a man who worked in the Deep Forge. The fire there never went out. Neither did the smith."
+offer = [
+  "Two to go. The eighth sits under the mountains, in armor that no blade of mine will scratch. I need to know how it was made. There is only one place where they would know.",
+  "The Deep Forge. My master's master came from there. He said there was a smith who would not stop until the work was perfect. If he is still at it, somebody ought to tell him that it was perfect a long time ago.",
+]
+yes = "I will tell him"
+steps = [
+  ["find landmarks:deep_forge | Find the Deep Forge", "beat landmarks:forgemaster | Beat the Forgemaster", "!landmarks below -50 | Go down to height -50", "!landmarks find minecraft:trial_chambers | Find a trial chamber"],
+  ["craft minecraft:smithing_table,minecraft:anvil,armsmaster:* | Make a smithing table, an anvil or a new weapon", "have minecraft:netherite_ingot,minecraft:netherite_scrap,minecraft:ancient_debris 2 | Have 2 pieces of netherite or debris"],
+]
+say.voice1 = ["On the anvil lies one horseshoe. It is flawless. There are nine thousand more just like it along the wall."]
+done = [
+  "Horseshoes. Nine thousand. He was never told that the horses were gone.",
+  "Here. This is how they folded it. I will put a new edge on everything we have. And I am going to finish early today. I am going to finish early, and sit in the sun, on purpose.",
+]
+reward = ["minecraft:netherite_upgrade_smithing_template 1", "minecraft:netherite_ingot 1", "minecraft:diamond 6", "xp 600"]
+
+[[quest]]
+id = "king_below"
+title = "The Eighth Keeper"
+chapter = 9
+giver = "brannoc"
+after = ["forgemaster"]
+minutes = 75
+about = "The King Below led his people under the mountains when the Quiet came. They followed him down. He never found the way up again, and he never told them."
+offer = [
+  "The King Below. He was the only one of the Nine who really wore a crown. He took four thousand people underground, to save them. That is what the train was for. That list you found.",
+  "They followed him in the dark for years. He told them that it was just a little further. I had officers like that. The good ones. Finish it, {name}. Let him stop walking.",
+]
+yes = "Let him stop walking"
+steps = [
+  ["find landmarks:deep_hold | Find the Deep Hold", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "!landmarks find minecraft:ancient_city | Find an ancient city"],
+  ["beat landmarks:king_below | Wake and beat the King Below", "!landmarks stand keeper8 | Beat the shade of the King Below"],
+]
+say.voice1 = ["Lines are cut in the wall, one for every day. After four thousand days somebody else has gone on cutting them, much lower down."]
+done = [
+  "'Dark for the road, and the road was long.' Aye. It is.",
+  "There were children's marks on that wall, you say. So they had children, down there. So it was a life. I will hold on to that. I would like to think that somebody told him.",
+]
+reward = ["minecraft:netherite_ingot 2", "minecraft:enchanted_golden_apple 2", "minecraft:emerald 20", "money 600", "xp 1000"]
+end_scene = "word8"
+
+[[quest]]
+id = "seven_words"
+title = "The Echo Vault"
+chapter = 9
+giver = "corvin"
+after = ["king_below"]
+minutes = 40
+about = "There is a vault where sounds are kept. Corvin wants the First Wayfarer's own voice. I have never seen him in such a hurry."
+offer = [
+  "One line left! And before you go for it, there is a place that I must ask you to visit. The Echo Vault. They stored sounds there, like wine. If the First Wayfarer ever spoke of what he did, it is on those shelves.",
+  "Please listen for how he did it. The exact words, if you can. It is important to know the exact words. For history.",
+]
+yes = "The exact words. All right"
+steps = [
+  ["find landmarks:echo_vault | Find the Echo Vault", "!landmarks have minecraft:echo_shard,minecraft:sculk,minecraft:amethyst_shard 6 | Bring 6 things that keep sound (sculk, amethyst, echo shards)", "echoes 20 | Hear 20 echoes in all", "!landmarks favours 6 | Do 6 favours for people"],
+]
+done = [
+  "'Take her from me. I will not ask for anything again.' That was all? That was all it took?",
+  "And you heard another voice. Behind his. A second person in the room, telling him not to. Did you recognize it? You have gone quite white. What do you mean, it was yours?",
+]
+reward = ["minecraft:echo_shard 8", "minecraft:experience_bottle 48", "xp 600"]
+
+[[quest]]
+id = "watcher"
+title = "The Ninth Keeper"
+chapter = 9
+giver = "maren"
+after = ["seven_words"]
+minutes = 75
+about = "The last of the Nine looks out of a black stone, and she has been looking at me since the day I woke."
+offer = [
+  "Your own voice. In a vault that was closed a hundred years ago. I am not going to ask. I am going to put the kettle on, and then I am going to not ask very hard.",
+  "One Keeper left. The Hollow Watcher, in the Black Monolith. She was given the last line because she never looked away from anything. If somebody knows who you are, it is her. Come home after. Whoever you turn out to be. Do you hear me? You come HOME after.",
+]
+yes = "I will come home after"
+steps = [
+  ["find landmarks:black_monolith | Find the Black Monolith", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
+  ["beat landmarks:watcher | Wake and beat the Hollow Watcher", "!landmarks stand keeper9 | Wake and beat the Hollow Watcher's shade"],
+]
+say.voice1 = ["You have been standing in front of it for a while before you notice that it has been waiting for you to speak first."]
+done = [
+  "'Salt for the eyes that would not look away.' And then she knew you. She said, 'There you are. Ten.' TEN?",
+  "There were ten of you. Nine to guard the lines, and one to guard the name. And the only way to keep a name safe from a thing that reads minds is to put it into a mind, and then lose the mind. You did that. You did it to yourself.",
+  "Oh, my dear. You did not forget by accident. You are the bravest person I ever wrote down. Now eat something.",
+]
+reward = ["minecraft:netherite_ingot 2", "minecraft:enchanted_golden_apple 2", "minecraft:emerald 20", "xp 1200"]
+end_scene = "word9"
+
+[[quest]]
+id = "empty_shelves"
+title = "Empty Shelves"
+chapter = 9
+giver = "maren"
+after = ["watcher"]
+minutes = 40
+about = "The archive is open and the lamp is still lit. The Reckoning is gone. So is Corvin."
+offer = [
+  "{name}. Come quickly. I took him some tea. The door was open. He has swept the floor. He has put all the books back in their order, and there is one gap, and it is the Reckoning.",
+  "He took all nine lines with him. He copied them out so nicely for us, every one. He has a house, he mentioned it once. Find him. Do not be angry. Or be angry! But find him.",
+]
+yes = "I will find him"
+steps = [
+  ["go study 16 | Go to Corvin's house"],
+  ["stand study_hush | Beat what guards the door"],
+  ["touch study | Read what lies on the desk"],
+  ["go hearth 20 | Take it home"],
+]
+say.voice1 = ["A small house. There is a line of marks on the door frame, with dates. They stop below the height of the latch."]
+say.voice2 = ["Inside, one room is swept and bare. In the other one nothing has been touched for two years."]
+say.voice3 = ["'I asked it, and it answered. If I bring it the book and the Verse, it will finish what it began, for all of us. Nobody will ever wake at four again. Forgive me. You will not remember that you did. C.'"]
+done = [
+  "Her name was Lio. He measured her against the door. And he sat at my table for two years, and I heard him through that wall, and I did not ask.",
+  "He is not wicked. He is so tired that he wants the whole world to lie down. We cannot let him, {name}. But I will not have him called a traitor in my book. I am going to write 'Corvin, who was sad.' And then we are going to get ready.",
+]
+reward = ["minecraft:totem_of_undying 2", "minecraft:emerald 16", "xp 800"]
+end_scene = "chapter"

@@ -1,0 +1,461 @@
+//! The story as it is written: `story/*.toml`, and whatever quests other plugins and the server's
+//! owner add. Nothing here talks to the server.
+
+use crate::goal::{Goal, Task};
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct File {
+    chapter: Vec<Chapter>,
+    person: Vec<Person>,
+    quest: Vec<Written>,
+    site: Vec<Site>,
+    stand: Vec<Stand>,
+    echo: BTreeMap<String, String>,
+    contract: Vec<Contract>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chapter {
+    pub title: String,
+    /// What the journal says of it.
+    pub about: String,
+}
+
+/// Somebody to talk to.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Person {
+    pub id: String,
+    pub name: String,
+    /// The line under the name.
+    pub line: String,
+    /// What the journal says of them.
+    pub about: String,
+    pub posts: Vec<Post>,
+    /// What they say when there is nothing to do, each with the quest after which they may.
+    #[serde(default)]
+    pub chat: Vec<Chat>,
+    /// What they sell: `minecraft:bread 4 for minecraft:emerald 1`, and after a bar the quest it
+    /// takes.
+    #[serde(default)]
+    pub sells: Vec<String>,
+}
+
+/// Where somebody stands, and between which quests.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Post {
+    /// A spot of the village's (`hearth:forge`), one of the story's places (`site:camp`), or a
+    /// place in the world (`landmarks:windmill`).
+    pub at: String,
+    /// Where instead, when the world has no such place.
+    #[serde(default, rename = "or")]
+    pub or_at: String,
+    /// A choice that must have been made: `corvin=spare`.
+    #[serde(default)]
+    pub when: String,
+    /// Seen once this quest is open (`open:id`) or done.
+    #[serde(default)]
+    pub from: String,
+    #[serde(default)]
+    pub until: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chat {
+    #[serde(default)]
+    pub after: String,
+    #[serde(default)]
+    pub until: String,
+    pub say: String,
+}
+
+/// A place the story builds for itself.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Site {
+    pub id: String,
+    pub name: String,
+    /// The template below `saga:`.
+    pub build: String,
+    /// How far from the village, and which way (degrees; 0 is north, 90 east).
+    pub far: f64,
+    pub way: f64,
+}
+
+/// A fight that comes in waves.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stand {
+    pub id: String,
+    pub name: String,
+    /// `hearth`, `site:...`, a place in the world, or `here`.
+    pub at: String,
+    /// Each wave: `saga:hushed*4 minecraft:zombie*3`. `starred:butcher:2` is a mini-boss of
+    /// Unique Mobs.
+    pub waves: Vec<String>,
+    /// What everyone near reads as it begins, wave by wave.
+    #[serde(default)]
+    pub calls: Vec<String>,
+}
+
+/// Work from the notice board, as often as one likes.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Contract {
+    pub id: String,
+    pub title: String,
+    pub about: String,
+    pub task: String,
+    pub reward: Vec<String>,
+    #[serde(default)]
+    pub after: String,
+}
+
+/// Who hands out the contracts.
+pub const COURIER: &str = "tobin";
+
+impl Contract {
+    fn quest(self) -> Result<Quest, String> {
+        let mut q = Quest::of(Written {
+            id: format!("contract/{}", self.id),
+            title: self.title,
+            giver: COURIER.into(),
+            after: if self.after.is_empty() { Vec::new() } else { vec![self.after] },
+            minutes: 10,
+            offer: vec![self.about.clone()],
+            about: self.about,
+            yes: "I will take it".into(),
+            steps: vec![vec![self.task]],
+            reward: self.reward,
+            ..Written::default()
+        })?;
+        q.contract = true;
+        Ok(q)
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Written {
+    id: String,
+    title: String,
+    chapter: u32,
+    giver: String,
+    ends: String,
+    after: Vec<String>,
+    when: String,
+    needs: Vec<String>,
+    auto: bool,
+    minutes: u32,
+    about: String,
+    offer: Vec<String>,
+    yes: String,
+    during: String,
+    done: Vec<String>,
+    say: BTreeMap<String, Vec<String>>,
+    steps: Vec<Vec<String>>,
+    reward: Vec<String>,
+    gift: Vec<String>,
+    scene: String,
+    end_scene: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Quest {
+    pub id: String,
+    pub title: String,
+    /// 0: a side quest.
+    pub chapter: u32,
+    /// Who offers it (empty: it begins by itself), and who hears that it is done.
+    pub giver: String,
+    pub ends: String,
+    pub after: Vec<String>,
+    /// A choice that must have been made: `mercy=spare`.
+    pub when: Option<(String, String)>,
+    pub needs: Vec<String>,
+    /// It begins by itself as soon as it can.
+    pub auto: bool,
+    pub minutes: u32,
+    pub about: String,
+    pub offer: Vec<String>,
+    pub yes: String,
+    pub during: String,
+    pub done: Vec<String>,
+    /// What people say in the middle of it. `voice1` is nobody: it is heard as the step after the
+    /// first begins, `voice2` after the second, and so on.
+    pub say: BTreeMap<String, Vec<String>>,
+    pub steps: Vec<Vec<Task>>,
+    pub reward: Vec<Reward>,
+    /// What they get as it begins.
+    pub gift: Vec<Reward>,
+    pub scene: String,
+    pub end_scene: String,
+    /// Work from Tobin's list: it can be done again another day.
+    pub contract: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Reward {
+    Item(String, u32),
+    /// In whole coins of the Essentials plugin.
+    Money(i64),
+    Experience(i32),
+    /// Experience in a skill of the Skills plugin.
+    Skill(String, u32),
+    /// A potion by its effect (`strong_healing`), one to throw or not.
+    Potion(String, bool, u32),
+}
+
+impl Reward {
+    pub fn read(line: &str) -> Result<Reward, String> {
+        let w: Vec<&str> = line.split_whitespace().collect();
+        let bad = || format!("the reward \"{line}\" cannot be read");
+        let n = |i: usize| w.get(i).map_or(Ok(1), |n| n.parse::<u32>().map_err(|_| bad()));
+        Ok(match w[..] {
+            ["money", _] => Reward::Money(n(1)? as i64),
+            ["xp", _] => Reward::Experience(n(1)? as i32),
+            [kind @ ("potion" | "splash"), what, _] => Reward::Potion(what.into(), kind == "splash", n(2)?),
+            ["skill", skill, _] => Reward::Skill(skill.into(), n(2)?),
+            [id] | [id, _] if id.contains(':') => Reward::Item(id.into(), n(1)?),
+            _ => return Err(bad()),
+        })
+    }
+}
+
+impl Quest {
+    fn of(w: Written) -> Result<Quest, String> {
+        let at = |e: String| format!("quest {}: {e}", w.id);
+        if w.id.is_empty() || w.title.is_empty() {
+            return Err(at("it needs an id and a title".into()));
+        }
+        let mut steps = Vec::new();
+        for s in &w.steps {
+            steps.push(s.iter().map(|l| Task::read(l)).collect::<Result<Vec<_>, _>>().map_err(at)?);
+        }
+        let when = match w.when.split_once('=') {
+            Some((k, v)) => Some((k.to_string(), v.to_string())),
+            None if w.when.is_empty() => None,
+            None => return Err(at("`when` is `choice=answer`".into())),
+        };
+        let reward = w.reward.iter().map(|l| Reward::read(l)).collect::<Result<_, _>>().map_err(at)?;
+        let gift = w.gift.iter().map(|l| Reward::read(l)).collect::<Result<_, _>>().map_err(at)?;
+        Ok(Quest {
+            ends: if w.ends.is_empty() { w.giver.clone() } else { w.ends },
+            id: w.id,
+            title: w.title,
+            chapter: w.chapter,
+            giver: w.giver,
+            after: w.after,
+            when,
+            needs: w.needs,
+            auto: w.auto,
+            minutes: w.minutes,
+            about: w.about,
+            offer: w.offer,
+            yes: if w.yes.is_empty() { "I will do it".into() } else { w.yes },
+            during: w.during,
+            done: w.done,
+            say: w.say,
+            steps,
+            reward,
+            gift,
+            scene: w.scene,
+            end_scene: w.end_scene,
+            contract: false,
+        })
+    }
+
+    pub fn main(&self) -> bool {
+        self.chapter > 0
+    }
+}
+
+/// All there is to play.
+#[derive(Default)]
+pub struct Story {
+    pub chapters: Vec<Chapter>,
+    pub people: Vec<Person>,
+    pub quests: Vec<Quest>,
+    pub sites: Vec<Site>,
+    pub stands: Vec<Stand>,
+    pub echoes: BTreeMap<String, String>,
+    index: HashMap<String, usize>,
+}
+
+/// The files the plugin carries.
+pub const FILES: &[(&str, &str)] = &[
+    ("people", include_str!("../story/people.toml")),
+    ("places", include_str!("../story/places.toml")),
+    ("chapter01", include_str!("../story/chapter01.toml")),
+    ("chapter02", include_str!("../story/chapter02.toml")),
+    ("chapter03", include_str!("../story/chapter03.toml")),
+    ("chapter04", include_str!("../story/chapter04.toml")),
+    ("chapter05", include_str!("../story/chapter05.toml")),
+    ("chapter06", include_str!("../story/chapter06.toml")),
+    ("chapter07", include_str!("../story/chapter07.toml")),
+    ("chapter08", include_str!("../story/chapter08.toml")),
+    ("chapter09", include_str!("../story/chapter09.toml")),
+    ("chapter10", include_str!("../story/chapter10.toml")),
+    ("chapter11", include_str!("../story/chapter11.toml")),
+    ("side_village", include_str!("../story/side_village.toml")),
+    ("side_makers", include_str!("../story/side_makers.toml")),
+    ("side_wanderers", include_str!("../story/side_wanderers.toml")),
+    ("echoes", include_str!("../story/echoes.toml")),
+    ("contracts", include_str!("../story/contracts.toml")),
+];
+
+impl Story {
+    /// The story as it comes with the plugin.
+    pub fn load() -> Result<Story, String> {
+        let mut s = Story::default();
+        for (name, text) in FILES {
+            s.add(text).map_err(|e| format!("{name}: {e}"))?;
+        }
+        Ok(s)
+    }
+
+    /// Takes in a file. Either all of it counts or none.
+    pub fn add(&mut self, text: &str) -> Result<usize, String> {
+        let f: File = toml::from_str(text).map_err(|e| e.to_string())?;
+        let quests = f.quest.into_iter().map(Quest::of).chain(f.contract.into_iter().map(Contract::quest)).collect::<Result<Vec<_>, _>>()?;
+        let mut new = HashSet::new();
+        for q in &quests {
+            if self.index.contains_key(&q.id) || !new.insert(q.id.clone()) {
+                return Err(format!("there are two quests {}", q.id));
+            }
+        }
+        let n = quests.len();
+        for q in quests {
+            self.index.insert(q.id.clone(), self.quests.len());
+            self.quests.push(q);
+        }
+        self.chapters.extend(f.chapter);
+        self.people.extend(f.person);
+        self.sites.extend(f.site);
+        self.stands.extend(f.stand);
+        self.echoes.extend(f.echo);
+        Ok(n)
+    }
+
+    pub fn quest(&self, id: &str) -> Option<&Quest> {
+        self.index.get(id).map(|i| &self.quests[*i])
+    }
+
+    pub fn person(&self, id: &str) -> Option<&Person> {
+        self.people.iter().find(|p| p.id == id)
+    }
+
+    pub fn site(&self, id: &str) -> Option<&Site> {
+        self.sites.iter().find(|s| s.id == id)
+    }
+
+    pub fn stand(&self, id: &str) -> Option<&Stand> {
+        self.stands.iter().find(|s| s.id == id)
+    }
+
+    /// What does not fit together: words that name nothing.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let quest = |id: &str| self.index.contains_key(id.strip_prefix("open:").unwrap_or(id)) || id.is_empty();
+        for p in &self.people {
+            for o in &p.posts {
+                if !quest(&o.from) || !quest(&o.until) {
+                    out.push(format!("{} stands at {} between quests that are not there", p.id, o.at));
+                }
+                if let Some(s) = o.at.strip_prefix("site:").or(o.or_at.strip_prefix("site:")) && self.site(s).is_none() {
+                    out.push(format!("{} stands at {s}, which is no site", p.id));
+                }
+            }
+            out.extend(p.chat.iter().filter(|c| !quest(&c.after) || !quest(&c.until)).map(|c| format!("{} says \"{}\" after nothing", p.id, c.say)));
+            out.extend(p.sells.iter().filter(|s| crate::shop::read(s).is_none_or(|o| !quest(&o.after))).map(|s| format!("{} sells \"{s}\"", p.id)));
+        }
+        // How the talk with Corvin ends is asked in the last fight.
+        let mut choices: HashSet<(String, String)> = ["spare", "fight"].map(|o| ("corvin".to_string(), o.to_string())).into();
+        for q in &self.quests {
+            for t in q.steps.iter().flatten() {
+                if let Goal::Choose(k, o) = &t.goal {
+                    choices.extend(o.iter().map(|o| (k.clone(), o.0.clone())));
+                }
+            }
+        }
+        for q in &self.quests {
+            let mut bad = |what: String| out.push(format!("quest {}: {what}", q.id));
+            for who in [&q.giver, &q.ends].into_iter().filter(|w| !w.is_empty()).chain(q.say.keys().filter(|k| !k.starts_with("voice"))) {
+                if self.person(who).is_none() {
+                    bad(format!("there is nobody called {who}"));
+                }
+            }
+            for a in q.after.iter().filter(|a| !quest(a)) {
+                bad(format!("comes after {a}, which is not there"));
+            }
+            if q.when.as_ref().is_some_and(|w| !choices.contains(w)) {
+                bad("nobody can choose that".into());
+            }
+            if q.chapter as usize > self.chapters.len() {
+                bad("no such chapter".into());
+            }
+            if q.giver.is_empty() && !q.auto {
+                bad("nobody offers it".into());
+            }
+            for t in q.steps.iter().flatten() {
+                match &t.goal {
+                    Goal::Talk(w) | Goal::Give(_, _, w) if self.person(w).is_none() => bad(format!("there is nobody called {w}")),
+                    Goal::Talk(w) if !q.say.contains_key(w) => bad(format!("{w} has nothing to say")),
+                    Goal::Go(s, _) | Goal::Touch(s) if s != "hearth" && self.site(s).is_none() => bad(format!("there is no site {s}")),
+                    Goal::Stand(s) if self.stand(s).is_none() => bad(format!("there is no fight {s}")),
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_in_the_story_fits_together() {
+        let story = Story::load().unwrap();
+        assert_eq!(story.problems(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_main_story_takes_forty_hours() {
+        let story = Story::load().unwrap();
+        let minutes: u32 = story.quests.iter().filter(|q| q.main()).map(|q| q.minutes).sum();
+        assert!(minutes >= 40 * 60, "{} hours", minutes as f32 / 60.0);
+        assert!(story.quests.iter().all(|q| q.contract || q.minutes > 0));
+    }
+
+    #[test]
+    fn places_and_bosses_are_those_of_landmarks() {
+        let (list, foes) = (include_str!("../../landmarks/src/list.rs"), include_str!("../../landmarks/src/foes.rs"));
+        let story = Story::load().unwrap();
+        let mut bad = Vec::new();
+        for t in story.quests.iter().flat_map(|q| q.steps.iter().flatten()) {
+            if let Goal::Beat(b) = &t.goal
+                && let Some(b) = b.strip_prefix("landmarks:")
+                && !foes.contains(&format!("\"{b}\""))
+            {
+                bad.push(b.to_string());
+            }
+        }
+        let places = story.quests.iter().flat_map(|q| q.steps.iter().flatten()).filter_map(Task::place).chain(story.echoes.keys().cloned()).chain(story.people.iter().flat_map(|p| p.posts.iter().map(|o| o.at.clone())));
+        for p in places {
+            if let Some(p) = p.strip_prefix("landmarks:")
+                && !list.contains(&format!("id: \"{p}\""))
+            {
+                bad.push(p.to_string());
+            }
+        }
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+}

@@ -1,0 +1,212 @@
+# Everybody there is to talk to, and where they stand.
+# `at`: a spot of the village (hearth:...), one of the story's places (site:...), or a place in the world.
+
+[[person]]
+id = "maren"
+name = "Maren Vale"
+line = "Keeper of the Hearth"
+about = "She walked every road there is until the roads were gone. Now she sits by the fire, writes down names, and waits for people to come in out of the dark."
+posts = [{ at = "hearth:fire" }]
+chat = [
+  { say = "Sit down a moment. The road will still be there. That is the one thing I can promise about roads." },
+  { after = "faces", say = "I used to know the names of forty villages. I wrote them all down, the year it started. I am glad of that every day." },
+  { after = "first_word", say = "You talk in your sleep, did you know? Always the same tune. I have never heard it, and I know all of them." },
+  { after = "empty_shelves", say = "I keep turning round to tell Corvin something. Two years of habit. It is a stupid thing, the heart." },
+  { after = "long_night", say = "They held hands, at the end of it. Brannoc and Nell and all of them, in a ring round my fire. I will write that down twice." },
+  { after = "home", say = "I slept until noon today. First time in thirty years. Go on, look smug." },
+]
+
+[[person]]
+id = "nell"
+name = "Nell Harrow"
+line = "Innkeeper"
+about = "Runs the Last Candle, an inn with four beds, one table and rules. She can tell what somebody needs from the way they come through the door. It is usually soup."
+posts = [{ at = "hearth:inn", from = "first_night" }]
+chat = [
+  { say = "Boots off, sword on the hook, and nobody talks about the end of the world before breakfast." },
+  { after = "faces", say = "One of them came to the window last week. Stood there, looking in at the fire. I put a bowl out. I know. But I did." },
+  { after = "maiden_flight", say = "That woman and her ship. She says my stew needs altitude. What does that even mean?" },
+  { after = "long_night", say = "Forty bowls, that night. I counted. We were eleven. I do not know who ate the rest, and I am not asking." },
+  { after = "home", say = "People are coming down the road again. Real ones. Hungry ones! I may need a second table." },
+]
+sells = [
+  "minecraft:bread 6 for minecraft:emerald 1",
+  "minecraft:cooked_beef 5 for minecraft:emerald 1",
+  "minecraft:golden_carrot 6 for minecraft:emerald 2 | roof",
+  "minecraft:honey_bottle 3 for minecraft:emerald 1",
+  "minecraft:pumpkin_pie 4 for minecraft:emerald 1",
+  "minecraft:golden_apple 1 for minecraft:emerald 6 | first_word",
+  "minecraft:name_tag 1 for minecraft:emerald 4 | ribbons",
+  "minecraft:candle 8 for minecraft:emerald 1",
+]
+
+[[person]]
+id = "brannoc"
+name = "Brannoc"
+line = "Smith, retired soldier"
+about = "He made swords for thirty years and used them for ten. He says the first was the harder work and the second the harder to stop."
+posts = [{ at = "hearth:forge", from = "first_night" }]
+chat = [
+  { say = "Let me see that edge. Hm. Did you cut bread with it, or stone?" },
+  { after = "steel", say = "Roll first, look clever later. Nobody ever died of looking foolish." },
+  { after = "warden", say = "You beat a man made of stone. I have three apprentices' worth of questions and no apprentice." },
+  { after = "long_night", say = "I counted the arrows after. Then I counted us. Then I went behind the forge for a while. You did well." },
+  { after = "home", say = "I made a plough today. A plough! Terrible work. I have never been so happy with anything." },
+]
+sells = [
+  "minecraft:arrow 32 for minecraft:emerald 1",
+  "minecraft:shield 1 for minecraft:emerald 3",
+  "minecraft:iron_ingot 6 for minecraft:emerald 2",
+  "minecraft:experience_bottle 4 for minecraft:emerald 2 | steel",
+  "minecraft:diamond 1 for minecraft:emerald 9 | warden",
+  "minecraft:totem_of_undying 1 for minecraft:emerald_block 6 | seven_words",
+]
+
+[[person]]
+id = "tobin"
+name = "Tobin Reed"
+line = "Courier and mapmaker"
+about = "Twenty years old and has been lost in more places than most people have been. He pins up the work that needs doing, and draws the maps to get there."
+posts = [{ at = "hearth:board", from = "first_night" }]
+chat = [
+  { say = "I drew you a map of the way here. It is just an arrow and the word 'Here'. I am rather proud of it." },
+  { after = "old_road", say = "Did you know there are bells out there older than the oldest tree? I asked the tree. It said nothing, which proves my point." },
+  { after = "five_stones", say = "I tried the stone. My lunch arrived a second before I did. I am never doing that again. I am doing it again tomorrow." },
+  { after = "home", say = "I have letters! Actual letters, for actual people, with names on! Do you know how long it has been since I had a letter with a name on?" },
+]
+sells = [
+  "minecraft:map 1 for minecraft:emerald 1",
+  "minecraft:compass 1 for minecraft:emerald 2",
+  "minecraft:lantern 4 for minecraft:emerald 1",
+  "minecraft:firework_rocket 12 for minecraft:emerald 1 | maiden_flight",
+  "minecraft:ender_pearl 2 for minecraft:emerald 3 | first_word",
+  "waystones:return_scroll 2 for minecraft:emerald 2 | the_stone",
+  "waystones:warp_scroll 1 for minecraft:emerald 3 | the_stone",
+]
+
+[[person]]
+id = "wren"
+name = "Wren"
+line = "Hunter, reader of land"
+about = "Nobody sees her come and nobody sees her go. She knows four hundred plants by name and about six people."
+posts = [{ at = "hearth:lodge", from = "roof" }]
+chat = [
+  { say = "Walk softer. The ground here has only just stopped being afraid." },
+  { after = "faces", say = "Animals go round the Quiet. A whole valley, and not a track in it. That is how you find it. By what is not there." },
+  { after = "twelve_lands", say = "Twelve lands and you came back with mud from every one. You will do." },
+  { after = "home", say = "The larks are back. I had forgotten they were gone. That is the worst of it, that I had forgotten." },
+]
+sells = [
+  "minecraft:leather 4 for minecraft:emerald 1",
+  "minecraft:bone_meal 16 for minecraft:emerald 1",
+  "minecraft:sweet_berries 12 for minecraft:emerald 1",
+  "minecraft:lead 2 for minecraft:emerald 1",
+  "minecraft:spyglass 1 for minecraft:emerald 3 | twelve_lands",
+]
+
+[[person]]
+id = "aldous"
+name = "Brother Aldous"
+line = "Gravekeeper"
+about = "The last monk of the Ruined Abbey. He buries whoever needs it, and he will not do it without a name. It makes the work slow."
+posts = [{ at = "landmarks:graveyard", or = "site:cold_camp", from = "open:graveyard", until = "ribbons" }, { at = "hearth:chapel", from = "ribbons" }]
+chat = [
+  { say = "Tread where you like. They do not mind feet. What they mind is being walked past." },
+  { after = "gravekeeper", say = "Two hundred and eleven names so far. I say them in the morning. It takes about as long as breakfast, and does more good." },
+  { after = "long_night", say = "I went out to them, after. I thought I would be afraid. They lay down as I said each one. Like children who have been told that they may." },
+  { after = "home", say = "It was a quiet night. I do not mean that word the way we used to. I mean that they slept." },
+]
+sells = [
+  "minecraft:candle 6 for minecraft:emerald 1",
+]
+
+[[person]]
+id = "orla"
+name = "Orla Finch"
+line = "Engineer"
+about = "She came to a windmill to see why it still turned with nobody in it, and stayed for the noise. She thinks a machine is a promise that somebody kept."
+posts = [{ at = "landmarks:windmill", or = "site:mast_east", from = "open:windmill", until = "windmill" }, { at = "hearth:workshop", from = "windmill" }]
+chat = [
+  { say = "Hear that? That is a bearing that wants oil. No? Just me, then." },
+  { after = "belts", say = "The Wayfarers did not write manuals. They wrote apologies, mostly. 'Sorry about the elevator.' I would have liked them." },
+  { after = "brass", say = "Brass! Smell it! That is what clever smells like." },
+  { after = "home", say = "I am going to build something with no use at all. A big one. It will go round and round and it will have a bell on it." },
+]
+sells = [
+  "minecraft:redstone 16 for minecraft:emerald 1",
+  "create:andesite_alloy 8 for minecraft:emerald 2 | andesite",
+  "create:cogwheel 4 for minecraft:emerald 2 | andesite",
+  "create:zinc_ingot 6 for minecraft:emerald 3 | andesite",
+  "create:brass_ingot 4 for minecraft:emerald 4 | brass",
+]
+
+[[person]]
+id = "corvin"
+name = "Corvin Ashe"
+line = "Scholar"
+about = "He has read everything that is left to read about the Wayfarers and the Quiet. He is kind, he is tired, and he never talks about home."
+posts = [{ at = "landmarks:buried_library", or = "site:keeper_ring", from = "open:library", until = "library" }, { at = "hearth:archive", from = "library", until = "open:empty_shelves" }, { at = "hearth:archive", from = "home", when = "corvin=spare" }]
+chat = [
+  { after = "home", say = "They let me sweep the archive. Aldous reads her name in the mornings, and I stand at the back. It hurts every single time. I would not give it away for anything." },
+  { say = "Forgive the dust. Some of it is history, and I have stopped being able to tell which." },
+  { after = "first_word", say = "It is an odd thing to be the last person to know something. You would think it felt like wealth." },
+  { after = "five_words", say = "Do you dream? I used to. I used to dream of one particular morning. I would give a great deal not to." },
+]
+
+[[person]]
+id = "ines"
+name = "Captain Ines Halloran"
+line = "Airship captain, at present without airship"
+about = "She has crashed four times and calls it landing. If the wind has a favourite, she is it, and she will tell you so."
+posts = [{ at = "landmarks:airship_wreck", or = "site:mast_west", from = "open:wreck", until = "wreck" }, { at = "hearth:dock", from = "wreck" }]
+chat = [
+  { say = "Ground again. Every morning I look out, and there it still is. Disappointing stuff." },
+  { after = "maiden_flight", say = "You flew her like a cow on a staircase. I wept. It was beautiful." },
+  { after = "regent", say = "Feel that? Wind from the west. An honest one, with nobody's hand on it. First in a hundred years." },
+  { after = "home", say = "I am thinking of a trip. Straight up, and see what happens. There is a bench free." },
+]
+sells = [
+  "skywright:sailcloth 16 for minecraft:emerald 2 | sailcloth",
+  "skywright:buoystone 1 for minecraft:emerald 4 | sailcloth",
+  "minecraft:coal 24 for minecraft:emerald 1",
+  "minecraft:phantom_membrane 2 for minecraft:emerald 3",
+]
+
+[[person]]
+id = "isk"
+name = "Isk"
+line = "Of the Ember Road"
+about = "Her people fell through a gate when she was four. Piglins found her, weighed her, and decided to keep her. She counts in gold and swears in Bastion."
+posts = [{ at = "gate:nether", from = "open:ember_road" }, { at = "hearth:ember", from = "ash_names" }]
+chat = [
+  { say = "You are warm. Good. Down here the cold ones are the ones to run from." },
+  { after = "ash_names", say = "Your sky is very big. Does nobody mind? I sleep under a table. The innkeeper lets me." },
+  { after = "long_night", say = "In the bastion, when one falls, we say what they weighed. It is a compliment. You are very heavy, friend." },
+  { after = "home", say = "I saw rain today. Water, falling, for nothing, on everybody! Who pays for it?" },
+]
+sells = [
+  "minecraft:blaze_powder 6 for minecraft:gold_ingot 8",
+  "minecraft:nether_wart 8 for minecraft:gold_ingot 4",
+  "minecraft:magma_cream 4 for minecraft:gold_ingot 6",
+  "minecraft:fire_charge 8 for minecraft:gold_ingot 4",
+  "emberdeep:ember_shard 2 for minecraft:gold_ingot 8 | cinder_king",
+  "emberdeep:rime_shard 2 for minecraft:gold_ingot 8 | pale_abbot",
+]
+
+[[person]]
+id = "petrik"
+name = "Old Petrik"
+line = "Fisherman"
+about = "He has been fishing the same water for sixty years and says it has never once been the same water."
+posts = [{ at = "hearth:pond", from = "regent" }]
+chat = [
+  { say = "Shh. No, not the fish. I just like it when people stop talking." },
+  { after = "choirmaster", say = "The tide came in singing this morning. Badly! Out of tune, like any honest tide. I took my hat off." },
+  { after = "home", say = "Caught a boot today. With a name stitched in it. I walked four miles and gave the fellow his boot." },
+]
+sells = [
+  "minecraft:cod 8 for minecraft:emerald 1",
+  "minecraft:nautilus_shell 1 for minecraft:emerald 5",
+  "minecraft:tropical_fish 6 for minecraft:emerald 1",
+  "minecraft:sponge 1 for minecraft:emerald 6 | choirmaster",
+]

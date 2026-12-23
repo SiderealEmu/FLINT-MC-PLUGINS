@@ -1,0 +1,131 @@
+# Chapter 11: Where Names Go
+
+[[quest]]
+id = "the_gate"
+title = "The Gate at the End"
+chapter = 11
+giver = "maren"
+after = ["titans"]
+minutes = 55
+about = "Eyes made of pearl and fire fly toward a gate under the ground. Behind it lies the end of everything. I should pack a lunch."
+offer = [
+  "So this is it. Past the end of the map. Tobin is very upset. He says that there is no paper for it.",
+  "Everybody has something for you. Do not argue, just take it. Brannoc has sharpened things that were sharp already. Nell has made sandwiches for eleven. I said, Nell, it is only one person. And she said, not on the way back.",
+]
+gift = ["minecraft:golden_carrot 32", "minecraft:arrow 64", "minecraft:enchanted_golden_apple 2", "minecraft:ender_eye 6"]
+yes = "Sandwiches for eleven"
+steps = [
+  ["have minecraft:ender_eye 12 | Have 12 eyes of ender", "find minecraft:stronghold | Follow the eyes to the stronghold"],
+  ["dim minecraft:the_end | Step through the gate"],
+]
+done = [
+  "You came back to tell me that you got there? You ridiculous person. I am so glad. What is it like?",
+  "Nothing at all, and a dragon in the middle. Of course there is a dragon. Well. Off you go again.",
+]
+reward = ["minecraft:ender_pearl 16", "potion strong_healing 4", "xp 700"]
+
+[[quest]]
+id = "the_dragon"
+title = "What Guards Nothing"
+chapter = 11
+giver = "maren"
+after = ["the_gate"]
+minutes = 50
+about = "There is a dragon at the end of the world, going round and round an empty place. She is the oldest of them. She is the only one who never forgot what she is waiting for."
+offer = [
+  "Wren has a message for you, about the dragon. She says that it goes round and round because it is keeping something in. Or keeping people out. She says to thank it.",
+  "Thank it, and then beat it, I suppose. We have asked a lot of odd things of you.",
+]
+yes = "I will thank her"
+steps = [
+  ["adv minecraft:end/kill_dragon | Beat the dragon at the end of the world"],
+  ["biome end_highlands,end_midlands,end_barrens,small_end_islands,end | Look out over the islands of the End", "have minecraft:chorus_fruit,minecraft:end_stone,minecraft:dragon_breath,minecraft:end_rod 8 | Take 8 things from the End"],
+]
+say.voice1 = ["She falls like a very old tree. In the silence after it, you can hear somebody turning pages."]
+done = [
+  "Turning pages. So he is there. He is just behind it. Somewhere you cannot walk to.",
+  "I have been thinking. He went there with a book. You get to a place like that by being read to, I think. Or by reading. Come and look at this.",
+]
+reward = ["minecraft:netherite_ingot 2", "minecraft:shulker_shell 4", "minecraft:emerald 16", "xp 1500"]
+
+[[quest]]
+id = "the_page"
+title = "The Missing Page"
+chapter = 11
+giver = "maren"
+after = ["the_dragon"]
+minutes = 45
+about = "The Reckoning has one page that was never written. I am the Tenth Keeper. I think that it is mine."
+offer = [
+  "When I started my own book, I copied how the Reckoning was made. Every page has a name on it. And the last page is always left empty, for whoever comes next. He has the book, {name}. But a book that size sheds. I had one page of it, all these years. I used it as a bookmark.",
+  "Write yourself on it, and read it out, at the end of the world. If the book is there, it will want its page back. I need some things to make the ink hold.",
+]
+yes = "What do you need?"
+steps = [
+  ["give minecraft:dragon_breath,minecraft:chorus_fruit,minecraft:end_stone 4 maren | Bring Maren 4 things from the End", "give minecraft:ink_sac,minecraft:glow_ink_sac 4 maren | Bring Maren 4 ink sacs", "give minecraft:feather 1 maren | Bring Maren a feather"],
+  ["talk tobin | Say goodbye to Tobin", "talk nell | Say goodbye to Nell", "talk isk | Say goodbye to Isk", "talk brannoc | Say goodbye to Brannoc"],
+]
+say.tobin = ["I drew it anyway. The end of the map. It is just a line, and past the line I drew you. It is not very good. The nose is wrong. I would like it back, please, so you will have to bring it."]
+say.nell = ["No goodbyes. I do not do them. Supper is at eight. If you are late, it is at nine. If you are later than that, it is whenever you get here."]
+say.isk = ["In the bastion we do not say goodbye. We say what is owed. You owe me nothing, and I owe you a sky. So come back, or I will be in debt, and I cannot stand it."]
+say.brannoc = ["Watch the shoulders. If it has no shoulders, watch the one who has. And {name}? Sixty-one. I am counting you. Do not you dare let me lose count."]
+done = [
+  "Here. It is done. Write it yourself. I am not going to do it for you, not this one. There. {name}. Look at that. You press so hard that it comes through on the other side.",
+  "I have been your Maren for a good while now. I never asked what I was to you. Do not tell me. Tell me when you get back.",
+]
+reward = ["saga:page 1", "minecraft:totem_of_undying 1", "xp 500"]
+
+[[quest]]
+id = "finale"
+title = "The Unwritten"
+chapter = 11
+giver = "maren"
+after = ["the_page"]
+minutes = 60
+about = "Read the page at the end of the world. Then find Corvin, find the book, and find out what one says to a silence."
+offer = [
+  "Take the page to the End. Stand somewhere under that empty sky, and use it. Read out your name. The book will do the rest.",
+  "The nine words will be there, somewhere. They are yours, you carried them. Hearth, branch, hand, snow, sun, wind, song, road, salt. And one name. You know it, {name}. You have always known it. I and L, on a door. S and E, on a kite.",
+]
+yes = "I know what to say"
+during = "Use the page, out there in the End. If you lose it, I have the pattern of the ink. I can make another."
+steps = [
+  ["dim minecraft:the_end | Go to the End", "finale | Use the page, and face the Quiet"],
+]
+done = [
+  "You came down the hill. The same hill! With the sun behind you, and I thought, I know that walk. I know exactly who that is.",
+  "Sit. Do not talk. No, do talk. Tell me everything. Ilse. Ilse! What a good name. I will write it on the first page, and I will write it large.",
+]
+reward = ["minecraft:nether_star 1", "minecraft:netherite_ingot 4", "minecraft:emerald_block 8", "money 5000", "xp 5000"]
+
+[[quest]]
+id = "home"
+title = "Come Home from Your Play"
+chapter = 11
+giver = "maren"
+after = ["finale"]
+minutes = 25
+about = "Everybody is awake, and everybody wants to tell me about it."
+offer = [
+  "People are coming down the roads. They woke up in ditches and barns, in somebody else's boots, and they know what they are called! They are so cross! It is wonderful.",
+  "Go round once, would you? Say hello to everybody. They have all been pretending not to look at the gate.",
+]
+yes = "Once around, then"
+steps = [
+  ["talk orla | Talk to Orla", "talk aldous | Talk to Aldous", "talk nell | Talk to Nell", "talk wren | Talk to Wren", "talk petrik | Talk to Petrik", "talk ines | Talk to Ines"],
+  ["sunrise 0 | See the sun come up over the Hearth"],
+]
+say.orla = ["A letter came. From Agnes. My AGNES! She woke up in a lighthouse! She says that my bell was flat! She heard it, {name}! She heard it from there, and it was FLAT! I have never been so happy."]
+say.aldous = ["I read out the names this morning, as always. And from the back somebody said, 'That is me.' And then somebody else did. I had to stop. I have four names left in my book tonight. I have never been so glad to be nearly out of work."]
+say.nell = ["You are late. It is nine. I kept it warm. A man came by this morning with a pie, and there were raisins in it. I ate it. I ate all of it. If you tell anybody, there will be no pudding."]
+say.wren = ["The badgers are back. I told them everything. The little one yawned."]
+say.petrik = ["Shh. Hear that? No? Exactly. That is the good kind. We are allowed to have the good kind back. ... You may sit, if you like. You may even talk."]
+say.ines = ["Rook walked in here yesterday. He looked at me and he said, 'That is my coat.' I hit him. Then I gave him the button. We leave on Thursday. There is always room."]
+say.voice1 = ["Somewhere, not far away, somebody is humming. It is a lullaby. It has ten lines now."]
+done = [
+  "There you are. I have finished the page. Do you want to hear it?",
+  "'They came out of the dark with nothing, not even a name, and sat down at my fire. Everything after that is written here.' And then it is all of us. It goes on for a while. I left the last page empty, for whoever comes next.",
+  "The road is still there, you know. It always will be. But so is the bench. Welcome home, {name}.",
+]
+reward = ["saga:reckoning 1", "minecraft:enchanted_golden_apple 4", "xp 3000"]
+end_scene = "epilogue"

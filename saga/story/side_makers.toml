@@ -1,0 +1,196 @@
+# Side quests: Orla, Ines, Corvin and what the Wayfarers left behind.
+
+[[quest]]
+id = "s_flour"
+title = "Agnes and the Sugar"
+giver = "orla"
+after = ["water_wheel"]
+minutes = 25
+about = "Orla remembers three sugars. She would like some sugar, please, made by a machine, in memory of somebody."
+offer = ["I want to make her a cup. My teacher. The way she took it. But the sugar should be milled, properly, by something that turns. She would notice. She would know from across the room."]
+steps = [["have minecraft:sugar_cane 16 | Have 16 sugar cane", "give minecraft:sugar 12 orla | Bring Orla 12 sugar", "adv create:millstone | Have a millstone running"]]
+done = ["Three. There. I set it on the bench, next to mine, and I worked all day, and I did not feel daft once. The tea went cold. She always let it go cold, too."]
+reward = ["create:cogwheel 16", "minecraft:emerald 6", "xp 100"]
+
+[[quest]]
+id = "s_goggles"
+title = "See It Turning"
+giver = "orla"
+after = ["press"]
+minutes = 20
+about = "Orla has two things that she never takes off. She thinks that I should have them too."
+offer = ["A wrench and goggles. With the wrench you argue, and with the goggles you see that you were wrong. I have slept in mine. I have been to a funeral in mine. Get yourself a pair."]
+steps = [["adv create:wrench_goggles | Have a wrench and goggles", "!create craft minecraft:spyglass | Make a spyglass"]]
+done = ["Now you look like family. Do not take that the wrong way. Actually, take it any way you like."]
+reward = ["create:large_cogwheel 8", "minecraft:emerald 6", "xp 120"]
+
+[[quest]]
+id = "s_windmill"
+title = "A Mill of Your Own"
+giver = "orla"
+after = ["belts"]
+minutes = 35
+about = "Water is patient, but wind is free. Orla wants to see sails."
+offer = ["The mill I lived in has turned for a hundred years. I would like there to be another one. When we are all gone, somebody will come over a hill and see it going round, and they will think, what on earth, and walk toward it. That is all I ever wanted from a building."]
+steps = [["adv create:windmill | Get a windmill turning", "!create craft minecraft:wind_charge,minecraft:lightning_rod,minecraft:banner,minecraft:white_banner 4 | Put something in the wind: 4 wind charges, rods or banners"]]
+done = ["I went to look at it. I came over the hill on purpose. What on earth, I thought. And I walked toward it."]
+reward = ["create:brass_ingot 8", "minecraft:emerald 10", "xp 250"]
+
+[[quest]]
+id = "s_chocolate"
+title = "The Purpose of Industry"
+giver = "orla"
+after = ["burner"]
+minutes = 30
+about = "All this brass, says Orla, and not a single dessert."
+offer = ["Do you know what the Wayfarers used their biggest mixer for? I found the drawings. Chocolate. Barrels of it. They could cross the sky, and they said, right, now pudding. I have never felt so close to anybody."]
+steps = [["adv create:chocolate_bucket | Make a bucket of chocolate", "adv create:foods | Taste what the machines can cook", "!create craft minecraft:cookie 32 | Make 32 cookies"]]
+done = ["Mister Pickle had some. He turned blue. I think that is good."]
+reward = ["minecraft:emerald 10", "minecraft:blaze_rod 4", "xp 300"]
+
+[[quest]]
+id = "s_train"
+title = "All Aboard"
+giver = "orla"
+after = ["precision_note"]
+minutes = 60
+about = "The passenger list from the old station has bothered Orla ever since. She would like one train to arrive."
+offer = ["Four hundred people got on a train, and nobody ever saw it come in. I think about it at night. I want to build one. I do not care where it goes. I want it to ARRIVE. I want to stand there with a flag."]
+steps = [["adv create:train | Set a train on the rails", "!create craft minecraft:powered_rail 24 | Make 24 powered rails", "!create craft minecraft:minecart,minecraft:furnace_minecart,minecraft:chest_minecart 3 | Make 3 minecarts"], ["place minecraft:bell | Hang a bell at the platform"]]
+done = ["It came round the bend, and it blew the whistle, and I waved the flag, and there was nobody on it, and I cried like a drain. It ARRIVED. Next time there will be people."]
+reward = ["create:railway_casing 8", "minecraft:diamond 6", "money 500", "xp 700"]
+
+[[quest]]
+id = "precision_note"
+title = "A Note Between Gears"
+giver = "orla"
+after = ["brass"]
+minutes = 25
+about = "Orla found a folded note inside a hundred-year-old gearbox. She will not read it alone."
+offer = ["Here. It was between the gears. It must have been put there while it was being built. It says 'For whoever fixes this.' That is me. I am whoever. I do not want to read it alone. Bring a light, and something to sit on, and sit."]
+steps = [["give minecraft:lantern,minecraft:soul_lantern 2 orla | Bring Orla 2 lanterns", "have #minecraft:wooden_stairs,#minecraft:wool_carpets,#minecraft:wool 2 | Bring something to sit on"]]
+done = ["'Dear whoever. If you are reading this, it broke. Sorry. It ran for as long as I could make it run. I hope that somebody is sitting next to you. Eat something. The third bolt sticks.' And it DOES! The third bolt STICKS!"]
+reward = ["create:brass_casing 8", "minecraft:emerald 8", "xp 250"]
+
+[[quest]]
+id = "s_cargo"
+title = "Something in the Hold"
+giver = "ines"
+after = ["maiden_flight"]
+minutes = 40
+about = "A ship that carries nothing is a hobby. Ines wants to see me fly with a full hold."
+offer = ["Anybody can fly an empty ship. A leaf can fly. Put something in her and take her somewhere! And if she groans, sing louder than she does. That is what cargo songs are for."]
+steps = [["did skywright:flew 2000 | Fly 2000 blocks", "!skywright biomes 7 | Travel through 7 lands", "have minecraft:barrel,minecraft:chest 4 | Have 4 barrels or chests for the hold"]]
+done = ["She groaned, didn't she! They all groan! That is not complaining, that is conversation. What did you sing?"]
+reward = ["skywright:harbour_bell 1", "skywright:buoystone 4", "minecraft:emerald 12", "xp 350"]
+
+[[quest]]
+id = "s_harbour"
+title = "A Place to Come Down"
+giver = "ines"
+after = ["regent"]
+minutes = 30
+about = "Ines wants a harbor. She has never had one. She has had hillsides."
+offer = ["Four times I came down, and there was never anybody to catch a rope. I want a lookout, and a bell, and a light. Then if anybody is up there still, lost, going round and round, they will see it. And they will know that somebody is home."]
+steps = [["craft skywright:harbour_lookout | Make a harbor lookout", "craft skywright:harbour_bell | Make a harbor bell", "!skywright craft minecraft:lightning_rod | Make a lightning rod", "place minecraft:lantern,minecraft:beacon,minecraft:campfire,minecraft:sea_lantern 6 | Set up 6 lights"]]
+done = ["Two nights ago, a ship came in. Small one. An old couple. They had been circling for nine days, because they had forgotten how to land. They saw the light. That is it. That is the best thing I have ever done, and I did it sitting down."]
+reward = ["skywright:telegraph 2", "minecraft:diamond 5", "xp 450"]
+
+[[quest]]
+id = "s_orchard"
+title = "Apples in the Sky"
+giver = "ines"
+after = ["cloud_shrine"]
+minutes = 35
+about = "There is an orchard on an island in the air. Ines has a bet with Rook about it. She means to win it, even now."
+offer = ["Rook said that there was no orchard. I said that there was, with apples. We bet a month's grog. I never found it again, and he never let me forget it. Well. Now he has forgotten it. But I have not."]
+steps = [["find landmarks:sky_orchard | Find the orchard in the sky", "find landmarks:sky_lake | Find a lake in the sky", "!landmarks above 240 | Climb to height 240", "have minecraft:apple 6 | Bring back 6 apples"]]
+done = ["HA! Apples! Rook, you dog, you owe me a month! ... I will put one by for him. In case."]
+reward = ["minecraft:golden_apple 4", "minecraft:emerald 12", "xp 350"]
+
+[[quest]]
+id = "s_books"
+title = "Overdue"
+giver = "corvin"
+after = ["library"]
+minutes = 25
+about = "Corvin has a list of the books that people borrowed and never brought back. The last borrower died ninety years ago."
+offer = ["I know that it is absurd. But there is a slip here, 'returned by', with a line after it. And every one is blank. I would so like to fill in just one. Bring me some books. Any books. I will stamp them."]
+steps = [["give minecraft:book,minecraft:writable_book,minecraft:enchanted_book 9 corvin | Bring Corvin 9 books"]]
+done = ["Thump. Returned. Thump. Returned. I had no idea how satisfying that would be. Would you like to do one? Go on. Do the last one."]
+reward = ["minecraft:enchanted_book 1", "minecraft:emerald 6", "xp 150"]
+
+[[quest]]
+id = "s_lio_song"
+title = "The Music Box"
+giver = "corvin"
+after = ["five_words"]
+minutes = 25
+about = "Corvin has a broken music box. He would like it mended, and he does not say whose it was."
+offer = ["It is only a little thing. It used to play. I took it apart to see if I could mend it, and I could not, and now I have it in a drawer in eleven pieces. I wonder if your Orla... I do not like to ask her. She would ask me."]
+steps = [["have minecraft:amethyst_shard 4 | Have 4 amethyst shards", "have minecraft:gold_nugget,minecraft:gold_ingot 4 | Have 4 bits of gold", "talk orla | Ask Orla to mend it"]]
+say.orla = ["It is a child's one. I can do that. Hold the lamp. ... There. It was only a hair in the works. A long, fair hair. I put it back in the lid. I do not know why. It seemed like it lived there."]
+done = ["Oh. Oh, it still does the little hitch, at the third bar. She used to nod at the hitch. Thank you. I am going to go and sit down now, if you do not mind. No, it is nothing. It is a very good piece of work."]
+reward = ["minecraft:experience_bottle 24", "minecraft:emerald 8", "xp 300"]
+
+[[quest]]
+id = "s_music_box"
+title = "The Third Bar"
+giver = "orla"
+after = ["home", "s_lio_song"]
+minutes = 15
+about = "Corvin's music box has turned up at the bottom of the archive drawer. Orla has kept it wound."
+offer = ["He left it here. Wrapped in his good scarf. I think that he did not want it to be there, at the end, for whatever he was going to do. I have wound it every day. Would you take it to his house? I think that is where it goes."]
+steps = [["go study 12 | Take the music box to Corvin's house", "touch study | Set it on the desk"], ["talk aldous | Tell Aldous about Lio"]]
+say.voice1 = ["It plays. At the third bar there is a small hitch. The house seems to nod."]
+say.aldous = ["Lio Ashe. Six winters. I will put her in the morning list, after the bakers. And I will put her father's name next to hers. I do not see why not. I am the one who holds the pen."]
+done = ["Good. That is good. I might make another one. Do you think that I should keep the hitch? I am going to keep the hitch."]
+reward = ["minecraft:music_disc_creator_music_box 1", "minecraft:emerald 16", "xp 500"]
+
+[[quest]]
+id = "s_colossus_view"
+title = "He Asked for a View"
+giver = "orla"
+after = ["warden"]
+minutes = 25
+about = "Orla cannot stop thinking about the giant who asked for a view. She wants to know if it was a good one."
+offer = ["Do me a favor. Go back to where he sat, or anywhere high, and look at what he looked at. For a hundred years, {name}. I need to know that it was nice."]
+steps = [["sunrise 90 | Watch the sun rise at height 90 or above", "place minecraft:lantern,minecraft:campfire,minecraft:candle 1 | Leave a light burning"]]
+done = ["Pink, and then gold, and there were birds. All right. All right, then. That is all right."]
+reward = ["minecraft:amethyst_block 8", "minecraft:emerald 6", "xp 180"]
+
+[[quest]]
+id = "s_vault"
+title = "The Smugglers' Joke"
+giver = "ines"
+after = ["wreck"]
+minutes = 30
+about = "Ines once helped to fill a smugglers' vault. She left something in it, and would like it back."
+offer = ["I was young. I needed boots. We hid things in a vault under a cliff, and I left a box in there, a small one, with a label that says 'NOT VALUABLE'. It is a joke. It is extremely valuable. Do you see?"]
+steps = [["find landmarks:smugglers_vault | Find the smugglers' vault", "!landmarks have minecraft:gold_ingot,minecraft:emerald 24 | Find 24 gold or emeralds"]]
+done = ["Ha! Still sealed! Do you want to see? It is my mother's ring. I told you it was valuable. I just did not say what kind."]
+reward = ["minecraft:diamond 4", "minecraft:emerald 16", "money 300", "xp 300"]
+
+[[quest]]
+id = "s_mines"
+title = "The Ones Who Stayed Below"
+giver = "orla"
+after = ["station"]
+minutes = 35
+about = "Miners built themselves a refuge deep down when the Quiet came. Orla wants to know if the pumps held."
+offer = ["There is a refuge, somewhere under us. The miners built it in a week. It had pumps. I have the drawings, and they are mad, and I think that they are right. Go and see if the pumps held. If the pumps held, then they had time."]
+steps = [["find landmarks:miners_refuge | Find the miners' refuge", "below -30 | Go down to height -30", "have minecraft:raw_iron,minecraft:raw_copper,minecraft:raw_gold 24 | Dig 24 raw ore"]]
+done = ["Dry as a bone! They HELD! And there was a table laid for a birthday. They had time, {name}. They had time for a birthday."]
+reward = ["minecraft:diamond 4", "skill mining 1500", "xp 300"]
+
+[[quest]]
+id = "s_clock"
+title = "What Time Is It"
+giver = "orla"
+after = ["the_bell"]
+minutes = 25
+about = "Nobody at the Hearth knows what time it is. Orla has decided that this is why Tobin is always late."
+offer = ["He is not late, he says, because late compared to WHAT? And I had no answer! I have been outwitted by TOBIN! I need clocks. A lot of clocks. I will put one in his hat."]
+steps = [["adv create:cuckoo_clock | Hang up a cuckoo clock", "give minecraft:clock 3 orla | Bring Orla 3 clocks"]]
+done = ["It goes cuckoo inside his hat! On the hour! He says that he loves it. I cannot win. I simply cannot win against that boy."]
+reward = ["minecraft:emerald 12", "create:brass_ingot 12", "xp 350"]

@@ -1,0 +1,267 @@
+# Side quests: the people of the Hearth.
+
+[[quest]]
+id = "s_stew"
+title = "Stew for Eleven"
+giver = "nell"
+after = ["roof"]
+minutes = 15
+about = "Nell wants a stew on the fire that is worth walking home for."
+offer = ["There is a pot, and there is nothing in it, and that is not a situation I accept. Carrots, potatoes, something that used to have legs. I do the rest."]
+steps = [["give minecraft:carrot,minecraft:potato,minecraft:beetroot 12 nell | Bring Nell 12 vegetables", "give minecraft:beef,minecraft:mutton,minecraft:porkchop,minecraft:chicken,minecraft:rabbit 6 nell | Bring Nell 6 pieces of raw meat"]]
+done = ["Smell that. No, do not taste it, it needs four hours. A stew is like a grudge. It only gets better if you leave it alone."]
+reward = ["minecraft:rabbit_stew 1", "minecraft:emerald 4", "xp 40"]
+
+[[quest]]
+id = "s_honey"
+title = "Honey for a Voice"
+giver = "nell"
+after = ["ribbons"]
+minutes = 20
+about = "Aldous has read himself hoarse. Nell will not have it."
+offer = ["That man reads two hundred names every morning, and he sounds like a door. I need honey. Find some bees, and be polite. Smoke helps with the bees. I have not found what helps with Aldous."]
+steps = [["find landmarks:apiary | Find an old apiary", "give minecraft:honey_bottle,minecraft:honeycomb 4 nell | Bring Nell 4 honey or honeycomb"]]
+done = ["He said it was unnecessary. He said it in a lovely clear voice."]
+reward = ["minecraft:honey_block 4", "minecraft:emerald 4", "xp 60"]
+
+[[quest]]
+id = "s_cake"
+title = "Somebody's Birthday"
+giver = "nell"
+after = ["first_word"]
+minutes = 20
+about = "Nobody here remembers their birthday. Nell has decided that this will not do, and handed some out."
+offer = ["Not one of them knows their birthday! So I gave them each one. Tobin has the first of spring, because of course he does. And today is Brannoc's. He does not know it yet. I need a cake, and flowers, and I need him kept busy."]
+steps = [["give minecraft:cake 1 nell | Bring Nell a cake", "give #minecraft:small_flowers 6 nell | Bring Nell 6 flowers"], ["talk brannoc | Keep Brannoc busy"]]
+say.brannoc = ["What do you want. Why are you smiling. Why is there a candle on that. ... I am sixty-two, am I? Says who? ... Hm. It is a good age. I will take it."]
+done = ["He ate three pieces. He put a flower behind the anvil where he thinks that nobody can see it. Yours is in two weeks. I am not telling you what I am planning."]
+reward = ["minecraft:golden_apple 2", "minecraft:emerald 6", "xp 100"]
+
+[[quest]]
+id = "s_cellar"
+title = "The Cellar List"
+giver = "nell"
+after = ["warden"]
+minutes = 25
+about = "Winter is coming, or a siege, or guests. Nell plans for all three with the same list."
+offer = ["Whatever is coming, it will come hungry, or we will be. I want a full cellar. Bread, fish, something sweet. Do not tell me that it is a lot. I know that it is a lot. That is what a cellar IS."]
+steps = [["give minecraft:bread,minecraft:baked_potato 32 nell | Bring Nell 32 loaves or baked potatoes", "give minecraft:cod,minecraft:salmon,minecraft:cooked_cod,minecraft:cooked_salmon 12 nell | Bring Nell 12 fish", "give minecraft:pumpkin_pie,minecraft:cookie,minecraft:sweet_berries 16 nell | Bring Nell 16 sweet things"]]
+done = ["Look at those shelves. I could look at them all day. I have, twice."]
+reward = ["minecraft:golden_carrot 16", "minecraft:emerald 10", "money 150", "xp 120"]
+
+[[quest]]
+id = "s_mushroom"
+title = "The Hollow Where It Rains Soup"
+giver = "nell"
+after = ["five_stones"]
+minutes = 25
+about = "Nell's mother used to talk about a cave full of giant mushrooms. Nell always thought that it was the wine."
+offer = ["My mother swore there was a cave where the mushrooms were as big as houses, and that she lived there for a week when she was young, with a man called Bertram. We did not talk about Bertram. Go and see if there is a cave."]
+steps = [["find landmarks:mushroom_hollow | Find a mushroom hollow", "give minecraft:red_mushroom,minecraft:brown_mushroom,minecraft:mushroom_stem,minecraft:glow_lichen 12 nell | Bring Nell 12 mushrooms"]]
+done = ["B plus H, in a heart, carved in a mushroom. H! For Harrow! She TOLD me, and I said drink some water, Mother. Oh, good for her."]
+reward = ["minecraft:mushroom_stew 1", "minecraft:emerald 8", "xp 150"]
+
+[[quest]]
+id = "s_edge"
+title = "One of Each"
+giver = "brannoc"
+after = ["steel"]
+minutes = 30
+about = "Brannoc thinks that a person should know more than one way to end an argument."
+offer = ["You have a favorite. I can see it. Good. Now put it down. Make two others, and win something with them. A person with one answer had better hope for one question."]
+steps = [["craft armsmaster:*,minecraft:bow,minecraft:crossbow,minecraft:mace,minecraft:trident 2 | Make 2 other weapons", "kill any 20 | Win 20 fights"]]
+done = ["Well? Which one surprised you? It is always the one that you laughed at."]
+reward = ["minecraft:diamond 2", "skill axes 800", "xp 120"]
+
+[[quest]]
+id = "s_butcher"
+title = "The Butcher of the Hill"
+giver = "brannoc"
+after = ["gravekeeper"]
+minutes = 25
+about = "Brannoc used to buy his sausages from a man who is now something else, on a hill."
+offer = ["I knew the butcher from Tarn. Cheerful man. Two cleavers. He is up on the hill now, by an old camp, and he still has both of them. I would do it myself, but I would stop to say hello, and that would be the end of me."]
+steps = [["go hill_camp 18 | Go to the camp on the hill"], ["stand bounty_butcher | Beat the butcher"]]
+done = ["He used to give the dog a bone, and pretend that he had dropped it. Write that down somewhere."]
+reward = ["minecraft:diamond 3", "minecraft:emerald 8", "money 200", "xp 200"]
+
+[[quest]]
+id = "s_ranger"
+title = "Somebody Shoots at the Post"
+giver = "tobin"
+after = ["warden"]
+minutes = 25
+about = "Somebody has been putting arrows in Tobin's hat. From a great distance. He is upset and also impressed."
+offer = ["This is my hat. This is a hole. This is ANOTHER hole. He is at the cold camp, he has a star, and he can hit a hat from two hundred paces. Would you please talk to him? With a sword?"]
+steps = [["go cold_camp 18 | Go to the cold camp"], ["stand bounty_ranger | Beat the ranger"]]
+done = ["He had all my letters in his bag. All the ones that went missing! He must have been shooting couriers because his orders were to stop messages. He was still doing his job. That is so awful that I am going to deliver every one of them."]
+reward = ["minecraft:spectral_arrow 32", "minecraft:diamond 3", "money 200", "xp 220"]
+
+[[quest]]
+id = "s_knight"
+title = "The Ember Knight"
+giver = "brannoc"
+after = ["cinder_king"]
+minutes = 30
+about = "A knight in burning armor has come up out of the ground at the Keepers' Ring. He is looking for a war."
+offer = ["Something followed you out of that Nether. Armor on fire, three stars, walks up and down the ring as if he were on guard. I think he is on guard. Relieve him. You know the words? 'I have the watch.' Then hit him."]
+steps = [["go keeper_ring 20 | Go to the Keepers' Ring"], ["stand bounty_knight | Beat the Ember Knight"]]
+done = ["Did you say the words? And he saluted. Of course he did. There is not much left of a man when even the salute goes."]
+reward = ["minecraft:netherite_scrap 3", "minecraft:emerald 12", "money 300", "xp 400"]
+
+[[quest]]
+id = "s_dents"
+title = "Dents"
+giver = "brannoc"
+after = ["devourer"]
+minutes = 25
+about = "Brannoc wants to see used armor, not new armor. Used armor means that somebody came back."
+offer = ["Salvage. The dead carry good iron and nobody asks them for it. Bring me what you find, and some coal, and I will show you what can be made out of other people's bad days."]
+steps = [["give minecraft:iron_ingot,minecraft:chain,minecraft:iron_chain 24 brannoc | Bring Brannoc 24 iron", "give minecraft:coal,minecraft:charcoal 32 brannoc | Bring Brannoc 32 coal"], ["kill dead 40 | Lay 40 of the dead to rest"]]
+done = ["There are eleven good breastplates in that heap. I am putting a number in every one. No. I am putting a name in every one. Eleven. I will ask Aldous."]
+reward = ["minecraft:diamond_block 1", "skill repair 1500", "xp 250"]
+
+[[quest]]
+id = "s_arena"
+title = "For the Fun of It"
+giver = "brannoc"
+after = ["undefeated"]
+minutes = 30
+about = "Brannoc heard that there are chambers underground where one can fight for sport. He is not jealous. He is merely asking."
+offer = ["There are rooms down there, made of copper and tuff, where the walls throw things at you. For FUN. The Wayfarers built them to train in. When I was young I would have paid money. Go and tell me what it is like. Leave nothing out."]
+steps = [["find minecraft:trial_chambers | Find a trial chamber", "have minecraft:breeze_rod,minecraft:trial_key,minecraft:ominous_trial_key,minecraft:wind_charge 2 | Bring 2 things from it"]]
+done = ["And then the wind thing jumped? And you hit it in the air? Do that again. With your hands. Slower. Oh, that is lovely."]
+reward = ["minecraft:heavy_core 1", "minecraft:emerald 10", "xp 350"]
+
+[[quest]]
+id = "s_letters"
+title = "Dead Letters"
+giver = "tobin"
+after = ["s_ranger"]
+minutes = 30
+about = "Tobin has a bag of old letters, and intends to deliver them, though half of the addresses are not there any more."
+offer = ["Eleven letters. Seven are to places I can find. Two are to somebody called 'You know who', and one is to a horse. I will do the rest. Would you take these three? There was a camp, a caravan, and a very old well."]
+steps = [["find landmarks:travellers_camp | Take a letter to a travellers' camp", "find landmarks:caravan_rest | Take a letter to a caravan's rest", "find landmarks:old_well | Take a letter to an old well", "!landmarks go bell1 14 | Take a letter to the Bell of Morning", "!landmarks go bell3 14 | Take a letter to the Bell of Evening"]]
+done = ["You read one out to the well? What did it say? 'Dear Anneke, the baby has your nose.' Oh. That is a good one to have read to a well."]
+reward = ["minecraft:emerald 12", "waystones:warp_scroll 2", "xp 220"]
+
+[[quest]]
+id = "s_atlas"
+title = "The Edges of the Map"
+giver = "tobin"
+after = ["old_road"]
+minutes = 40
+about = "Tobin's map has an arrow, a tower and three bells. He would like some more of it, please."
+offer = ["Any old place will do! Rings of stones, broken wagons, old arches, anything that stands about and looks as if it knew something. Tell me where it is and I will draw it. I have eleven colors of ink and I have only used brown."]
+steps = [["find landmarks:stone_circle | Find a stone circle", "find landmarks:broken_wagon | Find a broken wagon", "find landmarks:old_arch | Find an old arch", "!landmarks biomes 6 | See 6 lands"], ["craft minecraft:map,minecraft:cartography_table | Make a map or a cartography table"]]
+done = ["Look! Green! And a bit of red, for the wagon. It is starting to look like somewhere."]
+reward = ["minecraft:emerald 8", "minecraft:map 3", "xp 150"]
+
+[[quest]]
+id = "s_heights"
+title = "Tobin and the Ladder"
+giver = "tobin"
+after = ["maiden_flight"]
+minutes = 20
+about = "Tobin wants to stop being afraid of heights. He has decided that I am to go up, and he will be brave from below."
+offer = ["Here is my plan. You go up very high. You think about me. And I will stand down here and think about you, up there. If you do not die, then heights are fine, and I am being silly. It is science."]
+steps = [["above 230 | Climb or fly to height 230", "sunrise 200 | See the sun come up from there, at height 200 or above"]]
+done = ["You did not die! I went up to the third rung! The THIRD, {name}! Wren saw it! She said 'Hm'!"]
+reward = ["potion long_slow_falling 1", "minecraft:firework_rocket 32", "minecraft:emerald 6", "xp 200"]
+
+[[quest]]
+id = "s_goat"
+title = "A Letter to a Horse"
+giver = "tobin"
+after = ["s_letters"]
+minutes = 20
+about = "One letter is addressed to a horse. The post is the post."
+offer = ["'To Buttercup, at the crossroads.' I asked. She is a horse. She was a horse. But the post is the post, {name}, and the letter says 'or her daughter'. Find me a horse, make friends with it, and I will come and read it aloud."]
+steps = [["tame 1 | Make friends with a horse (or anything that will listen)", "have minecraft:golden_carrot,minecraft:apple,minecraft:hay_block,minecraft:wheat 3 | Bring 3 treats"]]
+done = ["'Dear Buttercup, I am sorry that I sold you. He seemed kind. I think of your ears.' It LISTENED. It did, its ears went. I am never doing any other job."]
+reward = ["minecraft:saddle 1", "minecraft:golden_horse_armor 1", "minecraft:emerald 6", "xp 150"]
+
+[[quest]]
+id = "s_candles"
+title = "A Candle for Each"
+giver = "aldous"
+after = ["gravekeeper"]
+minutes = 20
+about = "Aldous lights a candle for each name that he reads. He is running out of candles, and not of names."
+offer = ["I need wax. It is a very worldly thing to need. But when you light a candle, people lower their voices, and when they lower their voices, they begin to listen. I have never found out why it works. I only know that it does."]
+steps = [["give #minecraft:candles 16 aldous | Bring Aldous 16 candles", "place #minecraft:candles,minecraft:lantern,minecraft:torch 12 | Set 12 lights somewhere dark"]]
+done = ["Sixteen. I will begin with the bakers. There were a great many bakers. It must have been a lovely valley."]
+reward = ["minecraft:emerald 8", "minecraft:golden_apple 1", "xp 120"]
+
+[[quest]]
+id = "s_more_ribbons"
+title = "Forty Ribbons"
+giver = "aldous"
+after = ["gravekeeper"]
+minutes = 50
+about = "There are always more ribbons. Aldous does not ask for them. He only looks up when I come in."
+offer = ["I do not like to ask. It means asking you to go out there again. But every one of those is somebody whom nobody has said goodnight to. Forty would fill the page."]
+steps = [["give saga:name_ribbon 40 aldous | Bring Aldous 40 name ribbons"]]
+done = ["Forty. I had to start a new book. Do you know that two of them had the same surname? And the same stitch. Their mother made both. They are next to each other now."]
+reward = ["minecraft:totem_of_undying 1", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 20", "xp 400"]
+
+[[quest]]
+id = "s_shrines"
+title = "Small Prayers"
+giver = "aldous"
+after = ["five_stones"]
+minutes = 35
+about = "There are little shrines along the old roads. Aldous would like somebody to stop at them."
+offer = ["Wayside shrines. No priest, no roof to speak of. People left a coin or a crust, and felt better. It troubles me that they are still standing there with nobody stopping. You need not believe in anything. Only stop."]
+steps = [["find landmarks:wayside_shrine | Stop at a wayside shrine", "find landmarks:jade_pagoda | Stop at a jade pagoda", "find landmarks:crystal_shrine | Stop at a crystal shrine", "!landmarks sunrise 0 | Stop, and watch the sun come up", "!landmarks place minecraft:lantern,#minecraft:candles 4 | Set 4 lights by the road"]]
+done = ["And you left something at each? A cookie. I think that is entirely proper. I think that somebody was very pleased about that cookie."]
+reward = ["minecraft:experience_bottle 16", "minecraft:emerald 10", "xp 250"]
+
+[[quest]]
+id = "s_kinder_words"
+title = "What to Say to the Faceless"
+giver = "aldous"
+after = ["arcanist"]
+minutes = 30
+about = "Aldous has an idea about the Hushed. He wants to try it with me between him and them."
+offer = ["The notes say that a Hush is an outline. So I would like you to go and meet some, and while you fight them, say a name. Anybody's. Anybody whom you miss. Tell me what you see."]
+steps = [["kill saga:hushed,saga:hush_bow,saga:herald 25 | Beat 25 of the Hushed, and say a name each time"]]
+done = ["They slowed down. They turned their heads. As you do, when somebody calls across a street. I shall not sleep tonight, and it will be from hope. I had forgotten that one can lie awake from hope."]
+reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "xp 500"]
+
+[[quest]]
+id = "s_maren_kettle"
+title = "Maren's Good Kettle"
+giver = "maren"
+after = ["roof"]
+minutes = 15
+about = "Maren's kettle has a hole in it. She says that it has always had one. She says that it is part of the taste."
+offer = ["It is a perfectly good kettle. It only leaks when there is water in it. If you were to come by some copper, I would not say no. But I am not asking. I am only holding it up, like this, so that you can see the light through it."]
+steps = [["give minecraft:copper_ingot,minecraft:raw_copper 6 maren | Bring Maren 6 copper", "give minecraft:sweet_berries,minecraft:glow_berries,minecraft:azalea,minecraft:dandelion,minecraft:fern 6 maren | Bring Maren 6 berries or leaves for tea"]]
+done = ["Oh, it does taste different. It tastes of tea. How odd."]
+reward = ["minecraft:honey_bottle 2", "minecraft:emerald 4", "xp 40"]
+
+[[quest]]
+id = "s_brother"
+title = "A Little Brother"
+giver = "maren"
+after = ["three_lines"]
+minutes = 40
+about = "Maren thinks that she had a brother. There is a gap at the table of her childhood, and he is sitting in it."
+offer = ["I have been thinking about that echo. I had a brother, {name}. I remember four bowls. Mother, Father, me. And four bowls. There was a treehouse. If I had a brother, then he would have written on it. He would have written on everything."]
+steps = [["find landmarks:treehouse | Find an old treehouse", "find landmarks:ruined_house | Find a ruined house", "!landmarks go hill_camp 16 | Look round the camp on the hill"], ["talk aldous | Ask Aldous to look in his book"]]
+say.aldous = ["Vale. Yes. Here, from the second week. A ribbon with a blue thread, 'Tam Vale'. You brought it to me yourself. He is under the birch, on the left. I put a small one there, because he was small."]
+done = ["Tam. Tam! He collected snails. He named them all Gerald. I had a brother, and he collected snails, and I am sixty-three years old and I have just got him back. Leave me for a bit. Then come back, and I will tell you about Gerald."]
+reward = ["minecraft:enchanted_golden_apple 1", "minecraft:emerald 12", "xp 400"]
+
+[[quest]]
+id = "s_bench"
+title = "A Longer Bench"
+giver = "maren"
+after = ["wreck"]
+minutes = 15
+about = "There are more of us than there is bench."
+offer = ["Isn't it dreadful? There is not enough room to sit! Ines sat on Tobin yesterday. I have not been this happy in years. Wood, please. And something soft."]
+steps = [["give #minecraft:planks 48 maren | Bring Maren 48 planks", "give #minecraft:wool 8 maren | Bring Maren 8 wool"]]
+done = ["There. Room for eleven, and one over. There always has to be one over."]
+reward = ["minecraft:emerald 6", "minecraft:cake 1", "xp 120"]
