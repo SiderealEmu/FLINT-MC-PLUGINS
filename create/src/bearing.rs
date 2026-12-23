@@ -480,6 +480,15 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
     true
 }
 
+/// Sets a windmill bearing going, as an empty hand does.
+pub fn set_going(c: &mut Create, k: Key) {
+    if let Some(b) = c.bearings.get_mut(&k).filter(|b| b.windmill) {
+        b.on = true;
+        b.problem = None;
+        save(c, &k);
+    }
+}
+
 /// Use a dye on a sail to colour it, or on a frame to give it canvas
 /// (`SailBlock.applyDye`); shears take the canvas off again.
 pub fn dye_sail(player: &Player, pos: BlockPos, here: &str, held: &str) -> bool {

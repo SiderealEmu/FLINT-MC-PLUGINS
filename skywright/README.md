@@ -19,7 +19,7 @@ It needs a Flint server with plugin API 0.67, like the other plugins here.
 4. Use coal on the ember box and the engine, then use the helm. It tells you the ship's
    weight and lift, and casts off.
 
-Everything that touches the helm's ship side to side comes along, up to 1024 blocks and 48
+Everything that touches the helm's ship side to side comes along, up to 1280 blocks and 48
 blocks from the helm. Natural ground (dirt, stone, sand, leaves and so on) stays. If the
 ship touches a building, put **chocks** between them.
 
@@ -96,6 +96,31 @@ room to dock: if there is none she flies on.
 Redstone sets the telegraph of a docked ship: 1 to 3 slow, 4 to 7 half, 8 to 11 full, 12 to
 14 astern, 15 stop. When the signal ends the order stays.
 
+## Ships of other plugins
+
+A plugin can put a ship anywhere, block by block, and have her fly a round for ever. The
+[Landmarks](../landmarks) airships are made this way. It publishes `skywright:cast_off`:
+
+```
+ship 0 120 95 -40
+name The Morning Post
+fuel 4800
+go 120.5 95.5 -39.5 600
+go 160.5 110.5 -80.5 0
+```
+
+- `ship`: the dimension's number (0 overworld, 1 the Nether, 2 the End) and the block of her
+  helm. What hangs together with it goes along, as when a player casts off.
+- `go`: where the middle of the helm goes next, and how many ticks it stops there. After the
+  last place comes the first one again. She stops only where the ticks are more than 0.
+- `fuel` (may be left out): furnace ticks for each of her fires. The round itself uses none;
+  it is there for whoever takes her helm.
+
+She climbs over what is in her way, and leaves a place out that she cannot reach. While
+nobody is near she keeps to her timetable unseen. Whoever takes her helm has a ship like any
+other from then on, and she no longer flies by herself. A second message for the same helm
+replaces the ship that left from there.
+
 ## Commands and permissions
 
 - `/ship info`, `/ship dock`, `/ship name <name>`, `/ship list` (operators), `/ship give`.
@@ -110,7 +135,7 @@ Redstone sets the telegraph of a docked ship: 1 to 3 slow, 4 to 7 half, 8 to 11 
 - An airscrew's blades need open air in front of them: they go through whatever is there.
 - Chests and machines cannot be used in the air. Dock first.
 - Ships only fly where the world is loaded. One with nobody aboard waits when no player is
-  near, and goes on when somebody is.
+  near, and goes on when somebody is (ships of other plugins keep to their round).
 
 ## Winding mainsprings
 
