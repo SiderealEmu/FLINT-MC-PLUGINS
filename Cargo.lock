@@ -440,6 +440,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tidewright"
+version = "0.1.0"
+dependencies = [
+ "dims",
+ "flint-plugin",
+ "panels",
+]
+
+[[package]]
 name = "titles"
 version = "0.1.0"
 dependencies = [

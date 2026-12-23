@@ -1,0 +1,758 @@
+//! A ship at sea: a moving structure of Flint, and what Tidewright knows about it.
+//!
+//! The sea does not make way for a ship: her rooms are full of the world's water as far as
+//! the server goes. Players see and feel none of it, because they are shown air wherever a
+//! dry room is (`veil`), and they are given breath while they are in one.
+
+use crate::blocks::{self, id};
+use crate::hull::{Cell, Hull};
+use crate::power::{self, Power};
+use crate::sea::{self, Drive, Helm, Motion, Rig, Trim};
+use crate::store::{self, Saved};
+use flint_plugin::prelude::*;
+use flint_plugin::warn;
+use std::collections::{HashMap, HashSet};
+
+/// Marks the models of a ship, so ones left over from a crash can be found.
+pub const TAG: &str = "tidewright";
+/// Ticks a model takes to glide to where it is told to go. It is told that far ahead.
+const GLIDE: f64 = 4.0;
+/// How far in front of the middle of its housing the blades of a screw turn.
+const BLADES_OUT: f64 = 0.406;
+/// Who is this near sees the inside of a ship dry.
+const SEEN_FROM: f64 = 48.0;
+/// Nobody this near: she lies still.
+const AWAKE: f64 = 100.0;
+/// How long a place stays dry to the eye after the ship has left it, for clients that lag.
+const LINGER: u64 = 5;
+/// Places a tick the sea fills, and a pump clears by hand and by engine.
+const POUR: f64 = 0.25;
+const PUMP: [f64; 2] = [0.1, 0.3];
+
+struct Blades {
+    at: Cell,
+    way: Direction,
+    entity: i32,
+    /// Which way they turn to push her ahead.
+    sign: f64,
+    spin: f32,
+}
+
+pub struct Ship {
+    pub id: i32,
+    pub uuid: String,
+    pub dimension: Dimension,
+    pub name: String,
+    pub m: Motion,
+    pub hull: Hull,
+    pub rig: Rig,
+    pub trim: Trim,
+    pub power: Power,
+    pub helm_at: Cell,
+    pub pilot: Option<i32>,
+    helm: Helm,
+    blades: Vec<Blades>,
+    pub awake: bool,
+    /// Being put down: she is left alone meanwhile.
+    pub docking: bool,
+    pub surface: Option<f64>,
+    columns: HashMap<(i32, i32), Option<f64>>,
+    sent: Option<(Vec3, f64)>,
+    /// Places in the world that are shown dry, and when they last had to be.
+    veil: HashMap<Cell, u64>,
+    needed: HashSet<Cell>,
+    veiled_at: Option<Motion>,
+    dry: HashSet<Cell>,
+    viewers: HashSet<i32>,
+    /// Water a tick that comes through blocks that are too deep.
+    leak: f64,
+    pub worst: Option<Cell>,
+    pub stores: Vec<Cell>,
+    /// Hatches somebody else may have opened or shut.
+    pub recheck: Vec<Cell>,
+    pub unsaved: bool,
+    /// Blocks sailed with this pilot, and the deepest dive, since quests were last told.
+    log: (f64, f64),
+}
+
+/// What stands in the way of hulls, remembered for a second.
+pub type Known = HashMap<(u8, Cell), bool>;
+
+/// The hull of one ship as others run into it.
+pub struct Obstacle {
+    id: i32,
+    dimension: Dimension,
+    m: Motion,
+    reach: f64,
+    cells: HashSet<Cell>,
+}
+
+fn reach(h: &Hull) -> f64 {
+    (0..3).map(|i| h.lo[i].abs().max(h.hi[i].abs()) as f64 + 1.0).map(|v| v * v).sum::<f64>().sqrt()
+}
+
+pub fn is_store(state: &str) -> bool {
+    let i = id(state);
+    matches!(i, "minecraft:chest" | "minecraft:trapped_chest" | "minecraft:barrel") || i.ends_with("shulker_box") || (i.starts_with("minecraft:") && i.ends_with("copper_chest"))
+}
+
+/// Blocks of a ship that do something when they are used at sea.
+fn takes_clicks(state: &str) -> bool {
+    let i = id(state);
+    i == blocks::HELM
+        || blocks::is_hatch(state)
+        || i.ends_with("_gate")
+        || is_store(state)
+        || station(state).is_some()
+        || matches!(i, "create:blaze_burner" | "create:contraption_controls" | "create:contraption_controls_off")
+}
+
+pub fn station(state: &str) -> Option<Workstation> {
+    Some(match id(state) {
+        "minecraft:crafting_table" => Workstation::CraftingTable,
+        "minecraft:loom" => Workstation::Loom,
+        "minecraft:grindstone" => Workstation::Grindstone,
+        "minecraft:stonecutter" => Workstation::Stonecutter,
+        "minecraft:cartography_table" => Workstation::CartographyTable,
+        "minecraft:smithing_table" => Workstation::SmithingTable,
+        _ => return None,
+    })
+}
+
+/// Where a ship is, from Flint's own account of it.
+fn pose(id: i32) -> Option<(Dimension, [f64; 3], f64)> {
+    let s = server::get_structure(id)?;
+    let v = s.turn.apply(Vec3::new(1.0, 0.0, 0.0));
+    Some((s.at.dimension, [s.at.x, s.at.y, s.at.z], v.z.atan2(v.x).to_degrees()))
+}
+
+impl Ship {
+    /// Takes a structure on as a ship. None: it is not one, or not there.
+    pub fn take_on(entity: i32, known: Option<Saved>) -> Option<Ship> {
+        let list = server::structure_blocks(entity);
+        let helm_at = list.iter().find(|b| id(&b.block) == blocks::HELM).map(|b| [b.x, b.y, b.z])?;
+        let uuid = server::get_entity(entity)?.uuid;
+        let (dimension, pos, yaw) = pose(entity)?;
+        let mut hull = Hull::of(list.into_iter().map(|b| ([b.x, b.y, b.z], b.block)));
+        // Screws give their place to a housing with blades that turn.
+        let screws: Vec<(Cell, String)> = hull.blocks.iter().filter(|(_, s)| id(s) == blocks::SCREW).map(|(c, s)| (*c, s.clone())).collect();
+        for (c, s) in &screws {
+            let housing = blocks::renamed(s, blocks::SCREW_HOUSING);
+            if let Err(e) = StructurePos::new(entity, c[0], c[1], c[2]).set_block(&housing) {
+                warn!("a screw cannot be made ready: {e}");
+            }
+            hull.blocks.insert(*c, housing);
+        }
+        let s = known.or_else(|| store::load(&uuid)).unwrap_or_else(|| Saved { name: "A nameless ship".into(), ..Saved::default() });
+        hull.flood(&s.wet);
+        let clicks: Vec<StructurePos> =
+            hull.blocks.iter().filter(|(_, s)| takes_clicks(s)).map(|(c, _)| StructurePos::new(entity, c[0], c[1], c[2])).collect();
+        for r in [server::set_structure_solid(entity, true), server::set_structure_clicks(entity, &StructureClicks::These(clicks))] {
+            if let Err(e) = r {
+                warn!("{} is not all she should be: {e}", s.name);
+            }
+        }
+        let mut stores: Vec<Cell> = hull.blocks.iter().filter(|(_, s)| is_store(s) || id(s) == "create:item_vault").map(|(c, _)| *c).collect();
+        stores.sort_unstable();
+        Some(Ship {
+            id: entity,
+            uuid,
+            dimension,
+            name: s.name,
+            m: Motion { pos, yaw, ..Motion::default() },
+            rig: Rig::of(&hull),
+            dry: hull.dry().into_iter().collect(),
+            hull,
+            trim: s.trim,
+            power: s.power,
+            helm_at,
+            pilot: None,
+            helm: Helm::default(),
+            blades: Vec::new(),
+            awake: false,
+            docking: false,
+            surface: None,
+            columns: HashMap::new(),
+            sent: None,
+            veil: HashMap::new(),
+            needed: HashSet::new(),
+            veiled_at: None,
+            viewers: HashSet::new(),
+            leak: 0.0,
+            worst: None,
+            stores,
+            recheck: Vec::new(),
+            unsaved: true,
+            log: (0.0, 0.0),
+        })
+    }
+
+    pub fn save(&mut self) {
+        let s = Saved { name: self.name.clone(), trim: self.trim, power: self.power.clone(), wet: self.hull.wet().into_iter().collect() };
+        store::save(&self.uuid, &s);
+        self.unsaved = false;
+    }
+
+    pub fn pos(&self, c: Cell) -> StructurePos {
+        StructurePos::new(self.id, c[0], c[1], c[2])
+    }
+
+    pub fn location(&self) -> Location {
+        self.spot([0.0; 3])
+    }
+
+    /// Where a point of the ship is in the world.
+    pub fn spot(&self, p: [f64; 3]) -> Location {
+        let [x, y, z] = sea::place(&self.m, p);
+        Location { yaw: self.m.yaw as f32, ..Location::in_dimension(self.dimension, x, y, z) }
+    }
+
+    /// Where somebody is on her, if they are.
+    pub fn aboard(&self, l: &Location) -> Option<[f64; 3]> {
+        if l.dimension != self.dimension {
+            return None;
+        }
+        let p = sea::aboard(&self.m, [l.x, l.y, l.z]);
+        let (lo, hi) = (self.hull.lo, self.hull.hi);
+        let within = p[0] > lo[0] as f64 - 1.0
+            && p[0] < hi[0] as f64 + 1.0
+            && p[2] > lo[2] as f64 - 1.0
+            && p[2] < hi[2] as f64 + 1.0
+            && p[1] > lo[1] as f64 - 0.6
+            && p[1] < hi[1] as f64 + 3.0;
+        within.then_some(p)
+    }
+
+    pub fn is_dry(&self, l: &Location) -> bool {
+        l.dimension == self.dimension && self.dry.contains(&sea::cell(sea::aboard(&self.m, [l.x, l.y, l.z])))
+    }
+
+    pub fn depth(&self) -> Option<f64> {
+        self.surface.map(|s| s - (self.m.pos[1] + self.hull.lo[1] as f64 - 0.5))
+    }
+
+    /// How far her highest block is under water.
+    fn sunk(&self) -> f64 {
+        self.surface.map_or(0.0, |s| s - (self.m.pos[1] + self.hull.hi[1] as f64 + 0.5)).max(0.0)
+    }
+
+    /// Whole blocks sailed and dived with this pilot since this was last asked.
+    pub fn logged(&mut self) -> (u32, u32) {
+        let (far, deep) = (self.log.0.floor(), self.log.1.floor());
+        self.log = (self.log.0 - far, 0.0);
+        (far as u32, deep as u32)
+    }
+
+    /// The bottom of the sea below her keel, in blocks.
+    pub fn below(&self) -> Option<i32> {
+        let [x, y, z] = [self.m.pos[0], self.m.pos[1] + self.hull.lo[1] as f64 - 1.0, self.m.pos[2]].map(|v| v.floor() as i32);
+        (0..128).find(|d| !blocks::is_open(&server::get_block(BlockPos::in_dimension(self.dimension, x, y - d, z))))
+    }
+
+    pub fn obstacle(&self) -> Obstacle {
+        Obstacle { id: self.id, dimension: self.dimension, m: self.m, reach: reach(&self.hull), cells: self.hull.skin.iter().copied().collect() }
+    }
+
+    // ---------- waking and resting ----------
+
+    pub fn look_round(&mut self, players: &[Player]) {
+        let here = self.location();
+        let far = |p: &Player| if p.location.dimension == self.dimension { p.location.distance(&here) - reach(&self.hull) } else { f64::MAX };
+        let awake = players.iter().any(|p| far(p) < AWAKE);
+        let near: HashSet<i32> = players.iter().filter(|p| far(p) < SEEN_FROM).map(|p| p.id).collect();
+        if awake && !self.awake {
+            self.awake = true;
+            self.sent = None;
+            self.show_blades();
+        } else if !awake && self.awake {
+            self.rest();
+        }
+        let gone: Vec<i32> = self.viewers.difference(&near).copied().collect();
+        for who in gone {
+            self.viewers.remove(&who);
+            if players.iter().any(|p| p.id == who) {
+                self.tell(who, self.veil.keys(), None);
+            }
+        }
+        for who in near {
+            if self.viewers.insert(who) {
+                self.tell(who, self.veil.keys(), Some("minecraft:air"));
+            }
+        }
+    }
+
+    /// She stops, and nothing of her but the structure is left in the world.
+    pub fn rest(&mut self) {
+        self.awake = false;
+        self.m.vel = [0.0; 3];
+        self.m.spin = 0.0;
+        let still = StructureMotion { velocity: Vec3::new(0.0, 0.0, 0.0), axis: Vec3::new(0.0, 1.0, 0.0), degrees: 0.0 };
+        let _ = server::drive_structure(self.id, still);
+        self.let_go();
+        self.hide_blades();
+        self.lift_veil();
+        if self.unsaved {
+            self.save();
+        }
+    }
+
+    pub fn show_blades(&mut self) {
+        self.hide_blades();
+        for (c, s) in self.hull.blocks.iter().filter(|(_, s)| id(s) == blocks::SCREW_HOUSING) {
+            let way = Direction::facing(s).unwrap_or(Direction::North);
+            let at = self.blades_at(*c, way, &self.m);
+            match server::spawn_model("tidewright:screw_blades", at, ModelPose::facing(way)) {
+                Ok(entity) => {
+                    let _ = server::merge_entity_data(entity, &format!("{{Tags:[\"{TAG}\"],teleport_duration:{}}}", GLIDE as i32));
+                    server::teleport(entity, at);
+                    let astern = self.rig.screws.iter().find(|s| s.0 == *c).is_some_and(|s| s.1);
+                    self.blades.push(Blades { at: *c, way, entity, sign: if astern { 1.0 } else { -1.0 }, spin: 0.0 });
+                }
+                Err(e) => warn!("a screw of {} cannot be shown: {e}", self.name),
+            }
+        }
+    }
+
+    pub fn hide_blades(&mut self) {
+        for b in self.blades.drain(..) {
+            server::remove_entity(b.entity);
+        }
+    }
+
+    pub fn owns(&self, entity: i32) -> bool {
+        self.blades.iter().any(|b| b.entity == entity)
+    }
+
+    fn blades_at(&self, c: Cell, way: Direction, m: &Motion) -> Location {
+        let (dx, dy, dz) = way.step();
+        let p = [c[0] as f64 + dx as f64 * BLADES_OUT, c[1] as f64 + dy as f64 * BLADES_OUT, c[2] as f64 + dz as f64 * BLADES_OUT];
+        let [x, y, z] = sea::place(m, p);
+        Location { yaw: m.yaw as f32, ..Location::in_dimension(self.dimension, x, y, z) }
+    }
+
+    fn turn_blades(&mut self, moved: bool) {
+        let ahead = Motion {
+            pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i] * GLIDE),
+            yaw: self.m.yaw + self.m.spin * GLIDE,
+            ..self.m
+        };
+        let throttle = self.helm.throttle;
+        for i in 0..self.blades.len() {
+            let b = &self.blades[i];
+            if moved {
+                server::teleport(b.entity, self.blades_at(b.at, b.way, &ahead));
+            }
+            // In steps, so that a changing load does not send a packet each tick.
+            let spin = ((self.power.rpm(&b.at).abs().min(128.0) * throttle * b.sign * 6.0 / 20.0) / 3.0).round() as f32 * 3.0;
+            if spin != b.spin {
+                if let Err(e) = server::spin_model(b.entity, ModelAxis::Z, spin) {
+                    warn!("a screw of {} does not turn: {e}", self.name);
+                }
+                self.blades[i].spin = spin;
+            }
+        }
+    }
+
+    // ---------- the helm ----------
+
+    pub fn take_helm(&mut self, p: &Player) {
+        self.let_go();
+        self.pilot = Some(p.id);
+        p.hold_still(true);
+    }
+
+    pub fn let_go(&mut self) {
+        if let Some(who) = self.pilot.take() {
+            server::hold_still(who, false);
+        }
+        self.helm = Helm::default();
+    }
+
+    /// What the pilot's keys ask for. False: nobody is at the helm any more.
+    fn hear_pilot(&mut self, players: &[Player]) -> bool {
+        let Some(who) = self.pilot else { return false };
+        let at = self.spot(self.helm_at.map(|v| v as f64));
+        let there = players.iter().find(|p| p.id == who).filter(|p| !p.sneaking && p.health > 0.0 && p.location.dimension == self.dimension && p.location.distance(&at) < 6.0);
+        let (Some(_), Some(k)) = (there, server::held_keys(who)) else {
+            self.let_go();
+            return false;
+        };
+        let way = |a: bool, b: bool| a as i32 as f64 - b as i32 as f64;
+        self.helm = Helm { throttle: way(k.forward, k.backward), turn: way(k.right, k.left), climb: way(k.jump, k.sprint), manned: true };
+        true
+    }
+
+    // ---------- the sea ----------
+
+    /// The height of the sea's top in a column of the world, looked for from height `y`.
+    fn column(dimension: Dimension, x: i32, y: i32, z: i32, down: i32) -> Option<f64> {
+        let at = |y: i32| server::get_block(BlockPos::in_dimension(dimension, x, y, z));
+        let wet = |s: &str| blocks::is_water(s) || blocks::prop(s, "waterlogged") == Some("true");
+        if wet(&at(y)) {
+            let mut top = y;
+            while top < y + 320 && wet(&at(top + 1)) {
+                top += 1;
+            }
+            return Some(top as f64 + 0.89);
+        }
+        (1..=down).map(|d| y - d).find(|y| wet(&at(*y))).map(|y| y as f64 + 0.89)
+    }
+
+    fn find_surface(&mut self) {
+        let (lo, hi) = (self.hull.lo, self.hull.hi);
+        let mid = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
+        let y = self.m.pos[1].floor() as i32;
+        let down = -lo[1] + 2;
+        let mut tops = Vec::new();
+        for [x, z] in [mid, [lo[0], lo[2]], [lo[0], hi[2]], [hi[0], lo[2]], [hi[0], hi[2]]] {
+            let p = sea::place(&self.m, [x as f64, 0.0, z as f64]);
+            let (x, z) = (p[0].floor() as i32, p[2].floor() as i32);
+            let d = self.dimension;
+            tops.extend(*self.columns.entry((x, z)).or_insert_with(|| Ship::column(d, x, y, z, down)));
+        }
+        tops.sort_by(f64::total_cmp);
+        self.surface = tops.get(tops.len() / 2).copied();
+    }
+
+    /// How many places her hull has in common with the world, or with other ships.
+    fn bumps(&self, known: &mut Known, others: &[Obstacle], m: &Motion) -> usize {
+        let d = dims::code(self.dimension);
+        let mine = reach(&self.hull);
+        let near: Vec<&Obstacle> = others
+            .iter()
+            .filter(|o| o.id != self.id && o.dimension == self.dimension)
+            .filter(|o| (0..3).map(|i| (o.m.pos[i] - m.pos[i]).powi(2)).sum::<f64>().sqrt() < o.reach + mine)
+            .collect();
+        let mut n = 0;
+        for c in &self.hull.skin {
+            let p = sea::place(m, c.map(|v| v as f64));
+            let rim = |v: f64, r: f64| [(v - r).floor() as i32, (v + r).floor() as i32];
+            let (xs, ys, zs) = (rim(p[0], 0.4), rim(p[1], 0.45), rim(p[2], 0.4));
+            let ends = |v: [i32; 2]| if v[0] == v[1] { 1 } else { 2 };
+            for x in &xs[..ends(xs)] {
+                for y in &ys[..ends(ys)] {
+                    for z in &zs[..ends(zs)] {
+                        let at = [*x, *y, *z];
+                        let open = *known.entry((d, at)).or_insert_with(|| blocks::is_open(&server::get_block(BlockPos::in_dimension(self.dimension, at[0], at[1], at[2]))));
+                        n += !open as usize;
+                    }
+                }
+            }
+            n += near.iter().filter(|o| o.cells.contains(&sea::cell(sea::aboard(&o.m, p)))).count();
+        }
+        n
+    }
+
+    /// Takes from this tick's motion what the world does not allow.
+    fn give_way(&mut self, known: &mut Known, others: &[Obstacle]) {
+        let to = |m: &Motion, axes: [bool; 3], turn: bool| Motion {
+            pos: std::array::from_fn(|i| m.pos[i] + if axes[i] { m.vel[i] } else { 0.0 }),
+            yaw: m.yaw + if turn { m.spin } else { 0.0 },
+            ..*m
+        };
+        if self.m.vel.iter().all(|v| v.abs() < 1e-3) && self.m.spin == 0.0 {
+            return;
+        }
+        let next = self.bumps(known, others, &to(&self.m, [true; 3], true));
+        if next == 0 {
+            return;
+        }
+        let now = self.bumps(known, others, &self.m);
+        // A ship that is stuck may always get out.
+        if next <= now && now > 0 && next < now {
+            return;
+        }
+        for (i, axes) in [(1, [false, true, false]), (0, [true, false, false]), (2, [false, false, true])] {
+            if self.m.vel[i] != 0.0 && self.bumps(known, others, &to(&self.m, axes, false)) > now {
+                let hard = self.m.vel[i].abs() > 0.2;
+                self.m.vel[i] = 0.0;
+                if i == 1 && self.trim.hold.is_some() {
+                    self.trim.hold = Some(self.m.pos[1]);
+                }
+                if hard {
+                    server::play_sound("minecraft:block.wood.hit", self.location(), 1.5, 0.5, None);
+                }
+            }
+        }
+        if self.bumps(known, others, &to(&self.m, [true; 3], true)) > now {
+            self.m.spin = 0.0;
+            if self.bumps(known, others, &to(&self.m, [true; 3], false)) > now {
+                self.m.vel = [0.0; 3];
+            }
+        }
+    }
+
+    /// Doors that somebody else moved.
+    fn check_hatches(&mut self) {
+        for c in std::mem::take(&mut self.recheck) {
+            if let Some(s) = self.pos(c).block() {
+                if self.hull.blocks.get(&c) != Some(&s) {
+                    self.hatch(c, &s);
+                }
+            }
+        }
+    }
+
+    /// A door or trapdoor is another way now.
+    pub fn hatch(&mut self, c: Cell, state: &str) {
+        self.hull.set(c, state);
+        self.wetted();
+    }
+
+    fn wetted(&mut self) {
+        self.dry = self.hull.dry().into_iter().collect();
+        self.veiled_at = None;
+        self.unsaved = true;
+    }
+
+    /// One tick at sea. False: she is gone from the loaded world.
+    pub fn sail(&mut self, tick: u64, players: &[Player], known: &mut Known, others: &[Obstacle], wind: [f64; 2]) -> bool {
+        let Some((dimension, pos, yaw)) = pose(self.id) else { return false };
+        self.dimension = dimension;
+        (self.m.pos, self.m.yaw) = (pos, yaw);
+        self.hear_pilot(players);
+        self.check_hatches();
+        if tick % 20 == self.id as u64 % 20 {
+            self.columns.clear();
+        }
+        self.find_surface();
+        let up = self.surface.map_or(-1e6, |s| s - self.m.pos[1]);
+        // Water in and out.
+        let mut changed = self.hull.seep(sea::line(up), POUR);
+        if tick % 20 == 0 {
+            (_, self.worst, self.leak) = sea::strain(&self.hull, up);
+        }
+        let was = self.hull.water().round();
+        let pumps = self.rig.pumps as f64 * PUMP[self.power.turns() as usize];
+        let bilge = pumps > 0.0 && self.hull.water() > 0.0 && !self.hull.open(sea::line(up));
+        if self.leak > 0.0 || bilge {
+            self.hull.pump(if bilge { pumps } else { 0.0 } - self.leak);
+            changed |= was != self.hull.water().round();
+        }
+        if changed {
+            self.wetted();
+        }
+        // Her engine.
+        let throttle = self.helm.throttle.abs();
+        if throttle > 0.0 && self.power.turns() && !self.rig.screws.is_empty() {
+            self.power.burn(throttle);
+            self.unsaved = true;
+        }
+        if tick % 20 == 0 {
+            self.stoke();
+        }
+        let drive = Drive { rpm: self.rig.screws.iter().map(|(c, _)| self.power.rpm(c)).collect(), wind };
+        let flooded = self.hull.water();
+        sea::steer(&self.rig, &mut self.m, &mut self.trim, self.helm, &drive, self.surface, flooded);
+        for v in self.m.vel.iter_mut().filter(|v| v.abs() < 0.0008) {
+            *v = 0.0;
+        }
+        self.give_way(known, others);
+        let v = self.m.vel;
+        let go = (Vec3::new(v[0], v[1], v[2]), self.m.spin);
+        let same = self.sent.is_some_and(|(s, d)| (s.x, s.y, s.z, d) == (go.0.x, go.0.y, go.0.z, go.1));
+        if !same {
+            // Flint turns things anticlockwise.
+            if let Err(e) = server::drive_structure(self.id, StructureMotion { velocity: go.0, axis: Vec3::new(0.0, 1.0, 0.0), degrees: -go.1 }) {
+                warn!("{} does not move: {e}", self.name);
+            }
+            self.sent = Some(go);
+            self.unsaved = true;
+        }
+        if self.pilot.is_some() && self.surface.is_some() {
+            self.log.0 += v[0].hypot(v[2]);
+            self.log.1 = self.log.1.max(self.sunk());
+        }
+        let moving = v != [0.0; 3] || self.m.spin != 0.0;
+        self.turn_blades(moving || !same);
+        self.draw_veil(tick);
+        true
+    }
+
+    /// The crew feeds the fires from the chests aboard.
+    fn stoke(&mut self) {
+        if !self.power.needs_fuel() || self.power.fuel > power::LOW_FUEL * self.power.burners as f64 {
+            return;
+        }
+        for c in &self.stores {
+            let at = self.pos(*c);
+            for item in at.items().unwrap_or_default().into_iter().flatten() {
+                let Some(ticks) = power::fuel(&item.id) else { continue };
+                // Planks and logs in a hold are cargo.
+                if ticks >= 1000.0 && matches!(at.extract(Some(&item.id), 1), Ok(Some(_))) {
+                    self.power.stoke(ticks);
+                    self.unsaved = true;
+                    return;
+                }
+            }
+        }
+    }
+
+    // ---------- dry rooms ----------
+
+    fn tell<'a>(&self, who: i32, places: impl Iterator<Item = &'a Cell>, block: Option<&str>) {
+        let list: Vec<ShownBlock> =
+            places.map(|c| ShownBlock { pos: BlockPos::in_dimension(self.dimension, c[0], c[1], c[2]), block: block.map(Into::into) }).collect();
+        if !list.is_empty() {
+            if let Err(e) = server::show_blocks(who, &list) {
+                warn!("the inside of {} does not look dry: {e}", self.name);
+            }
+        }
+    }
+
+    /// Shows air wherever a dry room is now or will be in a moment.
+    pub fn draw_veil(&mut self, tick: u64) {
+        let still = self.veiled_at.is_some_and(|w| {
+            (0..3).all(|i| (w.pos[i] - self.m.pos[i]).abs() < 0.02) && (w.yaw - self.m.yaw).abs() < 0.05
+        });
+        let mut new = Vec::new();
+        if !still || tick % 20 == 0 {
+            self.veiled_at = Some(self.m);
+            self.needed.clear();
+            let top = self.surface.map_or(-1e6, |s| s + 0.2);
+            let soon = Motion { pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i] * 3.0), yaw: self.m.yaw + self.m.spin * 3.0, ..self.m };
+            let poses = [self.m, soon];
+            let poses = if self.m.vel == [0.0; 3] && self.m.spin == 0.0 { &poses[..1] } else { &poses[..] };
+            for c in &self.dry {
+                for m in poses {
+                    if m.pos[1] + c[1] as f64 - 0.5 > top {
+                        continue;
+                    }
+                    for n in 0..8 {
+                        let e = |bit: i32| if n & bit == 0 { -0.48 } else { 0.48 };
+                        let p = sea::place(m, [c[0] as f64 + e(1), c[1] as f64 + e(2), c[2] as f64 + e(4)]);
+                        self.needed.insert(p.map(|v| v.floor() as i32));
+                    }
+                }
+            }
+            for c in &self.needed {
+                if self.veil.contains_key(c) {
+                    continue;
+                }
+                let s = server::get_block(BlockPos::in_dimension(self.dimension, c[0], c[1], c[2]));
+                if !blocks::is_air(&s) && blocks::is_open(&s) {
+                    new.push(*c);
+                }
+            }
+        }
+        let mut old = Vec::new();
+        self.veil.retain(|c, last| {
+            if self.needed.contains(c) {
+                *last = tick;
+            } else if tick > *last + LINGER {
+                old.push(*c);
+                return false;
+            }
+            true
+        });
+        for c in &new {
+            self.veil.insert(*c, tick);
+        }
+        for who in &self.viewers {
+            self.tell(*who, new.iter(), Some("minecraft:air"));
+            self.tell(*who, old.iter(), None);
+        }
+    }
+
+    pub fn lift_veil(&mut self) {
+        for who in &self.viewers {
+            self.tell(*who, self.veil.keys(), None);
+        }
+        self.veil.clear();
+        self.needed.clear();
+        self.viewers.clear();
+        self.veiled_at = None;
+    }
+
+    /// Breath and sight for who is in her, and word of what goes wrong.
+    pub fn care(&self, tick: u64, players: &[Player]) {
+        let deep = self.depth().is_some_and(|d| d > 0.0);
+        if !deep {
+            return;
+        }
+        let gives = |who: i32, id: &str, ticks: i32, least: i32| {
+            if !server::effects(who).iter().any(|e| e.id == id && (e.duration < 0 || e.duration > least)) {
+                server::add_effect(who, &Effect { id: id.into(), amplifier: 0, duration: ticks, particles: false });
+            }
+        };
+        let under = self.surface.is_some_and(|s| s > self.m.pos[1] + self.hull.hi[1] as f64);
+        for p in players.iter().filter(|p| self.viewers.contains(&p.id)) {
+            let Some(eyes) = server::eye_location(p.id) else { continue };
+            if !self.is_dry(&eyes) {
+                continue;
+            }
+            gives(p.id, "minecraft:water_breathing", 60, 30);
+            if self.rig.lamps > 0 && under {
+                gives(p.id, "minecraft:night_vision", 400, 240);
+            }
+            if tick % 40 == 0 && self.pilot != Some(p.id) {
+                if let Some(w) = self.trouble() {
+                    p.send_action_bar(&w);
+                }
+            }
+        }
+        if tick % 40 == 0 {
+            for who in server::structure_standing(self.id) {
+                if !players.iter().any(|p| p.id == who) {
+                    gives(who, "minecraft:water_breathing", 120, 60);
+                }
+            }
+            if self.leak > 0.0 {
+                server::play_sound("minecraft:block.copper.break", self.location(), 1.2, 0.5, None);
+            }
+        }
+    }
+
+    pub fn trouble(&self) -> Option<String> {
+        if let (true, Some(c)) = (self.leak > 0.0, self.worst) {
+            return Some(format!("§cToo deep! {} is giving way", blocks::name(&self.hull.blocks[&c])));
+        }
+        let (water, room) = (self.hull.water(), self.hull.rooms.iter().map(|r| r.cells.len()).sum::<usize>());
+        (water >= 1.0).then(|| format!("§6Water in the ship: {:.0}%", (water / room.max(1) as f64 * 100.0).max(1.0)))
+    }
+
+    /// Creatures round a ship with an echo sounder begin to glow.
+    pub fn sound(&self, players: &[Player]) -> usize {
+        let mut n = 0;
+        for e in server::entities_near(self.location(), 40.0) {
+            if e.max_health <= 0.0 || players.iter().any(|p| p.id == e.id) || self.aboard(&e.location).is_some() {
+                continue;
+            }
+            n += 1;
+            server::add_effect(e.id, &Effect { id: "minecraft:glowing".into(), amplifier: 0, duration: 60, particles: false });
+        }
+        n
+    }
+
+    /// The line her pilot reads.
+    pub fn gauges(&self, wind: [f64; 2], contacts: usize) -> String {
+        let v = self.m.vel;
+        let ahead = sea::turned(self.rig.ahead, self.m.yaw);
+        let mut s = format!("§e{} §7{:.1} m/s {}", self.name, v[0].hypot(v[2]) * 20.0, sea::compass(ahead));
+        if self.sunk() > 0.5 {
+            s += &format!(" §b{:.0} m down", self.sunk());
+        }
+        if self.rig.sounders > 0 {
+            s += &match self.below() {
+                Some(d) => format!(" §3floor {d} m"),
+                None => " §3no floor".to_string(),
+            };
+            if contacts > 0 {
+                s += &format!(", {contacts} near");
+            }
+        }
+        if self.power.needs_fuel() {
+            let left = (self.power.fuel / 20.0) as u64;
+            s += &format!(" {}fuel {}:{:02}", if left < 60 { "§c" } else { "§6" }, left / 60, left % 60);
+        } else if self.power.strained() {
+            s += " §6overstressed";
+        }
+        if !self.rig.canvas.is_empty() {
+            s += &format!(" §fwind to {}", sea::compass(wind));
+        }
+        if let Some(t) = self.trouble() {
+            s += &format!(" {t}");
+        }
+        s
+    }
+}

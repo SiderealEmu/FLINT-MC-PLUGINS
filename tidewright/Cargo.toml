@@ -1,0 +1,15 @@
+[package]
+name = "tidewright"
+version = "0.1.0"
+edition = "2024"
+description = "Tidewright: build boats and submarines out of blocks and drive them with Create's power"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dims = { workspace = true }
+flint-plugin = { workspace = true }
+panels = { workspace = true }
