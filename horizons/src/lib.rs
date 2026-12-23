@@ -24,6 +24,8 @@ const WIDEST: u8 = wire::BLOCKS + 3;
 /// Land twice as many blocks away comes two blocks to a column, four times as far away four blocks,
 /// and so on. (The mod itself asks for no finer land than it is going to show.)
 const COARSE: f64 = 384.0;
+/// Chunks along a side of what is looked at in one go.
+const LOOK: i32 = 8;
 /// Jobs under way at once; what waits longer is sorted anew by who is nearest.
 const JOBS: usize = 6;
 /// Sections kept for others who ask.
@@ -108,12 +110,23 @@ fn make(job: Section) -> Result<Vec<u8>, String> {
     let step = 1 << (job.level - wire::BLOCKS);
     let side = side(job.level) * n;
     let (x, z) = (job.x * side, job.z * side);
-    let chunks = if step == 1 {
-        look(x, z, side)?
-    } else {
-        let one = |i| Ok(lod::shrink(&look((x + i % side) * step, (z + i / side) * step, step)?, step as usize));
-        (0..side * side).map(one).collect::<Result<_, String>>()?
-    };
+    // Looked at in squares as large as may be: a few chunks alone take several times as long each.
+    let mut chunks: Vec<Option<ChunkBlocks>> = vec![None; (side * side) as usize];
+    let across = (LOOK / step).min(side);
+    for i in 0..(side / across) * (side / across) {
+        let (left, top) = (i % (side / across) * across, i / (side / across) * across);
+        let there = look((x + left) * step, (z + top) * step, across * step)?;
+        let mut there: Vec<Option<ChunkBlocks>> = there.into_iter().map(Some).collect();
+        for k in 0..across * across {
+            let (cx, cz) = (k % across, k / across);
+            let mut of: Vec<ChunkBlocks> = (0..step * step)
+                .filter_map(|j| there[((cz * step + j / step) * across * step + cx * step + j % step) as usize].take())
+                .collect();
+            let one = if step == 1 { of.pop() } else { Some(lod::shrink(&of, step as usize)) };
+            chunks[((top + cz) * side + left + cx) as usize] = one;
+        }
+    }
+    let chunks: Vec<ChunkBlocks> = chunks.into_iter().flatten().collect();
     let mut out = Vec::new();
     for s in sections_of(job) {
         let of = |k: i32| &chunks[((s.z * n - z + k / n) * side + s.x * n - x + k % n) as usize];

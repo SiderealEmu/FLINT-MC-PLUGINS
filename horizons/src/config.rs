@@ -5,7 +5,7 @@ use serde::Deserialize;
 pub const DEFAULT: &str = r#"# Horizons settings. Restart the server to apply them.
 
 # How far away players with Distant Horizons see land, in chunks (32 to 1024). Each doubling is four
-# times the land to make and to send.
+# times the land to make, but only a little more to send.
 distance = 128
 # The most each player is sent, in kilobytes a second.
 kilobytes_per_second = 2000

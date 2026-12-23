@@ -10,16 +10,8 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# (What it needs is not on Flint's main yet. Then it joins the workspace like the others.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "6913e589ddf69f40b5568c3297c00ac44ed14f35" }
+# (Newer than what the others are built with: 0.85 lets plugins talk with mods.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "f8f6becd36b6be509e8a1b5690e667f72443e318" }
 lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-encode", "safe-decode", "frame"] }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
-
-[workspace]
-
-[profile.release]
-opt-level = 3
-lto = true
-codegen-units = 1
-strip = true
