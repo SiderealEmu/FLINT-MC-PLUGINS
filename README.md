@@ -17,6 +17,7 @@ to install on their side.
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
+| [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, spoilers if you ask for them, and switches for the owner |
 | [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet |
@@ -43,7 +44,7 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.85.
+built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.85 and `emotes` for 0.86.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And

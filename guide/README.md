@@ -17,6 +17,8 @@ brings it back, and nobody loses it by dying. Besides that there are:
 - **Java: the G key** ("Quick Actions" in the game's controls) and a button in the Escape menu. The
   game shows these as a plain list of its own. It knows since the last start of the server which
   buttons there are, so a new plugin's come with the second start.
+- **Bedrock: an emote**, with the plugin [`emotes`](../emotes). Any emote does it. Whoever wants to emote without the
+  menu types `/menu emote off`, or presses the button on the *Shortcuts* page.
 - **`/menu`**, on both editions.
 
 ## The guide to the plugins
@@ -60,6 +62,7 @@ If you switch the Guide itself off, `/plugins on guide` brings it back.
 | `welcome` | `true` | Tell new players about the menu |
 | `item` | `true` | Give every player the Menu item once |
 | `g_key` | `true` | Java's G key and Escape menu list what the plugins show (from the next start on) |
+| `emote` | `true` | On Bedrock, an emote opens the main menu, if the plugin [`emotes`](../emotes) is there |
 | `spoilers` | `true` | Show the spoiler sections at all |
 | `hidden` | `[]` | Ids of plugins players do not see in the list |
 
