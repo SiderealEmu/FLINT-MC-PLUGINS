@@ -384,3 +384,33 @@ steps = [["give minecraft:smooth_stone,minecraft:polished_andesite,minecraft:chi
 say.voice1 = ["You read it out. The wind picks up a little, the way it does for a kite."]
 done = ["All ten. It was made to be sung to somebody, and now it has been. I have closed my book, {name}. I am going to open another one. I thought that I might write down people who are alive."]
 reward = ["minecraft:enchanted_golden_apple 2", "minecraft:emerald_block 2", "xp 2000"]
+
+[[quest]]
+id = "s_fair"
+title = "The Fair Is Still On"
+giver = "nell"
+after = ["crossroads"]
+needs = ["landmarks"]
+minutes = 35
+about = "There was a fair that went from town to town. Nell went once, long before the eleven years, with a young man who put raisins in things."
+offer = ["There was a wheel, as high as a house, and one sat in it. We went up and I screamed all the way round. He held my hand, and his had flour on it. That was before the raisins. That was before any of it. Is it still there, do you think? The wheel?"]
+yes = "I will find the wheel"
+steps = [["find landmarks:fairground | Find the fairground"], ["give minecraft:apple 3 nell | Bring Nell 3 apples", "give minecraft:sugar 3 nell | Bring Nell 3 sugar", "give minecraft:stick 3 nell | Bring Nell 3 sticks"]]
+say.voice1 = ["A small shoe lies under the wheel, and next to it a very old apple core. The seats rock a little, all of them, as if people had just got off."]
+done = ["Oh, that is the smell. That is it exactly. He bought me one, and he said, 'If you do not stop screaming, Nell, I shall have to marry you.' And I stopped! I stopped, the fool that I was. Have one. Mind your teeth."]
+reward = ["minecraft:golden_apple 2", "minecraft:emerald 10", "xp 400"]
+
+[[quest]]
+id = "s_post"
+title = "The Morning Post"
+giver = "ines"
+after = ["maiden_flight"]
+needs = ["landmarks"]
+minutes = 45
+about = "Some of the old ships still keep to their round, with nobody at the helm. Ines calls it bad seamanship. She also calls it the most beautiful thing that she has ever heard."
+offer = ["There's a mast, inland, and a ship on it called the Morning Post. She leaves on time, she flies her round, she comes back on time. And there's NOBODY ABOARD! Forty years! And the Idle Duchess, she's bigger yet, she just wanders about like a cow. Go and see them, {name}. Salute, if nobody's looking."]
+yes = "I will salute"
+steps = [["find landmarks:airship_mast | Find the airship mast", "find landmarks:wandering_blimp | Find the landing of the Idle Duchess", "find landmarks:balloon_camp | Find a balloonist's camp"], ["give minecraft:paper 6 ines | Bring Ines 6 sheets of paper, for the letters that were never fetched"]]
+say.voice1 = ["In the mail room lies a sack of letters, tied with string. On the label somebody has written: not yet. They will come and ask."]
+done = ["Letters! You read me some of the names! Do you know what this is? It's a list! Of people! With ADDRESSES! Aldous will cry. I'll take them round myself. Somebody ought to be aboard a mail ship."]
+reward = ["minecraft:emerald 16", "minecraft:spyglass 1", "xp 500"]

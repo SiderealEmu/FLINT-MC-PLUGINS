@@ -194,3 +194,18 @@ offer = ["He is not late, he says, because late compared to WHAT? And I had no a
 steps = [["adv create:cuckoo_clock | Hang up a cuckoo clock", "give minecraft:clock 3 orla | Bring Orla 3 clocks"]]
 done = ["It goes cuckoo inside his hat! On the hour! He says that he loves it. I cannot win. I simply cannot win against that boy."]
 reward = ["minecraft:emerald 12", "create:brass_ingot 12", "xp 350"]
+
+[[quest]]
+id = "s_tuesdays"
+title = "Twelve, Always Twelve"
+giver = "orla"
+after = ["iron"]
+needs = ["landmarks"]
+minutes = 40
+about = "Somewhere there is a tower with a clock on all four sides. Orla's teacher wound it once a week for thirty years. Orla would like to know who does it now."
+offer = ["Agnes had a tower! With a CLOCK! She walked there every week, there and back, two days, to look after it. I used to ask her why. She said, 'Because somebody is looking at it.' I do not suppose that anybody is, now. Would you? Look at it? Just the once?"]
+yes = "I will look at it"
+steps = [["find landmarks:clock_tower | Find the Clock Tower", "find landmarks:workshop | Find a tinker's workshop"], ["craft minecraft:clock 1 | Make a clock for Orla's bench"]]
+say.voice1 = ["Under the works, in chalk: thirty years of Tuesdays, one line for each. The last one is not finished."]
+done = ["You looked at it. Good. Then she was right, and somebody was. Give me that little one. I am going to wind it on Tuesdays."]
+reward = ["minecraft:gold_ingot 12", "minecraft:emerald 10", "xp 400"]
