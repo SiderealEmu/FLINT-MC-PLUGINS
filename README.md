@@ -9,6 +9,9 @@ to install on their side.
 > are bugs and missing features, and things can change between versions. Keep a backup of any
 > world you use them on.
 
+**Get them:** the [Releases page](https://github.com/SiderealEmu/FLINT-MC-PLUGINS/releases) has every plugin, one zip
+with all of them, and how to install them. They are pre-releases (betas) for now.
+
 | Plugin | What it is |
 |---|---|
 | [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places |
@@ -61,7 +64,10 @@ from a list of them (see any `src/advancements.rs`). [`panels`](panels) draws th
 ## Releases
 
 `.github/workflows/release.yml` builds every plugin and publishes them as pre-releases when a tag
-starting with `v` is pushed (or from the Actions tab). Each file is named `<plugin>-<version>.wasm`
+starting with `v` is pushed (such as `v0.1.0-beta.2`), or from the Actions tab. With them go a zip of all
+plugins, the companion mod for Java players and the licenses (`THIRD_PARTY_NOTICES.md`). The text comes from
+`.github/release-notes.md`: bring it up to date first, and `FLINT_TESTED` in the workflow with the Flint
+commit the join test passed on. Each file is named `<plugin>-<version>.wasm`
 with the version from the plugin's `Cargo.toml`. The release `current` always has the newest files
 and `plugins.json`, the list a server installs from:
 
