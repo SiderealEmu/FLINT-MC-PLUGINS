@@ -9,6 +9,7 @@ pub mod items;
 pub mod treasure;
 pub mod xp;
 
+pub mod advancements;
 pub mod brewing;
 pub mod combat;
 pub mod commands;

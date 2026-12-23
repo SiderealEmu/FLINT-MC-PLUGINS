@@ -163,6 +163,9 @@ impl Skills {
         party.members.push((p.uuid.clone(), p.name.clone()));
         party.save();
         party.tell(&format!("§a{} joined the party.", p.name));
+        for member in party.members.iter().filter_map(|(uuid, _)| server::player_by_uuid(uuid)) {
+            feats::give(&member, "skills:party");
+        }
     }
 
     fn leave_party(&mut self, uuid: &str, how: &str) {

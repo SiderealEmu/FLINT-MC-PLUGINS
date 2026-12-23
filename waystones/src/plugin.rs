@@ -238,6 +238,7 @@ impl Waystones {
     /// A player touches a waystone for the first time.
     fn find(&mut self, p: &Player, s: &Point) {
         self.store.set_known(&p.uuid, s.id, Default::default());
+        crate::advancements::known(p, self.store.knows(&p.uuid));
         if !titles::show(p, &format!("§b{}", s.name), "§7Waystone found") {
             p.send_title("", &format!("§b{}", s.name));
         }
@@ -449,6 +450,12 @@ impl Plugin for Waystones {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.tick();
+        Outcome::Allow
+    }
+
+    fn on_join(&mut self, player: Player) -> Outcome {
+        // For stones found before there were advancements.
+        crate::advancements::known(&player, self.store.knows(&player.uuid));
         Outcome::Allow
     }
 

@@ -113,6 +113,8 @@ impl Waystones {
         if matches!(b.part, Part::Way { .. }) {
             let k = self.store.known(&p.uuid, id).unwrap_or_default();
             self.store.set_known(&p.uuid, id, k);
+            crate::advancements::known(p, self.store.knows(&p.uuid));
+            feats::give(p, "waystones:built");
         }
         let name = self.dest_name(&Dest::Point(id));
         if again.is_some() {
@@ -356,6 +358,7 @@ impl Waystones {
         server::spawn_model(PORTAL_MODEL, at, ModelPose::new(0.0, p.location.yaw.rem_euclid(360.0)))?;
         let until = server::game_time() as i64 + self.config.portal_seconds as i64 * 20;
         self.store.add_portal(at, to, until)?;
+        feats::give(p, "waystones:portal");
         server::play_sound("minecraft:block.end_portal.spawn", at, 0.4, 1.6, None);
         p.send_message(&format!("§dA portal to §b{}§d is open for {} seconds.", dest.name, self.config.portal_seconds));
         Ok(())

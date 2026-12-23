@@ -36,6 +36,11 @@ variants appear in them as in the vanilla biome each is most like.
 `/locate biome wildlands:maple_forest` finds one (for operators). It looks 6400 blocks far, and
 a few biomes may lie further away than that, as some of vanilla's do.
 
+### Advancements
+
+A tab of advancements goes with them: one for a first biome of each kind of land, for all of a kind,
+and for all there are. Biomes that are switched off are not asked for.
+
 ## Settings
 
 `plugins/wildlands/config.toml`, read when the server starts:

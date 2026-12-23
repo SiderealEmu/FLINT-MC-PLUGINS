@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Grey dunes under an endless fall of ash","frame":"task","icon":{"id":"minecraft:light_gray_concrete_powder"},"show_toast":false,"title":"Ashfall"},"parent":"emberdeep:lands"}

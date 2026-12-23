@@ -11,7 +11,7 @@ pub struct Wildlands {
 }
 
 /// `volcanic_peaks` as people write it.
-fn title(id: &str) -> String {
+pub fn title(id: &str) -> String {
     let words = id.split(':').next_back().unwrap_or(id).split('_').map(|w| {
         let mut c = w.chars();
         c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
@@ -38,6 +38,7 @@ impl Plugin for Wildlands {
     fn content() -> Content {
         let (choice, _) = config::parse(&flint_plugin::config_text(config::DEFAULT));
         let c = made::files().fold(Content::new(), |c, f| if f.merge { c.merge_world_file(f.path, f.contents) } else { c.world_file(f.path, f.contents) });
+        let c = feats::content(c, "wildlands", "minecraft:block/moss_block", &crate::advancements::all(&choice));
         // The list of biomes is this plugin's to write, so the sea biomes of Fathoms go in here.
         let fathoms = choice.fathoms && server::plugins().iter().any(|p| p.id == seas::PLUGIN);
         c.merge_world_file("minecraft/dimension/overworld.json", climate::dimension(&|b| choice.stand_in(b), fathoms))

@@ -8,6 +8,7 @@
 //! - `rng`: the dice
 //! - `plugin`: events, commands and the bosses' fights
 
+pub mod advancements;
 pub mod art;
 pub mod bosses;
 pub mod config;

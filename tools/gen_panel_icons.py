@@ -629,6 +629,7 @@ SHAPES = {
     "maps": [("po", "t", 1, 3, 5, 2, 10, 4, 14, 2, 14, 12, 10, 13, 5, 11, 1, 13), ("po", "e", 2, 6, 5, 4, 7, 7, 4, 10, 2, 9), ("po", "u", 9, 9, 13, 7, 13, 11, 10, 12), ("pt", "r", 9, 6, 11, 4, 10, 5, 11, 6, 9, 4)],
     "horizons": [("el", "y", 5, 2, 11, 8), ("po", "s", 1, 9, 4, 5, 7, 8, 11, 6, 14, 9, 14, 10, 1, 10), ("po", "u", 1, 10, 5, 8, 9, 10, 12, 8, 14, 10, 14, 12, 1, 12), ("po", "e", 1, 12, 4, 11, 9, 12, 14, 11, 14, 13, 1, 13)],
     "pangaea": [("po", "g", 1, 13, 6, 3, 7, 3, 12, 13), ("po", "d", 7, 13, 10, 6, 11, 6, 14, 13), ("po", "w", 5, 6, 6, 3, 7, 3, 8, 6, 7, 5, 6, 7), ("re", "e", 1, 12, 14, 13)],
+    "saga": [("po", "t", 3, 2, 12, 2, 12, 13, 3, 13), ("re", "T", 2, 1, 13, 2), ("re", "T", 2, 13, 13, 14), ("re", "n", 5, 5, 10, 5), ("re", "n", 5, 7, 9, 7), ("re", "n", 5, 9, 10, 9), ("re", "r", 9, 10, 10, 12)],
     "skywright": [("el", "r", 2, 1, 13, 7), ("el", "o", 5, 1, 10, 7), ("li", "g", 4, 7, 5, 10), ("li", "g", 11, 7, 10, 10), ("po", "b", 2, 10, 13, 10, 11, 14, 4, 14), ("re", "B", 2, 10, 13, 11)],
     "tidewright": [("re", "g", 6, 2, 8, 5), ("re", "g", 6, 2, 11, 3), ("el", "b", 1, 5, 12, 13), ("el", "B", 2, 6, 10, 9), ("el", "c", 3, 7, 6, 10), ("el", "c", 7, 7, 10, 10), ("re", "y", 13, 6, 14, 12), ("re", "u", 1, 14, 14, 14)],
     "uniquemobs": [("re", "e", 3, 2, 12, 12), ("re", "k", 5, 5, 6, 7), ("re", "k", 9, 5, 10, 7), ("re", "k", 7, 8, 8, 10), ("re", "E", 3, 11, 12, 12), ("re", "y", 4, 1, 11, 2), ("pt", "r", 7, 1, 8, 1)],
@@ -664,7 +665,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep emotes essentials fathoms guide=book horizons landmarks lastlight maps pangaea skills=star skywright tidewright uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep emotes essentials fathoms guide=book horizons landmarks lastlight maps pangaea saga skills=star skywright tidewright uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 

@@ -54,6 +54,11 @@ RPM. At sea the machines themselves stand still, and only the screws turn:
 When she docks, everything is back with what it held, belts and what lies on them too. A belt has to
 be aboard whole: one that is only partly on her comes apart as she casts off.
 
+### Advancements
+
+A tab of advancements goes with it: casting off, distance, sails and screws, and how deep a
+submarine dives.
+
 ## For server owners
 
 `/vessel` says how the ship you are on is doing. `/vessel dock`, `/vessel name <name>`,

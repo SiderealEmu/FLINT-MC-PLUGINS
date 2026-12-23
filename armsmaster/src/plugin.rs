@@ -55,7 +55,8 @@ impl Plugin for Armsmaster {
 
     fn content() -> Content {
         let rolls = ["roll", "roll_left", "roll_right", "roll_back"].map(|r| (r, PlainMove::Spin));
-        let mut c = panels::content(Content::new(), "armsmaster", &[]).player_animations(include_str!("../assets/moves.animation.json"), &[]).player_animations(include_str!("../assets/body.animation.json"), &rolls);
+        let c = feats::content(Content::new(), "armsmaster", "minecraft:block/dark_oak_planks", &crate::advancements::all());
+        let mut c = panels::content(c, "armsmaster", &[]).player_animations(include_str!("../assets/moves.animation.json"), &[]).player_animations(include_str!("../assets/body.animation.json"), &rolls);
         for i in arms::items() {
             c = c.item(i);
         }
@@ -282,13 +283,18 @@ impl Plugin for Armsmaster {
     }
 }
 
-/// Arms from a chest or a crafting table do not say yet what they do.
+/// Arms from a chest or a crafting table do not say yet what they do. And whoever has some has
+/// earned something.
 fn tell(p: &Player) {
     if server::item_in_use(p.id).is_some() {
         return;
     }
     for (slot, item) in server::inventory(p.id).into_iter().enumerate().take(36) {
-        let Some(item) = item.filter(|i| i.id.starts_with(ID) && i.lore.is_empty()) else { continue };
+        let Some(item) = item.filter(|i| i.id.starts_with(ID)) else { continue };
+        crate::advancements::holds(p, &item.id);
+        if !item.lore.is_empty() {
+            continue;
+        }
         let lore = arms::lore(&item.id);
         if !lore.is_empty() {
             let _ = server::set_slot(p.id, slot as u8, Some(&ItemStack { lore, ..item }));

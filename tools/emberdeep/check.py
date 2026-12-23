@@ -8,7 +8,7 @@ Looks at every block state, item, entity, loot table and link between the files.
 """
 import gzip, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import biomes, common, plants, structures, terrain
+import biomes, common, feats, plants, structures, terrain
 
 rep = sys.argv[1]
 blocks = json.load(open(rep + '/blocks.json'))
@@ -30,7 +30,7 @@ def block(where, name, props):
             bad.add(f'{where}: {name} has no {k}={v}')
 
 
-plants.build(); biomes.build(); biomes.tags(); terrain.build(biomes.BIOMES); structures.build()
+plants.build(); biomes.build(); biomes.tags(); terrain.build(biomes.BIOMES); structures.build(); feats.build()
 own = set(common.FILES)
 for c in common.SAVED:
     for s in set(c[1].b.values()):

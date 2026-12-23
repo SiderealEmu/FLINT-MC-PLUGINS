@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"The one cold place down here","frame":"task","icon":{"id":"minecraft:blue_ice"},"show_toast":false,"title":"Soulfrost"},"parent":"emberdeep:lands"}

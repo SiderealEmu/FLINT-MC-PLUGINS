@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Quiet caves of giant mushrooms","frame":"task","icon":{"id":"minecraft:red_mushroom"},"show_toast":false,"title":"Mushroom Vault"},"parent":"emberdeep:lands"}
