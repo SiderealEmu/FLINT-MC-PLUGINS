@@ -1,6 +1,6 @@
 //! The command, the answers players give, and what the owner's buttons set off.
 
-use crate::folder::find;
+use crate::folder::{find, runs};
 use crate::hub;
 use crate::pages::{self, Pages};
 use crate::screens::{Act, At, Menu, Shown, Viewer, name};
@@ -18,11 +18,14 @@ macro_rules! icons {
 
 /// A picture for each plugin with a page of ours, and one for the others.
 /// `tools/gen_panel_icons.py` draws them.
-const ICONS: [(&str, &[u8]); 20] = icons![
-    "armsmaster" "biometitles" "compendium" "create" "daybreak" "emberdeep" "essentials" "guide" "horizons" "landmarks" "maps" "pangaea" "skills" "skywright"
+const ICONS: [(&str, &[u8]); 21] = icons![
+    "armsmaster" "biometitles" "compendium" "create" "daybreak" "emberdeep" "emotes" "essentials" "guide" "horizons" "landmarks" "maps" "pangaea" "skills" "skywright"
     "tidewright" "uniquemobs" "waystones" "whatsit" "wildlands" "other"
 ];
 
+/// The plugin that tells of emotes, and the topic it does so on (with the player's uuid).
+const EMOTES: &str = "emotes";
+const EMOTE: &str = "guide:emote";
 const USE: &str = "guide.use";
 const MANAGE: &str = "guide.manage";
 /// The level `/plugins` asks for.
@@ -41,13 +44,14 @@ struct Config {
     welcome: bool,
     item: bool,
     g_key: bool,
+    emote: bool,
     spoilers: bool,
     hidden: Vec<String>,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { welcome: true, item: true, g_key: true, spoilers: true, hidden: Vec::new() }
+        Config { welcome: true, item: true, g_key: true, emote: true, spoilers: true, hidden: Vec::new() }
     }
 }
 
@@ -101,7 +105,40 @@ impl Guide {
     fn menu<R>(&self, p: &Player, f: impl FnOnce(&Menu) -> R) -> R {
         let viewer = Viewer { bedrock: p.edition == Edition::Bedrock, manages: p.has_permission(MANAGE), owner: p.op_level >= OWNER, spoilers: self.config.spoilers };
         let problems = if viewer.manages { server::plugin_problems() } else { Vec::new() };
-        f(&Menu { all: &server::plugin_standings(), problems: &problems, pages: &self.pages, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, may_use: &|c| may_use(p, c) })
+        let all = server::plugin_standings();
+        let emote = (viewer.bedrock && self.emotes_open(&all)).then(|| hub::emote_opens(p));
+        f(&Menu { all: &all, problems: &problems, pages: &self.pages, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, emote, may_use: &|c| may_use(p, c) })
+    }
+
+    /// Whether emotes open the menu here, for whoever has not switched that off.
+    fn emotes_open(&self, all: &[PluginStanding]) -> bool {
+        self.config.emote && all.iter().any(|s| s.info.id == EMOTES && runs(s))
+    }
+
+    fn switch_emote(&self, p: &Player, on: bool) {
+        hub::set_emote(p, on);
+        p.send_message(match on {
+            true if !self.emotes_open(&server::plugin_standings()) => "§cEmotes do not open the menu on this server.",
+            true => "§7An emote opens the menu now.",
+            false => "§7Emotes no longer open the menu. §e/menu emote on§7 brings that back.",
+        });
+    }
+
+    /// Someone does an emote, says the plugin that hears of them.
+    fn on_emote(&mut self, p: &Player) {
+        if !self.config.emote || !p.has_permission(USE) || !hub::emote_opens(p) {
+            return;
+        }
+        // (Whoever emotes over and over gets one menu a second at most.)
+        let now = server::current_tick();
+        if self.last_use.insert(p.id, now).is_some_and(|t| now - t < 20) {
+            return;
+        }
+        if hub::first_emote(p) {
+            hub::set_emote(p, true);
+            p.send_message("§7Your emote opens this menu. If you do not want that: §e/menu emote off");
+        }
+        self.show(p, &At::Menu);
     }
 
     fn show(&mut self, p: &Player, at: &At) {
@@ -144,6 +181,10 @@ impl Guide {
                 self.panels.close(p);
                 hub::hand_out(p);
             }
+            Act::Emote(on) => {
+                self.panels.close(p);
+                self.switch_emote(p, on);
+            }
             // The permission may be gone since the button was shown.
             _ if !p.has_permission(MANAGE) => p.send_message("§cYou may not manage the plugins."),
             Act::Tell(what) => {
@@ -184,7 +225,11 @@ impl Guide {
         if self.menu(&p, |m| m.seen().len()) == 0 {
             return;
         }
-        let g = if p.edition == Edition::Java && self.config.g_key { " You can also press §eG§7." } else { "" };
+        let g = match p.edition {
+            Edition::Java if self.config.g_key => " You can also press §eG§7.",
+            Edition::Bedrock if self.emotes_open(&server::plugin_standings()) => " Any emote opens it too.",
+            _ => "",
+        };
         let known = format!("welcomed/{}", p.uuid);
         // (Without room for it, they get it another time.)
         if self.config.item && hub::never_had(&p) && hub::give(&p) {
@@ -199,7 +244,8 @@ impl Guide {
         match args {
             [] => self.show(p, &At::Menu),
             [word] if word == "item" => hub::hand_out(p),
-            _ => p.send_message("§c/menu [item]"),
+            [word, on] if word == "emote" && (on == "on" || on == "off") => self.switch_emote(p, on == "on"),
+            _ => p.send_message("§c/menu [item | emote on|off]"),
         }
     }
 }
@@ -220,7 +266,7 @@ impl Plugin for Guide {
         permission::declare(USE, "Opening the guide to the plugins", 0)?;
         permission::declare(MANAGE, "Switching plugins on and off and reloading them in the guide", OWNER)?;
         Command::new("guide").description("See the server's plugins and what they add").usage("/guide [plugin]").alias("pl").permission(USE).register()?;
-        Command::new("menu").description("Skills, maps and all else the plugins here add").usage("/menu [item]").permission(USE).register()?;
+        Command::new("menu").description("Skills, maps and all else the plugins here add").usage("/menu [item | emote on|off]").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
         Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
@@ -256,9 +302,16 @@ impl Plugin for Guide {
     }
 
     fn on_complete(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Option<Vec<String>> {
-        let p = sender.player().filter(|_| args.len() <= 1)?;
+        let p = sender.player()?;
         if command == "menu" {
-            return Some(vec!["item".into()]);
+            return Some(match &args[..] {
+                [] | [_] => vec!["item".into(), "emote".into()],
+                [word, _] if word == "emote" => vec!["on".into(), "off".into()],
+                _ => Vec::new(),
+            });
+        }
+        if args.len() > 1 {
+            return None;
         }
         Some(self.menu(&p, |m| m.seen().iter().map(|s| s.info.id.clone()).collect()))
     }
@@ -353,6 +406,12 @@ impl Plugin for Guide {
     }
 
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        if topic == EMOTE {
+            if let Some(p) = server::player_by_uuid(&payload) {
+                self.on_emote(&p);
+            }
+            return Outcome::Allow;
+        }
         if topic == "guide:page" {
             match pages::read(&payload) {
                 Ok(page) => self.pages.tell(&from, page),
@@ -360,7 +419,8 @@ impl Plugin for Guide {
             }
             return Outcome::Allow;
         }
-        Outcome::Unhandled
+        // (Never `Unhandled`: Flint would send this plugin no more messages.)
+        Outcome::Allow
     }
 }
 
