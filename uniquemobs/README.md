@@ -51,7 +51,8 @@ New heads are worn after the server is restarted, because they go into the resou
 
 Each comes as a Veteran (★), Elite (★★) or Nightmare (★★★), with one, two or three traits:
 Swift, Tough, Brute, Regenerating, Thorny, Vampiric, Blinking, Venomous, Frosty, Stormcaller,
-Undying. A boss bar shows its name, health and traits.
+Undying. A boss bar shows its name, health and traits once
+you can see it; behind a wall nothing gives it away, and its name shows when you look at it.
 
 One that a player beats leaves experience, valuables, and maybe a piece of its own armour or
 its named weapon. The armour protects like iron and can be worn.

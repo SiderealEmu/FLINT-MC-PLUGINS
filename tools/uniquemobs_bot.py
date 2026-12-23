@@ -102,6 +102,36 @@ def main():
     op.run("uniquemobs clear", 0.6)
     expect(any(b[0] == 1 for b in boss_bars(op)), "the boss bar goes with the mini-boss")
 
+    # A wall hides it: no bar, and no name over its head but for who looks at it.
+    def bar(secs, *lines):
+        """Whether a bar comes (0) or goes (1) in this time, from these commands on."""
+        op.pk.clear()
+        got = []
+        for line in lines:  # `run` forgets the packets before it
+            op.run(line, 0.1)
+            got += boss_bars(op)
+            op.pk.clear()
+        op.pump(secs)
+        return [b[0] for b in got + boss_bars(op) if b[0] in (0, 1)]
+
+    x, y, z = (int(v // 1) for v in op.pos)
+    wall = f"fill {x + 5} {y - 1} {z - 8} {x + 5} {y + 8} {z + 8} minecraft:"
+    op.run(wall + "stone", 0.2)
+    op.run("uniquemobs boss butcher 3", 0.2)
+    op.run("data merge entity @e[type=zombie,limit=1] {NoAI:1b}", 0.6)
+    expect("CustomNameVisible" not in data(op, "zombie"), "its name is only for who looks at it")
+    op.run(f"tp @e[type=zombie,limit=1] {x + 9} {y} {z}", 0.1)
+    expect(bar(7) == [1] and bar(3) == [], "behind a wall its bar goes, and stays away")
+    expect(bar(1.5, wall + "glass") == [0], "through glass it is seen")
+    expect(bar(3, wall + "stone") == [], "a short while out of sight changes nothing")
+    op.run(wall + "air", 0.1)
+    # One of an older version still has its name on show.
+    op.run("data merge entity @e[type=zombie,limit=1] {CustomNameVisible:1b}", 0.3)
+    expect("CustomNameVisible" in data(op, "zombie"), "(the name is on show now)")
+    op.run("plugins reload", 6)
+    expect("CustomNameVisible" not in data(op, "zombie"), "a mini-boss of an older version hides its name once it is found again")
+    clear(op)
+
     # Loot and the count of kills. The player picks it up.
     op.run("clear @s", 0.2)
     op.run("uniquemobs boss butcher 3", 0.6)
@@ -143,6 +173,7 @@ def main():
         op.run("effect clear @s", 0.1)
         op.run("effect give @s minecraft:instant_health 1 10 true", 0.1)
         op.run(f"uniquemobs boss {kind} 2", 0.2)
+        op.run(f"tag @e[type={KINDS[kind]},limit=1] add boss", 0.1)
         op.run(f"tp @e[type={KINDS[kind]},limit=1] {x + distance} {y} {z}", 0.1)
         for _ in range(int(secs / 0.4)):
             if wants in ("poison", "wither", "slowness", "blindness"):
@@ -159,7 +190,7 @@ def main():
     for kind, distance, secs, wants in (
         ("butcher", 2, 9, "wither"), ("plague_doctor", 6, 9, "@e[type=area_effect_cloud]"), ("sand_pharaoh", 5, 9, "blindness"), ("dread_ranger", 9, 12, "@e[type=arrow]"),
         ("frost_reaver", 3, 12, "slowness"), ("ember_knight", 14, 10, "sound blaze.shoot"), ("broodmother", 2, 9, "poison"),
-        ("gravedigger", 6, 9, '@e[type=zombie,nbt=!{CustomNameVisible:1b}]'), ("drowned_admiral", 14, 9, "sound riptide_1"),
+        ("gravedigger", 6, 9, '@e[type=zombie,tag=!boss]'), ("drowned_admiral", 14, 9, "sound riptide_1"),
     ):
         expect(fight(kind, distance, secs, wants), f"{kind} does its trick: {wants}")
     clear(op)

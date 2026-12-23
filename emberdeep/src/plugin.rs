@@ -9,6 +9,7 @@ use crate::rng::Rng;
 use crate::{files, gear};
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
+use sight::Sight;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -86,6 +87,7 @@ pub struct Emberdeep {
     waking: Vec<Waking>,
     bursts: Vec<Burst>,
     bars: HashSet<(i32, i32)>,
+    sight: Sight,
     /// Which set each player wears whole.
     sets: HashMap<i32, &'static str>,
     /// The biome each player was in last.
@@ -225,6 +227,7 @@ impl Plugin for Emberdeep {
             waking: Vec::new(),
             bursts: Vec::new(),
             bars: HashSet::new(),
+            sight: Sight::new(200),
             sets: HashMap::new(),
             biomes: HashMap::new(),
             ways: HashMap::new(),
@@ -855,6 +858,7 @@ impl Emberdeep {
         particles("minecraft:explosion_emitter", &at, 1, 0.0, 0.0);
         for p in &near {
             p.send_title(&format!("§6{}", b.name), &format!("§7{}", b.greeting));
+            self.sight.told(p.id, mob.id, server::current_tick());
         }
         if let Err(e) = storage::set(&format!("boss/{}", mob.uuid), format!("{} {}", b.id, save_pos(w.altar))) {
             log(LogLevel::Warn, &format!("a boss cannot be saved: {e}"));
@@ -894,6 +898,8 @@ impl Emberdeep {
             for e in server::entities(d) {
                 if !self.live.contains_key(&e.id)
                     && let Some((boss, altar)) = self.known.get(&e.uuid).copied() {
+                        // Those of older versions showed their name through walls.
+                        let _ = server::merge_entity_data(e.id, "{CustomNameVisible:0b}");
                         self.follow(&e, boss, altar);
                     }
             }
@@ -1256,8 +1262,11 @@ impl Emberdeep {
             };
             let bar = BossBar::new(&title, (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0)).color(colour).style(BarStyle::Notched10);
             for p in players.iter().filter(|p| p.location.dimension == b.at.dimension && p.location.distance(&b.at) < ARENA + 8.0) {
-                p.set_boss_bar(&format!("ember{id}"), &bar);
-                shown.insert((p.id, *id));
+                // A bar would give away what is behind a wall.
+                if self.sight.sees(p, *id, &b.at, now) {
+                    p.set_boss_bar(&format!("ember{id}"), &bar);
+                    shown.insert((p.id, *id));
+                }
             }
         }
         for (player, id) in self.bars.difference(&shown) {

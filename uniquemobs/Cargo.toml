@@ -13,4 +13,5 @@ crate-type = ["cdylib", "rlib"]
 flint-plugin = { workspace = true }
 png = "0.18"
 serde = { version = "1", features = ["derive"] }
+sight = { workspace = true }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
