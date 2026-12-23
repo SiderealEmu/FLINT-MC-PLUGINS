@@ -1,0 +1,362 @@
+//! Turns chunks into what Distant Horizons keeps for a section: for each column of 64 by 64 the runs
+//! of like blocks from the top of the world down, packed small.
+
+use crate::wire::Section;
+use flint_plugin::prelude::*;
+use std::collections::HashMap;
+use std::io::Write;
+
+/// Blocks along a side of a section, and chunks.
+pub const WIDE: usize = 64;
+pub const CHUNKS: usize = WIDE / 16;
+
+/// A run of like blocks in a column.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Run {
+    /// The place of its biome and block in the section's list.
+    what: u32,
+    /// From the bottom of the world.
+    bottom: i32,
+    height: i32,
+    /// On top of the run, as `ChunkBlocks` has it.
+    light: u8,
+}
+
+/// The light under the open sky, as `ChunkBlocks` writes it.
+const DAY: u8 = 0xf0;
+
+/// The biomes and blocks of a section.
+#[derive(Default)]
+struct Names {
+    list: Vec<String>,
+    places: HashMap<(String, String), u32>,
+}
+
+impl Names {
+    fn place(&mut self, biome: &str, block: &str) -> u32 {
+        if let Some(&n) = self.places.get(&(biome.to_string(), block.to_string())) {
+            return n;
+        }
+        let n = self.list.len() as u32;
+        self.list.push(format!("{biome}_DH-BSW_{block}"));
+        self.places.insert((biome.into(), block.into()), n);
+        n
+    }
+}
+
+/// How the mod names a block state: `minecraft:oak_log_STATE_{axis:y}`, the properties by name.
+fn block_name(state: &str) -> String {
+    let (id, rest) = state.split_once('[').unwrap_or((state, ""));
+    if matches!(id, "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air") {
+        return "AIR".into();
+    }
+    // A plugin's own block is one the player's game has never heard of.
+    if !id.starts_with("minecraft:") {
+        return "minecraft:stone_STATE_".into();
+    }
+    let mut parts: Vec<(&str, &str)> = rest.trim_end_matches(']').split(',').filter_map(|p| p.split_once('=')).collect();
+    parts.sort();
+    parts.iter().fold(format!("{id}_STATE_"), |name, (k, v)| name + "{" + k + ":" + v + "}")
+}
+
+/// Whether nothing shows through a block and it fills its place, as far as its name tells: the stuff the
+/// ground is made of. What is hidden under leaves, water or a roof is not filled up with those.
+fn is_ground(state: &str) -> bool {
+    let id = state.split('[').next().unwrap_or(state);
+    let id = id.strip_prefix("minecraft:").unwrap_or(id);
+    const WHOLE: &[&str] = &[
+        "stone", "deepslate", "dirt", "sand", "gravel", "terracotta", "granite", "diorite", "andesite", "tuff", "calcite", "clay", "mud",
+        "grass_block", "podzol", "mycelium", "snow_block", "bedrock", "basalt", "blackstone", "ore", "packed_ice", "blue_ice", "concrete",
+        "moss_block", "bricks", "tiles", "planks", "netherrack", "obsidian",
+    ];
+    const NOT: &[&str] = &["stairs", "slab", "wall", "pointed", "button", "pressure", "redstone_", "door", "fence", "lichen", "suspicious"];
+    WHOLE.iter().any(|w| id.ends_with(w)) && !NOT.iter().any(|n| id.contains(n))
+}
+
+/// The chunks of a section, and where they are in it.
+pub struct Land<'a> {
+    /// Row by row: `x + z * CHUNKS`.
+    pub chunks: Vec<&'a ChunkBlocks>,
+    /// The world's lowest y, and how many blocks there are from there up.
+    pub lowest: i32,
+    pub tall: i32,
+}
+
+impl Land<'_> {
+    fn chunk(&self, x: usize, z: usize) -> &ChunkBlocks {
+        self.chunks[x / 16 + z / 16 * CHUNKS]
+    }
+
+    /// The lowest layer of a column's chunk that daylight still reaches.
+    fn daylight(&self, x: usize, z: usize) -> usize {
+        let c = self.chunk(x, z);
+        let at = x % 16 + z % 16 * 16;
+        let layers = c.blocks.len() / 256;
+        // (From below: an overhang has light under it.)
+        (0..layers).find(|y| c.light.get(at + y * 256).is_some_and(|l| l >> 4 > 0)).unwrap_or(layers)
+    }
+
+    /// One column from the sky down. Below `floor` (a layer of the chunk) nothing can be seen, so it
+    /// is all one run.
+    fn column(&self, x: usize, z: usize, floor: usize, names: &mut [Vec<Option<(u32, bool, bool)>>], list: &mut Names, out: &mut Vec<Run>) {
+        let which = x / 16 + z / 16 * CHUNKS;
+        let c = self.chunks[which];
+        let at = x % 16 + z % 16 * 16;
+        let biome = c.surface_biomes[at] as usize;
+        let shift = c.min_y - self.lowest;
+        let mut name = |state: usize| {
+            let known = &mut names[which][biome * c.palette.len() + state];
+            *known.get_or_insert_with(|| {
+                let block = block_name(&c.palette[state]);
+                (list.place(&c.biomes[biome], &block), block == "AIR", is_ground(&c.palette[state]))
+            })
+        };
+        let start = out.len();
+        let mut top = self.tall;
+        let mut last: Option<u32> = None;
+        let mut on_ground = false;
+        let layers = c.blocks.len() / 256;
+        for y in (0..layers).rev() {
+            let i = at + y * 256;
+            let bottom = y as i32 + shift;
+            if bottom < 0 || bottom >= self.tall {
+                continue;
+            }
+            // What is hidden goes on as the ground that lies on it.
+            if y < floor && on_ground {
+                break;
+            }
+            let (what, air, ground) = name(c.blocks[i] as usize);
+            let what = if air { u32::MAX } else { what };
+            on_ground = ground;
+            if last == Some(what) {
+                continue;
+            }
+            if last.is_none() && what != u32::MAX {
+                // The sky.
+                if top > bottom + 1 {
+                    out.push(Run { what: u32::MAX, bottom: bottom + 1, height: top - bottom - 1, light: DAY });
+                }
+                top = bottom + 1;
+            } else if last.is_some() {
+                let r = out.last_mut().unwrap();
+                r.bottom = bottom + 1;
+                r.height = top - bottom - 1;
+                top = bottom + 1;
+            }
+            let light = if air { c.light[i] } else { c.light.get(i + 256).copied().unwrap_or(DAY) };
+            let light = if last.is_none() && air { DAY } else { light };
+            out.push(Run { what, bottom: 0, height: top, light });
+            last = Some(what);
+        }
+        if out.len() == start {
+            out.push(Run { what: u32::MAX, bottom: 0, height: self.tall, light: DAY });
+        }
+        // Air has this column's biome too.
+        if out[start..].iter().any(|r| r.what == u32::MAX) {
+            let air = list.place(&c.biomes[biome], "AIR");
+            out[start..].iter_mut().filter(|r| r.what == u32::MAX).for_each(|r| r.what = air);
+        }
+    }
+}
+
+fn varint(out: &mut Vec<u8>, mut n: u32) {
+    while n > 0x7f {
+        out.push(n as u8 | 0x80);
+        n >>= 7;
+    }
+    out.push(n as u8);
+}
+
+/// Some of the section's columns as the mod stores them: how long each is, then of all their runs
+/// first what they are, then the heights, then the bottoms that don't follow from the run above, and
+/// the light.
+fn pack<'a>(columns: impl Iterator<Item = &'a [Run]>) -> Vec<u8> {
+    let mut lengths = Vec::new();
+    let [mut what, mut heights, mut bottoms, mut lights] = [const { Vec::new() }; 4];
+    let mut before = 0;
+    for column in columns {
+        varint(&mut lengths, column.len() as u32);
+        for r in column {
+            let jump = r.bottom - (before - r.height);
+            varint(&mut what, r.what << 2 | ((r.light != 0) as u32) << 1 | (jump != 0) as u32);
+            varint(&mut heights, r.height as u32);
+            if jump != 0 {
+                varint(&mut bottoms, (jump << 1 ^ jump >> 31) as u32);
+            }
+            if r.light != 0 {
+                // (The mod has the sky's light in the low bits.)
+                lights.push(r.light.rotate_left(4));
+            }
+            before = r.bottom;
+        }
+    }
+    for part in [what, heights, bottoms, lights] {
+        lengths.extend(part);
+    }
+    lengths
+}
+
+fn squeeze(data: &[u8]) -> Vec<u8> {
+    let mut out = lz4_flex::frame::FrameEncoder::new(Vec::new());
+    out.write_all(data).and_then(|_| out.finish().map_err(Into::into)).expect("writing to memory")
+}
+
+/// A section as the mod wants it. `now` in milliseconds.
+pub fn section(at: Section, land: &Land, now: i64) -> Vec<u8> {
+    let mut list = Names::default();
+    let mut names: Vec<_> = land.chunks.iter().map(|c| vec![None; c.palette.len() * c.biomes.len().max(1)]).collect();
+    let floors: Vec<usize> = (0..WIDE * WIDE).map(|i| land.daylight(i / WIDE, i % WIDE)).collect();
+    let mut runs = Vec::new();
+    let mut ends = vec![0];
+    for i in 0..WIDE * WIDE {
+        let (x, z) = (i / WIDE, i % WIDE);
+        // Its sides are seen where a neighbour is lower.
+        let near = [(x > 0).then(|| i - WIDE), (x + 1 < WIDE).then_some(i + WIDE), (z > 0).then(|| i - 1), (z + 1 < WIDE).then_some(i + 1)];
+        let mut floor = near.iter().flatten().map(|&n| floors[n]).fold(floors[i], usize::min);
+        if near.contains(&None) {
+            // What is beyond the section's edge is not known here.
+            floor = floor.saturating_sub(8);
+        }
+        land.column(x, z, floor.saturating_sub(1), &mut names, &mut list, &mut runs);
+        ends.push(runs.len());
+    }
+    let column = |x: usize, z: usize| &runs[ends[x * WIDE + z]..ends[x * WIDE + z + 1]];
+    let last = WIDE - 1;
+    let mut parts = vec![
+        pack((1..last).flat_map(|x| (1..last).map(move |z| (x, z))).map(|(x, z)| column(x, z))),
+        pack((0..WIDE).map(|x| column(x, 0))),
+        pack((0..WIDE).map(|x| column(x, last))),
+        pack((0..WIDE).map(|z| column(last, z))),
+        pack((0..WIDE).map(|z| column(0, z))),
+        // How far each column is made (up to its light), and how it was simplified (what one can't
+        // see is left out).
+        vec![9; WIDE * WIDE],
+        vec![1; WIDE * WIDE],
+    ];
+    let mut names = (list.list.len() as i32).to_be_bytes().to_vec();
+    for n in &list.list {
+        names.extend((n.len() as u16).to_be_bytes());
+        names.extend(n.as_bytes());
+    }
+    parts.push(names);
+
+    let mut out = at.pack().to_be_bytes().to_vec();
+    let sum = parts.iter().flatten().fold(0x811c_9dc5u32, |h, b| (h ^ *b as u32).wrapping_mul(0x0100_0193));
+    out.extend(sum.to_be_bytes());
+    for p in &parts {
+        let p = squeeze(p);
+        out.extend((p.len() as i32).to_be_bytes());
+        out.extend(p);
+    }
+    // The third version of this format, packed with LZ4; it goes into the wider sections above it, not
+    // into smaller ones, and is no remake.
+    out.extend([3, 1, 1, 0, 0]);
+    out.extend(now.to_be_bytes());
+    out.extend(now.to_be_bytes());
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A chunk of stone up to `height` layers with grass on top, and air to the next sixteen.
+    fn chunk(height: usize) -> ChunkBlocks {
+        let layers = height.div_ceil(16) * 16;
+        let at = |y: usize| if y + 1 < height { 1 } else if y < height { 2 } else { 0 };
+        ChunkBlocks {
+            min_y: -64,
+            palette: vec!["minecraft:air".into(), "minecraft:stone".into(), "minecraft:grass_block[snowy=false]".into()],
+            map_colors: vec![0, 1, 2],
+            blocks: (0..layers * 256).map(|i| at(i / 256)).collect(),
+            light: (0..layers * 256).map(|i| if i / 256 >= height { DAY } else { 0 }).collect(),
+            surface: vec![height as i32 - 65; 256],
+            biomes: vec!["minecraft:plains".into()],
+            surface_biomes: vec![0; 256],
+        }
+    }
+
+    fn column(c: &ChunkBlocks, floor: usize) -> (Vec<Run>, Names) {
+        let land = Land { chunks: vec![c; 16], lowest: -64, tall: 384 };
+        let mut list = Names::default();
+        let mut names = vec![vec![None; c.palette.len()]; 16];
+        let mut runs = Vec::new();
+        land.column(3, 5, floor, &mut names, &mut list, &mut runs);
+        (runs, list)
+    }
+
+    #[test]
+    fn a_column_reaches_from_the_sky_to_the_bottom() {
+        for (height, floor) in [(100, 0), (96, 0), (100, 98), (100, 100), (1, 0)] {
+            let (runs, list) = column(&chunk(height), floor);
+            assert_eq!(list.list[runs[0].what as usize], "minecraft:plains_DH-BSW_AIR");
+            assert_eq!((runs[0].bottom, runs[0].height), (height as i32, 384 - height as i32), "{runs:?}");
+            assert_eq!(list.list[runs[1].what as usize], "minecraft:plains_DH-BSW_minecraft:grass_block_STATE_{snowy:false}");
+            assert_eq!(runs[1].light, DAY);
+            assert_eq!(runs.last().unwrap().bottom, 0);
+            assert!(runs.windows(2).all(|w| w[0].bottom == w[1].bottom + w[1].height), "{runs:?}");
+        }
+        let mut empty = chunk(1);
+        (empty.blocks, empty.light) = (vec![], vec![]);
+        assert_eq!(column(&empty, 0).0.len(), 1);
+    }
+
+    #[test]
+    fn what_is_hidden_is_one_run() {
+        let mut c = chunk(100);
+        for y in (0..90).step_by(2) {
+            for i in 0..256 {
+                c.blocks[y * 256 + i] = 0;
+            }
+        }
+        assert!(column(&c, 0).0.len() > 80);
+        assert_eq!(column(&c, 98).0.len(), 3);
+    }
+
+    #[test]
+    fn water_and_leaves_do_not_reach_the_bottom() {
+        for (on_top, runs) in [("minecraft:water[level=0]", 3), ("minecraft:oak_leaves[distance=1]", 3), ("minecraft:grass_block[snowy=false]", 2)] {
+            let mut c = chunk(100);
+            c.palette[2] = on_top.into();
+            let (found, _) = column(&c, 100);
+            assert_eq!(found.len(), runs, "{on_top}");
+            assert_eq!(found.last().unwrap().bottom, 0);
+        }
+        for (state, ground) in [("minecraft:stone", true), ("minecraft:deepslate_iron_ore", true), ("minecraft:stone_brick_stairs[half=top]", false), ("minecraft:snow[layers=1]", false)] {
+            assert_eq!(is_ground(state), ground, "{state}");
+        }
+    }
+
+    #[test]
+    fn names_are_the_mods() {
+        assert_eq!(block_name("minecraft:oak_stairs[half=top,facing=east]"), "minecraft:oak_stairs_STATE_{facing:east}{half:top}");
+        assert_eq!(block_name("minecraft:stone"), "minecraft:stone_STATE_");
+        assert_eq!(block_name("minecraft:cave_air"), "AIR");
+    }
+
+    #[test]
+    fn a_section_can_be_read_back() {
+        let c = chunk(70);
+        let land = Land { chunks: vec![&c; 16], lowest: -64, tall: 384 };
+        let s = Section { level: 6, x: 2, z: -3 };
+        let out = section(s, &land, 1234);
+        assert_eq!(out[..8], s.pack().to_be_bytes());
+        let mut at = 12;
+        let mut parts = Vec::new();
+        for _ in 0..8 {
+            let n = i32::from_be_bytes(out[at..at + 4].try_into().unwrap()) as usize;
+            let mut p = Vec::new();
+            std::io::Read::read_to_end(&mut lz4_flex::frame::FrameDecoder::new(&out[at + 4..at + 4 + n]), &mut p).unwrap();
+            parts.push(p);
+            at += 4 + n;
+        }
+        assert_eq!(out[at..at + 5], [3, 1, 1, 0, 0]);
+        assert_eq!(out.len(), at + 21);
+        // (The sky, and the grass with all that is hidden under it.)
+        assert!(parts[0].iter().take(62 * 62).all(|n| *n == 2));
+        // At the edge it goes deeper.
+        assert!(parts[1].iter().take(64).all(|n| *n == 3));
+        assert_eq!((parts[5].len(), parts[6].len()), (4096, 4096));
+    }
+}

@@ -1,0 +1,25 @@
+[package]
+name = "horizons"
+version = "0.1.0"
+edition = "2024"
+description = "Shows land far away to Java players who have the Distant Horizons mod"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# (What it needs is not on Flint's main yet. Then it joins the workspace like the others.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "d61956f5bb43d46f187f9e25516afa43f07a2882" }
+lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-encode", "safe-decode", "frame"] }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
