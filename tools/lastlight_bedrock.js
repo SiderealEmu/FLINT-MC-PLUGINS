@@ -68,8 +68,9 @@ async function main() {
     else if (packs.size === sent && [...packs.values()].every(q => q.chunks === q.of)) answer('have_all_packs', 'downloadingfinished')
   })
   c.once('resource_pack_stack', () => answer('completed', 'resourcepackstackfinished'))
-  c.once('start_game', p => { start = p })
-  await new Promise((resolve, reject) => { c.once('spawn', resolve); setTimeout(() => reject(new Error('no spawn after 20 s')), 20000) })
+  // The library asks for land half a second in, which big packs outlast: ask again.
+  c.once('start_game', p => { start = p; c.queue('request_chunk_radius', { chunk_radius: 10 }) })
+  await new Promise((resolve, reject) => { c.once('spawn', resolve); setTimeout(() => reject(new Error('no spawn after 30 s')), 30000) })
   c.queue('set_local_player_as_initialized', { runtime_entity_id: start.runtime_entity_id })
   for (let n = 0; n < 50 && [...packs.values()].some(q => q.size < q.want); n++) await sleep(100)
   check('the packs arrive whole', packs.size === sent && [...packs.values()].every(q => q.size === q.want), [...packs.values()])
