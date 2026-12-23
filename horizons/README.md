@@ -6,7 +6,7 @@ view distance, two kilometres and more, with its forests, structures and seas. N
 there before. Players without the mod, and everybody on Bedrock, play as always.
 
 Drop `horizons.wasm` into the server's `plugins/` folder and restart. It needs a Flint with plugin API
-0.84 or newer. Players install the mod and join; there is nothing to set up.
+0.85 or newer. Players install the mod and join; there is nothing to set up.
 
 `plugins/horizons/config.toml` says how far the land reaches (128 chunks) and how much each player may be
 sent a second. Each doubling of the distance is four times the land.
