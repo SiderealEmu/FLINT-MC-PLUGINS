@@ -5,6 +5,7 @@ floats). 'air' makes a cell dry, WATER fills one; cells that nobody draws keep w
 import json, math
 
 import kit
+from base import crumble, knit
 from common import FILES
 from kit import CHAIN, NS, SIDES, TAU, Build, fire, lamp, log, on_ground, slab, stairs
 
@@ -93,17 +94,19 @@ def small():
     builds = []
     for k in range(3):
         c = Build(f'amphora{k}')
-        c.patch(6.5, {'sand': 5, 'gravel': 2, 'suspicious_sand[dusted=0]' if False else 'sandstone': 1}, 0)
+        c.patch(6.5, {'sand': 5, 'gravel': 2, 'sandstone': 1}, 0)
         c.disc(0, -1, 0, 5, 'sandstone')
         spots = set()
         while len(spots) < 13:
             a, d = c.r.random() * TAU, 5.4 * math.sqrt(c.r.random())
-            spots.add((round(math.cos(a) * d), round(math.sin(a) * d)))
+            x, z = round(math.cos(a) * d), round(math.sin(a) * d)
+            if z != k - 1:
+                spots.add((x, z))
         for i, (x, z) in enumerate(sorted(spots)):
             c.pot(x, 1 if i % 4 else 0, z, 'amphora' if i % 3 else None)
         for i in range(-5, 6):  # a rib of the ship
-            if c.r.random() < .8 and (i, 1, k - 1) not in c.b:
-                c.set(i, 1 if abs(i) < 4 else 2, k - 1, log('stripped_dark_oak_log', 'x'))
+            if abs(i) > 2 or c.r.random() < .7:
+                c.box(i, 1 if abs(i) < 5 else 2, k - 1, i, 1 if abs(i) < 4 else 2, k - 1, log('stripped_dark_oak_log', 'x'))
         c.dig(0, -1, 0, 'sea') if (0, -1, 0) in c.b else None
         c.set(0, 0, 0, 'sand')
         garden(c, 1, 6, 8)
@@ -113,18 +116,22 @@ def small():
     # an anchor of a ship much larger than any that is known
     c = Build('anchor')
     iron = {'waxed_weathered_copper': 3, 'waxed_oxidized_copper': 4, 'iron_block': 0.4}
-    c.patch(6, {'gravel': 3, 'sand': 3}, 0); c.disc(0, -1, 0, 5, 'gravel')
-    c.line((0, 1, 0), (4, 13, 0), iron, 1)
-    for i in range(-10, 11):  # the arms, one of them in the ground
-        t = i / 10
-        c.blob(-1 + 7 * math.sin(t * 1.5) * .5, 2.5 * t * t * 1.6 + (t > 0) * t * 1 - .5, 7 * math.sin(t * 1.5), 1.1, 1.1, 1.1, iron, 0)
-    for e in (-1, 1):
-        c.box(-3, 4, e * 7 - (e < 0), 3, 5, e * 7 + (e > 0), iron)
-    c.line((3, 11, -5), (4, 12, 5), log('stripped_dark_oak_log', 'z'), 0)
-    c.ring(4, 14, 0, 2.2, 'iron_block') if False else [c.set(4 + x, 15 + y, 0, 'iron_block') for x in range(-2, 3) for y in range(-2, 3) if max(abs(x), abs(y)) == 2 and abs(x) + abs(y) < 4]
-    for i in range(16):
-        c.set(6 + i // 3, 15 - i, round(math.sin(i * .4) * 2), 'iron_chain[axis=y,waterlogged=true]' if i % 3 else 'iron_block')
-    c.chest(-3, 0, -2, 'flotsam', 'east'); c.set(-3, 1, -2, 'sand'); c.set(-3, -1, -2, 'gravel')
+    c.patch(10, {'gravel': 3, 'sand': 3}, 0); c.disc(0, -1, 0, 8, 'gravel')
+    c.line((0, 0, 0), (4, 13, 0), iron, 1)
+    for i in range(-16, 17):  # the arms, a bow that rests on the ground
+        a = i / 16 * 1.25
+        c.blob(0, 9 - 8.5 * math.cos(a), 9 * math.sin(a), 1.2, 1.2, 1.2, iron, 0)
+    for e in (-1, 1):  # the palms, each a blade that ends in a point
+        for k in range(5):
+            c.box(k // 2 - 2, 5 + k, e * 8, 2 - k // 2, 5 + k, e * 8, iron)
+    c.box(-3, 11, 0, 9, 11, 0, log('stripped_dark_oak_log', 'x'))
+    for a in range(-2, 3):  # the ring
+        for b in range(-2, 3):
+            if 2 <= abs(a) + abs(b) < 4 and max(abs(a), abs(b)) > 1 or abs(a) == abs(b) == 1:
+                c.set(4, 16 + b, a, 'iron_block')
+    c.box(4, 1, 2, 4, 14, 2, 'iron_chain[axis=y,waterlogged=true]')  # and what is left of the chain
+    c.box(5, 1, 2, 12, 1, 2, 'iron_chain[axis=x,waterlogged=true]'); c.set(4, 1, 2, 'iron_block'); c.box(5, 0, 2, 12, 0, 2, 'gravel'); c.box(5, -1, 2, 12, -1, 2, 'gravel')
+    c.set(-4, 0, -2, 'gravel'); c.set(-4, -1, -2, 'gravel'); c.chest(-4, 1, -2, 'flotsam', 'west')
     garden(c, 2, 6, 10)
     sea('lost_anchor', 'Lost Anchor', 'Whatever was at the other end of the chain is not there any more.', c, 'small', 8, icon='iron_chain')
 
@@ -141,10 +148,15 @@ def small():
             q = math.hypot(x / 3.4, z / 3.4)
             if q <= 1:
                 c.set(x, 3, z, 'purpur_block' if q > .75 else 'pink_terracotta')
-                h = 4 + round((1 - q * q) ** .5 * 1.5 + (3 - z) * .75)
-                if z < 2:
-                    c.set(x, h, z, 'purpur_block'); c.set(x, h - 1, z, 'magenta_glazed_terracotta[facing=south]' if False else 'pink_terracotta') if h > 6 else None
-    c.set(0, 4, 1, PEARL); c.chest(0, 4, -1, 'shrine', 'south')
+    lid = lambda x, z: round(4 + (z + 3) * .95 + 1.4 * math.sqrt(max(0, 1 - (x * x + z * z) / 12)))
+    for z in range(-3, 4):  # its lid, which opens toward the south
+        for x in range(-3, 4):
+            if math.hypot(x, z) <= 3.4:
+                near = [lid(a, b) for a, b in ((x + 1, z), (x - 1, z), (x, z - 1)) if math.hypot(a, b) <= 3.4]
+                c.box(x, min([lid(x, z) - 1] + near), z, x, lid(x, z), z, 'pink_terracotta'); c.set(x, lid(x, z), z, 'purpur_block')
+                if z == -3:
+                    c.box(x, 4, z, x, lid(x, z), z, 'purpur_block')
+    c.set(-1, 4, 1, PEARL); c.chest(1, 4, 1, 'shrine', 'south')
     garden(c, 2, 8, 14)
     sea('sunken_shrine', 'Sunken Shrine', 'Someone still comes to polish the pearl.', c, 'small', 8, icon='pink_terracotta')
 
@@ -152,12 +164,11 @@ def small():
     c = Build('raft')
     for x in range(-3, 4):
         for z in range(-4, 5):
-            if c.r.random() < .93 or abs(x) < 2:
-                c.set(x, 1 if False else 0, z, log('stripped_oak_log' if x % 2 else 'stripped_spruce_log', 'z'))
-                if abs(x) == 2:
-                    c.set(x, -1, z, 'barrel[facing=up,open=false]' if z % 3 == 0 else log('oak_log', 'z'))
-                for h in range(1, 4):
-                    c.set(x, h, z, 'air')
+            c.set(x, 0, z, log('stripped_oak_log' if x % 2 else 'stripped_spruce_log', 'z'))
+            if abs(x) == 2:
+                c.set(x, -1, z, 'barrel[facing=up,open=false]' if z % 3 == 0 else log('oak_log', 'z'))
+            for h in range(1, 4):
+                c.set(x, h, z, 'air')
     c.box(0, 1, 0, 0, 8, 0, 'oak_fence')
     for y in range(3, 8):
         for z in range(1, 1 + (8 - y)):
@@ -193,10 +204,12 @@ def whale():
     bone = lambda a='y': f'bone_block[axis={a}]'
     c.patch(17, {'sand': 3, 'gravel': 2, 'mud': 1, 'clay': 1}, 0, .5)
     spine = lambda z: (2.2 * math.sin(z / 9), 4 + 4.5 * math.cos(min(1.4, abs(z) / 16)) if z < 16 else 2)
+    c.disc(0, 0, -22, 9, {'sand': 3, 'gravel': 2, 'mud': 1})
+    low = None
     for z in range(-15, 23):  # it lies on its belly, bow to the north
         x, y = spine(z)
         y = max(1, y - max(0, z - 8) * .45)
-        c.set(round(x), round(y), z, bone('z'))
+        c.box(round(x), min(round(y), low or 99), z, round(x), max(round(y), low or 0), z, bone('z')); low = round(y)
         if z % 2 == 0 and z < 16:
             c.set(round(x), round(y) + 1, z, bone())
         if -10 <= z <= 10 and z % 3 == 0:  # ribs
@@ -224,11 +237,12 @@ def whale():
     for k in range(6):
         for e in (-1, 1):
             c.set(round(spine(22)[0]) + e * k, 1, 23 + k // 2, bone('x'))
-    c.chest(0, 1, 2, 'whale', 'south'); c.chest(0, 3, -20, 'whale', 'south'); c.set(0, 2, -20, bone())
+    c.chest(0, 1, 2, 'whale', 'south'); c.chest(0, 1, -20, 'whale', 'south')
     for _ in range(26):  # what lives on it
         z = c.r.randint(-12, 14); x = c.r.randint(-7, 7)
         if (x, 1, z) not in c.b and (x, 0, z) in c.b and '[' not in c.b[x, 0, z]:
-            c.set(x, 1, z, c.r.choice(['dead_tube_coral_fan[waterlogged=true]', 'dead_horn_coral[waterlogged=true]', 'sea_pickle[pickles=4,waterlogged=true]', 'red_mushroom_block' if False else 'dead_fire_coral_fan[waterlogged=true]']))
+            c.set(x, 1, z, c.r.choice(['dead_tube_coral_fan[waterlogged=true]', 'dead_horn_coral[waterlogged=true]', 'sea_pickle[pickles=4,waterlogged=true]', 'dead_fire_coral_fan[waterlogged=true]']))
+    knit(c, 'bone_block')
     c.champion(6, 7, -4, 'hammerhead'); c.champion(-8, 8, 6, 'hammerhead'); c.champion(3, 1, 9, 'reefcrab'); c.champion(-4, 1, -8, 'reefcrab')
     sea('whale_fall', 'Whale Fall', 'One animal fell. A whole town moved in.', c, 'medium', 12, lands=DEEP, icon='bone_block')
 
@@ -258,7 +272,8 @@ def submarine():
     c.box(2, 3, -26, 4, 4, -26, 'glass')
     for e in (-1, 1):
         c.set(3 + 2 * e, 3, -24, log('stripped_warped_stem', 'z')); c.set(3 + 2 * e, 3, -23, log('stripped_warped_stem', 'z'))
-    c.chest(3, 2 + 1, -14, 'wreck', 'south'); c.set(3, 2, -14, 'iron_block'); c.set(5, 4, -10, 'redstone_lamp[lit=false]')
+    low = min(y for y in range(-3, 9) if c.b.get((3, y, -14)) == WATER)
+    c.chest(3, low, -14, 'wreck', 'south'); c.set(5, 4, -10, 'redstone_lamp[lit=false]')
     # the stern, whole
     hull(5, 27, -3, 4, 5, 1, 'air')
     for z in range(5, 27):  # a deck in it
@@ -270,8 +285,6 @@ def submarine():
             if math.hypot(x + 3, y - 4) <= 5.2:
                 c.set(x, y, 5, WATER if math.hypot(x + 3, y - 4) < 4 and y > 1 else c.pick(HULL))
                 c.set(x, y, 9, c.pick(STEEL))  # the bulkhead
-                if 5 < y or c.b.get((x, y, 7)) == 'air':
-                    pass
     for z in range(6, 9):
         for (x, y, q), s in list(c.b.items()):
             if q == z and s == 'air':
@@ -335,7 +348,6 @@ def village():
     house(-12, 10, 5, 3, 4, B, 'spruce', (4, 1), -1); house(17, -10, 3, 3, 4, A, 'spruce', None, 1)
     # the church, whose tower still stands
     house(5, 13, 4, 7, 6, STONE, 'dark_prismarine', None, -1)
-    c.box(3, 0, -14, 7, 0, -6, 'mossy_cobblestone') if False else None
     c.shell(2, 0, 21, 8, 18, 27, STONE, WATER, 'stone_bricks'); c.box(5, 1, 20, 5, 3, 21, WATER)
     for y in range(13, 17):
         for q in ((5, 21), (5, 27), (2, 24), (8, 24)):
@@ -344,7 +356,7 @@ def village():
     for k in range(3):
         c.box(2 + k - 1, 19 + k * 2, 21 + k - 1, 8 - k + 1, 20 + k * 2, 27 - k + 1, 'dark_prismarine')
     c.box(5, 25, 24, 5, 26, 24, 'waxed_oxidized_copper')
-    c.set(5, 17, 24, 'waxed_oxidized_copper'); c.set(5, 16, 24, 'iron_block')  # no bell: this one was taken
+    c.box(3, 18, 24, 7, 18, 24, log('stripped_dark_oak_log', 'x')); c.set(5, 17, 24, 'waxed_oxidized_copper'); c.set(5, 16, 24, 'iron_block')  # no bell: this one was taken
     for z in range(9, 17, 2):
         for x in (3, 7):
             c.box(x - 1, 1, z, x, 1, z, dry(stairs('spruce', 'north'))) if x == 3 else c.box(x, 1, z, x + 1, 1, z, dry(stairs('spruce', 'north')))
@@ -388,7 +400,6 @@ def market():
         for a in range(-2, 3):
             for b in range(-1, 2):
                 c.set(x + a, 5, z + b, (colour if a % 2 else 'white') + '_wool')
-            c.set(x + a, 5, z + 2 * face, slab('spruce')) if False else None
             if abs(a) < 2:
                 c.set(x + a, 2, z + face, goods[(a + 1) % len(goods)])
         c.set(x, 4, z, lamp(hang=True))
@@ -402,11 +413,12 @@ def market():
     # the middle: the trader's own stall under a great sail
     c.box(0, 2, 0, 0, 14, 0, log('stripped_spruce_log')); c.set(0, 15, 0, lamp())
     for k in range(1, 8):  # a round tent
-        c.ring(0, 13 - k, 0, k + .5, 'cyan_wool' if k % 2 else 'white_wool', 1.1)
-    for a, b in ((-6, -5), (6, -5), (-6, 5), (6, 5)):
-        c.box(a, 2, b, a, 4, b, 'spruce_fence'); c.set(a, 5, b, lamp())
+        c.ring(0, 13 - k, 0, k + .5, 'cyan_wool' if k % 2 else 'white_wool', 2.1)
+    for a in (-5, 5):  # its poles, and lamps on the corners of the raft
+        for b in (-4, 4):
+            c.box(a, 2, b, a, 5, b, 'spruce_fence')
+            c.set(a // 5 * 7, 2, b // 4 * 6, 'spruce_fence'); c.set(a // 5 * 7, 3, b // 4 * 6, lamp())
     c.box(-2, 2, 3, 2, 2, 3, 'barrel[facing=up,open=false]'); c.set(-2, 3, 3, 'decorated_pot[cracked=false,facing=north,waterlogged=false]', {'id': 'minecraft:decorated_pot'}); c.set(2, 3, 3, 'sea_pickle[pickles=1,waterlogged=false]'); c.set(1, 3, 3, PEARL)
-    c.set(0, 6, 1, lamp()) if False else None
     c.champion(0, 2, 2, 'pearlmonger')
     stall(-15, 2, 'orange', ['barrel[facing=up,open=false]', 'dried_kelp_block', 'melon'], 1); stall(14, -5, 'red', ['smoker[facing=south,lit=false]', 'barrel[facing=up,open=false]', 'dried_kelp_block'], 1)
     stall(2, 16, 'lime', ['pumpkin', 'hay_block[axis=y]', 'melon'], -1)
@@ -415,7 +427,7 @@ def market():
         for b in (-18, -15):
             c.box(a, 2, b, a, 4, b, 'spruce_fence')
     c.mob(-13, 2, 5, 'villager', VillagerData={'profession': 'minecraft:fisherman', 'level': 3, 'type': 'minecraft:swamp'}); c.mob(13, 2, -2, 'villager', VillagerData={'profession': 'minecraft:cartographer', 'level': 2, 'type': 'minecraft:savanna'})
-    c.mob(1, 2, 14, 'villager', VillagerData={'profession': 'minecraft:butcher', 'level': 2, 'type': 'minecraft:plains'}); c.mob(-3, 2, -3, 'cat'); c.mob(4, 2, 15, 'parrot') if False else None
+    c.mob(1, 2, 14, 'villager', VillagerData={'profession': 'minecraft:butcher', 'level': 2, 'type': 'minecraft:plains'}); c.mob(-3, 2, -3, 'cat')
     sea('sea_market', 'Sea Market', 'It ties up wherever the fishing is good. Pearls are as good as money here.', c, 'medium', 2, height=on_ground(), icon='barrel', radius=20, uneven=(1, 1), dry=True)
 
 
@@ -500,17 +512,20 @@ def station():
             for w in (-1, 0, 1):
                 for y in (2, 3, 4):
                     c.set(-R + x, B + y, z + w, WATER if x == -4 and w == 0 and y < 4 else glass if y < 4 else 'iron_block')
-    c.mob(-R - 4, B + 2, 0, 'glow_squid') if False else None
     c.set(-R + 3, B + 1, 6, 'cartography_table'); c.set(-R + 4, B + 1, 5, 'smithing_table'); c.box(-R + 1, B + 1, -7, -R + 4, B + 2, -7, 'bookshelf'); c.chest(-R + 5, B + 1, -5, 'station', 'west'); c.champion(-R + 3, B + 1, -2, 'deepdiver')
     # north: the ore, and what is worth a lock
     for x, z, h in ((-5, -R - 4, 2), (-4, -R - 5, 1), (4, -R - 4, 2), (5, -R - 3, 1), (-6, -R, 1), (6, -R + 1, 1)):
         c.box(x, B + 1, z, x, B + h, z, {'fathoms:abyssal_ore': 1, 'raw_iron_block': 1, 'raw_copper_block': 2, 'cobbled_deepslate': 3})
     c.box(-1, B + 1, -R - 6, 1, B + 1, -R - 5, 'iron_block'); c.chest(0, B + 2, -R - 5, 'station_treasure', 'south'); c.chest(3, B + 1, -R + 4, 'station', 'west'); c.set(0, B + 1, -R, 'fathoms:abyssal_block'); c.champion(3, B + 1, -R - 1, 'deepdiver')
-    # lamps outside, and a pipe that leads nowhere
+    # lamps outside, and the pipe that takes what the drill brings up out to the sea
     for px, pz, _ in on_circle(8, 21, .39):
         c.box(px, -3, pz, px, 5, pz, 'waxed_oxidized_copper'); c.set(px, 6, pz, 'sea_lantern')
-    for k in range(20, 44):
-        c.box(k - 5, 1, -14, k - 5, 2, -13, 'waxed_weathered_copper' if k % 5 else 'waxed_oxidized_cut_copper')
+    pipe = [(2, z) for z in range(0, -15, -1)] + [(x, -14) for x in range(3, 38)]
+    for k, (x, z) in enumerate(pipe):
+        c.box(x, 1, z - 1, x + 1, 2, z, 'waxed_oxidized_cut_copper' if k % 5 == 0 else 'waxed_weathered_copper')
+        if k % 10 == 5:
+            c.box(x, -3, z, x, 0, z, 'waxed_oxidized_copper')
+    c.box(39, -4, -15, 40, 2, -14, 'waxed_weathered_copper'); c.box(38, -4, -16, 41, 0, -13, 'waxed_oxidized_cut_copper')
     seal(c, glass)
     assert not leaks(c), leaks(c)[:9]
     sea('deep_station', 'Deep Station', 'They were paid by the ton. The last shift never clocked out.', c, 'large', 12, lands=DEEP, icon='sea_lantern', dry=True, uneven=(15, 7))
@@ -542,7 +557,7 @@ def maw():
         for y in range(-7, h + 1):
             t = max(0, y) / h
             q = 3.6 * (1 - t) + .7
-            lean = 6.5 * t * t
+            q = max(q, 1.05); lean = 5 * t * t
             c.blob(x - math.cos(a) * lean, y, z - math.sin(a) * lean, q, .8, q, rock if t < .8 else {'calcite': 2, 'tuff': 1}, .1)
     for i, (x, z, a) in enumerate(on_circle(11, 32, .2)):
         c.cone(x, -2, z, 2.4, 6 + c.r.randint(0, 4), rock, False)
@@ -562,10 +577,11 @@ def maw():
                 q = math.hypot(x / 4.2, (5 - y) / 5.5)
                 if .72 < q <= 1 and c.r.random() < .8:
                     c.set(20 + x + z // 4, y - 8 + (z + 9) // 2, z, c.pick(PLANK))
-    c.chest(18, -8, -7, 'maw', 'south'); c.set(18, -9, -7, 'dark_oak_planks')
+    c.chest(18, -8, -7, 'maw', 'south'); c.set(18, -9, -7, 'dark_oak_planks'); c.set(18, -7, -7, WATER)
     c.line((-19, -9, 8), (-12, 7, 16), log('stripped_dark_oak_log'), 0); c.line((-17, 1, 6), (-13, 1, 15), log('stripped_dark_oak_log', 'x'), 0)
+    knit(c, 'stripped_dark_oak_log', 'bone_block', 'calcite', 'tuff'); crumble(c, *PLANK)
     for x, z in ((-20, -10), (6, 22), (-8, -21)):
-        c.set(x, -8, z, 'gravel'); c.chest(x, -7, z, 'maw', toward(x, z)); c.skull(x + 1, -7, z, 4) if False else c.set(x + 1, -7, z, 'bone_block[axis=y]')
+        c.set(x, -8, z, 'gravel'); c.chest(x, -7, z, 'maw', toward(x, z)); c.set(x + 1, -7, z, 'bone_block[axis=y]')
         c.set(x + 1, -8, z, 'gravel')
     for _ in range(26):
         a, d = c.r.random() * TAU, 22 + c.r.random() * 5
@@ -614,7 +630,7 @@ def city():
             for px, pz, _ in on_circle(4, r - .4):
                 c.box(x + px, y, z + pz, x + px, y + 2, z + pz, 'light_blue_stained_glass' if y % 4 else WATER)
         c.disc(x, h + 1, z, r + 1.3, MARBLE)
-        c.dome(x, h + 2, z, r, cap, 1.1); c.set(x, h + 3 + round(r * 1.1), z, 'sea_lantern')
+        c.dome(x, h + 2, z, r, cap, 1.1); c.set(x, h + 3 + int(r * 1.1), z, 'sea_lantern'); c.disc(x, 0, z, r - 1, MARBLE)
         t = toward(x, z); dx, dz = SIDES[t]
         for k in range(int(r) - 2, int(r) + 2):
             for w in (-1, 0, 1):
@@ -670,7 +686,7 @@ def city():
                     c.box(x + a, 1, z + b, x + a, 9, z + b, 'quartz_pillar[axis=y]')
         for k in range(5):
             c.box(x - w - 1 + k, 10 + k, z - d - 1 + k, x + w + 1 - k, 10 + k, z + d + 1 - k, 'smooth_quartz' if k == 0 else 'waxed_oxidized_cut_copper')
-        c.box(x - w + 2, 10, z - d + 2, x + w - 2, 10, z + d - 2, 'sea_lantern' if name == 'throne' else WATER) if name != 'throne' else c.set(x, 10, z, 'sea_lantern')
+        c.box(x - w + 2, 10, z - d + 2, x + w - 2, 10, z + d - 2, WATER); c.set(x, 14, z, 'sea_lantern')
         c.chest(x, 2, z, 'city_treasure' if name in ('throne', 'vault') else 'city', toward(x, z)); c.set(x, 1, z, 'chiseled_quartz_block')
         if name == 'vault':
             for a, b in ((2, 0), (-2, 0), (0, 2), (0, -2)):
@@ -689,6 +705,7 @@ def city():
         c.chest(sx * 33, 1, sz * 33, 'city', toward(sx, sz * 2)); c.chest(sx * 46, 1, sz * 12, 'city', toward(sx * 2, sz), 'chest') if sx * sz > 0 else c.pot(sx * 12, 1, sz * 46, 'amphora')
         c.champion(sx * 28, 2, sz * 20, 'tigershark' if sx * sz > 0 else 'lumajelly'); c.guard(sx * 20, 1, sz * 28, 'drowned', 'City Guard', head='golden_helmet', chest='golden_chestplate', hand='trident', health=30)
         c.guard(sx * 40, 1, sz * 10, 'drowned', 'City Guard', head='golden_helmet', hand='trident', health=30); c.champion(sx * 14, 7, sz * 38, 'moonjelly')
+    crumble(c, *OLD, 'light_blue_stained_glass')
     garden(c, 26, 54, 260)
     sea('sunken_city', 'The Sunken City', 'It did not sink. It was invited.', c, 'large', 11, lands=DEEP, boss='empress', icon='prismarine_bricks', uneven=(18, 7), radius=44)
 
