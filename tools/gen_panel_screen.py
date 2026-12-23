@@ -27,9 +27,11 @@ text out of another.
 All other forms (a list of buttons, fields to fill in) keep the game's own layout, and get our
 colours: the game's files leave those to `$` variables, so nothing of them is written anew.
 
-`ui/chest_screen.json` and `ui/pocket_containers.json` (with `ui/ui_common.json`) do the same for a chest screen whose title
-starts with BOX (`panels::title`), on big and on small screens. Every other chest stays the
-game's: without that title each variable has the value it has in the game's files.
+`ui/chest_screen.json` and `ui/pocket_containers.json` (with `ui/ui_common.json`) have a panel of
+ours for a chest screen whose title starts with BOX_MARK (`panels::title`), on big and on small
+screens. The game's two chest screens get conditions added that choose it. The real game does
+not see `$container_title` in a condition, only a copy of it that the screen itself makes, and
+that is how every pack that is known to work does it. Every other chest stays the game's.
 """
 
 import json
@@ -267,18 +269,16 @@ def plain_forms():
     }
 
 
-def when_ours(**variables):
-    """Variables that count only for a chest whose title has our mark."""
-    return {"variables": [{"requires": f"(not (($container_title - '{BOX_MARK}') = $container_title))", **{"$" + k: v for k, v in variables.items()}}]}
+SIZES = {"small": 27, "large": 54}
 
 
 def chests():
-    look = when_ours(dialog_background="chest.flint_box", background_images="chest.flint_cell", title_text_color=LIGHT, close_button_default_texture=CLOSE)
     cell = lambda name, shown: {
         **(picture("cell") if name == "cell" else {}), "layer": 1,
         "bindings": [{"binding_name": shown, "binding_name_override": "#visible", "binding_type": "collection", "binding_collection_name": "$item_collection_name"}],
     }
-    return {
+    ours_if = f"(not (($flint_title - '{BOX_MARK}') = $flint_title))"
+    made = {
         "namespace": "chest",
         "flint_box": picture("box", layer=1),
         "flint_cell": {
@@ -288,20 +288,68 @@ def chests():
                 {"cell_selected@common.cell_image_selected": {"visible": False, **cell("", "#is_selected_slot")}},
             ],
         },
-        "small_chest_panel": look,
-        "large_chest_panel": look,
     }
+    for size in SIZES:
+        made[f"flint_{size}_panel@chest.{size}_chest_panel"] = {
+            "$dialog_background": "chest.flint_box", "$background_images": "chest.flint_cell", "$title_text_color": LIGHT, "$close_button_default_texture": CLOSE,
+        }
+        made[f"{size}_chest_screen"] = {
+            "$flint_title|default": "$container_title",
+            "modifications": [{
+                "array_name": "variables",
+                "operation": "insert_back",
+                "value": [
+                    {"requires": f"($desktop_screen and {ours_if})", "$screen_content": f"chest.flint_{size}_panel"},
+                    {"requires": f"($pocket_screen and {ours_if})", "$screen_content": f"pocket_containers.flint_{size}_panel"},
+                ],
+            }],
+        }
+    return made
 
 
 def pocket_chests():
-    look = when_ours(flint_back=ours("box"), flint_header=ours("header"), background_images="chest.flint_cell", pocket_title_text_color=LIGHT, flint_cross=CLOSE)
-    return {
-        "namespace": "pocket_containers",
-        "header_panel/header_background": {"$flint_header|default": "textures/ui/header_bar", "texture": "$flint_header"},
-        "background_panel": {"$flint_back|default": "textures/ui/background_panel", "texture": "$flint_back"},
-        "small_chest_panel": look,
-        "large_chest_panel": look,
+    """The game's panel for phones has its pictures written into it, so ours is a panel of its own."""
+    header = lambda **more: {
+        "type": "panel", "size": ["50%", "27px"], "anchor_from": "top_left", "anchor_to": "top_left",
+        "controls": [
+            {"header_background": picture("header")},
+            {"title_label@pocket_containers.generic_label": {"color": LIGHT, "text": "$header_label", "localize": "$localize_title", "enable_profanity_filter": True}},
+        ],
+        **more,
     }
+    made = {
+        "namespace": "pocket_containers",
+        "flint_back": picture("box", size=["100%", "100%"], layer=2),
+        "flint_header": header(layer=1),
+        "flint_header_area": {
+            "type": "panel",
+            "controls": [
+                {"x@common.legacy_pocket_close_button": {"layer": 3, "$flint_cross": CLOSE}},
+                {"inventory_header@pocket_containers.flint_header": {"$header_label": "chestScreen.header.player", "$localize_title": True}},
+                {"container_header@pocket_containers.flint_header": {"layer": 2, "anchor_from": "top_middle", "$header_label": "$container_title"}},
+            ],
+        },
+        "flint_panel": {
+            "type": "panel",
+            "$background_images": "chest.flint_cell",
+            "controls": [
+                {"container_gamepad_helpers@common.container_gamepad_helpers": {"layer": 3}},
+                {"header@pocket_containers.flint_header_area": {"layer": 2}},
+                {"bg@pocket_containers.flint_back": {"layer": 0}},
+                {"inventory@pocket_containers.half_screen": {"$container_size": 36, "$pane_collection": "combined_hotbar_and_inventory_items"}},
+                {"container@pocket_containers.half_screen": {"anchor_from": "top_middle", "$pane_collection": "container_items"}},
+                {"selected_item_details_factory@common.selected_item_details_factory": {}},
+                {"item_lock_notification_factory@common.item_lock_notification_factory": {"$offset": [0, "85%"]}},
+                {"gamepad_cursor@common.gamepad_cursor_button": {}},
+                {"inventory_selected_icon_button@common.inventory_selected_icon_button": {}},
+                {"hold_icon@common.inventory_take_progress_icon_button": {}},
+                {"flying_item_renderer@common.flying_item_renderer": {"layer": 12}},
+            ],
+        },
+    }
+    for size, slots in SIZES.items():
+        made[f"flint_{size}_panel@pocket_containers.flint_panel"] = {"$container_size": slots}
+    return made
 
 
 def common():

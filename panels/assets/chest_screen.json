@@ -39,33 +39,61 @@
    }
   ]
  },
- "small_chest_panel": {
-  "variables": [
+ "flint_small_panel@chest.small_chest_panel": {
+  "$dialog_background": "chest.flint_box",
+  "$background_images": "chest.flint_cell",
+  "$title_text_color": [
+   0.86,
+   0.87,
+   0.92
+  ],
+  "$close_button_default_texture": "textures/ui/close_button_default_light"
+ },
+ "small_chest_screen": {
+  "$flint_title|default": "$container_title",
+  "modifications": [
    {
-    "requires": "(not (($container_title - '\u00a7r\u00a7f\u00a7r') = $container_title))",
-    "$dialog_background": "chest.flint_box",
-    "$background_images": "chest.flint_cell",
-    "$title_text_color": [
-     0.86,
-     0.87,
-     0.92
-    ],
-    "$close_button_default_texture": "textures/ui/close_button_default_light"
+    "array_name": "variables",
+    "operation": "insert_back",
+    "value": [
+     {
+      "requires": "($desktop_screen and (not (($flint_title - '\u00a7r\u00a7f\u00a7r') = $flint_title)))",
+      "$screen_content": "chest.flint_small_panel"
+     },
+     {
+      "requires": "($pocket_screen and (not (($flint_title - '\u00a7r\u00a7f\u00a7r') = $flint_title)))",
+      "$screen_content": "pocket_containers.flint_small_panel"
+     }
+    ]
    }
   ]
  },
- "large_chest_panel": {
-  "variables": [
+ "flint_large_panel@chest.large_chest_panel": {
+  "$dialog_background": "chest.flint_box",
+  "$background_images": "chest.flint_cell",
+  "$title_text_color": [
+   0.86,
+   0.87,
+   0.92
+  ],
+  "$close_button_default_texture": "textures/ui/close_button_default_light"
+ },
+ "large_chest_screen": {
+  "$flint_title|default": "$container_title",
+  "modifications": [
    {
-    "requires": "(not (($container_title - '\u00a7r\u00a7f\u00a7r') = $container_title))",
-    "$dialog_background": "chest.flint_box",
-    "$background_images": "chest.flint_cell",
-    "$title_text_color": [
-     0.86,
-     0.87,
-     0.92
-    ],
-    "$close_button_default_texture": "textures/ui/close_button_default_light"
+    "array_name": "variables",
+    "operation": "insert_back",
+    "value": [
+     {
+      "requires": "($desktop_screen and (not (($flint_title - '\u00a7r\u00a7f\u00a7r') = $flint_title)))",
+      "$screen_content": "chest.flint_large_panel"
+     },
+     {
+      "requires": "($pocket_screen and (not (($flint_title - '\u00a7r\u00a7f\u00a7r') = $flint_title)))",
+      "$screen_content": "pocket_containers.flint_large_panel"
+     }
+    ]
    }
   ]
  }
