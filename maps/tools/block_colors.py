@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Work out the colours the maps are drawn in.
 
-    python3 maps/tools/block_colors.py <client.jar>
+    python3 maps/tools/block_colors.py <client.jar | plugins>
+
+`plugins` does only the last step again: the blocks of our own plugins that make land, from
+their pictures (`<plugin>/assets/blocks`).
 
 Reads the game's own client jar (from the address in Mojang's version manifest) and writes
 two small tables of numbers, nothing of the pictures themselves:
@@ -22,6 +25,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "assets")
 
+LANDS = ["lastlight"]
+
 # Blocks whose colour the game's code tints, and by what (a colour: always that one).
 TINTS = {
     "grass_block": "g", "short_grass": "g", "tall_grass": "g", "fern": "g", "large_fern": "g", "potted_fern": "g",
@@ -41,6 +46,26 @@ LOOKS = {
     "conduit": "block/prismarine", "bell": "block/gold_block", "moving_piston": "block/piston_side",
     "sculk_shrieker": "block/sculk_shrieker_side",
 }
+
+
+def of_plugins():
+    """The lines of our own plugins' blocks."""
+    out = []
+    for plugin in LANDS:
+        folder = os.path.join(HERE, "../..", plugin, "assets/blocks")
+        rust = open(os.path.join(HERE, "../..", plugin, "src/blocks.rs")).read()
+        for name in sorted(f[:-4] for f in os.listdir(folder)):
+            block = next((n for n in (name, name.removesuffix("_side")) if f'("{n}", ' in rust), None)
+            if not block:
+                continue  # the top of another
+            seen = []
+            for part in (f"{block}_top", name):
+                file = os.path.join(folder, part + ".png")
+                dots = [d for d in Image.open(file if os.path.exists(file) else os.path.join(folder, name + ".png")).convert("RGBA").get_flattened_data() if d[3] > 20]
+                seen.append("%02x%02x%02x" % tuple(round(sum(d[k] for d in dots) / len(dots)) for k in range(3)))
+            size = Image.open(os.path.join(folder, name + ".png")).size
+            out.append(f"{plugin}:{block} {seen[0]} {seen[1]} -- {round(100 * len(dots) / (size[0] * size[1]))}")
+    return out
 
 
 def main():
@@ -148,7 +173,7 @@ def main():
             colors.append("%02x%02x%02x" % tuple(round(c) for c in color))
             tints.append(by or "-")
         out.append(f"{name} {colors[0]} {colors[1]} {''.join(tints)} {round(b[1] * 100)}")
-    write("blocks.txt", out)
+    write("blocks.txt", out + of_plugins())
 
     maps = {k: Image.open(io.BytesIO(asset("textures", f"colormap/{k}", "png"))).convert("RGB") for k in ("grass", "foliage", "dry_foliage") if asset("textures", f"colormap/{k}", "png")}
 
@@ -186,4 +211,8 @@ def write(name, lines):
     print(name, len(lines))
 
 
-main()
+if sys.argv[1] == "plugins":
+    rest = [l for l in open(os.path.join(OUT, "blocks.txt")).read().splitlines() if ":" not in l]
+    write("blocks.txt", rest + of_plugins())
+else:
+    main()

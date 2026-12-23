@@ -1,0 +1,89 @@
+name = "Lastlight"
+summary = "New lands, creatures and bosses in the End beyond the dragon"
+about = """
+Past the dragon's island the End now has eleven lands, from a forest of dusk to seas of dust. Creatures live there, somebody built there once, and not everything they left is asleep.
+The dragon, her island and the gateways are as you know them. Only parts of the End where nobody has been yet are new.
+"""
+adds = [
+  "Eleven lands in the outer End, some inside the islands and some high above",
+  "Eight creatures, three of them gentle",
+  "Fifteen kinds of places with loot",
+  "Bosses and champions",
+  "Starmetal: ore, tools, armour and weapons with powers",
+]
+start = """
+Beat the dragon, go through a gateway and walk. The name of a land shows when you come into it.
+Take void silk, a feather and an ender pearl along as a Void Feather: carried with you, it brings you back once when you fall.
+Your journal keeps what you found: /lastlight
+"""
+owner = "Its land has blocks of its own, and they turn into other blocks when you take the plugin out. Make a backup first."
+[[open]]
+name = "Lastlight"
+about = "Your journal of the End"
+command = "lastlight"
+[[spoilers]]
+title = "The lands"
+text = """
+Void Reef: where the land comes apart, with drifters between the pieces
+Gloamwood: a forest of dusk
+Moonmoss Meadow: soft ground and herds of stargrazers
+Chorus Tangle: chorus as thick as a jungle
+Starfall Fields: craters, and most of the star ore
+Glass Wastes: blades of amethyst and glass
+Dust Sea: dunes over the bones of dragons
+Rimeglass Shelf: ice and snow
+Umbral Reach: dark and silent, also rich in star ore
+Lumen Hollows: halls inside the big islands, lit by mushrooms
+The Aerie: small green isles high above everything
+"""
+[[spoilers]]
+title = "The places"
+text = """
+Safe to rest: Wayfarer's Rest, Gloam Lodge, the Cloud Cloister (up in the Aerie)
+Small: Star Shrine, the Silent Stones
+With guards: the Waylight, the Voidfarer, the Blind Observatory, the Glass Garden, the Rime Vault, the First Dragon
+Hidden in the Lumen Hollows: the Lost Vault
+With a boss: the Unwritten Archive, the Shattered Court, the Starfall Crown
+
+A Star Compass points to any of them.
+"""
+[[spoilers]]
+title = "The bosses"
+text = """
+Each sleeps under a seal: a lodestone in the middle of its place. Touch it to wake the boss. After a win it is back in five days.
+
+The Nameless Keeper (Unwritten Archive): when it listens, stand still. Strike down the hushers it calls, it feeds on them.
+The Shard Queen (Shattered Court): jump over the rings. While her shell is closed blows slide off. When it opens they count half again.
+Vesper, the Last Light (Starfall Crown): when the light goes out, run to a pool of stars. When it pulls, run away from it.
+
+Below half health a boss is quicker. It has more health the more players are there.
+Two champions need no waking: the Bone Shepherd at the First Dragon, and the Blind Astronomer in the observatory.
+"""
+[[spoilers]]
+title = "The creatures"
+text = """
+Stargrazer: gentle. Shears give void silk
+Lanternmoth: gentle. A glass bottle gives moth honey
+Drifter: gentle, and leaves void silk
+Gloamling: small, and never alone
+Shardback: hard to hurt
+Riftstalker: is suddenly behind you
+Husher: slow, but its blows bring darkness
+Voidwisp: throws fire from the air
+
+Now and then one is a stronger kind with a red name and a trick of its own. It leaves raw stars.
+"""
+[[spoilers]]
+title = "What the special gear does"
+text = """
+Dawnbreaker (Vesper): a star falls where you look
+Unwriter (Nameless Keeper): holds everything around you in place
+Prismblade (Shard Queen): splinters fan out ahead
+Starfall Bow: its arrows burst
+Herder's Crook: drags monsters to you
+Starmetal Pick: digs a whole vein of ore. Sneak to dig one block
+Starhook: pulls you to where you look, and the landing is soft
+Void Feather: brings you back from the void, once
+Star Compass: points to a place. Sneak and use it to choose which
+Starmetal armour, whole set: you see in the dark, and every five minutes the void throws you back
+"""
