@@ -379,8 +379,8 @@ impl Fight {
             particles(look(b.element).1, &up(&at, 2.0), 150, 3.0, 0.2);
             for p in &near {
                 // The big line is short, so that it fits on every screen.
-                if !titles::show_now(p, &format!("§b{}", b.name), "§3It comes") {
-                    p.send_title("§3It comes", &format!("§b{}", b.name));
+                if !titles::show_now(p, &format!("§b{}", b.name), "§3The bell was heard") {
+                    p.send_title("§3The bell was heard", &format!("§b{}", b.name));
                 }
                 p.send_action_bar(&format!("§7{}", b.greeting));
                 self.sight.told(p.id, mob.id, server::current_tick());

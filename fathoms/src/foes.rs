@@ -82,7 +82,7 @@ pub static FOES: &[Foe] = &[
         speed: 0.0,
         scale: 2.7,
         element: Element::Ink,
-        attacks: &[(Spouts, 150), (Grab, 190), (Whirl, 300), (Ink, 420), (Call, 520)],
+        attacks: &[(Spouts, 150), (Grab, 260), (Whirl, 300), (Ink, 420), (Call, 520)],
         helpers: &["fathoms:tigershark"],
         trophy: "kraken_eye",
         prizes: &[("maw_lash", 0.35), ("abyssal_ingot", 0.6)],

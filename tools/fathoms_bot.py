@@ -342,8 +342,9 @@ def foreman(op):
     op.run(f"tp @s {X + .5} {Y} {Z + .5} 0 0", 0.2)
     # As the station holds him: nobody called him.
     op.run(f"summon fathoms:foreman {X + .5} {Y} {Z + 7.5}", 6)
+    hp = health(op, "fathoms:foreman")
     op.pk = list(op.seen)
-    hp, bars = health(op, "fathoms:foreman"), [str(b) for b in boss_bars(op)]
+    bars = [str(b) for b in boss_bars(op)]
     expect(hp == 150 and any("Foreman" in b for b in bars), f"the Foreman notices a visitor ({hp} health, bars {bars})")
     fight(op, "foreman", 20, set(), lambda k: ((0, 0, 0) if k % 4 < 2 else (0, 0, -4)), True)
     op.run("gamemode creative @s", 0.1)
