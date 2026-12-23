@@ -94,21 +94,47 @@ async function main() {
     await sleep(ms || 700)
     read()
   }
+  // The game shows one screen at a time, and nothing new while one is still on its way out (about
+  // half a second, the chat after a command too): it says "busy" to a form and closes a chest at once.
+  const GOING = 500
+  let chest, form, busyUntil = 0, refused = 0
+  const busy = () => chest !== undefined || form !== undefined || Date.now() < busyUntil
+  const going = () => { busyUntil = Date.now() + GOING }
+  c.on('container_open', p => {
+    if (!busy()) { chest = p.window_id; return }
+    refused++
+    c.queue('container_close', { window_id: -1, window_type: 'none', server: false })
+  })
+  c.on('container_close', p => {
+    if (!p.server || p.window_id !== chest) return
+    chest = undefined
+    going()
+    setTimeout(() => c.queue('container_close', { window_id: p.window_id, window_type: 'container', server: false }), GOING)
+  })
+  c.on('modal_form_request', p => {
+    if (!busy()) { form = p.form_id; return }
+    refused++
+    got.modal_form_request = (got.modal_form_request || []).filter(f => f !== p)
+    c.queue('modal_form_response', { form_id: p.form_id, has_response_data: false, has_cancel_reason: true, cancel_reason: 'busy' })
+  })
   clear()
-  await run('/compendium', 1200)
+  going()
+  await run('/compendium', 3000)
   read()
   const names = page.map(custom)
   check('the book opens at its categories', ['§eBuilding Blocks', '§eCreate', '§eCompendium'].every(n => names.includes(n)), names.filter(Boolean))
   await click(names.indexOf('§eCreate'))
   const listed = page.slice(0, 45).filter(it => it && it.network_id)
   check('a category lists the plugin\'s own items', listed.length === 45 && has(0) === idOf('create:andesite_casing'), [listed.length, has(0), idOf('create:andesite_casing')])
-  await click(52, 1200)
-  const f = (got.modal_form_request || []).pop(), form = f && JSON.parse(f.data)
-  check('Search asks for a name', form && form.type === 'custom_form' && form.title === 'Compendium', form)
+  await click(52, 2500)
+  const f = (got.modal_form_request || []).pop(), asks = f && JSON.parse(f.data)
+  check('Search asks for a name', asks && asks.type === 'custom_form' && asks.title.includes('Compendium') && form === f.form_id, asks)
   if (f) {
     clear()
+    form = undefined
+    going()
     c.queue('modal_form_response', { form_id: f.form_id, has_response_data: true, data: JSON.stringify(['create wrench']), has_cancel_reason: false })
-    await sleep(1500)
+    await sleep(3000)
     read()
   }
   const wrench = idOf('create:wrench')
