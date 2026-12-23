@@ -6,6 +6,7 @@
 //! game's own pictures.
 
 pub mod bedrock;
+pub mod clouds;
 pub mod look;
 
 use flint_plugin::prelude::*;
@@ -25,7 +26,7 @@ impl Plugin for Daybreak {
         for (path, json) in bedrock::files(&look) {
             c = c.bedrock_file(path, json.to_string());
         }
-        c
+        clouds::add(c)
     }
 
     fn enable() -> Result<Self, String> {
