@@ -1,6 +1,7 @@
 //! What has to survive a restart, in the plugin's database: ships in the air with all their
 //! blocks, and the fuel and winding of boxes, engines and springs that stand in the world.
 
+use crate::course::Course;
 use crate::flight::Motion;
 use crate::hull::{Block, Cell};
 use crate::world;
@@ -66,6 +67,7 @@ pub struct SavedShip {
     pub dimension: Dimension,
     pub motion: Motion,
     pub hull: Vec<Block>,
+    pub course: Option<Course>,
 }
 
 pub fn init() -> Result<(), String> {
@@ -87,7 +89,8 @@ pub fn init() -> Result<(), String> {
         CREATE TABLE IF NOT EXISTS marks (
             dim INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL,
             name TEXT NOT NULL, PRIMARY KEY (dim, x, y, z)
-        )",
+        );
+        CREATE TABLE IF NOT EXISTS courses (ship INTEGER PRIMARY KEY, course TEXT NOT NULL)",
     )
 }
 
@@ -160,12 +163,24 @@ pub fn set_berths(id: i64, berths: &[Berth], docked: Option<Berth>) -> Result<()
     Ok(())
 }
 
+/// Notes the course a ship flies by herself, or that she has none any more.
+pub fn set_course(id: i64, course: Option<&Course>) {
+    let r = match course {
+        Some(c) => db::execute("INSERT OR REPLACE INTO courses (ship, course) VALUES (?, ?)", &[id.into(), c.write().as_str().into()]),
+        None => db::execute("DELETE FROM courses WHERE ship = ?", &[id.into()]),
+    };
+    if let Err(e) = r {
+        warn!("could not save the course of ship {id}: {e}");
+    }
+}
+
 pub fn delete_ship(id: i64) -> Result<(), String> {
     db::transaction(|| remove(id))
 }
 
 fn remove(id: i64) -> Result<(), String> {
     db::execute("DELETE FROM ship_blocks WHERE ship = ?", &[id.into()])?;
+    db::execute("DELETE FROM courses WHERE ship = ?", &[id.into()])?;
     db::execute("DELETE FROM ships WHERE id = ?", &[id.into()])?;
     Ok(())
 }
@@ -185,7 +200,9 @@ pub fn ships() -> Result<Vec<SavedShip>, String> {
                 charge: b[5].as_f64().unwrap_or(0.0),
             });
         }
+        let course = db::query("SELECT course FROM courses WHERE ship = ?", &[id.into()])?;
         out.push(SavedShip {
+            course: course.rows.first().and_then(|r| Course::read(r[0].as_str()?)),
             id,
             berths: read_berths(r[7].as_str().unwrap_or("")),
             docked: read_berths(r[8].as_str().unwrap_or("")).first().copied(),

@@ -7,9 +7,11 @@
 
 use crate::blocks::{self, id};
 use crate::content;
+use crate::course::{self, Course};
 use crate::deck::{self, Pose, Walker};
 use crate::flight::{self, Helm, Motion, Rig, Used};
 use crate::hull::{self, Block, Cell, Trouble};
+use crate::near;
 use crate::orders;
 use crate::store::{self, Berth, Spot};
 use crate::world;
@@ -24,6 +26,8 @@ const TAG: &str = "skywright";
 /// A furnace tick of coal shown as time: a box at full heat uses a quarter each tick.
 const FUEL_PER_SECOND: f64 = 5.0;
 const FUEL_FULL: f64 = 64_000.0;
+/// Blocks of a ship that are taken out of the world in one tick.
+const LIFTED_AT_ONCE: usize = 150;
 /// Ticks until the world has surely been saved since a ship cast off or docked (Flint saves
 /// it every five minutes).
 const WORLD_SAVED: u64 = 11 * 60 * 20;
@@ -94,6 +98,11 @@ struct Ship {
     berths_until: u64,
     /// She is from before a restart, and it is not yet known if the world still has her.
     doubt: Option<Doubt>,
+    /// The round she flies by herself.
+    course: Option<Course>,
+    /// Blocks of hers that are still in the world: a big ship is lifted out of it in a few
+    /// ticks, so that the server does not stand still for her. She waits until it is done.
+    lifting: Vec<BlockPos>,
 }
 
 /// What the database says of a ship that a crash may have made wrong.
@@ -115,7 +124,8 @@ impl Ship {
         let rig = Rig::of(&hull);
         let skin: Vec<Cell> = hull::visible(&hull).into_iter().map(|i| hull[i].at).collect();
         let mut solid = deck::solid(&hull);
-        solid.retain(|c, _| skin.contains(c));
+        let seen: HashSet<Cell> = skin.iter().copied().collect();
+        solid.retain(|c, _| seen.contains(c));
         Ship {
             id,
             name,
@@ -143,6 +153,8 @@ impl Ship {
             berths: Vec::new(),
             berths_until: 0,
             doubt: None,
+            course: None,
+            lifting: Vec::new(),
         }
     }
 
@@ -253,7 +265,10 @@ impl Ship {
             return;
         }
         for s in self.shown.iter().filter(|s| matches!(s.part, Part::Blades(_))) {
-            if let Err(e) = server::spin_model(s.entity, ModelAxis::Z, degrees) {
+            // One that is out of everybody's sight is shown afresh when somebody comes.
+            if let Err(e) = server::spin_model(s.entity, ModelAxis::Z, degrees)
+                && server::get_entity(s.entity).is_some()
+            {
                 warn!("an airscrew of {} does not turn: {e}", self.name);
             }
         }
@@ -273,6 +288,38 @@ impl Ship {
                 warn!("a wheel of {} does not turn: {e}", self.name);
             }
             self.rolling.insert(s.entity, degrees);
+        }
+    }
+
+    /// While nobody is near she is not in the world, but still keeps time: whoever waits at
+    /// one of her stops sees her come back.
+    fn keep_to_course(&mut self) {
+        if self.doubt.is_none()
+            && let Some(course) = &mut self.course
+        {
+            self.motion = course.step(&self.motion, self.rig.ahead);
+        }
+    }
+
+    /// How far the nearest player is from the end of her that is farthest from them.
+    fn far(&self, players: &[Location]) -> Option<f64> {
+        let [x, _, z] = self.motion.pos;
+        let long = self.skin.iter().map(|c| c[0].abs().max(c[2].abs())).max().unwrap_or(0) as f64;
+        players.iter().filter(|p| p.dimension == self.dimension).map(|p| (p.x - x).abs().max((p.z - z).abs()) + long).reduce(f64::min)
+    }
+
+    /// Whether the server still has all of her: a look at some of her entities, which are in
+    /// every chunk she reaches into.
+    fn whole(&self) -> bool {
+        self.shown.iter().step_by(self.shown.len() / 40 + 1).all(|s| server::get_entity(s.entity).is_some())
+    }
+
+    /// Takes up to so many of her blocks out of the world that are still in it.
+    fn lift(&mut self, most: usize) {
+        for at in self.lifting.drain(..most.min(self.lifting.len())) {
+            if let Err(e) = server::set_block(at, "minecraft:air") {
+                warn!("could not lift a block of {}: {e}", self.name);
+            }
         }
     }
 
@@ -407,6 +454,11 @@ pub struct Skywright {
     last_use: HashMap<i32, u64>,
     /// Whether hulls can pass a place, remembered for a second.
     open: HashMap<(i64, Cell), bool>,
+    /// How near somebody must be for a ship to be shown.
+    reach: near::Reach,
+    /// Where the server put a ship's entities away before she could be taken out of the
+    /// world: they come back there with their chunk, and belong to no ship any more.
+    lost: Vec<Location>,
     tick: u64,
 }
 
@@ -530,7 +582,9 @@ impl Skywright {
         self.unmark(berth);
         let mut order: Vec<&Block> = hull.iter().collect();
         order.sort_by_key(|b| (blocks::lift_order(&b.state), b.at[1]));
-        for b in order {
+        // What leans on something and what holds something go at once, the plain rest later.
+        let (rest, now): (Vec<&Block>, Vec<&Block>) = order.into_iter().partition(|b| b.data.is_none() && blocks::is_full(&b.state) && !store::holds_charge(&b.state));
+        for b in now {
             let at = world::block_at(helm, b.at);
             if let Err(e) = server::set_block(at, "minecraft:air") {
                 warn!("could not lift a block of {name}: {e}");
@@ -541,12 +595,25 @@ impl Skywright {
                 store::drop_charge(s);
             }
         }
+        let rest: Vec<BlockPos> = rest.into_iter().map(|b| world::block_at(helm, b.at)).collect();
         let mut ship = Ship::new(number, name, helm.dimension, motion, hull);
         ship.landed = true;
         ship.leaving = Some(ship.motion.pos);
         ship.berths = berths;
         ship.berths_until = self.tick + WORLD_SAVED;
-        ship.show();
+        ship.lifting = rest;
+        let deck: HashSet<Cell> = ship.hull.iter().map(|b| b.at).collect();
+        let on_deck = |o: &Player| {
+            let l = &o.location;
+            let feet = world::cell_of([l.x, l.y - 0.2, l.z]);
+            l.dimension == helm.dimension && o.game_mode != GameMode::Spectator && deck.contains(&[feet[0] - helm.x, feet[1] - helm.y, feet[2] - helm.z])
+        };
+        let others: Vec<Player> = server::online_players().into_iter().filter(|o| by.is_none_or(|p| o.id != p.id) && on_deck(o)).collect();
+        // With nobody to seat, a big ship can wait for the next tick.
+        if by.is_some() || !others.is_empty() || ship.lifting.len() <= LIFTED_AT_ONCE {
+            ship.lift(LIFTED_AT_ONCE);
+            ship.show();
+        }
         // The one who cast off takes the helm; whoever stands on deck gets a bench.
         let mut free: Vec<(Cell, i32)> = ship.seats.clone();
         let mut board = |who: &Player| match free.first().copied() {
@@ -558,16 +625,8 @@ impl Skywright {
         if let Some(p) = by {
             board(p);
         }
-        let deck: HashSet<Cell> = ship.hull.iter().map(|b| b.at).collect();
-        for o in server::online_players() {
-            let l = &o.location;
-            if by.is_some_and(|p| o.id == p.id) || l.dimension != helm.dimension || o.game_mode == GameMode::Spectator {
-                continue;
-            }
-            let feet = world::cell_of([l.x, l.y - 0.2, l.z]);
-            if deck.contains(&[feet[0] - helm.x, feet[1] - helm.y, feet[2] - helm.z]) {
-                board(&o);
-            }
+        for o in &others {
+            board(o);
         }
         server::play_sound("minecraft:item.armor.equip_leather", c, 1.0, 0.6, None);
         if let Some(p) = by {
@@ -583,6 +642,7 @@ impl Skywright {
 
     /// Puts a ship back into the world as blocks, square to it, at the nearest place she fits.
     fn dock(&mut self, i: usize) -> Result<(), String> {
+        self.ships[i].lift(usize::MAX);
         let ship = &self.ships[i];
         if !ship.awake() {
             return Err("She is too far away.".into());
@@ -728,6 +788,17 @@ impl Skywright {
             turn: axis(k.right, k.left),
             climb: axis(k.jump, k.sprint),
         });
+        if ship.course.is_some() {
+            if helm == Helm::default() {
+                return self.tour(i);
+            }
+            // Whoever takes her helm has her.
+            ship.course = None;
+            store::set_course(ship.id, None);
+            if let Some(who) = pilot {
+                server::send_message(who, &format!("§6You have the helm of {}. §7She goes where you steer her now; use the helm or /ship dock to put her down.", ship.name));
+            }
+        }
         let helm = orders::follow(&ship.hull, ship.motion.pos[1], helm);
 
         let (hot, drives) = flight::supplies(&ship.hull);
@@ -817,12 +888,18 @@ impl Skywright {
             }
         }
 
+        self.show_flight(i, helm, drives);
+    }
+
+    /// What everyone sees and hears of a ship that has just moved.
+    fn show_flight(&mut self, i: usize, helm: Helm, drives: f64) {
+        let ship = &mut self.ships[i];
         if self.tick % ship.stride() == 0 {
             ship.move_entities(self.tick);
         }
         Self::carry(ship, self.tick, &self.afoot);
         if self.tick % 5 == 0 {
-            ship.spin_screws(flight::screw_spin(used, helm, drives));
+            ship.spin_screws(flight::screw_spin(ship.used, helm, drives));
             ship.roll_wheels();
         }
         if self.tick % 10 == 0 {
@@ -831,6 +908,57 @@ impl Skywright {
         if self.tick % 200 == 0 {
             ship.save();
         }
+    }
+
+    /// A tick on the course she flies by herself.
+    fn tour(&mut self, i: usize) {
+        let ship = &mut self.ships[i];
+        let Some(mut course) = ship.course.take() else { return };
+        let (was, from) = (ship.motion, course.next);
+        let to = course.step(&was, ship.rig.ahead);
+        let still = to.pos == was.pos && to.yaw == was.yaw;
+        if still || !Self::blocked(&mut self.open, ship, &to) || Self::blocked(&mut self.open, ship, &was) {
+            course.moved();
+            ship.motion = to;
+        } else {
+            let over = course.over(&was).filter(|m| !Self::blocked(&mut self.open, ship, m));
+            ship.motion = over.unwrap_or(Motion { vel: [0.0; 3], spin: 0.0, ..was });
+        }
+        ship.landed = false;
+        ship.used = course.used();
+        if course.next != from {
+            store::set_course(ship.id, Some(&course));
+        }
+        let helm = Helm { throttle: ship.used.drive, ..Helm::default() };
+        ship.course = Some(course);
+        self.show_flight(i, helm, 1.0);
+    }
+
+    /// Another plugin has a ship standing somewhere, and wants her in the air.
+    fn cast_off(&mut self, o: course::Order) -> Result<(), String> {
+        let dimension = course::dimension(&o);
+        let helm = BlockPos::in_dimension(dimension, o.helm[0], o.helm[1], o.helm[2]);
+        // Asked again after a crash: the world went back to before she left, so the one that
+        // left is gone.
+        let left = |s: &Ship| s.dimension == dimension && s.berths.iter().any(|b| b.helm == o.helm);
+        while let Some(i) = self.ships.iter().position(left) {
+            let mut old = self.ships.remove(i);
+            old.hide();
+            store::delete_ship(old.id)?;
+        }
+        let was = self.ships.len();
+        self.mark(store::spot(&helm), &o.name);
+        self.launch(None, helm)?;
+        let Some(ship) = self.ships.get_mut(was) else { return Ok(()) };
+        for b in ship.hull.iter_mut().filter(|b| matches!(id(&b.state), blocks::EMBER_BOX | blocks::CLATTER_ENGINE)) {
+            b.charge = o.fuel.min(FUEL_FULL);
+        }
+        ship.course = o.course;
+        if ship.course.is_some() {
+            store::set_course(ship.id, ship.course.as_ref());
+        }
+        ship.save();
+        Ok(())
     }
 
     /// Keeps those who walk about on a ship where they are on her.
@@ -1009,6 +1137,7 @@ impl Skywright {
     }
 
     fn wake_and_rest(&mut self) {
+        let players: Vec<Location> = server::online_players().into_iter().map(|p| p.location).collect();
         for i in 0..self.ships.len() {
             let s = &self.ships[i];
             if s.doubt.is_some() {
@@ -1016,18 +1145,39 @@ impl Skywright {
             }
             let [x, y, z] = s.motion.pos;
             let c = world::cell_of([x, y, z]);
-            let loaded = server::is_loaded(BlockPos::in_dimension(s.dimension, c[0], c[1], c[2]));
-            if loaded && !s.awake() {
+            let far = s.far(&players);
+            let mut there = server::is_loaded(BlockPos::in_dimension(s.dimension, c[0], c[1], c[2])) && self.reach.shows(far, s.awake());
+            if s.awake() && !s.whole() {
+                self.reach.lost_at(far.unwrap_or(f64::INFINITY));
+                self.lost.push(Location::in_dimension(s.dimension, x, y, z));
+                there = false;
+            }
+            let s = &self.ships[i];
+            if there && !s.awake() {
                 self.sweep(Location::in_dimension(s.dimension, x, y, z));
-                self.ships[i].show();
-                self.seat_returning(i);
-            } else if !loaded && s.awake() {
                 let s = &mut self.ships[i];
-                s.motion.vel = [0.0; 3];
-                s.motion.spin = 0.0;
+                s.show();
+                if s.course.is_some() {
+                    s.save();
+                    store::set_course(s.id, s.course.as_ref());
+                }
+                self.seat_returning(i);
+            } else if !there && s.awake() {
+                let s = &mut self.ships[i];
+                if s.course.is_none() {
+                    s.motion.vel = [0.0; 3];
+                    s.motion.spin = 0.0;
+                }
                 s.save();
                 s.hide();
             }
+        }
+        let back = |l: &Location| players.iter().any(|p| p.dimension == l.dimension && (p.x - l.x).abs().max((p.z - l.z).abs()) < near::LEAST);
+        let (now, later) = std::mem::take(&mut self.lost).into_iter().partition(back);
+        self.lost = later;
+        let now: Vec<Location> = now;
+        for l in now {
+            self.sweep(l);
         }
     }
 
@@ -1361,6 +1511,7 @@ impl Plugin for Skywright {
                 continue;
             }
             let mut ship = Ship::new(s.id, s.name, s.dimension, s.motion, s.hull);
+            ship.course = s.course;
             if s.docked.is_some() || !s.berths.is_empty() {
                 ship.doubt = Some(Doubt { docked: s.docked });
                 ship.berths = s.berths;
@@ -1384,9 +1535,13 @@ impl Plugin for Skywright {
         }
         self.forget_berths(true);
         for s in &mut self.ships {
+            s.lift(usize::MAX);
             if s.awake() {
                 s.save();
                 s.hide();
+            } else if s.course.is_some() && s.doubt.is_none() {
+                s.save();
+                store::set_course(s.id, s.course.as_ref());
             }
         }
         for s in self.unsaved.drain() {
@@ -1411,8 +1566,16 @@ impl Plugin for Skywright {
             self.afoot = server::online_players().into_iter().filter(|p| p.game_mode != GameMode::Spectator && server::vehicle(p.id).is_none()).collect();
         }
         for i in 0..self.ships.len() {
-            if self.ships[i].awake() {
+            if !self.ships[i].lifting.is_empty() {
+                if self.ships[i].awake() {
+                    self.ships[i].lift(LIFTED_AT_ONCE);
+                } else {
+                    self.ships[i].show();
+                }
+            } else if self.ships[i].awake() {
                 self.fly(i);
+            } else {
+                self.ships[i].keep_to_course();
             }
         }
         if self.tick % 200 == 0 {
@@ -1423,9 +1586,18 @@ impl Plugin for Skywright {
         Outcome::Allow
     }
 
-    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
-        if topic == "create:speed" {
-            self.shaft_turns(&payload);
+    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        match topic.as_str() {
+            "create:speed" => self.shaft_turns(&payload),
+            "skywright:cast_off" => match course::order(&payload) {
+                Some(o) => {
+                    if let Err(e) = self.cast_off(o) {
+                        warn!("{from} has a ship that cannot cast off: {e}");
+                    }
+                }
+                None => warn!("{from} sent skywright:cast_off with something else than a ship"),
+            },
+            _ => {}
         }
         Outcome::Allow
     }
@@ -1448,6 +1620,9 @@ impl Plugin for Skywright {
     }
 
     fn on_block_break(&mut self, _player: Player, pos: BlockPos, block: String) -> Outcome {
+        if self.ships.iter().any(|s| s.lifting.contains(&pos)) {
+            return Outcome::Cancel;
+        }
         if store::holds_charge(&block) {
             let s = store::spot(&pos);
             self.charges.remove(&s);

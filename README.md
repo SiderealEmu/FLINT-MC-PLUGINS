@@ -21,7 +21,7 @@ to install on their side.
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, spoilers if you ask for them, and switches for the owner |
 | [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet |
-| [`landmarks`](landmarks) | 66 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear |
+| [`landmarks`](landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright |
 | [`lastlight`](lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
