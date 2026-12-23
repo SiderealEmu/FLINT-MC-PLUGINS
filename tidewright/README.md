@@ -51,7 +51,8 @@ RPM. At sea the machines themselves stand still, and only the screws turn:
 - Creative motors work on.
 - Windmills, water wheels and hand cranks only work in the harbour.
 
-When she docks, everything is back with what it held. Belts should not be aboard.
+When she docks, everything is back with what it held, belts and what lies on them too. A belt has to
+be aboard whole: one that is only partly on her comes apart as she casts off.
 
 ## For server owners
 
@@ -78,4 +79,5 @@ For quests it publishes `saga:did` with `<player uuid> <what> <amount>`: `tidewr
 `tidewright:sailed`, `tidewright:dived` and `tidewright:docked`.
 
 The pictures are ours (`tools/gen_tidewright_textures.py`). `tools/tidewright_bot.py` rows a
-boat, dives a submarine and runs a steamer on a real server.
+boat, dives a submarine, runs a steamer and carries a belt over a restart on a real server;
+`tools/tidewright_bedrock.js` sails a submarine as a Bedrock player.
