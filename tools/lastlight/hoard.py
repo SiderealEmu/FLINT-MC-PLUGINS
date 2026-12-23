@@ -1,5 +1,6 @@
 """What the chests hold, and the advancements. The plugin's own things are added to the chests
-by the plugin itself (`src/gear.rs`)."""
+by the plugin itself (`src/gear.rs`): older Flints of plugin API 0.67 do not know a plugin's
+blocks yet when they read these tables, and one unknown name costs a server all its data packs."""
 import base
 import loot
 from base import NS, mc, put
@@ -11,7 +12,7 @@ loot.NS = NS
 ROAD = [item('chorus_fruit', 9, 2, 6), item('popped_chorus_fruit', 6, 2, 8), item('ender_pearl', 6, 1, 3), item('end_rod', 6, 1, 4), item('shulker_shell', 1), item('bread', 6, 2, 5), item('golden_carrot', 5, 2, 6), item('arrow', 6, 6, 18), item('soul_lantern', 4, 1, 2), item('string', 5, 2, 6), item('firework_rocket', 5, 2, 6)]
 COIN = [item('iron_ingot', 9, 3, 8), item('gold_ingot', 8, 2, 7), item('emerald', 6, 2, 6), item('diamond', 4, 1, 2), item('amethyst_shard', 7, 3, 9), item('obsidian', 5, 2, 6), item('lapis_lazuli', 5, 4, 12)]
 FINE = [item('diamond', 9, 2, 5), item('emerald', 6, 4, 10), item('golden_apple', 5, 1, 2), item('ender_eye', 4, 1, 3), item('experience_bottle', 6, 3, 8), item('shulker_shell', 5, 1, 2), item('dragon_breath', 4, 1, 3), book(6, 18, 30), item('spire_armor_trim_smithing_template', 1)]
-GREEN = [item('chorus_flower', 7, 1, 3), item(f'{NS}:dusk_bloom', 7, 1, 4), item(f'{NS}:lumen_shroom', 7, 1, 4), item(f'{NS}:gloam_leaves', 5, 4, 12), item('bone_meal', 8, 3, 10), item('glow_berries', 6, 2, 8), item('torchflower_seeds', 2, 1, 2), item('pitcher_pod', 2, 1, 2)]
+GREEN = [item('chorus_flower', 7, 1, 3), item('bone_meal', 8, 3, 10), item('glow_berries', 6, 2, 8), item('torchflower_seeds', 2, 1, 2), item('pitcher_pod', 2, 1, 2)]
 WORDS = [item('book', 9, 1, 4), item('paper', 9, 3, 10), item('writable_book', 4), item('ink_sac', 6, 1, 4), item('feather', 6, 2, 6), item('experience_bottle', 6, 2, 6), item('lapis_lazuli', 6, 4, 12), book(7, 12, 26)]
 
 

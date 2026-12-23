@@ -145,13 +145,21 @@ static CHESTS: &[(&str, f32, &[(&str, u8, u32)])] = &[
     ("vault_treasure", 1.0, &[("star_ingot", 4, 3), ("star_chestplate", 1, 1)]),
 ];
 
+/// The plants of the new lands, in the chests of those who grew them.
+static PLANTS: &[(&str, u8, u32)] = &[("dusk_bloom", 4, 7), ("lumen_shroom", 4, 7), ("gloam_leaves", 12, 5)];
+const GARDENERS: [&str; 3] = ["garden", "lodge", "cloister"];
+
 /// `new_end`: the places are there too.
 pub fn loot(new_end: bool) -> Vec<LootChange> {
     let mut all = Vec::new();
     if new_end {
         all.extend(CHESTS.iter().map(|(table, chance, things)| {
             let pool = things.iter().fold(LootPool::new().chance(*chance), |p, (item, most, weight)| p.item(&format!("lastlight:{item}"), 1..=*most, *weight));
-            LootChange::table(&format!("lastlight:chests/{table}")).add(pool)
+            let change = LootChange::table(&format!("lastlight:chests/{table}")).add(pool);
+            if !GARDENERS.contains(table) {
+                return change;
+            }
+            change.add(PLANTS.iter().fold(LootPool::new().rolls(1, 2), |p, (plant, most, weight)| p.item(&format!("lastlight:{plant}"), 1..=*most, *weight)))
         }));
     }
     // The game's own End cities know the stars too.
@@ -181,6 +189,10 @@ mod tests {
         for (table, _, things) in CHESTS {
             assert!(tables.contains(table), "{table}");
             assert!(things.iter().all(|t| ITEMS.iter().any(|i| i.0 == t.0)), "{table}");
+        }
+        // A plugin's own things in these files stop older servers from reading any data pack.
+        for (name, bytes) in FILES.iter().filter(|f| f.0.contains("/loot_table/")) {
+            assert!(!String::from_utf8_lossy(bytes).contains("\"name\":\"lastlight:"), "{name}");
         }
     }
 
