@@ -1,7 +1,7 @@
 //! Turns chunks into what Distant Horizons keeps for a section: for each column of 64 by 64 the runs
 //! of like blocks from the top of the world down, packed small.
 
-use crate::wire::Section;
+use crate::wire::{BLOCKS, Section};
 use flint_plugin::prelude::*;
 use std::collections::HashMap;
 use std::io::Write;
@@ -73,7 +73,7 @@ fn is_ground(state: &str) -> bool {
     WHOLE.iter().any(|w| id.ends_with(w)) && !NOT.iter().any(|n| id.contains(n))
 }
 
-/// The chunks of a section, and where they are in it.
+/// The chunks of a section, and where they are in it. (Of a wider one: what `shrink` made of them.)
 pub struct Land<'a> {
     /// Row by row: `x + z * CHUNKS`.
     pub chunks: Vec<&'a ChunkBlocks>,
@@ -115,6 +115,7 @@ impl Land<'_> {
         let mut top = self.tall;
         let mut last: Option<u32> = None;
         let mut on_ground = false;
+        let mut covered = false;
         let layers = c.blocks.len() / 256;
         for y in (0..layers).rev() {
             let i = at + y * 256;
@@ -146,6 +147,8 @@ impl Land<'_> {
             }
             let light = if air { c.light[i] } else { c.light.get(i + 256).copied().unwrap_or(DAY) };
             let light = if last.is_none() && air { DAY } else { light };
+            // The mod leaves out what is quite dark, as caves are. The floor of a deep sea is not one.
+            let light = if ground && !std::mem::replace(&mut covered, true) { light.max(0x10) } else { light };
             out.push(Run { what, bottom: 0, height: top, light });
             last = Some(what);
         }
@@ -158,6 +161,69 @@ impl Land<'_> {
             out[start..].iter_mut().filter(|r| r.what == u32::MAX).for_each(|r| r.what = air);
         }
     }
+}
+
+/// `step` by `step` chunks, row by row, as if they were one: each of its columns stands for as many
+/// blocks a side, and is the one of them that is of middling height.
+pub fn shrink(chunks: &[ChunkBlocks], step: usize) -> ChunkBlocks {
+    let min_y = chunks.iter().map(|c| c.min_y).min().unwrap_or(0);
+    let top = chunks.iter().map(|c| c.min_y + (c.blocks.len() / 256) as i32).max().unwrap_or(min_y);
+    let layers = (top - min_y) as usize;
+    let mut out = ChunkBlocks {
+        min_y,
+        palette: vec!["minecraft:air".into()],
+        map_colors: vec![0],
+        blocks: vec![0; layers * 256],
+        light: vec![DAY; layers * 256],
+        surface: vec![min_y - 1; 256],
+        biomes: Vec::new(),
+        surface_biomes: vec![0; 256],
+    };
+    // The places of what each chunk has, in the lists of the one.
+    let mut states: HashMap<&str, u16> = HashMap::from([("minecraft:air", 0)]);
+    let mut biomes: HashMap<&str, u8> = HashMap::new();
+    let mut maps = Vec::new();
+    for c in chunks {
+        let blocks: Vec<u16> = (c.palette.iter().zip(&c.map_colors))
+            .map(|(name, color)| {
+                *states.entry(name).or_insert_with(|| {
+                    out.palette.push(name.clone());
+                    out.map_colors.push(*color);
+                    out.palette.len() as u16 - 1
+                })
+            })
+            .collect();
+        let surface: Vec<u8> = (c.biomes.iter())
+            .map(|name| {
+                *biomes.entry(name).or_insert_with(|| {
+                    out.biomes.push(name.clone());
+                    (out.biomes.len() - 1) as u8
+                })
+            })
+            .collect();
+        maps.push((blocks, surface));
+    }
+    for at in 0..256 {
+        let (x, z) = (at % 16 * step, at / 16 * step);
+        let mut there: Vec<(i32, usize, usize)> = (0..step * step)
+            .map(|i| {
+                let (x, z) = (x + i % step, z + i / step);
+                let (chunk, from) = (x / 16 + z / 16 * step, x % 16 + z % 16 * 16);
+                (chunks[chunk].surface[from], chunk, from)
+            })
+            .collect();
+        there.sort();
+        let (surface, chunk, from) = there[there.len() / 2];
+        let c = &chunks[chunk];
+        out.surface[at] = surface;
+        out.surface_biomes[at] = maps[chunk].1[c.surface_biomes[from] as usize];
+        let up = (c.min_y - min_y) as usize;
+        for y in 0..c.blocks.len() / 256 {
+            out.blocks[at + (y + up) * 256] = maps[chunk].0[c.blocks[from + y * 256] as usize];
+            out.light[at + (y + up) * 256] = c.light[from + y * 256];
+        }
+    }
+    out
 }
 
 fn varint(out: &mut Vec<u8>, mut n: u32) {
@@ -216,7 +282,7 @@ pub fn section(at: Section, land: &Land, now: i64) -> Vec<u8> {
         let mut floor = near.iter().flatten().map(|&n| floors[n]).fold(floors[i], usize::min);
         if near.contains(&None) {
             // What is beyond the section's edge is not known here.
-            floor = floor.saturating_sub(8);
+            floor = floor.saturating_sub(8 << (at.level - BLOCKS));
         }
         land.column(x, z, floor.saturating_sub(1), &mut names, &mut list, &mut runs);
         ends.push(runs.len());
@@ -358,5 +424,39 @@ mod tests {
         // At the edge it goes deeper.
         assert!(parts[1].iter().take(64).all(|n| *n == 3));
         assert_eq!((parts[5].len(), parts[6].len()), (4096, 4096));
+    }
+
+    #[test]
+    fn the_floor_of_a_deep_sea_is_not_dark() {
+        let mut c = chunk(100);
+        c.palette[2] = "minecraft:water[level=0]".into();
+        for y in 60..99 {
+            (0..256).for_each(|i| c.blocks[y * 256 + i] = 2);
+        }
+        let (runs, _) = column(&c, 98);
+        assert_eq!(runs[2], Run { what: 2, bottom: 0, height: 60, light: 0x10 });
+    }
+
+    #[test]
+    fn four_chunks_shrink_to_one() {
+        let mut other = chunk(60);
+        other.palette = vec!["minecraft:air".into(), "minecraft:tuff".into(), "minecraft:sand".into()];
+        other.biomes = vec!["minecraft:desert".into()];
+        let mut lone = chunk(100);
+        // One of the four blocks at 2, 2 is a hole.
+        for y in 0..100 {
+            lone.blocks[2 + 2 * 16 + y * 256] = 0;
+        }
+        lone.surface[2 + 2 * 16] = -65;
+        let c = shrink(&[lone, other, chunk(100), chunk(100)], 2);
+        let top = |x: usize, z: usize| {
+            let at = x + z * 16;
+            let y = (c.surface[at] - c.min_y) as usize;
+            (y, c.palette[c.blocks[at + y * 256] as usize].as_str(), c.biomes[c.surface_biomes[at] as usize].as_str())
+        };
+        assert_eq!(top(1, 1), (99, "minecraft:grass_block[snowy=false]", "minecraft:plains"));
+        assert_eq!(top(9, 1), (59, "minecraft:sand", "minecraft:desert"));
+        assert_eq!(top(9, 9).0, 99);
+        assert_eq!(c.light[9 + 16 + 99 * 256], DAY);
     }
 }

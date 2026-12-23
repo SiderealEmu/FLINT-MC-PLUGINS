@@ -1,6 +1,7 @@
 //! Horizons: land far beyond the view distance, for Java players who have the Distant Horizons mod.
 //!
-//! The mod asks for the land around its player in sections of 4 by 4 chunks (`wire.rs`). Jobs on other
+//! The mod asks for the land around its player in sections of 4 by 4 chunks, wider and coarser ones
+//! farther away (`wire.rs`). Jobs on other
 //! cores look at those chunks from afar and pack them the way the mod keeps them (`lod.rs`); each player
 //! is sent the nearest first, so much a second. Nobody needs the mod, and without it nothing changes.
 
@@ -18,8 +19,11 @@ use wire::{No, Said, Section};
 
 /// How many requests a client may have under way.
 const REQUESTS: i32 = 100;
-/// Sections along a side of what one job makes: neighbours are cheaper together.
-const JOB: i32 = 2;
+/// The widest section that is sent as such: a column of it stands for 8 by 8 blocks.
+const WIDEST: u8 = wire::BLOCKS + 3;
+/// Land twice as many blocks away comes two blocks to a column, four times as far away four blocks,
+/// and so on. (The mod itself asks for no finer land than it is going to show.)
+const COARSE: f64 = 384.0;
 /// Jobs under way at once; what waits longer is sorted anew by who is nearest.
 const JOBS: usize = 6;
 /// Sections kept for others who ask.
@@ -43,8 +47,8 @@ struct Horizons {
     world: String,
     clients: HashMap<i32, Client>,
     /// The jobs under way, by their number and by the sections they make.
-    jobs: HashMap<u32, (i32, i32)>,
-    making: HashSet<(i32, i32)>,
+    jobs: HashMap<u32, Section>,
+    making: HashSet<Section>,
     made: HashMap<Section, (u64, Rc<Vec<u8>>)>,
     /// For telling which of `made` was used last, and for numbering what is sent.
     clock: u64,
@@ -72,25 +76,49 @@ fn dimension_id(dimension: Dimension) -> String {
     server::dimensions().into_iter().find(|d| d.dimension == dimension).map_or(String::new(), |d| d.id)
 }
 
-/// The job that makes a section.
-fn job_of(s: Section) -> (i32, i32) {
-    (s.x.div_euclid(JOB), s.z.div_euclid(JOB))
+/// How many sections there are along a side of what one job makes: small neighbours are cheaper
+/// together.
+fn side(level: u8) -> i32 {
+    if level == wire::BLOCKS { 2 } else { 1 }
 }
 
-/// Makes the sections of one job: each its length and its bytes, row by row.
-fn make(x: i32, z: i32) -> Result<Vec<u8>, String> {
-    let side = JOB * lod::CHUNKS as i32;
+/// The job that makes a section: its level, and which of that level's jobs.
+fn job_of(s: Section) -> Section {
+    Section { level: s.level, x: s.x.div_euclid(side(s.level)), z: s.z.div_euclid(side(s.level)) }
+}
+
+/// The sections a job makes.
+fn sections_of(job: Section) -> impl Iterator<Item = Section> {
+    let side = side(job.level);
+    (0..side * side).map(move |i| Section { level: job.level, x: job.x * side + i % side, z: job.z * side + i / side })
+}
+
+/// A square of chunks, row by row.
+fn look(x: i32, z: i32, side: i32) -> Result<Vec<ChunkBlocks>, String> {
     let places: Vec<ChunkPos> =
-        (0..side * side).map(|i| ChunkPos { dimension: Dimension::Overworld, x: x * side + i % side, z: z * side + i / side }).collect();
-    let chunks = server::look_from_afar(&places)?;
+        (0..side * side).map(|i| ChunkPos { dimension: Dimension::Overworld, x: x + i % side, z: z + i / side }).collect();
+    server::look_from_afar(&places)
+}
+
+/// Makes the sections of one job: each its length and its bytes.
+fn make(job: Section) -> Result<Vec<u8>, String> {
     let world = server::dimensions().into_iter().find(|d| d.dimension == Dimension::Overworld).ok_or("there is no overworld")?;
+    let n = lod::CHUNKS as i32;
+    // How many chunks along a side are one of the section's.
+    let step = 1 << (job.level - wire::BLOCKS);
+    let side = side(job.level) * n;
+    let (x, z) = (job.x * side, job.z * side);
+    let chunks = if step == 1 {
+        look(x, z, side)?
+    } else {
+        let one = |i| Ok(lod::shrink(&look((x + i % side) * step, (z + i / side) * step, step)?, step as usize));
+        (0..side * side).map(one).collect::<Result<_, String>>()?
+    };
     let mut out = Vec::new();
-    for i in 0..JOB * JOB {
-        let (sx, sz) = (i % JOB, i / JOB);
-        let n = lod::CHUNKS as i32;
-        let of = |k: i32| &chunks[((sz * n + k / n) * side + sx * n + k % n) as usize];
+    for s in sections_of(job) {
+        let of = |k: i32| &chunks[((s.z * n - z + k / n) * side + s.x * n - x + k % n) as usize];
         let land = lod::Land { chunks: (0..n * n).map(of).collect(), lowest: world.lowest, tall: world.highest - world.lowest + 1 };
-        let made = lod::section(Section { level: wire::BLOCKS, x: x * JOB + sx, z: z * JOB + sz }, &land, now());
+        let made = lod::section(s, &land, now());
         out.extend((made.len() as u32).to_le_bytes());
         out.extend(made);
     }
@@ -107,7 +135,8 @@ impl Horizons {
     /// A client asks for a section. Some: why it does not get it.
     fn wanted(&mut self, p: &Player, request: i32, level: &str, section: Section, known: bool) -> Option<Vec<u8>> {
         let no = |no, why| Some(wire::refuse(request, no, why));
-        if section.level > wire::BLOCKS {
+        let away = section.distance(p.location.x, p.location.z);
+        if section.level > WIDEST || section.level > wire::BLOCKS && away < COARSE * (1 << (section.level - wire::BLOCKS)) as f64 {
             return no(No::Split, "");
         }
         if section.level < wire::BLOCKS {
@@ -117,7 +146,7 @@ impl Horizons {
             return no(No::Never, "only the overworld is shown from afar");
         }
         // (The player goes on while the request is on its way.)
-        if section.distance(p.location.x, p.location.z) > (self.config.distance * 16 + 256) as f64 {
+        if away > (self.config.distance * 16 + 256) as f64 {
             return no(No::TooFar, "too far away");
         }
         if known {
@@ -138,7 +167,7 @@ impl Horizons {
     /// Send what is made, as much as each may get, and have the nearest of the rest made.
     fn go_on(&mut self) {
         let each = self.config.kilobytes_per_second as i64 * 1000 * PERIOD as i64 / 20;
-        let mut missing: Vec<(f64, (i32, i32))> = Vec::new();
+        let mut missing: Vec<(f64, Section)> = Vec::new();
         let ids: Vec<i32> = self.clients.iter().filter(|(_, c)| !c.wants.is_empty()).map(|(id, _)| *id).collect();
         for id in ids {
             let Some(p) = server::get_player(id) else {
@@ -170,18 +199,17 @@ impl Horizons {
             }
         }
         missing.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, (x, z)) in missing {
+        for (_, wanted) in missing {
             if self.jobs.len() >= JOBS {
                 break;
             }
-            if self.making.contains(&(x, z)) {
+            if self.making.contains(&wanted) {
                 continue;
             }
-            let input: Vec<u8> = [x.to_le_bytes(), z.to_le_bytes()].concat();
-            match server::start_job("land", &input) {
+            match server::start_job("land", &wanted.pack().to_le_bytes()) {
                 Ok(job) => {
-                    self.jobs.insert(job, (x, z));
-                    self.making.insert((x, z));
+                    self.jobs.insert(job, wanted);
+                    self.making.insert(wanted);
                 }
                 Err(e) => {
                     flint_plugin::warn!("no far land can be made now: {e}");
@@ -192,13 +220,12 @@ impl Horizons {
     }
 
     /// Take in what a job made.
-    fn keep(&mut self, (x, z): (i32, i32), land: &[u8]) {
+    fn keep(&mut self, job: Section, land: &[u8]) {
         let mut rest = land;
-        for i in 0..JOB * JOB {
+        for at in sections_of(job) {
             let Some((n, more)) = rest.split_first_chunk::<4>() else { return };
             let Some((section, more)) = more.split_at_checked(u32::from_le_bytes(*n) as usize) else { return };
             self.clock += 1;
-            let at = Section { level: wire::BLOCKS, x: x * JOB + i % JOB, z: z * JOB + i / JOB };
             self.made.insert(at, (self.clock, Rc::new(section.to_vec())));
             rest = more;
         }
@@ -283,9 +310,8 @@ impl Plugin for Horizons {
     }
 
     fn run_job(_name: String, input: Vec<u8>) -> Result<Vec<u8>, String> {
-        let (x, z) = input.split_at_checked(4).ok_or("which land?")?;
-        let number = |b: &[u8]| b.try_into().map(i32::from_le_bytes).map_err(|_| "which land?");
-        make(number(x)?, number(z)?)
+        let job = input.as_slice().try_into().map_err(|_| "which land?")?;
+        make(Section::unpack(i64::from_le_bytes(job)))
     }
 
     fn on_job_done(&mut self, job: u32, _name: String, end: Result<Vec<u8>, String>) -> Outcome {

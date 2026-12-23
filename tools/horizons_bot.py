@@ -109,25 +109,50 @@ class Mod:
 
 
 def load(op, mod, secs, pid):
-    """Asks for the land around, the nearest first, up to 100 sections at a time as the mod may."""
+    """Asks for the land around, the nearest first and coarser farther away, up to 100 sections at a
+    time as the mod may."""
     work = lambda: sum(map(int, open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[11:13])) / os.sysconf("SC_CLK_TCK")
-    cx, cz = int(op.pos[0] // 64), int(op.pos[2] // 64)
-    todo = sorted(((x, z) for x in range(-31, 32) for z in range(-31, 32)), key=lambda p: p[0] ** 2 + p[1] ** 2)
+    todo, reach = [], mod.settings * 16
+
+    def off(at, n, wide):
+        return max(n * wide - at, at - (n + 1) * wide, 0)
+
+    def cover(level, x, z):
+        wide = 1 << level
+        away = max(off(op.pos[0], x, wide), off(op.pos[2], z, wide))
+        if away > reach:
+            return
+        if level > 6 and away < 384 << (level - 6):
+            for i in range(4):
+                cover(level - 1, x * 2 + i % 2, z * 2 + i // 2)
+        else:
+            todo.append((away, level, x, z))
+
+    around = reach // 512 + 1
+    for x in range(-around, around + 1):
+        for z in range(-around, around + 1):
+            cover(9, int(op.pos[0] // 512) + x, int(op.pos[2] // 512) + z)
+    todo.sort()
+    print(f"  all the land around is {len(todo)} sections")
+    levels = {}
     mod.land.clear()
     mod.no.clear()
     began, before, waiting = time.time(), work() if pid else 0, set()
     while time.time() - began < secs and (todo or waiting):
         while todo and len(waiting) < 100:
-            x, z = todo.pop(0)
-            waiting.add(mod.ask(cx + x, cz + z))
+            _, level, x, z = todo.pop(0)
+            request = mod.ask(x, z, level=level)
+            levels[request] = level
+            waiting.add(request)
         mod.listen(0.1)
         waiting -= mod.land.keys() | mod.no.keys()
     took, n = time.time() - began, len(mod.land)
     size = sum(map(len, mod.land.values()))
-    print(f"  {n} sections in {took:.0f} s ({n * 16 / took:.0f} chunks/s), {size / n / 1000:.1f} kB each, {len(mod.no)} refused")
+    chunks = sum(16 << 2 * (levels[r] - 6) for r in mod.land if r in levels)
+    print(f"  {n} sections in {took:.0f} s ({chunks / took:.0f} chunks/s), {size / n / 1000:.1f} kB each, {len(mod.no)} refused")
     if pid:
         used = work() - before
-        print(f"  the server worked {used:.1f} s for it, {used / n / 16 * 1000:.1f} ms a chunk")
+        print(f"  the server worked {used:.1f} s for it, {used / chunks * 1000:.1f} ms a chunk")
     op.chat.clear()
     op.run("tick query", 1.0)
     print("  " + " | ".join(re.sub("§.", "", line) for line in op.chat))
@@ -146,13 +171,16 @@ def main():
     expect(mod.until(lambda: mod.settings, 10) and mod.settings == 128, f"and how far it may see ({mod.settings} chunks)")
 
     x, z = int(op.pos[0] // 64) + 12, int(op.pos[2] // 64)
-    large, small, far = mod.ask(x // 2, z // 2, level=7), mod.ask(x * 2, z * 2, level=5), mod.ask(x + 100, z)
+    large, small, far = mod.ask((x - 12) // 2, z // 2, level=7), mod.ask(x * 2, z * 2, level=5), mod.ask(x + 200, z)
+    coarse = mod.ask((x + 16) // 4, z // 4, level=8)
     known, land = mod.ask(x, z, known=True), mod.ask(x, z)
-    mod.until(lambda: land in mod.land)
-    expect(mod.no.get(large) == 3, "it is told to ask for the parts of a large section")
+    mod.until(lambda: land in mod.land and coarse in mod.land)
+    expect(mod.no.get(large) == 3, "it is told to ask for the parts of a large section near by")
     expect(mod.no.get(small) == 2 and mod.no.get(far) == 1, "and gets nothing smaller than blocks or too far away")
     expect(known in mod.same, "what it knows is not sent again")
     expect(len(mod.land.get(land, b"")) > 1000, f"land comes from where nobody has been ({len(mod.land.get(land, b''))} bytes)")
+
+    expect(len(mod.land.get(coarse, b"")) > 1000, f"and four times as wide from farther away ({len(mod.land.get(coarse, b''))} bytes)")
 
     many = [mod.ask(x + i, z + 3) for i in range(6)]
     mod.say(5, struct.pack(">i", many[5]))
@@ -160,7 +188,7 @@ def main():
 
     op.chat.clear()
     op.run("horizons", 1.0)
-    expect(any(re.search(r"HorizonOp: 6 sections sent", line) for line in op.chat), f"/horizons tells what was sent ({op.chat})")
+    expect(any(re.search(r"HorizonOp: 7 sections sent", line) for line in op.chat), f"/horizons tells what was sent ({op.chat})")
 
     if len(sys.argv) > 5:
         load(op, mod, int(sys.argv[5]), sys.argv[6] if len(sys.argv) > 6 else None)
