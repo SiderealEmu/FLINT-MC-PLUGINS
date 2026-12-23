@@ -12,15 +12,17 @@ Craft a Compendium from a book and a compass and use it, or type `/compendium` (
 `/compendium iron` opens it at what a search for "iron" finds.
 
 - **Categories:** Building Blocks, Nature, Equipment and Items hold the game's own things.
-  Every plugin that adds items has a category with its name.
-- **Search** (the spyglass): part of a name is enough, and a plugin's name works too.
-- **An item's page** shows how to make it. The hopper at the top turns to what it is used for,
-  and the arrows at the bottom to the next recipe. Click any item in a recipe for its own page.
-  Where several items will do, a click lists them all.
-- The arrow on the left goes back, the book in the middle to all the categories.
+  Every plugin that adds items has a category with its name. Big ones are divided into groups,
+  such as Stairs, Doors or Copper.
+- **Search:** part of a name is enough, and a plugin's name works too.
+- **An item's page** shows how to make it, laid out as in the crafting grid. "What it makes"
+  turns to what it is used for, and the buttons at the bottom to the next recipe. Click any item
+  in a recipe for its own page. Where several items will do, a click lists them all.
+- "Back" goes back, the house to all the categories.
 - In creative mode, an item's page has buttons to take one or a full stack.
 
-It is a screen of its own. A server can't add tabs or a panel to the inventory of the game.
+It is a drawn screen of its own (`panels/`), like that of Skills. A server can't add tabs or a
+panel to the inventory of the game.
 
 ## Permissions
 
@@ -50,3 +52,7 @@ those before it.
 - Recipes without a fixed result are not in it: fireworks, dyed armour, armour trims, copies
   of books and maps, repairs.
 - What mobs drop and what villagers sell is not in it.
+- A Bedrock form can't show an item, only a picture by its path. `assets/pictures.txt` has them
+  (the game's own by path only, none are copied); blocks show one side, flat. When a plugin gets
+  new items, run `tools/gen_item_pictures.py` again. Until then they show a tag, and the server's
+  log names them.

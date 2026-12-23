@@ -16,14 +16,17 @@ to install on their side.
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java |
-| [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
+| [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, thirteen kinds of buildings with a safe town among them, stronger monsters, three bosses and their gear |
+| [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, spoilers if you ask for them, and switches for the owner |
+| [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet |
 | [`landmarks`](landmarks) | 66 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
+| [`tidewright`](tidewright) | Boats and submarines built out of blocks: rowed, sailed or driven by Create's shafts, and dry inside at the bottom of the sea |
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals |
 | [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is |
@@ -42,7 +45,7 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.67 (the version of `flint-plugin` in `Cargo.lock`).
+built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.85 and `emotes` for 0.86.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
@@ -80,7 +83,7 @@ on a real console, phone or PC.
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
+Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/emberdeep_bot.py` for Emberdeep, `tools/biometitles_bot.py` for Biome Titles,
 `tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/guide_bot.py` for Guide,

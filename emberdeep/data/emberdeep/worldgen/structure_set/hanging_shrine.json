@@ -1,1 +1,1 @@
-{"placement":{"salt":607733120,"separation":4,"spacing":11,"type":"minecraft:random_spread"},"structures":[{"structure":"emberdeep:hanging_shrine","weight":1}]}
+{"placement":{"exclusion_zone":{"chunk_count":4,"other_set":"emberdeep:lanternhold"},"flint:exclusion_zones":[{"chunk_count":5,"other_set":"minecraft:nether_complexes"}],"salt":607733120,"separation":4,"spacing":10,"type":"minecraft:random_spread"},"structures":[{"structure":"emberdeep:hanging_shrine","weight":1}]}

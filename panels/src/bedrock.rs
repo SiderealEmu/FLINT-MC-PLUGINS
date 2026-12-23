@@ -11,6 +11,8 @@ const BELOW: usize = TAB + TABS;
 const HEADS: usize = BELOW + FOOT;
 const ALL: usize = HEADS + 3;
 const ICON: usize = 24;
+/// The most letters the path of a picture can have (`PATH` in `tools/gen_panel_screen.py`).
+const PATH: usize = 64;
 
 macro_rules! pictures {
     ($($name:literal)*) => {
@@ -110,34 +112,62 @@ fn bar(c: &Card) -> String {
     c.bar.map_or("none".into(), |full| format!("{colour}{:02}_", (full * 20.0) as u32))
 }
 
-fn button(c: &Card, words: &str) -> String {
+/// A picture for the form that takes any: its path, filled up with capitals the pack takes out
+/// again.
+fn path(c: &Card) -> String {
+    let own = format!("flint_panels/icon/{}", icon_name(&c.icon));
+    let (path, strip) = match c.picture.strip_suffix('|') {
+        _ if c.picture.is_empty() => (own.as_str(), ""),
+        Some(path) => (path, "Z"),
+        None => (c.picture.as_str(), ""),
+    };
+    let known = path.len() + strip.len() <= PATH && !path.contains(|c: char| !c.is_ascii() || c.is_ascii_uppercase());
+    let (path, strip) = if known { (path, strip) } else { (own.as_str(), "") };
+    let mut out = format!("{path}{strip}");
+    let missing = PATH.saturating_sub(out.len());
+    for (bit, letter) in ('A'..='G').enumerate().filter(|(bit, _)| missing >> bit & 1 == 1) {
+        out.extend(std::iter::repeat_n(letter, 1 << bit));
+    }
+    out
+}
+
+/// `any`: the form takes any picture.
+fn button(c: &Card, words: &str, any: bool) -> String {
+    let picture = if any { path(c) } else { icon_name(&c.icon) };
     // Dark grey cannot be read on a dark box.
-    format!("{}{}{}{}", icon_name(&c.icon), bar(c), tone(c.tone), words.replace("§8", "§7"))
+    format!("{picture}{}{}{}", bar(c), tone(c.tone), words.replace("§8", "§7"))
 }
 
 pub fn form(p: &Panel, page: usize) -> Form {
     let rows = matches!(p.body, Body::Rows(_));
+    let any = match &p.body {
+        Body::Cards(c) => c.iter().flatten().any(|c| !c.picture.is_empty()),
+        Body::Wide(c) => c.iter().any(|c| !c.picture.is_empty()),
+        _ => false,
+    };
     let foot = below(p, page, CARDS);
     let mut buttons = vec![String::new(); ALL];
     for (n, text) in buttons.iter_mut().enumerate() {
         *text = match n {
             _ if n < TAB => p.cell(page * CARDS + n).map(|c| {
                 let words = match (rows, c.about.first()) {
+                    (false, _) if any && c.value.is_empty() => format!("§f{}", c.name),
                     (false, _) => format!("§f{}\n§7{}", c.name, c.value),
                     (true, Some(about)) if c.value.is_empty() => format!("§f{}\n§7{about}", c.name),
                     (true, Some(about)) => format!("§f{} - §7{}\n§7{about}", c.name, c.value),
                     (true, None) => format!("§f{}\n§7{}", c.name, c.value),
                 };
-                button(c, &words)
+                button(c, &words, any)
             }),
-            _ if n < BELOW => p.tabs.get(n - TAB).map(|c| button(c, "")),
-            _ if n < HEADS => foot[n - BELOW].as_ref().map(|c| button(c, &format!("§f{}\n§7{}", c.name, c.value))),
+            _ if n < BELOW => p.tabs.get(n - TAB).map(|c| button(c, "", any)),
+            _ if n < HEADS => foot[n - BELOW].as_ref().map(|c| button(c, &format!("§f{}\n§7{}", c.name, c.value), any)),
             _ => matches!(p.body, Body::Cards(_) | Body::Wide(_)).then(|| p.heads[n - HEADS + 1].clone()),
         }
         .unwrap_or_default();
     }
     let (mark, words) = match &p.body {
         Body::Rows(_) => ("flint:rows:", &p.note),
+        Body::Cards(_) | Body::Wide(_) if any => ("flint:items:", &p.heads[0]),
         Body::Cards(_) | Body::Wide(_) => ("flint:cards:", &p.heads[0]),
         Body::Text(t) => ("flint:text:", t),
     };
@@ -176,6 +206,25 @@ mod tests {
         assert_eq!(f.buttons[0], "skills_mining___________g10_green___§fMining\n§7Level 7");
         assert_eq!(f.buttons[20], "skills_star_____________nonegrey____");
         assert_eq!(f.buttons.iter().filter(|b| !b.is_empty()).count(), 3);
+    }
+
+    #[test]
+    fn any_picture_can_be_on_a_card() {
+        let card = |picture: &str| Some(Card::new("skills:mining", "X").picture(picture));
+        let mut p = panel();
+        p.body = Body::Cards(vec![card("items/apple"), card("blocks/magma|"), card(""), card("items/Apple")]);
+        let Form::Buttons(f) = form(&p, 0) else { panic!("not a menu") };
+        assert!(f.title.starts_with("flint:items:"));
+        // As the pack reads it.
+        let read = |n: usize| {
+            let (head, rest) = f.buttons[n].split_at(PATH);
+            let path = (0..7).fold(head.to_string(), |t, n| t.replacen(&char::from(b'A' + n).to_string().repeat(1 << n), "", 1));
+            (path, rest.to_string())
+        };
+        let own = "flint_panels/icon/skills_mining___________";
+        assert_eq!([0, 1, 2, 3].map(|n| read(n).0), ["items/apple", "blocks/magmaZ", own, own]);
+        assert_eq!(read(0).1, "nonegrey____§fX");
+        assert_eq!(read(20).1, "nonegrey____");
     }
 
     #[test]

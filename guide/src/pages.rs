@@ -54,7 +54,7 @@ macro_rules! bundled {
         pub const BUNDLED: &[(&str, &str)] = &[$(($id, include_str!(concat!("../data/pages/", $id, ".toml")))),*];
     };
 }
-bundled!["armsmaster", "biometitles", "compendium", "create", "daybreak", "emberdeep", "essentials", "guide", "landmarks", "maps", "pangaea", "skills", "skywright", "uniquemobs", "waystones", "whatsit", "wildlands"];
+bundled!["armsmaster", "biometitles", "compendium", "create", "daybreak", "emberdeep", "emotes", "essentials", "guide", "horizons", "landmarks", "maps", "pangaea", "skills", "skywright", "tidewright", "uniquemobs", "waystones", "whatsit", "wildlands"];
 
 /// All pages, by the plugin's id.
 #[derive(Default)]

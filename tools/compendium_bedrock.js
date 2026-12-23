@@ -1,7 +1,8 @@
 // A Bedrock player opens the Compendium, leafs through it, searches and takes an item out, on
 // a running Flint server with compendium.wasm and create.wasm (offline mode, flat world,
 // reading console commands from a file):
-//   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/compendium_bedrock.js <port> <console file>
+//   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/compendium_bedrock.js <port> <console file> [<folder>]
+// The folder gets the pages, for tools/panel_preview.py.
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
 const [port, consoleFile] = [+process.argv[2], process.argv[3]]
@@ -71,54 +72,84 @@ async function main() {
   const groups = creative.groups.filter(g => g.name.endsWith(':itemGroup.name'))
   check('the creative inventory has a category for each plugin', groups.some(g => g.name.startsWith('create:')) && groups.some(g => g.name.startsWith('compendium:')), groups.map(g => [g.category, g.name]))
 
-  const idOf = n => (own.find(i => i.name === n) || {}).runtime_id
-  const custom = it => { try { return it.extra.nbt.nbt.value.display.value.Name.value } catch (e) { return undefined } }
-  let page = [], win
-  const clear = () => { for (const k of ['container_open', 'container_close', 'inventory_content', 'inventory_slot', 'modal_form_request', 'text']) got[k] = [] }
-  // The page as it is now: what came as a whole, and the slots that changed since.
-  const read = () => {
-    const open = (got.container_open || []).pop()
-    if (open) win = open.window_id
-    const all = (got.inventory_content || []).filter(p => p.window_id === win).pop()
-    if (all) page = all.input.slice()
-    for (const p of got.inventory_slot || []) if (p.window_id === win) page[p.slot] = p.item
+  // The game shows one screen at a time, and nothing new while one is still on its way out (about
+  // half a second, the chat after a command too): it says "busy" to a form.
+  const GOING = 500
+  let form, busyUntil = 0, chests = 0
+  const going = () => { busyUntil = Date.now() + GOING }
+  c.on('container_open', () => chests++)
+  c.on('modal_form_request', p => {
+    if (form || Date.now() < busyUntil) {
+      c.queue('modal_form_response', { form_id: p.form_id, has_response_data: false, has_cancel_reason: true, cancel_reason: 'busy' })
+    } else form = p
+  })
+  const shown = async () => {
+    for (let i = 0; i < 60 && !form; i++) await sleep(50)
+    return form ? JSON.parse(form.data) : {}
   }
-  const has = i => page[i] && page[i].network_id ? page[i].network_id : 0
-  let next = -101
-  const click = async (i, ms) => {
-    clear()
-    c.queue('item_stack_request', { requests: [{ request_id: next, custom_names: [], cause: 'chat_public', actions: [{ type_id: 'take', legacy_type_id: 0, count: 1,
-      source: { slot_type: { container_id: 'container', dynamic_container_id: undefined }, slot: i, stack_id: page[i].stack_id || 0 },
-      destination: { slot_type: { container_id: 'cursor', dynamic_container_id: undefined }, slot: 0, stack_id: 0 } }] }] })
-    next -= 2
-    await sleep(ms || 700)
-    read()
+  const answer = async data => {
+    const f = form
+    form = undefined
+    going()
+    c.queue('modal_form_response', { form_id: f.form_id, has_response_data: true, data: JSON.stringify(data), has_cancel_reason: false })
+    return shown()
   }
-  clear()
-  await run('/compendium', 1200)
-  read()
-  const names = page.map(custom)
-  check('the book opens at its categories', ['§eBuilding Blocks', '§eCreate', '§eCompendium'].every(n => names.includes(n)), names.filter(Boolean))
-  await click(names.indexOf('§eCreate'))
-  const listed = page.slice(0, 45).filter(it => it && it.network_id)
-  check('a category lists the plugin\'s own items', listed.length === 45 && has(0) === idOf('create:andesite_casing'), [listed.length, has(0), idOf('create:andesite_casing')])
-  await click(52, 1200)
-  const f = (got.modal_form_request || []).pop(), form = f && JSON.parse(f.data)
-  check('Search asks for a name', form && form.type === 'custom_form' && form.title === 'Compendium', form)
-  if (f) {
-    clear()
-    c.queue('modal_form_response', { form_id: f.form_id, has_response_data: true, data: JSON.stringify(['create wrench']), has_cancel_reason: false })
-    await sleep(1500)
-    read()
+  // A page's cards, buttons and tabs: the picture as the pack reads it, and the words. (It says how
+  // in panels/src/bedrock.rs.)
+  const read = f => (f.buttons || []).slice(0, 29).map(b => {
+    if (!b.text) return undefined
+    const path = [1, 2, 4, 8, 16, 32, 64].reduce((p, n, i) => p.replace('ABCDEFG'[i].repeat(n), ''), b.text.slice(0, 64)).replace('Z', '')
+    const [name, value] = b.text.slice(76).replace(/§./g, '').split('\n')
+    return { path, name, value: value || '' }
+  })
+  const save = (f, name) => { if (process.argv[4]) fs.writeFileSync(`${process.argv[4]}/${name}.json`, JSON.stringify(f)) }
+  const names = p => p.map(x => x && x.name)
+  going()
+  await run('/compendium')
+  let f = await shown(), p = read(f)
+  save(f, 'home')
+  check('the book opens at its categories, right after the command', f.title.startsWith('flint:items:') && ['Building Blocks', 'Create', 'Compendium'].every(n => names(p).includes(n)), names(p))
+  const go = async name => {
+    const at = names(p).indexOf(name)
+    if (at < 0) return check(`there is a "${name}" to press`, false, names(p))
+    f = await answer(at)
+    p = read(f)
   }
-  const wrench = idOf('create:wrench')
-  check('and opens what it finds, with its recipe', has(4) === wrench && has(25) === wrench && has(23) === idOf('minecraft:crafting_table'), [has(4), has(25), has(23), wrench])
+  await go('Building Blocks')
+  save(f, 'groups')
+  check('a big category has groups', ['Stairs', 'Slabs', 'Copper'].every(n => names(p).includes(n)), names(p))
+  await go('Stairs')
+  save(f, 'list')
+  check('a group lists its items with their pictures', p.slice(0, 20).every(x => x && /^(blocks|items)\//.test(x.path)) && p[3].name === 'Oak Stairs' && p[3].path === 'blocks/planks_oak', p.slice(0, 4))
+  await go('Next page')
+  check('and has more pages', p.slice(0, 20).every(Boolean) && !names(p).includes('Stone Stairs') && f.title.includes('2 of'), f.title)
+  f = await answer(20) // (The first tab, a house, is the way to the first page.)
+  p = read(f)
+  await go('Create')
+  save(f, 'create')
+  check('a plugin\'s category has groups too', names(p).includes('Stone') && p.slice(0, 20).some(x => x && /\/create\//.test(x.path)), p.slice(0, 20))
+  f = await answer(names(p).indexOf('Search'))
+  check('Search asks for a name', f.type === 'custom_form' && f.title.includes('Compendium'), f)
+  f = await answer(['create wrench']); p = read(f)
+  save(f, 'item')
+  const at = n => p[n] && p[n].name
+  check('and opens what it finds, with its recipe', at(0) === 'Wrench' && at(11) === 'Wrench' && at(3) === 'Crafting Table' && p[0].path === 'items/create/wrench', p.slice(0, 20).filter(Boolean))
   await run('/clear')
-  await click(39)
+  form = undefined // (The scripted player typed over the page.)
+  going()
+  await run('/compendium create wrench')
+  f = await shown(); p = read(f)
+  await go('Take 1')
+  check('a creative player can take it, and stays on the page', at(0) === 'Wrench', p.slice(0, 4))
   const have = await run('/clear')
-  check('a creative player can take it', have.some(t => /\b1\b/.test(t)), have)
-  await click(53)
-  check('the last button closes the book', (got.container_close || []).length === 1, got.container_close)
+  check('and has it then', have.some(t => /\b1\b/.test(t)), have)
+  await go('Back')
+  check('Back leads back', names(p).includes('Building Blocks'), names(p))
+  const id = form.form_id
+  form = undefined
+  c.queue('modal_form_response', { form_id: id, has_response_data: false, has_cancel_reason: true, cancel_reason: 'closed' })
+  await sleep(1000)
+  check('closing the book closes it', !form && !chests, [form, chests])
   c.close()
   process.exit(failed ? 1 : 0)
 }

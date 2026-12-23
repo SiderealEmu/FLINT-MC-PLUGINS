@@ -1,1 +1,1 @@
-{"placement":{"salt":73650214,"separation":12,"spacing":30,"type":"minecraft:random_spread"},"structures":[{"structure":"emberdeep:ember_foundry","weight":1}]}
+{"placement":{"exclusion_zone":{"chunk_count":8,"other_set":"emberdeep:lanternhold"},"flint:exclusion_zones":[{"chunk_count":9,"other_set":"minecraft:nether_complexes"},{"chunk_count":10,"other_set":"emberdeep:cinder_citadel"}],"salt":73650214,"separation":9,"spacing":22,"type":"minecraft:random_spread"},"structures":[{"structure":"emberdeep:ember_foundry","weight":1}]}
