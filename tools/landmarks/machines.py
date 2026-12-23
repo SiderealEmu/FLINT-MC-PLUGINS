@@ -40,7 +40,7 @@ def mill(c, w, x, y, z, n, s, wall):
         c.box(q, y + 1, z + k, q, y + 5, z + k, 'water[level=8]'); c.set(q, y + 6, z + k, 'water[level=0]')
         c.set(q, y, z + k, 'water[level=0]'); c.set(x, y, z + k, 'water[level=0]')
         c.box(x, y + 1, z + k, x, y + 2, z + k, 'air'); c.box(x, y + 4, z + k, x, y + 7, z + k, wall)
-        one(w, x, y + 3, z + k, 'water_wheel', 'barrel[facing=up,open=false]' if False else 'stripped_dark_oak_log[axis=z]', axis='z')
+        one(w, x, y + 3, z + k, 'water_wheel', 'stripped_dark_oak_log[axis=z]', axis='z')
     c.box(x - s, y - 1, z - 1, x - s, y, z + n, wall)
 
 
@@ -148,7 +148,7 @@ def clock_tower():
         c.box(p[0], 45, p[2], p[0], 51, p[2], CHAIN); c.set(p[0], 44, p[2], lamp(hang=True))
     c.set(-5, 34, 6, 'crafting_table'); c.set(-6, 34, 5, 'smithing_table'); c.bed(-3, 34, 7, 'west', 'yellow'); c.set(-7, 34, 7, 'bookshelf'); c.set(-7, 35, 7, 'bookshelf'); c.set(-7, 34, 6, 'bookshelf')
     c.chest(-6, 34, 1, 'clockwork', 'east'); w.gift(-6, 34, 1); c.chest(5, 1, -5, 'clockwork', 'west'); c.chest(-5, 1, 2, 'cabin', 'east', 'barrel')
-    c.guard(-2, 1, 1, 'zombie', 'Bell Ringer', head='golden_helmet', chest='leather_chestplate', health=30); c.guard(3, 34, 3, 'skeleton', 'Night Watch', head='iron_helmet', hand='crossbow' if False else 'bow', health=30); c.guard(-3, 34, -5, 'zombie', 'Keeper of Hours', head='golden_helmet', chest='golden_chestplate', hand='golden_axe', health=50)
+    c.guard(-2, 1, 1, 'zombie', 'Bell Ringer', head='golden_helmet', chest='leather_chestplate', health=30); c.guard(3, 34, 3, 'skeleton', 'Night Watch', head='iron_helmet', hand='bow', health=30); c.guard(-3, 34, -5, 'zombie', 'Keeper of Hours', head='golden_helmet', chest='golden_chestplate', hand='golden_axe', health=50)
     c.vines(.008)
     place('clock_tower', 'Clock Tower', 'Four faces, one for each road. The town is gone, but somebody still winds the clock.', c, land(PLAINS, FOREST, TAIGA, MEADOW, SAVANNA, SNOW), 'land', 10, 'large', icon='clock')
 
@@ -250,7 +250,7 @@ def fairground():
         x, z = round(math.cos(a) * 21.5), round(math.sin(a) * 21.5)
         c.set(x, 0, z, 'stone_bricks'); c.box(x, 1, z, x, 4, z, 'dark_oak_fence'); c.set(x, 5, z, lamp()); c.set(x, 3, z, 'dark_oak_fence')
     c.box(-3, 1, 22, -3, 6, 22, 'dark_oak_log[axis=y]'); c.box(3, 1, 22, 3, 6, 22, 'dark_oak_log[axis=y]'); c.box(-4, 7, 22, 4, 7, 22, 'red_concrete'); c.box(-2, 6, 22, 2, 6, 22, 'yellow_concrete'); c.set(-1, 5, 22, lamp(hang=True)); c.set(1, 5, 22, lamp(hang=True))
-    c.guard(-10, 1, 9, 'zombie', 'Ticket Seller', head='golden_helmet', health=30); c.guard(4, 1, 13, 'zombie', 'Late Guest', head='leather_helmet'); c.guard(15, 1, -8, 'skeleton', 'Sharpshooter', head='leather_helmet', hand='bow'); c.guard(-1, 1, 3, 'zombie', 'Late Guest', chest='leather_chestplate')
+    c.guard(-10, 1, 9, 'zombie', 'Ticket Seller', head='golden_helmet', health=30); c.guard(4, 1, 13, 'zombie', 'Late Guest', head='leather_helmet'); c.guard(15, 1, -8, 'skeleton', 'Sharpshooter', head='leather_helmet', hand='bow'); c.guard(-1, 1, 3, 'zombie', 'Late Guest', head='chainmail_helmet', chest='leather_chestplate')
     place('fairground', 'Forgotten Fairground', 'The lights are on and the wheel is waiting. Nobody has bought a ticket for years.', c, land(PLAINS, SAVANNA, MEADOW, FOREST), 'land', 9, 'large', icon='firework_rocket')
 
 
@@ -277,12 +277,12 @@ def workshop():
     beam = CHAIN.replace('axis=y', 'axis=x')
     shaft(w, (-1, 5, Z), (2, 5, Z), beam); one(w, -2, 5, Z, 'mechanical_press', 'waxed_copper_block', facing='east'); w.put(-3, 5, Z, 'create:shaft[axis=x]', beam)
     gearbox(w, -4, 5, Z, 'z'); shaft(w, (-7, 5, Z), (-5, 5, Z), beam); one(w, -8, 5, Z, 'flywheel', 'waxed_cut_copper', axis='x')
-    w.put(-2, 3, Z, 'create:depot', 'polished_andesite_slab[type=bottom,waterlogged=false]' if False else 'polished_andesite'); c.box(-2, 1, Z, -2, 2, Z, 'polished_andesite')
+    w.put(-2, 3, Z, 'create:depot', 'polished_andesite'); c.box(-2, 1, Z, -2, 2, Z, 'polished_andesite')
     shaft(w, (-4, 3, Z), (-4, 4, Z)); cog(w, -4, 2, Z); w.put(-4, 2, Z + 1, 'create:millstone', 'smooth_stone'); c.set(-4, 1, Z + 1, 'polished_andesite'); c.set(-4, 1, Z, 'polished_andesite')
-    cog(w, -4, 6, Z); w.put(-4, 6, Z + 1, 'create:mechanical_mixer', 'waxed_copper_block'); w.put(-4, 4, Z + 1, 'create:basin', 'cauldron') if False else None
+    cog(w, -4, 6, Z); w.put(-4, 6, Z + 1, 'create:mechanical_mixer', 'waxed_copper_block')
     c.set(-1, 1, 3, 'crafting_table'); c.set(-2, 1, 3, 'smithing_table'); c.set(-6, 1, 3, 'anvil[facing=west]'); c.set(2, 1, 3, 'fletching_table'); c.box(-6, 1, -2, -6, 1, 1, slab('spruce', 'top')); c.set(-6, 2, 0, candle(2)); c.set(-6, 2, -1, 'waxed_copper_grate[waterlogged=false]')
     c.chest(-6, 1, 2, 'clockwork', 'east'); w.gift(-6, 1, 2); c.chest(3, 1, 3, 'cabin', 'north', 'barrel'); c.set(-6, 1, -3, 'barrel[facing=up,open=false]')
-    c.set(0, 7, 1, lamp(hang=True)); c.set(0, 8, 1, 'spruce_planks'); c.set(-5, 7, 2, lamp(hang=True)); c.set(-5, 8, 2, 'spruce_planks')
+    c.box(-6, 8, 1, 6, 8, 1, 'stripped_dark_oak_log[axis=x]'); c.set(1, 7, 1, lamp(hang=True)); c.set(-4, 7, 1, lamp(hang=True))
     for q in ((9, 3), (9, 2), (-9, 4)):
         c.set(q[0], 1, q[1], c.r.choice(['spruce_log[axis=x]', 'waxed_copper_block', HAY]))
     c.mob(1, 1, 0, 'villager', VillagerData={'type': 'minecraft:plains', 'profession': 'minecraft:toolsmith', 'level': 3}); c.mob(-10, 1, -1, 'cat')
@@ -373,6 +373,12 @@ def hull(c, at):
     return seen
 
 
+def room(ship, down=0, up=0, low=-99):
+    """The box a ship fills, and so far below and above it."""
+    lo, hi = [min(p[i] for p in ship) - 1 for i in range(3)], [max(p[i] for p in ship) + 1 for i in range(3)]
+    return (lo[0], max(low, lo[1] - down), lo[2]), (hi[0], hi[1] + up, hi[2])
+
+
 def airship(c, w, x, y, z, half, r, cloth, table='airship'):
     """A blimp whose deck is at y, her nose to the north, at home at x z. Gives her helm."""
     sw = lambda name, X, Y, Z, plain, **k: w.put(X, Y, Z, st('skywright:' + name, **k), plain)
@@ -422,7 +428,7 @@ def airship(c, w, x, y, z, half, r, cloth, table='airship'):
     lost = [p for p in skin if p not in ship]
     assert not lost and len(ship) <= 1100, (len(lost), len(ship))
     print('airship of', len(ship), 'blocks')
-    return helm
+    return helm, ship
 
 
 def around(helm, r, side=-1, n=16, up=0):
@@ -478,14 +484,14 @@ def mast():
         c.box(x, D + 1, z, x, D + 4, z, 'dark_oak_fence'); c.set(x, D + 5, z, lamp())
     c.box(-4, D + 1, 0, -4, D + 9, 0, 'stripped_dark_oak_log[axis=y]'); c.flag(-4, D + 10, 0, 'orange', 4)
     w = c.work('skywright', 0, 1, 1)
-    helm = airship(c, w, S, D, 0, 17, 5.1, hoops('orange', 'white'))
+    helm, ship = airship(c, w, S, D, 0, 17, 5.1, hoops('orange', 'white'))
     home = [v + .5 for v in helm]
-    w.sail(helm, 'The Morning Post', [(*home, 700)] + around(helm, 46))
+    w.sail(helm, 'The Morning Post', [(*home, 900)] + around(helm, 46), room(ship))
     # the harbour master's things
     c.chest(3, 1, -3, 'airship', 'west'); c.chest(-3, D + 1, -3, 'airship', 'south', 'barrel'); c.set(-3, 1, -3, 'cartography_table'); c.bed(-3, 1, 1, 'south', 'orange'); c.set(3, 1, 2, 'barrel[facing=up,open=false]'); c.set(3, 1, 3, HAY); c.set(2, 5, 2, lamp(hang=True)); c.set(-2, 5, -2, lamp(hang=True)); c.furnace(3, 1, 0, 'west')
     c.set(3, D + 1, 3, 'barrel[facing=up,open=false]'); c.set(2, D + 1, 3, 'spruce_planks'); c.set(3, D + 2, 3, lamp())
     c.mob(1, 1, 2, 'villager', VillagerData={'type': 'minecraft:plains', 'profession': 'minecraft:cartographer', 'level': 3}); c.mob(2, D + 1, 1, 'villager')
-    place('airship_mast', 'Airship Mast', 'The mail comes by air here. Climb up and wait: she never stays long, but she always comes back.', c, land(PLAINS, SAVANNA, MEADOW, DESERT, TAIGA, SNOW), 'land', 11, 'large', icon='orange_wool')
+    place('airship_mast', 'Airship Mast', 'The mail comes by air here. She never stays long, but she always comes back.', c, land(PLAINS, SAVANNA, MEADOW, DESERT, TAIGA, SNOW), 'land', 11, 'large', icon='orange_wool')
 
 
 def wandering():
@@ -498,16 +504,22 @@ def wandering():
         x, z = round(math.cos(a) * 11), round(math.sin(a) * 14)
         c.set(x, 0, z, 'stone_bricks'); c.set(x, 1, z, lamp())
     c.box(-12, 1, -3, -12, 6, -3, 'dark_oak_fence'); c.box(-11, 6, -3, -9, 6, -3, 'red_wool'); c.box(-11, 5, -3, -11, 5, -3, 'white_wool'); c.set(-12, 0, -3, 'stone_bricks')
+    # steps to her deck, which lies four blocks up when she is down
+    for k in range(4):
+        c.box(8 - k, k + 1, -1, 8 - k, k + 1, 1, stairs('spruce', 'west')); c.box(8 - k, 1, -1, 8 - k, k, 1, 'spruce_planks') if k else None
+    c.box(4, 4, -1, 4, 4, 1, 'spruce_planks'); c.box(4, 1, -1, 4, 3, -1, 'dark_oak_fence'); c.box(4, 1, 1, 4, 3, 1, 'dark_oak_fence')
+    for z in (-2, 2):
+        c.box(5, 1, z, 5, 5, z, 'dark_oak_fence'); c.set(5, 6, z, lamp())
     c.box(-11, 1, 6, -9, 1, 6, 'spruce_planks'); c.chest(-12, 1, 6, 'camp', 'south', 'barrel')
     w = c.work('skywright', 0, 1, 0)
-    helm = airship(c, w, 0, Y, 0, 17, 5.1, bands('red', 'white'))
+    helm, ship = airship(c, w, 0, Y, 0, 17, 5.1, bands('red', 'white'))
     # a rope down to the field, while nobody flies her
     c.set(3, Y, 0, 'spruce_planks'); rope(c, w, 3, Y - 1, 0)
     home = [v + .5 for v in helm]
     # She rises, goes round, and comes down to let people on.
-    w.sail(helm, 'The Idle Duchess', [(home[0], home[1] - Y + 4, home[2], 600)] + around(helm, 70, 1, 20))
+    w.sail(helm, 'The Idle Duchess', [(home[0], home[1] - Y + 4, home[2], 900)] + around(helm, 70, 1, 20), room([(x, y - Y + 4, z) for x, y, z in ship], low=3))
 
-    place('wandering_blimp', 'Wandering Blimp', 'She goes round and round, and comes down once in a while. Nobody has told her that she may stop.', c, land(PLAINS, SAVANNA, MEADOW, DESERT, SNOW), 'land', 10, 'large', icon='red_wool')
+    place('wandering_blimp', 'Wandering Blimp', 'She goes round and round. Nobody has told her that she may stop.', c, land(PLAINS, SAVANNA, MEADOW, DESERT, SNOW), 'land', 10, 'large', icon='red_wool')
 
 
 def rope(c, w, x, y, z, y1=2):
@@ -557,7 +569,7 @@ def balloonist():
     assert all(p in ship for p in bag) and len(ship) < 400, (len(ship), len(bag), sum(p not in ship for p in bag))
     print('balloon of', len(ship), 'blocks')
     home = [v + .5 for v in helm]
-    w.sail(helm, 'Wind and Weather', [(*home, 900), (home[0], home[1] + 40, home[2], 0)] + around(helm, 26, 1, 12, 40) + [(home[0], home[1] + 40, home[2], 40)])
+    w.sail(helm, 'Wind and Weather', [(*home, 900), (home[0], home[1] + 40, home[2], 0)] + around(helm, 26, 1, 12, 40) + [(home[0], home[1] + 40, home[2], 40)], room(ship, up=14, low=2))
     c.mob(-3, 1, 1, 'villager', VillagerData={'type': 'minecraft:plains', 'profession': 'minecraft:cartographer', 'level': 2})
     place('balloon_camp', "Balloonist's Camp", 'The balloon goes up, looks around and comes back down. So does the balloonist.', c, land(PLAINS, SAVANNA, MEADOW, DESERT, SNOW), 'wayside', 9, 'small', icon='light_blue_wool')
 

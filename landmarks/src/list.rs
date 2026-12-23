@@ -73,7 +73,7 @@ pub static PLACES: &[Place] = &[
     Place { id: "clock_tower", name: "Clock Tower", about: "Four faces, one for each road. The town is gone, but somebody still winds the clock.", group: Land, size: Large, weight: 10, boss: None, icon: "minecraft:clock" },
     Place { id: "fairground", name: "Forgotten Fairground", about: "The lights are on and the wheel is waiting. Nobody has bought a ticket for years.", group: Land, size: Large, weight: 9, boss: None, icon: "minecraft:firework_rocket" },
     Place { id: "workshop", name: "Tinker's Workshop", about: "Everything in it is half finished, except the part that makes the noise.", group: Land, size: Medium, weight: 11, boss: None, icon: "minecraft:crafting_table" },
-    Place { id: "airship_mast", name: "Airship Mast", about: "The mail comes by air here. Climb up and wait: she never stays long, but she always comes back.", group: Land, size: Large, weight: 11, boss: None, icon: "minecraft:orange_wool" },
-    Place { id: "wandering_blimp", name: "Wandering Blimp", about: "She goes round and round, and comes down once in a while. Nobody has told her that she may stop.", group: Land, size: Large, weight: 10, boss: None, icon: "minecraft:red_wool" },
+    Place { id: "airship_mast", name: "Airship Mast", about: "The mail comes by air here. She never stays long, but she always comes back.", group: Land, size: Large, weight: 11, boss: None, icon: "minecraft:orange_wool" },
+    Place { id: "wandering_blimp", name: "Wandering Blimp", about: "She goes round and round. Nobody has told her that she may stop.", group: Land, size: Large, weight: 10, boss: None, icon: "minecraft:red_wool" },
     Place { id: "balloon_camp", name: "Balloonist's Camp", about: "The balloon goes up, looks around and comes back down. So does the balloonist.", group: Wayside, size: Small, weight: 9, boss: None, icon: "minecraft:light_blue_wool" },
 ];

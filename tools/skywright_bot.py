@@ -371,7 +371,7 @@ def main():
     op.use_on(200, h + 1, 200)
     op.pump(1.0)
     d_, _ = answer(0)
-    t = json.dumps(d_)
+    t = json.dumps(d_).replace("\\n", " ")  # wherever the lines break
     expect("Wheels: 4" in t and "drives on her wheels" in t, f"the helm says what her wheels carry ({t[:300]})")
     op.pump(0.5)
 

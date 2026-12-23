@@ -87,10 +87,10 @@ class Work:
         """A chest that also gets a few of the plugin's own things."""
         self.gifts.append((x, y, z))
 
-    def sail(self, helm, name, legs):
+    def sail(self, helm, name, legs, room):
         """The blocks that hang together at `helm` cast off and go this round: (x, y, z of
-        the helm, ticks to wait there)."""
-        self.ship = (helm, name, legs)
+        the helm, ticks to wait there). Trees that have grown into `room`, a box, go."""
+        self.ship = (helm, name, legs, room)
 
     def done(self, id):
         self.id = f'{id}.{self.n}'

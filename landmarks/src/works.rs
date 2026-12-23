@@ -51,6 +51,8 @@ pub struct Voyage {
     pub name: &'static str,
     /// Where the middle of the helm goes, and how many ticks it waits there.
     pub legs: &'static [(f64, f64, f64, u32)],
+    /// The box she needs for herself at home.
+    pub room: (Cell, Cell),
 }
 
 /// Every marker has this, and one more with the id of its work after it.
@@ -105,6 +107,12 @@ fn turned_block(block: &str, q: i32) -> String {
         })
         .collect();
     format!("{id}[{}]", props.join(","))
+}
+
+/// Whether a block is part of a tree that grew by itself.
+fn of_a_tree(block: &str) -> bool {
+    let id = block.split('[').next().unwrap_or(block).trim_start_matches("minecraft:");
+    id.ends_with("_leaves") || (id.ends_with("_log") && !id.starts_with("stripped_")) || matches!(id, "vine" | "bee_nest" | "cocoa")
 }
 
 /// The work a marker stands for, from its data.
@@ -189,6 +197,9 @@ impl Site {
                 return Err(format!("there is no {block}"));
             }
         }
+        if let Some(v) = &self.work.voyage {
+            self.clear(v.room);
+        }
         for (block, at) in &blocks {
             server::set_block(*at, block)?;
         }
@@ -206,6 +217,20 @@ impl Site {
             }
         }
         Ok(())
+    }
+
+    /// Trees are planted after the buildings stand, and may have grown into a ship.
+    fn clear(&self, (a, b): (Cell, Cell)) {
+        for x in a.0..=b.0 {
+            for y in a.1..=b.1 {
+                for z in a.2..=b.2 {
+                    let at = self.block((x, y, z));
+                    if of_a_tree(&server::get_block(at)) {
+                        let _ = server::set_block(at, "minecraft:air");
+                    }
+                }
+            }
+        }
     }
 
     /// What Create is told (create/README.md, "Machines that another plugin builds").
@@ -246,6 +271,16 @@ impl Site {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_trees_are_cleared_away() {
+        for b in ["minecraft:oak_leaves[distance=1]", "minecraft:oak_log[axis=y]", "minecraft:vine[up=true]"] {
+            assert!(of_a_tree(b), "{b}");
+        }
+        for b in ["minecraft:stripped_dark_oak_log[axis=y]", "minecraft:air", "minecraft:cave_vines_plant[berries=true]", "minecraft:oak_planks"] {
+            assert!(!of_a_tree(b), "{b}");
+        }
+    }
 
     #[test]
     fn blocks_turn_with_their_building() {

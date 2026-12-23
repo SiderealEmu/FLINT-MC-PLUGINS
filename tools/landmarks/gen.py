@@ -92,9 +92,9 @@ def write():
             f.write('        ],\n')
             f.write(f'        glue: &[{", ".join(f"({cell(a)}, {cell(b)})" for a, b in w.glued)}],\n        start: &[{", ".join(map(cell, w.started))}],\n        gifts: &[{", ".join(map(cell, w.gifts))}],\n')
             if w.ship:
-                helm, name, legs = w.ship
+                helm, name, legs, room = w.ship
                 legs = ', '.join('(%.1f, %.1f, %.1f, %d)' % (l[0] - w.at[0], l[1] - w.at[1], l[2] - w.at[2], l[3]) for l in legs)
-                f.write(f'        voyage: Some(Voyage {{ helm: {cell(helm)}, name: {rust(name)}, legs: &[{legs}] }}),\n')
+                f.write(f'        voyage: Some(Voyage {{ helm: {cell(helm)}, name: {rust(name)}, legs: &[{legs}], room: ({cell(room[0])}, {cell(room[1])}) }}),\n')
             else:
                 f.write('        voyage: None,\n')
             f.write('    },\n')

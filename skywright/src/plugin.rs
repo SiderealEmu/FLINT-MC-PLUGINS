@@ -11,6 +11,7 @@ use crate::course::{self, Course};
 use crate::deck::{self, Pose, Walker};
 use crate::flight::{self, Helm, Motion, Rig, Used};
 use crate::hull::{self, Block, Cell, Trouble};
+use crate::near;
 use crate::orders;
 use crate::store::{self, Berth, Spot};
 use crate::world;
@@ -257,7 +258,10 @@ impl Ship {
             return;
         }
         for s in self.shown.iter().filter(|s| matches!(s.part, Part::Blades(_))) {
-            if let Err(e) = server::spin_model(s.entity, ModelAxis::Z, degrees) {
+            // One that is out of everybody's sight is shown afresh when somebody comes.
+            if let Err(e) = server::spin_model(s.entity, ModelAxis::Z, degrees)
+                && server::get_entity(s.entity).is_some()
+            {
                 warn!("an airscrew of {} does not turn: {e}", self.name);
             }
         }
@@ -278,6 +282,29 @@ impl Ship {
             }
             self.rolling.insert(s.entity, degrees);
         }
+    }
+
+    /// While nobody is near she is not in the world, but still keeps time: whoever waits at
+    /// one of her stops sees her come back.
+    fn keep_to_course(&mut self) {
+        if self.doubt.is_none()
+            && let Some(course) = &mut self.course
+        {
+            self.motion = course.step(&self.motion, self.rig.ahead);
+        }
+    }
+
+    /// How far the nearest player is from the end of her that is farthest from them.
+    fn far(&self, players: &[Location]) -> Option<f64> {
+        let [x, _, z] = self.motion.pos;
+        let long = self.skin.iter().map(|c| c[0].abs().max(c[2].abs())).max().unwrap_or(0) as f64;
+        players.iter().filter(|p| p.dimension == self.dimension).map(|p| (p.x - x).abs().max((p.z - z).abs()) + long).reduce(f64::min)
+    }
+
+    /// Whether the server still has all of her: a look at some of her entities, which are in
+    /// every chunk she reaches into.
+    fn whole(&self) -> bool {
+        self.shown.iter().step_by(self.shown.len() / 40 + 1).all(|s| server::get_entity(s.entity).is_some())
     }
 
     fn hide(&mut self) {
@@ -411,6 +438,11 @@ pub struct Skywright {
     last_use: HashMap<i32, u64>,
     /// Whether hulls can pass a place, remembered for a second.
     open: HashMap<(i64, Cell), bool>,
+    /// How near somebody must be for a ship to be shown.
+    reach: near::Reach,
+    /// Where the server put a ship's entities away before she could be taken out of the
+    /// world: they come back there with their chunk, and belong to no ship any more.
+    lost: Vec<Location>,
     tick: u64,
 }
 
@@ -1081,6 +1113,7 @@ impl Skywright {
     }
 
     fn wake_and_rest(&mut self) {
+        let players: Vec<Location> = server::online_players().into_iter().map(|p| p.location).collect();
         for i in 0..self.ships.len() {
             let s = &self.ships[i];
             if s.doubt.is_some() {
@@ -1088,18 +1121,39 @@ impl Skywright {
             }
             let [x, y, z] = s.motion.pos;
             let c = world::cell_of([x, y, z]);
-            let loaded = server::is_loaded(BlockPos::in_dimension(s.dimension, c[0], c[1], c[2]));
-            if loaded && !s.awake() {
+            let far = s.far(&players);
+            let mut there = server::is_loaded(BlockPos::in_dimension(s.dimension, c[0], c[1], c[2])) && self.reach.shows(far, s.awake());
+            if s.awake() && !s.whole() {
+                self.reach.lost_at(far.unwrap_or(f64::INFINITY));
+                self.lost.push(Location::in_dimension(s.dimension, x, y, z));
+                there = false;
+            }
+            let s = &self.ships[i];
+            if there && !s.awake() {
                 self.sweep(Location::in_dimension(s.dimension, x, y, z));
-                self.ships[i].show();
-                self.seat_returning(i);
-            } else if !loaded && s.awake() {
                 let s = &mut self.ships[i];
-                s.motion.vel = [0.0; 3];
-                s.motion.spin = 0.0;
+                s.show();
+                if s.course.is_some() {
+                    s.save();
+                    store::set_course(s.id, s.course.as_ref());
+                }
+                self.seat_returning(i);
+            } else if !there && s.awake() {
+                let s = &mut self.ships[i];
+                if s.course.is_none() {
+                    s.motion.vel = [0.0; 3];
+                    s.motion.spin = 0.0;
+                }
                 s.save();
                 s.hide();
             }
+        }
+        let back = |l: &Location| players.iter().any(|p| p.dimension == l.dimension && (p.x - l.x).abs().max((p.z - l.z).abs()) < near::LEAST);
+        let (now, later) = std::mem::take(&mut self.lost).into_iter().partition(back);
+        self.lost = later;
+        let now: Vec<Location> = now;
+        for l in now {
+            self.sweep(l);
         }
     }
 
@@ -1460,6 +1514,9 @@ impl Plugin for Skywright {
             if s.awake() {
                 s.save();
                 s.hide();
+            } else if s.course.is_some() && s.doubt.is_none() {
+                s.save();
+                store::set_course(s.id, s.course.as_ref());
             }
         }
         for s in self.unsaved.drain() {
@@ -1486,6 +1543,8 @@ impl Plugin for Skywright {
         for i in 0..self.ships.len() {
             if self.ships[i].awake() {
                 self.fly(i);
+            } else {
+                self.ships[i].keep_to_course();
             }
         }
         if self.tick % 200 == 0 {
