@@ -224,7 +224,7 @@ def stones():
         c = Build(f'arch{v}')
         s = OLD if v else {'sandstone': 3, 'cut_sandstone': 3, 'chiseled_sandstone': 1}
         for x in (-7, 7):
-            c.box(x - 1, 0, -2, x + 1, 10, 2, s)
+            c.box(x - 1, 0, -2, x + 1, 13, 2, s)  # up into the arch
             c.box(x - 2, 0, -3, x + 2, 1, 3, s)
         for x in range(-8, 9):
             y = 9 + round(math.sqrt(max(0, 1 - (x / 7.5) ** 2)) * 5)
@@ -253,6 +253,7 @@ def shrines():
         c.box(-2, 1, -3, 2, 1, -1, 'polished_andesite'); c.box(-1, 2, -3, 1, 3, -2, wood + '_planks'); c.set(0, 2, -2, 'air'); c.set(0, 3, -2, 'air')
         c.set(0, 2, -3, 'gold_block' if not v else 'emerald_block')
         c.gable(-1, -3, 1, -2, 4, wood)
+        c.box(0, 4, -3, 0, 5, -2, wood + '_planks')  # closed up to the ridge
         for x in (-2, 2):
             c.set(x, 2, -1, lamp(lampk))
         c.chest(0, 1, -4, 'shrine', 'north')

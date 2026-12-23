@@ -90,10 +90,11 @@ def colossus():
             c.set(x, y, z, CHAIN); y -= 1
     c.seal(0, 24, -6, 'chiseled_tuff_bricks')
     c.chest(13, 24, 2, 'colossus', 'north'); c.chest(-13, 24, 2, 'colossus', 'north'); c.chest(12, 11, -17, 'tower', 'south')
-    for y in range(24, 63):  # to the head
-        c.set(0, y, -16, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -17, 'polished_tuff') if y < 46 else None
+    for y in range(24, 46):  # to the head
+        c.set(0, y, -17, 'polished_tuff')
+    c.box(0, 45, -16, 0, 50, -16, 'polished_tuff')
     for y in range(45, 63):
-        c.set(0, y, -16, 'polished_tuff'); c.set(0, y, -7, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -8, 'polished_tuff'); c.set(0, y, -6, 'air')
+        c.set(0, y, -7, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -8, 'polished_tuff'); c.set(0, y, -6, 'air')
     c.box(0, 46, -15, 0, 48, -7, 'air'); c.box(0, 45, -15, 0, 45, -15, 'ladder[facing=south,waterlogged=false]'); c.box(0, 46, -15, 0, 47, -15, 'air')
     for y in range(24, 47):
         c.set(0, y, -15, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -16, 'polished_tuff')
@@ -222,6 +223,10 @@ def ziggurat():
         c.box(-4, max(0, y - 6), z, 4, y - 1, z, s); c.box(-4, y, z, 4, y, z, stairs('smooth_sandstone', 'north')); c.box(-4, y + 1, z, 4, y + 5, z, 'air')
         for e in (-5, 5):
             c.box(e, max(0, y - 5), z, e, y + 1, z, red)
+        for x in range(-5, 6):  # solid down to the terrace below it
+            k = y - (7 if abs(x) < 5 else 6)
+            while k >= 0 and c.b.get((x, k, z), 'air') == 'air':
+                c.set(x, k, z, 'sandstone' if abs(x) < 5 else c.pick(s)); k -= 1
     last = B + 9 - 10
     # the temple on top
     c.box(-9, top - 1, -9, 9, top - 1, 10, 'smooth_red_sandstone')
@@ -730,7 +735,7 @@ def cathedral():
         for x in range(-W - 1, W + 2):
             h = H + round(math.sqrt(max(0, 1 - (x / (W + 2)) ** 2)) * 10)
             for y in range(H, h + 1):
-                c.set(x, y, z, c.pick(s) if y > h - 2 or abs(z) >= L else 'air')
+                c.set(x, y, z, c.pick(s) if y > h - 2 or abs(z) >= L or abs(x) >= W else 'air')
         if z % 6 == 0 and abs(z) < L:
             under = lambda x: H - 2 + round(math.sqrt(1 - (x / (W + 2)) ** 2) * 10)
             for x in range(-W + 1, W):  # ribs along the inside of the vault
