@@ -1,0 +1,1 @@
+{"criteria":{"told":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Ring the bell in the Sunken City, and win","frame":"challenge","icon":{"id":"minecraft:bell"},"show_toast":true,"title":"Long Live the Sea"},"parent":"fathoms:found/sunken_city"}

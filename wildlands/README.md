@@ -44,6 +44,7 @@ a few biomes may lie further away than that, as some of vanilla's do.
 |---|---|
 | `off` | Biomes you don't want, separated by commas. The vanilla biome most like it takes its place |
 | `caves` | `false` leaves only vanilla's caves |
+| `fathoms` | `false` keeps the sea biomes of [Fathoms](../fathoms) out of the world, where that plugin is installed |
 
 The permission `wildlands.use` (everyone has it) is for the command.
 

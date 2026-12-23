@@ -39,6 +39,11 @@ pub fn tool(id: Option<&str>) -> Tool {
     if let Some(arm) = id.strip_prefix("armsmaster:") {
         return arms(arm);
     }
+    match id {
+        "fathoms:tooth_blade" | "fathoms:moon_sceptre" | "fathoms:maw_lash" => return Tool::Sword,
+        "fathoms:harpoon_gun" => return Tool::Crossbow,
+        _ => {}
+    }
     let id = id.rsplit(':').next().unwrap_or(id);
     match id {
         "mace" => Tool::Mace,

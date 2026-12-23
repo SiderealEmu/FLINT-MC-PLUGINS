@@ -1,0 +1,9 @@
+[package]
+name = "seas"
+version = "0.1.0"
+edition = "2024"
+description = "Where the biomes of Fathoms lie in the sea, for every plugin that writes the overworld's list of biomes"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]

@@ -1,0 +1,1 @@
+{"criteria":{"told":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Swim below height 0","frame":"goal","icon":{"id":"minecraft:sculk"},"show_toast":true,"title":"The Bottom of It"},"parent":"fathoms:deep/midnight"}

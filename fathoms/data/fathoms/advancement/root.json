@@ -1,0 +1,1 @@
+{"criteria":{"start":{"trigger":"minecraft:tick"}},"display":{"announce_to_chat":false,"background":"minecraft:gui/advancements/backgrounds/adventure","description":"Most of the world is under water","frame":"task","icon":{"id":"minecraft:nautilus_shell"},"show_toast":false,"title":"Fathoms"}}

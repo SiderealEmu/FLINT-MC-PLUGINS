@@ -5,6 +5,7 @@
 //! uses. The shape of the land follows the same values, so the biomes suit it, also where
 //! another plugin builds larger continents and mountains from them.
 
+use seas::Zone;
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -282,10 +283,12 @@ const CAVES: [(&str, [(f32, f32); 6]); 17] = {
     ]
 };
 
-/// The whole list. `keep` says of one of this plugin's biomes whether it is on, or names
-/// the vanilla biome that stands in for it.
-pub fn entries(stand_in: &dyn Fn(&str) -> Option<&'static str>) -> Vec<Entry> {
+/// The whole list. `stand_in` names the vanilla biome in the place of one of this plugin's
+/// that is off. `fathoms`: the plugin of that name is here too, and its biomes get the parts
+/// of the sea that [`seas`] gives them.
+pub fn entries(stand_in: &dyn Fn(&str) -> Option<&'static str>, fathoms: bool) -> Vec<Entry> {
     let id = |b: &str| match b.strip_prefix('~') {
+        None if b.contains(':') => b.to_string(),
         None => format!("minecraft:{b}"),
         Some(own) => stand_in(own).map_or_else(|| format!("wildlands:{own}"), |v| format!("minecraft:{v}")),
     };
@@ -360,10 +363,12 @@ pub fn entries(stand_in: &dyn Fn(&str) -> Option<&'static str>) -> Vec<Entry> {
             for (side, w) in [(0, (-1.0, 0.0)), (1, (0.0, 1.0))] {
                 water(ISLES[side][t], warm, (-1.0, 1.0), (-1.2, -1.05), w);
             }
-            for (deep, c) in [(true, (-1.05, -0.455)), (false, (-0.455, -0.19))] {
+            for (zone, c) in seas::ZONES {
                 for (side, w) in [(0, (-1.0, 0.0)), (1, (0.0, 1.0))] {
                     for h in 0..5 {
-                        water(sea(t, h, deep, side), warm, (HUMIDITY[h], HUMIDITY[h + 1]), c, w);
+                        let theirs = seas::biome(zone, t, h, side).filter(|_| fathoms).map(|b| format!("{}:{b}", seas::PLUGIN));
+                        let b = theirs.unwrap_or_else(|| sea(t, h, zone != Zone::Shallow, side).into());
+                        water(&b, warm, (HUMIDITY[h], HUMIDITY[h + 1]), c, w);
                     }
                 }
             }
@@ -390,10 +395,10 @@ fn cells(lo: [usize; 5], hi: [usize; 5]) -> Vec<[usize; 5]> {
 /// The change to the overworld that puts the biomes there, for all but those `stand_in` names
 /// another for. Written straight to text: it has thousands of entries, and the server is
 /// waiting to start.
-pub fn dimension(stand_in: &dyn Fn(&str) -> Option<&'static str>) -> String {
+pub fn dimension(stand_in: &dyn Fn(&str) -> Option<&'static str>, fathoms: bool) -> String {
     // Vanilla's own source names a preset; that must go for the list to count.
     let mut out = String::from(r#"{"generator":{"biome_source":{"type":"minecraft:multi_noise","preset":null,"biomes":["#);
-    for (n, e) in entries(stand_in).iter().enumerate() {
+    for (n, e) in entries(stand_in, fathoms).iter().enumerate() {
         out.push_str(if n == 0 { "" } else { "," });
         let _ = write!(out, r#"{{"biome":"{}","parameters":{{"offset":0.0"#, e.biome);
         for (name, (lo, hi)) in ["temperature", "humidity", "continentalness", "erosion", "depth", "weirdness"].iter().zip(e.span) {
@@ -417,17 +422,19 @@ mod tests {
     /// The game refuses a list in which two biomes own the same climate.
     #[test]
     fn no_climate_has_two_biomes() {
-        let l = entries(&|_| None);
-        for (i, a) in l.iter().enumerate() {
-            for b in &l[i + 1..] {
-                assert!(a.biome == b.biome || !overlap(a, b), "{a:?}\n{b:?}");
+        for fathoms in [false, true] {
+            let l = entries(&|_| None, fathoms);
+            for (i, a) in l.iter().enumerate() {
+                for b in &l[i + 1..] {
+                    assert!(a.biome == b.biome || !overlap(a, b), "{a:?}\n{b:?}");
+                }
             }
         }
     }
 
     #[test]
     fn every_biome_has_a_place() {
-        let used: HashSet<String> = entries(&|_| None).into_iter().map(|e| e.biome).collect();
+        let used: HashSet<String> = entries(&|_| None, false).into_iter().map(|e| e.biome).collect();
         for b in crate::list::all() {
             assert!(used.contains(&format!("wildlands:{}", b.id)), "{} is nowhere", b.id);
         }
@@ -437,21 +444,25 @@ mod tests {
         }
     }
 
-    /// Vanilla's own overworld biomes are all still found somewhere.
+    /// Vanilla's own overworld biomes are all still found somewhere, and ours, also beside
+    /// those of Fathoms.
     #[test]
     fn vanillas_biomes_stay() {
-        let used: HashSet<String> = entries(&|_| None).into_iter().map(|e| e.biome).collect();
+        let used = |fathoms| entries(&|_| None, fathoms).into_iter().map(|e| e.biome).collect::<HashSet<String>>();
+        let (alone, beside) = (used(false), used(true));
         for b in crate::tags::OVERWORLD {
-            assert!(used.contains(&format!("minecraft:{b}")), "{b} is gone");
+            assert!(alone.contains(&format!("minecraft:{b}")), "{b} is gone");
         }
+        assert!(alone.iter().all(|b| beside.contains(b) && !b.starts_with("fathoms:")));
+        assert!(seas::BIOMES.iter().all(|b| beside.contains(&format!("fathoms:{b}"))));
     }
 
     #[test]
     fn a_biome_that_is_off_gives_its_place_away() {
-        let with = dimension(&|_| None);
-        let without = dimension(&|b| (b == "steppe").then_some("plains"));
+        let with = dimension(&|_| None, false);
+        let without = dimension(&|b| (b == "steppe").then_some("plains"), false);
         assert!(with.contains("wildlands:steppe") && !without.contains("wildlands:steppe"));
         let v: serde_json::Value = serde_json::from_str(&with).unwrap();
-        assert_eq!(v["generator"]["biome_source"]["biomes"].as_array().unwrap().len(), entries(&|_| None).len());
+        assert_eq!(v["generator"]["biome_source"]["biomes"].as_array().unwrap().len(), entries(&|_| None, false).len());
     }
 }

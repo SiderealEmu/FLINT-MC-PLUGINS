@@ -1,0 +1,1 @@
+{"criteria":{"told":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Find a pearl in an oyster bed","frame":"task","icon":{"id":"minecraft:white_dye"},"show_toast":true,"title":"The World Is Yours"},"parent":"fathoms:root"}
