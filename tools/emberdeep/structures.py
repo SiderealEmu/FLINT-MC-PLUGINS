@@ -254,7 +254,7 @@ def citadel():
         c.set(m + dx, 6, m + dz, 'soul_campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
         c.set(m + dx, 4 + h, m + dz, 'glowstone')
     for x in (m - 8, m + 8):
-        for k in range(1, 7):
+        for k in range(7):
             c.set(x, 4 + h - k, m, CHAIN)
         c.box(x - 1, h - 3, m - 1, x + 1, h - 3, m + 1, 'gold_block')
         c.set(x, h - 4, m, 'lantern' + HANG)
@@ -778,6 +778,8 @@ def small():
         for x in range(k + 1, 8 - k):
             for z in (1, 7):
                 c.set(x, 9 + k, z, 'mangrove_planks')
+    for x in (1, 7):  # the walls reach the roof
+        c.box(x, 9, 1, x, 9, 7, 'mangrove_planks')
     c.box(4, 12, 0, 4, 12, 8, 'mangrove_planks')
     c.box(4, 13, 0, 4, 13, 8, slab('mangrove'))
     c.box(3, 5, 0, 5, 5, 0, 'air')
