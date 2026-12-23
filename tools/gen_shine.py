@@ -6,6 +6,7 @@ draws metal with, and writes how they take light. The pictures themselves stay a
 
 `<name>_s.png` is for Java (labPBR 1.3: smoothness, reflectance), `<name>_m.png` for Bedrock's
 Vibrant Visuals (metalness, glow, roughness, subsurface). Pictures with hardly any metal get none.
+No metal is smoother on Bedrock than the game's own (roughness 55), so that the sun in it stays bearable.
 Run it again after changing the pictures.
 """
 
@@ -30,7 +31,7 @@ METALS = [
 ]
 # Wool, card, stone and food in the same colours.
 NOT = re.compile(
-    r"(.*_sail|.*_seat|.*_ore|.*filter|clipboard|super_glue|incomplete_.*|minecart_.*|.*_boots|.*_helmet|.*backtank|linked_controller|precision_mechanism|cardboard.*|bound_.*|crimsite|limestone|ochrum|scor.*|veridium|asurine|rope|belt_(side|top)|elevator_belt|"
+    r"(.*_sail|.*_door_.*|.*_trapdoor|.*_seat|.*_ore|.*filter|clipboard|super_glue|incomplete_.*|minecart_.*|.*_boots|.*_helmet|.*backtank|linked_controller|precision_mechanism|cardboard.*|bound_.*|crimsite|limestone|ochrum|scor.*|veridium|asurine|rope|belt_(side|top)|elevator_belt|"
     r"millstone_.*|crushing_wheel_.*|.*water_wheel.*|sail_frame|clock_.*|rose_quartz.*|small_rose.*|raw_.*|crushed_.*|.*track_.*|"
     r"experience_.*|toolbox_side|schematic.*|placard|postbox_front|white_.*|light_gray_.*|yellow_.*|orange_.*)$"
 )
@@ -60,7 +61,7 @@ def main():
                 smooth, bare = look((r, g, b)) or (0.0, None)
                 metal += bare is not None
                 java.putpixel((x, y), (round(smooth * 255), 255 if bare else 26 if bare is False else 10, 0, 255))
-                bedrock.putpixel((x, y), (255 if bare else 0, 0, round((1 - smooth) ** 1.2 * 230) if bare is not None else 230, 0))
+                bedrock.putpixel((x, y), (255 if bare else 0, 0, max(55, round((1 - smooth) ** 1.2 * 230)) if bare is not None else 230, 0))
         if metal * 8 >= im.width * im.height:
             java.save(out / f"{path.stem}_s.png", optimize=True)
             bedrock.save(out / f"{path.stem}_m.png", optimize=True)
