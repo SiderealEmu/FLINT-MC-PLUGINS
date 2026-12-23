@@ -329,7 +329,9 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and
-  **stressometer** show them to anyone who looks.
+  **stressometer** show them to anyone who looks. Goggles, the copper and netherite diving
+  gear and backtanks, and cardboard armour have looks of their own when worn
+  (`tools/gen_worn.py`).
 - `/create info` (or `/create info x y z`) describes a part, a basin, a burner or a depot.
 - With the **Maps** plugin on the server, its maps show the train stations and each train,
   where it is going or the station it waits at.
