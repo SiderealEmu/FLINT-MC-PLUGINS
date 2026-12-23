@@ -85,6 +85,12 @@ pub struct Train {
     pub cars: Vec<Car>,
     /// Ticks of fuel left (`Train.fuelTicks`).
     pub fuel: u32,
+    /// The uuids of its structures, the first carriage's then the others' in order: entity
+    /// ids do not last when a structure is put away with its chunk, these do.
+    pub uuids: Vec<String>,
+    /// Forward on the controls drives towards the start of `pts` (`control`'s `inverted`:
+    /// the controls face their driver, who looks the other way).
+    pub backward: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -368,6 +374,9 @@ pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
         c.stations.insert(k, Station { name });
         save_station(c, &k);
     }
+    if n == TRACK && o != TRACK {
+        crate::portal::track_placed(k.0, k.1, new);
+    }
 }
 
 pub fn load_signal(c: &mut Create, k: Key) {
@@ -577,6 +586,7 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
     let (lead_blocks, lead_bogeys) = &groups[lead];
     let (first, last) = (*lead_bogeys.first().unwrap(), *lead_bogeys.last().unwrap());
     let pivot = line[last].offset(Dir::Up);
+    let controls = lead_blocks.iter().find(|p| world::id(&contraption::block(dim, **p)) == CONTROLS).and_then(|p| world::prop(&contraption::block(dim, *p), "facing").and_then(Dir::from_name).map(|f| (*p, f)));
     let id = contraption::lift(c, dim, lead_blocks, pivot)?;
     if let Some(size) = whistle {
         HORNS.with(|h| h.borrow_mut().insert(id, size));
@@ -609,7 +619,19 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
         held: None,
         cars,
         fuel: 0,
+        uuids: Vec::new(),
+        backward: false,
     };
+    // Which way forward goes: the way the driver at the controls looks along the track.
+    if let Some((cp, f)) = controls {
+        {
+            let i = (0..t.pts.len()).min_by_key(|i| (t.pts[*i].x - cp.x).abs() + (t.pts[*i].z - cp.z).abs()).unwrap_or(0);
+            let (p0, p1) = if i + 1 < t.pts.len() { (t.pts[i], t.pts[i + 1]) } else { (t.pts[i.saturating_sub(1)], t.pts[i]) };
+            let (fx, _, fz) = f.normal();
+            t.backward = (p1.x - p0.x) * fx + (p1.z - p0.z) * fz > 0;
+        }
+    }
+    t.uuids = std::iter::once(id).chain(t.cars.iter().map(|c| c.id)).map(contraption::uuid).collect();
     let (_, _) = t.pose();
     t.yaw0 = t.heading;
     let _ = t.car_poses();
@@ -849,7 +871,262 @@ fn plan(t: &mut Train, to: Pos) -> bool {
     false
 }
 
+/// For a station in another dimension: lays the path to a track piece running into a
+/// portal that leads to that dimension, ahead or behind. True when there is one.
+fn plan_portal(c: &Create, t: &mut Train, station: &str) -> bool {
+    let Some(want) = c.stations.iter().find(|(k, s)| k.0 != t.dim && s.name == station).map(|(k, _)| k.0) else { return false };
+    let into = |p: Pos| crate::portal::runs_into(t.dim, p, Some(want)).is_some();
+    let n = t.pts.len();
+    if t.pts.last().is_some_and(|p| into(*p)) || t.pts.first().is_some_and(|p| into(*p)) {
+        return true;
+    }
+    let (lo, hi) = (t.lo(), t.hi());
+    let hi_i = (hi.round() as usize).min(n - 1);
+    let lo_i = lo.round() as usize;
+    let prev = |i: usize, back: bool| if back { t.pts.get(i + 1).copied() } else { i.checked_sub(1).and_then(|j| t.pts.get(j)).copied() };
+    if let Some(r) = route_to(t.dim, t.pts[hi_i], prev(hi_i, false), &into) {
+        t.pts.truncate(hi_i + 1);
+        t.pts.extend(r.into_iter().skip(1));
+        return true;
+    }
+    if let Some(r) = route_to(t.dim, t.pts[lo_i], prev(lo_i, true), &into) {
+        let mut head: Vec<Pos> = r.into_iter().skip(1).collect();
+        head.reverse();
+        let shift = head.len() as f64 - lo_i as f64;
+        t.pts = head.into_iter().chain(t.pts[lo_i..].iter().copied()).collect();
+        t.a += shift;
+        if let Some(b) = t.b.as_mut() {
+            *b += shift;
+        }
+        return true;
+    }
+    false
+}
+
+/// Like `route`, to the nearest piece that `goal` takes.
+fn route_to(dim: u8, from: Pos, not: Option<Pos>, goal: &dyn Fn(Pos) -> bool) -> Option<Vec<Pos>> {
+    let mut came: HashMap<Pos, Pos> = HashMap::new();
+    let mut q = VecDeque::from([from]);
+    let mut seen = HashSet::from([from]);
+    while let Some(p) = q.pop_front() {
+        if p != from && goal(p) {
+            let mut out = vec![p];
+            let mut c = p;
+            while let Some(b) = came.get(&c) {
+                out.push(*b);
+                c = *b;
+            }
+            out.reverse();
+            return Some(out);
+        }
+        if seen.len() > 4096 {
+            break;
+        }
+        for n in links(dim, p) {
+            if p == from && Some(n) == not {
+                continue;
+            }
+            if let Some(b) = came.get(&p) {
+                if (n.x, n.z) == (b.x, b.z) {
+                    continue;
+                }
+            }
+            if seen.insert(n) {
+                came.insert(n, p);
+                q.push_back(n);
+            }
+        }
+    }
+    None
+}
+
+/// A train that ran out of track into a portal comes out of the portal it leads to (the
+/// whole train at once, its back at the portal), with what its carriages hold, its riders
+/// and its schedule: `Carriage`'s portal crossing. None when the end of the track is no
+/// portal, or there is not track enough on the other side for the whole train.
+fn cross(c: &mut Create, t: &Train, id: i32) -> Option<i32> {
+    let fwd = t.speed > 0.0;
+    let n = t.pts.len();
+    if n < 2 {
+        return None;
+    }
+    let (end, prev) = if fwd { (t.pts[n - 1], t.pts[n - 2]) } else { (t.pts[0], t.pts[1]) };
+    let going = Dir::nearest(end.x - prev.x, 0, end.z - prev.z);
+    if end.y != prev.y || !crate::portal::is_portal(t.dim, end.offset(going)) {
+        return None;
+    }
+    let (d2, piece, out) = crate::portal::exit(t.dim, end.offset(going), going)?;
+    track_at(d2, piece)?;
+    // The track out there, away from the portal.
+    let length = (t.hi() - t.lo()).ceil() as usize + 3;
+    let mut line = vec![piece];
+    let (mut back, mut cur) = (piece.offset(out.opposite()), piece);
+    while line.len() < length + 8 {
+        match next_piece(d2, back, cur, 0) {
+            Some(p) if !line.contains(&p) => {
+                line.push(p);
+                back = cur;
+                cur = p;
+            }
+            _ => break,
+        }
+    }
+    if line.len() < length {
+        return None;
+    }
+    // What the carriages are made of and hold, and who rides them.
+    let olds: Vec<i32> = std::iter::once(id).chain(t.cars.iter().map(|c| c.id)).collect();
+    let mut made: Vec<(Vec<StructureBlock>, Vec<(StructurePos, Vec<ItemStack>)>)> = Vec::new();
+    for &sid in &olds {
+        let blocks = server::structure_blocks(sid);
+        let mut held = Vec::new();
+        for b in &blocks {
+            let at = StructurePos { structure: sid, x: b.x, y: b.y, z: b.z };
+            let items: Vec<ItemStack> = at.items().unwrap_or_default().into_iter().flatten().collect();
+            if !items.is_empty() {
+                held.push((at, items));
+            }
+        }
+        made.push((blocks, held));
+    }
+    let riders: Vec<(i32, usize)> = server::online_players().iter().filter_map(|p| server::vehicle(p.id).and_then(|v| olds.iter().position(|o| *o == v)).map(|i| (p.id, i))).collect();
+    // Bogeys keep their places from the back of the train, now from the portal outwards.
+    let s = if fwd { 1.0 } else { -1.0 };
+    let rear = if fwd { t.lo() } else { t.hi() };
+    let at = |u: f64| 1.0 + s * (u - rear);
+    let turn = heading_of(out.normal().0 as f64, out.normal().2 as f64) - heading_of(going.normal().0 as f64, going.normal().2 as f64);
+    let mut t2 = t.clone();
+    t2.dim = d2;
+    t2.pts = line;
+    t2.a = at(t.a);
+    t2.b = t.b.map(at);
+    t2.speed = t.speed.abs();
+    t2.heading = t.heading + turn;
+    t2.held = None;
+    t2.backward = t.backward != !fwd;
+    for car in t2.cars.iter_mut() {
+        car.da *= s;
+        car.db = car.db.map(|d| d * s);
+        car.heading += turn;
+    }
+    // The carriages go up again on the other side.
+    let (lead_at, lead_turn) = t2.pose();
+    let poses: Vec<(Vec3, f64)> = std::iter::once((lead_at, lead_turn)).chain(t2.car_poses().into_iter().map(|(_, a, r)| (a, r))).collect();
+    let mut news: Vec<i32> = Vec::new();
+    for (i, (blocks, _)) in made.iter().enumerate() {
+        let (p, r) = poses[i];
+        let loc = Location { x: p.x, y: p.y, z: p.z, yaw: 0.0, pitch: 0.0, dimension: state::dimension(d2) };
+        match server::spawn_structure(blocks, loc) {
+            Ok(nid) => {
+                let _ = server::move_structure(nid, p, Turn::about(Vec3::new(0.0, 1.0, 0.0), r), 0);
+                news.push(nid);
+            }
+            Err(e) => {
+                flint_plugin::warn!("a train could not come out of the portal: {e}");
+                for nid in news {
+                    server::remove_entity(nid);
+                }
+                return None;
+            }
+        }
+    }
+    for (i, (_, held)) in made.iter().enumerate() {
+        for (at, items) in held {
+            let there = StructurePos { structure: news[i], ..*at };
+            for it in items {
+                let _ = there.insert(it);
+            }
+        }
+    }
+    for (i, &old) in olds.iter().enumerate() {
+        contraption::rekey(c, old, news[i]);
+        c.train_cars.remove(&old);
+        server::remove_entity(old);
+    }
+    let nid = news[0];
+    t2.id = nid;
+    t2.uuids = news.iter().map(|n| contraption::uuid(*n)).collect();
+    for (i, car) in t2.cars.iter_mut().enumerate() {
+        car.id = news[i + 1];
+        c.train_cars.insert(car.id, nid);
+    }
+    if let Some(size) = HORNS.with(|h| h.borrow_mut().remove(&id)) {
+        HORNS.with(|h| h.borrow_mut().insert(nid, size));
+    }
+    DOORS_OPEN.with(|d| d.borrow_mut().remove(&id));
+    // Riders come along, and are Dimensional Commuters.
+    for (p, i) in riders {
+        if let Some(pl) = server::get_player(p) {
+            crate::advancements::award(c, &pl.name, "train_portal");
+        }
+        let (at, _) = poses[i];
+        server::teleport(p, Location { x: at.x, y: at.y + 0.5, z: at.z, yaw: 0.0, pitch: 0.0, dimension: state::dimension(d2) });
+        if server::mount(p, news[i]).is_err() {
+            REMOUNT.with(|r| r.borrow_mut().push((p, news[i], 20)));
+        }
+    }
+    c.trains.remove(&id);
+    c.trains.insert(nid, t2);
+    Some(nid)
+}
+
+/// A train whose structures came back with other entity ids (put away with their chunk and
+/// loaded again): it goes on under the new ones. True when they were all found.
+fn refind(c: &mut Create, id: i32) -> bool {
+    let Some(t) = c.trains.get(&id).cloned() else { return false };
+    if t.uuids.is_empty() {
+        return false;
+    }
+    let by_uuid: HashMap<String, i32> = server::structures().into_iter().map(|s| (contraption::uuid(s), s)).collect();
+    let Some(news) = t.uuids.iter().map(|u| by_uuid.get(u).copied()).collect::<Option<Vec<i32>>>() else { return false };
+    let olds: Vec<i32> = std::iter::once(id).chain(t.cars.iter().map(|c| c.id)).collect();
+    let mut t2 = t;
+    let nid = news[0];
+    t2.id = nid;
+    for (i, car) in t2.cars.iter_mut().enumerate() {
+        c.train_cars.remove(&car.id);
+        car.id = news[i + 1];
+        c.train_cars.insert(car.id, nid);
+    }
+    for (o, n) in olds.iter().zip(&news) {
+        contraption::lock(*n, false);
+        contraption::lock(*o, false);
+    }
+    for set in [&DOORS_OPEN, &DERAILED] {
+        set.with(|d| {
+            let mut d = d.borrow_mut();
+            if d.remove(&id) {
+                d.insert(nid);
+            }
+        });
+    }
+    if let Some(size) = HORNS.with(|h| h.borrow_mut().remove(&id)) {
+        HORNS.with(|h| h.borrow_mut().insert(nid, size));
+    }
+    MISSING.with(|m| m.borrow_mut().remove(&id));
+    c.trains.remove(&id);
+    c.trains.insert(nid, t2);
+    true
+}
+
+/// Riders who came through a portal before they could be seated again: tried each tick.
+fn remount() {
+    REMOUNT.with(|r| {
+        r.borrow_mut().retain_mut(|(p, s, tries)| {
+            if server::vehicle(*p) == Some(*s) || server::mount(*p, *s).is_ok() {
+                return false;
+            }
+            *tries -= 1;
+            *tries > 0
+        })
+    });
+}
+
 thread_local! {
+    /// Riders to seat again on a carriage come through a portal, and tries left.
+    static REMOUNT: std::cell::RefCell<Vec<(i32, i32, u32)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Trains whose structure is missing where the world is loaded, and for how many ticks.
+    static MISSING: std::cell::RefCell<HashMap<i32, u32>> = std::cell::RefCell::new(HashMap::new());
     /// Trains with a steam whistle aboard, and its size.
     static HORNS: std::cell::RefCell<HashMap<i32, u8>> = std::cell::RefCell::new(HashMap::new());
     /// Trains standing at a station with their doors open.
@@ -894,11 +1171,31 @@ pub fn tick(c: &mut Create) {
     if c.tick % 10 == 0 {
         field_trip(c);
     }
+    remount();
     let ids: Vec<i32> = c.trains.keys().copied().collect();
     let now = c.tick;
     for id in ids {
         let Some(mut t) = c.trains.get(&id).cloned() else { continue };
         if server::get_structure(id).is_none() {
+            // Put away with its chunk, nobody being near (the blocks there stay loaded a
+            // while longer): it waits, and is found again by its uuid when it comes back.
+            let at = t.pts.get((t.a.round() as usize).min(t.pts.len().saturating_sub(1))).copied();
+            if at.is_some_and(|p| !world::in_play(&state::block_pos(&(t.dim, p)).center())) {
+                continue;
+            }
+            if refind(c, id) {
+                continue;
+            }
+            let gone = MISSING.with(|m| {
+                let mut m = m.borrow_mut();
+                let n = m.entry(id).or_insert(0);
+                *n += 1;
+                *n > 40
+            });
+            if !gone {
+                continue;
+            }
+            MISSING.with(|m| m.borrow_mut().remove(&id));
             c.trains.remove(&id);
             DERAILED.with(|d| d.borrow_mut().remove(&id));
             DOORS_OPEN.with(|d| d.borrow_mut().remove(&id));
@@ -924,7 +1221,7 @@ pub fn tick(c: &mut Create) {
                 } else if k.forward || k.backward {
                     // `CarriageContraptionEntity.control`: fuel burns while driven.
                     burn_fuel(&mut t);
-                    want = Some(if k.forward { top_speed(&t) } else { -top_speed(&t) });
+                    want = Some(if k.forward != t.backward { top_speed(&t) } else { -top_speed(&t) });
                 }
             }
             // `Train.tick`: a driver taking the train past a red signal.
@@ -987,6 +1284,13 @@ pub fn tick(c: &mut Create) {
                         want = Some(left.signum() * top);
                     }
                 }
+                None if plan_portal(c, &mut t, &name) => {
+                    // The station is in another dimension: run on into a portal that
+                    // leads there, at full speed.
+                    burn_fuel(&mut t);
+                    let ahead = t.pts.last().is_some_and(|p| crate::portal::runs_into(t.dim, *p, None).is_some());
+                    want = Some(if ahead { top_speed(&t) } else { -top_speed(&t) });
+                }
                 _ => {
                     // Nowhere to go: skip to the next stop.
                     t.stop += 1;
@@ -1019,6 +1323,10 @@ pub fn tick(c: &mut Create) {
         if t.speed != 0.0 {
             let v = t.speed;
             if !advance(&mut t, v) {
+                // Out of track: into a portal, the train comes out on the other side.
+                if cross(c, &t, id).is_some() {
+                    continue;
+                }
                 t.speed = 0.0;
             }
             let (at, turn) = t.pose();
@@ -1439,7 +1747,7 @@ mod tests {
     #[test]
     fn fuel_raises_top_speed() {
         let straight: Vec<Pos> = (0..20).map(|x| Pos::new(x, 0, 0)).collect();
-        let mut t = Train { id: 1, dim: 0, pts: straight, a: 5.0, b: Some(8.0), yaw0: 0.0, speed: 1.0, driver: None, schedule: Vec::new(), stop: 0, wait: 5, until: 0, heading: 0.0, pick: 0, held: None, cars: Vec::new(), fuel: 0 };
+        let mut t = Train { id: 1, dim: 0, pts: straight, a: 5.0, b: Some(8.0), yaw0: 0.0, speed: 1.0, driver: None, schedule: Vec::new(), stop: 0, wait: 5, until: 0, heading: 0.0, pick: 0, held: None, cars: Vec::new(), fuel: 0, uuids: Vec::new(), backward: false };
         assert_eq!(top_speed(&t) * 20.0, 28.0);
         t.fuel = 1600;
         assert_eq!(top_speed(&t) * 20.0, 40.0);

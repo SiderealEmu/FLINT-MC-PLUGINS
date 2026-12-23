@@ -365,7 +365,7 @@ fn journal(p: &Player) {
         }
     }
     for q in PLACES.iter().filter(|q| found.contains(q.id)) {
-        book = book.page(&format!("{}\n\n{}", q.name, q.about));
+        book = book.page(&format!("{}\n{}\n\n{}", q.name, q.size.title(), q.about));
     }
     if let Err(e) = p.show_book(&book) {
         server::reply(&format!("§cThe journal cannot be shown: {e}"));
@@ -602,7 +602,7 @@ impl Landmarks {
         for (slot, i) in all.iter().enumerate() {
             let q = &PLACES[*i];
             let been = if found.contains(q.id) { "§aYou have been to one" } else { "§8You have not seen one yet" };
-            menu = menu.item(slot as u32, ItemStack::new(q.icon, 1).named(&format!("§e{}", q.name)).lore(&format!("§7{}", q.about)).lore(been));
+            menu = menu.item(slot as u32, ItemStack::new(q.icon, 1).named(&format!("§e{}", q.name)).lore(&format!("§6{}", q.size.title())).lore(&format!("§7{}", q.about)).lore(been));
         }
         self.open(p, &menu, Some(g));
     }

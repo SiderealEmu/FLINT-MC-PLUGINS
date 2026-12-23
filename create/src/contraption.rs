@@ -1096,6 +1096,49 @@ pub fn find(uuid: &str) -> Option<i32> {
     server::structures().into_iter().find(|id| server::get_entity(*id).is_some_and(|e| e.uuid == uuid))
 }
 
+/// A structure that is now another one (a train carriage come through a portal): what
+/// rides with it moves to the new one.
+pub fn rekey(c: &mut Create, old: i32, new: i32) {
+    let (ko, kn) = (uuid(old), uuid(new));
+    if let Some(car) = c.carried.remove(&ko) {
+        c.carried.insert(kn.clone(), car);
+    }
+    MOVING_FILTERS.with(|m| {
+        let mut m = m.borrow_mut();
+        let keys: Vec<(String, Pos)> = m.keys().filter(|(u, _)| *u == ko).cloned().collect();
+        for k in keys {
+            if let Some(v) = m.remove(&k) {
+                m.insert((kn.clone(), k.1), v);
+            }
+        }
+    });
+    MOVING_HANDS.with(|m| {
+        let mut m = m.borrow_mut();
+        let keys: Vec<(String, Pos)> = m.keys().filter(|(u, _)| *u == ko).cloned().collect();
+        for k in keys {
+            if let Some(v) = m.remove(&k) {
+                m.insert((kn.clone(), k.1), v);
+            }
+        }
+    });
+    for (r, v) in crate::cargo::take_all(&ko) {
+        crate::cargo::stash(&kn, r, v);
+    }
+    for (r, cap, fluid) in crate::cargo::take_tanks(&ko) {
+        crate::cargo::stash_tank(&kn, r, cap, fluid);
+    }
+    lock(new, moving(old));
+    lock(old, false);
+    let clicks: Vec<StructurePos> = server::structure_blocks(new)
+        .into_iter()
+        .filter(|b| matches!(world::id(&b.block), CONTROLS | CONTROLS_OFF) || is_door(&b.block))
+        .map(|b| StructurePos { structure: new, x: b.x, y: b.y, z: b.z })
+        .collect();
+    if !clicks.is_empty() {
+        let _ = server::set_structure_clicks(new, &StructureClicks::These(clicks));
+    }
+}
+
 pub fn uuid(id: i32) -> String {
     server::get_entity(id).map(|e| e.uuid).unwrap_or_default()
 }

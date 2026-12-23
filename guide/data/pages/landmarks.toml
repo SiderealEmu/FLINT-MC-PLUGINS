@@ -11,7 +11,7 @@ adds = [
   "A journal of the places you have found, also on the map if Maps is installed",
 ]
 start = """
-Just walk. Small places are a few hundred blocks apart.
+Just walk. Small places are a few hundred blocks apart. The bigger a place is, the farther it is to the next one like it.
 A Pathfinder points to any kind of place: make it from a compass, 2 copper ingots and 4 relic fragments, or find one in a chest.
 /landmarks opens your journal.
 """

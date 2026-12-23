@@ -12,6 +12,13 @@ pub const DEFAULT: &str = r#"# Landmarks. /landmarks reload reads this again, ex
 # Changes here need a server restart.
 # How many there are: 2.0 is twice as many, 0.5 half as many.
 density = 1.0
+# The same for each size. The bigger a place is, the farther it is to the next of its size:
+# never less than 80 blocks for small ones, 225 for medium, 430 for large, 900 for colossal,
+# and mostly half as much again or more.
+small = 1.0
+medium = 1.0
+large = 1.0
+colossal = 1.0
 # Leave whole kinds out, or say how many there are of each (0 is none).
 # wayside: camps, wells, cabins, stones and other small things
 wayside = 1.0
@@ -46,6 +53,10 @@ maps = true
 #[serde(default, deny_unknown_fields)]
 pub struct World {
     pub density: f64,
+    pub small: f64,
+    pub medium: f64,
+    pub large: f64,
+    pub colossal: f64,
     pub wayside: f64,
     pub land: f64,
     pub sea: f64,
@@ -81,7 +92,7 @@ pub struct Config {
 
 impl Default for World {
     fn default() -> World {
-        World { density: 1.0, wayside: 1.0, land: 1.0, sea: 1.0, sky: 1.0, under: 1.0, without: Vec::new() }
+        World { density: 1.0, small: 1.0, medium: 1.0, large: 1.0, colossal: 1.0, wayside: 1.0, land: 1.0, sea: 1.0, sky: 1.0, under: 1.0, without: Vec::new() }
     }
 }
 
@@ -101,8 +112,8 @@ impl Config {
     pub fn parse(text: &str) -> Result<Config, String> {
         let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
         let w = &c.world;
-        if [w.density, w.wayside, w.land, w.sea, w.sky, w.under].iter().any(|d| !(0.0..=4.0).contains(d)) {
-            return Err("density and the kinds under [world] must be 0 to 4".into());
+        if [w.density, w.small, w.medium, w.large, w.colossal, w.wayside, w.land, w.sea, w.sky, w.under].iter().any(|d| !(0.0..=4.0).contains(d)) {
+            return Err("density, the sizes and the kinds under [world] must be 0 to 4".into());
         }
         if let Some(odd) = w.without.iter().find(|id| !crate::list::PLACES.iter().any(|p| p.id == **id)) {
             return Err(format!("without: there is no place {odd}"));

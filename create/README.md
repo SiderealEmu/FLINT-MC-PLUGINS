@@ -220,7 +220,12 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   reach 40 (20 on turns), and a lava bucket leaves its bucket. They find their way through
   junctions and back up to a station behind them. Operators can do the same with
   `/create station <x> <y> <z> name|assemble|apart|drive|schedule <wait> <stations>|stop`.
-  The whole train is one rigid structure for now.
+  Forward is the way the driver at the controls looks (controls face their driver).
+  **Through portals:** track laid into a nether portal runs on from the portal it leads to
+  (the plugin learns which one when a player first goes through; the track piece on the
+  far side is laid by itself). Trains, driven or on a schedule to a station in the other
+  dimension, go through with their carriages, cargo and riders. Trains left with no
+  player near wait until one comes back.
 - **Train signals:** put one beside the track. It splits the line into sections and shows
   red while the section beyond it holds another train (or it has a redstone signal); a
   train on a schedule waits before a red signal. A **train observer** beside the track
@@ -324,7 +329,9 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 - **Nuggets of experience** give 3 experience each when used (sneak for the whole stack).
 - **Tools:** the **wrench** turns a part (sneak to pick it up); wear **engineer's goggles**
   to see a part's speed and its network's stress; the **speedometer** and
-  **stressometer** show them to anyone who looks.
+  **stressometer** show them to anyone who looks. Goggles, the copper and netherite diving
+  gear and backtanks, and cardboard armour have looks of their own when worn
+  (`tools/gen_worn.py`).
 - `/create info` (or `/create info x y z`) describes a part, a basin, a burner or a depot.
 - With the **Maps** plugin on the server, its maps show the train stations and each train,
   where it is going or the station it waits at.
