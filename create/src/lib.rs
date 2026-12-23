@@ -12,6 +12,7 @@ pub mod sandpaper;
 pub mod trainmap;
 pub mod visuals;
 pub mod adv_data;
+pub mod adopt;
 pub mod advancements;
 pub mod coupling;
 pub mod blueprint;

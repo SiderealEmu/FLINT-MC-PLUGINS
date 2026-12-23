@@ -70,4 +70,10 @@ pub static PLACES: &[Place] = &[
     Place { id: "echo_vault", name: "Vault of Echoes", about: "Take your boots off. Really.", group: Under, size: Medium, weight: 5, boss: None, icon: "minecraft:sculk_shrieker" },
     Place { id: "deep_forge", name: "Deep Forge", about: "The hammer never stops. Bring something to put the fire out, or bring steel.", group: Under, size: Large, weight: 7, boss: None, icon: "minecraft:blast_furnace" },
     Place { id: "titans_tomb", name: "Titan's Tomb", about: "He lies on his back, and looks at a sky that is not there.", group: Under, size: Large, weight: 6, boss: None, icon: "minecraft:bone_block" },
+    Place { id: "clock_tower", name: "Clock Tower", about: "Four faces, one for each road. The town is gone, but somebody still winds the clock.", group: Land, size: Large, weight: 10, boss: None, icon: "minecraft:clock" },
+    Place { id: "fairground", name: "Forgotten Fairground", about: "The lights are on and the wheel is waiting. Nobody has bought a ticket for years.", group: Land, size: Large, weight: 9, boss: None, icon: "minecraft:firework_rocket" },
+    Place { id: "workshop", name: "Tinker's Workshop", about: "Everything in it is half finished, except the part that makes the noise.", group: Land, size: Medium, weight: 11, boss: None, icon: "minecraft:crafting_table" },
+    Place { id: "airship_mast", name: "Airship Mast", about: "The mail comes by air here. Climb up and wait: she never stays long, but she always comes back.", group: Land, size: Large, weight: 11, boss: None, icon: "minecraft:orange_wool" },
+    Place { id: "wandering_blimp", name: "Wandering Blimp", about: "She goes round and round, and comes down once in a while. Nobody has told her that she may stop.", group: Land, size: Large, weight: 10, boss: None, icon: "minecraft:red_wool" },
+    Place { id: "balloon_camp", name: "Balloonist's Camp", about: "The balloon goes up, looks around and comes back down. So does the balloonist.", group: Wayside, size: Small, weight: 9, boss: None, icon: "minecraft:light_blue_wool" },
 ];

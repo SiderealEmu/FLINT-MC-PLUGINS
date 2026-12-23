@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub type Cell = [i32; 3];
 
 /// The most blocks a ship may have.
-pub const MAX_BLOCKS: usize = 1024;
+pub const MAX_BLOCKS: usize = 1280;
 /// How far a ship may reach from its helm.
 pub const REACH: i32 = 48;
 /// Cells of hot air one ember box can keep warm.
@@ -128,39 +128,37 @@ pub fn pockets(hull: &[Block]) -> HashSet<Cell> {
     held
 }
 
-/// How many cells of air the ship's ember boxes can heat: those of every pocket an ember
-/// box stands under (or in), up to what the boxes under it can manage.
-pub fn heated_cells(hull: &[Block]) -> usize {
+/// The pockets of air of a hull, with how many ember boxes stand under (or in) each.
+fn bags(hull: &[Block]) -> Vec<(Vec<Cell>, usize)> {
     let held = pockets(hull);
     let full: HashSet<Cell> = hull.iter().filter(|b| blocks::is_full(&b.state)).map(|b| b.at).collect();
-    let mut pocket_of: HashMap<Cell, usize> = HashMap::new();
-    let mut sizes: Vec<usize> = Vec::new();
+    let mut bag_of: HashMap<Cell, usize> = HashMap::new();
+    let mut bags: Vec<(Vec<Cell>, usize)> = Vec::new();
     for &start in &held {
-        if pocket_of.contains_key(&start) {
+        if bag_of.contains_key(&start) {
             continue;
         }
-        let n = sizes.len();
-        let mut size = 0;
-        let mut queue = VecDeque::from([start]);
-        pocket_of.insert(start, n);
-        while let Some(c) = queue.pop_front() {
-            size += 1;
+        let n = bags.len();
+        let mut cells = vec![start];
+        let mut done = 0;
+        bag_of.insert(start, n);
+        while done < cells.len() {
             for s in SIDES {
-                let m = add(c, s);
-                if held.contains(&m) && !pocket_of.contains_key(&m) {
-                    pocket_of.insert(m, n);
-                    queue.push_back(m);
+                let m = add(cells[done], s);
+                if held.contains(&m) && !bag_of.contains_key(&m) {
+                    bag_of.insert(m, n);
+                    cells.push(m);
                 }
             }
+            done += 1;
         }
-        sizes.push(size);
+        bags.push((cells, 0));
     }
-    let mut boxes = vec![0usize; sizes.len()];
     for b in hull.iter().filter(|b| blocks::id(&b.state) == blocks::EMBER_BOX) {
         let mut c = add(b.at, [0, 1, 0]);
         for _ in 0..REACH * 2 {
-            if let Some(&p) = pocket_of.get(&c) {
-                boxes[p] += 1;
+            if let Some(&n) = bag_of.get(&c) {
+                bags[n].1 += 1;
                 break;
             }
             if full.contains(&c) {
@@ -169,12 +167,26 @@ pub fn heated_cells(hull: &[Block]) -> usize {
             c[1] += 1;
         }
     }
-    sizes.iter().zip(&boxes).map(|(size, n)| (*size).min(n * CELLS_PER_BOX)).sum()
+    bags
 }
 
-/// The blocks that can be seen from somewhere: not walled in on all six sides.
+/// How many cells of air the ship's ember boxes can heat: those of every pocket an ember
+/// box stands under (or in), up to what the boxes under it can manage.
+pub fn heated_cells(hull: &[Block]) -> usize {
+    bags(hull).iter().map(|(cells, boxes)| cells.len().min(boxes * CELLS_PER_BOX)).sum()
+}
+
+/// The blocks that can be seen from somewhere: not walled in on all six sides, by other
+/// blocks or by the hot air of a bag, which nobody looks into. (One with a window in it is
+/// looked into.)
 pub fn visible(hull: &[Block]) -> Vec<usize> {
-    let walls: HashSet<Cell> = hull.iter().filter(|b| blocks::hides(&b.state)).map(|b| b.at).collect();
+    let mut walls: HashSet<Cell> = hull.iter().filter(|b| blocks::hides(&b.state)).map(|b| b.at).collect();
+    let windows: HashSet<Cell> = hull.iter().filter(|b| blocks::is_full(&b.state) && !blocks::hides(&b.state)).map(|b| b.at).collect();
+    for (cells, _) in bags(hull).iter().filter(|(_, boxes)| *boxes > 0) {
+        if !cells.iter().any(|c| SIDES.iter().any(|s| windows.contains(&add(*c, *s)))) {
+            walls.extend(cells);
+        }
+    }
     (0..hull.len()).filter(|&i| SIDES.iter().any(|s| !walls.contains(&add(hull[i].at, *s)))).collect()
 }
 
@@ -266,5 +278,20 @@ pub mod tests {
             }
         }
         assert_eq!(visible(&cube).len(), 26);
+    }
+
+    #[test]
+    fn what_hangs_inside_a_bag_is_not_seen_but_the_bag_is() {
+        let mut ship = balloon(5);
+        let bag = visible(&ship).len();
+        assert_eq!(bag, ship.len());
+        let held = pockets(&ship);
+        let mid = *held.iter().find(|c| SIDES.iter().all(|s| held.contains(&add(**c, *s)))).unwrap();
+        ship.push(block(mid, "minecraft:white_wool"));
+        assert_eq!(visible(&ship).len(), bag);
+        // Behind glass it would be.
+        let i = ship.iter().position(|b| blocks::is_full(&b.state) && blocks::id(&b.state) != blocks::EMBER_BOX && SIDES.iter().any(|s| held.contains(&add(b.at, *s)))).unwrap();
+        ship[i].state = "minecraft:glass".into();
+        assert_eq!(visible(&ship).len(), bag + 1);
     }
 }

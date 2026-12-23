@@ -19,7 +19,7 @@ It needs a Flint server with plugin API 0.67, like the other plugins here.
 4. Use coal on the ember box and the engine, then use the helm. It tells you the ship's
    weight and lift, and casts off.
 
-Everything that touches the helm's ship side to side comes along, up to 1024 blocks and 48
+Everything that touches the helm's ship side to side comes along, up to 1280 blocks and 48
 blocks from the helm. Natural ground (dirt, stone, sand, leaves and so on) stays. If the
 ship touches a building, put **chocks** between them.
 

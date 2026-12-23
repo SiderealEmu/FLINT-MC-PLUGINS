@@ -56,6 +56,49 @@ def armour(item, **ench):
     return s
 
 
+WORKS = []  # everything that moves, for src/engines.rs
+
+
+class Work:
+    def __init__(self, c, needs, at, n):
+        self.c, self.needs, self.at, self.n = c, needs, at, n
+        self.parts, self.glued, self.started, self.gifts, self.ship = {}, [], [], [], None
+        self.id = None
+
+    def put(self, x, y, z, block, plain):
+        """A block of the other plugin, and what stands there without it (None: leave it)."""
+        if plain:
+            self.c.set(x, y, z, plain)
+        self.parts[x, y, z] = block
+
+    def line(self, x0, y0, z0, x1, y1, z1, block, plain):
+        for x in range(min(x0, x1), max(x0, x1) + 1):
+            for y in range(min(y0, y1), max(y0, y1) + 1):
+                for z in range(min(z0, z1), max(z0, z1) + 1):
+                    self.put(x, y, z, block, plain)
+
+    def glue(self, x0, y0, z0, x1, y1, z1):
+        self.glued.append(((x0, y0, z0), (x1, y1, z1)))
+
+    def start(self, x, y, z):
+        self.started.append((x, y, z))
+
+    def gift(self, x, y, z):
+        """A chest that also gets a few of the plugin's own things."""
+        self.gifts.append((x, y, z))
+
+    def sail(self, helm, name, legs):
+        """The blocks that hang together at `helm` cast off and go this round: (x, y, z of
+        the helm, ticks to wait there)."""
+        self.ship = (helm, name, legs)
+
+    def done(self, id):
+        self.id = f'{id}.{self.n}'
+        x, y, z = self.at
+        self.c.entities.append(((x + .5, float(y), z + .5), {'id': 'minecraft:marker', 'Tags': ['landmarks.work', 'landmarks.work.' + self.id], 'Rotation': [0.0, 0.0]}))
+        WORKS.append(self)
+
+
 PLAIN = ('air', 'chest', 'spawner', 'barrel', 'pot', 'sign', 'banner', 'bed', 'door', 'skull', 'head', 'suspicious', 'furnace', 'smoker', 'lectern', 'stand', 'campfire', 'jigsaw', 'water', 'lava', 'bubble',
          'torch', 'lantern', 'carpet', 'ladder', 'vine', 'button', 'lever', 'plate', 'rail', 'candle', 'fan', 'rod')
 
@@ -67,6 +110,7 @@ class Build(ember.Build):
         super().__init__(seed)
         self.name = str(seed)
         self.loose = []
+        self.works = []
 
     # ---- shapes
     def shell(self, x0, y0, z0, x1, y1, z1, wall, inside='air', floor=None, roof=None):
@@ -318,6 +362,15 @@ class Build(ember.Build):
                 if (x, y, z) not in self.b:
                     self.set(x, y, z, s if own else self.pick({'cobblestone': 5, 'mossy_cobblestone': 2, 'stone_bricks': 3}))
 
+    # ---- what moves
+    def work(self, needs, x, y, z):
+        """Something that runs with another plugin's blocks (`create` or `skywright`). The
+        building is whole without them: they are put in when the plugin is there
+        (src/works.rs). An unseen marker at x y z says where, and which way it is turned."""
+        w = Work(self, needs, (x, y, z), len(self.works))
+        self.works.append(w)
+        return w
+
     # ---- into files
     def finish(self):
         """Nothing stands or hangs on air."""
@@ -522,6 +575,8 @@ UNEVEN = {'deep_hold': (24, 12), 'sun_ziggurat': (40, 24), 'frost_citadel': (34,
 def place(id, name, about, builds, lands, group, weight, size, height=None, adapt='none', step='surface_structures', boss=None, spawns=None, icon='stone'):
     """Make a structure of one canvas, or of several to choose from (each no larger than a tile)."""
     builds = builds if isinstance(builds, list) else [builds]
+    for w in builds[0].works:
+        w.done(id)
     if len(builds) == 1 and adapt == 'none':
         if group == 'land' and id not in ('dragon_bones', 'elder_tree', 'skyhold', 'deep_hold'):
             builds[0].stand(26 if size in ('large', 'colossal') else 20)

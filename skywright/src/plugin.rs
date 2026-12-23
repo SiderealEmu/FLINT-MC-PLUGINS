@@ -7,6 +7,7 @@
 
 use crate::blocks::{self, id};
 use crate::content;
+use crate::course::{self, Course};
 use crate::deck::{self, Pose, Walker};
 use crate::flight::{self, Helm, Motion, Rig, Used};
 use crate::hull::{self, Block, Cell, Trouble};
@@ -94,6 +95,8 @@ struct Ship {
     berths_until: u64,
     /// She is from before a restart, and it is not yet known if the world still has her.
     doubt: Option<Doubt>,
+    /// The round she flies by herself.
+    course: Option<Course>,
 }
 
 /// What the database says of a ship that a crash may have made wrong.
@@ -143,6 +146,7 @@ impl Ship {
             berths: Vec::new(),
             berths_until: 0,
             doubt: None,
+            course: None,
         }
     }
 
@@ -728,6 +732,17 @@ impl Skywright {
             turn: axis(k.right, k.left),
             climb: axis(k.jump, k.sprint),
         });
+        if ship.course.is_some() {
+            if helm == Helm::default() {
+                return self.tour(i);
+            }
+            // Whoever takes her helm has her.
+            ship.course = None;
+            store::set_course(ship.id, None);
+            if let Some(who) = pilot {
+                server::send_message(who, &format!("§6You have the helm of {}. §7She goes where you steer her now; use the helm or /ship dock to put her down.", ship.name));
+            }
+        }
         let helm = orders::follow(&ship.hull, ship.motion.pos[1], helm);
 
         let (hot, drives) = flight::supplies(&ship.hull);
@@ -817,12 +832,18 @@ impl Skywright {
             }
         }
 
+        self.show_flight(i, helm, drives);
+    }
+
+    /// What everyone sees and hears of a ship that has just moved.
+    fn show_flight(&mut self, i: usize, helm: Helm, drives: f64) {
+        let ship = &mut self.ships[i];
         if self.tick % ship.stride() == 0 {
             ship.move_entities(self.tick);
         }
         Self::carry(ship, self.tick, &self.afoot);
         if self.tick % 5 == 0 {
-            ship.spin_screws(flight::screw_spin(used, helm, drives));
+            ship.spin_screws(flight::screw_spin(ship.used, helm, drives));
             ship.roll_wheels();
         }
         if self.tick % 10 == 0 {
@@ -831,6 +852,57 @@ impl Skywright {
         if self.tick % 200 == 0 {
             ship.save();
         }
+    }
+
+    /// A tick on the course she flies by herself.
+    fn tour(&mut self, i: usize) {
+        let ship = &mut self.ships[i];
+        let Some(mut course) = ship.course.take() else { return };
+        let (was, from) = (ship.motion, course.next);
+        let to = course.step(&was, ship.rig.ahead);
+        let still = to.pos == was.pos && to.yaw == was.yaw;
+        if still || !Self::blocked(&mut self.open, ship, &to) || Self::blocked(&mut self.open, ship, &was) {
+            course.moved();
+            ship.motion = to;
+        } else {
+            let over = course.over(&was).filter(|m| !Self::blocked(&mut self.open, ship, m));
+            ship.motion = over.unwrap_or(Motion { vel: [0.0; 3], spin: 0.0, ..was });
+        }
+        ship.landed = false;
+        ship.used = course.used();
+        if course.next != from {
+            store::set_course(ship.id, Some(&course));
+        }
+        let helm = Helm { throttle: ship.used.drive, ..Helm::default() };
+        ship.course = Some(course);
+        self.show_flight(i, helm, 1.0);
+    }
+
+    /// Another plugin has a ship standing somewhere, and wants her in the air.
+    fn cast_off(&mut self, o: course::Order) -> Result<(), String> {
+        let dimension = course::dimension(&o);
+        let helm = BlockPos::in_dimension(dimension, o.helm[0], o.helm[1], o.helm[2]);
+        // Asked again after a crash: the world went back to before she left, so the one that
+        // left is gone.
+        let left = |s: &Ship| s.dimension == dimension && s.berths.iter().any(|b| b.helm == o.helm);
+        while let Some(i) = self.ships.iter().position(left) {
+            let mut old = self.ships.remove(i);
+            old.hide();
+            store::delete_ship(old.id)?;
+        }
+        let was = self.ships.len();
+        self.mark(store::spot(&helm), &o.name);
+        self.launch(None, helm)?;
+        let Some(ship) = self.ships.get_mut(was) else { return Ok(()) };
+        for b in ship.hull.iter_mut().filter(|b| matches!(id(&b.state), blocks::EMBER_BOX | blocks::CLATTER_ENGINE)) {
+            b.charge = o.fuel.min(FUEL_FULL);
+        }
+        ship.course = o.course;
+        if ship.course.is_some() {
+            store::set_course(ship.id, ship.course.as_ref());
+        }
+        ship.save();
+        Ok(())
     }
 
     /// Keeps those who walk about on a ship where they are on her.
@@ -1361,6 +1433,7 @@ impl Plugin for Skywright {
                 continue;
             }
             let mut ship = Ship::new(s.id, s.name, s.dimension, s.motion, s.hull);
+            ship.course = s.course;
             if s.docked.is_some() || !s.berths.is_empty() {
                 ship.doubt = Some(Doubt { docked: s.docked });
                 ship.berths = s.berths;
@@ -1423,9 +1496,18 @@ impl Plugin for Skywright {
         Outcome::Allow
     }
 
-    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
-        if topic == "create:speed" {
-            self.shaft_turns(&payload);
+    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        match topic.as_str() {
+            "create:speed" => self.shaft_turns(&payload),
+            "skywright:cast_off" => match course::order(&payload) {
+                Some(o) => {
+                    if let Err(e) = self.cast_off(o) {
+                        warn!("{from} has a ship that cannot cast off: {e}");
+                    }
+                }
+                None => warn!("{from} sent skywright:cast_off with something else than a ship"),
+            },
+            _ => {}
         }
         Outcome::Allow
     }

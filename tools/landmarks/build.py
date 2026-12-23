@@ -1,7 +1,7 @@
 """Draws everything, or the drawings that make some of it."""
-import big, far, medium, small
+import big, far, machines, medium, small
 
-ALL = [small, medium, big, far]
+ALL = [small, medium, big, far, machines]
 
 
 def draw(names=None):

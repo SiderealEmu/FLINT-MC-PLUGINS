@@ -139,6 +139,14 @@ fn glue_key(g: &Glue) -> Key {
     (g.dim + GLUE_DIM, g.min)
 }
 
+/// Glues a box of blocks (another plugin's machine, see adopt.rs).
+pub fn add_glue(c: &mut Create, dim: u8, min: Pos, max: Pos) {
+    let g = Glue { dim, min, max };
+    c.glue.retain(|o| o.dim != dim || o.min != min);
+    c.glue.push(g);
+    save_thing(&glue_key(&g), "glue", format!("{}|{}|{}", max.x, max.y, max.z));
+}
+
 pub fn is_glued(c: &Create, dim: u8, a: Pos, d: Dir) -> bool {
     let b = a.offset(d);
     c.glue.iter().any(|g| g.contains(dim, a) && g.contains(dim, b))

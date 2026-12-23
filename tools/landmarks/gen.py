@@ -78,6 +78,27 @@ def write():
             boss = f'Some({rust(p["boss"])})' if p['boss'] else 'None'
             f.write(f'    Place {{ id: {rust(p["id"])}, name: {rust(p["name"])}, about: {rust(p["about"])}, group: {p["group"].title()}, size: {p["size"].title()}, weight: {p["weight"]}, boss: {boss}, icon: {rust(mc(p["icon"]))} }},\n')
         f.write('];\n')
+    with open(os.path.join(HOME, 'src/engines.rs'), 'w') as f:
+        f.write('//! What moves in which place. Written by tools/landmarks/gen.py; places count from the\n//! marker that stands in the building.\n\nuse crate::works::{Needs::*, Voyage, Work};\n\n#[rustfmt::skip]\npub static WORKS: &[Work] = &[\n')
+        for w in kit.WORKS:
+            of = lambda p: tuple(p[i] - w.at[i] for i in range(3))
+            cell = lambda p: '(%d, %d, %d)' % of(p)
+            f.write(f'    Work {{\n        id: {rust(w.id)},\n        needs: {w.needs.title()},\n        parts: &[\n')
+            by = {}
+            for p, b in w.parts.items():
+                by.setdefault(b, []).append(p)
+            for b, ps in by.items():
+                f.write(f'            ({rust(b)}, &[{", ".join(map(cell, ps))}]),\n')
+            f.write('        ],\n')
+            f.write(f'        glue: &[{", ".join(f"({cell(a)}, {cell(b)})" for a, b in w.glued)}],\n        start: &[{", ".join(map(cell, w.started))}],\n        gifts: &[{", ".join(map(cell, w.gifts))}],\n')
+            if w.ship:
+                helm, name, legs = w.ship
+                legs = ', '.join('(%.1f, %.1f, %.1f, %d)' % (l[0] - w.at[0], l[1] - w.at[1], l[2] - w.at[2], l[3]) for l in legs)
+                f.write(f'        voyage: Some(Voyage {{ helm: {cell(helm)}, name: {rust(name)}, legs: &[{legs}] }}),\n')
+            else:
+                f.write('        voyage: None,\n')
+            f.write('    },\n')
+        f.write('];\n')
     print(len(PLACES), 'places', len(FILES), 'files', sum(map(len, FILES.values())), 'bytes')
     print({g: sum(w for _, w in v) for g, v in SETS.items()})
 

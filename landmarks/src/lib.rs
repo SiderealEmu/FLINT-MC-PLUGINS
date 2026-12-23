@@ -10,8 +10,10 @@
 //! - `rng`: the dice
 //! - `plugin`: events, discoveries, the gear's powers and commands
 //! - `fight`: what bosses and champions do
+//! - `works`: what moves in some places, with Create and Skywright (`engines`: the list of it)
 
 pub mod config;
+pub mod engines;
 pub mod fight;
 pub mod files;
 pub mod foes;
@@ -20,6 +22,7 @@ pub mod list;
 pub mod places;
 pub mod plugin;
 pub mod rng;
+pub mod works;
 
 /// The plugin's id, which its items' and mobs' names start with.
 pub const ID: &str = "landmarks";

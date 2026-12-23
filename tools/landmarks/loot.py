@@ -56,6 +56,9 @@ def chests():
     t('pots', ((1, 1), [item('emerald', 6, 1, 2), item('gold_nugget', 8, 2, 8), item('iron_nugget', 8, 2, 8), item('arrow', 6, 2, 8), item('string', 6, 1, 4), item('lapis_lazuli', 4, 1, 4), item('experience_bottle', 2), item('diamond', 1), item('bread', 4, 1, 2)]))
     t('shrine', ((2, 4), [item('candle', 8, 1, 4), item('honeycomb', 5, 1, 4), item('gold_nugget', 7, 4, 12), item('emerald', 5, 1, 3), item('golden_carrot', 4, 1, 3), item('glow_berries', 6, 2, 6), item('experience_bottle', 4, 1, 3)]))
     t('witch', ((3, 5), [item('glass_bottle', 8, 1, 4), item('nether_wart', 6, 2, 6), item('redstone', 7, 2, 8), item('glowstone_dust', 7, 2, 6), item('spider_eye', 6, 1, 4), item('fermented_spider_eye', 3, 1, 2), item('gunpowder', 6, 2, 6), item('sugar', 6, 2, 6), item('blaze_powder', 2, 1, 2), item('phantom_membrane', 2)]), ((0, 1), FINE))
+    # where something moves
+    t('clockwork', ((3, 5), [item('copper_ingot', 10, 3, 10), item('iron_nugget', 9, 4, 14), item('redstone', 9, 3, 10), item('gold_nugget', 7, 4, 14), item('clock', 5), item('compass', 2), item('quartz', 5, 2, 6), item('iron_ingot', 7, 1, 5), item('andesite', 6, 4, 12), item('lightning_rod', 2)]), ((0, 2), COIN), ((0, 1), FINE))
+    t('fair', ((2, 4), [item('firework_rocket', 8, 2, 8), item('sugar', 6, 2, 6), item('cookie', 8, 2, 8), item('apple', 6, 1, 4), item('red_dye', 4, 1, 4), item('yellow_dye', 4, 1, 4), item('honey_bottle', 4), item('cake', 2), item('music_disc_cat', 1), item('emerald', 5, 1, 3), item('lead', 3)]), ((0, 1), FINE))
     t('cabin', ((2, 4), FOOD), ((1, 3), ROAD), ((0, 1), COIN), ((0, 1), ARMS))
     t('ruin', ((1, 3), ROAD), ((1, 2), COIN), ((0, 1), FOOD))
     t('tower', ((1, 3), ROAD), ((1, 3), COIN), ((0, 1), ARMS), ((0, 1), FINE))

@@ -47,6 +47,14 @@ announce = true
 titles = true
 # Put places that somebody found on the maps, when the Maps plugin is there.
 maps = true
+
+[moving]
+# Some places have parts that move when another plugin is there to move them. false: they
+# stand still, as they do without that plugin.
+# The Create plugin: clocks, mills, the wheel and the roundabout of the fairground.
+create = true
+# The Skywright plugin: airships fly their rounds. Whoever takes the helm of one has her.
+skywright = true
 "#;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -82,12 +90,20 @@ pub struct Players {
     pub maps: bool,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Moving {
+    pub create: bool,
+    pub skywright: bool,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub world: World,
     pub bosses: Bosses,
     pub players: Players,
+    pub moving: Moving,
 }
 
 impl Default for World {
@@ -105,6 +121,12 @@ impl Default for Bosses {
 impl Default for Players {
     fn default() -> Players {
         Players { titles: true, maps: true }
+    }
+}
+
+impl Default for Moving {
+    fn default() -> Moving {
+        Moving { create: true, skywright: true }
     }
 }
 
