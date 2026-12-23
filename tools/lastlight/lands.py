@@ -62,7 +62,7 @@ def features():
     stand('star_shards', 'star_shard', 0, 1, 2, 5)
     scatter('star_buds', {'amethyst_cluster[facing=up,waterlogged=false]': 2, 'medium_amethyst_bud[facing=up,waterlogged=false]': 2}, ['blackstone', 'tuff', 'calcite', 'amethyst_block'], 1, 12)
 
-    stand('glass_blades', 'glass_blade', 0, 2, 1, 6)
+    stand('glass_blades', 'glass_blade', 0, 1, 1, 6)
     scatter('glass_buds', {'amethyst_cluster[facing=up,waterlogged=false]': 3, 'large_amethyst_bud[facing=up,waterlogged=false]': 2, 'small_amethyst_bud[facing=up,waterlogged=false]': 3}, ['calcite', 'amethyst_block', 'end_stone', 'purple_stained_glass'], 2, 18)
 
     stand('dragon_bones', 'dragon_bones', 2, 1, 10, 6)
