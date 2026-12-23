@@ -198,6 +198,53 @@ impl Built {
     }
 }
 
+/// Whether somebody has built there: a few columns that the land did not make. Paths and a lamp
+/// of our own do not count.
+pub fn settled(d: Dimension, x: i32, z: i32, half: i32, step: usize) -> bool {
+    let mut found = 0;
+    for u in (-half..=half).step_by(step) {
+        for v in (-half..=half).step_by(step) {
+            let Some(g) = ground(d, x + u, z + v).filter(|g| g.built) else { continue };
+            if !matches!(short(&server::get_block(d.block(x + u, g.y, z + v))), "dirt_path" | "lantern") {
+                found += 1;
+                if found >= 3 {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Fells the trees round a place, so that one sees the village for the wood. What is left of
+/// the crowns of trees further out decays by itself. Only so many `rows` at once: all of it is
+/// too much for one tick.
+pub fn clearing(d: Dimension, x: i32, z: i32, trunks: f64, crowns: f64, rows: std::ops::Range<i32>) {
+    let r = trunks.ceil() as i32;
+    for u in rows {
+        for v in -r..=r {
+            let far = (u as f64).hypot(v as f64);
+            if far > trunks {
+                continue;
+            }
+            let Some(top) = server::highest_block(d, x + u, z + v) else { continue };
+            for y in (top - 40..=top).rev() {
+                let at = d.block(x + u, y, z + v);
+                let block = server::get_block(at);
+                let id = short(&block);
+                if !above_ground(id) {
+                    break;
+                }
+                let wood = id.ends_with("_log") || id.ends_with("_wood") || id.ends_with("mushroom_stem");
+                let crown = id.ends_with("_leaves") || id.ends_with("mushroom_block") || matches!(id, "vine" | "snow" | "bee_nest" | "cocoa");
+                if wood || crown && far <= crowns {
+                    let _ = server::set_block(at, "minecraft:air");
+                }
+            }
+        }
+    }
+}
+
 /// How well some ground is suited: its height, and the worse the higher the number.
 pub fn judge(d: Dimension, x: i32, z: i32, half: i32) -> Option<(i32, f64)> {
     let mut heights = Vec::new();

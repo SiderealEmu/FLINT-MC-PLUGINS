@@ -164,7 +164,7 @@ after = ["better_lungs"]
 minutes = 35
 about = "A statue stands on the sea floor. Fishermen used to lower flowers to her. Petrik is the last one who does."
 offer = ["They put her up on the cliff to look out for the boats. Then the cliff went. She is still looking. I let a flower down on a line every spring. I would like to know if any of them arrived."]
-steps = [["find landmarks:drowned_statue | Find the drowned statue", "find landmarks:diving_bell | Find the old diving bell", "!landmarks find minecraft:ocean_ruin_cold,minecraft:ocean_ruin_warm | Find ruins in the sea", "have #minecraft:small_flowers 3 | Bring 3 flowers"]]
+steps = [["find landmarks:drowned_statue | Find the drowned statue", "find landmarks:diving_bell | Find the old diving bell", "!landmarks find minecraft:shipwreck | Find a shipwreck", "have #minecraft:small_flowers 3 | Bring 3 flowers"]]
 done = ["In her lap? All sixty? All of them, in her LAP? Go away. I have something in my eye. It is a boat."]
 reward = ["minecraft:heart_of_the_sea 1", "minecraft:emerald 14", "xp 400"]
 

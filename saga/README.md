@@ -1,0 +1,81 @@
+# Saga
+
+A long story campaign for the whole server: *The Long Quiet*. You wake up without a name, follow
+the smoke to a fire, and find Maren Vale, who writes names into a book. Something is taking the
+names out of the world, and nine Keepers once stopped it. There are 71 main quests in 11 chapters
+(about 52 hours for somebody who plays it all through), 69 side quests, 18 contracts that come
+again, and 79 echoes to hear in old places. It goes through the overworld, the Nether and the End,
+and through every other plugin of this repository that is installed.
+
+It works in any world. The Hearth, the village the story is about, looks for even ground between
+90 and 520 blocks from the spawn, away from anything somebody has built. It begins as a fire
+and a bench, and grows a house whenever the story brings somebody home. Everything else is looked up in
+the world the server has: the nearest windmill, fortress or colosseum. What is too far away is built
+nearer, in land where nobody has been yet. Without one of the other plugins, the steps that need it
+fall away or ask for something from the plain game instead.
+
+## Playing
+
+* The story begins by itself when you join. The side of the screen says what to do, the line above
+  the hotbar where, and Maren's Lantern draws a trail of light there. With [Maps](../maps), a star
+  marks the place.
+* Talk to people by using them. They have something new to say as the story goes on, and some trade.
+* `/saga` (also `/quests`, `/journal`), or using the lantern, opens the journal: story, side quests, echoes, people,
+  options. Any quest can be followed; the trail, the board and the trail of light can be turned off.
+* Everybody has a story of their own. Whoever fights beside you counts too, so friends can play together.
+* `/saga lantern` brings a lost lantern back, `/saga begin` starts the story where it does not begin by itself.
+
+## For the owner
+
+`plugins/saga/config.toml` is written on the first start, with a comment for each setting: whether the
+story begins by itself, whether the Hearth is protected and safe, how far from the spawn it may be, how
+strong the story's monsters are, and how often the Hushed come at night.
+
+Operators (permission `saga.admin`) have more commands:
+
+| Command | What it does |
+|---|---|
+| `/saga hearth [here]` | Says where the Hearth is, or puts it where you stand. What stood elsewhere stays |
+| `/saga where <place>` | Where a place of the story is |
+| `/saga goto <quest> [player]` | Puts a player at a quest, with all that comes before it done |
+| `/saga step [player]` | Past what a player is stuck at |
+| `/saga skip [player]` | Ends the quest a player follows |
+| `/saga talk <person>` | Speaks to somebody from anywhere |
+| `/saga reset [player]` | The story from the beginning |
+| `/saga status [player]`, `/saga done [player]` | What a player is at, for scripts |
+| `/saga check` | Looks for quests that name items or advancements this server does not have |
+| `/saga reload` | Reads the settings and the quests again |
+
+## Quests of your own
+
+Files `plugins/saga/quests/*.toml` add quests. They look like the ones in [`story/`](story):
+
+```toml
+[[quest]]
+id = "my_bread"
+title = "Bread for Nell"
+giver = "nell"
+after = ["first_night"]
+about = "Nell is out of bread."
+offer = ["You would not have some bread, would you?"]
+steps = [["give minecraft:bread 4 nell | Bring Nell 4 loaves of bread"]]
+done = ["Bless you."]
+reward = ["minecraft:emerald 2", "xp 50"]
+```
+
+Each list in `steps` is one step, and all of its tasks have to be done. `src/goal.rs` lists the kinds
+of tasks. `!name` in front of one means "only without the plugin `name`".
+
+## For other plugins
+
+* Publish `saga:did` with `<player uuid> <what> [number]` when a player did something. Quests ask for it
+  with `did <what> <number>` (added up) or `most <what> <number>` (the most at once). `<plugin>:found/<place>` and
+  `<plugin>:beat/<boss>` count for `find` and `beat` too, and so do advancements with these names.
+* Publish `saga:quests` with quests in the form above to bring your own.
+* Ask `saga` `chapter` with a player's uuid for how far they are, or `hearth` for where the village is.
+  `may_wake` with `<uuid> <boss>` answers `yes` if that player's story needs the boss now.
+
+## Tests
+
+`tools/saga_bot.py` plays the story on a real server: all main and side quests, every fight in waves, the Long
+Night, and the end both ways. `tools/saga/gen.py` draws the skins, items and buildings.

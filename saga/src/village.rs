@@ -40,7 +40,10 @@ pub struct Kept {
 enum Job {
     /// Looks at one place after the other for the village.
     Look { spots: Vec<(i32, i32)>, next: usize, best: Option<(i32, i32, i32, f64)> },
-    House(String),
+    /// Fells the trees round the fire, from this row on.
+    Clear(i32),
+    /// A house, and how many of its plots were taken.
+    House(String, usize),
     /// A site; how often it was tried, and the best place so far.
     Site { id: String, tries: usize, best: Option<(i32, i32, i32, f64)> },
 }
@@ -51,6 +54,12 @@ pub struct Village {
     held: Vec<ChunkPos>,
     since: u64,
 }
+
+/// How far from the fire no tree is left standing.
+const CLEAR: i32 = 34;
+
+/// The try that goes back to the best place there was.
+const LAST: usize = usize::MAX;
 
 /// Something new stands.
 pub enum Stands {
@@ -142,14 +151,15 @@ impl Village {
         log(LogLevel::Info, &format!("the Hearth stands at {x} {y} {z}"));
         self.kept.houses.insert("plaza".into(), b);
         self.save();
+        self.jobs.push_front(Job::Clear(-CLEAR));
         Ok(())
     }
 
     /// Has a house of the village built, if it is not.
     pub fn want_house(&mut self, name: &str) {
-        let job = Job::House(name.into());
-        if self.plaza().is_some() && !self.kept.houses.contains_key(name) && !self.jobs.contains(&job) {
-            self.jobs.push_back(job);
+        let there = self.kept.houses.contains_key(name) || self.jobs.iter().any(|j| matches!(j, Job::House(n, _) if n == name));
+        if self.plaza().is_some() && !there {
+            self.jobs.push_back(Job::House(name.into(), 0));
         }
     }
 
@@ -161,12 +171,14 @@ impl Village {
     }
 
     /// Where a house goes: its middle and how it is turned, door to the fire.
-    fn plot(&self, name: &str) -> Option<(i32, i32, u8)> {
+    /// `tries`: that many times somebody else's house was already there, so it goes further out.
+    fn plot(&self, name: &str, tries: usize) -> Option<(i32, i32, u8)> {
         let p = self.plaza()?;
         let n = HOUSES.iter().position(|h| h.0 == name)?;
         // Neighbours in time are not neighbours in place, so that the village grows on all sides.
         let a = ((n * 4) % 9) as f64 * std::f64::consts::TAU / 9.0 - 0.35;
-        let (dx, dz) = (a.sin() * RING, -a.cos() * RING);
+        let ring = RING + tries as f64 * 15.0;
+        let (dx, dz) = (a.sin() * ring, -a.cos() * ring);
         let turn = if dz.abs() >= dx.abs() { if dz < 0.0 { 0 } else { 2 } } else if dx > 0.0 { 1 } else { 3 };
         Some((p.x + dx.round() as i32, p.z + dz.round() as i32, turn))
     }
@@ -188,10 +200,15 @@ impl Village {
                 let &(x, z) = spots.get(*next).or(spots.last())?;
                 (x, z, HALF)
             }
-            Job::House(name) => {
-                let (x, z, _) = self.plot(name)?;
+            Job::Clear(_) => {
+                let p = self.plaza()?;
+                (p.x, p.z, CLEAR)
+            }
+            Job::House(name, tries) => {
+                let (x, z, _) = self.plot(name, *tries)?;
                 (x, z, 24)
             }
+            Job::Site { tries: LAST, best: Some(b), .. } => (b.0, b.2, 18),
             Job::Site { id, tries, .. } => match self.site_at(story, id, *tries) {
                 Some((x, z)) => (x, z, 18),
                 None => {
@@ -230,6 +247,7 @@ impl Village {
                 if next < spots.len()
                     && let Some((y, bad)) = land::judge(over, x, z, HALF - 4)
                 {
+                    let bad = if bad < 40.0 && land::settled(over, x, z, HALF - 2, 4) { bad + 40.0 } else { bad };
                     if best.is_none_or(|b| bad < b.3) {
                         best = Some((x, y, z, bad));
                     }
@@ -250,8 +268,20 @@ impl Village {
                 }
                 Some(Stands::Hearth)
             }
-            Job::House(name) => {
-                let (_, _, turn) = self.plot(&name)?;
+            Job::Clear(row) => {
+                let next = (row + 8).min(CLEAR + 1);
+                land::clearing(over, x, z, CLEAR as f64, CLEAR as f64 - 5.0, row..next);
+                if next <= CLEAR {
+                    self.jobs.push_front(Job::Clear(next));
+                }
+                None
+            }
+            Job::House(name, tries) => {
+                let (_, _, turn) = self.plot(&name, tries)?;
+                if tries < 12 && land::settled(over, x, z, 10, 2) {
+                    self.jobs.push_front(Job::House(name, tries + 1));
+                    return None;
+                }
                 let (y, _) = land::judge(over, x, z, 5)?;
                 let home = self.plaza()?.clone();
                 let b = Built::new(&name, over.block(x, y.clamp(home.y - 9, home.y + 9), z), turn);
@@ -274,13 +304,14 @@ impl Village {
             Job::Site { id, tries, mut best } => {
                 let s = story.site(&id)?;
                 let judged = land::judge(over, x, z, 8);
-                let tried = tries >= 7;
                 if let Some((y, bad)) = judged {
+                    let bad = if land::settled(over, x, z, 10, 2) { bad + 40.0 } else { bad };
                     if best.is_none_or(|b| bad < b.3) {
                         best = Some((x, y, z, bad));
                     }
-                    if bad > 7.0 && !tried {
-                        self.jobs.push_front(Job::Site { id, tries: tries + 1, best });
+                    if bad > 7.0 && tries != LAST {
+                        // The last look goes back to the best there was.
+                        self.jobs.push_front(Job::Site { id, tries: if tries >= 7 && best.is_some_and(|b| b.3 < 40.0) || tries >= 23 { LAST } else { tries + 1 }, best });
                         return None;
                     }
                     let b = Built::new(&s.build, over.block(x, y, z), 0);
@@ -317,7 +348,7 @@ mod tests {
         let all: Vec<(&str, [i32; 4])> = HOUSES
             .iter()
             .map(|(name, _)| {
-                let (x, z, turn) = v.plot(name).unwrap();
+                let (x, z, turn) = v.plot(name, 0).unwrap();
                 let p = content::plan(name).unwrap();
                 let (w, d) = if turn % 2 == 0 { (p.size[0], p.size[2]) } else { (p.size[2], p.size[0]) };
                 (*name, [x - w / 2 - 1, x + w / 2 + 1, z - d / 2 - 1, z + d / 2 + 1])
