@@ -70,6 +70,26 @@ HANG = '[hanging=true,waterlogged=false]'
 CHAIN = 'iron_chain[axis=y,waterlogged=false]'
 
 
+def posts(n):
+    """Where the pillars of a wall of this length stand: the same from either end."""
+    return {15: [4, 10], 23: [3, 7, 11, 15, 19]}.get(n) or list(range(4, n - 3, 4))
+
+
+def lamps(n):
+    return {13: [4, 8], 15: [4, 10], 21: [4, 10, 16]}.get(n) or list(range(4, n - 3, 8))
+
+
+def windows(c, w, d, wall, kind, low, high):
+    """Slits in the middle between the pillars, where the wall is whole and nothing stands before it."""
+    for n, put_at in ((w, lambda q, e: (q, e * (d - 1), 0, 1 - 2 * e)), (d, lambda q, e: (e * (w - 1), q, 1 - 2 * e, 0))):
+        marks = [0, *posts(n), n - 1]
+        for a, b in zip(marks, marks[1:]):
+            for e in (0, 1):
+                x, z, ix, iz = put_at((a + b) // 2, e)
+                if all(c.get(x, y, z) in wall for y in range(low - 1, high + 2)) and all(c.get(x + ix, y, z + iz) == 'air' for y in range(low, high + 1)):
+                    c.box(x, low, z, x, high, z, kind)
+
+
 def room(w, h, d, wall, floor, seed, trim=None, roof=True, light='lantern', base=4):
     """An empty room: outer size w x d, its floor at y = base, h blocks of air above it."""
     c = Build(seed)
@@ -83,15 +103,15 @@ def room(w, h, d, wall, floor, seed, trim=None, roof=True, light='lantern', base
         for x in (0, w - 1):
             for z in (0, d - 1):
                 c.box(x, 0, z, x, base + h + 1, z, trim)
-        for x in range(4, w - 3, 4):
+        for x in posts(w):
             for z in (0, d - 1):
                 c.box(x, base + 1, z, x, base + h, z, trim)
-        for z in range(4, d - 3, 4):
+        for z in posts(d):
             for x in (0, w - 1):
                 c.box(x, base + 1, z, x, base + h, z, trim)
     if light and roof:
-        for x in range(4, w - 3, 8 if w > 14 else 5):
-            for z in range(4, d - 3, 8 if d > 14 else 5):
+        for x in lamps(w):
+            for z in lamps(d):
                 n = max(1, h - 5)
                 for k in range(n):
                     c.set(x, base + h - k, z, CHAIN)
@@ -122,6 +142,8 @@ def battlements(c, x0, z0, x1, z1, y, wall, cap):
                 if (x + z) % 3 != 1:
                     c.set(x, y + 1, z, c.pick(wall))
                     c.set(x, y + 2, z, cap)
+                else:
+                    c.box(x, y + 1, z, x, y + 2, z, 'air')
 
 
 POOLS = {}
@@ -131,8 +153,8 @@ DEEP = ('citadel/bridge', 'reliquary/pit', 'foundry/smelter', 'shrine/shrine')
 
 def settle(c):
     """Leave one layer of a foundation under the floor (y = 4). The land comes up to a piece's lowest layer, so with all
-    of it a door would hang four blocks in the air."""
-    down = lambda d: {(x, y - 3, z): v for (x, y, z), v in d.items() if y >= 3}
+    of it a door would hang four blocks in the air. Air in that layer would be a ditch round the building."""
+    down = lambda d: {(x, y - 3, z): v for (x, y, z), v in d.items() if y > 3 or y == 3 and v != 'air'}
     c.b, c.nbt = down(c.b), down(c.nbt)
     c.entities = [((x, y - 3, z), n) for (x, y, z), n in c.entities]
 
@@ -175,6 +197,13 @@ def citadel():
     n, h = 37, 20
     c = room(n, h, n, CITADEL, floor, 'keep', trim, light=None)
     battlements(c, 0, 0, n - 1, n - 1, 4 + h + 2, CITADEL, 'polished_blackstone_brick_wall')
+    for k in range(5):  # a hipped roof over the throne
+        c.box(9 + k, 26 + k, 9 + k, n - 10 - k, 26 + k, n - 10 - k, {'red_nether_bricks': 4, 'nether_bricks': 2} if k < 4 else 'gilded_blackstone')
+    for q in (14, 18, 22):
+        for t in (-1, 0, 1):
+            for e in (0, n - 1):
+                for x, z in ((q + t, e), (e, q + t)):
+                    c.box(x, 14, z, x, 18 if t else 19, z, 'orange_stained_glass' if t else 'red_stained_glass')
     for cx in (4, n - 5):
         for cz in (4, n - 5):
             for y in range(4, 40):
@@ -187,13 +216,16 @@ def citadel():
                 c.disc(cx, y, cz, (46 - y) * .85, {'red_nether_bricks': 4, 'nether_bricks': 2})
             c.set(cx, 46, cz, 'gold_block')
             ix, iz = (1 if cx < 10 else -1), (1 if cz < 10 else -1)
-            c.box(cx + 3 * ix, 5, cz + ix * 0, cx + 5 * ix, 7, cz, 'air')
+            c.box(cx + 3 * ix, 5, cz, cx + 5 * ix, 7, cz, 'air')
             wx, wz = cx - 3 * ix, cz
             for y in range(5, 36):
                 c.set(wx, y, wz, f'ladder[facing={"east" if ix > 0 else "west"},waterlogged=false]')
             for y in (9, 16, 28, 37):
-                for dx, dz in ((0, -iz * 4), (-ix * 4, 0)):
+                for dx, dz in ((0, -iz * 4), (-ix * 4, -iz)):
                     c.box(cx + dx, y, cz + dz, cx + dx, y + 1, cz + dz, 'iron_bars')
+            # from the tower one steps out on the roof
+            c.box(cx + 4 * ix, 26, cz, cx + 4 * ix, 27, cz, 'air')
+            c.set(cx + 3 * ix, 25, cz, stairs('nether_brick', 'east' if ix > 0 else 'west'))
             c.set(cx, 33, cz, 'lantern' + HANG)
             c.set(cx, 23, cz, 'lantern' + HANG)
             c.chest(cx, 35, cz - iz * 2, 'citadel', 'south')
@@ -220,6 +252,7 @@ def citadel():
     altar(c, m, 8, m, 'gilded_blackstone')
     for dx, dz in ((-9, -9), (9, 9), (-9, 9), (9, -9)):
         c.set(m + dx, 5, m + dz, 'soul_sand')
+        c.set(m + dx, 6, m + dz, 'soul_campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
         c.set(m + dx, 4 + h, m + dz, 'glowstone')
     for x in (m - 8, m + 8):
         for k in range(1, 7):
@@ -244,6 +277,7 @@ def citadel():
             door(c, s, at, w, length, P + '/way', P + pool, 'red_nether_bricks', wide=2, high=6 if roof else 5, arch='gilded_blackstone', prio=3)
         for s in ('west', 'east'):
             door(c, s, length // 2, w, length, P + '/room', P + '/rooms', 'polished_blackstone', wide=1, high=3)
+        windows(c, w, length, CITADEL, 'iron_bars', 8, 9)
         for pool in ('/ways', '/ways2'):
             piece(c, name, P + pool, weight) if pool == '/ways' else POOLS.setdefault(P + pool, []).append(POOLS[P + '/ways'][-1])
 
@@ -284,7 +318,7 @@ def citadel():
         t = 15
         c = room(t, 16, t, CITADEL, floor, f'gate{v}', trim, light=None)
         c.box(1, 12, 1, t - 2, 12, t - 2, 'nether_bricks')
-        for y in range(5, 21):
+        for y in range(5, 22):  # out on the roof
             c.set(1, y, 2, 'ladder[facing=east,waterlogged=false]')
         battlements(c, 0, 0, t - 1, t - 1, 22, CITADEL, 'polished_blackstone_brick_wall')
         for x, z in ((4, 4), (10, 10)):
@@ -295,6 +329,7 @@ def citadel():
             c.box(6, 5, t - 1, 8, 8, t - 1, 'air')
         else:
             c.box(5, 6, t - 1, 9, 9, t - 1, 'iron_bars')
+        windows(c, t, t, CITADEL, 'iron_bars', 15, 17)
         c.spawner(7, 13, 7, 'wither_skeleton' if v else 'blaze')
         c.chest(10, 13, 3, 'citadel', 'west')
         c.chest(3, 13, 10, 'citadel_arms', 'east')
@@ -306,14 +341,15 @@ def citadel():
         c = room(w, h, d, CITADEL, floor, name, trim)
         draw(c, w, d)
         door(c, 'north', w // 2, w, d, P + '/room', None, 'polished_blackstone')
+        windows(c, w, d, CITADEL, 'iron_bars', 7, 8)
         battlements(c, 0, 0, w - 1, d - 1, 4 + h + 2, CITADEL, 'polished_blackstone_brick_wall')
         piece(c, 'citadel/' + name, P + '/rooms', weight)
 
     def armoury(c, w, d):
-        for z in range(3, d - 2, 3):
+        for z in (3, 7):
             for x in (1, w - 2):
-                c.set(x, 5, z, 'polished_blackstone')
-                c.set(x, 6, z, 'iron_bars')
+                c.box(x, 5, z, x, 5, z + 2, 'polished_blackstone')
+                c.box(x, 6, z, x, 6, z + 2, 'iron_bars')
         c.set(w // 2, 5, d - 3, 'anvil[facing=west]')
         c.set(w // 2 - 2, 5, d - 3, 'smithing_table')
         c.set(w // 2 + 2, 5, d - 3, 'blast_furnace[facing=north,lit=false]', {'id': 'minecraft:blast_furnace'})
@@ -350,10 +386,13 @@ def citadel():
             c.box(w - 5, 5, z, w - 2, 10, z, CITADEL)
         c.box(4, 5, 3, 4, 10, d - 2, 'iron_bars')
         c.box(w - 5, 5, 3, w - 5, 10, d - 2, 'iron_bars')
+        c.box(4, 5, d - 3, 4, 6, d - 3, 'air')
         for z in range(5, d - 2, 4):
             c.box(4, 5, z, 4, 6, z, 'air')
             c.set(2, 5, z, 'bone_block[axis=x]')
             c.set(w - 3, 5, z, 'skeleton_skull[powered=false,rotation=5]', {'id': 'minecraft:skull'})
+        for z in (4, 10):
+            c.set(w // 2, 10, z, 'lantern' + HANG)
         c.chest(1, 5, d - 2, 'citadel', 'east')
         c.spawner(w // 2, 5, d - 3, 'skeleton', 'wither_skeleton')
     side('cells', 13, 15, cells)
@@ -374,8 +413,7 @@ def citadel():
         c.box(3, 4, 4, w - 4, 4, d - 4, 'lava')
         c.box(5, 4, 6, w - 6, 4, d - 6, 'gilded_blackstone')
         for x in (5, w - 6):
-            for z in (6, d - 7):
-                c.box(x, 5, z, x, 6 + c.r.randint(0, 2), z, 'gold_block')
+            c.box(x, 5, d // 2, x, 8, d // 2, 'gold_block')
         c.chest(w // 2, 5, d // 2, 'citadel_treasure', 'north')
         c.spawner(w // 2, 8, d // 2, 'magma_cube')
         c.box(1, 4, 1, 1, 4, d - 2, 'magma_block')
@@ -440,6 +478,8 @@ def reliquary():
         for z in range(5, l - 5):
             c.set(1 + c.r.randint(0, w - 3), 1, z, 'soul_fire')
         c.box(4, 4, 5, 4, 4, l - 6, 'polished_deepslate')
+        c.box(1, 1, 5, 1, 4, 5, 'ladder[facing=south,waterlogged=false]')
+        c.box(w - 2, 1, l - 6, w - 2, 4, l - 6, 'ladder[facing=north,waterlogged=false]')
     corridor('pit', pit, 2)
 
     def pews(c, w, l):
@@ -471,7 +511,7 @@ def reliquary():
             c.box(x - 1, 5, 8, x + 1, 5, 11, 'polished_deepslate')
             c.box(x - 1, 6, 8, x + 1, 6, 11, slab('polished_deepslate'))
         c.chest(7, 5, 13, 'reliquary', 'north')
-        c.spawner(7, 6, 6, 'stray', 'skeleton')
+        c.spawner(7, 5, 6, 'stray', 'skeleton')
     cell('tombs', tombs, weight=2)
 
     def study(c, w, d):
@@ -489,7 +529,7 @@ def reliquary():
         m = w // 2
         for a in range(8):
             x, z = m + round(math.cos(a * math.pi / 4) * 8), m + round(math.sin(a * math.pi / 4) * 8)
-            c.box(x, 5, z, x, 13, z, 'polished_deepslate')
+            c.box(x, 5, z, x, 16, z, 'polished_deepslate')
             c.set(x, 9, z, 'sea_lantern')
         for k, r in enumerate((5.2, 4.2, 3.2)):
             c.disc(m, 5 + k, m, r, {'packed_ice': 3, 'calcite': 5, 'polished_calcite': 3})
@@ -514,9 +554,9 @@ def foundry():
         for y in range(1, 24):
             c.disc(m, y, m, 5.4, {'bricks': 7, 'mud_bricks': 2}, hollow=True)
             c.disc(m, y, m, 4.4, 'lava' if y < 15 else 'air')
-        for a in range(8):
-            x, z = m + round(math.cos(a * math.pi / 4) * 5), m + round(math.sin(a * math.pi / 4) * 5)
-            c.box(x, 6, z, x, 9, z, 'orange_stained_glass')
+        for a, b in ((5, 0), (4, 3), (3, 4), (0, 5)):
+            for x, z in {(m + a * i, m + b * k) for i in (-1, 1) for k in (-1, 1)}:
+                c.box(x, 6, z, x, 9, z, 'orange_stained_glass')
         c.disc(m, 24, m, 5.4, 'waxed_copper_grate[waterlogged=false]', hollow=True)
         for x, z in ((3, 3), (w - 4, 3), (3, d - 4), (w - 4, d - 4)):
             c.box(x, 5, z, x, 12, z, 'waxed_exposed_copper')
@@ -529,6 +569,7 @@ def foundry():
     smelter(c, w, w)
     for s in SIDES:  # the core always stands behind the south door
         door(c, s, 5, w, w, P + '/line', P + ('/core' if s == 'south' else '/lines'), 'waxed_cut_copper', wide=1, high=4, arch='waxed_chiseled_copper', prio=5 if s == 'south' else 0)
+    windows(c, w, w, FOUNDRY, 'orange_stained_glass', 12, 18)
     piece(c, 'foundry/smelter', P + '/start')
 
     def line(name, draw, end=False, w=13, d=17, h=7, weight=2, pool='/lines'):
@@ -539,6 +580,14 @@ def foundry():
         door(c, 'north', w // 2, w, d, P + '/line', P + '/lines' if not end else None, 'waxed_cut_copper', high=4, arch='waxed_chiseled_copper')
         if not end:
             door(c, 'south', w // 2, w, d, P + '/line', P + '/lines', 'waxed_cut_copper', high=4, arch='waxed_chiseled_copper')
+        windows(c, w, d, FOUNDRY, 'orange_stained_glass', 8, 9)
+        top = 5 + h  # a skylight over the work
+        c.box(5, top, 5, w - 6, top + 1, d - 7, 'air')
+        c.walls(4, top + 1, 4, w - 5, top + 1, d - 6, 'orange_stained_glass')
+        for x in (4, w - 5):
+            for z in (4, d - 6):
+                c.set(x, top + 1, z, trim)
+        c.box(4, top + 2, 4, w - 5, top + 2, d - 6, 'waxed_cut_copper')
         for x in (2, w - 3):  # chimneys
             for y in range(5 + h + 1, 5 + h + 6):
                 c.set(x, y, d - 3, 'bricks')
@@ -606,17 +655,23 @@ def observatory():
         x, z = m + round(math.cos(a * math.pi / 6) * 12), m + round(math.sin(a * math.pi / 6) * 12)
         c.box(x, 1, z, x, 13, z, 'quartz_pillar[axis=y]')
         c.set(x, 14, z, 'pearlescent_froglight[axis=y]')
-    for y in range(0, 12):
-        r = math.sqrt(max(0, 11.6 ** 2 - (y * .98) ** 2))
-        c.disc(m, 13 + y, m, r, {'light_blue_stained_glass': 5, 'white_stained_glass': 2, 'quartz_bricks': 2}, hollow=True)
-        if r < 6:
-            c.disc(m, 13 + y, m, r, 'purple_stained_glass', hollow=True)
+    # The dome: ribs of quartz with glass between, closed to the top.
+    reach = [math.sqrt(11.6 ** 2 - (y * .98) ** 2) for y in range(12)] + [0]
+    for y in range(12):
+        for x in range(-12, 13):
+            for z in range(-12, 13):
+                far = math.hypot(x, z)
+                if far <= reach[y] and far > min(reach[y] - 1, reach[y + 1] - 1):
+                    turn = math.degrees(math.atan2(z, x)) % 45
+                    rib = min(turn, 45 - turn) * math.pi / 180 * far < .6
+                    c.set(m + x, 13 + y, m + z, 'purple_stained_glass' if far < 4 else c.pick(QUARTZ) if rib or y == 0 else c.pick({'light_blue_stained_glass': 5, 'white_stained_glass': 1}))
+    c.set(m, 25, m, 'pearlescent_froglight[axis=y]')
     # the great lens
     c.box(m - 1, 5, m - 1, m + 1, 5, m + 1, 'chiseled_quartz_block')
-    for k in range(9):
-        c.set(m, 6 + k // 2, m - 2 + k // 2 if k % 2 else m - 3 + k // 2 + 1, 'waxed_copper_block')
-    c.set(m, 11, m + 3, 'tinted_glass')
-    c.box(m, 6, m, m, 7, m, 'amethyst_block')
+    c.box(m, 6, m, m, 8, m, 'amethyst_block')
+    for k in range(6):
+        c.box(m, 7 + k, m - 2 + k, m, 7 + k, m - 1 + k, 'waxed_copper_block')
+    c.set(m, 12, m + 5, 'tinted_glass')
     for a in (1, 2, 4, 5):
         x, z = m + round(math.cos(a * math.pi / 3) * 8), m + round(math.sin(a * math.pi / 3) * 8)
         c.box(x, 5, z, x, 7, z, 'bookshelf')
@@ -634,12 +689,16 @@ def observatory():
 def barrow():
     n = 21
     m = n // 2
-    c = room(n, 7, n, TOMB, {'smooth_red_sandstone': 5, 'red_sand': 2, 'orange_terracotta': 2}, 'barrow', 'chiseled_red_sandstone', light=None)
+    c = room(n, 7, n, TOMB, {'smooth_red_sandstone': 5, 'red_sand': 2, 'orange_terracotta': 2}, 'barrow', 'bone_block[axis=y]', light=None)
+    for x in range(n):  # a pale band under the roof
+        for z in range(n):
+            if x in (0, n - 1) or z in (0, n - 1):
+                c.set(x, 11, z, 'cut_sandstone')
     for k in range(6):
         c.box(k, 12 + k, k, n - 1 - k, 12 + k, n - 1 - k, TOMB)
         if k < 5:
-            c.box(k + 1, 12 + k, k + 1, n - 2 - k, 12 + k, n - 2 - k, 'red_sand' if k < 3 else 'red_sandstone')
-    for x in range(3, n - 3, 4):
+            c.box(k + 1, 12 + k, k + 1, n - 2 - k, 12 + k, n - 2 - k, 'red_sand' if 0 < k < 3 else 'red_sandstone')
+    for x in range(4, n - 3, 4):
         for z in (4, n - 5):
             c.box(x, 5, z, x, 11, z, 'bone_block[axis=y]')
             c.set(x, 8, z + (1 if z < m else -1), 'ochre_froglight[axis=y]')
@@ -666,20 +725,26 @@ def tower():
         c = Build(f'tower{v}')
         c.box(0, 0, 0, n - 1, 40, n - 1, 'air')
         for y in range(0, 35):
-            c.disc(m, y, m, 6.3 if y < 5 or y > 30 else 5.3, wall if y != 30 else 'polished_blackstone_bricks', hollow=y > 4 and y != 30)
+            c.disc(m, y, m, 6.3 if y < 5 or y > 32 else 5.3, wall if y != 33 else 'polished_blackstone_bricks', hollow=y > 4 and y != 33)
         for y in (4, 12, 20, 28):
             c.disc(m, y, m, 4.4, f'{wood}_planks')
-        for y in range(5, 30):
+        for y in range(5, 34):  # out on the roof
             c.set(m, y, m - 4, 'ladder[facing=south,waterlogged=false]')
-        for y in (10, 18, 26):
-            c.set(m, y + 1, m, light + HANG)
+        c.set(m, 32, m, light + HANG)
+        for y in (10, 18, 26, 33):
+            if y < 33:
+                c.set(m, y + 1, m, light + HANG)
             for dx, dz in ((5, 0), (-5, 0)):
                 c.box(m + dx, y - 3, m + dz, m + dx, y - 2, m + dz, 'iron_bars')
         for a in range(16):
             x, z = m + round(math.cos(a * math.pi / 8) * 6), m + round(math.sin(a * math.pi / 8) * 6)
             if a % 2:
                 c.set(x, 35, z, c.pick(wall))
+        # the door, in a frame, with a lamp under its little roof
+        c.box(m - 1, 5, n - 3, m + 1, 7, n - 3, f'stripped_{wood}_stem[axis=y]')
         c.box(m, 5, n - 3, m, 6, n - 1, 'air')
+        c.box(m - 1, 8, n - 2, m + 1, 8, n - 2, stairs(wood, 'north'))
+        c.set(m, 7, n - 2, light + HANG)
         c.set(m - 2, 5, m, 'crafting_table')
         c.set(m + 3, 5, m, 'furnace[facing=west,lit=false]', {'id': 'minecraft:furnace'})
         c.set(m + 2, 13, m, 'cartography_table')
@@ -714,12 +779,16 @@ def small():
         for x in range(k + 1, 8 - k):
             for z in (1, 7):
                 c.set(x, 9 + k, z, 'mangrove_planks')
+    c.box(4, 12, 0, 4, 12, 8, 'mangrove_planks')
     c.box(4, 13, 0, 4, 13, 8, slab('mangrove'))
+    c.box(3, 5, 0, 5, 5, 0, 'air')
+    c.box(3, 4, 0, 5, 4, 0, stairs('mangrove', 'south'))
     c.box(4, 6, 1, 4, 7, 1, 'air')
     c.set(4, 7, 7, 'glass_pane')
     c.set(2, 6, 6, 'cauldron')
     c.set(3, 6, 6, 'crafting_table')
     c.set(6, 6, 6, 'brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]', {'id': 'minecraft:brewing_stand'})
+    c.box(4, 10, 4, 4, 11, 4, CHAIN)
     c.set(4, 9, 4, 'verdant_froglight[axis=y]')
     c.chest(6, 6, 2, 'hut', 'west')
     c.mob(4, 6, 4, 'witch')
@@ -759,11 +828,16 @@ def small():
     c = Build('ruin')
     for x in range(13):
         for z in range(13):
-            if c.r.random() < .85:
-                c.box(x, 1, z, x, 4, z, CITADEL)
-            for y in range(5, 12):
-                edge = x in (0, 12) or z in (0, 12)
-                c.set(x, y, z, c.pick(CITADEL) if edge and c.r.random() < 1.3 - (y - 4) * .22 else 'air')
+            edge = x in (0, 12) or z in (0, 12)
+            c.box(x, 1, z, x, 4, z, CITADEL)
+            c.box(x, 5, z, x, 11, z, 'air')
+            if not edge and c.r.random() < .15:
+                c.set(x, 4, z, c.r.choice(['magma_block', 'gravel', 'netherrack']))
+    # What is left of the walls: broken down more in the middle than at the corners, and nothing in the air.
+    tall = 6
+    for x, z in [(x, 0) for x in range(13)] + [(12, z) for z in range(1, 13)] + [(x, 12) for x in range(11, -1, -1)] + [(0, z) for z in range(11, 0, -1)]:
+        tall = 7 if x in (0, 12) and z in (0, 12) else max(2, min(6, tall + c.r.choice([-2, -1, -1, 0, 1, 1])))
+        c.box(x, 5, z, x, 4 + tall, z, CITADEL)
     c.box(5, 5, 0, 7, 7, 0, 'air')
     c.chest(10, 5, 10, 'ruin', 'west')
     c.set(3, 5, 9, 'soul_campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
@@ -780,7 +854,13 @@ def small():
         for z in (1, 11):
             c.box(x, 1, z, x, 30, z, CHAIN)
             c.box(x, 1, z, x, 7, z, 'stripped_warped_stem[axis=y]')
-    for k in range(3):
+    c.walls(1, 2, 1, 11, 2, 11, 'warped_fence')
+    for x in (1, 11):
+        for z in (1, 11):
+            c.set(x, 2, z, 'stripped_warped_stem[axis=y]')
+    c.box(5, 2, 1, 7, 2, 1, 'air')
+    c.set(6, 14, 6, 'lightning_rod[facing=up,powered=false,waterlogged=false]')
+    for k in range(6):
         c.box(k, 8 + k, k, 12 - k, 8 + k, 12 - k, 'crimson_planks' if k % 2 else 'warped_planks')
     c.box(6, 0, 6, 6, 0, 6, 'verdant_froglight[axis=y]')
     c.box(5, 2, 5, 7, 2, 7, 'moss_block')
@@ -1044,7 +1124,11 @@ def hushed_shrine():
         if abs(math.sin(a / 2)) < .15:
             continue
         x, z, h = m + math.cos(a) * 12, m + math.sin(a) * 12, c.r.randint(3, 8)
-        c.line((x, 4, z), (x - math.cos(a) * h * .35, 4 + h, z - math.sin(a) * h * .35), {'packed_ice': 4, 'blue_ice': 1})
+        lean = lambda y: (round(x - math.cos(a) * (y - 4) * .35), round(z - math.sin(a) * (y - 4) * .35))
+        for y in range(4, 5 + h):  # each block stands on the one below, or beside it
+            (x0, z0), (x1, z1) = lean(max(4, y - 1)), lean(y)
+            for q in ((x0, z0), (x1, z0), (x1, z1)):
+                c.set(q[0], y, q[1], c.pick({'packed_ice': 4, 'blue_ice': 1}))
     # the shrine
     for k in range(2):
         c.box(m - 4 + k, 5 + k, m - 4 + k, m + 4 - k, 5 + k, m + 4 - k, {'calcite': 3, 'smooth_quartz': 2})
@@ -1115,12 +1199,12 @@ def lost_caravan():
                 c.set(q, 7, z, 'dark_oak_fence')
             if not broken or q < x + 4:
                 for z, y in ((m - 1, 8), (m, 9), (m + 1, 8)):
-                    if c.r.random() < .85:
+                    if not broken or c.r.random() < .85:
                         c.set(q, y, z, f'{cloth}_wool' if q % 3 else 'white_wool')
-        c.box(x + 7, 5, m, x + 8, 5, m, 'dark_oak_fence')
+        c.box(x + 7, 6, m, x + 8, 6, m, 'dark_oak_fence')
     wagon(4, 'cyan', False)
     c.chest(5, 7, m, 'lost_caravan', kind='barrel')
-    c.chest(8, 7, m, 'lost_caravan', kind='barrel')
+    c.chest(9, 7, m, 'lost_caravan', kind='barrel')
     wagon(14, 'light_blue', True)
     c.chest(15, 7, m, 'lost_caravan', kind='barrel')
     for x, z in ((21, m + 2), (20, m + 4), (12, m + 4)):
