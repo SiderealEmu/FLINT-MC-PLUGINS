@@ -57,6 +57,17 @@ a wall, and `seas` says where the biomes of `fathoms` lie, for it and for `wildl
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
 
+## Releases
+
+`.github/workflows/release.yml` builds every plugin and publishes them in one GitHub release when
+a tag starting with `v` is pushed (or from the Actions tab). Each file is named
+`<plugin>-<version>.wasm` with the version from the plugin's `Cargo.toml`, so a server gets one with
+
+    /plugins get github:SiderealEmu/FLINT-MC-PLUGINS <plugin>
+
+and Flint Panel's Plugins tab installs them the same way. `/plugins updates` offers a plugin again
+when its version in `Cargo.toml` goes up. Run the join test below before you tag.
+
 ## Before anyone gets the files: the join test
 
     tools/join_test.sh <flint binary> <folder with the .wasm files>
