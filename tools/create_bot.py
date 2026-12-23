@@ -3718,6 +3718,101 @@ def main():
     op.run("clear CreateOp", 0.3)
     expect(got, "a carrot and a potato from the potato cannon meet in the air: Veggie Fireworks")
 
+    # 147. Trains through a nether portal (`PortalTrackProvider`): a player going through
+    # the portal links it with the one in the Nether; track laid into it then goes on from
+    # the Nether portal, and a train on a schedule to a station in the Nether runs into the
+    # portal and comes out there with its cargo, then on to that station.
+    zp = 2700
+    ow, nx, nz, ny = 1700, 212, 336, 70
+    nether = "execute in minecraft:the_nether run "
+    op.run("gamemode creative CreateOp", 0.3)
+    op.run(f"forceload add {ow - 16} {zp - 4} {ow + 16} {zp + 24}", 0.5)
+    op.run(nether + f"forceload add {nx - 12} {nz - 24} {nx + 12} {nz + 8}", 2.0)
+    near(ow, fy, zp + 6)
+    op.run(f"fill {ow - 3} {fy} {zp - 2} {ow + 4} {fy + 5} {zp + 22} air")
+    op.run(f"fill {ow - 3} {g} {zp - 2} {ow + 4} {g} {zp + 22} stone")
+    op.run(f"fill {ow - 1} {g} {zp} {ow + 2} {fy + 3} {zp} obsidian")
+    op.run(f"fill {ow} {fy} {zp} {ow + 1} {fy + 2} {zp} nether_portal[axis=x]", 0.5)
+    # The Nether side: a room with a lit portal where the overworld one leads, and track
+    # (all but the first piece) to a station.
+    op.run(nether + f"fill {nx - 6} {ny - 1} {nz - 22} {nx + 6} {ny + 5} {nz + 4} air", 1.0)
+    op.run(nether + f"fill {nx - 6} {ny - 2} {nz - 22} {nx + 6} {ny - 2} {nz + 4} netherrack")
+    op.run(nether + f"fill {nx - 1} {ny - 1} {nz} {nx + 2} {ny + 3} {nz} obsidian")
+    op.run(nether + f"fill {nx - 6} {ny - 1} {nz - 22} {nx + 6} {ny - 1} {nz - 1} netherrack")
+    op.run(nether + f"fill {nx} {ny} {nz} {nx + 1} {ny + 2} {nz} nether_portal[axis=x]")
+    op.run(nether + f"fill {nx} {ny} {nz - 20} {nx} {ny} {nz - 2} create:track[facing=north]")
+    op.run(nether + f"setblock {nx + 1} {ny} {nz - 12} create:track_station", 0.5)
+    # Through the portal and back: now the two are linked.
+    op.run(f"tp CreateOp {ow + 0.5} {fy} {zp + 0.5}", 1.0)
+    went = False
+    for _ in range(10):
+        op.pump(0.5)
+        if any("the_nether" in x for x in op.run("execute if dimension minecraft:the_nether", 0.3)) or passed(op, "in minecraft:the_nether if entity @a[name=CreateOp]"):
+            went = True
+            break
+    op.pump(1.0)
+    op.run(f"create station {nx + 1} {ny} {nz - 12} name PortB{zp}", 0.3)
+    op.run(f"execute in minecraft:overworld run tp CreateOp {ow + 0.5} {fy} {zp + 8.5}", 2.0)
+    near(ow, fy, zp + 8)
+    # Track into the portal: the piece beside it goes on from the Nether portal.
+    op.run(f"fill {ow} {fy} {zp + 1} {ow} {fy} {zp + 18} create:track[facing=north]", 0.6)
+    placed = passed(op, f"in minecraft:the_nether if block {nx} {ny} {nz - 1} create:track")
+    # A train on it, with coal in a barrel, scheduled to the station in the Nether.
+    op.run(f"setblock {ow + 1} {fy} {zp + 12} create:track_station")
+    op.run(f"setblock {ow} {fy + 1} {zp + 10} create:small_bogey[facing=north]")
+    op.run(f'setblock {ow} {fy + 1} {zp + 11} minecraft:barrel[facing=up]{{Items:[{{Slot:0b,id:"minecraft:coal",count:5}}]}}')
+    op.run(f"setblock {ow} {fy + 1} {zp + 12} create:controls[facing=north]")
+    op.run(f"setblock {ow} {fy + 1} {zp + 13} create:small_bogey[facing=north]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(ow, fy + 1, zp + 10, 2)
+    op.pump(0.5)
+    op.use_on(ow, fy + 1, zp + 13, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station {ow + 1} {fy} {zp + 12} name PortA{zp}", 0.3)
+    op.run(f"create station {ow + 1} {fy} {zp + 12} assemble", 0.6)
+    op.run(f"create station {ow + 1} {fy} {zp + 12} schedule 30 PortB{zp}", 0.3)
+    there = False
+    for _ in range(30):
+        op.pump(1.0)
+        there = passed(op, f"in minecraft:the_nether if entity @e[type=!player,x={nx + 0.5},y={ny + 1},z={nz - 12 + 0.5},distance=..3]")
+        if there:
+            break
+    left = not passed(op, f"if entity @e[type=!player,x={ow + 0.5},y={fy + 1},z={zp + 8},distance=..10]")
+    # A second train, driven through: its driver comes out in the Nether still aboard, a
+    # Dimensional Commuter.
+    near(ow, fy, zp + 8)
+    op.run(f"setblock {ow} {fy + 1} {zp + 10} create:small_bogey[facing=north]")
+    op.run(f"setblock {ow} {fy + 1} {zp + 11} create:controls[facing=south]")
+    op.run(f"setblock {ow} {fy + 1} {zp + 12} create:small_bogey[facing=north]", 0.5)
+    give_held("create:super_glue")
+    op.use_on(ow, fy + 1, zp + 10, 2)
+    op.pump(0.5)
+    op.use_on(ow, fy + 1, zp + 12, 2)
+    op.pump(0.5)
+    op.run("clear CreateOp", 0.3)
+    op.run(f"create station {ow + 1} {fy} {zp + 12} assemble", 0.6)
+    op.run(f"create station {ow + 1} {fy} {zp + 12} drive", 1.0)
+    commuter = False
+    for _ in range(24):
+        op.send(43, bytes([0x01]))
+        op.pump(0.5)
+        if has_adv("train_portal"):
+            commuter = True
+            break
+    op.send(43, bytes([0]))
+    op.pump(0.5)
+    aboard = "Vehicle" in "".join(op.run("data get entity CreateOp RootVehicle", 0.5))
+    in_nether = passed(op, "in minecraft:the_nether if entity @a[name=CreateOp]")
+    op.send(43, bytes([0x02]))
+    op.pump(0.5)
+    op.send(43, bytes([0]))
+    op.run(f"execute in minecraft:overworld run tp CreateOp {ow + 0.5} {fy} {zp + 8.5}", 1.0)
+    op.run("gamemode survival CreateOp", 0.3)
+    op.run(f"forceload remove {ow - 16} {zp - 4} {ow + 16} {zp + 24}")
+    op.run(nether + f"forceload remove {nx - 12} {nz - 24} {nx + 12} {nz + 8}", 0.3)
+    expect(went and placed and there and left and commuter and in_nether, f"trains run through a nether portal: to a station in the Nether, and driven with their driver (went through {went}, track beyond {placed}, arrived {there}, gone here {left}, commuter {commuter}, driver in the Nether {in_nether}, still aboard {aboard})")
+
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
     near(100, fy, zp - 2)

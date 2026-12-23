@@ -337,6 +337,7 @@ pub fn load(c: &mut Create) -> Result<(), String> {
             Some("display_link") => crate::display::load_link(c, k, data),
             Some("board") => crate::display::load_board(c, k, data),
             Some("station") => crate::train::load_station(c, k, data),
+            Some("portal") => crate::portal::load(k, data),
             Some("signal") => crate::train::load_signal(c, k),
             Some("track_observer") => crate::train::load_observer(c, k),
             Some("burner") => {

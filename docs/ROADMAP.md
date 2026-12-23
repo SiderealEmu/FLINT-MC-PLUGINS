@@ -171,7 +171,7 @@ station's track, and the wrench switches a small bogey to a large one. Sneak-usi
 run between them (one piece of track each): straight one way, a corner, straight the
 other way, climbing a block at a time on the straight parts (Create bends one smooth curve;
 Flint has no curved shapes). A train going fast hurts and throws aside what stands on the track ahead, and a
-train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Schedules wait for cargo too (`items coal > 32`, `items any < 1`, `fluids water > 8000`, `idle 5`
+train running into another stops dead with a bang, and both stay derailed until taken apart. A steam whistle aboard sounds while the driver sprints. Track into a nether portal runs on from the portal it leads to (learned from a player going through it first, as Flint has no portal search for plugins; Create asks the game's portal forcer), and trains go through with their carriages, cargo and riders, driven or on a schedule. Forward on the controls is the way their driver looks. Schedules wait for cargo too (`items coal > 32`, `items any < 1`, `fluids water > 8000`, `idle 5`
 for cargo unchanged for 5 seconds), counting what the chests, barrels, vaults on every carriage
 and tanks hold. Sliding doors (andesite, brass, copper, train and framed glass) and train and framed glass trapdoors open by hand and by redstone; on a train they open when it stops at a station and are locked while it moves (a click opens them on a standing one). With the Maps plugin on the server, its maps show every station and each train, where it is going or the station it waits at (Create's train map). Trains burn furnace fuel from the chests and barrels aboard while they run, which takes them to 40 blocks a second instead of 28 (20 on turns instead of 14). A schedule's stops can say what the
 train waits for there, in brackets after the name: a delay, a redstone signal at the
@@ -323,7 +323,7 @@ placed it). Picked-up carts, long trains, train crashes (also backing into one),
 field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
 small one, an item crossing a row of drains and two fluids meeting in pipes are given too, and so is Veggie Fireworks: potato cannon shots of two kinds
 meeting in the air pop each other (the game's snowballs pass through each other, so the plugin looks
-for shots that meet). Still to do: the trigger for what is not built yet (trains through portals), and
+for shots that meet). Dimensional Commuter is given to riders on a train going through a portal. Not possible:
 trimmed cardboard armour (Flint's smithing table trims only vanilla armour).
 
 The cardboard sword hurts nothing but sends what it hits flying back; string used on a
