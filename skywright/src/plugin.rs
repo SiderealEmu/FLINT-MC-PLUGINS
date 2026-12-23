@@ -490,7 +490,7 @@ impl Skywright {
         }
         let rig = Rig::of(&hull);
         let form = Form::menu("Ready to cast off?", &report(&rig, &hull)).button("Cast off").button("Not yet");
-        if let Ok(f) = p.show_form(&form) {
+        if let Ok(f) = panels::show_form(p, &form) {
             self.forms.insert(f, Asked::Launch(helm));
         }
     }
@@ -1138,7 +1138,7 @@ impl Skywright {
         let held = orders::height(held);
         let at = held.unwrap_or(here).round().clamp(low, high);
         let form = Form::input("Weatherglass").toggle("Hold a height", held.is_some()).slider("Height", low as f32, high as f32, 1.0, at as f32).submit("Set it");
-        if let Ok(f) = p.show_form(&form) {
+        if let Ok(f) = panels::show_form(p, &form) {
             self.forms.insert(f, about);
         }
     }
@@ -1303,7 +1303,7 @@ impl Skywright {
     fn ask_aboard(&mut self, p: &Player, i: usize) {
         let s = &self.ships[i];
         let form = Form::menu(&s.name, &report(&s.rig, &s.hull)).button("Dock here").button("Rename her").button("Carry on");
-        if let Ok(f) = p.show_form(&form) {
+        if let Ok(f) = panels::show_form(p, &form) {
             self.forms.insert(f, Asked::Aboard(s.id));
         }
     }
@@ -1640,7 +1640,7 @@ impl Plugin for Skywright {
             (Asked::Aboard(ship), FormResponse::Button(1)) => {
                 if let Some(i) = steers(self, ship) {
                     let f = Form::input("Name the ship").text("Name", "The Slow Heron", &self.ships[i].name).submit("Paint it on");
-                    if let Ok(f) = player.show_form(&f) {
+                    if let Ok(f) = panels::show_form(&player, &f) {
                         self.forms.insert(f, Asked::Rename(ship));
                     }
                 }

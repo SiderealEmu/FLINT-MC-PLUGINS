@@ -55,7 +55,7 @@ impl Plugin for Armsmaster {
 
     fn content() -> Content {
         let rolls = ["roll", "roll_left", "roll_right", "roll_back"].map(|r| (r, PlainMove::Spin));
-        let mut c = Content::new().player_animations(include_str!("../assets/moves.animation.json"), &[]).player_animations(include_str!("../assets/body.animation.json"), &rolls);
+        let mut c = panels::content(Content::new(), "armsmaster", &[]).player_animations(include_str!("../assets/moves.animation.json"), &[]).player_animations(include_str!("../assets/body.animation.json"), &rolls);
         for i in arms::items() {
             c = c.item(i);
         }
@@ -323,7 +323,7 @@ impl Armsmaster {
     }
 
     fn open(&mut self, p: &Player, menu: &ItemMenu, shows: Option<usize>) {
-        match p.show_menu(menu) {
+        match panels::show_menu(p, menu) {
             Ok(id) => drop(self.menus.insert(id, shows)),
             Err(e) => log(LogLevel::Warn, &format!("the armoury cannot open: {e}")),
         }

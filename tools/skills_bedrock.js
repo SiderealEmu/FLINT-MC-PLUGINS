@@ -110,8 +110,8 @@ async function main() {
   check('and there it is', title().includes('Diggers') && words(0).includes('BedSkills'), [title(), words(0)])
   save('party')
   await answer(BELOW + 1)
-  check('leaving asks first', shown && shown.type === 'modal', shown)
-  await answer(true)
+  check('leaving asks first', shown && shown.type === 'form' && shown.buttons[0].text === 'Leave', shown)
+  await answer(0)
   check('and leaves', shown.content.includes('no party'), shown.content)
   got.modal_form_request = []
   got.container_open = []

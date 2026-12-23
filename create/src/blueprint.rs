@@ -86,7 +86,7 @@ pub fn open(c: &mut Create, player: &Player, id: i32) {
     for (i, cell) in now.iter().enumerate() {
         f = f.text(&format!("Row {} slot {}", i / 3 + 1, i % 3 + 1), "minecraft:stick", cell.as_deref().unwrap_or(""));
     }
-    if let Ok(fid) = server::show_form(player.id, &f.submit("Done")) {
+    if let Ok(fid) = panels::show_form(player, &f.submit("Done")) {
         c.blueprint_forms.insert(fid, id);
     }
 }

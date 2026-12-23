@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Writes the Bedrock screen of the panels (panels/assets/server_form.json):
+"""Writes the Bedrock screens of the panels (panels/assets/*.json):
 
     python3 tools/gen_panel_screen.py
 
-Bedrock draws the forms of a server with `ui/server_form.json`. The file made here leaves the
-game's own form as it is and puts two screens next to it, `cards` and `rows`, for forms whose
-title starts with a mark. All 32 buttons a form of Flint's can have are there, each with a place
-(`panels/src/bedrock.rs` fills them):
+Bedrock draws the forms of a server with `ui/server_form.json`. The file made here puts three
+screens into it, `cards`, `rows` and `text`, for forms whose title starts with a mark. All 32
+buttons a form of Flint's can have are there, each with a place (`panels/src/bedrock.rs` fills
+them):
 
-    0 to 19   the cards (five lines of four) or the rows (one under the other)
+    0 to 19   the cards (five lines of four) or the rows (one under the other); not on a text
     20 to 24  the tabs on the right
     25 to 28  the buttons below
     29 to 31  words over the second, third and fourth column of cards
@@ -23,6 +23,13 @@ Only patterns the game's own files use are used here, because nothing but the ga
 a stack with a `collection_name` and children with a `collection_index`, pictures and words that
 come from a `view` binding. `'%.24s' * #text` are the first 24 bytes of a text, and `-` takes a
 text out of another.
+
+All other forms (a list of buttons, fields to fill in) keep the game's own layout, and get our
+colours: the game's files leave those to `$` variables, so nothing of them is written anew.
+
+`ui/chest_screen.json` and `ui/pocket_containers.json` (with `ui/ui_common.json`) do the same for a chest screen whose title
+starts with BOX (`panels::title`), on big and on small screens. Every other chest stays the
+game's: without that title each variable has the value it has in the game's files.
 """
 
 import json
@@ -32,6 +39,9 @@ ICON, BAR, BOX = 24, 28, 36
 W, H = 320, 206
 CELL = [71, 26]
 SIDE = 4 * CELL[0]
+
+# What the title of a chest screen of ours starts with: codes that show nothing.
+BOX_MARK = "\u00a7r\u00a7f\u00a7r"
 
 TEXT = {"binding_name": "#form_button_text", "binding_type": "collection", "binding_collection_name": "form_buttons"}
 
@@ -119,14 +129,15 @@ def screen():
             "controls": [
                 {"plain@server_form.long_form": {"bindings": [
                     {"binding_name": "#title_text"},
-                    view("(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text))", "#visible"),
+                    view("(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text) and ((#title_text - 'flint:text:') = #title_text))", "#visible"),
                 ]}},
                 {"cards@server_form.flint_panel": {"$mark": "flint:cards:", "$middle": "server_form.flint_cards"}},
                 {"rows@server_form.flint_panel": {"$mark": "flint:rows:", "$middle": "server_form.flint_rows"}},
+                {"text@server_form.flint_panel": {"$mark": "flint:text:", "$middle": "server_form.flint_text", "$about": False}},
             ],
         },
         "flint_panel": {
-            "type": "panel", "size": [W, H], "layer": 5, "bindings": shown_by("$mark"),
+            "type": "panel", "size": [W, H], "layer": 5, "$about|default": True, "bindings": shown_by("$mark"),
             "controls": [
                 {"frame": picture("frame", size=["100%", "100%"], layer=1)},
                 {"title": {
@@ -134,7 +145,7 @@ def screen():
                     "bindings": [{"binding_name": "#title_text"}, view("(#title_text - $mark)", "#words")],
                 }},
                 {"about": {
-                    "type": "label", "layer": 4, "size": [SIDE, 10], **at(9, 24), "text": "#form_text", "color": [1.0, 1.0, 1.0],
+                    "type": "label", "ignored": "(not $about)", "layer": 4, "size": [SIDE, 10], **at(9, 24), "text": "#form_text", "color": [1.0, 1.0, 1.0],
                     "bindings": [{"binding_name": "#form_text"}],
                 }},
                 {"middle@$middle": {"layer": 2, **at(8, 36)}},
@@ -159,6 +170,24 @@ def screen():
                 "$scroll_bar_right_padding_size": [0, 0],
             }}],
         },
+        "flint_text": {
+            "type": "panel", "size": [SIDE, 5 * CELL[1]],
+            "controls": [
+                {"sheet": picture("sunk", layer=1, size=["100% - 4px", "100% + 12px"], **at(0, -12))},
+                {"scrolling@common.scrolling_panel": {
+                    "layer": 2, "size": ["100% - 6px", "100% + 8px"], **at(1, -10), "$show_background": False, "$scrolling_content": "server_form.flint_words",
+                    "$scroll_size": [5, "100% - 4px"], "$scrolling_pane_size": ["100% - 4px", "100% - 2px"], "$scrolling_pane_offset": [0, 0],
+                    "$scroll_bar_right_padding_size": [0, 0],
+                }},
+            ],
+        },
+        "flint_words": {
+            "type": "panel", "size": ["100%", "100%c + 8px"], **at(0, 0),
+            "controls": [{"words": {
+                "type": "label", "size": ["100% - 14px", "default"], **at(5, 4), "text": "#form_text", "color": [1.0, 1.0, 1.0],
+                "bindings": [{"binding_name": "#form_text"}],
+            }}],
+        },
         "flint_row_list": stack("vertical", ["100%", "100%c"], rows, **at(0, 0)),
         "flint_card@common.button": button([CELL[0] - 1, CELL[1] - 1], (4, 4), (23, 4, 47, 14, 0.65), bar=(24, 18)),
         "flint_row@common.button": button([SIDE - 14, 36], (5, 10), (26, 5, SIDE - 46, 27, 0.8)),
@@ -174,11 +203,117 @@ def screen():
                 {"pressed": picture("white", layer=2, size=["100%", "100%"], alpha=0.1)},
             ],
         },
+        **plain_forms(),
+    }
+
+
+def ours(name):
+    return "textures/flint_panels/" + name
+
+
+# (The game's own light cross.)
+CLOSE = "textures/ui/close_button_default_light"
+LIGHT, WHITE, GOLD = [0.86, 0.87, 0.92], [1.0, 1.0, 1.0], [0.96, 0.79, 0.35]
+
+# What the game's buttons and the heads of its dropdowns ask for.
+BUTTONS = {
+    "$default_button_texture": ours("box_grey____"), "$hover_button_texture": ours("box_gold____"), "$pressed_button_texture": ours("box_gold____"),
+    "$light_button_default_text_color": WHITE,
+}
+DROPDOWN = {
+    "$default_texture": ours("box_grey____"), "$hover_texture": ours("box_gold____"), "$pressed_texture": ours("box_gold____"),
+    "$pressed_no_hover_texture": ours("box_gold____"), "$default_chevron": "textures/ui/chevron_white_down",
+    "$light_toggle_default_text_color": WHITE, "$light_toggle_checked_default_text_color": WHITE,
+    "$dropdown_background_control": "server_form.flint_sunk",
+}
+
+
+def plain_forms():
+    """The game's own two forms in our colours. A form's parts are made one by one while it is
+    shown, so each of them says itself what it wants."""
+    look = {"$custom_background": "server_form.flint_dialog", "$title_text_color": GOLD, "$close_button_default_texture": CLOSE}
+    image = lambda name, **more: {"type": "image", "texture": ours(name), **more}
+    switch = lambda name: {"type": "image", "texture": ours(name), "size": [30, 16], "anchor_from": "top_left", "anchor_to": "top_left"}
+    return {
+        "long_form": look,
+        "custom_form": look,
+        # The game's picture behind a form is hollow, and ours is not: the fields go before it.
+        "custom_form_panel": {"layer": 2},
+        "dynamic_button": BUTTONS,
+        "custom_form_scrolling_content": BUTTONS,
+        "custom_toggle": {"$control_name": "server_form.flint_toggle"},
+        "custom_slider": {
+            "$slider_box_layout": "server_form.flint_knob", "$slider_box_hover_layout": "server_form.flint_knob_on", "$slider_box_indent_layout": "server_form.flint_knob_on",
+        },
+        "custom_dropdown": DROPDOWN,
+        "custom_input": {"$control_name": "server_form.flint_line"},
+        "flint_dialog": image("dialog"),
+        "flint_sunk": image("sunk", layer=1),
+        "flint_knob": image("box_grey____", layer=2),
+        "flint_knob_on": image("box_gold____", layer=2),
+        "flint_on": switch("switch_on"),
+        "flint_off": switch("switch_off"),
+        "flint_on_hover": switch("switch_on_hover"),
+        "flint_off_hover": switch("switch_off_hover"),
+        "flint_toggle@settings_common.option_toggle_control": {
+            "$unchecked_control": "server_form.flint_off", "$checked_control": "server_form.flint_on",
+            "$unchecked_hover_control": "server_form.flint_off_hover", "$checked_hover_control": "server_form.flint_on_hover",
+        },
+        "flint_line_back": image("sunk", alpha="$alpha", **{"$alpha|default": 1.0}),
+        "flint_line_back_on": image("sunk_on", alpha="$alpha", **{"$alpha|default": 1.0}),
+        "flint_line@settings_common.option_text_edit_control": {
+            "$text_background_default": "server_form.flint_line_back", "$text_background_hover": "server_form.flint_line_back_on",
+        },
+    }
+
+
+def when_ours(**variables):
+    """Variables that count only for a chest whose title has our mark."""
+    return {"variables": [{"requires": f"(not (($container_title - '{BOX_MARK}') = $container_title))", **{"$" + k: v for k, v in variables.items()}}]}
+
+
+def chests():
+    look = when_ours(dialog_background="chest.flint_box", background_images="chest.flint_cell", title_text_color=LIGHT, close_button_default_texture=CLOSE)
+    cell = lambda name, shown: {
+        **(picture("cell") if name == "cell" else {}), "layer": 1,
+        "bindings": [{"binding_name": shown, "binding_name_override": "#visible", "binding_type": "collection", "binding_collection_name": "$item_collection_name"}],
+    }
+    return {
+        "namespace": "chest",
+        "flint_box": picture("box", layer=1),
+        "flint_cell": {
+            "type": "panel",
+            "controls": [
+                {"cell": cell("cell", "(not #is_selected_slot)")},
+                {"cell_selected@common.cell_image_selected": {"visible": False, **cell("", "#is_selected_slot")}},
+            ],
+        },
+        "small_chest_panel": look,
+        "large_chest_panel": look,
+    }
+
+
+def pocket_chests():
+    look = when_ours(flint_back=ours("box"), flint_header=ours("header"), background_images="chest.flint_cell", pocket_title_text_color=LIGHT, flint_cross=CLOSE)
+    return {
+        "namespace": "pocket_containers",
+        "header_panel/header_background": {"$flint_header|default": "textures/ui/header_bar", "texture": "$flint_header"},
+        "background_panel": {"$flint_back|default": "textures/ui/background_panel", "texture": "$flint_back"},
+        "small_chest_panel": look,
+        "large_chest_panel": look,
+    }
+
+
+def common():
+    """The cross on a phone's chest screen, which is too dark for ours."""
+    return {
+        "namespace": "common",
+        "legacy_pocket_close_button_default": {"$flint_cross|default": "textures/ui/legacy_pocket_close_button_default", "texture": "$flint_cross"},
     }
 
 
 if __name__ == "__main__":
-    out = os.path.join(os.path.dirname(__file__), "..", "panels", "assets", "server_form.json")
-    with open(out, "w") as f:
-        json.dump(screen(), f, indent=1)
-        f.write("\n")
+    for name, made in [("ui_common", common()), ("server_form", screen()), ("chest_screen", chests()), ("pocket_containers", pocket_chests())]:
+        with open(os.path.join(os.path.dirname(__file__), "..", "panels", "assets", name + ".json"), "w") as f:
+            json.dump(made, f, indent=1)
+            f.write("\n")

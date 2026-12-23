@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+panels = { workspace = true }
 dims = { workspace = true }
 flint-plugin = { workspace = true }
 titles = { workspace = true }

@@ -182,7 +182,7 @@ pub fn quill_air(c: &mut Create, player: &Player) {
         return;
     }
     let f = Form::input("Save Schematic").text("Name", "my build", "").submit("Save");
-    if let Ok(id) = server::show_form(player.id, &f) {
+    if let Ok(id) = panels::show_form(player, &f) {
         c.quill_forms.insert(id, ());
     }
 }
@@ -227,7 +227,7 @@ pub fn table(c: &mut Create, player: &Player) -> bool {
     }
     let refs: Vec<&str> = list.iter().map(|s| s.as_str()).collect();
     let f = Form::input("Schematic Table").dropdown("Build", &refs, 0).submit("Write");
-    if let Ok(id) = server::show_form(player.id, &f) {
+    if let Ok(id) = panels::show_form(player, &f) {
         c.table_forms.insert(id, list);
     }
     true

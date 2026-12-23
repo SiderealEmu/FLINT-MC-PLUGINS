@@ -93,7 +93,8 @@ async function main() {
   await run('/clear')
   const list = await form(() => click(300, feet, 1, 0, empty))
   const n = list ? (list.buttons || []).findIndex(b => b.text.includes('Bedhome')) : -1
-  check('a waystone shows its list as a form', list && list.type === 'form' && list.title === 'Bedaway' && n >= 0, list)
+  check('a waystone shows its list as a form', list && list.type === 'form' && list.title.startsWith('flint:rows:§6Bedaway') && n >= 0, list)
+  if (process.argv[4]) fs.writeFileSync(`${process.argv[4]}/waystones.json`, JSON.stringify(list))
   if (n >= 0) await answer(list.id, n, 1500)
   const moved = (got.move_player || []).pop()
   check('a button takes the player there', moved && Math.abs(moved.position.x - 0.5) < 3 && Math.abs(moved.position.z - 1.5) < 3, moved && moved.position)

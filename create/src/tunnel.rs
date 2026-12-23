@@ -518,7 +518,7 @@ pub fn use_tunnel(c: &mut Create, player: &Player, k: Key, held: Option<&str>) -
 pub fn form(player: &Player, t: &Tunnel) -> Result<u32, String> {
     let initial = ALL_MODES.iter().position(|m| *m == t.mode).unwrap_or(0) as u32;
     let form = Form::input("Brass Tunnel").label("How it shares items between its outputs.").dropdown("Distribution mode", &MODES, initial).submit("Set");
-    player.show_form(&form)
+    panels::show_form(player, &form)
 }
 
 /// The mode applies to every tunnel linked with it.

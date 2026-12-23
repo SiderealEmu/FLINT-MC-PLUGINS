@@ -27,7 +27,8 @@ if sys.argv[1] == "ops":
 
 sys.path.insert(0, sys.argv[1])
 import javabot  # noqa: E402
-from plugin_bot import dialog, join, press, suggestions, wait  # noqa: E402
+from panel_words import Page  # noqa: E402
+from plugin_bot import join, press, suggestions, wait  # noqa: E402
 
 RESULTS = []
 
@@ -37,47 +38,25 @@ def expect(cond, what):
     RESULTS.append(bool(cond))
 
 
-class Menu:
-    """The dialog a bot has open."""
-
-    def __init__(self, bot):
-        self.bot, self.d = bot, {}
-
-    def look(self):
-        self.d = dialog(self.bot) or {}
-        return self
+class Menu(Page):
+    """The page a bot has open."""
 
     def open(self, line):
+        self.bot.close()
         self.bot.pk.clear()
         self.bot.run(line, 0.6)
         return self.look()
 
-    @property
-    def title(self):
-        return self.d.get("title", "")
-
-    @property
-    def body(self):
-        return "\n".join(b["contents"] for b in self.d.get("body", []))
-
-    def buttons(self):
-        acts = self.d.get("actions") or [self.d[k] for k in ("yes", "no", "action") if k in self.d]
-        return {a["label"]: a["action"]["payload"] for a in acts}
-
-    def pick(self, start, secs=0.5):
-        found = [v for k, v in self.buttons().items() if k.startswith(start)]
-        if not found:
-            print(f"  (no button {start!r} among {list(self.buttons())})")
-            self.d = {}
-            return self
-        press(self.bot, found[0], secs)
-        return self.look()
+    def pick(self, start, secs=0.5, button=0):
+        super().pick(start, secs, button)
+        return self
 
     def wait(self, title, secs=20.0):
-        """Until a dialog with this title comes up by itself."""
-        self.d = {}
+        """Until a page with this title comes up by itself."""
+        self.title = ""
         for _ in range(int(secs / 0.1)):
             self.bot.pump(0.1)
+            self.bot.others()
             if self.look().title == title:
                 break
         return self
@@ -94,48 +73,50 @@ def main():
     expect(len(told) == 1 and "plugins" in told[0], f"a new player is told of the menu ({told})")
 
     m = Menu(me).open("guide")
-    names = list(m.buttons())
-    expect(m.title == "Plugins on this server" and {"Create", "Maps", "Guide"} <= set(names), f"it lists the plugins ({names})")
+    names = m.every()
+    expect(m.title == "PLUGINS" and {"Create", "Maps", "Guide"} <= set(names), f"it lists the plugins ({m.title}, {names})")
     expect("Manage plugins" not in names, "and offers a player nothing to manage")
-    m.pick("Create")
-    expect(m.title == "Create" and "What it adds" in m.body and "How to begin" in m.body and "create.wasm" not in m.body, f"a plugin's page says what it adds ({m.body[:80]!r})")
-    expect(not any(b.startswith("Switch") for b in m.buttons()), "with no switch")
+    m.open("guide").pick("Create")
+    expect(m.title == "CREATE" and "What it adds" in m.body and "How to begin" in m.body and "create.wasm" not in m.body, f"a plugin's page says what it adds ({m.title}, {m.body[:80]!r})")
+    expect(not any(b.startswith("Switch") for b in m.names()), f"with no switch ({m.names()})")
     m.pick("Commands")
-    expect("/create" in m.body or "no commands" in m.body, f"the commands are listed ({m.body[:120]!r})")
+    expect(any("/create" in n for n in m.names()), f"the commands are listed ({m.names()})")
     m.pick("Back").pick("Spoilers")
-    expect(m.d.get("type") == "minecraft:confirmation" and "explosion" not in m.body, f"spoilers ask first ({m.body[:80]!r})")
+    expect(m.title == "SPOILERS" and "Show me" in m.names() and "explosion" not in m.body, f"spoilers ask first ({m.body[:80]!r})")
     m.pick("Show me")
-    expect("explosion" not in m.body and "Two odd clocks and an odd bell" in m.buttons(), "then show titles only")
+    expect("explosion" not in m.body and "Two odd clocks and an odd bell" in m.names(), f"then show titles only ({m.names()})")
     m.pick("Two odd clocks")
-    expect("explosion" in m.body, "then the one that was picked")
-    expect(Menu(me).open("guide maps").title == "Maps", "/guide maps goes straight there")
+    expect("explosion" in m.body, f"then the one that was picked ({m.body[:200]!r})")
+    m.pick("Back").pick("Back").pick("Back")
+    expect(m.title == "PLUGINS" and "Create" in m.names(), f"and back to where the list was ({m.title}, {m.names()})")
+    expect(Menu(me).open("guide maps").title == "MAPS", "/guide maps goes straight there")
     # A press nobody was offered: the form's number with a button that is not there.
-    form = next(iter(Menu(me).open("guide").buttons().values()))["form"]
+    form = next(iter(Menu(me).open("guide maps").buttons().values()))["form"]
     press(me, {"form": form, "button": 31})
     expect(Menu(me).open("plugins off maps").title == "" and "maps" in str(me.run("plugins")), "a player switches nothing off")
 
     n = Menu(op).open("guide")
-    expect("Manage plugins" in n.buttons() and any(b.startswith("Maps§r: §aOn") for b in n.buttons()), f"an operator sees how each is doing ({list(n.buttons())})")
+    expect("Manage plugins" in n.names() and "On" in n.body, f"an operator sees how each is doing ({n.names()}, {n.body!r})")
     n.pick("Maps")
-    expect("maps.wasm" in n.body and "Switch off" in n.buttons(), f"and may switch it ({n.body[:80]!r})")
+    expect("maps.wasm" in n.body and "Switch off" in n.names(), f"and may switch it ({n.body[:80]!r}, {n.names()})")
     n.pick("Switch off")
-    expect(n.title == "Switch Maps off?", "after a question")
+    expect(n.title == "SWITCH MAPS OFF?", f"after a question ({n.title})")
     op.chat.clear()
-    n.pick("Switch off", 0.2).wait("Maps")
-    expect("Switched off" in n.body and "Switch on" in n.buttons(), f"the menu comes back and says it is off ({n.body[:80]!r})")
-    names = list(Menu(me).open("guide").buttons())
+    n.pick("Switch off", 0.2).wait("MAPS")
+    expect("Switched off" in n.body and "Switch on" in n.names(), f"the menu comes back and says it is off ({n.body[:80]!r})")
+    names = Menu(me).open("guide").every()
     expect("Maps" not in names and "Create" in names, f"players do not see it any more ({names})")
-    n.pick("Switch on").pick("Switch on", 0.2).wait("Maps")
-    expect(n.body.startswith("§aOn"), f"and on again ({n.body[:60]!r})")
-    expect("Maps" in Menu(me).open("guide").buttons(), "for the players too")
+    n.pick("Switch on").pick("Switch on", 0.2).wait("MAPS")
+    expect(n.body.startswith("On"), f"and on again ({n.body[:60]!r})")
+    expect("Maps" in Menu(me).open("guide").every(), "for the players too")
 
     n.open("guide").pick("Manage plugins")
-    expect("switched off" in n.body and "Reload all plugins" in n.buttons(), f"the owner's page ({n.body[:200]!r})")
-    n.pick("What would a reload change?", 0.2)
+    expect("switched off" in n.body and "Reload all" in n.names(), f"the owner's page ({n.body[:200]!r}, {n.names()})")
+    n.pick("Check changes", 0.2)
     wait(op, "would change", 20.0)
     expect(any("Nothing would change" in c for c in op.chat), f"tells in the chat what a reload would do ({op.chat})")
-    n.open("guide").pick("Manage plugins").pick("Reload all plugins").pick("Reload", 0.2).wait("Manage plugins")
-    expect(n.title == "Manage plugins", "a reload comes back to it")
+    n.open("guide").pick("Manage plugins").pick("Reload all").pick("Reload", 0.2).wait("MANAGE PLUGINS")
+    expect(n.title == "MANAGE PLUGINS", f"a reload comes back to it ({n.title})")
     me.chat.clear()
     me.pump(1.0)
     expect(not any("/guide" in c for c in me.chat), "nobody is welcomed twice")

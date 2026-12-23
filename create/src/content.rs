@@ -338,7 +338,7 @@ fn texture(name: &str) -> &'static [u8] {
 }
 
 pub fn content() -> Content {
-    let mut c = Content::new()
+    let mut c = panels::content(Content::new(), "create", &[])
         // Materials.
         .item(CustomItem::new("andesite_alloy", "Andesite Alloy", tex!("andesite_alloy")))
         .item(CustomItem::new("copper_backtank", "Copper Backtank", tex!("copper_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Copper).worn(tex!("worn_copper"))))

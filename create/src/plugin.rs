@@ -937,7 +937,7 @@ impl Create {
             .label(what)
             .slider("Speed", -256.0, 256.0, 1.0, e.st.motor_speed as f32)
             .submit("Set");
-        if let Ok(id) = player.show_form(&form) {
+        if let Ok(id) = panels::show_form(player, &form) {
             self.motor_forms.insert(id, k);
         }
     }

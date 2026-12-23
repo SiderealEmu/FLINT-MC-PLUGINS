@@ -296,7 +296,7 @@ pub fn open(c: &mut Create, player: &Player) {
         m = m.item(27 + i as u32, crate::assembly::stack(id, 1));
     }
     m = m.item(12, mode_item(&a)).item(14, invert_item(false));
-    if let Ok(id) = server::show_menu(player.id, &m) {
+    if let Ok(id) = panels::show_menu(player, &m) {
         c.attr_menus.insert(id, Screen { player: player.id, slot, offered: offer, candidates: Vec::new(), invert: false });
     }
 }

@@ -6,7 +6,21 @@ use crate::screens::{Act, At, Menu, Shown, Viewer, name};
 use flint_plugin::prelude::*;
 use flint_plugin::{CommandSpec, config_text, data_dir, storage, warn};
 use serde::Deserialize;
+use panels::{Panels, Press};
 use std::collections::HashMap;
+
+macro_rules! icons {
+    ($($name:literal)*) => {
+        [$(($name, include_bytes!(concat!("../assets/icons/", $name, ".png")) as &[u8])),*]
+    };
+}
+
+/// A picture for each plugin with a page of ours, and one for the others.
+/// `tools/gen_panel_icons.py` draws them.
+const ICONS: [(&str, &[u8]); 18] = icons![
+    "armsmaster" "biometitles" "compendium" "create" "daybreak" "emberdeep" "essentials" "guide" "landmarks" "maps" "pangaea" "skills" "skywright"
+    "uniquemobs" "waystones" "whatsit" "wildlands" "other"
+];
 
 const USE: &str = "guide.use";
 const MANAGE: &str = "guide.manage";
@@ -37,8 +51,9 @@ impl Default for Config {
 struct Guide {
     config: Config,
     pages: Pages,
-    /// The form each player has open, and what its answers do.
-    open: HashMap<i32, (u32, Vec<Act>)>,
+    panels: Panels,
+    /// What clicks on the page each player has open do.
+    acts: HashMap<i32, Vec<(Press, Act)>>,
     /// Players to tell of the menu, by the task that does it.
     welcomes: HashMap<u32, i32>,
     /// The task that asks the other plugins for their pages and opens the menu again.
@@ -68,16 +83,16 @@ fn owners_pages(pages: &mut Pages) {
 impl Guide {
     /// Calls `f` with the menu as this player sees it.
     fn menu<R>(&self, p: &Player, f: impl FnOnce(&Menu) -> R) -> R {
-        let viewer = Viewer { bedrock: p.edition == Edition::Bedrock, manages: p.has_permission(MANAGE), owner: p.op_level >= OWNER, spoilers: self.config.spoilers };
+        let viewer = Viewer { manages: p.has_permission(MANAGE), owner: p.op_level >= OWNER, spoilers: self.config.spoilers };
         let problems = if viewer.manages { server::plugin_problems() } else { Vec::new() };
         f(&Menu { all: &server::plugin_standings(), problems: &problems, pages: &self.pages, hidden: &self.config.hidden, viewer, may_use: &|c| may_use(p, c) })
     }
 
     fn show(&mut self, p: &Player, at: &At) {
-        let Shown { form, acts } = self.menu(p, |m| m.show(at));
-        match p.show_form(&form) {
-            Ok(number) => {
-                self.open.insert(p.id, (number, acts));
+        let Shown { panel, acts, row } = self.menu(p, |m| m.show(at));
+        match self.panels.show_at(p, panel, row) {
+            Ok(()) => {
+                self.acts.insert(p.id, acts);
             }
             Err(e) => p.send_message(&format!("§cThe menu does not open: {e}")),
         }
@@ -103,13 +118,24 @@ impl Guide {
 
     fn act(&mut self, p: &Player, act: Act) {
         match act {
-            Act::Close => {}
             Act::Go(at) => self.show(p, &at),
             // The permission may be gone since the button was shown.
             _ if !p.has_permission(MANAGE) => p.send_message("§cYou may not manage the plugins."),
-            Act::Tell(what) => Self::plugins(p, what),
+            Act::Tell(what) => {
+                self.panels.close(p); // The answer comes in the chat.
+                Self::plugins(p, what);
+            }
             Act::Reload => Self::reload(p, "reload", ""),
             Act::Switch(id, on) => Self::reload(p, &format!("{} {id}", if on { "on" } else { "off" }), &id),
+        }
+    }
+
+    fn pressed(&mut self, p: &Player, press: Press) {
+        let Some(acts) = self.acts.get(&p.id) else { return };
+        if press == Press::Closed {
+            self.acts.remove(&p.id);
+        } else if let Some((_, act)) = acts.iter().find(|a| a.0 == press).cloned() {
+            self.act(p, act);
         }
     }
 
@@ -145,6 +171,10 @@ impl Plugin for Guide {
         info.named("Guide")
     }
 
+    fn content() -> Content {
+        panels::content(Content::new(), "guide", &ICONS)
+    }
+
     fn enable() -> Result<Self, String> {
         let config = toml::from_str(&config_text(include_str!("../data/config.toml"))).unwrap_or_else(|e| {
             warn!("config.toml is not used: {}", e.message());
@@ -155,7 +185,7 @@ impl Plugin for Guide {
         Command::new("guide").description("See the server's plugins and what they add").usage("/guide [plugin]").alias("pl").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
-        Ok(Guide { config, pages, open: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0) })
+        Ok(Guide { config, pages, panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0) })
     }
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
@@ -165,7 +195,7 @@ impl Plugin for Guide {
         };
         let asked = args.join(" ");
         let at = if asked.trim().is_empty() {
-            At::List(0)
+            At::List(None)
         } else {
             let found = self.menu(&p, |m| {
                 let seen: Vec<PluginStanding> = m.seen().into_iter().cloned().collect();
@@ -175,7 +205,7 @@ impl Plugin for Guide {
                 Some(id) => At::Plugin(id),
                 None => {
                     p.send_message(&format!("§cThere is no plugin called {asked} here."));
-                    At::List(0)
+                    At::List(None)
                 }
             }
         };
@@ -189,17 +219,22 @@ impl Plugin for Guide {
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
-        if self.open.get(&player.id).is_none_or(|(number, _)| *number != form) {
-            return Outcome::Allow;
+        if let Some(press) = self.panels.answered(&player, form, &response) {
+            self.pressed(&player, press);
         }
-        let Some((_, acts)) = self.open.remove(&player.id) else { return Outcome::Allow };
-        let picked = match response {
-            FormResponse::Button(n) => n as usize,
-            FormResponse::Confirmed(yes) => usize::from(!yes),
-            _ => return Outcome::Allow,
-        };
-        if let Some(act) = acts.into_iter().nth(picked) {
-            self.act(&player, act);
+        Outcome::Allow
+    }
+
+    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
+        if let Some(press) = self.panels.clicked(&player, menu, slot) {
+            self.pressed(&player, press);
+        }
+        Outcome::Allow
+    }
+
+    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
+        if let Some(press) = self.panels.closed(&player, menu) {
+            self.pressed(&player, press);
         }
         Outcome::Allow
     }
@@ -212,7 +247,8 @@ impl Plugin for Guide {
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
-        self.open.remove(&player.id);
+        self.panels.forget(player.id);
+        self.acts.remove(&player.id);
         Outcome::Allow
     }
 

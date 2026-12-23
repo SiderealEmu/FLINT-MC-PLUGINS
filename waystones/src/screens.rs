@@ -1,5 +1,5 @@
-//! What players see: the list of places to go, and the settings of a stone. Java players
-//! get item menus, Bedrock players forms, from the same pages.
+//! What players see: the list of places to go, and the settings of a stone, as drawn panels
+//! (`panels`), the same for both editions.
 
 use crate::content::{self, DYES, Part};
 use crate::names;
@@ -8,7 +8,7 @@ use crate::store::{Access, Known, Point, dim_name, pos};
 use crate::travel::{Dest, Via};
 use flint_plugin::prelude::*;
 use flint_plugin::{FormField, TextField};
-use std::collections::HashMap;
+use panels::{Body, Card, Panel, Press, Tone};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sort {
@@ -29,7 +29,8 @@ pub enum Places {
 pub struct View {
     pub via: Via,
     pub places: Places,
-    pub page: usize,
+    /// The place the list is turned to.
+    pub row: usize,
     pub edit: bool,
     pub query: String,
     pub dim: Option<u8>,
@@ -37,7 +38,7 @@ pub struct View {
 
 impl View {
     pub fn new(via: Via, places: Places) -> View {
-        View { via, places, page: 0, edit: false, query: String::new(), dim: None }
+        View { via, places, row: 0, edit: false, query: String::new(), dim: None }
     }
 }
 
@@ -45,7 +46,6 @@ impl View {
 #[derive(Clone, Debug)]
 pub enum Act {
     Nothing,
-    Close,
     List(View),
     Go(Dest, Via),
     Sort(View),
@@ -64,11 +64,12 @@ pub enum Act {
     PowerMode(i64),
 }
 
-/// The page a player has open: what each slot (Java) or button (Bedrock) does.
+/// The page a player has open. It is shown again when a click on it does nothing, because a
+/// Bedrock player's is gone then.
 pub struct Open {
-    number: u32,
-    menu: bool,
-    acts: HashMap<u32, (Act, Option<Act>)>,
+    page: Page,
+    /// The row its list is turned to.
+    row: usize,
 }
 
 /// A question with text to fill in.
@@ -78,101 +79,121 @@ pub enum Ask {
     Tether { uuid: String, name: String },
 }
 
+/// Something to click: how it looks, what a click does and what a right click does (Java).
+#[derive(Clone)]
 struct Entry {
-    icon: String,
-    title: String,
-    lore: Vec<String>,
+    card: Card,
     act: Act,
-    /// What a right click does (Java).
     alt: Option<Act>,
 }
 
-fn entry(icon: &str, title: &str, act: Act) -> Entry {
-    let icon = if icon.contains(':') { icon.to_string() } else { format!("minecraft:{icon}") };
-    Entry { icon, title: title.to_string(), lore: Vec::new(), act, alt: None }
+/// `icon`: one of the plugin's own, or one every plugin has.
+fn entry(icon: &str, name: &str, act: Act) -> Entry {
+    let own = content::ICONS.iter().any(|i| i.0 == icon);
+    Entry { card: Card::new(&format!("{}:{icon}", if own { "waystones" } else { "flint_panels" }), name), act, alt: None }
 }
 
 impl Entry {
-    fn lore(mut self, line: impl Into<String>) -> Entry {
-        self.lore.push(line.into());
+    fn value(mut self, value: &str) -> Entry {
+        self.card = self.card.value(value);
+        self
+    }
+    fn about(mut self, line: &str) -> Entry {
+        self.card = self.card.about(line);
+        self
+    }
+    fn tone(mut self, tone: Tone) -> Entry {
+        self.card = self.card.tone(tone);
+        self
+    }
+    /// The item Java shows in place of the icon.
+    fn item(mut self, id: &str) -> Entry {
+        self.card = self.card.item(id);
         self
     }
 }
 
-struct Page {
-    title: String,
-    body: String,
-    main: Vec<Entry>,
-    /// Buttons in the last row.
-    nav: Vec<Entry>,
+/// A place in a list: its block, or the plugin's picture of it.
+fn place(q: &Point, name: &str, act: Act) -> Entry {
+    let icon = match q.part {
+        Part::Way { .. } => "waystone",
+        Part::Share { .. } => "sharestone",
+        Part::Port(_) => "portstone",
+        Part::Plate => "plate",
+    };
+    entry(icon, name, act).item(&q.part.id())
 }
 
-const JAVA_PAGE: usize = 45;
-const BEDROCK_PAGE: usize = 20;
+#[derive(Clone, Default)]
+struct Page {
+    title: String,
+    /// A line over the list.
+    note: String,
+    rows: Vec<Entry>,
+    /// Up to two buttons below: a long list needs the other two to turn its pages.
+    foot: Vec<Entry>,
+    tabs: Vec<Entry>,
+}
+
+impl Page {
+    fn panel(&self) -> Panel {
+        let cards = |e: &[Entry]| e.iter().map(|e| e.card.clone()).collect::<Vec<_>>();
+        let mut panel = Panel::new(&format!("§6{}", self.title), Body::Rows(cards(&self.rows)));
+        panel.note = self.note.clone();
+        panel.foot = cards(&self.foot).into_iter().map(Some).collect();
+        panel.tabs = cards(&self.tabs);
+        panel
+    }
+}
 
 impl Waystones {
     fn show(&mut self, p: &Player, page: Page) {
-        let mut acts = HashMap::new();
-        let menu = p.edition == Edition::Java;
-        let shown = if menu {
-            let rows = page.main.len().min(JAVA_PAGE).div_ceil(9).max(1);
-            let mut m = ItemMenu::new(&page.title, rows as u8 + 1);
-            let indent = (9 - page.nav.len().min(9)) as u32 / 2;
-            let nav = page.nav.into_iter().take(9).enumerate().map(|(i, e)| (rows as u32 * 9 + indent + i as u32, e));
-            for (slot, e) in page.main.into_iter().take(JAVA_PAGE).enumerate().map(|(i, e)| (i as u32, e)).chain(nav) {
-                let mut s = ItemStack::new(&e.icon, 1).named(&format!("§r{}", e.title));
-                for l in &e.lore {
-                    s = s.lore(&format!("§r{l}"));
-                }
-                m = m.item(slot, s);
-                acts.insert(slot, (e.act, e.alt));
-            }
-            p.show_menu(&m)
-        } else {
-            let mut f = Form::menu(&page.title, &page.body);
-            for (i, e) in page.main.into_iter().take(BEDROCK_PAGE).chain(page.nav).enumerate() {
-                let text = match e.lore.first() {
-                    Some(l) => format!("{}\n{l}", e.title),
-                    None => e.title,
-                };
-                f = f.button(&text);
-                acts.insert(i as u32, (e.act, e.alt));
-            }
-            p.show_form(&f)
-        };
-        match shown {
-            Ok(number) => {
-                self.open.insert(p.id, Open { number, menu, acts });
+        self.show_at(p, page, 0);
+    }
+
+    fn show_at(&mut self, p: &Player, page: Page, row: usize) {
+        match self.panels.show_at(p, page.panel(), row) {
+            Ok(()) => {
+                self.open.insert(p.id, Open { page, row });
             }
             Err(e) => flint_plugin::warn!("a page could not be shown: {e}"),
         }
     }
 
-    /// A slot was clicked or a button pressed.
-    pub fn pressed(&mut self, p: &Player, number: u32, menu: bool, slot: u32, alt: bool) {
-        let Some(o) = self.open.get(&p.id).filter(|o| o.number == number && o.menu == menu) else { return };
-        let Some((act, other)) = o.acts.get(&slot) else { return };
-        let act = if alt { other.clone().unwrap_or(act.clone()) } else { act.clone() };
+    /// Something on the page was clicked.
+    pub fn pressed(&mut self, p: &Player, press: Press, alt: bool) {
+        let Some(o) = self.open.get(&p.id) else { return };
+        let entry = match press {
+            Press::Card(n) => o.page.rows.get(n),
+            Press::Foot(n) => o.page.foot.get(n),
+            Press::Tab(n) => o.page.tabs.get(n),
+            Press::Closed => {
+                self.open.remove(&p.id);
+                return;
+            }
+        };
+        let act = entry.map_or(Act::Nothing, |e| e.alt.clone().filter(|_| alt).unwrap_or(e.act.clone()));
         if matches!(act, Act::Nothing) {
+            if p.edition == Edition::Bedrock || !panels::drawn(p) {
+                let (page, row) = (o.page.clone(), o.row);
+                self.show_at(p, page, row);
+            }
             return;
         }
         self.open.remove(&p.id);
         // A page that leads to another is replaced by it; anything else closes it.
-        if menu && matches!(act, Act::Close | Act::Go(..) | Act::Search(_) | Act::Rename(_)) {
-            p.close_menu();
+        if matches!(act, Act::Go(..) | Act::Search(_) | Act::Rename(_)) {
+            self.panels.close(p);
         }
+        // A long page of settings stays turned to where it was clicked.
+        self.row = if let Press::Card(n) = press { n } else { 0 };
         self.act(p, act);
-    }
-
-    pub fn page_closed(&mut self, player: i32, number: u32, menu: bool) {
-        if self.open.get(&player).is_some_and(|o| o.number == number && o.menu == menu) {
-            self.open.remove(&player);
-        }
+        self.row = 0;
     }
 
     fn act(&mut self, p: &Player, act: Act) {
         match act {
-            Act::Nothing | Act::Close => {}
+            Act::Nothing => {}
             Act::List(v) => self.show_list(p, v),
             Act::Go(dest, via) => {
                 if let Via::Stone(s) = via {
@@ -264,7 +285,7 @@ impl Waystones {
 
     // ----- the list of places -----
 
-    pub fn show_list(&mut self, p: &Player, mut v: View) {
+    pub fn show_list(&mut self, p: &Player, v: View) {
         let sort = self.sorts.get(&p.uuid).copied().unwrap_or(Sort::Name);
         let here = match v.via {
             Via::Stone(s) => self.store.at(s).map(|p| p.id),
@@ -298,88 +319,83 @@ impl Waystones {
             .then(a.id.cmp(&b.id))
         });
 
-        let size = if p.edition == Edition::Java { JAVA_PAGE } else { BEDROCK_PAGE };
-        let memorial = v.places == Places::Known && v.page == 0 && !v.edit && v.via != Via::PortalScroll && self.store.memorials.contains_key(&p.uuid);
-        let pages = all.len().div_ceil(size - 1).max(1);
-        v.page = v.page.min(pages - 1);
-        let mut main = Vec::new();
-        if memorial {
-            main.push(
-                entry(content::MEMORIAL_CHARM, "§dWhere you died", Act::Go(Dest::Memorial, v.via.clone())).lore("§7Free, and only once"),
-            );
+        let mut page = Page::default();
+        if v.places == Places::Known && !v.edit && v.via != Via::PortalScroll && self.store.memorials.contains_key(&p.uuid) {
+            page.rows.push(entry("soul", "§dWhere you died", Act::Go(Dest::Memorial, v.via.clone())).item(content::MEMORIAL_CHARM).value("§7Free, and only once"));
         }
-        for (q, k) in all.iter().skip(v.page * (size - 1)).take(size - 1) {
+        for (q, k) in &all {
             let dest = Dest::Point(q.id);
             let price = self.price(p, &dest, &v.via);
             let d = far(q);
-            let away = if d.is_finite() { format!("{} blocks", d.round()) } else { "another dimension".into() };
-            let mark = if k.favourite { "§e★ " } else { "" };
+            let away = if d.is_finite() { format!("{} blocks", d.round()) } else { dim_name(q.at.0).to_string() };
+            let mark = if k.favourite { "§e* " } else { "" };
             let color = if k.hidden { "§8" } else if let Part::Share { color, .. } = q.part { DYES[color as usize].2 } else { "§b" };
-            let detail = Act::Detail(q.id, v.clone());
-            let mut e = entry(&q.part.id(), &format!("{mark}{color}{}", q.name), if v.edit { detail.clone() } else { Act::Go(dest, v.via.clone()) })
-                .lore(format!("{} §8- §7{away} §8- §a{}", dim_name(q.at.0), self.price_text(price)))
-                .lore(format!("§8{} {} {}", q.at.1, q.at.2, q.at.3));
-            if q.access == Access::Global {
-                e = e.lore("§bGlobal");
-            }
-            if k.hidden {
-                e = e.lore("§8Hidden from your list");
-            }
-            if !v.edit {
-                e = e.lore("§8Right-click for more");
+            let detail = Act::Detail(q.id, View { row: page.rows.len(), ..v.clone() });
+            let mut e = place(q, &format!("{mark}{color}{}", q.name), if v.edit { detail.clone() } else { Act::Go(dest, v.via.clone()) })
+                .value(&format!("§a{} §8- §7{away}", self.price_text(price)));
+            e.card.tone = if k.favourite { Tone::Gold } else if k.hidden { Tone::Dark } else { Tone::Grey };
+            // Bedrock has room for two lines.
+            if p.edition == Edition::Java {
+                e = e.about(&format!("§7{} §8{} {} {}", dim_name(q.at.0), q.at.1, q.at.2, q.at.3));
+                if q.access == Access::Global {
+                    e = e.about("§bGlobal");
+                }
+                if k.hidden {
+                    e = e.about("§8Hidden from your list");
+                }
+                if !v.edit {
+                    e = e.about("§8Right-click for more");
+                }
             }
             e.alt = Some(detail);
-            main.push(e);
+            page.rows.push(e);
         }
-        let mut nav = Vec::new();
-        if v.page > 0 {
-            nav.push(entry("arrow", "§fPrevious page", Act::List(View { page: v.page - 1, ..v.clone() })));
+        let by = ["by name", "nearest first", "last used first"][sort as usize];
+        if total > 0 || v.edit {
+            let e = if v.edit { entry("right", "Done", Act::List(View { edit: false, row: 0, ..v.clone() })).tone(Tone::Green) } else { entry("list", "Edit list", Act::List(View { edit: true, row: 0, ..v.clone() })) };
+            page.foot.push(e.about("§7Favourites, and what the list hides"));
+        }
+        if let Some(id) = here.filter(|&id| self.may_edit(p, id)) {
+            page.foot.push(entry("gear", "Settings", Act::Settings(id)).about("§7Of this stone"));
         }
         if total > 1 {
-            let by = ["by name", "nearest first", "last used first"][sort as usize];
-            nav.push(entry("hopper", &format!("§fSorted {by}"), Act::Sort(View { page: 0, ..v.clone() })));
+            page.tabs.push(entry("sort", "Sort", Act::Sort(View { row: 0, ..v.clone() })).about(&format!("§7Now {by}")));
         }
         if dims.len() > 1 || v.dim.is_some() {
             let next = match v.dim {
                 None => dims.first().copied(),
                 Some(d) => dims.iter().copied().find(|&n| n > d),
             };
-            nav.push(entry("compass", &format!("§fShowing: {}", v.dim.map_or("all dimensions", dim_name)), Act::List(View { dim: next, page: 0, ..v.clone() })));
+            let e = entry("compass", "Another dimension", Act::List(View { dim: next, row: 0, ..v.clone() }));
+            page.tabs.push(e.tone(if v.dim.is_some() { Tone::Blue } else { Tone::Grey }));
         }
         if total > 8 || !v.query.is_empty() {
-            let title = if v.query.is_empty() { "§fSearch".to_string() } else { format!("§fSearch: \"{}\"", v.query) };
-            nav.push(entry("name_tag", &title, Act::Search(View { page: 0, ..v.clone() })));
+            let e = entry("find", "Search", Act::Search(View { row: 0, ..v.clone() }));
+            page.tabs.push(e.tone(if v.query.is_empty() { Tone::Grey } else { Tone::Blue }));
         }
-        if total > 0 || v.edit {
-            let title = if v.edit { "§aDone" } else { "§fEdit the list" };
-            nav.push(entry("writable_book", title, Act::List(View { edit: !v.edit, page: 0, ..v.clone() })));
+        if page.rows.is_empty() {
+            let (title, more) = if total > 0 {
+                ("Nothing has that name".into(), "Search for another one")
+            } else if let Places::Share(c) = v.places {
+                (format!("No other {} one", DYES[c as usize].1.to_lowercase()), "Put up a second stone")
+            } else {
+                ("None found yet".into(), "Look in a village")
+            };
+            page.rows.push(entry("info", &format!("§f{title}"), Act::Nothing).value(&format!("§7{more}")).tone(Tone::Dark));
         }
-        if let Some(id) = here.filter(|&id| self.may_edit(p, id)) {
-            nav.push(entry("comparator", "§fThis stone's settings", Act::Settings(id)));
-        }
-        nav.push(entry("barrier", "§cClose", Act::Close));
-        if v.page + 1 < pages {
-            nav.push(entry("arrow", "§fNext page", Act::List(View { page: v.page + 1, ..v.clone() })));
-        }
-        let body = if total > 0 && !main.is_empty() {
-            String::new()
-        } else if total > 0 {
-            "Nothing here has that name.".into()
-        } else if let Places::Share(c) = v.places {
-            format!("There is no other {} sharestone yet.", DYES[c as usize].1.to_lowercase())
-        } else {
-            "You have not found another waystone yet. They stand in villages and in the wild, or build one.".into()
+        let shown = v.dim.map_or("All dimensions", dim_name);
+        page.note = match (total, v.query.as_str()) {
+            (0, _) => String::new(),
+            (_, "") => format!("§7{shown}, {by}"),
+            (_, q) => format!("§7Search: §f{q}"),
         };
-        if main.is_empty() {
-            main.push(entry("paper", &format!("§7{body}"), Act::Nothing));
-        }
-        let title = match (&v.via, here) {
-            _ if v.edit => "Your places".into(),
-            (Via::PortalScroll, _) => "Open a portal to...".into(),
+        page.title = match (&v.via, here) {
+            _ if v.edit => "YOUR PLACES".into(),
+            (Via::PortalScroll, _) => "OPEN A PORTAL TO".into(),
             (_, Some(id)) => self.store.points[&id].name.clone(),
-            _ => "Where to?".into(),
+            _ => "WHERE TO?".into(),
         };
-        self.show(p, Page { title, body, main, nav });
+        self.show_at(p, page, v.row);
     }
 
     fn show_detail(&mut self, p: &Player, id: i64, v: View) {
@@ -387,34 +403,30 @@ impl Waystones {
         let k = self.store.known(&p.uuid, id).unwrap_or_default();
         let dest = Dest::Point(id);
         let price = self.price_text(self.price(p, &dest, &v.via));
-        let mut main = vec![
-            entry("ender_pearl", "§aGo there", Act::Go(dest, v.via.clone())).lore(format!("§7{price}")),
-            entry("nether_star", if k.favourite { "§eNo longer a favourite" } else { "§eMake it a favourite" }, Act::Favourite(id, v.clone())).lore("§7Favourites come first"),
-            entry("ender_eye", if k.hidden { "§fShow it in the list" } else { "§fHide it from the list" }, Act::Hide(id, v.clone())),
+        let owner = if q.owner_name.is_empty() { "nobody" } else { &q.owner_name };
+        let mut rows = vec![
+            entry("go", "§aGo there", Act::Go(dest, v.via.clone())).value(&format!("§7{price}")).tone(Tone::Green),
+            entry("star", if k.favourite { "No longer a favourite" } else { "Make it a favourite" }, Act::Favourite(id, v.clone()))
+                .value("§7Favourites come first")
+                .tone(if k.favourite { Tone::Gold } else { Tone::Grey }),
+            entry(if k.hidden { "eye" } else { "hide" }, if k.hidden { "Show it in the list" } else { "Hide it from the list" }, Act::Hide(id, v.clone())).value("§7Only for you"),
         ];
         if self.may_edit(p, id) {
-            main.push(entry("comparator", "§fSettings", Act::Settings(id)));
+            rows.push(entry("gear", "Settings", Act::Settings(id)).value("§7Name, visitors and effects"));
         }
-        let owner = if q.owner_name.is_empty() { "nobody".into() } else { q.owner_name.clone() };
-        let body = format!("{} at {} {} {}\n§r{}: {owner}", dim_name(q.at.0), q.at.1, q.at.2, q.at.3, if q.natural { "Found by" } else { "Owner" });
-        let mut about = entry("map", &format!("§b{}", q.name), Act::Nothing);
-        about.lore = body.lines().map(|l| format!("§7{l}")).collect();
-        if p.edition == Edition::Java {
-            main.insert(0, about);
-        }
-        let nav = vec![entry("arrow", "§fBack", Act::List(v)), entry("barrier", "§cClose", Act::Close)];
-        self.show(p, Page { title: q.name, body, main, nav });
+        rows.push(entry("people", &format!("{} {owner}", if q.natural { "Found by" } else { "Owned by" }), Act::Nothing).value(&format!("§7At {} {} {}", q.at.1, q.at.2, q.at.3)).tone(Tone::Dark));
+        self.show(p, Page { title: q.name, note: format!("§7{}", dim_name(q.at.0)), rows, foot: vec![entry("left", "Back", Act::List(v))], ..Page::default() });
     }
 
     /// The shards of a plate that lets its traveller pick.
     pub fn show_plate_choice(&mut self, p: &Player, plate: &Point) {
-        let main = plate
+        let rows = plate
             .shards
             .iter()
             .filter_map(|id| self.store.points.get(id).filter(|q| !q.packed))
-            .map(|q| entry(&q.part.id(), &format!("§b{}", q.name), Act::Go(Dest::Point(q.id), Via::Plate(plate.at))).lore(dim_name(q.at.0)))
+            .map(|q| place(q, &format!("§b{}", q.name), Act::Go(Dest::Point(q.id), Via::Plate(plate.at))).value(&format!("§7{}", dim_name(q.at.0))))
             .collect();
-        self.show(p, Page { title: "Where to?".into(), body: String::new(), main, nav: vec![entry("barrier", "§cClose", Act::Close)] });
+        self.show(p, Page { title: "WHERE TO?".into(), rows, ..Page::default() });
     }
 
     // ----- settings -----
@@ -430,65 +442,62 @@ impl Waystones {
             p.send_message(&format!("§b{}§7 {}.", s.name, if s.natural { "belongs to nobody".into() } else { format!("belongs to {}", s.owner_name) }));
             return;
         }
-        let mut main = vec![entry("name_tag", "§fRename", Act::Rename(id)).lore(format!("§b{}", s.name))];
+        let mut rows = vec![entry("tag", "Rename", Act::Rename(id)).value(&format!("§b{}", s.name))];
         if matches!(s.part, Part::Way { .. }) {
-            main.push(entry("spyglass", "§fWho may come here", Act::Access(id)).lore(s.access.title()));
+            rows.push(entry("lock", "Who may come here", Act::Access(id)).value(s.access.title()));
             if s.access == Access::Private {
                 let n = self.store.guests.get(&id).map_or(0, |g| g.len());
-                main.push(entry("player_head", "§fInvited players", Act::Guests(id)).lore(format!("§7{n} invited")));
+                rows.push(entry("people", "Invited players", Act::Guests(id)).value(&format!("§7{n} invited")));
             }
         }
         if s.part == Part::Plate {
-            main.push(entry("clock", "§fWith several shards", Act::PickMode(id)).lore(format!("§7{}", s.pick.title())));
-            main.push(entry("redstone", "§fRedstone", Act::PowerMode(id)).lore(format!("§7{}", s.power.title())));
+            rows.push(entry("list", "With several shards", Act::PickMode(id)).value(&format!("§7{}", s.pick.title())));
+            rows.push(entry("power", "Redstone", Act::PowerMode(id)).value(&format!("§7{}", s.power.title())));
             for (n, to) in s.shards.iter().enumerate() {
                 let to = self.dest_name(&Dest::Point(*to));
-                main.push(entry(content::ATTUNED_SHARD, &format!("§dTo {to}"), Act::TakeShard(id, n)).lore("§7Take the shard out"));
+                rows.push(entry("go", &format!("§dTo {to}"), Act::TakeShard(id, n)).item(content::ATTUNED_SHARD).value("§7Take the shard out"));
             }
         }
         for (n, m) in s.mods.iter().enumerate() {
             let what = content::modifier(m).map_or("nothing", |m| m.1);
-            main.push(entry(m, &format!("§a{what}§7 on arrival"), Act::TakeMod(id, n)).lore("§7Take it out"));
+            rows.push(entry("star", &format!("§a{what}§7 on arrival"), Act::TakeMod(id, n)).item(m).value("§7Take it out"));
         }
-        let mut body = String::from("Sneak and use an item on it to give everyone who arrives an effect: a feather for slow falling, sugar for speed and so on.");
+        let help = |rows: &mut Vec<Entry>, title: &str, short: &str, long: &[&str]| {
+            let e = entry("info", title, Act::Nothing).value(&format!("§7{short}")).tone(Tone::Dark);
+            rows.push(if p.edition == Edition::Java { long.iter().fold(e, |e, l| e.about(&format!("§7{l}"))) } else { e });
+        };
         if s.part == Part::Plate {
-            body += " Use an attuned shard on it to say where it leads.";
+            help(&mut rows, "Say where it leads", "Use an attuned shard on it", &[]);
         }
-        if p.edition == Edition::Java {
-            let mut help = entry("knowledge_book", "§eItems in this stone", Act::Nothing);
-            for l in wrap(&body, 40) {
-                help = help.lore(format!("§7{l}"));
-            }
-            main.push(help);
-        }
-        self.show(p, Page { title: s.name, body, main, nav: vec![entry("barrier", "§cClose", Act::Close)] });
+        help(&mut rows, "Effects for who arrives", "Sneak and use an item on it", &["A feather: slow falling", "Sugar: speed, and so on"]);
+        self.show_at(p, Page { title: s.name, note: format!("§7{}", s.part.title()), rows, ..Page::default() }, self.row);
     }
 
     fn show_guests(&mut self, p: &Player, id: i64) {
         let Some(s) = self.store.points.get(&id).cloned() else { return };
-        let mut main = Vec::new();
+        let mut rows = Vec::new();
         let guests = self.store.guests.get(&id).cloned().unwrap_or_default();
         let mut list: Vec<(&String, &String)> = guests.iter().collect();
         list.sort_by_key(|(_, name)| name.to_lowercase());
         for (uuid, name) in list {
-            main.push(entry("player_head", &format!("§a{name}"), Act::Guest(id, uuid.clone(), name.clone(), false)).lore("§7Take the invitation back"));
+            rows.push(entry("people", &format!("§a{name}"), Act::Guest(id, uuid.clone(), name.clone(), false)).value("§7Take the invitation back").tone(Tone::Green));
         }
         for q in server::online_players() {
             if s.owner.as_deref() != Some(&q.uuid) && !guests.contains_key(&q.uuid) {
-                main.push(entry("skeleton_skull", &format!("§f{}", q.name), Act::Guest(id, q.uuid, q.name, true)).lore("§7Invite"));
+                rows.push(entry("plus", &format!("§f{}", q.name), Act::Guest(id, q.uuid, q.name, true)).value("§7Invite"));
             }
         }
-        if main.is_empty() {
-            main.push(entry("paper", "§7Nobody else is here to invite", Act::Nothing));
+        if rows.is_empty() {
+            rows.push(entry("info", "Nobody to invite", Act::Nothing).value("§7No one else is online").tone(Tone::Dark));
         }
-        let nav = vec![entry("arrow", "§fBack", Act::Settings(id)), entry("barrier", "§cClose", Act::Close)];
-        self.show(p, Page { title: "Invited players".into(), body: String::new(), main, nav });
+        let page = Page { title: "INVITED PLAYERS".into(), note: format!("§7{}", s.name), rows, foot: vec![entry("left", "Back", Act::Settings(id))], ..Page::default() };
+        self.show_at(p, page, self.row);
     }
 
     // ----- questions -----
 
     fn ask(&mut self, p: &Player, form: &Form, what: Ask) {
-        match p.show_form(form) {
+        match panels::show_form(p, form) {
             Ok(n) => {
                 self.asks.insert(p.id, (n, what));
             }
@@ -512,11 +521,11 @@ impl Waystones {
     }
 
     pub fn answered(&mut self, p: &Player, number: u32, response: FormResponse) {
-        if let FormResponse::Button(n) = response {
-            return self.pressed(p, number, false, n, false);
+        if let Some(press) = self.panels.answered(p, number, &response) {
+            return self.pressed(p, press, false);
         }
         if self.asks.get(&p.id).is_none_or(|a| a.0 != number) {
-            return self.page_closed(p.id, number, false);
+            return;
         }
         let (_, ask) = self.asks.remove(&p.id).unwrap();
         let text = match &response {
@@ -526,7 +535,7 @@ impl Waystones {
         match ask {
             Ask::Search(v) => {
                 if let Some(t) = text {
-                    self.show_list(p, View { query: names::clean(&t).unwrap_or_default(), page: 0, ..v });
+                    self.show_list(p, View { query: names::clean(&t).unwrap_or_default(), row: 0, ..v });
                 }
             }
             Ask::Name { id, first } => {
@@ -548,7 +557,7 @@ impl Waystones {
                     p.send_message(&format!("§c{name} has left."));
                     return;
                 };
-                if !matches!(response, FormResponse::Confirmed(true)) {
+                if !panels::confirmed(&response) {
                     from.send_message(&format!("§7{} does not want to be tied to you.", p.name));
                     return;
                 }
@@ -568,20 +577,4 @@ impl Waystones {
             }
         }
     }
-}
-
-fn wrap(text: &str, width: usize) -> Vec<String> {
-    let mut out = vec![String::new()];
-    for w in text.split(' ') {
-        let last = out.last_mut().unwrap();
-        if last.len() + w.len() >= width && !last.is_empty() {
-            out.push(w.to_string());
-        } else {
-            if !last.is_empty() {
-                last.push(' ');
-            }
-            last.push_str(w);
-        }
-    }
-    out
 }

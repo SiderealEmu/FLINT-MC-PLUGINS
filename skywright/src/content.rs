@@ -29,7 +29,7 @@ fn airscrew(name: &str, shape: &str) -> CustomModel {
 
 pub fn content() -> Content {
     use BlockMaterial::{Metal, Stone, Wood, Wool};
-    Content::new()
+    panels::content(Content::new(), "skywright", &[])
         .block(
             CustomBlock::new("helm", "Helm", tex!("helm_side"))
                 .top(tex!("helm_top"))

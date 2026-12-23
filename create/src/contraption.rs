@@ -1225,7 +1225,7 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str)
                 .label("How many blocks out from each sticky side (or along it) the chassis takes along.")
                 .slider("Range", 1.0, MAX_CHASSIS_RANGE as f32, 1.0, ch.range as f32)
                 .submit("Set");
-            if let Ok(id) = player.show_form(&form) {
+            if let Ok(id) = panels::show_form(player, &form) {
                 c.chassis_forms.insert(id, k);
             }
             return true;
