@@ -183,6 +183,7 @@ impl Saga {
     }
 
     fn write_down(&mut self) {
+        self.village.taken.save();
         for uuid in std::mem::take(&mut self.dirty) {
             let Some(s) = self.saves.get(&uuid) else { continue };
             if let Err(e) = serde_json::to_string(s).map_err(|e| e.to_string()).and_then(|t| storage::set(&format!("player/{uuid}"), t)) {
@@ -810,7 +811,7 @@ impl Saga {
             Some(Stands::Site) | None => {}
         }
         if let Some(home) = self.village.plaza().map(|b| b.middle()) {
-            self.places.work(&home, &self.config);
+            self.places.work(&home, &self.village.taken);
             let gone = self.places.gone();
             if gone != self.gone {
                 self.gone = gone;
@@ -1318,13 +1319,13 @@ impl Saga {
             }
             Some("hearth") if word(1) == Some("here") => {
                 let p = me.ok_or("only in the game")?;
+                self.village.move_to(&p.location, word(2) == Some("anyway"))?;
                 self.people.clear();
-                self.village.move_to(&p.location)?;
                 self.raise_stone();
                 Ok("§aThe Hearth is here now. Its houses follow.".into())
             }
             Some("hearth") => match self.village.plaza() {
-                Some(b) => Ok(format!("§7The Hearth is at {} {} {}. /saga hearth here puts it where you stand.", b.x, b.y, b.z)),
+                Some(b) => Ok(format!("§7The Hearth is at {} {} {}. /saga hearth here puts it where you stand; the old one stays.", b.x, b.y, b.z)),
                 None => Ok("§7The Hearth is not built yet.".into()),
             },
             Some("skip") => {
@@ -1709,6 +1710,9 @@ impl Plugin for Saga {
             player.send_action_bar("§7This belongs to the Hearth.");
             return Outcome::Cancel;
         }
+        if self.village.watches(&pos) && !land::above_ground(land::short(&block)) {
+            self.village.taken.touch(&pos);
+        }
         self.note(&player, &Event::Break(id_of(&block)));
         Outcome::Allow
     }
@@ -1717,6 +1721,9 @@ impl Plugin for Saga {
         if self.keeps_out(&player, &pos) {
             player.send_action_bar("§7This belongs to the Hearth.");
             return Outcome::Cancel;
+        }
+        if self.village.watches(&pos) {
+            self.village.taken.touch(&pos);
         }
         self.note(&player, &Event::Place(id_of(&block)));
         Outcome::Allow

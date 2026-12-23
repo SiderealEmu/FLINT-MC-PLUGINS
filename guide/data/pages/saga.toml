@@ -17,7 +17,7 @@ Everybody has their own progress. Friends near you share kills and fights.
 No time for a story? Turn it off in the journal, under Options.
 """
 owner = """
-/saga hearth here moves the village to where you stand. /saga goto, skip and reset change a player's progress.
+The village only goes into land nobody has been in, so it touches nothing players built. /saga hearth here puts it where you stand. /saga goto, skip and reset change a player's progress.
 Settings are in plugins/saga/config.toml. More quests can lie in plugins/saga/quests.
 """
 [[open]]
