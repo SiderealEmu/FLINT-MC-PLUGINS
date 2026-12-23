@@ -15,6 +15,10 @@ Just walk. Small places are a few hundred blocks apart. The bigger a place is, t
 A Pathfinder points to any kind of place: make it from a compass, 2 copper ingots and 4 relic fragments, or find one in a chest.
 /landmarks opens your journal.
 """
+[[open]]
+name = "Landmarks"
+about = "The places you have found"
+command = "landmarks"
 [[spoilers]]
 title = "How to wake a boss"
 text = """

@@ -17,3 +17,17 @@ Stand somewhere you like and type /sethome. From then on /home brings you back.
 The command list below shows the ones you may use.
 """
 owner = "Without it, bans made with its commands do not hold, and homes and money cannot be used. Its data is kept for when it comes back."
+[[open]]
+name = "Home"
+about = "Go home, or see your homes"
+command = "home"
+icon = "flint_panels:home"
+[[open]]
+name = "Warps"
+about = "Places anybody can go to"
+command = "warp"
+icon = "flint_panels:right"
+[[open]]
+name = "Kits"
+about = "Things you can pick up"
+command = "kit"

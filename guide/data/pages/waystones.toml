@@ -15,6 +15,10 @@ Make a waystone from a warp stone, three blocks of the style and three obsidian,
 Sneak and use an empty hand on your own stone for its settings. Nobody else can break it.
 /waystones lists the ones you know.
 """
+[[open]]
+name = "Waystones"
+about = "The waystones you know"
+command = "waystones"
 [[spoilers]]
 title = "Where to find waystones in the wild"
 text = """

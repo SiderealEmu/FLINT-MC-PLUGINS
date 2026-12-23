@@ -12,3 +12,7 @@ adds = [
 start = """
 It is on already. /whatsit opens your own settings: on or off, at the top of the screen or above the hotbar, and what it says.
 """
+[[open]]
+name = "Whatsit"
+about = "The line that names what you look at"
+command = "whatsit"

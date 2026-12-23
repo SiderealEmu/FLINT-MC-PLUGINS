@@ -16,6 +16,10 @@ start = """
 To use an ability, right-click with the tool in your hand, then use the tool within four seconds. On Bedrock you can also sneak twice quickly.
 Blocks that players put down teach you nothing.
 """
+[[open]]
+name = "Skills"
+about = "Your levels, perks and abilities"
+command = "skills"
 [[spoilers]]
 title = "Repair, salvage and calling animals"
 text = """

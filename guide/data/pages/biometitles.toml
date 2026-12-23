@@ -6,3 +6,8 @@ Walk into a biome and its name shows at the top of the screen. The Nether, the E
 start = """
 There is nothing to do but travel. /biometitles lists the biomes you have found, and /biometitles off stops the names for you.
 """
+[[open]]
+name = "Biomes"
+about = "The biomes you have found"
+command = "biometitles"
+icon = "flint_panels:list"
