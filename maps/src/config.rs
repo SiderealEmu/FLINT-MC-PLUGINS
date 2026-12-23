@@ -25,6 +25,9 @@ waystones = "all"
 # How many milliseconds of every tick (50 ms) may go into drawing. More draws a new world
 # faster; 0 stops all drawing.
 budget_ms = 6
+# The same while land near a player is still missing on their minimap: this is what keeps up
+# with players who fly.
+near_budget_ms = 15
 # How long after a change its part of the map is drawn again, in seconds. Changes in between
 # are drawn together.
 delay_seconds = 4
@@ -77,6 +80,7 @@ pub struct Config {
 #[serde(default, deny_unknown_fields)]
 pub struct Render {
     pub budget_ms: u32,
+    pub near_budget_ms: u32,
     pub delay_seconds: u32,
     pub worlds: Vec<String>,
     pub caves: bool,
@@ -113,7 +117,7 @@ impl Default for Config {
 
 impl Default for Render {
     fn default() -> Render {
-        Render { budget_ms: 6, delay_seconds: 4, worlds: DIMENSIONS.map(|d| d.1.to_string()).to_vec(), caves: true, three_d: true }
+        Render { budget_ms: 6, near_budget_ms: 15, delay_seconds: 4, worlds: DIMENSIONS.map(|d| d.1.to_string()).to_vec(), caves: true, three_d: true }
     }
 }
 
