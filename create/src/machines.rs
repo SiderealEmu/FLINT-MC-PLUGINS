@@ -575,18 +575,32 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
             fanned.insert(ent.id);
             fan_item(c, ent.id, kind);
         } else if c.tick % 20 == 0 {
-            // `affectEntity`: fire and lava burn, water puts out.
+            // `affectEntity`: lava and fire burn and set alight, soul fire blinds and
+            // slows, water hurts what water hurts and puts out what burns.
             match kind {
                 FanKind::Blasting => {
+                    server::set_on_fire(ent.id, 10 * 20);
                     server::damage(ent.id, 4.0, None);
                 }
                 FanKind::Smoking => {
+                    server::set_on_fire(ent.id, 2 * 20);
                     server::damage(ent.id, 2.0, None);
                 }
-                FanKind::Splashing if matches!(ent.kind.as_str(), "minecraft:enderman" | "minecraft:snow_golem" | "minecraft:blaze") => {
-                    server::damage(ent.id, 2.0, None);
+                FanKind::Haunting => {
+                    let effect = |id: &str, amplifier: u8, duration: i32| Effect { id: id.into(), amplifier, duration, particles: false };
+                    server::add_effect(ent.id, &effect("minecraft:blindness", 0, 30));
+                    server::add_effect(ent.id, &effect("minecraft:slowness", 1, 20));
                 }
-                _ => {}
+                FanKind::Splashing => {
+                    if matches!(ent.kind.as_str(), "minecraft:enderman" | "minecraft:snow_golem" | "minecraft:blaze") {
+                        server::damage(ent.id, 2.0, None);
+                    }
+                    let burning = server::fire_ticks(ent.id) > 0;
+                    server::set_on_fire(ent.id, 0);
+                    if burning {
+                        server::play_sound("minecraft:block.fire.extinguish", ent.location, 0.7, 1.6, None);
+                    }
+                }
             }
         }
     }
@@ -752,6 +766,9 @@ fn breaker(c: &mut Create, k: Key, speed: f32) {
     let h = hardness(&s);
     let can = h >= 0.0 && (part.kind != Kind::Saw || saw_can_break(&s));
     if !can {
+        if e.st.progress > 0 {
+            let _ = server::show_cracks(tpos, None);
+        }
         e.st.progress = 0;
         e.st.next_progress = -1;
         return;
@@ -766,6 +783,8 @@ fn breaker(c: &mut Create, k: Key, speed: f32) {
     let break_speed = speed.abs() / 100.0;
     e.st.progress += ((break_speed / h) as i32).clamp(1, (10 - e.st.progress).max(1));
     server::play_sound(hit_sound(&s), tpos.center(), 0.25, 1.0, None);
+    // `level.destroyBlockProgress`: the cracks everyone near sees.
+    let _ = server::show_cracks(tpos, (e.st.progress < 10).then_some(e.st.progress as f32 / 10.0));
     if e.st.progress >= 10 {
         e.st.progress = 0;
         e.st.next_progress = -1;

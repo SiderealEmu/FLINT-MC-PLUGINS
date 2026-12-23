@@ -3659,6 +3659,65 @@ def main():
         zt += 10
     expect(all(b for b, _ in burned), f"a train burns fuel from its barrel, giving a lava bucket's bucket back ({burned})")
 
+    # 145. A fan blowing through lava sets a mob alight (`BlastingType.affectEntity`), and
+    # through water puts it out again (`SplashingType`).
+    zg = 1870
+    near(204, fy, zg - 4)
+    op.run(f"fill 198 {fy} {zg - 2} 210 {fy + 3} {zg + 2} air")
+    op.run(f"fill 198 {g} {zg - 2} 210 {g} {zg + 2} stone")
+    op.run(f"setblock 200 {fy} {zg} create:creative_motor[facing=east]")
+    op.run(f"setblock 201 {fy} {zg} create:encased_fan[facing=east]")
+    op.run(f"setblock 202 {fy} {zg} lava")
+    op.run(f"fill 206 {fy} {zg - 1} 206 {fy + 2} {zg + 1} stone")
+    op.run(f"fill 203 {fy} {zg - 1} 205 {fy + 2} {zg - 1} glass")
+    op.run(f"fill 203 {fy} {zg + 1} 205 {fy + 2} {zg + 1} glass", 0.5)
+    op.run(f"summon iron_golem 205.5 {fy} {zg}.5 {{NoAI:1b}}", 0.5)
+    def fire():
+        out = "".join(op.run(f"data get entity @e[type=iron_golem,limit=1,x=205,y={fy},z={zg},distance=..3] Fire", 0.4))
+        m = re.search(r"data: (-?[0-9]+)s", out)
+        return int(m.group(1)) if m else None
+    import re
+    burning = None
+    for _ in range(6):
+        op.pump(1.0)
+        burning = fire()
+        if burning and burning > 20:
+            break
+    # Clear the lava that flowed on first: water meeting it would make stone in the way.
+    op.run(f"fill 202 {fy} {zg} 204 {fy} {zg} air", 0.3)
+    op.run(f"setblock 202 {fy} {zg} water", 0.4)
+    out_again = None
+    for _ in range(6):
+        op.pump(1.0)
+        out_again = fire()
+        if out_again is not None and out_again <= 0:
+            break
+    op.run(f"kill @e[type=iron_golem,x=205,y={fy},z={zg},distance=..3]")
+    op.run(f"fill 198 {fy} {zg - 2} 210 {fy + 3} {zg + 2} air", 0.4)
+    expect(bool(burning and burning > 20) and out_again is not None and out_again <= 0, f"a fan through lava sets a mob alight, through water puts it out ({burning}, {out_again})")
+
+    # 146. Potato cannon shots of different kinds that meet in the air pop each other and
+    # give Veggie Fireworks: a carrot fired straight up, then a potato after it, which
+    # meets the carrot as it falls back.
+    zc = 1890
+    near(150, fy, zc)
+    op.run(f"fill 148 {fy} {zc - 2} 152 {fy + 30} {zc + 2} air")
+    near(150, fy, zc)
+    give_held("create:potato_cannon")
+    op.run("give CreateOp minecraft:carrot 1", 0.4)
+    op.use_item(0.0, -90.0)
+    op.pump(1.0)
+    op.run("give CreateOp minecraft:potato 1", 0.3)
+    op.use_item(0.0, -90.0)
+    got = False
+    for _ in range(8):
+        op.pump(0.5)
+        got = has_adv("potato_cannon_collide")
+        if got:
+            break
+    op.run("clear CreateOp", 0.3)
+    expect(got, "a carrot and a potato from the potato cannon meet in the air: Veggie Fireworks")
+
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
     near(100, fy, zp - 2)

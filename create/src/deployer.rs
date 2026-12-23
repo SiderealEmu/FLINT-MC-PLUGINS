@@ -1079,6 +1079,7 @@ fn mine(c: &mut Create, k: &Key, target: Pos, s: &str) {
         return;
     }
     d.breaking = Some((target, progress));
+    let _ = server::show_cracks(tpos, Some(progress as f32));
 }
 
 // ---------------------------------------------------------------- every tick

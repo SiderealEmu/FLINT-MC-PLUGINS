@@ -35,9 +35,11 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   it with an empty hand to take the results, or put a chest under it); the **mechanical
   press** flattens items lying one block under it (iron ingots into sheets); the
   **encased fan** blows or pulls entities and processes items in its air (through water:
-  washing; fire: smoking; lava: blasting; soul fire: haunting); the **mechanical drill**
-  digs the block in front of it; the **mechanical saw** fells whole trees, and facing up
-  cuts the items dropped on it.
+  washing; fire: smoking; lava: blasting; soul fire: haunting; mobs in it are set alight
+  by fire and lava, blinded and slowed by soul fire, put out by water); the **mechanical
+  drill** digs the block in front of it, cracks showing as it goes; the **mechanical saw**
+  fells whole trees, and facing up cuts the items dropped on it. Create's wooden parts and
+  casings are dug fastest with an axe and never catch fire.
 - **Processing:** **crushing wheels** side by side, turning into each other, crush what
   falls between them (ores into crushed ores); a **basin** holds items and fluids (use it
   with a bucket, or with an empty hand to take its contents) for the **mechanical mixer**

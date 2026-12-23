@@ -151,17 +151,82 @@ pub fn hit(c: &mut Create, projectile: &Entity, hit: &ProjectileHit) -> bool {
     true
 }
 
-/// Forgets shots that never landed.
+/// Forgets shots that never landed, and has shots that meet in the air hit each other.
 pub fn tick(c: &mut Create) {
     if c.tick % 100 == 0 {
         let now = c.tick;
         c.shots.retain(|_, s| now - s.fired < 600);
+    }
+    if c.shots.len() >= 2 {
+        collide(c);
+    }
+}
+
+/// How close two shots come within the next tick, both going on as they go now.
+pub fn closest(a: Vec3, va: Vec3, b: Vec3, vb: Vec3) -> f64 {
+    let d = Vec3::new(b.x - a.x, b.y - a.y, b.z - a.z);
+    let v = Vec3::new(vb.x - va.x, vb.y - va.y, vb.z - va.z);
+    let vv = v.x * v.x + v.y * v.y + v.z * v.z;
+    let t = if vv < 1e-9 { 0.0 } else { (-(d.x * v.x + d.y * v.y + d.z * v.z) / vv).clamp(0.0, 1.0) };
+    let (x, y, z) = (d.x + v.x * t, d.y + v.y * t, d.z + v.z * t);
+    (x * x + y * y + z * z).sqrt()
+}
+
+/// `PotatoProjectileEntity.onHitEntity` with another shot for its target: the game's
+/// snowballs pass through each other, so the plugin looks for shots that meet. Both pop;
+/// shots of different kinds give their shooters Veggie Fireworks. Shots younger than
+/// half a second do not hit each other.
+fn collide(c: &mut Create) {
+    let now = c.tick;
+    let live: Vec<(i32, Vec3, Vec3)> = c
+        .shots
+        .iter()
+        .filter(|(_, s)| now - s.fired >= 10)
+        .filter_map(|(id, _)| {
+            let e = server::get_entity(*id)?;
+            let at = Vec3::new(e.location.x, e.location.y, e.location.z);
+            Some((*id, at, server::velocity(*id).unwrap_or(Vec3::new(0.0, 0.0, 0.0))))
+        })
+        .collect();
+    let mut gone: Vec<i32> = Vec::new();
+    for i in 0..live.len() {
+        for j in i + 1..live.len() {
+            let ((a, pa, va), (b, pb, vb)) = (live[i], live[j]);
+            if gone.contains(&a) || gone.contains(&b) || closest(pa, va, pb, vb) > 0.5 {
+                continue;
+            }
+            let (sa, sb) = (c.shots[&a].clone(), c.shots[&b].clone());
+            if !std::ptr::eq(sa.ammo, sb.ammo) {
+                for shooter in [sa.shooter, sb.shooter] {
+                    if let Some(p) = server::get_player(shooter) {
+                        crate::advancements::award(c, &p.name, "potato_cannon_collide");
+                    }
+                }
+            }
+            gone.extend([a, b]);
+        }
+    }
+    for id in gone {
+        c.shots.remove(&id);
+        if let Some(e) = server::get_entity(id) {
+            let _ = server::spawn_particle("minecraft:poof", Location { y: e.location.y + 0.1, ..e.location }, 4, Vec3::new(0.1, 0.1, 0.1), 0.02, None);
+            server::remove_entity(id);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shots_meeting_head_on_come_close() {
+        let v = |x, y, z| Vec3::new(x, y, z);
+        // One rising, one falling on the same line, a block and a half apart: they meet.
+        assert!(closest(v(0.0, 0.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 1.5, 0.0), v(0.0, -1.0, 0.0)) < 0.01);
+        // Side by side, a block apart, the same way: they never do.
+        assert!(closest(v(0.0, 0.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0), v(1.0, 0.0, 0.0)) > 0.99);
+    }
 
     #[test]
     fn ammunition() {
