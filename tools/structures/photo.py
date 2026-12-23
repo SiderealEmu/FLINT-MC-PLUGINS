@@ -59,8 +59,9 @@ class Stage:
         put = []
         for t, b in sorted(tiles.items(), key=lambda v: v[0][1]):
             name = f'{self.n}_{"_".join(map(str, t)).replace("-", "m")}'
-            open(f'{self.pack}/data/look/structure/{name}.nbt', 'wb').write(template(b))
-            put.append(f'place template look:{name} ' + ' '.join(str(org[i] + t[i] * SIZE) for i in range(3)) + ' none none 1.0 0 strict')
+            low = min(p[1] for p in b)  # nothing may begin under the world
+            open(f'{self.pack}/data/look/structure/{name}.nbt', 'wb').write(template({(x, y - low, z): s for (x, y, z), s in b.items()}))
+            put.append(f'place template look:{name} ' + ' '.join(str(org[i] + t[i] * SIZE + (low if i == 1 else 0)) for i in range(3)) + ' none none 1.0 0 strict')
         self.places.append(put)
         return org, put
 
@@ -210,9 +211,10 @@ def main(args):
                     stage.stand(org, put)
                     last = org
                 files.append(f'{stage.dir}/{k}.png')
-                shape.append(stage.shoot(box, yaw, pitch, files[-1], 3.5 if fresh else 1.4, near))
+                shape.append(stage.shoot(box, yaw, pitch, files[-1], 3.5 + len(w.b) / 12000 if fresh else 1.4, near))
             wide = 2 if len(files) == 4 else 3 if sum(shape) / len(shape) > .8 else len(files)
-            subprocess.run(['montage', *files, '-tile', f'{wide}x', '-geometry', f'{1536 // wide}x620+3+3', '-quality', '88', f'{out}/{name}.jpg'], check=True)
+            high = min(620, int(1536 / wide / min(shape)))
+            subprocess.run(['montage', *files, '-tile', f'{wide}x', '-geometry', f'{1536 // wide}x{high}+3+3', '-quality', '88', f'{out}/{name}.jpg'], check=True)
             print(name, flush=True)
     finally:
         stage.stop()

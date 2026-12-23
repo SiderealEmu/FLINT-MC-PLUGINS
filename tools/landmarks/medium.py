@@ -115,7 +115,7 @@ def castle():
         x, z = 24 + c.r.randint(-6, 6), 5 + c.r.randint(-9, 9)
         if c.b.get((x, 1, z)) == 'air' and c.b.get((x, 0, z)) not in (None, 'air'):
             c.set(x, 1, z, c.pick(BRICK))
-    c.vines(.015)
+    c.crumbs(); c.vines(.015)
     place('old_castle', 'Old Castle', 'Four towers, a keep and the baron who will not leave it. The cells are under the throne.', c, land(PLAINS, FOREST, TAIGA, MEADOW, SAVANNA, HILLS), 'land', 9, 'large', icon='stone_bricks')
 
 
@@ -130,7 +130,7 @@ def windmill():
         c.disc(0, y, 0, 6.4 - y * .12, 'spruce_planks')
     c.cone(0, 20, 0, 6, 8, {'dark_oak_planks': 4, 'spruce_planks': 1})
     for y in range(1, 19):
-        c.set(0, y, -4 if y < 13 else -3, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -5 if y < 13 else -4, 'spruce_planks')
+        c.set(0, y, -3, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -4, 'spruce_planks')
     c.box(-1, 1, 5, 1, 3, 7, 'air'); c.box(-1, 0, 7, 1, 0, 9, PATH); c.gate(0, 1, 6, 'north', 'spruce'); c.box(-1, 1, 6, -1, 3, 6, 'spruce_planks'); c.box(1, 1, 6, 1, 3, 6, 'spruce_planks'); c.set(0, 3, 6, 'spruce_planks')
     # four sails on an axle, which the Create plugin turns; about a third of the cloth is wool
     # and catches its wind, or they would race
@@ -170,20 +170,22 @@ def lighthouse():
     rock = {'stone': 4, 'andesite': 2, 'cobblestone': 2, 'mossy_cobblestone': 1}
     c.blob(0, -3, 0, 12, 5, 12, rock, .2); c.roots(9, 14, rock); c.disc(0, 1, 0, 8, {'stone_bricks': 3, 'cobblestone': 2})
     for y in range(2, 40):
-        r = 6.4 - y * .07
+        r = 6.6 - y * .05  # never so narrow that the stair cuts the wall
         c.disc(0, y, 0, r - 1.2, 'air'); c.ring(0, y, 0, r, ('red_terracotta' if (y // 6) % 2 else 'white_concrete') if y > 4 else 'stone_bricks', 1.3)
     for y in (10, 18, 26, 34):
-        c.disc(0, y, 0, 4.4, 'spruce_planks')
-    c.spiral(0, 2, 39, 0, 3, 'spruce', 'stripped_spruce_log[axis=y]')
-    c.disc(0, 40, 0, 6.2, 'smooth_stone'); c.box(1, 40, -2, 3, 40, 2, 'air'); c.ring(0, 41, 0, 6.2, 'iron_bars')
-    c.tube(0, 41, 45, 0, 3.6, 'glass', 'air'); c.box(0, 41, 0, 0, 42, 0, 'waxed_copper_block'); c.box(-1, 43, -1, 1, 44, 1, 'ochre_froglight[axis=y]'); c.disc(0, 46, 0, 4.4, 'waxed_cut_copper'); c.cone(0, 47, 0, 3.6, 4, 'waxed_oxidized_cut_copper'); c.set(0, 52, 0, 'lightning_rod[facing=up,powered=false,waterlogged=false]')
-    c.box(3, 41, 0, 3, 42, 0, 'air')
+        c.disc(0, y, 0, 6.6 - y * .05 - 1.2, 'spruce_planks')
+    c.disc(0, 40, 0, 6.2, 'smooth_stone'); c.ring(0, 41, 0, 6.2, 'iron_bars')
+    c.tube(0, 41, 45, 0, 3.6, 'glass', 'air'); c.box(0, 41, 0, 0, 42, 0, 'waxed_copper_block'); c.box(-1, 43, -1, 1, 45, 1, 'ochre_froglight[axis=y]'); c.disc(0, 46, 0, 4.4, 'waxed_cut_copper'); c.cone(0, 47, 0, 3.6, 4, 'waxed_oxidized_cut_copper'); c.set(0, 52, 0, 'lightning_rod[facing=up,powered=false,waterlogged=false]')
+    c.spiral(0, 2, 40, 0, 3, 'spruce', 'stripped_spruce_log[axis=y]')
+    c.box(-3, 41, 0, -3, 42, 0, 'air')
     c.box(-1, 2, 4, 1, 4, 7, 'air')
     c.steps(0, -2, 11, 'north', 4, 'cobblestone', 1, 'cobblestone')
     for y in (7, 15, 23, 31):
-        for q in ((5, 0), (-5, 0), (0, -5)):
-            c.set(q[0], y, q[1], 'glass_pane') if (q[0], y, q[1]) in c.b else None
-    c.chest(-3, 11, 1, 'ship', 'east'); c.bed(-2, 19, 2, 'east', 'blue'); c.chest(-3, 27, 0, 'tower', 'east'); c.chest(-3, 35, 1, 'lighthouse', 'east'); c.set(-2, 11, -3, 'cartography_table'); c.set(-3, 19, -1, 'crafting_table')
+        for dx, dz in ((1, 0), (-1, 0), (0, -1)):
+            wall = [d for d in range(3, 8) if c.get(dx * d, y, dz * d) not in (None, 'air') and 'slab' not in c.get(dx * d, y, dz * d)]
+            for d in wall:
+                c.set(dx * d, y, dz * d, 'glass_pane' if d == wall[-1] else 'air')
+    c.chest(-3, 11, 1, 'ship', 'east'); c.bed(-2, 19, 2, 'east', 'blue'); c.chest(-3, 27, 0, 'tower', 'east'); c.chest(-1, 41, -2, 'lighthouse', 'south'); c.set(-2, 11, -3, 'cartography_table'); c.set(-3, 19, -1, 'crafting_table')
     c.guard(-2, 2, -2, 'drowned', 'Drowned Keeper', hand='trident', health=36); c.guard(-2, 11, 2, 'drowned', 'Wrecker'); c.guard(-2, 27, 2, 'drowned', 'Wrecker')
     place('lighthouse', 'Lighthouse', 'The lamp is lit. The keeper came up from below.', c, land(BEACH, ['stony_shore']), 'land', 22, 'medium', icon='lantern')
 
@@ -199,9 +201,13 @@ def mage_tower():
         if y % 11 == 0:
             c.disc(lean(y), y, 0, r - .2, 'dark_oak_planks')
     c.cone(lean(45), 45, 0, 9, 18, {'warped_planks': 3, 'dark_prismarine': 2}); c.box(lean(45), 63, 0, lean(45), 66, 0, 'end_rod[facing=up]')
+    def way_up():  # where the tower leans on, two ladders side by side for a bit
+        for y in range(1, 45):
+            for x in {lean(y - 1), lean(y), lean(y + 1)}:
+                c.set(x, y, -4, 'ladder[facing=south,waterlogged=false]'); c.set(x, y, -5, 'deepslate_bricks')
+    way_up()
     for y in range(1, 45):
         x = lean(y)
-        c.set(x, y, -4, 'ladder[facing=south,waterlogged=false]'); c.set(x, y, -5, 'deepslate_bricks')
         if y % 11 == 6:
             for q in ((6, 0), (-6, 0), (0, 6)):
                 c.box(x + q[0] - (abs(q[1]) > 0), y, q[1] - (abs(q[0]) > 0), x + q[0] + (abs(q[1]) > 0), y + 2, q[1] + (abs(q[0]) > 0), 'purple_stained_glass')
@@ -221,7 +227,7 @@ def mage_tower():
         c.set(x + 4, 23, k, 'brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]', {'id': 'minecraft:brewing_stand'})
     c.set(x - 4, 23, 0, 'water_cauldron[level=3]'); c.chest(x - 4, 23, 2, 'witch', 'east'); c.set(x, 23, 3, 'crying_obsidian'); c.set(x, 24, 3, 'dragon_egg') if False else c.set(x, 24, 3, 'amethyst_cluster[facing=up,waterlogged=false]')
     x = lean(34)
-    c.disc(x, 33, 0, 7, {'polished_deepslate': 2, 'purpur_block': 1}); c.set(x, 33, -4, 'ladder[facing=south,waterlogged=false]')
+    c.disc(x, 33, 0, 7, {'polished_deepslate': 2, 'purpur_block': 1}); way_up()
     c.chest(x + 5, 34, 2, 'mage_treasure', 'west'); c.chest(x - 5, 34, 2, 'mage', 'east'); c.lectern(x, 34, 4)
     for q in ((4, -3), (-4, -3), (4, 4), (-4, 4)):
         c.box(x + q[0], 34, q[1], x + q[0], 36, q[1], 'purpur_pillar[axis=y]'); c.set(x + q[0], 37, q[1], 'sea_lantern')
@@ -307,7 +313,7 @@ def inn():
     c.chest(8, 1, -5, 'inn', 'west', 'barrel'); c.set(4, 2, -2, 'potted_dandelion')
     for x, z in ((-6, 3), (-6, -1), (-1, 2)):
         c.set(x, 1, z, 'spruce_fence'); c.set(x, 2, z, 'spruce_pressure_plate[powered=false]'); c.set(x - 1, 1, z, stairs('spruce', 'west')); c.set(x + 1, 1, z, stairs('spruce', 'east'))
-    c.box(-9, 0, -2, -8, 14, 0, 'bricks'); c.set(-8, 1, -1, fire()); c.set(-8, 2, -1, 'air')
+    c.box(-9, 0, -2, -8, 21, 0, 'bricks'); c.box(-9, 22, -2, -8, 22, 0, slab('brick')); c.set(-8, 22, -1, fire()); c.set(-8, 1, -1, fire()); c.set(-8, 2, -1, 'air')
     c.steps(-2, 1, -5, 'east', 5, 'spruce', 0); c.box(-3, 5, -5, 3, 5, -5, 'air'); c.steps(-2, 1, -5, 'east', 5, 'spruce', 0)
     for x in (-4, 3):
         c.box(x, 6, 0, x, 9, 6, 'spruce_planks')
@@ -321,7 +327,7 @@ def inn():
     for x in (11, 17):
         for z in (-5, -1, 3):
             c.box(x, 0, z, x, 4, z, beam)
-    c.box(11, 1, -5, 17, 1, -5, 'spruce_fence'); c.box(17, 1, -5, 17, 1, 3, 'spruce_fence'); c.set(15, 1, -4, HAY); c.set(16, 1, -4, HAY); c.box(10, 5, -6, 18, 5, 4, slab('dark_oak'))
+    c.box(11, 1, -5, 17, 1, -5, 'spruce_fence'); c.box(17, 1, -5, 17, 1, 3, 'spruce_fence'); c.set(15, 1, -4, HAY); c.set(16, 1, -4, HAY); c.box(11, 5, -6, 18, 5, 4, slab('dark_oak')); c.box(10, 5, -6, 10, 5, 4, 'dark_oak_planks')
     c.mob(14, 1, -1, 'horse', Tame=Byte(1)); c.mob(6, 1, -3, 'villager', VillagerData={'profession': 'minecraft:butcher', 'level': 2, 'type': 'minecraft:plains'}); c.mob(-5, 1, 1, 'villager', VillagerData={'profession': 'minecraft:cartographer', 'level': 3, 'type': 'minecraft:plains'})
     c.mob(-2, 1, 4, 'wandering_trader', DespawnDelay=0); c.mob(-3, 1, 0, 'cat')
     place('crossroads_inn', 'Crossroads Inn', 'Warm beds, a full bar, and guests who trade. The only place out here where nobody wants to eat you.', c, land(PLAINS, FOREST, TAIGA, SAVANNA, MEADOW), 'land', 10, 'medium', icon='red_bed')
@@ -367,7 +373,7 @@ def abbey():
     c.box(-3, 1, -19, 3, 1, -16, 'polished_andesite'); c.box(-1, 2, -18, 1, 2, -18, 'smooth_quartz'); c.set(0, 3, -18, candle(4)); c.chest(3, 2, -19, 'abbey', 'south')
     # a tree has moved in
     c.box(-2, 0, 4, 2, 0, 8, 'grass_block[snowy=false]'); c.tree(0, 1, 6, 9, 'oak', r=5)
-    c.rubble(8, 30, s); c.vines(.04)
+    c.crumbs(); c.rubble(8, 30, s); c.vines(.04)
     # the crypt
     c.shell(-W, -9, -L, W, -1, 4, DARKB, floor={'deepslate_tiles': 2, 'soul_soil': 1}, roof=DARKB)
     c.box(-3, -1, -15, -1, 0, -10, 'air')
@@ -392,7 +398,7 @@ def pagoda():
     for f in range(5):
         r, y = 9 - f * 1.5, 2 + f * 7
         r = int(r)
-        c.box(-r, y - 1, -r, r, y - 1, r, 'cherry_planks'); c.box(-r, y, -r, r, y + 5, r, 'air')
+        c.box(-r, y - 1, -r, r, y - 1, r, 'cherry_planks') if not f else None; c.box(-r, y, -r, r, y + 5, r, 'air')
         c.walls(-r + 1, y, -r + 1, r - 1, y + 4, r - 1, {'cherry_planks': 1}); c.walls(-r + 1, y + 1, -r + 1, r - 1, y + 3, r - 1, 'white_terracotta')
         for x in range(-r + 1, r, max(2, r - 1)):
             for z in range(-r + 1, r, max(2, r - 1)):
@@ -404,12 +410,12 @@ def pagoda():
         w = r + 3  # a wide roof that turns up at its corners
         for k in range(4):
             q = w - k
-            c.walls(-q, y + 5 + (k + 1) // 2, -q, q, y + 5 + (k + 1) // 2, q, slab('dark_prismarine', 'top' if k % 2 == 0 and k else 'bottom'))
+            c.walls(-q, y + 5 + k // 2, -q, q, y + 5 + k // 2, q, slab('dark_prismarine', 'top' if k % 2 else 'bottom'))  # half a block at a time, without a slit
             if k == 0:
                 for x in (-q, q):
                     for z in (-q, q):
                         c.set(x, y + 6, z, 'dark_prismarine'); c.set(x, y + 7, z, slab('dark_prismarine')); c.set(x, y + 4, z, lamp(hang=True)); c.set(x, y + 5, z, 'dark_prismarine')
-        c.box(-r, y + 6, -r, r, y + 6, r, 'cherry_planks')
+        c.box(-r + 1, y + 6, -r + 1, r - 1, y + 6, r - 1, 'cherry_planks')
         if f < 4:
             for h in range(y, y + 7):
                 c.set(0, h, -1 if f < 4 else 0, 'stripped_cherry_log[axis=y]'); c.set(0, h, 0, 'ladder[facing=south,waterlogged=false]')
@@ -452,6 +458,7 @@ def skywreck():
     for (x, y, z) in list(c.b):  # broken in the middle
         if abs(z - 2) < 2 + c.r.random() * 2 and y > 0 or c.r.random() < .06:
             c.set(x, y, z, 'air')
+    c.crumbs()
     c.patch(13, {'coarse_dirt': 4, 'gravel': 1, 'dirt': 2}, 0, .4) if False else None
     for x in range(-14, 15):  # the gas bag lies across the ground beside it
         for z in range(-17, 18):
@@ -463,7 +470,7 @@ def skywreck():
                     for y in range(1, h):
                         if (x, y, z) not in c.b:
                             c.set(x, y, z, 'air')
-    c.line((0, 5, -4), (-9, 1, -7), log('stripped_spruce_log')); c.line((0, 5, 7), (4, 9, 7), 'spruce_fence')
+    c.line((0, 5, -4), (-9, 1, -7), log('stripped_spruce_log')); c.line((0, 5, 7), (4, 9, 7), log('stripped_spruce_log'))
     c.set(0, 1, -12, 'blast_furnace[facing=south,lit=false]', {'id': 'minecraft:blast_furnace'}); c.chest(1, 1, -10, 'airship', 'west'); c.chest(-1, 1, 9, 'caravan', 'east'); c.set(2, 5, 12, 'barrel[facing=up,open=false]')
     for q in ((-7, 0), (-8, 4), (-6, 9), (6, -14)):
         c.set(q[0], 1, q[1], c.r.choice(['spruce_planks', HAY, 'barrel[facing=north,open=false]', 'waxed_copper_block']))
@@ -507,12 +514,17 @@ def colosseum():
                 for y in range(1, 21):
                     c.set(x, y, z, 'air')
     c.box(-2, 0, -2, 2, 0, 2, 'smooth_red_sandstone'); c.seal(0, 1, 0, 'chiseled_red_sandstone')
+    c.steps(0, 1, -10, 'north', 4, 'smooth_sandstone', 1, 'cut_sandstone')  # from the sand up to the seats
     for x, z in ((-12, -6), (12, -6), (-12, 6), (12, 6)):
         c.box(x, 1, z, x, 3 + c.r.randint(0, 4), z, 'sandstone_wall'); c.box(x, 0, z, x, 1, z, 'chiseled_sandstone')
     for k in range(8):
         a = k / 8 * TAU + .39
-        c.flag(round(math.cos(a) * 32.7), 20, round(math.sin(a) * 25.9), 'red' if k % 2 else 'yellow', 0)
-    c.box(-3, 12, -20, 3, 12, -17, 'red_wool'); c.set(0, 13, -20, stairs('birch', 'north')); c.chest(2, 13, -20, 'arena', 'south')
+        x, z = round(math.cos(a) * 32.7), round(math.sin(a) * 25.9)
+        if c.get(x, 19, z) not in (None, 'air'):
+            c.flag(x, 20, z, 'red' if k % 2 else 'yellow', 0)
+    # the box of honour stands on the seats
+    c.box(-3, 5, -20, 3, 9, -17, s); c.box(-3, 10, -20, 3, 10, -17, 'red_wool'); c.box(-3, 11, -20, 3, 16, -17, 'air'); c.steps(0, 7, -14, 'north', 3, 'smooth_sandstone', 1, 'cut_sandstone')
+    c.set(0, 11, -20, stairs('birch', 'north')); c.chest(2, 11, -20, 'arena', 'south')
     for x, z in ((-26, 7), (26, -7), (-12, -20), (12, 20)):
         c.chest(x, 1, z, 'arms' if x < 0 else 'arena', 'north') if (x, 1, z) in c.b and (x, 0, z) in c.b else None
     c.guard(-10, 1, 0, 'zombie', 'Pit Fighter', head='golden_helmet', hand='iron_sword', off='shield', health=30); c.guard(10, 1, 3, 'husk', 'Pit Fighter', head='golden_helmet', hand='iron_spear', health=30); c.guard(4, 1, -8, 'skeleton', 'Pit Archer', head='golden_helmet', hand='bow')
@@ -527,10 +539,8 @@ def bones():
         c.box(-1, y, z, 1, y + 1, z, b % 'z'); c.set(0, y + 2, z, b % 'y') if z % 3 == 0 else None
         if -14 < z < 14 and z % 4 == 0:  # ribs
             r = 8 - abs(z) * .22
-            for k in range(26):
-                a = k / 25 * 2.2
-                for e in (-1, 1):
-                    c.set(e * round(math.sin(a) * r), y - round((1 - math.cos(a)) * r * .85), z, b % 'y')
+            for e in (-1, 1):
+                c.path([(e * round(math.sin(k / 25 * 2.2) * r), y - round((1 - math.cos(k / 25 * 2.2)) * r * .85), z) for k in range(26)], b % 'y')
     for z in range(24, 38):  # skull, jaws open
         w = 4 - max(0, (z - 30)) * .33
         for x in range(-round(w), round(w) + 1):
@@ -541,13 +551,16 @@ def bones():
         if z > 28 and z % 2:
             for e in (-1, 1):
                 c.set(e * round(w), 4, z, 'pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]')
+    for z in range(24, 28):  # where the jaw hangs
+        for e in (-1, 1):
+            c.box(e * 4, 2, z, e * 4, 5, z, b % 'y'); c.box(e * 3, 2, z, e * 3, 2, z, b % 'z')
     for e in (-1, 1):
         c.box(e * 3, 8, 28, e * 4, 9, 29, 'air'); c.line((e * 3, 10, 25), (e * 6, 14, 18), b % 'z')
         c.line((e * 2, 9, 12), (e * 20, 15, 6), b % 'x'); c.line((e * 20, 15, 6), (e * 30, 0, -12), b % 'x'); c.line((e * 20, 15, 6), (e * 24, 0, -4), b % 'x'); c.line((e * 20, 15, 6), (e * 32, -1, 6), b % 'x')
         c.line((e * 2, 6, -14), (e * 8, 4, -12), b % 'x', 1); c.line((e * 8, 4, -12), (e * 9, -2, -8), b % 'y', 1)
     for p in ((0, 0, 0), (3, 0, 5), (-4, 0, -3), (2, 0, -8), (-3, 0, 9), (5, 0, -1)):
         c.dig(*p, 'bones')
-    c.chest(0, 6, 27, 'dragon', 'south'); c.box(0, 5, 26, 0, 5, 28, b % 'z'); c.skull(1, 1, 3, 3)
+    c.chest(0, 3, 30, 'dragon', 'south'); c.skull(1, 1, 3, 3)
     for q in ((4, 1, -4), (-5, 1, 6), (0, 1, 16)):
         c.guard(*q, 'husk', 'Bone Picker', head='leather_helmet', hand='iron_shovel')
     place('dragon_bones', 'Dragon Bones', 'Longer than a ship. Brush the sand between its ribs.', c, land(DESERT, BADLANDS, SAVANNA, SNOW), 'land', 10, 'large', icon='bone')
@@ -603,7 +616,7 @@ def stilts():
                 c.box(x + px, -10, z + pz, x + px, y + 1, z + pz, log('mangrove_log'))
         c.shell(x - w, y + 1, z - d, x + w, y + 4, z + d, {'mud_bricks': 4, 'packed_mud': 2}); c.box(x - w + 1, y + 4, z - d + 1, x + w - 1, y + 4, z + d - 1, 'air')
         c.gable(x - w, z - d, x + w, z + d, y + 4, 'mangrove', 'mangrove_planks'); c.box(x, y + 1, z + d, x, y + 2, z + d, 'air')
-        c.set(x + w, y + 2, z, 'air'); c.set(x - w, y + 2, z, 'air'); c.set(x, y + 4, z, lamp(hang=True)); c.set(x, y + 5, z, 'mangrove_planks')
+        c.set(x + w, y + 2, z, 'air'); c.set(x - w, y + 2, z, 'air'); c.hang(x, y + 4, z)
     def walk(a, b, y):
         n = max(abs(a[0] - b[0]), abs(a[1] - b[1]))
         for i in range(n + 1):
@@ -612,17 +625,24 @@ def stilts():
                 p = (x + (w if abs(a[1] - b[1]) > abs(a[0] - b[0]) else 0), y, z + (0 if abs(a[1] - b[1]) > abs(a[0] - b[0]) else w))
                 if p not in c.b:
                     c.set(*p, slab('mangrove', 'top'))
-            if i % 6 == 3:
+            if i % 6 == 3 and i < n - 2:  # never before a door
                 c.box(x, -10, z, x, y, z, log('stripped_mangrove_log')) ; c.set(x, y + 1, z, 'mangrove_fence') ; c.set(x, y + 2, z, lamp())
     c.disc(0, 4, 0, 6, 'mangrove_planks')
     spots = [(-14, -6, 5, 3, 3), (13, -8, 4, 4, 3), (0, -17, 6, 3, 4), (-11, 11, 4, 3, 3), (12, 10, 5, 3, 3)]
     for i, (x, z, y, w, d) in enumerate(spots):
         hut(x, z, y, w, d, i)
     for x, z, y, w, d in spots:
-        walk((0, 0), (x, z + d + 1 if z < 0 else z + d + 1), 4)
-        c.box(x, y, z + d + 1, x, y, z + d + 1, 'mangrove_planks')
+        if z < 0:
+            walk((0, 0), (x, z + d + 2), 4)
+        else:  # its door looks away: round its side, not under it
+            q = x - (w + 3 if x > 0 else -w - 2)
+            walk((0, 0), (q, z - d - 2), 4); walk((q, z - d - 2), (q, z + d + 2), 4); walk((q, z + d + 2), (x, z + d + 2), 4)
+        for k in range(y - 5):  # a hut that stands higher has steps before it
+            c.box(x, 5, z + d + 2 + k, x + 1, y - 1 - k, z + d + 2 + k, 'mangrove_planks')
     for x, z in ((-5, 3), (5, 3), (0, -5), (0, 5)):
         c.box(x, -10, z, x, 3, z, log('mangrove_log'))
+    for y in range(-6, 5):  # up from the mud
+        c.set(0, y, 6, 'ladder[facing=south,waterlogged=false]')
     c.set(0, 5, 0, 'netherrack'); c.set(0, 6, 0, fire()); c.set(2, 5, -2, 'cauldron')
     c.chest(-14, 6, -8, 'witch', 'south'); c.chest(13, 5, -10, 'fisher', 'south'); c.set(11, 5, -10, 'brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]', {'id': 'minecraft:brewing_stand'}); c.chest(0, 7, -20, 'witch', 'south'); c.chest(-11, 5, 9, 'cabin', 'south'); c.chest(12, 6, 8, 'fisher', 'south', 'barrel'); c.bed(-9, 5, 10, 'north', 'lime')
     for q in ((-14, 6, -6), (0, 7, -17), (13, 5, -8)):
@@ -653,11 +673,13 @@ def viaduct():
         x, z = c.r.randint(9, 27), c.r.randint(-6, 6)
         if (x, 1, z) not in c.b:
             c.set(x, 1, z, c.pick(s))
-    c.vines(.05, -2)
+    c.crumbs(); c.vines(.05, -2)
     c.entities.append(((.5, 19.1, .5), {'id': 'minecraft:chest_minecart', 'LootTable': f'{NS}:chests/miners'})); c.chest(-37, 19, 1, 'tower', 'north'); c.chest(43, 19, -1, 'ruin', 'south')
     for y in range(1, 19):
-        c.set(28, y, 3 if y > 2 else 4, 'ladder[facing=south,waterlogged=false]')
-    c.set(28, 18, 3, 'ladder[facing=south,waterlogged=false]'); c.set(28, 19, 3, 'air')
+        for x in (28, -28):
+            c.set(x, y, 3 if y > 2 else 4, 'ladder[facing=south,waterlogged=false]')
+    for x in (28, -28):
+        c.set(x, 18, 3, 'ladder[facing=south,waterlogged=false]'); c.set(x, 19, 3, 'air'); c.set(x, 20, 3, 'air')
     c.guard(-20, 19, 0, 'skeleton', 'Bridge Watch', head='iron_helmet', hand='bow'); c.guard(33, 19, 0, 'skeleton', 'Bridge Watch', head='iron_helmet', hand='bow')
     place('broken_viaduct', 'Broken Viaduct', 'The rails still run to the edge, and then they stop.', c, land(PLAINS, FOREST, TAIGA, MEADOW, HILLS, SAVANNA), 'land', 9, 'large', icon='rail')
 

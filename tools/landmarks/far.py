@@ -18,11 +18,12 @@ def ship(c, L, W, D, hull, trim, deck, y0=0):
         w = W * (math.sqrt(max(0, 1 - max(0, t) ** 2.4)) if t > 0 else 1 - .28 * (-t) ** 3)
         lift = round(2.5 * max(0, t - .5) * 2) + (round(2 * max(0, -t - .55) * 2))
         for y in range(0, D + 2 + lift):
-            q = w * min(1, .35 + .65 * math.sqrt(min(1, y / (D * .8)))) if w > 0 else 0
+            at = lambda y: w * min(1, .35 + .65 * math.sqrt(min(1, max(0, y) / (D * .8)))) if w > 0 else 0
+            q, below = at(y), at(y - 1)
             for x in range(-W - 1, W + 2):
                 if abs(x) > q:
                     continue
-                edge = abs(x) > q - 1 or y == 0 or z == -L or abs(z) == L
+                edge = abs(x) > min(q - 1, below) or y == 0 or z == -L or abs(z) == L
                 if edge:
                     c.set(x, y0 + y, z, trim if y in (D, D + 1 + lift) else c.pick(hull))
                 else:
@@ -35,10 +36,13 @@ def mast(c, z, y0, h, wood, sail, widths, torn=0.0):
     for w, k in widths:
         c.box(-w, y + k, z, w, y + k, z, wood + '[axis=x]')
         for x in range(-w + 1, w):
+            last = 0
             for q in range(k):
                 belly = round(1.6 * math.sin((q + .5) / k * math.pi))
                 if c.r.random() >= torn * (1 + (k - q) / k):
-                    c.set(x, y + q, z + 1 + belly, sail)
+                    for d in {last, belly}:  # one cloth, also where it bulges
+                        c.set(x, y + q, z + 1 + d, sail)
+                last = belly
         y += k + 2
 
 
@@ -118,7 +122,7 @@ def seabed():
         x, z = round(math.cos(a * TAU / 4) * 4), round(math.sin(a * TAU / 4) * 4)
         c.set(x, 3, z, 'glass') if a != 1 else None
     c.box(0, 1, 4, 0, 2, 4, 'air'); c.gate(0, 1, 4, 'south', 'spruce')
-    c.box(0, 10, 0, 0, 22, 0, CHAIN); c.chest(-2, 1, -1, 'diver', 'east'); c.set(0, 6, 0, lamp(hang=True)); c.set(0, 7, 0, 'waxed_copper_block'); c.set(2, 1, -1, 'crafting_table'); c.set(1, 1, -2, 'barrel[facing=up,open=false]'); c.lectern(-1, 1, -2, 'south')
+    c.box(0, 10, 0, 0, 22, 0, CHAIN); c.chest(-2, 1, -1, 'diver', 'east'); c.hang(0, 6, 0); c.set(2, 1, -1, 'crafting_table'); c.set(1, 1, -2, 'barrel[facing=up,open=false]'); c.lectern(-1, 1, -2, 'south')
     place('diving_bell', 'Diving Bell', 'Air for one, and the notes of somebody who went out to look at something large.', c, land(OCEAN, DEEP), 'sea', 7, 'small', height=on_ground(floor=True), icon='copper_block')
 
     # arches of coral over a mosaic
@@ -159,14 +163,24 @@ def seabed():
     c.chest(0, 5, -9, 'ship', 'south'); c.chest(1, 5, 7, 'frost', 'north'); c.set(0, 9, 1, 'air') if False else None
     for y in range(5, 10):
         c.set(0, y, 0, 'ladder[facing=north,waterlogged=false]')
+    c.box(3, 6, -4, 3, 9, -4, 'spruce_planks'); c.set(3, 10, -4, 'air')  # a way aboard from the ice
+    for y in range(7, 10):
+        c.set(4, y, -4, 'ladder[facing=east,waterlogged=false]')
     c.guard(1, 10, 6, 'stray', 'Frozen Sailor', head='leather_helmet', hand='bow'); c.guard(-1, 10, -7, 'stray', 'Frozen Sailor', head='leather_helmet', hand='iron_sword'); c.guard(0, 5, 4, 'stray', 'Frozen Sailor', hand='bow')
     place('frozen_ship', 'Ship in the Ice', 'The ice closed in one night. The crew are still on watch.', c, land(COLD), 'sea', 14, 'medium', icon='packed_ice')
 
 
 # ================================================================ sky
-def rope(c, x, y, z, y1=2):
-    """A living rope that can be climbed: cave vines, hung from a block."""
-    for k in range(y, y1, -1):
+def rope(c, x, y, z, dx, dz, wood='dark_oak', y1=2):
+    """A living rope that can be climbed: cave vines, down past the end of a plank (its last
+    block is x y z, and it points to dx dz) from a gallows over it, so that one can step off."""
+    for e in (-1, 1):
+        px, pz = x + dz * e, z + dx * e
+        c.set(px, y, pz, c.get(x, y, z)); c.box(px, y + 1, pz, px, y + 3, pz, wood + '_fence')
+    c.box(x - abs(dz), y + 4, z - abs(dx), x + abs(dz), y + 4, z + abs(dx), wood + '_planks')
+    x, z = x + dx, z + dz
+    c.set(x, y + 4, z, wood + '_planks')
+    for k in range(y + 3, y1, -1):
         c.set(x, k, z, f'cave_vines_plant[berries={str(k % 5 == 0).lower()}]')
     c.set(x, y1, z, 'cave_vines[age=25,berries=true]')
 
@@ -190,8 +204,8 @@ def islets():
     c.set(0, Y + 1, 0, 'bee_nest[facing=south,honey_level=5]', {'id': 'minecraft:beehive'}); c.set(0, Y, 0, 'oak_log[axis=y]')
     for z in (1, 2):
         c.mob(1, Y + 2, z, 'bee')
-    c.chest(-2, Y + 1, 5, 'islet', 'north'); turf(c, 0, Y, 0, 13, 90); rope(c, 0, Y - 13, 3) if False else None
-    c.box(12, Y, 0, 14, Y, 0, 'oak_planks'); rope(c, 14, Y - 1, 0)
+    c.chest(-2, Y + 1, 5, 'islet', 'north'); turf(c, 0, Y, 0, 13, 90)
+    c.box(12, Y, 0, 14, Y, 0, 'oak_planks'); rope(c, 14, Y, 0, 1, 0)
     place('sky_orchard', 'Sky Orchard', 'Fruit trees where no bird planted them. A vine hangs down to the ground.', c, lands, 'sky', 10, 'medium', icon='cherry_leaves')
 
     # a lake that runs over the edge
@@ -230,7 +244,7 @@ def islets():
     for i, q in enumerate(((13, 6, 4, 3), (-12, 11, 5, 3), (5, 17, -11, 2.6), (-7, -6, -12, 3))):  # pieces of the rest
         c.blob(q[0], Y + q[1], q[2], q[3], q[3] * .8, q[3], OLD, .35)
     c.chest(2, Y + 10, 1, 'tower', 'west'); c.chest(-2, Y + 1, -1, 'islet', 'east'); c.spawner(0, Y + 1, 0, 'skeleton', 'spider')
-    c.box(0, Y, 7, 0, Y, 10, 'oak_planks'); rope(c, 0, Y - 1, 10)
+    c.box(0, Y, 7, 0, Y, 10, 'oak_planks'); rope(c, 0, Y, 10, 0, 1)
     place('sky_ruin', 'Tower That Forgot to Fall', 'The ground went. The tower did not notice.', c, lands, 'sky', 9, 'medium', icon='cracked_stone_bricks')
 
     # a shrine of cloud and glass
@@ -251,7 +265,7 @@ def islets():
     c.box(-1, Y + 1, -1, 1, Y + 1, 1, 'smooth_quartz'); c.chest(0, Y + 2, 0, 'cloud', 'south')
     for e in (-1, 1):
         c.set(e, Y + 2, 0, candle(4, 'light_blue_candle')); c.guard(e * 5, Y + 1, 0, 'vindicator' if e > 0 else 'evoker', 'Cloud Priest', hand='golden_axe' if e > 0 else None, health=30)
-    c.box(0, Y, 10, 0, Y, 16, 'quartz_bricks'); rope(c, 0, Y - 1, 16)
+    c.box(0, Y, 10, 0, Y, 16, 'quartz_bricks'); rope(c, 0, Y, 16, 0, 1, 'birch')
     place('cloud_shrine', 'Cloud Shrine', 'Marble on a cloud. The priests pray for better weather, for themselves.', c, lands, 'sky', 7, 'medium', icon='quartz_pillar')
 
 
@@ -267,13 +281,16 @@ def corsair():
         for x in range(-9, 10):
             for y in range(-9, 10):
                 e = math.hypot(x, y)
-                if q - 1.5 < e <= q:
+                if q - 1.5 < e <= q or abs(z) >= 24 and e <= q:
                     c.set(x, d + 19 + y, z, 'waxed_copper_block' if z % 13 == 0 else 'red_wool' if (math.atan2(y, x) * 8 / TAU) % 2 < 1 else 'black_wool')
     for z in (-12, 0, 12):
         for x in (-4, 4):
             c.line((x, d + 2, z), (x, d + 12, z), 'chain[axis=y]' if False else CHAIN)
     for e in (-1, 1):  # fins and screws
-        c.box(e * 9, d + 19, -25, e * 14, d + 19, -17, 'black_wool'); c.box(0, d + 28 if e > 0 else d + 6, -25, 0, d + 33 if e > 0 else d + 10, -18, 'red_wool')
+        for z in range(-25, -16):  # each fin begins at the bag
+            q = max(0, round(8.6 * math.sqrt(1 - abs(z / 26) ** 2.3)) - 1)
+            c.box(e * q, d + 19, z, e * 14, d + 19, z, 'black_wool'); c.box(0, d + 19 + e * q, z, 0, d + 19 + e * 14, z, 'red_wool')
+        c.box(e * 3, d - 2, -14, e * 6, d - 2, -14, 'spruce_planks')  # what carries the engine
         c.box(e * 6, d - 2, -15, e * 8, d - 1, -13, 'waxed_copper_block'); c.box(e * 8, d - 4, -16, e * 8, d + 1, -16, 'spruce_planks'); c.box(e * 7 - 1, d - 2, -16, e * 7 + 1, d - 2, -16, 'spruce_planks')
     # cabin aft, below decks
     c.shell(-3, d, -17, 3, d + 5, -9, {'spruce_planks': 4, 'dark_oak_planks': 1}, floor='oak_planks', roof='dark_oak_planks'); c.gate(0, d + 1, -9, 'south', 'spruce'); c.box(-2, d + 2, -17, 2, d + 3, -17, 'yellow_stained_glass')
@@ -288,7 +305,7 @@ def corsair():
     c.box(0, d, 18, 0, d, 24, 'stripped_spruce_log[axis=z]')
     c.flag(0, d + 6, -16, 'black')
     # a rope down, from a plank over the side
-    c.box(5, d, 4, 8, d, 4, 'spruce_planks'); c.box(5, d + 1, 4, 5, d + 2, 4, 'air'); rope(c, 8, d - 1, 4)
+    c.box(5, d, 4, 8, d, 4, 'spruce_planks'); c.box(5, d + 1, 4, 5, d + 2, 4, 'air'); rope(c, 8, d, 4, 1, 0)
     c.champion(0, d + 1, 4, 'corsair')
     c.guard(-2, d + 1, 9, 'pillager', 'Sky Corsair', hand='crossbow'); c.guard(2, d + 1, -5, 'pillager', 'Sky Corsair', hand='crossbow'); c.guard(-2, d + 1, -3, 'vindicator', 'Sky Corsair', hand='iron_axe', health=30); c.guard(0, Y + 1, 8, 'vindicator', 'Sky Corsair', hand='iron_axe', health=30)
     place('sky_corsair', 'Sky Corsair', 'A pirate ship under a red and black balloon. They left a rope out, which was careless.', c, land(PLAINS, SAVANNA, DESERT, MEADOW, FOREST, TAIGA), 'sky', 7, 'large', icon='crossbow')
@@ -308,19 +325,27 @@ def observatory():
             if (x, y, z) in c.b:
                 c.set(x, y, z, 'purple_stained_glass')
     c.box(-1, Y + 1, 9, 1, Y + 4, 12, 'air')
+    for y in range(4):  # what carries the sphere
+        c.ring(0, Y + 11 + y, 0, 10.4, m, 1.4)
+    c.ring(0, Y + 15, 0, 10.4, 'waxed_cut_copper', 2)
     for y in range(0, 25):  # the sphere
         q = math.sqrt(max(0, 12.2 ** 2 - (y - 12) ** 2)); k = math.sqrt(max(0, 11 ** 2 - (y - 12) ** 2))
         if y > 3:
             c.ring(0, Y + 11 + y, 0, q, {'tinted_glass': 5, 'black_stained_glass': 2, 'glass': 1}, max(1, q - k))
     r = c.r
     for i in range(3):  # the rings
-        t, p = i * 1.05 + .3, i * 1.3
-        for k in range(200):
+        t, turn, last = i * 1.05 + .3, i * 1.3, None
+        for k in range(201):
             a = k / 200 * TAU
             x, y, z = math.cos(a) * (16 + i), math.sin(a) * math.sin(t) * (16 + i), math.sin(a) * math.cos(t) * (16 + i)
-            x, z = x * math.cos(p) - z * math.sin(p), x * math.sin(p) + z * math.cos(p)
-            if Y + 23 + y > Y + 12:
-                c.set(round(x), round(Y + 23 + y), round(z), 'waxed_copper_block' if i % 2 else 'gold_block' if k % 25 == 0 else 'waxed_cut_copper')
+            x, z = x * math.cos(turn) - z * math.sin(turn), x * math.sin(turn) + z * math.cos(turn)
+            p = [round(x), round(Y + 23 + y), round(z)]
+            old, last = last, p
+            if old and min(old[1], p[1]) > Y + 12:
+                for j in range(3):  # a corner between two that touch by an edge
+                    if old[j] != p[j]:
+                        old = old[:j] + [p[j]] + old[j + 1:]
+                        c.set(*old, 'waxed_copper_block' if i % 2 else 'gold_block' if k % 25 == 0 else 'waxed_cut_copper')
     for _ in range(26):  # stars inside
         p = [r.gauss(0, 1) for _ in range(3)]; n = math.sqrt(sum(v * v for v in p)) or 1
         c.set(round(p[0] / n * 9), Y + 23 + round(abs(p[1]) / n * 8), round(p[2] / n * 9), r.choice(['sea_lantern', 'pearlescent_froglight[axis=y]', 'end_rod[facing=up]' if False else 'sea_lantern']))
@@ -337,7 +362,7 @@ def observatory():
     c.line((0, Y + 1, 0), (0, Y + 14, 0), 'polished_deepslate', 1); c.line((0, Y + 15, 0), (4, Y + 21, 4), 'waxed_copper_block', 1); c.set(5, Y + 22, 5, 'amethyst_block')
     c.chest(-6, Y + 1, -5, 'mage', 'east'); c.chest(7, Y + 1, 0, 'observatory', 'west') if False else c.chest(-7, Y + 1, 0, 'observatory', 'east'); c.lectern(-5, Y + 1, 4, 'north'); c.set(5, Y + 1, -6, 'enchanting_table', {'id': 'minecraft:enchanting_table'}); c.set(4, Y + 1, -7, 'bookshelf'); c.set(6, Y + 1, -7, 'bookshelf')
     c.guard(4, Y + 1, 3, 'evoker', 'Star Reader'); c.guard(-3, Y + 1, 6, 'enderman'); c.guard(3, Y + 1, -4, 'enderman')
-    c.box(0, Y, 14, 0, Y, 24, 'waxed_cut_copper'); rope(c, 0, Y - 1, 24)
+    c.box(0, Y, 14, 0, Y, 24, 'waxed_cut_copper'); rope(c, 0, Y, 24, 0, 1)
     place('star_observatory', 'Star Observatory', 'A ball of dark glass with the night inside it, by day too.', c, land(MEADOW, TAIGA, SNOW, SAVANNA, HILLS, PLAINS), 'sky', 5, 'large', icon='spyglass')
 
 
@@ -375,7 +400,7 @@ def tunnel(c, x, y, z, a, n, wall, floor, r=2.2):
 
 def dress(c, n, things, y=0, test=lambda x, z: True):
     """Scatter small things over a floor."""
-    free = [p for p, s in c.b.items() if p[1] == y + 1 and s == 'air' and (c.get(p[0], y, p[2]) or 'air') != 'air' and test(p[0], p[2])]
+    free = [p for p, s in c.b.items() if p[1] == y + 1 and s == 'air' and not (c.get(p[0], y, p[2]) or 'air').startswith(('air', 'water', 'lava')) and test(p[0], p[2])]
     c.r.shuffle(free)
     for p in free[:n]:
         c.set(*p, c.pick(things))
@@ -423,7 +448,7 @@ def below():
     c.disc(0, 0, 1, 3.4, 'water[level=0]'); c.disc(0, -1, 1, 3.6, 'clay')  # a pool with a house by it
     for h in range(1, 5):
         c.ring(-1, h, 10, 3, 'mushroom_stem', 1.2); c.disc(-1, h, 10, 1.9, 'air')
-    c.cone(-1, 5, 10, 4.6, 4, {'red_mushroom_block': 4, 'white_wool': 1}); c.box(-1, 1, 7, -1, 2, 7, 'air'); c.gate(-1, 1, 7, 'north', 'spruce'); c.chest(-1, 1, 12, 'mushroom', 'north'); c.set(-1, 4, 10, lamp(hang=True)); c.set(-1, 5, 10, 'mushroom_stem')
+    c.cone(-1, 5, 10, 4.6, 4, {'red_mushroom_block': 4, 'white_wool': 1}); c.box(-1, 1, 7, -1, 2, 8, 'air'); c.gate(-1, 1, 7, 'north', 'spruce'); c.chest(-1, 1, 11, 'mushroom', 'north'); c.set(-1, 5, 10, 'air'); c.hang(-1, 4, 10)
     dress(c, 70, {'red_mushroom': 3, 'brown_mushroom': 4, 'moss_carpet': 4, 'fern': 1}); drips(c, .05, 'hanging_roots[waterlogged=false]')
     c.mob(4, 1, 0, 'mooshroom'); c.mob(-5, 1, 1, 'mooshroom'); c.mob(3, 1, 9, 'mooshroom')
     place('mushroom_hollow', 'Mushroom Hollow', 'Warm, wet and glowing. The cows here are red.', c, ANY, 'under', 9, 'medium', height=high, step='underground_structures', icon='red_mushroom_block')
@@ -439,6 +464,9 @@ def below():
         c.box(x, 1, -10, x, 9, 10, 'bookshelf')
     for z in (-10, 10):  # a gallery
         c.box(-12, 7, z - (2 if z > 0 else 0), 12, 7, z + (2 if z < 0 else 0), 'dark_oak_planks'); c.box(-12, 8, z - (2 if z > 0 else -2), 12, 8, z - (2 if z > 0 else -2), 'dark_oak_fence'); c.box(-12, 8, z, 12, 11, z, {'bookshelf': 5, 'chiseled_bookshelf[facing=north,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]' if False else 'cobweb': 1})
+    for (x, y, z), s in list(c.b.items()):  # shelves under the gallery carry it
+        if y == 6 and '_slab' in s and c.get(x, 7, z) != 'air':
+            c.set(x, 6, z, 'dark_oak_planks')
     for y in range(1, 8):
         c.set(12, y, 8, 'ladder[facing=west,waterlogged=false]'); c.set(12, y, -8, 'ladder[facing=west,waterlogged=false]')
     for x in (-8, 0, 8):
@@ -485,7 +513,9 @@ def below():
     for q in ((3, 8), (-5, 7)):  # what is wrapped up and hangs
         for y in range(4, 7):
             c.set(q[0], y, q[1], 'white_wool')
-    c.chest(3, 5, 8, 'nest', 'south'); c.chest(-2, 1, -8, 'nest', 'south'); c.skull(1, 1, -7, 3); c.skull(-6, 1, 3, 9); c.champion(0, 1, 0, 'broodmother')
+        while c.get(q[0], y + 1, q[1]) in ('air', 'cobweb'):  # by a thread
+            y += 1; c.set(q[0], y, q[1], 'cobweb')
+    c.set(3, 5, 8, 'cobweb'); c.chest(3, 4, 8, 'nest', 'south'); c.set(-2, 2, -8, 'cobweb'); c.chest(-2, 1, -8, 'nest', 'south'); c.skull(1, 1, -7, 3); c.skull(-6, 1, 3, 9); c.champion(0, 1, 0, 'broodmother')
     place('spider_nest', 'Brood Nest', 'The threads lead to the middle. She felt you come in.', c, ANY, 'under', 8, 'medium', height=low, step='underground_structures', icon='cobweb')
 
     # smugglers
@@ -571,7 +601,7 @@ def below():
         x, z = round(math.cos(a) * 9.8), round(math.sin(a) * 9.8)
         c.box(x - 1, 0, z - 1, x + 1, 11, z + 1, s); c.box(x, 1, z, x, 3, z, 'lava[level=0]') if False else None
         c.furnace(x - (1 if x > 0 else -1), 1, z, 'west' if x > 0 else 'east', 'blast_furnace', True); c.set(x, 6, z + (-1 if z > 0 else 1), 'shroomlight')
-    c.champion(0, 1, 4, 'forgemaster'); c.chest(-6, 1, -3, 'forge_treasure', 'east') if False else c.chest(0, 1, -12, 'forge_treasure', 'south'); c.chest(-3, 1, -5, 'arms', 'south'); c.set(4, 1, -4, 'smithing_table'); c.set(-5, 1, 2, 'cauldron'); c.set(5, 1, 2, 'grindstone[face=floor,facing=north]')
+    c.champion(0, 1, 4, 'forgemaster'); c.chest(-6, 1, -3, 'forge_treasure', 'east') if False else c.box(-1, 1, -12, 1, 3, -12, 'air'); c.crumbs(); c.chest(0, 1, -12, 'forge_treasure', 'south'); c.chest(-3, 1, -5, 'arms', 'south'); c.set(4, 1, -4, 'smithing_table'); c.set(-5, 1, 2, 'cauldron'); c.set(5, 1, 2, 'grindstone[face=floor,facing=north]')
     c.guard(13, 1, 3, 'zombie', 'Forge Hand', hand='iron_pickaxe', chest='leather_chestplate', health=30); c.guard(-13, 1, -4, 'zombie', 'Forge Hand', hand='iron_axe', chest='leather_chestplate', health=30)
     drips(c, .02, CHAIN)
     place('deep_forge', 'Deep Forge', 'The hammer never stops. Bring something to put the fire out, or bring steel.', c, ANY, 'under', 7, 'large', height=between(-42, -14), step='underground_structures', icon='blast_furnace')
@@ -588,9 +618,7 @@ def below():
         c.set(0, 1, z, 'bone_block[axis=z]'); c.set(0, 2, z, 'bone_block[axis=z]') if z % 2 else None
     for i, z in enumerate(range(-10, 5, 3)):  # ribs
         w = 7 - abs(i - 1.5) * .6
-        for k in range(22):
-            a = k / 21 * TAU / 2
-            c.set(round(math.cos(a) * w), 1 + round(math.sin(a) * w), z, bone)
+        c.path([(math.cos(k / 21 * math.pi) * w, 1 + round(math.sin(k / 21 * math.pi) * w), z) for k in range(22)], bone)
     c.box(-5, 1, 12, 5, 2, 14, bone)
     for e in (-1, 1):
         c.line((e * 4, 1, 14), (e * 5, 1, 26), 'bone_block[axis=z]', 1); c.line((e * 9, 2, -11), (e * 11, 1, 2), 'bone_block[axis=z]')

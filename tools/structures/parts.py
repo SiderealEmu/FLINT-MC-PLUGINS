@@ -92,6 +92,7 @@ class Whole:
 
     def __init__(self, name):
         self.name, self.b, self.nbt, self.entities, self.ground, self.parts = name, {}, {}, [], None, 0
+        self.buried = False  # rock all round, where nothing is said
 
     def add(self, t, org):
         at = lambda p: tuple(p[i] + org[i] for i in range(3))
@@ -121,12 +122,14 @@ def load(data, want=()):
             if name:
                 out[f'{ns}:{name}'] = json.load(open(path))
     of_pool = lambda p: sorted(set(re.findall(r'"location": ?"([^"]+)"', json.dumps(pools.get(p, {})))) & set(paths))
-    ground = {}
+    ground, buried = {}, set()
     for id, s in structures.items():
         h = s.get('start_height', {}).get('absolute')
         if s.get('project_start_to_heightmap') and h is not None and 'start_pool' in s:
             for loc in of_pool(s['start_pool']):
                 ground[loc] = -h
+        elif 'start_pool' in s and not s.get('project_start_to_heightmap'):
+            buried |= set(of_pool(s['start_pool']))
     cache = {}
     get = lambda n: cache.setdefault(n, Template(paths[n]))
     # What always hangs on one and the same other piece is not looked at by itself.
@@ -148,7 +151,7 @@ def load(data, want=()):
                 back = [q for q in get(loc[0]).joints if q[2] == target and DIRS[q[1]] == tuple(-v for v in d)]
                 if len(back) == 1:
                     line.append((loc[0], tuple(org[i] + p[i] + d[i] - back[0][0][i] for i in range(3))))
-        w.ground = ground.get(first)
+        w.ground, w.buried = ground.get(first), first in buried
         return w, seen
     names = sorted(paths)
     if want:

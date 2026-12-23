@@ -143,6 +143,8 @@ class Build(ember.Build):
         for k in range(int(r * squash) + 1):
             q = math.sqrt(max(0, r * r - (k / squash) ** 2))
             n = math.sqrt(max(0, (r - thick) ** 2 - (k / squash) ** 2)) if k / squash < r - thick else 0
+            # A course reaches in under the next one, or a flat dome comes apart in rings.
+            n = min(n, max(0, math.sqrt(max(0, r * r - ((k + 1) / squash) ** 2)) - 1))
             self.ring(cx, y0 + k, cz, q, s, q - n) if n else self.disc(cx, y0 + k, cz, q, s)
 
     def gable(self, x0, z0, x1, z1, y, kind, wall=None, along='z', over=1, ridge=None):
@@ -371,9 +373,98 @@ class Build(ember.Build):
         self.works.append(w)
         return w
 
+    def hang(self, x, y, z, kind='lantern', most=40):
+        """A lamp on a chain from whatever is above it."""
+        self.set(x, y, z, lamp(kind, True))
+        for k in range(1, most):
+            if self.get(x, y + k, z) not in (None, 'air'):
+                return
+            self.set(x, y + k, z, CHAIN)
+        raise ValueError((self.name, x, y, z, 'nothing to hang a lamp from'))
+
+    def line(self, a, b, s, rad=0.0):
+        """As in the shared kit, but a thin line's blocks touch by their sides, not by edges."""
+        super().line(a, b, s, rad)
+        if rad >= 1:
+            return
+        n = int(max(abs(b[i] - a[i]) for i in range(3)) * 2) + 1
+        old = None
+        for i in range(n + 1):
+            p = [round(a[k] + (b[k] - a[k]) * i / n) for k in range(3)]
+            for k in (0, 2, 1) if old else ():
+                if old[k] != p[k] and sum(u != v for u, v in zip(old, p)) > 1:
+                    old[k] = p[k]
+                    self.set(*old, self.pick(s))
+            old = p
+
+    def path(self, points, s):
+        """A thin line through many points, all of one piece."""
+        points = [[round(v) for v in p] for p in points]
+        for a, b in zip(points, points[1:]):
+            self.line(a, b, s)
+
+    def crumbs(self, n=12):
+        """Takes away what a ruin's holes have left in the air: up to `n` blocks that touch
+        nothing by their sides."""
+        left = {p for p, s in self.b.items() if s != 'air' and not s.startswith(('water', 'lava'))}
+        while left:
+            line = [left.pop()]
+            part = list(line)
+            while line:
+                x, y, z = line.pop()
+                stair = '_stairs' in self.b[x, y, z]  # a flight of stairs holds by its edges
+                for a, b, d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)) + (((1, 1, 0), (-1, 1, 0), (0, 1, 1), (0, 1, -1), (1, -1, 0), (-1, -1, 0), (0, -1, 1), (0, -1, -1)) if stair else ()):
+                    q = (x + a, y + b, z + d)
+                    if q in left and (abs(a) + abs(b) + abs(d) == 1 or '_stairs' in self.b[q]):
+                        left.discard(q)
+                        line.append(q)
+                        part.append(q)
+            if len(part) <= n and min(p[1] for p in part) > 1 and not any(p in self.nbt for p in part):
+                for p in part:
+                    self.set(*p, 'air')
+
+    def reach(self):
+        """Walls and posts that end just below a roof go on up to it."""
+        of = lambda p: self.b.get(p) or 'air'
+        roof = lambda s: s.endswith(('_planks', '_wood', 'moss_block')) or '_stairs' in s or '_slab' in s or '_log' in s
+        rock = ('stone', 'deepslate', 'tuff', 'basalt', 'bone_block', 'dirt', 'grass_block', 'snow_block', 'packed_ice')
+        for (x, y, z), s in sorted(self.b.items()):
+            name = s.split('[')[0]
+            post = name.endswith(('_fence', '_wall', '_log', '_wood')) and 'axis=x' not in s and 'axis=z' not in s
+            if y < 1 or s == 'air' or of((x, y + 1, z)) != 'air' or (x, y, z) in self.nbt or not post and ('[' in s or name in rock):
+                continue
+            if not all(of((x, y - k, z)) not in ('air', 'water') and (not post or of((x, y - k, z)).split('[')[0] == name) for k in ((1,) if post else (1, 2))):
+                continue
+            for k in (2, 3) if post else (2,):
+                over = of((x, y + k, z))
+                if roof(over) and 'type=top' not in over:
+                    for h in range(1, k):
+                        self.set(x, y + h, z, s)
+                    self.closed = getattr(self, 'closed', 0) + k - 1
+                if over != 'air':
+                    break
+
+    def rails(self):
+        """Railings that go round slantwise get the corner they lack, so that nobody slips
+        between two posts."""
+        solid = lambda p: (self.b.get(p) or ('air' if p[1] > 0 else 'stone')) != 'air' and not self.b.get(p, '').endswith('_fence')
+        posts = {p for p, s in self.b.items() if s.endswith(('_fence', '_bars')) and solid((p[0], p[1] - 1, p[2])) and self.b.get((p[0], p[1] + 1, p[2]), 'air') == 'air'}
+        for x, y, z in sorted(posts):
+            for a in (-1, 1):
+                if (x + a, y, z + 1) not in posts:
+                    continue
+                gaps = [(x + a, y, z), (x, y, z + 1)]
+                if any(self.b.get(p, 'air') != 'air' for p in gaps):
+                    continue
+                firm = [p for p in gaps if solid((p[0], y - 1, p[2]))]
+                if firm:
+                    self.set(*max(firm, key=lambda p: p[0] ** 2 + p[2] ** 2), self.b[x, y, z])
+
     # ---- into files
     def finish(self):
         """Nothing stands or hangs on air."""
+        self.reach()
+        self.rails()
         again = True
         while again:
             again = False
@@ -396,6 +487,15 @@ class Build(ember.Build):
                     self.set(x, y, z, 'air')
                     again = True
         super().finish()
+        # Bars and panes take hold of walls and walls of them, fences of their gates.
+        of = lambda p: self.b.get(p, '').split('[')[0]
+        for p, s in list(self.b.items()):
+            n = s.split('[')[0]
+            kin = ('_wall',) if n.endswith(('_bars', '_pane')) else ('_bars', '_pane', '_fence_gate') if n.endswith('_wall') else ('_fence_gate',) if n.endswith('_fence') else ()
+            for f, (dx, dz) in SIDES.items() if kin else ():
+                if of((p[0] + dx, p[1], p[2] + dz)).endswith(kin):
+                    s = s.replace(f'{f}=false', f'{f}=true').replace(f'{f}=none', f'{f}=low')
+            self.b[p] = s
 
     def bounds(self):
         lo, hi = self.size()
@@ -458,9 +558,9 @@ class Build(ember.Build):
                     c.nbt[q] = self.nbt[p]
             for k, (outer, inner, d) in joints.items():
                 if way[k] == t:
-                    self.hang(c, outer, org, d, 'from', where(k), f'{name}/{where(k)}')
+                    self.hook(c, outer, org, d, 'from', where(k), f'{name}/{where(k)}')
                 if k == t:
-                    self.hang(c, inner, org, tuple(-v for v in d), where(k), 'from', None)
+                    self.hook(c, inner, org, tuple(-v for v in d), where(k), 'from', None)
             for q, n in self.entities:
                 if of([math.floor(v) for v in q]) == t:
                     c.entities.append((tuple(q[i] - org[i] for i in range(3)), n))
@@ -499,7 +599,7 @@ class Build(ember.Build):
         used.update(best[1:])
         return best[1], best[2], d
 
-    def hang(self, c, p, org, d, name, target, pool):
+    def hook(self, c, p, org, d, name, target, pool):
         facing = {(0, 1, 0): 'up_south', (0, -1, 0): 'down_south', (0, 0, -1): 'north_up', (0, 0, 1): 'south_up', (-1, 0, 0): 'west_up', (1, 0, 0): 'east_up'}[d]
         q = tuple(p[i] - org[i] for i in range(3))
         final = self.b.get(p, 'structure_void')
