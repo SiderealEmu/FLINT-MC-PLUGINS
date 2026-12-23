@@ -252,9 +252,6 @@ def chain(p, which, name):
         left.remove(id)
         if q.get("when"):
             continue
-        needs = [n for n in q.get("needs", []) if n in ("lastlight", "tidewright")]
-        if needs:
-            continue
         ok = id in p.status()["active"] or p.take(id)
         ok = ok and p.finish(id)
         if not ok:

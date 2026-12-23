@@ -360,15 +360,16 @@ reward = ["minecraft:netherite_ingot 2", "minecraft:diamond_block 2", "xp 1500"]
 
 [[quest]]
 id = "s_rest"
-title = "Wayfarer's Rest"
+title = "Aground in the Sky"
 giver = "ines"
 after = ["the_dragon"]
 needs = ["lastlight"]
 minutes = 45
-about = "Beyond the dragon there are more islands, and on one of them somebody once built a place to rest. Ines wants to know how they got there."
-offer = ["Islands! In a sky with no up! And they had an outpost there? Who RAN it? How did they get the flour in? {name}, I have to know. Find it, and look for a mooring ring. If there is a mooring ring, then a ship has been there. And if a ship has been there, I am going."]
-steps = [["dim minecraft:the_end | Go to the End", "find lastlight:wayfarers_rest | Find the Wayfarers' Rest beyond the dragon"], ["find lastlight:unwritten_archive | Find the archive of lost names", "kill lastlight:* 10 | Beat 10 creatures of the outer islands"]]
-say.voice1 = ["There is a mooring ring, worn thin. A great many ships have been here. Beside it stands an empty shelf, and the dust on it is not very old."]
+about = "Beyond the dragon there are more islands, and on one of them lies a ship. Ines wants to know how it got there."
+offer = ["Islands! In a sky with no up! And a SHIP ran aground on one? On WHAT? Who sailed her? {name}, I have to know. Find her, and look for a mooring ring. If there is a mooring ring, then they meant to stop there. And if one can stop there, I am going."]
+yes = "I will look for the ring"
+steps = [["dim minecraft:the_end | Go to the End", "find lastlight:voidfarer | Find the ship that ran aground"], ["find lastlight:cloud_cloister | Find the garden above the islands", "kill lastlight:* 10 | Beat 10 creatures of the outer islands"]]
+say.voice1 = ["There is a mooring ring, worn thin. She has been here many times. Only the last time, nobody came back to cast off."]
 done = ["A RING! Worn through! Then they came and went, like it was a corner shop! Right. I am going to need a bigger coat."]
 reward = ["minecraft:shulker_box 1", "minecraft:diamond 8", "minecraft:emerald 16", "xp 1200"]
 
@@ -474,3 +475,48 @@ steps = [["find fathoms:drowned_village | Find a drowned village", "find fathoms
 say.voice1 = ["Over every door in the city there is a small shell, and in every shell a word. You cannot read them all. You read as many as you have breath for."]
 done = ["Forty-one names. Forty-one! And you learned them by heart, down there, holding your breath? Sit down. Say them to me. Slowly. I have got all evening, and I have just cut a new pen."]
 reward = ["minecraft:netherite_ingot 1", "minecraft:emerald 20", "xp 1200"]
+
+[[quest]]
+id = "s_vesper"
+title = "The Last Light On"
+giver = "wren"
+after = ["the_dragon"]
+needs = ["lastlight"]
+minutes = 60
+about = "Wren says that the stars all came from one place, and that somebody up there is still holding the last one."
+offer = ["The moths told me. There were a lot of stars, and they fell down, and she kept one. And she won't let anybody near it, because of what happened to the others. I think that she is just scared, {name}. Bring me something soft from up there? And tell her that it's all right. You might have to shout."]
+yes = "I will tell her"
+steps = [["find lastlight:star_shrine | Find a star shrine", "give lastlight:void_silk 2 wren | Bring Wren 2 void silk"], ["find lastlight:starfall_crown | Find the Starfall Crown"], ["beat lastlight:vesper | Beat Vesper, the Last Light"]]
+say.voice1 = ["Every shrine has room for a star. In every one the room is empty, and somebody has polished it all the same."]
+done = ["Is it dark up there now? ... No, look. There! That one. It wasn't there yesterday. She let go of it. I knew that she would."]
+reward = ["minecraft:netherite_ingot 1", "minecraft:glowstone 32", "minecraft:emerald 20", "xp 1500"]
+
+[[quest]]
+id = "s_glass"
+title = "A Queen of Splinters"
+giver = "isk"
+after = ["the_dragon"]
+needs = ["lastlight"]
+minutes = 55
+about = "Isk once sold a mirror to somebody who sold it on through the last gate. The buyer has not stopped looking into it."
+offer = ["I sold a mirror once. A good one. It went through three gates and it was never paid for. Now I hear that there is a court of glass out there, and a queen in it, and that she is made of what she looked at. I do not want the mirror back. I want to know if it was my mirror."]
+yes = "I will look into it"
+steps = [["find lastlight:glass_garden | Find the Glass Garden", "find lastlight:shattered_court | Find the Shattered Court"], ["beat lastlight:shardqueen | Beat the Shard Queen"]]
+say.voice1 = ["You see yourself in every wall, a little late, as if each of you had to think about it first."]
+done = ["There was a small mark in the corner? Like a hoof? Then it was mine. So. The debt is paid, and I am sorry for it. I will write on the next one: do not look for longer than you must."]
+reward = ["minecraft:netherite_ingot 1", "minecraft:gold_block 4", "xp 1500"]
+
+[[quest]]
+id = "s_astronomer"
+title = "Past the Edge of the Paper"
+giver = "tobin"
+after = ["the_dragon"]
+needs = ["lastlight"]
+minutes = 55
+about = "Tobin has drawn a map of a place that has no north. He would like somebody to check it."
+offer = ["There's no north there! None! I asked Ines, and she LAUGHED. But there is a tower with a telescope, so somebody was measuring something. If he has a map, just a look, please. Don't take it. All right, take it. No! Don't. But look."]
+yes = "Only a look"
+steps = [["find lastlight:waylight | Find a waylight", "find lastlight:observatory | Find the Blind Observatory"], ["beat lastlight:astronomer | Beat the Blind Astronomer"], ["find lastlight:dragon_graveyard | Find where the first dragon lies"]]
+say.voice1 = ["The charts are full of holes. He pricked each star through with a needle, so that he could read them with his fingers."]
+done = ["With his FINGERS? So he never needed north. He just needed to know what was next to what. ... Give me that pen. I have been doing this wrong all along."]
+reward = ["minecraft:diamond 8", "minecraft:spyglass 1", "minecraft:emerald 18", "xp 1300"]

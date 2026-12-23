@@ -49,11 +49,37 @@ done = [
 reward = ["minecraft:netherite_ingot 2", "minecraft:shulker_shell 4", "minecraft:emerald 16", "xp 1500"]
 
 [[quest]]
+id = "the_archive"
+title = "Who Keeps the Keepers"
+chapter = 11
+giver = "maren"
+after = ["the_dragon"]
+minutes = 70
+about = "Somebody is turning pages, out past the dragon. There were nine Keepers, and there was somebody who dusted the shelves for them. Nobody ever wrote down who."
+offer = [
+  "Nine Keepers, nine words, nine stones. I have copied it all out a hundred times. And last night I thought, who swept up? Somebody made nine people their supper, and minded the shelves. There is always somebody. And they are not in the book, {name}. Not one line.",
+  "He went that way, with the Reckoning under his arm. There are islands past the dragon. If there is a shelf out there, and somebody still minding it, then please knock. And be kind first. You can always be the other thing afterwards.",
+]
+yes = "I will knock, and be kind first"
+steps = [
+  ["find lastlight:wayfarers_rest | Cross to the outer islands and find Wayfarer's Rest", "!lastlight find minecraft:end_city | Cross to the outer islands and find a city of the End"],
+  ["find lastlight:unwritten_archive | Find the Unwritten Archive", "!lastlight have minecraft:shulker_shell 2 | Take 2 shulker shells from the city's guards"],
+  ["beat lastlight:nameless | Touch the seal, and beat the Nameless Keeper", "!lastlight have minecraft:purpur_block,minecraft:purpur_pillar,minecraft:end_stone_bricks 8 | Take 8 blocks of the city home, for Maren's shelf"],
+]
+say.voice1 = ["Somebody has swept here. Not lately, but often. In the dust there are the marks of a man's boots, going one way, and he was carrying something heavy."]
+say.voice3 = ["It is quiet, but it is not the Quiet. It is only the kind that comes when the work is done."]
+done = [
+  "Swept. All those years, with nobody coming, and they swept.",
+  "I have put a line in, at the very front, before the Nine. 'And one who minded the shelves.' It is not a name. But it is a place kept for one. Corvin went past there, and he never even looked up, I think. That is the whole trouble with him.",
+]
+reward = ["minecraft:netherite_ingot 2", "minecraft:diamond 10", "minecraft:emerald 20", "xp 1800"]
+
+[[quest]]
 id = "the_page"
 title = "The Missing Page"
 chapter = 11
 giver = "maren"
-after = ["the_dragon"]
+after = ["the_archive"]
 minutes = 45
 about = "The Reckoning has one page that was never written. I am the Tenth Keeper. I think that it is mine."
 offer = [

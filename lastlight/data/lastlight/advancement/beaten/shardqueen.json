@@ -1,0 +1,1 @@
+{"criteria":{"beaten":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Break the queen of the Shattered Court","frame":"challenge","icon":{"id":"minecraft:lodestone"},"show_toast":true,"title":"Handle with Care"},"parent":"lastlight:found/shattered_court"}

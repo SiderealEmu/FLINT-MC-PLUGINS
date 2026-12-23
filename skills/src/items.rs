@@ -42,6 +42,9 @@ pub fn tool(id: Option<&str>) -> Tool {
     match id {
         "fathoms:tooth_blade" | "fathoms:moon_sceptre" | "fathoms:maw_lash" => return Tool::Sword,
         "fathoms:harpoon_gun" => return Tool::Crossbow,
+        "lastlight:dawnbreaker" | "lastlight:prismblade" | "lastlight:unwriter" | "lastlight:herders_crook" => return Tool::Sword,
+        "lastlight:starfall_bow" => return Tool::Bow,
+        "lastlight:star_pick" => return Tool::Pickaxe,
         _ => {}
     }
     let id = id.rsplit(':').next().unwrap_or(id);
