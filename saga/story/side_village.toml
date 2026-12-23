@@ -117,7 +117,7 @@ after = ["devourer"]
 minutes = 25
 about = "Brannoc wants to see used armor, not new armor. Used armor means that somebody came back."
 offer = ["Salvage. The dead carry good iron and nobody asks them for it. Bring me what you find, and some coal, and I will show you what can be made out of other people's bad days."]
-steps = [["give minecraft:iron_ingot,minecraft:chain,minecraft:iron_chain 24 brannoc | Bring Brannoc 24 iron", "give minecraft:coal,minecraft:charcoal 32 brannoc | Bring Brannoc 32 coal"], ["kill dead 40 | Lay 40 of the dead to rest"]]
+steps = [["give minecraft:iron_ingot,minecraft:iron_chain,minecraft:iron_chain 24 brannoc | Bring Brannoc 24 iron", "give minecraft:coal,minecraft:charcoal 32 brannoc | Bring Brannoc 32 coal"], ["kill dead 40 | Lay 40 of the dead to rest"]]
 done = ["There are eleven good breastplates in that heap. I am putting a number in every one. No. I am putting a name in every one. Eleven. I will ask Aldous."]
 reward = ["minecraft:diamond_block 1", "skill repair 1500", "xp 250"]
 

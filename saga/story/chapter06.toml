@@ -40,7 +40,7 @@ offer = [
 yes = "No skimping on cloth"
 during = "Cloth, fire, screw, fin, helm. Sing it, if it helps. I have a tune."
 steps = [
-  ["craft skywright:bench | Make a shipwright's bench", "have skywright:sailcloth 48 | Have 48 sailcloth", "craft skywright:ember_box | Make an ember box", "!skywright craft minecraft:harness,minecraft:white_harness,minecraft:firework_rocket | Make fireworks or a harness", "!skywright have minecraft:string,minecraft:white_wool 32 | Have 32 string or white wool"],
+  ["craft skywright:bench | Make a shipwright's bench", "have skywright:sailcloth 48 | Have 48 sailcloth", "craft skywright:ember_box | Make an ember box", "!skywright craft #minecraft:harnesses,minecraft:white_harness,minecraft:firework_rocket | Make fireworks or a harness", "!skywright have minecraft:string,minecraft:white_wool 32 | Have 32 string or white wool"],
   ["craft skywright:airscrew 2 | Make 2 airscrews", "craft skywright:fin 2 | Make 2 fins", "craft skywright:helm | Make a helm", "craft skywright:clatter_engine,skywright:mainspring | Make an engine or a mainspring", "!skywright have minecraft:phantom_membrane,minecraft:feather 16 | Have 16 feathers or membranes"],
 ]
 say.voice1 = ["Orla and Ines have met. They have been shouting for an hour. It seems to be going very well."]

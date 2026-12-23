@@ -32,7 +32,7 @@ after = ["belts"]
 minutes = 35
 about = "Water is patient, but wind is free. Orla wants to see sails."
 offer = ["The mill I lived in has turned for a hundred years. I would like there to be another one. When we are all gone, somebody will come over a hill and see it going round, and they will think, what on earth, and walk toward it. That is all I ever wanted from a building."]
-steps = [["adv create:windmill | Get a windmill turning", "!create craft minecraft:wind_charge,minecraft:lightning_rod,minecraft:banner,minecraft:white_banner 4 | Put something in the wind: 4 wind charges, rods or banners"]]
+steps = [["adv create:windmill | Get a windmill turning", "!create craft minecraft:wind_charge,minecraft:lightning_rod,#minecraft:banners,minecraft:white_banner 4 | Put something in the wind: 4 wind charges, rods or banners"]]
 done = ["I went to look at it. I came over the hill on purpose. What on earth, I thought. And I walked toward it."]
 reward = ["create:brass_ingot 8", "minecraft:emerald 10", "xp 250"]
 
