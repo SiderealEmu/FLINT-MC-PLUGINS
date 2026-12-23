@@ -59,14 +59,16 @@ a wall, and `seas` says where the biomes of `fathoms` lie, for it and for `wildl
 
 ## Releases
 
-`.github/workflows/release.yml` builds every plugin and publishes them in one GitHub release when
-a tag starting with `v` is pushed (or from the Actions tab). Each file is named
-`<plugin>-<version>.wasm` with the version from the plugin's `Cargo.toml`, so a server gets one with
+`.github/workflows/release.yml` builds every plugin and publishes them as pre-releases when a tag
+starting with `v` is pushed (or from the Actions tab). Each file is named `<plugin>-<version>.wasm`
+with the version from the plugin's `Cargo.toml`. The release `current` always has the newest files
+and `plugins.json`, the list a server installs from:
 
-    /plugins get github:SiderealEmu/FLINT-MC-PLUGINS <plugin>
+    /plugins get https://github.com/SiderealEmu/FLINT-MC-PLUGINS/releases/download/current/plugins.json <plugin>
 
-and Flint Panel's Plugins tab installs them the same way. `/plugins updates` offers a plugin again
-when its version in `Cargo.toml` goes up. Run the join test below before you tag.
+Flint Panel's Plugins tab installs them the same way. (`github:owner/name` addresses only read full
+releases, not pre-releases.) `/plugins updates` offers a plugin again when its version in
+`Cargo.toml` goes up. Run the join test below before you tag.
 
 ## Before anyone gets the files: the join test
 
