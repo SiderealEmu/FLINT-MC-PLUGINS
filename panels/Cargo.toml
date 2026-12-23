@@ -1,0 +1,10 @@
+[package]
+name = "panels"
+version = "0.1.0"
+edition = "2024"
+description = "Screens of their own for plugins: a drawn panel with cards, rows, tabs and bars, for Java and Bedrock"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]
+flint-plugin = { workspace = true }

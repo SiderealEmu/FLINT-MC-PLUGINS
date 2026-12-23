@@ -47,7 +47,7 @@ built for 0.67 (the version of `flint-plugin` in `Cargo.lock`).
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
 `sight` tells whether a player can see a mob, so that a boss's bar gives nothing away through
-a wall.
+a wall. [`panels`](panels) draws screens of a plugin's own on both editions, as `/skills` does.
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
 
@@ -86,5 +86,5 @@ Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for
 `tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/guide_bot.py` for Guide,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
 Compendium, and
-`tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
+`tools/skills_bedrock.js` for the screens of Skills on Bedrock, `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.

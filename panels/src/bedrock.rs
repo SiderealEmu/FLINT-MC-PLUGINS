@@ -1,0 +1,149 @@
+//! A panel as a Bedrock form with a button for every place, which the pack's
+//! `ui/server_form.json` draws. `tools/gen_panel_screen.py` writes that file and says what the
+//! letters before a button's words mean.
+
+use crate::{Body, CARDS, Card, FOOT, Panel, Press, TABS, Tone, plain};
+use flint_plugin::prelude::*;
+
+/// Where the tabs, the buttons below and the words over the columns begin.
+const TAB: usize = CARDS;
+const BELOW: usize = TAB + TABS;
+const HEADS: usize = BELOW + FOOT;
+const ALL: usize = HEADS + 3;
+const ICON: usize = 24;
+
+macro_rules! pictures {
+    ($($name:literal)*) => {
+        [$(($name, include_bytes!(concat!("../assets/bedrock/", $name, ".png")) as &[u8])),*]
+    };
+}
+
+macro_rules! bars {
+    ($colour:literal: $($n:literal)*) => {
+        [$((concat!("bar_", $colour, $n, "_"), include_bytes!(concat!("../assets/bedrock/bar_", $colour, $n, "_.png")) as &[u8])),*]
+    };
+}
+
+type Picture = (&'static str, &'static [u8]);
+
+const BOXES: [Picture; 9] = pictures!["box_grey____" "box_red_____" "box_green___" "box_blue____" "box_gold____" "box_dark____" "frame" "white" "close"];
+/// A picture for each twentieth a bar can be filled.
+const BARS: [[Picture; 21]; 4] = [
+    bars!["r": "00" "01" "02" "03" "04" "05" "06" "07" "08" "09" "10" "11" "12" "13" "14" "15" "16" "17" "18" "19" "20"],
+    bars!["g": "00" "01" "02" "03" "04" "05" "06" "07" "08" "09" "10" "11" "12" "13" "14" "15" "16" "17" "18" "19" "20"],
+    bars!["b": "00" "01" "02" "03" "04" "05" "06" "07" "08" "09" "10" "11" "12" "13" "14" "15" "16" "17" "18" "19" "20"],
+    bars!["y": "00" "01" "02" "03" "04" "05" "06" "07" "08" "09" "10" "11" "12" "13" "14" "15" "16" "17" "18" "19" "20"],
+];
+
+pub fn files(mut content: Content) -> Content {
+    for (name, png) in BOXES.iter().chain(BARS.iter().flatten()).copied() {
+        content = content.bedrock_file(&format!("textures/flint_panels/{name}.png"), png);
+        let edge = if name == "frame" { 4 } else { 2 };
+        let side = if name == "frame" { 12 } else { 8 };
+        if name == "frame" || name.starts_with("box_") {
+            // Its edges keep their width, and the rest is stretched.
+            content = content.bedrock_file(&format!("textures/flint_panels/{name}.json"), format!("{{\"nineslice_size\": {edge}, \"base_size\": [{side}, {side}]}}"));
+        }
+    }
+    content.bedrock_file("ui/server_form.json", include_str!("../assets/server_form.json"))
+}
+
+/// An icon's name in the pack and in a button's text: always as long.
+fn icon_name(id: &str) -> String {
+    format!("{:_<ICON$}", id.replace(':', "_"))
+}
+
+pub fn icon(content: Content, plugin: &str, name: &str, png: &[u8]) -> Content {
+    content.bedrock_file(&format!("textures/flint_panels/icon/{}.png", icon_name(&format!("{plugin}:{name}"))), png)
+}
+
+fn tone(t: Tone) -> &'static str {
+    match t {
+        Tone::Grey => "grey____",
+        Tone::Red => "red_____",
+        Tone::Green => "green___",
+        Tone::Blue => "blue____",
+        Tone::Gold => "gold____",
+        Tone::Dark => "dark____",
+    }
+}
+
+fn bar(c: &Card) -> String {
+    let colour = match c.tone {
+        Tone::Red => 'r',
+        Tone::Green => 'g',
+        Tone::Blue => 'b',
+        _ => 'y',
+    };
+    c.bar.map_or("none".into(), |full| format!("{colour}{:02}_", (full * 20.0) as u32))
+}
+
+fn button(c: &Card, words: &str) -> String {
+    // Dark grey cannot be read on a dark box.
+    format!("{}{}{}{}", icon_name(&c.icon), bar(c), tone(c.tone), words.replace("§8", "§7"))
+}
+
+pub fn form(p: &Panel) -> Form {
+    let rows = matches!(p.body, Body::Rows(_));
+    let mut buttons = vec![String::new(); ALL];
+    for (n, text) in buttons.iter_mut().enumerate() {
+        *text = match n {
+            _ if n < TAB => p.cell(n).map(|c| {
+                let words = match (rows, c.about.first()) {
+                    (false, _) => format!("§f{}\n§7{}", c.name, c.value),
+                    (true, Some(about)) if c.value.is_empty() => format!("§f{}\n§7{about}", c.name),
+                    (true, Some(about)) => format!("§f{} - §7{}\n§7{about}", c.name, c.value),
+                    (true, None) => format!("§f{}\n§7{}", c.name, c.value),
+                };
+                button(c, &words)
+            }),
+            _ if n < BELOW => p.tabs.get(n - TAB).map(|c| button(c, "")),
+            _ if n < HEADS => p.foot.get(n - BELOW).and_then(|c| c.as_ref()).map(|c| button(c, &format!("§f{}\n§7{}", c.name, c.value))),
+            _ => (!rows).then(|| p.heads[n - HEADS + 1].clone()),
+        }
+        .unwrap_or_default();
+    }
+    let mark = if rows { "flint:rows:" } else { "flint:cards:" };
+    let title = if plain(&p.right).is_empty() { p.title.clone() } else { format!("{}  §r{}", p.title, p.right) };
+    let form = Form::menu(&format!("{mark}{title}"), if rows { &p.note } else { &p.heads[0] });
+    buttons.iter().fold(form, |f, b| f.button(b))
+}
+
+/// What the button of this number is. None: a place without one.
+pub fn press(p: &Panel, n: usize) -> Option<Press> {
+    match n {
+        _ if n < TAB => p.cell(n).map(|_| Press::Card(n)),
+        _ if n < BELOW => p.tabs.get(n - TAB).map(|_| Press::Tab(n - TAB)),
+        _ if n < HEADS => p.foot.get(n - BELOW)?.as_ref().map(|_| Press::Foot(n - BELOW)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn panel() -> Panel {
+        let mut p = Panel::new("§6SKILLS", Body::Cards(vec![Some(Card::new("skills:mining", "Mining").value("Level 7").tone(Tone::Green).bar(0.51)), None]));
+        p.right = "§fPower 7".into();
+        p.tabs = vec![Card::new("skills:star", "Skills")];
+        p.foot = vec![None, Some(Card::new("skills:bell", "Notices").value("On"))];
+        p
+    }
+
+    #[test]
+    fn a_form_has_a_button_for_every_place() {
+        let Form::Buttons(f) = form(&panel()) else { panic!("not a menu") };
+        assert_eq!(f.title, "flint:cards:§6SKILLS  §r§fPower 7");
+        assert_eq!(f.buttons.len(), 32);
+        assert_eq!(f.buttons[0], "skills_mining___________g10_green___§fMining\n§7Level 7");
+        assert_eq!(f.buttons[20], "skills_star_____________nonegrey____");
+        assert_eq!(f.buttons.iter().filter(|b| !b.is_empty()).count(), 3);
+    }
+
+    #[test]
+    fn only_what_is_there_can_be_pressed() {
+        let p = panel();
+        assert_eq!([0, 1, 20, 21, 25, 26, 31].map(|n| press(&p, n)), [Some(Press::Card(0)), None, Some(Press::Tab(0)), None, None, Some(Press::Foot(1)), None]);
+    }
+}

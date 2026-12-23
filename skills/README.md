@@ -14,8 +14,15 @@ used here. It is not affiliated with the mcMMO team.
 |---|---|---|
 | Archery, Axes, Crossbows, Maces, Spears, Swords, Taming, Tridents, Unarmed | Excavation, Fishing, Herbalism, Mining, Woodcutting | Acrobatics, Alchemy, Repair, Salvage, Smelting |
 
-`/skills` opens a menu with your levels; click a skill to see its perks, what they do for
-you right now and when the next rank comes. `/mining` and so on show the same in chat.
+`/skills` opens a screen of its own, on Java and on Bedrock, with every skill's level and
+how far the next one is. Click a skill to see its perks, what they do for you right now and
+when the next rank comes. The tabs at the side lead to the abilities, the best players, your
+party and a page on how it all works; the buttons below switch the experience bars, the
+abilities, the sidebar and the messages. `/mining` and so on show a skill in chat.
+
+The screens are drawn with the server's resource pack. Java players without it get a plain
+menu of items. Anyone can choose that menu with `/skills plain`, and the owner for everyone
+with `drawn_screens = false`. How the screens are made: [`panels`](../panels).
 
 **Abilities.** Right-click with the tool in hand to ready it, then use it within four
 seconds. (Bedrock players can also sneak twice quickly.)
@@ -49,7 +56,7 @@ The names in brackets are those mcMMO players know.
 
 | Command | What it does |
 |---|---|
-| `/skills` (`/mcstats`, `/mcmmo`) | the menu; `stats`, `help`, `reload`, or a skill's name |
+| `/skills` (`/mcstats`, `/mcmmo`) | the screens; `stats`, `help`, `plain` (the plain menu, or back), `reload`, or a skill's name |
 | `/<skill> [player]` | one skill (`/repairing` for Repair, as `/repair` belongs to Essentials) |
 | `/skilltop [skill] [page]` (`/mctop`), `/skillrank` (`/mcrank`), `/inspect` | leaderboards and other players |
 | `/skillcooldowns` (`/mccooldown`) | when abilities are ready |
@@ -95,3 +102,6 @@ Flint's plugin API does not say these things yet, so:
 `combat.rs`, `crafting.rs`, `brewing.rs` and `fishing.rs` are the skills; `plugin.rs`
 levels, abilities and events; `store.rs` and `placed.rs` the database; `party.rs`, `ui.rs`
 and `commands.rs` the rest. The tonics are drawn by `tools/gen_skills_textures.py`.
+- Nothing here has run the real Bedrock game: a scripted player clicks through the screens,
+  and `tools/panel_preview.py` checks and draws them with the game's own screen files. If they
+  look wrong on a device, `/skills plain` gives the menu of items.

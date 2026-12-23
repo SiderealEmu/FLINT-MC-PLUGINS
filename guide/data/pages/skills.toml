@@ -12,7 +12,7 @@ adds = [
   "Parties that share experience, and leaderboards",
 ]
 start = """
-/skills opens a menu with your levels. Pick a skill to see its perks.
+/skills opens a screen with your levels. Pick a skill to see its perks. The tabs show abilities, the best players and your party. /skills plain gives a plain menu instead.
 To use an ability, right-click with the tool in your hand, then use the tool within four seconds. On Bedrock you can also sneak twice quickly.
 Blocks that players put down teach you nothing.
 """

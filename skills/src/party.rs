@@ -94,6 +94,11 @@ impl Parties {
         self.at(uuid).map(|i| &self.list[i])
     }
 
+    /// The party that asked them to join.
+    pub fn invited(&self, uuid: &str) -> Option<&str> {
+        self.invites.get(uuid).map(String::as_str)
+    }
+
     pub fn together(&self, a: &str, b: &str) -> bool {
         self.of(a).is_some_and(|p| p.members.iter().any(|m| m.0 == b))
     }

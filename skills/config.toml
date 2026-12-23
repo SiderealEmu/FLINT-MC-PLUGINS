@@ -119,6 +119,9 @@ levels_lost_percent = 0
 levels_stolen_percent = 0
 
 [display]
+# /skills opens screens of its own. false: a plain menu of items for everyone. (Players can choose
+# the plain menu for themselves with /skills plain.)
+drawn_screens = true
 # A bar at the top of the screen when a skill gains experience. (/xpbar for one player)
 experience_bars = true
 level_up_sound = true

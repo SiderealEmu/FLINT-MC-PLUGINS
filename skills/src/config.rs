@@ -38,6 +38,8 @@ pub struct Config {
     pub xp_bars: bool,
     pub level_sound: bool,
     pub mob_health: bool,
+    /// `/skills` opens drawn screens, not a menu of items.
+    pub drawn: bool,
     pub announce_every: u32,
     pub party_max: usize,
     pub party_range: f64,
@@ -173,6 +175,7 @@ impl Config {
             xp_bars: r.flag("display", "experience_bars", true),
             level_sound: r.flag("display", "level_up_sound", true),
             mob_health: r.flag("display", "mob_health", true),
+            drawn: r.flag("display", "drawn_screens", true),
             announce_every: r.num("display", "announce_every", 100.0, 0.0, 1e6) as u32,
             party_max: r.num("party", "max_members", 8.0, 2.0, 100.0) as usize,
             party_range: r.num("party", "share_range", 75.0, 0.0, 10000.0),

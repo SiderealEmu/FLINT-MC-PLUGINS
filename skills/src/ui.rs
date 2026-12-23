@@ -140,8 +140,19 @@ impl Skills {
 
     // ----- what perks do, in numbers -----
 
-    /// What a perk does for a player at `level` right now.
+    /// What a perk does for a player at `level` right now, and when it gets better.
     pub fn perk_now(&self, i: &PerkInfo, level: f32) -> String {
+        let next = self.perk_next(i, level).map(|n| format!(" §8(next at {n})")).unwrap_or_default();
+        format!("{}{next}", self.perk_does(i, level))
+    }
+
+    /// The level its next rank comes at, once it is unlocked.
+    pub fn perk_next(&self, i: &PerkInfo, level: f32) -> Option<u32> {
+        let r = i.perk.rank(level);
+        i.ranks.get(r).filter(|_| r > 0).map(|n| self.cfg.shown(*n))
+    }
+
+    pub fn perk_does(&self, i: &PerkInfo, level: f32) -> String {
         use Perk::*;
         let r = i.perk.rank(level);
         if r == 0 {
@@ -181,8 +192,7 @@ impl Skills {
             IceFishing | LeafBlower | KnockOnWood | BlockCracker | BeastLore | CallOfTheWild | HolyHound | EnvironmentallyAware => "unlocked".into(),
             _ => c,
         };
-        let next = i.ranks.get(r).map(|n| format!(" §8(next at {})", self.cfg.shown(*n))).unwrap_or_default();
-        format!("§a{text}{next}")
+        format!("§a{text}")
     }
 
     /// `/mining`: a skill in chat, for players and the console alike.
@@ -329,7 +339,7 @@ pub enum Toggle {
 }
 
 impl Toggle {
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Toggle::Bars => "Experience bars",
             Toggle::Abilities => "Abilities",
