@@ -195,8 +195,9 @@ def turn(p, rot, about):
     """A point turned as Blockbench turns bones: z, then y, then x, in the file's own axes."""
     x, y, z = (p[i] - about[i] for i in range(3))
     a, b, c = (math.radians(v) for v in rot)
-    # In these files x points the other way: signs of y and z turn round with it.
-    a, b, c = -a, -b, c
+    # In these files x points the other way: signs of y and z turn round with it. A bone turned
+    # by z above 0 lowers what is on its +x side.
+    a, c = -a, -c
     y, z = y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)
     x, z = x * math.cos(b) + z * math.sin(b), -x * math.sin(b) + z * math.cos(b)
     x, y = x * math.cos(c) - y * math.sin(c), x * math.sin(c) + y * math.cos(c)

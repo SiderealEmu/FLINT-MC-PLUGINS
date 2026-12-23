@@ -24,6 +24,21 @@ def curve(c, a, b, bow, s, rad=0.0, n=8):
     return pts
 
 
+def skull(c, at, s):
+    """A dragon's skull, `s` times the size of a small one, looking north."""
+    x0, y0, z0 = at
+    blob = lambda x, y, z, a, b, d, what: c.blob(round(x0 + x * s), round(y0 + y * s), round(z0 + z * s), a * s, b * s, d * s, what)
+    blob(0, 2, 0, 4, 3, 4.5, 'bone_block[axis=y]')
+    blob(0, 1.4, -6, 2.7, 1.8, 4.5, 'bone_block[axis=z]')
+    blob(0, 1.4, -1, 2.4, 1.6, 3.4, 'air')
+    for e in (-1, 1):
+        blob(e * 3, 3, -2.6, 1.3, 1.2, 1.6, 'air')
+        c.set(round(x0 + e * 2 * s), round(y0 + 3 * s), round(z0 - 1.2 * s), 'crying_obsidian')
+        curve(c, (x0 + e * 2.5 * s, y0 + 4 * s, z0 + 2 * s), (x0 + e * 5 * s, y0 + 7 * s, z0 + 7 * s), (e * 1.2, 1.5, 0), 'bone_block[axis=z]', 1.1)
+        for k in range(3):
+            c.set(round(x0 + e * 1.6 * s), y0, round(z0 + (-9 + k * 2.4) * s), 'quartz_pillar[axis=y]')
+
+
 def build():
     # Gloamwood: bent trunks, wide dark crowns, and strings of leaves with a light at the end.
     def gloam(c, i):
@@ -153,16 +168,7 @@ def build():
                         last = p
                 c.line((0, rr * 1.5, z), (0, rr * 1.5 - .3, z + 3), 'bone_block[axis=z]', 1.1 if i else 0)
         else:
-            s = 1 + (i - 3) * .35
-            c.blob(0, 2 * s, 0, 4 * s, 3 * s, 4.5 * s, 'bone_block[axis=y]')
-            c.blob(0, 1.4 * s, -6 * s, 2.7 * s, 1.8 * s, 4.5 * s, 'bone_block[axis=z]')
-            c.blob(0, 1.4 * s, -1 * s, 2.4 * s, 1.6 * s, 3.4 * s, 'air')
-            for e in (-1, 1):
-                c.blob(e * 3 * s, 3 * s, -2.6 * s, 1.3 * s, 1.2 * s, 1.6 * s, 'air')
-                c.set(round(e * 2 * s), round(3 * s), round(-1.2 * s), 'crying_obsidian')
-                curve(c, (e * 2.5 * s, 4 * s, 2 * s), (e * 5 * s, 7 * s, 7 * s), (e * 1.2, 1.5, 0), 'bone_block[axis=z]', 1.1)
-                for k in range(3):
-                    c.set(round(e * 1.6 * s), 0, round((-9 + k * 2.4) * s), 'quartz_pillar[axis=y]')
+            skull(c, (0, 0, 0), 1 + (i - 3) * .35)
     shape('dragon_bones', 5, bones)
 
     # Ice.
