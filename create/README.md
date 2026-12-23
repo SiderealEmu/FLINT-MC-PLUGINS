@@ -213,7 +213,9 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   with an empty hand to name it, put together the train standing there or take it apart,
   board it to drive (forward and back, jump to brake, left and right at junctions, sneak
   to get off), or give it a schedule of stations to go round, waiting at each. Trains reach
-  28 blocks a second (14 on turns), gaining 3 a second each second, find their way through
+  28 blocks a second (14 on turns), gaining 3 a second each second; burning furnace fuel
+  from the chests and barrels aboard (not vaults), one piece at a time while they run, they
+  reach 40 (20 on turns), and a lava bucket leaves its bucket. They find their way through
   junctions and back up to a station behind them. Operators can do the same with
   `/create station <x> <y> <z> name|assemble|apart|drive|schedule <wait> <stations>|stop`.
   The whole train is one rigid structure for now.
