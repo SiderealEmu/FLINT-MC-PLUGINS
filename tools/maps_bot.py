@@ -234,7 +234,7 @@ def main():
     op.run(f"tp @s {x} {high + 5} {z}")
     op.pk.clear()
     r = op.run("minimap item")
-    expect(any("hold it" in c for c in r), "/minimap item gives a map")
+    expect(any("Here is your minimap" in c for c in r), "/minimap item gives a map")
     op.move(x + 3.5, high + 5, z + 0.5, False)
     op.pump(1.5)
     maps = op.got(53)

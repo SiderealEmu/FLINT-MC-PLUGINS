@@ -2,16 +2,19 @@
 """Checks the panels' Bedrock screen and draws what it should look like, since no Bedrock game
 runs here:
 
-    python3 tools/panel_preview.py <pack> <the game's ui folder> <form.json> <picture.png>
+    python3 tools/panel_preview.py <pack> <the game's ui folder> <form.json> <picture.png> [pocket]
 
 <pack>: the plugins' Bedrock pack, unpacked (tools/join_test.sh keeps it as bedrock.mcpack).
 <the game's ui folder>: resource_pack/ui of Mojang's bedrock-samples.
-<form.json>: a form as the server sends it (tools/skills_bedrock.js saves some).
+<form.json>: a form as the server sends it (tools/skills_bedrock.js saves some), or a chest screen:
+{"type": "chest", "title": "...", "rows": 3 or 6}. `pocket` draws a chest as phones show it.
 
 It reads the screen files as the game does, as far as our screen needs it: elements that build on
-others (`name@space.base`), `$` variables, bindings and their sums, sizes and stacks. Whatever it
-does not know, a name that leads nowhere or a missing picture ends it with an error. The real
-game's letters are wider or narrower in places, and its scroll bar is not drawn.
+others (`name@space.base`), `$` variables, also those with a condition, bindings and their sums,
+sizes, stacks, grids and what a form makes of its fields. Whatever it does not know, a name that
+leads nowhere or a missing picture ends it with an error. In the game's own parts it is less
+strict: of what they are told while they run it knows only what a form says. The real game's
+letters are wider or narrower in places, and its scroll bar is not drawn.
 """
 
 import glob
@@ -40,8 +43,10 @@ def load(path):
 
 
 class Screen:
-    def __init__(self, pack, vanilla):
-        self.pack, self.elements = pack, {}
+    def __init__(self, pack, vanilla, pocket=False):
+        self.pack, self.elements, self.vanilla = pack, {}, os.path.join(vanilla, "..")
+        self.outer = load(os.path.join(vanilla, "_global_variables.json"))
+        self.outer.update({"$desktop_screen": not pocket, "$pocket_screen": pocket, "$touch": False, "$is_ps4": False, "$game_pad": False})
         for path in sorted(glob.glob(os.path.join(vanilla, "**", "*.json"), recursive=True)):
             try:
                 self.add(load(path), True)
@@ -84,9 +89,15 @@ class Screen:
         """A control with all it builds on: its own values over those of its bases."""
         name, _, base = key.partition("@")
         layers = [body]
-        base = self.value(base, outer) if base.startswith("$") else base
+        if base.startswith("$"):
+            base = self.value(base, outer) or ""
+            if "@" in base:  # A name and what it builds on.
+                name, _, base = base.partition("@")
         base = self.full(base, space) if base else ""
         while base:
+            if base.startswith("$"):
+                near = {k.partition("|")[0]: v for layer in reversed(layers) for k, v in layer.items() if k.startswith("$")}
+                base = self.full(self.value(base, {**near, **outer}) or base, space)
             if base not in self.elements:
                 problem(f"{name} builds on {base}, which nobody has")
                 break
@@ -94,25 +105,37 @@ class Screen:
             layers.append(more)
             space = base.split(".")[0]
             base = up
+        # (A change to one of the game's parts by its name keeps the part's own base.)
         whole, variables = {}, dict(outer)
-        # A default counts only where nothing outside or nearer sets it.
-        near = {}
+        # A default counts only where nothing outside or nearer sets it; one outside is no more
+        # than a default itself. ("|soft": the names that have only that.)
+        near, soft = {}, set(outer.get("|soft", ()))
         for layer in reversed(layers):
             for k, v in layer.items():
                 if k.startswith("$"):
                     n, _, default = k.partition("|")
-                    if not default or (n not in outer and n not in near):
+                    if v != n and (not default or ((n not in outer or n in soft) and near.get(n, "|soft") == "|soft") or n in soft and default):
                         near[n] = v
+                        (soft.add if default else soft.discard)(n)
                 else:
                     whole[k] = v
-        variables.update({n: v for n, v in near.items()})
+        variables.update(near)
+        variables["|soft"] = soft
+        for layer in reversed(layers):
+            some = layer.get("variables") or []
+            for block in some if isinstance(some, list) else [some]:
+                if self.value(block.get("requires", True), variables):
+                    variables.update({k.partition("|")[0]: v for k, v in block.items() if k.startswith("$")})
+        if name.startswith("$"):
+            name = self.value(name, variables)
         return name, whole, variables, space
 
     def value(self, v, variables, bag=None):
         for _ in range(8):
             if isinstance(v, str) and v.startswith("$") and re.fullmatch(r"\$\w+", v):
                 if v not in variables:
-                    problem(f"{v} is not set")
+                    if "flint" in v:
+                        problem(f"{v} is not set")
                     return None
                 v = variables[v]
             else:
@@ -146,6 +169,7 @@ class Sum:
 
     def any_of(self):
         v = self.each_of()
+        v = self.variables.get(v, v) if isinstance(v, str) and v.startswith("$") else v
         while self.peek() in ("or", "and", "=", "<", ">"):
             op, w = self.take(), self.each_of()
             v = {"or": lambda: v or w, "and": lambda: v and w, "=": lambda: v == w, "<": lambda: v < w, ">": lambda: v > w}[op]()
@@ -181,9 +205,11 @@ class Sum:
         if t[0] == "$":
             return self.variables.get(t, "")
         if t[0] == "#":
-            if t not in self.bag and not t.startswith("#is_"):  # (What kind of device it is.)
+            if t not in self.bag and "flint" in self.text:
                 problem(f"nothing sets {t} before {self.text}")
             return self.bag.get(t, "")
+        if t == "-":
+            return -self.one()
         return {"true": True, "false": False}.get(t, float(t) if t[0].isdigit() else t)
 
 
@@ -196,9 +222,10 @@ class Box:
         get = lambda k, d=None: s.value(self.p.get(k, d), self.v)
         self.get = get
         self.type = get("type")
-        if self.type is None:
-            problem(f"{self.name} has no type")
         self.gone = bool(get("ignored", False))
+        if self.type is None and not self.gone:
+            problem(f"{self.name} has no type")
+        ours = "flint" in f"{key} {self.name} {space}" or self.name in ("face", "icon", "bar")
         self.collection = (get("collection_name") or collection[0], collection[1])
         if "collection_index" in self.p:
             self.collection = (self.collection[0], get("collection_index"))
@@ -211,15 +238,35 @@ class Box:
         self.visible = self.visible and self.bag.get("#visible", True) not in (False, "false")
         if not self.visible:
             return  # The game's own form, or an empty place.
-        kids = [(k, b) for c in get("controls") or [] for k, b in c.items()]
+        kids = [(k, b) for c in get("controls") or [] for k, b in c.items() if "gamepad" not in k and "focus_border" not in k and k.split("@")[0] != "border"]
         content = self.v.get("$scrolling_content")
+        fields = [(k, b, self.collection) for k, b in kids]
         if self.type == "scroll_view":  # Only what is scrolled matters here.
-            kids = [(f"content@{content}", {})]
-        for k, b in kids:
-            kid = Box(s, form, k, b, self.v, self.space, self.collection)
+            fields = [(f"content@{content}", {}, self.collection)]
+        made = get("factory") or {}
+        if made.get("name") == "buttons" and "dropdown" not in str(made.get("control_name")):  # One part for each button or field of the form.
+            for n, field in enumerate(form.get("buttons") or form["content"]):
+                kind = made["control_ids"].get(field.get("type", "button")) if "control_ids" in made else made["control_name"]
+                fields.append((f"made@{kind.lstrip('@')}", {}, (self.collection[0], n)))
+        if self.type == "grid":
+            self.across, down = get("grid_dimensions") or self.fitting()
+            fields = [(f"item@{get('grid_item_template')}", {}, (self.collection[0], n)) for n in range(self.across * down)]
+        # What is only there while something is pointed at, held or typed.
+        away = {"checked_control", "checked_hover_control", "unchecked_hover_control", "unchecked_locked_control", "checked_locked_control",
+                "unchecked_locked_hover_control", "checked_locked_hover_control", "slider_box_hover_control", "slider_box_indent_control", "slider_box_locked_control",
+                "hover_control", "pressed_control", "locked_control", "indent_control", "drop_down_area"}
+        if self.type == "toggle" and self.field().get("default") is True:
+            away = away - {"checked_control"} | {"unchecked_control"}
+        away = {get(a) for a in away} if self.type != "image" and self.type != "button" else set()
+        for k, b, collection in fields:
+            if k.split("@")[0] in away:
+                continue
+            kid = Box(s, form, k, b, self.v, self.space, collection)
             if not kid.gone:
                 self.kids.append(kid)
-        if self.type == "button":
+        if self.type == "button" and not ours:
+            self.kids = [k for k in self.kids if k.name == get("default_control")]
+        elif self.type == "button":
             for state in ("default_control", "hover_control", "pressed_control"):
                 if get(state) not in [k.name for k in self.kids]:
                     problem(f"the button {self.name} has no {state} {get(state)}")
@@ -227,28 +274,61 @@ class Box:
                 problem(f"the button {self.name} does nothing")
             self.kids = [k for k in self.kids if k.name not in (get("hover_control"), get("pressed_control"))]
 
+    def known(self):
+        """What the game says of the whole form."""
+        return {"#title_text": self.form["title"], "#form_text": self.form.get("content"), "#submit_text": self.form.get("submit", "Submit")}
+
+    def fitting(self):
+        """How many places a grid that fits the screen has: phones show it so."""
+        n = {"container_items": 9 * self.form.get("rows", 0), "inventory_items": 27, "hotbar_items": 9}.get(self.collection[0], 0)
+        return 6, -(-n // 6)
+
+    def field(self):
+        """The field of a form to fill in that this is in."""
+        content, n = self.form.get("content"), self.collection[1]
+        return content[n] if isinstance(content, list) and n is not None and self.collection[0] == "custom_form" and n < len(content) else {}
+
+    def told(self, name):
+        """What the game says of a field."""
+        f = self.field()
+        now = {"slider": lambda: f["default"], "dropdown": lambda: f["options"][f.get("default", 0)], "input": lambda: f.get("default", "")}.get(f.get("type"), str)()
+        return {
+            "#custom_text": f.get("text", ""), "#custom_slider_text": f"{f.get('text')}: {now}", "#dropdown_option_text": now, "#custom_input_text": now,
+            "#custom_placeholder_text": f.get("placeholder", ""),
+        }.get(name)
+
     def bind(self, b):
         kind, name = b.get("binding_type", "global"), b.get("binding_name")
         to = b.get("binding_name_override", name)
-        if kind == "none" or kind == "collection_details":
-            if kind != "none" and self.collection[1] is None:
+        if isinstance(name, bool):  # A sum of things nobody told: no slot is pointed at.
+            self.bag[to] = name
+            return
+        if kind == "collection_details":
+            if self.collection[1] is None:
                 problem(f"{self.name} is in no collection")
             return
         if kind == "view":
             source = b["source_property_name"]
             if b.get("source_control_name"):
+                if b["target_property_name"] == "#visible":  # No button of ours has a picture of its own.
+                    self.bag["#visible"] = False
                 return
             self.bag[b["target_property_name"]] = Sum(source, {k: self.s.value(v, self.v) for k, v in self.v.items() if k in source}, self.bag).all()
         elif kind == "collection":
             collection, index = self.collection
+            if collection != "form_buttons":
+                told = self.told(name) if collection == "custom_form" else None
+                self.bag[to] = to == "#enabled" if told is None else told
+                return
             if b.get("binding_collection_name") != collection or index is None:
                 return problem(f"{self.name} reads {name} of {b.get('binding_collection_name')}, but is in {collection} at {index}")
             buttons = self.form["buttons"]
             self.bag[to] = {"#form_button_text": buttons[index]["text"] if index < len(buttons) else ""}.get(name, "")
+            if to == "#visible" and not self.bag[to]:
+                self.bag[to] = False
         else:
-            known = {"#title_text": self.form["title"], "#form_text": self.form["content"]}
-            if name in known:
-                self.bag[to] = known[name]
+            if name in self.known():
+                self.bag[to] = self.known()[name]
 
     # ----- sizes -----
 
@@ -256,30 +336,39 @@ class Box:
         """`v`: 12, "100% - 4px", "100%c"."""
         if isinstance(v, (int, float)):
             return v
+        if v == "default":
+            return words(self.text(), self.get("font_scale_factor") or 1, room, None, self.name)[1][axis] if self.type == "label" else room
         total = 0
         for sign, n, unit in re.findall(r"([+-]?)\s*(\d+\.?\d*)\s*(%cm|%c|%|px|)", v):
             n = float(n) * (-1 if sign == "-" else 1)
             if unit.startswith("%c"):
                 sizes = [k.size[axis] for k in self.kids if k.visible]
-                along = self.type == "stack_panel" and axis == (0 if self.get("orientation") == "horizontal" else 1)
-                n *= (sum(sizes) if along else max(sizes, default=0)) / 100
+                across = self.type == "stack_panel" and axis != (0 if self.get("orientation") == "horizontal" else 1)
+                n *= (max(sizes, default=0) if across or unit == "%cm" else sum(sizes)) / 100
             elif unit == "%":
                 n *= room / 100
             total += n
         return total
 
     def layout(self, room, fill=(None, None)):
-        size = self.get("size") or ["100%", "100%"]
+        size = self.get("size") or (["default", "default"] if self.type == "label" else ["100%", "100%"])
         self.size = [0, 0]
         ready = [None, None]
         for a in (0, 1):
-            if size[a] == "fill":
+            if size[a] == "default" and self.type == "label":
+                pass
+            elif size[a] == "fill":
                 ready[a] = fill[a] if fill[a] is not None else room[a]
             elif size[a] == "default":
                 ready[a] = room[a]
             elif not (isinstance(size[a], str) and "%c" in size[a]):
                 ready[a] = self.length(size[a], a, room[a])
         inner = [r if r is not None else room[a] for a, r in enumerate(ready)]
+        if self.type == "label":  # As wide as its words, if nothing else is said.
+            wide = ready[0] if ready[0] is not None else room[0]
+            made = words(self.text(), self.get("font_scale_factor") or 1, wide, None, self.name)[1]
+            self.size = [r if r is not None else made[a] for a, r in enumerate(ready)]
+            return
         along = {"horizontal": 0}.get(self.get("orientation"), 1) if self.type == "stack_panel" else None
         rest = list(inner)
         waits = []
@@ -293,8 +382,14 @@ class Box:
         for k in waits:
             k.layout(inner, tuple(rest[a] if a == along else None for a in (0, 1)))
         self.size = [ready[a] if ready[a] is not None else self.length(size[a], a, room[a]) for a in (0, 1)]
+        if self.get("min_size"):
+            self.size = [max(v, self.length(m, a, room[a])) for a, (v, m) in enumerate(zip(self.size, self.get("min_size")))]
 
     # ----- drawing -----
+
+    def text(self):
+        text = self.get("text") or ""
+        return str(self.bag.get(text) or self.known().get(text) or "" if text.startswith("#") else {"container.inventory": "Inventory"}.get(text, text))
 
     def draw(self, out, x, y, layer, clip):
         """Collects (layer, order, picture, x, y, clip)."""
@@ -311,15 +406,15 @@ class Box:
                     picture.putalpha(picture.getchannel("A").point(lambda a: int(a * alpha)))
                 out.append((layer, len(out), picture, x, y, clip))
         if self.type == "label":
-            text = self.get("text") or ""
-            text = self.bag.get(text, "") if text.startswith("#") else text
-            out.append((layer, len(out), words(text, self.get("font_scale_factor") or 1, w, h, self.name), x, y, clip))
+            colour = [c for c in self.get("color") or [] if isinstance(c, (int, float))][:3]
+            colour = "".join(f"{round(c * 255):02x}" for c in colour) if len(colour) == 3 else "ffffff"
+            out.append((layer, len(out), words(self.text(), self.get("font_scale_factor") or 1, w, h, self.name, colour)[0], x, y, clip))
         if self.type == "scroll_view":
             clip = (x, y, x + w, y + h)
         spots = {"top_left": (0, 0), "top_middle": (0.5, 0), "top_right": (1, 0), "left_middle": (0, 0.5), "center": (0.5, 0.5), "right_middle": (1, 0.5),
                  "bottom_left": (0, 1), "bottom_middle": (0.5, 1), "bottom_right": (1, 1)}
         down = 0
-        for k in self.kids:
+        for n, k in enumerate(self.kids):
             if not k.visible:
                 continue
             fro, to = spots[k.get("anchor_from") or "center"], spots[k.get("anchor_to") or "center"]
@@ -330,14 +425,20 @@ class Box:
                 at = [off[0], off[1]]
                 at[along] += down
                 down += k.size[along]
-            if self.type in ("panel", "button") and self.name != "flint_forms" and "scroll" not in self.space + self.name:
+            if self.type == "grid":
+                at = [n % self.across * k.size[0], n // self.across * k.size[1]]
+            if self.type in ("panel", "button") and self.name.startswith(("flint", "place")) and self.name != "flint_forms" and "scroll" not in self.space + self.name:
                 if at[0] < -1 or at[0] + k.size[0] > w + 1:
                     if w > 0 and k.type != "panel" and k.type != "scroll_view" and k.name not in ("over",):
                         problem(f"{k.name} sticks out of {self.name} ({at[0]:.0f}+{k.size[0]:.0f} of {w:.0f})")
             k.draw(out, x + at[0], y + at[1], layer, clip)
 
     def picture(self, path, w, h):
+        if not path or not isinstance(path, str):
+            return None
         file = os.path.join(self.s.pack, path + ".png")
+        if not os.path.exists(file) and not path.startswith("textures/flint_panels"):
+            file = os.path.join(self.s.vanilla, path + ".png")
         if not os.path.exists(file):
             if path.startswith("textures/flint_panels"):
                 problem(f"there is no picture {path}")
@@ -346,11 +447,12 @@ class Box:
         w, h = max(round(w), 1), max(round(h), 1)
         about = file[:-4] + ".json"
         if os.path.exists(about):
-            e = load(about)["nineslice_size"]
+            e = load(about).get("nineslice_size", 0)
+            left, top, right, below = e if isinstance(e, list) else [e] * 4
             out = Image.new("RGBA", (w, h))
-            for sx0, sx1, x0, x1 in [(0, e, 0, e), (e, p.width - e, e, w - e), (p.width - e, p.width, w - e, w)]:
-                for sy0, sy1, y0, y1 in [(0, e, 0, e), (e, p.height - e, e, h - e), (p.height - e, p.height, h - e, h)]:
-                    if x1 > x0 and y1 > y0:
+            for sx0, sx1, x0, x1 in [(0, left, 0, left), (left, p.width - right, left, w - right), (p.width - right, p.width, w - right, w)]:
+                for sy0, sy1, y0, y1 in [(0, top, 0, top), (top, p.height - below, top, h - below), (p.height - below, p.height, h - below, h)]:
+                    if x1 > x0 and y1 > y0 and sx1 > sx0 and sy1 > sy0:
                         out.paste(p.crop((sx0, sy0, sx1, sy1)).resize((x1 - x0, y1 - y0), 0), (x0, y0))
             p = out
         return p.resize((w * SCALE, h * SCALE), 0)
@@ -375,19 +477,20 @@ def wrap(text, room, widths):
     return "\n".join(lines)
 
 
-def words(text, scale, room, high, who):
-    """Text in our own letters, which are about as wide as the game's."""
+def words(text, scale, room, high, who, colour="ffffff"):
+    """Text in our own letters, which are about as wide as the game's, and its size."""
     folder = os.path.join(HERE, "..", "panels", "assets", "java")
     sheet, widths = Image.open(os.path.join(folder, "big.png")).convert("RGBA"), open(os.path.join(folder, "big.bin"), "rb").read()
-    out = Image.new("RGBA", (600, 60))
-    x, y, colour = 0, 0, "ffffff"
-    text = wrap(text, room / scale, widths)
+    text = wrap(text, max(room, 8) / scale, widths)
+    out = Image.new("RGBA", (600, 10 * text.count("\n") + 20))
+    x, y, widest = 0, 0, 0
+    first = colour
     i = 0
     while i < len(text):
         c = text[i]
         i += 1
         if c == "§":
-            colour = COLOURS.get(text[i], "ffffff")
+            colour = first if text[i] == "r" else COLOURS.get(text[i], colour)
             i += 1
         elif c == "\n":
             x, y = 0, y + 10
@@ -397,17 +500,24 @@ def words(text, scale, room, high, who):
             letter = sheet.crop((n % 16 * 8, n // 16 * 24, n % 16 * 8 + 8, n // 16 * 24 + 11))
             out.paste(tuple(bytes.fromhex(colour)) + (255,), (x, y), letter)
             x += (w + 1) if w else 4
-    if (y + 9) * scale > high + 1:
+            widest = max(widest, x)
+    if high is not None and "flint" in who and (y + 9) * scale > high + 1:
         problem(f"the words {text!r} are {(y + 9) * scale:.0f} high and have {high:.0f} in {who}")
-    return out.resize((round(600 * SCALE * scale), round(60 * SCALE * scale)), Image.BILINEAR if scale != 1 else 0)
+    return out.resize((round(out.width * SCALE * scale), round(out.height * SCALE * scale)), Image.BILINEAR if scale != 1 else 0), (widest * scale, (y + 10) * scale)
 
 
 def main():
     pack, vanilla, form, picture = sys.argv[1:5]
     form = json.load(open(form))
-    s = Screen(pack, vanilla)
-    factory = next(c["server_form_factory"] for c in s.elements["server_form.main_screen_content"][1]["controls"])
-    top = Box(s, form, "form" + factory["control_ids"]["long_form"], {}, {"$touch": False}, "server_form")
+    pocket = "pocket" in sys.argv[5:]
+    s = Screen(pack, vanilla, pocket)
+    if form["type"] == "chest":
+        size = "small" if form["rows"] <= 3 else "large"
+        s.outer["$container_title"] = form["title"]
+        top = Box(s, form, f"chest@{'pocket_containers' if pocket else 'chest'}.{size}_chest_panel", {}, s.outer, "chest")
+    else:
+        factory = next(c["server_form_factory"] for c in s.elements["server_form.main_screen_content"][1]["controls"])
+        top = Box(s, form, "form" + factory["control_ids"]["custom_form" if form["type"] == "custom_form" else "long_form"], {}, s.outer, "server_form")
     screen = (400, 240)
     top.layout(screen)
     out = []
@@ -417,7 +527,7 @@ def main():
         x, y = round(x * SCALE), round(y * SCALE)
         if clip:
             x0, y0, x1, y1 = (round(c * SCALE) for c in clip)
-            p = p.crop((max(x0 - x, 0), max(y0 - y, 0), min(x1 - x, p.width), min(y1 - y, p.height))) if y1 > y and y + p.height > y0 else None
+            p = p.crop((max(x0 - x, 0), max(y0 - y, 0), min(x1 - x, p.width), min(y1 - y, p.height))) if y1 > y and y + p.height > y0 and x1 > x and x + p.width > x0 else None
             x, y = max(x, x0), max(y, y0)
         if p and p.width and p.height:
             image.alpha_composite(p.crop((0, 0, min(p.width, image.width - x), min(p.height, image.height - y))), (x, y))

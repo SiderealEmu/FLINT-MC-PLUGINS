@@ -218,7 +218,7 @@ pub fn use_air(c: &mut Create, player: &Player) {
         let form = Form::input("Wand of Symmetry")
             .dropdown("Mirror", &Kind::NAMES, m.kind.index() as u32)
             .submit("Done");
-        if let Ok(id) = server::show_form(player.id, &form) {
+        if let Ok(id) = panels::show_form(player, &form) {
             c.wand_forms.insert(id, ());
         }
         return;

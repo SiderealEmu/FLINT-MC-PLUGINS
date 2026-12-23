@@ -456,7 +456,8 @@ pub fn stonecutter(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
 }
 
 pub fn disposal(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
-    Ok(server::open_disposal(ctx.me()?.id, "§8Throw away", 4)?)
+    let p = ctx.me()?;
+    Ok(server::open_disposal(p.id, &panels::title(p, "Throw away", 4), 4)?)
 }
 
 /// A click in one of the plugin's windows.

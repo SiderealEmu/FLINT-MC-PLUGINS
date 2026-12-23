@@ -22,7 +22,7 @@
       },
       {
        "binding_type": "view",
-       "source_property_name": "(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text))",
+       "source_property_name": "(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text) and ((#title_text - 'flint:text:') = #title_text))",
        "target_property_name": "#visible"
       }
      ]
@@ -39,6 +39,13 @@
      "$mark": "flint:rows:",
      "$middle": "server_form.flint_rows"
     }
+   },
+   {
+    "text@server_form.flint_panel": {
+     "$mark": "flint:text:",
+     "$middle": "server_form.flint_text",
+     "$about": false
+    }
    }
   ]
  },
@@ -49,6 +56,7 @@
    206
   ],
   "layer": 5,
+  "$about|default": true,
   "bindings": [
    {
     "binding_name": "#title_text"
@@ -106,6 +114,7 @@
    {
     "about": {
      "type": "label",
+     "ignored": "(not $about)",
      "layer": 4,
      "size": [
       284,
@@ -1054,6 +1063,106 @@
    }
   ]
  },
+ "flint_text": {
+  "type": "panel",
+  "size": [
+   284,
+   130
+  ],
+  "controls": [
+   {
+    "sheet": {
+     "type": "image",
+     "texture": "textures/flint_panels/sunk",
+     "layer": 1,
+     "size": [
+      "100% - 4px",
+      "100% + 12px"
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      0,
+      -12
+     ]
+    }
+   },
+   {
+    "scrolling@common.scrolling_panel": {
+     "layer": 2,
+     "size": [
+      "100% - 6px",
+      "100% + 8px"
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      1,
+      -10
+     ],
+     "$show_background": false,
+     "$scrolling_content": "server_form.flint_words",
+     "$scroll_size": [
+      5,
+      "100% - 4px"
+     ],
+     "$scrolling_pane_size": [
+      "100% - 4px",
+      "100% - 2px"
+     ],
+     "$scrolling_pane_offset": [
+      0,
+      0
+     ],
+     "$scroll_bar_right_padding_size": [
+      0,
+      0
+     ]
+    }
+   }
+  ]
+ },
+ "flint_words": {
+  "type": "panel",
+  "size": [
+   "100%",
+   "100%c + 8px"
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "offset": [
+   0,
+   0
+  ],
+  "controls": [
+   {
+    "words": {
+     "type": "label",
+     "size": [
+      "100% - 14px",
+      "default"
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      5,
+      4
+     ],
+     "text": "#form_text",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_text"
+      }
+     ]
+    }
+   }
+  ]
+ },
  "flint_row_list": {
   "type": "stack_panel",
   "orientation": "vertical",
@@ -1867,5 +1976,156 @@
     }
    }
   ]
+ },
+ "long_form": {
+  "$custom_background": "server_form.flint_dialog",
+  "$title_text_color": [
+   0.96,
+   0.79,
+   0.35
+  ],
+  "$close_button_default_texture": "textures/ui/close_button_default_light"
+ },
+ "custom_form": {
+  "$custom_background": "server_form.flint_dialog",
+  "$title_text_color": [
+   0.96,
+   0.79,
+   0.35
+  ],
+  "$close_button_default_texture": "textures/ui/close_button_default_light"
+ },
+ "custom_form_panel": {
+  "layer": 2
+ },
+ "dynamic_button": {
+  "$default_button_texture": "textures/flint_panels/box_grey____",
+  "$hover_button_texture": "textures/flint_panels/box_gold____",
+  "$pressed_button_texture": "textures/flint_panels/box_gold____",
+  "$light_button_default_text_color": [
+   1.0,
+   1.0,
+   1.0
+  ]
+ },
+ "custom_form_scrolling_content": {
+  "$default_button_texture": "textures/flint_panels/box_grey____",
+  "$hover_button_texture": "textures/flint_panels/box_gold____",
+  "$pressed_button_texture": "textures/flint_panels/box_gold____",
+  "$light_button_default_text_color": [
+   1.0,
+   1.0,
+   1.0
+  ]
+ },
+ "custom_toggle": {
+  "$control_name": "server_form.flint_toggle"
+ },
+ "custom_slider": {
+  "$slider_box_layout": "server_form.flint_knob",
+  "$slider_box_hover_layout": "server_form.flint_knob_on",
+  "$slider_box_indent_layout": "server_form.flint_knob_on"
+ },
+ "custom_dropdown": {
+  "$default_texture": "textures/flint_panels/box_grey____",
+  "$hover_texture": "textures/flint_panels/box_gold____",
+  "$pressed_texture": "textures/flint_panels/box_gold____",
+  "$pressed_no_hover_texture": "textures/flint_panels/box_gold____",
+  "$default_chevron": "textures/ui/chevron_white_down",
+  "$light_toggle_default_text_color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "$light_toggle_checked_default_text_color": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "$dropdown_background_control": "server_form.flint_sunk"
+ },
+ "custom_input": {
+  "$control_name": "server_form.flint_line"
+ },
+ "flint_dialog": {
+  "type": "image",
+  "texture": "textures/flint_panels/dialog"
+ },
+ "flint_sunk": {
+  "type": "image",
+  "texture": "textures/flint_panels/sunk",
+  "layer": 1
+ },
+ "flint_knob": {
+  "type": "image",
+  "texture": "textures/flint_panels/box_grey____",
+  "layer": 2
+ },
+ "flint_knob_on": {
+  "type": "image",
+  "texture": "textures/flint_panels/box_gold____",
+  "layer": 2
+ },
+ "flint_on": {
+  "type": "image",
+  "texture": "textures/flint_panels/switch_on",
+  "size": [
+   30,
+   16
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left"
+ },
+ "flint_off": {
+  "type": "image",
+  "texture": "textures/flint_panels/switch_off",
+  "size": [
+   30,
+   16
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left"
+ },
+ "flint_on_hover": {
+  "type": "image",
+  "texture": "textures/flint_panels/switch_on_hover",
+  "size": [
+   30,
+   16
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left"
+ },
+ "flint_off_hover": {
+  "type": "image",
+  "texture": "textures/flint_panels/switch_off_hover",
+  "size": [
+   30,
+   16
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left"
+ },
+ "flint_toggle@settings_common.option_toggle_control": {
+  "$unchecked_control": "server_form.flint_off",
+  "$checked_control": "server_form.flint_on",
+  "$unchecked_hover_control": "server_form.flint_off_hover",
+  "$checked_hover_control": "server_form.flint_on_hover"
+ },
+ "flint_line_back": {
+  "type": "image",
+  "texture": "textures/flint_panels/sunk",
+  "alpha": "$alpha",
+  "$alpha|default": 1.0
+ },
+ "flint_line_back_on": {
+  "type": "image",
+  "texture": "textures/flint_panels/sunk_on",
+  "alpha": "$alpha",
+  "$alpha|default": 1.0
+ },
+ "flint_line@settings_common.option_text_edit_control": {
+  "$text_background_default": "server_form.flint_line_back",
+  "$text_background_hover": "server_form.flint_line_back_on"
  }
 }

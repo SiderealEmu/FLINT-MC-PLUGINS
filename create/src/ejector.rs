@@ -242,7 +242,7 @@ pub fn form(player: &Player, e: &Ejector) -> Result<u32, String> {
         .slider("Ahead", 0.0, 32.0, 1.0, e.ahead as f32)
         .slider("Up", -32.0, 32.0, 1.0, e.up as f32)
         .submit("Set");
-    player.show_form(&form)
+    panels::show_form(player, &form)
 }
 
 /// Where an ejector at `k` throws to reach `target` (`EjectorTargetHandler`): it must be in

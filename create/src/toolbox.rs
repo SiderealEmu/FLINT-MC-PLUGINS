@@ -72,7 +72,7 @@ pub fn key(c: &mut Create, player: &Player) -> bool {
             m = m.item(i as u32, s.clone());
         }
     }
-    if let Ok(id) = server::show_menu(player.id, &m) {
+    if let Ok(id) = panels::show_menu(player, &m) {
         c.toolbox_menus.insert(id, k);
     }
     true

@@ -246,7 +246,7 @@ impl Whatsit {
             .toggle("Growth, smelting and the like", c.details)
             .toggle("The plugin a block is from", c.source)
             .submit("Save");
-        match p.show_form(&form) {
+        match panels::show_form(p, &form) {
             Ok(n) => {
                 self.forms.insert(n, p.id);
             }
@@ -262,6 +262,10 @@ fn hearts(h: f32) -> String {
 }
 
 impl Plugin for Whatsit {
+    fn content() -> Content {
+        panels::content(Content::new(), "whatsit", &[])
+    }
+
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
         Command::new("whatsit").description("The line that says what you look at").usage("/whatsit [on | off | top | hotbar]").register()?;

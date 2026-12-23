@@ -1,0 +1,7 @@
+{
+ "namespace": "common",
+ "legacy_pocket_close_button_default": {
+  "$flint_cross|default": "textures/ui/legacy_pocket_close_button_default",
+  "texture": "$flint_cross"
+ }
+}

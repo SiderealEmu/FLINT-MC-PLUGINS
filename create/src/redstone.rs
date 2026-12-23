@@ -296,7 +296,7 @@ pub fn form(c: &Create, player: &Player, k: &Key) -> Option<u32> {
         .dropdown("Count in", &["Items", "Stacks"], *stacks as u32)
         .toggle("Inverted", *inverted)
         .submit("Set");
-    player.show_form(&f).ok()
+    panels::show_form(player, &f).ok()
 }
 
 pub fn set_form(c: &mut Create, k: Key, values: Vec<FormValue>) {

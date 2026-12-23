@@ -31,7 +31,8 @@ if sys.argv[1] == "ops":
 sys.path.insert(0, sys.argv[1])
 import javabot  # noqa: E402
 from javabot import pos_long, vi  # noqa: E402
-from plugin_bot import dialog, join, press, screen  # noqa: E402
+from panel_words import Page, dialog  # noqa: E402
+from plugin_bot import join, press  # noqa: E402
 
 RESULTS = []
 
@@ -94,22 +95,19 @@ def main():
         both(secs)
 
     def menu():
-        """The page on the screen: {title: slot}."""
-        try:
-            _, stacks, _ = screen(me)
-        except ValueError as e:
-            print("unread menu", e)
-            return {}
-        return {s[2].get("custom_name", "").replace("§r", ""): i for i, s in enumerate(stacks) if s[1] and "custom_name" in s[2]}
+        """What can be clicked on the page on the screen, on all of its list."""
+        return Page(me).look().every()
 
     def pick(what, secs=0.8, button=0):
-        m = menu()
-        slot = next((i for n, i in m.items() if what in n), None)
-        if slot is None:
-            print("  no", what, "in", list(m))
+        page = Page(me).look()
+        while not any(what in n for n in page.names()) and "Next page" in page.names():
+            page.click("Next page", 0.3)
+        name = next((n for n in page.names() if what in n), None)
+        if name is None:
+            print("  no", what, "in", page.names())
             return False
-        fresh()
-        me.click(slot, button)
+        me.sounds.clear()
+        page.click(name, 0.2, button)
         both(secs)
         return True
 
@@ -150,7 +148,7 @@ def main():
         expect(passed(f"if block 0 {fy} 1 waystones:waystone") and passed(f"if block 0 {fy + 1} 1 waystones:waystone_top"), "it stands two blocks tall")
         expect(passed(f"positioned 0.5 {fy + 2.5} 1.5 if entity @e[type=item_display,distance=..0.4]"), "a crystal floats over it")
         click(0, fy, 1)
-        expect(menu() and not any("Home" in n for n in menu()), f"it does not list itself ({list(menu())})")
+        expect(menu() and not any("Home" in n for n in menu()), f"it does not list itself ({menu()})")
         me.close()
 
         # 2. The operator's waystone far off; finding it, then travelling costs experience.
@@ -172,7 +170,7 @@ def main():
         run(f"xp set {who} 0 levels")
         run(f"xp set {who} 0 points")
         click(1200, fy + 1, -2)
-        page = list(menu())
+        page = menu()
         pick("Home")
         expect(near(1200, 1) and any("costs 12 XP" in c for c in me.chat), f"a trip one cannot pay for is refused ({page}, {me.chat}, {me.pos})")
         run(f"xp add {who} 20 points")
@@ -186,7 +184,7 @@ def main():
         # 3. A warp scroll: it takes a moment, moving stops it, and it is used up.
         hold("warp_scroll", 2)
         use()
-        page = list(menu())
+        page = menu()
         pick("Faraway", 0.3)
         me.move(me.pos[0] + 1.5, me.pos[1], me.pos[2])
         both(2.0)
@@ -254,16 +252,14 @@ def main():
     if want("people"):
         # 16. A private stone, its guests, and one for everybody.
         def op_menu():
-            _, stacks, _ = screen(op)
-            return {s[2].get("custom_name", "").replace("§r", ""): i for i, s in enumerate(stacks) if s[1] and "custom_name" in s[2]}
+            return Page(op).look().names()
 
         def op_pick(what):
-            slot = next((i for n, i in op_menu().items() if what in n), None)
-            if slot is None:
-                print("  no", what, "in", list(op_menu()))
-                return
-            op.pk.clear()
-            op.click(slot, 0)
+            page = Page(op).look()
+            name = next((n for n in page.names() if what in n), None)
+            if name is None:
+                return print("  no", what, "in", page.names())
+            page.click(name, 0.1)
             both(0.6)
 
         def op_settings():
@@ -279,11 +275,11 @@ def main():
         run(f"tp WayOp 1200.5 {fy} 0.5")
         op_settings()
         op_pick("Who may come here")
-        page = list(op_menu())
+        page = op_menu()
         op.close()
         tp(0, 4)
         click(0, fy, 1)
-        expect(any("Invited players" in n for n in page) and not any("Faraway" in n for n in menu()), f"a private stone leaves other players' lists ({page}, {list(menu())})")
+        expect(any("Invited players" in n for n in page) and not any("Faraway" in n for n in menu()), f"a private stone leaves other players' lists ({page}, {menu()})")
         me.close()
         tp(1200, 1)
         click(1200, fy, -2)
@@ -318,7 +314,7 @@ def main():
         op.send(26, vi(me.id) + vi(0) + b"\x00\x00")
         both(0.6)
         d = dialog(me) or {}
-        form = d.get("no", {}).get("action", {}).get("payload", {}).get("form", -1)
+        form = ((d.get("no") or d.get("yes") or {}).get("action", {}).get("payload") or {}).get("form", -1)
         press(me, {"form": form, "confirmed": True}, 0.3)
         both(0.4)
         expect(count("waystones:tether_feather") == 1, f"a feather ties two players ({d}, {me.chat}, {op.chat[-3:]})")
@@ -389,7 +385,7 @@ def main():
         run(f"clear {who}")
         run(f"xp set {who} 10 levels")
         click(0, fy, 9)
-        page = list(menu())
+        page = menu()
         pick("Below", 3.0)
         expect(passed(f"in the_nether positioned 0.5 81 0.5 if entity @a[name={who},distance=..4]"), f"a waystone reaches another dimension ({page}, {me.pos}, {me.chat}, {tp_home})")
         run(f"execute in overworld run tp {who} 0.5 {fy} 12.5 180 0", 2.0)
@@ -426,12 +422,12 @@ def main():
         r = run("waystones all", 0.8)
         expect(sum(n in line for n in ("Home", "Faraway", "Below") for line in r) >= 3, f"stones outlive a reload ({r})")
         click(0, fy, 9)
-        page = list(menu())
+        page = menu()
         expect(any("Faraway" in n for n in page) and any("Below" in n for n in page), f"and so does what players know ({page})")
-        pick("Edit the list")
+        pick("Edit list")
         pick("Faraway")
         pick("favourite")
-        page = list(menu())
+        page = menu()
         expect(any("No longer a favourite" in n for n in page), f"a place can be a favourite ({page})")
 
     if want("plates"):
@@ -499,11 +495,13 @@ def main():
         pick("With several shards")
         me.close()
         click(20, fy, 1)
-        page = list(menu())
+        page = menu()
+        me.close()
+        click(20, fy, 1)
         pick("With several shards")
         me.close()
         step_on()
-        asked = list(menu())
+        asked = menu()
         here = near(20, 1, 0.8)
         pick([n for n in asked if "Close" not in n][-1] if len(asked) > 1 else "nothing", 1.0)
         expect(here and len(asked) == 3 and near(32, 1, 0.8), f"or lets them pick ({page}, {asked}, {me.pos})")
@@ -516,7 +514,7 @@ def main():
         off = near(20, 1, 0.8)
         run(f"setblock 19 {fy} 1 minecraft:redstone_block")
         step_on()
-        expect(off and len(menu()) == 3, f"a plate that needs power works only with it ({off}, {list(menu())}, {me.pos})")
+        expect(off and len(menu()) == 3, f"a plate that needs power works only with it ({off}, {menu()}, {me.pos})")
         me.close()
 
         # 7. Sharestones and portstones of a colour.
@@ -527,7 +525,7 @@ def main():
             click(x, g, 1)
             name_it(f"Red {x}")
         click(700, fy, 1)
-        page = list(menu())
+        page = menu()
         pick("Red 40", 1.0)
         expect(near(40, 1) and not any("Home" in n for n in page), f"red sharestones lead to each other, and only there ({page}, {me.pos}, {me.chat})")
         tp(60, 4)

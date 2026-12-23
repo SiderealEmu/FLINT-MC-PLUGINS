@@ -317,7 +317,7 @@ pub fn interact(c: &mut Create, player: &Player, k: &Key, held: Option<&ItemStac
             for (i, a) in AMOUNTS.iter().enumerate() {
                 m = m.item(45 + i as u32, amount_button(*a, *a == 0));
             }
-            if let Ok(id) = server::show_menu(player.id, &m) {
+            if let Ok(id) = panels::show_menu(player, &m) {
                 c.ticker_menus.insert(id, (*k, shown));
                 c.ticker_amounts.insert(id, 0);
             }

@@ -650,7 +650,7 @@ pub fn form(player: &Player, a: &Arm) -> Result<u32, String> {
         Mode::PreferFirst => 2,
     };
     let form = Form::input("Mechanical Arm").label("How it picks between its targets.").dropdown("Selection mode", &MODES, initial).submit("Set");
-    player.show_form(&form)
+    panels::show_form(player, &form)
 }
 
 pub fn describe(a: &Arm) -> String {

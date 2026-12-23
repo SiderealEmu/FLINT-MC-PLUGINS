@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 dims = { workspace = true }
 flint-plugin = { workspace = true }
+panels = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.9"

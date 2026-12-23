@@ -82,7 +82,7 @@ pub fn open(c: &mut Create, player: &Player) {
         let (done, text) = sh.entries.get(i).cloned().unwrap_or_default();
         f = f.text(&format!("Entry {}", i + 1), "", &text).toggle("Done", done);
     }
-    if let Ok(id) = server::show_form(player.id, &f.submit("Done")) {
+    if let Ok(id) = panels::show_form(player, &f.submit("Done")) {
         c.clipboard_forms.insert(id, ());
     }
 }

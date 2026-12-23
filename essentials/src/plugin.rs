@@ -802,6 +802,10 @@ impl Essentials {
 }
 
 impl Plugin for Essentials {
+    fn content() -> Content {
+        panels::content(Content::new(), "essentials", &[])
+    }
+
     fn enable() -> Result<Self, String> {
         db::batch(store::SCHEMA)?;
         let mut e = Essentials {

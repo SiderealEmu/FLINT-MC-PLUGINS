@@ -345,7 +345,7 @@ impl Skills {
             }
             (true, _) => (Form::confirm("Leave the party?", "You can come back when somebody asks you.", "Leave", "Stay"), Question::Leave),
         };
-        match p.show_form(&form) {
+        match panels::show_form(p, &form) {
             Ok(n) => {
                 self.screens.questions.insert(p.id, (n, question));
             }
@@ -381,7 +381,7 @@ impl Skills {
                 Some(FormValue::Choice(n)) => names.get(*n as usize).map(|n| vec!["invite".into(), n.clone()]),
                 _ => None,
             },
-            (Question::Leave, FormResponse::Confirmed(true)) => Some(vec!["leave".into()]),
+            (Question::Leave, r) if panels::confirmed(&r) => Some(vec!["leave".into()]),
             _ => None,
         };
         if let Some(words) = words {

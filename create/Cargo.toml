@@ -12,3 +12,4 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 dims = { workspace = true }
 flint-plugin = { workspace = true }
+panels = { workspace = true }

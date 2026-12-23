@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Draws the 16x16 icons of the panels (skills/assets/icons): python3 tools/gen_panel_icons.py
+"""Draws the 16x16 icons of the panels: python3 tools/gen_panel_icons.py
 
-Our own drawings, a letter a pixel (PALETTE). Panels show the same icons on both editions.
+Those of Skills (skills/assets/icons), those every plugin has (panels/assets/icons), and one for
+each plugin in the guide (guide/assets/icons). Our own drawings: a letter a pixel (PALETTE), or a
+few shapes with a dark edge around them (SHAPES). Panels show the same icons on both editions.
 """
 
 import os
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 PALETTE = {
     "k": "1b1b22", "w": "f4f4f0", "s": "cfd6dc", "g": "8c96a0", "d": "545d68", "b": "8a5a2b", "B": "b9824a", "n": "5a3818",
@@ -592,8 +594,85 @@ def all_icons():
     return icons
 
 
-if __name__ == "__main__":
-    out = os.path.join(os.path.dirname(__file__), "..", "skills", "assets", "icons")
+# What shapes are made of: "el" an ellipse, "re" a box, "po" a polygon, "li" a line, "pt" single
+# points, each with a letter of the palette and its corners; "-" cuts out.
+SHAPES = {
+    # For every plugin.
+    "gear": [("re", "g", 7, 1, 8, 14), ("re", "g", 1, 7, 14, 8), ("li", "g", 3, 3, 12, 12), ("li", "g", 12, 3, 3, 12), ("li", "g", 4, 3, 12, 11), ("li", "g", 3, 11, 11, 3),
+             ("el", "s", 3, 3, 12, 12), ("el", "g", 5, 5, 11, 11), ("el", "-", 6, 6, 9, 9)],
+    "find": [("po", "b", 9, 10, 10, 9, 14, 13, 13, 14), ("el", "s", 1, 1, 10, 10), ("el", "u", 3, 3, 8, 8), ("pt", "w", 4, 4, 5, 4, 4, 5)],
+    "info": [("el", "u", 1, 1, 14, 14), ("re", "w", 7, 4, 8, 5), ("re", "w", 7, 7, 8, 11)],
+    "eye": [("po", "w", 1, 8, 5, 4, 10, 4, 14, 8, 10, 12, 5, 12), ("el", "u", 5, 5, 10, 10), ("re", "k", 7, 7, 8, 8), ("pt", "w", 6, 6)],
+    "hide": [("po", "g", 1, 8, 5, 4, 10, 4, 14, 8, 10, 12, 5, 12), ("el", "d", 5, 5, 10, 10), ("li", "r", 3, 13, 13, 3), ("li", "r", 2, 13, 12, 3)],
+    "compass": [("el", "s", 1, 1, 14, 14), ("el", "d", 3, 3, 12, 12), ("po", "r", 8, 3, 9, 7, 6, 7), ("po", "w", 7, 12, 9, 8, 6, 8)],
+    "sort": [("re", "w", 2, 3, 8, 4), ("re", "w", 2, 7, 6, 8), ("re", "w", 2, 11, 4, 12), ("re", "y", 11, 3, 12, 10), ("po", "y", 9, 10, 14, 10, 12, 13, 11, 13)],
+    "tag": [("po", "B", 2, 7, 7, 2, 13, 2, 13, 8, 8, 13), ("po", "b", 3, 8, 8, 13, 13, 8, 13, 7, 8, 12), ("re", "k", 10, 4, 11, 5)],
+    "home": [("re", "t", 3, 7, 12, 13), ("po", "r", 1, 7, 7, 1, 8, 1, 14, 7), ("re", "b", 6, 9, 8, 13), ("re", "u", 10, 9, 11, 10)],
+    "plus": [("re", "e", 6, 2, 9, 13), ("re", "e", 2, 6, 13, 9)],
+    "minus": [("re", "r", 2, 6, 13, 9)],
+    "warn": [("po", "y", 7, 2, 8, 2, 14, 13, 1, 13), ("re", "k", 7, 6, 8, 9), ("re", "k", 7, 11, 8, 11)],
+    "power": [("el", "r", 2, 3, 13, 14), ("el", "-", 5, 6, 10, 11), ("re", "-", 5, 1, 10, 7), ("re", "r", 7, 1, 8, 8)],
+    "scroll": [("re", "t", 3, 2, 12, 13), ("re", "T", 2, 1, 13, 3), ("re", "T", 2, 12, 13, 14), ("li", "b", 5, 5, 10, 5), ("li", "b", 5, 7, 10, 7), ("li", "b", 5, 9, 8, 9)],
+    # The plugins in the guide.
+    "biometitles": [("re", "b", 7, 2, 8, 14), ("po", "B", 2, 3, 11, 3, 14, 5, 11, 7, 2, 7), ("li", "n", 4, 5, 10, 5), ("po", "B", 4, 9, 12, 9, 12, 12, 4, 12, 2, 10)],
+    "compendium": [("re", "E", 2, 2, 12, 13), ("re", "e", 4, 2, 12, 11), ("re", "w", 4, 12, 12, 13), ("re", "y", 6, 5, 10, 8), ("pt", "k", 7, 6, 8, 6, 9, 7)],
+    "create": [("re", "Y", 7, 1, 8, 14), ("re", "Y", 1, 7, 14, 8), ("li", "Y", 3, 3, 12, 12), ("li", "Y", 12, 3, 3, 12), ("li", "Y", 4, 3, 12, 11), ("li", "Y", 3, 11, 11, 3),
+               ("el", "y", 3, 3, 12, 12), ("el", "Y", 5, 5, 10, 10), ("re", "d", 7, 7, 8, 8)],
+    "daybreak": [("el", "y", 4, 4, 11, 11), ("pt", "w", 6, 5, 5, 6), ("re", "o", 7, 1, 8, 2), ("re", "o", 7, 13, 8, 14), ("re", "o", 1, 7, 2, 8), ("re", "o", 13, 7, 14, 8),
+                 ("pt", "o", 3, 3, 12, 3, 3, 12, 12, 12)],
+    "emberdeep": [("po", "r", 8, 1, 12, 6, 13, 10, 10, 14, 5, 14, 2, 10, 4, 6, 6, 7), ("po", "o", 8, 5, 10, 9, 10, 13, 5, 13, 4, 10, 6, 9), ("po", "y", 7, 9, 9, 12, 8, 13, 6, 13, 6, 11)],
+    "essentials": [("po", "b", 2, 12, 8, 6, 10, 8, 4, 14), ("re", "s", 7, 2, 13, 6), ("re", "g", 7, 5, 13, 7), ("re", "s", 6, 3, 7, 5)],
+    "landmarks": [("re", "g", 4, 4, 11, 14), ("re", "s", 3, 2, 4, 5), ("re", "s", 7, 2, 8, 5), ("re", "s", 11, 2, 12, 5), ("re", "s", 3, 5, 12, 6), ("re", "d", 7, 10, 8, 14), ("re", "y", 7, 7, 8, 8)],
+    "maps": [("po", "t", 1, 3, 5, 2, 10, 4, 14, 2, 14, 12, 10, 13, 5, 11, 1, 13), ("po", "e", 2, 6, 5, 4, 7, 7, 4, 10, 2, 9), ("po", "u", 9, 9, 13, 7, 13, 11, 10, 12), ("pt", "r", 9, 6, 11, 4, 10, 5, 11, 6, 9, 4)],
+    "pangaea": [("po", "g", 1, 13, 6, 3, 7, 3, 12, 13), ("po", "d", 7, 13, 10, 6, 11, 6, 14, 13), ("po", "w", 5, 6, 6, 3, 7, 3, 8, 6, 7, 5, 6, 7), ("re", "e", 1, 12, 14, 13)],
+    "skywright": [("el", "r", 2, 1, 13, 7), ("el", "o", 5, 1, 10, 7), ("li", "g", 4, 7, 5, 10), ("li", "g", 11, 7, 10, 10), ("po", "b", 2, 10, 13, 10, 11, 14, 4, 14), ("re", "B", 2, 10, 13, 11)],
+    "uniquemobs": [("re", "e", 3, 2, 12, 12), ("re", "k", 5, 5, 6, 7), ("re", "k", 9, 5, 10, 7), ("re", "k", 7, 8, 8, 10), ("re", "E", 3, 11, 12, 12), ("re", "y", 4, 1, 11, 2), ("pt", "r", 7, 1, 8, 1)],
+    "waystones": [("re", "g", 4, 1, 11, 11), ("re", "d", 2, 12, 13, 14), ("re", "s", 4, 1, 5, 11), ("po", "c", 7, 3, 8, 3, 9, 6, 8, 9, 7, 9, 6, 6)],
+    "wildlands": [("re", "b", 7, 9, 8, 14), ("el", "E", 2, 1, 13, 10), ("el", "e", 3, 1, 10, 7), ("pt", "r", 5, 4, 9, 7, 11, 5)],
+    "other": [("re", "p", 2, 5, 10, 13), ("el", "p", 4, 2, 8, 6), ("el", "p", 9, 7, 13, 11), ("re", "P", 2, 12, 10, 13)],
+    # Waystones.
+    "portstone": [("re", "d", 3, 8, 12, 13), ("re", "g", 4, 6, 11, 8), ("el", "p", 5, 2, 10, 7), ("pt", "w", 6, 3)],
+    "sharestone": [("re", "g", 5, 1, 10, 13), ("re", "d", 3, 12, 12, 14), ("re", "s", 5, 1, 6, 11), ("re", "o", 5, 4, 10, 7)],
+    "plate": [("re", "g", 1, 9, 14, 12), ("re", "s", 1, 8, 14, 9), ("po", "c", 7, 2, 10, 5, 5, 5), ("re", "c", 7, 4, 8, 6)],
+    "soul": [("el", "c", 3, 1, 12, 10), ("po", "c", 3, 6, 12, 6, 12, 14, 10, 12, 8, 14, 6, 12, 3, 14), ("re", "k", 5, 5, 6, 6), ("re", "k", 9, 5, 10, 6)],
+    "go": [("el", "C", 1, 1, 14, 14), ("el", "c", 3, 3, 12, 12), ("po", "w", 6, 4, 11, 7, 11, 8, 6, 11)],
+}
+
+
+def shape(parts):
+    picture = Image.new("RGBA", (16, 16))
+    d = ImageDraw.Draw(picture)
+    for kind, letter, *at in parts:
+        colour = (0, 0, 0, 0) if letter == "-" else tuple(bytes.fromhex(PALETTE[letter])) + (255,)
+        {"el": d.ellipse, "re": d.rectangle, "po": d.polygon, "li": d.line, "pt": d.point}[kind](at, fill=colour)
+    edged = picture.copy()
+    filled = lambda x, y: 0 <= x < 16 and 0 <= y < 16 and picture.getpixel((x, y))[3]
+    for y in range(16):
+        for x in range(16):
+            if not filled(x, y) and any(filled(x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                edged.putpixel((x, y), tuple(bytes.fromhex(PALETTE["k"])) + (255,))
+    return edged
+
+
+# What goes where besides the icons of Skills; "a=b" is the icon b by another name.
+SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
+GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep essentials guide=book landmarks maps pangaea skills=star skywright uniquemobs waystones "
+         "whatsit=find wildlands other")
+WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
+
+
+def save(icons, *folder):
+    out = os.path.join(os.path.dirname(__file__), "..", *folder)
     os.makedirs(out, exist_ok=True)
-    for name, picture in all_icons().items():
+    for name, picture in icons.items():
         picture.save(os.path.join(out, name + ".png"))
+
+
+if __name__ == "__main__":
+    skills = all_icons()
+    every = skills | {name: shape(parts) for name, parts in SHAPES.items()}
+    some = lambda names: {n.split("=")[0]: every[n.split("=")[-1]] for n in names.split()}
+    save(skills, "skills", "assets", "icons")
+    save(some(SHARED), "panels", "assets", "icons")
+    save(some(GUIDE), "guide", "assets", "icons")
+    save(some(WAYSTONES), "waystones", "assets", "icons")
