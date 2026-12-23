@@ -61,8 +61,8 @@ async function main() {
   }
   // Titles as they come, with their time.
   const titles = []
-  c.on('set_title', p => titles.push([Date.now(), p.type, p.text]))
-  const maps = () => titles.filter(t => t[2].startsWith('flint:pic:'))
+  c.on('set_title', p => titles.push([Date.now(), p.type, p.text, [p.fade_in_time, p.stay_time, p.fade_out_time]]))
+  const maps = () => titles.filter(t => t[2].startsWith('flint_pic_'))
   const last = () => (maps().pop() || [0, '', ''])[2]
   const rows = t => t.slice(12).split('\n').filter(l => l)
 
@@ -71,7 +71,7 @@ async function main() {
   await until(() => rows(last()).length >= 50)
   await sleep(2000)
   const map = last(), lines = rows(map)
-  check('the map is on the screen, top right', map.startsWith('flint:pic:r:') && lines.length >= 50 && lines.every(l => l.length === lines[0].length && [...l].every(x => x >= '\uF000' && x <= '\uF7FF')), [lines.length, (lines[0] || '').length, map.length])
+  check('the map is on the screen, top right', map.startsWith('flint_pic_r_') && lines.length >= 50 && lines.every(l => l.length === lines[0].length && [...l].every(x => x >= '\uE800' && x <= '\uEFFF')), [lines.length, (lines[0] || '').length, map.length])
   check('of many colours', new Set(map).size > 20, new Set(map).size)
   if (out) {
     fs.mkdirSync(out, { recursive: true })
@@ -87,10 +87,17 @@ async function main() {
   const hello = titles.find(t => t[2].includes('Hello')), after = maps().find(t => hello && t[0] >= hello[0])
   check('a real title is not cut short by the map', hello && after && after[0] - hello[0] >= 2600, hello && after && after[0] - hello[0])
 
+  // The client has one set of times for titles: the map's and the real ones each get theirs.
+  await until(() => rows(last()).length >= 50)
+  await run('/title BedMap title "Again"', 3500)
+  const timesOf = ok => { const i = titles.findIndex(ok); return i < 0 ? [] : (titles.slice(0, i).filter(t => t[1] === 'set_durations').pop() || [])[3] }
+  const own = timesOf(t => t[2].includes('Again')), drawn = timesOf(t => t[0] > after[0] - 1 && t[2].startsWith('flint_pic_'))
+  check('titles and the map keep their own times', short([own, drawn]) === '[[5,40,5],[0,100,0]]', [own, drawn])
+
   // Each place it can stand, and off and on.
   await run('/minimap off')
-  await until(() => last() === 'flint:pic:r:')
-  check('/minimap off clears it', last() === 'flint:pic:r:', last().slice(0, 40))
+  await until(() => last() === 'flint_pic_r_')
+  check('/minimap off clears it', last() === 'flint_pic_r_', last().slice(0, 40))
   await run('/minimap on')
   await until(() => rows(last()).length >= 50)
   check('/minimap on brings it back', rows(last()).length >= 50, last().length)
