@@ -30,6 +30,12 @@ static PLAIN: &[(&str, f32, &str)] = &[
     ("emberdeep:chests/citadel_arms", 0.6, "diamond"),
     ("emberdeep:chests/reliquary", 0.15, "diamond"),
     ("emberdeep:chests/foundry", 0.15, "diamond"),
+    ("fathoms:chests/bathysphere", 0.15, "iron"),
+    ("fathoms:chests/drowned_village", 0.15, "iron"),
+    ("fathoms:chests/wreck", 0.2, "iron"),
+    ("fathoms:chests/station", 0.2, "diamond"),
+    ("fathoms:chests/maw", 0.2, "diamond"),
+    ("fathoms:chests/city", 0.15, "diamond"),
     ("minecraft:chests/simple_dungeon", 0.12, "iron"),
     ("minecraft:chests/abandoned_mineshaft", 0.06, "iron"),
     ("minecraft:chests/pillager_outpost", 0.2, "iron"),
@@ -71,6 +77,9 @@ static FINE: &[(&str, f32, &[&str])] = &[
     ("emberdeep:chests/tower_top", 0.3, &["stormtalons", "swarmcaller"]),
     ("emberdeep:chests/barrow", 0.2, &["nightmower", "crimson_dusk"]),
     ("emberdeep:chests/observatory", 0.2, &["moonfang", "monsoon_pole"]),
+    ("fathoms:chests/station_treasure", 0.5, &["anvil_of_the_deep", "worldtamer", "thunderbox"]),
+    ("fathoms:chests/city_treasure", 0.6, &["sunken_star", "monsoon_pole", "moonfang"]),
+    ("fathoms:chests/whale", 0.15, &["saltbite", "widows_bell"]),
     ("minecraft:chests/end_city_treasure", 0.08, &["skypiercer", "nightmower", "farewell", "duelists_regret"]),
     ("minecraft:chests/ancient_city", 0.08, &["anvil_of_the_deep", "widows_bell", "hailmaker"]),
     ("minecraft:chests/bastion_treasure", 0.15, &["cinderbrand", "red_thunder", "captains_share"]),
@@ -96,6 +105,9 @@ static BOSSES: &[(&str, f64, &[&str])] = &[
     ("landmarks:corsair", 0.2, &["thunderbox", "windcutter"]),
     ("landmarks:forgemaster", 0.2, &["emberlash", "worldtamer"]),
     ("landmarks:broodmother", 0.2, &["viperlash", "adderkiss"]),
+    ("fathoms:kraken", 0.4, &["anvil_of_the_deep", "saltbite"]),
+    ("fathoms:empress", 0.4, &["sunken_star", "monsoon_pole"]),
+    ("fathoms:foreman", 0.2, &["worldtamer", "thunderbox"]),
 ];
 
 /// The same by the names they bear, for those that are one of the game's own mobs.
@@ -169,9 +181,10 @@ mod tests {
                 assert!(std::path::Path::new(&file).exists(), "{file}");
             }
         }
-        let foes = std::fs::read_to_string(format!("{root}/landmarks/src/foes.rs")).unwrap();
         for (kind, ..) in BOSSES {
-            assert!(foes.contains(&format!("id: \"{}\"", kind.split_once(':').unwrap().1)), "{kind}");
+            let (plugin, id) = kind.split_once(':').unwrap();
+            let foes = std::fs::read_to_string(format!("{root}/{plugin}/src/foes.rs")).unwrap();
+            assert!(foes.contains(&format!("id: \"{id}\"")), "{kind}");
         }
         let bosses = std::fs::read_to_string(format!("{root}/emberdeep/src/bosses.rs")).unwrap();
         for (name, ..) in NAMED {

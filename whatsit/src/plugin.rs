@@ -193,7 +193,8 @@ impl Whatsit {
         if let Some(s) = ship.filter(|s| hit.as_ref().is_none_or(|h| s.distance < h.distance)) {
             return self.block_line(p, c, &s.block, None);
         }
-        let hit = hit.or_else(|| ray(RayStops::FLUIDS))?;
+        // Whoever is under water knows that it is water.
+        let hit = hit.or_else(|| if wet(&server::get_block(eyes.block())) { None } else { ray(RayStops::FLUIDS) })?;
         let RayTarget::Block(b) = hit.target else { return None };
         // A line that ends at the top of water names what is in the water: a plant, a slab.
         self.block_line(p, c, &b.block, Some(b.pos))
@@ -330,4 +331,10 @@ impl Plugin for Whatsit {
         }
         Outcome::Allow
     }
+}
+
+/// Whether a block is full of water.
+fn wet(block: &str) -> bool {
+    let name = block.split('[').next().unwrap_or(block);
+    matches!(name, "minecraft:water" | "minecraft:bubble_column" | "minecraft:kelp" | "minecraft:kelp_plant" | "minecraft:seagrass" | "minecraft:tall_seagrass") || block.contains("waterlogged=true")
 }

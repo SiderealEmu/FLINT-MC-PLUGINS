@@ -1,0 +1,1 @@
+{"criteria":{"told":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Beat the Foreman of the Deep Station","frame":"challenge","icon":{"id":"minecraft:iron_pickaxe"},"show_toast":true,"title":"End of Shift"},"parent":"fathoms:found/deep_station"}

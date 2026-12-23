@@ -231,7 +231,7 @@ impl Save {
                 let now = match &t.goal {
                     Goal::Have(items, _) | Goal::Give(items, _, _) => cap(world.holds(items), t),
                     Goal::Advancement(id) => is(was > 0 || world.has_advancement(id)),
-                    Goal::Beat(id) => is(was > 0 || id.split_once(':').is_some_and(|(by, b)| world.has_advancement(&format!("{by}:{}/{b}", if by == "landmarks" { "beaten" } else { "beat" })))),
+                    Goal::Beat(id) => is(was > 0 || id.split_once(':').is_some_and(|(by, b)| ["beaten", "beat"].iter().any(|w| world.has_advancement(&format!("{by}:{w}/{b}"))))),
                     Goal::Find(id) => is(was > 0 || id.split_once(':').is_some_and(|(by, p)| world.has_advancement(&format!("{by}:found/{p}")))),
                     Goal::Skill(name, _) => cap(world.skill(name), t).max(was),
                     Goal::Above(y) => is(world.dimension() == "minecraft:overworld" && world.height() >= *y),

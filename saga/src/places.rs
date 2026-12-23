@@ -8,8 +8,12 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// Places that lie under the ground, so that who stands above them is not there yet.
 const UNDER: [&str; 12] = ["buried_library", "old_station", "echo_vault", "deep_forge", "deep_hold", "titans_tomb", "miners_refuge", "mushroom_hollow", "crystal_shrine", "spider_nest", "smugglers_vault", "trial_chambers"];
-/// Places that need the sea.
+/// Places of Landmarks that need the sea.
 const SEA: [&str; 8] = ["ghost_galleon", "sunken_cathedral", "drowned_statue", "diving_bell", "coral_court", "frozen_ship", "lighthouse", "fishers_dock"];
+
+fn at_sea(id: &str) -> bool {
+    id.starts_with("fathoms:") || SEA.contains(&name_of(id))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Found {
@@ -133,7 +137,7 @@ impl Places {
         if self.building.is_none()
             && let Some((id, far)) = self.to_build.pop_front()
         {
-            if SEA.contains(&name_of(&id)) && self.sea.is_none() {
+            if at_sea(&id) && self.sea.is_none() {
                 // The nearest sea first.
                 match home.block().find_biome("#minecraft:is_ocean") {
                     Ok(request) => drop(self.asked.insert(request, (id, true))),
@@ -149,8 +153,8 @@ impl Places {
     /// Land for one more try.
     fn next_try(&mut self, id: String, far: Option<BlockPos>, home: &Location, _config: &Config, first: usize) {
         let mut hash = id.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
-        let middle = if SEA.contains(&name_of(&id)) { self.sea.unwrap_or(home.block()) } else { home.block() };
-        let (start, step) = if SEA.contains(&name_of(&id)) { (60.0, 90.0) } else { (620.0, 110.0) };
+        let middle = if at_sea(&id) { self.sea.unwrap_or(home.block()) } else { home.block() };
+        let (start, step) = if at_sea(&id) { (60.0, 90.0) } else { (620.0, 110.0) };
         for tries in first..14 {
             hash = hash.wrapping_mul(1_103_515_245).wrapping_add(12_345);
             let a = (hash % 360) as f64 + tries as f64 * 137.5;

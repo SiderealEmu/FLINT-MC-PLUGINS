@@ -3,8 +3,8 @@
 A long story campaign for the whole server: *The Long Quiet*. You wake up without a name, follow
 the smoke to a fire, and find Maren Vale, who writes names into a book. Something is taking the
 names out of the world, and nine Keepers once stopped it. There are 71 main quests in 11 chapters
-(about 52 hours for somebody who plays it all through), 72 side quests, 18 contracts that come
-again, and 85 echoes to hear in old places. It goes through the overworld, the Nether and the End,
+(about 52 hours for somebody who plays it all through), 76 side quests, 18 contracts that come
+again, and 94 echoes to hear in old places. It goes through the overworld, the Nether and the End,
 and through every other plugin of this repository that is installed.
 
 It works in any world. The Hearth, the village the story is about, looks for even ground between

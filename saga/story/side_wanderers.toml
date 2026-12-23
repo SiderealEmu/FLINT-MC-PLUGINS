@@ -414,3 +414,63 @@ steps = [["find landmarks:airship_mast | Find the airship mast", "find landmarks
 say.voice1 = ["In the mail room lies a sack of letters, tied with string. On the label somebody has written: not yet. They will come and ask."]
 done = ["Letters! You read me some of the names! Do you know what this is? It's a list! Of people! With ADDRESSES! Aldous will cry. I'll take them round myself. Somebody ought to be aboard a mail ship."]
 reward = ["minecraft:emerald 16", "minecraft:spyglass 1", "xp 500"]
+
+[[quest]]
+id = "s_market"
+title = "A Market with No Street"
+giver = "petrik"
+after = ["regent"]
+needs = ["fathoms"]
+minutes = 40
+about = "Out on the open sea there is a market that floats. Petrik used to go every spring. He says that the fish there are terrible, and that he misses it."
+offer = ["There is a market out there. On the water. No street to it, and no road, you just bump into it one day. A fellow there buys pearls. He never says a word more than he has to. I liked him very much. ... Shh. Go and see if he is still there. Do not ask him how he is. He hates that."]
+yes = "I will not ask him how he is"
+steps = [["find fathoms:sea_market | Find the Sea Market", "find fathoms:drifters_raft | Find a drifter's raft"], ["give fathoms:pearl 2 petrik | Bring Petrik 2 pearls"]]
+say.voice1 = ["A lamp, a mat, a pair of scales. Somebody has scratched a line of small fish into the counter, one for every spring. There is room for more."]
+done = ["Still there. Good. Did he say anything? 'Hm'? He said HM? Well. He must have taken to you."]
+reward = ["minecraft:emerald 14", "minecraft:nautilus_shell 2", "xp 450"]
+
+[[quest]]
+id = "s_station"
+title = "Somebody Left the Light On"
+giver = "orla"
+after = ["choirmaster"]
+needs = ["fathoms"]
+minutes = 60
+about = "Orla's people once built a workshop at the bottom of the sea. It is dry inside. She wants to know who still keeps it dry."
+offer = ["At the BOTTOM! Of the SEA! With a door! And pumps! Agnes said that the foreman never came up again, because there was always one more thing to see to. That was a hundred years ago, {name}. And there is still a light on down there. Who is seeing to it?"]
+yes = "I will knock"
+steps = [["find fathoms:bathysphere | Find a sunken bathysphere", "find fathoms:deep_station | Find the Deep Station"], ["beat fathoms:foreman | Beat the Foreman"]]
+say.voice1 = ["On the wall hangs a duty list. The same name stands in every line, in the same hand, down to the floor, and then on along the next wall."]
+done = ["He was still at work. All alone. Because nobody ever told him that the shift was over. ... I am going to put my tools down now, and go and eat supper with everybody. Come on. That is an order."]
+reward = ["minecraft:diamond 6", "minecraft:emerald 18", "xp 900"]
+
+[[quest]]
+id = "s_kraken"
+title = "Eight Arms and a Grudge"
+giver = "ines"
+after = ["choirmaster"]
+needs = ["fathoms"]
+minutes = 60
+about = "Something at the bottom of the sea took three of Ines's anchors. She takes it personally."
+offer = ["THREE anchors! I drop one, something pulls on it, and I am short an anchor! It has got arms like masts. I'd go down myself, but I'm a woman of the air, and also it'd eat me. Ring the bell down there. It can't abide the bell. And {name}? Cut the arms first. Always the arms."]
+yes = "The arms first"
+steps = [["find fathoms:lost_anchor | Find a lost anchor", "find fathoms:krakens_maw | Find the Kraken's Maw"], ["beat fathoms:kraken | Ring the bell and beat the Kraken"]]
+say.voice1 = ["Anchors lie all round the bell, dozens of them, in neat rows. It had been keeping them. One has a ribbon tied to it."]
+done = ["In ROWS? It put them in rows? Oh, now I feel bad. It was only collecting! ... No. No, I don't. Three anchors!"]
+reward = ["minecraft:netherite_ingot 1", "minecraft:emerald 20", "xp 1200"]
+
+[[quest]]
+id = "s_empress"
+title = "The City That Held Its Breath"
+giver = "aldous"
+after = ["choirmaster"]
+needs = ["fathoms"]
+minutes = 65
+about = "There is a whole city under the sea, and Aldous has no names for it. Not one. It bothers him at night."
+offer = ["A whole city. Bakers, and children, and somebody who lit the lamps. It went down in one night, and nobody wrote one of them down. I read out the names every morning, and every morning I stop there, for a moment, for them. I would like to have something to say in that moment."]
+yes = "I will look for names"
+steps = [["find fathoms:drowned_village | Find a drowned village", "find fathoms:sunken_city | Find the Sunken City"], ["beat fathoms:empress | Ring the bell and beat the Pearl Empress"]]
+say.voice1 = ["Over every door in the city there is a small shell, and in every shell a word. You cannot read them all. You read as many as you have breath for."]
+done = ["Forty-one names. Forty-one! And you learned them by heart, down there, holding your breath? Sit down. Say them to me. Slowly. I have got all evening, and I have just cut a new pen."]
+reward = ["minecraft:netherite_ingot 1", "minecraft:emerald 20", "xp 1200"]
