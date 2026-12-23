@@ -10,8 +10,9 @@
 # and plugins.json, the list Flint reads (id -> version, file, sha256). The list is needed because
 # Flint's github:owner/name addresses only look at full releases, never at pre-releases.
 #
-# Start it by pushing a tag (git tag v0.1.0-beta.2 && git push origin v0.1.0-beta.2), or from the
-# Actions tab with a tag name. Each file is named <plugin>-<version>.wasm, the version being the
+# Start it by pushing a tag (git tag v0.1.0-beta.2 && git push origin v0.1.0-beta.2), by
+# publishing a release with a new tag on GitHub's Releases page (its text and files are filled in
+# here), or from the Actions tab with a tag name. Each file is named <plugin>-<version>.wasm, the version being the
 # one in the plugin's Cargo.toml: Flint reads it from the name and checks it against the file,
 # and `/plugins updates` offers a plugin again only when that version goes up.
 name: Release
@@ -106,7 +107,9 @@ jobs:
         run: |
           # The release for this tag.
           if gh release view "$TAG" > /dev/null 2>&1; then
+            # Made by hand on GitHub's page, which also makes the tag that starts this.
             gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "Flint plugins $TAG" --notes-file notes.md --prerelease
           else
             gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Flint plugins $TAG" --notes-file notes.md --prerelease
           fi
