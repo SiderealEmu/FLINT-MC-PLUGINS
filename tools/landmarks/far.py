@@ -86,7 +86,7 @@ def galleon():
     c.champion(0, d + 1, -9, 'captain')
     for q in ((-3, d + 1, 3), (3, d + 1, 10), (-2, d + 1, 14)):
         c.guard(*q, 'drowned' if q[2] < 12 else 'skeleton', 'Lost Sailor', head='leather_helmet', hand='iron_sword' if q[2] < 12 else 'bow', health=28)
-    place('ghost_galleon', 'Ghost Galleon', 'It has been sailing without a wind for a hundred years. The captain still gives orders.', c, land(OCEAN, DEEP), 'sea', 7, 'large', icon='black_banner')
+    place('ghost_galleon', 'Ghost Galleon', 'It has been sailing without a wind for a hundred years. The captain still gives orders.', c, land(DEEP), 'sea', 7, 'large', icon='black_banner')
 
 
 HAYB = 'hay_block[axis=y]'

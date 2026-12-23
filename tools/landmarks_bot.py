@@ -392,6 +392,11 @@ def halls(op, only=""):
         op.run("gamemode spectator @s", 0.1)
         op.said.clear()
         said = " ".join(op.run(f"landmarks locate {id}", 0.5) + op.said)
+        # A rare one takes the server a while.
+        t = time.time()
+        while not re.search(r"is at|anywhere near", said) and time.time() < t + 20:
+            op.pump(0.2)
+            said = " ".join(op.said + op.chat)
         m = re.search(r"is at (-?\d+) ~ (-?\d+)", said)
         if not m:
             expect(False, f"{name}: none near ({said})")
