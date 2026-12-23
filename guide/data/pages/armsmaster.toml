@@ -1,0 +1,94 @@
+name = "Armsmaster"
+summary = "New weapons, combos, special moves and a combat roll"
+about = """
+Eighteen new kinds of weapons, from daggers to great hammers, each with its own reach, speed and animations. A wide weapon strikes everyone in its way, not only the one you aim at. Three blows in a row make a combo, and the third is the strongest.
+Every blade also has a special move, and you can roll out of harm's way.
+"""
+adds = [
+  "Fifteen kinds of blades in iron, diamond and netherite, and three kinds of bows",
+  "Combos and special moves",
+  "A combat roll that nothing can hit",
+  "Famous weapons with powers of their own, hidden in treasure chests and carried by bosses",
+]
+start = """
+Look at every kind of weapon in the armoury: /armsmaster
+Strike three times in a row for a combo. Use the weapon (right click, or the left trigger) for its special move. With a shield in the other hand, sneak and use.
+To roll, hold a direction and sneak twice quickly.
+"""
+owner = "config.toml sets the strength of sweeping blows, the roll, and how often weapons lie in chests. Sweeping blows spare players unless you allow it. Java players see the animations of the body with the Flint companion mod; Bedrock players need nothing."
+[[spoilers]]
+title = "How to make the weapons"
+text = """
+M is iron or diamond, S a stick, L leather, C a chain, T string. A slash starts the next row, a dot is an empty place.
+
+Dagger: M / S
+Sickle: MM / .M / S.
+Katana: ..M / .M. / S..
+Claymore: .M. / MMM / .S.
+Rapier: ..M / LM. / SL.
+Cutlass: .MM / .M. / SL.
+Glaive: .MM / .SM / S..
+Halberd: MMM / .SM / S..
+Battlestaff: ..M / .S. / M..
+Double Axe: MMM / MSM / .S.
+Great Hammer: MMM / MMM / .S.
+Flail: .CM / .SC / S..
+Claws: MMM / LLL
+Scythe: MMM / ..S / .S.
+Whip: LLM / L.. / S..
+Longbow: .ST / M.T / .ST with iron
+Shortbow: ST / LT / ST
+Repeater: iron, redstone, iron / string, crossbow, string / .S.
+
+Netherite ones are made of diamond ones at a smithing table, as always.
+"""
+[[spoilers]]
+title = "Where the famous weapons are"
+text = """
+The deeper or higher the place, the better the chance.
+
+Castles: Kingsgrave, Gatewarden
+Crypts: Last Harvest, Widow's Bell
+Mage towers: Monsoon Pole, Stormtongue
+Bandit hoards: Adderkiss, Captain's Share
+Pagodas: Windcutter, Crimson Dusk, Leaf Fall
+Dragon bones: Hearthsplitter, Cinderbrand
+Mazes: Pale Gardener, Duelist's Regret
+The colossus: Worldtamer, Badger's Grudge
+The monolith: Nightmower, Moonfang
+The sun temple: Skypiercer, Swarmcaller, Red Thunder
+The frost palace: Winter's Needle, Rimehook, Frostwhistle, Hailmaker
+The elder tree: Old Oak's Patience, Viperlash, Sparrow
+Places in the sky: Stormtalons, Skypiercer, Stormtongue
+The deepest halls: Anvil of the Deep, Farewell
+Under the sea: Sunken Star, Saltbite
+Ships: Captain's Share, Saltbite, Thunderbox
+Forges below: Emberlash, Worldtamer, Thunderbox
+In the Nether: Cinderbrand, Hearthsplitter and Emberlash in citadels, Pale Gardener in reliquaries, Thunderbox in foundries
+
+Bosses leave one in four of ten fights, champions in two. A mini-boss with three stars may carry any of them.
+"""
+[[spoilers]]
+title = "What the famous weapons do"
+text = """
+Cinderbrand, Hearthsplitter, Emberlash: set alight
+Winter's Needle, Rimehook, Frostwhistle, Hailmaker: slow down
+Adderkiss, Viperlash: poison
+Stormtongue, Monsoon Pole, Red Thunder, Stormtalons: lightning leaps on with the third blow
+Last Harvest, Pale Gardener: heal you
+Nightmower, Anvil of the Deep: pull everyone together
+Windcutter, Leaf Fall, Sparrow: make you faster
+Crimson Dusk, Badger's Grudge: stronger the more you are hurt
+Kingsgrave, Farewell: stronger against the nearly beaten
+Moonfang: more than twice as strong from behind
+Saltbite, Skypiercer: throw foes up
+Gatewarden: makes you hard to hurt
+Old Oak's Patience: roots foes to the ground
+Widow's Bell: stuns
+Worldtamer: shakes the ground
+Sunken Star: heals everyone near when a foe falls
+Duelist's Regret: strikes again by itself
+Captain's Share: the fallen leave emeralds
+Swarmcaller: five arrows at once
+Thunderbox: bolts that burst
+"""

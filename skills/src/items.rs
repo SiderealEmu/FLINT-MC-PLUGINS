@@ -36,6 +36,9 @@ pub fn tool(id: Option<&str>) -> Tool {
     let Some(id) = id else { return Tool::Fist };
     // A plugin's own tools count by how they are named (`gems:ruby_pickaxe`).
     let id = base(id);
+    if let Some(arm) = id.strip_prefix("armsmaster:") {
+        return arms(arm);
+    }
     let id = id.rsplit(':').next().unwrap_or(id);
     match id {
         "mace" => Tool::Mace,
@@ -50,6 +53,18 @@ pub fn tool(id: Option<&str>) -> Tool {
         _ if id.ends_with("_sword") => Tool::Sword,
         _ if id.ends_with("_spear") => Tool::Spear,
         _ => Tool::Other,
+    }
+}
+
+/// What the weapons of the Armsmaster plugin are used like.
+fn arms(id: &str) -> Tool {
+    match id.trim_start_matches("iron_").trim_start_matches("diamond_").trim_start_matches("netherite_") {
+        "doubleaxe" | "red_thunder" | "hearthsplitter" => Tool::Axe,
+        "greathammer" | "worldtamer" | "anvil_of_the_deep" | "flail" | "widows_bell" | "sunken_star" => Tool::Mace,
+        "glaive" | "stormtongue" | "leaf_fall" | "halberd" | "gatewarden" | "skypiercer" => Tool::Spear,
+        "longbow" | "farewell" | "frostwhistle" | "shortbow" | "swarmcaller" | "sparrow" => Tool::Bow,
+        "repeater" | "hailmaker" | "thunderbox" => Tool::Crossbow,
+        _ => Tool::Sword,
     }
 }
 
@@ -240,6 +255,7 @@ mod tests {
         assert_eq!(tool(Some("gems:ruby_pickaxe")), Tool::Pickaxe);
         assert_eq!(tool(Some("minecraft:wooden_spear")), Tool::Spear);
         assert_eq!(tool(Some("minecraft:dirt")), Tool::Other);
+        assert_eq!((tool(Some("armsmaster:iron_doubleaxe")), tool(Some("armsmaster:netherite_katana")), tool(Some("armsmaster:thunderbox"))), (Tool::Axe, Tool::Sword, Tool::Crossbow));
         assert_eq!(tool(None), Tool::Fist);
         assert_eq!((tier("minecraft:golden_pickaxe"), tier("minecraft:netherite_pickaxe"), tier("gems:ruby_pickaxe")), (0, 4, 4));
     }
