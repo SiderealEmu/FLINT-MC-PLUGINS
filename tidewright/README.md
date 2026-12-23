@@ -1,0 +1,81 @@
+# Tidewright
+
+Boats and submarines that players build out of blocks, for [Flint](https://github.com/SiderealEmu/FLINT-MC).
+On its own it has oars and sails. With this repository's [`create`](../create) beside it,
+Create's shafts turn ship's screws, and the engine room goes to sea with you.
+
+## Building a ship
+
+1. Build a hull and put a **Ship's Wheel** in it. The bow is on the far side of the wheel.
+   Everything that hangs together with the wheel, side to side, is the ship: up to 2000 blocks, at
+   most 48 blocks from the wheel. Land is left behind. **Bollards** are too: put them where the
+   ship touches a pier.
+2. Use the wheel. It says whether she floats, how deep she lies, what drives her, and what is
+   missing. "Cast off" makes her a ship; whoever pressed it has the wheel.
+3. Forward and back drive her, left and right turn her, sneaking lets go of the wheel. Use the
+   wheel again to take it, and once more while you steer to dock her: she becomes blocks again,
+   square to the world.
+
+People stand and walk on her while she moves, on both editions. Doors, trapdoors, chests, barrels
+and workbenches work at sea.
+
+| Part | What it does |
+|---|---|
+| Oar | Rows, at the water line, while someone has the wheel (up to 8 count) |
+| Canvas | A sail. Pulls best with the wind, which turns slowly and freshens in rain. Create's sails work too |
+| Ship's Screw | Pushes as fast as its shaft turns it. The blades point out, the shaft goes into its back |
+| Rudder | Turns her faster while she moves (up to 3 count) |
+| Ballast Tank | Lets her dive (sprint) and rise (jump) |
+| Bilge Pump | Clears water out of her, faster with an engine running |
+| Pressure Plating | Holds the sea out down to 160 blocks |
+| Deep Lamp | Lets the crew see under water |
+| Echo Sounder | Shows how far the sea floor is, and makes creatures near her glow (Java) |
+
+## Floating and flooding
+
+A ship floats by what she pushes aside: her blocks, and the air in her. Wood is light, metal and
+stone are heavy, but a closed iron hull floats well. The sea comes in over a side that is too low,
+through a hole or an open hatch, and she gets heavier as it does. Air that cannot get out keeps
+water out, so a hatch in the floor of a submarine makes a moon pool, and two doors an airlock.
+
+Each block of the outer hull holds down to some depth: wood 18 blocks, stone 36, glass 40, copper
+60, iron and brass 80, plating 160. Deeper than that it leaks, and the crew hears it.
+
+## Create at sea
+
+The shafts are measured when she casts off. What they had to spare, a screw takes: 8 SU for each
+RPM. At sea the machines themselves stand still, and only the screws turn:
+
+- Steam engines work on. They burn the fuel in their blaze burners while she is driven, and the
+  crew puts in coal from the chests and barrels aboard. Fuel can also be used on a burner.
+- Creative motors work on.
+- Windmills, water wheels and hand cranks only work in the harbour.
+
+When she docks, everything is back with what it held. Belts should not be aboard.
+
+## For server owners
+
+`/vessel` says how the ship you are on is doing. `/vessel dock`, `/vessel name <name>`,
+`/vessel list` (operators) and `/vessel give` (a set of parts).
+
+| Permission | Who has it | What for |
+|---|---|---|
+| `tidewright.sail` | everyone | Cast off, steer and dock |
+| `tidewright.give` | operators | `/vessel give` |
+
+Ships are saved with the world. One that nobody is near lies still. Players who leave aboard a
+ship come back aboard.
+
+## How it works
+
+A ship is one of Flint's moving structures, made solid. The world's water does not make way for
+it, so everybody near is shown air wherever a dry room of the ship is at that moment, and who is
+in one can breathe. Mobs and dropped items aboard still feel the water. `src/hull.rs` works out
+rooms and how water gets in, `src/sea.rs` how she floats and moves; both are plain Rust with tests.
+`create/src/guest.rs` describes the messages by which Create hands over its machines.
+
+For quests it publishes `saga:did` with `<player uuid> <what> <amount>`: `tidewright:cast_off`,
+`tidewright:sailed`, `tidewright:dived` and `tidewright:docked`.
+
+The pictures are ours (`tools/gen_tidewright_textures.py`). `tools/tidewright_bot.py` rows a
+boat, dives a submarine and runs a steamer on a real server.

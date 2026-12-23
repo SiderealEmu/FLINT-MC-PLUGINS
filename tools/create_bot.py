@@ -3844,6 +3844,40 @@ def main():
     op.run("clear CreateOp", 0.3)
     expect(refused and diagonal and beside and all(turning), f"cogwheels go where Create lets them: none beside a large one, the diagonal by its helper, and small beside small (refused {refused}, diagonal {diagonal}, beside {beside}, turning {turning})")
 
+    # 149. A large water wheel lying flat turns with water flowing past it and spins as
+    # its own model, its structure hidden under it; placed upright on the ground it goes a
+    # block up so that it fits (`LargeWaterWheelBlockItem.place`), and with no room either
+    # way it is not placed at all.
+    zl = 2840
+    near(100, fy, zl - 6)
+    op.run(f"fill 95 {fy - 1} {zl - 4} 105 {fy - 1} {zl + 9} minecraft:stone")
+    op.run(f"fill 95 {fy} {zl - 4} 105 {fy + 4} {zl + 9} air")
+    op.run(f"fill 103 {fy} {zl - 4} 103 {fy} {zl + 4} minecraft:stone")
+    op.run(f"fill 101 {fy} {zl - 4} 101 {fy} {zl - 2} minecraft:stone")
+    op.run(f"fill 101 {fy} {zl + 2} 101 {fy} {zl + 4} minecraft:stone")
+    op.run(f"setblock 102 {fy} {zl + 4} minecraft:stone")
+    op.run(f"setblock 100 {fy} {zl} create:large_water_wheel[axis=y]", 1.0)
+    op.run(f"setblock 102 {fy} {zl - 4} minecraft:water", 4.0)
+    flat = []
+    flat.append(passed(op, f"if block 100 {fy} {zl} create:large_water_wheel[turning=turning]"))
+    flat.append(passed(op, f"if block 99 {fy} {zl - 1} create:water_wheel_structure[turning=turning]"))
+    flat.append(passed(op, f"if entity @e[type=!player,x=100.5,y={fy + 0.5},z={zl + 0.5},distance=..0.3]"))
+    info = "".join(op.run(f"create info 100 {fy} {zl}", 0.4))
+    near(100, fy, zl + 4)
+    give_held("create:large_water_wheel")
+    op.look(0.0, 0.0)
+    op.use_on(100, fy - 1, zl + 7, 1)
+    op.pump(1.0)
+    up = passed(op, f"if block 100 {fy + 1} {zl + 7} create:large_water_wheel") and not passed(op, f"if block 100 {fy + 1} {zl + 7} create:large_water_wheel[axis=y]")
+    op.run(f"fill 98 {fy} {zl + 7} 102 {fy + 4} {zl + 7} air", 0.5)
+    op.run(f"setblock 100 {fy + 2} {zl + 7} minecraft:stone", 0.3)
+    give_held("create:large_water_wheel")
+    op.use_on(100, fy - 1, zl + 7, 1)
+    op.pump(1.0)
+    none = passed(op, f"if block 100 {fy} {zl + 7} minecraft:air") and passed(op, f"if block 100 {fy + 1} {zl + 7} minecraft:air")
+    op.run("clear CreateOp", 0.3)
+    expect(all(flat) and up and none, f"a flat large water wheel turns as a model; an upright one fits on the ground or is refused (flat {flat}, {info[-120:]!r}, up {up}, refused {none})")
+
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
     near(100, fy, zp - 2)

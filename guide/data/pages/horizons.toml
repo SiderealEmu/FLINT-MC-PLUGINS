@@ -1,0 +1,9 @@
+name = "Horizons"
+summary = "See mountains kilometres away"
+about = """
+Land far beyond what the game usually loads shows on the horizon, with its forests, rivers and buildings, even where nobody has been yet.
+"""
+start = """
+Java: put the Distant Horizons mod into your game and join. The land fills in from near to far, and your game remembers it. How far you see is the render distance in the mod's own settings. Bedrock: this is not for consoles or phones yet, and nothing changes for you there.
+"""
+owner = "The file plugins/horizons/config.toml says how far the land reaches. /horizons tells how much has been sent to whom. Without the plugin the far land goes away; nothing in the world itself changes."

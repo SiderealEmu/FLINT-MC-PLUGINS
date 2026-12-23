@@ -673,7 +673,14 @@ pub fn content() -> Content {
         .block(CustomBlock::new("item_hatch", "Item Hatch", tex!("item_hatch")).material(BlockMaterial::Metal).hardness(1.5))
         .item(CustomItem::new("vertical_gearbox", "Vertical Gearbox", tex!("vertical_gearbox")))
         .item(CustomItem::new("tree_fertilizer", "Tree Fertilizer", tex!("tree_fertilizer")))
-        .block(CustomBlock::new("water_wheel_structure", "Large Water Wheel", tex!("water_wheel_structure")).material(WOODEN).hardness(2.0).drops_nothing())
+        .block(
+            CustomBlock::new("water_wheel_structure", "Large Water Wheel", tex!("water_wheel_structure"))
+                .material(WOODEN)
+                .hardness(2.0)
+                .drops_nothing()
+                // Hidden while the wheel's turning model stands over it.
+                .property(crate::visuals::TURNING, [BlockValue::new("still"), BlockValue::new("turning").model("blank")]),
+        )
         .block(CustomBlock::new("sail_frame", "Windmill Sail Frame", tex!("sail_frame")).material(BlockMaterial::Wool).hardness(0.8).turns(BlockTurn::Facing))
         .item(CustomItem::new("super_glue", "Super Glue", tex!("super_glue")).max_stack(1))
         .block(CustomBlock::new("nixie_tube", "Nixie Tube", tex!("nixie_side")).front(tex!("nixie_front")).material(BlockMaterial::Metal).hardness(1.0).turns(BlockTurn::Horizontal).light(4));
@@ -699,7 +706,10 @@ pub fn content() -> Content {
         }
         // Parts drawn with a model of their shape, which turns while they do (`visuals`).
         if let Some(look) = crate::visuals::look_of(d.kind) {
-            b = b.model(&look.block).property(crate::visuals::TURNING, [BlockValue::new("still"), BlockValue::new("turning").model("blank")]);
+            if let Some(m) = &look.block {
+                b = b.model(m);
+            }
+            b = b.property(crate::visuals::TURNING, [BlockValue::new("still"), BlockValue::new("turning").model("blank")]);
             if d.kind == Kind::Shaft {
                 b = b.shape(BlockShape::Rod);
             }

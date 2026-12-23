@@ -49,6 +49,7 @@ pub fn models() -> Vec<CustomModel> {
         wood("large_cogwheel", model!("large_cogwheel")),
         wood("flywheel", model!("flywheel")),
         wood("water_wheel", model!("water_wheel")),
+        wood("large_water_wheel", model!("large_water_wheel")),
         wood("crank", model!("crank")),
         wood("crank_block", model!("crank_block")),
         CustomModel::new("blank", model!("blank")).texture("clear", pic!("clear")),
@@ -60,19 +61,22 @@ pub fn models() -> Vec<CustomModel> {
 /// spins in its place. Parts built round y spin as made; a part that faces has its block
 /// model with its front to the north (`*_block`).
 pub struct Look {
-    pub block: String,
+    /// None: the block keeps its cube pictures standing still (the large water wheel, whose
+    /// model is three blocks across).
+    pub block: Option<String>,
     pub spin: String,
 }
 
 pub fn look_of(kind: Kind) -> Option<Look> {
-    let same = |m: &str| Some(Look { block: m.into(), spin: m.into() });
+    let same = |m: &str| Some(Look { block: Some(m.into()), spin: m.into() });
     match kind {
         Kind::Shaft => same("shaft"),
         Kind::Cogwheel => same("cogwheel"),
         Kind::LargeCogwheel => same("large_cogwheel"),
         Kind::Flywheel => same("flywheel"),
         Kind::WaterWheel => same("water_wheel"),
-        Kind::HandCrank => Some(Look { block: "crank_block".into(), spin: "crank".into() }),
+        Kind::HandCrank => Some(Look { block: Some("crank_block".into()), spin: "crank".into() }),
+        Kind::LargeWaterWheel => Some(Look { block: None, spin: "large_water_wheel".into() }),
         _ => None,
     }
 }
@@ -144,6 +148,24 @@ fn set_turning(k: &Key, on: bool) {
     if want != now {
         let _ = server::set_block(pos, &want);
     }
+    // A large water wheel's model covers its eight structure blocks too.
+    if world::id(&now) == "create:large_water_wheel" {
+        let axis = match world::prop(&now, "axis") {
+            Some("x") => Axis::X,
+            Some("z") => Axis::Z,
+            _ => Axis::Y,
+        };
+        for r in crate::wheels::ring(*k, axis) {
+            let pos = state::block_pos(&r);
+            let b = server::get_block(pos);
+            if world::id(&b) == crate::wheels::STRUCTURE {
+                let want = with_turning(&b, on);
+                if want != b {
+                    let _ = server::set_block(pos, &want);
+                }
+            }
+        }
+    }
 }
 
 fn hide(k: &Key, s: Shown) {
@@ -184,6 +206,10 @@ pub fn tick(c: &Create) {
         for (k, (m, up, spin)) in want {
             match shown.get(&k).copied() {
                 Some(s) if server::get_entity(s.entity).is_some() => {
+                    if m == "large_water_wheel" {
+                        // (Its structure goes down a tick after it.)
+                        set_turning(&k, true);
+                    }
                     if s.spin != spin {
                         let _ = server::spin_model(s.entity, ModelAxis::Y, spin);
                         shown.insert(k, Shown { spin, ..s });

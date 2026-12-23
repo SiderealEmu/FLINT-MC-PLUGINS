@@ -1,6 +1,7 @@
 //! Every item there is, by category, and the search.
 
 use flint_plugin::{CreativeTab, ItemInfo};
+use std::collections::HashMap;
 
 /// One item of the book.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +27,8 @@ pub struct Category {
 pub struct Index {
     pub entries: Vec<Entry>,
     pub categories: Vec<Category>,
+    /// Where each item's picture is in the game's packs, for Bedrock (`tools/gen_item_pictures.py`).
+    pictures: HashMap<&'static str, &'static str>,
 }
 
 /// The game's own categories, with the item that stands for each.
@@ -53,7 +56,7 @@ fn spelled(id: &str) -> String {
 impl Index {
     /// `plugins`: the id and the name of each plugin.
     pub fn new(items: Vec<ItemInfo>, plugins: &[(String, String)]) -> Index {
-        let mut out = Index::default();
+        let mut out = Index { pictures: include_str!("../assets/pictures.txt").lines().filter_map(|l| l.split_once(' ')).collect(), ..Index::default() };
         for (_, name, icon) in VANILLA {
             out.categories.push(Category { name: name.into(), icon: icon.into(), items: Vec::new() });
         }
@@ -80,6 +83,25 @@ impl Index {
 
     pub fn get(&self, id: &str) -> Option<&Entry> {
         self.entries.iter().find(|e| e.id == id)
+    }
+
+    /// An item's picture for a card; nothing for an item nobody made a list entry for.
+    pub fn picture(&self, id: &str) -> &'static str {
+        self.pictures.get(id).copied().unwrap_or_default()
+    }
+
+    /// The items in the book that have no picture.
+    pub fn without_picture(&self) -> Vec<&str> {
+        self.entries.iter().filter(|e| e.category.is_some() && self.picture(&e.id).is_empty()).map(|e| e.id.as_str()).collect()
+    }
+
+    /// The ids of items by their places.
+    pub fn ids(&self, places: &[usize]) -> Vec<&str> {
+        places.iter().map(|&i| self.entries[i].id.as_str()).collect()
+    }
+
+    pub fn name_of<'a>(&'a self, id: &'a str) -> &'a str {
+        self.get(id).map_or(id, |e| &e.name)
     }
 
     pub fn category_of(&self, id: &str) -> Option<&str> {

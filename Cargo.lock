@@ -18,7 +18,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 name = "armsmaster"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
  "serde",
  "toml",
@@ -28,7 +28,7 @@ dependencies = [
 name = "biometitles"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "serde",
  "toml",
 ]
@@ -49,7 +49,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "compendium"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
 ]
 
@@ -67,7 +67,7 @@ name = "create"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
 ]
 
@@ -75,7 +75,7 @@ dependencies = [
 name = "daybreak"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "serde_json",
 ]
 
@@ -83,7 +83,7 @@ dependencies = [
 name = "dims"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
 ]
 
 [[package]]
@@ -91,7 +91,7 @@ name = "emberdeep"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "serde",
  "sight",
  "titles",
@@ -110,7 +110,7 @@ version = "0.1.0"
 dependencies = [
  "dims",
  "fastrand",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
  "serde",
  "serde_json",
@@ -152,6 +152,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.85.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=f8f6becd36b6be509e8a1b5690e667f72443e318#f8f6becd36b6be509e8a1b5690e667f72443e318"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -161,7 +169,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 name = "guide"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
  "serde",
  "serde_json",
@@ -182,6 +190,16 @@ name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
+
+[[package]]
+name = "horizons"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.85.0",
+ "lz4_flex",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "id-arena"
@@ -212,7 +230,7 @@ name = "landmarks"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
  "serde",
  "sight",
@@ -233,6 +251,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lz4_flex"
+version = "0.11.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13591d77a9b6d941f7e6fcade7f9dfd9e801308752bde50c0a9bb5852778c22c"
+dependencies = [
+ "twox-hash",
+]
+
+[[package]]
 name = "macro-string"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -248,7 +275,7 @@ name = "maps"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "miniz_oxide 0.8.9",
  "panels",
  "serde",
@@ -286,14 +313,14 @@ dependencies = [
 name = "panels"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
 ]
 
 [[package]]
 name = "pangaea"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "serde_json",
 ]
 
@@ -400,7 +427,7 @@ dependencies = [
 name = "sight"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
 ]
 
 [[package]]
@@ -414,7 +441,7 @@ name = "skills"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
  "toml",
 ]
@@ -424,7 +451,7 @@ name = "skywright"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
 ]
 
@@ -444,7 +471,7 @@ name = "tidewright"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
 ]
 
@@ -452,7 +479,7 @@ dependencies = [
 name = "titles"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
 ]
 
 [[package]]
@@ -495,6 +522,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -504,7 +537,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 name = "uniquemobs"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "png",
  "serde",
  "sight",
@@ -550,7 +583,7 @@ name = "waystones"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
  "titles",
 ]
@@ -559,7 +592,7 @@ dependencies = [
 name = "whatsit"
 version = "0.1.0"
 dependencies = [
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
  "serde",
  "toml",
@@ -570,7 +603,7 @@ name = "wildlands"
 version = "0.1.0"
 dependencies = [
  "flate2",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "serde_json",
 ]
 
