@@ -6,10 +6,11 @@ use crate::config::Config;
 use crate::content;
 use crate::land::{self, Built, Ground};
 use crate::story::Story;
+use crate::taken::{self, Land, Taken};
 use flint_plugin::prelude::*;
 use flint_plugin::{ChunkPos, LogLevel, log, storage};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 
 /// The houses round the fire: the building, and the chapter's quest after which it is there.
 /// (The fire is there from the first.)
@@ -53,7 +54,20 @@ pub struct Village {
     jobs: VecDeque<Job>,
     held: Vec<ChunkPos>,
     since: u64,
+    pub taken: Taken,
+    /// The land there was before the search for the village began.
+    before: Land,
+    /// What found no free land. It is not tried again before the next start.
+    homeless: HashSet<String>,
 }
+
+/// So much land round the fire has to be new: the first ring of houses, and some more.
+const NEW: i32 = HALF + 20;
+/// How often a house and a site look for a free plot.
+const PLOTS: usize = 36;
+const SITES: usize = 96;
+/// How bad ground is that a player has come to in the meantime.
+const NEVER: f64 = 1000.0;
 
 /// How far from the fire no tree is left standing.
 const CLEAR: i32 = 34;
@@ -68,23 +82,17 @@ pub enum Stands {
     Site,
 }
 
-/// Goes round and further out, so that near places come first.
-fn spiral(cx: i32, cz: i32, from: u32, to: u32) -> Vec<(i32, i32)> {
-    let mut out = Vec::new();
-    let mut r = from as f64;
-    let mut a = 0.6f64;
-    while r <= to as f64 && out.len() < 40 {
-        out.push((cx + (a.cos() * r) as i32, cz + (a.sin() * r) as i32));
-        a += 2.4;
-        r += (to - from).max(1) as f64 / 36.0;
-    }
-    out
-}
-
 impl Village {
     pub fn load() -> Village {
         let kept = storage::get("village").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0 }
+        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new() };
+        // A village from before this was written down: all land there is now counts as old.
+        if let Some((x, z)) = v.plaza().map(|p| (p.x, p.z)).filter(|_| !v.taken.known)
+            && let Err(e) = v.taken.remember(x, z, &taken::there(&[(x, z)]), false)
+        {
+            log(LogLevel::Error, &format!("the old land cannot be written down: {e}"));
+        }
+        v
     }
 
     pub fn save(&self) {
@@ -110,6 +118,14 @@ impl Village {
         }
     }
 
+    /// Whether it matters if a player changes this block: near the surface, and where something
+    /// of the village may come. Mines deep below are in nobody's way.
+    pub fn watches(&self, at: &BlockPos) -> bool {
+        at.dimension == Dimension::Overworld
+            && self.plaza().is_none_or(|p| (at.x - p.x).abs().max((at.z - p.z).abs()) <= taken::REACH)
+            && server::highest_block(at.dimension, at.x, at.z).is_none_or(|top| at.y >= top - 16)
+    }
+
     /// Whether a block belongs to the village's own buildings.
     pub fn owns(&self, at: &BlockPos) -> bool {
         self.kept.houses.values().any(|b| b.holds(at, 0)) || self.kept.sites.values().any(|b| b.holds(at, 0))
@@ -121,23 +137,36 @@ impl Village {
 
     /// Begins to look for a place for the village.
     pub fn look_for_home(&mut self, config: &Config) {
-        if self.plaza().is_some() || !self.jobs.is_empty() {
+        if self.plaza().is_some() || !self.jobs.is_empty() || self.homeless.contains("plaza") {
             return;
         }
         let s = server::spawn_location();
-        self.jobs.push_back(Job::Look { spots: spiral(s.x as i32, s.z as i32, config.village.nearest, config.village.farthest), next: 0, best: None });
+        let spots = taken::untouched(s.x as i32, s.z as i32, config.village.nearest, config.village.farthest, NEW);
+        if spots.is_empty() {
+            log(LogLevel::Error, "there is no land near the spawn where nobody has been, so the Hearth is not built. An operator can put it somewhere: /saga hearth here");
+            self.homeless.insert("plaza".into());
+            return;
+        }
+        self.before = taken::there(&spots);
+        self.jobs.push_back(Job::Look { spots, next: 0, best: None });
     }
 
     /// Puts the village where the owner wants it. What was built elsewhere stays there.
-    pub fn move_to(&mut self, l: &Location) -> Result<(), String> {
+    /// `anyway`: also where it looks as if somebody had built.
+    pub fn move_to(&mut self, l: &Location, anyway: bool) -> Result<(), String> {
         if l.dimension != Dimension::Overworld {
             return Err("the Hearth belongs into the overworld".into());
         }
+        let at = l.block();
+        if !anyway && (self.taken.touched(at.x, at.z, 12) || land::suspicious(at.dimension, at.x, at.z, 10)) {
+            return Err("somebody may have built here, or there are trees or a slope. The fire's place is 17 blocks wide and takes the place of all that stands there. /saga hearth here anyway does it all the same".into());
+        }
         self.drop_jobs();
         self.kept = Kept::default();
-        let at = l.block();
+        self.homeless.clear();
+        self.before = taken::there(&[(at.x, at.z)]);
         let y = land::ground(at.dimension, at.x, at.z).map_or(at.y - 1, |g| g.y);
-        self.found(at.x, y, at.z)
+        self.found(at.x, y, at.z, true)
     }
 
     fn drop_jobs(&mut self) {
@@ -145,7 +174,8 @@ impl Village {
         server::release_chunks(&std::mem::take(&mut self.held));
     }
 
-    fn found(&mut self, x: i32, y: i32, z: i32) -> Result<(), String> {
+    fn found(&mut self, x: i32, y: i32, z: i32, chosen: bool) -> Result<(), String> {
+        self.taken.remember(x, z, &std::mem::take(&mut self.before), chosen)?;
         let b = Built::new("plaza", Dimension::Overworld.block(x, y, z), 0);
         b.build()?;
         log(LogLevel::Info, &format!("the Hearth stands at {x} {y} {z}"));
@@ -158,29 +188,57 @@ impl Village {
     /// Has a house of the village built, if it is not.
     pub fn want_house(&mut self, name: &str) {
         let there = self.kept.houses.contains_key(name) || self.jobs.iter().any(|j| matches!(j, Job::House(n, _) if n == name));
-        if self.plaza().is_some() && !there {
+        if self.plaza().is_some() && !there && !self.homeless.contains(name) {
             self.jobs.push_back(Job::House(name.into(), 0));
         }
     }
 
     pub fn want_site(&mut self, id: &str) {
         let there = self.kept.sites.contains_key(id) || self.jobs.iter().any(|j| matches!(j, Job::Site { id: i, .. } if i == id));
-        if self.plaza().is_some() && !there {
+        if self.plaza().is_some() && !there && !self.homeless.contains(id) {
             self.jobs.push_back(Job::Site { id: id.into(), tries: 0, best: None });
         }
     }
 
     /// Where a house goes: its middle and how it is turned, door to the fire.
-    /// `tries`: that many times somebody else's house was already there, so it goes further out.
+    /// `tries`: that many plots were not free, so it goes a bit to the side, and then further out.
     fn plot(&self, name: &str, tries: usize) -> Option<(i32, i32, u8)> {
         let p = self.plaza()?;
         let n = HOUSES.iter().position(|h| h.0 == name)?;
         // Neighbours in time are not neighbours in place, so that the village grows on all sides.
-        let a = ((n * 4) % 9) as f64 * std::f64::consts::TAU / 9.0 - 0.35;
-        let ring = RING + tries as f64 * 15.0;
+        let a = ((n * 4) % 9) as f64 * std::f64::consts::TAU / 9.0 - 0.35 + [0.0, 0.35, -0.35][tries % 3];
+        let ring = RING + (tries / 3) as f64 * 15.0;
         let (dx, dz) = (a.sin() * ring, -a.cos() * ring);
         let turn = if dz.abs() >= dx.abs() { if dz < 0.0 { 0 } else { 2 } } else if dx > 0.0 { 1 } else { 3 };
         Some((p.x + dx.round() as i32, p.z + dz.round() as i32, turn))
+    }
+
+    /// Whether nothing of a player's can be there. Where the owner put the Hearth into old land
+    /// himself, old land will do for the rest as well, if it looks bare (`finish` sees to that).
+    fn free(&self, x: i32, z: i32, half: i32) -> bool {
+        if self.taken.chosen { !self.taken.touched(x, z, half) } else { self.taken.free(x, z, half) }
+    }
+
+    /// Whether one of our own buildings is there.
+    fn ours(&self, x: i32, z: i32, half: i32) -> bool {
+        self.kept.houses.values().chain(self.kept.sites.values()).any(|b| {
+            let (from, to) = b.bounds();
+            from.x - half <= x && x <= to.x + half && from.z - half <= z && z <= to.z + half
+        })
+    }
+
+    /// The next plot from this try on that is free.
+    fn next_plot(&self, name: &str, from: usize) -> Option<usize> {
+        (from..PLOTS).find(|t| self.plot(name, *t).is_some_and(|(x, z, _)| self.free(x, z, 14) && !self.ours(x, z, 9)))
+    }
+
+    fn next_site(&self, story: &Story, id: &str, from: usize) -> Option<usize> {
+        (from..SITES).find(|t| self.site_at(story, id, *t).is_some_and(|(x, z)| self.free(x, z, 22) && !self.ours(x, z, 16)))
+    }
+
+    fn give_up(&mut self, what: &str) {
+        log(LogLevel::Warn, &format!("there is no free land for {what}; it is not built"));
+        self.homeless.insert(what.into());
     }
 
     fn site_at(&self, story: &Story, id: &str, tries: usize) -> Option<(i32, i32)> {
@@ -193,7 +251,32 @@ impl Village {
 
     /// Goes on with what is being built.
     pub fn work(&mut self, story: &Story) -> Option<Stands> {
-        let job = self.jobs.front().cloned()?;
+        let job = match self.jobs.front().cloned()? {
+            // Nobody waits for land that is not free.
+            Job::House(name, tries) => match self.next_plot(&name, tries) {
+                Some(t) => Job::House(name, t),
+                None => {
+                    self.jobs.pop_front();
+                    self.give_up(&name);
+                    return None;
+                }
+            },
+            Job::Site { id, tries, best } if tries != LAST => match self.next_site(story, &id, tries) {
+                Some(tries) => Job::Site { id, tries, best },
+                None if best.is_some() => Job::Site { id, tries: LAST, best },
+                None => {
+                    self.jobs.pop_front();
+                    self.give_up(&id);
+                    return None;
+                }
+            },
+            job => job,
+        };
+        if self.jobs.front() != Some(&job) {
+            // Other land than what is held.
+            server::release_chunks(&std::mem::take(&mut self.held));
+            self.jobs[0] = job.clone();
+        }
         let over = Dimension::Overworld;
         let (x, z, half) = match &job {
             Job::Look { spots, next, .. } => {
@@ -247,7 +330,7 @@ impl Village {
                 if next < spots.len()
                     && let Some((y, bad)) = land::judge(over, x, z, HALF - 4)
                 {
-                    let bad = if bad < 40.0 && land::settled(over, x, z, HALF - 2, 4) { bad + 40.0 } else { bad };
+                    let bad = if self.taken.touched(x, z, NEW) { NEVER } else if bad < 40.0 && land::settled(over, x, z, HALF - 2, 4) { bad + 40.0 } else { bad };
                     if best.is_none_or(|b| bad < b.3) {
                         best = Some((x, y, z, bad));
                     }
@@ -261,8 +344,12 @@ impl Village {
                         }
                     }
                 }
+                if self.taken.touched(x, z, NEW) {
+                    // Somebody was quicker everywhere: the search begins again.
+                    return None;
+                }
                 let y = best.filter(|b| (b.0, b.2) == (x, z)).map(|b| b.1).or_else(|| land::ground(over, x, z).map(|g| g.y))?;
-                if let Err(e) = self.found(x, y.max(server_floor(x, z)), z) {
+                if let Err(e) = self.found(x, y.max(server_floor(x, z)), z, false) {
                     log(LogLevel::Error, &format!("the Hearth cannot be built: {e}"));
                     return None;
                 }
@@ -270,7 +357,7 @@ impl Village {
             }
             Job::Clear(row) => {
                 let next = (row + 8).min(CLEAR + 1);
-                land::clearing(over, x, z, CLEAR as f64, CLEAR as f64 - 5.0, row..next);
+                land::clearing(over, x, z, CLEAR as f64, CLEAR as f64 - 5.0, row..next, &|x, z| self.taken.free(x, z, 0));
                 if next <= CLEAR {
                     self.jobs.push_front(Job::Clear(next));
                 }
@@ -278,7 +365,7 @@ impl Village {
             }
             Job::House(name, tries) => {
                 let (_, _, turn) = self.plot(&name, tries)?;
-                if tries < 12 && land::settled(over, x, z, 10, 2) {
+                if !self.free(x, z, 14) || land::settled(over, x, z, 10, 1) || self.taken.old(x, z, 14) && land::suspicious(over, x, z, 10) {
                     self.jobs.push_front(Job::House(name, tries + 1));
                     return None;
                 }
@@ -295,7 +382,7 @@ impl Village {
                     let edge = |r: f64, l: &Location| m.offset((l.x - m.x) / far * r, 0.0, (l.z - m.z) / far * r);
                     let before = if name == "pond" { 7.5 } else { content::plan(&name).map_or(7.0, |p| p.size[2] as f64 - p.middle[2] as f64 + 1.0) };
                     let _ = before;
-                    land::path(&edge(8.6, &door), &edge((far - 5.0).max(9.0), &door));
+                    land::path(&edge(8.6, &door), &edge((far - 5.0).max(9.0), &door), &|x, z| if self.taken.chosen { !self.taken.touched(x, z, 1) } else { self.taken.free(x, z, 1) });
                 }
                 self.kept.houses.insert(name.clone(), b);
                 self.save();
@@ -305,13 +392,20 @@ impl Village {
                 let s = story.site(&id)?;
                 let judged = land::judge(over, x, z, 8);
                 if let Some((y, bad)) = judged {
-                    let bad = if land::settled(over, x, z, 10, 2) { bad + 40.0 } else { bad };
-                    if best.is_none_or(|b| bad < b.3) {
+                    let half = content::plan(&s.build).map_or(16, |p| p.size[0].max(p.size[2]) / 2 + 2);
+                    let taken = !self.free(x, z, 22) || land::settled(over, x, z, half, 1) || self.taken.old(x, z, 22) && land::suspicious(over, x, z, half);
+                    let bad = if taken { NEVER } else { bad };
+                    if !taken && best.is_none_or(|b| bad < b.3) {
                         best = Some((x, y, z, bad));
+                    }
+                    if tries == LAST && taken {
+                        // Somebody was quicker: the search begins again.
+                        self.jobs.push_front(Job::Site { id, tries: 0, best: None });
+                        return None;
                     }
                     if bad > 7.0 && tries != LAST {
                         // The last look goes back to the best there was.
-                        self.jobs.push_front(Job::Site { id, tries: if tries >= 7 && best.is_some_and(|b| b.3 < 40.0) || tries >= 23 { LAST } else { tries + 1 }, best });
+                        self.jobs.push_front(Job::Site { id, tries: if tries >= 7 && best.is_some() { LAST } else { tries + 1 }, best });
                         return None;
                     }
                     let b = Built::new(&s.build, over.block(x, y, z), 0);
@@ -342,7 +436,7 @@ mod tests {
 
     #[test]
     fn houses_do_not_touch() {
-        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0 };
+        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new() };
         let made = |plan: &str, x, z, turn| Built { plan: plan.into(), dimension: "minecraft:overworld".into(), x, y: 64, z, turn };
         v.kept.houses.insert("plaza".into(), made("plaza", 0, 0, 0));
         let all: Vec<(&str, [i32; 4])> = HOUSES
@@ -361,11 +455,5 @@ mod tests {
                 assert!(apart, "{} and {} touch: {:?} {:?}", a.0, b.0, a.1, b.1);
             }
         }
-    }
-
-    #[test]
-    fn the_search_goes_outward() {
-        let s = spiral(0, 0, 90, 520);
-        assert!(s.len() > 30 && s.iter().all(|(x, z)| (80.0..530.0).contains(&(*x as f64).hypot(*z as f64))));
     }
 }

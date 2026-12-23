@@ -20,7 +20,7 @@ pub fn short(block: &str) -> &str {
 }
 
 /// What stands on the ground and is not ground: air, plants, trees.
-fn above_ground(id: &str) -> bool {
+pub fn above_ground(id: &str) -> bool {
     matches!(id, "air" | "cave_air" | "void_air" | "snow" | "vine" | "bamboo" | "cactus" | "sugar_cane" | "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "leaf_litter" | "pumpkin" | "melon" | "cocoa" | "bee_nest" | "moss_carpet" | "pink_petals" | "wildflowers" | "sweet_berry_bush")
         || ["_log", "_leaves", "_wood", "_mushroom", "mushroom_block", "mushroom_stem", "_tulip", "_sapling", "_propagule", "_roots", "_bush", "_grass", "_azalea"].iter().any(|e| id.ends_with(e))
         || server::has_tag(TagKind::Block, id, "minecraft:flowers")
@@ -216,15 +216,32 @@ pub fn settled(d: Dimension, x: i32, z: i32, half: i32, step: usize) -> bool {
     false
 }
 
+/// Whether old land may have something of a player's in it. This errs on the safe side: a log may
+/// be a wall, and so may a step in the ground. Only a flat hut of plain earth passes for land.
+pub fn suspicious(d: Dimension, x: i32, z: i32, half: i32) -> bool {
+    let (mut low, mut high) = (i32::MAX, i32::MIN);
+    for u in -half..=half {
+        for v in -half..=half {
+            let Some(g) = ground(d, x + u, z + v) else { return true };
+            (low, high) = (low.min(g.y), high.max(g.y));
+            let top = server::highest_block(d, x + u, z + v).unwrap_or(g.y);
+            if g.built || high - low > 4 || (g.y + 1..=top).any(|y| { let b = server::get_block(d.block(x + u, y, z + v)); short(&b).ends_with("_log") || short(&b).ends_with("_wood") }) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Fells the trees round a place, so that one sees the village for the wood. What is left of
 /// the crowns of trees further out decays by itself. Only so many `rows` at once: all of it is
 /// too much for one tick.
-pub fn clearing(d: Dimension, x: i32, z: i32, trunks: f64, crowns: f64, rows: std::ops::Range<i32>) {
+pub fn clearing(d: Dimension, x: i32, z: i32, trunks: f64, crowns: f64, rows: std::ops::Range<i32>, free: &dyn Fn(i32, i32) -> bool) {
     let r = trunks.ceil() as i32;
     for u in rows {
         for v in -r..=r {
             let far = (u as f64).hypot(v as f64);
-            if far > trunks {
+            if far > trunks || !free(x + u, z + v) {
                 continue;
             }
             let Some(top) = server::highest_block(d, x + u, z + v) else { continue };
@@ -268,8 +285,8 @@ pub fn judge(d: Dimension, x: i32, z: i32, half: i32) -> Option<(i32, f64)> {
     Some((middle, uneven * 4.0 + bad / n as f64 * 3.0 + (heights[n - 1] - heights[0]) as f64 * 0.3))
 }
 
-/// A path along the ground from one place to another.
-pub fn path(from: &Location, to: &Location) {
+/// A path along the ground from one place to another, where the ground is `free`.
+pub fn path(from: &Location, to: &Location, free: &dyn Fn(i32, i32) -> bool) {
     let n = flat(from, to).ceil() as i32 * 2;
     let d = from.dimension;
     let mut last = None;
@@ -277,7 +294,7 @@ pub fn path(from: &Location, to: &Location) {
         let t = k as f64 / n.max(1) as f64;
         let (x, z) = ((from.x + (to.x - from.x) * t).floor() as i32, (from.z + (to.z - from.z) * t).floor() as i32);
         for (dx, dz) in [(0, 0), (1, 0), (0, 1)] {
-            let Some(g) = ground(d, x + dx, z + dz) else { continue };
+            let Some(g) = ground(d, x + dx, z + dz).filter(|_| free(x + dx, z + dz)) else { continue };
             let at = d.block(x + dx, g.y, z + dz);
             let block = server::get_block(at);
             let new = if g.wet { "minecraft:spruce_planks" } else if matches!(short(&block), "grass_block" | "dirt" | "podzol" | "coarse_dirt" | "mycelium") { "minecraft:dirt_path" } else if matches!(short(&block), "sand" | "red_sand" | "snow_block" | "mud") { "minecraft:gravel" } else { continue };
@@ -293,7 +310,7 @@ pub fn path(from: &Location, to: &Location) {
         // A light halfway.
         if k == n / 2 && last.is_none() {
             let (sx, sz) = ((to.z - from.z).signum() as i32 * 2, -(to.x - from.x).signum() as i32 * 2);
-            if let Some(g) = ground(d, x + sx, z + sz).filter(|g| !g.wet && !g.built) {
+            if let Some(g) = ground(d, x + sx, z + sz).filter(|g| !g.wet && !g.built && free(x + sx, z + sz)) {
                 let post = d.block(x + sx, g.y, z + sz);
                 let _ = server::set_block(post.offset(0, 1, 0), "minecraft:cobblestone_wall");
                 let _ = server::set_block(post.offset(0, 2, 0), "minecraft:spruce_fence");
