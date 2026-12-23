@@ -7,6 +7,7 @@ pub mod assembly;
 pub mod cargo;
 pub mod compendium;
 pub mod portal;
+pub mod cogs;
 pub mod sandpaper;
 pub mod trainmap;
 pub mod visuals;
