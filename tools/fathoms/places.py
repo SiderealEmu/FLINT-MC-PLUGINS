@@ -6,7 +6,7 @@ import json, math
 
 import kit
 from common import FILES
-from kit import CHAIN, DEEP, NS, OCEAN, SIDES, TAU, Build, fire, lamp, land, log, on_ground, slab, stairs, st, trapdoor
+from kit import CHAIN, NS, SIDES, TAU, Build, fire, lamp, log, on_ground, slab, stairs
 
 WATER = 'water[level=0]'
 FLOOR = on_ground(floor=True)
@@ -18,7 +18,7 @@ HULL = {'waxed_oxidized_cut_copper': 5, 'waxed_oxidized_copper': 4, 'waxed_weath
 STEEL = {'iron_block': 5, 'polished_andesite': 2, 'light_gray_concrete': 3}
 PLANK = {'dark_oak_planks': 4, 'spruce_planks': 3, 'oak_planks': 1}
 PEARL = f'{NS}:pearl_block'
-SEAS = land(OCEAN, DEEP)
+SEAS, DEEP = [f'#{NS}:open_sea'], [f'#{NS}:deep_floor']
 PLANTS = ['sea_pickle[pickles=3,waterlogged=true]', 'seagrass', 'tube_coral_fan[waterlogged=true]', 'brain_coral[waterlogged=true]', 'horn_coral_fan[waterlogged=true]', 'fire_coral[waterlogged=true]']
 
 
@@ -230,7 +230,7 @@ def whale():
         if (x, 1, z) not in c.b and (x, 0, z) in c.b and '[' not in c.b[x, 0, z]:
             c.set(x, 1, z, c.r.choice(['dead_tube_coral_fan[waterlogged=true]', 'dead_horn_coral[waterlogged=true]', 'sea_pickle[pickles=4,waterlogged=true]', 'red_mushroom_block' if False else 'dead_fire_coral_fan[waterlogged=true]']))
     c.champion(6, 7, -4, 'hammerhead'); c.champion(-8, 8, 6, 'hammerhead'); c.champion(3, 1, 9, 'reefcrab'); c.champion(-4, 1, -8, 'reefcrab')
-    sea('whale_fall', 'Whale Fall', 'One animal fell. A whole town moved in.', c, 'medium', 9, icon='bone_block')
+    sea('whale_fall', 'Whale Fall', 'One animal fell. A whole town moved in.', c, 'medium', 9, lands=DEEP, icon='bone_block')
 
 
 def submarine():
@@ -301,7 +301,7 @@ def submarine():
     c.guard(4, 4, -18, 'drowned', 'Lost Crew', head='copper_helmet', hand='trident', health=28); c.guard(3, 4, -9, 'drowned', 'Lost Crew', head='copper_helmet', health=28)
     c.champion(-3, 2, 19, 'deepdiver')
     assert not leaks(c), leaks(c)[:9]
-    sea('lost_submarine', 'Lost Submarine', 'Number seven of six. No harbour admits to having built it.', c, 'medium', 8, icon='iron_block', dry=True)
+    sea('lost_submarine', 'Lost Submarine', 'Number seven of six. No harbour admits to having built it.', c, 'medium', 8, lands=DEEP, icon='iron_block', dry=True)
 
 
 def village():
@@ -341,9 +341,9 @@ def village():
         for q in ((5, 21), (5, 27), (2, 24), (8, 24)):
             c.box(q[0] - (q[0] == 5), y, q[1] - (q[0] != 5), q[0] + (q[0] == 5), y, q[1] + (q[0] != 5), WATER)
     c.box(2, 12, 21, 8, 12, 27, STONE); c.box(4, 12, 23, 6, 12, 25, WATER)
-    for k in range(4):
+    for k in range(3):
         c.box(2 + k - 1, 19 + k * 2, 21 + k - 1, 8 - k + 1, 20 + k * 2, 27 - k + 1, 'dark_prismarine')
-    c.box(5, 27, 24, 5, 29, 24, 'waxed_oxidized_copper')
+    c.box(5, 25, 24, 5, 26, 24, 'waxed_oxidized_copper')
     c.set(5, 17, 24, 'waxed_oxidized_copper'); c.set(5, 16, 24, 'iron_block')  # no bell: this one was taken
     for z in range(9, 17, 2):
         for x in (3, 7):
@@ -362,7 +362,7 @@ def village():
         x, z = c.r.randint(-24, 24), c.r.randint(-24, 24)
         if (x, 1, z) not in c.b and c.b.get((x, 0, z)) in ('mud', 'gravel', 'clay', 'coarse_dirt'):
             c.set(x, 1, z, 'seagrass')
-    sea('drowned_village', 'Drowned Village', 'The sea rose one night. The lamps have not noticed.', c, 'medium', 9, icon='sea_lantern', radius=26, uneven=(9, 5))
+    sea('drowned_village', 'Drowned Village', 'The sea rose one night. The lamps have not noticed.', c, 'medium', 9, lands=DEEP, icon='sea_lantern', radius=26, uneven=(9, 5))
 
 
 def market():
@@ -513,7 +513,7 @@ def station():
         c.box(k - 5, 1, -14, k - 5, 2, -13, 'waxed_weathered_copper' if k % 5 else 'waxed_oxidized_cut_copper')
     seal(c, glass)
     assert not leaks(c), leaks(c)[:9]
-    sea('deep_station', 'Deep Station', 'They were paid by the ton. The last shift never clocked out.', c, 'large', 8, lands=[f'#{NS}:deep_floor'], icon='sea_lantern', dry=True, uneven=(15, 7))
+    sea('deep_station', 'Deep Station', 'They were paid by the ton. The last shift never clocked out.', c, 'large', 8, lands=DEEP, icon='sea_lantern', dry=True, uneven=(15, 7))
 
 
 def maw():
@@ -574,7 +574,7 @@ def maw():
             if c.b.get((x, y, z)) == WATER and '[' not in c.b.get((x, y - 1, z), '['):
                 c.set(x, y, z, c.r.choice(['sea_pickle[pickles=2,waterlogged=true]', 'magma_block', 'dead_brain_coral[waterlogged=true]']))
                 break
-    sea('krakens_maw', "The Kraken's Maw", 'Ships do not sink here. They are swallowed.', c, 'large', 8, lands=[f'#{NS}:deep_floor'], boss='kraken', icon='crying_obsidian', uneven=(16, 7), radius=32)
+    sea('krakens_maw', "The Kraken's Maw", 'Ships do not sink here. They are swallowed.', c, 'large', 8, lands=DEEP, boss='kraken', icon='crying_obsidian', uneven=(16, 7), radius=32)
 
 
 def city():
@@ -638,7 +638,7 @@ def city():
             c.box(x - w, h + 1, z - d, x + w, h + 1, z + d, 'dark_prismarine'); c.box(x - w + 1, h + 2, z - d + 1, x + w - 1, h + 2, z + d - 1, 'dark_prismarine'); c.set(x, h, z, 'sea_lantern')
     # the ring of houses, by quarters, with towers at the corners
     for sx, sz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-        tower(sx * 33, sz * 33, 6, 24 + 3 * (sx + sz), {'dark_prismarine': 3, 'waxed_oxidized_cut_copper': 2})
+        tower(sx * 33, sz * 33, 6, 13 + 2 * (sx + sz), {'dark_prismarine': 3, 'waxed_oxidized_cut_copper': 2})
         for x, z, w, d, h in ((12, 34, 4, 4, 6), (12, 46, 5, 4, 5), (22, 42, 4, 5, 6), (34, 12, 4, 4, 6), (46, 12, 4, 5, 5), (43, 23, 5, 4, 7)):
             house(sx * x, sz * z, w, d, h, c.r.random() < .45)
         for x, z in ((24, 24), (8, 27), (27, 8)):
@@ -690,7 +690,7 @@ def city():
         c.champion(sx * 28, 2, sz * 20, 'tigershark' if sx * sz > 0 else 'lumajelly'); c.guard(sx * 20, 1, sz * 28, 'drowned', 'City Guard', head='golden_helmet', chest='golden_chestplate', hand='trident', health=30)
         c.guard(sx * 40, 1, sz * 10, 'drowned', 'City Guard', head='golden_helmet', hand='trident', health=30); c.champion(sx * 14, 7, sz * 38, 'moonjelly')
     garden(c, 26, 54, 260)
-    sea('sunken_city', 'The Sunken City', 'It did not sink. It was invited.', c, 'large', 11, lands=[f'#{NS}:deep_floor'], boss='empress', icon='prismarine_bricks', uneven=(18, 7), radius=44)
+    sea('sunken_city', 'The Sunken City', 'It did not sink. It was invited.', c, 'large', 11, lands=DEEP, boss='empress', icon='prismarine_bricks', uneven=(18, 7), radius=44)
 
 
 def draw():

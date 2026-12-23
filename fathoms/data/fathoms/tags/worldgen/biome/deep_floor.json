@@ -1,1 +1,1 @@
-{"values":["#minecraft:is_deep_ocean"]}
+{"values":["minecraft:deep_ocean","minecraft:deep_cold_ocean","minecraft:deep_lukewarm_ocean","fathoms:abyssal_plain","fathoms:lantern_deep","fathoms:smoker_fields","fathoms:whalefall_flats","fathoms:titan_kelp_forest","fathoms:sargasso_sea",{"id":"wildlands:thermal_vents","required":false}]}

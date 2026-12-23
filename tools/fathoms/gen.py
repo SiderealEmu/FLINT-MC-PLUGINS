@@ -56,8 +56,12 @@ def everything():
     for t, ids in waters.TAGS.items():
         put(f'minecraft/tags/worldgen/biome/{t}', {'values': ids})
     put(f'{NS}/tags/worldgen/biome/deep_sea', {'values': [f'{NS}:{b}' for b in waters.BIOMES]})
-    # Where the great places may stand: every deep sea there is.
-    put(f'{NS}/tags/worldgen/biome/deep_floor', {'values': ['#minecraft:is_deep_ocean']})
+    # Where the places may stand: every sea without ice on it, with those of Wildlands if it is there.
+    # The icebergs reach down to the ground and would bury them; the kelp forest of Wildlands would hide them.
+    deep = ['minecraft:deep_ocean', 'minecraft:deep_cold_ocean', 'minecraft:deep_lukewarm_ocean'] + [i for i in waters.TAGS['is_deep_ocean'] if 'frost' not in i] + [{'id': 'wildlands:thermal_vents', 'required': False}]
+    put(f'{NS}/tags/worldgen/biome/deep_floor', {'values': deep})
+    theirs = [{'id': f'wildlands:{b}', 'required': False} for b in ('seagrass_meadows', 'coral_gardens')]
+    put(f'{NS}/tags/worldgen/biome/open_sea', {'values': [f'#{NS}:deep_floor'] + [f'minecraft:{b}ocean' for b in ('', 'cold_', 'lukewarm_', 'warm_')] + waters.TAGS['is_ocean'] + theirs})
     places.draw()
     put(f'{NS}/tags/worldgen/structure/places', {'values': [f"{NS}:{p['id']}" for p in PLACES]})
     chests.draw()
