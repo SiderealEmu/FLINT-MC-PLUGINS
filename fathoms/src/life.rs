@@ -38,13 +38,16 @@ pub struct Life {
     /// When each was last given air. They are made like dolphins, who come up for it.
     aired: HashMap<i32, u64>,
     stung: HashMap<i32, u64>,
+    /// Who is on its way to a player, and when each may bite again.
+    chasing: HashSet<i32>,
+    bitten: HashMap<i32, u64>,
     calm: bool,
     spawns: bool,
 }
 
 impl Life {
     pub fn new(rules: config::Life, rng: Rng) -> Life {
-        Life { rules, rng, guests: HashSet::new(), angry: HashMap::new(), charged: HashMap::new(), shocks: Vec::new(), aired: HashMap::new(), stung: HashMap::new(), calm: false, spawns: true }
+        Life { rules, rng, guests: HashSet::new(), angry: HashMap::new(), charged: HashMap::new(), shocks: Vec::new(), aired: HashMap::new(), stung: HashMap::new(), chasing: HashSet::new(), bitten: HashMap::new(), calm: false, spawns: true }
     }
 
     /// Every ten ticks.
@@ -60,6 +63,10 @@ impl Life {
         }
         for p in &swimmers {
             self.mind(p, now);
+        }
+        let up = !self.calm;
+        for p in players.iter().filter(|p| up && fights(p) && p.location.dimension == Dimension::Overworld && !wet(p)) {
+            self.patrol(p, now);
         }
         if self.spawns && now % 40 < 10 {
             for p in players.iter().filter(|p| p.location.dimension == Dimension::Overworld && p.game_mode != GameMode::Spectator) {
@@ -148,6 +155,8 @@ impl Life {
         self.angry.retain(|id, _| there(id));
         self.charged.retain(|id, _| there(id));
         self.aired.retain(|id, _| there(id));
+        self.chasing.retain(there);
+        self.bitten.retain(|id, _| there(id));
         self.stung.retain(|id, _| players.iter().any(|p| p.id == *id));
     }
 
@@ -189,24 +198,56 @@ impl Life {
                 && far < 22.0
                 && match c.way {
                     Way::Hunts | Way::Shocks => far < 13.0 || angry,
-                    Way::Stalks => p.health < p.max_health * 0.55 || angry,
+                    // The Kraken's sharks are not here to circle.
+                    Way::Stalks => p.health < p.max_health * 0.55 || angry || e.data("helps").is_some(),
                     _ => angry,
                 };
-            match (server::attack_target(e.id), wants) {
-                (None, true) => {
-                    let _ = server::set_attack_target(e.id, Some(p.id));
+            if !wants {
+                if self.chasing.remove(&e.id) {
+                    e.stop_walking();
                 }
-                (Some(t), false) if t == p.id => {
-                    let _ = server::set_attack_target(e.id, None);
-                }
-                _ => {}
+                continue;
             }
-            if c.way == Way::Shocks && wants && far < SHOCK - 0.5 && self.charged.get(&e.id).is_none_or(|t| now > *t) {
+            // Left to itself, a dolphin of the game would rather play than go at anybody.
+            self.chase(&e, p, 1.1 + 0.6 * c.scale, c.damage as f32, now);
+            if c.way == Way::Shocks && far < SHOCK - 0.5 && self.charged.get(&e.id).is_none_or(|t| now > *t) {
                 self.charged.insert(e.id, now + 110);
                 self.shocks.push((now + 20, e.id));
                 let _ = e.play("shock");
                 particles("minecraft:electric_spark", &up(&e.location, 0.5), 40, 0.9, 0.2);
                 sound("minecraft:block.beacon.activate", e.location, 0.7, 2.0);
+            }
+        }
+    }
+
+    /// Go at a player: there, and then bite. Whoever has a target of the game's kind cannot be
+    /// sent, so it has none.
+    fn chase(&mut self, e: &Entity, p: &Player, reach: f64, damage: f32, now: u64) {
+        if server::attack_target(e.id).is_some() {
+            let _ = server::set_attack_target(e.id, None);
+        }
+        self.chasing.insert(e.id);
+        if e.location.distance(&p.location) >= reach {
+            let _ = e.walk_to(p.location, 1.5);
+        } else if self.bitten.get(&e.id).is_none_or(|t| now > *t) {
+            self.bitten.insert(e.id, now + 40);
+            let _ = e.play("attack");
+            server::damage(p.id, damage, Some(e.id));
+        }
+    }
+
+    /// Drowned leave whoever is dry alone by day. Ours, on the dry floors of the places down
+    /// here, do not know what day is.
+    fn patrol(&mut self, p: &Player, now: u64) {
+        for e in server::entities_near(p.location, 14.0) {
+            if !matches!(e.kind.as_str(), "fathoms:deepdiver" | "fathoms:foreman") || e.health <= 0.0 || server::attack_target(e.id).is_some() {
+                continue;
+            }
+            let (eyes, to) = (up(&e.location, 1.6), p.eyes());
+            let (way, far) = way(&eyes, &to);
+            if server::raycast(eyes, way, far, RayStops::BLOCKS, Some(e.id)).is_none() {
+                let damage = server::attribute(e.id, "attack_damage").unwrap_or(5.0);
+                self.chase(&e, p, 2.2, damage as f32, now);
             }
         }
     }
@@ -222,14 +263,13 @@ impl Life {
     }
 
     /// A player hurt one: it remembers, and so does its family.
-    pub fn hurt(&mut self, e: &Entity, by: i32, now: u64) {
+    pub fn hurt(&mut self, e: &Entity, now: u64) {
         let Some(c) = creatures::of(&e.kind) else { return };
         if c.like != "minecraft:dolphin" || c.way == Way::Gentle {
             return;
         }
         for f in server::entities_near(e.location, 18.0).iter().filter(|f| f.kind == e.kind) {
             self.angry.insert(f.id, now + 600);
-            let _ = server::set_attack_target(f.id, Some(by));
         }
     }
 

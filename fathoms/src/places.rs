@@ -49,7 +49,7 @@ impl Size {
     fn grid(self) -> (f64, f64) {
         match self {
             Size::Small => (8.0, 5.0),
-            Size::Medium => (15.0, 11.0),
+            Size::Medium => (12.0, 9.0),
             Size::Large => (24.0, 17.0),
         }
     }

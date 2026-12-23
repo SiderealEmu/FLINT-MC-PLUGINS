@@ -229,7 +229,7 @@ impl Plugin for Fathoms {
         let player = attacker.and_then(server::get_player);
         if let Some(p) = &player {
             self.dive.struck(p, &entity, &cause, now);
-            self.life.hurt(&entity, p.id, now);
+            self.life.hurt(&entity, now);
         }
         self.fight.hurt(&entity, amount, &cause, attacker)
     }

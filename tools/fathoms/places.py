@@ -230,7 +230,7 @@ def whale():
         if (x, 1, z) not in c.b and (x, 0, z) in c.b and '[' not in c.b[x, 0, z]:
             c.set(x, 1, z, c.r.choice(['dead_tube_coral_fan[waterlogged=true]', 'dead_horn_coral[waterlogged=true]', 'sea_pickle[pickles=4,waterlogged=true]', 'red_mushroom_block' if False else 'dead_fire_coral_fan[waterlogged=true]']))
     c.champion(6, 7, -4, 'hammerhead'); c.champion(-8, 8, 6, 'hammerhead'); c.champion(3, 1, 9, 'reefcrab'); c.champion(-4, 1, -8, 'reefcrab')
-    sea('whale_fall', 'Whale Fall', 'One animal fell. A whole town moved in.', c, 'medium', 9, lands=DEEP, icon='bone_block')
+    sea('whale_fall', 'Whale Fall', 'One animal fell. A whole town moved in.', c, 'medium', 12, lands=DEEP, icon='bone_block')
 
 
 def submarine():
@@ -301,7 +301,7 @@ def submarine():
     c.guard(4, 4, -18, 'drowned', 'Lost Crew', head='copper_helmet', hand='trident', health=28); c.guard(3, 4, -9, 'drowned', 'Lost Crew', head='copper_helmet', health=28)
     c.champion(-3, 2, 19, 'deepdiver')
     assert not leaks(c), leaks(c)[:9]
-    sea('lost_submarine', 'Lost Submarine', 'Number seven of six. No harbour admits to having built it.', c, 'medium', 8, lands=DEEP, icon='iron_block', dry=True)
+    sea('lost_submarine', 'Lost Submarine', 'Number seven of six. No harbour admits to having built it.', c, 'medium', 12, lands=DEEP, icon='iron_block', dry=True)
 
 
 def village():
@@ -362,7 +362,7 @@ def village():
         x, z = c.r.randint(-24, 24), c.r.randint(-24, 24)
         if (x, 1, z) not in c.b and c.b.get((x, 0, z)) in ('mud', 'gravel', 'clay', 'coarse_dirt'):
             c.set(x, 1, z, 'seagrass')
-    sea('drowned_village', 'Drowned Village', 'The sea rose one night. The lamps have not noticed.', c, 'medium', 9, lands=DEEP, icon='sea_lantern', radius=26, uneven=(9, 5))
+    sea('drowned_village', 'Drowned Village', 'The sea rose one night. The lamps have not noticed.', c, 'medium', 11, lands=DEEP, icon='sea_lantern', radius=26, uneven=(9, 5))
 
 
 def market():
@@ -416,7 +416,7 @@ def market():
             c.box(a, 2, b, a, 4, b, 'spruce_fence')
     c.mob(-13, 2, 5, 'villager', VillagerData={'profession': 'minecraft:fisherman', 'level': 3, 'type': 'minecraft:swamp'}); c.mob(13, 2, -2, 'villager', VillagerData={'profession': 'minecraft:cartographer', 'level': 2, 'type': 'minecraft:savanna'})
     c.mob(1, 2, 14, 'villager', VillagerData={'profession': 'minecraft:butcher', 'level': 2, 'type': 'minecraft:plains'}); c.mob(-3, 2, -3, 'cat'); c.mob(4, 2, 15, 'parrot') if False else None
-    sea('sea_market', 'Sea Market', 'It ties up wherever the fishing is good. Pearls are as good as money here.', c, 'medium', 9, height=on_ground(), icon='barrel', radius=20, uneven=(1, 1), dry=True)
+    sea('sea_market', 'Sea Market', 'It ties up wherever the fishing is good. Pearls are as good as money here.', c, 'medium', 2, height=on_ground(), icon='barrel', radius=20, uneven=(1, 1), dry=True)
 
 
 # ================================================================ large
@@ -513,7 +513,7 @@ def station():
         c.box(k - 5, 1, -14, k - 5, 2, -13, 'waxed_weathered_copper' if k % 5 else 'waxed_oxidized_cut_copper')
     seal(c, glass)
     assert not leaks(c), leaks(c)[:9]
-    sea('deep_station', 'Deep Station', 'They were paid by the ton. The last shift never clocked out.', c, 'large', 8, lands=DEEP, icon='sea_lantern', dry=True, uneven=(15, 7))
+    sea('deep_station', 'Deep Station', 'They were paid by the ton. The last shift never clocked out.', c, 'large', 12, lands=DEEP, icon='sea_lantern', dry=True, uneven=(15, 7))
 
 
 def maw():

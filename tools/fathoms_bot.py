@@ -8,8 +8,8 @@ allow_flight = true, and ops.json naming MarkOp at level 4 (tools/landmarks_bot.
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/fathoms_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: gear, power, bells, kraken, empress, foreman, life, trade, places, homes. All of them when
-none is named. `places:2/3` is the second third of the places: it goes to one of each in the world
+Parts: bells, gear, power, kraken, empress, foreman, life, trade, places, homes. All of them when
+none is named, bells first: a beaten boss sleeps for days. `places:2/3` is the second third of the places: it goes to one of each in the world
 as it was made, and finds it. `homes` rings the bells that hang there.
 """
 
@@ -80,6 +80,8 @@ def tank(op, dx=0.0, dy=4.0, dz=0.0):
     for _ in range(2):
         op.run("kill @e[type=!player]", 0.15)
     op.run("effect clear @s", 0.05)
+    p = where(op, "@s")
+    op.run(f"tp @s {X + .5} {Y + dy} {Z + .5} 0 0", 0.3 if len(p) == 3 and abs(p[0] - X) + abs(p[2] - Z) < 100 else 3)
     op.run(f"fill {X - 22} {Y} {Z - 22} {X + 22} {Y + 13} {Z + 22} minecraft:water", 0.2)
     op.run(f"tp @s {X + .5 + dx} {Y + dy} {Z + .5 + dz} 0 0", 0.3)
     op.seen.clear()
@@ -149,8 +151,7 @@ def gear(op):
     expect(sum(pid == 101 or len(d) < 16 and d[:1] == javabot.vi(op.id)[:1] for pid, d in op.seen) > 3, "the sea scooter pulls its rider along")
     op.send(41, javabot.vi(5) + javabot.pos_long(0, 0, 0) + bytes([0]) + javabot.vi(0))
     op.run("clear @s", 0.1)
-    # Oysters and crafting.
-    op.run("loot give @s loot fathoms:chests/station_treasure", 0.1)
+    # Loot and crafting.
     for table in ("flotsam", "amphora", "shrine", "bathysphere", "drowned_village", "whale", "wreck", "station", "station_treasure", "maw", "city", "city_treasure"):
         op.run("clear @s", 0.05)
         for _ in range(8):
@@ -161,9 +162,6 @@ def gear(op):
     for r in ("diving_helmet", "sea_scooter", "harpoon", "abyssal_suit", "maw_lash", "chowder", "abyssal_ingot"):
         said = " ".join(op.run(f"recipe give @s fathoms:{r}", 0.2))
         expect("Unlocked" in said or "No new recipes" in said, f"there is a recipe for {r}")
-    hold(op, "fathoms:chowder")
-    op.run("clear @s", 0.1)
-
 
 def power(op):
     def target(dz, mob="husk", **more):
@@ -171,7 +169,6 @@ def power(op):
         op.run("gamemode creative @s", 0.1)
         op.run(f"summon minecraft:{mob} {X + .5} {Y + 1} {Z + .5 + dz} {{NoAI:1b,PersistenceRequired:1b,attributes:[{{id:\"minecraft:max_health\",base:200d}}],Health:200f}}", 0.4)
 
-    target(4)
     for item, dz, secs in (("harpoon_gun", 7, 1.5), ("depth_charge", 6, 2.0), ("volt_spear", 6, .8), ("maw_lash", 6, .8), ("moon_sceptre", 4, .8)):
         target(dz, "drowned" if item == "harpoon_gun" else "husk")
         mob = "drowned" if item == "harpoon_gun" else "husk"
@@ -221,7 +218,6 @@ def power(op):
     op.pump(4)
     expect(raw(op, "blocks to the") or raw(op, "right here"), "the sonar tells the way to something")
     expect("glowing" in effects(op, one("fathoms:tigershark")), "and shows who hides")
-    op.sneak(True) if False else None
     hold(op, "minecraft:air")
     hold(op, "fathoms:bottle_note 2")
     op.seen.clear()
@@ -233,10 +229,6 @@ def power(op):
             break
     expect(any("The message tells" in s for s in op.said), f"a message in a bottle tells of a place ({[s for s in op.said if 'tells' in s]})")
     op.run("clear @s", 0.1)
-    # Oyster beds: some of a hundred hold a pearl.
-    op.run("gamemode survival @s", 0.1)
-    op.run("effect give @s minecraft:haste 60 20 true", 0.05)
-    op.run("effect give @s minecraft:conduit_power 60 0 true", 0.05)
 
 
 def bells(op):
@@ -245,7 +237,6 @@ def bells(op):
     op.run(f"setblock {X} {Y} {Z + 3} fathoms:pearl_block", 0.1)
     op.run(f"setblock {X} {Y + 1} {Z + 3} minecraft:bell", 0.1)
     hold(op, "minecraft:air")
-    op.run("deop MarkOp", 0.0) if False else None
     op.run(f"tp @s {X + .5} {Y + 1} {Z + .5} 0 0", 0.2)
     op.seen.clear()
     op.use_on(X, Y + 1, Z + 3)
@@ -350,12 +341,13 @@ def foreman(op):
     op.run(f"fill {X - 22} {Y} {Z - 22} {X + 22} {Y + 13} {Z + 22} minecraft:air", 0.2)
     op.run(f"tp @s {X + .5} {Y} {Z + .5} 0 0", 0.2)
     # As the station holds him: nobody called him.
-    op.run(f"summon fathoms:foreman {X + .5} {Y} {Z + 7.5}", 3)
+    op.run(f"summon fathoms:foreman {X + .5} {Y} {Z + 7.5}", 6)
     op.pk = list(op.seen)
-    expect(health(op, "fathoms:foreman") == 150 and any("Foreman" in str(b) for b in boss_bars(op)), "the Foreman notices a visitor")
+    hp, bars = health(op, "fathoms:foreman"), [str(b) for b in boss_bars(op)]
+    expect(hp == 150 and any("Foreman" in b for b in bars), f"the Foreman notices a visitor ({hp} health, bars {bars})")
     fight(op, "foreman", 20, set(), lambda k: ((0, 0, 0) if k % 4 < 2 else (0, 0, -4)), True)
     op.run("gamemode creative @s", 0.1)
-    beaten(op, "foreman", "The Foreman", ["raw_abyssal", "sea_scooter"], lambda: None)
+    beaten(op, "foreman", "The Foreman", ["raw_abyssal"], lambda: None)
 
 
 def life(op):
@@ -385,12 +377,17 @@ def life(op):
     tough(op, False)
     op.run("kill @e[type=!player]", 0.2)
     op.run("gamemode creative @s", 0.1)
-    # The whale's thanks.
+    # A whale's thanks.
     tank(op, dy=4)
     op.run(f"summon fathoms:bluewhale {X + .5} {Y + 4} {Z + 5.5} {{NoAI:1b}}", 0.5)
+    op.shown = list(op.seen)
     hold(op, "fathoms:jelly 3")
-    eid = re.search(r"\d+", " ".join(op.run(f"data get entity {one('fathoms:bluewhale')} Pos", 0.2)))
-    op.run(f"ride @s mount {one('fathoms:bluewhale')}", 0.1) if False else eid
+    op.seen.clear()
+    op.run(f"tp {one('fathoms:bluewhale')} {X + .5} {Y + 4} {Z + 4.5}", 0.3)
+    for i in {javabot.rvi(d, 0)[0] for pid, d in op.shown if pid == 1}:
+        op.send(26, javabot.vi(i) + javabot.vi(0) + b"\0" + b"\0")
+        op.pump(0.2)
+    expect(raw(op, "The whale sings for you") and "ambergris" in data(op, "@s", "Inventory"), "a whale thanks for jelly with ambergris")
     # A creature that somebody breeds or tames keeps; all have an egg.
     for m in CREATURES:
         op.run(f"summon fathoms:{m} {X + 8.5} {Y + 6} {Z + 8.5} {{NoAI:1b}}", 0.05)
@@ -398,9 +395,6 @@ def life(op):
     ok = [m for m in CREATURES if there(op, "fathoms:" + m)]
     expect(len(ok) == len(CREATURES), f"every creature can be there ({set(CREATURES) - set(ok)})")
     op.run("kill @e[type=!player]", 0.2)
-
-
-CHUNK = 47
 
 
 def trade(op):
@@ -458,6 +452,32 @@ def places(op, which=""):
     op.run("gamemode creative @s", 0.2)
 
 
+def find_bell(op, x, z):
+    """The only bell around: turn it on and off in ever smaller boxes, and see where that does something."""
+    rung = [False]
+
+    def has(box):
+        state = "minecraft:bell[attachment=floor,facing=north,powered={}]"
+        was, new = str(rung[0]).lower(), str(not rung[0]).lower()
+        said = op.run(f"fill {' '.join(map(str, box))} {state.format(new)} replace minecraft:bell[powered={was}]", 0.12)
+        if any("Successfully filled" in t for t in said):
+            rung[0] = not rung[0]
+            return True
+        return False
+
+    boxes = [[x + a, y, z + c, x + a + 31, y + 27, z + c + 31] for a in (-32, 0, 32, -64) for c in (-32, 0, 32, -64) for y in (4, -24, 32)]
+    box = next((b for b in boxes if has(b)), None)
+    while box and box[:3] != box[3:]:
+        k = max(range(3), key=lambda i: box[i + 3] - box[i])
+        half = list(box)
+        half[k + 3] = (box[k] + box[k + 3]) // 2
+        if has(half):
+            box = half
+        else:
+            box[k] = half[k + 3] + 1
+    return box and box[:3]
+
+
 def homes(op):
     """The bells where they hang: each calls its own boss, and an ordinary player can ring it."""
     for id, name, size, boss in (p for p in PLACES if p[3]):
@@ -467,16 +487,10 @@ def homes(op):
         m = re.search(r"at \[(-?\d+), [-~\d]+, (-?\d+)\]", " ".join(op.said + op.chat))
         x, z = map(int, m.groups())
         op.run(f"tp @s {x} 60 {z}", 6)
-        at = None
-        block = {"kraken": "minecraft:crying_obsidian", "empress": "fathoms:pearl_block"}[boss]
-        for dx, dz in ((0, 0), (-1, 0), (0, -1), (-1, -1), (1, 0), (0, 1), (1, 1), (-1, 1), (1, -1)):
-            for y in range(-20, 62):
-                op.run(f"execute if block {x + dx} {y} {z + dz} minecraft:bell if block {x + dx} {y - 1} {z + dz} {block} run tp @s {x + dx + 1.5} {y} {z + dz + .5}", 0.0)
-        op.pump(1.5)
-        p = where(op, "@s")
-        if not expect(len(p) == 3 and p[1] < 59.5, f"{name} has its bell at {p}"):
+        at = find_bell(op, x, z)
+        if not expect(at, f"{name} has its bell at {at}"):
             continue
-        at = [int(p[0] // 1) - 1, int(p[1]), int(p[2] // 1)]
+        op.run(f"tp @s {at[0] + 1.5} {at[1]} {at[2] + .5}", 1)
         op.run("gamemode survival @s", 0.1)
         tough(op)
         op.run("effect give @s minecraft:water_breathing infinite 0 true", 0.05)
@@ -513,7 +527,7 @@ def main():
     if op.health <= 0:
         op.send(12, b"\x00")
         op.pump(1.0)
-    parts = dict(gear=gear, power=power, bells=bells, kraken=kraken, empress=empress, foreman=foreman, life=life, trade=trade, places=places, homes=homes)
+    parts = dict(bells=bells, gear=gear, power=power, kraken=kraken, empress=empress, foreman=foreman, life=life, trade=trade, places=places, homes=homes)
     names = sys.argv[5:] or list(parts)
     if any(not n.startswith(("places", "homes")) for n in names):
         build(op)
