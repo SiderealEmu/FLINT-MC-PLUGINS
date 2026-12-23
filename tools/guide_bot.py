@@ -124,11 +124,11 @@ def main():
     # Someone the owner lets manage, below the level /plugins asks for.
     op.run("perm player Reader add guide.manage", 0.5)
     m = Menu(me).open("guide maps")
-    m.pick("Switch off").pick("Switch off", 0.2).wait("Maps")
+    m.pick("Switch off").pick("Switch off", 0.2).wait("MAPS")
     expect("Switched off" in m.body, f"the permission guide.manage is enough ({m.body[:60]!r})")
     op.run("perm player Reader remove guide.manage", 0.5)
     m.pick("Switch on")
-    expect(m.title == "Plugins on this server", f"and without it an old button leads nowhere ({m.title!r})")
+    expect(m.title == "PLUGINS", f"and without it an old button leads nowhere ({m.title!r})")
     Menu(op).open("guide maps").pick("Switch on").pick("Switch on", 0.2).wait("Maps")
     s = suggestions(op, "guide ")
     expect(s and {"create", "maps"} <= set(s[1]), f"names complete ({s})")

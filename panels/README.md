@@ -1,8 +1,11 @@
 # Panels: screens of a plugin's own
 
 A small library, no plugin. It draws a dark panel with a gold edge on Java and on Bedrock,
-from one description: a title, up to twenty cards in four columns or a list of rows, four
-buttons below and five tabs at the side. `skills/src/screens.rs` is the example to read.
+from one description: a title; up to twenty cards in four columns, a list of rows, or words to
+read; four buttons below and five tabs at the side. It gives the game's own forms and chest
+screens the same look. Every plugin here uses it, so that no screen looks like the game's plain
+menu. Examples to read: `guide/src/screens.rs` (lists and texts), `skills/src/screens.rs` (cards),
+`waystones/src/screens.rs` (long lists that change).
 
 ```rust
 // content(): the font, the art and your own 16x16 icons go into the server's pack.
@@ -14,26 +17,47 @@ panels.show(player, panel)?;   // `panels` is a Panels, kept by the plugin
 ```
 
 Hand the plugin's `on_menu_click`, `on_menu_close` and `on_form_response` to `clicked`,
-`closed` and `answered`: they say what was pressed (`Press`). `drawn(player)` is false for a
-Java player without the pack; show such a player something plain. On Bedrock a server is not
-told whether the pack was taken, so give players a command for the plain way.
+`closed` and `answered`: they say what was pressed (`Press`).
+
+- A list of any length turns its own pages. Such a list has only the first two buttons below for
+  itself. `show_at` opens it at the page a row is on.
+- `Card::item` has Java show an item in the icon's place. Bedrock keeps the icon.
+- Icons every plugin may use are in `assets/icons`, named `flint_panels:<name>`.
+
+For the game's own kinds of screens:
+
+```rust
+panels::show_form(player, &form)?;      // in place of player.show_form(&form)
+panels::confirmed(&response)            // whether a Form::confirm shown so was answered with yes
+panels::show_menu(player, &item_menu)?; // in place of player.show_menu(&item_menu)
+panels::title(player, "Disposal", 4)    // the title for a chest screen opened another way
+```
+
+A Java player who did not take the pack gets a panel as a plain list of buttons, and forms and
+chests as the game draws them (`drawn(player)` tells). On Bedrock a server is not told whether
+the pack was taken.
 
 ## How it works
 
 - **Java**: a chest menu of six rows. Its title is made of letters of our own font, and those
-  letters are the panel, the cards and the words. The slots hold the icons and the tooltips.
+  letters are the panel, the cards and the words. The slots hold the icons and the tooltips. Words
+  to read, and forms, are dialogs with the same letters in them.
 - **Bedrock**: a form. `ui/server_form.json` in the pack draws forms whose title begins with
-  `flint:cards:` or `flint:rows:`, and leaves all others to the game.
+  `flint:` in our look and leaves all others to the game. `ui/chest_screen.json` (and
+  `ui/pocket_containers.json` for phones) does the same for chest screens. `ui/ui_common.json` has the closing
+  cross for phones.
 
 ## Limits
 
 - Flint takes 256 characters for a menu title. Long second lines are cut to fit on Java, and
   the tooltip has them in full.
-- When two plugins bring the same files Flint keeps the first and logs a warning for each
-  other one, which fails the join test. Before a second plugin uses this, Flint has to accept
-  identical files silently.
-- A pack has one `ui/server_form.json`. No other plugin may bring its own.
-- Nobody has seen the Bedrock side in the real game yet.
+- All plugins bring the same files, which Flint accepts silently since FLINT-MC PR 67. An older
+  server logs a warning for each.
+- A pack has one each of `ui/server_form.json`, `ui/chest_screen.json`,
+  `ui/pocket_containers.json` and `ui/ui_common.json`. No other plugin may bring its own.
+- The Bedrock side is checked against the game's own files, not in the real game.
+- The real Bedrock game does not open a chest screen while the chat is still closing, so one that
+  a command opens needs a server with FLINT-MC PR 75. Forms, and so panels, open without it.
 
 ## Changing the looks
 
@@ -44,3 +68,6 @@ told whether the pack was taken, so give players a command for the plain way.
 
 The last one checks a form (as `tools/skills_bedrock.js` saves them) against the game's own
 screen files and draws it. The letters come from the public domain X11 fonts; the art is ours.
+
+`tools/panel_words.py` reads the drawn Java screens for the scripted players: what is on them,
+what can be clicked, and a click on a name.
