@@ -330,9 +330,9 @@ def village():
         x0, x1, z0, z1 = x - w, x + w, z - d, z + d
         c.box(x0, 0, z0, x1, 0, z1, 'mossy_cobblestone'); c.box(x0, -4, z0, x1, -1, z1, 'cobblestone')
         c.box(x0, 1, z0, x1, h, z1, WATER)
-        c.walls(x0, 1, z0, x1, h, z1, wall)
+        c.walls(x0, 1, z0, x1, h + 1, z1, wall)  # up to the roof, whose eaves begin a block outside
         for q in ((x0, z0), (x0, z1), (x1, z0), (x1, z1)):
-            c.box(q[0], 1, q[1], q[0], h, q[1], log('stripped_dark_oak_log'))
+            c.box(q[0], 1, q[1], q[0], h + 1, q[1], log('stripped_dark_oak_log'))
         top = c.gable(x0, z0, x1, z1, h + 1, roof, wall, 'x' if w > d else 'z')
         zz = z1 if face > 0 else z0
         c.box(x, 1, zz, x, 2, zz, WATER)
