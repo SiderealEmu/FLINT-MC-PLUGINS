@@ -5,7 +5,8 @@ same in the second. For plugins that build by themselves: nothing players had ma
     python3 tools/land_diff.py <world before> <world after> [most to show]
 
 Set the game rule random_tick_speed to 0 in between, or grass and leaves count too. Only the
-overworld is looked at. Exits with 0 if nothing changed.
+overworld is looked at. Exits with 0 if nothing changed. Where the game made new land beside the
+old, water, lava, leaves and fences on the rim settle by themselves: the list by kind shows it.
 """
 
 import gzip
@@ -130,6 +131,12 @@ def main():
                 if p != q:
                     changed.append((at[0] * 16 + k % 16, y * 16 + k // 256, at[1] * 16 + k // 16 % 16, p, q))
     print(f"{looked} chunks compared, {gone} missing, {len(changed)} blocks changed")
+    kinds = {}
+    for x, y, z, p, q in changed:
+        kinds.setdefault(tuple(str(b).split("[")[0] for b in (p, q)), []).append((x, z))
+    for (p, q), at in sorted(kinds.items(), key=lambda kind: -len(kind[1])):
+        (x0, x1), (z0, z1) = ((min(v), max(v)) for v in zip(*at))
+        print(f"  {len(at)} times {p} is now {q}, x {x0} to {x1}, z {z0} to {z1}")
     for c in changed[:most]:
         print(*c)
     sys.exit(bool(changed or gone or not looked))

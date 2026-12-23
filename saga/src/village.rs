@@ -330,7 +330,7 @@ impl Village {
                 if next < spots.len()
                     && let Some((y, bad)) = land::judge(over, x, z, HALF - 4)
                 {
-                    let bad = if self.taken.touched(x, z, NEW) { NEVER } else if bad < 40.0 && land::settled(over, x, z, HALF - 2, 4) { bad + 40.0 } else { bad };
+                    let bad = if self.taken.touched(x, z, NEW) { NEVER } else if bad < 40.0 && land::settled(over, x, z, HALF - 2, 4, 3) { bad + 40.0 } else { bad };
                     if best.is_none_or(|b| bad < b.3) {
                         best = Some((x, y, z, bad));
                     }
@@ -365,7 +365,7 @@ impl Village {
             }
             Job::House(name, tries) => {
                 let (_, _, turn) = self.plot(&name, tries)?;
-                if !self.free(x, z, 14) || land::settled(over, x, z, 10, 1) || self.taken.old(x, z, 14) && land::suspicious(over, x, z, 10) {
+                if !self.free(x, z, 14) || land::settled(over, x, z, 10, 1, 12) || self.taken.old(x, z, 14) && land::suspicious(over, x, z, 10) {
                     self.jobs.push_front(Job::House(name, tries + 1));
                     return None;
                 }
@@ -393,7 +393,7 @@ impl Village {
                 let judged = land::judge(over, x, z, 8);
                 if let Some((y, bad)) = judged {
                     let half = content::plan(&s.build).map_or(16, |p| p.size[0].max(p.size[2]) / 2 + 2);
-                    let taken = !self.free(x, z, 22) || land::settled(over, x, z, half, 1) || self.taken.old(x, z, 22) && land::suspicious(over, x, z, half);
+                    let taken = !self.free(x, z, 22) || land::settled(over, x, z, half, 1, 12) || self.taken.old(x, z, 22) && land::suspicious(over, x, z, half);
                     let bad = if taken { NEVER } else { bad };
                     if !taken && best.is_none_or(|b| bad < b.3) {
                         best = Some((x, y, z, bad));

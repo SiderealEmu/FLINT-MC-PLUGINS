@@ -21,7 +21,7 @@ pub fn short(block: &str) -> &str {
 
 /// What stands on the ground and is not ground: air, plants, trees.
 pub fn above_ground(id: &str) -> bool {
-    matches!(id, "air" | "cave_air" | "void_air" | "snow" | "vine" | "bamboo" | "cactus" | "sugar_cane" | "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "leaf_litter" | "pumpkin" | "melon" | "cocoa" | "bee_nest" | "moss_carpet" | "pink_petals" | "wildflowers" | "sweet_berry_bush")
+    matches!(id, "air" | "cave_air" | "void_air" | "snow" | "vine" | "bamboo" | "cactus" | "sugar_cane" | "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "leaf_litter" | "pumpkin" | "melon" | "cocoa" | "bee_nest" | "moss_carpet" | "pink_petals" | "wildflowers" | "sweet_berry_bush" | "azalea" | "peony" | "lilac" | "sunflower" | "pitcher_plant" | "bamboo_sapling" | "cactus_flower" | "pale_hanging_moss" | "small_dripleaf" | "big_dripleaf" | "big_dripleaf_stem" | "glow_lichen" | "mangrove_roots" | "pale_moss_carpet")
         || ["_log", "_leaves", "_wood", "_mushroom", "mushroom_block", "mushroom_stem", "_tulip", "_sapling", "_propagule", "_roots", "_bush", "_grass", "_azalea"].iter().any(|e| id.ends_with(e))
         || server::has_tag(TagKind::Block, id, "minecraft:flowers")
 }
@@ -198,16 +198,17 @@ impl Built {
     }
 }
 
-/// Whether somebody has built there: a few columns that the land did not make. Paths and a lamp
-/// of our own do not count.
-pub fn settled(d: Dimension, x: i32, z: i32, half: i32, step: usize) -> bool {
+/// Whether something is built there, as a village of the game's own: so many columns that the land
+/// did not make. Paths and a lamp of our own do not count. (What players may have built is for
+/// `taken` to say.)
+pub fn settled(d: Dimension, x: i32, z: i32, half: i32, step: usize, most: u32) -> bool {
     let mut found = 0;
     for u in (-half..=half).step_by(step) {
         for v in (-half..=half).step_by(step) {
             let Some(g) = ground(d, x + u, z + v).filter(|g| g.built) else { continue };
             if !matches!(short(&server::get_block(d.block(x + u, g.y, z + v))), "dirt_path" | "lantern") {
                 found += 1;
-                if found >= 3 {
+                if found >= most {
                     return true;
                 }
             }
