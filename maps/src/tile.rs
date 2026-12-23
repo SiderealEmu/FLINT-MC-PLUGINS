@@ -99,6 +99,11 @@ impl Tile {
         }
     }
 
+    /// Whether a chunk of it was ever drawn; its place as for `put`.
+    pub fn has(&self, cx: usize, cz: usize) -> bool {
+        (0..256).any(|i| self.cells[(cz * 16 + i / 16) * SIDE + cx * 16 + i % 16].block > 0)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.cells.iter().all(|c| c.block == 0)
     }

@@ -151,7 +151,7 @@ def main():
     op.run(f"setblock {x} {high} {z} minecraft:gold_block")
     seen = lambda: (lambda t: t[0][t[1][i]] == "gold_block" and t[2][i] == high)(tile(key))
     expect(until(op, seen, 25), "a change shows on the flat map")
-    expect(until(op, lambda: get(f"tiles/overworld/3d/{x // 32}_{z // 32}.fmt"), 20), "the 3D map has the land")
+    expect(until(op, lambda: get(f"tiles/overworld/3d/{x // 32}_{z // 32}.fmt"), 40), "the 3D map has the land")
     live = page("live.json")
     expect([p["name"] for p in live["players"]] == ["MapsOp"], "the player is on the web map")
     # It is written once a second.
@@ -197,9 +197,13 @@ def main():
             expect(tops and tops[-1] == top + by, f"it stands below the icon of {effect}")
         op.run("effect clear @s")
         op.pump(1.5)
-    op.pk.clear()
-    op.pump(2)
-    expect(len(pictures(op)) == 0, "it is not sent again while nothing changes")
+    # New land settles first (leaves fall, water runs): some 2 seconds must be quiet.
+    quiet = False
+    for _ in range(5):
+        op.pk.clear()
+        op.pump(2)
+        quiet = quiet or len(pictures(op)) == 0
+    expect(quiet, "it is not sent again while nothing changes")
     # Walking: how much is sent.
     op.pk.clear()
     for n in range(40):
@@ -228,9 +232,9 @@ def main():
         png(f"{out}/minimap-cave.png", got[-1][0])
     # The map to hold.
     op.run(f"tp @s {x} {high + 5} {z}")
+    op.pk.clear()
     r = op.run("minimap item")
     expect(any("hold it" in c for c in r), "/minimap item gives a map")
-    op.pk.clear()
     op.move(x + 3.5, high + 5, z + 0.5, False)
     op.pump(1.5)
     maps = op.got(53)
@@ -259,4 +263,5 @@ def main():
     sys.exit(0 if all(RESULTS) else 1)
 
 
-main()
+if __name__ == "__main__":
+    main()

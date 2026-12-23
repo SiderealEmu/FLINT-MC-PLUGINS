@@ -43,6 +43,10 @@ pub const OBSERVER: &str = "create:track_observer";
 const TOP: f64 = 28.0 / 20.0;
 const TURNING: f64 = 14.0 / 20.0;
 const ACCEL: f64 = 3.0 / 400.0;
+/// `poweredTrainTopSpeed`, `poweredTrainTurningTopSpeed`: a train burning fuel (its
+/// acceleration, `poweredTrainAcceleration`, is the same 3).
+const POWERED_TOP: f64 = 40.0 / 20.0;
+const POWERED_TURNING: f64 = 20.0 / 20.0;
 /// `maxAssemblyLength`.
 const MAX_LENGTH: usize = 128;
 
@@ -79,6 +83,8 @@ pub struct Train {
     /// following the same track a set distance from the first carriage's pivot bogey, and
     /// turning on its own bogeys, so carriages bend apart on curves.
     pub cars: Vec<Car>,
+    /// Ticks of fuel left (`Train.fuelTicks`).
+    pub fuel: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -602,6 +608,7 @@ fn assemble(c: &mut Create, k: Key) -> Result<i32, String> {
         pick: 0,
         held: None,
         cars,
+        fuel: 0,
     };
     let (_, _) = t.pose();
     t.yaw0 = t.heading;
@@ -904,7 +911,6 @@ pub fn tick(c: &mut Create) {
                 t.driver = None;
             }
         }
-        let top = if t.turning() { TURNING } else { TOP };
         let mut want: Option<f64> = None;
         if let Some(d) = t.driver {
             let keys = server::held_keys(d);
@@ -915,10 +921,10 @@ pub fn tick(c: &mut Create) {
                 t.pick = if k.left { -1 } else if k.right { 1 } else { 0 };
                 if k.jump {
                     want = Some(0.0);
-                } else if k.forward {
-                    want = Some(top);
-                } else if k.backward {
-                    want = Some(-top);
+                } else if k.forward || k.backward {
+                    // `CarriageContraptionEntity.control`: fuel burns while driven.
+                    burn_fuel(&mut t);
+                    want = Some(if k.forward { top_speed(&t) } else { -top_speed(&t) });
                 }
             }
             // `Train.tick`: a driver taking the train past a red signal.
@@ -935,6 +941,9 @@ pub fn tick(c: &mut Create) {
             let name = entry.station.clone();
             match station_named(c, t.dim, &name) {
                 Some((_, to)) if plan(&mut t, to) => {
+                    // `Navigation.tick`: fuel burns on the way.
+                    burn_fuel(&mut t);
+                    let top = top_speed(&t);
                     let at = place_of(&t, to).unwrap_or(t.a);
                     // Stop with the leading bogey at the station (leading as the train came
                     // towards it: a small overshoot backs up to the same bogey).
@@ -990,6 +999,7 @@ pub fn tick(c: &mut Create) {
             let d = (w - t.speed).clamp(-ACCEL * if w == 0.0 { 3.0 } else { 1.0 }, ACCEL * if w == 0.0 { 3.0 } else { 1.0 });
             t.speed += d;
         }
+        let top = top_speed(&t);
         t.speed = t.speed.clamp(-top, top);
         if DERAILED.with(|d| d.borrow().contains(&id)) {
             // A crashed train stays where it is until it is taken apart.
@@ -1310,6 +1320,48 @@ thread_local! {
     static CARGO_SEEN: std::cell::RefCell<std::collections::HashMap<i32, (Vec<(String, u32)>, u64)>> = Default::default();
 }
 
+/// How fast the train may go now: faster while it burns fuel, slower on a bend.
+fn top_speed(t: &Train) -> f64 {
+    match (t.turning(), t.fuel > 0) {
+        (false, false) => TOP,
+        (true, false) => TURNING,
+        (false, true) => POWERED_TOP,
+        (true, true) => POWERED_TURNING,
+    }
+}
+
+/// `Train.burnFuel`: a tick of the fuel burning, or, with none left, one piece of furnace
+/// fuel from the chests and barrels on its carriages (from the front, or from the back
+/// going backwards; vaults give none), its burn time added and its bucket put back.
+pub fn burn_fuel(t: &mut Train) {
+    if t.fuel > 0 {
+        t.fuel -= 1;
+        return;
+    }
+    let mut ids: Vec<i32> = std::iter::once(t.id).chain(t.cars.iter().map(|c| c.id)).collect();
+    if t.speed < 0.0 {
+        ids.reverse();
+    }
+    for id in ids {
+        for b in server::structure_blocks(id) {
+            let p = StructurePos { structure: id, x: b.x, y: b.y, z: b.z };
+            let Some(slots) = p.items() else { continue };
+            for s in slots.into_iter().flatten() {
+                let item = crate::assembly::id_of(&s);
+                let Some((1, ticks)) = crate::processing::fuel_of(&item) else { continue };
+                if !matches!(p.extract(Some(&s.id), 1), Ok(Some(_))) {
+                    continue;
+                }
+                t.fuel += ticks as u32;
+                if item == "minecraft:lava_bucket" {
+                    let _ = p.insert(&ItemStack::new("minecraft:bucket", 1));
+                }
+                return;
+            }
+        }
+    }
+}
+
 /// What the chests and barrels on all of a train's carriages hold, by kind, sorted.
 fn cargo(t: &Train) -> Vec<(String, u32)> {
     let mut all: std::collections::BTreeMap<String, u32> = Default::default();
@@ -1383,6 +1435,15 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fuel_raises_top_speed() {
+        let straight: Vec<Pos> = (0..20).map(|x| Pos::new(x, 0, 0)).collect();
+        let mut t = Train { id: 1, dim: 0, pts: straight, a: 5.0, b: Some(8.0), yaw0: 0.0, speed: 1.0, driver: None, schedule: Vec::new(), stop: 0, wait: 5, until: 0, heading: 0.0, pick: 0, held: None, cars: Vec::new(), fuel: 0 };
+        assert_eq!(top_speed(&t) * 20.0, 28.0);
+        t.fuel = 1600;
+        assert_eq!(top_speed(&t) * 20.0, 40.0);
+    }
 
     #[test]
     fn track_runs() {

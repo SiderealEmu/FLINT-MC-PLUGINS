@@ -82,8 +82,9 @@ struct Maps {
     forms: HashMap<u32, i32>,
     /// Areas being marked out, by player.
     drafts: HashMap<i32, Area>,
-    /// Coloured flat tiles for minimaps, with the tile each was made of.
-    land: HashMap<(u8, u8, i32, i32), (Rc<Tile>, Rc<Vec<u32>>, u64)>,
+    /// Coloured flat tiles for minimaps; those of the closest zoom are kept up chunk by chunk.
+    /// Zoomed out ones have the tile they were made of.
+    land: HashMap<(u8, u8, i32, i32), (Option<Rc<Tile>>, Rc<Vec<u32>>, u64)>,
     /// Chunks cut at a height, for minimaps under ground.
     slices: HashMap<Slice, (Rc<Vec<u32>>, u64)>,
     tick: u64,
@@ -206,17 +207,35 @@ impl Maps {
 
     /// The colours of a flat tile.
     fn land(&mut self, dim: u8, zoom: u8, x: i32, z: i32) -> Option<Rc<Vec<u32>>> {
-        let tile = self.render.tile((dim, Layer::Surface, zoom, x, z))?;
         let k = (dim, zoom, x, z);
-        if let Some((of, c, used)) = self.land.get_mut(&k)
+        if zoom == 0
+            && let Some((_, c, used)) = self.land.get_mut(&k)
+        {
+            *used = self.tick;
+            return Some(c.clone());
+        }
+        let tile = self.render.tile((dim, Layer::Surface, zoom, x, z))?;
+        if let Some((Some(of), c, used)) = self.land.get_mut(&k)
             && Rc::ptr_eq(of, &tile)
         {
             *used = self.tick;
             return Some(c.clone());
         }
         let c = Rc::new(minimap::colored(&tile));
-        self.land.insert(k, (tile, c.clone(), self.tick));
+        self.land.insert(k, ((zoom > 0).then_some(tile), c.clone(), self.tick));
         Some(c)
+    }
+
+    /// Bring the coloured tiles up to date with the chunks just drawn.
+    fn color_painted(&mut self) {
+        for (dim, x, z) in self.render.painted() {
+            let (tx, tz) = (x.div_euclid(8), z.div_euclid(8));
+            let Some((_, colors, _)) = self.land.get_mut(&(dim, 0, tx, tz)) else { continue };
+            let Some(tile) = self.render.tile((dim, Layer::Surface, 0, tx, tz)) else { continue };
+            let (px, pz) = ((x & 7) as usize * 16, (z & 7) as usize * 16);
+            // One row more: its shade comes from the land to the north.
+            minimap::recolor(&tile, Rc::make_mut(colors).as_mut_slice(), (px, px + 16), (pz, pz + 17));
+        }
     }
 
     fn slice(&mut self, dim: u8, x: i32, z: i32, feet: i32, may_draw: &mut u32) -> Option<Rc<Vec<u32>>> {
@@ -238,9 +257,8 @@ impl Maps {
 
     /// The land for a view as a list of colours, row by row.
     fn view_land(&mut self, v: &View, dim: u8, cave: Option<(i32, i32)>) -> Vec<u32> {
-        const NOTHING: u32 = 0xff14_161a;
         let (x0, z0) = v.corner();
-        let mut out = vec![NOTHING; (v.n * v.n) as usize];
+        let mut out = vec![minimap::NOTHING; (v.n * v.n) as usize];
         // Tiles of land, or chunks of caves; `size` blocks each, `scale` blocks to a cell.
         let zoom = v.scale.trailing_zeros() as u8;
         let size = if cave.is_some() { 16 } else { SIDE as i32 * v.scale };
@@ -264,6 +282,20 @@ impl Maps {
                     for px in px0..px1 {
                         out[(pz * v.n + px) as usize] = land[(row + (x0 + px * v.scale - tx * size) / cell) as usize];
                     }
+                }
+            }
+        }
+        if zoom > 0 && cave.is_none() {
+            // The zoomed out tiles come later: until then the closest ones show the new land.
+            let mut last = None;
+            for (i, c) in out.iter_mut().enumerate().filter(|(_, c)| **c == minimap::NOTHING) {
+                let (x, z) = (x0 + i as i32 % v.n * v.scale, z0 + i as i32 / v.n * v.scale);
+                let at = (x.div_euclid(SIDE as i32), z.div_euclid(SIDE as i32));
+                if last.as_ref().is_none_or(|(l, _)| *l != at) {
+                    last = Some((at, self.land(dim, 0, at.0, at.1)));
+                }
+                if let Some((_, Some(land))) = &last {
+                    *c = land[z.rem_euclid(SIDE as i32) as usize * SIDE + x.rem_euclid(SIDE as i32) as usize];
                 }
             }
         }
@@ -495,9 +527,9 @@ impl Maps {
     }
 
     fn status(&self) {
-        let (tiles, chunks, regions) = self.render.waiting();
+        let (tiles, chunks, regions, meshes) = self.render.waiting();
         let more = if regions > 0 { format!(" and {regions} regions to look into") } else { String::new() };
-        server::reply(&format!("Drew {} chunks since the start. Waiting: {chunks} chunks of whole worlds{more}, changes in {tiles} tiles", self.render.drawn));
+        server::reply(&format!("Drew {} chunks since the start. Waiting: {chunks} chunks of whole worlds{more}, changes in {tiles} tiles, {meshes} tiles of the 3D map", self.render.drawn));
     }
 
     fn render_command(&mut self, p: Option<&Player>, what: &str) {
@@ -784,28 +816,30 @@ impl Plugin for Maps {
                 server::publish("waystones:list", "");
             }
         }
-        if t % 10 == 0 {
+        if t % 4 == 0 {
             for (d, x, z) in self.render.look_for_changes() {
                 self.slices.retain(|k, _| (k.0, k.1, k.2) != (d, x, z));
             }
         }
         let every = self.cfg.minimap.every_ticks.clamp(1, 200) as u64;
         let players = server::online_players();
-        let at: Vec<(u8, i32, i32)> = players.iter().filter_map(|p| Some((dim_index(p.location.dimension)?, p.location.x as i32 >> 4, p.location.z as i32 >> 4))).collect();
+        let at: Vec<(u8, i32, i32)> = players.iter().filter_map(|p| Some((dim_index(p.location.dimension)?, p.location.x.floor() as i32 >> 4, p.location.z.floor() as i32 >> 4))).collect();
+        self.render.work(&at);
+        self.color_painted();
         if self.cfg.minimap.enabled && players.iter().any(|p| (t + p.id as u64) % every == 0) {
             let visible = self.visible(&players);
             for p in players.iter().filter(|p| (t + p.id as u64) % every == 0) {
                 self.draw_minimap(p, &visible);
             }
         }
-        self.render.work(&at);
         if t % 20 == 0 {
             self.write_markers();
             self.write_live(&players);
             for p in &players {
                 self.each_second(p);
             }
-            let busy = self.render.waiting().1 > 0 || self.render.waiting().2 > 0;
+            let (_, chunks, regions, _) = self.render.waiting();
+            let busy = chunks > 0 || regions > 0;
             if self.was_busy && !busy {
                 info!("the worlds are drawn ({} chunks)", self.render.drawn);
             }

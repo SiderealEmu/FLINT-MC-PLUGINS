@@ -38,7 +38,8 @@ it.
 - It keeps up by itself: a change in the world shows after some seconds.
 
 The land that exists is drawn once when the plugin first starts, and from then on what
-changes. New land is drawn as players walk into it. Nothing is generated for the map.
+changes. New land is drawn as soon as players come to it, the nearest first; its 3D view
+follows when there is time. Nothing is generated for the map.
 
 ## The minimap
 
@@ -86,6 +87,7 @@ change: `/plugins reload`. The ones that matter most:
 
 - `render.budget_ms` (6): how much of each 50 ms tick may go into drawing. A step that takes
   longer is made up for by drawing less in the next ticks.
+- `render.near_budget_ms` (15): the same while land near a player is missing on their minimap.
 - `render.three_d` (on): the 3D view takes 1 to 3 MB for every 512 by 512 blocks, more than
   all the rest.
 - `render.worlds`, `render.caves`: what is drawn.
