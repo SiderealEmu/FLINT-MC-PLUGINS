@@ -1,6 +1,6 @@
 [package]
 name = "skills"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Skills that level up as you play: 19 skills with passive perks, timed abilities, parties and leaderboards"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+feats = { workspace = true }
 dims = { workspace = true }
 flint-plugin = { workspace = true }
 panels = { workspace = true }

@@ -486,6 +486,7 @@ impl Waystones {
         let friends = companions(&self.config, player);
         poof(from, None);
         player.teleport(to);
+        crate::advancements::travelled(player, &from, &to, &dest, &via, friends.len());
         for f in friends {
             if move_entity(&f, to).is_none() {
                 flint_plugin::warn!("{} could not bring their {} along", player.name, f.kind);

@@ -1,4 +1,13 @@
 name = "Guide"
 summary = "This menu"
 about = "Shows which plugins this server has, what they add and how to begin with them. Whoever runs the server manages the plugins here."
+adds = [
+  "The main menu, /menu, with a button for each thing the plugins here can show",
+  "/advancements, with what there is to achieve in every plugin and how far you are",
+]
 start = "/guide opens it. /guide create goes straight to one plugin."
+[[open]]
+name = "Advancements"
+about = "What there is to achieve"
+command = "advancements"
+icon = "flint_panels:star"

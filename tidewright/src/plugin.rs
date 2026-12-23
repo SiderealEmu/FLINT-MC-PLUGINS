@@ -1,5 +1,6 @@
 //! The plugin: casting ships off, clicks and keys aboard, and docking.
 
+use crate::advancements;
 use crate::blocks::{self, id};
 use crate::content;
 use crate::hull::{self, Cell, Hull, Trouble};
@@ -296,6 +297,7 @@ impl Tidewright {
         if let Some(p) = &p {
             ship.take_helm(p);
             did(&p.uuid, "cast_off", 1);
+            advancements::cast_off(p, &ship);
             let dives = if ship.rig.dives() { ", jump rises, sprint dives" } else { "" };
             p.send_message(&format!("§3Cast off! §7Forward and back drive her, left and right turn her{dives}. Sneak to let go of the wheel, use it to take it again, and use it while you steer to dock."));
         }
@@ -414,6 +416,7 @@ impl Tidewright {
         self.known.clear();
         if let Some(p) = l.who.and_then(player) {
             did(&p.uuid, "docked", 1);
+            advancements::give(&p, "docked");
         }
         tell(&format!("§3{} is docked. §7She is blocks again: build on her as you like.", ship.name));
     }
@@ -513,6 +516,10 @@ impl Tidewright {
                                 did(&p.uuid, what, n);
                             }
                         }
+                        if far > 0 {
+                            feats::add(p, "sailed", far, &advancements::SAILED);
+                        }
+                        advancements::dived(p, deep);
                     }
                     p.send_action_bar(&s.gauges(blows, self.contacts.get(&s.id).copied().unwrap_or(0)));
                 }
@@ -728,7 +735,7 @@ impl Tidewright {
 
 impl Plugin for Tidewright {
     fn content() -> Content {
-        content::content()
+        feats::content(content::content(), "tidewright", "minecraft:block/prismarine_bricks", &advancements::all())
     }
 
     fn enable() -> Result<Self, String> {

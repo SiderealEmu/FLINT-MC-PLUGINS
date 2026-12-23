@@ -79,6 +79,16 @@ mod tests {
     }
 
     #[test]
+    fn the_advancements_use_the_same_names() {
+        let text = |id: &str| std::str::from_utf8(FILES.iter().find(|(f, _)| *f == format!("emberdeep/advancement/{id}.json")).unwrap().1).unwrap();
+        for (id, name) in BIOMES.iter().map(|b| (b.0, b.1)).chain(BUILDINGS.iter().copied()) {
+            assert!(text(&format!("found/{id}")).contains(&format!("\"title\":\"{name}\"")), "{id}");
+        }
+        assert!(crate::elites::ELITES.iter().all(|e| text("every_elite").contains(&format!("\"{}\":", e.id))));
+        assert_eq!(text("every_elite").matches("impossible").count(), crate::elites::ELITES.len());
+    }
+
+    #[test]
     fn bearings_follow_the_compass() {
         assert_eq!([bearing(0.0, -9.0), bearing(9.0, 0.0), bearing(0.0, 9.0), bearing(-9.0, 0.0)], ["north", "east", "south", "west"]);
         assert_eq!([bearing(5.0, -5.0), bearing(-5.0, 5.0)], ["north-east", "south-west"]);

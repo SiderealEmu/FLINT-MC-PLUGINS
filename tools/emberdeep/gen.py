@@ -9,7 +9,7 @@ Everything is drawn or computed here; nothing comes from another pack or mod.
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import biomes, common, plants, structures, terrain
+import biomes, common, feats, plants, structures, terrain
 
 PICK = '''/// The files of a new Nether: 128 blocks high, or 192.
 pub fn for_world(tall: bool) -> impl Iterator<Item = (&'static str, &'static [u8])> {
@@ -43,6 +43,7 @@ biomes.build()
 biomes.tags()
 terrain.build(biomes.BIOMES)
 structures.build()
+feats.build()
 home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../emberdeep')
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(home, 'data')
 common.write_all(out)

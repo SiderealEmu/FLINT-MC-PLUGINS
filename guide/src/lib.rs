@@ -7,6 +7,7 @@
 //! - `screens`: what each page of the menu says and what its buttons do.
 //! - `plugin`: the command, the answers and the switching.
 
+pub mod advancements;
 pub mod folder;
 pub mod hub;
 pub mod pages;

@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":true,"description":"Wake the Pale Abbot at his altar, and win","frame":"challenge","icon":{"id":"minecraft:wither_skeleton_skull"},"show_toast":true,"title":"Last Prayers"},"parent":"emberdeep:found/pale_reliquary"}

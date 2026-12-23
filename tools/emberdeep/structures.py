@@ -157,7 +157,6 @@ def structure(name, pool, biomes, spacing, separation, salt, height, size=1, rea
 
 
 VANILLA = ('nether_wastes', 'soul_sand_valley', 'crimson_forest', 'warped_forest', 'basalt_deltas')
-BOSSES = ('cinder_king', 'pale_abbot', 'slagbeast')
 NEW = ('quartz_steppe', 'ashfall', 'sulfur_fens', 'red_dunes', 'charwood', 'mushroom_vault', 'hanging_gardens', 'magma_rifts', 'soulfrost', 'gilded_hollows', 'weeping_spires')
 SETS = []
 
@@ -1233,9 +1232,3 @@ def build():
         put(f'{NS}/worldgen/structure_set/{name}', {
             'placement': {'type': 'minecraft:random_spread', 'spacing': spacing, 'separation': separation, 'salt': salt, 'exclusion_zone': first, 'flint:exclusion_zones': more},
             'structures': [{'structure': f'{NS}:{name}', 'weight': 1}]})
-        # Without a display nobody sees it: it is how the plugin hears who comes to a building.
-        put(f'{NS}/advancement/found/{name}', {'criteria': {'there': {'trigger': 'minecraft:location', 'conditions': {'player': {
-            'type': 'minecraft:entity_properties', 'entity': 'this', 'predicate': {'minecraft:location': {'structures': f'{NS}:{name}'}}}}}}})
-    # What the plugin itself gives: other plugins can ask the server who has been where, and who beat whom.
-    for what in [f'found/{b}' for b in NEW] + [f'beat/{b}' for b in BOSSES]:
-        put(f'{NS}/advancement/{what}', {'criteria': {'done': {'trigger': 'minecraft:impossible'}}})

@@ -48,6 +48,10 @@ three use arrows and take a bow's enchantments. Blades take a sword's or an axe'
 `/armsmaster` (or `/arms`) opens the armoury, which shows every kind. Recipes are in the
 recipe book, in Compendium and in the Guide.
 
+### Advancements
+
+A tab of advancements goes with it: combos, rolls, special moves, and the famous arms to collect.
+
 ## Where weapons are
 
 - Smaller places of Landmarks, Emberdeep and Lastlight, and some of the game's own chests, hold iron

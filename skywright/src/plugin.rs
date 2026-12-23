@@ -5,6 +5,7 @@
 //! and whatever takes fuel. The ship itself (its blocks, what its chests hold, its fuel)
 //! lives here and in the database, so it can always be put down again.
 
+use crate::advancements;
 use crate::blocks::{self, id};
 use crate::content;
 use crate::course::{self, Course};
@@ -633,6 +634,13 @@ impl Skywright {
         server::play_sound("minecraft:item.armor.equip_leather", c, 1.0, 0.6, None);
         if let Some(p) = by {
             server::publish("saga:did", &format!("{} skywright:launched 1", p.uuid));
+            advancements::give(p, "launched");
+            if ship.hull.len() >= 500 {
+                advancements::give(p, "big");
+            }
+            if ship.rig.wheels > 0.0 {
+                advancements::give(p, "cart");
+            }
             let rises = if ship.rig.can_fly() { ", jump climbs, sprint sinks" } else { "" };
             p.send_message(&format!("§6Cast off! §7Forward and back drive her, left and right turn her{rises}. Use the helm or /ship dock to put her down; sneaking lets go of the helm."));
         }
@@ -1454,9 +1462,14 @@ impl Skywright {
             return self.flown.clear();
         }
         for p in server::online_players() {
-            if !self.aboard(p.id).is_some_and(|i| !self.ships[i].landed) {
+            let Some(ship) = self.aboard(p.id).map(|i| &self.ships[i]).filter(|s| !s.landed) else {
                 self.flown.remove(&p.id);
                 continue;
+            };
+            // (Being a guest on a ship that flies her round is no feat.)
+            if ship.course.is_none() {
+                let under_way = ship.motion.vel[0].hypot(ship.motion.vel[2]) > 0.02;
+                advancements::aloft(&p, ship.crew.len(), under_way && !ship.crew.values().any(|c| *c == [0; 3]));
             }
             let (was, far) = self.flown.entry(p.id).or_insert((p.location, 0.0));
             if was.dimension == p.location.dimension {
@@ -1465,6 +1478,7 @@ impl Skywright {
             *was = p.location;
             if *far >= 20.0 {
                 server::publish("saga:did", &format!("{} skywright:flew {}", p.uuid, *far as u32));
+                feats::add(&p, "flown", *far as u32, &advancements::FLOWN);
                 *far = 0.0;
             }
         }
@@ -1485,7 +1499,10 @@ impl Skywright {
 
     fn try_dock(&mut self, p: &Player, i: usize) {
         match self.dock(i) {
-            Ok(()) => p.send_message("§6Docked. §7Use the helm to cast off again."),
+            Ok(()) => {
+                advancements::give(p, "docked");
+                p.send_message("§6Docked. §7Use the helm to cast off again.");
+            }
             Err(e) => p.send_message(&format!("§c{e}")),
         }
     }
@@ -1525,7 +1542,7 @@ fn in_world(p: &BlockPos) -> bool {
 
 impl Plugin for Skywright {
     fn content() -> Content {
-        content::content()
+        feats::content(content::content(), "skywright", "minecraft:block/white_wool", &advancements::all())
     }
 
     fn enable() -> Result<Self, String> {
@@ -1733,7 +1750,10 @@ impl Plugin for Skywright {
                 if self.first_use(player.id) {
                     if player.has_permission(FLY) {
                         match self.ring(pos) {
-                            Ok(said) => player.send_message(&said),
+                            Ok(said) => {
+                                advancements::give(&player, "bell");
+                                player.send_message(&said);
+                            }
                             Err(e) => player.send_message(&format!("§c{e}")),
                         }
                     } else {

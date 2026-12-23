@@ -9,6 +9,7 @@ pub mod flight;
 pub mod hull;
 mod orders;
 
+pub mod advancements;
 pub mod content;
 mod course;
 mod near;

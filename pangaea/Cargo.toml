@@ -1,6 +1,6 @@
 [package]
 name = "pangaea"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Pangaea for Flint: continents, deep oceans, mountain ranges and the rivers under them"
 authors = ["Flint MC plugins"]
@@ -10,5 +10,6 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+feats = { workspace = true }
 flint-plugin = { workspace = true }
 serde_json = "1"
