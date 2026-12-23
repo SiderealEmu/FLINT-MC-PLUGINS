@@ -8,6 +8,7 @@ pub mod cargo;
 pub mod compendium;
 pub mod sandpaper;
 pub mod trainmap;
+pub mod visuals;
 pub mod adv_data;
 pub mod advancements;
 pub mod coupling;

@@ -44,8 +44,9 @@ A Flint server only loads plugins built for its own plugin API version. The plug
 built for 0.55 (the version of `flint-plugin` in `Cargo.lock`).
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
-that a plugin can save. `sight` is another: it tells whether a player can see a mob, so that a
-boss's bar gives nothing away through a wall.
+that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
+`sight` tells whether a player can see a mob, so that a boss's bar gives nothing away through
+a wall.
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
 

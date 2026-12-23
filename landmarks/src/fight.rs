@@ -419,7 +419,9 @@ impl Fight {
             particles("minecraft:explosion_emitter", &at, 1, 0.0, 0.0);
             for p in &near {
                 // The big line is short, so that it fits on every screen.
-                p.send_title("§6It wakes", &format!("§e{}", b.name));
+                if !titles::show_now(p, &format!("§e{}", b.name), "§6It wakes") {
+                    p.send_title("§6It wakes", &format!("§e{}", b.name));
+                }
                 p.send_action_bar(&format!("§7{}", b.greeting));
                 self.sight.told(p.id, mob.id, server::current_tick());
             }
@@ -514,7 +516,10 @@ impl Fight {
             if b.is_boss() {
                 server::give_experience(p.id, 300);
                 server::run_command(&format!("advancement grant {} only landmarks:beaten/{}", p.name, b.id));
-                p.send_title("§6Victory", &format!("§7{} is no more", b.name));
+                let (name, line) = ("§6Victory", format!("§7{} is no more", b.name));
+                if !titles::show_now(p, name, &line) {
+                    p.send_title(name, &line);
+                }
             } else {
                 p.send_action_bar(&format!("§6{}§7 is beaten.", b.name));
             }

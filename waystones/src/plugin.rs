@@ -246,7 +246,9 @@ impl Waystones {
     /// A player touches a waystone for the first time.
     fn find(&mut self, p: &Player, s: &Point) {
         self.store.set_known(&p.uuid, s.id, Default::default());
-        p.send_title("", &format!("§b{}", s.name));
+        if !titles::show(p, &format!("§b{}", s.name), "§7Waystone found") {
+            p.send_title("", &format!("§b{}", s.name));
+        }
         p.send_message(&format!("§7You have found the waystone §b{}§7. You can travel here from any other waystone.", s.name));
         let _ = p.show_toast(&Toast::new("§bWaystone found").message(&s.name).icon(&s.part.id()));
         let at = pos(up(s.at, 1)).center();

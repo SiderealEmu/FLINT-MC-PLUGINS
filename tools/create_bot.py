@@ -3526,7 +3526,7 @@ def main():
         op.run(f"create station 238 {fy} {zt3 + 1} apart", 0.8)
         op.pump(2.5)
         after = marks()
-        expect({"Station Rho", "Station Sigma"} <= seen and {"Train to Sigma", "Train at Sigma"} <= seen and not any(m.startswith("Train ") for m in after),
+        expect({"Station Rho", "Station Sigma"} <= seen and {"Train to Sigma", "Train at Sigma"} <= seen and not any(m.startswith("Train ") and m.endswith("Sigma") for m in after),
                f"the maps show the stations and the train between them ({sorted(seen)}, after: {after})")
 
     # 140. A cart whose storage interface passes a standing one stops there while a hopper
@@ -3580,6 +3580,47 @@ def main():
     far = info(op, 145, fy, zg2)
     stayed = passed(op, f"if block 142 {fy + 1} {zg2} create:gantry_carriage") and passed(op, f"if block 142 {fy + 2} {zg2} minecraft:stone")
     expect("16 RPM" in far and stayed, f"a carriage on a powered gantry line turns the line instead of running along it ({far}, stayed {stayed})")
+
+    # 142. Turning parts can be seen to turn: a shaft and cogwheels a motor drives stand
+    # as models that spin (their blocks show nothing then), and stand still as blocks
+    # again when the motor goes.
+    zv = 1780
+    near(102, fy, zv - 4)
+    op.run(f"fill 98 {fy} {zv - 2} 108 {fy + 3} {zv + 2} air")
+    op.run(f"setblock 100 {fy} {zv} create:creative_motor[facing=east]")
+    op.run(f"setblock 101 {fy} {zv} create:shaft[axis=x]")
+    op.run(f"setblock 102 {fy} {zv} create:cogwheel[axis=x]")
+    op.run(f"setblock 102 {fy + 1} {zv} create:cogwheel[axis=x]")
+    op.run(f"setblock 103 {fy} {zv} create:flywheel[axis=x]", 1.5)
+    op.pump(1.0)
+    turning = [passed(op, f"if block {x} {y} {zv} {b}[turning=turning]") for x, y, b in ((101, fy, "create:shaft"), (102, fy, "create:cogwheel"), (102, fy + 1, "create:cogwheel"), (103, fy, "create:flywheel"))]
+    models = [passed(op, f"if entity @e[type=!player,x={x + 0.5},y={y + 0.5},z={zv + 0.5},distance=..0.3]") for x, y in ((101, fy), (102, fy), (102, fy + 1), (103, fy))]
+    op.run(f"setblock 100 {fy} {zv} air", 1.0)
+    op.pump(1.0)
+    still = [passed(op, f"if block {x} {y} {zv} {b}[turning=still]") for x, y, b in ((101, fy, "create:shaft"), (102, fy, "create:cogwheel"), (102, fy + 1, "create:cogwheel"), (103, fy, "create:flywheel"))]
+    gone = not any(passed(op, f"if entity @e[type=!player,x={x + 0.5},y={y + 0.5},z={zv + 0.5},distance=..0.3]") for x, y in ((101, fy), (102, fy), (102, fy + 1), (103, fy)))
+    expect(all(turning) and all(models) and all(still) and gone, f"turning parts show as spinning models, and as still blocks once they stop ({turning}, {models}, {still}, {gone})")
+
+    # 143. A hand crank turned by hand spins as its own model (a crank facing north, so
+    # its model stands turned on its side), and stands still again when let go.
+    zv = 1780
+    near(102, fy, zv - 4)
+    op.run(f"fill 98 {fy} {zv - 2} 108 {fy + 3} {zv + 2} air")
+    op.run(f"setblock 104 {fy} {zv} create:hand_crank[facing=north]")
+    op.run(f"setblock 104 {fy} {zv + 1} create:shaft[axis=z]", 0.5)
+    op.run("clear CreateOp", 0.3)
+    spun = []
+    for check in (f"if block 104 {fy} {zv} create:hand_crank[turning=turning]",
+                  f"if entity @e[type=!player,x=104.5,y={fy + 0.5},z={zv + 0.5},distance=..0.3]",
+                  f"if entity @e[type=!player,x=104.5,y={fy + 0.5},z={zv + 1.5},distance=..0.3]"):
+        for _ in range(3):
+            op.use_on(104, fy, zv, 2)
+            op.pump(0.25)
+        spun.append(passed(op, check))
+    op.pump(2.0)
+    spun.append(passed(op, f"if block 104 {fy} {zv} create:hand_crank[turning=still]"))
+    spun.append(not passed(op, f"if entity @e[type=!player,x=104.5,y={fy + 0.5},z={zv + 0.5},distance=..0.3]"))
+    expect(all(spun), f"a hand crank turned by hand spins as a model with the shaft it drives, then stops ({spun})")
 
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700

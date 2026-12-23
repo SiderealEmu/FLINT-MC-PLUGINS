@@ -1,16 +1,12 @@
 //! The server owner's settings: `plugins/biometitles/config.toml`.
 
-use crate::names::{Big, short};
+use crate::names::short;
 use crate::walk::Pace;
 use serde::Deserialize;
 use std::collections::HashMap;
 
 pub const DEFAULT: &str = r#"# Biome Titles settings. Type /biometitles reload to apply them.
 
-# Which visits get the big letters: "new" (the first time a player is in a biome), "always"
-# or "never". Other visits get the name in smaller letters below the middle of the screen,
-# and so does a name too long for the big ones.
-big = "new"
 # Only show a biome the first time a player is in it.
 only_new = false
 # Show a dimension's name on the way into it (the Nether, the End, a data pack's).
@@ -22,12 +18,12 @@ settle_seconds = 1.5
 # A biome's name stays away for this long after a player left it, so that walking along an
 # edge does not repeat it.
 repeat_seconds = 120
-# The least time between two titles.
-gap_seconds = 5
+# The least time between the names of two biomes.
+gap_seconds = 8
 
 # ----- how long -----
 fade_in_seconds = 0.5
-stay_seconds = 2.5
+stay_seconds = 4.5
 fade_out_seconds = 1.0
 
 # ----- sounds -----
@@ -49,10 +45,24 @@ skip = []
 # "plains" = "yellow"
 "#;
 
+/// The file the first version wrote. Where nobody changed it, the new one takes its place.
+const FIRST: &str = include_str!("first_config.toml");
+
+/// The text of the settings file.
+pub fn text() -> String {
+    let text = flint_plugin::config_text(DEFAULT);
+    if text != FIRST {
+        return text;
+    }
+    if let Err(e) = std::fs::write(flint_plugin::data_dir().join("config.toml"), DEFAULT) {
+        flint_plugin::warn!("config.toml cannot be written: {e}");
+    }
+    DEFAULT.into()
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
-    pub big: Big,
     pub only_new: bool,
     pub dimensions: bool,
     settle_seconds: f64,
@@ -65,6 +75,9 @@ pub struct Config {
     pub sound: String,
     pub dimension_sound: String,
     skip: Vec<String>,
+    /// Says nothing any more; files of the first version have it.
+    #[allow(dead_code)]
+    big: Option<String>,
     names: HashMap<String, String>,
     colours: HashMap<String, String>,
 }
@@ -72,14 +85,14 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Config {
         Config {
-            big: Big::New,
+            big: None,
             only_new: false,
             dimensions: true,
             settle_seconds: 1.5,
             repeat_seconds: 120.0,
-            gap_seconds: 5.0,
+            gap_seconds: 8.0,
             fade_in_seconds: 0.5,
-            stay_seconds: 2.5,
+            stay_seconds: 4.5,
             fade_out_seconds: 1.0,
             new_sound: "minecraft:block.amethyst_block.chime".into(),
             sound: String::new(),
@@ -160,6 +173,7 @@ mod tests {
 
     #[test]
     fn mistakes_are_told() {
+        assert!(Config::parse(FIRST).is_ok(), "a file of the first version still reads");
         assert!(Config::parse("bigg = \"new\"").is_err());
         assert!(Config::parse("[colours]\nplains = \"pinkish\"").unwrap_err().contains("pinkish"));
         let c = Config::parse("stay_seconds = -4\nrepeat_seconds = 1e300").unwrap();

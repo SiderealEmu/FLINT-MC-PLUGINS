@@ -82,6 +82,7 @@ dependencies = [
  "flint-plugin",
  "serde",
  "sight",
+ "titles",
  "toml",
 ]
 
@@ -199,6 +200,7 @@ dependencies = [
  "flint-plugin",
  "serde",
  "sight",
+ "titles",
  "toml",
 ]
 
@@ -412,6 +414,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "titles"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+]
+
+[[package]]
 name = "toml"
 version = "0.9.12+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -507,6 +516,7 @@ version = "0.1.0"
 dependencies = [
  "dims",
  "flint-plugin",
+ "titles",
 ]
 
 [[package]]

@@ -1,0 +1,277 @@
+{
+ "credit": "Create port (Flint): A hand crank, its front to the north.",
+ "elements": [
+  {
+   "from": [
+    6,
+    6,
+    10
+   ],
+   "to": [
+    10,
+    10,
+    16
+   ],
+   "faces": {
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      6
+     ],
+     "texture": "#axle"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      6
+     ],
+     "texture": "#axle"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      6
+     ],
+     "texture": "#axle"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      6
+     ],
+     "texture": "#axle"
+    },
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#axle"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#axle"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    5,
+    8
+   ],
+   "to": [
+    11,
+    11,
+    11
+   ],
+   "faces": {
+    "down": {
+     "uv": [
+      0,
+      0,
+      6,
+      3
+     ],
+     "texture": "#hub"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      6,
+      3
+     ],
+     "texture": "#hub"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      6,
+      3
+     ],
+     "texture": "#hub"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      6,
+      3
+     ],
+     "texture": "#hub"
+    },
+    "north": {
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ],
+     "texture": "#hub"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      6,
+      6
+     ],
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    7,
+    5.5,
+    7
+   ],
+   "to": [
+    15,
+    10.5,
+    10
+   ],
+   "faces": {
+    "down": {
+     "uv": [
+      0,
+      0,
+      8,
+      3
+     ],
+     "texture": "#arm"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      8,
+      3
+     ],
+     "texture": "#arm"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      3
+     ],
+     "texture": "#arm"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      3
+     ],
+     "texture": "#arm"
+    },
+    "north": {
+     "uv": [
+      0,
+      0,
+      8,
+      5.0
+     ],
+     "texture": "#arm"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      8,
+      5.0
+     ],
+     "texture": "#arm"
+    }
+   }
+  },
+  {
+   "from": [
+    12,
+    6.5,
+    1
+   ],
+   "to": [
+    15,
+    9.5,
+    7
+   ],
+   "faces": {
+    "down": {
+     "uv": [
+      0,
+      0,
+      3,
+      6
+     ],
+     "texture": "#knob"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      3,
+      6
+     ],
+     "texture": "#knob"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      6
+     ],
+     "texture": "#knob"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      6
+     ],
+     "texture": "#knob"
+    },
+    "north": {
+     "uv": [
+      0,
+      0,
+      3,
+      3.0
+     ],
+     "texture": "#knob"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      3,
+      3.0
+     ],
+     "texture": "#knob"
+    }
+   }
+  }
+ ]
+}

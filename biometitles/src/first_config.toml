@@ -1,0 +1,42 @@
+# Biome Titles settings. Type /biometitles reload to apply them.
+
+# Which visits get the big letters: "new" (the first time a player is in a biome), "always"
+# or "never". Other visits get the name in smaller letters below the middle of the screen,
+# and so does a name too long for the big ones.
+big = "new"
+# Only show a biome the first time a player is in it.
+only_new = false
+# Show a dimension's name on the way into it (the Nether, the End, a data pack's).
+dimensions = true
+
+# ----- when -----
+# How many seconds a player must be in a biome before its name shows.
+settle_seconds = 1.5
+# A biome's name stays away for this long after a player left it, so that walking along an
+# edge does not repeat it.
+repeat_seconds = 120
+# The least time between two titles.
+gap_seconds = 5
+
+# ----- how long -----
+fade_in_seconds = 0.5
+stay_seconds = 2.5
+fade_out_seconds = 1.0
+
+# ----- sounds -----
+# Any sound of the game; "" for none.
+new_sound = "minecraft:block.amethyst_block.chime"
+sound = ""
+dimension_sound = ""
+
+# Biomes that never show, such as ["river", "beach", "somepack:thicket"].
+skip = []
+
+# Other names and colours for biomes and dimensions. A colour is one of the game's names
+# (gold, dark_green, light_purple...).
+[names]
+# "plains" = "The Green Fields"
+# "somepack:moon" = "The Moon"
+
+[colours]
+# "plains" = "yellow"

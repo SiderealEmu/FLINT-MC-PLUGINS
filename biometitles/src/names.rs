@@ -105,61 +105,13 @@ pub fn dimension(id: &str) -> (String, char) {
     }
 }
 
-/// How wide the game writes a text, in its own pixels. Colour codes take no room.
-pub fn width(text: &str) -> u32 {
-    let mut w = 0;
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        w += match c {
-            '§' => {
-                chars.next();
-                0
-            }
-            '!' | '\'' | ',' | '.' | ':' | ';' | 'i' | '|' => 2,
-            'l' | '`' => 3,
-            ' ' | '"' | '(' | ')' | '*' | 'I' | '[' | ']' | 't' | '{' | '}' => 4,
-            '<' | '>' | 'f' | 'k' => 5,
-            c if c.is_ascii() => 6,
-            _ => 9,
-        };
-    }
-    w
-}
-
-/// Java draws a title four times and the line below it twice as big as other text and cuts
-/// off what does not fit. Its window is at least this wide unless it was made very small.
-const WINDOW: u32 = 420;
-
-pub fn fits_big(text: &str) -> bool {
-    width(text) * 4 <= WINDOW
-}
-
-pub fn fits_small(text: &str) -> bool {
-    width(text) * 2 <= WINDOW
-}
-
-/// Which visits get the big letters.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Big {
-    New,
-    Always,
-    Never,
-}
-
-/// The title and the line below it. `dimension` is there when the player came from another
-/// one, `new` when they never were in this biome. Both texts already have their colour.
-/// An empty one is a space: else Java keeps the line of the title before.
-pub fn screen(biome: &str, dimension: Option<&str>, new: bool, big: Big) -> (String, String) {
-    let line = || {
-        let long = format!("§7New biome: {biome}");
-        if new && fits_small(&long) { long } else { biome.to_string() }
-    };
-    let large = big == Big::Always || (big == Big::New && new);
+/// The two lines on the screen: the biome's name, or the dimension's when the player came from
+/// another one, with the biome below. `new`: they never were in this biome.
+pub fn screen(biome: &str, dimension: Option<&str>, new: bool) -> (String, String) {
     match dimension {
-        Some(d) => (d.to_string(), line()),
-        None if large && fits_big(biome) => (biome.to_string(), if new { "§7New biome".into() } else { " ".into() }),
-        None => (" ".into(), line()),
+        Some(d) if new => (d.into(), format!("§7New biome: {biome}")),
+        Some(d) => (d.into(), biome.into()),
+        None => (biome.into(), if new { "§7New biome".into() } else { String::new() }),
     }
 }
 
@@ -185,22 +137,10 @@ mod tests {
     }
 
     #[test]
-    fn long_names_never_get_the_big_letters() {
-        assert!(fits_big("§aCherry Grove"));
-        assert!(!fits_big("Windswept Gravelly Hills"));
-        assert!(fits_small("New biome: Windswept Gravelly Hills"));
-        let (title, line) = screen("§7Windswept Gravelly Hills", None, true, Big::Always);
-        assert_eq!((title.as_str(), line.as_str()), (" ", "§7New biome: §7Windswept Gravelly Hills"));
-    }
-
-    #[test]
     fn each_visit_has_its_look() {
-        let s = |d, new, big| screen("§aPlains", d, new, big);
         let is = |a: &str, b: &str| (a.to_string(), b.to_string());
-        assert_eq!(s(None, true, Big::New), is("§aPlains", "§7New biome"));
-        assert_eq!(s(None, false, Big::New), is(" ", "§aPlains"));
-        assert_eq!(s(None, false, Big::Always), is("§aPlains", " "));
-        assert_eq!(s(None, true, Big::Never), is(" ", "§7New biome: §aPlains"));
-        assert_eq!(s(Some("§aThe Overworld"), false, Big::Never), is("§aThe Overworld", "§aPlains"));
+        assert_eq!(screen("§aPlains", None, true), is("§aPlains", "§7New biome"));
+        assert_eq!(screen("§aPlains", None, false), is("§aPlains", ""));
+        assert_eq!(screen("§aPlains", Some("§aThe Overworld"), false), is("§aThe Overworld", "§aPlains"));
     }
 }

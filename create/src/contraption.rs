@@ -472,6 +472,7 @@ fn rel(p: Pos, middle: Pos) -> Pos {
 /// Picks blocks up as a moving structure turning round `middle`; the port's own blocks
 /// among them are forgotten (their machines stop) until they are put down again.
 pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32, String> {
+    crate::visuals::settle(dim, blocks);
     let states: Vec<(BlockPos, String)> = blocks.iter().map(|p| (state::block_pos(&(dim, *p)), block(dim, *p))).collect();
     let controls_at: Vec<Pos> = blocks.iter().zip(&states).filter(|(_, (_, s))| matches!(world::id(s), CONTROLS | CONTROLS_OFF) || is_door(s)).map(|(p, _)| rel(*p, middle)).collect();
     let id = server::lift_structure(&states.iter().map(|(b, _)| *b).collect::<Vec<_>>(), state::block_pos(&(dim, middle)))?;
