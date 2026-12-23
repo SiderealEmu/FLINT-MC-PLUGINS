@@ -52,9 +52,19 @@ impl Menu<'_> {
         if !self.viewer.bedrock && self.g_key {
             d.say("§6The G key§r\nIt opens a list of the same things. So does a button in the Escape menu. You can choose another key in the game's controls: Quick Actions.");
         }
+        match self.emote {
+            Some(true) => d.say("§6An emote§r\nAny emote opens it. If you would rather emote without the menu, switch that off below."),
+            Some(false) => d.say("§6An emote§r\nAny emote can open it. You have switched that off."),
+            None => {}
+        }
         d.say("§6Commands§r\n/menu opens this menu, and /menu item gives you the item.");
         d.back(At::Menu);
         d.button(Card::new(&icon("plus"), "Get the item").tone(Tone::Gold), Act::Item);
+        match self.emote {
+            Some(true) => d.button(Card::new(&icon("minus"), "Emote off"), Act::Emote(false)),
+            Some(false) => d.button(Card::new(&icon("plus"), "Emote on"), Act::Emote(true)),
+            None => {}
+        }
         d.done()
     }
 }
@@ -109,6 +119,24 @@ pub fn put_away(p: &Player) {
     }
     let _ = storage::set(&note(p), 0);
     p.send_message("§7The Menu item is put away. §e/menu item§7 brings it back.");
+}
+
+fn emote_note(p: &Player) -> String {
+    format!("emote/{}", p.uuid)
+}
+
+/// Whether an emote opens the menu for this player: it does until they switch that off.
+pub fn emote_opens(p: &Player) -> bool {
+    storage::get(&emote_note(p)).as_deref() != Some("0")
+}
+
+/// Whether they have not opened it so before.
+pub fn first_emote(p: &Player) -> bool {
+    storage::get(&emote_note(p)).is_none()
+}
+
+pub fn set_emote(p: &Player, on: bool) {
+    let _ = storage::set(&emote_note(p), u8::from(on));
 }
 
 /// What the G key opens has to be known before any plugin runs, so it is what was there the
@@ -176,12 +204,21 @@ mod tests {
         all[3].state = PluginState::Off;
         let pages = Pages::new();
         let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
-        let menu = |hidden: &[String]| Menu { all: &all, problems: &[], pages: &pages, hidden, viewer, g_key: true, may_use: &|c| c.op_level == 0 }.show(&At::Menu);
+        let menu = |hidden: &[String]| Menu { all: &all, problems: &[], pages: &pages, hidden, viewer, g_key: true, emote: None, may_use: &|c| c.op_level == 0 }.show(&At::Menu);
         let shown = menu(&[]);
         let Body::Wide(cards) = &shown.panel.body else { panic!("not cards") };
         assert_eq!(cards.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Minimap", "Skills", "Whatsit"]);
         assert_eq!(shown.acts[0], (Press::Card(0), Act::Run("minimap settings".into())));
         assert_eq!(menu(&["skills".into()]).acts.len(), shown.acts.len() - 1);
+    }
+
+    #[test]
+    fn the_emote_is_told_where_it_works() {
+        let pages = Pages::new();
+        let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
+        let ways = |emote| Menu { all: &[], problems: &[], pages: &pages, hidden: &[], viewer, g_key: true, emote, may_use: &|_| true }.show(&At::Ways);
+        let switch = |emote| ways(emote).acts.into_iter().find_map(|(_, a)| if let Act::Emote(on) = a { Some(on) } else { None });
+        assert_eq!([switch(None), switch(Some(true)), switch(Some(false))], [None, Some(false), Some(true)]);
     }
 
     #[test]

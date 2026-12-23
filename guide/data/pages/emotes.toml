@@ -1,0 +1,7 @@
+name = "Menu Emote"
+summary = "On Bedrock, an emote opens the menu"
+about = "Any emote opens the main menu, with nothing to type and nothing to hold. Other players see your emote as usual."
+start = """
+Bedrock: do an emote. /menu emote off lets you emote without the menu, and /menu emote on brings it back. Java has no emotes: press G there.
+"""
+owner = "Without it, emotes are only emotes again. The Menu item and /menu stay."

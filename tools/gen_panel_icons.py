@@ -621,6 +621,7 @@ SHAPES = {
     "daybreak": [("el", "y", 4, 4, 11, 11), ("pt", "w", 6, 5, 5, 6), ("re", "o", 7, 1, 8, 2), ("re", "o", 7, 13, 8, 14), ("re", "o", 1, 7, 2, 8), ("re", "o", 13, 7, 14, 8),
                  ("pt", "o", 3, 3, 12, 3, 3, 12, 12, 12)],
     "emberdeep": [("po", "r", 8, 1, 12, 6, 13, 10, 10, 14, 5, 14, 2, 10, 4, 6, 6, 7), ("po", "o", 8, 5, 10, 9, 10, 13, 5, 13, 4, 10, 6, 9), ("po", "y", 7, 9, 9, 12, 8, 13, 6, 13, 6, 11)],
+    "emotes": [("re", "t", 5, 1, 10, 5), ("pt", "k", 6, 3, 9, 3), ("re", "u", 5, 6, 10, 10), ("li", "t", 4, 6, 1, 3), ("li", "t", 4, 7, 1, 4), ("li", "t", 11, 6, 14, 3), ("li", "t", 11, 7, 14, 4), ("re", "b", 5, 11, 7, 14), ("re", "b", 9, 11, 10, 14)],
     "essentials": [("po", "b", 2, 12, 8, 6, 10, 8, 4, 14), ("re", "s", 7, 2, 13, 6), ("re", "g", 7, 5, 13, 7), ("re", "s", 6, 3, 7, 5)],
     "landmarks": [("re", "g", 4, 4, 11, 14), ("re", "s", 3, 2, 4, 5), ("re", "s", 7, 2, 8, 5), ("re", "s", 11, 2, 12, 5), ("re", "s", 3, 5, 12, 6), ("re", "d", 7, 10, 8, 14), ("re", "y", 7, 7, 8, 8)],
     "maps": [("po", "t", 1, 3, 5, 2, 10, 4, 14, 2, 14, 12, 10, 13, 5, 11, 1, 13), ("po", "e", 2, 6, 5, 4, 7, 7, 4, 10, 2, 9), ("po", "u", 9, 9, 13, 7, 13, 11, 10, 12), ("pt", "r", 9, 6, 11, 4, 10, 5, 11, 6, 9, 4)],
@@ -660,7 +661,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep essentials guide=book horizons landmarks maps pangaea skills=star skywright uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep emotes essentials guide=book horizons landmarks maps pangaea skills=star skywright uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
