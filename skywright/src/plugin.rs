@@ -26,6 +26,8 @@ const TAG: &str = "skywright";
 /// A furnace tick of coal shown as time: a box at full heat uses a quarter each tick.
 const FUEL_PER_SECOND: f64 = 5.0;
 const FUEL_FULL: f64 = 64_000.0;
+/// Blocks of a ship that are taken out of the world in one tick.
+const LIFTED_AT_ONCE: usize = 150;
 /// Ticks until the world has surely been saved since a ship cast off or docked (Flint saves
 /// it every five minutes).
 const WORLD_SAVED: u64 = 11 * 60 * 20;
@@ -98,6 +100,9 @@ struct Ship {
     doubt: Option<Doubt>,
     /// The round she flies by herself.
     course: Option<Course>,
+    /// Blocks of hers that are still in the world: a big ship is lifted out of it in a few
+    /// ticks, so that the server does not stand still for her. She waits until it is done.
+    lifting: Vec<BlockPos>,
 }
 
 /// What the database says of a ship that a crash may have made wrong.
@@ -149,6 +154,7 @@ impl Ship {
             berths_until: 0,
             doubt: None,
             course: None,
+            lifting: Vec::new(),
         }
     }
 
@@ -306,6 +312,15 @@ impl Ship {
     /// every chunk she reaches into.
     fn whole(&self) -> bool {
         self.shown.iter().step_by(self.shown.len() / 40 + 1).all(|s| server::get_entity(s.entity).is_some())
+    }
+
+    /// Takes up to so many of her blocks out of the world that are still in it.
+    fn lift(&mut self, most: usize) {
+        for at in self.lifting.drain(..most.min(self.lifting.len())) {
+            if let Err(e) = server::set_block(at, "minecraft:air") {
+                warn!("could not lift a block of {}: {e}", self.name);
+            }
+        }
     }
 
     fn hide(&mut self) {
@@ -567,7 +582,9 @@ impl Skywright {
         self.unmark(berth);
         let mut order: Vec<&Block> = hull.iter().collect();
         order.sort_by_key(|b| (blocks::lift_order(&b.state), b.at[1]));
-        for b in order {
+        // What leans on something and what holds something go at once, the plain rest later.
+        let (rest, now): (Vec<&Block>, Vec<&Block>) = order.into_iter().partition(|b| b.data.is_none() && blocks::is_full(&b.state) && !store::holds_charge(&b.state));
+        for b in now {
             let at = world::block_at(helm, b.at);
             if let Err(e) = server::set_block(at, "minecraft:air") {
                 warn!("could not lift a block of {name}: {e}");
@@ -578,12 +595,25 @@ impl Skywright {
                 store::drop_charge(s);
             }
         }
+        let rest: Vec<BlockPos> = rest.into_iter().map(|b| world::block_at(helm, b.at)).collect();
         let mut ship = Ship::new(number, name, helm.dimension, motion, hull);
         ship.landed = true;
         ship.leaving = Some(ship.motion.pos);
         ship.berths = berths;
         ship.berths_until = self.tick + WORLD_SAVED;
-        ship.show();
+        ship.lifting = rest;
+        let deck: HashSet<Cell> = ship.hull.iter().map(|b| b.at).collect();
+        let on_deck = |o: &Player| {
+            let l = &o.location;
+            let feet = world::cell_of([l.x, l.y - 0.2, l.z]);
+            l.dimension == helm.dimension && o.game_mode != GameMode::Spectator && deck.contains(&[feet[0] - helm.x, feet[1] - helm.y, feet[2] - helm.z])
+        };
+        let others: Vec<Player> = server::online_players().into_iter().filter(|o| by.is_none_or(|p| o.id != p.id) && on_deck(o)).collect();
+        // With nobody to seat, a big ship can wait for the next tick.
+        if by.is_some() || !others.is_empty() || ship.lifting.len() <= LIFTED_AT_ONCE {
+            ship.lift(LIFTED_AT_ONCE);
+            ship.show();
+        }
         // The one who cast off takes the helm; whoever stands on deck gets a bench.
         let mut free: Vec<(Cell, i32)> = ship.seats.clone();
         let mut board = |who: &Player| match free.first().copied() {
@@ -595,16 +625,8 @@ impl Skywright {
         if let Some(p) = by {
             board(p);
         }
-        let deck: HashSet<Cell> = ship.hull.iter().map(|b| b.at).collect();
-        for o in server::online_players() {
-            let l = &o.location;
-            if by.is_some_and(|p| o.id == p.id) || l.dimension != helm.dimension || o.game_mode == GameMode::Spectator {
-                continue;
-            }
-            let feet = world::cell_of([l.x, l.y - 0.2, l.z]);
-            if deck.contains(&[feet[0] - helm.x, feet[1] - helm.y, feet[2] - helm.z]) {
-                board(&o);
-            }
+        for o in &others {
+            board(o);
         }
         server::play_sound("minecraft:item.armor.equip_leather", c, 1.0, 0.6, None);
         if let Some(p) = by {
@@ -620,6 +642,7 @@ impl Skywright {
 
     /// Puts a ship back into the world as blocks, square to it, at the nearest place she fits.
     fn dock(&mut self, i: usize) -> Result<(), String> {
+        self.ships[i].lift(usize::MAX);
         let ship = &self.ships[i];
         if !ship.awake() {
             return Err("She is too far away.".into());
@@ -1512,6 +1535,7 @@ impl Plugin for Skywright {
         }
         self.forget_berths(true);
         for s in &mut self.ships {
+            s.lift(usize::MAX);
             if s.awake() {
                 s.save();
                 s.hide();
@@ -1542,7 +1566,13 @@ impl Plugin for Skywright {
             self.afoot = server::online_players().into_iter().filter(|p| p.game_mode != GameMode::Spectator && server::vehicle(p.id).is_none()).collect();
         }
         for i in 0..self.ships.len() {
-            if self.ships[i].awake() {
+            if !self.ships[i].lifting.is_empty() {
+                if self.ships[i].awake() {
+                    self.ships[i].lift(LIFTED_AT_ONCE);
+                } else {
+                    self.ships[i].show();
+                }
+            } else if self.ships[i].awake() {
                 self.fly(i);
             } else {
                 self.ships[i].keep_to_course();
@@ -1590,6 +1620,9 @@ impl Plugin for Skywright {
     }
 
     fn on_block_break(&mut self, _player: Player, pos: BlockPos, block: String) -> Outcome {
+        if self.ships.iter().any(|s| s.lifting.contains(&pos)) {
+            return Outcome::Cancel;
+        }
         if store::holds_charge(&block) {
             let s = store::spot(&pos);
             self.charges.remove(&s);
