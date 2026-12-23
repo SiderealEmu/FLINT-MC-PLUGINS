@@ -5,6 +5,7 @@ open from two sides, six pictures on one sheet each.
     python3 tools/structures/photo.py <flint binary> <plugin folder> <output folder> [name ...]
         [--plugins <folder of .wasm>]   needed when buildings hold the plugins' own blocks
         [--around]                      eight sides and from above, instead of the cuts
+        [--dry]                         without water, for buildings at the bottom of the sea
         [--at x,y,z]                    a close look at one place of a building (coordinates
                                         as check.py gives them), from four sides
 
@@ -171,6 +172,7 @@ def main(args):
         args.pop(i)
         return args.pop(i) if value else True
     wasm, around, spot = flag('--plugins', True), flag('--around'), flag('--at', True)
+    dry = flag('--dry')
     flint, data, out = args[:3]
     data = os.path.join(data, 'data') if os.path.isdir(os.path.join(data, 'data')) else data
     os.makedirs(out, exist_ok=True)
@@ -180,6 +182,8 @@ def main(args):
         g = w.ground if w.ground is not None and w.ground <= hi[1] else None
         base = lo[1] if g is None else g
         whole = {p: s for p, s in w.b.items() if p[1] >= base and p[0] >= lo[0] - 8}
+        if dry:
+            whole = {p: s.replace('waterlogged=true', 'waterlogged=false') for p, s in whole.items() if not s.startswith(('water', 'seagrass', 'bubble_column'))}
         lift = GROUND + (1 if g is None else 0) - base
         if spot:
             at = [int(v) for v in spot.split(',')]
