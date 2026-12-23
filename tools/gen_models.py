@@ -51,6 +51,50 @@ def cog(radius, thick, teeth_angles, tooth_w, hub):
     return els
 
 
+def to_north(els):
+    """The same shape with what faced up facing north (a block model's front), as Flint
+    turns a block model that faces: its north side is the block's front."""
+    remap = {"up": "north", "down": "south", "north": "down", "south": "up", "east": "east", "west": "west"}
+    out = []
+    for e in els:
+        f, t = e["from"], e["to"]
+        n = {"from": [f[0], f[2], 16 - t[1]], "to": [t[0], t[2], 16 - f[1]],
+             "faces": {remap[k]: v for k, v in e["faces"].items()}}
+        if "rotation" in e:
+            n["rotation"] = {"origin": [8, 8, 8], "axis": "z", "angle": -e["rotation"]["angle"]}
+        out.append(n)
+    return out
+
+
+def crank():
+    """A hand crank turning round y, its back at y 0: a stub of axle, a hub, an arm and a
+    handle."""
+    return [box([6, 0, 6], [10, 6, 10], "axle"), box([5, 5, 5], [11, 8, 11], "hub"),
+            box([7, 6, 5.5], [15, 9, 10.5], "arm"), box([12, 9, 6.5], [15, 15, 9.5], "knob")]
+
+
+def valve():
+    """A valve handle turning round y: an axle stub, a hub, two crossed spokes and a rim."""
+    els = [box([6, 0, 6], [10, 6, 10], "axle"), box([5.5, 5, 5.5], [10.5, 9, 10.5], "hub"),
+           box([1, 6, 7], [15, 8, 9], "handle"), box([7, 6, 1], [9, 8, 15], "handle")]
+    r, w = 7, 1.6
+    for a in (None, 45):
+        els += [box([8 - r * 0.42, 6, 8 - r], [8 + r * 0.42, 8, 8 - r + w], "handle", a),
+                box([8 - r * 0.42, 6, 8 + r - w], [8 + r * 0.42, 8, 8 + r], "handle", a),
+                box([8 - r, 6, 8 - r * 0.42], [8 - r + w, 8, 8 + r * 0.42], "handle", a),
+                box([8 + r - w, 6, 8 - r * 0.42], [8 + r, 8, 8 + r * 0.42], "handle", a)]
+    return els
+
+
+def water_wheel():
+    """A water wheel turning round y: an axle, a hub and eight paddles."""
+    els = [axle(), box([4, 2, 4], [12, 14, 12], "hub")]
+    for a in (None, 45):
+        els.append(box([-2, 2, 6.5], [18, 14, 9.5], "paddle", a))
+        els.append(box([6.5, 2, -2], [9.5, 14, 18], "paddle", a))
+    return els
+
+
 def blank():
     return [box([7.9, 7.9, 7.9], [8.1, 8.1, 8.1], "clear")]
 
@@ -59,6 +103,10 @@ MODELS = {
     "shaft": ("A shaft: an axle along y.", [axle()]),
     "cogwheel": ("A cogwheel: an axle, a wheel and eight teeth round y.", cog(7.5, 4, [0, 45, -45, 90], 2.2, 2.5)),
     "large_cogwheel": ("A large cogwheel: an axle, a wide wheel and sixteen teeth round y.", cog(14.5, 4, [0, 22.5, 45, -22.5, -45, 90, 67.5, 112.5], 2.4, 3)),
+    "flywheel": ("A flywheel: an axle, a heavy wheel and its hub round y.", cog(14, 4, [], 2, 3.5)),
+    "water_wheel": ("A water wheel: an axle, a hub and eight paddles round y.", water_wheel()),
+    "crank": ("A hand crank turning round y.", crank()),
+    "crank_block": ("A hand crank, its front to the north.", to_north(crank())),
     "blank": ("Nothing to see: what a part's block shows while its turning model stands in it.", blank()),
 }
 
@@ -85,6 +133,9 @@ def main():
     picture("wheel", (122, 88, 52), 10, 2, lambda x, y: x % 5 == 0)
     picture("tooth", (148, 108, 64), 8, 3, lambda x, y: y in (0, 15) or x in (0, 15))
     picture("hub", (96, 98, 104), 6, 4, lambda x, y: (x + y) % 6 == 0)
+    picture("arm", (128, 92, 56), 8, 5, lambda x, y: y % 5 == 0)
+    picture("knob", (170, 130, 80), 6, 6, lambda x, y: x in (0, 15))
+    picture("paddle", (136, 100, 60), 10, 7, lambda x, y: x % 4 == 0)
     Image.new("RGBA", (16, 16), (0, 0, 0, 0)).save(os.path.join(OUT, "clear.png"))
 
 

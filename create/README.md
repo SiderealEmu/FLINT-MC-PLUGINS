@@ -330,9 +330,11 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 
 ## What is different from Create, for now
 
-Shafts, cogwheels and large cogwheels have shapes of their own, and turn at their speed
-while a player is near (a spinning model stands in the block's place; the block's
-`turning` property says so). The other parts are still cubes with a picture of the part
+Shafts, cogwheels, large cogwheels, flywheels, water wheels and hand cranks have shapes
+of their own, and turn at their speed while a player is near (a spinning model stands in
+the block's place; the block's `turning` property says so). Valve handles stay cubes:
+seventeen colours facing six ways would need more see-through block states than Flint
+holds for all plugins together (182). The other parts are still cubes with a picture of the part
 that turn the way Create's blocks do (`create:mechanical_drill[facing=up]`), and do not
 visibly rotate yet. Each gap is listed in
 [docs/API-GAPS.md](../docs/API-GAPS.md), with the Flint feature that will fix it; the

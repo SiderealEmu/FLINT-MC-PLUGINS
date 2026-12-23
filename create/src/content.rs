@@ -698,8 +698,8 @@ pub fn content() -> Content {
             b = b.front(front);
         }
         // Parts drawn with a model of their shape, which turns while they do (`visuals`).
-        if let Some(m) = crate::visuals::model_of(d.kind) {
-            b = b.model(m).property(crate::visuals::TURNING, [BlockValue::new("still"), BlockValue::new("turning").model("blank")]);
+        if let Some(look) = crate::visuals::look_of(d.kind) {
+            b = b.model(&look.block).property(crate::visuals::TURNING, [BlockValue::new("still"), BlockValue::new("turning").model("blank")]);
             if d.kind == Kind::Shaft {
                 b = b.shape(BlockShape::Rod);
             }

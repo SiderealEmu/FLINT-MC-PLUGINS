@@ -14,7 +14,7 @@ use std::collections::HashMap;
 
 use flint_plugin::prelude::*;
 
-use crate::kinetics::{Axis, Kind, Orient, Pos};
+use crate::kinetics::{Axis, Dir, Kind, Orient, Pos};
 use crate::plugin::Create;
 use crate::state::{self, Key};
 use crate::world;
@@ -30,27 +30,51 @@ macro_rules! pic {
     };
 }
 
-/// The models of turning parts, for `Content`.
+/// The models of turning parts, for `Content`. Valve handles keep their plain blocks:
+/// seventeen colours that face six ways, twice over for still and turning, are more
+/// see-through block states than the server holds for all plugins together (182).
 pub fn models() -> Vec<CustomModel> {
-    let wheel = |name: &str, json: &str| {
-        CustomModel::new(name, json).texture("axle", pic!("axle")).texture("wheel", pic!("wheel")).texture("tooth", pic!("tooth")).texture("hub", pic!("hub"))
+    let wood = |name: &str, json: &str| {
+        let mut m = CustomModel::new(name, json);
+        for (key, png) in [("axle", pic!("axle")), ("wheel", pic!("wheel")), ("tooth", pic!("tooth")), ("hub", pic!("hub")), ("arm", pic!("arm")), ("knob", pic!("knob")), ("paddle", pic!("paddle"))] {
+            if json.contains(&format!("#{key}\"")) {
+                m = m.texture(key, png);
+            }
+        }
+        m
     };
-    vec![
-        CustomModel::new("shaft", model!("shaft")).texture("axle", pic!("axle")),
-        wheel("cogwheel", model!("cogwheel")),
-        wheel("large_cogwheel", model!("large_cogwheel")),
+    let out = vec![
+        wood("shaft", model!("shaft")),
+        wood("cogwheel", model!("cogwheel")),
+        wood("large_cogwheel", model!("large_cogwheel")),
+        wood("flywheel", model!("flywheel")),
+        wood("water_wheel", model!("water_wheel")),
+        wood("crank", model!("crank")),
+        wood("crank_block", model!("crank_block")),
         CustomModel::new("blank", model!("blank")).texture("clear", pic!("clear")),
-    ]
+    ];
+    out
 }
 
-/// The model a kind of part is drawn with, if it has one.
-pub fn model_of(kind: Kind) -> Option<&'static str> {
-    Some(match kind {
-        Kind::Shaft => "shaft",
-        Kind::Cogwheel => "cogwheel",
-        Kind::LargeCogwheel => "large_cogwheel",
-        _ => return None,
-    })
+/// How a kind of part is drawn: its block's model standing still, and the model that
+/// spins in its place. Parts built round y spin as made; a part that faces has its block
+/// model with its front to the north (`*_block`).
+pub struct Look {
+    pub block: String,
+    pub spin: String,
+}
+
+pub fn look_of(kind: Kind) -> Option<Look> {
+    let same = |m: &str| Some(Look { block: m.into(), spin: m.into() });
+    match kind {
+        Kind::Shaft => same("shaft"),
+        Kind::Cogwheel => same("cogwheel"),
+        Kind::LargeCogwheel => same("large_cogwheel"),
+        Kind::Flywheel => same("flywheel"),
+        Kind::WaterWheel => same("water_wheel"),
+        Kind::HandCrank => Some(Look { block: "crank_block".into(), spin: "crank".into() }),
+        _ => None,
+    }
 }
 
 /// The property a turning part's block shows nothing with.
@@ -62,18 +86,38 @@ pub fn with_turning(block: &str, on: bool) -> String {
 }
 
 /// How fast a model spins, in degrees a tick round its own y axis, for a part turning at
-/// `rpm` round `axis`. Posed along z its y runs north, so it spins the other way round.
-pub fn degrees(rpm: f32, axis: Axis) -> f32 {
+/// `rpm` (round the positive end of its axis) whose model's y now runs `up`: the other way
+/// round when that is the negative end.
+pub fn degrees(rpm: f32, up: Dir) -> f32 {
     let d = rpm * 360.0 / 60.0 / 20.0;
-    if axis == Axis::Z { -d } else { d }
+    if up.positive() { d } else { -d }
 }
 
-fn pose(axis: Axis) -> ModelPose {
-    ModelPose::along(match axis {
-        Axis::X => ModelAxis::X,
-        Axis::Y => ModelAxis::Y,
-        Axis::Z => ModelAxis::Z,
-    })
+/// How a model built round y stands so that its y runs `up` (`x` first turns its top to
+/// the north, `y` then turns north to east).
+pub fn pose(up: Dir) -> ModelPose {
+    match up {
+        Dir::Up => ModelPose::new(0.0, 0.0),
+        Dir::Down => ModelPose::new(180.0, 0.0),
+        Dir::North => ModelPose::new(90.0, 0.0),
+        Dir::East => ModelPose::new(90.0, 90.0),
+        Dir::South => ModelPose::new(90.0, 180.0),
+        Dir::West => ModelPose::new(90.0, 270.0),
+    }
+}
+
+/// Which way a part's spinning model's y runs: up its axis (to the positive end, as
+/// shafts lie: along x it runs east, along z north as a log's model turns), or out of
+/// its front for a part that faces.
+fn up_of(orient: Orient, axis: Axis) -> Dir {
+    match orient {
+        Orient::Facing(f) => f,
+        _ => match axis {
+            Axis::X => Dir::East,
+            Axis::Y => Dir::Up,
+            Axis::Z => Dir::North,
+        },
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -112,9 +156,9 @@ pub fn tick(c: &Create) {
     if c.tick % EVERY != 3 {
         return;
     }
-    let mut want: HashMap<Key, (&'static str, Axis, f32)> = HashMap::new();
+    let mut want: HashMap<Key, (String, Dir, f32)> = HashMap::new();
     for (k, e) in &c.parts {
-        let Some(m) = model_of(e.part.kind) else { continue };
+        let Some(look) = look_of(e.part.kind) else { continue };
         let rpm = c.speed_at(k);
         if rpm == 0.0 || !world::loaded(k) {
             continue;
@@ -123,11 +167,8 @@ pub fn tick(c: &Create) {
         if !world::in_play(&at) {
             continue;
         }
-        let axis = match e.part.orient {
-            Orient::Axis(a) => a,
-            _ => e.part.rotation_axis(),
-        };
-        want.insert(*k, (m, axis, degrees(rpm, axis)));
+        let up = up_of(e.part.orient, e.part.rotation_axis());
+        want.insert(*k, (look.spin, up, degrees(rpm, up)));
     }
     SHOWN.with(|s| {
         let mut shown = s.borrow_mut();
@@ -136,7 +177,7 @@ pub fn tick(c: &Create) {
             let s = shown.remove(&k).unwrap();
             hide(&k, s);
         }
-        for (k, (m, axis, spin)) in want {
+        for (k, (m, up, spin)) in want {
             match shown.get(&k).copied() {
                 Some(s) if server::get_entity(s.entity).is_some() => {
                     if s.spin != spin {
@@ -146,7 +187,7 @@ pub fn tick(c: &Create) {
                 }
                 _ => {
                     let at = state::block_pos(&k).center();
-                    match server::spawn_model(&format!("create:{m}"), at, pose(axis)) {
+                    match server::spawn_model(&format!("create:{m}"), at, pose(up)) {
                         Ok(entity) => {
                             let _ = server::spin_model(entity, ModelAxis::Y, spin);
                             shown.insert(k, Shown { entity, spin });
@@ -198,7 +239,7 @@ pub fn clear_stale(c: &Create, chunk: &ChunkPos) {
     let dim = crate::state::dim_id(chunk.dimension);
     let mut any = false;
     for (k, e) in &c.parts {
-        if k.0 != dim || k.1.x >> 4 != chunk.x || k.1.z >> 4 != chunk.z || model_of(e.part.kind).is_none() {
+        if k.0 != dim || k.1.x >> 4 != chunk.x || k.1.z >> 4 != chunk.z || look_of(e.part.kind).is_none() {
             continue;
         }
         any = true;
