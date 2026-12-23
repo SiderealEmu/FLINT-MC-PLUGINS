@@ -307,6 +307,15 @@ def rim(r):
     return [(x, z) for x in range(-r, r + 1) for z in range(-r, r + 1) if max(abs(x), abs(z)) == r]
 
 
+def under_eaves(b, w, d, y, wall, along='z'):
+    """The last course of the long walls, up to the roof whose lowest stairs are at y, w and d
+    being half the building's sides."""
+    for x in range(-w, w + 1):
+        for z in range(-d, d + 1):
+            if (abs(x) == w if along == 'z' else abs(z) == d) and b.b.get((x, y, z), 'air') == 'air':
+                b.set(x, y, z, b.pick(wall))
+
+
 def house(seed, wood, w, d, h, floor=None, wall=None, roof=None, stone=STONE, along='z', chimney=True):
     """A timbered house, its door to the south, 0 0 0 in its middle. w and d are half its sides."""
     b = Build(seed)
@@ -322,6 +331,7 @@ def house(seed, wood, w, d, h, floor=None, wall=None, roof=None, stone=STONE, al
     for x in (-w, w):
         b.box(x, h, -d + 1, x, h, d - 1, log(wood + '_log', 'z'))
     b.gable(-w, -d, w, d, h + 1, roof or 'dark_oak', wall or wood + '_planks', along)
+    under_eaves(b, w, d, h + 1, wall or wood + '_planks', along)
     for x in (-w + 2, w - 2):
         for z in (-d, d):
             b.box(x, 2, z, x, 3, z, 'glass_pane[east=true,north=false,south=false,waterlogged=false,west=true]')
@@ -407,6 +417,7 @@ def forge():
         for z in (0, 5):
             b.box(x, 1, z, x, 4, z, log('dark_oak_log'))
     b.gable(-6, -5, 6, 5, 5, 'cobbled_deepslate', STONE, 'x')
+    under_eaves(b, 6, 5, 5, STONE, 'x')
     b.box(-1, 1, -4, 1, 1, -4, 'bricks'), b.set(0, 1, -4, 'magma_block'), b.box(-1, 2, -4, -1, 5, -4, 'bricks'), b.box(1, 2, -4, 1, 5, -4, 'bricks'), b.box(-1, 5, -4, 1, 12, -4, 'bricks')
     b.set(0, 2, -4, 'campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
     b.furnace(-3, 1, -4, 'south', 'blast_furnace', True), b.furnace(-4, 1, -4, 'south')
@@ -422,7 +433,7 @@ def forge():
 def lodge():
     b = house(4, 'oak', 5, 4, 4, roof='spruce', wall=log('spruce_log', 'x'))
     for p, block in list(b.b.items()):  # The logs of the long walls lie along them.
-        if abs(p[0]) == 5 and p[1] < 5 and block == log('spruce_log', 'x'):
+        if abs(p[0]) == 5 and (p[1] < 5 or abs(p[2]) < 4) and block == log('spruce_log', 'x'):
             b.set(*p, log('spruce_log', 'z'))
     b.set(-4, 1, -3, 'fletching_table'), b.set(4, 1, -3, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'}), b.set(3, 1, -3, 'composter[level=4]')
     b.bed(-4, 1, 2, 'north', 'green')
@@ -438,6 +449,7 @@ def chapel():
     b.box(-w, 0, -d, w, 0, d, STONE), b.box(-w, 1, -d, w, h, d, 'air')
     b.walls(-w, 1, -d, w, h, d, {'stone_bricks': 7, 'mossy_stone_bricks': 2, 'cracked_stone_bricks': 1})
     b.gable(-w, -d, w, d, h + 1, 'dark_oak', 'stone_bricks', 'z')
+    under_eaves(b, w, d, h + 1, 'stone_bricks')
     for z in (-3, 0, 3):
         for x in (-w, w):
             b.box(x, 2, z, x, 4, z, 'yellow_stained_glass_pane[east=false,north=true,south=true,waterlogged=false,west=false]')
