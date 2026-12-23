@@ -225,7 +225,7 @@ after = ["arcanist"]
 minutes = 30
 about = "Aldous has an idea about the Hushed. He wants to try it with me between him and them."
 offer = ["The notes say that a Hush is an outline. So I would like you to go and meet some, and while you fight them, say a name. Anybody's. Anybody whom you miss. Tell me what you see."]
-steps = [["kill saga:hushed,saga:hush_bow,saga:herald 25 | Beat 25 of the Hushed, and say a name each time"]]
+steps = [["kill saga:hushed,saga:hushed_archer,saga:herald 25 | Beat 25 of the Hushed, and say a name each time"]]
 done = ["They slowed down. They turned their heads. As you do, when somebody calls across a street. I shall not sleep tonight, and it will be from hope. I had forgotten that one can lie awake from hope."]
 reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "xp 500"]
 

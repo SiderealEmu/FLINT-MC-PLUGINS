@@ -142,7 +142,7 @@ impl Foe {
         let name = plain(name.unwrap_or(""));
         match self {
             Foe::Any => true,
-            Foe::Dead => ["zombie", "zombie_villager", "husk", "drowned", "skeleton", "stray", "bogged", "parched", "wither_skeleton", "zombified_piglin", "saga:hushed", "saga:hush_bow", "saga:herald"].contains(&short),
+            Foe::Dead => ["zombie", "zombie_villager", "husk", "drowned", "skeleton", "stray", "bogged", "parched", "wither_skeleton", "zombified_piglin", "saga:hushed", "saga:hushed_archer", "saga:herald"].contains(&short),
             Foe::Starred => name.contains('★'),
             Foe::Elite => ELITES.iter().any(|e| name.contains(e)),
             Foe::Kinds(k) => k.iter().any(|w| w == kind || w.strip_suffix('*').is_some_and(|s| kind.starts_with(s))),

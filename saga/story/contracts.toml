@@ -77,7 +77,7 @@ after = "the_star"
 id = "hushed"
 title = "Shapes in the Grass"
 about = "The faceless ones. A dozen. I am not putting a joke on this one."
-task = "kill saga:hushed,saga:hush_bow,saga:herald 12 | Beat 12 of the Hushed"
+task = "kill saga:hushed,saga:hushed_archer,saga:herald 12 | Beat 12 of the Hushed"
 reward = ["minecraft:diamond 2", "minecraft:emerald 10", "money 150", "xp 150"]
 after = "first_word"
 [[contract]]

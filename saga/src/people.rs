@@ -2,7 +2,6 @@
 //! two players in different chapters see different people. Nobody is kept by the world: they
 //! are put up again whenever somebody comes near.
 
-use crate::land::flat;
 use crate::story::Person;
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};

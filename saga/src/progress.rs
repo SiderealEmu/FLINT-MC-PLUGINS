@@ -291,7 +291,7 @@ impl Save {
         out
     }
 
-    /// The items were handed over.
+    /// The items were handed over (or an owner says that this step is done).
     pub fn deliver(&mut self, story: &Story, id: &str, world: &dyn World) -> Vec<News> {
         let mut news = Vec::new();
         if let Some(q) = story.quest(id) {

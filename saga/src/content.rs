@@ -55,7 +55,7 @@ pub fn mobs() -> Vec<CustomMob> {
     let mute = |m: CustomMob| m.sounds("minecraft:block.wool.step", "minecraft:entity.phantom.hurt", "minecraft:block.fire.extinguish").drops_nothing().burns_in_daylight(false);
     vec![
         mute(CustomMob::new("hushed", "Hushed", "minecraft:zombie").person(skin!("hushed")).health(26.0).speed(0.25).damage(4.0).attribute("minecraft:follow_range", 48.0)).experience(8),
-        mute(CustomMob::new("hush_bow", "Hushed Archer", "minecraft:skeleton").person(skin!("archer")).health(22.0).speed(0.25).damage(3.0).attribute("minecraft:follow_range", 48.0))
+        mute(CustomMob::new("hushed_archer", "Hushed Archer", "minecraft:skeleton").person(skin!("archer")).health(22.0).speed(0.25).damage(3.0).attribute("minecraft:follow_range", 48.0))
             .data("{equipment:{mainhand:{id:\"minecraft:bow\",count:1}},drop_chances:{mainhand:0.0f}}")
             .experience(8),
         mute(CustomMob::new("herald", "Herald of the Quiet", "minecraft:zombie").person(skin!("herald")).health(90.0).speed(0.28).damage(7.0).size(1.25).attribute("minecraft:knockback_resistance", 0.7).attribute("minecraft:follow_range", 64.0))

@@ -113,25 +113,25 @@ calls = ["Something moves between the tents.", "A big one, with a spade. It know
 id = "first_hush"
 name = "The First Hush"
 at = "hearth"
-waves = ["saga:hushed*4", "saga:hushed*5 saga:hush_bow*2", "saga:hushed*4 saga:hush_bow*2 saga:herald"]
+waves = ["saga:hushed*4", "saga:hushed*5 saga:hushed_archer*2", "saga:hushed*4 saga:hushed_archer*2 saga:herald"]
 calls = ["The birds have stopped.", "They have no faces. They have no FACES!", "One of them is speaking, and there is no sound."]
 [[stand]]
 id = "camp_hush"
 name = "The Camp on the Hill"
 at = "site:hill_camp"
-waves = ["saga:hushed*5", "saga:hushed*5 saga:hush_bow*3", "saga:herald saga:hushed*4"]
+waves = ["saga:hushed*5", "saga:hushed*5 saga:hushed_archer*3", "saga:herald saga:hushed*4"]
 calls = ["The fire is burning. It makes no noise.", "More of them, out of the grass.", "A Herald. It points at you."]
 [[stand]]
 id = "study_hush"
 name = "Corvin's House"
 at = "site:study"
-waves = ["saga:hushed*6 saga:hush_bow*2", "saga:herald*2 saga:hushed*4"]
+waves = ["saga:hushed*6 saga:hushed_archer*2", "saga:herald*2 saga:hushed*4"]
 calls = ["He left somebody to mind the door.", "Two Heralds. He really does not want to be followed."]
 [[stand]]
 id = "ring_hush"
 name = "The Keepers' Ring"
 at = "site:keeper_ring"
-waves = ["saga:hushed*8 saga:hush_bow*3", "saga:herald saga:hushed*8", "saga:herald*2 saga:hush_bow*4"]
+waves = ["saga:hushed*8 saga:hushed_archer*3", "saga:herald saga:hushed*8", "saga:herald*2 saga:hushed_archer*4"]
 calls = ["They stand between the stones, where the Nine once stood.", "The middle stone is shaking.", "They will not let the ring be used again."]
 [[stand]]
 id = "long_night"
@@ -139,13 +139,13 @@ name = "The Long Night"
 at = "hearth"
 waves = [
   "saga:hushed*8",
-  "saga:hushed*8 saga:hush_bow*4",
+  "saga:hushed*8 saga:hushed_archer*4",
   "minecraft:zombie*8 minecraft:skeleton*5 saga:hushed*4",
   "saga:herald*2 saga:hushed*8",
-  "saga:hushed*10 saga:hush_bow*6",
+  "saga:hushed*10 saga:hushed_archer*6",
   "starred:butcher:2 minecraft:zombie*8 saga:hushed*4",
-  "saga:herald*3 saga:hushed*8 saga:hush_bow*4",
-  "saga:herald*4 saga:hushed*12 saga:hush_bow*6",
+  "saga:herald*3 saga:hushed*8 saga:hushed_archer*4",
+  "saga:herald*4 saga:hushed*12 saga:hushed_archer*6",
 ]
 calls = [
   "Here they come. Nobody leaves the light!",
@@ -187,7 +187,7 @@ waves = ["minecraft:husk*6", "saga:shade"]
 id = "keeper6"
 name = "The Storm Regent's Shade"
 at = "site:keeper_ring"
-waves = ["saga:hush_bow*6", "saga:shade"]
+waves = ["saga:hushed_archer*6", "saga:shade"]
 [[stand]]
 id = "keeper7"
 name = "The Choirmaster's Shade"

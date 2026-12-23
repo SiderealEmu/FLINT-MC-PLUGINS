@@ -1,0 +1,508 @@
+#!/usr/bin/env python3
+"""End-to-end test of the Saga plugin on a real Flint server, with Flint's own scripted Java
+client (tools/javabot.py and tools/plugin_bot.py in the Flint repository).
+
+The server runs in offline mode with saga.wasm (best with all other plugins too) in plugins/,
+a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
+
+    python3 tools/saga_bot.py ops > <server>/ops.json
+    FLINT_LANG=<vanilla dir>/lang_en.json \\
+    python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
+
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places. All of them when none is named.
+`story` goes through every main quest in turn: it talks to whoever offers it, brings what is
+asked for, takes the other steps with /saga step, and hears the end of it.
+"""
+
+import json
+import re
+import struct
+import sys
+import time
+
+if sys.argv[1] == "ops":
+    import hashlib
+    import uuid
+
+    h = bytearray(hashlib.md5(b"OfflinePlayer:SagaOp").digest())
+    h[6] = (h[6] & 0x0F) | 0x30
+    h[8] = (h[8] & 0x3F) | 0x80
+    print(json.dumps([{"uuid": str(uuid.UUID(bytes=bytes(h))), "name": "SagaOp", "level": 4, "bypassesPlayerLimit": False}]))
+    sys.exit(0)
+
+import os  # noqa: E402
+import tomllib  # noqa: E402
+
+sys.path.insert(0, sys.argv[1])
+import javabot  # noqa: E402
+from javabot import rvi, vi  # noqa: E402
+from panel_words import Page  # noqa: E402
+from plugin_bot import bars, boss as boss_bars, join  # noqa: E402
+
+FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../saga/story")
+QUESTS, CONTRACTS, STANDS = {}, [], {}
+for f in sorted(os.listdir(FOLDER)):
+    told = tomllib.load(open(f"{FOLDER}/{f}", "rb"))
+    QUESTS.update({q["id"]: q for q in told.get("quest", [])})
+    CONTRACTS += told.get("contract", [])
+    STANDS.update({s["id"]: s for s in told.get("stand", [])})
+RESULTS = []
+
+
+def expect(cond, what):
+    print(("PASS " if cond else "FAIL ") + what, flush=True)
+    RESULTS.append(bool(cond))
+    return cond
+
+
+class Player:
+    def __init__(self, out):
+        self.op = join("SagaOp", out)
+        self.page = Page(self.op)
+        self.op.run("gamerule keep_inventory true", 0.2)
+
+    def run(self, line, secs=0.15):
+        return " ".join(self.op.run(line, secs))
+
+    def status(self):
+        for _ in range(60):
+            for line in self.op.run("saga status", 0.25):
+                if "{" in line:
+                    return json.loads(line[line.index("{"):])
+        raise SystemExit("no answer to /saga status")
+
+    def hearth(self, secs=150):
+        end = time.time() + secs
+        while time.time() < end:
+            m = re.search(r"at (-?\d+) (-?\d+) (-?\d+)\.", self.run("saga hearth", 0.3))
+            if m:
+                return tuple(map(int, m.groups()))
+            self.op.pump(1.5)
+
+    def tp(self, x, y, z, secs=0.6, dim=None):
+        where = f"execute in {dim} run " if dim else ""
+        self.run(f"{where}tp SagaOp {x} {y} {z}", secs)
+
+    def talk(self, who):
+        """Speaks to somebody. What is on the screen then."""
+        self.op.close()
+        self.op.pk.clear()
+        self.told = " ".join(self.op.run(f"saga talk {who}", 0.2))
+        return self.shown()
+
+    def shown(self, secs=12):
+        """Waits for something on the screen (a server that makes land is slow to answer)."""
+        for _ in range(int(secs / 0.2)):
+            if self.page.look().title:
+                break
+            self.op.pump(0.2)
+        return self.page
+
+    def through(self, last="Farewell"):
+        """Reads to the last page. The words, all of them."""
+        said = [self.page.body]
+        for _ in range(12):
+            names = self.page.names()
+            if "Go on" not in names:
+                break
+            self.page.pick("Go on", 0.1)
+            self.shown()
+            said.append(self.page.body)
+        return "\n".join(said)
+
+    def bring(self, q, stage):
+        """Hands over what a step asks for. Whether it asks for anything."""
+        who = None
+        for t in q["steps"][stage]:
+            m = re.match(r"(?:[?]\w+ )?give (\S+) (\d+) (\w+) \|", t)
+            if m:
+                item, n, who = m[1].split(",")[0], int(m[2]), m[3]
+                item = {"#minecraft:logs": "minecraft:oak_log", "#minecraft:planks": "minecraft:oak_planks", "#minecraft:wool": "minecraft:white_wool"}.get(item, item)
+                if item[0] in "#" or "*" in item:
+                    return None
+                self.run(f"give SagaOp {item} {n}", 0.12)
+        return who
+
+    def finish(self, id, stop=30):
+        """Plays an active quest to its end."""
+        q = QUESTS[id]
+        for _ in range(stop):
+            s = self.status()
+            a = s["active"].get(id)
+            if a is None:
+                return True
+            if a["stage"] >= len(q["steps"]):
+                who = q.get("ends") or q["giver"]
+                self.talk(who)
+                said = self.through()
+                want = (q.get("done") or [""])[0][:20]
+                if want and "{" not in want and want not in said.replace("\n", " "):
+                    print(f"  {id}: {who} said {said[:120]!r}, not {want!r}")
+                    return False
+                continue
+            who = self.bring(q, a["stage"])
+            if who:
+                self.talk(who)
+                after = self.status()["active"].get(id)
+                if after != a:
+                    continue
+            self.run("saga step", 0.12)
+        return False
+
+    def take(self, id):
+        """Has somebody offer a quest, and says yes."""
+        q = QUESTS[id]
+        self.talk(q["giver"])
+        heard = []
+        for _ in range(5):  # What else they have to say comes first.
+            if id in self.status()["active"]:
+                return True
+            if not self.page.title:
+                self.talk(q["giver"])
+            heard.append((self.page.names(), self.page.body[:60]))
+            if self.page.title != "" and any(n.startswith(q["title"][:16]) or n == "Next page" for n in self.page.names()):
+                self.page.pick(q["title"][:16], 0.2)
+            said = self.through()
+            yes = (q.get("yes") or "I will do it")
+            found = next((n for n in self.page.names() if n.startswith(yes[:12])), None)
+            if found:
+                self.page.pick(found, 0.2)
+                if id in self.status()["active"]:
+                    return True
+            elif "Farewell" in self.page.names():
+                self.page.pick("Farewell", 0.2)
+        print(f"  {id}: {q['giver']} does not offer it: {heard} (told: {self.told[:200]!r})")
+        return False
+
+
+def start(p):
+    at = p.hearth()
+    if not expect(at, f"the Hearth stands ({at})"):
+        sys.exit(1)
+    x, y, z = at
+    p.run("saga reset", 0.5)
+    p.run("clear SagaOp", 0.2)
+    p.tp(x + 200, y + 60, z, 0.5)
+    p.op.pump(2.5)
+    s = p.status()
+    expect(s["tracked"] == "wake" and s["aim"][0], f"the story begins by itself and leads there ({s['aim']})")
+    p.op.pk.clear()
+    p.run("gamemode survival")
+    p.run("difficulty normal")
+    p.tp(x + 0.5, y + 1, z + 6.5, 2.0)
+    p.op.pump(2.0)
+    came = p.op.got(1)
+    expect(p.status()["active"].get("wake", {}).get("stage") == 1, "coming to the fire is noticed")
+    mx, _, mz = p.status()["aim"][0][1:]
+    people = []
+    for d in came:
+        eid, j = rvi(d, 0)
+        _, j = rvi(d, j + 16)
+        px, py, pz = struct.unpack(">ddd", d[j : j + 24])
+        if abs(px - mx) < 1.1 and abs(pz - mz) < 1.1:
+            people.append(eid)
+    expect(people, f"Maren stands at the fire ({people})")
+    for eid in people:
+        p.op.pk.clear()
+        p.op.send(26, vi(eid) + vi(0) + b"\0" + b"\0")
+        p.op.pump(0.5)
+        if p.page.look().title:
+            break
+    expect(p.page.title == "Maren Vale" and "a person" in p.page.body, f"using her begins the talk ({p.page.title}, {p.page.body[:40]!r})")
+    said = p.through()
+    expect("SagaOp" in said, "she writes down the player's own name")
+    expect(p.status()["done"] == 1, "the first quest is done")
+    expect("found 1" in p.run("clear SagaOp saga:lantern 0", 0.3).lower(), "and Maren gives her lantern")
+    p.op.pk.clear()
+    p.run("saga", 0.4)
+    p.page.look()
+    expect(p.page.title.startswith("The Long Quiet"), f"/saga opens the journal ({p.page.title}, {p.page.names()[:4]})")
+    for tab in ["Side quests", "Echoes", "People", "Options"]:
+        p.page.pick(tab, 0.3)
+        expect(len(p.page.names()) > 4, f"the page {tab} ({p.page.names()[:3]})")
+    p.page.pick("Quest on the screen", 0.3)
+    p.page.pick("Quest on the screen", 0.3)
+    p.op.close()
+
+
+def chain(p, which, name):
+    """Every quest of a list, as soon as somebody offers it."""
+    p.run("gamemode creative")
+    s = p.status()
+    known = set(done_of(p))
+    left, t0 = [q for q in which if q not in known], time.time()
+    bad = []
+    while left:
+        ready = [q for q in left if all(a.removeprefix("open:") in known for a in QUESTS[q].get("after", []))]
+        if not ready:
+            break
+        id = ready[0]
+        q = QUESTS[id]
+        left.remove(id)
+        if q.get("when"):
+            continue
+        needs = [n for n in q.get("needs", []) if n in ("lastlight", "tidewright")]
+        if needs:
+            continue
+        ok = id in p.status()["active"] or p.take(id)
+        ok = ok and p.finish(id)
+        if not ok:
+            bad.append(id)
+            p.op.close()
+            if id in p.status()["active"] or True:
+                p.run(f"saga goto {id}")
+                p.run("saga skip")
+        known.add(id)
+    expect(not bad and not left, f"{name}: {len(which)} quests in {time.time() - t0:.0f} s (went wrong: {bad}, never offered: {left})")
+
+
+def done_of(p):
+    for line in p.op.run("saga done", 0.2):
+        if line.startswith("["):
+            return json.loads(line)
+    return []
+
+
+def story(p):
+    chain(p, [i for i, q in QUESTS.items() if q.get("chapter")], "the main story")
+
+
+def side(p):
+    p.hearth()
+    if len(done_of(p)) < 30:  # On its own: as if the story were nearly over.
+        p.run("saga goto home", 0.5)
+        p.run("saga skip", 0.5)
+    chain(p, [i for i, q in QUESTS.items() if not q.get("chapter")], "side quests")
+
+
+def middle_step(p, id, word):
+    """Puts the player at the step of a quest that has `word`."""
+    steps = QUESTS[id]["steps"]
+    p.run(f"saga goto {id}", 0.4)
+    k = next(i for i, step in enumerate(steps) if any(word in t for t in step))
+    for _ in range(12):
+        a = p.status()["active"].get(id)
+        if a is None or a["stage"] >= k:
+            return a is not None
+        p.run("saga step", 0.2)
+    return False
+
+
+FOES = ["zombie", "skeleton", "husk", "stray", "drowned", "spider", "wither_skeleton", "blaze", "bogged", "vindicator", "pillager", "piglin_brute", "zombified_piglin"]
+
+
+def slay(p, own=("hushed", "hushed_archer", "herald", "shade")):
+    for kind in [f"saga:{k}" for k in own] + [f"minecraft:{k}" for k in FOES]:
+        p.op.run(f"kill @e[type={kind},distance=..90]", 0.03)
+
+
+def armour(p):
+    p.run("gamemode survival")
+    p.run("effect give SagaOp minecraft:resistance infinite 255 true")
+    p.run("effect give SagaOp minecraft:saturation infinite 10 true")
+
+
+def fight(p, id, stand, at, secs=150):
+    """Fights through all the waves of one stand. The names of the bars it saw."""
+    waves = STANDS[stand]["waves"]
+    if not expect(middle_step(p, id, f"stand {stand}"), f"{id} gets to its fight"):
+        return
+    p.run("gamemode creative")
+    p.tp(at[0] + 3.5, at[1] + 1, at[2] + 3.5, 1.5)
+    armour(p)
+    p.op.pk.clear()
+    began = p.status()["active"].get(id)
+    seen, end = set(), time.time() + secs
+    while time.time() < end:
+        p.op.pump(1.0)
+        for b in boss_bars(p.op):
+            if b[0] in (0, 3):
+                seen.add(re.sub("§.", "", b[1]))
+        p.op.pk.clear()
+        if p.status()["active"].get(id) != began:
+            break
+        # A wave is let live for a moment, so that its bar is seen.
+        if time.time() % 4 < 1.4:
+            slay(p)
+    over = p.status()["active"].get(id) != began
+    counted = {int(m[1]) for s in seen for m in [re.search(r"wave (\d+) of", s)] if m}
+    expect(over, f"{stand}: all {len(waves)} waves are fought and it counts (bars: {sorted(seen)[:6]}, waves seen: {sorted(counted)})")
+
+
+def site(p, name, secs=60):
+    end = time.time() + secs
+    while time.time() < end:
+        m = re.search(r": (-?\d+) (-?\d+) (-?\d+) \((\S+)\)", p.run(f"saga where {name}", 0.3))
+        if m:
+            return int(m[1]), int(m[2]), int(m[3]), m[4]
+        p.op.pump(1.0)
+
+
+def fights(p):
+    hearth = p.hearth()
+    fight(p, "drill", "drill", hearth) if "drill" in QUESTS else None
+    for id, q in QUESTS.items():
+        for step in q["steps"]:
+            for t in step:
+                m = re.match(r"stand (\w+) \|", t)
+                if m and id != "drill" and m[1] != "long_night":
+                    where = STANDS[m[1]]["at"]
+                    at = hearth if where == "hearth" else site(p, where.removeprefix("site:"))
+                    if expect(at, f"{where} is there for {m[1]}"):
+                        fight(p, id, m[1], at)
+
+
+def siege(p):
+    fight(p, "long_night", "long_night", p.hearth(), 300)
+
+
+# Where things are in the last place, from its middle.
+SPOTS = json.load(open(os.path.join(FOLDER, "../data/spots.json"), encoding="utf-8"))["unwritten"]["spots"]
+
+
+def go(p, spot, up=0.2):
+    x, y, z, _ = SPOTS[spot]
+    p.tp(round(0.5 + x, 2), round(80 + y + up, 2), round(0.5 + z, 2), 0.4)
+
+
+def last_fight(p, spare):
+    """The finale once through, with Corvin spared or fought."""
+    how = "spared" if spare else "fought"
+    p.run("saga reset", 0.4)
+    if not expect(middle_step(p, "finale", "finale"), "the finale can be played"):
+        return
+    p.run("gamemode creative")
+    p.tp(100, 60, 0, 2.5, "minecraft:the_end")
+    p.run("clear SagaOp")
+    p.run("give SagaOp saga:page 1")
+    p.run("item replace entity SagaOp weapon.mainhand with saga:page", 0.3)
+    p.op.pk.clear()
+    p.op.use_item(0.0, 0.0)
+    p.op.pump(4.0)
+    where = " ".join(p.op.run("execute as SagaOp at SagaOp run tp SagaOp ~ ~ ~", 0.4))
+    expect(abs(p.op.pos[0]) < 60 and abs(p.op.pos[2]) < 60 and p.op.pos[1] > 70, f"the page brings one to the last place ({p.op.pos}, {where[:80]})")
+    armour(p)
+    go(p, "corvin")
+    p.talk("corvin")
+    p.through()
+    expect(len(p.page.names()) >= 2, f"Corvin leaves a choice ({p.page.names()})")
+    choice = [n for n in p.page.names() if n != "Farewell"]
+    p.page.pick(choice[0 if spare else 1], 0.5)
+    seen, stones, kneels, end = set(), 0, False, time.time() + 150
+    foe = "saga:quiet"
+    p.seen = set()
+    p.op.pump(3.0)  # His bar shows, and the first blow falls.
+    while time.time() < end and not kneels:
+        p.op.pump(0.5)
+        p.seen |= {rvi(d, 0)[0] for d in p.op.got(1)}
+        words = " ".join(re.sub("§.", "", str(b)) for b in bars(p.op))
+        for b in boss_bars(p.op):
+            if b[0] in (0, 3):
+                seen.add(re.sub("§.", "", b[1]))
+        if "It kneels" in words:
+            kneels = True
+        elif "shining stones" in words:
+            for k in range(1, 10):
+                go(p, f"word{k}")
+            stones += 1
+            go(p, "quiet")
+        else:
+            if not spare:
+                p.op.run("damage @e[type=saga:scholar,limit=1,sort=nearest] 60 minecraft:generic", 0.1)
+            p.op.run(f"damage @e[type={foe},limit=1,sort=nearest] 70 minecraft:generic", 0.1)
+        p.op.pk.clear()
+    expect(kneels, f"{how}: the Quiet comes, is beaten through its shields and kneels (stones {stones} times, bars {sorted(seen)})")
+    if not kneels:
+        return
+    expect(stones >= 3, f"{how}: the shield went up three times ({stones})")
+    if not spare:
+        expect("Corvin Ashe" in seen, "Corvin had a bar of his own")
+    asked = ask_name(p)
+    expect(sorted(n for n in asked if n in ("Lio", "Silence", "Ilse", "Maren")) == ["Ilse", "Lio", "Maren", "Silence"], f"it can be given a name ({asked})")
+    if spare:
+        p.page.pick("Lio", 0.5)
+        p.op.pump(1.0)
+        expect("finale" in p.status()["active"] and p.status()["active"]["finale"]["have"][1] == 0, "a wrong name does not end it")
+        end = time.time() + 60
+        while time.time() < end:
+            p.op.pk.clear()
+            p.op.run(f"damage @e[type={foe},limit=1,sort=nearest] 70 minecraft:generic", 0.1)
+            p.op.pump(0.6)
+            if "It kneels" in " ".join(str(b) for b in bars(p.op)):
+                break
+        ask_name(p)
+    p.page.pick("Ilse", 0.5)
+    p.op.pump(1.5)
+    s = p.status()
+    a = s["active"].get("finale")
+    expect(a is None or a["stage"] >= 1, f"{how}: the right name ends it ({a}, {s['choices']})")
+    expect(s["choices"].get("corvin") == ("spare" if spare else "fight"), f"what was done with Corvin is kept ({s['choices']})")
+    p.op.pump(16.0)
+    hx, _, hz = p.hearth()
+    expect(abs(p.op.pos[0] - hx) < 60 and abs(p.op.pos[2] - hz) < 60, f"and everybody is home again ({p.op.pos})")
+    p.op.close()
+    expect(p.finish("finale"), "Maren hears of it")
+    expect(p.take("home") and p.finish("home"), "the last quest plays, and the story is over")
+
+
+def ask_name(p):
+    """Uses the one that kneels, and reads what it can be called."""
+    ids = sorted(p.seen, reverse=True)
+    uuid = " ".join(p.op.run("data get entity @e[type=saga:quiet,limit=1,sort=nearest] Pos", 0.4))
+    m = re.findall(r"(-?\d+\.\d+)d", uuid)
+    if len(m) == 3:
+        p.op.pk.clear()
+        p.tp(float(m[0]) + 1.5, float(m[1]) + 0.2, float(m[2]), 0.3)
+    for eid in ids:
+        p.op.pk.clear()
+        p.op.send(26, vi(eid) + vi(0) + b"\0" + b"\0")
+        p.op.pump(0.35)
+        if p.page.look().title and "Ilse" in p.page.names():
+            break
+    return p.page.names()
+
+
+def finale(p):
+    p.hearth()
+    last_fight(p, True)
+
+
+def finale2(p):
+    p.hearth()
+    last_fight(p, False)
+
+
+def places(p):
+    """Every place of the story is found or made."""
+    p.hearth()
+    p.run("gamemode creative")
+    want = sorted({m[1] for q in QUESTS.values() for step in q["steps"] for t in step for m in [re.match(r"(?:[!?]\w+ )?(?:find|go) (\S+)", t)] if m and m[1] not in ("hearth", "here")})
+    left, found, end = set(want), {}, time.time() + 420
+    while left and time.time() < end:
+        for w in sorted(left):
+            said = p.run(f"saga where {w}", 0.1)
+            m = re.search(r": (-?\d+) (-?\d+) (-?\d+) \((\S+)\)", said)
+            if m or "has none" in said:
+                found[w] = m.groups() if m else None
+                left.discard(w)
+        p.op.pump(2.0)
+    none = [w for w, at in found.items() if at is None]
+    expect(not left, f"{len(found)} of {len(want)} places are known (still looking for: {sorted(left)}, not in this world: {none})")
+
+
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places}
+
+
+def main():
+    host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
+    os.makedirs(out, exist_ok=True)
+    javabot.setup(host, port, out, {})
+    p = Player(out)
+    for part in sys.argv[5:] or PARTS:
+        print(f"== {part}", flush=True)
+        PARTS[part](p)
+    print(f"{sum(RESULTS)}/{len(RESULTS)} passed")
+    sys.exit(0 if all(RESULTS) else 1)
+
+
+main()

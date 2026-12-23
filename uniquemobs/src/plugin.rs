@@ -190,6 +190,14 @@ impl Plugin for UniqueMobs {
         Outcome::Allow
     }
 
+    /// `crown` brings a mini-boss (see `call_for`); the answer is its UUID.
+    fn on_ask(&mut self, _from: String, question: String, details: String) -> Reply {
+        if question != "crown" {
+            return Reply::Pass;
+        }
+        self.call_for(&details).map_or_else(Reply::Refuse, Reply::Answer)
+    }
+
     fn on_entity_spawn(&mut self, entity: Entity) -> Outcome {
         let wearer = looks::wearer(&entity.kind);
         let kind = bosses::kind_for(&entity.kind, &mut self.rng);
@@ -823,6 +831,27 @@ impl UniqueMobs {
 
     // ---------- commands ----------
 
+    /// Puts a mini-boss into the world.
+    fn call(&mut self, kind: usize, tier: u8, at: Location) -> Option<Entity> {
+        let mob = format!("minecraft:{}", KINDS[kind].from[0]);
+        // Data of its own keeps the mob from coming with random gear.
+        let e = server::spawn_entity(&mob, at, Some("{IsBaby:0b}")).ok().and_then(server::get_entity)?;
+        let make = Make::new(kind, tier, &mut self.rng);
+        self.crown(&e, make);
+        Some(e)
+    }
+
+    /// Another plugin wants one: `<kind> <tier> <dimension> <x> <y> <z>`.
+    fn call_for(&mut self, words: &str) -> Result<String, String> {
+        let w: Vec<&str> = words.split_whitespace().collect();
+        let [kind, tier, dimension, x, y, z] = w[..] else { return Err("kind, tier, dimension and three numbers".into()) };
+        let kind = bosses::kind_named(kind).ok_or("no such mini-boss")?;
+        let tier = tier.parse::<u8>().ok().filter(|t| (1..=3).contains(t)).ok_or("the tier is 1, 2 or 3")?;
+        let d = Dimension::named(dimension).ok_or("no such dimension")?;
+        let n = |t: &str| t.parse::<f64>().map_err(|e| e.to_string());
+        self.call(kind, tier, d.at(n(x)?, n(y)?, n(z)?)).map(|e| e.uuid).ok_or_else(|| "it cannot be there".into())
+    }
+
     fn command_boss(&mut self, sender: &CommandSender, kind: &str, tier: Option<&str>) {
         let Some(p) = sender.player() else { return server::reply("Only players can call a mini-boss.") };
         let Some(kind) = bosses::kind_named(kind) else {
@@ -833,12 +862,7 @@ impl UniqueMobs {
             Some(Ok(t @ 1..=3)) => t,
             _ => return server::reply("§cThe tier is 1, 2 or 3."),
         };
-        let mob = format!("minecraft:{}", KINDS[kind].from[0]);
-        // Data of its own keeps the mob from coming with random gear.
-        let e = server::spawn_entity(&mob, p.location, Some("{IsBaby:0b}")).map(server::get_entity);
-        let Ok(Some(e)) = e else { return server::reply("§cIt cannot be here.") };
-        let make = Make::new(kind, tier, &mut self.rng);
-        self.crown(&e, make);
+        let Some(e) = self.call(kind, tier, p.location) else { return server::reply("§cIt cannot be here.") };
         if let Some(b) = self.live.get(&e.id) {
             server::reply(&format!("{}§7 is here: {}, {}", b.name, TIER_NAMES[tier as usize - 1], b.make.traits_line()));
         }

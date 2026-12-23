@@ -518,7 +518,7 @@ impl Fights {
         let middle = p.location.offset(a.cos() * r, 0.0, a.sin() * r);
         let Some(middle) = footing(&middle, 12) else { return };
         for k in 0..2 + (self.rng.unit() * 3.0) as i32 {
-            let kind = if k == 2 { "saga:hush_bow" } else { "saga:hushed" };
+            let kind = if k == 2 { "saga:hushed_archer" } else { "saga:hushed" };
             if let Some(l) = footing(&middle.offset(k as f64 * 1.5 - 2.0, 0.0, (k % 2) as f64 * 2.0), 4)
                 && let Some(m) = self.spawn(kind, l, None, 1)
             {

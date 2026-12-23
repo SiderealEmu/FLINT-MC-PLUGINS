@@ -749,7 +749,7 @@ impl Saga {
                 let body = match &aim {
                     Some((Some(l), name)) => {
                         let world = l.dimension.id();
-                        serde_json::json!({ "id": id, "for": p.uuid, "name": name, "world": world.strip_prefix("minecraft:").unwrap_or(&world), "x": l.x as i32, "y": l.y as i32, "z": l.z as i32, "icon": "star", "color": "gold" })
+                        serde_json::json!({ "id": id, "for": p.uuid, "name": name, "world": world.strip_prefix("minecraft:").unwrap_or(&world), "x": l.x as i32, "y": l.y as i32, "z": l.z as i32, "icon": "star", "color": "yellow" })
                     }
                     _ => serde_json::json!({ "id": id, "remove": true }),
                 };
@@ -1206,17 +1206,17 @@ impl Saga {
         }
         let chosen = self.saves.get(&p.uuid).is_some_and(|s| s.choices.contains_key("corvin"));
         p.play_sound("minecraft:item.book.page_turn");
-        match self.finale.enter(p, chosen, server::current_tick()) {
-            Ok(()) => {
-                self.cue(p, 20, Cue::Title("The Unwritten".into(), "Where names go".into()));
-                if !chosen {
-                    self.cue(p, 80, Cue::Say("§7§oA man sits on the steps with a very large book on his knees. He does not look up.".into()));
-                }
-            }
-            Err(e) => {
-                log(LogLevel::Error, &format!("the end cannot be opened: {e}"));
-                p.send_message("§cThe page stays silent. Tell the server's owner to look at the log.");
-            }
+        if let Err(e) = self.finale.enter(p, chosen) {
+            log(LogLevel::Error, &format!("the end cannot be opened: {e}"));
+            p.send_message("§cThe page stays silent. Tell the server's owner to look at the log.");
+        }
+    }
+
+    /// Somebody stands in the last place.
+    fn arrived(&mut self, p: &Player) {
+        self.cue(p, 20, Cue::Title("The Unwritten".into(), "Where names go".into()));
+        if self.finale.corvin().is_some() {
+            self.cue(p, 80, Cue::Say("§7§oA man sits on the steps with a very large book on his knees. He does not look up.".into()));
         }
     }
 
@@ -1333,6 +1333,26 @@ impl Saga {
                 self.end(&p, &q);
                 Ok(format!("§a{} is done for {}.", q.title, p.name))
             }
+            // Past whatever somebody is stuck at.
+            Some("step") => {
+                let p = who(args.get(1))?;
+                let id = self.saves.get(&p.uuid).and_then(|s| s.tracked.clone()).ok_or("they follow no quest")?;
+                let seen = Seen { p: &p, plugins: &self.plugins, gone: &self.gone, pockets: OnceCell::new() };
+                let save = self.saves.get_mut(&p.uuid).ok_or("they are not here")?;
+                if self.story.quest(&id).is_some_and(|q| save.ready(q)) {
+                    return Err("the quest only has to be ended with somebody".into());
+                }
+                let news = save.deliver(&self.story, &id, &seen);
+                self.dirty.insert(p.uuid.clone());
+                self.tell(&p, news);
+                Ok(format!("§a{} is one step further in {id}.", p.name))
+            }
+            Some("talk") => {
+                let p = me.ok_or("only in the game")?;
+                let w = word(1).ok_or("to whom?")?.to_string();
+                self.approach(&p, &w);
+                Ok(String::new())
+            }
             Some("reset") => {
                 let p = who(args.get(1))?;
                 self.saves.insert(p.uuid.clone(), Save::default());
@@ -1376,19 +1396,23 @@ impl Saga {
                     Some(l) => Ok(format!("§7{id}: {} {} {} ({})", l.x as i32, l.y as i32, l.z as i32, l.dimension.id())),
                     None if self.gone.contains(id) => Ok(format!("§7{id}: this world has none")),
                     None => {
-                        self.places.want(id);
-                        self.village.want_site(id);
+                        if id.contains(':') { self.places.want(id) } else { self.village.want_site(id) }
                         Ok(format!("§7{id}: not known yet, being looked for"))
                     }
                 }
             }
             Some("check") => Ok(self.check()),
+            Some("done") => {
+                let p = who(args.get(1))?;
+                Ok(serde_json::json!(self.save_of(&p.uuid).done).to_string())
+            }
             Some("status") => {
                 let p = who(args.get(1))?;
+                let aim = self.aim(&p).map(|(l, name)| (l.map(|l| (l.dimension.id(), l.x as i32, l.y as i32, l.z as i32)), name));
                 let s = self.save_of(&p.uuid);
-                Ok(serde_json::json!({ "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len() }).to_string())
+                Ok(serde_json::json!({ "aim": aim, "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len() }).to_string())
             }
-            _ => Err("§7/saga | lantern | begin | hearth [here] | where <place> | goto <quest> [player] | skip [player] | reset [player] | status [player] | check | reload".into()),
+            _ => Err("§7/saga | lantern | begin | hearth [here] | where <place> | goto <quest> [player] | step [player] | skip [player] | talk <person> | reset [player] | status [player] | done [player] | check | reload".into()),
         }
     }
 }
@@ -1523,9 +1547,14 @@ impl Plugin for Saga {
             }
         }
         for told in self.finale.beat(self.beat, now, &players, &mut self.fights) {
+            if let Told::Shut(e) = &told {
+                log(LogLevel::Error, &format!("the last place cannot be made: {e}"));
+            }
             let there: Vec<&Player> = players.iter().filter(|p| self.finale.is_there(&p.location)).collect();
             for p in there {
                 match &told {
+                    Told::Came(id) if *id == p.id => self.arrived(p),
+                    Told::Came(_) | Told::Shut(_) => {}
                     Told::Fought => {
                         self.chose(p, "fight");
                         p.send_message("§7Corvin Ashe: §f'Lio,' §7he says, very clearly. §f'There. There you are.' §7And then the book lies on the steps, and nobody is holding it.");
@@ -1567,9 +1596,10 @@ impl Plugin for Saga {
         let admin = !matches!(&sender, CommandSender::Player(p) if !p.has_permission(ADMIN));
         let last = args.last().cloned().unwrap_or_default();
         let all: Vec<String> = match (args.len(), args.first().map(String::as_str)) {
-            (0 | 1, _) if admin => ["journal", "lantern", "begin", "hearth", "where", "goto", "skip", "reset", "status", "check", "reload"].map(str::to_string).into(),
+            (0 | 1, _) if admin => ["journal", "lantern", "begin", "hearth", "where", "goto", "step", "skip", "talk", "reset", "status", "done", "check", "reload"].map(str::to_string).into(),
             (0 | 1, _) => ["journal", "lantern", "begin"].map(str::to_string).into(),
             (2, Some("goto")) if admin => self.story.quests.iter().map(|q| q.id.clone()).collect(),
+            (2, Some("talk")) if admin => self.story.people.iter().map(|p| p.id.clone()).collect(),
             (2, Some("where")) if admin => self.story.sites.iter().map(|s| s.id.clone()).chain(self.places.known.keys().cloned()).collect(),
             (2, Some("hearth")) if admin => vec!["here".into()],
             _ if admin => server::online_players().into_iter().map(|p| p.name).collect(),

@@ -55,6 +55,9 @@ struct Told {
     icon: Option<String>,
     color: Option<String>,
     points: Option<Vec<(i32, i32)>>,
+    /// The UUID of the only player who sees it, on their minimap.
+    #[serde(rename = "for")]
+    only: Option<String>,
 }
 
 /// A stone as the Waystones plugin tells of it.
@@ -85,6 +88,8 @@ pub struct Markers {
     /// Of other plugins, by plugin and id; they send them again when the maps start.
     told: BTreeMap<String, Marker>,
     told_areas: BTreeMap<String, Area>,
+    /// For one player each: their UUID and the marker.
+    private: BTreeMap<String, (String, Marker)>,
     /// Counts changes, for the web page.
     pub version: u64,
 }
@@ -158,6 +163,7 @@ impl Markers {
         let t: Told = serde_json::from_str(payload).map_err(|e| e.to_string())?;
         let id = format!("{from}/{}", t.id);
         if t.remove {
+            self.private.remove(&id);
             if self.told.remove(&id).is_some() | self.told_areas.remove(&id).is_some() {
                 self.version += 1;
             }
@@ -168,8 +174,8 @@ impl Markers {
         let name = t.name.unwrap_or(t.id);
         let c = t.color.as_deref().map_or(Some(COLORS[6].1), color).ok_or("no such colour")?;
         let color = format!("#{:06x}", colors::number(c));
-        let known = self.told.contains_key(&id) || self.told_areas.contains_key(&id);
-        if !known && self.told.len() + self.told_areas.len() >= 2 * MOST {
+        let known = self.private.contains_key(&id) || self.told.contains_key(&id) || self.told_areas.contains_key(&id);
+        if !known && self.told.len() + self.told_areas.len() + self.private.len() >= 2 * MOST {
             return Err("too many".into());
         }
         if topic == "maps:area" {
@@ -183,6 +189,10 @@ impl Markers {
         let (Some(x), Some(z)) = (t.x, t.z) else { return Err("x and z are missing".into()) };
         let icon = t.icon.filter(|i| ICONS.contains(&i.as_str())).unwrap_or_else(|| "pin".into());
         let m = Marker { name, world, x: x.floor() as i32, y: t.y.unwrap_or(64.0).floor() as i32, z: z.floor() as i32, icon, color };
+        if let Some(player) = t.only {
+            self.private.insert(id, (player, m));
+            return Ok(());
+        }
         if self.told.insert(id, m.clone()) != Some(m) {
             self.version += 1;
         }
@@ -191,6 +201,11 @@ impl Markers {
 
     pub fn all(&self) -> impl Iterator<Item = &Marker> {
         self.markers.values().chain(self.told.values())
+    }
+
+    /// The markers only this player sees.
+    pub fn only_for<'a>(&'a self, player: &'a str) -> impl Iterator<Item = &'a Marker> {
+        self.private.values().filter(move |(p, _)| p == player).map(|(_, m)| m)
     }
 
     pub fn all_areas(&self) -> impl Iterator<Item = &Area> {

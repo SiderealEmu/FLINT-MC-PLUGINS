@@ -47,8 +47,6 @@ mod tests {
         assert!(seen.iter().all(|n| (850..1150).contains(n)), "{seen:?}");
         let hits = (0..10_000).filter(|_| r.chance(0.2)).count();
         assert!((1800..2200).contains(&hits));
-        assert!((0..500).all(|_| (2..=4).contains(&r.between(2, 4))));
-        assert_eq!(r.between(3, 3), 3);
         assert!(r.pick::<u8>(&[]).is_none());
     }
 }

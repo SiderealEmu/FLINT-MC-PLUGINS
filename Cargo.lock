@@ -370,7 +370,7 @@ name = "saga"
 version = "0.1.0"
 dependencies = [
  "dims",
- "flint-plugin",
+ "flint-plugin 0.67.0",
  "panels",
  "serde",
  "serde_json",

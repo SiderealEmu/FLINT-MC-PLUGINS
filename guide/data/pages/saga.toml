@@ -1,0 +1,36 @@
+name = "Saga"
+summary = "A long story to play: The Long Quiet"
+about = """
+A campaign of more than 40 hours, in any world. You wake on a road without a name, and people round a fire take you in. Eleven chapters lead through this world, the Nether and the End, and through every other plugin on this server.
+"""
+adds = [
+  "70 main quests in 11 chapters, 67 side quests, and work from a notice board every day",
+  "The Hearth, a village that grows as your story does",
+  "Eleven people to talk to, some of whom trade",
+  "77 echoes to hear in old places",
+  "Fights in waves, new monsters and a last battle",
+]
+start = """
+The story begins when you join. Follow the smoke to the Hearth and talk to Maren.
+Hold Maren's lantern: its light shows the way to your quest, and using it opens your journal. So does /saga.
+Everybody has their own progress. Friends near you share kills and fights.
+No time for a story? Turn it off in the journal, under Options.
+"""
+owner = """
+/saga hearth here moves the village to where you stand. /saga goto, skip and reset change a player's progress.
+Settings are in plugins/saga/config.toml. More quests can lie in plugins/saga/quests.
+"""
+[[open]]
+name = "The story"
+about = "Your quests and journal"
+command = "saga"
+[[spoilers]]
+title = "Bosses of the story"
+text = """
+Most chapters end with one of the Keepers, the bosses of Landmarks. Their seals open for you as long as your quest asks for them, even if somebody else beat them this week.
+"""
+[[spoilers]]
+title = "How it ends"
+text = """
+Past the End lies the Unwritten. Read the missing page out there. What waits cannot be killed: bring it the nine words, and then say its name. You will have read the letters of it on a door and on a kite.
+"""

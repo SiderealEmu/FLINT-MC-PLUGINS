@@ -311,6 +311,7 @@ impl Maps {
         if !v.choice.no_markers {
             out.extend(self.markers.all().filter(|m| m.world == world).map(|m| own(m, false)));
         }
+        out.extend(self.markers.only_for(&p.uuid).filter(|m| m.world == world).map(|m| own(m, true)));
         out.extend(v.waypoints.values().filter(|m| m.world == world).map(|m| own(m, true)));
         if let Some((w, dx, _, dz)) = &v.choice.death
             && w == world

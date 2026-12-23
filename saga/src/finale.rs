@@ -42,6 +42,10 @@ enum Stage {
 
 /// What the plugin has to tell the players there.
 pub enum Told {
+    /// This player has just come in.
+    Came(i32),
+    /// The place cannot be made.
+    Shut(String),
     /// Corvin is beaten: that is their choice.
     Fought,
     Line(String),
@@ -56,11 +60,14 @@ pub struct Finale {
     since: u64,
     bars: HashSet<i32>,
     sight: Sight,
+    /// Who waits for the land there to be ready, and whether they have settled it with Corvin.
+    waiting: Vec<(i32, bool)>,
+    held: Vec<ChunkPos>,
 }
 
 impl Finale {
     pub fn new() -> Finale {
-        Finale { world: Dimension::named("saga:unwritten"), stage: Stage::Empty, lit: HashSet::new(), since: 0, bars: HashSet::new(), sight: Sight::new(200) }
+        Finale { world: Dimension::named("saga:unwritten"), stage: Stage::Empty, lit: HashSet::new(), since: 0, bars: HashSet::new(), sight: Sight::new(200), waiting: Vec::new(), held: Vec::new() }
     }
 
     fn built(d: Dimension) -> Built {
@@ -75,8 +82,9 @@ impl Finale {
         Finale::built(self.world?).spot(name)
     }
 
-    /// Makes the world, if it is not there, and brings a player into it.
-    pub fn enter(&mut self, p: &Player, chosen: bool, now: u64) -> Result<(), String> {
+    /// Makes the world, if it is not there, and brings a player into it as soon as its land is
+    /// ready (`arrivals`).
+    pub fn enter(&mut self, p: &Player, chosen: bool) -> Result<(), String> {
         let d = match self.world {
             Some(d) => d,
             None => {
@@ -87,19 +95,41 @@ impl Finale {
             }
         };
         self.world = Some(d);
-        let b = Finale::built(d);
-        let floor = b.middle().block().offset(0, -1, 0);
-        if server::get_block(floor).ends_with("air") {
-            b.build()?;
+        if self.held.is_empty() {
+            let (a, b) = Finale::built(d).bounds();
+            let held = d.chunks((a.x, a.z), (b.x, b.z));
+            server::hold_chunks(&held)?;
+            self.held = held;
         }
-        if self.stage == Stage::Empty {
-            self.lit.clear();
-            // Whoever has settled it with Corvin before does not have to do it again.
-            self.stage = if chosen { Stage::Rising(now + 120) } else { Stage::Corvin };
+        if self.waiting.iter().all(|w| w.0 != p.id) {
+            self.waiting.push((p.id, chosen));
         }
-        self.since = now;
-        p.teleport(self.spot("guest").ok_or("no way in")?);
         Ok(())
+    }
+
+    /// Who comes in now.
+    fn arrivals(&mut self, world: Dimension, now: u64) -> Result<Vec<i32>, String> {
+        if self.waiting.is_empty() || !self.held.iter().all(|c| server::is_loaded(world.block(c.x * 16, 64, c.z * 16))) {
+            return Ok(Vec::new());
+        }
+        let waiting = std::mem::take(&mut self.waiting);
+        let b = Finale::built(world);
+        let floor = b.middle().block().offset(0, -1, 0);
+        let made = if server::get_block(floor).ends_with("air") { b.build() } else { Ok(()) };
+        server::release_chunks(&std::mem::take(&mut self.held));
+        made?;
+        let door = self.spot("guest").ok_or("no way in")?;
+        for (id, chosen) in &waiting {
+            let Some(p) = server::get_player(*id) else { continue };
+            if self.stage == Stage::Empty {
+                self.lit.clear();
+                // Whoever has settled it with Corvin before does not have to do it again.
+                self.stage = if *chosen { Stage::Rising(now + 120) } else { Stage::Corvin };
+            }
+            self.since = now;
+            p.teleport(door);
+        }
+        Ok(waiting.into_iter().map(|w| w.0).collect())
     }
 
     /// Where Corvin stands, while he does.
@@ -182,7 +212,10 @@ impl Finale {
     pub fn beat(&mut self, beat: u64, now: u64, players: &[Player], fights: &mut Fights) -> Vec<Told> {
         let Some(world) = self.world else { return Vec::new() };
         let here: Vec<&Player> = players.iter().filter(|p| p.location.dimension == world).collect();
-        let mut told = Vec::new();
+        let mut told = match self.arrivals(world, now) {
+            Ok(came) => came.into_iter().map(Told::Came).collect(),
+            Err(e) => vec![Told::Shut(e)],
+        };
         let floor = Finale::built(world).middle();
         for p in here.iter().filter(|p| p.location.y < floor.y - 16.0) {
             if let Some(l) = self.spot("guest") {
@@ -262,7 +295,7 @@ impl Finale {
                 told.push(Told::Line(format!("§7It draws the silence round itself, and nothing touches it. §6Bring it the words: {}. §7(touch the shining stones)", words.join(", "))));
                 for k in 0..(3 + here.len()).min(8) {
                     let a = k as f64 * 1.9;
-                    let _ = fights.spawn(if k % 3 == 2 { "saga:hush_bow" } else { "saga:hushed" }, e.location.offset(a.cos() * 5.0, 0.0, a.sin() * 5.0), None, 1);
+                    let _ = fights.spawn(if k % 3 == 2 { "saga:hushed_archer" } else { "saga:hushed" }, e.location.offset(a.cos() * 5.0, 0.0, a.sin() * 5.0), None, 1);
                 }
             }
             return;
