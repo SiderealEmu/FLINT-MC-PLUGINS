@@ -268,86 +268,103 @@ pub fn load(c: &mut Create) -> Result<(), String> {
     for r in &rows.rows {
         let n = |i: usize| r[i].as_i64().unwrap_or(0) as i32;
         let k = (n(0) as u8, Pos::new(n(1), n(2), n(3)));
-        let data = r[5].as_str().unwrap_or("");
-        match r[4].as_str() {
-            Some("basin") => {
-                c.basins.insert(k, Basin::decode(data));
-            }
-            Some("deployer") => {
-                c.deployers.insert(k, crate::deployer::load_deployer(data));
-            }
-            Some("ejector") => {
-                c.ejectors.insert((k.0.wrapping_sub(100), k.1), crate::ejector::load_ejector(data));
-            }
-            Some("funnel") => {
-                c.funnels.insert(k, crate::funnel::load_funnel(data));
-            }
-            Some("chute") => {
-                c.chutes.insert(k, crate::chute::load_chute(data));
-            }
-            Some("belt") => {
-                if let Some(b) = crate::belt::load_belt(data) {
-                    crate::belt::insert(c, k, b);
-                }
-            }
-            Some("tunnel") => {
-                c.tunnels.insert(k, crate::tunnel::load(data));
-            }
-            Some("arm") => crate::arm::load(c, k, data),
-            Some("vault") => {
-                if let Some(v) = crate::vault::load_vault(data) {
-                    crate::vault::insert(c, k, v);
-                }
-            }
-            Some("depot") => {
-                c.depots.insert(k, crate::deployer::load_depot(data));
-            }
-            Some(kind @ ("pipe" | "tank" | "spout" | "drain" | "valve" | "hose")) => crate::fluids::load(c, k, kind, data),
-            Some("engine") => crate::steam::load(c, k),
-            Some("sequencer") => crate::sequencer::load(c, k, data),
-            Some("crafter") => crate::crafter::load(c, k, data),
-            Some("gadget") => crate::redstone::load(c, k, data),
-            Some("whistle") => crate::whistle::load(c, k, data),
-            Some("piston") => crate::piston::load(c, k, data),
-            Some("bearing") => crate::bearing::load(c, k, data),
-            Some("pulley") => crate::pulley::load(c, k, data),
-            Some("glue") => crate::contraption::load_glue(c, k, data),
-            Some("controls") => crate::contraption::load_controls_filter(k, data),
-            Some(kind @ ("ccrate" | "ctank")) => crate::creative::load(c, k, kind, data),
-            Some("lectern") => crate::controller::load_lectern(k, data),
-            Some("chassis") => crate::contraption::load_chassis(c, k, data),
-            Some("nixie") => crate::nixie::load(c, k, data),
-            Some("seat") => crate::seat::load(c, k),
-            Some("placard") => crate::gadgets::load_placard(c, k, data),
-            Some("packager") => crate::packages::load(c, k, data),
-            Some("linked") => crate::logistics::load(c, k, data),
-            Some("conveyor") => crate::chainconv::load_conveyor(c, k, data),
-            Some("frogport") => crate::chainconv::load_frog(c, k, data),
-            Some("interface") => crate::interfaces::load(c, k, data),
-            Some("diode") => crate::diodes::load(c, k, data),
-            Some("shop") => crate::shops::load(c, k, data),
-            Some("copper") => crate::copper::load(c, k),
-            Some("hatch") => crate::gadgets::load_hatch(c, k, data),
-            Some("toolbox") => crate::toolbox::load(c, k),
-            Some("schematicannon") => crate::schematic::load(c, k, data),
-            Some("elevator") => crate::elevator::load(c, k, data),
-            Some("backtank") => crate::diving::load(c, k, data),
-            Some("contact") => crate::elevator::load_contact(c, k),
-            Some("cart_assembler") => crate::cart::load(c, k, data),
-            Some("display_link") => crate::display::load_link(c, k, data),
-            Some("board") => crate::display::load_board(c, k, data),
-            Some("station") => crate::train::load_station(c, k, data),
-            Some("portal") => crate::portal::load(k, data),
-            Some("signal") => crate::train::load_signal(c, k),
-            Some("track_observer") => crate::train::load_observer(c, k),
-            Some("burner") => {
-                let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
-                c.burners.insert(k, Burner { fuel: f.parse().unwrap_or(0), burn: b.parse().unwrap_or(0) });
-            }
-            _ => {}
+        if let Some(kind) = r[4].as_str() {
+            load_one(c, k, kind, r[5].as_str().unwrap_or(""));
         }
     }
     Ok(())
+}
+
+/// The saved row of one place.
+pub fn saved(k: &Key) -> Option<(String, String)> {
+    let r = db::query(
+        "SELECT kind, data FROM things WHERE dim = ? AND x = ? AND y = ? AND z = ?",
+        &[(k.0 as i64).into(), (k.1.x as i64).into(), (k.1.y as i64).into(), (k.1.z as i64).into()],
+    )
+    .ok()?;
+    let r = r.rows.first()?;
+    Some((r[0].as_str()?.to_string(), r[1].as_str().unwrap_or("").to_string()))
+}
+
+/// Takes one saved row into the plugin.
+pub fn load_one(c: &mut Create, k: Key, kind: &str, data: &str) {
+    match kind {
+        "basin" => {
+            c.basins.insert(k, Basin::decode(data));
+        }
+        "deployer" => {
+            c.deployers.insert(k, crate::deployer::load_deployer(data));
+        }
+        "ejector" => {
+            c.ejectors.insert((k.0.wrapping_sub(100), k.1), crate::ejector::load_ejector(data));
+        }
+        "funnel" => {
+            c.funnels.insert(k, crate::funnel::load_funnel(data));
+        }
+        "chute" => {
+            c.chutes.insert(k, crate::chute::load_chute(data));
+        }
+        "belt" => {
+            if let Some(b) = crate::belt::load_belt(data) {
+                crate::belt::insert(c, k, b);
+            }
+        }
+        "tunnel" => {
+            c.tunnels.insert(k, crate::tunnel::load(data));
+        }
+        "arm" => crate::arm::load(c, k, data),
+        "vault" => {
+            if let Some(v) = crate::vault::load_vault(data) {
+                crate::vault::insert(c, k, v);
+            }
+        }
+        "depot" => {
+            c.depots.insert(k, crate::deployer::load_depot(data));
+        }
+        kind @ ("pipe" | "tank" | "spout" | "drain" | "valve" | "hose") => crate::fluids::load(c, k, kind, data),
+        "engine" => crate::steam::load(c, k),
+        "sequencer" => crate::sequencer::load(c, k, data),
+        "crafter" => crate::crafter::load(c, k, data),
+        "gadget" => crate::redstone::load(c, k, data),
+        "whistle" => crate::whistle::load(c, k, data),
+        "piston" => crate::piston::load(c, k, data),
+        "bearing" => crate::bearing::load(c, k, data),
+        "pulley" => crate::pulley::load(c, k, data),
+        "glue" => crate::contraption::load_glue(c, k, data),
+        "controls" => crate::contraption::load_controls_filter(k, data),
+        kind @ ("ccrate" | "ctank") => crate::creative::load(c, k, kind, data),
+        "lectern" => crate::controller::load_lectern(k, data),
+        "chassis" => crate::contraption::load_chassis(c, k, data),
+        "nixie" => crate::nixie::load(c, k, data),
+        "seat" => crate::seat::load(c, k),
+        "placard" => crate::gadgets::load_placard(c, k, data),
+        "packager" => crate::packages::load(c, k, data),
+        "linked" => crate::logistics::load(c, k, data),
+        "conveyor" => crate::chainconv::load_conveyor(c, k, data),
+        "frogport" => crate::chainconv::load_frog(c, k, data),
+        "interface" => crate::interfaces::load(c, k, data),
+        "diode" => crate::diodes::load(c, k, data),
+        "shop" => crate::shops::load(c, k, data),
+        "copper" => crate::copper::load(c, k),
+        "hatch" => crate::gadgets::load_hatch(c, k, data),
+        "toolbox" => crate::toolbox::load(c, k),
+        "schematicannon" => crate::schematic::load(c, k, data),
+        "elevator" => crate::elevator::load(c, k, data),
+        "backtank" => crate::diving::load(c, k, data),
+        "contact" => crate::elevator::load_contact(c, k),
+        "cart_assembler" => crate::cart::load(c, k, data),
+        "display_link" => crate::display::load_link(c, k, data),
+        "board" => crate::display::load_board(c, k, data),
+        "station" => crate::train::load_station(c, k, data),
+        "portal" => crate::portal::load(k, data),
+        "signal" => crate::train::load_signal(c, k),
+        "track_observer" => crate::train::load_observer(c, k),
+        "burner" => {
+            let (f, b) = data.split_once('|').unwrap_or(("0", "0"));
+            c.burners.insert(k, Burner { fuel: f.parse().unwrap_or(0), burn: b.parse().unwrap_or(0) });
+        }
+        _ => {}
+    }
 }
 
 // ---------------------------------------------------------------- blocks coming and going

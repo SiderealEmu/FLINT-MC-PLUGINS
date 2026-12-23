@@ -547,6 +547,7 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
             crate::cargo::stash_tank(&key, rel(ck.1, middle), t.capacity(), t.fluid.clone());
         }
     }
+    crate::belt::stash(c, dim, &set, middle, &key);
     for (b, s) in states {
         if s.starts_with("create:") {
             c.changed(b, &s, "minecraft:air");
@@ -644,6 +645,7 @@ pub fn land(c: &mut Create, id: i32) -> bool {
             }
         }
     }
+    crate::belt::land(c, dim, &key, &place);
     // The tanks it carried have their fluid again.
     for (r, _, fluid) in crate::cargo::take_tanks(&key) {
         if let Some((f, n)) = fluid {
@@ -1111,6 +1113,7 @@ pub fn rekey(c: &mut Create, old: i32, new: i32) {
     if let Some(car) = c.carried.remove(&ko) {
         c.carried.insert(kn.clone(), car);
     }
+    crate::belt::moved(&ko, &kn);
     MOVING_FILTERS.with(|m| {
         let mut m = m.borrow_mut();
         let keys: Vec<(String, Pos)> = m.keys().filter(|(u, _)| *u == ko).cloned().collect();

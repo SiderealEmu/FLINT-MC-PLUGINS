@@ -343,6 +343,11 @@ impl Create {
         self.remove_part(k);
     }
 
+    /// Every part that hangs together with this one.
+    pub fn component(&self, dim: u8, start: crate::kinetics::Pos) -> Vec<crate::kinetics::Pos> {
+        kinetics::component(&View { parts: &self.parts, belt_of: &self.belt_of, conveyors: &self.conveyors, dim }, start)
+    }
+
     /// Works out again the networks of the parts marked dirty.
     fn solve_dirty(&mut self) {
         let mut done: HashSet<Key> = HashSet::new();
@@ -1332,6 +1337,9 @@ impl Plugin for Create {
                 Some((dim, lines)) => drop(crate::adopt::adopt(self, dim, &lines)),
                 None => flint_plugin::warn!("{from} sent create:adopt with something else than a machine"),
             }
+            return Outcome::Allow;
+        }
+        if crate::guest::message(self, &topic, &payload) {
             return Outcome::Allow;
         }
         if topic != "create:speed?" {
