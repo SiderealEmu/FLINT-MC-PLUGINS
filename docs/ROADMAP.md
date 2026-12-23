@@ -321,8 +321,10 @@ belt funnels reaching for each other, giving a train a schedule and driving it p
 signal. A machine gives it to the players within 16 blocks (Create gives it to whoever
 placed it). Picked-up carts, long trains, train crashes (also backing into one), road kill, a
 field trip of 5000 blocks, 1000 tracks from one press and a large cogwheel meshing a
-small one, an item crossing a row of drains and two fluids meeting in pipes are given too. Still to do: the triggers for what is not built yet (portals) and a few others
-(colliding potato cannon shots, cardboard trims).
+small one, an item crossing a row of drains and two fluids meeting in pipes are given too, and so is Veggie Fireworks: potato cannon shots of two kinds
+meeting in the air pop each other (the game's snowballs pass through each other, so the plugin looks
+for shots that meet). Still to do: the trigger for what is not built yet (trains through portals), and
+trimmed cardboard armour (Flint's smithing table trims only vanilla armour).
 
 The cardboard sword hurts nothing but sends what it hits flying back; string used on a
 cardboard block binds it. Rose quartz blocks and big and small rose quartz tiles are there.
