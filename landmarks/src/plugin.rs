@@ -7,6 +7,7 @@ use crate::foes::{self, Element, FOES};
 use crate::list::PLACES;
 use crate::places::{self, GROUPS, Group};
 use crate::rng::Rng;
+use crate::works::Works;
 use crate::{files, gear};
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
@@ -27,6 +28,8 @@ pub struct Landmarks {
     ways: HashMap<i32, usize>,
     /// Open pathfinder menus: the player's, and the group it shows (none: the groups).
     menus: HashMap<u32, Option<Group>>,
+    works: Works,
+    rng: Rng,
 }
 
 /// Blocks that do something of their own when they are used.
@@ -77,8 +80,9 @@ impl Plugin for Landmarks {
             .usage("/landmarks [journal] | boss <name> | champion <name> | seal <boss> | locate <place> | clear | reload")
             .register()?;
         server::schedule(BEAT, BEAT);
-        let rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
-        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), ways: HashMap::new(), menus: HashMap::new() };
+        let mut rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
+        let own = Rng::new(rng.next());
+        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), ways: HashMap::new(), menus: HashMap::new(), works: Works { fresh: true }, rng: own };
         plugin.tell_maps();
         Ok(plugin)
     }
@@ -118,6 +122,11 @@ impl Plugin for Landmarks {
         if player.held_item.as_ref().is_some_and(|i| i.id == "landmarks:kings_pick") && !player.sneaking {
             dig_around(&player, pos, &block);
         }
+        Outcome::Allow
+    }
+
+    fn on_chunk_load(&mut self, _chunk: ChunkPos, _new: bool) -> Outcome {
+        self.works.fresh = true;
         Outcome::Allow
     }
 
@@ -199,6 +208,9 @@ impl Plugin for Landmarks {
         self.fight.beat(self.beat, server::current_tick(), &players);
         if self.beat.is_multiple_of(20) {
             self.look_at_players(&players);
+            // Now and then without new land too: an operator may have placed a building.
+            self.works.fresh |= self.beat.is_multiple_of(200);
+            self.works.look(&self.config.moving, &mut self.rng);
         }
         Outcome::Allow
     }

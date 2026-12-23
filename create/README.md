@@ -342,6 +342,28 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   things: milling, crushing, pressing, fan washing and haunting, sawing, mixing, compacting,
   spouts, drains, deployers, sequenced assembly and mechanical crafters.
 
+## Machines that another plugin builds
+
+A plugin that puts buildings into the world can set Create's blocks in them. The server does
+not tell a plugin what another one sets, so it says where they are with a message,
+`create:adopt`. The [Landmarks](../landmarks) mills, clock tower and Ferris wheel run this way.
+
+```
+in 0
+part 12 70 -4
+glue 9 60 3 15 80 3
+start 12 80 3
+```
+
+- `in`: the dimension's number (0 overworld, 1 the Nether, 2 the End). It comes first.
+- `part`: a block of Create's that was just set there.
+- `glue`: super glue over a box of blocks, so that a bearing takes them along.
+- `start`: a windmill bearing there sets its sails going. Other bearings need no word: they
+  turn when their shaft does.
+
+Send it after the last block is set. A message with a line that makes no sense is left alone
+as a whole.
+
 ## What is different from Create, for now
 
 Shafts, cogwheels, large cogwheels, flywheels, water wheels and hand cranks have shapes

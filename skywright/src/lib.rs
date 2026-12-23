@@ -10,6 +10,8 @@ pub mod hull;
 mod orders;
 
 pub mod content;
+mod course;
+mod near;
 pub mod plugin;
 pub mod store;
 pub mod world;

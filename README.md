@@ -16,13 +16,13 @@ to install on their side.
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java |
-| [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, ten kinds of buildings, stronger monsters, three bosses and their gear |
+| [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, thirteen kinds of buildings with a safe town among them, stronger monsters, three bosses and their gear |
 | [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, spoilers if you ask for them, and switches for the owner |
 | [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet |
-| [`landmarks`](landmarks) | 66 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear |
+| [`landmarks`](landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright |
 | [`maps`](maps) | A minimap on the screen in the game, and a live web map of the world, flat and in 3D |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |

@@ -29,6 +29,8 @@ const PATIENCE: u64 = 400;
 const HELPERS: usize = 4;
 /// The most one blow takes from a boss.
 const HARDEST_BLOW: f32 = 45.0;
+/// What a player did, for a story or a quest plugin that listens: `<uuid> <what> <how often>`.
+const DID: &str = "saga:did";
 
 /// A boss that is awake.
 struct Live {
@@ -357,10 +359,43 @@ impl Plugin for Emberdeep {
                 _ => {}
             }
         }
-        if killer.and_then(server::get_player).is_some() {
+        if let Some(p) = killer.and_then(server::get_player) {
             let shards = gear::stack(e.shard, self.rng.between(1, 3));
             let _ = server::drop_item(&shards, up(&at, 0.4));
             let _ = server::spawn_entity("minecraft:experience_orb", up(&at, 0.4), Some("{Value:15s}"));
+            did(&p, &format!("elite/{}", e.id));
+        }
+        Outcome::Allow
+    }
+
+    // ---------- places ----------
+
+    /// The world files hold an advancement nobody sees for every place; that of a building is
+    /// done by standing in it.
+    fn on_advancement(&mut self, player: Player, advancement: String, _title: Option<String>) -> Outcome {
+        let Some(id) = advancement.strip_prefix("emberdeep:found/") else { return Outcome::Allow };
+        did(&player, &format!("found/{id}"));
+        if let Some((_, name)) = BUILDINGS.iter().find(|b| b.0 == id) {
+            player.send_action_bar(&format!("§6{name}"));
+            server::play_sound("minecraft:block.amethyst_block.chime", player.location, 1.0, 0.8, Some(player.id));
+        }
+        Outcome::Allow
+    }
+
+    /// The traders' own goods are put out when somebody first looks.
+    fn on_open_container(&mut self, _player: Player, screen: String, _block: Option<BlockPos>, entity: Option<i32>) -> Outcome {
+        if screen == "minecraft:merchant"
+            && let Some(e) = entity.and_then(server::get_entity)
+            && e.data("stocked").is_none()
+            && let Some(data) = server::entity_data(e.id)
+            && let Some((_, goods)) = gear::TRADERS.iter().find(|t| data.contains(t.0))
+        {
+            let mut offers = e.trades().unwrap_or_default();
+            offers.extend(goods.iter().map(|(item, count, price)| TradeOffer::new(ItemStack::new("minecraft:emerald", *price), gear::stack(item, *count)).experience()));
+            match e.set_trades(&offers).and_then(|()| e.set_data("stocked", "1")) {
+                Ok(()) => {}
+                Err(problem) => log(LogLevel::Warn, &format!("a trader has nothing new: {problem}")),
+            }
         }
         Outcome::Allow
     }
@@ -575,6 +610,10 @@ impl Plugin for Emberdeep {
 
 // ---------- small things that need no state ----------
 
+fn did(p: &Player, what: &str) {
+    server::publish(DID, &format!("{} emberdeep:{what} 1", p.uuid));
+}
+
 fn elite_of(id: i32) -> Option<&'static elites::Elite> {
     server::get_data(DataHolder::Entity(id), "elite").and_then(|n| elites::named(&n))
 }
@@ -623,6 +662,11 @@ fn journal(p: &Player) {
     ));
     for (id, name, _, about) in BIOMES {
         book = book.page(&if found.contains(id) { format!("{name}\n\n{about}") } else { "???\n\nYou have not been here yet.".to_string() });
+    }
+    let been = |id: &str| p.has_advancement(&format!("emberdeep:found/{id}"));
+    for few in BUILDINGS.chunks(7) {
+        let lines: Vec<&str> = few.iter().map(|(id, name)| if been(id) { *name } else { "???" }).collect();
+        book = book.page(&format!("Buildings\n\n{}", lines.join("\n")));
     }
     for b in BOSSES {
         let beaten = storage::get_as::<u32>(&format!("beaten/{}/{}", p.uuid, b.id)).unwrap_or(0);
@@ -956,6 +1000,8 @@ impl Emberdeep {
             server::give_experience(p.id, 250);
             let key = format!("beaten/{}/{}", p.uuid, b.id);
             let _ = storage::set(&key, storage::get_as::<u32>(&key).unwrap_or(0) + 1);
+            did(p, &format!("beat/{}", b.id));
+            let _ = p.grant_advancement(&format!("emberdeep:beat/{}", b.id));
             let (name, line) = ("§6Victory", format!("§7{} is no more", b.name));
             if !titles::show_now(p, name, &line) {
                 p.send_title(name, &line);
@@ -1229,6 +1275,8 @@ impl Emberdeep {
 
     fn found(&self, p: &Player, biome: usize) {
         let (id, name, colour, about) = BIOMES[biome];
+        // Also for those who were here before there were advancements for it.
+        let _ = p.grant_advancement(&format!("emberdeep:found/{id}"));
         let key = format!("found/{}", p.uuid);
         let before = storage::get(&key).unwrap_or_default();
         if before.split(',').any(|b| b == id) {

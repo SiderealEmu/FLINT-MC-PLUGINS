@@ -1321,7 +1321,7 @@ impl Plugin for Create {
     /// Other plugins ask how fast a part turns: `create:speed?` with `<dim> <x> <y> <z>
     /// <side>` is answered on `create:speed` with the same and the signed RPM the part
     /// gives on that side (0 when it has no shaft there).
-    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+    fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
         if topic == "maps:ready" {
             crate::trainmap::maps_ready(self);
             return Outcome::Allow;
@@ -1329,6 +1329,13 @@ impl Plugin for Create {
         if topic == "compendium:recipes?" {
             for m in crate::compendium::messages() {
                 server::publish("compendium:recipes", &m);
+            }
+            return Outcome::Allow;
+        }
+        if topic == "create:adopt" {
+            match crate::adopt::read(&payload) {
+                Some((dim, lines)) => drop(crate::adopt::adopt(self, dim, &lines)),
+                None => flint_plugin::warn!("{from} sent create:adopt with something else than a machine"),
             }
             return Outcome::Allow;
         }

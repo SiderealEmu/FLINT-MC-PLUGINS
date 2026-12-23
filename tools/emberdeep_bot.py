@@ -8,11 +8,12 @@ naming EmberOp at level 4:
     python3 tools/emberdeep_bot.py ops > <server>/ops.json
     python3 tools/emberdeep_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: elites, altars, bosses, walls, gear, loot, land. All of them when none is named.
+Parts: elites, altars, bosses, walls, gear, loot, land, refuge, shrine, caravan. All of them when none is named.
 """
 
 import json
 import re
+import struct
 import sys
 
 if sys.argv[1] == "ops":
@@ -212,6 +213,7 @@ def bosses(op):
         got = data(op, "@s", "Inventory")
         expect(heart in got and "minecraft:diamond" in got, f"{title} falls, and who fought it gets its heart")
         expect(any(f"beat The {title}" in re.sub("§.", "", c) for c in op.said), "everyone hears of it")
+        expect(been(op, f"beat/{name}"), "the server knows who beat it, for other plugins to ask")
         op.seen.clear()
         op.pump(0.5)
         expect(not bars(op), "the boss bar is gone")
@@ -381,6 +383,158 @@ def walls(op):
     op.run(wall + "air", 0.1)
 
 
+def yes(op, test):
+    return "passed" in " ".join(op.run(f"execute {test}", 0.12))
+
+
+def been(op, what):
+    return yes(op, f"if entity @s[advancements={{emberdeep:{what}=true}}]")
+
+
+def go_to(op, name):
+    """To a building of a kind, far from the arena, whose tests kill everything. Gives its corner."""
+    r = " ".join(op.run(f"execute in minecraft:the_nether positioned 2000 60 2000 run locate structure emberdeep:{name}", 1.0))
+    m = re.search(r"\[(-?\d+), [^,]+, (-?\d+)\]", r)
+    if not m:
+        return print(r)
+    x, z = int(m[1]), int(m[2])
+    op.run("gamemode spectator @s", 0.1)
+    op.seen.clear()
+    op.run(f"tp @s {x} 70 {z}", 5.0)
+    return x, z
+
+
+def count(op, sel):
+    m = re.search(r"Count: (\d+)", " ".join(op.run(f"execute if entity @e[{sel}]", 0.2)))
+    return int(m[1]) if m else 0
+
+
+def number_at(op, at):
+    """The number of the entity that came into sight closest to a place."""
+    best = None
+    for pid, d in op.seen:
+        if pid == 1 and len(d) > 42:
+            eid, j = javabot.rvi(d, 0)
+            _, j = javabot.rvi(d, j + 16)
+            p = struct.unpack_from(">ddd", d, j)
+            far = sum((a - b) ** 2 for a, b in zip(p, at))
+            if best is None or far < best[0]:
+                best = (far, eid)
+    return best and best[1]
+
+
+def middle(op, at, half, block, low=36, high=66):
+    """A building's middle: its drawing is turned round the corner that /locate tells. The block is what lies there."""
+    for sx, sz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        for y in range(low, high):
+            if yes(op, f"if block {at[0] + sx * half} {y} {at[1] + sz * half} {block}"):
+                return at[0] + sx * half, y, at[1] + sz * half
+
+
+def click(op, who):
+    """Right-click an entity, from beside it."""
+    op.run("gamemode creative @s", 0.1)
+    x, y, z = where(op, who)
+    op.run(f"tp @s {x} {y + 60} {z + 200}", 1.5)
+    op.seen.clear()
+    op.run(f"tp @s {x + 1} {y} {z}", 2.5)
+    eid = number_at(op, where(op, who))
+    op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00\x00")
+    op.pump(0.8)
+
+
+def where(op, who):
+    return tuple(map(float, re.findall(r"(-?[\d.]+)d", data(op, who, "Pos"))))
+
+
+def refuge(op):
+    """Lanternhold: open in the middle, people in it, and nothing hostile."""
+    at = go_to(op, "lanternhold")
+    c = at and middle(op, at, 23, "minecraft:shroomlight")
+    if not expect(c, f"there is a Lanternhold not far away {at} {c}"):
+        return
+    x, y, z = c
+    op.run(f"tp @s {x + .5} {y + 1} {z + .5}", 2.0)
+    expect(been(op, "found/lanternhold"), "coming there is noticed")
+    clear_floor = all(yes(op, f"if block {x + dx} {y + dy} {z + dz} minecraft:air") for dx in range(-4, 5) for dz in range(-4, 5) for dy in (1, 2, 3))
+    expect(clear_floor, "its middle is open, nine blocks each way")
+    box = f"x={x - 21},y={y},z={z - 21},dx=42,dy=20,dz=42"
+    expect(count(op, f"type=villager,{box}") == 6 and count(op, f"type=iron_golem,{box}") == 2, "six people and two wardens live there")
+    click(op, "@e[tag=emberdeep_smith,limit=1]")
+    shown = data(op, "@e[tag=emberdeep_smith,limit=1]", "Offers")
+    expect("emberdeep:smelters_pick" in shown and "minecraft:iron_pickaxe" in shown, "the smith sells the plugin's things beside the game's")
+    op.close()
+    # Hostile things come all around, none inside.
+    op.run("difficulty hard", 0.1)
+    op.run("gamerule spawn_mobs true", 0.1)
+    op.run("gamemode creative @s", 0.1)
+    op.run(f"tp @s {x} {y + 48} {z}", 45)
+    calm = "type=!player,type=!villager,type=!iron_golem,type=!chicken,type=!item"
+    around, inside = count(op, f"{calm},distance=..120"), count(op, f"{calm},{box}")
+    expect(around > 5 and inside == 0, f"of {around} monsters around, {inside} are inside")
+    people = count(op, f"type=villager,{box}")
+    expect(people == 6, f"after a while everybody is still there ({people})")
+    op.run("gamerule spawn_mobs false", 0.1)
+    op.run("difficulty normal", 0.1)
+    op.run("kill @e[type=!player,type=!villager,type=!iron_golem]", 0.2)
+
+
+def shrine(op):
+    """The Hushed Shrine: its keepers rise, leave a key, and the key opens the vault."""
+    at = go_to(op, "hushed_shrine")
+    c = at and middle(op, at, 13, "minecraft:trial_spawner")
+    if not expect(c, f"there is a Hushed Shrine not far away {at} {c}"):
+        return
+    x, y, z = c
+    vault = next(((x + dx, y, z + dz) for dx, dz in ((0, -2), (0, 2), (2, 0), (-2, 0)) if yes(op, f"if block {x + dx} {y} {z + dz} minecraft:vault")), None)
+    out = (x * 2 - vault[0], z * 2 - vault[2])
+    op.run("effect give @s minecraft:resistance infinite 4", 0.1)
+    op.run("clear @s", 0.1)
+    op.run("gamerule spawn_mobs true", 0.1)
+    op.run("gamemode survival @s", 0.1)
+    op.run(f"tp @s {out[0] + .5} {y} {out[1] + .5}", 2.0)
+    expect(been(op, "found/hushed_shrine"), "coming there is noticed")
+    rose, key = 0, False
+    for _ in range(30):
+        op.run(f"tp @s {out[0] + .5} {y} {out[1] + .5}", 1.5)
+        n = count(op, "name=\"Hushed One\"")
+        rose += n
+        op.run("kill @e[name=\"Hushed One\"]", 0.4)
+        if yes(op, "if entity @e[type=item,nbt={Item:{id:\"minecraft:trial_key\"}}]"):
+            op.run("tp @e[type=item,nbt={Item:{id:\"minecraft:trial_key\"}}] @s", 2.5)
+        key = "Hushed Key" in data(op, "@s", "Inventory")
+        if key:
+            break
+    if expect(rose >= 6 and key, f"{rose} hushed ones rise, and the last leaves a key"):
+        slot = re.findall(r"Slot: (\d+)b", data(op, "@s", "Inventory").split("minecraft:trial_key")[0])[-1]
+        op.run(f"item replace entity @s weapon.mainhand from entity @s container.{slot}", 0.3)
+        if slot != "0":
+            op.run(f"item replace entity @s container.{slot} with air", 0.2)
+        op.run(f"tp @s {(x + vault[0]) / 2 + .5} {y} {(z + vault[2]) / 2 + .5}", 2.5)
+        op.use_on(*vault)
+        op.pump(9)
+        left = data(op, "@s", "Inventory")
+        items = count(op, f"type=item,x={vault[0]},y={y},z={vault[2]},distance=..6")
+        expect("Hushed Key" not in left and (items > 0 or left.count("id:") > 0), f"the key opens the vault ({items} things, {left[:200]})")
+    op.run("gamerule spawn_mobs false", 0.1)
+    op.run("gamemode creative @s", 0.1)
+    op.run("effect clear @s", 0.1)
+    op.run("clear @s", 0.1)
+
+
+def caravan(op):
+    """The Lost Caravan: raiders at the fire, a wayfarer in the cage, goods in the wagons."""
+    at = go_to(op, "lost_caravan")
+    if not expect(at and count(op, "name=\"Road Raider\"") == 4, f"four raiders sit at a Lost Caravan {at}"):
+        return
+    op.run("kill @e[name=\"Road Raider\"]", 0.3)
+    who = "@e[name=\"Ivo the Wayfarer\",limit=1]"
+    click(op, who)
+    expect(been(op, "found/lost_caravan"), "coming there is noticed")
+    expect("emberdeep:wayfinder" in data(op, who, "Offers"), "the wayfarer in the cage trades with who frees them")
+    op.close()
+
+
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     javabot.setup(host, port, out, {})
@@ -402,7 +556,7 @@ def main():
         op.pump(1.0)
     op.run(f"execute in minecraft:the_nether run tp @s {X + .5} {Y} {Z + .5}", 3)
     op.run(f"fill {X - 15} {Y - 3} {Z - 15} {X + 15} {Y - 1} {Z + 15} minecraft:polished_blackstone", 0.3)
-    parts = {"elites": elites, "altars": altars, "bosses": bosses, "walls": walls, "gear": gear, "loot": loot, "land": land}
+    parts = {"elites": elites, "altars": altars, "bosses": bosses, "walls": walls, "gear": gear, "loot": loot, "land": land, "refuge": refuge, "shrine": shrine, "caravan": caravan}
     for name in sys.argv[5:] or parts:
         parts[name](op)
     clear(op)

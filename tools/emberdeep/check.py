@@ -73,7 +73,7 @@ for f, raw in common.FILES.items():
         walk(f, json.loads(raw))
     else:
         t = raw if raw[:2] != b'\x1f\x8b' else gzip.decompress(raw)
-        for table in re.findall(rb'emberdeep:(chests/\w+|archaeology/\w+)', t):
+        for table in re.findall(rb'emberdeep:((?:chests|archaeology|spawners)/\w+)', t):
             if not has('loot_table', 'emberdeep:' + table.decode()):
                 bad.add(f'{f}: no loot table {table.decode()}')
         for pool in re.findall(rb'pool..(emberdeep:[\w/]+)', t):

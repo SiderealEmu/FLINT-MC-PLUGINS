@@ -27,6 +27,9 @@ pub static BUILDINGS: &[(&str, &str)] = &[
     ("gold_camp", "Gold Camp"),
     ("fen_hut", "Fen Hut"),
     ("charred_ruin", "Charred Ruin"),
+    ("lanternhold", "Lanternhold"),
+    ("hushed_shrine", "Hushed Shrine"),
+    ("lost_caravan", "Lost Caravan"),
 ];
 
 pub fn biome(id: &str) -> Option<usize> {
@@ -63,6 +66,12 @@ mod tests {
         }
         for b in BUILDINGS {
             assert!(has(format!("emberdeep/worldgen/structure/{}.json", b.0)), "{}", b.0);
+        }
+        for id in BIOMES.iter().map(|b| b.0).chain(BUILDINGS.iter().map(|b| b.0)) {
+            assert!(has(format!("emberdeep/advancement/found/{id}.json")), "{id}");
+        }
+        for b in crate::bosses::BOSSES {
+            assert!(has(format!("emberdeep/advancement/beat/{}.json", b.id)), "{}", b.id);
         }
         let count = |folder: &str| FILES.iter().filter(|(f, _)| f.starts_with(folder)).count();
         assert_eq!(count("emberdeep/worldgen/biome/"), BIOMES.len());

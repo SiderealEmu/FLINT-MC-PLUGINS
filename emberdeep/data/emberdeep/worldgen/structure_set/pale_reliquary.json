@@ -1,1 +1,1 @@
-{"placement":{"salt":218804417,"separation":12,"spacing":32,"type":"minecraft:random_spread"},"structures":[{"structure":"emberdeep:pale_reliquary","weight":1}]}
+{"placement":{"exclusion_zone":{"chunk_count":8,"other_set":"emberdeep:lanternhold"},"flint:exclusion_zones":[{"chunk_count":9,"other_set":"minecraft:nether_complexes"}],"salt":218804417,"separation":8,"spacing":20,"type":"minecraft:random_spread"},"structures":[{"structure":"emberdeep:pale_reliquary","weight":1}]}
