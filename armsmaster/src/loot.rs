@@ -30,6 +30,12 @@ static PLAIN: &[(&str, f32, &str)] = &[
     ("emberdeep:chests/citadel_arms", 0.6, "diamond"),
     ("emberdeep:chests/reliquary", 0.15, "diamond"),
     ("emberdeep:chests/foundry", 0.15, "diamond"),
+    ("fathoms:chests/bathysphere", 0.15, "iron"),
+    ("fathoms:chests/drowned_village", 0.15, "iron"),
+    ("fathoms:chests/wreck", 0.2, "iron"),
+    ("fathoms:chests/station", 0.2, "diamond"),
+    ("fathoms:chests/maw", 0.2, "diamond"),
+    ("fathoms:chests/city", 0.15, "diamond"),
     ("lastlight:chests/silent", 0.15, "diamond"),
     ("lastlight:chests/ship", 0.2, "diamond"),
     ("lastlight:chests/graveyard", 0.2, "diamond"),
@@ -76,6 +82,9 @@ static FINE: &[(&str, f32, &[&str])] = &[
     ("emberdeep:chests/tower_top", 0.3, &["stormtalons", "swarmcaller"]),
     ("emberdeep:chests/barrow", 0.2, &["nightmower", "crimson_dusk"]),
     ("emberdeep:chests/observatory", 0.2, &["moonfang", "monsoon_pole"]),
+    ("fathoms:chests/station_treasure", 0.5, &["anvil_of_the_deep", "worldtamer", "thunderbox"]),
+    ("fathoms:chests/city_treasure", 0.6, &["sunken_star", "monsoon_pole", "moonfang"]),
+    ("fathoms:chests/whale", 0.15, &["saltbite", "widows_bell"]),
     ("lastlight:chests/ship_treasure", 0.4, &["captains_share", "saltbite", "windcutter"]),
     ("lastlight:chests/graveyard_treasure", 0.5, &["last_harvest", "hearthsplitter"]),
     ("lastlight:chests/observatory_treasure", 0.5, &["moonfang", "monsoon_pole"]),
@@ -109,6 +118,9 @@ static BOSSES: &[(&str, f64, &[&str])] = &[
     ("landmarks:corsair", 0.2, &["thunderbox", "windcutter"]),
     ("landmarks:forgemaster", 0.2, &["emberlash", "worldtamer"]),
     ("landmarks:broodmother", 0.2, &["viperlash", "adderkiss"]),
+    ("fathoms:kraken", 0.4, &["anvil_of_the_deep", "saltbite"]),
+    ("fathoms:empress", 0.4, &["sunken_star", "monsoon_pole"]),
+    ("fathoms:foreman", 0.2, &["worldtamer", "thunderbox"]),
     ("lastlight:vesper", 0.4, &["skypiercer", "farewell", "moonfang"]),
     ("lastlight:nameless", 0.4, &["nightmower", "widows_bell"]),
     ("lastlight:shardqueen", 0.4, &["duelists_regret", "crimson_dusk"]),
@@ -188,9 +200,9 @@ mod tests {
             }
         }
         for (kind, ..) in BOSSES {
-            let (plugin, foe) = kind.split_once(':').unwrap();
+            let (plugin, id) = kind.split_once(':').unwrap();
             let foes = std::fs::read_to_string(format!("{root}/{plugin}/src/foes.rs")).unwrap();
-            assert!(foes.contains(&format!("id: \"{foe}\"")), "{kind}");
+            assert!(foes.contains(&format!("id: \"{id}\"")), "{kind}");
         }
         let bosses = std::fs::read_to_string(format!("{root}/emberdeep/src/bosses.rs")).unwrap();
         for (name, ..) in NAMED {
