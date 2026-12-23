@@ -220,7 +220,12 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   reach 40 (20 on turns), and a lava bucket leaves its bucket. They find their way through
   junctions and back up to a station behind them. Operators can do the same with
   `/create station <x> <y> <z> name|assemble|apart|drive|schedule <wait> <stations>|stop`.
-  The whole train is one rigid structure for now.
+  Forward is the way the driver at the controls looks (controls face their driver).
+  **Through portals:** track laid into a nether portal runs on from the portal it leads to
+  (the plugin learns which one when a player first goes through; the track piece on the
+  far side is laid by itself). Trains, driven or on a schedule to a station in the other
+  dimension, go through with their carriages, cargo and riders. Trains left with no
+  player near wait until one comes back.
 - **Train signals:** put one beside the track. It splits the line into sections and shows
   red while the section beyond it holds another train (or it has a redstone signal); a
   train on a schedule waits before a red signal. A **train observer** beside the track

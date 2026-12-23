@@ -1164,6 +1164,22 @@ impl Plugin for Create {
         Outcome::Allow
     }
 
+    /// Someone steps into a portal: train track learns where it leads (`portal.rs`).
+    fn on_portal(&mut self, entity: Entity, _to: Dimension) -> Outcome {
+        // Trains, and who rides them, go through portals only along portal track.
+        let train = |id: i32| self.trains.contains_key(&id) || self.train_cars.contains_key(&id);
+        if train(entity.id) || server::vehicle(entity.id).is_some_and(train) {
+            return Outcome::Cancel;
+        }
+        crate::portal::entering(&entity);
+        Outcome::Allow
+    }
+
+    fn on_change_dimension(&mut self, player: Player, _from: Dimension) -> Outcome {
+        crate::portal::arrived(&player);
+        Outcome::Allow
+    }
+
     fn on_projectile_hit(&mut self, projectile: Entity, _shooter: Option<i32>, hit: ProjectileHit) -> Outcome {
         if crate::cannon::hit(self, &projectile, &hit) {
             server::remove_entity(projectile.id);
