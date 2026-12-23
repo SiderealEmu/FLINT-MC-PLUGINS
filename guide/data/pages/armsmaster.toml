@@ -16,6 +16,10 @@ Strike three times in a row for a combo. Use the weapon (right click, or the lef
 To roll, hold a direction and sneak twice quickly.
 """
 owner = "config.toml sets the strength of sweeping blows, the roll, and how often weapons lie in chests. Sweeping blows spare players unless you allow it. Java players see the animations of the body with the Flint companion mod; Bedrock players need nothing."
+[[open]]
+name = "Armoury"
+about = "Every weapon and how it fights"
+command = "armsmaster"
 [[spoilers]]
 title = "How to make the weapons"
 text = """

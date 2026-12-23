@@ -79,17 +79,6 @@ enum Hit {
     Port(Spot, Option<u8>),
 }
 
-/// Blocks that open or switch when clicked: an item in the hand waits for them.
-fn answers_clicks(block: &str) -> bool {
-    let b = block.split('[').next().unwrap_or("");
-    [
-        "chest", "barrel", "furnace", "smoker", "door", "gate", "button", "lever", "table", "anvil", "_bed", "shulker_box", "hopper", "dispenser", "dropper", "grindstone", "loom",
-        "stonecutter", "beacon", "brewing_stand", "crafter", "lectern", "sign", "repeater", "comparator", "note_block", "jukebox", "bell", "cauldron", "composter",
-    ]
-    .iter()
-    .any(|s| b.contains(s))
-}
-
 fn load_config() -> Config {
     let (c, problems) = Config::parse(&flint_plugin::config_text(config::DEFAULT));
     for p in problems {
@@ -507,7 +496,7 @@ impl Plugin for Waystones {
                 Outcome::Cancel
             }
             (None, Some(item)) => {
-                if block.is_some_and(|b| answers_clicks(&server::get_block(b)) && !player.sneaking) {
+                if block.is_some_and(|b| panels::answers_clicks(&server::get_block(b)) && !player.sneaking) {
                     return Outcome::Allow;
                 }
                 if again || self.use_item(&player, item) { Outcome::Cancel } else { Outcome::Allow }

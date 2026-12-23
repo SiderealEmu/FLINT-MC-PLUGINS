@@ -5,3 +5,7 @@ Look up any item of the game and of the plugins here: how it is made and what it
 """
 adds = ["The Compendium, a book with a search and a category for each plugin"]
 start = "Craft it from a book and a compass and use it, or type /compendium. /compendium iron finds everything with iron in its name."
+[[open]]
+name = "Compendium"
+about = "Look up an item and its recipes"
+command = "compendium"

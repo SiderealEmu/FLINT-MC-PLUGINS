@@ -1,6 +1,7 @@
 //! The command, the answers players give, and what the owner's buttons set off.
 
 use crate::folder::find;
+use crate::hub;
 use crate::pages::{self, Pages};
 use crate::screens::{Act, At, Menu, Shown, Viewer, name};
 use flint_plugin::prelude::*;
@@ -38,13 +39,15 @@ const WELCOME_AFTER: u32 = 100;
 #[serde(default)]
 struct Config {
     welcome: bool,
+    item: bool,
+    g_key: bool,
     spoilers: bool,
     hidden: Vec<String>,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { welcome: true, spoilers: true, hidden: Vec::new() }
+        Config { welcome: true, item: true, g_key: true, spoilers: true, hidden: Vec::new() }
     }
 }
 
@@ -54,10 +57,23 @@ struct Guide {
     panels: Panels,
     /// What clicks on the page each player has open do.
     acts: HashMap<i32, Vec<(Press, Act)>>,
+    /// The last tick each player used the menu's item: one click can arrive as several events.
+    last_use: HashMap<i32, u64>,
+    /// Players who dropped the menu's item, by the task that takes it from them.
+    put_away: HashMap<u32, i32>,
     /// Players to tell of the menu, by the task that does it.
     welcomes: HashMap<u32, i32>,
     /// The task that asks the other plugins for their pages and opens the menu again.
     settled: u32,
+    /// The task that notes for the next start what the G key opens.
+    noted: u32,
+}
+
+fn config() -> Config {
+    toml::from_str(&config_text(include_str!("../data/config.toml"))).unwrap_or_else(|e| {
+        warn!("config.toml is not used: {}", e.message());
+        Config::default()
+    })
 }
 
 fn may_use(p: &Player, c: &CommandSpec) -> bool {
@@ -83,9 +99,9 @@ fn owners_pages(pages: &mut Pages) {
 impl Guide {
     /// Calls `f` with the menu as this player sees it.
     fn menu<R>(&self, p: &Player, f: impl FnOnce(&Menu) -> R) -> R {
-        let viewer = Viewer { manages: p.has_permission(MANAGE), owner: p.op_level >= OWNER, spoilers: self.config.spoilers };
+        let viewer = Viewer { bedrock: p.edition == Edition::Bedrock, manages: p.has_permission(MANAGE), owner: p.op_level >= OWNER, spoilers: self.config.spoilers };
         let problems = if viewer.manages { server::plugin_problems() } else { Vec::new() };
-        f(&Menu { all: &server::plugin_standings(), problems: &problems, pages: &self.pages, hidden: &self.config.hidden, viewer, may_use: &|c| may_use(p, c) })
+        f(&Menu { all: &server::plugin_standings(), problems: &problems, pages: &self.pages, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, may_use: &|c| may_use(p, c) })
     }
 
     fn show(&mut self, p: &Player, at: &At) {
@@ -119,6 +135,15 @@ impl Guide {
     fn act(&mut self, p: &Player, act: Act) {
         match act {
             Act::Go(at) => self.show(p, &at),
+            Act::Run(command) => {
+                // What it shows takes the menu's place, or it answers in the chat.
+                self.panels.close(p);
+                server::run_command_as(p.id, &command);
+            }
+            Act::Item => {
+                self.panels.close(p);
+                hub::hand_out(p);
+            }
             // The permission may be gone since the button was shown.
             _ if !p.has_permission(MANAGE) => p.send_message("§cYou may not manage the plugins."),
             Act::Tell(what) => {
@@ -153,15 +178,28 @@ impl Guide {
         }
     }
 
+    /// Tells whoever is new of the menu, and gives everybody its item once.
     fn welcome(&self, id: i32) {
         let Some(p) = server::get_player(id).filter(|p| p.has_permission(USE)) else { return };
-        let known = format!("welcomed/{}", p.uuid);
-        let n = self.menu(&p, |m| m.seen().len());
-        if n == 0 || storage::get(&known).is_some() {
+        if self.menu(&p, |m| m.seen().len()) == 0 {
             return;
         }
-        if storage::set(&known, 1).is_ok() {
-            p.send_message(&format!("§7This server has §f{n}§7 plugin{}. Type §e/guide§7 to see what they add.", if n == 1 { "" } else { "s" }));
+        let g = if p.edition == Edition::Java && self.config.g_key { " You can also press §eG§7." } else { "" };
+        let known = format!("welcomed/{}", p.uuid);
+        // (Without room for it, they get it another time.)
+        if self.config.item && hub::never_had(&p) && hub::give(&p) {
+            let _ = storage::set(&known, 1);
+            p.send_message(&format!("§7The §eMenu§7 in your inventory opens skills, maps and all else the plugins here add: hold it and use it.{g} If you drop it, it is put away, and §e/menu item§7 brings it back."));
+        } else if self.config.welcome && storage::get(&known).is_none() && storage::set(&known, 1).is_ok() {
+            p.send_message(&format!("§7Type §e/menu§7 for skills, maps and all else the plugins here add.{g}"));
+        }
+    }
+
+    fn on_menu_command(&mut self, p: &Player, args: &[String]) {
+        match args {
+            [] => self.show(p, &At::Menu),
+            [word] if word == "item" => hub::hand_out(p),
+            _ => p.send_message("§c/menu [item]"),
         }
     }
 }
@@ -172,27 +210,31 @@ impl Plugin for Guide {
     }
 
     fn content() -> Content {
-        panels::content(Content::new(), "guide", &ICONS)
+        let content = panels::content(Content::new(), "guide", &ICONS).item(
+            CustomItem::new("menu", "Menu", include_bytes!("../assets/menu.png")).max_stack(1),
+        );
+        if config().g_key { hub::on_the_g_key(content) } else { content }
     }
 
     fn enable() -> Result<Self, String> {
-        let config = toml::from_str(&config_text(include_str!("../data/config.toml"))).unwrap_or_else(|e| {
-            warn!("config.toml is not used: {}", e.message());
-            Config::default()
-        });
         permission::declare(USE, "Opening the guide to the plugins", 0)?;
         permission::declare(MANAGE, "Switching plugins on and off and reloading them in the guide", OWNER)?;
         Command::new("guide").description("See the server's plugins and what they add").usage("/guide [plugin]").alias("pl").permission(USE).register()?;
+        Command::new("menu").description("Skills, maps and all else the plugins here add").usage("/menu [item]").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
-        Ok(Guide { config, pages, panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0) })
+        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
     }
 
-    fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
+    fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {
         let Some(p) = sender.player() else {
             server::reply("Players only. The console has /plugins");
             return Outcome::Allow;
         };
+        if command == "menu" {
+            self.on_menu_command(&p, &args);
+            return Outcome::Allow;
+        }
         let asked = args.join(" ");
         let at = if asked.trim().is_empty() {
             At::List(None)
@@ -213,8 +255,11 @@ impl Plugin for Guide {
         Outcome::Allow
     }
 
-    fn on_complete(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Option<Vec<String>> {
+    fn on_complete(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Option<Vec<String>> {
         let p = sender.player().filter(|_| args.len() <= 1)?;
+        if command == "menu" {
+            return Some(vec!["item".into()]);
+        }
         Some(self.menu(&p, |m| m.seen().iter().map(|s| s.info.id.clone()).collect()))
     }
 
@@ -240,7 +285,7 @@ impl Plugin for Guide {
     }
 
     fn on_join(&mut self, player: Player) -> Outcome {
-        if self.config.welcome {
+        if self.config.welcome || self.config.item {
             self.welcomes.insert(server::schedule(WELCOME_AFTER, 0), player.id);
         }
         Outcome::Allow
@@ -249,6 +294,7 @@ impl Plugin for Guide {
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.panels.forget(player.id);
         self.acts.remove(&player.id);
+        self.last_use.remove(&player.id);
         Outcome::Allow
     }
 
@@ -256,8 +302,52 @@ impl Plugin for Guide {
         if task == self.settled {
             server::publish("guide:pages?", "");
             self.go_on();
+            // (The other plugins' pages come a moment later.)
+            self.noted = server::schedule(20, 0);
+        } else if task == self.noted {
+            let standings = server::plugin_standings();
+            hub::note_buttons(&hub::buttons(&standings, &self.pages, &self.config.hidden, &|_| true));
+        } else if let Some(p) = self.put_away.remove(&task).and_then(server::get_player) {
+            hub::put_away(&p);
         } else if let Some(id) = self.welcomes.remove(&task) {
             self.welcome(id);
+        }
+        Outcome::Allow
+    }
+
+    fn on_interact(&mut self, player: Player, _hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        if item.is_none_or(|i| i.id != hub::ITEM) || (!player.sneaking && block.is_some_and(|b| panels::answers_clicks(&server::get_block(b)))) {
+            return Outcome::Allow;
+        }
+        let now = server::current_tick();
+        if self.last_use.insert(player.id, now).is_none_or(|t| now - t >= 6) {
+            if player.has_permission(USE) {
+                self.show(&player, &At::Menu);
+            } else {
+                player.send_message("§cYou may not use the menu here.");
+            }
+        }
+        Outcome::Cancel
+    }
+
+    fn on_drop_item(&mut self, player: Player, item: ItemStack) -> Outcome {
+        if item.id != hub::ITEM {
+            return Outcome::Allow;
+        }
+        // It goes back into the inventory first, and is taken from there.
+        self.put_away.insert(server::schedule(1, 0), player.id);
+        Outcome::Cancel
+    }
+
+    /// Nobody gets a second one.
+    fn on_pickup_item(&mut self, player: Player, item: ItemStack, _entity: i32) -> Outcome {
+        if item.id == hub::ITEM && hub::has(&player) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    /// Whoever had it when they died has it again.
+    fn on_respawn(&mut self, player: Player) -> Outcome {
+        if hub::keeps(&player) {
+            hub::give(&player);
         }
         Outcome::Allow
     }

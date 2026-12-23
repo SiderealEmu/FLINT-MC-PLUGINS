@@ -85,6 +85,9 @@ impl Card {
 pub enum Body {
     /// Up to [`CARDS`], line by line; a `None` leaves its place empty.
     Cards(Vec<Option<Card>>),
+    /// Buttons with their names on them. Java shows them in two columns, ten at a time, with room
+    /// for about eleven letters, and Bedrock as cards. Longer ones have pages, as rows do.
+    Wide(Vec<Card>),
     /// A list. Java shows five at a time and Bedrock [`CARDS`], and the third and fourth button
     /// below turn the page of a longer one: such a list has only the first two for itself.
     Rows(Vec<Card>),
@@ -116,7 +119,7 @@ impl Panel {
     fn cell(&self, n: usize) -> Option<&Card> {
         match &self.body {
             Body::Cards(c) => c.get(n)?.as_ref(),
-            Body::Rows(r) => r.get(n),
+            Body::Rows(r) | Body::Wide(r) => r.get(n),
             Body::Text(_) => None,
         }
     }
@@ -202,14 +205,14 @@ pub fn show_menu(p: &Player, menu: &ItemMenu) -> Result<u32, String> {
 }
 
 /// How many rows a player sees at once.
-fn per_page(p: &Player) -> usize {
-    if p.edition == Edition::Java && drawn(p) { java::PAGE } else { CARDS }
+fn per_page(p: &Player, panel: &Panel) -> usize {
+    if p.edition == Edition::Java && drawn(p) { java::per_page(panel) } else { CARDS }
 }
 
 /// How many pages a list has with `per` rows on each.
 fn pages(p: &Panel, per: usize) -> usize {
     match &p.body {
-        Body::Rows(r) => r.len().div_ceil(per).max(1),
+        Body::Rows(r) | Body::Wide(r) => r.len().div_ceil(per).max(1),
         _ => 1,
     }
 }
@@ -224,6 +227,17 @@ fn below(p: &Panel, page: usize, per: usize) -> [Option<Card>; FOOT] {
         }
     }
     foot
+}
+
+/// Blocks that open or switch when clicked: an item of a plugin's in the hand waits for them.
+pub fn answers_clicks(block: &str) -> bool {
+    let b = block.split('[').next().unwrap_or("");
+    [
+        "chest", "barrel", "furnace", "smoker", "door", "gate", "button", "lever", "table", "anvil", "_bed", "shulker_box", "hopper", "dispenser", "dropper", "grindstone", "loom",
+        "stonecutter", "beacon", "brewing_stand", "crafter", "lectern", "sign", "repeater", "comparator", "note_block", "jukebox", "bell", "cauldron", "composter", "shelf",
+    ]
+    .iter()
+    .any(|s| b.contains(s))
 }
 
 /// Whether the player's game can draw panels. Nobody knows of a Bedrock player whether they took
@@ -250,7 +264,7 @@ impl Panels {
 
     /// The same, with a long list turned to the page this row is on.
     pub fn show_at(&mut self, p: &Player, panel: Panel, row: usize) -> Result<(), String> {
-        let per = per_page(p);
+        let per = per_page(p, &panel);
         let page = (row / per).min(pages(&panel, per) - 1);
         self.show_page(p, panel, page)
     }

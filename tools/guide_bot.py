@@ -68,8 +68,8 @@ def main():
     op = join("GuideOp", out)
     me = join("Reader", out)
 
-    wait(me, "/guide", 8.0)
-    told = [c for c in me.chat if "/guide" in c]
+    wait(me, "Menu", 8.0)
+    told = [c for c in me.chat if "Menu" in c]
     expect(len(told) == 1 and "plugins" in told[0], f"a new player is told of the menu ({told})")
 
     m = Menu(me).open("guide")
@@ -119,7 +119,7 @@ def main():
     expect(n.title == "MANAGE PLUGINS", f"a reload comes back to it ({n.title})")
     me.chat.clear()
     me.pump(1.0)
-    expect(not any("/guide" in c for c in me.chat), "nobody is welcomed twice")
+    expect(not any("Menu" in c for c in me.chat), "nobody is welcomed twice")
 
     # Someone the owner lets manage, below the level /plugins asks for.
     op.run("perm player Reader add guide.manage", 0.5)

@@ -1,13 +1,25 @@
 # Guide for Flint
 
-A menu of the server's plugins. Players read what each one adds and how to begin with it, and
+The server's main menu, and a guide to its plugins. One item, or a key on Java, opens skills, the
+map, waystones and all else the plugins can show, without a command. Players read what each one adds and how to begin with it, and
 open a spoiler section if they want to. Whoever runs the server switches plugins on and off
 from the same menu, without the console. Java and Bedrock players use it alike, with nothing
 to install.
 
 Drop `guide.wasm` into the server's `plugins/` folder and restart.
 
-## For players
+## The main menu
+
+It has a button for each thing the plugins can show, and only what the player may use. A new
+player gets the **Menu** item once: hold it and use it. Dropping it puts it away, `/menu item`
+brings it back, and nobody loses it by dying. Besides that there are:
+
+- **Java: the G key** ("Quick Actions" in the game's controls) and a button in the Escape menu. The
+  game shows these as a plain list of its own. It knows since the last start of the server which
+  buttons there are, so a new plugin's come with the second start.
+- **`/menu`**, on both editions.
+
+## The guide to the plugins
 
 `/guide` (or `/pl`) opens the list, and `/guide create` goes straight to one plugin. A plugin's
 page says what it does, what it adds and how to begin. From there:
@@ -16,7 +28,7 @@ page says what it does, what it adds and how to begin. From there:
 - **Spoilers** holds what is more fun to find out alone, such as bosses and where things are.
   It asks first, then shows titles only, and each title opens by itself.
 
-The first time someone joins, one line in the chat tells them about `/guide`.
+The first time someone joins, one line in the chat tells them about the menu.
 
 ## For whoever runs the server
 
@@ -45,7 +57,9 @@ If you switch the Guide itself off, `/plugins on guide` brings it back.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `welcome` | `true` | Tell new players about `/guide` |
+| `welcome` | `true` | Tell new players about the menu |
+| `item` | `true` | Give every player the Menu item once |
+| `g_key` | `true` | Java's G key and Escape menu list what the plugins show (from the next start on) |
 | `spoilers` | `true` | Show the spoiler sections at all |
 | `hidden` | `[]` | Ids of plugins players do not see in the list |
 
@@ -62,6 +76,12 @@ about = "Rubies grow deep down in the mountains."
 adds = ["Ruby ore", "Ruby tools"]
 start = "Mine below y 16 with an iron pickaxe."
 owner = "Without it, ruby blocks turn to bedrock until it is back."   # shown before switching off
+
+[[open]]                       # a button in the main menu, as many as you like
+name = "Ruby shop"             # up to 11 letters stay whole
+about = "Buy and sell rubies"
+command = "rubies shop"        # one of the plugin's own commands
+icon = "flint_panels:star"     # may be left out
 
 [[spoilers]]
 title = "The ruby dragon"
@@ -80,3 +100,4 @@ A Flint server with plugin API 0.67, like the other plugins here.
 
 `cargo test -p guide` checks the pages and the menu. `tools/guide_bot.py` plays it on a running
 server as a Java player and an operator, `tools/guide_bedrock.js` as a Bedrock player.
+`tools/menu_bot.py` goes through the main menu with all plugins there.

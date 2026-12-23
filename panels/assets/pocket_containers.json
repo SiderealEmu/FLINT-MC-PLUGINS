@@ -1,43 +1,130 @@
 {
  "namespace": "pocket_containers",
- "header_panel/header_background": {
-  "$flint_header|default": "textures/ui/header_bar",
-  "texture": "$flint_header"
+ "flint_back": {
+  "type": "image",
+  "texture": "textures/flint_panels/box",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "layer": 2
  },
- "background_panel": {
-  "$flint_back|default": "textures/ui/background_panel",
-  "texture": "$flint_back"
- },
- "small_chest_panel": {
-  "variables": [
+ "flint_header": {
+  "type": "panel",
+  "size": [
+   "50%",
+   "27px"
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "controls": [
    {
-    "requires": "(not (($container_title - '\u00a7r\u00a7f\u00a7r') = $container_title))",
-    "$flint_back": "textures/flint_panels/box",
-    "$flint_header": "textures/flint_panels/header",
-    "$background_images": "chest.flint_cell",
-    "$pocket_title_text_color": [
-     0.86,
-     0.87,
-     0.92
-    ],
-    "$flint_cross": "textures/ui/close_button_default_light"
+    "header_background": {
+     "type": "image",
+     "texture": "textures/flint_panels/header"
+    }
+   },
+   {
+    "title_label@pocket_containers.generic_label": {
+     "color": [
+      0.86,
+      0.87,
+      0.92
+     ],
+     "text": "$header_label",
+     "localize": "$localize_title",
+     "enable_profanity_filter": true
+    }
+   }
+  ],
+  "layer": 1
+ },
+ "flint_header_area": {
+  "type": "panel",
+  "controls": [
+   {
+    "x@common.legacy_pocket_close_button": {
+     "layer": 3,
+     "$flint_cross": "textures/ui/close_button_default_light"
+    }
+   },
+   {
+    "inventory_header@pocket_containers.flint_header": {
+     "$header_label": "chestScreen.header.player",
+     "$localize_title": true
+    }
+   },
+   {
+    "container_header@pocket_containers.flint_header": {
+     "layer": 2,
+     "anchor_from": "top_middle",
+     "$header_label": "$container_title"
+    }
    }
   ]
  },
- "large_chest_panel": {
-  "variables": [
+ "flint_panel": {
+  "type": "panel",
+  "$background_images": "chest.flint_cell",
+  "controls": [
    {
-    "requires": "(not (($container_title - '\u00a7r\u00a7f\u00a7r') = $container_title))",
-    "$flint_back": "textures/flint_panels/box",
-    "$flint_header": "textures/flint_panels/header",
-    "$background_images": "chest.flint_cell",
-    "$pocket_title_text_color": [
-     0.86,
-     0.87,
-     0.92
-    ],
-    "$flint_cross": "textures/ui/close_button_default_light"
+    "container_gamepad_helpers@common.container_gamepad_helpers": {
+     "layer": 3
+    }
+   },
+   {
+    "header@pocket_containers.flint_header_area": {
+     "layer": 2
+    }
+   },
+   {
+    "bg@pocket_containers.flint_back": {
+     "layer": 0
+    }
+   },
+   {
+    "inventory@pocket_containers.half_screen": {
+     "$container_size": 36,
+     "$pane_collection": "combined_hotbar_and_inventory_items"
+    }
+   },
+   {
+    "container@pocket_containers.half_screen": {
+     "anchor_from": "top_middle",
+     "$pane_collection": "container_items"
+    }
+   },
+   {
+    "selected_item_details_factory@common.selected_item_details_factory": {}
+   },
+   {
+    "item_lock_notification_factory@common.item_lock_notification_factory": {
+     "$offset": [
+      0,
+      "85%"
+     ]
+    }
+   },
+   {
+    "gamepad_cursor@common.gamepad_cursor_button": {}
+   },
+   {
+    "inventory_selected_icon_button@common.inventory_selected_icon_button": {}
+   },
+   {
+    "hold_icon@common.inventory_take_progress_icon_button": {}
+   },
+   {
+    "flying_item_renderer@common.flying_item_renderer": {
+     "layer": 12
+    }
    }
   ]
+ },
+ "flint_small_panel@pocket_containers.flint_panel": {
+  "$container_size": 27
+ },
+ "flint_large_panel@pocket_containers.flint_panel": {
+  "$container_size": 54
  }
 }

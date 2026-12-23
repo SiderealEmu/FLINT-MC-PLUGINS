@@ -631,6 +631,9 @@ SHAPES = {
     "waystones": [("re", "g", 4, 1, 11, 11), ("re", "d", 2, 12, 13, 14), ("re", "s", 4, 1, 5, 11), ("po", "c", 7, 3, 8, 3, 9, 6, 8, 9, 7, 9, 6, 6)],
     "wildlands": [("re", "b", 7, 9, 8, 14), ("el", "E", 2, 1, 13, 10), ("el", "e", 3, 1, 10, 7), ("pt", "r", 5, 4, 9, 7, 11, 5)],
     "other": [("re", "p", 2, 5, 10, 13), ("el", "p", 4, 2, 8, 6), ("el", "p", 9, 7, 13, 11), ("re", "P", 2, 12, 10, 13)],
+    # The item that opens the main menu.
+    "menu": [("re", "U", 2, 1, 13, 14), ("re", "y", 2, 1, 13, 1), ("re", "y", 2, 14, 13, 14), ("re", "y", 2, 1, 2, 14), ("re", "y", 13, 1, 13, 14),
+             ("re", "r", 4, 3, 6, 5), ("re", "e", 9, 3, 11, 5), ("re", "o", 4, 7, 6, 9), ("re", "c", 9, 7, 11, 9), ("re", "w", 4, 11, 11, 12)],
     # Waystones.
     "portstone": [("re", "d", 3, 8, 12, 13), ("re", "g", 4, 6, 11, 8), ("el", "p", 5, 2, 10, 7), ("pt", "w", 6, 3)],
     "sharestone": [("re", "g", 5, 1, 10, 13), ("re", "d", 3, 12, 12, 14), ("re", "s", 5, 1, 6, 11), ("re", "o", 5, 4, 10, 7)],
@@ -676,4 +679,5 @@ if __name__ == "__main__":
     save(skills, "skills", "assets", "icons")
     save(some(SHARED), "panels", "assets", "icons")
     save(some(GUIDE), "guide", "assets", "icons")
+    save(some("menu"), "guide", "assets")
     save(some(WAYSTONES), "waystones", "assets", "icons")

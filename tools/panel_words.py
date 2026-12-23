@@ -87,7 +87,10 @@ class Page:
             data = self.bot.got(OPEN_SCREEN)[-1]
             words = read(command_bot.text(data, rvi(data, rvi(data, 0)[1])[1])[0])
             self.title, _, self.body = words.partition("|")
-            _, stacks, _ = plugin_bot.screen(self.bot)
+            try:
+                _, stacks, _ = plugin_bot.screen(self.bot)
+            except ValueError:  # Items with more to them than the bot reads: a title is all there is.
+                return self
             for n, s in enumerate(stacks[:-36]):
                 if s[1] and "custom_name" in s[2]:
                     self.slots.setdefault(re.sub("§.", "", s[2]["custom_name"]), n)

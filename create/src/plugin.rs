@@ -734,10 +734,73 @@ impl Create {
 
     /// Puts a part in the world where a player placed its item, facing the way Create
     /// would face it.
-    fn place(&mut self, player: &Player, pos: BlockPos, base: Part) -> Outcome {
+    fn place(&mut self, player: &Player, pos: BlockPos, base: Part, face: Direction) -> Outcome {
         let k = state::key(&pos);
         let d = blocks::def(base.kind);
-        let orient = self.placement(player, k, base.kind, d.style);
+        let orient = if crate::cogs::is_cog(base.kind) {
+            // Cogwheels follow Create's own rules (`cogs.rs`): where they may stand, which
+            // way they lie, and the helpers that put them where they mesh.
+            let large = base.kind == Kind::LargeCogwheel;
+            let (on, side, at) = match server::clicked() {
+                Some(b) => (state::key(&b.pos).1, Dir::from_name(crate::contraption::direction_name(b.face)), b.at),
+                None => {
+                    let f = Dir::from_name(crate::contraption::direction_name(face)).unwrap_or(Dir::Up);
+                    (k.1.offset(f.opposite()), Some(f), Vec3::new(0.5, 0.5, 0.5))
+                }
+            };
+            let side = side.unwrap_or(Dir::Up);
+            let helped = if player.sneaking { None } else { crate::cogs::helper(self, k.0, large, on, at) };
+            match helped {
+                Some((p, a)) if p != k.1 => {
+                    // The helper puts it elsewhere: this placement does not happen.
+                    let part = Part::new(base.kind, Orient::Axis(a));
+                    let there = state::block_pos(&(k.0, p));
+                    if server::set_block(there, &blocks::block_id(part)).is_ok() {
+                        if player.game_mode != GameMode::Creative {
+                            server::take_item(player.id, &blocks::item_id(base.kind), 1);
+                        }
+                        server::play_sound(place_sound(base.kind), there.center(), 1.0, 0.8, None);
+                        self.add_part((k.0, p), part, State::default());
+                    }
+                    return Outcome::Cancel;
+                }
+                Some((_, a)) => Orient::Axis(a),
+                None => {
+                    let a = crate::cogs::axis(self, player, k.0, k.1, large, on, side);
+                    // `canSurvive`: a cog that could not turn there is not placed.
+                    if !crate::cogs::valid(self, k.0, k.1, large, a) {
+                        return Outcome::Cancel;
+                    }
+                    Orient::Axis(a)
+                }
+            }
+        } else {
+            self.placement(player, k, base.kind, d.style)
+        };
+        // `LargeWaterWheelBlockItem.place`: a large wheel that does not fit goes one block
+        // further out from the side clicked (an upright wheel set on the ground stands a
+        // block up), else is not placed, and the player sees the space it needs.
+        if base.kind == Kind::LargeWaterWheel {
+            let axis = Part::new(base.kind, orient).rotation_axis();
+            if !crate::wheels::fits(k.0, k.1, axis) {
+                let f = Dir::from_name(crate::contraption::direction_name(face)).unwrap_or(Dir::Up);
+                let further = k.1.offset(f);
+                if f.axis() != axis && crate::wheels::free(k.0, further) && crate::wheels::fits(k.0, further, axis) {
+                    let part = Part::new(base.kind, orient);
+                    let there = state::block_pos(&(k.0, further));
+                    if server::set_block(there, &blocks::block_id(part)).is_ok() {
+                        if player.game_mode != GameMode::Creative {
+                            server::take_item(player.id, &blocks::item_id(base.kind), 1);
+                        }
+                        server::play_sound(place_sound(base.kind), there.center(), 1.0, 0.8, None);
+                        self.add_part((k.0, further), part, State::default());
+                    }
+                } else {
+                    crate::wheels::not_enough_space(player, k.0, k.1, axis);
+                }
+                return Outcome::Cancel;
+            }
+        }
         let part = Part::new(base.kind, orient);
         let mut st = State::default();
         if matches!(base.kind, Kind::CreativeMotor | Kind::SpeedController) {
@@ -1057,7 +1120,7 @@ impl Plugin for Create {
     fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, face: Direction) -> Outcome {
         crate::symmetry::placed(self, &player, pos, &block);
         if let Some(part) = blocks::parse(&block) {
-            let out = self.place(&player, pos, part);
+            let out = self.place(&player, pos, part, face);
             if part.kind == Kind::Arm {
                 crate::arm::placed(self, &player, state::key(&pos));
             }

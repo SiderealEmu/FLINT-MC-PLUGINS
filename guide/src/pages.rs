@@ -2,7 +2,7 @@
 //! says itself (topic `guide:page`), then the page that comes with this plugin. A plugin with
 //! none of them still has its description and its commands.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Text the player asks for before it is shown.
@@ -11,6 +11,20 @@ use std::collections::BTreeMap;
 pub struct Spoiler {
     pub title: String,
     pub text: String,
+}
+
+/// A button in the main menu: one of the plugin's commands that shows something.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Open {
+    pub name: String,
+    #[serde(default)]
+    pub about: String,
+    /// Without the slash.
+    pub command: String,
+    /// A picture of the panels', such as `flint_panels:home`. None: the plugin's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
@@ -26,6 +40,7 @@ pub struct Page {
     pub start: String,
     /// What the owner should know before switching it off.
     pub owner: String,
+    pub open: Vec<Open>,
     pub spoilers: Vec<Spoiler>,
 }
 
@@ -63,6 +78,13 @@ impl Pages {
         self.owners.insert(id.to_string(), page);
     }
 
+    /// The main menu's buttons of the pages that come with this plugin.
+    pub fn all_open(&self) -> Vec<Open> {
+        let mut open: Vec<Open> = self.bundled.values().flat_map(|p| p.open.clone()).collect();
+        open.sort_by_key(|o| o.name.to_lowercase());
+        open
+    }
+
     pub fn get(&self, id: &str) -> Option<&Page> {
         [&self.owners, &self.told, &self.bundled].into_iter().find_map(|p| p.get(id))
     }
@@ -79,6 +101,9 @@ mod tests {
             assert!(!p.name.is_empty() && !p.about.is_empty() && !p.start.is_empty(), "{id}");
             // It stands on one line of a button.
             assert!((1..=60).contains(&p.summary.chars().count()), "{id}: {}", p.summary);
+            for o in &p.open {
+                assert!((1..=11).contains(&o.name.chars().count()) && o.about.chars().count() <= 40 && !o.command.starts_with('/'), "{id}: {}", o.name);
+            }
             for s in &p.spoilers {
                 assert!(!s.title.is_empty() && s.title.chars().count() <= 60, "{id}: {}", s.title);
                 assert!((1..3500).contains(&s.text.chars().count()), "{id}: {}", s.title);

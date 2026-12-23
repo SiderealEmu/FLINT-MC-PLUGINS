@@ -31,6 +31,45 @@ pub fn ring(k: Key, axis: Axis) -> Vec<Key> {
     out
 }
 
+/// A block that a placed block may take the place of (air, water, grass).
+pub fn free(dim: u8, p: Pos) -> bool {
+    let b = server::get_block(state::block_pos(&(dim, p)));
+    b == "minecraft:air" || server::get_block_info(&b).is_some_and(|i| i.replaceable)
+}
+
+/// `LargeWaterWheelBlock.getStateForPlacement`: every block of its ring can be replaced,
+/// so the wheel fits there.
+pub fn fits(dim: u8, centre: Pos, axis: Axis) -> bool {
+    ring((dim, centre), axis).iter().all(|r| free(dim, r.1))
+}
+
+/// `LargeWaterWheelBlockItem.showBounds`: a wheel that does not fit tells its player so,
+/// and outlines the space it needs (the 3x3 across its axis).
+pub fn not_enough_space(player: &Player, dim: u8, centre: Pos, axis: Axis) {
+    player.send_action_bar("§cNot enough space for the water wheel");
+    let (lo, hi) = {
+        let (cx, cy, cz) = (centre.x as f64 + 0.5, centre.y as f64 + 0.5, centre.z as f64 + 0.5);
+        let half = |a: Axis| if a == axis { 0.5 } else { 1.5 };
+        ([cx - half(Axis::X), cy - half(Axis::Y), cz - half(Axis::Z)], [cx + half(Axis::X), cy + half(Axis::Y), cz + half(Axis::Z)])
+    };
+    let dimension = crate::state::dimension(dim);
+    // The box's twelve edges, a particle every half block.
+    for i in 0..3 {
+        let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+        for (a, b) in [(lo[j], lo[k]), (lo[j], hi[k]), (hi[j], lo[k]), (hi[j], hi[k])] {
+            let n = ((hi[i] - lo[i]) * 2.0).round() as i32;
+            for t in 0..=n {
+                let mut p = [0.0; 3];
+                p[i] = lo[i] + t as f64 * 0.5;
+                p[j] = a;
+                p[k] = b;
+                let at = Location { dimension, x: p[0], y: p[1], z: p[2], yaw: 0.0, pitch: 0.0 };
+                let _ = server::spawn_particle("minecraft:flame", at, 1, Vec3::new(0.0, 0.0, 0.0), 0.0, Some(player.id));
+            }
+        }
+    }
+}
+
 /// A large wheel was added: its structure goes down at the next tick.
 pub fn added(c: &mut Create, k: Key) {
     c.wheels_pending.insert(k);

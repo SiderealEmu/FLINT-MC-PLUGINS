@@ -16,6 +16,10 @@ Go through a Nether portal and walk until you reach land nobody has seen. The na
 Your journal keeps the places you found: /emberdeep
 """
 owner = "Its Nether is made from vanilla blocks and stays if you switch the plugin off, but its biomes and buildings are then unknown to the world. Make a backup first."
+[[open]]
+name = "Emberdeep"
+about = "Your journal of the Nether"
+command = "emberdeep"
 [[spoilers]]
 title = "The biomes"
 text = """

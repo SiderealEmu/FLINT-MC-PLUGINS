@@ -21,7 +21,10 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   four times the stress capacity; the **creative motor** turns at any speed you set (use it
   to open its settings).
 - **Carrying rotation:** **shafts**, **cogwheels** (side by side they mesh and reverse;
-  a **large cogwheel** diagonal to a small one gears 2:1), **encased shafts and
+  a **large cogwheel** diagonal to a small one gears 2:1; as in Create, no cog goes right
+  beside a large one in its plane, and a cog used on another cog goes where it meshes:
+  beside a small one, on the diagonal of the other size, or across a large one's face),
+  **encased shafts and
   cogwheels** (use andesite or brass casing on a shaft or cogwheel; sneak with a wrench to
   take the casing off), **gearboxes** (turn corners; the **vertical gearbox** item puts one
   down on its side), **flywheels**, **clutches** (redstone stops them),

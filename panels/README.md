@@ -1,8 +1,8 @@
 # Panels: screens of a plugin's own
 
 A small library, no plugin. It draws a dark panel with a gold edge on Java and on Bedrock,
-from one description: a title; up to twenty cards in four columns, a list of rows, or words to
-read; four buttons below and five tabs at the side. It gives the game's own forms and chest
+from one description: a title; up to twenty cards in four columns, wide buttons in two
+(`Body::Wide`, for a menu), a list of rows, or words to read; four buttons below and five tabs at the side. It gives the game's own forms and chest
 screens the same look. Every plugin here uses it, so that no screen looks like the game's plain
 menu. Examples to read: `guide/src/screens.rs` (lists and texts), `skills/src/screens.rs` (cards),
 `waystones/src/screens.rs` (long lists that change).
@@ -55,7 +55,9 @@ the pack was taken.
   server logs a warning for each.
 - A pack has one each of `ui/server_form.json`, `ui/chest_screen.json`,
   `ui/pocket_containers.json` and `ui/ui_common.json`. No other plugin may bring its own.
-- The Bedrock side is checked against the game's own files, not in the real game.
+- The Bedrock side is checked against the game's own files, not in the real game. The drawn forms
+  work there. Item menus first came out as the game's plain chest: a condition does not see
+  `$container_title`, only a copy of it made by the screen (`tools/gen_panel_screen.py`).
 - The real Bedrock game does not open a chest screen while the chat is still closing, so one that
   a command opens needs a server with FLINT-MC PR 75. Forms, and so panels, open without it.
 
