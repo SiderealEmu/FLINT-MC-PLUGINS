@@ -341,12 +341,12 @@ pub fn content() -> Content {
     let mut c = Content::new()
         // Materials.
         .item(CustomItem::new("andesite_alloy", "Andesite Alloy", tex!("andesite_alloy")))
-        .item(CustomItem::new("copper_backtank", "Copper Backtank", tex!("copper_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Copper)))
-        .item(CustomItem::new("copper_diving_helmet", "Copper Diving Helmet", tex!("copper_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Copper)))
-        .item(CustomItem::new("copper_diving_boots", "Copper Diving Boots", tex!("copper_diving_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Copper)))
-        .item(CustomItem::new("netherite_backtank", "Netherite Backtank", tex!("netherite_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Netherite)))
-        .item(CustomItem::new("netherite_diving_helmet", "Netherite Diving Helmet", tex!("netherite_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Netherite)))
-        .item(CustomItem::new("netherite_diving_boots", "Netherite Diving Boots", tex!("netherite_diving_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Netherite)))
+        .item(CustomItem::new("copper_backtank", "Copper Backtank", tex!("copper_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Copper).worn(tex!("worn_copper"))))
+        .item(CustomItem::new("copper_diving_helmet", "Copper Diving Helmet", tex!("copper_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Copper).worn(tex!("worn_copper"))))
+        .item(CustomItem::new("copper_diving_boots", "Copper Diving Boots", tex!("copper_diving_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Copper).worn(tex!("worn_copper"))))
+        .item(CustomItem::new("netherite_backtank", "Netherite Backtank", tex!("netherite_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Netherite).worn(tex!("worn_netherite"))))
+        .item(CustomItem::new("netherite_diving_helmet", "Netherite Diving Helmet", tex!("netherite_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Netherite).worn(tex!("worn_netherite"))))
+        .item(CustomItem::new("netherite_diving_boots", "Netherite Diving Boots", tex!("netherite_diving_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Netherite).worn(tex!("worn_netherite"))))
         .item(CustomItem::new("extendo_grip", "Extendo Grip", tex!("extendo_grip")).max_stack(1).handheld())
         .item(CustomItem::new("empty_schematic", "Empty Schematic", tex!("empty_schematic")))
         .item(CustomItem::new("schematic", "Schematic", tex!("schematic")).max_stack(1))
@@ -359,10 +359,10 @@ pub fn content() -> Content {
         .item(CustomItem::new("cardboard_sword", "Cardboard Sword", tex!("cardboard_sword")).max_stack(1).handheld().tool(ToolSpec::new(ToolKind::Sword, ToolTier::Wood).durability(59).attack_damage(1.0).attack_speed(1.6)).repaired_by(&["create:cardboard"]))
         .item(CustomItem::new("minecart_contraption", "Minecart Contraption", tex!("minecart_contraption")).max_stack(1))
         // Cardboard armour (`CardboardArmorItem`, `AllArmorMaterials.CARDBOARD`): one point each.
-        .item(CustomItem::new("cardboard_helmet", "Cardboard Helmet", tex!("cardboard_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(1)))
-        .item(CustomItem::new("cardboard_chestplate", "Cardboard Chestplate", tex!("cardboard_chestplate")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Leather).protection(1)))
-        .item(CustomItem::new("cardboard_leggings", "Cardboard Leggings", tex!("cardboard_leggings")).armour(ArmourSpec::new(ArmourPiece::Leggings, ArmourLook::Leather).protection(1)))
-        .item(CustomItem::new("cardboard_boots", "Cardboard Boots", tex!("cardboard_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Leather).protection(1)))
+        .item(CustomItem::new("cardboard_helmet", "Cardboard Helmet", tex!("cardboard_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(1).worn(tex!("worn_cardboard"))))
+        .item(CustomItem::new("cardboard_chestplate", "Cardboard Chestplate", tex!("cardboard_chestplate")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Leather).protection(1).worn(tex!("worn_cardboard"))))
+        .item(CustomItem::new("cardboard_leggings", "Cardboard Leggings", tex!("cardboard_leggings")).armour(ArmourSpec::new(ArmourPiece::Leggings, ArmourLook::Leather).protection(1).worn(tex!("worn_cardboard_legs"))))
+        .item(CustomItem::new("cardboard_boots", "Cardboard Boots", tex!("cardboard_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Leather).protection(1).worn(tex!("worn_cardboard"))))
         .item(CustomItem::new("filter", "List Filter", tex!("filter")).max_stack(1))
         .item(CustomItem::new("attribute_filter", "Attribute Filter", tex!("attribute_filter")).max_stack(1))
         .item(CustomItem::new("linked_controller", "Linked Controller", tex!("linked_controller")).max_stack(1))
@@ -379,7 +379,7 @@ pub fn content() -> Content {
         .item(CustomItem::new("wrench", "Wrench", tex!("wrench")).max_stack(1).handheld())
         .item(
             CustomItem::new("goggles", "Engineer's Goggles", tex!("goggles"))
-                .armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(0)),
+                .armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Leather).protection(0).worn(tex!("worn_goggles"))),
         )
         // Plain blocks.
         .block(CustomBlock::new("andesite_casing", "Andesite Casing", tex!("andesite_casing")).material(WOODEN))
