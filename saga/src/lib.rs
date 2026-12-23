@@ -4,6 +4,7 @@
 //! Hearth, `places` where in the world things are, `people` who stands where, `screens` what
 //! they say and the journal, `fights` the waves, `finale` the end, and `plugin` holds it together.
 
+mod advancements;
 mod config;
 mod content;
 mod fights;

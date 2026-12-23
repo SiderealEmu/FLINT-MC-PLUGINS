@@ -27,6 +27,11 @@ pub enum At {
     Manage,
     AskSwitch(String, bool),
     AskReload,
+    /// What there is to achieve (`advancements`): the tabs, turned to one of them; a tab, turned
+    /// to one of its advancements; and one advancement of a tab.
+    Advancements(String),
+    Tab(String, String),
+    Advancement(String, String),
 }
 
 /// What a button does.
@@ -86,7 +91,7 @@ pub fn icon(name: &str) -> String {
 pub struct Draft {
     pub panel: Panel,
     pub acts: Vec<(Press, Act)>,
-    row: usize,
+    pub row: usize,
 }
 
 impl Draft {

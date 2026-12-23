@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+feats = { workspace = true }
 flint-plugin = { workspace = true }
 flate2 = "1"
 seas = { workspace = true }

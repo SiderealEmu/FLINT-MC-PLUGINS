@@ -1,1 +1,1 @@
-{"criteria":{"done":{"trigger":"minecraft:impossible"}}}
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Deep cracks where the lava sea breathes","frame":"task","icon":{"id":"minecraft:magma_block"},"show_toast":false,"title":"Magma Rifts"},"parent":"emberdeep:lands"}

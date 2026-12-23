@@ -7,6 +7,7 @@ pub mod blocks;
 pub mod hull;
 pub mod sea;
 
+pub mod advancements;
 pub mod content;
 pub mod plugin;
 pub mod power;

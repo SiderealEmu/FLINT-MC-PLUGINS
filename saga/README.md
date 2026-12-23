@@ -25,6 +25,10 @@ fall away or ask for something from the plain game instead.
 * Everybody has a story of their own. Whoever fights beside you counts too, so friends can play together.
 * `/saga lantern` brings a lost lantern back, `/saga begin` starts the story where it does not begin by itself.
 
+### Advancements
+
+A tab of advancements goes with it: one for each chapter, and for favours, contracts and echoes.
+
 ## For the owner
 
 `plugins/saga/config.toml` is written on the first start, with a comment for each setting: whether the

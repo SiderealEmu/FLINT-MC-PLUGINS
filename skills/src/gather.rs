@@ -490,6 +490,7 @@ impl Skills {
             return true;
         }
         self.start_cooldown(p.id, Ability::BlastMining);
+        crate::advancements::used(p, Ability::BlastMining);
         let rank = self.rank(p.id, Perk::BlastMining);
         let power = 4.0 + self.rank(p.id, Perk::BiggerBombs) as f32;
         p.send_message("§a§lBOOM!");

@@ -351,6 +351,11 @@ impl Store {
         self.known.get(player)?.get(&id).copied()
     }
 
+    /// How many points a player knows.
+    pub fn knows(&self, player: &str) -> usize {
+        self.known.get(player).map_or(0, HashMap::len)
+    }
+
     pub fn set_known(&mut self, player: &str, id: i64, k: Known) {
         self.known.entry(player.to_string()).or_default().insert(id, k);
         write(

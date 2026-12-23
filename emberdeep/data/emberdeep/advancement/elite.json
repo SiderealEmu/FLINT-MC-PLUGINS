@@ -1,0 +1,1 @@
+{"criteria":{"done":{"trigger":"minecraft:impossible"}},"display":{"announce_to_chat":false,"description":"Beat one of the stronger monsters of the Nether","frame":"task","icon":{"id":"minecraft:blaze_powder"},"show_toast":true,"title":"Bigger Than the Others"},"parent":"emberdeep:root"}
