@@ -64,7 +64,18 @@ class Player:
     def run(self, line, secs=0.15):
         return " ".join(self.op.run(line, secs))
 
+    def sync(self):
+        """Waits until all that the server said so far is here: under load it comes late."""
+        self.marks = getattr(self, "marks", 0) + 1
+        mark = f"mark{self.marks}."
+        self.op.run(f'tellraw SagaOp "{mark}"', 0.05)
+        for _ in range(200):
+            if any(mark in line for line in self.op.chat):
+                return
+            self.op.pump(0.1)
+
     def status(self):
+        self.sync()
         for _ in range(60):
             for line in self.op.run("saga status", 0.25):
                 if "{" in line:
@@ -86,7 +97,7 @@ class Player:
     def talk(self, who):
         """Speaks to somebody. What is on the screen then."""
         self.op.close()
-        self.op.pk.clear()
+        self.sync()
         self.told = " ".join(self.op.run(f"saga talk {who}", 0.2))
         return self.shown()
 
