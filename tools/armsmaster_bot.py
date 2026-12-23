@@ -74,6 +74,7 @@ class Play:
         self.home()
         r(f"gamemode survival {self.name}", 0.3)
         r(f"effect give {self.name} saturation infinite 0 true")
+        r(f"effect give {self.name} instant_health 1 5 true")
 
     def expect(self, cond, what):
         print(("PASS " if cond else "FAIL ") + f"[{self.part}] {what}", flush=True)
@@ -99,21 +100,33 @@ class Play:
         """Somebody who stands still and is hard to kill."""
         nbt = "{NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[%s],Rotation:[180f,0f],Health:%df,attributes:[{id:\"max_health\",base:%d},{id:\"armor\",base:0},{id:\"knockback_resistance\",base:1}]%s}" % (tag, health, health, more)
         self.op.run(f"summon {kind} {self.x + 0.5 - right} {TOP} {0.5 + ahead} {nbt}", 0.25)
-        for d in self.op.got(1):  # add_entity: id, uuid, type, position
-            eid, _ = rvi(d, 0)
-            return eid
+        for _ in range(60):  # (it is only sent once the land round it is)
+            for d in self.op.got(1):  # add_entity: id, uuid, type, position
+                return rvi(d, 0)[0]
+            self.op.pump(0.05)
         raise RuntimeError(f"no {kind} came")
 
     def health(self, *tags):
         out = []
         for tag in tags:
-            m = re.search(r"data: ([\d.]+)f", " ".join(self.run(f"data get entity @e[tag={tag},limit=1,distance=..40] Health", 0.12)))
-            out.append(float(m[1]) if m else 0.0)
+            out.append(self.number(f"data get entity @e[tag={tag},limit=1,distance=..40] Health"))
         return out
 
+    def number(self, cmd):
+        """What a data command answers; a busy server may take its time."""
+        self.op.run(cmd, 0.1)
+        for _ in range(30):
+            for line in self.op.chat:
+                m = re.search(r"data: ([\d.]+)f", line)
+                if m:
+                    return float(m[1])
+                if "No entity" in line:
+                    return 0.0
+            self.op.pump(0.05)
+        raise RuntimeError(f"no answer to {cmd}")
+
     def own_health(self):
-        m = re.search(r"data: ([\d.]+)f", " ".join(self.run("data get entity @s Health", 0.12)))
-        return float(m[1]) if m else 0.0
+        return self.number("data get entity @s Health")
 
     def hit(self, eid, secs=0.3):
         """A blow at somebody, as the game tells it."""
@@ -402,10 +415,17 @@ def chests(p):
 def bosses(p):
     plugins = " ".join(p.run("plugins", 0.4)).lower()
 
+    left = "@e[type=!player,type=!item,type=!experience_orb,distance=..20]"
+    p.clear()
+
     def falls(kind, nbt, times):
         for _ in range(times):
             p.op.run(f"summon {kind} {p.x}.5 {TOP} 6.5 {nbt}", 0.05)
-            p.run(f"execute as @e[type=!player,type=!item,distance=..20] run damage @s 100000 player_attack by {p.name}", 0.05)
+        # Landmarks lets no single blow take more than a little from its bosses.
+        for _ in range(60):
+            p.op.run(f"execute as {left} run damage @s 100000 player_attack by {p.name}", 0.3)
+            if plugin_bot.passed(p.op, f"unless entity {left}"):
+                break
         p.op.pump(0.5)
         said = " ".join(p.run("execute as @e[type=item,distance=..30] run data get entity @s Item.components.\"minecraft:item_model\"", 0.6))
         got = re.findall(r'"armsmaster:(\w+)"', said)
@@ -422,7 +442,7 @@ def bosses(p):
     p.expect(got and set(got) <= {"cinderbrand", "hearthsplitter"}, f"a boss known by its name leaves its own ({got})")
     if "landmarks" in plugins:
         got = falls("landmarks:baron", "{NoAI:1b}", 24)
-        p.expect(got and set(got) <= {"kingsgrave", "gatewarden"}, f"the baron leaves his own ({got})")
+        p.expect(1 <= len(got) <= 12 and set(got) <= {"kingsgrave", "gatewarden"}, f"the baron leaves his own ({got})")
 
 
 def orders(p):
