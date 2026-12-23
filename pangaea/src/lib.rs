@@ -1,6 +1,7 @@
 //! Pangaea: continents and deep oceans, mountain ranges that run for thousands of blocks,
 //! and the rivers under them. See [`terrain`].
 
+pub mod advancements;
 pub mod config;
 pub mod df;
 pub mod terrain;
@@ -20,7 +21,7 @@ fn load_config() -> Config {
 
 impl Plugin for Pangaea {
     fn content() -> Content {
-        terrain::files(&load_config()).into_iter().fold(Content::new(), |c, f| {
+        terrain::files(&load_config()).into_iter().fold(feats::content(Content::new(), "pangaea", "minecraft:block/stone", &advancements::all()), |c, f| {
             let text = f.json.to_string();
             if f.merge { c.merge_world_file(&f.path, text) } else { c.world_file(&f.path, text) }
         })

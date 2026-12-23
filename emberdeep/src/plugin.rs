@@ -364,14 +364,16 @@ impl Plugin for Emberdeep {
             let _ = server::drop_item(&shards, up(&at, 0.4));
             let _ = server::spawn_entity("minecraft:experience_orb", up(&at, 0.4), Some("{Value:15s}"));
             did(&p, &format!("elite/{}", e.id));
+            let _ = p.grant_advancement("emberdeep:elite");
+            let _ = p.grant_step("emberdeep:every_elite", e.id);
         }
         Outcome::Allow
     }
 
     // ---------- places ----------
 
-    /// The world files hold an advancement nobody sees for every place; that of a building is
-    /// done by standing in it.
+    /// The world files hold an advancement for every place; that of a building is done by
+    /// standing in it.
     fn on_advancement(&mut self, player: Player, advancement: String, _title: Option<String>) -> Outcome {
         let Some(id) = advancement.strip_prefix("emberdeep:found/") else { return Outcome::Allow };
         did(&player, &format!("found/{id}"));

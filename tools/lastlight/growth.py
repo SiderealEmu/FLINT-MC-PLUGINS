@@ -1,8 +1,9 @@
 """What stands in the biomes: trees, crystals, craters, bones, reefs. Each is a few templates."""
 import math
 
+import mend
 from base import plants
-from plants import flat, shape
+from plants import flat
 
 TAU = math.tau
 LOG = 'lastlight:gloam_log[axis=y]'
@@ -10,6 +11,16 @@ LEAF = 'lastlight:gloam_leaves'
 CAP = 'lastlight:lumen_cap'
 ORE = 'lastlight:star_ore'
 PALE = 'pale_oak_log[axis=y]'
+
+
+def shape(name, n, draw):
+    """As the kit's, but thin wood holds together and nothing hangs beside what grew."""
+    def whole(c, i):
+        thick = c.line
+        c.line = lambda a, b, s, rad=0.0: thick(a, b, s, rad) if rad or not isinstance(s, str) else mend.rod(c, a, b, s)
+        draw(c, i)
+        mend.settle(c, 12, 0, None)
+    plants.shape(name, n, whole)
 
 
 def curve(c, a, b, bow, s, rad=0.0, n=8):

@@ -122,6 +122,11 @@ players, villagers, golems or animals people keep.
 A Flint server with plugin API 0.67, like the other plugins here.
 Land that already exists in a world stays as it is: only new parts of the Nether change.
 
+## Advancements
+
+The tab *Emberdeep* has one for each land, building and boss, and for the stronger monsters.
+`tools/emberdeep/feats.py` lists them.
+
 ## For other plugins
 
 Each of these is published on the topic `saga:did`, as `<player uuid> <what> 1`:
@@ -133,7 +138,7 @@ Each of these is published on the topic `saga:did`, as `<player uuid> <what> 1`:
 | `emberdeep:elite/<monster>` | A player beats a stronger monster |
 
 The names are those of `/locate` and of the commands above. `found/` and `beat/` are also
-advancements without a display (`emberdeep:found/lanternhold`), so a plugin that comes later
+advancements (`emberdeep:found/lanternhold`), so a plugin that comes later
 can ask the server what a player did before.
 
 The open floor in the middle of Lanternhold (13 blocks across, a shroomlight in its centre)

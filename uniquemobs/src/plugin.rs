@@ -117,6 +117,11 @@ fn odds(c: &config::Bosses, distance: f64) -> f64 {
     c.chance * (1.0 + c.chance_per_1000_blocks * distance / 1000.0)
 }
 
+/// How many of a kind of mini-boss a player has beaten.
+fn kills(p: &Player, kind: &str) -> u32 {
+    storage::get_as(&format!("kills/{}/{kind}", p.uuid)).unwrap_or(0)
+}
+
 impl Plugin for UniqueMobs {
     fn info(info: PluginInfo) -> PluginInfo {
         PluginInfo { name: "Unique Mobs".into(), ..info }
@@ -135,7 +140,8 @@ impl Plugin for UniqueMobs {
         for p in problems {
             log(LogLevel::Warn, &p);
         }
-        items.into_iter().fold(Content::new(), Content::item)
+        let c = feats::content(Content::new(), "uniquemobs", "minecraft:block/soul_soil", &crate::advancements::all());
+        items.into_iter().fold(c, Content::item)
     }
 
     fn enable() -> Result<UniqueMobs, String> {
@@ -183,6 +189,11 @@ impl Plugin for UniqueMobs {
         for (player, boss) in self.bars.drain() {
             server::remove_boss_bar(player, &format!("boss{boss}"));
         }
+    }
+
+    fn on_join(&mut self, player: Player) -> Outcome {
+        crate::advancements::beaten(&player, |k| kills(&player, k));
+        Outcome::Allow
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
@@ -303,6 +314,10 @@ impl Plugin for UniqueMobs {
         server::play_sound("minecraft:ui.toast.challenge_complete", at, 0.7, 1.0, None);
         let key = format!("kills/{}/{}", player.uuid, b.make.kind().id);
         let _ = storage::set(&key, storage::get_as::<u32>(&key).unwrap_or(0) + 1);
+        crate::advancements::beaten(&player, |k| kills(&player, k));
+        if b.make.tier >= 3 {
+            feats::give(&player, "uniquemobs:nightmare");
+        }
         if b.make.tier >= self.config.bosses.announce_from_tier {
             server::broadcast(&format!("{}{}{} has beaten {}", color::GOLD, player.name, color::GRAY, b.name));
         }
@@ -884,7 +899,7 @@ impl UniqueMobs {
     }
 
     fn bestiary(&self, p: &Player) {
-        let beaten = |k: &str| storage::get_as::<u32>(&format!("kills/{}/{k}", p.uuid)).unwrap_or(0);
+        let beaten = |k: &str| kills(p, k);
         let all: u32 = KINDS.iter().map(|k| beaten(k.id)).sum();
         // No colour codes: Java's book screen draws a hard shadow behind any text after one.
         let mut book = Book::new("Bestiary", "Unique Mobs").page(&format!(

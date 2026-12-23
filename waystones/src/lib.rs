@@ -9,6 +9,7 @@
 //! - [`worldgen`]: stones in the wild and in villages.
 //! - [`config`], [`cost`], [`data`], [`names`]: the settings, prices, item data, names.
 
+mod advancements;
 mod assets;
 pub mod config;
 pub mod content;

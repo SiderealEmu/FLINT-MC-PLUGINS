@@ -7,8 +7,9 @@ names out of the world, and nine Keepers once stopped it. There are 72 main ques
 again, and 109 echoes to hear in old places. It goes through the overworld, the Nether and the End,
 and through every other plugin of this repository that is installed.
 
-It works in any world. The Hearth, the village the story is about, looks for even ground between
-90 and 520 blocks from the spawn, away from anything somebody has built. It begins as a fire
+It works in any world, and leaves alone what players built. The Hearth, the village the story is about,
+looks for even ground from 90 blocks from the spawn on, but only in land where nobody has been yet; in a
+world that is explored far and wide it is further away. It begins as a fire
 and a bench, and grows a house whenever the story brings somebody home. Everything else is looked up in
 the world the server has: the nearest windmill, fortress or colosseum. What is too far away is built
 nearer, in land where nobody has been yet. Without one of the other plugins, the steps that need it
@@ -25,17 +26,33 @@ fall away or ask for something from the plain game instead.
 * Everybody has a story of their own. Whoever fights beside you counts too, so friends can play together.
 * `/saga lantern` brings a lost lantern back, `/saga begin` starts the story where it does not begin by itself.
 
+### Advancements
+
+A tab of advancements goes with it: one for each chapter, and for favours, contracts and echoes.
+
 ## For the owner
 
 `plugins/saga/config.toml` is written on the first start, with a comment for each setting: whether the
 story begins by itself, whether the Hearth is protected and safe, how far from the spawn it may be, how
 strong the story's monsters are, and how often the Hushed come at night.
 
+### Where it builds
+
+A server does not remember who placed a block, so Saga does not guess. When it looks for the Hearth it
+only takes land that was never made, and writes down which land is old. Its houses and small places keep out
+of the old land, and out of every spot where a player has built or dug since. If there is no such plot, the
+house is not built, and whoever would live there stands at the fire.
+
+`/saga hearth here` is your own choice, also in old land. It refuses where something may be built, or where trees or a
+slope are in the way; with `anyway` it takes the 17 by 17 blocks round you whatever stands there. The houses follow
+on ground that looks bare. A flat hut of plain dirt or stone looks bare too, so choose land where there is none.
+To choose before anything is built, set `begins_by_itself = false` first.
+
 Operators (permission `saga.admin`) have more commands:
 
 | Command | What it does |
 |---|---|
-| `/saga hearth [here]` | Says where the Hearth is, or puts it where you stand. What stood elsewhere stays |
+| `/saga hearth [here [anyway]]` | Says where the Hearth is, or puts it where you stand (see below). What stood elsewhere stays |
 | `/saga where <place>` | Where a place of the story is |
 | `/saga goto <quest> [player]` | Puts a player at a quest, with all that comes before it done |
 | `/saga step [player]` | Past what a player is stuck at |
