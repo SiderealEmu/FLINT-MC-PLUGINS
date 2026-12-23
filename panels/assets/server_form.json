@@ -22,7 +22,7 @@
       },
       {
        "binding_type": "view",
-       "source_property_name": "(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text) and ((#title_text - 'flint:text:') = #title_text) and ((#title_text - 'flint:items:') = #title_text))",
+       "source_property_name": "(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text) and ((#title_text - 'flint:text:') = #title_text) and ((#title_text - 'flint:items:') = #title_text) and ((#title_text - 'flint:scene:') = #title_text))",
        "target_property_name": "#visible"
       }
      ]
@@ -44,6 +44,13 @@
     "text@server_form.flint_panel": {
      "$mark": "flint:text:",
      "$middle": "server_form.flint_text",
+     "$about": false
+    }
+   },
+   {
+    "scene@server_form.flint_panel": {
+     "$mark": "flint:scene:",
+     "$middle": "server_form.flint_scene",
      "$about": false
     }
    },
@@ -2096,6 +2103,126 @@
      "$scroll_bar_right_padding_size": [
       0,
       0
+     ]
+    }
+   }
+  ]
+ },
+ "flint_scene_steps": {
+  "anim_type": "aseprite_flip_book",
+  "initial_uv": [
+   0,
+   0
+  ]
+ },
+ "flint_scene": {
+  "type": "panel",
+  "size": [
+   284,
+   130
+  ],
+  "controls": [
+   {
+    "stage": {
+     "type": "stack_panel",
+     "orientation": "vertical",
+     "size": [
+      220,
+      112
+     ],
+     "collection_name": "form_buttons",
+     "controls": [
+      {
+       "place": {
+        "type": "panel",
+        "size": [
+         220,
+         112
+        ],
+        "collection_index": 0,
+        "controls": [
+         {
+          "edge": {
+           "type": "image",
+           "texture": "textures/flint_panels/sunk",
+           "layer": 1,
+           "size": [
+            "100%",
+            "100%"
+           ]
+          }
+         },
+         {
+          "moving": {
+           "type": "image",
+           "layer": 2,
+           "size": [
+            216,
+            108
+           ],
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            2,
+            2
+           ],
+           "texture": "#texture",
+           "uv": "@server_form.flint_scene_steps",
+           "uv_size": [
+            288,
+            144
+           ],
+           "disable_anim_fast_forward": true,
+           "bindings": [
+            {
+             "binding_name": "#form_button_text",
+             "binding_type": "collection",
+             "binding_collection_name": "form_buttons"
+            },
+            {
+             "binding_type": "view",
+             "source_property_name": "('textures/flint_panels/scene/' + #form_button_text)",
+             "target_property_name": "#texture"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      32,
+      -16
+     ]
+    }
+   },
+   {
+    "words": {
+     "type": "label",
+     "layer": 2,
+     "size": [
+      284,
+      34
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      2,
+      100
+     ],
+     "text": "#form_text",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_text"
+      }
      ]
     }
    }

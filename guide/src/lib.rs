@@ -12,4 +12,5 @@ pub mod folder;
 pub mod hub;
 pub mod pages;
 pub mod screens;
+pub mod tutorials;
 mod plugin;

@@ -8,3 +8,4 @@ license = "MIT"
 
 [dependencies]
 flint-plugin = { workspace = true }
+serde_json = "1"

@@ -42,6 +42,9 @@ impl Menu<'_> {
         let mut d = Draft::new("MENU", Body::Wide(cards));
         d.acts = acts.into_iter().enumerate().map(|(n, a)| (Press::Card(n), a)).collect();
         d.button(Card::new(&icon("book"), "All plugins").about("§7What each of them adds"), Act::Go(At::List(None)));
+        if !self.taught().is_empty() {
+            d.button(Card::new(&icon("eye"), "Tutorials").about("§7Moving pictures of how things work").tone(Tone::Gold), Act::Go(At::AllTutorials));
+        }
         d.button(Card::new(&icon("info"), "Shortcuts").about("§7Quicker ways to this menu"), Act::Go(At::Ways));
         d.done()
     }
@@ -204,7 +207,8 @@ mod tests {
         all[3].state = PluginState::Off;
         let pages = Pages::new();
         let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
-        let menu = |hidden: &[String]| Menu { all: &all, problems: &[], pages: &pages, hidden, viewer, g_key: true, emote: None, may_use: &|c| c.op_level == 0 }.show(&At::Menu);
+        let tutorials = crate::tutorials::Tutorials::new();
+        let menu = |hidden: &[String]| Menu { all: &all, problems: &[], pages: &pages, tutorials: &tutorials, hidden, viewer, g_key: true, emote: None, may_use: &|c| c.op_level == 0 }.show(&At::Menu);
         let shown = menu(&[]);
         let Body::Wide(cards) = &shown.panel.body else { panic!("not cards") };
         assert_eq!(cards.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Minimap", "Skills", "Whatsit"]);
@@ -216,7 +220,8 @@ mod tests {
     fn the_emote_is_told_where_it_works() {
         let pages = Pages::new();
         let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
-        let ways = |emote| Menu { all: &[], problems: &[], pages: &pages, hidden: &[], viewer, g_key: true, emote, may_use: &|_| true }.show(&At::Ways);
+        let tutorials = crate::tutorials::Tutorials::new();
+        let ways = |emote| Menu { all: &[], problems: &[], pages: &pages, tutorials: &tutorials, hidden: &[], viewer, g_key: true, emote, may_use: &|_| true }.show(&At::Ways);
         let switch = |emote| ways(emote).acts.into_iter().find_map(|(_, a)| if let Act::Emote(on) = a { Some(on) } else { None });
         assert_eq!([switch(None), switch(Some(true)), switch(Some(false))], [None, Some(false), Some(true)]);
     }

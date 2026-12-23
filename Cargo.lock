@@ -366,6 +366,7 @@ name = "panels"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.67.0",
+ "serde_json",
 ]
 
 [[package]]
