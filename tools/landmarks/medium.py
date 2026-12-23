@@ -132,21 +132,30 @@ def windmill():
     for y in range(1, 19):
         c.set(0, y, -4 if y < 13 else -3, 'ladder[facing=south,waterlogged=false]'); c.set(0, y, -5 if y < 13 else -4, 'spruce_planks')
     c.box(-1, 1, 5, 1, 3, 7, 'air'); c.box(-1, 0, 7, 1, 0, 9, PATH); c.gate(0, 1, 6, 'north', 'spruce'); c.box(-1, 1, 6, -1, 3, 6, 'spruce_planks'); c.box(1, 1, 6, 1, 3, 6, 'spruce_planks'); c.set(0, 3, 6, 'spruce_planks')
-    # four sails on an axle
-    c.box(0, 17, 3, 0, 17, 8, 'stripped_spruce_log[axis=z]')
+    # four sails on an axle, which the Create plugin turns; about a third of the cloth is wool
+    # and catches its wind, or they would race
+    w = c.work('create', 0, 1, 0)
+    log_z, log_y = 'stripped_spruce_log[axis=z]', 'stripped_spruce_log[axis=y]'
+    w.line(0, 17, 1, 0, 17, 6, 'create:shaft[axis=z]', log_z); w.put(0, 17, 7, 'create:windmill_bearing[facing=south]', log_z); w.start(0, 17, 7)
     for a in range(4):
         t = a * TAU / 4 + .35
         dx, dy = math.cos(t), math.sin(t)
+        last = (0, 17)
         for k in range(1, 15):
             x, y = round(dx * k), 17 + round(dy * k)
-            c.set(x, y, 8, 'spruce_fence' if k > 2 else 'spruce_planks')
+            for q in ((x, last[1]), (x, y)):  # its blocks touch with their sides, as glue wants it
+                c.set(*q, 8, 'spruce_fence' if k > 2 else 'spruce_planks')
+            last = (x, y)
             if k > 3:
-                for w in (1, 2, 3):
-                    q = (round(dx * k - dy * w), 17 + round(dy * k + dx * w), 8)
-                    if q not in c.b:
-                        c.set(*q, 'white_wool' if c.r.random() < .85 else 'air')
+                for h in (1, 2, 3):
+                    q = (round(dx * k - dy * h), 17 + round(dy * k + dx * h), 8)
+                    if q not in c.b and c.r.random() < .92:
+                        c.set(*q, 'white_wool' if c.r.random() < .35 else 'white_concrete')
+    c.set(0, 17, 8, 'stripped_spruce_log[axis=z]')
+    w.glue(-15, 3, 8, 15, 32, 8)
     c.set(3, 1, 2, HAY); c.set(3, 1, 1, HAY); c.set(3, 2, 1, HAY); c.chest(-3, 1, 2, 'farm', 'east'); c.chest(-3, 1, 1, 'farm', 'east', 'barrel')
-    c.set(0, 7, 0, 'smooth_stone'); c.set(1, 7, 0, 'grindstone[face=floor,facing=north]'); c.set(-1, 7, 0, 'smooth_stone_slab[type=bottom,waterlogged=false]'); c.box(0, 8, 0, 0, 17, 0, 'stripped_spruce_log[axis=y]')
+    w.put(0, 7, 0, 'create:cogwheel[axis=y]', 'smooth_stone'); w.put(1, 7, 0, 'create:millstone', 'grindstone[face=floor,facing=north]'); w.put(-1, 7, 0, 'create:millstone', 'smooth_stone_slab[type=bottom,waterlogged=false]')
+    w.line(0, 8, 0, 0, 16, 0, 'create:shaft[axis=y]', log_y); w.put(0, 17, 0, 'create:gearbox[axis=x]', log_y)
     c.chest(3, 13, 0, 'cabin', 'west'); c.bed(-2, 13, 1, 'south', 'white'); c.set(2, 5, 0, lamp(hang=True)); c.set(2, 11, 0, lamp(hang=True)); c.set(2, 17, 0, lamp(hang=True))
     c.box(9, 0, -8, 17, 0, 6, 'farmland[moisture=7]')
     for x in range(9, 18):

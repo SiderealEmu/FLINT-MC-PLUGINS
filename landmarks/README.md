@@ -1,9 +1,9 @@
 # Landmarks
 
-Things to find: 66 kinds of places, from a camp by the road to a monolith 128 blocks high. They
+Things to find: 72 kinds of places, from a camp by the road to a monolith 128 blocks high. They
 stand on land, at sea, in the sky and below the ground. Many are guarded, eight have a
-champion living in them, and in nine a boss sleeps under a seal. All of them are made of
-vanilla blocks; the gear and the monsters are the plugin's own and come with the resource
+champion living in them, and in nine a boss sleeps under a seal. In seven, things move if
+Create or Skywright is there. All of them are made of vanilla blocks; the gear and the monsters are the plugin's own and come with the resource
 pack the server sends. Java and Bedrock players have nothing to install.
 
 It is an original design: no part of it comes from another mod or data pack.
@@ -21,8 +21,8 @@ It is an original design: no part of it comes from another mod or data pack.
 
 | Where | What there is |
 |---|---|
-| By the wayside (23) | Traveller's, Bandit, Hunter's and Prospector's camps, Caravan Rest, Old Well, Stone Circle, Forgotten Head, Giant's Sword, Triumphal Arch, Wayside Shrine, Witches' Circle, Log Cabin, Treehouse, Ruined House, Watchtower, Broken Wagon, Graveyard, Fallen Star, Scarecrow Field, Beekeeper's Garden, Ice Fisher's Hut, Fisher's Dock |
-| On land (21) | Old Castle, Windmill, Lighthouse, Arcanist's Tower, Bandit Fort, Crossroads Inn, Ruined Abbey, Jade Pagoda, Airship Wreck, Dragon Bones, Hedge Maze, Stilt Village, Broken Viaduct, **Grand Colosseum, Sitting Colossus, Black Monolith, Ziggurat of the Sun, Frost Citadel, Elder Tree, Skyhold, Deep Hold** |
+| By the wayside (24) | Traveller's, Bandit, Hunter's and Prospector's camps, Caravan Rest, Old Well, Stone Circle, Forgotten Head, Giant's Sword, Triumphal Arch, Wayside Shrine, Witches' Circle, Log Cabin, Treehouse, Ruined House, Watchtower, Broken Wagon, Graveyard, Fallen Star, Scarecrow Field, Beekeeper's Garden, Ice Fisher's Hut, Fisher's Dock, Balloonist's Camp |
+| On land (26) | Old Castle, Windmill, Lighthouse, Arcanist's Tower, Bandit Fort, Crossroads Inn, Ruined Abbey, Jade Pagoda, Airship Wreck, Dragon Bones, Hedge Maze, Stilt Village, Broken Viaduct, Clock Tower, Fairground, Tinker's Workshop, Airship Mast, Wandering Blimp, **Grand Colosseum, Sitting Colossus, Black Monolith, Ziggurat of the Sun, Frost Citadel, Elder Tree, Skyhold, Deep Hold** |
 | At sea (6) | Ghost Galleon, Drowned Statue, Diving Bell, Coral Court, Ship in the Ice, **Sunken Cathedral** |
 | In the sky (6) | Sky Orchard, Sky Lake, Tower That Forgot to Fall, Cloud Shrine, Sky Corsair, Star Observatory |
 | Below (10) | Miners' Refuge, Mushroom Hollow, Buried Library, Crystal Shrine, Brood Nest, Smugglers' Vault, Old Railway Station, Vault of Echoes, Deep Forge, Titan's Tomb |
@@ -35,8 +35,8 @@ Each place has a size, and the bigger it is, the farther it is to the next one o
 | Size | Never closer than | Places on land and at sea |
 |---|---|---|
 | Small | 80 blocks | Everything by the wayside, Diving Bell |
-| Medium | 225 blocks | Windmill, Lighthouse, Arcanist's Tower, Bandit Fort, Crossroads Inn, Jade Pagoda, Airship Wreck, Hedge Maze, Stilt Village, Drowned Statue, Coral Court, Ship in the Ice |
-| Large | 430 blocks | Old Castle, Ruined Abbey, Grand Colosseum, Dragon Bones, Broken Viaduct, Ghost Galleon |
+| Medium | 225 blocks | Windmill, Tinker's Workshop, Lighthouse, Arcanist's Tower, Bandit Fort, Crossroads Inn, Jade Pagoda, Airship Wreck, Hedge Maze, Stilt Village, Drowned Statue, Coral Court, Ship in the Ice |
+| Large | 430 blocks | Old Castle, Ruined Abbey, Grand Colosseum, Dragon Bones, Broken Viaduct, Clock Tower, Fairground, Airship Mast, Wandering Blimp, Ghost Galleon |
 | Colossal | 900 blocks | Sitting Colossus, Black Monolith, Ziggurat of the Sun, Frost Citadel, Elder Tree, Skyhold, Deep Hold, Sunken Cathedral |
 
 Things in the sky have the same distances among themselves, those below the ground about
@@ -53,6 +53,28 @@ a village, places below the ground can run into trial chambers, and nobody looks
 Every kind of place has a goal in the advancements. The first time a player finds one, its
 name is shown, and it is put on the maps if [Maps](../maps) is there. `/landmarks` opens a
 journal of what was found and beaten.
+
+## Places that move
+
+With [Create](../create) on the server, some places have real machines in them, and with
+[Skywright](../skywright) airships that fly:
+
+| Place | What moves | Needs |
+|---|---|---|
+| Clock Tower | The hands on all four faces, driven by water wheels at the bottom | Create |
+| Fairground | A Ferris wheel and a roundabout | Create |
+| Tinker's Workshop | A water wheel with a press, a mixer, a millstone and a flywheel | Create |
+| Windmill | The sails, and the millstones under them | Create |
+| Airship Mast | The Morning Post leaves her pier, flies a round and comes back | Skywright |
+| Wandering Blimp | The Idle Duchess, 35 blocks long, goes round and comes down to her steps once in a while | Skywright |
+| Balloonist's Camp | Wind and Weather goes up, looks around and comes down | Skywright |
+
+The machines are Create's own: they can be taken apart, fed and built on. Climb aboard an
+airship for a ride, or take her helm: from then on she is yours, with fuel for a while.
+
+The buildings stand whole without those plugins, made of the game's blocks: the clock says
+twelve and the airships lie still. When Create or Skywright comes to the server
+later, places that exist by then start to move the next time somebody is near.
 
 ## Bosses
 
@@ -117,14 +139,14 @@ an operator has touched it once.
 
 `plugins/landmarks/config.toml` says how many places there are (all together, for each size and for
 each of the five kinds), which to leave out, how strong the bosses are, how long a seal sleeps, and whether names are
-shown and places go onto the maps.
+shown and places go onto the maps. `[moving]` turns the machines and the airships off.
 
 ## How it is made
 
-The world files in `data` and the lists in `src/files.rs` and `src/list.rs` are written by
+The world files in `data` and the lists in `src/files.rs`, `src/list.rs` and `src/engines.rs` are written by
 `tools/landmarks/gen.py`; change that, not them.
 
-- `small.py`, `medium.py`, `big.py`, `far.py` draw the places with the tools in `kit.py`,
+- `small.py`, `medium.py`, `big.py`, `far.py` and `machines.py` draw the places with the tools in `kit.py`,
   which cuts them into pieces and gives each its structure, pool, biomes and place in a set
 - `loot.py` fills the chests
 - `check.py <vanilla's reports and data> write` holds every block, item, biome and table against the
@@ -133,6 +155,6 @@ The world files in `data` and the lists in `src/files.rs` and `src/list.rs` are 
 - `models.py` and `icons.py` make the monsters' shapes, their movements and the items' pictures
 
 `src/foes.rs` says who the bosses are, `src/fight.rs` what they do, `src/gear.rs` what the
-items are, and `src/plugin.rs` the rest. `cargo test -p landmarks` checks what needs no
+items are, `src/works.rs` how machines and airships start, and `src/plugin.rs` the rest. `cargo test -p landmarks` checks what needs no
 server. `tools/landmarks_bot.py` plays all of it on a real one; its part `places` goes to
 one of each kind in the world as it was made.
