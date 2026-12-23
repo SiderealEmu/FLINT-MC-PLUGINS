@@ -3696,6 +3696,28 @@ def main():
     op.run(f"fill 198 {fy} {zg - 2} 210 {fy + 3} {zg + 2} air", 0.4)
     expect(bool(burning and burning > 20) and out_again is not None and out_again <= 0, f"a fan through lava sets a mob alight, through water puts it out ({burning}, {out_again})")
 
+    # 146. Potato cannon shots of different kinds that meet in the air pop each other and
+    # give Veggie Fireworks: a carrot fired straight up, then a potato after it, which
+    # meets the carrot as it falls back.
+    zc = 1890
+    near(150, fy, zc)
+    op.run(f"fill 148 {fy} {zc - 2} 152 {fy + 30} {zc + 2} air")
+    near(150, fy, zc)
+    give_held("create:potato_cannon")
+    op.run("give CreateOp minecraft:carrot 1", 0.4)
+    op.use_item(0.0, -90.0)
+    op.pump(1.0)
+    op.run("give CreateOp minecraft:potato 1", 0.3)
+    op.use_item(0.0, -90.0)
+    got = False
+    for _ in range(8):
+        op.pump(0.5)
+        got = has_adv("potato_cannon_collide")
+        if got:
+            break
+    op.run("clear CreateOp", 0.3)
+    expect(got, "a carrot and a potato from the potato cannon meet in the air: Veggie Fireworks")
+
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
     near(100, fy, zp - 2)
