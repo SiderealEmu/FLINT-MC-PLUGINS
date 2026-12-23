@@ -30,3 +30,7 @@ that speaks another protocol gets no land, and the server's log says so.
 - What changes after a player got it stays as it was in their far view.
 - Only the overworld is shown from afar.
 - Blocks of other plugins look like stone from afar.
+- Daybreak's shaders on Java hide the far land while they are on.
+- The mod's own list says Minecraft 26.4 only (3.4.1): on 26.4.1 it needs a changed jar or a newer release.
+
+Tests: `cargo test` in this folder, and `tools/horizons_bot.py` on a server.
