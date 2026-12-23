@@ -3622,6 +3622,43 @@ def main():
     spun.append(not passed(op, f"if entity @e[type=!player,x=104.5,y={fy + 0.5},z={zv + 0.5},distance=..0.3]"))
     expect(all(spun), f"a hand crank turned by hand spins as a model with the shaft it drives, then stops ({spun})")
 
+    # 144. A train burns furnace fuel from the barrels on it (`Train.burnFuel`): one coal
+    # from the first barrel is gone when it gets there; a second train burning a lava
+    # bucket gets the empty bucket back.
+    zt = 1820
+    burned = []
+    for fuel, left in (("coal", 'count: 2, Slot: 0b, id: "minecraft:coal"'), ("lava_bucket", 'id: "minecraft:bucket"')):
+        near(224, fy, zt - 4)
+        op.run(f"fill 218 {fy} {zt - 2} 244 {fy + 3} {zt + 2} air")
+        op.run(f"fill 220 {fy} {zt} 242 {fy} {zt} create:track[facing=east]")
+        op.run(f"setblock 222 {fy} {zt + 1} create:track_station")
+        op.run(f"setblock 238 {fy} {zt + 1} create:track_station")
+        op.run(f"setblock 223 {fy + 1} {zt} create:small_bogey[facing=east]")
+        op.run(f'setblock 224 {fy + 1} {zt} minecraft:barrel[facing=up]{{Items:[{{Slot:0b,id:"minecraft:{fuel}",count:{3 if fuel == "coal" else 1}}}]}}')
+        op.run(f"setblock 225 {fy + 1} {zt} minecraft:oak_planks")
+        op.run(f"setblock 226 {fy + 1} {zt} create:controls[facing=east]")
+        op.run(f"setblock 227 {fy + 1} {zt} create:small_bogey[facing=east]", 0.5)
+        give_held("create:super_glue")
+        op.use_on(223, fy + 1, zt, 2)
+        op.pump(0.5)
+        op.use_on(227, fy + 1, zt, 2)
+        op.pump(0.5)
+        op.run("clear CreateOp", 0.3)
+        op.run(f"create station 222 {fy} {zt + 1} name Pi{fuel}", 0.3)
+        op.run(f"create station 238 {fy} {zt + 1} name Rho{fuel}", 0.3)
+        op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6)
+        op.run(f"create station 222 {fy} {zt + 1} schedule 30 Rho{fuel}", 0.3)
+        near(236, fy, zt - 4)
+        for _ in range(20):
+            op.pump(1.0)
+            if "a train is here" in info(op, 238, fy, zt + 1):
+                break
+        op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
+        got = "".join("".join(op.run(f"data get block {x} {fy + 1} {zt} Items", 0.3)) for x in range(230, 242) if passed(op, f"if block {x} {fy + 1} {zt} minecraft:barrel", 0.3))
+        burned.append((left in got, got[-120:] or info(op, 238, fy, zt + 1)))
+        zt += 10
+    expect(all(b for b, _ in burned), f"a train burns fuel from its barrel, giving a lava bucket's bucket back ({burned})")
+
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
     near(100, fy, zp - 2)

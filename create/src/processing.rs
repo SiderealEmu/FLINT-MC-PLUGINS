@@ -157,7 +157,7 @@ impl Burner {
 
 /// A burner's fuel: (1 normal or 2 special, burn ticks). Normal fuel is anything a furnace
 /// burns, for as long as a furnace burns it.
-fn fuel_of(item: &str) -> Option<(u8, i32)> {
+pub fn fuel_of(item: &str) -> Option<(u8, i32)> {
     if item == "create:blaze_cake" {
         return Some((2, 3200));
     }
