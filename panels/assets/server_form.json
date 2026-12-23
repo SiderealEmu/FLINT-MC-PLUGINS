@@ -1,0 +1,1871 @@
+{
+ "namespace": "server_form",
+ "main_screen_content/server_form_factory": {
+  "control_ids": {
+   "long_form": "@server_form.flint_forms",
+   "custom_form": "@server_form.custom_form"
+  }
+ },
+ "flint_forms": {
+  "type": "panel",
+  "size": [
+   320,
+   206
+  ],
+  "layer": 2,
+  "controls": [
+   {
+    "plain@server_form.long_form": {
+     "bindings": [
+      {
+       "binding_name": "#title_text"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text))",
+       "target_property_name": "#visible"
+      }
+     ]
+    }
+   },
+   {
+    "cards@server_form.flint_panel": {
+     "$mark": "flint:cards:",
+     "$middle": "server_form.flint_cards"
+    }
+   },
+   {
+    "rows@server_form.flint_panel": {
+     "$mark": "flint:rows:",
+     "$middle": "server_form.flint_rows"
+    }
+   }
+  ]
+ },
+ "flint_panel": {
+  "type": "panel",
+  "size": [
+   320,
+   206
+  ],
+  "layer": 5,
+  "bindings": [
+   {
+    "binding_name": "#title_text"
+   },
+   {
+    "binding_type": "view",
+    "source_property_name": "(not ((#title_text - $mark) = #title_text))",
+    "target_property_name": "#visible"
+   }
+  ],
+  "controls": [
+   {
+    "frame": {
+     "type": "image",
+     "texture": "textures/flint_panels/frame",
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "layer": 1
+    }
+   },
+   {
+    "title": {
+     "type": "label",
+     "layer": 4,
+     "size": [
+      280,
+      10
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      9,
+      8
+     ],
+     "text": "#words",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "bindings": [
+      {
+       "binding_name": "#title_text"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(#title_text - $mark)",
+       "target_property_name": "#words"
+      }
+     ]
+    }
+   },
+   {
+    "about": {
+     "type": "label",
+     "layer": 4,
+     "size": [
+      284,
+      10
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      9,
+      24
+     ],
+     "text": "#form_text",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_text"
+      }
+     ]
+    }
+   },
+   {
+    "middle@$middle": {
+     "layer": 2,
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      8,
+      36
+     ]
+    }
+   },
+   {
+    "below": {
+     "type": "stack_panel",
+     "orientation": "horizontal",
+     "size": [
+      284,
+      26
+     ],
+     "collection_name": "form_buttons",
+     "controls": [
+      {
+       "place_25": {
+        "type": "panel",
+        "size": [
+         71,
+         26
+        ],
+        "collection_index": 25,
+        "controls": [
+         {
+          "button@server_form.flint_foot": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "place_26": {
+        "type": "panel",
+        "size": [
+         71,
+         26
+        ],
+        "collection_index": 26,
+        "controls": [
+         {
+          "button@server_form.flint_foot": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "place_27": {
+        "type": "panel",
+        "size": [
+         71,
+         26
+        ],
+        "collection_index": 27,
+        "controls": [
+         {
+          "button@server_form.flint_foot": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "place_28": {
+        "type": "panel",
+        "size": [
+         71,
+         26
+        ],
+        "collection_index": 28,
+        "controls": [
+         {
+          "button@server_form.flint_foot": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "layer": 2,
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      8,
+      172
+     ]
+    }
+   },
+   {
+    "tabs": {
+     "type": "stack_panel",
+     "orientation": "vertical",
+     "size": [
+      24,
+      130
+     ],
+     "collection_name": "form_buttons",
+     "controls": [
+      {
+       "place_20": {
+        "type": "panel",
+        "size": [
+         24,
+         26
+        ],
+        "collection_index": 20,
+        "controls": [
+         {
+          "button@server_form.flint_tab": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "place_21": {
+        "type": "panel",
+        "size": [
+         24,
+         26
+        ],
+        "collection_index": 21,
+        "controls": [
+         {
+          "button@server_form.flint_tab": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "place_22": {
+        "type": "panel",
+        "size": [
+         24,
+         26
+        ],
+        "collection_index": 22,
+        "controls": [
+         {
+          "button@server_form.flint_tab": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "place_23": {
+        "type": "panel",
+        "size": [
+         24,
+         26
+        ],
+        "collection_index": 23,
+        "controls": [
+         {
+          "button@server_form.flint_tab": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "place_24": {
+        "type": "panel",
+        "size": [
+         24,
+         26
+        ],
+        "collection_index": 24,
+        "controls": [
+         {
+          "button@server_form.flint_tab": {
+           "anchor_from": "top_left",
+           "anchor_to": "top_left",
+           "offset": [
+            0,
+            0
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "layer": 2,
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      288,
+      36
+     ]
+    }
+   },
+   {
+    "close@server_form.flint_close": {
+     "layer": 2,
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      288,
+      172
+     ]
+    }
+   }
+  ]
+ },
+ "flint_cards": {
+  "type": "panel",
+  "size": [
+   284,
+   130
+  ],
+  "controls": [
+   {
+    "over": {
+     "type": "stack_panel",
+     "orientation": "horizontal",
+     "size": [
+      213,
+      10
+     ],
+     "layer": 2,
+     "collection_name": "form_buttons",
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      72,
+      -12
+     ],
+     "controls": [
+      {
+       "words_29": {
+        "type": "label",
+        "size": [
+         71,
+         10
+        ],
+        "collection_index": 29,
+        "text": "#form_button_text",
+        "color": [
+         1.0,
+         1.0,
+         1.0
+        ],
+        "bindings": [
+         {
+          "binding_name": "#form_button_text",
+          "binding_type": "collection",
+          "binding_collection_name": "form_buttons"
+         }
+        ]
+       }
+      },
+      {
+       "words_30": {
+        "type": "label",
+        "size": [
+         71,
+         10
+        ],
+        "collection_index": 30,
+        "text": "#form_button_text",
+        "color": [
+         1.0,
+         1.0,
+         1.0
+        ],
+        "bindings": [
+         {
+          "binding_name": "#form_button_text",
+          "binding_type": "collection",
+          "binding_collection_name": "form_buttons"
+         }
+        ]
+       }
+      },
+      {
+       "words_31": {
+        "type": "label",
+        "size": [
+         71,
+         10
+        ],
+        "collection_index": 31,
+        "text": "#form_button_text",
+        "color": [
+         1.0,
+         1.0,
+         1.0
+        ],
+        "bindings": [
+         {
+          "binding_name": "#form_button_text",
+          "binding_type": "collection",
+          "binding_collection_name": "form_buttons"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "lines": {
+     "type": "stack_panel",
+     "orientation": "vertical",
+     "size": [
+      284,
+      130
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      0,
+      0
+     ],
+     "controls": [
+      {
+       "line_0": {
+        "type": "stack_panel",
+        "orientation": "horizontal",
+        "size": [
+         284,
+         26
+        ],
+        "collection_name": "form_buttons",
+        "controls": [
+         {
+          "place_0": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 0,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_1": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 1,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_2": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 2,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_3": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 3,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "line_1": {
+        "type": "stack_panel",
+        "orientation": "horizontal",
+        "size": [
+         284,
+         26
+        ],
+        "collection_name": "form_buttons",
+        "controls": [
+         {
+          "place_4": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 4,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_5": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 5,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_6": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 6,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_7": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 7,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "line_2": {
+        "type": "stack_panel",
+        "orientation": "horizontal",
+        "size": [
+         284,
+         26
+        ],
+        "collection_name": "form_buttons",
+        "controls": [
+         {
+          "place_8": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 8,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_9": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 9,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_10": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 10,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_11": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 11,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "line_3": {
+        "type": "stack_panel",
+        "orientation": "horizontal",
+        "size": [
+         284,
+         26
+        ],
+        "collection_name": "form_buttons",
+        "controls": [
+         {
+          "place_12": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 12,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_13": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 13,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_14": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 14,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_15": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 15,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      },
+      {
+       "line_4": {
+        "type": "stack_panel",
+        "orientation": "horizontal",
+        "size": [
+         284,
+         26
+        ],
+        "collection_name": "form_buttons",
+        "controls": [
+         {
+          "place_16": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 16,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_17": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 17,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_18": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 18,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         },
+         {
+          "place_19": {
+           "type": "panel",
+           "size": [
+            71,
+            26
+           ],
+           "collection_index": 19,
+           "controls": [
+            {
+             "button@server_form.flint_card": {
+              "anchor_from": "top_left",
+              "anchor_to": "top_left",
+              "offset": [
+               0,
+               0
+              ]
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "flint_rows": {
+  "type": "panel",
+  "size": [
+   284,
+   130
+  ],
+  "controls": [
+   {
+    "scrolling@common.scrolling_panel": {
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      0,
+      0
+     ],
+     "$show_background": false,
+     "$scrolling_content": "server_form.flint_row_list",
+     "$scroll_size": [
+      5,
+      "100% - 4px"
+     ],
+     "$scrolling_pane_size": [
+      "100% - 4px",
+      "100% - 2px"
+     ],
+     "$scrolling_pane_offset": [
+      0,
+      0
+     ],
+     "$scroll_bar_right_padding_size": [
+      0,
+      0
+     ]
+    }
+   }
+  ]
+ },
+ "flint_row_list": {
+  "type": "stack_panel",
+  "orientation": "vertical",
+  "size": [
+   "100%",
+   "100%c"
+  ],
+  "collection_name": "form_buttons",
+  "controls": [
+   {
+    "row_0@server_form.flint_row": {
+     "collection_index": 0
+    }
+   },
+   {
+    "row_1@server_form.flint_row": {
+     "collection_index": 1
+    }
+   },
+   {
+    "row_2@server_form.flint_row": {
+     "collection_index": 2
+    }
+   },
+   {
+    "row_3@server_form.flint_row": {
+     "collection_index": 3
+    }
+   },
+   {
+    "row_4@server_form.flint_row": {
+     "collection_index": 4
+    }
+   },
+   {
+    "row_5@server_form.flint_row": {
+     "collection_index": 5
+    }
+   },
+   {
+    "row_6@server_form.flint_row": {
+     "collection_index": 6
+    }
+   },
+   {
+    "row_7@server_form.flint_row": {
+     "collection_index": 7
+    }
+   },
+   {
+    "row_8@server_form.flint_row": {
+     "collection_index": 8
+    }
+   },
+   {
+    "row_9@server_form.flint_row": {
+     "collection_index": 9
+    }
+   },
+   {
+    "row_10@server_form.flint_row": {
+     "collection_index": 10
+    }
+   },
+   {
+    "row_11@server_form.flint_row": {
+     "collection_index": 11
+    }
+   },
+   {
+    "row_12@server_form.flint_row": {
+     "collection_index": 12
+    }
+   },
+   {
+    "row_13@server_form.flint_row": {
+     "collection_index": 13
+    }
+   },
+   {
+    "row_14@server_form.flint_row": {
+     "collection_index": 14
+    }
+   },
+   {
+    "row_15@server_form.flint_row": {
+     "collection_index": 15
+    }
+   },
+   {
+    "row_16@server_form.flint_row": {
+     "collection_index": 16
+    }
+   },
+   {
+    "row_17@server_form.flint_row": {
+     "collection_index": 17
+    }
+   },
+   {
+    "row_18@server_form.flint_row": {
+     "collection_index": 18
+    }
+   },
+   {
+    "row_19@server_form.flint_row": {
+     "collection_index": 19
+    }
+   }
+  ],
+  "anchor_from": "top_left",
+  "anchor_to": "top_left",
+  "offset": [
+   0,
+   0
+  ]
+ },
+ "flint_card@common.button": {
+  "$pressed_button_name": "button.form_button_click",
+  "size": [
+   70,
+   25
+  ],
+  "bindings": [
+   {
+    "binding_type": "collection_details",
+    "binding_collection_name": "form_buttons"
+   },
+   {
+    "binding_name": "#form_button_text",
+    "binding_type": "collection",
+    "binding_collection_name": "form_buttons"
+   },
+   {
+    "binding_type": "view",
+    "source_property_name": "(not (#form_button_text = ''))",
+    "target_property_name": "#visible"
+   }
+  ],
+  "controls": [
+   {
+    "face": {
+     "type": "image",
+     "layer": 1,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(('%.36s' * #form_button_text) - ('%.28s' * #form_button_text))",
+       "target_property_name": "#box"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/box_' + #box)",
+       "target_property_name": "#texture"
+      }
+     ]
+    }
+   },
+   {
+    "icon": {
+     "type": "image",
+     "layer": 3,
+     "size": [
+      16,
+      16
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      4,
+      4
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('%.24s' * #form_button_text)",
+       "target_property_name": "#icon"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/icon/' + #icon)",
+       "target_property_name": "#texture"
+      }
+     ]
+    }
+   },
+   {
+    "label": {
+     "type": "label",
+     "layer": 4,
+     "size": [
+      47,
+      14
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      23,
+      4
+     ],
+     "text": "#words",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "shadow": true,
+     "font_scale_factor": 0.65,
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('%.36s' * #form_button_text)",
+       "target_property_name": "#head"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(#form_button_text - #head)",
+       "target_property_name": "#words"
+      }
+     ]
+    }
+   },
+   {
+    "bar": {
+     "type": "image",
+     "layer": 3,
+     "size": [
+      40,
+      3
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      24,
+      18
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(('%.28s' * #form_button_text) - ('%.24s' * #form_button_text))",
+       "target_property_name": "#bar"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/bar_' + #bar)",
+       "target_property_name": "#texture"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(not (#bar = 'none'))",
+       "target_property_name": "#visible"
+      }
+     ]
+    }
+   },
+   {
+    "default": {
+     "type": "panel",
+     "size": [
+      "100%",
+      "100%"
+     ]
+    }
+   },
+   {
+    "hover": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.25
+    }
+   },
+   {
+    "pressed": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.1
+    }
+   }
+  ]
+ },
+ "flint_row@common.button": {
+  "$pressed_button_name": "button.form_button_click",
+  "size": [
+   270,
+   36
+  ],
+  "bindings": [
+   {
+    "binding_type": "collection_details",
+    "binding_collection_name": "form_buttons"
+   },
+   {
+    "binding_name": "#form_button_text",
+    "binding_type": "collection",
+    "binding_collection_name": "form_buttons"
+   },
+   {
+    "binding_type": "view",
+    "source_property_name": "(not (#form_button_text = ''))",
+    "target_property_name": "#visible"
+   }
+  ],
+  "controls": [
+   {
+    "face": {
+     "type": "image",
+     "layer": 1,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(('%.36s' * #form_button_text) - ('%.28s' * #form_button_text))",
+       "target_property_name": "#box"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/box_' + #box)",
+       "target_property_name": "#texture"
+      }
+     ]
+    }
+   },
+   {
+    "icon": {
+     "type": "image",
+     "layer": 3,
+     "size": [
+      16,
+      16
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      5,
+      10
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('%.24s' * #form_button_text)",
+       "target_property_name": "#icon"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/icon/' + #icon)",
+       "target_property_name": "#texture"
+      }
+     ]
+    }
+   },
+   {
+    "label": {
+     "type": "label",
+     "layer": 4,
+     "size": [
+      238,
+      27
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      26,
+      5
+     ],
+     "text": "#words",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "shadow": true,
+     "font_scale_factor": 0.8,
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('%.36s' * #form_button_text)",
+       "target_property_name": "#head"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(#form_button_text - #head)",
+       "target_property_name": "#words"
+      }
+     ]
+    }
+   },
+   {
+    "default": {
+     "type": "panel",
+     "size": [
+      "100%",
+      "100%"
+     ]
+    }
+   },
+   {
+    "hover": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.25
+    }
+   },
+   {
+    "pressed": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.1
+    }
+   }
+  ]
+ },
+ "flint_foot@common.button": {
+  "$pressed_button_name": "button.form_button_click",
+  "size": [
+   70,
+   25
+  ],
+  "bindings": [
+   {
+    "binding_type": "collection_details",
+    "binding_collection_name": "form_buttons"
+   },
+   {
+    "binding_name": "#form_button_text",
+    "binding_type": "collection",
+    "binding_collection_name": "form_buttons"
+   },
+   {
+    "binding_type": "view",
+    "source_property_name": "(not (#form_button_text = ''))",
+    "target_property_name": "#visible"
+   }
+  ],
+  "controls": [
+   {
+    "face": {
+     "type": "image",
+     "layer": 1,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(('%.36s' * #form_button_text) - ('%.28s' * #form_button_text))",
+       "target_property_name": "#box"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/box_' + #box)",
+       "target_property_name": "#texture"
+      }
+     ]
+    }
+   },
+   {
+    "icon": {
+     "type": "image",
+     "layer": 3,
+     "size": [
+      16,
+      16
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      4,
+      4
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('%.24s' * #form_button_text)",
+       "target_property_name": "#icon"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/icon/' + #icon)",
+       "target_property_name": "#texture"
+      }
+     ]
+    }
+   },
+   {
+    "label": {
+     "type": "label",
+     "layer": 4,
+     "size": [
+      47,
+      14
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      23,
+      6
+     ],
+     "text": "#words",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "shadow": true,
+     "font_scale_factor": 0.65,
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('%.36s' * #form_button_text)",
+       "target_property_name": "#head"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(#form_button_text - #head)",
+       "target_property_name": "#words"
+      }
+     ]
+    }
+   },
+   {
+    "default": {
+     "type": "panel",
+     "size": [
+      "100%",
+      "100%"
+     ]
+    }
+   },
+   {
+    "hover": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.25
+    }
+   },
+   {
+    "pressed": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.1
+    }
+   }
+  ]
+ },
+ "flint_tab@common.button": {
+  "$pressed_button_name": "button.form_button_click",
+  "size": [
+   24,
+   25
+  ],
+  "bindings": [
+   {
+    "binding_type": "collection_details",
+    "binding_collection_name": "form_buttons"
+   },
+   {
+    "binding_name": "#form_button_text",
+    "binding_type": "collection",
+    "binding_collection_name": "form_buttons"
+   },
+   {
+    "binding_type": "view",
+    "source_property_name": "(not (#form_button_text = ''))",
+    "target_property_name": "#visible"
+   }
+  ],
+  "controls": [
+   {
+    "face": {
+     "type": "image",
+     "layer": 1,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "(('%.36s' * #form_button_text) - ('%.28s' * #form_button_text))",
+       "target_property_name": "#box"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/box_' + #box)",
+       "target_property_name": "#texture"
+      }
+     ]
+    }
+   },
+   {
+    "icon": {
+     "type": "image",
+     "layer": 3,
+     "size": [
+      16,
+      16
+     ],
+     "anchor_from": "top_left",
+     "anchor_to": "top_left",
+     "offset": [
+      4,
+      4
+     ],
+     "bindings": [
+      {
+       "binding_name": "#form_button_text",
+       "binding_type": "collection",
+       "binding_collection_name": "form_buttons"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('%.24s' * #form_button_text)",
+       "target_property_name": "#icon"
+      },
+      {
+       "binding_type": "view",
+       "source_property_name": "('textures/flint_panels/icon/' + #icon)",
+       "target_property_name": "#texture"
+      }
+     ]
+    }
+   },
+   {
+    "default": {
+     "type": "panel",
+     "size": [
+      "100%",
+      "100%"
+     ]
+    }
+   },
+   {
+    "hover": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.25
+    }
+   },
+   {
+    "pressed": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.1
+    }
+   }
+  ]
+ },
+ "flint_close@common.button": {
+  "$pressed_button_name": "button.menu_exit",
+  "size": [
+   24,
+   25
+  ],
+  "controls": [
+   {
+    "face": {
+     "type": "image",
+     "texture": "textures/flint_panels/box_dark____",
+     "layer": 1,
+     "size": [
+      "100%",
+      "100%"
+     ]
+    }
+   },
+   {
+    "icon": {
+     "type": "image",
+     "texture": "textures/flint_panels/close",
+     "layer": 3,
+     "size": [
+      16,
+      16
+     ]
+    }
+   },
+   {
+    "default": {
+     "type": "panel",
+     "size": [
+      "100%",
+      "100%"
+     ]
+    }
+   },
+   {
+    "hover": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.25
+    }
+   },
+   {
+    "pressed": {
+     "type": "image",
+     "texture": "textures/flint_panels/white",
+     "layer": 2,
+     "size": [
+      "100%",
+      "100%"
+     ],
+     "alpha": 0.1
+    }
+   }
+  ]
+ }
+}

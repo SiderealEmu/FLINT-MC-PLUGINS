@@ -275,6 +275,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "panels"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin",
+]
+
+[[package]]
 name = "pangaea"
 version = "0.1.0"
 dependencies = [
@@ -400,6 +407,7 @@ version = "0.1.0"
 dependencies = [
  "dims",
  "flint-plugin",
+ "panels",
  "toml",
 ]
 

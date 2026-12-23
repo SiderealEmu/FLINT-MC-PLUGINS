@@ -19,6 +19,7 @@ pub mod gather;
 pub mod party;
 pub mod placed;
 pub mod plugin;
+pub mod screens;
 pub mod store;
 pub mod ui;
 pub mod util;

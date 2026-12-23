@@ -4,7 +4,7 @@ use crate::brewing::TONICS;
 use flint_plugin::prelude::*;
 
 pub fn content() -> Content {
-    let mut c = Content::new();
+    let mut c = crate::screens::content(Content::new());
     for t in TONICS {
         c = c
             .item(

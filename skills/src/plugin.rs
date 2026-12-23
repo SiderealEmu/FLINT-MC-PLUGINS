@@ -59,6 +59,7 @@ pub struct Skills {
     pub crafting: crafting::State,
     pub fishing: fishing::State,
     pub ui: ui::State,
+    pub screens: crate::screens::Screens,
 }
 
 /// Why experience was gained: shared experience is not shared again.
@@ -413,6 +414,7 @@ impl Plugin for Skills {
             crafting: Default::default(),
             fishing: Default::default(),
             ui: Default::default(),
+            screens: Default::default(),
         };
         s.reload_config();
         // After `/plugins reload` people are here already.
@@ -440,6 +442,7 @@ impl Plugin for Skills {
         self.parties.left(&p.uuid);
         self.fishing.forget(p.id);
         self.ui.forget(p.id);
+        self.screens.forget(p.id);
         Outcome::Allow
     }
 
@@ -612,11 +615,18 @@ impl Plugin for Skills {
 
     fn on_menu_click(&mut self, p: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
         self.menu_clicked(&p, menu, slot);
+        self.screen_clicked(&p, menu, slot);
         Outcome::Allow
     }
 
     fn on_menu_close(&mut self, p: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
         self.menu_closed(&p, menu);
+        self.screen_closed(&p, menu);
+        Outcome::Allow
+    }
+
+    fn on_form_response(&mut self, p: Player, form: u32, response: FormResponse) -> Outcome {
+        self.form_answered(&p, form, response);
         Outcome::Allow
     }
 

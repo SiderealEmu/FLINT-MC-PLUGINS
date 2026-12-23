@@ -3,6 +3,7 @@
 use crate::config::Config;
 use crate::data::{Ability, Skill};
 use crate::plugin::{Skills, Source};
+use crate::screens::Page;
 use crate::store::{self, Profile};
 use crate::ui::Toggle;
 use flint_plugin::prelude::*;
@@ -22,7 +23,7 @@ struct Spec {
 }
 
 const COMMANDS: &[Spec] = &[
-    Spec { name: "skills", aliases: &["mcstats", "mcmmo"], about: "Your skills and their perks", usage: "/skills [help|stats|reload|<skill>]", needs: None },
+    Spec { name: "skills", aliases: &["mcstats", "mcmmo"], about: "Your skills and their perks", usage: "/skills [help|stats|plain|reload|<skill>]", needs: None },
     Spec { name: "skilltop", aliases: &["mctop"], about: "The best players", usage: "/skilltop [skill] [page]", needs: Some(("skills.command.top", 0)) },
     Spec { name: "skillrank", aliases: &["mcrank"], about: "A player's place on the leaderboards", usage: "/skillrank [player]", needs: Some(("skills.command.rank", 0)) },
     Spec { name: "inspect", aliases: &["mcinspect"], about: "Another player's skills", usage: "/inspect <player>", needs: Some(("skills.command.inspect", 0)) },
@@ -175,13 +176,17 @@ impl Skills {
         match name {
             "skills" => match first {
                 None => match &me {
-                    Some(p) => self.open_menu(p),
+                    Some(p) => self.open_page(p, Page::Skills),
                     None => return Outcome::Cancel,
                 },
                 Some("stats") => {
                     let Some(o) = me.as_ref().and_then(|p| self.players.get(&p.id)) else { return Outcome::Cancel };
                     say(self.overview(&o.name, &o.prof));
                 }
+                Some("plain") => match &me {
+                    Some(p) => self.switch_plain(p),
+                    None => return players_only(),
+                },
                 Some("help") => say(HELP.iter().map(|l| l.to_string())),
                 Some("reload") if Self::may_command(&sender, "skills.admin.reload") => {
                     let problems = self.reload_config();
@@ -404,7 +409,7 @@ impl Skills {
         let skills = |all: bool| Skill::ALL.iter().map(|s| s.key()).chain(all.then(|| "all".to_string())).collect::<Vec<_>>();
         let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         let list = match (name, args.len()) {
-            ("skills", 1) => [skills(false), words(&["stats", "help", "reload"])].concat(),
+            ("skills", 1) => [skills(false), words(&["stats", "help", "plain", "reload"])].concat(),
             ("skilltop", 1) => skills(false),
             ("skillrank" | "inspect" | "skillrefresh" | "skillremove", 1) => players(),
             ("addlevels" | "addskillxp" | "setlevel" | "skillreset", 1) => players(),
@@ -435,7 +440,7 @@ const HELP: &[&str] = &[
     "§6§lSkills",
     "§7You get better at what you do. Levels unlock perks and abilities.",
     "§7Abilities: right-click with the tool to ready it, then use it. (On Bedrock, sneaking twice quickly works too.)",
-    "§e/skills §7your skills; §e/skills stats §7in chat; §e/mining §7and the like for one skill",
+    "§e/skills §7your skills; §e/skills stats §7in chat; §e/skills plain §7a plain menu; §e/mining §7and the like for one skill",
     "§e/skilltop [skill] §7- §e/skillrank [player] §7- §e/inspect <player>",
     "§e/skillcooldowns §7- §e/skillability §7- §e/xpbar §7- §e/skillboard §7- §e/skillnotify",
     "§e/party help §7share experience with friends",

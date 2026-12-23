@@ -1,0 +1,129 @@
+// A Bedrock player goes through the skill screens on a running Flint server with a fresh world and
+// skills.wasm (offline mode, reading console commands from a file), and the forms they are sent
+// are saved for tools/panel_preview.py:
+//   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/skills_bedrock.js <port> <console file> <folder for the forms>
+const bedrock = require('bedrock-protocol')
+const fs = require('fs')
+const [port, consoleFile, out] = [+process.argv[2], process.argv[3], process.argv[4]]
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
+let failed = 0
+const check = (what, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${what} (${short(detail)})`) }
+
+// A pack's id as the game reads it: each half of the UUID turned around.
+function packId(u) {
+  const h = u.replace(/-/g, ''), turn = s => s.match(/../g).reverse().join('')
+  const x = turn(h.slice(0, 16)) + turn(h.slice(16))
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`
+}
+
+async function main() {
+  const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: 'BedSkills', raknetBackend: 'jsp-raknet', version: '1.26.70' })
+  const got = {}
+  c.on('packet', d => (got[d.data.name] = got[d.data.name] || []).push(d.data.params))
+  c.on('error', e => console.log('ERR', e && e.message))
+  // The pack is fetched as the game does it.
+  const write = c.write.bind(c)
+  c.write = (name, params) => { if (name !== 'resource_pack_client_response') write(name, params) }
+  const answerPack = (status, name, ids) => write('resource_pack_client_response', { response_status: status, response_status_name: name, resourcepackids: ids || [] })
+  let info, size = 0, chunks = 0
+  c.once('resource_packs_info', p => {
+    const packs = p.texture_packs || []
+    if (packs.length) answerPack('send_packs', 'downloading', packs.map(t => `${packId(t.uuid)}_${t.version}`))
+    else answerPack('completed', 'resourcepackstackfinished')
+  })
+  c.on('resource_pack_data_info', p => { info = p; write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: 0 }) })
+  c.on('resource_pack_chunk_data', p => {
+    size += p.payload.length
+    if (++chunks < info.chunk_count) write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: chunks })
+    else answerPack('have_all_packs', 'downloadingfinished')
+  })
+  c.once('resource_pack_stack', () => answerPack('completed', 'resourcepackstackfinished'))
+  let start
+  // The library asks for chunks half a second after it joins, which is too early while a
+  // bigger pack is still on its way. The game asks once it has started.
+  c.once('start_game', p => { start = p; c.queue('request_chunk_radius', { chunk_radius: 10 }) })
+  await new Promise(r => c.once('spawn', r))
+  await sleep(1000)
+  check('the player is in the world', start !== undefined, size)
+  const run = async (command, ms) => {
+    got.text = []
+    got.modal_form_request = []
+    c.queue('command_request', { command, origin: { type: 'player', uuid: '00000000-0000-0000-0000-000000000000', request_id: '', player_entity_id: 0n }, internal: false, version: '1' })
+    await sleep(ms || 700)
+  }
+  // The last form that was shown, and its answer.
+  let shown
+  const read = () => { const f = (got.modal_form_request || []).pop(); shown = f ? { id: f.form_id, ...JSON.parse(f.data) } : undefined; return shown }
+  const answer = async (value, ms) => {
+    got.modal_form_request = []
+    c.queue('modal_form_response', { form_id: shown.id, has_response_data: true, data: JSON.stringify(value), has_cancel_reason: false })
+    await sleep(ms || 700)
+    return read()
+  }
+  const labels = () => (shown && shown.buttons || []).map(b => b.text)
+  const title = () => shown && shown.title
+  // The panel's places: cards or rows, tabs, buttons below. Clicks go by number.
+  const [TAB, BELOW] = [20, 25]
+  const save = name => fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(shown))
+  const words = n => shown && shown.buttons[n].text.slice(36)
+  const find = text => shown.buttons.findIndex(b => b.text.slice(36).startsWith(`§f${text}`))
+  const op = command => fs.appendFileSync(consoleFile, command + '\n')
+  for (const [skill, level] of [['mining', 46], ['swords', 100], ['taming', 1000], ['fishing', 88], ['alchemy', 12]]) op(`setlevel BedSkills ${skill} ${level}`)
+  op('addxp BedSkills swords 9000')
+  op('addxp BedSkills woodcutting 700')
+  // A dead player gets no chest menus.
+  op('difficulty peaceful')
+  c.queue('respawn', { position: { x: 0, y: 0, z: 0 }, state: 2, runtime_entity_id: start.runtime_entity_id })
+  await sleep(1500)
+
+  await run('/skills')
+  read()
+  check('the skills open as a drawn form', title() === 'flint:cards:§6SKILLS  §r§7Power §f1246' && shown.buttons.length === 32, title())
+  check('with every skill', shown.buttons.slice(0, TAB).filter(b => b.text).length === 19 && find('Mining') === 14, labels().slice(0, 20))
+  check('and what a button looks like', /^skills_mining___________g\d\d_green___§fMining\n§7Level §f46$/.test(shown.buttons[14].text), shown.buttons[14].text)
+  save('skills')
+  await answer(14)
+  check('a skill has a page', title().startsWith('flint:rows:§6MINING') && shown.content.includes('to level 47') && words(1).includes('Super Breaker'), [title(), words(1)])
+  save('mining')
+  await answer(3)
+  check('a row that does nothing leaves the page there', title().startsWith('flint:rows:§6MINING'), title())
+  await answer(BELOW + 1)
+  check('its best players', title().includes('BEST PLAYERS') && shown.content === '§7Mining' && words(0).includes('1. BedSkills'), [title(), words(0)])
+  save('best')
+  await answer(TAB + 1)
+  check('abilities', title().includes('ABILITIES') && words(3).includes('Ready'), [title(), words(3)])
+  save('abilities')
+  await answer(TAB + 4)
+  check('help', title().includes('HOW IT WORKS'), title())
+  save('help')
+  await answer(TAB)
+  await answer(BELOW + 2)
+  check('a switch switches', words(BELOW + 2).endsWith('§aOn'), words(BELOW + 2))
+  await answer(BELOW + 2)
+  check('and back', words(BELOW + 2).endsWith('§7Off'), words(BELOW + 2))
+  await answer(TAB + 3)
+  check('no party yet', shown.content.includes('no party'), shown.content)
+  await answer(BELOW)
+  check('starting one asks for its name', shown && shown.type === 'custom_form', shown)
+  await answer(['Diggers'])
+  check('and there it is', title().includes('Diggers') && words(0).includes('BedSkills'), [title(), words(0)])
+  save('party')
+  await answer(BELOW + 1)
+  check('leaving asks first', shown && shown.type === 'modal', shown)
+  await answer(true)
+  check('and leaves', shown.content.includes('no party'), shown.content)
+  got.modal_form_request = []
+  got.container_open = []
+  c.queue('modal_form_response', { form_id: shown.id, has_response_data: false, has_cancel_reason: true, cancel_reason: 'closed' })
+  await sleep(700)
+  check('closing it closes it', !(got.modal_form_request || []).length)
+  await run('/skills plain', 3000)
+  check('the plain menu is a chest', (got.container_open || []).length > 0 && !(got.modal_form_request || []).length, (got.container_open || []).length)
+  await run('/skills plain', 3000)
+  check('and the panel comes back', read() && title().includes('SKILLS'), title())
+  c.close()
+  process.exit(failed ? 1 : 0)
+}
+setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 90000)
+main()
