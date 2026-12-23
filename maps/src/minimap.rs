@@ -45,9 +45,19 @@ const SECOND_ROW: [&str; 21] = [
     "bad_omen", "wind_charged", "weaving", "oozing", "infested", "trial_omen", "raid_omen", "freezing",
 ];
 
-/// How far from the top the minimap stands. The game shows the icons of a player's effects
-/// in the top right corner, 24 pixels high in two rows (at 1 and at 27): it goes below them.
-pub fn down<'a>(corner: ScreenCorner, effects: impl Iterator<Item = &'a str>) -> u8 {
+/// How far from the side and from the top the minimap stands. Both games show the icons of a
+/// player's effects at the top right: Bedrock in a column down the side, so there it stands
+/// beside them.
+pub fn place<'a>(corner: ScreenCorner, bedrock: bool, mut effects: impl Iterator<Item = &'a str>) -> (i32, u8) {
+    match corner {
+        ScreenCorner::Top => (0, 3),
+        ScreenCorner::TopRight if bedrock => (if effects.next().is_some() { 31 } else { 3 }, 3),
+        _ => (3, down(corner, effects)),
+    }
+}
+
+/// Java's icons are 24 pixels high in two rows (at 1 and at 27): it goes below them.
+fn down<'a>(corner: ScreenCorner, effects: impl Iterator<Item = &'a str>) -> u8 {
     if corner != ScreenCorner::TopRight {
         return 3;
     }
@@ -364,6 +374,9 @@ mod tests {
         assert_eq!(down(ScreenCorner::TopRight, &["minecraft:speed", "minecraft:night_vision"]), 27);
         assert_eq!(down(ScreenCorner::TopRight, &["minecraft:poison", "minecraft:speed"]), 53);
         assert_eq!(down(ScreenCorner::TopLeft, &["minecraft:poison"]), 3);
+        let place = |corner, bedrock, ids: &[&str]| super::place(corner, bedrock, ids.iter().copied());
+        assert_eq!([place(ScreenCorner::TopRight, false, &["minecraft:speed"]), place(ScreenCorner::Top, false, &["minecraft:speed"])], [(3, 27), (0, 3)]);
+        assert_eq!([place(ScreenCorner::TopRight, true, &["minecraft:speed"]), place(ScreenCorner::TopRight, true, &[]), place(ScreenCorner::TopLeft, true, &["minecraft:speed"])], [(31, 3), (3, 3), (3, 3)]);
     }
 
     #[test]

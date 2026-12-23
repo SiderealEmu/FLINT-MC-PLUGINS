@@ -45,8 +45,10 @@ follows when there is time. Nothing is generated for the map.
 
 | | |
 |---|---|
-| Java, with the server's resource pack | On the screen, in a corner |
-| Java without the pack, Bedrock | A map to hold: `/minimap item` |
+| Java and Bedrock, with the server's resource packs | On the screen, in a corner |
+| Without the packs, or Bedrock on a Flint older than its pictures for Bedrock | A map to hold: `/minimap item` |
+
+The packs come from the server by themselves when a player joins and says yes to them.
 
 It shows the land around the player, other players, places and the player's own waypoints.
 Under ground it shows the cave around them. `/minimap settings` opens a form for size,
@@ -57,6 +59,10 @@ not want this can turn it off for all with `enabled = false` under `[minimap]`. 
 right corner it moves down while the game shows the icons of potion effects there. A server
 cannot know how wide a player's window is, so in wide windows the minimap stands a little in
 from the side.
+
+On Bedrock the picture is a title that the server's pack draws in the corner. The game has one
+title at a time: while another shows, such as the name of a biome, the minimap stands still.
+It moves to the left while the game shows the icons of potion effects.
 
 ## Commands
 
