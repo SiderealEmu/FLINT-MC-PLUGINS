@@ -6,7 +6,8 @@ Only parts of the Nether where nobody has been yet are new.
 """
 adds = [
   "Eleven Nether biomes, from quartz caves to a frozen valley",
-  "Ten kinds of buildings with loot",
+  "Thirteen kinds of buildings with loot",
+  "A safe town in the Nether, with people who trade",
   "Stronger monsters, each with a trick of its own",
   "Bosses that wait to be called",
   "New weapons, tools, armour and food",
@@ -34,6 +35,13 @@ Magma Rifts: deep cracks, fire and falling lava
 Soulfrost: ice, snow and soul fire
 Gilded Hollows: gold in the walls, and piglins who mind it
 Weeping Spires: towers of crying obsidian, watched by endermen
+"""
+[[spoilers]]
+title = "Places worth finding"
+text = """
+Lanternhold: a round vault with lights in its wall. No monster comes inside. The smith and the wayfarer sell things you find nowhere else for emeralds, and the hall has a charged respawn anchor.
+Hushed Shrine: a frozen camp. Its keepers rise when you come near. The last one leaves a key for the vault.
+Lost Caravan: raiders sit at the fire. Open the cage and the wayfarer trades with you.
 """
 [[spoilers]]
 title = "The bosses and how to call them"

@@ -1,5 +1,5 @@
 """The buildings: drawn piece by piece, joined by jigsaw blocks into a different whole each time."""
-import math
+import json, math
 
 from common import NS, Byte, Canvas, FILES, Double, mc, put
 
@@ -125,10 +125,22 @@ def battlements(c, x0, z0, x1, z1, y, wall, cap):
 
 
 POOLS = {}
+# These have pits in their floors, or hang, and keep all their depth.
+DEEP = ('citadel/bridge', 'reliquary/pit', 'foundry/smelter', 'shrine/shrine')
+
+
+def settle(c):
+    """Leave one layer of a foundation under the floor (y = 4). The land comes up to a piece's lowest layer, so with all
+    of it a door would hang four blocks in the air."""
+    down = lambda d: {(x, y - 3, z): v for (x, y, z), v in d.items() if y >= 3}
+    c.b, c.nbt = down(c.b), down(c.nbt)
+    c.entities = [((x, y - 3, z), n) for (x, y, z), n in c.entities]
 
 
 def piece(c, name, pool, weight=1, processors='minecraft:empty'):
     c.finish()
+    if name not in DEEP:
+        settle(c)
     size = c.save(name, fit=False)
     assert max(size) <= 48, (name, size)
     POOLS.setdefault(pool, []).append({'weight': weight, 'element': {
@@ -145,6 +157,8 @@ def structure(name, pool, biomes, spacing, separation, salt, height, size=1, rea
 
 
 VANILLA = ('nether_wastes', 'soul_sand_valley', 'crimson_forest', 'warped_forest', 'basalt_deltas')
+BOSSES = ('cinder_king', 'pale_abbot', 'slagbeast')
+NEW = ('quartz_steppe', 'ashfall', 'sulfur_fens', 'red_dunes', 'charwood', 'mushroom_vault', 'hanging_gardens', 'magma_rifts', 'soulfrost', 'gilded_hollows', 'weeping_spires')
 SETS = []
 
 
@@ -367,7 +381,7 @@ def citadel():
         c.box(1, 4, 1, 1, 4, d - 2, 'magma_block')
     side('vault', 13, 13, vault)
 
-    structure('cinder_citadel', P + '/keep', ['nether_wastes', 'ashfall', 'charwood', 'basalt_deltas', 'red_dunes', 'crimson_forest'], 34, 14, 641180331, between(34, 46), size=5, reach=110)
+    structure('cinder_citadel', P + '/keep', ['nether_wastes', 'ashfall', 'charwood', 'basalt_deltas', 'red_dunes', 'crimson_forest'], 22, 9, 641180331, between(34, 46), size=5, reach=110)
 
 
 def altar(c, x, y, z, ring):
@@ -485,7 +499,7 @@ def reliquary():
         for q in ((5, 5), (w - 6, 5)):
             c.mob(q[0], 5, q[1], 'vindicator', tags=['emberdeep_guard'])
     cell('sanctum', sanctum, 25, 25, 12, pool='/sanctum')
-    structure('pale_reliquary', P + '/start', ['soul_sand_valley', 'soulfrost', 'weeping_spires', 'warped_forest'], 32, 12, 218804417, between(36, 58), size=6, reach=100,
+    structure('pale_reliquary', P + '/start', ['soul_sand_valley', 'soulfrost', 'weeping_spires', 'warped_forest'], 20, 8, 218804417, between(36, 58), size=6, reach=100,
               adapt='encapsulate')
 
 
@@ -574,7 +588,7 @@ def foundry():
         c.chest(1, 5, d - 2, 'foundry_treasure', 'east')
         c.chest(w - 2, 5, d - 2, 'foundry_treasure', 'west')
     line('core', core, end=True, w=17, d=17, h=10, pool='/core')
-    structure('ember_foundry', P + '/start', ['gilded_hollows', 'magma_rifts', 'ashfall', 'basalt_deltas', 'quartz_steppe'], 30, 12, 73650214, between(33, 48), size=5, reach=90)
+    structure('ember_foundry', P + '/start', ['gilded_hollows', 'magma_rifts', 'ashfall', 'basalt_deltas', 'quartz_steppe'], 22, 9, 73650214, between(33, 48), size=5, reach=90)
 
 
 # ================================================================ single buildings
@@ -614,7 +628,7 @@ def observatory():
     for q in ((m - 4, m - 5), (m + 4, m - 5), (m, m + 6)):
         c.mob(q[0], 5, q[1], 'piglin', IsImmuneToZombification=Byte(1), tags=['emberdeep_scholar'])
     piece(c, 'observatory/dome', 'observatory')
-    structure('glass_observatory', 'observatory', ['quartz_steppe', 'weeping_spires', 'soulfrost'], 22, 8, 990341276, between(38, 60))
+    structure('glass_observatory', 'observatory', ['quartz_steppe', 'weeping_spires', 'soulfrost'], 17, 6, 990341276, between(38, 60))
 
 
 def barrow():
@@ -642,7 +656,7 @@ def barrow():
     c.chest(m, 5, n - 2, 'barrow', 'north')
     c.chest(1, 5, n - 2, 'barrow', 'east')
     piece(c, 'barrow/tomb', 'barrow')
-    structure('bone_barrow', 'barrow', ['red_dunes', 'soul_sand_valley'], 20, 7, 445019283, between(36, 56))
+    structure('bone_barrow', 'barrow', ['red_dunes', 'soul_sand_valley'], 15, 5, 445019283, between(36, 56))
 
 
 def tower():
@@ -679,7 +693,7 @@ def tower():
         c.set(m + 2, 29, m, 'lectern[facing=west,has_book=false,powered=false]', {'id': 'minecraft:lectern'})
         c.chest(m - 2, 29, m + 2, 'tower_top', 'east')
         piece(c, f'tower/tower{v + 1}', 'tower')
-    structure('wayfarers_tower', 'tower', ['nether_wastes', 'crimson_forest', 'warped_forest', 'charwood', 'ashfall', 'mushroom_vault', 'sulfur_fens', 'gilded_hollows'], 18, 7, 130477621, between(38, 52), adapt='beard_thin')
+    structure('wayfarers_tower', 'tower', ['nether_wastes', 'crimson_forest', 'warped_forest', 'charwood', 'ashfall', 'mushroom_vault', 'sulfur_fens', 'gilded_hollows'], 13, 5, 130477621, between(38, 52), adapt='beard_thin')
 
 
 def small():
@@ -710,7 +724,7 @@ def small():
     c.chest(6, 6, 2, 'hut', 'west')
     c.mob(4, 6, 4, 'witch')
     piece(c, 'hut/hut', 'hut')
-    structure('fen_hut', 'hut', ['sulfur_fens'], 12, 4, 380216654, between(34, 60), adapt='beard_thin')
+    structure('fen_hut', 'hut', ['sulfur_fens'], 9, 3, 380216654, between(34, 60), adapt='beard_thin')
 
     # a piglin camp
     for v in range(3):
@@ -739,7 +753,7 @@ def small():
         for q in ((6, 7), (10, 9), (8, 11)):
             c.mob(q[0], 5, q[1], 'piglin', IsImmuneToZombification=Byte(1))
         piece(c, f'camp/camp{v + 1}', 'camp')
-    structure('gold_camp', 'camp', ['crimson_forest', 'gilded_hollows', 'nether_wastes', 'quartz_steppe', 'red_dunes'], 14, 5, 827720166, between(36, 64), adapt='beard_thin')
+    structure('gold_camp', 'camp', ['crimson_forest', 'gilded_hollows', 'nether_wastes', 'quartz_steppe', 'red_dunes'], 10, 4, 827720166, between(36, 64), adapt='beard_thin')
 
     # a burnt waystation, half gone
     c = Build('ruin')
@@ -756,7 +770,7 @@ def small():
     c.set(6, 5, 6, 'chiseled_polished_blackstone')
     c.spawner(6, 5, 9, 'wither_skeleton', 'skeleton')
     piece(c, 'ruin/ruin', 'ruin')
-    structure('charred_ruin', 'ruin', ['charwood', 'ashfall', 'nether_wastes', 'soul_sand_valley', 'basalt_deltas'], 13, 5, 556102988, between(36, 60), adapt='beard_thin')
+    structure('charred_ruin', 'ruin', ['charwood', 'ashfall', 'nether_wastes', 'soul_sand_valley', 'basalt_deltas'], 9, 3, 556102988, between(36, 60), adapt='beard_thin')
 
     # a pagoda that hangs with the gardens
     c = Build('shrine')
@@ -775,7 +789,366 @@ def small():
     c.chest(6, 2, 10, 'shrine', 'north')
     c.mob(6, 4, 4, 'cave_spider')
     piece(c, 'shrine/shrine', 'shrine')
-    structure('hanging_shrine', 'shrine', ['hanging_gardens'], 11, 4, 607733120, between(78, 86), adapt='none')
+    structure('hanging_shrine', 'shrine', ['hanging_gardens'], 10, 4, 607733120, between(78, 86), adapt='none')
+
+
+# ================================================================ Lanternhold
+def villager(c, x, y, z, name, work, look, tag=None, offers=()):
+    """Somebody who lives here. A master of their trade, so that no level brings them other offers."""
+    data = {'CustomName': name, 'VillagerData': {'type': mc(look), 'profession': mc(work), 'level': 5}, 'Xp': 250}
+    if offers:
+        stack = lambda s: {'id': mc(s[0]), 'count': s[1]}
+        data['Offers'] = {'Recipes': [{'buy': stack(a), 'sell': stack(b), 'maxUses': 1000000, 'uses': 0, 'xp': 0, 'rewardExp': Byte(1), 'priceMultiplier': 0.0} for a, b in offers]}
+    c.mob(x, y, z, 'villager', **data, **({'tags': [tag]} if tag else {}))
+
+
+def lanternhold():
+    """A round vault that keeps the Nether out, and a small town under it."""
+    m, R = 23, 22
+    c = Build('lanternhold')
+    far = lambda x, z: max(abs(x - m), abs(z - m), (abs(x - m) + abs(z - m)) / 1.5)
+    vault = lambda t, r, y: y + 11 * math.sqrt(max(0, 1 - (t / r) ** 2))
+    rib = lambda x, z: x == m or z == m or abs(x - m) == abs(z - m)
+    ceiling = {}
+    for x in range(47):
+        for z in range(47):
+            t = far(x, z)
+            if t > R:
+                continue
+            for y in range(0, 28):
+                if y <= vault(t, R, 14):
+                    inside = t <= R - 2 and y > 4 and y <= vault(t, R - 2, 12)
+                    lining = t <= R - 1 and y > 4 and y <= vault(t, R - 1, 13)
+                    c.set(x, y, z, 'air' if inside else 'polished_basalt[axis=y]' if rib(x, z) else c.pick({'mud_bricks': 6, 'packed_mud': 3, 'bricks': 2} if lining else {'polished_blackstone_bricks': 7, 'blackstone': 3, 'cracked_polished_blackstone_bricks': 2}))
+                    if inside:
+                        ceiling[x, z] = y
+            if t <= R - 2:
+                c.set(x, 4, z, c.pick({'polished_tuff': 6, 'tuff_bricks': 5, 'packed_mud': 2} if t > 9 else {'mud_bricks': 6, 'bricks': 2, 'packed_mud': 2}))
+    # From outside, lights in the wall and one on top say that somebody lives here.
+    for x in range(47):
+        for z in range(47):
+            if R - 1 < far(x, z) <= R and (x * 2 + z) % 9 == 0 and abs(x - m) > 3 and abs(z - m) > 3:
+                c.set(x, 10, z, 'ochre_froglight[axis=y]')
+                c.set(x, 9, z, 'chiseled_polished_blackstone')
+                c.set(x, 11, z, 'chiseled_polished_blackstone')
+    c.box(m - 1, 25, m - 1, m + 1, 25, m + 1, 'shroomlight')
+    c.box(m - 1, 26, m - 1, m + 1, 26, m + 1, 'polished_blackstone_brick_wall')
+    c.box(m, 26, m, m, 27, m, 'shroomlight')
+    # The open floor in the middle: a lantern laid in stone. Nothing stands within six blocks.
+    for x in range(m - 6, m + 7):
+        for z in range(m - 6, m + 7):
+            d = round(math.hypot(x - m, z - m))
+            if d <= 6:
+                c.set(x, 4, z, {0: 'shroomlight', 1: 'resin_bricks', 2: 'resin_bricks', 3: 'polished_blackstone', 4: 'mud_bricks', 5: 'mud_bricks', 6: 'polished_blackstone'}[d])
+    for z in list(range(1, m - 6)) + list(range(m + 7, 46)):
+        c.box(m - 1, 4, z, m + 1, 4, z, 'polished_blackstone_bricks')
+    # Two gates. Players open them; nothing that hunts here can.
+    for z, out in ((2, -1), (44, 1)):
+        c.box(m - 1, 5, z - 1, m + 1, 7, z + 1, 'air')
+        for x in (m - 2, m + 2):
+            c.box(x, 5, z - 1, x, 8, z + 1, 'polished_basalt[axis=y]')
+        c.box(m - 2, 8, z - 1, m + 2, 8, z + 1, 'chiseled_polished_blackstone')
+        c.box(m - 1, 7, z, m + 1, 7, z, 'iron_bars')
+        for x in (m - 1, m, m + 1):
+            c.set(x, 5, z, f'crimson_fence_gate[facing={"south" if out > 0 else "north"},in_wall=false,open=false,powered=false]')
+        edge = z + 2 * out
+        c.box(m - 2, 4, edge, m + 2, 4, edge, 'polished_blackstone_bricks')
+        c.box(m - 2, 5, edge, m + 2, 9, edge, 'air')
+        for x in (m - 2, m + 2):
+            c.set(x, 5, edge, 'polished_blackstone_brick_wall')
+            c.set(x, 6, edge, 'lantern[hanging=false,waterlogged=false]')
+    # The hall, open to the square.
+    x0, x1, z0, z1 = 15, 31, 4, 13
+    c.box(x0, 4, z0, x1, 4, z1, 'crimson_planks')
+    c.walls(x0, 5, z0, x1, 10, z1, {'mud_bricks': 6, 'packed_mud': 2})
+    for x in (x0, 19, 27, x1):
+        for z in (z0, z1):
+            c.box(x, 5, z, x, 10, z, 'stripped_crimson_stem[axis=y]')
+    c.box(20, 5, z1, 26, 8, z1, 'air')
+    c.box(m - 1, 5, z0, m + 1, 7, z0, 'air')
+    c.box(x0, 11, z0, x1, 11, z1, 'crimson_planks')
+    for x in range(x0, x1 + 1):
+        c.set(x, 12, z0, slab('crimson'))
+        c.set(x, 12, z1, slab('crimson'))
+    for side, x in (('west', 17), ('east', 29)):
+        c.box(x, 5, 7, x, 5, 11, slab('crimson', 'top'))
+        for z in range(7, 12):
+            for dx, f in ((-1, 'west'), (1, 'east')):
+                c.set(x + dx, 5, z, stairs('warped', f))
+        for z in (8, 10):
+            c.set(x, 6, z, 'candle[candles=3,lit=true,waterlogged=false]')
+        for z in (7, 11):
+            c.set(x, 10, z, 'lantern' + HANG)
+    c.box(16, 5, 5, 17, 7, 5, 'bookshelf')
+    c.set(18, 5, 5, 'lectern[facing=south,has_book=false,powered=false]', {'id': 'minecraft:lectern'})
+    c.set(30, 5, 5, 'smoker[facing=south,lit=true]', {'id': 'minecraft:smoker'})
+    c.set(29, 5, 5, 'campfire[facing=south,lit=true,signal_fire=false,waterlogged=false]')
+    c.chest(28, 5, 5, 'pantry', kind='barrel')
+    c.set(20, 5, 12, 'respawn_anchor[charges=4]')
+    c.set(26, 5, 12, 'chiseled_polished_blackstone')
+    c.set(26, 6, 12, 'lantern[hanging=false,waterlogged=false]')
+    c.box(m - 1, 4, z0, m + 1, 4, z1, 'red_nether_bricks')
+    villager(c, 27, 5, 6, 'Bram the Cook', 'butcher', 'savanna', offers=[(('porkchop', 6), ('emerald', 1)), (('emerald', 1), ('cooked_porkchop', 5)), (('emerald', 1), ('golden_carrot', 3)), (('nether_wart', 16), ('emerald', 1)), (('emerald', 3), ('golden_apple', 1))])
+
+    # The homes, each with its door to the square.
+    def home(cx, cz, wood, face, inside):
+        log = f'stripped_{wood}_stem[axis=y]'
+        c.box(cx - 3, 4, cz - 3, cx + 3, 4, cz + 3, f'{wood}_planks')
+        c.walls(cx - 3, 5, cz - 3, cx + 3, 8, cz + 3, {'mud_bricks': 5, 'packed_mud': 3})
+        for x in (cx - 3, cx + 3):
+            for z in (cz - 3, cz + 3):
+                c.box(x, 5, z, x, 8, z, log)
+        for x in (cx - 3, cx + 3):
+            c.box(x, 6, cz, x, 7, cz, 'orange_stained_glass_pane')
+        for k in range(3):
+            for x in range(cx - 3, cx + 4):
+                c.set(x, 9 + k, cz - 3 + k, stairs(wood, 'south'))
+                c.set(x, 9 + k, cz + 3 - k, stairs(wood, 'north'))
+            for x in (cx - 3, cx + 3):
+                c.box(x, 9 + k, cz - 2 + k, x, 9 + k, cz + 2 - k, f'{wood}_planks')
+        c.box(cx - 3, 12, cz, cx + 3, 12, cz, slab(wood))
+        z = cz + (3 if face == 'south' else -3)
+        for y, half in ((5, 'lower'), (6, 'upper')):
+            c.set(cx, y, z, f'{wood}_door[facing={BACK[face]},half={half},hinge=left,open=false,powered=false]')
+        c.set(cx, 8, cz, 'lantern' + HANG)
+        c.set(cx, 9, cz, CHAIN)
+        c.box(cx, 10, cz, cx, 11, cz, CHAIN)
+        inside(cx, cz)
+
+    def weaver(x, z):
+        c.box(x - 1, 5, z - 1, x + 1, 5, z + 1, 'orange_carpet')
+        c.set(x - 2, 5, z - 2, 'loom[facing=south]')
+        c.box(x + 2, 5, z - 2, x + 2, 6, z - 2, 'red_wool')
+        c.set(x + 2, 5, z + 1, slab('warped', 'top'))
+        c.chest(x - 2, 5, z + 2, 'lanternhold', kind='barrel')
+
+    def keeper(x, z):
+        c.box(x - 2, 5, z - 2, x + 2, 6, z - 2, 'bookshelf')
+        c.set(x, 5, z - 2, 'chiseled_bookshelf[facing=south,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]', {'id': 'minecraft:chiseled_bookshelf'})
+        c.set(x + 2, 5, z + 1, 'cartography_table')
+        c.box(x - 1, 5, z, x + 1, 5, z + 1, 'cyan_carpet')
+
+    def brewer(x, z):
+        c.set(x - 2, 5, z + 2, 'brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]', {'id': 'minecraft:brewing_stand'})
+        c.set(x - 1, 5, z + 2, 'water_cauldron[level=3]')
+        c.chest(x + 2, 5, z + 2, 'pantry', kind='barrel')
+        c.box(x, 5, z, x + 1, 5, z + 1, 'purple_carpet')
+
+    def family(x, z):
+        c.set(x + 2, 5, z + 2, 'crafting_table')
+        c.set(x + 1, 5, z + 2, 'furnace[facing=north,lit=false]', {'id': 'minecraft:furnace'})
+        c.box(x - 2, 5, z + 1, x - 2, 5, z + 2, slab('crimson', 'top'))
+        c.set(x - 2, 6, z + 2, 'potted_crimson_fungus')
+        c.box(x - 1, 5, z - 1, x + 1, 5, z, 'red_carpet')
+        c.chest(x - 2, 5, z - 2, 'lanternhold', kind='barrel')
+    home(11, 11, 'warped', 'south', weaver)
+    home(35, 11, 'crimson', 'south', keeper)
+    home(11, 35, 'crimson', 'north', brewer)
+    home(35, 35, 'warped', 'north', family)
+    # The forge: a roof on posts, and fire under it.
+    c.box(4, 4, 18, 11, 4, 28, {'polished_blackstone': 3, 'blackstone': 2})
+    for x in (4, 11):
+        for z in (18, 28):
+            c.box(x, 5, z, x, 8, z, 'polished_blackstone_brick_wall')
+    c.box(4, 9, 18, 11, 9, 28, slab('cut_copper'))
+    c.box(5, 9, 21, 7, 9, 25, 'air')
+    c.box(4, 5, 21, 4, 8, 25, 'bricks')
+    for z in (21, 25):
+        c.box(4, 5, z, 6, 8, z, 'bricks')
+    c.box(4, 9, 21, 7, 9, 25, 'bricks')
+    c.box(5, 10, 22, 6, 13, 24, 'bricks')
+    c.box(5, 4, 22, 5, 4, 24, 'magma_block')
+    c.set(5, 5, 23, 'lava_cauldron')
+    for z in (22, 24):
+        c.set(5, 5, z, 'blast_furnace[facing=east,lit=true]', {'id': 'minecraft:blast_furnace'})
+    c.set(9, 5, 21, 'anvil[facing=west]')
+    c.set(9, 5, 25, 'smithing_table')
+    c.set(5, 5, 19, 'grindstone[face=floor,facing=east]')
+    c.chest(5, 5, 27, 'lanternhold_forge', kind='barrel')
+    for z in (19, 27):
+        c.set(9, 8, z, 'lantern' + HANG)
+        c.set(9, 9, z, 'waxed_cut_copper')
+    villager(c, 8, 5, 23, 'Oda the Smith', 'weaponsmith', 'desert', 'emberdeep_smith', [(('gold_ingot', 6), ('emerald', 1)), (('coal', 16), ('emerald', 1)), (('emerald', 4), ('iron_pickaxe', 1)), (('emerald', 2), ('fire_charge', 6))])
+    # The market corner: three stalls under striped cloth.
+    for z, colour, goods in ((18, 'orange', 'shroomlight'), (22, 'yellow', 'melon'), (26, 'red', 'nether_wart_block')):
+        for x in (37, 41):
+            for q in (z, z + 2):
+                c.box(x, 5, q, x, 7, q, 'crimson_fence')
+        for x in range(37, 42):
+            for q in range(z, z + 3):
+                c.set(x, 8, q, f'{colour}_wool' if x % 2 else 'white_wool')
+        c.box(37, 5, z + 1, 37, 5, z + 1, slab('crimson', 'top'))
+        c.set(38, 5, z, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel'})
+        c.set(41, 5, z + 1, goods)
+        c.set(41, 6, z + 1, 'lantern[hanging=false,waterlogged=false]')
+    villager(c, 39, 5, 19, 'Sefa the Lampwright', 'cleric', 'jungle', offers=[(('glowstone_dust', 12), ('emerald', 1)), (('emerald', 1), ('lantern', 4)), (('emerald', 1), ('soul_lantern', 4)), (('emerald', 2), ('shroomlight', 3)), (('emerald', 5), ('ender_pearl', 1))])
+    villager(c, 39, 5, 27, 'Tamsin the Wayfarer', 'cartographer', 'savanna', 'emberdeep_wayfarer', [(('leather', 6), ('emerald', 1)), (('emerald', 2), ('compass', 1)), (('emerald', 4), ('obsidian', 4)), (('emerald', 6), ('saddle', 1))])
+    # A garden and a pen on either side of the street.
+    c.box(16, 4, 33, 20, 4, 38, 'soul_sand')
+    for x in range(16, 21):
+        for z in range(33, 39):
+            c.set(x, 5, z, f'nether_wart[age={c.r.randint(1, 3)}]' if x != 18 else 'air')
+    c.box(18, 4, 33, 18, 4, 38, 'polished_tuff')
+    c.box(27, 4, 33, 30, 4, 38, 'moss_block')
+    c.walls(26, 5, 32, 31, 5, 39, 'crimson_fence')
+    c.set(26, 5, 35, 'crimson_fence_gate[facing=west,in_wall=false,open=false,powered=false]')
+    for x, z in ((28, 34), (29, 36), (28, 37)):
+        c.mob(x, 5, z, 'chicken')
+    villager(c, m + 5, 5, m + 9, 'Exile', 'none', 'desert')
+    villager(c, m - 6, 5, m - 7, 'Exile', 'none', 'savanna')
+    for z in (15, 40):
+        c.mob(m + (3 if z < 20 else -1), 5, z, 'iron_golem', PlayerCreated=Byte(1), CustomName='Lantern Warden')
+    # And the lanterns: the town's sky.
+    for x in range(5, 43, 4):
+        for z in range(5, 43, 4):
+            x1, z1 = x + c.r.randint(-1, 1), z + c.r.randint(-1, 1)
+            top = ceiling.get((x1, z1))
+            if top is None or math.hypot(x1 - m, z1 - m) < 5:
+                continue
+            under = max(y for y in range(4, top + 1) if y == 4 or c.get(x1, y, z1) != 'air')
+            low = max(under + 4, 10)
+            if low >= top:
+                continue
+            y = c.r.randint(low, min(top - 1, low + 6))
+            c.box(x1, y + 1, z1, x1, top, z1, CHAIN)
+            c.set(x1, y, z1, c.r.choice(['lantern'] * 5 + ['soul_lantern']) + HANG)
+    top = ceiling[m, m]
+    c.box(m, 17, m, m, top, m, CHAIN)
+    c.box(m - 2, 16, m, m + 2, 16, m, 'crimson_fence')
+    c.box(m, 16, m - 2, m, 16, m + 2, 'crimson_fence')
+    for dx, dz in ((-2, 0), (2, 0), (0, -2), (0, 2), (0, 0)):
+        c.set(m + dx, 15, m + dz, 'lantern' + HANG)
+    piece(c, 'lanternhold/hold', 'lanternhold')
+    calm = {kind: {'bounding_box': 'full', 'spawns': []} for kind in ('monster', 'creature', 'ambient', 'misc')}
+    structure('lanternhold', 'lanternhold', [*VANILLA, *NEW], 19, 8, 913540277, between(38, 52), adapt='beard_box', spawns=calm)
+
+
+# ================================================================ places on the old road
+def hushed_shrine():
+    """A camp the frost took in its sleep. Its people are ice, and somebody still keeps the lamp."""
+    n, m = 27, 13
+    c = Build('hushed')
+    pale = {'snow_block': 6, 'packed_ice': 3, 'soul_soil': 2, 'calcite': 1}
+    for x in range(n):
+        for z in range(n):
+            d = math.hypot(x - m, z - m) + c.r.random() * .8
+            if d < 13:
+                c.box(x, 1 if d < 11 else 2, z, x, 3, z, {'packed_ice': 3, 'soul_soil': 2})
+                c.set(x, 4, z, c.pick(pale))
+                c.box(x, 5, z, x, 12 - int(d / 3), z, 'air')
+                if 4 < d < 12 and c.r.random() < .3:
+                    c.set(x, 5, z, f'snow[layers={c.r.randint(1, 3)}]')
+    # teeth of ice that grew inwards round the camp
+    for i in range(15):
+        a = i * math.tau / 15 + c.r.random() * .2
+        if abs(math.sin(a / 2)) < .15:
+            continue
+        x, z, h = m + math.cos(a) * 12, m + math.sin(a) * 12, c.r.randint(3, 8)
+        c.line((x, 4, z), (x - math.cos(a) * h * .35, 4 + h, z - math.sin(a) * h * .35), {'packed_ice': 4, 'blue_ice': 1})
+    # the shrine
+    for k in range(2):
+        c.box(m - 4 + k, 5 + k, m - 4 + k, m + 4 - k, 5 + k, m + 4 - k, {'calcite': 3, 'smooth_quartz': 2})
+        for t in range(-4 + k, 5 - k):
+            c.set(m + t, 5 + k, m - 4 + k, stairs('quartz', 'south'))
+            c.set(m + t, 5 + k, m + 4 - k, stairs('quartz', 'north'))
+            c.set(m - 4 + k, 5 + k, m + t, stairs('quartz', 'east'))
+            c.set(m + 4 - k, 5 + k, m + t, stairs('quartz', 'west'))
+    for i, (x, z) in enumerate(((m - 2, m - 2), (m + 2, m - 2), (m + 2, m + 2), (m - 2, m + 2))):
+        h = (12, 12, 9, 12)[i]
+        c.box(x, 7, z, x, h, z, 'quartz_pillar[axis=y]')
+    c.box(m - 2, 13, m - 2, m + 2, 13, m - 2, 'chiseled_quartz_block')
+    c.box(m - 2, 13, m - 1, m - 2, 13, m + 2, 'chiseled_quartz_block')
+    c.set(m, 12, m - 2, 'soul_lantern' + HANG)
+    c.set(m - 2, 12, m, 'soul_lantern' + HANG)
+    key = {'minecraft:custom_name': 'Hushed Key', 'minecraft:lore': ['It makes no sound when it falls.']}
+    hushed = lambda kind, head: {'id': mc(kind), 'CustomName': 'Hushed One', 'Silent': Byte(1), 'equipment': {'head': {'id': mc(head), 'count': 1}}, 'drop_chances': {'head': 0.0}}
+    config = {'simultaneous_mobs': 3.0, 'simultaneous_mobs_added_per_player': 1.0, 'total_mobs': 8.0, 'total_mobs_added_per_player': 3.0, 'ticks_between_spawn': 30, 'spawn_range': 5,
+              'spawn_potentials': [{'data': {'entity': hushed('stray', 'packed_ice')}, 'weight': 3}, {'data': {'entity': hushed('wither_skeleton', 'packed_ice')}, 'weight': 1}],
+              'loot_tables_to_eject': [{'data': f'{NS}:spawners/hushed_key', 'weight': 1}]}
+    c.set(m, 7, m, 'trial_spawner[ominous=false,trial_spawner_state=inactive]', {'id': 'minecraft:trial_spawner', 'normal_config': config, 'ominous_config': config, 'required_player_range': 12, 'target_cooldown_length': 36000})
+    c.set(m, 7, m - 2, 'vault[facing=south,ominous=false,vault_state=inactive]', {'id': 'minecraft:vault', 'config': {'loot_table': f'{NS}:chests/hushed_shrine', 'key_item': {'id': 'minecraft:trial_key', 'count': 1, 'components': key}, 'activation_range': 4.0, 'deactivation_range': 4.5}})
+    put(f'{NS}/loot_table/spawners/hushed_key', {'type': 'minecraft:chest', 'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'minecraft:trial_key', 'modifier': {'type': 'minecraft:set_components', 'components': key}}]}]})
+    # the camp: tents, a fire that went out, and those who sat at it
+    for x, z in ((4, 9), (21, 7), (6, 20)):
+        for k in range(3):
+            for q in range(-1, 2):
+                c.set(x - 2 + k, 5 + k, z + q, 'white_wool')
+                c.set(x + 2 - k, 5 + k, z + q, 'white_wool' if (k, q) != (1, 0) else 'light_gray_wool')
+        c.box(x, 5, z - 1, x, 6, z + 1, 'air')
+    c.set(19, 5, 19, 'soul_campfire[facing=north,lit=false,signal_fire=false,waterlogged=false]')
+    for i, (x, z) in enumerate(((17, 20), (19, 22), (21, 20), (20, 17), (9, 23), (14, 21), (8, 6), (23, 12))):
+        c.set(x, 5, z, 'packed_ice')
+        c.set(x, 6, z, 'ice' if i % 3 else 'packed_ice')
+        c.set(x, 7, z, f'skeleton_skull[powered=false,rotation={(i * 5) % 16}]', {'id': 'minecraft:skull'})
+    c.chest(21, 5, 8, 'hushed_camp', 'south')
+    c.chest(6, 5, 21, 'hushed_camp', 'south')
+    piece(c, 'hushed/shrine', 'hushed')
+    structure('hushed_shrine', 'hushed', ['soulfrost', 'soul_sand_valley', 'warped_forest', 'weeping_spires', 'quartz_steppe', 'nether_wastes'], 12, 5, 264019583, between(36, 58), adapt='beard_thin')
+
+
+def lost_caravan():
+    """Two wagons on an old road. One wayfarer lived, in a cage, with the raiders at the fire."""
+    l, w = 37, 17
+    m = w // 2
+    c = Build('caravan')
+    for x in range(l):
+        for z in range(w):
+            edge = abs(z - m) + c.r.random() * 1.5 + max(0, 3 - x, x - l + 4) * .8
+            if edge < 9:
+                c.box(x, 1, z, x, 3, z, {'blackstone': 3, 'netherrack': 4})
+                c.set(x, 4, z, c.pick({'polished_blackstone_bricks': 4, 'cracked_polished_blackstone_bricks': 4, 'gravel': 3, 'blackstone': 2} if abs(z - m) <= 2 else {'netherrack': 5, 'blackstone': 3, 'gravel': 1}))
+                c.box(x, 5, z, x, 12 - int(max(0, edge - 4)), z, 'air')
+    # way marks of the Wayfarers, one still lit
+    for x, lit in ((4, False), (18, True), (32, False)):
+        c.box(x, 5, m - 4, x, 7, m - 4, 'polished_blackstone_brick_wall')
+        c.set(x, 8, m - 4, 'chiseled_polished_blackstone')
+        c.set(x, 9, m - 4, 'lantern[hanging=false,waterlogged=false]' if lit else 'polished_blackstone_button[face=floor,facing=north,powered=false]')
+
+    def wagon(x, cloth, broken):
+        c.box(x, 6, m - 1, x + 6, 6, m + 1, 'dark_oak_planks')
+        for q in (x + 1, x + 5):
+            for z in (m - 2, m + 2):
+                if not (broken and q == x + 5 and z > m):
+                    c.box(q, 5, z, q, 6, z, 'dark_oak_log[axis=z]')
+        for q in range(x, x + 7):
+            for z in (m - 1, m + 1):
+                c.set(q, 7, z, 'dark_oak_fence')
+            if not broken or q < x + 4:
+                for z, y in ((m - 1, 8), (m, 9), (m + 1, 8)):
+                    if c.r.random() < .85:
+                        c.set(q, y, z, f'{cloth}_wool' if q % 3 else 'white_wool')
+        c.box(x + 7, 5, m, x + 8, 5, m, 'dark_oak_fence')
+    wagon(4, 'cyan', False)
+    c.chest(5, 7, m, 'lost_caravan', kind='barrel')
+    c.chest(8, 7, m, 'lost_caravan', kind='barrel')
+    wagon(14, 'light_blue', True)
+    c.chest(15, 7, m, 'lost_caravan', kind='barrel')
+    for x, z in ((21, m + 2), (20, m + 4), (12, m + 4)):
+        c.set(x, 5, z, 'barrel[facing=east,open=true]', {'id': 'minecraft:barrel'})
+    c.set(20, 5, m + 3, 'dark_oak_log[axis=x]')
+    # what pulled them
+    for x in (24, 25, 26):
+        c.set(x, 5, m, 'bone_block[axis=x]')
+        for z in (m - 1, m + 1):
+            c.box(x, 5, z, x, 6, z, 'bone_block[axis=y]') if x != 25 else None
+    c.set(27, 5, m, 'skeleton_skull[powered=false,rotation=4]', {'id': 'minecraft:skull'})
+    # the cage and the fire
+    c.box(27, 5, m + 3, 31, 5, m + 7, 'air')
+    c.box(27, 4, m + 3, 31, 4, m + 7, 'polished_blackstone')
+    c.walls(28, 5, m + 4, 30, 6, m + 6, 'iron_bars')
+    c.box(28, 7, m + 4, 30, 7, m + 6, slab('polished_blackstone'))
+    c.set(29, 5, m + 4, 'crimson_fence_gate[facing=north,in_wall=false,open=false,powered=false]')
+    c.set(29, 6, m + 4, 'crimson_fence')
+    villager(c, 29, 5, m + 5, 'Ivo the Wayfarer', 'cartographer', 'savanna', 'emberdeep_wayfarer', [(('leather', 6), ('emerald', 1)), (('emerald', 2), ('compass', 1)), (('emerald', 4), ('obsidian', 4)), (('emerald', 6), ('saddle', 1))])
+    c.set(24, 4, m + 5, 'netherrack')
+    c.set(24, 5, m + 5, 'campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]')
+    for x, z, kind in ((22, m + 5, 'piglin'), (24, m + 3, 'piglin'), (25, m + 6, 'piglin'), (27, m + 2, 'piglin_brute')):
+        c.mob(x, 5, z, kind, IsImmuneToZombification=Byte(1), CustomName='Road Raider', tags=['emberdeep_guard'])
+    for i in range(8):
+        x, z = c.r.randint(2, l - 4), m + c.r.randint(-2, 2)
+        c.set(x, 4, z, 'suspicious_gravel[dusted=0]', {'id': 'minecraft:brushable_block', 'LootTable': f'{NS}:archaeology/lost_caravan'})
+    piece(c, 'caravan/caravan', 'caravan')
+    structure('lost_caravan', 'caravan', ['nether_wastes', 'crimson_forest', 'warped_forest', 'basalt_deltas', 'ashfall', 'charwood', 'red_dunes', 'gilded_hollows', 'sulfur_fens', 'mushroom_vault'], 11, 4, 708812346, between(36, 58), adapt='beard_thin')
 
 
 # ================================================================ loot
@@ -827,11 +1200,42 @@ def loot():
     table('chests/camp', ((2, 5), basic), ((1, 3), food), ((0, 1), arms))
     table('chests/ruin', ((2, 5), basic), ((0, 2), [item('charcoal', 6, 2, 8), item('wither_skeleton_skull', 1), item('bone', 6, 1, 5), item('flint_and_steel', 3), book(3, 10, 24)]))
     table('chests/shrine', ((3, 5), [item('glow_berries', 10, 3, 9), item('moss_block', 6, 2, 8), item('spore_blossom', 5, 1, 2), item('emerald', 6, 1, 6), item('honeycomb', 4, 1, 4), item('golden_carrot', 5, 1, 4)]), ((1, 2), fine))
+    lamp = [item('lantern', 8, 1, 4), item('candle', 6, 1, 5), item('glowstone_dust', 8, 2, 8), item('string', 6, 1, 5), item('leather', 6, 1, 4), item('paper', 5, 1, 6), item('emerald', 4, 1, 3), item('orange_wool', 5, 1, 4)]
+    table('chests/lanternhold', ((2, 4), lamp), ((1, 2), food))
+    table('chests/lanternhold_forge', ((2, 4), metal))
+    table('chests/hushed_camp', ((3, 5), [item('snowball', 8, 4, 12), item('bone', 7, 1, 5), item('leather', 6, 1, 4), item('soul_torch', 8, 4, 12), item('bread', 6, 1, 4), item('packed_ice', 6, 2, 6), item('emerald', 5, 1, 4), item('ghast_tear', 3)]), ((0, 1), arms))
+    table('chests/hushed_shrine', ((1, 1), [item('diamond', 8, 3, 6), item('ancient_debris', 5, 1, 2), item('enchanted_golden_apple', 1), item('totem_of_undying', 2), book(6, 28, 38)]), ((1, 2), fine), ((2, 3), pale))
+    table('chests/lost_caravan', ((3, 5), [item('leather', 7, 2, 6), item('compass', 4), item('map', 5), item('emerald', 8, 1, 6), item('iron_ingot', 8, 2, 7), item('white_wool', 6, 2, 6), item('saddle', 3), item('spyglass', 2), item('obsidian', 5, 2, 5), item('ender_pearl', 4, 1, 2)]), ((1, 2), food), ((0, 1), arms))
+    table('archaeology/lost_caravan', ((1, 1), [item('gold_nugget', 6), item('iron_nugget', 6), item('compass', 2), item('emerald', 4), item('paper', 4), item('diamond', 1), item('golden_carrot', 3)]), kind='archaeology')
+
+
+# Who gives way to whom, the strongest first, and how far in chunks each reaches from its spot.
+# A building keeps off those before it that can stand in the same biome, so no two ever meet.
+REACH = {'lanternhold': 3, 'cinder_citadel': 5, 'pale_reliquary': 5, 'ember_foundry': 5, 'glass_observatory': 2, 'hushed_shrine': 1, 'lost_caravan': 2, 'bone_barrow': 1, 'wayfarers_tower': 1, 'gold_camp': 1, 'charred_ruin': 1, 'hanging_shrine': 1, 'fen_hut': 1}
+
+
+def zones(name):
+    """What a building keeps off, the first of them for servers that know only the game's own single zone."""
+    land = lambda n: set(json.loads(FILES[f'{NS}/worldgen/structure/{n}.json'])['biomes'])
+    order = list(REACH)
+    # No fortress's monsters come into Lanternhold. Fortresses reach further than anything of ours.
+    game = [('minecraft:nether_complexes', 6 if name == 'lanternhold' else 4 + REACH[name])]
+    own = [(f'{NS}:{o}', REACH[o] + REACH[name]) for o in order[:order.index(name)] if land(o) & land(name)]
+    return [{'other_set': o, 'chunk_count': n} for o, n in own[:1] + game + own[1:]]
 
 
 def build():
-    citadel(); reliquary(); foundry(); observatory(); barrow(); tower(); small(); loot()
+    citadel(); reliquary(); foundry(); observatory(); barrow(); tower(); small(); lanternhold(); hushed_shrine(); lost_caravan(); loot()
     for pool, elements in POOLS.items():
         put(f'{NS}/worldgen/template_pool/{pool}', {'fallback': f'{NS}:citadel/ends' if pool == 'citadel/ways2' else 'minecraft:empty', 'elements': elements})
     for name, spacing, separation, salt in SETS:
-        put(f'{NS}/worldgen/structure_set/{name}', {'placement': {'type': 'minecraft:random_spread', 'spacing': spacing, 'separation': separation, 'salt': salt}, 'structures': [{'structure': f'{NS}:{name}', 'weight': 1}]})
+        first, *more = zones(name)
+        put(f'{NS}/worldgen/structure_set/{name}', {
+            'placement': {'type': 'minecraft:random_spread', 'spacing': spacing, 'separation': separation, 'salt': salt, 'exclusion_zone': first, 'flint:exclusion_zones': more},
+            'structures': [{'structure': f'{NS}:{name}', 'weight': 1}]})
+        # Without a display nobody sees it: it is how the plugin hears who comes to a building.
+        put(f'{NS}/advancement/found/{name}', {'criteria': {'there': {'trigger': 'minecraft:location', 'conditions': {'player': {
+            'type': 'minecraft:entity_properties', 'entity': 'this', 'predicate': {'minecraft:location': {'structures': f'{NS}:{name}'}}}}}}})
+    # What the plugin itself gives: other plugins can ask the server who has been where, and who beat whom.
+    for what in [f'found/{b}' for b in NEW] + [f'beat/{b}' for b in BOSSES]:
+        put(f'{NS}/advancement/{what}', {'criteria': {'done': {'trigger': 'minecraft:impossible'}}})
