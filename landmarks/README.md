@@ -30,6 +30,21 @@ It is an original design: no part of it comes from another mod or data pack.
 The ones in bold are where bosses sleep. Things that hang in the sky have vines or a ladder down to
 the ground, or can be reached with a Feather Charm.
 
+Each place has a size, and the bigger it is, the farther it is to the next one of its size:
+
+| Size | Never closer than | Places on land and at sea |
+|---|---|---|
+| Small | 80 blocks | Everything by the wayside, Diving Bell |
+| Medium | 225 blocks | Windmill, Lighthouse, Arcanist's Tower, Bandit Fort, Crossroads Inn, Jade Pagoda, Airship Wreck, Hedge Maze, Stilt Village, Drowned Statue, Coral Court, Ship in the Ice |
+| Large | 430 blocks | Old Castle, Ruined Abbey, Grand Colosseum, Dragon Bones, Broken Viaduct, Ghost Galleon |
+| Colossal | 900 blocks | Sitting Colossus, Black Monolith, Ziggurat of the Sun, Frost Citadel, Elder Tree, Skyhold, Deep Hold, Sunken Cathedral |
+
+Things in the sky and below the ground have the same distances among themselves. Large things
+stay away from villages, and small ones from large ones. A place is made only where the
+ground is level enough for its size, so nothing stands at the edge of a cliff. This last needs a
+Flint server with [FLINT-MC PR 41](https://github.com/SiderealEmu/FLINT-MC/pull/41); an older
+one makes places on steep ground too.
+
 Every kind of place has a goal in the advancements. The first time a player finds one, its
 name is shown, and it is put on the maps if [Maps](../maps) is there. `/landmarks` opens a
 journal of what was found and beaten.
@@ -95,8 +110,8 @@ Every weapon can also be made: its boss's trophy, a diamond tool and five Relic 
 `/place structure landmarks:<place>` puts a whole place where you stand. Its seal works after
 an operator has touched it once.
 
-`plugins/landmarks/config.toml` says how many places there are (all together, and for each of the five
-kinds), which to leave out, how strong the bosses are, how long a seal sleeps, and whether names are
+`plugins/landmarks/config.toml` says how many places there are (all together, for each size and for
+each of the five kinds), which to leave out, how strong the bosses are, how long a seal sleeps, and whether names are
 shown and places go onto the maps.
 
 ## How it is made

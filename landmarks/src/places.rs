@@ -4,7 +4,7 @@ use crate::config::World;
 use crate::list::PLACES;
 use std::collections::BTreeMap;
 
-/// Where a place stands. Each kind has a grid of its own, so they do not crowd out each other.
+/// Where a place stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
     Wayside,
@@ -16,6 +16,7 @@ pub enum Group {
 
 pub const GROUPS: [Group; 5] = [Group::Wayside, Group::Land, Group::Sea, Group::Sky, Group::Under];
 
+/// How big it is, which says how far it is to the next of its size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Size {
     Small,
@@ -69,62 +70,165 @@ impl Group {
         }
     }
 
-    /// The grid: chunks from one to the next on average, the fewest between two, and a number
-    /// that keeps it apart from other grids.
-    fn grid(self) -> (f64, f64, u32) {
+    fn wanted(self, w: &World) -> f64 {
         match self {
-            Group::Wayside => (9.0, 4.0, 482_210_617),
-            Group::Land => (17.0, 9.0, 731_902_548),
-            Group::Sea => (24.0, 9.0, 120_665_934),
-            Group::Sky => (30.0, 12.0, 918_273_640),
-            Group::Under => (13.0, 5.0, 365_024_771),
+            Group::Wayside => w.wayside,
+            Group::Land => w.land,
+            Group::Sea => w.sea,
+            Group::Sky => w.sky,
+            Group::Under => w.under,
+        }
+    }
+}
+
+pub const SIZES: [Size; 4] = [Size::Small, Size::Medium, Size::Large, Size::Colossal];
+
+impl Size {
+    pub fn id(self) -> &'static str {
+        match self {
+            Size::Small => "small",
+            Size::Medium => "medium",
+            Size::Large => "large",
+            Size::Colossal => "colossal",
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Size::Small => "Small",
+            Size::Medium => "Medium",
+            Size::Large => "Large",
+            Size::Colossal => "Colossal",
         }
     }
 
     fn wanted(self, w: &World) -> f64 {
         w.density
             * match self {
-                Group::Wayside => w.wayside,
-                Group::Land => w.land,
-                Group::Sea => w.sea,
-                Group::Sky => w.sky,
-                Group::Under => w.under,
+                Size::Small => w.small,
+                Size::Medium => w.medium,
+                Size::Large => w.large,
+                Size::Colossal => w.colossal,
             }
     }
 
-    /// The structure set of this group, or none when it is left out. `with_land`: there is a
-    /// set for `land` that small things keep away from.
-    pub fn set(self, w: &World, with_land: bool) -> Option<String> {
-        let many = self.wanted(w);
-        let of: Vec<String> = PLACES
-            .iter()
-            .filter(|p| p.group == self && !w.without.iter().any(|o| o == p.id))
-            .map(|p| format!("{{\"structure\":\"landmarks:{}\",\"weight\":{}}}", p.id, p.weight))
-            .collect();
-        if many < 0.01 || of.is_empty() {
-            return None;
+    /// The grid of this size, in chunks: from one spot to the next on average, and the
+    /// fewest between two. The bigger, the farther apart. Many spots stay empty, because the
+    /// ground is too steep, so places are farther from each other than the first number says.
+    fn grid(self) -> (f64, f64) {
+        match self {
+            Size::Small => (10.0, 6.0),
+            Size::Medium => (22.0, 15.0),
+            Size::Large => (36.0, 28.0),
+            Size::Colossal => (63.0, 58.0),
         }
-        let (spacing, separation, salt) = self.grid();
-        // Twice as many need a grid finer by the root of two.
-        let spacing = (spacing / many.sqrt()).round().clamp(3.0, 400.0);
-        let separation = (separation / many.sqrt()).round().clamp(1.0, spacing - 1.0);
-        let away = match self {
-            // Villages first: nothing large is put into one.
-            Group::Land => ",\"exclusion_zone\":{\"other_set\":\"minecraft:villages\",\"chunk_count\":8}",
-            Group::Wayside if with_land => ",\"exclusion_zone\":{\"other_set\":\"landmarks:land\",\"chunk_count\":5}",
-            _ => "",
-        };
-        Some(format!(
-            "{{\"structures\":[{}],\"placement\":{{\"type\":\"minecraft:random_spread\",\"spacing\":{spacing},\"separation\":{separation},\"salt\":{salt}{away}}}}}",
-            of.join(",")
-        ))
     }
+
+    /// What keeps the grids apart from each other.
+    fn salt(self) -> u32 {
+        match self {
+            Size::Small => 482_210_617,
+            Size::Medium => 731_902_548,
+            Size::Large => 120_665_934,
+            Size::Colossal => 918_273_640,
+        }
+    }
+
+    /// Other sets this one keeps away from, and by how many chunks. The game itself knows only
+    /// the first; Flint looks at all of them.
+    fn away(self, level: Level) -> &'static [(&'static str, u32)] {
+        match (level, self) {
+            (Level::Ground, Size::Small) => &[("landmarks:medium", 4), ("landmarks:large", 6), ("landmarks:colossal", 8)],
+            (Level::Ground, Size::Medium) => &[("minecraft:villages", 6), ("landmarks:large", 8), ("landmarks:colossal", 11)],
+            (Level::Ground, Size::Large) => &[("minecraft:villages", 7), ("landmarks:colossal", 11)],
+            (Level::Ground, Size::Colossal) => &[("minecraft:villages", 7)],
+            (Level::Sky, Size::Small) => &[("landmarks:small", 6)],
+            (Level::Sky, Size::Medium) => &[("landmarks:medium", 13), ("landmarks:large", 10), ("landmarks:colossal", 13), ("landmarks:large_sky", 10)],
+            (Level::Sky, Size::Large | Size::Colossal) => &[("landmarks:large", 16), ("landmarks:colossal", 16)],
+            (Level::Below, _) => &[],
+        }
+    }
+}
+
+/// Places of one size are in one set, whatever land they like: only that keeps every two of
+/// them apart. But what hangs in the sky or lies in caves fits nearly everywhere, and would
+/// take every spot the ground is too steep for, so those have sets of their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Level {
+    Ground,
+    Sky,
+    Below,
+}
+
+impl Level {
+    const ALL: [Level; 3] = [Level::Ground, Level::Sky, Level::Below];
+
+    fn of(group: Group) -> Level {
+        match group {
+            Group::Wayside | Group::Land | Group::Sea => Level::Ground,
+            Group::Sky => Level::Sky,
+            Group::Under => Level::Below,
+        }
+    }
+
+    fn ending(self) -> &'static str {
+        match self {
+            Level::Ground => "",
+            Level::Sky => "_sky",
+            Level::Below => "_below",
+        }
+    }
+}
+
+/// The set of all places of a size on one level: how far apart, and the list of them. None when
+/// nothing is left in it.
+fn set(w: &World, size: Size, level: Level) -> Option<(f64, f64, String)> {
+    let of: Vec<(&Place, f64)> = PLACES
+        .iter()
+        .filter(|p| p.size == size && Level::of(p.group) == level && !w.without.iter().any(|o| o == p.id))
+        .map(|p| (p, p.weight as f64 * p.group.wanted(w)))
+        .filter(|(_, much)| *much > 0.0)
+        .collect();
+    // Twice as many of one kind are also more places all together.
+    let usual: u32 = of.iter().map(|(p, _)| p.weight).sum();
+    let many = size.wanted(w) * of.iter().map(|(_, much)| much).sum::<f64>() / usual.max(1) as f64;
+    if many < 0.01 {
+        return None;
+    }
+    // Few things hang in the sky: nothing there is ever turned down for the ground.
+    let many = if level == Level::Sky { many * 0.35 } else { many };
+    let list = of.iter().map(|(p, much)| format!("{{\"structure\":\"landmarks:{}\",\"weight\":{}}}", p.id, (much * 10.0).round().max(1.0))).collect::<Vec<_>>();
+    let (spacing, separation) = size.grid();
+    // Twice as many need a grid finer by the root of two.
+    let spacing = (spacing / many.sqrt()).round().clamp(3.0, 1500.0);
+    Some((spacing, (separation / many.sqrt()).round().clamp(1.0, spacing - 1.0), list.join(",")))
 }
 
 /// The structure sets as world files.
 pub fn sets(w: &World) -> BTreeMap<String, String> {
-    let with_land = Group::Land.set(w, false).is_some();
-    GROUPS.iter().filter_map(|g| Some((format!("landmarks/worldgen/structure_set/{}.json", g.id()), g.set(w, with_land)?))).collect()
+    let mut found = Vec::new();
+    for size in SIZES {
+        for (i, level) in Level::ALL.into_iter().enumerate() {
+            if let Some(set) = set(w, size, level) {
+                found.push((format!("landmarks:{}{}", size.id(), level.ending()), size.salt() + 77 * i as u32, size.away(level), set));
+            }
+        }
+    }
+    let there = |other: &str| !other.starts_with("landmarks:") || found.iter().any(|(id, ..)| id == other);
+    let zone = |(other, chunks): &(&str, u32)| format!("{{\"other_set\":\"{other}\",\"chunk_count\":{chunks}}}");
+    let file = |(id, salt, away, (spacing, separation, list)): &(String, u32, &[(&str, u32)], (f64, f64, String))| {
+        let away: Vec<String> = away.iter().filter(|(other, _)| there(other)).map(zone).collect();
+        let away = match away.as_slice() {
+            [] => String::new(),
+            [one] => format!(",\"exclusion_zone\":{one}"),
+            [one, more @ ..] => format!(",\"exclusion_zone\":{one},\"flint:exclusion_zones\":[{}]", more.join(",")),
+        };
+        (
+            format!("landmarks/worldgen/structure_set/{}.json", id.trim_start_matches("landmarks:")),
+            format!("{{\"structures\":[{list}],\"placement\":{{\"type\":\"minecraft:random_spread\",\"spacing\":{spacing},\"separation\":{separation},\"salt\":{salt}{away}}}}}"),
+        )
+    };
+    found.iter().map(file).collect()
 }
 
 pub fn named(id: &str) -> Option<usize> {
@@ -165,15 +269,30 @@ mod tests {
 
     #[test]
     fn sets_follow_the_config() {
+        let file = |all: &BTreeMap<String, String>, n: &str| all[&format!("landmarks/worldgen/structure_set/{n}.json")].clone();
         let all = sets(&World::default());
-        assert_eq!(all.len(), 5);
-        assert!(all["landmarks/worldgen/structure_set/wayside.json"].contains("landmarks:land"));
-        let some = sets(&World { land: 0.0, without: vec!["old_well".into()], ..World::default() });
-        assert_eq!(some.len(), 4);
-        let wayside = &some["landmarks/worldgen/structure_set/wayside.json"];
-        assert!(!wayside.contains("old_well") && !wayside.contains("landmarks:land"));
-        let many = sets(&World { density: 4.0, ..World::default() });
-        assert!(many["landmarks/worldgen/structure_set/wayside.json"].contains("\"spacing\":5,\"separation\":2"), "{many:?}");
+        assert_eq!(all.len(), 8);
+        for p in PLACES {
+            assert_eq!(all.values().filter(|s| s.contains(&format!("\"landmarks:{}\"", p.id))).count(), 1, "{}", p.id);
+        }
+        assert!(file(&all, "small").contains("landmarks:medium") && file(&all, "large").contains("minecraft:villages"));
+        assert!(!file(&all, "medium_below").contains("exclusion"));
+        let some = sets(&World { medium: 0.0, sea: 0.0, without: vec!["old_well".into()], ..World::default() });
+        assert_eq!(some.len(), 5);
+        let small = file(&some, "small");
+        assert!(!small.contains("old_well") && !small.contains("diving_bell") && !small.contains("landmarks:medium"));
+        assert!(file(&sets(&World { density: 4.0, ..World::default() }), "small").contains("\"spacing\":5,\"separation\":3"));
+        // More at sea makes more places, and more of them sea places.
+        let sea = file(&sets(&World { sea: 4.0, ..World::default() }), "medium");
+        assert!(sea.contains("\"landmarks:coral_court\",\"weight\":400") && sea.contains("\"landmarks:windmill\",\"weight\":100") && !sea.contains("\"spacing\":22"));
+    }
+
+    #[test]
+    fn the_bigger_the_farther_apart() {
+        for two in SIZES.windows(2) {
+            let ((a, b), (c, d)) = (two[0].grid(), two[1].grid());
+            assert!(c >= a * 1.6 && d >= b * 1.8, "{two:?}");
+        }
     }
 
     #[test]

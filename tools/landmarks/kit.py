@@ -490,6 +490,34 @@ def between(a, b):
 
 SETS = {}  # set -> [(id, weight)]
 
+# How uneven the ground may be where a place of a size stands: blocks from the lowest to the
+# highest, the most it may jump within six blocks, the deepest water, and how far around the place that is asked
+# for. Flint reads it (`flint:level_ground`); the game itself passes over keys it does not know.
+LEVEL = {'small': (4, 4, 1, 3), 'medium': (8, 5, 1, 4), 'large': (12, 6, 2, 6), 'colossal': (22, 7, 3, 6)}
+
+
+def level_ground(id, group, size, builds, height):
+    hm = height.get('project_start_to_heightmap')
+    lo = [min(b.size()[0][k] for b in builds) for k in range(3)]
+    hi = [max(b.size()[1][k] for b in builds) for k in range(3)]
+    # What hangs in the sky or lies in caves does not care.
+    if not hm or lo[1] > 1 or id in FLOATS:
+        return {}
+    most, jump, water, around = LEVEL[size]
+    radius = max(hi[0], hi[2], -lo[0], -lo[2])
+    radius, most = UNEVEN.get(id, (radius, most))
+    rule = {'radius': radius + around, 'max_difference': most, 'max_step': jump}
+    if group != 'sea' and id not in WET:
+        rule['max_water'] = water
+    return {'flint:level_ground': rule}
+
+
+FLOATS = ('sky_ruin', 'sky_orchard', 'sky_lake', 'cloud_shrine', 'sky_corsair', 'star_observatory')
+WET = ('fishers_dock', 'lighthouse', 'stilt_village', 'ice_hut')
+# Only the gate of the Deep Hold is above the ground, a pyramid's foot may lie in a slope; a viaduct is there to cross a dip, but
+# not a gorge. Ships need water all round. The rest have a radius of their own size.
+UNEVEN = {'deep_hold': (24, 12), 'sun_ziggurat': (40, 24), 'frost_citadel': (34, 22), 'sitting_colossus': (36, 22), 'broken_viaduct': (49, 18), 'ghost_galleon': (32, 1), 'frozen_ship': (19, 1)}
+
 
 def place(id, name, about, builds, lands, group, weight, size, height=None, adapt='none', step='surface_structures', boss=None, spawns=None, icon='stone'):
     """Make a structure of one canvas, or of several to choose from (each no larger than a tile)."""
@@ -524,7 +552,7 @@ def place(id, name, about, builds, lands, group, weight, size, height=None, adap
         height = dict(height, start_height={'absolute': height['start_height']['absolute'] + min(b.size()[0][1] for b in builds)})
     put(f'{NS}/worldgen/structure/{id}', {
         'type': 'minecraft:jigsaw', 'biomes': f'#{NS}:has_structure/{id}', 'step': step, 'spawn_overrides': spawns or {}, 'start_pool': pool, 'size': max(1, depth),
-        'max_distance_from_center': 128 if adapt == 'none' else 116, 'use_expansion_hack': False, 'terrain_adaptation': adapt, **height})
+        'max_distance_from_center': 128 if adapt == 'none' else 116, 'use_expansion_hack': False, 'terrain_adaptation': adapt, **height, **level_ground(id, group, size, builds, height)})
     put(f'{NS}/tags/worldgen/biome/has_structure/{id}', {'values': [v if v.startswith('#') else mc(v) for v in lands]})
     SETS.setdefault(group, []).append((id, weight))
     blocks = max(len(b.b) for b in builds)
