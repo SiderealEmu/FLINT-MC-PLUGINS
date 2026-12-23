@@ -17,7 +17,9 @@ begins_by_itself = true
 protected = true
 # No monsters come up by themselves in it.
 safe = true
-# How far from the world spawn it is looked for, in blocks.
+# How far from the world spawn it is looked for, in blocks. It only ever goes into land that
+# nobody has been in, so that nothing players built is in its way. Where all of this is
+# explored, it goes further out. An operator can choose the spot: /saga hearth here.
 nearest = 90
 farthest = 520
 
