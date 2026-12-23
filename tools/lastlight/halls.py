@@ -7,7 +7,7 @@ from base import NS
 from kit import SIDES, TAU, candle, lamp, slab, stairs
 
 HUSH = {f'{NS}:hushstone_bricks': 9, f'{NS}:hushstone': 3}
-RIND = {'end_stone_bricks': 9, 'end_stone': 2}
+RIND = {'end_stone_bricks': 9, 'smooth_sandstone': 2}  # no bare end stone: chorus would grow on it
 PURPUR = {'purpur_block': 8, 'end_stone_bricks': 1}
 PLANK = f'{NS}:gloam_planks'
 LOG = f'{NS}:gloam_log[axis=y]'
@@ -22,6 +22,8 @@ ROD = 'end_rod[facing=up]'
 own = lambda *b: [f'{NS}:{x}' for x in b]
 OPEN = own('moonmoss_meadow', 'starfall_fields', 'dust_sea', 'glass_wastes', 'rimeglass_shelf', 'chorus_tangle') + ['end_highlands', 'end_midlands']
 LANDS = OPEN + own('gloamwood', 'umbral_reach')
+# Where nothing big is likely to stand in the way of something small.
+CALM = own('moonmoss_meadow', 'dust_sea', 'gloamwood', 'umbral_reach') + ['end_highlands', 'end_midlands']
 
 
 class Build(kit.Build):
@@ -50,6 +52,13 @@ class Build(kit.Build):
                 if (x, y, z) not in self.b:
                     self.set(x, y, z, s if full else 'end_stone')
 
+    def shift(self, by):
+        """Everything moved along z: the ground is looked at around the origin."""
+        at = lambda p: (p[0], p[1], p[2] + by)
+        self.b = {at(p): s for p, s in self.b.items()}
+        self.nbt = {at(p): n for p, n in self.nbt.items()}
+        self.entities = [(at(p), n) for p, n in self.entities]
+
     def sign(self, x, y, z, facing):
         """A sign with nothing on it."""
         self.set(x, y, z, f'pale_oak_wall_sign[facing={facing},waterlogged=false]', {'id': 'minecraft:sign'})
@@ -67,6 +76,10 @@ class Build(kit.Build):
 
 
 NOBODY = {'monster': {'bounding_box': 'full', 'spawns': []}}
+
+
+# How far around and how uneven the ground may be under the great ones: their walls go deep.
+kit.UNEVEN.update(unwritten_archive=(34, 24), dragon_graveyard=(26, 14), shattered_court=(20, 18))
 
 
 def wayfarers_rest():
@@ -104,7 +117,7 @@ def wayfarers_rest():
         c.flag(5, 1, 5, 'cyan', 6)
         c.stand(5)
         out.append(c)
-    kit.place('wayfarers_rest', "Wayfarer's Rest", 'A fire that still burns, a bed, and a stone that remembers the way home.', out, LANDS, 'wayside', 14, 'medium', kit.on_ground(), spawns=NOBODY, icon='lodestone')
+    kit.place('wayfarers_rest', "Wayfarer's Rest", 'A fire that still burns, a bed, and a stone that remembers the way home.', out, CALM, 'wayside', 22, 'medium', kit.on_ground(), spawns=NOBODY, icon='lodestone')
 
 
 def star_shrine():
@@ -124,7 +137,7 @@ def star_shrine():
         c.chest(0, 1, 2, 'shrine', 'south')
         c.stand(5)
         out.append(c)
-    kit.place('star_shrine', 'Star Shrine', 'They left a piece of the sky on a stone, and gifts beside it.', out, LANDS, 'wayside', 12, 'small', kit.on_ground(), icon='end_rod')
+    kit.place('star_shrine', 'Star Shrine', 'They left a piece of the sky on a stone, and gifts beside it.', out, CALM, 'wayside', 12, 'small', kit.on_ground(), icon='end_rod')
 
 
 def waylight():
@@ -177,7 +190,7 @@ def silent_stones():
         c.mob(2, 1, 2, f'{NS}:husher')
         c.stand(5)
         out.append(c)
-    kit.place('silent_stones', 'The Silent Stones', 'Every stone has a plate for a name. Every plate is empty.', out, own('umbral_reach', 'moonmoss_meadow', 'starfall_fields') + ['end_midlands'], 'wayside', 10, 'small', kit.on_ground(), icon='pale_oak_sign')
+    kit.place('silent_stones', 'The Silent Stones', 'Every stone has a plate for a name. Every plate is empty.', out, own('umbral_reach', 'moonmoss_meadow', 'dust_sea') + ['end_midlands'], 'wayside', 10, 'small', kit.on_ground(), icon='pale_oak_sign')
 
 
 def voidfarer():
@@ -248,7 +261,7 @@ def dragon_graveyard():
     c.champion(0, 1, 2, 'shepherd')
     for x, z in ((4, -6), (-5, -2), (5, 12)):
         c.mob(x, 1, z, f'{NS}:riftstalker')
-    kit.place('dragon_graveyard', 'The First Dragon', 'Before the one everybody knows there was another. Something still herds what is left of her.', c, own('dust_sea', 'starfall_fields', 'moonmoss_meadow') + ['end_highlands', 'end_midlands'], 'land', 8, 'large', icon='bone_block')
+    kit.place('dragon_graveyard', 'The First Dragon', 'Before the one everybody knows there was another. Something still herds what is left of her.', c, own('dust_sea', 'starfall_fields', 'moonmoss_meadow') + ['end_highlands', 'end_midlands'], 'land', 13, 'large', icon='bone_block')
 
 
 def observatory():
@@ -326,7 +339,7 @@ def glass_garden():
     c.set(0, 1, -4, 'composter[level=4]')
     c.mob(1, 1, 6, f'{NS}:shardback')
     c.mob(-1, 1, -6, f'{NS}:shardback')
-    kit.place('glass_garden', 'The Glass Garden', 'The gardener is gone. The garden did not notice.', c, OPEN + own('gloamwood'), 'land', 8, 'medium', icon='magenta_stained_glass')
+    kit.place('glass_garden', 'The Glass Garden', 'The gardener is gone. The garden did not notice.', c, CALM + own('glass_wastes'), 'land', 8, 'medium', icon='magenta_stained_glass')
 
 
 def rime_vault():
@@ -353,7 +366,7 @@ def rime_vault():
     c.spawner(0, 1, 0, 'stray', f'{NS}:shardback')
     c.guard(3, 1, -5, 'stray', hand='bow', head='diamond_helmet', health=40)
     c.guard(-3, 1, -5, 'stray', hand='bow', head='diamond_helmet', health=40)
-    kit.place('rime_vault', 'The Rime Vault', 'What they could not carry they froze.', c, own('rimeglass_shelf'), 'land', 14, 'medium', icon='blue_ice')
+    kit.place('rime_vault', 'The Rime Vault', 'What they could not carry they froze.', c, own('rimeglass_shelf'), 'land', 26, 'medium', icon='blue_ice')
 
 
 def gloam_lodge():
@@ -477,6 +490,7 @@ def unwritten_archive():
         c.mob(x, y, z, f'{NS}:husher')
     c.spawner(11, 1, -20, f'{NS}:husher')
     c.spawner(-11, 1, 2, f'{NS}:gloamling')
+    c.shift(19)
     kit.place('unwritten_archive', 'The Unwritten Archive', 'Every name there ever was had a place here. The shelves are still standing.', c, LANDS, 'land', 12, 'large', boss='nameless', icon='chiseled_bookshelf')
 
 

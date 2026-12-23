@@ -1,10 +1,23 @@
 """The biomes: where they are, what they are made of, what grows and lives there."""
 from base import NS, mc, placing, put, state
-from biomes import AIR, BIOME, FEATURES, ORDER, SQUARE, T, VARIANTS, blocks, count, every, need, offset, placed, rarity, scatter, simple, solid, stand, tag, tri, uni
+from biomes import AIR, BIOME, FEATURES, FLOORS, ORDER, SQUARE, T, VARIANTS, blocks, count, every, need, offset, placed, rarity, scatter, simple, solid, tag, tri, uni
 
 OWN = f'{NS}:'
 GROUND = ['end_stone', OWN + 'gloam_turf', OWN + 'moonmoss', OWN + 'dust', OWN + 'hushstone']
 HERE = T('height_range', height=T('uniform', min_inclusive={'absolute': 8}, max_inclusive={'absolute': 200}))
+
+
+# What the places are built of: nothing big grows on it.
+BUILT = ['end_stone_bricks', 'smooth_sandstone', 'polished_andesite', 'polished_diorite', 'polished_deepslate', 'chiseled_deepslate', 'crying_obsidian', 'obsidian', 'bone_block',
+         *(OWN + b for b in ('hushstone_bricks', 'gloam_planks', 'starmetal_block'))]
+
+
+def stand(name, shapes, sink=2, layers=1, chance=1, room=6):
+    """Templates standing on the ground, sunk in a little. They come before the places, or they
+    would grow through the roofs."""
+    free = every(solid(-1), T('not', predicate=blocks(BUILT, -1)), AIR, tag('air', room // 2), tag('air', room))
+    placed(name, T('template', templates=[{'data': {'id': i}, 'weight': 1} for i, _ in VARIANTS[shapes]]),
+           [FLOORS(layers), *([rarity(chance)] if chance > 1 else []), need(free), offset(-sink), BIOME], 2)
 
 
 def ore(name, s, size, veins, rock=GROUND, lo=8, hi=200, hidden=0.0):
@@ -21,7 +34,7 @@ def afloat(name, shapes, chance, lo, hi):
 def features():
     # What shapes the ground comes first.
     afloat('reef_islets', 'reef_islet', 6, 40, 96)
-    stand('craters', 'crater', 0, 1, 3, 6)
+    stand('craters', 'crater', 0, 1, 5, 6)
     stand('dunes', 'dune', 0, 1, 2, 4)
     stand('isle_ponds', 'isle_pond', 2, 1, 6, 4)
 
@@ -79,12 +92,13 @@ GATE = 'minecraft:end_gateway_return'
 CHORUS = 'minecraft:chorus_plant'
 LAND = [-.45, 2]
 
-#   t heat, g growth, s strangeness, e how far inside an island, y storey: -2 halls, 0 land, 2 isles; c: -2 the middle of the End.
+#   t heat, g growth, s strangeness, e how far inside an island, y storey: -2 halls, 0 land, 2 isles; c: -2 the middle of the
+#   End, 0 the void under everything: a place whose ground is missing finds itself there, in a land it does not belong to, and is not made.
 BIOMES = [
     {'id': 'minecraft:the_end', 'at': [{'c': -2.0}]},
     {'id': 'minecraft:end_highlands', 'at': [{'t': 0.0, 'g': .12, 's': 0.0, 'e': [.1, 2], 'y': 0.0}]},
     {'id': 'minecraft:end_midlands', 'at': [{'t': .1, 'g': -.12, 's': 0.0, 'e': [-.2, .25], 'y': 0.0}]},
-    {'id': 'minecraft:end_barrens', 'at': [{'t': -.1, 'g': -.3, 's': -.05, 'e': [-.5, -.1], 'y': 0.0}]},
+    {'id': 'minecraft:end_barrens', 'at': [{'c': 0.0}, {'t': -.1, 'g': -.3, 's': -.05, 'e': [-.5, -.1], 'y': 0.0}]},
     {'id': 'minecraft:small_end_islands', 'at': [{'s': [-2, .02], 'e': [-2, -.45], 'y': 0.0}]},
     {'id': f'{NS}:void_reef', 'at': [{'s': [.02, 2], 'e': [-2, -.45], 'y': 0.0}], 'fog': '#2a1836', 'particle': ('end_rod', .0006),
      'blocks': {'floor': [('purpur_block', 'patches', .3), 'end_stone']},

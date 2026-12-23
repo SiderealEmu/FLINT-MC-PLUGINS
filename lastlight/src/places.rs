@@ -80,7 +80,7 @@ static SETS: [Set; 6] = [
     Set { id: "large", of: |p| above(p) && p.size == Size::Large, size: Size::Large, spacing: 22.0, separation: 14.0, salt: 482_377_303, away: &[("lastlight:colossal", 9), CITIES] },
     Set { id: "colossal", of: |p| above(p) && p.size == Size::Colossal, size: Size::Colossal, spacing: 34.0, separation: 24.0, salt: 482_377_404, away: &[CITIES] },
     Set { id: "sky", of: |p| p.group == Group::Sky, size: Size::Medium, spacing: 16.0, separation: 9.0, salt: 482_377_505, away: &[] },
-    Set { id: "under", of: |p| p.group == Group::Under, size: Size::Medium, spacing: 14.0, separation: 8.0, salt: 482_377_606, away: &[("lastlight:large", 5), ("lastlight:colossal", 5)] },
+    Set { id: "under", of: |p| p.group == Group::Under, size: Size::Medium, spacing: 19.0, separation: 10.0, salt: 482_377_606, away: &[("lastlight:large", 5), ("lastlight:colossal", 5)] },
 ];
 
 fn above(p: &Place) -> bool {

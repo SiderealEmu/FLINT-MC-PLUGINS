@@ -28,7 +28,8 @@ const REST: u64 = 6000;
 /// Why somebody waits to hear where a place is.
 enum Ask {
     Compass(i32),
-    Command,
+    /// An operator, or the console.
+    Command(Option<i32>),
 }
 
 pub struct Lastlight {
@@ -176,10 +177,16 @@ impl Plugin for Lastlight {
                     point(&p, place, at);
                 }
             }
-            Ask::Command => server::reply(&match at {
-                Some((x, z)) => format!("{} is at {x:.0} ~ {z:.0}, {:.0} blocks away.", PLACES[place].name, (x - from.x).hypot(z - from.z)),
-                None => format!("There is no {} anywhere near.", PLACES[place].name),
-            }),
+            Ask::Command(who) => {
+                let said = match at {
+                    Some((x, z)) => format!("{} is at {x:.0} ~ {z:.0}, {:.0} blocks away.", PLACES[place].name, (x - from.x).hypot(z - from.z)),
+                    None => format!("There is no {} anywhere near.", PLACES[place].name),
+                };
+                match who {
+                    Some(id) => server::send_message(id, &said),
+                    None => log(LogLevel::Info, &said),
+                }
+            }
         }
         Outcome::Allow
     }
@@ -360,7 +367,8 @@ impl Plugin for Lastlight {
         let Some(power) = projectile.data("star") else { return Outcome::Allow };
         if let Some(by) = shooter.map(By::Player) {
             let (to, damage) = if power == "full" { (3.2, 6.0) } else { (1.8, 2.0) };
-            self.fight.bursts.push(Burst { due: 0, at: projectile.location, from: 0.0, to, damage, element: Element::Star, then: Then::Nothing, by });
+            // A moment later, or whom the arrow hit would not feel it.
+            self.fight.bursts.push(Burst { due: server::current_tick() + 11, at: projectile.location, from: 0.0, to, damage, element: Element::Star, then: Then::Nothing, by });
         }
         projectile.remove();
         Outcome::Allow
@@ -460,7 +468,7 @@ impl Plugin for Lastlight {
                 };
                 let end = Location { dimension: Dimension::TheEnd, ..Location::new(0.0, 64.0, 0.0) };
                 let from = sender.player().map(|p| p.location).filter(|l| l.dimension == Dimension::TheEnd).unwrap_or(end);
-                if let Err(e) = self.look_for(place, from, Ask::Command) {
+                if let Err(e) = self.look_for(place, from, Ask::Command(sender.player().map(|p| p.id))) {
                     server::reply(&format!("§c{e}"));
                 }
             }
@@ -854,6 +862,10 @@ impl Lastlight {
     fn look_at_players(&mut self, players: &[Player]) {
         for p in players {
             let at = p.location.block();
+            // Somebody who just came is not waited for: asking after land would make it now.
+            if server::light(at).is_none() {
+                continue;
+            }
             if server::on_ground(p.id) && server::get_block_info(&server::get_block(at.offset(0, -1, 0))).is_some_and(|b| b.solid) {
                 self.safe.insert(p.id, p.location);
             }

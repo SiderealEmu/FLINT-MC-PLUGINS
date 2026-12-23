@@ -115,8 +115,8 @@ def build():
                         c.set(x, y, z, 'air')
                     for k in (1, 2):
                         c.set(x, floor - k, z, c.pick({'blackstone': 5, 'magma_block': 1, 'tuff': 3} if d < r * .55 else rock))
-                elif c.r.random() < .75:
-                    for y in range(0, c.r.randint(1, 2 + i // 3)):
+                elif c.r.random() < .5:
+                    for y in range(0, c.r.choice((1, 1, 1, 2))):
                         c.set(x, y, z, c.pick(rock))
         y = round(-r * .45)
         c.blob(0, y, 0, 1.3 + i * .3, 1.2 + i * .25, 1.3 + i * .3, {'blackstone': 4, ORE: 3, 'obsidian': 2, 'magma_block': 1}, .15)

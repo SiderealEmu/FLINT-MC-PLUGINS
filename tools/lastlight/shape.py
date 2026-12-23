@@ -76,7 +76,7 @@ def build(biomes):
     put(df + 'land', T('range_choice', input=T('slice', axis='y', coordinate=0, input=OUT), min_inclusive=0.0, max_exclusive=float(FAR), when_in_range=old(), when_out_of_range=new()))
     put(df + 'extras', far(most(bridges(), isles()), -1.0, FAR + 140))
     router = {'chunk_surface_level': 0.0, 'erosion': ISLANDS, 'temperature': f'{NS}:heat', 'vegetation': f'{NS}:growth', 'ridges': f'{NS}:strange',
-              'continents': far(2.0, -2.0), 'depth': storey(),
+              'continents': far(T('range_choice', input=Y, min_inclusive=-1.0, max_exclusive=6.0, when_in_range=0.0, when_out_of_range=2.0), -2.0), 'depth': storey(),
               'final_density': add(most(T('squeeze', input=cell(mul(T('blend_density', input=f'{NS}:land'), .64), 8, 4)), cell(f'{NS}:extras', 4, 4)), T('beardifier'))}
     put(f'{NS}/worldgen/noise_settings/end', {
         'debug_functions': [], 'default_fluid': 'minecraft:air', 'disable_mob_generation': True, 'legacy_random_source': True, 'material_rule': f'{NS}:end',
