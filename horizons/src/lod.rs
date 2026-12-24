@@ -127,6 +127,44 @@ fn is_ground(state: &str) -> bool {
     WHOLE.iter().any(|w| id.ends_with(w)) && !NOT.iter().any(|n| id.contains(n))
 }
 
+/// Which layers of a section's columns have to be looked at: a bit for each. Most of the land is more
+/// of the same, or hidden.
+struct Visits {
+    /// How many numbers a column has.
+    words: usize,
+    /// Column by column, `x * WIDE + z`.
+    bits: Vec<u64>,
+}
+
+impl Visits {
+    /// The next layer below `y` to look at in the column `i`.
+    fn below(&self, i: usize, y: usize) -> Option<usize> {
+        let column = &self.bits[i * self.words..][..self.words];
+        let first = column.get(y / 64).map_or(0, |b| b & ((1 << (y % 64)) - 1));
+        if first != 0 {
+            return Some(y / 64 * 64 + first.ilog2() as usize);
+        }
+        let word = column[..(y / 64).min(self.words)].iter().rposition(|b| *b != 0)?;
+        Some(word * 64 + column[word].ilog2() as usize)
+    }
+}
+
+/// Sets the bits from `from` up to, not including, `to`.
+fn fill(bits: &mut [u64], from: usize, to: usize) {
+    for (n, b) in bits.iter_mut().enumerate() {
+        let (low, high) = (from.clamp(n * 64, n * 64 + 64) - n * 64, to.clamp(n * 64, n * 64 + 64) - n * 64);
+        if low < high {
+            *b |= u64::MAX >> (64 - (high - low)) << low;
+        }
+    }
+}
+
+/// The columns beside a section's column `i`, but for those in other sections.
+fn beside(i: usize) -> [Option<usize>; 4] {
+    let (x, z) = (i / WIDE, i % WIDE);
+    [(x > 0).then(|| i - WIDE), (x + 1 < WIDE).then_some(i + WIDE), (z > 0).then(|| i - 1), (z + 1 < WIDE).then_some(i + 1)]
+}
+
 /// The chunks of a section, and where they are in it. (Of a wider one: chunks as many times as wide.)
 pub struct Land<'a> {
     /// Row by row: `x + z * CHUNKS`.
@@ -141,38 +179,104 @@ pub struct Land<'a> {
 }
 
 impl Land<'_> {
-    fn chunk(&self, x: usize, z: usize) -> &ChunkBlocks {
-        self.chunks[x / 16 + z / 16 * CHUNKS]
-    }
-
-    /// The lowest layer of a column's chunk that daylight still reaches.
-    fn daylight(&self, x: usize, z: usize) -> usize {
+    /// The lowest layer of each column's chunk that daylight still reaches (`x * WIDE + z`).
+    fn floors(&self) -> Vec<usize> {
+        let mut floors = vec![0; WIDE * WIDE];
         if !self.daylight {
-            return 0;
+            return floors;
         }
-        let c = self.chunk(x, z);
-        let at = x % 16 + z % 16 * 16;
-        let layers = c.blocks.len() / 256;
-        // (From below: an overhang has light under it.)
-        (0..layers).find(|y| c.light.get(at + y * 256).is_some_and(|l| l >> 4 > 0)).unwrap_or(layers)
+        for (which, c) in self.chunks.iter().enumerate() {
+            let layers = c.blocks.len() / 256;
+            let mut found = [layers; 256];
+            let mut left = 256;
+            // (From below: an overhang has light under it.) Most layers down there are all dark.
+            for (y, light) in c.light.chunks_exact(256).take(layers).enumerate() {
+                if left == 0 {
+                    break;
+                }
+                if light.as_chunks::<8>().0.iter().all(|l| u64::from_ne_bytes(*l) & 0xf0f0_f0f0_f0f0_f0f0 == 0) {
+                    continue;
+                }
+                for (found, light) in found.iter_mut().zip(light) {
+                    if *found == layers && light >> 4 > 0 {
+                        *found = y;
+                        left -= 1;
+                    }
+                }
+            }
+            let (x0, z0) = (which % CHUNKS * 16, which / CHUNKS * 16);
+            for (at, found) in found.into_iter().enumerate() {
+                floors[(x0 + at % 16) * WIDE + z0 + at / 16] = found;
+            }
+        }
+        floors
     }
 
-    /// Whether the block has ground on every side, where that says what is hidden. (What is in the
+    /// The layers to look at: those whose block is not the one above, but for what is hidden.
+    /// `floors`: for each column, below which layer nothing is seen once there is ground.
+    fn visits(&self, floors: &[usize], grounds: &[Vec<bool>]) -> Visits {
+        let words = self.chunks.iter().map(|c| c.blocks.len() / 256).max().unwrap_or(0).div_ceil(64);
+        let mut bits = vec![0; WIDE * WIDE * words];
+        let four = |b: &[u16; 4]| b[0] as u64 | (b[1] as u64) << 16 | (b[2] as u64) << 32 | (b[3] as u64) << 48;
+        for (which, c) in self.chunks.iter().enumerate() {
+            let (x0, z0) = (which % CHUNKS * 16, which / CHUNKS * 16);
+            let place = |at: usize| (x0 + at % 16) * WIDE + z0 + at / 16;
+            // Few columns are looked at below all the floors, so it is not worth comparing there.
+            let from = (0..256).map(|at| floors[place(at)]).min().unwrap_or(0).min(c.blocks.len() / 256);
+            for at in 0..256 {
+                fill(&mut bits[place(at) * words..][..words], 0, from);
+            }
+            let layers = || c.blocks.chunks_exact(256).skip(from);
+            for (n, (here, above)) in layers().zip(layers().skip(1)).enumerate() {
+                let y = from + n;
+                for (n, (a, b)) in here.as_chunks::<4>().0.iter().zip(above.as_chunks::<4>().0).enumerate() {
+                    if four(a) != four(b) {
+                        for k in 0..4 {
+                            bits[place(n * 4 + k) * words + y / 64] |= ((a[k] != b[k]) as u64) << (y % 64);
+                        }
+                    }
+                }
+            }
+        }
+        let mut visits = Visits { words, bits };
+        if !self.daylight {
+            self.hide(&mut visits, grounds);
+        }
+        visits
+    }
+
+    /// Takes out what has ground on every side, where that says what is hidden. (What is in the
     /// section beside this one is not known here, and is taken for ground.)
-    fn buried(&self, x: usize, y: usize, z: usize, ground: &[Vec<bool>]) -> bool {
-        let at = |x: usize, y: usize, z: usize| {
+    fn hide(&self, visits: &mut Visits, grounds: &[Vec<bool>]) {
+        let words = visits.words;
+        let mut solid = vec![0; visits.bits.len()];
+        for i in 0..WIDE * WIDE {
+            let (x, z) = (i / WIDE, i % WIDE);
             let which = x / 16 + z / 16 * CHUNKS;
             let c = self.chunks[which];
-            c.blocks.get(x % 16 + z % 16 * 16 + y * 256).is_some_and(|b| ground[which][*b as usize])
-        };
-        !self.daylight
-            && at(x, y, z)
-            && at(x, y + 1, z)
-            && (y == 0 || at(x, y - 1, z))
-            && (x == 0 || at(x - 1, y, z))
-            && (x + 1 == WIDE || at(x + 1, y, z))
-            && (z == 0 || at(x, y, z - 1))
-            && (z + 1 == WIDE || at(x, y, z + 1))
+            let mut end = c.blocks.len() / 256;
+            while end > 0 {
+                let next = visits.below(i, end - 1).map_or(0, |y| y + 1);
+                if grounds[which][c.blocks[x % 16 + z % 16 * 16 + (end - 1) * 256] as usize] {
+                    fill(&mut solid[i * words..][..words], next, end);
+                }
+                end = next;
+            }
+        }
+        for i in 0..WIDE * WIDE {
+            let beside = beside(i);
+            let mut above = 0;
+            for w in (0..words).rev() {
+                let here = solid[i * words + w];
+                let under = here << 1 | if w == 0 { 1 } else { solid[i * words + w - 1] >> 63 };
+                let over = here >> 1 | solid.get(i * words + w + 1).filter(|_| w + 1 < words).map_or(0, |s| s << 63);
+                let hidden = beside.iter().flatten().fold(here & under & over, |h, n| h & solid[n * words + w]);
+                // What comes right below something hidden has to be looked at, whatever it is.
+                let b = &mut visits.bits[i * words + w];
+                *b = (*b | hidden >> 1 | above << 63) & !hidden;
+                above = hidden & 1;
+            }
+        }
     }
 
     /// Which entries of each chunk's palette are ground.
@@ -182,7 +286,7 @@ impl Land<'_> {
 
     /// One column from the sky down. Below `floor` (a layer of the chunk) nothing can be seen, so it
     /// is all one run.
-    fn column(&self, x: usize, z: usize, floor: usize, grounds: &[Vec<bool>], names: &mut [Vec<Option<(u32, bool, bool)>>], list: &mut Names, out: &mut Vec<Run>) {
+    fn column(&self, x: usize, z: usize, floor: usize, grounds: &[Vec<bool>], visits: &Visits, names: &mut [Vec<Option<(u32, bool, bool)>>], list: &mut Names, out: &mut Vec<Run>) {
         let which = x / 16 + z / 16 * CHUNKS;
         let c = self.chunks[which];
         let at = x % 16 + z % 16 * 16;
@@ -198,25 +302,30 @@ impl Land<'_> {
         let start = out.len();
         let mut top = self.tall;
         let mut last: Option<u32> = None;
+        // The block looked at last, as the chunk has it.
+        let mut before = None;
         let mut on_ground = false;
         let mut covered = false;
         let layers = c.blocks.len() / 256;
         // (Under the Nether's roof there is no day.)
         let sky = if self.daylight || c.light.last().is_some_and(|l| l >> 4 > 0) { DAY } else { 0 };
-        for y in (0..layers).rev() {
+        let inside = |y: i32| y.clamp(0, layers as i32) as usize;
+        let lowest = inside(-shift);
+        let mut next = inside(self.tall - shift).checked_sub(1);
+        while let Some(y) = next.filter(|y| *y >= lowest) {
+            next = visits.below(x * WIDE + z, y);
             let i = at + y * 256;
             let bottom = y as i32 + shift;
-            if bottom < 0 || bottom >= self.tall {
-                continue;
-            }
             // What is hidden goes on as the ground that lies on it.
             if y < floor && on_ground {
                 break;
             }
-            if on_ground && self.buried(x, y, z, grounds) {
+            let block = c.blocks[i];
+            if before == Some(block) {
                 continue;
             }
-            let (what, air, ground) = name(c.blocks[i] as usize);
+            let (what, air, ground) = name(block as usize);
+            before = Some(block);
             let what = if air { u32::MAX } else { what };
             on_ground = ground;
             if last == Some(what) {
@@ -246,7 +355,9 @@ impl Land<'_> {
         }
         // Air has this column's biome too.
         if out[start..].iter().any(|r| r.what == u32::MAX) {
-            let air = list.place(&c.biomes[biome], "AIR");
+            // (Its place comes after those of the blocks: asking the list costs as much as the whole column.)
+            let known = &mut names[which][c.biomes.len() * c.palette.len() + biome];
+            let air = known.get_or_insert_with(|| (list.place(&c.biomes[biome], "AIR"), true, false)).0;
             out[start..].iter_mut().filter(|r| r.what == u32::MAX).for_each(|r| r.what = air);
         }
     }
@@ -297,21 +408,25 @@ fn squeeze(data: &[u8]) -> Vec<u8> {
 /// A section as the mod wants it. `now` in milliseconds.
 pub fn section(at: Section, land: &Land, now: i64) -> Vec<u8> {
     let mut list = Names::default();
-    let mut names: Vec<_> = land.chunks.iter().map(|c| vec![None; c.palette.len() * c.biomes.len().max(1)]).collect();
-    let floors: Vec<usize> = (0..WIDE * WIDE).map(|i| land.daylight(i / WIDE, i % WIDE)).collect();
-    let grounds = land.grounds();
-    let mut runs = Vec::new();
-    let mut ends = vec![0];
-    for i in 0..WIDE * WIDE {
-        let (x, z) = (i / WIDE, i % WIDE);
+    let mut names: Vec<_> = land.chunks.iter().map(|c| vec![None; (c.palette.len() + 1) * c.biomes.len().max(1)]).collect();
+    let lit = land.floors();
+    let mut floors = lit.clone();
+    for (i, floor) in floors.iter_mut().enumerate() {
         // Its sides are seen where a neighbour is lower.
-        let near = [(x > 0).then(|| i - WIDE), (x + 1 < WIDE).then_some(i + WIDE), (z > 0).then(|| i - 1), (z + 1 < WIDE).then_some(i + 1)];
-        let mut floor = near.iter().flatten().map(|&n| floors[n]).fold(floors[i], usize::min);
+        let near = beside(i);
+        *floor = near.iter().flatten().map(|&n| lit[n]).fold(*floor, usize::min);
         if near.contains(&None) {
             // What is beyond the section's edge is not known here.
-            floor = floor.saturating_sub(8 << (at.level - BLOCKS));
+            *floor = floor.saturating_sub(8 << (at.level - BLOCKS));
         }
-        land.column(x, z, floor.saturating_sub(1), &grounds, &mut names, &mut list, &mut runs);
+        *floor = floor.saturating_sub(1);
+    }
+    let grounds = land.grounds();
+    let visits = land.visits(&floors, &grounds);
+    let mut runs = Vec::new();
+    let mut ends = vec![0];
+    for (i, floor) in floors.into_iter().enumerate() {
+        land.column(i / WIDE, i % WIDE, floor, &grounds, &visits, &mut names, &mut list, &mut runs);
         ends.push(runs.len());
     }
     let column = |x: usize, z: usize| &runs[ends[x * WIDE + z]..ends[x * WIDE + z + 1]];
@@ -377,9 +492,11 @@ mod tests {
     fn column_of(land: Land, floor: usize) -> (Vec<Run>, Names) {
         let c = land.chunks[0];
         let mut list = Names::default();
-        let mut names = vec![vec![None; c.palette.len()]; 16];
+        let mut names = vec![vec![None; c.palette.len() + 1]; 16];
         let mut runs = Vec::new();
-        land.column(3, 5, floor, &land.grounds(), &mut names, &mut list, &mut runs);
+        let grounds = land.grounds();
+        let visits = land.visits(&[floor; WIDE * WIDE], &grounds);
+        land.column(3, 5, floor, &grounds, &visits, &mut names, &mut list, &mut runs);
         (runs, list)
     }
 
@@ -476,6 +593,48 @@ mod tests {
         }
         let (runs, _) = column(&c, 98);
         assert_eq!(runs[2], Run { what: 2, bottom: 0, height: 60, light: 0x10 });
+    }
+
+    /// What is passed over is the same as the block above it or hidden, and nothing else is.
+    #[test]
+    fn only_what_shows_and_changes_is_looked_at() {
+        let mut n = 7u32;
+        let mut random = |below: u32| {
+            n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (n >> 16) % below
+        };
+        // Chunks of different heights, mostly of ground, where every other block is the one above it.
+        let chunks: Vec<ChunkBlocks> = (0..16)
+            .map(|i| {
+                let mut c = chunk(64 + i % 3 * 16);
+                c.palette = ["minecraft:stone", "minecraft:dirt", "minecraft:tuff", "minecraft:air"].map(String::from).to_vec();
+                for at in (0..c.blocks.len()).rev() {
+                    let above = c.blocks.get(at + 256).copied().filter(|_| random(2) == 0);
+                    c.blocks[at] = above.unwrap_or(if random(12) == 0 { 3 } else { random(3) as u16 });
+                }
+                c
+            })
+            .collect();
+        let block = |x: usize, y: usize, z: usize| chunks[x / 16 + z / 16 * CHUNKS].blocks.get(x % 16 + z % 16 * 16 + y * 256).copied();
+        let ground = |x: usize, y: usize, z: usize| x >= WIDE || z >= WIDE || block(x, y, z).is_some_and(|b| b != 3);
+        for daylight in [true, false] {
+            let land = Land { chunks: chunks.iter().collect(), lowest: -64, tall: 384, daylight };
+            let visits = land.visits(&[0; WIDE * WIDE], &land.grounds());
+            let mut hidden_ones = 0;
+            for i in 0..WIDE * WIDE {
+                let (x, z) = (i / WIDE, i % WIDE);
+                let hidden = |y: usize| {
+                    let sides = [(x.wrapping_sub(1), z), (x + 1, z), (x, z.wrapping_sub(1)), (x, z + 1)];
+                    !daylight && ground(x, y, z) && ground(x, y + 1, z) && (y == 0 || ground(x, y - 1, z)) && sides.iter().all(|&(x, z)| ground(x, y, z))
+                };
+                let top = chunks[x / 16 + z / 16 * CHUNKS].blocks.len() / 256 - 1;
+                let seen: Vec<usize> = std::iter::successors(visits.below(i, top), |y| visits.below(i, *y)).collect();
+                let right: Vec<usize> = (0..top).rev().filter(|&y| !hidden(y) && (block(x, y, z) != block(x, y + 1, z) || hidden(y + 1))).collect();
+                assert_eq!(seen, right, "column {x} {z}, daylight {daylight}");
+                hidden_ones += (0..top).filter(|y| hidden(*y)).count();
+            }
+            assert_eq!(hidden_ones > 1000, !daylight);
+        }
     }
 
     #[test]

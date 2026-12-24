@@ -290,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "horizons"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "flint-plugin 0.97.0",
  "lz4_flex",
