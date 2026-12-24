@@ -11,4 +11,4 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # (Newer than what the others are built with: 0.101 lets a plugin show players their body.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5ac2c86347085d3fe3bbf5f944e40763a34a7279" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "c278a653d6f1d95ef3fe5a8c3a45ef41f55019ae" }
