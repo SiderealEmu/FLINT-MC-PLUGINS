@@ -75,6 +75,15 @@ def main():
         p = me.pos
         return abs(p[0] - x - 0.5) <= far and abs(p[2] - z - 0.5) <= far and (y is None or abs(p[1] - y) < 2.5)
 
+    def walk(dx, dz, until=lambda: False):
+        """Goes there as fast as a player walks: the server takes back longer steps."""
+        n = max(1, round(max(abs(dx), abs(dz)) / 0.2))
+        for _ in range(n):
+            if until():
+                break
+            me.move(me.pos[0] + dx / n, me.pos[1], me.pos[2] + dz / n)
+            both(0.1)
+
     def hold(item, count=1):
         run(f"clear {who}", 0.3)
         return run(f"waystones give {item} {who} {count}" if ":" not in item else f"give {who} {item} {count}", 0.4)
@@ -85,6 +94,7 @@ def main():
         me.sounds.clear()
 
     def click(x, y, z, face=1, secs=0.8):
+        """On its top, or the side `face`. The server refuses sides that the player cannot see."""
         fresh()
         me.use_on(x, y, z, face)
         both(secs)
@@ -169,12 +179,12 @@ def main():
         expect(any("found the waystone" in c and "Faraway" in c for c in me.chat), f"touching a waystone finds it ({me.chat})")
         run(f"xp set {who} 0 levels")
         run(f"xp set {who} 0 points")
-        click(1200, fy + 1, -2)
+        click(1200, fy + 1, -2, 3)
         page = menu()
         pick("Home")
         expect(near(1200, 1) and any("costs 12 XP" in c for c in me.chat), f"a trip one cannot pay for is refused ({page}, {me.chat}, {me.pos})")
         run(f"xp add {who} 20 points")
-        click(1200, fy + 1, -2)
+        click(1200, fy + 1, -2, 3)
         pick("Home", 1.2)
         left = xp()
         expect(near(0, 1, 1.2) and me.pos[2] > 1.9, f"the trip lands before the front of the stone ({me.pos})")
@@ -186,9 +196,10 @@ def main():
         use()
         page = menu()
         pick("Faraway", 0.3)
-        me.move(me.pos[0] + 1.5, me.pos[1], me.pos[2])
-        both(2.0)
-        expect(near(0, 1, 3) and count("waystones:warp_scroll") == 2, f"moving stops a scroll, which is not used up ({page}, {me.pos}, {me.chat})")
+        was = me.pos[0]
+        walk(1.5, 0)
+        both(2.6)
+        expect(near(0, 1, 3) and me.pos[0] > was + 1 and count("waystones:warp_scroll") == 2, f"moving stops a scroll, which is not used up ({page}, {me.pos}, {me.chat})")
         use()
         pick("Faraway", 2.6)
         expect(near(1200, -2) and count("waystones:warp_scroll") == 1 and xp() == left, f"a warp scroll takes you there for free and is used up ({me.pos})")
@@ -219,12 +230,7 @@ def main():
         use()
         pick("Home", 2.8)
         expect(any("is open" in c for c in me.chat) and passed(f"positioned 80.5 {fy + 1} 4.5 if entity @e[type=item_display,distance=..3.5]"), f"a portal scroll opens a portal ({me.chat})")
-        z = me.pos[2]
-        for k in range(6):
-            if not near(80, 4, 5):
-                break
-            me.move(80.5, me.pos[1], z - 0.5 * (k + 1))
-            both(0.3)
+        walk(0, -3, lambda: not near(80, 4, 5))
         both(0.8)
         expect(near(0, 1), f"walking into it leads to its stone ({me.pos}, {me.chat})")
 
