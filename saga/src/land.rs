@@ -149,6 +149,35 @@ impl Built {
         at.dimension == self.dim() && (a.x - margin..=b.x + margin).contains(&at.x) && (a.z - margin..=b.z + margin).contains(&at.z) && (a.y - 8..=b.y + 8).contains(&at.y)
     }
 
+    /// Whether it really is in the world: whether there are blocks in its place that the land
+    /// does not make. The chunks must be there.
+    pub fn stands(&self) -> bool {
+        // Of the least of them, the cairn, that is half.
+        let most = if self.plan == "plaza" { 40 } else { 8 };
+        let ((a, b), d) = (self.bounds(), self.dim());
+        let mut found = 0;
+        for x in a.x..=b.x {
+            for z in a.z..=b.z {
+                for y in a.y..=b.y {
+                    let block = server::get_block(d.block(x, y, z));
+                    let id = short(&block);
+                    if !above_ground(id) && !natural(id) && !id.contains("kelp") && !id.contains("seagrass") {
+                        found += 1;
+                        if found >= most {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    pub fn is_loaded(&self) -> bool {
+        let (a, b) = self.bounds();
+        self.dim().chunks((a.x, a.z), (b.x, b.z)).iter().all(|c| server::is_loaded(self.dim().block(c.x * 16, 64, c.z * 16)))
+    }
+
     /// Puts it into the world. The chunks must be there.
     pub fn build(&self) -> Result<(), String> {
         let p = content::plan(&self.plan).ok_or("no such building")?;

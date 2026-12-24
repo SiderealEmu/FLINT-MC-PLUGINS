@@ -98,6 +98,11 @@ slope are in the way; with `anyway` it takes the 17 by 17 blocks round you whate
 on ground that looks bare. A flat hut of plain dirt or stone looks bare too, so choose land where there is none.
 To choose before anything is built, set `begins_by_itself = false` first.
 
+What Saga knows about the land lies beside the world, in `plugins/saga/`. So at every start it looks whether
+the Hearth really stands. If it does not (a new world on the same server, or a server that was killed before
+the land was saved), it forgets where everything was and builds a new Hearth. A single house that is missing
+is built again once somebody comes near. Players keep their progress; `/saga reset <player>` begins it again.
+
 Operators (permission `saga.admin`) have more commands:
 
 | Command | What it does |

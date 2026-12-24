@@ -59,6 +59,10 @@ pub struct Village {
     before: Land,
     /// What found no free land. It is not tried again before the next start.
     homeless: HashSet<String>,
+    /// Whether the Hearth is still to be looked at: see `check`.
+    pub doubted: bool,
+    /// Which of the other buildings have been looked at since the start.
+    sure: HashSet<String>,
 }
 
 /// So much land round the fire has to be new: the first ring of houses, and some more.
@@ -85,7 +89,8 @@ pub enum Stands {
 impl Village {
     pub fn load() -> Village {
         let kept = storage::get("village").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new() };
+        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new() };
+        v.doubted = v.plaza().is_some();
         // A village from before this was written down: all land there is now counts as old.
         if let Some((x, z)) = v.plaza().map(|p| (p.x, p.z)).filter(|_| !v.taken.known)
             && let Err(e) = v.taken.remember(x, z, &taken::there(&[(x, z)]), false)
@@ -135,6 +140,76 @@ impl Village {
         self.plaza().is_some_and(|p| p.dim() == l.dimension && land::flat(&p.middle(), l) <= blocks)
     }
 
+    /// Whether the world is still the one the Hearth was built in. What a plugin saves lies beside
+    /// the world, not in it: it is still there when the owner begins a new world, and it is saved
+    /// sooner than the land, so a server that is killed can lose the houses and keep the list.
+    /// Called until it is no longer `doubted`; true: there is no Hearth, and all has to be forgotten.
+    pub fn check(&mut self) -> bool {
+        let Some(b) = self.plaza().cloned() else {
+            self.doubted = false;
+            return false;
+        };
+        let seed = server::get_server_info().seed.to_string();
+        let known = storage::get("seed");
+        if known.as_ref().is_some_and(|k| *k != seed) {
+            log(LogLevel::Info, "this is a new world: the Hearth is looked for again. What the players have done in the story stays; /saga reset <player> lets somebody begin again");
+            return true;
+        }
+        if !b.is_loaded() {
+            let now = server::current_tick();
+            if self.held.is_empty() || now > self.since + 20 * 120 {
+                server::release_chunks(&std::mem::take(&mut self.held));
+                let (from, to) = b.bounds();
+                self.held = b.dim().chunks((from.x, from.z), (to.x, to.z));
+                self.since = now;
+                if let Err(e) = server::hold_chunks(&self.held) {
+                    log(LogLevel::Warn, &format!("the Hearth cannot be looked at: {e}"));
+                    self.held.clear();
+                }
+            }
+            return false;
+        }
+        let stands = b.stands();
+        server::release_chunks(&std::mem::take(&mut self.held));
+        self.doubted = false;
+        if !stands && known.is_some() && self.taken.touched(b.x, b.z, 9) {
+            // Players took it down, which the owner has to have allowed.
+            log(LogLevel::Warn, &format!("the Hearth at {} {} {} is gone. /saga hearth here builds a new one", b.x, b.y, b.z));
+            return false;
+        }
+        if !stands {
+            log(LogLevel::Warn, &format!("there is no Hearth at {} {} {}, where it should be: this is another world, or the server was stopped before the land was saved. A new one is built", b.x, b.y, b.z));
+        } else if known.is_none() {
+            let _ = storage::set("seed", seed);
+        }
+        !stands
+    }
+
+    /// Forgets the village and all land. The search begins again by itself.
+    pub fn forget(&mut self) {
+        self.drop_jobs();
+        self.kept = Kept::default();
+        self.homeless.clear();
+        self.sure.clear();
+        self.taken.forget();
+        self.doubted = false;
+        self.save();
+    }
+
+    /// Looks once at each house and site when somebody is near. What is not there, although no
+    /// player was at it, is struck off the list, so that it is built again.
+    pub fn check_houses(&mut self) {
+        let all = self.kept.houses.iter().filter(|h| h.0 != "plaza").chain(&self.kept.sites);
+        let Some((name, b)) = all.map(|(n, b)| (n.clone(), b.clone())).find(|(n, b)| !self.sure.contains(n) && b.is_loaded()) else { return };
+        if !b.stands() && !self.taken.touched(b.x, b.z, 9) {
+            log(LogLevel::Warn, &format!("{name} is not at {} {} {}, where it should be; it is built again", b.x, b.y, b.z));
+            self.kept.houses.remove(&name);
+            self.kept.sites.remove(&name);
+            self.save();
+        }
+        self.sure.insert(name);
+    }
+
     /// Begins to look for a place for the village.
     pub fn look_for_home(&mut self, config: &Config) {
         if self.plaza().is_some() || !self.jobs.is_empty() || self.homeless.contains("plaza") {
@@ -164,6 +239,7 @@ impl Village {
         self.drop_jobs();
         self.kept = Kept::default();
         self.homeless.clear();
+        self.doubted = false;
         self.before = taken::there(&[(at.x, at.z)]);
         let y = land::ground(at.dimension, at.x, at.z).map_or(at.y - 1, |g| g.y);
         self.found(at.x, y, at.z, true)
@@ -180,6 +256,7 @@ impl Village {
         b.build()?;
         log(LogLevel::Info, &format!("the Hearth stands at {x} {y} {z}"));
         self.kept.houses.insert("plaza".into(), b);
+        storage::set("seed", server::get_server_info().seed.to_string())?;
         self.save();
         self.jobs.push_front(Job::Clear(-CLEAR));
         Ok(())
@@ -436,7 +513,7 @@ mod tests {
 
     #[test]
     fn houses_do_not_touch() {
-        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new() };
+        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new() };
         let made = |plan: &str, x, z, turn| Built { plan: plan.into(), dimension: "minecraft:overworld".into(), x, y: 64, z, turn };
         v.kept.houses.insert("plaza".into(), made("plaza", 0, 0, 0));
         let all: Vec<(&str, [i32; 4])> = HOUSES

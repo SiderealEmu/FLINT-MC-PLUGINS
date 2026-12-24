@@ -106,6 +106,14 @@ impl Taken {
         }
     }
 
+    /// This was all about another world.
+    pub fn forget(&mut self) {
+        *self = Taken::default();
+        for k in ["old_land", "touched", "chosen"] {
+            storage::delete(k);
+        }
+    }
+
     /// Writes down which land round the new Hearth was there before (`land`, see `there`).
     pub fn remember(&mut self, x: i32, z: i32, land: &Land, chosen: bool) -> Result<(), String> {
         let near = |r: i32, c: i32| (c - REACH) >> 9 <= r && r <= (c + REACH) >> 9;
