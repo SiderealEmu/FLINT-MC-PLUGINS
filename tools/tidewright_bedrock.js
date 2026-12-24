@@ -21,6 +21,11 @@ async function main() {
   const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: 'BedSail', raknetBackend: 'jsp-raknet', version: '1.26.70' })
   const got = {}
   c.on('packet', d => (got[d.data.name] = got[d.data.name] || []).push(d.data.params))
+  // The falling blocks the game would draw: it never moves one that does not fall, so each is
+  // where it came.
+  const drawn = new Map()
+  c.on('add_entity', p => { if (p.entity_type === 'minecraft:falling_block') drawn.set(String(p.runtime_id), p.position) })
+  c.on('remove_entity', p => drawn.delete(String(p.entity_id_self)))
   c.on('error', e => console.log('ERR', e && e.message))
   // The pack is fetched as the game does it.
   const write = c.write.bind(c)
@@ -107,6 +112,8 @@ async function main() {
   const flag = (p, name) => { const m = (p.metadata || []).find(m => m.key === 'flags'); return m && m.value[name] }
   const parts = (got.add_entity || []).filter(e => e.entity_type === 'minecraft:falling_block')
   check('her blocks hang together: no gravity and no AI', parts.length > 50 && parts.every(p => !flag(p, 'affected_by_gravity') && flag(p, 'no_ai')), parts[0] && parts[0].metadata.find(m => m.key === 'flags'))
+  const middle = () => { const l = [...drawn.values()]; return ['x', 'y', 'z'].map(k => (Math.min(...l.map(p => p[k])) + Math.max(...l.map(p => p[k]))) / 2) }
+  const [first, count] = [middle(), drawn.size]
   const links = (got.set_entity_link || []).map(l => l.link)
   const stand = (got.add_entity || []).find(e => e.entity_type === 'minecraft:armor_stand')
   check('whoever has the wheel sits at it', links.some(l => l && l.type !== 'none') && stand, [links, stand && stand.position])
@@ -124,6 +131,10 @@ async function main() {
   check('and she stays dry inside: air is shown as she goes', changes() > 50, changes())
   const e = await hold([], { x: 0, z: 1 }, 5000)
   check('the stick drives her', e && e[2] < d[2] - 4, [d, e])
+  await sleep(1500)
+  const [now, far] = [await where(), middle()]
+  // (Flint from 2026-12-24, evening, on. Before, the ship was drawn where she was built.)
+  check('her blocks are drawn where she is, each once', now && drawn.size === count && [0, 1, 2].every(i => Math.abs((far[i] - first[i]) - (now[i] - s[i])) < 0.6), [first, far, s, now, count, drawn.size])
   const u = await hold(['jump_down', 'jumping'], { x: 0, z: 0 }, 9000)
   check('jump brings her up', u && u[1] > e[1] + 3, [e, u])
   const said = await run('/vessel dock', 1500)

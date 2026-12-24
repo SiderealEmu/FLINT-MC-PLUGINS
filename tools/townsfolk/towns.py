@@ -468,7 +468,7 @@ def draw(s):
 
 def over_state(s):
     name, _, p = s.partition('[')
-    d = {'Name': f'minecraft:{name}'}
+    d = {'id': f'minecraft:{name}'}
     if p:
-        d['Properties'] = dict(q.split('=') for q in p[:-1].split(','))
+        d['properties'] = dict(q.split('=') for q in p[:-1].split(','))
     return d
