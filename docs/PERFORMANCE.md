@@ -56,7 +56,8 @@ take five times what the next does, so `run` takes the median of ten in each rou
 nothing of a tick.
 
 Maps draws for as many milliseconds a tick as its config allows, so while it has land to draw its time a tick says
-little. How much it draws in that time counts too.
+little. How much it draws in that time counts too: `drawn` in the results, and `behind`, the tiles that still wait
+(also those that changed and wait their few seconds on purpose). Fewer chunks drawn is no loss if fewer wait.
 
 ## Who hears of it
 

@@ -461,6 +461,9 @@ def draw(s):
         j = {'type': 'minecraft:jigsaw', 'biomes': f'#{NS}:has_structure/{id}', 'step': 'surface_structures', 'terrain_adaptation': 'none' if s.wet else 'beard_thin', 'spawn_overrides': {}, 'start_pool': f'{NS}:{id}/start_{size}',
              'size': depth, 'start_height': {'absolute': low[size]}, 'project_start_to_heightmap': 'WORLD_SURFACE_WG', 'max_distance_from_center': reach if s.wet and reach < 116 else min(reach, 116), 'use_expansion_hack': True,
              'flint:level_ground': {'radius': within, 'max_difference': most if id != 'driftmoor' else 3, 'max_step': step, 'max_water': 200 if id == 'driftmoor' else 12 if s.wet else water}}
+        if not s.wet:
+            # Streets that climb gently, with stairs, the ground made to fit them, and posts where it falls away.
+            j['flint:even_ground'] = {'max_slope': .5 if id == 'highcairn' else .34, 'max_change': 11 if id == 'highcairn' else 7, 'stairs': f'minecraft:{kind_stone(s)}_stairs', 'bridge': f'minecraft:{over}', 'posts': 'minecraft:' + beam(s).split('[')[0]}
         put(f'{NS}/worldgen/structure/{id}_{size}', j)
     from base import mc
     put(f'{NS}/tags/worldgen/biome/has_structure/{id}', {'values': [{'id': mc(v) if not v.startswith('#') else v, 'required': False} for v in s.biomes]})
