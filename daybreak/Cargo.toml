@@ -10,7 +10,6 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# (Newer than what the others are built with: 0.109 lets a plugin lay a fog for one player. Until FLINT-MC PR 143 is
-# merged this is a commit of its branch.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "6884cd54aaa2711e2030a3fe34903672c6c67fe5" }
+# (Newer than what the others are built with: 0.109 lets a plugin lay a fog for one player.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "49e78e81dee108b8c95833a322c1dbafb8981285" }
 serde_json = "1"
