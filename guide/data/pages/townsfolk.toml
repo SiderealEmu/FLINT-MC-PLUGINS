@@ -15,7 +15,3 @@ Just walk into new land. A village is never far, a town about 1,000 blocks away,
 Talk to people who have a trade: besides the usual things they sell some from their own village.
 /townsfolk shows which kinds of villages you have seen.
 """
-[[open]]
-name = "Villages"
-about = "The kinds of villages you have seen"
-command = "townsfolk"
