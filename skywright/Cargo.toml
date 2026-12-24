@@ -1,6 +1,6 @@
 [package]
 name = "skywright"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Skywright: build a ship out of blocks, fill its envelope with hot air and fly it"
 authors = ["Flint MC plugins"]

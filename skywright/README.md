@@ -51,7 +51,7 @@ or a mainspring to turn them. Use the helm to cast off; it tells you what the wh
 - Telegraphs, harbour bells and lookouts work for carts too.
 
 You can walk about on deck while she flies: let go of the helm or a bench, or just stand there
-when she casts off. Full blocks, slabs, stairs, fences and chests carry you and stop you. When
+when she casts off. Full blocks, slabs, stairs, fences and chests carry you and stop you, and you can jump. When
 she turns, you turn round with her but keep looking the same way. Step over the edge and you
 fall.
 
@@ -132,8 +132,8 @@ A tab of advancements goes with it: taking off, distance and height, docking, a 
 
 ## Limits for now
 
-- While she climbs nobody on deck can jump, and they float a hand's breadth over it.
-- On Bedrock, walking on a ship in the air is untested. Take a seat there.
+- On Bedrock, walking on a ship in the air was only tried with scripted players. They may slip a
+  little when she starts, stops or turns.
 - Bedrock cannot turn single blocks, so there a turning ship's blocks move to their right
   places but each stays square to the world.
 - An airscrew's blades need open air in front of them: they go through whatever is there.
