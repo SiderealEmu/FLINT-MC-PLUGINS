@@ -22,8 +22,20 @@ impl Section {
         Section { level: n as u8, x: (n << 28 >> 36) as i32, z: (n >> 36) as i32 }
     }
 
+    /// The section one level up that this one is a quarter of.
+    pub fn wider(self) -> Section {
+        Section { level: self.level + 1, x: self.x >> 1, z: self.z >> 1 }
+    }
+
     pub fn pack(self) -> i64 {
         self.level as i64 | (self.x as i64 & 0xfff_ffff) << 8 | (self.z as i64) << 36
+    }
+
+    /// How far away its farthest corner is.
+    pub fn reaches(self, x: f64, z: f64) -> f64 {
+        let wide = (1i64 << self.level) as f64;
+        let off = |at: f64, n: i32| (n as f64 * wide - at).abs().max((n + 1) as f64 * wide - at);
+        off(x, self.x).hypot(off(z, self.z))
     }
 
     /// How many blocks lie between a place and its nearest edge, along the longer axis.
@@ -41,8 +53,8 @@ pub enum Said {
     WhichLevel(String),
     /// Its settings; it asks for nothing until it gets the server's.
     Settings,
-    /// It wants a section. `known`: only if it changed since it got it.
-    Wants { request: i32, level: String, section: Section, known: bool },
+    /// It wants a section. `known`: only if it changed since then, in milliseconds.
+    Wants { request: i32, level: String, section: Section, known: Option<i64> },
     /// It does not want that any more.
     Cancel(i32),
     /// Something this plugin has no use for.
@@ -86,7 +98,7 @@ pub fn read(data: &[u8]) -> Result<Said, String> {
             5 => Said::Cancel(r.i32()?),
             7 => {
                 let (request, level, section) = (r.i32()?, r.text()?, Section::unpack(r.i64()?));
-                Said::Wants { request, level, section, known: r.take(1)? != [0] }
+                Said::Wants { request, level, section, known: if r.take(1)? == [0] { None } else { Some(r.i64()?) } }
             }
             _ => Said::Other,
         })
@@ -132,6 +144,9 @@ pub fn level_key(dimension: &str, world: &str) -> String {
     format!("{world}@{dimension}")
 }
 
+/// How many sections a second a client may ask about whether they changed.
+const CHECKS: i32 = 50;
+
 /// What the server allows: land up to `distance` chunks away, so many requests at a time.
 pub fn settings(distance: i32, requests: i32, kilobytes: i32) -> Vec<u8> {
     Writer::new(4)
@@ -141,11 +156,11 @@ pub fn settings(distance: i32, requests: i32, kilobytes: i32) -> Vec<u8> {
         .i32(0)
         .i32(0)
         .i32(requests)
-        .flag(false) // changes are not sent as they happen
-        .i32(0)
-        .flag(false) // nor looked for on joining
-        .i32(0)
-        .i32(1)
+        .flag(true) // changes are sent as they happen
+        .i32(distance)
+        .flag(true) // and the client asks what changed since it was last here,
+        .i32(distance)
+        .i32(CHECKS)
         .i32(kilobytes)
         .0
 }
@@ -175,14 +190,25 @@ const PIECE: usize = 1_000_000;
 /// The land of a section: its pieces, then the answer that names them. `buffer` is any number not
 /// in use.
 pub fn land(request: i32, buffer: i32, land: &[u8]) -> Vec<Vec<u8>> {
-    let mut out: Vec<Vec<u8>> = land
-        .chunks(PIECE)
-        .enumerate()
-        .map(|(i, piece)| Writer::new(10).i32(buffer).i32(piece.len() as i32).bytes(piece).flag(i == 0).0)
-        .collect();
+    let mut out = pieces(buffer, land);
     // (No beacons.)
     out.push(Writer::new(8).i32(request).flag(true).i32(buffer).i32(0).0);
     out
+}
+
+/// The land of a section nobody asked for, because it changed. `level`: see `level_key`.
+pub fn news(level: &str, buffer: i32, land: &[u8]) -> Vec<Vec<u8>> {
+    let mut out = pieces(buffer, land);
+    out.push(Writer::new(9).text(level).i32(buffer).i32(0).0);
+    out
+}
+
+fn pieces(buffer: i32, land: &[u8]) -> Vec<Vec<u8>> {
+    land
+        .chunks(PIECE)
+        .enumerate()
+        .map(|(i, piece)| Writer::new(10).i32(buffer).i32(piece.len() as i32).bytes(piece).flag(i == 0).0)
+        .collect()
 }
 
 #[cfg(test)]
@@ -201,6 +227,8 @@ mod tests {
 
     #[test]
     fn distance_is_to_the_nearest_edge() {
+        assert_eq!(Section { level: 6, x: 0, z: 0 }.reaches(4.0, 19.0), 75.0);
+        assert_eq!(Section { level: 6, x: -1, z: 0 }.reaches(-4.0, 19.0), 75.0);
         let s = Section { level: 6, x: 1, z: -1 };
         assert_eq!(s.distance(70.0, -3.0), 0.0);
         assert_eq!(s.distance(0.0, -3.0), 64.0);
@@ -211,7 +239,9 @@ mod tests {
     fn a_request_is_read() {
         let s = Section { level: 6, x: 3, z: -4 };
         let m = Writer::new(7).i32(9).text("w@minecraft:overworld").i64(s.pack()).flag(false).0;
-        assert_eq!(read(&m), Ok(Said::Wants { request: 9, level: "w@minecraft:overworld".into(), section: s, known: false }));
+        assert_eq!(read(&m), Ok(Said::Wants { request: 9, level: "w@minecraft:overworld".into(), section: s, known: None }));
+        let m = Writer::new(7).i32(9).text("w").i64(s.pack()).flag(true).i64(77).0;
+        assert_eq!(read(&m), Ok(Said::Wants { request: 9, level: "w".into(), section: s, known: Some(77) }));
         assert!(read(&m[..m.len() - 3]).is_err());
         assert!(read(&[0, 16, 0, 3]).unwrap_err().contains("version 16"));
         assert!(read(&[]).is_err());
@@ -223,5 +253,6 @@ mod tests {
         assert_eq!(parts.len(), 3);
         assert_eq!((parts[0].last(), parts[1].last()), (Some(&1), Some(&0)));
         assert_eq!(&parts[2], &[0, 17, 0, 8, 0, 0, 0, 5, 1, 0, 0, 0, 77, 0, 0, 0, 0]);
+        assert_eq!(news("w", 77, &[1])[1], [0, 17, 0, 9, 0, 1, b'w', 0, 0, 0, 77, 0, 0, 0, 0]);
     }
 }
