@@ -24,6 +24,8 @@ pub struct Entry {
 /// (counted from the last one, so a button held down counts once).
 const CLICK_REPEAT: u64 = 8;
 
+type KnownRecipe = (crate::processing::Basin, crate::processing::HeatLevel, Option<&'static crate::recipes::Basin>);
+
 #[derive(Default)]
 pub struct Create {
     pub parts: HashMap<Key, Entry>,
@@ -65,6 +67,11 @@ pub struct Create {
     pub shops: HashMap<Key, crate::shops::Shop>,
     pub coppers: std::collections::HashSet<Key>,
     pub heavy: Vec<i32>,
+    /// Displays near players that are no packages on chains (`chainconv.rs`).
+    pub not_boxes: HashSet<i32>,
+    /// What each basin last held when a machine asked for its recipe, how hot it was, and the
+    /// answer (`processing::find`).
+    pub basin_recipes: std::cell::RefCell<HashMap<(Key, crate::processing::Mode), KnownRecipe>>,
     pub diodes: HashMap<Key, crate::diodes::Diode>,
     pub diodes_check: Vec<Key>,
     pub lamps: HashMap<Key, bool>,
@@ -484,9 +491,7 @@ impl Create {
         crate::contraption::glue_tick(self);
 
         // Cranks run down; wheels and redstone are looked at now and then.
-        let keys: Vec<Key> = self.parts.keys().copied().collect();
-        for k in &keys {
-            let e = self.parts.get_mut(k).unwrap();
+        for (k, e) in &mut self.parts {
             match e.part.kind {
                 Kind::HandCrank | Kind::ValveHandle(_) if e.st.in_use > 0 => {
                     e.st.in_use -= 1;
@@ -558,12 +563,16 @@ impl Create {
 
     /// Engineer's goggles (and any gauge) tell players what the part they look at does.
     fn show_goggles(&mut self) {
-        for p in server::online_players() {
-            let wearing = server::inventory(p.id).get(39).and_then(|s| s.as_ref()).is_some_and(|s| s.id == GOGGLES);
-            let Some(pos) = world::looked_at(&p, 6.0) else { continue };
+        for p in world::players().iter() {
+            // (Most look at no part at all, and that much is known here.)
+            if !world::looked_through(p, 6.0).iter().any(|b| self.parts.contains_key(&state::key(b))) {
+                continue;
+            }
+            let Some(pos) = world::looked_at(p, 6.0) else { continue };
             let k = state::key(&pos);
             let Some(e) = self.parts.get(&k) else { continue };
             let gauge = matches!(e.part.kind, Kind::Speedometer | Kind::Stressometer);
+            let wearing = server::inventory(p.id).get(39).and_then(|s| s.as_ref()).is_some_and(|s| s.id == GOGGLES);
             if !wearing && !gauge {
                 continue;
             }
@@ -1055,7 +1064,7 @@ impl kinetics::World for View<'_> {
     }
 }
 
-fn hash(k: &Key) -> u64 {
+pub fn hash(k: &Key) -> u64 {
     (k.1.x as u64).wrapping_mul(31).wrapping_add((k.1.y as u64).wrapping_mul(17)).wrapping_add(k.1.z as u64)
 }
 

@@ -170,8 +170,9 @@ pub fn tick(c: &mut Create) {
     if c.tick % 40 != 13 {
         return;
     }
-    for p in server::online_players() {
-        let have: HashSet<String> = server::inventory(p.id).into_iter().flatten().map(|s| crate::assembly::id_of(&s)).collect();
+    for p in crate::world::players().iter() {
+        let inv = server::inventory(p.id);
+        let have: HashSet<String> = inv.iter().flatten().map(crate::assembly::id_of).collect();
         for a in ALL {
             if a.free || (!a.collect.is_empty() && have.contains(a.collect)) {
                 award(c, &p.name, a.id);
@@ -183,7 +184,6 @@ pub fn tick(c: &mut Create) {
             }
         }
         // `wrench_goggles`: goggles worn and a wrench held.
-        let inv = server::inventory(p.id);
         let worn = inv.get(39).and_then(|s| s.as_ref()).is_some_and(|s| s.id == "create:goggles");
         let held = p.held_item.as_ref().is_some_and(|s| s.id == crate::plugin::WRENCH);
         if worn && held {

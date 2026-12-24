@@ -1359,7 +1359,7 @@ pub fn glue_tick(c: &mut Create) {
     if c.tick % 10 != 0 {
         return;
     }
-    for p in server::online_players() {
+    for p in world::players().iter() {
         if p.held_item.as_ref().is_none_or(|s| s.id != GLUE) {
             if c.glue_first.contains_key(&p.id) && p.held_item.is_some() {
                 // Switched to something else: Create drops the half-made selection.
@@ -1368,7 +1368,7 @@ pub fn glue_tick(c: &mut Create) {
             continue;
         }
         let dim = state::key(&BlockPos::in_dimension(p.location.dimension, 0, 0, 0)).0;
-        let looked = world::looked_at(&p, 6.0).map(|b| state::key(&b)).filter(|k| k.0 == dim);
+        let looked = world::looked_at(p, 6.0).map(|b| state::key(&b)).filter(|k| k.0 == dim);
         if let Some(first) = c.glue_first.get(&p.id).copied().filter(|f| f.0 == dim) {
             let b = looked.map(|k| k.1).unwrap_or(first.1);
             let far = (first.1.x - b.x).abs() > GLUE_RANGE || (first.1.y - b.y).abs() > GLUE_RANGE || (first.1.z - b.z).abs() > GLUE_RANGE;
