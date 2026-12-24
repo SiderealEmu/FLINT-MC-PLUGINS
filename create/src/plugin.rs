@@ -20,7 +20,8 @@ pub struct Entry {
     pub st: State,
 }
 
-/// Ticks in which a click again on the same block with the same item is the same click.
+/// Ticks in which a click again on the same block with the same item is the same click
+/// (counted from the last one, so a button held down counts once).
 const CLICK_REPEAT: u64 = 8;
 
 #[derive(Default)]
@@ -1445,8 +1446,10 @@ impl Plugin for Create {
         let held_on = clicked.as_ref().is_some_and(|(_, b)| b == "create:hand_crank" || b.ends_with("valve_handle"));
         let now = self.tick;
         if let (Some((k, _)), false) = (&clicked, held_on) {
-            if let Some((last, item_then, at)) = self.click_last.get(&player.id) {
+            if let Some((last, item_then, at)) = self.click_last.get_mut(&player.id) {
                 if last == k && *item_then == held && now.saturating_sub(*at) < CLICK_REPEAT {
+                    // Still held: the button counts once however long it is held.
+                    *at = now;
                     return Outcome::Cancel;
                 }
             }
