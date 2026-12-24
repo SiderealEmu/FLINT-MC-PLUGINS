@@ -34,9 +34,11 @@ Each place has a size, and the bigger it is, the farther it is to the next one o
 
 | Size | Never closer than | Places on land and at sea |
 |---|---|---|
-| Small | 80 blocks | Everything by the wayside, Diving Bell |
+| Small | 80 blocks | Everything by the wayside |
+| Small | 448 blocks | Diving Bell |
 | Medium | 225 blocks | Windmill, Tinker's Workshop, Lighthouse, Arcanist's Tower, Bandit Fort, Crossroads Inn, Jade Pagoda, Airship Wreck, Hedge Maze, Stilt Village, Drowned Statue, Coral Court, Ship in the Ice |
-| Large | 430 blocks | Old Castle, Ruined Abbey, Grand Colosseum, Dragon Bones, Broken Viaduct, Clock Tower, Fairground, Airship Mast, Wandering Blimp, Ghost Galleon |
+| Large | 430 blocks | Old Castle, Ruined Abbey, Grand Colosseum, Dragon Bones, Broken Viaduct, Clock Tower, Fairground, Airship Mast, Wandering Blimp |
+| Large | 800 blocks | Ghost Galleon |
 | Colossal | 900 blocks | Sitting Colossus, Black Monolith, Ziggurat of the Sun, Frost Citadel, Elder Tree, Skyhold, Deep Hold, Sunken Cathedral |
 
 Things in the sky have the same distances among themselves, those below the ground about
