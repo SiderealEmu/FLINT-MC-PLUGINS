@@ -32,7 +32,9 @@ measured on, are in the project's files under `performance/baseline/`.
 
    What was found before, so look for it first: `entities_near` once for every player of a crowd (`crowd::groups`, or `crowd::balls` where those groups still overlap); `online_players` for
    every machine or every item; `entity_data` of the same entities again and again; the whole inventory read for
-   one slot; everything done in the same tick of twenty where it could take turns.
+   one slot; everything done in the same tick of twenty where it could take turns; a write to the database for every
+   change, each a transaction of its own (`create/src/store.rs` gathers them for a second); the same block asked for again by every
+   check of one click.
 4. **Change it, and measure `before` against `after`** (two builds of the same Flint). Keep a change only if it is
    clearly better, by more than the rounds differ among themselves (`spread`).
 5. **Nothing may play differently.** Run `cargo test -p <plugin>`, the plugin's own play-test

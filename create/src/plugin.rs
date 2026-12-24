@@ -485,7 +485,8 @@ impl Create {
     fn tick(&mut self) {
         self.tick += 1;
         let tick = self.tick;
-        world::note_players();
+        world::forget_players();
+        crate::store::tick(tick);
         crate::advancements::tick(self);
         crate::cardboard::tick(self);
         crate::contraption::glue_tick(self);
@@ -1114,6 +1115,7 @@ impl Plugin for Create {
         crate::cart::land_all(self);
         crate::train::land_all(self);
         crate::extendo::clear(self);
+        crate::store::flush();
     }
 
     fn enable() -> Result<Self, String> {
@@ -1453,7 +1455,9 @@ impl Plugin for Create {
         // item, soon after, is that same click. Without this a slime ball held on a chassis
         // made every side sticky and glue took one block. Cranks and valve handles are meant
         // to be held.
-        let clicked = block.map(|pos| (state::key(&pos), world::id(&server::get_block(pos)).to_string()));
+        // (What the clicked block is, is asked once: whatever changes it here answers the click.)
+        let there = block.map(server::get_block).unwrap_or_default();
+        let clicked = block.map(|pos| (state::key(&pos), world::id(&there).to_string()));
         let held = item.as_ref().map(|i| i.id.clone()).unwrap_or_default();
         let held_on = clicked.as_ref().is_some_and(|(_, b)| b == "create:hand_crank" || b.ends_with("valve_handle"));
         let now = self.tick;
@@ -1468,15 +1472,15 @@ impl Plugin for Create {
         }
         let id = player.id;
         let out = (|| -> Outcome {
-        if crate::gadgets::interact(self, &player, hand, item.as_ref(), block) {
+        if crate::gadgets::interact(self, &player, hand, item.as_ref(), block, &there) {
             return Outcome::Cancel;
         }
         if let Some(b) = block.filter(|_| hand == Hand::MainHand && !player.sneaking) {
             let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
-            if crate::creative::interact(&player, held, b) {
+            if crate::creative::interact(&player, held, b, &there) {
                 return Outcome::Cancel;
             }
-            if crate::processing::use_lit_burner(b, held) {
+            if crate::processing::use_lit_burner(b, held, &there) {
                 return Outcome::Cancel;
             }
         }
@@ -1493,7 +1497,7 @@ impl Plugin for Create {
         // Copper shingles and tiles: axes scrape, honeycomb waxes.
         if hand == Hand::MainHand {
             if let Some(b) = block {
-                if world::id(&server::get_block(b)).contains("copper_") && crate::copper::interact(self, &player, state::key(&b), item.as_ref()) {
+                if world::id(&there).contains("copper_") && crate::copper::interact(self, &player, state::key(&b), item.as_ref()) {
                     return Outcome::Cancel;
                 }
             }
@@ -1509,7 +1513,7 @@ impl Plugin for Create {
                     }
                     return Outcome::Cancel;
                 }
-                if crate::shops::is_cloth(world::id(&server::get_block(b))) && (player.sneaking || self.shops.contains_key(&k)) {
+                if crate::shops::is_cloth(world::id(&there)) && (player.sneaking || self.shops.contains_key(&k)) {
                     if self.first_use(player.id) {
                         if !crate::shops::interact(self, &player, k, item.as_ref()) {
                             return Outcome::Allow;
@@ -1524,10 +1528,10 @@ impl Plugin for Create {
         // `RollingMode` scroll value).
         if hand == Hand::MainHand {
             if let Some(b) = block {
-                let here = server::get_block(b);
                 let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
-                let block_item = !held.is_empty() && !held.starts_with("create:") && server::get_block_info(held).is_some_and(|i| i.solid);
-                if world::id(&here) == crate::contraption::ROLLER && (block_item || held.is_empty()) {
+                let roller = world::id(&there) == crate::contraption::ROLLER;
+                let block_item = roller && !held.is_empty() && !held.starts_with("create:") && server::get_block_info(held).is_some_and(|i| i.solid);
+                if roller && (block_item || held.is_empty()) {
                     if self.first_use(player.id) {
                         use crate::contraption::{roller_setting, set_roller_setting, ROLLER_MODES};
                         let k = state::key(&b);
@@ -1552,8 +1556,7 @@ impl Plugin for Create {
         // Contraption controls switch the actors of the structure they go on.
         if hand == Hand::MainHand {
             if let Some(b) = block {
-                let here = server::get_block(b);
-                let id = world::id(&here);
+                let id = world::id(&there);
                 let held_id = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
                 let actor = matches!(held_id, crate::contraption::DRILL | crate::contraption::SAW | crate::contraption::HARVESTER | crate::contraption::PLOUGH | crate::contraption::ROLLER);
                 if (id == crate::contraption::CONTROLS || id == crate::contraption::CONTROLS_OFF) && (actor || (item.is_none() && player.sneaking)) {
@@ -1576,7 +1579,7 @@ impl Plugin for Create {
                 if id == crate::contraption::CONTROLS || id == crate::contraption::CONTROLS_OFF {
                     if self.first_use(player.id) {
                         let to = if id == crate::contraption::CONTROLS { crate::contraption::CONTROLS_OFF } else { crate::contraption::CONTROLS };
-                        let f = world::prop(&here, "facing").unwrap_or("north");
+                        let f = world::prop(&there, "facing").unwrap_or("north");
                         let _ = server::set_block(b, &format!("{to}[facing={f}]"));
                         player.send_action_bar(if to == crate::contraption::CONTROLS { "§6Contraption Controls§7: actors §aon" } else { "§6Contraption Controls§7: actors §coff" });
                     }
@@ -1672,8 +1675,8 @@ impl Plugin for Create {
         if hand == Hand::MainHand {
             if let Some(b) = block {
                 let id = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
-                let target = world::id(&server::get_block(b)).to_string();
-                let on_track = target == crate::train::TRACK || (id == WRENCH && matches!(target.as_str(), crate::train::BOGEY | crate::train::LARGE_BOGEY));
+                let target = world::id(&there);
+                let on_track = target == crate::train::TRACK || (id == WRENCH && matches!(target, crate::train::BOGEY | crate::train::LARGE_BOGEY));
                 if matches!(id, crate::train::CASING | WRENCH) && on_track {
                     if self.first_use(player.id) && crate::train::track_clicked(self, &player, b, id) {
                         return Outcome::Cancel;
@@ -1689,7 +1692,7 @@ impl Plugin for Create {
             if self.first_use(player.id) {
                 let held = item.as_ref().unwrap();
                 match block {
-                    Some(b) if world::id(&server::get_block(b)) == crate::train::STATION => crate::train::hand_schedule(self, &player, state::key(&b), held),
+                    Some(b) if world::id(&there) == crate::train::STATION => crate::train::hand_schedule(self, &player, state::key(&b), held),
                     Some(_) => return Outcome::Allow,
                     None => {
                         if let Some(id) = crate::train::schedule_form(&player, held) {
@@ -1714,14 +1717,13 @@ impl Plugin for Create {
         // Schematics: the quill marks corners and saves, the table writes empty schematics,
         // a schematic is set down on a block, and the cannon takes schematics and gunpowder.
         if hand == Hand::MainHand {
-            let here = block.map(|b| server::get_block(b)).unwrap_or_default();
             let hid = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
-            if world::id(&here) == crate::schematic::CANNON {
+            if world::id(&there) == crate::schematic::CANNON {
                 let k = state::key(&block.unwrap());
                 if self.first_use(player.id) && crate::schematic::use_cannon(self, &player, k) {
                     return Outcome::Cancel;
                 }
-            } else if world::id(&here) == crate::schematic::TABLE && hid == crate::schematic::EMPTY {
+            } else if world::id(&there) == crate::schematic::TABLE && hid == crate::schematic::EMPTY {
                 if self.first_use(player.id) {
                     crate::schematic::table(self, &player);
                 }
@@ -1765,7 +1767,7 @@ impl Plugin for Create {
             }
             return Outcome::Cancel;
         }
-        if let Some(b) = block.filter(|b| hand == Hand::MainHand && world::id(&server::get_block(*b)) == crate::controller::LECTERN) {
+        if let Some(b) = block.filter(|_| hand == Hand::MainHand && world::id(&there) == crate::controller::LECTERN) {
             if self.first_use(player.id) {
                 crate::controller::use_lectern(self, &player, b);
             }
@@ -1831,9 +1833,8 @@ impl Plugin for Create {
         let k = state::key(&pos);
         let held = item.as_ref().map(|i| i.id.as_str()).unwrap_or("");
         // Super glue, and slime on chassis.
-        let here_state = server::get_block(pos);
-        let chassis = matches!(world::id(&here_state), crate::contraption::LINEAR | crate::contraption::SECONDARY | crate::contraption::RADIAL);
-        if crate::bearing::is_bearing(world::id(&here_state)) && held.is_empty() && self.bearings.get(&k).is_some_and(|b| b.windmill || (b.clock && player.sneaking)) {
+        let chassis = matches!(world::id(&there), crate::contraption::LINEAR | crate::contraption::SECONDARY | crate::contraption::RADIAL);
+        if crate::bearing::is_bearing(world::id(&there)) && held.is_empty() && self.bearings.get(&k).is_some_and(|b| b.windmill || (b.clock && player.sneaking)) {
             if self.first_use(player.id) {
                 crate::bearing::interact(self, &player, k, held);
             }
@@ -1842,7 +1843,7 @@ impl Plugin for Create {
         if held == crate::display::LINK && !player.sneaking && crate::display::choose(self, &player, pos) {
             return Outcome::Cancel;
         }
-        if held.is_empty() && !player.sneaking && world::id(&here_state) == crate::train::STATION {
+        if held.is_empty() && !player.sneaking && world::id(&there) == crate::train::STATION {
             if self.first_use(player.id) {
                 if let Some(id) = crate::train::form(self, &player, &k) {
                     self.station_forms.insert(id, k);
@@ -1850,7 +1851,7 @@ impl Plugin for Create {
             }
             return Outcome::Cancel;
         }
-        if held.is_empty() && !player.sneaking && world::id(&here_state) == crate::display::LINK {
+        if held.is_empty() && !player.sneaking && world::id(&there) == crate::display::LINK {
             if self.first_use(player.id) {
                 if let Some(id) = crate::display::form(self, &player, &k) {
                     self.link_forms.insert(id, k);
@@ -1858,15 +1859,15 @@ impl Plugin for Create {
             }
             return Outcome::Cancel;
         }
-        if held.is_empty() && !player.sneaking && world::id(&here_state) == crate::cart::ASSEMBLER {
+        if held.is_empty() && !player.sneaking && world::id(&there) == crate::cart::ASSEMBLER {
             if self.first_use(player.id) {
                 crate::cart::interact(self, &player, k);
             }
             return Outcome::Cancel;
         }
-        if held.is_empty() && !player.sneaking && matches!(world::id(&here_state), crate::elevator::PULLEY | crate::elevator::FLOOR) {
+        if held.is_empty() && !player.sneaking && matches!(world::id(&there), crate::elevator::PULLEY | crate::elevator::FLOOR) {
             if self.first_use(player.id) {
-                if world::id(&here_state) == crate::elevator::PULLEY {
+                if world::id(&there) == crate::elevator::PULLEY {
                     crate::elevator::clicked(self, &player, k);
                 } else if !crate::elevator::call(self, pos) {
                     server::send_action_bar(player.id, "§6Elevator Contact§7: §cno cabin runs along this wall");
@@ -1874,14 +1875,14 @@ impl Plugin for Create {
             }
             return Outcome::Cancel;
         }
-        if (held.ends_with("_dye") || held == "minecraft:shears") && crate::bearing::dye_sail(&player, pos, &here_state, held) {
+        if (held.ends_with("_dye") || held == "minecraft:shears") && crate::bearing::dye_sail(&player, pos, &there, held) {
             return Outcome::Cancel;
         }
         if held == crate::contraption::GLUE || (chassis && (held.is_empty() || held == "minecraft:slime_ball")) {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
             }
-            if crate::contraption::interact(self, &player, k, &here_state, held) {
+            if crate::contraption::interact(self, &player, k, &there, held) {
                 return Outcome::Cancel;
             }
         }
@@ -2011,8 +2012,7 @@ impl Plugin for Create {
         }
 
         // Basins and blaze burners.
-        let here = server::get_block(pos);
-        let here_id = world::id(&here);
+        let here_id = world::id(&there);
         if here_id == crate::tunnel::BRASS_TUNNEL {
             if !self.first_use(player.id) {
                 return Outcome::Cancel;
@@ -2123,9 +2123,7 @@ impl Plugin for Create {
         }
         // Item application: alloy on a stripped log makes andesite casing.
         if !held.is_empty() {
-            let target = server::get_block(pos);
-            let target = target.split('[').next().unwrap_or("");
-            if let Some(result) = crate::recipes::item_application(target, held) {
+            if let Some(result) = crate::recipes::item_application(here_id, held) {
                 if !self.first_use(player.id) {
                     return Outcome::Cancel;
                 }

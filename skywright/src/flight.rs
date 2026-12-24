@@ -161,8 +161,31 @@ pub fn turned(v: [f64; 2], yaw: f64) -> [f64; 2] {
 
 /// Where the middle of a cell of the ship is in the world.
 pub fn place(m: &Motion, c: Cell) -> [f64; 3] {
-    let [x, z] = turned([c[0] as f64, c[2] as f64], m.yaw);
-    [m.pos[0] + x, m.pos[1] + c[1] as f64, m.pos[2] + z]
+    Placing::of(m).place(c)
+}
+
+/// Where a ship is, ready to place many of her cells.
+pub struct Placing {
+    pos: [f64; 3],
+    sin: f64,
+    cos: f64,
+}
+
+impl Placing {
+    pub fn of(m: &Motion) -> Placing {
+        let (sin, cos) = m.yaw.to_radians().sin_cos();
+        Placing { pos: m.pos, sin, cos }
+    }
+
+    /// `v` turned with the ship (x, z).
+    pub fn turn(&self, v: [f64; 2]) -> [f64; 2] {
+        [v[0] * self.cos - v[1] * self.sin, v[0] * self.sin + v[1] * self.cos]
+    }
+
+    pub fn place(&self, c: Cell) -> [f64; 3] {
+        let [x, z] = self.turn([c[0] as f64, c[2] as f64]);
+        [self.pos[0] + x, self.pos[1] + c[1] as f64, self.pos[2] + z]
+    }
 }
 
 /// One tick: new speeds from the forces (the caller moves the ship and stops it where
@@ -267,10 +290,15 @@ pub fn wheel_spin(rig: &Rig, m: &Motion, at: Cell, facing: &str) -> f32 {
     ((degrees / 8.0).round() * 8.0) as f32
 }
 
-/// Takes what a tick used out of the boxes, engines and springs.
-pub fn burn(hull: &mut [Block], used: Used) {
-    let engines = hull.iter().any(|b| blocks::id(&b.state) == blocks::CLATTER_ENGINE && b.charge > 0.0);
-    for b in hull.iter_mut().filter(|b| b.charge > 0.0) {
+/// Takes what a tick used out of the boxes, engines and springs, which are at `works` in the
+/// hull.
+pub fn burn(hull: &mut [Block], works: &[usize], used: Used) {
+    let engines = works.iter().any(|&i| blocks::id(&hull[i].state) == blocks::CLATTER_ENGINE && hull[i].charge > 0.0);
+    for &i in works {
+        let b = &mut hull[i];
+        if b.charge <= 0.0 {
+            continue;
+        }
         let spent = match blocks::id(&b.state) {
             blocks::EMBER_BOX => BURN * used.heat,
             blocks::CLATTER_ENGINE => BURN * used.drive,
@@ -294,7 +322,7 @@ pub fn screw_spin(used: Used, helm: Helm, drives: f64) -> f32 {
 }
 
 /// The share of ember boxes with fuel, and how many drives can run.
-pub fn supplies(hull: &[Block]) -> (f64, f64) {
+pub fn supplies<'a>(hull: impl IntoIterator<Item = &'a Block>) -> (f64, f64) {
     let (mut boxes, mut lit, mut engines, mut springs) = (0.0, 0.0, 0.0, 0.0);
     for b in hull {
         let full = if b.charge > 0.0 { 1.0 } else { 0.0 };
@@ -408,11 +436,11 @@ mod tests {
         assert!(m.pos[1] > 68.0);
         b.push(Block { charge: 100.0, ..block([2, 0, 0], blocks::MAINSPRING) });
         b.push(Block { charge: 1.0, ..block([3, 0, 0], blocks::CLATTER_ENGINE) });
-        burn(&mut b, Used { heat: 0.0, drive: 1.0 });
+        burn(&mut b, &[2, 3], Used { heat: 0.0, drive: 1.0 });
         assert_eq!((b[2].charge, b[3].charge), (100.0, 0.75));
         b[3].charge = 0.0;
         assert_eq!(supplies(&b), (0.0, 1.0));
-        burn(&mut b, Used { heat: 0.0, drive: 1.0 });
+        burn(&mut b, &[2, 3], Used { heat: 0.0, drive: 1.0 });
         assert_eq!(b[2].charge, 99.0);
     }
 
