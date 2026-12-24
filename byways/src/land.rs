@@ -80,7 +80,8 @@ pub fn footing(l: &Location, reach: i32) -> Option<Location> {
 /// The same below water: the ground a swimmer sees under them.
 pub fn seabed(l: &Location, reach: i32) -> Option<Location> {
     let at = l.block();
-    let wet = |p: BlockPos| short(&server::get_block(p)) == "water";
+    // Weed on the ground is no more in the way than grass is.
+    let wet = |p: BlockPos| matches!(short(&server::get_block(p)), "water" | "seagrass" | "tall_seagrass" | "kelp" | "kelp_plant");
     (-1..=reach).find_map(|down| {
         let feet = at.offset(0, -down, 0);
         (wet(feet) && wet(feet.offset(0, 1, 0)) && firm(&server::get_block(feet.offset(0, -1, 0)))).then(|| Location { y: feet.y as f64, ..*l })

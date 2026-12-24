@@ -563,7 +563,7 @@ pub async fn auditor(s: Stage) -> bool {
     if !s.hail(clerk, &["Next.", "NEXT, please."], 5.0, 1_100).await {
         return false;
     }
-    s.say(clerk, "I am closing the books on this caravan. It is two hundred years late. Stand there. Do not touch the ink.").await;
+    s.say(clerk, "I am closing the books on this place. It is two hundred years late. Stand there. Do not touch the ink.").await;
     // He has counted their pockets already.
     let mut bag: Vec<(String, u32)> = Vec::new();
     for i in server::inventory(s.p().id).into_iter().take(36).flatten() {

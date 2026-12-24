@@ -75,7 +75,8 @@ pub fn place_of(p: &Player) -> Option<Place> {
             let g = land::ground(l.dimension, l.x.floor() as i32, l.z.floor() as i32)?;
             let over = l.y - (g.y + 1) as f64;
             if over > 18.0 {
-                return on_ship(p).then_some(Place::Aloft);
+                // Whoever steers sits, and does not count as standing there.
+                return (server::vehicle(p.id).is_some() || on_ship(p)).then_some(Place::Aloft);
             }
             if over < -14.0 {
                 return (l.y < 50.0).then_some(Place::Deep);

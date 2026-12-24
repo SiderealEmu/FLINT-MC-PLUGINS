@@ -561,7 +561,7 @@ impl Plugin for Byways {
             self.see_off();
         }
         if self.beat % (30 * 20 / BEAT as u64) == 1 {
-            OTHERS.set(server::plugins().into_iter().map(|p| p.id).collect());
+            OTHERS.set(server::plugins().into_iter().map(|p| p.id.to_lowercase()).collect());
         }
         if self.beat.is_multiple_of(60 / BEAT as u64) {
             // Taken back, so that the game says it again for as long as they are there.
