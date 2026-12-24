@@ -2,10 +2,11 @@
 //! two players in different chapters see different people. Nobody is kept by the world: they
 //! are put up again whenever somebody comes near.
 
+use crate::land::{facing, footing};
 use crate::story::Person;
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// From how far one sees them.
 const SEEN: f64 = 72.0;
@@ -16,6 +17,8 @@ struct Standing {
     at: Location,
     seen: Vec<String>,
     marked: Vec<String>,
+    /// Where they still have to walk, the next place last.
+    way: Vec<Location>,
 }
 
 /// Somebody who should be somewhere, for one player.
@@ -25,6 +28,8 @@ pub struct Wish {
     pub player: String,
     /// They have something to say.
     pub marked: bool,
+    /// They are new here, and come walking.
+    pub comes: bool,
 }
 
 #[derive(Default)]
@@ -33,6 +38,9 @@ pub struct People {
     here: HashMap<(String, (i32, i32, i32)), Standing>,
     /// Where in the world's own places people stand, once somebody came there.
     pub spots: HashMap<String, Location>,
+    dancing: HashSet<String>,
+    /// Who stands in a ring, and where in it.
+    ring: HashMap<String, Location>,
 }
 
 fn write(l: &Location) -> String {
@@ -66,14 +74,15 @@ impl People {
 
     /// Puts up who is missing, takes away whom nobody sees.
     pub fn arrange(&mut self, wishes: Vec<Wish>, players: &[Player], look: &dyn Fn(&str) -> Option<Person>) {
-        let mut want: HashMap<(String, (i32, i32, i32)), (Location, Vec<String>, Vec<String>)> = HashMap::new();
+        let mut want: HashMap<(String, (i32, i32, i32)), (Location, Vec<String>, Vec<String>, bool)> = HashMap::new();
         for w in wishes {
             let near = players.iter().any(|p| p.uuid == w.player && p.location.dimension == w.at.dimension && p.location.distance(&w.at) < SEEN);
             if !near {
                 continue;
             }
             let b = w.at.block();
-            let e = want.entry((w.person, (b.x, b.y, b.z))).or_insert((w.at, Vec::new(), Vec::new()));
+            let e = want.entry((w.person, (b.x, b.y, b.z))).or_insert((w.at, Vec::new(), Vec::new(), false));
+            e.3 |= w.comes;
             if w.marked {
                 e.2.push(w.player.clone());
             }
@@ -87,7 +96,7 @@ impl People {
                 server::remove_entity(e.id);
             }
         }
-        for (k, (at, mut seen, mut marked)) in want {
+        for (k, (at, mut seen, mut marked, comes)) in want {
             seen.sort();
             marked.sort();
             if let Some(s) = self.here.get_mut(&k) {
@@ -103,18 +112,60 @@ impl People {
             }
             let Some(p) = look(&k.0) else { continue };
             let npc = Npc::new(&format!("§e{}", p.name)).described(&p.line).skin(NpcSkin::Custom(p.id.clone())).watching(9.0);
-            match npc.spawn(at) {
+            // Not if they would drop out of the sky where somebody stands.
+            let mut way = if comes { path(&at) } else { Vec::new() };
+            match npc.spawn(way.pop().unwrap_or(at)) {
                 Ok(e) => {
                     let _ = server::set_seen_by(e.id, Some(&seen));
                     let _ = e.set_saved(false);
                     for (slot, item) in dress(&p.id) {
                         let _ = server::set_equipment(e.id, slot, Some(&ItemStack::new(item, 1)), Some(0.0));
                     }
-                    self.here.insert(k, Standing { entity: e.id, uuid: e.uuid, at, seen, marked });
+                    self.here.insert(k, Standing { entity: e.id, uuid: e.uuid, at, seen, marked, way });
                 }
                 Err(e) => log(LogLevel::Warn, &format!("{} cannot stand there: {e}", p.name)),
             }
         }
+    }
+
+    /// Those who come go on a step. Every beat.
+    pub fn walk(&mut self, beat: u64) {
+        for (k, s) in &mut self.here {
+            if let Some(l) = s.way.pop() {
+                server::teleport(s.entity, l);
+            } else if self.dancing.contains(&k.0) {
+                // Each at a pace of their own, and none of them well.
+                let a = beat as f64 * (0.22 + (k.0.len() % 4) as f64 * 0.07);
+                let l = self.ring.get(&k.0).unwrap_or(&s.at).offset(a.sin() * 0.7, (a * 2.0).sin().abs() * 0.3, (a * 0.5).sin() * 0.7);
+                server::teleport(s.entity, Location { yaw: ((a * 1.3).to_degrees() % 360.0) as f32, ..l });
+            }
+        }
+    }
+
+    /// Who stands in a ring from now on.
+    pub fn gather(&mut self, ring: HashMap<String, Location>) {
+        for (k, s) in &self.here {
+            match (self.ring.get(&k.0), ring.get(&k.0)) {
+                (None, Some(l)) if l.dimension == s.at.dimension && l.distance(&s.at) < 90.0 => {
+                    server::teleport(s.entity, *l);
+                }
+                (Some(_), None) => {
+                    server::teleport(s.entity, s.at);
+                }
+                _ => {}
+            }
+        }
+        self.ring = ring;
+    }
+
+    /// Who dances from now on. The others go back to where they stood.
+    pub fn dance(&mut self, who: HashSet<String>) {
+        for (k, s) in &self.here {
+            if self.dancing.contains(&k.0) && !who.contains(&k.0) {
+                server::teleport(s.entity, s.at);
+            }
+        }
+        self.dancing = who;
     }
 
     /// A sign over those who have something to say, for whom they have it.
@@ -135,6 +186,34 @@ impl People {
             }
         }
     }
+}
+
+/// How far off those who are new begin to walk, and how far they get in a beat.
+const FROM: f64 = 26.0;
+const STEP: f64 = 0.38;
+
+/// A way over open ground to a place, the last step first. Empty where there is none.
+fn path(to: &Location) -> Vec<Location> {
+    let mut best: Vec<Location> = Vec::new();
+    for k in 0..12 {
+        let a = k as f64 * std::f64::consts::TAU / 12.0;
+        let mut way = vec![*to];
+        let mut at = *to;
+        let mut gone = 0.0;
+        while gone < FROM {
+            gone += STEP;
+            let l = to.offset(a.sin() * gone, at.y - to.y, a.cos() * gone);
+            // As steep as one can walk.
+            let Some(f) = footing(&l, 1) else { break };
+            at = Location { x: l.x, y: f.y, z: l.z, yaw: facing(&l, to), pitch: 0.0, ..*to };
+            way.push(at);
+        }
+        if way.len() > best.len() {
+            best = way;
+        }
+    }
+    // A few steps would only look odd.
+    if best.len() as f64 * STEP > 7.0 { best } else { Vec::new() }
 }
 
 /// What somebody holds.

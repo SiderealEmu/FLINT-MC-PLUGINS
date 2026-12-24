@@ -2,7 +2,7 @@
 //! be tested.
 
 use crate::goal::{Deed, Goal, Items, Task, counting};
-use crate::story::{COURIER, Person, Post, Quest, Story};
+use crate::story::{COURIER, Person, Post, Quest, Show, Story};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -96,6 +96,22 @@ impl Save {
             Some(id) => self.done.contains(id) || self.active.contains_key(id),
             None => mark.is_empty() || self.done.contains(mark),
         }
+    }
+
+    /// Whether something of the story is there for them (`Show`).
+    pub fn sees(&self, s: &Show) -> bool {
+        let reached = |mark: &str| match mark.split_once('@') {
+            Some((q, n)) => self.done.contains(q) || self.active.get(q).is_some_and(|a| a.stage >= n.parse().unwrap_or(0)),
+            None => self.past(mark),
+        };
+        let quest = s.from.split('@').next().unwrap_or(&s.from).trim_start_matches("open:");
+        let there = reached(&s.from);
+        let gone = match s.until.as_str() {
+            "never" => false,
+            "" => (s.from.contains('@') || s.from.starts_with("open:")) && self.done.contains(quest),
+            u => reached(u),
+        };
+        there && !gone
     }
 
     /// Whether a quest could begin now.

@@ -210,3 +210,59 @@ sells = [
   "minecraft:tropical_fish 6 for minecraft:emerald 1",
   "minecraft:sponge 1 for minecraft:emerald 6 | choirmaster",
 ]
+
+# Those who come up the road when everybody has their name again.
+[[person]]
+id = "agnes"
+name = "Agnes"
+line = "Engineer, Orla's teacher"
+about = "Taught Orla everything. Three sugars, half a braid. Walked here from a lighthouse to complain about a bell."
+posts = [{ at = "hearth:workshop", from = "finale", shift = [1.8, 0.0, 0.8] }]
+chat = [
+  { say = "It was flat. I'm not being unkind. It was a quarter-tone flat, and I walked four days to tell her, and I'd do it again." },
+  { say = "Three sugars, please. Oh, she remembered? She remembered that?" },
+]
+
+[[person]]
+id = "osric"
+name = "Osric"
+line = "Innkeeper, the other one"
+about = "Ran the inn at the crossroads. Puts raisins in things. Good crust."
+posts = [{ at = "hearth:inn", from = "finale", shift = [1.8, 0.0, 0.8] }]
+chat = [
+  { say = "She ate it. All of it. She says she didn't, but I've got the dish." },
+  { say = "I'd have come over years ago. I thought she was cross about the raisins. She WAS cross about the raisins." },
+]
+
+[[person]]
+id = "rook"
+name = "Rook"
+line = "First mate"
+about = "Ines's first mate, nine years. He's got his button back."
+posts = [{ at = "hearth:dock", from = "finale", shift = [1.8, 0.0, 0.8] }]
+chat = [
+  { say = "I hear I attacked you. With a ship. Sorry about that. Was I any good?" },
+  { say = "She hit me and then she gave me a button. That's how I knew I was home." },
+]
+
+[[person]]
+id = "stranger_a"
+name = "Josef Lund"
+line = "Canal digger"
+about = "Woke up in a ditch with no spade."
+posts = [{ at = "hearth:fire", from = "finale", shift = [-3.2, 0.0, 5.0] }]
+chat = [
+  { say = "These aren't my boots. Whose boots are these? They're better than mine, I'm not complaining." },
+  { say = "You haven't seen a spade, have you? It's got my name on it. They tell me the canal's finished. Finished! I missed it!" },
+]
+
+[[person]]
+id = "stranger_b"
+name = "Elke Vos"
+line = "Off the train"
+about = "She was on a list once, with a line through her name."
+posts = [{ at = "hearth:fire", from = "finale", shift = [3.2, 0.0, 5.0] }]
+chat = [
+  { say = "We got on a train. That's the last thing. And Marten said 'did you lock the door?', and I've just this minute remembered that I didn't." },
+  { say = "Four hundred of us, and one toilet. I'm glad I forgot most of it, honestly." },
+]

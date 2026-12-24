@@ -7,18 +7,19 @@ chapter = 5
 giver = "tobin"
 after = ["three_lines"]
 minutes = 50
-about = "The next two Keepers sit in the snow and in the sand. Without the waystones, that is a month on foot. So we need the waystones."
+about = "The next two Keepers are in the snow and in the desert. On foot that's a month. So we need more waystones."
 offer = [
-  "Right! Snow is there, sand is there, and we are here, and I have worked it out: it is four hundred sandwiches away. Or we use the stones like the Wayfarers did.",
-  "Every stone you touch is a door that stays open for you. Touch enough of them, and you are never more than a short walk from anywhere. I have dreamt of this since I was six. Do NOT tell Nell that I packed all the sandwiches.",
+  "Right! So! Snow's over there, desert's over there, and we're here, and I worked it out, and it's four hundred sandwiches away. OR we use the stones. Like the Wayfarers did!",
+  "You touch one and then it's sort of... open? For you? For good. So if you touch enough of them you're never far from anywhere. I've wanted to do this since I was six. Um, don't tell Nell I already packed the sandwiches.",
 ]
-yes = "Your secret is safe"
+yes = "Your secret's safe"
+during = "How many have you got? I've got two. One of them's ours, though."
 steps = [
   ["stones 4 | Find 4 more waystones", "did waystones:travelled 2 | Travel by waystone twice", "!waystones biomes 8 | See 8 kinds of land", "!waystones craft minecraft:ender_chest | Make an ender chest"],
 ]
 done = [
-  "Did your ears pop? Mine popped! And there is a smell, like snow and pennies. You just STEP, and it is another day somewhere!",
-  "One odd thing. When I touch a stone, it glows a little. When you touch one, it glows like it has been waiting. I have not told the others. I thought that you should know first.",
+  "Did your ears pop? Mine popped! And it smells of, like, snow and pennies! And you just STEP and it's a different day somewhere! Okay, not a different day. But it was raining!",
+  "Can I say something weird? When I touch one it goes, like, bing. Little bing. And when you touch one it lights up all over the place, like it knows you. I haven't told anyone. I thought, um. I thought you should know first.",
 ]
 reward = ["waystones:warp_scroll 3", "minecraft:ender_pearl 6", "minecraft:emerald 8", "xp 250"]
 
@@ -29,20 +30,23 @@ chapter = 5
 giver = "nell"
 after = ["five_stones"]
 minutes = 35
-about = "Nell once had a rival. She has never forgiven him for his pies. She would like to know if he is still alive, so she can go on not forgiving him."
+about = "Nell used to have a rival. He put raisins in his pies and she's never forgiven him. She'd like to know if he's still alive."
 offer = [
-  "There was another inn, at the crossroads. Run by a man called Osric. He put raisins in things. In MEAT. We did not speak for eleven years.",
-  "Would you look in on him? I do not care, of course. Take him a proper meal. And look at the guest book. He was vain about that guest book. Everybody who was anybody signed it.",
+  "Now, there was another inn. At the crossroads. A man called Osric, and he put raisins in things. In meat, love! In a meat pie! Did we speak after that? We did not. Eleven years.",
+  "You could look in on him, if you're passing. I don't mind either way. Take him something decent to eat, he won't have had anything decent. And have a look at his guest book, he was ever so vain about that book.",
 ]
-yes = "I will look in on him"
+yes = "I'll look in on him"
+during = "Has he still got that awful sign up? Don't tell me. What does it say?"
 steps = [
   ["have minecraft:pumpkin_pie,minecraft:cake,minecraft:rabbit_stew,minecraft:beetroot_soup 1 | Have a proper meal to bring", "find landmarks:crossroads_inn | Find a crossroads inn", "!landmarks breed 4 | Raise 4 animals"],
   ["trade 2 | Trade with somebody twice", "sleep | Sleep a night on the road"],
 ]
-say.voice1 = ["The guest book lies open. Every page is blank, down to the last one. There somebody has written, pressing hard: NELL WAS RIGHT ABOUT THE RAISINS."]
+say.voice1 = [
+  "There is a guest book lying open on the table.",
+]
 done = [
-  "He wrote that? In the book? Where people could see?",
-  "Eleven years, and I never once went over there. It was an hour's walk. Put it down somewhere, {name}. Put 'Osric'. Put 'good crust'. Oh, that stupid man.",
+  "He wrote that? In the book? Where people could see it?",
+  "It was an hour's walk. That's all it was, an hour, and I never went, because of raisins. Oh, that stupid man. Write him down, would you? Osric. Put that he did a good crust. He did, you know. It was only the inside.",
 ]
 reward = ["minecraft:golden_carrot 16", "minecraft:emerald 10", "money 200", "xp 200"]
 
@@ -53,20 +57,23 @@ chapter = 5
 giver = "corvin"
 after = ["five_stones"]
 minutes = 65
-about = "The Winter Queen was never a queen. She was a schoolteacher who kept the pass open for the children. She sits in the Frost Citadel now."
+about = "The Winter Queen wasn't a queen. She was a schoolteacher, and she kept the pass open so the children could get home. She's in the Frost Citadel now."
 offer = [
-  "The Winter Queen. The title came later. She taught a village school on a mountain pass, and when it snowed she walked ahead of the children and beat the path flat. Every morning, for thirty years.",
-  "She will be cold, and very quick. Carry milk, wear something warm, and do not stand still. Schoolteachers can tell.",
+  "The Winter Queen, that's what they called her later. She had a school up on a pass. When it snowed she'd walk in front and stamp the path flat, and the children walked behind her. Thirty years, every morning. I had a teacher who... anyway.",
+  "She'll be very fast, and it'll be very cold. Milk helps, I'm told. Put a scarf on. And please don't stand still, they always notice if you stand still.",
 ]
-yes = "I will keep moving"
+yes = "I'll keep moving"
+during = "Have you got something warm? I can lend you a scarf. It's not a good scarf."
 steps = [
   ["biome snow,ice,frozen,cold,frost | Walk into the snow", "find landmarks:frost_citadel | Find the Frost Citadel", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
   ["beat landmarks:winterqueen | Wake and beat the Winter Queen", "!landmarks stand keeper4 | Wake and beat the Winter Queen's shade"],
 ]
-say.voice1 = ["In the great hall of ice there are small coats on hooks. One hook has no coat."]
+say.voice1 = [
+  "There are children's coats hanging here, in a row. The last hook is empty.",
+]
 done = [
-  "'White for the first of her seven winters' snow.' Seven. She lived for seven winters. So it is a real child. Somebody's girl.",
-  "Mine was six. I did not mean to say that out loud. Would you please forget that I did? No, that is a poor choice of words. Good night, {name}.",
+  "'White for the first of her seven winters' snow.' Seven. So she was seven. It's about a real... she was somebody's girl.",
+  "Mine was six. I'm sorry, I didn't mean to say that. Could you forget I... no. No, don't, that's a terrible thing to ask anyone. Good night, {name}.",
 ]
 reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 14", "xp 550"]
 end_scene = "word4"
@@ -78,18 +85,19 @@ chapter = 5
 giver = "wren"
 after = ["winterqueen"]
 minutes = 40
-about = "Something very large died in the sand once. Wren wants to pay her respects. I am to bring a brush."
+about = "Something really big died out in the sand. Wren wants to know why. I'm to bring a brush and not a shovel."
 offer = [
-  "There are bones out there as long as a street. A dragon. It was not killed. It lay down. I want to know what makes a dragon lie down.",
-  "Bring a brush and be gentle. The ground tells you everything, if you do not shout at it with a shovel.",
+  "There's bones in the desert. Long as a street. Dragon. Nobody killed it. It lay down. I want to know why.",
+  "Take a brush. Not a shovel. If you use a shovel I'll see it on your boots.",
 ]
-yes = "Gently, then"
+yes = "A brush. Got it"
+during = "Slower."
 steps = [
   ["craft minecraft:brush | Make a brush", "find landmarks:dragon_bones | Find the dragon's bones", "!landmarks biome desert,badlands,dune,mesa | Walk into the sand", "break minecraft:sand,minecraft:red_sand,minecraft:gravel,minecraft:suspicious_sand,minecraft:suspicious_gravel 24 | Look under 24 blocks of sand or gravel"],
 ]
 done = [
-  "Curled up. Nose to tail. That is how they sleep with a clutch, and there was no clutch. It had forgotten that there were no eggs. Or it had forgotten that there had been any.",
-  "So it works on dragons too. Names are not only for people. I will go and tell the badgers what they are called. Just in case.",
+  "Curled up, you said. Nose on its tail. They only sleep like that round eggs. Were there eggs? No. So it forgot there weren't any. Or it forgot there were.",
+  "So it does animals too. I didn't know that. I'm going to go and tell the badgers what they're called.",
 ]
 reward = ["minecraft:bone_block 16", "minecraft:diamond 3", "skill excavation 1500", "xp 220"]
 
@@ -100,20 +108,23 @@ chapter = 5
 giver = "corvin"
 after = ["bones"]
 minutes = 65
-about = "In the Sun Ziggurat sits a Keeper with a mouth like a furnace. Corvin has translated the door. It says DO NOT, eleven times."
+about = "The fifth Keeper is in the Sun Ziggurat. Corvin has translated the door. It says 'do not', eleven times."
 offer = [
-  "The Sun Ziggurat. The door has an inscription that I read as 'do not', repeated eleven times, in eleven hands. Eleven people came by and agreed.",
-  "The Sun Devourer was a painter. She did doors. Suns, mostly. She ground her colors out of the sand and people said that you could warm your hands on them. Then she took the fifth line inside herself, and it has been burning ever since.",
+  "I've done the inscription on the Sun Ziggurat. It says 'do not'. And then it says it again. Eleven times, and it's a different handwriting each time, so I think people kept coming past and... agreeing.",
+  "She painted doors. Suns, mostly. People said you could warm your hands on them. And then she swallowed the fifth line, so nobody could get at it, and it's been burning in there ever since. I'd take something for burns. I'd take a lot of it.",
 ]
 yes = "Do not, eleven times. Going in"
+during = "The door does say 'do not'. I feel I should mention it again."
 steps = [
   ["find landmarks:sun_ziggurat | Find the Sun Ziggurat", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
   ["beat landmarks:devourer | Wake and beat the Sun Devourer", "!landmarks stand keeper5 | Wake and beat the Sun Devourer's shade"],
 ]
-say.voice1 = ["On the inside of the door there is a small, crooked sun, in chalk, at the height of a child's hand. Under it are two letters. I, and L."]
+say.voice1 = [
+  "Somebody has drawn on the wall in here with chalk. It is very low down.",
+]
 done = [
-  "'Gold for the sun that she drew on the door.' And you saw it. The very one? With letters beside it?",
-  "I and L. She was learning to write her name. She got two letters in, and somebody called her to supper. I need some air.",
+  "'Gold for the sun that she drew on the door.' And you saw it? The actual one? Were there any letters with it?",
+  "I and L. She'd have been learning to write her name. She did two letters, and then I suppose somebody called her in to eat, and she thought she'd finish it... Would you excuse me? I need some air.",
 ]
 reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 16", "money 400", "xp 600"]
 end_scene = "word5"
@@ -125,16 +136,17 @@ chapter = 5
 giver = "wren"
 after = ["devourer"]
 minutes = 60
-about = "The Quiet empties one valley at a time. Wren wants to know what is still alive, so I am to go and look at twelve different lands."
+about = "The Quiet empties one valley after another. Wren wants to know what's still alive, so I'm going to look at twelve different lands."
 offer = [
-  "Five of nine. While you woke the dead, I listened to the living. Whole valleys have gone silent in the west. I need to know how far it has come.",
-  "Walk through twelve lands. Take note of what lives there. I do not need numbers. Just come back, and tell me that it is still there.",
+  "That's five. While you did that I was listening. West of here there's nothing. No birds. I don't know how far it goes.",
+  "Go and look. Twelve different places. Don't count anything, I don't want numbers. Just come back and tell me what was there.",
 ]
-yes = "I will tell you all of it"
+yes = "I'll tell you everything"
+during = "What's there? Tell me one."
 steps = [["biomes 12 | Walk through 12 different lands", "tame 1 | Make a friend of an animal", "breed 3 | Help 3 young ones into the world"]]
 done = [
-  "Frogs. You told me about the frogs for ten minutes. Thank you. I needed the frogs.",
-  "It has not reached everything. But it is not spreading like a sickness does. It spreads like a search. It is going from house to house. {name}, I think it is looking for somebody.",
+  "You talked about the frogs for ten minutes. No, it was good. I liked the frogs.",
+  "So it's not everywhere. But I marked it on a map, where it's been. It's not spreading. It goes to one house, and then the next house. I think it's looking for someone.",
 ]
 reward = ["minecraft:diamond 4", "minecraft:lead 4", "skill taming 1500", "xp 350"]
 
@@ -145,23 +157,126 @@ chapter = 5
 giver = "maren"
 after = ["twelve_lands", "crossroads"]
 minutes = 30
-about = "Five lines of nine. Maren wants to stop for one evening and be glad about it. I am to bring something to drink."
+about = "Five out of nine. Maren wants one evening off. I'm to bring something to drink, and lanterns."
 offer = [
-  "Five! Halfway and a bit! I say that we stop, for one night, and are glad about it. That is an order. I am not in charge of anything, but it is an order.",
-  "Bring something sweet to drink, and some lanterns, and a piece of music if you can find one. The rest of us will see to the food. Nell will see to the food.",
+  "Five! That's more than half. Is it? Yes, it is. Right, we're stopping. One night. I'm not in charge of anybody, but I'm telling you, we're stopping.",
+  "Bring something sweet to drink, and lanterns, and something that plays music, if you can find one. We'll do the food. Nell will do the food, and I'll be told I'm in the way.",
 ]
-yes = "One night off. With pleasure"
+yes = "One night off. Yes please"
+during = "Is that everything? Did you get lanterns? It's no good in the dark."
 steps = [
   ["have minecraft:honey_bottle,minecraft:potion,minecraft:milk_bucket,minecraft:sweet_berries,minecraft:apple 4 | Find 4 sweet things to share", "have minecraft:lantern,minecraft:soul_lantern,#minecraft:candles 6 | Have 6 lanterns or candles", "craft minecraft:jukebox,minecraft:note_block | Make a jukebox or a note block"],
   ["go hearth 20 | Come to the feast at the Hearth", "talk corvin | Sit with Corvin for a while"],
 ]
 say.corvin = [
-  "They are happy. Look at them. Brannoc is dancing. I believe that is dancing.",
-  "Lio would have loved this. My daughter. Lio. There, that is the first time I have said it in two years, and the roof is still up. She had a cough. It was only a cough. I would give every book I ever read not to know how it ended.",
+  "They look happy. Is Brannoc... is that dancing? I think that's dancing.",
+  "Lio would've loved this. My daughter. She's called... she was called Lio. I haven't said that out loud in two years. She had a cough. It was only a cough, {name}, everybody has a cough. Do you know, I think I'll have some of that pie.",
 ]
 done = [
-  "I saw you with Corvin. Did he tell you? He has never told me. I hear him through the wall, saying a name. I have never asked.",
-  "Perhaps I should have. Well. Tomorrow. There is always tomorrow. The next Keeper is up in the sky, by the way. I left that for the end, because I did not want to spoil the pie.",
+  "You were sitting with Corvin. Did he tell you? He's never told me. I can hear him through the wall at night, he says a name, the same one, over and over. I've never asked him about it.",
+  "I should've asked him. I'll ask him tomorrow. Oh, and the next Keeper's up in the sky, by the way. I know. I didn't want to say it before the pie.",
 ]
 reward = ["minecraft:cake 1", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 10", "xp 300"]
 end_scene = "chapter"
+
+# ---- what is there to see
+
+[[show]]
+id = "guest_book"
+from = "crossroads@1"
+at = "landmarks:crossroads_inn"
+until = "never"
+or = "here"
+things = ["minecraft:lectern[facing={front},has_book=true]"]
+title = "Guests"
+pages = [
+  "(This page is blank. You can see where there used to be writing, if you hold it to the light.)",
+  "(Blank.)",
+  "(Blank.)",
+  "(Blank.)\n\n(There is a ring from a cup.)",
+  "On the very last page, pressed so hard that it goes through the paper:\n\nNELL WAS RIGHT ABOUT THE RAISINS\n\nOsric",
+]
+
+[[show]]
+id = "coats"
+from = "winterqueen@1"
+at = "landmarks:frost_citadel"
+until = "never"
+or = "site:keeper_ring"
+things = [
+  "minecraft:spruce_planks -2 1.4 -0.5",
+  "minecraft:spruce_planks -1 1.4 -0.5",
+  "minecraft:spruce_planks 0 1.4 -0.5",
+  "minecraft:spruce_planks 1 1.4 -0.5",
+  "minecraft:spruce_planks 2 1.4 -0.5",
+  "minecraft:spruce_fence -2 0.4 -0.5",
+  "minecraft:spruce_fence 2 0.4 -0.5",
+  "hung:minecraft:leather_chestplate#b5443a -2 1.5 0.2",
+  "hung:minecraft:leather_chestplate#3f6fae -1 1.5 0.2",
+  "hung:minecraft:leather_chestplate#d9a93c 0 1.5 0.2",
+  "hung:minecraft:leather_chestplate#4f8a4c 1 1.5 0.2",
+  "minecraft:tripwire_hook[facing={front}] 2 1.4 0.5",
+]
+title = "A row of coats"
+pages = ["Each one has a name inside the collar. The ink has run, and you can't read them.\n\nIn the pocket of the red one there is half a biscuit.\n\nThe last hook has a small number seven painted over it. There isn't a coat on it."]
+
+[[show]]
+id = "chalk_sun"
+from = "devourer@1"
+at = "landmarks:sun_ziggurat"
+until = "never"
+or = "site:keeper_ring"
+wall = [
+  "\\   |   /",
+  "--   O   --",
+  "/   |   \\",
+  "",
+  "I  L",
+]
+size = 1.7
+colour = "§e"
+
+[[show]]
+id = "feast"
+from = "five_words@1"
+at = "hearth:fire"
+things = [
+  "minecraft:spruce_slab[type=top] -4 0 3",
+  "minecraft:spruce_slab[type=top] -3 0 3",
+  "minecraft:spruce_slab[type=top] -2 0 3",
+  "minecraft:cake -4 1 3",
+  "minecraft:candle[candles=3,lit=true] -3 1 3",
+  "item:minecraft:pumpkin_pie -2 1 3",
+  "minecraft:lantern -5 0 1.5",
+  "minecraft:lantern 4 0 3.4",
+  "minecraft:lantern -4 0 -3.4",
+  "minecraft:lantern 4.4 0 -2",
+  "minecraft:jukebox[has_record=true] 3 0 4",
+]
+sound = ["minecraft:music_disc.cat 1.0 1.0 190"]
+glow = "minecraft:note"
+dance = [
+  "brannoc",
+  "nell",
+  "tobin",
+  "orla",
+]
+round = [
+  "brannoc",
+  "nell",
+  "tobin",
+  "orla",
+]
+
+[[show]]
+id = "through_the_wall"
+from = "five_words"
+at = "hearth:archive"
+until = "watcher"
+night = true
+names = [
+  "Lio",
+  "Lio?",
+  "...",
+  "Lio",
+]

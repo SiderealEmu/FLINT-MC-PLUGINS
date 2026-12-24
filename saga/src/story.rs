@@ -13,7 +13,8 @@ struct File {
     quest: Vec<Written>,
     site: Vec<Site>,
     stand: Vec<Stand>,
-    echo: BTreeMap<String, String>,
+    show: Vec<Show>,
+    echo: BTreeMap<String, Echo>,
     contract: Vec<Contract>,
 }
 
@@ -63,6 +64,9 @@ pub struct Post {
     pub from: String,
     #[serde(default)]
     pub until: String,
+    /// How far from the spot: to the right, up, to the front.
+    #[serde(default)]
+    pub shift: [f64; 3],
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -86,6 +90,73 @@ pub struct Site {
     /// How far from the village, and which way (degrees; 0 is north, 90 east).
     pub far: f64,
     pub way: f64,
+}
+
+/// What an old place still says.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Echo {
+    /// What is said, each speaker's words in quotes, or what is heard.
+    pub line: String,
+    /// Who stands there, one or two of them: `m`, `w`, `c` (a child). They take turns.
+    pub who: String,
+    pub sound: String,
+}
+
+impl Echo {
+    /// The lines that somebody says.
+    pub fn spoken(&self) -> Vec<String> {
+        self.line.split('"').skip(1).step_by(2).map(str::to_string).collect()
+    }
+}
+
+/// Something the story speaks of that is in the world, for those whose story has come to it.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Show {
+    pub id: String,
+    /// From when on it is there: `quest@2` (two steps of it are done), `open:quest` or `quest`.
+    pub from: String,
+    /// The quest after which it is gone. Empty: the one it comes with, if that is still open
+    /// then; `never`: it stays.
+    pub until: String,
+    /// A spot of the village (`hearth:fire`), one of the story's places (`site:bell2`, or
+    /// `site:study/touch`), a place in the world, where it stands near whoever comes, or
+    /// `here`: wherever they are just then.
+    pub at: String,
+    /// Where instead, when the world has no such place.
+    #[serde(rename = "or")]
+    pub or_at: String,
+    /// How far from a spot of the village's or the story's: to the right, up, to the front.
+    pub shift: [f64; 3],
+    /// By how many degrees it is turned there. (Words then hang just there, on no wall sought.)
+    pub turn: f32,
+    /// Blocks and items: `minecraft:lantern 1 0 0`, `item:minecraft:paper` (lies flat),
+    /// `minecraft:bell*3` is three times as large; `model:saga:hand` is one of our own models;
+    /// `hung:minecraft:leather_chestplate#aa3322 0 1 0` (upright, dyed). In a block's state `{front}`,
+    /// `{back}` and `{along}` are the sides seen from it.
+    pub things: Vec<String>,
+    /// What can be read when it is used.
+    pub title: String,
+    pub pages: Vec<String>,
+    /// Lines written on the nearest wall.
+    pub wall: Vec<String>,
+    pub size: f64,
+    pub colour: String,
+    /// `minecraft:block.bell.use 0.5 1.2 4`: how loud, how high, every how many seconds.
+    pub sound: Vec<String>,
+    /// A particle over it.
+    pub glow: String,
+    /// Words that rise out of it, one after the other.
+    pub names: Vec<String>,
+    /// A circle of lights in the sky: how wide, how high, how far to the front.
+    pub ring: Option<[f64; 3]>,
+    /// Only from dusk to dawn.
+    pub night: bool,
+    /// Who of the village dances meanwhile.
+    pub dance: Vec<String>,
+    /// Who of the village stands round it in a ring meanwhile, hand in hand.
+    pub round: Vec<String>,
 }
 
 /// A fight that comes in waves.
@@ -284,7 +355,8 @@ pub struct Story {
     pub quests: Vec<Quest>,
     pub sites: Vec<Site>,
     pub stands: Vec<Stand>,
-    pub echoes: BTreeMap<String, String>,
+    pub shows: Vec<Show>,
+    pub echoes: BTreeMap<String, Echo>,
     index: HashMap<String, usize>,
 }
 
@@ -339,6 +411,7 @@ impl Story {
         self.people.extend(f.person);
         self.sites.extend(f.site);
         self.stands.extend(f.stand);
+        self.shows.extend(f.show);
         self.echoes.extend(f.echo);
         Ok(n)
     }
@@ -411,6 +484,38 @@ impl Story {
                     Goal::Stand(s) if self.stand(s).is_none() => bad(format!("there is no fight {s}")),
                     _ => {}
                 }
+            }
+        }
+        let mut ids = HashSet::new();
+        for s in &self.shows {
+            let mut bad = |what: &str| out.push(format!("show {}: {what}", s.id));
+            if s.id.is_empty() || !ids.insert(&s.id) {
+                bad("it needs an id of its own");
+            }
+            let (from, step) = s.from.split_once('@').unwrap_or((&s.from, "0"));
+            let steps = self.quest(from.strip_prefix("open:").unwrap_or(from)).map(|q| q.steps.len());
+            if steps.is_none_or(|n| step.parse::<usize>().map_or(true, |k| k > n)) {
+                bad("it comes at no quest's step");
+            }
+            if s.until != "never" && !quest(s.until.split('@').next().unwrap_or(&s.until)) {
+                bad("it goes after no quest");
+            }
+            if [&s.at, &s.or_at].iter().filter_map(|a| a.strip_prefix("site:")).any(|a| self.site(a.split('/').next().unwrap_or(a)).is_none()) {
+                bad("there is no such site");
+            }
+            if s.things.iter().any(|t| crate::shows::thing(t).is_none()) || s.sound.iter().any(|t| crate::shows::noise(t).is_none()) {
+                bad("its things or sounds cannot be read");
+            }
+            if s.dance.iter().chain(&s.round).any(|w| self.person(w).is_none()) {
+                bad("somebody in it is not there");
+            }
+            if s.pages.iter().any(|p| p.chars().count() > 700) {
+                bad("a page of it is too long");
+            }
+        }
+        for (id, e) in &self.echoes {
+            if e.line.is_empty() || e.line.matches('"').count() % 2 != 0 || e.spoken().is_empty() != e.who.is_empty() || e.who.chars().any(|c| !"mwc".contains(c)) {
+                out.push(format!("echo {id}: nobody says it"));
             }
         }
         out

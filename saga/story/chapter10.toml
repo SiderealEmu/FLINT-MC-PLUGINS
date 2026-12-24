@@ -7,18 +7,22 @@ chapter = 10
 giver = "aldous"
 after = ["empty_shelves"]
 minutes = 50
-about = "Something in a mage's tower knows how the Hushed are made. It might tell me how they are unmade. It will not want to."
+about = "Somebody in a mage's tower knows how the Hushed are made. He might know how to unmake them. He won't want to tell me."
 offer = [
-  "I have buried people for thirty years, and I cannot bury those faceless ones. There is nothing there to say goodbye to. I need to know what they are, before they come again.",
-  "There is a mage's tower. The Arcanist in it studied the Quiet, up close. I am told that it studied him back. Bring me his notes. Bring yourself also.",
+  "I've buried people for thirty years, and I don't know what to do about those ones without faces. There's nobody there to say goodbye to. I'd just like to know what they are, before they come back.",
+  "There was a man in a tower who studied the Quiet. Close up. I'm told it studied him back, I'm afraid. Would you bring me his notes? And do come back yourself. I should have said that part first.",
 ]
-yes = "Notes and self. Both"
+yes = "Notes, and me. Both"
+during = "I've put the kettle on. I'm sorry in advance."
 steps = [
   ["find landmarks:mage_tower | Find a mage's tower", "beat landmarks:arcanist | Beat the Arcanist", "!landmarks find minecraft:mansion | Find a woodland mansion", "!landmarks kill minecraft:witch,minecraft:evoker,minecraft:vindicator,minecraft:pillager 6 | Beat 6 witches or illagers"],
 ]
+say.voice1 = [
+  "His notes are all over the floor. The last page has been written on both sides, and up the edge.",
+]
 done = [
-  "'A hush is the outline that a person leaves. It can be filled. One need only say who is missing.' Oh. Oh, that is simple. That is terribly simple.",
-  "So we do not only fight them. We read to them. I have three hundred and six names in my book. I had better start on my voice. Nell! Is there honey?",
+  "'It is the shape a person leaves. You can fill it. You only have to say who's missing.' Oh. Oh, but that's... is that all? That's what I do every morning!",
+  "So we don't only fight them. We read to them. I've got three hundred and six names in my book. I'll need to do something about my voice. Nell? Nell, is there any honey?",
 ]
 reward = ["minecraft:diamond 8", "splash strong_healing 4", "minecraft:enchanted_golden_apple 1", "xp 600"]
 
@@ -29,21 +33,23 @@ chapter = 10
 giver = "orla"
 after = ["empty_shelves"]
 minutes = 70
-about = "Orla's bell needs clockwork finer than hair. She has not slept, and she is singing to a blaze."
+about = "Orla's bell needs clockwork finer than hair. She hasn't slept, and she's singing to a blaze."
 offer = [
-  "The bell. It is time. I need a precision mechanism, several, the finest work there is. Gold sheet, cogs, a deployer with a steady hand, and it fails half the time, and then you swear, and then it works.",
-  "And bronze. Well, copper. A lot. I want them to hear it at the bottom of the sea. I have written my teacher's name on the inside. I remembered it. Agnes! It was AGNES! It came to me in the bath!",
+  "It's bell time. I need precision mechanisms. They're horrible. You press this bit on and that bit on and half the time it just goes ping and you've got a pile of scrap, and you swear at it and do it again. I need two.",
+  "And copper, loads, I want them to hear it at the bottom of the sea. And listen, listen, I put my teacher's name on the inside, because I remembered it! AGNES! I was in the bath! I ran out here in a towel, ask Tobin, he's still not right!",
 ]
 yes = "For Agnes"
-during = "Precision mechanisms! The tiny ones! Swearing helps. I have tested it."
+during = "Did it go ping? It'll go ping. Swear at it."
 steps = [
   ["adv create:precision_mechanism | Make a precision mechanism", "have create:precision_mechanism 2 | Have 2 precision mechanisms", "!create craft minecraft:clock,minecraft:comparator,minecraft:repeater 8 | Make 8 clocks, comparators or repeaters"],
   ["give minecraft:copper_block,minecraft:exposed_copper 12 orla | Bring Orla 12 blocks of copper", "give minecraft:gold_ingot 24 orla | Bring Orla 24 gold ingots"],
 ]
-say.voice1 = ["You hold it to your ear. It ticks. It sounds like something small that is very sure of itself."]
+say.voice1 = [
+  "You hold it up to your ear. It ticks. It sounds very sure of itself, for something so small.",
+]
 done = [
-  "I hung it last night. I have not rung it. I am saving it. It is the only shot we get at a first impression.",
-  "Everybody wrote something inside. Tobin wrote his own name, four times. Isk drew a pig. There is a space left for you, near the rim.",
+  "It's up! It's out there by the fire. I haven't rung it. I've looked at it a lot. We only get to frighten them with it once.",
+  "Everybody wrote something inside. Tobin did his own name four times. Isk drew a pig. Brannoc says he didn't write anything and there's a thing in there in Brannoc's writing. Go and look, there's a bit left for you.",
 ]
 reward = ["minecraft:bell 1", "create:precision_mechanism 2", "minecraft:emerald 16", "xp 800"]
 
@@ -54,23 +60,24 @@ chapter = 10
 giver = "brannoc"
 after = ["empty_shelves"]
 minutes = 55
-about = "Brannoc walks round the village and counts paces. Then he counts us. He does not say which number worries him."
+about = "Brannoc walks round the village counting steps. Then he counts us. He won't say which number bothers him."
 offer = [
-  "Eleven people, no wall. I have held worse with fewer. I have also lost better with more. Never mind that.",
-  "I want arrows, I want iron, I want food for two days, and I want light in every corner. No dark places. They love a dark place. And see to your own things. If there is something you have been meaning to finish, finish it.",
+  "Eleven of us. No wall. ...Had worse. Had better, too, and lost.",
+  "Arrows. Iron. Food for two days. And lights, everywhere, I don't want one dark corner. They like corners. And if there's something you've been putting off, go and do it.",
 ]
-yes = "No dark places"
+yes = "No dark corners"
+during = "More arrows. Always more arrows."
 steps = [
   ["give minecraft:arrow 128 brannoc | Bring Brannoc 128 arrows", "give minecraft:iron_ingot 48 brannoc | Bring Brannoc 48 iron ingots", "give minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_mutton,minecraft:cooked_chicken,minecraft:bread,minecraft:baked_potato 32 brannoc | Bring Brannoc 32 pieces of food"],
   ["craft minecraft:lantern,minecraft:torch,minecraft:soul_lantern 32 | Make 32 torches or lanterns", "enchant 4 | Enchant 4 more things", "skill total 150 | Reach skill level 150 in all", "talk nell | Look in on Nell"],
 ]
 say.nell = [
-  "I am making stew. I have been making stew since noon. There are eleven of us and I have cut up forty carrots, and I cannot seem to stop.",
-  "Sit down for a minute, would you? You do not have to say anything. Just sit where I can see you.",
+  "I'm making a stew. I've been making it since noon. There's eleven of us, and how many carrots is that? That's forty carrots. Why've I done forty carrots?",
+  "Sit there a minute, would you, love? You needn't say anything. Just sit where I can see you.",
 ]
 done = [
-  "Good. That is all of it, then. That is a good pile of arrows. My old sergeant would have wept.",
-  "I never told you. The sixty that I trained. I sent them out, and I came back alone, and by the time that I got home I could not have told you one name. I thought it was the Quiet. It was only me. I did not want to know them. I would like to know them. After.",
+  "That's a lot of arrows. Good. That's... good.",
+  "Had sixty lads. Told you that. Took them out, came back on my own. By the time I got home I couldn't have told you one name, and I said it was the Quiet. Wasn't the Quiet. I just didn't want to know. ...I'd like to know now. After. If there's an after.",
 ]
 reward = ["minecraft:netherite_ingot 1", "minecraft:enchanted_golden_apple 2", "minecraft:emerald 12", "xp 700"]
 
@@ -83,20 +90,20 @@ after = ["arcanist", "the_bell", "walls"]
 minutes = 50
 about = "Tonight."
 offer = [
-  "It is tonight. The frogs stopped an hour ago. Wren came in and sat down by the fire, and she never does that.",
-  "I am no good at speeches. When you came down that hill, there was me, and a fire. Look at it now. Look at it, {name}! Whatever happens, this happened. It cannot un-happen that. Not if one of us is left who can say so.",
-  "Are you ready? Then ring for them. Let us be a nuisance.",
+  "It's tonight. The frogs stopped an hour ago. Wren's come in and sat down by the fire, and she never comes in.",
+  "I'm no good at this. I had something to say and I've lost it. When you came down that hill it was me and a fire. And look at them. Look at Tobin, he's got a saucepan on his head.",
+  "Whatever happens, this was here. All right? It can't take that back. So, are you ready? Then let's make a noise.",
 ]
-yes = "Let us be a nuisance"
-during = "Stay in the light! Stay together! And keep talking!"
+yes = "Let's make a noise"
+during = "Stay in the light! Stay together! Keep TALKING!"
 steps = [["stand long_night | Hold the Hearth through the Long Night"], ["talk maren | Find Maren"]]
 say.maren = [
-  "I am here. I am here, I am all right. It is morning. Do you hear that? That is a blackbird. That is one single, very brave, very stupid blackbird.",
-  "They held hands. When the bell cracked, they made a ring round the fire, all of them, and shouted names. Aldous had his book, and the rest just shouted whoever they could think of. Nell shouted 'Osric'. And some of the Hushed stopped, {name}. They stopped, and they had faces. And they lay down.",
+  "I'm here. I'm here, I'm fine, it's only a scratch. It's morning. Can you hear that? That's a blackbird. One bird. What an idiot. I love him.",
+  "When the bell cracked they all grabbed hands. Did you see? Round the fire. Aldous was reading, and the rest of them just shouted any name they could think of. Nell was yelling 'OSRIC' at the top of her voice. And some of them stopped, {name}. They stopped and they had faces, and then they just sort of lay down.",
 ]
 done = [
-  "Everybody. All eleven. I have counted until the numbers stopped making sense.",
-  "It is not over. He is still out there with my book. But last night it wanted us to be nobody, and we said no. It has never heard that word before. I think it did not know what to do with it.",
+  "Everybody. All eleven. I've counted so many times that eleven doesn't sound like a word any more.",
+  "It's not finished, I know. He's still out there with my book. But it told us all to be nobody last night, and we told it no. I don't think anybody's ever said no to it before. I think it was surprised.",
 ]
 reward = ["minecraft:netherite_ingot 2", "minecraft:totem_of_undying 2", "minecraft:enchanted_golden_apple 2", "minecraft:emerald_block 4", "money 1000", "xp 2000"]
 end_scene = "dawn"
@@ -108,20 +115,161 @@ chapter = 10
 giver = "wren"
 after = ["long_night"]
 minutes = 50
-about = "Wren followed the tracks of the Hushed back to where they came from. They all lead to one place, and from there they lead nowhere."
+about = "Wren followed the tracks of the Hushed back to where they started. They all come from one place."
 offer = [
-  "They leave tracks. Only one kind, straight, like a ruled line. I followed them back. They come out of the Titans' Tomb. That is the oldest place there is.",
-  "There is a door in there that I cannot see. I can see where the dust does not fall. He went through it. I think that you have to go the long way round.",
+  "They leave tracks. All in a line, like somebody used a ruler. I followed them the wrong way, back to where they come out. It's the Titans' Tomb. It's old.",
+  "There's a door in there. I can't see it. But there's a place where dust doesn't land. He went through there, there was only his boots going in. I don't think we can use it. We have to go round.",
 ]
-yes = "Show me where the dust does not fall"
+yes = "Show me where the dust doesn't land"
+during = "Look at the floor. Not the walls. Everybody looks at the walls."
 steps = [
   ["find landmarks:titans_tomb | Find the Titans' Tomb", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "!landmarks stand ring_hush | Clear the Keepers' Ring"],
   ["have minecraft:ender_pearl 12 | Have 12 ender pearls", "have minecraft:blaze_powder 12 | Have 12 blaze powder"],
 ]
-say.voice1 = ["On the back wall, somebody has written in chalk, quite recently, in a neat hand: I AM SORRY ABOUT THE DUST."]
+say.voice1 = [
+  "Somebody has written on the wall in chalk, not long ago. The handwriting is very neat.",
+]
 done = [
-  "He apologized for the DUST? I could hit him. I could hit him and then give him a blanket.",
-  "The end of everything. That is where the first one went to ask. There is an old gate to it. Pearls and fire will show you the way, they always fly toward it. Go. I will keep the fire. I do not say that often.",
+  "He said sorry for the DUST? ...I'd like to hit him. And then he can have my blanket.",
+  "The first one walked to the end of everything. There's an old gate that goes there. Pearls and blaze powder. You throw it and it flies at the gate. I'll keep the fire going. I'll sit inside. Don't tell the others I offered.",
 ]
 reward = ["minecraft:ender_eye 6", "minecraft:diamond 8", "minecraft:emerald 12", "xp 900"]
 end_scene = "chapter"
+
+# ---- what is there to see
+
+[[show]]
+id = "mages_notes"
+from = "arcanist@1"
+at = "here"
+things = [
+  "item:minecraft:paper",
+  "item:minecraft:paper 0.7 0.02 0.3",
+  "item:minecraft:written_book -0.7 0.01 0.2",
+]
+title = "Notes from the tower"
+pages = [
+  "Day 3. It doesn't make them out of anything. It cuts round somebody who's missing, and what's left walks.\n\nDay 11. They stop if you call them by the right name. Tried 400 names. Got one. She said thank you.",
+  "Day 40. It is the shape a person leaves. You can fill it. You only have to say who's missing.\n\nDay 41. Went to write my own name on this and\n\nDay 41. Went to write my",
+]
+
+[[show]]
+id = "great_bell"
+from = "the_bell"
+at = "hearth:fire"
+until = "long_night"
+shift = [-5.4, 0.0, 6.2]
+things = [
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 0 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 1 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 2 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 3 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 0 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 1 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 2 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 3 0",
+  "minecraft:dark_oak_slab[type=bottom] -2 4 0",
+  "minecraft:dark_oak_slab[type=bottom] -1 4 0",
+  "minecraft:dark_oak_slab[type=bottom] 0 4 0",
+  "minecraft:dark_oak_slab[type=bottom] 1 4 0",
+  "minecraft:dark_oak_slab[type=bottom] 2 4 0",
+  "minecraft:bell[attachment=ceiling,facing=north]*3 0 1 0",
+]
+title = "Inside the bell"
+pages = [
+  "AGNES\n\nTOBIN  TOBIN\nTOBIN    TOBIN\n\n§o(a drawing of a pig, quite good)§r\n\nNell Harrow, and I washed it first\n\nno comment. B.",
+  "Wren\n\nAldous (sorry, I've smudged it)\n\nHALLORAN WAS HERE\n\nshh. P.\n\nMaren\n\n§o(There is a bit left, near the rim.)§r\n\n{name}",
+]
+
+[[show]]
+id = "bell_rings"
+from = "open:long_night"
+at = "hearth:fire"
+shift = [-5.4, 3.0, 6.2]
+sound = [
+  "minecraft:block.bell.use 2.0 0.5 4",
+  "minecraft:block.bell.resonate 1.0 0.6 8",
+]
+
+[[show]]
+id = "ring_of_hands"
+from = "open:long_night"
+at = "hearth:fire"
+names = [
+  "OSRIC!",
+  "Marta Oden!",
+  "JOSEF LUND!",
+  "Piet! Just Piet!",
+  "AGNES!",
+  "Hanne! Bertram!",
+  "ROOK, you daft sod!",
+  "Tam! TAM!",
+  "Ambrose!",
+  "ELKE VOS!",
+  "Auntie!",
+  "LIO!",
+  "Hilde!",
+]
+round = [
+  "maren",
+  "nell",
+  "brannoc",
+  "tobin",
+  "wren",
+  "aldous",
+  "orla",
+  "ines",
+  "isk",
+  "petrik",
+]
+
+[[show]]
+id = "cracked_bell"
+from = "long_night"
+at = "hearth:fire"
+until = "never"
+shift = [-5.4, 0.0, 6.2]
+things = [
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 0 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 1 0",
+  "minecraft:stripped_dark_oak_wood[axis=x] -1 0 1.2",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 0 0",
+  "minecraft:bell[attachment=floor,facing=north]*2.4 0.1 -0.5 0",
+  "minecraft:gravel*0.4 1.2 0 0.9",
+  "minecraft:raw_gold_block*0.3 -1 0 -0.8",
+]
+title = "The bell"
+pages = ["It's cracked right down one side. The crack goes through the pig and stops just before AGNES.\n\nOrla says it's the best thing she's ever made and it worked for four minutes."]
+
+[[show]]
+id = "blackbird"
+from = "long_night"
+at = "hearth:fire"
+until = "finale"
+shift = [-3.4, 4.6, 6.2]
+sound = ["minecraft:entity.parrot.ambient 0.9 1.7 7"]
+
+[[show]]
+id = "dust"
+from = "titans@1"
+at = "landmarks:titans_tomb"
+until = "never"
+or = "site:keeper_ring"
+wall = [
+  "I am sorry",
+  "about the dust.",
+]
+size = 1.4
+
+[[show]]
+id = "tracks"
+from = "open:titans"
+at = "landmarks:titans_tomb"
+until = "never"
+or = "site:keeper_ring"
+things = [
+  "model:saga:boots 1.5 0.02 0",
+  "model:saga:boots 1.5 0.02 1",
+  "model:saga:boots 1.5 0.02 2",
+  "model:saga:boots 1.5 0.02 -1",
+]

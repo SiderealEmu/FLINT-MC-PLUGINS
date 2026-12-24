@@ -17,9 +17,9 @@ macro_rules! pictures {
     };
 }
 
-const ICONS: [(&str, &[u8]); 19] =
-    pictures!("icons": "story" "talk" "echo" "fight" "gift" "board" "main" "maren" "nell" "brannoc" "tobin" "wren" "aldous" "orla" "corvin" "ines" "isk" "petrik" "corvin_grey");
-const PEOPLE: [(&str, &[u8]); 12] = pictures!("skins": "maren" "nell" "brannoc" "tobin" "wren" "aldous" "orla" "corvin" "ines" "isk" "petrik" "corvin_grey");
+const ICONS: [(&str, &[u8]); 24] =
+    pictures!("icons": "story" "talk" "echo" "fight" "gift" "board" "main" "maren" "nell" "brannoc" "tobin" "wren" "aldous" "orla" "corvin" "ines" "isk" "petrik" "corvin_grey" "rook" "osric" "agnes" "stranger_a" "stranger_b");
+const PEOPLE: [(&str, &[u8]); 21] = pictures!("skins": "maren" "nell" "brannoc" "tobin" "wren" "aldous" "orla" "corvin" "ines" "isk" "petrik" "corvin_grey" "rook" "osric" "agnes" "stranger_a" "stranger_b" "ilse" "echo_man" "echo_woman" "echo_child");
 
 macro_rules! buildings {
     ($($name:literal)*) => {
@@ -88,6 +88,16 @@ fn smoke() -> Vec<CustomModel> {
     all
 }
 
+/// What is painted on walls and pressed into the ground.
+fn marks() -> Vec<CustomModel> {
+    let upright = |name: &str, png: &[u8]| CustomModel::new(name, include_str!("../assets/marks/upright.json")).texture("side", png);
+    vec![
+        upright("hand", include_bytes!("../assets/marks/hand.png")),
+        upright("horseshoe", include_bytes!("../assets/marks/horseshoe.png")),
+        CustomModel::new("boots", include_str!("../assets/marks/lying.json")).texture("side", include_bytes!("../assets/marks/boots.png")),
+    ]
+}
+
 pub fn content() -> Content {
     let mut c = panels::content(Content::new(), "saga", &ICONS);
     let item = |name: &str, shown: &str, png: &[u8]| CustomItem::new(name, shown, png);
@@ -102,7 +112,7 @@ pub fn content() -> Content {
     for m in mobs() {
         c = c.mob(m);
     }
-    for m in smoke() {
+    for m in smoke().into_iter().chain(marks()) {
         c = c.model(m);
     }
     for (name, nbt) in BUILDINGS {

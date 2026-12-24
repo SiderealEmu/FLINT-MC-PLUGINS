@@ -168,3 +168,86 @@ done = [
 ]
 reward = ["minecraft:ender_pearl 2", "minecraft:emerald 5", "money 100", "xp 100"]
 end_scene = "chapter"
+
+# ---- what is there to see
+
+[[show]]
+id = "woodpile"
+from = "first_night"
+at = "hearth:fire"
+until = "never"
+shift = [-3.0, 0.0, -1.6]
+things = [
+  "minecraft:oak_log[axis={along}] 0 0 0",
+  "minecraft:oak_log[axis={along}] 1 0 0",
+  "minecraft:spruce_log[axis={along}] 0.5 1 0",
+]
+
+[[show]]
+id = "stone_hums"
+from = "old_road"
+at = "hearth:stone"
+until = "the_stone"
+sound = [
+  "minecraft:block.beacon.ambient 0.8 1.5 3",
+  "minecraft:block.amethyst_block.resonate 0.4 0.6 5",
+]
+glow = "minecraft:enchant"
+
+[[show]]
+id = "road_map"
+from = "open:old_road"
+at = "hearth:board"
+until = "never"
+shift = [2.0, 0.0, 1.2]
+things = [
+  "minecraft:barrel[facing=up,open=false]",
+  "item:minecraft:filled_map 0 1 0",
+]
+title = "Tobin's road map"
+pages = [
+  "A very old road map, mostly holes.\n\nThere is a tower on it, and round the tower three small marks. Tobin has drawn a circle round each one, and next to them, pressing hard:\n\nBELLS!!!",
+  "Under it, smaller:\n\nMorning, Noon, Evening?\nask {name} to ring them\nask {name} NOT to tell Brannoc I fell off the chair",
+]
+
+[[show]]
+id = "bell_names"
+from = "old_road@2"
+at = "site:bell2"
+names = [
+  "Marta Oden",
+  "Piet",
+  "Josef Lund",
+  "Anneke",
+  "Wim",
+  "Hilde",
+  "Osric",
+  "Tam",
+  "Agnes",
+  "Matthis",
+]
+sound = [
+  "minecraft:entity.villager.ambient 0.25 0.6 3",
+  "minecraft:entity.villager.ambient 0.2 0.8 4",
+]
+
+[[show]]
+id = "bell_names2"
+from = "old_road@3"
+at = "site:bell3"
+names = [
+  "Hanne",
+  "Bertram",
+  "Lena",
+  "Ivo",
+  "Lio",
+  "Ambrose",
+  "Jonas",
+  "Rook",
+  "Greta",
+  "Tam",
+]
+sound = [
+  "minecraft:entity.villager.ambient 0.25 0.6 3",
+  "minecraft:entity.villager.ambient 0.2 0.8 4",
+]

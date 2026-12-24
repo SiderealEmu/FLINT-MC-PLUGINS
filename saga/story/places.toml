@@ -5,34 +5,34 @@ title = "A Name Written Down"
 about = "I woke on a hillside with nothing, not even a name. There was smoke on the wind."
 [[chapter]]
 title = "What Walks at Night"
-about = "The dead here wear their own clothes. Somebody should ask them who they were."
+about = "The dead around here have their work clothes on. Nobody can tell me who they were."
 [[chapter]]
 title = "The Wheel Turns"
-about = "The Wayfarers left machines behind, and an engineer who talks to them."
+about = "There are old machines about that still run. And an engineer who shouts at them."
 [[chapter]]
 title = "The Nine"
-about = "Nine Keepers let themselves be buried alive to hold the Quiet asleep. The seals are failing."
+about = "Nine people let themselves be sealed in, to keep the Quiet asleep. It's waking up."
 [[chapter]]
 title = "Old Roads"
-about = "The waystones remember the way to snow and to sand. Two more Keepers wait at the ends of it."
+about = "Snow one way, sand the other. Two more Keepers. Tobin has packed sandwiches."
 [[chapter]]
 title = "Wings"
-about = "One of the Nine sits in a fortress in the sky. So we will need a ship, and somebody mad enough to fly her."
+about = "One of them is up in the sky. So we need a ship, and somebody mad enough to fly it."
 [[chapter]]
 title = "Below the Fire"
-about = "Three Wayfarers carried a name down into the Nether to burn it. They are still down there."
+about = "Three people carried a name down into the Nether to burn it. They're still down there."
 [[chapter]]
 title = "The Drowned Choir"
-about = "On still nights the sea sings. Petrik says that it did not use to."
+about = "The sea sings at night. Petrik says it never used to, and he wants it to stop."
 [[chapter]]
 title = "The King and the Eye"
-about = "Two words are left. One is under a mountain of stone and the other has been watching me all along."
+about = "Two to go. One is under a mountain. The other one has been watching me since I woke up."
 [[chapter]]
 title = "The Long Night"
-about = "The book is gone, and so is the man we trusted with it. The Quiet is awake."
+about = "The book's gone, and so is Corvin. And it's awake now."
 [[chapter]]
 title = "Where Names Go"
-about = "At the end of everything there is a place with no words in it. That is where he went. That is where I go."
+about = "He went to the end of everything. So that's where I'm going."
 
 [[site]]
 id = "bell1"
@@ -108,31 +108,31 @@ id = "starred"
 name = "The One with the Star"
 at = "site:cold_camp"
 waves = ["minecraft:zombie*4", "starred:gravedigger:1 minecraft:zombie*2"]
-calls = ["Something moves between the tents.", "A big one, with a spade. It knows what it is doing."]
+calls = ["Something's moving between the tents.", "A big one, with a spade. He's still digging."]
 [[stand]]
 id = "first_hush"
 name = "The First Hush"
 at = "hearth"
 waves = ["saga:hushed*4", "saga:hushed*5 saga:hushed_archer*2", "saga:hushed*4 saga:hushed_archer*2 saga:herald"]
-calls = ["The birds have stopped.", "They have no faces. They have no FACES!", "One of them is speaking, and there is no sound."]
+calls = ["What's that? Who's that by the trees?", "They haven't got faces. They haven't got FACES!", "That one's talking. Why can't I hear it talking?"]
 [[stand]]
 id = "camp_hush"
 name = "The Camp on the Hill"
 at = "site:hill_camp"
 waves = ["saga:hushed*5", "saga:hushed*5 saga:hushed_archer*3", "saga:herald saga:hushed*4"]
-calls = ["The fire is burning. It makes no noise.", "More of them, out of the grass.", "A Herald. It points at you."]
+calls = ["The fire is burning, and it makes no sound.", "More of them, out of the grass.", "A Herald. It's pointing at you."]
 [[stand]]
 id = "study_hush"
 name = "Corvin's House"
 at = "site:study"
 waves = ["saga:hushed*6 saga:hushed_archer*2", "saga:herald*2 saga:hushed*4"]
-calls = ["He left somebody to mind the door.", "Two Heralds. He really does not want to be followed."]
+calls = ["He left somebody to mind the door.", "Two Heralds. He really doesn't want to be followed."]
 [[stand]]
 id = "ring_hush"
 name = "The Keepers' Ring"
 at = "site:keeper_ring"
 waves = ["saga:hushed*8 saga:hushed_archer*3", "saga:herald saga:hushed*8", "saga:herald*2 saga:hushed_archer*4"]
-calls = ["They stand between the stones, where the Nine once stood.", "The middle stone is shaking.", "They will not let the ring be used again."]
+calls = ["They stand between the stones, where the Nine once stood.", "The middle stone is shaking.", "Two more. They don't want you in here."]
 [[stand]]
 id = "long_night"
 name = "The Long Night"
@@ -148,14 +148,14 @@ waves = [
   "saga:herald*4 saga:hushed*12 saga:hushed_archer*6",
 ]
 calls = [
-  "Here they come. Nobody leaves the light!",
+  "Here they come! Stay in the light! Stay in the LIGHT!",
   "Archers! Nell, away from the window!",
-  "Those are ours. Those are people! Aldous, talk to them!",
-  "Heralds, at both ends. Hold the forge!",
-  "The bell is out. Somebody ring it. RING IT!",
-  "That one has a cleaver. Of course it has a cleaver.",
-  "Say the lines! All of you, out loud, say the lines!",
-  "The sky is getting light. Once more! Once more, for every name in the book!",
+  "Wait, those are people! Those are ours! Aldous, talk to them!",
+  "Heralds. Both ends. I've got the forge. Go!",
+  "The bell! Somebody hit the bell! HIT IT!",
+  "That one's got a cleaver. Course he's got a cleaver.",
+  "It's cracked! Never mind the bell, hold hands! Say names! Any names!",
+  "It's getting light! Once more! Louder! OSRIC!",
 ]
 # In worlds without Landmarks the Keepers wait at the ring.
 [[stand]]

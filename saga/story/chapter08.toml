@@ -8,20 +8,21 @@ giver = "maren"
 after = ["ash_names"]
 ends = "petrik"
 minutes = 30
-about = "An old man has set up a chair by our pond and complains about the sea."
+about = "An old man has put a chair down by our pond and is complaining about the sea."
 offer = [
-  "There is an old man by the pond, with a fishing rod. He was there when I got up. I asked for his name and he said 'Shh'. I have never been told to shush in my own village!",
-  "But he says the sea is singing, {name}. The seventh Keeper was a choirmaster. Go and be shushed.",
+  "There's an old man at the pond with a fishing rod. He was just there when I got up. I asked him what he's called and he went 'shh'. At me! In my own village!",
+  "He says the sea's singing, though. And the seventh Keeper was a choirmaster, so... Go and talk to him. You'll get shushed. Everyone's been shushed.",
 ]
-yes = "I will go and be shushed"
+yes = "I'll go and be shushed"
+during = "Did he shush you? Good. I thought it was me."
 steps = [["talk petrik | Talk to the man by the pond"], ["fish 8 | Catch 8 fish"]]
 say.petrik = [
-  "Shh. Sit. Rod. No talking until you have eight.",
-  "... Sixty years I have fished the big water. It had a noise, like something large breathing. Two weeks ago it started to keep time. I do not hold with that. Water ought not to keep time.",
+  "Shh. Sit. There's a rod. No talking till you've got eight.",
+  "...Sixty years I've been on the big water, and it always had a noise, like, like when the wife's asleep. And then two weeks back it starts keeping time. Water. Keeping time. I thought, no. I'm not having that. So I came up here.",
 ]
 done = [
-  "Eight. You talk with your feet, but you will do. Petrik is what they call me. Old Petrik, when they think that I am asleep.",
-  "It is a choir, that is what it is. Down on the bottom, where the cathedral went in. My grandmother was baptized in it, when it was dry. You will need better lungs than those.",
+  "Eight. Hm. You've got loud feet. Petrik. Old Petrik, when they think I'm asleep.",
+  "It's a choir, what's down there. There was a cathedral, see, and it went under, my grandmother was christened in it, or was it her sister... one of them bit the priest. Anyway. You'll not get down there with those lungs.",
 ]
 reward = ["minecraft:fishing_rod 1", "minecraft:nautilus_shell 4", "skill fishing 1000", "xp 250"]
 
@@ -32,20 +33,23 @@ chapter = 8
 giver = "petrik"
 after = ["petrik"]
 minutes = 50
-about = "To visit the bottom of the sea, one wants air, light and a heavy pair of boots. Orla has a plan for a helmet. Petrik has a boat."
+about = "To get to the bottom of the sea you need air, light and heavy boots. Orla has plans for a helmet. Petrik has been out in worse."
 offer = [
-  "Your engineer drew me a copper hat with a window. I laughed for a good while. Then she put it on and sat in my pond for an hour, and it was I who came up for air.",
-  "Get yourself one, or drink something for it. And get out on the water, in anything that floats. You need to learn how the sea holds you, before you let it close over you.",
+  "Your engineer drew me a copper hat with a window in it. I had a good laugh. Then she put it on and sat on the bottom of my pond for an hour. Scared all the fish. Scared me.",
+  "So get one of those, or drink something for it. And go out on the water first. In a boat, or a, whatever. A door. I went out on a door once, with my cousin, and he... no, that's a long one. Go on.",
 ]
 yes = "One copper hat, then"
+during = "Shh. Oh, it's you. Have you been out yet?"
 steps = [
   ["have create:copper_diving_helmet,minecraft:turtle_helmet,minecraft:potion,minecraft:conduit 1 | Have a way to breathe down there: a diving helmet, a turtle shell or a potion", "craft #minecraft:boats,#minecraft:chest_boats,tidewright:helm | Make something that floats", "biome ocean,sea,reef | Go out on the ocean"],
   ["find landmarks:lighthouse | Find a lighthouse", "did tidewright:sailed 400 | Sail 400 blocks in a vessel of your own", "!landmarks have minecraft:kelp,minecraft:sea_pickle,minecraft:prismarine_shard 16 | Bring 16 things from the sea floor"],
 ]
-say.voice1 = ["Out here you can hear it, if you hold your breath. A great many voices, holding one note."]
+say.voice1 = [
+  "Hold your breath a moment. There are voices under the water, a lot of them, all on one note.",
+]
 done = [
-  "You went out and you came in again. That is all there is to seamanship. The rest is knots.",
-  "The keeper of that light left a lamp burning and a chair pulled out. They all left something burning, did you notice? As if they were coming right back.",
+  "You went out and you came in again. That's all there is to it. That and knots.",
+  "That lighthouse, now. Did you see, he left his lamp on and his chair pulled out. They all did that. My neighbour left a pan of potatoes. I ate them, in the end. I didn't like to, but they were just stood there.",
 ]
 reward = ["minecraft:heart_of_the_sea 1", "minecraft:prismarine_crystals 16", "minecraft:emerald 10", "xp 350"]
 
@@ -56,18 +60,22 @@ chapter = 8
 giver = "petrik"
 after = ["better_lungs"]
 minutes = 50
-about = "A ship lies on the bottom with her lamps lit. Her captain has the only chart of the drowned cathedral, and he does not lend."
+about = "There's a ship on the bottom with her lamps lit. Her captain has the only chart of the drowned cathedral, and he doesn't lend things."
 offer = [
-  "There is a galleon. She went down with all hands, and all hands stayed at their posts. Nobody told them otherwise. Her captain is a cousin of mine. Six times removed. Seven, if you count the drowning.",
-  "He was carrying the choir's bells. He will know where the cathedral lies. Say that Petrik sends you. It will not help. I would just like him to hear it.",
+  "There's a galleon down there. Went down with everybody, and they just... carried on. Nobody told them to stop. The captain's a cousin of mine. Six times removed. Seven, if you count drowning.",
+  "He was bringing the bells for the choir, so he'll know where it is. Tell him Petrik sent you. Won't help. I'd just like him to hear it.",
 ]
-yes = "Petrik sends his regards"
+yes = "Petrik says hello"
+during = "Did you tell him? You've got to say it before he swings at you."
 steps = [
   ["find landmarks:ghost_galleon | Find the ghost galleon", "beat landmarks:captain | Beat her captain", "!landmarks find minecraft:shipwreck | Find a shipwreck", "!landmarks kill minecraft:drowned 12 | Beat 12 drowned"],
 ]
+say.voice1 = [
+  "Two things are left lying here: a chart, and a hat, put down very neatly next to it.",
+]
 done = [
-  "He took off his hat? When you said it? Well, now. Well. Seven times removed and he took his hat off.",
-  "This is the chart. Look at how he drew the cathedral. With all the people going in. Little hats, and all. He must have done that at the bottom, from memory.",
+  "Took his hat off? When you said it was me? Well. Well, now. He never took it off for anyone, he took it off for a bishop once and he complained about it for...",
+  "Give us that chart. Look at that. He's drawn all the people going in, with their little hats on. He'll have done that down there. In the dark. From memory. ...Shh a minute.",
 ]
 reward = ["minecraft:trident 1", "minecraft:diamond 5", "money 400", "xp 500"]
 
@@ -78,20 +86,23 @@ chapter = 8
 giver = "petrik"
 after = ["galleon"]
 minutes = 70
-about = "In the Sunken Cathedral, a choir has been holding one note for a hundred years. The Drowned Choirmaster will not let them breathe."
+about = "In the Sunken Cathedral a choir has been holding one note for a hundred years. The Choirmaster won't let them breathe."
 offer = [
-  "This is the place. He had a boys' choir. When the water came, he told them to keep singing, so that they would not be afraid. And they did. They did as they were told, and so did he.",
-  "Somebody has to tell them that the song is over. I have been fishing on top of them for sixty years, and I never knew. Please.",
+  "This is the one. He had a boys' choir. When the water came in he said keep singing, so they'd not be frightened. And they did what they were told. They were good lads. They're still doing it.",
+  "Somebody's got to tell them it's finished, they can stop. Sixty years I've been fishing right on top of them, and I thought it was the tide. Please.",
 ]
-yes = "I will tell them it is over"
+yes = "I'll tell them it's finished"
+during = "They'll be tired. That's what I keep thinking. They must be that tired."
 steps = [
   ["find landmarks:sunken_cathedral | Find the Sunken Cathedral", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "!landmarks find minecraft:monument | Find an ocean monument"],
   ["beat landmarks:choirmaster | Wake and beat the Drowned Choirmaster", "!landmarks stand keeper7 | Wake and beat the Choirmaster's shade"],
 ]
-say.voice1 = ["The hymn numbers are still on the wall. The last one is no hymn. It says LULLABY, ALL VERSES, and underneath: for the First Wayfarer's girl."]
+say.voice1 = [
+  "The hymn board is still up. Somebody has added a line to it.",
+]
 done = [
   "'Song for the sleeping, and sleep for the song.' Hm. Listen. No, listen!",
-  "It is only waves. Up and down, and no time to it whatever. That is the most beautiful thing I have heard in my life, and if you tell anybody I said so, I will deny it.",
+  "That's just waves. That's just waves, that is, all over the place. No time to it at all. Oh, that's lovely. Don't you tell anyone I said lovely.",
 ]
 reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "minecraft:sponge 4", "minecraft:emerald 16", "xp 800"]
 end_scene = "word7"
@@ -103,22 +114,102 @@ chapter = 8
 giver = "corvin"
 after = ["choirmaster"]
 minutes = 25
-about = "Corvin has put it together. He has not slept, and he has tidied all the books."
+about = "Corvin has worked it out. He hasn't slept, and he's tidied all the books."
 offer = [
-  "Sit. Please. The First Wayfarer, the one who laid the first stone of the first road. He had a daughter. Seven winters. The histories say nothing of how. She was there, and then she was not.",
-  "And he went out to the end of everything, where there is nothing at all, and he asked it to make him forget her. And it did. It had never been asked for anything before. It has been trying to help ever since.",
-  "That is the Quiet, {name}. It is not hunger, and it is not hatred. It is a father who could not bear it, and a silence that took him at his word.",
+  "Would you sit down? Please. I've been... all right. The First Wayfarer. The one who laid the first stone of the first road. He had a daughter, and she was seven, and then there's nothing. It just says 'winter', and there's nothing after it.",
+  "And he walked out to the very end of everything, where there isn't anything at all, and he asked it to make him forget her. And it did. Nobody had ever asked it for anything before. I think it was... I think it was trying to be kind. It's been trying ever since.",
+  "So that's your Quiet, {name}. It doesn't hate us. A man couldn't stand it any more, and something heard him. Is the window open? It's cold in here.",
 ]
-yes = "That is the saddest thing I ever heard"
+yes = "That's the saddest thing I ever heard"
+during = "The First Stone's out past the hills. I went once. I didn't stay."
 steps = [["touch first_stone | Lay your hand on the First Stone"], ["talk aldous | Ask Aldous how one bears it"]]
-say.voice1 = ["Four small handprints are pressed into the foot of the stone. The First Wayfarer let her help."]
+say.voice1 = [
+  "There are four small handprints on the foot of the stone. He let her help.",
+]
 say.aldous = [
-  "How one bears it? One does not. One carries it. It is a different thing. It does not grow lighter, but one's back grows broader.",
-  "And one does not carry it alone. That was his mistake, I think. He went to the end of the world with it, and there were people next door.",
+  "How do you bear it? Oh. Oh dear. You don't, really. You sort of carry it about. I'm sorry, that's not much use. My brother died when I was ten and I've still got him with me, he's just... he's not in the way so much.",
+  "I do think it's easier if there's somebody about. That poor man walked all the way to the end of the world with it. And I keep thinking, he must have had neighbours.",
 ]
 done = [
-  "Brother Aldous said that? He is a good man. It is a good answer.",
-  "I wonder, though. If somebody offered it to you. Just like that, with an open hand. No more waking at four. No more small shoes. I wonder how many of us would really say no.",
+  "Aldous said that? He's a good man. No, it's a good answer.",
+  "I do wonder, though. If somebody just held it out to you. No more waking up at four. You'd not have to walk past the shoes. I wonder how many people would honestly... Well. It's late. You should sleep.",
 ]
 reward = ["minecraft:experience_bottle 32", "minecraft:emerald 10", "xp 400"]
 end_scene = "chapter"
+
+# ---- what is there to see
+
+[[show]]
+id = "one_note"
+from = "better_lungs@1"
+at = "here"
+shift = [0.0, -6.0, 0.0]
+sound = [
+  "minecraft:block.amethyst_block.resonate 1.0 0.5 2",
+  "minecraft:block.amethyst_block.resonate 0.8 0.75 3",
+  "minecraft:block.beacon.ambient 0.8 1.2 3",
+]
+
+[[show]]
+id = "lamp_and_chair"
+from = "better_lungs@1"
+at = "landmarks:lighthouse"
+until = "never"
+things = [
+  "minecraft:oak_stairs[facing={back},half=bottom]",
+  "minecraft:barrel[facing=up] 1.1 0 0.2",
+  "minecraft:lantern 1.1 1 0.2",
+]
+title = "The keeper's table"
+pages = ["A mug, and a plate with a knife across it. The chair is pulled out, as if he'd just got up to look at something.\n\nOn the back of an envelope:\n\noil\nwick\nbread\nwrite to mother"]
+
+[[show]]
+id = "chart_and_hat"
+from = "galleon@1"
+at = "here"
+things = [
+  "item:minecraft:filled_map",
+  "item:minecraft:leather_helmet 0.9 0.05 0.2",
+]
+title = "The captain's chart"
+pages = ["Every rock is on it, and every depth.\n\nWhere the cathedral is he has drawn the whole building, very small, and all the people going in at the door, two by two. They've all got hats on.\n\nOne of the hats has a feather."]
+
+[[show]]
+id = "hymn_board"
+from = "choirmaster@1"
+at = "landmarks:sunken_cathedral"
+until = "never"
+or = "site:keeper_ring"
+wall = [
+  "HYMNS",
+  "112",
+  "47",
+  "203",
+  "LULLABY, all verses",
+  "(for the Wayfarer's girl)",
+]
+size = 1.1
+
+[[show]]
+id = "cathedral_note"
+from = "open:choirmaster"
+at = "landmarks:sunken_cathedral"
+or = "site:keeper_ring"
+sound = [
+  "minecraft:block.amethyst_block.resonate 1.0 0.5 2",
+  "minecraft:block.amethyst_block.resonate 1.0 0.63 2",
+  "minecraft:block.amethyst_block.resonate 1.0 0.75 3",
+  "minecraft:block.beacon.ambient 1.0 1.2 3",
+]
+
+[[show]]
+id = "handprints"
+from = "open:first_wayfarer"
+at = "site:first_stone/touch"
+until = "never"
+things = [
+  "model:saga:hand -0.95 0.05 0.53",
+  "model:saga:hand -0.6 0.2 0.54",
+  "model:saga:hand 0.65 0.0 0.53",
+  "model:saga:hand 1.0 0.25 0.54",
+]

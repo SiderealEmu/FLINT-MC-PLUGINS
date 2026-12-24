@@ -7,20 +7,23 @@ chapter = 9
 giver = "brannoc"
 after = ["first_wayfarer"]
 minutes = 50
-about = "Brannoc learned his trade from a man who learned it from a man who worked in the Deep Forge. The fire there never went out. Neither did the smith."
+about = "Brannoc learned from a man who learned from a man who worked in the Deep Forge. The fire there never went out. Neither did the smith."
 offer = [
-  "Two to go. The eighth sits under the mountains, in armor that no blade of mine will scratch. I need to know how it was made. There is only one place where they would know.",
-  "The Deep Forge. My master's master came from there. He said there was a smith who would not stop until the work was perfect. If he is still at it, somebody ought to tell him that it was perfect a long time ago.",
+  "Two left. Eighth one's in armor. Good armor. Nothing I make'll scratch it. Need to know how it was done.",
+  "Deep Forge. My master's master came out of there. Said there was a smith who kept doing the same job over, 'cause it wasn't right yet. If he's still at it... tell him it's right. Been right for years.",
 ]
-yes = "I will tell him"
+yes = "I'll tell him"
+during = "Hot down there. Drink something."
 steps = [
   ["find landmarks:deep_forge | Find the Deep Forge", "beat landmarks:forgemaster | Beat the Forgemaster", "!landmarks below -50 | Go down to height -50", "!landmarks find minecraft:trial_chambers | Find a trial chamber"],
   ["craft minecraft:smithing_table,minecraft:anvil,armsmaster:* | Make a smithing table, an anvil or a new weapon", "have minecraft:netherite_ingot,minecraft:netherite_scrap,minecraft:ancient_debris 2 | Have 2 pieces of netherite or debris"],
 ]
-say.voice1 = ["On the anvil lies one horseshoe. It is flawless. There are nine thousand more just like it along the wall."]
+say.voice1 = [
+  "There is an anvil here with one horseshoe on it, and more of them behind it. They are all exactly the same.",
+]
 done = [
-  "Horseshoes. Nine thousand. He was never told that the horses were gone.",
-  "Here. This is how they folded it. I will put a new edge on everything we have. And I am going to finish early today. I am going to finish early, and sit in the sun, on purpose.",
+  "Horseshoes. How many? ...Nobody told him the horses were gone.",
+  "Hm. So that's how they folded it. Leave it with me. I'll do everybody's. And then I'm shutting early. Going to sit out front. Don't tell Nell, she'll bring me something.",
 ]
 reward = ["minecraft:netherite_upgrade_smithing_template 1", "minecraft:netherite_ingot 1", "minecraft:diamond 6", "xp 600"]
 
@@ -31,20 +34,23 @@ chapter = 9
 giver = "brannoc"
 after = ["forgemaster"]
 minutes = 75
-about = "The King Below led his people under the mountains when the Quiet came. They followed him down. He never found the way up again, and he never told them."
+about = "The King Below took his people under the mountains when the Quiet came. He never found the way up again, and he never told them."
 offer = [
-  "The King Below. He was the only one of the Nine who really wore a crown. He took four thousand people underground, to save them. That is what the train was for. That list you found.",
-  "They followed him in the dark for years. He told them that it was just a little further. I had officers like that. The good ones. Finish it, {name}. Let him stop walking.",
+  "King Below. Real king, that one. Had a crown and everything. Took four thousand people under the mountain to keep them safe. That list you found, from the train. That was some of them.",
+  "Years, in the dark. Kept telling them it was just a bit further. Had an officer like that. Good man. We'd all have... yeah. Go and stop him, {name}. He's walked enough.",
 ]
-yes = "Let him stop walking"
+yes = "I'll stop him"
+during = "Watch the shoulders. Same as before."
 steps = [
   ["find landmarks:deep_hold | Find the Deep Hold", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "!landmarks find minecraft:ancient_city | Find an ancient city"],
   ["beat landmarks:king_below | Wake and beat the King Below", "!landmarks stand keeper8 | Beat the shade of the King Below"],
 ]
-say.voice1 = ["Lines are cut in the wall, one for every day. After four thousand days somebody else has gone on cutting them, much lower down."]
+say.voice1 = [
+  "Somebody has kept count of the days on this wall. Further down, somebody much shorter has gone on with it.",
+]
 done = [
-  "'Dark for the road, and the road was long.' Aye. It is.",
-  "There were children's marks on that wall, you say. So they had children, down there. So it was a life. I will hold on to that. I would like to think that somebody told him.",
+  "'Dark for the road, and the road was long.' Yeah. It is.",
+  "Low down, you said. The marks. So that's kids. They had kids, down there. ...Good. Hope somebody showed him that.",
 ]
 reward = ["minecraft:netherite_ingot 2", "minecraft:enchanted_golden_apple 2", "minecraft:emerald 20", "money 600", "xp 1000"]
 end_scene = "word8"
@@ -56,18 +62,24 @@ chapter = 9
 giver = "corvin"
 after = ["king_below"]
 minutes = 40
-about = "There is a vault where sounds are kept. Corvin wants the First Wayfarer's own voice. I have never seen him in such a hurry."
+about = "There's a vault where they used to keep sounds. Corvin wants the First Wayfarer's own voice. I've never seen him hurry before."
 offer = [
-  "One line left! And before you go for it, there is a place that I must ask you to visit. The Echo Vault. They stored sounds there, like wine. If the First Wayfarer ever spoke of what he did, it is on those shelves.",
-  "Please listen for how he did it. The exact words, if you can. It is important to know the exact words. For history.",
+  "One line left. Before you go for it, might I ask you for something? There's a place called the Echo Vault. They kept sounds in it, on shelves, like jam. If he ever said out loud what he did, it'll be in there.",
+  "I'd need to know how he put it. The exact words, if you can. It's quite important that it's exact. For the... for the history. You look tired, are you eating?",
 ]
 yes = "The exact words. All right"
+during = "Word for word, if you possibly can."
 steps = [
   ["find landmarks:echo_vault | Find the Echo Vault", "!landmarks have minecraft:echo_shard,minecraft:sculk,minecraft:amethyst_shard 6 | Bring 6 things that keep sound (sculk, amethyst, echo shards)", "echoes 20 | Hear 20 echoes in all", "!landmarks favours 6 | Do 6 favours for people"],
 ]
+say.voice1 = [
+  "§f\"Take her from me. I won't ask for anything again.\"",
+  "§f\"Don't. Please don't. You'll want her back.\"",
+  "The second voice is yours.",
+]
 done = [
-  "'Take her from me. I will not ask for anything again.' That was all? That was all it took?",
-  "And you heard another voice. Behind his. A second person in the room, telling him not to. Did you recognize it? You have gone quite white. What do you mean, it was yours?",
+  "'Take her from me. I won't ask for anything again.' That's all he said? That's all it takes?",
+  "Sorry. You said there was somebody else. In the room with him, telling him not to. Did you know the voice? {name}, you've gone a very odd colour. What do you mean, it was you?",
 ]
 reward = ["minecraft:echo_shard 8", "minecraft:experience_bottle 48", "xp 600"]
 
@@ -78,21 +90,24 @@ chapter = 9
 giver = "maren"
 after = ["seven_words"]
 minutes = 75
-about = "The last of the Nine looks out of a black stone, and she has been looking at me since the day I woke."
+about = "The last of the Nine looks out of a black stone. She's been looking at me since the day I woke up."
 offer = [
-  "Your own voice. In a vault that was closed a hundred years ago. I am not going to ask. I am going to put the kettle on, and then I am going to not ask very hard.",
-  "One Keeper left. The Hollow Watcher, in the Black Monolith. She was given the last line because she never looked away from anything. If somebody knows who you are, it is her. Come home after. Whoever you turn out to be. Do you hear me? You come HOME after.",
+  "You. In a vault that's been shut for a hundred years. Right. I'm not going to ask. I'm going to put the kettle on, and I'm still not going to ask.",
+  "There's one left. The Hollow Watcher. They gave her the last line because she never looked away, whatever it was. So if anybody knows who you are... And you come home after. I don't care what she says you are. You come HOME, do you hear me?",
 ]
-yes = "I will come home after"
+yes = "I'll come home after"
+during = "I'm keeping your tea warm. I've made it three times now."
 steps = [
   ["find landmarks:black_monolith | Find the Black Monolith", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
   ["beat landmarks:watcher | Wake and beat the Hollow Watcher", "!landmarks stand keeper9 | Wake and beat the Hollow Watcher's shade"],
 ]
-say.voice1 = ["You have been standing in front of it for a while before you notice that it has been waiting for you to speak first."]
+say.voice1 = [
+  "You have been standing here for a while before you notice it. It is waiting for you to go first.",
+]
 done = [
-  "'Salt for the eyes that would not look away.' And then she knew you. She said, 'There you are. Ten.' TEN?",
-  "There were ten of you. Nine to guard the lines, and one to guard the name. And the only way to keep a name safe from a thing that reads minds is to put it into a mind, and then lose the mind. You did that. You did it to yourself.",
-  "Oh, my dear. You did not forget by accident. You are the bravest person I ever wrote down. Now eat something.",
+  "'Salt for the eyes that would not look away.' And then she knew you. What did she say? 'There you are. Ten.' TEN?",
+  "Ten of you. Nine for the lines and one for the name. Oh. Oh, I see. It can look in your head. So the only safe place would be somebody who doesn't know they've got it. So you'd have to... you'd have to lose everything. On purpose. You did that to yourself.",
+  "And I told you your eyes were funny, the first day. Come here. No, come here. ...Right. Have you eaten?",
 ]
 reward = ["minecraft:netherite_ingot 2", "minecraft:enchanted_golden_apple 2", "minecraft:emerald 20", "xp 1200"]
 end_scene = "word9"
@@ -104,24 +119,131 @@ chapter = 9
 giver = "maren"
 after = ["watcher"]
 minutes = 40
-about = "The archive is open and the lamp is still lit. The Reckoning is gone. So is Corvin."
+about = "The archive's open and the lamp's still lit. The Reckoning's gone, and so is Corvin."
 offer = [
-  "{name}. Come quickly. I took him some tea. The door was open. He has swept the floor. He has put all the books back in their order, and there is one gap, and it is the Reckoning.",
-  "He took all nine lines with him. He copied them out so nicely for us, every one. He has a house, he mentioned it once. Find him. Do not be angry. Or be angry! But find him.",
+  "{name}, come here, quick. I took him his tea and the door was open. He's swept the floor. He's put every single book back where it goes and there's one gap and it's the Reckoning.",
+  "He's got all nine lines. He wrote them out for us, he had such nice handwriting... He's got a house. He mentioned it once and then he talked about the weather. Go and find him. Don't shout at him. Or do. I don't know. Just find him.",
 ]
-yes = "I will find him"
+yes = "I'll find him"
+during = "His tea's still here. I can't seem to tip it out."
 steps = [
   ["go study 16 | Go to Corvin's house"],
   ["stand study_hush | Beat what guards the door"],
   ["touch study | Read what lies on the desk"],
   ["go hearth 20 | Take it home"],
 ]
-say.voice1 = ["A small house. There is a line of marks on the door frame, with dates. They stop below the height of the latch."]
-say.voice2 = ["Inside, one room is swept and bare. In the other one nothing has been touched for two years."]
-say.voice3 = ["'I asked it, and it answered. If I bring it the book and the Verse, it will finish what it began, for all of us. Nobody will ever wake at four again. Forgive me. You will not remember that you did. C.'"]
+say.voice1 = [
+  "A small house. The door isn't locked.",
+]
+say.voice2 = [
+  "One room is swept and bare. In the other one nothing has been touched for a long time. There are marks on the frame of the door between them.",
+]
+say.voice3 = [
+  "\"I asked it, and it answered. If I bring it the book and the Verse it can finish. For everyone. Nobody would have to wake up at four again.\"",
+  "\"I'm sorry. You won't remember, so I suppose it doesn't matter that I am. I did like the pie. C.\"",
+]
 done = [
-  "Her name was Lio. He measured her against the door. And he sat at my table for two years, and I heard him through that wall, and I did not ask.",
-  "He is not wicked. He is so tired that he wants the whole world to lie down. We cannot let him, {name}. But I will not have him called a traitor in my book. I am going to write 'Corvin, who was sad.' And then we are going to get ready.",
+  "Lio. He measured her on the door frame. And he sat at my table for two years, and I could hear him through that wall, and I never asked him. Not once.",
+  "He's not a bad man. He's just so tired he wants everyone else to lie down too. Well, we're not going to. But I'm not writing 'traitor' in my book. I'm putting 'Corvin. Was sad. I should have asked.' And then we'd better get ready, hadn't we.",
 ]
 reward = ["minecraft:totem_of_undying 2", "minecraft:emerald 16", "xp 800"]
 end_scene = "chapter"
+
+# ---- what is there to see
+
+[[show]]
+id = "horseshoes"
+from = "forgemaster@1"
+at = "landmarks:deep_forge"
+until = "never"
+or = "here"
+things = [
+  "minecraft:anvil[facing={front}]",
+  "model:saga:horseshoe 0 0.75 0",
+  "minecraft:dark_oak_planks -1 0 -1.4",
+  "minecraft:dark_oak_planks 0 0 -1.4",
+  "minecraft:dark_oak_planks 1 0 -1.4",
+  "minecraft:dark_oak_planks -1 1 -1.4",
+  "minecraft:dark_oak_planks 0 1 -1.4",
+  "minecraft:dark_oak_planks 1 1 -1.4",
+  "model:saga:horseshoe -1 0 -0.86",
+  "model:saga:horseshoe -1 1 -0.86",
+  "model:saga:horseshoe 0 0 -0.86",
+  "model:saga:horseshoe 0 1 -0.86",
+  "model:saga:horseshoe 1 0 -0.86",
+  "model:saga:horseshoe 1 1 -0.86",
+]
+title = "Horseshoes"
+pages = ["They're perfect. Every one of them.\n\nThere's a number stamped into each. The one on the anvil says 9,004.\n\nIt also says: again."]
+
+[[show]]
+id = "days"
+from = "king_below@1"
+at = "landmarks:deep_hold"
+until = "never"
+or = "site:keeper_ring"
+wall = [
+  "|||| |||| |||| |||| ||||",
+  "|||| |||| |||| |||| ||||",
+  "|||| |||| |||| |||| |||",
+  "",
+  "§e||| || |||| | ||",
+  "§e(it was my birthday)",
+]
+size = 0.9
+
+[[show]]
+id = "last_look"
+from = "watcher"
+at = "hearth:archive"
+until = "open:empty_shelves"
+night = true
+names = [
+  "Lio",
+  "Lio",
+  "I'm coming",
+  "Lio",
+]
+
+[[show]]
+id = "door_frame"
+from = "open:empty_shelves"
+at = "site:study/touch"
+until = "never"
+shift = [3.44, 1.15, 1.6]
+turn = 90.0
+wall = [
+  "LIO",
+  "",
+  "-- 6",
+  "",
+  "-- 5 (and a bit)",
+  "-- 5",
+  "",
+  "-- 4",
+  "-- 3 !!",
+]
+size = 0.55
+colour = "§6"
+
+[[show]]
+id = "corvins_letter"
+from = "empty_shelves@3"
+at = "site:study/touch"
+until = "never"
+shift = [0.0, 1.35, 0.0]
+things = ["item:minecraft:paper"]
+title = "On the desk"
+pages = [
+  "I asked it, and it answered.\n\nIf I bring it the book and the Verse it can finish. For everyone. Nobody would have to wake up at four again.",
+  "I'm sorry. You won't remember, so I suppose it doesn't matter that I am.\n\nI did like the pie.\n\nC.",
+]
+
+[[show]]
+id = "cold_tea"
+from = "open:empty_shelves"
+at = "hearth:archive"
+until = "home"
+things = ["item:minecraft:flower_pot 0 0.2 0"]
+title = "A cup of tea"
+pages = ["Stone cold. Maren hasn't let anybody move it."]
