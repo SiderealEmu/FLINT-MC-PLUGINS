@@ -4,7 +4,9 @@ What these plugins contain of other people's work. The copy of this file on the 
 lists the Rust libraries inside the plugins, with their license texts (made by `tools/library_licenses.py`).
 
 Minecraft is a trademark of Mojang Studios. These plugins are not affiliated with Mojang or
-Microsoft, nor with the makers of the projects named here. No file of Mojang's is in them.
+Microsoft, nor with the makers of the projects named here. No file of Mojang's is in them. The
+Guide's tutorials show blocks, items and creatures of the game in pictures drawn for them, as
+screenshots would.
 
 ## Create
 

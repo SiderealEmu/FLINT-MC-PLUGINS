@@ -54,31 +54,7 @@ macro_rules! bundled {
         pub const BUNDLED: &[(&str, &str)] = &[$(($id, include_str!(concat!("../data/pages/", $id, ".toml")))),*];
     };
 }
-bundled![
-    "armsmaster",
-    "biometitles",
-    "compendium",
-    "create",
-    "daybreak",
-    "emberdeep",
-    "emotes",
-    "essentials",
-    "fathoms",
-    "guide",
-    "horizons",
-    "landmarks",
-    "lastlight",
-    "maps",
-    "pangaea",
-    "saga",
-    "skills",
-    "skywright",
-    "tidewright",
-    "uniquemobs",
-    "waystones",
-    "whatsit",
-    "wildlands"
-];
+bundled!["armsmaster", "biometitles", "compendium", "create", "daybreak", "emberdeep", "emotes", "essentials", "fathoms", "guide", "horizons", "landmarks", "lastlight", "maps", "pangaea", "saga", "skills", "skywright", "tidewright", "uniquemobs", "waystones", "whatsit", "wildlands"];
 
 /// All pages, by the plugin's id.
 #[derive(Default)]
@@ -90,14 +66,8 @@ pub struct Pages {
 
 impl Pages {
     pub fn new() -> Pages {
-        let bundled = BUNDLED
-            .iter()
-            .filter_map(|(id, text)| Some((id.to_string(), read(text).ok()?)))
-            .collect();
-        Pages {
-            bundled,
-            ..Pages::default()
-        }
+        let bundled = BUNDLED.iter().filter_map(|(id, text)| Some((id.to_string(), read(text).ok()?))).collect();
+        Pages { bundled, ..Pages::default() }
     }
 
     pub fn tell(&mut self, id: &str, page: Page) {
@@ -116,9 +86,7 @@ impl Pages {
     }
 
     pub fn get(&self, id: &str) -> Option<&Page> {
-        [&self.owners, &self.told, &self.bundled]
-            .into_iter()
-            .find_map(|p| p.get(id))
+        [&self.owners, &self.told, &self.bundled].into_iter().find_map(|p| p.get(id))
     }
 }
 
@@ -130,36 +98,15 @@ mod tests {
     fn every_bundled_page_reads_and_fits() {
         for (id, text) in BUNDLED {
             let p = read(text).unwrap_or_else(|e| panic!("{id}: {e}"));
-            assert!(
-                !p.name.is_empty() && !p.about.is_empty() && !p.start.is_empty(),
-                "{id}"
-            );
+            assert!(!p.name.is_empty() && !p.about.is_empty() && !p.start.is_empty(), "{id}");
             // It stands on one line of a button.
-            assert!(
-                (1..=60).contains(&p.summary.chars().count()),
-                "{id}: {}",
-                p.summary
-            );
+            assert!((1..=60).contains(&p.summary.chars().count()), "{id}: {}", p.summary);
             for o in &p.open {
-                assert!(
-                    (1..=12).contains(&o.name.chars().count())
-                        && o.about.chars().count() <= 40
-                        && !o.command.starts_with('/'),
-                    "{id}: {}",
-                    o.name
-                );
+                assert!((1..=12).contains(&o.name.chars().count()) && o.about.chars().count() <= 40 && !o.command.starts_with('/'), "{id}: {}", o.name);
             }
             for s in &p.spoilers {
-                assert!(
-                    !s.title.is_empty() && s.title.chars().count() <= 60,
-                    "{id}: {}",
-                    s.title
-                );
-                assert!(
-                    (1..3500).contains(&s.text.chars().count()),
-                    "{id}: {}",
-                    s.title
-                );
+                assert!(!s.title.is_empty() && s.title.chars().count() <= 60, "{id}: {}", s.title);
+                assert!((1..3500).contains(&s.text.chars().count()), "{id}: {}", s.title);
             }
         }
     }
@@ -167,19 +114,13 @@ mod tests {
     #[test]
     fn the_owners_page_counts_first() {
         let mut p = Pages::new();
-        let named = |name: &str| Page {
-            name: name.into(),
-            ..Page::default()
-        };
+        let named = |name: &str| Page { name: name.into(), ..Page::default() };
         assert_eq!(p.get("maps").unwrap().name, "Maps");
         p.tell("maps", named("told"));
         assert_eq!(p.get("maps").unwrap().name, "told");
         p.set_owners("maps", named("owner's"));
         assert_eq!(p.get("maps").unwrap().name, "owner's");
         assert!(p.get("nobody").is_none());
-        assert!(
-            read("nmae = \"x\"").is_err(),
-            "a slip is told, not swallowed"
-        );
+        assert!(read("nmae = \"x\"").is_err(), "a slip is told, not swallowed");
     }
 }

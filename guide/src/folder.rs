@@ -17,16 +17,12 @@ pub fn goes_with(all: &[PluginStanding], id: &str) -> Vec<String> {
     let mut gone = vec![id.to_string()];
     loop {
         let left = |p: &&PluginStanding| runs(p) && !gone.contains(&p.info.id);
-        let more: Vec<String> =
-            all.iter()
-                .filter(left)
-                .filter(|p| {
-                    p.info.needs.iter().any(|n| {
-                        !n.optional && !all.iter().filter(left).any(|o| stands_for(o, &n.id))
-                    })
-                })
-                .map(|p| p.info.id.clone())
-                .collect();
+        let more: Vec<String> = all
+            .iter()
+            .filter(left)
+            .filter(|p| p.info.needs.iter().any(|n| !n.optional && !all.iter().filter(left).any(|o| stands_for(o, &n.id))))
+            .map(|p| p.info.id.clone())
+            .collect();
         if more.is_empty() {
             gone.remove(0);
             return gone;
@@ -36,26 +32,14 @@ pub fn goes_with(all: &[PluginStanding], id: &str) -> Vec<String> {
 }
 
 /// The plugin a player means: its id, the name it goes by, or the start of either.
-pub fn find<'a>(
-    all: &'a [PluginStanding],
-    name_of: impl Fn(&'a PluginStanding) -> String,
-    asked: &str,
-) -> Option<&'a PluginStanding> {
-    let plain = |s: &str| {
-        s.chars()
-            .filter(|c| c.is_alphanumeric())
-            .flat_map(char::to_lowercase)
-            .collect::<String>()
-    };
+pub fn find<'a>(all: &'a [PluginStanding], name_of: impl Fn(&'a PluginStanding) -> String, asked: &str) -> Option<&'a PluginStanding> {
+    let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
     let asked = plain(asked);
     if asked.is_empty() {
         return None;
     }
     let names = |p: &'a PluginStanding| [plain(&p.info.id), plain(&name_of(p))];
-    all.iter().find(|p| names(p).contains(&asked)).or_else(|| {
-        all.iter()
-            .find(|p| names(p).iter().any(|n| n.starts_with(&asked)))
-    })
+    all.iter().find(|p| names(p).contains(&asked)).or_else(|| all.iter().find(|p| names(p).iter().any(|n| n.starts_with(&asked))))
 }
 
 #[cfg(test)]
@@ -64,11 +48,7 @@ pub mod tests {
     use flint_plugin::{Asked, PluginInfo, PluginNeed};
 
     pub fn plugin(id: &str, state: PluginState, needs: &[&str], offers: &[&str]) -> PluginStanding {
-        let need = |n: &&str| PluginNeed {
-            id: n.trim_end_matches('?').into(),
-            versions: "*".into(),
-            optional: n.ends_with('?'),
-        };
+        let need = |n: &&str| PluginNeed { id: n.trim_end_matches('?').into(), versions: "*".into(), optional: n.ends_with('?') };
         PluginStanding {
             info: PluginInfo {
                 id: id.into(),
@@ -106,17 +86,8 @@ pub mod tests {
 
     #[test]
     fn plugins_are_found_by_what_people_type() {
-        let all = [
-            plugin("uniquemobs", PluginState::Running, &[], &[]),
-            plugin("create", PluginState::Running, &[], &[]),
-        ];
-        let name = |p: &PluginStanding| {
-            if p.info.id == "uniquemobs" {
-                "Unique Mobs".to_string()
-            } else {
-                "Create".to_string()
-            }
-        };
+        let all = [plugin("uniquemobs", PluginState::Running, &[], &[]), plugin("create", PluginState::Running, &[], &[])];
+        let name = |p: &PluginStanding| if p.info.id == "uniquemobs" { "Unique Mobs".to_string() } else { "Create".to_string() };
         let id = |asked: &str| find(&all, name, asked).map(|p| p.info.id.as_str());
         assert_eq!(id("Unique Mobs"), Some("uniquemobs"));
         assert_eq!(id("cre"), Some("create"));

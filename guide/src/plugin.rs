@@ -4,12 +4,12 @@ use crate::advancements::{self, Book};
 use crate::folder::{find, runs};
 use crate::hub;
 use crate::pages::{self, Pages};
-use crate::screens::{Act, At, Menu, Shown, Viewer, name};
 use crate::tutorials::{SCENES, Tutorials};
+use crate::screens::{Act, At, Menu, Shown, Viewer, name};
 use flint_plugin::prelude::*;
 use flint_plugin::{CommandSpec, config_text, data_dir, storage, warn};
-use panels::{Panels, Press};
 use serde::Deserialize;
+use panels::{Panels, Press};
 use std::collections::HashMap;
 
 macro_rules! icons {
@@ -54,15 +54,7 @@ struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config {
-            welcome: true,
-            item: true,
-            g_key: true,
-            emote: true,
-            toasts: true,
-            spoilers: true,
-            hidden: Vec::new(),
-        }
+        Config { welcome: true, item: true, g_key: true, emote: true, toasts: true, spoilers: true, hidden: Vec::new() }
     }
 }
 
@@ -103,23 +95,9 @@ fn may_use(p: &Player, c: &CommandSpec) -> bool {
 fn owners_pages(pages: &mut Pages) {
     let dir = data_dir().join("pages");
     let _ = std::fs::create_dir_all(&dir);
-    for file in std::fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|f| f.path())
-    {
-        let Some(id) = file
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .filter(|_| file.extension().is_some_and(|e| e == "toml"))
-        else {
-            continue;
-        };
-        match std::fs::read_to_string(&file)
-            .map_err(|e| e.to_string())
-            .and_then(|t| pages::read(&t))
-        {
+    for file in std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|f| f.path()) {
+        let Some(id) = file.file_stem().and_then(|s| s.to_str()).filter(|_| file.extension().is_some_and(|e| e == "toml")) else { continue };
+        match std::fs::read_to_string(&file).map_err(|e| e.to_string()).and_then(|t| pages::read(&t)) {
             Ok(page) => pages.set_owners(id, page),
             Err(e) => warn!("pages/{id}.toml is not used: {e}"),
         }
@@ -129,30 +107,11 @@ fn owners_pages(pages: &mut Pages) {
 impl Guide {
     /// Calls `f` with the menu as this player sees it.
     fn menu<R>(&self, p: &Player, f: impl FnOnce(&Menu) -> R) -> R {
-        let viewer = Viewer {
-            bedrock: p.edition == Edition::Bedrock,
-            manages: p.has_permission(MANAGE),
-            owner: p.op_level >= OWNER,
-            spoilers: self.config.spoilers,
-        };
-        let problems = if viewer.manages {
-            server::plugin_problems()
-        } else {
-            Vec::new()
-        };
+        let viewer = Viewer { bedrock: p.edition == Edition::Bedrock, manages: p.has_permission(MANAGE), owner: p.op_level >= OWNER, spoilers: self.config.spoilers };
+        let problems = if viewer.manages { server::plugin_problems() } else { Vec::new() };
         let all = server::plugin_standings();
         let emote = (viewer.bedrock && self.emotes_open(&all)).then(|| hub::emote_opens(p));
-        f(&Menu {
-            all: &all,
-            problems: &problems,
-            pages: &self.pages,
-            tutorials: &self.tutorials,
-            hidden: &self.config.hidden,
-            viewer,
-            g_key: self.config.g_key,
-            emote,
-            may_use: &|c| may_use(p, c),
-        })
+        f(&Menu { all: &all, problems: &problems, pages: &self.pages, tutorials: &self.tutorials, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, emote, may_use: &|c| may_use(p, c) })
     }
 
     /// Whether emotes open the menu here, for whoever has not switched that off.
@@ -163,9 +122,7 @@ impl Guide {
     fn switch_emote(&self, p: &Player, on: bool) {
         hub::set_emote(p, on);
         p.send_message(match on {
-            true if !self.emotes_open(&server::plugin_standings()) => {
-                "§cEmotes do not open the menu on this server."
-            }
+            true if !self.emotes_open(&server::plugin_standings()) => "§cEmotes do not open the menu on this server.",
             true => "§7An emote opens the menu now.",
             false => "§7Emotes no longer open the menu. §e/menu emote on§7 brings that back.",
         });
@@ -178,18 +135,12 @@ impl Guide {
         }
         // (Whoever emotes over and over gets one menu a second at most.)
         let now = server::current_tick();
-        if self
-            .last_use
-            .insert(p.id, now)
-            .is_some_and(|t| now - t < 20)
-        {
+        if self.last_use.insert(p.id, now).is_some_and(|t| now - t < 20) {
             return;
         }
         if hub::first_emote(p) {
             hub::set_emote(p, true);
-            p.send_message(
-                "§7Your emote opens this menu. If you do not want that: §e/menu emote off",
-            );
+            p.send_message("§7Your emote opens this menu. If you do not want that: §e/menu emote off");
         }
         self.show(p, &At::Menu);
     }
@@ -220,10 +171,7 @@ impl Guide {
 
     /// Reloads the plugins (this one too), to go on at a plugin's page or the owner's.
     fn reload(p: &Player, line: &str, plugin: &str) {
-        let _ = storage::set(
-            GO_ON,
-            format!("{} {} {plugin}", server::game_time(), p.uuid),
-        );
+        let _ = storage::set(GO_ON, format!("{} {} {plugin}", server::game_time(), p.uuid));
         p.send_action_bar("§eThe plugins are starting anew...");
         Self::plugins(p, line);
     }
@@ -251,16 +199,12 @@ impl Guide {
                 Self::plugins(p, what);
             }
             Act::Reload => Self::reload(p, "reload", ""),
-            Act::Switch(id, on) => {
-                Self::reload(p, &format!("{} {id}", if on { "on" } else { "off" }), &id)
-            }
+            Act::Switch(id, on) => Self::reload(p, &format!("{} {id}", if on { "on" } else { "off" }), &id),
         }
     }
 
     fn pressed(&mut self, p: &Player, press: Press) {
-        let Some(acts) = self.acts.get(&p.id) else {
-            return;
-        };
+        let Some(acts) = self.acts.get(&p.id) else { return };
         if press == Press::Closed {
             self.acts.remove(&p.id);
         } else if let Some((_, act)) = acts.iter().find(|a| a.0 == press).cloned() {
@@ -270,19 +214,12 @@ impl Guide {
 
     /// Opens the menu again for whoever had the plugins reloaded.
     fn go_on(&mut self) {
-        let Some(saved) = storage::get(GO_ON) else {
-            return;
-        };
+        let Some(saved) = storage::get(GO_ON) else { return };
         storage::delete(GO_ON);
         let mut words = saved.split(' ');
-        let at = words
-            .next()
-            .and_then(|t| t.parse::<u64>().ok())
-            .unwrap_or(0);
+        let at = words.next().and_then(|t| t.parse::<u64>().ok()).unwrap_or(0);
         let p = words.next().and_then(server::player_by_uuid);
-        let Some(p) = p.filter(|_| server::game_time().saturating_sub(at) <= GO_ON_FOR) else {
-            return;
-        };
+        let Some(p) = p.filter(|_| server::game_time().saturating_sub(at) <= GO_ON_FOR) else { return };
         match words.next() {
             Some(id) if !id.is_empty() => self.show(&p, &At::Plugin(id.to_string())),
             _ => self.show(&p, &At::Manage),
@@ -291,17 +228,13 @@ impl Guide {
 
     /// Tells whoever is new of the menu, and gives everybody its item once.
     fn welcome(&self, id: i32) {
-        let Some(p) = server::get_player(id).filter(|p| p.has_permission(USE)) else {
-            return;
-        };
+        let Some(p) = server::get_player(id).filter(|p| p.has_permission(USE)) else { return };
         if self.menu(&p, |m| m.seen().len()) == 0 {
             return;
         }
         let g = match p.edition {
             Edition::Java if self.config.g_key => " You can also press §eG§7.",
-            Edition::Bedrock if self.emotes_open(&server::plugin_standings()) => {
-                " Any emote opens it too."
-            }
+            Edition::Bedrock if self.emotes_open(&server::plugin_standings()) => " Any emote opens it too.",
             _ => "",
         };
         let known = format!("welcomed/{}", p.uuid);
@@ -309,23 +242,15 @@ impl Guide {
         if self.config.item && hub::never_had(&p) && hub::give(&p) {
             let _ = storage::set(&known, 1);
             p.send_message(&format!("§7The §eMenu§7 in your inventory opens skills, maps and all else the plugins here add: hold it and use it.{g} If you drop it, it is put away, and §e/menu item§7 brings it back."));
-        } else if self.config.welcome
-            && storage::get(&known).is_none()
-            && storage::set(&known, 1).is_ok()
-        {
-            p.send_message(&format!(
-                "§7Type §e/menu§7 for skills, maps and all else the plugins here add.{g}"
-            ));
+        } else if self.config.welcome && storage::get(&known).is_none() && storage::set(&known, 1).is_ok() {
+            p.send_message(&format!("§7Type §e/menu§7 for skills, maps and all else the plugins here add.{g}"));
         }
     }
 
     /// Opens the lesson that is asked for, or else the one about what they hold, or all of them.
     fn on_tutorial_command(&mut self, p: &Player, asked: &str) {
         let asked = asked.trim().to_lowercase();
-        let held = p
-            .held_item
-            .as_ref()
-            .and_then(|i| self.tutorials.about(&i.id));
+        let held = p.held_item.as_ref().and_then(|i| self.tutorials.about(&i.id));
         let at = self.menu(p, |m| {
             let taught = m.taught();
             if asked.is_empty() {
@@ -349,9 +274,7 @@ impl Guide {
         match args {
             [] => self.show(p, &At::Menu),
             [word] if word == "item" => hub::hand_out(p),
-            [word, on] if word == "emote" && (on == "on" || on == "off") => {
-                self.switch_emote(p, on == "on")
-            }
+            [word, on] if word == "emote" && (on == "on" || on == "off") => self.switch_emote(p, on == "on"),
             _ => p.send_message("§c/menu [item | emote on|off]"),
         }
     }
@@ -363,60 +286,22 @@ impl Plugin for Guide {
     }
 
     fn content() -> Content {
-        let content = panels::scenes(panels::content(Content::new(), "guide", &ICONS), SCENES)
-            .item(
-                CustomItem::new("menu", "Menu", include_bytes!("../assets/menu.png")).max_stack(1),
-            );
-        if config().g_key {
-            hub::on_the_g_key(content)
-        } else {
-            content
-        }
+        let content = panels::scenes(panels::content(Content::new(), "guide", &ICONS), SCENES).item(
+            CustomItem::new("menu", "Menu", include_bytes!("../assets/menu.png")).max_stack(1),
+        );
+        if config().g_key { hub::on_the_g_key(content) } else { content }
     }
 
     fn enable() -> Result<Self, String> {
         permission::declare(USE, "Opening the guide to the plugins", 0)?;
-        permission::declare(
-            MANAGE,
-            "Switching plugins on and off and reloading them in the guide",
-            OWNER,
-        )?;
-        Command::new("guide")
-            .description("See the server's plugins and what they add")
-            .usage("/guide [plugin]")
-            .alias("pl")
-            .permission(USE)
-            .register()?;
-        Command::new("menu")
-            .description("Skills, maps and all else the plugins here add")
-            .usage("/menu [item | emote on|off]")
-            .permission(USE)
-            .register()?;
-        Command::new("advancements")
-            .description("What there is to achieve, and what you have done")
-            .usage("/advancements")
-            .permission(USE)
-            .register()?;
-        Command::new("tutorial")
-            .description("Moving pictures of how things work")
-            .usage("/tutorial [plugin or lesson]")
-            .alias("tutorials")
-            .permission(USE)
-            .register()?;
+        permission::declare(MANAGE, "Switching plugins on and off and reloading them in the guide", OWNER)?;
+        Command::new("guide").description("See the server's plugins and what they add").usage("/guide [plugin]").alias("pl").permission(USE).register()?;
+        Command::new("menu").description("Skills, maps and all else the plugins here add").usage("/menu [item | emote on|off]").permission(USE).register()?;
+        Command::new("advancements").description("What there is to achieve, and what you have done").usage("/advancements").permission(USE).register()?;
+        Command::new("tutorial").description("Moving pictures of how things work").usage("/tutorial [plugin or lesson]").alias("tutorials").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
-        Ok(Guide {
-            config: config(),
-            last_use: HashMap::new(),
-            put_away: HashMap::new(),
-            pages,
-            tutorials: Tutorials::new(),
-            panels: Panels::default(),
-            acts: HashMap::new(),
-            welcomes: HashMap::new(),
-            settled: server::schedule(5, 0),
-            noted: 0,
-        })
+        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
     }
 
     fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {
@@ -456,12 +341,7 @@ impl Plugin for Guide {
         Outcome::Allow
     }
 
-    fn on_complete(
-        &mut self,
-        sender: CommandSender,
-        command: String,
-        args: Vec<String>,
-    ) -> Option<Vec<String>> {
+    fn on_complete(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Option<Vec<String>> {
         let p = sender.player()?;
         if command == "menu" {
             return Some(match &args[..] {
@@ -474,9 +354,7 @@ impl Plugin for Guide {
             return None;
         }
         if command == "tutorial" {
-            return Some(self.menu(&p, |m| {
-                m.taught().iter().map(|s| s.info.id.clone()).collect()
-            }));
+            return Some(self.menu(&p, |m| m.taught().iter().map(|s| s.info.id.clone()).collect()));
         }
         Some(self.menu(&p, |m| m.seen().iter().map(|s| s.info.id.clone()).collect()))
     }
@@ -488,13 +366,7 @@ impl Plugin for Guide {
         Outcome::Allow
     }
 
-    fn on_menu_click(
-        &mut self,
-        player: Player,
-        menu: u32,
-        slot: u32,
-        _click: MenuClick,
-    ) -> Outcome {
+    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
         if let Some(press) = self.panels.clicked(&player, menu, slot) {
             self.pressed(&player, press);
         }
@@ -510,18 +382,12 @@ impl Plugin for Guide {
 
     fn on_join(&mut self, player: Player) -> Outcome {
         if self.config.welcome || self.config.item {
-            self.welcomes
-                .insert(server::schedule(WELCOME_AFTER, 0), player.id);
+            self.welcomes.insert(server::schedule(WELCOME_AFTER, 0), player.id);
         }
         Outcome::Allow
     }
 
-    fn on_advancement(
-        &mut self,
-        player: Player,
-        advancement: String,
-        title: Option<String>,
-    ) -> Outcome {
+    fn on_advancement(&mut self, player: Player, advancement: String, title: Option<String>) -> Outcome {
         if let Some(title) = title.filter(|_| self.config.toasts) {
             advancements::tell(&player, &advancement, &title);
         }
@@ -543,12 +409,7 @@ impl Plugin for Guide {
             self.noted = server::schedule(20, 0);
         } else if task == self.noted {
             let standings = server::plugin_standings();
-            hub::note_buttons(&hub::buttons(
-                &standings,
-                &self.pages,
-                &self.config.hidden,
-                &|_| true,
-            ));
+            hub::note_buttons(&hub::buttons(&standings, &self.pages, &self.config.hidden, &|_| true));
         } else if let Some(p) = self.put_away.remove(&task).and_then(server::get_player) {
             hub::put_away(&p);
         } else if let Some(id) = self.welcomes.remove(&task) {
@@ -557,25 +418,12 @@ impl Plugin for Guide {
         Outcome::Allow
     }
 
-    fn on_interact(
-        &mut self,
-        player: Player,
-        _hand: Hand,
-        item: Option<ItemStack>,
-        block: Option<BlockPos>,
-    ) -> Outcome {
-        if item.is_none_or(|i| i.id != hub::ITEM)
-            || (!player.sneaking
-                && block.is_some_and(|b| panels::answers_clicks(&server::get_block(b))))
-        {
+    fn on_interact(&mut self, player: Player, _hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        if item.is_none_or(|i| i.id != hub::ITEM) || (!player.sneaking && block.is_some_and(|b| panels::answers_clicks(&server::get_block(b)))) {
             return Outcome::Allow;
         }
         let now = server::current_tick();
-        if self
-            .last_use
-            .insert(player.id, now)
-            .is_none_or(|t| now - t >= 6)
-        {
+        if self.last_use.insert(player.id, now).is_none_or(|t| now - t >= 6) {
             if player.has_permission(USE) {
                 self.show(&player, &At::Menu);
             } else {
@@ -596,11 +444,7 @@ impl Plugin for Guide {
 
     /// Nobody gets a second one.
     fn on_pickup_item(&mut self, player: Player, item: ItemStack, _entity: i32) -> Outcome {
-        if item.id == hub::ITEM && hub::has(&player) {
-            Outcome::Cancel
-        } else {
-            Outcome::Allow
-        }
+        if item.id == hub::ITEM && hub::has(&player) { Outcome::Cancel } else { Outcome::Allow }
     }
 
     /// Whoever had it when they died has it again.
