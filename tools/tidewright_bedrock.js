@@ -132,9 +132,11 @@ async function main() {
   const e = await hold([], { x: 0, z: 1 }, 5000)
   check('the stick drives her', e && e[2] < d[2] - 4, [d, e])
   await sleep(1500)
-  const [now, far] = [await where(), middle()]
+  // (For a moment a block that takes a step is there twice.)
+  for (let i = 0; i < 40 && drawn.size !== count; i++) await sleep(10)
+  const [far, seen, now] = [middle(), drawn.size, await where()]
   // (Flint from 2026-12-24, evening, on. Before, the ship was drawn where she was built.)
-  check('her blocks are drawn where she is, each once', now && drawn.size === count && [0, 1, 2].every(i => Math.abs((far[i] - first[i]) - (now[i] - s[i])) < 0.6), [first, far, s, now, count, drawn.size])
+  check('her blocks are drawn where she is, each once', now && seen === count && [0, 1, 2].every(i => Math.abs((far[i] - first[i]) - (now[i] - s[i])) < 0.6), [first, far, s, now, count, seen])
   const u = await hold(['jump_down', 'jumping'], { x: 0, z: 0 }, 9000)
   check('jump brings her up', u && u[1] > e[1] + 3, [e, u])
   const said = await run('/vessel dock', 1500)
