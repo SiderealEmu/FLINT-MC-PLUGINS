@@ -64,7 +64,7 @@ from a list of them (see any `src/advancements.rs`). [`panels`](panels) draws th
 ## Releases
 
 `.github/workflows/release.yml` builds every plugin and publishes them as pre-releases when a tag
-starting with `v` is pushed (such as `v0.1.0-beta.2`), or from the Actions tab. With them go a zip of all
+starting with `v` is pushed (such as `v0.1.0-beta.3`), or from the Actions tab. With them go a zip of all
 plugins, the companion mod for Java players and the licenses (`THIRD_PARTY_NOTICES.md`). The text comes from
 `.github/release-notes.md`: bring it up to date first, and `FLINT_TESTED` in the workflow with the Flint
 commit the join test passed on. Each file is named `<plugin>-<version>.wasm`
