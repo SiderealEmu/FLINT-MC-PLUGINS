@@ -25,6 +25,8 @@ const WIDTHS: [(i32, f64); 3] = [(2, 18.0), (4, 52.0), (8, f64::MAX)];
 const STAYS: f64 = 0.05;
 /// After how many ways it is looked up again how much of its height the sea has there.
 const ASKS: u32 = 5;
+/// How near Bedrock's players have it all, next to Java's.
+const BEDROCK: f64 = 0.62;
 /// Ticks a piece takes from where it is to where it is sent, by its width.
 const GLIDES: [u64; 3] = [8, 12, 16];
 /// Over so many blocks the sea grows calm where it is shown no farther.
@@ -62,6 +64,14 @@ struct Tile {
     there: u64,
 }
 
+/// A player at sea. Everything round one on Bedrock is so much nearer as `near` is under 1:
+/// phones and consoles draw fewer pieces.
+struct Eye {
+    x: f64,
+    z: f64,
+    near: f64,
+}
+
 /// A moving structure on the sea.
 struct Hull {
     x: f64,
@@ -82,7 +92,7 @@ pub struct Groundswell {
     /// What a tile of each kind holds, as the game writes it down.
     items: HashMap<(usize, Look), String>,
     /// Where the players at sea are.
-    eyes: Vec<(f64, f64)>,
+    eyes: Vec<Eye>,
     hulls: HashMap<i32, Hull>,
     shapes: HashMap<i32, (u32, f64)>,
     /// Those whose surroundings were looked at again.
@@ -229,6 +239,11 @@ impl Groundswell {
         }
     }
 
+    /// How far a place is from the nearest player.
+    fn far(&self, x: f64, z: f64) -> f64 {
+        self.eyes.iter().map(|e| (e.x - x).hypot(e.z - z) / e.near).fold(f64::MAX, f64::min)
+    }
+
     /// How much of its height the sea has at a place, from 0 to 1.
     fn share(&self, x: f64, z: f64) -> f64 {
         // Evenly from the middle of one square to the next.
@@ -239,7 +254,7 @@ impl Groundswell {
             s.big + (1.0 - s.big) * s.small * RIPPLE
         };
         let share = (at(0.0, 0.0) * (1.0 - a) + at(1.0, 0.0) * a) * (1.0 - b) + (at(0.0, 1.0) * (1.0 - a) + at(1.0, 1.0) * a) * b;
-        let far = self.eyes.iter().map(|e| (e.0 - x).hypot(e.1 - z)).fold(f64::MAX, f64::min);
+        let far = self.far(x, z);
         let rim = ((self.config.reach - far) / RIM).clamp(0.0, 1.0);
         let calm = self.hulls.values().map(|h| 1.0 - (1.0 - TAMED) * (2.0 - ((h.x - x).hypot(h.z - z) / h.reach)).clamp(0.0, 1.0)).fold(1.0, f64::min);
         share * rim * calm
@@ -278,10 +293,10 @@ impl Groundswell {
     /// The pieces there should be: small ones near the players, larger ones farther off.
     fn cover(&self) -> HashSet<TileAt> {
         let mut all = HashSet::new();
-        let far = |x: i32, z: i32, w: i32| self.eyes.iter().map(|e| (e.0 - (x + w / 2) as f64).hypot(e.1 - (z + w / 2) as f64)).fold(f64::MAX, f64::min);
+        let far = |x: i32, z: i32, w: i32| self.far((x + w / 2) as f64, (z + w / 2) as f64);
         let r = (self.config.reach / 8.0).ceil() as i32;
         for e in &self.eyes {
-            let mid = ((e.0 / 8.0).floor() as i32, (e.1 / 8.0).floor() as i32);
+            let mid = ((e.x / 8.0).floor() as i32, (e.z / 8.0).floor() as i32);
             for (i, j) in chunks_round(mid, r) {
                 let (x, z) = (i * 8, j * 8);
                 if far(x, z, 8) >= self.config.reach {
@@ -326,7 +341,7 @@ impl Groundswell {
     }
 
     fn roll(&mut self, now: u64, players: &[Player]) {
-        self.eyes = players.iter().map(|p| (p.location.x, p.location.z)).collect();
+        self.eyes = players.iter().map(|p| Eye { x: p.location.x, z: p.location.z, near: if p.edition == Edition::Bedrock { BEDROCK } else { 1.0 } }).collect();
         self.high += (self.weather() - self.high).clamp(-TURNS, TURNS);
         let size = |wide: i32| WIDTHS.iter().position(|w| w.0 == wide).unwrap_or_default();
         let start = Moment::at(now as f64);
@@ -391,7 +406,7 @@ impl Groundswell {
         let key = (tint as usize, look);
         if !self.items.contains_key(&key) {
             let e = self.eyes.first()?;
-            let id = server::spawn_model(&content::model(tint, look), Location::in_dimension(Dimension::Overworld, e.0, self.still() - 40.0, e.1), ModelPose::new(0.0, 0.0)).ok()?;
+            let id = server::spawn_model(&content::model(tint, look), Location::in_dimension(Dimension::Overworld, e.x, self.still() - 40.0, e.z), ModelPose::new(0.0, 0.0)).ok()?;
             let data = server::entity_data(id);
             server::remove_entity(id);
             self.items.insert(key, part(&data?, "item")?);

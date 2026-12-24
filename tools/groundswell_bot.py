@@ -41,9 +41,9 @@ RESULTS = []
 SEA = -1
 STILL = SEA + 8 / 9
 WAVE = "@e[type=minecraft:item_display,tag=groundswell]"
-# The tiles in clear weather: how wide, from the lowest water to the highest crest, how often the sea repeats.
-WIDE, HIGH, TILES = 24, 4.0, 3
-SHAPES = [[int(n) / 100 for n in line.split()] for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../groundswell/assets/shapes.txt"))]
+# How the four blocks of each shape stand to each other (tools/groundswell/gen.py), for a piece one block
+# wide whose blocks are half as wide: over its place, by whether they are the west and the north ones.
+SHAPES = [lambda e, s: 0, lambda e, s: (2 * e - 1) / 16, lambda e, s: (4 * e - 2) / 16, lambda e, s: 2 * (e + s - 1) / 16]
 SET_ENTITY_MOTION, REMOVE_ENTITIES = 104, 79
 # An island in the sea, x and z from -ISLE to ISLE.
 ISLE = 6
@@ -78,33 +78,47 @@ def main():
     op.pump(28)
 
     def tiles():
-        """Each tile: x and z of its corner, how high its highest crest may stand, and which it is."""
+        """Each block of water that is shown: x and z of its corner, how wide it is, and how high it is going to be."""
         what = {}
-        for t in op.run(f"execute as {WAVE} run data get entity @s", 1.2):
+        for t in op.run(f"execute as {WAVE} run data get entity @s", 1.5):
             at = re.search(r"Pos: \[(-?[\d.E-]+)d, (-?[\d.E-]+)d, (-?[\d.E-]+)d\]", t)
-            of = re.search(r"groundswell:[a-z]+_(\d)(\d)", t)
-            if at and of:
-                x, y, z = (float(v) for v in at.groups())
-                what[(x - WIDE / 2, z - WIDE / 2)] = (y - STILL - 8 + HIGH, int(of[1]), int(of[2]))
+            of = re.search(r"groundswell:(?:mild|warm|cold)(\d+)", t)
+            turn = re.search(r"Rotation: \[(-?[\d.E-]+)f", t)
+            up = re.search(r"translation: \[-?[\d.E-]+f, (-?[\d.E-]+)f", t)
+            size = re.search(r"scale: \[(-?[\d.E-]+)f", t)
+            if not (at and of and turn and up and size):
+                continue
+            x, y, z = (float(v) for v in at.groups())
+            wide, shape, quarters = float(size[1]), int(of[1]) % 4, round(float(turn[1]) / 90) % 4
+            for e in (0, 1):
+                for so in (0, 1):
+                    # A quarter turn takes the east to the south.
+                    a, b = 2 * e - 1, 2 * so - 1
+                    for _ in range(quarters):
+                        a, b = -b, a
+                    corner = (x + (a - 1) * wide / 4, z + (b - 1) * wide / 4)
+                    what[corner] = (wide / 2, y + float(up[1]) - STILL + SHAPES[shape](e, so) * wide)
         return what
 
     def over(sea, x, z):
         """How high the shown sea stands at a place, None where none is shown."""
-        for (cx, cz), (up, i, j) in sea.items():
-            if cx <= x < cx + WIDE and cz <= z < cz + WIDE:
-                return SHAPES[int(z - cz) + j * WIDE][int(x - cx) + i * WIDE] - HIGH + up
+        for wide in (1, 2, 4):
+            found = sea.get((x // wide * wide, z // wide * wide))
+            if found and found[0] == wide:
+                return found[1]
         return None
 
     sea = tiles()
-    expect(len(sea) >= 40, f"the sea round a player is made of tiles ({len(sea)})")
+    expect(len(sea) >= 2000, f"the sea round a player is made of blocks ({len(sea)})")
+    expect({w for w, _ in sea.values()} == {1, 2, 4}, "those near the player are one block wide")
     isle = [(x, z) for x in range(-ISLE, ISLE + 1, 2) for z in range(-ISLE, ISLE + 1, 2)]
-    flood, first = -9.0, None
+    flood, seen = -9.0, []
     for _ in range(6):
         op.pump(2)
         now = tiles()
         flood = max([flood] + [h for h in (over(now, x, z) for x, z in isle) if h is not None])
+        seen.append(now)
     expect(flood <= 0.0, f"it does not come over the island ({flood:.2f})")
-    expect(set(now) != set(sea), "it moves")
 
     # Far out.
     op.run("tp @s 400 20 400", 1.0)
@@ -114,6 +128,14 @@ def main():
     expect(all(h is not None for h in there), f"it has no holes ({sum(h is None for h in there)} of {len(there)})")
     shown = [h or 0 for h in there]
     expect(min(shown) > 0 and max(shown) > 3, f"far out none of it lies flat ({min(shown):.2f} to {max(shown):.2f})")
+
+    seen = []
+    for _ in range(9):
+        op.pump(0.5)
+        seen.append(tiles())
+    ways = [[h for h in (over(now, 400 + x, 400 + z) for now in seen) if h is not None] for x in range(-60, 61, 12) for z in range(-60, 61, 12)]
+    least = min(max(w) - min(w) for w in ways)
+    expect(least > 0.3, f"every block goes up and down ({least:.2f} at least)")
 
     # The water of the world stays as it is.
     flat = op.run(f"execute if blocks 380 {SEA - 1} 380 410 {SEA} 410 380 {SEA - 3} 380 all", 0.4)

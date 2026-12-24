@@ -2,9 +2,10 @@
 
 The oceans move, for Java and Bedrock players alike, without a mod.
 
-All of the open sea round you rolls: long see-through hills of water with foam on their crests,
-four blocks from the lowest water to the highest, more when it rains and most in a thunderstorm. There is
-no flat water between them. Toward land the sea sinks and grows calm, and on rivers, ponds and on
+All of the open sea round you is made of blocks of water that rise and sink as the waves go by, with
+foam on the crests: up to five blocks from the lowest water to the highest, more when it rains and
+most in a thunderstorm. Waves build up where swells meet, roll on and sink away again, as on a real sea, and
+there is no flat water between them. Toward land the sea sinks and grows calm, and on rivers, ponds and on
 shore there are no waves at all.
 
 - **Boats and rafts** go up and down with it, rowed or empty.
@@ -21,23 +22,24 @@ nothing on land gets wet.
 
 `plugins/groundswell/config.toml` sets how high the sea is in each weather, how far from land it
 begins to rise, how far round a player it moves, and whether it lifts boats and swimmers. It only
-moves near players: about 60 models for each, which players close to each other share. A smaller
-`reach` is easier on phones.
+moves near players: about 1,100 models for each on Java and 450 on Bedrock, where all of it ends
+sooner, for the sake of phones. Players close to each other share them. A smaller `reach` makes it fewer.
 
-Rowed boats ride the sea, and Bedrock players see it at its right size, from Flint's plugin API
-0.102 on. Blending see-through water on Bedrock needs a Flint that does that for models as well.
+Rowed boats ride the sea from Flint's plugin API 0.102 on. For Bedrock players to see it move, Flint
+has to draw a model's `translation` there ("Models" in its plugin documentation says so).
 
 ## How it works
 
-- `tools/groundswell/gen.py` draws the sea as 3 by 3 tiles that join on all sides, and writes
-  `assets/shapes.txt`, which tells the plugin how high it is where. Run it after a change, and never
-  edit `assets/` by hand.
-- A tile is one item display with a model of 24 by 24 blocks, drawn at an eighth of its size, as
-  the game draws no larger models. Higher seas are the same tiles, larger. All of them run east, told every
-  three ticks where to go, and the game glides them there.
+- `swell.rs` says how high the sea is where and when. It adds up eight swells, each running its own way
+  at its own speed, long ones faster.
+- The sea is drawn in pieces of 2 by 2 blocks: one item display with one of four models, level or in
+  steps, turned the way the sea slopes. The blocks are one wide near a player, then the same models are drawn
+  twice and four times as large. Every half second or so a piece is told how high it is going to be, and
+  the game glides it there.
+- `tools/groundswell/gen.py` draws the models and pictures. Never edit `assets/` by hand. The names of the
+  models end in numbers, which makes those of one colour a family for Bedrock.
 - `coast.rs` reads the sea's surface round players in squares of 4 by 4 blocks and works out how
-  far each is from land. Near land a tile is sunk so deep that nothing of it comes over the shore. Where
-  the next tile lies lower, one with sides takes its place.
+  far each is from land. Near land the water is low and thin, and where there is land no piece is shown.
 - The world's water does not rise, so `ride.rs` gives what floats the speed that keeps it on top of
   the sea, every three ticks. A boat somebody rows is moved by their own game, which is told that speed.
 - Ships hear `groundswell:lift` with `<structure id> <blocks>`.
