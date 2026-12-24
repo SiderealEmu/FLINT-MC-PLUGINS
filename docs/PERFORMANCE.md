@@ -12,7 +12,8 @@ measured on, are in the project's files under `performance/baseline/`.
 1. **Get what you need.** Both repositories' `main`. The first plugin files are in
    `/mnt/project-files/performance/baseline/wasm/`, a finished Flint in `performance/flint/` (`flint.xz`, with
    its commit in `COMMIT`). If that Flint is more than two days old, or lacks something the plugin needs, build a new one
-   (`cargo build --release`, 20 minutes) and put it there for the others. Build Flint's `tools/bench` too.
+   (`cargo build --release`, 30 minutes) and put it there for the others. It needs `/plugins times --json`: as long as
+   FLINT-MC PR 128 is not merged, merge its branch into what you build. Build Flint's `tools/bench` too.
 2. **Build the plugin** as it is on `main` and measure it beside the first version:
 
        tools/perf.py ../FLINT-MC/tools run <plugin> base=<flint>,<first files> now=<flint>,<your files> --out /tmp/before.json
@@ -25,6 +26,12 @@ measured on, are in the project's files under `performance/baseline/`.
    fewer and larger calls win. `longest_us` is as important as the average: one call of 50 ms is a hitch.
    If the server is what is slow (a call of the API that takes long, or one that is missing, such as asking for
    many things at once), the change belongs in Flint.
+   When one call does many things, time its parts in a scratch copy of the plugin (`std::time::Instant` around each, a line
+   in the log every 400 ticks) before changing any of them. The guess is often wrong.
+
+   What was found before, so look for it first: `entities_near` once for every player of a crowd; `online_players` for
+   every machine or every item; `entity_data` of the same entities again and again; the whole inventory read for
+   one slot; everything done in the same tick of twenty where it could take turns.
 4. **Change it, and measure `before` against `after`** (two builds of the same Flint). Keep a change only if it is
    clearly better, by more than the rounds differ among themselves (`spread`).
 5. **Nothing may play differently.** Run `cargo test -p <plugin>`, the plugin's own play-test
