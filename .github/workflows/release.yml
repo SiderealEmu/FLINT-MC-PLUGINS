@@ -10,7 +10,7 @@
 # and plugins.json, the list Flint reads (id -> version, file, sha256). The list is needed because
 # Flint's github:owner/name addresses only look at full releases, never at pre-releases.
 #
-# Start it by pushing a tag (git tag v0.1.0-beta.3 && git push origin v0.1.0-beta.3), by
+# Start it by pushing a tag (git tag v0.1.0-beta.4 && git push origin v0.1.0-beta.4), by
 # publishing a release with a new tag on GitHub's Releases page (its text and files are filled in
 # here), or from the Actions tab with a tag name. Each file is named <plugin>-<version>.wasm, the version being the
 # one in the plugin's Cargo.toml: Flint reads it from the name and checks it against the file,
@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag for the release (made from the chosen branch if it does not exist), e.g. v0.1.0-beta.3
+        description: Tag for the release (made from the chosen branch if it does not exist), e.g. v0.1.0-beta.4
         required: true
 
 permissions:
@@ -39,8 +39,11 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
-      FLINT_TESTED: 0f0ee3de
-      COMPANION_COMMIT: 01893f81
+      FLINT_TESTED: 55c75735
+      COMPANION_COMMIT: c04b4e6e
+      # Plugins that stay out of the release for now, with spaces between them. embody: on Bedrock it shows
+      # wrong skins on a Flint older than cde67f2d; take it off this list once the public build has that.
+      HOLD_BACK: embody
     steps:
       - uses: actions/checkout@v4
 
@@ -67,6 +70,7 @@ jobs:
           cargo metadata --format-version 1 --no-deps \
             | jq -r '.packages[] | select(any(.targets[]; .kind | index("cdylib"))) | "\(.name) \(.version)"' \
             | while read -r name version; do
+                case " $HOLD_BACK " in *" $name "*) echo "$name stays out of this release"; continue;; esac
                 file="target/wasm32-wasip2/release/${name//-/_}.wasm"
                 test -f "$file" || { echo "::error::$file was not built"; exit 1; }
                 cp "$file" "dist/${name}-${version}.wasm"

@@ -807,7 +807,11 @@ impl Plugin for Essentials {
     }
 
     fn enable() -> Result<Self, String> {
+        let world = worlds::tables(&["homes", "places", "signs"])?;
         db::batch(store::SCHEMA)?;
+        if world != worlds::World::Same {
+            store::forget_spots()?;
+        }
         let mut e = Essentials {
             cfg: Self::load_config()?,
             online: HashMap::new(),

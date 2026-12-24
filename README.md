@@ -24,6 +24,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there |
+| [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land and high in storms, and boats and ships ride it |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner |
 | [`heft`](heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight |
 | [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet |
@@ -54,23 +55,23 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `maps` for 0.85, `emotes` for 0.86 and `embody` for 0.101.
+built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` and `maps` for 0.85, `emotes` for 0.86 and `embody` for 0.101.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
 `sight` tells whether a player can see a mob, so that a boss's bar gives nothing away through
 a wall, and `seas` says where the biomes of `fathoms` lie, for it and for `wildlands`. `crowd` groups players who stand together, so that a plugin looks around them once. `feats` makes a plugin's advancements
-from a list of them (see any `src/advancements.rs`). [`panels`](panels) draws the screens of all plugins on both editions; use it for every form and menu.
+from a list of them (see any `src/advancements.rs`). `worlds` keeps what a plugin saved about one world out of the next (see below). [`panels`](panels) draws the screens of all plugins on both editions; use it for every form and menu.
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
 
 ## Releases
 
 `.github/workflows/release.yml` builds every plugin and publishes them as pre-releases when a tag
-starting with `v` is pushed (such as `v0.1.0-beta.3`), or from the Actions tab. With them go a zip of all
+starting with `v` is pushed (such as `v0.1.0-beta.4`), or from the Actions tab. With them go a zip of all
 plugins, the companion mod for Java players and the licenses (`THIRD_PARTY_NOTICES.md`). The text comes from
 `.github/release-notes.md`: bring it up to date first, and `FLINT_TESTED` in the workflow with the Flint
-commit the join test passed on. Each file is named `<plugin>-<version>.wasm`
+commit the join test passed on. `HOLD_BACK` in the workflow names plugins that stay out for now. Each file is named `<plugin>-<version>.wasm`
 with the version from the plugin's `Cargo.toml`. The release `current` always has the newest files
 and `plugins.json`, the list a server installs from:
 
@@ -79,6 +80,20 @@ and `plugins.json`, the list a server installs from:
 Flint Panel's Plugins tab installs them the same way. (`github:owner/name` addresses only read full
 releases, not pre-releases.) `/plugins updates` offers a plugin again when its version in
 `Cargo.toml` goes up. Run the join test below before you tag.
+
+## A new world on the same server
+
+What a plugin saves lies in `plugins/`, beside the world. When the owner begins a new world there, that is still about the
+old one. So every plugin that saves places calls `worlds::storage` or `worlds::tables` first thing in `enable`, with the
+names of what belongs to the world. In a new world all that is set aside, and comes back if the server goes back to the old
+one (the last three are kept). What belongs to players or the server is not named, so levels, money, settings and story
+progress stay. Another seed, or a world with no time passed and no land saved, counts as new; when in doubt it is the same.
+A plugin that saves something about places has to do this too, and gets a line in `tools/worlds_test.py`:
+
+    tools/worlds_test.py <flint binary> <folder with the .wasm files> [folder with older .wasm files]
+
+starts a server with the same world, a new one and the old one again, and checks what each plugin still has. The older files
+make it an update. It takes about a minute and a half.
 
 ## Before anyone gets the files: the join test
 
@@ -114,7 +129,7 @@ do. [docs/PERFORMANCE.md](docs/PERFORMANCE.md) says how to use it and how the pl
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
+Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/groundswell_bot.py` for Groundswell, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
 `tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft,

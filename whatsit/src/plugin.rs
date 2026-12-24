@@ -4,7 +4,7 @@ use crate::config::{self, Choice, Config, Place};
 use crate::facts::{self, Fit, State};
 use crate::names;
 use flint_plugin::prelude::*;
-use flint_plugin::{BarColor, BlockPos, BossBar, Command, CommandSender, Form, FormResponse, FormValue, RayStops, RayTarget, TagKind, storage};
+use flint_plugin::{BarColor, BlockInfo, BlockPos, BossBar, Command, CommandSender, Form, FormResponse, FormValue, RayStops, RayTarget, TagKind, storage};
 use std::collections::HashMap;
 
 const BAR: &str = "look";
@@ -15,6 +15,9 @@ const LINGER: u8 = 2;
 const SAY_AGAIN: u64 = 20;
 /// How near a boss is when a Bedrock player's bar is left to it.
 const BOSS_RANGE: f64 = 64.0;
+/// For how many ticks an answer about a kind of block or tool holds. Those change only when
+/// data packs are loaded again.
+const KNOWN: u64 = 20;
 const GAP: &str = " §8| ";
 
 /// What a player is shown.
@@ -44,6 +47,38 @@ pub struct Whatsit {
     /// What the plugins that add blocks are called.
     sources: HashMap<String, String>,
     turns: u64,
+    /// Whether anything moves in one piece anywhere, as of this turn.
+    ships: bool,
+    known: Known,
+}
+
+/// What the server said in the last second about blocks and tools: many players look at the
+/// same few, and each for a while.
+#[derive(Default)]
+struct Known {
+    since: u64,
+    blocks: HashMap<String, Option<BlockInfo>>,
+    /// Whether an item (the first) has a tag (the second).
+    tagged: HashMap<(String, &'static str), bool>,
+}
+
+impl Known {
+    fn forget_old(&mut self, now: u64) {
+        if now >= self.since + KNOWN {
+            *self = Known { since: now, ..Known::default() };
+        }
+    }
+
+    fn block(&mut self, id: &str) -> Option<&BlockInfo> {
+        if !self.blocks.contains_key(id) {
+            self.blocks.insert(id.to_string(), server::get_block_info(id));
+        }
+        self.blocks[id].as_ref()
+    }
+
+    fn tagged(&mut self, item: &str, tag: &'static str) -> bool {
+        *self.tagged.entry((item.to_string(), tag)).or_insert_with(|| server::has_tag(TagKind::Item, item, tag))
+    }
 }
 
 fn key(uuid: &str) -> String {
@@ -133,15 +168,15 @@ impl Whatsit {
         }
         let digs = matches!(p.game_mode, GameMode::Survival | GameMode::Adventure);
         if c.tool && digs && pos.is_some() {
-            if let Some(info) = server::get_block_info(s.id) {
-                if info.hardness < 0.0 {
+            if let Some((hardness, tool, needs)) = self.known.block(s.id).map(|i| (i.hardness, i.tool, i.needs)) {
+                if hardness < 0.0 {
                     text += &format!("{GAP}§cUnbreakable");
-                } else if let Some(kind) = info.tool.filter(|_| info.hardness > 0.0) {
+                } else if let Some(kind) = tool.filter(|_| hardness > 0.0) {
                     let held = p.held_item.as_ref().map(|i| i.id.as_str());
                     let tag = facts::KINDS.iter().find(|k| k.0 == kind).map_or("", |k| k.1);
-                    let same = held.is_some_and(|h| server::has_tag(TagKind::Item, h, tag));
-                    let name = facts::tool_name(kind, info.needs);
-                    text += &match facts::fit(held, same, info.needs) {
+                    let same = held.is_some_and(|h| self.known.tagged(h, tag));
+                    let name = facts::tool_name(kind, needs);
+                    text += &match facts::fit(held, same, needs) {
                         Fit::Right => format!("{GAP}§a{name} ✔"),
                         Fit::Wrong => format!("{GAP}§c{name} ✘"),
                         Fit::Neither => format!("{GAP}§7{name}"),
@@ -180,21 +215,30 @@ impl Whatsit {
         let eyes = p.eyes();
         let (way, reach) = (eyes.direction(), self.cfg.reach);
         let ray = |stops| server::raycast(eyes, way, reach, stops, Some(p.id));
-        let mut hit = ray(if c.mobs { RayStops::BLOCKS | RayStops::ENTITIES } else { RayStops::BLOCKS });
+        let stops = if c.mobs { RayStops::BLOCKS | RayStops::ENTITIES } else { RayStops::BLOCKS };
+        // Most looks end at nothing or at something solid, and with fluids asked for as well
+        // one ray tells both. Only what is behind the top of a fluid takes another.
+        let (mut hit, mut fluid) = match ray(stops | RayStops::FLUIDS) {
+            Some(h) if matches!(&h.target, RayTarget::Block(b) if may_be_fluid(&b.block)) => (ray(stops), Some(h)),
+            first => (first, None),
+        };
         if let Some(RayTarget::Entity(e)) = hit.as_ref().map(|h| &h.target) {
             // (Who hides from players must not be given away here.)
             if worth_naming(e) && !is_boss(e) && !server::effects(e.id).iter().any(|f| f.id == "minecraft:invisibility") {
                 return Some(self.mob_line(c, e));
             }
             hit = ray(RayStops::BLOCKS);
+            if hit.is_none() && fluid.is_none() {
+                fluid = ray(RayStops::FLUIDS);
+            }
         }
         // Ships, trains and what else moves in one piece.
-        let ship = server::raycast_structures(eyes, way, reach);
+        let ship = if self.ships { server::raycast_structures(eyes, way, reach) } else { None };
         if let Some(s) = ship.filter(|s| hit.as_ref().is_none_or(|h| s.distance < h.distance)) {
             return self.block_line(p, c, &s.block, None);
         }
         // Whoever is under water knows that it is water.
-        let hit = hit.or_else(|| if wet(&server::get_block(eyes.block())) { None } else { ray(RayStops::FLUIDS) })?;
+        let hit = hit.or_else(|| fluid.filter(|_| !wet(&server::get_block(eyes.block()))))?;
         let RayTarget::Block(b) = hit.target else { return None };
         // A line that ends at the top of water names what is in the water: a plant, a slab.
         self.block_line(p, c, &b.block, Some(b.pos))
@@ -203,7 +247,10 @@ impl Whatsit {
     fn turn(&mut self) {
         self.turns += 1;
         let now = server::current_tick();
-        for p in server::online_players() {
+        self.known.forget_old(now);
+        let players = server::online_players();
+        self.ships = !players.is_empty() && !server::structures().is_empty();
+        for p in players {
             let first = self.cfg.at_first;
             let v = self.viewers.entry(p.id).or_insert_with(|| Viewer::load(&p, first));
             let c = v.choice;
@@ -272,7 +319,7 @@ impl Plugin for Whatsit {
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
         Command::new("whatsit").description("The line that says what you look at").usage("/whatsit [on | off | top | hotbar]").register()?;
         server::schedule(cfg.every_ticks, cfg.every_ticks);
-        Ok(Whatsit { cfg, viewers: HashMap::new(), forms: HashMap::new(), sources: HashMap::new(), turns: 0 })
+        Ok(Whatsit { cfg, viewers: HashMap::new(), forms: HashMap::new(), sources: HashMap::new(), turns: 0, ships: false, known: Known::default() })
     }
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
@@ -337,4 +384,25 @@ impl Plugin for Whatsit {
 fn wet(block: &str) -> bool {
     let name = block.split('[').next().unwrap_or(block);
     matches!(name, "minecraft:water" | "minecraft:bubble_column" | "minecraft:kelp" | "minecraft:kelp_plant" | "minecraft:seagrass" | "minecraft:tall_seagrass") || block.contains("waterlogged=true")
+}
+
+/// Whether a ray that stops at fluids too may have stopped at one here. (Of a plugin's
+/// block nobody can tell: it may be a liquid.)
+fn may_be_fluid(block: &str) -> bool {
+    !block.starts_with("minecraft:") || block.starts_with("minecraft:lava[") || block == "minecraft:lava" || wet(block)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whatever_holds_a_fluid_is_looked_behind() {
+        for block in ["minecraft:water[level=0]", "minecraft:lava[level=3]", "minecraft:lava", "minecraft:kelp[age=1]", "minecraft:tall_seagrass[half=upper]", "minecraft:oak_slab[type=bottom,waterlogged=true]", "gems:acid"] {
+            assert!(may_be_fluid(block), "{block}");
+        }
+        for block in ["minecraft:stone", "minecraft:lava_cauldron", "minecraft:water_cauldron[level=1]", "minecraft:oak_slab[type=bottom,waterlogged=false]"] {
+            assert!(!may_be_fluid(block), "{block}");
+        }
+    }
 }

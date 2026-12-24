@@ -1,0 +1,10 @@
+[package]
+name = "worlds"
+version = "0.1.0"
+edition = "2024"
+description = "Tells a plugin that its server has another world now, and keeps what it saved of the one before"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]
+flint-plugin = { workspace = true }

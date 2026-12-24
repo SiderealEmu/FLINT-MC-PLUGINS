@@ -1,11 +1,11 @@
-# Official plugins for the Flint Minecraft server. Each member but `crowd`, `dims`, `feats`, `panels`, `seas`, `sight` and
-# `titles`, which they share (two of them once more in `maps/newer`), builds one `.wasm` plugin:
+# Official plugins for the Flint Minecraft server. Each member but `crowd`, `dims`, `feats`, `panels`, `seas`, `sight`,
+# `titles` and `worlds`, which they share (two of them once more in `maps/newer`), builds one `.wasm` plugin:
 #
 #     cargo build --release --target wasm32-wasip2
 #
 # puts `target/wasm32-wasip2/release/<name>.wasm` in place to drop into a server's `plugins/`.
 [workspace]
-members = ["armsmaster", "biometitles", "compendium", "create", "crowd", "daybreak", "dims", "emberdeep", "embody", "emotes", "essentials", "fathoms", "feats", "guide", "heft", "horizons", "landmarks", "lastlight", "maps", "maps/newer/dims", "maps/newer/panels", "panels", "pangaea", "saga", "seas", "sight", "skills", "skywright", "tidewright", "titles", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands"]
+members = ["armsmaster", "biometitles", "compendium", "create", "crowd", "daybreak", "dims", "emberdeep", "embody", "emotes", "essentials", "fathoms", "feats", "groundswell", "guide", "heft", "horizons", "landmarks", "lastlight", "maps", "maps/newer/dims", "maps/newer/panels", "panels", "pangaea", "saga", "seas", "sight", "skills", "skywright", "tidewright", "titles", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands", "worlds"]
 resolver = "3"
 
 [workspace.dependencies]
@@ -17,6 +17,7 @@ crowd = { path = "crowd" }
 panels = { path = "panels" }
 seas = { path = "seas" }
 sight = { path = "sight" }
+worlds = { path = "worlds" }
 
 # Small, fast plugins (as Flint's own examples are built).
 [profile.release]

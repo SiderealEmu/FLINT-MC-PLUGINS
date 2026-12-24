@@ -101,6 +101,17 @@ impl Places {
         self.known.insert(id.into(), found);
     }
 
+    /// All that was found was in another world. What has been asked goes unanswered.
+    pub fn forget(&mut self) {
+        if let Some((_, Step::Build { held, .. })) = &self.building {
+            server::release_chunks(held);
+        }
+        for id in self.known.keys() {
+            storage::delete(&format!("place/{id}"));
+        }
+        *self = Places::default();
+    }
+
     /// Somebody has to go there: find out where it is.
     pub fn want(&mut self, id: &str) {
         let busy = self.waiting.iter().any(|w| w == id) || self.asked.values().any(|a| a.0 == id) || self.to_build.iter().any(|b| b.0 == id) || self.building.as_ref().is_some_and(|b| b.0 == id);

@@ -30,6 +30,8 @@ pub struct Fathoms {
     life: Life,
     dive: Dive,
     beat: u64,
+    /// Somebody came since the last beat.
+    joined: bool,
     /// Open sonar menus.
     menus: HashSet<u32>,
     /// The deepest of `DEPTHS` each player was told of.
@@ -113,6 +115,7 @@ impl Plugin for Fathoms {
     }
 
     fn enable() -> Result<Fathoms, String> {
+        worlds::storage(&["bell/", "mark/", "blessed/", "asleep/"]);
         let config = Config::load()?;
         permission::declare(ADMIN, "Wake bosses, bring sea creatures, look for places, change the plugin's settings", 2)?;
         Command::new("fathoms")
@@ -128,6 +131,7 @@ impl Plugin for Fathoms {
             dive: Dive::new(config.players.clone(), other()),
             config,
             beat: 0,
+            joined: true,
             menus: HashSet::new(),
             deepest: HashMap::new(),
         };
@@ -137,6 +141,11 @@ impl Plugin for Fathoms {
 
     fn disable(&mut self) {
         self.fight.stop();
+    }
+
+    fn on_join(&mut self, _player: Player) -> Outcome {
+        self.joined = true;
+        Outcome::Allow
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
@@ -158,7 +167,10 @@ impl Plugin for Fathoms {
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.beat += 1;
         let now = server::current_tick();
-        let players = server::online_players();
+        // Everybody, when there is something to look at or gear to look up (after `dressed`); most
+        // beats only move those who swim with it.
+        let all = self.beat.is_multiple_of(5) || self.beat % 20 == 1 || std::mem::take(&mut self.joined) || self.fight.is_due(now);
+        let players = if all { server::online_players() } else { self.dive.moving() };
         self.fight.beat(self.beat, now, &players);
         self.dive.swim(now, &players);
         if self.beat.is_multiple_of(5) {
@@ -281,6 +293,9 @@ impl Plugin for Fathoms {
         }
         let Some(item) = item else { return Outcome::Allow };
         let Some(name) = item.id.strip_prefix("fathoms:") else { return Outcome::Allow };
+        if name == "sea_scooter" {
+            self.dive.starts_scooter(player.id);
+        }
         if clicked.as_deref().is_some_and(panels::answers_clicks) {
             return Outcome::Allow;
         }

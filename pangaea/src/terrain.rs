@@ -22,6 +22,12 @@ const PV: &str = "minecraft:overworld/ridges_folded";
 const T: &str = "minecraft:overworld/temperature";
 const V: &str = "minecraft:overworld/vegetation";
 
+/// How far from a tunnel's middle a place is that has nothing to do with it: a tunnel's
+/// wall is at 1, and what it does to the water around it ends at 6.
+const FAR: f64 = 64.0;
+/// From here on `FAR` stands in for how far above or below the middle a place is.
+const NEAR_UP: f64 = 9.0;
+
 /// A file: its path below `data/`, its contents, and whether it only changes parts of
 /// vanilla's.
 pub struct File {
@@ -79,7 +85,8 @@ fn climate(f: &mut Files, c: &Config) {
         // More islands: a lower part of the noise is above water.
         let up = 0.62 - 0.17 * c.islands;
         let isles = curve(flat_noise(&n, 1024.0 / 1700.0), &[(up - 0.35, -1.2), (up - 0.25, -1.0), (up - 0.08, -0.455), (up, -0.19), (up + 0.04, -0.11), (up + 0.14, 0.03), (up + 0.4, 0.28)]);
-        max(main.as_str(), isles)
+        // (No island is higher than its curve's end.)
+        within(main.as_str(), -1e6, 0.28, max(main.as_str(), isles), main.as_str())
     } else {
         Value::from(main)
     };
@@ -93,7 +100,7 @@ fn climate(f: &mut Files, c: &Config) {
     let near = curve(abs(flat_noise(&lines, 4096.0 / c.range_spacing)), &[(0.0, 1.0), (w * 0.45, 0.93), (w, 0.45), (w * 1.8, 0.0)]);
     let rises = curve(flat_noise(&gate, 2048.0 / (c.range_spacing * 0.6)), &[(-0.45, 0.0), (-0.22, 0.85), (0.0, 1.0)]);
     let inland = curve(C, &[(-0.19, 0.0), (-0.1, 0.45), (0.15, 0.9), (0.3, 1.0)]);
-    let range = f.own("range", cache(mul(mul(near, rises), inland)));
+    let range = f.own("range", cache(only_at(inland, |inland| mul(mul(near, rises), inland))));
     let n = f.noise("erosion", -11, &[1.0, 1.1, 0.6, 0.8, 0.8]);
     let base = curve(flat_noise(&n, 2048.0 / 3600.0), &[(-0.9, -0.42), (-0.5, -0.33), (-0.25, -0.17), (0.0, 0.12), (0.3, 0.42), (0.5, 0.52), (0.8, 0.8)]);
     f.vanilla("erosion", cache(lerp(range, base, -1.0)));
@@ -156,7 +163,7 @@ fn height(f: &mut Files, c: &Config) {
         let trench = f.noise("trenches", -10, &[1.0, 0.7, 0.5, 0.4]);
         let cut = curve(abs(flat_noise(&trench, 0.6)), &[(0.0, -0.16), (0.03, -0.12), (0.09, 0.0)]);
         let sea = curve(C, &[(-1.0, 0.0), (-0.94, 1.0), (-0.6, 1.0), (-0.42, 0.0)]);
-        sum = add(sum, mul(mul(sea, c.ocean_depth), add(mul(flat_noise(&hills, 1.0), 0.16), cut)));
+        sum = add(sum, only_at(sea, |sea| mul(mul(sea, c.ocean_depth), add(mul(flat_noise(&hills, 1.0), 0.16), cut))));
     }
     if c.ocean_depth > 0.0 {
         // Vanilla's monuments stand at y 39, which is far above this floor.
@@ -169,7 +176,7 @@ fn height(f: &mut Files, c: &Config) {
         let e = curve(E, &[(-0.5, 0.0), (-0.4, 1.0), (-0.24, 1.0), (-0.14, 0.0)]);
         let v = curve(PV, &[(-0.8, 0.0), (-0.55, 1.0)]);
         let i = curve(C, &[(0.0, 0.0), (0.2, 1.0)]);
-        sum = add(sum, mul(mul(mul(e, v), i), mul(steps, 0.5)));
+        sum = add(sum, only_at(mul(mul(e, v), i), |here| mul(here, mul(steps, 0.5))));
     }
     let off_river = curve(PV, &[(-0.75, 0.0), (-0.45, 1.0)]);
     let ashore = curve(C, &[(-0.12, 0.0), (0.0, 1.0)]);
@@ -179,7 +186,7 @@ fn height(f: &mut Files, c: &Config) {
         let crest = curve(abs(flat_noise(&n, 1.1)), &[(0.0, 0.13), (0.12, 0.075), (0.5, 0.0)]);
         let hot = curve(T, &[(0.52, 0.0), (0.62, 1.0)]);
         let e = curve(E, &[(-0.2, 0.0), (-0.08, 1.0), (0.42, 1.0), (0.5, 0.0)]);
-        sum = add(sum, mul(mul(mul(hot, e), place.as_str()), crest));
+        sum = add(sum, only_at(mul(e.clone(), place.as_str()), |_| only_at(mul(mul(hot, e), place.as_str()), |here| mul(here, crest))));
     }
     if c.jungle_pillars {
         let n = f.noise("pillars", -5, &[1.0, 0.4]);
@@ -189,7 +196,8 @@ fn height(f: &mut Files, c: &Config) {
         let wet = curve(V, &[(0.3, 0.0), (0.38, 1.0)]);
         let here = curve(flat_noise(&some, 1.0), &[(-0.05, 0.0), (0.1, 1.0)]);
         let e = curve(E, &[(-0.3, 0.0), (-0.2, 1.0), (0.42, 1.0), (0.5, 0.0)]);
-        sum = add(sum, mul(mul(mul(mul(warm, wet), mul(here, e)), place.as_str()), mul(stand, 0.6)));
+        let jungle = only_at(mul(warm, wet), |jungle| mul(mul(jungle, mul(here, e.clone())), place.as_str()));
+        sum = add(sum, only_at(mul(e, place.as_str()), |_| only_at(jungle, |here| mul(here, mul(stand, 0.6)))));
     }
     f.vanilla("offset", cache(lerp(json!({"type": "minecraft:blend_alpha"}), json!({"type": "minecraft:blend_offset"}), sum)));
 }
@@ -245,7 +253,11 @@ fn underground(f: &mut Files, c: &Config) {
         let w = curve(flat_noise(&width, 1.0), &[(-0.6, 0.028), (0.0, 0.05), (0.6, 0.085)]);
         let side = cache(add(square(json!({"type": "minecraft:div", "left": W, "right": w})), curve(C, &[(-0.16, 9.0), (-0.1, 0.0)])));
         let up = square(add(by_height((-64, -126.0 / 15.0), (320, 258.0 / 15.0)), 0.0));
-        let inside = f.own("river_tunnel", add(add(side, up), mul(noise(&rough, 1.0, 1.0), 0.45)));
+        // From one corner of a cell to the next `W / w` changes by less than `6 / valley_size`.
+        let wide = (2.0 + 6.0 / c.valley_size).powi(2);
+        // (Out at sea the curve above has it at 9 or more.)
+        let side_near = |then| within(C, -0.2, 1e6, within(side.clone(), -1e6, wide, then, FAR), FAR);
+        let inside = f.own("river_tunnel", within(up.clone(), -1e6, NEAR_UP, side_near(add(add(side.clone(), up), mul(noise(&rough, 1.0, 1.0), 0.45))), FAR));
         tunnels.push(mul(add(inside.as_str(), -1.0), 0.6));
         // Water up to the sea's level in it and around it, whatever else is there.
         flooded = max(flooded, curve(inside.as_str(), &[(3.0, 1.0), (5.0, -1.0)]));
@@ -256,7 +268,8 @@ fn underground(f: &mut Files, c: &Config) {
         let rough = f.noise("lava_walls", -5, &[1.0, 1.0, 0.7]);
         let side = cache(square(mul(flat_noise(&n, 0.5), 28.0)));
         let up = square(by_height((-64, -12.0 / 9.0), (320, 372.0 / 9.0)));
-        let inside = f.own("lava_tunnel", add(add(side, up), mul(noise(&rough, 1.0, 1.0), 0.45)));
+        let sum = add(add(side.clone(), up.clone()), mul(noise(&rough, 1.0, 1.0), 0.45));
+        let inside = f.own("lava_tunnel", within(up, -1e6, NEAR_UP, within(side, -1e6, 36.0, sum, FAR), FAR));
         tunnels.push(mul(add(inside.as_str(), -1.0), 0.6));
         flooded = min(flooded, curve(inside.as_str(), &[(3.0, -1.0), (5.0, 1.0)]));
     }
@@ -266,10 +279,9 @@ fn underground(f: &mut Files, c: &Config) {
         let mut aquifers = json!({"fluid_level_floodedness": flooded});
         if let Some(near) = dry {
             // Vanilla keeps the deep dark dry: not where a river runs through.
-            aquifers["exclusion"] = min(
-                min(json!({"type": "minecraft:sub", "left": -0.225, "right": E}), max(json!({"type": "minecraft:sub", "left": "minecraft:overworld/depth", "right": 0.9}), 0.0)),
-                near,
-            );
+            // (Only whether this is above 0 counts, so what is quickest to work out goes first.)
+            let deep = max(json!({"type": "minecraft:sub", "left": "minecraft:overworld/depth", "right": 0.9}), 0.0);
+            aquifers["exclusion"] = within(E, -1e6, -0.225, min(near, deep), -1.0);
         }
         f.put("minecraft/worldgen/noise_settings/overworld.json".into(), json!({ "aquifers": aquifers }), true);
     }

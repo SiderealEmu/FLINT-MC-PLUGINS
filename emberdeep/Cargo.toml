@@ -1,6 +1,6 @@
 [package]
 name = "emberdeep"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Emberdeep for Flint: a new Nether with eleven biomes, buildings, elite monsters, three bosses and gear"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+worlds = { workspace = true }
 dims = { workspace = true }
 flint-plugin = { workspace = true }
 titles = { workspace = true }

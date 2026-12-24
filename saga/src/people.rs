@@ -67,6 +67,14 @@ impl People {
         self.spots.insert(key.into(), at);
     }
 
+    /// The places where people stood were in another world.
+    pub fn forget(&mut self) {
+        self.clear();
+        for k in self.spots.drain() {
+            storage::delete(&format!("spot/{}", k.0));
+        }
+    }
+
     /// Who an entity is.
     pub fn who(&self, entity: i32) -> Option<&str> {
         self.here.iter().find(|(_, s)| s.entity == entity).map(|(k, _)| k.0.as_str())

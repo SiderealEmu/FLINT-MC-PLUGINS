@@ -10,6 +10,8 @@ pub mod changes;
 pub mod config;
 pub mod lod;
 pub mod wire;
+#[path = "../../worlds/src/lib.rs"]
+pub mod worlds;
 
 use changes::{Changes, World};
 use config::Config;
@@ -360,6 +362,8 @@ impl Plugin for Horizons {
         server::open_mod_channel(wire::CHANNEL)?;
         Command::new("horizons").description("Who is sent far land, and how much").usage("/horizons").op_level(2).register()?;
         server::schedule(PERIOD, PERIOD);
+        // (The salt too: a new world may have the seed of the one before, and players keep far land by name.)
+        worlds::storage(&["changes/", "salt"]);
         let name = world_name();
         let mut changes = Changes::default();
         for key in storage::keys("changes/") {

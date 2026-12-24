@@ -2,8 +2,9 @@
 """End-to-end test of the Townsfolk plugin on a real Flint server, with Flint's own scripted Java
 client (tools/javabot.py and tools/plugin_bot.py in the Flint repository).
 
-The server runs in offline mode with townsfolk.wasm in plugins/, a fresh flat world,
-allow_flight = true, and ops.json naming MarkOp at level 4 (tools/landmarks_bot.py ops):
+The server runs in offline mode with townsfolk.wasm in plugins/, a fresh flat world without
+buildings of its own (generate_structures = false, or a city may stand where the test puts its
+village), allow_flight = true, and ops.json naming MarkOp at level 4 (tools/landmarks_bot.py ops):
 
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/townsfolk_bot.py <flint tools folder> <host> <port> <outdir> [part ...]

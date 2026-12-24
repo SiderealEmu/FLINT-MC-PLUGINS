@@ -739,6 +739,7 @@ impl Plugin for Tidewright {
     }
 
     fn enable() -> Result<Self, String> {
+        worlds::storage(&["ship/", "berth/", "aboard/"]);
         permission::declare(SAIL, "Cast off, steer and dock ships", 0)?;
         permission::declare(GIVE, "Get Tidewright's parts with /vessel give", 2)?;
         Command::new("vessel")
@@ -770,6 +771,15 @@ impl Plugin for Tidewright {
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
         if from == "create" {
             self.answer(&topic, &payload);
+        }
+        if from == "groundswell" && topic == "groundswell:lift" {
+            let mut words = payload.split(' ');
+            let (id, lift) = (words.next().and_then(|w| w.parse::<i32>().ok()), words.next().and_then(|w| w.parse::<f64>().ok()));
+            if let (Some(id), Some(lift)) = (id, lift) {
+                if let Some(s) = self.ships.iter_mut().find(|s| s.id == id) {
+                    s.heave = lift.clamp(0.0, 8.0);
+                }
+            }
         }
         Outcome::Allow
     }

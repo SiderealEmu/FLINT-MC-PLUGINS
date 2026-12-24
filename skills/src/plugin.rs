@@ -401,6 +401,7 @@ impl Plugin for Skills {
     }
 
     fn enable() -> Result<Skills, String> {
+        worlds::tables(&["placed"])?;
         store::open()?;
         crate::commands::register()?;
         let mut s = Skills {

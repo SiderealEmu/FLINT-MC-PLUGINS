@@ -1,6 +1,6 @@
 [package]
 name = "horizons"
-version = "0.3.0"
+version = "0.3.2"
 edition = "2024"
 description = "Shows land far away to Java players who have the Distant Horizons mod"
 authors = ["Flint MC plugins"]

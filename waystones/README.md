@@ -87,6 +87,8 @@ them again.
 | `waystones.admin` | Change, break and list everyone's stones | Operators, level 3 |
 | `waystones.free` | Travel without paying | Operators, level 4 |
 
+A new world on the same server begins without the stones of the old one. They come back if the old world does.
+
 ## For other plugins
 
 Every waystone and sharestone that is not private is announced on the topic

@@ -14,6 +14,8 @@ use std::collections::{HashMap, HashSet};
 const BEAT: u32 = 10;
 /// Ticks between two searches for mini-bosses that came back with their chunk.
 const SEARCH: u64 = 100;
+/// Up to so many of them are asked for one by one; for more, all there is in the world is gone through.
+const ONE_BY_ONE: usize = 200;
 /// A mini-boss not seen for this long (100 days of the world) is forgotten.
 const FORGET: u64 = 100 * 24_000;
 const ADMIN: &str = "uniquemobs.admin";
@@ -55,8 +57,8 @@ pub struct UniqueMobs {
     /// Every mini-boss there is, by UUID, also those whose chunk is not loaded.
     known: HashMap<String, Make>,
     soon: Vec<(u64, Soon)>,
-    /// Boss bars on screens: player and mini-boss.
-    bars: HashSet<(i32, i32)>,
+    /// Boss bars on screens: player and mini-boss, and how full the bar is.
+    bars: HashMap<(i32, i32), f32>,
     sight: Sight,
     searched: u64,
     /// Heads to fetch, and those on their way.
@@ -145,6 +147,7 @@ impl Plugin for UniqueMobs {
     }
 
     fn enable() -> Result<UniqueMobs, String> {
+        worlds::storage(&["boss/"]);
         let config = Config::load()?;
         std::fs::create_dir_all(SKELETON_FACES).map_err(|e| format!("the folder faces cannot be made: {e}"))?;
         permission::declare(ADMIN, "Spawn mini-bosses and change the plugin's settings", 2)?;
@@ -164,7 +167,7 @@ impl Plugin for UniqueMobs {
             live: HashMap::new(),
             known: HashMap::new(),
             soon: Vec::new(),
-            bars: HashSet::new(),
+            bars: HashMap::new(),
             sight: Sight::new(100),
             searched: 0,
             to_fetch: Vec::new(),
@@ -186,7 +189,7 @@ impl Plugin for UniqueMobs {
     }
 
     fn disable(&mut self) {
-        for (player, boss) in self.bars.drain() {
+        for ((player, boss), _) in self.bars.drain() {
             server::remove_boss_bar(player, &format!("boss{boss}"));
         }
     }
@@ -197,7 +200,7 @@ impl Plugin for UniqueMobs {
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
-        self.bars.retain(|(p, _)| *p != player.id);
+        self.bars.retain(|(p, _), _| *p != player.id);
         Outcome::Allow
     }
 
@@ -334,8 +337,12 @@ impl Plugin for UniqueMobs {
     fn on_timer(&mut self, _task: u32) -> Outcome {
         let now = server::current_tick();
         self.fetch_heads();
+        let search = now >= self.searched + SEARCH && self.known.len() > self.live.len();
+        if !search && self.live.is_empty() && self.soon.is_empty() && self.bars.is_empty() {
+            return Outcome::Allow;
+        }
         let players = server::online_players();
-        if now >= self.searched + SEARCH && self.known.len() > self.live.len() {
+        if search {
             self.searched = now;
             self.search(&players);
         }
@@ -589,20 +596,21 @@ impl UniqueMobs {
 
     /// Find mini-bosses that came back with their chunk.
     fn search(&mut self, players: &[Player]) {
-        for d in server::dimensions().into_iter().map(|d| d.dimension) {
-            if !players.iter().any(|p| p.location.dimension == d) {
+        let here: HashSet<&Dimension> = players.iter().map(|p| &p.location.dimension).collect();
+        let back: Vec<Entity> = if self.known.len() <= ONE_BY_ONE {
+            self.known.keys().filter_map(|u| server::entity_by_uuid(u)).filter(|e| here.contains(&e.location.dimension)).collect()
+        } else {
+            here.into_iter().flat_map(|d| server::entities(*d)).collect()
+        };
+        for e in back {
+            if self.live.contains_key(&e.id) {
                 continue;
             }
-            for e in server::entities(d) {
-                if self.live.contains_key(&e.id) {
-                    continue;
-                }
-                if let Some(make) = self.known.get(&e.uuid).cloned() {
-                    let name = e.name.clone().unwrap_or_else(|| make.kind().title.to_string());
-                    // Those of older versions showed their name through walls.
-                    let _ = server::merge_entity_data(e.id, "{CustomNameVisible:0b}");
-                    self.follow(&e, make, name);
-                }
+            if let Some(make) = self.known.get(&e.uuid).cloned() {
+                let name = e.name.clone().unwrap_or_else(|| make.kind().title.to_string());
+                // Those of older versions showed their name through walls.
+                let _ = server::merge_entity_data(e.id, "{CustomNameVisible:0b}");
+                self.follow(&e, make, name);
             }
         }
     }
@@ -806,7 +814,7 @@ impl UniqueMobs {
     fn show_bars(&mut self, players: &[Player]) {
         let range = self.config.bosses.bar_range;
         let now = server::current_tick();
-        let mut shown = HashSet::new();
+        let mut shown = HashMap::new();
         for p in players {
             let mut near: Vec<(f64, i32)> = self
                 .live
@@ -820,23 +828,28 @@ impl UniqueMobs {
             let (live, sight) = (&self.live, &mut self.sight);
             for (_, id) in near.into_iter().filter(|(_, id)| sight.sees(p, *id, &live[id].at, now)).take(BARS) {
                 let b = &live[&id];
-                let colour = [BarColor::Yellow, BarColor::Red, BarColor::Purple][b.make.tier as usize - 1];
-                let title = format!("{} §7{}", b.name, b.make.traits_line());
-                p.set_boss_bar(&format!("boss{id}"), &BossBar::new(&title, (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0)).color(colour));
-                if !self.bars.contains(&(p.id, id)) {
+                let full = (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0);
+                let before = self.bars.get(&(p.id, id));
+                // The rest of a bar stays as it is for as long as its mini-boss lives.
+                if before != Some(&full) {
+                    let colour = [BarColor::Yellow, BarColor::Red, BarColor::Purple][b.make.tier as usize - 1];
+                    let title = format!("{} §7{}", b.name, b.make.traits_line());
+                    p.set_boss_bar(&format!("boss{id}"), &BossBar::new(&title, full).color(colour));
+                }
+                if before.is_none() {
                     server::play_sound("minecraft:entity.wither.ambient", b.at, 0.4, 0.7, Some(p.id));
                 }
-                shown.insert((p.id, id));
+                shown.insert((p.id, id), full);
             }
         }
-        for (player, id) in self.bars.difference(&shown) {
+        for (player, id) in self.bars.keys().filter(|k| !shown.contains_key(k)) {
             server::remove_boss_bar(*player, &format!("boss{id}"));
         }
         self.bars = shown;
     }
 
     fn hide_bars(&mut self, boss: i32) {
-        self.bars.retain(|(player, id)| {
+        self.bars.retain(|(player, id), _| {
             if *id == boss {
                 server::remove_boss_bar(*player, &format!("boss{id}"));
             }

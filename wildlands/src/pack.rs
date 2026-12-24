@@ -96,26 +96,38 @@ fn ground(g: &Ground) -> Value {
     sequence(rules)
 }
 
-fn is(id: &str) -> Value {
-    json!({"type": "minecraft:biome", "biome_is": format!("wildlands:{id}")})
+fn is(ids: &[&str]) -> Value {
+    json!({"type": "minecraft:biome", "biome_is": ids.iter().map(|id| format!("wildlands:{id}")).collect::<Vec<_>>()})
+}
+
+/// The rules of many biomes, a rule each. The server asks one after the other for every block,
+/// so they are in groups: it learns with one question that a block is in none of the biomes, and
+/// with a few which one it is in.
+fn each(mut rules: Vec<(Vec<&str>, Value)>) -> Value {
+    const TOGETHER: usize = 8;
+    while rules.len() > 1 {
+        rules = rules
+            .chunks(TOGETHER)
+            .map(|some| {
+                let own = some.iter().map(|(ids, rule)| when(is(ids), rule.clone())).collect();
+                (some.iter().flat_map(|(ids, _)| ids).copied().collect(), sequence(own))
+            })
+            .collect();
+    }
+    rules.pop().map_or_else(|| sequence(Vec::new()), |(ids, rule)| when(is(&ids), rule))
 }
 
 /// The rock and soil of all biomes, in front of vanilla's own rules.
 fn material(biomes: &[Biome]) -> Value {
-    let surface = biomes.iter().filter_map(|b| b.ground.as_ref().map(|g| when(is(b.id), ground(g)))).collect();
-    let mut rules = vec![Value::from("minecraft:bedrock_floor"), when(json!({"type": "minecraft:above_preliminary_surface"}), sequence(surface))];
-    for b in biomes.iter().filter(|b| !b.rock.is_empty()) {
-        let bands = b
-            .rock
-            .iter()
-            .map(|&(rock, lo, hi)| {
-                when(json!({"type": "minecraft:noise_threshold", "noise": "minecraft:sulfur_cave_gradient", "is_3d": true, "min_threshold": lo as f64, "max_threshold": hi as f64}), block(rock))
-            })
-            .collect();
-        rules.push(when(is(b.id), sequence(bands)));
-    }
-    rules.push("minecraft:overworld".into());
-    sequence(rules)
+    let surface = biomes.iter().filter_map(|b| b.ground.as_ref().map(|g| (vec![b.id], ground(g)))).collect();
+    let rock = |b: &Biome| {
+        let bands = b.rock.iter().map(|&(rock, lo, hi)| {
+            when(json!({"type": "minecraft:noise_threshold", "noise": "minecraft:sulfur_cave_gradient", "is_3d": true, "min_threshold": lo as f64, "max_threshold": hi as f64}), block(rock))
+        });
+        sequence(bands.collect())
+    };
+    let rocks = biomes.iter().filter(|b| !b.rock.is_empty()).map(|b| (vec![b.id], rock(b))).collect();
+    sequence(vec!["minecraft:bedrock_floor".into(), when(json!({"type": "minecraft:above_preliminary_surface"}), each(surface)), each(rocks), "minecraft:overworld".into()])
 }
 
 /// Every file but the one that says where each biome lies ([`climate::dimension`]): these are
@@ -172,5 +184,31 @@ mod tests {
             }
         }
         println!("{} files, {} bytes", files.len(), files.iter().map(|f| f.contents.len()).sum::<usize>());
+    }
+
+    /// The groups of [`each`] lead to the rules a list of one after the other would.
+    #[test]
+    fn every_biome_finds_its_own_rules() {
+        fn of<'a>(rule: &'a Value, biome: &str, out: &mut Vec<&'a Value>) {
+            if let Some(all) = rule.get("sequence") {
+                all.as_array().unwrap().iter().for_each(|r| of(r, biome, out));
+            } else if let Some(ids) = rule["if_true"].get("biome_is") {
+                if ids.as_array().unwrap().iter().any(|id| id == biome) {
+                    of(&rule["then_run"], biome, out);
+                }
+            } else {
+                out.push(rule);
+            }
+        }
+        let ids: Vec<String> = (0..70).map(|i| format!("b{i}")).collect();
+        for n in [0, 1, 8, 9, 70] {
+            let rules = each(ids[..n].iter().map(|id| (vec![id.as_str()], block(id))).collect());
+            for (i, id) in ids.iter().enumerate() {
+                let mut found = Vec::new();
+                of(&rules, &format!("wildlands:{id}"), &mut found);
+                let own = block(id);
+                assert_eq!(found, if i < n { vec![&own] } else { Vec::new() }, "{id} of {n}");
+            }
+        }
     }
 }

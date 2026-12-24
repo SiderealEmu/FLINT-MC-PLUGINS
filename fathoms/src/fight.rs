@@ -211,7 +211,13 @@ impl Fight {
         self.bars.retain(|(p, _)| *p != player);
     }
 
-    /// Every two ticks.
+    /// Whether something is due now that happens to players.
+    pub fn is_due(&self, now: u64) -> bool {
+        self.waking.iter().any(|w| w.due <= now) || self.bursts.iter().any(|b| b.due <= now) || self.live.values().any(|b| b.steps.iter().any(|s| s.0 <= now))
+    }
+
+    /// Every two ticks. `players` may be some of them, unless something `is_due` or it is one of
+    /// the beats for a look at each foe.
     pub fn beat(&mut self, beat: u64, now: u64, players: &[Player]) {
         for w in self.waking.extract_if(.., |w| w.due <= now).collect::<Vec<_>>() {
             self.wake(w.foe, w.bell, players);
@@ -249,14 +255,13 @@ impl Fight {
 
     /// Find those that live in a place, or came back with their chunk.
     pub fn search(&mut self, players: &[Player]) {
-        for p in players {
-            for e in server::entities_near(p.location, 56.0).iter().filter(|e| e.health > 0.0) {
-                match foes::of(&e.kind) {
-                    Some(foe) if !self.live.contains_key(&e.id) => self.meet(e, foe),
-                    // An arm whose Kraken is gone.
-                    None if e.kind == ARM && !self.live.values().any(|b| b.arms.iter().any(|a| a.0 == e.id)) => drop(server::remove_entity(e.id)),
-                    _ => {}
-                }
+        let places: Vec<Location> = players.iter().map(|p| p.location).collect();
+        for e in around(&places, 56.0, |e| e.health > 0.0 && (e.kind == ARM || foes::of(&e.kind).is_some())) {
+            match foes::of(&e.kind) {
+                Some(foe) if !self.live.contains_key(&e.id) => self.meet(&e, foe),
+                // An arm whose Kraken is gone.
+                None if !self.live.values().any(|b| b.arms.iter().any(|a| a.0 == e.id)) => drop(server::remove_entity(e.id)),
+                _ => {}
             }
         }
     }

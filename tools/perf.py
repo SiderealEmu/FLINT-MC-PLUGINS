@@ -685,9 +685,10 @@ def land(s, dimension, plugin):
     time.sleep(3)
     before, chunks = s.worked(), 0
     for i in range(8):
-        x, z = 4000 + 1000 * (i % 4), 4000 + 3000 * (i // 4)
+        # (From a chunk's corner on: a square across 17 chunks is more than one command may load.)
+        x, z = 4096 + 1024 * (i % 4), 4096 + 3072 * (i // 4)
         s.con(f"execute in {dimension} run forceload add {x} {z} {x + 255} {z + 255}")
-        chunks += 17 * 17 if x % 16 else 256
+        chunks += 256
     last, quiet = s.worked(), 0
     end = time.time() + 240
     while quiet < 4 and time.time() < end:

@@ -113,11 +113,12 @@ def gear(op):
     op.pump(1.5)
     expect("water_breathing" not in effects(op), "without gear there is no air")
     op.run("item replace entity @s armor.head with fathoms:diving_helmet", 0.1)
-    op.pump(3.5)
+    # Two seconds until it is noticed, and two more until the next breath.
+    op.pump(4.5)
     e = effects(op)
     expect("water_breathing" in e and "conduit_power" not in e, "the diving helmet lets one breathe")
     wear(op, "diving")
-    op.pump(3)
+    op.pump(4.5)
     expect("conduit_power" in effects(op), "a whole diving set gives sight and quick digging too")
     # A short tank: config says 180 s, so only its start can be seen here; the rest is in the unit tests.
     wear(op, "")
@@ -139,7 +140,7 @@ def gear(op):
     expect("water_breathing" not in effects(op), "nor when it is gone, whoever took it")
     # Abyssal: no tank, and jellies do not sting.
     wear(op, "abyssal")
-    op.pump(2.5)
+    op.pump(4.5)
     expect("conduit_power" in effects(op), "the abyssal set does all of that")
     op.run("effect give @s minecraft:instant_health 1 5 true", 0.1)
     # The scooter pulls.
@@ -151,10 +152,23 @@ def gear(op):
     expect(sum(pid == 101 or len(d) < 16 and d[:1] == javabot.vi(op.id)[:1] for pid, d in op.seen) > 3, "the sea scooter pulls its rider along")
     op.send(41, javabot.vi(5) + javabot.pos_long(0, 0, 0) + bytes([0]) + javabot.vi(0))
     op.run("clear @s", 0.1)
+    # The flippers push who swims ahead, at every beat, and nobody else.
+    pushes = lambda: sum(pid == 101 or len(d) < 25 and d.startswith(javabot.vi(op.id)) for pid, d in op.seen)
+    wear(op, "diving")
+    op.pump(2.5)
+    op.seen.clear()
+    op.pump(1.0)
+    still = pushes()
+    op.send(43, bytes([1]))
+    op.seen.clear()
+    op.pump(1.0)
+    ahead = pushes()
+    op.send(43, bytes([0]))
+    expect(ahead >= still + 8, f"the flippers push who swims ahead ({still} at rest, {ahead} ahead)")
     # Loot and crafting.
     for table in ("flotsam", "amphora", "shrine", "bathysphere", "drowned_village", "whale", "wreck", "station", "station_treasure", "maw", "city", "city_treasure"):
         op.run("clear @s", 0.05)
-        for _ in range(8):
+        for _ in range(16):
             op.run(f"loot give @s loot fathoms:chests/{table}", 0.03)
         inv = data(op, "@s", "Inventory")
         expect("fathoms:" in inv and inv.count("id:") > 4, f"chests/{table} holds the plugin's things among the game's")
@@ -355,6 +369,8 @@ def life(op):
     """In a real sea: it fills by itself, and each animal does what it does."""
     op.run("gamerule spawn_mobs true", 0.1)
     op.run("gamemode creative @s", 0.1)
+    # The plugin asks for the rule every half minute.
+    op.pump(31)
     said = " ".join(op.run("execute positioned 0 60 0 run locate biome #minecraft:is_deep_ocean", 2))
     x, z = map(int, re.search(r"at \[(-?\d+), [-~\d]+, (-?\d+)\]", said).groups())
     op.run(f"tp @s {x} 45 {z}", 4)

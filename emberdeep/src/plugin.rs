@@ -204,6 +204,7 @@ impl Plugin for Emberdeep {
     }
 
     fn enable() -> Result<Emberdeep, String> {
+        worlds::storage(&["boss/"]);
         let config = Config::load()?;
         permission::declare(ADMIN, "Call bosses and elites, build altars, change the plugin's settings", 2)?;
         Command::new("emberdeep")
