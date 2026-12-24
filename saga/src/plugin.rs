@@ -784,14 +784,14 @@ impl Saga {
         {
             let second = self.beat / SECOND;
             for p in players.iter().filter(|p| seekers.contains(&p.uuid)) {
-                self.smoke.wisps(fire, p, second);
+                self.smoke.wisps(fire, p, second, dark());
                 // For whoever cannot make it out.
                 if second.is_multiple_of(HINT) && p.location.dimension == fire.dimension {
                     p.send_message(&format!("§7§oThe wind brings the smoke from the {}.", compass(&p.location, fire)));
                 }
             }
         }
-        self.smoke.beat(now, fire, players, &seekers);
+        self.smoke.beat(now, fire, players, &seekers, dark());
     }
 
     fn arrange(&mut self, players: &[Player]) {
@@ -1463,6 +1463,10 @@ const CORVIN: [&str; 4] = [
     "I had a daughter, {name}. I know that I did. There is a room in my house that I do not go into, and a line of marks on the door. I gave it her name first, you see. As a sign of good faith. I have been trying to remember it ever since.",
     "It is behind me. It is always behind me. Go through me, if you like. I would not blame you. Or... you were in my house. You read the marks. Do you know it? Do you know what she was called?",
 ];
+
+fn dark() -> bool {
+    (13500..22500).contains(&(server::time_of_day() % 24000))
+}
 
 fn compass(from: &Location, to: &Location) -> &'static str {
     let a = (to.x - from.x).atan2(-(to.z - from.z)).to_degrees().rem_euclid(360.0);

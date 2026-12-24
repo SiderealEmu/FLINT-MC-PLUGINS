@@ -17,8 +17,9 @@ fall away or ask for something from the plain game instead.
 
 ## Playing
 
-* The story begins by itself when you join. Smoke climbs from the fire of the Hearth and drifts over the
-  land toward the spawn, or toward you if you stray: walk against the wind and you come to it. (Every two
+* The story begins by itself when you join. Smoke climbs from the fire of the Hearth and goes over the
+  land toward the spawn, or toward you if you stray: walk against the wind and you come to it. It is made of
+  black blocks that burst and are there again two blocks on, with embers in it at night. (Every two
   minutes a line says where it comes from.) No number of blocks is shown until you have been there.
 * From then on the side of the screen says what to do, the line above
   the hotbar where, and Maren's Lantern draws a trail of light there. With [Maps](../maps), a star

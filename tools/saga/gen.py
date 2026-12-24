@@ -697,36 +697,51 @@ def unwritten():
 
 
 def smoke():
-    """The smoke over the Hearth (`src/smoke.rs`): puffs of three sizes, two of each, made of
-    boxes whose sides have holes toward their edges. (Bedrock draws a picture's dots whole or
-    not at all, so the smoke thins out by its holes and not by being seen through. The game
-    darkens what faces down by itself, so that side is the lightest here. Java lets some of
-    the sky through what is there.)"""
+    """The smoke over the Hearth (`src/smoke.rs`): lumps of dark blocks, as somebody would build
+    smoke, and the crumbs that are left for a moment where one of them has just been."""
     r = random.Random('saga smoke')
     os.makedirs(f'{ROOT}/assets/smoke', exist_ok=True)
-    for name, light, holes in (('side', 238, .3), ('top', 226, .3), ('under', 252, .3), ('thin', 238, .55)):
-        im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    for name, light in (('soot', 22), ('dark', 40), ('ash', 66), ('pale', 96)):
+        im = Image.new('RGBA', (16, 16))
         for x in range(16):
             for y in range(16):
-                corner = max(0, math.hypot(x - 7.5, y - 7.5) - 6.2) / 4.4  # 0 in the middle, 1 in a corner
-                if r.random() < corner + (holes if min(x, y, 15 - x, 15 - y) < 3 else holes * .25):
-                    continue
-                v = light + 6 * math.sin(x / 2.1) * math.cos(y / 1.9) + r.uniform(-4, 4)
-                im.putpixel((x, y), (min(255, int(v)), min(255, int(v * .985)), int(v * .965), 176))
+                v = light + r.choice((-7, -4, -2, 0, 0, 2, 4, 9)) + (6 if r.random() < .06 else 0)
+                im.putpixel((x, y), (v, v, min(255, v + 3), 255))
         im.save(f'{ROOT}/assets/smoke/{name}.png')
-    # How many boxes, how far they lie from the middle, and how large they are.
-    for size, (n, far, least, most) in {'small': (3, 4, 9, 14), 'middle': (5, 9, 14, 22), 'large': (7, 11, 18, 26)}.items():
-        for k in 'ab':
+    faces = lambda pick='#side': {f: {'uv': [0, 0, 16, 16], 'texture': pick} for f in ('north', 'south', 'east', 'west', 'up', 'down')}
+    # Single blocks with air between them, most of them whole; no two sides in one place, or
+    # they would flicker.
+    for size, (n, wide) in {'small': (2, 1), 'middle': (5, 2), 'large': (8, 3)}.items():
+        for i, k in enumerate('abcd'):
+            cells = [c for c in ((x, y, z) for x in range(-1, 2) for y in range(-1, 2) for z in range(-1, 2)) if sum(map(abs, c)) <= wide]
             boxes = []
-            for i in range(n):
-                a, d = i * math.tau * .382 + (k == 'b'), 0 if i == 0 else far * r.uniform(.6, 1)
-                w, h, t = r.uniform(least, most), r.uniform(least, most) * .75, r.uniform(least, most)
-                m = (8 + math.cos(a) * d, 8 + r.uniform(-.45, .45) * far, 8 + math.sin(a) * d)
-                clip = lambda v: round(max(-16, min(32, v)) * 2) / 2
-                lo, hi = [clip(m[j] - (w, h, t)[j] / 2) for j in range(3)], [clip(m[j] + (w, h, t)[j] / 2) for j in range(3)]
-                look = {'up': '#top', 'down': '#under'}
-                boxes.append({'from': lo, 'to': hi, 'faces': {f: {'uv': [0, 0, 16, 16], 'texture': look.get(f, '#side')} for f in ('north', 'south', 'east', 'west', 'up', 'down')}})
+            for j, c in enumerate(r.sample(cells, n)):
+                w = r.choice((16, 16, 14, 12, 10, 8)) - i * .25 - j * .06
+                lo = [max(-16, min(32 - w, v * 16 + (16 - w) * r.random())) for v in c]
+                boxes.append({'from': [round(v, 2) for v in lo], 'to': [round(v + w, 2) for v in lo], 'faces': faces(r.choice(('#side', '#side', '#light')))})
             json.dump({'elements': boxes}, open(f'{ROOT}/assets/smoke/{size}_{k}.json', 'w'))
+    for k in 'ab':
+        boxes = []
+        for i in range(9):
+            w = r.choice((3, 4, 5, 7))
+            m = [r.uniform(-14, 30 - w) for _ in range(3)]
+            m = [round(v) for v in m]
+            boxes.append({'from': m, 'to': [v + w for v in m], 'faces': faces()})
+        json.dump({'elements': boxes}, open(f'{ROOT}/assets/smoke/crumbs_{k}.json', 'w'))
+    # What glows in it at night. (Drawn last: what is above stays as it was.)
+    for name, colours in (('ember', ((255, 122, 24), (255, 150, 40), (246, 96, 16))), ('spark', ((255, 206, 92), (255, 188, 64), (255, 226, 140)))):
+        im = Image.new('RGBA', (16, 16))
+        for x in range(0, 16, 4):
+            for y in range(0, 16, 4):
+                im.paste(r.choice(colours) + (255,), (x, y, x + 4, y + 4))
+        im.save(f'{ROOT}/assets/smoke/{name}.png')
+    for k in 'abc':
+        boxes = []
+        for i in range(6):
+            w = r.choice((3, 4, 5, 6))
+            m = [round(r.uniform(-15, 31 - w)) for _ in range(3)]
+            boxes.append({'from': m, 'to': [v + w for v in m], 'faces': faces('#light' if i % 3 == 0 else '#side')})
+        json.dump({'elements': boxes}, open(f'{ROOT}/assets/smoke/embers_{k}.json', 'w'))
 
 
 def main():

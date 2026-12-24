@@ -70,26 +70,22 @@ pub fn mobs() -> Vec<CustomMob> {
     ]
 }
 
-/// The puffs of `smoke`: a thin one is a large one with more holes.
+/// The lumps of `smoke`: black over the fire, and greyer the farther they have come.
 fn smoke() -> Vec<CustomModel> {
-    macro_rules! puff {
-        ($name:literal, $shape:literal, $side:literal) => {
-            CustomModel::new($name, include_str!(concat!("../assets/smoke/", $shape, ".json")))
+    let mut all = Vec::new();
+    macro_rules! lumps {
+        ($light:literal: $($shape:literal $side:literal)*) => {
+            $(all.push(CustomModel::new(concat!("smoke_", $shape, "_", $side), include_str!(concat!("../assets/smoke/", $shape, ".json")))
                 .texture("side", include_bytes!(concat!("../assets/smoke/", $side, ".png")))
+                .texture("light", include_bytes!(concat!("../assets/smoke/", $light, ".png"))));)*
         };
     }
-    let thick = |m: CustomModel| m.texture("top", include_bytes!("../assets/smoke/top.png")).texture("under", include_bytes!("../assets/smoke/under.png"));
-    let thin = |m: CustomModel| m.texture("top", include_bytes!("../assets/smoke/thin.png")).texture("under", include_bytes!("../assets/smoke/thin.png"));
-    vec![
-        thick(puff!("smoke_small_a", "small_a", "side")),
-        thick(puff!("smoke_small_b", "small_b", "side")),
-        thick(puff!("smoke_middle_a", "middle_a", "side")),
-        thick(puff!("smoke_middle_b", "middle_b", "side")),
-        thick(puff!("smoke_large_a", "large_a", "side")),
-        thick(puff!("smoke_large_b", "large_b", "side")),
-        thin(puff!("smoke_thin_a", "large_a", "thin")),
-        thin(puff!("smoke_thin_b", "large_b", "thin")),
-    ]
+    lumps!("dark": "small_a" "soot" "small_b" "soot" "small_c" "soot" "small_d" "soot" "middle_a" "soot" "middle_b" "soot" "middle_c" "soot" "middle_d" "soot");
+    lumps!("ash": "large_a" "dark" "large_b" "dark" "large_c" "dark" "large_d" "dark");
+    lumps!("pale": "middle_a" "ash" "middle_b" "ash" "middle_c" "ash" "middle_d" "ash" "small_a" "ash" "small_b" "ash" "small_c" "ash" "small_d" "ash");
+    lumps!("ash": "crumbs_a" "dark" "crumbs_b" "dark");
+    lumps!("spark": "embers_a" "ember" "embers_b" "ember" "embers_c" "ember");
+    all
 }
 
 pub fn content() -> Content {
