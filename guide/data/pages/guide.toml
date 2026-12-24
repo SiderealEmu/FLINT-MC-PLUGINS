@@ -3,6 +3,7 @@ summary = "This menu"
 about = "Shows which plugins this server has, what they add and how to begin with them. Whoever runs the server manages the plugins here."
 adds = [
   "The main menu, /menu, with a button for each thing the plugins here can show",
+  "/tutorial, with short moving pictures that show how things work",
   "/advancements, with what there is to achieve in every plugin and how far you are",
 ]
 start = "/guide opens it. /guide create goes straight to one plugin."

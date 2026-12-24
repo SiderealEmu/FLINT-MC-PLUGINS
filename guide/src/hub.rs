@@ -15,12 +15,23 @@ pub const ITEM: &str = "guide:menu";
 const SLOT: u8 = 8;
 
 /// The buttons whose commands are there and allowed, by name, each with its plugin's id.
-pub fn buttons(all: &[PluginStanding], pages: &Pages, hidden: &[String], may_use: &dyn Fn(&CommandSpec) -> bool) -> Vec<(String, Open)> {
+pub fn buttons(
+    all: &[PluginStanding],
+    pages: &Pages,
+    hidden: &[String],
+    may_use: &dyn Fn(&CommandSpec) -> bool,
+) -> Vec<(String, Open)> {
     let mut out = Vec::new();
-    for p in all.iter().filter(|p| runs(p) && !hidden.contains(&p.info.id)) {
+    for p in all
+        .iter()
+        .filter(|p| runs(p) && !hidden.contains(&p.info.id))
+    {
         for o in pages.get(&p.info.id).iter().flat_map(|page| &page.open) {
             let word = o.command.split(' ').next().unwrap_or("");
-            if p.commands.iter().any(|c| (c.name == word || c.aliases.iter().any(|a| a == word)) && may_use(c)) {
+            if p.commands
+                .iter()
+                .any(|c| (c.name == word || c.aliases.iter().any(|a| a == word)) && may_use(c))
+            {
                 out.push((p.info.id.clone(), o.clone()));
             }
         }
@@ -35,17 +46,39 @@ impl Menu<'_> {
             .into_iter()
             .map(|(id, o)| {
                 let card = Card::new(&o.icon.unwrap_or_else(|| picture(&id)), &o.name);
-                (if o.about.is_empty() { card } else { card.about(&format!("§7{}", o.about)) }, Act::Run(o.command))
+                (
+                    if o.about.is_empty() {
+                        card
+                    } else {
+                        card.about(&format!("§7{}", o.about))
+                    },
+                    Act::Run(o.command),
+                )
             })
             .collect();
         let (cards, acts): (Vec<Card>, Vec<Act>) = list.into_iter().unzip();
         let mut d = Draft::new("MENU", Body::Wide(cards));
-        d.acts = acts.into_iter().enumerate().map(|(n, a)| (Press::Card(n), a)).collect();
-        d.button(Card::new(&icon("book"), "All plugins").about("§7What each of them adds"), Act::Go(At::List(None)));
+        d.acts = acts
+            .into_iter()
+            .enumerate()
+            .map(|(n, a)| (Press::Card(n), a))
+            .collect();
+        d.button(
+            Card::new(&icon("book"), "All plugins").about("§7What each of them adds"),
+            Act::Go(At::List(None)),
+        );
         if !self.taught().is_empty() {
-            d.button(Card::new(&icon("eye"), "Tutorials").about("§7Moving pictures of how things work").tone(Tone::Gold), Act::Go(At::AllTutorials));
+            d.button(
+                Card::new(&icon("eye"), "Tutorials")
+                    .about("§7Moving pictures of how things work")
+                    .tone(Tone::Gold),
+                Act::Go(At::AllTutorials),
+            );
         }
-        d.button(Card::new(&icon("info"), "Shortcuts").about("§7Quicker ways to this menu"), Act::Go(At::Ways));
+        d.button(
+            Card::new(&icon("info"), "Shortcuts").about("§7Quicker ways to this menu"),
+            Act::Go(At::Ways),
+        );
         d.done()
     }
 
@@ -62,7 +95,10 @@ impl Menu<'_> {
         }
         d.say("§6Commands§r\n/menu opens this menu, and /menu item gives you the item.");
         d.back(At::Menu);
-        d.button(Card::new(&icon("plus"), "Get the item").tone(Tone::Gold), Act::Item);
+        d.button(
+            Card::new(&icon("plus"), "Get the item").tone(Tone::Gold),
+            Act::Item,
+        );
         match self.emote {
             Some(true) => d.button(Card::new(&icon("minus"), "Emote off"), Act::Emote(false)),
             Some(false) => d.button(Card::new(&icon("plus"), "Emote on"), Act::Emote(true)),
@@ -86,7 +122,10 @@ pub fn keeps(p: &Player) -> bool {
 }
 
 pub fn has(p: &Player) -> bool {
-    server::inventory(p.id).iter().flatten().any(|i| i.id == ITEM)
+    server::inventory(p.id)
+        .iter()
+        .flatten()
+        .any(|i| i.id == ITEM)
 }
 
 /// Gives a player the item, unless they have it. False: there is no room for it.
@@ -154,8 +193,16 @@ fn noted_file() -> std::path::PathBuf {
 }
 
 pub fn note_buttons(buttons: &[(String, Open)]) {
-    let noted = Noted { open: buttons.iter().map(|b| b.1.clone()).collect() };
-    let text = toml::to_string(&noted).map(|t| format!("# Written by the Guide itself: what the G key lists from the next start on.\n{t}")).unwrap_or_default();
+    let noted = Noted {
+        open: buttons.iter().map(|b| b.1.clone()).collect(),
+    };
+    let text = toml::to_string(&noted)
+        .map(|t| {
+            format!(
+                "# Written by the Guide itself: what the G key lists from the next start on.\n{t}"
+            )
+        })
+        .unwrap_or_default();
     if std::fs::read_to_string(noted_file()).is_ok_and(|was| was == text) {
         return;
     }
@@ -168,7 +215,10 @@ pub fn note_buttons(buttons: &[(String, Open)]) {
 /// the G key and `pause_screen_additions` into the Escape menu.
 fn dialog(open: &[Open]) -> serde_json::Value {
     let button = |name: &str, about: &str, command: &str| json!({"label": name, "tooltip": about, "width": 150, "action": {"type": "minecraft:run_command", "command": format!("/{command}")}});
-    let mut actions: Vec<_> = open.iter().map(|o| button(&o.name, &o.about, &o.command)).collect();
+    let mut actions: Vec<_> = open
+        .iter()
+        .map(|o| button(&o.name, &o.about, &o.command))
+        .collect();
     actions.push(button("All plugins", "What each of them adds", "guide"));
     json!({
         "type": "minecraft:multi_action", "title": "Menu", "external_title": "Server Menu", "columns": 2, "pause": false, "after_action": "close",
@@ -177,7 +227,10 @@ fn dialog(open: &[Open]) -> serde_json::Value {
 }
 
 pub fn on_the_g_key(content: Content) -> Content {
-    let noted = std::fs::read_to_string(noted_file()).ok().and_then(|t| toml::from_str::<Noted>(&t).ok()).map(|n| n.open);
+    let noted = std::fs::read_to_string(noted_file())
+        .ok()
+        .and_then(|t| toml::from_str::<Noted>(&t).ok())
+        .map(|n| n.open);
     let open = noted.unwrap_or_else(|| Pages::new().all_open());
     let tag = json!({"values": ["guide:menu"]}).to_string();
     content
@@ -194,44 +247,115 @@ mod tests {
     use flint_plugin::PluginState;
 
     fn command(name: &str, op_level: u8) -> CommandSpec {
-        CommandSpec { name: name.into(), description: String::new(), usage: String::new(), aliases: vec!["lookup".into()], op_level, permission: None }
+        CommandSpec {
+            name: name.into(),
+            description: String::new(),
+            usage: String::new(),
+            aliases: vec!["lookup".into()],
+            op_level,
+            permission: None,
+        }
     }
 
     #[test]
     fn the_menu_has_what_runs_and_is_allowed() {
-        let mut all: Vec<_> = ["skills", "maps", "whatsit", "compendium"].iter().map(|id| plugin(id, PluginState::Running, &[], &[])).collect();
+        let mut all: Vec<_> = ["skills", "maps", "whatsit", "compendium"]
+            .iter()
+            .map(|id| plugin(id, PluginState::Running, &[], &[]))
+            .collect();
         all[0].commands = vec![command("skills", 0)];
         all[1].commands = vec![command("minimap", 0), command("map", 2)];
         all[2].commands = vec![command("whatsit", 0)];
         all[3].commands = vec![command("compendium", 0)];
         all[3].state = PluginState::Off;
         let pages = Pages::new();
-        let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
+        let viewer = Viewer {
+            bedrock: true,
+            manages: false,
+            owner: false,
+            spoilers: true,
+        };
         let tutorials = crate::tutorials::Tutorials::new();
-        let menu = |hidden: &[String]| Menu { all: &all, problems: &[], pages: &pages, tutorials: &tutorials, hidden, viewer, g_key: true, emote: None, may_use: &|c| c.op_level == 0 }.show(&At::Menu);
+        let menu = |hidden: &[String]| {
+            Menu {
+                all: &all,
+                problems: &[],
+                pages: &pages,
+                tutorials: &tutorials,
+                hidden,
+                viewer,
+                g_key: true,
+                emote: None,
+                may_use: &|c| c.op_level == 0,
+            }
+            .show(&At::Menu)
+        };
         let shown = menu(&[]);
-        let Body::Wide(cards) = &shown.panel.body else { panic!("not cards") };
-        assert_eq!(cards.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Minimap", "Skills", "Whatsit"]);
-        assert_eq!(shown.acts[0], (Press::Card(0), Act::Run("minimap settings".into())));
+        let Body::Wide(cards) = &shown.panel.body else {
+            panic!("not cards")
+        };
+        assert_eq!(
+            cards.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+            ["Minimap", "Skills", "Whatsit"]
+        );
+        assert_eq!(
+            shown.acts[0],
+            (Press::Card(0), Act::Run("minimap settings".into()))
+        );
         assert_eq!(menu(&["skills".into()]).acts.len(), shown.acts.len() - 1);
     }
 
     #[test]
     fn the_emote_is_told_where_it_works() {
         let pages = Pages::new();
-        let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
+        let viewer = Viewer {
+            bedrock: true,
+            manages: false,
+            owner: false,
+            spoilers: true,
+        };
         let tutorials = crate::tutorials::Tutorials::new();
-        let ways = |emote| Menu { all: &[], problems: &[], pages: &pages, tutorials: &tutorials, hidden: &[], viewer, g_key: true, emote, may_use: &|_| true }.show(&At::Ways);
-        let switch = |emote| ways(emote).acts.into_iter().find_map(|(_, a)| if let Act::Emote(on) = a { Some(on) } else { None });
-        assert_eq!([switch(None), switch(Some(true)), switch(Some(false))], [None, Some(false), Some(true)]);
+        let ways = |emote| {
+            Menu {
+                all: &[],
+                problems: &[],
+                pages: &pages,
+                tutorials: &tutorials,
+                hidden: &[],
+                viewer,
+                g_key: true,
+                emote,
+                may_use: &|_| true,
+            }
+            .show(&At::Ways)
+        };
+        let switch = |emote| {
+            ways(emote).acts.into_iter().find_map(|(_, a)| {
+                if let Act::Emote(on) = a {
+                    Some(on)
+                } else {
+                    None
+                }
+            })
+        };
+        assert_eq!(
+            [switch(None), switch(Some(true)), switch(Some(false))],
+            [None, Some(false), Some(true)]
+        );
     }
 
     #[test]
     fn all_of_ours_fit() {
         let open = Pages::new().all_open();
-        assert!(panels::whole(&panels::Panel::new("§6MENU", Body::Wide(open.iter().map(|o| Card::new("a:b", &o.name)).collect()))));
+        assert!(panels::whole(&panels::Panel::new(
+            "§6MENU",
+            Body::Wide(open.iter().map(|o| Card::new("a:b", &o.name)).collect())
+        )));
         assert!((10..=panels::CARDS).contains(&open.len()), "{}", open.len());
-        assert_eq!(dialog(&open)["actions"].as_array().unwrap().len(), open.len() + 1);
+        assert_eq!(
+            dialog(&open)["actions"].as_array().unwrap().len(),
+            open.len() + 1
+        );
         let mut names: Vec<_> = open.iter().map(|o| &o.name).collect();
         names.sort();
         names.dedup();

@@ -45,7 +45,7 @@ TICKS = 2
 def scenes():
     found = {}
     for file in sorted(os.listdir(os.path.join(HERE, "tutorials"))):
-        if file.endswith(".py") and file != "scene.py":
+        if file.endswith(".py") and file not in ("scene.py", "common.py"):
             module = importlib.import_module("tutorials." + file[:-3])
             for name, made in module.SCENES.items():
                 found[name] = made
@@ -146,6 +146,10 @@ def make(job):
     with open(os.path.join(OUT, name + "_b.json"), "w") as f:
         json.dump({"frames": frames, "meta": meta}, f, separators=(",", ":"))
     found = parts((all_of != all_of[0]).any(0))
+    for n in range(len(found), 100):  # Left from the last time.
+        if not os.path.exists(old := os.path.join(OUT, f"{name}_j{n}.png")):
+            break
+        os.remove(old)
     for n, (x0, y0, x1, y1) in enumerate(found):
         strip = all_of[:, y0:y1, x0:x1]
         save(strip.reshape(-1, x1 - x0), colours, os.path.join(OUT, f"{name}_j{n}.png"))

@@ -1,0 +1,10 @@
+[[lesson]]
+name = "Fast travel"
+about = "Know a waystone, travel to it"
+items = ["waystone", "warp_stone"]
+[[lesson.step]]
+scene = "waystones_touch"
+text = "Touch a waystone once and you know it. If it is new, you give it its name."
+[[lesson.step]]
+scene = "waystones_travel"
+text = "Then use any waystone and pick where to go. A trip costs a little experience."

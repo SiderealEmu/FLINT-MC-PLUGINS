@@ -11,9 +11,15 @@ fn main() {
     let list = std::fs::read_to_string(dir.join("list.txt")).unwrap();
     let mut out = String::from("pub const SCENES: &[panels::Scene] = &[\n");
     for line in list.lines() {
-        let [name, ticks, order, places] = line.split('|').collect::<Vec<_>>()[..] else { panic!("list.txt: {line}") };
+        let [name, ticks, order, places] = line.split('|').collect::<Vec<_>>()[..] else {
+            panic!("list.txt: {line}")
+        };
         let file = |end: &str| format!("{:?}", dir.join(format!("{name}{end}")));
-        let parts: Vec<String> = places.split_whitespace().enumerate().map(|(n, p)| format!("([{p}], include_bytes!({}))", file(&format!("_j{n}.png")))).collect();
+        let parts: Vec<String> = places
+            .split_whitespace()
+            .enumerate()
+            .map(|(n, p)| format!("([{p}], include_bytes!({}))", file(&format!("_j{n}.png"))))
+            .collect();
         writeln!(
             out,
             "panels::Scene {{ name: {name:?}, ticks: {ticks}, order: &[{order}], still: include_bytes!({}), sheet: include_bytes!({}), steps: include_str!({}), parts: &[{}] }},",
@@ -25,5 +31,9 @@ fn main() {
         .unwrap();
     }
     out.push_str("];\n");
-    std::fs::write(Path::new(&std::env::var("OUT_DIR").unwrap()).join("scenes.rs"), out).unwrap();
+    std::fs::write(
+        Path::new(&std::env::var("OUT_DIR").unwrap()).join("scenes.rs"),
+        out,
+    )
+    .unwrap();
 }

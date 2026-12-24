@@ -38,14 +38,35 @@ macro_rules! bundled {
         const BUNDLED: &[(&str, &str)] = &[$(($id, include_str!(concat!("../data/tutorials/", $id, ".toml")))),*];
     };
 }
-bundled!["create"];
+bundled![
+    "create",
+    "armsmaster",
+    "compendium",
+    "emberdeep",
+    "essentials",
+    "fathoms",
+    "landmarks",
+    "lastlight",
+    "maps",
+    "saga",
+    "skills",
+    "skywright",
+    "tidewright",
+    "uniquemobs",
+    "waystones",
+];
 
 /// All lessons, by the plugin's id.
 pub struct Tutorials(Vec<(&'static str, Vec<Lesson>)>);
 
 impl Tutorials {
     pub fn new() -> Tutorials {
-        Tutorials(BUNDLED.iter().filter_map(|(id, text)| Some((*id, toml::from_str::<File>(text).ok()?.lesson))).collect())
+        Tutorials(
+            BUNDLED
+                .iter()
+                .filter_map(|(id, text)| Some((*id, toml::from_str::<File>(text).ok()?.lesson)))
+                .collect(),
+        )
     }
 
     pub fn of(&self, plugin: &str) -> &[Lesson] {
@@ -55,7 +76,10 @@ impl Tutorials {
     /// The lesson about an item (`create:belt_connector`).
     pub fn about(&self, item: &str) -> Option<At> {
         let (plugin, name) = item.split_once(':')?;
-        let n = self.of(plugin).iter().position(|l| l.items.iter().any(|i| i == name))?;
+        let n = self
+            .of(plugin)
+            .iter()
+            .position(|l| l.items.iter().any(|i| i == name))?;
         Some(At::Lesson(plugin.into(), n, 0))
     }
 }
@@ -63,15 +87,22 @@ impl Tutorials {
 impl Menu<'_> {
     /// The plugins with tutorials this player sees.
     pub fn taught(&self) -> Vec<&PluginStanding> {
-        self.seen().into_iter().filter(|p| !self.tutorials.of(&p.info.id).is_empty()).collect()
+        self.seen()
+            .into_iter()
+            .filter(|p| !self.tutorials.of(&p.info.id).is_empty())
+            .collect()
     }
 
     pub fn all_tutorials(&self) -> Shown {
-        let mut d = Draft::rows("TUTORIALS", "§7Short moving pictures that show how it works");
+        let mut d = Draft::rows(
+            "TUTORIALS",
+            "§7Short moving pictures that show how it works",
+        );
         for p in self.taught() {
             let lessons = self.tutorials.of(&p.info.id);
             let names: Vec<&str> = lessons.iter().map(|l| l.name.as_str()).collect();
-            let card = Card::new(&picture(&p.info.id), &self.name(p)).value(&format!("§7{}", names.join(", ")));
+            let card = Card::new(&picture(&p.info.id), &self.name(p))
+                .value(&format!("§7{}", names.join(", ")));
             d.row(card, Act::Go(At::Tutorials(p.info.id.clone(), 0)));
         }
         d.button(Card::new(&icon("home"), "Main menu"), Act::Go(At::Menu));
@@ -84,10 +115,19 @@ impl Menu<'_> {
         let mut d = Draft::rows(&self.name(p).to_uppercase(), "§7Pick what you want to see");
         d.row = n;
         for (n, l) in self.tutorials.of(id).iter().enumerate() {
-            d.row(Card::new(&icon("eye"), &l.name).value(&format!("§7{}", l.about)), Act::Go(At::Lesson(id.clone(), n, 0)));
+            d.row(
+                Card::new(&icon("eye"), &l.name).value(&format!("§7{}", l.about)),
+                Act::Go(At::Lesson(id.clone(), n, 0)),
+            );
         }
-        d.button(Card::new(&icon("list"), "All tutorials"), Act::Go(At::AllTutorials));
-        d.button(Card::new(&icon("book"), "The plugin").about("§7What it adds"), Act::Go(At::Plugin(id.clone())));
+        d.button(
+            Card::new(&icon("list"), "All tutorials"),
+            Act::Go(At::AllTutorials),
+        );
+        d.button(
+            Card::new(&icon("book"), "The plugin").about("§7What it adds"),
+            Act::Go(At::Plugin(id.clone())),
+        );
         d.done()
     }
 
@@ -96,18 +136,33 @@ impl Menu<'_> {
         let lessons = self.tutorials.of(id);
         let lesson = lessons.get(n)?;
         let step = lesson.step.get(at)?;
-        let mut d = Draft::new(&lesson.name.to_uppercase(), Body::Scene { name: step.scene.clone(), words: step.text.clone() });
+        let mut d = Draft::new(
+            &lesson.name.to_uppercase(),
+            Body::Scene {
+                name: step.scene.clone(),
+                words: step.text.clone(),
+            },
+        );
         d.panel.right = format!("§7{}/{}", at + 1, lesson.step.len());
         let go = |n, at| Act::Go(At::Lesson(id.clone(), n, at));
-        d.button(Card::new(&icon("list"), "All lessons"), Act::Go(At::Tutorials(id.clone(), n)));
+        d.button(
+            Card::new(&icon("list"), "All lessons"),
+            Act::Go(At::Tutorials(id.clone(), n)),
+        );
         match at.checked_sub(1) {
             Some(before) => d.button(Card::new(&icon("left"), "Back"), go(n, before)),
             None => d.panel.foot.push(None),
         }
         if at + 1 < lesson.step.len() {
-            d.button(Card::new(&icon("right"), "Next").tone(Tone::Gold), go(n, at + 1));
+            d.button(
+                Card::new(&icon("right"), "Next").tone(Tone::Gold),
+                go(n, at + 1),
+            );
         } else if let Some(next) = lessons.get(n + 1) {
-            d.button(Card::new(&icon("right"), "Next lesson").about(&format!("§7{}", next.name)), go(n + 1, 0));
+            d.button(
+                Card::new(&icon("right"), "Next lesson").about(&format!("§7{}", next.name)),
+                go(n + 1, 0),
+            );
         }
         Some(d.done())
     }
@@ -125,10 +180,25 @@ mod tests {
             let file: File = toml::from_str(text).unwrap_or_else(|e| panic!("{id}: {e}"));
             assert!(crate::pages::BUNDLED.iter().any(|p| p.0 == *id), "{id}");
             for l in &file.lesson {
-                assert!((1..=24).contains(&l.name.chars().count()) && (1..=60).contains(&l.about.chars().count()), "{id}: {}", l.name);
+                assert!(
+                    (1..=24).contains(&l.name.chars().count())
+                        && (1..=60).contains(&l.about.chars().count()),
+                    "{id}: {}",
+                    l.name
+                );
                 for s in &l.step {
-                    assert!(SCENES.iter().any(|k| k.name == s.scene), "{id}: there is no {}", s.scene);
-                    let mut p = panels::Panel::new(&l.name.to_uppercase(), Body::Scene { name: s.scene.clone(), words: s.text.clone() });
+                    assert!(
+                        SCENES.iter().any(|k| k.name == s.scene),
+                        "{id}: there is no {}",
+                        s.scene
+                    );
+                    let mut p = panels::Panel::new(
+                        &l.name.to_uppercase(),
+                        Body::Scene {
+                            name: s.scene.clone(),
+                            words: s.text.clone(),
+                        },
+                    );
                     p.right = "§710/10".into();
                     p.foot = vec![Some(Card::new("a:b", "Next")); 3];
                     if !panels::whole(&p) {

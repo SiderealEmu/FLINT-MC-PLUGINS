@@ -4,43 +4,16 @@ import math
 
 import numpy as np
 
+from .common import CHEST, WATER, bar, bits, book, flames, plain, water
 from .scene import between, ease, path, tex, tint, turn
 
 SCENES = {}
-WATER = (63, 118, 228)
-
-
-def scene(name, zoom, look, frames=24, still=None):
-    def add(draw):
-        SCENES[name] = {"zoom": zoom, "look": look, "frames": frames, "draw": draw, **({"still": still} if still else {})}
-        return draw
-
-    return add
+scene = book(SCENES)
 
 
 MILLSTONE = {"side": "create:millstone_side", "top": "create:millstone_top", "bottom": "create:millstone_bottom"}
 PRESS = {"side": "create:press_side", "top": "create:andesite_casing", "bottom": "create:press_bottom", "north": "create:press_end", "south": "create:press_end"}
 DEPOT = {"side": "create:depot_side", "top": "create:depot_top"}
-
-
-def water(s, x0, z0, x1, z1, y, t, high=0.88):
-    """Flowing water, its picture moving with t (once round is a whole picture)."""
-    p = tint(tex("block/water_flow")[:16, :16], WATER)
-    p = np.roll(p, int(round(t * 16)), axis=1)
-    p[..., 3] = 255
-    for x in range(x0, x1):
-        for z in range(z0, z1):
-            s.box((x, y, z), (x + 1, y + high, z + 1), {"side": p, "top": p}, uv={}, alpha=0.62, glow=True)
-
-
-def bits(s, at, rgb, t, count=7, wide=0.35, high=0.5, size=0.06):
-    """Bits flying up from a point and falling again, all through t."""
-    for n in range(count):
-        a, k = n * 2.4, (t * 2 + n / count) % 1
-        x, z = math.cos(a) * wide * k, math.sin(a) * wide * k
-        p = np.asarray(at, dtype=float) + (x, high * 4 * k * (1 - k) * (0.6 + 0.4 * (n % 3) / 2), z)
-        shade = 0.8 + 0.2 * (n % 2)
-        s.box(p - size / 2, p + size / 2, np.full((1, 1, 4), (*[int(c * shade) for c in rgb], 255), np.uint8), uv={}, glow=True)
 
 
 GEARBOX = {"side": "create:gearbox_side", "top": "create:gearbox_side", "bottom": "create:gearbox_side", "north": "create:gearbox_top", "south": "create:gearbox_top"}
@@ -105,17 +78,7 @@ def _(s, t):
                 g = int(110 + 60 * u)
                 s.box((n + 0.4 + 0.1 * k, 1.05 + u * 0.7, 0.4), (n + 0.52 + 0.1 * k, 1.17 + u * 0.7, 0.52), np.full((1, 1, 4), (g, g, g, 255), np.uint8), uv={}, glow=True)
     # How much of the power is in use.
-    bar(s, (-0.6, 2.5, 0.5), min(many / 3, 1.0), (230, 70, 60) if many > 3 else (110, 210, 90) if many < 3 else (240, 190, 60))
-
-
-def bar(s, at, full, rgb, wide=96, high=9):
-    p = np.zeros((high, wide, 4), np.uint8)
-    p[:] = (18, 19, 27, 255)
-    p[1:-1, 1:-1] = (52, 54, 70, 255)
-    p[2:-2, 2 : 2 + int((wide - 4) * full)] = (*rgb, 255)
-    from .scene import OVER, RIGHT, UP
-    k = OVER / s.c.zoom
-    s.c.fill(np.asarray(at, dtype=float), RIGHT * wide * k, -UP * high * k, p, 1.0, 1.0, True, 4.0)
+    bar(s, 96, 22, min(many / 3, 1.0), (230, 70, 60) if many > 3 else (110, 210, 90) if many < 3 else (240, 190, 60))
 
 
 # Grinding and pressing -------------------------------------------------------------------------
@@ -204,18 +167,6 @@ MIXER = {"side": "create:mixer_side", "top": "create:mixer_top", "bottom": "crea
 
 def burner(lit):
     return {"side": "create:blaze_burner_" + lit, "top": "create:blaze_burner_" + lit}
-
-
-def plain(*rgb):
-    return np.full((1, 1, 4), (*rgb, 255), np.uint8)
-
-
-def flames(s, at, t, count=6, rgb=((255, 170, 50), (255, 110, 30)), wide=0.35, high=0.5):
-    for n in range(count):
-        k = (t * 2 + n / count) % 1
-        p = np.asarray(at, dtype=float) + (math.cos(n * 2.4) * wide, high * k, math.sin(n * 2.4) * wide)
-        size = 0.1 * (1 - k) + 0.03
-        s.box(p - size / 2, p + size / 2, plain(*rgb[n % 2]), uv={}, glow=True)
 
 
 @scene("create_burner", 42, (0.3, 0.75, 0.5), frames=36, still=lambda s: s.floor(-3, 0, 4, 1))
@@ -471,7 +422,6 @@ def _(s, t):
 # Moving things by themselves -------------------------------------------------------------------
 
 FUNNEL = {"side": "create:andesite_funnel_side", "front": "create:andesite_funnel_front", "back": "create:andesite_funnel_side"}
-CHEST = {"side": "block/barrel_side", "top": "block/barrel_top", "bottom": "block/barrel_bottom"}
 
 
 @scene("create_funnel", 36, (0.5, 0.95, 0.5), frames=40, still=lambda s: s.floor(-3, 0, 4, 1))

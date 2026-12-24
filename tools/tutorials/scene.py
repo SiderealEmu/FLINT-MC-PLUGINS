@@ -202,6 +202,92 @@ class Scene:
             uv = {f: v["uv"] for f, v in e["faces"].items()}
             self.box(at + lo, at + hi, {**dict.fromkeys(FACES), **named}, uv=uv, spin=spin, pivot=middle)
 
+    def mesh(self, at, plugin, file, pictures, spin=None, pivot=(0.5, 0.5, 0.5)):
+        """A plugin's own model as it lies in its assets. `pictures`: which picture is behind each
+        of its names. `spin` turns it round `pivot` (in the block)."""
+        at, pivot = np.asarray(at, dtype=float), np.asarray(pivot, dtype=float)
+        for e in load_mesh(plugin, file)["elements"]:
+            lo, hi = np.array(e["from"]) / 16, np.array(e["to"]) / 16
+            named = {f: tex(pictures[v["texture"][1:]]) for f, v in e["faces"].items()}
+            uv = {f: v["uv"] for f, v in e["faces"].items()}
+            own, around, whole = e.get("rotation"), pivot, spin
+            if own:
+                around = np.array(own["origin"]) / 16
+                whole = turn(own["axis"], own["angle"])
+                if spin is not None:
+                    moved = spin @ (around - pivot) + pivot
+                    lo, hi, around, whole = lo + moved - around, hi + moved - around, moved, spin @ whole
+            self.box(at + lo, at + hi, {**dict.fromkeys(FACES), **named}, uv=uv, spin=whole, pivot=at + around)
+
+    def person(self, at, skin="entity/player/wide/steve", facing=0.0, walk=0.0, right=0.0, left=0.0, head=0.0, size=1.0, spin=None, crouch=False, alpha=1.0, over=None, sit=False):
+        """Somebody 1.8 blocks tall, `at` between the feet. `facing`: degrees, 0 looks south and 90
+        east. `walk`: how far the legs swing, `right` and `left` how far the arms are up (degrees).
+        `over`: a second picture on top (clothes). Returns where the right hand is."""
+        at = np.asarray(at, dtype=float)
+        px = 1.8 / 32 * size
+        whole = turn("y", facing) if spin is None else spin @ turn("y", facing)
+        middle = np.array([0, 16 * px, 0]) if spin is not None else np.zeros(3)
+        bow = 25 if crouch else 0
+
+        def limb(lo, hi, joint, angle, u, v, w, h, d, lean=True):
+            lo, hi, joint = (np.array(p, dtype=float) * px for p in (lo, hi, joint))
+            m = turn("x", angle)
+            shift = np.zeros(3)
+            if bow and lean:  # Bent over from the hips.
+                hip = np.array([0, 12 * px, 0])
+                shift = turn("x", bow) @ (joint - hip) + hip - joint - (0, 2 * px, 0)
+            centre = whole @ (joint + shift - middle) + middle + at
+            move = centre - joint
+            faces = {"up": (u + d, v, w, d), "down": (u + d + w, v, w, d), "west": (u, v + d, d, h), "south": (u + d, v + d, w, h), "east": (u + d + w, v + d, d, h), "north": (u + 2 * d + w, v + d, w, h)}
+            for k, picture in enumerate((skin, over)):
+                if picture is None:
+                    continue
+                p = tex(picture) if isinstance(picture, str) else picture
+                uv = {f: (a / 4, b / 4, (a + c) / 4, (b + e) / 4) for f, (a, b, c, e) in faces.items()}
+                fat = 0.25 * px * k
+                self.box(lo + move - fat, hi + move + fat, p, uv=uv, spin=whole @ m, pivot=centre, alpha=alpha)
+            return centre, whole @ m
+
+        limb((-4, 24, -4), (4, 32, 4), (0, 24, 0), head, 0, 0, 8, 8, 8)
+        limb((-4, 12, -2), (4, 24, 2), (0, 12, 0), bow, 16, 16, 8, 12, 4)
+        shoulder, arm = limb((-8, 12, -2), (-4, 24, 2), (-6, 22, 0), -right, 40, 16, 4, 12, 4)
+        limb((4, 12, -2), (8, 24, 2), (6, 22, 0), -left, 40, 16, 4, 12, 4)
+        up = 80 if sit else 0
+        limb((-4, 0, -2), (0, 12, 2), (-2, 12, 0), -up + walk, 0, 16, 4, 12, 4, False)
+        limb((0, 0, -2), (4, 12, 2), (2, 12, 0), -up - walk, 0, 16, 4, 12, 4, False)
+        return shoulder + arm @ np.array([0, -9.5 * px, 0])
+
+    def held(self, hand, name, size=0.8, roll=0.0, grip=(0.2, 0.8), mirrored=False, alpha=1.0, lift=0.5):
+        """An item in a hand: its picture towards the eye, turned by `roll` degrees round the point
+        where it is held (in parts of the picture)."""
+        p = tex(name)
+        if mirrored:
+            p, grip = p[:, ::-1], (1 - grip[0], grip[1])
+        a = math.radians(roll)
+        r = (RIGHT * math.cos(a) - UP * math.sin(a)) * size
+        d = (-RIGHT * math.sin(a) - UP * math.cos(a)) * size
+        self.c.quad(np.asarray(hand, dtype=float) - r * grip[0] - d * grip[1], r, d, p, 1.0, alpha, both=True, lift=lift)
+
+    def on(self, x, y):
+        """The point in the plane of the eye's aim at a place of the finished picture (288 by 144)."""
+        k = OVER / self.c.zoom
+        return self.c.look + RIGHT * (x - W / 2) * k - UP * (y - H / 2) * k
+
+    def words(self, at, text, rgb=(225, 228, 238), dx=0.0, dy=0.0, size=2.0):
+        """Words in the game's letters on a dark plate, `at` in the middle of its lower edge."""
+        font = letters()
+        shown = [font[ord(c)] for c in text]
+        wide = sum(g.shape[1] + 1 for g in shown) + 5
+        p = np.zeros((13, wide, 4), np.uint8)
+        p[:] = (18, 19, 27, 255)
+        x = 3
+        for g in shown:
+            p[3 : 3 + g.shape[0], x : x + g.shape[1]][g] = (*rgb, 255)
+            x += g.shape[1] + 1
+        k = OVER / self.c.zoom
+        corner = np.asarray(at, dtype=float) + RIGHT * (dx - wide * size / 2) * k + UP * (13 * size - dy) * k
+        self.c.fill(corner, RIGHT * wide * size * k, -UP * 13 * size * k, p, 1.0, 1.0, True, 5.0)
+
     def item(self, at, name, size=0.5, flat=False, turned=0.0, lift=0.05, alpha=1.0, light=1.0):
         """An item's picture: standing towards the eye with `at` in the middle of its lower edge,
         or lying `flat` with `at` in its middle."""
@@ -324,6 +410,24 @@ kwwwwwwwwwwwk
 @functools.lru_cache(None)
 def load_model(plugin, name):
     return json.load(open(os.path.join(ROOT, plugin, "assets", "models", name + ".json")))
+
+
+@functools.lru_cache(None)
+def load_mesh(plugin, name):
+    return json.load(open(os.path.join(ROOT, plugin, "assets", name + ".json")))
+
+
+@functools.lru_cache(None)
+def letters():
+    """The game's letters: for each of the first 128 which dots are set."""
+    sheet = np.asarray(Image.open(os.path.join(VANILLA, "font", "ascii.png")).convert("RGBA"))[..., 3] > 128
+    out = {32: np.zeros((8, 3), bool)}
+    for n in range(33, 128):
+        g = sheet[n // 16 * 8 : n // 16 * 8 + 8, n % 16 * 8 : n % 16 * 8 + 8]
+        used = np.nonzero(g.any(0))[0]
+        if len(used):
+            out[n] = g[:, : used[-1] + 1]
+    return out
 
 
 # Handy ways of moving.
