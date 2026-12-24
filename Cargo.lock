@@ -107,6 +107,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "embody"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.100.0",
+]
+
+[[package]]
 name = "emotes"
 version = "0.1.0"
 dependencies = [
@@ -209,6 +216,14 @@ dependencies = [
 name = "flint-plugin"
 version = "0.97.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=b8336f6d4e09c785bdf8d5203742a539546c23eb#b8336f6d4e09c785bdf8d5203742a539546c23eb"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.100.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c6d9d0408c2db6e597d68f68daa58b3f0e466dab#c6d9d0408c2db6e597d68f68daa58b3f0e466dab"
 dependencies = [
  "wit-bindgen",
 ]

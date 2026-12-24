@@ -1,0 +1,14 @@
+name = "Embody"
+summary = "See your own body when you look down"
+about = """
+Look down and there you are: your chest, your legs and the armor you wear. They walk, sneak and sit as you do. Your hand and what it holds stay as they were.
+"""
+start = """
+Bedrock: it works by itself. Java: it needs the Flint companion mod in your game. /body turns it off and on for you alone, and the server remembers it.
+"""
+owner = "Without it, players see only their hand again. Nothing in the world itself changes."
+[[open]]
+name = "Your Body"
+about = "See yourself when you look down, or not"
+command = "body"
+icon = "flint_panels:eye"
