@@ -316,6 +316,31 @@ def metal_block(palette, dark):
     return img
 
 
+def slimed(img):
+    """A face with slime on it: see-through green over the middle, a brighter rim round it."""
+    out = img.copy()
+    for y in range(1, 15):
+        for x in range(1, 15):
+            r, g, b, a = out.getpixel((x, y))
+            edge = x in (1, 14) or y in (1, 14)
+            shine = (x + y) % 7 == 0
+            sr, sg, sb = (150, 230, 120) if edge or shine else (100, 190, 80)
+            k = 0.85 if edge else 0.65
+            out.putpixel((x, y), (int(r * (1 - k) + sr * k), int(g * (1 - k) + sg * k), int(b * (1 - k) + sb * k), 255))
+    return out
+
+
+def spotted(img):
+    """A face with a few spots of slime: some of a radial chassis's sides are sticky."""
+    out = img.copy()
+    for cx, cy in ((4, 4), (11, 5), (6, 11), (12, 12)):
+        for y in range(cy - 1, cy + 2):
+            for x in range(cx - 1, cx + 2):
+                if abs(x - cx) + abs(y - cy) <= 1:
+                    out.putpixel((x, y), (150, 230, 120, 255) if (x, y) == (cx, cy) else (100, 190, 80, 255))
+    return out
+
+
 def save(name, img):
     if name not in ITEMS:
         back = new(BACKING)
@@ -838,6 +863,10 @@ def main():
     frame(re, WOOD_DARK, CASING_EDGE_LIGHT, 2)
     disc(re, 8, 8, 4, WOOD[1], WOOD_DARK)
     save("radial_chassis_end", re)
+    # A sticky chassis side (slime ball on it): green slime over the face.
+    for name, img in (("linear_chassis_end", le), ("radial_chassis_side", rs)):
+        save(name + "_sticky", slimed(img))
+    save("radial_chassis_side_spotted", spotted(rs))
     # Bearings: a wooden turntable face on andesite casing; the windmill's in brass-edged
     # wood with spokes.
     bf = casing()
