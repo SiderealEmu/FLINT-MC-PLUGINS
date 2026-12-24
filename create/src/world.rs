@@ -10,19 +10,19 @@ use flint_plugin::prelude::*;
 use std::rc::Rc;
 
 thread_local! {
-    /// The players as they were when this tick began (`note_players`).
-    static PLAYERS: std::cell::RefCell<Rc<Vec<Player>>> = std::cell::RefCell::default();
+    /// The players as they were when this tick first asked for them.
+    static PLAYERS: std::cell::RefCell<Option<Rc<Vec<Player>>>> = std::cell::RefCell::default();
 }
 
-/// Once a tick: who is there, for `players` and `in_play`.
-pub fn note_players() {
-    PLAYERS.with(|p| *p.borrow_mut() = Rc::new(server::online_players()));
+/// Once a tick: `players` and `in_play` are to ask anew who is there.
+pub fn forget_players() {
+    PLAYERS.with(|p| p.borrow_mut().take());
 }
 
 /// Everybody online, as this tick found them. For what runs every tick: asking the server
 /// again copies every player over again, once for each belt and fan.
 pub fn players() -> Rc<Vec<Player>> {
-    PLAYERS.with(|p| p.borrow().clone())
+    PLAYERS.with(|p| p.borrow_mut().get_or_insert_with(|| Rc::new(server::online_players())).clone())
 }
 
 /// Whether the entities around a place are surely in the world: a player is within four
@@ -30,7 +30,7 @@ pub fn players() -> Rc<Vec<Player>> {
 /// stay loaded, so an item shown on a belt or depot out there is gone without anyone taking
 /// it; showing it again would only have it put away again, and saved once more each time.
 pub fn in_play(at: &Location) -> bool {
-    PLAYERS.with(|p| p.borrow().iter().map(|p| &p.location).any(|l| l.dimension == at.dimension && (l.x - at.x).abs() < 64.0 && (l.z - at.z).abs() < 64.0))
+    players().iter().map(|p| &p.location).any(|l| l.dimension == at.dimension && (l.x - at.x).abs() < 64.0 && (l.z - at.z).abs() < 64.0)
 }
 
 pub fn loaded(k: &Key) -> bool {

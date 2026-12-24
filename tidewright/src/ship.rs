@@ -6,12 +6,14 @@
 
 use crate::blocks::{self, id};
 use crate::hull::{Cell, Hull};
+use crate::known::{Known, Marks, QuickBuild, Way};
 use crate::power::{self, Power};
-use crate::sea::{self, Drive, Helm, Motion, Rig, Trim};
+use crate::sea::{self, Drive, Helm, Lie, Motion, Rig, Trim};
 use crate::store::{self, Saved};
 use flint_plugin::prelude::*;
 use flint_plugin::warn;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 /// Marks the models of a ship, so ones left over from a crash can be found.
 pub const TAG: &str = "tidewright";
@@ -66,11 +68,13 @@ pub struct Ship {
     /// How far the waves of Groundswell lift her, if it is installed.
     pub heave: f64,
     swell: sea::Swell,
-    columns: HashMap<(i32, i32), Option<f64>>,
+    columns: HashMap<(i32, i32), Option<f64>, QuickBuild>,
     sent: Option<(Vec3, f64)>,
     /// Places in the world that are shown dry, and when they last had to be.
-    veil: HashMap<Cell, u64>,
-    needed: HashSet<Cell>,
+    veil: HashMap<Cell, u64, QuickBuild>,
+    needed: Marks,
+    /// Places that need no veil, as they were when last looked at (within the last second).
+    clear: HashSet<Cell, QuickBuild>,
     veiled_at: Option<Motion>,
     dry: HashSet<Cell>,
     viewers: HashSet<i32>,
@@ -86,29 +90,8 @@ pub struct Ship {
     log: (f64, f64),
 }
 
-/// What a place in the world is to a hull.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Way {
-    Open,
-    /// She breaks it as she goes through.
-    Brittle,
-    Blocked,
-}
-
-/// What stands in the way of hulls, remembered for a second.
-pub type Known = HashMap<(u8, Cell), Way>;
-
 fn way(known: &mut Known, dimension: Dimension, at: Cell) -> Way {
-    *known.entry((dims::code(dimension), at)).or_insert_with(|| {
-        let s = server::get_block(BlockPos::in_dimension(dimension, at[0], at[1], at[2]));
-        if blocks::is_brittle(&s) {
-            Way::Brittle
-        } else if blocks::is_open(&s) {
-            Way::Open
-        } else {
-            Way::Blocked
-        }
-    })
+    known.way(dims::code(dimension), at, || server::get_block(BlockPos::in_dimension(dimension, at[0], at[1], at[2])))
 }
 
 /// Where the one at the wheel sits: they go with her whatever she runs into, and do not walk.
@@ -125,7 +108,7 @@ pub struct Obstacle {
     dimension: Dimension,
     m: Motion,
     reach: f64,
-    cells: HashSet<Cell>,
+    cells: Arc<HashSet<Cell, QuickBuild>>,
 }
 
 fn reach(h: &Hull) -> f64 {
@@ -217,10 +200,11 @@ impl Ship {
             surface: None,
             heave: 0.0,
             swell: sea::Swell::default(),
-            columns: HashMap::new(),
+            columns: HashMap::default(),
             sent: None,
-            veil: HashMap::new(),
-            needed: HashSet::new(),
+            veil: HashMap::default(),
+            needed: Marks::default(),
+            clear: HashSet::default(),
             veiled_at: None,
             viewers: HashSet::new(),
             leak: 0.0,
@@ -296,7 +280,7 @@ impl Ship {
     }
 
     pub fn obstacle(&self) -> Obstacle {
-        Obstacle { id: self.id, dimension: self.dimension, m: self.m, reach: reach(&self.hull), cells: self.hull.skin.iter().copied().collect() }
+        Obstacle { id: self.id, dimension: self.dimension, m: self.m, reach: reach(&self.hull), cells: self.hull.shell.clone() }
     }
 
     // ---------- waking and resting ----------
@@ -451,7 +435,7 @@ impl Ship {
         server::dismount(s.who);
         server::remove_entity(s.entity);
         // Not somebody who died, or whom something took away.
-        if let Some(p) = server::online_players().into_iter().find(|p| p.id == s.who) {
+        if let Some(p) = server::get_player(s.who) {
             if p.health > 0.0 && p.location.dimension == to.dimension && p.location.distance(&to) < 6.0 {
                 server::teleport(p.id, Location { y: to.y + 0.08, yaw: p.location.yaw, pitch: p.location.pitch, ..to });
             }
@@ -487,47 +471,59 @@ impl Ship {
     // ---------- the sea ----------
 
     /// The height of the sea's top in a column of the world, looked for from height `y`.
-    fn column(dimension: Dimension, x: i32, y: i32, z: i32, down: i32) -> Option<f64> {
-        let at = |y: i32| server::get_block(BlockPos::in_dimension(dimension, x, y, z));
-        let wet = |s: &str| blocks::is_water(s) || blocks::prop(s, "waterlogged") == Some("true");
-        if wet(&at(y)) {
+    fn column(known: &mut Known, dimension: Dimension, x: i32, y: i32, z: i32, down: i32) -> Option<f64> {
+        let mut wet = |y: i32| known.kind(&server::get_block(BlockPos::in_dimension(dimension, x, y, z))).wet;
+        if wet(y) {
             let mut top = y;
-            while top < y + 320 && wet(&at(top + 1)) {
+            while top < y + 320 && wet(top + 1) {
                 top += 1;
             }
             return Some(top as f64 + 0.89);
         }
-        (1..=down).map(|d| y - d).find(|y| wet(&at(*y))).map(|y| y as f64 + 0.89)
+        (1..=down).map(|d| y - d).find(|y| wet(*y)).map(|y| y as f64 + 0.89)
     }
 
-    fn find_surface(&mut self) {
+    fn find_surface(&mut self, known: &mut Known) {
         let (lo, hi) = (self.hull.lo, self.hull.hi);
         let mid = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
         let y = self.m.pos[1].floor() as i32;
         // (On top of a wave the still sea is so much farther below her.)
         let down = -lo[1] + 2 + self.swell.up.ceil() as i32;
+        let lie = Lie::of(&self.m);
         let mut tops = Vec::new();
         for [x, z] in [mid, [lo[0], lo[2]], [lo[0], hi[2]], [hi[0], lo[2]], [hi[0], hi[2]]] {
-            let p = sea::place(&self.m, [x as f64, 0.0, z as f64]);
+            let p = lie.place([x as f64, 0.0, z as f64]);
             let (x, z) = (p[0].floor() as i32, p[2].floor() as i32);
             let d = self.dimension;
-            tops.extend(*self.columns.entry((x, z)).or_insert_with(|| Ship::column(d, x, y, z, down)));
+            tops.extend(*self.columns.entry((x, z)).or_insert_with(|| Ship::column(known, d, x, y, z, down)));
         }
         tops.sort_by(f64::total_cmp);
         self.surface = tops.get(tops.len() / 2).copied();
     }
 
+    /// The box of the world in which the whole of her is, wherever she lies of these.
+    fn span(&self, lies: &[Lie]) -> (Cell, Cell) {
+        let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+        for (lie, n) in lies.iter().flat_map(|l| (0..8).map(move |n| (l, n))) {
+            let p = lie.place(std::array::from_fn(|i| if n >> i & 1 == 0 { self.hull.lo[i] as f64 - 0.5 } else { self.hull.hi[i] as f64 + 0.5 }));
+            (lo, hi) = (std::array::from_fn(|i| lo[i].min(p[i])), std::array::from_fn(|i| hi[i].max(p[i])));
+        }
+        (lo.map(|v| v.floor() as i32), hi.map(|v| v.floor() as i32))
+    }
+
     /// How many places her hull has in common with the world, or with other ships.
     fn bumps(&self, known: &mut Known, others: &[Obstacle], m: &Motion) -> usize {
         let mine = reach(&self.hull);
-        let near: Vec<&Obstacle> = others
+        let near: Vec<(Lie, &Obstacle)> = others
             .iter()
             .filter(|o| o.id != self.id && o.dimension == self.dimension)
             .filter(|o| (0..3).map(|i| (o.m.pos[i] - m.pos[i]).powi(2)).sum::<f64>().sqrt() < o.reach + mine)
+            .map(|o| (Lie::of(&o.m), o))
             .collect();
+        let lie = Lie::of(m);
         let mut n = 0;
         for c in &self.hull.skin {
-            let p = sea::place(m, c.map(|v| v as f64));
+            let p = lie.place(c.map(|v| v as f64));
             let rim = |v: f64, r: f64| [(v - r).floor() as i32, (v + r).floor() as i32];
             let (xs, ys, zs) = (rim(p[0], 0.4), rim(p[1], 0.45), rim(p[2], 0.4));
             let ends = |v: [i32; 2]| if v[0] == v[1] { 1 } else { 2 };
@@ -538,7 +534,7 @@ impl Ship {
                     }
                 }
             }
-            n += near.iter().filter(|o| o.cells.contains(&sea::cell(sea::aboard(&o.m, p)))).count();
+            n += near.iter().filter(|(lie, o)| o.cells.contains(&sea::cell(lie.aboard(p)))).count();
         }
         n
     }
@@ -553,7 +549,10 @@ impl Ship {
         if self.m.vel.iter().all(|v| v.abs() < 1e-3) && self.m.spin == 0.0 {
             return;
         }
-        let next = self.bumps(known, others, &to(&self.m, [true; 3], true));
+        let ahead = to(&self.m, [true; 3], true);
+        let (lo, hi) = self.span(&[Lie::of(&self.m), Lie::of(&ahead)]);
+        known.open_window(dims::code(self.dimension), lo.map(|v| v - 1), hi.map(|v| v + 2));
+        let next = self.bumps(known, others, &ahead);
         if next == 0 {
             return;
         }
@@ -584,15 +583,15 @@ impl Ship {
 
     /// Breaks the lily pads and the like that she goes over, also those just over her deck.
     fn brush_aside(&self, known: &mut Known) {
-        let next = Motion { pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i]), yaw: self.m.yaw + self.m.spin, ..self.m };
+        let next = Lie::of(&Motion { pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i]), yaw: self.m.yaw + self.m.spin, ..self.m });
         for c in &self.hull.skin {
-            let [x, y, z] = sea::place(&next, c.map(|v| v as f64));
+            let [x, y, z] = next.place(c.map(|v| v as f64));
             let (x, z) = ([(x - 0.5).floor() as i32, (x + 0.5).floor() as i32], [(z - 0.5).floor() as i32, (z + 0.5).floor() as i32]);
             for y in (y - 0.5).floor() as i32..=(y + 1.4).floor() as i32 {
                 for (x, z) in [(x[0], z[0]), (x[0], z[1]), (x[1], z[0]), (x[1], z[1])] {
                     if way(known, self.dimension, [x, y, z]) == Way::Brittle {
                         server::break_block(BlockPos::in_dimension(self.dimension, x, y, z), true);
-                        known.insert((dims::code(self.dimension), [x, y, z]), Way::Open);
+                        known.set(dims::code(self.dimension), [x, y, z], Way::Open);
                     }
                 }
             }
@@ -619,6 +618,7 @@ impl Ship {
     fn wetted(&mut self) {
         self.dry = self.hull.dry().into_iter().collect();
         self.veiled_at = None;
+        self.clear.clear();
         self.unsaved = true;
     }
 
@@ -632,7 +632,7 @@ impl Ship {
         if tick % 20 == self.id as u64 % 20 {
             self.columns.clear();
         }
-        self.find_surface();
+        self.find_surface(known);
         let up = self.surface.map_or(-1e6, |s| s - self.m.pos[1]);
         // Water in and out.
         self.settle = self.settle.saturating_sub(1);
@@ -693,7 +693,7 @@ impl Ship {
             server::teleport(seat.entity, self.seat_at(seat.at, &self.ahead()));
         }
         self.turn_blades(moving || !same);
-        self.draw_veil(tick);
+        self.draw_veil(tick, known);
         true
     }
 
@@ -719,53 +719,69 @@ impl Ship {
     // ---------- dry rooms ----------
 
     fn tell<'a>(&self, who: i32, places: impl Iterator<Item = &'a Cell>, block: Option<&str>) {
-        let list: Vec<ShownBlock> =
-            places.map(|c| ShownBlock { pos: BlockPos::in_dimension(self.dimension, c[0], c[1], c[2]), block: block.map(Into::into) }).collect();
-        if !list.is_empty() {
-            if let Err(e) = server::show_blocks(who, &list) {
-                warn!("the inside of {} does not look dry: {e}", self.name);
-            }
+        self.show(who, &self.shown(places, block));
+    }
+
+    fn shown<'a>(&self, places: impl Iterator<Item = &'a Cell>, block: Option<&str>) -> Vec<ShownBlock> {
+        places.map(|c| ShownBlock { pos: BlockPos::in_dimension(self.dimension, c[0], c[1], c[2]), block: block.map(Into::into) }).collect()
+    }
+
+    /// False: the server would not.
+    fn show(&self, who: i32, list: &[ShownBlock]) -> bool {
+        if list.is_empty() {
+            return true;
         }
+        server::show_blocks(who, list).map_err(|e| warn!("the inside of {} does not look dry: {e}", self.name)).is_ok()
     }
 
     /// Shows air wherever a dry room is now or will be in a moment.
-    pub fn draw_veil(&mut self, tick: u64) {
+    pub fn draw_veil(&mut self, tick: u64, known: &mut Known) {
         let still = self.veiled_at.is_some_and(|w| {
             (0..3).all(|i| (w.pos[i] - self.m.pos[i]).abs() < 0.02) && (w.yaw - self.m.yaw).abs() < 0.05
         });
         let mut new = Vec::new();
-        if !still || tick % 20 == 0 {
+        // Once a second she looks at every place anew, each ship in a tick of her own.
+        let anew = tick % 20 == self.id as u64 % 20;
+        if !still || anew {
             self.veiled_at = Some(self.m);
-            self.needed.clear();
+            if anew {
+                self.clear.clear();
+            }
             let top = self.surface.map_or(-1e6, |s| s + 0.2);
             let soon = |t: f64| Motion { pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i] * t), yaw: self.m.yaw + self.m.spin * t, ..self.m };
             let poses = [self.m, soon(2.5), soon(5.0)];
             let poses = if self.m.vel == [0.0; 3] && self.m.spin == 0.0 { &poses[..1] } else { &poses[..] };
+            let poses: Vec<Lie> = poses.iter().map(Lie::of).collect();
+            let (lo, hi) = self.span(&poses);
+            self.needed.reset(lo, hi);
             for c in &self.dry {
-                for m in poses {
-                    if m.pos[1] + c[1] as f64 - 0.5 > top {
+                for lie in &poses {
+                    if lie.place(c.map(|v| v as f64))[1] - 0.5 > top {
                         continue;
                     }
                     for n in 0..8 {
                         let e = |bit: i32| if n & bit == 0 { -0.48 } else { 0.48 };
-                        let p = sea::place(m, [c[0] as f64 + e(1), c[1] as f64 + e(2), c[2] as f64 + e(4)]);
-                        self.needed.insert(p.map(|v| v.floor() as i32));
+                        let p = lie.place([c[0] as f64 + e(1), c[1] as f64 + e(2), c[2] as f64 + e(4)]);
+                        self.needed.mark(p.map(|v| v.floor() as i32));
                     }
                 }
             }
-            for c in &self.needed {
-                if self.veil.contains_key(c) {
+            for c in &self.needed.cells {
+                if self.veil.contains_key(c) || self.clear.contains(c) {
                     continue;
                 }
                 let s = server::get_block(BlockPos::in_dimension(self.dimension, c[0], c[1], c[2]));
-                if !blocks::is_air(&s) && blocks::is_open(&s) {
+                let s = known.kind(&s);
+                if !s.air && s.way != Way::Blocked {
                     new.push(*c);
+                } else {
+                    self.clear.insert(*c);
                 }
             }
         }
         let mut old = Vec::new();
         self.veil.retain(|c, last| {
-            if self.needed.contains(c) {
+            if self.needed.has(c) {
                 *last = tick;
             } else if tick > *last + LINGER {
                 old.push(*c);
@@ -776,9 +792,16 @@ impl Ship {
         for c in &new {
             self.veil.insert(*c, tick);
         }
+        if new.is_empty() && old.is_empty() {
+            return;
+        }
+        let mut list = self.shown(new.iter(), Some("minecraft:air"));
+        list.extend(self.shown(old.iter(), None));
         for who in &self.viewers {
-            self.tell(*who, new.iter(), Some("minecraft:air"));
-            self.tell(*who, old.iter(), None);
+            // (A player who is shown all that they can be must still get the old places back.)
+            if !self.show(*who, &list) && !new.is_empty() {
+                self.show(*who, &list[new.len()..]);
+            }
         }
     }
 
@@ -787,7 +810,8 @@ impl Ship {
             self.tell(*who, self.veil.keys(), None);
         }
         self.veil.clear();
-        self.needed.clear();
+        self.needed.reset([0; 3], [-1; 3]);
+        self.clear.clear();
         self.viewers.clear();
         self.veiled_at = None;
     }

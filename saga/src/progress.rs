@@ -104,14 +104,16 @@ impl Save {
             Some((q, n)) => self.done.contains(q) || self.active.get(q).is_some_and(|a| a.stage >= n.parse().unwrap_or(0)),
             None => self.past(mark),
         };
-        let quest = s.from.split('@').next().unwrap_or(&s.from).trim_start_matches("open:");
-        let there = reached(&s.from);
+        // (Asked for every show and player each second, and most are not reached.)
+        if !reached(&s.from) {
+            return false;
+        }
         let gone = match s.until.as_str() {
             "never" => false,
-            "" => (s.from.contains('@') || s.from.starts_with("open:")) && self.done.contains(quest),
+            "" => (s.from.contains('@') || s.from.starts_with("open:")) && self.done.contains(s.from.split('@').next().unwrap_or(&s.from).trim_start_matches("open:")),
             u => reached(u),
         };
-        there && !gone
+        !gone
     }
 
     /// Whether a quest could begin now.

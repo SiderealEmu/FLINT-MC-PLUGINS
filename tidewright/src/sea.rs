@@ -191,16 +191,40 @@ pub struct Trim {
     pub hold: Option<f64>,
 }
 
+/// Where a ship lies, made ready for asking about many of her points.
+#[derive(Clone, Copy, Debug)]
+pub struct Lie {
+    pos: [f64; 3],
+    sin: f64,
+    cos: f64,
+}
+
+impl Lie {
+    pub fn of(m: &Motion) -> Lie {
+        let (sin, cos) = m.yaw.to_radians().sin_cos();
+        Lie { pos: m.pos, sin, cos }
+    }
+
+    /// Where a point of the ship is in the world.
+    pub fn place(&self, p: [f64; 3]) -> [f64; 3] {
+        [self.pos[0] + (p[0] * self.cos - p[2] * self.sin), self.pos[1] + p[1], self.pos[2] + (p[0] * self.sin + p[2] * self.cos)]
+    }
+
+    /// And back.
+    pub fn aboard(&self, at: [f64; 3]) -> [f64; 3] {
+        let (x, z) = (at[0] - self.pos[0], at[2] - self.pos[2]);
+        [x * self.cos + z * self.sin, at[1] - self.pos[1], z * self.cos - x * self.sin]
+    }
+}
+
 /// Where a point of the ship is in the world.
 pub fn place(m: &Motion, p: [f64; 3]) -> [f64; 3] {
-    let [x, z] = turned([p[0], p[2]], m.yaw);
-    [m.pos[0] + x, m.pos[1] + p[1], m.pos[2] + z]
+    Lie::of(m).place(p)
 }
 
 /// And back.
 pub fn aboard(m: &Motion, at: [f64; 3]) -> [f64; 3] {
-    let [x, z] = turned([at[0] - m.pos[0], at[2] - m.pos[2]], -m.yaw);
-    [x, at[1] - m.pos[1], z]
+    Lie::of(m).aboard(at)
 }
 
 pub fn cell(p: [f64; 3]) -> Cell {

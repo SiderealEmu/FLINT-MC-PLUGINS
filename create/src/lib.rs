@@ -79,6 +79,7 @@ mod steam;
 mod sequencer;
 mod turntable;
 pub mod state;
+mod store;
 pub mod world;
 
 flint_plugin::export!(plugin::Create);
