@@ -21,8 +21,8 @@ pub fn tick(c: &mut crate::plugin::Create) {
     if c.tick % 10 != 3 {
         return;
     }
-    for p in server::online_players() {
-        if hidden(&p) {
+    for p in crate::world::players().iter() {
+        if hidden(p) {
             server::add_effect(p.id, &Effect { id: "minecraft:invisibility".into(), amplifier: 0, duration: 15, particles: false });
             crate::advancements::award(c, &p.name, "cardboard_armor");
         }
