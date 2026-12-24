@@ -10,8 +10,8 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# (Newer than what the others are built with: 0.96 makes far land only as finely as it shows.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "64d640187a59981a731c03b08ac33074c3883549" }
+# (Newer than what the others are built with: 0.97 makes far land only as finely as it shows.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "04cc0aa572806eb40898e15b15c5120472180af1" }
 lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-encode", "safe-decode", "frame"] }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

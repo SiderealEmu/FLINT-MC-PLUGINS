@@ -7,7 +7,7 @@ the Nether and the End. Nobody has to have been there before, and what somebody 
 soon after. Players without the mod, and everybody on Bedrock, play as always.
 
 Drop `horizons.wasm` into the server's `plugins/` folder and restart. It needs a Flint with plugin API
-0.96 or newer. Players install the mod and join; there is nothing to set up.
+0.97 or newer. Players install the mod and join; there is nothing to set up.
 
 `plugins/horizons/config.toml` says how far the land reaches (128 chunks) and how much each player may be
 sent a second (8000 kB; a file written by an older version keeps its lower number until you raise it).
