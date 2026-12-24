@@ -2,47 +2,50 @@
 
 The oceans move, for Java and Bedrock players alike, without a mod.
 
-All of the open sea round you is made of blocks of water that rise and sink as the waves go by, with
-foam on the crests: up to five blocks from the lowest water to the highest, more when it rains and
-most in a thunderstorm. Waves build up where swells meet, roll on and sink away again, as on a real sea, and
-there is no flat water between them. Toward land the sea sinks and grows calm, and on rivers, ponds and on
-shore there are no waves at all.
+All of the open sea round you rises and sinks as the waves go by: seven blocks from the lowest water
+to the highest, more when it rains and most in a thunderstorm. Waves build up where swells meet, roll on
+and sink away again, as on a real sea, and there is no flat water between them. It is the game's own
+water, so it looks like the rest of the sea, also with [Daybreak](../daybreak) or any other shaders.
+Toward land the sea grows calm, with small waves of one block at most, and on rivers, on ponds and on
+shore there are none at all.
 
 - **Boats and rafts** go up and down with it, rowed or empty.
-- **Swimmers** are carried over the top. Who dives stays under it.
-- **Ships built with [Tidewright](../tidewright)** rise and fall with the sea. Round a ship it is a little
-  lower, but in heavy weather water may still show on a low deck.
-- Warm and cold seas have colours of their own.
+- **Swimmers** swim in the waves they see. In a trough you can breathe.
+- **Ships built with [Tidewright](../tidewright)** rise and fall with the sea and stay dry inside.
 - `/waves off` takes all this from your own sight, `/waves on` brings it back.
 
-Nothing in the world changes: the moving sea lies on the still one, no block is ever placed, and
+Nothing in the world changes: the waves are only shown to players, no block is ever placed, and
 nothing on land gets wet.
 
 ## For server owners
 
 `plugins/groundswell/config.toml` sets how high the sea is in each weather, how far from land it
-begins to rise, how far round a player it moves, and whether it lifts boats and swimmers. It only
-moves near players: about 1,100 models for each on Java and 450 on Bedrock, where all of it ends
-sooner, for the sake of phones. Players close to each other share them. A smaller `reach` makes it fewer.
+begins to rise, how far round a player it moves, and whether it lifts boats. It only moves near
+players: about 25,000 blocks of water and air are shown to each on Java, and fewer on Bedrock, where the
+waves end sooner for the sake of phones. That takes up to 70 kB a second for a player on Java and 115 kB on
+Bedrock, before packing. A smaller `reach` makes it less.
+In a settings file that version 0.1 wrote, the values nobody changed count as the new defaults.
 
-Rowed boats ride the sea from Flint's plugin API 0.102 on. For Bedrock players to see it move, Flint
-has to draw a model's `translation` there ("Models" in its plugin documentation says so).
+It needs a Flint that shows a player 65536 blocks at a time (FLINT-MC main 75464794 or newer). On an older one
+the waves end nearer to the player, which the log says once, and a deep trough may throw the driver out of
+a boat.
 
 ## How it works
 
 - `swell.rs` says how high the sea is where and when. It adds up eight swells, each running its own way
   at its own speed, long ones faster.
-- The sea is drawn in pieces of 2 by 2 blocks: one item display with one of four models, level or in
-  steps, turned the way the sea slopes. The blocks are one wide near a player, then the same models are drawn
-  twice and four times as large. Every half second or so a piece is told how high it is going to be, and
-  the game glides it there.
-- `tools/groundswell/gen.py` draws the models and pictures. Never edit `assets/` by hand. The names of the
-  models end in numbers, which makes those of one colour a family for Bedrock.
-- `coast.rs` reads the sea's surface round players in squares of 4 by 4 blocks and works out how
-  far each is from land. Near land the water is low and thin, and where there is land no piece is shown.
-- The world's water does not rise, so `ride.rs` gives what floats the speed that keeps it on top of
-  the sea, every three ticks. A boat somebody rows is moved by their own game, which is told that speed.
-- Ships hear `groundswell:lift` with `<structure id> <blocks>`.
+- `water.rs` makes blocks of it: water over the still sea on a crest, air in a trough. The sea rises and
+  falls by whole blocks. Water of the levels between leaves holes, as the game draws no side where water
+  meets water. Near a player it is told again every 4 ticks, farther away more seldom, and only what
+  changed.
+- `coast.rs` reads the sea's surface round players in squares of 4 by 4 blocks and works out how far
+  each is from land. A sandbank with two blocks of water or more over it is sea, and no trough goes down to
+  its sand.
+- The world's water does not rise, so `ride.rs` gives a boat the speed that keeps it on top of the
+  highest water shown under it, every three ticks. A boat somebody rows is moved by their own game, which
+  is told that speed.
+- Ships hear `groundswell:lift` with `<structure id> <blocks>`. The water under a ship is never shown higher
+  than she is lifted, so that her deck stays dry.
 
 Tests: `tools/groundswell_bot.py`, `tools/groundswell_bedrock.js`, and the part `waves` of
 `tools/tidewright_bot.py`.

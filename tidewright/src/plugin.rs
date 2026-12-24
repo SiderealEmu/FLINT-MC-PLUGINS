@@ -784,7 +784,7 @@ impl Plugin for Tidewright {
             let (id, lift) = (words.next().and_then(|w| w.parse::<i32>().ok()), words.next().and_then(|w| w.parse::<f64>().ok()));
             if let (Some(id), Some(lift)) = (id, lift) {
                 if let Some(s) = self.ships.iter_mut().find(|s| s.id == id) {
-                    s.heave = lift.clamp(0.0, 8.0);
+                    s.heave = lift.clamp(-8.0, 8.0);
                 }
             }
         }

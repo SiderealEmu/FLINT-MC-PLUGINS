@@ -261,9 +261,15 @@ impl Ship {
         self.surface.map(|s| s - (self.m.pos[1] + self.hull.lo[1] as f64 - 0.5))
     }
 
+    /// The top of the sea as she feels it: that of the wave she rides on. (In a trough the still
+    /// sea stands higher than her rim, and does not run in.)
+    fn waterline(&self) -> Option<f64> {
+        self.surface.map(|s| s + self.swell.up)
+    }
+
     /// How far her highest block is under water.
     fn sunk(&self) -> f64 {
-        self.surface.map_or(0.0, |s| s - (self.m.pos[1] + self.hull.hi[1] as f64 + 0.5)).max(0.0)
+        self.waterline().map_or(0.0, |s| s - (self.m.pos[1] + self.hull.hi[1] as f64 + 0.5)).max(0.0)
     }
 
     /// Whole blocks sailed and dived with this pilot since this was last asked.
@@ -488,7 +494,7 @@ impl Ship {
         let mid = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
         let y = self.m.pos[1].floor() as i32;
         // (On top of a wave the still sea is so much farther below her.)
-        let down = -lo[1] + 2 + self.swell.up.ceil() as i32;
+        let down = -lo[1] + 2 + self.swell.up.ceil().max(0.0) as i32;
         let lie = Lie::of(&self.m);
         let mut tops = Vec::new();
         for [x, z] in [mid, [lo[0], lo[2]], [lo[0], hi[2]], [hi[0], lo[2]], [hi[0], hi[2]]] {
@@ -633,7 +639,7 @@ impl Ship {
             self.columns.clear();
         }
         self.find_surface(known);
-        let up = self.surface.map_or(-1e6, |s| s - self.m.pos[1]);
+        let up = self.waterline().map_or(-1e6, |s| s - self.m.pos[1]);
         // Water in and out.
         self.settle = self.settle.saturating_sub(1);
         let mut changed = self.settle == 0 && self.hull.seep(sea::line(up), POUR);
@@ -792,15 +798,18 @@ impl Ship {
         for c in &new {
             self.veil.insert(*c, tick);
         }
-        if new.is_empty() && old.is_empty() {
+        // Groundswell shows water at the same places, and the real one again when a wave has gone by.
+        let again = self.heave != 0.0 && tick % 3 == 0;
+        if new.is_empty() && old.is_empty() && !again {
             return;
         }
-        let mut list = self.shown(new.iter(), Some("minecraft:air"));
+        let mut list = if again { self.shown(self.veil.keys(), Some("minecraft:air")) } else { self.shown(new.iter(), Some("minecraft:air")) };
+        let airs = list.len();
         list.extend(self.shown(old.iter(), None));
         for who in &self.viewers {
             // (A player who is shown all that they can be must still get the old places back.)
-            if !self.show(*who, &list) && !new.is_empty() {
-                self.show(*who, &list[new.len()..]);
+            if !self.show(*who, &list) && airs > 0 {
+                self.show(*who, &list[airs..]);
             }
         }
     }
