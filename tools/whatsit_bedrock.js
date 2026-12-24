@@ -39,6 +39,8 @@ async function main() {
     const { name, params: p } = d.data
     if (name === 'boss_event') bar = /hide/.test(p.type) ? null : p.title === undefined ? bar : { title: p.title.replace(/§./g, ''), part: p.bar_progress ?? p.progress }
     if (name === 'text' && p.type === 'tip') tips.push(p.message)
+    // (Newer servers use the place above the hotbar itself.)
+    if (name === 'set_title' && /action_bar/.test(p.type)) tips.push(p.text)
   })
   c.on('error', e => { bad++; console.log('ERR', e && e.message) })
   c.on('close', () => { closed = closed || 'closed' })

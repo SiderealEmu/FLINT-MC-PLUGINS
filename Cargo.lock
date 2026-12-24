@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "whatsit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
