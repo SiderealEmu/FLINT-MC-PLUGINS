@@ -1,0 +1,18 @@
+id = "cart"
+name = "Byways: the cart"
+about = "Somebody calls from a broken cart"
+look = "Stand on open, even ground and look ahead. A man calls from beside his cart. Go there and answer him."
+start = ["/byways start cart"]
+stop = ["byways stop"]
+[[ask]]
+name = "Cart"
+about = "Does it lean in one piece?"
+answers = ["Yes", "In bits", "Not there"]
+[[ask]]
+name = "Words"
+about = "Could you read what he says?"
+answers = ["Yes", "Too small", "Too short", "Not there"]
+[[ask]]
+name = "Answering"
+about = "Did the answers open on a click?"
+answers = ["Yes", "No"]

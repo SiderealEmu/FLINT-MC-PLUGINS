@@ -881,9 +881,9 @@ impl Saga {
         let (mut dancers, mut ring) = (HashSet::new(), HashMap::new());
         // One question for all of the world's places; which one it is, only where the answer is yes.
         let mut there: HashSet<&str> = HashSet::new();
+        let saves: Vec<(&Player, &Save)> = players.iter().filter_map(|p| Some((p, self.saves.get(&p.uuid).filter(|v| !v.away)?))).collect();
         if second.is_multiple_of(3) {
-            for p in players {
-                let Some(v) = self.saves.get(&p.uuid).filter(|v| !v.away) else { continue };
+            for &(p, v) in &saves {
                 let open: Vec<&str> = self.story.shows.iter().filter(|s| v.sees(s) && !self.shows.settled(&s.id, &[p])).map(|s| self.show_place(s)).collect();
                 let open: HashSet<&str> = open.into_iter().filter(|at| at.contains(':') && !at.starts_with("hearth:") && !at.starts_with("site:") && places::dimension_of(at) == p.location.dimension && self.runs(places::name_of_plugin(at))).collect();
                 if inside(&p.location, &open.iter().copied().collect::<Vec<_>>()) {
@@ -895,7 +895,7 @@ impl Saga {
             if s.night && !dark {
                 continue;
             }
-            let who: Vec<&Player> = players.iter().filter(|p| self.saves.get(&p.uuid).is_some_and(|v| !v.away && v.sees(s))).collect();
+            let who: Vec<&Player> = saves.iter().filter(|(_, v)| v.sees(s)).map(|(p, _)| *p).collect();
             if who.is_empty() {
                 continue;
             }
@@ -1471,8 +1471,8 @@ impl Saga {
 
     /// Whether a block is not this player's to change.
     fn keeps_out(&self, p: &Player, at: &BlockPos) -> bool {
-        let owner = p.game_mode == GameMode::Creative && p.has_permission(ADMIN);
-        !owner && (self.finale.is_there(&at.center()) || self.config.village.protected && self.village.owns(at))
+        let ours = self.finale.is_there(&at.center()) || self.config.village.protected && self.village.owns(at);
+        ours && !(p.game_mode == GameMode::Creative && p.has_permission(ADMIN))
     }
 
     /// Whatever the story names and this server does not know.
@@ -1807,7 +1807,9 @@ impl Plugin for Saga {
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.beat += 1;
         let now = server::current_tick();
-        let players = server::online_players();
+        // Every other beat, nothing has to know where the players are.
+        let smoke = Smoke::due(now) || self.beat.is_multiple_of(SECOND);
+        let players = if smoke || !self.fights.is_quiet() || self.finale.is_open() { server::online_players() } else { Vec::new() };
         self.play_cues(now);
         for held in self.fights.beat(self.beat, now, &players) {
             for p in players.iter().filter(|p| held.fighters.contains(&p.uuid)) {
@@ -1832,7 +1834,9 @@ impl Plugin for Saga {
                 }
             }
         }
-        self.blow(&players, now);
+        if smoke {
+            self.blow(&players, now);
+        }
         self.people.walk(self.beat);
         self.echoes.beat(now);
         if self.beat.is_multiple_of(SECOND) {
@@ -1990,7 +1994,7 @@ impl Plugin for Saga {
             player.send_action_bar("§7This belongs to the Hearth.");
             return Outcome::Cancel;
         }
-        if self.village.watches(&pos) && !land::above_ground(land::short(&block)) {
+        if !self.village.taken.knows(&pos) && !land::above_ground(land::short(&block)) && self.village.watches(&pos) {
             self.village.taken.touch(&pos);
         }
         self.note(&player, &Event::Break(id_of(&block)));
@@ -2002,7 +2006,7 @@ impl Plugin for Saga {
             player.send_action_bar("§7This belongs to the Hearth.");
             return Outcome::Cancel;
         }
-        if self.village.watches(&pos) {
+        if !self.village.taken.knows(&pos) && self.village.watches(&pos) {
             self.village.taken.touch(&pos);
         }
         self.note(&player, &Event::Place(id_of(&block)));

@@ -133,6 +133,7 @@ pub struct Smoke {
     crumbs: Vec<(u64, i32)>,
     /// What is no part of it.
     other: HashSet<i32>,
+    moulds: Moulds,
 }
 
 fn top(at: &Location) -> Option<f64> {
@@ -147,26 +148,66 @@ impl Puff {
     }
 }
 
-fn puff(model: &str, at: Location, n: i64, glows: bool) -> Result<i32, String> {
-    let id = server::spawn_model(model, at, ModelPose::new(0.0, (n.rem_euclid(4) * 90) as f32))?;
-    let light = if glows { ",brightness:{sky:15,block:15}" } else { "" };
-    if let Err(e) = server::merge_entity_data(id, &format!("{{Tags:[\"{TAG}\"],view_range:3.0f{light}}}")) {
-        server::remove_entity(id);
-        return Err(e);
+/// `key:{...}` out of an entity's data, or nothing if it is not there.
+fn part<'d>(data: &'d str, key: &str) -> Option<&'d str> {
+    let from = data.find(&format!(",{key}:{{"))? + 1;
+    let mut deep = 0;
+    for (i, c) in data[from..].char_indices() {
+        match c {
+            '{' => deep += 1,
+            '}' if deep == 1 => return Some(&data[from..=from + i]),
+            '}' => deep -= 1,
+            _ => {}
+        }
     }
-    let _ = server::set_saved(id, false);
-    Ok(id)
+    None
+}
+
+/// The data of the lumps there were, by model and quarter turn. To put up a model and then change
+/// its data costs a server half as much again as to put it up with all of them at once, and
+/// this is done some hundred times a second.
+#[derive(Default)]
+struct Moulds(HashMap<(&'static str, i64), String>);
+
+impl Moulds {
+    fn puff(&mut self, model: &'static str, at: Location, n: i64, glows: bool) -> Result<i32, String> {
+        let turn = n.rem_euclid(4);
+        if let Some(data) = self.0.get(&(model, turn)) {
+            let id = server::spawn_entity("minecraft:item_display", at, Some(data))?;
+            let _ = server::set_saved(id, false);
+            return Ok(id);
+        }
+        let id = server::spawn_model(model, at, ModelPose::new(0.0, (turn * 90) as f32))?;
+        let light = if glows { ",brightness:{sky:15,block:15}" } else { "" };
+        let more = format!("Tags:[\"{TAG}\"],view_range:3.0f{light}");
+        if let Some(d) = server::entity_data(id)
+            && let (Some(item), Some(turned)) = (part(&d, "item"), part(&d, "transformation"))
+        {
+            self.0.insert((model, turn), format!("{{{more},{item},{turned}}}"));
+        }
+        if let Err(e) = server::merge_entity_data(id, &format!("{{{more}}}")) {
+            server::remove_entity(id);
+            return Err(e);
+        }
+        let _ = server::set_saved(id, false);
+        Ok(id)
+    }
 }
 
 impl Smoke {
     pub fn new() -> Smoke {
-        Smoke { crumbs: Vec::new(), strays: Vec::new(), next: 1, puffs: HashMap::new(), other: HashSet::new() }
+        Smoke { crumbs: Vec::new(), strays: Vec::new(), next: 1, puffs: HashMap::new(), other: HashSet::new(), moulds: Moulds::default() }
+    }
+
+    /// Whether something happens to it in this tick.
+    pub fn due(now: u64) -> bool {
+        (now / 2).is_multiple_of(STRIDE / 2)
     }
 
     /// Every beat. `seekers` are looking for the fire; the others only see it if they are near.
     pub fn beat(&mut self, now: u64, fire: Option<Location>, players: &[Player], seekers: &HashSet<String>, dark: bool) {
         let Some(fire) = fire else { return self.clear() };
-        if !(now / 2).is_multiple_of(STRIDE / 2) {
+        if !Smoke::due(now) {
             return;
         }
         let round = now / STRIDE;
@@ -235,12 +276,12 @@ impl Smoke {
                     }
                 }
                 let to = Location { x: cell.0 as f64 + 0.5, y: cell.1 as f64 + 0.5, z: cell.2 as f64 + 0.5, yaw: 0.0, pitch: 0.0, ..at };
-                if let Ok(entity) = puff(look(n, s, length), to, n, false) {
-                    let ember = embers(n, s).filter(|_| dark).and_then(|m| puff(m, to, n, true).ok());
+                if let Ok(entity) = self.moulds.puff(look(n, s, length), to, n, false) {
+                    let ember = embers(n, s).filter(|_| dark).and_then(|m| self.moulds.puff(m, to, n, true).ok());
                     if let Some(old) = self.puffs.insert(key, Puff { entity, ember, at: cell, y, top: Some(under) }) {
                         old.remove();
                         let was = Location { x: old.at.0 as f64 + 0.5, y: old.at.1 as f64 + 0.5, z: old.at.2 as f64 + 0.5, ..to };
-                        if let Ok(c) = puff(if n % 2 == 0 { "saga:smoke_crumbs_a_dark" } else { "saga:smoke_crumbs_b_dark" }, was, n / 2, false) {
+                        if let Ok(c) = self.moulds.puff(if n % 2 == 0 { "saga:smoke_crumbs_a_dark" } else { "saga:smoke_crumbs_b_dark" }, was, n / 2, false) {
                             self.crumbs.push((now, c));
                         }
                     }
@@ -288,8 +329,9 @@ impl Smoke {
     fn sweep(&mut self, players: &[&Player]) {
         let ours: HashSet<i32> = self.puffs.values().flat_map(|p| std::iter::once(p.entity).chain(p.ember)).chain(self.crumbs.iter().map(|c| c.1)).collect();
         let mut seen = HashSet::new();
-        for p in players {
-            for e in server::entities_near(p.location, SHOWN + 24.0) {
+        let places: Vec<Location> = players.iter().map(|p| p.location).collect();
+        for b in crowd::balls(&places, SHOWN + 24.0) {
+            for e in server::entities_near(b.middle, b.radius) {
                 if e.kind != "minecraft:item_display" || ours.contains(&e.id) || !seen.insert(e.id) || self.other.contains(&e.id) {
                     continue;
                 }
@@ -350,6 +392,15 @@ mod tests {
         // One who gets a wind of their own is under it.
         let l = at(-90.0, 40.0);
         assert!(Wind::to(&at(0.0, 0.0), &l, PAST).off(&at(0.0, 0.0), &l) < 0.01);
+    }
+
+    #[test]
+    fn parts_of_data_are_found() {
+        let data = r#"{Air:300s,glow_color_override:-1,item:{components:{"a:b":{"c:d":1}},count:1,id:"x:y"},item_display:"none",transformation:{scale:[1.0f,1.0f,1.0f]},width:0.0f}"#;
+        assert_eq!(part(data, "item"), Some(r#"item:{components:{"a:b":{"c:d":1}},count:1,id:"x:y"}"#));
+        assert_eq!(part(data, "transformation"), Some("transformation:{scale:[1.0f,1.0f,1.0f]}"));
+        assert_eq!(part(data, "brightness"), None);
+        assert_eq!(part("{Air:300s,item:{", "item"), None);
     }
 
     #[test]
