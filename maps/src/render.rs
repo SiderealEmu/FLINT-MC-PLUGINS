@@ -22,9 +22,9 @@ use std::time::{Duration, Instant};
 pub const ZOOMS: u8 = 6;
 /// Chunks kept to look at again (their neighbours need them): some 100 KB each.
 const CHUNKS: usize = 110;
-const TILES: usize = 48;
-/// So many tiles more may stay in memory while their files are behind: packing one takes some
-/// milliseconds, so that is done one by one, in the time there is for drawing.
+const TILES: usize = 80;
+/// So many tiles more may stay in memory while their files are behind: those are made one by
+/// one, in the time there is for drawing.
 const TILES_BEHIND: usize = 16;
 /// How long a look at what changed may take to read tiles.
 const LOOK: Duration = Duration::from_millis(5);
@@ -118,6 +118,9 @@ pub struct Renderer {
     zoomed: u64,
     chunks: HashMap<Place, (Option<Rc<Chunk>>, u64)>,
     tiles: HashMap<TileKey, (Option<Rc<Tile>>, u64)>,
+    /// Which chunks of the closest flat tiles were ever drawn, one bit each, for all looked at so
+    /// far: no need to read a tile again to know.
+    there: HashMap<Place, u64>,
     clock: u64,
     news: VecDeque<(u64, String)>,
     pub news_count: u64,
@@ -162,6 +165,7 @@ impl Renderer {
             zoomed: 0,
             chunks: HashMap::new(),
             tiles: HashMap::new(),
+            there: HashMap::new(),
             clock: 0,
             news: VecDeque::new(),
             news_count: 0,
@@ -298,9 +302,8 @@ impl Renderer {
                 let at = (d, div(c.x, 8), div(c.z, 8));
                 // Land that is on no map yet does not wait. (Nor does what there is no time to
                 // look up.)
-                let k = (d, Layer::Surface, 0, at.1, at.2);
-                let late = !self.tiles.contains_key(&k) && from.elapsed() >= LOOK;
-                let new = late || self.tile(k).is_none_or(|t| !t.has((c.x & 7) as usize, (c.z & 7) as usize));
+                let late = !self.there.contains_key(&at) && from.elapsed() >= LOOK;
+                let new = late || self.there(at) & bit(c.x, c.z) == 0;
                 let (clock, delay) = (self.clock, self.delay);
                 let w = self.changed.entry(at).or_default();
                 if new {
@@ -318,6 +321,16 @@ impl Renderer {
         // It comes off the time for drawing.
         self.owed += from.elapsed();
         all
+    }
+
+    /// The chunks of a tile that were ever drawn.
+    fn there(&mut self, at: Place) -> u64 {
+        if let Some(m) = self.there.get(&at) {
+            return *m;
+        }
+        let mask = self.tile((at.0, Layer::Surface, 0, at.1, at.2)).map_or(0, |t| (0..64).filter(|i| t.has(i % 8, i / 8)).fold(0, |m, i| m | 1 << i));
+        self.there.insert(at, mask);
+        mask
     }
 
     /// Draw for the time a tick gives. `players`: the chunks where players are, for what comes
@@ -430,6 +443,9 @@ impl Renderer {
             if Rc::make_mut(tile.get_or_insert_default()).put((x & 7) as usize, (z & 7) as usize, &c, &c.columns(cut)) {
                 self.unsaved.entry(k).or_insert(self.clock);
                 if layer == Layer::Surface {
+                    // (Looked up again when it is next asked for, if it was not known.)
+                    let has = tile.as_ref().is_some_and(|t| t.has((x & 7) as usize, (z & 7) as usize));
+                    self.there.entry((dim, k.3, k.4)).and_modify(|m| *m = *m & !bit(x, z) | if has { bit(x, z) } else { 0 });
                     self.painted.push((dim, x, z));
                 }
             }

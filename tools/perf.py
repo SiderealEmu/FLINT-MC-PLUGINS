@@ -23,6 +23,7 @@ What is told for each build is the median of its rounds:
   land_us    the processor time the whole server needs for a chunk of new land, for those that change it
   start_us   starting it, on a new world, if this Flint says it
   rss_mb, cpu_pct, mspt  the whole server's memory, processor time (of one core) and tick
+  drawn, behind  for maps: the chunks drawn since the start, and the tiles that still wait for some
   events     the calls behind it: [calls, us in all, longest us]
 Flint tells hundredths of a millisecond, so what is below 20 us a tick is hardly more than nothing.
 
@@ -185,6 +186,7 @@ bind = "127.0.0.1:{free_port()}"
         since = len(self.lines)
         self.con(f"plugins times {plugin}")
         self.settled()
+        time.sleep(0.3)  # lines of the answer may come after the word that follows it
         said = "".join(re.sub("§.", "", line) for line in self.lines[since:])
         return clock(said, plugin)
 
@@ -204,6 +206,9 @@ bind = "127.0.0.1:{free_port()}"
         if any(j.poll() is not None for j in self.jobs):
             raise RuntimeError("the walking players left")
         whole = {"rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
+        if plugin == "maps":
+            # It draws for as long as it may: how much it drew by now, and the tiles that wait.
+            whole |= dict(zip(("drawn", "behind"), map(int, re.search(r"Drew (\d+) chunks.*changes in (\d+) tiles", self.ask("map status", "Drew")).groups())))
         if plugin == "all":
             return whole | {"tick_us": round(sum(e["tick_us"] for e in said.values()), 1), "longest_us": max(e["longest_us"] for e in said.values()), "plugins": said}
         return whole | said[plugin]
@@ -414,13 +419,13 @@ def heft(s):
     everyday(s)
     kinds = ["stone", "iron_sword", "feather", "diamond", "oak_log", "bread", "iron_block", "stick"]
     for i, (x, z) in enumerate(spots(500, 80)):
-        # Apart in name, so that they do not become one.
-        s.con(f'summon item {x:.2f} {G + 3} {z:.2f} {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{i}}}}}}},Age:-32768s,PickupDelay:32767s}}')
+        # Apart in name, so that they do not become one. (A delay of 32767 is for show, and Heft leaves those alone.)
+        s.con(f'summon item {x:.2f} {G + 3} {z:.2f} {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{i}}}}}}},Age:-32768s,PickupDelay:32000s}}')
 
     def play(b):
         """And some are always falling."""
         for i in range(10):
-            s.con(f'summon item {20 + i} {G + 12} 20 {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{random.random()}}}}}}},Age:5900s,PickupDelay:32767s,Motion:[0.1,0.2,0.1]}}')
+            s.con(f'summon item {20 + i} {G + 12} 20 {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{random.random()}}}}}}},Age:5900s,PickupDelay:32000s,Motion:[0.1,0.2,0.1]}}')
         b.pump(1.0)
 
     s.go_on(s.player(), play)
@@ -864,7 +869,7 @@ def main():
         for n in order:
             r = once(o.tools, o.plugin, *builds[n], o.keep)
             rounds[n].append(r)
-            print(f"  {o.plugin} {n} round {i + 1}: " + ", ".join(f"{k} {r[k]}" for k in ("tick_us", "longest_us", "away_us", "land_us") if k in r), file=sys.stderr, flush=True)
+            print(f"  {o.plugin} {n} round {i + 1}: " + ", ".join(f"{k} {r[k]}" for k in ("tick_us", "longest_us", "away_us", "land_us", "drawn", "behind") if k in r), file=sys.stderr, flush=True)
     out = {"plugin": o.plugin, "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rounds": o.rounds, "builds": {}}
     for n, (_, wasm) in builds.items():
         out["builds"][n] = median(rounds[n])

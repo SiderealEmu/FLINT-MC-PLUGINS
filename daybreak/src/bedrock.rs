@@ -9,6 +9,10 @@
 //! Microsoft's documentation shows real lux instead (100,000), which this pack had at first: a
 //! thousand times what the game's special biomes next door have. On an Xbox the picture then got
 //! brighter and brighter until it was white.
+//!
+//! Water is the same story: the game's own has nothing in it at all. Algae, silt and a haze from
+//! the surface down, which this pack had at first, made a mud of it. What haze there is now begins
+//! below the surface and gathers with the depth.
 
 use crate::look::Look;
 use serde_json::{Value, json};
@@ -39,6 +43,55 @@ where
 /// The sun at noon in the game's own files, and the most it is in any of them.
 const NOON: f64 = 100.0;
 
+/// How high the sea stands.
+const SEA: f64 = 63.0;
+
+/// The seas, rivers and beaches of the game, which have a fog of their own under water: its
+/// colour (Mojang's), and how much haze the game puts in the air over them (none: nothing said).
+const SHORES: [(&str, &str, &str, Option<f64>); 12] = [
+    ("fogs/daybreak_beach.json", "beach", "#157cab", Some(0.05)),
+    ("fogs/daybreak_cold_ocean.json", "cold_ocean", "#14559b", None),
+    ("fogs/daybreak_deep_cold_ocean.json", "deep_cold_ocean", "#185390", None),
+    ("fogs/daybreak_deep_frozen_ocean.json", "deep_frozen_ocean", "#1a4879", Some(0.0)),
+    ("fogs/daybreak_deep_lukewarm_ocean.json", "deep_lukewarm_ocean", "#0e72b9", Some(0.05)),
+    ("fogs/daybreak_deep_ocean.json", "deep_ocean", "#1463a5", None),
+    ("fogs/daybreak_deep_warm_ocean.json", "deep_warm_ocean", "#0686ca", Some(0.05)),
+    ("fogs/daybreak_frozen_ocean.json", "frozen_ocean", "#174985", Some(0.0)),
+    ("fogs/daybreak_lukewarm_ocean.json", "lukewarm_ocean", "#0a74c4", Some(0.05)),
+    ("fogs/daybreak_ocean.json", "ocean", "#1165b0", None),
+    ("fogs/daybreak_river.json", "river", "#0084ff", None),
+    ("fogs/daybreak_warm_ocean.json", "warm_ocean", "#0289d5", Some(0.05)),
+];
+
+/// How far one sees under water: farther than in the game itself (60 blocks), and the eyes are
+/// used to it after a few seconds instead of half a minute.
+fn water_distance(color: &str) -> Value {
+    json!({
+        "fog_start": 0.0, "fog_end": 96.0, "fog_color": color, "render_distance_type": "fixed",
+        "transition_fog": {
+            "init_fog": { "fog_start": 0.0, "fog_end": 0.01, "fog_color": color, "render_distance_type": "fixed" },
+            "min_percent": 0.5, "mid_seconds": 2, "mid_percent": 0.8, "max_seconds": 6,
+        },
+    })
+}
+
+/// The fog of one of `SHORES`: the game's own but for the water.
+fn shore(name: &str, color: &str, air: Option<f64>) -> Value {
+    let mut fog = json!({
+        "description": { "identifier": format!("minecraft:fog_{name}") },
+        "distance": { "water": water_distance(color) },
+    });
+    if let Some(much) = air {
+        let (scatters, forward) = if much > 0.0 { (0.04, 0.6) } else { (0.0, 0.75) };
+        fog["volumetric"] = json!({
+            "density": { "air": { "max_density": much, "zero_density_height": 320.0, "max_density_height": 320.0 } },
+            "media_coefficients": { "air": { "scattering": [scatters, scatters, scatters], "absorption": [0.0, 0.0, 0.0] } },
+            "henyey_greenstein_g": { "air": { "henyey_greenstein_g": forward } },
+        });
+    }
+    json!({ "format_version": "1.21.90", "minecraft:fog_settings": fog })
+}
+
 /// Every file of the pack but the pictures.
 pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
     let n = |name| look.number(name);
@@ -50,7 +103,7 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
     let moon = (0.4 * part("moon.strength")).clamp(0.0, 1.0);
     let glare = (0.75 * n("glare")).clamp(0.0, 1.0);
     let mist = part("mist").clamp(0.0, 20.0);
-    vec![
+    let mut files = vec![
         (
             "lighting/global.json",
             json!({
@@ -126,7 +179,7 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                 "format_version": "1.26.0",
                 "minecraft:water_settings": {
                     "description": { "identifier": "minecraft:default_water" },
-                    "particle_concentrations": { "chlorophyll": 0.35, "suspended_sediment": 0.3, "cdom": 0.25 },
+                    "particle_concentrations": { "chlorophyll": 0.0, "suspended_sediment": 0.0, "cdom": 0.0 },
                     "waves": {
                         "enabled": true, "depth": (0.7 * part("wave.height")).clamp(0.0, 3.0), "direction_increment": 80.0, "frequency": 0.9,
                         "frequency_scaling": 1.2, "mix": 0.2, "octaves": 24, "pull": 0.3, "sampleWidth": 0.02, "shape": 1.6,
@@ -145,7 +198,7 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                     "description": { "identifier": "minecraft:fog_default" },
                     "distance": {
                         "air": { "fog_start": 0.92, "fog_end": 1.0, "fog_color": "#abd2ff", "render_distance_type": "render" },
-                        "water": { "fog_start": 0.0, "fog_end": 60.0, "fog_color": "#44aff5", "render_distance_type": "fixed" },
+                        "water": water_distance("#44aff5"),
                         "weather": { "fog_start": 0.23, "fog_end": 0.7, "fog_color": "#666666", "render_distance_type": "render" },
                         "lava": { "fog_start": 0.0, "fog_end": 0.64, "fog_color": "#991a00", "render_distance_type": "fixed" },
                         "lava_resistance": { "fog_start": 2.0, "fog_end": 4.0, "fog_color": "#991a00", "render_distance_type": "fixed" },
@@ -154,11 +207,11 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                         "density": {
                             "air": { "max_density": (0.012 * mist).min(1.0), "zero_density_height": n("mist.top") + 60.0, "max_density_height": n("mist.top") - 20.0 },
                             "weather": { "max_density": (0.03 * mist).min(1.0), "zero_density_height": 200.0, "max_density_height": 70.0 },
-                            "water": { "max_density": 0.2, "uniform": true },
+                            "water": { "max_density": (0.08 * n("water.deep")).clamp(0.0, 1.0), "zero_density_height": SEA - 8.0, "max_density_height": 0.0 },
                         },
                         "media_coefficients": {
                             "air": { "scattering": [0.02, 0.02, 0.022], "absorption": [0.0, 0.0, 0.0] },
-                            "water": { "scattering": [0.012, 0.022, 0.028], "absorption": [0.18, 0.075, 0.065] },
+                            "water": { "scattering": [0.012, 0.022, 0.028], "absorption": [0.09, 0.05, 0.035] },
                         },
                         "henyey_greenstein_g": { "air": { "henyey_greenstein_g": 0.75 }, "water": { "henyey_greenstein_g": 0.6 } },
                     },
@@ -180,7 +233,9 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                 }
             }),
         ),
-    ]
+    ];
+    files.extend(SHORES.map(|(path, name, color, air)| (path, shore(name, color, air))));
+    files
 }
 
 #[cfg(test)]
@@ -202,6 +257,18 @@ mod tests {
         let waves = &of("water/water.json")["minecraft:water_settings"]["waves"];
         assert_eq!((waves["depth"].as_f64(), waves["speed"].as_f64()), (Some(3.0), Some(0.01)));
         assert_eq!(of("lighting/global.json")["minecraft:lighting_settings"]["sky"]["intensity"], 1.0);
+    }
+
+    #[test]
+    fn water_is_clear_at_the_top_whatever_the_settings() {
+        for owner in ["", "water.deep = 90"] {
+            let all = files(&Look::read(owner).0);
+            let of = |path: &str| &all.iter().find(|f| f.0 == path).unwrap().1;
+            assert_eq!(most(&of("water/water.json")["minecraft:water_settings"]["particle_concentrations"]), 0.0);
+            let haze = &of("fogs/daybreak_default.json")["minecraft:fog_settings"]["volumetric"]["density"]["water"];
+            assert!(haze["zero_density_height"].as_f64().unwrap() < SEA && haze["max_density"].as_f64().unwrap() <= 1.0);
+            assert!(haze.get("uniform").is_none(), "it would be as thick at the top as at the bottom");
+        }
     }
 
     /// The most there is of something anywhere in `v`, whatever the time of day.

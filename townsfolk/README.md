@@ -45,6 +45,10 @@ town about 1,000, a city about 2,000, one afloat about 2,000 and one below the g
 4,000. A kind whose land is rare, such as mushroom fields, is rarer. Below the ground, look
 for the small house over the shaft.
 
+On hills the streets climb gently, with stairs, and go round what is too steep. Where the land
+falls away under a house it stands on posts. That takes a Flint that knows `flint:even_ground`
+(December 2026); an older one lays the streets straight over the land.
+
 Every kind but the floating and the underground one has a pillager camp in its own look.
 
 ## The people
