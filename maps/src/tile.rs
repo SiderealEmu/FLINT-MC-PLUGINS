@@ -10,7 +10,7 @@
 
 use crate::colors;
 use crate::scan::{Chunk, Column};
-use std::collections::HashMap;
+use std::borrow::Cow;
 
 pub const SIDE: usize = 128;
 const AREA: usize = SIDE * SIDE;
@@ -108,17 +108,19 @@ impl Tile {
         self.cells.iter().all(|c| c.block == 0)
     }
 
+    /// Its file, not packed yet: that takes longer than all else, and is done by the job that
+    /// writes it (see `files`).
     pub fn encode(&self) -> Vec<u8> {
         // Only the names still used, in the order they are met.
         let (mut blocks, mut biomes) = (vec![String::new()], Vec::new());
-        let (mut to_block, mut to_biome) = (HashMap::from([(0u16, 0u16)]), HashMap::new());
+        let (mut to_block, mut to_biome) = (vec![None; self.blocks.len()], vec![None; self.biomes.len()]);
         let mut planes = vec![0u8; AREA * 7];
         for (i, c) in self.cells.iter().enumerate().filter(|(_, c)| c.block > 0) {
-            let block = *to_block.entry(c.block).or_insert_with(|| {
+            let block = *to_block[c.block as usize].get_or_insert_with(|| {
                 blocks.push(self.blocks[c.block as usize].clone());
                 (blocks.len() - 1) as u16
             });
-            let biome = *to_biome.entry(c.biome).or_insert_with(|| {
+            let biome = *to_biome[c.biome as usize].get_or_insert_with(|| {
                 biomes.push(self.biomes[c.biome as usize].clone());
                 (biomes.len() - 1) as u8
             });
@@ -127,11 +129,12 @@ impl Tile {
                 planes[p * AREA + i] = v;
             }
         }
-        pack(MAGIC, &Header { blocks, biomes }, &planes)
+        join(MAGIC, &Header { blocks, biomes }, &planes)
     }
 
+    /// From its file, packed or not.
     pub fn decode(file: &[u8]) -> Option<Tile> {
-        let raw = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(file, 4 << 20).ok()?;
+        let raw = if file.starts_with(MAGIC) { Cow::Borrowed(file) } else { Cow::Owned(miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(file, 4 << 20).ok()?) };
         let rest = raw.strip_prefix(MAGIC)?;
         let (len, rest) = rest.split_first_chunk::<4>()?;
         let (head, planes) = rest.split_at_checked(u32::from_le_bytes(*len) as usize)?;
@@ -151,15 +154,15 @@ impl Tile {
     }
 }
 
-/// A file: a mark, a JSON header and bytes, deflated.
-pub fn pack(magic: &[u8; 4], header: &impl serde::Serialize, body: &[u8]) -> Vec<u8> {
+/// What is in a file: a mark, a JSON header and bytes.
+pub fn join(magic: &[u8; 4], header: &impl serde::Serialize, body: &[u8]) -> Vec<u8> {
     let head = serde_json::to_vec(header).unwrap_or_default();
     let mut raw = Vec::with_capacity(head.len() + body.len() + 8);
     raw.extend(magic);
     raw.extend((head.len() as u32).to_le_bytes());
     raw.extend(head);
     raw.extend(body);
-    miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6)
+    raw
 }
 
 #[cfg(test)]
@@ -187,6 +190,9 @@ mod tests {
         assert_eq!(at(&back, 111, 32), (String::new(), 0));
         assert_eq!(back.biomes, ["plains"]);
         assert!(Tile::decode(&t.encode()[..40]).is_none());
+        let packed = crate::files::packed(&t.encode()).into_owned();
+        assert!(packed.len() < 4000 && Tile::decode(&packed) == Some(back.clone()));
+        assert!(Tile::decode(&packed[..40]).is_none());
 
         let mut far = Tile::default();
         far.put_quarter(1, 0, &back);
