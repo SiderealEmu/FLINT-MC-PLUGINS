@@ -640,6 +640,8 @@ SHAPES = {
     # The item that opens the main menu.
     "menu": [("re", "U", 2, 1, 13, 14), ("re", "y", 2, 1, 13, 1), ("re", "y", 2, 14, 13, 14), ("re", "y", 2, 1, 2, 14), ("re", "y", 13, 1, 13, 14),
              ("re", "r", 4, 3, 6, 5), ("re", "e", 9, 3, 11, 5), ("re", "o", 4, 7, 6, 9), ("re", "c", 9, 7, 11, 9), ("re", "w", 4, 11, 11, 12)],
+    # Heft: an anvil that has just landed.
+    "heft": [("po", "d", 2, 4, 13, 4, 13, 6, 10, 8, 5, 8, 2, 6), ("re", "g", 3, 4, 12, 5), ("re", "d", 6, 8, 9, 10), ("re", "g", 4, 11, 11, 12), ("li", "c", 1, 14, 14, 14)],
     # Waystones.
     "portstone": [("re", "d", 3, 8, 12, 13), ("re", "g", 4, 6, 11, 8), ("el", "p", 5, 2, 10, 7), ("pt", "w", 6, 3)],
     "sharestone": [("re", "g", 5, 1, 10, 13), ("re", "d", 3, 12, 12, 14), ("re", "s", 5, 1, 6, 11), ("re", "o", 5, 4, 10, 7)],
@@ -666,7 +668,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep embody emotes essentials fathoms guide=book horizons landmarks lastlight maps pangaea saga skills=star skywright tidewright uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep embody emotes essentials fathoms guide=book heft horizons landmarks lastlight maps pangaea saga skills=star skywright tidewright uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 

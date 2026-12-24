@@ -25,6 +25,8 @@ const SEEN_FROM: f64 = 48.0;
 const AWAKE: f64 = 100.0;
 /// How long a place stays dry to the eye after the ship has left it, for clients that lag.
 const LINGER: u64 = 3;
+/// How far above a rider's feet a seat with no height is.
+const SEAT_UP: f64 = 0.6;
 /// Places a tick the sea fills, and a pump clears by hand and by engine.
 const POUR: f64 = 0.25;
 const PUMP: [f64; 2] = [0.1, 0.3];
@@ -54,6 +56,7 @@ pub struct Ship {
     pub power: Power,
     pub helm_at: Cell,
     pub pilot: Option<i32>,
+    seat: Option<Seat>,
     helm: Helm,
     blades: Vec<Blades>,
     pub awake: bool,
@@ -80,8 +83,38 @@ pub struct Ship {
     log: (f64, f64),
 }
 
+/// What a place in the world is to a hull.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Way {
+    Open,
+    /// She breaks it as she goes through.
+    Brittle,
+    Blocked,
+}
+
 /// What stands in the way of hulls, remembered for a second.
-pub type Known = HashMap<(u8, Cell), bool>;
+pub type Known = HashMap<(u8, Cell), Way>;
+
+fn way(known: &mut Known, dimension: Dimension, at: Cell) -> Way {
+    *known.entry((dims::code(dimension), at)).or_insert_with(|| {
+        let s = server::get_block(BlockPos::in_dimension(dimension, at[0], at[1], at[2]));
+        if blocks::is_brittle(&s) {
+            Way::Brittle
+        } else if blocks::is_open(&s) {
+            Way::Open
+        } else {
+            Way::Blocked
+        }
+    })
+}
+
+/// Where the one at the wheel sits: they go with her whatever she runs into, and do not walk.
+struct Seat {
+    who: i32,
+    entity: i32,
+    /// Where their feet are on her.
+    at: [f64; 3],
+}
 
 /// The hull of one ship as others run into it.
 pub struct Obstacle {
@@ -173,6 +206,7 @@ impl Ship {
             power: s.power,
             helm_at,
             pilot: None,
+            seat: None,
             helm: Helm::default(),
             blades: Vec::new(),
             awake: false,
@@ -327,7 +361,7 @@ impl Ship {
     }
 
     pub fn owns(&self, entity: i32) -> bool {
-        self.blades.iter().any(|b| b.entity == entity)
+        self.blades.iter().any(|b| b.entity == entity) || self.seat.as_ref().is_some_and(|s| s.entity == entity)
     }
 
     fn blades_at(&self, c: Cell, way: Direction, m: &Motion) -> Location {
@@ -337,12 +371,17 @@ impl Ship {
         Location { yaw: m.yaw as f32, ..Location::in_dimension(self.dimension, x, y, z) }
     }
 
-    fn turn_blades(&mut self, moved: bool) {
-        let ahead = Motion {
+    /// Where she will be when what is sent now has glided there.
+    fn ahead(&self) -> Motion {
+        Motion {
             pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i] * GLIDE),
             yaw: self.m.yaw + self.m.spin * GLIDE,
             ..self.m
-        };
+        }
+    }
+
+    fn turn_blades(&mut self, moved: bool) {
+        let ahead = self.ahead();
         let throttle = self.helm.throttle;
         for i in 0..self.blades.len() {
             let b = &self.blades[i];
@@ -370,13 +409,55 @@ impl Ship {
     pub fn take_helm(&mut self, p: &Player) {
         self.let_go();
         self.pilot = Some(p.id);
-        p.hold_still(true);
+        let at = self.aboard(&p.location).unwrap_or_else(|| {
+            let [x, y, z] = self.helm_at.map(|v| v as f64);
+            [x, y + 0.5, z]
+        });
+        // On Bedrock an empty text display is a stand at no size, which people can sit on.
+        let data = format!("{{Tags:[\"{TAG}\"],teleport_duration:{},background:0,text:\"\"}}", GLIDE as i32);
+        let sits = server::spawn_entity("minecraft:text_display", self.seat_at(at, &self.m), Some(&data)).and_then(|entity| {
+            self.seat = Some(Seat { who: p.id, entity, at });
+            server::mount(p.id, entity)
+        });
+        if let Err(e) = sits {
+            warn!("{} has to stand at the wheel of {}: {e}", p.name, self.name);
+            self.leave_seat();
+            p.hold_still(true);
+        }
+    }
+
+    fn seat_at(&self, at: [f64; 3], m: &Motion) -> Location {
+        let [x, y, z] = sea::place(m, [at[0], at[1] + SEAT_UP, at[2]]);
+        Location::in_dimension(self.dimension, x, y, z)
+    }
+
+    /// Where on her somebody stands or sits, if they are aboard.
+    pub fn place_of(&self, p: &Player) -> Option<[f64; 3]> {
+        match &self.seat {
+            Some(s) if s.who == p.id => Some(s.at),
+            _ => self.aboard(&p.location),
+        }
+    }
+
+    /// The seat goes, and whoever sat on it stands on the deck.
+    fn leave_seat(&mut self) {
+        let Some(s) = self.seat.take() else { return };
+        let to = self.spot(s.at);
+        server::dismount(s.who);
+        server::remove_entity(s.entity);
+        // Not somebody who died, or whom something took away.
+        if let Some(p) = server::online_players().into_iter().find(|p| p.id == s.who) {
+            if p.health > 0.0 && p.location.dimension == to.dimension && p.location.distance(&to) < 6.0 {
+                server::teleport(p.id, Location { y: to.y + 0.08, yaw: p.location.yaw, pitch: p.location.pitch, ..to });
+            }
+        }
     }
 
     pub fn let_go(&mut self) {
         if let Some(who) = self.pilot.take() {
             server::hold_still(who, false);
         }
+        self.leave_seat();
         self.helm = Helm::default();
     }
 
@@ -384,7 +465,11 @@ impl Ship {
     fn hear_pilot(&mut self, players: &[Player]) -> bool {
         let Some(who) = self.pilot else { return false };
         let at = self.spot(self.helm_at.map(|v| v as f64));
-        let there = players.iter().find(|p| p.id == who).filter(|p| !p.sneaking && p.health > 0.0 && p.location.dimension == self.dimension && p.location.distance(&at) < 6.0);
+        let there = players
+            .iter()
+            .find(|p| p.id == who)
+            .filter(|p| !p.sneaking && p.health > 0.0 && p.location.dimension == self.dimension && p.location.distance(&at) < 6.0)
+            .filter(|_| self.seat.as_ref().is_none_or(|s| server::vehicle(who) == Some(s.entity)));
         let (Some(_), Some(k)) = (there, server::held_keys(who)) else {
             self.let_go();
             return false;
@@ -428,7 +513,6 @@ impl Ship {
 
     /// How many places her hull has in common with the world, or with other ships.
     fn bumps(&self, known: &mut Known, others: &[Obstacle], m: &Motion) -> usize {
-        let d = dims::code(self.dimension);
         let mine = reach(&self.hull);
         let near: Vec<&Obstacle> = others
             .iter()
@@ -444,9 +528,7 @@ impl Ship {
             for x in &xs[..ends(xs)] {
                 for y in &ys[..ends(ys)] {
                     for z in &zs[..ends(zs)] {
-                        let at = [*x, *y, *z];
-                        let open = *known.entry((d, at)).or_insert_with(|| blocks::is_open(&server::get_block(BlockPos::in_dimension(self.dimension, at[0], at[1], at[2]))));
-                        n += !open as usize;
+                        n += (way(known, self.dimension, [*x, *y, *z]) == Way::Blocked) as usize;
                     }
                 }
             }
@@ -490,6 +572,23 @@ impl Ship {
             self.m.spin = 0.0;
             if self.bumps(known, others, &to(&self.m, [true; 3], false)) > now {
                 self.m.vel = [0.0; 3];
+            }
+        }
+    }
+
+    /// Breaks the lily pads and the like that she goes over, also those just over her deck.
+    fn brush_aside(&self, known: &mut Known) {
+        let next = Motion { pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i]), yaw: self.m.yaw + self.m.spin, ..self.m };
+        for c in &self.hull.skin {
+            let [x, y, z] = sea::place(&next, c.map(|v| v as f64));
+            let (x, z) = ([(x - 0.5).floor() as i32, (x + 0.5).floor() as i32], [(z - 0.5).floor() as i32, (z + 0.5).floor() as i32]);
+            for y in (y - 0.5).floor() as i32..=(y + 1.4).floor() as i32 {
+                for (x, z) in [(x[0], z[0]), (x[0], z[1]), (x[1], z[0]), (x[1], z[1])] {
+                    if way(known, self.dimension, [x, y, z]) == Way::Brittle {
+                        server::break_block(BlockPos::in_dimension(self.dimension, x, y, z), true);
+                        known.insert((dims::code(self.dimension), [x, y, z]), Way::Open);
+                    }
+                }
             }
         }
     }
@@ -578,6 +677,12 @@ impl Ship {
             self.log.1 = self.log.1.max(self.sunk());
         }
         let moving = v != [0.0; 3] || self.m.spin != 0.0;
+        if moving {
+            self.brush_aside(known);
+        }
+        if let Some(seat) = self.seat.as_ref().filter(|_| moving || !same) {
+            server::teleport(seat.entity, self.seat_at(seat.at, &self.ahead()));
+        }
         self.turn_blades(moving || !same);
         self.draw_veil(tick);
         true

@@ -50,6 +50,14 @@ pub fn lock(id: i32, locked: bool) {
     });
 }
 
+/// A structure came back under another number.
+pub fn relock(old: i32, new: i32) {
+    if moving(old) {
+        lock(old, false);
+        lock(new, true);
+    }
+}
+
 fn moving(id: i32) -> bool {
     LOCKED.with(|l| l.borrow().contains(&id))
 }
@@ -86,6 +94,8 @@ pub const MAX_BLOCKS: usize = 2048;
 pub const MAX_CHASSIS_RANGE: u8 = 16;
 /// How far apart the corners of one patch of glue can be (`SuperGlueSelectionHandler`).
 const GLUE_RANGE: i32 = 24;
+/// Ticks in which a second click on the same block is taken for the first one held down.
+const GLUE_REPEAT: u64 = 10;
 
 /// A patch of super glue (`SuperGlueEntity`): the blocks in the box stick to each other.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -609,6 +619,7 @@ pub fn land(c: &mut Create, id: i32) -> bool {
         let k = (dim, place(r));
         c.chassis.insert(k, Chassis { sticky, range: ch.range });
         save_chassis(c, &k);
+        show_sticky(c, &k);
     }
     let moved: Vec<((String, Pos), String)> = MOVING_FILTERS.with(|m| {
         let mut m = m.borrow_mut();
@@ -1151,7 +1162,7 @@ pub fn rekey(c: &mut Create, old: i32, new: i32) {
 }
 
 pub fn uuid(id: i32) -> String {
-    server::get_entity(id).map(|e| e.uuid).unwrap_or_default()
+    server::get_entity(id).map(|e| e.uuid).or_else(|| crate::away::name(id)).unwrap_or_default()
 }
 
 /// Sends a structure straight on at `v` blocks a tick.
@@ -1195,6 +1206,41 @@ pub fn tops(set: &HashSet<Pos>) -> Vec<Pos> {
     set.iter().filter(|p| !set.contains(&p.offset(Dir::Up))).copied().collect()
 }
 
+/// The end of a linear chassis's own picture that faces `d` (top or bottom), the chassis lying
+/// along `axis`: the picture has its top up and is turned as a log is.
+fn picture_side(axis: Axis, d: Dir) -> &'static str {
+    use Dir::*;
+    match (axis, d) {
+        (Axis::Y, Up) | (Axis::Z, North) | (Axis::X, East) => "top",
+        _ => "bottom",
+    }
+}
+
+/// The chassis at `k` shows slime on its sticky sides.
+pub fn show_sticky(c: &Create, k: &Key) {
+    let pos = state::block_pos(k);
+    let now = server::get_block(pos);
+    if !is_chassis(world::id(&now)) {
+        return;
+    }
+    let axis = axis_of(&now);
+    let ch = chassis_of(c, k.0, k.1);
+    let mut want = now.clone();
+    let sides: Vec<Dir> = Dir::ALL.into_iter().filter(|d| glueable(&now, *d)).collect();
+    if world::id(&now) == RADIAL {
+        let n = sides.iter().filter(|d| ch.sticky & bit(**d) != 0).count();
+        want = world::with_prop(&want, "sticky", if n == 0 { "none" } else if n == sides.len() { "all" } else { "some" });
+    } else {
+        for d in sides {
+            let prop = format!("sticky_{}", picture_side(axis, d));
+            want = world::with_prop(&want, &prop, if ch.sticky & bit(d) != 0 { "true" } else { "false" });
+        }
+    }
+    if want != now {
+        let _ = server::set_block(pos, &want);
+    }
+}
+
 /// A chassis or glue block changed: chassis are remembered with their sticky sides.
 pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     let k = state::key(&pos);
@@ -1226,6 +1272,9 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str)
             }
             c.chassis.insert(k, ch);
             save_chassis(c, &k);
+            show_sticky(c, &k);
+            let sides: Vec<&str> = Dir::ALL.into_iter().filter(|d| ch.sticky & bit(*d) != 0).map(|d| d.name()).collect();
+            server::send_action_bar(player.id, &format!("§6Chassis§7: sticky §f{}", if sides.is_empty() { "nowhere".to_string() } else { sides.join(", ") }));
             let sound = if slime { "minecraft:block.slime_block.place" } else { "minecraft:block.slime_block.break" };
             server::play_sound(sound, state::block_pos(&k).center(), 0.5, 1.0, None);
             return true;
@@ -1247,6 +1296,15 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str)
     }
     if held != GLUE {
         return false;
+    }
+    // A click again on the block just clicked, soon after, is the button still held (Bedrock
+    // repeats it every few ticks), not a second corner: the box would be one block.
+    let now = c.tick;
+    if let Some((last, at)) = c.glue_last.insert(player.id, (k, now)) {
+        if last == k && now.saturating_sub(at) < GLUE_REPEAT {
+            c.glue_last.insert(player.id, (k, at));
+            return true;
+        }
     }
     if player.sneaking {
         let before = c.glue.len();
@@ -1292,6 +1350,69 @@ pub fn range_form(c: &mut Create, k: Key, range: f32) {
     ch.range = (range as u8).clamp(1, MAX_CHASSIS_RANGE);
     c.chassis.insert(k, ch);
     save_chassis(c, &k);
+}
+
+/// `SuperGlueSelectionHandler`: a player holding super glue sees green outlines, of the
+/// box being picked (from the first corner to the block looked at) or, before a first
+/// corner, of the glued boxes near them.
+pub fn glue_tick(c: &mut Create) {
+    if c.tick % 10 != 0 {
+        return;
+    }
+    for p in server::online_players() {
+        if p.held_item.as_ref().is_none_or(|s| s.id != GLUE) {
+            if c.glue_first.contains_key(&p.id) && p.held_item.is_some() {
+                // Switched to something else: Create drops the half-made selection.
+                c.glue_first.remove(&p.id);
+            }
+            continue;
+        }
+        let dim = state::key(&BlockPos::in_dimension(p.location.dimension, 0, 0, 0)).0;
+        let looked = world::looked_at(&p, 6.0).map(|b| state::key(&b)).filter(|k| k.0 == dim);
+        if let Some(first) = c.glue_first.get(&p.id).copied().filter(|f| f.0 == dim) {
+            let b = looked.map(|k| k.1).unwrap_or(first.1);
+            let far = (first.1.x - b.x).abs() > GLUE_RANGE || (first.1.y - b.y).abs() > GLUE_RANGE || (first.1.z - b.z).abs() > GLUE_RANGE;
+            let g = Glue { dim, min: Pos::new(first.1.x.min(b.x), first.1.y.min(b.y), first.1.z.min(b.z)), max: Pos::new(first.1.x.max(b.x), first.1.y.max(b.y), first.1.z.max(b.z)) };
+            outline(&g, if far { "minecraft:angry_villager" } else { "minecraft:happy_villager" }, p.id);
+            continue;
+        }
+        let (px, py, pz) = (p.location.x as i32, p.location.y as i32, p.location.z as i32);
+        let mut near: Vec<Glue> = c
+            .glue
+            .iter()
+            .filter(|g| g.dim == dim && g.min.x - 16 <= px && px <= g.max.x + 16 && g.min.y - 16 <= py && py <= g.max.y + 16 && g.min.z - 16 <= pz && pz <= g.max.z + 16)
+            .copied()
+            .collect();
+        // The one looked at first; a few at most, since Bedrock is sent each particle alone.
+        near.sort_by_key(|g| !looked.is_some_and(|k| g.contains(k.0, k.1)));
+        for g in near.iter().take(3) {
+            outline(g, "minecraft:happy_villager", p.id);
+        }
+    }
+}
+
+/// Particles along the twelve edges of a box of blocks, one a block, for one player.
+fn outline(g: &Glue, particle: &str, player: i32) {
+    let lo = [g.min.x as f64, g.min.y as f64, g.min.z as f64];
+    let hi = [g.max.x as f64 + 1.0, g.max.y as f64 + 1.0, g.max.z as f64 + 1.0];
+    let dimension = state::dimension(g.dim);
+    // A big box gets its particles further apart: about 150 at most.
+    let length: f64 = (0..3).map(|i| 4.0 * (hi[i] - lo[i])).sum();
+    let step = (length / 150.0).ceil().max(1.0);
+    for i in 0..3 {
+        let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+        let n = ((hi[i] - lo[i]) / step).ceil() as i32;
+        for (a, b) in [(lo[j], lo[k]), (lo[j], hi[k]), (hi[j], lo[k]), (hi[j], hi[k])] {
+            for t in 0..=n {
+                let mut at = [0.0; 3];
+                at[i] = (lo[i] + t as f64 * step).min(hi[i]);
+                at[j] = a;
+                at[k] = b;
+                let loc = Location { dimension, x: at[0], y: at[1], z: at[2], yaw: 0.0, pitch: 0.0 };
+                let _ = server::spawn_particle(particle, loc, 1, Vec3::new(0.0, 0.0, 0.0), 0.0, Some(player));
+            }
+        }
+    }
 }
 
 /// Slime drips round the edges of a glued box, so it can be seen.

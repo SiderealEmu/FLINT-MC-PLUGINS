@@ -1,0 +1,15 @@
+name = "Heft"
+summary = "Dropped items lie on the ground"
+about = """
+Things you drop tumble through the air, land and stay lying there, instead of floating and turning above the ground.
+"""
+adds = [
+  "Swords and paper lie flat, blocks stand on one side, and stacks are small piles",
+  "Iron, stone and anvils fall fast, land with a thud and hardly slide",
+  "Feathers, paper and leaves drift down",
+  "In still water heavy things sink and the others bob on top",
+]
+start = """
+There is nothing to do. Walk over things to pick them up, as always.
+"""
+owner = "Without it, items float above the ground again. None are lost. Weight, sounds and sinking can be switched off one by one in plugins/heft/config.toml."

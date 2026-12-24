@@ -47,6 +47,11 @@ pub struct Mount {
     /// line up, and `off` is where its middle was from the carts' midpoint when picked up.
     pub partner: Option<i32>,
     pub off: (f64, f64),
+    /// The cart's uuid and where it was last, to find it again after it was away.
+    pub uuid: String,
+    pub last: Location,
+    /// Ticks the cart has been missing with players about.
+    pub gone: u8,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -167,7 +172,7 @@ fn assemble(c: &mut Create, k: Key, cart: &Entity, rail: &str) -> Result<(), Str
         }
         None => (heading, (0.0, 0.0), None),
     };
-    c.mounts.insert(cart.id, Mount { id, mode, rise: mid.y - cart.location.y, heading, start: heading, partner, off });
+    c.mounts.insert(cart.id, Mount { id, mode, rise: mid.y - cart.location.y, heading, start: heading, partner, off, uuid: cart.uuid.clone(), last: cart.location, gone: 0 });
     if let Some(p) = partner {
         crate::coupling::carrying(cart.id, p);
     }
@@ -233,6 +238,9 @@ fn wrap(a: f64) -> f64 {
     a
 }
 
+/// How many ticks a cart may be missing with players about before its load is put down.
+const PATIENCE: u8 = 4;
+
 thread_local! {
     /// Carts held by a storage interface, and how they were going.
     static HELD: std::cell::RefCell<std::collections::HashMap<i32, Vec3>> = Default::default();
@@ -297,6 +305,18 @@ pub fn tick(c: &mut Create) {
     for cart in carts {
         let Some(m) = c.mounts.get(&cart).cloned() else { continue };
         let Some(e) = server::get_entity(cart) else {
+            // Put away with its chunk, nobody being near: it comes back as another entity.
+            if let Some(back) = server::entities_near(m.last, 3.0).into_iter().find(|e| e.uuid == m.uuid) {
+                c.mounts.remove(&cart);
+                c.mounts.insert(back.id, Mount { last: back.location, gone: 0, ..m });
+                continue;
+            }
+            if m.gone < PATIENCE || crate::away::any([m.id]) {
+                if let Some(mm) = c.mounts.get_mut(&cart) {
+                    mm.gone = mm.gone.saturating_add(world::in_play(&m.last) as u8);
+                }
+                continue;
+            }
             // The cart is gone: the structure is put down where it is.
             if let Some(st) = server::get_structure(m.id) {
                 let at = st.at;
@@ -307,6 +327,12 @@ pub fn tick(c: &mut Create) {
             c.mounts.remove(&cart);
             continue;
         };
+        if let Some(mm) = c.mounts.get_mut(&cart) {
+            (mm.last, mm.gone) = (e.location, 0);
+        }
+        if crate::away::any([m.id]) {
+            continue;
+        }
         // Shared with a coupled cart: between the two, turned the way they line up.
         if let Some(p) = m.partner.and_then(server::get_entity) {
             let l = e.location;
@@ -516,7 +542,8 @@ pub fn place(c: &mut Create, player: &Player, rail: BlockPos, held: &ItemStack) 
     };
     let heading = rail_heading(&server::get_block(rail));
     let rise = 0.5 - 0.0625;
-    c.mounts.insert(cart, Mount { id, mode: 0, rise, heading, start: heading, partner: None, off: (0.0, 0.0) });
+    let last = state::block_pos(&k).center();
+    c.mounts.insert(cart, Mount { id, mode: 0, rise, heading, start: heading, partner: None, off: (0.0, 0.0), uuid: contraption::uuid(cart), last, gone: 0 });
     if player.game_mode != GameMode::Creative {
         server::take_item(player.id, ITEM, 1);
     }

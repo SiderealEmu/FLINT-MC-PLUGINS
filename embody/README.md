@@ -13,7 +13,7 @@ sitting as you do. The hand and what it holds stay as they are.
 Nothing is drawn while you swim, crawl, glide, sleep or watch as a spectator, and the head and arms are
 never drawn: you would look at them from inside.
 
-Flint does the drawing (`Content::own_body` in its plugin API, 0.100 and newer; the files are made in
+Flint does the drawing (`Content::own_body` in its plugin API, 0.101 and newer; the files are made in
 `src/plugin/own_body.rs` there). This plugin asks for it and keeps who does not want it.
 
 ## Tests

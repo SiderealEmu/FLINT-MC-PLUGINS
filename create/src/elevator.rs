@@ -79,13 +79,15 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
 
 /// After a restart a cabin is put down where it is, to the nearest block.
 fn restore(c: &mut Create) {
-    for (_, uuid) in std::mem::take(&mut c.elevator_orphans) {
+    for (k, uuid) in std::mem::take(&mut c.elevator_orphans) {
         if let Some(id) = contraption::find(&uuid) {
             if let Some(st) = server::get_structure(id) {
                 let at = st.at;
                 let _ = server::move_structure(id, Vec3::new(at.x, (at.y - 0.5).round() + 0.5, at.z), Turn::NONE, 0);
             }
             contraption::land(c, id);
+        } else if crate::away::wait_for(&k, &uuid) {
+            c.elevator_orphans.push((k, uuid));
         }
     }
 }
@@ -250,6 +252,9 @@ pub fn tick(c: &mut Create) {
         }
         let Some(e) = c.elevators.get(&k).cloned() else { continue };
         let Some(mut r) = e.run else { continue };
+        if crate::away::any([r.id]) {
+            continue;
+        }
         let speed = if c.parts.get(&k).is_some_and(|p| p.part.kind == Kind::ElevatorPulley) { c.speed_at(&k) } else { 0.0 };
         let target = e.target.map(|t| t as f64).unwrap_or(r.y.round());
         let diff = (target - r.y) as f32;

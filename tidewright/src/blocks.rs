@@ -76,7 +76,7 @@ pub fn is_water(state: &str) -> bool {
 fn is_undergrowth(p: &str) -> bool {
     const PLANTS: &[&str] = &[
         "short_grass", "tall_grass", "fern", "large_fern", "dead_bush", "vine", "snow", "fire", "dandelion", "poppy", "sugar_cane", "leaf_litter",
-        "lily_pad", "bush", "firefly_bush", "short_dry_grass", "tall_dry_grass", "glow_lichen", "sea_pickle", "light", "structure_void",
+        "lily_pad", "frogspawn", "bush", "firefly_bush", "short_dry_grass", "tall_dry_grass", "glow_lichen", "sea_pickle", "light", "structure_void",
     ];
     PLANTS.contains(&p) || p.ends_with("_tulip") || p.ends_with("_coral") || p.ends_with("_coral_fan") || p.ends_with("_coral_wall_fan")
 }
@@ -84,6 +84,12 @@ fn is_undergrowth(p: &str) -> bool {
 /// Whether a hull can move through a block of the world.
 pub fn is_open(state: &str) -> bool {
     is_air(state) || is_water(state) || id(state) == "minecraft:lava" || is_undergrowth(path(state))
+}
+
+/// Things a hull breaks as it goes over them, as a boat breaks lily pads: people aboard would
+/// run into them otherwise.
+pub fn is_brittle(state: &str) -> bool {
+    matches!(id(state), "minecraft:lily_pad" | "minecraft:sea_pickle" | "minecraft:snow")
 }
 
 /// The land itself, which never becomes part of a ship: a ship that lies on the ground must

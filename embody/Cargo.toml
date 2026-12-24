@@ -10,5 +10,5 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# (Newer than what the others are built with: 0.100 lets a plugin show players their body.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "c6d9d0408c2db6e597d68f68daa58b3f0e466dab" }
+# (Newer than what the others are built with: 0.101 lets a plugin show players their body.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5ac2c86347085d3fe3bbf5f944e40763a34a7279" }
