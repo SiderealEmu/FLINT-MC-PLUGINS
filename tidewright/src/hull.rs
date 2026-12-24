@@ -4,8 +4,10 @@
 //! there is such a block, they count from the helm.
 
 use crate::blocks;
+use crate::known::QuickBuild;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 pub type Cell = [i32; 3];
 
@@ -121,6 +123,8 @@ pub struct Hull {
     ways: HashMap<Cell, Way>,
     /// Blocks with open water on some side of them.
     pub skin: Vec<Cell>,
+    /// The same blocks, to look one up; other ships run into them.
+    pub shell: Arc<HashSet<Cell, QuickBuild>>,
     /// Blocks with none: they stand in the dry, like the machines in an engine room.
     pub core: Vec<Cell>,
 }
@@ -261,6 +265,7 @@ impl Hull {
         let kept = |c: &Cell| inside.contains(c) || self.blocks.contains_key(c);
         (self.skin, self.core) = self.blocks.keys().partition(|c| SIDES.iter().any(|s| !kept(&add(**c, *s))));
         self.skin.sort_unstable();
+        self.shell = Arc::new(self.skin.iter().copied().collect());
         self.core.sort_unstable();
     }
 
