@@ -16,7 +16,10 @@ use std::f64::consts::TAU;
 const NEAR: f64 = 24.0;
 const FAR: f64 = 46.0;
 const GONE: f64 = 112.0;
-/// How many animals and monsters of ours there may be within 64 blocks of a player.
+/// How far around a swimmer they mind.
+const MINDS: f64 = 26.0;
+/// How many animals and monsters of ours there may be this near a player.
+const COUNTS: f64 = 64.0;
 const ANIMALS: f64 = 16.0;
 const MONSTERS: f64 = 4.0;
 /// How far an eel's shock reaches.
@@ -45,6 +48,20 @@ pub struct Life {
     spawns: bool,
 }
 
+/// Players who stand together, and which of ours are around them: looked up when first asked for.
+struct Crowd {
+    middle: Location,
+    spread: f64,
+    ours: Option<Vec<(Location, &'static Creature)>>,
+}
+
+impl Crowd {
+    fn ours(&mut self) -> &[(Location, &'static Creature)] {
+        let (middle, far) = (self.middle, COUNTS + self.spread);
+        self.ours.get_or_insert_with(|| server::entities_near(middle, far).iter().filter_map(|e| Some((e.location, creatures::of(&e.kind)?))).collect())
+    }
+}
+
 impl Life {
     pub fn new(rules: config::Life, rng: Rng) -> Life {
         Life { rules, rng, guests: HashSet::new(), angry: HashMap::new(), charged: HashMap::new(), shocks: Vec::new(), aired: HashMap::new(), stung: HashMap::new(), chasing: HashSet::new(), bitten: HashMap::new(), calm: false, spawns: true }
@@ -55,28 +72,33 @@ impl Life {
         for (_, id) in self.shocks.extract_if(.., |s| s.0 <= now).collect::<Vec<_>>() {
             self.shock(id, players);
         }
-        let swimmers: Vec<&Player> = players.iter().filter(|p| p.location.dimension == Dimension::Overworld && wet(p)).collect();
+        let (swimmers, dry): (Vec<&Player>, Vec<&Player>) = players.iter().filter(|p| p.location.dimension == Dimension::Overworld).partition(|p| wet(p));
         if now % 600 < 10 {
             self.calm = peaceful();
             self.spawns = server::game_rule("spawn_mobs").as_deref() != Some("false");
             self.sweep(players);
         }
+        let places: Vec<Location> = swimmers.iter().map(|p| p.location).collect();
+        let near = around(&places, MINDS, |e| e.health > 0.0 && creatures::of(&e.kind).is_some());
         for p in &swimmers {
-            self.mind(p, now);
+            self.mind(p, &near, now);
         }
         let up = !self.calm;
-        for p in players.iter().filter(|p| up && fights(p) && p.location.dimension == Dimension::Overworld && !wet(p)) {
+        for p in dry.into_iter().filter(|p| up && fights(p)) {
             self.patrol(p, now);
         }
         if self.spawns && now % 40 < 10 {
-            for p in players.iter().filter(|p| p.location.dimension == Dimension::Overworld && p.game_mode != GameMode::Spectator) {
-                self.bring(p);
+            let here: Vec<&Player> = players.iter().filter(|p| p.location.dimension == Dimension::Overworld && p.game_mode != GameMode::Spectator).collect();
+            let places: Vec<Location> = here.iter().map(|p| p.location).collect();
+            let mut crowds: Vec<Crowd> = crowd::groups(&places, TOGETHER).into_iter().map(|(middle, spread)| Crowd { middle, spread, ours: None }).collect();
+            for p in here {
+                self.bring(p, &mut crowds);
             }
         }
     }
 
     /// Something comes into the water around a player, or not.
-    fn bring(&mut self, p: &Player) {
+    fn bring(&mut self, p: &Player, crowds: &mut [Crowd]) {
         let (a, r) = (self.rng.unit() * TAU, NEAR + self.rng.unit() * (FAR - NEAR));
         let lift = -20.0 + self.rng.unit() * 34.0;
         let mut at = Location { yaw: (a.to_degrees() % 360.0) as f32, pitch: 0.0, ..p.location.offset(a.cos() * r, lift, a.sin() * r) };
@@ -97,11 +119,12 @@ impl Life {
             let Some(f) = floor(&at, 30) else { return };
             at = f;
         }
-        let around = server::entities_near(p.location, 64.0);
-        let count = |monsters: bool| around.iter().filter(|e| creatures::of(&e.kind).is_some_and(|c| c.is_monster() == monsters)).count() as f64;
+        let Some(crowd) = crowds.iter_mut().find(|c| c.middle.distance(&p.location) <= c.spread) else { return };
+        let near: Vec<&Creature> = crowd.ours().iter().filter(|(l, _)| l.distance(&p.location) <= COUNTS).map(|(_, c)| *c).collect();
+        let count = |monsters: bool| near.iter().filter(|c| c.is_monster() == monsters).count() as f64;
         let (animals, monsters) = (count(false) < ANIMALS * self.rules.animals, !self.calm && count(true) < MONSTERS * self.rules.monsters);
         // One whale is enough of a wonder.
-        let whale = around.iter().any(|e| e.kind == "fathoms:bluewhale");
+        let whale = near.iter().any(|c| c.id == "bluewhale");
         let y = at.y as i32;
         let share = |c: &Creature| match () {
             _ if !(if c.is_monster() { monsters } else { animals }) => 0,
@@ -133,6 +156,9 @@ impl Life {
             if let Ok(id) = server::spawn_entity(&c.kind(), spot, None) {
                 let _ = server::set_saved(id, false);
                 self.guests.insert(id);
+                for ours in crowds.iter_mut().filter_map(|c| c.ours.as_mut()) {
+                    ours.push((spot, c));
+                }
             }
         }
     }
@@ -168,18 +194,18 @@ impl Life {
     }
 
     /// What those around a swimmer do about them.
-    fn mind(&mut self, p: &Player, now: u64) {
+    fn mind(&mut self, p: &Player, near: &[Entity], now: u64) {
         let prey = fights(p) && !self.calm;
-        for e in server::entities_near(p.location, 26.0) {
-            let Some(c) = creatures::of(&e.kind).filter(|_| e.health > 0.0) else { continue };
+        for e in near {
+            let far = e.location.distance(&p.location);
+            let Some(c) = creatures::of(&e.kind).filter(|_| far <= MINDS) else { continue };
             if c.like == "minecraft:dolphin" && self.aired.get(&e.id).is_none_or(|t| now > t + 2400) {
                 self.aired.insert(e.id, now);
                 let _ = server::merge_entity_data(e.id, "{Air:4800s,Moistness:2400}");
             }
             if c.id == "bluewhale" && self.rng.chance(1.0 / 60.0) {
-                sing(&e);
+                sing(e);
             }
-            let far = e.location.distance(&p.location);
             if c.way == Way::Stings {
                 // Its bell hangs about a block above its feet.
                 if prey && far < 1.7 * c.scale && self.stung.get(&p.id).is_none_or(|t| now > t + 30) {
@@ -209,7 +235,7 @@ impl Life {
                 continue;
             }
             // Left to itself, a dolphin of the game would rather play than go at anybody.
-            self.chase(&e, p, 1.1 + 0.6 * c.scale, c.damage as f32, now);
+            self.chase(e, p, 1.1 + 0.6 * c.scale, c.damage as f32, now);
             if c.way == Way::Shocks && far < SHOCK - 0.5 && self.charged.get(&e.id).is_none_or(|t| now > *t) {
                 self.charged.insert(e.id, now + 110);
                 self.shocks.push((now + 20, e.id));
