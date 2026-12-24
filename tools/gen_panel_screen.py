@@ -19,6 +19,10 @@ A button's text starts with letters that are not for reading, always as many:
      4  its bar, textures/flint_panels/bar_<b05_>.png, or "none"
      8  its box, textures/flint_panels/box_<grey____>.png
 
+A fifth, `scene`, shows a looping animation (textures/flint_panels/scene/<button 0>.png, with its
+steps in the .json of the same name) over a text. The game's own tips are animated in this way
+(`ui/game_tip_screen.json`), so what the game does with them it does with ours.
+
 A fourth screen, `items`, is `cards` with pictures from anywhere in the packs, the game's own too.
 Its first letters are PATH instead of 24: a path under textures/, a Z if the picture is a strip of
 several of which the first counts, and capitals that fill it up: A, BB, CCCC and so on, each at
@@ -184,11 +188,12 @@ def screen():
             "controls": [
                 {"plain@server_form.long_form": {"bindings": [
                     {"binding_name": "#title_text"},
-                    view("(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text) and ((#title_text - 'flint:text:') = #title_text) and ((#title_text - 'flint:items:') = #title_text))", "#visible"),
+                    view("(((#title_text - 'flint:cards:') = #title_text) and ((#title_text - 'flint:rows:') = #title_text) and ((#title_text - 'flint:text:') = #title_text) and ((#title_text - 'flint:items:') = #title_text) and ((#title_text - 'flint:scene:') = #title_text))", "#visible"),
                 ]}},
                 {"cards@server_form.flint_panel": {"$mark": "flint:cards:", "$middle": "server_form.flint_cards"}},
                 {"rows@server_form.flint_panel": {"$mark": "flint:rows:", "$middle": "server_form.flint_rows"}},
                 {"text@server_form.flint_panel": {"$mark": "flint:text:", "$middle": "server_form.flint_text", "$about": False}},
+                {"scene@server_form.flint_panel": {"$mark": "flint:scene:", "$middle": "server_form.flint_scene", "$about": False}},
                 {"items@server_form.flint_item_panel": {"$mark": "flint:items:", "$middle": "server_form.flint_items"}},
             ],
         },
@@ -212,6 +217,27 @@ def screen():
                     "layer": 2, "size": ["100% - 6px", "100% + 8px"], **at(1, -10), "$show_background": False, "$scrolling_content": "server_form.flint_words",
                     "$scroll_size": [5, "100% - 4px"], "$scrolling_pane_size": ["100% - 4px", "100% - 2px"], "$scrolling_pane_offset": [0, 0],
                     "$scroll_bar_right_padding_size": [0, 0],
+                }},
+            ],
+        },
+        "flint_scene_steps": {"anim_type": "aseprite_flip_book", "initial_uv": [0, 0]},
+        "flint_scene": {
+            "type": "panel", "size": [SIDE, 5 * CELL[1]],
+            "controls": [
+                {"stage": stack("vertical", [220, 112], [{"place": {
+                    "type": "panel", "size": [220, 112], "collection_index": 0,
+                    "controls": [
+                        {"edge": picture("sunk", layer=1, size=["100%", "100%"])},
+                        {"moving": {
+                            "type": "image", "layer": 2, "size": [216, 108], **at(2, 2), "texture": "#texture", "uv": "@server_form.flint_scene_steps", "uv_size": [288, 144],
+                            "disable_anim_fast_forward": True,
+                            "bindings": [TEXT, view("('textures/flint_panels/scene/' + #form_button_text)", "#texture")],
+                        }},
+                    ],
+                }}], **at(32, -16))},
+                {"words": {
+                    "type": "label", "layer": 2, "size": [SIDE, 34], **at(2, 100), "text": "#form_text", "color": [1.0, 1.0, 1.0],
+                    "bindings": [{"binding_name": "#form_text"}],
                 }},
             ],
         },

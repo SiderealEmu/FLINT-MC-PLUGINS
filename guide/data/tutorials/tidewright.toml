@@ -1,0 +1,21 @@
+[[lesson]]
+name = "Your first boat"
+about = "A hull, a Ship's Wheel, oars or sails"
+items = ["helm", "oar", "canvas", "rudder"]
+[[lesson.step]]
+scene = "tidewright_build"
+text = "Build a hull with sides higher than the water. Use the Ship's Wheel in it and press Cast off."
+[[lesson.step]]
+scene = "tidewright_sail"
+text = "Oars at the water line row, canvas above catches the wind. Use the wheel to dock her again."
+
+[[lesson]]
+name = "Submarines and engines"
+about = "Ballast tanks, and screws for Create"
+items = ["ballast_tank", "plating", "screw", "bilge_pump"]
+[[lesson.step]]
+scene = "tidewright_dive"
+text = "A closed hull with ballast tanks can dive. Sprint goes down, jump goes up."
+[[lesson.step]]
+scene = "tidewright_screw"
+text = "With Create: a screw in the stern, blades out, and a turning shaft into its back."

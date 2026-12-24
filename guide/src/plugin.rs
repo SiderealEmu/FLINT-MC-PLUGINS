@@ -4,6 +4,7 @@ use crate::advancements::{self, Book};
 use crate::folder::{find, runs};
 use crate::hub;
 use crate::pages::{self, Pages};
+use crate::tutorials::{SCENES, Tutorials};
 use crate::screens::{Act, At, Menu, Shown, Viewer, name};
 use flint_plugin::prelude::*;
 use flint_plugin::{CommandSpec, config_text, data_dir, storage, warn};
@@ -60,6 +61,7 @@ impl Default for Config {
 struct Guide {
     config: Config,
     pages: Pages,
+    tutorials: Tutorials,
     panels: Panels,
     /// What clicks on the page each player has open do.
     acts: HashMap<i32, Vec<(Press, Act)>>,
@@ -109,7 +111,7 @@ impl Guide {
         let problems = if viewer.manages { server::plugin_problems() } else { Vec::new() };
         let all = server::plugin_standings();
         let emote = (viewer.bedrock && self.emotes_open(&all)).then(|| hub::emote_opens(p));
-        f(&Menu { all: &all, problems: &problems, pages: &self.pages, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, emote, may_use: &|c| may_use(p, c) })
+        f(&Menu { all: &all, problems: &problems, pages: &self.pages, tutorials: &self.tutorials, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, emote, may_use: &|c| may_use(p, c) })
     }
 
     /// Whether emotes open the menu here, for whoever has not switched that off.
@@ -245,6 +247,29 @@ impl Guide {
         }
     }
 
+    /// Opens the lesson that is asked for, or else the one about what they hold, or all of them.
+    fn on_tutorial_command(&mut self, p: &Player, asked: &str) {
+        let asked = asked.trim().to_lowercase();
+        let held = p.held_item.as_ref().and_then(|i| self.tutorials.about(&i.id));
+        let at = self.menu(p, |m| {
+            let taught = m.taught();
+            if asked.is_empty() {
+                return held.filter(|at| matches!(at, At::Lesson(id, ..) if taught.iter().any(|t| t.info.id == *id)));
+            }
+            if let Some(t) = taught.iter().find(|t| t.info.id == asked || m.name(t).to_lowercase() == asked) {
+                return Some(At::Tutorials(t.info.id.clone(), 0));
+            }
+            taught.iter().find_map(|t| {
+                let n = m.tutorials.of(&t.info.id).iter().position(|l| l.name.to_lowercase().contains(&asked) || l.items.iter().any(|i| i.replace('_', " ").contains(&asked)))?;
+                Some(At::Lesson(t.info.id.clone(), n, 0))
+            })
+        });
+        if at.is_none() && !asked.is_empty() {
+            p.send_message(&format!("§cThere is no tutorial about {asked}."));
+        }
+        self.show(p, &at.unwrap_or(At::AllTutorials));
+    }
+
     fn on_menu_command(&mut self, p: &Player, args: &[String]) {
         match args {
             [] => self.show(p, &At::Menu),
@@ -261,7 +286,7 @@ impl Plugin for Guide {
     }
 
     fn content() -> Content {
-        let content = panels::content(Content::new(), "guide", &ICONS).item(
+        let content = panels::scenes(panels::content(Content::new(), "guide", &ICONS), SCENES).item(
             CustomItem::new("menu", "Menu", include_bytes!("../assets/menu.png")).max_stack(1),
         );
         if config().g_key { hub::on_the_g_key(content) } else { content }
@@ -273,9 +298,10 @@ impl Plugin for Guide {
         Command::new("guide").description("See the server's plugins and what they add").usage("/guide [plugin]").alias("pl").permission(USE).register()?;
         Command::new("menu").description("Skills, maps and all else the plugins here add").usage("/menu [item | emote on|off]").permission(USE).register()?;
         Command::new("advancements").description("What there is to achieve, and what you have done").usage("/advancements").permission(USE).register()?;
+        Command::new("tutorial").description("Moving pictures of how things work").usage("/tutorial [plugin or lesson]").alias("tutorials").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
-        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
+        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
     }
 
     fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {
@@ -289,6 +315,10 @@ impl Plugin for Guide {
         }
         if command == "advancements" {
             self.show(&p, &At::Advancements(String::new()));
+            return Outcome::Allow;
+        }
+        if command == "tutorial" {
+            self.on_tutorial_command(&p, &args.join(" "));
             return Outcome::Allow;
         }
         let asked = args.join(" ");
@@ -322,6 +352,9 @@ impl Plugin for Guide {
         }
         if args.len() > 1 || command == "advancements" {
             return None;
+        }
+        if command == "tutorial" {
+            return Some(self.menu(&p, |m| m.taught().iter().map(|s| s.info.id.clone()).collect()));
         }
         Some(self.menu(&p, |m| m.seen().iter().map(|s| s.info.id.clone()).collect()))
     }

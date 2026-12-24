@@ -1,0 +1,7 @@
+[[lesson]]
+name = "Find a place"
+about = "The Pathfinder shows the way"
+items = ["pathfinder"]
+[[lesson.step]]
+scene = "landmarks_pathfinder"
+text = "Use a Pathfinder and it points to a place. Sneak and use it to choose what kind."

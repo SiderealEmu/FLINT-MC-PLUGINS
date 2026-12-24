@@ -2,12 +2,12 @@
 """Checks the panels' Bedrock screen and draws what it should look like, since no Bedrock game
 runs here:
 
-    python3 tools/panel_preview.py <pack> <the game's ui folder> <form.json> <picture.png> [pocket]
+    python3 tools/panel_preview.py <pack> <the game's ui folder> <form.json> <picture.png> [pocket] [step=<n>]
 
 <pack>: the plugins' Bedrock pack, unpacked (tools/join_test.sh keeps it as bedrock.mcpack).
 <the game's ui folder>: resource_pack/ui of Mojang's bedrock-samples.
 <form.json>: a form as the server sends it (tools/skills_bedrock.js saves some), or a chest screen:
-{"type": "chest", "title": "...", "rows": 3 or 6}. `pocket` draws a chest as phones show it.
+{"type": "chest", "title": "...", "rows": 3 or 6}. `pocket` draws a chest as phones show it, `step=7` an animation at its eighth picture.
 
 It reads the screen files as the game does, as far as our screen needs it: elements that build on
 others (`name@space.base`), `$` variables, also those with a condition, bindings and their sums,
@@ -28,6 +28,7 @@ from PIL import Image
 SCALE = 3
 HERE = os.path.dirname(os.path.abspath(__file__))
 problems = []
+STEP = next((int(a[5:]) for a in sys.argv if a.startswith("step=")), 0)
 
 
 def problem(text):
@@ -444,6 +445,18 @@ class Box:
                         problem(f"{k.name} sticks out of {self.name} ({at[0]:.0f}+{k.size[0]:.0f} of {w:.0f})")
             k.draw(out, x + at[0], y + at[1], layer, clip)
 
+    def step(self, sheet, steps):
+        """One picture of an animation, as Aseprite's list beside the sheet has them."""
+        animation = self.s.elements[self.p["uv"][1:]][1]
+        if animation.get("anim_type") != "aseprite_flip_book":
+            problem(f"{self.name}: {animation} is no list of pictures")
+        frames = load(steps)["frames"]
+        for f in (f["frame"] for f in frames):
+            if [f["w"], f["h"]] != self.get("uv_size") or f["x"] + f["w"] > sheet.width or f["y"] + f["h"] > sheet.height:
+                problem(f"{steps}: a picture is not in the sheet, or not as large as uv_size")
+        f = frames[STEP % len(frames)]["frame"]
+        return sheet.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
+
     def picture(self, path, w, h):
         if not path or not isinstance(path, str):
             return None
@@ -455,10 +468,12 @@ class Box:
                 problem(f"there is no picture {path}")
             return None
         p = Image.open(file).convert("RGBA")
+        if str(self.p.get("uv", "")).startswith("@"):
+            p = self.step(p, file[:-4] + ".json")
         w, h = max(round(w), 1), max(round(h), 1)
         about = file[:-4] + ".json"
         if os.path.exists(about):
-            e = load(about).get("nineslice_size", 0)
+            e = load(about).get("nineslice_size", 0) if "nineslice_size" in open(about).read() else 0
             left, top, right, below = e if isinstance(e, list) else [e] * 4
             out = Image.new("RGBA", (w, h))
             for sx0, sx1, x0, x1 in [(0, left, 0, left), (left, p.width - right, left, w - right), (p.width - right, p.width, w - right, w)]:

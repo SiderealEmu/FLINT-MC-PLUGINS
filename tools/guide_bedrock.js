@@ -117,7 +117,7 @@ async function main() {
   check('the list opens as a drawn form', title() && title().startsWith('flint:rows:PLUGINS') && labels().includes('Create'), [title(), labels()])
   save('guide')
   await pick('Create')
-  check('a plugin has a page', title() === 'flint:text:CREATE' && shown.content.includes('What it adds') && labels().slice(25, 27).join() === 'Back,Commands (1)', [title(), labels()])
+  check('a plugin has a page', title() === 'flint:text:CREATE' && shown.content.includes('What it adds') && labels().slice(25, 28).join() === 'Back,Tutorials,Commands (1)', [title(), labels()])
   save('create')
   await pick('Spoilers')
   check('spoilers ask first', title() === 'flint:text:SPOILERS' && labels().includes('Show me'), [title(), labels()])

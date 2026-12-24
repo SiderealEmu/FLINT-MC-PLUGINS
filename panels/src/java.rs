@@ -84,6 +84,11 @@ const PLAIN: usize = BUTTON + 1;
 const PLAIN_SMALL: usize = PLAIN + 1;
 /// The name on a wide button, for each line of them.
 const NAMES: usize = PLAIN_SMALL + 1;
+/// The lines under an animation.
+const CAPTION: usize = NAMES + PAGE;
+const CAPTIONS: usize = 3;
+/// The slot in whose middle an animation has its own.
+const STAGE: u32 = 13;
 
 fn heights() -> Vec<(Font, i32)> {
     let mut all = vec![(Font::Big, -4), (Font::Small, 9)];
@@ -95,6 +100,7 @@ fn heights() -> Vec<(Font, i32)> {
     // Where the game's own letters would be.
     all.extend([(Font::Big, 6), (Font::Small, 6)]);
     all.extend((0..PAGE as i32).map(|line| (Font::Small, TOP + SLOT * line + 6)));
+    all.extend((0..CAPTIONS as i32).map(|line| (Font::Small, 83 + 7 * line)));
     all
 }
 
@@ -367,7 +373,13 @@ fn fits(title: &str) -> bool {
 
 /// Whether nothing of the panel has to be cut.
 pub fn whole(p: &Panel) -> bool {
-    (0..pages(p, per_page(p))).all(|page| fits(&write_title(p, page, &below(p, page, per_page(p)), usize::MAX)))
+    let shown = if let Body::Scene { words, .. } = &p.body { captions(words).len() <= CAPTIONS } else { true };
+    shown && (0..pages(p, per_page(p))).all(|page| fits(&write_title(p, page, &below(p, page, per_page(p)), usize::MAX)))
+}
+
+/// The words under an animation, line by line.
+fn captions(words: &str) -> Vec<String> {
+    wrap(words, ROOM + 41, Font::Small)
 }
 
 fn write_title(p: &Panel, page: usize, foot: &[Option<Card>; FOOT], letters: usize) -> String {
@@ -383,10 +395,21 @@ fn write_title(p: &Panel, page: usize, foot: &[Option<Card>; FOOT], letters: usi
             }
         }
         Body::Rows(_) | Body::Wide(_) => pen.write(LEFT + 1, HEAD, &fit(&p.note, Font::Small, 160)),
+        Body::Scene { words, .. } => {
+            for (n, line) in captions(words).iter().take(CAPTIONS).enumerate() {
+                pen.write(LEFT, CAPTION + n, line);
+            }
+        }
     }
     // Line by line, so that the pen has little way to go.
     for line in 0..LINES {
-        if line == LINES - 1 {
+        if line == LINES - 1 && matches!(p.body, Body::Scene { .. }) {
+            // Their names would cover the words above them, so they stand on the buttons.
+            for (n, c) in foot.iter().enumerate().filter_map(|(n, c)| Some((n, c.as_ref()?))) {
+                let word = c.name.split(' ').next().filter(|w| width(w, Font::Small) <= 17).unwrap_or("");
+                draw_card(&mut pen, line, n, &c.clone().value(word));
+            }
+        } else if line == LINES - 1 {
             foot.iter().enumerate().for_each(|(n, c)| c.iter().for_each(|c| draw_card(&mut pen, line, n, c)));
         } else if let Body::Cards(_) = p.body {
             (0..PER_LINE).for_each(|n| p.cell(line * PER_LINE + n).into_iter().for_each(|c| draw_card(&mut pen, line, n, c)));
@@ -432,21 +455,21 @@ fn on_picture(picture: u32, wide: i32, takes: Option<i32>, text: &str) -> String
 }
 
 /// Breaks a text into lines that fit, each with the colour it begins with.
-fn wrap(text: &str, room: i32) -> Vec<String> {
+fn wrap(text: &str, room: i32, font: Font) -> Vec<String> {
     let mut lines = Vec::new();
     let mut colour = 'f';
     for paragraph in text.lines() {
         let mut line = format!("§{colour}");
         let mut empty = true;
         for word in paragraph.split(' ') {
-            if !empty && width(&line, Font::Big) + space(Font::Big) + width(word, Font::Big) > room {
+            if !empty && width(&line, font) + space(font) + width(word, font) > room {
                 lines.push(std::mem::replace(&mut line, format!("§{colour}")));
                 empty = true;
             }
             if !empty {
                 line.push(' ');
             }
-            line += &fit(word, Font::Big, room);
+            line += &fit(word, font, room);
             empty = false;
             let codes: Vec<char> = word.chars().collect();
             if let Some(c) = codes.windows(2).rev().find(|w| w[0] == '§').map(|w| w[1]) {
@@ -475,7 +498,7 @@ pub fn on_sheet(text: &str) -> Option<String> {
         pen.out
     };
     let mut lines = vec![line(0, "")];
-    lines.extend(wrap(&text, 2 * (SHEET_WIDE - MARGIN)).iter().map(|l| line(1, l)));
+    lines.extend(wrap(&text, 2 * (SHEET_WIDE - MARGIN), Font::Big).iter().map(|l| line(1, l)));
     lines.push(line(2, ""));
     let all = lines.join("\n");
     (all.chars().count() <= BODY).then_some(all)
@@ -527,7 +550,7 @@ pub fn text_page(p: &Panel, text: &str) -> (Form, Vec<Press>) {
 /// A panel in the game's own look: its words, and a button for each thing that can be clicked.
 pub fn list_page(p: &Panel, page: usize) -> (Form, Vec<Press>) {
     let text = match &p.body {
-        Body::Text(t) => t,
+        Body::Text(t) | Body::Scene { words: t, .. } => t,
         _ => &p.note,
     };
     let cells = (page * CARDS..(page + 1) * CARDS).filter_map(|n| Some((p.cell(n)?.clone(), Press::Card(n)))).collect();
@@ -563,6 +586,7 @@ fn item(icon: Option<&str>, c: &Card) -> ItemStack {
 pub fn menu(p: &Panel, page: usize) -> ItemMenu {
     let foot = below(p, page, per_page(p));
     let mut m = ItemMenu::new(&title(p, page, &foot), LINES as u8);
+    let mut stage = None;
     // The picture is in a card's first slot; the others only answer to the mouse.
     let mut put = |first: usize, wide: usize, c: &Card| {
         for n in 0..wide {
@@ -571,6 +595,11 @@ pub fn menu(p: &Panel, page: usize) -> ItemMenu {
     };
     match &p.body {
         Body::Text(_) => {}
+        Body::Scene { name, .. } => {
+            // One item, drawn as large as the animation. It has nothing to say under the mouse.
+            let hidden = format!("{{\"minecraft:item_model\":\"flint_panels:scene/{name}\",\"minecraft:tooltip_display\":{{\"hide_tooltip\":true}}}}");
+            stage = Some(MenuItem { slot: STAGE, item: ItemStack::new("minecraft:paper", 1).components(&hidden) });
+        }
         Body::Cards(cards) => {
             for (n, c) in cards.iter().enumerate().take(crate::CARDS) {
                 if let Some(c) = c {
@@ -602,6 +631,14 @@ pub fn menu(p: &Panel, page: usize) -> ItemMenu {
         put(n * 9 + 8, 1, c);
     }
     put(LINES * 9 - 1, 1, &Card::new("flint_panels:close", "Close"));
+    if stage.is_some() {
+        for i in &mut m.items {
+            let had = i.item.components.as_deref().and_then(|c| c.strip_prefix('{')).unwrap_or("}");
+            let hide = r#""minecraft:tooltip_display":{"hide_tooltip":true}"#;
+            i.item = i.item.clone().components(&format!("{{{hide}{}{had}", if had == "}" { "" } else { "," }));
+        }
+    }
+    m.items.extend(stage);
     m
 }
 

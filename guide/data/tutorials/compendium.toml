@@ -1,0 +1,7 @@
+[[lesson]]
+name = "Look up a recipe"
+about = "Find any item and how it is made"
+items = ["compendium"]
+[[lesson.step]]
+scene = "compendium_look"
+text = "Use the book or type /compendium. Search a name, pick the item and see how it is made."

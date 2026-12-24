@@ -1,0 +1,7 @@
+[[lesson]]
+name = "Follow the story"
+about = "Maren's lantern shows the way"
+items = ["lantern"]
+[[lesson.step]]
+scene = "saga_lantern"
+text = "Hold Maren's lantern: its light leads to your quest. Use it to open your journal."
