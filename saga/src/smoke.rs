@@ -1,19 +1,22 @@
-//! The smoke over the Hearth. It climbs from the fire and drifts over the land toward the
+//! The smoke over the Hearth. It climbs from the fire and goes over the land toward the
 //! spawn, over the heads of whoever is looking for the fire: who walks against the wind
-//! comes to it. It is made of puffs that are in the world as models are, because the game's
-//! own smoke is sent to nobody farther than 32 blocks from it, and Bedrock draws it shorter
-//! still.
+//! comes to it. It is made of lumps of black blocks, and it moves as blocks would: a lump is
+//! here, and then it bursts into crumbs and is there, two blocks on. At night embers glow in
+//! it, or nobody would see black smoke in a black sky. (The game's own smoke is
+//! sent to nobody farther than 32 blocks from it, and Bedrock draws it shorter still.)
 
 use crate::land::flat;
 use flint_plugin::prelude::*;
 use std::collections::{HashMap, HashSet};
 
 const TAG: &str = "saga_smoke";
-/// Blocks from one puff to the next, and how far they go in a second.
-const GAP: f64 = 2.2;
-const SPEED: f64 = 2.4;
-/// Ticks between two moves; the games glide in between.
+/// Blocks of its way from one lump to the next.
+const GAP: f64 = 2.5;
+/// Ticks between two looks at it.
 const STRIDE: u64 = 4;
+/// After how many of those a lump goes on, and how far. Not all of them do it at once.
+const REST: u64 = 4;
+const HOP: f64 = 2.0;
 /// How far it climbs straight up, and over how much of its way it then bends over.
 const CLIMB: f64 = 14.0;
 const BEND: f64 = 26.0;
@@ -82,35 +85,52 @@ fn drift(w: &Wind, n: i64, s: f64) -> (f64, f64, f64) {
     (w.x * far - w.z * side + turn.cos() * swirl, up + (hash(n, 3) - 0.5) * wide, w.z * far + w.x * side + turn.sin() * swirl)
 }
 
-/// What a puff looks like after so much of its way: small over the fire, large over the
-/// land, and full of holes before it is gone.
+/// How far lump `n` has come after so many looks: it goes from place to place.
+fn come(round: u64, n: i64) -> f64 {
+    ((round as i64 + n * 7).div_euclid(REST as i64)) as f64 * HOP - n as f64 * GAP - (n * 7) as f64 / REST as f64 * HOP
+}
+
+/// What a lump looks like after so much of its way: small over the fire, large over the
+/// land, and small again before it is gone.
 fn look(n: i64, s: f64, length: f64) -> &'static str {
-    let b = hash(n, 4) < 0.5;
-    let pick = |x, y| if b { x } else { y };
-    match (s, length - s) {
-        (_, ..8.0) => pick("saga:smoke_small_a", "saga:smoke_small_b"),
-        (..7.0, _) => pick("saga:smoke_small_a", "saga:smoke_small_b"),
-        (_, ..22.0) => pick("saga:smoke_thin_a", "saga:smoke_thin_b"),
-        (..18.0, _) => pick("saga:smoke_middle_a", "saga:smoke_middle_b"),
-        _ => pick("saga:smoke_large_a", "saga:smoke_large_b"),
+    macro_rules! of {
+        ($shape:literal, $side:literal) => {
+            [concat!("saga:smoke_", $shape, "_a_", $side), concat!("saga:smoke_", $shape, "_b_", $side), concat!("saga:smoke_", $shape, "_c_", $side), concat!("saga:smoke_", $shape, "_d_", $side)]
+        };
     }
+    let four = match (s, length - s) {
+        (_, ..10.0) => of!("small", "ash"),
+        (..7.0, _) => of!("small", "soot"),
+        (_, ..26.0) => of!("middle", "ash"),
+        (..20.0, _) => of!("middle", "soot"),
+        _ => of!("large", "dark"),
+    };
+    four[n.rem_euclid(4) as usize]
+}
+
+/// The embers that fly with lump `n` at night: close to the fire with each, farther on with
+/// every other.
+fn embers(n: i64, s: f64) -> Option<&'static str> {
+    let three = ["saga:smoke_embers_a_ember", "saga:smoke_embers_b_ember", "saga:smoke_embers_c_ember"];
+    (s < 30.0 || n % 2 == 0).then(|| three[n.rem_euclid(3) as usize])
 }
 
 struct Puff {
     entity: i32,
-    look: &'static str,
+    ember: Option<i32>,
+    at: (i32, i32, i32),
     y: f64,
     /// The top of the land or the trees under it.
     top: Option<f64>,
 }
 
 pub struct Smoke {
-    /// How far the first puff there ever was has come.
-    gone: f64,
     /// The wind to the spawn first, then those to players who strayed, with who they are.
     strays: Vec<(String, Wind, u32)>,
     next: u32,
     puffs: HashMap<(u32, i64), Puff>,
+    /// What is left where a lump has just been, and since when.
+    crumbs: Vec<(u64, i32)>,
     /// What is no part of it.
     other: HashSet<i32>,
 }
@@ -120,30 +140,43 @@ fn top(at: &Location) -> Option<f64> {
     server::is_loaded(b).then(|| server::highest_block(b.dimension, b.x, b.z)).flatten().map(|y| y as f64 + 1.0)
 }
 
-fn puff(model: &str, at: Location, n: i64) -> Result<i32, String> {
+impl Puff {
+    fn remove(&self) {
+        server::remove_entity(self.entity);
+        self.ember.map(server::remove_entity);
+    }
+}
+
+fn puff(model: &str, at: Location, n: i64, glows: bool) -> Result<i32, String> {
     let id = server::spawn_model(model, at, ModelPose::new(0.0, (n.rem_euclid(4) * 90) as f32))?;
-    if let Err(e) = server::merge_entity_data(id, &format!("{{Tags:[\"{TAG}\"],teleport_duration:{STRIDE},view_range:3.0f}}")) {
+    let light = if glows { ",brightness:{sky:15,block:15}" } else { "" };
+    if let Err(e) = server::merge_entity_data(id, &format!("{{Tags:[\"{TAG}\"],view_range:3.0f{light}}}")) {
         server::remove_entity(id);
         return Err(e);
     }
-    // A slow tumble. One that does not turn is smoke all the same.
-    let _ = server::spin_model(id, ModelAxis::Y, if n % 2 == 0 { 0.6 } else { -0.6 });
+    let _ = server::set_saved(id, false);
     Ok(id)
 }
 
 impl Smoke {
     pub fn new() -> Smoke {
-        Smoke { gone: 10_000.0, strays: Vec::new(), next: 1, puffs: HashMap::new(), other: HashSet::new() }
+        Smoke { crumbs: Vec::new(), strays: Vec::new(), next: 1, puffs: HashMap::new(), other: HashSet::new() }
     }
 
     /// Every beat. `seekers` are looking for the fire; the others only see it if they are near.
-    pub fn beat(&mut self, now: u64, fire: Option<Location>, players: &[Player], seekers: &HashSet<String>) {
+    pub fn beat(&mut self, now: u64, fire: Option<Location>, players: &[Player], seekers: &HashSet<String>, dark: bool) {
         let Some(fire) = fire else { return self.clear() };
         if !(now / 2).is_multiple_of(STRIDE / 2) {
             return;
         }
-        self.gone += SPEED * STRIDE as f64 / 20.0;
         let round = now / STRIDE;
+        self.crumbs.retain(|(since, id)| {
+            if now < since + 6 {
+                return true;
+            }
+            server::remove_entity(*id);
+            false
+        });
         let there: Vec<&Player> = players.iter().filter(|p| p.location.dimension == fire.dimension).collect();
         let seeking: Vec<&&Player> = there.iter().filter(|p| seekers.contains(&p.uuid)).collect();
         let spawn = server::spawn_location();
@@ -164,9 +197,14 @@ impl Smoke {
         let mut kept: HashSet<(u32, i64)> = HashSet::new();
         for (id, w) in &winds {
             let length = w.length();
-            let first = ((self.gone - length) / GAP).ceil() as i64;
-            for n in first..=(self.gone / GAP) as i64 {
-                let s = self.gone - n as f64 * GAP;
+            // One comes after the other at `GAP` and an offset of its own.
+            let each = GAP;
+            let newest = (round as f64 * HOP / REST as f64 / each).ceil() as i64 + 1;
+            for n in newest - (length / each) as i64 - 3..=newest {
+                let s = come(round, n);
+                if !(0.0..length).contains(&s) {
+                    continue;
+                }
                 let (x, up, z) = drift(w, n, s);
                 let at = fire.offset(x, 0.0, z);
                 if !there.iter().any(|p| flat(&at, &p.location) < SHOWN) {
@@ -184,23 +222,26 @@ impl Smoke {
                 let rise = fire.y + 4.0 + up;
                 let over = under + ABOVE + up - straight;
                 let want = (rise + (over - rise) * blown).max(if far > 6.0 { under + 7.0 } else { rise });
-                // It goes over a hill in time, but not with a jump.
+                // It goes over a hill in time.
                 let y = old.map_or(want, |o| if far > 0.0 { o.y + (want - o.y).clamp(-0.35, 0.35) } else { want });
-                let to = Location { y, yaw: 0.0, pitch: 0.0, ..at };
-                let look = look(n, s, length);
+                // Blocks keep to the grid.
+                let cell = (at.x.floor() as i32, y.round() as i32, at.z.floor() as i32);
                 let key = (*id, n);
-                match self.puffs.get_mut(&key) {
-                    Some(p) if p.look == look => {
-                        server::teleport(p.entity, to);
-                        (p.y, p.top) = (y, Some(under));
-                        kept.insert(key);
+                kept.insert(key);
+                if let Some(p) = self.puffs.get_mut(&key) {
+                    (p.y, p.top) = (y, Some(under));
+                    if !(round as i64 + n * 7).rem_euclid(REST as i64).eq(&0) || p.at == cell {
+                        continue;
                     }
-                    _ => {
-                        if let Ok(entity) = puff(look, to, n) {
-                            if let Some(old) = self.puffs.insert(key, Puff { entity, look, y, top: Some(under) }) {
-                                server::remove_entity(old.entity);
-                            }
-                            kept.insert(key);
+                }
+                let to = Location { x: cell.0 as f64 + 0.5, y: cell.1 as f64 + 0.5, z: cell.2 as f64 + 0.5, yaw: 0.0, pitch: 0.0, ..at };
+                if let Ok(entity) = puff(look(n, s, length), to, n, false) {
+                    let ember = embers(n, s).filter(|_| dark).and_then(|m| puff(m, to, n, true).ok());
+                    if let Some(old) = self.puffs.insert(key, Puff { entity, ember, at: cell, y, top: Some(under) }) {
+                        old.remove();
+                        let was = Location { x: old.at.0 as f64 + 0.5, y: old.at.1 as f64 + 0.5, z: old.at.2 as f64 + 0.5, ..to };
+                        if let Ok(c) = puff(if n % 2 == 0 { "saga:smoke_crumbs_a_dark" } else { "saga:smoke_crumbs_b_dark" }, was, n / 2, false) {
+                            self.crumbs.push((now, c));
                         }
                     }
                 }
@@ -219,7 +260,7 @@ impl Smoke {
             }
             true
         }) {
-            server::remove_entity(p.entity);
+            p.remove();
         }
         if round.is_multiple_of(50) {
             self.sweep(&there);
@@ -227,7 +268,7 @@ impl Smoke {
     }
 
     /// Under trees nobody sees the sky: there a little of it blows past low down.
-    pub fn wisps(&self, fire: &Location, p: &Player, second: u64) {
+    pub fn wisps(&self, fire: &Location, p: &Player, second: u64, dark: bool) {
         let d = flat(fire, &p.location);
         if d < 12.0 || p.location.dimension != fire.dimension {
             return;
@@ -238,13 +279,14 @@ impl Smoke {
             let (ahead, side) = (5.0 + 9.0 * hash(n, 5), 7.0 * (hash(n, 6) - 0.5));
             let at = p.location.offset(dx * ahead - dz * side, 1.2 + 1.6 * hash(n, 7), dz * ahead + dx * side);
             // (With a count of 0 the spread is the way it flies.)
-            let _ = server::spawn_particle("minecraft:campfire_cosy_smoke", at, 0, Vec3::new(-dx, 0.15, -dz), 0.07, Some(p.id));
+            let kind = if dark && k == 0 { "minecraft:small_flame" } else { "minecraft:large_smoke" };
+            let _ = server::spawn_particle(kind, at, 0, Vec3::new(-dx, 0.15, -dz), 0.07, Some(p.id));
         }
     }
 
     /// Takes away puffs that the world kept from the time before.
     fn sweep(&mut self, players: &[&Player]) {
-        let ours: HashSet<i32> = self.puffs.values().map(|p| p.entity).collect();
+        let ours: HashSet<i32> = self.puffs.values().flat_map(|p| std::iter::once(p.entity).chain(p.ember)).chain(self.crumbs.iter().map(|c| c.1)).collect();
         let mut seen = HashSet::new();
         for p in players {
             for e in server::entities_near(p.location, SHOWN + 24.0) {
@@ -265,7 +307,10 @@ impl Smoke {
 
     pub fn clear(&mut self) {
         for (_, p) in self.puffs.drain() {
-            server::remove_entity(p.entity);
+            p.remove();
+        }
+        for (_, id) in self.crumbs.drain(..) {
+            server::remove_entity(id);
         }
         self.strays.clear();
     }

@@ -105,16 +105,19 @@ async function main() {
   const save = (f, name) => { if (process.argv[4]) fs.writeFileSync(`${process.argv[4]}/${name}.json`, JSON.stringify(f)) }
   const names = p => p.map(x => x && x.name)
   const people = () => [...(got.add_player || []), ...(got.add_entity || [])]
-  // The smoke is there as actors that move, over the head of whoever stands 70 blocks away, and
-  // no number of blocks says where to go.
-  await run('/effect give BedLook minecraft:slow_falling 30 0 true')
+  // The smoke is there as lumps of blocks, over the head of whoever stands 70 blocks away. It moves
+  // as blocks would: a lump goes, and another is there, two blocks on. No number says where to go.
+  const lumps = kind => (got.add_entity || []).filter(p => kind.test(p.entity_type))
+  await run('/effect give BedLook minecraft:slow_falling 60 0 true')
+  await run('/time set noon', 200)
   await run(`/tp BedLook ${at[0] + 70} ${at[1] + 40} ${at[2]}`, 9000)
-  const puffs = (got.add_entity || []).filter(p => /smoke_/.test(p.entity_type))
-  const ways = puffs.map(p => {
-    const to = (got.move_entity || []).filter(m => m.runtime_entity_id === p.runtime_id).map(m => m.position)
-    return to.length > 9 ? Math.hypot(to[to.length - 1].x - to[0].x, to[to.length - 1].y - to[0].y, to[to.length - 1].z - to[0].z) : 0
-  })
-  check('smoke drifts over the land', puffs.length > 20 && ways.filter(w => w > 2).length > 15, [puffs.length, Math.max(...ways), puffs[0]])
+  const puffs = lumps(/smoke_(small|middle|large)_/)
+  const gone = new Set((got.remove_entity || []).map(p => `${p.entity_id_self}`))
+  check('smoke of blocks goes over the land', puffs.length > 60 && puffs.filter(p => gone.has(`${p.unique_id}`)).length > 20, [puffs.length, gone.size, puffs[0]])
+  check('it leaves crumbs, and glows only at night', lumps(/smoke_crumbs/).length > 10 && !lumps(/smoke_embers/).length, [lumps(/smoke_crumbs/).length, lumps(/smoke_embers/).length])
+  await run('/time set midnight', 6000)
+  check('embers glow in it at night', lumps(/smoke_embers/).length > 10, lumps(/smoke_embers/).length)
+  await run('/time set noon', 200)
   const side = () => (got.set_score || []).flatMap(p => p.entries || []).map(e => e.custom_name || '').join(' ').replace(/§./g, '')
   check('the smoke leads, not a number', !/\d+ blocks/.test(side()), side().slice(-160))
   await run(`/tp BedLook ${at[0]} ${at[1] + 1} ${at[2] + 5}`, 4500)
