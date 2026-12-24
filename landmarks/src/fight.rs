@@ -223,14 +223,17 @@ fn at_home(seal: BlockPos, foe: usize) -> bool {
         return true;
     }
     let Some(place) = crate::list::PLACES.iter().find(|p| p.boss == Some(FOES[foe].id)) else { return false };
-    let at = seal.center();
+    is_in(&seal.center(), place.id)
+}
+
+/// Whether a spot is in the room of a place, from its lowest to its highest block.
+pub fn is_in(at: &Location, place: &str) -> bool {
     let ask = format!(
-        "execute in {} positioned {:.1} {:.1} {:.1} if predicate {{type:\"minecraft:location_check\",predicate:{{structures:\"landmarks:{}\"}}}}",
-        seal.dimension.id(),
+        "execute in {} positioned {:.1} {:.1} {:.1} if predicate {{type:\"minecraft:location_check\",predicate:{{structures:\"landmarks:{place}\"}}}}",
+        at.dimension.id(),
         at.x,
         at.y,
-        at.z,
-        place.id
+        at.z
     );
     server::run_command(&ask).iter().any(|l| l.contains("passed"))
 }

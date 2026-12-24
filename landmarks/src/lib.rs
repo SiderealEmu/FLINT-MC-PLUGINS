@@ -19,6 +19,7 @@ pub mod files;
 pub mod foes;
 pub mod gear;
 pub mod list;
+pub mod mend;
 pub mod places;
 pub mod plugin;
 pub mod rng;
