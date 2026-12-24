@@ -12,12 +12,17 @@ Create's shafts turn ship's screws, and the engine room goes to sea with you.
    ship touches a pier.
 2. Use the wheel. It says whether she floats, how deep she lies, what drives her, and what is
    missing. "Cast off" makes her a ship; whoever pressed it has the wheel.
-3. Forward and back drive her, left and right turn her, sneaking lets go of the wheel. Use the
-   wheel again to take it, and once more while you steer to dock her: she becomes blocks again,
-   square to the world.
+3. You sit at the wheel while you have it. Forward and back drive her, left and right turn her,
+   sneaking lets go of the wheel and stands you up where you are on deck. Use the wheel
+   again to take it, and once more while you steer to dock her: she becomes blocks again, square
+   to the world.
 
 People stand and walk on her while she moves, on both editions. Doors, trapdoors, chests, barrels
-and workbenches work at sea.
+and workbenches work at sea. She breaks lily pads, sea pickles and thin snow in her way and leaves
+kelp and seagrass alone; ice, land and buildings stop her.
+
+Bedrock players need a Flint with FLINT-MC pull request 107. On older ones they see a ship's blocks
+sink one by one, though she floats on the server.
 
 | Part | What it does |
 |---|---|

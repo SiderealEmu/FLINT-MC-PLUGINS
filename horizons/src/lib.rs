@@ -23,13 +23,13 @@ use wire::{No, Said, Section};
 /// How many requests a client may have under way. (The mod throws away what it has not unpacked in
 /// half a minute, and asks again: a slow computer gets through about two a second.)
 const REQUESTS: i32 = 40;
-/// The widest section that is sent as such: a column of it stands for 8 by 8 blocks.
-const WIDEST: u8 = wire::BLOCKS + 3;
+/// The widest section that is sent as such: a column of it stands for 16 by 16 blocks.
+const WIDEST: u8 = wire::BLOCKS + 4;
 /// Land twice as many blocks away comes two blocks to a column, four times as far away four blocks,
 /// and so on. (The mod itself asks for no finer land than it is going to show.)
 const COARSE: f64 = 384.0;
-/// Chunks along a side of what is looked at in one go.
-const LOOK: i32 = 8;
+/// Sections along a side of what one job makes: neighbours are cheaper together.
+const SIDE: i32 = 2;
 /// Jobs under way at once; what waits longer is sorted anew by who is nearest.
 const JOBS: usize = 6;
 /// Sections kept for others who ask.
@@ -120,28 +120,14 @@ fn dimension_id(dimension: Dimension) -> String {
     server::dimensions().into_iter().find(|d| d.dimension == dimension).map_or(String::new(), |d| d.id)
 }
 
-/// How many sections there are along a side of what one job makes: small neighbours are cheaper
-/// together.
-fn side(level: u8) -> i32 {
-    if level == wire::BLOCKS { 2 } else { 1 }
-}
-
 /// The job that makes a section: its level, and which of that level's jobs.
 fn job_of(s: Section) -> Section {
-    Section { level: s.level, x: s.x.div_euclid(side(s.level)), z: s.z.div_euclid(side(s.level)) }
+    Section { level: s.level, x: s.x.div_euclid(SIDE), z: s.z.div_euclid(SIDE) }
 }
 
 /// The sections a job makes.
 fn sections_of(job: Section) -> impl Iterator<Item = Section> {
-    let side = side(job.level);
-    (0..side * side).map(move |i| Section { level: job.level, x: job.x * side + i % side, z: job.z * side + i / side })
-}
-
-/// A square of chunks, row by row.
-fn look(dimension: Dimension, x: i32, z: i32, side: i32) -> Result<Vec<ChunkBlocks>, String> {
-    let places: Vec<ChunkPos> =
-        (0..side * side).map(|i| ChunkPos { dimension, x: x + i % side, z: z + i / side }).collect();
-    server::look_from_afar(&places)
+    (0..SIDE * SIDE).map(move |i| Section { level: job.level, x: job.x * SIDE + i % SIDE, z: job.z * SIDE + i / SIDE })
 }
 
 /// Makes the sections of one job: each its length and its bytes.
@@ -149,27 +135,11 @@ fn make((world, job): Place) -> Result<Vec<u8>, String> {
     let dimension = *WORLDS.get(world as usize).ok_or("which world?")?;
     let world = server::dimensions().into_iter().find(|d| d.dimension == dimension).ok_or("there is no such dimension")?;
     let n = lod::CHUNKS as i32;
-    // How many chunks along a side are one of the section's.
-    let step = 1 << (job.level - wire::BLOCKS);
-    let side = side(job.level) * n;
+    let side = SIDE * n;
     let (x, z) = (job.x * side, job.z * side);
-    // Looked at in squares as large as may be: a few chunks alone take several times as long each.
-    let mut chunks: Vec<Option<ChunkBlocks>> = vec![None; (side * side) as usize];
-    let across = (LOOK / step).min(side);
-    for i in 0..(side / across) * (side / across) {
-        let (left, top) = (i % (side / across) * across, i / (side / across) * across);
-        let there = look(dimension, (x + left) * step, (z + top) * step, across * step)?;
-        let mut there: Vec<Option<ChunkBlocks>> = there.into_iter().map(Some).collect();
-        for k in 0..across * across {
-            let (cx, cz) = (k % across, k / across);
-            let mut of: Vec<ChunkBlocks> = (0..step * step)
-                .filter_map(|j| there[((cz * step + j / step) * across * step + cx * step + j % step) as usize].take())
-                .collect();
-            let one = if step == 1 { of.pop() } else { Some(lod::shrink(&of, step as usize)) };
-            chunks[((top + cz) * side + left + cx) as usize] = one;
-        }
-    }
-    let chunks: Vec<ChunkBlocks> = chunks.into_iter().flatten().collect();
+    // Of wider sections Flint makes only the columns that show, in chunks as many times as wide.
+    let places: Vec<ChunkPos> = (0..side * side).map(|i| ChunkPos { dimension, x: x + i % side, z: z + i / side }).collect();
+    let chunks = server::look_from_farther(&places, 1 << (job.level - wire::BLOCKS))?;
     let mut out = Vec::new();
     for s in sections_of(job) {
         let of = |k: i32| &chunks[((s.z * n - z + k / n) * side + s.x * n - x + k % n) as usize];

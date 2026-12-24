@@ -95,6 +95,15 @@ class Crew:
                 break
         return tuple(float(v) for v in m.groups()) if m else None
 
+    def seated(self):
+        return self.passed(f"as {NAME} on vehicle if entity @s[type=text_display]")
+
+    def stand_up(self):
+        """Lets go of the wheel."""
+        for k in (SHIFT, 0):
+            self.op.send(SB_INPUT, bytes([k]))
+            self.op.pump(0.3)
+
     def follow(self):
         s = self.ship()
         if not s:
@@ -211,9 +220,15 @@ def boat(c):
     c.rest(3)
     s = c.follow()
     expect(s and abs(s[2] + 0.5) < 1.5, f"she floats ({s})")
+    expect(c.seated(), "whoever has the wheel sits, so that they neither walk nor get caught on things")
+    for z in (-9, -12):
+        op.run(f"fill -3 0 {z} 3 0 {z} lily_pad", 0.1)
+    op.run("fill -2 0 -15 2 0 -15 kelp", 0.1)
     said = c.keys(FORWARD, 5)
     f = c.follow()
-    expect(f and f[3] < s[3] - 6, f"rowing takes her north ({s} -> {f}, {said[-1:]})")
+    expect(f and f[3] < -16, f"rowing takes her north ({s} -> {f}, {said[-1:]})")
+    pads = " ".join(op.run("fill -1 0 -12 1 0 -9 air replace lily_pad", 0.3))
+    expect(c.seated() and "No blocks" in pads, f"through lily pads, which break, and nobody is knocked from the wheel ({pads})")
     c.keys(FORWARD | RIGHT, 4)
     r = c.follow()
     expect(r and r[4] > 20, f"right turns her clockwise ({r})")
@@ -222,10 +237,7 @@ def boat(c):
     c.rest(1)
     b = c.follow()
     expect(math.dist(a[1:4], b[1:4]) < 0.7, f"she comes to rest without her oars ({a} {b})")
-    op.send(SB_INPUT, bytes([SHIFT]))
-    op.pump(0.3)
-    op.send(SB_INPUT, b"\0")
-    op.pump(0.3)
+    c.stand_up()
     said = " ".join(op.run("vessel dock", 0.5))
     expect("whoever" in said, f"sneaking lets go of the wheel ({said})")
     # The chest, and the wheel again.
@@ -302,7 +314,8 @@ def submarine(c):
     wet = c.passed(f"as {NAME} at @s if block ~ ~1 ~ water")
     seen = op.world_block() if hasattr(op, "world_block") else None
     expect(wet, f"the world has water where the crew stands ({seen})")
-    # The hatch lets the sea in, and shut again the pump clears it.
+    # The hatch lets the sea in, and shut again the pump clears it. It is out of reach of the wheel.
+    c.stand_up()
     expect(c.use((0, 2, 0), (0, -1.5, 0.5)), "the hatch can be clicked on")
     c.rest(6)
     said = " ".join(op.run("vessel info", 0.4))

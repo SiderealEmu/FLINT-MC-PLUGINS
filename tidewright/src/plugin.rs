@@ -336,7 +336,7 @@ impl Tidewright {
         let crew: Vec<(i32, Location)> = server::online_players()
             .iter()
             .filter_map(|p| {
-                let on = s.aboard(&p.location)?;
+                let on = s.place_of(p)?;
                 let [x, y, z] = sea::place(&at, on);
                 Some((p.id, Location { x, y: y + 0.08, z, ..p.location }))
             })
@@ -456,11 +456,11 @@ impl Tidewright {
         }
     }
 
-    /// Blades that a crash left behind near a ship.
+    /// Blades and seats that a crash left behind near a ship.
     fn sweep(&self) {
         for s in &self.ships {
             for e in server::entities_near(s.location(), 64.0) {
-                let model = matches!(e.kind.as_str(), "minecraft:item_display" | "minecraft:block_display");
+                let model = matches!(e.kind.as_str(), "minecraft:item_display" | "minecraft:block_display" | "minecraft:text_display");
                 if model && !self.ships.iter().any(|s| s.owns(e.id)) && server::entity_data(e.id).is_some_and(|d| d.contains(&format!("\"{}\"", ship::TAG))) {
                     server::remove_entity(e.id);
                 }
@@ -548,7 +548,7 @@ impl Tidewright {
 
     fn remember(&self, p: &Player) {
         let key = format!("aboard/{}", p.uuid);
-        match self.ships.iter().find_map(|s| Some((s, s.aboard(&p.location)?))) {
+        match self.ships.iter().find_map(|s| Some((s, s.place_of(p)?))) {
             Some((s, at)) => {
                 if let Err(e) = storage::set(&key, format!("{} {:.2} {:.2} {:.2}", s.uuid, at[0], at[1], at[2])) {
                     warn!("where {} was aboard is lost: {e}", p.name);

@@ -87,6 +87,10 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
 pub fn restore(c: &mut Create) {
     for (k, poles, arm, load) in std::mem::take(&mut c.piston_orphans) {
         let Some(p) = c.pistons.get(&k).cloned() else { continue };
+        if contraption::find(&arm).is_none() && crate::away::wait_for(&k, &arm) {
+            c.piston_orphans.push((k, poles, arm, load));
+            continue;
+        }
         if let Some(id) = contraption::find(&load) {
             let _ = server::drive_structure(id, StructureMotion::STILL);
             if let Some(st) = server::get_structure(id) {
@@ -337,6 +341,9 @@ pub fn tick(c: &mut Create) {
         }
         let speed = if c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::Piston || e.part.kind == Kind::StickyPiston) { c.speed_at(&k) } else { 0.0 };
         let Some(p) = c.pistons.get(&k).cloned() else { continue };
+        if crate::away::any(p.run.iter().flat_map(|r| std::iter::once(r.arm).chain(r.load))) || c.piston_orphans.iter().any(|o| o.0 == k) {
+            continue;
+        }
         let v = movement(speed, p.facing);
         match &p.run {
             None => {
