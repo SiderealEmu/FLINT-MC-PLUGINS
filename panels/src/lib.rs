@@ -16,6 +16,9 @@
 
 mod bedrock;
 mod java;
+mod scene;
+
+pub use scene::Scene;
 
 use flint_plugin::prelude::*;
 use std::collections::HashMap;
@@ -102,6 +105,9 @@ pub enum Body {
     /// Words to read, up to 4096 letters. On Java this is a dialog, with the buttons below and the
     /// tabs under each other, so have few of them.
     Text(String),
+    /// A looping animation (the name of a [`Scene`] given to [`scenes`]) with words below it: up
+    /// to three lines on Java, of about 38 letters. [`whole`] says whether they fit.
+    Scene { name: String, words: String },
 }
 
 /// What is on the screen. Texts may have `§` codes.
@@ -128,7 +134,7 @@ impl Panel {
         match &self.body {
             Body::Cards(c) => c.get(n)?.as_ref(),
             Body::Rows(r) | Body::Wide(r) => r.get(n),
-            Body::Text(_) => None,
+            Body::Text(_) | Body::Scene { .. } => None,
         }
     }
 }
@@ -181,6 +187,11 @@ pub fn content(content: Content, plugin: &str, icons: &[(&str, &[u8])]) -> Conte
     let add = |c, plugin: &str, (name, png): &(&str, &[u8])| bedrock::icon(java::icon(c, plugin, name, png), plugin, name, png);
     let content = ICONS.iter().fold(content, |c, i| add(c, "flint_panels", i));
     icons.iter().fold(content, |c, i| add(c, plugin, i))
+}
+
+/// Adds looping animations, for [`Body::Scene`].
+pub fn scenes(content: Content, scenes: &[Scene]) -> Content {
+    scenes.iter().fold(content, |c, s| s.files(c))
 }
 
 /// Shows a form in our look. (`p.show_form` with the same answer, but see [`confirmed`].)

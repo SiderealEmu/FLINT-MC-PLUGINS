@@ -3,6 +3,7 @@
 
 use crate::folder::{goes_with, runs};
 use crate::pages::{BUNDLED, Page, Pages};
+use crate::tutorials::Tutorials;
 use flint_plugin::{CommandSpec, PluginStanding, PluginState};
 use panels::{Body, Card, Panel, Press, Tone};
 
@@ -23,6 +24,11 @@ pub enum At {
     Warning(String),
     Spoilers(String),
     Spoiler(String, usize),
+    /// The tutorials (`tutorials`): of all plugins, a plugin's lessons turned to one of them, and
+    /// a step of a lesson.
+    AllTutorials,
+    Tutorials(String, usize),
+    Lesson(String, usize, usize),
     /// The owner's pages.
     Manage,
     AskSwitch(String, bool),
@@ -65,6 +71,7 @@ pub struct Menu<'a> {
     pub all: &'a [PluginStanding],
     pub problems: &'a [String],
     pub pages: &'a Pages,
+    pub tutorials: &'a Tutorials,
     pub hidden: &'a [String],
     pub viewer: Viewer,
     /// Java's G key opens the main menu.
@@ -130,7 +137,7 @@ impl Draft {
     pub fn back(&mut self, at: At) {
         self.button(Card::new(&icon("left"), "Back"), Act::Go(at));
     }
-    fn tab(&mut self, card: Card, act: Act) {
+    pub fn tab(&mut self, card: Card, act: Act) {
         self.acts.push((Press::Tab(self.panel.tabs.len()), act));
         self.panel.tabs.push(card);
     }
@@ -179,7 +186,7 @@ impl Menu<'_> {
         seen
     }
 
-    fn name(&self, p: &PluginStanding) -> String {
+    pub fn name(&self, p: &PluginStanding) -> String {
         name(self.pages, p)
     }
 
@@ -209,6 +216,9 @@ impl Menu<'_> {
             At::Warning(id) => spoilers(id).map(|(p, _)| self.warning(p)),
             At::Spoilers(id) => spoilers(id).map(|(p, g)| self.spoilers(p, &g)),
             At::Spoiler(id, n) => spoilers(id).and_then(|(p, g)| self.spoiler(p, &g, *n)),
+            At::AllTutorials => Some(self.all_tutorials()),
+            At::Tutorials(id, n) => plugin(id).map(|p| self.tutorials(p, *n)),
+            At::Lesson(id, n, step) => plugin(id).and_then(|p| self.lesson(p, *n, *step)),
             At::Manage if self.viewer.manages => Some(self.manage()),
             At::AskSwitch(id, on) if self.viewer.manages => plugin(id).map(|p| self.ask_switch(p, &page(p), *on)),
             At::AskReload if self.viewer.manages => Some(self.ask_reload()),
@@ -275,10 +285,18 @@ impl Menu<'_> {
         }
         d.back(At::List(Some(id.clone())));
         let commands = self.usable(p).len();
-        if commands > 0 {
-            d.button(Card::new(&icon("scroll"), &format!("Commands ({commands})")), Act::Go(At::Commands(id.clone(), 0)));
+        let spoilers = self.viewer.spoilers && !page.spoilers.is_empty();
+        let taught = !self.tutorials.of(id).is_empty() && (runs(p) || !self.viewer.manages);
+        if taught {
+            d.button(Card::new(&icon("eye"), "Tutorials").tone(Tone::Gold), Act::Go(At::Tutorials(id.clone(), 0)));
         }
-        if self.viewer.spoilers && !page.spoilers.is_empty() {
+        if commands > 0 {
+            let card = Card::new(&icon("scroll"), &format!("Commands ({commands})"));
+            let act = Act::Go(At::Commands(id.clone(), 0));
+            // There is room for four buttons below.
+            if taught && spoilers && self.viewer.manages { d.tab(card, act) } else { d.button(card, act) }
+        }
+        if spoilers {
             d.button(Card::new(&icon("lock"), &format!("Spoilers ({})", page.spoilers.len())), Act::Go(At::Warning(id.clone())));
         }
         if self.viewer.manages {
@@ -436,10 +454,10 @@ mod tests {
     }
 
     fn with<R>(viewer: Viewer, hidden: &[&str], f: impl FnOnce(Menu) -> R) -> R {
-        let (all, pages) = (folder(), Pages::new());
+        let (all, pages, tutorials) = (folder(), Pages::new(), Tutorials::new());
         let hidden: Vec<String> = hidden.iter().map(|h| h.to_string()).collect();
         let may_use = |c: &CommandSpec| viewer.manages || c.op_level == 0;
-        f(Menu { all: &all, problems: &["junk.wasm is not used".into()], pages: &pages, hidden: &hidden, viewer, g_key: true, emote: None, may_use: &may_use })
+        f(Menu { all: &all, problems: &["junk.wasm is not used".into()], pages: &pages, tutorials: &tutorials, hidden: &hidden, viewer, g_key: true, emote: None, may_use: &may_use })
     }
 
     /// The words of a page (a list's note), and the names of what can be clicked.
@@ -447,7 +465,7 @@ mod tests {
         let (body, mut names) = match &s.panel.body {
             Body::Text(t) => (t.clone(), Vec::new()),
             Body::Rows(r) => (s.panel.note.clone(), r.iter().map(|c| c.name.clone()).collect()),
-            Body::Cards(_) | Body::Wide(_) => unreachable!(),
+            Body::Cards(_) | Body::Wide(_) | Body::Scene { .. } => unreachable!(),
         };
         names.extend(s.panel.foot.iter().flatten().chain(&s.panel.tabs).map(|c| c.name.clone()));
         assert_eq!(names.len(), s.acts.len());
@@ -464,7 +482,7 @@ mod tests {
             assert_eq!((rows[0].value.as_str(), rows[0].icon.as_str(), rows[1].icon.as_str()), ("§7Machines that run on rotating shafts", "guide:create", "guide:other"));
             let (body, buttons) = text(&m.show(&At::Plugin("create".into())));
             assert!(body.contains("What it adds") && !body.contains("create.wasm"), "{body}");
-            assert_eq!(buttons, ["Back", "Commands (1)", "Spoilers (2)"]);
+            assert_eq!(buttons, ["Back", "Tutorials", "Commands (1)", "Spoilers (2)"]);
             assert_eq!(text(&m.show(&At::Commands("create".into(), 0))).1, ["§e/gears", "Back"]);
             // Nobody gets to an owner's page, or a hidden plugin's, by knowing it is there.
             for at in [At::Manage, At::AskReload, At::AskSwitch("create".into(), false), At::Plugin("bank".into()), At::Plugin("maps".into())] {
@@ -483,7 +501,7 @@ mod tests {
             assert!(text(&m.show(&At::Spoiler("create".into(), 0))).0.contains("explosion"));
         });
         with(Viewer { spoilers: false, ..PLAYER }, &[], |m| {
-            assert_eq!(text(&m.show(&At::Plugin("create".into()))).1, ["Back", "Commands (1)"]);
+            assert_eq!(text(&m.show(&At::Plugin("create".into()))).1, ["Back", "Tutorials", "Commands (1)"]);
             assert_eq!(m.show(&At::Spoiler("create".into(), 0)).panel.title, "§6PLUGINS");
         });
     }
@@ -514,7 +532,8 @@ mod tests {
     fn every_page_of_the_official_plugins_fits() {
         let all: Vec<_> = crate::pages::BUNDLED.iter().map(|(id, _)| plugin(id, PluginState::Running, &[], &[])).collect();
         let (pages, may_use) = (Pages::new(), |_: &CommandSpec| true);
-        let m = Menu { all: &all, problems: &[], pages: &pages, hidden: &[], viewer: OWNER, g_key: true, emote: None, may_use: &may_use };
+        let tutorials = Tutorials::new();
+        let m = Menu { all: &all, problems: &[], pages: &pages, tutorials: &tutorials, hidden: &[], viewer: OWNER, g_key: true, emote: None, may_use: &may_use };
         for (id, _) in crate::pages::BUNDLED {
             let id = id.to_string();
             let spoilers = pages.get(&id).unwrap().spoilers.len();

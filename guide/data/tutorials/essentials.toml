@@ -1,0 +1,9 @@
+[[lesson]]
+name = "Homes and visits"
+about = "Go home, or go to a friend"
+[[lesson.step]]
+scene = "essentials_home"
+text = "Type /sethome where you live. From then on /home brings you back from anywhere."
+[[lesson.step]]
+scene = "essentials_tpa"
+text = "/tpa and a name asks a player if you may come. They say yes with /tpaccept."

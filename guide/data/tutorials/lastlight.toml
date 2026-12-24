@@ -1,0 +1,7 @@
+[[lesson]]
+name = "Do not fear the void"
+about = "The Void Feather brings you back"
+items = ["void_feather"]
+[[lesson.step]]
+scene = "lastlight_feather"
+text = "Carry a Void Feather in the End. If you fall into the void it brings you back, once."

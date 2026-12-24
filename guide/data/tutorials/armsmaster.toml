@@ -1,0 +1,13 @@
+[[lesson]]
+name = "How to fight"
+about = "Combos, special moves and the roll"
+items = ["iron_claymore", "iron_katana", "iron_dagger", "iron_halberd", "iron_greathammer"]
+[[lesson.step]]
+scene = "armsmaster_combo"
+text = "Three blows in a row are a combo. Wait until the weapon is ready again. The third is the strongest."
+[[lesson.step]]
+scene = "armsmaster_special"
+text = "Use the weapon for its special move. A claymore whirls and strikes everybody around you."
+[[lesson.step]]
+scene = "armsmaster_roll"
+text = "Hold a direction and sneak twice quickly to roll. For half a second nothing can hurt you."

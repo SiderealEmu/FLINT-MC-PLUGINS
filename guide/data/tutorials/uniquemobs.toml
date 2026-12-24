@@ -1,0 +1,6 @@
+[[lesson]]
+name = "Mini-bosses"
+about = "Look for stars above a name"
+[[lesson.step]]
+scene = "uniquemobs_boss"
+text = "A monster with stars is a mini-boss: more stars, more tricks. Win and it may leave its gear."
