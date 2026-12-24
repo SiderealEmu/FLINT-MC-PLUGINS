@@ -415,6 +415,8 @@ def eldertree():
                     c.b[(x, y - k, z)] = CHAIN
             if (x, y - n, z) not in c.b:
                 c.b[(x, y - n, z)] = lamp(hang=True)
+                if n == 1:  # leaves hold nothing: it would fall at the first change near it
+                    c.b[(x, y, z)] = 'oak_wood[axis=y]'
     # inside: a winding stair, three floors with rooms, a door between two roots
     a = ang[0] + .35
     c.spiral(0, 1, 57, 0, 4, 'dark_oak', 'stripped_oak_log[axis=y]')

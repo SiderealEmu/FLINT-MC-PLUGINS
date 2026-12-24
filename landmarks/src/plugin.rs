@@ -7,6 +7,7 @@ use crate::foes::{self, Element, FOES};
 use crate::list::PLACES;
 use crate::places::{self, GROUPS, Group};
 use crate::rng::Rng;
+use crate::mend::Mender;
 use crate::works::Works;
 use crate::{files, gear};
 use flint_plugin::prelude::*;
@@ -29,6 +30,7 @@ pub struct Landmarks {
     /// Open pathfinder menus: the player's, and the group it shows (none: the groups).
     menus: HashMap<u32, Option<Group>>,
     works: Works,
+    mender: Mender,
     rng: Rng,
 }
 
@@ -74,7 +76,7 @@ impl Plugin for Landmarks {
     }
 
     fn enable() -> Result<Landmarks, String> {
-        worlds::storage(&["mark/", "blessed/", "asleep/"]);
+        worlds::storage(&["mark/", "mended/", "blessed/", "asleep/"]);
         let config = Config::load()?;
         permission::declare(ADMIN, "Wake bosses and champions, build seals, look for places, change the plugin's settings", 2)?;
         Command::new("landmarks")
@@ -84,7 +86,7 @@ impl Plugin for Landmarks {
         server::schedule(BEAT, BEAT);
         let mut rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         let own = Rng::new(rng.next());
-        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), ways: HashMap::new(), menus: HashMap::new(), works: Works { fresh: true }, rng: own };
+        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), ways: HashMap::new(), menus: HashMap::new(), works: Works { fresh: true }, mender: Mender::default(), rng: own };
         plugin.tell_maps();
         Ok(plugin)
     }
@@ -97,6 +99,7 @@ impl Plugin for Landmarks {
         self.fight.quit(player.id);
         self.clad.remove(&player.id);
         self.ways.remove(&player.id);
+        self.mender.quit(player.id);
         Outcome::Allow
     }
 
@@ -213,6 +216,9 @@ impl Plugin for Landmarks {
             // Now and then without new land too: an operator may have placed a building.
             self.works.fresh |= self.beat.is_multiple_of(200);
             self.works.look(&self.config.moving, &mut self.rng);
+        }
+        if self.beat % 50 == 25 {
+            self.mender.look(&players, server::current_tick());
         }
         Outcome::Allow
     }
