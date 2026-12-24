@@ -60,7 +60,7 @@ built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
 `sight` tells whether a player can see a mob, so that a boss's bar gives nothing away through
-a wall, and `seas` says where the biomes of `fathoms` lie, for it and for `wildlands`. `feats` makes a plugin's advancements
+a wall, and `seas` says where the biomes of `fathoms` lie, for it and for `wildlands`. `crowd` groups players who stand together, so that a plugin looks around them once. `feats` makes a plugin's advancements
 from a list of them (see any `src/advancements.rs`). [`panels`](panels) draws the screens of all plugins on both editions; use it for every form and menu.
 
 `cargo test` runs the plugins' own tests (the parts that need no server).

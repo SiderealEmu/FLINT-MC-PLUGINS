@@ -16,9 +16,10 @@ measured on, are in the project's files under `performance/baseline/`.
    FLINT-MC PR 128 is not merged, merge its branch into what you build. Build Flint's `tools/bench` too.
 2. **Build the plugin** as it is on `main` and measure it beside the first version:
 
-       tools/perf.py ../FLINT-MC/tools run <plugin> base=<flint>,<first files> now=<flint>,<your files> --out /tmp/before.json
+       tools/perf.py ../FLINT-MC/tools run <plugin> base=<first flint>,<first files> now=<flint>,<your files> --out /tmp/before.json
 
-   Nothing else may run meanwhile. If `cpu_pct` or the rounds of one build differ wildly, measure again.
+   `base` is always the first Flint with the first files (`performance/baseline/`), so that what Flint itself got faster
+   counts too. Nothing else may run meanwhile. If `cpu_pct` or the rounds of one build differ wildly, measure again.
 3. **Look for what costs most.** `events` says which calls take the time. Read that code and ask
    why it does so much: work done every tick that could wait for a change, the same question asked of the server twice, all
    players against all things, text or JSON made only to be thrown away, data copied over to the server that did not
@@ -29,7 +30,7 @@ measured on, are in the project's files under `performance/baseline/`.
    When one call does many things, time its parts in a scratch copy of the plugin (`std::time::Instant` around each, a line
    in the log every 400 ticks) before changing any of them. The guess is often wrong.
 
-   What was found before, so look for it first: `entities_near` once for every player of a crowd; `online_players` for
+   What was found before, so look for it first: `entities_near` once for every player of a crowd (`crowd::groups`); `online_players` for
    every machine or every item; `entity_data` of the same entities again and again; the whole inventory read for
    one slot; everything done in the same tick of twenty where it could take turns.
 4. **Change it, and measure `before` against `after`** (two builds of the same Flint). Keep a change only if it is
@@ -46,11 +47,17 @@ measured on, are in the project's files under `performance/baseline/`.
 
        tools/perf.py row /tmp/after.json base now --old row.json --note "what was done" > new.json
 
-   and put `new.json` in its place. `base` is always the first version, measured again in the same run, because
+   and put `new.json` in its place (`db_get`, then `db_write` with the version you read). `base` is always the first version, measured again in the same run, because
    two machines are never equally fast. That is what makes the numbers of different days comparable.
 
 Maps draws for as many milliseconds a tick as its config allows, so while it has land to draw its time a tick says
 little. How much it draws in that time counts too.
+
+## Who hears of it
+
+Write to the person only when something got faster (one or two sentences, with the numbers before and after) or when you need
+something from them. A run that finds nothing ends without a message. Save to the project's memory only what the next runs
+need and could not find in the code.
 
 ## When to stop
 

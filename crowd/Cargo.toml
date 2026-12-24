@@ -1,0 +1,10 @@
+[package]
+name = "crowd"
+version = "0.1.0"
+edition = "2024"
+description = "Players who stand together, so that what is around them is asked for once"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]
+flint-plugin = { workspace = true }
