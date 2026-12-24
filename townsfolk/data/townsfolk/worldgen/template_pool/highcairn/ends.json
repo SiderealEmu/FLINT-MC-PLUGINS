@@ -1,0 +1,1 @@
+{"elements":[{"element":{"element_type":"minecraft:single_pool_element","location":"townsfolk:highcairn/end","processors":"townsfolk:highcairn_street","projection":"terrain_matching"},"weight":1}],"fallback":"minecraft:empty"}

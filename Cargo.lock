@@ -16,7 +16,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "armsmaster"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",
@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "emberdeep"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
@@ -147,7 +147,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fathoms"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -314,7 +314,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "landmarks"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
@@ -327,7 +327,7 @@ dependencies = [
 
 [[package]]
 name = "lastlight"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
@@ -652,6 +652,18 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
+name = "townsfolk"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.67.0",
+ "panels",
+ "serde",
+ "serde_json",
+ "titles",
+ "toml",
+]
 
 [[package]]
 name = "twox-hash"

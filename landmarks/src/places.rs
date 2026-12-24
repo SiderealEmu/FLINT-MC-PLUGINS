@@ -144,15 +144,17 @@ impl Size {
                 ("landmarks:colossal", 8),
                 ("landmarks:medium_below", 4),
                 ("landmarks:large_below", 5),
+                ("townsfolk:afloat", 7),
+                ("townsfolk:below", 3),
             ],
-            (Level::Ground, Size::Medium) => &[("landmarks:large", 9), ("landmarks:colossal", 11)],
+            (Level::Ground, Size::Medium) => &[("landmarks:large", 9), ("landmarks:colossal", 11), ("townsfolk:afloat", 9)],
             (Level::Ground, Size::Large) => &[("landmarks:colossal", 11)],
             (Level::Ground, Size::Colossal) => &[],
             (Level::Sky, Size::Small) => &[("landmarks:small", 6)],
             (Level::Sky, Size::Medium) => &[("landmarks:medium", 13), ("landmarks:large", 10), ("landmarks:colossal", 13), ("landmarks:large_sky", 10)],
             (Level::Sky, Size::Large | Size::Colossal) => &[("landmarks:large", 16), ("landmarks:colossal", 16)],
-            (Level::Below, Size::Small | Size::Medium) => &[("landmarks:large_below", 7), ("landmarks:medium", 6), ("landmarks:large", 7), ("landmarks:colossal", 7)],
-            (Level::Below, Size::Large | Size::Colossal) => &[("landmarks:medium", 6), ("landmarks:large", 7), ("landmarks:colossal", 7)],
+            (Level::Below, Size::Small | Size::Medium) => &[("townsfolk:below", 9), ("landmarks:large_below", 7), ("landmarks:medium", 6), ("landmarks:large", 7), ("landmarks:colossal", 7)],
+            (Level::Below, Size::Large | Size::Colossal) => &[("townsfolk:below", 10), ("landmarks:medium", 6), ("landmarks:large", 7), ("landmarks:colossal", 7)],
         };
         // The game's own, which reach that far themselves.
         let wide = if self == Size::Small { 1 } else { 3 };
@@ -170,7 +172,7 @@ impl Size {
 
 /// The game's own structures at the surface, and how many chunks they reach from their start.
 const GAME_ABOVE: [(&str, u32); 12] = [
-    ("minecraft:villages", 4),
+    ("minecraft:villages", 7),
     ("minecraft:pillager_outposts", 2),
     ("minecraft:woodland_mansions", 4),
     ("minecraft:ocean_monuments", 2),
@@ -267,7 +269,10 @@ const ONE_ZONE: &str = "landmarks:one_zone";
 ///   know the longer list makes none of them.
 /// - `landmarks:one_*` have everything of some size on one grid, so that one zone is enough. On
 ///   the longer list they keep off `EVERYWHERE`: a server that knows it makes none of these.
-pub fn sets(w: &World) -> BTreeMap<String, String> {
+///
+/// `townsfolk`: whether that plugin is there, whose villages afloat and below ours keep off.
+/// (The game's own set of villages is always there.)
+pub fn sets(w: &World, townsfolk: bool) -> BTreeMap<String, String> {
     let mut found: Vec<(String, u32, Vec<(&str, u32)>, Vec<(&str, u32)>, Set)> = Vec::new();
     for size in SIZES {
         for (i, level) in Level::ALL.into_iter().enumerate() {
@@ -313,7 +318,11 @@ pub fn sets(w: &World) -> BTreeMap<String, String> {
     found.push((EVERYWHERE.into(), 1, vec![], vec![], every()));
     found.push((ONE_ZONE.into(), 2, vec![], vec![(EVERYWHERE, 1)], every()));
 
-    let there = |other: &str| !other.starts_with("landmarks:") || found.iter().any(|(id, ..)| id == other);
+    let there = |other: &str| match other.split_once(':') {
+        Some(("landmarks", _)) => found.iter().any(|(id, ..)| id == other),
+        Some(("townsfolk", _)) => townsfolk,
+        _ => true,
+    };
     let zones = |of: &[(&str, u32)]| -> Vec<String> { of.iter().filter(|(other, _)| there(other)).map(|(other, chunks)| format!("{{\"other_set\":\"{other}\",\"chunk_count\":{chunks}}}")).collect() };
     found
         .iter()
@@ -368,7 +377,7 @@ mod tests {
     #[test]
     fn sets_follow_the_config() {
         let file = |all: &BTreeMap<String, String>, n: &str| all[&format!("landmarks/worldgen/structure_set/{n}.json")].clone();
-        let all = sets(&World::default());
+        let all = sets(&World::default(), true);
         assert_eq!(all.len(), 14);
         // Once in each of the two arrangements.
         for p in PLACES {
@@ -376,15 +385,15 @@ mod tests {
             assert_eq!((one.len(), own.len()), (1, 1), "{}", p.id);
         }
         assert!(file(&all, "small").contains("landmarks:medium") && file(&all, "large").contains("minecraft:villages"));
-        let some = sets(&World { medium: 0.0, sea: 0.0, without: vec!["old_well".into()], ..World::default() });
+        let some = sets(&World { medium: 0.0, sea: 0.0, without: vec!["old_well".into()], ..World::default() }, true);
         assert_eq!(some.len(), 6 + 4 + 2);
         assert!(file(&some, "medium").contains("\"structures\":[]"));
         let small = file(&some, "small");
         assert!(!small.contains("old_well") && !small.contains("diving_bell") && !small.contains("landmarks:medium_below"));
         assert!(!file(&some, "one_big").contains("windmill"));
-        assert!(file(&sets(&World { density: 4.0, ..World::default() }), "small").contains("\"spacing\":5,\"separation\":3"));
+        assert!(file(&sets(&World { density: 4.0, ..World::default() }, true), "small").contains("\"spacing\":5,\"separation\":3"));
         // More at sea makes more places, and more of them sea places.
-        let sea = file(&sets(&World { sea: 4.0, ..World::default() }), "medium");
+        let sea = file(&sets(&World { sea: 4.0, ..World::default() }, true), "medium");
         assert!(sea.contains("\"landmarks:coral_court\",\"weight\":400") && sea.contains("\"landmarks:windmill\",\"weight\":100") && !sea.contains("\"spacing\":18"));
     }
 
@@ -392,7 +401,7 @@ mod tests {
     /// makes, and no set asks in a circle (the server would never find an answer).
     #[test]
     fn nothing_stands_in_another() {
-        let all = sets(&World::default());
+        let all = sets(&World::default(), true);
         let zones = |text: &str| -> Vec<String> { text.split("\"other_set\":\"").skip(1).map(|t| t.split('"').next().unwrap().to_string()).collect() };
         let of = |id: &str| zones(&all[&format!("landmarks/worldgen/structure_set/{}.json", id.trim_start_matches("landmarks:"))]);
         let sizes = ["small", "medium", "large", "colossal", "medium_below", "large_below"].map(|s| format!("landmarks:{s}"));

@@ -84,7 +84,8 @@ pub fn hostile(e: &Entity) -> bool {
         "chicken", "goat", "rabbit", "turtle", "panda", "polar_bear", "armadillo", "sniffer", "dolphin", "frog", "tadpole", "squid", "glow_squid", "bat", "cod", "salmon", "pufferfish",
         "tropical_fish",
     ];
-    e.health > 0.0 && !FRIENDS.contains(&e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind))
+    // Townsfolk has people and guards of its own.
+    e.health > 0.0 && !e.kind.starts_with("townsfolk:") && !FRIENDS.contains(&e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind))
 }
 
 /// How much more an enchanted blade does.

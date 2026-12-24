@@ -67,20 +67,21 @@ impl Size {
     /// also where nothing is made, so one chunk more than needed makes the great places vanish.
     fn away(self) -> Vec<(&'static str, u32)> {
         match self {
-            Size::Small => vec![("fathoms:large", 5), ("fathoms:medium", 4), ("landmarks:large", 6), ("landmarks:colossal", 7), ("landmarks:medium", 4), ("landmarks:small", 2), ("minecraft:ocean_monuments", 3)],
-            Size::Medium => vec![("fathoms:large", 7), ("landmarks:large", 7), ("landmarks:colossal", 8), ("landmarks:medium", 5), ("landmarks:small", 3), ("minecraft:ocean_monuments", 5)],
-            Size::Large => vec![("landmarks:large", 8), ("landmarks:colossal", 9), ("landmarks:medium", 5), ("landmarks:small", 3), ("minecraft:ocean_monuments", 5)],
+            Size::Small => vec![("fathoms:large", 5), ("fathoms:medium", 4), ("landmarks:large", 6), ("landmarks:colossal", 7), ("landmarks:medium", 4), ("landmarks:small", 2), ("minecraft:ocean_monuments", 3), ("townsfolk:afloat", 6)],
+            Size::Medium => vec![("fathoms:large", 7), ("landmarks:large", 7), ("landmarks:colossal", 8), ("landmarks:medium", 5), ("landmarks:small", 3), ("minecraft:ocean_monuments", 5), ("townsfolk:afloat", 8)],
+            Size::Large => vec![("landmarks:large", 8), ("landmarks:colossal", 9), ("landmarks:medium", 5), ("landmarks:small", 3), ("minecraft:ocean_monuments", 5), ("townsfolk:afloat", 9)],
         }
     }
 }
 
 /// The structure sets as world files, one for each size. `landmarks`: whether that plugin is on
 /// the server, whose places ours keep off. (A set that is named must be there, or the world does
-/// not open; Landmarks always has those four.)
-pub fn sets(w: &World, landmarks: bool) -> BTreeMap<String, String> {
+/// not open; Landmarks always has those four.) `townsfolk`: the same for its floating villages.
+pub fn sets(w: &World, landmarks: bool, townsfolk: bool) -> BTreeMap<String, String> {
     let of = |size: Size| PLACES.iter().filter(move |p| p.size == size && !w.without.iter().any(|o| o == p.id));
     let there = |other: &str| match other.split_once(':') {
         Some(("landmarks", _)) => landmarks,
+        Some(("townsfolk", _)) => townsfolk,
         Some(("fathoms", own)) => SIZES.iter().any(|s| s.id() == own && of(*s).next().is_some()),
         _ => true,
     };
@@ -155,19 +156,19 @@ mod tests {
     #[test]
     fn sets_follow_the_config() {
         let file = |all: &BTreeMap<String, String>, n: &str| all[&format!("fathoms/worldgen/structure_set/{n}.json")].clone();
-        let all = sets(&World::default(), true);
+        let all = sets(&World::default(), true, true);
         assert_eq!(all.len(), 3);
-        for text in all.values().chain(sets(&World::default(), false).values()) {
+        for text in all.values().chain(sets(&World::default(), false, false).values()) {
             assert!(serde_json::from_str::<serde_json::Value>(text).is_ok(), "{text}");
         }
         assert!(file(&all, "small").contains("landmarks:medium"));
-        assert!(!sets(&World::default(), false).values().any(|s| s.contains("landmarks:")));
-        assert!(sets(&World { places: 0.0, ..World::default() }, true).is_empty());
+        assert!(!sets(&World::default(), false, false).values().any(|s| s.contains("landmarks:")));
+        assert!(sets(&World { places: 0.0, ..World::default() }, true, true).is_empty());
         let without = PLACES.iter().filter(|p| p.size == Size::Medium).map(|p| p.id.to_string()).collect();
-        let some = sets(&World { without, ..World::default() }, true);
+        let some = sets(&World { without, ..World::default() }, true, true);
         assert_eq!(some.len(), 2);
         assert!(!file(&some, "small").contains("fathoms:medium"));
-        assert!(file(&sets(&World { places: 4.0, ..World::default() }, true), "small").contains("\"spacing\":4,\"separation\":3"));
+        assert!(file(&sets(&World { places: 4.0, ..World::default() }, true, true), "small").contains("\"spacing\":4,\"separation\":3"));
     }
 
     #[test]
