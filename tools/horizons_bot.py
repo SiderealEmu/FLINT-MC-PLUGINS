@@ -59,16 +59,18 @@ class Mod:
     def __init__(self, bot):
         self.bot, self.level, self.request = bot, None, 0
         self.asked, self.pieces, self.land, self.no, self.same = {}, {}, {}, {}, set()
+        self.news = []
         self.settings = None
 
     def say(self, message, data):
         self.bot.send(22, st(CHANNEL) + struct.pack(">HH", 17, message) + data)
 
-    def ask(self, x, z, level=6, known=False):
+    def ask(self, x, z, level=6, known=None):
+        """`known`: when the mod got it, in milliseconds."""
         self.request += 1
         n = level | (x & 0xFFFFFFF) << 8 | (z & 0xFFFFFFF) << 36
         self.asked[self.request] = (x, z)
-        self.say(7, struct.pack(">i", self.request) + text(self.level) + struct.pack(">Q", n) + (b"\1" if known else b"\0"))
+        self.say(7, struct.pack(">i", self.request) + text(self.level) + struct.pack(">Q", n) + (b"\0" if known is None else b"\1" + struct.pack(">q", known)))
         return self.request
 
     def listen(self, secs):
@@ -92,6 +94,9 @@ class Mod:
             elif message == 10:
                 buffer, n = struct.unpack_from(">ii", d, 4)
                 self.pieces.setdefault(buffer, bytearray()).extend(d[12 : 12 + n])
+            elif message == 9:
+                level, i = read_text(d, 4)
+                self.news.append((level, bytes(self.pieces.pop(struct.unpack_from(">i", d, i)[0]))))
             elif message == 8:
                 request, changed = struct.unpack_from(">i?", d, 4)
                 if changed:
@@ -106,6 +111,63 @@ class Mod:
                 return True
             self.listen(0.1)
         return False
+
+
+def place(land):
+    """Which section of single blocks the land is of."""
+    n = struct.unpack_from(">q", land, 0)[0]
+    sign = lambda v: v - (1 << 28) if v >> 27 else v
+    return sign(n >> 8 & 0xFFFFFFF), sign(n >> 36 & 0xFFFFFFF)
+
+
+def goes(op, mod, dimension, x, y, z):
+    mod.level = None
+    op.run(f"execute in {dimension} run tp HorizonOp {x} {y} {z}", 2.0)
+    mod.say(3, text(dimension))
+    return mod.until(lambda: mod.level, 10) and mod.level.endswith("@" + dimension)
+
+
+def worlds(op, mod, secs, pid):
+    """The Nether and the End."""
+    for dimension, x, z in (("minecraft:the_nether", 100, 100), ("minecraft:the_end", 1400, 200)):
+        old = mod.level
+        expect(goes(op, mod, dimension, x, 90, z), f"in {dimension} the mod is told so ({mod.level})")
+        mod.land.clear()
+        lost = mod.ask(x // 64 + 12, z // 64)
+        mod.until(lambda: lost in mod.land or lost in mod.no, 60)
+        size = len(mod.land.get(lost, b""))
+        expect(size > 1000 if "nether" in dimension else size > 100, f"and gets land from where nobody has been ({size} bytes)")
+        here, mod.level = mod.level, old
+        lost = mod.ask(x // 64 + 13, z // 64)
+        expect(mod.until(lambda: mod.no.get(lost) == 2, 10), "but none of the world it left")
+        mod.level = here
+        if secs:
+            load(op, mod, secs, pid)
+
+
+def built(op, mod):
+    """Somebody builds where the mod has land of already."""
+    expect(goes(op, mod, "minecraft:overworld", 0, 150, 0), "back in the overworld")
+    got = mod.ask(1, 1)
+    mod.until(lambda: got in mod.land)
+    mod.news.clear()
+    since = int(time.time() * 1000)
+    op.run("fill 90 200 90 100 205 100 minecraft:gold_block", 1.0)
+    # (The land there is just made, and that is told of first.)
+    gold = lambda: next((n for n in mod.news if b"" != n[1] and place(n[1]) == (1, 1) and n[1] != mod.land[got]), None)
+    began = time.time()
+    expect(mod.until(gold, 90) and gold()[0] == mod.level, f"what somebody builds is sent to who has the land ({time.time() - began:.0f} s)")
+    mod.listen(1)
+    mod.news.clear()
+    mod.ask(0, 0, level=9, known=int(time.time() * 1000) + 1000)
+    mod.listen(3)
+    expect(not any(place(n[1]) == (1, 1) for n in mod.news), "and not again to who has it")
+    # Somebody who was away comes back: a new connection knows of nothing it was sent.
+    again = join("HorizonBob", sys.argv[4])
+    bob = Mod(again)
+    bob.level = mod.level
+    bob.ask(0, 0, level=9, known=since)
+    expect(bob.until(lambda: any(place(n[1]) == (1, 1) for n in bob.news), 60), "who was away gets it on coming back")
 
 
 def load(op, mod, secs, pid):
@@ -173,7 +235,7 @@ def main():
     x, z = int(op.pos[0] // 64) + 12, int(op.pos[2] // 64)
     large, small, far = mod.ask((x - 12) // 2, z // 2, level=7), mod.ask(x * 2, z * 2, level=5), mod.ask(x + 200, z)
     coarse = mod.ask((x + 16) // 4, z // 4, level=8)
-    known, land = mod.ask(x, z, known=True), mod.ask(x, z)
+    known, land = mod.ask(x, z, known=int(time.time() * 1000)), mod.ask(x, z)
     mod.until(lambda: land in mod.land and coarse in mod.land)
     expect(mod.no.get(large) == 3, "it is told to ask for the parts of a large section near by")
     expect(mod.no.get(small) == 2 and mod.no.get(far) == 1, "and gets nothing smaller than blocks or too far away")
@@ -192,6 +254,8 @@ def main():
 
     if len(sys.argv) > 5:
         load(op, mod, int(sys.argv[5]), sys.argv[6] if len(sys.argv) > 6 else None)
+    worlds(op, mod, *(int(sys.argv[5]), sys.argv[6] if len(sys.argv) > 6 else None) if len(sys.argv) > 5 else (0, None))
+    built(op, mod)
 
 
 main()
