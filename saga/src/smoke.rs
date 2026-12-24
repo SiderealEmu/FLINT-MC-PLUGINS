@@ -164,8 +164,8 @@ fn part<'d>(data: &'d str, key: &str) -> Option<&'d str> {
 }
 
 /// The data of the lumps there were, by model and quarter turn. To put up a model and then change
-/// its data costs a server three times what it costs to put it up with all of them at once, and
-/// this is done a thousand times a minute.
+/// its data costs a server half as much again as to put it up with all of them at once, and
+/// this is done some hundred times a second.
 #[derive(Default)]
 struct Moulds(HashMap<(&'static str, i64), String>);
 
