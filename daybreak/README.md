@@ -21,6 +21,9 @@ Java players turn the look off with K, and it stays off the next time. Quality h
 `plugins/daybreak/look.txt` is written on the first start and says what each line does. Restart the server after a
 change. Both editions follow it, as far as each can.
 
+Water is clear at the surface and murkier with the depth. `water.takes` says how much a block of it swallows of red, green
+and blue (Java), `water.deep` how much murk gathers in the deep.
+
 ## Building
 
 It needs a Flint server with plugin API 0.67, like the other plugins here.
@@ -31,6 +34,7 @@ It needs a Flint server with plugin API 0.67, like the other plugins here.
   fast it runs on a real graphics card is not known.
 - The Bedrock pack was seen on an Xbox and looks right there. Its light is on the scale of the game's own files, where
   the sun is 100: real lux, as the documentation gives, made the picture brighter until it was white. Settings cannot
-  leave that scale. The new clouds were not seen on a real Bedrock device yet.
+  leave that scale. Its water had algae, silt and haze in it at first and looked like mud on a real Bedrock device; it now
+  has as little as the game's own (none), and haze only below the surface. That was not seen on a real device yet. The new clouds were not seen on a real Bedrock device yet.
 - On Java, reflections on the game's own blocks go by a list in the companion mod. Create's machines bring their own (`create/assets/shine`), for both editions; our other plugins' blocks do not shine yet.
 - On Bedrock, how each block shines is up to the game's own Vibrant Visuals.

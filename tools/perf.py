@@ -23,6 +23,7 @@ What is told for each build is the median of its rounds:
   land_us    the processor time the whole server needs for a chunk of new land, for those that change it
   start_us   starting it, on a new world, if this Flint says it
   rss_mb, cpu_pct, mspt  the whole server's memory, processor time (of one core) and tick
+  drawn, behind  for maps: the chunks drawn since the start, and the tiles that still wait for some
   events     the calls behind it: [calls, us in all, longest us]
 Flint tells hundredths of a millisecond, so what is below 20 us a tick is hardly more than nothing.
 
@@ -185,6 +186,7 @@ bind = "127.0.0.1:{free_port()}"
         since = len(self.lines)
         self.con(f"plugins times {plugin}")
         self.settled()
+        time.sleep(0.3)  # lines of the answer may come after the word that follows it
         said = "".join(re.sub("§.", "", line) for line in self.lines[since:])
         return clock(said, plugin)
 
@@ -204,6 +206,9 @@ bind = "127.0.0.1:{free_port()}"
         if any(j.poll() is not None for j in self.jobs):
             raise RuntimeError("the walking players left")
         whole = {"rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
+        if plugin == "maps":
+            # It draws for as long as it may: how much it drew by now, and the tiles that wait.
+            whole |= dict(zip(("drawn", "behind"), map(int, re.search(r"Drew (\d+) chunks.*changes in (\d+) tiles", self.ask("map status", "Drew")).groups())))
         if plugin == "all":
             return whole | {"tick_us": round(sum(e["tick_us"] for e in said.values()), 1), "longest_us": max(e["longest_us"] for e in said.values()), "plugins": said}
         return whole | said[plugin]
@@ -864,7 +869,7 @@ def main():
         for n in order:
             r = once(o.tools, o.plugin, *builds[n], o.keep)
             rounds[n].append(r)
-            print(f"  {o.plugin} {n} round {i + 1}: " + ", ".join(f"{k} {r[k]}" for k in ("tick_us", "longest_us", "away_us", "land_us") if k in r), file=sys.stderr, flush=True)
+            print(f"  {o.plugin} {n} round {i + 1}: " + ", ".join(f"{k} {r[k]}" for k in ("tick_us", "longest_us", "away_us", "land_us", "drawn", "behind") if k in r), file=sys.stderr, flush=True)
     out = {"plugin": o.plugin, "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rounds": o.rounds, "builds": {}}
     for n, (_, wasm) in builds.items():
         out["builds"][n] = median(rounds[n])

@@ -34,10 +34,19 @@ function rcon() {
 async function main() {
   const r = await rcon()
   const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: NAME, raknetBackend: 'jsp-raknet', version: '1.26.70' })
-  let bar = null, tips = [], closed = null, start
+  let bar = null, tips = [], closed = null, start, where
   c.on('packet', d => {
     const { name, params: p } = d.data
-    if (name === 'boss_event') bar = /hide/.test(p.type) ? null : p.title === undefined ? bar : { title: p.title.replace(/§./g, ''), part: p.bar_progress ?? p.progress }
+    // As the game does it: a bar that is there already is not shown a second time. It has to
+    // be told its new title, or go first.
+    if (name === 'boss_event') {
+      const title = (p.title || '').replace(/§./g, '')
+      if (p.type === 'hide_bar') bar = null
+      else if (p.type === 'show_bar') bar = bar || { title, part: p.progress }
+      else if (bar && p.type === 'set_bar_title') bar.title = title
+      else if (bar && p.type === 'set_bar_progress') bar.part = p.progress
+    }
+    if (name === 'move_player') where = p.position
     if (name === 'text' && p.type === 'tip') tips.push(p.message)
     // (Newer servers use the place above the hotbar itself.)
     if (name === 'set_title' && /action_bar/.test(p.type)) tips.push(p.text)
@@ -60,6 +69,24 @@ async function main() {
   check('a block', await is(() => bar && bar.title === 'Block of Diamond | Iron Pickaxe ✘'), bar)
   await put('air')
   check('and nothing', await is(() => !bar), bar)
+
+  // ----- the aim goes from one block straight to the next, never over nothing -----
+  await put('stone')
+  await r.cmd(at + 'setblock ~1 ~1 ~3 oak_log')
+  await r.cmd(at + 'summon cow ~-1 ~1 ~3 {NoAI:1b,Silent:1b}')
+  let tick = 0n, yaw = 0
+  const still = { x: 0, z: 0 }
+  const looks = setInterval(() => where && c.queue('player_auth_input', { pitch: 0, yaw, position: where, move_vector: still, head_yaw: yaw, input_data: {}, input_mode: 'game_pad', play_mode: 'normal', interaction_model: 'crosshair', interact_rotation: still, tick: tick++, delta: { x: 0, y: 0, z: 0 }, analogue_move_vector: still, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: still }), 50)
+  const aim = async (to, want, what) => { yaw = to; check(what, await is(() => bar && want.test(bar.title)), bar) }
+  await aim(0, /^Stone/, 'aimed at stone')
+  await aim(-18, /^Oak Log/, 'then straight at a log')
+  await aim(0, /^Stone/, 'and straight back')
+  await aim(18, /^Cow/, 'then straight at a cow')
+  await r.cmd('damage @e[type=cow,limit=1] 5')
+  check('and its health goes down', await is(() => bar && /5\/10/.test(bar.title) && bar.part === 0.5), bar)
+  await aim(0, /^Stone/, 'and back at the stone')
+  clearInterval(looks)
+  await r.cmd('kill @e[type=cow]')
   await put('barrel')
   await is(() => bar)
   await r.cmd(at + 'summon wither ~20 ~10 ~ {NoAI:1b,Silent:1b}')

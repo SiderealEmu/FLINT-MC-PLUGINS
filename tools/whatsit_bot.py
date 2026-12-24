@@ -130,6 +130,14 @@ def main():
     until(lambda: (line() or "").startswith("Stone"))
     expect((line() or "").startswith("Stone"), "silverfish stay hidden", line())
 
+    # ----- the aim goes from one block straight to the next -----
+    op.run(f"setblock 1 {y + 1} 3 oak_log", 0.05)
+    for x, name in ((1.5, "Oak Log"), (0.5, "Stone"), (1.5, "Oak Log")):
+        op.look_at(x, y + 1.4, 3.5)
+        until(lambda: (line() or "").startswith(name))
+        expect((line() or "").startswith(name), f"straight at the next block: {name}", line())
+    op.run(f"setblock 1 {y + 1} 3 air", 0.05)
+
     # ----- what blocks do -----
     op.run("item replace entity @s weapon.mainhand with air")
     op.run(f"setblock 0 {y} 3 farmland")
