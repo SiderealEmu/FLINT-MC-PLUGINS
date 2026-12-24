@@ -92,6 +92,25 @@ fn shore(name: &str, color: &str, air: Option<f64>) -> Value {
     json!({ "format_version": "1.21.90", "minecraft:fog_settings": fog })
 }
 
+/// The fogs of who sees well under water (a diving set, a conduit, night vision): near the
+/// surface, and in the deep. They lie over the biome's, and only speak of water.
+pub const CLEAR: [&str; 2] = ["daybreak:clear", "daybreak:clear_deep"];
+/// Below this the second of them holds.
+pub const DEEP: f64 = 38.0;
+
+/// Far sight and no haze. (A fog that lies over another has to say its colour too, so the biome's
+/// is lost: the one of an ocean and a dark one have to do.)
+fn clear(id: &str, color: &str) -> Value {
+    json!({
+        "format_version": "1.21.90",
+        "minecraft:fog_settings": {
+            "description": { "identifier": id },
+            "distance": { "water": { "fog_start": 0.0, "fog_end": 160.0, "fog_color": color, "render_distance_type": "fixed" } },
+            "volumetric": { "density": { "water": { "max_density": 0.0, "uniform": true } } },
+        }
+    })
+}
+
 /// Every file of the pack but the pictures.
 pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
     let n = |name| look.number(name);
@@ -234,6 +253,8 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
             }),
         ),
     ];
+    files.push(("fogs/daybreak_clear.json", clear(CLEAR[0], "#1670bd")));
+    files.push(("fogs/daybreak_clear_deep.json", clear(CLEAR[1], "#0c3a68")));
     files.extend(SHORES.map(|(path, name, color, air)| (path, shore(name, color, air))));
     files
 }
