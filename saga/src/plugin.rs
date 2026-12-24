@@ -1000,6 +1000,50 @@ impl Saga {
             self.look_round();
             self.write_down();
         }
+        if self.village.doubted {
+            if self.village.check() {
+                self.new_world();
+            }
+        } else {
+            self.village.check_houses();
+            self.build();
+        }
+        for p in players {
+            self.look(p, second, now);
+        }
+        self.arrange(players);
+        self.show_all(players, second);
+        if second.is_multiple_of(3) {
+            self.dress_the_dead(players);
+        }
+        if second.is_multiple_of(2) {
+            self.people.marks(players);
+        }
+        if second.is_multiple_of(10) {
+            self.night(players);
+        }
+    }
+
+    /// Forgets where everything is. Players keep what they have done.
+    fn new_world(&mut self) {
+        self.village.forget();
+        self.places.forget();
+        self.people.forget();
+        self.unshow();
+        self.look_round();
+    }
+
+    /// Takes away what is shown round the old Hearth.
+    fn unshow(&mut self) {
+        self.people.clear();
+        self.smoke.clear();
+        self.shows.clear();
+        self.shows.spots.clear();
+        self.echoes.clear();
+    }
+
+    /// Goes on with the village and the search for places.
+    fn build(&mut self) {
         if self.config.story.begins_by_itself || self.saves.values().any(|s| s.welcomed) {
             self.village.look_for_home(&self.config);
         }
@@ -1027,20 +1071,6 @@ impl Saga {
             if gone != self.gone {
                 self.gone = gone;
             }
-        }
-        for p in players {
-            self.look(p, second, now);
-        }
-        self.arrange(players);
-        self.show_all(players, second);
-        if second.is_multiple_of(3) {
-            self.dress_the_dead(players);
-        }
-        if second.is_multiple_of(2) {
-            self.people.marks(players);
-        }
-        if second.is_multiple_of(10) {
-            self.night(players);
         }
     }
 
@@ -1537,11 +1567,7 @@ impl Saga {
             Some("hearth") if word(1) == Some("here") => {
                 let p = me.ok_or("only in the game")?;
                 self.village.move_to(&p.location, word(2) == Some("anyway"))?;
-                self.people.clear();
-                self.smoke.clear();
-                self.shows.clear();
-                self.shows.spots.clear();
-                self.echoes.clear();
+                self.unshow();
                 self.raise_stone();
                 Ok("§aThe Hearth is here now. Its houses follow.".into())
             }
