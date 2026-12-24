@@ -1,0 +1,44 @@
+name = "Byways"
+summary = "People who call out to you on the road"
+about = """
+You are walking or riding somewhere, and somebody shouts. Or there is smoke, or a horse without its rider, or something lies in the grass and it is snoring. Every one of these goes its own way. You can always walk on.
+"""
+adds = [
+  "41 encounters on the road, at sea, in caves and in the Nether, by day and by night",
+  "17 more for the other plugins: the crew of a ghost ship, a man lost in the hedge maze, somebody beside your airship",
+  "Games, chases, fights, a duel, a funeral, a chicken who is a queen",
+  "People who remember you, and come back",
+  "A journal of whom you have met",
+]
+start = """
+1. Go somewhere. Something happens every five to eleven minutes on the road, never near your bed.
+2. Go closer to whoever calls. Click on them to answer.
+3. What they want is said or shown. Often there is more than one way to go about it.
+/byways opens your journal. Its button at the bottom keeps everybody away from you, if you would like some peace.
+"""
+owner = """
+How often, how far from home, how strong the fights are, and which encounters never come are set in plugins/byways/config.toml. Say /byways reload after a change.
+/byways start <name> [player] begins one, /byways list names them, and /byways soon brings the next one.
+Nothing is ever built or broken: people and things are gone again when it is over.
+"""
+[[spoilers]]
+title = "Who comes back"
+text = """
+Fenwick of the tonic, the two brothers with the cow, Magpie of the toll, Wick with the quick fingers and Joss on the rope. What they say then depends on what you did the first time.
+"""
+[[spoilers]]
+title = "What is worth knowing beforehand"
+text = """
+The loose horse: walk, do not run, and hold something she likes.
+Three cups: the emerald stays under its cup, so keep your eyes on that one.
+The wolves are hungry, not nasty. Throw them meat.
+The bride: do not look round.
+The giant: sneak all the way to his bag, and all the way back.
+Ten paces: count them from the stones.
+"""
+[[spoilers]]
+title = "Where to look for the others"
+text = """
+With Landmarks: the ghost galleon and the frozen ship, graveyards, the inn, the fair and the hedge maze. With Fathoms: rafts, the Sea Market and sunken towns. With Emberdeep and Lastlight: camps in the Nether and shrines in the End. In villages, up in an airship, out in a ship built from blocks, and behind you after a waystone.
+Madam Orsolya at the fair tells you what comes next, and it does.
+"""
