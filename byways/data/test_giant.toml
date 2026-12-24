@@ -1,0 +1,18 @@
+id = "byways_giant"
+name = "Byways: the giant"
+about = "Does he sit, as big as a house?"
+look = "Stand on open, even ground and look ahead. A giant dozes there, about 40 blocks away. Sneak to his bag."
+start = ["/byways start giant"]
+stop = ["byways stop"]
+[[ask]]
+name = "Sitting"
+about = "Does he sit on his blanket?"
+answers = ["Yes", "Floats", "Sunk in", "Not there"]
+[[ask]]
+name = "Rock"
+about = "Rock behind him, bag beside him?"
+answers = ["Yes", "Something is off"]
+[[ask]]
+name = "Awake"
+about = "Wake him. Does he come after you?"
+answers = ["Yes", "No"]

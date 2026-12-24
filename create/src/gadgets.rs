@@ -144,13 +144,12 @@ fn fertilize(player: &Player, pos: BlockPos) -> bool {
 }
 
 /// A player's use of a gadget. True when it was one.
-pub fn interact(c: &mut Create, player: &Player, hand: Hand, item: Option<&ItemStack>, block: Option<BlockPos>) -> bool {
+pub fn interact(c: &mut Create, player: &Player, hand: Hand, item: Option<&ItemStack>, block: Option<BlockPos>, here: &str) -> bool {
     if hand != Hand::MainHand {
         return false;
     }
     let held = item.map(|i| i.id.as_str()).unwrap_or("");
-    let here = block.map(server::get_block).unwrap_or_default();
-    let hid = world::id(&here);
+    let hid = world::id(here);
     let face = || server::clicked().map(|c| c.face).or_else(|| player.target_block(8.0).map(|t| t.face)).unwrap_or(Direction::Up);
     match (hid, block) {
         (DESK_BELL, Some(b)) if !player.sneaking => {
@@ -198,7 +197,7 @@ pub fn interact(c: &mut Create, player: &Player, hand: Hand, item: Option<&ItemS
     }
     if held == TREE_FERTILIZER {
         if let Some(b) = block {
-            if tree_of(&here).is_some() {
+            if tree_of(here).is_some() {
                 if c.first_use(player.id) {
                     fertilize(player, b);
                 }

@@ -1,8 +1,9 @@
 //! Skywright: ships made of blocks that fly or drive on wheels, for Flint.
 //!
-//! `blocks`, `hull` and `flight` are plain Rust with no Flint calls and are tested with
+//! `air`, `blocks`, `hull` and `flight` are plain Rust with no Flint calls and are tested with
 //! `cargo test`; the rest talks to the server.
 
+mod air;
 pub mod blocks;
 pub mod deck;
 pub mod flight;

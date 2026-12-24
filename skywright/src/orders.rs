@@ -60,13 +60,13 @@ pub fn charge(height: Option<f64>) -> f64 {
 
 /// What the helm asks for once the standing orders have filled in what the pilot leaves
 /// alone. `y` is the height of the ship's helm.
-pub fn follow(hull: &[Block], y: f64, pilot: Helm) -> Helm {
+pub fn follow<'a>(hull: impl IntoIterator<Item = &'a Block> + Clone, y: f64, pilot: Helm) -> Helm {
     let mut h = pilot;
     if h.throttle == 0.0 {
-        h.throttle = hull.iter().filter(|b| blocks::id(&b.state) == blocks::TELEGRAPH).map(|b| throttle(order(&b.state))).find(|t| *t != 0.0).unwrap_or(0.0);
+        h.throttle = hull.clone().into_iter().filter(|b| blocks::id(&b.state) == blocks::TELEGRAPH).map(|b| throttle(order(&b.state))).find(|t| *t != 0.0).unwrap_or(0.0);
     }
     if h.climb == 0.0 {
-        if let Some(goal) = hull.iter().filter(|b| blocks::id(&b.state) == blocks::WEATHERGLASS).find_map(|b| height(b.charge)) {
+        if let Some(goal) = hull.into_iter().filter(|b| blocks::id(&b.state) == blocks::WEATHERGLASS).find_map(|b| height(b.charge)) {
             let off = goal - y;
             h.climb = if off.abs() < 0.3 { 0.0 } else { (off / 6.0).clamp(-1.0, 1.0) };
         }

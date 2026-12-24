@@ -1,0 +1,14 @@
+id = "byways_star"
+name = "Byways: the star"
+about = "Something falls at night"
+look = "Stand on open ground and look ahead. It gets dark, and something falls from the sky. Go and pick it up."
+start = ["time set 18000", "/byways start star"]
+stop = ["byways stop", "time set day"]
+[[ask]]
+name = "Falling"
+about = "Did you see it come down?"
+answers = ["Yes", "It jumped", "No"]
+[[ask]]
+name = "Light"
+about = "Is there a beam of light over it?"
+answers = ["Yes", "No"]

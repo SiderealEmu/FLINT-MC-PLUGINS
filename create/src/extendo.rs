@@ -31,7 +31,8 @@ fn apply(name: &str, bonus: u8) {
 
 /// Every few ticks: who holds grips.
 pub fn tick(c: &mut Create) {
-    if c.tick % 5 != 0 {
+    // (In the same ticks as `visuals`, which asks for the players too.)
+    if c.tick % 5 != 3 {
         return;
     }
     let players = crate::world::players();

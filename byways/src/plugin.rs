@@ -510,6 +510,13 @@ impl Byways {
     }
 }
 
+/// What only somebody in the real game can judge, for the list of Test Bench.
+fn offer_tests() {
+    for test in [include_str!("../data/test_giant.toml"), include_str!("../data/test_cart.toml"), include_str!("../data/test_star.toml")] {
+        server::publish("testbench:test", test);
+    }
+}
+
 impl Plugin for Byways {
     fn enable() -> Result<Self, String> {
         let cfg = Config::load()?;
@@ -517,6 +524,7 @@ impl Plugin for Byways {
         permission::declare("byways.admin", "Start and stop encounters, and reload the settings", 2)?;
         Command::new("byways").description("What happened to you on the road").usage("/byways [quiet]").register()?;
         server::schedule(BEAT, BEAT);
+        offer_tests();
         Ok(Byways {
             cfg,
             rng: Rng::new(server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64)),
@@ -586,6 +594,9 @@ impl Plugin for Byways {
     }
 
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic == "testbench:tests?" {
+            offer_tests();
+        }
         let mut words = payload.split(' ');
         if topic == "saga:did"
             && let (Some(uuid), Some("waystones:travelled")) = (words.next(), words.next())

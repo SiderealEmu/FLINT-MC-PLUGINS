@@ -81,3 +81,4 @@ which never come.
 - Faces are drawn by `tools/byways/gen.py`.
 - Tests: `cargo test -p byways`; `tools/byways_bot.py` plays forty of them the right way on a flat world;
   `tools/byways_bedrock.js` is a Bedrock player who meets two.
+- With [Test Bench](../testbench) on the server, `/tests` has three things only a person can judge (`data/test_*.toml`).
