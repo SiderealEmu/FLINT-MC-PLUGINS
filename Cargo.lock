@@ -243,7 +243,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "guide"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -269,7 +269,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "heft"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crowd",
  "flint-plugin 0.67.0",

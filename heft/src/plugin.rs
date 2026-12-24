@@ -4,6 +4,8 @@
 //! and they merge, burn and vanish as ever. Clients draw them floating and turning, though, and
 //! nothing can tell them not to. So nobody is shown the item itself, but item displays (one for
 //! each piece of its pile) that go where it goes, tumble while it falls and lie where it lands.
+//! On Bedrock the displays do not show (seen on an Xbox, 2026-12-24), so its players see the
+//! game's own floating items and no displays, until Flint has a way to draw them there.
 //! The displays are never saved, and the items are shown again when the plugin stops or their
 //! chunk goes out of play, so a world stays whole without the plugin.
 
@@ -12,11 +14,14 @@ use crate::shape::{self, Lying};
 use crate::snbt;
 use crate::weight::{self, Stuff, Weight};
 use flint_plugin::prelude::*;
-use flint_plugin::{BlockPos, ChunkPos, Command, CommandSender, LogLevel, TeleportCause};
+use flint_plugin::{BlockPos, ChunkPos, Command, CommandSender, Edition, LogLevel, TeleportCause};
 use std::collections::{HashMap, HashSet};
 
 /// The tag on every display of ours.
 const TAG: &str = "heft";
+/// Nobody's UUID. It is among those who see an item that we show our way, so that we know the
+/// item again after the server stopped short.
+const MARK: &str = "68656674-0000-4000-8000-000000000001";
 /// How long displays glide to where they are sent, in ticks.
 const GLIDE: u32 = 2;
 /// A resting item is looked at every so many ticks, and thoroughly every so many.
@@ -87,8 +92,38 @@ struct Taken {
     until: u64,
 }
 
+/// Who sees what: UUIDs of players.
+#[derive(Default, PartialEq)]
+struct Viewers {
+    /// Bedrock players (and `MARK`) see the game's items.
+    items: Vec<String>,
+    /// Java players see the displays. (None: only they are here, so everybody does.)
+    displays: Option<Vec<String>>,
+}
+
+impl Viewers {
+    fn of(players: &[Player]) -> Viewers {
+        let on = |e: Edition| -> Vec<String> {
+            let mut all: Vec<String> = players.iter().filter(|p| p.edition == e).map(|p| p.uuid.clone()).collect();
+            all.sort_unstable();
+            all
+        };
+        let mut items = on(Edition::Bedrock);
+        let displays = (!items.is_empty()).then(|| on(Edition::Java));
+        items.push(MARK.to_string());
+        Viewers { items, displays }
+    }
+}
+
+/// Whether we took an item over once (it came back by another way: a portal, or a crash).
+fn ours(seen_by: &Option<Vec<String>>) -> bool {
+    // (An empty list is what Heft 0.1.0 left.)
+    seen_by.as_ref().is_some_and(|by| by.is_empty() || by.iter().any(|u| u == MARK))
+}
+
 pub struct Heft {
     cfg: Config,
+    viewers: Viewers,
     items: HashMap<i32, Item>,
     /// Items that are left as they are.
     others: HashSet<i32>,
@@ -165,7 +200,7 @@ impl Item {
     }
 
     /// Make its displays. `stack` is the item as the world's data has it.
-    fn draw(&mut self, stack: &str, most: usize) {
+    fn draw(&mut self, stack: &str, most: usize, viewers: &Viewers) {
         self.hide();
         let l = self.lying;
         let nbt = format!(
@@ -183,6 +218,9 @@ impl Item {
             match server::spawn_entity("minecraft:item_display", at, Some(&nbt)) {
                 Ok(d) => {
                     let _ = server::set_saved(d, false);
+                    if viewers.displays.is_some() {
+                        let _ = server::set_seen_by(d, viewers.displays.as_deref());
+                    }
                     // Entities made from data turn as the data says, not as the place does.
                     server::teleport(d, at);
                     self.pieces.push(d);
@@ -215,20 +253,19 @@ impl Heft {
             return;
         }
         if self.items.len() >= self.cfg.most {
-            // (One we hid once, and that came back by another way: a portal, or a crash.)
-            if !new && server::seen_by(e.id).is_some_and(|by| by.is_empty()) {
+            if !new && ours(&server::seen_by(e.id)) {
                 let _ = server::set_seen_by(e.id, None);
             }
             return;
         }
         let (Some(stack), Some(data)) = (&e.item, server::entity_data(e.id)) else { return };
-        // (An item nobody at all sees was ours before the server stopped short.)
-        if snbt::for_show(&data) || server::seen_by(e.id).is_some_and(|by| !by.is_empty()) {
+        let seen_by = server::seen_by(e.id);
+        if snbt::for_show(&data) || seen_by.is_some() && !ours(&seen_by) {
             self.others.insert(e.id);
             return;
         }
         let Some(raw) = snbt::field(&data, "Item") else { return };
-        if server::set_seen_by(e.id, Some(&[])).is_err() {
+        if server::set_seen_by(e.id, Some(&self.viewers.items)).is_err() {
             return;
         }
         let side = if self.random() < 0.5 { -1.0 } else { 1.0 };
@@ -261,7 +298,7 @@ impl Heft {
         if !rests {
             it.pitch = 50.0 * it.sway.sin();
         }
-        it.draw(raw, self.cfg.pile);
+        it.draw(raw, self.cfg.pile, &self.viewers);
         self.items.insert(e.id, it);
     }
 
@@ -273,7 +310,11 @@ impl Heft {
         }
         // (Clients make this sound themselves, but only for an item they know of.)
         let pitch = 1.4 + self.random() * 0.6;
-        server::play_sound("minecraft:entity.item.pickup", p.location, 0.2, pitch, None);
+        for near in server::online_players() {
+            if near.edition == Edition::Java && near.location.distance(&p.location) < 16.0 {
+                server::play_sound("minecraft:entity.item.pickup", p.location, 0.2, pitch, Some(near.id));
+            }
+        }
         for &d in &it.pieces {
             server::teleport(d, Location { yaw: it.yaw, pitch: it.pitch, ..p.location.offset(0.0, 0.8, 0.0) });
         }
@@ -292,7 +333,7 @@ impl Heft {
         (it.lying, it.weight, it.stuff) = (self.lying(&stack.id), self.weigh(&stack.id), weight::stuff(&stack.id));
         if let Some(data) = server::entity_data(it.id) {
             if let Some(raw) = snbt::field(&data, "Item") {
-                it.draw(raw, self.cfg.pile);
+                it.draw(raw, self.cfg.pile, &self.viewers);
             }
         }
     }
@@ -302,7 +343,7 @@ impl Heft {
         if it.pieces.is_empty() || it.pieces.iter().any(|&d| server::velocity(d).is_none()) {
             if let Some(data) = server::entity_data(it.id) {
                 if let Some(raw) = snbt::field(&data, "Item") {
-                    it.draw(raw, self.cfg.pile);
+                    it.draw(raw, self.cfg.pile, &self.viewers);
                 }
             }
         }
@@ -491,7 +532,9 @@ impl Heft {
             self.others.clear();
         }
         if now % 5 == 0 {
-            self.places = server::online_players().iter().map(|p| p.location).collect();
+            let players = server::online_players();
+            self.look_who_sees(&players);
+            self.places = players.iter().map(|p| p.location).collect();
             self.leave_far(&self.places.clone());
             self.close = crowd::groups(&self.places, TOGETHER);
             if now % 20 == 0 {
@@ -508,6 +551,21 @@ impl Heft {
                 if e.kind == "minecraft:item" && !self.items.contains_key(&e.id) && self.places.iter().any(|p| p.distance(&e.location) <= reach) {
                     self.adopt(&e, false);
                 }
+            }
+        }
+    }
+
+    /// Players came or went: each edition is to see its own kind of item.
+    fn look_who_sees(&mut self, players: &[Player]) {
+        let viewers = Viewers::of(players);
+        if viewers == self.viewers {
+            return;
+        }
+        self.viewers = viewers;
+        for it in self.items.values() {
+            let _ = server::set_seen_by(it.id, Some(&self.viewers.items));
+            for &d in &it.pieces {
+                let _ = server::set_seen_by(d, self.viewers.displays.as_deref());
             }
         }
     }
@@ -537,6 +595,7 @@ impl Plugin for Heft {
         server::schedule(1, 1);
         Ok(Heft {
             cfg,
+            viewers: Viewers::of(&server::online_players()),
             items: HashMap::new(),
             others: HashSet::new(),
             picked: HashMap::new(),
@@ -600,6 +659,11 @@ impl Plugin for Heft {
     /// Chunks can go out of play at once when somebody goes far away.
     fn on_teleport(&mut self, player: Player, to: Location, _cause: TeleportCause) -> Outcome {
         self.leave_far(&server::online_players().iter().map(|p| if p.id == player.id { to } else { p.location }).collect::<Vec<_>>());
+        Outcome::Allow
+    }
+
+    fn on_join(&mut self, _player: Player) -> Outcome {
+        self.look_who_sees(&server::online_players());
         Outcome::Allow
     }
 
