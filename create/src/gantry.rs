@@ -153,6 +153,10 @@ pub fn tick(c: &mut Create) {
     let mut i = 0;
     while i < c.gantry_runs.len() {
         let r = c.gantry_runs[i].clone();
+        if crate::away::any([r.id]) {
+            i += 1;
+            continue;
+        }
         if r.v == 0.0 {
             if !finish(c, i, r.limit as i32) {
                 i += 1;

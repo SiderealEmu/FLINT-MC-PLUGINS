@@ -524,6 +524,7 @@ impl Create {
         crate::whistle::tick(self);
         crate::nixie::tick(self);
         crate::seat::tick(self);
+        crate::away::tick(self);
         crate::elevator::tick(self);
         crate::cart::tick(self);
         crate::display::tick(self);
