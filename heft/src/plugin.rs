@@ -32,6 +32,10 @@ const PUSHED_FOR: u64 = 20;
 /// again. (Their chunk may be saved any moment then, and the world is to keep them as they were.)
 const REACH: f64 = 48.0;
 const LEAVE: f64 = 60.0;
+/// Players this near one another are looked around as one.
+const TOGETHER: f64 = 24.0;
+/// New items this near a player are found soonest.
+const CLOSE: f64 = 16.0;
 /// At most this many sounds of landing in one tick.
 const THUDS: usize = 4;
 
@@ -92,6 +96,10 @@ pub struct Heft {
     picked: HashMap<i32, Player>,
     taken: Vec<Taken>,
     blocks: HashMap<String, bool>,
+    /// Where the players are, and where there is still to look for items around them.
+    places: Vec<Location>,
+    close: Vec<(Location, f64)>,
+    wide: Vec<(Location, f64)>,
     now: u64,
     dispensed: u64,
     thuds: usize,
@@ -471,27 +479,41 @@ impl Heft {
             }
             false
         });
-        // Items come into the world without a word when other plugins drop them, and with
-        // chunks that load.
+        self.look_around();
+    }
+
+    /// Items come into the world without a word when other plugins drop them, and with chunks
+    /// that load. Every five ticks for those close to a player, every twenty for all the others,
+    /// and never all players in the same tick.
+    fn look_around(&mut self) {
+        let now = self.now;
+        if now % 400 == 0 {
+            self.others.clear();
+        }
         if now % 5 == 0 {
-            let reach = if now % 20 == 0 { REACH } else { 16.0 };
-            if now % 400 == 0 {
-                self.others.clear();
+            self.places = server::online_players().iter().map(|p| p.location).collect();
+            self.leave_far(&self.places.clone());
+            self.close = crowd::groups(&self.places, TOGETHER);
+            if now % 20 == 0 {
+                self.wide = crowd::groups(&self.places, TOGETHER);
             }
-            let players = server::online_players();
-            self.leave_far(players.iter().map(|p| p.location).collect());
-            for p in players {
-                for e in server::entities_near(p.location, reach) {
-                    if e.kind == "minecraft:item" {
-                        self.adopt(&e, false);
-                    }
+        }
+        // As many a tick as it takes to be through with them in time.
+        let share = |left: usize, ticks: u64| left.div_ceil(ticks as usize);
+        let close = share(self.close.len(), 5 - now % 5);
+        let wide = share(self.wide.len(), 20 - now % 20);
+        let turn: Vec<(Location, f64, f64)> = (self.close.drain(..close).map(|(at, spread)| (at, spread, CLOSE))).chain(self.wide.drain(..wide).map(|(at, spread)| (at, spread, REACH))).collect();
+        for (middle, spread, reach) in turn {
+            for e in server::entities_near(middle, reach + spread) {
+                if e.kind == "minecraft:item" && !self.items.contains_key(&e.id) && self.places.iter().any(|p| p.distance(&e.location) <= reach) {
+                    self.adopt(&e, false);
                 }
             }
         }
     }
 
     /// Leave alone what is far from all these places, where the players are.
-    fn leave_far(&mut self, players: Vec<Location>) {
+    fn leave_far(&mut self, players: &[Location]) {
         self.give_back(|it| players.iter().all(|p| p.distance(&it.at) > LEAVE));
     }
 
@@ -520,6 +542,9 @@ impl Plugin for Heft {
             picked: HashMap::new(),
             taken: Vec::new(),
             blocks: HashMap::new(),
+            places: Vec::new(),
+            close: Vec::new(),
+            wide: Vec::new(),
             now: 0,
             dispensed: u64::MAX,
             thuds: 0,
@@ -574,12 +599,12 @@ impl Plugin for Heft {
 
     /// Chunks can go out of play at once when somebody goes far away.
     fn on_teleport(&mut self, player: Player, to: Location, _cause: TeleportCause) -> Outcome {
-        self.leave_far(server::online_players().iter().map(|p| if p.id == player.id { to } else { p.location }).collect());
+        self.leave_far(&server::online_players().iter().map(|p| if p.id == player.id { to } else { p.location }).collect::<Vec<_>>());
         Outcome::Allow
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
-        self.leave_far(server::online_players().iter().filter(|p| p.id != player.id).map(|p| p.location).collect());
+        self.leave_far(&server::online_players().iter().filter(|p| p.id != player.id).map(|p| p.location).collect::<Vec<_>>());
         Outcome::Allow
     }
 
