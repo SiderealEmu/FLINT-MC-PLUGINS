@@ -104,6 +104,11 @@ It can't draw the game or know the rules only the real game has. Its NOTE lines 
 that Mojang's blocks and items have no example of. A new kind of content still needs one look
 on a real console, phone or PC.
 
+## How fast the plugins are
+
+`tools/perf.py` measures what a plugin costs the server, or compares two versions of it, in a scene where it has work to
+do. [docs/PERFORMANCE.md](docs/PERFORMANCE.md) says how to use it and how the plugins are made faster.
+
 ## Testing on a real server
 
 `tools/create_bot.py` plays the Create plugin on a running Flint server with Flint's

@@ -1,0 +1,62 @@
+# Making the plugins faster, a little at a time
+
+Every plugin is looked at about every ten hours by a session that starts from nothing and has
+one plugin to make cheaper. This page is what such a session goes by.
+
+The numbers are on the page "Flint plugin performance" (the address is in the project's memory,
+`performance.md`). The first versions, all plugins as they were on 2026-12-24 and the Flint they were
+measured on, are in the project's files under `performance/baseline/`.
+
+## One run
+
+1. **Get what you need.** Both repositories' `main`. The first plugin files are in
+   `/mnt/project-files/performance/baseline/wasm/`, a finished Flint in `performance/flint/` (`flint.xz`, with
+   its commit in `COMMIT`). If that Flint is more than two days old, or lacks something the plugin needs, build a new one
+   (`cargo build --release`, 30 minutes) and put it there for the others. It needs `/plugins times --json`: as long as
+   FLINT-MC PR 128 is not merged, merge its branch into what you build. Build Flint's `tools/bench` too.
+2. **Build the plugin** as it is on `main` and measure it beside the first version:
+
+       tools/perf.py ../FLINT-MC/tools run <plugin> base=<flint>,<first files> now=<flint>,<your files> --out /tmp/before.json
+
+   Nothing else may run meanwhile. If `cpu_pct` or the rounds of one build differ wildly, measure again.
+3. **Look for what costs most.** `events` says which calls take the time. Read that code and ask
+   why it does so much: work done every tick that could wait for a change, the same question asked of the server twice, all
+   players against all things, text or JSON made only to be thrown away, data copied over to the server that did not
+   change. A call from a plugin to the server costs more than most of what is done inside the plugin, so
+   fewer and larger calls win. `longest_us` is as important as the average: one call of 50 ms is a hitch.
+   If the server is what is slow (a call of the API that takes long, or one that is missing, such as asking for
+   many things at once), the change belongs in Flint.
+   When one call does many things, time its parts in a scratch copy of the plugin (`std::time::Instant` around each, a line
+   in the log every 400 ticks) before changing any of them. The guess is often wrong.
+
+   What was found before, so look for it first: `entities_near` once for every player of a crowd; `online_players` for
+   every machine or every item; `entity_data` of the same entities again and again; the whole inventory read for
+   one slot; everything done in the same tick of twenty where it could take turns.
+4. **Change it, and measure `before` against `after`** (two builds of the same Flint). Keep a change only if it is
+   clearly better, by more than the rounds differ among themselves (`spread`).
+5. **Nothing may play differently.** Run `cargo test -p <plugin>`, the plugin's own play-test
+   (`tools/<plugin>_bot.py`) and the join test with all plugins together (`tools/join_test.sh`). An optimization that changes what
+   a player sees, hears or can do is not one.
+6. **Merge it.** One pull request here, reviewed by yourself and merged when it is ready, with the version in the plugin's
+   `Cargo.toml` raised. A change to Flint is a pull request of its own on FLINT-MC, which the Flint
+   project reviews and merges: never merge there. Put the new file in `/mnt/project-files/api-0.67/`, with a line in
+   its README, and tell the coordinator that it is ready for the test server.
+7. **Write down the numbers**, also when nothing was changed. Read the plugin's row on the page
+   (`data/perf/plugins/<plugin>` in the page's data) into a file, then
+
+       tools/perf.py row /tmp/after.json base now --old row.json --note "what was done" > new.json
+
+   and put `new.json` in its place. `base` is always the first version, measured again in the same run, because
+   two machines are never equally fast. That is what makes the numbers of different days comparable.
+
+Maps draws for as many milliseconds a tick as its config allows, so while it has land to draw its time a tick says
+little. How much it draws in that time counts too.
+
+## When to stop
+
+If nothing stands out, or what is left is within what the rounds differ, write down the numbers and end.
+Do not make code harder to read for a gain nobody can measure. If the last two runs of a plugin found nothing, only
+measure, unless the plugin changed since.
+
+Another session may be working on the same plugin. Look at the open pull requests first, and leave the plugin alone if one
+of them changes the same code.

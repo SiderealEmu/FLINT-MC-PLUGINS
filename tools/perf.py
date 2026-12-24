@@ -1,0 +1,845 @@
+#!/usr/bin/env python3
+"""How much each plugin costs, measured the same way every time.
+
+    tools/perf.py <flint tools folder> run <plugin> <name>=<flint binary>,<folder with the .wasm files> ...
+                  [--rounds 3] [--out results.json] [--keep folder]
+    tools/perf.py row <results.json> <base> <new> [--old row.json] [--note "what was done"]
+    tools/perf.py list
+
+Each plugin has a scene of its own (SCENES below): a new world where twenty players walk about,
+ten build, sixty mobs roam, and what the plugin is for goes on (Create's machines run, ships sail, items
+lie about). The plugin runs alone but for what it needs, and Flint's own clock (`/plugins times --json`)
+says what it took over a minute.
+
+Machines differ and so do their moods, so numbers from two runs on two days say little. Name two
+builds or more (`base=...` and `new=...`): they take turns on this machine, and it is how they compare that counts.
+Run nothing else meanwhile, not even a build. `all` as the plugin measures all of them together.
+
+What is told for each build is the median of its rounds:
+  tick_us    the game's own time the plugin takes of each tick (a tick has 50,000)
+  longest_us its longest call in that minute: a hitch, if it is long
+  away_us    the same for work beside the game, on other cores (land, maps), for each tick
+  each_away  and for each piece of that work
+  land_us    the processor time the whole server needs for a chunk of new land, for those that change it
+  start_us   starting it, on a new world
+  rss_mb, cpu_pct, mspt  the whole server's memory, processor time (of one core) and tick
+  events     the calls behind it: [calls, us in all, longest us]
+
+`row` turns the results into what the page of all plugins shows of this one: the new measurement
+beside the ones before, which `--old` holds.
+
+Needs `cargo build --release` in Flint's tools/bench, and a Flint that knows `/plugins times --json`.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import random
+import re
+import shutil
+import socket
+import statistics
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OPS = [f"Perf{i}" for i in range(6)]
+G = -60  # the first block above a flat world's ground
+MINUTE = 1200
+SEA = '{"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:sand","height":3},{"block":"minecraft:water","height":60}],"biome":"minecraft:deep_ocean"}'
+
+
+# ---- a server, and who plays on it ----
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def offline(name):
+    h = bytearray(hashlib.md5(b"OfflinePlayer:" + name.encode()).digest())
+    h[6], h[8] = h[6] & 0x0F | 0x30, h[8] & 0x3F | 0x80
+    return str(uuid.UUID(bytes=bytes(h)))
+
+
+class Scene:
+    """One server with one scene on it."""
+
+    def __init__(self, tools, flint, wasm, plugins, folder, level="flat", layers="{}"):
+        self.tools, self.folder, self.port = tools, folder, free_port()
+        self.players, self.jobs, self.over = [], [], threading.Event()
+        self.failed = []
+        os.makedirs(f"{folder}/plugins")
+        for p in plugins:
+            shutil.copy(f"{wasm}/{p}.wasm", f"{folder}/plugins/")
+        with open(f"{folder}/ops.json", "w") as f:
+            json.dump([{"uuid": offline(n), "name": n, "level": 4, "bypassesPlayerLimit": False} for n in OPS], f)
+        with open(f"{folder}/flint.toml", "w") as f:
+            f.write(f"""online_mode = false
+gamemode = "creative"
+difficulty = "normal"
+allow_flight = true
+level_type = "{level}"
+seed = "1"
+generator_settings = '{layers}'
+generate_structures = {"true" if level == "normal" else "false"}
+view_distance = 10
+fit_to_machine = false
+command_spam_threshold_seconds = 0
+chat_spam_threshold_seconds = 0
+spawn_protection = 0
+[java]
+bind = "127.0.0.1:{self.port}"
+[bedrock]
+bind = "127.0.0.1:{free_port()}"
+""")
+        self.lines, self.boot = [], time.time()
+        self.server = subprocess.Popen([flint], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, errors="replace")
+        self.reader = threading.Thread(target=self.read, daemon=True)
+        self.reader.start()
+        self.wait_for("Bedrock Edition listening", 300)
+        enabled = lambda: sum("Enabled plugin" in line for line in self.lines)
+        end = time.time() + 60
+        while (on := enabled()) < len(plugins) and time.time() < end:
+            time.sleep(0.02)
+        self.boot = time.time() - self.boot
+        if on != len(plugins):
+            raise RuntimeError(f"{on} of {len(plugins)} plugins run:\n" + "".join(self.lines[-15:]))
+
+    def read(self):
+        for line in self.server.stdout:
+            self.lines.append(re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", line))
+
+    def wait_for(self, what, secs, since=0):
+        end = time.time() + secs
+        while time.time() < end:
+            for line in self.lines[since:]:
+                if what in line:
+                    return line
+            if self.server.poll() is not None:
+                break
+            time.sleep(0.02)
+        raise RuntimeError(f"the server never said {what!r}:\n" + "".join(self.lines[-15:]))
+
+    def con(self, *commands):
+        for c in commands:
+            self.server.stdin.write(c + "\n")
+        self.server.stdin.flush()
+
+    def ask(self, command, what, secs=10):
+        since = len(self.lines)
+        self.con(command)
+        return self.wait_for(what, secs, since)
+
+    def settled(self):
+        """All commands so far are done."""
+        word = f"done{random.random()}"
+        self.ask(f"say {word}", word, 120)
+
+    def crowd(self, bots, mode):
+        """Bots of flint-bench, which cost this machine little."""
+        bench = f"{self.tools}/bench/target/release/flint-bench"
+        prefix = f"{mode.split(':')[0]}{len(self.jobs)}n"
+        self.jobs.append(subprocess.Popen([bench, f"127.0.0.1:{self.port}", str(bots), "3600", mode, "50", prefix], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+
+    def player(self):
+        """A scripted player, an operator, who has to be listened to until `go_on`."""
+        bot = join(OPS[len(self.players)], self.folder)
+        self.players.append(bot)
+        return bot
+
+    def go_on(self, bot, play=None):
+        """From now on a thread of its own does `play(bot)` over and over; without it the player
+        stands there."""
+
+        def loop():
+            try:
+                while not self.over.is_set():
+                    if play:
+                        play(bot)
+                    else:
+                        bot.pump(0.25)
+                    bot.pk.clear()
+                    bot.chat.clear()
+                    bot.events.clear()
+            except Exception as e:  # noqa: BLE001
+                if not self.over.is_set():
+                    self.failed.append(f"{bot.name}: {type(e).__name__} {e}")
+
+        threading.Thread(target=loop, daemon=True).start()
+
+    def worked(self):
+        """The processor time it has used, in seconds."""
+        return sum(map(int, open(f"/proc/{self.server.pid}/stat").read().rsplit(")", 1)[1].split()[11:13])) / os.sysconf("SC_CLK_TCK")
+
+    def start_us(self, plugin):
+        line = self.ask("plugins times --json", '{"plugins"')
+        return json.loads(line[line.index('{"plugins"') :])["plugins"][plugin]["start_us"]
+
+    def measure(self, plugin, settle=15):
+        time.sleep(settle)
+        # What the clock remembers has to be from after the scene was set up.
+        time.sleep(MINUTE / 20 + 11)
+        line = self.ask("plugins times --json", '{"plugins"')
+        said = json.loads(line[line.index('{"plugins"') :])
+        mspt = float(re.search(r"([\d.]+)\s*ms", self.ask("tick query", "Average time per tick")).group(1))
+        used, began = self.worked(), time.time()
+        time.sleep(5)
+        cpu = 100 * (self.worked() - used) / (time.time() - began)
+        rss = int(re.search(r"VmRSS:\s+(\d+)", open(f"/proc/{self.server.pid}/status").read()).group(1)) / 1024
+        broken = [line.strip() for line in self.lines if re.search(r"panicked|stopped and is now disabled", line)]
+        if broken or self.failed:
+            raise RuntimeError("; ".join(broken + self.failed))
+        if any(j.poll() is not None for j in self.jobs):
+            raise RuntimeError("the walking players left")
+        whole = {"rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
+        if plugin == "all":
+            each = {p: told(v, said["ticks"]) for p, v in said["plugins"].items()}
+            return whole | {"tick_us": round(sum(e["tick_us"] for e in each.values()), 1), "longest_us": max(e["longest_us"] for e in each.values()), "plugins": each}
+        return whole | told(said["plugins"][plugin], said["ticks"])
+
+    def stop(self):
+        self.over.set()
+        for j in self.jobs:
+            j.kill()
+        self.server.kill()
+        self.server.wait()
+
+
+def told(load, ticks):
+    game, away = load["game"], load["away"]
+    work = sum(v[1] for v in away.values())
+    pieces = sum(v[0] for v in away.values())
+    return {
+        "tick_us": round(sum(v[1] for v in game.values()) / ticks, 1),
+        "longest_us": max([v[2] for v in game.values()], default=0),
+        "away_us": round(work / ticks, 1),
+        "each_away": round(work / pieces, 1) if pieces else 0,
+        "start_us": load["start_us"],
+        "events": dict(sorted(game.items(), key=lambda e: -e[1][1])[:8]) | {f"{k} (other cores)": v for k, v in away.items()},
+    }
+
+
+def join(name, folder):
+    bot = plugin_bot.join(name, f"{folder}/bots")
+    bot.pump(0.5)
+    return bot
+
+
+# ---- what goes on in the scenes ----
+
+RULES = ["gamerule spawn_mobs false", "gamerule advance_time false", "gamerule advance_weather false", "gamerule mob_griefing false", "gamerule random_tick_speed 0", "time set midnight"]
+MOBS = ["zombie", "skeleton", "cow", "sheep", "villager", "spider"]
+
+
+def spots(n, side):
+    k = int(n**0.5 + 0.999)
+    return [((i % k + 0.5) * side / k - side / 2, (i // k + 0.5) * side / k - side / 2) for i in range(n)]
+
+
+def everyday(s, mobs=60):
+    s.con(*RULES)
+    for i, (x, z) in enumerate(spots(mobs, 90)):
+        s.con(f"summon {MOBS[i % len(MOBS)]} {x:.1f} {G} {z:.1f} {{PersistenceRequired:1b,Health:1000f,attributes:[{{id:\"max_health\",base:1000}}]}}")
+    s.crowd(20, "walk")
+    s.crowd(10, "build")
+
+
+def herd(s, kinds, n=60, y=G, side=70, more=""):
+    for i, (x, z) in enumerate(spots(n, side)):
+        s.con(f"summon {kinds[i % len(kinds)]} {x:.1f} {y} {z:.1f} {{PersistenceRequired:1b{more}}}")
+
+
+def survivor(s, x, z, y=G):
+    """Somebody whom monsters go for and who does not die of it."""
+    bot = s.player()
+    bot.run(f"tp @s {x} {y} {z}", 1.0)
+    bot.run("gamemode survival @s", 0.2)
+    for e in ("resistance infinite 255", "saturation infinite 10", "instant_health 1 20"):
+        bot.run(f"effect give @s {e} true", 0.1)
+    return bot
+
+
+def says(*commands, wait=0.5):
+    def play(bot):
+        for c in commands:
+            bot.run(c, wait)
+
+    return play
+
+
+def fighter(s, x, z, item, foe="husk"):
+    """Hits somebody who takes it, twice a second."""
+    bot = survivor(s, x, z)
+    bot.run(f"item replace entity @s weapon.mainhand with {item}", 0.3)
+    bot.pk.clear()
+    s.con(f"summon {foe} {x} {G} {z + 2} {{NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"dummy\"],Health:1000f,attributes:[{{id:\"max_health\",base:1000}},{{id:\"knockback_resistance\",base:1}}]}}")
+    eid = None
+    for _ in range(40):
+        bot.pump(0.1)
+        near = [javabot.rvi(d, 0)[0] for d in bot.got(1)]
+        if near:
+            eid = near[-1]
+            break
+    if eid is None:
+        raise RuntimeError("nobody to hit came")
+    bot.look(0, 0)
+
+    def play(bot):
+        bot.send(1, javabot.vi(eid))
+        bot.send(46)
+        bot.pump(0.5)
+        if random.random() < 0.05:
+            s.con("effect give @e[tag=dummy] instant_damage 1 0 true" if foe != "husk" else "effect give @e[tag=dummy] regeneration 10 20 true")
+
+    s.go_on(bot, play)
+
+
+def armsmaster(s):
+    everyday(s)
+    kinds = re.findall(r'kind!\("(\w+)"', open(f"{HERE}/../armsmaster/src/arms.rs").read())
+    for i in range(4):
+        fighter(s, 60 + 12 * i, 0, f"armsmaster:{kinds[i]}")
+
+
+def compendium(s):
+    everyday(s)
+    for _ in range(3):
+        s.go_on(s.player(), says("compendium", "compendium iron_sword", "compendium minecraft:oak_planks", "compendium stone"))
+
+
+def create(s):
+    """168 machines in seven kinds; what they work on does not run out in the time it takes."""
+    everyday(s, 30)
+    y = G
+    s.con("forceload add -64 -64 79 95")
+    s.settled()
+    full = lambda item: "{Items:[" + ",".join(f'{{Slot:{i}b,id:"minecraft:{item}",count:64}}' for i in range(27)) + "]}"
+    kinds = 7
+    for i in range(24 * kinds):
+        x, z, kind = -60 + 10 * (i % 12), 30 + 5 * (i // 12) - 80, i % kinds
+        s.con(f"fill {x} {y} {z} {x + 8} {y + 4} {z + 3} air")
+        if kind == 0:  # a line of shafts and cogs
+            s.con(f"setblock {x} {y} {z} create:creative_motor[facing=east]", *(f"setblock {x + j} {y} {z} create:{'cogwheel' if j % 2 else 'shaft'}[axis=x]" for j in range(1, 7)), f"setblock {x + 7} {y} {z} create:speedometer[axis=x]")
+        elif kind == 1:  # a millstone, fed and emptied by hoppers
+            s.con(f"setblock {x} {y} {z} create:creative_motor[facing=up]", f"setblock {x} {y + 1} {z} create:cogwheel", f"setblock {x + 1} {y + 1} {z} create:millstone", f"setblock {x + 1} {y} {z} chest", f"setblock {x + 1} {y + 3} {z} chest{full('wheat')}", f"setblock {x + 1} {y + 2} {z} hopper[facing=down]")
+        elif kind == 2:  # a fan over things in its stream
+            s.con(f"setblock {x} {y} {z} create:creative_motor[facing=east]", f"setblock {x + 1} {y} {z} create:encased_fan[facing=east]", f"setblock {x + 2} {y - 1} {z} netherrack", f"setblock {x + 2} {y} {z} fire", f"fill {x + 6} {y} {z - 1} {x + 6} {y + 1} {z + 1} stone")
+            s.con(*(f'summon item {x + 3 + 0.5 * j} {y + 0.2} {z + 0.5} {{Item:{{id:"minecraft:cobblestone",count:64}},Age:-32768s,PickupDelay:32767s}}' for j in range(4)))
+        elif kind == 3:  # a drill on what it takes long to dig
+            s.con(f"setblock {x} {y} {z} create:creative_motor[facing=east]", f"setblock {x + 1} {y} {z} create:mechanical_drill[facing=east]", f"setblock {x + 2} {y} {z} obsidian")
+        elif kind == 4:  # a press over a basin that a hopper fills
+            s.con(f"setblock {x} {y + 2} {z} create:creative_motor[facing=east]", f"setblock {x + 1} {y + 2} {z} create:mechanical_press[facing=east]", f"setblock {x + 1} {y - 1} {z} chest", f"setblock {x + 1} {y} {z} create:basin", f"setblock {x + 1} {y} {z + 1} hopper[facing=north]", f"setblock {x + 1} {y + 1} {z + 1} chest{full('iron_nugget')}")
+        elif kind == 5:  # a bearing that turns blocks
+            s.con(f"setblock {x + 4} {y + 1} {z + 1} create:mechanical_bearing[facing=up]", f"fill {x + 4} {y + 2} {z + 1} {x + 4} {y + 3} {z + 1} slime_block", f"setblock {x + 5} {y + 2} {z + 1} stone", f"setblock {x + 3} {y + 3} {z + 1} stone", f"setblock {x + 4} {y} {z + 1} create:creative_motor[facing=up]")
+        else:  # crushing wheels
+            s.con(f"setblock {x + 1} {y + 1} {z + 1} create:creative_motor[facing=north]", f"setblock {x + 1} {y + 1} {z} create:crushing_wheel[axis=z]", f"setblock {x + 3} {y + 1} {z - 1} create:creative_motor[facing=south]", f"setblock {x + 3} {y + 1} {z} create:crushing_wheel[axis=z]", f"setblock {x + 2} {y + 3} {z} hopper[facing=down]", f"setblock {x + 2} {y + 4} {z} chest{full('raw_iron')}")
+    s.go_on(s.player())
+
+
+def emberdeep(s):
+    everyday(s, 30)
+    names = re.findall(r'\bid: "(\w+)"', open(f"{HERE}/../emberdeep/src/elites.rs").read())
+    boss = survivor(s, 0, 20)
+    for i in range(40):
+        boss.run(f"emberdeep elite {names[i % len(names)]}", 0.1)
+    boss.run("emberdeep boss cinder_king", 1.0)
+    s.go_on(boss)
+
+
+def essentials(s):
+    everyday(s)
+    for i in range(4):
+        b = s.player()
+        b.run(f"sethome h{i}", 0.3)
+        b.run(f"setwarp w{i}", 0.3)
+        s.go_on(b, says(f"home h{i}", "balance", f"warp w{i}", "homes", "kits", "near", wait=0.35))
+
+
+def fathoms(s):
+    s.con(*RULES)
+    names = re.findall(r'\bid: "(\w+)"', open(f"{HERE}/../fathoms/src/creatures.rs").read())
+    s.crowd(20, "walk")
+    herd(s, [f"fathoms:{n}" for n in names], 70, y=-20)
+    b = survivor(s, 0, 0, y=-30)
+    b.run("effect give @s water_breathing infinite 0 true", 0.2)
+    b.run("fathoms boss kraken", 1.0)
+    s.go_on(b)
+
+
+def guide(s):
+    everyday(s)
+    for _ in range(3):
+        s.go_on(s.player(), says("guide", "menu", "guide guide", "advancements", "tutorial"))
+
+
+def heft(s):
+    everyday(s)
+    kinds = ["stone", "iron_sword", "feather", "diamond", "oak_log", "bread", "iron_block", "stick"]
+    for i, (x, z) in enumerate(spots(500, 80)):
+        # Apart in name, so that they do not become one.
+        s.con(f'summon item {x:.2f} {G + 3} {z:.2f} {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{i}}}}}}},Age:-32768s,PickupDelay:32767s}}')
+
+    def play(b):
+        """And some are always falling."""
+        for i in range(10):
+            s.con(f'summon item {20 + i} {G + 12} 20 {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{random.random()}}}}}}},Age:5900s,PickupDelay:32767s,Motion:[0.1,0.2,0.1]}}')
+        b.pump(1.0)
+
+    s.go_on(s.player(), play)
+
+
+def horizons(s):
+    """Two players' Distant Horizons ask for land, 20 sections at a time."""
+    import struct
+
+    st = plugin_bot.st
+    text = lambda t: struct.pack(">H", len(t)) + t.encode()
+    channel = "distant_horizons:msg"
+    s.con(*RULES)
+    s.crowd(10, "hover")
+    for i in range(2):
+        b = s.player()
+        b.run("gamemode spectator", 0.3)
+        say = lambda b, message, data: b.send(22, st(channel) + struct.pack(">HH", 17, message) + data)
+        b.pk.clear()
+        say(b, 3, text("minecraft:overworld"))
+        say(b, 4, b"")
+        state = {"level": None, "open": set(), "n": 0}
+
+        def around(middle):
+            """All the land 128 chunks around, coarser farther away, as the mod asks for it."""
+            out = []
+
+            def cover(level, x, z):
+                wide = 1 << level
+                off = lambda at, n: max(n * wide - at, at - (n + 1) * wide, 0)
+                away = max(off(middle, x), off(0, z))
+                if away <= 2048 and level > 6 and away < 384 << (level - 6):
+                    for k in range(4):
+                        cover(level - 1, x * 2 + k % 2, z * 2 + k // 2)
+                elif away <= 2048:
+                    out.append((away, level, x, z))
+
+            for x in range(-3, 4):
+                for z in range(-3, 4):
+                    cover(10, middle // 1024 + x, z)
+            return iter([at for _, *at in sorted(out)])
+
+        # A place of its own for each; when all the land round it is there, the next one.
+        state["at"], state["todo"] = i * 1000, iter(())
+
+        def play(b, state=state, say=say, around=around):
+            b.pump(0.1)
+            for d in b.got(25):
+                n, j = javabot.rvi(d, 0)
+                if d[j : j + n].decode() != channel:
+                    continue
+                d = d[j + n :]
+                message = struct.unpack_from(">HH", d)[1]
+                if message == 2:
+                    k = 4
+                    for _ in range(3):
+                        size = struct.unpack_from(">H", d, k)[0]
+                        state["level"], k = d[k + 2 : k + 2 + size].decode(), k + 2 + size
+                elif message in (6, 8):
+                    state["open"].discard(struct.unpack_from(">i", d, 4)[0])
+            b.pk.clear()
+            while state["level"] and len(state["open"]) < 20:
+                at = next(state["todo"], None)
+                if at is None:
+                    state["at"] += 100
+                    b.run(f"tp @s {state['at'] * 64} 200 0", 0.5)
+                    state["todo"] = around(state["at"] * 64)
+                    break
+                state["n"] += 1
+                state["open"].add(state["n"])
+                n = at[0] | (at[1] & 0xFFFFFFF) << 8 | (at[2] & 0xFFFFFFF) << 36
+                say(b, 7, struct.pack(">i", state["n"]) + text(state["level"]) + struct.pack(">Q", n) + b"\0")
+
+        s.go_on(b, play)
+
+
+def landmarks(s):
+    everyday(s, 30)
+    for i, (kind, name) in enumerate([("boss", "stonewarden"), ("boss", "watcher"), ("champion", "chief"), ("champion", "baron")]):
+        b = survivor(s, 60 + 50 * (i % 2), 60 + 50 * (i // 2))
+        b.run(f"landmarks {kind} {name}", 1.0)
+        s.go_on(b)
+
+
+def lastlight(s):
+    everyday(s, 30)
+    names = re.findall(r'Elite \{ id: "(\w+)"', open(f"{HERE}/../lastlight/src/beasts.rs").read())
+    for i, boss in enumerate(["vesper", "nameless"]):
+        b = survivor(s, 60 + 60 * i, 60)
+        for j in range(20):
+            b.run(f"lastlight elite {names[j % len(names)]}", 0.1)
+        b.run(f"lastlight boss {boss}", 1.0)
+        s.go_on(b)
+
+
+def maps(s):
+    """Land nobody has seen yet, with everyone's minimap on and the web map making its tiles."""
+    s.con(*RULES)
+    s.crowd(6, "fly:200:10")
+    s.crowd(14, "hover")
+    b = s.player()
+    b.run("minimap on", 0.3)
+    s.go_on(b, lambda b: (b.run("tp @s ~1 ~ ~1", 0.25)))
+
+
+def saga(s):
+    everyday(s)
+    for i in range(4):
+        b = s.player()
+        b.run(f"tp @s {20 * i} {G} 30", 0.4)
+        b.run("saga begin", 0.5)
+        s.go_on(b, says("saga", "saga status", f"tp @s {20 * i} {G} 32", f"tp @s {20 * i} {G} 28", wait=1.0))
+
+
+def skills(s):
+    everyday(s)
+    for i, item in enumerate(["diamond_sword", "iron_axe"]):
+        fighter(s, 60 + 12 * i, 0, item)
+    for i in range(2):
+        b = survivor(s, 60 + 12 * i, 40)
+        x = 60 + 12 * i
+        b.run("item replace entity @s weapon.mainhand with diamond_pickaxe", 0.3)
+
+        def play(b, x=x):
+            s.con(f"fill {x - 1} {G} 42 {x + 1} {G + 1} 42 iron_ore")
+            b.pump(0.15)
+            for dx in (-1, 0, 1):
+                for dy in (0, 1):
+                    b.dig(x + dx, G + dy, 42)
+                    b.pump(0.12)
+
+        s.go_on(b, play)
+
+
+def skywright(s):
+    """Four airships of 200 blocks, flown in circles."""
+    everyday(s, 30)
+    for i in range(4):
+        x, z, y = 100 * i - 150, 100, G
+        b = s.player()
+        b.run(f"tp @s {x + .5} {y + 1} {z + 1.5} 180 30", 2.0)
+        c = lambda t, b=b: b.run(t, 0.05)
+        at = lambda dx, dy, dz: f"{x + dx} {y + dy} {z + dz}"
+        c(f"fill {at(-2, 0, -3)} {at(2, 0, 2)} oak_planks")
+        for (dx, dy, dz), what in {(0, 1, 0): "skywright:helm[facing=south]", (1, 1, 0): "skywright:bench", (0, 1, -2): "skywright:ember_box", (-2, 1, 1): "skywright:clatter_engine[facing=south]", (-1, 0, 3): "skywright:airscrew[facing=south]", (1, 0, 3): "skywright:airscrew[facing=south]"}.items():
+            c(f"setblock {at(dx, dy, dz)} {what}")
+        for dx, dz in ((-2, -3), (2, 2)):
+            c(f"fill {at(dx, 1, dz)} {at(dx, 4, dz)} oak_fence keep")
+        c(f"fill {at(-3, 5, -4)} {at(3, 10, 2)} skywright:sailcloth")
+        c(f"fill {at(-2, 5, -3)} {at(2, 9, 1)} air")
+        b.run("gamemode survival @s", 0.2)
+        b.run("give @s coal 64", 0.5)
+        b.run(f"tp @s {x + .5} {y + 1} {z + 1.5}", 0.5)
+        for dx, dy, dz in ((0, 1, -2), (-2, 1, 1), (0, 1, 0)):
+            click(b, x + dx, y + dy, z + dz)
+            b.pump(0.8)
+        aboard(b)
+        cast_off(b, "ship list", x)
+        steer(s, b)
+
+
+def click(b, x, y, z):
+    ex, ey, ez = b.pos[0], b.pos[1] + 1.62, b.pos[2]
+    beyond = {1: ey - y - 1, 0: y - ey, 3: ez - z - 1, 2: z - ez, 5: ex - x - 1, 4: x - ex}
+    b.use_on(x, y, z, max(beyond, key=beyond.get))
+
+
+def aboard(b):
+    d = panel_words.dialog(b) or {}
+    form = next((a["action"]["payload"]["form"] for a in d.get("actions", []) if "form" in a.get("action", {}).get("payload", {})), None)
+    if form is None:
+        raise RuntimeError(f"the helm asks nothing: {str(d)[:200]}")
+    plugin_bot.press(b, {"form": form, "button": 0}, 1.0)
+
+
+def cast_off(b, listing, x):
+    said = " ".join(b.run(listing, 0.5))
+    if "blocks at" not in said:
+        raise RuntimeError(f"no ship cast off at {x}: {said}")
+
+
+def steer(s, b, follow=None):
+    """Up at first, then ahead and to the right."""
+    began = time.time()
+
+    def play(b):
+        b.send(43, bytes([16 | 1 if time.time() - began < 6 else 1 | 8]))
+        b.pump(0.5)
+
+    s.go_on(b, play)
+
+
+def tidewright(s):
+    """Four rowing boats of 79 blocks, steered in circles."""
+    s.con(*RULES)
+    s.crowd(20, "hover")
+    for i in range(4):
+        x, z = 60 * i - 90, 60
+        b = s.player()
+        b.run(f"tp @s {x + .5} 1 {z + 2.5} 180 30", 2.0)
+        c = lambda t, b=b: b.run(t, 0.05)
+        at = lambda dx, dy, dz: f"{x + dx} {dy} {z + dz}"
+        for a, e, what in (((-1, -1, -3), (1, -1, 3), "oak_planks"), ((-2, 0, -4), (2, 0, 4), "oak_planks"), ((-2, -1, -4), (2, -1, 4), "oak_planks"), ((-1, 0, -3), (1, 0, 3), "air")):
+            c(f"fill {at(*a)} {at(*e)} {what}")
+        c(f"setblock {at(0, 0, 1)} tidewright:helm[facing=south]")
+        c(f"setblock {at(0, 0, 4)} tidewright:rudder[facing=south]")
+        for dz in (-1, 0, 1, 2):
+            c(f"setblock {at(-3, 0, dz)} tidewright:oar[facing=west]")
+            c(f"setblock {at(3, 0, dz)} tidewright:oar[facing=east]")
+        b.run("gamemode survival @s", 0.2)
+        b.run(f"tp @s {x + .5} 0 {z + 2.5}", 0.6)
+        b.use_on(x, 0, z + 1)
+        b.pump(1.0)
+        aboard(b)
+        cast_off(b, "vessel list", x)
+        steer(s, b)
+
+
+def townsfolk(s):
+    everyday(s, 30)
+    s.con("time set noon")
+    b = s.player()
+    b.run("tp @s 300.5 -40 300.5", 2.0)
+    b.run("place structure townsfolk:oakstead_village 300 -60 300", 8)
+    herd(s, ["villager"], 80, side=80)
+    s.con(*(f'summon marker {x} {G + 5} {x} {{Tags:["townsfolk.heart","townsfolk.style.redgrass","townsfolk.size.village"]}}' for x in (0, 60)))
+    herd(s, ["townsfolk:grd_north"], 10, side=60)
+    b.run(f"tp @s 300.5 {G + 1} 300.5", 0.5)
+    s.go_on(b)
+
+
+def uniquemobs(s):
+    everyday(s)
+    b = survivor(s, 0, 40)
+    for i in range(60):
+        b.run(f"uniquemobs folk {['zombie', 'skeleton', 'husk', 'stray'][i % 4]}", 0.05)
+    for kind in ("butcher", "dread_ranger", "broodmother", "plague_doctor"):
+        b.run(f"uniquemobs boss {kind}", 0.3)
+    s.go_on(b)
+
+
+def waystones(s):
+    everyday(s)
+    for i in range(4):
+        b = s.player()
+        b.run(f"tp @s {30 * i} {G} 50", 0.5)
+        b.run("waystones give waystone @s 8", 0.3)
+        for j in range(6):
+            s.con(f"setblock {30 * i + 2 * j} {G} 54 waystones:waystone")
+        s.go_on(b, says("waystones list", "waystones all", wait=1.0))
+
+
+def fly(s):
+    """New land, as fast as ten players fly over it."""
+    s.con(*RULES)
+    s.crowd(10, "fly:200:12")
+
+
+def land(s, dimension, plugin):
+    """What new land costs the server: its processor time for each chunk of the same 2,048."""
+    s.con(*RULES)
+    s.settled()
+    time.sleep(3)
+    before, chunks = s.worked(), 0
+    for i in range(8):
+        x, z = 4000 + 1000 * (i % 4), 4000 + 3000 * (i // 4)
+        s.con(f"execute in {dimension} run forceload add {x} {z} {x + 255} {z + 255}")
+        chunks += 17 * 17 if x % 16 else 256
+    last, quiet = s.worked(), 0
+    end = time.time() + 240
+    while quiet < 4 and time.time() < end:
+        time.sleep(1)
+        now = s.worked()
+        quiet = quiet + 1 if now - last < 0.25 else 0
+        last = now
+    line = s.ask("plugins times --json", '{"plugins"')
+    away = json.loads(line[line.index('{"plugins"') :])["plugins"].get(plugin, {}).get("away", {})
+    return {"land_us": round(1e6 * (last - before) / chunks, 1), "land_calls": away}
+
+
+def together(s):
+    everyday(s)
+    s.go_on(s.player())
+
+
+# Those that change the land a world is made of, and in which dimension.
+GROUND = {p: "minecraft:overworld" for p in ("fathoms", "landmarks", "pangaea", "townsfolk", "wildlands")} | {"emberdeep": "minecraft:the_nether", "lastlight": "minecraft:the_end"}
+FLAT, LAND, WATER = {}, {"level": "normal"}, {"layers": SEA}
+# What each plugin's scene is, the world it is in and which other plugins it needs.
+SCENES = {
+    "armsmaster": (armsmaster, FLAT, []),
+    "biometitles": (fly, LAND, []),
+    "compendium": (compendium, FLAT, []),
+    "create": (create, FLAT, []),
+    "daybreak": (everyday, FLAT, []),
+    "emberdeep": (emberdeep, FLAT, []),
+    "embody": (everyday, FLAT, []),
+    "emotes": (everyday, FLAT, ["guide"]),
+    "essentials": (essentials, FLAT, []),
+    "fathoms": (fathoms, WATER, []),
+    "guide": (guide, FLAT, []),
+    "heft": (heft, FLAT, []),
+    "horizons": (horizons, LAND, []),
+    "landmarks": (landmarks, FLAT, []),
+    "lastlight": (lastlight, FLAT, []),
+    "maps": (maps, LAND, []),
+    "pangaea": (None, LAND, []),
+    "saga": (saga, FLAT, []),
+    "skills": (skills, FLAT, []),
+    "skywright": (skywright, FLAT, []),
+    "tidewright": (tidewright, WATER, ["create"]),
+    "townsfolk": (townsfolk, FLAT, []),
+    "uniquemobs": (uniquemobs, FLAT, []),
+    "waystones": (waystones, FLAT, []),
+    "whatsit": (everyday, FLAT, []),
+    "wildlands": (None, LAND, []),
+}
+
+
+# What a plugin is held to: its part of a tick, or, for those with nothing to do there, the time for
+# each chunk of land it makes, or its start.
+JOBS, LANDS, STARTS = ["horizons"], ["pangaea", "wildlands"], ["daybreak", "embody", "emotes"]
+
+
+def row(o):
+    said = json.load(open(o.results))
+    base, new = said["builds"][o.base], said["builds"][o.new]
+    key, unit = ("land_us", "ms a chunk") if said["plugin"] in LANDS else ("each_away", "ms a job") if said["plugin"] in JOBS else ("start_us", "ms to start") if said["plugin"] in STARTS else ("tick_us", "ms a tick")
+    ms = lambda us: round(us / 1000, 4)
+    old = json.load(open(o.old)) if o.old else {}
+    ratio = round(new[key] / base[key], 4) if base[key] else 1
+    out = {"unit": unit, "base": ms(base[key]), "now": ms(new[key]), "longest_ms": ms(new.get("longest_us", 0)), "start_ms": ms(new["start_us"]), "away_ms": ms(new.get("away_us", 0)), "land_ms": ms(new["land_us"]) if "land_us" in new else None,
+           "wasm_kb": new["wasm_kb"], "when": said["when"], "note": o.note or old.get("note", "")}
+    done = {"when": said["when"], "ratio": ratio, "base": out["base"], "now": out["now"]} | ({"note": o.note} if o.note else {})
+    print(json.dumps(out | {"history": (old.get("history", []) + [done])[-400:]}))
+
+
+def once(tools, plugin, flint, wasm, keep):
+    """One round: the scene, and the land of those that have some."""
+    out = {}
+    if plugin not in LANDS:
+        out = play(tools, plugin, flint, wasm, keep)
+    if plugin in GROUND:
+        out |= play(tools, plugin, flint, wasm, keep, GROUND[plugin])
+    return out
+
+
+def play(tools, plugin, flint, wasm, keep, ground=None):
+    if plugin == "all":
+        scene, world, plugins = together, FLAT, sorted(SCENES)
+    else:
+        scene, world, others = SCENES[plugin]
+        plugins = [plugin, *others]
+    if ground:
+        world = LAND
+    folder = tempfile.mkdtemp(prefix=f"perf_{plugin}_", dir=keep)
+    s = None
+    try:
+        s = Scene(tools, flint, wasm, plugins, folder, **world)
+        javabot.setup("127.0.0.1", s.port, f"{folder}/bots", {})
+        if ground:
+            return land(s, ground, plugin) | ({"start_us": s.start_us(plugin)} if plugin in LANDS else {})
+        scene(s)
+        s.settled()
+        return s.measure(plugin)
+    finally:
+        if s:
+            s.stop()
+            with open(f"{folder}/server.log", "w") as f:
+                f.writelines(s.lines)
+        if not keep:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+def median(rounds):
+    """Of each number; the calls are those of the round in the middle."""
+    key = "tick_us" if "tick_us" in rounds[0] else "land_us"
+    middle = sorted(rounds, key=lambda r: r[key])[(len(rounds) - 1) // 2]
+    out = {k: round(statistics.median(r[k] for r in rounds), 1) for k, v in middle.items() if isinstance(v, (int, float))}
+    out["spread"] = [min(r[key] for r in rounds), max(r[key] for r in rounds)]
+    return out | {k: v for k, v in middle.items() if isinstance(v, dict)}
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("tools")
+    a.add_argument("what", choices=["run"])
+    a.add_argument("plugin", choices=[*SCENES, "all"])
+    a.add_argument("builds", nargs="+")
+    a.add_argument("--rounds", type=int, default=3)
+    a.add_argument("--out")
+    a.add_argument("--keep")
+    o = a.parse_args()
+    o.tools = os.path.abspath(o.tools)
+    os.environ.setdefault("FLINT_VANILLA_DIR", "/tmp/vanilla")
+    sys.path[:0] = [o.tools, HERE]
+    lang = f"{os.environ['FLINT_VANILLA_DIR']}/lang_en.json"
+    if not os.path.exists(lang):
+        # A server's first start gets Mojang's data, which the scripted client reads too.
+        with tempfile.TemporaryDirectory() as first:
+            Scene(o.tools, os.path.abspath(o.builds[0].partition("=")[2].partition(",")[0]), "", [], first).stop()
+    os.environ.setdefault("FLINT_LANG", lang)
+    global javabot, plugin_bot, panel_words
+    import javabot
+    import panel_words
+    import plugin_bot
+
+    # Every bot has a thread of its own that listens for it.
+    plugin_bot.Bot.others = lambda self: None
+    # The scripted client keeps every packet in a file of its own; nobody reads them here.
+    class Nowhere:
+        def write(self, data):
+            pass
+
+    nowhere = Nowhere()
+    javabot.open = lambda *_: nowhere
+    builds = {}
+    for b in o.builds:
+        name, _, where = b.partition("=")
+        flint, _, wasm = where.partition(",")
+        builds[name] = (os.path.abspath(flint), os.path.abspath(wasm))
+    rounds = {n: [] for n in builds}
+    for i in range(o.rounds):
+        # Each goes first as often as the others.
+        order = list(builds)[i % len(builds) :] + list(builds)[: i % len(builds)]
+        for n in order:
+            r = once(o.tools, o.plugin, *builds[n], o.keep)
+            rounds[n].append(r)
+            print(f"  {o.plugin} {n} round {i + 1}: " + ", ".join(f"{k} {r[k]}" for k in ("tick_us", "longest_us", "away_us", "land_us") if k in r), file=sys.stderr, flush=True)
+    out = {"plugin": o.plugin, "when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rounds": o.rounds, "builds": {}}
+    for n, (_, wasm) in builds.items():
+        out["builds"][n] = median(rounds[n])
+        files = [f"{wasm}/{o.plugin}.wasm"] if o.plugin != "all" else [f"{wasm}/{p}.wasm" for p in SCENES]
+        out["builds"][n]["wasm_kb"] = round(sum(os.path.getsize(f) for f in files) / 1024)
+    text = json.dumps(out)
+    print(text)
+    if o.out:
+        with open(o.out, "w") as f:
+            f.write(text + "\n")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["list"]:
+        print(*SCENES)
+    elif sys.argv[1:2] == ["row"]:
+        a = argparse.ArgumentParser()
+        for what in ("results", "base", "new"):
+            a.add_argument(what)
+        a.add_argument("--old")
+        a.add_argument("--note")
+        row(a.parse_args(sys.argv[2:]))
+    else:
+        main()
