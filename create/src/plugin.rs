@@ -155,6 +155,9 @@ pub struct Create {
     pub piston_orphans: Vec<(Key, i32, String, String)>,
     pub glue: Vec<crate::contraption::Glue>,
     pub glue_first: HashMap<i32, Key>,
+    /// The block each player last used glue on, and when: Bedrock sends a click again
+    /// while the button is held, which must not count as the other corner.
+    pub glue_last: HashMap<i32, (Key, u64)>,
     /// Where a player's run of track starts (sneak-using track).
     pub track_start: HashMap<i32, Key>,
     pub chassis: HashMap<Key, crate::contraption::Chassis>,
@@ -471,6 +474,7 @@ impl Create {
         world::note_players();
         crate::advancements::tick(self);
         crate::cardboard::tick(self);
+        crate::contraption::glue_tick(self);
 
         // Cranks run down; wheels and redstone are looked at now and then.
         let keys: Vec<Key> = self.parts.keys().copied().collect();
