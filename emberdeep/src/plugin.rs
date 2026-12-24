@@ -148,7 +148,8 @@ fn foe(e: &Entity) -> bool {
         "player", "villager", "wandering_trader", "iron_golem", "copper_golem", "snow_golem", "armor_stand", "mannequin", "wolf", "cat", "parrot", "horse", "donkey", "mule", "camel", "llama",
         "trader_llama", "allay", "happy_ghast", "strider", "skeleton_horse", "zombie_horse", "mooshroom", "axolotl", "fox", "nautilus", "zombie_nautilus",
     ];
-    e.health > 0.0 && !FRIENDS.contains(&e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind))
+    // Townsfolk has people and guards of its own.
+    e.health > 0.0 && !e.kind.starts_with("townsfolk:") && !FRIENDS.contains(&e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind))
 }
 
 /// Blocks that do something of their own when they are used.

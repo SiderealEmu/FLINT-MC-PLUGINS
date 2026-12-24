@@ -35,6 +35,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
 | [`tidewright`](tidewright) | Boats and submarines built out of blocks: rowed, sailed or driven by Create's shafts, and dry inside at the bottom of the sea |
+| [`townsfolk`](townsfolk) | Villages made new: eighteen kinds from hamlets to cities, also on the sea and below the ground, with more than 100 kinds of people, guards, goods of their own and pillager camps |
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals |
 | [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is |
@@ -111,7 +112,7 @@ with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot
 Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
-`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft,
+`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
 Compendium, and
 `tools/skills_bedrock.js` for the screens of Skills on Bedrock, `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same

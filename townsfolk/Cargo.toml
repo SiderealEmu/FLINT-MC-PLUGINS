@@ -1,0 +1,18 @@
+[package]
+name = "townsfolk"
+version = "0.1.0"
+edition = "2024"
+description = "Townsfolk for Flint: villages of eighteen kinds, from a few houses to cities, with people, guards, goods and pillager camps of their own"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { workspace = true }
+panels = { workspace = true }
+titles = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

@@ -66,7 +66,8 @@ impl Plugin for Landmarks {
         for (path, bytes) in files::FILES {
             c = c.world_file(path, *bytes);
         }
-        for (path, text) in places::sets(&world) {
+        let townsfolk = server::plugins().iter().any(|p| p.id == "townsfolk");
+        for (path, text) in places::sets(&world, townsfolk) {
             c = c.world_file(&path, text);
         }
         c

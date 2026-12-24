@@ -159,7 +159,8 @@ pub fn hostile(e: &Entity) -> bool {
         "trader_llama", "allay", "happy_ghast", "strider", "skeleton_horse", "zombie_horse", "mooshroom", "axolotl", "fox", "nautilus", "zombie_nautilus", "bee", "cow", "sheep", "pig", "chicken",
         "goat", "rabbit", "turtle", "panda", "sniffer", "dolphin", "frog",
     ];
-    e.health > 0.0 && !FRIENDS.contains(&e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind))
+    // Townsfolk has people and guards of its own.
+    e.health > 0.0 && !e.kind.starts_with("townsfolk:") && !FRIENDS.contains(&e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind))
 }
 
 /// What shows where it will hurt, what bursts, and how that sounds.

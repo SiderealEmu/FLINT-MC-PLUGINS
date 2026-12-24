@@ -1,0 +1,17 @@
+name = "Townsfolk"
+summary = "Villages of 18 kinds, from hamlets to cities"
+about = """
+Every kind of land has villages of its own, with their own houses, people and goods: on the plains, in the jungle, on mushroom islands, afloat on the sea and deep below the ground. Some have a few houses, some are cities with a town hall, a market and guards at the gate.
+"""
+adds = [
+  "18 kinds of villages in up to 4 sizes",
+  "More than 100 kinds of villagers with names and something to say",
+  "Guards who go for monsters",
+  "Goods that only one kind of village sells",
+  "Pillager camps in the look of the land around them",
+]
+start = """
+Just walk into new land. A village is never far, a town about 1,000 blocks away, a city about 2,000. Villages in land you have already seen stay as they are.
+Talk to people who have a trade: besides the usual things they sell some from their own village.
+/townsfolk shows which kinds of villages you have seen.
+"""

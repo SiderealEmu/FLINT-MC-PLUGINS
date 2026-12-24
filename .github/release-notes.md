@@ -5,6 +5,7 @@ Official plugins for the [Flint](https://github.com/SiderealEmu/FLINT-MC) Minecr
 ## New since beta 1
 
 - **Saga** is rewritten: all quests have new words, and what the story tells of (smoke over the first village, notes, sounds, people from the past) is now there to see and hear in the world.
+- **Townsfolk** is new: villages of 18 kinds, from hamlets to cities, also in jungles, on mushroom islands, on the sea and below the ground, with their own people, guards and goods. New land only. Update `landmarks`, `fathoms`, `armsmaster`, `emberdeep`, `lastlight` and `guide` with it.
 - **Maps** no longer makes the game stop for a moment while it saves its files. It now needs plugin API 0.85 or newer.
 - **Horizons** soon shows what players build from far away too. It can also show the Nether and the End, once your Flint has commit `833e56fe`; the build named below does not have it yet.
 - **Companion mod** 0.11.1: glass and small lights far away are no brighter than close by.
