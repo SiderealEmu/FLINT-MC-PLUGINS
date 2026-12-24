@@ -7,16 +7,22 @@
 use crate::kinetics::{Axis, Dir, Pos};
 use crate::state::{self, Key};
 use flint_plugin::prelude::*;
+use std::rc::Rc;
 
 thread_local! {
-    /// Where the players are this tick (`note_players`).
-    static PLAYERS: std::cell::RefCell<Vec<Location>> = std::cell::RefCell::new(Vec::new());
+    /// The players as they were when this tick began (`note_players`).
+    static PLAYERS: std::cell::RefCell<Rc<Vec<Player>>> = std::cell::RefCell::default();
 }
 
-/// Once a tick: where the players stand, for `in_play`.
+/// Once a tick: who is there, for `players` and `in_play`.
 pub fn note_players() {
-    let at: Vec<Location> = server::online_players().into_iter().map(|p| p.location).collect();
-    PLAYERS.with(|p| *p.borrow_mut() = at);
+    PLAYERS.with(|p| *p.borrow_mut() = Rc::new(server::online_players()));
+}
+
+/// Everybody online, as this tick found them. For what runs every tick: asking the server
+/// again copies every player over again, once for each belt and fan.
+pub fn players() -> Rc<Vec<Player>> {
+    PLAYERS.with(|p| p.borrow().clone())
 }
 
 /// Whether the entities around a place are surely in the world: a player is within four
@@ -24,7 +30,7 @@ pub fn note_players() {
 /// stay loaded, so an item shown on a belt or depot out there is gone without anyone taking
 /// it; showing it again would only have it put away again, and saved once more each time.
 pub fn in_play(at: &Location) -> bool {
-    PLAYERS.with(|p| p.borrow().iter().any(|l| l.dimension == at.dimension && (l.x - at.x).abs() < 64.0 && (l.z - at.z).abs() < 64.0))
+    PLAYERS.with(|p| p.borrow().iter().map(|p| &p.location).any(|l| l.dimension == at.dimension && (l.x - at.x).abs() < 64.0 && (l.z - at.z).abs() < 64.0))
 }
 
 pub fn loaded(k: &Key) -> bool {
@@ -219,6 +225,15 @@ pub fn powered(k: &Key) -> bool {
 /// The block a player looks at, within `range` blocks (a ray from their eyes; the API has
 /// no ray cast yet).
 pub fn looked_at(p: &Player, range: f64) -> Option<BlockPos> {
+    looked_through(p, range).into_iter().find(|&pos| {
+        let s = server::get_block(pos);
+        !is_passable(&s) || s.starts_with("create:")
+    })
+}
+
+/// The blocks a player's look goes through, the nearest first.
+pub fn looked_through(p: &Player, range: f64) -> Vec<BlockPos> {
+    let mut out = Vec::new();
     let l = p.location;
     let eye = if p.sneaking { 1.27 } else { 1.62 };
     let (yr, pr) = ((l.yaw as f64).to_radians(), (l.pitch as f64).to_radians());
@@ -233,13 +248,9 @@ pub fn looked_at(p: &Player, range: f64) -> Option<BlockPos> {
             continue;
         }
         last = Some(c);
-        let pos = BlockPos::in_dimension(l.dimension, c.0, c.1, c.2);
-        let s = server::get_block(pos);
-        if !is_passable(&s) || s.starts_with("create:") {
-            return Some(pos);
-        }
+        out.push(BlockPos::in_dimension(l.dimension, c.0, c.1, c.2));
     }
-    None
+    out
 }
 
 #[cfg(test)]

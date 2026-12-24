@@ -141,13 +141,15 @@ pub fn tick(c: &mut Create) {
         }
     }
     if c.tick % 20 == 0 {
-        breathe();
-        c.heavy = server::online_players()
-            .into_iter()
-            .filter(|p| !matches!(p.game_mode, GameMode::Spectator))
-            .filter(|p| server::inventory(p.id).get(FEET).and_then(|s| s.as_ref()).is_some_and(|s| matches!(s.id.as_str(), COPPER_BOOTS | NETHERITE_BOOTS)))
-            .map(|p| p.id)
-            .collect();
+        c.heavy.clear();
+        for p in world::players().iter() {
+            let inv = server::inventory(p.id);
+            breathe(p, &inv);
+            let boots = inv.get(FEET).and_then(|s| s.as_ref()).is_some_and(|s| matches!(s.id.as_str(), COPPER_BOOTS | NETHERITE_BOOTS));
+            if boots && !matches!(p.game_mode, GameMode::Spectator) {
+                c.heavy.push(p.id);
+            }
+        }
     }
     heavy_boots(c);
 }
@@ -176,41 +178,38 @@ fn heavy_boots(c: &Create) {
 
 /// Divers breathe from their backtanks (`DivingHelmetItem.breatheUnderwater`): a helmet worn
 /// with a backtank that has air, the head in water (or in lava, all of it netherite).
-fn breathe() {
-    for p in server::online_players() {
-        let inv = server::inventory(p.id);
-        let (Some(Some(helmet)), Some(Some(tank))) = (inv.get(HEAD), inv.get(CHEST)) else { continue };
-        if !matches!(helmet.id.as_str(), COPPER_HELMET | NETHERITE_HELMET) || !is_tank(&tank.id) {
-            continue;
-        }
-        let air = air_of(tank);
-        if air == 0 {
-            continue;
-        }
-        let l = p.location;
-        let eye = BlockPos { dimension: l.dimension, x: l.x.floor() as i32, y: (l.y + 1.62).floor() as i32, z: l.z.floor() as i32 };
-        let feet = BlockPos { y: l.y.floor() as i32, ..eye };
-        let fluid = |b: BlockPos| world::fluid(&server::get_block(b));
-        let in_lava = [eye, feet].into_iter().any(|b| fluid(b).is_some_and(|f| f.lava));
-        let under_water = fluid(eye).is_some_and(|f| !f.lava);
-        let lava_ok = in_lava && helmet.id == NETHERITE_HELMET && tank.id == NETHERITE_TANK;
-        if !under_water && !lava_ok {
-            continue;
-        }
-        crate::advancements::note_at(p.location, if lava_ok { "diving_suit_lava" } else { "diving_suit" });
-        if lava_ok {
-            server::add_effect(p.id, &Effect { id: "minecraft:fire_resistance".into(), amplifier: 0, duration: 40, particles: false });
-        } else {
-            server::add_effect(p.id, &Effect { id: "minecraft:water_breathing".into(), amplifier: 0, duration: 40, particles: false });
-        }
-        let left = air - 1;
-        let _ = server::set_slot(p.id, CHEST as u8, Some(&tank_item(&tank.id, left)));
-        // `BacktankUtil.sendWarning`: at a tenth left, and when it runs out.
-        if left == 0 {
-            p.send_action_bar("§cYour backtank is out of air");
-        } else if left == MAX_AIR / 10 {
-            p.send_action_bar("§6Your backtank is low on air");
-        }
+fn breathe(p: &Player, inv: &[Option<ItemStack>]) {
+    let (Some(Some(helmet)), Some(Some(tank))) = (inv.get(HEAD), inv.get(CHEST)) else { return };
+    if !matches!(helmet.id.as_str(), COPPER_HELMET | NETHERITE_HELMET) || !is_tank(&tank.id) {
+        return;
+    }
+    let air = air_of(tank);
+    if air == 0 {
+        return;
+    }
+    let l = p.location;
+    let eye = BlockPos { dimension: l.dimension, x: l.x.floor() as i32, y: (l.y + 1.62).floor() as i32, z: l.z.floor() as i32 };
+    let feet = BlockPos { y: l.y.floor() as i32, ..eye };
+    let fluid = |b: BlockPos| world::fluid(&server::get_block(b));
+    let in_lava = [eye, feet].into_iter().any(|b| fluid(b).is_some_and(|f| f.lava));
+    let under_water = fluid(eye).is_some_and(|f| !f.lava);
+    let lava_ok = in_lava && helmet.id == NETHERITE_HELMET && tank.id == NETHERITE_TANK;
+    if !under_water && !lava_ok {
+        return;
+    }
+    crate::advancements::note_at(p.location, if lava_ok { "diving_suit_lava" } else { "diving_suit" });
+    if lava_ok {
+        server::add_effect(p.id, &Effect { id: "minecraft:fire_resistance".into(), amplifier: 0, duration: 40, particles: false });
+    } else {
+        server::add_effect(p.id, &Effect { id: "minecraft:water_breathing".into(), amplifier: 0, duration: 40, particles: false });
+    }
+    let left = air - 1;
+    let _ = server::set_slot(p.id, CHEST as u8, Some(&tank_item(&tank.id, left)));
+    // `BacktankUtil.sendWarning`: at a tenth left, and when it runs out.
+    if left == 0 {
+        p.send_action_bar("§cYour backtank is out of air");
+    } else if left == MAX_AIR / 10 {
+        p.send_action_bar("§6Your backtank is low on air");
     }
 }
 
