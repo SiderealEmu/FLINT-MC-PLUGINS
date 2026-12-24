@@ -6,11 +6,12 @@
 //! lives here and in the database, so it can always be put down again.
 
 use crate::advancements;
+use crate::air::Air;
 use crate::blocks::{self, id};
 use crate::content;
 use crate::course::{self, Course};
 use crate::deck::{self, Pose};
-use crate::flight::{self, Helm, Motion, Rig, Used};
+use crate::flight::{self, Helm, Motion, Placing, Rig, Used};
 use crate::hull::{self, Block, Cell, Trouble};
 use crate::near;
 use crate::orders;
@@ -48,6 +49,8 @@ struct Shown {
 #[derive(Clone, Copy, PartialEq)]
 enum Part {
     Block,
+    /// A helm or a bench, which its rider sits on.
+    Seat,
     /// A clickable box over it.
     Click,
     /// The blades of an airscrew, in front of its housing (which way that is, as the ship was
@@ -63,6 +66,9 @@ struct Ship {
     dimension: Dimension,
     motion: Motion,
     hull: Vec<Block>,
+    /// Which blocks of the hull do something while she flies: boxes, engines, springs,
+    /// telegraphs and weatherglasses.
+    works: Vec<usize>,
     rig: Rig,
     /// Where its visible blocks are: what bumps into things.
     skin: Vec<Cell>,
@@ -126,6 +132,7 @@ struct Moored {
 impl Ship {
     fn new(id: i64, name: String, dimension: Dimension, motion: Motion, hull: Vec<Block>) -> Ship {
         let rig = Rig::of(&hull);
+        let works = (0..hull.len()).filter(|&i| store::holds_charge(&hull[i].state) || blocks::id(&hull[i].state) == blocks::TELEGRAPH).collect();
         let skin: Vec<Cell> = hull::visible(&hull).into_iter().map(|i| hull[i].at).collect();
         let mut solid = deck::solid(&hull);
         let seen: HashSet<Cell> = skin.iter().copied().collect();
@@ -136,6 +143,7 @@ impl Ship {
             dimension,
             motion,
             hull,
+            works,
             rig,
             skin,
             shown: Vec::new(),
@@ -184,14 +192,19 @@ impl Ship {
     /// Where the entity for a cell stands: blocks by their middle, seats by their top (so
     /// riders sit on them), clickable boxes by their underside, blades in front.
     fn stand(&self, at: Cell, part: Part) -> Location {
-        let [mut x, y, mut z] = flight::place(&self.motion, at);
+        self.stand_at(&Placing::of(&self.motion), at, part)
+    }
+
+    /// The same for many cells, with the placing worked out once.
+    fn stand_at(&self, placing: &Placing, at: Cell, part: Part) -> Location {
+        let [mut x, y, mut z] = placing.place(at);
         let up = match part {
             Part::Click => -0.52,
-            Part::Block if is_seat(self.state(at)) => 0.5,
+            Part::Seat => 0.5,
             Part::Block | Part::Wheel => 0.0,
             Part::Blades(to) => {
                 let (dx, dy, dz) = to.step();
-                let [ox, oz] = flight::turned([dx as f64 * BLADES_OUT, dz as f64 * BLADES_OUT], self.motion.yaw);
+                let [ox, oz] = placing.turn([dx as f64 * BLADES_OUT, dz as f64 * BLADES_OUT]);
                 (x, z) = (x + ox, z + oz);
                 dy as f64 * BLADES_OUT
             }
@@ -223,14 +236,14 @@ impl Ship {
                 }
                 continue;
             }
-            let sink = if is_seat(&state) { "-1.0f" } else { "-0.5f" };
+            let (sink, part) = if is_seat(&state) { ("-1.0f", Part::Seat) } else { ("-0.5f", Part::Block) };
             let data = format!(
                 "{{Tags:[\"{TAG}\"],teleport_duration:{glide},block_state:{},transformation:{{translation:[-0.5f,{sink},-0.5f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
                 world::state_snbt(&state)
             );
-            match server::spawn_entity("minecraft:block_display", self.stand(at, Part::Block), Some(&data)) {
+            match server::spawn_entity("minecraft:block_display", self.stand(at, part), Some(&data)) {
                 Ok(entity) => {
-                    shown.push(Shown { entity, at, part: Part::Block });
+                    shown.push(Shown { entity, at, part });
                     if is_seat(&state) {
                         seats.push((at, entity));
                     }
@@ -411,8 +424,9 @@ impl Ship {
         if self.sent == Some(now) {
             return;
         }
+        let placing = Placing::of(&self.motion);
         for s in &self.shown {
-            server::teleport(s.entity, self.stand(s.at, s.part));
+            server::teleport(s.entity, self.stand_at(&placing, s.at, s.part));
         }
         self.sent_from = self.glide(tick.saturating_sub(1).max(self.sent_at)).0;
         self.sent = Some(now);
@@ -433,7 +447,12 @@ impl Ship {
 
     /// Fuel left in one kind of block, in all.
     fn charge(&self, kind: &str) -> f64 {
-        self.hull.iter().filter(|b| id(&b.state) == kind).map(|b| b.charge).sum()
+        self.working().filter(|b| id(&b.state) == kind).map(|b| b.charge).sum()
+    }
+
+    /// Her blocks that do something, in the hull's order.
+    fn working(&self) -> impl Iterator<Item = &Block> + Clone {
+        self.works.iter().map(|&i| &self.hull[i])
     }
 }
 
@@ -474,14 +493,14 @@ pub struct Skywright {
     marks: HashMap<Spot, String>,
     /// The signal each lookout was last told to give, and each bell and telegraph last heard.
     signals: HashMap<Spot, u8>,
-    /// Everybody who could be walking on a ship, as of this tick.
+    /// Everybody near a ship who could be walking on her, as of this tick.
     afoot: Vec<Player>,
     forms: HashMap<u32, Asked>,
     last_use: HashMap<i32, u64>,
     /// Where whoever is aboard was a second ago, and how far they flew since it was last told.
     flown: HashMap<i32, (Location, f64)>,
-    /// Whether hulls can pass a place, remembered for a second.
-    open: HashMap<(i64, Cell), bool>,
+    /// Which places around each ship (by its number) hulls can pass, remembered for a second.
+    open: HashMap<i64, Air>,
     /// How near somebody must be for a ship to be shown.
     reach: near::Reach,
     /// Where the server put a ship's entities away before she could be taken out of the
@@ -502,7 +521,7 @@ fn bar(share: f64) -> String {
 
 /// What a ship can do, in a few lines.
 fn report(rig: &Rig, hull: &[Block]) -> String {
-    let (hot, drives) = flight::supplies(hull);
+    let (hot, drives) = flight::supplies(hull.iter());
     let mut s = format!("Blocks: {}\nWeight: {:.0}\nMost lift: {:.0}", hull.len(), rig.weight, rig.most_lift());
     if rig.hot_lift > 0.0 {
         s += &format!(" (hot air {:.0})", rig.hot_lift);
@@ -784,10 +803,10 @@ impl Skywright {
     // ---------- flying ----------
 
     /// Whether anything stands in the way of a ship at `m`.
-    fn blocked(open: &mut HashMap<(i64, Cell), bool>, ship: &Ship, m: &Motion) -> bool {
-        let d = world::dim_id(ship.dimension);
+    fn blocked(open: &mut Air, ship: &Ship, m: &Motion) -> bool {
+        let placing = Placing::of(m);
         ship.skin.iter().any(|&c| {
-            let [x, y, z] = flight::place(m, c);
+            let [x, y, z] = placing.place(c);
             let rim = |v: f64, r: f64| [(v - r).floor() as i32, (v + r).floor() as i32];
             let (xs, ys, zs) = (rim(x, 0.35), rim(y, 0.45), rim(z, 0.35));
             let ends = |v: [i32; 2]| if v[0] == v[1] { 1 } else { 2 };
@@ -795,7 +814,7 @@ impl Skywright {
                 (0..ends(ys)).any(|j| {
                     (0..ends(zs)).any(|k| {
                         let at = [xs[i], ys[j], zs[k]];
-                        !*open.entry((d, at)).or_insert_with(|| blocks::is_open(&server::get_block(BlockPos::in_dimension(ship.dimension, at[0], at[1], at[2]))))
+                        !open.is_open(at, || blocks::is_open(&server::get_block(BlockPos::in_dimension(ship.dimension, at[0], at[1], at[2]))))
                     })
                 })
             })
@@ -835,9 +854,9 @@ impl Skywright {
                 server::send_message(who, &format!("§6You have the helm of {}. §7She goes where you steer her now; use the helm or /ship dock to put her down.", ship.name));
             }
         }
-        let helm = orders::follow(&ship.hull, ship.motion.pos[1], helm);
+        let helm = orders::follow(ship.working(), ship.motion.pos[1], helm);
 
-        let (hot, drives) = flight::supplies(&ship.hull);
+        let (hot, drives) = flight::supplies(ship.working());
         let was = ship.motion;
         let mut m = was;
         let mut used = flight::steer(&ship.rig, &mut m, helm, hot, drives);
@@ -852,7 +871,7 @@ impl Skywright {
                 m.vel = [m.vel[0] * 0.7, 0.0, m.vel[2] * 0.7];
             }
         }
-        flight::burn(&mut ship.hull, used);
+        flight::burn(&mut ship.hull, &ship.works, used);
         ship.used = used;
         for v in &mut m.vel {
             if v.abs() < 1e-4 {
@@ -867,25 +886,26 @@ impl Skywright {
         }
 
         // Move all at once if nothing is in the way, else each way that is still free.
+        let open = self.open.entry(ship.id).or_default();
         let mut to = Motion { yaw: m.yaw + m.spin, ..m };
         for a in 0..3 {
             to.pos[a] += m.vel[a];
         }
         let moving = to.pos != was.pos || to.yaw != was.yaw;
-        if moving && Self::blocked(&mut self.open, ship, &to) && !Self::blocked(&mut self.open, ship, &was) {
+        if moving && Self::blocked(open, ship, &to) && !Self::blocked(open, ship, &was) {
             to = m;
             let speed = (m.vel[0], m.vel[2]);
             for a in [1, 0, 2] {
                 let mut t = to;
                 t.pos[a] += m.vel[a];
-                if m.vel[a] != 0.0 && Self::blocked(&mut self.open, ship, &t) {
+                if m.vel[a] != 0.0 && Self::blocked(open, ship, &t) {
                     to.vel[a] = 0.0;
                 } else {
                     to.pos[a] = t.pos[a];
                 }
             }
             let t = Motion { yaw: to.yaw + m.spin, ..to };
-            if m.spin != 0.0 && Self::blocked(&mut self.open, ship, &t) {
+            if m.spin != 0.0 && Self::blocked(open, ship, &t) {
                 to.spin = 0.0;
             } else {
                 to.yaw = t.yaw;
@@ -895,7 +915,7 @@ impl Skywright {
                 let top = rest(was.pos[1]) + 1.0;
                 let up = Motion { pos: [was.pos[0], top, was.pos[2]], ..was };
                 let over = Motion { pos: [was.pos[0] + speed.0, top, was.pos[2] + speed.1], ..was };
-                if !Self::blocked(&mut self.open, ship, &up) && !Self::blocked(&mut self.open, ship, &over) {
+                if !Self::blocked(open, ship, &up) && !Self::blocked(open, ship, &over) {
                     ship.step = Some(top);
                 }
             }
@@ -916,10 +936,10 @@ impl Skywright {
         if on_wheels || self.tick % 5 == 0 || to.vel[1] < 0.0 {
             let mut under = to;
             under.pos[1] -= 0.12;
-            ship.landed = Self::blocked(&mut self.open, ship, &under);
+            ship.landed = Self::blocked(open, ship, &under);
             // Wheels stand on the ground, not a little above it.
             let ground = Motion { pos: [to.pos[0], rest(to.pos[1]), to.pos[2]], ..to };
-            if ship.landed && ship.rig.wheels > 0.0 && ship.step.is_none() && to.vel[1] <= 0.0 && ground.pos[1] < to.pos[1] && !Self::blocked(&mut self.open, ship, &ground) {
+            if ship.landed && ship.rig.wheels > 0.0 && ship.step.is_none() && to.vel[1] <= 0.0 && ground.pos[1] < to.pos[1] && !Self::blocked(open, ship, &ground) {
                 ship.motion.pos[1] = ground.pos[1];
             }
         }
@@ -930,7 +950,8 @@ impl Skywright {
     /// What everyone sees and hears of a ship that has just moved.
     fn show_flight(&mut self, i: usize, helm: Helm, drives: f64) {
         let ship = &mut self.ships[i];
-        if self.tick % ship.stride() == 0 {
+        // Each in her turn, so that not all ships move in one tick.
+        if (self.tick + ship.id as u64) % ship.stride() == 0 {
             ship.move_entities(self.tick);
         }
         Self::carry(ship, self.tick, &self.afoot);
@@ -952,12 +973,13 @@ impl Skywright {
         let Some(mut course) = ship.course.take() else { return };
         let (was, from) = (ship.motion, course.next);
         let to = course.step(&was, ship.rig.ahead);
+        let open = self.open.entry(ship.id).or_default();
         let still = to.pos == was.pos && to.yaw == was.yaw;
-        if still || !Self::blocked(&mut self.open, ship, &to) || Self::blocked(&mut self.open, ship, &was) {
+        if still || !Self::blocked(open, ship, &to) || Self::blocked(open, ship, &was) {
             course.moved();
             ship.motion = to;
         } else {
-            let over = course.over(&was).filter(|m| !Self::blocked(&mut self.open, ship, m));
+            let over = course.over(&was).filter(|m| !Self::blocked(open, ship, m));
             ship.motion = over.unwrap_or(Motion { vel: [0.0; 3], spin: 0.0, ..was });
         }
         ship.landed = false;
@@ -1040,7 +1062,7 @@ impl Skywright {
         for who in ship.crew.keys() {
             server::send_action_bar(*who, &line);
         }
-        for b in &ship.hull {
+        for b in ship.working() {
             let smoke = match id(&b.state) {
                 blocks::EMBER_BOX if b.charge > 0.0 && ship.used.heat > 0.05 => ("minecraft:flame", ship.used.heat > 0.6),
                 blocks::CLATTER_ENGINE if b.charge > 0.0 && ship.used.drive > 0.05 => ("minecraft:smoke", true),
@@ -1226,7 +1248,7 @@ impl Skywright {
         let cell = [x as i32, y as i32, z as i32];
         if let Some((_, seat)) = self.ships[i].seats.iter().find(|(c, e)| *c == cell && server::passengers(*e).is_empty()) {
             // Beside the seat first: she may have flown on.
-            server::teleport(p.id, Location { yaw: p.location.yaw, pitch: p.location.pitch, ..self.ships[i].stand(cell, Part::Block) });
+            server::teleport(p.id, Location { yaw: p.location.yaw, pitch: p.location.pitch, ..self.ships[i].stand(cell, Part::Seat) });
             let _ = server::mount(p.id, *seat);
         }
         storage::delete(&key);
@@ -1590,7 +1612,6 @@ impl Plugin for Skywright {
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.tick += 1;
         if self.tick % 20 == 1 {
-            self.open.clear();
             self.settle_doubts();
             self.forget_berths(false);
             self.wake_and_rest();
@@ -1604,9 +1625,19 @@ impl Plugin for Skywright {
         }
         self.afoot.clear();
         if self.ships.iter().any(Ship::awake) {
-            self.afoot = server::online_players().into_iter().filter(|p| p.game_mode != GameMode::Spectator && server::vehicle(p.id).is_none()).collect();
+            let ships = &self.ships;
+            // (With some room to spare, since the clients show her where she was a few ticks ago.)
+            let near = |l: &Location| {
+                let far = |s: &Ship| (0..3).map(|a| ([l.x, l.y, l.z][a] - s.motion.pos[a]).abs()).fold(0.0, f64::max);
+                ships.iter().any(|s| s.awake() && s.dimension == l.dimension && far(s) <= (hull::REACH + deck::NEAR) as f64 + 16.0)
+            };
+            self.afoot = server::online_players().into_iter().filter(|p| p.game_mode != GameMode::Spectator && near(&p.location) && server::vehicle(p.id).is_none()).collect();
         }
         for i in 0..self.ships.len() {
+            // Not all in one tick, and not in the one with the work above.
+            if (self.tick + self.ships[i].id as u64 * 7) % 20 == 5 {
+                self.open.remove(&self.ships[i].id);
+            }
             if !self.ships[i].lifting.is_empty() {
                 if self.ships[i].awake() {
                     self.ships[i].lift(LIFTED_AT_ONCE);
