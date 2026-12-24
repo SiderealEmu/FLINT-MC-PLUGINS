@@ -142,17 +142,19 @@ impl Size {
                 ("landmarks:medium", 6),
                 ("landmarks:large", 8),
                 ("landmarks:colossal", 8),
+                ("landmarks:ghost_galleon", 7),
+                ("landmarks:diving_bell", 3),
                 ("landmarks:medium_below", 4),
                 ("landmarks:large_below", 5),
                 ("townsfolk:afloat", 7),
                 ("townsfolk:below", 3),
             ],
-            (Level::Ground, Size::Medium) => &[("landmarks:large", 9), ("landmarks:colossal", 11), ("townsfolk:afloat", 9)],
+            (Level::Ground, Size::Medium) => &[("landmarks:large", 9), ("landmarks:ghost_galleon", 9), ("landmarks:colossal", 11), ("townsfolk:afloat", 9)],
             (Level::Ground, Size::Large) => &[("landmarks:colossal", 11)],
             (Level::Ground, Size::Colossal) => &[],
             (Level::Sky, Size::Small) => &[("landmarks:small", 6)],
-            (Level::Sky, Size::Medium) => &[("landmarks:medium", 13), ("landmarks:large", 10), ("landmarks:colossal", 13), ("landmarks:large_sky", 10)],
-            (Level::Sky, Size::Large | Size::Colossal) => &[("landmarks:large", 16), ("landmarks:colossal", 16)],
+            (Level::Sky, Size::Medium) => &[("landmarks:medium", 13), ("landmarks:large", 10), ("landmarks:colossal", 13), ("landmarks:ghost_galleon", 10), ("landmarks:large_sky", 10)],
+            (Level::Sky, Size::Large | Size::Colossal) => &[("landmarks:large", 16), ("landmarks:colossal", 16), ("landmarks:ghost_galleon", 12)],
             (Level::Below, Size::Small | Size::Medium) => &[("townsfolk:below", 9), ("landmarks:large_below", 7), ("landmarks:medium", 6), ("landmarks:large", 7), ("landmarks:colossal", 7)],
             (Level::Below, Size::Large | Size::Colossal) => &[("townsfolk:below", 10), ("landmarks:medium", 6), ("landmarks:large", 7), ("landmarks:colossal", 7)],
         };
@@ -168,6 +170,50 @@ impl Size {
         let game = game.iter().filter(|(_, reach)| *reach > 0 || self != Size::Colossal);
         ours.iter().copied().chain(game.map(|&(set, reach)| (set, reach + wide))).collect()
     }
+}
+
+/// A place with a set of its own, on a wider grid than its size has.
+///
+/// Where a place does not fit, the server tries the others of the same set until one does. The
+/// ship and the bell are the only ones of their size at sea, so all the spots there were theirs:
+/// a bell every 180 blocks. Like the four sizes above the ground, these sets are always there, if
+/// need be with nothing in them, since Fathoms names them.
+struct Alone {
+    id: &'static str,
+    /// As `Size::grid`.
+    grid: (f64, f64),
+    salt: u32,
+    away: &'static [(&'static str, u32)],
+}
+
+const ALONE: [Alone; 2] = [
+    Alone {
+        id: "ghost_galleon",
+        grid: (64.0, 50.0),
+        salt: 264_907_113,
+        away: &[("landmarks:large", 11), ("landmarks:colossal", 11), ("townsfolk:afloat", 10), ("minecraft:villages", 10), ("minecraft:ocean_monuments", 5)],
+    },
+    Alone {
+        id: "diving_bell",
+        grid: (40.0, 28.0),
+        salt: 590_318_427,
+        away: &[
+            ("landmarks:large", 8),
+            ("landmarks:colossal", 8),
+            ("landmarks:ghost_galleon", 7),
+            ("landmarks:medium", 6),
+            ("landmarks:medium_below", 4),
+            ("landmarks:large_below", 5),
+            ("townsfolk:afloat", 7),
+            ("townsfolk:below", 3),
+            ("minecraft:ocean_monuments", 3),
+            ("minecraft:shipwrecks", 1),
+        ],
+    },
+];
+
+fn alone(p: &Place) -> bool {
+    ALONE.iter().any(|a| a.id == p.id)
 }
 
 /// The game's own structures at the surface, and how many chunks they reach from their start.
@@ -277,7 +323,7 @@ pub fn sets(w: &World, townsfolk: bool) -> BTreeMap<String, String> {
     for size in SIZES {
         for (i, level) in Level::ALL.into_iter().enumerate() {
             let thin = [1.0, SKY, BELOW][i];
-            let made = set(w, size.grid(), thin, |p| (p.size == size && Level::of(p.group) == level).then_some(1.0));
+            let made = set(w, size.grid(), thin, |p| (p.size == size && Level::of(p.group) == level && !alone(p)).then_some(1.0));
             // The four above the ground are always there, if need be with nothing in them: other
             // plugins (Fathoms) keep their places off them by name.
             let made = made.or_else(|| (level == Level::Ground).then(|| Set { spacing: 1500.0, separation: 1499.0, list: String::new() }));
@@ -285,6 +331,11 @@ pub fn sets(w: &World, townsfolk: bool) -> BTreeMap<String, String> {
                 found.push((format!("landmarks:{}{}", size.id(), level.ending()), size.salt() + 77 * i as u32, vec![(ONE_ZONE, 1)], size.away(level), set));
             }
         }
+    }
+    for a in &ALONE {
+        let made = set(w, a.grid, 1.0, |p| (p.id == a.id).then_some(1.0));
+        let made = made.unwrap_or_else(|| Set { spacing: 1500.0, separation: 1499.0, list: String::new() });
+        found.push((format!("landmarks:{}", a.id), a.salt, vec![(ONE_ZONE, 1)], a.away.to_vec(), made));
     }
     // On one grid the bigger ones are the rarer ones.
     let rare = |size: Size| match size {
@@ -378,18 +429,18 @@ mod tests {
     fn sets_follow_the_config() {
         let file = |all: &BTreeMap<String, String>, n: &str| all[&format!("landmarks/worldgen/structure_set/{n}.json")].clone();
         let all = sets(&World::default(), true);
-        assert_eq!(all.len(), 14);
+        assert_eq!(all.len(), 16);
         // Once in each of the two arrangements.
         for p in PLACES {
-            let (one, own): (Vec<_>, Vec<_>) = all.iter().filter(|(_, s)| s.contains(&format!("\"landmarks:{}\"", p.id))).partition(|(n, _)| n.contains("/one_"));
+            let (one, own): (Vec<_>, Vec<_>) = all.iter().filter(|(_, s)| s.contains(&format!("\"structure\":\"landmarks:{}\"", p.id))).partition(|(n, _)| n.contains("/one_"));
             assert_eq!((one.len(), own.len()), (1, 1), "{}", p.id);
         }
         assert!(file(&all, "small").contains("landmarks:medium") && file(&all, "large").contains("minecraft:villages"));
         let some = sets(&World { medium: 0.0, sea: 0.0, without: vec!["old_well".into()], ..World::default() }, true);
-        assert_eq!(some.len(), 6 + 4 + 2);
+        assert_eq!(some.len(), 6 + 2 + 4 + 2);
         assert!(file(&some, "medium").contains("\"structures\":[]"));
         let small = file(&some, "small");
-        assert!(!small.contains("old_well") && !small.contains("diving_bell") && !small.contains("landmarks:medium_below"));
+        assert!(!small.contains("old_well") && file(&some, "diving_bell").contains("\"structures\":[]") && !small.contains("landmarks:medium_below"));
         assert!(!file(&some, "one_big").contains("windmill"));
         assert!(file(&sets(&World { density: 4.0, ..World::default() }, true), "small").contains("\"spacing\":5,\"separation\":3"));
         // More at sea makes more places, and more of them sea places.
@@ -408,6 +459,13 @@ mod tests {
         for (i, a) in sizes.iter().enumerate() {
             for b in &sizes[i + 1..] {
                 assert!(of(a).contains(b) || of(b).contains(a), "{a} and {b}");
+            }
+        }
+        // And those with a set of their own.
+        for (a, b) in [("ghost_galleon", &sizes[..4]), ("diving_bell", &sizes[..])] {
+            let a = format!("landmarks:{a}");
+            for b in b {
+                assert!(of(&a).contains(b) || of(b).contains(&a), "{a} and {b}");
             }
         }
         for (path, text) in &all {
