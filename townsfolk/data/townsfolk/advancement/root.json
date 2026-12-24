@@ -1,0 +1,1 @@
+{"criteria":{"start":{"trigger":"minecraft:tick"}},"display":{"announce_to_chat":false,"background":"minecraft:gui/advancements/backgrounds/adventure","description":"Somebody out there has left a light on for you","frame":"task","icon":{"id":"minecraft:bell"},"show_toast":false,"title":"Townsfolk"}}

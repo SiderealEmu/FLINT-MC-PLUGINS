@@ -71,7 +71,8 @@ pub fn hostile(e: &Entity) -> bool {
     if let Some(own) = e.kind.strip_prefix("fathoms:") {
         return own != "pearlmonger" && crate::creatures::named(own).is_none_or(|c| c.is_monster());
     }
-    !FRIENDS.contains(&e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind))
+    // Townsfolk has people and guards of its own.
+    !e.kind.starts_with("townsfolk:") && !FRIENDS.contains(&e.kind.strip_prefix("minecraft:").unwrap_or(&e.kind))
 }
 
 /// Tell the story plugin (if there is one) that a player did something worth a quest.

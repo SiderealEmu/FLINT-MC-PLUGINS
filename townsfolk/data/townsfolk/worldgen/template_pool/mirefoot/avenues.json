@@ -1,0 +1,1 @@
+{"elements":[{"element":{"element_type":"minecraft:single_pool_element","location":"townsfolk:mirefoot/avenue","processors":"townsfolk:mirefoot_street","projection":"terrain_matching"},"weight":1}],"fallback":"townsfolk:mirefoot/gates"}
