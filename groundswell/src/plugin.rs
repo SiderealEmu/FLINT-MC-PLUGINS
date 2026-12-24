@@ -4,7 +4,7 @@ use crate::coast::{ACROSS, Land, Sea, Window};
 use crate::config::{self, Config};
 use crate::content::{self, Tint};
 use crate::ride;
-use crate::swell::{Lie, Moment};
+use crate::swell::Moment;
 use flint_plugin::prelude::*;
 use flint_plugin::{info, storage, warn};
 use std::collections::{HashMap, HashSet};
@@ -17,22 +17,16 @@ pub const LIFT: &str = "groundswell:lift";
 /// Chunks looked at in one tick, and after how many ticks again.
 const LOOKS: usize = 12;
 const STALE: u64 = 400;
-/// Tiles of all players together.
-const MOST_TILES: usize = 2000;
-/// Blocks along the side of a tile near a player, and of one farther off.
-const FINE: i32 = 8;
-const COARSE: i32 = 16;
-/// So near to a player the tiles are small.
-const NEAR: f64 = 52.0;
-/// Ticks a tile takes from where it lies to where it is sent, when it is small and when it is large.
-const GLIDES: u64 = 10;
-const GLIDES_FAR: u64 = 18;
-/// Tiles are drawn a little larger, so that nothing shows between them.
-const LAP: f64 = 1.002;
+/// Blocks of water of all players together.
+const MOST_TILES: usize = 4000;
+/// How wide the blocks of water are, and how near to a player they are that small.
+const WIDTHS: [(i32, f64); 3] = [(2, 18.0), (4, 52.0), (8, f64::MAX)];
+/// Ticks a block takes from where it is to where it is sent, by its width.
+const GLIDES: [u64; 3] = [8, 12, 16];
 /// Over so many blocks the sea grows calm where it is shown no farther.
 const RIM: f64 = 32.0;
 /// How much of its height the sea has near the shore.
-const RIPPLE: f64 = 0.14;
+const RIPPLE: f64 = 0.10;
 /// With less of its height than this the sea is drawn thin.
 const SHALLOWS: f64 = 0.2;
 /// Blocks a tick by which its height changes with the weather.
@@ -40,7 +34,7 @@ const TURNS: f64 = 0.01;
 /// Players higher or deeper than this over the sea have no waves made for them.
 const UP: f64 = 100.0;
 const DOWN: f64 = 30.0;
-/// The tiles' own place is so high over the still sea: they are lit as it is there.
+/// The blocks' own place is so high over the still sea: they are lit as it is there.
 const MIDDLE: f64 = 1.2;
 /// How deep a boat lies in still water, and a swimmer.
 const DRAUGHT: f64 = 0.366;
@@ -249,62 +243,62 @@ impl Groundswell {
         if share < 0.01 { 0.0 } else { share * self.high * m.height(x, z) }
     }
 
-    /// How a tile lies at a moment, and its shade. None where the sea is still.
-    fn lie(&self, m: &Moment, (x, z, wide): TileAt) -> Option<(Lie, usize)> {
+    /// How high a block of water is at a moment, and its shade. None where the sea is still.
+    fn lie(&self, m: &Moment, (x, z, wide): TileAt) -> Option<(f64, usize)> {
         // Land in it: it is left out.
-        for i in 0..wide / 4 {
-            for j in 0..wide / 4 {
-                self.sea_at((x + i * 4 + 2) as f64, (z + j * 4 + 2) as f64)?;
+        for i in 0..(wide / 4).max(1) {
+            for j in 0..(wide / 4).max(1) {
+                self.sea_at((x + i * 4 + 1) as f64, (z + j * 4 + 1) as f64)?;
             }
         }
-        let (x, z, w) = (x as f64, z as f64, wide as f64);
-        let corners = [(0.0, 0.0), (w, 0.0), (0.0, w), (w, w)].map(|(a, b)| self.height(m, x + a, z + b));
-        let lie = Lie::of(corners, w);
-        let shade = if self.share(x + w / 2.0, z + w / 2.0) < SHALLOWS {
+        let (x, z) = ((x + wide / 2) as f64, (z + wide / 2) as f64);
+        let share = self.share(x, z);
+        let high = self.height(m, x, z);
+        let shade = if share < SHALLOWS {
             content::SHALLOW
         } else {
-            [0.14, 0.23, 0.32, 0.41, 0.49, 0.56, 0.63, 0.7, 0.77].iter().filter(|s| lie.up / self.high > **s).count()
+            // Not all blocks of one height have foam at once.
+            let other = ((x * 0.37 + z * 0.73).sin() * 43758.5).rem_euclid(1.0) * 0.12 - 0.06;
+            [0.14, 0.28, 0.42, 0.57, 0.72, 0.83].iter().filter(|s| high / self.high + other > **s).count()
         };
-        (lie.up > 0.02).then_some((lie, shade))
+        (high > 0.02).then_some((high, shade))
     }
 
-    /// The tiles there should be: small ones near the players, larger ones farther off.
+    /// The blocks there should be: small ones near the players, larger ones farther off.
     fn cover(&self) -> HashSet<TileAt> {
         let mut all = HashSet::new();
-        let r = (self.config.reach / COARSE as f64).ceil() as i32;
+        let far = |x: i32, z: i32, w: i32| self.eyes.iter().map(|e| (e.0 - (x + w / 2) as f64).hypot(e.1 - (z + w / 2) as f64)).fold(f64::MAX, f64::min);
+        let r = (self.config.reach / 8.0).ceil() as i32;
         for e in &self.eyes {
-            let mid = ((e.0 / COARSE as f64).floor() as i32, (e.1 / COARSE as f64).floor() as i32);
+            let mid = ((e.0 / 8.0).floor() as i32, (e.1 / 8.0).floor() as i32);
             for (i, j) in chunks_round(mid, r) {
-                let (x, z) = (i * COARSE, j * COARSE);
-                let far = self.eyes.iter().map(|e| (e.0 - x as f64 - 8.0).hypot(e.1 - z as f64 - 8.0)).fold(f64::MAX, f64::min);
-                if far < NEAR {
-                    all.extend([(0, 0), (FINE, 0), (0, FINE), (FINE, FINE)].map(|(a, b)| (x + a, z + b, FINE)));
-                } else if far < self.config.reach {
-                    all.insert((x, z, COARSE));
+                let (x, z) = (i * 8, j * 8);
+                if far(x, z, 8) >= self.config.reach {
+                    continue;
+                }
+                if far(x, z, 8) >= WIDTHS[1].1 {
+                    all.insert((x, z, 8));
+                    continue;
+                }
+                for (x, z) in [(x, z), (x + 4, z), (x, z + 4), (x + 4, z + 4)] {
+                    if far(x, z, 4) >= WIDTHS[0].1 {
+                        all.insert((x, z, 4));
+                    } else {
+                        all.extend([(x, z, 2), (x + 2, z, 2), (x, z + 2, 2), (x + 2, z + 2, 2)]);
+                    }
                 }
             }
         }
         all
     }
 
-    fn transformation(lie: &Lie, wide: i32) -> String {
-        let ([x, y, z, w], sx, sz) = lie.tilt();
-        let wide = wide as f64;
-        format!(
-            "transformation:{{translation:[0f,{:.3}f,0f],left_rotation:[{x:.4}f,{y:.4}f,{z:.4}f,{w:.4}f],scale:[{:.3}f,{wide:.1}f,{:.3}f]}}",
-            lie.up - MIDDLE,
-            wide * sx * LAP,
-            wide * sz * LAP
-        )
-    }
-
-    /// A new tile, lying as it should right now.
-    fn put(&mut self, at: TileAt, lie: &Lie, tint: Tint, shade: usize) -> Option<i32> {
+    /// A new block of water, as high as it should be right now.
+    fn put(&mut self, at: TileAt, high: f64, tint: Tint, shade: usize) -> Option<i32> {
         let (x, z, wide) = at;
         let half = wide as f64 / 2.0;
         let place = Location { yaw: 0.0, pitch: 0.0, ..Location::in_dimension(Dimension::Overworld, x as f64 + half, self.still() + MIDDLE, z as f64 + half) };
         let id = server::spawn_model(&content::model(tint, shade), place, ModelPose::new(0.0, 0.0)).ok()?;
-        let look = format!("{{Tags:[\"{TAG}\"],view_range:4.0f,{}}}", Self::transformation(lie, wide));
+        let look = format!("{{Tags:[\"{TAG}\"],view_range:4.0f,transformation:{{translation:[0f,{:.3}f,0f],scale:[{wide}f,{wide}f,{wide}f]}}}}", high - MIDDLE);
         if server::merge_entity_data(id, &look).is_err() {
             server::remove_entity(id);
             return None;
@@ -319,8 +313,9 @@ impl Groundswell {
     fn roll(&mut self, now: u64, players: &[Player]) {
         self.eyes = players.iter().map(|p| (p.location.x, p.location.z)).collect();
         self.high += (self.weather() - self.high).clamp(-TURNS, TURNS);
-        let glides = |wide: i32| if wide == FINE { GLIDES } else { GLIDES_FAR };
-        let moments = [now, now + GLIDES, now + GLIDES_FAR].map(|t| Moment::at(t as f64));
+        let size = |wide: i32| WIDTHS.iter().position(|w| w.0 == wide).unwrap_or_default();
+        let start = Moment::at(now as f64);
+        let moments = GLIDES.map(|t| Moment::at((now + t) as f64));
         if now.is_multiple_of(5) {
             let want = self.cover();
             self.tiles.retain(|at, t| {
@@ -334,11 +329,11 @@ impl Groundswell {
                 if self.tiles.contains_key(&at) || self.tiles.len() >= MOST_TILES {
                     continue;
                 }
-                let Some((lie, shade)) = self.lie(&moments[0], at) else { continue };
+                let Some((high, shade)) = self.lie(&start, at) else { continue };
                 let tint = Tint::of(&server::biome(BlockPos::in_dimension(Dimension::Overworld, at.0 + at.2 / 2, self.config.sea_level, at.1 + at.2 / 2)));
-                if let Some(id) = self.put(at, &lie, tint, shade) {
+                if let Some(id) = self.put(at, high, tint, shade) {
                     // Not all of them are sent on in the same tick.
-                    let there = now + 1 + (at.0 / 8 * 5 + at.1 / 8 * 3).rem_euclid(glides(at.2) as i32) as u64;
+                    let there = now + 1 + (at.0 / at.2 * 5 + at.1 / at.2 * 3).rem_euclid(GLIDES[size(at.2)] as i32) as u64;
                     self.tiles.insert(at, Tile { id, tint, shade, there });
                 }
             }
@@ -348,8 +343,8 @@ impl Groundswell {
             if now < t.there {
                 return true;
             }
-            let takes = glides(at.2);
-            let Some((lie, shade)) = self.lie(&moments[if at.2 == FINE { 1 } else { 2 }], *at) else {
+            let takes = GLIDES[size(at.2)];
+            let Some((high, shade)) = self.lie(&moments[size(at.2)], *at) else {
                 gone(t.id);
                 return false;
             };
@@ -359,7 +354,7 @@ impl Groundswell {
                 t.shade = shade;
             }
             let item = new.map_or(String::new(), |i| format!(",item:{i}"));
-            let to = format!("{{start_interpolation:0,interpolation_duration:{takes},{}{item}}}", Self::transformation(&lie, at.2));
+            let to = format!("{{start_interpolation:0,interpolation_duration:{takes},transformation:{{translation:[0f,{:.3}f,0f]}}{item}}}", high - MIDDLE);
             server::merge_entity_data(t.id, &to).is_ok()
         });
         self.tiles = tiles;

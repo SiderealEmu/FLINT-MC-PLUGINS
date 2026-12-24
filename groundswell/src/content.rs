@@ -31,10 +31,10 @@ impl Tint {
     }
 }
 
-/// Shades of a tile, from the troughs up. The highest have foam.
-pub const SHADES: usize = 11;
+/// Shades of a block, from the troughs up. The highest have foam.
+pub const SHADES: usize = 8;
 /// The last is for the shallows: thin, so that the ground shows.
-pub const SHALLOW: usize = 10;
+pub const SHALLOW: usize = 7;
 
 pub fn model(tint: Tint, shade: usize) -> String {
     format!("groundswell:{}{}", tint.name(), shade.min(SHADES - 1))
@@ -43,14 +43,13 @@ pub fn model(tint: Tint, shade: usize) -> String {
 pub fn content() -> Content {
     let mut all: Vec<CustomModel> = Vec::new();
     macro_rules! sea {
-        ($($tint:literal)*) => { $(sea!(@one $tint 0 1 2 3 4 5 6 7 8 9 10);)* };
+        ($($tint:literal)*) => { $(sea!(@one $tint 0 1 2 3 4 5 6);)* };
         (@one $tint:literal $($shade:literal)*) => {
-            $(all.push(CustomModel::new(concat!($tint, $shade), include_str!("../assets/tile.json"))
-                .texture("a", include_bytes!(concat!("../assets/water/", $tint, $shade, "a.png")))
-                .texture("b", include_bytes!(concat!("../assets/water/", $tint, $shade, "b.png")))
-                .texture("c", include_bytes!(concat!("../assets/water/", $tint, $shade, "c.png")))
-                .texture("d", include_bytes!(concat!("../assets/water/", $tint, $shade, "d.png")))
-                .texture("e", include_bytes!(concat!("../assets/water/", $tint, $shade, "e.png"))));)*
+            $(all.push(CustomModel::new(concat!($tint, $shade), include_str!("../assets/block.json"))
+                .texture("top", include_bytes!(concat!("../assets/water/", $tint, $shade, ".png")))
+                .texture("side", include_bytes!(concat!("../assets/water/", $tint, $shade, "s.png"))));)*
+            all.push(CustomModel::new(concat!($tint, 7), include_str!("../assets/thin.json"))
+                .texture("top", include_bytes!(concat!("../assets/water/", $tint, "7.png"))));
         };
     }
     sea!("mild" "warm" "cold");
