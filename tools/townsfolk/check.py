@@ -43,6 +43,9 @@ for path in sorted(glob.glob(DATA + '/townsfolk/structure/**/*.nbt', recursive=T
         if not i.startswith('townsfolk:') and i not in mobs:
             bad('entity ' + i, name)
 for path in glob.glob(DATA + '/townsfolk/**/*.json', recursive=True):
+    # The game before 26.4 called them so. Flint 0.99 let it pass, 0.104 does not start with it.
+    if re.search(r'"(Name|Properties)":', open(path).read()):
+        bad('old spelling of a block state', os.path.basename(path))
     text = open(path).read()
     if '/loot_table/' in path:
         for i in re.findall(r'"name":"(minecraft:[a-z_]+)"', text):
