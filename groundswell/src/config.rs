@@ -8,9 +8,9 @@ pub const DEFAULT: &str = r#"# Groundswell: waves on the oceans.
 
 # How high the crests of the open sea are, in blocks, when it is clear, when it rains and in a
 # thunderstorm (1.5 to 8). Higher waves are also longer and faster.
-clear = 4
-rain = 5
-thunder = 6.5
+clear = 5
+rain = 6
+thunder = 7.5
 
 # How far from land, in blocks, the waves begin to grow, and how far out they are at their full
 # height. Nearer to land than `begin` there are only small ones, half a block high.
@@ -44,7 +44,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { clear: 4.0, rain: 5.0, thunder: 6.5, begin: 12.0, full: 64.0, reach: 104.0, boats: true, swimmers: true, sea_level: 62 }
+        Config { clear: 5.0, rain: 6.0, thunder: 7.5, begin: 12.0, full: 64.0, reach: 104.0, boats: true, swimmers: true, sea_level: 62 }
     }
 }
 

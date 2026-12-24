@@ -31,28 +31,26 @@ impl Tint {
     }
 }
 
-/// `edge`: with sides, for where the next tile lies lower.
-pub fn model(tint: Tint, (x, z): (i32, i32), edge: bool) -> String {
-    format!("groundswell:{}_{x}{z}{}", tint.name(), if edge { "_edge" } else { "" })
+/// Shades of a tile, from the troughs up. The highest have foam.
+pub const SHADES: usize = 11;
+/// The last is for the shallows: thin, so that the ground shows.
+pub const SHALLOW: usize = 10;
+
+pub fn model(tint: Tint, shade: usize) -> String {
+    format!("groundswell:{}{}", tint.name(), shade.min(SHADES - 1))
 }
 
 pub fn content() -> Content {
     let mut all: Vec<CustomModel> = Vec::new();
     macro_rules! sea {
-        ($($tint:literal)*) => { $(sea!(@tiles $tint "00" "01" "02" "10" "11" "12" "20" "21" "22");)* };
-        (@tiles $tint:literal $($tile:literal)*) => { $(sea!(@one $tint $tile ""); sea!(@one $tint $tile "_edge");)* };
-        (@one $tint:literal $tile:literal $edge:literal) => {
-            all.push(CustomModel::new(concat!($tint, "_", $tile, $edge), include_str!(concat!("../assets/waves/", $tile, $edge, ".json")))
-                .texture("l0", include_bytes!(concat!("../assets/water/", $tint, "_l0.png")))
-                .texture("l1", include_bytes!(concat!("../assets/water/", $tint, "_l1.png")))
-                .texture("l2", include_bytes!(concat!("../assets/water/", $tint, "_l2.png")))
-                .texture("l3", include_bytes!(concat!("../assets/water/", $tint, "_l3.png")))
-                .texture("l4", include_bytes!(concat!("../assets/water/", $tint, "_l4.png")))
-                .texture("side", include_bytes!(concat!("../assets/water/", $tint, "_side.png")))
-                .texture("dark", include_bytes!(concat!("../assets/water/", $tint, "_dark.png")))
-                .texture("end", include_bytes!(concat!("../assets/water/", $tint, "_end.png")))
-                .texture("crest", include_bytes!(concat!("../assets/water/", $tint, "_crest.png")))
-                .texture("froth", include_bytes!(concat!("../assets/water/", $tint, "_froth.png"))));
+        ($($tint:literal)*) => { $(sea!(@one $tint 0 1 2 3 4 5 6 7 8 9 10);)* };
+        (@one $tint:literal $($shade:literal)*) => {
+            $(all.push(CustomModel::new(concat!($tint, $shade), include_str!("../assets/tile.json"))
+                .texture("a", include_bytes!(concat!("../assets/water/", $tint, $shade, "a.png")))
+                .texture("b", include_bytes!(concat!("../assets/water/", $tint, $shade, "b.png")))
+                .texture("c", include_bytes!(concat!("../assets/water/", $tint, $shade, "c.png")))
+                .texture("d", include_bytes!(concat!("../assets/water/", $tint, $shade, "d.png")))
+                .texture("e", include_bytes!(concat!("../assets/water/", $tint, $shade, "e.png"))));)*
         };
     }
     sea!("mild" "warm" "cold");
@@ -74,9 +72,7 @@ mod tests {
     fn models_have_the_names_they_are_called_by() {
         let names: Vec<String> = content().models.iter().map(|m| format!("groundswell:{}", m.name)).collect();
         for t in [Tint::Mild, Tint::Warm, Tint::Cold] {
-            for i in 0..18 {
-                assert!(names.contains(&model(t, (i / 2 % 3, i / 6), i % 2 == 0)));
-            }
+            assert!((0..SHADES).all(|k| names.contains(&model(t, k))));
         }
     }
 }
