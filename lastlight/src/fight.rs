@@ -9,6 +9,7 @@ use crate::rng::Rng;
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
 use sight::Sight;
+use std::cell::{LazyCell, OnceCell};
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -27,6 +28,20 @@ const HARDEST_BLOW: f32 = 45.0;
 /// How far a pool of light reaches.
 const POOL: f64 = 3.2;
 const DAY: f64 = 24_000.0;
+
+/// The most a player and what comes with their chunks may be apart to be met.
+const MEET: f64 = 56.0;
+
+/// Everybody online, asked for once in a beat and only when something needs to know: all of them
+/// are copied over from the server each time, and most beats only show where it will hurt.
+#[derive(Default)]
+pub struct Online(OnceCell<Vec<Player>>);
+
+impl Online {
+    pub fn all(&self) -> &[Player] {
+        self.0.get_or_init(server::online_players)
+    }
+}
 
 /// Something a foe does a little later.
 #[derive(Clone, Copy)]
@@ -247,9 +262,9 @@ impl Fight {
     }
 
     /// Every two ticks.
-    pub fn beat(&mut self, beat: u64, now: u64, players: &[Player]) {
+    pub fn beat(&mut self, beat: u64, now: u64, online: &Online) {
         for w in self.waking.extract_if(.., |w| w.due <= now).collect::<Vec<_>>() {
-            self.wake(w.foe, w.seal, players);
+            self.wake(w.foe, w.seal, online.all());
         }
         for w in &self.waking {
             let c = up(&w.seal.center(), 0.8);
@@ -261,10 +276,11 @@ impl Fight {
             }
         }
         for id in self.live.iter().filter(|l| l.1.steps.iter().any(|s| s.0 <= now)).map(|l| *l.0).collect::<Vec<_>>() {
-            self.step(id, now, players);
+            self.step(id, now, online);
         }
-        self.burst(now, players);
-        if beat.is_multiple_of(ACT / 2) {
+        self.burst(now, online);
+        if beat.is_multiple_of(ACT / 2) && !(self.live.is_empty() && self.bars.is_empty()) {
+            let players = online.all();
             for id in self.live.keys().copied().collect::<Vec<_>>() {
                 match server::get_entity(id).filter(|e| e.health > 0.0) {
                     Some(e) => self.act(id, &e, players, now),
@@ -276,18 +292,22 @@ impl Fight {
             }
             self.show_bars(players, now);
         }
-        if beat.is_multiple_of(20) {
-            self.search(players);
+        // Not in a beat in which they act: one long tick is worse than two short ones.
+        if beat % 20 == 13 {
+            self.search(online.all());
         }
     }
 
     /// Find those that live in a place, or came back with their chunk.
     pub fn search(&mut self, players: &[Player]) {
-        for p in players {
-            for e in server::entities_near(p.location, 56.0) {
+        let places: Vec<Location> = players.iter().map(|p| p.location).collect();
+        // A crowd costs one look, not one for everybody in it.
+        for ball in crowd::balls(&places, MEET) {
+            for e in server::entities_near(ball.middle, ball.radius) {
                 if let Some(foe) = foes::of(&e.kind)
                     && e.health > 0.0
                     && !self.live.contains_key(&e.id)
+                    && places.iter().any(|p| p.distance(&e.location) <= MEET)
                 {
                     self.meet(&e, foe);
                 }
@@ -824,7 +844,7 @@ impl Fight {
     }
 
     /// What was begun goes on: pulls, songs, a run.
-    fn step(&mut self, id: i32, now: u64, players: &[Player]) {
+    fn step(&mut self, id: i32, now: u64, online: &Online) {
         let Some(mut b) = self.live.remove(&id) else { return };
         let kind = &FOES[b.foe];
         let hurt = self.rules.strength as f32 * if kind.is_boss() { 1.0 } else { 0.65 };
@@ -833,16 +853,17 @@ impl Fight {
             b.at = e.location;
         }
         let at = b.at;
-        let here: Vec<&Player> = players.iter().filter(|p| fights(p) && p.location.dimension == at.dimension && p.location.distance(&home) < ARENA).collect();
+        // Pools that shine and a run need nobody.
+        let here = LazyCell::new(|| online.all().iter().filter(|p| fights(p) && p.location.dimension == at.dimension && p.location.distance(&home) < ARENA).collect::<Vec<_>>());
         for (_, what) in b.steps.extract_if(.., |s| s.0 <= now).collect::<Vec<_>>() {
             match what {
                 Step::Bolt => {
-                    for q in &here {
+                    for q in here.iter() {
                         self.bursts.push(Burst { due: now + 18, at: q.location, from: 0.0, to: 2.0, damage: 8.0 * hurt, element: kind.element, then: Then::Flash, by: By::Foe(id) });
                     }
                 }
                 Step::Tug => {
-                    for q in &here {
+                    for q in here.iter() {
                         let d = flat(&q.location, &at);
                         if (1.5..20.0).contains(&d) {
                             let (x, z) = towards(&q.location, &at);
@@ -865,7 +886,7 @@ impl Fight {
                 Step::Eclipse => {
                     sound("minecraft:entity.warden.sonic_boom", at, 1.5, 0.6);
                     particles("minecraft:reverse_portal", &up(&at, 2.0), 200, 6.0, 0.4);
-                    for q in &here {
+                    for q in here.iter() {
                         if !b.pools.iter().any(|l| flat(l, &q.location) < POOL && (q.location.y - l.y).abs() < 4.0) {
                             server::damage(q.id, 16.0 * hurt, Some(id));
                             q.add_effect("minecraft:darkness", 5, 0);
@@ -882,7 +903,7 @@ impl Fight {
                     sound("minecraft:block.sculk_sensor.clicking", at, 2.0, 0.5);
                 }
                 Step::Strike => {
-                    for q in &here {
+                    for q in here.iter() {
                         let moved = b.stood.iter().find(|s| s.0 == q.id).is_some_and(|s| flat(&s.1, &q.location) > 1.2);
                         if moved {
                             particles("minecraft:sonic_boom", &up(&q.location, 1.0), 1, 0.0, 0.0);
@@ -925,7 +946,7 @@ impl Fight {
     }
 
     /// Show what is about to burst, and let burst what is due.
-    fn burst(&mut self, now: u64, players: &[Player]) {
+    fn burst(&mut self, now: u64, online: &Online) {
         let due: Vec<Burst> = self.bursts.extract_if(.., |b| b.due <= now).collect();
         // Players see where it will hurt; their own powers need no warning.
         for b in self.bursts.iter().filter(|b| matches!(b.by, By::Foe(_)) && b.due < now + 30) {
@@ -977,7 +998,7 @@ impl Fight {
                 By::Foe(id) => {
                     let from = self.live.contains_key(&id).then_some(id);
                     // Rings are jumped over: only who stands on the ground is hit.
-                    players.iter().filter(|p| fights(p) && hit(&p.location) && (b.from == 0.0 || server::on_ground(p.id))).for_each(|p| struck(p.id, &p.location, from, false));
+                    online.all().iter().filter(|p| fights(p) && hit(&p.location) && (b.from == 0.0 || server::on_ground(p.id))).for_each(|p| struck(p.id, &p.location, from, false));
                 }
                 By::Player(id) => {
                     server::entities_near(b.at, b.to + 1.0).iter().filter(|e| hostile(e) && hit(&e.location)).for_each(|e| struck(e.id, &e.location, Some(id), self.live.contains_key(&e.id)));

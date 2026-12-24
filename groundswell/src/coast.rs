@@ -15,21 +15,27 @@ pub const ACROSS: usize = 4;
 /// Ripples only run on water this near to the open sea, not on ponds and rivers.
 const FROM_SEA: f64 = 64.0;
 
+/// Water less deep than this is part of the shore.
+const AFLOAT: u8 = 2;
+
 /// The squares of a chunk that are not all open water: there is land, ice, a pier, a bridge low
 /// over the sea.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Land {
     pub squares: [bool; ACROSS * ACROSS],
+    /// How deep the water is in each column (index: x + 16 z), as far down as anybody looked.
+    pub deep: [u8; 256],
 }
 
 impl Land {
-    /// From the columns with something else than open water (index: x + 16 z).
-    pub fn new(columns: [bool; 256]) -> Land {
+    /// From how deep the water is in each column (index: x + 16 z), with 0 where there is something
+    /// else at the top of the sea or over it. A sandbank with water over it is sea.
+    pub fn new(deep: [u8; 256]) -> Land {
         let mut squares = [false; ACROSS * ACROSS];
-        for (i, _) in columns.iter().enumerate().filter(|(_, c)| **c) {
+        for (i, _) in deep.iter().enumerate().filter(|(_, d)| **d < AFLOAT) {
             squares[i % 16 / 4 + i / 64 * ACROSS] = true;
         }
-        Land { squares }
+        Land { squares, deep }
     }
 }
 
@@ -125,9 +131,10 @@ mod tests {
 
     #[test]
     fn columns_make_squares() {
-        let mut c = [false; 256];
-        c[5 + 16 * 9] = true;
+        let mut c = [8; 256];
+        c[5 + 16 * 9] = 0;
+        c[0] = 3;
         let l = Land::new(c);
-        assert_eq!(l.squares.iter().position(|s| *s), Some(1 + 2 * ACROSS));
+        assert_eq!(l.squares.iter().position(|s| *s), Some(1 + 2 * ACROSS), "and a sandbank is none");
     }
 }

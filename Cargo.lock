@@ -269,7 +269,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "groundswell"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flint-plugin 0.85.0",
  "serde",
@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -362,8 +362,9 @@ dependencies = [
 
 [[package]]
 name = "lastlight"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
+ "crowd",
  "dims",
  "flint-plugin 0.67.0",
  "panels",
@@ -652,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "tidewright"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "dims",
  "feats",

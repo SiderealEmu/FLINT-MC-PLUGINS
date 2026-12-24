@@ -3,7 +3,7 @@
 
 use crate::beasts::{self, ELITES, Elite, Trick};
 use crate::config::Config;
-use crate::fight::{Burst, By, Fight, Then, fights, footing, hostile, particles, sound, towards, up};
+use crate::fight::{Burst, By, Fight, Online, Then, fights, footing, hostile, particles, sound, towards, up};
 use crate::foes::{self, Element, FOES};
 use crate::land::{self, LANDS};
 use crate::list::PLACES;
@@ -20,10 +20,14 @@ pub const ADMIN: &str = "lastlight.admin";
 /// Beats between two looks at the players, and between two leaps of the riftstalkers.
 const LOOK: u64 = 10;
 const LEAP: u64 = 30;
+/// How near somebody a riftstalker has to be to leap.
+const NEAR: f64 = 18.0;
 /// The most blocks a starmetal pick digs at once.
 const VEIN: usize = 32;
 /// Ticks until the starmetal set throws somebody out of the void again.
 const REST: u64 = 6000;
+/// The most monsters remembered at once for what their blows do.
+const STRIKERS: usize = 512;
 
 /// Why somebody waits to hear where a place is.
 enum Ask {
@@ -50,6 +54,15 @@ pub struct Lastlight {
     ways: HashMap<i32, usize>,
     menus: HashSet<u32>,
     asked: HashMap<u32, (usize, Location, Ask)>,
+    /// What the monsters that struck somebody are, as they strike again and again.
+    strikers: HashMap<i32, Striker>,
+}
+
+/// What matters of a monster when it strikes.
+#[derive(Clone, Copy)]
+struct Striker {
+    husher: bool,
+    elite: Option<&'static Elite>,
 }
 
 /// Blocks that do something of their own when they are used.
@@ -130,6 +143,7 @@ impl Plugin for Lastlight {
             ways: HashMap::new(),
             menus: HashSet::new(),
             asked: HashMap::new(),
+            strikers: HashMap::new(),
         };
         plugin.tell_maps();
         Ok(plugin)
@@ -270,11 +284,11 @@ impl Plugin for Lastlight {
             "minecraft:mob_attack" | "minecraft:mob_attack_no_aggro" => {}
             _ => return DamageOutcome::Allow,
         }
-        let Some(a) = attacker.and_then(server::get_entity) else { return DamageOutcome::Allow };
-        if a.kind == "lastlight:husher" {
+        let Some(a) = attacker.and_then(|id| self.striker(id)) else { return DamageOutcome::Allow };
+        if a.husher {
             player.add_effect("minecraft:darkness", 4, 0);
         }
-        for t in elite_of(&a).map_or(&[][..], |e| e.tricks) {
+        for t in a.elite.map_or(&[][..], |e| e.tricks) {
             if let Trick::Hit(effect, seconds, level) = *t {
                 player.add_effect(effect, seconds, level);
             }
@@ -318,12 +332,15 @@ impl Plugin for Lastlight {
     // ---------- gear ----------
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
-        let clicked = block.map(server::get_block);
-        if let Some(pos) = block.filter(|_| clicked.as_deref() == Some("minecraft:lodestone")) {
-            // A compass is for the stone itself, and who sneaks wants to build.
-            if hand == Hand::MainHand && !player.sneaking && item.as_ref().is_none_or(|i| i.id != "minecraft:compass") && self.fight.touch_seal(&player, pos) {
-                return Outcome::Cancel;
-            }
+        // A compass is for the stone itself, and who sneaks wants to build.
+        let touches = hand == Hand::MainHand && !player.sneaking && item.as_ref().is_none_or(|i| i.id != "minecraft:compass");
+        // Every block anybody places comes by here, so the server is asked only where it matters.
+        let ours = item.as_ref().is_some_and(|i| i.id.starts_with("lastlight:"));
+        let clicked = block.filter(|_| touches || ours).map(server::get_block);
+        if let Some(pos) = block.filter(|_| touches && clicked.as_deref() == Some("minecraft:lodestone"))
+            && self.fight.touch_seal(&player, pos)
+        {
+            return Outcome::Cancel;
         }
         let Some(item) = item else { return Outcome::Allow };
         let Some(name) = item.id.strip_prefix("lastlight:") else { return Outcome::Allow };
@@ -398,13 +415,14 @@ impl Plugin for Lastlight {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.beat += 1;
-        let players = server::online_players();
-        self.fight.beat(self.beat, server::current_tick(), &players);
-        if self.beat.is_multiple_of(LOOK) {
-            self.look_at_players(&players);
+        let online = Online::default();
+        self.fight.beat(self.beat, server::current_tick(), &online);
+        // Each in a beat of its own, and none in one in which the bosses act.
+        if self.beat % LOOK == 2 {
+            self.look_at_players(online.all());
         }
-        if self.beat.is_multiple_of(LEAP) {
-            self.leap(&players);
+        if self.beat % LEAP == 17 {
+            self.leap(online.all());
         }
         Outcome::Allow
     }
@@ -706,28 +724,55 @@ impl Lastlight {
 
     // ---------- creatures ----------
 
+    /// What struck somebody. The server is asked only at its first blow.
+    fn striker(&mut self, id: i32) -> Option<Striker> {
+        if let Some(known) = self.strikers.get(&id) {
+            return Some(*known);
+        }
+        let e = server::get_entity(id)?;
+        let striker = Striker { husher: e.kind == "lastlight:husher", elite: elite_of(&e) };
+        if self.strikers.len() >= STRIKERS {
+            self.strikers.clear();
+        }
+        self.strikers.insert(id, striker);
+        Some(striker)
+    }
+
     fn raise(&mut self, mob: &Entity, e: &'static Elite) {
         // Another plugin made something of it already.
         if server::get_entity(mob.id).is_none_or(|m| m.name.is_some()) {
             return;
         }
         match server::merge_entity_data(mob.id, &e.data(self.config.creatures.strength)) {
-            Ok(_) => drop(mob.set_data("elite", e.id)),
+            Ok(_) => {
+                let _ = mob.set_data("elite", e.id);
+                self.strikers.remove(&mob.id);
+            }
             Err(problem) => log(LogLevel::Warn, &format!("no {}: {problem}", e.name)),
         }
     }
 
     /// Riftstalkers do not run all the way: now and then one is suddenly behind you.
     fn leap(&mut self, players: &[Player]) {
-        for p in players.iter().filter(|p| fights(p)) {
-            for e in server::entities_near(p.location, 18.0).iter().filter(|e| e.kind == "lastlight:riftstalker" && e.health > 0.0) {
-                if e.location.distance(&p.location) < 6.0 || !self.fight.rng.chance(0.3) {
+        let hunted: Vec<&Player> = players.iter().filter(|p| fights(p)).collect();
+        let places: Vec<Location> = hunted.iter().map(|p| p.location).collect();
+        let mut seen = HashSet::new();
+        let mut stalkers: Vec<Entity> = crowd::balls(&places, NEAR)
+            .into_iter()
+            .flat_map(|b| server::entities_near(b.middle, b.radius))
+            .filter(|e| e.kind == "lastlight:riftstalker" && e.health > 0.0 && seen.insert(e.id))
+            .collect();
+        for p in hunted {
+            for e in &mut stalkers {
+                let far = e.location.distance(&p.location);
+                if !(6.0..=NEAR).contains(&far) || !self.fight.rng.chance(0.3) {
                     continue;
                 }
                 let yaw = (p.location.yaw as f64).to_radians();
                 let Some(to) = footing(&p.location.offset(yaw.sin() * 3.0, 0.0, -yaw.cos() * 3.0)) else { continue };
                 particles("minecraft:reverse_portal", &up(&e.location, 0.8), 30, 0.4, 0.1);
                 server::teleport(e.id, Location { yaw: p.location.yaw, pitch: 0.0, ..to });
+                e.location = to;
                 particles("minecraft:reverse_portal", &up(&to, 0.8), 30, 0.4, 0.1);
                 sound("minecraft:entity.enderman.teleport", to, 0.8, 0.7);
             }

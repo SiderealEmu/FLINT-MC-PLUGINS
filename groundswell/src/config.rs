@@ -7,22 +7,21 @@ pub const DEFAULT: &str = r#"# Groundswell: waves on the oceans.
 # Change something here, then: /plugins reload
 
 # How high the crests of the open sea are, in blocks, when it is clear, when it rains and in a
-# thunderstorm (1.5 to 8). Higher waves are also longer and faster.
-clear = 5
-rain = 6
-thunder = 7.5
+# thunderstorm (1.5 to 14), counted from the deepest trough.
+clear = 8
+rain = 9.5
+thunder = 12
 
 # How far from land, in blocks, the waves begin to grow, and how far out they are at their full
-# height. Nearer to land than `begin` there are only small ones, half a block high.
-begin = 12
-full = 64
+# height. Nearer to land than `begin` there are only small ones, one block high.
+begin = 20
+full = 80
 
 # How far round a player the sea moves, in blocks (48 to 160). Less is easier on phones.
-reach = 104
+reach = 112
 
-# Whether waves lift boats, and whether they lift swimmers.
+# Whether waves carry boats.
 boats = true
-swimmers = true
 
 # Height of the sea: the y of its highest blocks of water.
 sea_level = 62
@@ -38,21 +37,38 @@ pub struct Config {
     pub full: f64,
     pub reach: f64,
     pub boats: bool,
-    pub swimmers: bool,
+    /// (From before 0.2, when a swimmer had to be carried.)
+    pub swimmers: Option<bool>,
     pub sea_level: i32,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { clear: 5.0, rain: 6.0, thunder: 7.5, begin: 12.0, full: 64.0, reach: 104.0, boats: true, swimmers: true, sea_level: 62 }
+        Config { clear: 8.0, rain: 9.5, thunder: 12.0, begin: 20.0, full: 80.0, reach: 112.0, boats: true, swimmers: None, sea_level: 62 }
     }
 }
 
 pub fn read(text: &str) -> Result<Config, String> {
     let mut c: Config = toml::from_str(text).map_err(|e| e.message().to_string())?;
+    if c.swimmers.is_some() {
+        // A file that 0.1 wrote: what nobody changed in it is as it is now.
+        let new = Config::default();
+        for (v, was, now) in [
+            (&mut c.clear, 5.0, new.clear),
+            (&mut c.rain, 6.0, new.rain),
+            (&mut c.thunder, 7.5, new.thunder),
+            (&mut c.begin, 12.0, new.begin),
+            (&mut c.full, 64.0, new.full),
+            (&mut c.reach, 104.0, new.reach),
+        ] {
+            if *v == was {
+                *v = now;
+            }
+        }
+    }
     let within = |v: &mut f64, lo: f64, hi: f64| *v = if v.is_nan() { lo } else { v.clamp(lo, hi) };
     for v in [&mut c.clear, &mut c.rain, &mut c.thunder] {
-        within(v, 1.5, 8.0);
+        within(v, 1.5, 14.0);
     }
     within(&mut c.begin, 8.0, 96.0);
     let begin = c.begin;
@@ -72,9 +88,16 @@ mod tests {
     }
 
     #[test]
+    fn a_file_of_the_first_version_gets_the_new_heights() {
+        let c = read("clear = 5\nrain = 3\nthunder = 7.5\nbegin = 12\nfull = 64\nreach = 104\nboats = true\nswimmers = true\nsea_level = 62").unwrap();
+        assert_eq!((c.clear, c.rain, c.thunder, c.full, c.reach), (8.0, 3.0, 12.0, 80.0, 112.0));
+        assert_eq!(read("clear = 5").unwrap().clear, 5.0);
+    }
+
+    #[test]
     fn nonsense_is_refused_or_brought_within_bounds() {
         assert!(read("clera = 1").is_err());
         let c = read("clear = 90.0\nbegin = 90.0\nfull = 1.0\nreach = 500.0").unwrap();
-        assert_eq!((c.clear, c.full, c.reach), (8.0, 106.0, 160.0));
+        assert_eq!((c.clear, c.full, c.reach), (14.0, 106.0, 160.0));
     }
 }
