@@ -1,7 +1,7 @@
 name = "Heft"
 summary = "Dropped items lie on the ground"
 about = """
-Things you drop tumble through the air, land and stay lying there, instead of floating and turning above the ground. On Bedrock they have their weight too, but still float for now.
+Things you drop tumble through the air, land and stay lying there, instead of floating and turning above the ground.
 """
 adds = [
   "Swords and paper lie flat, blocks stand on one side, and stacks are small piles",
