@@ -98,11 +98,18 @@ async function main() {
   check('the wheel asks in a form', f && f.type === 'form' && f.content && f.content.includes('She can dive') && f.content.includes('16 RPM'), f)
   if (!f) process.exit(1)
   const where = async () => { const m = (await run('/vessel list', 250)).join(' ').match(/blocks at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+), turned (-?\d+)/); return m && m.slice(1).map(Number) }
-  got.update_block = []; got.update_subchunk_blocks = []; got.add_entity = []
+  got.update_block = []; got.update_subchunk_blocks = []; got.add_entity = []; got.set_entity_link = []
   await answer(f.id, 0, 1500)
   const s = await where()
   check('she casts off', !!s, s)
   check('a Bedrock player is shown the ship', (got.add_entity || []).length > 0, (got.add_entity || []).map(e => e.entity_type).slice(0, 5))
+  // (Flint from 2026-12-24 on. Without it the client lets every block fall for itself.)
+  const flag = (p, name) => { const m = (p.metadata || []).find(m => m.key === 'flags'); return m && m.value[name] }
+  const parts = (got.add_entity || []).filter(e => e.entity_type === 'minecraft:falling_block')
+  check('her blocks hang together: no gravity and no AI', parts.length > 50 && parts.every(p => !flag(p, 'affected_by_gravity') && flag(p, 'no_ai')), parts[0] && parts[0].metadata.find(m => m.key === 'flags'))
+  const links = (got.set_entity_link || []).map(l => l.link)
+  const stand = (got.add_entity || []).find(e => e.entity_type === 'minecraft:armor_stand')
+  check('whoever has the wheel sits at it', links.some(l => l && l.type !== 'none') && stand, [links, stand && stand.position])
   // The scripted client is not carried, so it goes along with her.
   const hold = async (keys, v, ms) => {
     held = keys; vector = v
