@@ -12,7 +12,8 @@ naming ShipOp at level 4, allow_flight = true, and a flat world that is a sea of
     python3 tools/tidewright_bot.py ops > <server folder>/ops.json
     python3 tools/tidewright_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-The parts are boat, submarine, steam and cargo; all of them when none is named. The scripted client is
+The parts are boat, submarine, steam and cargo; all of them when none is named. `waves` needs
+groundswell.wasm there too. The scripted client is
 not carried by what it stands on, so the bot walks along with the ship it is on.
 """
 
@@ -86,8 +87,12 @@ class Crew:
         return self.passed(f"if block {x} {y} {z} {what}")
 
     def ship(self):
-        r = " ".join(self.op.run("vessel list", 0.12))
-        m = re.search(r"(\d+) blocks at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+), turned (-?\d+)", r)
+        # (A busy machine may answer late.)
+        for secs in (0.12, 0.3, 1.0):
+            r = " ".join(self.op.run("vessel list", secs))
+            m = re.search(r"(\d+) blocks at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+), turned (-?\d+)", r)
+            if m or "0 ships" in r:
+                break
         return tuple(float(v) for v in m.groups()) if m else None
 
     def follow(self):
@@ -156,8 +161,8 @@ class Crew:
         self.op.pump(0.5)
 
 
-def boat(c):
-    """A rowing boat with a sail: no Create in it."""
+def rowboat(c):
+    """Builds a rowing boat and casts off."""
     op = c.op
     op.run(f"tp {NAME} 0.5 1 2.5", 0.6)
     # Her floor is a layer under water, her sides stand out of it.
@@ -181,6 +186,27 @@ def boat(c):
     _, said = c.answer(0)
     s = c.ship()
     expect(s and s[0] == 79, f"she casts off ({s}, {said[-2:]})")
+    return s
+
+
+def waves(c):
+    """On the waves of Groundswell (its config.toml has to say `sea_level = -1`)."""
+    if not rowboat(c):
+        return
+    # The sea is looked at anew first, and waves have to come.
+    start, seen, late = time.time(), [], []
+    while time.time() < start + 50:
+        s = c.follow()
+        if s:
+            (late if time.time() > start + 10 else seen).append(s[2])
+    expect(late and max(late) - min(late) > 0.25, f"she rises and falls with the waves ({min(late, default=0):.1f} to {max(late, default=0):.1f})")
+    expect(all(-1.5 < y < 1.5 for y in seen + late), "and stays on the sea")
+
+
+def boat(c):
+    """A rowing boat with a sail: no Create in it."""
+    op = c.op
+    s = rowboat(c)
     expect(c.block(0, -1, 0, "water"), "the sea closes where she lay")
     c.rest(3)
     s = c.follow()

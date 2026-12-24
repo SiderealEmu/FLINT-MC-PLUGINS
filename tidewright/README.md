@@ -72,6 +72,11 @@ submarine dives.
 Ships are saved with the world. One that nobody is near lies still. Players who leave aboard a
 ship come back aboard.
 
+## Waves
+
+With [Groundswell](../groundswell) installed, ships rise and fall with the waves near them. One that has
+dived does not feel them.
+
 ## How it works
 
 A ship is one of Flint's moving structures, made solid. The world's water does not make way for

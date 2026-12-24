@@ -60,6 +60,8 @@ pub struct Ship {
     /// Being put down: she is left alone meanwhile.
     pub docking: bool,
     pub surface: Option<f64>,
+    /// How far the waves of Groundswell lift her, if it is installed.
+    pub heave: f64,
     columns: HashMap<(i32, i32), Option<f64>>,
     sent: Option<(Vec3, f64)>,
     /// Places in the world that are shown dry, and when they last had to be.
@@ -178,6 +180,7 @@ impl Ship {
             awake: false,
             docking: false,
             surface: None,
+            heave: 0.0,
             columns: HashMap::new(),
             sent: None,
             veil: HashMap::new(),
@@ -557,7 +560,9 @@ impl Ship {
         }
         let drive = Drive { rpm: self.rig.screws.iter().map(|(c, _)| self.power.rpm(c)).collect(), wind };
         let flooded = self.hull.water();
-        sea::steer(&self.rig, &mut self.m, &mut self.trim, self.helm, &drive, self.surface, flooded);
+        // (Waves pass over one that has dived.)
+        let heave = if self.sunk() > 0.0 { 0.0 } else { self.heave };
+        sea::steer(&self.rig, &mut self.m, &mut self.trim, self.helm, &drive, self.surface.map(|s| s + heave), flooded);
         for v in self.m.vel.iter_mut().filter(|v| v.abs() < 0.0008) {
             *v = 0.0;
         }
