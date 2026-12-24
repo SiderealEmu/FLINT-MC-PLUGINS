@@ -73,6 +73,12 @@ fn running(c: &Create) -> Vec<(i32, Location)> {
     all
 }
 
+/// Every structure that something of Create moves, trains too.
+pub fn owned(c: &Create) -> HashSet<i32> {
+    let trains = c.trains.iter().flat_map(|(id, t)| std::iter::once(*id).chain(t.cars.iter().map(|car| car.id)));
+    running(c).into_iter().map(|r| r.0).chain(trains).collect()
+}
+
 /// Once a tick, before the machines: who is away, and who is back.
 pub fn tick(c: &mut Create) {
     let running = running(c);
