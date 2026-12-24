@@ -27,8 +27,24 @@ pub struct Category {
 pub struct Index {
     pub entries: Vec<Entry>,
     pub categories: Vec<Category>,
+    /// Where each id is in `entries`.
+    places: HashMap<String, usize>,
+    /// What a search looks through, in small letters: a line for each item in the book, with its
+    /// name, its id and its category's name. One long text is much quicker to search than many.
+    text: String,
+    lines: Vec<Line>,
     /// Where each item's picture is in the game's packs, for Bedrock (`tools/gen_item_pictures.py`).
     pictures: HashMap<&'static str, &'static str>,
+}
+
+/// A line of `Index::text`.
+#[derive(Debug)]
+struct Line {
+    start: usize,
+    /// Where the name ends that it begins with.
+    name_end: usize,
+    /// Its item's place in `Index::entries`.
+    entry: usize,
 }
 
 /// The game's own categories, with the item that stands for each.
@@ -75,14 +91,19 @@ impl Index {
             };
             if let Some(c) = category {
                 out.categories[c].items.push(out.entries.len());
+                let start = out.text.len();
+                out.text += &it.name.to_lowercase();
+                out.lines.push(Line { start, name_end: out.text.len(), entry: out.entries.len() });
+                out.text += &format!(" {} {}\n", it.id, out.categories[c].name.to_lowercase());
             }
+            out.places.entry(it.id.clone()).or_insert(out.entries.len());
             out.entries.push(Entry { id: it.id, name: it.name, max_stack: it.max_stack, category });
         }
         out
     }
 
     pub fn get(&self, id: &str) -> Option<&Entry> {
-        self.entries.iter().find(|e| e.id == id)
+        self.places.get(id).map(|&i| &self.entries[i])
     }
 
     /// An item's picture for a card; nothing for an item nobody made a list entry for.
@@ -114,13 +135,18 @@ impl Index {
     pub fn search(&self, text: &str) -> Vec<usize> {
         let text = text.trim().to_lowercase();
         let words: Vec<&str> = text.split_whitespace().collect();
-        if words.is_empty() {
-            return Vec::new();
-        }
+        let Some(longest) = words.iter().max_by_key(|w| w.len()) else { return Vec::new() };
         let mut found: Vec<(u8, usize)> = Vec::new();
-        for (i, e) in self.entries.iter().enumerate() {
-            let Some(category) = e.category else { continue };
-            let name = e.name.to_lowercase();
+        let mut from = 0;
+        // From one line with the longest word to the next.
+        while let Some(at) = self.text[from..].find(longest) {
+            let n = self.lines.partition_point(|l| l.start <= from + at) - 1;
+            let Line { start, name_end, entry } = self.lines[n];
+            from = self.lines.get(n + 1).map_or(self.text.len(), |l| l.start);
+            if !words.iter().all(|w| self.text[start..from].contains(w)) {
+                continue;
+            }
+            let name = &self.text[start..name_end];
             let rank = if name == text {
                 0
             } else if name.starts_with(&text) {
@@ -130,13 +156,9 @@ impl Index {
             } else if words.iter().all(|w| name.contains(w)) {
                 3
             } else {
-                let more = format!("{name} {} {}", e.id, self.categories[category].name.to_lowercase());
-                if !words.iter().all(|w| more.contains(w)) {
-                    continue;
-                }
                 4
             };
-            found.push((rank, i));
+            found.push((rank, entry));
         }
         found.sort();
         found.into_iter().map(|(_, i)| i).collect()
@@ -180,6 +202,10 @@ pub mod tests {
         assert_eq!(found(" PLANKS oak "), ["Oak Planks"]);
         assert_eq!(found("create"), ["Cogwheel", "Wrench"]);
         assert_eq!(found("create wre"), ["Wrench"]);
+        assert_eq!(found("minecraft: stick"), ["Stick", "Sticky Piston", "Joystick"]);
+        assert_eq!(found("gate"), ["Gate"]);
+        // (Not from the end of one item to the start of the next.)
+        assert!(found("blocks stick").is_empty() && found("gates\n").len() == 1);
         assert!(found("barrier").is_empty() && found("  ").is_empty() && found("zzz").is_empty());
     }
 }

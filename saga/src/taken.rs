@@ -130,6 +130,11 @@ impl Taken {
         }
     }
 
+    /// Whether it is known already that a player built or dug here.
+    pub fn knows(&self, at: &BlockPos) -> bool {
+        at.dimension == Dimension::Overworld && self.touched.contains(&(at.x.div_euclid(CELL), at.z.div_euclid(CELL)))
+    }
+
     /// Whether a player built or dug within `half` blocks since.
     pub fn touched(&self, x: i32, z: i32, half: i32) -> bool {
         let cells = |c: i32| (c - half).div_euclid(CELL)..=(c + half).div_euclid(CELL);

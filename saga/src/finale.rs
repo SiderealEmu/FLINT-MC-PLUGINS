@@ -76,6 +76,11 @@ impl Finale {
         Built::new("unwritten", d.block(0, 80, 0), 0)
     }
 
+    /// Whether the last place is there at all.
+    pub fn is_open(&self) -> bool {
+        self.world.is_some()
+    }
+
     pub fn is_there(&self, l: &Location) -> bool {
         self.world == Some(l.dimension)
     }
