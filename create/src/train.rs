@@ -1240,8 +1240,18 @@ pub fn tick(c: &mut Create) {
             t.until = 0;
             let entry = Stop::parse(&t.schedule[t.stop % t.schedule.len()]);
             let name = entry.station.clone();
-            match station_named(c, t.dim, &name) {
-                Some((_, to)) if plan(&mut t, to) => {
+            // Of the stations with that name, the one the train is already bound for, else
+            // the first it can reach (`Navigation`'s search takes any station that matches).
+            let named: Vec<(Key, Pos)> = c
+                .stations
+                .iter()
+                .filter(|(k, s)| k.0 == t.dim && s.name.eq_ignore_ascii_case(name.trim()))
+                .filter_map(|(k, _)| Some((*k, station_track(k)?)))
+                .collect();
+            let bound = named.iter().find(|(_, to)| place_of(&t, *to).is_some()).copied();
+            let found = bound.or_else(|| named.iter().find(|(_, to)| plan(&mut t, *to)).copied());
+            match found {
+                Some((sk, to)) => {
                     // `Navigation.tick`: fuel burns on the way.
                     burn_fuel(&mut t);
                     let top = top_speed(&t);
@@ -1269,9 +1279,7 @@ pub fn tick(c: &mut Create) {
                         t.speed = 0.0;
                     } else if left.abs() < 0.05 && t.speed.abs() < ACCEL * 2.0 {
                         t.speed = 0.0;
-                        if let Some((sk, _)) = station_named(c, t.dim, &name) {
-                            crate::chainconv::train_stop(c, id, sk);
-                        }
+                        crate::chainconv::train_stop(c, id, sk);
                         // `StationBlockEntity`'s door control: the doors open at the platform.
                         let mut any = contraption::set_doors(id, true);
                         for car in &t.cars {
