@@ -3,9 +3,9 @@
 
     python3 tools/groundswell/gen.py
 
-The sea is made of blocks of water that rise and sink one by one (`groundswell/src/swell.rs`). A
-block is a model of one block, shown 2, 4 or 8 times as large. It comes in shades, from the
-troughs up, and with foam for the crests.
+The sea is made of blocks of water that rise and sink (`groundswell/src/swell.rs`).
+Four of them are a model of one block, shown 2, 4 or 8 times as large. It comes level and in
+steps, and in shades, from the troughs up, with foam for the crests.
 """
 import json
 import os
@@ -35,22 +35,22 @@ def noise(rng, n, cells):
 
 
 def picture(tint, light, foam, side=False):
-    """A block of water: patches of light, a pale rim so that one sees each block, and foam."""
+    """Four blocks of water: patches of light, a pale rim so that one sees each block, and foam."""
     n = 32
     rng = random.Random('groundswell')
-    coarse, fine, froth = noise(rng, n, 5), noise(rng, n, 16), noise(rng, n, 8)
+    coarse, fine, froth = noise(rng, n, 7), noise(rng, n, 32), noise(rng, n, 12)
     im = Image.new('RGBA', (n, n))
     for y in range(n):
         for x in range(n):
-            px, py = x // 2, y // 2
-            w = .5 * coarse(px * 2, py * 2) + .5 * fine(px * 2, py * 2)
+            px, py = x % 16, y % 16
+            w = .5 * coarse(x, y) + .5 * fine(x, y)
             g = (.64 + .16 * round(w * 5) / 5) * light * (1.25 if side else 1)
             if px in (0, 15) or py in (0, 15):
-                g *= 1.10 if not side or py == 0 else .94
+                g *= 1.09 if not side or py == 0 else .94
             c = [min(255, int(t * g)) for t in tint]
-            f = .6 * froth(px * 2, py * 2) + .4 * fine(py * 2, px * 2)
+            f = .6 * froth(x, y) + .4 * fine(y, x)
             # Foam runs down the sides from the top.
-            if foam and f > 1.0 - .75 * foam + (.028 * py if side else 0):
+            if foam and f > 1.0 - .75 * foam + (.02 * y if side else 0):
                 c = ([150, 205, 240] if side else [226, 240, 248]) if f > 1.12 - .75 * foam else [min(255, int(t * .4 + 145)) for t in c]
             im.putpixel((x, y), (*c, 255))
     return im
@@ -66,12 +66,20 @@ def main():
         thin = picture(tint, 1, 0)
         thin.putalpha(185)
         thin.save(f'{ROOT}/water/{sea}{len(SHADES)}.png')
-    # The top is in the middle of the model, where its place is.
-    whole = [0, 0, 16, 16]
-    sides = {way: {'uv': whole, 'texture': '#side'} for way in ('north', 'south', 'west', 'east')}
-    up = {'up': {'uv': whole, 'texture': '#top'}}
-    json.dump({'elements': [{'from': [0, -8, 0], 'to': [16, 8, 16], 'faces': up | sides}]}, open(f'{ROOT}/block.json', 'w'))
-    json.dump({'elements': [{'from': [0, 7.9, 0], 'to': [16, 8, 16], 'faces': up}]}, open(f'{ROOT}/thin.json', 'w'))
+    # Four blocks each, whose middle is where the model's place is. They rise to the east by a
+    # little or by more, or to the south-east; the plugin turns them.
+    for k, high in enumerate([lambda x, z: 0, lambda x, z: 2 * x - 1, lambda x, z: 4 * x - 2, lambda x, z: 2 * (x + z - 1)]):
+        boxes = []
+        for x, z in [(0, 0), (1, 0), (0, 1), (1, 1)]:
+            h = high(x, z)
+            faces = {'up': {'uv': [x * 8, z * 8, x * 8 + 8, z * 8 + 8], 'texture': '#top'}}
+            for way, a, b, across in [('west', -1, 0, z), ('east', 1, 0, 1 - z), ('north', 0, -1, 1 - x), ('south', 0, 1, x)]:
+                inside = 0 <= x + a <= 1 and 0 <= z + b <= 1
+                if not inside or high(x + a, z + b) < h:
+                    faces[way] = {'uv': [across * 8, 0, across * 8 + 8, 16], 'texture': '#side'}
+            boxes.append({'from': [x * 8, -8 + h, z * 8], 'to': [x * 8 + 8, 8 + h, z * 8 + 8], 'faces': faces})
+        json.dump({'elements': boxes}, open(f'{ROOT}/blocks{k}.json', 'w'))
+    json.dump({'elements': [{'from': [0, 7.9, 0], 'to': [16, 8, 16], 'faces': {'up': {'uv': [0, 0, 16, 16], 'texture': '#top'}}}]}, open(f'{ROOT}/thin.json', 'w'))
 
 
 if __name__ == '__main__':

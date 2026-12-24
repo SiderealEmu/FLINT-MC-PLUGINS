@@ -2,7 +2,7 @@
 
 use crate::coast::{ACROSS, Land, Sea, Window};
 use crate::config::{self, Config};
-use crate::content::{self, Tint};
+use crate::content::{self, Look, RISES, Tint};
 use crate::ride;
 use crate::swell::Moment;
 use flint_plugin::prelude::*;
@@ -17,11 +17,15 @@ pub const LIFT: &str = "groundswell:lift";
 /// Chunks looked at in one tick, and after how many ticks again.
 const LOOKS: usize = 12;
 const STALE: u64 = 400;
-/// Blocks of water of all players together.
+/// Pieces of the sea (four blocks each) of all players together.
 const MOST_TILES: usize = 4000;
-/// How wide the blocks of water are, and how near to a player they are that small.
+/// How wide a piece is, and how near to a player they are that small. Its blocks are half as wide.
 const WIDTHS: [(i32, f64); 3] = [(2, 18.0), (4, 52.0), (8, f64::MAX)];
-/// Ticks a block takes from where it is to where it is sent, by its width.
+/// A piece keeps its shape until another fits so much better, in blocks of rise for each block.
+const STAYS: f64 = 0.05;
+/// After how many ways it is looked up again how much of its height the sea has there.
+const ASKS: u32 = 5;
+/// Ticks a piece takes from where it is to where it is sent, by its width.
 const GLIDES: [u64; 3] = [8, 12, 16];
 /// Over so many blocks the sea grows calm where it is shown no farther.
 const RIM: f64 = 32.0;
@@ -49,7 +53,11 @@ type TileAt = (i32, i32, i32);
 struct Tile {
     id: i32,
     tint: Tint,
-    shade: usize,
+    look: Look,
+    /// Its shape, and by how many quarters it is turned (`fit`).
+    shape: (usize, u8),
+    share: f64,
+    ways: u32,
     /// When it is where it was sent.
     there: u64,
 }
@@ -72,7 +80,7 @@ pub struct Groundswell {
     high: f64,
     tiles: HashMap<TileAt, Tile>,
     /// What a tile of each kind holds, as the game writes it down.
-    items: HashMap<(usize, usize), String>,
+    items: HashMap<(usize, Look), String>,
     /// Where the players at sea are.
     eyes: Vec<(f64, f64)>,
     hulls: HashMap<i32, Hull>,
@@ -243,28 +251,31 @@ impl Groundswell {
         if share < 0.01 { 0.0 } else { share * self.high * m.height(x, z) }
     }
 
-    /// How high a block of water is at a moment, and its shade. None where the sea is still.
-    fn lie(&self, m: &Moment, (x, z, wide): TileAt) -> Option<(f64, usize)> {
-        // Land in it: it is left out.
+    /// How much of its height the sea has at a piece. None where there is land in it.
+    fn share_of(&self, (x, z, wide): TileAt) -> Option<f64> {
         for i in 0..(wide / 4).max(1) {
             for j in 0..(wide / 4).max(1) {
                 self.sea_at((x + i * 4 + 1) as f64, (z + j * 4 + 1) as f64)?;
             }
         }
-        let (x, z) = ((x + wide / 2) as f64, (z + wide / 2) as f64);
-        let share = self.share(x, z);
-        let high = self.height(m, x, z);
-        let shade = if share < SHALLOWS {
-            content::SHALLOW
-        } else {
-            // Not all blocks of one height have foam at once.
-            let other = ((x * 0.37 + z * 0.73).sin() * 43758.5).rem_euclid(1.0) * 0.12 - 0.06;
-            [0.14, 0.28, 0.42, 0.57, 0.72, 0.83].iter().filter(|s| high / self.high + other > **s).count()
-        };
-        (high > 0.02).then_some((high, shade))
+        Some(self.share((x + wide / 2) as f64, (z + wide / 2) as f64))
     }
 
-    /// The blocks there should be: small ones near the players, larger ones farther off.
+    /// How high a piece is at a moment, its shape if it was `last` before, and its look.
+    fn lie(&self, m: &Moment, (x, z, wide): TileAt, share: f64, last: (usize, u8)) -> (f64, (usize, u8), Look) {
+        let (x, z) = ((x + wide / 2) as f64, (z + wide / 2) as f64);
+        let (h, east, south) = m.slope(x, z);
+        if share < SHALLOWS {
+            return (h * share * self.high, (0, 0), Look::SHALLOW);
+        }
+        let shape = fit(east * share * self.high, south * share * self.high, last);
+        // Not all pieces of one height have foam at once.
+        let other = ((x * 0.37 + z * 0.73).sin() * 43758.5).rem_euclid(1.0) * 0.12 - 0.06;
+        let shade = [0.14, 0.28, 0.42, 0.57, 0.72, 0.83].iter().filter(|s| h * share + other > **s).count();
+        (h * share * self.high, shape, Look::new(shade, shape.0))
+    }
+
+    /// The pieces there should be: small ones near the players, larger ones farther off.
     fn cover(&self) -> HashSet<TileAt> {
         let mut all = HashSet::new();
         let far = |x: i32, z: i32, w: i32| self.eyes.iter().map(|e| (e.0 - (x + w / 2) as f64).hypot(e.1 - (z + w / 2) as f64)).fold(f64::MAX, f64::min);
@@ -292,13 +303,17 @@ impl Groundswell {
         all
     }
 
-    /// A new block of water, as high as it should be right now.
-    fn put(&mut self, at: TileAt, high: f64, tint: Tint, shade: usize) -> Option<i32> {
+    /// A new piece, as high as it should be right now.
+    fn put(&mut self, at: TileAt, high: f64, tint: Tint, look: Look, turn: u8) -> Option<i32> {
         let (x, z, wide) = at;
         let half = wide as f64 / 2.0;
         let place = Location { yaw: 0.0, pitch: 0.0, ..Location::in_dimension(Dimension::Overworld, x as f64 + half, self.still() + MIDDLE, z as f64 + half) };
-        let id = server::spawn_model(&content::model(tint, shade), place, ModelPose::new(0.0, 0.0)).ok()?;
-        let look = format!("{{Tags:[\"{TAG}\"],view_range:4.0f,transformation:{{translation:[0f,{:.3}f,0f],scale:[{wide}f,{wide}f,{wide}f]}}}}", high - MIDDLE);
+        let id = server::spawn_model(&content::model(tint, look), place, ModelPose::new(0.0, 0.0)).ok()?;
+        let look = format!(
+            "{{Tags:[\"{TAG}\"],view_range:4.0f,Rotation:[{}f,0f],transformation:{{translation:[0f,{:.3}f,0f],scale:[{wide}f,{wide}f,{wide}f]}}}}",
+            turn as u32 * 90,
+            high - MIDDLE
+        );
         if server::merge_entity_data(id, &look).is_err() {
             server::remove_entity(id);
             return None;
@@ -329,12 +344,13 @@ impl Groundswell {
                 if self.tiles.contains_key(&at) || self.tiles.len() >= MOST_TILES {
                     continue;
                 }
-                let Some((high, shade)) = self.lie(&start, at) else { continue };
+                let Some(share) = self.share_of(at).filter(|s| *s > 0.01) else { continue };
+                let (high, shape, look) = self.lie(&start, at, share, (0, 0));
                 let tint = Tint::of(&server::biome(BlockPos::in_dimension(Dimension::Overworld, at.0 + at.2 / 2, self.config.sea_level, at.1 + at.2 / 2)));
-                if let Some(id) = self.put(at, high, tint, shade) {
+                if let Some(id) = self.put(at, high, tint, look, shape.1) {
                     // Not all of them are sent on in the same tick.
                     let there = now + 1 + (at.0 / at.2 * 5 + at.1 / at.2 * 3).rem_euclid(GLIDES[size(at.2)] as i32) as u64;
-                    self.tiles.insert(at, Tile { id, tint, shade, there });
+                    self.tiles.insert(at, Tile { id, tint, look, shape, share, ways: 0, there });
                 }
             }
         }
@@ -344,28 +360,38 @@ impl Groundswell {
                 return true;
             }
             let takes = GLIDES[size(at.2)];
-            let Some((high, shade)) = self.lie(&moments[size(at.2)], *at) else {
-                gone(t.id);
-                return false;
-            };
-            t.there = now + takes;
-            let new = if shade == t.shade { None } else { self.item(t.tint, shade) };
-            if new.is_some() {
-                t.shade = shade;
+            t.ways += 1;
+            if t.ways.is_multiple_of(ASKS) {
+                let Some(share) = self.share_of(*at).filter(|s| *s > 0.01) else {
+                    gone(t.id);
+                    return false;
+                };
+                t.share = share;
             }
-            let item = new.map_or(String::new(), |i| format!(",item:{i}"));
-            let to = format!("{{start_interpolation:0,interpolation_duration:{takes},transformation:{{translation:[0f,{:.3}f,0f]}}{item}}}", high - MIDDLE);
+            let (high, shape, look) = self.lie(&moments[size(at.2)], *at, t.share, t.shape);
+            t.there = now + takes;
+            let mut to = format!("{{start_interpolation:0,interpolation_duration:{takes},transformation:{{translation:[0f,{:.3}f,0f]}}", high - MIDDLE);
+            if look != t.look && let Some(item) = self.item(t.tint, look) {
+                to += &format!(",item:{item}");
+                t.look = look;
+            }
+            if shape.1 != t.shape.1 {
+                // (That is done at once, without a glide.)
+                to += &format!(",Rotation:[{}f,0f]", shape.1 as u32 * 90);
+            }
+            t.shape = shape;
+            to.push('}');
             server::merge_entity_data(t.id, &to).is_ok()
         });
         self.tiles = tiles;
     }
 
     /// What a tile of a kind holds. (Asked of one that is made for that and taken away again.)
-    fn item(&mut self, tint: Tint, shade: usize) -> Option<String> {
-        let key = (tint as usize, shade);
+    fn item(&mut self, tint: Tint, look: Look) -> Option<String> {
+        let key = (tint as usize, look);
         if !self.items.contains_key(&key) {
             let e = self.eyes.first()?;
-            let id = server::spawn_model(&content::model(tint, shade), Location::in_dimension(Dimension::Overworld, e.0, self.still() - 40.0, e.1), ModelPose::new(0.0, 0.0)).ok()?;
+            let id = server::spawn_model(&content::model(tint, look), Location::in_dimension(Dimension::Overworld, e.0, self.still() - 40.0, e.1), ModelPose::new(0.0, 0.0)).ok()?;
             let data = server::entity_data(id);
             server::remove_entity(id);
             self.items.insert(key, part(&data?, "item")?);
@@ -540,6 +566,21 @@ impl Groundswell {
     }
 }
 
+/// The shape that is most like a slope to the east and to the south, and by how many quarters,
+/// clockwise seen from above, it is turned for that. It stays the `last` one if that is nearly as good.
+fn fit(east: f64, south: f64, last: (usize, u8)) -> (usize, u8) {
+    let off = |(k, turn): (usize, u8)| {
+        let (mut e, mut s) = RISES[k];
+        for _ in 0..turn {
+            (e, s) = (-s, e);
+        }
+        (e - east).hypot(s - south)
+    };
+    let all = std::iter::once((0, 0)).chain((1..RISES.len()).flat_map(|k| (0..4).map(move |t| (k, t))));
+    let best = all.min_by(|a, b| off(*a).total_cmp(&off(*b))).unwrap_or(last);
+    if off(best) + STAYS < off(last) { best } else { last }
+}
+
 /// The compound that a compound written down has under `key` at its top.
 fn part(data: &str, key: &str) -> Option<String> {
     let (mut depth, mut quote, mut skip) = (0, None, false);
@@ -575,6 +616,17 @@ fn part(data: &str, key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_piece_has_the_shape_of_the_slope() {
+        assert_eq!(fit(0.45, 0.05, (0, 0)), (2, 0));
+        // It rises to the south: turned once.
+        assert_eq!(fit(0.0, 0.24, (0, 0)), (1, 1));
+        assert_eq!(fit(-0.25, 0.25, (0, 0)), (3, 1));
+        assert_eq!(fit(-0.02, -0.5, (0, 0)), (2, 3));
+        // Between two it keeps what it is.
+        assert_eq!((fit(0.13, 0.0, (0, 0)), fit(0.13, 0.0, (1, 0))), ((0, 0), (1, 0)));
+    }
 
     #[test]
     fn a_part_is_found_in_what_is_written_down() {

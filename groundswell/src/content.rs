@@ -31,13 +31,30 @@ impl Tint {
     }
 }
 
-/// Shades of a block, from the troughs up. The highest have foam.
-pub const SHADES: usize = 8;
-/// The last is for the shallows: thin, so that the ground shows.
-pub const SHALLOW: usize = 7;
+/// Shades of the water, from the troughs up. The highest have foam.
+pub const SHADES: usize = 7;
+/// How four blocks stand to each other (`tools/groundswell/gen.py`): level, in a low or a high
+/// step to the east, or in low steps to the south-east.
+pub const SHAPES: usize = 4;
+/// By how much each rises to the east and to the south for each block.
+pub const RISES: [(f64, f64); SHAPES] = [(0.0, 0.0), (0.25, 0.0), (0.5, 0.0), (0.25, 0.25)];
 
-pub fn model(tint: Tint, shade: usize) -> String {
-    format!("groundswell:{}{}", tint.name(), shade.min(SHADES - 1))
+/// What four blocks look like: a shape and a shade, or the thin water of the shallows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Look(usize);
+
+impl Look {
+    pub const SHALLOW: Look = Look(SHADES * SHAPES);
+
+    pub fn new(shade: usize, shape: usize) -> Look {
+        Look(shade.min(SHADES - 1) * SHAPES + shape.min(SHAPES - 1))
+    }
+}
+
+/// (The names end in a number, so that Bedrock clients can go from one to the other: see
+/// "Models" in Flint's plugin documentation.)
+pub fn model(tint: Tint, look: Look) -> String {
+    format!("groundswell:{}{}", tint.name(), look.0)
 }
 
 pub fn content() -> Content {
@@ -45,10 +62,15 @@ pub fn content() -> Content {
     macro_rules! sea {
         ($($tint:literal)*) => { $(sea!(@one $tint 0 1 2 3 4 5 6);)* };
         (@one $tint:literal $($shade:literal)*) => {
-            $(all.push(CustomModel::new(concat!($tint, $shade), include_str!("../assets/block.json"))
-                .texture("top", include_bytes!(concat!("../assets/water/", $tint, $shade, ".png")))
-                .texture("side", include_bytes!(concat!("../assets/water/", $tint, $shade, "s.png"))));)*
-            all.push(CustomModel::new(concat!($tint, 7), include_str!("../assets/thin.json"))
+            $({
+                let shapes = [include_str!("../assets/blocks0.json"), include_str!("../assets/blocks1.json"), include_str!("../assets/blocks2.json"), include_str!("../assets/blocks3.json")];
+                for (k, shape) in shapes.into_iter().enumerate() {
+                    all.push(CustomModel::new(&format!("{}{}", $tint, $shade * SHAPES + k), shape)
+                        .texture("top", include_bytes!(concat!("../assets/water/", $tint, $shade, ".png")))
+                        .texture("side", include_bytes!(concat!("../assets/water/", $tint, $shade, "s.png"))));
+                }
+            })*
+            all.push(CustomModel::new(&format!("{}{}", $tint, SHADES * SHAPES), include_str!("../assets/thin.json"))
                 .texture("top", include_bytes!(concat!("../assets/water/", $tint, "7.png"))));
         };
     }
@@ -71,7 +93,8 @@ mod tests {
     fn models_have_the_names_they_are_called_by() {
         let names: Vec<String> = content().models.iter().map(|m| format!("groundswell:{}", m.name)).collect();
         for t in [Tint::Mild, Tint::Warm, Tint::Cold] {
-            assert!((0..SHADES).all(|k| names.contains(&model(t, k))));
+            assert!((0..SHADES * SHAPES).all(|k| names.contains(&model(t, Look::new(k / SHAPES, k % SHAPES)))));
+            assert!(names.contains(&model(t, Look::SHALLOW)));
         }
     }
 }
