@@ -1,0 +1,6 @@
+[[lesson]]
+name = "The small map"
+about = "A map on the screen or in your hand"
+[[lesson.step]]
+scene = "maps_minimap"
+text = "/minimap shows the map on the screen, /minimap item gives one to hold. /waypoint add marks a place."

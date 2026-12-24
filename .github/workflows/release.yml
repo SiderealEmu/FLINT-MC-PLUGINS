@@ -39,7 +39,7 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
-      FLINT_TESTED: db2236f0
+      FLINT_TESTED: c10c1c95
       COMPANION_COMMIT: f39a7c6a
     steps:
       - uses: actions/checkout@v4

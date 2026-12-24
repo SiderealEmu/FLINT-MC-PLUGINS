@@ -146,9 +146,11 @@ pub fn form(p: &Panel, page: usize) -> Form {
         _ => false,
     };
     let foot = below(p, page, CARDS);
+    let scene = if let Body::Scene { name, .. } = &p.body { Some(name) } else { None };
     let mut buttons = vec![String::new(); ALL];
     for (n, text) in buttons.iter_mut().enumerate() {
         *text = match n {
+            0 if scene.is_some() => scene.cloned(),
             _ if n < TAB => p.cell(page * CARDS + n).map(|c| {
                 let words = match (rows, c.about.first()) {
                     (false, _) if any && c.value.is_empty() => format!("§f{}", c.name),
@@ -170,6 +172,7 @@ pub fn form(p: &Panel, page: usize) -> Form {
         Body::Cards(_) | Body::Wide(_) if any => ("flint:items:", &p.heads[0]),
         Body::Cards(_) | Body::Wide(_) => ("flint:cards:", &p.heads[0]),
         Body::Text(t) => ("flint:text:", t),
+        Body::Scene { words, .. } => ("flint:scene:", words),
     };
     let title = if plain(&p.right).is_empty() { p.title.clone() } else { format!("{}  §r{}", p.title, p.right) };
     let form = Form::menu(&format!("{mark}{title}"), words);
@@ -225,6 +228,14 @@ mod tests {
         assert_eq!([0, 1, 2, 3].map(|n| read(n).0), ["items/apple", "blocks/magmaZ", own, own]);
         assert_eq!(read(0).1, "nonegrey____§fX");
         assert_eq!(read(20).1, "nonegrey____");
+    }
+
+    #[test]
+    fn a_scene_is_named_by_the_first_button() {
+        let p = Panel::new("T", Body::Scene { name: "create_press".into(), words: "Words".into() });
+        let Form::Buttons(f) = form(&p, 0) else { panic!("not a menu") };
+        assert_eq!((f.title.as_str(), f.body.as_str(), f.buttons[0].as_str()), ("flint:scene:T", "Words", "create_press"));
+        assert_eq!(press(&p, 0, 0), None);
     }
 
     #[test]

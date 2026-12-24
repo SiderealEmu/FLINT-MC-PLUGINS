@@ -219,7 +219,7 @@ def start(p):
         p.op.pump(0.5)
         if p.page.look().title:
             break
-    expect(p.page.title == "Maren Vale" and "a person" in p.page.body, f"using her begins the talk ({p.page.title}, {p.page.body[:40]!r})")
+    expect(p.page.title == "Maren Vale" and "You're real" in p.page.body, f"using her begins the talk ({p.page.title}, {p.page.body[:40]!r})")
     said = p.through()
     expect("SagaOp" in said, "she writes down the player's own name")
     expect(p.status()["done"] == 1, "the first quest is done")

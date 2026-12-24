@@ -1,0 +1,9 @@
+[[lesson]]
+name = "Levels and abilities"
+about = "Get better, then use an ability"
+[[lesson.step]]
+scene = "skills_level"
+text = "You get better at what you do. Mine, fight or farm, and see your levels with /skills."
+[[lesson.step]]
+scene = "skills_ability"
+text = "Use a tool in the air to make it ready, then work with it within four seconds."

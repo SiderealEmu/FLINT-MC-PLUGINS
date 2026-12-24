@@ -17,7 +17,11 @@ fall away or ask for something from the plain game instead.
 
 ## Playing
 
-* The story begins by itself when you join. The side of the screen says what to do, the line above
+* The story begins by itself when you join. Smoke climbs from the fire of the Hearth and goes over the
+  land toward the spawn, or toward you if you stray: walk against the wind and you come to it. It is made of
+  black blocks that burst and are there again two blocks on, with embers in it at night. (Every two
+  minutes a line says where it comes from.) No number of blocks is shown until you have been there.
+* From then on the side of the screen says what to do, the line above
   the hotbar where, and Maren's Lantern draws a trail of light there. With [Maps](../maps), a star
   marks the place.
 * Talk to people by using them. They have something new to say as the story goes on, and some trade.
@@ -29,6 +33,25 @@ fall away or ask for something from the plain game instead.
 ### Advancements
 
 A tab of advancements goes with it: one for each chapter, and for favours, contracts and echoes.
+
+## How its people talk
+
+What people say in `story/*.toml` is speech, not prose: contractions, half sentences, somebody losing the
+thread. No wise last lines, no lists of three, and nothing told that is not there to see. Read it aloud.
+
+| Who | How they talk |
+|---|---|
+| Maren | Dry, tired, kind. Fusses about food, sleep and wet feet. Starts a thought and drops it |
+| Nell | Bossy and warm. Long breathless sentences that end in a question she answers herself |
+| Brannoc | As few words as he can. Leaves out the "I". Grunts |
+| Tobin | Too fast. "Um", "like", "wait". Corrects himself, never quite lands |
+| Wren | Flat, a few words, literal |
+| Aldous | Gentle and old-fashioned, apologises to everybody, the dead too |
+| Orla | Thinks aloud, mostly to the machine |
+| Corvin | Polite and careful. Stops before he says the thing, then changes the subject |
+| Ines | Loud. "Sunshine", "bloody". Everything is a dare |
+| Isk | Learned the language late: short plain sentences, asks what things cost |
+| Petrik | Mumbles. A fishing story without its end |
 
 ## For the owner
 

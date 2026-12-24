@@ -4,14 +4,14 @@ Official plugins for the [Flint](https://github.com/SiderealEmu/FLINT-MC) Minecr
 
 ## What you need
 
-- **Flint's [development build](https://github.com/SiderealEmu/FLINT-MC/releases/tag/dev-build), commit `@FLINT@` or newer** (plugin API 0.90). This set was tested on that build.
+- **Flint's [development build](https://github.com/SiderealEmu/FLINT-MC/releases/tag/dev-build), commit `@FLINT@` or newer** (plugin API 0.92). This set was tested on that build.
 - Java Edition 26.4.1 or Bedrock Edition 1.26.71.
 
 ## Install everything
 
 1. Start Flint once so it makes its folders, then stop it.
 2. Download **`flint-plugins-@TAG@.zip`** below and unzip it into Flint's `plugins` folder. If you had older copies of these plugins there, delete those `.wasm` files first, but leave the plugins' own folders: they hold settings and what players have.
-3. Start Flint again. Players get a Menu item that lists every plugin; `/menu` opens it too.
+3. Start Flint again. Players get a Menu item that lists every plugin and has short animated tutorials; `/menu` opens it too.
 
 A new world is best. In a world you already have, new biomes and places only show up in land nobody has been to yet, with a hard edge where the old land ends.
 
@@ -38,7 +38,7 @@ Some go together: `emotes` needs `guide`. `tidewright`'s engines, and the places
 ## How it was tested, and what is not known yet
 
 - All plugins together were loaded on the Flint build above, and joined with the official Java game and with a scripted Bedrock player.
-- The Bedrock side was mostly checked against the game's own files, not looked at on real devices. The newest building repairs, screens and advancements have not been seen on a real phone or console.
+- The Bedrock side was mostly checked against the game's own files, not looked at on real devices. The newest building repairs, screens, advancements and the animated tutorials have not been seen on a real phone or console.
 - **The corner map of `maps` did not show on an iPhone.** A fix is in Flint commit `7ee6ec55` and newer, and has not been confirmed on a device. Until then `/minimap item` gives a map to hold.
 - **With Vibrant Visuals, `daybreak` once made the picture on an Xbox brighter and brighter.** That should be fixed, but has not been confirmed on an Xbox. If it happens to you, switch Vibrant Visuals off.
 - A few parts of Create can't work on Flint yet, such as dyed belts and curved track.

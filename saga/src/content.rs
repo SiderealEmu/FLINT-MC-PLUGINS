@@ -70,6 +70,24 @@ pub fn mobs() -> Vec<CustomMob> {
     ]
 }
 
+/// The lumps of `smoke`: black over the fire, and greyer the farther they have come.
+fn smoke() -> Vec<CustomModel> {
+    let mut all = Vec::new();
+    macro_rules! lumps {
+        ($light:literal: $($shape:literal $side:literal)*) => {
+            $(all.push(CustomModel::new(concat!("smoke_", $shape, "_", $side), include_str!(concat!("../assets/smoke/", $shape, ".json")))
+                .texture("side", include_bytes!(concat!("../assets/smoke/", $side, ".png")))
+                .texture("light", include_bytes!(concat!("../assets/smoke/", $light, ".png"))));)*
+        };
+    }
+    lumps!("dark": "small_a" "soot" "small_b" "soot" "small_c" "soot" "small_d" "soot" "middle_a" "soot" "middle_b" "soot" "middle_c" "soot" "middle_d" "soot");
+    lumps!("ash": "large_a" "dark" "large_b" "dark" "large_c" "dark" "large_d" "dark");
+    lumps!("pale": "middle_a" "ash" "middle_b" "ash" "middle_c" "ash" "middle_d" "ash" "small_a" "ash" "small_b" "ash" "small_c" "ash" "small_d" "ash");
+    lumps!("ash": "crumbs_a" "dark" "crumbs_b" "dark");
+    lumps!("spark": "embers_a" "ember" "embers_b" "ember" "embers_c" "ember");
+    all
+}
+
 pub fn content() -> Content {
     let mut c = panels::content(Content::new(), "saga", &ICONS);
     let item = |name: &str, shown: &str, png: &[u8]| CustomItem::new(name, shown, png);
@@ -83,6 +101,9 @@ pub fn content() -> Content {
     }
     for m in mobs() {
         c = c.mob(m);
+    }
+    for m in smoke() {
+        c = c.model(m);
     }
     for (name, nbt) in BUILDINGS {
         c = c.world_file(&format!("saga/structure/{name}.nbt"), nbt);

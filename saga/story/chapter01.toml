@@ -6,15 +6,15 @@ title = "Smoke on the Wind"
 chapter = 1
 auto = true
 minutes = 12
-about = "I woke up on open ground with empty pockets and an empty head. There is smoke in the distance. Where there is smoke, there is somebody."
+about = "I woke up on the ground with nothing on me. I can't remember my own name. There's smoke going over, so somebody has a fire lit. If I walk against the wind I should find them."
 ends = "maren"
 scene = "wake"
 steps = [["go hearth 14 | Follow the smoke to the fire"]]
 done = [
-  "Oh. Oh, a person! Come in, come in to the light, let me see you. Two eyes, a nose, a mouth. Good. You have no idea how good that is.",
-  "I am Maren Vale. This is the Hearth, what there is of it. A fire, a bench and an old stone. Now you. What is your name?",
-  "You had to think about it. I saw. {name}. Well, {name}, I am writing it down, here, look. Now it is in the book, and nothing can take it out of your pocket when you are not looking.",
-  "And this is my old lantern. It leans toward wherever you mean to go. Use it, and it opens my journal. Lose it, and I have another.",
+  "Whoa, hey. Hey! You're real, aren't you? Sorry. I haven't seen anybody in, what, five weeks. Sit down before you fall down.",
+  "I'm Maren. You came in on the smoke? Good, that's what it's for. I've been putting wet leaves on that fire every morning and feeling pretty stupid about it.",
+  "So what do I call you? ...It's all right, take your time. It happens to everyone who comes in. {name}? You're sure? Okay. I'm writing it down so you can't lose it again.",
+  "Here, have some bread. And take my lantern, I can't see a thing with it anyway. Hold it and it pulls a bit toward wherever you're headed. My notes are in there too, if you can read my writing.",
 ]
 reward = ["saga:lantern 1", "minecraft:bread 6", "xp 10"]
 
@@ -25,21 +25,21 @@ chapter = 1
 giver = "maren"
 after = ["wake"]
 minutes = 20
-about = "Maren says things walk here at night. She wants the fire fed and me armed before the sun goes down."
+about = "Maren says it isn't safe out here after dark. She wants wood for the fire, and she wants me to have a weapon."
 offer = [
-  "I will tell you all of it, I promise, but the sun will not wait for a story. At night, things walk here. Do not look so worried! Well. Look a bit worried.",
-  "I need wood for the fire and light for the dark. And you need something in your hand with an edge on it. Be quick, {name}.",
+  "Look, I know you've got questions. I would too. But it gets dark fast here and you don't even have a stick.",
+  "Get me some logs, a good armful. Make some torches. And make yourself something sharp, I don't care what. Then we'll talk, I promise.",
 ]
-yes = "Wood, light, an edge. Got it."
-during = "Wood, light, and something with an edge. In that order, if you can help it."
+yes = "Logs, torches, something sharp. Okay."
+during = "How's the wood coming? You did see where the sun is, right?"
 steps = [
   ["have #minecraft:logs 16 | Gather 16 logs", "craft #minecraft:swords,#minecraft:axes,#minecraft:spears,armsmaster:* | Make a weapon", "craft minecraft:torch 8 | Make 8 torches"],
   ["give #minecraft:logs 12 maren | Bring Maren 12 logs for the fire"],
 ]
 done = [
-  "Listen to that crackle! That is the best sound there is.",
-  "See there? Two lanterns, coming down the hill. Nell and Brannoc. They saw the fire grow. People come to a fire, {name}. It is the only kind of magic I have ever understood.",
-  "And the boy running ahead of them is Tobin. He will tell you that he is a mapmaker. Let him.",
+  "Oh, that's plenty. Just drop it there. No, there. Thanks. My back's not what it was.",
+  "Hang on. Who's that? Is that Nell? That's Nell Harrow! And Brannoc's with her. They must have seen the smoke, same as you.",
+  "Go and say hello, would you? The skinny kid is Tobin. He'll talk your ear off about maps. Just nod.",
 ]
 reward = ["minecraft:cooked_beef 8", "minecraft:shield 1", "xp 30"]
 
@@ -50,20 +50,20 @@ chapter = 1
 giver = "nell"
 after = ["first_night"]
 minutes = 25
-about = "Nell Harrow wants to open an inn in a place with nobody in it. Everybody needs a door to knock on, she says."
+about = "Nell wants to open an inn here. There are about five of us. I didn't argue. She needs food, and she wants me to sleep in an actual bed."
 offer = [
-  "So you are the one with the name. Nell Harrow. I had an inn on the south road for twenty years, and one morning I woke up and could not have told you what it was called.",
-  "It is on the sign! I went out to look. And the sign was blank. So I packed one candle and left. I am going to need bread, a bed for you, and somebody to eat a proper supper and look grateful.",
+  "You're the new one. Nell. I had an inn down on the south road, twenty years, and then one morning I couldn't tell you what it was called. My own inn! I went out to check the sign and there was nothing on it.",
+  "So I locked up and walked. Anyway. I'm starting again, here, and I'm not doing it on an empty larder. Bring me some food. Proper food, not berries. And make a bed, you look dreadful.",
 ]
-yes = "I can look very grateful"
-during = "Bread, bed, supper. It is not philosophy."
+yes = "Food and a bed. Fine by me"
+during = "Have you eaten? You haven't, have you. I can tell."
 steps = [
   ["have minecraft:bread,minecraft:baked_potato,#minecraft:fishes,minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_mutton,minecraft:cooked_chicken 6 | Have 6 pieces of proper food", "craft #minecraft:beds | Make a bed"],
   ["eat minecraft:bread,minecraft:baked_potato,minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_mutton,minecraft:cooked_chicken,minecraft:cooked_cod,minecraft:cooked_salmon 2 | Eat a proper supper", "sleep | Sleep through a night"],
 ]
 done = [
-  "You slept with your boots on. We will work on it.",
-  "I have a name for the place. The Last Candle. Write it down for me, would you? Twice. Once for the sign, and once for somewhere it cannot get at.",
+  "There, you've got some colour back. You slept with your boots on, by the way. Don't do that in my beds.",
+  "I'm calling it the Last Candle. It was the only thing I packed, one candle. I know, I know. I was in a state. Write the name down for me somewhere, will you? In case.",
 ]
 reward = ["minecraft:golden_carrot 6", "minecraft:emerald 3", "xp 30"]
 
@@ -74,20 +74,20 @@ chapter = 1
 giver = "brannoc"
 after = ["first_night"]
 minutes = 35
-about = "Brannoc will not let me walk around with a piece of wood. I dig, he complains, and we both feel better."
+about = "Brannoc took one look at my weapon and told me to go and find iron. He didn't say it nicely."
 offer = [
-  "What is that. No, do not tell me. I am going to pretend that I never saw it.",
-  "I am Brannoc. I make things that keep people alive. For that I need iron, and I need you wearing some of it. Go down, not up. Take light. If you hear breathing that is not yours, leave.",
+  "What's that supposed to be? ...No. Put it away.",
+  "Brannoc. I'm a smith. Was a soldier. You want to stay alive, you need iron, and there's none up here. So dig. Take torches. You hear something breathing down there, you turn round.",
 ]
-yes = "Down, not up"
-during = "Still no iron on you. I can tell by the way you stand."
+yes = "All right, I'll dig"
+during = "That's not iron."
 steps = [
   ["below 40 | Dig or climb down to height 40", "have minecraft:iron_ingot,minecraft:raw_iron 12 | Find 12 iron"],
   ["craft minecraft:iron_pickaxe,minecraft:iron_sword,minecraft:iron_axe,armsmaster:* | Make an iron tool or weapon", "craft minecraft:iron_helmet,minecraft:iron_chestplate,minecraft:iron_leggings,minecraft:iron_boots | Make a piece of iron armor"],
 ]
 done = [
-  "Better. You look like somebody. That is half of not being eaten.",
-  "Every swing teaches your arm something. You may not notice. The arm does. There is a word you can say, /skills, if you want to see how far it has come.",
+  "Hm. That'll do. Straps are too loose. Leave it, I'll fix them.",
+  "You'll get better at it, the swinging. Everyone does if they live. Type /skills if you want to see how you're getting on.",
 ]
 reward = ["minecraft:iron_ingot 8", "minecraft:arrow 32", "skill mining 300", "xp 50"]
 
@@ -98,19 +98,19 @@ chapter = 1
 giver = "tobin"
 after = ["roof", "iron"]
 minutes = 25
-about = "Tobin has a map with one arrow on it. To draw the rest, somebody needs to stand somewhere high. Somebody is me."
+about = "Tobin is drawing a map and so far it has one arrow on it. He wants me to climb a watchtower for him, because he doesn't like heights."
 offer = [
-  "You are {name}! I am Tobin. I carry letters. Well, I carried letters. Then the letters started to arrive blank, so now I draw maps, because so far nobody has been able to erase a hill.",
-  "There is an old watchtower out there. If you climb it, you will see everything, and if you see it, I can draw it. I would go myself, but I have a thing. About heights. And about towers.",
+  "Hi! Hi. You're {name}, right? I'm Tobin. I do the post. Well, I did, but then all the letters started turning up blank, so, um. I do maps now.",
+  "So there's this old watchtower, and if someone went up it they could tell me what's around here, and I could draw it. And I'd go! I would. It's just, I got halfway up a ladder once and they had to come and get me.",
 ]
-yes = "I will tell you what I see"
-during = "The lantern will lean toward it. Follow the lean!"
+yes = "I'll go up. You stay here"
+during = "Did you find it? Hold up the lantern, it kind of tugs. You'll feel it."
 steps = [
   ["find landmarks:watchtower | Find a watchtower", "!landmarks above 95 | Climb to height 95"],
 ]
 done = [
-  "You saw THREE bells? On posts? One to every side? Do you know what those are? They are Wayfarer bells!",
-  "Sorry. I am shouting. It is just that they are in stories, and you walked up a tower and saw them, and I have only ever drawn an arrow.",
+  "You went right to the top? And you looked down? Ugh. Okay, tell me everything, slowly, I'm drawing.",
+  "Wait. Wait wait wait. That fits. Look, I've got this really old road map, and there's three marks on it nobody could ever place, and if that's the tower, then they're all just round here! They're bells. Wayfarer bells! I thought those were made up!",
 ]
 reward = ["minecraft:compass 1", "minecraft:spyglass 1", "minecraft:emerald 3", "xp 40"]
 
@@ -121,24 +121,24 @@ chapter = 1
 giver = "maren"
 after = ["watchtower"]
 minutes = 40
-about = "The Wayfarers hung a bell for the morning, one for noon and one for the evening. Nobody has rung them for a hundred years. Maren wants to know if they still have a voice."
+about = "There are three old bells around here, one for the morning, one for noon and one for the evening. Maren wants to know if they still ring. She was trying not to look excited."
 offer = [
-  "Sit. You have earned the first piece of it. There were people here before, the Wayfarers. They hung bells along the roads, and stones that remember. They had machines and ships that flew. They wrote every name there was into one book. The Reckoning, they called it.",
-  "Then, one night, it all went quiet. I do not mean peaceful. The birds, the bells, the names. We call it that because we have to call it something. The Quiet.",
-  "Go and ring the three bells, {name}. If they still sound, there is something left to wake up.",
+  "Tobin showed me. He's shown everyone, twice. Sit, I'll tell you what I know, it isn't much.",
+  "There were people here before us. Wayfarers. They built the roads, and bells along them, and machines, and ships that flew, if you believe that. They had one big book with everybody's name in it. The Reckoning.",
+  "And then it stopped. All of it, in about a night. No birds, no bells, people forgetting their own kids. My gran called it the Quiet, so I do too. Go and ring those bells, would you? I'd just like to know if they still work.",
 ]
-yes = "I will ring them"
-during = "Morning, Noon and Evening. Ring them like you mean it."
+yes = "I'll go and ring them"
+during = "Morning, Noon, Evening. Give them a proper whack, they've been sitting there a hundred years."
 steps = [
   ["touch bell1 | Ring the Bell of Morning"],
   ["touch bell2 | Ring the Bell of Noon"],
   ["touch bell3 | Ring the Bell of Evening"],
 ]
-say.voice1 = ["The bell rings out, far too loud. Somewhere behind you, another one hums along."]
-say.voice2 = ["For a moment there are voices in the sound. Many of them. They are saying a list of names."]
+say.voice1 = ["That was loud. And now there is another bell humming, somewhere off behind you."]
+say.voice2 = ["There are voices in it. A lot of people, all talking at once. It sounds like they are reading out names."]
 done = [
-  "I heard them. All three! I stood here like a fool with my hand on my mouth.",
-  "You heard names in it, did you? Then it is true. The bells learned them. The Quiet took them out of our heads and out of our books, and it forgot to take them out of the bronze.",
+  "We heard them! All three, clear as anything. Nell dropped a pan.",
+  "You heard what? Names? You're sure it wasn't just... no. No, I believe you. So they're still in there. Everybody forgot them, and the books went blank, and nobody thought to check the bells. Ha!",
 ]
 reward = ["minecraft:emerald 6", "minecraft:lantern 4", "xp 80"]
 
@@ -149,21 +149,22 @@ chapter = 1
 giver = "maren"
 after = ["old_road"]
 minutes = 25
-about = "The old stone by the fire has begun to hum. A waystone, Maren says. It remembers everybody who ever touched it, and it can carry them back."
+about = "The old stone by the fire has started humming since I rang the bells. Maren says it's a waystone and it can take me places, if I find another one."
 offer = [
-  "Come here, and put your hand on the old stone. No, flat. Feel it? It has not done that for thirty years. You woke it with those bells.",
-  "It is a waystone. There are more of them, all over the world, and every one remembers whoever touched it. Find another one. Then you will never be further from this fire than one step.",
+  "Come here a second. Put your hand on that. Flat. You feel it? It's never done that. I've been hanging my washing on it.",
+  "It's a waystone. You touch one, it knows you, and then you can get back to it from any of the others. That's how the Wayfarers got around. Find another one and try it. I'd feel better if you had a quick way home.",
 ]
-yes = "One step from home. I like that"
-during = "They stand by roads, and in villages, and in places where somebody once said goodbye."
+yes = "A quick way home sounds good"
+during = "Try along the roads. Or a village, they often had one."
 steps = [
   ["stones 2 | Touch the waystone here and find another", "!waystones have minecraft:ender_pearl,minecraft:lodestone,minecraft:compass 1 | Carry a compass, so you find the way home"],
   ["go hearth 20 | Come back to the Hearth", "sunrise 0 | See the sun come up"],
 ]
-say.voice1 = ["The stone knows you. That is the odd part. It knew you before you touched it."]
+say.voice1 = ["It feels warm. It feels like it knows you, and like it did before you touched it."]
 done = [
-  "I have watched you, coming and going. You always stop at the edge of the light, as if you were waiting for somebody to say that you may come in.",
-  "You may come in, {name}. That is what the book is for. Now sleep. Tomorrow I will tell you about the ones that walk at night, and you will not like it.",
+  "It worked, then? You've gone a funny colour. Sit down, it passes.",
+  "You know, you always stop just outside the light. Every time you come back. You don't have to wait for someone to ask you in, {name}. You live here.",
+  "Get some sleep. There's something I have to tell you about the ones that walk at night, and I'd rather do it in the morning.",
 ]
 reward = ["minecraft:ender_pearl 2", "minecraft:emerald 5", "money 100", "xp 100"]
 end_scene = "chapter"

@@ -696,8 +696,56 @@ def unwritten():
     finish('unwritten', b, guest=(0, 1, 21, 180), corvin=(0, 1, -8, 0), quiet=(0, 1, 0, 0), **{f'word{i + 1}': (*p, 0) for i, p in enumerate(pillars)})
 
 
+def smoke():
+    """The smoke over the Hearth (`src/smoke.rs`): lumps of dark blocks, as somebody would build
+    smoke, and the crumbs that are left for a moment where one of them has just been."""
+    r = random.Random('saga smoke')
+    os.makedirs(f'{ROOT}/assets/smoke', exist_ok=True)
+    for name, light in (('soot', 22), ('dark', 40), ('ash', 66), ('pale', 96)):
+        im = Image.new('RGBA', (16, 16))
+        for x in range(16):
+            for y in range(16):
+                v = light + r.choice((-7, -4, -2, 0, 0, 2, 4, 9)) + (6 if r.random() < .06 else 0)
+                im.putpixel((x, y), (v, v, min(255, v + 3), 255))
+        im.save(f'{ROOT}/assets/smoke/{name}.png')
+    faces = lambda pick='#side': {f: {'uv': [0, 0, 16, 16], 'texture': pick} for f in ('north', 'south', 'east', 'west', 'up', 'down')}
+    # Single blocks with air between them, most of them whole; no two sides in one place, or
+    # they would flicker.
+    for size, (n, wide) in {'small': (2, 1), 'middle': (5, 2), 'large': (8, 3)}.items():
+        for i, k in enumerate('abcd'):
+            cells = [c for c in ((x, y, z) for x in range(-1, 2) for y in range(-1, 2) for z in range(-1, 2)) if sum(map(abs, c)) <= wide]
+            boxes = []
+            for j, c in enumerate(r.sample(cells, n)):
+                w = r.choice((16, 16, 14, 12, 10, 8)) - i * .25 - j * .06
+                lo = [max(-16, min(32 - w, v * 16 + (16 - w) * r.random())) for v in c]
+                boxes.append({'from': [round(v, 2) for v in lo], 'to': [round(v + w, 2) for v in lo], 'faces': faces(r.choice(('#side', '#side', '#light')))})
+            json.dump({'elements': boxes}, open(f'{ROOT}/assets/smoke/{size}_{k}.json', 'w'))
+    for k in 'ab':
+        boxes = []
+        for i in range(9):
+            w = r.choice((3, 4, 5, 7))
+            m = [r.uniform(-14, 30 - w) for _ in range(3)]
+            m = [round(v) for v in m]
+            boxes.append({'from': m, 'to': [v + w for v in m], 'faces': faces()})
+        json.dump({'elements': boxes}, open(f'{ROOT}/assets/smoke/crumbs_{k}.json', 'w'))
+    # What glows in it at night. (Drawn last: what is above stays as it was.)
+    for name, colours in (('ember', ((255, 122, 24), (255, 150, 40), (246, 96, 16))), ('spark', ((255, 206, 92), (255, 188, 64), (255, 226, 140)))):
+        im = Image.new('RGBA', (16, 16))
+        for x in range(0, 16, 4):
+            for y in range(0, 16, 4):
+                im.paste(r.choice(colours) + (255,), (x, y, x + 4, y + 4))
+        im.save(f'{ROOT}/assets/smoke/{name}.png')
+    for k in 'abc':
+        boxes = []
+        for i in range(6):
+            w = r.choice((3, 4, 5, 6))
+            m = [round(r.uniform(-15, 31 - w)) for _ in range(3)]
+            boxes.append({'from': m, 'to': [v + w for v in m], 'faces': faces('#light' if i % 3 == 0 else '#side')})
+        json.dump({'elements': boxes}, open(f'{ROOT}/assets/smoke/embers_{k}.json', 'w'))
+
+
 def main():
-    skins(), icons()
+    skins(), icons(), smoke()
     for f in (plaza, inn, forge, lodge, chapel, workshop, archive, dock, ember, pond, bell, camp, ring, mast, study, cairn, unwritten):
         f()
     json.dump(SPOTS, open(f'{ROOT}/data/spots.json', 'w'), indent=1)

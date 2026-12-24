@@ -32,6 +32,25 @@ page says what it does, what it adds and how to begin. From there:
 
 The first time someone joins, one line in the chat tells them about the menu.
 
+## Tutorials
+
+`/tutorial`, or the button in the main menu or on a plugin's page, shows how things work in
+moving pictures: a lesson has one to four steps, each a looping animation and two or three short
+lines. `/tutorial create` lists the lessons of one plugin, and with an item in the hand
+`/tutorial` opens the lesson about it.
+
+To add one:
+
+1. Write the scenes in `tools/tutorials/<plugin>.py`: a function that puts blocks, models and
+   people in place for a time between 0 and 1. `python3 tools/gen_tutorials.py --look <folder> <name>`
+   draws one as a GIF to look at, without `--look` it goes into `assets/tutorials`. The game's own
+   pictures come from its Java client (`VANILLA_ASSETS`).
+2. Write the words in `data/tutorials/<plugin>.toml`, and add the plugin to `bundled!` in
+   `src/tutorials.rs`. The tests say when a text is too long for the screen.
+
+What moves costs: every picture of a moving part is in the players' download, and on Java in the
+graphics card's memory. So let the ground and the water lie still.
+
 ## Advancements
 
 `/advancements`, or the button in the main menu, shows what there is to achieve: a tab for each

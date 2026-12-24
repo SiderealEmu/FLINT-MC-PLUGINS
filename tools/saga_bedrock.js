@@ -105,6 +105,21 @@ async function main() {
   const save = (f, name) => { if (process.argv[4]) fs.writeFileSync(`${process.argv[4]}/${name}.json`, JSON.stringify(f)) }
   const names = p => p.map(x => x && x.name)
   const people = () => [...(got.add_player || []), ...(got.add_entity || [])]
+  // The smoke is there as lumps of blocks, over the head of whoever stands 70 blocks away. It moves
+  // as blocks would: a lump goes, and another is there, two blocks on. No number says where to go.
+  const lumps = kind => (got.add_entity || []).filter(p => kind.test(p.entity_type))
+  await run('/effect give BedLook minecraft:slow_falling 60 0 true')
+  await run('/time set noon', 200)
+  await run(`/tp BedLook ${at[0] + 70} ${at[1] + 40} ${at[2]}`, 9000)
+  const puffs = lumps(/smoke_(small|middle|large)_/)
+  const gone = new Set((got.remove_entity || []).map(p => `${p.entity_id_self}`))
+  check('smoke of blocks goes over the land', puffs.length > 60 && puffs.filter(p => gone.has(`${p.unique_id}`)).length > 20, [puffs.length, gone.size, puffs[0]])
+  check('it leaves crumbs, and glows only at night', lumps(/smoke_crumbs/).length > 10 && !lumps(/smoke_embers/).length, [lumps(/smoke_crumbs/).length, lumps(/smoke_embers/).length])
+  await run('/time set midnight', 6000)
+  check('embers glow in it at night', lumps(/smoke_embers/).length > 10, lumps(/smoke_embers/).length)
+  await run('/time set noon', 200)
+  const side = () => (got.set_score || []).flatMap(p => p.entries || []).map(e => e.custom_name || '').join(' ').replace(/§./g, '')
+  check('the smoke leads, not a number', !/\d+ blocks/.test(side()), side().slice(-160))
   await run(`/tp BedLook ${at[0]} ${at[1] + 1} ${at[2] + 5}`, 4500)
   const board = (got.set_score || []).flatMap(p => p.entries || []).map(e => e.custom_name || '').join(' ').replace(/§./g, '')
   check('the board says what to do', board.includes('Talk to Maren') || board.includes('Smoke on the Wind'), board.slice(-160))
@@ -119,7 +134,7 @@ async function main() {
   let f = await shown()
   save(f, 'talk')
   const flat = x => JSON.stringify(x).replace(/§./g, '')
-  check('using her begins the talk, on a drawn screen', f.title && f.title.startsWith('flint:') && flat(f).includes('a person'), f)
+  check('using her begins the talk, on a drawn screen', f.title && f.title.startsWith('flint:') && flat(f).includes('anybody'), f)
   let pages = 0, named = false
   while (form && pages < 12) {
     pages++

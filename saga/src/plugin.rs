@@ -13,6 +13,7 @@ use crate::progress::{Event, News, Save, World};
 use crate::rng::Rng;
 use crate::screens::{self, Eyes, NAMES, Pick, TABS, TRUE_NAME, Tab, Then, View, words};
 use crate::shop;
+use crate::smoke::Smoke;
 use crate::story::{Person, Post, Quest, Reward, Story};
 use crate::village::{HOUSES, Stands, Village};
 use flint_plugin::prelude::*;
@@ -30,6 +31,9 @@ const TOGETHER: f64 = 40.0;
 /// Seconds between two ways home from the journal.
 const HOME_REST: u64 = 600;
 
+/// Seconds between two words on where the smoke comes from.
+const HINT: u64 = 120;
+
 /// Something shown or said a little later.
 enum Cue {
     Title(String, String),
@@ -46,6 +50,7 @@ pub struct Saga {
     village: Village,
     places: Places,
     people: People,
+    smoke: Smoke,
     panels: Panels,
     views: HashMap<i32, View>,
     fights: Fights,
@@ -345,8 +350,8 @@ impl Saga {
                 p.add_effect("minecraft:darkness", 6, 0);
                 p.add_effect("minecraft:slowness", 5, 1);
                 self.cue(p, 30, Cue::Sound("minecraft:block.bell.resonate", 0.6));
-                self.cue(p, 60, Cue::Title("The Long Quiet".into(), "You wake on a road".into()));
-                for (i, l) in ["You do not know this road. You do not know how long you slept.", "Someone has taken your name out of your head, very neatly, and closed the door behind it.", "There is smoke on the wind. Smoke means a fire, and a fire means somebody."].iter().enumerate() {
+                self.cue(p, 60, Cue::Title("The Long Quiet".into(), "You wake up, and you do not know where".into()));
+                for (i, l) in ["Your head hurts. You have never seen this place before.", "You try to think of your own name, and nothing comes.", "There is smoke going over. Somebody has a fire lit. Walk against the wind and you will find it."].iter().enumerate() {
                     self.cue(p, 100 + i as u64 * 80, Cue::Say(format!("§7§o{l}")));
                 }
             }
@@ -670,6 +675,8 @@ impl Saga {
     fn guide(&mut self, p: &Player, second: u64) {
         let aim = self.aim(p);
         let Some(save) = self.saves.get(&p.uuid) else { return };
+        // The smoke leads, and no number.
+        let smoke = self.follows_smoke(&p.uuid);
         let here = aim.as_ref().and_then(|a| a.0).filter(|l| l.dimension == p.location.dimension);
         let away = here.map(|l| flat(&l, &p.location));
         let lantern = p.held_item.as_ref().is_some_and(|i| i.id == content::LANTERN);
@@ -706,7 +713,7 @@ impl Saga {
                     }
                 }
             }
-            if let Some(w) = &whereto {
+            if let Some(w) = whereto.as_ref().filter(|_| !smoke) {
                 // Ten blocks more or less do not matter there.
                 let w = match away {
                     Some(d) if d < 5.0 => "§bright here".into(),
@@ -762,6 +769,29 @@ impl Saga {
                 self.marks.insert(p.id, mark);
             }
         }
+    }
+
+    /// Whether the smoke is what leads a player now: they have not found the Hearth yet.
+    fn follows_smoke(&self, uuid: &str) -> bool {
+        self.saves.get(uuid).is_some_and(|s| !s.away && s.active.contains_key("wake"))
+    }
+
+    fn blow(&mut self, players: &[Player], now: u64) {
+        let fire = self.village.plaza().map(|b| b.middle());
+        let seekers: HashSet<String> = players.iter().filter(|p| self.follows_smoke(&p.uuid)).map(|p| p.uuid.clone()).collect();
+        if let Some(fire) = &fire
+            && self.beat.is_multiple_of(SECOND)
+        {
+            let second = self.beat / SECOND;
+            for p in players.iter().filter(|p| seekers.contains(&p.uuid)) {
+                self.smoke.wisps(fire, p, second, dark());
+                // For whoever cannot make it out.
+                if second.is_multiple_of(HINT) && p.location.dimension == fire.dimension {
+                    p.send_message(&format!("§7§oThe wind brings the smoke from the {}.", compass(&p.location, fire)));
+                }
+            }
+        }
+        self.smoke.beat(now, fire, players, &seekers, dark());
     }
 
     fn arrange(&mut self, players: &[Player]) {
@@ -1327,6 +1357,7 @@ impl Saga {
                 let p = me.ok_or("only in the game")?;
                 self.village.move_to(&p.location, word(2) == Some("anyway"))?;
                 self.people.clear();
+        self.smoke.clear();
                 self.raise_stone();
                 Ok("§aThe Hearth is here now. Its houses follow.".into())
             }
@@ -1433,6 +1464,10 @@ const CORVIN: [&str; 4] = [
     "It is behind me. It is always behind me. Go through me, if you like. I would not blame you. Or... you were in my house. You read the marks. Do you know it? Do you know what she was called?",
 ];
 
+fn dark() -> bool {
+    (13500..22500).contains(&(server::time_of_day() % 24000))
+}
+
 fn compass(from: &Location, to: &Location) -> &'static str {
     let a = (to.x - from.x).atan2(-(to.z - from.z)).to_degrees().rem_euclid(360.0);
     ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][((a + 22.5) / 45.0) as usize % 8]
@@ -1488,6 +1523,7 @@ impl Plugin for Saga {
             village: Village::load(),
             places: Places::load(),
             people: People::load(),
+            smoke: Smoke::new(),
             panels: Panels::default(),
             views: HashMap::new(),
             finale: Finale::new(),
@@ -1578,6 +1614,7 @@ impl Plugin for Saga {
                 }
             }
         }
+        self.blow(&players, now);
         if self.beat.is_multiple_of(SECOND) {
             self.second(&players, now);
         }

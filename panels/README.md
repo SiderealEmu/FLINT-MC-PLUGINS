@@ -48,6 +48,19 @@ the pack was taken.
   `ui/pocket_containers.json` for phones) does the same for chest screens. `ui/ui_common.json` has the closing
   cross for phones.
 
+## Moving pictures
+
+`Body::Scene { name, words }` shows a looping animation with a few words below. A plugin hands its
+own over with `panels::scenes(content, &[Scene { .. }])`; the Guide's tutorials are made this way
+(`tools/gen_tutorials.py` draws them and writes all the files a `Scene` needs). Each game plays
+them by itself: the server only sends the screen.
+
+- **Java**: one item that is as wide as the panel (`oversized_in_gui`), with animated pictures.
+- **Bedrock**: a picture with all steps in it, and the list of them in Aseprite's form, as the
+  game's own tips have (`ui/game_tip_screen.json`). Not seen on a real device yet.
+
+An animation is 288 by 144 dots. The words have three lines of about 38 small letters on Java.
+
 ## Limits
 
 - Flint takes 256 characters for a menu title. Long second lines are cut to fit on Java, and
