@@ -2,12 +2,17 @@
 # Panel's Install buttons) can get them with
 #   /plugins get https://github.com/SiderealEmu/FLINT-MC-PLUGINS/releases/download/current/plugins.json <id>
 #
+# Besides the plugins' files there is a zip with all of them, the companion mod for Java players
+# (built from FLINT-MC at COMPANION_COMMIT) and THIRD_PARTY_NOTICES.md. The text of the releases is
+# release-notes.md in the folder above; look it over, and FLINT_TESTED below, before every tag.
+#
 # Two releases get the files: one for the tag, and `current`, which always has the newest files
 # and plugins.json, the list Flint reads (id -> version, file, sha256). The list is needed because
 # Flint's github:owner/name addresses only look at full releases, never at pre-releases.
 #
-# Start it by pushing a tag (git tag v2026.12.23 && git push origin v2026.12.23), or from the
-# Actions tab with a tag name. Each file is named <plugin>-<version>.wasm, the version being the
+# Start it by pushing a tag (git tag v0.1.0-beta.2 && git push origin v0.1.0-beta.2), by
+# publishing a release with a new tag on GitHub's Releases page (its text and files are filled in
+# here), or from the Actions tab with a tag name. Each file is named <plugin>-<version>.wasm, the version being the
 # one in the plugin's Cargo.toml: Flint reads it from the name and checks it against the file,
 # and `/plugins updates` offers a plugin again only when that version goes up.
 name: Release
@@ -18,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag for the release (made from the chosen branch if it does not exist), e.g. v2026.12.23
+        description: Tag for the release (made from the chosen branch if it does not exist), e.g. v0.1.0-beta.2
         required: true
 
 permissions:
@@ -33,6 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
+      FLINT_TESTED: db2236f0
+      COMPANION_COMMIT: f39a7c6a
     steps:
       - uses: actions/checkout@v4
 
@@ -64,7 +72,6 @@ jobs:
                 cp "$file" "dist/${name}-${version}.wasm"
               done
           ls -l dist
-          (cd dist && sha256sum *.wasm > SHA256SUMS.txt)
           # The list Flint reads: each plugin's version, file (beside the list) and SHA-256.
           (cd dist && for f in *.wasm; do
              stem="${f%.wasm}"; id="${stem%-*}"; version="${stem##*-}"
@@ -73,25 +80,44 @@ jobs:
            done | jq -s 'add' > plugins.json)
           cat dist/plugins.json
 
+      - uses: actions/checkout@v4
+        with:
+          repository: SiderealEmu/FLINT-MC
+          path: flint
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build the companion mod for Java players
+        run: |
+          git -C flint checkout --quiet "$COMPANION_COMMIT"
+          (cd flint/companion && java Build.java)
+          cp flint/companion/build/flint-companion-*.jar dist/
+
+      - name: Put the zip and the text together
+        run: .github/scripts/release_files.sh dist "$TAG" "$FLINT_TESTED" > notes.md
+
       - name: Publish the releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          commit=$(git rev-parse --short HEAD)
-          notes="Every plugin, built from ${commit}. Pre-release: expect issues. Install one on a Flint server with
-          /plugins get https://github.com/${GITHUB_REPOSITORY}/releases/download/current/plugins.json <plugin>
-          or from Flint Panel's Plugins tab."
           # The release for this tag.
           if gh release view "$TAG" > /dev/null 2>&1; then
+            # Made by hand on GitHub's page, which also makes the tag that starts this.
             gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "Flint plugins $TAG" --notes-file notes.md --prerelease
           else
-            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Flint plugins $TAG" --notes "$notes" --prerelease
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Flint plugins $TAG" --notes-file notes.md --prerelease
           fi
           # `current`: the newest files, under the same address every time.
           if ! gh release view current > /dev/null 2>&1; then
-            gh release create current --target "$GITHUB_SHA" --title "Flint plugins (newest)" --notes "$notes" --prerelease
+            gh release create current --target "$GITHUB_SHA" --title "Flint plugins (newest)" --notes-file notes.md --prerelease
           fi
-          gh release edit current --notes "$notes (from $TAG)" --prerelease
+          gh release edit current --notes-file notes.md --prerelease
           gh release upload current dist/* --clobber
           # Plugin files whose version went up leave an old file behind; remove those.
           gh release view current --json assets --jq '.assets[].name' | while read -r name; do
