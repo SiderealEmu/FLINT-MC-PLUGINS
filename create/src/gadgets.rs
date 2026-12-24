@@ -519,7 +519,7 @@ pub fn tick(c: &mut Create) {
         c.small.souls.retain(|s| s.2 > 0);
     }
     if tick % 8 == 0 {
-        for p in server::online_players() {
+        for p in crate::world::players().iter() {
             if p.held_item.as_ref().is_some_and(|i| i.id == HAUNTED_BELL) {
                 let l = p.location;
                 let at = BlockPos::in_dimension(l.dimension, l.x.floor() as i32, l.y.floor() as i32, l.z.floor() as i32);

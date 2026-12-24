@@ -695,7 +695,7 @@ fn basin_items(c: &mut Create, k: Key) {
 
 /// What a basin machine makes: the mixer mixes (and makes shapeless crafting recipes), the
 /// press compacts (and packs full crafting grids).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Mode {
     Mixing,
     Compacting,
@@ -770,6 +770,12 @@ pub fn find(c: &Create, basin: &Key, mode: Mode) -> Option<&'static Recipe> {
         return None;
     }
     let heat = heat_under(c, basin);
+    // The same things in it at the same heat make the same recipe. Machines ask for as long as
+    // they work or wait, and trying every recipe takes a while.
+    let known = c.basin_recipes.borrow().get(&(*basin, mode)).filter(|k| k.0 == *b && k.1 == heat).map(|k| k.2);
+    if let Some(r) = known {
+        return r;
+    }
     let mut found: Vec<&'static Recipe> = candidates(mode)
         .filter(|r| heat_ok(r.heat, heat))
         .filter(|r| {
@@ -778,7 +784,13 @@ pub fn find(c: &Create, basin: &Key, mode: Mode) -> Option<&'static Recipe> {
         })
         .collect();
     found.sort_by_key(|r| std::cmp::Reverse(r.items.iter().map(|i| i.1 as usize).sum::<usize>() + r.fluids.len()));
-    found.first().copied()
+    let found = found.first().copied();
+    let mut known = c.basin_recipes.borrow_mut();
+    if known.len() > 4096 {
+        known.clear();
+    }
+    known.insert((*basin, mode), (b.clone(), heat, found));
+    found
 }
 
 /// Whether every result would fit in the outputs (`acceptOutputs` simulated).

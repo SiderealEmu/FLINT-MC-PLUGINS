@@ -19,6 +19,11 @@ pub const ADMIN: &str = "townsfolk.admin";
 /// How far around a player people get their names, and villages are noticed.
 const NEAR: f64 = 48.0;
 const FAR: f64 = 128.0;
+/// Players this close to each other are looked around once for all of them: the wider circle that
+/// takes is still less land than two circles.
+const TOGETHER: f64 = 48.0;
+/// Who had none of our people within `NEAR` can not be looking at one before they went this far.
+const STEP: f64 = 24.0;
 /// How near somebody must be to be spoken to.
 const TALK: f64 = 6.0;
 /// At most so many people are looked at closely in one go: a city has more than a hundred.
@@ -52,6 +57,12 @@ pub struct Townsfolk {
     /// The village each player is in.
     inside: HashMap<i32, usize>,
     bubbles: Vec<Bubble>,
+    /// Players who stand together, by their ids, whose surroundings are still to be looked at.
+    turns: Vec<Vec<i32>>,
+    /// Where a player was when none of our people were within `NEAR`.
+    alone: HashMap<i32, Location>,
+    /// What the tags of each marker say, read again every `AGAIN` ticks.
+    hearts: HashMap<i32, Option<(usize, Size)>>,
     /// When each one may be looked at, and may speak again.
     looked: HashMap<i32, u64>,
     spoke: HashMap<i32, u64>,
@@ -102,6 +113,9 @@ impl Plugin for Townsfolk {
             towns,
             inside: HashMap::new(),
             bubbles: Vec::new(),
+            turns: Vec::new(),
+            alone: HashMap::new(),
+            hearts: HashMap::new(),
             looked: HashMap::new(),
             spoke: HashMap::new(),
             heard: HashMap::new(),
@@ -125,6 +139,7 @@ impl Plugin for Townsfolk {
         self.inside.remove(&player.id);
         self.heard.remove(&player.id);
         self.told.remove(&player.id);
+        self.alone.remove(&player.id);
         Outcome::Allow
     }
 
@@ -193,15 +208,14 @@ impl Plugin for Townsfolk {
         if !self.whatsit && self.config.people.names {
             players.iter().filter(|p| p.edition == Edition::Java).for_each(|p| self.introduce(p, now));
         }
-        if self.beat.is_multiple_of(LOOK) {
-            for p in &players {
-                self.around(p, now);
-            }
-            if self.beat.is_multiple_of(LOOK * 300) {
-                // Ids of those who went out of play long ago.
-                self.looked.retain(|_, t| *t + 6_000 > now);
-                self.spoke.retain(|_, t| *t + 6_000 > now);
-            }
+        self.look_around(&players, now);
+        if self.beat.is_multiple_of(AGAIN / BEAT as u64) {
+            self.hearts.clear();
+        }
+        if self.beat.is_multiple_of(LOOK * 300) {
+            // Ids of those who went out of play long ago.
+            self.looked.retain(|_, t| *t + 6_000 > now);
+            self.spoke.retain(|_, t| *t + 6_000 > now);
         }
         Outcome::Allow
     }
@@ -306,6 +320,40 @@ impl Plugin for Townsfolk {
 
 // ---------- small things that need no state ----------
 
+/// Somebody of a village: one of ours, or the game's own villager.
+type Person<'a> = (&'a Entity, Option<&'static folk::Body>);
+
+fn person(e: &Entity) -> Option<Person<'_>> {
+    let ours = folk::who(&e.kind);
+    (ours.is_some() || e.kind == "minecraft:villager").then_some((e, ours))
+}
+
+/// Whether a player is where villages are, and there to be spoken to.
+fn walks(p: &Player) -> bool {
+    p.location.dimension == Dimension::Overworld && p.game_mode != GameMode::Spectator
+}
+
+/// Players who stand together: all of them within `spread` of the middle.
+struct Group<'a> {
+    middle: Location,
+    spread: f64,
+    of: Vec<&'a Player>,
+}
+
+/// Every player is in one group.
+fn together<'a>(players: &[&'a Player]) -> Vec<Group<'a>> {
+    let places: Vec<Location> = players.iter().map(|p| p.location).collect();
+    let mut left = players.to_vec();
+    crowd::groups(&places, TOGETHER)
+        .into_iter()
+        .map(|(middle, spread)| {
+            let (of, others) = left.iter().partition(|p| middle.distance(&p.location) <= spread);
+            left = others;
+            Group { middle, spread, of }
+        })
+        .collect()
+}
+
 fn is_night() -> bool {
     (13_000..23_300).contains(&(server::time_of_day() % 24_000))
 }
@@ -397,20 +445,43 @@ impl Townsfolk {
         }
     }
 
+    /// Every player's surroundings are looked at once in `LOOK` beats: once for all who stand
+    /// together, and one group after the other.
+    fn look_around(&mut self, players: &[Player], now: u64) {
+        let done = self.beat % LOOK;
+        if done == 0 {
+            let (here, away): (Vec<&Player>, Vec<&Player>) = players.iter().partition(|p| walks(p));
+            for p in away {
+                self.inside.remove(&p.id);
+                // Nobody looks around for them, but they still read whom they look at.
+                self.alone.remove(&p.id);
+            }
+            self.turns = together(&here).into_iter().map(|g| g.of.iter().map(|p| p.id).collect()).collect();
+        }
+        let share = self.turns.len().div_ceil((LOOK - done) as usize);
+        for ids in self.turns.drain(..share).collect::<Vec<_>>() {
+            // They may have parted since.
+            let here: Vec<&Player> = players.iter().filter(|p| ids.contains(&p.id) && walks(p)).collect();
+            for group in together(&here) {
+                let all = server::entities_near(group.middle, FAR + group.spread);
+                let hearts: Vec<&Entity> = all.iter().filter(|e| e.kind == "minecraft:marker").collect();
+                let people: Vec<Person> = all.iter().filter_map(person).collect();
+                for p in group.of {
+                    self.around(p, &hearts, &people, now);
+                }
+            }
+        }
+    }
+
     /// Who and what is around a player: hearts of villages, people without a name, somebody
     /// who has something to say.
-    fn around(&mut self, p: &Player, now: u64) {
-        if p.location.dimension != Dimension::Overworld || p.game_mode == GameMode::Spectator {
-            self.inside.remove(&p.id);
-            return;
-        }
-        let all = server::entities_near(p.location, FAR);
-        for e in all.iter().filter(|e| e.kind == "minecraft:marker") {
+    fn around(&mut self, p: &Player, hearts: &[&Entity], people: &[Person], now: u64) {
+        for e in hearts.iter().filter(|e| e.location.distance(&p.location) <= FAR) {
             let at = e.location.block();
             if self.towns.iter().any(|t| t.at.x == at.x && t.at.z == at.z) {
                 continue;
             }
-            let Some((style, size)) = server::entity_data(e.id).as_deref().and_then(heart) else { continue };
+            let Some((style, size)) = *self.hearts.entry(e.id).or_insert_with(|| server::entity_data(e.id).as_deref().and_then(heart)) else { continue };
             // Its name is given when the first player walks in.
             let mut t = Town { name: String::new(), style, size, at };
             if t.has(&p.location) {
@@ -427,15 +498,13 @@ impl Townsfolk {
 
         let mut closely = 0;
         let mut near: Vec<(f64, &Entity)> = Vec::new();
-        for e in &all {
+        let mut alone = true;
+        for &(e, ours) in people {
             let far = (e.location.x - p.location.x).hypot(e.location.z - p.location.z).max((e.location.y - p.location.y).abs());
             if far > NEAR {
                 continue;
             }
-            let ours = folk::who(&e.kind);
-            if ours.is_none() && e.kind != "minecraft:villager" {
-                continue;
-            }
+            alone &= ours.is_none();
             if far < TALK && ours.is_some() {
                 near.push((far, e));
             }
@@ -447,6 +516,11 @@ impl Townsfolk {
                     None => self.grown(e),
                 }
             }
+        }
+        if alone {
+            self.alone.insert(p.id, p.location);
+        } else {
+            self.alone.remove(&p.id);
         }
         if self.config.people.talk && self.heard.get(&p.id).is_none_or(|t| *t <= now) {
             near.retain(|(_, e)| self.spoke.get(&e.id).is_none_or(|t| *t <= now));
@@ -538,6 +612,9 @@ impl Townsfolk {
     /// Bedrock shows a name over the head one looks at. Java does not for a mob with a shape of
     /// its own, so the name comes above the hotbar.
     fn introduce(&mut self, p: &Player, now: u64) {
+        if self.alone.get(&p.id).is_some_and(|at| at.distance(&p.location) < STEP) {
+            return;
+        }
         let eyes = p.eyes();
         let hit = server::raycast(eyes, eyes.direction(), 5.0, RayStops::BLOCKS | RayStops::ENTITIES, Some(p.id));
         let Some(RayTarget::Entity(e)) = hit.map(|h| h.target) else { return };
@@ -642,6 +719,31 @@ mod tests {
         let h = heart(r#"{Tags:["townsfolk.heart","townsfolk.style.canopy","townsfolk.size.city"]}"#).unwrap();
         assert_eq!((STYLES[h.0].id, h.1), ("canopy", Size::City));
         assert!(heart(r#"{Tags:["landmarks.work"]}"#).is_none());
+    }
+
+    #[test]
+    fn everybody_is_in_one_group_and_within_its_reach() {
+        let player = |id: i32, x: f64| Player {
+            id,
+            uuid: String::new(),
+            name: String::new(),
+            edition: Edition::Java,
+            location: Location::new(x, 64.0, 0.0),
+            game_mode: GameMode::Survival,
+            health: 20.0,
+            max_health: 20.0,
+            food: 20,
+            level: 0,
+            op_level: 0,
+            held_item: None,
+            sneaking: false,
+        };
+        let all: Vec<Player> = [0.0, 40.0, -45.0, 80.0, 500.0, 45.0].iter().enumerate().map(|(i, x)| player(i as i32, *x)).collect();
+        let groups = together(&all.iter().collect::<Vec<_>>());
+        let mut ids: Vec<i32> = groups.iter().flat_map(|g| g.of.iter().map(|p| p.id)).collect();
+        ids.sort_unstable();
+        assert_eq!((groups.len(), ids), (3, (0..6).collect()));
+        assert!(groups.iter().all(|g| g.of.iter().all(|p| g.middle.distance(&p.location) <= g.spread && g.spread <= TOGETHER)));
     }
 
     #[test]

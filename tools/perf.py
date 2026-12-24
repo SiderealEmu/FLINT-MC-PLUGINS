@@ -8,7 +8,7 @@
 
 Each plugin has a scene of its own (SCENES below): a new world where twenty players walk about,
 ten build, sixty mobs roam, and what the plugin is for goes on (Create's machines run, ships sail, items
-lie about). The plugin runs alone but for what it needs, and Flint's own clock (`/plugins times --json`)
+lie about). The plugin runs alone but for what it needs, and Flint's own clock (`/plugins times <plugin>`)
 says what it took over a minute.
 
 Machines differ and so do their moods, so numbers from two runs on two days say little. Name two
@@ -21,14 +21,15 @@ What is told for each build is the median of its rounds:
   away_us    the same for work beside the game, on other cores (land, maps), for each tick
   each_away  and for each piece of that work
   land_us    the processor time the whole server needs for a chunk of new land, for those that change it
-  start_us   starting it, on a new world
+  start_us   starting it, on a new world, if this Flint says it
   rss_mb, cpu_pct, mspt  the whole server's memory, processor time (of one core) and tick
   events     the calls behind it: [calls, us in all, longest us]
+Flint tells hundredths of a millisecond, so what is below 20 us a tick is hardly more than nothing.
 
 `row` turns the results into what the page of all plugins shows of this one: the new measurement
 beside the ones before, which `--old` holds.
 
-Needs `cargo build --release` in Flint's tools/bench, and a Flint that knows `/plugins times --json`.
+Needs `cargo build --release` in Flint's tools/bench.
 """
 
 import argparse
@@ -51,6 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OPS = [f"Perf{i}" for i in range(6)]
 G = -60  # the first block above a flat world's ground
 MINUTE = 1200
+TICKS = 1100  # that the clock of `/plugins times` remembers: 1,000 to 1,200
 SEA = '{"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:sand","height":3},{"block":"minecraft:water","height":60}],"biome":"minecraft:deep_ocean"}'
 
 
@@ -178,16 +180,19 @@ bind = "127.0.0.1:{free_port()}"
         """The processor time it has used, in seconds."""
         return sum(map(int, open(f"/proc/{self.server.pid}/stat").read().rsplit(")", 1)[1].split()[11:13])) / os.sysconf("SC_CLK_TCK")
 
-    def start_us(self, plugin):
-        line = self.ask("plugins times --json", '{"plugins"')
-        return json.loads(line[line.index('{"plugins"') :])["plugins"][plugin]["start_us"]
+    def times(self, plugin):
+        """What `/plugins times <plugin>` tells, for `told`."""
+        since = len(self.lines)
+        self.con(f"plugins times {plugin}")
+        self.settled()
+        said = "".join(re.sub("§.", "", line) for line in self.lines[since:])
+        return clock(said, plugin)
 
     def measure(self, plugin, settle=15):
         time.sleep(settle)
         # What the clock remembers has to be from after the scene was set up.
         time.sleep(MINUTE / 20 + 11)
-        line = self.ask("plugins times --json", '{"plugins"')
-        said = json.loads(line[line.index('{"plugins"') :])
+        said = {p: told(self.times(p)) for p in (sorted(SCENES) if plugin == "all" else [plugin])}
         mspt = float(re.search(r"([\d.]+)\s*ms", self.ask("tick query", "Average time per tick")).group(1))
         used, began = self.worked(), time.time()
         time.sleep(5)
@@ -200,9 +205,8 @@ bind = "127.0.0.1:{free_port()}"
             raise RuntimeError("the walking players left")
         whole = {"rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
         if plugin == "all":
-            each = {p: told(v, said["ticks"]) for p, v in said["plugins"].items()}
-            return whole | {"tick_us": round(sum(e["tick_us"] for e in each.values()), 1), "longest_us": max(e["longest_us"] for e in each.values()), "plugins": each}
-        return whole | told(said["plugins"][plugin], said["ticks"])
+            return whole | {"tick_us": round(sum(e["tick_us"] for e in said.values()), 1), "longest_us": max(e["longest_us"] for e in said.values()), "plugins": said}
+        return whole | said[plugin]
 
     def stop(self):
         self.over.set()
@@ -212,14 +216,40 @@ bind = "127.0.0.1:{free_port()}"
         self.server.wait()
 
 
-def told(load, ticks):
+def clock(said, plugin):
+    """Reads the text of `/plugins times <plugin>`:
+
+        In the last minute heft took 1.49 ms of each tick, 3.0% of what it has
+        on_timer 1.45 ms a tick: 1145 calls, 1.45 ms each, the longest 18.7 ms
+        Besides the game, on other cores: 31 jobs in 97.3 ms, 340 chunks of land in 5120 ms
+    """
+    us = lambda ms: round(float(ms) * 1000)
+    whole = re.search(rf"In the last (?:minute|\d+ s) {plugin} took ([\d.]+) ms of each tick", said)
+    if not whole:
+        raise RuntimeError(f"Flint did not say how long {plugin} takes:\n{said}")
+    game = {}
+    for what, tick, calls, each, longest in re.findall(r"(\w+) ([\d.]+) ms a tick: (\d+) calls?, ([\d.]+) ms each, the longest ([\d.]+) ms", said):
+        # Of two rounded numbers the one with more digits says more.
+        time_us = int(calls) * us(each) if float(each) > float(tick) else us(tick) * TICKS
+        game[what] = [int(calls), time_us, us(longest)]
+    away = {}
+    for line in re.findall(r"Besides the game, on other cores: (.*)", said):
+        for part in line.split(", "):
+            m = re.match(r"(?:(\d+) (jobs?|chunks? of land)|(\w+) (\d+) times) in ([\d.]+) ms", part.strip())
+            if m:
+                away[m[3] or m[2].replace("jobs", "job").replace("chunks", "chunk")] = [int(m[1] or m[4]), us(m[5]), None]
+    start = re.search(r"[Ss]tart\w*\D{0,30}?([\d.]+) ms", said)
+    return {"tick_us": us(whole[1]), "game": game, "away": away, "start_us": us(start[1]) if start else None}
+
+
+def told(load):
     game, away = load["game"], load["away"]
     work = sum(v[1] for v in away.values())
     pieces = sum(v[0] for v in away.values())
     return {
-        "tick_us": round(sum(v[1] for v in game.values()) / ticks, 1),
+        "tick_us": load["tick_us"],
         "longest_us": max([v[2] for v in game.values()], default=0),
-        "away_us": round(work / ticks, 1),
+        "away_us": round(work / TICKS, 1),
         "each_away": round(work / pieces, 1) if pieces else 0,
         "start_us": load["start_us"],
         "events": dict(sorted(game.items(), key=lambda e: -e[1][1])[:8]) | {f"{k} (other cores)": v for k, v in away.items()},
@@ -665,8 +695,7 @@ def land(s, dimension, plugin):
         now = s.worked()
         quiet = quiet + 1 if now - last < 0.25 else 0
         last = now
-    line = s.ask("plugins times --json", '{"plugins"')
-    away = json.loads(line[line.index('{"plugins"') :])["plugins"].get(plugin, {}).get("away", {})
+    away = s.times(plugin)["away"]
     return {"land_us": round(1e6 * (last - before) / chunks, 1), "land_calls": away}
 
 
@@ -718,10 +747,12 @@ def row(o):
     said = json.load(open(o.results))
     base, new = said["builds"][o.base], said["builds"][o.new]
     key, unit = ("land_us", "ms a chunk") if said["plugin"] in LANDS else ("each_away", "ms a job") if said["plugin"] in JOBS else ("start_us", "ms to start") if said["plugin"] in STARTS else ("tick_us", "ms a tick")
-    ms = lambda us: round(us / 1000, 4)
+    if base.get(key) is None or new.get(key) is None:
+        sys.exit(f"This Flint does not say how long {said['plugin']} takes to start, and it does nothing else. Leave its row as it is.")
+    ms = lambda us: None if us is None else round(us / 1000, 4)
     old = json.load(open(o.old)) if o.old else {}
     ratio = round(new[key] / base[key], 4) if base[key] else 1
-    out = {"unit": unit, "base": ms(base[key]), "now": ms(new[key]), "longest_ms": ms(new.get("longest_us", 0)), "start_ms": ms(new["start_us"]), "away_ms": ms(new.get("away_us", 0)), "land_ms": ms(new["land_us"]) if "land_us" in new else None,
+    out = {"unit": unit, "base": ms(base[key]), "now": ms(new[key]), "longest_ms": ms(new.get("longest_us", 0)), "start_ms": ms(new.get("start_us")), "away_ms": ms(new.get("away_us", 0)), "land_ms": ms(new["land_us"]) if "land_us" in new else None,
            "wasm_kb": new["wasm_kb"], "when": said["when"], "note": o.note or old.get("note", "")}
     done = {"when": said["when"], "ratio": ratio, "base": out["base"], "now": out["now"]} | ({"note": o.note} if o.note else {})
     print(json.dumps(out | {"history": (old.get("history", []) + [done])[-400:]}))
@@ -751,7 +782,7 @@ def play(tools, plugin, flint, wasm, keep, ground=None):
         s = Scene(tools, flint, wasm, plugins, folder, **world)
         javabot.setup("127.0.0.1", s.port, f"{folder}/bots", {})
         if ground:
-            return land(s, ground, plugin) | ({"start_us": s.start_us(plugin)} if plugin in LANDS else {})
+            return land(s, ground, plugin) | ({"start_us": s.times(plugin)["start_us"]} if plugin in LANDS else {})
         scene(s)
         s.settled()
         return s.measure(plugin)

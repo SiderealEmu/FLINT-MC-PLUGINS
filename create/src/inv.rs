@@ -228,9 +228,6 @@ pub fn max_stack(id: &str) -> u32 {
 /// ticks (a hopper's cooldown): Create's blocks take items from hoppers through their item
 /// handlers. Flint's hoppers only know vanilla containers, so the plugin moves the item.
 pub fn hoppers(c: &mut Create) {
-    if c.tick % 8 != 0 {
-        return;
-    }
     let mut keys: Vec<Key> = Vec::new();
     keys.extend(c.basins.keys().copied());
     keys.extend(c.depots.keys().copied());
@@ -240,6 +237,8 @@ pub fn hoppers(c: &mut Create) {
     keys.extend(c.parts.iter().filter(|(_, e)| e.part.kind == Kind::Deployer).map(|(k, _)| *k));
     keys.extend(c.vault_of.keys().copied());
     keys.extend(c.interfaces.iter().filter(|(_, fluid)| !**fluid).map(|(k, _)| *k));
+    // Each has its turn every eighth tick, and not all of them in the same one.
+    keys.retain(|k| c.tick.wrapping_add(crate::plugin::hash(k)) % 8 == 0);
     for k in keys {
         if !crate::world::loaded(&k) {
             continue;

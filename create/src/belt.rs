@@ -1237,7 +1237,7 @@ fn carry_entities(c: &mut Create, ck: Key, rpm: f32) {
     let ms = movement_speed(rpm) as f64;
     // `movementDirection`: negative along x, positive along z.
     let (mx, mz) = if axis == Axis::X { (-ms, 0.0) } else { (0.0, ms) };
-    let players = server::online_players();
+    let players = world::players();
     for e in server::entities_near(mid, reach) {
         if e.kind == "minecraft:item" || crate::deployer::is_shown(e.id) {
             continue;

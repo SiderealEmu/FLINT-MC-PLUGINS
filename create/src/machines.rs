@@ -109,7 +109,7 @@ pub fn tick(c: &mut Create) {
         let speed = c.speed_at(&k);
         let kind = c.parts[&k].part.kind;
         let running = matches!(kind, Kind::Press | Kind::Mixer) && c.parts[&k].st.running;
-        if speed == 0.0 && !running && !matches!(kind, Kind::Ejector | Kind::Arm) && !(kind == Kind::Millstone && c.tick % 4 == 0) {
+        if speed == 0.0 && !running && !matches!(kind, Kind::Ejector | Kind::Arm) && !(kind == Kind::Millstone && feeds(c, &k)) {
             continue;
         }
         if !world::loaded(&k) {
@@ -156,11 +156,16 @@ fn insert(outputs: &mut Vec<Stack>, id: &str, mut n: u32) -> u32 {
     n
 }
 
+/// Every fourth tick a millstone looks for something to take in, not all of them in the same.
+fn feeds(c: &Create, k: &Key) -> bool {
+    c.tick.wrapping_add(crate::plugin::hash(k)) % 4 == 0
+}
+
 fn millstone(c: &mut Create, k: Key, speed: f32) {
     let pos = state::block_pos(&k);
     // Items thrown on top go in (`MillstoneBlock.updateEntityAfterFallOn`), and a hopper
     // above feeds it; the output goes into a container below, as a hopper pulling would.
-    if c.tick % 4 == 0 {
+    if feeds(c, &k) {
         millstone_feed(c, k, pos);
     }
     if speed == 0.0 {
@@ -324,7 +329,9 @@ fn press(c: &mut Create, k: Key, speed: f32) {
         } else {
             crate::deployer::depot_item(c, &basin).and_then(|i| recipes::pressing(&i))
         };
-        let found = if on_depot || speed == 0.0 { None } else { crate::processing::find(c, &basin, crate::processing::Mode::Compacting) };
+        // (While the head moves nobody needs to know.)
+        let asks = c.parts.get(&k).is_some_and(|e| !e.st.running || e.st.run_ticks == CYCLE / 2);
+        let found = if on_depot || speed == 0.0 || !asks { None } else { crate::processing::find(c, &basin, crate::processing::Mode::Compacting) };
         let ready = found.is_some() || pressing.is_some();
         let e = c.parts.get_mut(&k).unwrap();
         let st = &mut e.st;
@@ -540,7 +547,7 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
         }
     }
 
-    let online: Vec<Player> = server::online_players();
+    let online = world::players();
     for ent in server::entities_near(mid, reach as f64 / 2.0 + 1.5) {
         if crate::deployer::is_shown(ent.id) {
             continue;
@@ -616,7 +623,7 @@ fn nozzle(c: &mut Create, k: Key, range: f32, pushing: bool) {
         let start = center.offset((r - 0.5) * range, (c.random() as f64 - 0.5) * range / 2.0, (c.random() as f64 - 0.5) * range);
         let _ = server::spawn_particle("minecraft:poof", if pushing { center } else { start }, 1, Vec3::new(0.3, 0.3, 0.3), 0.02, None);
     }
-    let online: Vec<Player> = server::online_players();
+    let online = world::players();
     for ent in server::entities_near(center, range) {
         if crate::deployer::is_shown(ent.id) || ent.kind == "minecraft:item_display" || ent.kind == "minecraft:interaction" {
             continue;

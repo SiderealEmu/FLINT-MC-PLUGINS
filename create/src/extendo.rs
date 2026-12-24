@@ -34,9 +34,9 @@ pub fn tick(c: &mut Create) {
     if c.tick % 5 != 0 {
         return;
     }
-    let players = server::online_players();
+    let players = crate::world::players();
     c.reach.retain(|id, _| players.iter().any(|p| p.id == *id));
-    for p in players {
+    for p in players.iter() {
         let main = p.held_item.as_ref().is_some_and(|s| s.id == GRIP);
         let off = server::inventory(p.id).get(OFF_HAND).and_then(|s| s.as_ref()).is_some_and(|s| s.id == GRIP);
         let want = bonus(main as usize + off as usize);
