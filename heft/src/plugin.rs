@@ -4,8 +4,9 @@
 //! and they merge, burn and vanish as ever. Clients draw them floating and turning, though, and
 //! nothing can tell them not to. So nobody is shown the item itself, but item displays (one for
 //! each piece of its pile) that go where it goes, tumble while it falls and lie where it lands.
-//! On Bedrock the displays do not show (seen on an Xbox, 2026-12-24), so its players see the
-//! game's own floating items and no displays, until Flint has a way to draw them there.
+//! Bedrock players have displays of their own, which never glide: Flint draws those that do with
+//! a formula that a real Bedrock client gets wrong (an Xbox showed nothing, or the item beside
+//! its place, 2026-12-24). They turn a little every tick instead, and the client smooths the way.
 //! The displays are never saved, and the items are shown again when the plugin stops or their
 //! chunk goes out of play, so a world stays whole without the plugin.
 
@@ -22,7 +23,7 @@ const TAG: &str = "heft";
 /// Nobody's UUID. It is among those who see an item that we show our way, so that we know the
 /// item again after the server stopped short.
 const MARK: &str = "68656674-0000-4000-8000-000000000001";
-/// How long displays glide to where they are sent, in ticks.
+/// How long Java's displays glide to where they are sent, in ticks.
 const GLIDE: u32 = 2;
 /// A resting item is looked at every so many ticks, and thoroughly every so many.
 const LOOK: u64 = 2;
@@ -60,7 +61,10 @@ struct Item {
     lying: Lying,
     weight: Weight,
     stuff: Stuff,
-    pieces: Vec<i32>,
+    /// How many pieces its pile has, and the displays of them that each edition sees.
+    pile: usize,
+    java: Vec<i32>,
+    bedrock: Vec<i32>,
     state: State,
     at: Location,
     /// How it is turned, and how fast it tumbles.
@@ -92,13 +96,11 @@ struct Taken {
     until: u64,
 }
 
-/// Who sees what: UUIDs of players.
+/// Who sees what: the UUIDs of the players of each edition.
 #[derive(Default, PartialEq)]
 struct Viewers {
-    /// Bedrock players (and `MARK`) see the game's items.
-    items: Vec<String>,
-    /// Java players see the displays. (None: only they are here, so everybody does.)
-    displays: Option<Vec<String>>,
+    java: Vec<String>,
+    bedrock: Vec<String>,
 }
 
 impl Viewers {
@@ -108,11 +110,27 @@ impl Viewers {
             all.sort_unstable();
             all
         };
-        let mut items = on(Edition::Bedrock);
-        let displays = (!items.is_empty()).then(|| on(Edition::Java));
-        items.push(MARK.to_string());
-        Viewers { items, displays }
+        Viewers { java: on(Edition::Java), bedrock: on(Edition::Bedrock) }
     }
+
+    fn any(&self, e: Edition) -> bool {
+        !self.on(e).is_empty()
+    }
+
+    fn on(&self, e: Edition) -> &Vec<String> {
+        if e == Edition::Java { &self.java } else { &self.bedrock }
+    }
+
+    /// Who is to see the displays of an edition. (None: only its players are here, so all.)
+    fn see(&self, e: Edition) -> Option<&[String]> {
+        let other = if e == Edition::Java { Edition::Bedrock } else { Edition::Java };
+        self.any(other).then_some(self.on(e))
+    }
+}
+
+/// Nobody sees the game's own item.
+fn nobody() -> [String; 1] {
+    [MARK.to_string()]
 }
 
 /// Whether we took an item over once (it came back by another way: a portal, or a crash).
@@ -174,7 +192,7 @@ impl Item {
 
     /// Where a piece of the pile goes.
     fn place(&self, i: usize) -> Location {
-        let (off, turn) = shape::piled(i, self.pieces.len().max(1), &self.lying);
+        let (off, turn) = shape::piled(i, self.pile.max(1), &self.lying);
         let (sin, cos) = (self.yaw as f64).to_radians().sin_cos();
         let (x, z) = (off[0] as f64, off[2] as f64);
         // What tumbles or bobs turns about its middle, and needs room under it.
@@ -188,46 +206,62 @@ impl Item {
     }
 
     fn show(&self) {
-        for (i, &d) in self.pieces.iter().enumerate() {
-            server::teleport(d, self.place(i));
+        for all in [&self.java, &self.bedrock] {
+            for (i, &d) in all.iter().enumerate() {
+                server::teleport(d, self.place(i));
+            }
         }
     }
 
     fn hide(&mut self) {
-        for d in self.pieces.drain(..) {
+        for d in self.java.drain(..).chain(self.bedrock.drain(..)) {
             server::remove_entity(d);
         }
+    }
+
+    /// Whether an edition's displays are not as they should be: it has none and players to see
+    /// them, or something took them away (a `/kill`, another plugin).
+    fn lacks(&self, e: Edition, viewers: &Viewers) -> bool {
+        let all = if e == Edition::Java { &self.java } else { &self.bedrock };
+        viewers.any(e) && (all.is_empty() || all.iter().any(|&d| server::velocity(d).is_none()))
     }
 
     /// Make its displays. `stack` is the item as the world's data has it.
     fn draw(&mut self, stack: &str, most: usize, viewers: &Viewers) {
         self.hide();
+        self.pile = shape::pieces(self.count, most);
+        if viewers.any(Edition::Java) {
+            self.java = self.make(stack, GLIDE, viewers.see(Edition::Java));
+        }
+        if viewers.any(Edition::Bedrock) {
+            self.bedrock = self.make(stack, 0, viewers.see(Edition::Bedrock));
+        }
+    }
+
+    fn make(&self, stack: &str, glide: u32, seen_by: Option<&[String]>) -> Vec<i32> {
         let l = self.lying;
         let nbt = format!(
-            "{{item:{stack},item_display:\"ground\",teleport_duration:{GLIDE},shadow_radius:0.15f,shadow_strength:0.75f,Tags:[\"{TAG}\"],\
+            "{{item:{stack},item_display:\"ground\",teleport_duration:{glide},shadow_radius:0.15f,shadow_strength:0.75f,Tags:[\"{TAG}\"],\
              transformation:{{translation:[{}],left_rotation:[{}],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
             floats(&l.shift),
             floats(&l.turn),
         );
-        let n = shape::pieces(self.count, most);
-        // (Where each goes depends on how many there are.)
-        self.pieces = vec![0; n];
-        let places: Vec<Location> = (0..n).map(|i| self.place(i)).collect();
-        self.pieces.clear();
-        for at in places {
+        let mut made = Vec::with_capacity(self.pile);
+        for at in (0..self.pile).map(|i| self.place(i)) {
             match server::spawn_entity("minecraft:item_display", at, Some(&nbt)) {
                 Ok(d) => {
                     let _ = server::set_saved(d, false);
-                    if viewers.displays.is_some() {
-                        let _ = server::set_seen_by(d, viewers.displays.as_deref());
+                    if seen_by.is_some() {
+                        let _ = server::set_seen_by(d, seen_by);
                     }
                     // Entities made from data turn as the data says, not as the place does.
                     server::teleport(d, at);
-                    self.pieces.push(d);
+                    made.push(d);
                 }
                 Err(e) => server::log(LogLevel::Debug, &format!("no display for {}: {e}", self.kind)),
             }
         }
+        made
     }
 }
 
@@ -265,7 +299,7 @@ impl Heft {
             return;
         }
         let Some(raw) = snbt::field(&data, "Item") else { return };
-        if server::set_seen_by(e.id, Some(&self.viewers.items)).is_err() {
+        if server::set_seen_by(e.id, Some(&nobody())).is_err() {
             return;
         }
         let side = if self.random() < 0.5 { -1.0 } else { 1.0 };
@@ -277,7 +311,9 @@ impl Heft {
             lying: self.lying(&stack.id),
             weight: self.weigh(&stack.id),
             stuff: weight::stuff(&stack.id),
-            pieces: Vec::new(),
+            pile: 0,
+            java: Vec::new(),
+            bedrock: Vec::new(),
             state: State::Moving,
             at: e.location,
             yaw: self.random() * 360.0,
@@ -311,14 +347,15 @@ impl Heft {
         // (Clients make this sound themselves, but only for an item they know of.)
         let pitch = 1.4 + self.random() * 0.6;
         for near in server::online_players() {
-            if near.edition == Edition::Java && near.location.distance(&p.location) < 16.0 {
+            if near.location.distance(&p.location) < 16.0 {
                 server::play_sound("minecraft:entity.item.pickup", p.location, 0.2, pitch, Some(near.id));
             }
         }
-        for &d in &it.pieces {
+        let pieces: Vec<i32> = it.java.drain(..).chain(it.bedrock.drain(..)).collect();
+        for &d in &pieces {
             server::teleport(d, Location { yaw: it.yaw, pitch: it.pitch, ..p.location.offset(0.0, 0.8, 0.0) });
         }
-        self.taken.push(Taken { pieces: std::mem::take(&mut it.pieces), until: self.now + GLIDE as u64 });
+        self.taken.push(Taken { pieces, until: self.now + GLIDE as u64 });
     }
 
     /// It holds something else now, or more or less of it.
@@ -338,9 +375,9 @@ impl Heft {
         }
     }
 
-    /// Something took its displays away (a `/kill`, another plugin): it gets new ones.
+    /// It gets new displays if it has not all that it should have.
     fn mend(&mut self, it: &mut Item) {
-        if it.pieces.is_empty() || it.pieces.iter().any(|&d| server::velocity(d).is_none()) {
+        if it.lacks(Edition::Java, &self.viewers) || it.lacks(Edition::Bedrock, &self.viewers) {
             if let Some(data) = server::entity_data(it.id) {
                 if let Some(raw) = snbt::field(&data, "Item") {
                     it.draw(raw, self.cfg.pile, &self.viewers);
@@ -555,17 +592,25 @@ impl Heft {
         }
     }
 
-    /// Players came or went: each edition is to see its own kind of item.
+    /// Players came or went: each edition is to see its own displays. (Those of an edition that
+    /// had nobody here are made by `mend`, within a second and not all in one tick.)
     fn look_who_sees(&mut self, players: &[Player]) {
         let viewers = Viewers::of(players);
         if viewers == self.viewers {
             return;
         }
         self.viewers = viewers;
-        for it in self.items.values() {
-            let _ = server::set_seen_by(it.id, Some(&self.viewers.items));
-            for &d in &it.pieces {
-                let _ = server::set_seen_by(d, self.viewers.displays.as_deref());
+        for it in self.items.values_mut() {
+            for (e, all) in [(Edition::Java, &mut it.java), (Edition::Bedrock, &mut it.bedrock)] {
+                if self.viewers.any(e) {
+                    for &d in all.iter() {
+                        let _ = server::set_seen_by(d, self.viewers.see(e));
+                    }
+                } else {
+                    for d in all.drain(..) {
+                        server::remove_entity(d);
+                    }
+                }
             }
         }
     }
@@ -679,7 +724,7 @@ impl Plugin for Heft {
 
     fn on_command(&mut self, _sender: CommandSender, _command: String, _args: Vec<String>) -> Outcome {
         let rest = self.items.values().filter(|i| i.state == State::Resting).count();
-        let shown: usize = self.items.values().map(|i| i.pieces.len()).sum();
+        let shown: usize = self.items.values().map(|i| i.java.len() + i.bedrock.len()).sum();
         server::reply(&format!("{} items on the ground ({} at rest, {shown} pieces drawn), {} left alone. {:.2} ms a tick.", self.items.len(), rest, self.others.len(), self.last));
         Outcome::Allow
     }

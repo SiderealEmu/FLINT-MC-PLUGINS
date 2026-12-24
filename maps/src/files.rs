@@ -1,8 +1,10 @@
 //! The files of the map, written on another core. A disk that is busy keeps whoever writes waiting,
-//! at times for a fifth of a second and more, and the whole game would wait along.
+//! at times for a fifth of a second and more, and the whole game would wait along. Tiles are packed
+//! there too: that takes some milliseconds for each.
 
 use flint_plugin::prelude::*;
 use flint_plugin::warn;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -13,7 +15,10 @@ pub const CLEAR: &str = "clear";
 /// Where those lie until then.
 const OLD: &str = "/old";
 /// Files for one job, in bytes (one more may go over).
-const MOST: usize = 8 << 20;
+const MOST: usize = 4 << 20;
+/// So many bytes may be on their way as they are (a flat tile has 115 KB). When the disk is far behind,
+/// the rest is packed at once: a plugin has little memory.
+const WAIT_MOST: usize = 8 << 20;
 /// What waits is gathered for this many ticks, since each job starts a copy of the plugin.
 const EVERY: u64 = 10;
 
@@ -30,7 +35,9 @@ pub struct Files {
 
 impl Files {
     pub fn put(&mut self, path: String, data: Vec<u8>) {
-        self.waiting.insert(path, Rc::new(data));
+        let going = self.going.iter().flat_map(|g| g.1.values());
+        let full = self.waiting.values().chain(going).map(|d| d.len()).sum::<usize>() + data.len() > WAIT_MOST;
+        self.waiting.insert(path, Rc::new(if full { packed(&data).into_owned() } else { data }));
     }
 
     fn on_the_way(&self, path: &str) -> Option<&Rc<Vec<u8>>> {
@@ -155,9 +162,15 @@ pub fn run(input: &[u8]) -> Result<Vec<u8>, String> {
     Ok(write_all(&files).join("\n").into_bytes())
 }
 
+/// A file as it goes to the disk: tiles are deflated, what is so already or is no tile stays.
+pub fn packed(data: &[u8]) -> Cow<'_, [u8]> {
+    if data.starts_with(b"FM") { Cow::Owned(miniz_oxide::deflate::compress_to_vec_zlib(data, 6)) } else { Cow::Borrowed(data) }
+}
+
 fn write_all(files: &Waiting) -> Vec<String> {
+    let files = files.iter().map(|(path, data)| (path, packed(data)));
     // Often what changed in the world cannot be seen on the map.
-    let new = files.iter().filter(|(path, data)| std::fs::read(path).ok().as_ref() != Some(*data));
+    let new = files.filter(|(path, data)| std::fs::read(path).ok().as_deref() != Some(&**data));
     new.filter(|(path, data)| match write(path, data) {
         Ok(()) => true,
         Err(e) => {

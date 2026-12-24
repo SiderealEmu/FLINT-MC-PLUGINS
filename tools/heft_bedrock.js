@@ -34,13 +34,14 @@ function rcon() {
 async function main() {
   const r = await rcon()
   const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: NAME, raknetBackend: 'jsp-raknet', version: '1.26.70' })
-  let items = [], shown = new Map(), gone = new Set(), taken = [], sounds = [], start, closed = null
+  let poses = new Map(), items = [], shown = new Map(), gone = new Set(), taken = [], sounds = [], start, closed = null
   c.on('packet', d => {
     const { name, params: p } = d.data
     if (name === 'add_item_entity') items.push(p)
     if (name === 'add_entity') shown.set(String(p.runtime_id), p)
     if (name === 'remove_entity') { shown.delete(String(p.entity_id_self)); gone.add(String(p.entity_id_self)) }
     if (name === 'take_item_entity') taken.push(p)
+    if (name === 'animate_entity') for (const id of p.runtime_entity_ids || []) poses.set(String(id), [...(poses.get(String(id)) || []), text(p)])
     if (/sound/.test(name)) sounds.push(p)
   })
   c.on('error', e => { bad++; console.log('ERR', e && e.message) })
@@ -57,18 +58,25 @@ async function main() {
   await r.cmd(at + 'summon item ~ ~2 ~4 {Item:{id:"minecraft:iron_sword",count:1},PickupDelay:900s}')
   await r.cmd(at + 'summon item ~2 ~2 ~4 {Item:{id:"minecraft:stone",count:64},PickupDelay:900s}')
   await sleep(2000)
-  // Item displays do not show on a real device: Bedrock players get the game's own items.
-  check('both items are sent as the game\'s own', items.length === 2, items)
-  check('with what they hold', items.every(p => p.item && p.item.network_id !== 0), items)
-  check('and no stand-ins beside them', foxes().length === 0, [...shown.values()].map(p => p.entity_type))
+  // Flint draws an item display as an invisible fox that holds the item.
+  check('nobody is shown the game\'s own items', items.length === 0, items)
+  const lie = foxes()
+  check('one sword and a pile of three stones lie there', lie.length === 4, [...shown.values()].map(p => p.entity_type))
+  // One that glides is sent a formula (`v.f_…`) that a real Xbox gets wrong.
+  check('they tumble', lie.some(id => (poses.get(id) || []).length > 12), lie.map(id => (poses.get(id) || []).length))
+  check('without ever gliding', lie.every(id => (poses.get(id) || []).length && !poses.get(id).some(t => t.includes('v.f_'))), lie.map(id => (poses.get(id) || []).pop()))
+  const last = lie.map(id => (poses.get(id) || []).length)
+  await sleep(700)
+  check('and are told nothing more once they lie', lie.every((id, i) => (poses.get(id) || []).length === last[i]), last)
   check('landing is heard', sounds.length > 0, sounds)
   await r.cmd('kill @e[type=item]')
   await sleep(500)
-  check('they go when the items do', items.every(p => gone.has(String(p.runtime_entity_id))), [items, [...gone]])
+  check('they go when the items do', foxes().length === 0, foxes())
   sounds = []
   await r.cmd(at + 'summon item ~ ~0.5 ~0.5 {Item:{id:"minecraft:diamond",count:2}}')
   await sleep(1200)
-  check('picking up works', taken.length === 1 && /diamond/.test(await r.cmd(`data get entity ${NAME} Inventory`)), taken)
+  check('and leave nothing behind', foxes().length === 0, foxes())
+  check('picking up works', /diamond/.test(await r.cmd(`data get entity ${NAME} Inventory`)), taken)
   check('still connected', !closed, closed)
   c.close(); r.end()
   console.log(bad ? `${bad} FAILED` : 'all passed')

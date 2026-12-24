@@ -1,6 +1,6 @@
 [package]
 name = "whatsit"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "Shows the name of the block or mob a player looks at, with the tool for it and what it is doing"
 authors = ["Flint MC plugins"]

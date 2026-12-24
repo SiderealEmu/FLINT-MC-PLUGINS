@@ -120,14 +120,21 @@ impl Viewer {
         }
     }
 
-    fn show(&mut self, id: i32, line: Line, now: u64) {
+    fn show(&mut self, id: i32, edition: Edition, line: Line, now: u64) {
         if self.place != self.choice.place {
             self.hide(id);
             self.place = self.choice.place;
         }
         let same = self.shown.as_ref() == Some(&line);
         match self.place {
-            Place::Top if !same => server::set_boss_bar(id, BAR, &BossBar::new(&line.text, line.progress).color(line.color)),
+            Place::Top if !same => {
+                // Flint shows Bedrock a changed bar as if it were new, and the game keeps the
+                // words of the one that is there already. So that one goes first.
+                if edition == Edition::Bedrock && self.shown.is_some() {
+                    server::remove_boss_bar(id, BAR);
+                }
+                server::set_boss_bar(id, BAR, &BossBar::new(&line.text, line.progress).color(line.color));
+            }
             Place::Hotbar if !same || now >= self.said + SAY_AGAIN => {
                 server::send_action_bar(id, &line.text);
                 self.said = now;
@@ -264,7 +271,7 @@ impl Whatsit {
             match line {
                 Some(line) => {
                     v.missed = 0;
-                    v.show(p.id, line, now);
+                    v.show(p.id, p.edition, line, now);
                 }
                 None => {
                     v.missed = v.missed.saturating_add(1);
