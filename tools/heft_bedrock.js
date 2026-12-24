@@ -34,14 +34,13 @@ function rcon() {
 async function main() {
   const r = await rcon()
   const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: NAME, raknetBackend: 'jsp-raknet', version: '1.26.70' })
-  let items = [], shown = new Map(), held = new Map(), poses = new Map(), sounds = [], start, closed = null
+  let items = [], shown = new Map(), gone = new Set(), taken = [], sounds = [], start, closed = null
   c.on('packet', d => {
     const { name, params: p } = d.data
     if (name === 'add_item_entity') items.push(p)
     if (name === 'add_entity') shown.set(String(p.runtime_id), p)
-    if (name === 'remove_entity') { shown.delete(String(p.entity_id_self)); held.delete(String(p.entity_id_self)) }
-    if (name === 'mob_equipment') held.set(String(p.runtime_entity_id), p.item)
-    if (name === 'animate_entity') for (const id of p.runtime_entity_ids) poses.set(String(id), (poses.get(String(id)) || 0) + 1)
+    if (name === 'remove_entity') { shown.delete(String(p.entity_id_self)); gone.add(String(p.entity_id_self)) }
+    if (name === 'take_item_entity') taken.push(p)
     if (/sound/.test(name)) sounds.push(p)
   })
   c.on('error', e => { bad++; console.log('ERR', e && e.message) })
@@ -58,22 +57,18 @@ async function main() {
   await r.cmd(at + 'summon item ~ ~2 ~4 {Item:{id:"minecraft:iron_sword",count:1},PickupDelay:900s}')
   await r.cmd(at + 'summon item ~2 ~2 ~4 {Item:{id:"minecraft:stone",count:64},PickupDelay:900s}')
   await sleep(2000)
-  check('the floating item is never sent', items.length === 0, items)
-  check('its place is taken by one piece for the sword and three for the stone', foxes().length === 4, [...shown.values()].map(p => p.entity_type))
-  check('each piece holds what it shows', foxes().every(id => held.get(id) && held.get(id).network_id !== 0), [...held])
-  check('and is turned the way it lies', foxes().every(id => poses.get(id) > 1), [...poses])
-  const before = [...poses.values()].reduce((a, b) => a + b, 0)
-  await sleep(1500)
-  const after = [...poses.values()].reduce((a, b) => a + b, 0)
-  check('what lies still costs no packets', after === before, [before, after])
+  // Item displays do not show on a real device: Bedrock players get the game's own items.
+  check('both items are sent as the game\'s own', items.length === 2, items)
+  check('with what they hold', items.every(p => p.item && p.item.network_id !== 0), items)
+  check('and no stand-ins beside them', foxes().length === 0, [...shown.values()].map(p => p.entity_type))
   check('landing is heard', sounds.length > 0, sounds)
   await r.cmd('kill @e[type=item]')
   await sleep(500)
-  check('they go when the items do', foxes().length === 0, foxes())
+  check('they go when the items do', items.every(p => gone.has(String(p.runtime_entity_id))), [items, [...gone]])
   sounds = []
   await r.cmd(at + 'summon item ~ ~0.5 ~0.5 {Item:{id:"minecraft:diamond",count:2}}')
   await sleep(1200)
-  check('picking up works, and is heard', foxes().length === 0 && sounds.length > 0 && /diamond/.test(await r.cmd(`data get entity ${NAME} Inventory`)), [foxes(), sounds])
+  check('picking up works', taken.length === 1 && /diamond/.test(await r.cmd(`data get entity ${NAME} Inventory`)), taken)
   check('still connected', !closed, closed)
   c.close(); r.end()
   console.log(bad ? `${bad} FAILED` : 'all passed')
