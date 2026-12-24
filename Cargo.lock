@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
