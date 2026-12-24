@@ -354,8 +354,9 @@ dependencies = [
 
 [[package]]
 name = "lastlight"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
+ "crowd",
  "dims",
  "flint-plugin 0.67.0",
  "panels",
