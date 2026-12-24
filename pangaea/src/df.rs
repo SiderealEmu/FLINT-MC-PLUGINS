@@ -40,6 +40,18 @@ pub fn lerp(alpha: impl Into<Value>, first: impl Into<Value>, second: impl Into<
     json!({"type": "minecraft:lerp", "alpha": alpha.into(), "first": first.into(), "second": second.into()})
 }
 
+/// `then` where `of` is from `from` up to (not at) `to`, `other` elsewhere. Where nothing of a
+/// chunk is in that range the server never works `then` out, which is what this is for.
+pub fn within(of: impl Into<Value>, from: f64, to: f64, then: impl Into<Value>, other: impl Into<Value>) -> Value {
+    json!({"type": "minecraft:range_choice", "input": of.into(), "min_inclusive": from, "max_exclusive": to, "when_in_range": then.into(), "when_out_of_range": other.into()})
+}
+
+/// `f(at)` where `at`, which is never below 0, is not 0. It has to be 0 where `at` is.
+pub fn only_at(at: Value, f: impl FnOnce(Value) -> Value) -> Value {
+    let at = cache(at);
+    within(at.clone(), f32::MIN_POSITIVE as f64, 1e6, f(at), 0.0)
+}
+
 /// A noise that is the same at every height. `scale`: noise units per block.
 pub fn flat_noise(id: &str, scale: f64) -> Value {
     json!({"type": "minecraft:noise", "noise": id, "xz_scale": scale, "y_scale": 0.0, "shift_x": "minecraft:shift_x", "shift_z": "minecraft:shift_z"})
