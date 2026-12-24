@@ -9,6 +9,7 @@
 //! the tick's time is up.
 
 use crate::config::{self, Config, DIMENSIONS};
+use crate::files::Files;
 use crate::mesh;
 use crate::scan::{Chunk, Cut};
 use crate::tile::Tile;
@@ -22,6 +23,11 @@ pub const ZOOMS: u8 = 6;
 /// Chunks kept to look at again (their neighbours need them): some 100 KB each.
 const CHUNKS: usize = 110;
 const TILES: usize = 48;
+/// So many tiles more may stay in memory while their files are behind: packing one takes some
+/// milliseconds, so that is done one by one, in the time there is for drawing.
+const TILES_BEHIND: usize = 16;
+/// How long a look at what changed may take to read tiles.
+const LOOK: Duration = Duration::from_millis(5);
 /// Files changed lately that browsers are told of.
 const NEWS: usize = 2000;
 /// Land this close to a player (in chunks) may be on their minimap.
@@ -77,7 +83,9 @@ struct Saved {
     meshes: Vec<(Place, u16)>,
 }
 
-const STATE: &str = "/state.json";
+pub const STATE: &str = "/state.json";
+/// Where the tiles are.
+const TILES_AT: &str = "/web/tiles/";
 
 pub struct Renderer {
     dims: Vec<u8>,
@@ -85,7 +93,7 @@ pub struct Renderer {
     three_d: bool,
     budget: Duration,
     /// The same while land near a player is missing.
-    near_budget: Duration,
+    pub near_budget: Duration,
     /// Time drawn over the budget, taken off the next ticks'.
     owed: Duration,
     delay: u64,
@@ -116,6 +124,7 @@ pub struct Renderer {
     /// Chunks drawn since the plugin started.
     pub drawn: u64,
     dirty: bool,
+    files: Files,
 }
 
 fn div(v: i32, by: i32) -> i32 {
@@ -128,22 +137,6 @@ pub fn tile_file(k: TileKey) -> String {
 
 fn mesh_file(dim: u8, x: i32, z: i32) -> String {
     format!("{}/3d/{x}_{z}.fmt", DIMENSIONS[dim as usize].1)
-}
-
-fn write(file: &str, data: &[u8]) {
-    let path = format!("/web/tiles/{file}");
-    // Put in place whole, so that no browser reads half a file.
-    let part = format!("{path}.part");
-    let done = std::fs::write(&part, data)
-        .or_else(|_| {
-            // The folder is not there yet.
-            std::fs::create_dir_all(path.rsplit_once('/').map_or("/", |p| p.0))?;
-            std::fs::write(&part, data)
-        })
-        .and_then(|()| std::fs::rename(&part, &path));
-    if let Err(e) = done {
-        flint_plugin::warn!("cannot write {path}: {e}");
-    }
 }
 
 impl Renderer {
@@ -174,6 +167,7 @@ impl Renderer {
             news_count: 0,
             drawn: 0,
             dirty: false,
+            files: Files::default(),
             dims,
         };
         if let Some(s) = std::fs::read(STATE).ok().and_then(|b| serde_json::from_slice::<Saved>(&b).ok()) {
@@ -250,11 +244,24 @@ impl Renderer {
         if !self.dirty && !always {
             return;
         }
-        for k in self.unsaved.keys().copied().collect::<Vec<_>>() {
-            self.write_tile(k);
+        let mut tiles: BTreeMap<Place, u64> = self.whole.clone();
+        let mut zooms = self.zooms.clone();
+        if always {
+            for k in self.unsaved.keys().copied().collect::<Vec<_>>() {
+                self.write_tile(k);
+            }
+            zooms.clone_from(&self.zooms);
+        } else {
+            // Their files come one by one. Should the server crash before, they are drawn again.
+            for (dim, layer, zoom, x, z) in self.unsaved.keys().copied() {
+                if zoom == 0 {
+                    tiles.insert((dim, x, z), u64::MAX);
+                } else {
+                    zooms.insert((dim, layer, zoom, x, z), 15);
+                }
+            }
         }
         self.dirty = false;
-        let mut tiles: BTreeMap<Place, u64> = self.whole.clone();
         self.changed.iter().for_each(|(k, w)| *tiles.entry(*k).or_default() |= w.now | w.later);
         let mut meshes: BTreeMap<Place, u16> = self.meshes.iter().map(|(k, m)| (*k, m.0)).collect();
         if let Some((k, m)) = self.mesh_job {
@@ -263,26 +270,37 @@ impl Renderer {
         let s = Saved {
             tiles: tiles.into_iter().collect(),
             regions: self.regions.iter().copied().collect(),
-            zooms: self.zooms.iter().map(|(k, m)| (*k, *m)).collect(),
+            zooms: zooms.into_iter().collect(),
             begun: self.begun.clone(),
             meshes: meshes.into_iter().collect(),
         };
-        if let Err(e) = std::fs::write(STATE, serde_json::to_vec(&s).unwrap_or_default()) {
-            flint_plugin::warn!("cannot write state.json: {e}");
+        self.files.put(STATE.into(), serde_json::to_vec(&s).unwrap_or_default());
+        if always {
+            self.files.finish();
         }
+    }
+
+    /// The job that wrote files is over.
+    pub fn written(&mut self, job: u32, end: Result<Vec<u8>, String>) {
+        let files = self.files.done(job, end);
+        self.tell(files);
     }
 
     /// Ask the server what changed: the chunks (dimension, x, z).
     pub fn look_for_changes(&mut self) -> Vec<(u8, i32, i32)> {
         let mut all = Vec::new();
+        let from = Instant::now();
         for d in self.dims.clone() {
             let news = server::changed_chunks(DIMENSIONS[d as usize].0, self.seen.get(&d).copied().unwrap_or(0));
             self.seen.insert(d, news.upto);
             for c in news.chunks {
                 self.chunks.remove(&(d, c.x, c.z));
                 let at = (d, div(c.x, 8), div(c.z, 8));
-                // Land that is on no map yet does not wait.
-                let new = self.tile((d, Layer::Surface, 0, at.1, at.2)).is_none_or(|t| !t.has((c.x & 7) as usize, (c.z & 7) as usize));
+                // Land that is on no map yet does not wait. (Nor does what there is no time to
+                // look up.)
+                let k = (d, Layer::Surface, 0, at.1, at.2);
+                let late = !self.tiles.contains_key(&k) && from.elapsed() >= LOOK;
+                let new = late || self.tile(k).is_none_or(|t| !t.has((c.x & 7) as usize, (c.z & 7) as usize));
                 let (clock, delay) = (self.clock, self.delay);
                 let w = self.changed.entry(at).or_default();
                 if new {
@@ -297,6 +315,8 @@ impl Renderer {
                 all.push((d, c.x, c.z));
             }
         }
+        // It comes off the time for drawing.
+        self.owed += from.elapsed();
         all
     }
 
@@ -304,6 +324,8 @@ impl Renderer {
     /// first.
     pub fn work(&mut self, players: &[(u8, i32, i32)]) {
         self.clock += 1;
+        let files = self.files.tick();
+        self.tell(files);
         if self.budget.is_zero() {
             return;
         }
@@ -341,7 +363,7 @@ impl Renderer {
     /// One piece of work; false when nothing waits.
     fn step(&mut self, players: &[(u8, i32, i32)]) -> bool {
         let oldest = self.unsaved.iter().min_by_key(|(_, since)| **since).map(|(k, since)| (*k, self.clock - since));
-        if let Some((k, _)) = oldest.filter(|o| o.1 >= GATHER_MOST) {
+        if let Some((k, _)) = oldest.filter(|o| o.1 >= GATHER_MOST || self.unsaved.len() > TILES / 2) {
             self.write_tile(k);
             return true;
         }
@@ -417,7 +439,7 @@ impl Renderer {
             self.want_mesh(dim, mx, mz);
             // A change on a chunk's edge opens or shuts its neighbour's side.
             for (nx, nz) in [(div(x - 1, 2), mz), (div(x + 1, 2), mz), (mx, div(z - 1, 2)), (mx, div(z + 1, 2))] {
-                if (nx, nz) != (mx, mz) && std::fs::exists(format!("/web/tiles/{}", mesh_file(dim, nx, nz))).unwrap_or(false) {
+                if (nx, nz) != (mx, mz) && self.files.exists(&format!("{TILES_AT}{}", mesh_file(dim, nx, nz))) {
                     self.want_mesh(dim, nx, nz);
                 }
             }
@@ -452,22 +474,15 @@ impl Renderer {
         self.mesh_job = (rest != 0).then_some((at, rest));
         let around: mesh::Around = std::array::from_fn(|i| self.chunk(dim, near(i as i32).0, near(i as i32).1));
         if let Some(data) = mesh::build(&around, dim == NETHER) {
-            let file = mesh_file(dim, mx, mz);
-            // Often what changed cannot be seen.
-            if std::fs::read(format!("/web/tiles/{file}")).ok().as_deref() != Some(&data[..]) {
-                write(&file, &data);
-                self.tell(file);
-            }
+            self.files.put(format!("{TILES_AT}{}", mesh_file(dim, mx, mz)), data);
         }
     }
 
-    /// Write the file of a tile that changed in memory.
+    /// Have the file of a tile written that changed in memory.
     fn write_tile(&mut self, k: TileKey) {
         self.unsaved.remove(&k);
         let Some((Some(tile), _)) = self.tiles.get(&k) else { return };
-        let file = tile_file(k);
-        write(&file, &tile.encode());
-        self.tell(file);
+        self.files.put(format!("{TILES_AT}{}", tile_file(k)), tile.encode());
         let (dim, layer, zoom, x, z) = k;
         if zoom + 1 < ZOOMS {
             *self.zooms.entry((dim, layer, zoom + 1, div(x, 2), div(z, 2))).or_default() |= 1 << ((z & 1) * 2 + (x & 1));
@@ -495,11 +510,14 @@ impl Renderer {
         true
     }
 
-    fn tell(&mut self, file: String) {
-        self.news_count += 1;
-        self.news.push_back((self.news_count, file));
-        if self.news.len() > NEWS {
-            self.news.pop_front();
+    /// These files are new: browsers get to know.
+    fn tell(&mut self, files: Vec<String>) {
+        for file in files.iter().filter_map(|f| f.strip_prefix(TILES_AT)) {
+            self.news_count += 1;
+            self.news.push_back((self.news_count, file.into()));
+            if self.news.len() > NEWS {
+                self.news.pop_front();
+            }
         }
     }
 
@@ -517,7 +535,7 @@ impl Renderer {
     }
 
     /// Whether a chunk can be had without reading it.
-    pub fn has_chunk(&self, dim: u8, x: i32, z: i32) -> bool {
+    fn has_chunk(&self, dim: u8, x: i32, z: i32) -> bool {
         self.chunks.contains_key(&(dim, x, z))
     }
 
@@ -530,14 +548,17 @@ impl Renderer {
         }
         if self.tiles.len() >= TILES {
             // What goes from memory must be in its file.
-            for k in oldest(&self.tiles, TILES / 8 + 1) {
-                if self.unsaved.contains_key(&k) {
-                    self.write_tile(k);
-                }
-                self.tiles.remove(&k);
+            let old = oldest(&self.tiles, self.tiles.len());
+            let (behind, there): (Vec<TileKey>, Vec<TileKey>) = old.into_iter().partition(|k| self.unsaved.contains_key(k));
+            for k in there.iter().take(TILES / 8 + 1) {
+                self.tiles.remove(k);
+            }
+            if let Some(k) = behind.first().filter(|_| self.tiles.len() >= TILES + TILES_BEHIND) {
+                self.write_tile(*k);
+                self.tiles.remove(k);
             }
         }
-        let t = std::fs::read(format!("/web/tiles/{}", tile_file(k))).ok().and_then(|b| Tile::decode(&b)).map(Rc::new);
+        let t = self.files.read(&format!("{TILES_AT}{}", tile_file(k))).and_then(|b| Tile::decode(&b)).map(Rc::new);
         self.tiles.insert(k, (t.clone(), clock));
         t
     }

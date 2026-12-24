@@ -1,0 +1,16 @@
+# `dims` once more, for the newer Flint interface that maps is built with. To be dropped when the
+# workspace's own `flint-plugin` is at 0.80 or later.
+[package]
+name = "dims-newer"
+version = "0.1.0"
+edition = "2024"
+description = "dims, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "dims"
+path = "../../../dims/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "f8f6becd36b6be509e8a1b5690e667f72443e318" }

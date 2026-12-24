@@ -8,6 +8,7 @@
 
 pub mod colors;
 pub mod config;
+pub mod files;
 pub mod markers;
 pub mod mesh;
 pub mod minimap;
@@ -25,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
+use std::time::Instant;
 use tile::{SIDE, Tile};
 
 const PAGES: [(&str, &str, &str); 6] = [
@@ -87,6 +89,10 @@ struct Maps {
     land: HashMap<(u8, u8, i32, i32), (Option<Rc<Tile>>, Rc<Vec<u32>>, u64)>,
     /// Chunks cut at a height, for minimaps under ground.
     slices: HashMap<Slice, (Rc<Vec<u32>>, u64)>,
+    /// Until when minimaps may make new pieces of land in this tick, and whether they made one:
+    /// there is always time for the first.
+    until: Instant,
+    made: bool,
     tick: u64,
     markers_sent: u64,
     /// News numbers of the last half minute, one a second.
@@ -205,7 +211,13 @@ impl Maps {
 
     // ---------- minimaps ----------
 
-    /// The colours of a flat tile.
+    /// No time is left in this tick to make a new piece of land for a minimap. The next picture
+    /// has it, or the one after.
+    fn late(&self) -> bool {
+        self.made && Instant::now() >= self.until
+    }
+
+    /// The colours of a flat tile, as they were or none at all when there is no time.
     fn land(&mut self, dim: u8, zoom: u8, x: i32, z: i32) -> Option<Rc<Vec<u32>>> {
         let k = (dim, zoom, x, z);
         if zoom == 0
@@ -214,6 +226,9 @@ impl Maps {
             *used = self.tick;
             return Some(c.clone());
         }
+        if self.late() {
+            return self.land.get(&k).map(|l| l.1.clone());
+        }
         let tile = self.render.tile((dim, Layer::Surface, zoom, x, z))?;
         if let Some((Some(of), c, used)) = self.land.get_mut(&k)
             && Rc::ptr_eq(of, &tile)
@@ -221,6 +236,7 @@ impl Maps {
             *used = self.tick;
             return Some(c.clone());
         }
+        self.made = true;
         let c = Rc::new(minimap::colored(&tile));
         self.land.insert(k, ((zoom > 0).then_some(tile), c.clone(), self.tick));
         Some(c)
@@ -238,17 +254,15 @@ impl Maps {
         }
     }
 
-    fn slice(&mut self, dim: u8, x: i32, z: i32, feet: i32, may_draw: &mut u32) -> Option<Rc<Vec<u32>>> {
+    fn slice(&mut self, dim: u8, x: i32, z: i32, feet: i32) -> Option<Rc<Vec<u32>>> {
         if let Some((c, used)) = self.slices.get_mut(&(dim, x, z, feet)) {
             *used = self.tick;
             return Some(c.clone());
         }
-        // A chunk that must be read first counts for more.
-        let cost = if self.render.has_chunk(dim, x, z) { 1 } else { 4 };
-        if *may_draw < cost {
+        if self.late() {
             return None;
         }
-        *may_draw -= cost;
+        self.made = true;
         let c = self.render.chunk(dim, x, z)?;
         let c = Rc::new(minimap::cave(&c, feet));
         self.slices.insert((dim, x, z, feet), (c.clone(), self.tick));
@@ -262,13 +276,12 @@ impl Maps {
         // Tiles of land, or chunks of caves; `size` blocks each, `scale` blocks to a cell.
         let zoom = v.scale.trailing_zeros() as u8;
         let size = if cave.is_some() { 16 } else { SIDE as i32 * v.scale };
-        let mut may_draw = 24;
         let (x1, z1) = (x0 + v.n * v.scale - 1, z0 + v.n * v.scale - 1);
         for tz in z0.div_euclid(size)..=z1.div_euclid(size) {
             for tx in x0.div_euclid(size)..=x1.div_euclid(size) {
                 let land = match cave {
                     // The last height's picture stands in until this one's is drawn.
-                    Some((feet, before)) => self.slice(dim, tx, tz, feet, &mut may_draw).or_else(|| self.slices.get(&(dim, tx, tz, before)).map(|s| s.0.clone())),
+                    Some((feet, before)) => self.slice(dim, tx, tz, feet).or_else(|| self.slices.get(&(dim, tx, tz, before)).map(|s| s.0.clone())),
                     None => self.land(dim, zoom, tx, tz),
                 };
                 let Some(land) = land else { continue };
@@ -758,6 +771,8 @@ impl Plugin for Maps {
             drafts: HashMap::new(),
             land: HashMap::new(),
             slices: HashMap::new(),
+            until: Instant::now(),
+            made: false,
             tick: 0,
             markers_sent: 0,
             news_marks: Vec::new(),
@@ -813,6 +828,8 @@ impl Plugin for Maps {
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.tick += 1;
         let t = self.tick;
+        // As much for the minimaps as the land near players may take.
+        (self.until, self.made) = (Instant::now() + 2 * self.render.near_budget, false);
         if t == 1 {
             // Now that every plugin is there: they may have markers to send.
             server::publish("maps:ready", "");
@@ -861,6 +878,15 @@ impl Plugin for Maps {
         if self.land.len() > 100 {
             self.land.retain(|_, l| l.2 + 40 > t);
         }
+        Outcome::Allow
+    }
+
+    fn run_job(name: String, input: Vec<u8>) -> Result<Vec<u8>, String> {
+        if name == files::JOB { files::run(&input) } else { Err(format!("maps has no job {name}")) }
+    }
+
+    fn on_job_done(&mut self, job: u32, _name: String, end: Result<Vec<u8>, String>) -> Outcome {
+        self.render.written(job, end);
         Outcome::Allow
     }
 
