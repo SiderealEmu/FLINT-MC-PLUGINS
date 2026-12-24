@@ -50,7 +50,8 @@ async function main() {
   await new Promise((resolve, reject) => { c.once('spawn', resolve); setTimeout(() => reject(new Error('no spawn after 20 s')), 20000) })
   c.queue('set_local_player_as_initialized', { runtime_entity_id: start.runtime_entity_id })
   await sleep(1000)
-  for (const l of ['difficulty peaceful', 'gamerule spawn_mobs false', 'kill @e[type=!player]', `gamemode survival ${NAME}`, `tp ${NAME} 0.5 ~ 0.5 0 0`, `clear ${NAME}`]) await r.cmd(l)
+  // (What the animals drop goes too: it would lie there as well.)
+  for (const l of ['difficulty peaceful', 'gamerule spawn_mobs false', 'kill @e[type=!player]', 'kill @e[type=item]', `gamemode survival ${NAME}`, `tp ${NAME} 0.5 ~ 0.5 0 0`, `clear ${NAME}`]) await r.cmd(l)
   await sleep(500)
   const foxes = () => [...shown].filter(([, p]) => p.entity_type === 'minecraft:fox').map(([id]) => id)
   items = []; sounds = []
