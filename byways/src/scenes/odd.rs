@@ -384,7 +384,7 @@ pub async fn bees(s: Stage) -> bool {
             let to = l.offset(a.cos() * (0.9 + n as f64 * 0.12), 1.5 + (a * 1.7).sin() * 0.5, a.sin() * (0.9 + n as f64 * 0.12));
             s.move_to(*b, Location { yaw: facing(&to, &l), pitch: 0.0, ..to });
         }
-        if beat % 28 == 0 {
+        if beat.is_multiple_of(28) {
             s.sound("entity.bee.loop_aggressive", &l, 1.6, 1.0);
         }
         if beat % 40 == 20

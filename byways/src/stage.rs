@@ -518,9 +518,21 @@ impl Stage {
 
     /// A block that is only a picture of one: its middle and its foot are at the place.
     pub fn block(&self, block: &str, at: Location, size: [f64; 3]) -> Who {
+        self.leaning(block, at, size, 0.0, (at, at))
+    }
+
+    /// The same, leaning so far (radians) up towards the first of two places, seen from the second.
+    pub fn leaning(&self, block: &str, at: Location, size: [f64; 3], lean: f64, (up, from): (Location, Location)) -> Who {
         let [x, y, z] = size;
-        let bright = if ["lantern", "campfire", "froglight", "glowstone", "magma", "candle"].iter().any(|b| block.contains(b)) { ",brightness:{sky:15,block:15}" } else { "" };
-        let data = format!("{{block_state:{}{bright},view_range:3f,teleport_duration:4,transformation:{{translation:[{}f,0f,{}f],left_rotation:[0f,0f,0f,1f],scale:[{x}f,{y}f,{z}f],right_rotation:[0f,0f,0f,1f]}}}}", state(block), -x / 2.0, -z / 2.0);
+        let (dx, dz) = (up.x - from.x, up.z - from.z);
+        // About the z axis what lies to the east goes up, about the x axis what lies to the north.
+        let along_x = dx.abs() >= dz.abs();
+        let lean = if along_x { lean * dx.signum() } else { -lean * dz.signum() };
+        let (sin, cos) = lean.sin_cos();
+        let (half, turn) = ((lean / 2.0).cos(), (lean / 2.0).sin());
+        let ([tx, ty, tz], [qx, qz]) = if along_x { ([-x / 2.0 * cos, -x / 2.0 * sin, -z / 2.0], [0.0, turn]) } else { ([-x / 2.0, z / 2.0 * sin, -z / 2.0 * cos], [turn, 0.0]) };
+        let bright = if ["lantern", "campfire", "froglight", "glowstone", "magma", "candle"].iter().any(|b| block.contains(b)) { ",brightness:{sky:15,block:15}" } else { self.light() };
+        let data = format!("{{block_state:{}{bright},view_range:3f,teleport_duration:4,transformation:{{translation:[{tx}f,{ty}f,{tz}f],left_rotation:[{qx}f,0f,{qz}f,{half}f],scale:[{x}f,{y}f,{z}f],right_rotation:[0f,0f,0f,1f]}}}}", state(block));
         self.put("minecraft:block_display", Location { yaw: 0.0, pitch: 0.0, ..at }, &data)
     }
 
@@ -550,10 +562,18 @@ impl Stage {
         let _ = server::merge_entity_data(who.0, &format!("{{block_state:{}}}", state(block)));
     }
 
+    /// The light on things in the open. The game takes it from the block a thing begins in, and
+    /// against a slope that is earth, where it is dark.
+    fn light(&self) -> &'static str {
+        use crate::scenes::Place;
+        let open = crate::scenes::named(self.0.id).is_some_and(|s| matches!(s.place, Place::Road | Place::Shore | Place::Sea | Place::Aloft));
+        if open { ",brightness:{sky:15,block:0}" } else { "" }
+    }
+
     /// An item that stands upright (`flat`: lies) at a place.
     pub fn item(&self, item: &str, at: Location, size: f64, flat: bool) -> Who {
         let turn = if flat { "[0.7071f,0f,0f,0.7071f]" } else { "[0f,0f,0f,1f]" };
-        let data = format!("{{item:{{id:\"{item}\",count:1}},item_display:\"fixed\",teleport_duration:4,Rotation:[{}f,0f],transformation:{{translation:[0f,0.03f,0f],left_rotation:{turn},scale:[{size}f,{size}f,{size}f],right_rotation:[0f,0f,0f,1f]}}}}", at.yaw);
+        let data = format!("{{item:{{id:\"{item}\",count:1}},item_display:\"fixed\",teleport_duration:4{},Rotation:[{}f,0f],transformation:{{translation:[0f,0.03f,0f],left_rotation:{turn},scale:[{size}f,{size}f,{size}f],right_rotation:[0f,0f,0f,1f]}}}}", self.light(), at.yaw);
         self.put("minecraft:item_display", at, &data)
     }
 
@@ -571,6 +591,13 @@ impl Stage {
         let who = self.put("minecraft:interaction", Location { yaw: 0.0, pitch: 0.0, ..at }, &format!("{{width:{wide}f,height:{high}f,response:1b}}"));
         self.0.names.borrow_mut().push((who, name.into()));
         who
+    }
+
+    /// Sits somebody down with their seat at a place. It goes when what comes back is removed.
+    pub fn seat(&self, who: Who, at: Location) -> Who {
+        let stool = self.put("minecraft:text_display", at, "{text:{text:\"\"},background:0}");
+        let _ = server::mount(who.0, stool.0);
+        stool
     }
 
     /// Something of the encounter goes.

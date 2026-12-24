@@ -73,7 +73,7 @@ pub fn footing(l: &Location, reach: i32) -> Option<Location> {
     (0..=reach).flat_map(|n| if n == 0 { vec![0] } else { vec![n, -n] }).find_map(|dy| {
         let feet = at.offset(0, dy, 0);
         let ok = firm(&server::get_block(feet.offset(0, -1, 0))) && open(&server::get_block(feet)) && open(&server::get_block(feet.offset(0, 1, 0)));
-        ok.then(|| Location { y: feet.y as f64, ..*l })
+        ok.then_some(Location { y: feet.y as f64, ..*l })
     })
 }
 
@@ -84,7 +84,7 @@ pub fn seabed(l: &Location, reach: i32) -> Option<Location> {
     let wet = |p: BlockPos| matches!(short(&server::get_block(p)), "water" | "seagrass" | "tall_seagrass" | "kelp" | "kelp_plant");
     (-1..=reach).find_map(|down| {
         let feet = at.offset(0, -down, 0);
-        (wet(feet) && wet(feet.offset(0, 1, 0)) && firm(&server::get_block(feet.offset(0, -1, 0)))).then(|| Location { y: feet.y as f64, ..*l })
+        (wet(feet) && wet(feet.offset(0, 1, 0)) && firm(&server::get_block(feet.offset(0, -1, 0)))).then_some(Location { y: feet.y as f64, ..*l })
     })
 }
 

@@ -470,7 +470,7 @@ pub async fn mapmaker(s: Stage) -> bool {
     let id = server::biome(s.at().block());
     let here = crate::plugin::nice(&id);
     let mut names: Vec<String> = ["Windswept Swamp", "Lesser Desert", "Mostly Forest", "Upper Meadow", "Some Hills"].iter().map(|n| n.to_string()).filter(|n| *n != here).collect();
-    let mut picks = vec![here.clone(), names.remove(s.below(names.len())), names.remove(s.below(names.len()))];
+    let mut picks = [here.clone(), names.remove(s.below(names.len())), names.remove(s.below(names.len()))];
     picks.swap(0, s.below(3));
     let shown: Vec<&str> = picks.iter().map(String::as_str).collect();
     match s.ask(linnea, "First. What do people call this bit of land?", &shown).await {

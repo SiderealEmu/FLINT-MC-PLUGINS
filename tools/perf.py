@@ -409,6 +409,18 @@ def fathoms(s):
     s.go_on(b)
 
 
+def byways(s):
+    everyday(s)
+    s.con("time set noon")
+    # Five people in the middle of something, each a good way from the next.
+    for i, scene in enumerate(["cart", "toll", "flute", "giant", "wolves"]):
+        b = survivor(s, 400 + 300 * i, 0)
+        b.run("effect give @s resistance infinite 4 true", 0.1)
+        b.pump(1.5)
+        b.run(f"byways start {scene}", 0.3)
+        s.go_on(b, says(f"byways start {scene}", wait=30.0))
+
+
 def guide(s):
     everyday(s)
     for _ in range(3):
@@ -718,6 +730,7 @@ FLAT, LAND, WATER = {}, {"level": "normal"}, {"layers": SEA}
 SCENES = {
     "armsmaster": (armsmaster, FLAT, []),
     "biometitles": (fly, LAND, []),
+    "byways": (byways, FLAT, []),
     "compendium": (compendium, FLAT, []),
     "create": (create, FLAT, []),
     "daybreak": (everyday, FLAT, []),

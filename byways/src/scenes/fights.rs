@@ -100,10 +100,14 @@ fn armour(s: &Stage) -> usize {
 }
 
 pub async fn toll(s: Stage) -> bool {
-    s.block("oak_fence", s.on(-2.0, 1.4), [1.0; 3]);
-    s.block("oak_fence", s.on(2.0, 1.4), [1.0; 3]);
+    let bar = s.on(0.0, 1.4).offset(0.0, 0.85, 0.0);
+    for side in [-2.0, 2.0] {
+        // On uneven ground the one post is longer than the other.
+        let foot = s.on(side, 1.4);
+        s.block("oak_fence", foot, [1.0, (bar.y + 0.2 - foot.y).max(0.7), 1.0]);
+    }
     let sideways = matches!(((s.at().yaw.rem_euclid(360.0) + 45.0) / 90.0) as i32 % 4, 0 | 2);
-    s.block("stripped_birch_wood", s.on(0.0, 1.4).offset(0.0, 0.85, 0.0), if sideways { [4.6, 0.2, 0.2] } else { [0.2, 0.2, 4.6] });
+    s.block("stripped_birch_wood", bar, if sideways { [4.6, 0.2, 0.2] } else { [0.2, 0.2, 4.6] });
     let magpie = s.person("magpie", "Magpie", s.on(0.0, 0.0));
     s.holds(magpie, "minecraft:iron_axe");
     let men = [s.person("robber_a", "Hob", s.on(-2.2, -0.8)), s.person("robber_b", "Little Hob", s.on(2.2, -0.8))];
@@ -315,8 +319,18 @@ pub async fn knight(s: Stage) -> bool {
 pub async fn giant(s: Stage) -> bool {
     s.reach(110.0);
     let bed = s.at();
-    let giant = s.still("giant", "", bed, NpcPose::Sleeping);
+    // He dozes sitting up, against a rock: the game shows nobody who lies down from farther than
+    // 13 blocks, however big he is.
+    let giant = s.still("giant", "", Location { pitch: 48.0, ..bed }, NpcPose::Standing);
     let _ = server::set_attribute(giant.0, "minecraft:scale", 5.0);
+    let stool = s.seat(giant, bed.offset(0.0, 0.25, 0.0));
+    s.block("mossy_cobblestone", s.on(0.4, -3.1), [6.4, 2.6, 3.0]);
+    s.block("stone", s.on(-0.9, -3.3), [3.6, 4.4, 2.6]);
+    s.block("andesite", s.on(3.4, -2.9), [2.2, 1.7, 2.0]);
+    // What he sits on is his blanket, and he is particular about it.
+    for (k, wool) in ["red_wool", "yellow_wool", "red_wool", "orange_wool", "red_wool", "orange_wool", "red_wool", "yellow_wool", "red_wool"].into_iter().enumerate() {
+        s.block(wool, s.on((k % 3) as f64 * 2.6 - 2.6, (k / 3) as f64 * 2.6 - 0.4), [2.6, 0.08, 2.6]);
+    }
     // His bag lies by his feet, and it is bigger than a house cat's.
     let bag = s.on(5.5, 4.5);
     s.block("brown_wool", bag, [1.6, 1.3, 1.6]);
@@ -375,12 +389,14 @@ pub async fn giant(s: Stage) -> bool {
     .await;
     if !woke {
         if looted {
-            s.hint("§7Behind you he turns over, and snores on.");
+            s.hint("§7Behind you he scratches his ear, and snores on.");
             s.wait(80).await;
         }
         return looted;
     }
     s.sound("entity.ravager.roar", &bed, 6.0, 0.5);
+    s.remove(stool);
+    s.move_to(giant, bed.offset(0.0, 0.1, 0.0));
     if let Some(n) = server::get_npc(giant.0) {
         let _ = server::set_npc(giant.0, &Npc { pose: NpcPose::Standing, immovable: false, name: Some("A giant".into()), ..n });
     }

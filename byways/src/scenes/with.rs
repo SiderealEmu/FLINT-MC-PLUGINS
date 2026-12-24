@@ -659,7 +659,7 @@ pub async fn one_missing(s: Stage) -> bool {
         let turn = [70.0, -100.0, 170.0][k] + s.unit() * 40.0;
         let up = 25.0 + s.unit() * 25.0;
         let far = 15.0;
-        let star = Location { y: p.y + 1.6 + (up as f64).to_radians().tan() * far, ..along(&p, p.yaw as f64 + turn, far) };
+        let star = Location { y: p.y + 1.6 + up.to_radians().tan() * far, ..along(&p, p.yaw as f64 + turn, far) };
         s.turn(ilvane, &star);
         s.swing(ilvane);
         s.mutter(ilvane, ["There! Up there! Quick!", "Other way! OTHER way!", "Behind you! It's laughing!"][k]);
@@ -911,7 +911,7 @@ pub async fn bounty(s: Stage) -> bool {
         None => s.foe("byways:robber", name, den),
     };
     s.leave_to(vex, &along(&den, back + 180.0, 12.0), 1.1);
-    s.hint(&format!("§7Something moves over there. It has not seen you yet."));
+    s.hint("§7Something moves over there. It has not seen you yet.");
     let won = s.beaten(&[foe], 4_800).await;
     if !won {
         return true;

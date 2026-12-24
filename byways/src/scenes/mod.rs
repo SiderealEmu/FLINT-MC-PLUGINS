@@ -156,26 +156,26 @@ fn cart_of(s: &Stage, right: f64, front: f64, down: bool, load: &[&str]) {
     let sideways = matches!(((s.at().yaw.rem_euclid(360.0) + 45.0) / 90.0) as i32 % 4, 0 | 2);
     let size = |long: f64, high: f64, deep: f64| if sideways { [long, high, deep] } else { [deep, high, long] };
     let tilt = |x: f64| if down { 0.35 + (x + 1.2) * 0.2 } else { 0.6 };
-    for x in [-1.2, -0.4, 0.4, 1.2] {
-        s.block("spruce_planks", at(x, tilt(x), 0.0), size(0.8, 0.15, 1.3));
-        for z in [-0.65, 0.65] {
-            s.block("stripped_spruce_wood", at(x, tilt(x) + 0.15, z), size(0.8, 0.35, 0.1));
-        }
+    // Without its wheel it hangs to one side as a whole.
+    let lean = if down { 0.2f64.atan() } else { 0.0 };
+    let bed = |block: &str, l: flint_plugin::Location, size: [f64; 3]| s.leaning(block, l, size, lean, (at(1.0, 0.0, 0.0), at(0.0, 0.0, 0.0)));
+    bed("spruce_planks", at(0.0, tilt(0.0), 0.0), size(3.2, 0.15, 1.3));
+    for z in [-0.65, 0.65] {
+        bed("stripped_spruce_wood", at(0.0, tilt(0.0) + 0.15, z), size(3.2, 0.35, 0.1));
     }
     for (x, z) in [(1.0, 0.8), (1.0, -0.8), (-1.0, -0.8), (-1.0, 0.8)] {
         if down && x < 0.0 && z > 0.0 {
             // This one lies beside it.
             s.block("dark_oak_trapdoor[half=bottom,open=false]", at(-1.9, 0.0, 1.3), [0.9, 0.9, 0.9]);
         } else {
-            let y = if down && x < 0.0 { -0.35 } else { 0.0 };
-            s.block("dark_oak_planks", at(x, y + 0.1, z), size(0.9, 0.7, 0.12));
-            s.block("dark_oak_planks", at(x, y, z), size(0.6, 0.9, 0.12));
+            s.block("dark_oak_planks", at(x, 0.1, z), size(0.9, 0.7, 0.12));
+            s.block("dark_oak_planks", at(x, 0.0, z), size(0.6, 0.9, 0.12));
         }
     }
-    s.block("stripped_spruce_wood", at(2.2, tilt(1.6), 0.0), size(1.4, 0.12, 0.12));
+    bed("stripped_spruce_wood", at(2.2, tilt(2.2), 0.0), size(1.4, 0.12, 0.12));
     for (n, l) in load.iter().enumerate() {
         let x = -1.0 + n as f64 * 0.8;
-        s.block(l, at(x, tilt(x) + 0.15, 0.0), [0.65; 3]);
+        bed(l, at(x, tilt(x) + 0.15, 0.0), [0.65; 3]);
     }
 }
 
