@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "daybreak"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "flint-plugin 0.67.0",
  "serde_json",
