@@ -80,7 +80,15 @@ def main():
     def tiles():
         """Each block of water that is shown: x and z of its corner, how wide it is, and how high it is going to be."""
         what = {}
-        for t in op.run(f"execute as {WAVE} run data get entity @s", 1.5):
+        # A thousand answers take the bot a while to read. They are all there once the next command is answered.
+        told = list(op.run(f"execute as {WAVE} run data get entity @s", 0.5)) + list(op.run("execute if entity @s", 0.3))
+        for _ in range(40):
+            if any("Test passed" in t for t in told[-3:]):
+                break
+            op.pump(0.3)
+            told += op.chat
+            op.chat.clear()
+        for t in told:
             at = re.search(r"Pos: \[(-?[\d.E-]+)d, (-?[\d.E-]+)d, (-?[\d.E-]+)d\]", t)
             of = re.search(r"groundswell:(?:mild|warm|cold)(\d+)", t)
             turn = re.search(r"Rotation: \[(-?[\d.E-]+)f", t)
@@ -138,10 +146,7 @@ def main():
     expect(least > 0.3, f"every block goes up and down ({least:.2f} at least)")
 
     # The water of the world stays as it is.
-    # (The bot may still be reading what the blocks answered.)
-    flat = []
-    for _ in range(10):
-        flat = flat or [t for t in op.run(f"execute if blocks 380 {SEA - 1} 380 410 {SEA} 410 380 {SEA - 3} 380 all", 1.0) if "Test" in t]
+    flat = op.run(f"execute if blocks 380 {SEA - 1} 380 410 {SEA} 410 380 {SEA - 3} 380 all", 1.0)
     expect(any("passed" in t for t in flat), f"the world's water does not change ({' '.join(flat)[-80:]})")
 
     # An empty boat.
