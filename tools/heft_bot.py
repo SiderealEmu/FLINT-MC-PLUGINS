@@ -9,19 +9,24 @@ HeftOp at level 4:
     python3 tools/heft_bot.py <flint tools folder> <host> <port> <outdir>
 """
 
+import hashlib
 import json
 import re
 import sys
 import time
+import uuid
 
-if sys.argv[1] == "ops":
-    import hashlib
-    import uuid
 
+
+def op_id():
     h = bytearray(hashlib.md5(b"OfflinePlayer:HeftOp").digest())
     h[6] = (h[6] & 0x0F) | 0x30
     h[8] = (h[8] & 0x3F) | 0x80
-    print(json.dumps([{"uuid": str(uuid.UUID(bytes=bytes(h))), "name": "HeftOp", "level": 4, "bypassesPlayerLimit": False}]))
+    return bytes(h)
+
+
+if sys.argv[1] == "ops":
+    print(json.dumps([{"uuid": str(uuid.UUID(bytes=op_id())), "name": "HeftOp", "level": 4, "bypassesPlayerLimit": False}]))
     sys.exit(0)
 
 sys.path.insert(0, sys.argv[1])
@@ -70,7 +75,9 @@ def main():
     expect(len(pos) == 3 and abs(pos[1] - fy - 1 / 64) < 0.01 and turn[-1] == 0, f"a sword lies flat on the ground ({pos}, {turn})")
     expect(count("item_display") == 4, "a stack of stone is a pile of three")
     seen = "".join(op.run('data get entity @e[type=item,limit=1] flint:seen_by', 0.3))
-    expect("[]" in seen, f"the game's own item is not shown ({seen})")
+    # (Only a made-up player and those on Bedrock see it.)
+    me = "[I; " + ", ".join(str(int.from_bytes(op_id()[i : i + 4], "big", signed=True)) for i in range(0, 16, 4)) + "]"
+    expect("[I; 1751475828, 16384, -2147483648, 1]" in seen and me not in seen, f"the game's own item is not shown ({seen})")
 
     drop("stone", 2.7, fy + 0.2, 5.5)
     drop("iron_sword", 4.5, fy + 0.5, 5.5, 1, 'NoGravity:1b,PickupDelay:32767s,Tags:["shop"]')
