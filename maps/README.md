@@ -4,7 +4,7 @@ A minimap on the screen in the game, and a map of the world for browsers, flat a
 It works for Java and Bedrock players, with nothing to install on their side.
 
 Maps is an original plugin with its own drawing, icons and web page. It needs a Flint server
-with plugin API 0.67.
+with plugin API 0.85 or newer.
 
 ## Setting it up
 
@@ -92,7 +92,8 @@ Where a player last died is marked on their own minimap.
 change: `/plugins reload`. The ones that matter most:
 
 - `render.budget_ms` (6): how much of each 50 ms tick may go into drawing. A step that takes
-  longer is made up for by drawing less in the next ticks.
+  longer is made up for by drawing less in the next ticks. The files are written on another
+  core, so a slow disk does not hold up the game.
 - `render.near_budget_ms` (15): the same while land near a player is missing on their minimap.
 - `render.three_d` (on): the 3D view takes 1 to 3 MB for every 512 by 512 blocks, more than
   all the rest.

@@ -143,10 +143,11 @@ def main():
     expect([w["id"] for w in s["worlds"]] == ["overworld", "the_nether", "the_end"], "the web map knows the worlds")
     expect(b"<canvas" in get(""), "the page is there")
     key = f"overworld/surface/0/{x // 128}_{z // 128}.fmt"
-    t = until(op, lambda: tile(key), 40)
+    # (The file is there once some of its chunks are; the one the player is in may come later.)
+    i = (z % 128) * 128 + x % 128
+    t = until(op, lambda: (lambda t: t if t and t[1][i] else None)(tile(key)), 40)
     expect(t is not None, "the land around the player gets drawn")
     # A block set by command shows after the delay.
-    i = (z % 128) * 128 + x % 128
     high = t[2][i] + 3
     op.run(f"setblock {x} {high} {z} minecraft:gold_block")
     seen = lambda: (lambda t: t[0][t[1][i]] == "gold_block" and t[2][i] == high)(tile(key))
