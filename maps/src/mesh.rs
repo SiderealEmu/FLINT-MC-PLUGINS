@@ -1,8 +1,8 @@
 //! Tiles of the 3D map: the blocks of 32 by 32 columns (2 by 2 chunks) that can be seen from
 //! the open, each with the sides that show. The web page builds the picture from them.
 //!
-//! A file is packed as `tile::pack` does it, marked `FMV1`, with the header `{"p": [...]}`:
-//! what the blocks look like, each `shape;top colour;side colour`. A shape is
+//! A file is made as `tile::join` does it and packed like the flat ones, marked `FMV1`, with the
+//! header `{"p": [...]}`: what the blocks look like, each `shape;top colour;side colour`. A shape is
 //!
 //! - `c` a full block, `g` a full block to see through, `w` water, `x` two crossed planes;
 //! - `b` and boxes in sixteenths of a block, `x0,y0,z0,x1,y1,z1` with `/` between them.
@@ -14,7 +14,7 @@
 
 use crate::colors::{self, Biome, Rgb};
 use crate::scan::{Chunk, Kind};
-use crate::tile::pack;
+use crate::tile::join;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -39,7 +39,7 @@ const WATER: u8 = 4;
 /// Part of the roof that is cut off: not shown.
 const CUT: u8 = 8;
 
-/// The file of a 3D tile; None when there is nothing to show. `roof`: cut the bedrock roof
+/// The file of a 3D tile, not packed yet; None when there is nothing to show. `roof`: cut the bedrock roof
 /// off (the Nether).
 pub fn build(around: &Around, roof: bool) -> Option<Vec<u8>> {
     let own = [5, 6, 9, 10].map(|i| around[i].as_ref());
@@ -156,7 +156,7 @@ pub fn build(around: &Around, roof: bool) -> Option<Vec<u8>> {
             body[p * n + i] = v;
         }
     }
-    Some(pack(b"FMV1", &Header { p: &looks }, &body))
+    Some(join(b"FMV1", &Header { p: &looks }, &body))
 }
 
 /// The y from which down a column is open to the view from above, until something solid.
@@ -386,7 +386,7 @@ mod tests {
     use crate::scan::tests::chunk;
 
     fn read(file: &[u8]) -> Vec<(usize, i32, usize, u32, String, u8)> {
-        let raw = miniz_oxide::inflate::decompress_to_vec_zlib(file).unwrap();
+        let raw = file;
         assert_eq!(&raw[..4], b"FMV1");
         let head = u32::from_le_bytes(raw[4..8].try_into().unwrap()) as usize;
         let looks: serde_json::Value = serde_json::from_slice(&raw[8..8 + head]).unwrap();
