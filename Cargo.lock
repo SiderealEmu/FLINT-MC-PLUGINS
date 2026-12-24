@@ -493,8 +493,9 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
+ "crowd",
  "dims",
  "feats",
  "flint-plugin 0.67.0",
