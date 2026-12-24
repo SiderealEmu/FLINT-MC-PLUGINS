@@ -10,7 +10,8 @@ plugins/ with its settings as they come, and ops.json naming HorizonOp at level 
     python3 tools/horizons_bot.py <flint tools folder> <host> <port> <outdir> [<seconds> [<server's pid>]]
 
 With <seconds> it also asks for land as fast as it comes for that long, and tells how much that
-was; with the server's process number also how much work it was for the server.
+was; with the server's process number also how much work it was for the server. (WIDEST=9 in the
+environment for a plugin that has no wider sections.)
 """
 
 import json
@@ -171,7 +172,7 @@ def built(op, mod):
 
 
 def load(op, mod, secs, pid):
-    """Asks for the land around, the nearest first and coarser farther away, up to 100 sections at a
+    """Asks for the land around, the nearest first and coarser farther away, up to 40 sections at a
     time as the mod may."""
     work = lambda: sum(map(int, open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[11:13])) / os.sysconf("SC_CLK_TCK")
     todo, reach = [], mod.settings * 16
@@ -190,10 +191,11 @@ def load(op, mod, secs, pid):
         else:
             todo.append((away, level, x, z))
 
-    around = reach // 512 + 1
+    top = int(os.environ.get("WIDEST", 10))
+    around = reach // (1 << top) + 1
     for x in range(-around, around + 1):
         for z in range(-around, around + 1):
-            cover(9, int(op.pos[0] // 512) + x, int(op.pos[2] // 512) + z)
+            cover(top, int(op.pos[0] // (1 << top)) + x, int(op.pos[2] // (1 << top)) + z)
     todo.sort()
     print(f"  all the land around is {len(todo)} sections")
     levels = {}
@@ -201,7 +203,7 @@ def load(op, mod, secs, pid):
     mod.no.clear()
     began, before, waiting = time.time(), work() if pid else 0, set()
     while time.time() - began < secs and (todo or waiting):
-        while todo and len(waiting) < 100:
+        while todo and len(waiting) < 40:
             _, level, x, z = todo.pop(0)
             request = mod.ask(x, z, level=level)
             levels[request] = level
@@ -212,6 +214,7 @@ def load(op, mod, secs, pid):
     size = sum(map(len, mod.land.values()))
     chunks = sum(16 << 2 * (levels[r] - 6) for r in mod.land if r in levels)
     print(f"  {n} sections in {took:.0f} s ({chunks / took:.0f} chunks/s), {size / n / 1000:.1f} kB each, {len(mod.no)} refused")
+    expect(not mod.no, "none of it is refused")
     if pid:
         used = work() - before
         print(f"  the server worked {used:.1f} s for it, {used / chunks * 1000:.1f} ms a chunk")
