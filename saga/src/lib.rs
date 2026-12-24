@@ -18,6 +18,7 @@ mod progress;
 mod rng;
 mod screens;
 mod shop;
+mod smoke;
 mod story;
 mod taken;
 mod village;

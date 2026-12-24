@@ -70,6 +70,28 @@ pub fn mobs() -> Vec<CustomMob> {
     ]
 }
 
+/// The puffs of `smoke`: a thin one is a large one with more holes.
+fn smoke() -> Vec<CustomModel> {
+    macro_rules! puff {
+        ($name:literal, $shape:literal, $side:literal) => {
+            CustomModel::new($name, include_str!(concat!("../assets/smoke/", $shape, ".json")))
+                .texture("side", include_bytes!(concat!("../assets/smoke/", $side, ".png")))
+        };
+    }
+    let thick = |m: CustomModel| m.texture("top", include_bytes!("../assets/smoke/top.png")).texture("under", include_bytes!("../assets/smoke/under.png"));
+    let thin = |m: CustomModel| m.texture("top", include_bytes!("../assets/smoke/thin.png")).texture("under", include_bytes!("../assets/smoke/thin.png"));
+    vec![
+        thick(puff!("smoke_small_a", "small_a", "side")),
+        thick(puff!("smoke_small_b", "small_b", "side")),
+        thick(puff!("smoke_middle_a", "middle_a", "side")),
+        thick(puff!("smoke_middle_b", "middle_b", "side")),
+        thick(puff!("smoke_large_a", "large_a", "side")),
+        thick(puff!("smoke_large_b", "large_b", "side")),
+        thin(puff!("smoke_thin_a", "large_a", "thin")),
+        thin(puff!("smoke_thin_b", "large_b", "thin")),
+    ]
+}
+
 pub fn content() -> Content {
     let mut c = panels::content(Content::new(), "saga", &ICONS);
     let item = |name: &str, shown: &str, png: &[u8]| CustomItem::new(name, shown, png);
@@ -83,6 +105,9 @@ pub fn content() -> Content {
     }
     for m in mobs() {
         c = c.mob(m);
+    }
+    for m in smoke() {
+        c = c.model(m);
     }
     for (name, nbt) in BUILDINGS {
         c = c.world_file(&format!("saga/structure/{name}.nbt"), nbt);

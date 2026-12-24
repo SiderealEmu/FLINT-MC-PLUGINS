@@ -105,6 +105,18 @@ async function main() {
   const save = (f, name) => { if (process.argv[4]) fs.writeFileSync(`${process.argv[4]}/${name}.json`, JSON.stringify(f)) }
   const names = p => p.map(x => x && x.name)
   const people = () => [...(got.add_player || []), ...(got.add_entity || [])]
+  // The smoke is there as actors that move, over the head of whoever stands 70 blocks away, and
+  // no number of blocks says where to go.
+  await run('/effect give BedLook minecraft:slow_falling 30 0 true')
+  await run(`/tp BedLook ${at[0] + 70} ${at[1] + 40} ${at[2]}`, 9000)
+  const puffs = (got.add_entity || []).filter(p => /smoke_/.test(p.entity_type))
+  const ways = puffs.map(p => {
+    const to = (got.move_entity || []).filter(m => m.runtime_entity_id === p.runtime_id).map(m => m.position)
+    return to.length > 9 ? Math.hypot(to[to.length - 1].x - to[0].x, to[to.length - 1].y - to[0].y, to[to.length - 1].z - to[0].z) : 0
+  })
+  check('smoke drifts over the land', puffs.length > 20 && ways.filter(w => w > 2).length > 15, [puffs.length, Math.max(...ways), puffs[0]])
+  const side = () => (got.set_score || []).flatMap(p => p.entries || []).map(e => e.custom_name || '').join(' ').replace(/§./g, '')
+  check('the smoke leads, not a number', !/\d+ blocks/.test(side()), side().slice(-160))
   await run(`/tp BedLook ${at[0]} ${at[1] + 1} ${at[2] + 5}`, 4500)
   const board = (got.set_score || []).flatMap(p => p.entries || []).map(e => e.custom_name || '').join(' ').replace(/§./g, '')
   check('the board says what to do', board.includes('Talk to Maren') || board.includes('Smoke on the Wind'), board.slice(-160))
@@ -119,7 +131,7 @@ async function main() {
   let f = await shown()
   save(f, 'talk')
   const flat = x => JSON.stringify(x).replace(/§./g, '')
-  check('using her begins the talk, on a drawn screen', f.title && f.title.startsWith('flint:') && flat(f).includes('a person'), f)
+  check('using her begins the talk, on a drawn screen', f.title && f.title.startsWith('flint:') && flat(f).includes('anybody'), f)
   let pages = 0, named = false
   while (form && pages < 12) {
     pages++
