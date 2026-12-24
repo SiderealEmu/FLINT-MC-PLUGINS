@@ -20,6 +20,10 @@ pub struct Entry {
     pub st: State,
 }
 
+/// Ticks in which a click again on the same block with the same item is the same click
+/// (counted from the last one, so a button held down counts once).
+const CLICK_REPEAT: u64 = 8;
+
 #[derive(Default)]
 pub struct Create {
     pub parts: HashMap<Key, Entry>,
@@ -158,6 +162,9 @@ pub struct Create {
     /// The block each player last used glue on, and when: Bedrock sends a click again
     /// while the button is held, which must not count as the other corner.
     pub glue_last: HashMap<i32, (Key, u64)>,
+    /// The block each player's last click that Create answered was on, with what item and
+    /// when (see `on_interact`).
+    pub click_last: HashMap<i32, (Key, String, u64)>,
     /// Where a player's run of track starts (sneak-using track).
     pub track_start: HashMap<i32, Key>,
     pub chassis: HashMap<Key, crate::contraption::Chassis>,
@@ -1429,6 +1436,26 @@ impl Plugin for Create {
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        // Bedrock sends a click on a block again every few ticks while the button is held,
+        // and a tap can come as two: a click on the block Create just answered, with the same
+        // item, soon after, is that same click. Without this a slime ball held on a chassis
+        // made every side sticky and glue took one block. Cranks and valve handles are meant
+        // to be held.
+        let clicked = block.map(|pos| (state::key(&pos), world::id(&server::get_block(pos)).to_string()));
+        let held = item.as_ref().map(|i| i.id.clone()).unwrap_or_default();
+        let held_on = clicked.as_ref().is_some_and(|(_, b)| b == "create:hand_crank" || b.ends_with("valve_handle"));
+        let now = self.tick;
+        if let (Some((k, _)), false) = (&clicked, held_on) {
+            if let Some((last, item_then, at)) = self.click_last.get_mut(&player.id) {
+                if last == k && *item_then == held && now.saturating_sub(*at) < CLICK_REPEAT {
+                    // Still held: the button counts once however long it is held.
+                    *at = now;
+                    return Outcome::Cancel;
+                }
+            }
+        }
+        let id = player.id;
+        let out = (|| -> Outcome {
         if crate::gadgets::interact(self, &player, hand, item.as_ref(), block) {
             return Outcome::Cancel;
         }
@@ -2101,6 +2128,11 @@ impl Plugin for Create {
             }
         }
         Outcome::Allow
+        })();
+        if let (Some((k, _)), false, Outcome::Cancel, Hand::MainHand) = (clicked, held_on, out, hand) {
+            self.click_last.insert(id, (k, held, now));
+        }
+        out
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {

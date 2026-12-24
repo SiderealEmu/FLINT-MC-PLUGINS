@@ -619,6 +619,7 @@ pub fn land(c: &mut Create, id: i32) -> bool {
         let k = (dim, place(r));
         c.chassis.insert(k, Chassis { sticky, range: ch.range });
         save_chassis(c, &k);
+        show_sticky(c, &k);
     }
     let moved: Vec<((String, Pos), String)> = MOVING_FILTERS.with(|m| {
         let mut m = m.borrow_mut();
@@ -1205,6 +1206,41 @@ pub fn tops(set: &HashSet<Pos>) -> Vec<Pos> {
     set.iter().filter(|p| !set.contains(&p.offset(Dir::Up))).copied().collect()
 }
 
+/// The end of a linear chassis's own picture that faces `d` (top or bottom), the chassis lying
+/// along `axis`: the picture has its top up and is turned as a log is.
+fn picture_side(axis: Axis, d: Dir) -> &'static str {
+    use Dir::*;
+    match (axis, d) {
+        (Axis::Y, Up) | (Axis::Z, North) | (Axis::X, East) => "top",
+        _ => "bottom",
+    }
+}
+
+/// The chassis at `k` shows slime on its sticky sides.
+pub fn show_sticky(c: &Create, k: &Key) {
+    let pos = state::block_pos(k);
+    let now = server::get_block(pos);
+    if !is_chassis(world::id(&now)) {
+        return;
+    }
+    let axis = axis_of(&now);
+    let ch = chassis_of(c, k.0, k.1);
+    let mut want = now.clone();
+    let sides: Vec<Dir> = Dir::ALL.into_iter().filter(|d| glueable(&now, *d)).collect();
+    if world::id(&now) == RADIAL {
+        let n = sides.iter().filter(|d| ch.sticky & bit(**d) != 0).count();
+        want = world::with_prop(&want, "sticky", if n == 0 { "none" } else if n == sides.len() { "all" } else { "some" });
+    } else {
+        for d in sides {
+            let prop = format!("sticky_{}", picture_side(axis, d));
+            want = world::with_prop(&want, &prop, if ch.sticky & bit(d) != 0 { "true" } else { "false" });
+        }
+    }
+    if want != now {
+        let _ = server::set_block(pos, &want);
+    }
+}
+
 /// A chassis or glue block changed: chassis are remembered with their sticky sides.
 pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     let k = state::key(&pos);
@@ -1236,6 +1272,9 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str)
             }
             c.chassis.insert(k, ch);
             save_chassis(c, &k);
+            show_sticky(c, &k);
+            let sides: Vec<&str> = Dir::ALL.into_iter().filter(|d| ch.sticky & bit(*d) != 0).map(|d| d.name()).collect();
+            server::send_action_bar(player.id, &format!("§6Chassis§7: sticky §f{}", if sides.is_empty() { "nowhere".to_string() } else { sides.join(", ") }));
             let sound = if slime { "minecraft:block.slime_block.place" } else { "minecraft:block.slime_block.break" };
             server::play_sound(sound, state::block_pos(&k).center(), 0.5, 1.0, None);
             return true;
