@@ -1,0 +1,19 @@
+[package]
+name = "testbench"
+version = "0.1.0"
+edition = "2024"
+description = "Test Bench for Flint: operators start look-and-tell tests from a menu instead of typing commands, and answer with buttons"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dims = { workspace = true }
+flint-plugin = { workspace = true }
+panels = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
+worlds = { workspace = true }

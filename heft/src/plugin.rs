@@ -14,6 +14,7 @@ use crate::config::{self, Config};
 use crate::shape::{self, Lying};
 use crate::snbt;
 use crate::weight::{self, Stuff, Weight};
+use crowd::Ball;
 use flint_plugin::prelude::*;
 use flint_plugin::{BlockPos, ChunkPos, Command, CommandSender, Edition, LogLevel, TeleportCause};
 use std::collections::{HashMap, HashSet};
@@ -38,8 +39,6 @@ const PUSHED_FOR: u64 = 20;
 /// again. (Their chunk may be saved any moment then, and the world is to keep them as they were.)
 const REACH: f64 = 48.0;
 const LEAVE: f64 = 60.0;
-/// Players this near one another are looked around as one.
-const TOGETHER: f64 = 24.0;
 /// New items this near a player are found soonest.
 const CLOSE: f64 = 16.0;
 /// At most this many sounds of landing in one tick.
@@ -151,8 +150,8 @@ pub struct Heft {
     blocks: HashMap<String, bool>,
     /// Where the players are, and where there is still to look for items around them.
     places: Vec<Location>,
-    close: Vec<(Location, f64)>,
-    wide: Vec<(Location, f64)>,
+    close: Vec<Ball>,
+    wide: Vec<Ball>,
     now: u64,
     dispensed: u64,
     thuds: usize,
@@ -573,21 +572,30 @@ impl Heft {
             self.look_who_sees(&players);
             self.places = players.iter().map(|p| p.location).collect();
             self.leave_far(&self.places.clone());
-            self.close = crowd::groups(&self.places, TOGETHER);
+            self.close = crowd::balls(&self.places, CLOSE);
             if now % 20 == 0 {
-                self.wide = crowd::groups(&self.places, TOGETHER);
+                self.wide = crowd::balls(&self.places, REACH);
             }
         }
         // As many a tick as it takes to be through with them in time.
         let share = |left: usize, ticks: u64| left.div_ceil(ticks as usize);
-        let close = share(self.close.len(), 5 - now % 5);
         let wide = share(self.wide.len(), 20 - now % 20);
-        let turn: Vec<(Location, f64, f64)> = (self.close.drain(..close).map(|(at, spread)| (at, spread, CLOSE))).chain(self.wide.drain(..wide).map(|(at, spread)| (at, spread, REACH))).collect();
-        for (middle, spread, reach) in turn {
-            for e in server::entities_near(middle, reach + spread) {
-                if e.kind == "minecraft:item" && !self.items.contains_key(&e.id) && self.places.iter().any(|p| p.distance(&e.location) <= reach) {
-                    self.adopt(&e, false);
-                }
+        for ball in self.wide.drain(..wide).collect::<Vec<_>>() {
+            self.look_at(ball, REACH);
+            // What is in it has been seen by now.
+            self.close.retain(|c| !ball.holds(c));
+        }
+        let close = share(self.close.len(), 5 - now % 5);
+        for ball in self.close.drain(..close).collect::<Vec<_>>() {
+            self.look_at(ball, CLOSE);
+        }
+    }
+
+    /// Take on the items there that are within `reach` of a player.
+    fn look_at(&mut self, ball: Ball, reach: f64) {
+        for e in server::entities_near(ball.middle, ball.radius) {
+            if e.kind == "minecraft:item" && !self.items.contains_key(&e.id) && self.places.iter().any(|p| p.distance(&e.location) <= reach) {
+                self.adopt(&e, false);
             }
         }
     }

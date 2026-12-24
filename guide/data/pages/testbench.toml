@@ -1,0 +1,14 @@
+name = "Test Bench"
+summary = "Tests to start and answer from a menu"
+about = """
+For operators who try things out: pick a test, look at what it does and say with a button whether it is right. No commands to type.
+"""
+adds = [
+  "The Tests item, which opens the list",
+  "Tests that build something to look at and clear it away again",
+  "Your answers in a file on the server",
+]
+start = """
+Hold the Tests item and use it, or type /tests. Pick a test, press Start and have a look. Use the item again to answer.
+"""
+owner = "Only operators of level 4 can use it, because tests run commands as the console. Players lose nothing without it."

@@ -1,0 +1,72 @@
+name = "Wool row"
+about = "Do turning blocks show?"
+look = """
+Stand on open ground. The test builds a strip 24 blocks long to your east, in place of what is there. Look at it from the south side.
+Over each wool a small plank block should float, in the middle and not touching it. All but the blue, purple and white one should turn.
+"""
+answers = ["All right", "Not there", "Wrong place", "Does not move right"]
+start = [
+  "forceload add ~-1 ~-1 ~22 ~4",
+  "kill @e[tag=look3]",
+  "fill ~-1 ~-1 ~-1 ~22 ~-1 ~4 minecraft:smooth_stone",
+  "fill ~-1 ~ ~-1 ~22 ~4 ~4 minecraft:air",
+  "setblock ~0 ~ ~ minecraft:red_wool",
+  "setblock ~3 ~ ~ minecraft:orange_wool",
+  "setblock ~6 ~ ~ minecraft:yellow_wool",
+  "setblock ~9 ~ ~ minecraft:green_wool",
+  "setblock ~12 ~ ~ minecraft:blue_wool",
+  "setblock ~15 ~ ~ minecraft:purple_wool",
+  "setblock ~18 ~ ~ minecraft:white_wool",
+  "setblock ~21 ~ ~ minecraft:black_wool",
+  'execute align xyz run summon minecraft:item_display ~0.5 ~1.6 ~0.5 {item:{id:"minecraft:dark_oak_planks",count:1},teleport_duration:2,transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Tags:["look3","l3_t10"]}',
+  'execute align xyz run summon minecraft:item_display ~3.5 ~1.6 ~0.5 {item:{id:"minecraft:dark_oak_planks",count:1},teleport_duration:20,transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Tags:["look3","l3_t20"]}',
+  'execute align xyz run summon minecraft:item_display ~6.5 ~1.6 ~0.5 {item:{id:"minecraft:dark_oak_planks",count:1},teleport_duration:20,transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Tags:["look3","l3_t10"]}',
+  'execute align xyz run summon minecraft:item_display ~9.5 ~1.6 ~0.5 {item:{id:"minecraft:dark_oak_planks",count:1},teleport_duration:2,transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Tags:["look3","l3_t1"]}',
+  'execute align xyz run summon minecraft:item_display ~12.5 ~1.6 ~0.5 {item:{id:"minecraft:dark_oak_planks",count:1},Rotation:[30f,40f],transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Tags:["look3"]}',
+  'execute align xyz run summon minecraft:item_display ~15.5 ~1.6 ~0.5 {item:{id:"minecraft:dark_oak_planks",count:1},billboard:"vertical",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Tags:["look3"]}',
+  'execute align xyz run summon minecraft:item_display ~18.5 ~1.6 ~0.5 {item:{id:"minecraft:dark_oak_planks",count:1},billboard:"center",transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Tags:["look3"]}',
+  'execute align xyz run summon minecraft:block_display ~21.5 ~1.6 ~0.5 {block_state:{id:"minecraft:dark_oak_planks"},teleport_duration:2,Rotation:[20f,0f],transformation:{translation:[-0.25f,-0.25f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Tags:["look3","l3_t2"]}',
+]
+stop = [
+  "kill @e[tag=look3]",
+  "fill ~ ~ ~ ~21 ~ ~ minecraft:air",
+  "forceload remove ~-1 ~-1 ~22 ~4",
+]
+
+[[every]]
+ticks = 1
+run = ["execute as @e[tag=l3_t1] at @s run tp @s ~ ~ ~ ~4 0"]
+[[every]]
+ticks = 2
+run = ["execute as @e[tag=l3_t2] at @s run tp @s ~ ~ ~ ~8 0"]
+[[every]]
+ticks = 10
+run = ["execute as @e[tag=l3_t10] at @s run tp @s ~ ~ ~ ~30 0"]
+[[every]]
+ticks = 20
+run = ["execute as @e[tag=l3_t20] at @s run tp @s ~ ~ ~ ~45 0"]
+
+[[ask]]
+name = "Red"
+about = "Turns twice a second"
+[[ask]]
+name = "Orange"
+about = "Turns all the time"
+[[ask]]
+name = "Yellow"
+about = "Turns all the time"
+[[ask]]
+name = "Green"
+about = "Turns fast"
+[[ask]]
+name = "Blue"
+about = "Tilted, stands still"
+[[ask]]
+name = "Purple"
+about = "Turns round to face you"
+[[ask]]
+name = "White"
+about = "Faces you, also from above"
+[[ask]]
+name = "Black"
+about = "Turns, like a ship's blocks"

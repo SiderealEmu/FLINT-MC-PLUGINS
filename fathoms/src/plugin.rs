@@ -100,7 +100,8 @@ impl Plugin for Fathoms {
         }
         let all = server::plugins();
         let there = |id: &str| all.iter().any(|p| p.id == id);
-        for (path, text) in places::sets(&world, there("landmarks"), there("townsfolk")) {
+        let landmarks = places::Landmarks::of(all.iter().find(|p| p.id == "landmarks").map(|p| p.version.as_str()));
+        for (path, text) in places::sets(&world, landmarks, there("townsfolk")) {
             c = c.world_file(&path, text);
         }
         let wildlands = there("wildlands");
