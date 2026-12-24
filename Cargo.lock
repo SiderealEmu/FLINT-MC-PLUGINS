@@ -258,7 +258,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -614,6 +614,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "testbench"
+version = "0.1.0"
+dependencies = [
+ "dims",
+ "flint-plugin 0.67.0",
+ "panels",
+ "serde",
+ "serde_json",
+ "toml",
+ "worlds",
 ]
 
 [[package]]

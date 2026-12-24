@@ -1,0 +1,10 @@
+name = "Chest screen"
+about = "Does a drawn chest open?"
+look = """
+Opens an empty chest screen, the disposal. It should have our dark look with a gold edge. Put nothing in that you want to keep: it is thrown away. Close it and use the Tests item again.
+"""
+start = ["/disposal"]
+[[ask]]
+name = "Screen"
+about = "What did you see?"
+answers = ["Dark with a gold edge", "The game's grey chest", "Nothing opened"]

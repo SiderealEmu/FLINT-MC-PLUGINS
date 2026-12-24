@@ -1,0 +1,14 @@
+name = "Moving pictures"
+about = "Do the tutorials move?"
+look = """
+Opens the tutorials. Pick any lesson and watch its picture for a few seconds, then close it and use the Tests item again.
+"""
+start = ["/tutorial"]
+[[ask]]
+name = "Picture"
+about = "Is there a picture?"
+answers = ["Yes", "Empty or broken"]
+[[ask]]
+name = "Movement"
+about = "Does it move smoothly?"
+answers = ["Yes", "Stands still", "Jumps or flickers"]

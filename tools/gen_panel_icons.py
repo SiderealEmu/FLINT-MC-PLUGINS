@@ -640,6 +640,9 @@ SHAPES = {
     # The item that opens the main menu.
     "menu": [("re", "U", 2, 1, 13, 14), ("re", "y", 2, 1, 13, 1), ("re", "y", 2, 14, 13, 14), ("re", "y", 2, 1, 2, 14), ("re", "y", 13, 1, 13, 14),
              ("re", "r", 4, 3, 6, 5), ("re", "e", 9, 3, 11, 5), ("re", "o", 4, 7, 6, 9), ("re", "c", 9, 7, 11, 9), ("re", "w", 4, 11, 11, 12)],
+    # Test Bench: a clipboard with two ticks and a cross.
+    "testbench": [("re", "b", 2, 2, 13, 14), ("re", "w", 4, 4, 11, 13), ("re", "g", 5, 1, 10, 3), ("li", "e", 5, 6, 6, 7), ("li", "e", 6, 7, 8, 5),
+                  ("li", "e", 5, 9, 6, 10), ("li", "e", 6, 10, 8, 8), ("li", "r", 5, 11, 7, 13), ("li", "r", 7, 11, 5, 13), ("li", "d", 9, 7, 10, 7), ("li", "d", 9, 10, 10, 10), ("li", "d", 9, 12, 10, 12)],
     # Heft: an anvil that has just landed.
     "heft": [("po", "d", 2, 4, 13, 4, 13, 6, 10, 8, 5, 8, 2, 6), ("re", "g", 3, 4, 12, 5), ("re", "d", 6, 8, 9, 10), ("re", "g", 4, 11, 11, 12), ("li", "c", 1, 14, 14, 14)],
     # Waystones.
@@ -668,7 +671,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep embody emotes essentials fathoms guide=book heft horizons landmarks lastlight maps pangaea saga skills=star skywright tidewright uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles compendium create daybreak emberdeep embody emotes essentials fathoms guide=book heft horizons landmarks lastlight maps pangaea saga skills=star skywright testbench tidewright uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
@@ -688,4 +691,5 @@ if __name__ == "__main__":
     save(some(SHARED), "panels", "assets", "icons")
     save(some(GUIDE), "guide", "assets", "icons")
     save(some("menu"), "guide", "assets")
+    save(some("tests=testbench"), "testbench", "assets")
     save(some(WAYSTONES), "waystones", "assets", "icons")
