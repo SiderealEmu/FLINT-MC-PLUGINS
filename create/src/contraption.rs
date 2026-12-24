@@ -50,6 +50,14 @@ pub fn lock(id: i32, locked: bool) {
     });
 }
 
+/// A structure came back under another number.
+pub fn relock(old: i32, new: i32) {
+    if moving(old) {
+        lock(old, false);
+        lock(new, true);
+    }
+}
+
 fn moving(id: i32) -> bool {
     LOCKED.with(|l| l.borrow().contains(&id))
 }
@@ -1154,7 +1162,7 @@ pub fn rekey(c: &mut Create, old: i32, new: i32) {
 }
 
 pub fn uuid(id: i32) -> String {
-    server::get_entity(id).map(|e| e.uuid).unwrap_or_default()
+    server::get_entity(id).map(|e| e.uuid).or_else(|| crate::away::name(id)).unwrap_or_default()
 }
 
 /// Sends a structure straight on at `v` blocks a tick.
