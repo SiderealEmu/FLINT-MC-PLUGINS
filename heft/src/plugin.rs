@@ -1,0 +1,597 @@
+//! The items in the world, and the pictures of them that players see.
+//!
+//! The game's own dropped items stay what they are: hoppers, belts, mobs and players take them,
+//! and they merge, burn and vanish as ever. Clients draw them floating and turning, though, and
+//! nothing can tell them not to. So nobody is shown the item itself, but item displays (one for
+//! each piece of its pile) that go where it goes, tumble while it falls and lie where it lands.
+//! The displays are never saved, and the items are shown again when the plugin stops or their
+//! chunk goes out of play, so a world stays whole without the plugin.
+
+use crate::config::{self, Config};
+use crate::shape::{self, Lying};
+use crate::snbt;
+use crate::weight::{self, Stuff, Weight};
+use flint_plugin::prelude::*;
+use flint_plugin::{BlockPos, ChunkPos, Command, CommandSender, LogLevel, TeleportCause};
+use std::collections::{HashMap, HashSet};
+
+/// The tag on every display of ours.
+const TAG: &str = "heft";
+/// How long displays glide to where they are sent, in ticks.
+const GLIDE: u32 = 2;
+/// A resting item is looked at every so many ticks, and thoroughly every so many.
+const LOOK: u64 = 2;
+const LOOK_WELL: u64 = 20;
+/// Slower than this along the ground, an item is at rest.
+const STILL: f64 = 0.01;
+/// Something else moves the item (a fan, a bubble column, a blast) when its speed is this far
+/// from what falling makes of it. Then its weight does not matter for a while.
+const PUSHED: f64 = 0.02;
+const PUSHED_FOR: u64 = 20;
+/// Items this near a player are ours; further than `LEAVE` from everybody they are the game's
+/// again. (Their chunk may be saved any moment then, and the world is to keep them as they were.)
+const REACH: f64 = 48.0;
+const LEAVE: f64 = 60.0;
+/// At most this many sounds of landing in one tick.
+const THUDS: usize = 4;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum State {
+    Moving,
+    /// In water, and not on the ground.
+    Afloat,
+    Resting,
+}
+
+/// A dropped item of the game, and what is shown for it.
+struct Item {
+    id: i32,
+    kind: String,
+    count: u32,
+    lying: Lying,
+    weight: Weight,
+    stuff: Stuff,
+    pieces: Vec<i32>,
+    state: State,
+    at: Location,
+    /// How it is turned, and how fast it tumbles.
+    yaw: f32,
+    pitch: f32,
+    spin: f32,
+    sway: f32,
+    since: u64,
+    /// What its speed should be now if nothing but the game and its weight moved it.
+    foreseen: Option<Vec3>,
+    pushed_until: u64,
+    /// Out of a dispenser: machines count on how these fly.
+    plain: bool,
+    fell: f64,
+    in_air: bool,
+    /// In water that is still.
+    still: bool,
+    /// Where that water ends, if it is the topmost block of it.
+    top: Option<f64>,
+    /// Heavy, in still water: goes to the bottom and stays there.
+    sunk: bool,
+    /// Lies on something that is no block, and may move with it.
+    aboard: bool,
+}
+
+/// A picked up item on its way to who took it.
+struct Taken {
+    pieces: Vec<i32>,
+    until: u64,
+}
+
+pub struct Heft {
+    cfg: Config,
+    items: HashMap<i32, Item>,
+    /// Items that are left as they are.
+    others: HashSet<i32>,
+    /// Who is about to pick up what.
+    picked: HashMap<i32, Player>,
+    taken: Vec<Taken>,
+    blocks: HashMap<String, bool>,
+    now: u64,
+    dispensed: u64,
+    thuds: usize,
+    dice: u32,
+    spent: std::time::Duration,
+    ticks: u32,
+    last: f64,
+}
+
+/// The game's own steps for a falling thing.
+fn falls(v: Vec3) -> Vec3 {
+    Vec3 { x: v.x * 0.98, y: (v.y - 0.04) * 0.98, z: v.z * 0.98 }
+}
+
+fn chunk_of(l: &Location) -> (i32, i32) {
+    ((l.x.floor() as i32) >> 4, (l.z.floor() as i32) >> 4)
+}
+
+fn floats(v: &[f32]) -> String {
+    v.iter().map(|v| format!("{v:.4}f")).collect::<Vec<_>>().join(",")
+}
+
+/// Still water (a source, not a bubble column): where heavy things sink.
+fn still_water(block: &str) -> bool {
+    block == "minecraft:water" || block.starts_with("minecraft:water[") && block.contains("level=0]")
+}
+
+fn water(block: &str) -> bool {
+    let name = block.split('[').next().unwrap_or(block);
+    matches!(name, "minecraft:water" | "minecraft:bubble_column" | "minecraft:kelp" | "minecraft:kelp_plant" | "minecraft:seagrass" | "minecraft:tall_seagrass") || block.contains("waterlogged=true")
+}
+
+impl Item {
+    fn is_heavy(&self) -> bool {
+        self.weight == Weight::Heavy
+    }
+
+    /// Where a piece of the pile goes.
+    fn place(&self, i: usize) -> Location {
+        let (off, turn) = shape::piled(i, self.pieces.len().max(1), &self.lying);
+        let (sin, cos) = (self.yaw as f64).to_radians().sin_cos();
+        let (x, z) = (off[0] as f64, off[2] as f64);
+        // What tumbles or bobs turns about its middle, and needs room under it.
+        let tipped = (self.pitch as f64).to_radians().sin().abs() * self.lying.wide as f64 * 0.8;
+        let mut to = self.at.offset(x * cos - z * sin, off[1] as f64 + tipped, x * sin + z * cos);
+        if let Some(top) = self.top.filter(|top| self.state == State::Afloat && self.at.y > top - 0.4) {
+            // The game keeps what swims a little under the water: show it on top, half in it.
+            to.y = top + (off[1] - self.lying.up) as f64 + 0.01;
+        }
+        Location { yaw: self.yaw + turn, pitch: self.pitch, ..to }
+    }
+
+    fn show(&self) {
+        for (i, &d) in self.pieces.iter().enumerate() {
+            server::teleport(d, self.place(i));
+        }
+    }
+
+    fn hide(&mut self) {
+        for d in self.pieces.drain(..) {
+            server::remove_entity(d);
+        }
+    }
+
+    /// Make its displays. `stack` is the item as the world's data has it.
+    fn draw(&mut self, stack: &str, most: usize) {
+        self.hide();
+        let l = self.lying;
+        let nbt = format!(
+            "{{item:{stack},item_display:\"ground\",teleport_duration:{GLIDE},shadow_radius:0.15f,shadow_strength:0.75f,Tags:[\"{TAG}\"],\
+             transformation:{{translation:[{}],left_rotation:[{}],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}}}",
+            floats(&l.shift),
+            floats(&l.turn),
+        );
+        let n = shape::pieces(self.count, most);
+        // (Where each goes depends on how many there are.)
+        self.pieces = vec![0; n];
+        let places: Vec<Location> = (0..n).map(|i| self.place(i)).collect();
+        self.pieces.clear();
+        for at in places {
+            match server::spawn_entity("minecraft:item_display", at, Some(&nbt)) {
+                Ok(d) => {
+                    let _ = server::set_saved(d, false);
+                    // Entities made from data turn as the data says, not as the place does.
+                    server::teleport(d, at);
+                    self.pieces.push(d);
+                }
+                Err(e) => server::log(LogLevel::Debug, &format!("no display for {}: {e}", self.kind)),
+            }
+        }
+    }
+}
+
+impl Heft {
+    fn random(&mut self) -> f32 {
+        self.dice = self.dice.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (self.dice >> 8) as f32 / (1u32 << 24) as f32
+    }
+
+    fn weigh(&self, kind: &str) -> Weight {
+        self.cfg.weights.get(kind).copied().unwrap_or_else(|| weight::weight(kind))
+    }
+
+    fn lying(&mut self, kind: &str) -> Lying {
+        let blocks = &mut self.blocks;
+        shape::of(kind, || *blocks.entry(kind.to_string()).or_insert_with(|| server::get_block_info(kind).is_some())).lying()
+    }
+
+    /// Show an item our way, unless it is for show or there are too many. `new`: it has just
+    /// come into the world, and nobody has seen it yet.
+    fn adopt(&mut self, e: &Entity, new: bool) {
+        if self.items.contains_key(&e.id) || self.others.contains(&e.id) {
+            return;
+        }
+        if self.items.len() >= self.cfg.most {
+            // (One we hid once, and that came back by another way: a portal, or a crash.)
+            if !new && server::seen_by(e.id).is_some_and(|by| by.is_empty()) {
+                let _ = server::set_seen_by(e.id, None);
+            }
+            return;
+        }
+        let (Some(stack), Some(data)) = (&e.item, server::entity_data(e.id)) else { return };
+        // (An item nobody at all sees was ours before the server stopped short.)
+        if snbt::for_show(&data) || server::seen_by(e.id).is_some_and(|by| !by.is_empty()) {
+            self.others.insert(e.id);
+            return;
+        }
+        let Some(raw) = snbt::field(&data, "Item") else { return };
+        if server::set_seen_by(e.id, Some(&[])).is_err() {
+            return;
+        }
+        let side = if self.random() < 0.5 { -1.0 } else { 1.0 };
+        let rests = !new && server::on_ground(e.id);
+        let mut it = Item {
+            id: e.id,
+            kind: stack.id.clone(),
+            count: stack.count as u32,
+            lying: self.lying(&stack.id),
+            weight: self.weigh(&stack.id),
+            stuff: weight::stuff(&stack.id),
+            pieces: Vec::new(),
+            state: State::Moving,
+            at: e.location,
+            yaw: self.random() * 360.0,
+            pitch: 0.0,
+            spin: side * (9.0 + self.random() * 14.0),
+            sway: self.random() * std::f32::consts::TAU,
+            since: self.now,
+            foreseen: None,
+            pushed_until: 0,
+            plain: new && self.dispensed == server::current_tick(),
+            fell: 0.0,
+            in_air: !rests,
+            still: false,
+            top: None,
+            sunk: false,
+            aboard: false,
+        };
+        if !rests {
+            it.pitch = 50.0 * it.sway.sin();
+        }
+        it.draw(raw, self.cfg.pile);
+        self.items.insert(e.id, it);
+    }
+
+    /// An item is gone: what is shown of it goes to who took it, or away.
+    fn let_go(&mut self, mut it: Item) {
+        let Some(p) = self.picked.remove(&it.id).and_then(|p| server::get_player(p.id)) else { return it.hide() };
+        if p.location.distance(&it.at) > 8.0 {
+            return it.hide();
+        }
+        // (Clients make this sound themselves, but only for an item they know of.)
+        let pitch = 1.4 + self.random() * 0.6;
+        server::play_sound("minecraft:entity.item.pickup", p.location, 0.2, pitch, None);
+        for &d in &it.pieces {
+            server::teleport(d, Location { yaw: it.yaw, pitch: it.pitch, ..p.location.offset(0.0, 0.8, 0.0) });
+        }
+        self.taken.push(Taken { pieces: std::mem::take(&mut it.pieces), until: self.now + GLIDE as u64 });
+    }
+
+    /// It holds something else now, or more or less of it.
+    fn changed(&mut self, it: &mut Item, stack: &ItemStack) {
+        let count = stack.count as u32;
+        let same = it.kind == stack.id && shape::pieces(it.count, self.cfg.pile) == shape::pieces(count, self.cfg.pile);
+        it.count = count;
+        if same {
+            return;
+        }
+        it.kind = stack.id.clone();
+        (it.lying, it.weight, it.stuff) = (self.lying(&stack.id), self.weigh(&stack.id), weight::stuff(&stack.id));
+        if let Some(data) = server::entity_data(it.id) {
+            if let Some(raw) = snbt::field(&data, "Item") {
+                it.draw(raw, self.cfg.pile);
+            }
+        }
+    }
+
+    /// Something took its displays away (a `/kill`, another plugin): it gets new ones.
+    fn mend(&mut self, it: &mut Item) {
+        if it.pieces.is_empty() || it.pieces.iter().any(|&d| server::velocity(d).is_none()) {
+            if let Some(data) = server::entity_data(it.id) {
+                if let Some(raw) = snbt::field(&data, "Item") {
+                    it.draw(raw, self.cfg.pile);
+                }
+            }
+        }
+    }
+
+    fn thud(&mut self, it: &Item) {
+        if !self.cfg.sounds || self.thuds >= THUDS || it.fell < 0.2 {
+            return;
+        }
+        self.thuds += 1;
+        let (sound, loud, pitch) = it.stuff.thud();
+        let loud = loud * (it.fell as f32 / 0.5).clamp(0.4, 1.0);
+        let pitch = pitch + (self.random() - 0.5) * 0.2;
+        server::play_sound(sound, it.at, loud, pitch, None);
+    }
+
+    /// One tick of an item that moves. False when it is gone.
+    fn moves(&mut self, it: &mut Item) -> bool {
+        let Some(e) = server::get_entity(it.id) else { return false };
+        let Some(stack) = &e.item else { return false };
+        if stack.count as u32 != it.count || stack.id != it.kind {
+            self.changed(it, stack);
+        }
+        let Some(v) = server::velocity(it.id) else { return false };
+        if (self.now + it.id as u64) % LOOK_WELL == 0 {
+            self.mend(it);
+        }
+        let ground = server::on_ground(it.id);
+        let was = std::mem::replace(&mut it.at, e.location);
+        let went = was.distance(&it.at);
+        let along = v.x.hypot(v.z);
+
+        if self.now % 4 == it.id as u64 % 4 || it.since == self.now {
+            let block = server::get_block(it.at.block());
+            let wet = water(&block);
+            it.still = wet && self.cfg.weight && self.cfg.sink && still_water(&block);
+            it.sunk = it.still && it.is_heavy();
+            let here = it.at.block();
+            let above = BlockPos { y: here.y + 1, ..here };
+            it.top = (it.still && !it.sunk && !water(&server::get_block(above))).then(|| above.y as f64 - 1.0 / 9.0);
+            if wet && !ground {
+                it.state = State::Afloat;
+            } else if it.state == State::Afloat {
+                it.state = State::Moving;
+            }
+        }
+        if let Some(f) = it.foreseen.take() {
+            if it.state == State::Moving && !ground && ((v.x - f.x).abs() > PUSHED || (v.y - f.y).abs() > PUSHED || (v.z - f.z).abs() > PUSHED) {
+                it.pushed_until = self.now + PUSHED_FOR;
+            }
+        }
+        let weighs = self.cfg.weight && !it.plain && self.now >= it.pushed_until;
+        match it.state {
+            State::Afloat => {
+                if it.sunk && weighs && along < 0.03 && v.y > -0.12 {
+                    server::add_velocity(it.id, Vec3::new(0.0, -0.02, 0.0));
+                } else if it.still && weighs && !it.is_heavy() && v.y < 0.05 {
+                    // What swims comes up soon.
+                    server::add_velocity(it.id, Vec3::new(0.0, (-v.y * 0.25).max(0.012), 0.0));
+                }
+                it.pitch = 7.0 * (self.now as f32 * 0.13 + it.sway).sin();
+                it.yaw += it.spin * 0.04;
+                it.in_air = true;
+                it.fell = 0.0;
+            }
+            _ if ground => {
+                if std::mem::take(&mut it.in_air) {
+                    self.thud(it);
+                    it.fell = 0.0;
+                    if weighs && it.is_heavy() && along > STILL && !it.sunk {
+                        server::set_velocity(it.id, Vec3::new(v.x * 0.35, v.y, v.z * 0.35));
+                    }
+                }
+                it.pitch = 0.0;
+            }
+            _ => {
+                it.in_air = true;
+                it.fell = -v.y;
+                let mut by = 0.0;
+                if weighs {
+                    match it.weight {
+                        Weight::Heavy => by = -0.025,
+                        // A feather falls at a tenth of a block a tick, no faster.
+                        Weight::Light if v.y < 0.0 => by = (0.034f64).max(-0.1 - v.y + 0.04),
+                        _ => {}
+                    }
+                    if by != 0.0 {
+                        server::add_velocity(it.id, Vec3::new(0.0, by, 0.0));
+                    }
+                }
+                it.foreseen = Some(falls(Vec3::new(v.x, v.y + by, v.z)));
+                let t = (self.now - it.since) as f32;
+                let (far, fast, turn) = match it.weight {
+                    Weight::Light => (32.0, 0.24, 0.3),
+                    Weight::Medium => (70.0, 0.42, 1.0),
+                    Weight::Heavy => (45.0, 0.3, 0.6),
+                };
+                it.pitch = far * (t * fast + it.sway).sin();
+                it.yaw += it.spin * turn;
+            }
+        }
+        let rests = ground && it.state != State::Afloat && along < STILL && went < 0.004;
+        if rests {
+            it.state = State::Resting;
+            let under = server::get_block(BlockPos { y: (it.at.y - 0.1).floor() as i32, ..it.at.block() });
+            it.aboard = matches!(under.split('[').next(), Some("minecraft:air" | "minecraft:cave_air" | "minecraft:void_air" | "minecraft:water"));
+        }
+        // What only bobs is moved every other tick.
+        if it.state != State::Afloat || self.now % 2 == 0 {
+            it.show();
+        }
+        true
+    }
+
+    /// An item that lies there. False when it is gone.
+    fn rests(&mut self, it: &mut Item) -> bool {
+        let turn = self.now + it.id as u64;
+        if turn % LOOK_WELL == 0 {
+            self.mend(it);
+        }
+        if it.aboard || turn % LOOK_WELL == 0 {
+            let Some(e) = server::get_entity(it.id) else { return false };
+            let Some(stack) = &e.item else { return false };
+            if stack.count as u32 != it.count || stack.id != it.kind {
+                self.changed(it, stack);
+            }
+            if it.at.distance(&e.location) > 0.01 {
+                it.at = e.location;
+                it.show();
+            }
+        }
+        if turn % LOOK != 0 {
+            return true;
+        }
+        let Some(v) = server::velocity(it.id) else { return false };
+        if !it.sunk && !server::on_ground(it.id) || v.x.hypot(v.z) > STILL || v.y > 0.1 {
+            (it.state, it.foreseen, it.since) = (State::Moving, None, self.now);
+            it.sway = 0.0;
+        } else if it.sunk && v.y > -0.03 {
+            // Water lifts it: hold it down.
+            server::add_velocity(it.id, Vec3::new(0.0, -0.04 - v.y, 0.0));
+        }
+        true
+    }
+
+    fn tick(&mut self) {
+        self.now += 1;
+        self.thuds = 0;
+        let mut ids: Vec<i32> = self.items.keys().copied().collect();
+        ids.sort_unstable();
+        for id in ids {
+            let Some(mut it) = self.items.remove(&id) else { continue };
+            let there = if self.picked.contains_key(&id) && server::velocity(id).is_none() {
+                false
+            } else if it.state == State::Resting {
+                self.rests(&mut it)
+            } else {
+                self.moves(&mut it)
+            };
+            if there {
+                self.items.insert(id, it);
+            } else {
+                self.let_go(it);
+            }
+        }
+        self.picked.clear();
+        let now = self.now;
+        self.taken.retain(|t| {
+            if now < t.until {
+                return true;
+            }
+            for &d in &t.pieces {
+                server::remove_entity(d);
+            }
+            false
+        });
+        // Items come into the world without a word when other plugins drop them, and with
+        // chunks that load.
+        if now % 5 == 0 {
+            let reach = if now % 20 == 0 { REACH } else { 16.0 };
+            if now % 400 == 0 {
+                self.others.clear();
+            }
+            let players = server::online_players();
+            self.leave_far(players.iter().map(|p| p.location).collect());
+            for p in players {
+                for e in server::entities_near(p.location, reach) {
+                    if e.kind == "minecraft:item" {
+                        self.adopt(&e, false);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Leave alone what is far from all these places, where the players are.
+    fn leave_far(&mut self, players: Vec<Location>) {
+        self.give_back(|it| players.iter().all(|p| p.distance(&it.at) > LEAVE));
+    }
+
+    /// Everybody sees the game's own items again.
+    fn give_back(&mut self, which: impl Fn(&Item) -> bool) {
+        self.items.retain(|_, it| {
+            if !which(it) {
+                return true;
+            }
+            let _ = server::set_seen_by(it.id, None);
+            it.hide();
+            false
+        });
+    }
+}
+
+impl Plugin for Heft {
+    fn enable() -> Result<Self, String> {
+        let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
+        Command::new("heft").description("How many items lie on the ground, and what that costs").usage("/heft").op_level(2).register()?;
+        server::schedule(1, 1);
+        Ok(Heft {
+            cfg,
+            items: HashMap::new(),
+            others: HashSet::new(),
+            picked: HashMap::new(),
+            taken: Vec::new(),
+            blocks: HashMap::new(),
+            now: 0,
+            dispensed: u64::MAX,
+            thuds: 0,
+            dice: server::current_tick() as u32 ^ 0x9E37_79B9,
+            spent: std::time::Duration::ZERO,
+            ticks: 0,
+            last: 0.0,
+        })
+    }
+
+    fn disable(&mut self) {
+        self.give_back(|_| true);
+        for t in self.taken.drain(..) {
+            for d in t.pieces {
+                server::remove_entity(d);
+            }
+        }
+    }
+
+    fn on_timer(&mut self, _task: u32) -> Outcome {
+        let start = std::time::Instant::now();
+        self.tick();
+        self.spent += start.elapsed();
+        self.ticks += 1;
+        if self.ticks == 100 {
+            self.last = self.spent.as_secs_f64() * 1000.0 / 100.0;
+            (self.spent, self.ticks) = (std::time::Duration::ZERO, 0);
+        }
+        Outcome::Allow
+    }
+
+    fn on_entity_spawn(&mut self, entity: Entity) -> Outcome {
+        if entity.kind == "minecraft:item" {
+            if server::online_players().iter().any(|p| p.location.distance(&entity.location) < REACH) {
+                self.adopt(&entity, true);
+            }
+        }
+        Outcome::Allow
+    }
+
+    fn on_dispense(&mut self, _pos: BlockPos, _item: ItemStack) -> Outcome {
+        self.dispensed = server::current_tick();
+        Outcome::Allow
+    }
+
+    fn on_pickup_item(&mut self, player: Player, _item: ItemStack, entity: i32) -> Outcome {
+        if self.items.contains_key(&entity) {
+            self.picked.insert(entity, player);
+        }
+        Outcome::Allow
+    }
+
+    /// Chunks can go out of play at once when somebody goes far away.
+    fn on_teleport(&mut self, player: Player, to: Location, _cause: TeleportCause) -> Outcome {
+        self.leave_far(server::online_players().iter().map(|p| if p.id == player.id { to } else { p.location }).collect());
+        Outcome::Allow
+    }
+
+    fn on_quit(&mut self, player: Player) -> Outcome {
+        self.leave_far(server::online_players().iter().filter(|p| p.id != player.id).map(|p| p.location).collect());
+        Outcome::Allow
+    }
+
+    fn on_chunk_unload(&mut self, chunk: ChunkPos) -> Outcome {
+        self.give_back(|it| it.at.dimension == chunk.dimension && chunk_of(&it.at) == (chunk.x, chunk.z));
+        Outcome::Allow
+    }
+
+    fn on_command(&mut self, _sender: CommandSender, _command: String, _args: Vec<String>) -> Outcome {
+        let rest = self.items.values().filter(|i| i.state == State::Resting).count();
+        let shown: usize = self.items.values().map(|i| i.pieces.len()).sum();
+        server::reply(&format!("{} items on the ground ({} at rest, {shown} pieces drawn), {} left alone. {:.2} ms a tick.", self.items.len(), rest, self.others.len(), self.last));
+        Outcome::Allow
+    }
+}
