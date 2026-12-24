@@ -12,15 +12,12 @@ pub type World = u8;
 const QUIET: i64 = 8_000;
 /// or after so long when there is no end to it,
 const LONGEST: i64 = 60_000;
-/// and not again before so long. Twice that, and twice again, where nothing one sees had changed
-/// (leaves that decay, water that runs).
+/// and not again before so long.
 const PAUSE: i64 = 30_000;
-const CALM: u8 = 3;
 
 /// Sections along a side of what is saved together.
 const REGION: i32 = 32;
 
-#[derive(Default)]
 struct Waiting {
     first: i64,
     last: i64,
@@ -32,8 +29,6 @@ type Place = (World, i32, i32);
 #[derive(Default)]
 pub struct Changes {
     waiting: HashMap<Place, Waiting>,
-    /// When a section was last told of, and how often in a row for nothing.
-    told: HashMap<Place, (i64, u8)>,
     /// When each section changed, by region.
     times: HashMap<Place, HashMap<(i32, i32), i64>>,
     unsaved: HashSet<Place>,
@@ -56,28 +51,20 @@ impl Changes {
 
     /// The sections that are to be told of now. `all`: every one that waits, as the server stops.
     pub fn settle(&mut self, now: i64, all: bool) -> Vec<(World, Section)> {
-        let told = &self.told;
+        let times = &self.times;
         let done: Vec<Place> = (self.waiting.iter())
             .filter(|(p, w)| {
-                let (before, calm) = told.get(p).copied().unwrap_or((i64::MIN / 2, 0));
-                all || (now - w.last >= QUIET || now - w.first >= LONGEST) && now - before >= PAUSE << calm
+                let told = times.get(&region(**p)).and_then(|t| t.get(&(p.1, p.2))).is_none_or(|t| now - t >= PAUSE);
+                all || (now - w.last >= QUIET || now - w.first >= LONGEST) && told
             })
             .map(|(p, _)| *p)
             .collect();
         for &p in &done {
             self.waiting.remove(&p);
-            self.told.entry(p).or_insert((now, 0)).0 = now;
             self.times.entry(region(p)).or_default().insert((p.1, p.2), now);
             self.unsaved.insert(region(p));
         }
         done.into_iter().map(|(world, x, z)| (world, section(x, z))).collect()
-    }
-
-    /// Whether what one sees of the section was another than before, once somebody looked.
-    pub fn looked(&mut self, world: World, s: Section, other: bool) {
-        if let Some((_, calm)) = self.told.get_mut(&(world, s.x, s.z)) {
-            *calm = if other { 0 } else { (*calm + 1).min(CALM) };
-        }
     }
 
     /// What changed inside a section after `since`.
@@ -134,14 +121,10 @@ mod tests {
         assert!(c.settle(12_000, false).is_empty());
         assert_eq!(c.settle(13_000, false), [(0, section(-1, 1))]);
         assert!(c.settle(100_000, false).is_empty());
-        // Not again at once, and rarer where nothing is to be seen of it.
+        // Not again at once.
         c.saw(0, (-1, 5), 14_000);
         assert!(c.settle(42_000, false).is_empty());
         assert_eq!(c.settle(43_000, false).len(), 1);
-        c.looked(0, section(-1, 1), false);
-        c.saw(0, (-1, 5), 44_000);
-        assert!(c.settle(102_000, false).is_empty());
-        assert_eq!(c.settle(103_000, false).len(), 1);
     }
 
     #[test]

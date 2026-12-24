@@ -91,8 +91,6 @@ struct Horizons {
     making: HashMap<Place, bool>,
     made: HashMap<Place, (u64, Rc<Vec<u8>>)>,
     changes: Changes,
-    /// What sections looked like that changed (`lod::sum`), until they are made again.
-    before: HashMap<Place, u32>,
     /// How far this plugin has heard of changes in each world.
     heard: [u64; 3],
     looks: u32,
@@ -342,12 +340,6 @@ impl Horizons {
         for &(world, section) in &changed {
             let mut wide = section;
             while wide.level <= WIDEST {
-                // (What one sees of it is compared with this once it is made again.)
-                if wide.level == wire::BLOCKS
-                    && let Some((_, land)) = self.made.get(&(world, wide))
-                {
-                    self.before.insert((world, wide), lod::sum(land));
-                }
                 self.made.remove(&(world, wide));
                 if let Some(old) = self.making.get_mut(&(world, job_of(wide))) {
                     *old = true;
@@ -377,9 +369,6 @@ impl Horizons {
             let Some((n, more)) = rest.split_first_chunk::<4>() else { return };
             let Some((section, more)) = more.split_at_checked(u32::from_le_bytes(*n) as usize) else { return };
             self.clock += 1;
-            if let Some(before) = self.before.remove(&(world, at)) {
-                self.changes.looked(world, at, before != lod::sum(section));
-            }
             self.made.insert((world, at), (self.clock, Rc::new(section.to_vec())));
             rest = more;
         }
@@ -416,7 +405,6 @@ impl Plugin for Horizons {
             making: HashMap::new(),
             made: HashMap::new(),
             changes,
-            before: HashMap::new(),
             heard: [0; 3],
             looks: 0,
             clock: 0,

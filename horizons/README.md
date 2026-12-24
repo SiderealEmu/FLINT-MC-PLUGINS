@@ -33,7 +33,7 @@ server about 5 ms of work in the Nether, 4 in the overworld and 2 in the End.
 Where a block changes, that square counts as changed once the building pauses (8 seconds, or after a
 minute of building without end). Those who may have it are sent it anew, as soon as they are more than a
 few chunks away from it. The times are saved, so who was away gets it on coming back
-(`src/changes.rs`). Squares where nothing one sees changed are looked at less and less often.
+(`src/changes.rs`). A square that looks as before is not sent.
 
 `src/wire.rs` has the messages, `src/lod.rs` how a square is packed. Both are written from what the mod's
 protocol 17 looks like (Distant Horizons 3.4); nothing of the mod is in here. A version of the mod
