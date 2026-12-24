@@ -1,8 +1,7 @@
 # Heft
 
 Dropped items have weight. They tumble as they fall, land, and lie on the ground instead of
-floating and turning above it, with nothing to install. **On Bedrock items still float and turn**
-as in the plain game: they have their weight there too, but do not lie down yet (see below). The idea is that of the mods ItemPhysic and the like; no code of theirs is in here.
+floating and turning above it, with nothing to install, on Java and on Bedrock. The idea is that of the mods ItemPhysic and the like; no code of theirs is in here.
 
 - **Lying down**: tools, food and paper lie flat, blocks stand on one side, and things that are
   thin (fences, banners, shields) lie on their flat side. A stack is a small pile.
@@ -31,9 +30,9 @@ cost.
 ## How it works
 
 No game lets a server say how a dropped item is drawn. So players are not shown the item
-itself, but item displays that go where it goes. Bedrock has no item displays, and what Flint
-makes of them does not show on an Xbox. So Bedrock players see the game's own item instead. The
-displays are never saved. Items are shown again when the plugin stops, or when nobody is within 60 blocks.
+itself, but item displays that go where it goes. Each edition has its own: Java's glide, while
+Bedrock's turn a little every tick, because an Xbox does not show, or shows in the wrong place,
+what Flint makes there of a display that glides. The displays are never saved. Items are shown again when the plugin stops, or when nobody is within 60 blocks.
 If the server is killed while items lie near a player, and is started again without Heft, those few stay
 unseen until somebody walks over them or they vanish.
 
