@@ -80,7 +80,7 @@ ship come back aboard.
 ## Waves
 
 With [Groundswell](../groundswell) installed, ships rise and fall with the waves near them. One that has
-dived does not feel them.
+dived does not feel them. In a trough the still sea of the world stands over her rim, and does not run in.
 
 ## How it works
 

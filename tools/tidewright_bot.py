@@ -159,7 +159,7 @@ class Crew:
         to = self.spot(s, at)
         # What makes her solid has boxes too, one for each part of a block; those to click on
         # come last.
-        near = [e for e, p in self.op.boxes.items() if math.dist(p, to) < 1.3]
+        near = [e for e, p in self.op.boxes.items() if math.dist(p, to) < 1.3 and math.dist(p[::2], to[::2]) < 0.4]
         if near:
             self.click(max(near))
         self.on = was
@@ -209,7 +209,7 @@ def waves(c):
         if s:
             (late if time.time() > start + 10 else seen).append(s[2])
     expect(late and max(late) - min(late) > 0.25, f"she rises and falls with the waves ({min(late, default=0):.1f} to {max(late, default=0):.1f})")
-    expect(all(-1.2 < y < 6 for y in seen + late), "and stays on the sea")
+    expect(all(-3.5 < y < 6 for y in seen + late), "and stays on the sea")
 
 
 def boat(c):
@@ -219,7 +219,7 @@ def boat(c):
     expect(c.block(0, -1, 0, "water"), "the sea closes where she lay")
     c.rest(3)
     s = c.follow()
-    expect(s and abs(s[2] + 0.5) < 1.5, f"she floats ({s})")
+    expect(s and -3.5 < s[2] < 4, f"she floats ({s})")
     expect(c.seated(), "whoever has the wheel sits, so that they neither walk nor get caught on things")
     for z in (-9, -12):
         op.run(f"fill -3 0 {z} 3 0 {z} lily_pad", 0.1)

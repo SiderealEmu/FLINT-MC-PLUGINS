@@ -1,7 +1,6 @@
 // A Bedrock player looks at the moving sea on a running Flint server with
 // groundswell.wasm (set up as tools/groundswell_bot.py says, reading console commands from a file):
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/groundswell_bedrock.js <port> <console file>
-// It needs a Flint whose models follow their display's translation on Bedrock.
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
 const [port, consoleFile] = [+process.argv[2], process.argv[3]]
@@ -69,42 +68,34 @@ async function main() {
     analogue_move_vector: { x: 0, z: 0 }, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: { x: 0, z: 0 },
   }), 50)
   c.on('move_player', p => { if (p.mode === 'teleport' || p.mode === 'reset') at = p.position })
+  // Every block the player is told of, by place. (Of the first layer: the second is what wets a block.)
+  const cells = new Map(), names = {}
+  let told = 0, bytes = 0, water
+  c.on('update_block', p => { if (p.layer === 0) { if (p.position.y >= 0 && water === undefined) water = p.block_runtime_id; cells.set([p.position.x, p.position.y, p.position.z].join(), p.block_runtime_id); names[p.block_runtime_id] = 1 }; told++ })
+  c.on('packet', d => { if (d.data.name === 'update_block') bytes += d.buffer.length })
   await run(`/tp ${at.x} ${at.y} ${at.z}`, 1000)
-  const before = (got.set_entity_data || []).length, removed = (got.remove_entity || []).length
-  await sleep(25000)
-  // What is still there of all that came since the start.
-  const gone = new Set((got.remove_entity || []).map(r => String(r.entity_id_self)))
-  const pieces = (got.add_entity || []).filter(e => e.entity_type.startsWith('groundswell:') && !gone.has(String(e.unique_id)))
-  check('a Bedrock player is shown the sea', pieces.length >= 250, pieces.length)
-  check('in few enough pieces for a phone', pieces.length <= 700, pieces.length)
-  check('all of one colour are one entity type', new Set(pieces.map(e => e.entity_type)).size === 1, [...new Set(pieces.map(e => e.entity_type))])
-  const size = e => (e.metadata.find(m => m.key === 'scale') || {}).value
-  check('they are as large as on Java', new Set(pieces.map(size)).size === 3 && pieces.every(e => [2, 4, 8].includes(size(e))), [...new Set(pieces.map(size))])
-  // Properties go by their places in the sorted list: 1 is the time a glide takes, 3 how high the model
-  // is in sixteenths of its size, 5 the number of the glide, 9 which model it is.
-  const ids = new Map(pieces.map(e => [e.runtime_id, { size: size(e), y: e.position.y, up: new Set(), skins: new Set(), glides: new Set(), sent: 0 }]))
-  for (const d of [...pieces.map(e => ({ runtime_entity_id: e.runtime_id, properties: e.properties })), ...(got.set_entity_data || [])]) {
-    const p = ids.get(d.runtime_entity_id)
-    if (!p) continue
-    p.sent++
-    for (const f of d.properties.floats) {
-      if (f.index === 3) p.up.add(p.y + p.size / 2 + f.value * p.size / 16)
-      if (f.index === 1) p.glides.add(f.value)
-    }
-    for (const f of d.properties.ints) if (f.index === 9) p.skins.add(f.value)
+  await sleep(20000)
+  // Air and water are all there is. What is first shown over the still sea is water.
+  const kinds = Object.keys(names).map(Number)
+  check('it is shown nothing but water and air', kinds.length === 2, kinds)
+  const air = kinds.find(k => k !== water)
+  const high = (x, z) => { for (let up = 9; up > -9; up--) { const id = cells.get([x, -1 + up, z].join()); if (id === undefined ? up <= 0 : id !== air) return up } return -9 }
+  const seen = []
+  told = 0; bytes = 0
+  for (let i = 0; i < 25; i++) {
+    await sleep(1000)
+    const now = []
+    for (let x = 160; x <= 240; x += 5) for (let z = 160; z <= 240; z += 5) now.push(high(x, z))
+    seen.push(now)
   }
-  const all = [...ids.values()], range = p => Math.max(...p.up) - Math.min(...p.up)
-  const still = all.filter(p => range(p) < 0.2)
-  check('every piece goes up and down', still.length < all.length * 0.05, [still.length, all.length])
-  // The still sea is at -1 + 8/9.
-  const low = Math.min(...all.map(p => Math.min(...p.up))), high = Math.max(...all.map(p => Math.max(...p.up)))
-  check('from the still water to the crests', low > -0.2 && low < 0.6 && high > 3.5 && high < 5.2, [low, high])
-  // (Told once: it stays the same for a piece.)
-  check('it glides there', all.every(p => p.glides.size === 2 && [...p.glides].every(g => [0, { 2: 0.4, 4: 0.6, 8: 0.8 }[p.size]].some(t => Math.abs(g - t) < 0.001))), [...new Set(all.flatMap(p => [...p.glides]))])
-  check('and changes its shape and foam', all.filter(p => p.skins.size > 2).length > all.length / 2, all.filter(p => p.skins.size > 2).length)
-  const again = (got.remove_entity || []).length - removed
-  check('without being taken away', again === 0, again)
-  console.log('data packets a second:', Math.round(((got.set_entity_data || []).length - before) / 25))
+  console.log(`${Math.round(told / 25)} packets and ${(bytes / 25000).toFixed(1)} kB a second before packing`)
+  const all = seen.flat(), low = Math.min(...all), top = Math.max(...all)
+  check('a Bedrock player sees crests and troughs', low <= -3 && low >= -4 && top >= 3 && top <= 5, [low, top])
+  const still = seen[0].filter((_, k) => new Set(seen.map(s => s[k])).size === 1).length
+  check('and the water goes up and down everywhere', still <= seen[0].length * 0.01, [still, seen[0].length])
+  const steps = []
+  for (let x = 160; x < 240; x++) for (let z = 160; z <= 240; z += 7) steps.push(Math.abs(high(x, z) - high(x + 1, z)))
+  check('block by block', Math.max(...steps) <= 1, Math.max(...steps))
   console.log(failed ? `${failed} failed` : 'all passed')
   clearInterval(timer)
   c.close()
