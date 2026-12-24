@@ -10,9 +10,9 @@ use crate::machines::{STACK, drop_stacks, inside, item_entities, replace_item};
 use crate::plugin::Create;
 use crate::recipes::{self, Basin as Recipe, Craft, Heat};
 use crate::state::{self, Key, Stack};
+use crate::store::{self, Table};
 use crate::world;
 use flint_plugin::prelude::*;
-use flint_plugin::warn;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
@@ -232,20 +232,11 @@ pub fn init() -> Result<(), String> {
 }
 
 fn save(k: &Key, kind: &str, data: String) {
-    let r = db::execute(
-        "INSERT OR REPLACE INTO things (dim, x, y, z, kind, data) VALUES (?, ?, ?, ?, ?, ?)",
-        &[(k.0 as i64).into(), (k.1.x as i64).into(), (k.1.y as i64).into(), (k.1.z as i64).into(), kind.into(), data.into()],
-    );
-    if let Err(e) = r {
-        warn!("could not save a {kind}: {e}");
-    }
+    store::put(Table::Things, k, kind.to_string(), data);
 }
 
 fn delete(k: &Key) {
-    let _ = db::execute(
-        "DELETE FROM things WHERE dim = ? AND x = ? AND y = ? AND z = ?",
-        &[(k.0 as i64).into(), (k.1.x as i64).into(), (k.1.y as i64).into(), (k.1.z as i64).into()],
-    );
+    store::delete(Table::Things, k);
 }
 
 pub(crate) fn save_thing(k: &Key, kind: &str, data: String) {
@@ -277,6 +268,9 @@ pub fn load(c: &mut Create) -> Result<(), String> {
 
 /// The saved row of one place.
 pub fn saved(k: &Key) -> Option<(String, String)> {
+    if let Some(row) = store::waiting(Table::Things, k) {
+        return Some(row);
+    }
     let r = db::query(
         "SELECT kind, data FROM things WHERE dim = ? AND x = ? AND y = ? AND z = ?",
         &[(k.0 as i64).into(), (k.1.x as i64).into(), (k.1.y as i64).into(), (k.1.z as i64).into()],
@@ -543,9 +537,8 @@ pub fn use_burner(c: &mut Create, player: &Player, k: Key, held: &str) -> bool {
 /// and steel, `LitBlazeBurnerBlock.useItemOn`): flint and steel lights it, soul sand or soil
 /// turns the flame blue, a shovel puts it out. True when it was one of these. (Flint gives
 /// plugins no way to wear a held tool, so the flint and steel or shovel takes no damage.)
-pub fn use_lit_burner(pos: BlockPos, held: &str) -> bool {
-    let here = server::get_block(pos);
-    let id = world::id(&here);
+pub fn use_lit_burner(pos: BlockPos, held: &str, here: &str) -> bool {
+    let id = world::id(here);
     let at = pos.center();
     match (id, held) {
         (EMPTY_BURNER, "minecraft:flint_and_steel") => {
@@ -621,12 +614,11 @@ pub fn tick(c: &mut Create) {
     }
     // Items thrown into basins (`BasinBlock.updateEntityAfterFallOn`), and outputs into a
     // container below.
-    if c.tick % 4 == 0 {
-        let keys: Vec<Key> = c.basins.keys().copied().collect();
-        for k in keys {
-            if world::loaded(&k) {
-                basin_items(c, k);
-            }
+    // (Each basin every fourth tick, and not all of them in the same.)
+    let keys: Vec<Key> = c.basins.keys().filter(|k| c.tick.wrapping_add(crate::plugin::hash(k)) % 4 == 0).copied().collect();
+    for k in keys {
+        if world::loaded(&k) {
+            basin_items(c, k);
         }
     }
     crushers(c);

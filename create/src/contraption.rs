@@ -931,9 +931,13 @@ pub fn click_moving(player: &Player, click: &StructureClick) -> bool {
 }
 
 pub fn act(id: i32) {
+    let blocks = server::structure_blocks(id);
+    let acts = |kind: &str| matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT | crate::deployer::DEPLOYER);
+    if !blocks.iter().any(|b| acts(world::id(&b.block))) {
+        return;
+    }
     let Some(st) = server::get_structure(id) else { return };
     let l = st.at;
-    let blocks = server::structure_blocks(id);
     let me = uuid(id);
     let offs: Vec<Option<String>> = blocks
         .iter()
@@ -944,7 +948,7 @@ pub fn act(id: i32) {
     let mut stores: Option<Vec<StructurePos>> = None;
     for b in blocks {
         let kind = world::id(&b.block);
-        if !matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT | crate::deployer::DEPLOYER) {
+        if !acts(kind) {
             continue;
         }
         if kind != crate::elevator::CONTACT && stops(&offs, kind) {
@@ -1356,7 +1360,7 @@ pub fn range_form(c: &mut Create, k: Key, range: f32) {
 /// box being picked (from the first corner to the block looked at) or, before a first
 /// corner, of the glued boxes near them.
 pub fn glue_tick(c: &mut Create) {
-    if c.tick % 10 != 0 {
+    if c.tick % 10 != 3 {
         return;
     }
     for p in world::players().iter() {
