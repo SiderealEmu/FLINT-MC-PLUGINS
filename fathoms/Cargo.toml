@@ -1,6 +1,6 @@
 [package]
 name = "fathoms"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Fathoms for Flint: nine sea biomes, sea animals and monsters, two bosses, diving gear and places under the sea"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+worlds = { workspace = true }
 crowd = { workspace = true }
 dims = { workspace = true }
 flint-plugin = { workspace = true }

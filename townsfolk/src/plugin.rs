@@ -100,6 +100,7 @@ impl Plugin for Townsfolk {
     }
 
     fn enable() -> Result<Townsfolk, String> {
+        worlds::storage(&["town/", "been/"]);
         let config = Config::load()?;
         permission::declare(ADMIN, "Look for villages from afar and read the settings again", 2)?;
         Command::new("townsfolk").description("The kinds of villages you have seen").usage("/townsfolk [locate <kind> [size] | reload]").register()?;

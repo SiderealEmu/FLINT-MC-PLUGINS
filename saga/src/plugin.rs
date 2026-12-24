@@ -1719,6 +1719,7 @@ impl Plugin for Saga {
     }
 
     fn enable() -> Result<Saga, String> {
+        worlds::storage(&["village", "seed", "place/", "spot/", "old_land", "touched", "chosen"]);
         let config = Config::load()?;
         let _ = std::fs::create_dir_all("/quests");
         let story = Saga::read_story("/quests")?;

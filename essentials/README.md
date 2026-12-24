@@ -103,6 +103,8 @@ essentials = ["discord.com"]
 
 Chat, joins and deaths then show up in the channel. Nothing comes back from Discord.
 
+A new world on the same server begins without the homes, warps, jails, spawns and signs of the old one, and `/back` leads nowhere at first. Those places come back if the old world does. Money, kits, mail, bans and all else about players stays.
+
 ## For other plugins
 
 Publish a message on the topic `essentials:economy` to use the money:

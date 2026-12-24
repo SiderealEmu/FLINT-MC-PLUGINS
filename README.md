@@ -61,7 +61,7 @@ built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
 `sight` tells whether a player can see a mob, so that a boss's bar gives nothing away through
 a wall, and `seas` says where the biomes of `fathoms` lie, for it and for `wildlands`. `crowd` groups players who stand together, so that a plugin looks around them once. `feats` makes a plugin's advancements
-from a list of them (see any `src/advancements.rs`). [`panels`](panels) draws the screens of all plugins on both editions; use it for every form and menu.
+from a list of them (see any `src/advancements.rs`). `worlds` keeps what a plugin saved about one world out of the next (see below). [`panels`](panels) draws the screens of all plugins on both editions; use it for every form and menu.
 
 `cargo test` runs the plugins' own tests (the parts that need no server).
 
@@ -80,6 +80,20 @@ and `plugins.json`, the list a server installs from:
 Flint Panel's Plugins tab installs them the same way. (`github:owner/name` addresses only read full
 releases, not pre-releases.) `/plugins updates` offers a plugin again when its version in
 `Cargo.toml` goes up. Run the join test below before you tag.
+
+## A new world on the same server
+
+What a plugin saves lies in `plugins/`, beside the world. When the owner begins a new world there, that is still about the
+old one. So every plugin that saves places calls `worlds::storage` or `worlds::tables` first thing in `enable`, with the
+names of what belongs to the world. In a new world all that is set aside, and comes back if the server goes back to the old
+one (the last three are kept). What belongs to players or the server is not named, so levels, money, settings and story
+progress stay. Another seed, or a world with no time passed and no land saved, counts as new; when in doubt it is the same.
+A plugin that saves something about places has to do this too, and gets a line in `tools/worlds_test.py`:
+
+    tools/worlds_test.py <flint binary> <folder with the .wasm files> [folder with older .wasm files]
+
+starts a server with the same world, a new one and the old one again, and checks what each plugin still has. The older files
+make it an update. It takes about a minute and a half.
 
 ## Before anyone gets the files: the join test
 

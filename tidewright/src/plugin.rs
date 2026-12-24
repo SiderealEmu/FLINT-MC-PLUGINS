@@ -739,6 +739,7 @@ impl Plugin for Tidewright {
     }
 
     fn enable() -> Result<Self, String> {
+        worlds::storage(&["ship/", "berth/", "aboard/"]);
         permission::declare(SAIL, "Cast off, steer and dock ships", 0)?;
         permission::declare(GIVE, "Get Tidewright's parts with /vessel give", 2)?;
         Command::new("vessel")

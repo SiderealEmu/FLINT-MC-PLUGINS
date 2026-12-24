@@ -1118,6 +1118,9 @@ impl Plugin for Create {
 
     fn enable() -> Result<Self, String> {
         let mut me = Create { rng: 0x9E37_79B9_7F4A_7C15 ^ server::game_time(), ..Create::default() };
+        // Schematics stay: they are what players drew, not what stands somewhere.
+        worlds::storage(&["cargo/", "cargofluid/", "cargobelt/", "guest/"]);
+        worlds::tables(&["parts", "things", "packages", "fragments"])?;
         state::init()?;
         crate::processing::init()?;
         crate::schematic::init()?;

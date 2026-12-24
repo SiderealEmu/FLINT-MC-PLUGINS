@@ -103,6 +103,8 @@ change: `/plugins reload`. The ones that matter most:
 The tiles are in `plugins/maps/web/tiles`. To draw everything afresh, stop the server and
 delete that folder and `state.json`.
 
+A new world on the same server gets new maps: the old tiles are deleted, and markers, areas and waypoints of the old world are set aside. If the old world comes back, so do they, and its map is drawn again.
+
 ## For other plugins
 
 With [Waystones](../waystones) beside it, its stones are on the maps (`waystones` in the

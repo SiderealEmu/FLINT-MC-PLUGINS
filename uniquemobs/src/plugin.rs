@@ -147,6 +147,7 @@ impl Plugin for UniqueMobs {
     }
 
     fn enable() -> Result<UniqueMobs, String> {
+        worlds::storage(&["boss/"]);
         let config = Config::load()?;
         std::fs::create_dir_all(SKELETON_FACES).map_err(|e| format!("the folder faces cannot be made: {e}"))?;
         permission::declare(ADMIN, "Spawn mini-bosses and change the plugin's settings", 2)?;

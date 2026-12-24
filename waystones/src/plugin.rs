@@ -417,6 +417,7 @@ impl Plugin for Waystones {
             .description("Your waystones, and running them")
             .usage("/waystones [list | go <name> | untether | give <item> [player] [count] | all | info [number] | remove <number> | reload]")
             .register()?;
+        worlds::tables(&["points", "known", "guests", "portals", "memorials", "tethers", "leftovers"])?;
         let store = Store::open()?;
         let standing = store.points.values().filter(|p| !p.packed).count();
         server::schedule(1, 1);
@@ -615,6 +616,8 @@ impl Plugin for Waystones {
 
     fn on_chunk_load(&mut self, chunk: ChunkPos, new: bool) -> Outcome {
         if new {
+            // Stones that are said to stand in land made only now were lost with the land.
+            self.chunk_lost(dim_code(chunk.dimension), chunk.x, chunk.z);
             self.new_chunk(chunk);
         } else {
             self.chunk_back(dim_code(chunk.dimension), chunk.x, chunk.z);
