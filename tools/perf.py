@@ -419,13 +419,13 @@ def heft(s):
     everyday(s)
     kinds = ["stone", "iron_sword", "feather", "diamond", "oak_log", "bread", "iron_block", "stick"]
     for i, (x, z) in enumerate(spots(500, 80)):
-        # Apart in name, so that they do not become one.
-        s.con(f'summon item {x:.2f} {G + 3} {z:.2f} {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{i}}}}}}},Age:-32768s,PickupDelay:32767s}}')
+        # Apart in name, so that they do not become one. (A delay of 32767 is for show, and Heft leaves those alone.)
+        s.con(f'summon item {x:.2f} {G + 3} {z:.2f} {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{i}}}}}}},Age:-32768s,PickupDelay:32000s}}')
 
     def play(b):
         """And some are always falling."""
         for i in range(10):
-            s.con(f'summon item {20 + i} {G + 12} 20 {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{random.random()}}}}}}},Age:5900s,PickupDelay:32767s,Motion:[0.1,0.2,0.1]}}')
+            s.con(f'summon item {20 + i} {G + 12} 20 {{Item:{{id:"minecraft:{kinds[i % 8]}",count:1,components:{{"minecraft:custom_data":{{n:{random.random()}}}}}}},Age:5900s,PickupDelay:32000s,Motion:[0.1,0.2,0.1]}}')
         b.pump(1.0)
 
     s.go_on(s.player(), play)

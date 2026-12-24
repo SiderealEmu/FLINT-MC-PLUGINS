@@ -30,7 +30,7 @@ measured on, are in the project's files under `performance/baseline/`.
    When one call does many things, time its parts in a scratch copy of the plugin (`std::time::Instant` around each, a line
    in the log every 400 ticks) before changing any of them. The guess is often wrong.
 
-   What was found before, so look for it first: `entities_near` once for every player of a crowd (`crowd::groups`); `online_players` for
+   What was found before, so look for it first: `entities_near` once for every player of a crowd (`crowd::groups`, or `crowd::balls` where those groups still overlap); `online_players` for
    every machine or every item; `entity_data` of the same entities again and again; the whole inventory read for
    one slot; everything done in the same tick of twenty where it could take turns.
 4. **Change it, and measure `before` against `after`** (two builds of the same Flint). Keep a change only if it is

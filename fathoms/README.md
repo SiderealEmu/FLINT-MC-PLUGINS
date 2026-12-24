@@ -42,9 +42,12 @@ somebody tames or names stays.
 
 | Size | Never closer than | Places |
 |---|---|---|
-| Small | 80 blocks | Amphora Field, Lost Anchor, Sunken Shrine, Drifter's Raft, Bathysphere |
-| Medium | 144 blocks | Whale Fall, Lost Submarine, Drowned Village, Sea Market |
-| Large | 272 blocks | Deep Station, **The Kraken's Maw**, **The Sunken City** |
+| Small | 80 blocks | Amphora Field, Lost Anchor, Sunken Shrine, Bathysphere |
+| Small | 448 blocks | Drifter's Raft |
+| Medium | 144 blocks | Whale Fall, Lost Submarine, Drowned Village |
+| Medium | 896 blocks | Sea Market |
+| Large | 272 blocks | Deep Station, **The Sunken City** |
+| Large | 576 blocks | **The Kraken's Maw** |
 
 A boss belongs to each one in bold. The submarine and the station are dry inside. Sea Markets float, and
 the Pearlmonger there trades for pearls. A place that a player finds for the first time shows its name,
@@ -117,3 +120,5 @@ What a player does goes out on the message topic `saga:did` as `<player uuid> oc
 - `cargo test -p fathoms`, and on a server `tools/fathoms_bot.py` (parts in its head).
 - The server counts every spot of a structure set even where nothing is made. A distance in `places.rs`
   that is one chunk too long makes the big places vanish: count again after a change.
+- Where a place does not fit, the server takes another of the same set. One that fits nearly anywhere (it floats, or
+  does not mind a slope) then fills all those spots, however low its weight, so it needs a set of its own (`ALONE` in `places.rs`).
