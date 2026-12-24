@@ -8,20 +8,21 @@ giver = "tobin"
 after = ["five_words"]
 ends = "ines"
 minutes = 30
-about = "A ship lies on a hillside, nowhere near water. Somebody sits on top of it and sings rude songs."
+about = "There's a ship lying on a hillside, nowhere near any water. Somebody's sitting on it, singing rude songs."
 offer = [
-  "You need to get up into the sky? I have found just the person! She has crashed! No, wait, that came out wrong. She has survived crashing. Four times, she says. That is experience!",
-  "Her ship is on a hillside. She sits on top and will not come down, because then it would be a wreck, and as long as she sits on it, it is only parked.",
+  "So you need to go up in the sky, right? And I found the PERFECT person! She crashed! No, wait. That came out wrong. She crashes and then she's fine! She's done it four times!",
+  "Her ship's on this hill, and she's sitting on it, and she won't come down. 'Cause if she gets off it's a wreck, but if she's on it, it's parked. That's what she told me. I think it makes sense?",
 ]
-yes = "Sounds like our sort of person"
+yes = "She sounds like one of us"
+during = "You'll hear her. Um, don't repeat the songs to Nell."
 steps = [["find landmarks:airship_wreck | Find the airship wreck", "!landmarks go mast_west 18 | Go to the West Mast", "talk ines | Talk to the captain"]]
 say.ines = [
-  "She is not wrecked, she is parked! Halloran, Ines Halloran, captain of the Merry Widow, four masts, no engine, some holes. Have you got anything to eat?",
-  "Skyhold? You want to go to SKYHOLD? Nobody goes there. The wind up there has a will. It threw me down like a plate. Oh, I am in. I have been in since you said it. I want a word with that wind.",
+  "Oi! Mind the paint! She's not wrecked, she's PARKED. Ines Halloran, captain. This is the Merry Widow. Four masts, no engine, bloody great hole in her. You got any food on you, sunshine?",
+  "Skyhold? You want to go to SKYHOLD? Ha! Nobody goes to Skyhold! Last time I went near it the wind picked me up and chucked me at this hill. Course I'm coming. I want a word with that wind.",
 ]
 done = [
-  "So. We cannot use the Widow. She is resting. We will build you one, from the keel up, and then you will fly her, because a captain who did not build her ship is a passenger with a hat.",
-  "I am told that you have an engineer. Is she any good? Does she shout? I can only work with people who shout.",
+  "Right, so, the Widow's not going anywhere, she's having a lie-down. We'll build you a new one. And you're building it, not me. If you don't build her you don't know which bit's about to fall off.",
+  "I hear you've got an engineer. Any good? Does she shout? I can't be doing with people who go quiet when they're angry.",
 ]
 reward = ["skywright:sailcloth 32", "minecraft:emerald 8", "xp 200"]
 
@@ -32,21 +33,23 @@ chapter = 6
 giver = "ines"
 after = ["wreck"]
 minutes = 50
-about = "Sailcloth to hold the air, fire to heat it, screws to push, fins to steer, a helm to stand behind. And the nerve."
+about = "Cloth to hold the air, fire to heat it, screws to push, fins to steer, and a helm. Ines says the rest is nerve."
 offer = [
-  "Listen well, I only explain it once, and then I explain it again. The cloth holds hot air. The ember box makes the air hot. The airscrew pushes. The fin stops her from spinning like a drunk. The helm is where you stand and look fearless.",
-  "Start with a shipwright's bench. Everything else comes off that. Do not skimp on cloth! Everybody skimps on cloth. Ask me how I know.",
+  "Listen, 'cause I'm only saying this once. All right, twice. Cloth holds the hot air. Ember box makes it hot. Airscrew pushes you along, and the fin stops you going round and round till you're sick. Helm's where you stand.",
+  "Get yourself a shipwright's bench, it all comes off that. And don't be stingy with the cloth! Everyone's stingy with the cloth. Look at my ship. That's what stingy looks like.",
 ]
-yes = "No skimping on cloth"
-during = "Cloth, fire, screw, fin, helm. Sing it, if it helps. I have a tune."
+yes = "Lots of cloth. Got it"
+during = "Cloth, fire, screw, fin, helm! I've got a song for it, but there's a bit about a bishop."
 steps = [
   ["craft skywright:bench | Make a shipwright's bench", "have skywright:sailcloth 48 | Have 48 sailcloth", "craft skywright:ember_box | Make an ember box", "!skywright craft #minecraft:harnesses,minecraft:white_harness,minecraft:firework_rocket | Make fireworks or a harness", "!skywright have minecraft:string,minecraft:white_wool 32 | Have 32 string or white wool"],
   ["craft skywright:airscrew 2 | Make 2 airscrews", "craft skywright:fin 2 | Make 2 fins", "craft skywright:helm | Make a helm", "craft skywright:clatter_engine,skywright:mainspring | Make an engine or a mainspring", "!skywright have minecraft:phantom_membrane,minecraft:feather 16 | Have 16 feathers or membranes"],
 ]
-say.voice1 = ["Orla and Ines have met. They have been shouting for an hour. It seems to be going very well."]
+say.voice1 = [
+  "Two people are shouting at the Hearth, about bolts. You could swear you can hear it from here.",
+]
 done = [
-  "Look at that heap. That is a ship. It does not know it yet.",
-  "Orla has opinions about my engine. I have opinions about her face. We are getting on wonderfully. I have not had a proper argument since my first mate forgot that he disagreed with me.",
+  "Look at that. Big pile of junk. That's a ship, that is! She just doesn't know it yet.",
+  "That Orla of yours says my engine's a disgrace. I said her face was a disgrace. She laughed so hard she dropped a hammer on my foot. Love her. Haven't had a row like that since Rook... since my old first mate.",
 ]
 reward = ["skywright:buoystone 4", "skywright:sailcloth 48", "minecraft:coal_block 8", "xp 300"]
 
@@ -57,21 +60,23 @@ chapter = 6
 giver = "ines"
 after = ["sailcloth"]
 minutes = 60
-about = "Build a ship. Put your hand on the helm. Do not look down. Then look down, because it is wonderful."
+about = "Build a ship. Take the helm. Don't look down. Then look down."
 offer = [
-  "Now you put her together. A deck, a bag of cloth with a fire under it, screws at the back, helm in front. Small is fine. Small is good! My first one was a chair.",
-  "When you take the helm, she wakes up. She will feel wrong, like standing on a large dog. That is right. Then you take her up over the clouds, and you do not come down until you have seen a morning from there.",
+  "Go on, then, stick her together! Deck. Big bag of cloth, fire under it. Screws at the back, helm at the front. Keep it small. My first one was a kitchen chair.",
+  "When you grab the helm she'll sort of... lurch. Like you're standing on a big dog and it's just got up. That's fine! That's what you want! Then get her up above the clouds, and stay up there a bit.",
 ]
 yes = "Clear the deck"
-during = "Too heavy? More cloth. Too slow? More fire. Upside down? Tell me about it over a drink."
+during = "Too heavy? More cloth. Too slow? More fire. Upside down? Ha! Come and tell me about it."
 steps = [
   ["did skywright:launched 1 | Take a ship of your own into the air", "!skywright above 160 | Climb to height 160"],
   ["did skywright:flew 600 | Fly 600 blocks", "above 180 | Rise above height 180", "!skywright above 200 | Climb to height 200"],
 ]
-say.voice1 = ["The ground lets go. It does it quite suddenly, like somebody who has made up their mind."]
+say.voice1 = [
+  "The ground lets go of you.",
+]
 done = [
-  "I watched you from the hill. You wobbled! You hit a tree! You FLEW!",
-  "What will you call her? She has to have a name, you know, or she is only planks. Write it on her. Big letters. Big enough that something would need a very long time to rub it out.",
+  "I was on the hill, I saw the whole thing! You wobbled! You hit a TREE! You bloody well FLEW!",
+  "What're you calling her? She's got to have a name, sunshine, or she's just planks. And paint it on. Big! So big that thing'd need a week to rub it off.",
 ]
 reward = ["skywright:weatherglass 1", "skywright:chock 1", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 12", "xp 500"]
 end_scene = "flight"
@@ -83,18 +88,22 @@ chapter = 6
 giver = "ines"
 after = ["maiden_flight"]
 minutes = 40
-about = "There are islands in the sky. Ines has seen lights on them. She thought she was drunk. She was, but the lights were real."
+about = "There are islands up in the sky. Ines has seen lights on them. She was drunk, but the lights were real."
 offer = [
-  "Skyhold has a gale around it that would skin a cow. The old captains knew a way in. They used to stop at a shrine on a cloud, and ring something, and say please.",
-  "I never went. I do not say please. You have a nicer face. Find a shrine or a ruin up there, and see what they left.",
+  "Skyhold's got a gale round it that'd skin a cow. The old captains had some way in, though. There's a shrine, up on a cloud, and they'd stop there first and ring something and say please.",
+  "Never went. I don't say please. But you've got a nice face, you could get away with it. Go and have a poke about, see if they left anything.",
 ]
-yes = "I will say please"
+yes = "I'll say please"
+during = "Did you say please? What'd it say?"
 steps = [
   ["find landmarks:cloud_shrine | Find a cloud shrine", "find landmarks:sky_ruin | Find a sky ruin", "!landmarks above 220 | Climb to height 220"],
 ]
+say.voice1 = [
+  "Somebody left a log book up here. The wind is trying to read it.",
+]
 done = [
-  "A log book! Let me see. 'The Regent holds the storm on a string, and she lets it out when she is lonely.' The Regent. So that is who threw me down.",
-  "Here, at the end. 'Went up again with a new kite for her. She likes the red ones.' Somebody used to bring her kites, {name}. A storm that likes kites.",
+  "Give it here! 'The Regent holds the storm on a string, and lets it out when she's lonely.' The Regent. So that's who chucked me at a hill!",
+  "Hang on, what's this at the end? 'Took her up another kite. She likes the red ones.' Somebody used to bring her KITES? Oh, that's not fair. I was all set to hate her.",
 ]
 reward = ["minecraft:wind_charge 16", "minecraft:diamond 3", "minecraft:emerald 8", "xp 300"]
 
@@ -105,18 +114,22 @@ chapter = 6
 giver = "ines"
 after = ["cloud_shrine"]
 minutes = 45
-about = "Her first mate forgot which ship was his. He has been attacking all of them, to be on the safe side."
+about = "Ines's first mate forgot which ship was his, so he's been attacking all of them."
 offer = [
-  "There is one more thing between us and the Hold. A black ship. I know her captain. Rook. He was my first mate for nine years.",
-  "Something came aboard one night, with no face. In the morning he looked at me as if I were a stranger who was standing in his kitchen. He took a ship and went. He attacks anything that flies. I think that he is looking for his. You had better do it. I cannot.",
+  "There's one more thing in the way. Black ship. I know the captain. It's Rook. He was my first mate. Nine years.",
+  "One night something got on board. Hadn't got a face. And in the morning he looked at me like I was some woman who'd broken into his kitchen. Took a boat and went. Now he goes for anything that flies. I think he's looking for us, the daft sod. You'll have to do it. I can't. I tried.",
 ]
-yes = "I will find him"
+yes = "I'll find him"
+during = "Did you see him? Did he look thin?"
 steps = [
   ["find landmarks:sky_corsair | Find the corsair's ship", "beat landmarks:corsair | Beat the Sky Corsair", "!landmarks go mast_east 18 | Go to the East Mast", "!landmarks kill minecraft:phantom,dead 15 | Beat 15 phantoms or walking dead"],
 ]
+say.voice1 = [
+  "Something small has rolled up against your boot.",
+]
 done = [
-  "He had it in his pocket? The button? I gave him that button in our first year. 'So you know whose coat you are in.' Nine years of jokes, about a button.",
-  "He did not know why he kept it. But he kept it. Let us go and tear that wind a new one.",
+  "Where'd you get that? That's... it was in his pocket? I gave him that button. First year. He kept getting drunk and going home in my coat, so I said, there, now you know whose coat you're in. Nine years we've been making that joke. It's not even a good joke.",
+  "He didn't know what it was and he kept it anyway. Right. RIGHT. Let's go and hit that wind.",
 ]
 reward = ["minecraft:diamond 4", "minecraft:totem_of_undying 1", "money 400", "xp 450"]
 
@@ -127,20 +140,23 @@ chapter = 6
 giver = "ines"
 after = ["corsair"]
 minutes = 65
-about = "Skyhold, on its island in the storm. The Storm Regent is up there with a whole sky to herself, and nobody to fly a kite with."
+about = "Skyhold, on its island in the storm. The Storm Regent's up there, with nobody to fly a kite with."
 offer = [
-  "This is the one. Skyhold. We go up at dawn, she throws everything at us, and we laugh. That is the whole plan. I have never had a better one.",
-  "Take feathers for falling, or water, or a parachute, or faith. And if you see a kite up there, {name}, a red one, do not step on it.",
+  "This is it, sunshine! Skyhold! We go up at dawn, she throws everything she's got at us, we don't die. That's the plan. There's no more plan than that.",
+  "Take something for when you fall off. And listen, if you see a kite up there, a red one... just don't tread on it, all right?",
 ]
 yes = "At dawn, then"
+during = "Is she angry? I'd be angry."
 steps = [
   ["find landmarks:skyhold | Reach Skyhold", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
   ["beat landmarks:regent | Wake and beat the Storm Regent", "!landmarks stand keeper6 | Wake and beat the Storm Regent's shade"],
 ]
-say.voice1 = ["A scrap of red cloth is caught on the gate. There is a word sewn into it, and it is torn. What is left ends in S, E."]
+say.voice1 = [
+  "A scrap of red cloth is caught here, flapping. Somebody sewed letters on it.",
+]
 done = [
-  "'Wind for the kite that comes down no more.' Oh. Oh, no. I came here to be angry with her.",
-  "The wind has dropped, do you feel that? For the first time in a hundred years there is just weather. I am going to sit here for a bit. Wake me if anybody needs shouting at.",
+  "'Wind for the kite that comes down no more.' Oh. Oh, bloody hell. I came up here to have a go at her.",
+  "Wind's dropped. Feel that? That's just weather, that is. I'm going to sit here for a bit. I'm not crying, I'm up high, your eyes do that.",
 ]
 reward = ["minecraft:elytra 1", "minecraft:firework_rocket 64", "minecraft:diamond 6", "minecraft:emerald 16", "xp 700"]
 end_scene = "word6"
@@ -152,20 +168,98 @@ chapter = 6
 giver = "corvin"
 after = ["regent"]
 minutes = 40
-about = "Corvin wants to check something in an old observatory. He has gone pale, and he will not say why."
+about = "Corvin wants something checked in an old observatory. He's gone very pale and he won't say why."
 offer = [
-  "Letters. I, L, on the door. S, E, on the kite. I should be glad. I have been awake since you told me.",
-  "There is a star observatory. They named stars there. They kept a list of who was given which. If a Wayfarer had a child, she had a star. Would you look for it? A small one, I imagine. She was only small.",
+  "I, L, on the door. S, E, on the kite. I ought to be pleased. I haven't slept, actually, not since you told me.",
+  "There's an observatory. They used to give each child a star, and they kept track of which was whose. So if she was... if a Wayfarer had a little girl, she'd have had one. Would you look? It might be only a small one.",
 ]
-yes = "I will look for a small star"
+yes = "I'll look for a small star"
+during = "Stay till it's properly dark, if you can. I'm sorry. It's a lot to ask."
 steps = [
   ["find landmarks:star_observatory | Find the star observatory", "!landmarks above 150 | Climb to height 150", "have minecraft:amethyst_shard,minecraft:amethyst_block 8 | Bring 8 amethyst for the lenses"],
   ["sunrise 100 | Watch the sky until sunrise, at height 100 or above"],
 ]
-say.voice1 = ["The great lens still turns. It points at an empty piece of sky, and somebody has drawn a circle round the nothing."]
+say.voice1 = [
+  "Look up. Somebody has drawn a circle in the sky, and there is nothing in it.",
+]
 done = [
-  "An empty place, with a circle. So the star was there, and it has been taken out. Out of the sky, {name}. Do you understand what it costs to do that? Somebody did not only want to forget her. They wanted there never to have been anything to forget.",
-  "I used to think that it was a monster. I am no longer sure that I can hate it.",
+  "Nothing in it. So it was there, and it's been taken out. Do you know how much that would... one can't just do that, {name}. Somebody didn't only want to forget her. They wanted there never to have been anyone.",
+  "I've hated that thing for years. And I was lying there last night and I thought, I know exactly why you'd... Shall we have some tea? Let's have some tea.",
 ]
 reward = ["minecraft:spyglass 1", "minecraft:experience_bottle 32", "minecraft:diamond 4", "xp 400"]
 end_scene = "chapter"
+
+# ---- what is there to see
+
+[[show]]
+id = "rude_songs"
+from = "open:wreck"
+at = "landmarks:airship_wreck"
+or = "site:mast_west"
+names = [
+  "♪ Oh, the bishop had a parrot",
+  "♪ and the parrot had a hat",
+  "♪ and the hat belonged to someone",
+  "♪ who was not best pleased with THAT!",
+  "♪ So heave ho! Up she goes!",
+  "♪ with a peg upon her nose!",
+]
+sound = ["minecraft:entity.villager.celebrate 0.7 1.2 6"]
+
+[[show]]
+id = "two_shouting"
+from = "sailcloth@1"
+at = "hearth:workshop"
+names = [
+  "\"That's not a bolt, that's a CRIME!\"",
+  "\"It's held for nine years!\"",
+  "\"It's held by LUCK!\"",
+  "\"Say that again!\"",
+  "\"LUCK!\"",
+  "\"...d'you want some jam?\"",
+]
+sound = [
+  "minecraft:block.anvil.use 0.6 1.1 5",
+  "minecraft:entity.villager.no 0.8 1.3 3",
+  "minecraft:entity.villager.yes 0.8 1.1 4",
+]
+
+[[show]]
+id = "log_book"
+from = "cloud_shrine@1"
+at = "here"
+things = ["item:minecraft:writable_book"]
+title = "Log of the Patient Goose"
+pages = [
+  "4th. Cloud. Bread is finished.\n\n5th. Cloud.\n\n6th. Rang the bell at the shrine and said please, all of us, even Hob. The wind let us in like a cat.",
+  "9th. The Regent holds the storm on a string. She lets it out when she's lonely.\n\nShe gave us soup.",
+  "22nd. Went up again. Took her another kite. She likes the red ones.\n\nShe says there was a little girl who used to come and fly them, and could we please bring her next time.\n\nNone of us knew which girl.",
+]
+
+[[show]]
+id = "button"
+from = "corsair@1"
+at = "here"
+things = ["item:minecraft:polished_blackstone_button"]
+title = "A brass button"
+pages = ["A coat button, off a lady's coat. It's been rubbed so much that it shines.\n\nScratched into the back, very small:\n\nNOT YOUR COAT"]
+
+[[show]]
+id = "kite_scrap"
+from = "regent@1"
+at = "landmarks:skyhold"
+until = "never"
+or = "site:keeper_ring"
+things = [
+  "minecraft:oak_fence",
+  "hung:minecraft:red_banner 0.1 1.2 0.2",
+]
+title = "A scrap of red cloth"
+pages = ["It's off a kite. The stitches are big and wobbly, and somebody else has gone over them afterwards to make them hold.\n\nThere was a word on it. It's torn. What's left is\n\nS E"]
+sound = ["minecraft:item.elytra.flying 0.15 1.6 9"]
+
+[[show]]
+id = "empty_star"
+from = "star_room@1"
+at = "here"
+ring = [7.0, 30.0, 14.0]

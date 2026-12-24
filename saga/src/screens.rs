@@ -235,7 +235,7 @@ pub fn rows(e: &Eyes, tab: Tab) -> Vec<(Card, Option<View>)> {
             e.save
                 .echoes
                 .iter()
-                .filter_map(|id| Some((id, e.story.echoes.get(id)?)))
+                .filter_map(|id| Some((id, &e.story.echoes.get(id)?.line)))
                 .map(|(id, line)| (Card::new("saga:echo", &title_of(id)).value(&format!("§7{line}")).tone(Tone::Blue).about(line), Some(View::Talk { who: String::new(), pages: vec![format!("§6{}§r\n\n{line}", title_of(id))], at: 0, then: Then::More })))
                 .collect()
         }

@@ -53,6 +53,33 @@ thread. No wise last lines, no lists of three, and nothing told that is not ther
 | Isk | Learned the language late: short plain sentences, asks what things cost |
 | Petrik | Mumbles. A fishing story without its end |
 
+## What is there to see
+
+What somebody speaks of is in the world, not only in the text: the pan with the dent, the row of coats,
+the marks on the door frame. Each such thing is a `[[show]]` next to its quest. It is made of display
+entities, so no block of the world is changed, and only players who have come that far see it.
+
+```toml
+[[show]]
+id = "gerald"
+from = "s_brother"            # quest (done), "open:quest" (begun) or "quest@2" (at its third step)
+until = "never"               # the same forms; left out: until the quest is done
+at = "hearth:fire"            # "hearth:<spot>", "site:<id>/<spot>", "landmarks:treehouse", or "here"
+shift = [-2.2, 0.0, 7.6]      # to the right, up, to the front
+things = ["minecraft:cauldron*0.6"]
+title = "A bucket"            # with `pages`: what is read when it is used
+pages = ["There is a snail in it, on a lettuce leaf."]
+```
+
+* `or` is the place when no such place is in this world.
+* `things`: `minecraft:block[state=x]*scale x y z`; `item:` lies flat, `hung:` hangs upright (`#rrggbb` dyes
+  it), `model:` is a model of a plugin. `{front}`, `{back}` and `{along}` are the sides seen from it.
+* `wall` writes lines on the nearest wall, or on a slab of stone in the open (`size`, `colour`).
+* `sound = ["minecraft:entity.cow.ambient 0.5 1.0 23"]`: loudness, pitch, seconds between two.
+* `names`, `ring`, `night`, `dance` and `round` are for the great scenes; see `Show` in `src/story.rs`.
+
+Echoes (`story/echoes.toml`) are words and, where somebody says them, one or two pale figures who say them.
+
 ## For the owner
 
 `plugins/saga/config.toml` is written on the first start, with a comment for each setting: whether the
@@ -82,6 +109,7 @@ Operators (permission `saga.admin`) have more commands:
 | `/saga skip [player]` | Ends the quest a player follows |
 | `/saga talk <person>` | Speaks to somebody from anywhere |
 | `/saga reset [player]` | The story from the beginning |
+| `/saga shows` | What of the story is standing around, and where |
 | `/saga status [player]`, `/saga done [player]` | What a player is at, for scripts |
 | `/saga check` | Looks for quests that name items or advancements this server does not have |
 | `/saga reload` | Reads the settings and the quests again |

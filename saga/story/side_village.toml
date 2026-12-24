@@ -6,10 +6,17 @@ title = "Stew for Eleven"
 giver = "nell"
 after = ["roof"]
 minutes = 15
-about = "Nell wants a stew on the fire that is worth walking home for."
-offer = ["There is a pot, and there is nothing in it, and that is not a situation I accept. Carrots, potatoes, something that used to have legs. I do the rest."]
+about = "There's a pot on Nell's fire with nothing in it."
+offer = [
+  "Have you seen that pot? Go on, look in it. Nothing! Eleven people in this village and an empty pot, what must they think of me?",
+  "Carrots, potatoes, whatever's in the ground. And some meat. I'll do the rest, you just bring it, you're thin as a rake anyway.",
+]
+yes = "I'll fill the pot"
+during = "Is that it for the pot? Is it? No. Well, off you go then."
 steps = [["give minecraft:carrot,minecraft:potato,minecraft:beetroot 12 nell | Bring Nell 12 vegetables", "give minecraft:beef,minecraft:mutton,minecraft:porkchop,minecraft:chicken,minecraft:rabbit 6 nell | Bring Nell 6 pieces of raw meat"]]
-done = ["Smell that. No, do not taste it, it needs four hours. A stew is like a grudge. It only gets better if you leave it alone."]
+done = [
+  "Lovely. Lovely! Hands OFF, it wants four hours. ... Oh, go on. One spoon. Blow on it!",
+]
 reward = ["minecraft:rabbit_stew 1", "minecraft:emerald 4", "xp 40"]
 
 [[quest]]
@@ -18,10 +25,18 @@ title = "Honey for a Voice"
 giver = "nell"
 after = ["ribbons"]
 minutes = 20
-about = "Aldous has read himself hoarse. Nell will not have it."
-offer = ["That man reads two hundred names every morning, and he sounds like a door. I need honey. Find some bees, and be polite. Smoke helps with the bees. I have not found what helps with Aldous."]
+about = "Aldous reads the names out loud every morning, and now he's lost his voice."
+offer = [
+  "Have you heard him? Two hundred names before breakfast, and he sounds like a barn door. I said, Aldous, have a day off. 'Oh, I couldn't.' He could.",
+  "I want honey. Find some bees. Light a fire under them first, it makes them stupid. I tried it on Aldous, it doesn't work.",
+]
+yes = "Honey, right"
+during = "Don't you run from them. That's how you get stung. Well, you'll get stung anyway."
 steps = [["find landmarks:apiary | Find an old apiary", "give minecraft:honey_bottle,minecraft:honeycomb 4 nell | Bring Nell 4 honey or honeycomb"]]
-done = ["He said it was unnecessary. He said it in a lovely clear voice."]
+done = [
+  "He said, 'Really, Nell, there's no need.' And I said, open. And he opened.",
+  "He's down there now, doing the names again. Listen to that! You can hear him from here, the silly man.",
+]
 reward = ["minecraft:honey_block 4", "minecraft:emerald 4", "xp 60"]
 
 [[quest]]
@@ -30,11 +45,22 @@ title = "Somebody's Birthday"
 giver = "nell"
 after = ["first_word"]
 minutes = 20
-about = "Nobody here remembers their birthday. Nell has decided that this will not do, and handed some out."
-offer = ["Not one of them knows their birthday! So I gave them each one. Tobin has the first of spring, because of course he does. And today is Brannoc's. He does not know it yet. I need a cake, and flowers, and I need him kept busy."]
+about = "Nobody here remembers their birthday, so Nell has been handing them out."
+offer = [
+  "You know nobody here knows their birthday? None of them! I asked round the whole table. So I'm giving them out. Tobin's got the first of spring. He asked for it. He ASKED.",
+  "And Brannoc's is today. He doesn't know. Shh! I want a cake and some flowers, and then you go and talk to him about, oh, swords, and don't let him come out.",
+]
+yes = "I'll get the cake"
+during = "Has he seen? Did he say anything? He never says anything, how would you know?"
 steps = [["give minecraft:cake 1 nell | Bring Nell a cake", "give #minecraft:small_flowers 6 nell | Bring Nell 6 flowers"], ["talk brannoc | Keep Brannoc busy"]]
-say.brannoc = ["What do you want. Why are you smiling. Why is there a candle on that. ... I am sixty-two, am I? Says who? ... Hm. It is a good age. I will take it."]
-done = ["He ate three pieces. He put a flower behind the anvil where he thinks that nobody can see it. Yours is in two weeks. I am not telling you what I am planning."]
+say.brannoc = [
+  "What. ... Why're you smiling.",
+  "That's a candle. That's a cake. ... Sixty-two? Says who? ... Hm. Nell. Thought so. Sixty-two's all right.",
+]
+done = [
+  "Three slices, he had. Three! And he's put one of those flowers in a pot behind his anvil. He thinks I can't see it from the window. I can see everything from that window.",
+  "Yours is in a fortnight. No, I'm not saying. Go away.",
+]
 reward = ["minecraft:golden_apple 2", "minecraft:emerald 6", "xp 100"]
 
 [[quest]]
@@ -43,10 +69,17 @@ title = "The Cellar List"
 giver = "nell"
 after = ["warden"]
 minutes = 25
-about = "Winter is coming, or a siege, or guests. Nell plans for all three with the same list."
-offer = ["Whatever is coming, it will come hungry, or we will be. I want a full cellar. Bread, fish, something sweet. Do not tell me that it is a lot. I know that it is a lot. That is what a cellar IS."]
+about = "Nell wants the cellar full before winter, or before whatever comes first."
+offer = [
+  "Something's coming, isn't it? Don't tell me, I don't want to know. I just want to know that when it does there's bread.",
+  "Bread. Fish. Something sweet, there's got to be something sweet or what's the point? Yes, it's a lot. It's a cellar, it's meant to be a lot.",
+]
+yes = "I'll fill it"
+during = "I've swept it out. It's just sitting there, empty. It's giving me the shivers."
 steps = [["give minecraft:bread,minecraft:baked_potato 32 nell | Bring Nell 32 loaves or baked potatoes", "give minecraft:cod,minecraft:salmon,minecraft:cooked_cod,minecraft:cooked_salmon 12 nell | Bring Nell 12 fish", "give minecraft:pumpkin_pie,minecraft:cookie,minecraft:sweet_berries 16 nell | Bring Nell 16 sweet things"]]
-done = ["Look at those shelves. I could look at them all day. I have, twice."]
+done = [
+  "Oh, come and look. Come on! No, stand here, you see it best from here. ... I've been down three times already. Brannoc thinks I've got a man down there.",
+]
 reward = ["minecraft:golden_carrot 16", "minecraft:emerald 10", "money 150", "xp 120"]
 
 [[quest]]
@@ -55,10 +88,18 @@ title = "The Hollow Where It Rains Soup"
 giver = "nell"
 after = ["five_stones"]
 minutes = 25
-about = "Nell's mother used to talk about a cave full of giant mushrooms. Nell always thought that it was the wine."
-offer = ["My mother swore there was a cave where the mushrooms were as big as houses, and that she lived there for a week when she was young, with a man called Bertram. We did not talk about Bertram. Go and see if there is a cave."]
+about = "Nell's mother used to tell of a cave with mushrooms as big as houses. Nell always blamed the wine."
+offer = [
+  "My mother, when she'd had a glass, she'd start on about this cave. Mushrooms as big as houses. She lived in one! For a week! With a man called Bertram.",
+  "We'd all go, 'Yes, Mother.' And now I'm the age she was, and I think, well, what if there was? Would you have a look? If there's a cave?",
+]
+yes = "I'll look for it"
+during = "If you meet anybody called Bertram, he'd be about a hundred. Just... say hello."
 steps = [["find landmarks:mushroom_hollow | Find a mushroom hollow", "give minecraft:red_mushroom,minecraft:brown_mushroom,minecraft:mushroom_stem,minecraft:glow_lichen 12 nell | Bring Nell 12 mushrooms"]]
-done = ["B plus H, in a heart, carved in a mushroom. H! For Harrow! She TOLD me, and I said drink some water, Mother. Oh, good for her."]
+done = [
+  "There WAS? There was a heart? What did it... B and H. H! That's Harrow, that's US!",
+  "She told me. Every Christmas she told me, and I said drink some water, Mother. Oh, the cheeky old... good for her. Good for her!",
+]
 reward = ["minecraft:mushroom_stew 1", "minecraft:emerald 8", "xp 150"]
 
 [[quest]]
@@ -67,10 +108,17 @@ title = "One of Each"
 giver = "brannoc"
 after = ["steel"]
 minutes = 30
-about = "Brannoc thinks that a person should know more than one way to end an argument."
-offer = ["You have a favorite. I can see it. Good. Now put it down. Make two others, and win something with them. A person with one answer had better hope for one question."]
+about = "Brannoc says I hold on to one weapon too much."
+offer = [
+  "You've got a favorite. Seen you with it. Put it down.",
+  "Make two others. Win something with 'em. Then come back and tell me I'm wrong.",
+]
+yes = "Two others"
+during = "That's the same one. Put it down."
 steps = [["craft armsmaster:*,minecraft:bow,minecraft:crossbow,minecraft:mace,minecraft:trident 2 | Make 2 other weapons", "kill any 20 | Win 20 fights"]]
-done = ["Well? Which one surprised you? It is always the one that you laughed at."]
+done = [
+  "Well? ... The one you laughed at, wasn't it. Always is. Was a shovel, with me.",
+]
 reward = ["minecraft:diamond 2", "skill axes 800", "xp 120"]
 
 [[quest]]
@@ -79,10 +127,17 @@ title = "The Butcher of the Hill"
 giver = "brannoc"
 after = ["gravekeeper"]
 minutes = 25
-about = "Brannoc used to buy his sausages from a man who is now something else, on a hill."
-offer = ["I knew the butcher from Tarn. Cheerful man. Two cleavers. He is up on the hill now, by an old camp, and he still has both of them. I would do it myself, but I would stop to say hello, and that would be the end of me."]
+about = "Brannoc knew the butcher from Tarn. The butcher is up on the hill now, and he isn't selling anything."
+offer = [
+  "Butcher from Tarn. Good sausages. Dropped a bone for the dog, every time, said it was by accident.",
+  "Dead now. Doesn't know it. Up on the hill with both cleavers. Went up there myself last week. Got as far as 'Morning, Hugo.' Couldn't. You do it.",
+]
+yes = "I'll go up there"
+during = "Two cleavers. Watch the left. He was left-handed."
 steps = [["go hill_camp 18 | Go to the camp on the hill"], ["stand bounty_butcher | Beat the butcher"]]
-done = ["He used to give the dog a bone, and pretend that he had dropped it. Write that down somewhere."]
+done = [
+  "Done? ... Right. Hugo, his name was. Tell Aldous. Tell him about the dog, too.",
+]
 reward = ["minecraft:diamond 3", "minecraft:emerald 8", "money 200", "xp 200"]
 
 [[quest]]
@@ -91,10 +146,18 @@ title = "Somebody Shoots at the Post"
 giver = "tobin"
 after = ["warden"]
 minutes = 25
-about = "Somebody has been putting arrows in Tobin's hat. From a great distance. He is upset and also impressed."
-offer = ["This is my hat. This is a hole. This is ANOTHER hole. He is at the cold camp, he has a star, and he can hit a hat from two hundred paces. Would you please talk to him? With a sword?"]
+about = "Somebody keeps putting arrows through Tobin's hat."
+offer = [
+  "Okay so this is my hat. And that's a hole. And that's, um, that's ANOTHER hole. He's up at the cold camp and he's got a star and he can hit a hat from, like, two hundred steps away!",
+  "Which, wow. But also it's my HAT. Can you go and... I was going to say talk to him, but I don't think he... can you take a sword?",
+]
+yes = "I'll see to your hat"
+during = "I've got a pot on at the moment. Nell's pot. It's quite heavy. Did you go yet?"
 steps = [["go cold_camp 18 | Go to the cold camp"], ["stand bounty_ranger | Beat the ranger"]]
-done = ["He had all my letters in his bag. All the ones that went missing! He must have been shooting couriers because his orders were to stop messages. He was still doing his job. That is so awful that I am going to deliver every one of them."]
+done = [
+  "He had my letters? In his bag? All of them? Wait, so somebody told him once, stop the post, and he just... nobody told him to stop stopping it.",
+  "That's really sad. That's, um. I'm going to deliver them. All of them. I don't care how old they are.",
+]
 reward = ["minecraft:spectral_arrow 32", "minecraft:diamond 3", "money 200", "xp 220"]
 
 [[quest]]
@@ -103,10 +166,18 @@ title = "The Ember Knight"
 giver = "brannoc"
 after = ["cinder_king"]
 minutes = 30
-about = "A knight in burning armor has come up out of the ground at the Keepers' Ring. He is looking for a war."
-offer = ["Something followed you out of that Nether. Armor on fire, three stars, walks up and down the ring as if he were on guard. I think he is on guard. Relieve him. You know the words? 'I have the watch.' Then hit him."]
+about = "A knight in burning armor walks up and down at the Keepers' Ring."
+offer = [
+  "Something came up out of your Nether. Armor's on fire. Goes up and down at the ring. Up and down. Turns on his heel.",
+  "That's sentry duty, that is. Nobody's come to relieve him. So relieve him. You say, 'I have the watch.' Then you hit him.",
+]
+yes = "I have the watch"
+during = "'I have the watch.' Say it. ... Louder."
 steps = [["go keeper_ring 20 | Go to the Keepers' Ring"], ["stand bounty_knight | Beat the Ember Knight"]]
-done = ["Did you say the words? And he saluted. Of course he did. There is not much left of a man when even the salute goes."]
+done = [
+  "He saluted? ... Yeah. He would.",
+  "Sit down a minute. Don't talk.",
+]
 reward = ["minecraft:netherite_scrap 3", "minecraft:emerald 12", "money 300", "xp 400"]
 
 [[quest]]
@@ -115,10 +186,18 @@ title = "Dents"
 giver = "brannoc"
 after = ["devourer"]
 minutes = 25
-about = "Brannoc wants to see used armor, not new armor. Used armor means that somebody came back."
-offer = ["Salvage. The dead carry good iron and nobody asks them for it. Bring me what you find, and some coal, and I will show you what can be made out of other people's bad days."]
+about = "Brannoc wants scrap iron off the dead. He says he'll make something of it."
+offer = [
+  "The dead've got good iron on 'em. Going to waste. Bring me it. Dents and all, I like a dent. Dent means it worked.",
+  "Coal, too. And put forty of 'em down while you're out there. Tidy.",
+]
+yes = "Iron and coal"
+during = "That's not enough for a bucket."
 steps = [["give minecraft:iron_ingot,minecraft:iron_chain,minecraft:iron_chain 24 brannoc | Bring Brannoc 24 iron", "give minecraft:coal,minecraft:charcoal 32 brannoc | Bring Brannoc 32 coal"], ["kill dead 40 | Lay 40 of the dead to rest"]]
-done = ["There are eleven good breastplates in that heap. I am putting a number in every one. No. I am putting a name in every one. Eleven. I will ask Aldous."]
+done = [
+  "Look at this. This one's a breastplate. So's that. Eleven, I got out of that heap.",
+  "There's names in some of 'em. Scratched, inside. I'm leaving those in.",
+]
 reward = ["minecraft:diamond_block 1", "skill repair 1500", "xp 250"]
 
 [[quest]]
@@ -127,10 +206,18 @@ title = "For the Fun of It"
 giver = "brannoc"
 after = ["undefeated"]
 minutes = 30
-about = "Brannoc heard that there are chambers underground where one can fight for sport. He is not jealous. He is merely asking."
-offer = ["There are rooms down there, made of copper and tuff, where the walls throw things at you. For FUN. The Wayfarers built them to train in. When I was young I would have paid money. Go and tell me what it is like. Leave nothing out."]
+about = "There are rooms underground where people fight for fun. Brannoc wants to know everything."
+offer = [
+  "Heard there's rooms down there. Copper. You walk in, the walls throw things at you. For fun.",
+  "Would've paid money for that. My back's gone, or I'd... Go and look. Tell me after. All of it. Don't skip.",
+]
+yes = "I'll tell you everything"
+during = "Been yet? Take your time. ... Been yet?"
 steps = [["find minecraft:trial_chambers | Find a trial chamber", "have minecraft:breeze_rod,minecraft:trial_key,minecraft:ominous_trial_key,minecraft:wind_charge 2 | Bring 2 things from it"]]
-done = ["And then the wind thing jumped? And you hit it in the air? Do that again. With your hands. Slower. Oh, that is lovely."]
+done = [
+  "It jumped? And you hit it in the air? Show me. No, do it with your hands. Slower. ... Again.",
+  "Ha!",
+]
 reward = ["minecraft:heavy_core 1", "minecraft:emerald 10", "xp 350"]
 
 [[quest]]
@@ -139,10 +226,18 @@ title = "Dead Letters"
 giver = "tobin"
 after = ["s_ranger"]
 minutes = 30
-about = "Tobin has a bag of old letters, and intends to deliver them, though half of the addresses are not there any more."
-offer = ["Eleven letters. Seven are to places I can find. Two are to somebody called 'You know who', and one is to a horse. I will do the rest. Would you take these three? There was a camp, a caravan, and a very old well."]
+about = "Tobin is going to deliver every one of the old letters, even where the address isn't there any more."
+offer = [
+  "So there's eleven. I can do seven, I know where those are. One's just 'you know who', and I don't! I don't know who! And one's for a horse.",
+  "Um, could you do some? There's one for a camp, and a caravan place, and one says 'the old well'. Like, the actual well. I don't know if you post it IN the well or...",
+]
+yes = "I'll take those"
+during = "Don't bend them! You're bending them."
 steps = [["find landmarks:travellers_camp | Take a letter to a travellers' camp", "find landmarks:caravan_rest | Take a letter to a caravan's rest", "find landmarks:old_well | Take a letter to an old well", "!landmarks go bell1 14 | Take a letter to the Bell of Morning", "!landmarks go bell3 14 | Take a letter to the Bell of Evening"]]
-done = ["You read one out to the well? What did it say? 'Dear Anneke, the baby has your nose.' Oh. That is a good one to have read to a well."]
+done = [
+  "You read it out? To the well? What did it say? ... 'Dear Anneke, the baby has your nose.'",
+  "Oh, no. Oh, that's... okay. I'm glad you read it. I'd have just dropped it in.",
+]
 reward = ["minecraft:emerald 12", "waystones:warp_scroll 2", "xp 220"]
 
 [[quest]]
@@ -151,10 +246,18 @@ title = "The Edges of the Map"
 giver = "tobin"
 after = ["old_road"]
 minutes = 40
-about = "Tobin's map has an arrow, a tower and three bells. He would like some more of it, please."
-offer = ["Any old place will do! Rings of stones, broken wagons, old arches, anything that stands about and looks as if it knew something. Tell me where it is and I will draw it. I have eleven colors of ink and I have only used brown."]
+about = "Tobin's map has an arrow, a tower and three bells on it. He'd like more."
+offer = [
+  "Do you want to see it? It's not finished. That's us, and that's the tower, and that's, um, that's jam. I've got eleven colors of ink and it's all brown so far!",
+  "So if you see anything old, like stones in a ring or a cart with the wheel off or whatever, can you tell me where? Then I can use the green.",
+]
+yes = "I'll find you some green"
+during = "Left or right of the jam?"
 steps = [["find landmarks:stone_circle | Find a stone circle", "find landmarks:broken_wagon | Find a broken wagon", "find landmarks:old_arch | Find an old arch", "!landmarks biomes 6 | See 6 lands"], ["craft minecraft:map,minecraft:cartography_table | Make a map or a cartography table"]]
-done = ["Look! Green! And a bit of red, for the wagon. It is starting to look like somewhere."]
+done = [
+  "Wait, wait, say it again, I'm drawing. Stones... wagon... is the wagon red? I'm doing it red.",
+  "Look! It looks like a map! It looks like an actual MAP! I'm putting it up on the board.",
+]
 reward = ["minecraft:emerald 8", "minecraft:map 3", "xp 150"]
 
 [[quest]]
@@ -163,10 +266,18 @@ title = "Tobin and the Ladder"
 giver = "tobin"
 after = ["maiden_flight"]
 minutes = 20
-about = "Tobin wants to stop being afraid of heights. He has decided that I am to go up, and he will be brave from below."
-offer = ["Here is my plan. You go up very high. You think about me. And I will stand down here and think about you, up there. If you do not die, then heights are fine, and I am being silly. It is science."]
+about = "Tobin is scared of heights. His plan is that I go up, and he watches."
+offer = [
+  "Okay, I've got a plan. You know I can't do ladders? So you go up. Really high. And I'll stay here and look at you. And if you don't die, then my, um, my stomach will know it's fine.",
+  "It's a good plan! Wren said it's not a plan. But she didn't say it was BAD.",
+]
+yes = "I'll go up"
+during = "Are you going up now? Should I look now? Tell me when."
 steps = [["above 230 | Climb or fly to height 230", "sunrise 200 | See the sun come up from there, at height 200 or above"]]
-done = ["You did not die! I went up to the third rung! The THIRD, {name}! Wren saw it! She said 'Hm'!"]
+done = [
+  "You didn't die! So I went and did it! Three rungs! I was on the THIRD RUNG and I looked DOWN!",
+  "And then I got off. But I was on it! Wren saw! She went 'Hm!'",
+]
 reward = ["potion long_slow_falling 1", "minecraft:firework_rocket 32", "minecraft:emerald 6", "xp 200"]
 
 [[quest]]
@@ -175,10 +286,18 @@ title = "A Letter to a Horse"
 giver = "tobin"
 after = ["s_letters"]
 minutes = 20
-about = "One letter is addressed to a horse. The post is the post."
-offer = ["'To Buttercup, at the crossroads.' I asked. She is a horse. She was a horse. But the post is the post, {name}, and the letter says 'or her daughter'. Find me a horse, make friends with it, and I will come and read it aloud."]
+about = "One of the old letters is for a horse."
+offer = [
+  "So this is the last one. 'To Buttercup, at the crossroads.' And I asked around, and Buttercup's a horse. WAS a horse. It's really old.",
+  "But it says 'or her daughter' on the back! So any horse, really, might be... I mean, somebody wrote it. Can you make friends with one? And then I'll come and read it out.",
+]
+yes = "I'll find a horse"
+during = "Bring something nice for it. You can't just turn up and read at a horse."
 steps = [["tame 1 | Make friends with a horse (or anything that will listen)", "have minecraft:golden_carrot,minecraft:apple,minecraft:hay_block,minecraft:wheat 3 | Bring 3 treats"]]
-done = ["'Dear Buttercup, I am sorry that I sold you. He seemed kind. I think of your ears.' It LISTENED. It did, its ears went. I am never doing any other job."]
+done = [
+  "Okay. Um. 'Dear Buttercup. I'm sorry I sold you. He seemed kind. Your brush is still on the hook.'",
+  "Its ears went! Did you see? They went like THAT! I'm never doing any other job. Ever.",
+]
 reward = ["minecraft:saddle 1", "minecraft:golden_horse_armor 1", "minecraft:emerald 6", "xp 150"]
 
 [[quest]]
@@ -187,10 +306,17 @@ title = "A Candle for Each"
 giver = "aldous"
 after = ["gravekeeper"]
 minutes = 20
-about = "Aldous lights a candle for each name that he reads. He is running out of candles, and not of names."
-offer = ["I need wax. It is a very worldly thing to need. But when you light a candle, people lower their voices, and when they lower their voices, they begin to listen. I have never found out why it works. I only know that it does."]
+about = "Aldous lights a candle for each name he reads, and he has run out of candles."
+offer = [
+  "Forgive me, it's a rather small thing. I've no candles left. I light one for each of them, you see, and there are... well, there are more of them than there were candles.",
+  "I did think of lighting one for every two. It didn't seem right. They'd have to share.",
+]
+yes = "I'll bring you some"
+during = "I'm down to the stubs, I'm afraid. I've burnt my thumb."
 steps = [["give #minecraft:candles 16 aldous | Bring Aldous 16 candles", "place #minecraft:candles,minecraft:lantern,minecraft:torch 12 | Set 12 lights somewhere dark"]]
-done = ["Sixteen. I will begin with the bakers. There were a great many bakers. It must have been a lovely valley."]
+done = [
+  "Oh, you're very good. Sixteen. I'll do the bakers today, I think. There are a great many bakers, it's all I can do not to get hungry.",
+]
 reward = ["minecraft:emerald 8", "minecraft:golden_apple 1", "xp 120"]
 
 [[quest]]
@@ -199,10 +325,18 @@ title = "Forty Ribbons"
 giver = "aldous"
 after = ["gravekeeper"]
 minutes = 50
-about = "There are always more ribbons. Aldous does not ask for them. He only looks up when I come in."
-offer = ["I do not like to ask. It means asking you to go out there again. But every one of those is somebody whom nobody has said goodnight to. Forty would fill the page."]
+about = "There are always more ribbons out there. Aldous never asks. He just looks up when I come in."
+offer = [
+  "No, no, I wasn't going to say anything. I only looked up. I do beg your pardon.",
+  "Well... if you should happen to be out there. The page has forty lines on it, and I've ruled them all. That was foolish of me. I do so dislike a half page.",
+]
+yes = "I'll fill the page"
+during = "There's no hurry at all. I've plenty to be getting on with. I've sharpened everything."
 steps = [["give saga:name_ribbon 40 aldous | Bring Aldous 40 name ribbons"]]
-done = ["Forty. I had to start a new book. Do you know that two of them had the same surname? And the same stitch. Their mother made both. They are next to each other now."]
+done = [
+  "Forty. Oh, my dear. And look, these two, it's the same thread. The same crooked little stitch. That'll be one mother, won't it, doing both.",
+  "I've put them side by side. I moved the whole page down to do it. Terrible mess.",
+]
 reward = ["minecraft:totem_of_undying 1", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 20", "xp 400"]
 
 [[quest]]
@@ -211,10 +345,17 @@ title = "Small Prayers"
 giver = "aldous"
 after = ["five_stones"]
 minutes = 35
-about = "There are little shrines along the old roads. Aldous would like somebody to stop at them."
-offer = ["Wayside shrines. No priest, no roof to speak of. People left a coin or a crust, and felt better. It troubles me that they are still standing there with nobody stopping. You need not believe in anything. Only stop."]
+about = "Aldous would like somebody to stop at the little shrines by the old roads."
+offer = [
+  "Do you ever pass one of those little shrines? By the road? I used to do the rounds of them, with a broom. My knees won't have it now.",
+  "You needn't say anything. I never knew what to say either. I mostly told them about the weather. If you'd just stop a minute, and leave something.",
+]
+yes = "I'll stop at them"
+during = "A minute's plenty. If it's raining, half a minute."
 steps = [["find landmarks:wayside_shrine | Stop at a wayside shrine", "find landmarks:jade_pagoda | Stop at a jade pagoda", "find landmarks:crystal_shrine | Stop at a crystal shrine", "!landmarks sunrise 0 | Stop, and watch the sun come up", "!landmarks place minecraft:lantern,#minecraft:candles 4 | Set 4 lights by the road"]]
-done = ["And you left something at each? A cookie. I think that is entirely proper. I think that somebody was very pleased about that cookie."]
+done = [
+  "What did you leave? ... A cookie. Do you know, in thirty years I never thought of a cookie. It was all coins. What would they want with coins?",
+]
 reward = ["minecraft:experience_bottle 16", "minecraft:emerald 10", "xp 250"]
 
 [[quest]]
@@ -223,10 +364,18 @@ title = "What to Say to the Faceless"
 giver = "aldous"
 after = ["arcanist"]
 minutes = 30
-about = "Aldous has an idea about the Hushed. He wants to try it with me between him and them."
-offer = ["The notes say that a Hush is an outline. So I would like you to go and meet some, and while you fight them, say a name. Anybody's. Anybody whom you miss. Tell me what you see."]
+about = "Aldous wants to know what the Hushed do if somebody says a name to them."
+offer = [
+  "I've had a thought, and it's either rather good or very dangerous. For you, I mean. I'd be in here.",
+  "The faceless ones. What if one simply said a name to them? Any name. Somebody you miss. I'd do it myself, only I'd have to run afterwards. Would you tell me what they do?",
+]
+yes = "I'll say a name"
+during = "Say it kindly, if you can. I know they'll be hitting you."
 steps = [["kill saga:hushed,saga:hushed_archer,saga:herald 25 | Beat 25 of the Hushed, and say a name each time"]]
-done = ["They slowed down. They turned their heads. As you do, when somebody calls across a street. I shall not sleep tonight, and it will be from hope. I had forgotten that one can lie awake from hope."]
+done = [
+  "They turned round? All of them? The way one does when... yes. In the street. When it might be for you.",
+  "Oh dear. I shan't sleep. No, no, it's good. I'd just like to sit here a moment and not sleep.",
+]
 reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "xp 500"]
 
 [[quest]]
@@ -235,10 +384,17 @@ title = "Maren's Good Kettle"
 giver = "maren"
 after = ["roof"]
 minutes = 15
-about = "Maren's kettle has a hole in it. She says that it has always had one. She says that it is part of the taste."
-offer = ["It is a perfectly good kettle. It only leaks when there is water in it. If you were to come by some copper, I would not say no. But I am not asking. I am only holding it up, like this, so that you can see the light through it."]
+about = "Maren's kettle has a hole in it."
+offer = [
+  "There's nothing wrong with this kettle. ... It leaks a bit. Only if you put water in it.",
+  "I'm not asking. I'm just holding it up. Look, you can see the inn through it. Copper'd do it, if anybody had some. And something to put in the tea that isn't bark.",
+]
+yes = "I'll find some copper"
+during = "It's fine. I've got my thumb over it."
 steps = [["give minecraft:copper_ingot,minecraft:raw_copper 6 maren | Bring Maren 6 copper", "give minecraft:sweet_berries,minecraft:glow_berries,minecraft:azalea,minecraft:dandelion,minecraft:fern 6 maren | Bring Maren 6 berries or leaves for tea"]]
-done = ["Oh, it does taste different. It tastes of tea. How odd."]
+done = [
+  "Huh. That's... is that what tea tastes like? What've I been drinking?",
+]
 reward = ["minecraft:honey_bottle 2", "minecraft:emerald 4", "xp 40"]
 
 [[quest]]
@@ -247,11 +403,22 @@ title = "A Little Brother"
 giver = "maren"
 after = ["three_lines"]
 minutes = 40
-about = "Maren thinks that she had a brother. There is a gap at the table of her childhood, and he is sitting in it."
-offer = ["I have been thinking about that echo. I had a brother, {name}. I remember four bowls. Mother, Father, me. And four bowls. There was a treehouse. If I had a brother, then he would have written on it. He would have written on everything."]
+about = "Maren thinks she had a brother. She remembers four bowls on the table."
+offer = [
+  "Do you ever count things? I was lying there last night doing the table at home. Mother, Father, me. Four bowls. I did it again. Four.",
+  "I think I had a brother, {name}. There was a treehouse, I know there was, because I wasn't allowed in it. That's a brother, isn't it? He'd have written on it. He'd have written on everything.",
+]
+yes = "I'll look for the treehouse"
+during = "Four bowls. One had a chip in it. That'd be his."
 steps = [["find landmarks:treehouse | Find an old treehouse", "find landmarks:ruined_house | Find a ruined house", "!landmarks go hill_camp 16 | Look round the camp on the hill"], ["talk aldous | Ask Aldous to look in his book"]]
-say.aldous = ["Vale. Yes. Here, from the second week. A ribbon with a blue thread, 'Tam Vale'. You brought it to me yourself. He is under the birch, on the left. I put a small one there, because he was small."]
-done = ["Tam. Tam! He collected snails. He named them all Gerald. I had a brother, and he collected snails, and I am sixty-three years old and I have just got him back. Leave me for a bit. Then come back, and I will tell you about Gerald."]
+say.aldous = [
+  "Vale? Just a moment... Vale, Vale... yes. You brought me this one yourself, the second week. Blue thread. 'Tam Vale.'",
+  "He's under the birch, on the left. I gave him a small stone. The ribbon was so short, you see. I thought, that's a small wrist.",
+]
+done = [
+  "Tam. ... TAM! Oh, he had snails! In a bucket! They were all called Gerald, every single one, and he knew which was which!",
+  "Sixty-three years old and I've got a brother. Go away a minute. No... don't. Sit there. I'll tell you about Gerald.",
+]
 reward = ["minecraft:enchanted_golden_apple 1", "minecraft:emerald 12", "xp 400"]
 
 [[quest]]
@@ -260,8 +427,188 @@ title = "A Longer Bench"
 giver = "maren"
 after = ["wreck"]
 minutes = 15
-about = "There are more of us than there is bench."
-offer = ["Isn't it dreadful? There is not enough room to sit! Ines sat on Tobin yesterday. I have not been this happy in years. Wood, please. And something soft."]
+about = "There are more people at the fire now than there is bench."
+offer = [
+  "Ines sat on Tobin last night. Actually on him. He didn't say anything, he just went red and stayed there till the soup was done.",
+  "We need more bench. I never thought I'd... anyway. Wood. And something soft, for my back. Not for anybody else's. All right, for everybody's.",
+]
+yes = "I'll get the wood"
+during = "Brannoc says he'll stand. He's been standing for three days."
 steps = [["give #minecraft:planks 48 maren | Bring Maren 48 planks", "give #minecraft:wool 8 maren | Bring Maren 8 wool"]]
-done = ["There. Room for eleven, and one over. There always has to be one over."]
+done = [
+  "There. Eleven, and I had him leave a bit on the end. No, it's not for anybody. It's just for... if somebody comes.",
+]
 reward = ["minecraft:emerald 6", "minecraft:cake 1", "xp 120"]
+
+[[show]]
+id = "stew"
+from = "s_stew"
+at = "hearth:inn"
+until = "never"
+shift = [-1.5, 0.0, 1.3]
+things = [
+  "minecraft:campfire[lit=true]",
+  "minecraft:cauldron*0.7 0 0.45 0",
+]
+title = "Nell's stew"
+pages = ["NOT READY.\n\nI KNOW HOW MUCH IS IN THERE.\n\nTHIS MEANS YOU, TOBIN."]
+sound = ["minecraft:block.bubble_column.bubble_pop 0.4 0.8 3"]
+
+[[show]]
+id = "birthday_cake"
+from = "s_cake@1"
+at = "hearth:forge"
+until = "never"
+shift = [1.8, 0.0, 1.0]
+things = [
+  "minecraft:barrel[facing=up]",
+  "minecraft:cake[bites=3] 0 1 0",
+]
+title = "Three slices gone"
+pages = ["Somebody has written on the barrel in chalk:\n\nBRANNOC 62\n\nand under it, in another hand:\n\nHm."]
+
+[[show]]
+id = "flower_forge"
+from = "s_cake"
+at = "hearth:forge"
+until = "never"
+shift = [-1.7, 0.0, -0.8]
+things = ["minecraft:potted_poppy"]
+title = "A flower in a pot"
+pages = ["It is pushed right back behind the anvil, where nobody can see it.\n\nIt has been watered."]
+
+[[show]]
+id = "cellar"
+from = "s_cellar"
+at = "hearth:inn"
+until = "never"
+shift = [3.0, 0.0, 2.2]
+things = [
+  "minecraft:barrel[facing={front}]",
+  "minecraft:barrel[facing={front}] 1 0 0",
+  "minecraft:barrel[facing={front}] 0 1 0",
+  "minecraft:hay_block 1 1 0",
+  "item:minecraft:bread 0 2 0",
+  "item:minecraft:pumpkin_pie 1 2 0",
+]
+title = "The cellar list"
+pages = ["Bread §o(yes!)§r\nFish §o(yes!)§r\nSweet things §o(yes!!)§r\n\nMan §o(no. Very funny, Brannoc.)§r"]
+
+[[show]]
+id = "heart"
+from = "s_mushroom@1"
+at = "landmarks:mushroom_hollow"
+until = "never"
+or = "here"
+things = [
+  "minecraft:mushroom_stem -1 0 -0.5",
+  "minecraft:mushroom_stem 0 0 -0.5",
+  "minecraft:mushroom_stem 0 1 -0.5",
+  "minecraft:red_mushroom_block -1 1 -0.5",
+  "minecraft:red_mushroom_block -1 2 -0.5",
+  "minecraft:red_mushroom_block 0 2 -0.5",
+]
+title = "Carved into the stem"
+pages = ["A heart, cut with a small knife and grown wide with the years.\n\nB + H\n\nUnderneath, much smaller:\n\nit rained soup"]
+
+[[show]]
+id = "breastplates"
+from = "s_dents"
+at = "hearth:forge"
+until = "never"
+shift = [2.6, 0.0, -0.6]
+things = [
+  "minecraft:spruce_planks -0.5 1.4 -0.5",
+  "minecraft:spruce_planks 0.5 1.4 -0.5",
+  "hung:minecraft:iron_chestplate -0.5 1.5 0.2",
+  "hung:minecraft:iron_chestplate 0.5 1.5 0.2",
+]
+title = "Eleven breastplates"
+pages = ["Every one of them has a dent in it.\n\nInside there are names, scratched with a nail. Wim. Old Peer. J. A small one says MUM."]
+
+[[show]]
+id = "well_letter"
+from = "open:s_letters"
+at = "landmarks:old_well"
+until = "s_letters"
+or = "here"
+things = ["item:minecraft:paper"]
+title = "The letter for the well"
+pages = ["Dear Anneke,\n\nthe baby has your nose. Everyone says so. I said I'd tell you.\n\nHe's got a good loud voice as well, but that's off me.\n\nH."]
+
+[[show]]
+id = "tobins_map"
+from = "s_atlas"
+at = "hearth:board"
+until = "never"
+shift = [-1.8, 0.0, 0.6]
+things = [
+  "minecraft:cartography_table",
+  "item:minecraft:filled_map 0 1 0",
+]
+title = "Tobin's map"
+pages = ["Lots of brown. A good deal of green now.\n\nThere is a red wagon, much too big, with a horse that has five legs.\n\nIn one corner:\n\nthis is jam not a lake"]
+
+[[show]]
+id = "two_ribbons"
+from = "s_more_ribbons"
+at = "hearth:chapel"
+until = "never"
+shift = [1.6, 0.0, 0.8]
+things = ["minecraft:lectern[facing={front},has_book=true]"]
+title = "The page of forty"
+pages = ["Forty names, one to a line.\n\nIn the middle there is a smudge where the lines have been moved down to make room.\n\nJon Brandt.\nJory Brandt.\n\nOne crooked stitch on both."]
+
+[[show]]
+id = "candles_aldous"
+from = "s_candles"
+at = "hearth:chapel"
+until = "never"
+shift = [-1.8, 0.0, 0.8]
+things = [
+  "minecraft:candle[candles=4,lit=true]",
+  "minecraft:candle[candles=4,lit=true] -0.7 0 0.3",
+  "minecraft:candle[candles=4,lit=true] 0.4 0 0.7",
+  "minecraft:candle[candles=4,lit=true] -0.4 0 -0.6",
+]
+
+[[show]]
+id = "treehouse"
+from = "open:s_brother"
+at = "landmarks:treehouse"
+until = "never"
+or = "site:hill_camp"
+wall = [
+  "TAMS HOUSE",
+  "NO MARENS",
+  "(knock first)",
+  "",
+  "Gerald  Gerald  Gerald",
+]
+size = 1.0
+colour = "§f"
+
+[[show]]
+id = "gerald"
+from = "s_brother"
+at = "hearth:fire"
+until = "never"
+shift = [-2.2, 0.0, 7.6]
+things = ["minecraft:cauldron*0.6"]
+title = "A bucket"
+pages = ["There is a snail in it, on a lettuce leaf.\n\nSomebody has put a label on the handle:\n\nGERALD"]
+
+[[show]]
+id = "long_bench"
+from = "s_bench"
+at = "hearth:fire"
+until = "never"
+shift = [-4.4, 0.0, 2.2]
+things = [
+  "minecraft:spruce_stairs[facing=west]",
+  "minecraft:spruce_stairs[facing=west] 0 0 1",
+  "minecraft:spruce_stairs[facing=west] 0 0 2",
+  "minecraft:red_carpet 0 0.5 2",
+]
+title = "The end of the bench"
+pages = ["There is a cushion here that nobody sits on.\n\nSomebody has cut a letter into the wood for each of the others. This place is blank."]

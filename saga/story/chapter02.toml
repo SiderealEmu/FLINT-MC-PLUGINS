@@ -7,17 +7,17 @@ chapter = 2
 giver = "maren"
 after = ["the_stone"]
 minutes = 30
-about = "The dead here wear aprons, work boots and wedding clothes. They were people. Maren wants me to look before I strike, and then to strike anyway."
+about = "The dead around here have work clothes on. Aprons, boots, one had a wedding suit. Maren wants me to put them down, and she wants me to look at them when I do."
 offer = [
-  "Have you looked at them? Really looked? One has a baker's apron. One has a schoolbag. They did not climb out of graves, {name}. They walked out of houses.",
-  "When the Quiet takes the last of a name, there is nobody left in there to say stop. The body just goes on walking. You have to put them down. It is a kindness. But look at them while you do it. Somebody should.",
+  "Have you looked at them? Up close, I mean. There's one with a baker's apron. That was... I don't know who that was. That's the point, I suppose.",
+  "They're not out of graves. They just lost the last bit of their name, and there's nobody in there now to tell the legs to stop. So you have to. It's not nice. But look at them when you do it, would you? Nobody else is going to.",
 ]
-yes = "I will look"
-during = "They come out when the light goes. You will not need to search."
+yes = "All right. I'll look"
+during = "Wait till it's dark. They'll find you."
 steps = [["kill dead 12 | Lay 12 of the walking dead to rest"]]
 done = [
-  "I am sorry. I know. It is worse once you have seen the clothes.",
-  "Some of them carry a strip of cloth, tied round the wrist. We used to do that with children, on market days, so they could be brought home. There is writing on it. Keep every one that you find.",
+  "I'm sorry. I should have warned you about the clothes.",
+  "Did you see, some of them have a bit of cloth round the wrist? We did that with kids on market day, so somebody could bring them home. The name's stitched on. If you find any, keep them. Please.",
 ]
 reward = ["minecraft:iron_ingot 6", "minecraft:emerald 4", "skill swords 400", "xp 60"]
 
@@ -29,20 +29,20 @@ giver = "maren"
 after = ["faces"]
 ends = "aldous"
 minutes = 25
-about = "Somebody still buries people properly. Maren has seen his lamp from far away, at an old graveyard."
+about = "There's a light at the old graveyard some nights. Maren thinks somebody is still burying people there, properly, by hand."
 offer = [
-  "There is a lamp, some nights, at the old graveyard. It does not wander about like theirs do. It stays, and moves a little, and stays. Somebody is digging, and taking care over it.",
-  "Find him. If he is what I think he is, we need him more than we need walls.",
+  "Somebody's got a lantern up at the old graveyard. I see it some nights. And it's not one of them, they wander about. This one stays put. I think he's digging.",
+  "Go and see who it is, would you? If it's somebody who's burying people, on his own, in the dark... well, he could probably do with a hot meal.",
 ]
-yes = "I will look for the lamp"
+yes = "I'll go and see"
 steps = [["find landmarks:graveyard | Find a graveyard", "!landmarks go cold_camp 14 | Go to the cold camp", "talk aldous | Talk to the man with the spade"]]
 say.aldous = [
-  "Mind the edge, that one is fresh. Good evening. You are standing up straight, and you came round the graves and not over them, so I will assume that you are alive.",
-  "Aldous. Brother Aldous, when there were enough of us to need telling apart. I bury people. I have eleven here that I cannot finish, because I do not know what to call them.",
+  "Oh! Mind the edge, that one's fresh. Good evening. You walked round the graves. They never do that. So I'm fairly sure you're alive, and I'm very glad.",
+  "I'm Aldous. Brother Aldous, but there's no other brothers left to mix me up with. I bury people, as you see. I'm stuck on these last ones, I'm afraid. I haven't got a name for any of them.",
 ]
 done = [
-  "The ribbons, yes! Mothers' work. The ink fades, but the thread holds, if you know how to read a stitch. I do.",
-  "Your Maren sounds sensible. I had stopped believing in sensible. Tell me, does she have a chapel? No? Well. I have a spade.",
+  "Ribbons? Round the wrist? Oh, my word. I've been burying them with those on. I never thought to look.",
+  "The ink goes, but there's the stitching, you see, you can feel it. Your Maren sounds very sensible. Does she have a chapel, at all? No? No, that's all right. I've got a spade.",
 ]
 reward = ["minecraft:candle 8", "minecraft:emerald 4", "xp 50"]
 
@@ -53,17 +53,18 @@ chapter = 2
 giver = "aldous"
 after = ["graveyard"]
 minutes = 40
-about = "The dead wear name ribbons round the wrist. Brother Aldous can read them, and what he can read, he can bury."
+about = "The dead have name ribbons on their wrists. Brother Aldous can read the stitching, and then he can bury them properly."
 offer = [
-  "Ten ribbons, and I can close this field. Ten! Do you know how long it is since I closed a field?",
-  "They will not give them to you kindly. But I have a notion that some part of them is glad. They all seem to walk toward you a little more slowly if you say good evening.",
+  "Ten would do it. Ten ribbons and I could finish this whole row. I haven't finished a row since... oh, I couldn't tell you.",
+  "I'm sorry to ask. They won't just hand them over. I always say good evening first. I don't think it helps, but it feels rude not to.",
 ]
-yes = "Ten ribbons. Good evening to them all"
-during = "Take your time. They have plenty."
+yes = "Ten ribbons. I'll say good evening"
+during = "There's no hurry. They're not going anywhere, bless them."
 steps = [["give saga:name_ribbon 10 aldous | Bring Aldous 10 name ribbons"]]
 done = [
-  "Marta Oden. Piet, just Piet, he would have been small. Josef Lund, and his brother. Eleven graves, {name}, and now there are ten names, and you have made me an old man who cries in a field.",
-  "I will come to your fire, if I may. I will build a small chapel. Somebody should read these out in the mornings.",
+  "Let's see. Marta Oden. Piet, it just says Piet, and it's such a short ribbon. Josef Lund. This one's Lund too, that'll be the brother... Excuse me. Just a moment.",
+  "I'm all right. It's just that I've been calling that one 'third from the left' since March.",
+  "Would there be room for me, at your fire? I don't need much. I'd like to put up a little chapel, and read these out in the mornings, so somebody's heard them.",
 ]
 reward = ["minecraft:golden_apple 1", "minecraft:emerald 6", "xp 90"]
 
@@ -74,21 +75,23 @@ chapter = 2
 giver = "brannoc"
 after = ["faces"]
 minutes = 45
-about = "Brannoc used to train soldiers. He says I fight like somebody chopping onions."
+about = "Brannoc used to train soldiers. He's been watching me fight and he has notes."
 offer = [
-  "I watched you last night. You fight like my aunt chops onions. Fast, and with your eyes shut.",
-  "Pick a weapon and stay with it until your hand knows the weight. Long ones keep them away. Short ones are quick. Heavy ones end it. Then come back, and I will let something in at the gate, and we will see.",
+  "Saw you last night. You shut your eyes when you swing.",
+  "You do. Pick one weapon. Stick with it till you stop thinking about it. Then come back here and I'll let a few of them in, and I'll watch.",
 ]
-yes = "Let something in, then"
-during = "Your arm still thinks. When it stops thinking, come back."
+yes = "You'll let them IN?"
+during = "Not yet. You're still thinking."
 steps = [
   ["craft armsmaster:* | Forge a proper weapon (Brannoc's trade: Armsmaster)", "!armsmaster craft minecraft:iron_sword,minecraft:iron_axe,minecraft:diamond_sword | Forge an iron weapon", "kill dead,any 25 | Win 25 fights", "skill any 10 | Reach level 10 in any skill"],
   ["stand drill | Stand your ground in Brannoc's drill at the Hearth"],
 ]
-say.voice1 = ["Brannoc is waiting at the Hearth. He looks as if he were looking forward to it."]
+say.voice1 = [
+  "Brannoc is waiting at the Hearth. He has pulled up a stool.",
+]
 done = [
-  "Hah! You rolled! You looked ridiculous, and you are not bleeding. That is called technique.",
-  "I trained sixty like that once. I remember every face. I cannot tell you a single name. You see why I like it here.",
+  "You rolled. Looked stupid. Didn't get hit. That's how it's done.",
+  "Trained sixty lads like that, once. I can see every one of them. Can't tell you what they were called. ...Go on, get some water.",
 ]
 reward = ["minecraft:diamond 2", "minecraft:arrow 48", "skill swords 600", "xp 100"]
 
@@ -99,17 +102,19 @@ chapter = 2
 giver = "brannoc"
 after = ["steel"]
 minutes = 30
-about = "Some of the dead are worse than the others. They remember what they were good at. One of them has made a camp cold."
+about = "Some of the dead have a star over their head. They forgot who they were, but not what they were good at. One of them is at a cold camp near here, and he's still digging."
 offer = [
-  "There are bad ones, and there are the ones with the star. You will see it over their heads. They lost their names and kept their trades. A butcher that remembers butchering, if you follow.",
-  "Tobin found a camp with the fire out and the beds still made. Something with a spade did that. I do not send people to things like this. I ask them.",
+  "Some of them have a star. Over the head, you'll see it. Those are bad. They still know their trade, they just don't know why.",
+  "Tobin found a camp. Fire's out, beds are made, and there's one of those in the middle of it with a spade. I'm not sending you. I'm asking.",
 ]
-yes = "You asked. I will go"
+yes = "Okay. I'll go"
 steps = [["go cold_camp 16 | Go to the cold camp"], ["stand starred | Beat what waits there"]]
-say.voice1 = ["Four beds, all made. A kettle, still full. And somebody is digging."]
+say.voice1 = [
+  "The beds are made. There is still water in the pot. And you can hear somebody digging.",
+]
 done = [
-  "I would have paid to see that. No, I would not. I would have worried.",
-  "That spade had a name burnt into the handle. It was the man who dug the old canal. He was the best digger in the valley, and nobody was there to tell him that the work was done.",
+  "You're in one piece. Good. I didn't sleep.",
+  "He dropped the spade? What's it say on the handle? Lund. Canal. ...That's Josef's lot. They dug the old canal. That was finished before I was born. Nobody told him.",
 ]
 reward = ["minecraft:diamond 2", "minecraft:totem_of_undying 1", "minecraft:emerald 8", "xp 150"]
 
@@ -120,22 +125,27 @@ chapter = 2
 giver = "aldous"
 after = ["ribbons", "the_star"]
 minutes = 50
-about = "Brother Aldous left his abbey when his abbot stopped answering to his name. He has not gone back. He would like me to."
+about = "Brother Aldous ran away from his abbey when the abbot stopped knowing who anybody was. He hasn't been back. He wants me to go."
 offer = [
-  "I have not told you why I dig alone. We were forty at the abbey. Then the abbot forgot the evening prayer. Then the word for evening. Then us.",
-  "He keeps the graves still. He will not let anybody in, or anybody out. I ran, {name}. I took a spade and ran. Would you go and tell him that he may stop now? You may have to tell him firmly.",
+  "I haven't been quite honest with you, I'm afraid. I said there's no other brothers. There were forty of us. And then the abbot forgot the evening prayer. And then he forgot what evening was. And then it was us.",
+  "He's still there. He looks after the graves and he won't let anybody near. I ran away, {name}. I took a spade and I ran. Would you go? Somebody ought to tell him he can stop now. I think you'll have to be quite firm.",
 ]
-yes = "I will tell him"
-during = "He was a kind man. He made terrible soup and was proud of it."
+yes = "I'll go and tell him"
+during = "He was very kind, you know. He made awful soup. We all ate it."
 steps = [
   ["find landmarks:ruined_abbey | Find a ruined abbey", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
   ["beat landmarks:gravekeeper | Beat the Gravekeeper", "!landmarks kill dead 25 | Lay 25 of the dead to rest"],
 ]
-say.voice1 = ["In the wall by the door, someone has scratched one word, over and over. AMBROSE. AMBROSE. AMBROSE."]
+say.voice1 = [
+  "Somebody has scratched a word into the wall here, over and over.",
+]
+say.voice2 = [
+  "Something has fallen out of the abbot's sleeve. It is lying on the ground next to you.",
+]
 done = [
-  "Ambrose. That was it. Ambrose! He had scratched it on the wall so he would not lose it. And I had lost it. I had been calling him the abbot, in my head, for three years.",
-  "There was a page in his sleeve, you say. This is Wayfarer writing. 'The Nine are sealed under lodestone, each with a word. While they sleep, it sleeps.' While what sleeps?",
-  "I think Maren knows. I think she has been waiting for somebody to find out, so that she need not say it first.",
+  "Ambrose. Oh, that's it. That's his name. He was scratching it on the wall so he wouldn't lose it, and I'd lost it anyway. Three years I've been thinking 'the abbot'. He taught me to read.",
+  "May I see the page? This is old writing. Wayfarer writing. 'The Nine are sealed under lodestone, each with a word. While they sleep, it sleeps.' While what sleeps?",
+  "I think you'd better show that to Maren. I had a feeling she was hoping nobody would find it.",
 ]
 reward = ["minecraft:enchanted_golden_apple 1", "minecraft:emerald 10", "money 200", "xp 200"]
 
@@ -146,21 +156,69 @@ chapter = 2
 giver = "maren"
 after = ["gravekeeper"]
 minutes = 20
-about = "Maren has something to tell me, and she has put on the good kettle for it."
+about = "I showed Maren the page. She read it twice, and then she went and washed a cup that was already clean."
 offer = [
-  "So. You found the page. Sit down, then.",
-  "The Quiet is not weather. It is somebody. Something. It came from outside, it wanted everything to be silent, and the Wayfarers could not kill it. So nine of them, the best nine, cut the Long Verse into nine parts and let themselves be buried alive, each with a line. As long as the lines are kept apart and kept safe, it sleeps.",
-  "It is waking up, {name}. The seals are failing. The Keepers have been down there for so long that they have forgotten what they guard, and they will kill whoever comes near. Somebody must take the lines from them. I am sixty-three and I have a bad hip.",
+  "Yeah. I've seen it before. Not that page, but I knew. Sit down, will you, I can't do this with you standing there.",
+  "The Quiet's not just a thing that happened. It's something. It came from outside and it wanted everybody to stop. And the Wayfarers couldn't kill it, so nine of them split up this old rhyme, a line each, and got themselves sealed in with it. As long as the lines are apart, it sleeps.",
+  "And it's waking up. They've been down there a hundred years, those nine, they don't know what they're guarding any more. They'll go for anyone who comes in. But somebody has to get those lines before it does. And I'm sixty-three and my hip's gone.",
 ]
-yes = "Then it will have to be me"
+yes = "So it's me, then"
 steps = [["fish 3 | Catch 3 fish while you think about it", "sunrise 0 | Watch the sun come up", "talk aldous | Hear what Aldous thinks"]]
 say.aldous = [
-  "You came to ask me if you should. You have already decided, you know. You are only here to be seen deciding it.",
-  "I will say this. Whatever sleeps out there wants there to be nobody. So be somebody, as loudly as you can. It sounds foolish. I believe that it is the whole of the matter.",
+  "You came to ask me if you ought to. Well. You've got your boots on already, so I think you know.",
+  "I don't have anything clever to say. I'd be frightened too. I'm frightened now and I'm only staying here. Would you like some tea before you go? It's quite bad.",
 ]
 done = [
-  "I thought you would say no. I would have, at your age. I did, as a matter of fact.",
-  "Nine Keepers. Half of them sit in places that nobody can reach on foot. The Wayfarers had machines for that. We need somebody who understands machines. Tobin has heard hammering from a windmill.",
+  "I really thought you'd say no. I did. They asked me, thirty years ago, and I said no. So now you know that.",
+  "Okay. Nine of them. Half of them are places you can't walk to, and the Wayfarers had machines for that. We don't know the first thing about machines. But Tobin keeps going on about somebody hammering in a windmill.",
 ]
 reward = ["minecraft:emerald 5", "xp 80"]
 end_scene = "chapter"
+
+# ---- what is there to see
+
+[[show]]
+id = "digging"
+from = "the_star@1"
+at = "site:cold_camp"
+shift = [-4.0, 0.0, 2.0]
+sound = [
+  "minecraft:item.shovel.flatten 1.0 0.7 2",
+  "minecraft:block.gravel.break 0.7 0.7 4",
+]
+
+[[show]]
+id = "old_spade"
+from = "the_star@2"
+at = "site:cold_camp"
+things = ["item:minecraft:iron_shovel"]
+title = "A worn-out spade"
+pages = ["There is something burnt into the handle:\n\nJ. LUND\nCANAL COMPANY\n\nThe wood is worn right down where his hands were."]
+
+[[show]]
+id = "ambrose"
+from = "gravekeeper@1"
+at = "landmarks:ruined_abbey"
+until = "never"
+or = "site:keeper_ring"
+wall = [
+  "AMBROSE",
+  "AMBROSE  AMBROSE",
+  "AMBROS",
+  "AM",
+]
+size = 0.9
+colour = "§7"
+
+[[show]]
+id = "abbots_page"
+from = "gravekeeper@2"
+at = "landmarks:ruined_abbey"
+or = "site:keeper_ring"
+shift = [1.2, 0.0, 1.4]
+things = ["item:minecraft:paper"]
+title = "A page from a sleeve"
+pages = [
+  "The Nine are sealed under lodestone, each with a word.\n\nWhile they sleep, it sleeps.\n\nLet nobody bring the words together.\nLet nobody say them in order.\nLet nobody ask what it is.",
+  "On the back, in a shaky hand that gets worse as it goes:\n\nI am to keep this safe\nI am to keep this\nI am\nAmbrose",
+]

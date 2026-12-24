@@ -3,6 +3,7 @@
 use crate::advancements;
 use crate::config::Config;
 use crate::content;
+use crate::echoes::Echoes;
 use crate::fights::{Fights, can_fight, particles, sound};
 use crate::finale::{Finale, LAST, Told, WORDS};
 use crate::goal::{Deed, Goal, Items, Task};
@@ -13,8 +14,9 @@ use crate::progress::{Event, News, Save, World};
 use crate::rng::Rng;
 use crate::screens::{self, Eyes, NAMES, Pick, TABS, TRUE_NAME, Tab, Then, View, words};
 use crate::shop;
+use crate::shows::{self, Shows, Wanted};
 use crate::smoke::Smoke;
-use crate::story::{Person, Post, Quest, Reward, Story};
+use crate::story::{Person, Post, Quest, Reward, Show, Story};
 use crate::village::{HOUSES, Stands, Village};
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
@@ -34,11 +36,25 @@ const HOME_REST: u64 = 600;
 /// Seconds between two words on where the smoke comes from.
 const HINT: u64 = 120;
 
+/// The Long Verse is a lullaby, and one hears it: the ten lines, in half tones over the lowest
+/// note. Each goes long, short, short.
+const TUNE: [[i32; 10]; 10] = {
+    const A: [i32; 10] = [7, 9, 7, 4, 5, 4, 2, 4, 2, 0];
+    const B: [i32; 10] = [7, 9, 7, 4, 5, 7, 9, 7, 5, 4];
+    const C: [i32; 10] = [9, 11, 9, 7, 9, 7, 5, 7, 5, 2];
+    const D: [i32; 10] = [9, 11, 9, 7, 9, 11, 12, 11, 9, 7];
+    [A, B, A, B, C, D, C, D, A, [12, 11, 9, 7, 9, 7, 4, 2, -1, 0]]
+};
+/// How long a line of it takes, in ticks.
+const LINE: u64 = 66;
+
 /// Something shown or said a little later.
 enum Cue {
     Title(String, String),
     Say(String),
     Sound(&'static str, f32),
+    /// The same from somewhere behind them.
+    Far(&'static str, f32),
     Home,
 }
 
@@ -51,6 +67,12 @@ pub struct Saga {
     places: Places,
     people: People,
     smoke: Smoke,
+    shows: Shows,
+    echoes: Echoes,
+    /// Where each player's people stood when it was last looked: who is somewhere new walks there.
+    stood: HashMap<(String, String), Option<(i32, i32, i32)>>,
+    /// The dead who have been dressed.
+    dressed: HashSet<i32>,
     panels: Panels,
     views: HashMap<i32, View>,
     fights: Fights,
@@ -285,7 +307,25 @@ impl Saga {
 
     fn voice(&mut self, p: &Player, lines: &[String]) {
         for (i, l) in lines.iter().enumerate() {
+            // `~2 words`: with the first two lines of the tune.
+            let (tune, l) = l.strip_prefix('~').and_then(|l| l.split_once(' ')).map_or((0, l.as_str()), |(n, l)| (n.parse().unwrap_or(0), l));
+            for k in 0..tune.min(TUNE.len()) {
+                self.sing(p, k, 20 + i as u64 * 90 + k as u64 * LINE);
+            }
             self.cue(p, 20 + i as u64 * 90, Cue::Say(format!("§7§o{}", words(l, &p.name))));
+        }
+    }
+
+    /// A line of the tune.
+    fn sing(&mut self, p: &Player, line: usize, wait: u64) {
+        let mut at = wait;
+        for (i, n) in TUNE[line].iter().enumerate() {
+            let pitch = 2f32.powf((n - 6) as f32 / 12.0);
+            self.cue(p, at, Cue::Sound("minecraft:block.note_block.chime", pitch));
+            if i % 3 == 0 {
+                self.cue(p, at, Cue::Sound("minecraft:block.note_block.harp", pitch / 2f32.powf(if *n > 6 { 1.0 } else { 0.0 })));
+            }
+            at += if i % 3 == 0 { 8 } else { 4 };
         }
     }
 
@@ -343,6 +383,7 @@ impl Saga {
             self.cue(p, 60, Cue::Title(word.into(), format!("Word {k} of nine")));
             self.cue(p, 60, Cue::Sound("minecraft:block.bell.resonate", 1.0));
             self.cue(p, 80, Cue::Say(format!("§6{line}.")));
+            self.sing(p, k - 1, 90);
             return;
         }
         match key {
@@ -370,10 +411,12 @@ impl Saga {
             }
             "epilogue" => {
                 let mut at = 80;
-                for (word, line) in WORDS {
+                for (k, (word, line)) in WORDS.into_iter().enumerate() {
                     self.cue(p, at, Cue::Say(format!("§6{word}. §e{line}")));
-                    at += 50;
+                    self.sing(p, k, at);
+                    at += LINE;
                 }
+                self.sing(p, 9, at);
                 self.cue(p, at, Cue::Say(format!("§6Ilse. §e{LAST}.")));
                 self.cue(p, at + 60, Cue::Title("The Long Quiet".into(), "The end. The last page is empty, for whoever comes next".into()));
                 self.cue(p, at + 60, Cue::Sound("minecraft:ui.toast.challenge_complete", 1.0));
@@ -393,6 +436,7 @@ impl Saga {
                 }
                 Cue::Say(text) => p.send_message(&text),
                 Cue::Sound(id, pitch) => server::play_sound(id, p.location, 1.0, pitch, Some(p.id)),
+                Cue::Far(id, pitch) => server::play_sound(id, p.location.offset(-p.location.direction().x * 13.0, 3.0, -p.location.direction().z * 13.0), 1.0, pitch, Some(p.id)),
                 Cue::Home => self.send_home(&p),
             }
         }
@@ -420,7 +464,7 @@ impl Saga {
     fn post_spot(&self, post: &Post, who: &str) -> Option<Location> {
         let at = self.post_place(post);
         match at.split(':').next() {
-            Some("hearth" | "site") => self.village.spot(at, who),
+            Some("hearth" | "site") => self.village.spot(at, who).map(|l| shows::put(&l, post.shift[0], post.shift[1], post.shift[2])),
             _ => self.people.spots.get(&format!("{at}/{who}")).copied(),
         }
     }
@@ -484,6 +528,13 @@ impl Saga {
             }
         }
         None
+    }
+
+    /// Whether somebody is at a place whose middle is known. (The world does not know what
+    /// Saga had built.)
+    fn by(&self, id: &str, p: &Player) -> bool {
+        let deep = || server::highest_block(p.location.dimension, p.block_pos().x, p.block_pos().z).is_some_and(|top| p.location.y < top as f64 - 6.0);
+        self.places.at(id).is_some_and(|b| flat(&b.center(), &p.location) < 18.0) && (!places::under(id) || deep())
     }
 
     /// Has whatever the story needs soon looked for or built.
@@ -623,7 +674,7 @@ impl Saga {
             if places::dimension_of(&id) != p.location.dimension {
                 continue;
             }
-            let near = self.places.at(&id).is_some_and(|b| flat(&b.center(), &p.location) < 18.0) && !places::under(&id);
+            let near = self.by(&id, p);
             if near || second.is_multiple_of(3) && inside(&p.location, &[&id]) {
                 if self.places.at(&id).is_none_or(|b| flat(&b.center(), &p.location) > 150.0) {
                     self.places.set(&id, Found::At(p.block_pos()));
@@ -657,7 +708,7 @@ impl Saga {
     }
 
     fn hear(&mut self, p: &Player, id: &str) {
-        let Some(line) = self.story.echoes.get(id).cloned() else { return };
+        let Some(echo) = self.story.echoes.get(id).cloned() else { return };
         let all = self.story.echoes.keys().filter(|k| self.runs(places::name_of_plugin(k))).count();
         let Some(save) = self.saves.get_mut(&p.uuid) else { return };
         if !save.echoes.insert(id.into()) {
@@ -666,7 +717,8 @@ impl Saga {
         let n = save.echoes.len();
         advancements::give(p, &self.story, save);
         self.dirty.insert(p.uuid.clone());
-        p.send_message(&format!("§6Echo §7({n} of {all}) §e{}§7: §f§o{line}", screens::title_of(id)));
+        p.send_message(&format!("§6Echo §7({n} of {all}) §e{}§7: §f§o{line}", screens::title_of(id), line = echo.line));
+        self.echoes.begin(p, &echo);
         server::play_sound("minecraft:block.amethyst_block.resonate", p.location, 1.0, 0.7, Some(p.id));
         particles("minecraft:end_rod", p.location.offset(0.0, 1.4, 0.0), 14, 0.8, 0.02);
     }
@@ -794,24 +846,150 @@ impl Saga {
         self.smoke.beat(now, fire, players, &seekers, dark());
     }
 
+    /// Which place of the world something of the story is in.
+    fn show_place<'s>(&self, s: &'s Show) -> &'s str {
+        if s.or_at.is_empty() || self.runs(places::name_of_plugin(&s.at)) && !self.gone.contains(&s.at) { &s.at } else { &s.or_at }
+    }
+
+    fn show_spot(&self, s: &Show) -> Option<Location> {
+        let l = if self.sought(s) { self.shows.spots.get(&s.id).copied() } else { self.village_spot(self.show_place(s)) }?;
+        let mut l = shows::put(&l, s.shift[0], s.shift[1], s.shift[2]);
+        l.yaw += s.turn;
+        Some(l)
+    }
+
+    /// Whether the place for something has to be looked for: in the world, on a wall, or
+    /// where many things share one of our own places instead of having one in the world.
+    fn sought(&self, s: &Show) -> bool {
+        let at = self.show_place(s);
+        !s.wall.is_empty() && s.turn == 0.0 || at == s.or_at || !at.starts_with("hearth:") && !at.starts_with("site:")
+    }
+
+    /// `hearth:fire`, `site:study/touch`: a spot of our own buildings.
+    fn village_spot(&self, at: &str) -> Option<Location> {
+        match at.split_once('/') {
+            Some((site, spot)) => self.village.kept.sites.get(site.strip_prefix("site:")?)?.spot(spot),
+            None if at.starts_with("hearth:") || at.starts_with("site:") => self.village.spot(at, "guest"),
+            None => None,
+        }
+    }
+
+    /// What the story speaks of, where it is.
+    fn show_all(&mut self, players: &[Player], second: u64) {
+        let mut wanted = Vec::new();
+        let dark = dark();
+        let (mut dancers, mut ring) = (HashSet::new(), HashMap::new());
+        // One question for all of the world's places; which one it is, only where the answer is yes.
+        let mut there: HashSet<&str> = HashSet::new();
+        if second.is_multiple_of(3) {
+            for p in players {
+                let Some(v) = self.saves.get(&p.uuid).filter(|v| !v.away) else { continue };
+                let open: Vec<&str> = self.story.shows.iter().filter(|s| v.sees(s) && !self.shows.settled(&s.id, &[p])).map(|s| self.show_place(s)).collect();
+                let open: HashSet<&str> = open.into_iter().filter(|at| at.contains(':') && !at.starts_with("hearth:") && !at.starts_with("site:") && places::dimension_of(at) == p.location.dimension && self.runs(places::name_of_plugin(at))).collect();
+                if inside(&p.location, &open.iter().copied().collect::<Vec<_>>()) {
+                    there.insert(&p.uuid);
+                }
+            }
+        }
+        for s in &self.story.shows {
+            if s.night && !dark {
+                continue;
+            }
+            let who: Vec<&Player> = players.iter().filter(|p| self.saves.get(&p.uuid).is_some_and(|v| !v.away && v.sees(s))).collect();
+            if who.is_empty() {
+                continue;
+            }
+            let at = self.show_place(s);
+            let world = !at.starts_with("hearth:") && !at.starts_with("site:");
+            if world && second.is_multiple_of(3) && !self.shows.settled(&s.id, &who) {
+                // (Of what the world made only a corner is known, at height 0.)
+                if let Some(p) = who.iter().find(|p| at == "here" || places::dimension_of(at) == p.location.dimension && (self.places.at(at).is_some_and(|b| b.y != 0) && self.by(at, p) || there.contains(p.uuid.as_str()) && inside(&p.location, &[at]))) {
+                    self.shows.settle(s, p);
+                }
+            }
+            if !world && self.sought(s) {
+                if at == s.or_at {
+                    // Each has a place of its own round the middle.
+                    let n = self.story.shows.iter().position(|o| o.id == s.id).unwrap_or(0) as f64 * 2.4;
+                    if let Some(m) = at.strip_prefix("site:").and_then(|i| self.village.kept.sites.get(i)).map(|b| b.middle()) {
+                        self.shows.set_round(s, &m, n);
+                    }
+                } else if let Some(l) = self.village_spot(at) {
+                    self.shows.hang(s, l);
+                }
+            }
+            if let Some(l) = self.show_spot(s) {
+                dancers.extend(s.dance.iter().cloned());
+                for (k, w) in s.round.iter().enumerate() {
+                    let a = k as f64 / s.round.len() as f64 * std::f64::consts::TAU;
+                    // They look outward.
+                    let r = l.offset(-a.sin() * 3.6, 0.0, a.cos() * 3.6);
+                    ring.insert(w.clone(), Location { yaw: a.to_degrees() as f32, pitch: 0.0, ..r });
+                }
+                wanted.extend(who.iter().map(|p| Wanted { show: s.id.clone(), at: l, player: p.uuid.clone() }));
+            }
+        }
+        self.people.dance(dancers);
+        self.people.gather(ring);
+        let story = &self.story;
+        self.shows.arrange(wanted, players, &|id| story.shows.iter().find(|s| s.id == id).cloned(), second);
+    }
+
+    /// The dead wear what they wore when they were people. (Unique Mobs does it better.)
+    fn dress_the_dead(&mut self, players: &[Player]) {
+        if self.plugins.contains("uniquemobs") {
+            return;
+        }
+        if self.dressed.len() > 2000 {
+            self.dressed.clear();
+        }
+        for p in players.iter().filter(|p| p.location.dimension == Dimension::Overworld) {
+            if !self.saves.get(&p.uuid).is_some_and(|s| s.past("open:faces")) {
+                continue;
+            }
+            for e in server::entities_near(p.location, 40.0) {
+                if !matches!(e.kind.as_str(), "minecraft:zombie" | "minecraft:husk") || !self.dressed.insert(e.id) {
+                    continue;
+                }
+                if server::equipment(e.id).iter().flatten().any(|i| ["chestplate", "leggings", "boots"].iter().any(|a| i.id.ends_with(a))) {
+                    continue;
+                }
+                // An apron, work clothes, or what one wears to a wedding.
+                let clothes: [Option<u32>; 3] = [[Some(0xE8E4D8), Some(0x5A4632), Some(0x3A2A1C)], [None, Some(0x3B4A6B), Some(0x5C4326)], [Some(0x6E3B2E), Some(0x2F2F33), None], [Some(0xF4F1EA), Some(0xF4F1EA), None]][self.fights.rng.below(4)];
+                for ((slot, item), colour) in [(EquipmentSlot::Chest, "minecraft:leather_chestplate"), (EquipmentSlot::Legs, "minecraft:leather_leggings"), (EquipmentSlot::Feet, "minecraft:leather_boots")].into_iter().zip(clothes) {
+                    let Some(c) = colour else { continue };
+                    let mut stack = ItemStack::new(item, 1);
+                    stack.components = Some(format!("{{\"minecraft:dyed_color\":{c}}}"));
+                    let _ = server::set_equipment(e.id, slot, Some(&stack), Some(0.0));
+                }
+            }
+        }
+    }
+
     fn arrange(&mut self, players: &[Player]) {
         let mut wishes = Vec::new();
         let day = today();
+        let mut stood = std::mem::take(&mut self.stood);
         for p in players {
             let Some(save) = self.saves.get(&p.uuid).filter(|s| s.welcomed || !s.done.is_empty()) else { continue };
             let r = |i: &str| self.runs(i);
             let last = if self.finale.is_there(&p.location) { self.finale.corvin() } else { None };
             for w in &self.story.people {
                 let at = if w.id == "corvin" && last.is_some() { last } else { save.post(w).and_then(|o| self.post_spot(o, &w.id)) };
+                // Whoever has a new place in the village walks there, if somebody is there to see it.
+                let spot = at.map(|l| l.block()).map(|b| (b.x, b.y, b.z));
+                let before = stood.insert((p.uuid.clone(), w.id.clone()), spot);
+                let comes = before.is_some_and(|b| b != spot) && at.is_some_and(|l| self.village.near(&l, 60.0));
                 let Some(at) = at.filter(|l| l.dimension == p.location.dimension && flat(l, &p.location) < 90.0) else { continue };
                 let marked = last.is_some() && w.id == "corvin"
                     || !save.offers(&self.story, &w.id, day, &r).iter().all(|q| q.contract)
                     || self.story.quests.iter().any(|q| q.ends == w.id && save.ready(q))
                     || !save.deliveries(&self.story, &w.id, &r).is_empty()
                     || !save.talks(&self.story, &w.id, &r).is_empty();
-                wishes.push(Wish { person: w.id.clone(), at, player: p.uuid.clone(), marked });
+                wishes.push(Wish { person: w.id.clone(), at, player: p.uuid.clone(), marked, comes });
             }
         }
+        self.stood = stood;
         let story = &self.story;
         self.people.arrange(wishes, players, &|id| story.person(id).cloned());
     }
@@ -854,6 +1032,10 @@ impl Saga {
             self.look(p, second, now);
         }
         self.arrange(players);
+        self.show_all(players, second);
+        if second.is_multiple_of(3) {
+            self.dress_the_dead(players);
+        }
         if second.is_multiple_of(2) {
             self.people.marks(players);
         }
@@ -863,8 +1045,7 @@ impl Saga {
     }
 
     fn night(&mut self, players: &[Player]) {
-        let t = server::time_of_day() % 24000;
-        if !(13500..22500).contains(&t) || self.config.fights.hushed_at_night == 0.0 {
+        if !dark() || self.config.fights.hushed_at_night == 0.0 {
             return;
         }
         for p in players.iter().filter(|p| can_fight(p) && p.location.dimension == Dimension::Overworld) {
@@ -1169,7 +1350,7 @@ impl Saga {
 
     fn lantern(&mut self, p: &Player) {
         if !self.save_of(&p.uuid).is_done("wake") {
-            return p.send_message("§7Maren will give you one. Follow the smoke.");
+            return p.send_message("§7Maren has one for you. Follow the smoke.");
         }
         if server::inventory(p.id).iter().flatten().any(|i| i.id == content::LANTERN) {
             return p.send_message("§7You have it with you.");
@@ -1193,9 +1374,9 @@ impl Saga {
         for p in &there {
             if spare {
                 self.chose(p, "spare");
-                p.send_message("§7Corvin Ashe closes the book. §f'Lio,' §7he says. §f'Lio. Lio Ashe. She was four.' §7He puts the book into your hands, and stands aside.");
+                p.send_message("§7Corvin Ashe shuts the book. §f\"Lio,\" §7he says. §f\"She's called Lio. She was six. She was... yes.\" §7He holds the book out to you, and gets out of the way.");
             } else {
-                p.send_message("§7Corvin Ashe: §f'Then you will have to take it from me. I am sorry. I am so tired of being sorry.'");
+                p.send_message("§7Corvin Ashe: §f\"Then you'll have to take it off me, I'm afraid. Sorry. I'm so tired of being sorry.\"");
             }
         }
     }
@@ -1218,15 +1399,15 @@ impl Saga {
         }
         if !self.finale.named(k == TRUE_NAME, &mut self.fights, now) {
             for q in &there {
-                q.send_message("§7It shakes its head, and gets up. §oI and L, on a door. S and E, on a kite.");
+                q.send_message("§7It shakes its head, and gets up again. §oI and L, on a door. S and E, on a kite.");
             }
             return;
         }
         for q in &there {
             self.cue(q, 20, Cue::Title("Ilse".into(), LAST.into()));
-            self.cue(q, 30, Cue::Say("§7§oIt has a face. It had one all the time. It is seven years old, and it is late for supper.".into()));
-            self.cue(q, 110, Cue::Say("§7§oSomewhere a woman you never met puts down a very heavy thing, and calls a name over a wall.".into()));
-            self.cue(q, 190, Cue::Say("§7§oAnd all over the world people sit up, and look at their hands, and know whose they are.".into()));
+            self.cue(q, 30, Cue::Say("§7§oShe's seven. She's got a red coat on, and she's late for supper.".into()));
+            self.cue(q, 110, Cue::Say("§7§o\"Is it dark already?\" she says. \"I was only playing.\"".into()));
+            self.cue(q, 190, Cue::Say("§7§oAnd then there is a sound you haven't heard in all this time: a lot of people, a long way off, all calling each other in.".into()));
             self.cue(q, 180, Cue::Sound("minecraft:block.bell.resonate", 1.2));
             if can_fight(q) || q.game_mode == GameMode::Creative {
                 self.note(q, &Event::Won);
@@ -1237,16 +1418,16 @@ impl Saga {
     fn read_page(&mut self, p: &Player) {
         let ready = self.saves.get(&p.uuid).is_some_and(|s| s.active.contains_key("finale") || s.is_done("finale"));
         if !ready {
-            return p.send_message("§7Your own handwriting. It is not time to read it yet.");
+            return p.send_message("§7Your own handwriting. Not yet.");
         }
         if p.location.dimension != Dimension::TheEnd {
-            return p.send_message("§7Not here. Read it at the end of the world.");
+            return p.send_message("§7Not here. It wants reading at the end of the world.");
         }
         let chosen = self.saves.get(&p.uuid).is_some_and(|s| s.choices.contains_key("corvin"));
         p.play_sound("minecraft:item.book.page_turn");
         if let Err(e) = self.finale.enter(p, chosen) {
             log(LogLevel::Error, &format!("the end cannot be opened: {e}"));
-            p.send_message("§cThe page stays silent. Tell the server's owner to look at the log.");
+            p.send_message("§cNothing happens. Tell the server's owner to look at the log.");
         }
     }
 
@@ -1254,7 +1435,7 @@ impl Saga {
     fn arrived(&mut self, p: &Player) {
         self.cue(p, 20, Cue::Title("The Unwritten".into(), "Where names go".into()));
         if self.finale.corvin().is_some() {
-            self.cue(p, 80, Cue::Say("§7§oA man sits on the steps with a very large book on his knees. He does not look up.".into()));
+            self.cue(p, 80, Cue::Say("§7§oA man is standing up there with a very large book. He doesn't look round.".into()));
         }
     }
 
@@ -1357,7 +1538,10 @@ impl Saga {
                 let p = me.ok_or("only in the game")?;
                 self.village.move_to(&p.location, word(2) == Some("anyway"))?;
                 self.people.clear();
-        self.smoke.clear();
+                self.smoke.clear();
+                self.shows.clear();
+                self.shows.spots.clear();
+                self.echoes.clear();
                 self.raise_stone();
                 Ok("§aThe Hearth is here now. Its houses follow.".into())
             }
@@ -1445,23 +1629,25 @@ impl Saga {
                 let p = who(args.get(1))?;
                 Ok(serde_json::json!(self.save_of(&p.uuid).done).to_string())
             }
+            // What of the story stands in the world just now, and where.
+            Some("shows") => Ok(serde_json::json!(self.shows.list()).to_string()),
             Some("status") => {
                 let p = who(args.get(1))?;
                 let aim = self.aim(&p).map(|(l, name)| (l.map(|l| (l.dimension.id(), l.x as i32, l.y as i32, l.z as i32)), name));
                 let s = self.save_of(&p.uuid);
                 Ok(serde_json::json!({ "aim": aim, "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len() }).to_string())
             }
-            _ => Err("§7/saga | lantern | begin | hearth [here] | where <place> | goto <quest> [player] | step [player] | skip [player] | talk <person> | reset [player] | status [player] | done [player] | check | reload".into()),
+            _ => Err("§7/saga | lantern | begin | hearth [here] | where <place> | goto <quest> [player] | step [player] | skip [player] | talk <person> | reset [player] | status [player] | done [player] | shows | check | reload".into()),
         }
     }
 }
 
 /// What Corvin says at the end.
 const CORVIN: [&str; 4] = [
-    "You came. I hoped that you would. I hoped that you would not. One gets used to hoping both, up here.",
-    "I read it the whole book. Every name. And after each one it was a little quieter. I thought: when I reach the end, it will be quiet enough to hear her. That is what it promised me. Four thousand pages, and I cannot hear her.",
-    "I had a daughter, {name}. I know that I did. There is a room in my house that I do not go into, and a line of marks on the door. I gave it her name first, you see. As a sign of good faith. I have been trying to remember it ever since.",
-    "It is behind me. It is always behind me. Go through me, if you like. I would not blame you. Or... you were in my house. You read the marks. Do you know it? Do you know what she was called?",
+    "Oh. You came. I'd rather hoped you wouldn't. And I kept looking to see if you were. You look dreadful, have you slept?",
+    "I've read it the whole book. Every name. And it did get quieter, it did, each time. It said that when I got to the end it'd be quiet enough to hear her. That's four thousand pages, {name}. I can't hear her.",
+    "I had a daughter. I know I did, there's a room I don't go into. And there's marks on the door. I gave it her name first, you see. To be fair about it, before I gave it anybody else's. And now I can't... I've been standing here trying to get it back. It's quite short, I think.",
+    "It's behind me. It's always behind me. You can go through me if you like, I shan't... I'd understand. Only, you've been in my house. You'd have seen the door. Do you know it? Do you know what she's called?",
 ];
 
 fn dark() -> bool {
@@ -1524,6 +1710,10 @@ impl Plugin for Saga {
             places: Places::load(),
             people: People::load(),
             smoke: Smoke::new(),
+            shows: Shows::default(),
+            echoes: Echoes::default(),
+            stood: HashMap::new(),
+            dressed: HashSet::new(),
             panels: Panels::default(),
             views: HashMap::new(),
             finale: Finale::new(),
@@ -1579,6 +1769,7 @@ impl Plugin for Saga {
         self.marks.remove(&player.id);
         self.hurt.remove(&player.id);
         self.spoke.remove(&player.id);
+        self.stood.retain(|k, _| k.0 != player.uuid);
         self.cues.retain(|c| c.1 != player.uuid);
         if self.plugins.contains("maps") {
             server::publish("maps:marker", &serde_json::json!({ "id": format!("quest-{}", player.uuid), "remove": true }).to_string());
@@ -1607,7 +1798,7 @@ impl Plugin for Saga {
                     Told::Came(_) | Told::Shut(_) => {}
                     Told::Fought => {
                         self.chose(p, "fight");
-                        p.send_message("§7Corvin Ashe: §f'Lio,' §7he says, very clearly. §f'There. There you are.' §7And then the book lies on the steps, and nobody is holding it.");
+                        p.send_message("§7Corvin Ashe: §f\"Lio,\" §7he says, quite clearly. §f\"Oh, there you are.\" §7And then there's nobody holding the book.");
                     }
                     Told::Line(l) => p.send_message(l),
                     Told::Home => self.send_home(p),
@@ -1615,6 +1806,8 @@ impl Plugin for Saga {
             }
         }
         self.blow(&players, now);
+        self.people.walk(self.beat);
+        self.echoes.beat(now);
         if self.beat.is_multiple_of(SECOND) {
             self.second(&players, now);
         }
@@ -1647,7 +1840,7 @@ impl Plugin for Saga {
         let admin = !matches!(&sender, CommandSender::Player(p) if !p.has_permission(ADMIN));
         let last = args.last().cloned().unwrap_or_default();
         let all: Vec<String> = match (args.len(), args.first().map(String::as_str)) {
-            (0 | 1, _) if admin => ["journal", "lantern", "begin", "hearth", "where", "goto", "step", "skip", "talk", "reset", "status", "done", "check", "reload"].map(str::to_string).into(),
+            (0 | 1, _) if admin => ["journal", "lantern", "begin", "hearth", "where", "goto", "step", "skip", "talk", "reset", "status", "done", "shows", "check", "reload"].map(str::to_string).into(),
             (0 | 1, _) => ["journal", "lantern", "begin"].map(str::to_string).into(),
             (2, Some("goto")) if admin => self.story.quests.iter().map(|q| q.id.clone()).collect(),
             (2, Some("talk")) if admin => self.story.people.iter().map(|p| p.id.clone()).collect(),
@@ -1694,6 +1887,14 @@ impl Plugin for Saga {
 
     fn on_interact_entity(&mut self, player: Player, entity: Entity, _hand: Hand) -> Outcome {
         let now = server::current_tick();
+        if let Some(s) = self.shows.who(entity.id).and_then(|id| self.story.shows.iter().find(|s| s.id == id)) {
+            if self.spoke.insert(player.id, now).is_none_or(|t| now >= t + 6) {
+                let book = s.pages.iter().fold(Book::new(&s.title, "?"), |b, l| b.page(&words(l, &player.name)));
+                player.play_sound("minecraft:item.book.page_turn");
+                let _ = player.show_book(&book);
+            }
+            return Outcome::Cancel;
+        }
         let talks = self.people.who(entity.id).map(str::to_string);
         let kneels = self.finale.kneels(entity.id);
         if talks.is_none() && !kneels {
@@ -1719,6 +1920,9 @@ impl Plugin for Saga {
                 self.note(&player, &Event::Touched(&id));
                 if kind == "bell" {
                     sound("minecraft:block.bell.use", at.center(), 2.0, 1.0);
+                    // Another one answers.
+                    self.cue(&player, 36, Cue::Far("minecraft:block.bell.use", 0.8));
+                    self.cue(&player, 60, Cue::Far("minecraft:block.bell.resonate", 0.8));
                 }
             }
             // The notice board is Tobin's.
@@ -1851,7 +2055,7 @@ impl Plugin for Saga {
     }
 
     fn on_entity_damage(&mut self, entity: Entity, amount: f32, _cause: String, attacker: Option<i32>) -> DamageOutcome {
-        if self.people.who(entity.id).is_some() {
+        if self.people.who(entity.id).is_some() || self.shows.who(entity.id).is_some() {
             return DamageOutcome::Cancel;
         }
         if let Some(by) = attacker {
@@ -1897,6 +2101,9 @@ impl Plugin for Saga {
                 let (Some(who), Some(what)) = (w.next().and_then(server::player_by_uuid), w.next()) else { return Outcome::Allow };
                 let n = w.next().and_then(|n| n.parse::<f64>().ok()).unwrap_or(1.0).max(0.0) as u32;
                 if what == "waystones:found" {
+                    // It has been waiting for them.
+                    let _ = server::spawn_particle("minecraft:end_rod", who.location.offset(0.0, 1.2, 0.0), 60, Vec3::new(1.2, 1.0, 1.2), 0.05, None);
+                    sound("minecraft:block.beacon.activate", who.location, 0.7, 1.4);
                     self.note(&who, &Event::Deed(Deed::Stone));
                 }
                 self.note(&who, &Event::Did(what, n));

@@ -214,6 +214,17 @@ def skins():
     P('isk', TAN, (236, 196, 172), (214, 140, 52), (122, 62, 42), (84, 52, 44), (214, 172, 70), style='short', coat=(96, 48, 40), trim=(226, 184, 76), scarf=(226, 184, 76), gloves=(226, 184, 76))
     P('petrik', ROSY, (226, 224, 218), (104, 142, 170), (214, 214, 206), (62, 78, 98), (54, 52, 48), style='thin', old=True, beard=(230, 228, 222), coat=(214, 176, 66), hat=(206, 168, 60))
     P('corvin_grey', (196, 190, 190), (104, 100, 108), (210, 214, 224), (120, 118, 124), (60, 60, 70), (44, 42, 48), style='short', coat=(66, 68, 84), glasses=(120, 118, 128))
+    # Those who come back at the end, and Ilse.
+    P('rook', DEEP, (30, 28, 34), (70, 60, 52), (70, 74, 84), (46, 44, 52), (38, 32, 32), style='short', beard=(34, 32, 36), coat=(140, 50, 48), belt=(92, 62, 40))
+    P('osric', ROSY, (178, 148, 104), (88, 110, 90), (214, 206, 186), (98, 82, 64), (62, 48, 38), style='thin', beard=(186, 158, 116), apron=(226, 214, 190), sleeves=False)
+    P('agnes', TAN, (214, 208, 202), (90, 84, 76), (92, 112, 128), (72, 74, 82), (58, 46, 40), style='braid', old=True, apron=(118, 84, 56), glasses=(150, 154, 164))
+    P('stranger_a', PALE, (120, 84, 52), (84, 96, 110), (124, 132, 92), (86, 74, 58), (110, 60, 50), style='short', belt=(80, 58, 40))
+    P('stranger_b', BROWN, (40, 32, 32), (72, 56, 44), (150, 96, 110), (84, 68, 82), (60, 48, 42), style='long', scarf=(224, 208, 170))
+    P('ilse', PALE, (226, 190, 112), (92, 140, 170), (178, 62, 54), (92, 86, 96), (74, 54, 44), style='braid', coat=(178, 62, 54), scarf=(240, 226, 190))
+    # Those who only are an echo: as pale as breath.
+    P('echo_man', (190, 210, 224), (150, 176, 198), (236, 246, 252), (160, 186, 206), (134, 160, 184), (118, 142, 166), style='short', coat=(146, 172, 196))
+    P('echo_woman', (196, 214, 228), (156, 180, 202), (236, 246, 252), (168, 192, 212), (140, 166, 190), (118, 142, 166), style='bun', apron=(204, 220, 232))
+    P('echo_child', (202, 220, 232), (164, 188, 208), (240, 248, 252), (176, 200, 218), (146, 172, 194), (124, 148, 172), style='short', scarf=(214, 228, 238))
     faceless('hushed', (132, 134, 142), (92, 94, 102))
     faceless('archer', (112, 118, 126), (78, 84, 92))
     faceless('herald', (72, 74, 86), (48, 50, 60), crown=(214, 214, 222))
@@ -260,7 +271,9 @@ def icons():
            '..dpkkkpdpkpd...', '..dpppppdpppd...', '..ddddddddddd...', '....b.....b.....', '....b.....b.....', '....b.....b.....', '................'], 'board')
     small(['................', '.......y........', '......yyy.......', '......yyy.......', '.yyyyyyyyyyyyy..', '..yyyyywyyyyy...', '...yyywwwyyy....', '....yyywyyy.....', '....yyyyyyy.....',
            '...yyyyoyyyy....', '...yyyo.oyyy....', '..yyoo...ooyy...', '..oo.......oo...', '................', '................', '................'], 'main')
-    for name, s in SKINS.items():  # A portrait of everybody.
+    for name, s in SKINS.items():  # A portrait of everybody one talks to.
+        if name.startswith('echo_') or name == 'ilse':
+            continue
         face = s.im.crop((8, 8, 16, 16))
         face.alpha_composite(s.im.crop((40, 8, 48, 16)))
         im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
@@ -604,7 +617,7 @@ def camp():
                     for q in range(-1, 2):
                         b.set(x + (q if f != 'south' else 0), 1 + h, z + (q if f == 'south' else 0), col + '_wool')
         b.set(cx, 1, cz, col + '_carpet')
-    b.set(3, 1, 3, 'cauldron'), b.set(-3, 1, 3, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel', 'LootTable': 'minecraft:chests/village/village_toolsmith'})
+    b.set(3, 1, 3, 'water_cauldron[level=3]'), b.set(-3, 1, 3, 'barrel[facing=up,open=false]', {'id': 'minecraft:barrel', 'LootTable': 'minecraft:chests/village/village_toolsmith'})
     b.set(2, 1, -1, log('spruce_log', 'z')), b.set(-2, 1, 1, log('spruce_log', 'x')), b.skull(4, 1, 4, 3)
     finish('camp', b, guest=(0, 1, 5, 180), camp=(-2, 1, -1, 0))
 
@@ -744,8 +757,22 @@ def smoke():
         json.dump({'elements': boxes}, open(f'{ROOT}/assets/smoke/embers_{k}.json', 'w'))
 
 
+def marks():
+    """Flat things that `[[show]]` puts on a wall or on the ground (`model:saga:...`)."""
+    c = {'h': (222, 212, 192), 'i': (150, 156, 168), 'j': (104, 110, 124), 'b': (66, 56, 48)}
+    art(['................', '................', '......h.........', '....h.h.h.......', '....h.h.h.h.....', '....h.h.h.h.....', '....h.h.h.h.....', '....hhhhhhh.....', '..h.hhhhhhh.....', '..hhhhhhhhh.....', '...hhhhhhhh.....',
+         '....hhhhhh......', '.....hhhhh......', '................', '................', '................'], c, 'marks/hand')
+    art(['................', '................', '....iiiiiiii....', '...ijjjjjjjji...', '..ijji....ijji..', '..iji......iji..', '..ibi......ibi..', '..iji......iji..', '..iji......iji..', '..ibi......ibi..', '..ijji....ijji..',
+         '...iji....iji...', '...ibi....ibi...', '...iii....iii...', '................', '................'], c, 'marks/horseshoe')
+    art(['................', '...........bb...', '..........bbbb..', '..........bbbb..', '..........bbbb..', '..........bbb...', '................', '..........bbb...', '...bb.....bbb...', '..bbbb..........', '..bbbb..........', '..bbbb..........',
+         '...bbb..........', '................', '...bbb..........', '...bbb..........'], c, 'marks/boots')
+    full = {'uv': [0, 0, 16, 16], 'texture': '#side'}
+    json.dump({'elements': [{'from': [0, 0, 7.75], 'to': [16, 16, 8.25], 'faces': {f: full for f in ('north', 'south')}}]}, open(f'{ROOT}/assets/marks/upright.json', 'w'))
+    json.dump({'elements': [{'from': [0, 0, 0], 'to': [16, .5, 16], 'faces': {'up': full}}]}, open(f'{ROOT}/assets/marks/lying.json', 'w'))
+
+
 def main():
-    skins(), icons(), smoke()
+    skins(), icons(), smoke(), marks()
     for f in (plaza, inn, forge, lodge, chapel, workshop, archive, dock, ember, pond, bell, camp, ring, mast, study, cairn, unwritten):
         f()
     json.dump(SPOTS, open(f'{ROOT}/data/spots.json', 'w'), indent=1)

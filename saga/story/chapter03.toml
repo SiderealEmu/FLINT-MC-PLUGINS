@@ -8,20 +8,20 @@ giver = "tobin"
 after = ["quiet_told"]
 ends = "orla"
 minutes = 25
-about = "A windmill, turning, with nobody in it. Except that Tobin has heard somebody in there, hammering, and swearing."
+about = "There's a windmill that never stopped turning, and Tobin heard somebody inside it hammering and swearing."
 offer = [
-  "All right, so: there is a windmill. It turns. It has turned for a hundred years with nobody oiling it, which is already the best thing I have ever heard. And now somebody is in there, hammering!",
-  "I shouted hello. Somebody shouted 'Hold this!' and I ran. I am a courier, not a hero. You go.",
+  "Okay so there's this windmill, right, and it's still going round? Nobody's oiled it for like a hundred years. Which is already amazing. And now there's somebody IN it. Hammering!",
+  "I shouted hello, and somebody shouted 'hold this', so, um, I left. I'm not proud of it. Could you go?",
 ]
-yes = "I will hold whatever it is"
+yes = "I'll go and hold it"
 steps = [["find landmarks:windmill | Find a windmill", "!landmarks go mast_east 18 | Go to the East Mast", "talk orla | Talk to whoever is hammering"]]
 say.orla = [
-  "Hold this! No, the other end. Good. Now do not breathe. There. Now breathe, you are going a funny color.",
-  "Orla Finch. Engineer. I came here to find out why this mill still turns, and the answer is that whoever built it was better than me, and I have not slept since. Who are you?",
+  "Hold this. No, other end. Don't let go. Don't let go don't let go... okay. Let go. Ta.",
+  "Orla Finch. I'm an engineer. I came to see why this thing's still turning and I said I'd stay one night, and that was in autumn. It's just so well made, it's making me angry. Who are you, sorry?",
 ]
 done = [
-  "Nine buried Wayfarers, a thing that eats names, and an old woman with a bad hip. And she needs an engineer. You know, most people open with the weather.",
-  "I am in. There is one condition. You learn to build. I will not carry a hero about who does not know which end of a cogwheel is up.",
+  "Hang on. Say that again. Nine people are buried, there's a thing eating everybody's names, and you walked out here to ask me about gears?",
+  "Yeah, all right. I'm in. I was running out of jam anyway. But you're learning to build. I'm not lugging parts around after somebody who can't tell which way up a cog goes.",
 ]
 reward = ["minecraft:redstone 16", "minecraft:emerald 5", "xp 60"]
 
@@ -32,19 +32,19 @@ chapter = 3
 giver = "orla"
 after = ["windmill"]
 minutes = 35
-about = "Everything the Wayfarers built begins with the same dull grey alloy. Orla calls it the most beautiful stuff in the world."
+about = "Orla says everything the Wayfarers built starts with the same boring grey metal. She made me touch it."
 offer = [
-  "First lesson. Andesite. Grey, boring, everywhere. Mix it with a nugget of iron or zinc, and it stops being a rock and starts being a machine that has not happened yet.",
-  "Make me a good pile of it, and some casings. Then I will show you what it is for. If you want a recipe, the Compendium knows them all.",
+  "Right. Andesite. I know, it's grey, it's just lying about, nobody cares. But you mix it with a bit of iron, or zinc, and it goes hard and it doesn't wear. Everything in that mill is made of it.",
+  "Make a load of it. And a few casings. The recipes are in the Compendium, if you've got one, I'm not reciting them.",
 ]
-yes = "Grey and boring. Right"
-during = "Andesite, and a nugget. If you are lost, look into the Compendium, it has every recipe."
+yes = "Grey and boring. Got it"
+during = "Andesite and a nugget. It's in the Compendium!"
 steps = [
   ["adv create:andesite_alloy | Make andesite alloy", "have create:andesite_alloy 24 | Have 24 andesite alloy", "adv create:andesite_casing | Make an andesite casing", "!create have minecraft:redstone 32 | Have 32 redstone", "!create craft minecraft:piston 4 | Make 4 pistons"],
 ]
 done = [
-  "Look at that. Ugly as a boot. I could kiss it.",
-  "Every Wayfarer machine I have opened has a word scratched on the inside, where nobody would see it. Never the maker's name. Always somebody else's. 'For Wim.' 'For my sister.' I like that. I like that very much.",
+  "Oh, that's nice. That's really nice, that is. Look how ugly it is.",
+  "So I've been opening their old gearboxes, and there's always something scratched on the inside, where you'd never see it. And it's not who made it. It's who it's for. 'For Wim.' 'For my sister.' Who does that? I've started doing it.",
 ]
 reward = ["create:shaft 16", "create:cogwheel 12", "minecraft:iron_ingot 12", "xp 80"]
 
@@ -55,19 +55,19 @@ chapter = 3
 giver = "orla"
 after = ["andesite"]
 minutes = 40
-about = "A wheel in a river turns for ever and never complains. My first machine."
+about = "My first machine. A wheel in a river that grinds things while I stand there."
 offer = [
-  "Now, motion. You can turn a crank by hand, and you will hate me by supper. Or you can find some water that is going downhill anyway, and put a wheel in its way.",
-  "Build it, connect a shaft to it, and make it grind something. Do it near the Hearth or do it wherever you live, I do not mind. But do it yourself.",
+  "So now you need something to turn it. You can use a crank, by hand, and your arm'll drop off. Or you find some water that's going downhill anyway and stick a wheel in it.",
+  "Put a shaft on the wheel, put a millstone on the shaft, chuck something in. I don't care where. I'm not going to help. All right, I'll help if it catches fire.",
 ]
-yes = "I will find a lazy river"
-during = "Is it turning? Then why are you here, and not staring at it?"
+yes = "I'll find a river"
+during = "Is it going round? What are you doing here, then? Go and look at it!"
 steps = [
   ["adv create:water_wheel | Get a water wheel turning", "adv create:millstone | Get a millstone grinding", "!create place minecraft:piston,minecraft:sticky_piston,minecraft:observer 3 | Build something that moves by itself", "!create craft minecraft:hopper 2 | Make 2 hoppers"],
 ]
 done = [
-  "It TURNS! Did you stand there and watch it for ten minutes? You did. Everybody does. You are one of us now, and it cannot be cured.",
-  "The old ones said that a machine is a promise. You set it going, and it keeps on when you are gone. That is a good thing to know how to make, with what is coming.",
+  "You stood there and watched it, didn't you? How long? Ten minutes? I did an hour, my first one. My mum thought I'd drowned.",
+  "That's it now, by the way. You're going to look at every river and think about it. Sorry.",
 ]
 reward = ["create:belt_connector 4", "minecraft:gold_ingot 6", "xp 120"]
 
@@ -78,20 +78,22 @@ chapter = 3
 giver = "orla"
 after = ["water_wheel"]
 minutes = 45
-about = "Flat iron, hot air, sharp saws. Orla says that everything a ship is made of comes out of three machines."
+about = "A press, a fan and a saw. Orla says you can make nearly anything out of those three, including a ship."
 offer = [
-  "Three machines today. A press, which flattens. A fan, which blows, and if you put fire or water in front of it, it cooks or washes. And a saw, which is a saw.",
-  "One day we will need plates, planks and clean metal, by the crate. I want you to have the tools standing by the time we do.",
+  "Three things today. A press, that's for flattening. A fan, that blows, but if you put lava in front it cooks, and if it's water it washes, it's brilliant. And a saw. It's a saw.",
+  "We'll need plates and planks for whatever's coming. Loads. So get them set up now, when nobody's shouting at us.",
 ]
 yes = "Press, fan, saw"
 steps = [
   ["adv create:mechanical_press | Get a mechanical press working", "have create:iron_sheet 12 | Have 12 iron sheets", "!create have minecraft:iron_block 2 | Have 2 blocks of iron"],
   ["adv create:encased_fan | Get an encased fan blowing", "adv create:fan_processing | Work something with the wind of a fan", "adv create:saw_processing | Cut something with a mechanical saw", "!create craft minecraft:dispenser,minecraft:dropper 2 | Make 2 dispensers or droppers", "!create craft minecraft:blast_furnace | Make a blast furnace"],
 ]
-say.voice1 = ["Orla has left a note on your press: NOT BAD. The A is underlined twice."]
+say.voice1 = [
+  "Orla has chalked something on the wall of her workshop. It is for you.",
+]
 done = [
-  "I had a teacher who could tell a bearing's age by the sound. She is one of the blank ones now, I think. I remember her hands. I remember that she took three sugars.",
-  "Three sugars! That is worth writing down. Do you think that counts? If all you have left is the sugar?",
+  "You saw the wall? I meant it. It's not bad.",
+  "My teacher used to do that, leave notes. I can't get her name. I've got her hands, I can see her hands, and I know she had three sugars in her tea. Three! It was basically syrup. D'you think that counts for anything? If that's all I've got?",
 ]
 reward = ["create:brass_ingot 4", "minecraft:diamond 2", "xp 150"]
 
@@ -102,20 +104,22 @@ chapter = 3
 giver = "orla"
 after = ["press"]
 minutes = 45
-about = "Belts and funnels carry things from one machine to the next. The first time it all runs together, it sounds like music."
+about = "Belts and funnels, so the machines hand things to each other and I don't have to. When it all runs at once it nearly sounds like a tune."
 offer = [
-  "You have good machines standing about like shy people at a dance. Introduce them! Belts between them, funnels at the ends, and then you take your hands away. That is the hard part. Taking your hands away.",
-  "When it runs, have it make supplies. The village will be glad of them, and I want to see you smug.",
+  "Okay, so you've got a press here, and a saw there, and you're running between them like a waiter. Stop it. Put a belt in. Funnel on each end. Then hands in your pockets.",
+  "That's the hard bit, honestly, not touching it. When it's going, have it make us some supplies. Iron, planks. We're nearly out of both.",
 ]
-yes = "Hands away. I will try"
+yes = "Hands in pockets. I'll try"
 steps = [
   ["adv create:belt | Run a belt", "adv create:funnel | Set a funnel to work", "adv create:compacting | Compact something in a basin", "!create craft minecraft:powered_rail,minecraft:rail 16 | Make 16 rails", "!create craft minecraft:minecart,minecraft:hopper_minecart | Make a minecart"],
   ["give minecraft:iron_ingot 32 orla | Bring Orla 32 iron ingots", "give #minecraft:planks 64 orla | Bring Orla 64 planks"],
 ]
-say.voice1 = ["Everything turns at once. For a moment it sounds like a tune, one that you almost know."]
+say.voice1 = [
+  "~2 Everything is running at once. It almost sounds like a tune, and you almost know it.",
+]
 done = [
-  "Smug! There it is! It suits you.",
-  "I heard you humming, by the way. While it ran. What was that? It is on the tip of my ear. The mill hums it too, on windy nights. I thought it was the bearings.",
+  "Look at your face! You're so pleased with yourself. Good. You should be.",
+  "Hey, what was that you were humming, before? While it was running? No, you were. The mill does it as well, when it's windy. I spent a week looking for a loose bearing.",
 ]
 reward = ["create:wrench 1", "create:goggles 1", "minecraft:emerald 10", "xp 200"]
 
@@ -126,18 +130,54 @@ chapter = 3
 giver = "orla"
 after = ["belts"]
 minutes = 40
-about = "Under the hills there is a station with no trains. Orla wants to know who built it, and what they were running from."
+about = "There's an old railway station under the hills. Orla wants to know who used it, and where they all went."
 offer = [
-  "The Wayfarers had rails under the hills. There is a station down there, or there was. If any of their papers are left, that is where they would be. Damp kills books, but nobody ever stole a timetable.",
-  "Take a torch. Take several. And if anything down there is still running, do not touch it. Actually, do touch it. Then tell me everything.",
+  "They had trains. Under the hills! There's meant to be a station still down there. If they left any papers anywhere it'll be there, 'cause who's going to steal a timetable?",
+  "Take torches. If there's any machinery still running down there, don't touch it. No, do. Touch it and then tell me what happened.",
 ]
-yes = "I will bring you the timetable"
+yes = "I'll get you the timetable"
 steps = [
   ["find landmarks:old_station | Find the old station", "!landmarks below 0 | Climb down to height 0", "find landmarks:broken_viaduct | Find a broken viaduct", "!landmarks have minecraft:redstone,minecraft:lapis_lazuli 48 | Find 48 redstone or lapis"],
 ]
+say.voice1 = [
+  "There is a stack of papers here. Nobody has moved them for a very long time.",
+]
 done = [
-  "This is no timetable. It is a passenger list. Four hundred names, and every one crossed out by the same hand. Somebody sat there and saw all of them on to a train, and then crossed them out, so that nobody could be made to tell where they went.",
-  "And at the bottom, look: 'The Scholar keeps the rest, under the shelves.' There is a buried library in the old stories. Somebody ought to go and knock.",
+  "That's not a timetable. That's people. That's four hundred people, and somebody's crossed out every single one. Same pen. Same hand. They must have sat there and watched everyone get on, and then... so that nobody could ever ask them where.",
+  "Sorry. Give me a sec. Look, at the bottom there. 'The Scholar keeps the rest, under the shelves.' Tell Maren. She'll know what that means. She always says she doesn't, and then she does.",
 ]
 reward = ["minecraft:diamond 3", "minecraft:book 8", "money 250", "xp 220"]
 end_scene = "chapter"
+
+# ---- what is there to see
+
+[[show]]
+id = "hammering"
+from = "open:windmill"
+at = "landmarks:windmill"
+or = "site:mast_east"
+sound = [
+  "minecraft:block.anvil.use 0.5 1.3 4",
+  "minecraft:block.wood.hit 1.0 0.8 1",
+]
+
+[[show]]
+id = "not_bad"
+from = "press@1"
+until = "never"
+at = "hearth:workshop"
+wall = ["NOT BAD", "", "(saw's a bit close to the wall)", "(mind your sleeve)", "O."]
+size = 0.9
+
+[[show]]
+id = "passenger_list"
+from = "station@1"
+at = "landmarks:old_station"
+or = "site:mast_east"
+things = ["minecraft:lectern[facing={front},has_book=true]"]
+title = "Passengers"
+pages = [
+  "§mMarten Vos§r\n§mElke Vos§r\n§mand the baby§r\n§mJonas Reed§r\n§mGreta Reed§r\n§mHilde Brandt§r\n§mold Mr. Brandt§r\n§mWim Oden§r\n§mthe Lund girls, 3§r\n§mPieter Kuyper§r",
+  "§mthe schoolteacher§r\n§mher class, 14§r\n§mBertram (no surname given)§r\n§ma man who would not say§r\n§mNora Finch§r\n§mher dog§r\n\nIt goes on like this for thirty pages. Every line is crossed out with the same pen.",
+  "On the last page:\n\n400. All aboard.\n\nI have forgotten them as well as I can. If anybody ever has to find them:\n\nThe Scholar keeps the rest, under the shelves.",
+]

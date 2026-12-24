@@ -7,6 +7,7 @@
 mod advancements;
 mod config;
 mod content;
+mod echoes;
 mod fights;
 mod finale;
 mod goal;
@@ -18,6 +19,7 @@ mod progress;
 mod rng;
 mod screens;
 mod shop;
+mod shows;
 mod smoke;
 mod story;
 mod taken;

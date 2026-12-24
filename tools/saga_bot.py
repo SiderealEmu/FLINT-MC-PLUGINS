@@ -281,6 +281,8 @@ def story(p):
 
 def side(p):
     p.hearth()
+    if "empty_shelves" in done_of(p):  # Corvin has left, and what he asked for with him.
+        p.run("saga reset", 0.5)
     sides = [i for i, q in QUESTS.items() if not q.get("chapter")]
     if len(done_of(p)) < 30:  # On its own: as if the story were nearly over.
         # Corvin is there only until the shelves are empty, and what he asked for ends with him.

@@ -7,20 +7,21 @@ chapter = 11
 giver = "maren"
 after = ["titans"]
 minutes = 55
-about = "Eyes made of pearl and fire fly toward a gate under the ground. Behind it lies the end of everything. I should pack a lunch."
+about = "Eyes made of pearl and fire fly toward a gate under the ground. Behind it is the end of everything. I should pack a lunch."
 offer = [
-  "So this is it. Past the end of the map. Tobin is very upset. He says that there is no paper for it.",
-  "Everybody has something for you. Do not argue, just take it. Brannoc has sharpened things that were sharp already. Nell has made sandwiches for eleven. I said, Nell, it is only one person. And she said, not on the way back.",
+  "So this is it. You're going off the edge of the map. Tobin's in a state about it, he says he hasn't got any paper for that.",
+  "Everybody's got something for you. Don't argue, just take it. Brannoc's been sharpening things that were already sharp. And Nell's made sandwiches for eleven. I said, Nell, it's one person. And she said, 'Not on the way back it isn't.'",
 ]
-gift = ["minecraft:golden_carrot 32", "minecraft:arrow 64", "minecraft:enchanted_golden_apple 2", "minecraft:ender_eye 6"]
+gift = ["minecraft:bread 11", "minecraft:golden_carrot 32", "minecraft:arrow 64", "minecraft:enchanted_golden_apple 2", "minecraft:ender_eye 6"]
 yes = "Sandwiches for eleven"
+during = "Have you still got the sandwiches? Eat the egg ones first."
 steps = [
   ["have minecraft:ender_eye 12 | Have 12 eyes of ender", "find minecraft:stronghold | Follow the eyes to the stronghold"],
   ["dim minecraft:the_end | Step through the gate"],
 ]
 done = [
-  "You came back to tell me that you got there? You ridiculous person. I am so glad. What is it like?",
-  "Nothing at all, and a dragon in the middle. Of course there is a dragon. Well. Off you go again.",
+  "You came all the way back to tell me you got there? You daft thing. Oh, I'm glad. What's it like?",
+  "Nothing, and a dragon in the middle of it. Well, of course there's a dragon. Go on, then.",
 ]
 reward = ["minecraft:ender_pearl 16", "potion strong_healing 4", "xp 700"]
 
@@ -31,20 +32,23 @@ chapter = 11
 giver = "maren"
 after = ["the_gate"]
 minutes = 50
-about = "There is a dragon at the end of the world, going round and round an empty place. She is the oldest of them. She is the only one who never forgot what she is waiting for."
+about = "There's a dragon at the end of the world, going round and round an empty place. Wren says it's waiting for something."
 offer = [
-  "Wren has a message for you, about the dragon. She says that it goes round and round because it is keeping something in. Or keeping people out. She says to thank it.",
-  "Thank it, and then beat it, I suppose. We have asked a lot of odd things of you.",
+  "Wren's got a message for you. She says the dragon goes round like that because it's minding something. Or it's keeping people out. She wants you to say thank you to it.",
+  "So say thank you, and then, I suppose, hit it. We do ask you for some funny things.",
 ]
-yes = "I will thank her"
+yes = "I'll say thank you"
+during = "Did you say it? Wren's asking. She's asked four times."
 steps = [
   ["adv minecraft:end/kill_dragon | Beat the dragon at the end of the world"],
   ["biome end_highlands,end_midlands,end_barrens,small_end_islands,end | Look out over the islands of the End", "have minecraft:chorus_fruit,minecraft:end_stone,minecraft:dragon_breath,minecraft:end_rod 8 | Take 8 things from the End"],
 ]
-say.voice1 = ["She falls like a very old tree. In the silence after it, you can hear somebody turning pages."]
+say.voice1 = [
+  "She comes down like a very old tree. And now it's quiet enough to hear it: somebody is turning pages.",
+]
 done = [
-  "Turning pages. So he is there. He is just behind it. Somewhere you cannot walk to.",
-  "I have been thinking. He went there with a book. You get to a place like that by being read to, I think. Or by reading. Come and look at this.",
+  "Turning pages? So he's there. He's just the other side of it, sitting there reading.",
+  "I've been thinking about that. He went there with a book. You can't walk to a place like that, can you. I think you'd have to read your way in. Come here, I want to show you something.",
 ]
 reward = ["minecraft:netherite_ingot 2", "minecraft:shulker_shell 4", "minecraft:emerald 16", "xp 1500"]
 
@@ -55,22 +59,30 @@ chapter = 11
 giver = "maren"
 after = ["the_dragon"]
 minutes = 70
-about = "Somebody is turning pages, out past the dragon. There were nine Keepers, and there was somebody who dusted the shelves for them. Nobody ever wrote down who."
+about = "There were nine Keepers, and somebody who dusted the shelves for them. Nobody ever wrote down who."
 offer = [
-  "Nine Keepers, nine words, nine stones. I have copied it all out a hundred times. And last night I thought, who swept up? Somebody made nine people their supper, and minded the shelves. There is always somebody. And they are not in the book, {name}. Not one line.",
-  "He went that way, with the Reckoning under his arm. There are islands past the dragon. If there is a shelf out there, and somebody still minding it, then please knock. And be kind first. You can always be the other thing afterwards.",
+  "Nine Keepers, nine words, nine stones. I've copied that out a hundred times. And last night I was doing the washing-up, and I thought, who did theirs? Somebody cooked for them. Somebody swept. There's always somebody. And they're not in the book, {name}. Not a line.",
+  "There's islands, out past the dragon. If there's a shelf out there and somebody's still minding it, then knock. Be nice first. You can always be the other thing after.",
 ]
-yes = "I will knock, and be kind first"
+yes = "I'll knock, and I'll be nice first"
+during = "Did you knock?"
 steps = [
   ["find lastlight:wayfarers_rest | Cross to the outer islands and find Wayfarer's Rest", "!lastlight find minecraft:end_city | Cross to the outer islands and find a city of the End"],
   ["find lastlight:unwritten_archive | Find the Unwritten Archive", "!lastlight have minecraft:shulker_shell 2 | Take 2 shulker shells from the city's guards"],
   ["beat lastlight:nameless | Touch the seal, and beat the Nameless Keeper", "!lastlight have minecraft:purpur_block,minecraft:purpur_pillar,minecraft:end_stone_bricks 8 | Take 8 blocks of the city home, for Maren's shelf"],
 ]
-say.voice1 = ["Somebody has swept here. Not lately, but often. In the dust there are the marks of a man's boots, going one way, and he was carrying something heavy."]
-say.voice3 = ["It is quiet, but it is not the Quiet. It is only the kind that comes when the work is done."]
+say.voice1 = [
+  "There is dust on the ground here, and boot prints in it. They only go one way.",
+]
+say.voice3 = [
+  "It's quiet now. It isn't the bad sort. It's the sort you get when the washing-up is done.",
+]
+say.voice2 = [
+  "Somebody has been sweeping. The brush is still here.",
+]
 done = [
-  "Swept. All those years, with nobody coming, and they swept.",
-  "I have put a line in, at the very front, before the Nine. 'And one who minded the shelves.' It is not a name. But it is a place kept for one. Corvin went past there, and he never even looked up, I think. That is the whole trouble with him.",
+  "Swept. All that time, and nobody coming, and they swept.",
+  "I've put a line in. Right at the front, before the Nine. 'And whoever did the shelves.' It's not a name. But there's a space, if they want it. And Corvin walked straight past them, I bet you anything. He'd have said excuse me and not looked up.",
 ]
 reward = ["minecraft:netherite_ingot 2", "minecraft:diamond 10", "minecraft:emerald 20", "xp 1800"]
 
@@ -81,23 +93,32 @@ chapter = 11
 giver = "maren"
 after = ["the_archive"]
 minutes = 45
-about = "The Reckoning has one page that was never written. I am the Tenth Keeper. I think that it is mine."
+about = "The Reckoning has one page nobody ever wrote on. I'm the Tenth Keeper. I think it's mine."
 offer = [
-  "When I started my own book, I copied how the Reckoning was made. Every page has a name on it. And the last page is always left empty, for whoever comes next. He has the book, {name}. But a book that size sheds. I had one page of it, all these years. I used it as a bookmark.",
-  "Write yourself on it, and read it out, at the end of the world. If the book is there, it will want its page back. I need some things to make the ink hold.",
+  "You know the last page is always left empty? For whoever's next. That's how the Reckoning was made, so I did mine the same. Well, he's got the book. But it's old, and it sheds. I've had a page of it for years. I've been using it as a bookmark.",
+  "Put yourself on it, and read it out loud, out there. If the book's anywhere near, it'll want its page back. I need some bits so the ink holds.",
 ]
 yes = "What do you need?"
+during = "Any feather. It doesn't have to be a good one."
 steps = [
   ["give minecraft:dragon_breath,minecraft:chorus_fruit,minecraft:end_stone 4 maren | Bring Maren 4 things from the End", "give minecraft:ink_sac,minecraft:glow_ink_sac 4 maren | Bring Maren 4 ink sacs", "give minecraft:feather 1 maren | Bring Maren a feather"],
   ["talk tobin | Say goodbye to Tobin", "talk nell | Say goodbye to Nell", "talk isk | Say goodbye to Isk", "talk brannoc | Say goodbye to Brannoc"],
 ]
-say.tobin = ["I drew it anyway. The end of the map. It is just a line, and past the line I drew you. It is not very good. The nose is wrong. I would like it back, please, so you will have to bring it."]
-say.nell = ["No goodbyes. I do not do them. Supper is at eight. If you are late, it is at nine. If you are later than that, it is whenever you get here."]
-say.isk = ["In the bastion we do not say goodbye. We say what is owed. You owe me nothing, and I owe you a sky. So come back, or I will be in debt, and I cannot stand it."]
-say.brannoc = ["Watch the shoulders. If it has no shoulders, watch the one who has. And {name}? Sixty-one. I am counting you. Do not you dare let me lose count."]
+say.tobin = [
+  "I drew it anyway. The end of the map. It's just, like, a line, and then past the line there's you. The nose is wrong. I did it on the only good paper, so, um. I want it back. So you have to bring it. That's how that works.",
+]
+say.nell = [
+  "No. No goodbyes, I don't do those. Supper's at eight. If you're late it's at nine. If you're later than that then it's when you get here, isn't it, and what are you standing there for?",
+]
+say.isk = [
+  "We do not say goodbye. We say what is owed. You owe me nothing. I owe you one sky. I do not like to owe. So you come back and I pay it.",
+]
+say.brannoc = [
+  "Watch the shoulders. If it's not got any, watch whoever has. ...Sixty-one. That's you. I'm counting. Don't make me stop.",
+]
 done = [
-  "Here. It is done. Write it yourself. I am not going to do it for you, not this one. There. {name}. Look at that. You press so hard that it comes through on the other side.",
-  "I have been your Maren for a good while now. I never asked what I was to you. Do not tell me. Tell me when you get back.",
+  "There. It'll hold now. No, you write it. I'm not doing this one for you. ...{name}. Look how hard you press, it's gone right through to the other side.",
+  "I never asked, you know. If you had a Maren, before. Don't tell me now. Tell me when you get back.",
 ]
 reward = ["saga:page 1", "minecraft:totem_of_undying 1", "xp 500"]
 
@@ -108,19 +129,19 @@ chapter = 11
 giver = "maren"
 after = ["the_page"]
 minutes = 60
-about = "Read the page at the end of the world. Then find Corvin, find the book, and find out what one says to a silence."
+about = "Read the page at the end of the world. Find Corvin, find the book, and find out what you say to a silence."
 offer = [
-  "Take the page to the End. Stand somewhere under that empty sky, and use it. Read out your name. The book will do the rest.",
-  "The nine words will be there, somewhere. They are yours, you carried them. Hearth, branch, hand, snow, sun, wind, song, road, salt. And one name. You know it, {name}. You have always known it. I and L, on a door. S and E, on a kite.",
+  "So you go out there, you stand somewhere with nothing over you, and you use the page. Read your name out. The book'll do the rest. I think. I'm guessing, I've never done this.",
+  "The nine words'll be there. They're yours, you carried them. Hearth, branch, hand, snow, sun, wind, song, road, salt. And then there's the one name. You know it. I and L, on a door. S and E, on a kite. Oh, go on, before I start.",
 ]
 yes = "I know what to say"
-during = "Use the page, out there in the End. If you lose it, I have the pattern of the ink. I can make another."
+during = "Use the page, out there in the End. If you've lost it I can make you another one, I kept the pen."
 steps = [
   ["dim minecraft:the_end | Go to the End", "finale | Use the page, and face the Quiet"],
 ]
 done = [
-  "You came down the hill. The same hill! With the sun behind you, and I thought, I know that walk. I know exactly who that is.",
-  "Sit. Do not talk. No, do talk. Tell me everything. Ilse. Ilse! What a good name. I will write it on the first page, and I will write it large.",
+  "You came down the hill. The same hill! The sun was behind you and I couldn't see your face, and I thought, I know that walk. That's {name}.",
+  "Sit down. Don't talk. No, do talk, tell me everything. Ilse? Ilse. Oh, that's pretty. That's going on the first page. Big.",
 ]
 reward = ["minecraft:nether_star 1", "minecraft:netherite_ingot 4", "minecraft:emerald_block 8", "money 5000", "xp 5000"]
 
@@ -131,27 +152,122 @@ chapter = 11
 giver = "maren"
 after = ["finale"]
 minutes = 25
-about = "Everybody is awake, and everybody wants to tell me about it."
+about = "Everybody's awake, and everybody wants to tell me about it."
 offer = [
-  "People are coming down the roads. They woke up in ditches and barns, in somebody else's boots, and they know what they are called! They are so cross! It is wonderful.",
-  "Go round once, would you? Say hello to everybody. They have all been pretending not to look at the gate.",
+  "There's people coming down the road! They woke up in ditches, they woke up in other people's boots, and they know what they're called, and they are FURIOUS. I've run out of cups.",
+  "Go round and say hello to everyone, would you? They've all been pretending they weren't looking at the gate.",
 ]
-yes = "Once around, then"
+yes = "Once round, then"
+during = "Have you seen Petrik? He'll say shh. Go anyway."
 steps = [
   ["talk orla | Talk to Orla", "talk aldous | Talk to Aldous", "talk nell | Talk to Nell", "talk wren | Talk to Wren", "talk petrik | Talk to Petrik", "talk ines | Talk to Ines"],
   ["sunrise 0 | See the sun come up over the Hearth"],
 ]
-say.orla = ["A letter came. From Agnes. My AGNES! She woke up in a lighthouse! She says that my bell was flat! She heard it, {name}! She heard it from there, and it was FLAT! I have never been so happy."]
-say.aldous = ["I read out the names this morning, as always. And from the back somebody said, 'That is me.' And then somebody else did. I had to stop. I have four names left in my book tonight. I have never been so glad to be nearly out of work."]
-say.nell = ["You are late. It is nine. I kept it warm. A man came by this morning with a pie, and there were raisins in it. I ate it. I ate all of it. If you tell anybody, there will be no pudding."]
-say.wren = ["The badgers are back. I told them everything. The little one yawned."]
-say.petrik = ["Shh. Hear that? No? Exactly. That is the good kind. We are allowed to have the good kind back. ... You may sit, if you like. You may even talk."]
-say.ines = ["Rook walked in here yesterday. He looked at me and he said, 'That is my coat.' I hit him. Then I gave him the button. We leave on Thursday. There is always room."]
-say.voice1 = ["Somewhere, not far away, somebody is humming. It is a lullaby. It has ten lines now."]
+say.orla = [
+  "She's HERE! Agnes! That's her, that's my Agnes, she walked! She woke up in a lighthouse and she heard the bell, all the way from there, and do you know what she said? First thing? She said it was FLAT! I've never been so happy in my life!",
+]
+say.aldous = [
+  "I was reading the names this morning. And somebody at the back said, 'Oh, that's me.' And then somebody else did. I had to stop, I'm afraid, I couldn't see the page. I've only got four left. I may have to take up something else. Do you think people would like a choir?",
+]
+say.nell = [
+  "It's nine. You're late. I kept it warm. And HE'S here, have you seen? With a pie. With raisins in it. I ate it. I ate the whole thing. If you tell him I had seconds you'll sleep in the shed.",
+]
+say.wren = [
+  "The badgers came back. I told them everything. The little one fell asleep in the middle. ...I've brought my bed in. Just until spring.",
+]
+say.petrik = [
+  "Shh. Hear that? ...No. Me neither. That's the good one, that is. That's the one I like. You can sit down. You can talk, if you want. Not a lot.",
+]
+say.ines = [
+  "You see that miserable sod by the boat? That's ROOK! He walks in yesterday, looks me up and down and says 'that's my coat.' So I hit him. Then I gave him his button back. We're off on Thursday. Got room for one more, sunshine.",
+]
+say.voice1 = [
+  "~10 Somebody is humming, not far off. There's a last line to it now.",
+]
 done = [
-  "There you are. I have finished the page. Do you want to hear it?",
-  "'They came out of the dark with nothing, not even a name, and sat down at my fire. Everything after that is written here.' And then it is all of us. It goes on for a while. I left the last page empty, for whoever comes next.",
-  "The road is still there, you know. It always will be. But so is the bench. Welcome home, {name}.",
+  "There you are. I finished your page. Do you want to hear it?",
+  "'{name}. Came up the road with nothing on them, not even that. Sat down by the fire. Stayed.' And then it's just everything you did. It goes on a bit. I left the last page empty, for whoever's next.",
+  "You'll want to be off again, I expect. That's all right. There's a bench here, that's all I'm saying. Welcome home, {name}.",
 ]
 reward = ["saga:reckoning 1", "minecraft:enchanted_golden_apple 4", "xp 3000"]
 end_scene = "epilogue"
+
+# ---- what is there to see
+
+[[show]]
+id = "turning_pages"
+from = "the_dragon@1"
+at = "here"
+sound = [
+  "minecraft:item.book.page_turn 1.0 0.8 4",
+  "minecraft:item.book.page_turn 0.7 0.7 9",
+]
+
+[[show]]
+id = "one_way"
+from = "the_archive@1"
+at = "here"
+things = [
+  "model:saga:boots 0 0.02 0",
+  "model:saga:boots 0 0.02 -1",
+  "model:saga:boots 0 0.02 -2",
+  "model:saga:boots 0 0.02 -3",
+]
+
+[[show]]
+id = "the_brush"
+from = "the_archive@2"
+at = "lastlight:unwritten_archive"
+until = "never"
+or = "here"
+things = ["item:minecraft:brush"]
+title = "A brush"
+pages = ["The bristles are worn down to nothing. Next to it there's a neat little heap of dust, and next to that a cup, washed, upside down."]
+
+[[show]]
+id = "edge_map"
+from = "the_page@1"
+at = "hearth:board"
+until = "never"
+shift = [2.0, 0.0, 2.6]
+things = [
+  "minecraft:barrel[facing=up,open=false]",
+  "item:minecraft:filled_map 0 1 0",
+]
+title = "The end of the map"
+pages = ["It's a line, all the way across.\n\nPast the line somebody has drawn a very small person with a very large nose.\n\n{name} (SORRY about the nose)\n\nNOT TO KEEP. BRING BACK."]
+
+[[show]]
+id = "supper"
+from = "finale"
+at = "hearth:fire"
+until = "never"
+shift = [0.0, 0.0, 0.0]
+things = [
+  "minecraft:spruce_slab[type=top] -4 0 3",
+  "minecraft:spruce_slab[type=top] -3 0 3",
+  "minecraft:spruce_slab[type=top] -2 0 3",
+  "minecraft:cake -4 1 3",
+  "minecraft:candle[candles=3,lit=true] -3 1 3",
+  "item:minecraft:pumpkin_pie -2 1 3",
+  "minecraft:lantern -5 0 1.5",
+  "minecraft:lantern 4 0 3.4",
+  "minecraft:lantern -4 0 -3.4",
+  "minecraft:lantern 4.4 0 -2",
+]
+glow = "minecraft:note"
+
+[[show]]
+id = "last_page"
+from = "home"
+at = "hearth:fire"
+until = "never"
+shift = [3.6, 0.0, -1.2]
+things = ["minecraft:lectern[facing={front},has_book=true]"]
+title = "The Reckoning"
+pages = [
+  "§lIlse§r",
+  "And whoever did the shelves.",
+  "{name}.\n\nCame up the road with nothing on them, not even that.\n\nSat down by the fire.\n\nStayed.",
+  "§7(This page is empty.)",
+]
