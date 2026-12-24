@@ -65,6 +65,7 @@ pub struct Ship {
     pub surface: Option<f64>,
     /// How far the waves of Groundswell lift her, if it is installed.
     pub heave: f64,
+    swell: sea::Swell,
     columns: HashMap<(i32, i32), Option<f64>>,
     sent: Option<(Vec3, f64)>,
     /// Places in the world that are shown dry, and when they last had to be.
@@ -215,6 +216,7 @@ impl Ship {
             docking: false,
             surface: None,
             heave: 0.0,
+            swell: sea::Swell::default(),
             columns: HashMap::new(),
             sent: None,
             veil: HashMap::new(),
@@ -502,7 +504,8 @@ impl Ship {
         let (lo, hi) = (self.hull.lo, self.hull.hi);
         let mid = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
         let y = self.m.pos[1].floor() as i32;
-        let down = -lo[1] + 2;
+        // (On top of a wave the still sea is so much farther below her.)
+        let down = -lo[1] + 2 + self.swell.up.ceil() as i32;
         let mut tops = Vec::new();
         for [x, z] in [mid, [lo[0], lo[2]], [lo[0], hi[2]], [hi[0], lo[2]], [hi[0], hi[2]]] {
             let p = sea::place(&self.m, [x as f64, 0.0, z as f64]);
@@ -661,7 +664,8 @@ impl Ship {
         let flooded = self.hull.water();
         // (Waves pass over one that has dived.)
         let heave = if self.sunk() > 0.0 { 0.0 } else { self.heave };
-        sea::steer(&self.rig, &mut self.m, &mut self.trim, self.helm, &drive, self.surface.map(|s| s + heave), flooded);
+        let (rig, trim, helm, surface) = (&self.rig, &mut self.trim, self.helm, self.surface);
+        self.swell.carry(&mut self.m, heave, |m| sea::steer(rig, m, trim, helm, &drive, surface, flooded));
         for v in self.m.vel.iter_mut().filter(|v| v.abs() < 0.0008) {
             *v = 0.0;
         }

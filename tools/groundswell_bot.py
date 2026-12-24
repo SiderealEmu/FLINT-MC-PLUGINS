@@ -138,8 +138,11 @@ def main():
     expect(least > 0.3, f"every block goes up and down ({least:.2f} at least)")
 
     # The water of the world stays as it is.
-    flat = op.run(f"execute if blocks 380 {SEA - 1} 380 410 {SEA} 410 380 {SEA - 3} 380 all", 0.4)
-    expect(any("passed" in t for t in flat), "the world's water does not change")
+    # (The bot may still be reading what the blocks answered.)
+    flat = []
+    for _ in range(10):
+        flat = flat or [t for t in op.run(f"execute if blocks 380 {SEA - 1} 380 410 {SEA} 410 380 {SEA - 3} 380 all", 1.0) if "Test" in t]
+    expect(any("passed" in t for t in flat), f"the world's water does not change ({' '.join(flat)[-80:]})")
 
     # An empty boat.
     op.run("tp @s 100 6 100", 1.0)

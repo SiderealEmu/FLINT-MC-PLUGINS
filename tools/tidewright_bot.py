@@ -209,7 +209,7 @@ def waves(c):
         if s:
             (late if time.time() > start + 10 else seen).append(s[2])
     expect(late and max(late) - min(late) > 0.25, f"she rises and falls with the waves ({min(late, default=0):.1f} to {max(late, default=0):.1f})")
-    expect(all(-1.5 < y < 1.5 for y in seen + late), "and stays on the sea")
+    expect(all(-1.2 < y < 6 for y in seen + late), "and stays on the sea")
 
 
 def boat(c):
@@ -236,7 +236,8 @@ def boat(c):
     a = c.follow()
     c.rest(1)
     b = c.follow()
-    expect(math.dist(a[1:4], b[1:4]) < 0.7, f"she comes to rest without her oars ({a} {b})")
+    # (On the waves of Groundswell she goes on rising and falling.)
+    expect(math.dist((a[1], a[3]), (b[1], b[3])) < 0.7, f"she comes to rest without her oars ({a} {b})")
     c.stand_up()
     said = " ".join(op.run("vessel dock", 0.5))
     expect("whoever" in said, f"sneaking lets go of the wheel ({said})")

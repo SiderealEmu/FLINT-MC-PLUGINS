@@ -207,6 +207,27 @@ pub fn cell(p: [f64; 3]) -> Cell {
     p.map(|v| v.round() as i32)
 }
 
+/// How the waves carry her: how far they have lifted her, and how fast in the last tick.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Swell {
+    pub up: f64,
+    pub speed: f64,
+}
+
+impl Swell {
+    /// One tick of `steer` on a sea that wants to lift her by `goal`. She goes up and down along with
+    /// it and bobs only as on still water, or a low boat would dip under each wave and fill.
+    pub fn carry(&mut self, m: &mut Motion, goal: f64, steer: impl FnOnce(&mut Motion)) {
+        m.vel[1] -= self.speed;
+        m.pos[1] -= self.up;
+        steer(m);
+        m.pos[1] += self.up;
+        self.speed = ((goal - self.up) * 0.3).clamp(-0.45, 0.45);
+        self.up += self.speed;
+        m.vel[1] += self.speed;
+    }
+}
+
 /// One tick: new speeds from the forces. `surface` is the height of the sea's top here, if
 /// there is any. `flooded` is the water in her rooms.
 pub fn steer(rig: &Rig, m: &mut Motion, trim: &mut Trim, helm: Helm, drive: &Drive, surface: Option<f64>, flooded: f64) {
@@ -380,6 +401,31 @@ mod tests {
         let mut m = afloat(66.0);
         go(&raft, &mut m, &mut Trim::default(), Helm::default(), 0.0, 400, 0.0);
         assert!((m.pos[1] - (SEA - 0.1)).abs() < 0.05 && m.vel[1].abs() < 1e-3, "{m:?}");
+    }
+
+    #[test]
+    fn a_low_boat_goes_with_the_waves() {
+        let mut m = Motion::default();
+        let raft = Rig::of(&Hull::of((0..25).map(|i| ([i % 5, 0, i / 5], "minecraft:oak_planks".to_string()))));
+        let (mut trim, mut swell) = (Trim::default(), Swell::default());
+        let mut off = Vec::new();
+        for t in 0..1200 {
+            // The sea goes from 0 to 5 and back in 5 seconds, and is told every three ticks.
+            let goal = 2.5 - 2.5 * (f64::from(t / 3 * 3) / 100.0 * std::f64::consts::TAU).cos();
+            swell.carry(&mut m, goal, |m| steer(&raft, m, &mut trim, Helm::default(), &Drive::default(), Some(0.0), 0.0));
+            m.pos[1] += m.vel[1];
+            if t > 200 {
+                off.push(m.pos[1] - goal);
+            }
+        }
+        let (low, high) = off.iter().fold((9.0f64, -9.0f64), |(l, h), v| (l.min(*v), h.max(*v)));
+        assert!(low > -0.9 && high < 0.7, "{low} to {high}");
+        // And comes to rest on still water.
+        for _ in 0..400 {
+            swell.carry(&mut m, 0.0, |m| steer(&raft, m, &mut trim, Helm::default(), &Drive::default(), Some(0.0), 0.0));
+            m.pos[1] += m.vel[1];
+        }
+        assert!((m.pos[1] + raft.floats(raft.weight).unwrap()).abs() < 0.1, "{m:?}");
     }
 
     #[test]
