@@ -79,6 +79,8 @@ pub struct Dive {
     pub rules: Players,
     pub rng: Rng,
     outfits: HashMap<i32, Outfit>,
+    /// Who holds on to a running scooter.
+    scooting: HashSet<i32>,
     /// Ticks of air left in each tank.
     air: HashMap<i32, u32>,
     bells: Vec<BlockPos>,
@@ -109,11 +111,12 @@ fn bell_at(key: &str) -> Option<BlockPos> {
 impl Dive {
     pub fn new(rules: Players, rng: Rng) -> Dive {
         let bells = storage::keys("bell/").iter().filter_map(|k| bell_at(k)).collect();
-        Dive { rules, rng, outfits: HashMap::new(), air: HashMap::new(), bells, harpoons: HashMap::new(), charges: HashMap::new(), bleeding: HashMap::new(), ways: HashMap::new(), asked: HashMap::new() }
+        Dive { rules, rng, outfits: HashMap::new(), scooting: HashSet::new(), air: HashMap::new(), bells, harpoons: HashMap::new(), charges: HashMap::new(), bleeding: HashMap::new(), ways: HashMap::new(), asked: HashMap::new() }
     }
 
     pub fn quit(&mut self, player: i32) {
         self.outfits.remove(&player);
+        self.scooting.remove(&player);
         self.air.remove(&player);
         self.ways.remove(&player);
         self.asked.retain(|_, a| !matches!(a, Asked::Way(p) | Asked::Note(p, _) if *p == player));
@@ -135,10 +138,32 @@ impl Dive {
 
     // ---------- every beat ----------
 
-    /// Every two ticks: what pulls and pushes.
+    /// Somebody starts to use a scooter.
+    pub fn starts_scooter(&mut self, player: i32) {
+        self.scooting.insert(player);
+    }
+
+    /// Those whom `swim` may have to move: with a scooter or flippers.
+    pub fn moving(&self) -> Vec<Player> {
+        let finned = self.outfits.iter().filter(|(id, o)| o.flippers.is_some() && !self.scooting.contains(id)).map(|o| o.0);
+        self.scooting.iter().chain(finned).filter_map(|id| server::get_player(*id)).collect()
+    }
+
+    /// Every two ticks: what pulls and pushes. Between two looks at everybody, `players` are only
+    /// those `moving`.
     pub fn swim(&mut self, now: u64, players: &[Player]) {
-        for p in players.iter().filter(|p| p.game_mode != GameMode::Spectator) {
+        for p in players {
+            // Also of those who only look on: they may come back before the next look at all.
+            let outfit = self.outfit(p.id);
+            if p.game_mode == GameMode::Spectator {
+                continue;
+            }
             let on = p.held_item.as_ref().is_some_and(|i| i.id == "fathoms:sea_scooter") && server::item_in_use(p.id).is_some_and(|u| u.item.id == "fathoms:sea_scooter");
+            if on {
+                self.scooting.insert(p.id);
+            } else {
+                self.scooting.remove(&p.id);
+            }
             if on && under_water(p) && server::vehicle(p.id).is_none() {
                 let to = p.eyes().direction();
                 server::set_velocity(p.id, times(to, SCOOTER));
@@ -152,7 +177,7 @@ impl Dive {
                 }
                 continue;
             }
-            let Some(abyssal) = self.outfit(p.id).flippers else { continue };
+            let Some(abyssal) = outfit.flippers else { continue };
             if under_water(p) && server::held_keys(p.id).is_some_and(|k| k.forward) {
                 server::add_velocity(p.id, times(p.eyes().direction(), if abyssal { 0.055 } else { 0.03 }));
             }
