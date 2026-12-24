@@ -17,6 +17,7 @@ It takes about a minute. Rowing needs a Flint that lets plugins throw a boat som
 """
 
 import json
+import os
 import re
 import sys
 
@@ -40,6 +41,9 @@ RESULTS = []
 SEA = -1
 STILL = SEA + 8 / 9
 WAVE = "@e[type=minecraft:item_display,tag=groundswell]"
+# The tiles in clear weather: how wide, from the lowest water to the highest crest, how often the sea repeats.
+WIDE, HIGH, TILES = 24, 4.0, 3
+SHAPES = [[int(n) / 100 for n in line.split()] for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../groundswell/assets/shapes.txt"))]
 SET_ENTITY_MOTION, REMOVE_ENTITIES = 104, 79
 # An island in the sea, x and z from -ISLE to ISLE.
 ISLE = 6
@@ -73,44 +77,59 @@ def main():
     op.run("tp @s 0 20 0", 1.0)
     op.pump(28)
 
-    waves = places(op, WAVE)
-    expect(len(waves) >= 20, f"there are waves round a player at sea ({len(waves)})")
-    expect(all(w[0] % 1 == 0 and w[2] % 1 == 0 for w in waves), "they stand on the grid of blocks")
-    clear = [w for w in waves if max(abs(w[0]), abs(w[2])) < ISLE + 6]
-    expect(not clear, f"none lies on the island ({clear})")
-    def ranks_of(who):
-        """The sizes of the waves that `who` names, and how many pieces have each."""
-        found = {}
-        for t in op.run(f"execute as {who} run data get entity @s item", 0.8):
-            for r in re.findall(r"groundswell:[a-z]+_(\d)_", t)[:1]:
-                found[int(r)] = found.get(int(r), 0) + 1
-        return found
+    def tiles():
+        """Each tile: x and z of its corner, how high its highest crest may stand, and which it is."""
+        what = {}
+        for t in op.run(f"execute as {WAVE} run data get entity @s", 1.2):
+            at = re.search(r"Pos: \[(-?[\d.E-]+)d, (-?[\d.E-]+)d, (-?[\d.E-]+)d\]", t)
+            of = re.search(r"groundswell:[a-z]+_(\d)(\d)", t)
+            if at and of:
+                x, y, z = (float(v) for v in at.groups())
+                what[(x - WIDE / 2, z - WIDE / 2)] = (y - STILL - 8 + HIGH, int(of[1]), int(of[2]))
+        return what
 
-    ranks = ranks_of(WAVE)
-    near = ranks_of(WAVE.replace("]", ",x=0,y=0,z=0,distance=..26]"))
-    expect(ranks and max(ranks) >= 2, f"there are high ones and low ones ({ranks})")
-    expect(all(r <= 1 for r in near), f"near the island there are only low ones ({near})")
+    def over(sea, x, z):
+        """How high the shown sea stands at a place, None where none is shown."""
+        for (cx, cz), (up, i, j) in sea.items():
+            if cx <= x < cx + WIDE and cz <= z < cz + WIDE:
+                return SHAPES[int(z - cz) + j * WIDE][int(x - cx) + i * WIDE] - HIGH + up
+        return None
 
-    a = places(op, WAVE, 0.3)
-    op.pump(3)
-    b = places(op, WAVE, 0.3)
-    expect(set(a) != set(b), "they move")
+    sea = tiles()
+    expect(len(sea) >= 40, f"the sea round a player is made of tiles ({len(sea)})")
+    isle = [(x, z) for x in range(-ISLE, ISLE + 1, 2) for z in range(-ISLE, ISLE + 1, 2)]
+    flood, first = -9.0, None
+    for _ in range(6):
+        op.pump(2)
+        now = tiles()
+        flood = max([flood] + [h for h in (over(now, x, z) for x, z in isle) if h is not None])
+    expect(flood <= 0.0, f"it does not come over the island ({flood:.2f})")
+    expect(set(now) != set(sea), "it moves")
+
+    # Far out.
+    op.run("tp @s 400 20 400", 1.0)
+    op.pump(18)
+    sea = tiles()
+    there = [over(sea, 400 + x, 400 + z) for x in range(-72, 73, 6) for z in range(-72, 73, 6) if x * x + z * z < 72**2]
+    expect(all(h is not None for h in there), f"it has no holes ({sum(h is None for h in there)} of {len(there)})")
+    shown = [h or 0 for h in there]
+    expect(min(shown) > 0 and max(shown) > 3, f"far out none of it lies flat ({min(shown):.2f} to {max(shown):.2f})")
 
     # The water of the world stays as it is.
-    flat = op.run(f"execute if blocks 40 {SEA - 1} 40 70 {SEA} 70 40 {SEA - 3} 40 all", 0.4)
+    flat = op.run(f"execute if blocks 380 {SEA - 1} 380 410 {SEA} 410 380 {SEA - 3} 380 all", 0.4)
     expect(any("passed" in t for t in flat), "the world's water does not change")
 
     # An empty boat.
     op.run("tp @s 100 6 100", 1.0)
-    op.pump(5)
+    op.pump(12)
     for i in range(12):
         op.run(f'summon minecraft:oak_boat {78 + i * 4} {SEA + 1} 100 {{Tags:["empty"]}}', 0.1)
     top, low = -99.0, 99.0
     for _ in range(40):
         for p in places(op, "@e[tag=empty]", 0.3):
             top, low = max(top, p[1]), min(low, p[1])
-    expect(top > STILL + 0.5, f"empty boats go up on the waves ({top - STILL:.2f})")
-    expect(low > STILL - 1.0, f"and do not sink ({low - STILL:.2f})")
+    expect(top > STILL + 1.5, f"empty boats go up on the waves ({top - STILL:.2f})")
+    expect(low > STILL - 0.6, f"and do not sink ({low - STILL:.2f})")
 
     op.run("kill @e[type=minecraft:oak_boat]", 0.3)
     # A boat somebody rows is moved by their own game, which has to be told.
@@ -130,7 +149,7 @@ def main():
     op.run("ride @s mount @e[tag=mine,limit=1]", 0.4)
     pushes.clear()
     op.pump(25)
-    expect(len(pushes) > 5, f"a rowed boat is thrown up by the waves ({len(pushes)} pushes)")
+    expect(len(pushes) > 50, f"a rowed boat is thrown up by the waves ({len(pushes)} pushes)")
     op.run("ride @s dismount", 0.3)
     op.run("kill @e[type=minecraft:oak_boat]", 0.3)
 
@@ -146,7 +165,7 @@ def main():
     op.on_packet = on_removed
     here = count(op, WAVE)
     r = " ".join(op.run("waves off", 1.5))
-    expect("flat for you" in r and sum(gone) >= here * 0.6, f"/waves off takes them from sight ({sum(gone)} of {here})")
+    expect("flat for you" in r and sum(gone) >= here * 0.8, f"/waves off takes them from sight ({sum(gone)} of {here})")
     expect("You see waves" in " ".join(op.run("waves", 0.8)), "/waves brings them back")
 
     # Nobody there: no waves.

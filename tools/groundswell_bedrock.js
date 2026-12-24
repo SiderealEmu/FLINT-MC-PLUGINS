@@ -1,7 +1,7 @@
-// A Bedrock player looks at the waves and is carried by one, on a running Flint server with
+// A Bedrock player looks at the rolling sea on a running Flint server with
 // groundswell.wasm (set up as tools/groundswell_bot.py says, reading console commands from a file):
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/groundswell_bedrock.js <port> <console file>
-// It needs a Flint that draws models at any size on Bedrock.
+// It needs a Flint that draws models at any size on Bedrock, and blends see-through pictures.
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
 const [port, consoleFile] = [+process.argv[2], process.argv[3]]
@@ -73,15 +73,17 @@ async function main() {
   got.add_entity = []
   got.move_entity = []
   await sleep(25000)
-  const waves = (got.add_entity || []).filter(e => e.entity_type.startsWith('groundswell:') && !e.entity_type.includes('spray'))
-  check('a Bedrock player is shown waves', waves.length >= 20, waves.length)
+  const tiles = (got.add_entity || []).filter(e => e.entity_type.startsWith('groundswell:'))
+  check('a Bedrock player is shown the sea', tiles.length >= 40, tiles.length)
   const size = e => (e.metadata.find(m => m.key === 'scale') || {}).value
-  check('they are as large as on Java', waves.length > 0 && waves.every(e => size(e) === 4), waves.slice(0, 3).map(size))
-  // The middle of a model is 5.5 blocks over the still sea (-1 + 8/9), its foot 2 lower.
-  check('they stand on the water', waves.length > 0 && waves.every(e => Math.abs(e.position.y - (-1 + 8 / 9 + 5.5 - 2)) < 0.01), waves.slice(0, 3).map(e => e.position))
-  const ids = new Set(waves.map(e => e.runtime_id))
+  check('it is as large as on Java', tiles.length > 0 && tiles.every(e => size(e) === 8), tiles.slice(0, 3).map(size))
+  const ids = new Set(tiles.map(e => e.runtime_id))
   const moves = (got.move_entity || []).filter(m => ids.has(m.runtime_entity_id))
-  check('they roll on', moves.length > 50, moves.length)
+  check('it rolls on', moves.length > 500, moves.length)
+  // When it has risen, the foot of a model (4 below its place, less the 8 to its middle) is at
+  // the still sea (-1 + 8/9).
+  const high = Math.max(...moves.map(m => m.position.y))
+  check('and stands on the water', Math.abs(high - (-1 + 8 / 9 + 8 - 4)) < 0.02, high)
   console.log(failed ? `${failed} failed` : 'all passed')
   clearInterval(timer)
   c.close()

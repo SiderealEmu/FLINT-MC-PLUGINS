@@ -1,12 +1,11 @@
 //! Groundswell for Flint: waves on the oceans.
 //!
-//! A wave is made of blocks and moves as blocks would: it is here, and then it is one block on.
-//! It is a model (or a row of them) that stands on the sea, so the world's own water never
-//! changes, and Java and Bedrock draw it alike.
+//! The open sea round players is covered by tiles that join into one rolling skin of water. They
+//! are models that lie on the sea, so the world's own water never changes, and Java and Bedrock
+//! draw it alike.
 //!
 //! - [`coast`]: where the open sea is, and how high it runs there.
-//! - [`shape`]: how high each model is where.
-//! - [`roll`]: how a wave rises, runs and breaks.
+//! - [`swell`]: the shape of the sea, and where its tiles are.
 //! - [`ride`]: what a boat does on it.
 //! - [`content`]: the models.
 //! - [`config`]: the owner's settings.
@@ -17,8 +16,6 @@ pub mod config;
 pub mod content;
 pub mod plugin;
 pub mod ride;
-pub mod rng;
-pub mod roll;
-pub mod shape;
+pub mod swell;
 
 flint_plugin::export!(plugin::Groundswell);

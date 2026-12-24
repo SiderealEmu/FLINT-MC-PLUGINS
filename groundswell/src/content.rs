@@ -1,6 +1,5 @@
 //! The models of the waves, in the colours of three seas.
 
-use crate::shape::Piece;
 use flint_plugin::prelude::*;
 
 /// The colours of the water in a biome.
@@ -32,38 +31,37 @@ impl Tint {
     }
 }
 
-pub fn model(tint: Tint, rank: usize, piece: Piece) -> String {
-    format!("groundswell:{}_{rank}_{}", tint.name(), piece.name())
-}
-
-pub fn spray(second: bool) -> &'static str {
-    if second { "groundswell:spray_b" } else { "groundswell:spray_a" }
+/// `edge`: with sides, for where the next tile lies lower.
+pub fn model(tint: Tint, (x, z): (i32, i32), edge: bool) -> String {
+    format!("groundswell:{}_{x}{z}{}", tint.name(), if edge { "_edge" } else { "" })
 }
 
 pub fn content() -> Content {
     let mut all: Vec<CustomModel> = Vec::new();
-    macro_rules! waves {
-        ($($tint:literal)*) => { $(waves!(@ranks $tint "0" "1" "2" "3" "4");)* };
-        (@ranks $tint:literal $($rank:literal)*) => { $(waves!(@pieces $tint $rank "one" "left" "mid" "right");)* };
-        (@pieces $tint:literal $rank:literal $($piece:literal)*) => {
-            $(all.push(CustomModel::new(concat!($tint, "_", $rank, "_", $piece), include_str!(concat!("../assets/waves/", $rank, "_", $piece, ".json")))
-                .texture("s0", include_bytes!(concat!("../assets/water/", $tint, "0.png")))
-                .texture("s1", include_bytes!(concat!("../assets/water/", $tint, "1.png")))
-                .texture("s2", include_bytes!(concat!("../assets/water/", $tint, "2.png")))
-                .texture("s3", include_bytes!(concat!("../assets/water/", $tint, "3.png")))
-                .texture("foam", include_bytes!("../assets/water/foam.png")).texture("spill", include_bytes!("../assets/water/spill.png")));)*
+    macro_rules! sea {
+        ($($tint:literal)*) => { $(sea!(@tiles $tint "00" "01" "02" "10" "11" "12" "20" "21" "22");)* };
+        (@tiles $tint:literal $($tile:literal)*) => { $(sea!(@one $tint $tile ""); sea!(@one $tint $tile "_edge");)* };
+        (@one $tint:literal $tile:literal $edge:literal) => {
+            all.push(CustomModel::new(concat!($tint, "_", $tile, $edge), include_str!(concat!("../assets/waves/", $tile, $edge, ".json")))
+                .texture("l0", include_bytes!(concat!("../assets/water/", $tint, "_l0.png")))
+                .texture("l1", include_bytes!(concat!("../assets/water/", $tint, "_l1.png")))
+                .texture("l2", include_bytes!(concat!("../assets/water/", $tint, "_l2.png")))
+                .texture("l3", include_bytes!(concat!("../assets/water/", $tint, "_l3.png")))
+                .texture("l4", include_bytes!(concat!("../assets/water/", $tint, "_l4.png")))
+                .texture("side", include_bytes!(concat!("../assets/water/", $tint, "_side.png")))
+                .texture("dark", include_bytes!(concat!("../assets/water/", $tint, "_dark.png")))
+                .texture("end", include_bytes!(concat!("../assets/water/", $tint, "_end.png")))
+                .texture("crest", include_bytes!(concat!("../assets/water/", $tint, "_crest.png")))
+                .texture("froth", include_bytes!(concat!("../assets/water/", $tint, "_froth.png"))));
         };
     }
-    waves!("mild" "warm" "cold");
-    all.push(CustomModel::new("spray_a", include_str!("../assets/waves/spray_a.json")).texture("foam", include_bytes!("../assets/water/foam.png")).texture("spill", include_bytes!("../assets/water/spill.png")));
-    all.push(CustomModel::new("spray_b", include_str!("../assets/waves/spray_b.json")).texture("foam", include_bytes!("../assets/water/foam.png")).texture("spill", include_bytes!("../assets/water/spill.png")));
+    sea!("mild" "warm" "cold");
     all.into_iter().fold(Content::new(), Content::model)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shape::{PIECES, RANKS};
 
     #[test]
     fn every_biome_has_a_sea() {
@@ -76,12 +74,9 @@ mod tests {
     fn models_have_the_names_they_are_called_by() {
         let names: Vec<String> = content().models.iter().map(|m| format!("groundswell:{}", m.name)).collect();
         for t in [Tint::Mild, Tint::Warm, Tint::Cold] {
-            for r in 0..RANKS {
-                for (p, _) in PIECES {
-                    assert!(names.contains(&model(t, r, p)));
-                }
+            for i in 0..18 {
+                assert!(names.contains(&model(t, (i / 2 % 3, i / 6), i % 2 == 0)));
             }
         }
-        assert!(names.iter().any(|n| n == spray(true)) && names.iter().any(|n| n == spray(false)));
     }
 }

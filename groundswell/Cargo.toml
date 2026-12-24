@@ -2,7 +2,7 @@
 name = "groundswell"
 version = "0.1.0"
 edition = "2024"
-description = "Waves on the oceans: high ones far out, ripples along the shore, and boats that ride them"
+description = "Oceans that move: high far out, calm near land, and boats that ride them"
 authors = ["Flint MC plugins"]
 license = "MIT"
 

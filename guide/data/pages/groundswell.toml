@@ -1,17 +1,17 @@
 name = "Groundswell"
-summary = "Waves on the oceans, big ones far out"
+summary = "Oceans that really move"
 about = """
-Long blue waves with white foam roll over the oceans. Far from land they get up to four blocks high, near the shore they are small, and rivers and lakes stay calm.
+The whole open sea rolls in long hills of water with foam on top, higher in rain and highest in a thunderstorm. Toward land it grows calm, and rivers and lakes stay still.
 """
 adds = [
-  "Waves on every ocean, higher in rain and thunder",
-  "Boats and rafts that ride over the waves",
+  "A moving sea on every ocean, with no flat water far out",
+  "Boats and rafts that ride up and down with it",
   "Swimmers who are carried over the top",
   "Tidewright ships that rise and fall with the sea",
 ]
 start = """
-Take a boat and row straight out from the coast. The waves grow the farther you get from land.
-Waves only look like water you could stand in: nothing on land gets wet, and no block changes.
-Don't want to see them? Type /waves off. With /waves on they come back.
+Take a boat and row straight out from the coast. The sea grows the farther you get from land.
+Nothing on land gets wet, and no block changes.
+Don't want to see it? Type /waves off. With /waves on it comes back.
 """
-owner = "Height, number and distance from land are in plugins/groundswell/config.toml. Fewer waves are easier on phones."
+owner = "Height and distance from land are in plugins/groundswell/config.toml. A smaller reach is easier on phones."

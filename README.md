@@ -24,7 +24,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there |
-| [`groundswell`](groundswell) | Waves on the oceans: long crests with foam that roll by far out, small ones near land, and boats that ride over them |
+| [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land and high in storms, and boats and ships ride it |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner |
 | [`heft`](heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight |
 | [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet |

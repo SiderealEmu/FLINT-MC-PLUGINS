@@ -4,9 +4,7 @@ use crate::coast::{ACROSS, Land, Sea, Window};
 use crate::config::{self, Config};
 use crate::content::{self, Tint};
 use crate::ride;
-use crate::rng::Rng;
-use crate::roll::{self, PACE, Step, Wave, Way};
-use crate::shape::WIDE;
+use crate::swell::{self, HIGH, Sheet, TileAt};
 use flint_plugin::prelude::*;
 use flint_plugin::{info, storage, warn};
 use std::collections::{HashMap, HashSet};
@@ -19,33 +17,37 @@ pub const LIFT: &str = "groundswell:lift";
 /// Chunks looked at in one tick, and after how many ticks again.
 const LOOKS: usize = 12;
 const STALE: u64 = 400;
-/// Waves of all players together.
-const MOST_WAVES: usize = 400;
+/// Tiles of all players together.
+const MOST_TILES: usize = 700;
+/// The tiles are told where they go every so many ticks, and glide there meanwhile.
+const STEP: u64 = 3;
+/// Blocks a tile rises and sinks at most in a step.
+const RISES: f64 = 0.1;
+const SINKS: f64 = 0.16;
+/// How much higher than the next a tile may lie toward the shore, as a share of the highest crest.
+const TERRACE: f64 = 0.26;
 /// Players higher or deeper than this over the sea have no waves made for them.
 const UP: f64 = 100.0;
 const DOWN: f64 = 30.0;
-/// The models are drawn at a quarter of their size, and their middle is so high over the foot.
-const SCALE: f64 = 4.0;
-const MIDDLE: f64 = 5.5;
-/// Ticks the spray of a breaking wave hangs in the air.
-const SPRAY: u64 = 9;
-/// Water left free between two waves.
-const APART: f64 = 5.0;
+/// The models are drawn at an eighth of their size, and their middle is so high over the still sea.
+const SCALE: f64 = 8.0;
 /// How deep a boat lies in still water, and a swimmer.
 const DRAUGHT: f64 = 0.366;
 const SWIMMER: f64 = 1.3;
-/// How far off a ship feels a wave, and which share of its height lifts her.
-const FEELS: f64 = 14.0;
-const HEAVE: f64 = 0.25;
+/// The sea is so high round a ship at most, as a share, for her deck to stay dry.
+const TAMED: f64 = 0.7;
 
-/// A wave on the sea, and the models that show it.
-struct Rolling {
-    wave: Wave,
+/// A piece of the sea that is shown.
+struct Tile {
+    /// How high its highest crest may stand over the still sea: the rest of it is sunk.
+    up: f64,
+    model: Option<Shown>,
+}
+
+struct Shown {
+    id: i32,
     tint: Tint,
-    models: Vec<i32>,
-    /// At which of the `PACE` ticks it steps.
-    beat: u64,
-    stepped: u64,
+    edge: bool,
 }
 
 /// A moving structure on the sea.
@@ -59,13 +61,12 @@ struct Hull {
 
 pub struct Groundswell {
     config: Config,
-    rng: Rng,
     /// None: it could not be looked at, and when that was.
     land: HashMap<ChunkAt, (Option<Land>, u64)>,
     seas: HashMap<ChunkAt, ([Sea; ACROSS * ACROSS], u64)>,
-    waves: Vec<Rolling>,
-    /// What hangs in the air for a moment, and since when.
-    spray: Vec<(u64, i32)>,
+    sheet: Sheet,
+    stepped: u64,
+    tiles: HashMap<TileAt, Tile>,
     hulls: HashMap<i32, Hull>,
     shapes: HashMap<i32, (u32, f64)>,
     /// Those whose surroundings were looked at again.
@@ -212,32 +213,35 @@ impl Groundswell {
         }
     }
 
-    /// The largest a wave may be where it stands and one block on; none where it cannot be.
-    fn may(&self, w: &Wave, high: f64) -> Option<usize> {
-        let ((dx, dz), (ax, az)) = (w.way.along(), w.way.across());
-        let mut may = usize::MAX;
-        for (_, x, z) in w.middles() {
-            for u in [-5.5, -2.0, 2.0, 5.5, 7.0] {
-                for v in [-5.5, -2.0, 2.0, 5.5] {
-                    let at = (x as f64 + dx as f64 * u + ax as f64 * v, z as f64 + dz as f64 * u + az as f64 * v);
-                    may = may.min(roll::largest(self.sea_at(at.0, at.1)?, high)?);
+    /// The highest crest a tile may have where it is. None: nobody has looked there yet.
+    fn room(&self, at: TileAt) -> Option<f64> {
+        let (mx, mz) = self.sheet.middle(at);
+        let (wide, high) = (self.sheet.wide(), self.sheet.high());
+        const N: i32 = 7;
+        let mut room = high;
+        for i in 0..=N {
+            for k in 0..=N {
+                let (x, z) = (mx + wide * (i as f64 / N as f64 - 0.5), mz + wide * (k as f64 / N as f64 - 0.5));
+                if !matches!(self.land.get(&chunk_of(x, z)), Some((Some(_), _))) {
+                    return None;
                 }
+                room = room.min(match self.sea_at(x, z) {
+                    // On land it stays under the ground, now and when it has run on a little.
+                    None => high - self.sheet.height(x, z).max(self.sheet.height(x - 3.0, z)) - 0.15,
+                    Some(s) => (s.big * high).max(s.small * 0.6),
+                });
             }
         }
-        Some(may)
+        if self.hulls.values().any(|h| (h.x - mx).abs().max((h.z - mz).abs()) < h.reach + wide / 2.0) {
+            room = room.min(high * TAMED);
+        }
+        Some(room)
     }
 
-    // ---------- the waves ----------
-
-    /// All run the same way, another one each day.
-    fn way(&self) -> Way {
-        let day = server::game_time() / 24000;
-        Way((Rng::new(day.wrapping_mul(0x9E37_79B9)).next() >> 60) as u8 & 3)
-    }
-
-    fn put(&self, name: &str, at: Location, way: Way) -> Option<i32> {
-        let id = server::spawn_model(name, at, ModelPose::new(0.0, way.0 as f32 * 90.0)).ok()?;
-        let look = format!("{{Tags:[\"{TAG}\"],view_range:3.0f,transformation:{{scale:[{SCALE:.1}f,{SCALE:.1}f,{SCALE:.1}f]}}}}");
+    fn put(&self, name: &str, at: Location) -> Option<i32> {
+        let id = server::spawn_model(name, at, ModelPose::new(0.0, 0.0)).ok()?;
+        let s = SCALE * self.sheet.size;
+        let look = format!("{{Tags:[\"{TAG}\"],view_range:4.0f,teleport_duration:{STEP},transformation:{{scale:[{s:.3}f,{s:.3}f,{s:.3}f]}}}}");
         if server::merge_entity_data(id, &look).is_err() {
             server::remove_entity(id);
             return None;
@@ -249,125 +253,112 @@ impl Groundswell {
         Some(id)
     }
 
-    fn place(&self, x: i32, z: i32) -> Location {
-        Location { yaw: 0.0, pitch: 0.0, ..Location::in_dimension(Dimension::Overworld, x as f64, self.still() + MIDDLE, z as f64) }
-    }
-
-    fn show(&self, w: &Wave, tint: Tint) -> Vec<i32> {
-        w.middles().filter_map(|(piece, x, z)| self.put(&content::model(tint, w.rank, piece), self.place(x, z), w.way)).collect()
-    }
-
-    /// New waves where there are fewer than there should be.
-    fn raise(&mut self, now: u64, players: &[Player]) {
-        let (high, way) = (self.high(), self.way());
-        let storm = server::get_weather() == Weather::Thunder;
-        let want = if storm { self.config.storm } else { self.config.waves };
-        let reach = self.config.reach;
-        for p in players {
-            let l = p.location;
-            let there = self.waves.iter().filter(|r| { let m = r.wave.middle(); away(&l, m.0, m.1) < reach }).count();
-            if there >= want || self.waves.len() >= MOST_WAVES {
-                continue;
-            }
-            for _ in 0..8 {
-                // As many near as far for the same water.
-                let (turn, far) = (self.rng.unit() * std::f64::consts::TAU, self.rng.unit().sqrt() * reach);
-                let (dx, dz) = way.along();
-                // They come on, so more of them begin before a player than behind.
-                let (x, z) = (l.x + turn.cos() * far - dx as f64 * 16.0, l.z + turn.sin() * far - dz as f64 * 16.0);
-                let Some(most) = self.sea_at(x, z).and_then(|s| roll::largest(s, high)) else { continue };
-                // Among the high ones there are lower ones.
-                let most = if self.rng.chance(if storm { 0.75 } else { 0.55 }) { most } else { most.saturating_sub(1 + self.rng.below(2)) };
-                let pieces = match most {
-                    0 => 1,
-                    1 => 1 + self.rng.below(2),
-                    _ => 2 + self.rng.below(3),
-                };
-                let (ax, az) = way.across();
-                let back = WIDE * (pieces as i32 - 1) / 2;
-                let lasts = 12 + self.rng.below(30) as u32;
-                let w = Wave::new(way, x.floor() as i32 - ax * back, z.floor() as i32 - az * back, pieces, most, lasts);
-                if self.may(&w, high).is_none() || self.waves.iter().any(|r| crowded(&r.wave, &w)) || self.hulls.values().any(|h| w.from(h.x, h.z) < h.reach + 8.0) {
-                    continue;
-                }
-                let m = w.middle();
-                let tint = Tint::of(&server::biome(BlockPos::in_dimension(Dimension::Overworld, m.0 as i32, self.config.sea_level, m.1 as i32)));
-                let models = self.show(&w, tint);
-                self.waves.push(Rolling { wave: w, tint, models, beat: self.rng.next() % PACE, stepped: now });
-                break;
-            }
-        }
+    fn place(&self, at: TileAt, up: f64) -> Location {
+        let (x, z) = self.sheet.middle(at);
+        let y = self.still() + SCALE * self.sheet.size - (self.sheet.high() - up);
+        Location { yaw: 0.0, pitch: 0.0, ..Location::in_dimension(Dimension::Overworld, x, y, z) }
     }
 
     fn roll(&mut self, now: u64, players: &[Player]) {
-        let high = self.high();
-        let far = self.config.reach + 30.0;
-        let mut waves = std::mem::take(&mut self.waves);
-        waves.retain_mut(|r| {
-            if now % PACE != r.beat {
-                return true;
-            }
-            let (mx, mz) = r.wave.middle();
-            let seen = players.iter().any(|p| away(&p.location, mx, mz) < far);
-            // On a ship it breaks.
-            let hit = self.hulls.values().any(|h| r.wave.from(h.x, h.z) < h.reach + 1.0);
-            let may = self.may(&r.wave, high).filter(|_| seen);
-            let may = if hit && !r.wave.is_breaking() { may.map(|_| 0) } else { may };
-            let before = r.wave.rank;
-            let step = r.wave.step(may);
-            r.stepped = now;
-            match step {
-                Step::Gone => {
-                    r.models.drain(..).for_each(gone);
-                    return false;
+        if now < self.stepped + STEP {
+            return;
+        }
+        self.sheet.drift += self.sheet.pace() * (now - self.stepped).min(STEP) as f64;
+        self.stepped = now;
+        // In other weather the sea lies down first, and rises anew.
+        let size = self.high() / HIGH;
+        let lies_down = (size - self.sheet.size).abs() > 0.01;
+        if lies_down && self.tiles.values().all(|t| t.model.is_none()) {
+            self.tiles.clear();
+            self.sheet.size = size;
+            return;
+        }
+        let wide = self.sheet.wide();
+        let mut room: HashMap<TileAt, f64> = HashMap::new();
+        let mut near: HashSet<TileAt> = HashSet::new();
+        for p in players {
+            let mid = self.sheet.tile(p.location.x, p.location.z);
+            let r = (self.config.reach / wide).ceil() as i32 + 1;
+            for at in chunks_round(mid, r) {
+                let m = self.sheet.middle(at);
+                let far = away(&p.location, m.0, m.1);
+                if far > self.config.reach + wide {
+                    continue;
                 }
-                Step::Turned => {
-                    let new = self.show(&r.wave, r.tint);
-                    r.models.drain(..).for_each(gone);
-                    r.models = new;
+                if far < self.config.reach {
+                    near.insert(at);
                 }
-                Step::On | Step::Broke => {
-                    for (id, (_, x, z)) in r.models.iter().zip(r.wave.middles()) {
-                        server::teleport(*id, self.place(x, z));
+                if !room.contains_key(&at) {
+                    if let Some(r) = self.room(at) {
+                        room.insert(at, r);
                     }
                 }
             }
-            if before >= 2 && (step == Step::Broke || r.wave.is_breaking() && step == Step::Turned) {
-                let (dx, dz) = r.wave.way.along();
-                for (i, (_, x, z)) in r.wave.middles().enumerate() {
-                    let mut at = self.place(x + dx * 2, z + dz * 2);
-                    at.y -= (4 - before.min(4)) as f64;
-                    if let Some(id) = self.put(content::spray((i + r.beat as usize) % 2 == 1), at, r.wave.way) {
-                        self.spray.push((now, id));
+        }
+        // Toward the shore it goes down in small steps.
+        let most = TERRACE * self.sheet.high();
+        for _ in 0..4 {
+            let old = room.clone();
+            for (at, r) in &mut room {
+                for n in chunks_round(*at, 1) {
+                    if let Some(o) = old.get(&n) {
+                        *r = r.min(o.max(0.0) + most);
                     }
                 }
-                let at = Location::in_dimension(Dimension::Overworld, mx, self.still() + 1.0, mz);
-                if step == Step::Broke {
-                    let _ = server::play_sound("minecraft:entity.generic.splash", at, 0.5 + before as f32 * 0.25, 0.5, None);
+            }
+        }
+        for at in &near {
+            if !self.tiles.contains_key(at) && self.tiles.len() < MOST_TILES && room.get(at).is_some_and(|r| *r > 0.2) {
+                self.tiles.insert(*at, Tile { up: 0.0, model: None });
+            }
+        }
+        for (at, t) in &mut self.tiles {
+            let goal = if lies_down || !near.contains(at) { 0.0 } else { room.get(at).copied().unwrap_or(0.0).max(0.0) };
+            t.up += (goal - t.up).clamp(-SINKS * self.sheet.size, RISES * self.sheet.size);
+        }
+        let ups: HashMap<TileAt, f64> = self.tiles.iter().map(|(at, t)| (*at, t.up)).collect();
+        let mut tiles = std::mem::take(&mut self.tiles);
+        tiles.retain(|at, t| {
+            let stays = room.contains_key(at) && (t.up > 0.06 || near.contains(at));
+            if t.up <= 0.06 || !stays {
+                t.model.take().into_iter().for_each(|m| gone(m.id));
+                return stays;
+            }
+            // Its sides show where the next one lies lower. (Not on the outside, far away.)
+            let most = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .filter_map(|(i, j)| {
+                    let n = (at.0 + i, at.1 + j);
+                    ups.get(&n).copied().or(room.contains_key(&n).then_some(0.0))
+                })
+                .map(|up| t.up - up)
+                .fold(0.0, f64::max);
+            let place = self.place(*at, t.up);
+            let edge = most > if t.model.as_ref().is_some_and(|m| m.edge) { 0.01 } else { 0.05 };
+            let tint = match &t.model {
+                Some(m) if !(now / STEP + at.0 as u64).is_multiple_of(16) => m.tint,
+                _ => Tint::of(&server::biome(BlockPos { y: self.config.sea_level, ..place.block() })),
+            };
+            match &t.model {
+                Some(m) if m.edge == edge && m.tint == tint => server::teleport(m.id, place),
+                _ => {
+                    let new = self.put(&content::model(tint, swell::drawn(*at), edge), place).map(|id| Shown { id, tint, edge });
+                    if let Some(old) = std::mem::replace(&mut t.model, new) {
+                        gone(old.id);
+                    }
                 }
             }
             true
         });
-        self.waves = waves;
-        self.spray.retain(|(since, id)| {
-            let stays = now < since + SPRAY;
-            if !stays {
-                server::remove_entity(*id);
-            }
-            stays
-        });
+        self.tiles = tiles;
     }
 
-    /// How high the waves stand at a place `ahead` ticks from now, over the still sea.
+    /// How high the sea stands at a place `ahead` ticks from now, over the still sea.
     fn height(&self, now: u64, x: f64, z: f64, ahead: f64) -> f64 {
-        self.waves
-            .iter()
-            .map(|r| {
-                // It is drawn in steps, but what rides on it goes evenly.
-                let on = ((now - r.stepped) as f64 + ahead) / PACE as f64 - 0.5;
-                r.wave.height(x, z, on)
-            })
-            .fold(0.0, f64::max)
+        // (A tile gets where it was sent by the next step.)
+        let on = (now - self.stepped) as f64 + ahead - STEP as f64;
+        let s = Sheet { drift: self.sheet.drift + self.sheet.pace() * on, ..self.sheet };
+        self.tiles.get(&s.tile(x, z)).map_or(0.0, |t| (s.height(x, z) - s.high() + t.up).max(0.0))
     }
 
     // ---------- what is on the sea ----------
@@ -403,19 +394,14 @@ impl Groundswell {
     }
 
     /// Ships rise and fall with the waves that come to them.
-    fn heave(&mut self) {
+    fn heave(&mut self, now: u64) {
         let mut hulls = std::mem::take(&mut self.hulls);
         for (id, h) in &mut hulls {
-            let goal = self
-                .waves
-                .iter()
-                .map(|r| {
-                    let near = 1.0 - ((r.wave.from(h.x, h.z) - h.reach) / FEELS).clamp(0.0, 1.0);
-                    // A long ship lies on more than one wave.
-                    r.wave.rank as f64 * HEAVE * near * (8.0 / h.reach).min(1.0)
-                })
-                .fold(0.0, f64::max);
-            h.lift += (goal - h.lift).clamp(-0.05, 0.05);
+            // As high as the sea is on average under her.
+            let r = h.reach * 0.6;
+            let under = [(0.0, 0.0), (r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)];
+            let goal = under.iter().map(|(x, z)| self.height(now, h.x + x, h.z + z, 2.0)).sum::<f64>() / under.len() as f64;
+            h.lift += (goal - h.lift).clamp(-0.12, 0.12);
             if (h.lift - h.told).abs() > 0.02 || h.lift == 0.0 && h.told != 0.0 {
                 h.told = h.lift;
                 server::publish(LIFT, &format!("{id} {:.3}", h.lift));
@@ -438,11 +424,11 @@ impl Groundswell {
         // The highest under all of it: it must not sink into the front of a wave.
         let up = [(0.0, 0.0), (0.7, 0.0), (-0.7, 0.0), (0.0, 0.7), (0.0, -0.7)].iter().map(|(a, b)| self.height(now, x + a, z + b, ahead)).fold(0.0, f64::max);
         let over = l.y - (self.still() - lies);
-        if up < 0.2 && over < 0.3 {
+        if up < 0.02 && over < 0.3 {
             return;
         }
-        // A wave is no water to lie in: they go over the top of it.
-        let goal = up + (lies + 0.1) * up.min(1.0);
+        // The waves are no water to lie in: they go over the top of it.
+        let goal = up + (lies + 0.1) * (up * 5.0).min(1.0);
         let v = Vec3::new(vx, ride::push(goal - over, ahead, weight), vz);
         server::set_velocity(id, v);
     }
@@ -490,17 +476,14 @@ impl Groundswell {
     // ---------- the rest ----------
 
     fn clear(&mut self) {
-        for r in self.waves.drain(..) {
-            r.models.into_iter().for_each(gone);
-        }
-        for (_, id) in self.spray.drain(..) {
-            server::remove_entity(id);
+        for t in std::mem::take(&mut self.tiles).into_values() {
+            t.model.into_iter().for_each(|m| gone(m.id));
         }
     }
 
     /// Takes away what the world kept from the time before.
     fn sweep(&mut self, players: &[Player]) {
-        let ours: HashSet<i32> = self.waves.iter().flat_map(|r| r.models.iter().copied()).chain(self.spray.iter().map(|s| s.1)).collect();
+        let ours: HashSet<i32> = self.tiles.values().filter_map(|t| t.model.as_ref()).map(|m| m.id).collect();
         if self.other.len() > 4000 {
             self.other.clear();
         }
@@ -527,8 +510,8 @@ impl Groundswell {
             return;
         }
         self.seen_by = new;
-        for id in self.waves.iter().flat_map(|r| &r.models).chain(self.spray.iter().map(|s| &s.1)) {
-            let _ = server::set_seen_by(*id, self.seen_by.as_deref());
+        for m in self.tiles.values().filter_map(|t| t.model.as_ref()) {
+            let _ = server::set_seen_by(m.id, self.seen_by.as_deref());
         }
     }
 
@@ -542,18 +525,6 @@ impl Groundswell {
     }
 }
 
-/// Whether two waves would run into each other's water.
-fn crowded(a: &Wave, b: &Wave) -> bool {
-    let ((am, bm), (dx, dz), (ax, az)) = ((a.middle(), b.middle()), a.way.along(), a.way.across());
-    let (x, z) = (am.0 - bm.0, am.1 - bm.1);
-    let along = (x * dx as f64 + z * dz as f64).abs() - WIDE as f64;
-    let across = (x * ax as f64 + z * az as f64).abs() - WIDE as f64 * (a.pieces + b.pieces) as f64 / 2.0;
-    if a.way != b.way {
-        return x.hypot(z) < WIDE as f64 * (a.pieces + b.pieces) as f64;
-    }
-    along < APART && across < APART
-}
-
 impl Plugin for Groundswell {
     fn content() -> Content {
         content::content()
@@ -561,16 +532,16 @@ impl Plugin for Groundswell {
 
     fn enable() -> Result<Self, String> {
         let config = config::read(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
-        Command::new("waves").description("See waves on the sea, or don't").usage("/waves [on|off]").register()?;
+        Command::new("waves").description("See the sea move, or don't").usage("/waves [on|off]").register()?;
         server::schedule(1, 1);
         info!("Groundswell is ready");
         Ok(Groundswell {
             config,
-            rng: Rng::new(server::game_time() ^ server::current_tick().rotate_left(32)),
             land: HashMap::new(),
             seas: HashMap::new(),
-            waves: Vec::new(),
-            spray: Vec::new(),
+            sheet: Sheet { size: 1.0, drift: 0.0 },
+            stepped: 0,
+            tiles: HashMap::new(),
             hulls: HashMap::new(),
             shapes: HashMap::new(),
             new_hulls: HashSet::new(),
@@ -610,8 +581,7 @@ impl Plugin for Groundswell {
         }
         self.roll(now, &players);
         if now.is_multiple_of(2) {
-            self.raise(now, &players);
-            self.heave();
+            self.heave(now);
         }
         self.ride(now, &players);
         Outcome::Allow
