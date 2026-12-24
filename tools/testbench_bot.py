@@ -107,6 +107,10 @@ def main():
     r = " ".join(op.run("forceload query", 0.4))
     expect("No force" in r or "no force" in r.lower(), f"and keeps no land loaded ({r})")
 
+    op.close()
+    m = use(op)
+    expect(m.title == "TESTS", f"the item no longer asks about it ({m.title})")
+
     # New files, without a reload.
     os.makedirs(os.path.join(folder, "tests"), exist_ok=True)
     with open(os.path.join(folder, "tests", "mine.toml"), "w") as f:

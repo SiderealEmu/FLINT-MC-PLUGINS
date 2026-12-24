@@ -145,10 +145,11 @@ impl Bench {
         }
     }
 
-    /// What the item opens: the question that is next, if a test waits for answers.
+    /// What the item opens: the question that is next, if a test waits for answers. (One that was
+    /// stopped does not.)
     fn open(&mut self, p: &Player) {
         let waiting = storage::get(&format!("current/{}", p.uuid)).and_then(|id| {
-            let test = self.runs.get(&id).map(|r| r.test.clone()).or_else(|| self.all().tests.remove(&id))?;
+            let test = self.runs.get(&id).map(|r| r.test.clone()).or_else(|| self.all().tests.remove(&id).filter(|t| !t.stays()))?;
             screens::open_question(&test, &given(p, &id)).map(|n| At::Ask(id, n))
         });
         let at = waiting.unwrap_or_else(|| match self.runs.keys().next() {
