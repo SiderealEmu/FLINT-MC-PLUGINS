@@ -122,6 +122,11 @@ impl Fights {
         Fights { rules, rng, live: HashMap::new(), bursts: Vec::new(), powers: Vec::new(), bars: HashSet::new(), sight: Sight::new(200) }
     }
 
+    /// Whether nothing goes on: then a beat between two seconds does nothing.
+    pub fn is_quiet(&self) -> bool {
+        self.live.is_empty() && self.bursts.is_empty() && self.powers.is_empty()
+    }
+
     /// Somebody who has to win this one is there.
     pub fn come(&mut self, stand: &Stand, at: Location, p: &Player, now: u64) {
         if !can_fight(p) || p.location.dimension != at.dimension || flat(&p.location, &at) > NEAR || (p.location.y - at.y).abs() > 24.0 {
