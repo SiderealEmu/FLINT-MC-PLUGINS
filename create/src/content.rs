@@ -602,9 +602,11 @@ pub fn content() -> Content {
         .block(CustomBlock::new("steam_whistle_extension", "Steam Whistle Extension", tex!("whistle_side")).top(tex!("whistle_top")).bottom(tex!("whistle_top")).material(BlockMaterial::Metal).hardness(1.5).drops_nothing())
         .block(CustomBlock::new("piston_extension_pole", "Piston Extension Pole", tex!("pole_side")).front(tex!("pole_end")).bottom(tex!("pole_end")).material(WOODEN).hardness(1.0).turns(BlockTurn::Facing))
         .block(CustomBlock::new("mechanical_piston_head", "Mechanical Piston Head", tex!("pole_side")).front(tex!("piston_head")).bottom(tex!("pole_end")).material(WOODEN).hardness(1.0).turns(BlockTurn::Facing).drops_nothing())
-        .block(CustomBlock::new("linear_chassis", "Linear Chassis", tex!("linear_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
-        .block(CustomBlock::new("secondary_linear_chassis", "Secondary Linear Chassis", tex!("secondary_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
-        .block(CustomBlock::new("radial_chassis", "Radial Chassis", tex!("radial_chassis_side")).top(tex!("radial_chassis_end")).bottom(tex!("radial_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis))
+        // Slime on a chassis's side shows (`AbstractChassisBlock`'s sticky_<side> properties,
+        // here named by the side of the block's own picture: see contraption::show_sticky).
+        .block(linear_sticky(CustomBlock::new("linear_chassis", "Linear Chassis", tex!("linear_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis)))
+        .block(linear_sticky(CustomBlock::new("secondary_linear_chassis", "Secondary Linear Chassis", tex!("secondary_chassis_side")).top(tex!("linear_chassis_end")).bottom(tex!("linear_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis)))
+        .block(radial_sticky(CustomBlock::new("radial_chassis", "Radial Chassis", tex!("radial_chassis_side")).top(tex!("radial_chassis_end")).bottom(tex!("radial_chassis_end")).material(WOODEN).hardness(2.0).turns(BlockTurn::Axis)))
         .block(CustomBlock::new("track", "Train Track", tex!("track_side")).top(tex!("track_top")).material(BlockMaterial::Metal).hardness(0.8).shape(BlockShape::Slab).turns(BlockTurn::Horizontal))
         .block(CustomBlock::new("track_station", "Train Station", tex!("station_side")).top(tex!("station_top")).material(BlockMaterial::Metal).hardness(1.5))
         .block(CustomBlock::new("small_bogey", "Small Bogey", tex!("bogey_side")).top(tex!("railway_casing")).material(BlockMaterial::Metal).hardness(1.5).turns(BlockTurn::Horizontal).drops("create:railway_casing", 1, 1))
@@ -764,4 +766,23 @@ pub fn content() -> Content {
         }
     }
     crate::shine::add(crate::advancements::files(crate::worldgen::land(c)))
+}
+
+fn linear_sticky(b: CustomBlock) -> CustomBlock {
+    let s = tex!("linear_chassis_end_sticky");
+    b.property("sticky_top", [BlockValue::new("false"), BlockValue::new("true").top(s)])
+        .property("sticky_bottom", [BlockValue::new("false"), BlockValue::new("true").bottom(s)])
+}
+
+fn radial_sticky(b: CustomBlock) -> CustomBlock {
+    // A block that lies along an axis can't have a picture for one side only: slime shows on
+    // all four when every side is sticky, as spots when only some are.
+    b.property(
+        "sticky",
+        [
+            BlockValue::new("none"),
+            BlockValue::new("some").texture(tex!("radial_chassis_side_spotted")),
+            BlockValue::new("all").texture(tex!("radial_chassis_side_sticky")),
+        ],
+    )
 }
