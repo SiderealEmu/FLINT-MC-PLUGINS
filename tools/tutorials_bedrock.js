@@ -74,19 +74,24 @@ async function main() {
   await pick('Create')
   check('a plugin has lessons', title() === 'flint:rows:CREATE' && labels()[0] === 'First power', [title(), labels()])
   save('lessons')
-  await run('/tutorial create')
-  read()
+  // Every plugin with lessons, from its file's name, and all that `list.txt` says was drawn.
+  const guide = `${__dirname}/../guide`
   const names = new Set()
-  await answer(0)
-  for (let n = 0; n < 200 && shown; n++) {
-    const name = shown.buttons[0].text
-    if (!shown.title.startsWith('flint:scene:') || !/^[a-z0-9_]+$/.test(name) || !shown.content || names.has(name)) { check('a step has its animation and its words', false, shown); break }
-    names.add(name)
-    save(`scene_${name}`)
-    if (!labels().some(l => l.startsWith('Next'))) break
-    await pick('Next')
+  for (const file of fs.readdirSync(`${guide}/data/tutorials`)) {
+    await run(`/tutorial ${file.replace('.toml', '')}`)
+    if (!read()) { check(`/tutorial opens the lessons of ${file}`, false, got.text); continue }
+    await answer(0)
+    for (let n = 0; n < 200 && shown; n++) {
+      const name = shown.buttons[0].text
+      if (!shown.title.startsWith('flint:scene:') || !/^[a-z0-9_]+$/.test(name) || !shown.content || names.has(name)) { check('a step has its animation and its words', false, shown); break }
+      names.add(name)
+      save(`scene_${name}`)
+      if (!labels().some(l => l.startsWith('Next'))) break
+      await pick('Next')
+    }
   }
-  check('Next goes through all of them', names.size > 7, [...names])
+  const drawn = fs.readFileSync(`${guide}/assets/tutorials/list.txt`, 'utf8').split('\n').filter(l => l).map(l => l.split('|')[0])
+  check('Next goes through all of them', drawn.length > 0 && drawn.every(n => names.has(n)), drawn.filter(n => !names.has(n)))
   await run('/tutorial belts')
   read()
   check('a lesson opens by its name', shown && title().startsWith('flint:scene:BELTS'), title())
