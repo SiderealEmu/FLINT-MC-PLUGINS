@@ -153,6 +153,68 @@ fn restore(c: &mut Create) {
     }
 }
 
+/// How far a structure has been turned about the way a bearing faces, in degrees.
+fn turned(t: &Turn, f: Dir) -> f32 {
+    let a = axis(f);
+    (2.0 * (t.x * a.x + t.y * a.y + t.z * a.z).atan2(t.w).to_degrees()) as f32
+}
+
+/// Whether it is turned about that way and no other.
+fn only_about(t: &Turn, f: Dir) -> bool {
+    let a = axis(f);
+    let d = t.x * a.x + t.y * a.y + t.z * a.z;
+    (d * d + t.w * t.w - 1.0).abs() < 1e-3
+}
+
+/// Bearings whose structure still hangs on their face although they know of none: until 0.1.3
+/// a restart with nobody near made them forget it. They take it up again as it is.
+fn find_lost(c: &mut Create) {
+    let bare: Vec<Key> = c
+        .bearings
+        .iter()
+        .filter(|(k, b)| b.run.is_none() && !c.bearing_orphans.iter().any(|o| o.0 == **k))
+        .map(|(k, _)| *k)
+        .filter(|k| world::in_play(&state::block_pos(k).center()) && world::loaded(k))
+        .collect();
+    if bare.is_empty() {
+        return;
+    }
+    let taken = crate::away::owned(c);
+    let mut free: Vec<(i32, _)> = server::structures().into_iter().filter(|id| !taken.contains(id)).filter_map(|id| Some((id, server::get_structure(id)?))).collect();
+    for k in bare {
+        if free.is_empty() {
+            return;
+        }
+        let Some(b) = c.bearings.get(&k).cloned() else { continue };
+        // The structure whose middle is `n` blocks in front of the bearing.
+        let mut take = |n: i32| {
+            let (x, y, z) = b.facing.normal();
+            let p = (k.0, k.1.add(x * n, y * n, z * n));
+            let at = state::block_pos(&p).center();
+            let i = free.iter().position(|(id, s)| {
+                s.at.dimension == at.dimension
+                    && s.at.distance(&at) < 0.01
+                    && only_about(&s.turn, b.facing)
+                    && !contraption::needs_moving(&contraption::block(p.0, p.1))
+                    && server::structure_blocks(*id).iter().any(|b| (b.x, b.y, b.z) == (0, 0, 0))
+            })?;
+            Some(free.swap_remove(i))
+        };
+        let Some((id, s)) = take(1) else { continue };
+        let minute = if b.clock { (2..=17).find_map(&mut take) } else { None };
+        let sails = server::structure_blocks(id).iter().filter(|b| is_sail(world::id(&b.block))).count() as u32;
+        if let Some(b) = c.bearings.get_mut(&k) {
+            b.angle = turned(&s.turn, b.facing);
+            b.run = Some(Spin { id, at: s.at, sails, rate: f32::NAN });
+            b.minute_angle = minute.as_ref().map_or(0.0, |(_, s)| turned(&s.turn, b.facing));
+            b.minute = minute.map(|(id, _)| id);
+            b.on = b.windmill;
+            b.problem = None;
+        }
+        save(c, &k);
+    }
+}
+
 /// A block changed: bearings come and go (one broken while it turns puts its blocks down).
 pub fn block_changed(c: &mut Create, pos: BlockPos, old: &str, new: &str) {
     let k = state::key(&pos);
@@ -263,6 +325,9 @@ fn windmill_rpm(b: &Bearing, sails: u32) -> i32 {
 pub fn tick(c: &mut Create) {
     if !c.bearing_orphans.is_empty() && c.tick > 40 {
         restore(c);
+    }
+    if c.tick > 40 && c.tick % 40 == 0 {
+        find_lost(c);
     }
     let keys: Vec<Key> = c.bearings.keys().copied().collect();
     for k in keys {
@@ -559,6 +624,16 @@ mod tests {
         let b = Bearing { facing: Dir::Up, windmill: true, angle: 0.0, run: None, tried: 0.0, problem: None, clockwise: false, on: true, clock: false, minute: None, minute_angle: 0.0, mode: 0 };
         assert_eq!(windmill_rpm(&b, 8), -1);
         assert_eq!(windmill_rpm(&b, 200), -16);
+    }
+
+    #[test]
+    fn a_turn_is_read_back() {
+        for f in Dir::ALL {
+            for a in [0.0, 6.0, 90.0, 149.0, -120.0] {
+                let t = Turn::about(axis(f), a);
+                assert!((turned(&t, f) - a as f32).abs() < 0.01 && only_about(&t, f), "{f:?} {a}");
+            }
+        }
     }
 
     #[test]
