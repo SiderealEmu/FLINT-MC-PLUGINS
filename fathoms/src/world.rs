@@ -1,6 +1,10 @@
 //! Small questions about the world that several parts ask, and how things look and sound.
 
 use flint_plugin::prelude::*;
+use std::collections::HashSet;
+
+/// How far apart players may be to be looked around together.
+pub const TOGETHER: f64 = 24.0;
 
 pub fn up(l: &Location, h: f64) -> Location {
     l.offset(0.0, h, 0.0)
@@ -12,6 +16,18 @@ pub fn is_water(p: BlockPos) -> bool {
 
 pub fn solid(p: BlockPos) -> bool {
     server::get_block_info(&server::get_block(p)).is_none_or(|i| i.solid)
+}
+
+/// Everything `kept` that is at most `reach` from one of the places, each once. A crowd costs
+/// one look, not one for everybody in it.
+pub fn around(places: &[Location], reach: f64, kept: impl Fn(&Entity) -> bool) -> Vec<Entity> {
+    let mut seen = HashSet::new();
+    let mut all = Vec::new();
+    for (middle, spread) in crowd::groups(places, TOGETHER) {
+        let near = |e: &Entity| places.iter().any(|p| p.distance(&e.location) <= reach);
+        all.extend(server::entities_near(middle, reach + spread).into_iter().filter(|e| kept(e) && near(e) && seen.insert(e.id)));
+    }
+    all
 }
 
 /// Whether there is water over a player's eyes.
