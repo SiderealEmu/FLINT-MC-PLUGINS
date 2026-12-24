@@ -1,27 +1,20 @@
 //! Walking on a ship in the air: which of her blocks carry somebody, and how those who stand
 //! on her are kept there.
 //!
-//! The blocks shown in the air are not solid to a client, but a shulker is, and one that
-//! rides something may stand anywhere. So the blocks around everybody on foot get an unseen
-//! shulker each. A client does not take a player along with what they stand on either: they
-//! are pushed, a little each tick, by just as much as keeps them where they are on deck.
+//! The blocks shown in the air are not solid. So while somebody on foot is near, unseen
+//! structures of Flint's go along with her, with a barrier in the place of each block that
+//! one could stand on. Flint makes them solid for players of both editions and carries along
+//! who is on them.
 
 use crate::blocks;
 use crate::flight;
 use crate::hull::{Block, Cell};
 use std::collections::HashMap;
 
-/// How far around somebody's feet the ship is solid, sideways and up; and down.
-const REACH: i32 = 2;
+/// How near to one of her solid blocks somebody has to be for her to be solid to them.
+pub const NEAR: i32 = 8;
+/// How far below somebody's feet the deck may be for them to be on her.
 const DEEP: i32 = 4;
-/// What is left of a speed after a tick on ordinary ground, in the air, and upwards.
-const GROUND: f64 = 0.6 * 0.91;
-const AIR: f64 = 0.91;
-const UP: f64 = 0.98;
-/// What a standing player falls each tick, only to be stopped by the ground.
-const REST: f64 = 0.0784;
-/// How far over a climbing deck people are held, so that it does not rise into their feet.
-pub const HOVER: f64 = 0.1;
 
 /// Where a ship is shown: the middle of her helm, and how far she has turned.
 pub type Pose = ([f64; 3], f64);
@@ -68,21 +61,9 @@ pub fn solid(hull: &[Block]) -> HashMap<Cell, f64> {
     hull.iter().filter_map(|b| footing(&b.state).map(|low| (b.at, low))).collect()
 }
 
-/// The solid blocks that somebody whose feet are at `on` could touch next.
-pub fn around(solid: &HashMap<Cell, f64>, on: [f64; 3]) -> Vec<Cell> {
-    let (x, y, z) = (on[0].round() as i32, on[1].round() as i32, on[2].round() as i32);
-    let mut cells = Vec::new();
-    for dy in -DEEP..=REACH {
-        for dx in -REACH..=REACH {
-            for dz in -REACH..=REACH {
-                let c = [x + dx, y + dy, z + dz];
-                if solid.contains_key(&c) {
-                    cells.push(c);
-                }
-            }
-        }
-    }
-    cells
+/// Whether somebody whose feet are at `on` could get to one of the solid blocks soon.
+pub fn is_near(solid: &HashMap<Cell, f64>, on: [f64; 3]) -> bool {
+    solid.keys().any(|c| (0..3).all(|i| (c[i] as f64 - on[i]).abs() <= NEAR as f64))
 }
 
 /// How high the deck under somebody's feet is, on the ship; none where there is none. Feet
@@ -103,40 +84,6 @@ pub fn under(solid: &HashMap<Cell, f64>, on: [f64; 3]) -> Option<f64> {
         }
     }
     best
-}
-
-/// Somebody on foot aboard a ship.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Walker {
-    /// The speed they were last given.
-    pub given: [f64; 3],
-    /// They weigh nothing while the deck climbs, or it would rise through them.
-    pub light: bool,
-    /// Where they are on the ship.
-    pub on: [f64; 3],
-}
-
-impl Walker {
-    /// The push that gives them the speed `with` of the deck: what is left of the last one is
-    /// theirs already. A deck that climbs takes along who stands on it (`ground`) and holds
-    /// them `HOVER` over it; one that sinks they follow by their own weight.
-    pub fn push(&mut self, with: [f64; 3], ground: bool) -> [f64; 3] {
-        let keep = if ground && !self.light { GROUND } else { AIR };
-        let climbs = with[1] > 0.0;
-        let mut up = 0.0;
-        let mut more = 0.0;
-        if climbs && (self.light || ground) {
-            up = with[1];
-            if !self.light {
-                (up, more) = (up + HOVER, REST);
-            }
-        }
-        self.light = up > 0.0;
-        let want = [with[0], up, with[2]];
-        let by = [want[0] - keep * self.given[0], want[1] + more - UP * self.given[1], want[2] - keep * self.given[2]];
-        self.given = want;
-        by
-    }
 }
 
 #[cfg(test)]
@@ -175,34 +122,6 @@ mod tests {
         assert_eq!(under(&deck, [3.7, 0.5, 0.0]), Some(0.5), "on the edge");
         assert_eq!(under(&deck, [4.0, 0.5, 0.0]), None);
         assert_eq!(under(&deck, [0.0, -1.0, 0.0]), None, "below her");
-        assert_eq!(around(&deck, [0.0, 0.5, 0.0]).len(), 25);
-    }
-
-    /// The client's own sums for somebody who stands still: each tick the push is added, they
-    /// move, and part of the speed is lost.
-    #[test]
-    fn pushes_move_people_as_far_as_the_deck() {
-        for ground in [true, false] {
-            let (mut walker, mut speed, mut at, mut deck) = (Walker::default(), 0.0, 0.0, 0.0);
-            for t in 0..60 {
-                let v = if t < 40 { 0.01 * t as f64 } else { 0.0 };
-                speed += walker.push([v, 0.0, 0.0], ground)[0];
-                at += speed;
-                deck += v;
-                assert!((at - deck as f64).abs() < 1e-9, "tick {t}: {at} {deck}");
-                speed *= if ground { GROUND } else { AIR };
-            }
-        }
-        // Up: standing, then weightless and held over the deck.
-        let (mut walker, mut speed, mut at, mut deck) = (Walker::default(), -REST, 0.0, 0.0);
-        for t in 0..40 {
-            speed += walker.push([0.0, 0.2, 0.0], t == 0)[1];
-            at += speed;
-            deck += 0.2;
-            assert!((at - deck - HOVER).abs() < 1e-9, "tick {t}: {at} {deck}");
-            speed *= UP;
-        }
-        speed += walker.push([0.0; 3], false)[1];
-        assert!(speed.abs() < 1e-9 && !walker.light, "and at rest when she is");
+        assert!(is_near(&deck, [10.5, 2.0, 0.0]) && !is_near(&deck, [11.5, 2.0, 0.0]) && !is_near(&deck, [0.0, -9.0, 0.0]));
     }
 }

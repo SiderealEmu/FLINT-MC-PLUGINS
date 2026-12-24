@@ -39,6 +39,10 @@ FORWARD, BACK, LEFT, RIGHT, JUMP, SHIFT, SPRINT = 1, 2, 4, 8, 16, 32, 64
 SB_INTERACT, SB_INPUT = 26, 43
 
 
+# The game's number for a kind of entity.
+SHULKER = 117
+
+
 def expect(cond, what):
     print(("PASS " if cond else "FAIL ") + what, flush=True)
     RESULTS.append(bool(cond))
@@ -52,6 +56,12 @@ def main():
 
     def passed(test):
         return any("Test passed" in t for t in op.run("execute " + test, 0.3))
+
+    def click(x, y, z):
+        """Clicks a block on a side the bot can see, as the game does: Flint refuses others."""
+        ex, ey, ez = op.pos[0], op.pos[1] + 1.62, op.pos[2]
+        beyond = {1: ey - y - 1, 0: y - ey, 3: ez - z - 1, 2: z - ez, 5: ex - x - 1, 4: x - ex}
+        op.use_on(x, y, z, max(beyond, key=beyond.get))
 
     def count(selector):
         r = " ".join(op.run(f"execute if entity {selector}", 0.4))
@@ -126,9 +136,9 @@ def main():
     # 1. Fuel, and the helm's report.
     op.run(f"give {NAME} coal 64", 0.4)
     op.run(f"tp {NAME} 0.5 {h} 1.5", 0.4)
-    op.use_on(0, h, -2)
+    click(0, h, -2)
     op.pump(0.4)
-    op.use_on(0, h, 0)
+    click(0, h, 0)
     op.pump(0.8)
     shown = dialog(op) or {}
     expect("Most lift" in json.dumps(shown) and "Too heavy" not in json.dumps(shown), f"the helm says the ship can fly ({json.dumps(shown)[:420]})")
@@ -136,7 +146,7 @@ def main():
     expect("Nothing drives" in json.dumps(shown), "it says the engine has no fuel")
     _, said = answer(1)
     expect(passed(f"if block 0 {h} 0 skywright:helm") and not ship(), "'Not yet' leaves her where she stands")
-    op.use_on(-2, h, 1)
+    click(-2, h, 1)
     op.pump(0.4)
 
     # 2. Casting off.
@@ -144,7 +154,7 @@ def main():
     for name, (x, y, z) in {"chest": (2, h, -3), "helm": (0, h, 0), "cloth": (3, e, 0), "torch": (-2, h + 1, 2)}.items():
         before[name] = passed(f"unless block {x} {y} {z} air")
     op.run("kill @e[type=item]")
-    op.use_on(0, h, 0)
+    click(0, h, 0)
     op.pump(0.8)
     shown, said = answer(0)
     at = ship()
@@ -248,11 +258,12 @@ def main():
         expect(passed(f"if block {xx + lx} {yy + 7} {zz + lz} lantern[hanging=true]"), "the lantern hangs from its chain")
         blocks = start[0]
         op.run(f"tp {NAME} {xx + .5} {yy + 1} {zz + .5}", 0.4)
-        op.use_on(xx, yy, zz)
+        click(xx, yy, zz)
         op.pump(0.8)
         d = json.dumps(dialog(op) or {})
         expect(f"Blocks: {blocks}" in d, f"all {blocks} blocks are back ({d[:260]} {op.chat[-3:]} at {op.pos})")
         # 6. Off again; letting go of the helm leaves her hanging, and the helm can be taken again.
+        op.events.clear()
         answer(0)
         keys(JUMP, 3.0)
         op.run(f"gamemode creative {NAME}")
@@ -260,14 +271,15 @@ def main():
         op.pump(2.0)
         a = ship()
         expect(a and a[2] > fy + 4, f"with nobody at the helm she keeps her height ({a})")
-        # Whoever is on foot aboard stands on unseen shulkers, one in each block around them.
-        solid = count("@e[type=shulker,tag=skywright]")
-        expect(solid > 8 and passed(f"at {NAME} if entity @e[type=shulker,tag=skywright,distance=..3]"), f"the deck is solid around who walks on it ({solid})")
+        # Whoever is on foot aboard stands on what Flint puts under them, in their game alone:
+        # an unseen shulker for each solid block around them.
+        shells = sum(e[0] == "add_entity" and e[2] == SHULKER for e in op.events)
+        expect(shells > 8, f"the deck is solid around who walks on it ({shells})")
         op.run(f"tp {NAME} 60.5 {fy} 60.5", 0.8)
-        op.pump(0.5)
-        expect(count("@e[type=shulker,tag=skywright]") == 0, "and only there")
-        op.run(f"attribute {NAME} minecraft:gravity get", 0.3)
-        expect(any("0.08" in t for t in op.chat), f"they weigh as much as ever ({op.chat[-2:]})")
+        op.pump(3.0)
+        op.events.clear()
+        op.pump(1.0)
+        expect(not any(e[0] == "add_entity" and e[2] == SHULKER for e in op.events), "and only there")
     # 7. A ferry with nobody aboard: a bell casts her off, a weatherglass and a telegraph fly
     # her, and the lookout of the next harbour rings the bell there.
     op.run("kill @e[tag=skywright]")
@@ -286,7 +298,7 @@ def main():
     op.run(f"setblock 101 {fy} 25 skywright:harbour_bell")
     op.run(f"setblock 99 {fy} 25 redstone_lamp", 0.5)
     op.run(f"give {NAME} coal 64", 0.4)
-    op.use_on(101, h, 100)
+    click(101, h, 100)
     op.pump(0.4)
 
     # Redstone sets a telegraph, and so does a hand.
@@ -295,17 +307,17 @@ def main():
     for n in range(8):
         if passed(f"if block 99 {h} 100 skywright:telegraph[order=full]"):
             break
-        op.use_on(99, h, 100)
+        click(99, h, 100)
         op.pump(0.4)
     expect(n > 0 and passed(f"if block 99 {h} 100 skywright:telegraph[order=full]"), f"the telegraph goes round to full ahead by hand ({n} turns)")
     op.run(f"setblock 99 {h + 1} 100 redstone_block", 0.5)
     expect(passed(f"if block 99 {h} 100 skywright:telegraph[order=stop]"), "a full redstone signal stops engines")
     op.run(f"setblock 99 {h + 1} 100 air", 0.3)
     for _ in range(3):
-        op.use_on(99, h, 100)
+        click(99, h, 100)
         op.pump(0.4)
     goal = fy + 12
-    op.use_on(98, h, 100)
+    click(98, h, 100)
     op.pump(0.6)
     d_ = dialog(op) or {}
     expect("Weatherglass" in json.dumps(d_) and "Height" in json.dumps(d_), f"the weatherglass asks for a height ({json.dumps(d_)[:300]})")
@@ -322,7 +334,7 @@ def main():
 
     op.run(f"tp {NAME} 104.5 {fy} 105.5", 0.6)
     op.chat.clear()
-    op.use_on(104, fy, 103)
+    click(104, fy, 103)
     op.pump(1.0)
     said = list(op.chat)
     left = ferry()
@@ -342,7 +354,7 @@ def main():
     expect(passed(f"if block 99 {fy} 25 redstone_lamp[lit=false]"), "and the lookout falls silent once she is docked")
     op.run(f"tp {NAME} 101.5 {fy} 27.5", 0.6)
     op.chat.clear()
-    op.use_on(101, fy, 25)
+    click(101, fy, 25)
     op.pump(1.0)
     said = list(op.chat)
     again = ferry()
@@ -366,9 +378,9 @@ def main():
     op.run(f"fill 190 {h} 180 210 {h} 186 stone")
     op.run(f"fill 190 {fy} 160 210 {fy + 4} 160 stone_bricks", 0.5)
     op.run(f"give {NAME} coal 64", 0.4)
-    op.use_on(201, h + 1, 200)
+    click(201, h + 1, 200)
     op.pump(0.4)
-    op.use_on(200, h + 1, 200)
+    click(200, h + 1, 200)
     op.pump(1.0)
     d_, _ = answer(0)
     t = json.dumps(d_).replace("\\n", " ")  # wherever the lines break
@@ -413,14 +425,14 @@ def main():
         op.run(f"setblock 43 {fy} 40 create:shaft[axis=x]")
         op.run(f"setblock 44 {fy} 40 skywright:mainspring", 5.0)
         op.chat.clear()
-        op.use_on(44, fy, 40)
+        click(44, fy, 40)
         op.pump(0.5)
         r = " ".join(op.chat)
         m = re.search(r"wound §f(\d+)%", r)
         expect(m and int(m.group(1)) >= 0 and "wound" in r, f"the mainspring says how far it is wound ({r})")
         op.pump(12.0)
         op.chat.clear()
-        op.use_on(44, fy, 40)
+        click(44, fy, 40)
         op.pump(0.5)
         n = re.search(r"wound §f(\d+)%", " ".join(op.chat))
         expect(m and n and int(n.group(1)) > int(m.group(1)), f"Create's shaft winds it ({r} -> {' '.join(op.chat)})")
