@@ -696,8 +696,41 @@ def unwritten():
     finish('unwritten', b, guest=(0, 1, 21, 180), corvin=(0, 1, -8, 0), quiet=(0, 1, 0, 0), **{f'word{i + 1}': (*p, 0) for i, p in enumerate(pillars)})
 
 
+def smoke():
+    """The smoke over the Hearth (`src/smoke.rs`): puffs of three sizes, two of each, made of
+    boxes whose sides have holes toward their edges. (Bedrock draws a picture's dots whole or
+    not at all, so the smoke thins out by its holes and not by being seen through. The game
+    darkens what faces down by itself, so that side is the lightest here. Java lets some of
+    the sky through what is there.)"""
+    r = random.Random('saga smoke')
+    os.makedirs(f'{ROOT}/assets/smoke', exist_ok=True)
+    for name, light, holes in (('side', 238, .3), ('top', 226, .3), ('under', 252, .3), ('thin', 238, .55)):
+        im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+        for x in range(16):
+            for y in range(16):
+                corner = max(0, math.hypot(x - 7.5, y - 7.5) - 6.2) / 4.4  # 0 in the middle, 1 in a corner
+                if r.random() < corner + (holes if min(x, y, 15 - x, 15 - y) < 3 else holes * .25):
+                    continue
+                v = light + 6 * math.sin(x / 2.1) * math.cos(y / 1.9) + r.uniform(-4, 4)
+                im.putpixel((x, y), (min(255, int(v)), min(255, int(v * .985)), int(v * .965), 176))
+        im.save(f'{ROOT}/assets/smoke/{name}.png')
+    # How many boxes, how far they lie from the middle, and how large they are.
+    for size, (n, far, least, most) in {'small': (3, 4, 9, 14), 'middle': (5, 9, 14, 22), 'large': (7, 11, 18, 26)}.items():
+        for k in 'ab':
+            boxes = []
+            for i in range(n):
+                a, d = i * math.tau * .382 + (k == 'b'), 0 if i == 0 else far * r.uniform(.6, 1)
+                w, h, t = r.uniform(least, most), r.uniform(least, most) * .75, r.uniform(least, most)
+                m = (8 + math.cos(a) * d, 8 + r.uniform(-.45, .45) * far, 8 + math.sin(a) * d)
+                clip = lambda v: round(max(-16, min(32, v)) * 2) / 2
+                lo, hi = [clip(m[j] - (w, h, t)[j] / 2) for j in range(3)], [clip(m[j] + (w, h, t)[j] / 2) for j in range(3)]
+                look = {'up': '#top', 'down': '#under'}
+                boxes.append({'from': lo, 'to': hi, 'faces': {f: {'uv': [0, 0, 16, 16], 'texture': look.get(f, '#side')} for f in ('north', 'south', 'east', 'west', 'up', 'down')}})
+            json.dump({'elements': boxes}, open(f'{ROOT}/assets/smoke/{size}_{k}.json', 'w'))
+
+
 def main():
-    skins(), icons()
+    skins(), icons(), smoke()
     for f in (plaza, inn, forge, lodge, chapel, workshop, archive, dock, ember, pond, bell, camp, ring, mast, study, cairn, unwritten):
         f()
     json.dump(SPOTS, open(f'{ROOT}/data/spots.json', 'w'), indent=1)
