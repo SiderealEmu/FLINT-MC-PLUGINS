@@ -12,8 +12,8 @@ measured on, are in the project's files under `performance/baseline/`.
 1. **Get what you need.** Both repositories' `main`. The first plugin files are in
    `/mnt/project-files/performance/baseline/wasm/`, a finished Flint in `performance/flint/` (`flint.xz`, with
    its commit in `COMMIT`). If that Flint is more than two days old, or lacks something the plugin needs, build a new one
-   (`cargo build --release`, 30 minutes) and put it there for the others. It needs `/plugins times --json`: as long as
-   FLINT-MC PR 128 is not merged, merge its branch into what you build. Build Flint's `tools/bench` too.
+   (`cargo build --release`, 30 minutes) and put it there for the others.
+   Plain `main` will do: the benchmark reads the text of `/plugins times <plugin>`. Build Flint's `tools/bench` too.
 2. **Build the plugin** as it is on `main` and measure it beside the first version:
 
        tools/perf.py ../FLINT-MC/tools run <plugin> base=<first flint>,<first files> now=<flint>,<your files> --out /tmp/before.json
@@ -49,6 +49,9 @@ measured on, are in the project's files under `performance/baseline/`.
 
    and put `new.json` in its place (`db_get`, then `db_write` with the version you read). `base` is always the first version, measured again in the same run, because
    two machines are never equally fast. That is what makes the numbers of different days comparable.
+
+`daybreak`, `embody` and `emotes` do nothing while the game runs, so only their start could be faster. Until Flint's text
+says how long that takes, `row` refuses them: check that they still take nothing of a tick, leave their row as it is and end.
 
 Maps draws for as many milliseconds a tick as its config allows, so while it has land to draw its time a tick says
 little. How much it draws in that time counts too.
