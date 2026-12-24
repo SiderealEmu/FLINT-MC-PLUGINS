@@ -1,6 +1,6 @@
 [package]
 name = "create"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 description = "Create for Flint: rotational power, stress, and the machines that run on it (a port of the Create mod)"
 authors = ["Flint MC plugins"]
