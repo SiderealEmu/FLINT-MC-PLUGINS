@@ -161,6 +161,37 @@ def main():
     expect(line() is None, "an unseen cow is not given away", line())
     op.run("kill @e[tag=look]")
 
+    # ----- water -----
+    pool = f"-2 {y} 2 2 {y + 3} 5"
+    op.run(f"fill {pool} glass")
+    op.run(f"fill -1 {y} 3 1 {y + 2} 4 water")
+    op.run(f"fill -2 {y + 3} 2 2 {y + 3} 5 air")
+    op.run(f"tp @s 0.5 {y + 3} 2.5")
+    op.look_at(0.5, y + 2.5, 3.6)
+    reads("Water", "the top of water")
+    op.run(f"setblock 0 {y + 2} 3 oak_slab[waterlogged=true]")
+    op.look_at(0.5, y + 2.4, 3.5)
+    until(lambda: (line() or "").startswith("Oak Slab"))
+    expect((line() or "").startswith("Oak Slab"), "a slab in the water", line())
+    op.run(f"setblock 0 {y + 2} 3 water")
+    op.run(f"setblock 0 {y + 1} 3 stone")
+    op.look_at(0.5, y + 1.95, 3.5)
+    until(lambda: (line() or "").startswith("Stone"))
+    expect((line() or "").startswith("Stone"), "a stone under the water", line())
+    op.run(f'summon cow 0.5 {y + 1.6} 4.2 {{NoAI:1b,Tags:["look"]}}')
+    op.look_at(0.5, y + 2.6, 4.2)
+    reads("Cow | 10/10 ❤", "a cow in the water")
+    op.run("kill @e[tag=look]")
+    op.run(f"fill -30 {y} -30 30 {y + 4} 0 water")
+    op.run(f"tp @s 0.5 {y} -15.5", 0.4)
+    op.look(0, 0)
+    until(lambda: line() is None)
+    op.pump(1.0)
+    expect(line() is None, "nothing, for one under water", line())
+    op.run(f"fill -30 {y} -30 30 {y + 4} 0 air")
+    op.run(f"fill {pool} air")
+    op.run(f"tp @s 0.5 {y} 0.5 0 0", 0.6)
+
     # ----- a plugin's block -----
     if any("create" in c for c in op.run("plugins", 0.6)):
         put("create:track_station")
