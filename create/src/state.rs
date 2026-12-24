@@ -3,8 +3,8 @@
 
 use crate::blocks;
 use crate::kinetics::{Part, Pos};
+use crate::store::{self, Table};
 use flint_plugin::prelude::*;
-use flint_plugin::warn;
 
 /// A part's place: dimension and position.
 pub type Key = (u8, Pos);
@@ -141,20 +141,11 @@ pub fn init() -> Result<(), String> {
 }
 
 pub fn save(k: &Key, part: Part, st: &State) {
-    let r = db::execute(
-        "INSERT OR REPLACE INTO parts (dim, x, y, z, block, data) VALUES (?, ?, ?, ?, ?, ?)",
-        &[(k.0 as i64).into(), (k.1.x as i64).into(), (k.1.y as i64).into(), (k.1.z as i64).into(), blocks::block_id(part).into(), encode(st).into()],
-    );
-    if let Err(e) = r {
-        warn!("could not save a part: {e}");
-    }
+    store::put(Table::Parts, k, blocks::block_id(part), encode(st));
 }
 
 pub fn delete(k: &Key) {
-    let _ = db::execute(
-        "DELETE FROM parts WHERE dim = ? AND x = ? AND y = ? AND z = ?",
-        &[(k.0 as i64).into(), (k.1.x as i64).into(), (k.1.y as i64).into(), (k.1.z as i64).into()],
-    );
+    store::delete(Table::Parts, k);
 }
 
 pub fn load() -> Result<Vec<(Key, Part, State)>, String> {

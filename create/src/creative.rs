@@ -76,8 +76,8 @@ fn known(pos: BlockPos) -> Option<Key> {
 /// A player's use of a crate or tank: an item in hand sets the crate's item (its filter
 /// slot), a fluid item sets the tank's fluid and an empty bucket fills from it. True when
 /// it was one.
-pub fn interact(player: &Player, held: &str, pos: BlockPos) -> bool {
-    let id = world::id(&server::get_block(pos)).to_string();
+pub fn interact(player: &Player, held: &str, pos: BlockPos, here: &str) -> bool {
+    let id = world::id(here);
     if id != CRATE && id != TANK {
         return false;
     }

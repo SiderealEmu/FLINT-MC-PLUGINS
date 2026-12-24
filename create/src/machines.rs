@@ -223,32 +223,35 @@ fn millstone_feed(c: &mut Create, k: Key, pos: BlockPos) {
         let accepts = |st: &state::State, id: &str| {
             recipes::milling(id).is_some() && st.input.as_ref().is_none_or(|i| i.id == id && i.count < STACK)
         };
-        for it in item_entities(above.center(), 1.2) {
-            if !inside(&it.at, &above, -0.01) || !accepts(&e.st, &it.item) {
-                continue;
+        // (A full one takes nothing, whatever lies there.)
+        if e.st.input.as_ref().is_none_or(|i| i.count < STACK) {
+            for it in item_entities(above.center(), 1.2) {
+                if !inside(&it.at, &above, -0.01) || !accepts(&e.st, &it.item) {
+                    continue;
+                }
+                let have = e.st.input.as_ref().map(|i| i.count).unwrap_or(0);
+                let put = (STACK - have).min(it.count);
+                e.st.input = Some(Stack { id: it.item.clone(), count: have + put });
+                replace_item(&it, it.count - put, &[]);
+                changed = true;
             }
-            let have = e.st.input.as_ref().map(|i| i.count).unwrap_or(0);
-            let put = (STACK - have).min(it.count);
-            e.st.input = Some(Stack { id: it.item.clone(), count: have + put });
-            replace_item(&it, it.count - put, &[]);
-            changed = true;
-        }
-        // A hopper pointing down into the millstone.
-        let hopper = server::get_block(above);
-        if world::id(&hopper) == "minecraft:hopper" && world::prop(&hopper, "facing") == Some("down") {
-            if let Some(slots) = server::container(above) {
-                for (i, s) in slots.iter().enumerate() {
-                    let Some(s) = s else { continue };
-                    if !accepts(&e.st, &s.id) {
-                        continue;
+            // A hopper pointing down into the millstone.
+            let hopper = server::get_block(above);
+            if world::id(&hopper) == "minecraft:hopper" && world::prop(&hopper, "facing") == Some("down") {
+                if let Some(slots) = server::container(above) {
+                    for (i, s) in slots.iter().enumerate() {
+                        let Some(s) = s else { continue };
+                        if !accepts(&e.st, &s.id) {
+                            continue;
+                        }
+                        let have = e.st.input.as_ref().map(|i| i.count).unwrap_or(0);
+                        e.st.input = Some(Stack { id: s.id.clone(), count: have + 1 });
+                        let mut rest = s.clone();
+                        rest.count -= 1;
+                        let _ = server::set_container_slot(above, i as u32, if rest.count == 0 { None } else { Some(&rest) });
+                        changed = true;
+                        break;
                     }
-                    let have = e.st.input.as_ref().map(|i| i.count).unwrap_or(0);
-                    e.st.input = Some(Stack { id: s.id.clone(), count: have + 1 });
-                    let mut rest = s.clone();
-                    rest.count -= 1;
-                    let _ = server::set_container_slot(above, i as u32, if rest.count == 0 { None } else { Some(&rest) });
-                    changed = true;
-                    break;
                 }
             }
         }
@@ -491,6 +494,14 @@ fn fan_rebuild(k: Key, facing: Dir, reach: f32) -> (f32, Vec<Option<FanKind>>) {
     (reach, path)
 }
 
+/// The player an entity is (few are, so the others need no look through all players).
+fn player_of(e: &Entity) -> Option<Player> {
+    if e.kind != "minecraft:player" {
+        return None;
+    }
+    world::players().iter().find(|p| p.id == e.id).cloned()
+}
+
 fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
     let Orient::Facing(facing) = c.parts[&k].part.orient else { return };
     // `getMaxDistance`: 3 blocks, up to 20 at 256 RPM.
@@ -547,7 +558,6 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
         }
     }
 
-    let online = world::players();
     for ent in server::entities_near(mid, reach as f64 / 2.0 + 1.5) {
         if crate::deployer::is_shown(ent.id) {
             continue;
@@ -559,12 +569,12 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
         if along < 0.5 || along > 0.5 + reach as f64 || across.0.abs() > 0.6 || across.1.abs() > 0.9 || across.2.abs() > 0.6 {
             continue;
         }
-        let player = online.iter().find(|p| p.id == ent.id);
-        if player.is_some_and(|p| matches!(p.game_mode, GameMode::Creative | GameMode::Spectator)) {
+        let player = player_of(&ent);
+        if player.as_ref().is_some_and(|p| matches!(p.game_mode, GameMode::Creative | GameMode::Spectator)) {
             continue;
         }
         // `tickAffectedEntities`: push along the flow, harder near the fan.
-        let sneak = if player.is_some_and(|p| p.sneaking) { 4096.0 } else { 512.0 };
+        let sneak = if player.as_ref().is_some_and(|p| p.sneaking) { 4096.0 } else { 512.0 };
         let dist = (rel.0 * rel.0 + rel.1 * rel.1 + rel.2 * rel.2).sqrt().max(0.01);
         let accel = speed.abs() as f64 / sneak / (dist / max as f64);
         if let Some(v) = server::velocity(ent.id) {
@@ -580,7 +590,7 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
         let Some(kind) = path.get(seg).copied().flatten() else { continue };
         if ent.kind == "minecraft:item" {
             fanned.insert(ent.id);
-            fan_item(c, ent.id, kind);
+            fan_item(c, ent, kind);
         } else if c.tick % 20 == 0 {
             // `affectEntity`: lava and fire burn and set alight, soul fire blinds and
             // slows, water hurts what water hurts and puts out what burns.
@@ -623,13 +633,12 @@ fn nozzle(c: &mut Create, k: Key, range: f32, pushing: bool) {
         let start = center.offset((r - 0.5) * range, (c.random() as f64 - 0.5) * range / 2.0, (c.random() as f64 - 0.5) * range);
         let _ = server::spawn_particle("minecraft:poof", if pushing { center } else { start }, 1, Vec3::new(0.3, 0.3, 0.3), 0.02, None);
     }
-    let online = world::players();
     for ent in server::entities_near(center, range) {
         if crate::deployer::is_shown(ent.id) || ent.kind == "minecraft:item_display" || ent.kind == "minecraft:interaction" {
             continue;
         }
-        let player = online.iter().find(|p| p.id == ent.id);
-        if player.is_some_and(|p| p.sneaking || matches!(p.game_mode, GameMode::Creative | GameMode::Spectator)) {
+        let player = player_of(&ent);
+        if player.as_ref().is_some_and(|p| p.sneaking || matches!(p.game_mode, GameMode::Creative | GameMode::Spectator)) {
             continue;
         }
         let d = (ent.location.x - center.x, ent.location.y - center.y, ent.location.z - center.z);
@@ -647,8 +656,9 @@ fn nozzle(c: &mut Create, k: Key, range: f32, pushing: bool) {
 
 /// `FanProcessing.applyProcessing` on one item entity: it takes `fanProcessingTime`
 /// (150 ticks) per 16 items, then the whole stack turns.
-fn fan_item(c: &mut Create, id: i32, kind: FanKind) {
-    let Some(stack) = server::get_entity(id).and_then(|e| e.item) else { return };
+fn fan_item(c: &mut Create, ent: Entity, kind: FanKind) {
+    let (id, at) = (ent.id, ent.location);
+    let Some(stack) = ent.item else { return };
     let (item, count) = (crate::assembly::id_of(&stack), stack.count as u32);
     let entry = c.fan_items.entry(id).or_insert((kind, -2));
     if entry.0 != kind || entry.1 == -2 {
@@ -665,21 +675,18 @@ fn fan_item(c: &mut Create, id: i32, kind: FanKind) {
     entry.1 -= 1;
     if entry.1 > 0 {
         if c.tick % 8 == 0 {
-            if let Some(e) = server::get_entity(id) {
-                let particle = match kind {
-                    FanKind::Splashing => "minecraft:splash",
-                    FanKind::Smoking => "minecraft:smoke",
-                    FanKind::Blasting => "minecraft:large_smoke",
-                    FanKind::Haunting => "minecraft:soul_fire_flame",
-                };
-                let _ = server::spawn_particle(particle, e.location, 2, Vec3::new(0.1, 0.1, 0.1), 0.01, None);
-            }
+            let particle = match kind {
+                FanKind::Splashing => "minecraft:splash",
+                FanKind::Smoking => "minecraft:smoke",
+                FanKind::Blasting => "minecraft:large_smoke",
+                FanKind::Haunting => "minecraft:soul_fire_flame",
+            };
+            let _ = server::spawn_particle(particle, at, 2, Vec3::new(0.1, 0.1, 0.1), 0.01, None);
         }
         return;
     }
     c.fan_items.remove(&id);
-    let Some(e) = server::get_entity(id) else { return };
-    crate::advancements::note_at(e.location, "fan_processing");
+    crate::advancements::note_at(at, "fan_processing");
     let mut made: Vec<(String, u32)> = Vec::new();
     for _ in 0..count {
         let out = recipes::fan_process(kind, &item, &mut || c.random()).unwrap_or_default();
@@ -690,7 +697,7 @@ fn fan_item(c: &mut Create, id: i32, kind: FanKind) {
             }
         }
     }
-    let it = ItemEnt { id, item, count, at: e.location };
+    let it = ItemEnt { id, item, count, at };
     replace_item(&it, 0, &made);
 }
 

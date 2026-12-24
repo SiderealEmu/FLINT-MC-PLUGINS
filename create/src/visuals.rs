@@ -182,11 +182,11 @@ pub fn tick(c: &Create) {
     for (k, e) in &c.parts {
         let Some(look) = look_of(e.part.kind) else { continue };
         let rpm = c.speed_at(k);
-        if rpm == 0.0 || !world::loaded(k) {
+        if rpm == 0.0 {
             continue;
         }
         let at = state::block_pos(k).center();
-        if !world::in_play(&at) {
+        if !world::in_play(&at) || !world::loaded(k) {
             continue;
         }
         let up = up_of(e.part.orient, e.part.rotation_axis());
@@ -205,7 +205,8 @@ pub fn tick(c: &Create) {
         }
         for (k, (m, up, spin)) in want {
             match shown.get(&k).copied() {
-                Some(s) if server::get_entity(s.entity).is_some() => {
+                // (Whether it is still there: its velocity is the least one can ask of it.)
+                Some(s) if server::velocity(s.entity).is_some() => {
                     if m == "large_water_wheel" {
                         // (Its structure goes down a tick after it.)
                         set_turning(&k, true);
@@ -274,6 +275,11 @@ pub fn hide_all() {
             hide(&k, m);
         }
     });
+}
+
+/// The entities that are our spinning models.
+pub fn shown() -> std::collections::HashSet<i32> {
+    SHOWN.with(|s| s.borrow().values().map(|m| m.entity).collect())
 }
 
 /// Whether an entity is one of our spinning models.
