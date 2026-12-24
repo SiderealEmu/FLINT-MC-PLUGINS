@@ -7,12 +7,12 @@ the Nether and the End. Nobody has to have been there before, and what somebody 
 soon after. Players without the mod, and everybody on Bedrock, play as always.
 
 Drop `horizons.wasm` into the server's `plugins/` folder and restart. It needs a Flint with plugin API
-0.85 or newer; the Nether and the End need one from 24 December 2026 or later (with FLINT-MC PR 88) and
-stay as they are without it. Players install the mod and join; there is nothing to set up.
+0.96 or newer. Players install the mod and join; there is nothing to set up.
 
 `plugins/horizons/config.toml` says how far the land reaches (128 chunks) and how much each player may be
-sent a second. Each doubling of the distance is four times the land to make, but only a little more to
-send: the farther away land is, the coarser it comes. How far they really look is up to the players: the
+sent a second (8000 kB; a file written by an older version keeps its lower number until you raise it).
+The farther away land is, the coarser it is made and sent, so twice the distance is far from four times the
+work. How far they really look is up to the players: the
 mod's own render distance is 256 chunks at first.
 
 `/horizons` (operators) tells how much has been sent to whom.
@@ -21,14 +21,17 @@ mod's own render distance is 256 chunks at first.
 
 The mod asks the server for the land around its player, square by square, the nearest first. This plugin
 answers: close by with every block, from 768 blocks away with one column for 2 by 2 blocks, and so on up
-to 8 by 8. The server looks at those chunks from afar (`server::look_from_afar`): what players built and
-what was loaded before is as it is, the rest is only the surface, made from the seed with everything
-other plugins do to the land. That happens on other cores and nothing of it is saved. The player's game
+to 16 by 16. The server makes only the columns that show (`server::look_from_farther`): what players built
+and what was loaded before is as it is, the rest is only the surface, made from the seed with everything
+other plugins do to the land. A square of 8 by 8 blocks a column costs about 1/28 of what all its chunks
+would. That happens on other cores and nothing of it is saved. The player's game
 keeps what it got, so land is sent once.
 
 The Nether and the End have no surface to stop at, since one sees them from inside and from below. There
-the server makes the whole land, and what is hidden is what has ground on every side. A chunk costs the
-server about 5 ms of work in the Nether, 4 in the overworld and 2 in the End.
+the server makes the whole land, and what is hidden is what has ground on every side.
+
+On four cores all the land within 128 chunks took 30 seconds in the overworld, 36 in the Nether and 15 in
+the End.
 
 Where a block changes, that square counts as changed once the building pauses (8 seconds, or after a
 minute of building without end). Those who may have it are sent it anew, as soon as they are more than a

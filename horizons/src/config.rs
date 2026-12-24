@@ -4,11 +4,11 @@ use serde::Deserialize;
 
 pub const DEFAULT: &str = r#"# Horizons settings. Restart the server to apply them.
 
-# How far away players with Distant Horizons see land, in chunks (32 to 1024). Each doubling is four
-# times the land to make, but only a little more to send.
+# How far away players with Distant Horizons see land, in chunks (32 to 1024). The farther
+# away land is, the coarser it is made and sent.
 distance = 128
-# The most each player is sent, in kilobytes a second.
-kilobytes_per_second = 2000
+# The most each player is sent, in kilobytes a second. (Less for players with a slow connection.)
+kilobytes_per_second = 8000
 "#;
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -20,7 +20,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { distance: 128, kilobytes_per_second: 2000 }
+        Config { distance: 128, kilobytes_per_second: 8000 }
     }
 }
 
