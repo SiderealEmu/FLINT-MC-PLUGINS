@@ -15,6 +15,8 @@ pub mod minimap;
 pub mod render;
 pub mod scan;
 pub mod tile;
+#[path = "../../worlds/src/lib.rs"]
+pub mod worlds;
 
 use config::{Config, DIMENSIONS, dim_index, dim_name, dim_named};
 use flint_plugin::prelude::*;
@@ -106,6 +108,16 @@ fn error(text: &str) {
 
 fn key_of(uuid: &str) -> String {
     format!("player/{uuid}")
+}
+
+/// Players' settings stay in another world, but not where they died or which map was theirs.
+fn forget_spots() {
+    for k in storage::keys("player/") {
+        let Some(mut c) = storage::get(&k).and_then(|t| serde_json::from_str::<Choice>(&t).ok()) else { continue };
+        if c.death.take().is_some() | c.map.take().is_some() {
+            let _ = storage::set(&k, serde_json::to_string(&c).unwrap_or_default());
+        }
+    }
 }
 
 impl Visitor {
@@ -757,6 +769,11 @@ impl Plugin for Maps {
         for (path, kind, text) in PAGES {
             server::web_page(path, kind, Some(text.as_bytes()))?;
         }
+        if worlds::storage(&["marker/", "area/", "waypoint/"]) != worlds::World::Same {
+            files::begin_anew("/web/tiles");
+            forget_spots();
+        }
+        files::clear_old();
         std::fs::create_dir_all("/web/tiles").map_err(|e| format!("cannot make the folder for the tiles: {e}"))?;
         server::web_folder("/tiles", "web/tiles")?;
         match server::web_address() {
@@ -882,10 +899,20 @@ impl Plugin for Maps {
     }
 
     fn run_job(name: String, input: Vec<u8>) -> Result<Vec<u8>, String> {
-        if name == files::JOB { files::run(&input) } else { Err(format!("maps has no job {name}")) }
+        match name.as_str() {
+            files::JOB => files::run(&input),
+            files::CLEAR => files::clear(),
+            _ => Err(format!("maps has no job {name}")),
+        }
     }
 
-    fn on_job_done(&mut self, job: u32, _name: String, end: Result<Vec<u8>, String>) -> Outcome {
+    fn on_job_done(&mut self, job: u32, name: String, end: Result<Vec<u8>, String>) -> Outcome {
+        if name == files::CLEAR {
+            if let Err(e) = end {
+                warn!("the maps of another world are not all cleared away yet: {e}");
+            }
+            return Outcome::Allow;
+        }
         self.render.written(job, end);
         Outcome::Allow
     }

@@ -74,6 +74,7 @@ impl Plugin for Landmarks {
     }
 
     fn enable() -> Result<Landmarks, String> {
+        worlds::storage(&["mark/", "blessed/", "asleep/"]);
         let config = Config::load()?;
         permission::declare(ADMIN, "Wake bosses and champions, build seals, look for places, change the plugin's settings", 2)?;
         Command::new("landmarks")

@@ -8,6 +8,10 @@ use std::rc::Rc;
 
 /// The job that writes files.
 pub const JOB: &str = "write";
+/// The job that clears away the maps of a world that is gone.
+pub const CLEAR: &str = "clear";
+/// Where those lie until then.
+const OLD: &str = "/old";
 /// Files for one job, in bytes (one more may go over).
 const MOST: usize = 8 << 20;
 /// What waits is gathered for this many ticks, since each job starts a copy of the plugin.
@@ -95,6 +99,31 @@ impl Files {
         }
         write_all(&std::mem::take(&mut self.waiting));
     }
+}
+
+/// The maps drawn so far show another world. They are out of the way at once, and drawn anew.
+pub fn begin_anew(tiles: &str) {
+    let _ = std::fs::remove_file(crate::render::STATE);
+    if !std::fs::exists(tiles).unwrap_or(false) {
+        return;
+    }
+    let to = (0..).map(|n| format!("{OLD}/{n}")).find(|p| !std::fs::exists(p).unwrap_or(false)).unwrap_or_default();
+    if let Err(e) = std::fs::create_dir_all(OLD).and_then(|()| std::fs::rename(tiles, to)) {
+        warn!("the map still shows the world before in places, as its files cannot be moved: {e}");
+    }
+}
+
+/// Clears old maps away, if there are any. What a job does not manage is left to the next start.
+pub fn clear_old() {
+    if std::fs::exists(OLD).unwrap_or(false)
+        && let Err(e) = server::start_job(CLEAR, &[])
+    {
+        warn!("the maps of another world stay on the disk for now: {e}");
+    }
+}
+
+pub fn clear() -> Result<Vec<u8>, String> {
+    std::fs::remove_dir_all(OLD).map(|()| Vec::new()).map_err(|e| e.to_string())
 }
 
 fn pack(files: &Waiting) -> Vec<u8> {

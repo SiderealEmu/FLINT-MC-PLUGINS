@@ -147,6 +147,8 @@ Once a second Skywright asks Create by publishing `create:speed?` with `<dim> <x
 Create part beside a docked mainspring. Create answers `create:speed` with the same words and
 the part's RPM on that side (0 if no shaft points there).
 
+A new world on the same server begins without the ships of the old one. They come back if the old world does.
+
 ## Testing
 
 `cargo test -p skywright` checks hulls and flight. `tools/skywright_bot.py` flies a ship on

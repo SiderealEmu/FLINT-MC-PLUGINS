@@ -83,6 +83,8 @@ to take one away. Refuse `skills.limits.cooldown` or `skills.limits.death` to fr
 or group from cooldowns or from losing levels. Commands use `skills.command.*`,
 `skills.party*` and `skills.admin.*`.
 
+In a new world on the same server players keep their levels.
+
 ## For other plugins
 
 The message `skills:add_xp` with `<uuid> <skill> <amount>` gives experience, and

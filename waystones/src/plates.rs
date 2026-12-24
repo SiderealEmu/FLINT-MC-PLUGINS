@@ -208,6 +208,19 @@ impl Waystones {
         }
     }
 
+    /// A chunk was made only now: stones that are not in it were lost, with a world that was not
+    /// saved in time or that is another one now. (One may be there: a village's, put up from the
+    /// chunk beside it.)
+    pub fn chunk_lost(&mut self, dim: u8, x: i32, z: i32) {
+        for id in self.store.in_chunk(dim, x, z) {
+            let p = &self.store.points[&id];
+            if Part::parse(&server::get_block(pos(p.at))) != Some(p.part) {
+                self.announce(id, true);
+                self.store.remove(id);
+            }
+        }
+    }
+
     /// Takes away a model now, or when its chunk is back.
     fn drop_model(&mut self, at: Location) {
         let s = spot(at.block());

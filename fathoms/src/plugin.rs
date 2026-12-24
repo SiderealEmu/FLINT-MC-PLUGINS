@@ -115,6 +115,7 @@ impl Plugin for Fathoms {
     }
 
     fn enable() -> Result<Fathoms, String> {
+        worlds::storage(&["bell/", "mark/", "blessed/", "asleep/"]);
         let config = Config::load()?;
         permission::declare(ADMIN, "Wake bosses, bring sea creatures, look for places, change the plugin's settings", 2)?;
         Command::new("fathoms")

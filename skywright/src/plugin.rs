@@ -1540,6 +1540,8 @@ impl Plugin for Skywright {
     }
 
     fn enable() -> Result<Self, String> {
+        worlds::storage(&["crew:"]);
+        worlds::tables(&["ships", "ship_blocks", "charges", "marks", "courses"])?;
         store::init()?;
         let mut me = Skywright { charges: store::charges()?, marks: store::marks()?, ..Skywright::default() };
         for s in store::ships()? {

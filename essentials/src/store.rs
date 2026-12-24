@@ -207,6 +207,12 @@ pub fn save_user(u: &User, starting_money: i64) -> Result<(), String> {
     Ok(())
 }
 
+/// Where players were last, and where /back takes them, was in another world.
+pub fn forget_spots() -> Result<(), String> {
+    db::execute("UPDATE users SET data = json_remove(data, '$.loc', '$.back')", &[])?;
+    Ok(())
+}
+
 // ----- money -----
 
 pub fn balance(uuid: &str) -> Result<i64, String> {
