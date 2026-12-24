@@ -217,11 +217,12 @@ bind = "127.0.0.1:{free_port()}"
 
 
 def clock(said, plugin):
-    """Reads the text of `/plugins times <plugin>`:
+    """Reads the text of `/plugins times <plugin>` (its last line only since Flint f96d83d):
 
         In the last minute heft took 1.49 ms of each tick, 3.0% of what it has
         on_timer 1.45 ms a tick: 1145 calls, 1.45 ms each, the longest 18.7 ms
         Besides the game, on other cores: 31 jobs in 97.3 ms, 340 chunks of land in 5120 ms
+        It took 0.4 ms to start
     """
     us = lambda ms: round(float(ms) * 1000)
     whole = re.search(rf"In the last (?:minute|\d+ s) {plugin} took ([\d.]+) ms of each tick", said)
@@ -238,7 +239,7 @@ def clock(said, plugin):
             m = re.match(r"(?:(\d+) (jobs?|chunks? of land)|(\w+) (\d+) times) in ([\d.]+) ms", part.strip())
             if m:
                 away[m[3] or m[2].replace("jobs", "job").replace("chunks", "chunk")] = [int(m[1] or m[4]), us(m[5]), None]
-    start = re.search(r"[Ss]tart\w*\D{0,30}?([\d.]+) ms", said)
+    start = re.search(r"It took ([\d.]+) ms to start", said)
     return {"tick_us": us(whole[1]), "game": game, "away": away, "start_us": us(start[1]) if start else None}
 
 
@@ -766,7 +767,20 @@ def once(tools, plugin, flint, wasm, keep):
         out = play(tools, plugin, flint, wasm, keep)
     if plugin in GROUND:
         out |= play(tools, plugin, flint, wasm, keep, GROUND[plugin])
+    if plugin in STARTS and out["start_us"] is not None:
+        out["start_us"] = statistics.median(first_start(tools, plugin, flint, wasm) for _ in range(10))
     return out
+
+
+def first_start(tools, plugin, flint, wasm):
+    """Starting it on a new world. One start may take five times what the next does, so it needs many."""
+    with tempfile.TemporaryDirectory(prefix=f"perf_{plugin}_") as folder:
+        s = Scene(tools, flint, wasm, [plugin], folder, **FLAT)
+        try:
+            time.sleep(0.3)  # until it stands in the list
+            return s.times(plugin)["start_us"]
+        finally:
+            s.stop()
 
 
 def play(tools, plugin, flint, wasm, keep, ground=None):
