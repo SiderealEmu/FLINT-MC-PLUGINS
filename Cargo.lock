@@ -107,6 +107,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "embody"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.101.0",
+]
+
+[[package]]
 name = "emotes"
 version = "0.1.0"
 dependencies = [
@@ -214,6 +221,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.101.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c278a653d6f1d95ef3fe5a8c3a45ef41f55019ae#c278a653d6f1d95ef3fe5a8c3a45ef41f55019ae"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -221,7 +236,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "guide"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
