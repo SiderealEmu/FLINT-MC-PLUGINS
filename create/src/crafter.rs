@@ -644,7 +644,12 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, item: Option<&ItemStack
 pub fn wrench(c: &mut Create, player: &Player, k: Key) {
     let f = facing(c, &k);
     if let (Some(face), Some(f)) = (crate::contraption::clicked_face(player, &k), f) {
-        if face.axis() != f.axis() {
+        // `EdgeInteractionHandler`: a click near the edge of an open side (not the front)
+        // joins with the crafter beyond that edge. The side between two crafters can't be
+        // seen, so this is how players reach it.
+        let edge = edge_of(c, &k, face, f);
+        if edge.is_some() || face.axis() != f.axis() {
+            let face = edge.unwrap_or(face);
             let n = (k.0, k.1.offset(face));
             if facing(c, &n) != Some(f) || !c.crafters.contains_key(&n) {
                 return;
@@ -671,6 +676,36 @@ pub fn wrench(c: &mut Create, player: &Player, k: Key) {
     cr.pointing = POINTINGS[(i + 1) % 4];
     server::send_action_bar(player.id, &format!("§6Mechanical Crafter§7: points §f{}", cr.pointing.name()));
     save(c, &k);
+}
+
+/// `EdgeInteractionHandler.getActivatedDirection` with `ConnectedInputHandler.shouldConnect`:
+/// the way to the crafter whose edge strip (the outer 3/16 of the clicked side, towards it)
+/// the click landed on. The clicked side and the neighbour's same side must be open.
+fn edge_of(c: &Create, k: &Key, face: Dir, f: Dir) -> Option<Dir> {
+    if face == f {
+        return None;
+    }
+    let click = server::clicked().filter(|b| state::key(&b.pos) == *k)?;
+    let open = |p: Pos| world::is_passable(&crate::contraption::block(k.0, p));
+    if !open(k.1.offset(face)) {
+        return None;
+    }
+    let at = [click.at.x, click.at.y, click.at.z];
+    Dir::ALL.into_iter().find(|d| {
+        if d.axis() == face.axis() || d.axis() == f.axis() {
+            return false;
+        }
+        let n = k.1.offset(*d);
+        if facing(c, &(k.0, n)) != Some(f) || !c.crafters.contains_key(&(k.0, n)) || !open(n.offset(face)) {
+            return false;
+        }
+        let i = match d.axis() {
+            crate::kinetics::Axis::X => 0,
+            crate::kinetics::Axis::Y => 1,
+            crate::kinetics::Axis::Z => 2,
+        };
+        if d.positive() { at[i] >= 13.0 / 16.0 } else { at[i] <= 3.0 / 16.0 }
+    })
 }
 
 /// A block changed: crafters come and go. A new one beside a crafter facing the same way

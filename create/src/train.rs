@@ -1234,6 +1234,10 @@ pub fn tick(c: &mut Create) {
                 }
             }
         } else if !t.schedule.is_empty() && now >= t.until && ready(c, &t, id) {
+            // Gone from the stop: its wait conditions no longer count. Without this, a train
+            // that burns the coal it waited for falls short of its condition on the way and
+            // coasts on at a crawl.
+            t.until = 0;
             let entry = Stop::parse(&t.schedule[t.stop % t.schedule.len()]);
             let name = entry.station.clone();
             match station_named(c, t.dim, &name) {

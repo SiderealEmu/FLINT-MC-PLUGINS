@@ -56,10 +56,37 @@ def item_with(plugin_item=None, vanilla=None):
     return 'type=item,nbt={Item:{id:"%s"}}' % vanilla
 
 
+def seen_sides(op):
+    """Flint (since API 0.9x) turns away a Java player's click on a side of a whole block
+    that none of their eyes (feet + 1.62, 1.27, 0.4) is in front of, as the game itself never
+    sends one. Such a click is named in the output, to tell a lost click from a fault."""
+    use_on = op.use_on
+
+    def hidden(x, y, z, face):
+        axis, up = (1, 1, 2, 2, 0, 0)[face % 6], face % 2 == 1
+        at = (x, y, z)
+        plane = at[axis] + (1 if up else 0)
+        for h in (1.62, 1.27, 0.4):
+            e = (op.pos[0], op.pos[1] + h, op.pos[2])
+            off = plane - e[axis] if up else e[axis] - plane
+            inside = all(at[a] - 0.3 <= e[a] <= at[a] + 1.3 for a in range(3))
+            if not (off > 0.15 and not inside):
+                return False
+        return True
+
+    def seen_use_on(x, y, z, face=1):
+        if hidden(x, y, z, face):
+            print(f"  (side {face} of {x} {y} {z} can't be seen from {op.pos[0]:.1f} {op.pos[1]:.1f} {op.pos[2]:.1f}; a whole block's is refused)")
+        use_on(x, y, z, face)
+
+    op.use_on = seen_use_on
+
+
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     javabot.setup(host, port, out, {})
     op = join("CreateOp", out)
+    seen_sides(op)
     # Monsters (slimes on a flat world) would kill the bot, and a dead bot's clicks are lost.
     op.run("gamerule advance_time false")
     op.run("gamerule spawn_mobs false")
@@ -500,8 +527,10 @@ def main():
     op.run(f"setblock 9 {fy} {z} create:depot")
     op.run(f"setblock 10 {fy + 2} {z} create:creative_motor[facing=east]")
     op.run(f"setblock 11 {fy + 2} {z} create:deployer[facing=down]", 0.6)
+    near(9, fy, z + 2)  # west of the deployer, so its west side can be seen
     give_held("create:sand_paper")
     use_until(11, fy + 2, z, 4, "sand_paper")
+    near(13, fy, z + 2)
     op.run(f"summon item 15.5 {fy + 1.2} {z}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:rose_quartz\"}}}}}}}}", 0.3)
     t = ""
     for _ in range(12):
@@ -863,7 +892,7 @@ def main():
     op.run(f"setblock 80 {fy} {zd} create:depot")
     op.run(f"setblock 79 {fy + 2} {zd} create:creative_motor[facing=east]")
     op.run(f"setblock 80 {fy + 2} {zd} create:deployer[facing=down]", 0.6)
-    near(80, fy, zd - 2)
+    near(78, fy, zd - 2)  # west of the deployer, so its west side can be seen
     give_held("create:cogwheel", 4)
     use_until(80, fy + 2, zd, 4, "cogwheel")
     op.run(f"summon item 80.5 {fy + 1.3} {zd}.5 {{Item:{{id:\"minecraft:recovery_compass\",count:1,components:{{\"minecraft:custom_data\":{{\"flint:item\":\"create:golden_sheet\"}}}}}}}}")
@@ -951,7 +980,7 @@ def main():
     op.run(f"setblock 70 {fy} {zw} create:blaze_burner")
     op.run(f"setblock 70 {fy + 1} {zw} create:fluid_tank")
     op.run(f"setblock 71 {fy + 1} {zw} create:steam_whistle[facing=east]", 0.5)
-    near(73, fy, zw)
+    near(73, fy + 1, zw)  # eyes above the whistle's top, so Flint takes the click there
     give_held("create:steam_whistle", 4)
     for _ in range(2):
         op.use_on(71, fy + 1, zw, 1)
@@ -1235,7 +1264,9 @@ def main():
     op.run(f"setblock 170 {fy} {zx} create:mechanical_crafter[facing=south]")
     op.run(f"setblock 171 {fy} {zx} create:mechanical_crafter[facing=south]", 0.5)
     give_held("create:wrench")
-    op.use_on(170, fy, zx, 5)
+    # The side between them can't be seen: like Create, wrench the top near its east edge.
+    op.dig_seq += 1
+    op.send(66, javabot.vi(0) + javabot.pos_long(170, fy, zx) + javabot.vi(1) + struct.pack('>fff', 0.9, 1.0, 0.5) + b'\x00\x00' + javabot.vi(op.dig_seq))
     op.pump(0.6)
     joined = "joined with" in info(op, 171, fy, zx)
     op.run("clear CreateOp", 0.3)
@@ -2186,6 +2217,7 @@ def main():
     op.run(f"setblock 100 {fy} {ze} create:andesite_encased_cogwheel[axis=x]")
     op.run(f"setblock 101 {fy} {ze} create:shaft[axis=x]", 1.0)
     before = info(op, 101, fy, ze)
+    near(103, fy, ze - 2)  # east of the cogwheel, where its east side can be seen
     give_held("create:wrench")
     op.use_on(100, fy, ze, 5)
     op.pump(1.2)
@@ -2514,6 +2546,7 @@ def main():
     op.use_on(224, fy, zt, 1)
     op.pump(0.6)
     made = passed(op, f"if block 224 {fy + 1} {zt} create:small_bogey[facing=east]")
+    near(224, fy + 1, zt - 3)  # eyes above the bogey's top
     give_held("create:wrench")
     op.use_on(224, fy + 1, zt, 1)
     op.pump(0.6)
@@ -2799,7 +2832,7 @@ def main():
     op.run(f"create station 238 {fy} {zt + 1} name Chi", 0.3)
     op.run(f"create station 222 {fy} {zt + 1} assemble", 0.6)
     op.run(f"fill 236 {fy} {zt + 3} 237 {fy + 1} {zt + 3} create:display_board[facing=south]", 0.4)
-    near(237, fy, zt - 1)
+    near(237, fy, zt + 5)  # in front of the board, so its face can be seen
     give_held("create:display_link")
     op.use_on(236, fy + 1, zt + 3, 3)
     op.pump(0.6)
@@ -2826,6 +2859,7 @@ def main():
     op.run(f"setblock 210 {fy} {zb2} create:fluid_tank")
     op.run(f"setblock 211 {fy} {zb2} create:steam_engine", 0.5)
     op.run(f"fill 213 {fy} {zb2 + 2} 214 {fy + 1} {zb2 + 2} create:display_board[facing=south]", 0.4)
+    near(212, fy, zb2 + 4)  # in front of the board
     give_held("create:display_link")
     op.use_on(213, fy + 1, zb2 + 2, 3)
     op.pump(0.6)
@@ -3096,7 +3130,7 @@ def main():
     op.run("clear CreateOp", 0.3)
     r = " ".join(op.run(f"tp CreateOp 203.5 {fy + 3} {zv}.5 0 90", 0.4) + op.run("create valve 180", 0.5))
     shown = info(op, 203, fy + 1, zv)
-    near(203, fy, zv - 3)
+    near(203, fy + 1, zv - 3)  # eyes above the handle's top
     op.use_on(203, fy + 1, zv, 1)
     op.pump(0.05)
     turning = info(op, 203, fy, zv)
@@ -3330,6 +3364,7 @@ def main():
     op.run("scoreboard players set Bob laps 12", 0.2)
     op.run(f"setblock 210 {fy} {zs} minecraft:command_block", 0.3)
     op.run(f"fill 213 {fy} {zs + 2} 214 {fy + 1} {zs + 2} create:display_board[facing=south]", 0.4)
+    near(212, fy, zs + 4)  # in front of the board
     give_held("create:display_link")
     op.use_on(213, fy + 1, zs + 2, 3)
     op.pump(0.6)
@@ -3819,7 +3854,6 @@ def main():
     # its plane is refused; used on the large one off its shaft, it goes on the diagonal,
     # where it meshes and turns; a small cog beside that small one is placed and turns too.
     import struct
-    import javabot
     zc = 2800
     near(100, fy, zc - 4)
     op.run(f"fill 97 {fy} {zc - 3} 104 {fy + 3} {zc + 2} air")
@@ -3862,7 +3896,7 @@ def main():
     flat.append(passed(op, f"if block 100 {fy} {zl} create:large_water_wheel[turning=turning]"))
     flat.append(passed(op, f"if block 99 {fy} {zl - 1} create:water_wheel_structure[turning=turning]"))
     flat.append(passed(op, f"if entity @e[type=!player,x=100.5,y={fy + 0.5},z={zl + 0.5},distance=..0.3]"))
-    info = "".join(op.run(f"create info 100 {fy} {zl}", 0.4))
+    winfo = "".join(op.run(f"create info 100 {fy} {zl}", 0.4))
     near(100, fy, zl + 4)
     give_held("create:large_water_wheel")
     op.look(0.0, 0.0)
@@ -3876,7 +3910,7 @@ def main():
     op.pump(1.0)
     none = passed(op, f"if block 100 {fy} {zl + 7} minecraft:air") and passed(op, f"if block 100 {fy + 1} {zl + 7} minecraft:air")
     op.run("clear CreateOp", 0.3)
-    expect(all(flat) and up and none, f"a flat large water wheel turns as a model; an upright one fits on the ground or is refused (flat {flat}, {info[-120:]!r}, up {up}, refused {none})")
+    expect(all(flat) and up and none, f"a flat large water wheel turns as a model; an upright one fits on the ground or is refused (flat {flat}, {winfo[-120:]!r}, up {up}, refused {none})")
 
     # 137. Sand paper scrapes a stage of weathering off vanilla copper, and wears.
     zp = 1700
