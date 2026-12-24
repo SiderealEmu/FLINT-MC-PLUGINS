@@ -70,6 +70,21 @@ pub fn is_bearing(id: &str) -> bool {
     id == BEARING || id == WINDMILL || id == CLOCKWORK
 }
 
+impl Bearing {
+    /// One of its structures came back under another number. It may have turned on a little
+    /// by itself, so it is put where it is to be and driven anew.
+    pub fn renumber(&mut self, old: i32, new: i32) {
+        let to = |a: f32| Turn::about(axis(self.facing), a as f64);
+        if let Some(r) = self.run.as_mut().filter(|r| r.id == old) {
+            (r.id, r.rate) = (new, f32::NAN);
+            let _ = server::move_structure(new, Vec3::new(r.at.x, r.at.y, r.at.z), to(self.angle), 0);
+        }
+        if self.minute == Some(old) {
+            self.minute = Some(new);
+        }
+    }
+}
+
 fn save(c: &Create, k: &Key) {
     if let Some(b) = c.bearings.get(k) {
         let uuid = b.run.as_ref().map(|r| contraption::uuid(r.id)).unwrap_or_default();
@@ -110,6 +125,10 @@ pub fn load(c: &mut Create, k: Key, data: &str) {
 fn restore(c: &mut Create) {
     for (k, uuid, sails) in std::mem::take(&mut c.bearing_orphans) {
         let Some(id) = contraption::find(&uuid) else {
+            if crate::away::wait_for(&k, &uuid) {
+                c.bearing_orphans.push((k, uuid, sails));
+                continue;
+            }
             if let Some(b) = c.bearings.get_mut(&k) {
                 b.on = false;
             }
@@ -251,6 +270,9 @@ pub fn tick(c: &mut Create) {
             continue;
         }
         let Some(b) = c.bearings.get(&k).cloned() else { continue };
+        if crate::away::any(b.run.iter().map(|r| r.id).chain(b.minute)) || c.bearing_orphans.iter().any(|o| o.0 == k) {
+            continue;
+        }
         let part = c.parts.get(&k).is_some_and(|e| matches!(e.part.kind, Kind::Bearing | Kind::Windmill | Kind::Clockwork));
         let speed = if part { c.speed_at(&k) } else { 0.0 };
         if b.clock {
