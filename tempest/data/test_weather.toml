@@ -12,7 +12,7 @@ about = "Did the air change its color smoothly, and could you still play in it?"
 
 [[ask]]
 name = "Leaves"
-about = "Did the leaves on the trees move, and did it look right?"
+about = "Did single leaves fly off the trees in the wind, and did it look right?"
 
 [[ask]]
 name = "Speed"

@@ -6,7 +6,7 @@ Volcanoes that sleep, and wake up. For Java and Bedrock players alike, with noth
   the sea. Each has a crater with a lake of lava, a side where it is lower, and a name. A great one has a chamber below
   its crater, for those who find the way in.
 - **First the ground trembles** for one or two minutes, with a rumble and steam. That is the time to leave.
-- **Then it erupts**: a column of smoke that spreads out at the top, fountains of embers, lightning in the smoke, ash all around, and
+- **Then it erupts**: a column of smoke, built of dark blocks, that spreads out at the top, fountains of embers, lightning in the smoke, ash all around, and
   burning rocks that fly far and leave holes where they come down. About one eruption in three is a giant one, with more of
   everything and lava that breaks out of the mountain's sides.
 - **Lava comes down** over the lower side of the crater. It finds the valleys by itself, fills hollows until it runs over, goes
@@ -52,10 +52,13 @@ Land that is there already gets no volcanoes by itself. It needs a Flint with pl
 ## How it works
 
 - `tools/caldera/gen.py` draws the volcanoes (all our own) as pieces of a jigsaw structure, and writes `data/` and `src/files.rs`.
-  `tools/caldera/look.py` makes the pictures of smoke and the sounds.
+  `tools/caldera/look.py` makes the blocks of the smoke and the sounds.
 - `flow.rs`: lava always goes on at the lowest place it can reach. What it lays is still lava, set without waking the blocks
   around, so it costs little and stays where the plugin knows it.
 - `land.rs` reads the land a chunk at a time and writes a beat's changes together.
+- `smoke.rs`: the smoke is lumps of blocks, as over Saga's Hearth: a lump bursts into crumbs and is there again some blocks on.
+  They are item displays that stand near the players and are drawn farther off, so that they are seen from 500 blocks away. Players
+  who are close together share theirs, and those far from the crater get half of them, larger, that move half as often.
 - `eruption.rs` is the course of one, `show.rs` what is seen and heard. Where lava lies is written down, so it grows cold after a
   restart too.
 

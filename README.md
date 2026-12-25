@@ -17,7 +17,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places | 3 |
 | [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it | 1 |
 | [`byways`](byways) | Chance encounters on the road: 41 people, animals and odd things that call out to you, each with its own rules and end, and 17 more at the places of the other plugins, like the crew of a ghost ship | 2 |
-| [`caldera`](caldera) | Volcanoes that sleep and wake: smoke, ash and lightning, flying rocks, and lava that finds its way down the mountain and burns what is in it | 4 |
+| [`caldera`](caldera) | Volcanoes that sleep and wake: smoke, ash and lightning, flying rocks, and lava that finds its way down the mountain and burns what is in it | 5 |
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used | 3 |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it | 5 |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java | 1 |
@@ -36,7 +36,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet | 9 |
 | [`landmarks`](landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright | 3 |
 | [`lastlight`](lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear | 4 |
-| [`maps`](maps) | A minimap in the corner, a map that fills the screen with waypoints and zoom, and a live web map, flat and in 3D | 8 |
+| [`maps`](maps) | A minimap in the corner, a map that fills the screen with waypoints and zoom, and a live web map, flat and in 3D | 7 |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them | 4 |
 | [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives | 2 |
 | [`saga`](saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin | 5 |

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Draws Caldera's particles and computes its sounds (caldera/assets/):
+"""Draws Caldera's smoke and particles and computes its sounds (caldera/assets/):
 
     python3 tools/caldera/look.py
 
 Needs numpy, Pillow and ffmpeg.
 """
-import os, subprocess
+import json, os, random, subprocess
 import numpy as np
 from PIL import Image
-from gen import Noise
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../caldera/assets')
 RATE = 32000
@@ -18,26 +17,53 @@ def save(name, a):
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, name + '.png'))
 
 
-def smoke(n=32):
-    """A billow in greys, to be coloured when it is shown: a heap of round lumps, lit from above."""
-    r = np.random.default_rng(5)
-    y, x = np.mgrid[0:n, 0:n] + .5
-    lumps = [(n * .5, n * .52, n * .30)]
-    for k in range(9):
-        a = k / 9 * 2 * np.pi + r.uniform(-.2, .2)
-        lumps.append((n * .5 + np.cos(a) * n * .235, n * .52 + np.sin(a) * n * .235, n * r.uniform(.14, .22)))
-    light, high = np.zeros((n, n)), np.full((n, n), -1.0)
-    for cx, cy, q in lumps:
-        d2 = ((x - cx) ** 2 + (y - cy) ** 2) / q ** 2
-        h = np.where(d2 < 1, np.sqrt(np.clip(1 - d2, 0, 1)) * q, -1)
-        shade = .74 - .34 * (y - cy) / q
-        light = np.where(h > high, shade, light)
-        high = np.maximum(high, h)
-    noise = Noise(9).more(x * .22, y * .22)
-    v = np.round((light + .10 * noise) * 9) / 9
-    a = np.where(high >= 0, 235, 0)
-    a = np.where((high >= 0) & (high < 2.2), 150, a)
-    save('smoke', np.dstack([v * 255] * 3 + [a]))
+def smoke():
+    """What the smoke is built of (`src/smoke.rs`), in the way of the smoke over the Hearth (tools/saga/gen.py): lumps of
+    dark blocks, the crumbs they burst into, and the embers in them."""
+    r = random.Random('caldera smoke')
+    os.makedirs(os.path.join(OUT, 'smoke'), exist_ok=True)
+    for name, light in (('soot', 24), ('dark', 42), ('ash', 66), ('pale', 128), ('white', 158)):
+        im = Image.new('RGBA', (16, 16))
+        for x in range(16):
+            for y in range(16):
+                v = light + r.choice((-7, -4, -2, 0, 0, 2, 4, 9)) + (6 if r.random() < .06 else 0)
+                im.putpixel((x, y), (v + 1, v, v, 255))
+        im.save(os.path.join(OUT, 'smoke', name + '.png'))
+    for name, colours in (('ember', ((255, 122, 24), (255, 150, 40), (246, 96, 16))), ('spark', ((255, 206, 92), (255, 188, 64), (255, 226, 140)))):
+        im = Image.new('RGBA', (16, 16))
+        for x in range(0, 16, 4):
+            for y in range(0, 16, 4):
+                im.paste(r.choice(colours) + (255,), (x, y, x + 4, y + 4))
+        im.save(os.path.join(OUT, 'smoke', name + '.png'))
+    faces = lambda pick='#side': {f: {'uv': [0, 0, 16, 16], 'texture': pick} for f in ('north', 'south', 'east', 'west', 'up', 'down')}
+
+    def write(name, boxes):
+        json.dump({'elements': [{'from': lo, 'to': hi, 'faces': faces(pick)} for lo, hi, pick in boxes]}, open(os.path.join(OUT, 'smoke', name + '.json'), 'w'))
+
+    # Blocks with some air between them; no two sides in one place, or they would flicker.
+    every = [(x, y, z) for x in range(-1, 2) for y in range(-1, 2) for z in range(-1, 2)]
+    for shape, n, wide in (('small', 4, 2), ('lump', 12, 2)):
+        for i, k in enumerate('abcd'):
+            boxes = []
+            for j, c in enumerate(r.sample([c for c in every if sum(map(abs, c)) <= wide], n)):
+                w = r.choice((16, 16, 15, 14, 12, 10)) - i * .25 - j * .06
+                lo = [max(-16, min(32 - w, v * 16 + (16 - w) * r.random())) for v in c]
+                boxes.append(([round(v, 2) for v in lo], [round(v + w, 2) for v in lo], r.choice(('#side', '#side', '#light'))))
+            write(f'{shape}_{k}', boxes)
+    for k in 'ab':
+        boxes = []
+        for i in range(10):
+            w, m = r.choice((3, 4, 5, 7)), [r.randint(-15, 24) for _ in range(3)]
+            boxes.append((m, [v + w for v in m], '#side'))
+        write(f'crumbs_{k}', boxes)
+    # Embers sit on the outside of a lump, half in it.
+    for k in 'abc':
+        boxes = []
+        for i in range(8):
+            w, m = r.choice((5, 6, 7, 9)), [r.randint(-12, 22) for _ in range(3)]
+            m[r.randrange(3)] = r.choice((-15, 28 - w // 2))
+            boxes.append((m, [min(32, v + w) for v in m], '#light' if i % 3 == 0 else '#side'))
+        write(f'embers_{k}', boxes)
 
 
 def ember(n=8):
