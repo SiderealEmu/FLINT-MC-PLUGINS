@@ -47,6 +47,9 @@ measured on, are in the project's files under `performance/baseline/`.
    An event that matters only at times (blows on blocks, swings, clicks on mobs) costs its 10 to 15 us every time all the same. Stop it with
    `server::hear(event, false)` (plugin API 0.116) and have it back while it is needed: `listen` in `byways/src/plugin.rs`.
 
+   A plugin that wants clicks only with an item of its own says so with `server::hear_with("on_interact", &[ITEM])` (plugin
+   API 0.125; `compendium/src/plugin.rs`): a third of the Compendium's time went to other people's clicks.
+
    A trap: `on_wear` spares reading everybody's armour, but it does not tell what is lost or kept through a death. Look again
    at `on_death` and `on_respawn` too, and let the play-test die with a set on.
 
