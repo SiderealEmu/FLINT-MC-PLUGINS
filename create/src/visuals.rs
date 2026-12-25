@@ -10,13 +10,12 @@
 //! are this port's own shapes and pictures (`tools/gen_models.py`).
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use flint_plugin::prelude::*;
 
 use crate::kinetics::{Axis, Dir, Kind, Orient, Pos};
 use crate::plugin::Create;
-use crate::state::{self, Key};
+use crate::state::{self, Key, KeyMap};
 use crate::world;
 
 macro_rules! model {
@@ -63,20 +62,23 @@ pub fn models() -> Vec<CustomModel> {
 pub struct Look {
     /// None: the block keeps its cube pictures standing still (the large water wheel, whose
     /// model is three blocks across).
-    pub block: Option<String>,
-    pub spin: String,
+    pub block: Option<&'static str>,
+    pub spin: &'static str,
 }
 
+/// The kinds that `look_of` knows.
+const DRAWN: [Kind; 7] = [Kind::Shaft, Kind::Cogwheel, Kind::LargeCogwheel, Kind::Flywheel, Kind::WaterWheel, Kind::HandCrank, Kind::LargeWaterWheel];
+
 pub fn look_of(kind: Kind) -> Option<Look> {
-    let same = |m: &str| Some(Look { block: Some(m.into()), spin: m.into() });
+    let same = |m| Some(Look { block: Some(m), spin: m });
     match kind {
         Kind::Shaft => same("shaft"),
         Kind::Cogwheel => same("cogwheel"),
         Kind::LargeCogwheel => same("large_cogwheel"),
         Kind::Flywheel => same("flywheel"),
         Kind::WaterWheel => same("water_wheel"),
-        Kind::HandCrank => Some(Look { block: Some("crank_block".into()), spin: "crank".into() }),
-        Kind::LargeWaterWheel => Some(Look { block: None, spin: "large_water_wheel".into() }),
+        Kind::HandCrank => Some(Look { block: Some("crank_block"), spin: "crank" }),
+        Kind::LargeWaterWheel => Some(Look { block: None, spin: "large_water_wheel" }),
         _ => None,
     }
 }
@@ -132,7 +134,7 @@ struct Shown {
 
 thread_local! {
     /// The spinning models standing in parts' places.
-    static SHOWN: RefCell<HashMap<Key, Shown>> = RefCell::new(HashMap::new());
+    static SHOWN: RefCell<KeyMap<Shown>> = RefCell::default();
 }
 
 /// How often the models are brought up to date, in ticks.
@@ -178,19 +180,20 @@ pub fn tick(c: &Create) {
     if c.tick % EVERY != 3 {
         return;
     }
-    let mut want: HashMap<Key, (String, Dir, f32)> = HashMap::new();
-    for (k, e) in &c.parts {
+    let mut want: KeyMap<(&str, Dir, f32)> = KeyMap::default();
+    for k in c.parts.of(&DRAWN) {
+        let e = &c.parts[&k];
         let Some(look) = look_of(e.part.kind) else { continue };
-        let rpm = c.speed_at(k);
+        let rpm = c.speed_at(&k);
         if rpm == 0.0 {
             continue;
         }
-        let at = state::block_pos(k).center();
-        if !world::in_play(&at) || !world::loaded(k) {
+        let at = state::block_pos(&k).center();
+        if !world::in_play(&at) || !world::loaded(&k) {
             continue;
         }
         let up = up_of(e.part.orient, e.part.rotation_axis());
-        want.insert(*k, (look.spin, up, degrees(rpm, up)));
+        want.insert(k, (look.spin, up, degrees(rpm, up)));
     }
     SHOWN.with(|s| {
         let mut shown = s.borrow_mut();
@@ -292,8 +295,8 @@ pub fn is_shown(entity: i32) -> bool {
 pub fn clear_stale(c: &Create, chunk: &ChunkPos) {
     let dim = crate::state::dim_id(chunk.dimension);
     let mut any = false;
-    for (k, e) in &c.parts {
-        if k.0 != dim || k.1.x >> 4 != chunk.x || k.1.z >> 4 != chunk.z || look_of(e.part.kind).is_none() {
+    for k in &c.parts.of(&DRAWN).collect::<Vec<_>>() {
+        if k.0 != dim || k.1.x >> 4 != chunk.x || k.1.z >> 4 != chunk.z {
             continue;
         }
         any = true;
@@ -308,4 +311,16 @@ pub fn clear_stale(c: &Create, chunk: &ChunkPos) {
         }
     }
     let _ = any;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_with_a_look_is_drawn() {
+        for d in crate::blocks::DEFS {
+            assert_eq!(look_of(d.kind).is_some(), DRAWN.contains(&d.kind), "{:?}", d.kind);
+        }
+    }
 }

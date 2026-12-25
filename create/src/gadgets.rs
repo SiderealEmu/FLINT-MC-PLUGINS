@@ -555,9 +555,9 @@ pub fn describe_clock(c: &Create, k: &Key) -> Option<String> {
 fn clocks(c: &mut Create) {
     let keys: Vec<(Key, bool)> = c
         .parts
-        .iter()
-        .filter(|(k, e)| matches!(e.part.kind, Kind::CuckooClock | Kind::MysteriousCuckooClock) && k.0 == 0)
-        .map(|(k, e)| (*k, e.part.kind == Kind::MysteriousCuckooClock))
+        .of(&[Kind::CuckooClock, Kind::MysteriousCuckooClock])
+        .filter(|k| k.0 == 0)
+        .map(|k| (k, c.parts[&k].part.kind == Kind::MysteriousCuckooClock))
         .collect();
     if keys.is_empty() {
         return;

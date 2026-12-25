@@ -742,7 +742,12 @@ thread_local! {
     /// The block each actor of a moving structure last reached: entities are hurt and thrown
     /// once for each new block (`visitNewPosition`).
     static VISITED: std::cell::RefCell<HashMap<(i32, i32, i32, i32), Pos>> = Default::default();
+    /// Moving structures without a machine on them, and how often `act` still passes them by before
+    /// it looks at their blocks again (Create itself puts no machine on one that moves).
+    static IDLE: std::cell::RefCell<HashMap<i32, u32>> = Default::default();
 }
+
+const LOOKS_SPARED: u32 = 9;
 
 /// What the actors on a moving structure do (`MovementBehaviour`s): drills break the block
 /// in front of them, saws fell what they cut (a whole tree for a log), harvesters take ripe
@@ -930,10 +935,25 @@ pub fn click_moving(player: &Player, click: &StructureClick) -> bool {
     true
 }
 
+/// What the drills and other machines on a moving structure do where they are now.
 pub fn act(id: i32) {
+    if IDLE.with(|i| i.borrow_mut().get_mut(&id).is_some_and(|left| std::mem::replace(left, left.saturating_sub(1)) > 0)) {
+        return;
+    }
     let blocks = server::structure_blocks(id);
     let acts = |kind: &str| matches!(kind, DRILL | SAW | HARVESTER | PLOUGH | ROLLER | crate::elevator::CONTACT | crate::deployer::DEPLOYER);
+    // (No blocks at all: it is away, and may be back the next time.)
+    if blocks.is_empty() {
+        return;
+    }
     if !blocks.iter().any(|b| acts(world::id(&b.block))) {
+        IDLE.with(|i| {
+            let mut i = i.borrow_mut();
+            if i.len() > 4096 {
+                i.clear();
+            }
+            i.insert(id, LOOKS_SPARED);
+        });
         return;
     }
     let Some(st) = server::get_structure(id) else { return };
