@@ -39,6 +39,7 @@ STORAGE = {
     "maps": ({"marker/test": MARK, f"waypoint/{WHO}/test": MARK}, {f"player/{WHO}": '{"size":"large"}'}),
     "pastimes": ({f"stand/{WHO}": "minecraft:overworld 9000.5 70 9000.5"}, {f"off/{WHO}": "1"}),
     "saga": ({"place/test": "x", "spot/test": "x"}, {f"player/{WHO}": "{}"}),
+    "seasons": ({"year/test": "x"}, {}),
     "skywright": ({f"crew:{WHO}": "1 0 0 0"}, {}),
     "tidewright": ({f"ship/{WHO}": "Test", "berth/0 9000 63 9000": "Test", f"aboard/{WHO}": "x"}, {}),
     "uniquemobs": ({f"boss/{WHO}": "0 butcher/1//0"}, {f"kills/{WHO}/test": "2"}),
@@ -50,6 +51,7 @@ TABLES = {
     "essentials": ([("homes", (WHO, "home", LOC)), ("places", ("warp", "test", LOC, "x", 1))], [("mail", (1, WHO, "x", 1, 0, 0, "hello")), ("worth", ("minecraft:dirt", 5))]),
     "homegrown": ([("soil", ("minecraft:overworld", 9000, 70, 9000, 1, 2, 0, 0))], []),
     "skills": ([("placed", ("minecraft:overworld", 562, 562, b"abc"))], [("levels", (WHO, "mining", 50, 1.0))]),
+    "seasons": ([("land", (562, 562, 3, None))], []),
     "skywright": ([("charges", (0, 9000, 70, 9000, 1.0)), ("marks", (0, 9000, 70, 9000, "Test"))], []),
     "waystones": ([("points", (900, "waystones:stone_waystone", 0, 9000, 70, 9000, 0, "Test", None, "", 1, 0, 0, "", "", 0, 0)), ("known", (WHO, 900, 0, 0, 1))], []),
 }

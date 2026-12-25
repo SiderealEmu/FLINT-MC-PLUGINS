@@ -1,0 +1,16 @@
+name = "Seasons"
+summary = "The year goes round, where the climate has seasons"
+about = """
+Fresh green in spring, golden and red woods in autumn, snow and frozen rivers in winter. Deserts, jungles, savannas and lands of eternal ice stay as they are all year.
+"""
+adds = [
+  "Grass, leaves and vines change their colours through the year",
+  "In winter it snows instead of raining, snow settles bit by bit and still water freezes; in spring it all melts",
+  "Crops under the open sky are slow in autumn and rest in winter. Under a roof, of glass too, they grow all year",
+  "Snow you put down yourself, and what lay there before winter, stays",
+]
+start = """
+/season tells what season it is, how long it lasts, and whether the land you stand on has seasons.
+Bring in your harvest before winter, or build a glasshouse. A lamp beside water keeps it from freezing.
+"""
+owner = "/season next and /season set <season> [percent] change the date (permission seasons.set). How long a season lasts, and whether it brings snow, ice and rest for crops, is in plugins/seasons/config.toml. A farming plugin takes over the crops when there is one. Before you take the plugin away, set summer and let the snow melt where players are: afterwards nothing melts it."
