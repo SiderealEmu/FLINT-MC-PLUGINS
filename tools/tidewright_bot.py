@@ -258,6 +258,19 @@ def boat(c):
     c.keys(BACK, 3)
     after = c.follow()
     expect(math.dist(before[1:4], after[1:4]) > 1.5, f"the wheel can be taken again, and she goes astern ({before} -> {after})")
+    # A wall where she just was, whose water she remembers.
+    c.rest(2)
+    at = c.follow()
+    x, z = round(at[1]), round(at[3]) + 8
+    wall = f"fill {x - 9} -3 {z} {x + 9} 1 {z}"
+    op.run(f"{wall} glass", 1.2)
+    c.keys(FORWARD, 4)
+    held = c.follow()
+    expect(at[3] - 1 < held[3] < z - 3, f"a new wall in water she has been through holds her up ({at} -> {held}, wall at {z})")
+    op.run(f"{wall} water", 1.2)
+    c.keys(FORWARD, 4)
+    free = c.follow()
+    expect(free[3] > z, f"and when it is gone she goes on ({free})")
     dock(c, 79)
 
 

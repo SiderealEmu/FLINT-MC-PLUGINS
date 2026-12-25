@@ -6,7 +6,7 @@
 
 use crate::blocks::{self, id};
 use crate::hull::{Cell, Hull};
-use crate::known::{Known, Marks, QuickBuild, Way};
+use crate::known::{Kind, Known, Marks, QuickBuild, Way, World};
 use crate::power::{self, Power};
 use crate::sea::{self, Drive, Helm, Lie, Motion, Rig, Trim};
 use crate::store::{self, Saved};
@@ -73,8 +73,8 @@ pub struct Ship {
     /// Places in the world that are shown dry, and when they last had to be.
     veil: HashMap<Cell, u64, QuickBuild>,
     needed: Marks,
-    /// Places that need no veil, as they were when last looked at (within the last second).
-    clear: HashSet<Cell, QuickBuild>,
+    /// `Known::news` when she last looked at the sea's top, and at her dry rooms.
+    news: [u64; 2],
     veiled_at: Option<Motion>,
     dry: HashSet<Cell>,
     viewers: HashSet<i32>,
@@ -90,12 +90,21 @@ pub struct Ship {
     log: (f64, f64),
 }
 
-fn look(dimension: Dimension, at: Cell) -> String {
-    server::get_block(BlockPos::in_dimension(dimension, at[0], at[1], at[2]))
+/// The blocks of one dimension.
+struct Here(Dimension);
+
+impl World for Here {
+    fn block(&self, [x, y, z]: Cell) -> String {
+        server::get_block(BlockPos::in_dimension(self.0, x, y, z))
+    }
+
+    fn there(&self, [x, y, z]: Cell) -> bool {
+        server::is_loaded(BlockPos::in_dimension(self.0, x, y, z))
+    }
 }
 
-fn way(known: &mut Known, dimension: Dimension, at: Cell) -> Way {
-    known.way(dims::code(dimension), at, || look(dimension, at))
+fn kind(known: &mut Known, dimension: Dimension, at: Cell) -> Kind {
+    known.at(dims::code(dimension), at, &Here(dimension))
 }
 
 /// Where the one at the wheel sits: they go with her whatever she runs into, and do not walk.
@@ -208,7 +217,7 @@ impl Ship {
             sent: None,
             veil: HashMap::default(),
             needed: Marks::default(),
-            clear: HashSet::default(),
+            news: [0; 2],
             veiled_at: None,
             viewers: HashSet::new(),
             leak: 0.0,
@@ -482,7 +491,7 @@ impl Ship {
 
     /// The height of the sea's top in a column of the world, looked for from height `y`.
     fn column(known: &mut Known, dimension: Dimension, x: i32, y: i32, z: i32, down: i32) -> Option<f64> {
-        let mut wet = |y: i32| known.kind(&server::get_block(BlockPos::in_dimension(dimension, x, y, z))).wet;
+        let mut wet = |y: i32| kind(known, dimension, [x, y, z]).wet;
         if wet(y) {
             let mut top = y;
             while top < y + 320 && wet(top + 1) {
@@ -539,7 +548,7 @@ impl Ship {
             for x in &xs[..ends(xs)] {
                 for y in &ys[..ends(ys)] {
                     for z in &zs[..ends(zs)] {
-                        n += (way(known, self.dimension, [*x, *y, *z]) == Way::Blocked) as usize;
+                        n += (kind(known, self.dimension, [*x, *y, *z]).way == Way::Blocked) as usize;
                     }
                 }
             }
@@ -557,7 +566,7 @@ impl Ship {
             let rim = |v: f64| [(v - 0.5).floor() as i32, (v + 0.5).floor() as i32];
             let (xs, zs) = (rim(x), rim(z));
             let (lo, hi) = ((y + *lo as f64 - 0.5).floor() as i32, (y + *hi as f64 + 1.4).floor() as i32);
-            xs.iter().all(|x| zs.iter().all(|z| known.all_open(dims::code(d), [*x, *z], lo, hi, |c| look(d, c))))
+            xs.iter().all(|x| zs.iter().all(|z| known.all_open(dims::code(d), [*x, *z], lo, hi, &Here(d))))
         })
     }
 
@@ -626,9 +635,10 @@ impl Ship {
             let (x, z) = ([(x - 0.5).floor() as i32, (x + 0.5).floor() as i32], [(z - 0.5).floor() as i32, (z + 0.5).floor() as i32]);
             for y in (y - 0.5).floor() as i32..=(y + 1.4).floor() as i32 {
                 for (x, z) in [(x[0], z[0]), (x[0], z[1]), (x[1], z[0]), (x[1], z[1])] {
-                    if way(known, self.dimension, [x, y, z]) == Way::Brittle {
+                    if kind(known, self.dimension, [x, y, z]).way == Way::Brittle {
                         server::break_block(BlockPos::in_dimension(self.dimension, x, y, z), true);
-                        known.set(dims::code(self.dimension), [x, y, z], Way::Open);
+                        let left = known.kind(&Here(self.dimension).block([x, y, z]));
+                        known.set(dims::code(self.dimension), [x, y, z], Kind { way: Way::Open, ..left });
                     }
                 }
             }
@@ -655,7 +665,6 @@ impl Ship {
     fn wetted(&mut self) {
         self.dry = self.hull.dry().into_iter().collect();
         self.veiled_at = None;
-        self.clear.clear();
         self.unsaved = true;
     }
 
@@ -666,7 +675,8 @@ impl Ship {
         (self.m.pos, self.m.yaw) = (pos, yaw);
         self.hear_pilot(players);
         self.check_hatches();
-        if tick % 20 == self.id as u64 % 20 {
+        if tick % 20 == self.id as u64 % 20 || self.news[0] != known.news {
+            self.news[0] = known.news;
             self.columns.clear();
         }
         self.find_surface(known);
@@ -773,17 +783,18 @@ impl Ship {
 
     /// Shows air wherever a dry room is now or will be in a moment.
     pub fn draw_veil(&mut self, tick: u64, known: &mut Known) {
+        if self.dry.is_empty() && self.veil.is_empty() {
+            return;
+        }
         let still = self.veiled_at.is_some_and(|w| {
             (0..3).all(|i| (w.pos[i] - self.m.pos[i]).abs() < 0.02) && (w.yaw - self.m.yaw).abs() < 0.05
         });
         let mut new = Vec::new();
         // Once a second she looks at every place anew, each ship in a tick of her own.
-        let anew = tick % 20 == self.id as u64 % 20;
+        let anew = tick % 20 == self.id as u64 % 20 || self.news[1] != known.news;
         if !still || anew {
             self.veiled_at = Some(self.m);
-            if anew {
-                self.clear.clear();
-            }
+            self.news[1] = known.news;
             let top = self.surface.map_or(-1e6, |s| s + 0.2);
             let soon = |t: f64| Motion { pos: std::array::from_fn(|i| self.m.pos[i] + self.m.vel[i] * t), yaw: self.m.yaw + self.m.spin * t, ..self.m };
             let poses = [self.m, soon(2.5), soon(5.0)];
@@ -804,15 +815,12 @@ impl Ship {
                 }
             }
             for c in &self.needed.cells {
-                if self.veil.contains_key(c) || self.clear.contains(c) {
+                if self.veil.contains_key(c) {
                     continue;
                 }
-                let s = server::get_block(BlockPos::in_dimension(self.dimension, c[0], c[1], c[2]));
-                let s = known.kind(&s);
+                let s = kind(known, self.dimension, *c);
                 if !s.air && s.way != Way::Blocked {
                     new.push(*c);
-                } else {
-                    self.clear.insert(*c);
                 }
             }
         }
@@ -851,7 +859,6 @@ impl Ship {
         }
         self.veil.clear();
         self.needed.reset([0; 3], [-1; 3]);
-        self.clear.clear();
         self.viewers.clear();
         self.veiled_at = None;
     }
