@@ -19,7 +19,7 @@ A season lasts 8 days of the game; nights slept through count. This and more is 
 
 ## How it works
 
-Biomes put on *looks* (Flint's `set_biome_looks`, plugin API 0.127): the biome stays what it is, with its
+Biomes put on *looks* (Flint's `set_biome_looks`, plugin API 0.128): the biome stays what it is, with its
 name, its mobs and its land, and only its colours and climate are others. Snow and ice are real blocks.
 They are laid and melted chunk by chunk near players, two chunks a tick, and the plugin's database
 remembers how far each chunk is.

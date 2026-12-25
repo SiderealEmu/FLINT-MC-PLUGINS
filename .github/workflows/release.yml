@@ -43,7 +43,7 @@ jobs:
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.
-      # seasons: until a public Flint has plugin API 0.127.
+      # seasons: until a public Flint has plugin API 0.128.
       HOLD_BACK: testbench handiwork cumulus seasons
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
