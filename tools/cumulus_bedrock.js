@@ -1,0 +1,86 @@
+// What a Bedrock player's game is told of the clouds, on a running Flint server with cumulus.wasm and
+// online_mode off, reading console commands from a file or pipe:
+//   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/cumulus_bedrock.js <port> <console file>
+const bedrock = require('bedrock-protocol')
+const fs = require('fs')
+const [port, consoleFile] = [+process.argv[2], process.argv[3]]
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+let failed = 0
+const check = (what, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${what} (${JSON.stringify(detail)})`) }
+
+// A pack's id as the game reads it: each half of the UUID turned around.
+function packId(u) {
+  const h = u.replace(/-/g, ''), turn = s => s.match(/../g).reverse().join('')
+  const x = turn(h.slice(0, 16)) + turn(h.slice(16))
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`
+}
+
+async function main() {
+  const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: 'BedCloud', raknetBackend: 'jsp-raknet', version: '1.26.70' })
+  c.on('error', e => console.log('ERR', e && e.message))
+  const write = c.write.bind(c)
+  c.write = (name, params) => { if (name !== 'resource_pack_client_response') write(name, params) }
+  const answerPack = (status, name, ids) => write('resource_pack_client_response', { response_status: status, response_status_name: name, resourcepackids: ids || [] })
+  let asked = 0
+  const coming = {}
+  c.once('resource_packs_info', p => {
+    const packs = p.texture_packs || []
+    asked = packs.length
+    if (packs.length) answerPack('send_packs', 'downloading', packs.map(t => `${packId(t.uuid)}_${t.version}`))
+    else answerPack('completed', 'resourcepackstackfinished')
+  })
+  c.on('resource_pack_data_info', p => { coming[p.pack_id] = { count: p.chunk_count, chunks: 0 }; write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: 0 }) })
+  c.on('resource_pack_chunk_data', p => {
+    const pack = coming[p.pack_id]
+    if (++pack.chunks < pack.count) write('resource_pack_chunk_request', { pack_id: p.pack_id, chunk_index: pack.chunks })
+    else if (Object.values(coming).length === asked && Object.values(coming).every(x => x.chunks >= x.count)) answerPack('have_all_packs', 'downloadingfinished')
+  })
+  c.once('resource_pack_stack', () => answerPack('completed', 'resourcepackstackfinished'))
+  // The clouds on the screen, by their ids, with what the game was told of each.
+  const clouds = new Map()
+  let bytes = 0, told = 0, count = false, me
+  c.on('add_entity', p => { if (p.entity_type.startsWith('cumulus:')) clouds.set(String(p.runtime_id), p) })
+  c.on('remove_entity', p => clouds.delete(String(p.entity_id_self)))
+  c.on('set_entity_data', p => {
+    const s = clouds.get(String(p.runtime_entity_id))
+    if (!s) return
+    s.sent = p.properties
+    if (count) { told++; bytes += 40 }
+  })
+  c.once('start_game', p => { me = p.player_position; c.queue('request_chunk_radius', { chunk_radius: 8 }) })
+  c.on('move_player', p => { me = p.position })
+  await new Promise(r => c.once('spawn', r))
+  const con = async (line, ms) => { fs.appendFileSync(consoleFile, line + '\n'); await sleep(ms || 1500) }
+  await con('weather clear')
+  await con('gamemode creative BedCloud')
+  await con('tp BedCloud 0 130 0', 4000)
+  const away = p => Math.hypot(p.position.x - me.x, p.position.z - me.z)
+  const all = () => [...clouds.values()]
+  check('there are clouds', all().length > 5, all().length)
+  check('their entities stand near the player', all().every(p => away(p) < 110), all().map(p => Math.round(away(p))))
+  const scale = p => (p.metadata.find(m => m.key === 'scale') || {}).value
+  check('and are drawn large', all().every(p => scale(p) === 64), scale(all()[0]))
+  // (glide, x, y, z in sixteenths of a cloud's own size: `flint:glide` and `flint:move_*` are floats 1 to 4.)
+  const num = p => Object.fromEntries((((p.sent && p.sent.floats) || (p.properties && p.properties.floats)) || []).map(f => [f.index, f.value]))
+  check('they are told to glide for half a minute', all().filter(p => num(p)[1] > 30).length > all().length / 2, all().slice(0, 3).map(num))
+  count = true
+  await sleep(20000)
+  count = false
+  console.log(`     in 20 s ${told} messages about ${clouds.size} clouds`)
+  const before = new Set(clouds.keys())
+  await con('tp BedCloud 60 130 0', 3000)
+  const kept = [...clouds.keys()].filter(k => before.has(k)).length
+  check('after 60 blocks they have new entities, and none of the old stay', kept === 0 && clouds.size > 5, [kept, clouds.size])
+  await con('execute as BedCloud run clouds far', 2500)
+  check('the coloured ones', all().map(p => p.entity_type).sort().join() === ['blue', 'green', 'orange', 'purple', 'red', 'yellow'].map(n => 'cumulus:' + n).join(), all().map(p => p.entity_type))
+  await con('execute as BedCloud run clouds fair', 2500)
+  const fair = clouds.size
+  await con('weather rain', 2500)
+  check('rain brings more of them', clouds.size > fair, [fair, clouds.size])
+  await con('execute as BedCloud run clouds off', 2500)
+  check('off', clouds.size === 0, clouds.size)
+  await con('weather clear')
+  console.log(failed ? `${failed} FAILED` : 'ALL PASS')
+  process.exit(failed ? 1 : 0)
+}
+main()

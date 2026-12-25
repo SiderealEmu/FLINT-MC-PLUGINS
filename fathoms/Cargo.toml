@@ -1,6 +1,6 @@
 [package]
 name = "fathoms"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 description = "Fathoms for Flint: nine sea biomes, sea animals and monsters, two bosses, diving gear and places under the sea"
 authors = ["Flint MC plugins"]
