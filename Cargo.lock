@@ -177,6 +177,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "farsight"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.127.0",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -308,6 +317,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.127.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=4353ecee975b65fb63c7dcdf16d5c51e5a2f9672#4353ecee975b65fb63c7dcdf16d5c51e5a2f9672"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -324,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.22"
+version = "0.1.23"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",

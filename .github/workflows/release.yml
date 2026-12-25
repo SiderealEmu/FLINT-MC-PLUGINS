@@ -43,7 +43,7 @@ jobs:
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork: until Wilson has decided about it.
-      HOLD_BACK: testbench handiwork
+      HOLD_BACK: testbench handiwork farsight
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       OLDER: ""

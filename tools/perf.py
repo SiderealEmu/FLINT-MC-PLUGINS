@@ -909,6 +909,7 @@ SCENES = {
     "embody": (everyday, FLAT, []),
     "emotes": (everyday, FLAT, ["guide"]),
     "essentials": (essentials, FLAT, []),
+    "farsight": (everyday, FLAT, []),
     "fathoms": (fathoms, WATER, []),
     "groundswell": (groundswell, WATER, []),
     "guide": (guide, FLAT, []),
