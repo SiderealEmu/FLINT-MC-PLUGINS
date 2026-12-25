@@ -854,6 +854,21 @@ def torchlight(s):
     s.go_on(b, play)
 
 
+def earshot(s):
+    """Walls and a hall among everybody, and eight of the mobs heard every half second besides all else."""
+    everyday(s)
+    for i in range(6):
+        s.con(f"fill {i * 24 - 70} {G} -40 {i * 24 - 69} {G + 7} 40 stone", f"fill {i * 24 - 70} {G} -4 {i * 24 - 69} {G + 2} -2 air")
+    s.con(f"fill -20 {G - 1} 44 20 {G + 12} 80 stone", f"fill -19 {G} 45 19 {G + 11} 79 air", f"fill -2 {G} 44 2 {G + 4} 44 air")
+
+    def play(b):
+        for sound in ("cow.ambient", "zombie.ambient", "sheep.ambient", "villager.ambient"):
+            s.con(f"execute as @e[type=!player,limit=4,sort=random] at @s run playsound minecraft:entity.{sound} neutral @a[distance=..16]")
+            b.pump(0.25)
+
+    s.go_on(s.player(), play)
+
+
 def apart(s, players=30, mobs=80, gap=512):
     """Players far from each other, and something for the game to do around each of them."""
     s.con(*RULES[:4], "time set midnight")
@@ -904,6 +919,7 @@ SCENES = {
     "byways": (byways, FLAT, []),
     "compendium": (compendium, FLAT, []),
     "create": (create, FLAT, []),
+    "cumulus": (everyday, FLAT, []),
     "daybreak": (everyday, FLAT, []),
     "emberdeep": (emberdeep, FLAT, []),
     "embody": (everyday, FLAT, []),
@@ -923,6 +939,7 @@ SCENES = {
     "skills": (skills, FLAT, []),
     "skywright": (skywright, FLAT, []),
     "tidewright": (tidewright, WATER, ["create"]),
+    "earshot": (earshot, FLAT, []),
     "torchlight": (torchlight, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
