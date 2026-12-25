@@ -139,7 +139,11 @@ pub fn tempbanip(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 }
 
 /// Lift a ban here and in the game's own list (bans from before this plugin).
-fn lift(e: &Essentials, ctx: &Ctx, kind: &str, targets: &[&str], command: &str) -> Res {
+fn lift(e: &mut Essentials, ctx: &Ctx, kind: &str, targets: &[&str], command: &str) -> Res {
+    if !e.games_own(&format!("{command} {}", targets[0])) {
+        // It came back to us: whoever asked first has their answer.
+        return Ok(());
+    }
     let mut found = false;
     for t in targets {
         found |= store::unban(kind, t)?;

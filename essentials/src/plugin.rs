@@ -140,6 +140,8 @@ pub struct Essentials {
     pub random: Vec<Random>,
     /// Things to do at a tick.
     pub later: Vec<(u64, Later)>,
+    /// What the game's own commands were asked for, and in which tick (see `games_own`).
+    handed_on: (u64, Vec<String>),
     /// Every name and alias to the command it is.
     names: HashMap<String, usize>,
     table: Vec<Cmd>,
@@ -271,6 +273,21 @@ impl Essentials {
     }
 
     // ----- players -----
+
+    /// Whether to hand something on to the game's own command of the same name, with
+    /// `execute run`. Newer servers give even that to this plugin, in the same tick: when it
+    /// comes back the answer is false, or it would go round until the server crashes.
+    pub fn games_own(&mut self, what: &str) -> bool {
+        let tick = server::current_tick();
+        if self.handed_on.0 != tick {
+            self.handed_on = (tick, Vec::new());
+        }
+        let new = !self.handed_on.1.iter().any(|x| x == what);
+        if new {
+            self.handed_on.1.push(what.into());
+        }
+        new
+    }
 
     pub fn session(&mut self, uuid: &str) -> Option<&mut Session> {
         self.online.get_mut(uuid)
@@ -851,6 +868,7 @@ impl Plugin for Essentials {
             settling: Vec::new(),
             random: Vec::new(),
             later: Vec::new(),
+            handed_on: (0, Vec::new()),
             names: HashMap::new(),
             table: commands::table(),
             logins: HashMap::new(),
