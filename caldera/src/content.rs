@@ -64,6 +64,9 @@ fn smoke() -> Vec<CustomModel> {
         "pale" "white": "small" "a" "b" "c" "d";
         "dark" "ash": "crumbs" "a" "b";
         "ember" "spark": "embers" "a" "b" "c";
+        "ember" "spark": "clot" "a" "b" "c";
+        "rock" "soot": "great" "boulder";
+        "ember" "spark": "great" "glow";
     }
     all
 }

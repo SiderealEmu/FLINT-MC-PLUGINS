@@ -868,6 +868,24 @@ def uniquemobs(s):
     s.go_on(b)
 
 
+def whistle(bot):
+    bot.use_item(0, 0)
+    bot.pump(8.0)
+
+
+def wilderkin(s):
+    """A hundred animals of all kinds among everybody, more that come by themselves, and four players with ten friends each."""
+    everyday(s)
+    kinds = [line.split()[0] for line in open(f"{HERE}/../wilderkin/assets/mobs/list.txt")]
+    herd(s, [f"wilderkin:{k}" for k in kinds], n=100, side=90)
+    for i, kind in enumerate(("doe", "raccoon", "goose", "capybara")):
+        b = survivor(s, 40 * i, 40)
+        b.run(f"animals bring {kind} 10 friend", 0.5)
+        b.run("give @s wilderkin:whistle", 0.2)
+        s.go_on(b, whistle)
+    s.con("time set noon", "gamerule spawn_mobs true")
+
+
 def waystones(s):
     everyday(s)
     for i in range(4):
@@ -982,6 +1000,10 @@ def caldera(s):
         if time.time() > end:
             raise RuntimeError("no volcano rose")
     b.run("volcano erupt giant", 0.5)
+    # (It grows for a minute or so before the great blast. The first versions do not.)
+    end = time.time() + 120
+    while '"burst":false' in " ".join(b.run("volcano status", 1)) and time.time() < end:
+        pass
     s.go_on(b)
 
 
@@ -1065,6 +1087,7 @@ SCENES = {
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
     "waystones": (waystones, FLAT, []),
+    "wilderkin": (wilderkin, FLAT, []),
     "pastimes": (pastimes, FLAT, []),
     "whatsit": (everyday, FLAT, []),
     "wildlands": (None, LAND, []),

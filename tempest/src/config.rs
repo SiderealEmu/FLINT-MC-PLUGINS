@@ -17,7 +17,7 @@ never = []
 fog = true
 # Say above the hotbar when something worse than rain begins.
 tell = true
-# Leaves that move on the trees near players, and fly off in strong wind.
+# Single leaves that fly off the trees near players in strong wind.
 leaves = true
 
 # What the weather does to players and things.

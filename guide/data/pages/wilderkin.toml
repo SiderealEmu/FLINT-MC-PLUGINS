@@ -1,0 +1,57 @@
+name = "Wilderkin"
+summary = "Eighty-two new animals to meet, feed, ride and befriend"
+about = """
+Animals in every land: deer and boars in the woods, elephants and lions in the savanna, penguins on the ice, birds nearly everywhere. Most mind their own business. Some warn you first, and a few hunt. And there are some that nobody quite believes in.
+"""
+adds = [
+  "Animals of the land you are in, coming and going by themselves, by day, by night and by season",
+  "Friends: feed one until it trusts you, and it follows, stays, guards you and brings you things",
+  "Eleven animals to ride, one of them through the air",
+  "Brushing, milking, showers, tricks and young ones",
+  "Field notes that fill with every animal you meet",
+  "Animals out of the legends, very rare",
+]
+start = """
+Click an animal with an empty hand to hear what it likes. Then hold that out: it comes closer. Sneak near the shy ones.
+Feed it until hearts come up. Click your friend to tell it to follow, to stay or to look around. Sneak and click to pet it.
+A saddle goes on the big ones. A stick has a friend show its trick, and a grooming brush gives fur, plumes or quills.
+When a boar paws the ground or a snake rattles, step back slowly. At night, a torch in your hand keeps hunters away.
+/animals opens your field notes. Craft them as a book too, from a book, a feather and wheat seeds.
+"""
+owner = "plugins/wilderkin/config.toml: how many animals there are, whether some hunt or defend their place, whether some steal food, whether there are animals out of legends, and which animals are not to come. /animals bring <name> [how many] [friend|baby] brings one, /animals away sends all home."
+[[open]]
+name = "Field notes"
+about = "The animals you have met"
+command = "animals"
+[[spoilers]]
+title = "What friends do for you"
+text = """
+Capybara: calm, and wounds that close
+Cheetah: speed. Gorilla: strength. Monkey: higher jumps
+Owl and moon stag: eyes for the night
+Otter and seal: fast swimming
+Tortoise: a thicker skin. Jackalope: luck
+Goose and meerkat: raise the alarm when a monster is after you
+Skunk: with a stick, a smell that monsters mind too
+Elephant: with a bucket of water, a shower that puts out fires and wets fields
+Boar: finds truffles. Rattlesnake: gives venom into a glass bottle, for antidotes
+"""
+[[spoilers]]
+title = "Who hunts, and who only warns"
+text = """
+Hunters by day and night: tigers, crocodiles. The yeti only comes out at night
+Hunters by night: lions, lionesses, hyenas
+They warn you before they attack: boars, moose, bears, rhinos, hippos, geese, rattlesnakes, skunks and others
+Fire in your hand, or bright light where you stand, keeps hunters off. Sneaking lets you come closer to those who warn.
+Raccoons, monkeys, crows and seagulls take food out of your hand.
+"""
+[[spoilers]]
+title = "The animals out of legends"
+text = """
+Unicorns, kitsune and jackalopes keep to meadows, blossom and open land, a moon stag walks the woods at night, griffins nest in the mountains, a phoenix keeps to hot land, and the thunderbird comes with a storm.
+The mossback carries a garden. Fields near it grow faster.
+A phoenix that dies comes back out of its ashes.
+A unicorn ends poison and other ills. Its hair makes a draught that does the same.
+A griffin with a saddle flies: hold jump to rise.
+Feed them gold, embers or stars: golden apples and carrots, blaze powder and magma cream, chorus fruit and glow berries.
+"""

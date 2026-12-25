@@ -10,6 +10,7 @@ use crate::world;
 use flint_plugin::prelude::*;
 use flint_plugin::{info, warn};
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 pub const WRENCH: &str = "create:wrench";
 pub const GOGGLES: &str = "create:goggles";
@@ -30,7 +31,7 @@ type KnownRecipe = (crate::processing::Basin, crate::processing::HeatLevel, Opti
 pub struct Create {
     pub parts: crate::parts::Parts,
     /// The speed each part turns at (0 when overstressed).
-    pub speed: KeyMap<f32>,
+    pub speed: crate::parts::Speeds,
     /// The speed it would turn at, overstressed or not.
     pub theory: KeyMap<f32>,
     /// Each turning part's network: SU capacity, SU used.
@@ -41,6 +42,10 @@ pub struct Create {
     pub rng: u64,
     /// The fan's work on item entities: entity id -> (what, ticks left).
     pub fan_items: HashMap<i32, (crate::recipes::FanKind, i32)>,
+    /// The places between crushing wheels, and the versions of parts and speeds they go with.
+    pub crusher_pairs: (Option<(u64, u64)>, Rc<KeyMap<(Dir, f32)>>),
+    /// Where hoppers stand in the land in play, as Flint tells (`on_followed_blocks`).
+    pub hoppers: HashSet<Key, state::QuickHash>,
     /// The last tick each player used something, so one click counts once.
     last_use: HashMap<i32, u64>,
     pub cannon_ready: HashMap<i32, u64>,
@@ -1151,6 +1156,7 @@ impl Plugin for Create {
             .usage("/create [give|info [x y z]]")
             .register()?;
         server::hear_changes(&heard())?;
+        server::follow_blocks(&[crate::inv::HOPPER], false)?;
         server::schedule(1, 1);
         info!("Create is ready: {} kinetic parts in the world", me.parts.len());
         Ok(me)
@@ -1158,6 +1164,20 @@ impl Plugin for Create {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.tick();
+        Outcome::Allow
+    }
+
+    /// (Told before the timer of the tick after a block changed: a timer knows of every hopper there is.)
+    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
+        for b in blocks {
+            match b.news {
+                BlockNews::Here | BlockNews::Turned => self.hoppers.insert(state::key(&b.pos)),
+                BlockNews::Gone => self.hoppers.remove(&state::key(&b.pos)),
+                // (Machines run on for a while in land that is no longer in play. Whoever goes by
+                // this looks at the block itself, so a hopper that went meanwhile does no harm.)
+                BlockNews::Away => false,
+            };
+        }
         Outcome::Allow
     }
 
