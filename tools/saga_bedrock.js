@@ -159,6 +159,18 @@ async function main() {
     save(f, tab.replace(' ', '_'))
     check(`the page ${tab}`, flat(f).includes(has), f)
   }
+  // The server refuses a form with a button of more than 256 letters, so a quest with much to say
+  // would keep the whole journal shut.
+  for (const quest of ['first_night', 'inn', 'the_stone', 'the_archive']) {
+    form = undefined
+    await run(`/saga goto ${quest}`, 600)
+    form = undefined
+    await run('/saga')
+    f = await shown()
+    const longest = Math.max(0, ...((f && f.buttons) || []).map(b => b.text.length))
+    check(`the journal opens in ${quest}`, longest > 100 && longest <= 256, longest)
+    if (quest === 'inn') save(f, 'journal_long')
+  }
   form = undefined
   // The next quest asks for wood, which is in no place: whoever dies on the way is led back.
   await run('/saga goto first_night', 600)
