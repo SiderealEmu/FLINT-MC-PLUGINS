@@ -1,7 +1,7 @@
 //! The command, the answers players give, and what the owner's buttons set off.
 
 use crate::advancements::{self, Book, Shelf};
-use crate::folder::{find, runs};
+use crate::folder::{Folder, find, runs};
 use crate::hub;
 use crate::pages::{self, Pages};
 use crate::tutorials::{SCENES, Tutorials};
@@ -20,8 +20,8 @@ macro_rules! icons {
 
 /// A picture for each plugin with a page of ours, and one for the others.
 /// `tools/gen_panel_icons.py` draws them.
-const ICONS: [(&str, &[u8]); 29] = icons![
-    "armsmaster" "biometitles" "byways" "compendium" "create" "daybreak" "emberdeep" "embody" "emotes" "essentials" "fathoms" "guide" "handiwork" "heft" "horizons" "landmarks" "lastlight" "maps" "pangaea" "saga" "skills" "skywright"
+const ICONS: [(&str, &[u8]); 30] = icons![
+    "armsmaster" "biometitles" "byways" "compendium" "create" "daybreak" "emberdeep" "embody" "emotes" "essentials" "fathoms" "guide" "handiwork" "heft" "horizons" "landmarks" "lastlight" "maps" "pangaea" "pastimes" "saga" "skills" "skywright"
     "testbench" "tidewright" "uniquemobs" "waystones" "whatsit" "wildlands" "other"
 ];
 
@@ -64,6 +64,7 @@ struct Guide {
     tutorials: Tutorials,
     panels: Panels,
     shelf: Shelf,
+    folder: Folder,
     /// What clicks on the page each player has open do.
     acts: HashMap<i32, Vec<(Press, Act)>>,
     /// The last tick each player used the menu's item: one click can arrive as several events.
@@ -109,7 +110,7 @@ impl Guide {
     /// Calls `f` with the menu as this player sees it.
     fn menu<R>(&self, p: &Player, f: impl FnOnce(&Menu) -> R) -> R {
         let viewer = Viewer { bedrock: p.edition == Edition::Bedrock, manages: p.has_permission(MANAGE), owner: p.op_level >= OWNER, spoilers: self.config.spoilers };
-        let all = server::plugin_standings();
+        let all = self.folder.standings();
         let emote = (viewer.bedrock && self.emotes_open(&all)).then(|| hub::emote_opens(p));
         f(&Menu { all: &all, problems: &server::plugin_problems, pages: &self.pages, tutorials: &self.tutorials, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, emote, may_use: &|c| may_use(p, c) })
     }
@@ -122,7 +123,7 @@ impl Guide {
     fn switch_emote(&self, p: &Player, on: bool) {
         hub::set_emote(p, on);
         p.send_message(match on {
-            true if !self.emotes_open(&server::plugin_standings()) => "§cEmotes do not open the menu on this server.",
+            true if !self.emotes_open(&self.folder.standings()) => "§cEmotes do not open the menu on this server.",
             true => "§7An emote opens the menu now.",
             false => "§7Emotes no longer open the menu. §e/menu emote on§7 brings that back.",
         });
@@ -239,7 +240,7 @@ impl Guide {
         }
         let g = match p.edition {
             Edition::Java if self.config.g_key => " You can also press §eG§7.",
-            Edition::Bedrock if self.emotes_open(&server::plugin_standings()) => " Any emote opens it too.",
+            Edition::Bedrock if self.emotes_open(&self.folder.standings()) => " Any emote opens it too.",
             _ => "",
         };
         let known = format!("welcomed/{}", p.uuid);
@@ -310,7 +311,7 @@ impl Plugin for Guide {
         Command::new("tutorial").description("Moving pictures of how things work").usage("/tutorial [plugin or lesson]").alias("tutorials").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
-        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), shelf: Shelf::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
+        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), shelf: Shelf::default(), folder: Folder::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
     }
 
     fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {

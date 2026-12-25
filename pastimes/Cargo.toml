@@ -1,0 +1,17 @@
+[package]
+name = "pastimes"
+version = "0.1.0"
+edition = "2024"
+description = "Small things to do with the world: sit on chairs and logs, warm up at a fire, pet animals, knock on doors, high fives"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+feats = { workspace = true }
+flint-plugin = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
+worlds = { workspace = true }

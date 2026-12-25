@@ -1,6 +1,40 @@
 //! The plugins of the server as the menu needs them.
 
-use flint_plugin::{PluginStanding, PluginState};
+use flint_plugin::{PluginStanding, PluginState, server};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+/// How long what is known of the plugins is good for while the same ones run, in ticks. (One may
+/// add a command while it runs.)
+const GOOD_FOR: u64 = 200;
+
+struct Known {
+    read: u64,
+    running: Vec<String>,
+    all: Rc<Vec<PluginStanding>>,
+}
+
+/// How the plugins stood when that was last asked: with all their commands it is much to hand
+/// over, and which ones run is far less.
+#[derive(Default)]
+pub struct Folder(RefCell<Option<Known>>);
+
+impl Folder {
+    pub fn standings(&self) -> Rc<Vec<PluginStanding>> {
+        let running = server::plugins().into_iter().map(|p| p.id).collect();
+        self.kept(server::current_tick(), running, server::plugin_standings)
+    }
+
+    fn kept(&self, now: u64, running: Vec<String>, ask: impl FnOnce() -> Vec<PluginStanding>) -> Rc<Vec<PluginStanding>> {
+        let mut known = self.0.borrow_mut();
+        if let Some(k) = known.as_ref().filter(|k| k.running == running && now.saturating_sub(k.read) < GOOD_FOR) {
+            return k.all.clone();
+        }
+        let all = Rc::new(ask());
+        *known = Some(Known { read: now, running, all: all.clone() });
+        all
+    }
+}
 
 pub fn runs(p: &PluginStanding) -> bool {
     matches!(p.state, PluginState::Running)
@@ -66,6 +100,20 @@ pub mod tests {
             state,
             commands: vec![],
         }
+    }
+
+    #[test]
+    fn the_plugins_are_asked_for_again_when_others_run_or_after_a_while() {
+        let (folder, asked) = (Folder::default(), std::cell::Cell::new(0));
+        let stand = |now, running: &[&str]| {
+            folder.kept(now, running.iter().map(|r| r.to_string()).collect(), || {
+                asked.set(asked.get() + 1);
+                running.iter().map(|r| plugin(r, PluginState::Running, &[], &[])).collect()
+            });
+            asked.get()
+        };
+        assert_eq!([stand(5, &["bank", "maps"]), stand(204, &["bank", "maps"])], [1, 1]);
+        assert_eq!([stand(204, &["bank"]), stand(403, &["bank"]), stand(404, &["bank"])], [2, 2, 3]);
     }
 
     #[test]

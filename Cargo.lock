@@ -95,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "daybreak"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "flint-plugin 0.109.0",
  "serde_json",
@@ -286,7 +286,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.16"
+version = "0.1.18"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -487,6 +487,17 @@ dependencies = [
  "feats",
  "flint-plugin 0.67.0",
  "serde_json",
+]
+
+[[package]]
+name = "pastimes"
+version = "0.1.0"
+dependencies = [
+ "feats",
+ "flint-plugin 0.67.0",
+ "serde",
+ "toml",
+ "worlds",
 ]
 
 [[package]]

@@ -812,6 +812,7 @@ SCENES = {
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
     "waystones": (waystones, FLAT, []),
+    "pastimes": (everyday, FLAT, []),
     "whatsit": (everyday, FLAT, []),
     "wildlands": (None, LAND, []),
 }
