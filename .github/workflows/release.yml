@@ -52,7 +52,8 @@ jobs:
       HOLD_BACK: testbench handiwork cumulus caldera farsight seasons earshot tempest wilderkin
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
-      OLDER: ""
+      # groundswell: 0.5.0 needs plugin API 0.134; 83fa173a has 0.4.3 (API 0.114).
+      OLDER: groundswell=83fa173ab1b8bacc3dff6a60eab36bc367469a70
     steps:
       - uses: actions/checkout@v4
 
