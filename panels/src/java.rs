@@ -390,7 +390,11 @@ fn title(p: &Panel, page: usize, foot: &[Option<Card>; FOOT]) -> String {
     let tries = [usize::MAX, 40, 32, 26, 22, 18, 14, 10, 6];
     let mut all = tries.iter().map(|letters| write_title(p, page, foot, *letters));
     let first = all.next().unwrap_or_default();
-    if fits(&first) { first } else { all.find(|t| fits(t)).unwrap_or(first) }
+    if fits(&first) {
+        return first;
+    }
+    // Were it still too long, what is lowest on the screen goes, as no screen would open at all.
+    all.find(|t| fits(t)).unwrap_or_else(|| write_title(p, page, foot, 0).chars().take(MOST).collect())
 }
 
 fn fits(title: &str) -> bool {

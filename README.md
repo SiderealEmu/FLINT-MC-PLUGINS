@@ -12,40 +12,43 @@ to install on their side.
 **Get them:** the [Releases page](https://github.com/SiderealEmu/FLINT-MC-PLUGINS/releases) has every plugin, one zip
 with all of them, and how to install them. They are pre-releases (betas) for now.
 
-| Plugin | What it is |
-|---|---|
-| [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places |
-| [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it |
-| [`byways`](byways) | Chance encounters on the road: 41 people, animals and odd things that call out to you, each with its own rules and end, and 17 more at the places of the other plugins, like the crew of a ghost ship |
-| [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used |
-| [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
-| [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java |
-| [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, thirteen kinds of buildings with a safe town among them, stronger monsters, three bosses and their gear |
-| [`embody`](embody) | See your own body, legs and armor when you look down; `/body` turns it off for you |
-| [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) |
-| [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
-| [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there |
-| [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land and high in storms, and boats and ships ride it |
-| [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner |
-| [`handiwork`](handiwork) | Workbenches with depth: furnaces, crafting tables and the like stand out of their blocks and show what lies in them and on them |
-| [`heft`](heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight |
-| [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet |
-| [`landmarks`](landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright |
-| [`lastlight`](lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear |
-| [`maps`](maps) | A minimap in the corner, a map that fills the screen with waypoints and zoom, and a live web map, flat and in 3D |
-| [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
-| [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives |
-| [`saga`](saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin |
-| [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
-| [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
-| [`testbench`](testbench) | For operators: an item with a list of tests to start, look at and answer with buttons; other plugins can add theirs |
-| [`tidewright`](tidewright) | Boats and submarines built out of blocks: rowed, sailed or driven by Create's shafts, and dry inside at the bottom of the sea |
-| [`torchlight`](torchlight) | Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around, on both editions |
-| [`townsfolk`](townsfolk) | Villages made new: eighteen kinds from hamlets to cities, also on the sea and below the ground, with more than 100 kinds of people, guards, goods of their own and pillager camps |
-| [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
-| [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals |
-| [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is |
-| [`wildlands`](wildlands) | 94 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves |
+| Plugin | What it is | Impact |
+|---|---|---|
+| [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places | 3 |
+| [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it | 1 |
+| [`byways`](byways) | Chance encounters on the road: 41 people, animals and odd things that call out to you, each with its own rules and end, and 17 more at the places of the other plugins, like the crew of a ghost ship | 2 |
+| [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used | 3 |
+| [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it | 5 |
+| [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java | 1 |
+| [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, thirteen kinds of buildings with a safe town among them, stronger monsters, three bosses and their gear | 4 |
+| [`embody`](embody) | See your own body, legs and armor when you look down; `/body` turns it off for you | 1 |
+| [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) | 1 |
+| [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands | 3 |
+| [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there | 2 |
+| [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land and high in storms, and boats and ships ride it | 6 |
+| [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner | 3 |
+| [`handiwork`](handiwork) | Workbenches with depth: furnaces, crafting tables and the like stand out of their blocks and show what lies in them and on them | 3 |
+| [`heft`](heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight | 5 |
+| [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet | 9 |
+| [`landmarks`](landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright | 3 |
+| [`lastlight`](lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear | 4 |
+| [`maps`](maps) | A minimap in the corner, a map that fills the screen with waypoints and zoom, and a live web map, flat and in 3D | 8 |
+| [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them | 4 |
+| [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives | 2 |
+| [`saga`](saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin | 5 |
+| [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards | 3 |
+| [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels | 5 |
+| [`testbench`](testbench) | For operators: an item with a list of tests to start, look at and answer with buttons; other plugins can add theirs | – |
+| [`tidewright`](tidewright) | Boats and submarines built out of blocks: rowed, sailed or driven by Create's shafts, and dry inside at the bottom of the sea | 3 |
+| [`cumulus`](cumulus) | A trial: clouds made of blocks in place of the game's flat ones, on both editions | 2 |
+| [`torchlight`](torchlight) | Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around, on both editions | 4 |
+| [`townsfolk`](townsfolk) | Villages made new: eighteen kinds from hamlets to cities, also on the sea and below the ground, with more than 100 kinds of people, guards, goods of their own and pillager camps | 2 |
+| [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot | 1 |
+| [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals | 3 |
+| [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is | 2 |
+| [`wildlands`](wildlands) | 94 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves | 3 |
+
+The impact says how heavy a plugin is on a server, from 1 (next to nothing) to 10 (very heavy).
 
 ## Building
 
@@ -60,7 +63,7 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `torchlight` for 0.113, and `create`, `essentials`,
+built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
 `skills`, `skywright` and `waystones` for 0.115.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
@@ -138,7 +141,7 @@ with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot
 Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays forty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
-`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
+`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/cumulus_bedrock.js` for Cumulus, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
 Compendium, and
 `tools/skills_bedrock.js` for the screens of Skills on Bedrock, `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same

@@ -63,7 +63,7 @@ macro_rules! measured {
     };
 }
 // (All but the Test Bench, which is only for trying things out.)
-measured!["armsmaster", "biometitles", "byways", "compendium", "create", "daybreak", "emberdeep", "embody", "emotes", "essentials", "fathoms", "groundswell", "guide", "handiwork", "heft", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "saga", "skills", "skywright", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands"];
+measured!["armsmaster", "biometitles", "byways", "compendium", "create", "cumulus", "daybreak", "emberdeep", "embody", "emotes", "essentials", "fathoms", "groundswell", "guide", "handiwork", "heft", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "saga", "skills", "skywright", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands"];
 
 /// How heavy a plugin is, from 1 to 10.
 pub fn impact(id: &str) -> Option<u8> {

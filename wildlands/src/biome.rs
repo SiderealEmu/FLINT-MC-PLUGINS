@@ -67,6 +67,8 @@ pub struct Biome {
     pub grass: Option<&'static str>,
     pub foliage: Option<&'static str>,
     pub water: &'static str,
+    /// How many blocks one sees under water.
+    pub sight: f32,
     pub fog: Option<&'static str>,
     pub sky: Option<&'static str>,
     pub music: Option<&'static str>,
@@ -90,6 +92,7 @@ pub fn biome(id: &'static str, like: &'static str, temperature: f32, downfall: f
         grass: None,
         foliage: None,
         water: "#3f76e4",
+        sight: 72.0,
         fog: None,
         sky: None,
         music: None,
@@ -114,6 +117,12 @@ impl Biome {
 
     pub fn water(mut self, color: &'static str) -> Self {
         self.water = color;
+        self
+    }
+
+    /// How many blocks one sees under water: 96 is the game's own, less is murky.
+    pub fn sight(mut self, blocks: f32) -> Self {
+        self.sight = blocks;
         self
     }
 
@@ -352,6 +361,11 @@ impl Biome {
         let mut attributes = Map::new();
         attributes.insert("minecraft:visual/sky_color".into(), self.sky.map_or_else(|| sky(self.temperature).into(), Value::from));
         attributes.insert("minecraft:gameplay/natural_mob_spawns".into(), json!({"modifier": "overlay", "argument": {"spawn_costs": {}, "spawns_by_category": spawns(self.mobs)}}));
+        // Under water all fades into a darker shade of its colour. (Daybreak's shaders go by the fog's
+        // start, as the game makes the end nearer for eyes that are new to the water.)
+        attributes.insert("minecraft:visual/water_fog_color".into(), darker(self.water).into());
+        attributes.insert("minecraft:visual/water_fog_start_distance".into(), json!(-self.sight / 12.0));
+        attributes.insert("minecraft:visual/water_fog_end_distance".into(), json!(self.sight));
         if let Some(f) = self.fog {
             attributes.insert("minecraft:visual/fog_color".into(), f.into());
         }
@@ -410,6 +424,13 @@ fn sky(temperature: f32) -> String {
         (255.0 * (1.0 - s * k.min(4.0 - k).clamp(0.0, 1.0))) as u8
     };
     format!("#{:02x}{:02x}{:02x}", f(5.0), f(3.0), f(1.0))
+}
+
+/// A colour (`#rrggbb`) at two thirds of its brightness.
+fn darker(color: &str) -> String {
+    let c = u32::from_str_radix(&color[1..], 16).unwrap();
+    let [_, r, g, b] = c.to_be_bytes().map(|x| (x as u32 * 2 / 3) as u8);
+    format!("#{r:02x}{g:02x}{b:02x}")
 }
 
 /// The mobs that spawn, by category: name, weight, and how many together.

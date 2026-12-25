@@ -27,8 +27,16 @@ measured on, are in the project's files under `performance/baseline/`.
    fewer and larger calls win. `longest_us` is as important as the average: one call of 50 ms is a hitch.
    If the server is what is slow (a call of the API that takes long, or one that is missing, such as asking for
    many things at once), the change belongs in Flint.
-   When one call does many things, time its parts in a scratch copy of the plugin (`std::time::Instant` around each, a line
-   in the log every 400 ticks) before changing any of them. The guess is often wrong.
+   When one call does many things, look closely before changing any of them, as the guess is often wrong. Flint (95562fb8 or
+   newer) tells which calls to the server and which of the plugin's own functions take the time:
+
+       CARGO_PROFILE_RELEASE_STRIP=debuginfo cargo build --release --target wasm32-wasip2 -p <plugin> --target-dir /tmp/named
+       tools/perf.py ../FLINT-MC/tools closely <plugin> now=<flint>,/tmp/named/wasm32-wasip2/release
+
+   It sets the plugin's scene up and has the console type `/plugins times <plugin> 20`. Without that variable the functions
+   have no names, and with it the file is 10 to 25% larger, so it is for this only: files for servers and releases are built as
+   ever. Work on other cores (`run_job`, land) is not in it. For times to the microsecond put `std::time::Instant` around
+   the parts in a scratch copy of the plugin.
 
    What was found before, so look for it first: `entities_near` once for every player of a crowd (`crowd::groups`, or `crowd::balls` where those groups still overlap); `online_players` for
    every machine or every item; `entity_data` of the same entities again and again; the whole inventory read for

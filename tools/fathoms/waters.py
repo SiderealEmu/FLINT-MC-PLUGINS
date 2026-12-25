@@ -98,9 +98,9 @@ def save(biome, name, draw, variants):
 
 
 class Biome:
-    def __init__(self, id, title, like, water, fog, ground, sky=None, clear=None, particles=None, temperature=.5, keep=(), spawns=None):
+    def __init__(self, id, title, like, water, fog, ground, sky=None, clear=72, particles=None, temperature=.5, keep=(), spawns=None):
         """`keep`: features of the vanilla biome in the last step that stay. `clear`: how far one
-        sees under water, next to what is usual."""
+        sees under water, in blocks (96 is usual)."""
         self.id = id
         BIOMES[id] = title
         b = json.load(open(f'{VANILLA}/worldgen/biome/{like}.json'))
@@ -108,8 +108,9 @@ class Biome:
         b['effects']['water_color'] = water
         b['temperature'] = temperature
         a['minecraft:visual/water_fog_color'] = fog
-        if clear:
-            a['minecraft:visual/water_fog_end_distance'] = {'argument': clear, 'modifier': 'multiply'}
+        # (Plain numbers, which Bedrock's fog is made from as well. Daybreak's shaders go by the start.)
+        a['minecraft:visual/water_fog_start_distance'] = -clear / 12
+        a['minecraft:visual/water_fog_end_distance'] = clear
         if particles:
             a['minecraft:visual/ambient_particles'] = {'argument': [{'particle': {'type': mc(particles[0])}, 'probability': particles[1]}], 'modifier': 'append'}
         if spawns:
@@ -211,7 +212,7 @@ def bone(axis):
 # ================================================================ the nine
 def abyssal_plain():
     ooze = {'clay': 5, 'light_gray_concrete_powder': 2, 'gravel': 1}
-    b = Biome('abyssal_plain', 'Abyssal Plain', 'deep_ocean', '#1d3f73', '#04091c', ['light_gray_concrete_powder:0.25..9', 'mud:-0.5..-0.2', 'gravel:-9..-0.75', 'clay'], clear=.8, particles=('white_ash', .01))
+    b = Biome('abyssal_plain', 'Abyssal Plain', 'deep_ocean', '#1d3f73', '#04091c', ['light_gray_concrete_powder:0.25..9', 'mud:-0.5..-0.2', 'gravel:-9..-0.75', 'clay'], clear=64, particles=('white_ash', .01))
 
     def nodules(c, r):  # lumps of metal that lie about on the ooze
         for _ in range(r.randint(5, 11)):
@@ -242,7 +243,7 @@ LAMPS = ['verdant_froglight[axis=y]', 'ochre_froglight[axis=y]', 'pearlescent_fr
 
 
 def lantern_deep():
-    b = Biome('lantern_deep', 'Lantern Deep', 'deep_lukewarm_ocean', '#173a6e', '#080c33', ['sculk:0.45..9', 'blackstone:-9..-0.6', 'mud:-0.6..-0.05', 'black_concrete_powder'], clear=1.1, particles=('glow', .004))
+    b = Biome('lantern_deep', 'Lantern Deep', 'deep_lukewarm_ocean', '#173a6e', '#080c33', ['sculk:0.45..9', 'blackstone:-9..-0.6', 'mud:-0.6..-0.05', 'black_concrete_powder'], clear=90, particles=('glow', .004))
 
     def polyp(c, r):  # a stem with a bowl of light, arms round it
         h, lamp = r.randint(5, 14), r.choice(LAMPS[:4])
@@ -274,7 +275,7 @@ def lantern_deep():
 
 
 def smoker_fields():
-    b = Biome('smoker_fields', 'Smoker Fields', 'deep_ocean', '#2b4a4d', '#0c1212', ['magma_block:-0.04..0.05', 'black_concrete_powder:0.35..9', 'basalt:-9..-0.4', 'blackstone:0.05..0.35', 'smooth_basalt'], clear=.75, temperature=.8, particles=('ash', .02))
+    b = Biome('smoker_fields', 'Smoker Fields', 'deep_ocean', '#2b4a4d', '#0c1212', ['magma_block:-0.04..0.05', 'black_concrete_powder:0.35..9', 'basalt:-9..-0.4', 'blackstone:0.05..0.35', 'smooth_basalt'], clear=36, temperature=.8, particles=('ash', .02))
     rock = {'basalt[axis=y]': 5, 'smooth_basalt': 3, 'blackstone': 3, 'raw_copper_block': .25, 'raw_iron_block': .25, 'yellow_terracotta': .4}
 
     def smoker(c, r):
@@ -339,7 +340,7 @@ def whalefall_flats():
 
 
 def titan_kelp_forest():
-    b = Biome('titan_kelp_forest', 'Titan Kelp Forest', 'deep_cold_ocean', '#2c7a66', '#0a3a30', ['moss_block:0.4..9', 'gravel:-9..-0.35', 'clay:-0.1..0', 'sand'], clear=1.15)
+    b = Biome('titan_kelp_forest', 'Titan Kelp Forest', 'deep_cold_ocean', '#2c7a66', '#0a3a30', ['moss_block:0.4..9', 'gravel:-9..-0.35', 'clay:-0.1..0', 'sand'], clear=52)
     blade = {'jungle_leaves[distance=1,persistent=true,waterlogged=true]': 3, 'azalea_leaves[distance=1,persistent=true,waterlogged=true]': 1}
 
     def titan(high):
@@ -380,7 +381,7 @@ CORALS = ['tube', 'brain', 'bubble', 'fire', 'horn']
 
 def pearl_shoals():
     fish = {'water_ambient': [{'type': 'minecraft:tropical_fish', 'count': 8, 'weight': 25}, {'type': 'minecraft:pufferfish', 'count': 1, 'weight': 3}]}
-    b = Biome('pearl_shoals', 'Pearl Shoals', 'lukewarm_ocean', '#5fd3e8', '#2f9ec0', ['calcite:0.55..0.75', 'white_concrete_powder:0.05..0.3', 'sand'], clear=1.4, temperature=.8, spawns=fish)
+    b = Biome('pearl_shoals', 'Pearl Shoals', 'lukewarm_ocean', '#5fd3e8', '#2f9ec0', ['calcite:0.55..0.75', 'white_concrete_powder:0.05..0.3', 'sand'], clear=136, temperature=.8, spawns=fish)
 
     def clam(c, r):  # open, a pearl in it
         e = r.choice([-1, 1])
@@ -412,7 +413,7 @@ def pearl_shoals():
 
 
 def drowned_wood():
-    b = Biome('drowned_wood', 'Drowned Wood', 'ocean', '#4b6b52', '#1c3327', ['moss_block:0.35..9', 'mud:-9..-0.3', 'coarse_dirt:-0.3..-0.05', 'rooted_dirt'], clear=.8)
+    b = Biome('drowned_wood', 'Drowned Wood', 'ocean', '#4b6b52', '#1c3327', ['moss_block:0.35..9', 'mud:-9..-0.3', 'coarse_dirt:-0.3..-0.05', 'rooted_dirt'], clear=28)
 
     def snag(c, r):  # a dead tree that still stands
         h = r.randint(8, 15)
@@ -448,7 +449,7 @@ def drowned_wood():
 
 
 def frost_deep():
-    b = Biome('frost_deep', 'Frost Deep', 'deep_frozen_ocean', '#3b6fb8', '#123060', ['snow_block:0.3..9', 'packed_ice:-0.12..0.02', 'gravel:-9..-0.4', 'light_blue_concrete_powder:-0.4..-0.3', 'gravel'], clear=1.2, temperature=0, particles=('snowflake', .003))
+    b = Biome('frost_deep', 'Frost Deep', 'deep_frozen_ocean', '#3b6fb8', '#123060', ['snow_block:0.3..9', 'packed_ice:-0.12..0.02', 'gravel:-9..-0.4', 'light_blue_concrete_powder:-0.4..-0.3', 'gravel'], clear=88, temperature=0, particles=('snowflake', .003))
     ice = {'packed_ice': 4, 'blue_ice': 2}
 
     def spire(c, r):
@@ -474,7 +475,7 @@ def frost_deep():
 
 
 def sargasso_sea():
-    b = Biome('sargasso_sea', 'Sargasso Sea', 'deep_lukewarm_ocean', '#3f9a8c', '#1a5a55', ['gravel:-9..-0.45', 'clay:0.4..0.7', 'sand'], temperature=.7, clear=1.1, keep=('seagrass_deep_warm', 'kelp_warm'))
+    b = Biome('sargasso_sea', 'Sargasso Sea', 'deep_lukewarm_ocean', '#3f9a8c', '#1a5a55', ['gravel:-9..-0.45', 'clay:0.4..0.7', 'sand'], temperature=.7, clear=44, keep=('seagrass_deep_warm', 'kelp_warm'))
     weed = {'azalea_leaves[distance=1,persistent=true,waterlogged=true]': 5, 'flowering_azalea_leaves[distance=1,persistent=true,waterlogged=true]': 1, 'mangrove_leaves[distance=1,persistent=true,waterlogged=true]': 3}
 
     def mat(c, r):  # 0 is the water's top block
