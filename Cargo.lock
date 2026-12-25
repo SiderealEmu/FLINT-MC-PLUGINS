@@ -333,7 +333,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.22"
+version = "0.1.23"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -598,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "crowd",
  "dims",
