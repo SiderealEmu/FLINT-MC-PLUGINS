@@ -181,7 +181,8 @@ of tasks. `!name` in front of one means "only without the plugin `name`".
 * Publish `saga:did` with `<player uuid> <what> [number]` when a player did something. Quests ask for it
   with `did <what> <number>` (added up) or `most <what> <number>` (the most at once). `<plugin>:found/<place>` and
   `<plugin>:beat/<boss>` count for `find` and `beat` too, and so do advancements with these names.
-* Publish `saga:quests` with quests in the form above to bring your own.
+* Publish `saga:quests` with quests in the form above to bring your own, when your plugin starts and when you hear
+  `saga:quests?`, which Saga says when it starts. (`wilderkin/data/quests.toml` is an example.)
 * Ask `saga` `chapter` with a player's uuid for how far they are, or `hearth` for where the village is.
   `may_wake` with `<uuid> <boss>` answers `yes` if that player's story needs the boss now.
 

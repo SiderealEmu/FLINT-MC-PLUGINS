@@ -199,7 +199,9 @@ impl Wild {
         if sp.rarity == Rarity::Myth {
             feats::give(p, "wilderkin:legend");
         }
-        did(&p.uuid, &format!("befriended/{}", sp.id));
+        did(&p.uuid, "befriended");
+        // Skills has a skill for that.
+        server::publish("skills:add_xp", &format!("{} Taming {}", p.uuid, 150 * sp.meals()));
         true
     }
 
@@ -231,7 +233,7 @@ impl Wild {
         server::give_experience(p.id, 4);
         p.send_action_bar(&format!("§d{} has a young one!", called(e, sp)));
         feats::give(p, "wilderkin:young");
-        did(&p.uuid, &format!("bred/{}", kind.id));
+        did(&p.uuid, "bred");
     }
 
     /// A player clicked one of ours. True: that was all there is to the click.

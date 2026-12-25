@@ -52,6 +52,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), spiders, creepers and undead with shapes and tricks of their own, mini-bosses with gear, traits and loot, and a giant spider | 3 |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals | 3 |
 | [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is | 2 |
+| [`wilderkin`](wilderkin) | Eighty-two new animals in the lands they belong to, from deer, boars and elephants to a griffin: feed, befriend, brush, ride and breed them, have them do tricks, and note down each one you meet | 5 |
 | [`wildlands`](wildlands) | 94 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves | 3 |
 
 The impact says how heavy a plugin is on a server, from 1 (next to nothing) to 10 (very heavy).
@@ -70,7 +71,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` for 0.119, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115 (as is `homegrown`), `caldera` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
+`skills`, `skywright` and `waystones` for 0.115 (as are `homegrown` and `wilderkin`), `caldera` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
@@ -147,7 +148,7 @@ with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot
 Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays forty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/caldera_bot.py` (and `tools/caldera_bedrock.js`) for Caldera, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/uniquemobs_bot.py`, `tools/uniquemobs_beasts_bot.py` (and `tools/uniquemobs_bedrock.js`) for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
-`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/earshot_bot.py` (and `tools/earshot_bedrock.js`) for Earshot, `tools/seasons_bot.py` (and `tools/seasons_bedrock.js`) for Seasons, `tools/cumulus_bedrock.js` for Cumulus, `tools/farsight_bot.py` for Farsight, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/homegrown_bot.py` (and `tools/homegrown_bedrock.js`) for Homegrown, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
+`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/earshot_bot.py` (and `tools/earshot_bedrock.js`) for Earshot, `tools/seasons_bot.py` (and `tools/seasons_bedrock.js`) for Seasons, `tools/cumulus_bedrock.js` for Cumulus, `tools/farsight_bot.py` for Farsight, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/homegrown_bot.py` (and `tools/homegrown_bedrock.js`) for Homegrown, `tools/handiwork_bot.py` for Handiwork, `tools/wilderkin_bot.py` (and `tools/wilderkin_bedrock.js`) for Wilderkin, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
 Compendium, and
 `tools/skills_bedrock.js` for the screens of Skills on Bedrock, `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same

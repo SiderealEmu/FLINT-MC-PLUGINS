@@ -149,7 +149,7 @@ pub fn is_night() -> bool {
 
 /// Tell the story plugin (if there is one) that a player did something worth a quest.
 pub fn did(uuid: &str, what: &str) {
-    server::publish("saga:did", &format!("{uuid} animal:{what} 1"));
+    server::publish("saga:did", &format!("{uuid} wilderkin:{what} 1"));
 }
 
 /// Something small in a player's hands, or at their feet if those are full.

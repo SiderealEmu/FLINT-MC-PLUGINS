@@ -21,6 +21,9 @@ enum Later {
 /// The look tests for Test Bench.
 const LOOKS: [&str; 2] = [include_str!("../data/test_parade.toml"), include_str!("../data/test_friends.toml")];
 
+/// Quests for Saga, whose people ask about the animals.
+const QUESTS: &str = include_str!("../data/quests.toml");
+
 pub struct Wilderkin {
     wild: Wild,
     sky: Sky,
@@ -117,6 +120,7 @@ impl Plugin for Wilderkin {
         server::publish("seasons:ask", "");
         server::publish("tempest:ask", "");
         LOOKS.iter().for_each(|t| server::publish("testbench:test", t));
+        server::publish("saga:quests", QUESTS);
         Ok(Wilderkin { wild: Wild::new(cfg, server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |t| t.as_nanos() as u64)), sky: Sky::default(), notes: Notes::default(), later: Vec::new(), used: HashMap::new(), riders: HashMap::new(), wings: None })
     }
 
@@ -136,6 +140,10 @@ impl Plugin for Wilderkin {
         let read = match topic.as_str() {
             "seasons:now" => self.sky.seasons(&payload),
             "tempest:storms" => self.sky.storms(&payload),
+            "saga:quests?" => {
+                server::publish("saga:quests", QUESTS);
+                Ok(())
+            }
             "testbench:tests?" => {
                 LOOKS.iter().for_each(|t| server::publish("testbench:test", t));
                 Ok(())

@@ -36,10 +36,11 @@ pub fn saw(p: &Player, sp: &Species) {
     feats::give(p, "wilderkin:met");
     if sp.rarity == Rarity::Myth {
         feats::step(p, "wilderkin:legends", sp.id);
+        did(&p.uuid, "legend");
     } else if !sp.is_myth() {
         feats::step(p, "wilderkin:every", sp.id);
     }
-    did(&p.uuid, &format!("met/{}", sp.id));
+    did(&p.uuid, "met");
 }
 
 pub fn has(uuid: &str, id: &str) -> bool {
