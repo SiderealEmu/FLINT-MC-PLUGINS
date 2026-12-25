@@ -6,6 +6,7 @@ use crate::plugin::Waystones;
 use crate::store::{Access, Memorial, Pick, Point, Power, Spot, pos, spot, up};
 use crate::travel::{Dest, Spotted, Via, landing, move_entity, passable, stays_put};
 use flint_plugin::prelude::*;
+use std::collections::BTreeSet;
 
 /// A stone a player is putting up. It is finished a tick later, when nothing (another
 /// plugin's protection, say) has stopped it.
@@ -32,6 +33,15 @@ pub fn clear_models(at: Location) {
             server::remove_entity(e.id);
         }
     }
+}
+
+/// With more plates and portals than this it is cheaper to look at every player there is than
+/// around each of them.
+const FEW: usize = 8;
+
+/// The middle of the room above a plate, where one stands on it.
+fn above(plate: &Point) -> Location {
+    pos(up(plate.at, 1)).center().offset(0.0, -0.3, 0.0)
 }
 
 fn crystal_place(p: &Point) -> Location {
@@ -234,16 +244,29 @@ impl Waystones {
     // ----- players on plates and in portals -----
 
     fn tick_players(&mut self) {
-        if self.store.by_spot.is_empty() && self.store.portals.is_empty() {
-            return;
-        }
-        for p in server::online_players() {
+        for p in self.players_to_look_at() {
             if p.game_mode == GameMode::Spectator || p.health <= 0.0 {
                 continue;
             }
             self.on_plate(&p);
             self.in_portal(&p);
         }
+    }
+
+    /// Whoever may be on a plate or in a portal, or was when last looked at. To be told of every
+    /// player costs far more than to look around a few places.
+    fn players_to_look_at(&self) -> Vec<Player> {
+        if self.store.plates.len() + self.store.portals.len() > FEW {
+            return server::online_players();
+        }
+        let mut ids: BTreeSet<i32> = self.standing.keys().chain(self.stay.keys()).chain(self.passed.keys()).copied().collect();
+        // (Both are a little more than `plate_under` and `in_portal` go by.)
+        let plates = self.store.plates.iter().filter_map(|id| self.store.points.get(id)).map(|p| (above(p).offset(0.0, -0.6, 0.0), 1.1));
+        let portals = self.store.portals.iter().map(|q| (q.at.offset(0.0, -1.0, 0.0), 1.6));
+        for (at, reach) in plates.chain(portals) {
+            ids.extend(server::entities_near(at, reach).into_iter().filter(Entity::is_player).map(|e| e.id));
+        }
+        ids.into_iter().filter_map(server::get_player).collect()
     }
 
     fn plate_under(&self, l: &Location) -> Option<&Point> {
@@ -304,20 +327,21 @@ impl Waystones {
 
     /// Mobs and dropped items on plates near players.
     fn tick_entities(&mut self) {
-        let players = server::online_players();
-        let plates: Vec<Point> = self
-            .store
-            .points
-            .values()
-            .filter(|p| p.part == Part::Plate && !p.packed)
-            .filter(|p| players.iter().any(|q| q.location.distance(&pos(p.at).center()) < 40.0))
-            .cloned()
-            .collect();
+        if self.store.plates.is_empty() && self.waiting.is_empty() {
+            return;
+        }
+        // Asked for when something is on a plate, or when there are too many to look at them all.
+        let mut players = (self.store.plates.len() > FEW).then(server::online_players);
+        let near = |players: &[Player], p: &Point| players.iter().any(|q| q.location.distance(&pos(p.at).center()) < 40.0);
+        let plates: Vec<Point> = self.store.plates.iter().filter_map(|id| self.store.points.get(id)).filter(|p| players.as_ref().is_none_or(|all| near(all, p))).cloned().collect();
         let mut seen = std::collections::HashSet::new();
         for plate in plates {
-            for e in server::entities_near(pos(up(plate.at, 1)).center().offset(0.0, -0.3, 0.0), 0.9) {
+            for e in server::entities_near(above(&plate), 0.9) {
                 if stays_put(&e.kind) || self.plate_under(&e.location).is_none_or(|p| p.id != plate.id) {
                     continue;
+                }
+                if !near(players.get_or_insert_with(server::online_players), &plate) {
+                    break;
                 }
                 seen.insert(e.id);
                 let since = match self.waiting.get(&e.id) {

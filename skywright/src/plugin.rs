@@ -499,8 +499,11 @@ pub struct Skywright {
     last_use: HashMap<i32, u64>,
     /// Where whoever is aboard was a second ago, and how far they flew since it was last told.
     flown: HashMap<i32, (Location, f64)>,
-    /// Which places around each ship (by its number) hulls can pass, remembered for a second.
+    /// Which places around each ship (by its number) hulls can pass. Once a second she hears
+    /// which chunks changed.
     open: HashMap<i64, Air>,
+    /// The last change of chunks heard of in each dimension.
+    changes: HashMap<Dimension, u64>,
     /// How near somebody must be for a ship to be shown.
     reach: near::Reach,
     /// Where the server put a ship's entities away before she could be taken out of the
@@ -802,19 +805,36 @@ impl Skywright {
 
     // ---------- flying ----------
 
+    /// Forgets the places around a ship whose chunks have changed.
+    fn refresh_air(&mut self, i: usize) {
+        let ship = &self.ships[i];
+        if !ship.awake() {
+            self.open.remove(&ship.id);
+        } else if let Some(air) = self.open.get_mut(&ship.id) {
+            let news = server::changed_chunks(ship.dimension, air.since);
+            air.forget(&news.chunks.iter().map(|c| [c.x, c.z]).collect(), news.upto);
+            self.changes.insert(ship.dimension, news.upto);
+        }
+    }
+
     /// Whether anything stands in the way of a ship at `m`.
     fn blocked(open: &mut Air, ship: &Ship, m: &Motion) -> bool {
         let placing = Placing::of(m);
+        open.new_turn();
         ship.skin.iter().any(|&c| {
             let [x, y, z] = placing.place(c);
             let rim = |v: f64, r: f64| [(v - r).floor() as i32, (v + r).floor() as i32];
             let (xs, ys, zs) = (rim(x, 0.35), rim(y, 0.45), rim(z, 0.35));
+            if open.all_open([xs[0], ys[0], zs[0]], [xs[1], ys[1], zs[1]]) {
+                return false;
+            }
             let ends = |v: [i32; 2]| if v[0] == v[1] { 1 } else { 2 };
             (0..ends(xs)).any(|i| {
                 (0..ends(ys)).any(|j| {
                     (0..ends(zs)).any(|k| {
                         let at = [xs[i], ys[j], zs[k]];
-                        !open.is_open(at, || blocks::is_open(&server::get_block(BlockPos::in_dimension(ship.dimension, at[0], at[1], at[2]))))
+                        let pos = BlockPos::in_dimension(ship.dimension, at[0], at[1], at[2]);
+                        !open.is_open(at, || server::is_loaded(pos), || blocks::is_open(&server::get_block(pos)))
                     })
                 })
             })
@@ -886,7 +906,7 @@ impl Skywright {
         }
 
         // Move all at once if nothing is in the way, else each way that is still free.
-        let open = self.open.entry(ship.id).or_default();
+        let open = self.open.entry(ship.id).or_insert_with(|| Air::after(self.changes.get(&ship.dimension).copied().unwrap_or(0)));
         let mut to = Motion { yaw: m.yaw + m.spin, ..m };
         for a in 0..3 {
             to.pos[a] += m.vel[a];
@@ -973,7 +993,7 @@ impl Skywright {
         let Some(mut course) = ship.course.take() else { return };
         let (was, from) = (ship.motion, course.next);
         let to = course.step(&was, ship.rig.ahead);
-        let open = self.open.entry(ship.id).or_default();
+        let open = self.open.entry(ship.id).or_insert_with(|| Air::after(self.changes.get(&ship.dimension).copied().unwrap_or(0)));
         let still = to.pos == was.pos && to.yaw == was.yaw;
         if still || !Self::blocked(open, ship, &to) || Self::blocked(open, ship, &was) {
             course.moved();
@@ -1636,7 +1656,7 @@ impl Plugin for Skywright {
         for i in 0..self.ships.len() {
             // Not all in one tick, and not in the one with the work above.
             if (self.tick + self.ships[i].id as u64 * 7) % 20 == 5 {
-                self.open.remove(&self.ships[i].id);
+                self.refresh_air(i);
             }
             if !self.ships[i].lifting.is_empty() {
                 if self.ships[i].awake() {
