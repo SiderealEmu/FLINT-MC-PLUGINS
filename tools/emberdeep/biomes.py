@@ -14,6 +14,13 @@ def tri(n): return T('trapezoid', min=-n, max=n, plateau=0)
 def count(n): return T('count', count=n)
 def rarity(n): return T('rarity_filter', chance=n)
 def offset(y, x=0, z=0): return T('offset', x=x, y=y, z=z)
+
+
+def down(n):
+    """So many blocks down: in steps, as one may go 16 at most (the server does not start with more)."""
+    return [offset(-min(16, n - i)) for i in range(0, n, 16)]
+
+
 def tag(t, y=0): return T('matching_block_tag', tag=mc(t), offset=[0, y, 0])
 def blocks(b, y=0): return T('matching_blocks', blocks=[mc(x) for x in b] if isinstance(b, (list, tuple)) else mc(b), offset=[0, y, 0])
 def every(*p): return T('all_of', predicates=list(p))
@@ -59,7 +66,7 @@ def stand(name, shapes, sink=2, layers=1, chance=1, room=6):
 
 def hang(name, shapes, n=6):
     """Templates hanging from the roof; each is moved down by its own height."""
-    alts = [{'data': {'feature': T('template', templates=[{'data': {'id': i}, 'weight': 1}]), 'placement': [offset(2 - s[1])]}, 'weight': 1} for i, s in VARIANTS[shapes]]
+    alts = [{'data': {'feature': T('template', templates=[{'data': {'id': i}, 'weight': 1}]), 'placement': down(s[1] - 2)}, 'weight': 1} for i, s in VARIANTS[shapes]]
     placed(name, T('weighted_random_selector', features=alts), [count(n), SQUARE, ANY, need(AIR), *ROOF, need(every(tag('air', -4), tag('air', -9), tag('air', -13)))])
 
 

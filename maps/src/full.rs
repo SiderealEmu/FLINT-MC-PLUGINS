@@ -240,6 +240,8 @@ pub struct Full {
     /// The menu, or a form, is over it: what its buttons do.
     menu: Option<HashMap<Press, Act>>,
     shown: Vec<u32>,
+    /// Some of its land was still on its way when it was drawn last.
+    gaps: bool,
 }
 
 impl Maps {
@@ -277,6 +279,7 @@ impl Maps {
             jump: true,
             menu: None,
             shown: Vec::new(),
+            gaps: false,
         };
         self.full.insert(p.id, full);
         if let Err(e) = self.draw_full(p, false) {
@@ -322,7 +325,7 @@ impl Maps {
             let bedrock = p.edition == Edition::Bedrock;
             let turn = self.tick + p.id as u64;
             // Bedrock draws a picture every three ticks at best, and has one size of pixels.
-            let due = if f.rest == 0 { turn.is_multiple_of(if bedrock { 3 } else { 2 }) } else { f.rest == REST || turn.is_multiple_of(20) };
+            let due = if f.rest == 0 || f.gaps { turn.is_multiple_of(if bedrock { 3 } else { 2 }) } else { f.rest == REST || turn.is_multiple_of(20) };
             if due {
                 let sharp = f.rest >= REST;
                 if let Err(e) = self.draw_full(p, sharp) {
@@ -467,7 +470,14 @@ impl Maps {
         let (dim, layer, place, from, held) = (f.dim, f.layer, f.place, f.from, f.held);
         let (w, h, side) = self.sheet(p);
         let bedrock = p.edition == Edition::Bedrock;
+        self.gaps = false;
         let mut land = self.full_land(dim, layer, &place, w, h, !sharp && !bedrock);
+        let gaps = self.gaps;
+        if gaps && sharp && !bedrock {
+            // Better all of it in less detail for now.
+            land = self.full_land(dim, layer, &place, w, h, true);
+        }
+        self.full.entry(p.id).and_modify(|f| f.gaps = gaps);
         common_colors(&mut land, COLORS);
         let mut pic = Picture { width: w, height: h, pixels: land };
         let world = dim_name(DIMENSIONS[dim as usize].0);
@@ -661,9 +671,14 @@ impl Maps {
     /// The height of the land at a place, where it is drawn.
     fn height(&mut self, dim: u8, x: i32, z: i32) -> Option<i32> {
         let side = SIDE as i32;
-        let t = self.render.tile((dim, Layer::Surface, 0, x.div_euclid(side), z.div_euclid(side)))?;
-        let c = t.cells[z.rem_euclid(side) as usize * SIDE + x.rem_euclid(side) as usize];
-        (c.block > 0).then_some(c.height as i32 + 1)
+        // While the closest tile is on its way, one farther out does: they show it already.
+        (0..ZOOMS).find_map(|zoom| {
+            let (x, z) = (x >> zoom, z >> zoom);
+            let k = (dim, Layer::Surface, zoom, x.div_euclid(side), z.div_euclid(side));
+            let t = if zoom == 0 { self.render.tile(k) } else { self.render.in_memory(k) }?;
+            let c = t.cells[z.rem_euclid(side) as usize * SIDE + x.rem_euclid(side) as usize];
+            (c.block > 0).then_some(c.height as i32 + 1)
+        })
     }
 
     fn ask(&mut self, p: &Player, what: Asked, name: &str, icon: &str, color: Rgb) {

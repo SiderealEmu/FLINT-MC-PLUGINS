@@ -95,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "daybreak"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "flint-plugin 0.109.0",
  "serde_json",
@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "emberdeep"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
@@ -285,12 +285,21 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.15"
+version = "0.1.19"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
  "serde",
  "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "handiwork"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.111.0",
+ "serde",
  "toml",
 ]
 
@@ -417,7 +426,7 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "dims-newer",
  "flint-plugin 0.111.0",
@@ -480,6 +489,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pastimes"
+version = "0.1.0"
+dependencies = [
+ "feats",
+ "flint-plugin 0.67.0",
+ "serde",
+ "toml",
+ "worlds",
+]
+
+[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -522,7 +542,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "crowd",
  "dims",
@@ -718,7 +738,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "townsfolk"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "crowd",
  "flint-plugin 0.67.0",

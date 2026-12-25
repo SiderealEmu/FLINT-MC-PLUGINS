@@ -26,11 +26,41 @@ done = [
 reward = ["minecraft:bookshelf 6", "minecraft:lapis_lazuli 16", "xp 120"]
 
 [[quest]]
+id = "archive"
+title = "Somewhere Dry"
+chapter = 4
+giver = "corvin"
+after = ["library"]
+minutes = 35
+about = "Corvin came up with as many books as he could carry, and they are standing in the grass under his coat. He would like a roof over them. He keeps saying it doesn't have to be nice."
+offer = [
+  "I'm sorry about the pile. I could only carry two hundred, and I've put my coat over them, but I don't think the coat will do if it rains. Does it still rain?",
+  "It wouldn't have to be nice. Stone, if there is any, because of the damp. And shelves. I can lay a course of bricks, one of my students was a mason. He was bored, so we swapped lessons.",
+]
+yes = "Let's get them out of the grass"
+stood = [
+  "Do come in. Mind the third shelf, it's holding up the fourth.",
+  "They built all this for some old books. Nobody even asked me what was in them. I find that I... well. Please, sit down.",
+]
+during = "They're still dry. I counted them again. I count them rather a lot."
+steps = [
+  ["?hearth:archive:1 give minecraft:stone_bricks,minecraft:mossy_stone_bricks,minecraft:cracked_stone_bricks 48 corvin | Bring Corvin 48 stone bricks"],
+  ["build archive 1 | The walls (tap or use the site to help)", "?hearth:archive:2 give minecraft:bookshelf 6 corvin | Bring Corvin 6 bookshelves", "?hearth:archive:2 give #minecraft:planks 32 corvin | Bring Corvin 32 planks for the roof"],
+  ["build archive 2 | The roof and the shelves (tap or use the site to help)"],
+]
+say.voice1 = ["Corvin works in his good coat. He wipes every stone with his sleeve before he sets it."]
+done = [
+  "They're in. All two hundred. In order, too, I couldn't sleep.",
+  "I used to have a room like this. The window was on the other side. There was somebody who used to draw on the... It's a very good room. Thank you.",
+]
+reward = ["minecraft:book 8", "minecraft:lapis_lazuli 16", "xp 150"]
+
+[[quest]]
 id = "letters"
 title = "Letters That Bite"
 chapter = 4
 giver = "corvin"
-after = ["library"]
+after = ["archive"]
 minutes = 40
 about = "Corvin says an enchantment is only a word that somebody really meant. I have to learn to mean one."
 offer = [

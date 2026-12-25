@@ -1,6 +1,6 @@
 [package]
 name = "townsfolk"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "Townsfolk for Flint: villages of eighteen kinds, from a few houses to cities, with people, guards, goods and pillager camps of their own"
 authors = ["Flint MC plugins"]

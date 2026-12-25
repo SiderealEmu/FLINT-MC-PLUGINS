@@ -1,0 +1,32 @@
+id = "seats"
+name = "Pastimes: seats"
+about = "Chairs, logs and a fire to sit at"
+look = "Stand on open, flat ground. A fire appears in front of you with a chair, a slab, a log and a carpet round it. Empty your hand and click each to sit down. Jump or sneak to get up."
+start = [
+  "fill ~-3 ~ ~1 ~3 ~2 ~7 minecraft:air",
+  "setblock ~ ~ ~4 minecraft:campfire",
+  "setblock ~-2 ~ ~4 minecraft:oak_stairs[facing=west]",
+  "setblock ~2 ~ ~3 minecraft:stripped_spruce_log[axis=z]",
+  "setblock ~2 ~ ~4 minecraft:stripped_spruce_log[axis=z]",
+  "setblock ~-1 ~ ~6 minecraft:stone_slab[type=bottom]",
+  "setblock ~1 ~ ~6 minecraft:red_carpet",
+  "setblock ~3 ~ ~6 minecraft:oak_door[facing=south,half=lower,hinge=left]",
+  "setblock ~3 ~1 ~6 minecraft:oak_door[facing=south,half=upper,hinge=left]",
+]
+stop = ["fill ~-3 ~ ~1 ~3 ~2 ~7 minecraft:air"]
+[[ask]]
+name = "Height"
+about = "Do you sit on the seats?"
+answers = ["Yes, all", "Too high", "Too low", "Can't sit"]
+[[ask]]
+name = "Looking"
+about = "Do you face the fire when you sit down?"
+answers = ["Yes", "Not on all", "No"]
+[[ask]]
+name = "Getting up"
+about = "Do jump and sneak both get you up?"
+answers = ["Yes", "Only sneak", "Only jump", "Neither"]
+[[ask]]
+name = "Knocking"
+about = "Hit the door with an empty hand: does it knock?"
+answers = ["Yes", "No", "Too quiet"]

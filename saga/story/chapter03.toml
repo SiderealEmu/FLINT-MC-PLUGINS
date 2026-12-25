@@ -26,11 +26,41 @@ done = [
 reward = ["minecraft:redstone 16", "minecraft:emerald 5", "xp 60"]
 
 [[quest]]
+id = "workshop"
+title = "Hold This"
+chapter = 3
+giver = "orla"
+after = ["windmill"]
+minutes = 35
+about = "Orla can't teach me anything in a field. She wants a workshop, she has drawn it on the back of a jam label, and she wants bricks."
+offer = [
+  "Right, so, I can't work in a field. I put a spring down this morning and a sheep ate it. So we need a workshop. I've drawn it. That's not a stain, that's the wheel.",
+  "Bricks, first. Proper ones, clay, out of a furnace. Wood burns, and I've got a history with that. I'll put it up, and you hold things. You're good at holding things.",
+]
+yes = "Bricks. And I'll hold things"
+stood = [
+  "Oh, good, you found it. Don't touch the wheel. Or do, it's fine, it only goes round.",
+  "We put it up in a couple of days and I've already set fire to it once. Only a bit. Come in.",
+]
+during = "I'm timing you. I'm not, I haven't got a clock. I'd love a clock."
+steps = [
+  ["?hearth:workshop:1 give minecraft:brick 48 orla | Bring Orla 48 bricks from the furnace"],
+  ["build workshop 1 | The brick walls (tap or use the site to help)", "?hearth:workshop:2 give #minecraft:planks 32 orla | Bring Orla 32 planks for the roof", "?hearth:workshop:2 give minecraft:copper_ingot 12 orla | Bring Orla 12 copper for the wheel"],
+  ["build workshop 2 | The roof and the wheel (tap or use the site to help)"],
+]
+say.voice1 = ["Orla lays bricks very fast and swears at every fifth one. You can't work out what is wrong with the fifth one."]
+done = [
+  "It turns! Look at it! It's not connected to anything, it's not doing ANYTHING, and it turns!",
+  "Okay. Okay. Now I can teach you something. Wash your hands. No, don't, they'll only get dirty.",
+]
+reward = ["minecraft:redstone 16", "minecraft:iron_ingot 8", "xp 120"]
+
+[[quest]]
 id = "andesite"
 title = "Stone That Holds Iron"
 chapter = 3
 giver = "orla"
-after = ["windmill"]
+after = ["workshop"]
 minutes = 35
 about = "Orla says everything the Wayfarers built starts with the same boring grey metal. She made me touch it."
 offer = [

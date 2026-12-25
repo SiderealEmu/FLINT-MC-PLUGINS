@@ -19,7 +19,8 @@ use crate::shop;
 use crate::shows::{self, Shows, Wanted};
 use crate::smoke::Smoke;
 use crate::story::{Person, Post, Quest, Reward, Show, Story};
-use crate::village::{HOUSES, Stands, Village};
+use crate::village::{Stands, Village};
+use crate::works::{HOUSES, House};
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
 use panels::{Panels, Press};
@@ -93,6 +94,8 @@ pub struct Saga {
     homes: HashMap<String, u64>,
     /// When a player was last hurt.
     hurt: HashMap<i32, u64>,
+    /// When they last lent a hand.
+    hands: HashMap<i32, u64>,
     /// When they last talked: a click comes for each hand.
     spoke: HashMap<i32, u64>,
     shops: HashSet<u32>,
@@ -106,6 +109,7 @@ struct Seen<'a> {
     p: &'a Player,
     plugins: &'a HashSet<String>,
     gone: &'a HashSet<String>,
+    village: &'a Village,
     pockets: OnceCell<Vec<Option<ItemStack>>>,
 }
 
@@ -146,6 +150,9 @@ impl World for Seen<'_> {
     }
     fn tagged(&self, id: &str, tag: &str) -> bool {
         tagged(id, tag)
+    }
+    fn built(&self, house: &str, part: u32) -> u32 {
+        self.village.built(house, part as usize)
     }
 }
 
@@ -218,6 +225,9 @@ impl Saga {
 
     fn write_down(&mut self) {
         self.village.taken.save();
+        if self.village.at_work() {
+            self.village.save();
+        }
         for uuid in std::mem::take(&mut self.dirty) {
             let Some(s) = self.saves.get(&uuid) else { continue };
             if let Err(e) = serde_json::to_string(s).map_err(|e| e.to_string()).and_then(|t| storage::set(&format!("player/{uuid}"), t)) {
@@ -230,7 +240,15 @@ impl Saga {
 
     fn look_round(&mut self) {
         self.plugins = server::plugins().into_iter().map(|p| p.id).collect();
-        self.gone = self.places.gone();
+        self.gone = self.lacking();
+    }
+
+    /// The places this world does not have, and the parts of houses nobody has to bring anything
+    /// for any more.
+    fn lacking(&self) -> HashSet<String> {
+        let mut gone = self.places.gone();
+        gone.extend(self.village.paid());
+        gone
     }
 
     fn runs(&self, id: &str) -> bool {
@@ -241,7 +259,7 @@ impl Saga {
     fn note(&mut self, p: &Player, event: &Event) {
         self.save_of(&p.uuid);
         let Some(save) = self.saves.get_mut(&p.uuid).filter(|s| !s.active.is_empty() || matches!(event, Event::Chose(..))) else { return };
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
         let news = save.note(&self.story, event, &seen);
         if !news.is_empty() || matches!(event, Event::Chose(..)) {
             self.dirty.insert(p.uuid.clone());
@@ -252,7 +270,7 @@ impl Saga {
     fn begin(&mut self, p: &Player, id: &str) {
         let Some(q) = self.story.quest(id).cloned() else { return };
         self.save_of(&p.uuid);
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
         let Some(save) = self.saves.get_mut(&p.uuid) else { return };
         let before = save.chapter(&self.story);
         let news = save.begin(&self.story, id, &seen);
@@ -276,8 +294,11 @@ impl Saga {
 
     /// Says what came of something.
     fn tell(&mut self, p: &Player, news: Vec<News>) {
-        for n in news {
+        // Several steps at once, as when others have done them, are told as one.
+        let last = news.iter().rposition(|n| matches!(n, News::Next(_)));
+        for (i, n) in news.into_iter().enumerate() {
             match n {
+                News::Next(_) if last != Some(i) => {}
                 News::Further(_, text, have, of) => {
                     let done = have >= of;
                     let count = if of > 1 { format!(" §7{have}/{of}") } else { String::new() };
@@ -355,13 +376,18 @@ impl Saga {
         }
         server::play_sound("minecraft:ui.toast.challenge_complete", p.location, 0.7, 1.0, Some(p.id));
         self.scene(p, &q.end_scene, q);
-        for (house, after) in HOUSES {
-            if after == q.id {
-                self.village.want_house(house);
-            }
+        for h in HOUSES.iter().filter(|h| h.after == q.id) {
+            self.want_house(h);
         }
         self.write_down();
         self.boards.remove(&p.id);
+    }
+
+    /// A house belongs to the village from now on: its plot, or all of it where it was built before
+    /// this land was the Hearth's.
+    fn want_house(&mut self, h: &House) {
+        let whole = self.saves.values().any(|s| s.is_done(h.quest));
+        self.village.want_house(h, whole);
     }
 
     fn reward(&self, p: &Player, all: &[Reward]) {
@@ -549,6 +575,7 @@ impl Saga {
                 Goal::Give(_, _, who) if full => to_person(who),
                 Goal::Find(place) if !full => Some((self.places.at(place).map(|b| b.center()), screens::title_of(place))),
                 Goal::Beat(b) if !full => crate::goal::home_of(b).map(|h| (self.places.at(h).map(|b| b.center()), screens::title_of(h))),
+                Goal::Build(h, _) if !full => Some((self.village.spot(&format!("hearth:{h}"), ""), "The building site".into())),
                 Goal::Go(s, _) if !full => Some((self.site_at(s), self.story.site(s).map_or("The Hearth".into(), |s| s.name.clone()))),
                 Goal::Touch(s) if !full => {
                     let b = self.village.kept.sites.get(s);
@@ -577,7 +604,16 @@ impl Saga {
     /// Has whatever the story needs soon looked for or built.
     fn prepare(&mut self, p: &Player) {
         let Some(save) = self.saves.get(&p.uuid) else { return };
+        // Houses that were there before one had to build them, or for which there is no land.
         let r = |i: &str| self.runs(i);
+        let past = |id: &str| self.story.quests.iter().any(|q| q.after.iter().any(|a| a == id) && save.past(&format!("open:{}", q.id)));
+        let over: Vec<&str> = HOUSES.iter().filter(|h| self.story.quest(h.quest).is_some_and(|q| save.may_begin(q, &r)) && (self.village.is_homeless(h.name) || past(h.quest))).map(|h| h.quest).collect();
+        if !over.is_empty() {
+            for q in over {
+                self.pass(p, q);
+            }
+            return;
+        }
         let mut sites = HashSet::new();
         let mut wanted = HashSet::new();
         let mut want = |at: &str| match at.split_once(':') {
@@ -610,9 +646,9 @@ impl Saga {
         for post in self.story.people.iter().filter_map(|w| save.post(w)) {
             want(self.post_place(post));
         }
-        let done: Vec<&str> = HOUSES.iter().filter(|(_, after)| save.is_done(after)).map(|h| h.0).collect();
+        let done: Vec<&House> = HOUSES.iter().filter(|h| save.is_done(h.after)).collect();
         for h in done {
-            self.village.want_house(h);
+            self.want_house(h);
         }
         for s in sites {
             self.village.want_site(&s);
@@ -647,7 +683,7 @@ impl Saga {
         }
         let Some(save) = self.saves.get_mut(&p.uuid) else { return };
         save.follow(&self.story);
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
         let before = (save.active.clone(), save.biomes.len());
         let news = save.look(&self.story, &seen);
         if (&before.0, before.1) != (&save.active, save.biomes.len()) {
@@ -1033,7 +1069,9 @@ impl Saga {
                 // Whoever has a new place in the village walks there, if somebody is there to see it.
                 let spot = at.map(|l| l.block()).map(|b| (b.x, b.y, b.z));
                 let before = stood.insert((p.uuid.clone(), w.id.clone()), spot);
-                let comes = before.is_some_and(|b| b != spot) && at.is_some_and(|l| self.village.near(&l, 60.0));
+                // (Not whoever was there already, and only has a house now.)
+                let from = before.flatten().and_then(|b| self.village.plaza().map(|p| p.dim().at(b.0 as f64, b.1 as f64, b.2 as f64)));
+                let comes = before.is_some_and(|b| b != spot) && at.is_some_and(|l| self.village.near(&l, 60.0)) && !from.is_some_and(|l| self.village.near(&l, 60.0));
                 let Some(at) = at.filter(|l| l.dimension == p.location.dimension && flat(l, &p.location) < 90.0) else { continue };
                 let marked = last.is_some() && w.id == "corvin"
                     || !save.offers(&self.story, &w.id, day, &r).iter().all(|q| q.contract)
@@ -1066,6 +1104,7 @@ impl Saga {
             self.look(p, second, now);
         }
         self.arrange(players);
+        self.toil(now);
         if self.config.village.defended
             && let Some(home) = self.village.plaza().map(|b| b.middle())
         {
@@ -1110,27 +1149,66 @@ impl Saga {
         match self.village.work(&self.story) {
             Some(Stands::Hearth) => {
                 self.raise_stone();
-                for (h, after) in HOUSES {
-                    if self.saves.values().any(|s| s.is_done(after)) {
-                        self.village.want_house(h);
+                for h in &HOUSES {
+                    if self.saves.values().any(|s| s.is_done(h.after)) {
+                        self.want_house(h);
                     }
                 }
             }
-            Some(Stands::House(name)) => {
-                if let Some(b) = self.village.kept.houses.get(&name) {
-                    let at = b.middle();
-                    sound("minecraft:block.anvil.use", at, 2.0, 0.8);
-                    particles("minecraft:campfire_cosy_smoke", at, 40, 5.0, 0.02);
-                }
+            Some(Stands::House(name)) => self.finished(&name),
+            Some(Stands::Plot | Stands::Site) | None => {}
+        }
+        if self.village.at_work() {
+            for h in &HOUSES {
+                let paid = self.saves.values().map(|s| s.paid(&self.story, h)).max().unwrap_or(0);
+                self.village.pay(h, paid);
             }
-            Some(Stands::Site) | None => {}
+            self.village.stack();
         }
         if let Some(home) = self.village.plaza().map(|b| b.middle()) {
             self.places.work(&home, &self.village.taken);
-            let gone = self.places.gone();
+            let gone = self.lacking();
             if gone != self.gone {
                 self.gone = gone;
             }
+        }
+    }
+
+    /// A house stands.
+    fn finished(&self, name: &str) {
+        if let Some(b) = self.village.kept.houses.get(name) {
+            let at = b.middle();
+            sound("minecraft:block.anvil.use", at, 2.0, 0.8);
+            particles("minecraft:campfire_cosy_smoke", at, 40, 5.0, 0.02);
+        }
+    }
+
+    /// Whoever a house is for works on it.
+    fn toil(&mut self, now: u64) {
+        let mut busy = HashMap::new();
+        for t in self.village.toils() {
+            if let Some(q) = self.story.quest(t.house.quest) {
+                busy.insert(q.giver.clone(), t);
+            }
+        }
+        let guards = &self.guards;
+        self.people.toil(&busy, &|e| guards.is_on(e), now);
+    }
+
+    /// Somebody lends a hand on a building site.
+    fn lend(&mut self, p: &Player, h: &'static House) {
+        let now = server::current_tick();
+        // (A click comes more than once.)
+        if self.hands.insert(p.id, now).is_some_and(|t| now < t + 4) {
+            return;
+        }
+        if self.village.lend(h) {
+            let _ = server::swing_arm(p.id, Hand::MainHand);
+            let part = (1..=h.parts()).find(|k| self.village.built(h.name, *k) < 100).unwrap_or(h.parts());
+            p.send_action_bar(&format!("§eYou lend a hand §7{}%", self.village.built(h.name, part)));
+        } else {
+            let who = self.story.quest(h.quest).and_then(|q| self.story.person(&q.giver)).map_or("Somebody", |w| w.name.as_str());
+            p.send_action_bar(&format!("§7There is nothing left to build with. {who} knows what it takes."));
         }
     }
 
@@ -1206,7 +1284,7 @@ impl Saga {
             if !take(p, &items) {
                 continue;
             }
-            let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, pockets: OnceCell::new() };
+            let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
             let Some(save) = self.saves.get_mut(&p.uuid) else { return };
             let news = save.deliver(&self.story, &id, &seen);
             self.dirty.insert(p.uuid.clone());
@@ -1267,8 +1345,22 @@ impl Saga {
 
     fn offer(&mut self, p: &Player, who: &str, id: &str) {
         let Some(q) = self.story.quest(id) else { return };
+        // Others have built it already.
+        if q.builds().is_some_and(|h| self.village.stands(h.name)) {
+            return self.show(p, View::Talk { who: who.into(), pages: q.stood.clone(), at: 0, then: Then::Met(id.into()) });
+        }
         let pages = if q.offer.is_empty() { vec![q.about.clone()] } else { q.offer.clone() };
         self.show(p, View::Talk { who: who.into(), pages, at: 0, then: Then::Offer(id.into()) });
+    }
+
+    /// A quest is over that this player had no part in.
+    fn pass(&mut self, p: &Player, id: &str) {
+        let Some(q) = self.story.quest(id) else { return };
+        if let Some(s) = self.saves.get_mut(&p.uuid) {
+            s.finish(q, today());
+            s.follow(&self.story);
+            self.dirty.insert(p.uuid.clone());
+        }
     }
 
     fn chat(&mut self, p: &Player, who: &str) {
@@ -1330,6 +1422,10 @@ impl Saga {
                         }
                     }
                     (Then::Offer(_), _) | (Then::Close, _) => self.close(p),
+                    (Then::Met(q), _) => {
+                        self.pass(p, &q);
+                        self.pick(p, &who, false);
+                    }
                     (Then::More, _) if who.is_empty() => self.show(p, View::Journal(Tab::Echoes)),
                     (Then::More, _) => self.pick(p, &who, false),
                     (Then::Corvin, k) => {
@@ -1646,7 +1742,7 @@ impl Saga {
             Some("step") => {
                 let p = who(args.get(1))?;
                 let id = self.saves.get(&p.uuid).and_then(|s| s.tracked.clone()).ok_or("they follow no quest")?;
-                let seen = Seen { p: &p, plugins: &self.plugins, gone: &self.gone, pockets: OnceCell::new() };
+                let seen = Seen { p: &p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
                 let save = self.saves.get_mut(&p.uuid).ok_or("they are not here")?;
                 if self.story.quest(&id).is_some_and(|q| save.ready(q)) {
                     return Err("the quest only has to be ended with somebody".into());
@@ -1723,7 +1819,8 @@ impl Saga {
                 let s = self.save_of(&p.uuid);
                 Ok(serde_json::json!({ "aim": aim, "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len() }).to_string())
             }
-            _ => Err("§7/saga | lantern | begin | hearth [here] | where <place> | goto <quest> [player] | step [player] | skip [player] | talk <person> | reset [player] | status [player] | done [player] | shows | check | reload".into()),
+            Some("works") => Ok(serde_json::Value::Array(self.village.report()).to_string()),
+            _ => Err("§7/saga | lantern | begin | hearth [here] | where <place> | goto <quest> [player] | step [player] | skip [player] | talk <person> | reset [player] | status [player] | done [player] | shows | works | check | reload".into()),
         }
     }
 }
@@ -1813,6 +1910,7 @@ impl Plugin for Saga {
             cues: Vec::new(),
             homes: HashMap::new(),
             hurt: HashMap::new(),
+            hands: HashMap::new(),
             spoke: HashMap::new(),
             shops: HashSet::new(),
             doors: Doors::default(),
@@ -1901,6 +1999,7 @@ impl Plugin for Saga {
         self.boards.remove(&player.id);
         self.marks.remove(&player.id);
         self.hurt.remove(&player.id);
+        self.hands.remove(&player.id);
         self.spoke.remove(&player.id);
         self.stood.retain(|k, _| k.0 != player.uuid);
         self.cues.retain(|c| c.1 != player.uuid);
@@ -1943,7 +2042,12 @@ impl Plugin for Saga {
         if smoke {
             self.blow(&players, now);
         }
-        self.people.walk(self.beat);
+        if self.village.at_work() {
+            for h in self.village.build_on(&server::online_players(), BEAT as f64 / 20.0) {
+                self.finished(h.name);
+            }
+        }
+        self.people.walk(self.beat, now);
         if !self.guards.is_quiet() {
             self.guards.beat(self.beat, now, &self.fights);
         }
@@ -1980,7 +2084,7 @@ impl Plugin for Saga {
         let admin = !matches!(&sender, CommandSender::Player(p) if !p.has_permission(ADMIN));
         let last = args.last().cloned().unwrap_or_default();
         let all: Vec<String> = match (args.len(), args.first().map(String::as_str)) {
-            (0 | 1, _) if admin => ["journal", "lantern", "begin", "hearth", "where", "goto", "step", "skip", "talk", "reset", "status", "done", "shows", "check", "reload"].map(str::to_string).into(),
+            (0 | 1, _) if admin => ["journal", "lantern", "begin", "hearth", "where", "goto", "step", "skip", "talk", "reset", "status", "done", "shows", "works", "check", "reload"].map(str::to_string).into(),
             (0 | 1, _) => ["journal", "lantern", "begin"].map(str::to_string).into(),
             (2, Some("goto")) if admin => self.story.quests.iter().map(|q| q.id.clone()).collect(),
             (2, Some("talk")) if admin => self.story.people.iter().map(|p| p.id.clone()).collect(),
@@ -2051,6 +2155,12 @@ impl Plugin for Saga {
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        if let Some(h) = block.and_then(|at| self.village.site_of(&at)) {
+            if hand == Hand::MainHand {
+                self.lend(&player, h);
+            }
+            return Outcome::Cancel;
+        }
         if let Some(at) = block
             && hand == Hand::MainHand
         {
@@ -2100,7 +2210,10 @@ impl Plugin for Saga {
 
     fn on_block_break(&mut self, player: Player, pos: BlockPos, block: String) -> Outcome {
         if self.keeps_out(&player, &pos) {
-            player.send_action_bar("§7This belongs to the Hearth.");
+            match self.village.site_of(&pos) {
+                Some(h) => self.lend(&player, h),
+                None => player.send_action_bar("§7This belongs to the Hearth."),
+            }
             return Outcome::Cancel;
         }
         if !self.village.taken.knows(&pos) && !land::above_ground(land::short(&block)) && self.village.watches(&pos) {
@@ -2112,7 +2225,10 @@ impl Plugin for Saga {
 
     fn on_block_place(&mut self, player: Player, pos: BlockPos, block: String, _face: Direction) -> Outcome {
         if self.keeps_out(&player, &pos) {
-            player.send_action_bar("§7This belongs to the Hearth.");
+            match self.village.site_of(&pos) {
+                Some(h) => self.lend(&player, h),
+                None => player.send_action_bar("§7This belongs to the Hearth."),
+            }
             return Outcome::Cancel;
         }
         if !self.village.taken.knows(&pos) && self.village.watches(&pos) {

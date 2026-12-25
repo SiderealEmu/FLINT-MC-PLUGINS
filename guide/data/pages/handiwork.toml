@@ -1,0 +1,15 @@
+name = "Handiwork"
+summary = "Workbenches with depth, that show what is on them"
+about = """
+Furnaces, crafting tables and other benches stand out of their blocks, and everybody can see what lies in them and on them.
+"""
+adds = [
+  "Furnaces, smokers and blast furnaces have a deep mouth: food and ore above, fuel in the fire below, and what is done on the shelf",
+  "A recipe lies on the crafting table as you put it down, for everyone to see, and what it makes floats above it",
+  "The things you work on lie on smithing tables, looms, cartography tables, anvils, grindstones, stonecutters and enchanting tables",
+  "A record turns on the jukebox while it plays, and brewing stands and crafters show what is in them",
+]
+start = """
+There is nothing to do. Put coal in a furnace, or a recipe on a crafting table, and look at it.
+"""
+owner = "Without it, the blocks look as in the plain game. Nothing in the world is changed. Parts, items, single benches and how far they are seen can be set in plugins/handiwork/config.toml."
