@@ -535,6 +535,9 @@ def fall(p, h, sneaking=False):
     """Falls from h blocks up as the client would; the health it cost."""
     p.run(f"effect give {p.name} instant_health 1 5 true", 0.3)
     x, z = p.x0 + 0.5, 0.5
+    # `pump` says that ticks of the game went by in which the player did not move. In the air that is hovering, which
+    # Flint's anti-cheat undoes. Each move below is a whole tick, so the waits between them must not say so.
+    p.op.pump = super(type(p.op), p.op).pump
     p.run(f"tp {p.name} {x} {p.fy + h} {z}", 0.05)
     before = p.op.health if hasattr(p.op, "health") else 20.0
     y, v = float(p.fy + h), 0.0
@@ -545,6 +548,7 @@ def fall(p, h, sneaking=False):
         y = max(y - v, float(p.fy))
         p.op.move(x, y, z, y == p.fy)
         p.op.pump(0.05)
+    del p.op.pump
     if sneaking:
         p.op.sneak(False)
     p.op.send(13)
