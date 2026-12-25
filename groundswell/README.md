@@ -27,17 +27,17 @@ nothing on land gets wet.
 begins to rise, how far round a player it moves at its full pace (`reach`, less on Bedrock for the sake of
 phones), how far away waves are to be seen at all (`far`), and whether it lifts boats. Beyond `reach` the waves
 move slowly, as all of the sea at full pace would be far too much to send. A smaller `reach` takes less of
-everything. With 30 players far apart it takes about 5 ms of a tick on four busy cores, where 0.2 took 43.
+everything. With 21 players at sea it takes about 2 ms of a tick, in a thunderstorm of Tempest's 2.3.
 In a settings file that version 0.1 wrote, the values nobody changed count as the new defaults.
 
-It needs a Flint with `show_sea` (plugin API 0.114). In flat worlds, and where another plugin makes the
+It needs a Flint with `show_covered_sea` (plugin API 0.134). In flat worlds, and where another plugin makes the
 land, the sea far away cannot be looked at: there the waves end at `reach`, which the log says once.
 
 ## How it works
 
 - `swell.rs` says how high the sea is where and when. It adds up eight swells, each running its own way
   at its own speed, long ones faster.
-- `water.rs` makes heights of it that Flint shows (`show_sea`): water over the still sea on a crest, air in a
+- `water.rs` makes heights of it that Flint shows (`show_covered_sea`): water over the still sea on a crest, air in a
   trough. Within 96 blocks the sea rises and falls by half blocks (water of level 4), farther away by
   whole ones. (Levels lower than half are not tried: the game draws no side where water meets water, so
   a high step beside shallow water leaves a hole.) Near a player it is told again every 4 ticks, farther away
@@ -45,7 +45,8 @@ land, the sea far away cannot be looked at: there the waves end at `reach`, whic
 - `wind.rs` hears `tempest:wind` (and asks for it with `tempest:ask`), and has the sea follow it slowly: a wave takes a minute
   or more to build up. Three minutes without a word from it, and the world's weather counts again.
 - `foam.rs` lays a sheet of foam (a block of its own, `groundswell:foam`, that nobody bumps into) over the water of the
-  crests near a player. It is only shown (`show_blocks`). `tools/gen_foam.py` draws it.
+  crests near a player. It goes to Flint as one byte a column beside the heights, so that it is told of together
+  with the water it lies on. (Shown block by block it took more than all the waves.) `tools/gen_foam.py` draws it.
 - `coast.rs` reads the sea's surface round players in squares of 4 by 4 blocks and works out how far
   each is from land. For the sea far away a job does that, 16 by 16 chunks at a time, with
   `look_from_farther`, which makes the land from the world's seed where nobody has been. A sandbank with two blocks of water or more over it is sea, and no trough goes down to

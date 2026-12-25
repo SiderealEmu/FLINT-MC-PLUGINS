@@ -10,6 +10,7 @@ use crate::water;
 use crate::wind::{self, Wind};
 use flint_plugin::prelude::*;
 use flint_plugin::{info, storage, warn};
+use std::cell::OnceCell;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -150,6 +151,8 @@ struct Bed {
     /// known.
     squares: [u8; ACROSS * ACROSS],
     columns: Option<Box<[u8; 256]>>,
+    /// Where foam likes to be, once there was a wave high enough for it.
+    grain: OnceCell<Box<[f32; 256]>>,
 }
 
 /// The beds of all chunks that somebody asked for.
@@ -611,7 +614,7 @@ impl Groundswell {
             ((runs[k] * 0.5 + runs[k + 1] * 0.5) * 0.5 + (runs[k + SIDE] * 0.5 + runs[k + SIDE + 1] * 0.5) * 0.5) as f32
         });
         let columns = known.land.map(|l| Box::new(l.deep));
-        share.iter().any(|s| *s >= 0.01).then(|| Box::new(Bed { spot: Spot::new(c.0 * 16, c.1 * 16), share, squares, columns }))
+        share.iter().any(|s| *s >= 0.01).then(|| Box::new(Bed { spot: Spot::new(c.0 * 16, c.1 * 16), share, squares, columns, grain: OnceCell::new() }))
     }
 
     /// The sea at a place. None: it is not all open water there, or nobody has looked yet.
@@ -738,22 +741,19 @@ impl Groundswell {
         let mut beds = std::mem::take(&mut self.beds);
         let mut whites = std::mem::take(&mut self.white);
         let turn = TURN as usize;
-        // (Only where the land is in play, also when it is taken back: else the player is sent the chunk again.)
-        let foamy = HALF.min((self.view - 3) as f64 * 16.0);
         let near = self.round.partition_point(|r| r.1 < NEAR);
         for (p, eye) in players.iter().zip(&self.eyes) {
             let of = shown.entry(p.id).or_default();
             let mid = chunk_of(p.location.x, p.location.z);
             let mut seas = Vec::new();
             let white = whites.entry(p.id).or_default();
-            let mut flecks = Vec::new();
             if (now + p.id as u64).is_multiple_of(TURN) {
                 // What lies behind them now is as it is.
                 let end = self.config.far + 48.0;
                 of.retain(|c, _| {
                     let near = ((c.0 - mid.0) as f64).hypot((c.1 - mid.1) as f64) * 16.0 <= end;
                     if !near {
-                        seas.push(self.sea_of(*c, None));
+                        seas.push(self.sea_of(*c, None, None));
                     }
                     near
                 });
@@ -783,10 +783,8 @@ impl Groundswell {
                 }
                 let Some(bed) = beds.get(c, || self.bed(c)) else {
                     if of.remove(&c).is_some() {
-                        seas.push(self.sea_of(c, None));
-                        if let Some(was) = white.remove(&c) {
-                            foam::changes(c, self.config.sea_level, &was, &Vec::new(), &mut flecks);
-                        }
+                        seas.push(self.sea_of(c, None, None));
+                        white.remove(&c);
                     }
                     continue;
                 };
@@ -802,44 +800,34 @@ impl Groundswell {
                     }
                 }
                 // (Farther away it is not to be seen among the crests.)
-                if far < HALF + 32.0 {
-                    let was = white.remove(&c).unwrap_or_default();
-                    // It forms and goes every `TURN` ticks, and between them only follows the water.
-                    let foam = if far >= HALF || !within(&c, mid, foamy) {
-                        Vec::new()
-                    } else if far < TOGETHER && !together[2] {
-                        foam::rides(&was, &new)
-                    } else {
-                        let runs = self.wind.high((c.0 * 16 + 8) as f64, (c.1 * 16 + 8) as f64) as f32;
-                        let mut foam = foam::on(c, &rises, &new, runs);
-                        foam::keeps(&was, &mut foam);
-                        foam
+                let mut anew = **was != new;
+                if far < HALF + 32.0 && (far >= TOGETHER || together[2]) {
+                    // It forms and goes every `BEATS[2]` ticks, and between them only follows the water.
+                    let runs = self.wind.high((c.0 * 16 + 8) as f64, (c.1 * 16 + 8) as f64) as f32;
+                    let foam = if far < HALF { foam::on(&rises, runs, || bed.grain.get_or_init(|| foam::grain(c))) } else { None };
+                    anew |= white.get(&c) != foam.as_ref();
+                    match foam {
+                        Some(foam) => white.insert(c, foam),
+                        None => white.remove(&c),
                     };
-                    foam::changes(c, self.config.sea_level, &was, &foam, &mut flecks);
-                    if !foam.is_empty() {
-                        white.insert(c, foam);
-                    }
                 }
-                if **was != new {
+                if anew {
                     **was = new;
-                    seas.push(self.sea_of(c, Some(was)));
+                    seas.push(self.sea_of(c, Some(was), if far < HALF { white.get(&c) } else { None }));
                 }
             }
             if now.is_multiple_of(TURN) {
-                white.retain(|c, of| {
-                    let near = within(c, mid, foamy + 24.0);
-                    if !near {
-                        foam::changes(*c, self.config.sea_level, of, &Vec::new(), &mut flecks);
+                white.retain(|c, _| {
+                    let near = within(c, mid, HALF + 24.0);
+                    if let (false, Some(high)) = (near, of.get(c)) {
+                        seas.push(self.sea_of(*c, Some(high), None));
                     }
                     near
                 });
             }
-            if !flecks.is_empty() {
-                let _ = server::show_blocks(p.id, &flecks);
-            }
             if !seas.is_empty() {
                 // (Who left the server is shown nothing any more.)
-                let _ = server::show_sea(p.id, &seas);
+                let _ = p.show_covered_sea(&foam::BLOCKS, &seas);
             }
         }
         self.shown = shown;
@@ -849,9 +837,10 @@ impl Groundswell {
 
     /// The sea of a chunk for a player to see, or the real one again.
     #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
-    fn sea_of(&self, (x, z): ChunkAt, high: Option<&[i8; 256]>) -> ShownSea {
+    fn sea_of(&self, (x, z): ChunkAt, high: Option<&[i8; 256]>, foam: Option<&Foam>) -> CoveredSea {
         let heights = high.map_or(Vec::new(), |h| h.iter().map(|h| h * water::EIGHTHS as i8).collect());
-        ShownSea { chunk: ChunkPos { dimension: Dimension::Overworld, x, z }, y: self.config.sea_level, heights }
+        let cover = high.zip(foam).map_or(Vec::new(), |(h, f)| foam::cover(f, h));
+        CoveredSea { sea: ShownSea { chunk: ChunkPos { dimension: Dimension::Overworld, x, z }, y: self.config.sea_level, heights }, cover }
     }
 
     // ---------- what is on the sea ----------
@@ -993,15 +982,11 @@ impl Groundswell {
     }
 
     fn flatten(&mut self, id: i32) {
-        if let Some(white) = self.white.remove(&id) {
-            let mut flecks = Vec::new();
-            white.iter().for_each(|(c, of)| foam::changes(*c, self.config.sea_level, of, &Vec::new(), &mut flecks));
-            let _ = server::show_blocks(id, &flecks);
-        }
+        self.white.remove(&id);
         let Some(of) = self.shown.remove(&id) else { return };
-        let seas: Vec<ShownSea> = of.keys().map(|c| self.sea_of(*c, None)).collect();
+        let seas: Vec<CoveredSea> = of.keys().map(|c| self.sea_of(*c, None, None)).collect();
         // (Who left the server is shown nothing any more.)
-        let _ = server::show_sea(id, &seas);
+        let _ = server::show_covered_sea(id, &[], &seas);
     }
 
     /// Somebody changed a block at the sea: it is looked at again soon.
