@@ -8,6 +8,8 @@
 //! - [`swell`]: how high the sea is where and when.
 //! - [`ride`]: what a boat does on it.
 //! - [`water`]: which blocks a height is made of.
+//! - [`foam`]: the white tops of high ones.
+//! - [`wind`]: how high the weather lets them run.
 //! - [`config`]: the owner's settings.
 //! - [`plugin`]: putting it all on the sea round the players.
 
@@ -16,10 +18,12 @@ pub mod config;
 /// (The crate itself is built for another version of Flint's API.)
 #[path = "../../crowd/src/lib.rs"]
 pub mod crowd;
+pub mod foam;
 pub mod plugin;
 pub mod ride;
 pub mod swell;
 pub mod water;
+pub mod wind;
 
 flint_plugin::export!(plugin::Groundswell);
 impact::stated!();
