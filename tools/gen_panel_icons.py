@@ -616,6 +616,7 @@ SHAPES = {
     # The plugins in the guide.
     "biometitles": [("re", "b", 7, 2, 8, 14), ("po", "B", 2, 3, 11, 3, 14, 5, 11, 7, 2, 7), ("li", "n", 4, 5, 10, 5), ("po", "B", 4, 9, 12, 9, 12, 12, 4, 12, 2, 10)],
     "byways": [("re", "w", 1, 2, 14, 10), ("po", "w", 3, 10, 8, 10, 3, 14), ("re", "r", 7, 3, 8, 7), ("re", "r", 7, 9, 8, 9)],
+    "caldera": [("po", "d", 6, 6, 9, 6, 14, 14, 1, 14), ("po", "g", 6, 6, 7, 6, 4, 14, 1, 14), ("po", "r", 7, 6, 9, 6, 10, 14, 7, 10), ("re", "o", 6, 6, 9, 7), ("el", "s", 4, 1, 8, 4), ("el", "s", 7, 0, 12, 4), ("pt", "y", 7, 5, 8, 4, 10, 6)],
     "compendium": [("re", "E", 2, 2, 12, 13), ("re", "e", 4, 2, 12, 11), ("re", "w", 4, 12, 12, 13), ("re", "y", 6, 5, 10, 8), ("pt", "k", 7, 6, 8, 6, 9, 7)],
     "create": [("re", "Y", 7, 1, 8, 14), ("re", "Y", 1, 7, 14, 8), ("li", "Y", 3, 3, 12, 12), ("li", "Y", 12, 3, 3, 12), ("li", "Y", 4, 3, 12, 11), ("li", "Y", 3, 11, 11, 3),
                ("el", "y", 3, 3, 12, 12), ("el", "Y", 5, 5, 10, 10), ("re", "d", 7, 7, 8, 8)],
@@ -676,7 +677,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles byways compendium create daybreak emberdeep embody emotes essentials fathoms guide=book handiwork heft horizons landmarks lastlight maps pangaea pastimes saga skills=star skywright testbench tidewright torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles byways caldera compendium create daybreak emberdeep embody emotes essentials fathoms guide=book handiwork heft horizons landmarks lastlight maps pangaea pastimes saga skills=star skywright testbench tidewright torchlight uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
