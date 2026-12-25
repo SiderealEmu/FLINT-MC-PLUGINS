@@ -11,13 +11,16 @@ const THROUGH: usize = 32;
 pub struct Sight {
     kept: u64,
     last: HashMap<(i32, i32), u64>,
+    /// The tick `tall` is of, and how tall each mob looked at is: the same for all who look.
+    tick: u64,
+    tall: HashMap<i32, f64>,
 }
 
 impl Sight {
     /// A mob that went out of sight still counts as seen for `kept` ticks: long enough for a
     /// pillar in the way.
     pub fn new(kept: u64) -> Sight {
-        Sight { kept, last: HashMap::new() }
+        Sight { kept, last: HashMap::new(), tick: 0, tall: HashMap::new() }
     }
 
     /// The player knows of the mob without seeing it: it was announced to them.
@@ -28,7 +31,11 @@ impl Sight {
     /// Whether the player sees the mob that stands at `at`, or did a moment ago.
     pub fn sees(&mut self, player: &Player, mob: i32, at: &Location, now: u64) -> bool {
         self.last.retain(|_, last| now < *last + self.kept);
-        let seen = in_view(player, mob, at);
+        if self.tick != now {
+            self.tick = now;
+            self.tall.clear();
+        }
+        let seen = player.location.dimension == at.dimension && in_view_of(player, *self.tall.entry(mob).or_insert_with(|| height(mob, at)), at);
         if seen {
             self.last.insert((player.id, mob), now);
         }
@@ -39,11 +46,17 @@ impl Sight {
 /// Whether nothing is between a player's eyes and some part of a mob. It does not matter
 /// which way the player looks.
 pub fn in_view(player: &Player, mob: i32, at: &Location) -> bool {
+    player.location.dimension == at.dimension && in_view_of(player, height(mob, at), at)
+}
+
+/// How high the eyes of a mob that stands at `at` are.
+fn height(mob: i32, at: &Location) -> f64 {
+    server::eye_location(mob).map_or(1.6, |e| e.y - at.y).max(0.3)
+}
+
+/// `in_view` of a mob as tall as that.
+fn in_view_of(player: &Player, tall: f64, at: &Location) -> bool {
     let eyes = player.eyes();
-    if eyes.dimension != at.dimension {
-        return false;
-    }
-    let tall = server::eye_location(mob).map_or(1.6, |e| e.y - at.y).max(0.3);
     let (dx, dz) = (at.x - eyes.x, at.z - eyes.z);
     let far = dx.hypot(dz).max(0.01);
     // To its left and right, as the player sees it, but not beyond its body.
