@@ -157,10 +157,10 @@ bind = "127.0.0.1:{free_port()}"
         word = f"done{random.random()}"
         self.ask(f"say {word}", word, 120)
 
-    def crowd(self, bots, mode):
+    def crowd(self, bots, mode, prefix=None):
         """Bots of flint-bench, which cost this machine little."""
         bench = f"{self.tools}/bench/target/release/flint-bench"
-        prefix = f"{mode.split(':')[0]}{len(self.jobs)}n"
+        prefix = prefix or f"{mode.split(':')[0]}{len(self.jobs)}n"
         self.jobs.append(subprocess.Popen([bench, f"127.0.0.1:{self.port}", str(bots), "3600", mode, "50", prefix], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
 
     def player(self):
@@ -202,28 +202,45 @@ bind = "127.0.0.1:{free_port()}"
         said = "".join(re.sub("§.", "", line) for line in self.lines[since:])
         return clock(said, plugin)
 
-    def measure(self, plugin, settle=15):
-        time.sleep(settle)
-        # What the clock remembers has to be from after the scene was set up.
-        time.sleep(MINUTE / 20 + 11)
-        said = {p: told(self.times(p)) for p in (sorted(SCENES) if plugin == "all" else [plugin] if plugin else [])}
-        mspt = float(re.search(r"([\d.]+)\s*ms", self.ask("tick query", "Average time per tick")).group(1))
-        used, began = self.worked(), time.time()
-        time.sleep(5)
+    def whole(self):
+        """The whole server's tick, over three quarters of a minute, and its processor time."""
+        time.sleep(15)
+        used, began, ticks = self.worked(), time.time(), []
+        for _ in range(9):
+            time.sleep(5)  # as long as `tick query` looks back
+            ticks.append(self.tick())
         cpu = 100 * (self.worked() - used) / (time.time() - began)
-        rss = int(re.search(r"VmRSS:\s+(\d+)", open(f"/proc/{self.server.pid}/status").read()).group(1)) / 1024
+        self.sound()
+        return {"mspt": round(statistics.mean(ticks), 1), "cpu_pct": round(cpu, 1)}
+
+    def tick(self):
+        return float(re.search(r"([\d.]+)\s*ms", self.ask("tick query", "Average time per tick")).group(1))
+
+    def sound(self):
         broken = [line.strip() for line in self.lines if re.search(r"panicked|stopped and is now disabled", line)]
         if broken or self.failed:
             raise RuntimeError("; ".join(broken + self.failed))
         if any(j.poll() is not None for j in self.jobs):
             raise RuntimeError("the walking players left")
+
+    def measure(self, plugin, settle=15):
+        time.sleep(settle)
+        # What the clock remembers has to be from after the scene was set up.
+        time.sleep(MINUTE / 20 + 11)
+        said = {p: told(self.times(p)) for p in (sorted(SCENES) if plugin == "all" else [plugin])}
+        mspt = self.tick()
+        used, began = self.worked(), time.time()
+        time.sleep(5)
+        cpu = 100 * (self.worked() - used) / (time.time() - began)
+        rss = int(re.search(r"VmRSS:\s+(\d+)", open(f"/proc/{self.server.pid}/status").read()).group(1)) / 1024
+        self.sound()
         whole = {"rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
         if plugin == "maps":
             # It draws for as long as it may: how much it drew by now, and the tiles that wait.
             whole |= dict(zip(("drawn", "behind"), map(int, re.search(r"Drew (\d+) chunks.*changes in (\d+) tiles", self.ask("map status", "Drew")).groups())))
         if plugin == "all":
             return whole | {"tick_us": round(sum(e["tick_us"] for e in said.values()), 1), "longest_us": max(e["longest_us"] for e in said.values()), "plugins": said}
-        return whole | said.get(plugin, {})
+        return whole | said[plugin]
 
     def stop(self):
         self.over.set()
@@ -819,16 +836,27 @@ def torchlight(s):
 def apart(s, players=30, mobs=80, gap=512):
     """Players far from each other, and something for the game to do around each of them."""
     s.con(*RULES[:4], "time set midnight")
-    s.crowd(players, "walk")
-    end = time.time() + 60
-    while (on := sum("joined the game" in line for line in s.lines)) < players:
-        if time.time() > end:
-            raise RuntimeError(f"only {on} of {players} players came")
-        time.sleep(0.2)
-    names = [re.search(r"(\S+) joined the game", line).group(1) for line in s.lines if "joined the game" in line]
     places = [((i % 6 - 3) * gap, (i // 6 - 2) * gap) for i in range(players)]
-    for name, (x, z) in zip(names, places):
-        s.con(f"tp {name} {x} {G} {z}")
+
+    def come():
+        since = len(s.lines)
+        s.crowd(players, "walk", "far")
+        end = time.time() + 60
+        while (on := sum("joined the game" in line for line in s.lines[since:])) < players:
+            if time.time() > end:
+                raise RuntimeError(f"only {on} of {players} players came")
+            time.sleep(0.2)
+
+    # A bot walks round the place where it came into the world, and back there if it is moved. So they come twice.
+    come()
+    for i, (x, z) in enumerate(places):
+        s.con(f"tp far{i} {x} {G} {z}")
+    s.settled()
+    first, since = s.jobs.pop(), len(s.lines)
+    first.kill()
+    first.wait()
+    s.wait_for(" left; 0 online", 20, since)
+    come()
     time.sleep(20)  # until their land is there
     for x, z in places:
         for i, (a, b) in enumerate(spots(mobs, 40)):
@@ -967,7 +995,7 @@ def spread(o, builds):
             try:
                 s = Scene(o.tools, flint, wasm, plugins, folder)
                 apart(s)
-                r = s.measure(None)
+                r = s.whole()
             finally:
                 if s:
                     s.stop()

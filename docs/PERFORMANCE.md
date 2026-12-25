@@ -46,9 +46,11 @@ measured on, are in the project's files under `performance/baseline/`.
    several cores when players are far apart and there are 200 mobs or more. While blocks tick, water flows
    or something blows up, a plugin that is told of it and looks at the world makes all of that wait for one
    core, and for as long as that work lasts. So:
-   - `on_block_change` is the worst. In Flint's own test the split took a tick from 81 to 50 ms, but only from 82 to 78 ms
-     beside a plugin that hears every change. Hear only what is needed (`hear_changes`, plugin API 0.114, once Flint has it), use a narrower event if there is one, or answer
-     `Unhandled` if nothing is needed. Flint stops sending an event for good after that answer, so never give it for "not this time".
+   - `on_block_change` comes first. In Flint's own test the split took a tick from 81 to 50 ms, but only from 82 to 78 ms
+     beside a plugin that hears every change. Here Create, Skills and Skywright, which do, cost about 3 ms of 41 with players far apart
+     (2026-12-25). Hear only what is needed (`hear_changes`, plugin API 0.115, once Flint has it), use a narrower event if there
+     is one, or answer `Unhandled` if nothing is needed. Flint stops sending an event for good after that answer,
+     so never give it for "not this time".
    - After it comes `on_entity_spawn`. Decide by the kind of the entity, which the event brings along, before asking the server anything.
    - In both, note what happened and look at the world in the next `on_timer`, if a player can't tell the difference.
 
@@ -56,7 +58,8 @@ measured on, are in the project's files under `performance/baseline/`.
 
        tools/perf.py ../FLINT-MC/tools spread none <plugin> --build now=<flint>,<your files>
 
-   What `<plugin>` has more than `none` in `mspt`, beyond its own `tick_us`, is what it costs the other cores.
+   What `<plugin>` has more than `none` in `mspt`, beyond its own time, is what it costs the rest of the server: cores that wait, but
+   also the entities it puts there. One set of plugins takes about two minutes a round, and the rounds differ by up to 3 ms.
 4. **Change it, and measure `before` against `after`** (two builds of the same Flint). Keep a change only if it is
    clearly better, by more than the rounds differ among themselves (`spread`).
 5. **Nothing may play differently.** Run `cargo test -p <plugin>`, the plugin's own play-test
