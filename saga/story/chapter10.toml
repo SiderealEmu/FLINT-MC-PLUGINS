@@ -42,11 +42,15 @@ yes = "For Agnes"
 during = "Did it go ping? It'll go ping. Swear at it."
 steps = [
   ["adv create:precision_mechanism | Make a precision mechanism", "have create:precision_mechanism 2 | Have 2 precision mechanisms", "!create craft minecraft:clock,minecraft:comparator,minecraft:repeater 8 | Make 8 clocks, comparators or repeaters"],
+  ["give #minecraft:logs 16 orla | Bring Orla 16 logs for the frame"],
   ["give minecraft:copper_block,minecraft:exposed_copper 12 orla | Bring Orla 12 blocks of copper", "give minecraft:gold_ingot 24 orla | Bring Orla 24 gold ingots"],
+  ["give minecraft:coal_block 4 brannoc | Bring Brannoc 4 blocks of coal to melt it"],
 ]
 say.voice1 = [
   "You hold it up to your ear. It ticks. It sounds very sure of itself, for something so small.",
 ]
+say.voice2 = ["Orla and Brannoc have put up a frame by the fire. It looks far too big for a bell."]
+say.voice3 = ["The copper is in the pot, under the frame. All it needs now is a fire that is hot enough."]
 done = [
   "It's up! It's out there by the fire. I haven't rung it. I've looked at it a lot. We only get to frighten them with it once.",
   "Everybody wrote something inside. Tobin did his own name four times. Isk drew a pig. Brannoc says he didn't write anything and there's a thing in there in Brannoc's writing. Go and look, there's a bit left for you.",
@@ -152,6 +156,43 @@ pages = [
   "Day 3. It doesn't make them out of anything. It cuts round somebody who's missing, and what's left walks.\n\nDay 11. They stop if you call them by the right name. Tried 400 names. Got one. She said thank you.",
   "Day 40. It is the shape a person leaves. You can fill it. You only have to say who's missing.\n\nDay 41. Went to write my own name on this and\n\nDay 41. Went to write my",
 ]
+
+# It is made there, too: first the frame, then the pot the copper melts in, then the bell.
+[[show]]
+id = "bell_frame"
+from = "the_bell@2"
+until = "the_bell"
+at = "hearth:fire"
+shift = [-5.4, 0.0, 6.2]
+things = [
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 0 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 1 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 2 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] -2 3 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 0 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 1 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 2 0",
+  "minecraft:stripped_dark_oak_wood[axis=y] 2 3 0",
+  "minecraft:dark_oak_slab[type=bottom] -2 4 0",
+  "minecraft:dark_oak_slab[type=bottom] -1 4 0",
+  "minecraft:dark_oak_slab[type=bottom] 0 4 0",
+  "minecraft:dark_oak_slab[type=bottom] 1 4 0",
+  "minecraft:dark_oak_slab[type=bottom] 2 4 0",
+]
+
+[[show]]
+id = "bell_pot"
+from = "the_bell@3"
+until = "the_bell"
+at = "hearth:fire"
+shift = [-5.4, 0.0, 6.2]
+things = [
+  "minecraft:campfire[facing=north,lit=true]",
+  "minecraft:lava_cauldron 0 0.6 0",
+  "minecraft:copper_block*0.6 1.1 0 0.4",
+  "minecraft:raw_gold_block*0.4 -1 0 0.6",
+]
+sound = ["minecraft:block.blastfurnace.fire_crackle 0.8 0.7 2", "minecraft:block.lava.pop 0.5 0.8 5"]
 
 [[show]]
 id = "great_bell"

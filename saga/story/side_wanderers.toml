@@ -4,7 +4,7 @@
 id = "s_tracks"
 title = "Leave Fewer Tracks"
 giver = "wren"
-after = ["roof"]
+after = ["lodge"]
 minutes = 20
 about = "Wren says I walk like furniture."
 offer = [
@@ -342,7 +342,7 @@ reward = ["minecraft:golden_carrot 16", "minecraft:emerald 8", "xp 250"]
 id = "s_isk_pig"
 title = "Grandmother Tusk"
 giver = "isk"
-after = ["ash_names"]
+after = ["ember"]
 minutes = 40
 about = "The old sow who kept Isk alive still lives down there. Isk wants her to know that she's well."
 offer = [

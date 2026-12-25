@@ -84,6 +84,10 @@ impl Guards {
         self.on.is_empty()
     }
 
+    pub fn is_on(&self, entity: i32) -> bool {
+        self.on.contains_key(&entity)
+    }
+
     /// A player struck something.
     pub fn struck(&mut self, mob: i32, by: i32, now: u64) {
         self.struck.insert(mob, (by, now));
@@ -135,7 +139,7 @@ impl Guards {
             let last = now + (from.distance(&foe.location) * 5.0) as u64;
             let foe = foe.id;
             if !self.on.contains_key(&guard) {
-                rouse(guard, does);
+                rouse(guard, &does.with);
             }
             self.on.insert(guard, Duty { person: who.to_string(), post, does: does.clone(), foe: Some(foe), next: now + 6, last, came: (from, now) });
             self.turn += 1;
@@ -265,18 +269,18 @@ fn sees(id: i32, from: &Location, foe: &Entity, clear: bool) -> bool {
     }
 }
 
-/// Somebody takes up arms, and can walk.
-fn rouse(id: i32, does: &Defends) {
+/// Somebody takes up arms, or a tool, and can walk.
+pub fn rouse(id: i32, with: &str) {
     if let Some(mut npc) = server::get_npc(id) {
         npc.immovable = false;
         npc.watches = 0.0;
         let _ = server::set_npc(id, &npc);
     }
-    let _ = server::set_equipment(id, EquipmentSlot::MainHand, Some(&ItemStack::new(&does.with, 1)), Some(0.0));
+    let _ = server::set_equipment(id, EquipmentSlot::MainHand, Some(&ItemStack::new(with, 1)), Some(0.0));
 }
 
 /// And puts them away again.
-fn rest(id: i32, person: &str) {
+pub fn rest(id: i32, person: &str) {
     server::stop_walking(id);
     if let Some(mut npc) = server::get_npc(id) {
         npc.immovable = true;

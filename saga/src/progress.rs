@@ -3,6 +3,7 @@
 
 use crate::goal::{Deed, Goal, Items, Task, counting};
 use crate::story::{COURIER, Person, Post, Quest, Show, Story};
+use crate::works::House;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,6 +20,8 @@ pub trait World {
     /// The sun is just coming up over them.
     fn sunrise(&self) -> bool;
     fn tagged(&self, id: &str, tag: &str) -> bool;
+    /// How much of a part of a house stands, in hundredths.
+    fn built(&self, house: &str, part: u32) -> u32;
 }
 
 /// Something that happened.
@@ -267,11 +270,13 @@ impl Save {
                     Goal::Sunrise(y) => is(world.height() >= *y && world.sunrise()),
                     Goal::Echoes(_) => cap(echoes, t),
                     Goal::Favours(_) => cap(favours, t),
+                    Goal::Build(house, part) => cap(world.built(house, *part), t).max(was),
                     _ => was,
                 };
                 if now != was {
                     a.have[i] = now;
-                    if now > was {
+                    // (Of a house that grows only the end is news.)
+                    if now > was && (now >= t.target() || !matches!(t.goal, Goal::Build(..))) {
                         news.push(News::Further(q.id.clone(), t.text.clone(), now, t.target()));
                     }
                 }
@@ -321,6 +326,16 @@ impl Save {
             self.settle(story, q, world, &mut news);
         }
         news
+    }
+
+    /// For how many parts of a house a player has brought what it takes.
+    pub fn paid(&self, story: &Story, h: &House) -> usize {
+        if self.done.contains(h.quest) {
+            return h.parts();
+        }
+        let (Some(q), Some(a)) = (story.quest(h.quest), self.active.get(h.quest)) else { return 0 };
+        let part = |t: &Task| if let Goal::Build(name, n) = &t.goal { (name == h.name).then_some(*n as usize) } else { None };
+        q.steps.iter().take(a.stage + 1).flatten().filter_map(part).max().unwrap_or(0)
     }
 
     /// The quests in which somebody has something to say now.
@@ -428,11 +443,12 @@ mod tests {
     struct Pretend {
         items: RefCell<BTreeMap<String, u32>>,
         plugins: Vec<&'static str>,
+        built: std::cell::Cell<u32>,
     }
 
     impl World for Pretend {
         fn runs(&self, plugin: &str) -> bool {
-            self.plugins.contains(&plugin)
+            plugin.starts_with("hearth:") || self.plugins.contains(&plugin)
         }
         fn holds(&self, items: &Items) -> u32 {
             self.items.borrow().iter().filter(|(id, _)| items.holds(id, &|_, _| false)).map(|i| i.1).sum()
@@ -457,6 +473,9 @@ mod tests {
         }
         fn tagged(&self, _: &str, _: &str) -> bool {
             false
+        }
+        fn built(&self, _: &str, _: u32) -> u32 {
+            self.built.get()
         }
     }
 
@@ -512,6 +531,38 @@ mod tests {
         assert_eq!(s.note(&story, &Event::Chose("k", "y"), &world).last(), Some(&News::Done("b".into())));
         assert_eq!(s.choices["k"], "y");
         assert!(s.is_done("b") && s.active.is_empty());
+    }
+
+    #[test]
+    fn a_house_waits_for_its_material() {
+        let story = Story::load().unwrap();
+        let world = Pretend::default();
+        let wants = |_: &str| true;
+        for h in &crate::works::HOUSES {
+            let q = story.quest(h.quest).unwrap();
+            let mut s = Save::default();
+            assert_eq!(s.paid(&story, h), 0);
+            s.begin(&story, h.quest, &world);
+            assert_eq!(s.paid(&story, h), 0, "{} begins with nothing", h.name);
+            world.built.set(100);
+            for part in 1..=h.parts() {
+                s.deliver(&story, h.quest, &world);
+                assert_eq!(s.paid(&story, h), part, "{}", h.name);
+                // Each part but the last asks for what the next one takes.
+                let asks = q.steps[part - 1].iter().any(|t| matches!(t.goal, Goal::Give(..)) && t.needs == Some((format!("hearth:{}:{part}", h.name), true)));
+                assert!(asks, "{} part {part}", h.name);
+            }
+            s.look(&story, &world);
+            assert!(s.ready(q), "{}", h.name);
+            s.finish(q, 0);
+            assert_eq!(s.paid(&story, h), h.parts());
+            world.built.set(0);
+            // Whoever comes when others have brought it all has nothing left to bring.
+            let mut late = Save::default();
+            late.begin(&story, h.quest, &world);
+            assert!(late.tasks(&story, h.quest, &wants).iter().any(|t| matches!(t.0.goal, Goal::Give(..))));
+            assert!(late.tasks(&story, h.quest, &|n: &str| !n.starts_with("hearth:")).iter().all(|t| !matches!(t.0.goal, Goal::Give(..))));
+        }
     }
 
     #[test]

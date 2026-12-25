@@ -1,8 +1,12 @@
 //! The files of the map, written on another core. A disk that is busy keeps whoever writes waiting,
-//! at times for a fifth of a second and more, and the whole game would wait along. Tiles are packed
-//! there too: that takes some milliseconds for each. The same job makes what comes of them (`far`).
+//! at times for a fifth of a second and more, and the whole game would wait along. The game's thread
+//! only keeps the chunks drawn lately, each as its `Part` of a tile. The job puts them into the
+//! tile's file, however many tiles many players far apart are at, and makes what comes of the tiles
+//! (`far`).
 
-use crate::far::Far;
+use crate::far::{self, Far};
+use crate::render::{STATE, TILES_AT, TileKey, tile_file};
+use crate::tile::{Part, Tile};
 use flint_plugin::prelude::*;
 use flint_plugin::warn;
 use std::borrow::Cow;
@@ -15,15 +19,25 @@ pub const JOB: &str = "write";
 pub const CLEAR: &str = "clear";
 /// Where those lie until then.
 const OLD: &str = "/old";
-/// Files for one job, in bytes (one more may go over).
-const MOST: usize = 4 << 20;
-/// So many bytes may be on their way as they are (a flat tile has 115 KB). When the disk is far behind,
-/// the rest is packed at once: a plugin has little memory.
+/// The parts that were not in their files yet when the plugin ended.
+const LEFT: &str = "/waiting.bin";
+/// So many tiles for one job.
+const TILES_AT_ONCE: usize = 32;
+/// So many bytes may wait (a part has some 2 KB); then nothing more is drawn until the disk has
+/// caught up. A plugin has little memory.
 const WAIT_MOST: usize = 8 << 20;
 /// What waits is gathered for this many ticks, since each job starts a copy of the plugin.
 const EVERY: u64 = 10;
+/// How long a tile waits for more of its chunks before it is written, in ticks, and how long at
+/// most when some are still to be drawn.
+const GATHER: u64 = 40;
+const GATHER_MOST: u64 = 200;
+/// After a job failed, the next one waits so long, in ticks.
+const AGAIN: u64 = 200;
 
-type Waiting = BTreeMap<String, Rc<Vec<u8>>>;
+/// Chunks of a tile by their place in it (row by row, 0 to 63), as `Part::encode` made them.
+type Parts = BTreeMap<u8, Rc<Vec<u8>>>;
+type Batch = BTreeMap<TileKey, Parts>;
 
 /// What came of a job.
 #[derive(Debug, PartialEq)]
@@ -34,103 +48,157 @@ pub struct Over {
     pub undone: Far,
 }
 
-fn in_place(batch: &Waiting, undone: Far, why: &str) -> Over {
-    warn!("the map's files are written while the game waits: {why}");
-    Over { new: write_all(batch), undone }
+struct Going {
+    job: u32,
+    tiles: Batch,
+    state: Option<Vec<u8>>,
+    far: Far,
 }
 
-/// Files on their way to the disk. Until they are there they are read from here.
+/// What is on its way to the disk. Until it is there it is read from here.
 #[derive(Default)]
 pub struct Files {
-    waiting: Waiting,
-    /// The job under way, what it writes, and what it makes.
-    going: Option<(u32, Waiting, Far)>,
+    /// By tile, with the tick of the first.
+    waiting: BTreeMap<TileKey, (u64, Parts)>,
+    /// The state of the drawing, if it is to be written.
+    state: Option<Vec<u8>>,
+    going: Option<Going>,
     clock: u64,
+    /// The tick from which to go on.
+    from: u64,
+}
+
+fn size(parts: &Parts) -> usize {
+    parts.values().map(|p| p.len()).sum()
 }
 
 impl Files {
-    pub fn put(&mut self, path: String, data: Vec<u8>) {
-        let going = self.going.iter().flat_map(|g| g.1.values());
-        let full = self.waiting.values().chain(going).map(|d| d.len()).sum::<usize>() + data.len() > WAIT_MOST;
-        self.waiting.insert(path, Rc::new(if full { packed(&data).into_owned() } else { data }));
+    /// A chunk was drawn: `at` is its place in the tile.
+    pub fn put(&mut self, k: TileKey, at: u8, part: Vec<u8>) {
+        self.waiting.entry(k).or_insert_with(|| (self.clock, Parts::new())).1.insert(at, Rc::new(part));
     }
 
-    /// A file that is not on the disk yet. (Those that are come by `fetch`.)
-    pub fn on_the_way(&self, path: &str) -> Option<&Rc<Vec<u8>>> {
-        self.waiting.get(path).or_else(|| self.going.as_ref()?.1.get(path))
+    pub fn put_state(&mut self, state: Vec<u8>) {
+        self.state = Some(state);
+    }
+
+    fn bytes(&self) -> usize {
+        self.waiting.values().map(|w| size(&w.1)).chain(self.going.iter().flat_map(|g| g.tiles.values().map(size))).sum()
+    }
+
+    /// Whether so much waits that nothing more should come.
+    pub fn full(&self) -> bool {
+        self.bytes() >= WAIT_MOST
+    }
+
+    /// The chunks of a tile that are not in its file yet, the newest last.
+    pub fn parts(&self, k: TileKey) -> impl Iterator<Item = (u8, &[u8])> {
+        let going = self.going.as_ref().and_then(|g| g.tiles.get(&k));
+        going.into_iter().chain(self.waiting.get(&k).map(|w| &w.1)).flatten().map(|(at, p)| (*at, p.as_slice()))
+    }
+
+    /// The tiles whose files are behind, and by which chunks, one bit each.
+    pub fn behind(&self) -> impl Iterator<Item = (TileKey, u64)> {
+        let going = self.going.iter().flat_map(|g| &g.tiles);
+        going.chain(self.waiting.iter().map(|(k, w)| (k, &w.1))).map(|(k, p)| (*k, p.keys().fold(0, |m, at| m | 1 << at)))
     }
 
     /// Now and then a job can go: whether it is time.
     pub fn due(&mut self) -> bool {
         self.clock += 1;
-        self.going.is_none() && self.clock % EVERY == 0
+        self.going.is_none() && self.clock % EVERY == 0 && self.clock >= self.from
     }
 
-    /// What the next job writes.
-    pub fn next(&mut self) -> Waiting {
-        if self.waiting.is_empty() { Waiting::new() } else { self.batch() }
+    /// The tiles for the next job, those that wait longest. `busy`: whether more of a tile is still
+    /// to be drawn.
+    pub fn next(&mut self, busy: impl Fn(TileKey) -> bool) -> Batch {
+        let much = self.bytes() > WAIT_MOST / 2;
+        let ripe = |k: TileKey, since: u64| {
+            let age = self.clock - since;
+            much || age >= GATHER_MOST || age >= GATHER && !busy(k)
+        };
+        let mut all: Vec<(u64, TileKey)> = self.waiting.iter().map(|(k, w)| (w.0, *k)).filter(|(since, k)| ripe(*k, *since)).collect();
+        all.sort_unstable();
+        all.truncate(TILES_AT_ONCE);
+        all.into_iter().filter_map(|(_, k)| Some((k, self.waiting.remove(&k)?.1))).collect()
     }
 
-    /// Whether a file waits for a later job.
-    pub fn waits(&self, path: &str) -> bool {
-        self.waiting.contains_key(path)
+    /// Whether a tile waits for a later job.
+    pub fn waits(&self, k: TileKey) -> bool {
+        self.waiting.contains_key(&k)
     }
 
     /// What the job under way makes besides.
     pub fn making(&self) -> Option<&Far> {
-        self.going.as_ref().map(|g| &g.2)
+        self.going.as_ref().map(|g| &g.far)
     }
 
-    /// Send off a job. When there can be none, the files are written here and now.
-    pub fn send(&mut self, batch: Waiting, far: Far) -> Option<Over> {
-        if batch.is_empty() && far.is_empty() {
+    /// Send off a job.
+    pub fn send(&mut self, tiles: Batch, far: Far) -> Option<Over> {
+        if tiles.is_empty() && far.is_empty() && self.state.is_none() {
             return None;
         }
-        match server::start_job(JOB, &pack(&batch, &far)) {
+        let state = self.state.take();
+        match server::start_job(JOB, &pack(&tiles, state.as_deref(), &far)) {
             Ok(job) => {
-                self.going = Some((job, batch, far));
+                self.going = Some(Going { job, tiles, state, far });
                 None
             }
-            Err(e) => Some(in_place(&batch, far, &e)),
+            Err(e) => Some(self.again(tiles, state, far, &e)),
         }
     }
 
-    /// What goes next. The state of the drawing goes last, on its own: it says which files are
-    /// done.
-    fn batch(&mut self) -> Waiting {
-        let mut batch = Waiting::new();
-        let mut size = 0;
-        while size < MOST {
-            let Some(k) = self.waiting.keys().find(|k| *k != crate::render::STATE).cloned() else { break };
-            let Some((k, data)) = self.waiting.remove_entry(&k) else { break };
-            size += data.len();
-            batch.insert(k, data);
+    /// It did not work: all of it waits again.
+    fn again(&mut self, tiles: Batch, state: Option<Vec<u8>>, far: Far, why: &str) -> Over {
+        warn!("the map's files could not be written, and are tried again: {why}");
+        self.from = self.clock + AGAIN;
+        self.back(tiles, state);
+        Over { new: Vec::new(), undone: far }
+    }
+
+    fn back(&mut self, tiles: Batch, state: Option<Vec<u8>>) {
+        for (k, mut parts) in tiles {
+            let w = self.waiting.entry(k).or_insert_with(|| (self.clock, Parts::new()));
+            // Those drawn since are newer.
+            parts.append(&mut w.1);
+            w.1 = parts;
         }
-        if batch.is_empty() { std::mem::take(&mut self.waiting) } else { batch }
+        self.state = self.state.take().or(state);
     }
 
     /// A job is over.
     pub fn done(&mut self, job: u32, end: Result<Vec<u8>, String>) -> Option<Over> {
-        let (_, batch, far) = self.going.take_if(|g| g.0 == job)?;
+        let g = self.going.take_if(|g| g.job == job)?;
         Some(match end {
             Ok(names) => Over { new: String::from_utf8_lossy(&names).lines().map(String::from).collect(), undone: Far::default() },
-            Err(e) => in_place(&batch, far, &e),
+            Err(e) => self.again(g.tiles, g.state, g.far, &e),
         })
     }
 
-    /// Write everything here and now: the plugin ends.
-    pub fn finish(&mut self) {
-        if let Some((job, batch, _)) = self.going.take() {
-            server::cancel_job(job);
-            write_all(&batch);
+    /// The plugin ends: what waits is put away as it is, in one file. To put it into its tiles would
+    /// take longer than the server gives. False when it cannot be, so it has to be drawn again.
+    pub fn put_away(&mut self) -> bool {
+        if let Some(g) = self.going.take() {
+            server::cancel_job(g.job);
+            self.back(g.tiles, g.state);
         }
-        write_all(&std::mem::take(&mut self.waiting));
+        let tiles: Batch = std::mem::take(&mut self.waiting).into_iter().map(|(k, w)| (k, w.1)).collect();
+        tiles.is_empty() || write(LEFT, &pack(&tiles, None, &Far::default())).inspect_err(|e| warn!("cannot write {LEFT}: {e}")).is_ok()
+    }
+
+    /// What was put away last time.
+    pub fn take_up() -> Files {
+        let left = std::fs::read(LEFT).ok();
+        let _ = std::fs::remove_file(LEFT);
+        let tiles = left.and_then(|b| unpack(&b)).map(|u| u.0).unwrap_or_default();
+        Files { waiting: tiles.into_iter().map(|(k, parts)| (k, (0, parts))).collect(), ..Files::default() }
     }
 }
 
 /// The maps drawn so far show another world. They are out of the way at once, and drawn anew.
 pub fn begin_anew(tiles: &str) {
-    let _ = std::fs::remove_file(crate::render::STATE);
+    let _ = std::fs::remove_file(STATE);
+    let _ = std::fs::remove_file(LEFT);
     if !std::fs::exists(tiles).unwrap_or(false) {
         return;
     }
@@ -153,38 +221,74 @@ pub fn clear() -> Result<Vec<u8>, String> {
     std::fs::remove_dir_all(OLD).map(|()| Vec::new()).map_err(|e| e.to_string())
 }
 
-fn pack(files: &Waiting, far: &Far) -> Vec<u8> {
-    let far = serde_json::to_vec(far).unwrap_or_default();
-    let mut out = Vec::with_capacity(far.len() + 4 + files.iter().map(|(k, d)| k.len() + d.len() + 8).sum::<usize>());
-    for part in std::iter::once(far.as_slice()).chain(files.iter().flat_map(|(k, d)| [k.as_bytes(), d.as_slice()])) {
+/// What a job gets, first of all: the tiles with the places of their chunks, and what else there is.
+/// The chunks and the state follow, each behind its length.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Order {
+    tiles: Vec<(TileKey, Vec<u8>)>,
+    state: bool,
+    far: Far,
+}
+
+fn pack(tiles: &Batch, state: Option<&[u8]>, far: &Far) -> Vec<u8> {
+    let order = Order { tiles: tiles.iter().map(|(k, p)| (*k, p.keys().copied().collect())).collect(), state: state.is_some(), far: far.clone() };
+    let order = serde_json::to_vec(&order).unwrap_or_default();
+    let parts = tiles.values().flat_map(BTreeMap::values).map(|p| p.as_slice());
+    let mut out = Vec::new();
+    for part in std::iter::once(order.as_slice()).chain(parts).chain(state) {
         out.extend((part.len() as u32).to_le_bytes());
         out.extend(part);
     }
     out
 }
 
-fn unpack(mut from: &[u8]) -> Option<(Waiting, Far)> {
+fn unpack(mut from: &[u8]) -> Option<(Batch, Option<Vec<u8>>, Far)> {
     let mut part = || {
         let (len, rest) = from.split_first_chunk::<4>()?;
         let (part, rest) = rest.split_at_checked(u32::from_le_bytes(*len) as usize)?;
         from = rest;
         Some(part.to_vec())
     };
-    let far = serde_json::from_slice(&part()?).ok()?;
-    let mut files = Waiting::new();
-    while let Some(name) = part() {
-        files.insert(String::from_utf8(name).ok()?, Rc::new(part()?));
+    let order: Order = serde_json::from_slice(&part()?).ok()?;
+    let mut tiles = Batch::new();
+    for (k, places) in order.tiles {
+        let parts = places.into_iter().map(|at| Some((at, Rc::new(part()?)))).collect::<Option<Parts>>()?;
+        tiles.insert(k, parts);
     }
-    from.is_empty().then_some((files, far))
+    let state = if order.state { Some(part()?) } else { None };
+    from.is_empty().then_some((tiles, state, order.far))
 }
 
-/// What the job does: write the files, then make what comes of them, and say which files changed,
-/// a line each.
+/// What the job does: put the chunks into their tiles' files, then make what comes of them, and say
+/// which files changed, a line each.
 pub fn run(input: &[u8]) -> Result<Vec<u8>, String> {
-    let (files, far) = unpack(input).ok_or("these are no files")?;
-    let mut new = write_all(&files);
+    let (tiles, state, far) = unpack(input).ok_or("these are no files")?;
+    let mut new = write_tiles(TILES_AT, &tiles);
+    if let Some(state) = state {
+        write_new(STATE, &state);
+    }
     new.extend(far.make());
     Ok(new.join("\n").into_bytes())
+}
+
+/// Put chunks into the files of tiles: the paths of those that changed.
+fn write_tiles(root: &str, tiles: &Batch) -> Vec<String> {
+    let write = |(k, parts): (&TileKey, &Parts)| {
+        let path = format!("{root}{}", tile_file(*k));
+        let mut tile = std::fs::read(&path).ok().and_then(unpacked).and_then(|b| Tile::decode(&b)).unwrap_or_default();
+        let mut changed = false;
+        for (at, part) in parts {
+            changed |= Part::decode(part).is_some_and(|p| tile.put((at % 8) as usize, (at / 8) as usize, &p));
+        }
+        // Often what changed in the world cannot be seen on the map.
+        if changed { write_new(&path, &tile.encode()) } else { None }
+    };
+    tiles.iter().filter_map(write).collect()
+}
+
+/// The zoomed out tiles that tiles are a part of, and the bits of their quarters there.
+pub fn parents(tiles: &Batch) -> impl Iterator<Item = (TileKey, u8)> {
+    tiles.keys().filter_map(|k| far::parent(*k))
 }
 
 /// A file as it goes to the disk: tiles are deflated, what is so already or is no tile stays.
@@ -195,10 +299,6 @@ pub fn packed(data: &[u8]) -> Cow<'_, [u8]> {
 /// A tile's file as it was before it was packed.
 pub fn unpacked(data: Vec<u8>) -> Option<Vec<u8>> {
     if data.starts_with(b"FM") { Some(data) } else { miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&data, 4 << 20).ok() }
-}
-
-fn write_all(files: &Waiting) -> Vec<String> {
-    files.iter().filter_map(|(path, data)| write_new(path, data)).collect()
 }
 
 /// Write a file, unless it is so already: its path, if it is new. Often what changed in the world
@@ -227,37 +327,61 @@ fn write(path: &str, data: &[u8]) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    use crate::render::Layer;
+    use crate::scan::{Cut, tests::chunk};
+
+    const K: TileKey = (0, Layer::Surface, 0, -1, 2);
+
+    fn part(block: &'static str) -> Vec<u8> {
+        let c = chunk(move |_, y, _| if y < 4 { block } else { "minecraft:air" });
+        Part::new(&c, &c.columns(Cut::Top)).encode()
+    }
+
+    fn batch(parts: &[(u8, &'static str)]) -> Batch {
+        [(K, parts.iter().map(|(at, b)| (*at, Rc::new(part(b)))).collect())].into()
+    }
+
     #[test]
-    fn files_reach_a_job_whole_and_are_written_when_they_changed() {
+    fn a_job_gets_all_and_puts_chunks_into_their_tiles() {
         let dir = std::env::temp_dir().join(format!("maps-files-{}", std::process::id()));
-        let path = |n: &str| dir.join(n).to_str().unwrap().to_string();
-        let files: Waiting = [(path("a/1.fmt"), vec![1, 2, 3]), (path("b.fmt"), vec![])].map(|(k, d)| (k, Rc::new(d))).into();
-        let far = Far { zooms: vec![((0, crate::render::Layer::Caves, 1, -2, 3), 5)], meshes: vec![((1, 0, -1), 7)], beside: vec![((1, 0, 0), 8)] };
-        let packed = pack(&files, &far);
-        assert_eq!(unpack(&packed), Some((files.clone(), far)));
+        let root = format!("{}/", dir.to_str().unwrap());
+        let far = Far { zooms: vec![((0, Layer::Caves, 1, -2, 3), 5)], meshes: vec![((1, 0, -1), 7)], beside: vec![((1, 0, 0), 8)] };
+        let first = batch(&[(0, "minecraft:stone"), (63, "minecraft:dirt")]);
+        let packed = pack(&first, Some(&[9]), &far);
+        assert_eq!(unpack(&packed), Some((first.clone(), Some(vec![9]), far)));
         assert_eq!(unpack(&packed[..packed.len() - 1]), None);
-        let packed = pack(&files, &Far::default());
-        assert_eq!(run(&packed).unwrap(), format!("{}\n{}", path("a/1.fmt"), path("b.fmt")).into_bytes());
-        assert_eq!(std::fs::read(path("a/1.fmt")).unwrap(), [1, 2, 3]);
-        assert_eq!(run(&packed).unwrap(), b"", "nothing is new");
+
+        let path = format!("{root}{}", tile_file(K));
+        assert_eq!(write_tiles(&root, &first), [path.as_str()]);
+        assert!(write_tiles(&root, &batch(&[(63, "minecraft:dirt")])).is_empty(), "nothing is new");
+        assert_eq!(write_tiles(&root, &batch(&[(63, "minecraft:sand"), (1, "minecraft:dirt")])).len(), 1);
+        let t = Tile::decode(&unpacked(std::fs::read(path).unwrap()).unwrap()).unwrap();
+        let at = |cx: usize, cz: usize| t.blocks[t.cells[cz * 16 * 128 + cx * 16].block as usize].as_str();
+        assert_eq!([at(0, 0), at(1, 0), at(7, 7), at(2, 0)], ["stone", "dirt", "sand", ""]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn what_waits_is_read_from_memory_and_the_state_goes_last() {
+    fn what_waits_is_read_from_memory_and_gathers() {
         let mut f = Files::default();
-        f.put(crate::render::STATE.into(), vec![9]);
-        f.put("/web/tiles/x.fmt".into(), vec![1]);
-        assert_eq!((f.on_the_way("/web/tiles/x.fmt").unwrap()[0], f.on_the_way("/web/tiles/y.fmt")), (1, None));
-        let first = f.batch();
-        assert_eq!(first.keys().collect::<Vec<_>>(), ["/web/tiles/x.fmt"]);
-        f.going = Some((7, first, Far::default()));
-        assert_eq!(f.on_the_way("/web/tiles/x.fmt").unwrap().as_slice(), [1]);
-        f.put("/web/tiles/x.fmt".into(), vec![2]);
-        assert_eq!(f.on_the_way("/web/tiles/x.fmt").unwrap().as_slice(), [2], "the newest");
+        let blocks = |f: &Files| f.parts(K).map(|(at, p)| (at, p[0])).collect::<Vec<_>>();
+        f.put(K, 3, vec![1]);
+        f.clock = GATHER - 1;
+        assert!(f.next(|_| false).is_empty(), "too early");
+        f.clock = GATHER;
+        assert!(f.next(|_| true).is_empty(), "more is to come");
+        let tiles = f.next(|_| false);
+        assert!(!f.waits(K));
+        f.going = Some(Going { job: 7, tiles, state: None, far: Far::default() });
+        f.put(K, 3, vec![2]);
+        f.put(K, 4, vec![3]);
+        assert_eq!(blocks(&f), [(3, 1), (3, 2), (4, 3)], "the newest last");
+        assert_eq!(f.behind().collect::<Vec<_>>(), [(K, 1 << 3), (K, 3 << 3)]);
         assert_eq!(f.done(6, Ok(b"z".to_vec())), None, "some other job");
         assert_eq!(f.done(7, Ok(b"/web/tiles/x.fmt".to_vec())).unwrap().new, ["/web/tiles/x.fmt"]);
-        assert_eq!(f.batch().len(), 1);
-        assert_eq!(f.batch().keys().collect::<Vec<_>>(), [crate::render::STATE]);
+        assert_eq!(blocks(&f), [(3, 2), (4, 3)]);
+        // What a job did not write waits again, but for what was drawn anew.
+        f.back([(K, [(3, Rc::new(vec![1])), (5, Rc::new(vec![4]))].into())].into(), Some(vec![8]));
+        assert_eq!((blocks(&f), f.state), (vec![(3, 2), (4, 3), (5, 4)], Some(vec![8])));
     }
 }
