@@ -65,7 +65,11 @@ impl Tutorials {
 impl Menu<'_> {
     /// The plugins with tutorials this player sees.
     pub fn taught(&self) -> Vec<&PluginStanding> {
-        self.seen().into_iter().filter(|p| !self.tutorials.of(&p.info.id).is_empty()).collect()
+        self.seen().into_iter().filter(|p| self.teaches(p)).collect()
+    }
+
+    pub fn teaches(&self, p: &PluginStanding) -> bool {
+        !self.tutorials.of(&p.info.id).is_empty()
     }
 
     pub fn all_tutorials(&self) -> Shown {
