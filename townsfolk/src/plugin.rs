@@ -19,17 +19,17 @@ pub const ADMIN: &str = "townsfolk.admin";
 /// How far around a player people get their names, and villages are noticed.
 const NEAR: f64 = 48.0;
 const FAR: f64 = 128.0;
-/// Players this close to each other are looked around once for all of them: the wider circle that
-/// takes is still less land than two circles.
-const TOGETHER: f64 = 48.0;
-/// Who had none of our people within `NEAR` can not be looking at one before they went this far.
-const STEP: f64 = 24.0;
+/// The nearest of our people has to be this close, going by how far a player has walked since the
+/// last look around, before it is worth asking whom that player is looking at.
+const APART: f64 = 24.0;
 /// How near somebody must be to be spoken to.
 const TALK: f64 = 6.0;
 /// At most so many people are looked at closely in one go: a city has more than a hundred.
 const CLOSELY: usize = 12;
 /// How long until somebody is looked at again, in ticks: they may have changed their trade.
 const AGAIN: u64 = 600;
+/// The same for the game's own villagers who will never be one of ours.
+const SETTLED: u64 = 6_000;
 
 /// A village somebody has found.
 #[derive(Clone, Debug, PartialEq)]
@@ -59,8 +59,9 @@ pub struct Townsfolk {
     bubbles: Vec<Bubble>,
     /// Players who stand together, by their ids, whose surroundings are still to be looked at.
     turns: Vec<Vec<i32>>,
-    /// Where a player was when none of our people were within `NEAR`.
-    alone: HashMap<i32, Location>,
+    /// Where a player was when none of our people were close, and how far they may go from there
+    /// before they could be looking at one.
+    alone: HashMap<i32, (Location, f64)>,
     /// What the tags of each marker say, read again every `AGAIN` ticks.
     hearts: HashMap<i32, Option<(usize, Size)>>,
     /// When each one may be looked at, and may speak again.
@@ -334,25 +335,19 @@ fn walks(p: &Player) -> bool {
     p.location.dimension == Dimension::Overworld && p.game_mode != GameMode::Spectator
 }
 
-/// Players who stand together: all of them within `spread` of the middle.
-struct Group<'a> {
-    middle: Location,
-    spread: f64,
-    of: Vec<&'a Player>,
-}
-
-/// Every player is in one group.
-fn together<'a>(players: &[&'a Player]) -> Vec<Group<'a>> {
+/// Where to look for all that is within `FAR` of any of the players, and who is looked around
+/// there. Every player is in one of them.
+fn together<'a>(players: &[&'a Player]) -> Vec<(crowd::Ball, Vec<&'a Player>)> {
     let places: Vec<Location> = players.iter().map(|p| p.location).collect();
-    let mut left = players.to_vec();
-    crowd::groups(&places, TOGETHER)
-        .into_iter()
-        .map(|(middle, spread)| {
-            let (of, others) = left.iter().partition(|p| middle.distance(&p.location) <= spread);
-            left = others;
-            Group { middle, spread, of }
-        })
-        .collect()
+    let mut all: Vec<(crowd::Ball, Vec<&Player>)> = crowd::balls(&places, FAR).into_iter().map(|b| (b, Vec::new())).collect();
+    for p in players {
+        // The one whose middle is nearest for its size holds them, however the sums were rounded.
+        let spare = |b: &crowd::Ball| b.radius - b.middle.distance(&p.location);
+        if let Some((_, of)) = all.iter_mut().max_by(|a, b| spare(&a.0).total_cmp(&spare(&b.0))) {
+            of.push(p);
+        }
+    }
+    all
 }
 
 fn is_night() -> bool {
@@ -457,17 +452,17 @@ impl Townsfolk {
                 // Nobody looks around for them, but they still read whom they look at.
                 self.alone.remove(&p.id);
             }
-            self.turns = together(&here).into_iter().map(|g| g.of.iter().map(|p| p.id).collect()).collect();
+            self.turns = together(&here).into_iter().map(|(_, of)| of.iter().map(|p| p.id).collect()).collect();
         }
         let share = self.turns.len().div_ceil((LOOK - done) as usize);
         for ids in self.turns.drain(..share).collect::<Vec<_>>() {
             // They may have parted since.
             let here: Vec<&Player> = players.iter().filter(|p| ids.contains(&p.id) && walks(p)).collect();
-            for group in together(&here) {
-                let all = server::entities_near(group.middle, FAR + group.spread);
+            for (ball, of) in together(&here) {
+                let all = server::entities_near(ball.middle, ball.radius);
                 let hearts: Vec<&Entity> = all.iter().filter(|e| e.kind == "minecraft:marker").collect();
                 let people: Vec<Person> = all.iter().filter_map(person).collect();
-                for p in group.of {
+                for p in of {
                     self.around(p, &hearts, &people, now);
                 }
             }
@@ -499,27 +494,32 @@ impl Townsfolk {
 
         let mut closely = 0;
         let mut near: Vec<(f64, &Entity)> = Vec::new();
-        let mut alone = true;
+        let mut nearest = NEAR;
         for &(e, ours) in people {
             let far = (e.location.x - p.location.x).hypot(e.location.z - p.location.z).max((e.location.y - p.location.y).abs());
             if far > NEAR {
                 continue;
             }
-            alone &= ours.is_none();
-            if far < TALK && ours.is_some() {
-                near.push((far, e));
+            if ours.is_some() {
+                nearest = nearest.min(far);
+                if far < TALK {
+                    near.push((far, e));
+                }
             }
             if closely < CLOSELY && self.looked.get(&e.id).is_none_or(|t| *t <= now) {
                 closely += 1;
-                self.looked.insert(e.id, now + AGAIN + self.rng.below(200) as u64);
-                match ours {
-                    Some(body) => self.call(e, body),
+                let settled = match ours {
+                    Some(body) => {
+                        self.call(e, body);
+                        false
+                    }
                     None => self.grown(e),
-                }
+                };
+                self.looked.insert(e.id, now + if settled { SETTLED } else { AGAIN } + self.rng.below(200) as u64);
             }
         }
-        if alone {
-            self.alone.insert(p.id, p.location);
+        if nearest > APART {
+            self.alone.insert(p.id, (p.location, nearest - APART));
         } else {
             self.alone.remove(&p.id);
         }
@@ -592,28 +592,33 @@ impl Townsfolk {
     }
 
     /// Children are the game's own. One who grew up in a village of ours, and has not learned
-    /// anything yet, becomes one of its people.
-    fn grown(&mut self, e: &Entity) {
-        let Some(t) = self.towns.iter().find(|t| t.has(&e.location)) else { return };
+    /// anything yet, becomes one of its people. True for who came here grown up: they stay as they are.
+    fn grown(&mut self, e: &Entity) -> bool {
+        let Some(t) = self.towns.iter().find(|t| t.has(&e.location)) else { return false };
         let data = server::entity_data(e.id).unwrap_or_default();
         if is_child(&data) {
             let _ = e.set_data("born", "here");
-            return;
+            return false;
         }
-        if e.data("born").is_none() || trade_of(&data) != "none" || e.name.is_some() || data.contains("sleeping_pos") {
-            return;
+        if e.data("born").is_none() {
+            // (Without any data nothing is known of them.)
+            return !data.is_empty();
+        }
+        if trade_of(&data) != "none" || e.name.is_some() || data.contains("sleeping_pos") {
+            return false;
         }
         let of: Vec<_> = folk::of(t.style).filter(|b| b.look != "elder").collect();
         let body = of[self.rng.below(of.len())];
         if server::spawn_entity(&format!("townsfolk:{}", body.id), e.location, Some("{PersistenceRequired:1b}")).is_ok() {
             server::remove_entity(e.id);
         }
+        false
     }
 
     /// Bedrock shows a name over the head one looks at. Java does not for a mob with a shape of
     /// its own, so the name comes above the hotbar.
     fn introduce(&mut self, p: &Player, now: u64) {
-        if self.alone.get(&p.id).is_some_and(|at| at.distance(&p.location) < STEP) {
+        if self.alone.get(&p.id).is_some_and(|(at, room)| at.distance(&p.location) < *room) {
             return;
         }
         let eyes = p.eyes();
@@ -741,10 +746,11 @@ mod tests {
         };
         let all: Vec<Player> = [0.0, 40.0, -45.0, 80.0, 500.0, 45.0].iter().enumerate().map(|(i, x)| player(i as i32, *x)).collect();
         let groups = together(&all.iter().collect::<Vec<_>>());
-        let mut ids: Vec<i32> = groups.iter().flat_map(|g| g.of.iter().map(|p| p.id)).collect();
+        let mut ids: Vec<i32> = groups.iter().flat_map(|(_, of)| of.iter().map(|p| p.id)).collect();
         ids.sort_unstable();
-        assert_eq!((groups.len(), ids), (3, (0..6).collect()));
-        assert!(groups.iter().all(|g| g.of.iter().all(|p| g.middle.distance(&p.location) <= g.spread && g.spread <= TOGETHER)));
+        // The one at 500 is by themselves, all others are looked around once.
+        assert_eq!((groups.len(), ids), (2, (0..6).collect()));
+        assert!(groups.iter().all(|(ball, of)| of.iter().all(|p| ball.middle.distance(&p.location) + FAR <= ball.radius + 1e-6)));
     }
 
     #[test]
