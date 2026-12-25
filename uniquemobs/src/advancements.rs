@@ -10,6 +10,7 @@ const HUNTS: [(u32, &str); 2] = [(10, "ten"), (50, "fifty")];
 fn icon(k: &Kind) -> String {
     match k.id {
         "broodmother" => "minecraft:spider_eye".into(),
+        "dreadweave" => "minecraft:cobweb".into(),
         "walking_bomb" => "minecraft:tnt".into(),
         _ => k.weapon.as_ref().map_or("minecraft:iron_sword", |w| w.item).to_string(),
     }
