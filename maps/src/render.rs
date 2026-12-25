@@ -6,10 +6,12 @@
 //! drawn once and not block by block. A whole world is gone through region by region, the land
 //! near players first. Everything is done in small steps, and stops whenever the tick's time is
 //! up. The files follow in jobs on another core (`files`), which make the zoomed out tiles and
-//! the 3D ones too (`far`).
+//! the 3D ones too (`far`). What has to come from the disk is read by a job as well (`fetch`):
+//! a chunk is drawn once all it takes is there.
 
 use crate::config::{self, Config, DIMENSIONS};
 use crate::far::{self, Far};
+use crate::fetch::{self, Fetch, Thing};
 use crate::files::{Files, Over};
 use crate::scan::{Chunk, Cut};
 use crate::tile::Tile;
@@ -27,6 +29,8 @@ const TILES: usize = 110;
 /// So many tiles more may stay in memory while their files are behind: those are made one by
 /// one, in the time there is for drawing.
 const TILES_BEHIND: usize = 16;
+/// Regions whose chunks are asked for at a time.
+const REGIONS_AT_ONCE: usize = 4;
 /// So many tiles may wait for more of their chunks at a time.
 const UNSAVED: usize = 40;
 /// How long a look at what changed may take to read tiles.
@@ -147,7 +151,7 @@ pub struct Renderer {
     /// Which chunks of the closest flat tiles were ever drawn, one bit each, for all looked at so
     /// far: no need to read a tile again to know.
     there: HashMap<Place, u64>,
-    /// The flat and zoomed out tiles that have a file (`Files::read`).
+    /// The flat and zoomed out tiles that have a file.
     filed: HashSet<TileKey>,
     clock: u64,
     news: VecDeque<(u64, String)>,
@@ -156,6 +160,7 @@ pub struct Renderer {
     pub drawn: u64,
     dirty: bool,
     files: Files,
+    fetch: Fetch,
 }
 
 pub fn div(v: i32, by: i32) -> i32 {
@@ -225,6 +230,7 @@ impl Renderer {
             drawn: 0,
             dirty: false,
             files: Files::default(),
+            fetch: Fetch::default(),
             dims,
         };
         if let Some(s) = std::fs::read(STATE).ok().and_then(|b| serde_json::from_slice::<Saved>(&b).ok()) {
@@ -344,8 +350,32 @@ impl Renderer {
         }
     }
 
-    /// The job that wrote files is over.
-    pub fn written(&mut self, job: u32, end: Result<Vec<u8>, String>) {
+    /// Have what is missing by now read.
+    pub fn fetch(&mut self) {
+        self.fetch.send(self.clock);
+    }
+
+    pub fn in_memory(&self, k: TileKey) -> Option<Rc<Tile>> {
+        self.tiles.get(&k)?.0.clone()
+    }
+
+    /// Whether a tile is on its way from the disk.
+    pub fn coming(&self, k: TileKey) -> bool {
+        self.fetch.coming(Thing::Tile(k))
+    }
+
+    /// A job is over: the one that reads, or the one that writes files.
+    pub fn job_over(&mut self, job: u32, end: Result<Vec<u8>, String>) {
+        if self.fetch.done(job, &end, self.clock) {
+            for at in self.regions.iter().copied().collect::<Vec<_>>() {
+                let Some(found) = self.fetch.take(Thing::Region(at)) else { continue };
+                self.regions.retain(|r| *r != at);
+                for (x, z) in fetch::region(&found.unwrap_or_default()) {
+                    *self.whole.entry((at.0, div(x, 8), div(z, 8))).or_default() |= bit(x, z);
+                }
+            }
+            return;
+        }
         let over = self.files.done(job, end);
         self.over(over);
     }
@@ -354,7 +384,10 @@ impl Renderer {
         let Some(Over { new, undone }) = over else { return };
         // Zoomed out tiles in memory are as the files were.
         self.tiles.retain(|k, _| k.2 == 0 || !new.contains(&format!("{TILES_AT}{}", tile_file(*k))));
-        self.filed.extend(new.iter().filter_map(|f| tile_of(f.strip_prefix(TILES_AT)?)));
+        for k in new.iter().filter_map(|f| tile_of(f.strip_prefix(TILES_AT)?)) {
+            self.filed.insert(k);
+            self.fetch.changed(Thing::Tile(k));
+        }
         self.tell(new);
         self.dirty = true;
         if !undone.is_empty() {
@@ -437,11 +470,12 @@ impl Renderer {
             self.seen.insert(d, news.upto);
             for c in news.chunks {
                 self.chunks.remove(&(d, c.x, c.z));
+                self.fetch.changed(Thing::Chunk((d, c.x, c.z)));
                 let at = (d, div(c.x, 8), div(c.z, 8));
                 // Land that is on no map yet does not wait. (Nor does what there is no time to
                 // look up.)
                 let late = !self.there.contains_key(&at) && from.elapsed() >= LOOK;
-                let new = late || self.there(at) & bit(c.x, c.z) == 0;
+                let new = late || self.there(at).is_none_or(|m| m & bit(c.x, c.z) == 0);
                 let (clock, delay) = (self.clock, self.delay);
                 let w = self.changed.entry(at).or_default();
                 if new {
@@ -461,14 +495,19 @@ impl Renderer {
         all
     }
 
-    /// The chunks of a tile that were ever drawn.
-    fn there(&mut self, at: Place) -> u64 {
+    /// The chunks of a tile that were ever drawn; None while that is not known.
+    fn there(&mut self, at: Place) -> Option<u64> {
         if let Some(m) = self.there.get(&at) {
-            return *m;
+            return Some(*m);
         }
-        let mask = self.tile((at.0, Layer::Surface, 0, at.1, at.2)).map_or(0, |t| (0..64).filter(|i| t.has(i % 8, i / 8)).fold(0, |m, i| m | 1 << i));
+        let k = (at.0, Layer::Surface, 0, at.1, at.2);
+        let tile = self.tile(k);
+        if self.coming(k) {
+            return None;
+        }
+        let mask = tile.map_or(0, |t| (0..64).filter(|i| t.has(i % 8, i / 8)).fold(0, |m, i| m | 1 << i));
         self.there.insert(at, mask);
-        mask
+        Some(mask)
     }
 
     /// Draw for the time a tick gives. `players`: the chunks where players are, for what comes
@@ -485,8 +524,8 @@ impl Renderer {
             w.now |= std::mem::take(&mut w.later);
         }
         // Land of a whole world that a player is at does not wait for its turn.
-        for i in (0..self.regions.len()).rev().filter(|i| away(players, self.regions[*i], 32) <= NEAR).collect::<Vec<_>>() {
-            self.look_into(i);
+        for at in self.regions.iter().filter(|r| away(players, **r, 32) <= NEAR) {
+            self.fetch.ask(Thing::Region(*at));
         }
         for at in self.whole.keys().filter(|at| away(players, **at, 8) <= NEAR).copied().collect::<Vec<_>>() {
             self.changed.entry(at).or_default().now |= self.whole.remove(&at).unwrap_or(0);
@@ -506,9 +545,11 @@ impl Renderer {
         self.owed = from.elapsed().saturating_sub(time);
     }
 
-    /// The chunk to draw next: how far from a player it is, its tile, x and z.
+    /// The chunk to draw next, of those that do not wait for the disk: how far from a player it is, its tile, x and z.
     fn nearest(&self, players: &[(u8, i32, i32)]) -> Option<(i32, Place, i32, i32)> {
-        let (_, at, now) = self.changed.iter().filter(|(_, w)| w.now != 0).map(|(at, w)| (away(players, *at, 8), *at, w.now)).min()?;
+        let wait = self.fetch.waiting();
+        let now = |at: &Place, w: &Waiting| w.now & !wait.get(at).unwrap_or(&0);
+        let (_, at, now) = self.changed.iter().map(|(at, w)| (at, now(at, w))).filter(|(_, now)| *now != 0).map(|(at, now)| (away(players, *at, 8), *at, now)).min()?;
         (0..64).filter(|i| now >> i & 1 == 1).map(|i| (at.1 * 8 + i % 8, at.2 * 8 + i / 8)).map(|(x, z)| (away(players, (at.0, x, z), 1), at, x, z)).min()
     }
 
@@ -519,7 +560,12 @@ impl Renderer {
             self.write_tile(k);
             return true;
         }
-        if let Some((_, at, x, z)) = self.nearest(players) {
+        if let Some((_, at, x, z)) = self.nearest(players)
+            && (!self.fetch.enough() || self.at_hand((at.0, x, z)))
+        {
+            if !self.ready(at, x, z) {
+                return true;
+            }
             if let Some(w) = self.changed.get_mut(&at) {
                 w.now &= !bit(x, z);
                 if w.now | w.later == 0 {
@@ -533,23 +579,36 @@ impl Renderer {
             self.write_tile(k);
             return true;
         }
-        if self.whole.len() < 16
-            && let Some(i) = (0..self.regions.len()).min_by_key(|i| away(players, self.regions[*i], 32))
-        {
-            self.look_into(i);
-            return true;
+        if self.whole.len() < 16 && self.regions.iter().filter(|r| self.fetch.coming(Thing::Region(**r))).count() < REGIONS_AT_ONCE {
+            let next = self.regions.iter().filter(|r| !self.fetch.coming(Thing::Region(**r))).min_by_key(|r| away(players, **r, 32));
+            if let Some(at) = next {
+                self.fetch.ask(Thing::Region(*at));
+                return true;
+            }
+        }
+        if self.fetch.enough() {
+            return false;
         }
         let Some(at) = self.whole.keys().min_by_key(|k| away(players, **k, 8)).copied() else { return false };
         self.changed.entry(at).or_default().now |= self.whole.remove(&at).unwrap_or(0);
         true
     }
 
-    /// Find the chunks of a region that waits.
-    fn look_into(&mut self, i: usize) {
-        let Some((d, rx, rz)) = self.regions.remove(i) else { return };
-        for c in server::saved_chunks(DIMENSIONS[d as usize].0, rx, rz) {
-            *self.whole.entry((d, div(c.x, 8), div(c.z, 8))).or_default() |= bit(c.x, c.z);
+    /// Whether a chunk can be had without the disk.
+    fn at_hand(&self, at: Place) -> bool {
+        self.chunks.contains_key(&at) || self.fetch.is_here(Thing::Chunk(at)) || is_loaded(at)
+    }
+
+    /// Whether all is there that drawing a chunk takes. What is not is asked for.
+    fn ready(&mut self, tile: Place, x: i32, z: i32) -> bool {
+        self.chunk(tile.0, x, z);
+        let mut waits = self.fetch.coming(Thing::Chunk((tile.0, x, z))) && !self.chunks.contains_key(&(tile.0, x, z));
+        for layer in self.layers(tile.0) {
+            let k = (tile.0, layer, 0, tile.1, tile.2);
+            self.tile(k);
+            waits |= self.coming(k);
         }
+        !waits
     }
 
     /// Draw a chunk into the flat tiles in memory, and set its 3D tile to be made.
@@ -629,26 +688,47 @@ impl Renderer {
         }
     }
 
-    /// A chunk, read again only when it changed or was forgotten.
+    /// A chunk, read again only when it changed or was forgotten. One that is not in the server's
+    /// memory comes some ticks later.
     pub fn chunk(&mut self, dim: u8, x: i32, z: i32) -> Option<Rc<Chunk>> {
         let clock = self.clock;
         if let Some((c, used)) = self.chunks.get_mut(&(dim, x, z)) {
             *used = clock;
             return c.clone();
         }
+        let what = Thing::Chunk((dim, x, z));
+        let c = if let Some(found) = self.fetch.take(what) {
+            found.and_then(|f| fetch::chunk(&f))
+        } else if is_loaded((dim, x, z)) {
+            server::read_chunk(ChunkPos { dimension: DIMENSIONS[dim as usize].0, x, z })
+        } else {
+            self.fetch.ask(what);
+            return None;
+        };
+        let c = c.map(|d| Rc::new(Chunk::new(d)));
         forget(&mut self.chunks, CHUNKS);
-        let c = server::read_chunk(ChunkPos { dimension: DIMENSIONS[dim as usize].0, x, z }).map(|d| Rc::new(Chunk::new(d)));
         self.chunks.insert((dim, x, z), (c.clone(), clock));
         c
     }
 
-    /// A flat tile, from its file.
+    /// A flat tile, from its file. One that is only on the disk comes some ticks later (`coming`).
     pub fn tile(&mut self, k: TileKey) -> Option<Rc<Tile>> {
         let clock = self.clock;
         if let Some((t, used)) = self.tiles.get_mut(&k) {
             *used = clock;
             return t.clone();
         }
+        let t = if let Some(file) = self.files.on_the_way(&format!("{TILES_AT}{}", tile_file(k))) {
+            Tile::decode(file)
+        } else if !self.filed.contains(&k) {
+            None
+        } else if let Some(found) = self.fetch.take(Thing::Tile(k)) {
+            found.and_then(|f| Tile::decode(&f))
+        } else {
+            self.fetch.ask(Thing::Tile(k));
+            return None;
+        };
+        let t = t.map(Rc::new);
         if self.tiles.len() >= TILES {
             // What goes from memory must be in its file.
             let old = oldest(&self.tiles, self.tiles.len());
@@ -661,14 +741,18 @@ impl Renderer {
                 self.tiles.remove(k);
             }
         }
-        let t = self.files.read(&format!("{TILES_AT}{}", tile_file(k)), self.filed.contains(&k)).and_then(|b| Tile::decode(&b)).map(Rc::new);
         self.tiles.insert(k, (t.clone(), clock));
         t
     }
 }
 
+/// Whether the server has a chunk in memory.
+fn is_loaded((dim, x, z): Place) -> bool {
+    server::is_loaded(DIMENSIONS[dim as usize].0.block(x * 16, 64, z * 16))
+}
+
 /// The bit of a chunk in its tile's mask.
-fn bit(x: i32, z: i32) -> u64 {
+pub fn bit(x: i32, z: i32) -> u64 {
     1 << ((z & 7) * 8 + (x & 7))
 }
 

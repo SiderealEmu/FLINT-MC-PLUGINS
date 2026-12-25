@@ -134,7 +134,7 @@ impl Tile {
 
     /// From its file, packed or not.
     pub fn decode(file: &[u8]) -> Option<Tile> {
-        let raw = if file.starts_with(MAGIC) { Cow::Borrowed(file) } else { Cow::Owned(miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(file, 4 << 20).ok()?) };
+        let raw = if file.starts_with(MAGIC) { Cow::Borrowed(file) } else { Cow::Owned(crate::files::unpacked(file.to_vec())?) };
         let rest = raw.strip_prefix(MAGIC)?;
         let (len, rest) = rest.split_first_chunk::<4>()?;
         let (head, planes) = rest.split_at_checked(u32::from_le_bytes(*len) as usize)?;

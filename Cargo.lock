@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "emberdeep"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
@@ -286,7 +286,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -418,7 +418,7 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "dims-newer",
  "flint-plugin 0.111.0",
