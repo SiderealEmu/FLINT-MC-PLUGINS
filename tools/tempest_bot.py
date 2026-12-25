@@ -104,6 +104,13 @@ def main():
     expect(power and power[0] >= 13, f"a weather vane gives power by the wind ({power})")
     arrow = run(f"execute as @e[type=item_display,x={FAR + 3},y={Y},z={FAR + 3},distance=..2] run data get entity @s Rotation")
     expect("Rotation" in arrow or "entity data" in arrow, f"its arrow is there ({arrow[:90]})")
+    run(f"advancement revoke {NAME} only tempest:vane", wait=0.5)
+    op.use_on(FAR + 4, Y - 1, FAR + 4)
+    op.pump(0.7)
+    told = "passed" in run(f"execute if entity @a[name={NAME},advancements={{tempest:vane=true}}]").lower()
+    op.use_on(FAR + 3, Y, FAR + 3)
+    op.pump(1.0)
+    expect(not told and "passed" in run(f"execute if entity @a[name={NAME},advancements={{tempest:vane=true}}]").lower(), "a click on it is answered, one beside it is not")
     run(f"setblock {FAR + 3} {Y} {FAR + 3} air", wait=1.0)
     left = run(f"execute if entity @e[type=item_display,x={FAR + 3},y={Y},z={FAR + 3},distance=..2]")
     expect("passed" not in left.lower(), f"and gone with it ({left[:90]})")
@@ -114,11 +121,13 @@ def main():
     # A tornado takes a wooden house, and leaves stone and chests.
     run(f"gamemode creative {NAME}", f"fill {FAR - 12} {Y} {FAR - 12} {FAR + 12} {Y} {FAR + 12} oak_planks", f"fill {FAR - 40} {Y} {FAR - 40} {FAR - 13} {Y} {FAR - 13} oak_planks", f"setblock {FAR} {Y + 1} {FAR} chest", f"fill {FAR + 14} {Y} {FAR + 14} {FAR + 30} {Y} {FAR + 30} iron_block")
     planks, iron = count("oak_planks", 40, 1), count("iron_block", 40, 1)
-    run(f"summon pig {FAR + 8} {Y + 1} {FAR + 8} {{Tags:[flier]}}", "tempest make tornado 3 90")
+    # It goes where it likes, so pigs stand all around.
+    pigs = [f"summon pig {FAR + x} {Y + 1} {FAR + z} {{Tags:[flier]}}" for x in (-16, 0, 8, 16) for z in (-16, 4, 16)]
+    run(*pigs, "tempest make tornado 3 90")
     high, rings = Y, 0
     for _ in range(75):
         op.pump(1.0)
-        y = re.findall(r"(-?\d+\.\d+)d", run("data get entity @e[tag=flier,limit=1] Pos", wait=0))
+        y = re.findall(r"(-?\d+\.\d+)d", run(f"execute positioned {FAR} {Y + 200} {FAR} run data get entity @e[tag=flier,limit=1,sort=nearest] Pos", wait=0))
         if len(y) > 1:
             high = max(high, float(y[1]))
         rings = max(rings, int(number("execute if entity @e[type=item_display]") or 0))

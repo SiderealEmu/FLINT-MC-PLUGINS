@@ -121,7 +121,7 @@ impl Twister {
         self.draw(f, cfg, now);
         self.dust(f, cfg, now, dice);
         if f.grown > 0.95 {
-            self.pull(cfg, dice);
+            self.pull(cfg, (spawn, others), dice);
             if griefing && cfg.tornado.tears != Tears::Nothing {
                 self.tear(cfg, (spawn, others), now, dice);
             }
@@ -203,7 +203,7 @@ impl Twister {
     }
 
     /// Whatever moves is drawn in, round and up.
-    fn pull(&self, cfg: &Config, dice: &mut Dice) {
+    fn pull(&self, cfg: &Config, (spawn, others): (&Location, &[Spare]), dice: &mut Dice) {
         if !cfg.tornado.throws {
             return;
         }
@@ -215,6 +215,10 @@ impl Twister {
             }
             let player = server::get_player(e.id);
             if player.as_ref().is_some_and(|p| matches!(p.game_mode, GameMode::Creative | GameMode::Spectator)) {
+                continue;
+            }
+            // Who lives in a place that stays whole stays too.
+            if player.is_none() && spared(cfg, spawn, others, e.location.x, e.location.z) {
                 continue;
             }
             let (dx, dz) = (e.location.x - self.at.x, e.location.z - self.at.z);
@@ -290,7 +294,7 @@ impl Twister {
         }
     }
 
-    /// A block goes flying. One in four lands somewhere; the others break to pieces.
+    /// A block goes flying. One in eight lands somewhere; the others break to pieces.
     fn fling(&mut self, block: &str, at: BlockPos, now: u64, dice: &mut Dice) {
         if self.flying.len() >= FLYING {
             return;

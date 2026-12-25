@@ -133,6 +133,11 @@ impl Tools {
 
     /// Somebody asks one of them. False when it is neither.
     pub fn asked(&self, p: &Player, pos: BlockPos, sky: &Sky, season: &Season) -> bool {
+        let known = (pos.x, pos.y, pos.z);
+        // Most clicks are at something else: those in the overworld are known without a look.
+        if pos.dimension == Dimension::Overworld && !self.vanes.contains_key(&known) && !self.glasses.contains_key(&known) {
+            return false;
+        }
         let id = server::get_block(pos);
         let c = pos.center();
         if pos.dimension != Dimension::Overworld {
