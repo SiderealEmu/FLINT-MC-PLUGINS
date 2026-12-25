@@ -60,6 +60,19 @@ struct Known {
     blocks: HashMap<String, Option<BlockInfo>>,
     /// Whether an item (the first) has a tag (the second).
     tagged: HashMap<(String, &'static str), bool>,
+    /// The lines about blocks, but for those that change with a block's data.
+    lines: HashMap<Asked, Option<Line>>,
+}
+
+/// All that the line about a block goes by.
+#[derive(PartialEq, Eq, Hash)]
+struct Asked {
+    state: String,
+    details: bool,
+    source: bool,
+    /// Whether to name the tool it needs, and what is in the hand then.
+    tool: bool,
+    held: Option<String>,
 }
 
 impl Known {
@@ -159,27 +172,41 @@ impl Whatsit {
     }
 
     /// The line about a block. `pos` is where it is, unless it is part of a moving structure.
-    fn block_line(&mut self, p: &Player, c: &Choice, state: &str, pos: Option<BlockPos>) -> Option<Line> {
-        let s = State::new(state);
+    fn block_line(&mut self, p: &Player, c: &Choice, state: String, pos: Option<BlockPos>) -> Option<Line> {
+        let tool = c.tool && pos.is_some() && matches!(p.game_mode, GameMode::Survival | GameMode::Adventure);
+        let held = p.held_item.as_ref().filter(|_| tool).map(|i| i.id.clone());
+        let asked = Asked { state, details: c.details, source: c.source, tool, held };
+        let id = State::new(&asked.state).id;
+        if let Some(at) = pos.filter(|_| c.details && facts::has_data(id)) {
+            return self.new_block_line(&asked, server::block_data(at));
+        }
+        if let Some(line) = self.known.lines.get(&asked) {
+            return line.clone();
+        }
+        let line = self.new_block_line(&asked, None);
+        self.known.lines.insert(asked, line.clone());
+        line
+    }
+
+    fn new_block_line(&mut self, asked: &Asked, data: Option<String>) -> Option<Line> {
+        let s = State::new(&asked.state);
         if facts::unseen(s.id) {
             return None;
         }
         let mut text = format!("§f{}", self.name(s.id, names::block));
         let mut progress = 0.0;
-        if c.details {
-            let data = pos.filter(|_| facts::has_data(s.id)).and_then(server::block_data);
+        if asked.details {
             if let Some((what, part)) = facts::detail(&s, data.as_deref()) {
                 text += &format!("{GAP}§e{what}");
                 progress = part.unwrap_or(0.0);
             }
         }
-        let digs = matches!(p.game_mode, GameMode::Survival | GameMode::Adventure);
-        if c.tool && digs && pos.is_some() {
+        if asked.tool {
             if let Some((hardness, tool, needs)) = self.known.block(s.id).map(|i| (i.hardness, i.tool, i.needs)) {
                 if hardness < 0.0 {
                     text += &format!("{GAP}§cUnbreakable");
                 } else if let Some(kind) = tool.filter(|_| hardness > 0.0) {
-                    let held = p.held_item.as_ref().map(|i| i.id.as_str());
+                    let held = asked.held.as_deref();
                     let tag = facts::KINDS.iter().find(|k| k.0 == kind).map_or("", |k| k.1);
                     let same = held.is_some_and(|h| self.known.tagged(h, tag));
                     let name = facts::tool_name(kind, needs);
@@ -191,7 +218,7 @@ impl Whatsit {
                 }
             }
         }
-        self.add_source(&mut text, c, s.id);
+        self.add_source(&mut text, asked.source, s.id);
         Some(Line { text, progress, color: BarColor::Green })
     }
 
@@ -206,13 +233,13 @@ impl Whatsit {
             text += &format!("{GAP}§c{}/{} ❤", hearts(e.health), hearts(e.max_health));
             progress = (e.health / e.max_health).clamp(0.0, 1.0);
         }
-        self.add_source(&mut text, c, &e.kind);
+        self.add_source(&mut text, c.source, &e.kind);
         Line { text, progress, color: BarColor::Red }
     }
 
-    fn add_source(&mut self, text: &mut String, c: &Choice, id: &str) {
+    fn add_source(&mut self, text: &mut String, wanted: bool, id: &str) {
         let space = names::split(id).0;
-        if c.source && space != "minecraft" {
+        if wanted && space != "minecraft" {
             *text += &format!("{GAP}§b{}", self.source(space));
         }
     }
@@ -242,13 +269,13 @@ impl Whatsit {
         // Ships, trains and what else moves in one piece.
         let ship = if self.ships { server::raycast_structures(eyes, way, reach) } else { None };
         if let Some(s) = ship.filter(|s| hit.as_ref().is_none_or(|h| s.distance < h.distance)) {
-            return self.block_line(p, c, &s.block, None);
+            return self.block_line(p, c, s.block, None);
         }
         // Whoever is under water knows that it is water.
         let hit = hit.or_else(|| fluid.filter(|_| !wet(&server::get_block(eyes.block()))))?;
         let RayTarget::Block(b) = hit.target else { return None };
         // A line that ends at the top of water names what is in the water: a plant, a slab.
-        self.block_line(p, c, &b.block, Some(b.pos))
+        self.block_line(p, c, b.block, Some(b.pos))
     }
 
     fn turn(&mut self) {
