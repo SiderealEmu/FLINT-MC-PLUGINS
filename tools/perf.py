@@ -501,6 +501,8 @@ def guide(s):
 def handiwork(s):
     """A hundred benches with things in them, and somebody who crafts."""
     everyday(s)
+    s.con("forceload add -32 -32 31 47")  # (nobody is here yet, and a block goes only where land is loaded)
+    s.settled()
     kinds = ["furnace[facing=north]", "smoker[facing=east]", "blast_furnace[facing=south]", "crafting_table", "jukebox", "loom[facing=west]", "brewing_stand", "smithing_table"]
     for i, (x, z) in enumerate(spots(100, 40)):
         at = f"{int(x)} {G} {int(z)}"

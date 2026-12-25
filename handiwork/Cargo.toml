@@ -1,6 +1,6 @@
 [package]
 name = "handiwork"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Workbenches with depth: furnaces, crafting tables and the like stand out, and show what lies in them and on them"
 authors = ["Flint MC plugins"]

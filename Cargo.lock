@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "handiwork"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flint-plugin 0.111.0",
  "serde",
