@@ -3,9 +3,6 @@
 use flint_plugin::prelude::*;
 use std::collections::HashSet;
 
-/// How far apart players may be to be looked around together.
-pub const TOGETHER: f64 = 24.0;
-
 pub fn up(l: &Location, h: f64) -> Location {
     l.offset(0.0, h, 0.0)
 }
@@ -18,14 +15,18 @@ pub fn solid(p: BlockPos) -> bool {
     server::get_block_info(&server::get_block(p)).is_none_or(|i| i.solid)
 }
 
-/// Everything `kept` that is at most `reach` from one of the places, each once. A crowd costs
-/// one look, not one for everybody in it.
-pub fn around(places: &[Location], reach: f64, kept: impl Fn(&Entity) -> bool) -> Vec<Entity> {
+/// Everything `known` that is at most `reach` from one of the places, each once, and what it is known
+/// as. A crowd costs one look, not one for everybody in it.
+pub fn around<T>(places: &[Location], reach: f64, known: impl Fn(&Entity) -> Option<T>) -> Vec<(Entity, T)> {
     let mut seen = HashSet::new();
     let mut all = Vec::new();
-    for (middle, spread) in crowd::groups(places, TOGETHER) {
+    for b in crowd::balls(places, reach) {
         let near = |e: &Entity| places.iter().any(|p| p.distance(&e.location) <= reach);
-        all.extend(server::entities_near(middle, reach + spread).into_iter().filter(|e| kept(e) && near(e) && seen.insert(e.id)));
+        for e in server::entities_near(b.middle, b.radius) {
+            if let Some(k) = known(&e).filter(|_| near(&e) && seen.insert(e.id)) {
+                all.push((e, k));
+            }
+        }
     }
     all
 }
@@ -48,7 +49,15 @@ pub fn fights(p: &Player) -> bool {
 /// The ground below a point, at most `deep` blocks down: where feet would be.
 pub fn floor(l: &Location, deep: i32) -> Option<Location> {
     let b = l.block();
-    (0..=deep).find(|k| solid(b.offset(0, -k - 1, 0))).map(|k| Location { y: (b.y - k) as f64, ..*l })
+    // Most of the way down is the same water.
+    let mut last = String::new();
+    let mut ground = |p: BlockPos| {
+        let block = server::get_block(p);
+        let new = block != last && server::get_block_info(&block).is_none_or(|i| i.solid);
+        last = block;
+        new
+    };
+    (0..=deep).find(|k| ground(b.offset(0, -k - 1, 0))).map(|k| Location { y: (b.y - k) as f64, ..*l })
 }
 
 pub fn particles(id: &str, at: &Location, count: u32, spread: f64, speed: f32) {
