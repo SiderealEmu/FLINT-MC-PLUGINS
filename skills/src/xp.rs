@@ -173,10 +173,10 @@ pub fn mob(kind: &str) -> f64 {
         "chicken" | "cow" | "pig" | "sheep" | "rabbit" | "mooshroom" | "horse" | "donkey" | "mule" | "cat" | "ocelot" | "fox" | "parrot" | "panda" | "turtle"
         | "frog" | "axolotl" | "camel" | "sniffer" | "armadillo" | "strider" | "llama" | "trader_llama" | "dolphin" | "goat" | "bee" | "nautilus" | "happy_ghast" => 1.0,
         "silverfish" | "endermite" => 1.5,
-        "zombie" | "zombie_villager" | "drowned" | "slime" | "sulfur_cube" | "polar_bear" | "wolf" => 2.0,
-        "skeleton" | "stray" | "bogged" | "parched" | "spider" | "husk" | "camel_husk" | "piglin" | "zombified_piglin" | "magma_cube" | "vex" => 2.5,
+        "zombie" | "zombie_villager" | "drowned" | "slime" | "sulfur_cube" | "polar_bear" | "wolf" | "gravecrawl" => 2.0,
+        "skeleton" | "stray" | "bogged" | "parched" | "spider" | "husk" | "camel_husk" | "piglin" | "zombified_piglin" | "magma_cube" | "vex" | "mosscrawl" | "glowspin" | "dunestalk" | "rimecrawl" | "rattler" => 2.5,
         "cave_spider" | "blaze" | "ghast" | "guardian" | "pillager" | "phantom" | "wither_skeleton" | "hoglin" | "zoglin" | "witch" | "vindicator" => 3.0,
-        "creeper" | "enderman" | "shulker" | "evoker" | "illusioner" | "breeze" | "creaking" | "ravager" | "piglin_brute" | "elder_guardian" => 4.0,
+        "creeper" | "enderman" | "shulker" | "evoker" | "illusioner" | "breeze" | "creaking" | "ravager" | "piglin_brute" | "elder_guardian" | "briarfuse" | "rimefuse" | "emberfuse" | "stormfuse" | "splitfuse" | "dreadweave" => 4.0,
         "warden" => 6.0,
         "wither" | "ender_dragon" => 5.0,
         _ => 1.5,

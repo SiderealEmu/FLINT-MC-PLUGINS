@@ -810,8 +810,12 @@ def uniquemobs(s):
     b = survivor(s, 0, 40)
     for i in range(60):
         b.run(f"uniquemobs folk {['zombie', 'skeleton', 'husk', 'stray'][i % 4]}", 0.05)
-    for kind in ("butcher", "dread_ranger", "broodmother", "plague_doctor"):
+    for kind in ("butcher", "dread_ranger", "broodmother", "plague_doctor", "dreadweave"):
         b.run(f"uniquemobs boss {kind}", 0.3)
+    # (The first version knows none of these and says so.)
+    for kind in ("mosscrawl", "glowspin", "dunestalk", "rimecrawl", "rimefuse", "gravecrawl", "rattler"):
+        for _ in range(3):
+            b.run(f"uniquemobs creature {kind}", 0.05)
     s.go_on(b)
 
 
