@@ -854,6 +854,19 @@ def torchlight(s):
     s.go_on(b, play)
 
 
+def seasons(s):
+    """Winter comes, deepens and goes again while players walk about: snow is laid and melts all around them."""
+    everyday(s)
+    b = s.player()
+
+    def play(b):
+        for when in ("winter 0", "winter 10", "winter 50", "spring 50"):
+            s.con(f"season set {when}")
+            b.pump(6)
+
+    s.go_on(b, play)
+
+
 def apart(s, players=30, mobs=80, gap=512):
     """Players far from each other, and something for the game to do around each of them."""
     s.con(*RULES[:4], "time set midnight")
@@ -924,6 +937,7 @@ SCENES = {
     "skywright": (skywright, FLAT, []),
     "tidewright": (tidewright, WATER, ["create"]),
     "torchlight": (torchlight, FLAT, []),
+    "seasons": (seasons, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
     "waystones": (waystones, FLAT, []),

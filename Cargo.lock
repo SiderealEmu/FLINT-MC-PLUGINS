@@ -308,6 +308,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.127.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=e4bf48332b58e9f450f979327241455f3716d693#e4bf48332b58e9f450f979327241455f3716d693"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -607,6 +615,15 @@ dependencies = [
 [[package]]
 name = "seas"
 version = "0.1.0"
+
+[[package]]
+name = "seasons"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.127.0",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "semver"
