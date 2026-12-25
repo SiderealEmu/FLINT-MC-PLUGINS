@@ -268,6 +268,7 @@ pub async fn ten_paces(s: Stage) -> bool {
     }
     s.hint("§7Ten paces from the split stone. Dig where you think it is.");
     let mut tries = 0;
+    s.hear_digs();
     s.events();
     let mut found = false;
     s.until(2_600, || {
@@ -546,6 +547,7 @@ pub async fn knocker(s: Stage) -> bool {
     let wall = along(&p, p.yaw as f64 + 25.0, 6.0).offset(0.0, 1.0, 0.0);
     let knock = |loud: f32, high: f32| s.sound("block.stone.hit", &wall, loud, high);
     s.reach(26.0);
+    s.hear_digs();
     // How long between knocks, and how many knocks it wants to hear.
     let rounds: [(&[u64], usize); 3] = [(&[14, 14], 2), (&[14, 14, 14, 14], 4), (&[12, 6, 6, 12, 12], 2)];
     let mut heard = false;
