@@ -31,3 +31,4 @@ pub mod rng;
 pub const ID: &str = "lastlight";
 
 flint_plugin::export!(plugin::Lastlight);
+impact::stated!();

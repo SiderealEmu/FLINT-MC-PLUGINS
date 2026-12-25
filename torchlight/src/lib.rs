@@ -19,3 +19,4 @@ pub mod plugin;
 pub mod quick;
 
 flint_plugin::export!(plugin::Torchlight);
+impact::stated!();

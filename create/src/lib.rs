@@ -84,3 +84,4 @@ mod store;
 pub mod world;
 
 flint_plugin::export!(plugin::Create);
+impact::stated!();

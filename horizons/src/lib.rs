@@ -501,3 +501,4 @@ impl Plugin for Horizons {
 }
 
 flint_plugin::export!(Horizons);
+impact::stated!();

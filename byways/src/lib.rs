@@ -24,3 +24,4 @@ pub mod stage;
 pub const ID: &str = "byways";
 
 flint_plugin::export!(plugin::Byways);
+impact::stated!();

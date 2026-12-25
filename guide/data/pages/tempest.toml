@@ -1,0 +1,23 @@
+name = "Tempest"
+summary = "Storms that come and go, wind and tornadoes"
+about = """
+Weather that is somewhere. Storms form, drift with the wind and pass, so it can pour at your base while the sun shines a few hundred blocks away.
+"""
+adds = [
+  "Drizzle, downpours, thunderstorms, fog, hail, blizzards, sandstorms, heat waves, windstorms and dead calm",
+  "Air that fills with sand, snow or mist",
+  "Wind that sways the leaves, shoves you in gusts and blows items away",
+  "Lightning that goes for high places, and rain that helps crops",
+  "A weather vane and a barometer",
+  "Seldom, a tornado",
+]
+start = """
+Weather vane: copper ingots and an iron ingot. It shows where the wind comes from.
+Barometer: planks, a glass pane, a compass and redstone. It shows what is coming. Click either one to be told in words.
+Blizzard: wear a piece of leather, stand by a fire or get under a roof.
+Hail: a helmet or a roof.
+Gusts: sneak to stand firm.
+Heat: shade and water help.
+Tornado: run to the side, not away from it. Stone holds.
+"""
+owner = "How often storms form, what they do and what a tornado may tear up is in plugins/tempest/config.toml. /tempest makes, sends and ends weather, and /tempest show goes through all kinds."

@@ -23,3 +23,4 @@ pub mod rng;
 pub const ID: &str = "emberdeep";
 
 flint_plugin::export!(plugin::Emberdeep);
+impact::stated!();

@@ -1,6 +1,6 @@
 [package]
 name = "skills"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 description = "Skills that level up as you play: 19 skills with passive perks, timed abilities, parties and leaderboards"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 worlds = { package = "worlds-115", path = "../newer/worlds" }
 feats = { package = "feats-115", path = "../newer/feats" }
 dims = { package = "dims-115", path = "../newer/dims" }

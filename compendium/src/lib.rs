@@ -13,3 +13,4 @@ pub mod plugin;
 pub mod screens;
 
 flint_plugin::export!(plugin::Compendium);
+impact::stated!();

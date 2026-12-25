@@ -26,3 +26,4 @@ pub mod ui;
 pub mod util;
 
 flint_plugin::export!(plugin::Skills);
+impact::stated!();

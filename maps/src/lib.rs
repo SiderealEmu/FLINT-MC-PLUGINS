@@ -1154,3 +1154,4 @@ impl Maps {
 }
 
 flint_plugin::export!(Maps);
+impact::stated!();
