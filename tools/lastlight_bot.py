@@ -491,6 +491,28 @@ def void(op):
     op.run("gamemode creative @s", 0.1)
     op.run(f"execute in minecraft:overworld run tp @s {X + .5} {Y} {Z + .5}", 2)
 
+    # The set lets its wearer see in the dark, from when it is whole until it is not.
+    def sees():
+        op.pump(2.4)
+        op.run("effect clear @s", 0.1)
+        op.pump(2.4)
+        return "minecraft:night_vision" in data(op, "@s", "active_effects")
+
+    suit(op)
+    whole = sees()
+    op.run("item replace entity @s armor.feet with minecraft:air", 0.1)
+    expect(whole and not sees(), "the whole starmetal set sees in the dark, three pieces do not")
+    suit(op)
+    for keep in ("true", "false"):
+        op.run(f"gamerule keep_inventory {keep}", 0.1)
+        op.run("kill @s", 0.5)
+        op.send(12, b"\x00")
+        op.pump(1.0)
+        expect(sees() == (keep == "true"), "whoever dies and keeps the set sees on" if keep == "true" else "whoever loses the set by dying does not")
+    op.run("gamerule keep_inventory true", 0.1)
+    op.run("clear @s", 0.1)
+    op.run(f"execute in minecraft:overworld run tp @s {X + .5} {Y} {Z + .5}", 2)
+
 
 def loot(op):
     arena(op)
