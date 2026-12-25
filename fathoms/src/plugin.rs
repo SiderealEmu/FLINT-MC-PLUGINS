@@ -30,8 +30,8 @@ pub struct Fathoms {
     life: Life,
     dive: Dive,
     beat: u64,
-    /// Somebody came since the last beat.
-    joined: bool,
+    /// Somebody came or changed clothes since the last beat.
+    news: bool,
     /// Open sonar menus.
     menus: HashSet<u32>,
     /// The deepest of `DEPTHS` each player was told of.
@@ -132,7 +132,7 @@ impl Plugin for Fathoms {
             dive: Dive::new(config.players.clone(), other()),
             config,
             beat: 0,
-            joined: true,
+            news: true,
             menus: HashSet::new(),
             deepest: HashMap::new(),
         };
@@ -145,7 +145,20 @@ impl Plugin for Fathoms {
     }
 
     fn on_join(&mut self, _player: Player) -> Outcome {
-        self.joined = true;
+        self.news = true;
+        Outcome::Allow
+    }
+
+    fn on_wear(&mut self, player: Player, _slot: EquipmentSlot, _item: Option<ItemStack>, _was: Option<ItemStack>) -> Outcome {
+        self.dive.dressed(player.id);
+        self.news = true;
+        Outcome::Allow
+    }
+
+    fn on_respawn(&mut self, player: Player) -> Outcome {
+        // What they lost when they died, `on_wear` does not tell.
+        self.dive.dressed(player.id);
+        self.news = true;
         Outcome::Allow
     }
 
@@ -170,18 +183,18 @@ impl Plugin for Fathoms {
         let now = server::current_tick();
         // Everybody, when there is something to look at or gear to look up (after `dressed`); most
         // beats only move those who swim with it.
-        let all = self.beat.is_multiple_of(5) || self.beat % 20 == 1 || std::mem::take(&mut self.joined) || self.fight.is_due(now);
+        let all = self.beat.is_multiple_of(5) | std::mem::take(&mut self.news) || self.fight.is_due(now);
         let players = if all { server::online_players() } else { self.dive.moving() };
         self.fight.beat(self.beat, now, &players);
         self.dive.swim(now, &players);
         if self.beat.is_multiple_of(5) {
-            self.life.beat(now, &players);
-            self.dive.breathe(now, &players);
-        }
-        if self.beat.is_multiple_of(20) {
-            for p in &players {
-                self.dive.dressed(p.id);
-                self.sound_out(p);
+            let under: Vec<bool> = players.iter().map(under_water).collect();
+            self.life.beat(now, &players, &under);
+            self.dive.breathe(now, &players, &under);
+            if self.beat.is_multiple_of(20) {
+                for (p, _) in players.iter().zip(&under).filter(|(_, under)| **under) {
+                    self.sound_out(p);
+                }
             }
         }
         Outcome::Allow
@@ -485,9 +498,9 @@ fn mark_said(key: &str, place: usize, l: &str) -> Option<String> {
 }
 
 impl Fathoms {
-    /// Tell somebody how deep they are, the first time.
+    /// Tell somebody under water how deep they are, the first time.
     fn sound_out(&mut self, p: &Player) {
-        if p.location.dimension != Dimension::Overworld || !fights(p) || !under_water(p) {
+        if p.location.dimension != Dimension::Overworld || !fights(p) {
             return;
         }
         let was = self.deepest.get(&p.id).copied().unwrap_or(0);

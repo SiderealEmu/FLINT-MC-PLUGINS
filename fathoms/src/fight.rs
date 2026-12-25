@@ -256,8 +256,8 @@ impl Fight {
     /// Find those that live in a place, or came back with their chunk.
     pub fn search(&mut self, players: &[Player]) {
         let places: Vec<Location> = players.iter().map(|p| p.location).collect();
-        for e in around(&places, 56.0, |e| e.health > 0.0 && (e.kind == ARM || foes::of(&e.kind).is_some())) {
-            match foes::of(&e.kind) {
+        for (e, foe) in around(&places, 56.0, |e| (e.health > 0.0).then(|| foes::of(&e.kind).map(Some).or((e.kind == ARM).then_some(None)))?) {
+            match foe {
                 Some(foe) if !self.live.contains_key(&e.id) => self.meet(&e, foe),
                 // An arm whose Kraken is gone.
                 None if !self.live.values().any(|b| b.arms.iter().any(|a| a.0 == e.id)) => drop(server::remove_entity(e.id)),
