@@ -53,6 +53,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "caldera"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -183,6 +193,15 @@ dependencies = [
  "serde_json",
  "toml",
  "worlds-115",
+]
+
+[[package]]
+name = "farsight"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.132.0",
+ "serde",
+ "toml",
 ]
 
 [[package]]
@@ -318,8 +337,24 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
+version = "0.126.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5e9d7fc1e24548eb9aeb8e76036b00da2681f31b#5e9d7fc1e24548eb9aeb8e76036b00da2681f31b"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
 version = "0.128.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=4e4ee789e3c42a2cc0949f3f2665d10046f3f494#4e4ee789e3c42a2cc0949f3f2665d10046f3f494"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.132.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c8ef37235ed4272e97bcf126b226cfaa4061ef77#c8ef37235ed4272e97bcf126b226cfaa4061ef77"
 dependencies = [
  "wit-bindgen",
 ]
@@ -341,7 +376,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.24"
+version = "0.1.25"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -741,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "testbench"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
