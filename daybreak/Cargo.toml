@@ -1,6 +1,6 @@
 [package]
 name = "daybreak"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 description = "One prettier look for both editions: light, sky and water"
 authors = ["Flint MC plugins"]
@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { path = "../impact" }
-# (Newer than what the others are built with: 0.109 lets a plugin lay a fog for one player.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "49e78e81dee108b8c95833a322c1dbafb8981285" }
+# (Newer than what the others are built with: 0.135 moves the leaves.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5c7a59377707651771c53f27569adcf3f63390fa" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"

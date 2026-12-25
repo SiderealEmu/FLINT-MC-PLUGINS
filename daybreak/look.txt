@@ -41,3 +41,7 @@ nether.air = 0.16 0.045 0.022
 nether.mist = 0.011
 end.air = 0.075 0.055 0.105
 end.mist = 0.004
+#
+# How far the wind moves leaves: on a usual day, and in a storm. 0 is not at all, 4 the most. All
+# players see it, whatever their graphics.
+leaves = 1 1

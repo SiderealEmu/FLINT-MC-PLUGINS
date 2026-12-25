@@ -20,7 +20,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`caldera`](caldera) | Volcanoes that sleep and wake: an eruption that grows until a great blast, smoke over all the land, a flying rock as large as a house, and lava that finds its way down the mountain and burns what is in it | 6 |
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used | 3 |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it | 5 |
-| [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java | 1 |
+| [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water, reflections and leaves that shake in the wind, with Vibrant Visuals on Bedrock and the companion mod on Java | 1 |
 | [`earshot`](earshot) | Sounds that know the walls around you: faint behind stone, from the corner when they come round it, with an echo in caves and halls, on both editions | 4 |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, thirteen kinds of buildings with a safe town among them, stronger monsters, three bosses and their gear | 4 |
 | [`embody`](embody) | See your own body, legs and armor when you look down; `/body` turns it off for you | 1 |

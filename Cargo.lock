@@ -135,10 +135,11 @@ dependencies = [
 
 [[package]]
 name = "daybreak"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
- "flint-plugin 0.109.0",
+ "flint-plugin 0.135.0",
  "impact",
+ "serde",
  "serde_json",
 ]
 
@@ -334,14 +335,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.109.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=49e78e81dee108b8c95833a322c1dbafb8981285#49e78e81dee108b8c95833a322c1dbafb8981285"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.111.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=2ac98e7dd7d8b8eae46ccf6096b5aed66f3040b2#2ac98e7dd7d8b8eae46ccf6096b5aed66f3040b2"
 dependencies = [
@@ -416,6 +409,14 @@ dependencies = [
 name = "flint-plugin"
 version = "0.134.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=358405ebbfdf3ba5b734906b28043513fd7e197c#358405ebbfdf3ba5b734906b28043513fd7e197c"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.135.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5c7a59377707651771c53f27569adcf3f63390fa#5c7a59377707651771c53f27569adcf3f63390fa"
 dependencies = [
  "wit-bindgen",
 ]
