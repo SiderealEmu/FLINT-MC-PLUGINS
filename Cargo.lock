@@ -53,6 +53,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "caldera"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -312,6 +322,14 @@ dependencies = [
 name = "flint-plugin"
 version = "0.115.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=02fc4ae7e3bf9082633926d86ce3e3fe878bdd32#02fc4ae7e3bf9082633926d86ce3e3fe878bdd32"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.126.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5e9d7fc1e24548eb9aeb8e76036b00da2681f31b#5e9d7fc1e24548eb9aeb8e76036b00da2681f31b"
 dependencies = [
  "wit-bindgen",
 ]
