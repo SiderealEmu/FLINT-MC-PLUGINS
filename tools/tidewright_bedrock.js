@@ -24,7 +24,15 @@ async function main() {
   // The falling blocks the game would draw: it never moves one that does not fall, so each is
   // where it came.
   const drawn = new Map()
-  c.on('add_entity', p => { if (p.entity_type === 'minecraft:falling_block') drawn.set(String(p.runtime_id), p.position) })
+  // (Once she moves, Flint from 2026-12-25 on has something unseen hold each block, by the
+  // block's other number: that is told where to glide to.)
+  const own = id => BigInt(id) & ~0x20000000n, blocks = new Set()
+  c.on('add_entity', p => {
+    if (p.entity_type === 'minecraft:falling_block') blocks.add(own(p.runtime_id))
+    else if (p.entity_type !== 'minecraft:fox' || !blocks.has(own(p.runtime_id))) return
+    drawn.set(String(p.runtime_id), p.position)
+  })
+  c.on('move_entity', p => { const id = String(p.runtime_entity_id); if (drawn.has(id)) drawn.set(id, p.position) })
   c.on('remove_entity', p => drawn.delete(String(p.entity_id_self)))
   c.on('error', e => console.log('ERR', e && e.message))
   // The pack is fetched as the game does it.
@@ -113,7 +121,9 @@ async function main() {
   const parts = (got.add_entity || []).filter(e => e.entity_type === 'minecraft:falling_block')
   check('her blocks hang together: no gravity and no AI', parts.length > 50 && parts.every(p => !flag(p, 'affected_by_gravity') && flag(p, 'no_ai')), parts[0] && parts[0].metadata.find(m => m.key === 'flags'))
   const middle = () => { const l = [...drawn.values()]; return ['x', 'y', 'z'].map(k => (Math.min(...l.map(p => p[k])) + Math.max(...l.map(p => p[k]))) / 2) }
-  const [first, count] = [middle(), drawn.size]
+  // (If she drifts, each block may be there twice for a moment.)
+  const ids = () => new Set([...drawn.keys()].map(own)).size
+  const [first, count] = [middle(), ids()]
   const links = (got.set_entity_link || []).map(l => l.link)
   const stand = (got.add_entity || []).find(e => e.entity_type === 'minecraft:armor_stand')
   check('whoever has the wheel sits at it', links.some(l => l && l.type !== 'none') && stand, [links, stand && stand.position])
