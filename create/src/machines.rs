@@ -103,7 +103,7 @@ pub fn on_speed_changed(_k: Key, e: &mut Entry, _before: f32, _after: f32) {
 }
 
 pub fn tick(c: &mut Create) {
-    let keys: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Millstone | Kind::Press | Kind::Fan | Kind::Drill | Kind::Saw | Kind::Mixer | Kind::Deployer | Kind::Ejector | Kind::Arm)).map(|(k, _)| *k).collect();
+    let keys: Vec<Key> = c.parts.of(&[Kind::Millstone, Kind::Press, Kind::Fan, Kind::Drill, Kind::Saw, Kind::Mixer, Kind::Deployer, Kind::Ejector, Kind::Arm]).collect();
     let mut fanned: HashSet<i32> = HashSet::new();
     for k in keys {
         let speed = c.speed_at(&k);
@@ -666,11 +666,11 @@ fn nozzle(c: &mut Create, k: Key, range: f32, pushing: bool) {
 fn fan_item(c: &mut Create, ent: Entity, kind: FanKind) {
     let (id, at) = (ent.id, ent.location);
     let Some(stack) = ent.item else { return };
-    let (item, count) = (crate::assembly::id_of(&stack), stack.count as u32);
+    let count = stack.count as u32;
     let entry = c.fan_items.entry(id).or_insert((kind, -2));
     if entry.0 != kind || entry.1 == -2 {
         let mut none = || 1.0;
-        if recipes::fan_process(kind, &item, &mut none).is_none() {
+        if recipes::fan_process(kind, &crate::assembly::id_of(&stack), &mut none).is_none() {
             *entry = (kind, -1);
             return;
         }
@@ -694,6 +694,7 @@ fn fan_item(c: &mut Create, ent: Entity, kind: FanKind) {
     }
     c.fan_items.remove(&id);
     crate::advancements::note_at(at, "fan_processing");
+    let item = crate::assembly::id_of(&stack);
     let mut made: Vec<(String, u32)> = Vec::new();
     for _ in 0..count {
         let out = recipes::fan_process(kind, &item, &mut || c.random()).unwrap_or_default();

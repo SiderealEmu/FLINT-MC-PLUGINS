@@ -131,7 +131,11 @@ impl Picture {
     }
 
     pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) {
-        (y..y + h).for_each(|y| (x..x + w).for_each(|x| self.set(x, y, c)));
+        let (x0, x1) = (x.clamp(0, self.width) as usize, (x + w).clamp(0, self.width) as usize);
+        if x0 < x1 {
+            let rows = self.pixels.chunks_exact_mut(self.width as usize).take((y + h).max(0) as usize).skip(y.max(0) as usize);
+            rows.for_each(|row| row[x0..x1].fill(c));
+        }
     }
 
     /// Letters with their left top at a place.
@@ -160,7 +164,6 @@ fn argb(c: Rgb) -> u32 {
 }
 
 /// The land of a minimap: a square of `n` by `n` pixels around a block.
-/// `at(x, z)` gives the colour of the pixel that covers a block.
 pub struct View {
     pub x: i32,
     pub z: i32,
@@ -181,15 +184,13 @@ impl View {
 
 /// Draw a minimap: the land with a frame, marks, the player's arrow, the points of the
 /// compass and, under it, where they are. Two pixels wider than the land, nine higher.
-pub fn draw(v: &View, yaw: f32, y: i32, marks: &[Mark], mut land: impl FnMut(i32, i32) -> u32) -> Picture {
+/// `land`: the colours of the view, row by row.
+pub fn draw(v: &View, yaw: f32, y: i32, marks: &[Mark], land: &[u32]) -> Picture {
     let side = v.n + 2;
     let mut p = Picture::new(side, side + 7, 0);
     p.rect(0, 0, side, side, FRAME);
-    let (x0, z0) = v.corner();
-    for pz in 0..v.n {
-        for px in 0..v.n {
-            p.set(px + 1, pz + 1, land(x0 + px * v.scale, z0 + pz * v.scale));
-        }
+    for (to, from) in p.pixels.chunks_exact_mut(side as usize).skip(1).zip(land.chunks_exact(v.n as usize)) {
+        to[1..=v.n as usize].copy_from_slice(from);
     }
     draw_marks(&mut p, v, 1, marks);
     let mid = side / 2;
@@ -340,43 +341,63 @@ pub fn cave(chunk: &Chunk, feet: i32) -> Vec<u32> {
         .collect()
 }
 
-/// Whether there are at most so many different colours.
-fn no_more_than(pixels: &[u32], most: usize) -> bool {
-    // Each colour at its place in a table, or at the next free one.
-    let mut table = vec![None; (most * 4).next_power_of_two()];
-    let (mut count, mut last) = (0, None);
-    for c in pixels.iter().copied() {
-        if last == Some(c) {
+/// More different colours than this are not kept apart.
+const MANY: usize = 1024;
+
+/// The different colours of a picture, if there are no more than `MANY`.
+fn different(pixels: impl Iterator<Item = u32>) -> Option<Vec<u32>> {
+    // Each colour at its place in a table, or at the next free one. 0 is a free place, so that
+    // colour is looked after by itself.
+    let mut table = [0u32; MANY * 4];
+    let (mut all, mut last, mut nothing) = (Vec::new(), 0, false);
+    for c in pixels {
+        if c == 0 {
+            nothing = true;
+        }
+        if c == last {
             continue;
         }
-        last = Some(c);
-        let mut at = (c.wrapping_mul(0x9e37_79b1) >> 16) as usize & (table.len() - 1);
-        while table[at].is_some_and(|t| t != c) {
-            at = (at + 1) & (table.len() - 1);
+        last = c;
+        let mut at = (c.wrapping_mul(0x9e37_79b1) >> 16) as usize % table.len();
+        while table[at] != c && table[at] != 0 {
+            at = (at + 1) % table.len();
         }
-        if table[at].is_none() {
-            table[at] = Some(c);
-            count += 1;
-            if count > most {
-                return false;
+        if table[at] != c {
+            if all.len() == MANY {
+                return None;
             }
+            table[at] = c;
+            all.push(c);
         }
     }
-    true
+    all.extend(nothing.then_some(0));
+    Some(all)
+}
+
+/// A colour without its lowest bits. White and see-through stay.
+fn coarse(c: u32, bits: u32) -> u32 {
+    if c >> 24 == 0 || c == WHITE {
+        return c;
+    }
+    let keep = (0xffu32 << bits & 0xff) * 0x01_0101;
+    let half = (1u32 << (bits - 1)) * 0x01_0101;
+    0xff00_0000 | c & keep | half
 }
 
 /// Bring a picture down to so many colours: ever coarser steps until they fit.
 pub fn few_colors(p: &mut Picture, most: usize) {
-    for bits in 3..8 {
-        if no_more_than(&p.pixels, most) {
-            return;
-        }
-        let keep = (0xffu32 << bits & 0xff) * 0x01_0101;
-        let half = (1u32 << (bits - 1)) * 0x01_0101;
-        for c in p.pixels.iter_mut().filter(|c| **c >> 24 != 0 && **c != WHITE) {
-            *c = 0xff00_0000 | *c & keep | half;
-        }
+    // What becomes of the colours is found out without going over the picture for each step.
+    let colors = different(p.pixels.iter().copied());
+    let fits = |bits: u32| match &colors {
+        Some(all) if bits < 3 => all.len() <= most,
+        Some(all) => different(all.iter().map(|c| coarse(*c, bits))).is_some_and(|d| d.len() <= most),
+        None => bits >= 3 && different(p.pixels.iter().map(|c| coarse(*c, bits))).is_some_and(|d| d.len() <= most),
+    };
+    if fits(0) {
+        return;
     }
+    let bits = (3..7).find(|b| fits(*b)).unwrap_or(7);
+    p.pixels.iter_mut().for_each(|c| *c = coarse(*c, bits));
 }
 
 #[cfg(test)]
@@ -387,6 +408,12 @@ mod tests {
         (0..p.height).map(|y| (0..p.width).map(|x| match p.pixels[(y * p.width + x) as usize] {
             0 => ' ', WHITE => '#', FRAME => '.', EDGE => '+', 0xffb0_2030 => 'o', _ => ':',
         }).collect::<String>() + "\n").collect()
+    }
+
+    /// The land of a view, from the colour of each block.
+    fn view(v: &View, land: impl Fn(i32, i32) -> u32) -> Vec<u32> {
+        let (x0, z0) = v.corner();
+        (0..v.n * v.n).map(|i| land(x0 + i % v.n * v.scale, z0 + i / v.n * v.scale)).collect()
     }
 
     #[test]
@@ -410,7 +437,8 @@ mod tests {
             Mark { dx: 5000, dz: 0, color: [9, 9, 9], icon: Some("house".into()), stays: true },
             Mark { dx: 5000, dz: 0, color: [8, 8, 8], icon: None, stays: false },
         ];
-        let p = draw(&v, 0.0, 64, &marks, |x, z| if x < -100 { 0xff00_ff00 } else if z == 6 { 0xff00_00ff } else { 0xff00_8800 });
+        let land = view(&v, |x, z| if x < -100 { 0xff00_ff00 } else if z == 6 { 0xff00_00ff } else { 0xff00_8800 });
+        let p = draw(&v, 0.0, 64, &marks, &land);
         println!("{}", show(&p));
         assert_eq!((p.width, p.height), (54, 61));
         let at = |x: i32, y: i32| p.pixels[(y * p.width + x) as usize];
@@ -419,7 +447,8 @@ mod tests {
         assert!(p.pixels.contains(&argb([9, 9, 9])) && !p.pixels.contains(&argb([8, 8, 8])), "waypoints stay at the edge, players do not");
         assert_eq!(at(27, 30), WHITE, "the arrow points south");
         // No higher and wider than the screen takes.
-        let big = draw(&View { n: Size::Large.pixels(), ..v }, 0.0, -64, &[], |_, _| NOTHING);
+        let v = View { n: Size::Large.pixels(), ..v };
+        let big = draw(&v, 0.0, -64, &[], &view(&v, |_, _| NOTHING));
         assert!(big.width <= 96 && big.height <= 96);
     }
 
@@ -440,11 +469,26 @@ mod tests {
     fn colours_can_be_brought_down() {
         let mut p = Picture::new(90, 90, 0);
         p.pixels.iter_mut().enumerate().for_each(|(i, c)| *c = 0xff00_0000 | (i as u32 * 7919) & 0xff_ffff);
-        assert!(no_more_than(&[1, 2, 1, 3, 3], 3) && !no_more_than(&[1, 2, 1, 3, 3], 2) && !no_more_than(&p.pixels, 128));
+        let count = |of: &[u32]| different(of.iter().copied()).map(|d| d.len());
+        assert_eq!([count(&[1, 2, 1, 3, 3]), count(&[0, 0, 1, 0, 2]), count(&[1, 0]), count(&p.pixels)], [Some(3), Some(3), Some(2), None]);
         few_colors(&mut p, 128);
         let mut c = p.pixels.clone();
         c.sort_unstable();
         c.dedup();
         assert!(c.len() <= 128);
+        // As it would be step by step.
+        for (colors, most) in [(100, 120), (300, 120), (900, 120), (5000, 30), (5000, 1)] {
+            let mut p = Picture::new(90, 90, 0);
+            p.pixels.iter_mut().enumerate().for_each(|(i, c)| *c = match i % 50 { 0 => 0, 1 => WHITE, _ => 0xff00_0000 | (i as u32 % colors * 52_711) & 0xff_ffff });
+            let mut want = p.pixels.clone();
+            for bits in 3..8 {
+                if want.iter().collect::<std::collections::HashSet<_>>().len() <= most {
+                    break;
+                }
+                want.iter_mut().for_each(|c| *c = coarse(*c, bits));
+            }
+            few_colors(&mut p, most);
+            assert!(p.pixels == want, "{colors} {most}");
+        }
     }
 }
