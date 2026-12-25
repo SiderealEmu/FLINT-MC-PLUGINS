@@ -59,10 +59,11 @@ measured on, are in the project's files under `performance/baseline/`.
    and put `new.json` in its place (`db_get`, then `db_write` with the version you read). `base` is always the first version, measured again in the same run, because
    two machines are never equally fast. That is what makes the numbers of different days comparable.
 
-`daybreak`, `embody` and `emotes` do nothing while the game runs, so only their start could be faster. Flint's text says how
+`embody` and `emotes` do nothing while the game runs, and `daybreak` only a look at its Bedrock players twice a second (see
+`events.on_timer` in the results: the tick is rounded to nothing), so it is their start that is compared. Flint's text says how
 long that takes since `f96d83d`, not yet in the first Flint: name the new Flint for `base` too, with the first files. One start may
 take five times what the next does, so `run` takes the median of ten in each round. Check as well that they still take
-nothing of a tick.
+as good as nothing of a tick.
 
 Maps draws for as many milliseconds a tick as its config allows, so while it has land to draw its time a tick says
 little. How much it draws in that time counts too: `drawn` in the results, and `behind`, the tiles that still wait
