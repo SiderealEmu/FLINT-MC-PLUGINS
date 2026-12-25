@@ -1,6 +1,6 @@
 [package]
 name = "heft"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 description = "Dropped items have weight: they tumble, land and lie on the ground instead of floating above it"
 authors = ["Flint MC plugins"]
@@ -11,7 +11,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { workspace = true }
-crowd = { workspace = true }
-flint-plugin = { workspace = true }
+# (Flint 0.119 has `select`, which hands over the items around a place without all the rest.)
+crowd = { package = "crowd-119", path = "newer/crowd" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5d8d2f8257fed526c215f01be112c149d1fba1bd" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
