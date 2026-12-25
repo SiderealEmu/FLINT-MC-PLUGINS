@@ -1,0 +1,21 @@
+name = "Caldera"
+summary = "Volcanoes that wake up"
+about = """
+Some mountains only sleep. When a volcano wakes, the ground trembles first. Then it throws smoke high into the sky, burning rocks fly, and lava runs down into the valleys and sets fire to what stands in its way. When it is over the lava turns to dark rock, and the land is not what it was.
+"""
+adds = [
+  "Volcanoes in new land and in the sea, up to 100 blocks high",
+  "Eruptions with smoke, ash, lightning and flying rocks",
+  "Lava that finds its way down the valleys and grows cold afterwards",
+  "Now and then a giant eruption",
+]
+start = """
+Look for a dark mountain with a little steam at its top. /volcano lists those that were found.
+If the ground trembles, you have a minute or two. Go far, go uphill, and stay out of the valleys.
+Think twice before you build at its foot, above all with wood.
+"""
+owner = "Eruptions burn and break what is near a volcano. /volcano protect 100 keeps the place where you stand whole, and plugins/caldera/config.toml turns off fire, holes or eruptions. /volcano erupt giant shows you one."
+
+[[spoilers]]
+title = "Inside the mountain"
+text = "A great volcano has a tunnel in its side that leads to a chamber below the crater. Somebody was there before you and left a chest."

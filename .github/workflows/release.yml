@@ -43,8 +43,9 @@ jobs:
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.
+      # caldera: until the public Flint has plugin API 0.126.
       # farsight: until a public Flint has plugin API 0.132 and Bedrock's spyglass has been tried on a device.
-      HOLD_BACK: testbench handiwork cumulus farsight
+      HOLD_BACK: testbench handiwork cumulus caldera farsight
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       OLDER: ""
