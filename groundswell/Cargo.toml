@@ -1,6 +1,6 @@
 [package]
 name = "groundswell"
-version = "0.4.1"
+version = "0.4.3"
 edition = "2024"
 description = "Oceans that move: high far out, calm near land, and boats that ride them"
 authors = ["Flint MC plugins"]

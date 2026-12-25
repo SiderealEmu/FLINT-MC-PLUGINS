@@ -411,6 +411,16 @@ def pastimes(s):
     raise RuntimeError("not all twenty sit")
 
 
+def tempest(s):
+    """Everybody in a snowstorm of everyday size, near trees, with a thunderstorm beside it."""
+    everyday(s)
+    for x in range(-60, 200, 9):
+        for z in range(-60, 200, 45):
+            s.con(f"fill {x} {G + 4} {z} {x + 3} {G + 6} {z + 3} oak_leaves[persistent=true]")
+    s.con("tempest end", f"execute positioned 60 {G} 60 run tempest make blizzard 60 300", f"execute positioned 260 {G} 60 run tempest make thunderstorm 60 300")
+    time.sleep(12)
+
+
 def homegrown(s):
     """Beside everybody who walks and builds: 6,000 plants of the game's and of ours, forty sprinklers and
     a greenhouse of 21 by 21."""
@@ -497,6 +507,38 @@ def essentials(s):
         b.run(f"sethome h{i}", 0.3)
         b.run(f"setwarp w{i}", 0.3)
         s.go_on(b, says(f"home h{i}", "balance", f"warp w{i}", "homes", "kits", "near", wait=0.35))
+
+
+def farsight(s):
+    """Two look through a weaker spyglass, put it down and set it to another strength, and one zooms without."""
+    everyday(s)
+    lookers = [s.player(), s.player()]
+    b = s.player()
+    for i, look in enumerate(lookers):
+        look.run(f"tp @s {i * 3} ~ 30.5", 0.3)
+        look.run("item replace entity @s weapon.mainhand with spyglass", 0.3)
+
+    def sneak(b, wait):
+        b.sneak(True)
+        b.pump(0.1)
+        b.sneak(False)
+        b.pump(wait)
+
+    def look(b):
+        b.use_item(0, 0)
+        b.pump(1.5)
+        sneak(b, 1.5)
+        b.send(41, b"\x06" + bytes(10))  # (it is let go)
+        b.pump(1.0)
+
+    def zoom(b):
+        sneak(b, 0.1)
+        for _ in range(4):
+            sneak(b, 1.0)
+
+    for one in lookers:
+        s.go_on(one, look)
+    s.go_on(b, zoom)
 
 
 def fathoms(s):
@@ -1000,7 +1042,7 @@ SCENES = {
     "embody": (everyday, FLAT, []),
     "emotes": (everyday, FLAT, ["guide"]),
     "essentials": (essentials, FLAT, []),
-    "farsight": (everyday, FLAT, []),
+    "farsight": (farsight, FLAT, []),
     "fathoms": (fathoms, WATER, []),
     "groundswell": (groundswell, WATER, []),
     "guide": (guide, FLAT, []),
@@ -1015,6 +1057,7 @@ SCENES = {
     "saga": (saga, FLAT, []),
     "skills": (skills, FLAT, []),
     "skywright": (skywright, FLAT, []),
+    "tempest": (tempest, FLAT, []),
     "tidewright": (tidewright, WATER, ["create"]),
     "earshot": (earshot, FLAT, []),
     "torchlight": (torchlight, FLAT, []),

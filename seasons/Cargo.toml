@@ -1,6 +1,6 @@
 [package]
 name = "seasons"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Spring, summer, autumn and winter: grass, leaves, snow, ice and crops change through the year, where the climate has seasons"
 authors = ["Flint MC plugins"]
@@ -12,5 +12,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # (Newer than what most others are built with: 0.128 lets biomes look different for a time.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "4e4ee789e3c42a2cc0949f3f2665d10046f3f494" }
+impact = { path = "../impact" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

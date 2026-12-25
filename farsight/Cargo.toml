@@ -1,6 +1,6 @@
 [package]
 name = "farsight"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Look closer: a spyglass with several strengths, and a zoom without one in creative mode"
 authors = ["Flint MC plugins"]
@@ -12,5 +12,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # (Newer than what most others are built with: it brings what a player sees nearer.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "c8ef37235ed4272e97bcf126b226cfaa4061ef77" }
+impact = { path = "../impact" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

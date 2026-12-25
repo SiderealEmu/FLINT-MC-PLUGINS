@@ -76,7 +76,12 @@ pub struct Byways {
     /// The advancements that said where somebody is.
     told: Vec<(i32, String)>,
     beat: u64,
+    /// Which of the `SOMETIMES` it hears of now.
+    hears: [bool; SOMETIMES.len()],
 }
+
+/// The events that matter only while an encounter wants them. Blows on blocks come last: few want those.
+const SOMETIMES: [&str; 4] = ["on_interact_entity", "on_blow", "on_launch", "on_block_hit"];
 
 /// `minecraft:windswept_hills` as one says it: Windswept Hills.
 pub fn nice(id: &str) -> String {
@@ -124,6 +129,20 @@ impl Byways {
         lo + self.rng.unit() * (hi - lo)
     }
 
+    /// Has the server tell only what the encounters that run now need. To be called whenever one
+    /// begins or ends, or may have changed its mind.
+    fn listen(&mut self) {
+        let (any, digs) = (!self.running.is_empty(), self.running.iter().any(|r| r.stage.hears_digs()));
+        for ((event, wanted), hears) in SOMETIMES.into_iter().zip([any, any, any, digs]).zip(&mut self.hears) {
+            if wanted != *hears {
+                match server::hear(event, wanted) {
+                    Ok(()) => *hears = wanted,
+                    Err(e) => log(LogLevel::Warn, &format!("{event} cannot be switched: {e}")),
+                }
+            }
+        }
+    }
+
     fn of(&self, player: i32) -> Option<&Running> {
         self.running.iter().find(|r| r.stage.player() == player)
     }
@@ -133,6 +152,7 @@ impl Byways {
         let stage = Stage::new(scene.id, p.clone(), at, self.cfg.fights.then_some(self.cfg.strength), past, self.rng.next());
         let play = (scene.play)(stage.clone());
         self.running.push(Running { scene, stage, play, left: 0 });
+        self.listen();
         // Whoever travels along has it with them.
         let pause = self.pause();
         for other in server::online_players() {
@@ -195,6 +215,7 @@ impl Byways {
             let r = self.running.remove(n);
             self.end(r, false);
         }
+        self.listen();
     }
 
     fn play(&mut self) {
@@ -235,6 +256,7 @@ impl Byways {
                 repay(&p);
             }
         }
+        self.listen();
     }
 
     /// Those who are done here go once nobody is near, or after a while.
@@ -525,7 +547,7 @@ impl Plugin for Byways {
         Command::new("byways").description("What happened to you on the road").usage("/byways [quiet]").register()?;
         server::schedule(BEAT, BEAT);
         offer_tests();
-        Ok(Byways {
+        let mut byways = Byways {
             cfg,
             rng: Rng::new(server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64)),
             running: Vec::new(),
@@ -535,7 +557,11 @@ impl Plugin for Byways {
             panels: Panels::default(),
             told: Vec::new(),
             beat: 0,
-        })
+            // (A plugin that starts hears of everything.)
+            hears: [true; SOMETIMES.len()],
+        };
+        byways.listen();
+        Ok(byways)
     }
 
     fn disable(&mut self) {
