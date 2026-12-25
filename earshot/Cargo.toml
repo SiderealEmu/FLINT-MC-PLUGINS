@@ -10,4 +10,4 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "cc6851bfdff71b3db3118f4e4e24229865a55f68" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "7123c32f96f705eba31df0e45500e69505c574b1" }

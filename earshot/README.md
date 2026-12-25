@@ -4,7 +4,7 @@ Sounds that know the walls around you. A zombie behind stone is faint, one round
 corner, a hall gives an echo, and a blast far away rolls on. For every player on both editions, with nothing to
 install. `/earshot` switches it off and on for oneself; the server remembers it.
 
-- Flint hands over what players are about to hear once a tick (`on_sounds`, plugin API 0.127), and
+- Flint hands over what players are about to hear once a tick (`on_sounds`, plugin API 0.130), and
   `src/engine.rs` answers. It reads the blocks round each listener once and again only where some changed, and
   does so much in a tick at most; what is not worked out yet is heard as the game has it.
 - `src/trace.rs` works out what reaches an ear: straight through the walls, the shortest way through the air,
