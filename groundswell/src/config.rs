@@ -17,8 +17,13 @@ thunder = 12
 begin = 20
 full = 80
 
-# How far round a player the sea moves, in blocks (48 to 160). Less is easier on phones.
+# How far round a player the waves run at their full pace, in blocks (48 to 160). Less is easier on
+# phones.
 reach = 112
+
+# How far away waves are to be seen at all, in blocks (up to 1024; 0: no farther than `reach`).
+# Beyond `reach` they move slowly. No player sees them farther than their game shows the sea.
+far = 512
 
 # Whether waves carry boats.
 boats = true
@@ -36,6 +41,7 @@ pub struct Config {
     pub begin: f64,
     pub full: f64,
     pub reach: f64,
+    pub far: f64,
     pub boats: bool,
     /// (From before 0.2, when a swimmer had to be carried.)
     pub swimmers: Option<bool>,
@@ -44,7 +50,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { clear: 8.0, rain: 9.5, thunder: 12.0, begin: 20.0, full: 80.0, reach: 112.0, boats: true, swimmers: None, sea_level: 62 }
+        Config { clear: 8.0, rain: 9.5, thunder: 12.0, begin: 20.0, full: 80.0, reach: 112.0, far: 512.0, boats: true, swimmers: None, sea_level: 62 }
     }
 }
 
@@ -74,6 +80,8 @@ pub fn read(text: &str) -> Result<Config, String> {
     let begin = c.begin;
     within(&mut c.full, begin + 16.0, 128.0);
     within(&mut c.reach, 48.0, 160.0);
+    within(&mut c.far, 0.0, 1024.0);
+    c.far = c.far.max(c.reach);
     Ok(c)
 }
 
@@ -97,7 +105,7 @@ mod tests {
     #[test]
     fn nonsense_is_refused_or_brought_within_bounds() {
         assert!(read("clera = 1").is_err());
-        let c = read("clear = 90.0\nbegin = 90.0\nfull = 1.0\nreach = 500.0").unwrap();
-        assert_eq!((c.clear, c.full, c.reach), (14.0, 106.0, 160.0));
+        let c = read("clear = 90.0\nbegin = 90.0\nfull = 1.0\nreach = 500.0\nfar = 0").unwrap();
+        assert_eq!((c.clear, c.full, c.reach, c.far), (14.0, 106.0, 160.0, 160.0));
     }
 }

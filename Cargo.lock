@@ -223,14 +223,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.85.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=f8f6becd36b6be509e8a1b5690e667f72443e318#f8f6becd36b6be509e8a1b5690e667f72443e318"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.86.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=601069d19882c3f7fdae928210ee2944b0984877#601069d19882c3f7fdae928210ee2944b0984877"
 dependencies = [
@@ -270,6 +262,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.112.0"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -277,9 +276,9 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "groundswell"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
- "flint-plugin 0.85.0",
+ "flint-plugin 0.112.0",
  "serde",
  "toml",
 ]

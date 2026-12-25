@@ -2,6 +2,8 @@
 //! speed, longer ones faster, as on a real sea: where their crests meet a wave builds up, and as
 //! they part it sinks again.
 
+use std::sync::LazyLock;
+
 /// One swell: blocks from crest to crest, degrees off the east it runs to, how strong it is, and
 /// where it begins.
 const SWELLS: [(f64, f64, f64, f64); 8] = [
@@ -34,6 +36,23 @@ struct Swell {
 pub struct Moment {
     /// Each swell, where it is by now.
     now: [(f64, f64, f64, f64); SWELLS.len()],
+    /// By how much each goes on over `STEP` blocks to the east and to the south (cosine, sine).
+    on: [[(f32, f32); 2]; SWELLS.len()],
+}
+
+/// Blocks between the places of a grid, and how many are along its side: a chunk with its edges.
+pub const STEP: i32 = 4;
+pub const GRID: usize = 5;
+
+/// The heights that the strengths of all swells together come to, from `-MOST` to `MOST`.
+static HEIGHTS: LazyLock<Vec<f32>> = LazyLock::new(|| (0..=2 * MOST * FINE).map(|i| rise((i as f64 / FINE as f64) - MOST as f64) as f32).collect());
+const MOST: usize = 5;
+const FINE: usize = 64;
+
+/// How high the sea is where the swells together are so strong. Many together make it hardly
+/// higher than a few. Crests are sharper than troughs.
+fn rise(sum: f64) -> f64 {
+    0.03 + 0.97 * (0.5 + 0.5 * (sum / FULL).tanh()).powf(1.2)
 }
 
 fn swells() -> impl Iterator<Item = Swell> {
@@ -47,7 +66,36 @@ fn swells() -> impl Iterator<Item = Swell> {
 impl Moment {
     pub fn at(tick: f64) -> Moment {
         let mut all = swells().map(|s| (s.kx, s.kz, (s.begin - s.pace * tick) % std::f64::consts::TAU, s.strong));
-        Moment { now: std::array::from_fn(|_| all.next().unwrap_or_default()) }
+        let now: [_; SWELLS.len()] = std::array::from_fn(|_| all.next().unwrap_or_default());
+        let part = |k: f64| {
+            let (s, c) = (k * STEP as f64).sin_cos();
+            (c as f32, s as f32)
+        };
+        Moment { now, on: now.map(|(kx, kz, ..)| [part(kx), part(kz)]) }
+    }
+
+    /// The heights of a chunk at every fourth block and at its far edges, by x and then z from its
+    /// corner. (Much quicker than one by one.)
+    pub fn grid(&self, x: i32, z: i32) -> [f32; GRID * GRID] {
+        let mut sums = [0.0f32; GRID * GRID];
+        for ((kx, kz, begin, strong), [east, south]) in self.now.iter().zip(&self.on) {
+            let (s, c) = (kx * x as f64 + kz * z as f64 + begin).sin_cos();
+            let mut row = ((c * strong) as f32, (s * strong) as f32);
+            for sums in sums.chunks_exact_mut(GRID) {
+                let mut at = row;
+                for sum in sums {
+                    *sum += at.0;
+                    at = (at.0 * east.0 - at.1 * east.1, at.0 * east.1 + at.1 * east.0);
+                }
+                row = (row.0 * south.0 - row.1 * south.1, row.0 * south.1 + row.1 * south.0);
+            }
+        }
+        let heights = &**HEIGHTS;
+        sums.map(|sum| {
+            let at = ((sum + MOST as f32) * FINE as f32).clamp(0.0, (2 * MOST * FINE) as f32 - 0.01);
+            let i = at as usize;
+            heights[i] + (heights[i + 1] - heights[i]) * (at - i as f32)
+        })
     }
 
     /// From about 0 in the deepest trough to about 1 on the highest crest.
@@ -64,11 +112,10 @@ impl Moment {
             east -= strong * kx * s;
             south -= strong * kz * s;
         }
-        // Many together make it hardly higher than a few. Crests are sharper than troughs.
         let flat = (sum / FULL).tanh();
         let t = 0.5 + 0.5 * flat;
         let steep = 0.97 * 1.2 * t.powf(0.2) * 0.5 * (1.0 - flat * flat) / FULL;
-        (0.03 + 0.97 * t.powf(1.2), east * steep, south * steep)
+        (rise(sum), east * steep, south * steep)
     }
 }
 
@@ -115,6 +162,18 @@ mod tests {
             let (_, east, south) = m.slope(x, z);
             assert!((east - (m.height(x + 0.01, z) - m.height(x - 0.01, z)) / 0.02).abs() < 1e-6);
             assert!((south - (m.height(x, z + 0.01) - m.height(x, z - 0.01)) / 0.02).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn a_grid_has_the_same_heights() {
+        let m = Moment::at(123_456.0);
+        for (x, z) in [(0, 0), (-1744, 1760), (90_000, -16)] {
+            for (i, h) in m.grid(x, z).into_iter().enumerate() {
+                let (i, j) = (i % GRID, i / GRID);
+                let one = m.height((x + i as i32 * STEP) as f64, (z + j as i32 * STEP) as f64);
+                assert!((h as f64 - one).abs() < 1e-3, "{x} {z} {i} {j}: {h} {one}");
+            }
         }
     }
 
