@@ -335,7 +335,10 @@ impl Built {
         let d = self.dim();
         // Nothing hangs over it: the land above is taken away, trees too.
         if !matches!(self.plan.as_str(), "camp" | "ring" | "cairn" | "pond" | "unwritten") {
-            server::fill_blocks(d.block(a.x, self.y + 1, a.z), d.block(b.x, b.y + 8, b.z), "minecraft:air")?;
+            // (From the top, or grass falls off the ground that goes before it.)
+            for y in (self.y + 1..=b.y + 8).rev() {
+                server::fill_blocks(d.block(a.x, y, a.z), d.block(b.x, y, b.z), "minecraft:air")?;
+            }
         } else if self.plan != "unwritten" {
             for low in self.above().into_iter().filter(|p| p.y == self.y + 1) {
                 server::fill_blocks(low, d.block(low.x, b.y + 8, low.z), "minecraft:air")?;
