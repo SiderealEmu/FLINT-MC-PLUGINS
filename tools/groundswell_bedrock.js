@@ -7,6 +7,8 @@ const [port, consoleFile] = [+process.argv[2], process.argv[3]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x).slice(0, 400)
 let failed = 0
+// How much memory the device says it has (1 a weak one, 2 a middling one, 3 and 4 a strong one): MEMORY=1 node ...
+const MEMORY = process.env.MEMORY ? { MemoryTier: Number(process.env.MEMORY) } : {}
 const check = (what, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${what} (${short(detail)})`) }
 
 // A pack's id as the game reads it: each half of the UUID turned around.
@@ -17,7 +19,7 @@ function packId(u) {
 }
 
 async function main() {
-  const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: 'BedWave', raknetBackend: 'jsp-raknet', version: '1.26.70' })
+  const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: 'BedWave', raknetBackend: 'jsp-raknet', version: '1.26.70', skinData: MEMORY })
   const got = {}
   c.on('packet', d => (got[d.data.name] = got[d.data.name] || []).push(d.data.params))
   c.on('error', e => console.log('ERR', e && e.message))
@@ -70,6 +72,9 @@ async function main() {
   c.on('move_player', p => { if (p.mode === 'teleport' || p.mode === 'reset') at = p.position })
   // Every block the player is told of, by place. (Of the first layer: the second is what wets a block.)
   const cells = new Map(), names = {}
+  // (Where foam is taken away the real air is told of at once, without the mark.)
+  // Whether a change is to be drawn at once (`priority`, 8), or the sea has holes where the cubes meet that the game draws.
+  const urged = { next: 0, late: 0, near: 0, none: 0, far: 0 }, flagged = p => !!p.flags.unused
   let told = 0, bytes = 0
   // What the ids of the blocks are that the sea is made of, from placing one of each.
   const learn = async block => {
@@ -83,14 +88,21 @@ async function main() {
   const water = await learn('water'), half = await learn('water[level=4]')
   await run('/setblock 200 40 200 stone', 500)
   const air = await learn('air')
+  const foam = []
+  for (const over of ['whole', 'half']) for (const look of ['flecks', 'foam', 'cap']) foam.push(await learn(`groundswell:foam[look=${look}_${over}]`))
+  await run('/setblock 200 40 200 stone', 500)
   check('water, half water and air are three blocks', new Set([water, half, air]).size === 3 && ![water, half, air].includes(undefined), [water, half, air])
-  c.on('update_block', p => { if (p.position.y > 20) return; if (p.layer === 0) { cells.set([p.position.x, p.position.y, p.position.z].join(), p.block_runtime_id); names[p.block_runtime_id] = 1 }; told++ })
+  c.on('update_block', p => { if (p.position.y > 20) return; if (p.layer === 0) { cells.set([p.position.x, p.position.y, p.position.z].join(), p.block_runtime_id); names[p.block_runtime_id] = 1 }; told++; const far = Math.hypot(p.position.x - at.x, p.position.z - at.z); if (far < 40 && (flagged(p) || p.block_runtime_id !== air)) { urged[flagged(p) ? 'near' : 'none']++; if (far < 6) urged[flagged(p) ? 'next' : 'late']++ } else if (far > 90 && flagged(p)) urged.far++ })
   c.on('packet', d => { if (d.data.name === 'update_block') bytes += d.buffer.length })
   await run(`/tp ${at.x} ${at.y} ${at.z}`, 1000)
   await sleep(20000)
   const kinds = Object.keys(names).map(Number)
-  check('it is shown nothing but water and air', kinds.every(k => [water, half, air].includes(k)), kinds)
-  const high = (x, z) => { for (let up = 9; up > -9; up--) { const id = cells.get([x, -1 + up, z].join()); if (id === undefined ? up <= 0 : id !== air) return id === half ? up - 0.5 : up } return -9 }
+  check('it is shown nothing but water, air and foam', kinds.every(k => [water, half, air, ...foam].includes(k)), kinds)
+  check('and there is foam on the crests', kinds.some(k => foam.includes(k)), foam)
+  // (How far out goes by how strong the device is: at least the eight cubes next to the player.)
+  check('what changes next to it is to be drawn at once, and not what is far', urged.next > 0 && !urged.late && !urged.far, urged)
+  console.log(`within 40 blocks ${Math.round(100 * urged.near / (urged.near + urged.none))}% is drawn at once`)
+  const high = (x, z) => { for (let up = 9; up > -9; up--) { const id = cells.get([x, -1 + up, z].join()); if (id === undefined ? up <= 0 : id !== air && !foam.includes(id)) return id === half ? up - 0.5 : up } return -9 }
   // (Where Flint can't look at the sea far away, the waves end 56 blocks from a Bedrock player.)
   const seen = []
   told = 0; bytes = 0
@@ -105,8 +117,9 @@ async function main() {
   check('a Bedrock player sees crests and troughs', low <= -2.5 && low >= -4 && top >= 3 && top <= 5, [low, top])
   const still = seen[0].filter((_, k) => new Set(seen.map(s => s[k])).size === 1).length
   check('and the water goes up and down everywhere', still <= seen[0].length * 0.01, [still, seen[0].length])
+  // (Farther out on Bedrock not all chunks change in the same tick, so there may be a step where two meet.)
   const steps = []
-  for (let x = 160; x < 240; x++) for (let z = 160; z <= 240; z += 7) steps.push(Math.abs(high(x, z) - high(x + 1, z)))
+  for (let x = 160; x < 240; x++) for (let z = 160; z <= 240; z += 7) if (Math.hypot(x - 200, z - 200) < 44) steps.push(Math.abs(high(x, z) - high(x + 1, z)))
   check('by half blocks', Math.max(...steps) <= 1.5 && steps.filter(s => s > 0.5).length < steps.length / 20, [Math.max(...steps), steps.filter(s => s > 0.5).length, steps.length])
   console.log(failed ? `${failed} failed` : 'all passed')
   clearInterval(timer)
