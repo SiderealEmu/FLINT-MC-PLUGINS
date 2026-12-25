@@ -4,7 +4,7 @@ use crate::content;
 use flint_plugin::prelude::*;
 use flint_plugin::template;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
 /// The top of the ground at a column.
@@ -259,6 +259,15 @@ impl Built {
     pub fn place(&self) -> Result<(), String> {
         let (at, how) = self.placing().ok_or("no such building")?;
         template::place(&format!("saga:{}", self.plan), at, how)
+    }
+
+    /// Those of its blocks that stand by themselves, from the bottom up. With them there, `place`
+    /// has little left to do.
+    pub fn plain(&self) -> VecDeque<(BlockPos, String)> {
+        let blocks = self.placing().and_then(|(at, how)| template::blocks(&format!("saga:{}", self.plan), at, how).ok()).unwrap_or_default();
+        let mut out: Vec<_> = blocks.into_iter().filter(|(_, block)| !matches!(short(block), "air" | "cave_air" | "structure_void" | "water") && !crate::works::is_fitting(short(block))).collect();
+        out.sort_by_key(|(p, _)| p.y);
+        out.into()
     }
 
     /// All that is over its ground, up to some blocks above its roof.

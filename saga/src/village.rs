@@ -69,6 +69,8 @@ pub struct Village {
     /// Whether the land for the first job is there, and what is known of it.
     ready: bool,
     land: Survey,
+    /// What is still to be laid of the building that goes up.
+    laying: Option<VecDeque<(BlockPos, String)>>,
 }
 
 /// A house looks at so many plots for even ground, unless one is better than this.
@@ -103,7 +105,7 @@ pub enum Stands {
 impl Village {
     pub fn load() -> Village {
         let kept = storage::get("village").and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default() };
+        let mut v = Village { kept, jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::load(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), laying: None };
         v.doubted = v.plaza().is_some();
         // A village from before this was written down: all land there is now counts as old.
         if let Some((x, z)) = v.plaza().map(|p| (p.x, p.z)).filter(|_| !v.taken.known)
@@ -275,6 +277,7 @@ impl Village {
     fn let_go(&mut self) {
         server::release_chunks(&std::mem::take(&mut self.held));
         self.ready = false;
+        self.laying = None;
         self.land.clear();
     }
 
@@ -585,6 +588,18 @@ impl Village {
                 None
             }
             Job::Raise(what, b, step) => {
+                if step == 1 {
+                    // Most of it goes in over several ticks.
+                    let laid = self.laying.get_or_insert_with(|| b.plain());
+                    while let Some((at, block)) = laid.pop_front() {
+                        let _ = server::set_block(at, &block);
+                        if watch.is_over() {
+                            self.jobs.push_front(Job::Raise(what, b, step));
+                            return None;
+                        }
+                    }
+                }
+                self.laying = None;
                 if let Err(e) = b.build_step(step) {
                     log(LogLevel::Warn, &format!("{} cannot be built: {e}", b.plan));
                     if what == Raised::Hearth {
@@ -705,7 +720,7 @@ mod tests {
 
     #[test]
     fn houses_do_not_touch() {
-        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default() };
+        let mut v = Village { kept: Kept::default(), jobs: VecDeque::new(), held: Vec::new(), since: 0, taken: Taken::default(), before: Land::new(), homeless: HashSet::new(), doubted: false, sure: HashSet::new(), works: Works::default(), grounds: HashMap::new(), ready: false, land: Survey::default(), laying: None };
         let made = |plan: &str, x, z, turn| Built { plan: plan.into(), dimension: "minecraft:overworld".into(), x, y: 64, z, turn };
         v.kept.houses.insert("plaza".into(), made("plaza", 0, 0, 0));
         let all: Vec<(&str, [i32; 4])> = HOUSES
