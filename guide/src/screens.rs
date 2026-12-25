@@ -69,7 +69,8 @@ pub struct Viewer {
 
 pub struct Menu<'a> {
     pub all: &'a [PluginStanding],
-    pub problems: &'a [String],
+    /// What is wrong with the plugins, for whoever manages them.
+    pub problems: &'a dyn Fn() -> Vec<String>,
     pub pages: &'a Pages,
     pub tutorials: &'a Tutorials,
     pub hidden: &'a [String],
@@ -384,7 +385,7 @@ impl Menu<'_> {
             PluginState::Stopped(why) => Some(format!("§c{}:§r {why}", self.name(p))),
             _ => None,
         });
-        let problems: Vec<String> = stopped.chain(self.problems.iter().map(|l| format!("§e-§r {l}"))).collect();
+        let problems: Vec<String> = stopped.chain((self.problems)().iter().map(|l| format!("§e-§r {l}"))).collect();
         match problems.len() {
             0 => d.say("§aNo problems.§r"),
             1 => d.say(&format!("§61 thing to look at§r\n{}", problems[0])),
@@ -457,7 +458,7 @@ mod tests {
         let (all, pages, tutorials) = (folder(), Pages::new(), Tutorials::new());
         let hidden: Vec<String> = hidden.iter().map(|h| h.to_string()).collect();
         let may_use = |c: &CommandSpec| viewer.manages || c.op_level == 0;
-        f(Menu { all: &all, problems: &["junk.wasm is not used".into()], pages: &pages, tutorials: &tutorials, hidden: &hidden, viewer, g_key: true, emote: None, may_use: &may_use })
+        f(Menu { all: &all, problems: &|| vec!["junk.wasm is not used".into()], pages: &pages, tutorials: &tutorials, hidden: &hidden, viewer, g_key: true, emote: None, may_use: &may_use })
     }
 
     /// The words of a page (a list's note), and the names of what can be clicked.
@@ -533,7 +534,7 @@ mod tests {
         let all: Vec<_> = crate::pages::BUNDLED.iter().map(|(id, _)| plugin(id, PluginState::Running, &[], &[])).collect();
         let (pages, may_use) = (Pages::new(), |_: &CommandSpec| true);
         let tutorials = Tutorials::new();
-        let m = Menu { all: &all, problems: &[], pages: &pages, tutorials: &tutorials, hidden: &[], viewer: OWNER, g_key: true, emote: None, may_use: &may_use };
+        let m = Menu { all: &all, problems: &Vec::new, pages: &pages, tutorials: &tutorials, hidden: &[], viewer: OWNER, g_key: true, emote: None, may_use: &may_use };
         for (id, _) in crate::pages::BUNDLED {
             let id = id.to_string();
             let spoilers = pages.get(&id).unwrap().spoilers.len();

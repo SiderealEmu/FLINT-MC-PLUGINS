@@ -508,12 +508,16 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
     let max = 3.0 + (speed.abs() / 256.0).min(1.0) * (20.0 - 3.0);
     // A nozzle on the fan's front spreads its air all round instead.
     let front = k.1.offset(facing);
-    if world::id(&world::block_at(&k, front)) == "create:nozzle" {
+    // (Where there was none it looks again when one goes up somewhere, and with the rest of its way.)
+    let nozzles = world::nozzles_placed();
+    let st = &c.parts[&k].st;
+    if (st.fan_check <= 1 || st.fan_bare != Some(nozzles)) && world::id(&world::block_at(&k, front)) == world::NOZZLE {
         nozzle(c, (k.0, front), max, convert_to_direction(speed, facing) > 0.0);
         return;
     }
     {
         let st = &mut c.parts.get_mut(&k).unwrap().st;
+        st.fan_bare = Some(nozzles);
         st.fan_check -= 1;
         if st.fan_check <= 0 || (st.fan_reach - max).abs() > 0.01 && st.fan_path.is_empty() {
             let (reach, path) = fan_rebuild(k, facing, max);
@@ -558,7 +562,10 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
         }
     }
 
-    for ent in server::entities_near(mid, reach as f64 / 2.0 + 1.5) {
+    // The ball round the air current's box (below): half its length, 0.6 to each side, and in height
+    // up to 0.9 off the middle of things 0.5 high. A quarter more along it for a fan that blows up or down.
+    let ball = ((reach as f64 / 2.0 + 0.25).powi(2) + 0.6 * 0.6 + 1.15 * 1.15).sqrt() + 0.01;
+    for ent in server::entities_near(mid, ball) {
         if crate::deployer::is_shown(ent.id) {
             continue;
         }

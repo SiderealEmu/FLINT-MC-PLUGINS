@@ -1,7 +1,8 @@
 //! The files of the map, written on another core. A disk that is busy keeps whoever writes waiting,
 //! at times for a fifth of a second and more, and the whole game would wait along. Tiles are packed
-//! there too: that takes some milliseconds for each.
+//! there too: that takes some milliseconds for each. The same job makes what comes of them (`far`).
 
+use crate::far::Far;
 use flint_plugin::prelude::*;
 use flint_plugin::warn;
 use std::borrow::Cow;
@@ -24,12 +25,26 @@ const EVERY: u64 = 10;
 
 type Waiting = BTreeMap<String, Rc<Vec<u8>>>;
 
+/// What came of a job.
+#[derive(Debug, PartialEq)]
+pub struct Over {
+    /// The files that changed.
+    pub new: Vec<String>,
+    /// What is still to be made, as the job failed.
+    pub undone: Far,
+}
+
+fn in_place(batch: &Waiting, undone: Far, why: &str) -> Over {
+    warn!("the map's files are written while the game waits: {why}");
+    Over { new: write_all(batch), undone }
+}
+
 /// Files on their way to the disk. Until they are there they are read from here.
 #[derive(Default)]
 pub struct Files {
     waiting: Waiting,
-    /// The job under way, and what it writes.
-    going: Option<(u32, Waiting)>,
+    /// The job under way, what it writes, and what it makes.
+    going: Option<(u32, Waiting, Far)>,
     clock: u64,
 }
 
@@ -52,23 +67,38 @@ impl Files {
         self.on_the_way(path).is_some() || std::fs::exists(path).unwrap_or(false)
     }
 
-    /// Send off what waits, now and then. Files that had to be written here and now, because
-    /// there can be no job: those that changed.
-    pub fn tick(&mut self) -> Vec<String> {
+    /// Now and then a job can go: whether it is time.
+    pub fn due(&mut self) -> bool {
         self.clock += 1;
-        if self.going.is_some() || self.waiting.is_empty() || self.clock % EVERY != 0 {
-            return Vec::new();
+        self.going.is_none() && self.clock % EVERY == 0
+    }
+
+    /// What the next job writes.
+    pub fn next(&mut self) -> Waiting {
+        if self.waiting.is_empty() { Waiting::new() } else { self.batch() }
+    }
+
+    /// Whether a file waits for a later job.
+    pub fn waits(&self, path: &str) -> bool {
+        self.waiting.contains_key(path)
+    }
+
+    /// What the job under way makes besides.
+    pub fn making(&self) -> Option<&Far> {
+        self.going.as_ref().map(|g| &g.2)
+    }
+
+    /// Send off a job. When there can be none, the files are written here and now.
+    pub fn send(&mut self, batch: Waiting, far: Far) -> Option<Over> {
+        if batch.is_empty() && far.is_empty() {
+            return None;
         }
-        let batch = self.batch();
-        match server::start_job(JOB, &pack(&batch)) {
+        match server::start_job(JOB, &pack(&batch, &far)) {
             Ok(job) => {
-                self.going = Some((job, batch));
-                Vec::new()
+                self.going = Some((job, batch, far));
+                None
             }
-            Err(e) => {
-                warn!("the map's files are written while the game waits: {e}");
-                write_all(&batch)
-            }
+            Err(e) => Some(in_place(&batch, far, &e)),
         }
     }
 
@@ -86,21 +116,18 @@ impl Files {
         if batch.is_empty() { std::mem::take(&mut self.waiting) } else { batch }
     }
 
-    /// A job is over: the files that changed.
-    pub fn done(&mut self, job: u32, end: Result<Vec<u8>, String>) -> Vec<String> {
-        let Some((_, batch)) = self.going.take_if(|g| g.0 == job) else { return Vec::new() };
-        match end {
-            Ok(names) => String::from_utf8_lossy(&names).lines().map(String::from).collect(),
-            Err(e) => {
-                warn!("the map's files are written while the game waits: {e}");
-                write_all(&batch)
-            }
-        }
+    /// A job is over.
+    pub fn done(&mut self, job: u32, end: Result<Vec<u8>, String>) -> Option<Over> {
+        let (_, batch, far) = self.going.take_if(|g| g.0 == job)?;
+        Some(match end {
+            Ok(names) => Over { new: String::from_utf8_lossy(&names).lines().map(String::from).collect(), undone: Far::default() },
+            Err(e) => in_place(&batch, far, &e),
+        })
     }
 
     /// Write everything here and now: the plugin ends.
     pub fn finish(&mut self) {
-        if let Some((job, batch)) = self.going.take() {
+        if let Some((job, batch, _)) = self.going.take() {
             server::cancel_job(job);
             write_all(&batch);
         }
@@ -133,33 +160,38 @@ pub fn clear() -> Result<Vec<u8>, String> {
     std::fs::remove_dir_all(OLD).map(|()| Vec::new()).map_err(|e| e.to_string())
 }
 
-fn pack(files: &Waiting) -> Vec<u8> {
-    let mut out = Vec::with_capacity(files.iter().map(|(k, d)| k.len() + d.len() + 8).sum());
-    for part in files.iter().flat_map(|(k, d)| [k.as_bytes(), d.as_slice()]) {
+fn pack(files: &Waiting, far: &Far) -> Vec<u8> {
+    let far = serde_json::to_vec(far).unwrap_or_default();
+    let mut out = Vec::with_capacity(far.len() + 4 + files.iter().map(|(k, d)| k.len() + d.len() + 8).sum::<usize>());
+    for part in std::iter::once(far.as_slice()).chain(files.iter().flat_map(|(k, d)| [k.as_bytes(), d.as_slice()])) {
         out.extend((part.len() as u32).to_le_bytes());
         out.extend(part);
     }
     out
 }
 
-fn unpack(mut from: &[u8]) -> Option<Waiting> {
+fn unpack(mut from: &[u8]) -> Option<(Waiting, Far)> {
     let mut part = || {
         let (len, rest) = from.split_first_chunk::<4>()?;
         let (part, rest) = rest.split_at_checked(u32::from_le_bytes(*len) as usize)?;
         from = rest;
         Some(part.to_vec())
     };
+    let far = serde_json::from_slice(&part()?).ok()?;
     let mut files = Waiting::new();
     while let Some(name) = part() {
         files.insert(String::from_utf8(name).ok()?, Rc::new(part()?));
     }
-    from.is_empty().then_some(files)
+    from.is_empty().then_some((files, far))
 }
 
-/// What the job does: write the files, and say which changed, a line each.
+/// What the job does: write the files, then make what comes of them, and say which files changed,
+/// a line each.
 pub fn run(input: &[u8]) -> Result<Vec<u8>, String> {
-    let files = unpack(input).ok_or("these are no files")?;
-    Ok(write_all(&files).join("\n").into_bytes())
+    let (files, far) = unpack(input).ok_or("these are no files")?;
+    let mut new = write_all(&files);
+    new.extend(far.make());
+    Ok(new.join("\n").into_bytes())
 }
 
 /// A file as it goes to the disk: tiles are deflated, what is so already or is no tile stays.
@@ -168,18 +200,17 @@ pub fn packed(data: &[u8]) -> Cow<'_, [u8]> {
 }
 
 fn write_all(files: &Waiting) -> Vec<String> {
-    let files = files.iter().map(|(path, data)| (path, packed(data)));
-    // Often what changed in the world cannot be seen on the map.
-    let new = files.filter(|(path, data)| std::fs::read(path).ok().as_deref() != Some(&**data));
-    new.filter(|(path, data)| match write(path, data) {
-        Ok(()) => true,
-        Err(e) => {
-            warn!("cannot write {path}: {e}");
-            false
-        }
-    })
-    .map(|(path, _)| path.clone())
-    .collect()
+    files.iter().filter_map(|(path, data)| write_new(path, data)).collect()
+}
+
+/// Write a file, unless it is so already: its path, if it is new. Often what changed in the world
+/// cannot be seen on the map.
+pub fn write_new(path: &str, data: &[u8]) -> Option<String> {
+    let data = packed(data);
+    if std::fs::read(path).ok().as_deref() == Some(&*data) {
+        return None;
+    }
+    write(path, &data).inspect_err(|e| warn!("cannot write {path}: {e}")).ok().map(|()| path.into())
 }
 
 fn write(path: &str, data: &[u8]) -> std::io::Result<()> {
@@ -203,9 +234,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("maps-files-{}", std::process::id()));
         let path = |n: &str| dir.join(n).to_str().unwrap().to_string();
         let files: Waiting = [(path("a/1.fmt"), vec![1, 2, 3]), (path("b.fmt"), vec![])].map(|(k, d)| (k, Rc::new(d))).into();
-        let packed = pack(&files);
-        assert_eq!(unpack(&packed), Some(files.clone()));
+        let far = Far { zooms: vec![((0, crate::render::Layer::Caves, 1, -2, 3), 5)], meshes: vec![((1, 0, -1), 7)] };
+        let packed = pack(&files, &far);
+        assert_eq!(unpack(&packed), Some((files.clone(), far)));
         assert_eq!(unpack(&packed[..packed.len() - 1]), None);
+        let packed = pack(&files, &Far::default());
         assert_eq!(run(&packed).unwrap(), format!("{}\n{}", path("a/1.fmt"), path("b.fmt")).into_bytes());
         assert_eq!(std::fs::read(path("a/1.fmt")).unwrap(), [1, 2, 3]);
         assert_eq!(run(&packed).unwrap(), b"", "nothing is new");
@@ -220,12 +253,12 @@ mod tests {
         assert!(f.exists("/web/tiles/x.fmt") && !f.exists("/web/tiles/y.fmt"));
         let first = f.batch();
         assert_eq!(first.keys().collect::<Vec<_>>(), ["/web/tiles/x.fmt"]);
-        f.going = Some((7, first));
+        f.going = Some((7, first, Far::default()));
         assert_eq!(f.read("/web/tiles/x.fmt").unwrap().as_slice(), [1]);
         f.put("/web/tiles/x.fmt".into(), vec![2]);
         assert_eq!(f.read("/web/tiles/x.fmt").unwrap().as_slice(), [2], "the newest");
-        assert_eq!(f.done(6, Ok(b"z".to_vec())), Vec::<String>::new(), "some other job");
-        assert_eq!(f.done(7, Ok(b"/web/tiles/x.fmt".to_vec())), ["/web/tiles/x.fmt"]);
+        assert_eq!(f.done(6, Ok(b"z".to_vec())), None, "some other job");
+        assert_eq!(f.done(7, Ok(b"/web/tiles/x.fmt".to_vec())).unwrap().new, ["/web/tiles/x.fmt"]);
         assert_eq!(f.batch().len(), 1);
         assert_eq!(f.batch().keys().collect::<Vec<_>>(), [crate::render::STATE]);
     }

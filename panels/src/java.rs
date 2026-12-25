@@ -104,6 +104,12 @@ fn heights() -> Vec<(Font, i32)> {
     all
 }
 
+/// The font of one of the heights.
+fn font_at(height: usize) -> Font {
+    let first = (IN_LINE..BUTTON).contains(&height) && (height - IN_LINE).is_multiple_of(3);
+    if first || height == TITLE || height == PLAIN { Font::Big } else { Font::Small }
+}
+
 /// How wide the pictures of a dialog are (half a line's for `SHEET`).
 const BANNER_WIDE: i32 = 240;
 const KEY_WIDE: i32 = 148;
@@ -209,9 +215,21 @@ fn alphabet(f: Font) -> (&'static str, &'static [u8; 224]) {
     }
 }
 
+/// The place of each pair in `PAIRS`, by its two letters; `LETTERS` for what is none.
+static PAIR: [[u8; 128]; 128] = {
+    let (mut all, pairs) = ([[LETTERS as u8; 128]; 128], PAIRS.as_bytes());
+    let mut n = pairs.len() / 2;
+    while n > 0 {
+        n -= 1;
+        all[pairs[2 * n] as usize][pairs[2 * n + 1] as usize] = n as u8;
+    }
+    all
+};
+
 /// Which pair of the small alphabet two letters are.
 fn pair(a: char, b: char) -> Option<u32> {
-    PAIRS.as_bytes().chunks(2).position(|p| p[0] as char == a && p[1] as char == b).map(|n| n as u32)
+    let n = *PAIR.get(a as usize)?.get(b as usize)?;
+    (u32::from(n) < LETTERS).then_some(n.into())
 }
 
 fn space(f: Font) -> i32 {
@@ -229,7 +247,15 @@ fn letter(c: char, f: Font) -> (u32, i32) {
 }
 
 fn width(text: &str, f: Font) -> i32 {
-    plain(text).chars().map(|c| letter(c, f).1).sum()
+    let (mut wide, mut chars) = (0, text.chars());
+    while let Some(c) = chars.next() {
+        if c == '§' {
+            chars.next();
+        } else {
+            wide += letter(c, f).1;
+        }
+    }
+    wide
 }
 
 /// The text, cut where it gets wider than there is room.
@@ -296,7 +322,7 @@ impl Pen {
 
     fn write(&mut self, x: i32, height: usize, text: &str) {
         self.go(x);
-        let font = heights()[height].0;
+        let font = font_at(height);
         let first = WORDS + LETTERS * height as u32;
         let mut colour = 'f';
         let mut chars = text.chars();
@@ -323,7 +349,7 @@ impl Pen {
 
     /// Words whose last letter ends at `x`.
     fn write_to(&mut self, x: i32, height: usize, text: &str) {
-        self.write(x + 1 - width(text, heights()[height].0), height, text);
+        self.write(x + 1 - width(text, font_at(height)), height, text);
     }
 }
 
@@ -442,7 +468,7 @@ pub fn box_title(text: &str, rows: u8) -> String {
 fn on_picture(picture: u32, wide: i32, takes: Option<i32>, text: &str) -> String {
     let text = text.lines().next().unwrap_or("");
     let height = if width(text, Font::Big) <= wide - 8 { PLAIN } else { PLAIN_SMALL };
-    let font = heights()[height].0;
+    let font = font_at(height);
     let text = fit(text, font, wide - 8);
     let words = width(&text, font);
     let mut pen = Pen { out: String::new(), at: 0, colour: ' ' };
@@ -460,19 +486,29 @@ fn wrap(text: &str, room: i32, font: Font) -> Vec<String> {
     let mut colour = 'f';
     for paragraph in text.lines() {
         let mut line = format!("§{colour}");
+        // How wide the line is so far.
+        let mut wide = 0;
         let mut empty = true;
         for word in paragraph.split(' ') {
-            if !empty && width(&line, font) + space(font) + width(word, font) > room {
+            let more = width(word, font);
+            if !empty && wide + space(font) + more > room {
                 lines.push(std::mem::replace(&mut line, format!("§{colour}")));
-                empty = true;
+                (wide, empty) = (0, true);
             }
             if !empty {
                 line.push(' ');
+                wide += space(font);
             }
-            line += &fit(word, font, room);
+            if more <= room + 1 {
+                line += word;
+                wide += more;
+            } else {
+                let cut = fit(word, font, room);
+                line += &cut;
+                wide += width(&cut, font);
+            }
             empty = false;
-            let codes: Vec<char> = word.chars().collect();
-            if let Some(c) = codes.windows(2).rev().find(|w| w[0] == '§').map(|w| w[1]) {
+            if let Some(c) = word.rfind('§').and_then(|at| word[at..].chars().nth(1)) {
                 colour = if c.is_ascii_hexdigit() { c } else { 'f' };
             }
         }
@@ -761,6 +797,12 @@ mod tests {
     #[test]
     fn pairs_are_all_there() {
         assert_eq!(PAIRS.len(), 2 * LETTERS as usize);
+        for (n, p) in PAIRS.as_bytes().chunks(2).enumerate() {
+            let first = PAIRS.as_bytes().chunks(2).position(|q| p == q).unwrap();
+            assert_eq!((pair(p[0].into(), p[1].into()), first <= n), (Some(first as u32), true));
+        }
+        assert!(pair('~', '~').is_none() && pair('é', 'e').is_none());
+        assert!(heights().iter().enumerate().all(|(n, h)| h.0 == font_at(n)));
         let mut pen = Pen { out: String::new(), at: 0, colour: 'f' };
         pen.write(0, HEAD, "the");
         assert_eq!((pen.out.chars().count(), pen.at), (2, width("the", Font::Small)));

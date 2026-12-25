@@ -5,27 +5,32 @@ use crate::screens::{Act, At, Draft, Shown, icon, picture};
 use flint_plugin::Advancement;
 use flint_plugin::prelude::*;
 use panels::{Body, Card, Tone};
+use std::cell::OnceCell;
 use std::collections::HashMap;
+use std::rc::Rc;
+
+/// How long the list of all advancements is good for, in ticks. Only `/reload` changes it.
+const GOOD_FOR: u64 = 200;
 
 /// An advancement, and how far a player is with it.
-#[derive(Clone, Debug)]
-pub struct Entry {
-    pub is: Advancement,
-    pub done: bool,
+#[derive(Clone, Copy, Debug)]
+struct Entry<'a> {
+    is: &'a Advancement,
+    done: bool,
     /// The steps the player has.
-    pub has: Vec<String>,
+    has: &'a [String],
 }
 
-impl Entry {
+impl Entry<'_> {
     /// How much of it is done. None: it has only one step.
     fn part(&self) -> Option<(usize, usize)> {
         Some((self.has.len(), self.is.criteria.len())).filter(|(_, all)| *all > 1 && !self.done)
     }
 }
 
-/// All advancements for one player.
-pub struct Book {
-    all: Vec<Entry>,
+/// All advancements there are.
+pub struct Tree {
+    all: Vec<Advancement>,
     /// Those that follow on each, and the first ones under nothing.
     below: HashMap<Option<String>, Vec<usize>>,
 }
@@ -46,53 +51,88 @@ fn tab_picture(root: &str) -> String {
     if plugin(root) == "minecraft" { icon("star") } else { picture(plugin(root)) }
 }
 
-impl Book {
-    pub fn of(p: &Player) -> Book {
-        Book::new(
-            server::advancements()
-                .into_iter()
-                .map(|is| {
-                    let far = p.advancement(&is.id).ok();
-                    Entry { done: far.as_ref().is_some_and(|f| f.done), has: far.map(|f| f.has).unwrap_or_default(), is }
-                })
-                .collect(),
-        )
-    }
-
-    fn new(mut all: Vec<Entry>) -> Book {
-        all.sort_by(|a, b| a.is.id.cmp(&b.is.id));
+impl Tree {
+    fn new(mut all: Vec<Advancement>) -> Tree {
+        all.sort_by(|a, b| a.id.cmp(&b.id));
         let mut below: HashMap<Option<String>, Vec<usize>> = HashMap::new();
-        for (n, e) in all.iter().enumerate() {
-            below.entry(e.is.parent.clone()).or_default().push(n);
+        for (n, a) in all.iter().enumerate() {
+            below.entry(a.parent.clone()).or_default().push(n);
         }
-        Book { all, below }
+        Tree { all, below }
     }
 
     fn under(&self, id: &str) -> &[usize] {
         self.below.get(&Some(id.to_string())).map_or(&[], Vec::as_slice)
     }
 
+    fn roots(&self) -> &[usize] {
+        self.below.get(&None).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// The tree as it was read last: the server takes long to tell all of it.
+#[derive(Default)]
+pub struct Shelf(Option<(u64, Rc<Tree>)>);
+
+impl Shelf {
+    pub fn tree(&mut self) -> Rc<Tree> {
+        let now = server::current_tick();
+        if let Some((read, tree)) = &self.0
+            && now.saturating_sub(*read) < GOOD_FOR
+        {
+            return tree.clone();
+        }
+        let tree = Rc::new(Tree::new(server::advancements()));
+        self.0 = Some((now, tree.clone()));
+        tree
+    }
+}
+
+/// All advancements for one player.
+pub struct Book<'a> {
+    tree: &'a Tree,
+    /// How far the player is with each, asked for once a page needs it.
+    far: Vec<OnceCell<(bool, Vec<String>)>>,
+    ask: &'a dyn Fn(&str) -> (bool, Vec<String>),
+}
+
+/// Whether a player has done an advancement, and the steps they have.
+pub fn how_far(p: &Player, id: &str) -> (bool, Vec<String>) {
+    p.advancement(id).map(|f| (f.done, f.has)).unwrap_or_default()
+}
+
+impl<'a> Book<'a> {
+    pub fn new(tree: &'a Tree, ask: &'a dyn Fn(&str) -> (bool, Vec<String>)) -> Book<'a> {
+        Book { tree, far: vec![OnceCell::new(); tree.all.len()], ask }
+    }
+
+    fn entry(&self, n: usize) -> Entry<'_> {
+        let is = &self.tree.all[n];
+        let (done, has) = self.far[n].get_or_init(|| (self.ask)(&is.id));
+        Entry { is, done: *done, has }
+    }
+
     /// The first of each tab, the plugins' before the game's own.
-    fn tabs(&self) -> Vec<&Entry> {
-        let mut tabs: Vec<&Entry> = self.below.get(&None).into_iter().flatten().map(|n| &self.all[*n]).collect();
-        tabs.sort_by_key(|e| (plugin(&e.is.id) == "minecraft", e.is.title.to_lowercase()));
+    fn tabs(&self) -> Vec<&Advancement> {
+        let mut tabs: Vec<&Advancement> = self.tree.roots().iter().map(|n| &self.tree.all[*n]).collect();
+        tabs.sort_by_key(|a| (plugin(&a.id) == "minecraft", a.title.to_lowercase()));
         tabs
     }
 
     /// A tab's advancements, each followed by those that follow on it, and whether the player
     /// may see it. That is as in the game's own screen: what they have and the way to it, and
     /// up to two steps further, but nothing hidden.
-    fn tab(&self, root: &str) -> Vec<(&Entry, bool)> {
+    fn tab(&self, root: &str) -> Vec<(Entry<'_>, bool)> {
         let mut out = Vec::new();
-        if let Some(n) = self.below.get(&None).and_then(|r| r.iter().find(|n| self.all[**n].is.id == root)) {
+        if let Some(n) = self.tree.roots().iter().find(|n| self.tree.all[**n].id == root) {
             self.walk(*n, 3, &mut out);
         }
         out
     }
 
     /// `since`: how many steps ago the last one the player has was. True: they have one of these.
-    fn walk<'a>(&'a self, n: usize, since: usize, out: &mut Vec<(&'a Entry, bool)>) -> bool {
-        let e = &self.all[n];
+    fn walk<'b>(&'b self, n: usize, since: usize, out: &mut Vec<(Entry<'b>, bool)>) -> bool {
+        let e = self.entry(n);
         let since = match (e.done, e.is.hidden) {
             (true, _) => 0,
             (_, true) => 3,
@@ -101,7 +141,7 @@ impl Book {
         let here = out.len();
         out.push((e, since <= 2));
         let mut any = e.done;
-        for child in self.under(&e.is.id) {
+        for child in self.tree.under(&e.is.id) {
             any |= self.walk(*child, since, out);
         }
         out[here].1 |= any;
@@ -125,13 +165,13 @@ impl Book {
             let tab = self.tab(root);
             (tab.iter().skip(1).filter(|e| e.0.done).count(), tab.len() - 1)
         };
-        let tabs: Vec<_> = self.tabs().into_iter().map(|e| (e, count(&e.is.id))).filter(|(_, (_, all))| *all > 0).collect();
+        let tabs: Vec<_> = self.tabs().into_iter().map(|a| (a, count(&a.id))).filter(|(_, (_, all))| *all > 0).collect();
         d.panel.right = format!("§f{}/{}", tabs.iter().map(|t| t.1.0).sum::<usize>(), tabs.iter().map(|t| t.1.1).sum::<usize>());
-        d.row = tabs.iter().position(|(e, _)| e.is.id == turned_to).unwrap_or(0);
-        for (e, (done, all)) in tabs {
-            let card = Card::new(&tab_picture(&e.is.id), &e.is.title).value(&format!("§7{done} of {all}")).bar(done as f32 / all as f32);
-            let card = card.about(&format!("§7{}", e.is.description)).tone(if done == all { Tone::Green } else { Tone::Grey });
-            d.row(card, Act::Go(At::Tab(e.is.id.clone(), String::new())));
+        d.row = tabs.iter().position(|(a, _)| a.id == turned_to).unwrap_or(0);
+        for (a, (done, all)) in tabs {
+            let card = Card::new(&tab_picture(&a.id), &a.title).value(&format!("§7{done} of {all}")).bar(done as f32 / all as f32);
+            let card = card.about(&format!("§7{}", a.description)).tone(if done == all { Tone::Green } else { Tone::Grey });
+            d.row(card, Act::Go(At::Tab(a.id.clone(), String::new())));
         }
         d.button(Card::new(&icon("home"), "Main menu"), Act::Go(At::Menu));
         d.done()
@@ -140,7 +180,7 @@ impl Book {
     fn list(&self, root: &str, turned_to: &str) -> Option<Shown> {
         let tab = self.tab(root);
         let (first, rest) = tab.split_first()?;
-        let (seen, unseen): (Vec<&(&Entry, bool)>, Vec<_>) = rest.iter().partition(|e| e.1);
+        let (seen, unseen): (Vec<&(Entry, bool)>, Vec<_>) = rest.iter().partition(|e| e.1);
         let note = match unseen.len() {
             0 => format!("§7{}", first.0.is.description),
             1 => "§7One more shows up later".to_string(),
@@ -180,11 +220,11 @@ impl Book {
 /// Bedrock's game shows nothing when a player gets an advancement of a server, so they get a
 /// toast from here. Not for the start of a tab, which everybody has, nor for a place that was
 /// found, whose name the plugin itself puts on the screen.
-pub fn tell(p: &Player, id: &str, title: &str) {
+pub fn tell(shelf: &mut Shelf, p: &Player, id: &str, title: &str) {
     if p.edition != Edition::Bedrock || plugin(id) == "minecraft" || id.contains(":found/") {
         return;
     }
-    if server::advancements().iter().any(|a| a.id == id && a.parent.is_some()) {
+    if shelf.tree().all.iter().any(|a| a.id == id && a.parent.is_some()) {
         let _ = p.show_toast(&Toast::new("§eAdvancement made!").message(title));
     }
 }
@@ -193,7 +233,7 @@ pub fn tell(p: &Player, id: &str, title: &str) {
 mod tests {
     use super::*;
 
-    fn entry(id: &str, parent: &str, done: bool, hidden: bool, steps: usize) -> Entry {
+    fn entry(id: &str, parent: &str, done: bool, hidden: bool, steps: usize) -> (Advancement, bool) {
         let is = Advancement {
             id: id.into(),
             title: words(id),
@@ -202,11 +242,12 @@ mod tests {
             criteria: (0..steps).map(|n| format!("minecraft:step_{n}")).collect(),
             hidden,
         };
-        Entry { is, done, has: if done || steps > 1 { vec!["minecraft:step_0".into()] } else { Vec::new() } }
+        (is, done)
     }
 
-    fn book() -> Book {
-        Book::new(vec![
+    /// Calls `f` with a player's book, and tells what it asked about them.
+    fn book(f: impl FnOnce(&Book)) -> Vec<String> {
+        let all = vec![
             entry("a:root", "", true, false, 1),
             entry("a:one", "a:root", false, false, 3),
             entry("a:one_b", "a:one", false, false, 1),
@@ -217,33 +258,55 @@ mod tests {
             entry("a:found/way/end", "a:found/way", true, false, 1),
             entry("minecraft:end/root", "", false, false, 1),
             entry("minecraft:end/kill", "minecraft:end/root", false, false, 1),
-        ])
+        ];
+        let asked = std::cell::RefCell::default();
+        let ask = |id: &str| {
+            let (is, done) = all.iter().find(|a| a.0.id == id).unwrap();
+            Vec::push(&mut asked.borrow_mut(), id.to_string());
+            (*done, if *done || is.criteria.len() > 1 { vec!["minecraft:step_0".into()] } else { Vec::new() })
+        };
+        f(&Book::new(&Tree::new(all.iter().map(|a| a.0.clone()).collect()), &ask));
+        asked.into_inner()
+    }
+
+    #[test]
+    fn a_page_asks_only_for_what_it_shows() {
+        let mut asked = book(|b| {
+            b.show(&At::Tab("a:root".into(), String::new()));
+            b.show(&At::Advancement("a:root".into(), "a:one".into()));
+        });
+        assert!(asked.len() == 8 && asked.iter().all(|id| id.starts_with("a:")), "{asked:?}");
+        asked.sort();
+        asked.dedup();
+        assert_eq!(asked.len(), 8, "and once for each");
     }
 
     #[test]
     fn players_see_what_the_game_would_show() {
-        let b = book();
-        let seen: Vec<&str> = b.tab("a:root").into_iter().filter(|e| e.1).map(|e| e.0.is.id.as_str()).collect();
-        assert_eq!(seen, ["a:root", "a:found/way", "a:found/way/end", "a:one", "a:one_b"]);
-        assert!(b.tab("minecraft:end/root").iter().all(|e| !e.1), "a tab nobody has begun");
+        book(|b| {
+            let seen: Vec<&str> = b.tab("a:root").into_iter().filter(|e| e.1).map(|e| e.0.is.id.as_str()).collect();
+            assert_eq!(seen, ["a:root", "a:found/way", "a:found/way/end", "a:one", "a:one_b"]);
+            assert!(b.tab("minecraft:end/root").iter().all(|e| !e.1), "a tab nobody has begun");
+        });
     }
 
     #[test]
     fn the_pages_lead_to_each_other() {
-        let b = book();
-        let top = b.show(&At::Advancements(String::new()));
-        let Body::Rows(rows) = &top.panel.body else { panic!("no list") };
-        assert_eq!(rows.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(), ["§71 of 7", "§70 of 1"]);
-        assert_eq!(top.panel.right, "§f1/8");
-        let Act::Go(at) = &top.acts[0].1 else { panic!("no page") };
-        let tab = b.show(at);
-        assert_eq!((tab.panel.title.as_str(), tab.panel.note.as_str()), ("§6ROOT", "§73 more show up later"));
-        let one = b.show(&At::Advancement("a:root".into(), "a:one".into()));
-        let Body::Text(text) = &one.panel.body else { panic!("no text") };
-        assert!(text.contains("1 of 3 steps") && text.contains("- Step 0") && !text.contains("Step 1"), "{text}");
-        assert_eq!(one.acts[0].1, Act::Go(At::Tab("a:root".into(), "a:one".into())));
-        assert_eq!(b.show(one.acts.first().map(|a| if let Act::Go(at) = &a.1 { at } else { panic!() }).unwrap()).row, 2);
-        // What a player may not see yet is not shown to whoever asks for it either.
-        assert_eq!(b.show(&At::Advancement("a:root".into(), "a:secret".into())).panel.title, "§6ADVANCEMENTS");
+        book(|b| {
+            let top = b.show(&At::Advancements(String::new()));
+            let Body::Rows(rows) = &top.panel.body else { panic!("no list") };
+            assert_eq!(rows.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(), ["§71 of 7", "§70 of 1"]);
+            assert_eq!(top.panel.right, "§f1/8");
+            let Act::Go(at) = &top.acts[0].1 else { panic!("no page") };
+            let tab = b.show(at);
+            assert_eq!((tab.panel.title.as_str(), tab.panel.note.as_str()), ("§6ROOT", "§73 more show up later"));
+            let one = b.show(&At::Advancement("a:root".into(), "a:one".into()));
+            let Body::Text(text) = &one.panel.body else { panic!("no text") };
+            assert!(text.contains("1 of 3 steps") && text.contains("- Step 0") && !text.contains("Step 1"), "{text}");
+            assert_eq!(one.acts[0].1, Act::Go(At::Tab("a:root".into(), "a:one".into())));
+            assert_eq!(b.show(one.acts.first().map(|a| if let Act::Go(at) = &a.1 { at } else { panic!() }).unwrap()).row, 2);
+            // What a player may not see yet is not shown to whoever asks for it either.
+            assert_eq!(b.show(&At::Advancement("a:root".into(), "a:secret".into())).panel.title, "§6ADVANCEMENTS");
+        });
     }
 }

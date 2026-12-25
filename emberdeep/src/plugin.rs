@@ -49,6 +49,8 @@ struct Live {
     shell: u64,
     open: u64,
     helpers: Vec<i32>,
+    /// What its bar says: the title and how full it is.
+    bar: (String, f32),
     /// Who hurt it.
     fighters: HashSet<String>,
 }
@@ -92,6 +94,8 @@ pub struct Emberdeep {
     sight: Sight,
     /// Which set each player wears whole.
     sets: HashMap<i32, &'static str>,
+    /// Whose armour has been looked at since it last changed.
+    looked: HashSet<i32>,
     /// The biome each player was in last.
     biomes: HashMap<i32, String>,
     /// The building each player's wayfinder is set to.
@@ -233,6 +237,7 @@ impl Plugin for Emberdeep {
             bars: HashSet::new(),
             sight: Sight::new(200),
             sets: HashMap::new(),
+            looked: HashSet::new(),
             biomes: HashMap::new(),
             ways: HashMap::new(),
             dug: Vec::new(),
@@ -252,6 +257,7 @@ impl Plugin for Emberdeep {
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.bars.retain(|(p, _)| *p != player.id);
         self.sets.remove(&player.id);
+        self.looked.remove(&player.id);
         self.biomes.remove(&player.id);
         self.ways.remove(&player.id);
         Outcome::Allow
@@ -310,13 +316,12 @@ impl Plugin for Emberdeep {
 
     fn on_entity_damage(&mut self, entity: Entity, amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
         let short = cause.strip_prefix("minecraft:").unwrap_or(&cause);
-        let player = attacker.and_then(server::get_player);
         if let Some(b) = self.live.get_mut(&entity.id) {
             if matches!(short, "generic_kill" | "out_of_world") {
                 return DamageOutcome::Allow;
             }
             // Its home does not hurt it, nor do its helpers.
-            let Some(p) = player else { return DamageOutcome::Cancel };
+            let Some(p) = attacker.and_then(server::get_player) else { return DamageOutcome::Cancel };
             b.at = entity.location;
             b.fighters.insert(p.uuid);
             let now = server::current_tick();
@@ -330,8 +335,10 @@ impl Plugin for Emberdeep {
             }
             return DamageOutcome::Change(hit);
         }
-        if let Some(p) = player.filter(|_| short == "player_attack" && elites::may_be(&entity.kind))
-            && elite_of(entity.id).is_some_and(|e| e.tricks.contains(&Trick::Thorns)) {
+        if short == "player_attack"
+            && elites::may_be(&entity.kind)
+            && elite_of(entity.id).is_some_and(|e| e.tricks.contains(&Trick::Thorns))
+            && let Some(p) = attacker.and_then(server::get_player) {
                 server::damage(p.id, (amount * 0.2).clamp(0.5, 3.0), None);
                 particles("minecraft:end_rod", &up(&entity.location, 1.2), 8, 0.4, 0.1);
             }
@@ -405,6 +412,11 @@ impl Plugin for Emberdeep {
     }
 
     // ---------- gear ----------
+
+    fn on_wear(&mut self, player: Player, _slot: EquipmentSlot, _item: Option<ItemStack>, _was: Option<ItemStack>) -> Outcome {
+        self.looked.remove(&player.id);
+        Outcome::Allow
+    }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         let Some(item) = item else { return Outcome::Allow };
@@ -492,7 +504,11 @@ impl Plugin for Emberdeep {
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.beat += 1;
         let now = server::current_tick();
-        let players = server::online_players();
+        let (act, look) = (self.beat.is_multiple_of(ACT), self.beat.is_multiple_of(LOOK));
+        let search = self.beat.is_multiple_of(SEARCH);
+        // Most beats need nobody, and to tell of everyone costs more than the rest of such a beat.
+        let needed = look || (search && self.known.len() > self.live.len()) || (act && !self.live.is_empty()) || self.waking.iter().any(|w| w.due <= now) || self.bursts.iter().any(|b| b.due <= now);
+        let players = if needed { server::online_players() } else { Vec::new() };
         self.dug.retain(|(t, _)| *t + 4 > now);
         for w in self.waking.extract_if(.., |w| w.due <= now).collect::<Vec<_>>() {
             self.wake(w, &players);
@@ -507,7 +523,7 @@ impl Plugin for Emberdeep {
             }
         }
         self.burst(now, &players);
-        if self.beat.is_multiple_of(ACT) {
+        if act {
             for id in self.live.keys().copied().collect::<Vec<_>>() {
                 match server::get_entity(id).filter(|e| e.health > 0.0) {
                     Some(e) => self.act(id, &e, &players, now),
@@ -519,10 +535,10 @@ impl Plugin for Emberdeep {
             }
             self.show_bars(&players);
         }
-        if self.beat.is_multiple_of(LOOK) {
+        if look {
             self.look_at_players(&players);
         }
-        if self.beat.is_multiple_of(SEARCH) && self.known.len() > self.live.len() {
+        if search && self.known.len() > self.live.len() {
             self.search(&players);
         }
         Outcome::Allow
@@ -933,6 +949,7 @@ impl Emberdeep {
             shell: 0,
             open: 0,
             helpers: Vec::new(),
+            bar: Default::default(),
             fighters: HashSet::new(),
         };
         self.live.insert(e.id, b);
@@ -1249,18 +1266,20 @@ impl Emberdeep {
     /// The sets they wear and the places they find.
     fn look_at_players(&mut self, players: &[Player]) {
         for p in players {
-            let worn = server::inventory(p.id);
-            match gear::full_set(worn.get(36..40).unwrap_or(&[])) {
-                Some(set) => {
-                    self.sets.insert(p.id, set);
-                    if set == "cinder" {
-                        p.add_effect("minecraft:fire_resistance", 11, 0);
-                    } else {
-                        p.add_effect("minecraft:speed", 11, 0);
-                        server::set_frozen_ticks(p.id, 0);
-                    }
+            // All their items come over for four of them, so only when those are others (`on_wear`).
+            if self.looked.insert(p.id) {
+                match gear::full_set(server::inventory(p.id).get(36..40).unwrap_or(&[])) {
+                    Some(set) => drop(self.sets.insert(p.id, set)),
+                    None => drop(self.sets.remove(&p.id)),
                 }
-                None => drop(self.sets.remove(&p.id)),
+            }
+            match self.sets.get(&p.id) {
+                Some(&"cinder") => drop(p.add_effect("minecraft:fire_resistance", 11, 0)),
+                Some(_) => {
+                    p.add_effect("minecraft:speed", 11, 0);
+                    server::set_frozen_ticks(p.id, 0);
+                }
+                None => {}
             }
             if p.location.dimension != Dimension::Nether {
                 self.biomes.remove(&p.id);
@@ -1306,7 +1325,7 @@ impl Emberdeep {
     fn show_bars(&mut self, players: &[Player]) {
         let now = server::current_tick();
         let mut shown = HashSet::new();
-        for (id, b) in &self.live {
+        for (id, b) in &mut self.live {
             let kind = &BOSSES[b.boss];
             let title = match () {
                 _ if now < b.shell => format!("§6{} §7(shell closed)", kind.name),
@@ -1318,11 +1337,16 @@ impl Emberdeep {
                 Element::Frost => BarColor::Blue,
                 Element::Slag => BarColor::Yellow,
             };
-            let bar = BossBar::new(&title, (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0)).color(colour).style(BarStyle::Notched10);
+            let says = (title, (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0));
+            let changed = says != b.bar;
+            let bar = BossBar::new(&says.0, says.1).color(colour).style(BarStyle::Notched10);
+            b.bar = says;
             for p in players.iter().filter(|p| p.location.dimension == b.at.dimension && p.location.distance(&b.at) < ARENA + 8.0) {
                 // A bar would give away what is behind a wall.
                 if self.sight.sees(p, *id, &b.at, now) {
-                    p.set_boss_bar(&format!("ember{id}"), &bar);
+                    if changed || !self.bars.contains(&(p.id, *id)) {
+                        p.set_boss_bar(&format!("ember{id}"), &bar);
+                    }
                     shown.insert((p.id, *id));
                 }
             }
