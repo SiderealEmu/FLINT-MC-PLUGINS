@@ -12,6 +12,8 @@ use std::collections::{HashMap, HashSet};
 
 pub struct Waystones {
     pub store: Store,
+    /// Where blocks of this plugin's stand in the land that is in play, as Flint tells of them.
+    blocks: HashSet<Spot>,
     pub config: Config,
     pub seed: i64,
     pub tick: u64,
@@ -43,6 +45,9 @@ pub struct Waystones {
     /// Players to tell of their memorial when they are back.
     pub mourning: HashSet<String>,
 }
+
+/// With more blocks than this about, each one clicked is asked for again: Flint stops telling of them at 100,000.
+const MANY_BLOCKS: usize = 50_000;
 
 /// As a mark: the stack must not carry that number at all.
 pub const UNMARKED: i64 = i64::MIN;
@@ -133,6 +138,10 @@ impl Waystones {
     fn hit(&mut self, at: BlockPos) -> Option<Hit> {
         if let Some(p) = self.store.at(spot(at)) {
             return Some(Hit::Stone(p.id));
+        }
+        // Most clicks are on other blocks. (Flint tells of what was put down in this tick only in the next one.)
+        if self.blocks.len() < MANY_BLOCKS && !self.blocks.contains(&spot(at)) && !self.placing.iter().any(|p| p.at == spot(at)) {
+            return None;
         }
         let part = Part::parse(&server::get_block(at))?;
         if let Part::Port(c) = part {
@@ -420,10 +429,13 @@ impl Plugin for Waystones {
         worlds::tables(&["points", "known", "guests", "portals", "memorials", "tethers", "leftovers"])?;
         let store = Store::open()?;
         let standing = store.points.values().filter(|p| !p.packed).count();
+        let blocks: Vec<String> = Part::every().into_iter().flat_map(|p| if p.tall() { vec![p.id(), p.half(true).id()] } else { vec![p.id()] }).collect();
+        server::follow_blocks(&blocks.iter().map(String::as_str).collect::<Vec<_>>(), false)?;
         server::schedule(1, 1);
         flint_plugin::info!("{standing} stones stand");
         let w = Waystones {
             store,
+            blocks: HashSet::new(),
             config: load_config(),
             seed: server::get_server_info().seed,
             tick: 0,
@@ -451,6 +463,16 @@ impl Plugin for Waystones {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.tick();
+        Outcome::Allow
+    }
+
+    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
+        for b in blocks {
+            match b.news {
+                BlockNews::Here | BlockNews::Turned => self.blocks.insert(spot(b.pos)),
+                BlockNews::Gone | BlockNews::Away => self.blocks.remove(&spot(b.pos)),
+            };
+        }
         Outcome::Allow
     }
 
