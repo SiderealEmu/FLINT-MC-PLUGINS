@@ -1,6 +1,6 @@
 [package]
 name = "testbench"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Test Bench for Flint: operators start look-and-tell tests from a menu instead of typing commands, and answer with buttons"
 authors = ["Flint MC plugins"]
