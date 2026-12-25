@@ -1,0 +1,31 @@
+id = "wilderkin2"
+name = "Wilderkin: friends"
+about = "Feeding, riding, tricks and flying"
+look = "A wild doe, a friendly zebra and a friendly griffin appear. Sneak up to the doe with the treats and feed it until hearts come. Hold the stick out to it: it does its trick. Put a saddle on the zebra, then click it with an empty hand and ride. Do the same with the griffin and hold jump."
+start = [
+  "/animals bring doe 1",
+  "/animals bring zebra 1 friend",
+  "/animals bring griffin 1 friend",
+  "give @p wilderkin:animal_treat 16",
+  "give @p minecraft:saddle 2",
+  "give @p minecraft:stick",
+  "give @p wilderkin:whistle",
+  "give @p wilderkin:field_notes",
+]
+stop = ["/animals away"]
+[[ask]]
+name = "Feeding"
+about = "Could you feed the doe until it was your friend?"
+answers = ["Yes", "It ran away", "Nothing happened"]
+[[ask]]
+name = "Riding"
+about = "Could you steer the zebra, and did you sit right on its back?"
+answers = ["Yes", "Steering is odd", "I sat wrong", "I could not ride"]
+[[ask]]
+name = "Flying"
+about = "Did the griffin fly while you held jump?"
+answers = ["Yes", "It stuttered", "No"]
+[[ask]]
+name = "Notes"
+about = "Do the field notes open and show the animals you met?"
+answers = ["Yes", "Hard to read", "They do not open"]
