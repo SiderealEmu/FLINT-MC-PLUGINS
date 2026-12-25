@@ -11,10 +11,10 @@ start = [
   "fill ~-13 ~ ~3 ~13 ~10 ~28 minecraft:stone outline",
   "fill ~-12 ~ ~4 ~12 ~9 ~27 minecraft:light[level=12]",
   "fill ~-3 ~ ~3 ~3 ~4 ~3 minecraft:air",
-  "/uniquemobs boss dreadweaver 1 show",
+  "/uniquemobs boss dreadweave 1 show",
 ]
 stop = [
-  "kill @e[type=uniquemobs:dreadweaver,distance=..80]",
+  "kill @e[type=uniquemobs:dreadweave,distance=..80]",
   "kill @e[type=uniquemobs:weaverling,distance=..80]",
   "fill ~-13 ~ ~3 ~13 ~10 ~28 minecraft:air",
   "forceload remove ~-13 ~2 ~13 ~28",

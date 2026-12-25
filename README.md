@@ -43,7 +43,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`cumulus`](cumulus) | A trial: clouds made of blocks in place of the game's flat ones, on both editions |
 | [`torchlight`](torchlight) | Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around, on both editions |
 | [`townsfolk`](townsfolk) | Villages made new: eighteen kinds from hamlets to cities, also on the sea and below the ground, with more than 100 kinds of people, guards, goods of their own and pillager camps |
-| [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), and mini-bosses with gear, traits and loot |
+| [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), spiders, creepers and undead with shapes and tricks of their own, mini-bosses with gear, traits and loot, and a giant spider |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals |
 | [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is |
 | [`wildlands`](wildlands) | 94 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves |
@@ -137,7 +137,7 @@ scripted Java client: it builds machines with `/setblock` and checks what they d
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
 Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays forty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
-Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
+Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/uniquemobs_bot.py`, `tools/uniquemobs_beasts_bot.py` (and `tools/uniquemobs_bedrock.js`) for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
 `tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/cumulus_bedrock.js` for Cumulus, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for

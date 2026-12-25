@@ -49,7 +49,7 @@ from_spawners = false
 strength = 1.0
 # Multiplies what they drop.
 loot = 1.0
-# Whether explosions of the Walking Bomb break blocks.
+# Whether explosions of the Walking Bomb and of the creepers' kin break blocks.
 break_blocks = false
 # A boss bar for players within this many blocks (0: none).
 bar_range = 28

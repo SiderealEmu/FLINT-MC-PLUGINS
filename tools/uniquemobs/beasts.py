@@ -9,6 +9,7 @@ Spiders have, besides what plays by itself: `climb` (belly to the wall in front)
 down under a ceiling), `hang1` to `hang16` (head down on so many blocks of thread) and `spit`.
 Creepers have `swell`.
 """
+import itertools
 import json, math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -132,10 +133,10 @@ def small(name, size, coat, skin, mark, eye, pattern, kind='fur', high=6, belly=
     return m
 
 
-def dreadweaver():
+def dreadweave():
     """The giant: a mask of bone, a crown of eyes, a belly that glows through its cracks, and
     eight jointed legs that end in spikes."""
-    m = Model('dreadweaver')
+    m = Model('dreadweave')
     Y = 13
     m.bone('root', (0, 0, 0)); m.bone('torso', (0, Y, 0), 'root')
     seam = {(x, y): BLOOD[3] for x, y in ((6, 1), (6, 2), (5, 3), (7, 3), (4, 4), (8, 4), (6, 5), (6, 6), (5, 7), (7, 7), (6, 9), (6, 10))}
@@ -180,18 +181,18 @@ def spiders():
         m.box('belly', -5, h + 5, 4, 10, 2, 6, MOSS, 'fur'); m.box('belly', -3, h + 7, 5, 4, 1, 4, LEAF, 'fur')
         m.box('belly', 1, h + 7, 7, 1, 3, 1, SILK); m.box('belly', 0, h + 9, 6, 3, 2, 3, BLOOM, 'plate'); m.box('belly', -4, h + 7, 8, 1, 2, 1, SILK); m.box('belly', -5, h + 8, 7, 3, 1, 3, BLOOM, 'plate')
         m.box('torso', -4.5, h + 2.5, -3, 9, 1, 5, MOSS, 'fur')
-    small('mosscrawler', 1.1, PELT, PELT, MOSS, GOLD, [], extra=mossy)
+    small('mosscrawl', 1.1, PELT, PELT, MOSS, GOLD, [], extra=mossy)
 
     def lamp(m, h, b):
         m.box('belly', -3, h - 2, 5, 6, 8, 6, GLOW, 'glow', inflate=.6)
-    small('glowspinner', .95, PALE, PALE, GLOW, GLOW, [(x, y) for x in range(8) for y in range(11) if (x in (1, 6) and y % 3) or (x in (3, 4) and y % 4 == 0)], 'flat', 6, (8, 8, 11), 11, 48, lamp)
+    small('glowspin', .95, PALE, PALE, GLOW, GLOW, [(x, y) for x in range(8) for y in range(11) if (x in (1, 6) and y % 3) or (x in (3, 4) and y % 4 == 0)], 'flat', 6, (8, 8, 11), 11, 48, lamp)
 
     def shield(m, h, b):  # a flat, plated digger with heavy fangs
         m.box('belly', -6, h + 4, 3, 12, 2, 9, DUNE, 'stone'); m.box('torso', -5, h + 2, -5, 10, 2, 7, DUNE, 'stone')
         m.both('head', 'head', 1.5, h - 4, -14, 2, 3, 4, BONE, 'crystal')
         for z in (4, 7, 10):
             m.both('belly', 'belly', 5, h + 3, z, 3, 2, 1, BONE, 'crystal')
-    m = small('dunestalker', 1.2, DUNE, DUNE, SAND, FLAME, [], 'stone', 5, (11, 5, 10), 9, 30, shield)
+    m = small('dunestalk', 1.2, DUNE, DUNE, SAND, FLAME, [], 'stone', 5, (11, 5, 10), 9, 30, shield)
     # Into the sand, and out of it.
     m.anim('dig', .7, False, root={'position': [(0, 0, 0, 0), (.3, 0, 2, 0), (1, 0, -20, 0)], 'rotation': [(0, 0, 0, 0), (.3, -14, 0, 0), (.6, 24, 40, 0), (1, 20, 90, 0)]})
     m.anims['dig']['loop'] = 'hold_on_last_frame'
@@ -202,7 +203,7 @@ def spiders():
         for x, z, n, rx, rz in ((-3, 5, 7, 18, 20), (0, 7, 10, 26, 0), (3, 5, 7, 18, -20), (-2, 10, 6, 44, 12), (2, 10, 6, 44, -12)):
             m.box('belly', x - 1, h + 5, z - 1, 2, n, 2, ICE, 'crystal', rot=(rx, 0, -rz), about=(x, h + 5, z))
         m.box('torso', -4.5, h + 2, -4, 9, 2, 6, SNOW, 'fur')
-    small('rimecrawler', 1.05, SNOW, ICE, ICE, STORM, mottle, extra=ice)
+    small('rimecrawl', 1.05, SNOW, ICE, ICE, STORM, mottle, extra=ice)
 
     def young(m, h, b):
         m.box('head', -3, h - 2, -10.5, 6, 5, 1, BONE, 'plate', marks={'front': {**eyes(6, 1, 2, BLOOD[4], (1, 2)), **dots(BLOOD[3], (0, 0), (5, 0))}})
@@ -249,7 +250,7 @@ def fuses():
         m.box('head', -4, hi + 8, -5, 3, 3, 3, BLOOM, 'glow')
         for x, y, z, rz in ((7, lo + 7, 0, 50), (-7, lo + 8, 1, -50), (6, lo + 11, 3, 35), (-6, lo + 4, -4, -65)):
             m.box('torso', x - .5, y, z - .5, 1, 5, 1, BONE, 'crystal', rot=(0, 0, rz), about=(x, y, z))
-    m = fuse('bramblefuse', MOSS, MOSS, LEAF, 'bark', VOID[0], GOLD, extra=bramble)
+    m = fuse('briarfuse', MOSS, MOSS, LEAF, 'bark', VOID[0], GOLD, extra=bramble)
     # A bush, as long as nobody comes near: legs drawn in, the head among the leaves.
     m.anim('hide', 2.0, True, torso={'position': held(0, -8, 0), 'scale': held(1.15, .85, 1.15)}, head={'position': held(0, -7, 1), 'rotation': held(24, 0, 0)}, **{n: {'scale': held(1, .2, 1), 'position': held(0, -4, 0)} for n in ('leg_l', 'leg_r', 'hind_l', 'hind_r')})
 
@@ -355,7 +356,7 @@ def rattler():
     m.anim('mend', 1.4, False, **{b: {'position': [(0, *p), (.15 + .1 * i, *p), (.55 + .06 * i, 0, 5, 0), (1, 0, 0, 0)], 'rotation': [(0, *r), (.15 + .1 * i, *r), (.6 + .06 * i, 0, 180, 0), (1, 0, 360, 0)]} for i, (b, (p, r)) in enumerate(heap.items())})
 
 
-dreadweaver(); spiders(); fuses(); gravecrawl(); rattler()
+dreadweave(); spiders(); fuses(); gravecrawl(); rattler()
 
 
 def egg(base, spots):
@@ -372,14 +373,32 @@ def egg(base, spots):
     return im
 
 
-EGGS = {'dreadweaver': (ASH, BLOOD), 'weaverling': (ASH, BONE), 'mosscrawler': (PELT, BLOOM), 'glowspinner': (PALE, GLOW), 'dunestalker': (DUNE, FLAME), 'rimecrawler': (SNOW, ICE), 'bramblefuse': (LEAF, BLOOM), 'rimefuse': (ICE, STORM),
+EGGS = {'dreadweave': (ASH, BLOOD), 'weaverling': (ASH, BONE), 'mosscrawl': (PELT, BLOOM), 'glowspin': (PALE, GLOW), 'dunestalk': (DUNE, FLAME), 'rimecrawl': (SNOW, ICE), 'briarfuse': (LEAF, BLOOM), 'rimefuse': (ICE, STORM),
         'emberfuse': (ROCK, FLAME), 'stormfuse': (STEEL, STORM), 'splitfuse': (TAR, BLOOM), 'fuseling': (TAR, FLAME), 'gravecrawl': (DEAD, BONE), 'rattler': (BONE, GLOW)}
+
+
+
+def apart(m):
+    """Two sides in one plane flicker: the smaller of the two boxes grows a little."""
+    side = lambda c, i, end: c['o'][i] + (c['s'][i] + c['inflate'] if end else -c['inflate'])
+    def meet(a, b):
+        for i in range(3):
+            over = all(min(side(a, j, 1), side(b, j, 1)) - max(side(a, j, 0), side(b, j, 0)) > .01 for j in range(3) if j != i)
+            if over and any(abs(side(a, i, end) - side(b, i, end)) < .02 for end in (0, 1)):
+                return True
+    for _ in range(4):
+        for a, b in itertools.combinations([c for c in m.cubes if not c['rot']], 2):
+            if a['bone'] == b['bone'] and meet(a, b):
+                small = min(a, b, key=lambda c: c['s'][0] * c['s'][1] * c['s'][2])
+                small['inflate'] = round(small['inflate'] + .05, 2)
+
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for n, m in MODELS.items():
+        apart(m)
         m.pack().save(f'{OUT}/{n}.png')
-        assert len(m.bones) <= 64 and len(m.cubes) <= 512 and len(n) <= 11 and len(m.anims) <= 64, n
+        assert len(m.bones) <= 64 and len(m.cubes) <= 512 and len(n) <= 10 and len(m.anims) <= 64, n
         json.dump(m.geometry(), open(f'{OUT}/{n}.geo.json', 'w'), separators=(',', ':'))
         json.dump(m.animations(), open(f'{OUT}/{n}.animation.json', 'w'), separators=(',', ':'))
     for n, two in EGGS.items():

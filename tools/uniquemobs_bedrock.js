@@ -92,7 +92,7 @@ async function main() {
   for (const line of ['gamerule spawn_mobs false', 'gamerule mob_griefing false', 'difficulty normal', 'time set midnight', 'kill @e[type=!player]', 'op MobBed', 'gamemode creative MobBed']) op(line)
   await sleep(1500)
   const files = Buffer.concat(pack).toString('latin1')
-  const kinds = ['dreadweaver', 'weaverling', 'mosscrawler', 'glowspinner', 'dunestalker', 'rimecrawler', 'bramblefuse', 'rimefuse', 'emberfuse', 'stormfuse', 'splitfuse', 'fuseling', 'gravecrawl', 'rattler']
+  const kinds = ['dreadweave', 'weaverling', 'mosscrawl', 'glowspin', 'dunestalk', 'rimecrawl', 'briarfuse', 'rimefuse', 'emberfuse', 'stormfuse', 'splitfuse', 'fuseling', 'gravecrawl', 'rattler']
   check('every shape is in the pack', kinds.every(k => files.includes(k)), kinds.filter(k => !files.includes(k)))
   const known = JSON.stringify((got.available_entity_identifiers || []).pop() || {})
   check('the game knows every creature', kinds.every(k => known.includes(`uniquemobs:mob_${k}`)), kinds.filter(k => !known.includes(`uniquemobs:mob_${k}`)))
@@ -118,10 +118,10 @@ async function main() {
   await sleep(1000)
   got.add_entity = []; got.set_entity_data = []; got.boss_event = []
   await use()
-  check('the Tests menu has the giant spider', labels().includes('Giant spider'), labels())
+  check('the Tests menu has the giant spider', labels().includes('Giant spider') && labels().includes('Spiders and creepers'), labels())
   await pick('Giant spider')
   await pick('Start', 2500)
-  const giant = came('uniquemobs:mob_dreadweaver')[0]
+  const giant = came('uniquemobs:mob_dreadweave')[0]
   check('Start brings the giant', !!giant, giant && giant.entity_type)
   if (giant) {
     near('tp MobBed ~ ~ ~5')

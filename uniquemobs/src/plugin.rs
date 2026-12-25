@@ -31,7 +31,7 @@ const CALLS: usize = 5;
 /// Boss bars a player sees at once.
 const BARS: usize = 3;
 /// Operators look at the giant spider from the Test Bench's menu.
-const LOOK_TEST: &str = include_str!("../assets/giant_spider.toml");
+const LOOK_TESTS: [&str; 2] = [include_str!("../assets/giant_spider.toml"), include_str!("../assets/creatures.toml")];
 
 /// A mini-boss in the world.
 struct Live {
@@ -205,13 +205,13 @@ impl Plugin for UniqueMobs {
             }
         }
         u.find_heads();
-        server::publish("testbench:test", LOOK_TEST);
+        LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
         Ok(u)
     }
 
     fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
         if topic == "testbench:tests?" {
-            server::publish("testbench:test", LOOK_TEST);
+            LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
         }
         Outcome::Allow
     }

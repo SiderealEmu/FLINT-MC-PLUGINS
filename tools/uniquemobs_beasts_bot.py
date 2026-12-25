@@ -87,46 +87,46 @@ def spiders(g):
     g.run("effect give @s minecraft:resistance 60 4 true")
     g.run(f"tp @s 0.5 {Y + 7} 4.6", 0.3)
     g.survive()
-    g.run(f"summon uniquemobs:mosscrawler 0.5 {Y} 0.5")
-    expect(g.until(10, lambda: (g.y("uniquemobs:mosscrawler") or Y) > Y + 6), "a spider climbs a wall to who stands on top")
+    g.run(f"summon uniquemobs:mosscrawl 0.5 {Y} 0.5")
+    expect(g.until(10, lambda: (g.y("uniquemobs:mosscrawl") or Y) > Y + 6), "a spider climbs a wall to who stands on top")
 
-    for kind, effect in (("mosscrawler", "poison"), ("rimecrawler", "slowness"), ("glowspinner", "slowness")):
+    for kind, effect in (("mosscrawl", "poison"), ("rimecrawl", "slowness"), ("glowspin", "slowness")):
         g.fresh(0, 0)
         g.run(f"summon uniquemobs:{kind} 8.5 {Y} 0.5 {{Tags:[\"far\"],attributes:[{{id:\"minecraft:movement_speed\",base:0.0d}}]}}")
         g.survive()
-        webbed = lambda: kind != "glowspinner" or g.is_so("entity @e[type=block_display]")
+        webbed = lambda: kind != "glowspin" or g.is_so("entity @e[type=block_display]")
         expect(g.until(14, lambda: effect in g.effects() and webbed()), f"{kind} spits from afar: {effect}")
 
     # In wait on the ceiling, then down on who walks under it.
     g.fresh(0, 0, "stone", 8)
-    r = g.say("uniquemobs creature glowspinner hide")
-    high = g.y("uniquemobs:glowspinner")
+    r = g.say("uniquemobs creature glowspin hide")
+    high = g.y("uniquemobs:glowspin")
     expect("lies in wait" in r and high and high > Y + 6.5, "a spider hides on the ceiling")
     g.run(f"tp @s 9.5 {Y} -9.5", 0.3)
     g.survive()
     g.op.pump(1.5)
     expect("Hides" in g.say("uniquemobs creatures"), "it stays there while nobody comes near")
     g.run(f"tp @s 0.5 {Y} 1.5", 0.2)
-    expect(g.until(8, lambda: (g.y("uniquemobs:glowspinner") or 0) < Y + 1), "and comes down on who walks under it")
-    expect(g.until(8, lambda: "Free" in g.say("uniquemobs creatures")) and "NoAI: 1b" not in g.data("uniquemobs:glowspinner", ""), "then it fights on the ground like any spider")
+    expect(g.until(8, lambda: (g.y("uniquemobs:glowspin") or 0) < Y + 1), "and comes down on who walks under it")
+    expect(g.until(8, lambda: "Free" in g.say("uniquemobs creatures")) and "NoAI: 1b" not in g.data("uniquemobs:glowspin", ""), "then it fights on the ground like any spider")
 
     # Up to the ceiling by itself.
     g.fresh(0, 0, "stone", 8)
     g.run("effect give @s minecraft:resistance 60 4 true")
-    g.run(f"summon uniquemobs:mosscrawler 7.5 {Y} 0.5 {{attributes:[{{id:\"minecraft:movement_speed\",base:0.02d}}]}}")
+    g.run(f"summon uniquemobs:mosscrawl 7.5 {Y} 0.5 {{attributes:[{{id:\"minecraft:movement_speed\",base:0.02d}}]}}")
     g.survive()
     expect(g.does(40, "Aloft"), "a spider goes up to the ceiling in a fight")
 
     # Under the sand.
     g.fresh(0, 0, "sand")
-    g.run(f"summon uniquemobs:dunestalker 9.5 {Y} 0.5")
+    g.run(f"summon uniquemobs:dunestalk 9.5 {Y} 0.5")
     g.survive()
     dug = g.does(8, "Dug")
     expect(dug and g.until(5, lambda: g.op.health < 19), "a dune stalker digs itself in and comes up under who stands still")
 
 
 def creepers(g):
-    for kind, wants in (("bramblefuse", "poison"), ("rimefuse", "slowness")):
+    for kind, wants in (("briarfuse", "poison"), ("rimefuse", "slowness")):
         g.fresh(30, 0)
         g.run("effect give @s minecraft:resistance 60 3 true")
         g.survive()
@@ -154,13 +154,13 @@ def creepers(g):
     g.survive()
     expect(g.until(12, lambda: not g.is_so("entity @e[type=uniquemobs:rimefuse]")), "a creeper walks up to somebody and goes off")
     g.fresh(30, 0)
-    r = g.say("uniquemobs creature bramblefuse hide")
+    r = g.say("uniquemobs creature briarfuse hide")
     g.run(f"tp @s 30.5 {Y} -9.5", 0.3)
     g.survive()
     g.op.pump(1.0)
     still = "Hides" in g.say("uniquemobs creatures")
     g.run(f"tp @s 30.5 {Y} -0.5", 0.3)
-    expect("lies in wait" in r and still and g.until(5, lambda: "Hides" not in g.say("uniquemobs creatures")), "a bramblefuse stands as a bush until somebody comes near")
+    expect("lies in wait" in r and still and g.until(5, lambda: "Hides" not in g.say("uniquemobs creatures")), "a briarfuse stands as a bush until somebody comes near")
 
 
 def dead(g):
@@ -200,7 +200,7 @@ def tricks(g):
 
 
 def giant(g):
-    kind = "uniquemobs:dreadweaver"
+    kind = "uniquemobs:dreadweave"
     it = f"@e[type={kind},limit=1]"
     doing = lambda: " ".join(re.findall(r"It (\w+) just", g.say("uniquemobs list", 0.15)))
     does = lambda secs, what: g.until(secs, lambda: doing() in what)

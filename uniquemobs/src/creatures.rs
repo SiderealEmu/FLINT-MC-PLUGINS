@@ -82,7 +82,7 @@ const HISS: [&str; 3] = ["minecraft:block.moss.step", "minecraft:entity.creeper.
 const SILK: &[(&str, u8, u8)] = &[("minecraft:string", 0, 2), ("minecraft:spider_eye", 0, 1)];
 
 /// The giant is a mini-boss (`bosses`); this is only its body.
-pub const GIANT: &str = "dreadweaver";
+pub const GIANT: &str = "dreadweave";
 /// Its young.
 pub const YOUNG: &str = "weaverling";
 /// What a `Blast::Split` leaves.
@@ -122,7 +122,7 @@ pub static CREATURES: &[Creature] = &[
         about: "The young of the Dread Weaver.",
     },
     Creature {
-        id: "mosscrawler",
+        id: "mosscrawl",
         name: "Moss Crawler",
         like: SPIDER,
         from: "spider",
@@ -138,7 +138,7 @@ pub static CREATURES: &[Creature] = &[
         about: "Toadstools grow on its back. It spits poison.",
     },
     Creature {
-        id: "glowspinner",
+        id: "glowspin",
         name: "Glow Spinner",
         like: SPIDER,
         from: "spider",
@@ -154,7 +154,7 @@ pub static CREATURES: &[Creature] = &[
         about: "A light on a cave's ceiling that lets itself down on a thread.",
     },
     Creature {
-        id: "dunestalker",
+        id: "dunestalk",
         name: "Dune Stalker",
         like: SPIDER,
         from: "spider",
@@ -170,7 +170,7 @@ pub static CREATURES: &[Creature] = &[
         about: "Digs itself in and comes up under your feet. Watch the dust, and step aside.",
     },
     Creature {
-        id: "rimecrawler",
+        id: "rimecrawl",
         name: "Rime Crawler",
         like: SPIDER,
         from: "spider",
@@ -186,8 +186,8 @@ pub static CREATURES: &[Creature] = &[
         about: "What it spits is so cold that it hurts.",
     },
     Creature {
-        id: "bramblefuse",
-        name: "Bramblefuse",
+        id: "briarfuse",
+        name: "Briarfuse",
         like: CREEPER,
         from: "creeper",
         places: &[Place::Green],
@@ -330,7 +330,7 @@ macro_rules! files {
     };
 }
 files!(
-    "dreadweaver", "weaverling", "mosscrawler", "glowspinner", "dunestalker", "rimecrawler", "bramblefuse", "rimefuse", "emberfuse", "stormfuse", "splitfuse", "fuseling", "gravecrawl", "rattler"
+    "dreadweave", "weaverling", "mosscrawl", "glowspin", "dunestalk", "rimecrawl", "briarfuse", "rimefuse", "emberfuse", "stormfuse", "splitfuse", "fuseling", "gravecrawl", "rattler"
 );
 
 impl Creature {
@@ -448,7 +448,7 @@ mod tests {
         }
         assert!(instead_of("minecraft:cow", Place::Green, &[], &mut rng).is_none());
         assert!(instead_of("minecraft:skeleton", Place::Green, &["rattler".into()], &mut rng).is_none());
-        assert!((0..200).all(|_| instead_of("minecraft:spider", Place::Deep, &[], &mut rng) == named("glowspinner")));
+        assert!((0..200).all(|_| instead_of("minecraft:spider", Place::Deep, &[], &mut rng) == named("glowspin")));
     }
 
     #[test]
@@ -462,7 +462,7 @@ mod tests {
     #[test]
     fn ids_are_short_and_known() {
         for (i, c) in CREATURES.iter().enumerate() {
-            assert!(c.id.len() <= 11 && named(c.id) == Some(i) && of(&c.kind()) == Some(i));
+            assert!(c.id.len() <= 10 && named(c.id) == Some(i) && of(&c.kind()) == Some(i));
             let _ = c.mob();
         }
         assert_eq!(of("minecraft:spider"), None);

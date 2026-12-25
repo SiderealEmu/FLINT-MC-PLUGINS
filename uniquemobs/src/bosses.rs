@@ -229,7 +229,7 @@ pub static KINDS: &[Kind] = &[
         about: "A huge blast on a long fuse. When it hisses, run.",
     },
     Kind {
-        id: "dreadweaver",
+        id: "dreadweave",
         title: "Dread Weaver",
         // It comes by a chance of its own (`[creatures]` in the config), in place of a spider.
         from: &[],

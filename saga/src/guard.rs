@@ -4,6 +4,7 @@
 //! `[[stand]]` and of anything strong they leave the last quarter to the players.
 
 use crate::fights::{Fights, can_fight, sound};
+use crate::goal::like;
 use crate::land::{flat, footing, short};
 use crate::people::{People, dress};
 use crate::story::{Defends, Story};
@@ -122,7 +123,7 @@ impl Guards {
         let mut foes: Vec<Entity> = server::entities_near(home, ROUND + 12.0)
             .into_iter()
             .filter(|e| e.health > 0.0 && e.kind != "minecraft:player")
-            .filter(|e| is_foe(&e.kind, e.name.is_some() && !fights.is_ours(e.id), || server::attack_target(e.id).is_some_and(|t| players.iter().any(|p| p.id == t))))
+            .filter(|e| is_foe(&like(&e.kind), e.name.is_some() && !fights.is_ours(e.id), || server::attack_target(e.id).is_some_and(|t| players.iter().any(|p| p.id == t))))
             .filter(|e| wanted(e, fights))
             .collect();
         // The ones next to a player first.
@@ -207,7 +208,7 @@ impl Guards {
                 continue;
             }
             let leave = fights.is_ours(foe.id) || foe.max_health > STRONG;
-            let hurts = blow(d.does.damage, foe.kind == "minecraft:creeper", foe.health, foe.max_health, leave);
+            let hurts = blow(d.does.damage, like(&foe.kind) == "minecraft:creeper", foe.health, foe.max_health, leave);
             d.next = now + if shoots { 30 } else { 16 };
             d.last = now;
             let _ = server::swing_arm(id, Hand::MainHand);
@@ -225,7 +226,7 @@ impl Guards {
                 sound("minecraft:entity.player.attack.strong", me.location, 0.8, 0.95);
             }
             // It turns on whoever hit it, and lets go of the player.
-            if foe.kind != "minecraft:creeper" {
+            if like(&foe.kind) != "minecraft:creeper" {
                 let _ = server::set_attack_target(foe.id, Some(id));
             }
         }
