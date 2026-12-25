@@ -418,7 +418,7 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "dims-newer",
  "flint-plugin 0.111.0",

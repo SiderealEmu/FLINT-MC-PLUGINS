@@ -59,12 +59,10 @@ impl Files {
         self.waiting.get(path).or_else(|| self.going.as_ref()?.1.get(path))
     }
 
-    pub fn read(&self, path: &str) -> Option<Rc<Vec<u8>>> {
-        self.on_the_way(path).cloned().or_else(|| std::fs::read(path).ok().map(Rc::new))
-    }
-
-    pub fn exists(&self, path: &str) -> bool {
-        self.on_the_way(path).is_some() || std::fs::exists(path).unwrap_or(false)
+    /// `there`: whether the disk has it. Even the question whether a file is there takes up to half a
+    /// second while others are written, so it is never asked while the game waits.
+    pub fn read(&self, path: &str, there: bool) -> Option<Rc<Vec<u8>>> {
+        self.on_the_way(path).cloned().or_else(|| there.then(|| std::fs::read(path).ok())?.map(Rc::new))
     }
 
     /// Now and then a job can go: whether it is time.
@@ -234,7 +232,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("maps-files-{}", std::process::id()));
         let path = |n: &str| dir.join(n).to_str().unwrap().to_string();
         let files: Waiting = [(path("a/1.fmt"), vec![1, 2, 3]), (path("b.fmt"), vec![])].map(|(k, d)| (k, Rc::new(d))).into();
-        let far = Far { zooms: vec![((0, crate::render::Layer::Caves, 1, -2, 3), 5)], meshes: vec![((1, 0, -1), 7)] };
+        let far = Far { zooms: vec![((0, crate::render::Layer::Caves, 1, -2, 3), 5)], meshes: vec![((1, 0, -1), 7)], beside: vec![((1, 0, 0), 8)] };
         let packed = pack(&files, &far);
         assert_eq!(unpack(&packed), Some((files.clone(), far)));
         assert_eq!(unpack(&packed[..packed.len() - 1]), None);
@@ -250,13 +248,13 @@ mod tests {
         let mut f = Files::default();
         f.put(crate::render::STATE.into(), vec![9]);
         f.put("/web/tiles/x.fmt".into(), vec![1]);
-        assert!(f.exists("/web/tiles/x.fmt") && !f.exists("/web/tiles/y.fmt"));
+        assert_eq!((f.read("/web/tiles/x.fmt", false).unwrap()[0], f.read("/web/tiles/y.fmt", true)), (1, None));
         let first = f.batch();
         assert_eq!(first.keys().collect::<Vec<_>>(), ["/web/tiles/x.fmt"]);
         f.going = Some((7, first, Far::default()));
-        assert_eq!(f.read("/web/tiles/x.fmt").unwrap().as_slice(), [1]);
+        assert_eq!(f.read("/web/tiles/x.fmt", false).unwrap().as_slice(), [1]);
         f.put("/web/tiles/x.fmt".into(), vec![2]);
-        assert_eq!(f.read("/web/tiles/x.fmt").unwrap().as_slice(), [2], "the newest");
+        assert_eq!(f.read("/web/tiles/x.fmt", false).unwrap().as_slice(), [2], "the newest");
         assert_eq!(f.done(6, Ok(b"z".to_vec())), None, "some other job");
         assert_eq!(f.done(7, Ok(b"/web/tiles/x.fmt".to_vec())).unwrap().new, ["/web/tiles/x.fmt"]);
         assert_eq!(f.batch().len(), 1);
