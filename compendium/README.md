@@ -4,6 +4,8 @@ A book that finds things. It shows every item of the game and of every plugin on
 sorted into categories, with a search and with how each thing is made and what it is used for.
 Java and Bedrock players use it alike, with nothing to install.
 
+It needs a Flint server with plugin API 0.126.
+
 Drop `compendium.wasm` into the server's `plugins/` folder and restart.
 
 ## Using it

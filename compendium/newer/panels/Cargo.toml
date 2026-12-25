@@ -1,0 +1,17 @@
+# `panels` once more, for the newer Flint interface (0.126) that compendium is built with, which tells of
+# clicks with chosen items only. To be dropped when the workspace's own `flint-plugin` is at 0.125 or later.
+[package]
+name = "panels-126"
+version = "0.1.0"
+edition = "2024"
+description = "panels, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "panels"
+path = "../../../panels/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }
+serde_json = "1"

@@ -74,11 +74,11 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "compendium"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
- "flint-plugin 0.67.0",
+ "flint-plugin 0.126.0",
  "impact",
- "panels",
+ "panels-126",
 ]
 
 [[package]]
@@ -135,10 +135,11 @@ dependencies = [
 
 [[package]]
 name = "daybreak"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
- "flint-plugin 0.109.0",
+ "flint-plugin 0.135.0",
  "impact",
+ "serde",
  "serde_json",
 ]
 
@@ -334,14 +335,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.109.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=49e78e81dee108b8c95833a322c1dbafb8981285#49e78e81dee108b8c95833a322c1dbafb8981285"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.111.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=2ac98e7dd7d8b8eae46ccf6096b5aed66f3040b2#2ac98e7dd7d8b8eae46ccf6096b5aed66f3040b2"
 dependencies = [
@@ -421,6 +414,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.135.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5c7a59377707651771c53f27569adcf3f63390fa#5c7a59377707651771c53f27569adcf3f63390fa"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -451,7 +452,7 @@ dependencies = [
 
 [[package]]
 name = "handiwork"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "flint-plugin 0.111.0",
  "impact",
@@ -656,6 +657,14 @@ name = "panels-119"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.119.0",
+ "serde_json",
+]
+
+[[package]]
+name = "panels-126"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
  "serde_json",
 ]
 

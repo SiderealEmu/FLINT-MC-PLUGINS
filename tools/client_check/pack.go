@@ -21,11 +21,21 @@ type pack struct {
 	files    map[string][]byte
 	parsed   map[string]map[string]any // the JSON files
 	geometry map[string]bool           // the shapes it brings
+	moving   []flipbook                // the pictures that move
+}
+
+const flipbooks = "textures/flipbook_textures.json"
+
+// flipbook is a picture of a block that moves: its frames lie below each other.
+type flipbook struct {
+	Texture string `json:"flipbook_texture"`
+	Tile    string `json:"atlas_tile"`
+	Frames  []int  `json:"frames"`
 }
 
 // readPack reads a pack and checks what can be told from it alone.
 func readPack(b []byte) pack {
-	p := pack{map[string][]byte{}, map[string]map[string]any{}, map[string]bool{}}
+	p := pack{files: map[string][]byte{}, parsed: map[string]map[string]any{}, geometry: map[string]bool{}}
 	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
 	if err != nil {
 		fail("pack", "not a zip file: %v", err)
@@ -52,9 +62,14 @@ func readPack(b []byte) pack {
 	for name, data := range p.files {
 		switch {
 		case name == "texts/languages.json":
-			// The one file that is a list: the languages the pack has names in.
+			// The languages the pack has names in: a list, unlike most files.
 			var v []string
 			if err := json.Unmarshal(data, &v); err != nil {
+				fail("pack", "%s: %v", name, err)
+			}
+		case name == flipbooks:
+			// A list as well.
+			if err := json.Unmarshal(data, &p.moving); err != nil {
 				fail("pack", "%s: %v", name, err)
 			}
 		case strings.HasSuffix(name, ".json"):
@@ -160,6 +175,17 @@ func checkPacks(zipped [][]byte, blocks []protocol.BlockEntry, items []protocol.
 		}
 	}
 	for _, p := range packs {
+		for _, m := range p.moving {
+			if !terrain[m.Tile] {
+				fail("moving pictures", "tile %q is not in the pack", m.Tile)
+			}
+			c, err := png.DecodeConfig(bytes.NewReader(p.files[m.Texture+".png"]))
+			if err != nil {
+				fail("moving pictures", "%s is not in the pack with its tile: %v", m.Texture, err)
+			} else if c.Width == 0 || c.Height%c.Width != 0 || len(m.Frames) > 0 && slices.Max(m.Frames) >= c.Height/c.Width {
+				fail("moving pictures", "%s has %d by %d pixels, which does not fit its frames", m.Texture, c.Width, c.Height)
+			}
+		}
 		for name, v := range p.parsed {
 			for _, kind := range []string{"minecraft:attachable", "minecraft:client_entity"} {
 				tex, _ := get(v, kind, "description", "textures").(map[string]any)

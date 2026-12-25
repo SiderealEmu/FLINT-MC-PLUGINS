@@ -39,7 +39,7 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
-      FLINT_TESTED: 5d8d2f82
+      FLINT_TESTED: 64fd40a8
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.
@@ -53,7 +53,8 @@ jobs:
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # groundswell: 0.5.0 needs plugin API 0.134; 83fa173a has 0.4.3 (API 0.114).
-      OLDER: groundswell=83fa173ab1b8bacc3dff6a60eab36bc367469a70
+      # daybreak: 0.3.0 needs plugin API 0.135; f2bf448e has 0.2.1 (API 0.109).
+      OLDER: groundswell=83fa173ab1b8bacc3dff6a60eab36bc367469a70 daybreak=f2bf448ec845cd5a8bb41f11040d3f74f5a4879c
     steps:
       - uses: actions/checkout@v4
 

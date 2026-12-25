@@ -6,6 +6,7 @@
 //! game's own pictures.
 
 pub mod bedrock;
+pub mod leaves;
 pub mod look;
 pub mod seas;
 
@@ -29,6 +30,11 @@ struct Daybreak {
     looks: u32,
     /// The fog that lies over the biome's for a Bedrock player, if any.
     clear: HashMap<i32, Option<&'static str>>,
+    leaves: leaves::Leaves,
+    /// Whether leaves shake harder in a storm, as the owner has it.
+    storms: bool,
+    /// How long we have been here, in ticks.
+    now: u64,
 }
 
 /// Whether somebody with these effects sees well under water.
@@ -79,6 +85,11 @@ impl Plugin for Daybreak {
         for sea in seas::WATERS.iter().filter(|s| s.java) {
             c = c.merge_world_file(&format!("minecraft/worldgen/biome/{}.json", sea.name), sea.java_file().to_string());
         }
+        if let [calm, storm] = look.leaves()
+            && calm + storm > 0.0
+        {
+            c = c.leaves_in_wind((calm, 4.0), (storm, 2.4));
+        }
         if others_clouds().exists() {
             return c;
         }
@@ -89,23 +100,33 @@ impl Plugin for Daybreak {
     fn enable() -> Result<Self, String> {
         server::schedule(BEAT, BEAT);
         note_others_clouds();
+        let mut here = Daybreak::default();
         let owner = match std::fs::read_to_string(file()) {
             // (The file an owner gets changes nothing, so there is nothing to look over in it.)
             Err(e) if e.kind() == ErrorKind::NotFound => {
                 std::fs::write(file(), look::template()).map_err(|e| format!("cannot write look.txt: {e}"))?;
-                return Ok(Daybreak::default());
+                String::new()
             }
             read => read.unwrap_or_default(),
         };
-        for problem in Look::read(&owner).1 {
+        let (look, problems) = Look::read(&owner);
+        for problem in problems {
             flint_plugin::warn!("look.txt, {problem}");
         }
-        Ok(Daybreak::default())
+        here.storms = look.leaves()[1] > 0.0;
+        if here.storms {
+            server::publish(leaves::ASK, "");
+        }
+        Ok(here)
     }
 
     /// Diving gear, a conduit and night vision clear the water: on Bedrock with a fog of their own,
     /// on Java the shaders see to it.
     fn on_timer(&mut self, _task: u32) -> Outcome {
+        self.now += BEAT as u64;
+        if self.storms {
+            self.leaves.look(self.now);
+        }
         if self.looks % ROLL_CALL == 0 {
             self.bedrock = server::online_players().iter().filter(|p| p.edition == Edition::Bedrock).map(|p| p.id).collect();
         }
@@ -130,6 +151,16 @@ impl Plugin for Daybreak {
         Outcome::Allow
     }
 
+    /// How the wind blows, if the weather plugin is there.
+    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic == leaves::TOPIC
+            && let Err(e) = self.leaves.hear(&payload, self.now)
+        {
+            flint_plugin::warn!("cannot read the wind that the weather plugin tells of: {e}");
+        }
+        Outcome::Allow
+    }
+
     fn on_join(&mut self, player: Player) -> Outcome {
         if player.edition == Edition::Bedrock {
             self.bedrock.insert(player.id);
@@ -140,6 +171,7 @@ impl Plugin for Daybreak {
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.bedrock.remove(&player.id);
         self.clear.remove(&player.id);
+        self.leaves.left(player.id);
         Outcome::Allow
     }
 }

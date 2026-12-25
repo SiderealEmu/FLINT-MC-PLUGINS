@@ -1,14 +1,14 @@
 # Daybreak
 
 Makes the world look better, on both editions, from one set of settings: a sun with real shadows, a sky and
-mist in its colours, clear water, and reflections on metal, polished stone and wet ground. Blocks keep the game's own
-pictures.
+mist in its colours, clear water, reflections on metal, polished stone and wet ground, and leaves that move in the wind.
+Blocks keep the game's own pictures.
 
 | Player | What they see |
 |---|---|
 | Bedrock, with Vibrant Visuals on (Settings, Video) | everything |
 | Java, with the [companion mod](https://github.com/SiderealEmu/FLINT-MC/tree/main/companion), Iris and Sodium | everything; it goes off again when they leave the server |
-| Everyone else | the colours and the fogginess of the waters, and the shapes of the clouds; the rest is the game as it always was |
+| Everyone else | the colours and the fogginess of the waters, the moving leaves, and the shapes of the clouds; the rest is the game as it always was |
 
 The clouds have rounder, bigger groups than the game's own. The pattern (`tools/gen_clouds.py`) is the same picture for
 every player, with or without the mod, because a Bedrock pack can change nothing else about them. So nothing else is
@@ -44,9 +44,21 @@ waters are the murky ones. A world that is there already changes as well, after 
 Diving gear, a conduit and night vision clear the water: on Bedrock with a fog for that player alone (in the colour of
 the ocean they are in), on Java in the companion mod's shaders (0.14.0 or newer; the colours of the waters need 0.16.0).
 
+## Leaves in the wind
+
+Leaves shake on the block itself: gently all the time, and hard in a storm. With [Tempest](../tempest) a storm is where its wind
+is strong (thunderstorms, hail, blizzards, windstorms, tornadoes); without it, wherever the game's own thunder is. Only the
+leaves within about four chunks of a player do so, and they change a few chunks at a time. `leaves` in `look.txt` says how
+far they move on a usual day and in a storm; `0 0` keeps them still.
+
+Flint makes their pictures from the game's own, which each server reads from Mojang at its first start: neither this
+plugin nor its file has any of them. The first start after installing takes a few seconds longer for it, and
+players get a new resource pack. On Java with the shaders the outlines of leaves sway too (companion mod 0.18.0). A Bedrock pack cannot
+bend blocks, so there the edges of the blocks stay where they are, as they do on Java without the mod.
+
 ## Building
 
-It needs a Flint server with plugin API 0.109 or newer: that lets it give one Bedrock player a fog of their own.
+It needs a Flint server with plugin API 0.135 or newer, which moves the leaves.
 
 ## State
 
@@ -56,6 +68,6 @@ It needs a Flint server with plugin API 0.109 or newer: that lets it give one Be
   the sun is 100: real lux, as the documentation gives, made the picture brighter until it was white. Settings cannot
   leave that scale. Its water had algae, silt and haze in it at first and looked like mud on a real Bedrock device; it now
   has as little as the game's own (none), and haze only below the surface. That, the colours of the waters and the divers' clear fog were not seen on a real device yet
-  (`tools/daybreak_bedrock.js` checks that a scripted player is told of it). The new clouds were not seen on a real Bedrock device yet.
+  (`tools/daybreak_bedrock.js` checks that a scripted player is told of it). Neither were the new clouds, nor the moving leaves.
 - On Java, reflections on the game's own blocks go by a list in the companion mod. Create's machines bring their own (`create/assets/shine`), for both editions; our other plugins' blocks do not shine yet.
 - On Bedrock, how each block shines is up to the game's own Vibrant Visuals.
