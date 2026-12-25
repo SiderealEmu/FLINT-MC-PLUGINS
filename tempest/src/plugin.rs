@@ -1,6 +1,6 @@
 //! The beat of it all: when storms form, who is told, and the commands.
 
-use crate::config::{self, Config};
+use crate::config::{self, Config, Spare};
 use crate::feel::{self, Air, Ash, Person, Season};
 use crate::funnel::{self, Twister};
 use crate::ground::{self, Bolts, Snow};
@@ -34,6 +34,8 @@ pub struct Tempest {
     /// Another plugin sees to crops.
     crops: bool,
     ash: HashMap<String, (u64, Vec<Ash>)>,
+    /// Places other plugins want to stay whole.
+    spare: HashMap<String, Vec<Spare>>,
     people: HashMap<i32, Person>,
     bolts: Bolts,
     snow: Snow,
@@ -245,9 +247,10 @@ impl Tempest {
             }
             there
         });
+        let spare: Vec<Spare> = self.spare.values().flatten().copied().collect();
         for f in feet {
             let t = self.twisters.entry(f.storm).or_insert_with(|| Twister::new(Dimension::Overworld, self.base));
-            t.beat(&f, &self.cfg, &self.spawn, self.griefing, now, &mut self.dice);
+            t.beat(&f, &self.cfg, (&self.spawn, &spare), self.griefing, now, &mut self.dice);
         }
     }
 
@@ -376,6 +379,7 @@ impl Plugin for Tempest {
             season: Season::default(),
             crops: false,
             ash: HashMap::new(),
+            spare: HashMap::new(),
             people: HashMap::new(),
             bolts: Bolts::new(),
             snow: Snow::load(),
@@ -469,6 +473,11 @@ impl Plugin for Tempest {
                 let all = v.as_array().into_iter().flatten().filter(|a| a["dimension"].as_str().is_none_or(|d| d == "minecraft:overworld"));
                 self.ash.insert(from, (now, all.map(|a| Ash { x: number(a, "x"), z: number(a, "z"), radius: number(a, "radius"), strength: number(a, "strength").clamp(0.0, 1.0) }).collect()));
             }
+            "tempest:spare" => {
+                let v: Value = serde_json::from_str(&payload).unwrap_or_default();
+                let all = v.as_array().into_iter().flatten().filter(|a| a["dimension"].as_str().is_none_or(|d| d == "minecraft:overworld"));
+                self.spare.insert(from, all.map(|a| Spare { x: number(a, "x"), z: number(a, "z"), radius: number(a, "radius") }).collect());
+            }
             "cumulus:here" => {
                 let v: Value = serde_json::from_str(&payload).unwrap_or_default();
                 self.base = v["base"].as_f64().unwrap_or(CLOUDS);
@@ -483,7 +492,10 @@ impl Plugin for Tempest {
         match id.as_str() {
             "homegrown" => self.crops = false,
             "seasons" => self.season = Season::default(),
-            _ => _ = self.ash.remove(&id),
+            _ => {
+                self.ash.remove(&id);
+                self.spare.remove(&id);
+            }
         }
         Outcome::Allow
     }

@@ -1,7 +1,7 @@
 //! Tornadoes: a funnel of turning rings that hangs from the clouds, what it pulls along, and what
 //! it tears up where it goes.
 
-use crate::config::{Config, Tears};
+use crate::config::{Config, Spare, Tears};
 use crate::feats;
 use crate::feel::particle;
 use crate::ground::spared;
@@ -109,7 +109,7 @@ impl Twister {
         }
     }
 
-    pub fn beat(&mut self, f: &Funnel, cfg: &Config, spawn: &Location, griefing: bool, now: u64, dice: &mut Dice) {
+    pub fn beat(&mut self, f: &Funnel, cfg: &Config, (spawn, others): (&Location, &[Spare]), griefing: bool, now: u64, dice: &mut Dice) {
         let Some(y) = server::highest_block(self.dimension, f.x.floor() as i32, f.z.floor() as i32) else {
             return self.gone();
         };
@@ -123,7 +123,7 @@ impl Twister {
         if f.grown > 0.95 {
             self.pull(cfg, dice);
             if griefing && cfg.tornado.tears != Tears::Nothing {
-                self.tear(cfg, spawn, now, dice);
+                self.tear(cfg, (spawn, others), now, dice);
             }
         }
         self.flying.retain(|(until, id)| {
@@ -248,12 +248,12 @@ impl Twister {
         }
     }
 
-    fn tear(&mut self, cfg: &Config, spawn: &Location, now: u64, dice: &mut Dice) {
+    fn tear(&mut self, cfg: &Config, (spawn, others): (&Location, &[Spare]), now: u64, dice: &mut Dice) {
         let foot = cfg.tornado.foot;
         for _ in 0..(foot * 1.8) as usize {
             let (a, r) = (dice.part() * std::f64::consts::TAU, foot * dice.part().sqrt() * 1.15);
             let (x, z) = ((self.at.x + a.cos() * r).floor(), (self.at.z + a.sin() * r).floor());
-            if spared(cfg, spawn, x, z) {
+            if spared(cfg, spawn, others, x, z) {
                 continue;
             }
             let Some(y) = server::highest_block(self.dimension, x as i32, z as i32) else { continue };

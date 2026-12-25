@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # (Newer than what most others are built with: 0.127 has rain in one place, and clocks of a player's own.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "c081a94f3499d1e2f3e198fcc50806c0eeaa3974" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "b40168f2767626b0a8292a8adb4f3d2b38b48ede" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

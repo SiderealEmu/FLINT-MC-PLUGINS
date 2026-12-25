@@ -45,7 +45,8 @@ Tempest publishes these when they change (at most every 2 seconds), once a minut
 - `tempest:here` at its start and as an answer to `tempest:ask`.
 
 It listens to `seasons:now` (which season, and in which biomes), `homegrown:here` (then it leaves crops alone),
-`caldera:ash` (a volcano's ash, seen as dark air) and `cumulus:here` (how high the clouds are).
+`tempest:spare` (a list of `{"dimension","x","z","radius"}`: places of another plugin that no
+tornado tears up; send it at your start and when `tempest:here` comes), `caldera:ash` (a volcano's ash, seen as dark air) and `cumulus:here` (how high the clouds are).
 
 ## How it works
 
@@ -59,5 +60,6 @@ It listens to `seasons:now` (which season, and in which biomes), `homegrown:here
 
 ## Tests
 
-`cargo test -p tempest`, `tools/tempest_bot.py` (what the weather does, with a scripted Java player). Pictures, models and
+`cargo test -p tempest`, `tools/tempest_bot.py` (what the weather does, with a scripted Java player), `tools/tempest_bedrock.js` (what a
+Bedrock player is told of it). Pictures, models and
 sounds are made by `tools/gen_tempest.py`; the sounds are filtered noise.

@@ -1,6 +1,6 @@
 //! What the weather does to the land: lightning, crops, snow, and what lies about and blows away.
 
-use crate::config::Config;
+use crate::config::{Config, Spare};
 use crate::feel::particle;
 use crate::id_of;
 use crate::storms::{Climate, Dice, Kind, Sky, Wind};
@@ -205,8 +205,7 @@ pub fn around(sky: &Sky, at: &Location, land: Climate, winter: bool) -> Around {
     out
 }
 
-
-/// Whether the owner's settings leave a place alone.
-pub fn spared(cfg: &Config, spawn: &Location, x: f64, z: f64) -> bool {
-    (spawn.x - x).hypot(spawn.z - z) < cfg.tornado.spare_spawn || cfg.tornado.spare.iter().any(|s| (s.x - x).hypot(s.z - z) < s.radius)
+/// Whether the owner's settings, or another plugin, want a place left alone.
+pub fn spared(cfg: &Config, spawn: &Location, others: &[Spare], x: f64, z: f64) -> bool {
+    (spawn.x - x).hypot(spawn.z - z) < cfg.tornado.spare_spawn || cfg.tornado.spare.iter().chain(others).any(|s| (s.x - x).hypot(s.z - z) < s.radius)
 }
