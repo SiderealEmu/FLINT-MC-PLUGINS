@@ -9,11 +9,11 @@ use crate::kinetics::{Axis, Dir, Kind, Pos};
 use crate::machines::{STACK, drop_stacks, inside, item_entities, replace_item};
 use crate::plugin::Create;
 use crate::recipes::{self, Basin as Recipe, Craft, Heat};
-use crate::state::{self, Key, Stack};
+use crate::state::{self, Key, KeyMap, Stack};
 use crate::store::{self, Table};
 use crate::world;
 use flint_plugin::prelude::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::OnceLock;
 
 /// A basin's tanks hold 1000 mB each (`SmartFluidTankBehaviour`, two in, two out).
@@ -678,8 +678,7 @@ fn basin_items(c: &mut Create, k: Key) {
         }
     }
     if changed {
-        let b = b.clone();
-        save_basin(&k, &b);
+        save_basin(&k, b);
     }
 }
 
@@ -921,11 +920,11 @@ fn spill(c: &Create, basin: &Key) {
 
 /// Where two wheels a block apart turn against each other: the block between them and
 /// the way it throws items out (`CrushingWheelBlock.updateControllers`).
-fn controllers(c: &Create) -> HashMap<Key, (Dir, f32)> {
-    let mut out = HashMap::new();
-    for (k, e) in c.parts.iter().filter(|(_, e)| e.part.kind == Kind::CrushingWheel) {
-        let axis = e.part.rotation_axis();
-        let speed = c.speed_at(k);
+fn controllers(c: &Create) -> KeyMap<(Dir, f32)> {
+    let mut out = KeyMap::default();
+    for k in c.parts.of(&[Kind::CrushingWheel]) {
+        let axis = c.parts[&k].part.rotation_axis();
+        let speed = c.speed_at(&k);
         if speed == 0.0 {
             continue;
         }
@@ -982,16 +981,31 @@ fn crushers(c: &mut Create) {
             continue;
         }
         let pos = state::block_pos(&k);
+        // (With nothing in it or near it there is nothing to do, whatever block is there.)
+        let empty = c.crushers.get(&k).is_some_and(|cr| cr.input.is_none() && cr.outputs.is_empty());
+        let near = empty.then(|| server::entities_near(pos.center(), REACH));
+        if near.as_ref().is_some_and(|n| n.is_empty()) && c.crushers[&k].bypass.is_empty() && !at_most(crushing_speed) {
+            continue;
+        }
         if !world::is_passable(&server::get_block(pos)) {
             continue;
         }
         c.crushers.entry(k).or_default();
-        crusher(c, k, pos, facing, crushing_speed);
+        crusher(c, k, pos, facing, crushing_speed, near);
     }
 }
 
-fn crusher(c: &mut Create, k: Key, pos: BlockPos, facing: Dir, crushing_speed: f32) {
-    if crushing_speed * 50.0 > crate::kinetics::MAX_SPEED - 1.0 {
+/// How far around the middle between two wheels they look for things to crush.
+const REACH: f64 = 1.2;
+
+/// Whether the wheels turn as fast as anything can.
+fn at_most(crushing_speed: f32) -> bool {
+    crushing_speed * 50.0 > crate::kinetics::MAX_SPEED - 1.0
+}
+
+/// `near` is what is within `REACH` of its middle, if that was asked already.
+fn crusher(c: &mut Create, k: Key, pos: BlockPos, facing: Dir, crushing_speed: f32, near: Option<Vec<Entity>>) {
+    if at_most(crushing_speed) {
         crate::advancements::note(&k, "crusher_maxed_0000");
     }
     let speed = crushing_speed * 4.0;
@@ -1005,7 +1019,7 @@ fn crusher(c: &mut Create, k: Key, pos: BlockPos, facing: Dir, crushing_speed: f
         // Pull items in (`checkEntityForProcessing`, then `intakeItem` once they are past the
         // middle); living things get hurt.
         let cr = c.crushers.get_mut(&k).unwrap();
-        for e in server::entities_near(center, 1.2) {
+        for e in near.unwrap_or_else(|| server::entities_near(center, REACH)) {
             if !inside(&e.location, &pos, -0.5) || cr.bypass.contains(&e.id) {
                 continue;
             }

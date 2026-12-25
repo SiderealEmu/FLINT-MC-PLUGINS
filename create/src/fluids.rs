@@ -1445,7 +1445,7 @@ pub fn tick(c: &mut Create) {
             hose_tick(c, k);
         }
     }
-    let pumps: Vec<Key> = c.parts.iter().filter(|(_, e)| e.part.kind == Kind::Pump).map(|(k, _)| *k).collect();
+    let pumps: Vec<Key> = c.parts.of(&[Kind::Pump]).collect();
     for k in pumps {
         if world::loaded(&k) {
             pump_tick(c, k);

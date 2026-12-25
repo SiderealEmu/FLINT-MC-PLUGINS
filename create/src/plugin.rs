@@ -28,7 +28,7 @@ type KnownRecipe = (crate::processing::Basin, crate::processing::HeatLevel, Opti
 
 #[derive(Default)]
 pub struct Create {
-    pub parts: KeyMap<Entry>,
+    pub parts: crate::parts::Parts,
     /// The speed each part turns at (0 when overstressed).
     pub speed: KeyMap<f32>,
     /// The speed it would turn at, overstressed or not.
@@ -447,6 +447,12 @@ impl Create {
                 self.add_part(k, p, st);
             }
         }
+        // (Of blocks that are not Create's, only these two care.)
+        if ![old, new].iter().any(|s| s.starts_with("create:")) {
+            crate::fluids::block_changed(self, pos, old, new);
+            crate::gadgets::block_changed(self, pos, old, new);
+            return;
+        }
         crate::processing::block_changed(self, pos, old, new);
         crate::deployer::block_changed(self, pos, old, new);
         crate::chute::block_changed(self, pos, old, new);
@@ -496,25 +502,26 @@ impl Create {
         crate::contraption::glue_tick(self);
 
         // Cranks run down; wheels and redstone are looked at now and then.
-        for (k, e) in &mut self.parts {
+        for k in self.parts.of(&[Kind::HandCrank, Kind::ValveHandle(0), Kind::WaterWheel, Kind::LargeWaterWheel]).collect::<Vec<_>>() {
+            let Some(e) = self.parts.get_mut(&k) else { continue };
             match e.part.kind {
                 Kind::HandCrank | Kind::ValveHandle(_) if e.st.in_use > 0 => {
                     e.st.in_use -= 1;
                     if e.st.in_use == 0 {
-                        self.dirty.insert(*k);
+                        self.dirty.insert(k);
                     }
                 }
                 // `lazyTick`: water can change its flow without telling neighbours.
-                Kind::WaterWheel | Kind::LargeWaterWheel if (tick + hash(k)) % 10 == 0 => {
-                    if world::loaded(k) {
+                Kind::WaterWheel | Kind::LargeWaterWheel if (tick + hash(&k)) % 10 == 0 => {
+                    if world::loaded(&k) {
                         let flow = if e.part.kind == Kind::LargeWaterWheel {
-                            crate::wheels::flow(k, e.part.rotation_axis())
+                            crate::wheels::flow(&k, e.part.rotation_axis())
                         } else {
-                            world::water_wheel_flow(k, e.part.rotation_axis())
+                            world::water_wheel_flow(&k, e.part.rotation_axis())
                         };
                         if flow != e.st.flow {
                             e.st.flow = flow;
-                            self.dirty.insert(*k);
+                            self.dirty.insert(k);
                         }
                     }
                 }
@@ -2005,7 +2012,7 @@ impl Plugin for Create {
                         if player.game_mode != GameMode::Creative {
                             server::take_item(player.id, held, 1);
                         }
-                        self.parts.get_mut(&k).unwrap().part = encased;
+                        self.parts.set_part(&k, encased);
                         state::save(&k, encased, &self.parts[&k].st);
                         server::play_sound("minecraft:block.wood.place", pos.center(), 1.0, 1.0, None);
                     }

@@ -708,7 +708,7 @@ pub fn content() -> Content {
         }
         // Parts drawn with a model of their shape, which turns while they do (`visuals`).
         if let Some(look) = crate::visuals::look_of(d.kind) {
-            if let Some(m) = &look.block {
+            if let Some(m) = look.block {
                 b = b.model(m);
             }
             b = b.property(crate::visuals::TURNING, [BlockValue::new("still"), BlockValue::new("turning").model("blank")]);

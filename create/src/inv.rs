@@ -53,8 +53,7 @@ pub fn insert(c: &mut Create, k: &Key, id: &str, count: u32, simulate: bool) -> 
     if let Some(b) = c.basins.get_mut(k) {
         let left = add_to(&mut b.inputs, id, count, 9, simulate);
         if !simulate && left != count {
-            let b = b.clone();
-            crate::processing::save_basin(k, &b);
+            crate::processing::save_basin(k, b);
         }
         return left;
     }
@@ -143,8 +142,7 @@ pub fn extract(c: &mut Create, k: &Key, max: u32, accept: &dyn Fn(&str) -> bool,
         if !simulate {
             b.outputs[i].count -= n;
             b.outputs.retain(|s| s.count > 0);
-            let b = b.clone();
-            crate::processing::save_basin(k, &b);
+            crate::processing::save_basin(k, b);
         }
         return Some(Stack { id, count: n });
     }
@@ -234,7 +232,7 @@ pub fn hoppers(c: &mut Create) {
     keys.extend(c.chutes.keys().copied());
     keys.extend(c.crafters.keys().copied());
     keys.extend(c.packagers.keys().copied());
-    keys.extend(c.parts.iter().filter(|(_, e)| e.part.kind == Kind::Deployer).map(|(k, _)| *k));
+    keys.extend(c.parts.of(&[Kind::Deployer]));
     keys.extend(c.vault_of.keys().copied());
     keys.extend(c.interfaces.iter().filter(|(_, fluid)| !**fluid).map(|(k, _)| *k));
     // Each has its turn every eighth tick, and not all of them in the same one.
