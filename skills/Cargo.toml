@@ -1,6 +1,6 @@
 [package]
 name = "skills"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Skills that level up as you play: 19 skills with passive perks, timed abilities, parties and leaderboards"
 authors = ["Flint MC plugins"]
