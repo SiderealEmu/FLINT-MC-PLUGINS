@@ -1,6 +1,6 @@
 [package]
 name = "compendium"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "Compendium for Flint: look up every item and recipe on the server, with search and a category for each plugin"
 authors = ["Flint MC plugins"]
@@ -11,5 +11,5 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { workspace = true }
-flint-plugin = { workspace = true }
-panels = { workspace = true }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }
+panels = { package = "panels-126", path = "newer/panels" }
