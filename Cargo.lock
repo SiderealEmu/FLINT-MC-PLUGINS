@@ -1069,6 +1069,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wilderkin"
+version = "0.1.0"
+dependencies = [
+ "crowd-115",
+ "feats-115",
+ "flint-plugin 0.115.0",
+ "impact",
+ "panels-115",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "wildlands"
 version = "0.1.5"
 dependencies = [
