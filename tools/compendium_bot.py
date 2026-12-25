@@ -13,6 +13,7 @@ of it in creative mode and not in survival. Takes about half a minute.
 """
 
 import json
+import struct
 import sys
 
 if sys.argv[1] == "ops":
@@ -144,6 +145,37 @@ def main():
     me.click(take)
     me.pump(0.5)
     expect(count("minecraft:cobblestone") == 64, "but no more once they left creative mode")
+
+    # The book in either hand, on blocks, and other things in the hand: Flint tells of clicks with the book only.
+    me.run("clear")
+    x, y, z = (int(v // 1) for v in me.pos)
+    me.run(f"setblock {x + 1} {y} {z} stone")
+    me.run(f"setblock {x + 1} {y} {z + 1} chest")
+
+    def opens(use):
+        me.close()
+        me.pump(0.6)
+        me.pk.clear()
+        use()
+        me.pump(0.8)
+        return page.look().title
+
+    def with_other_hand():
+        me.dig_seq += 1
+        me.send(67, javabot.vi(1) + javabot.vi(me.dig_seq) + struct.pack(">ff", 0, 0))
+
+    on_stone, on_chest = (lambda: me.use_on(x + 1, y, z)), (lambda: me.use_on(x + 1, y, z + 1))
+    in_air = lambda: me.use_item(0, 0)  # noqa: E731
+    me.run("item replace entity LookOp weapon.mainhand with stick")
+    expect(not opens(in_air) and not opens(on_stone), "a stick opens nothing")
+    me.run("item replace entity LookOp weapon.mainhand with compendium:compendium")
+    expect(opens(on_stone).startswith("COMPENDIUM"), f"the book opens on a block too ({page.title})")
+    title = opens(on_chest)
+    expect(title and not title.startswith("COMPENDIUM"), f"but a chest opens itself ({title})")
+    me.run("item replace entity LookOp weapon.mainhand with air")
+    expect(not opens(in_air), "an empty hand opens nothing")
+    me.run("item replace entity LookOp weapon.offhand with compendium:compendium")
+    expect(opens(with_other_hand).startswith("COMPENDIUM"), f"the book opens from the other hand ({page.title})")
 
     print(f"{sum(RESULTS)}/{len(RESULTS)} passed")
     sys.exit(0 if all(RESULTS) else 1)

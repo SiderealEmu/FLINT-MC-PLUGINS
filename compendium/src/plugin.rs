@@ -175,6 +175,8 @@ impl Plugin for Compendium {
         flint_plugin::permission::declare(USE, "Look up items and recipes in the Compendium", 0)?;
         flint_plugin::permission::declare(TAKE, "Take items out of the Compendium in creative mode", 0)?;
         Command::new("compendium").alias("lookup").description("Look up an item and its recipes").usage("/compendium [item]").permission(USE).register()?;
+        // Clicks count only with the book: all others would cost their time for nothing.
+        server::hear_with("on_interact", &[BOOK])?;
         let plugins: Vec<(String, String)> = server::plugins().into_iter().map(|p| (p.id, p.name)).collect();
         let index = Index::new(server::items(), &plugins);
         flint_plugin::info!("{} items in {} categories", index.entries.len(), index.categories.len());

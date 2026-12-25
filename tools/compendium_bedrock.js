@@ -150,6 +150,24 @@ async function main() {
   c.queue('modal_form_response', { form_id: id, has_response_data: false, has_cancel_reason: true, cancel_reason: 'closed' })
   await sleep(1000)
   check('closing the book closes it', !form && !chests, [form, chests])
+  // The book in the hand opens it, other things do not.
+  const none = { network_id: 0, count: 0, metadata: 0, has_stack_id: false, block_runtime_id: 0, extra: { has_nbt: 'false', can_place_on: [], can_destroy: [] } }
+  const use = async item => {
+    await run('/clear')
+    await run(`/item replace entity BedLook hotbar.0 with ${item}`)
+    c.queue('mob_equipment', { runtime_entity_id: start.runtime_entity_id, item: none, slot: 0, selected_slot: 0, window_id: 'inventory' })
+    await sleep(1000)
+    form = undefined
+    c.queue('inventory_transaction', { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: 'item_use', actions: [],
+      transaction_data: { action_type: 'click_air', trigger_type: 'player_input', block_position: { x: 0, y: 0, z: 0 }, face: 255, hotbar_slot: 0, hand: 'main_hand', held_item: none,
+        player_pos: start.player_position, click_pos: { x: 0, y: 0, z: 0 }, block_runtime_id: 0, client_prediction: 'success', client_cooldown_state: 'off' } } })
+    await sleep(1000)
+    return form ? names(read(JSON.parse(form.data))) : []
+  }
+  p = await use('minecraft:stick')
+  check('a stick in the hand opens nothing', !p.length, p)
+  p = await use('compendium:compendium')
+  check('the book in the hand opens it', p.includes('Building Blocks'), p)
   c.close()
   process.exit(failed ? 1 : 0)
 }

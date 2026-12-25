@@ -74,11 +74,11 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "compendium"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
- "flint-plugin 0.67.0",
+ "flint-plugin 0.126.0",
  "impact",
- "panels",
+ "panels-126",
 ]
 
 [[package]]
@@ -665,6 +665,14 @@ name = "panels-119"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.119.0",
+ "serde_json",
+]
+
+[[package]]
+name = "panels-126"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
  "serde_json",
 ]
 
