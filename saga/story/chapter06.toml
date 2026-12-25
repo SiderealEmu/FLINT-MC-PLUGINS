@@ -27,11 +27,41 @@ done = [
 reward = ["skywright:sailcloth 32", "minecraft:emerald 8", "xp 200"]
 
 [[quest]]
+id = "dock"
+title = "A Place to Fall Off"
+chapter = 6
+giver = "ines"
+after = ["wreck"]
+minutes = 40
+about = "You can't have a ship without somewhere to tie it up, says Ines. She wants a tower with a gangplank. She has already named it, and I'm not allowed to write the name down."
+offer = [
+  "Before you build a ship you build somewhere to land her. I've done it the other way round. Twice! Ask that hill!",
+  "So. A tower, four big legs, gangplank off the top. I'll do the climbing, you do the lugging. And don't stand under me when I'm hammering, sunshine, I drop things.",
+]
+yes = "I'll do the lugging"
+stood = [
+  "Up you come! Mind the third rung! There isn't one! Ha! No, there is, I'm messing with you.",
+  "Lovely, isn't she? The whole village carried logs for that. I dropped a hammer on nearly all of them.",
+]
+during = "More wood! I'm hanging off this by my knees!"
+steps = [
+  ["?hearth:dock:1 give #minecraft:logs 48 ines | Bring Ines 48 logs for the legs"],
+  ["build dock 1 | The legs and the first deck (tap or use the site to help)", "?hearth:dock:2 give #minecraft:planks 64 ines | Bring Ines 64 planks for the top", "?hearth:dock:2 give minecraft:lantern 4 ines | Bring Ines 4 lanterns"],
+  ["build dock 2 | The top and the gangplank (tap or use the site to help)"],
+]
+say.voice1 = ["Ines sings while she climbs. It is the one about the bishop. Tobin has gone red and is pretending to read a map."]
+done = [
+  "LOOK at her! You can see the sea from up there! Well, you can see where it'd be!",
+  "That's the first thing I've built in ten years that I haven't crashed. Give it time. Right! Now, the ship.",
+]
+reward = ["minecraft:ladder 16", "minecraft:emerald 8", "xp 220"]
+
+[[quest]]
 id = "sailcloth"
 title = "Keel, Cloth, Fire"
 chapter = 6
 giver = "ines"
-after = ["wreck"]
+after = ["dock"]
 minutes = 50
 about = "Cloth to hold the air, fire to heat it, screws to push, fins to steer, and a helm. Ines says the rest is nerve."
 offer = [
@@ -160,6 +190,34 @@ done = [
 ]
 reward = ["minecraft:elytra 1", "minecraft:firework_rocket 64", "minecraft:diamond 6", "minecraft:emerald 16", "xp 700"]
 end_scene = "word6"
+
+[[quest]]
+id = "fishpond"
+title = "A Hole Full of Water"
+chapter = 6
+giver = "nell"
+after = ["regent"]
+minutes = 25
+about = "Nell wants a pond. She wants fish on Fridays, and she wants something in this village that isn't on fire. She has a shovel and she's already started."
+offer = [
+  "You beat the wind! Well done, love. Now, I need a hole.",
+  "A pond! For fish! I've been cooking for all of you for months and it's stew, stew, stew. I've marked it out, and Tobin's lending me his shovel, and he's not getting it back.",
+  "It wants clay at the bottom, or it all just runs away. Mine did. I've had two goes already, that's why I'm wet.",
+]
+yes = "Clay for the bottom. Got it"
+stood = ["Have you seen the pond? I made that. Well, I pointed. There's fish in it and everything."]
+during = "Dig, love! It's only a hole! How hard can a hole be?"
+steps = [
+  ["?hearth:pond:1 give minecraft:clay_ball 24 nell | Bring Nell 24 clay for the bottom"],
+  ["build pond 1 | Dig the pond (tap or use the site to help)", "?hearth:pond:2 give minecraft:water_bucket 2 nell | Bring Nell 2 buckets of water", "?hearth:pond:2 give #minecraft:logs 8 nell | Bring Nell 8 logs for a little pier"],
+  ["build pond 2 | Fill it up (tap or use the site to help)"],
+]
+say.voice1 = ["Nell throws the first shovelful over her shoulder. It lands on Brannoc. He doesn't say anything. He goes and gets a shovel."]
+done = [
+  "It's staying in! Look! It's STAYING IN!",
+  "Now all it wants is somebody who can fish. I can't, I talk too much. They hear me coming.",
+]
+reward = ["minecraft:bucket 2", "minecraft:cooked_salmon 8", "minecraft:emerald 8", "xp 220"]
 
 [[quest]]
 id = "star_room"

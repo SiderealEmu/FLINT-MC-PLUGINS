@@ -27,6 +27,8 @@ pub enum Then {
     Close,
     /// A quest is offered with the last page.
     Offer(String),
+    /// They were met, and that is all of a quest.
+    Met(String),
     /// Corvin at the end.
     Corvin,
 }
@@ -120,7 +122,7 @@ pub fn tasks(e: &Eyes, id: &str) -> Vec<String> {
         .map(|(t, have)| {
             let done = have >= t.target() && !matches!(t.goal, Goal::Give(..));
             let mark = if done { "§a+ " } else { "§e> " };
-            format!("{mark}{}{}", if done { "§7" } else { "§f" }, t.text.clone() + &progress(have, t.target()))
+            format!("{mark}{}{}", if done { "§7" } else { "§f" }, t.text.clone() + &if matches!(t.goal, Goal::Build(..)) { format!(" §7{have}%") } else { progress(have, t.target()) })
         })
         .collect()
 }

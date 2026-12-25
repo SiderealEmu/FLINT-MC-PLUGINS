@@ -203,14 +203,18 @@ impl Plugin for Townsfolk {
             self.stock(id);
         }
         self.bubbles.retain(|b| b.follow(now));
-        let players = server::online_players();
         if self.beat % 200 == 1 {
             self.whatsit = server::plugins().iter().any(|p| p.id == "whatsit");
         }
-        if !self.whatsit && self.config.people.names {
-            players.iter().filter(|p| p.edition == Edition::Java).for_each(|p| self.introduce(p, now));
+        let introduces = !self.whatsit && self.config.people.names;
+        // Beside Whatsit most beats have nothing to ask of the players.
+        if introduces || self.beat.is_multiple_of(LOOK) || !self.turns.is_empty() {
+            let players = server::online_players();
+            if introduces {
+                players.iter().filter(|p| p.edition == Edition::Java).for_each(|p| self.introduce(p, now));
+            }
+            self.look_around(&players, now);
         }
-        self.look_around(&players, now);
         if self.beat.is_multiple_of(AGAIN / BEAT as u64) {
             self.hearts.clear();
         }

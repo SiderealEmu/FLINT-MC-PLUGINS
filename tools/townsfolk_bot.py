@@ -39,6 +39,8 @@ def raw(op, words):
 
 
 def clear(op):
+    # A flat world's slimes would fall into small ones, which `summon` takes for its own.
+    op.run("execute as @e[type=slime] run data merge entity @s {Size:0}", 0.2)
     op.run("kill @e[type=!player]", 0.3)
     op.run(f"tp @s {X + .5} {Y} {Z + .5} 0 0", 0.3)
 

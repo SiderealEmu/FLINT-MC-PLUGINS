@@ -2,6 +2,7 @@
 //! owner add. Nothing here talks to the server.
 
 use crate::goal::{Goal, Task};
+use crate::works::{HOUSES, House, house};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -245,6 +246,7 @@ struct Written {
     about: String,
     offer: Vec<String>,
     yes: String,
+    stood: Vec<String>,
     during: String,
     done: Vec<String>,
     say: BTreeMap<String, Vec<String>>,
@@ -274,6 +276,8 @@ pub struct Quest {
     pub about: String,
     pub offer: Vec<String>,
     pub yes: String,
+    /// What they say instead when the house it is about stands already. Then it is over.
+    pub stood: Vec<String>,
     pub during: String,
     pub done: Vec<String>,
     /// What people say in the middle of it. `voice1` is nobody: it is heard as the step after the
@@ -348,6 +352,7 @@ impl Quest {
             about: w.about,
             offer: w.offer,
             yes: if w.yes.is_empty() { "I will do it".into() } else { w.yes },
+            stood: w.stood,
             during: w.during,
             done: w.done,
             say: w.say,
@@ -362,6 +367,11 @@ impl Quest {
 
     pub fn main(&self) -> bool {
         self.chapter > 0
+    }
+
+    /// The house of the Hearth it builds.
+    pub fn builds(&self) -> Option<&'static House> {
+        HOUSES.iter().find(|h| h.quest == self.id)
     }
 }
 
@@ -499,6 +509,7 @@ impl Story {
                     Goal::Talk(w) | Goal::Give(_, _, w) if self.person(w).is_none() => bad(format!("there is nobody called {w}")),
                     Goal::Talk(w) if !q.say.contains_key(w) => bad(format!("{w} has nothing to say")),
                     Goal::Go(s, _) | Goal::Touch(s) if s != "hearth" && self.site(s).is_none() => bad(format!("there is no site {s}")),
+                    Goal::Build(h, n) if house(h).is_none_or(|h| h.quest != q.id || !(1..=h.parts()).contains(&(*n as usize))) => bad(format!("there is no part {n} of {h} to build here")),
                     Goal::Stand(s) if self.stand(s).is_none() => bad(format!("there is no fight {s}")),
                     _ => {}
                 }
@@ -548,6 +559,29 @@ mod tests {
     fn everything_in_the_story_fits_together() {
         let story = Story::load().unwrap();
         assert_eq!(story.problems(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn nothing_is_in_a_house_before_it_stands() {
+        let story = Story::load().unwrap();
+        // Whether a quest cannot be done, or begun, before another one is.
+        fn behind(story: &Story, id: &str, first: &str) -> bool {
+            id == first || story.quest(id).is_some_and(|q| q.after.iter().any(|a| behind(story, a.trim_start_matches("open:"), first)))
+        }
+        for h in &HOUSES {
+            let q = story.quest(h.quest).unwrap();
+            assert!(q.main() && !q.stood.is_empty() && behind(&story, h.quest, h.after), "{}", h.name);
+            assert_eq!(story.quests.iter().find(|q| q.after.iter().any(|a| a == h.quest)).map(|q| q.main()), Some(true), "nothing of the story waits for {}", h.name);
+            let at = format!("hearth:{}", h.name);
+            for s in story.shows.iter().filter(|s| s.at == at) {
+                let from = s.from.trim_start_matches("open:").split('@').next().unwrap();
+                assert!(behind(&story, from, h.quest), "{} is in the {} before it stands", s.id, h.name);
+            }
+            // Its people come no sooner than its plot.
+            for o in story.people.iter().flat_map(|p| &p.posts).filter(|o| o.at == at) {
+                assert!(behind(&story, &o.from, h.after), "{at} from {}", o.from);
+            }
+        }
     }
 
     #[test]
