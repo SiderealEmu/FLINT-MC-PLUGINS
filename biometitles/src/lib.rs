@@ -302,6 +302,7 @@ impl Plugin for BiomeTitles {
 }
 
 flint_plugin::export!(BiomeTitles);
+impact::stated!();
 
 #[cfg(test)]
 mod tests {

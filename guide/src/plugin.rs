@@ -510,3 +510,4 @@ impl Plugin for Guide {
 }
 
 flint_plugin::export!(Guide);
+impact::stated!();

@@ -24,3 +24,4 @@ pub mod travel;
 pub mod worldgen;
 
 flint_plugin::export!(plugin::Waystones);
+impact::stated!();

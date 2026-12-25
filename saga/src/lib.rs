@@ -29,3 +29,4 @@ mod village;
 mod works;
 
 flint_plugin::export!(plugin::Saga);
+impact::stated!();

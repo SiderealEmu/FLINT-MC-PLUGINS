@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { workspace = true }
 # (Newer than what most others are built with: 0.127 has rain in one place, and clocks of a player's own.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "b40168f2767626b0a8292a8adb4f3d2b38b48ede" }
 serde = { version = "1", features = ["derive"] }

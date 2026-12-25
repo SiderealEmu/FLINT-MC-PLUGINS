@@ -23,3 +23,4 @@ pub mod tags;
 pub mod trees;
 
 flint_plugin::export!(plugin::Wildlands);
+impact::stated!();

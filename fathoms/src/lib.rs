@@ -31,3 +31,4 @@ pub mod world;
 pub const ID: &str = "fathoms";
 
 flint_plugin::export!(plugin::Fathoms);
+impact::stated!();

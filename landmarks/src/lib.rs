@@ -29,3 +29,4 @@ pub mod works;
 pub const ID: &str = "landmarks";
 
 flint_plugin::export!(plugin::Landmarks);
+impact::stated!();

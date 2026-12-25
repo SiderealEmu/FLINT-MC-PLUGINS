@@ -1,6 +1,6 @@
 [package]
 name = "create"
-version = "0.1.13"
+version = "0.1.14"
 edition = "2024"
 description = "Create for Flint: rotational power, stress, and the machines that run on it (a port of the Create mod)"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 worlds = { package = "worlds-115", path = "../newer/worlds" }
 dims = { package = "dims-115", path = "../newer/dims" }
 crowd = { package = "crowd-115", path = "../newer/crowd" }

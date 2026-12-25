@@ -1,6 +1,6 @@
 [package]
 name = "emotes"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Lets Bedrock players open the server's main menu with an emote"
 authors = ["Flint MC plugins"]
@@ -10,5 +10,6 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 # (Newer than what the others are built with: 0.86 tells plugins of emotes.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "601069d19882c3f7fdae928210ee2944b0984877" }
