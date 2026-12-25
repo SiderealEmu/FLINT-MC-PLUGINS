@@ -269,7 +269,8 @@ pub fn brittle(s: &str) -> bool {
 /// a saw's blade, a bearing's or piston head's face).
 fn not_supportive(s: &str, d: Dir) -> bool {
     let id = world::id(s);
-    matches!(id, "create:mechanical_drill" | "create:mechanical_saw" | "create:mechanical_bearing" | "create:windmill_bearing" | "create:mechanical_piston_head")
+    // (A harvester that pushed would shove a field ahead of it.)
+    matches!(id, HARVESTER | PLOUGH | "create:mechanical_drill" | "create:mechanical_saw" | "create:mechanical_bearing" | "create:windmill_bearing" | "create:mechanical_piston_head")
         && facing(s) == Some(d)
 }
 
@@ -464,8 +465,7 @@ pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &
             let s = block(dim, q);
             // Crops have nothing to bump into (no collision shape): a structure passes
             // through them, and its harvesters and ploughs work them on the way.
-            let soft = ripe(&s).is_some() && !matches!(world::id(&s), "minecraft:pumpkin" | "minecraft:melon" | "minecraft:cocoa");
-            if needs_moving(&s) && !soft && !(breaks && movable(&s)) {
+            if needs_moving(&s) && !passes_through(&s) && !(breaks && movable(&s)) {
                 free = step;
                 break;
             }
@@ -592,6 +592,12 @@ pub fn land(c: &mut Create, id: i32) -> bool {
     let at = places(id);
     let Some(st) = server::get_structure(id) else { return false };
     let key = uuid(id);
+    // It comes to rest where its harvester has just planted: a crop makes way, as it did on the way there.
+    for b in &at {
+        if passes_through(&server::get_block(*b)) {
+            server::break_block(*b, true);
+        }
+    }
     if server::land_structure(id).is_err() {
         return false;
     }
@@ -689,8 +695,15 @@ fn ripe(s: &str) -> Option<bool> {
         "minecraft:cocoa" => Some(age >= 2),
         "minecraft:sweet_berry_bush" => Some(age >= 2),
         "minecraft:pumpkin" | "minecraft:melon" => Some(true),
+        // The crops of our plugin Homegrown.
+        _ if id.starts_with("homegrown:") && id.ends_with("_seeds") => Some(age >= 3),
         _ => None,
     }
+}
+
+/// Crops that a structure goes through.
+fn passes_through(s: &str) -> bool {
+    ripe(s).is_some() && !matches!(world::id(s), "minecraft:pumpkin" | "minecraft:melon" | "minecraft:cocoa")
 }
 
 thread_local! {
@@ -1496,6 +1509,8 @@ mod tests {
         assert_eq!(attached_to("minecraft:torch"), vec![Dir::Down]);
         assert_eq!(attached_to("minecraft:stone_button[face=ceiling,facing=north,powered=false]"), vec![Dir::Up]);
         assert!(!needs_moving("minecraft:short_grass"));
+        assert!(not_supportive("create:mechanical_harvester[facing=east]", Dir::East) && !not_supportive("create:mechanical_harvester[facing=east]", Dir::Up));
+        assert!(ripe("homegrown:corn_seeds[age=3]") == Some(true) && ripe("homegrown:corn_seeds[age=1]") == Some(false) && ripe("homegrown:sprinkler").is_none());
         assert!(!movable("minecraft:obsidian"));
         let g = Glue { dim: 0, min: Pos::new(0, 0, 0), max: Pos::new(1, 0, 0) };
         assert!(g.contains(0, Pos::new(1, 0, 0)) && !g.contains(0, Pos::new(2, 0, 0)));

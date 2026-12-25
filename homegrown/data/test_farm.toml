@@ -1,0 +1,43 @@
+id = "homegrown"
+name = "Homegrown: crops"
+about = "New crops, a weather glass and a sprinkler"
+look = "Stand on open, flat ground. A small field with all 15 new crops appears in front of you, ripe, with corn at the left end. Behind it stand a weather glass and a sprinkler. Click a few ripe plants with an empty hand. The Farmer's Almanac is in your inventory: use it on a plant."
+start = [
+  "fill ~-8 ~-1 ~2 ~8 ~-1 ~6 minecraft:farmland[moisture=7]",
+  "fill ~-8 ~ ~2 ~8 ~2 ~6 minecraft:air",
+  "setblock ~-7 ~ ~3 homegrown:corn_seeds[age=3]",
+  "setblock ~-6 ~ ~3 homegrown:tomato_seeds[age=3]",
+  "setblock ~-5 ~ ~3 homegrown:lettuce_seeds[age=3]",
+  "setblock ~-4 ~ ~3 homegrown:strawberry_seeds[age=3]",
+  "setblock ~-3 ~ ~3 homegrown:onion_seeds[age=3]",
+  "setblock ~-2 ~ ~3 homegrown:rice_seeds[age=3]",
+  "setblock ~-1 ~ ~3 homegrown:flax_seeds[age=3]",
+  "setblock ~ ~ ~3 homegrown:cucumber_seeds[age=3]",
+  "setblock ~1 ~ ~3 homegrown:chili_seeds[age=3]",
+  "setblock ~2 ~ ~3 homegrown:eggplant_seeds[age=3]",
+  "setblock ~3 ~ ~3 homegrown:grape_seeds[age=3]",
+  "setblock ~4 ~ ~3 homegrown:cabbage_seeds[age=3]",
+  "setblock ~5 ~ ~3 homegrown:leek_seeds[age=3]",
+  "setblock ~6 ~ ~3 homegrown:kale_seeds[age=3]",
+  "setblock ~7 ~ ~3 homegrown:coffee_seeds[age=3]",
+  "setblock ~-2 ~ ~6 homegrown:weather_glass",
+  "setblock ~2 ~ ~6 homegrown:sprinkler",
+  "give @p homegrown:almanac",
+]
+stop = ["fill ~-8 ~ ~2 ~8 ~2 ~6 minecraft:air", "fill ~-8 ~-1 ~2 ~8 ~-1 ~6 minecraft:grass_block"]
+[[ask]]
+name = "Plants"
+about = "Do all 15 look like plants (corn twice as high)?"
+answers = ["Yes, all", "Some are off", "No"]
+[[ask]]
+name = "Picking"
+about = "Does a click harvest a plant?"
+answers = ["Yes", "Not always", "No"]
+[[ask]]
+name = "Almanac"
+about = "Does the almanac open, and can you read it?"
+answers = ["Yes", "Hard to read", "It does not open"]
+[[ask]]
+name = "Weather glass"
+about = "Do the weather glass and the sprinkler look right?"
+answers = ["Yes", "One is off", "No"]

@@ -1,0 +1,9 @@
+[package]
+name = "seasons"
+version = "0.0.1"
+edition = "2024"
+[lib]
+crate-type = ["cdylib"]
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
+[workspace]
