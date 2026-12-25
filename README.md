@@ -17,7 +17,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places | 3 |
 | [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it | 1 |
 | [`byways`](byways) | Chance encounters on the road: 41 people, animals and odd things that call out to you, each with its own rules and end, and 17 more at the places of the other plugins, like the crew of a ghost ship | 2 |
-| [`caldera`](caldera) | Volcanoes that sleep and wake: smoke, ash and lightning, flying rocks, and lava that finds its way down the mountain and burns what is in it | 5 |
+| [`caldera`](caldera) | Volcanoes that sleep and wake: an eruption that grows until a great blast, smoke over all the land, a flying rock as large as a house, and lava that finds its way down the mountain and burns what is in it | 6 |
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used | 3 |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it | 5 |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java | 1 |

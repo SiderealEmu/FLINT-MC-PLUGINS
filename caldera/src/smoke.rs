@@ -20,7 +20,7 @@ const LEAVE: f64 = 52.0;
 /// No lump stands farther than this from the middle of its players.
 const REACH: f64 = 64.0;
 /// Ticks from one place to the next: on its way up, and when it spreads out.
-const CLIMBS: u64 = 12;
+const CLIMBS: u64 = 16;
 const SPREADS: u64 = 28;
 /// What has been up for so long only glides on, so many ticks at a time.
 const HOPS: f64 = 90.0;
