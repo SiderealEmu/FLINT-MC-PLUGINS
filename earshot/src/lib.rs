@@ -15,3 +15,4 @@ pub mod stage;
 pub mod trace;
 
 flint_plugin::export!(plugin::Earshot);
+impact::stated!();

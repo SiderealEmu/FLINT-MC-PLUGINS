@@ -17,22 +17,22 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places | 3 |
 | [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it | 1 |
 | [`byways`](byways) | Chance encounters on the road: 41 people, animals and odd things that call out to you, each with its own rules and end, and 17 more at the places of the other plugins, like the crew of a ghost ship | 2 |
-| [`caldera`](caldera) | Volcanoes that sleep and wake: smoke, ash and lightning, flying rocks, and lava that finds its way down the mountain and burns what is in it | 4 |
+| [`caldera`](caldera) | Volcanoes that sleep and wake: smoke, ash and lightning, flying rocks, and lava that finds its way down the mountain and burns what is in it | 5 |
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used | 3 |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it | 5 |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java | 1 |
-| [`earshot`](earshot) | Sounds that know the walls around you: faint behind stone, from the corner when they come round it, with an echo in caves and halls, on both editions | – |
+| [`earshot`](earshot) | Sounds that know the walls around you: faint behind stone, from the corner when they come round it, with an echo in caves and halls, on both editions | 4 |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, thirteen kinds of buildings with a safe town among them, stronger monsters, three bosses and their gear | 4 |
 | [`embody`](embody) | See your own body, legs and armor when you look down; `/body` turns it off for you | 1 |
 | [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) | 1 |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands | 3 |
 | [`farsight`](farsight) | A spyglass with several strengths, changed by sneaking while you look through it, and a zoom without one in creative mode | 1 |
 | [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there | 2 |
-| [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it | 6 |
+| [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it | 8 |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner | 3 |
 | [`handiwork`](handiwork) | Workbenches with depth: furnaces, crafting tables and the like stand out of their blocks and show what lies in them and on them | 3 |
 | [`heft`](heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight | 5 |
-| [`homegrown`](homegrown) | Farming with more to it: 15 new crops and 18 dishes, crops that grow in their season only, soil that tires, greenhouses, sprinklers, and an almanac that says why something does not grow | – |
+| [`homegrown`](homegrown) | Farming with more to it: 15 new crops and 18 dishes, crops that grow in their season only, soil that tires, greenhouses, sprinklers, and an almanac that says why something does not grow | 3 |
 | [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet | 9 |
 | [`landmarks`](landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright | 3 |
 | [`lastlight`](lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear | 4 |
@@ -40,7 +40,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them | 4 |
 | [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives | 2 |
 | [`saga`](saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin | 5 |
-| [`seasons`](seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | – |
+| [`seasons`](seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | 5 |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards | 3 |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels | 5 |
 | [`tempest`](tempest) | Weather that is somewhere: storms that form, drift and pass, with wind, fog, hail, blizzards, sandstorms and tornadoes, a weather vane and a barometer | 5 |
@@ -69,8 +69,8 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
+built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` for 0.119, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
+`skills`, `skywright` and `waystones` for 0.115 (as is `homegrown`), `caldera` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
@@ -92,8 +92,8 @@ and `plugins.json`, the list a server installs from:
 
     /plugins get https://github.com/SiderealEmu/FLINT-MC-PLUGINS/releases/download/current/plugins.json <plugin>
 
-Flint Panel's Plugins tab installs them the same way. (`github:owner/name` addresses only read full
-releases, not pre-releases.) `/plugins updates` offers a plugin again when its version in
+(`github:owner/name` addresses only read full releases, not
+pre-releases.) `/plugins updates` offers a plugin again when its version in
 `Cargo.toml` goes up. Run the join test below before you tag.
 
 ## A new world on the same server

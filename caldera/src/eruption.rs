@@ -7,6 +7,7 @@ use crate::land::{Land, Paint};
 use crate::mountains::Mountain;
 use crate::rng::Rng;
 use crate::show::Scene;
+use crate::smoke::Plume;
 use flint_plugin::prelude::*;
 use flint_plugin::{storage, warn};
 use std::f64::consts::TAU;
@@ -77,6 +78,7 @@ pub struct Eruption {
     rumble: u64,
     lava_a_beat: f64,
     due: f64,
+    plume: Plume,
 }
 
 pub fn flows(id: u32) -> String {
@@ -125,6 +127,7 @@ impl Eruption {
             rumble: now,
             lava_a_beat: 0.0,
             due: 0.0,
+            plume: Plume::default(),
         })
     }
 
@@ -177,9 +180,7 @@ impl Eruption {
         match self.phase {
             Phase::Stirs => {
                 let part = 1.0 - self.until.saturating_sub(now) as f64 / (self.until - self.from).max(1) as f64;
-                if now / BEAT % 2 == 0 {
-                    s.steam(part, rng);
-                }
+                s.steam(&mut self.plume, now, 0.25 + 0.5 * part, rng);
                 if now >= self.tremor {
                     s.shake(0.3 + 0.7 * part, 24 + (24.0 * part) as u32);
                     s.sound(self.dimension, "rumble", (0.35 + 0.5 * part) as f32, rng.within(0.85, 1.1) as f32);
@@ -191,7 +192,7 @@ impl Eruption {
             }
             Phase::Erupts => {
                 let (force, age) = (self.force(now), now - self.from);
-                s.smoke(force, age as f64 / 90.0, rng);
+                s.smoke(&mut self.plume, now, force, rng);
                 s.fountain(force, rng);
                 if now >= self.rumble {
                     s.sound(self.dimension, "rumble", (0.6 + 0.4 * force) as f32, rng.within(0.8, 1.05) as f32);
@@ -223,8 +224,8 @@ impl Eruption {
             }
             Phase::Wanes => {
                 let force = self.force(now);
-                if force > 0.2 || now / BEAT % 2 == 0 {
-                    s.smoke(force, 1.0, rng);
+                if force > 0.04 {
+                    s.smoke(&mut self.plume, now, force, rng);
                 }
                 self.cool(rng);
                 if now >= self.until {
@@ -233,11 +234,10 @@ impl Eruption {
             }
             Phase::Cools => {
                 self.cool(rng);
-                if now / BEAT % 6 == 0 {
-                    s.steam(0.5, rng);
-                }
+                s.steam(&mut self.plume, now, 0.3, rng);
             }
         }
+        s.drift(&mut self.plume, now);
         if now / BEAT % 3 == 0 {
             if let Some((_, force)) = self.ash(now) {
                 s.flakes(force);
@@ -257,7 +257,7 @@ impl Eruption {
         self.tremor = now + 140;
         s.sound(self.dimension, "eruption", 1.0, if self.giant { 0.85 } else { 1.0 });
         s.shake(if self.giant { 3.2 } else { 2.0 }, 70);
-        s.shown_blast(rng);
+        s.shown_blast(&mut self.plume, now, rng);
         for _ in 0..if self.giant { 12 } else { 6 } {
             self.throw(now, s, rng);
         }
@@ -427,7 +427,7 @@ impl Eruption {
                 Some(e) if now < r.born + 400 => {
                     r.at = e.location;
                     if rng.chance(0.5) {
-                        s.trail(&r.at, rng);
+                        s.trail(&r.at);
                     }
                     self.rocks.push(r);
                 }
@@ -500,6 +500,7 @@ impl Eruption {
         for r in self.rocks.drain(..) {
             server::remove_entity(r.entity);
         }
+        self.plume.clear();
         if self.phase == Phase::Erupts {
             self.write_down(true);
         }
