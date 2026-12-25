@@ -70,32 +70,44 @@ async function main() {
   c.on('move_player', p => { if (p.mode === 'teleport' || p.mode === 'reset') at = p.position })
   // Every block the player is told of, by place. (Of the first layer: the second is what wets a block.)
   const cells = new Map(), names = {}
-  let told = 0, bytes = 0, water
-  c.on('update_block', p => { if (p.layer === 0) { if (p.position.y >= 0 && water === undefined) water = p.block_runtime_id; cells.set([p.position.x, p.position.y, p.position.z].join(), p.block_runtime_id); names[p.block_runtime_id] = 1 }; told++ })
+  let told = 0, bytes = 0
+  // What the ids of the blocks are that the sea is made of, from placing one of each.
+  const learn = async block => {
+    const id = new Promise(r => c.on('update_block', function hear(p) { if (p.layer === 0 && p.position.y === 40 && p.position.x === 200 && p.position.z === 200) { c.off('update_block', hear); r(p.block_runtime_id) } }))
+    await run(`/setblock 200 40 200 ${block}`, 0)
+    return Promise.race([id, sleep(3000)])
+  }
+  await run(`/tp ${at.x} ${at.y} ${at.z}`, 3000)
+  // (In a box, so that it does not run out into the sea.)
+  await run('/fill 199 39 199 201 41 201 stone', 500)
+  const water = await learn('water'), half = await learn('water[level=4]')
+  await run('/setblock 200 40 200 stone', 500)
+  const air = await learn('air')
+  check('water, half water and air are three blocks', new Set([water, half, air]).size === 3 && ![water, half, air].includes(undefined), [water, half, air])
+  c.on('update_block', p => { if (p.position.y > 20) return; if (p.layer === 0) { cells.set([p.position.x, p.position.y, p.position.z].join(), p.block_runtime_id); names[p.block_runtime_id] = 1 }; told++ })
   c.on('packet', d => { if (d.data.name === 'update_block') bytes += d.buffer.length })
   await run(`/tp ${at.x} ${at.y} ${at.z}`, 1000)
   await sleep(20000)
-  // Air and water are all there is. What is first shown over the still sea is water.
   const kinds = Object.keys(names).map(Number)
-  check('it is shown nothing but water and air', kinds.length === 2, kinds)
-  const air = kinds.find(k => k !== water)
-  const high = (x, z) => { for (let up = 9; up > -9; up--) { const id = cells.get([x, -1 + up, z].join()); if (id === undefined ? up <= 0 : id !== air) return up } return -9 }
+  check('it is shown nothing but water and air', kinds.every(k => [water, half, air].includes(k)), kinds)
+  const high = (x, z) => { for (let up = 9; up > -9; up--) { const id = cells.get([x, -1 + up, z].join()); if (id === undefined ? up <= 0 : id !== air) return id === half ? up - 0.5 : up } return -9 }
+  // (Where Flint can't look at the sea far away, the waves end 56 blocks from a Bedrock player.)
   const seen = []
   told = 0; bytes = 0
   for (let i = 0; i < 25; i++) {
     await sleep(1000)
     const now = []
-    for (let x = 160; x <= 240; x += 5) for (let z = 160; z <= 240; z += 5) now.push(high(x, z))
+    for (let x = 160; x <= 240; x += 5) for (let z = 160; z <= 240; z += 5) if (Math.hypot(x - 200, z - 200) < 44) now.push(high(x, z))
     seen.push(now)
   }
   console.log(`${Math.round(told / 25)} packets and ${(bytes / 25000).toFixed(1)} kB a second before packing`)
   const all = seen.flat(), low = Math.min(...all), top = Math.max(...all)
-  check('a Bedrock player sees crests and troughs', low <= -3 && low >= -4 && top >= 3 && top <= 5, [low, top])
+  check('a Bedrock player sees crests and troughs', low <= -2.5 && low >= -4 && top >= 3 && top <= 5, [low, top])
   const still = seen[0].filter((_, k) => new Set(seen.map(s => s[k])).size === 1).length
   check('and the water goes up and down everywhere', still <= seen[0].length * 0.01, [still, seen[0].length])
   const steps = []
   for (let x = 160; x < 240; x++) for (let z = 160; z <= 240; z += 7) steps.push(Math.abs(high(x, z) - high(x + 1, z)))
-  check('block by block', Math.max(...steps) <= 1, Math.max(...steps))
+  check('by half blocks', Math.max(...steps) <= 1.5 && steps.filter(s => s > 0.5).length < steps.length / 20, [Math.max(...steps), steps.filter(s => s > 0.5).length, steps.length])
   console.log(failed ? `${failed} failed` : 'all passed')
   clearInterval(timer)
   c.close()

@@ -4,7 +4,9 @@ The oceans move, for Java and Bedrock players alike, without a mod.
 
 All of the open sea round you rises and sinks as the waves go by: seven blocks from the lowest water
 to the highest, more when it rains and most in a thunderstorm. Waves build up where swells meet, roll on
-and sink away again, as on a real sea, and there is no flat water between them. It is the game's own
+and sink away again, as on a real sea, and there is no flat water between them. They are to be seen as far as
+the sea is, up to 512 blocks away, also where Flint only sends the surface of the land (`[far_terrain]`).
+Near you the water rises by half blocks, so that gentle waves are smooth. It is the game's own
 water, so it looks like the rest of the sea, also with [Daybreak](../daybreak) or any other shaders.
 Toward land the sea grows calm, with small waves of one block at most, and on rivers, on ponds and on
 shore there are none at all.
@@ -20,26 +22,27 @@ nothing on land gets wet.
 ## For server owners
 
 `plugins/groundswell/config.toml` sets how high the sea is in each weather, how far from land it
-begins to rise, how far round a player it moves, and whether it lifts boats. It only moves near
-players: about 25,000 blocks of water and air are shown to each on Java, and fewer on Bedrock, where the
-waves end sooner for the sake of phones. That takes up to 70 kB a second for a player on Java and 115 kB on
-Bedrock, before packing. A smaller `reach` makes it less.
+begins to rise, how far round a player it moves at its full pace (`reach`, less on Bedrock for the sake of
+phones), how far away waves are to be seen at all (`far`), and whether it lifts boats. Beyond `reach` the waves
+move slowly, as all of the sea at full pace would be far too much to send. A smaller `reach` takes less of
+everything. With 30 players far apart it takes about 5 ms of a tick on four busy cores, where 0.2 took 43.
 In a settings file that version 0.1 wrote, the values nobody changed count as the new defaults.
 
-It needs a Flint that shows a player 65536 blocks at a time (FLINT-MC main 75464794 or newer). On an older one
-the waves end nearer to the player, which the log says once, and a deep trough may throw the driver out of
-a boat.
+It needs a Flint with `show_sea` (plugin API 0.114). In flat worlds, and where another plugin makes the
+land, the sea far away cannot be looked at: there the waves end at `reach`, which the log says once.
 
 ## How it works
 
 - `swell.rs` says how high the sea is where and when. It adds up eight swells, each running its own way
   at its own speed, long ones faster.
-- `water.rs` makes blocks of it: water over the still sea on a crest, air in a trough. The sea rises and
-  falls by whole blocks. Water of the levels between leaves holes, as the game draws no side where water
-  meets water. Near a player it is told again every 4 ticks, farther away more seldom, and only what
-  changed.
+- `water.rs` makes heights of it that Flint shows (`show_sea`): water over the still sea on a crest, air in a
+  trough. Within 96 blocks the sea rises and falls by half blocks (water of level 4), farther away by
+  whole ones. (Levels lower than half are not tried: the game draws no side where water meets water, so
+  a high step beside shallow water leaves a hole.) Near a player it is told again every 4 ticks, farther away
+  more seldom, every 25 seconds at the horizon, and only what changed.
 - `coast.rs` reads the sea's surface round players in squares of 4 by 4 blocks and works out how far
-  each is from land. A sandbank with two blocks of water or more over it is sea, and no trough goes down to
+  each is from land. For the sea far away a job does that, 16 by 16 chunks at a time, with
+  `look_from_farther`, which makes the land from the world's seed where nobody has been. A sandbank with two blocks of water or more over it is sea, and no trough goes down to
   its sand.
 - The world's water does not rise, so `ride.rs` gives a boat the speed that keeps it on top of the
   highest water shown under it, every three ticks. A boat somebody rows is moved by their own game, which

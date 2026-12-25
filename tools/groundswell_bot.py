@@ -41,7 +41,7 @@ RESULTS = []
 SEA = -1
 STILL = SEA + 8 / 9
 BLOCK_UPDATE, LEVEL_CHUNK, SECTION_BLOCKS_UPDATE, SET_ENTITY_MOTION = 9, 47, 87, 104
-AIR, WATER = 0, 89
+AIR, WATER, HALF = 0, 89, 93
 # An island in the sea, x and z from -ISLE to ISLE.
 ISLE = 6
 
@@ -103,10 +103,12 @@ class Shown:
         return self.chunks.get((x >> 4, z >> 4), {}).get((x, y, z), WATER if y <= SEA else AIR)
 
     def high(self, x, z):
-        """How many blocks over the still sea the water stands at a place for this client."""
+        """How many blocks over the still sea the water stands at a place for this client. (Water of
+        level 4 fills half its block.)"""
         for up in range(9, -9, -1):
-            if self.at(x, SEA + up, z) == WATER:
-                return up
+            state = self.at(x, SEA + up, z)
+            if state in (WATER, HALF):
+                return up if state == WATER else up - 0.5
         return -9
 
 
@@ -139,8 +141,9 @@ def main():
     expect(-4 <= low <= -3 and 3 <= top <= 5, f"far out there are crests and troughs ({low} to {top})")
     moves = sum(len(set(w)) > 1 for w in zip(*seen))
     expect(moves > 0.99 * len(there), f"the water goes up and down everywhere ({moves} of {len(there)})")
-    steps = max(abs(sea.high(x, z) - sea.high(x + 1, z)) for x in range(350, 450) for z in range(350, 450, 5))
-    expect(steps <= 1, f"it rises block by block ({steps})")
+    steps = [abs(sea.high(x, z) - sea.high(x + 1, z)) for x in range(370, 430) for z in range(370, 430, 3)]
+    whole = sum(s > 0.5 for s in steps)
+    expect(max(steps) <= 1.5 and whole < len(steps) / 20, f"near a player it rises by half blocks ({max(steps)}, {whole} of {len(steps)} by more)")
 
     # The water of the world stays as it is.
     flat = op.run(f"execute if blocks 380 {SEA - 1} 380 410 {SEA} 410 380 {SEA - 3} 380 all", 1.0)
@@ -176,7 +179,7 @@ def main():
     op.pump(3)
 
     def flat():
-        return sum(1 for of in sea.chunks.values() for (x, y, z), state in of.items() if abs(x - 100) < 90 and abs(z - 100) < 90 and state == (AIR if y <= SEA else WATER))
+        return sum(1 for of in sea.chunks.values() for (x, y, z), state in of.items() if abs(x - 100) < 90 and abs(z - 100) < 90 and (state in (AIR, HALF) if y <= SEA else state in (WATER, HALF)))
 
     before = flat()
     r = " ".join(op.run("waves off", 1.5))

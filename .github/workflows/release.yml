@@ -44,6 +44,9 @@ jobs:
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork: until Wilson has decided about it.
       HOLD_BACK: testbench handiwork
+      # Plugins whose newest version needs a Flint that is not public yet, as name=commit: the version
+      # of that commit goes out instead. groundswell: 0.3 needs plugin API 0.114, this is 0.2.0.
+      OLDER: groundswell=1c8318a5cb9b75824b56bd985bca18d89995474e
     steps:
       - uses: actions/checkout@v4
 
@@ -71,6 +74,18 @@ jobs:
             | jq -r '.packages[] | select(any(.targets[]; .kind | index("cdylib"))) | "\(.name) \(.version)"' \
             | while read -r name version; do
                 case " $HOLD_BACK " in *" $name "*) echo "$name stays out of this release"; continue;; esac
+                for older in $OLDER; do
+                  case "$older" in "$name="*) ;; *) continue;; esac
+                  # (In a folder of its own, with what it was built with then.)
+                  commit=${older#*=}
+                  git fetch --depth 1 origin "$commit" < /dev/null
+                  git worktree add --detach "$RUNNER_TEMP/older-$name" "$commit" < /dev/null
+                  (cd "$RUNNER_TEMP/older-$name" && cargo build --release --locked --target wasm32-wasip2 -p "$name" --target-dir target < /dev/null)
+                  version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$RUNNER_TEMP/older-$name/$name/Cargo.toml" | head -1)
+                  cp "$RUNNER_TEMP/older-$name/target/wasm32-wasip2/release/${name//-/_}.wasm" "dist/${name}-${version}.wasm"
+                  echo "$name goes out as $version"
+                  continue 2
+                done
                 file="target/wasm32-wasip2/release/${name//-/_}.wasm"
                 test -f "$file" || { echo "::error::$file was not built"; exit 1; }
                 cp "$file" "dist/${name}-${version}.wasm"

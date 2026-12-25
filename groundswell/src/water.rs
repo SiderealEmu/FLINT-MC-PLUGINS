@@ -1,27 +1,26 @@
-//! The game's own water, as high as the waves are: blocks that are only shown to a player.
+//! The game's own water, as high as the waves are: it is only shown to a player.
 //!
-//! The sea rises and falls by whole blocks. (Water of the levels between would leave holes: the
-//! game draws no side where water meets water, however low that is.)
+//! The sea rises and falls by half blocks near a player and by whole ones far away.
 
-/// What a player is shown so many blocks over the sea's top layer where the sea stands `high`
-/// blocks over the still one. None: what there is.
-fn block(high: i32, up: i32) -> Option<&'static str> {
-    match up {
-        1.. if up <= high => Some("minecraft:water"),
-        ..=0 if up > high => Some("minecraft:air"),
-        _ => None,
-    }
-}
-
-/// Which blocks change when the sea goes from one height to another.
-pub fn change(was: i32, high: i32) -> impl Iterator<Item = (i32, Option<&'static str>)> {
-    (was.min(high) + 1..=was.max(high)).map(move |up| (up, block(high, up)))
-}
+/// Heights are counted in half blocks over the still sea.
+pub const HALVES: i32 = 2;
+/// How many of what Flint counts heights in (`show_sea`) a half block is.
+pub const EIGHTHS: i32 = 4;
 
 /// A place at sea stays as high as it `was` until its wave is clearly nearer to another height.
-pub fn step(rise: f64, was: i32) -> i32 {
-    const STAYS: f64 = 0.62;
-    if (rise - was as f64).abs() < STAYS { was } else { rise.round() as i32 }
+/// `whole`: it goes by whole blocks.
+#[inline(always)]
+pub fn step(rise: f32, was: i8, whole: bool) -> i8 {
+    let (by, stays) = if whole { (HALVES as f32, 0.8) } else { (1.0, 0.62) };
+    let to = rise * HALVES as f32 / by;
+    if (to - was as f32 / by).abs() < stays { was } else { (((to + 128.5) as i32 - 128) * by as i32) as i8 }
+}
+
+/// `step` for all places of a chunk.
+#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+pub fn steps(rises: &[f32; 256], was: &[i8; 256], whole: bool) -> [i8; 256] {
+    // (Apart, so that each is made for one kind.)
+    if whole { std::array::from_fn(|k| step(rises[k], was[k], true)) } else { std::array::from_fn(|k| step(rises[k], was[k], false)) }
 }
 
 /// How high the water may stand under a ship that the waves lift so far, for her deck to stay dry.
@@ -35,22 +34,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_wave_is_water_on_top_and_a_trough_is_air() {
-        let of = |was, high| change(was, high).collect::<Vec<_>>();
-        assert_eq!(of(0, 2), [(1, Some("minecraft:water")), (2, Some("minecraft:water"))]);
-        assert_eq!(of(2, 1), [(2, None)]);
-        assert_eq!(of(1, -1), [(0, Some("minecraft:air")), (1, None)]);
-        assert_eq!(of(-1, 0), [(0, None)]);
-        assert_eq!(of(1, 1), []);
-    }
-
-    #[test]
     fn no_water_stands_over_a_deck() {
         assert_eq!((under(0.0), under(2.6), under(0.1), under(-0.5), under(-1.3)), (0, 0, -1, -1, -2));
     }
 
     #[test]
     fn it_does_not_go_to_and_fro() {
-        assert_eq!((step(0.55, 0), step(0.55, 1), step(0.7, 0), step(-1.4, 0)), (0, 1, 1, -1));
+        let near = |rise, was| step(rise, was, false);
+        assert_eq!((near(0.27, 0), near(0.27, 1), near(0.35, 0), near(-1.4, 0)), (0, 1, 1, -3));
+        let far = |rise, was| step(rise, was, true);
+        assert_eq!((far(0.7, 0), far(0.7, 2), far(0.9, 0), far(-1.4, 0)), (0, 2, 2, -2));
+        // One that was half a block high may stay so.
+        assert_eq!((far(1.0, 1), far(1.4, 1)), (1, 2));
     }
 }
