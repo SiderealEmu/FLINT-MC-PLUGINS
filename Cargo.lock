@@ -130,7 +130,7 @@ dependencies = [
 name = "daybreak"
 version = "0.3.0"
 dependencies = [
- "flint-plugin 0.134.0",
+ "flint-plugin 0.135.0",
  "impact",
  "serde",
  "serde_json",
@@ -408,8 +408,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.134.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=dd00e1aaa310e4aac66757904d0ca61bacaddd9c#dd00e1aaa310e4aac66757904d0ca61bacaddd9c"
+version = "0.135.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5c7a59377707651771c53f27569adcf3f63390fa#5c7a59377707651771c53f27569adcf3f63390fa"
 dependencies = [
  "wit-bindgen",
 ]

@@ -58,7 +58,7 @@ bend blocks, so there the edges of the blocks stay where they are, as they do on
 
 ## Building
 
-It needs a Flint server with plugin API 0.134 or newer, which moves the leaves.
+It needs a Flint server with plugin API 0.135 or newer, which moves the leaves.
 
 ## State
 
