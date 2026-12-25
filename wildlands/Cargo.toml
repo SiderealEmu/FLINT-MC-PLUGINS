@@ -1,6 +1,6 @@
 [package]
 name = "wildlands"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 description = "Wildlands for Flint: about ninety new overworld biomes made of vanilla blocks only"
 authors = ["Flint MC plugins"]
