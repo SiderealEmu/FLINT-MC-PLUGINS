@@ -87,6 +87,8 @@ struct Live {
     stood: Vec<(i32, Location)>,
     /// Who hurt it, by UUID.
     fighters: HashSet<String>,
+    /// What its bar says: the title and how full it is.
+    bar: (String, f32),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -135,6 +137,7 @@ pub struct Fight {
     pub bursts: Vec<Burst>,
     bars: HashSet<(i32, i32)>,
     sight: Sight,
+    pub ground: Ground,
 }
 
 pub fn up(l: &Location, h: f64) -> Location {
@@ -163,18 +166,73 @@ pub fn towards(a: &Location, b: &Location) -> (f64, f64) {
     ((b.x - a.x) / d, (b.z - a.z) / d)
 }
 
-fn solid(block: &str) -> bool {
-    server::get_block_info(block).is_none_or(|i| i.solid)
+/// Kinds of blocks remembered at most.
+const KINDS: usize = 1024;
+
+/// What of the ground carries somebody. What a kind of block is like stays the same, so the
+/// server is asked once for each.
+#[derive(Default)]
+pub struct Ground(HashMap<String, Kind>);
+
+#[derive(Clone, Copy)]
+struct Kind {
+    /// The server knows it and it is solid.
+    holds: bool,
+    /// Nobody fits in: it is solid or unknown.
+    fills: bool,
+    lava: bool,
 }
 
-/// The nearest place to stand at a column, a few blocks up or down.
-pub fn footing(l: &Location) -> Option<Location> {
-    [0, 1, -1, 2, -2, 3, -3].into_iter().find_map(|dy| {
-        let feet = l.block().offset(0, dy, 0);
-        let there = server::get_block(feet);
-        (!there.starts_with("minecraft:lava") && !solid(&there) && !solid(&server::get_block(feet.offset(0, 1, 0))) && solid(&server::get_block(feet.offset(0, -1, 0))))
-            .then_some(Location { y: feet.y as f64, ..*l })
-    })
+impl Ground {
+    fn kind(&mut self, block: &str) -> Kind {
+        if let Some(known) = self.0.get(block) {
+            return *known;
+        }
+        let solid = server::get_block_info(block).map(|i| i.solid);
+        let kind = Kind { holds: solid == Some(true), fills: solid != Some(false), lava: block.starts_with("minecraft:lava") };
+        if self.0.len() >= KINDS {
+            self.0.clear();
+        }
+        self.0.insert(block.to_string(), kind);
+        kind
+    }
+
+    pub fn holds(&mut self, block: &str) -> bool {
+        self.kind(block).holds
+    }
+
+    /// The nearest place to stand at a column, a few blocks up or down.
+    pub fn footing(&mut self, l: &Location) -> Option<Location> {
+        let middle = l.block();
+        let dy = foothold(|dy| {
+            let k = self.kind(&server::get_block(middle.offset(0, dy, 0)));
+            (k.fills, k.lava)
+        })?;
+        Some(Location { y: (middle.y + dy) as f64, ..*l })
+    }
+}
+
+/// How far up or down one can stand, with whether a block of the column is full and whether it
+/// is lava. Asks for each block once and only when it matters.
+fn foothold(mut block: impl FnMut(i32) -> (bool, bool)) -> Option<i32> {
+    let mut known = [None; 9];
+    let mut at = |dy: i32| *known[(dy + 4) as usize].get_or_insert_with(|| block(dy));
+    [0, 1, -1, 2, -2, 3, -3].into_iter().find(|dy| at(*dy) == (false, false) && !at(dy + 1).0 && at(dy - 1).0)
+}
+
+/// How many of a mob of ours the game has, in all dimensions. (None: it did not say.) Much
+/// cheaper than to look around everybody.
+pub fn count_of(mob: &str) -> Option<usize> {
+    counted(&server::run_command(&format!("execute if entity @e[type=lastlight:{mob}]")))
+}
+
+/// What `execute if entity` answered.
+fn counted(said: &[String]) -> Option<usize> {
+    match said {
+        [one] if one == "Test failed" => Some(0),
+        [one] => one.strip_prefix("Test passed. Count: ")?.parse().ok(),
+        _ => None,
+    }
 }
 
 /// A mob that a player's magic may hurt.
@@ -244,7 +302,7 @@ fn at_home(seal: BlockPos, foe: usize) -> bool {
 
 impl Fight {
     pub fn new(rules: Bosses, rng: Rng) -> Fight {
-        Fight { rules, rng, live: HashMap::new(), waking: Vec::new(), bursts: Vec::new(), bars: HashSet::new(), sight: Sight::new(200) }
+        Fight { rules, rng, live: HashMap::new(), waking: Vec::new(), bursts: Vec::new(), bars: HashSet::new(), sight: Sight::new(200), ground: Ground::default() }
     }
 
     pub fn is_live(&self, id: i32) -> bool {
@@ -293,9 +351,14 @@ impl Fight {
             self.show_bars(players, now);
         }
         // Not in a beat in which they act: one long tick is worse than two short ones.
-        if beat % 20 == 13 {
+        if beat % 20 == 13 && self.any_new() {
             self.search(online.all());
         }
+    }
+
+    /// Whether there may be a foe somewhere that is not in `live`.
+    fn any_new(&self) -> bool {
+        FOES.iter().enumerate().any(|(i, foe)| count_of(foe.id).is_none_or(|n| n > self.live.values().filter(|l| l.foe == i).count()))
     }
 
     /// Find those that live in a place, or came back with their chunk.
@@ -352,6 +415,7 @@ impl Fight {
             pools: Vec::new(),
             stood: Vec::new(),
             fighters: HashSet::new(),
+            bar: Default::default(),
         };
         self.live.insert(e.id, live);
     }
@@ -418,7 +482,7 @@ impl Fight {
         let turn = first.map_or(0.0, |p| (middle.z - p.location.z).atan2(middle.x - p.location.x));
         let at = [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1]
             .into_iter()
-            .find_map(|a: f64| footing(&middle.offset((turn + a).cos() * 4.0, -0.5, (turn + a).sin() * 4.0)))
+            .find_map(|a: f64| self.ground.footing(&middle.offset((turn + a).cos() * 4.0, -0.5, (turn + a).sin() * 4.0)))
             .unwrap_or_else(|| up(&middle, 0.5));
         let players_in = if b.is_boss() { near.iter().filter(|p| fights(p)).count() } else { 1 };
         let most = b.max_health(self.rules.strength, players_in, self.rules.health_per_player);
@@ -595,7 +659,7 @@ impl Fight {
         }
         // It keeps to its home.
         if b.at.distance(&home) > LEASH || b.at.y < home.y - 8.0 {
-            let back = footing(&home.offset(2.5, 0.0, 0.0)).or_else(|| footing(&home)).unwrap_or_else(|| up(&home, 0.5));
+            let back = self.ground.footing(&home.offset(2.5, 0.0, 0.0)).or_else(|| self.ground.footing(&home)).unwrap_or_else(|| up(&home, 0.5));
             particles(spark, &up(&b.at, 1.0), 40, 0.6, 0.1);
             server::teleport(id, back);
             sound("minecraft:entity.enderman.teleport", back, 1.0, 0.5);
@@ -668,7 +732,7 @@ impl Fight {
                     self.bursts.push(burst(now + 28, q.location, 2.4, 9.0));
                     for _ in 0..if b.angry { 5 } else { 3 } {
                         let (a, r) = (self.rng.unit() * TAU, 3.0 + self.rng.unit() * 6.0);
-                        if let Some(l) = footing(&q.location.offset(a.cos() * r, 0.0, a.sin() * r)) {
+                        if let Some(l) = self.ground.footing(&q.location.offset(a.cos() * r, 0.0, a.sin() * r)) {
                             self.bursts.push(burst(now + 28 + self.rng.below(16) as u64, l, 2.4, 9.0));
                         }
                     }
@@ -707,7 +771,7 @@ impl Fight {
                 let far = ((d + 5.0) / 1.8).clamp(4.0, 12.0) as u64;
                 for k in 1..=far {
                     // Two ticks for each step: 0.9 blocks a tick.
-                    if let Some(l) = footing(&at.offset(x * 1.8 * k as f64, 0.0, z * 1.8 * k as f64)) {
+                    if let Some(l) = self.ground.footing(&at.offset(x * 1.8 * k as f64, 0.0, z * 1.8 * k as f64)) {
                         self.bursts.push(burst(now + 20 + 2 * k, l, 1.9, 10.0));
                     }
                 }
@@ -717,7 +781,7 @@ impl Fight {
             }
             Attack::Blink if d > 4.0 => {
                 let yaw = (p.location.yaw as f64).to_radians();
-                let Some(to) = footing(&p.location.offset(yaw.sin() * 3.0, 0.0, -yaw.cos() * 3.0)) else { return false };
+                let Some(to) = self.ground.footing(&p.location.offset(yaw.sin() * 3.0, 0.0, -yaw.cos() * 3.0)) else { return false };
                 if to.distance(&b.home.center()) > LEASH {
                     return false;
                 }
@@ -744,7 +808,7 @@ impl Fight {
                 b.pools = (0..3)
                     .filter_map(|k| {
                         let (a, r) = (turn + k as f64 * TAU / 3.0, 6.0 + self.rng.unit() * 6.0);
-                        footing(&home.offset(a.cos() * r, 0.0, a.sin() * r))
+                        self.ground.footing(&home.offset(a.cos() * r, 0.0, a.sin() * r))
                     })
                     .collect();
                 if b.pools.is_empty() {
@@ -812,7 +876,7 @@ impl Fight {
         for k in 1..=steps {
             let r = 1.8 * k as f64;
             // It follows the ground, and a wall or an edge stops it.
-            let Some(l) = footing(&Location { y, ..at.offset(x * r, 0.0, z * r) }) else { break };
+            let Some(l) = self.ground.footing(&Location { y, ..at.offset(x * r, 0.0, z * r) }) else { break };
             y = l.y;
             self.bursts.push(Burst { due: due + 3 * k, at: l, from: 0.0, to, damage, element, then: Then::Nothing, by });
         }
@@ -827,7 +891,7 @@ impl Fight {
                 break;
             }
             let a = self.rng.unit() * TAU;
-            let Some(spot) = footing(&at.offset(a.cos() * 4.0, 0.0, a.sin() * 4.0)) else { continue };
+            let Some(spot) = self.ground.footing(&at.offset(a.cos() * 4.0, 0.0, a.sin() * 4.0)) else { continue };
             let Some(helper) = self.rng.pick(kind.helpers) else { continue };
             // Without loot: a fight must not be a farm.
             if let Ok(h) = server::spawn_entity(helper, spot, Some("{DeathLootTable:\"minecraft:empty\"}")) {
@@ -935,7 +999,7 @@ impl Fight {
             let hurt = self.rules.strength as f32 * if kind.is_boss() { 1.0 } else { 0.65 };
             for _ in 0..2 {
                 let (a, r) = (self.rng.unit() * TAU, 2.5 + self.rng.unit() * 9.0);
-                if let Some(at) = footing(&b.at.offset(a.cos() * r, 0.0, a.sin() * r)) {
+                if let Some(at) = self.ground.footing(&b.at.offset(a.cos() * r, 0.0, a.sin() * r)) {
                     self.bursts.push(Burst { due: now + 24, at, from: 0.0, to: 2.0, damage: 7.0 * hurt, element: kind.element, then: Then::Nothing, by: By::Foe(id) });
                 }
             }
@@ -1011,7 +1075,7 @@ impl Fight {
 
     fn show_bars(&mut self, players: &[Player], now: u64) {
         let mut shown = HashSet::new();
-        for (id, b) in self.live.iter().filter(|l| l.1.alert) {
+        for (id, b) in self.live.iter_mut().filter(|l| l.1.alert) {
             let kind = &FOES[b.foe];
             let title = match () {
                 _ if now < b.shell => format!("§6{} §7(on guard)", kind.name),
@@ -1026,12 +1090,17 @@ impl Fight {
                 Element::Bone => BarColor::White,
             };
             let style = if kind.is_boss() { BarStyle::Notched10 } else { BarStyle::Solid };
-            let bar = BossBar::new(&title, (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0)).color(colour).style(style);
+            let says = (title, (b.health / b.max_health.max(1.0)).clamp(0.0, 1.0));
+            let changed = says != b.bar;
+            let bar = BossBar::new(&says.0, says.1).color(colour).style(style);
+            b.bar = says;
             let far = if kind.is_boss() { ARENA + 8.0 } else { NOTICE + 8.0 };
             for p in players.iter().filter(|p| p.location.dimension == b.at.dimension && p.location.distance(&b.at) < far) {
                 // A bar would give away what is behind a wall.
                 if self.sight.sees(p, *id, &b.at, now) {
-                    p.set_boss_bar(&format!("lastlight{id}"), &bar);
+                    if changed || !self.bars.contains(&(p.id, *id)) {
+                        p.set_boss_bar(&format!("lastlight{id}"), &bar);
+                    }
                     shown.insert((p.id, *id));
                 }
             }
@@ -1059,6 +1128,19 @@ fn tell(here: &[&Player], what: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_foothold_has_room_and_ground() {
+        // `x` is full, `~` lava, from four below to four above.
+        let of = |column: &str| foothold(|dy| { let c = column.as_bytes()[(dy + 4) as usize]; (c == b'x', c == b'~') });
+        assert_eq!(of("xxxx....."), Some(0));
+        assert_eq!(of("xxxxx...."), Some(1));
+        assert_eq!(of("xxx......"), Some(-1));
+        assert_eq!(of("xxxx~...."), None);
+        assert_eq!(of("xxxx.x..."), Some(2));
+        assert_eq!(of("x........"), Some(-3));
+        assert_eq!((of("........."), of("xxxxxxxxx")), (None, None));
+    }
 
     #[test]
     fn places_are_written_down_and_read_back() {

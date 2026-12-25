@@ -36,6 +36,9 @@ measured on, are in the project's files under `performance/baseline/`.
    change, each a transaction of its own (`create/src/store.rs` gathers them for a second); the same block asked for again by every
    check of one click.
 
+   A trap: `on_wear` spares reading everybody's armour, but it does not tell what is lost or kept through a death. Look again
+   at `on_death` and `on_respawn` too, and let the play-test die with a set on.
+
    What did not work: giving each player's look a tick of its own. The first call after a pause costs several times what the
    next do (a command for each player, 30 at once: 0.6 ms; one at a time: 0.1 ms each, 3 ms in all). Ask one question
    about everybody instead (`execute at @a if ...`), and go on to each player only if the answer is yes.

@@ -3,7 +3,7 @@
 
 use crate::beasts::{self, ELITES, Elite, Trick};
 use crate::config::Config;
-use crate::fight::{Burst, By, Fight, Online, Then, fights, footing, hostile, particles, sound, towards, up};
+use crate::fight::{Burst, By, Fight, Online, Then, count_of, fights, hostile, particles, sound, towards, up};
 use crate::foes::{self, Element, FOES};
 use crate::land::{self, LANDS};
 use crate::list::PLACES;
@@ -42,6 +42,8 @@ pub struct Lastlight {
     beat: u64,
     /// Who wears the whole starmetal set.
     clad: HashSet<i32>,
+    /// Whose armour has been looked at since it last changed.
+    looked: HashSet<i32>,
     /// Where each player last stood on firm ground.
     safe: HashMap<i32, Location>,
     /// When the set may save each of them again, and who flies on a starhook until when.
@@ -135,6 +137,7 @@ impl Plugin for Lastlight {
             config,
             beat: 0,
             clad: HashSet::new(),
+            looked: HashSet::new(),
             safe: HashMap::new(),
             rested: HashMap::new(),
             hooked: HashMap::new(),
@@ -156,6 +159,7 @@ impl Plugin for Lastlight {
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.fight.quit(player.id);
         self.clad.remove(&player.id);
+        self.looked.remove(&player.id);
         self.safe.remove(&player.id);
         self.rested.remove(&player.id);
         self.hooked.remove(&player.id);
@@ -331,6 +335,22 @@ impl Plugin for Lastlight {
 
     // ---------- gear ----------
 
+    fn on_wear(&mut self, player: Player, _slot: EquipmentSlot, _item: Option<ItemStack>, _was: Option<ItemStack>) -> Outcome {
+        self.looked.remove(&player.id);
+        Outcome::Allow
+    }
+
+    // What is lost or kept through a death, `on_wear` does not tell.
+    fn on_death(&mut self, player: Player, _message: String) -> Outcome {
+        self.looked.remove(&player.id);
+        Outcome::Allow
+    }
+
+    fn on_respawn(&mut self, player: Player) -> Outcome {
+        self.looked.remove(&player.id);
+        Outcome::Allow
+    }
+
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         // A compass is for the stone itself, and who sneaks wants to build.
         let touches = hand == Hand::MainHand && !player.sneaking && item.as_ref().is_none_or(|i| i.id != "minecraft:compass");
@@ -421,7 +441,7 @@ impl Plugin for Lastlight {
         if self.beat % LOOK == 2 {
             self.look_at_players(online.all());
         }
-        if self.beat % LEAP == 17 {
+        if self.beat % LEAP == 17 && count_of("riftstalker") != Some(0) {
             self.leap(online.all());
         }
         Outcome::Allow
@@ -769,7 +789,7 @@ impl Lastlight {
                     continue;
                 }
                 let yaw = (p.location.yaw as f64).to_radians();
-                let Some(to) = footing(&p.location.offset(yaw.sin() * 3.0, 0.0, -yaw.cos() * 3.0)) else { continue };
+                let Some(to) = self.fight.ground.footing(&p.location.offset(yaw.sin() * 3.0, 0.0, -yaw.cos() * 3.0)) else { continue };
                 particles("minecraft:reverse_portal", &up(&e.location, 0.8), 30, 0.4, 0.1);
                 server::teleport(e.id, Location { yaw: p.location.yaw, pitch: 0.0, ..to });
                 e.location = to;
@@ -912,14 +932,19 @@ impl Lastlight {
             if server::light(at).is_none() {
                 continue;
             }
-            if server::on_ground(p.id) && server::get_block_info(&server::get_block(at.offset(0, -1, 0))).is_some_and(|b| b.solid) {
+            if server::on_ground(p.id) && self.fight.ground.holds(&server::get_block(at.offset(0, -1, 0))) {
                 self.safe.insert(p.id, p.location);
             }
-            if gear::full_set(server::inventory(p.id).get(36..40).unwrap_or(&[])) {
-                self.clad.insert(p.id);
+            // All their items come over for four of them, so only when those are others (`on_wear`).
+            if self.looked.insert(p.id) {
+                if gear::full_set(server::inventory(p.id).get(36..40).unwrap_or(&[])) {
+                    self.clad.insert(p.id);
+                } else {
+                    self.clad.remove(&p.id);
+                }
+            }
+            if self.clad.contains(&p.id) {
                 p.add_effect("minecraft:night_vision", 15, 0);
-            } else {
-                self.clad.remove(&p.id);
             }
             if p.location.dimension != Dimension::TheEnd {
                 self.lands.remove(&p.id);
