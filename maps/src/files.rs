@@ -55,14 +55,9 @@ impl Files {
         self.waiting.insert(path, Rc::new(if full { packed(&data).into_owned() } else { data }));
     }
 
-    fn on_the_way(&self, path: &str) -> Option<&Rc<Vec<u8>>> {
+    /// A file that is not on the disk yet. (Those that are come by `fetch`.)
+    pub fn on_the_way(&self, path: &str) -> Option<&Rc<Vec<u8>>> {
         self.waiting.get(path).or_else(|| self.going.as_ref()?.1.get(path))
-    }
-
-    /// `there`: whether the disk has it. Even the question whether a file is there takes up to half a
-    /// second while others are written, so it is never asked while the game waits.
-    pub fn read(&self, path: &str, there: bool) -> Option<Rc<Vec<u8>>> {
-        self.on_the_way(path).cloned().or_else(|| there.then(|| std::fs::read(path).ok())?.map(Rc::new))
     }
 
     /// Now and then a job can go: whether it is time.
@@ -197,6 +192,11 @@ pub fn packed(data: &[u8]) -> Cow<'_, [u8]> {
     if data.starts_with(b"FM") { Cow::Owned(miniz_oxide::deflate::compress_to_vec_zlib(data, 6)) } else { Cow::Borrowed(data) }
 }
 
+/// A tile's file as it was before it was packed.
+pub fn unpacked(data: Vec<u8>) -> Option<Vec<u8>> {
+    if data.starts_with(b"FM") { Some(data) } else { miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&data, 4 << 20).ok() }
+}
+
 fn write_all(files: &Waiting) -> Vec<String> {
     files.iter().filter_map(|(path, data)| write_new(path, data)).collect()
 }
@@ -248,13 +248,13 @@ mod tests {
         let mut f = Files::default();
         f.put(crate::render::STATE.into(), vec![9]);
         f.put("/web/tiles/x.fmt".into(), vec![1]);
-        assert_eq!((f.read("/web/tiles/x.fmt", false).unwrap()[0], f.read("/web/tiles/y.fmt", true)), (1, None));
+        assert_eq!((f.on_the_way("/web/tiles/x.fmt").unwrap()[0], f.on_the_way("/web/tiles/y.fmt")), (1, None));
         let first = f.batch();
         assert_eq!(first.keys().collect::<Vec<_>>(), ["/web/tiles/x.fmt"]);
         f.going = Some((7, first, Far::default()));
-        assert_eq!(f.read("/web/tiles/x.fmt", false).unwrap().as_slice(), [1]);
+        assert_eq!(f.on_the_way("/web/tiles/x.fmt").unwrap().as_slice(), [1]);
         f.put("/web/tiles/x.fmt".into(), vec![2]);
-        assert_eq!(f.read("/web/tiles/x.fmt", false).unwrap().as_slice(), [2], "the newest");
+        assert_eq!(f.on_the_way("/web/tiles/x.fmt").unwrap().as_slice(), [2], "the newest");
         assert_eq!(f.done(6, Ok(b"z".to_vec())), None, "some other job");
         assert_eq!(f.done(7, Ok(b"/web/tiles/x.fmt".to_vec())).unwrap().new, ["/web/tiles/x.fmt"]);
         assert_eq!(f.batch().len(), 1);

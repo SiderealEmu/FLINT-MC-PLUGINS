@@ -10,6 +10,7 @@
 pub mod colors;
 pub mod config;
 pub mod far;
+pub mod fetch;
 pub mod files;
 mod full;
 pub mod markers;
@@ -104,6 +105,8 @@ struct Maps {
     /// there is always time for the first.
     until: Instant,
     made: bool,
+    /// A piece of land for a picture is still on its way.
+    gaps: bool,
     tick: u64,
     markers_sent: u64,
     /// News numbers of the last half minute, one a second.
@@ -255,7 +258,15 @@ impl Maps {
         if self.late() {
             return self.land.get(&k).map(|l| l.1.clone());
         }
-        let tile = self.render.tile((dim, layer, zoom, x, z))?;
+        let Some(tile) = self.render.tile((dim, layer, zoom, x, z)) else {
+            if !self.render.coming((dim, layer, zoom, x, z)) {
+                return None;
+            }
+            // Until it is here, as it was.
+            let before = self.land.get(&k).map(|l| l.1.clone());
+            self.gaps |= before.is_none();
+            return before;
+        };
         if let Some((Some(of), c, used)) = self.land.get_mut(&k)
             && Rc::ptr_eq(of, &tile)
         {
@@ -303,6 +314,7 @@ impl Maps {
         let zoom = v.scale.trailing_zeros() as u8;
         let size = if cave.is_some() { 16 } else { SIDE as i32 * v.scale };
         let (x1, z1) = (x0 + v.n * v.scale - 1, z0 + v.n * v.scale - 1);
+        let mut coming = Vec::new();
         for tz in z0.div_euclid(size)..=z1.div_euclid(size) {
             for tx in x0.div_euclid(size)..=x1.div_euclid(size) {
                 let land = match cave {
@@ -310,7 +322,12 @@ impl Maps {
                     Some((feet, before)) => self.slice(dim, tx, tz, feet).or_else(|| self.slices.get(&(dim, tx, tz, before)).map(|s| s.0.clone())),
                     None => self.land(dim, Layer::Surface, zoom, tx, tz),
                 };
-                let Some(land) = land else { continue };
+                let Some(land) = land else {
+                    if cave.is_none() && self.render.coming((dim, Layer::Surface, zoom, tx, tz)) {
+                        coming.push((tx, tz));
+                    }
+                    continue;
+                };
                 let cell = if cave.is_some() { 1 } else { v.scale };
                 let side = size / cell;
                 // The pixels of the view that this piece covers.
@@ -329,6 +346,9 @@ impl Maps {
             let mut last = None;
             for (i, c) in out.iter_mut().enumerate().filter(|(_, c)| **c == minimap::NOTHING) {
                 let (x, z) = (x0 + i as i32 % v.n * v.scale, z0 + i as i32 / v.n * v.scale);
+                if coming.contains(&(x.div_euclid(size), z.div_euclid(size))) {
+                    continue;
+                }
                 let at = (x.div_euclid(SIDE as i32), z.div_euclid(SIDE as i32));
                 if last.as_ref().is_none_or(|(l, _)| *l != at) {
                     last = Some((at, self.land(dim, Layer::Surface, 0, at.0, at.1)));
@@ -819,6 +839,7 @@ impl Plugin for Maps {
             slices: HashMap::new(),
             until: Instant::now(),
             made: false,
+            gaps: false,
             tick: 0,
             markers_sent: 0,
             news_marks: Vec::new(),
@@ -924,6 +945,7 @@ impl Plugin for Maps {
             // Pictures nobody looked at for a while.
             self.land.retain(|_, l| l.2 + 600 > t);
         }
+        self.render.fetch();
         if self.slices.len() > 4000 {
             self.slices.retain(|_, s| s.1 + 100 > t);
         }
@@ -937,6 +959,7 @@ impl Plugin for Maps {
         match name.as_str() {
             files::JOB => files::run(&input),
             files::CLEAR => files::clear(),
+            fetch::JOB => fetch::run(&input),
             _ => Err(format!("maps has no job {name}")),
         }
     }
@@ -948,7 +971,7 @@ impl Plugin for Maps {
             }
             return Outcome::Allow;
         }
-        self.render.written(job, end);
+        self.render.job_over(job, end);
         Outcome::Allow
     }
 
