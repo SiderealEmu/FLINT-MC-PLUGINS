@@ -89,6 +89,15 @@ pub enum Menu {
     View,
 }
 
+/// What decides a player's name in the player list, besides the config and their own name.
+#[derive(PartialEq)]
+struct ListedFrom {
+    rank: Option<usize>,
+    hidden: bool,
+    away: bool,
+    nick: Option<String>,
+}
+
 /// A player who is online.
 pub struct Session {
     pub id: i32,
@@ -108,6 +117,8 @@ pub struct Session {
     pub joined: i64,
     /// Their name in the player list, where it is not the game's own.
     pub listed: Option<String>,
+    /// What that name was made from.
+    listed_from: Option<ListedFrom>,
     /// A sign's text to paste (/editsign copy).
     pub sign_copy: Vec<String>,
 }
@@ -119,6 +130,8 @@ pub struct Essentials {
     pub jails: BTreeMap<String, Place>,
     pub spawns: BTreeMap<String, Place>,
     pub kits: BTreeMap<String, commands::kits::Kit>,
+    /// The permission of each rank in the config.
+    pub rank_nodes: Vec<String>,
     /// Item id to cents.
     pub worth: HashMap<String, i64>,
     pub signs: HashMap<store::SignPos, store::Sign>,
@@ -127,6 +140,8 @@ pub struct Essentials {
     pub random: Vec<Random>,
     /// Things to do at a tick.
     pub later: Vec<(u64, Later)>,
+    /// What the game's own commands were asked for, and in which tick (see `games_own`).
+    handed_on: (u64, Vec<String>),
     /// Every name and alias to the command it is.
     names: HashMap<String, usize>,
     table: Vec<Cmd>,
@@ -191,6 +206,10 @@ impl Essentials {
         for r in &self.cfg.chat.ranks {
             declare(format!("rank.{}", r.name), format!("The chat rank {}", r.name), r.level)?;
         }
+        self.rank_nodes = self.cfg.chat.ranks.iter().map(|r| format!("essentials.rank.{}", r.name)).collect();
+        for s in self.online.values_mut() {
+            s.listed_from = None;
+        }
         self.kits.clear();
         for (name, k) in &self.cfg.kits {
             let kit = commands::kits::Kit::from_config(k).map_err(|e| format!("config.toml: kit {name}: {e}"))?;
@@ -254,6 +273,21 @@ impl Essentials {
     }
 
     // ----- players -----
+
+    /// Whether to hand something on to the game's own command of the same name, with
+    /// `execute run`. Newer servers give even that to this plugin, in the same tick: when it
+    /// comes back the answer is false, or it would go round until the server crashes.
+    pub fn games_own(&mut self, what: &str) -> bool {
+        let tick = server::current_tick();
+        if self.handed_on.0 != tick {
+            self.handed_on = (tick, Vec::new());
+        }
+        let new = !self.handed_on.1.iter().any(|x| x == what);
+        if new {
+            self.handed_on.1.push(what.into());
+        }
+        new
+    }
 
     pub fn session(&mut self, uuid: &str) -> Option<&mut Session> {
         self.online.get_mut(uuid)
@@ -447,6 +481,7 @@ impl Essentials {
             menu: None,
             joined: now(),
             listed: None,
+            listed_from: None,
             sign_copy: Vec::new(),
         };
         self.online.insert(p.uuid.clone(), s);
@@ -520,23 +555,30 @@ impl Essentials {
 
     /// Keep a player's name in Java's player list as the config has it.
     fn list_name(&mut self, p: &Player) {
-        let line = &self.cfg.chat.player_list;
+        let rank = if self.cfg.chat.player_list.is_empty() { None } else { self.rank(p) };
         let Some(s) = self.online.get(&p.uuid) else { return };
+        let (hidden, away, nick) = (s.user.vanished.is_some(), s.afk.is_some(), &s.user.nick);
+        if s.listed_from.as_ref().is_some_and(|f| f.rank == rank && f.hidden == hidden && f.away == away && f.nick == *nick) {
+            return;
+        }
+        let from = ListedFrom { rank, hidden, away, nick: nick.clone() };
+        let line = &self.cfg.chat.player_list;
         let name = (!line.is_empty()).then(|| {
-            let state = if s.user.vanished.is_some() {
+            let state = if hidden {
                 "§8[hidden] "
-            } else if s.afk.is_some() {
+            } else if away {
                 "§7[away] "
             } else {
                 ""
             };
-            fill(&color(line), &[("PLAYER", &p.name), ("DISPLAYNAME", &self.display(p)), ("PREFIX", &self.prefix(p)), ("STATE", state)])
+            fill(&color(line), &[("PLAYER", &p.name), ("DISPLAYNAME", &self.shown(&s.user)), ("PREFIX", &self.rank_prefix(rank)), ("STATE", state)])
         });
         if name != s.listed {
             p.set_list_name(name.as_deref());
-            if let Some(s) = self.online.get_mut(&p.uuid) {
-                s.listed = name;
-            }
+        }
+        if let Some(s) = self.online.get_mut(&p.uuid) {
+            s.listed = name;
+            s.listed_from = Some(from);
         }
     }
 
@@ -637,11 +679,11 @@ impl Essentials {
                 p.send_message(&self.filled(&text, Some(&p)));
             }
         }
-        if self.seconds % 60 == 0 {
-            // A crash loses a minute of play time at most.
-            for uuid in self.online.keys().cloned().collect::<Vec<_>>() {
-                self.save_time(&uuid);
-            }
+        // A crash loses a minute of play time at most. Each player has their own second of the
+        // minute, so that a full server is not written down all at once.
+        let turn = (self.seconds % 60) as i32;
+        for uuid in self.online.iter().filter(|(_, s)| s.id.rem_euclid(60) == turn).map(|(uuid, _)| uuid.clone()).collect::<Vec<_>>() {
+            self.save_time(&uuid);
         }
     }
 
@@ -819,12 +861,14 @@ impl Plugin for Essentials {
             jails: store::places("jail")?,
             spawns: store::places("spawn")?,
             kits: BTreeMap::new(),
+            rank_nodes: Vec::new(),
             worth: HashMap::new(),
             signs: store::signs()?.into_iter().collect(),
             pending: Vec::new(),
             settling: Vec::new(),
             random: Vec::new(),
             later: Vec::new(),
+            handed_on: (0, Vec::new()),
             names: HashMap::new(),
             table: commands::table(),
             logins: HashMap::new(),

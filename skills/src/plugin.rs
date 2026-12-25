@@ -15,6 +15,8 @@ use std::collections::{HashMap, VecDeque};
 
 /// Ticks a readied tool waits for its first use.
 const READY_TICKS: u64 = 80;
+/// Ticks between two times that what changed is saved.
+const SAVE_EVERY: u64 = 300;
 
 /// A player who is here.
 pub struct Online {
@@ -88,9 +90,14 @@ impl Skills {
     /// A player's level on the 1 to 100 scale; 0 for a skill they may not use.
     pub fn level(&self, id: i32, s: Skill) -> f32 {
         match self.players.get(&id) {
-            Some(o) if self.may(id, s) => self.cfg.eff(o.prof.levels[s.i()]),
+            Some(_) if self.may(id, s) => self.trained(id, s),
             _ => 0.0,
         }
+    }
+
+    /// The same for a skill they are known to be allowed.
+    pub fn trained(&self, id: i32, s: Skill) -> f32 {
+        self.players.get(&id).map_or(0.0, |o| self.cfg.eff(o.prof.levels[s.i()]))
     }
 
     pub fn rank(&self, id: i32, perk: Perk) -> usize {
@@ -99,8 +106,13 @@ impl Skills {
 
     /// Whether a perk works this time.
     pub fn roll(&mut self, id: i32, perk: Perk) -> bool {
-        let c = chance(perk, self.level(id, perk.info().skill));
-        self.rng.hits(c)
+        let level = self.level(id, perk.info().skill);
+        self.roll_at(level, perk)
+    }
+
+    /// The same for somebody whose level in its skill is known.
+    pub fn roll_at(&mut self, level: f32, perk: Perk) -> bool {
+        self.rng.hits(chance(perk, level))
     }
 
     pub fn active(&self, id: i32, a: Ability) -> bool {
@@ -234,7 +246,6 @@ impl Skills {
         }
         let now = self.now;
         let held = tool(p.held_item.as_ref().map(|i| i.id.as_str()));
-        let level = self.level(p.id, a.skill());
         if !self.players.get(&p.id).and_then(|o| o.ready).is_some_and(|(t, until)| t == held && until > now) || !Self::ability_of(held).contains(&a) || !self.can_use(p.id, a) {
             return false;
         }
@@ -243,7 +254,7 @@ impl Skills {
             p.send_action_bar(&format!("§c{} is tired: §e{left}s", a.name()));
             return false;
         }
-        let mut length = a.length(level);
+        let mut length = a.length(self.level(p.id, a.skill()));
         if self.cfg.max_length > 0 {
             length = length.min(self.cfg.max_length as u64 * 20);
         }
@@ -351,8 +362,7 @@ impl Skills {
 
     pub fn save_all(&mut self) {
         for o in self.players.values_mut().filter(|o| o.prof.dirty) {
-            let (uuid, name) = (o.uuid.clone(), o.name.clone());
-            o.prof.save(&uuid, &name);
+            o.prof.save(&o.uuid, &o.name);
         }
         self.placed.save();
     }
@@ -376,9 +386,14 @@ impl Skills {
             self.crafting_tick();
             self.ui_tick();
         }
-        // Every quarter minute: a crash costs little.
-        if self.now % 300 == 0 {
-            self.save_all();
+        // Every quarter minute: a crash costs little. Players take turns, so that a full server
+        // does not write them all in one tick.
+        let now = self.now;
+        for (_, o) in self.players.iter_mut().filter(|(id, o)| o.prof.dirty && (now + id.unsigned_abs() as u64) % SAVE_EVERY == 0) {
+            o.prof.save(&o.uuid, &o.name);
+        }
+        if now % SAVE_EVERY == 0 {
+            self.placed.save();
         }
     }
 }
