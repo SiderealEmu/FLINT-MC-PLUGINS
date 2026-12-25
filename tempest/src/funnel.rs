@@ -15,7 +15,7 @@ pub const BEAT: u64 = 2;
 /// So many rings, each wider than the one below it and a third as high as wide.
 const RINGS: usize = 14;
 /// How much of a ring's height the next one leaves in sight.
-const SHOWS: f64 = 0.86;
+const SHOWS: f64 = 0.8;
 /// How far around its foot it pulls.
 const REACH: f64 = 46.0;
 /// How high it lifts things, and players.
