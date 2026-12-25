@@ -113,7 +113,7 @@ impl<'a> Book<'a> {
     /// The first of each tab, the plugins' before the game's own.
     fn tabs(&self) -> Vec<&Advancement> {
         let mut tabs: Vec<&Advancement> = self.tree.roots.iter().map(|n| &self.tree.all[*n]).collect();
-        tabs.sort_by_key(|a| (plugin(&a.id) == "minecraft", a.title.to_lowercase()));
+        tabs.sort_by_cached_key(|a| (plugin(&a.id) == "minecraft", a.title.to_lowercase()));
         tabs
     }
 

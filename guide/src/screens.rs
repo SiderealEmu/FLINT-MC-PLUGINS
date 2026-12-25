@@ -179,11 +179,15 @@ pub fn name(pages: &Pages, p: &PluginStanding) -> String {
 }
 
 impl Menu<'_> {
-    /// The plugins this player sees, by name. Players see what runs, and managers all.
+    /// The plugins this player sees, in no order. Players see what runs, and managers all.
+    pub fn visible(&self) -> impl Iterator<Item = &PluginStanding> {
+        self.all.iter().filter(|p| self.viewer.manages || (runs(p) && !self.hidden.contains(&p.info.id)))
+    }
+
+    /// The same by name.
     pub fn seen(&self) -> Vec<&PluginStanding> {
-        let v = self.viewer;
-        let mut seen: Vec<_> = self.all.iter().filter(|p| v.manages || (runs(p) && !self.hidden.contains(&p.info.id))).collect();
-        seen.sort_by_key(|p| (name(self.pages, p).to_lowercase(), p.info.id.clone()));
+        let mut seen: Vec<_> = self.visible().collect();
+        seen.sort_by_cached_key(|p| (name(self.pages, p).to_lowercase(), p.info.id.clone()));
         seen
     }
 
@@ -205,23 +209,24 @@ impl Menu<'_> {
 
     /// The page `at`. One the player may not see, or that is gone, leads back to the list.
     pub fn show(&self, at: &At) -> Shown {
-        let plugin = |id: &str| self.seen().into_iter().find(|p| p.info.id == id);
-        let page = |p: &PluginStanding| self.pages.get(&p.info.id).cloned().unwrap_or_default();
+        let plugin = |id: &str| self.visible().find(|p| p.info.id == id);
+        let none = Page::default();
+        let page = |p: &PluginStanding| self.pages.get(&p.info.id).unwrap_or(&none);
         let spoilers = |id: &str| plugin(id).filter(|_| self.viewer.spoilers).map(|p| (p, page(p))).filter(|(_, g)| !g.spoilers.is_empty());
         let shown = match at {
             At::Menu => Some(self.main()),
             At::Ways => Some(self.ways()),
             At::List(id) => Some(self.list(id.as_deref())),
-            At::Plugin(id) => plugin(id).map(|p| self.plugin(p, &page(p))),
+            At::Plugin(id) => plugin(id).map(|p| self.plugin(p, page(p))),
             At::Commands(id, n) => plugin(id).map(|p| self.commands(p, *n)),
             At::Warning(id) => spoilers(id).map(|(p, _)| self.warning(p)),
-            At::Spoilers(id) => spoilers(id).map(|(p, g)| self.spoilers(p, &g)),
-            At::Spoiler(id, n) => spoilers(id).and_then(|(p, g)| self.spoiler(p, &g, *n)),
+            At::Spoilers(id) => spoilers(id).map(|(p, g)| self.spoilers(p, g)),
+            At::Spoiler(id, n) => spoilers(id).and_then(|(p, g)| self.spoiler(p, g, *n)),
             At::AllTutorials => Some(self.all_tutorials()),
             At::Tutorials(id, n) => plugin(id).map(|p| self.tutorials(p, *n)),
             At::Lesson(id, n, step) => plugin(id).and_then(|p| self.lesson(p, *n, *step)),
             At::Manage if self.viewer.manages => Some(self.manage()),
-            At::AskSwitch(id, on) if self.viewer.manages => plugin(id).map(|p| self.ask_switch(p, &page(p), *on)),
+            At::AskSwitch(id, on) if self.viewer.manages => plugin(id).map(|p| self.ask_switch(p, page(p), *on)),
             At::AskReload if self.viewer.manages => Some(self.ask_reload()),
             _ => None,
         };
