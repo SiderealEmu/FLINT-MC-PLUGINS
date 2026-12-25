@@ -233,16 +233,19 @@ pub fn judge(crop: &Crop, p: &Place) -> Verdict {
 /// What to tell somebody about it.
 pub fn say(crop: &Crop, why: Why) -> String {
     let name = crop.name;
+    // Tomatoes grow, corn grows.
+    let many = name.ends_with('s');
+    let (end, does, they, them) = if many { ("", "do", "They grow", "them") } else { ("s", "does", "It grows", "it") };
     match why {
-        Why::Season(s) if crop.seasons == [false; 4] => format!("{name} never grows outdoors here, not even in {}. Build a greenhouse.", s.name()),
-        Why::Season(s) => format!("{name} rest in {}. They grow in {}, or in a greenhouse.", s.name(), crop.grows_in()),
-        Why::Climate(c) => format!("{name} do not grow in {} land outdoors. A greenhouse helps.", c.name()),
-        Why::NoFire => format!("{name} need a fire in the greenhouse while it is cold outside."),
-        Why::Dry => format!("{name} need wet ground."),
+        Why::Season(s) if crop.seasons == [false; 4] => format!("{name} never grow{end} outdoors here, not even in {}. Build a greenhouse.", s.name()),
+        Why::Season(s) => format!("{name} rest{end} in {}. {they} in {}, or in a greenhouse.", s.name(), crop.grows_in()),
+        Why::Climate(c) => format!("{name} {does} not grow in {} land outdoors. A greenhouse helps.", c.name()),
+        Why::NoFire => format!("{name} need{end} a fire in the greenhouse while it is cold outside."),
+        Why::Dry => format!("{name} need{end} wet ground."),
         Why::Hail => format!("Hail! {name} under the open sky may not live through it."),
-        Why::Frost if crop.tender => format!("Frost! {name} die of it under the open sky. A greenhouse keeps them alive."),
-        Why::Frost => format!("{name} rest in the frost."),
-        Why::Drought => format!("{name} rest in the heat: the ground is dry."),
+        Why::Frost if crop.tender => format!("Frost! {name} die{end} of it under the open sky. A greenhouse keeps {them} alive."),
+        Why::Frost => format!("{name} rest{end} in the frost."),
+        Why::Drought => format!("{name} rest{end} in the heat: the ground is dry."),
     }
 }
 
@@ -292,6 +295,13 @@ mod tests {
         }
         assert_eq!(judge(crop("coffee"), &Place { season: Some(Season::Winter), house: Some(false), ..place() }), Verdict::Rests(Why::NoFire));
         assert_eq!(judge(crop("coffee"), &Place { season: Some(Season::Summer), house: Some(false), ..place() }), Verdict::Grows(1.0));
+    }
+
+    #[test]
+    fn what_it_says_is_good_english() {
+        assert_eq!(say(crop("kale"), Why::Climate(Climate::Mild)), "Kale does not grow in mild land outdoors. A greenhouse helps.");
+        assert_eq!(say(crop("tomato"), Why::Dry), "Tomatoes need wet ground.");
+        assert!(say(crop("corn"), Why::Season(Season::Winter)).starts_with("Corn rests in winter. It grows in "));
     }
 
     #[test]

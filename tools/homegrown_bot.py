@@ -304,7 +304,7 @@ def hands(f):
     expect(f.at(1, 0, 3, "air"), "not in grass or dirt")
     f.hold("homegrown:kale_seeds 5")
     f.click(2, -1, 4)
-    expect(f.at(2, 0, 4, "homegrown:kale_seeds") and any("Kale rest in summer" in t for t in f.bar()), f"planted out of season they say so ({f.bar()})")
+    expect(f.at(2, 0, 4, "homegrown:kale_seeds") and any("Kale rests in summer" in t for t in f.bar()), f"planted out of season they say so ({f.bar()})")
     f.hold("bone_meal 5")
     f.click(2, 0, 4)
     expect(f.at(2, 0, 4, "homegrown:kale_seeds[age=0]") and f.has("bone_meal") == 5 and any("Kale" in t for t in f.bar()), f"and no bone meal helps ({f.bar()})")
