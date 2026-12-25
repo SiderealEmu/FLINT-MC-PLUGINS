@@ -158,9 +158,10 @@ dependencies = [
 
 [[package]]
 name = "earshot"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flint-plugin 0.130.0",
+ "impact",
 ]
 
 [[package]]
@@ -420,7 +421,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "groundswell"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "flint-plugin 0.114.0",
  "impact",
@@ -431,7 +432,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.31"
+version = "0.1.32"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
@@ -479,11 +480,12 @@ dependencies = [
 
 [[package]]
 name = "homegrown"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims-129",
  "feats-129",
  "flint-plugin 0.129.0",
+ "impact",
  "panels-129",
  "serde",
  "serde_json",
@@ -753,9 +755,10 @@ version = "0.1.0"
 
 [[package]]
 name = "seasons"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flint-plugin 0.128.0",
+ "impact",
  "serde",
  "toml",
 ]

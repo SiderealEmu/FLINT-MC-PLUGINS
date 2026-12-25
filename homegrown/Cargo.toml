@@ -1,6 +1,6 @@
 [package]
 name = "homegrown"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Farming with more to it: 15 new crops, growing seasons, soil that tires, greenhouses, sprinklers and 18 dishes"
 authors = ["Flint MC plugins"]
@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 dims = { package = "dims-129", path = "../newer/dims" }
 feats = { package = "feats-129", path = "../newer/feats" }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8" }
+impact = { path = "../impact" }
 panels = { package = "panels-129", path = "../newer/panels" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
