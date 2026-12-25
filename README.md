@@ -28,7 +28,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
 | [`farsight`](farsight) | A spyglass with several strengths, changed by sneaking while you look through it, and a zoom without one in creative mode |
 | [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there |
-| [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land and high in storms, and boats and ships ride it |
+| [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner |
 | [`handiwork`](handiwork) | Workbenches with depth: furnaces, crafting tables and the like stand out of their blocks and show what lies in them and on them |
 | [`heft`](heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight |
