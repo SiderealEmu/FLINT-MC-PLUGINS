@@ -1,7 +1,7 @@
-# `crowd` once more, for the newer Flint interface (0.129) that several plugins are built with (diving helmets need it).
-# To be dropped when the workspace's own `flint-plugin` is at 0.129 or later.
+# `crowd` once more, for the newer Flint interface (0.115) that create, essentials, skills and skywright are built with.
+# To be dropped when the workspace's own `flint-plugin` is at 0.115 or later.
 [package]
-name = "crowd-129"
+name = "crowd-115"
 version = "0.1.0"
 edition = "2024"
 description = "crowd, built with a newer flint-plugin"
@@ -13,4 +13,4 @@ name = "crowd"
 path = "../../crowd/src/lib.rs"
 
 [dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }

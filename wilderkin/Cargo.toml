@@ -1,6 +1,6 @@
 [package]
 name = "wilderkin"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "82 new animals in the lands they belong to, a few of them out of legends, and much to do with them: befriend, ride, brush, breed, teach, follow"
 authors = ["Flint MC plugins"]
@@ -10,11 +10,11 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-crowd = { package = "crowd-129", path = "../newer/crowd" }
-feats = { package = "feats-129", path = "../newer/feats" }
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8" }
+crowd = { package = "crowd-115", path = "../newer/crowd" }
+feats = { package = "feats-115", path = "../newer/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
 impact = { path = "../impact" }
-panels = { package = "panels-129", path = "../newer/panels" }
+panels = { package = "panels-115", path = "../newer/panels" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

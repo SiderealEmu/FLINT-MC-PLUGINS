@@ -18,6 +18,22 @@ enum Later {
     Rise { at: Location, friend: Option<(String, String)>, seen_by: Vec<i32> },
 }
 
+/// The word that marks the animals of a look test: they are not saved, and `/animals away test` takes only them.
+pub const TEST: &str = "test";
+
+/// Where an animal that is brought stands: before the player, or else round them, where no other animal is.
+fn room(l: &Location, width: f64, there: &[(Location, f64)]) -> Location {
+    let spots = [5.0, 9.0, 13.0, 17.0].into_iter().flat_map(|far| [0.0_f64, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0].map(|turn| (far, turn)));
+    let at = |(far, turn): (f64, f64)| {
+        let yaw = f64::from(l.yaw) + turn;
+        let at = l.offset(-yaw.to_radians().sin() * far, 0.0, yaw.to_radians().cos() * far);
+        // It looks at the player.
+        Location { yaw: (yaw + 180.0) as f32, pitch: 0.0, ..at }
+    };
+    let free = |at: &Location| there.iter().all(|(o, w)| (o.x - at.x).hypot(o.z - at.z) > (w + width) / 2.0 + 1.5);
+    spots.map(at).find(free).unwrap_or_else(|| at((5.0, 0.0)))
+}
+
 /// The look tests for Test Bench.
 const LOOKS: [&str; 2] = [include_str!("../data/test_parade.toml"), include_str!("../data/test_friends.toml")];
 
@@ -86,16 +102,19 @@ impl Wilderkin {
                 let Some(s) = args.get(1).and_then(|id| species::of(&format!("{ID}:{id}"))) else { return "§cWhich animal? /animals bring <name> [how many] [friend|baby]".into() };
                 let n: u32 = args.get(2).and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 20);
                 let how = args.iter().skip(2).find(|a| matches!(a.as_str(), "friend" | "baby"));
-                let yaw = (p.location.yaw as f64).to_radians();
-                for k in 0..n {
-                    let side = (k as f64 - (n - 1) as f64 / 2.0) * (1.4 + s.size());
-                    let at = p.location.offset(-yaw.sin() * 5.0 - yaw.cos() * side, 0.0, yaw.cos() * 5.0 - yaw.sin() * side);
-                    let at = Location { yaw: p.location.yaw + 180.0, pitch: 0.0, ..at };
+                let mark = if args.iter().skip(2).any(|a| a == TEST) { TEST } else { "1" };
+                let mut there: Vec<(Location, f64)> = server::entities_near(p.location, 24.0).iter().filter_map(|e| Some((e.location, species::of(&e.kind)?.width()))).collect();
+                for _ in 0..n {
+                    let at = room(&p.location, s.width(), &there);
+                    there.push((at, s.width()));
                     let Some(e) = self.wild.spawn(s, at, how.is_some_and(|h| h == "baby")).and_then(server::get_entity) else { continue };
-                    let _ = e.set_data("brought", "1");
+                    let _ = e.set_data("brought", mark);
                     if how.is_some_and(|h| h == "friend") {
                         self.wild.befriend(&e, &p);
                         self.wild.order(&e, Mode::Stay);
+                    }
+                    if mark == TEST {
+                        let _ = server::set_saved(e.id, false);
                     }
                 }
                 format!("§a{n} x {}", s.name)
@@ -104,7 +123,11 @@ impl Wilderkin {
                 if me.as_ref().is_some_and(|p| !p.is_op(2)) {
                     return "§cOnly operators can do that.".into();
                 }
-                let n = server::entities(me.map_or(Dimension::Overworld, |p| p.location.dimension)).iter().filter(|e| species::of(&e.kind).is_some() && (e.data("friend").is_none() || e.data("brought").is_some()) && e.remove()).count();
+                let test = args.get(1).is_some_and(|a| a == TEST);
+                let goes = |e: &Entity| species::of(&e.kind).is_some() && if test { e.data("brought").as_deref() == Some(TEST) } else { e.data("friend").is_none() || e.data("brought").is_some() };
+                // (The console, which ends a look test, is nowhere: it means all of them.)
+                let lands = me.map_or(vec![Dimension::Overworld, Dimension::Nether, Dimension::TheEnd], |p| vec![p.location.dimension]);
+                let n = lands.into_iter().flat_map(server::entities).filter(|e| goes(e) && e.remove()).count();
                 format!("§a{n} animals are gone.")
             }
             _ => "§e/animals §7opens your field notes. Operators: §e/animals bring <name> [how many] [friend|baby]§7, §e/animals away".into(),

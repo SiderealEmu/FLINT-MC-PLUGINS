@@ -1,0 +1,16 @@
+# `titles` once more, for the newer Flint interface (0.126) that lastlight is built with, which can leave out clicks
+# without an item of its own. To be dropped when the workspace's own `flint-plugin` is at 0.125 or later.
+[package]
+name = "titles-126"
+version = "0.1.0"
+edition = "2024"
+description = "titles, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "titles"
+path = "../../../titles/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }

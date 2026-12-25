@@ -11,9 +11,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { path = "../impact" }
-worlds = { package = "worlds-129", path = "../newer/worlds" }
-feats = { package = "feats-129", path = "../newer/feats" }
-panels = { package = "panels-129", path = "../newer/panels" }
-dims = { package = "dims-129", path = "../newer/dims" }
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8" }
-titles = { package = "titles-129", path = "../newer/titles" }
+worlds = { package = "worlds-115", path = "../newer/worlds" }
+feats = { package = "feats-115", path = "../newer/feats" }
+panels = { package = "panels-115", path = "../newer/panels" }
+dims = { package = "dims-115", path = "../newer/dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
+titles = { package = "titles-115", path = "../newer/titles" }
