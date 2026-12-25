@@ -127,6 +127,8 @@ pub struct Handiwork {
     hands: HashMap<i32, Hand>,
     /// To look at in the next tick.
     dirty: HashSet<BlockPos>,
+    /// No bench is due before this tick.
+    next: u64,
     /// The last change of the land that was heard of, by dimension.
     heard: HashMap<Dimension, u64>,
     /// Whether a block leaves room for what we show in its place.
@@ -215,6 +217,7 @@ impl Handiwork {
             if s.close {
                 s.due = s.due.min(turn(&pos, self.now, OFTEN));
             }
+            self.next = self.next.min(s.due);
         }
         let gone: Vec<BlockPos> = self.shown.iter().filter(|(_, s)| s.near != self.now).map(|(p, _)| *p).collect();
         for pos in gone {
@@ -272,6 +275,7 @@ impl Handiwork {
         let Some(&b) = self.benches.get(&pos) else { return };
         let Some(mut s) = self.shown.remove(&pos) else { return };
         s.due = turn(&pos, self.now, if s.close { OFTEN } else { SELDOM });
+        self.next = self.next.min(s.due);
         let [front, above] = match s.room {
             Some(known) => known,
             None => self.has_room(&pos, &b),
@@ -453,15 +457,29 @@ impl Handiwork {
         self.dirty.insert(pos);
     }
 
+    /// Whether there is anything to do in this tick. In most there is not.
+    fn is_busy(&self) -> bool {
+        self.now % LOOK == 0 || self.now >= self.next || !self.dirty.is_empty()
+    }
+
     fn tick(&mut self) {
-        self.now += 1;
         if self.now % LOOK == 0 {
             self.look_who_is_near();
             self.look_around();
             self.sparked.retain(|_, t| *t + 20 > self.now);
         }
         let mut due: Vec<BlockPos> = self.dirty.drain().collect();
-        due.extend(self.shown.iter().filter(|(_, s)| s.due <= self.now).map(|(p, _)| *p));
+        if self.now >= self.next {
+            // (`look_at` sets it again for those that are looked at now.)
+            self.next = u64::MAX;
+            for (p, s) in &self.shown {
+                if s.due <= self.now {
+                    due.push(*p);
+                } else {
+                    self.next = self.next.min(s.due);
+                }
+            }
+        }
         due.sort_unstable_by_key(|p| (p.x, p.y, p.z));
         due.dedup();
         for pos in due {
@@ -488,6 +506,7 @@ impl Plugin for Handiwork {
             shown: HashMap::new(),
             hands: HashMap::new(),
             dirty: HashSet::new(),
+            next: 0,
             heard: HashMap::new(),
             clear: HashMap::new(),
             blocks: HashMap::new(),
@@ -506,9 +525,13 @@ impl Plugin for Handiwork {
     }
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
-        let start = Instant::now();
-        self.tick();
-        self.spent += start.elapsed();
+        self.now += 1;
+        if self.is_busy() {
+            // (Reading the clock costs more than a tick with nothing to do.)
+            let start = Instant::now();
+            self.tick();
+            self.spent += start.elapsed();
+        }
         self.ticks += 1;
         if self.ticks == 100 {
             self.last = self.spent.as_secs_f64() * 1000.0 / 100.0;
