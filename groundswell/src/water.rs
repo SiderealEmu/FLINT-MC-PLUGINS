@@ -2,6 +2,9 @@
 //!
 //! The sea rises and falls by half blocks near a player and by whole ones far away.
 
+use crate::coast::ACROSS;
+use crate::swell::GRID;
+
 /// Heights are counted in half blocks over the still sea.
 pub const HALVES: i32 = 2;
 /// How many of what Flint counts heights in (`show_sea`) a half block is.
@@ -23,6 +26,34 @@ pub fn steps(rises: &[f32; 256], was: &[i8; 256], whole: bool) -> [i8; 256] {
     if whole { std::array::from_fn(|k| step(rises[k], was[k], true)) } else { std::array::from_fn(|k| step(rises[k], was[k], false)) }
 }
 
+/// How high each place of a chunk is (index: x + 16 z), from the heights `at` every fourth block and at
+/// its far edges. `deep` is how deep the water is in each square, where 0 is land and stays as
+/// it is, and `columns` the same for each place, where that is known.
+#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+pub fn between(at: &[f32; GRID * GRID], deep: &[u8; ACROSS * ACROSS], columns: Option<&[u8; 256]>) -> [f32; 256] {
+    const PART: [f32; 4] = [0.125, 0.375, 0.625, 0.875];
+    let mut out = [0.0; 256];
+    let rows = at.as_chunks::<GRID>().0;
+    for (j, (four, deep)) in out.as_chunks_mut::<64>().0.iter_mut().zip(deep.as_chunks::<ACROSS>().0).enumerate() {
+        let (north, south) = (&rows[j], &rows[j + 1]);
+        for (z, row) in four.as_chunks_mut::<16>().0.iter_mut().enumerate() {
+            let line: [f32; GRID] = std::array::from_fn(|i| north[i] + (south[i] - north[i]) * PART[z]);
+            let known = columns.map(|c| &c.as_chunks::<16>().0[j * 4 + z].as_chunks::<4>().0[..ACROSS]);
+            for (i, four) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let sea = deep[i];
+                if sea == 0 { continue; }
+                let deep = known.map_or([sea; 4], |k| k[i]);
+                let (west, more) = (line[i], line[i + 1] - line[i]);
+                for x in 0..4 {
+                    let (high, low) = (west + more * PART[x], 1.0 - deep[x] as f32);
+                    four[x] = if high < low { low } else { high };
+                }
+            }
+        }
+    }
+    out
+}
+
 /// How high the water may stand under a ship that the waves lift so far, for her deck to stay dry.
 /// (A little lower than she needs, as she goes on sinking until the sea is told again.)
 pub fn under(lift: f64) -> i32 {
@@ -36,6 +67,27 @@ mod tests {
     #[test]
     fn no_water_stands_over_a_deck() {
         assert_eq!((under(0.0), under(2.6), under(0.1), under(-0.5), under(-1.3)), (0, 0, -1, -1, -2));
+    }
+
+    #[test]
+    fn a_chunk_is_even_between_the_places_that_are_known() {
+        // (East it rises by 0.5 a block, and south it falls by 0.25.)
+        let at = std::array::from_fn(|i| (i % GRID) as f32 * 2.0 - (i / GRID) as f32);
+        let mut deep = [20; ACROSS * ACROSS];
+        (deep[1], deep[ACROSS * 3]) = (0, 2);
+        let goal = |x: usize, z: usize| x as f32 * 0.5 + 0.25 - (z as f32 * 0.25 + 0.125);
+        for (i, h) in between(&at, &deep, None).into_iter().enumerate() {
+            let (x, z) = (i % 16, i / 16);
+            let goal = match (x / 4, z / 4) {
+                (1, 0) => 0.0,
+                (0, 3) => goal(x, z).max(-1.0),
+                _ => goal(x, z),
+            };
+            assert!((h - goal).abs() < 1e-5, "{x} {z}: {h} {goal}");
+        }
+        let mut columns = [20; 256];
+        columns[15 * 16] = 1;
+        assert_eq!(between(&at, &deep, Some(&columns))[15 * 16], 0.0);
     }
 
     #[test]

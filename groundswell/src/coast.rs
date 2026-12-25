@@ -50,36 +50,57 @@ impl Window {
     fn distances(&self, far: f64, from: impl Fn(usize) -> bool) -> Vec<f64> {
         let n = self.size;
         let (straight, aslant) = (SQUARE as f64, SQUARE as f64 * std::f64::consts::SQRT_2);
-        let mut d: Vec<f64> = (0..n * n).map(|i| if from(i) { 0.0 } else { far }).collect();
+        // (With one more all round it, so that each has neighbours on all sides.)
+        let m = n + 2;
+        let mut d = vec![far; m * m];
+        for i in (0..n * n).filter(|i| from(*i)) {
+            d[(i / n + 1) * m + i % n + 1] = 0.0;
+        }
         // Once forward and once back over all of them is as good as exact.
-        let look = |d: &mut Vec<f64>, x: usize, z: usize, around: [(i32, i32, f64); 4]| {
-            for (dx, dz, step) in around {
-                let (x2, z2) = (x as i32 + dx, z as i32 + dz);
-                if (0..n as i32).contains(&x2) && (0..n as i32).contains(&z2) {
-                    d[x + z * n] = d[x + z * n].min(d[x2 as usize + z2 as usize * n] + step);
-                }
+        for z in 1..=n {
+            let (before, row) = d[(z - 1) * m..(z + 1) * m].split_at_mut(m);
+            let mut last = far;
+            for (x, north) in (1..n + 1).zip(before.array_windows::<3>()) {
+                last = less(less(row[x], last + straight), less(north[1] + straight, less(north[0], north[2]) + aslant));
+                row[x] = last;
             }
-        };
-        for i in 0..n * n {
-            look(&mut d, i % n, i / n, [(-1, 0, straight), (0, -1, straight), (-1, -1, aslant), (1, -1, aslant)]);
         }
-        for i in (0..n * n).rev() {
-            look(&mut d, i % n, i / n, [(1, 0, straight), (0, 1, straight), (1, 1, aslant), (-1, 1, aslant)]);
+        for z in (1..=n).rev() {
+            let (row, after) = d[z * m..(z + 2) * m].split_at_mut(m);
+            let mut last = far;
+            for (x, south) in (1..n + 1).zip(after.array_windows::<3>()).rev() {
+                last = less(less(row[x], last + straight), less(south[1] + straight, less(south[0], south[2]) + aslant));
+                row[x] = last;
+            }
         }
-        d
+        (1..=n).flat_map(|z| &d[z * m + 1..=z * m + n]).copied().collect()
     }
 
     /// How high the sea runs in each square, as shares of its full height. `land` says of a
     /// square whether there is land in it; what is not known yet is none.
-    pub fn seas(&self, begin: f64, full: f64, land: impl Fn(i32, i32) -> bool) -> Vec<Sea> {
+    pub fn seas(&self, begin: f64, full: f64, land: impl Fn(i32, i32) -> bool) -> Seas {
         let n = self.size;
         let shore = self.distances(full + 1.0, |i| land(self.corner[0] + (i % n) as i32, self.corner[1] + (i / n) as i32));
         let open = self.distances(FROM_SEA * 2.0, |i| shore[i] >= begin);
-        let one = |i: usize| {
-            let near = smooth((shore[i] - 2.0) / 8.0);
-            Sea { big: smooth((shore[i] - begin) / (full - begin)), small: near * (1.0 - smooth((open[i] - FROM_SEA * 0.6) / (FROM_SEA * 0.4))) }
-        };
-        (0..n * n).map(one).collect()
+        Seas { size: n, shore, open, begin, full }
+    }
+}
+
+/// How far each square of a window is from the shore and from the open sea.
+pub struct Seas {
+    size: usize,
+    shore: Vec<f64>,
+    open: Vec<f64>,
+    begin: f64,
+    full: f64,
+}
+
+impl Seas {
+    /// How high the sea runs in a square, by its place in the window.
+    pub fn at(&self, x: usize, z: usize) -> Sea {
+        let (shore, open) = (self.shore[x + z * self.size], self.open[x + z * self.size]);
+        let near = smooth((shore - 2.0) / 8.0);
+        Sea { big: smooth((shore - self.begin) / (self.full - self.begin)), small: near * (1.0 - smooth((open - FROM_SEA * 0.6) / (FROM_SEA * 0.4))) }
     }
 }
 
@@ -112,7 +133,7 @@ impl Region {
         let part = |v: f64| (v * 255.0).round() as u8;
         let one = |i: usize| {
             let (x, z) = (from + i % SIDE, from + i / SIDE);
-            let (sea, d) = (seas[x + z * n], deep(x, z));
+            let (sea, d) = (seas.at(x, z), deep(x, z));
             [if d < AFLOAT { 0 } else { d }, part(sea.big), part(sea.small)]
         };
         Region { squares: (0..SIDE * SIDE).map(one).collect() }
@@ -136,6 +157,12 @@ impl Region {
     }
 }
 
+/// (`min` minds what is no number, and takes longer.)
+#[inline(always)]
+fn less(a: f64, b: f64) -> f64 {
+    if b < a { b } else { a }
+}
+
 /// 0 to 1 without a kink.
 pub fn smooth(v: f64) -> f64 {
     let v = v.clamp(0.0, 1.0);
@@ -148,7 +175,7 @@ mod tests {
 
     fn at(land: impl Fn(i32, i32) -> bool, x: i32, z: i32) -> Sea {
         let w = Window { corner: [-40, -40], size: 80 };
-        w.seas(24.0, 72.0, land)[(x + 40) as usize + (z + 40) as usize * 80]
+        w.seas(24.0, 72.0, land).at((x + 40) as usize, (z + 40) as usize)
     }
 
     #[test]

@@ -36,8 +36,21 @@ struct Swell {
 pub struct Moment {
     /// Each swell, where it is by now.
     now: [(f64, f64, f64, f64); SWELLS.len()],
-    /// By how much each goes on over `STEP` blocks to the east and to the south (cosine, sine).
-    on: [[(f32, f32); 2]; SWELLS.len()],
+    /// The same as a cosine and a sine, as strong as it is.
+    turned: Turns,
+}
+
+/// A cosine and a sine for each swell.
+type Turns = [(f32, f32); SWELLS.len()];
+
+/// Where each swell is at the corner of a chunk when time begins. That never changes.
+pub struct Spot(Turns);
+
+impl Spot {
+    pub fn new(x: i32, z: i32) -> Spot {
+        let mut all = swells().map(|s| (s.kx * x as f64 + s.kz * z as f64).sin_cos());
+        Spot(std::array::from_fn(|_| all.next().map_or((1.0, 0.0), |(s, c)| (c as f32, s as f32))))
+    }
 }
 
 /// Blocks between the places of a grid, and how many are along its side: a chunk with its edges.
@@ -46,6 +59,11 @@ pub const GRID: usize = 5;
 
 /// The heights that the strengths of all swells together come to, from `-MOST` to `MOST`.
 static HEIGHTS: LazyLock<Vec<f32>> = LazyLock::new(|| (0..=2 * MOST * FINE).map(|i| rise((i as f64 / FINE as f64) - MOST as f64) as f32).collect());
+/// The cosine and the sine of each swell at every place of a grid, counted from its corner.
+static WAYS: LazyLock<Vec<[[f32; GRID * GRID]; 2]>> = LazyLock::new(|| {
+    let at = |s: &Swell, i: usize| s.kx * ((i % GRID) as i32 * STEP) as f64 + s.kz * ((i / GRID) as i32 * STEP) as f64;
+    swells().map(|s| [std::array::from_fn(|i| at(&s, i).cos() as f32), std::array::from_fn(|i| at(&s, i).sin() as f32)]).collect()
+});
 const MOST: usize = 5;
 const FINE: usize = 64;
 
@@ -67,27 +85,19 @@ impl Moment {
     pub fn at(tick: f64) -> Moment {
         let mut all = swells().map(|s| (s.kx, s.kz, (s.begin - s.pace * tick) % std::f64::consts::TAU, s.strong));
         let now: [_; SWELLS.len()] = std::array::from_fn(|_| all.next().unwrap_or_default());
-        let part = |k: f64| {
-            let (s, c) = (k * STEP as f64).sin_cos();
-            (c as f32, s as f32)
-        };
-        Moment { now, on: now.map(|(kx, kz, ..)| [part(kx), part(kz)]) }
+        let turned = now.map(|(_, _, begin, strong)| ((begin.cos() * strong) as f32, (begin.sin() * strong) as f32));
+        Moment { now, turned }
     }
 
     /// The heights of a chunk at every fourth block and at its far edges, by x and then z from its
-    /// corner. (Much quicker than one by one.)
-    pub fn grid(&self, x: i32, z: i32) -> [f32; GRID * GRID] {
+    /// corner. (Much quicker than one by one: there is no sine to work out.)
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+    pub fn grid(&self, spot: &Spot) -> [f32; GRID * GRID] {
         let mut sums = [0.0f32; GRID * GRID];
-        for ((kx, kz, begin, strong), [east, south]) in self.now.iter().zip(&self.on) {
-            let (s, c) = (kx * x as f64 + kz * z as f64 + begin).sin_cos();
-            let mut row = ((c * strong) as f32, (s * strong) as f32);
-            for sums in sums.chunks_exact_mut(GRID) {
-                let mut at = row;
-                for sum in sums {
-                    *sum += at.0;
-                    at = (at.0 * east.0 - at.1 * east.1, at.0 * east.1 + at.1 * east.0);
-                }
-                row = (row.0 * south.0 - row.1 * south.1, row.0 * south.1 + row.1 * south.0);
+        for ((now, spot), [cos, sin]) in self.turned.iter().zip(&spot.0).zip(&**WAYS) {
+            let (c, s) = (now.0 * spot.0 - now.1 * spot.1, now.0 * spot.1 + now.1 * spot.0);
+            for i in 0..GRID * GRID {
+                sums[i] += c * cos[i] - s * sin[i];
             }
         }
         let heights = &**HEIGHTS;
@@ -169,7 +179,7 @@ mod tests {
     fn a_grid_has_the_same_heights() {
         let m = Moment::at(123_456.0);
         for (x, z) in [(0, 0), (-1744, 1760), (90_000, -16)] {
-            for (i, h) in m.grid(x, z).into_iter().enumerate() {
+            for (i, h) in m.grid(&Spot::new(x, z)).into_iter().enumerate() {
                 let (i, j) = (i % GRID, i / GRID);
                 let one = m.height((x + i as i32 * STEP) as f64, (z + j as i32 * STEP) as f64);
                 assert!((h as f64 - one).abs() < 1e-3, "{x} {z} {i} {j}: {h} {one}");
