@@ -7,6 +7,7 @@ name = "Maren Vale"
 line = "Keeper of the Hearth"
 about = "She walked the roads for years and wrote down every village she came to. Now she keeps the fire going and writes down who comes in."
 posts = [{ at = "hearth:fire" }]
+defends = { with = "minecraft:iron_sword", damage = 6.0, says = ["Behind me. By the fire, go on.", "I've only just got you dry. Get behind me.", "Oh, for... not at supper."] }
 chat = [
   { say = "Sit for a minute. No? Suit yourself. There's tea if you change your mind." },
   { after = "faces", say = "I had forty villages written down, the year it started. I couldn't tell you one of them now without looking." },
@@ -22,6 +23,7 @@ name = "Nell Harrow"
 line = "Innkeeper"
 about = "Runs the Last Candle. Four beds, one table and a lot of rules. If you look hungry she won't ask, she'll just put a bowl down."
 posts = [{ at = "hearth:inn", from = "first_night" }]
+defends = { with = "minecraft:iron_axe", damage = 5.0, says = ["Not in my yard! Did I say you could come in? I did not!", "Out! Out! And wipe your feet on the way, what's left of them!"] }
 chat = [
   { say = "Boots off. Sword on the hook. If you're going to talk about the end of the world, do it after breakfast." },
   { after = "faces", say = "One of them came up to the window last week and just stood there looking at the fire. I put a bowl out for it. Don't tell Brannoc, he'd have a fit." },
@@ -46,6 +48,7 @@ name = "Brannoc"
 line = "Smith, retired soldier"
 about = "Made swords for thirty years and carried one for ten. Doesn't like talking about the ten."
 posts = [{ at = "hearth:forge", from = "first_night" }]
+defends = { with = "minecraft:mace", damage = 9.0, says = ["Mine.", "Left one's yours."] }
 chat = [
   { say = "Give it here. ...What've you been cutting with this, rocks?" },
   { after = "steel", say = "Roll first. You can look good after." },
@@ -90,6 +93,7 @@ name = "Wren"
 line = "Hunter, reader of land"
 about = "Hunter. She's usually standing behind you. Knows every plant around here and about six people."
 posts = [{ at = "hearth:lodge", from = "roof" }]
+defends = { with = "minecraft:bow", damage = 6.0, shoots = true, says = ["Duck.", "I see it."] }
 chat = [
   { say = "You walk loud." },
   { after = "faces", say = "No tracks in that valley. None. Animals go round it. That's where they are." },
@@ -110,6 +114,7 @@ name = "Brother Aldous"
 line = "Gravekeeper"
 about = "The last monk from the abbey. He won't bury anyone without a name, so he has a lot of names to find."
 posts = [{ at = "landmarks:graveyard", or = "site:cold_camp", from = "open:graveyard", until = "ribbons" }, { at = "hearth:chapel", from = "ribbons" }]
+defends = { with = "minecraft:iron_shovel", damage = 5.0, says = ["I'm so sorry about this. Really, I am.", "Forgive me, friend. Back to sleep now."] }
 chat = [
   { say = "Oh, walk wherever you like, they don't mind. I step on Mister Hobb every morning. I do apologise to him." },
   { after = "gravekeeper", say = "Two hundred and eleven names now. I say them before breakfast. It used to be after, but then I'd get sleepy." },
@@ -126,6 +131,7 @@ name = "Orla Finch"
 line = "Engineer"
 about = "Engineer. Came to see why a windmill was still turning with nobody in it, and never got round to leaving."
 posts = [{ at = "landmarks:windmill", or = "site:mast_east", from = "open:windmill", until = "windmill" }, { at = "hearth:workshop", from = "windmill" }]
+defends = { with = "minecraft:iron_pickaxe", damage = 5.0, says = ["It's walking at the machine. No. No, it isn't.", "All right, so, hit it where the hinge would be..."] }
 chat = [
   { say = "Shh, listen. You hear that? Squeak, squeak. That's the left bearing. It's driving me up the wall." },
   { after = "belts", say = "You know what's in their manuals? Sorry. That's it, that's the manual. 'Sorry about the elevator.' What happened with the elevator?!" },
@@ -146,6 +152,7 @@ name = "Corvin Ashe"
 line = "Scholar"
 about = "A scholar. He has read whatever is left about the Wayfarers. Polite, always tired. Changes the subject if you ask about home."
 posts = [{ at = "landmarks:buried_library", or = "site:keeper_ring", from = "open:library", until = "library" }, { at = "hearth:archive", from = "library", until = "open:empty_shelves" }, { at = "hearth:archive", from = "home", when = "corvin=spare" }]
+defends = { with = "minecraft:iron_sword", damage = 6.0, says = ["Would you stand behind me, please?", "I used to be better at this. Never mind."] }
 chat = [
   { after = "home", say = "They let me sweep the archive. Aldous reads her name out in the mornings and I stand at the back. It hurts, every time. I'd... no. I'd rather have it." },
   { say = "Careful, that pile's in order. It doesn't look it, I know. Did you need something?" },
@@ -159,6 +166,7 @@ name = "Captain Ines Halloran"
 line = "Airship captain, at present without airship"
 about = "Airship captain. No airship right now. She has crashed four times and will tell you about every one of them."
 posts = [{ at = "landmarks:airship_wreck", or = "site:mast_west", from = "open:wreck", until = "wreck" }, { at = "hearth:dock", from = "wreck" }]
+defends = { with = "minecraft:iron_sword", damage = 7.0, says = ["Come on then, you bloody great lump!", "That one's mine, sunshine!"] }
 chat = [
   { say = "Look at it. Ground. Bloody miles of it. How do you people stand it?" },
   { after = "maiden_flight", say = "You flew her like a cow on a staircase, sunshine. I cried. I'm not joking, I actually cried." },
@@ -178,6 +186,7 @@ name = "Isk"
 line = "Of the Ember Road"
 about = "She fell through a gate when she was four and piglins brought her up. She's still getting used to things like rain and prices."
 posts = [{ at = "gate:nether", from = "open:ember_road" }, { at = "hearth:ember", from = "ash_names" }]
+defends = { with = "minecraft:golden_sword", damage = 6.0, says = ["You go now. No? Then I help you go.", "This one is free."] }
 chat = [
   { say = "You are warm. Good. If somebody down here is cold, you run. Yes?" },
   { after = "ash_names", say = "Your sky is too big. I don't like it. I sleep under the table. Nell says it's fine, she only trips on me sometimes." },
@@ -199,6 +208,7 @@ name = "Old Petrik"
 line = "Fisherman"
 about = "Sixty years on the same water. Talks about as much as the fish do."
 posts = [{ at = "hearth:pond", from = "regent" }]
+defends = { with = "minecraft:trident", damage = 7.0, says = ["Had one like you on a line once...", "Mm. Bigger ones in the pond."] }
 chat = [
   { say = "Shh. ...No, nothing's biting. I just like it quiet. Not that kind of quiet. You know what I mean." },
   { after = "choirmaster", say = "Tide was singing this morning. Awful. Flat as a board. I had to sit down for a bit." },

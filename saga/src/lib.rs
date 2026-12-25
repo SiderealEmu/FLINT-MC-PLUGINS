@@ -12,6 +12,7 @@ mod echoes;
 mod fights;
 mod finale;
 mod goal;
+mod guard;
 mod land;
 mod people;
 mod places;

@@ -10,6 +10,8 @@ use std::collections::{HashMap, HashSet};
 
 /// From how far one sees them.
 const SEEN: f64 = 72.0;
+/// How near somebody has to come to be looked at.
+pub const WATCHES: f32 = 9.0;
 
 struct Standing {
     entity: i32,
@@ -80,6 +82,15 @@ impl People {
         self.here.iter().find(|(_, s)| s.entity == entity).map(|(k, _)| k.0.as_str())
     }
 
+    /// Who just stands there, and where: nobody who comes walking, dances or stands in a ring.
+    pub fn free(&self) -> Vec<(i32, &str, Location)> {
+        self.here.iter().filter(|(k, s)| s.way.is_empty() && !self.dancing.contains(&k.0) && !self.ring.contains_key(&k.0)).map(|(k, s)| (s.entity, k.0.as_str(), s.at)).collect()
+    }
+
+    pub fn seen_by(&self, entity: i32, player: &str) -> bool {
+        self.here.values().any(|s| s.entity == entity && s.seen.iter().any(|p| p == player))
+    }
+
     /// Puts up who is missing, takes away whom nobody sees.
     pub fn arrange(&mut self, wishes: Vec<Wish>, players: &[Player], look: &dyn Fn(&str) -> Option<Person>) {
         let mut want: HashMap<(String, (i32, i32, i32)), (Location, Vec<String>, Vec<String>, bool)> = HashMap::new();
@@ -119,7 +130,7 @@ impl People {
                 continue;
             }
             let Some(p) = look(&k.0) else { continue };
-            let npc = Npc::new(&format!("§e{}", p.name)).described(&p.line).skin(NpcSkin::Custom(p.id.clone())).watching(9.0);
+            let npc = Npc::new(&format!("§e{}", p.name)).described(&p.line).skin(NpcSkin::Custom(p.id.clone())).watching(WATCHES);
             // Not if they would drop out of the sky where somebody stands.
             let mut way = if comes { path(&at) } else { Vec::new() };
             match npc.spawn(way.pop().unwrap_or(at)) {
@@ -225,7 +236,7 @@ fn path(to: &Location) -> Vec<Location> {
 }
 
 /// What somebody holds.
-fn dress(person: &str) -> Vec<(EquipmentSlot, &'static str)> {
+pub fn dress(person: &str) -> Vec<(EquipmentSlot, &'static str)> {
     use EquipmentSlot::{MainHand, OffHand};
     match person {
         "maren" => vec![(MainHand, "minecraft:writable_book")],

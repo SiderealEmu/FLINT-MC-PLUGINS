@@ -69,6 +69,7 @@ async function main() {
   const said = (await run('/saga hearth', 1500)).join(' ')
   const at = (said.match(/at (-?\d+) (-?\d+) (-?\d+)\./) || []).slice(1).map(Number)
   check('the Hearth stands', at.length === 3, said)
+  await run('/time set 1000')
   await run('/gamemode survival')
 
   // The game shows one screen at a time, and nothing new while one is still on its way out (about
@@ -178,8 +179,38 @@ async function main() {
   check('the board says how far it is to Maren', /Maren Vale .*blocks west/.test(side()), side().slice(-200))
   const lit = (await run('/clear BedLook saga:lantern 0', 600)).join(' ')
   check('the lantern came along', /1/.test(lit), lit)
+
+  // Zombies come after a player at the fire: Maren goes for them, sword in hand.
+  await run('/gamemode creative')
+  await run('/time set 18000')
+  got.add_player = []
+  await run(`/tp BedLook ${at[0] + 0.5} ${at[1] + 1} ${at[2] + 6.5}`, 5000)
+  await run('/difficulty normal')
+  const she = people().reverse().find(p => JSON.stringify(p.username || p.metadata || '', (k, v) => typeof v === 'bigint' ? `${v}` : v).includes('Maren'))
+  check('Maren is seen', she, (got.add_player || []).length)
+  if (she) {
+    const id = String(she.runtime_id)
+    const of = name => (got[name] || []).filter(p => [p.runtime_id, p.runtime_entity_id, p.entity_id].some(i => i !== undefined && String(i) === id))
+    for (const n of ['move_player', 'move_entity', 'move_entity_delta', 'mob_equipment', 'animate']) got[n] = []
+    await run('/gamemode survival')
+    await run('/effect give BedLook resistance 60 4 true')
+    for (const [dx, dz] of [[11, 9], [-6, 10], [0, 12]]) await run(`/execute positioned ${at[0] + dx} ${at[1]} ${at[2] + dz} positioned over motion_blocking_no_leaves run summon zombie ~ ~ ~ {Tags:["foe"],PersistenceRequired:1b}`, 50)
+    got.text = []
+    await sleep(20000)
+    const words = (got.text || []).map(t => (t.message || '').replace(/§./g, '')).join(' ')
+    const items = of('mob_equipment').map(p => p.item && p.item.network_id)
+    const moves = [...of('move_player'), ...of('move_entity'), ...of('move_entity_delta')]
+    check('she walks to them', moves.length > 20, moves.length)
+    check('changes what she holds, and changes it back', new Set(items).size >= 2 && items[items.length - 1] !== items[0], items)
+    check('and swings it', of('animate').length >= 2, of('animate').length)
+    check('she says something', /Maren Vale: /.test(words), words)
+    // (One can have landed on a roof, where nobody sees it.)
+    const left = +((await run('/execute if entity @e[tag=foe]', 500)).join(' ').match(/ount: (\d+)/) || [0, 0])[1]
+    check('zombies are gone', left < 2, left)
+    await run('/kill @e[tag=foe]')
+  }
   c.close()
   process.exit(failed ? 1 : 0)
 }
-setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 120000)
+setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 160000)
 main()
