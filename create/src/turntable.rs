@@ -10,7 +10,7 @@ use flint_plugin::prelude::*;
 /// items by `speed * 3 / 10` degrees, players by Create's `speed * 2 / 3` (less towards the
 /// rim), and anyone off the middle is carried round with it.
 pub fn tick(c: &mut Create) {
-    let tables: Vec<(Key, f32)> = c.parts.iter().filter(|(_, e)| e.part.kind == Kind::Turntable).map(|(k, _)| (*k, c.speed_at(k))).collect();
+    let tables: Vec<(Key, f32)> = c.parts.of(&[Kind::Turntable]).map(|k| (k, c.speed_at(&k))).collect();
     for (k, speed) in tables {
         if speed == 0.0 || !world::loaded(&k) {
             continue;

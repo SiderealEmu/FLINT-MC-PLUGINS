@@ -5,7 +5,7 @@
 
 use crate::contraption;
 use crate::plugin::Create;
-use crate::state::{self, Key};
+use crate::state::{self, Key, QuickHash};
 use crate::world;
 use flint_plugin::prelude::*;
 use std::cell::RefCell;
@@ -17,9 +17,9 @@ const PATIENCE: u32 = 100;
 #[derive(Default)]
 struct Known {
     /// The uuid of every structure met, by its number.
-    names: HashMap<i32, String>,
+    names: HashMap<i32, String, QuickHash>,
     /// The structures machines are waiting for, and for how long with players about.
-    away: HashMap<i32, u32>,
+    away: HashMap<i32, u32, QuickHash>,
     /// The same for what was not there yet after a restart, by uuid.
     awaited: HashMap<String, u32>,
 }
@@ -90,8 +90,8 @@ pub fn tick(c: &mut Create) {
         });
         return;
     }
-    let here: HashSet<i32> = server::structures().into_iter().collect();
-    let ours: HashSet<i32> = running.iter().map(|r| r.0).collect();
+    let here: HashSet<i32, QuickHash> = server::structures().into_iter().collect();
+    let ours: HashSet<i32, QuickHash> = running.iter().map(|r| r.0).collect();
     let mut back: Vec<(i32, i32)> = Vec::new();
     KNOWN.with(|n| {
         let mut n = n.borrow_mut();

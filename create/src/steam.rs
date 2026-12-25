@@ -230,7 +230,7 @@ pub fn tick(c: &mut Create) {
         }
     }
     // Shafts take or lose their engine.
-    let shafts: Vec<Key> = c.parts.iter().filter(|(_, e)| matches!(e.part.kind, Kind::Shaft | Kind::PoweredShaft)).map(|(k, _)| *k).collect();
+    let shafts: Vec<Key> = c.parts.of(&[Kind::Shaft, Kind::PoweredShaft]).collect();
     for s in shafts {
         let want = driven.get(&s).copied();
         let e = &c.parts[&s];
@@ -263,7 +263,7 @@ pub fn tick(c: &mut Create) {
 fn set_kind(c: &mut Create, k: Key, kind: Kind) {
     let part = Part::new(kind, c.parts[&k].part.orient);
     if server::set_block(state::block_pos(&k), &crate::blocks::block_id(part)).is_ok() {
-        c.parts.get_mut(&k).unwrap().part = part;
+        c.parts.set_part(&k, part);
         state::save(&k, part, &c.parts[&k].st);
         c.dirty.insert(k);
     }
