@@ -234,7 +234,7 @@ impl Plugin for Wilderkin {
             return Outcome::Allow;
         }
         let now = server::current_tick();
-        let again = self.used.get(&player.id).is_some_and(|t| now <= t + 4);
+        let again = self.used.get(&player.id).is_some_and(|t| now <= t + if item.id == WHISTLE { 15 } else { 4 });
         match item.id.as_str() {
             "minecraft:spyglass" => {
                 if let Some(e) = player.target_entity(96.0)

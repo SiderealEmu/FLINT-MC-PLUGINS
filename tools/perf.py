@@ -868,6 +868,11 @@ def uniquemobs(s):
     s.go_on(b)
 
 
+def whistle(bot):
+    bot.use_item(0, 0)
+    bot.pump(8.0)
+
+
 def wilderkin(s):
     """A hundred animals of all kinds among everybody, more that come by themselves, and four players with ten friends each."""
     everyday(s)
@@ -877,7 +882,7 @@ def wilderkin(s):
         b = survivor(s, 40 * i, 40)
         b.run(f"animals bring {kind} 10 friend", 0.5)
         b.run("give @s wilderkin:whistle", 0.2)
-        s.go_on(b, lambda bot: bot.use_item(0, 0))
+        s.go_on(b, whistle)
     s.con("time set noon", "gamerule spawn_mobs true")
 
 
