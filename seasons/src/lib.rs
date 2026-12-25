@@ -26,3 +26,4 @@ mod titles;
 mod worlds;
 
 flint_plugin::export!(plugin::Seasons);
+impact::stated!();

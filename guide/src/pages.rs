@@ -63,7 +63,7 @@ macro_rules! measured {
     };
 }
 // (Not the Test Bench, which is only for trying things out.)
-measured!["armsmaster", "biometitles", "byways", "caldera", "compendium", "create", "cumulus", "daybreak", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "groundswell", "guide", "handiwork", "heft", "homegrown", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "saga", "skills", "skywright", "tempest", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands"];
+measured!["armsmaster", "biometitles", "byways", "caldera", "compendium", "create", "cumulus", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "groundswell", "guide", "handiwork", "heft", "homegrown", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "saga", "seasons", "skills", "skywright", "tempest", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands"];
 
 /// How heavy a plugin is, from 1 to 10.
 pub fn impact(id: &str) -> Option<u8> {
@@ -127,8 +127,7 @@ mod tests {
 
     #[test]
     fn every_plugin_has_its_impact() {
-        // (The others are new and will be measured.)
-        for (id, _) in BUNDLED.iter().filter(|b| !["testbench", "earshot", "farsight", "seasons"].contains(&b.0)) {
+        for (id, _) in BUNDLED.iter().filter(|b| b.0 != "testbench") {
             assert!(impact(id).is_some_and(|n| (1..=10).contains(&n)), "{id}: {:?}", impact(id));
         }
         assert_eq!(impact("nobody"), None);
