@@ -117,7 +117,7 @@ dependencies = [
 
 [[package]]
 name = "emberdeep"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",

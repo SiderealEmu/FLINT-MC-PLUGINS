@@ -306,6 +306,20 @@ def gear(op):
         op.run(f"item replace entity @s armor.feet with emberdeep:{set_}_boots", 0.1)
         op.pump(2.4)
         expect(f"minecraft:{effect}" in data(op, "@s", "active_effects"), "and with them again")
+    # The rime set is still on. Who dies with it keeps its power only if they keep the set.
+    for keep in ("true", "false"):
+        op.run(f"gamerule keep_inventory {keep}", 0.1)
+        op.run("kill @s", 0.5)
+        op.send(12, b"\x00")
+        op.pump(1.0)
+        # What was given before the death's news came may last eleven seconds; it is the next look that counts.
+        op.pump(2.4)
+        op.run("effect clear @s", 0.1)
+        op.pump(2.4)
+        has = "minecraft:speed" in data(op, "@s", "active_effects")
+        expect(has == (keep == "true"), "whoever dies and keeps the set keeps its power" if keep == "true" else "whoever loses the set by dying loses its power")
+    op.run("gamerule keep_inventory true", 0.1)
+    op.run(f"execute in minecraft:the_nether run tp @s {X + .5} {Y} {Z + .5}", 2)
     op.run("clear @s", 0.1)
     # Food.
     op.run("effect clear @s", 0.1)
