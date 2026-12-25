@@ -904,6 +904,7 @@ SCENES = {
     "byways": (byways, FLAT, []),
     "compendium": (compendium, FLAT, []),
     "create": (create, FLAT, []),
+    "cumulus": (everyday, FLAT, []),
     "daybreak": (everyday, FLAT, []),
     "emberdeep": (emberdeep, FLAT, []),
     "embody": (everyday, FLAT, []),
