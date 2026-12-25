@@ -29,6 +29,7 @@ MARK = '{"name":"Test","world":"overworld","x":9000,"y":70,"z":9000,"icon":"pin"
 WHO = "00000000-0000-0000-0000-00000000000a"
 # What lies in each plugin's storage: of the world, and of players or the server.
 STORAGE = {
+    "caldera": ({"mountain/900": "great minecraft:overworld 9000 70 9000 0", "spare/minecraft:overworld 9000 9000": "minecraft:overworld 9000 9000 30"}, {}),
     "create": ({"cargo/test": "x", "cargofluid/test": "x", "cargobelt/test": "x", "guest/test": "x"}, {}),
     "emberdeep": ({f"boss/{WHO}": "cinder_king 1 9000 44 9000"}, {f"found/{WHO}": "ember_foundry"}),
     "fathoms": ({"bell/0 9000 40 9000": "1", "blessed/0 9000 40 9000": "1"}, {f"beaten/{WHO}/test": "2"}),
