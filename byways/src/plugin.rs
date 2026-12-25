@@ -125,7 +125,7 @@ impl Byways {
     }
 
     fn of(&self, player: i32) -> Option<&Running> {
-        self.running.iter().find(|r| r.stage.p().id == player)
+        self.running.iter().find(|r| r.stage.player() == player)
     }
 
     fn start(&mut self, scene: &'static Scene, p: &Player, at: Location) {
@@ -191,7 +191,7 @@ impl Byways {
 
     /// Ends whatever goes on with a player, since they are gone from there.
     fn drop_of(&mut self, player: i32) {
-        while let Some(n) = self.running.iter().position(|r| r.stage.p().id == player) {
+        while let Some(n) = self.running.iter().position(|r| r.stage.player() == player) {
             let r = self.running.remove(n);
             self.end(r, false);
         }
@@ -202,7 +202,7 @@ impl Byways {
         let mut over = Vec::new();
         let mut asks = Vec::new();
         for (n, r) in self.running.iter_mut().enumerate() {
-            let Some(p) = server::get_player(r.stage.p().id) else {
+            let Some(p) = server::get_player(r.stage.player()) else {
                 over.push((n, false));
                 continue;
             };
@@ -229,7 +229,7 @@ impl Byways {
         }
         for (n, took_place) in over.into_iter().rev() {
             let r = self.running.remove(n);
-            let player = r.stage.p().id;
+            let player = r.stage.player();
             self.end(r, took_place);
             if let Some(p) = server::get_player(player) {
                 repay(&p);
@@ -668,7 +668,7 @@ impl Plugin for Byways {
     }
 
     fn on_block_hit(&mut self, player: Player, pos: BlockPos, _block: String, _face: Direction) -> Outcome {
-        for r in self.running.iter().filter(|r| r.stage.p().id == player.id) {
+        for r in self.running.iter().filter(|r| r.stage.player() == player.id) {
             r.stage.tell(Event::Dig { by: player.id, at: pos });
         }
         Outcome::Allow
