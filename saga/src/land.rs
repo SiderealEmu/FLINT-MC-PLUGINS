@@ -4,6 +4,8 @@ use crate::content;
 use flint_plugin::prelude::*;
 use flint_plugin::template;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 /// The top of the ground at a column.
 #[derive(Clone, Copy, Debug)]
@@ -23,7 +25,8 @@ pub fn short(block: &str) -> &str {
 pub fn above_ground(id: &str) -> bool {
     matches!(id, "air" | "cave_air" | "void_air" | "snow" | "vine" | "bamboo" | "cactus" | "sugar_cane" | "short_grass" | "tall_grass" | "fern" | "large_fern" | "dead_bush" | "leaf_litter" | "pumpkin" | "melon" | "cocoa" | "bee_nest" | "moss_carpet" | "pink_petals" | "wildflowers" | "sweet_berry_bush" | "azalea" | "peony" | "lilac" | "sunflower" | "pitcher_plant" | "bamboo_sapling" | "cactus_flower" | "pale_hanging_moss" | "small_dripleaf" | "big_dripleaf" | "big_dripleaf_stem" | "glow_lichen" | "mangrove_roots" | "pale_moss_carpet")
         || ["_log", "_leaves", "_wood", "_mushroom", "mushroom_block", "mushroom_stem", "_tulip", "_sapling", "_propagule", "_roots", "_bush", "_grass", "_azalea"].iter().any(|e| id.ends_with(e))
-        || server::has_tag(TagKind::Block, id, "minecraft:flowers")
+        // (The server is asked last: it takes ten times as long as all of the above.)
+        || !natural(id) && server::has_tag(TagKind::Block, id, "minecraft:flowers")
 }
 
 /// Blocks land is made of by itself.
@@ -46,6 +49,52 @@ pub fn ground(d: Dimension, x: i32, z: i32) -> Option<Ground> {
         y -= 1;
     }
     Some(Ground { y, wet: false, built: false })
+}
+
+/// How long the slow work on the land may take of one tick: what is left over waits for the next.
+pub struct Watch(Instant);
+
+impl Watch {
+    pub fn start() -> Watch {
+        Watch(Instant::now())
+    }
+
+    pub fn is_over(&self) -> bool {
+        self.0.elapsed() > Duration::from_micros(2000)
+    }
+}
+
+/// The columns so many blocks each way round a place.
+pub fn columns(x: i32, z: i32, half: i32, step: usize) -> impl Iterator<Item = (i32, i32)> {
+    (-half..=half).step_by(step).flat_map(move |u| (-half..=half).step_by(step).map(move |v| (x + u, z + v)))
+}
+
+/// The ground of many columns, read over several ticks.
+#[derive(Default)]
+pub struct Survey(HashMap<(i32, i32), Option<Ground>>);
+
+impl Survey {
+    /// Reads on. True: all of them are known.
+    pub fn read(&mut self, d: Dimension, columns: impl Iterator<Item = (i32, i32)>, watch: &Watch) -> bool {
+        for c in columns {
+            if self.0.contains_key(&c) {
+                continue;
+            }
+            if watch.is_over() {
+                return false;
+            }
+            self.0.insert(c, ground(d, c.0, c.1));
+        }
+        true
+    }
+
+    pub fn ground(&self, d: Dimension, x: i32, z: i32) -> Option<Ground> {
+        self.0.get(&(x, z)).copied().unwrap_or_else(|| ground(d, x, z))
+    }
+
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
 }
 
 /// Something one can stand in.
@@ -258,6 +307,21 @@ impl Built {
 
     /// Puts it into the world, all at once. The chunks must be there.
     pub fn build(&self) -> Result<(), String> {
+        (0..Built::STEPS).try_for_each(|n| self.build_step(n))
+    }
+
+    pub const STEPS: u8 = 3;
+
+    /// One step of it, for a tick each.
+    pub fn build_step(&self, step: u8) -> Result<(), String> {
+        match step {
+            0 => self.make_room(),
+            1 => self.place(),
+            _ => self.fill_under(),
+        }
+    }
+
+    fn make_room(&self) -> Result<(), String> {
         let (a, b) = self.bounds();
         let d = self.dim();
         // Nothing hangs over it: the land above is taken away, trees too.
@@ -268,7 +332,11 @@ impl Built {
                 server::fill_blocks(low, d.block(low.x, b.y + 8, low.z), "minecraft:air")?;
             }
         }
-        self.place()?;
+        Ok(())
+    }
+
+    fn fill_under(&self) -> Result<(), String> {
+        let d = self.dim();
         if matches!(self.plan.as_str(), "unwritten" | "pond") {
             return Ok(());
         }
@@ -286,29 +354,18 @@ impl Built {
 /// Whether something is built there, as a village of the game's own: so many columns that the land
 /// did not make. Paths and a lamp of our own do not count. (What players may have built is for
 /// `taken` to say.)
-pub fn settled(d: Dimension, x: i32, z: i32, half: i32, step: usize, most: u32) -> bool {
-    let mut found = 0;
-    for u in (-half..=half).step_by(step) {
-        for v in (-half..=half).step_by(step) {
-            let Some(g) = ground(d, x + u, z + v).filter(|g| g.built) else { continue };
-            if !matches!(short(&server::get_block(d.block(x + u, g.y, z + v))), "dirt_path" | "lantern") {
-                found += 1;
-                if found >= most {
-                    return true;
-                }
-            }
-        }
-    }
-    false
+pub fn settled(land: &Survey, d: Dimension, x: i32, z: i32, half: i32, step: usize, most: usize) -> bool {
+    let built = columns(x, z, half, step).filter_map(|(x, z)| land.ground(d, x, z).filter(|g| g.built).map(|g| d.block(x, g.y, z)));
+    built.filter(|at| !matches!(short(&server::get_block(*at)), "dirt_path" | "lantern")).take(most).count() >= most
 }
 
 /// Whether old land may have something of a player's in it. This errs on the safe side: a log may
 /// be a wall, and so may a step in the ground. Only a flat hut of plain earth passes for land.
-pub fn suspicious(d: Dimension, x: i32, z: i32, half: i32) -> bool {
+pub fn suspicious(land: &Survey, d: Dimension, x: i32, z: i32, half: i32) -> bool {
     let (mut low, mut high) = (i32::MAX, i32::MIN);
     for u in -half..=half {
         for v in -half..=half {
-            let Some(g) = ground(d, x + u, z + v) else { return true };
+            let Some(g) = land.ground(d, x + u, z + v) else { return true };
             (low, high) = (low.min(g.y), high.max(g.y));
             let top = server::highest_block(d, x + u, z + v).unwrap_or(g.y);
             if g.built || high - low > 4 || (g.y + 1..=top).any(|y| { let b = server::get_block(d.block(x + u, y, z + v)); short(&b).ends_with("_log") || short(&b).ends_with("_wood") }) {
@@ -320,44 +377,50 @@ pub fn suspicious(d: Dimension, x: i32, z: i32, half: i32) -> bool {
 }
 
 /// Fells the trees round a place, so that one sees the village for the wood. What is left of
-/// the crowns of trees further out decays by itself. Only so many `rows` at once: all of it is
-/// too much for one tick.
-pub fn clearing(d: Dimension, x: i32, z: i32, trunks: f64, crowns: f64, rows: std::ops::Range<i32>, free: &dyn Fn(i32, i32) -> bool) {
-    let r = trunks.ceil() as i32;
-    for u in rows {
-        for v in -r..=r {
-            let far = (u as f64).hypot(v as f64);
-            if far > trunks || !free(x + u, z + v) {
-                continue;
+/// the crowns of trees further out decays by itself. All of it is too much for one tick: it goes on
+/// from the column `from`, and says where to go on. None: it is done.
+pub fn clearing(d: Dimension, x: i32, z: i32, trunks: f64, crowns: f64, from: usize, free: &dyn Fn(i32, i32) -> bool, watch: &Watch) -> Option<usize> {
+    for (n, (cx, cz)) in columns(x, z, trunks.ceil() as i32, 1).enumerate().skip(from) {
+        let far = ((cx - x) as f64).hypot((cz - z) as f64);
+        if far > trunks || !free(cx, cz) {
+            continue;
+        }
+        if watch.is_over() {
+            return Some(n);
+        }
+        let Some(top) = server::highest_block(d, cx, cz) else { continue };
+        for y in (top - 40..=top).rev() {
+            let at = d.block(cx, y, cz);
+            let block = server::get_block(at);
+            let id = short(&block);
+            if !above_ground(id) {
+                break;
             }
-            let Some(top) = server::highest_block(d, x + u, z + v) else { continue };
-            for y in (top - 40..=top).rev() {
-                let at = d.block(x + u, y, z + v);
-                let block = server::get_block(at);
-                let id = short(&block);
-                if !above_ground(id) {
-                    break;
-                }
-                let wood = id.ends_with("_log") || id.ends_with("_wood") || id.ends_with("mushroom_stem");
-                let crown = id.ends_with("_leaves") || id.ends_with("mushroom_block") || matches!(id, "vine" | "snow" | "bee_nest" | "cocoa");
-                if wood || crown && far <= crowns {
-                    let _ = server::set_block(at, "minecraft:air");
-                }
+            let wood = id.ends_with("_log") || id.ends_with("_wood") || id.ends_with("mushroom_stem");
+            let crown = id.ends_with("_leaves") || id.ends_with("mushroom_block") || matches!(id, "vine" | "snow" | "bee_nest" | "cocoa");
+            if wood || crown && far <= crowns {
+                let _ = server::set_block(at, "minecraft:air");
             }
         }
     }
+    None
+}
+
+/// How far apart the columns are that `judge` looks at.
+pub fn judged(half: i32) -> usize {
+    (half / 3).max(2) as usize
 }
 
 /// How well some ground is suited: its height, and the worse the higher the number.
-pub fn judge(d: Dimension, x: i32, z: i32, half: i32) -> Option<(i32, f64)> {
+pub fn judge(land: &Survey, d: Dimension, x: i32, z: i32, half: i32) -> Option<(i32, f64)> {
     let mut heights = Vec::new();
     let mut bad = 0.0;
-    let step = (half / 3).max(2);
+    let step = judged(half) as i32;
     let mut u = -half;
     while u <= half {
         let mut v = -half;
         while v <= half {
-            let g = ground(d, x + u, z + v)?;
+            let g = land.ground(d, x + u, z + v)?;
             heights.push(g.y);
             bad += if g.wet { 6.0 } else { 0.0 } + if g.built { 40.0 } else { 0.0 };
             v += step;

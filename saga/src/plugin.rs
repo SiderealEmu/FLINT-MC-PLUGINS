@@ -1146,18 +1146,7 @@ impl Saga {
         if self.config.story.begins_by_itself || self.saves.values().any(|s| s.welcomed) {
             self.village.look_for_home(&self.config);
         }
-        match self.village.work(&self.story) {
-            Some(Stands::Hearth) => {
-                self.raise_stone();
-                for h in &HOUSES {
-                    if self.saves.values().any(|s| s.is_done(h.after)) {
-                        self.want_house(h);
-                    }
-                }
-            }
-            Some(Stands::House(name)) => self.finished(&name),
-            Some(Stands::Plot | Stands::Site) | None => {}
-        }
+        self.raise();
         if self.village.at_work() {
             for h in &HOUSES {
                 let paid = self.saves.values().map(|s| s.paid(&self.story, h)).max().unwrap_or(0);
@@ -1171,6 +1160,22 @@ impl Saga {
             if gone != self.gone {
                 self.gone = gone;
             }
+        }
+    }
+
+    /// Goes on with what the village is getting.
+    fn raise(&mut self) {
+        match self.village.work(&self.story) {
+            Some(Stands::Hearth) => {
+                self.raise_stone();
+                for h in &HOUSES {
+                    if self.saves.values().any(|s| s.is_done(h.after)) {
+                        self.want_house(h);
+                    }
+                }
+            }
+            Some(Stands::House(name)) => self.finished(&name),
+            Some(Stands::Plot | Stands::Site) | None => {}
         }
     }
 
@@ -2054,6 +2059,8 @@ impl Plugin for Saga {
         self.echoes.beat(now);
         if self.beat.is_multiple_of(SECOND) {
             self.second(&players, now);
+        } else if self.village.is_ready() {
+            self.raise();
         }
         Outcome::Allow
     }

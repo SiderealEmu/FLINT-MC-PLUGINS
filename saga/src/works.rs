@@ -413,7 +413,11 @@ pub fn missing(b: &Built) -> usize {
 /// What has to be dug away, from the top, and filled up, from the bottom, before a floor can lie.
 fn ground(h: &House, b: &Built) -> VecDeque<(BlockPos, String)> {
     let mut dig = Vec::new();
+    let mut tops = HashMap::new();
     for at in b.above() {
+        if at.y > *tops.entry((at.x, at.z)).or_insert_with(|| server::highest_block(at.dimension, at.x, at.z).unwrap_or(i32::MAX)) {
+            continue;
+        }
         let there = server::get_block(at);
         if !matches!(land::short(&there), "air" | "cave_air") {
             dig.push((at, "minecraft:air".to_string()));
