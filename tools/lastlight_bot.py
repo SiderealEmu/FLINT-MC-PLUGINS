@@ -157,6 +157,21 @@ def seals(op):
     op.use_on(*at, face=2)
     op.pump(0.4)
     expect(raw(op, "will be back in"), "after a win the seal sleeps for some days")
+    # Flint tells the plugin where lodestones are: what it hears has to follow them as they come and go.
+    x, y, z = at
+    op.run("gamemode survival @s", 0.2)
+    hold(op, "minecraft:diamond_pickaxe")
+    op.seen.clear()
+    dig(op, x, y, z, 2.5)
+    expect(raw(op, "The seal does not move") and is_block(op, x, y, z, "minecraft:lodestone"), "nobody digs a seal out")
+    op.run(f"setblock {x} {y} {z} minecraft:air", 0.5)
+    op.run(f"setblock {x} {y} {z} minecraft:lodestone", 0.3)
+    hold(op, "minecraft:air")
+    op.seen.clear()
+    op.use_on(*at, face=2)
+    op.pump(0.4)
+    expect(raw(op, "will be back in"), "a seal that was gone and is back hears a touch again")
+    op.run("gamemode creative @s", 0.1)
     tough(op, False)
 
 
