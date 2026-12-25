@@ -281,6 +281,7 @@ impl Homegrown {
             let (from, to) = (glass.offset(-reach[0], -4, -reach[2]), glass.offset(reach[0], reach[1], reach[2]));
             let area = BlockArea::read(from, to)?;
             let kinds = area.palette.iter().map(|b| self.kind(b)).collect();
+            let snow: Vec<bool> = area.palette.iter().map(|b| id_of(b) == "minecraft:snow").collect();
             let grid = Grid { size: [area.width as i32, area.height as i32, area.depth as i32], kinds, blocks: area.blocks };
             let there = |c: [i32; 3]| from.offset(c[0], c[1], c[2]);
             let start = [reach[0], 4, reach[2]];
@@ -288,11 +289,30 @@ impl Homegrown {
                 let p = there(c);
                 server::highest_block(p.dimension, p.x, p.z).is_some_and(|y| y > p.y)
             });
+            // Not even daylight comes through a layer of snow, so a greenhouse keeps its glass free of it.
+            let mut swept = false;
+            if let Room::Closed(f) = &room
+                && f.glass >= house::GLASS
+            {
+                for c in &f.panes {
+                    let over = [c[0], c[1] + 2, c[2]];
+                    if grid.id(over).is_some_and(|n| snow[n as usize]) {
+                        swept |= server::set_block(there(over), "minecraft:air").is_ok();
+                    }
+                }
+            }
             let found = match room {
                 Room::TooLarge => Found::TooLarge,
                 Room::Leaks(c) => Found::Leaks(there(c)),
                 Room::Closed(f) if f.glass < house::GLASS => Found::Dark(f.glass),
-                Room::Closed(f) if !f.top.is_some_and(|c| there(c).light().is_some_and(|l| l.sky >= 12)) => Found::NoSky,
+                Room::Closed(f) if !f.panes.iter().any(|c| there(*c).light().is_some_and(|l| l.sky >= 12)) => {
+                    // The light takes a moment to come back. What was known goes on until then.
+                    if swept {
+                        self.after(10, Later::Look { house: glass });
+                        return Err("the light is coming back".into());
+                    }
+                    Found::NoSky
+                }
                 Room::Closed(f) => Found::Good { cells: f.cells.iter().map(|c| there(*c)).map(|p| (p.x, p.y, p.z)).collect(), warm: f.warm, glass: f.glass },
             };
             let done = !matches!(found, Found::TooLarge);

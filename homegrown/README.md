@@ -9,7 +9,7 @@ Farming with more to it, alike on Java and Bedrock, with nothing to install.
 - **Seasons**: with a plugin that makes seasons, every crop grows in its own only, the game's too. Frost and hail kill
   tender plants under the open sky.
 - **Greenhouses**: any closed room with at least half of its ceiling of glass and daylight above it. Everything
-  grows in it all year. A weather glass inside says whether it is closed, and where it is not.
+  grows in it all year, and snow on its glass, which would keep the light out, melts. A weather glass inside says whether it is closed, and where it is not.
 - **Soil** that tires of the same crop, and compost that makes it new.
 - **Sprinklers** that keep 13 by 13 blocks of farmland wet, with water beside or below them.
 - **The Farmer's Almanac** (`/crops`, or the book): what grows here now, and on a plant, why it does not.

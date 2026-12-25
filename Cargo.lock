@@ -415,7 +415,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.31"
+version = "0.1.32"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
@@ -463,11 +463,12 @@ dependencies = [
 
 [[package]]
 name = "homegrown"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims-115",
  "feats-115",
  "flint-plugin 0.115.0",
+ "impact",
  "panels-115",
  "serde",
  "serde_json",
