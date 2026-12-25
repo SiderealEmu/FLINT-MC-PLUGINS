@@ -1,8 +1,8 @@
 //! Which of all the lights a player is told of. Every light is work for their game, which lights the
 //! land around it anew each time one moves, so those that would show nothing are left out.
 
-use flint_plugin::{BlockPos, Location, Turn, Vec3};
-use std::collections::HashMap;
+use flint_plugin::{BlockPos, Dimension, Location, Turn, Vec3};
+use std::cmp::Reverse;
 
 /// A light in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,17 +13,25 @@ pub struct Light {
     pub of: Option<i32>,
 }
 
+/// Any order of dimensions.
+fn dimension(d: Dimension) -> u64 {
+    match d {
+        Dimension::Overworld => 0,
+        Dimension::Nether => 1,
+        Dimension::TheEnd => 2,
+        Dimension::Other(n) => 3 + n as u64,
+    }
+}
+
 /// One light for each place, and none beside another that is brighter there anyway: a heap of
 /// torches is one light. (A player's own light counts for nobody else, who may not see them.)
-pub fn thin(lights: Vec<Light>) -> Vec<Light> {
+pub fn thin(mut lights: Vec<Light>) -> Vec<Light> {
     const NEAR: i32 = 3;
-    let mut at: HashMap<(BlockPos, Option<i32>), u8> = HashMap::new();
-    for l in lights {
-        let level = at.entry((l.pos, l.of)).or_default();
-        *level = l.level.max(*level);
-    }
-    let mut all: Vec<Light> = at.into_iter().map(|((pos, of), level)| Light { pos, level, of }).collect();
-    all.sort_unstable_by_key(|l| (l.pos.x, l.pos.y, l.pos.z, l.of));
+    let place = |l: &Light| (l.pos.x, l.pos.y, l.pos.z, l.of, dimension(l.pos.dimension));
+    lights.sort_unstable_by_key(|l| (place(l), Reverse(l.level)));
+    // (The first of a place is its brightest.)
+    lights.dedup_by_key(|l| place(l));
+    let all = lights;
     let outshone = |i: usize| {
         let l = all[i];
         let back = all[..i].iter().rev().take_while(|o| l.pos.x - o.pos.x <= NEAR);
@@ -37,25 +45,26 @@ pub fn thin(lights: Vec<Light>) -> Vec<Light> {
 }
 
 /// What one player is shown: within `reach`, at most `most`, their own light first and then the nearest.
-/// In the order of their places, so that the same lights are the same list.
+/// In the order of their places, in which `thin` gives them, so that the same lights are the same list.
 pub fn for_player(lights: &[Light], me: i32, eye: &Location, reach: f64, most: usize, sees: impl Fn(i32) -> bool) -> Vec<(BlockPos, u8)> {
     let far = |l: &Light| {
         let d = [l.pos.x as f64 + 0.5 - eye.x, l.pos.y as f64 + 0.5 - eye.y, l.pos.z as f64 + 0.5 - eye.z];
         d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
     };
-    let mut near: Vec<(f64, &Light)> = lights
-        .iter()
-        .filter(|l| l.pos.dimension == eye.dimension)
-        .map(|l| (if l.of == Some(me) { -1.0 } else { far(l) }, l))
-        .filter(|(d, l)| *d <= reach * reach && l.of.is_none_or(|p| p == me || sees(p)))
-        .collect();
-    if near.len() > most {
-        near.sort_by(|a, b| a.0.total_cmp(&b.0));
-        near.truncate(most);
+    // How far away, and the which of `lights`.
+    let mut near: Vec<(f64, usize)> = Vec::with_capacity(lights.len());
+    for (i, l) in lights.iter().enumerate().filter(|(_, l)| l.pos.dimension == eye.dimension) {
+        let d = if l.of == Some(me) { -1.0 } else { far(l) };
+        if d <= reach * reach && l.of.is_none_or(|p| p == me || sees(p)) {
+            near.push((d, i));
+        }
     }
-    let mut out: Vec<(BlockPos, u8)> = near.into_iter().map(|(_, l)| (l.pos, l.level)).collect();
-    out.sort_unstable_by_key(|(p, level)| (p.x, p.y, p.z, *level));
-    out
+    if near.len() > most {
+        near.select_nth_unstable_by(most, |a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        near.truncate(most);
+        near.sort_unstable_by_key(|n| n.1);
+    }
+    near.into_iter().map(|(_, i)| (lights[i].pos, lights[i].level)).collect()
 }
 
 /// A lamp of a ship, where it is before any turn.
@@ -63,7 +72,7 @@ pub type Lamp = ([i32; 3], u8);
 
 /// The lamps that stand for all of a ship's: the brightest, and none close to another. At most `most`.
 pub fn lamps(mut all: Vec<Lamp>, most: usize) -> Vec<Lamp> {
-    all.sort_by_key(|(at, level)| (std::cmp::Reverse(*level), *at));
+    all.sort_by_key(|(at, level)| (Reverse(*level), *at));
     let mut apart = 2;
     loop {
         let mut out: Vec<Lamp> = Vec::new();
@@ -93,7 +102,6 @@ pub fn turned(at: &Location, t: &Turn, p: [i32; 3]) -> Vec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flint_plugin::Dimension;
 
     fn light(x: i32, level: u8) -> Light {
         Light { pos: BlockPos::new(x, 64, 0), level, of: None }
@@ -121,6 +129,7 @@ mod tests {
         let mut all: Vec<Light> = (0..10).map(|x| light(x * 5, 10)).collect();
         all.push(Light { of: Some(1), ..light(-1, 14) });
         all.push(Light { of: Some(2), ..light(-3, 14) });
+        let all = thin(all);
         let xs = |most, reach, sees: bool| for_player(&all, 1, &eye(20.0), reach, most, |_| sees).iter().map(|(p, _)| p.x).collect::<Vec<_>>();
         assert_eq!(xs(3, 48.0, true), [-1, 15, 20]);
         assert_eq!(xs(50, 6.0, true), [-1, 15, 20, 25]);
