@@ -12,7 +12,8 @@ pictures.
 
 The clouds have rounder, bigger groups than the game's own. The pattern (`tools/gen_clouds.py`) is the same picture for
 every player, with or without the mod, because a Bedrock pack can change nothing else about them. So nothing else is
-changed on Java either: both editions are meant to look alike.
+changed on Java either: both editions are meant to look alike. Where [Cumulus](../cumulus) draws clouds of its own,
+Daybreak leaves the pattern out, from the second start on.
 
 Java players turn the look off with K, and it stays off the next time. Quality has four levels in Iris' screen.
 
