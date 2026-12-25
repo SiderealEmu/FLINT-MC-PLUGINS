@@ -13,6 +13,9 @@
 
 pub mod coast;
 pub mod config;
+/// (The crate itself is built for another version of Flint's API.)
+#[path = "../../crowd/src/lib.rs"]
+pub mod crowd;
 pub mod plugin;
 pub mod ride;
 pub mod swell;
