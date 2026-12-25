@@ -11,6 +11,6 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # (Newer than what most others are built with: 0.113 shows players lights that are not in the world.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "9557f5987b3c3b19a8079a166de02e902147cf73" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "0adc5773deff76df21eb27077ea25c231d60117e" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
