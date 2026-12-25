@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",

@@ -32,14 +32,15 @@ pub fn goes_with(all: &[PluginStanding], id: &str) -> Vec<String> {
 }
 
 /// The plugin a player means: its id, the name it goes by, or the start of either.
-pub fn find<'a>(all: &'a [PluginStanding], name_of: impl Fn(&'a PluginStanding) -> String, asked: &str) -> Option<&'a PluginStanding> {
+pub fn find<'a>(all: &[&'a PluginStanding], name_of: impl Fn(&'a PluginStanding) -> String, asked: &str) -> Option<&'a PluginStanding> {
     let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
     let asked = plain(asked);
     if asked.is_empty() {
         return None;
     }
     let names = |p: &'a PluginStanding| [plain(&p.info.id), plain(&name_of(p))];
-    all.iter().find(|p| names(p).contains(&asked)).or_else(|| all.iter().find(|p| names(p).iter().any(|n| n.starts_with(&asked))))
+    let mut each = all.iter().copied();
+    each.clone().find(|p| names(p).contains(&asked)).or_else(|| each.find(|p| names(p).iter().any(|n| n.starts_with(&asked))))
 }
 
 #[cfg(test)]
@@ -88,7 +89,7 @@ pub mod tests {
     fn plugins_are_found_by_what_people_type() {
         let all = [plugin("uniquemobs", PluginState::Running, &[], &[]), plugin("create", PluginState::Running, &[], &[])];
         let name = |p: &PluginStanding| if p.info.id == "uniquemobs" { "Unique Mobs".to_string() } else { "Create".to_string() };
-        let id = |asked: &str| find(&all, name, asked).map(|p| p.info.id.as_str());
+        let id = |asked: &str| find(&all.each_ref(), name, asked).map(|p| p.info.id.as_str());
         assert_eq!(id("Unique Mobs"), Some("uniquemobs"));
         assert_eq!(id("cre"), Some("create"));
         assert_eq!((id("x"), id("")), (None, None));

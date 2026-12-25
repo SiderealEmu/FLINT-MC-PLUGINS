@@ -210,7 +210,7 @@ mod tests {
         let pages = Pages::new();
         let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
         let tutorials = crate::tutorials::Tutorials::new();
-        let menu = |hidden: &[String]| Menu { all: &all, problems: &[], pages: &pages, tutorials: &tutorials, hidden, viewer, g_key: true, emote: None, may_use: &|c| c.op_level == 0 }.show(&At::Menu);
+        let menu = |hidden: &[String]| Menu { all: &all, problems: &Vec::new, pages: &pages, tutorials: &tutorials, hidden, viewer, g_key: true, emote: None, may_use: &|c| c.op_level == 0 }.show(&At::Menu);
         let shown = menu(&[]);
         let Body::Wide(cards) = &shown.panel.body else { panic!("not cards") };
         assert_eq!(cards.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Minimap", "Skills", "Whatsit"]);
@@ -223,7 +223,7 @@ mod tests {
         let pages = Pages::new();
         let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
         let tutorials = crate::tutorials::Tutorials::new();
-        let ways = |emote| Menu { all: &[], problems: &[], pages: &pages, tutorials: &tutorials, hidden: &[], viewer, g_key: true, emote, may_use: &|_| true }.show(&At::Ways);
+        let ways = |emote| Menu { all: &[], problems: &Vec::new, pages: &pages, tutorials: &tutorials, hidden: &[], viewer, g_key: true, emote, may_use: &|_| true }.show(&At::Ways);
         let switch = |emote| ways(emote).acts.into_iter().find_map(|(_, a)| if let Act::Emote(on) = a { Some(on) } else { None });
         assert_eq!([switch(None), switch(Some(true)), switch(Some(false))], [None, Some(false), Some(true)]);
     }
