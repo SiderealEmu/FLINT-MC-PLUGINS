@@ -220,7 +220,18 @@ def main():
     keys(FORWARD, 9.0)
     stopped = ship()
     expect(stopped and x + 2 <= stopped[1] < x + 14, f"a wall stops her ({now} -> {stopped})")
-    op.run(f"fill {x + 14} {y - 6} {z - 14} {x + 14} {y + 14} {z + 14} air", 0.8)
+    op.run(f"fill {x + 14} {y - 6} {z - 14} {x + 14} {y + 14} {z + 14} air", 1.5)
+    # What she found in her way before, or did not, is as it is now.
+    keys(FORWARD, 6.0)
+    op.pump(1.0)
+    past = ship()
+    expect(past and past[1] >= x + 18, f"she goes on once it is gone ({stopped} -> {past})")
+    behind = past[1] - 12
+    op.run(f"fill {behind} {y - 6} {z - 20} {behind} {y + 14} {z + 20} stone", 1.5)
+    keys(BACK, 9.0)
+    back = ship()
+    expect(back and behind < back[1] <= past[1] - 2, f"a wall where she has just flown stops her too ({past} -> {back}, wall at {behind})")
+    op.run(f"fill {behind} {y - 6} {z - 20} {behind} {y + 14} {z + 20} air", 0.8)
 
     # 5. Sinking to the ground and docking there, a quarter turn round.
     keys(SPRINT, 12.0)
