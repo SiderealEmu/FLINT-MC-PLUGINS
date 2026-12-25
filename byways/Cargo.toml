@@ -1,6 +1,6 @@
 [package]
 name = "byways"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Byways for Flint: about forty chance encounters on the road, each with its own people, its own rules and its own end"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { workspace = true }
 feats = { workspace = true }
 flint-plugin = { workspace = true }
 panels = { workspace = true }

@@ -15,3 +15,4 @@ pub mod shape;
 pub mod sky;
 
 flint_plugin::export!(plugin::Cumulus);
+impact::stated!();

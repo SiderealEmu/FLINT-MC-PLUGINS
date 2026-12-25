@@ -1,6 +1,6 @@
 [package]
 name = "caldera"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Volcanoes that erupt: smoke, ash and lightning, flying rocks, and lava that finds its way down and burns what is in it"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { workspace = true }
 # (Newer than what most others are built with: 0.126 runs commands without telling operators, 0.12x shakes the view.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }
 serde = { version = "1", features = ["derive"] }

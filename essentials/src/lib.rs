@@ -22,3 +22,4 @@ mod world;
 pub use plugin::Essentials;
 
 flint_plugin::export!(Essentials);
+impact::stated!();

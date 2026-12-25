@@ -27,3 +27,4 @@ pub mod rng;
 pub const ID: &str = "armsmaster";
 
 flint_plugin::export!(plugin::Armsmaster);
+impact::stated!();

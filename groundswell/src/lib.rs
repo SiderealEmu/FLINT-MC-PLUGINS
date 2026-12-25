@@ -26,3 +26,4 @@ pub mod water;
 pub mod wind;
 
 flint_plugin::export!(plugin::Groundswell);
+impact::stated!();

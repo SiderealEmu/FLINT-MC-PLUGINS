@@ -98,6 +98,7 @@ def main():
     n = Menu(op).open("guide")
     expect("Manage plugins" in n.names() and "On" in n.body, f"an operator sees how each is doing ({n.names()}, {n.body!r})")
     n.pick("Maps")
+    expect("Impact on the server: " in n.body, f"how heavy it is ({n.body[:200]!r})")
     expect("maps.wasm" in n.body and "Switch off" in n.names(), f"and may switch it ({n.body[:80]!r}, {n.names()})")
     n.pick("Switch off")
     expect(n.title == "SWITCH MAPS OFF?", f"after a question ({n.title})")

@@ -16,3 +16,4 @@ pub mod ship;
 pub mod store;
 
 flint_plugin::export!(plugin::Tidewright);
+impact::stated!();
