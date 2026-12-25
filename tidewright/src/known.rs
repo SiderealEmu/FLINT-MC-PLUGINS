@@ -127,9 +127,27 @@ type Key = (u8, i32, i32, i32);
 struct Piece {
     key: Key,
     ways: [Option<Way>; (SIDE * SIDE * SIDE) as usize],
+    /// Those of them known to be open: a bit for each height, column by column.
+    open: [u8; (SIDE * SIDE) as usize],
 }
 
 impl Piece {
+    fn new(key: Key) -> Piece {
+        Piece { key, ways: [None; _], open: [0; _] }
+    }
+
+    fn way(&self, at: Cell) -> Option<Way> {
+        let [x, y, z] = at.map(|v| v.rem_euclid(SIDE));
+        self.ways[(x + SIDE * (z + SIDE * y)) as usize]
+    }
+
+    fn set(&mut self, at: Cell, way: Way) {
+        let [x, y, z] = at.map(|v| v.rem_euclid(SIDE));
+        self.ways[(x + SIDE * (z + SIDE * y)) as usize] = Some(way);
+        let column = &mut self.open[(x + SIDE * z) as usize];
+        *column = *column & !(1 << y) | u8::from(way == Way::Open) << y;
+    }
+
     /// The tick of a second in which it is forgotten. Neighbours have different ones, so that a
     /// ship does not ask for all that is round her at once.
     fn turn(&self) -> u64 {
@@ -170,18 +188,17 @@ impl Default for Known {
 }
 
 impl Known {
-    fn slot(&mut self, dimension: u8, at: Cell) -> &mut Option<Way> {
+    fn piece(&mut self, dimension: u8, at: Cell) -> &mut Piece {
         let [x, y, z] = at.map(|v| v.div_euclid(SIDE));
         let key = (dimension, x, y, z);
         let recent = &mut self.recent[((x & 3) + 4 * (z & 3) + 16 * (y & 3)) as usize];
         if self.pieces.get(*recent).is_none_or(|p| p.key != key) {
             *recent = *self.index.entry(key).or_insert_with(|| {
-                self.pieces.push(Piece { key, ways: [None; _] });
+                self.pieces.push(Piece::new(key));
                 self.pieces.len() - 1
             });
         }
-        let [x, y, z] = at.map(|v| v.rem_euclid(SIDE));
-        &mut self.pieces[*recent].ways[(x + SIDE * (z + SIDE * y)) as usize]
+        &mut self.pieces[*recent]
     }
 
     /// A ship is about to look at many places from `lo` to `hi`, most of them more than once.
@@ -202,11 +219,11 @@ impl Known {
         if let Some(way) = pane.and_then(|i| self.window.ways[i]) {
             return way;
         }
-        let way = match *self.slot(dimension, at) {
+        let way = match self.piece(dimension, at).way(at) {
             Some(way) => way,
             None => {
                 let way = self.kind(&look()).way;
-                *self.slot(dimension, at) = Some(way);
+                self.piece(dimension, at).set(at, way);
                 way
             }
         };
@@ -216,8 +233,23 @@ impl Known {
         way
     }
 
+    /// Whether every place of a column from height `lo` to `hi` is open. Stops at the first that is not.
+    pub fn all_open(&mut self, dimension: u8, [x, z]: [i32; 2], lo: i32, hi: i32, look: impl Fn(Cell) -> String) -> bool {
+        let mut y = lo;
+        while y <= hi {
+            let top = (y.div_euclid(SIDE) * SIDE + SIDE - 1).min(hi);
+            let bits = u8::MAX << y.rem_euclid(SIDE) & u8::MAX >> (SIDE - 1 - top.rem_euclid(SIDE));
+            let open = self.piece(dimension, [x, y, z]).open[(x.rem_euclid(SIDE) + SIDE * z.rem_euclid(SIDE)) as usize];
+            if open & bits != bits && !(y..=top).all(|y| self.way(dimension, [x, y, z], || look([x, y, z])) == Way::Open) {
+                return false;
+            }
+            y = top + 1;
+        }
+        true
+    }
+
     pub fn set(&mut self, dimension: u8, at: Cell, way: Way) {
-        *self.slot(dimension, at) = Some(way);
+        self.piece(dimension, at).set(at, way);
         if let Some(i) = self.window.at(dimension, &at) {
             self.window.ways[i] = Some(way);
         }
@@ -291,6 +323,27 @@ mod tests {
             let n = asked.values().filter(|t| t.contains(&tick)).count();
             assert!(n <= cells.len() / 4, "{n} of {} at once", cells.len());
         }
+    }
+
+    #[test]
+    fn columns_are_open_where_all_their_places_are() {
+        let mut k = Known::default();
+        let what = |c: Cell| if c == [3, -9, -2] { STONE } else if c == [3, 12, -2] { "minecraft:lily_pad" } else { WATER };
+        for _ in 0..2 {
+            for lo in -20..20 {
+                for hi in lo..20 {
+                    let open = !(lo..=hi).any(|y| y == -9 || y == 12);
+                    assert_eq!(k.all_open(0, [3, -2], lo, hi, |c| what(c).into()), open, "{lo} to {hi}");
+                    assert!(k.all_open(0, [4, -2], lo, hi, |c| what(c).into()));
+                }
+            }
+        }
+        // What is known is not asked for again.
+        assert!(k.all_open(0, [3, -2], -8, 11, |_| panic!("known")));
+        k.set(0, [3, 12, -2], Way::Open);
+        assert!(k.all_open(0, [3, -2], -8, 12, |_| panic!("known")));
+        k.set(0, [3, 0, -2], Way::Blocked);
+        assert!(!k.all_open(0, [3, -2], -8, 12, |_| panic!("known")));
     }
 
     #[test]

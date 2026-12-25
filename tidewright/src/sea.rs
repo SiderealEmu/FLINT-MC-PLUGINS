@@ -346,12 +346,8 @@ pub fn steer(rig: &Rig, m: &mut Motion, trim: &mut Trim, helm: Helm, drive: &Dri
 /// water a tick they let in all together.
 pub fn strain(hull: &Hull, up: f64) -> (usize, Option<Cell>, f64) {
     let (mut n, mut worst, mut most, mut leak) = (0, None, 0.0, 0.0);
-    for c in &hull.skin {
-        let s = &hull.blocks[c];
-        if !blocks::is_tight(s) {
-            continue;
-        }
-        let over = up - c[1] as f64 - blocks::rated(s);
+    for (c, bears) in &hull.bears {
+        let over = up - c[1] as f64 - bears;
         if over > 0.0 {
             n += 1;
             leak += 0.002 + 0.0005 * over;
