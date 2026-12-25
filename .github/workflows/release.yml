@@ -42,8 +42,8 @@ jobs:
       FLINT_TESTED: e3bc157f
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
-      # things out while the plugins are built.
-      HOLD_BACK: testbench
+      # things out while the plugins are built. torchlight: until a public Flint has plugin API 0.113.
+      HOLD_BACK: testbench torchlight
     steps:
       - uses: actions/checkout@v4
 
