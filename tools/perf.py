@@ -3,6 +3,8 @@
 
     tools/perf.py <flint tools folder> run <plugin> <name>=<flint binary>,<folder with the .wasm files> ...
                   [--rounds 3] [--out results.json] [--keep folder]
+    tools/perf.py <flint tools folder> spread <a,b,c or none or all> ... --build <name>=<flint>,<folder>
+                  [--rounds 3] [--out results.json]
     tools/perf.py row <results.json> <base> <new> [--old row.json] [--note "what was done"]
     tools/perf.py list
 
@@ -26,6 +28,11 @@ What is told for each build is the median of its rounds:
   drawn, behind  for maps: the chunks drawn since the start, and the tiles that still wait for some
   events     the calls behind it: [calls, us in all, longest us]
 Flint tells hundredths of a millisecond, so what is below 20 us a tick is hardly more than nothing.
+
+`spread` is for what no clock of a plugin shows. Flint ticks one world on several cores when players are far
+apart, and a plugin that wants to know something at the wrong moment brings it all back to one core. Thirty
+players stand 512 blocks from each other, each with eighty mobs, a field and some redstone, and what counts is `mspt`, the
+whole server's tick, with each of the sets of plugins named: `none` against `<plugin>`, or `all`.
 
 `row` turns the results into what the page of all plugins shows of this one: the new measurement
 beside the ones before, which `--old` holds.
@@ -74,13 +81,18 @@ def offline(name):
 class Scene:
     """One server with one scene on it."""
 
-    def __init__(self, tools, flint, wasm, plugins, folder, level="flat", layers="{}"):
+    def __init__(self, tools, flint, wasm, plugins, folder, level="flat", layers="{}", settings={}):
         self.tools, self.folder, self.port = tools, folder, free_port()
         self.players, self.jobs, self.over = [], [], threading.Event()
         self.failed = []
         os.makedirs(f"{folder}/plugins")
         for p in plugins:
             shutil.copy(f"{wasm}/{p}.wasm", f"{folder}/plugins/")
+        for p, text in settings.items():
+            if p in plugins:
+                os.makedirs(f"{folder}/plugins/{p}")
+                with open(f"{folder}/plugins/{p}/config.toml", "w") as f:
+                    f.write(text)
         with open(f"{folder}/ops.json", "w") as f:
             json.dump([{"uuid": offline(n), "name": n, "level": 4, "bypassesPlayerLimit": False} for n in OPS], f)
         with open(f"{folder}/flint.toml", "w") as f:
@@ -145,10 +157,10 @@ bind = "127.0.0.1:{free_port()}"
         word = f"done{random.random()}"
         self.ask(f"say {word}", word, 120)
 
-    def crowd(self, bots, mode):
+    def crowd(self, bots, mode, prefix=None):
         """Bots of flint-bench, which cost this machine little."""
         bench = f"{self.tools}/bench/target/release/flint-bench"
-        prefix = f"{mode.split(':')[0]}{len(self.jobs)}n"
+        prefix = prefix or f"{mode.split(':')[0]}{len(self.jobs)}n"
         self.jobs.append(subprocess.Popen([bench, f"127.0.0.1:{self.port}", str(bots), "3600", mode, "50", prefix], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
 
     def player(self):
@@ -190,21 +202,38 @@ bind = "127.0.0.1:{free_port()}"
         said = "".join(re.sub("§.", "", line) for line in self.lines[since:])
         return clock(said, plugin)
 
-    def measure(self, plugin, settle=15):
-        time.sleep(settle)
-        # What the clock remembers has to be from after the scene was set up.
-        time.sleep(MINUTE / 20 + 11)
-        said = {p: told(self.times(p)) for p in (sorted(SCENES) if plugin == "all" else [plugin])}
-        mspt = float(re.search(r"([\d.]+)\s*ms", self.ask("tick query", "Average time per tick")).group(1))
-        used, began = self.worked(), time.time()
-        time.sleep(5)
+    def whole(self):
+        """The whole server's tick, over three quarters of a minute, and its processor time."""
+        time.sleep(15)
+        used, began, ticks = self.worked(), time.time(), []
+        for _ in range(9):
+            time.sleep(5)  # as long as `tick query` looks back
+            ticks.append(self.tick())
         cpu = 100 * (self.worked() - used) / (time.time() - began)
-        rss = int(re.search(r"VmRSS:\s+(\d+)", open(f"/proc/{self.server.pid}/status").read()).group(1)) / 1024
+        self.sound()
+        return {"mspt": round(statistics.mean(ticks), 1), "cpu_pct": round(cpu, 1)}
+
+    def tick(self):
+        return float(re.search(r"([\d.]+)\s*ms", self.ask("tick query", "Average time per tick")).group(1))
+
+    def sound(self):
         broken = [line.strip() for line in self.lines if re.search(r"panicked|stopped and is now disabled", line)]
         if broken or self.failed:
             raise RuntimeError("; ".join(broken + self.failed))
         if any(j.poll() is not None for j in self.jobs):
             raise RuntimeError("the walking players left")
+
+    def measure(self, plugin, settle=15):
+        time.sleep(settle)
+        # What the clock remembers has to be from after the scene was set up.
+        time.sleep(MINUTE / 20 + 11)
+        said = {p: told(self.times(p)) for p in (sorted(SCENES) if plugin == "all" else [plugin])}
+        mspt = self.tick()
+        used, began = self.worked(), time.time()
+        time.sleep(5)
+        cpu = 100 * (self.worked() - used) / (time.time() - began)
+        rss = int(re.search(r"VmRSS:\s+(\d+)", open(f"/proc/{self.server.pid}/status").read()).group(1)) / 1024
+        self.sound()
         whole = {"rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
         if plugin == "maps":
             # It draws for as long as it may: how much it drew by now, and the tiles that wait.
@@ -429,6 +458,19 @@ def byways(s):
         b.pump(1.5)
         b.run(f"byways start {scene}", 0.3)
         s.go_on(b, says(f"byways start {scene}", wait=30.0))
+
+
+def groundswell(s):
+    """Twenty players at sea, boats without anybody, and one that is rowed."""
+    s.con(*RULES)
+    s.crowd(20, "walk")
+    for x, z in spots(20, 60):
+        s.con(f"summon oak_boat {x:.1f} 0 {z:.1f}")
+    b = s.player()
+    b.run("tp @s 40.5 0 40.5", 1.0)
+    b.run('summon oak_boat 40.5 0 40.5 {Tags:["mine"]}', 0.3)
+    b.run("ride @s mount @e[tag=mine,limit=1]", 0.3)
+    s.go_on(b)
 
 
 def guide(s):
@@ -791,6 +833,41 @@ def torchlight(s):
     s.go_on(b, play)
 
 
+def apart(s, players=30, mobs=80, gap=512):
+    """Players far from each other, and something for the game to do around each of them."""
+    s.con(*RULES[:4], "time set midnight")
+    places = [((i % 6 - 3) * gap, (i // 6 - 2) * gap) for i in range(players)]
+
+    def come():
+        since = len(s.lines)
+        s.crowd(players, "walk", "far")
+        end = time.time() + 60
+        while (on := sum("joined the game" in line for line in s.lines[since:])) < players:
+            if time.time() > end:
+                raise RuntimeError(f"only {on} of {players} players came")
+            time.sleep(0.2)
+
+    # A bot walks round the place where it came into the world, and back there if it is moved. So they come twice.
+    come()
+    for i, (x, z) in enumerate(places):
+        s.con(f"tp far{i} {x} {G} {z}")
+    s.settled()
+    first, since = s.jobs.pop(), len(s.lines)
+    first.kill()
+    first.wait()
+    s.wait_for(" left; 0 online", 20, since)
+    come()
+    time.sleep(20)  # until their land is there
+    for x, z in places:
+        for i, (a, b) in enumerate(spots(mobs, 40)):
+            s.con(f"summon {MOBS[i % len(MOBS)]} {x + a:.1f} {G} {z + b:.1f} {{PersistenceRequired:1b}}")
+        # A field that grows, and clocks of two observers that look at each other.
+        s.con(f"fill {x + 10} {G - 1} {z + 10} {x + 25} {G - 1} {z + 25} farmland[moisture=7]", f"fill {x + 10} {G} {z + 10} {x + 25} {G} {z + 25} wheat")
+        for i in range(20):
+            s.con(f"setblock {x - 10 - 3 * (i // 10)} {G} {z + 2 * (i % 10)} observer[facing=east]", f"setblock {x - 9 - 3 * (i // 10)} {G} {z + 2 * (i % 10)} observer[facing=west]")
+    s.settled()
+
+
 def together(s):
     everyday(s)
     s.go_on(s.player())
@@ -798,7 +875,7 @@ def together(s):
 
 # Those that change the land a world is made of, and in which dimension.
 GROUND = {p: "minecraft:overworld" for p in ("fathoms", "landmarks", "pangaea", "townsfolk", "wildlands")} | {"emberdeep": "minecraft:the_nether", "lastlight": "minecraft:the_end"}
-FLAT, LAND, WATER = {}, {"level": "normal"}, {"layers": SEA}
+FLAT, LAND, WATER = {}, {"level": "normal"}, {"layers": SEA, "settings": {"groundswell": "sea_level = -1\n"}}
 # What each plugin's scene is, the world it is in and which other plugins it needs.
 SCENES = {
     "armsmaster": (armsmaster, FLAT, []),
@@ -812,6 +889,7 @@ SCENES = {
     "emotes": (everyday, FLAT, ["guide"]),
     "essentials": (essentials, FLAT, []),
     "fathoms": (fathoms, WATER, []),
+    "groundswell": (groundswell, WATER, []),
     "guide": (guide, FLAT, []),
     "handiwork": (handiwork, FLAT, []),
     "heft": (heft, FLAT, []),
@@ -904,9 +982,39 @@ def play(tools, plugin, flint, wasm, keep, ground=None):
             shutil.rmtree(folder, ignore_errors=True)
 
 
-def median(rounds):
+def spread(o, builds):
+    """The whole server's tick for each set of plugins, with everybody far apart."""
+    cases = [(b, w) for w in o.what for b in builds]
+    rounds = {c: [] for c in cases}
+    for i in range(o.rounds):
+        for b, what in cases[i % len(cases) :] + cases[: i % len(cases)]:
+            flint, wasm = builds[b]
+            plugins = sorted({f[:-5] for f in os.listdir(wasm) if f.endswith(".wasm")}) if what == "all" else [p for p in what.split(",") if p != "none"]
+            folder = tempfile.mkdtemp(prefix="perf_spread_", dir=o.keep)
+            s = None
+            try:
+                s = Scene(o.tools, flint, wasm, plugins, folder)
+                apart(s)
+                r = s.whole()
+            finally:
+                if s:
+                    s.stop()
+                    with open(f"{folder}/server.log", "w") as f:
+                        f.writelines(s.lines)
+                if not o.keep:
+                    shutil.rmtree(folder, ignore_errors=True)
+            rounds[b, what].append(r)
+            print(f"  {b} with {what} round {i + 1}: mspt {r['mspt']}, cpu_pct {r['cpu_pct']}", file=sys.stderr, flush=True)
+    out = {"when": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rounds": o.rounds, "spread": [{"build": b, "with": w} | median(rs, "mspt") for (b, w), rs in rounds.items()]}
+    print(text := json.dumps(out))
+    if o.out:
+        with open(o.out, "w") as f:
+            f.write(text + "\n")
+
+
+def median(rounds, key=None):
     """Of each number; the calls are those of the round in the middle."""
-    key = "tick_us" if "tick_us" in rounds[0] else "land_us"
+    key = key or ("tick_us" if "tick_us" in rounds[0] else "land_us")
     middle = sorted(rounds, key=lambda r: r[key])[(len(rounds) - 1) // 2]
     out = {k: round(statistics.median(r[k] for r in rounds), 1) for k, v in middle.items() if isinstance(v, (int, float))}
     out["spread"] = [min(r[key] for r in rounds), max(r[key] for r in rounds)]
@@ -916,12 +1024,16 @@ def median(rounds):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("tools")
-    a.add_argument("what", choices=["run"])
-    a.add_argument("plugin", choices=[*SCENES, "all"])
-    a.add_argument("builds", nargs="+")
-    a.add_argument("--rounds", type=int, default=3)
-    a.add_argument("--out")
-    a.add_argument("--keep")
+    does = a.add_subparsers(dest="does", required=True)
+    run, far = does.add_parser("run"), does.add_parser("spread")
+    run.add_argument("plugin", choices=[*SCENES, "all"])
+    run.add_argument("builds", nargs="+")
+    far.add_argument("what", nargs="+")
+    far.add_argument("--build", dest="builds", action="append", required=True)
+    for b in (run, far):
+        b.add_argument("--rounds", type=int, default=3)
+        b.add_argument("--out")
+        b.add_argument("--keep")
     o = a.parse_args()
     o.tools = os.path.abspath(o.tools)
     os.environ.setdefault("FLINT_VANILLA_DIR", "/tmp/vanilla")
@@ -951,6 +1063,8 @@ def main():
         name, _, where = b.partition("=")
         flint, _, wasm = where.partition(",")
         builds[name] = (os.path.abspath(flint), os.path.abspath(wasm))
+    if o.does == "spread":
+        return spread(o, builds)
     rounds = {n: [] for n in builds}
     for i in range(o.rounds):
         # Each goes first as often as the others.
