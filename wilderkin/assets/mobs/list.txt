@@ -1,0 +1,82 @@
+doe 1.0 0.50 1.19 idle walk attack hurt death glad graze rest dig call
+stag 1.0 0.56 1.38 idle walk attack hurt death glad graze rest dig call
+moose 1.65 0.52 1.44 idle walk attack hurt death glad graze rest dig call
+boar 1.0 0.62 1.16 idle walk attack hurt death glad graze rest dig call charge paw
+bison 1.15 1.00 1.88 idle walk attack hurt death glad graze rest dig call charge paw
+bear 1.0 0.88 1.50 stand idle walk attack hurt death glad graze rest dig call
+blackbear 1.0 0.69 1.12 stand idle walk attack hurt death glad graze rest dig call
+raccoon 0.75 0.50 0.81 idle walk attack hurt death glad graze rest dig call stand
+badger 0.8 0.62 0.62 idle walk attack hurt death glad graze rest dig call
+skunk 0.72 0.50 0.69 idle walk attack hurt death glad graze rest dig call spray
+hedgehog 0.55 0.62 0.62 idle walk attack hurt death glad graze rest dig call curl
+porcupine 0.8 0.69 0.75 idle walk attack hurt death glad graze rest dig call bristle
+squirrel 0.55 0.38 0.56 stand idle walk attack hurt death glad graze rest dig call
+beaver 0.8 0.62 0.75 stand idle walk attack hurt death glad graze rest dig call
+otter 0.8 0.44 0.62 stand idle walk attack hurt death glad graze rest dig call
+lynx 0.9 0.50 1.12 idle walk attack hurt death glad graze rest dig call
+zebra 1.0 0.62 1.38 idle walk attack hurt death glad graze rest dig call
+gazelle 1.0 0.44 1.12 idle walk attack hurt death glad graze rest dig call
+giraffe 1.774 0.47 1.44 idle walk attack hurt death glad graze rest dig call
+elephant 1.978 0.82 1.44 idle walk attack hurt death glad graze rest dig call trumpet shower charge paw
+rhino 1.15 1.06 1.50 idle walk attack hurt death glad graze rest dig call charge paw
+hippo 1.15 1.12 1.31 idle walk attack hurt death glad graze rest dig call yawn
+lion 1.0 0.69 1.31 idle walk attack hurt death glad graze rest dig call
+lioness 1.0 0.62 1.25 idle walk attack hurt death glad graze rest dig call
+hyena 0.9 0.62 1.19 idle walk attack hurt death glad graze rest dig call
+cheetah 1.0 0.50 1.19 idle walk attack hurt death glad graze rest dig call
+warthog 0.9 0.56 1.00 idle walk attack hurt death glad graze rest dig call charge paw
+meerkat 0.65 0.38 0.56 idle walk attack hurt death glad graze rest dig call stand
+tiger 1.0 0.69 1.25 idle walk attack hurt death glad graze rest dig call
+tapir 1.0 0.62 1.06 idle walk attack hurt death glad graze rest dig call
+capybara 0.9 0.69 0.94 idle walk attack hurt death glad graze rest dig call
+sloth 0.8 0.56 0.91 idle walk attack hurt death glad graze rest dig call hang
+gorilla 1.0 0.88 1.44 drum idle walk attack hurt death glad graze rest dig call
+monkey 0.75 0.38 0.94 stand idle walk attack hurt death glad graze rest dig call
+crocodile 1.0 0.75 0.72 idle walk attack hurt death glad graze rest dig call bask
+iguana 0.75 0.44 0.73 idle walk attack hurt death glad graze rest dig call
+coyote 0.85 0.50 1.06 idle walk attack hurt death glad graze rest dig call
+fennec 0.65 0.38 0.69 idle walk attack hurt death glad graze rest dig call
+tortoise 0.8 0.88 0.94 hide idle walk attack hurt death glad graze rest dig call
+monitor 0.9 0.56 0.62 idle walk attack hurt death glad graze rest dig call
+jerboa 0.5 0.38 0.62 idle walk attack hurt death glad graze rest dig call
+rattlesnk 0.8 0.31 0.21 walk idle coil attack hurt death graze rest call glad
+kangaroo 1.0 0.62 1.38 idle walk attack box hurt death glad graze rest call
+bighorn 1.0 0.62 1.19 idle walk attack hurt death glad graze rest dig call charge paw
+reindeer 0.87 0.72 1.44 idle walk attack hurt death glad graze rest dig call
+yak 1.0 0.94 1.56 idle walk attack hurt death glad graze rest dig call
+ibex 1.0 0.56 1.12 idle walk attack hurt death glad graze rest dig call charge paw
+snowlep 1.0 0.56 1.00 idle walk attack hurt death glad graze rest dig call
+redpanda 0.72 0.50 0.69 idle walk attack hurt death glad graze rest dig call stand
+marmot 0.65 0.56 0.69 idle walk attack hurt death glad graze rest dig call stand
+seal 0.85 0.75 0.59 walk idle attack hurt death clap call rest graze glad
+walrus 1.15 1.06 0.91 walk idle attack hurt death clap call rest graze glad
+robin 0.5 0.31 0.50 idle walk attack hurt death glad graze rest call
+bluejay 0.55 0.31 0.50 idle walk attack hurt death glad graze rest call
+crow 0.7 0.38 0.62 idle walk attack hurt death glad graze rest call
+owl 0.75 0.50 0.75 idle walk attack hurt death glad graze rest call
+eagle 0.95 0.44 0.69 idle walk attack hurt death glad graze rest call
+vulture 0.95 0.44 0.75 idle walk attack hurt death glad graze rest call
+toucan 0.65 0.38 0.62 idle walk attack hurt death glad graze rest call
+seagull 0.65 0.38 0.62 idle walk attack hurt death glad graze rest call
+duck 0.7 0.50 0.56 idle walk attack hurt death glad graze rest call
+goose 0.85 0.56 0.81 idle walk attack hurt death glad graze rest call
+swan 0.95 0.62 0.81 idle walk attack hurt death glad graze rest call
+heron 0.95 0.38 1.25 idle walk attack hurt death glad graze rest call
+flamingo 0.95 0.44 1.31 idle walk attack hurt death glad graze rest call one_leg
+penguin 0.8 0.50 0.88 idle walk attack hurt death glad graze rest call slide
+peacock 0.85 0.50 0.94 idle walk attack hurt death glad graze rest call show
+ostrich 1.5 0.58 1.44 idle walk attack hurt death glad graze rest call
+turkey 0.85 0.56 0.88 idle walk attack hurt death glad graze rest call
+pheasant 0.75 0.38 0.62 idle walk attack hurt death glad graze rest call
+roadrun 0.7 0.38 0.69 idle walk attack hurt death glad graze rest call
+unicorn 1.0 0.62 1.38 idle walk attack hurt death glad graze rest dig call
+moonstag 1.0 0.94 2.00 idle walk attack hurt death glad graze rest dig call
+jackalope 0.6 0.50 0.69 idle walk attack hurt death glad graze rest dig call
+kitsune 1.0 0.44 0.88 idle walk attack hurt death glad graze rest dig call
+griffin 1.0 0.69 1.31 idle walk attack hurt death glad graze rest dig call
+phoenix 1.0 0.44 0.75 idle walk attack hurt death glad graze rest call
+thunderb 1.5 0.62 0.97 idle walk attack hurt death glad graze rest call
+mossback 1.761 1.38 2.29 idle walk attack hurt death glad graze rest dig call
+yeti 1.25 1.12 1.81 idle walk attack hurt death slam cast roar sweep rise graze rest glad call stand
+cindertort 1.0 0.88 1.06 hide idle walk attack hurt death glad graze rest dig call
+voidmoth 1.0 0.38 0.59 idle walk hurt death glad attack graze rest call
