@@ -7,7 +7,7 @@ use crate::pages::{self, Pages};
 use crate::tutorials::{SCENES, Tutorials};
 use crate::screens::{Act, At, Menu, Shown, Viewer};
 use flint_plugin::prelude::*;
-use flint_plugin::{CommandSpec, config_text, data_dir, storage, warn};
+use flint_plugin::{CommandSpec, PluginState, config_text, data_dir, storage, warn};
 use serde::Deserialize;
 use panels::{Panels, Press};
 use std::collections::HashMap;
@@ -37,6 +37,8 @@ const OWNER: u8 = 4;
 const GO_ON: &str = "go_on";
 /// How long a reload may take for that, in ticks.
 const GO_ON_FOR: u64 = 20 * 60;
+/// How often to look whether a plugin that is switched on or off is done with it, in ticks.
+const LOOK_AGAIN: u32 = 5;
 /// How long after they join a player is told of the menu, in ticks.
 const WELCOME_AFTER: u32 = 100;
 
@@ -75,6 +77,9 @@ struct Guide {
     welcomes: HashMap<u32, i32>,
     /// The task that asks the other plugins for their pages and opens the menu again.
     settled: u32,
+    /// The task that waits for a plugin to be switched, the plugin, whether on, and how many looks
+    /// are left. (Flint may start only that one anew, and then this one goes on as it is.)
+    switching: Option<(u32, String, bool, u32)>,
     /// The task that notes for the next start what the G key opens.
     noted: u32,
 }
@@ -205,7 +210,13 @@ impl Guide {
                 Self::plugins(p, what);
             }
             Act::Reload => Self::reload(p, "reload", ""),
-            Act::Switch(id, on) => Self::reload(p, &format!("{} {id}", if on { "on" } else { "off" }), &id),
+            Act::Switch(id, on) => {
+                Self::reload(p, &format!("{} {id}", if on { "on" } else { "off" }), &id);
+                if let Some((task, ..)) = self.switching.take() {
+                    server::cancel_task(task);
+                }
+                self.switching = Some((server::schedule(LOOK_AGAIN, LOOK_AGAIN), id, on, GO_ON_FOR as u32 / LOOK_AGAIN));
+            }
         }
     }
 
@@ -215,6 +226,21 @@ impl Guide {
             self.acts.remove(&p.id);
         } else if let Some((_, act)) = acts.iter().find(|a| a.0 == press).cloned() {
             self.act(p, act);
+        }
+    }
+
+    /// Once the plugin is switched, all goes on as after a start: the pages are asked for anew,
+    /// and the menu comes back.
+    fn look_at_switch(&mut self) {
+        let Some((task, id, on, looks)) = &mut self.switching else { return };
+        *looks -= 1;
+        let done = server::plugin_standings().iter().any(|s| s.info.id == *id && matches!(s.state, PluginState::Off) != *on);
+        if done || *looks == 0 {
+            server::cancel_task(*task);
+            self.switching = None;
+        }
+        if done {
+            self.settled = server::schedule(5, 0);
         }
     }
 
@@ -235,7 +261,7 @@ impl Guide {
     /// Tells whoever is new of the menu, and gives everybody its item once.
     fn welcome(&self, id: i32) {
         let Some(p) = server::get_player(id).filter(|p| p.has_permission(USE)) else { return };
-        if self.menu(&p, |m| m.seen().len()) == 0 {
+        if self.menu(&p, |m| m.visible().count()) == 0 {
             return;
         }
         let g = match p.edition {
@@ -311,7 +337,7 @@ impl Plugin for Guide {
         Command::new("tutorial").description("Moving pictures of how things work").usage("/tutorial [plugin or lesson]").alias("tutorials").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
-        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), shelf: Shelf::default(), folder: Folder::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
+        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), shelf: Shelf::default(), folder: Folder::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), switching: None, noted: 0 })
     }
 
     fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {
@@ -414,6 +440,8 @@ impl Plugin for Guide {
             self.go_on();
             // (The other plugins' pages come a moment later.)
             self.noted = server::schedule(20, 0);
+        } else if self.switching.as_ref().is_some_and(|s| s.0 == task) {
+            self.look_at_switch();
         } else if task == self.noted {
             let standings = server::plugin_standings();
             hub::note_buttons(&hub::buttons(&standings, &self.pages, &self.config.hidden, &|_| true));

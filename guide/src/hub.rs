@@ -25,7 +25,7 @@ pub fn buttons(all: &[PluginStanding], pages: &Pages, hidden: &[String], may_use
             }
         }
     }
-    out.sort_by_key(|(id, o)| (o.name.to_lowercase(), id.clone()));
+    out.sort_by_cached_key(|(id, o)| (o.name.to_lowercase(), id.clone()));
     out
 }
 
@@ -42,7 +42,7 @@ impl Menu<'_> {
         let mut d = Draft::new("MENU", Body::Wide(cards));
         d.acts = acts.into_iter().enumerate().map(|(n, a)| (Press::Card(n), a)).collect();
         d.button(Card::new(&icon("book"), "All plugins").about("§7What each of them adds"), Act::Go(At::List(None)));
-        if !self.taught().is_empty() {
+        if self.visible().any(|p| self.teaches(p)) {
             d.button(Card::new(&icon("eye"), "Tutorials").about("§7Moving pictures of how things work").tone(Tone::Gold), Act::Go(At::AllTutorials));
         }
         let ways = Card::new(&icon("info"), "Shortcuts").about("§7Quicker ways to this menu");
