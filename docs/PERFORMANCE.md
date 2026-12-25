@@ -35,6 +35,10 @@ measured on, are in the project's files under `performance/baseline/`.
    one slot; everything done in the same tick of twenty where it could take turns; a write to the database for every
    change, each a transaction of its own (`create/src/store.rs` gathers them for a second); the same block asked for again by every
    check of one click.
+
+   What did not work: giving each player's look a tick of its own. The first call after a pause costs several times what the
+   next do (a command for each player, 30 at once: 0.6 ms; one at a time: 0.1 ms each, 3 ms in all). Ask one question
+   about everybody instead (`execute at @a if ...`), and go on to each player only if the answer is yes.
 4. **Change it, and measure `before` against `after`** (two builds of the same Flint). Keep a change only if it is
    clearly better, by more than the rounds differ among themselves (`spread`).
 5. **Nothing may play differently.** Run `cargo test -p <plugin>`, the plugin's own play-test
