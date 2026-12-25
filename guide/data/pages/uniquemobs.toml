@@ -1,21 +1,47 @@
 name = "Unique Mobs"
-summary = "Monsters with faces, clothes and mini-bosses"
+summary = "Strange monsters, mini-bosses and a giant spider"
 about = """
-Zombies, skeletons and their kin have faces and clothes of their own. Now and then one of them is a mini-boss: named, bigger and better armed.
+Zombies, skeletons and their kin have faces and clothes of their own. Many spiders and creepers are creatures of their own kind, with their own tricks. Now and then a monster is a mini-boss: named, bigger and better armed.
 """
 adds = [
   "Drawn faces, shirts, trousers and shoes that monsters wear and sometimes drop",
+  "Four new spiders that climb walls and hang from ceilings, and five new creepers",
+  "The dead that crawl out of the ground, or get up again from a heap of bones",
+  "The Dread Weaver, a spider as large as a house",
   "Mini-bosses in three strengths, shown by stars on their name",
   "Their armour and named weapons, if you win",
 ]
 start = """
 Mini-bosses are rare. There are more of them far from spawn, and none on the world's first day.
+Look up in caves, and watch the dust in deserts.
 /bestiary is a book of the ones you have beaten.
 """
 [[open]]
 name = "Bestiary"
 about = "The mini-bosses you have beaten"
 command = "bestiary"
+[[spoilers]]
+title = "The creatures and what they do"
+text = """
+Moss Crawler (green land): spits poison
+Rime Crawler (cold land): spits cold that slows
+Glow Spinner (caves): waits on the ceiling, and its webs hold you
+Dune Stalker (dry land): digs itself in and comes up where you stood
+Briarfuse (green land): stands as a bush, and its thorns poison
+Rimefuse (cold land): freezes you to the spot
+Emberfuse (dry land, caves): leaves burning ground
+Stormfuse: throws you up, and lightning follows
+Splitfuse: leaves three small ones
+Grave Crawler: under the ground until you walk over it
+Rattler: gets up again unless you break its heap of bones
+"""
+[[spoilers]]
+title = "How to beat the Dread Weaver"
+text = """
+Step out of the ring on the ground before it lands.
+When it is on the ceiling, three arrows cut its thread. It then lies on the ground for a while: strike.
+Its young come when it is hurt, twice.
+"""
 [[spoilers]]
 title = "The mini-bosses and what they do"
 text = """
@@ -30,6 +56,7 @@ Frost Reaver (strays): bursts of cold that slow and hurt
 Ember Knight (wither skeletons): fireballs, and a sword that burns
 Broodmother (spiders): poison, and cave spiders when it dies
 Walking Bomb (creepers): a big blast on a long fuse
+Dread Weaver (spiders): the giant
 """
 [[spoilers]]
 title = "The traits they can have"
