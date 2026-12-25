@@ -2,7 +2,7 @@
 //! `ui/server_form.json` draws. `tools/gen_panel_screen.py` writes that file and says what the
 //! letters before a button's words mean. It gives other forms and chest screens our colours too.
 
-use crate::{Body, CARDS, Card, FOOT, Panel, Press, TABS, Tone, below, plain};
+use crate::{Body, CARDS, Card, FOOT, LINE, Panel, Press, TABS, Tone, below, clip, plain};
 use flint_plugin::prelude::*;
 
 /// Where the tabs, the buttons below and the words over the columns begin.
@@ -134,8 +134,10 @@ fn path(c: &Card) -> String {
 /// `any`: the form takes any picture.
 fn button(c: &Card, words: &str, any: bool) -> String {
     let picture = if any { path(c) } else { icon_name(&c.icon) };
+    let head = format!("{picture}{}{}", bar(c), tone(c.tone));
     // Dark grey cannot be read on a dark box.
-    format!("{picture}{}{}{}", bar(c), tone(c.tone), words.replace("§8", "§7"))
+    let words = clip(&words.replace("§8", "§7"), LINE - head.chars().count());
+    head + &words
 }
 
 pub fn form(p: &Panel, page: usize) -> Form {
@@ -155,7 +157,8 @@ pub fn form(p: &Panel, page: usize) -> Form {
                 let words = match (rows, c.about.first()) {
                     (false, _) if any && c.value.is_empty() => format!("§f{}", c.name),
                     (false, _) => format!("§f{}\n§7{}", c.name, c.value),
-                    (true, Some(about)) if c.value.is_empty() => format!("§f{}\n§7{about}", c.name),
+                    // (Java shows the line whole under the mouse. Here it would be there twice.)
+                    (true, Some(about)) if c.value.is_empty() || plain(&c.value) == plain(about) => format!("§f{}\n§7{about}", c.name),
                     (true, Some(about)) => format!("§f{} - §7{}\n§7{about}", c.name, c.value),
                     (true, None) => format!("§f{}\n§7{}", c.name, c.value),
                 };
@@ -248,6 +251,19 @@ mod tests {
         assert!(texts(0)[BELOW + 3].contains("Next page") && texts(0)[BELOW + 2].is_empty());
         assert!(texts(1)[4].contains("Row 24") && texts(1)[5].is_empty() && texts(1)[BELOW + 2].contains("Previous page"));
         assert_eq!([press(&p, 1, 4), press(&p, 1, 5)], [Some(Press::Card(24)), None]);
+    }
+
+    #[test]
+    fn a_long_row_is_cut_and_says_nothing_twice() {
+        let line = "\"Take her from me.\" ".repeat(5);
+        let row = |c: Card| {
+            let Form::Buttons(f) = form(&Panel::new("T", Body::Rows(vec![c])), 0) else { panic!("not a menu") };
+            f.buttons[0].clone()
+        };
+        let echo = row(Card::new("a:b", "Echo").value(&format!("§7{line}")).about(&line));
+        assert_eq!(echo.matches(&line).count(), 1);
+        let quest = row(Card::new("a:b", "Quest").value("§eTalk to Maren").about(&line.repeat(3)));
+        assert!(quest.chars().count() <= LINE && quest.contains("Quest - §7§eTalk to Maren\n§7") && quest.ends_with("..."), "{quest}");
     }
 
     #[test]
