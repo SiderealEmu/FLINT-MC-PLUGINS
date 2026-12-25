@@ -10,9 +10,9 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-worlds = { package = "worlds-115", path = "../newer/worlds" }
-feats = { package = "feats-115", path = "../newer/feats" }
-dims = { package = "dims-115", path = "../newer/dims" }
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
-panels = { package = "panels-115", path = "../newer/panels" }
+worlds = { package = "worlds-127", path = "../newer/worlds" }
+feats = { package = "feats-127", path = "../newer/feats" }
+dims = { package = "dims-127", path = "../newer/dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "0ac221d341466ae3347981a8a968c58de40ffecd" }
+panels = { package = "panels-127", path = "../newer/panels" }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

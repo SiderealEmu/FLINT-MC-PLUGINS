@@ -1,6 +1,6 @@
 [package]
 name = "fathoms"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 description = "Fathoms for Flint: nine sea biomes, sea animals and monsters, two bosses, diving gear and places under the sea"
 authors = ["Flint MC plugins"]
@@ -10,15 +10,15 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-worlds = { workspace = true }
-crowd = { workspace = true }
-dims = { workspace = true }
-flint-plugin = { workspace = true }
-panels = { workspace = true }
+worlds = { package = "worlds-127", path = "../newer/worlds" }
+crowd = { package = "crowd-127", path = "../newer/crowd" }
+dims = { package = "dims-127", path = "../newer/dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "0ac221d341466ae3347981a8a968c58de40ffecd" }
+panels = { package = "panels-127", path = "../newer/panels" }
 seas = { workspace = true }
 serde = { version = "1", features = ["derive"] }
-sight = { workspace = true }
-titles = { workspace = true }
+sight = { package = "sight-127", path = "../newer/sight" }
+titles = { package = "titles-127", path = "../newer/titles" }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
 
 [dev-dependencies]

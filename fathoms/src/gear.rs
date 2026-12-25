@@ -41,7 +41,7 @@ pub static ITEMS: &[(&str, &str, &str)] = &[
     ("diving_suit", "Diving Suit", "Twice the air. Full set: dig and see under water."),
     ("diving_leggings", "Diving Trousers", "Full set: dig and see under water."),
     ("diving_flippers", "Flippers", "Swim faster."),
-    ("abyssal_helmet", "Abyssal Helmet", "All the air you want."),
+    ("abyssal_helmet", "Abyssal Helmet", "All the air you want, and glass nearly all round."),
     ("abyssal_suit", "Abyssal Suit", "Full set: dig and see under water, and nothing down there stings."),
     ("abyssal_leggings", "Abyssal Trousers", "Full set: dig and see under water, and nothing down there stings."),
     ("abyssal_flippers", "Abyssal Flippers", "Swim much faster."),
@@ -74,6 +74,11 @@ fn worn(piece: ArmourPiece, abyssal: bool) -> ArmourSpec {
         (true, true) => art!("worn_abyssal_legs"),
     };
     let spec = ArmourSpec::new(piece, if abyssal { ArmourLook::Diamond } else { ArmourLook::Iron }).worn(picture);
+    // Through the better helmet one sees nearly all; the other has a small round window.
+    let spec = match piece {
+        ArmourPiece::Helmet => spec.view(if abyssal { art!("view_abyssal") } else { art!("view_copper") }),
+        _ => spec,
+    };
     if abyssal { spec.toughness(2.5).knockback_resistance(0.05) } else { spec }
 }
 

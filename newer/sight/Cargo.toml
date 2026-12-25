@@ -1,0 +1,16 @@
+# `sight` once more, for the newer Flint interface (0.127) that several plugins are built with (diving helmets need it).
+# To be dropped when the workspace's own `flint-plugin` is at 0.127 or later.
+[package]
+name = "sight-127"
+version = "0.1.0"
+edition = "2024"
+description = "sight, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "sight"
+path = "../../sight/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "0ac221d341466ae3347981a8a968c58de40ffecd" }
