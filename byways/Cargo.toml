@@ -1,6 +1,6 @@
 [package]
 name = "byways"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Byways for Flint: about forty chance encounters on the road, each with its own people, its own rules and its own end"
 authors = ["Flint MC plugins"]
@@ -10,9 +10,9 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-feats = { workspace = true }
-flint-plugin = { workspace = true }
-panels = { workspace = true }
+feats = { package = "feats-119", path = "newer/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5d8d2f8257fed526c215f01be112c149d1fba1bd" }
+panels = { package = "panels-119", path = "newer/panels" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
