@@ -17,7 +17,7 @@ use crate::weight::{self, Stuff, Weight};
 use crowd::Ball;
 use flint_plugin::prelude::*;
 use flint_plugin::{BlockPos, ChunkPos, Command, CommandSender, Edition, LogLevel, TeleportCause};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The tag on every display of ours.
 const TAG: &str = "heft";
@@ -26,7 +26,7 @@ const TAG: &str = "heft";
 const MARK: &str = "68656674-0000-4000-8000-000000000001";
 /// How long Java's displays glide to where they are sent, in ticks.
 const GLIDE: u32 = 2;
-/// A resting item is looked at every so many ticks, and thoroughly every so many.
+/// A resting item is looked at every so many ticks, and thoroughly every so many (some of those).
 const LOOK: u64 = 2;
 const LOOK_WELL: u64 = 20;
 /// Slower than this along the ground, an item is at rest.
@@ -41,6 +41,8 @@ const REACH: f64 = 48.0;
 const LEAVE: f64 = 60.0;
 /// New items this near a player are found soonest.
 const CLOSE: f64 = 16.0;
+/// Whether the game counts something this near the edge of a ball as in it, we can't be sure.
+const EDGE: f64 = 0.001;
 /// At most this many sounds of landing in one tick.
 const THUDS: usize = 4;
 
@@ -95,6 +97,13 @@ struct Taken {
     until: u64,
 }
 
+/// An item that lies about and is not ours.
+struct Stranger {
+    at: Location,
+    /// Whether we ever tried to take it on.
+    asked: bool,
+}
+
 /// Who sees what: the UUIDs of the players of each edition.
 #[derive(Default, PartialEq)]
 struct Viewers {
@@ -144,6 +153,9 @@ pub struct Heft {
     items: HashMap<i32, Item>,
     /// Items that are left as they are.
     others: HashSet<i32>,
+    /// All items we know of that are not ours: those `others`, and what is too far from
+    /// everybody or too many.
+    strangers: BTreeMap<i32, Stranger>,
     /// Who is about to pick up what.
     picked: HashMap<i32, Player>,
     taken: Vec<Taken>,
@@ -164,6 +176,22 @@ pub struct Heft {
 /// The game's own steps for a falling thing.
 fn falls(v: Vec3) -> Vec3 {
     Vec3 { x: v.x * 0.98, y: (v.y - 0.04) * 0.98, z: v.z * 0.98 }
+}
+
+/// How many items the game has in there. (None: it did not say.) The numbers have a point, since
+/// a command takes `5` for the middle of that block.
+fn items_in(ball: &Ball) -> Option<usize> {
+    let at = &ball.middle;
+    counted(&server::run_command(&format!("execute in {} positioned {:.6} {:.6} {:.6} if entity @e[type=item,distance=..{:.6}]", at.dimension.id(), at.x, at.y, at.z, ball.radius)))
+}
+
+/// What `execute if entity` answered.
+fn counted(said: &[String]) -> Option<usize> {
+    match said {
+        [one] if one == "Test failed" => Some(0),
+        [one] => one.strip_prefix("Test passed. Count: ")?.parse().ok(),
+        _ => None,
+    }
 }
 
 fn chunk_of(l: &Location) -> (i32, i32) {
@@ -187,6 +215,11 @@ fn water(block: &str) -> bool {
 impl Item {
     fn is_heavy(&self) -> bool {
         self.weight == Weight::Heavy
+    }
+
+    /// Not all are looked at in the same tick: what each goes by instead of the time.
+    fn turn(&self, now: u64) -> u64 {
+        now + self.id as u64
     }
 
     /// Where a piece of the pile goes.
@@ -496,7 +529,7 @@ impl Heft {
 
     /// An item that lies there. False when it is gone.
     fn rests(&mut self, it: &mut Item) -> bool {
-        let turn = self.now + it.id as u64;
+        let turn = it.turn(self.now);
         if turn % LOOK_WELL == 0 {
             self.mend(it);
         }
@@ -528,7 +561,8 @@ impl Heft {
     fn tick(&mut self) {
         self.now += 1;
         self.thuds = 0;
-        let mut ids: Vec<i32> = self.items.keys().copied().collect();
+        let due = |it: &Item| it.state != State::Resting || it.aboard || it.turn(self.now) % LOOK == 0 || self.picked.contains_key(&it.id);
+        let mut ids: Vec<i32> = self.items.values().filter(|it| due(it)).map(|it| it.id).collect();
         ids.sort_unstable();
         for id in ids {
             let Some(mut it) = self.items.remove(&id) else { continue };
@@ -566,6 +600,7 @@ impl Heft {
         let now = self.now;
         if now % 400 == 0 {
             self.others.clear();
+            self.strangers.clear();
         }
         if now % 5 == 0 {
             let players = server::online_players();
@@ -593,11 +628,69 @@ impl Heft {
 
     /// Take on the items there that are within `reach` of a player.
     fn look_at(&mut self, ball: Ball, reach: f64) {
-        for e in server::entities_near(ball.middle, ball.radius) {
-            if e.kind == "minecraft:item" && !self.items.contains_key(&e.id) && self.places.iter().any(|p| p.distance(&e.location) <= reach) {
-                self.adopt(&e, false);
+        if !self.nothing_new(&ball, reach == REACH) {
+            self.strangers.retain(|_, s| ball.middle.distance(&s.at) > ball.radius);
+            for e in server::entities_near(ball.middle, ball.radius) {
+                if e.kind == "minecraft:item" && !self.items.contains_key(&e.id) {
+                    self.meet(&e, reach);
+                }
+            }
+            return;
+        }
+        let known: Vec<i32> = self.strangers.iter().filter(|(_, s)| ball.middle.distance(&s.at) <= ball.radius).map(|(&id, _)| id).collect();
+        for id in known {
+            let s = &self.strangers[&id];
+            let may = !self.others.contains(&id) && (!s.asked || self.items.len() < self.cfg.most);
+            if may && self.near_somebody(&s.at, reach) {
+                if let Some(e) = server::get_entity(id) {
+                    self.meet(&e, reach);
+                }
             }
         }
+    }
+
+    /// An item that is not ours: take it on if it is near enough, and else remember it.
+    fn meet(&mut self, e: &Entity, reach: f64) {
+        let near = self.near_somebody(&e.location, reach);
+        if near {
+            self.adopt(e, false);
+        }
+        if self.items.contains_key(&e.id) {
+            self.strangers.remove(&e.id);
+        } else {
+            let asked = near || self.strangers.get(&e.id).is_some_and(|s| s.asked);
+            self.strangers.insert(e.id, Stranger { at: e.location, asked });
+        }
+    }
+
+    fn near_somebody(&self, at: &Location, reach: f64) -> bool {
+        self.places.iter().any(|p| p.distance(at) <= reach)
+    }
+
+    /// Whether we know every item in there. The game counts them for much less than it takes to
+    /// hand over all that is there, of which most are our own displays. `well`: see first where
+    /// those that are not ours are by now. (Else one that moved may only make us look for nothing.)
+    fn nothing_new(&mut self, ball: &Ball, well: bool) -> bool {
+        let mut count = 0;
+        let mut unsure = false;
+        let mut within = |at: &Location| {
+            let far = ball.middle.distance(at);
+            unsure |= (far - ball.radius).abs() < EDGE;
+            count += (far <= ball.radius) as usize;
+        };
+        self.items.values().for_each(|it| within(&it.at));
+        // (Nobody tells us when these go or are moved.)
+        self.strangers.retain(|&id, s| {
+            if well && ball.middle.distance(&s.at) <= ball.radius + EDGE {
+                match server::get_entity(id) {
+                    Some(e) => s.at = e.location,
+                    None => return false,
+                }
+            }
+            within(&s.at);
+            true
+        });
+        !unsure && items_in(ball) == Some(count)
     }
 
     /// Players came or went: each edition is to see its own displays. (Those of an edition that
@@ -651,6 +744,7 @@ impl Plugin for Heft {
             viewers: Viewers::of(&server::online_players()),
             items: HashMap::new(),
             others: HashSet::new(),
+            strangers: BTreeMap::new(),
             picked: HashMap::new(),
             taken: Vec::new(),
             blocks: HashMap::new(),
@@ -692,6 +786,9 @@ impl Plugin for Heft {
         if entity.kind == "minecraft:item" {
             if server::online_players().iter().any(|p| p.location.distance(&entity.location) < REACH) {
                 self.adopt(&entity, true);
+            }
+            if !self.items.contains_key(&entity.id) {
+                self.strangers.insert(entity.id, Stranger { at: entity.location, asked: false });
             }
         }
         Outcome::Allow
@@ -735,5 +832,21 @@ impl Plugin for Heft {
         let shown: usize = self.items.values().map(|i| i.java.len() + i.bedrock.len()).sum();
         server::reply(&format!("{} items on the ground ({} at rest, {shown} pieces drawn), {} left alone. {:.2} ms a tick.", self.items.len(), rest, self.others.len(), self.last));
         Outcome::Allow
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_clear_answer_counts() {
+        let said = |lines: &[&str]| counted(&lines.iter().map(|l| l.to_string()).collect::<Vec<_>>());
+        assert_eq!(said(&["Test passed. Count: 12"]), Some(12));
+        assert_eq!(said(&["Test failed"]), Some(0));
+        // Without feedback (a game rule), in other words, or when the command went wrong.
+        assert_eq!(said(&[]), None);
+        assert_eq!(said(&["Test passed"]), None);
+        assert_eq!(said(&["Unknown dimension", "execute in <--[HERE]"]), None);
     }
 }
