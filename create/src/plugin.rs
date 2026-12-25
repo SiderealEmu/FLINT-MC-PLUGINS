@@ -5,7 +5,7 @@ use crate::blocks::{self, Style};
 use crate::content;
 use crate::kinetics::{self, Axis, Dir, Kind, Node, Orient, Part, Pos, convert_to_direction};
 use crate::machines;
-use crate::state::{self, Key, State};
+use crate::state::{self, Key, KeyMap, State};
 use crate::world;
 use flint_plugin::prelude::*;
 use flint_plugin::{info, warn};
@@ -28,13 +28,13 @@ type KnownRecipe = (crate::processing::Basin, crate::processing::HeatLevel, Opti
 
 #[derive(Default)]
 pub struct Create {
-    pub parts: HashMap<Key, Entry>,
+    pub parts: KeyMap<Entry>,
     /// The speed each part turns at (0 when overstressed).
-    pub speed: HashMap<Key, f32>,
+    pub speed: KeyMap<f32>,
     /// The speed it would turn at, overstressed or not.
-    pub theory: HashMap<Key, f32>,
+    pub theory: KeyMap<f32>,
     /// Each turning part's network: SU capacity, SU used.
-    pub stress: HashMap<Key, (f32, f32)>,
+    pub stress: KeyMap<(f32, f32)>,
     /// Parts whose network must be worked out again.
     pub dirty: HashSet<Key>,
     pub tick: u64,
@@ -48,23 +48,23 @@ pub struct Create {
     pub quills: HashMap<i32, (Option<Key>, Option<Key>)>,
     pub quill_forms: HashMap<u32, ()>,
     pub table_forms: HashMap<u32, Vec<String>>,
-    pub cannons: HashMap<Key, crate::schematic::Cannon>,
+    pub cannons: KeyMap<crate::schematic::Cannon>,
     pub toolboxes: std::collections::HashSet<Key>,
     /// Large water wheels waiting to put down their structure, and each structure block's
     /// wheel.
     pub wheels_pending: std::collections::HashSet<Key>,
-    pub wheel_structs: std::collections::HashMap<Key, Key>,
+    pub wheel_structs: KeyMap<Key>,
     pub small: crate::gadgets::Gadgets,
-    pub packagers: HashMap<Key, crate::packages::Packager>,
-    pub linked: HashMap<Key, crate::logistics::Linked>,
-    pub conveyors: HashMap<Key, crate::chainconv::Conveyor>,
+    pub packagers: KeyMap<crate::packages::Packager>,
+    pub linked: KeyMap<crate::logistics::Linked>,
+    pub conveyors: KeyMap<crate::chainconv::Conveyor>,
     pub rides: Vec<crate::chainconv::Ride>,
-    pub frogports: HashMap<Key, crate::chainconv::Frogport>,
+    pub frogports: KeyMap<crate::chainconv::Frogport>,
     pub chain_first: HashMap<i32, Key>,
-    pub interfaces: HashMap<Key, bool>,
+    pub interfaces: KeyMap<bool>,
     pub cargo: HashMap<i32, Vec<u32>>,
-    pub gauges: HashMap<Key, crate::logistics::Gauge>,
-    pub shops: HashMap<Key, crate::shops::Shop>,
+    pub gauges: KeyMap<crate::logistics::Gauge>,
+    pub shops: KeyMap<crate::shops::Shop>,
     pub coppers: std::collections::HashSet<Key>,
     pub heavy: Vec<i32>,
     /// Displays near players that are no packages on chains (`chainconv.rs`).
@@ -72,9 +72,9 @@ pub struct Create {
     /// What each basin last held when a machine asked for its recipe, how hot it was, and the
     /// answer (`processing::find`).
     pub basin_recipes: std::cell::RefCell<HashMap<(Key, crate::processing::Mode), KnownRecipe>>,
-    pub diodes: HashMap<Key, crate::diodes::Diode>,
+    pub diodes: KeyMap<crate::diodes::Diode>,
     pub diodes_check: Vec<Key>,
-    pub lamps: HashMap<Key, bool>,
+    pub lamps: KeyMap<bool>,
     pub lamp_input: std::collections::HashSet<Key>,
     pub ticker_menus: HashMap<u32, (Key, Vec<ItemStack>)>,
     pub ticker_amounts: HashMap<u32, u32>,
@@ -85,21 +85,21 @@ pub struct Create {
     pub filter_menus: HashMap<u32, (i32, u8)>,
     pub attr_menus: HashMap<u32, crate::attrfilter::Screen>,
     pub remotes: HashMap<i32, crate::controller::Remote>,
-    pub backtanks: HashMap<Key, crate::diving::Tank>,
+    pub backtanks: KeyMap<crate::diving::Tank>,
     pub wand_forms: HashMap<u32, ()>,
     pub shots: HashMap<i32, crate::cannon::Shot>,
     /// Creative motor forms waiting for an answer: form id -> motor.
     motor_forms: HashMap<u32, Key>,
     /// What basins hold, blaze burners' fuel, and the blocks between crushing wheels.
-    pub basins: HashMap<Key, crate::processing::Basin>,
-    pub burners: HashMap<Key, crate::processing::Burner>,
-    pub crushers: HashMap<Key, crate::processing::Crusher>,
+    pub basins: KeyMap<crate::processing::Basin>,
+    pub burners: KeyMap<crate::processing::Burner>,
+    pub crushers: KeyMap<crate::processing::Crusher>,
     /// What deployers hold, and what is on depots.
-    pub deployers: HashMap<Key, crate::deployer::Deployer>,
-    pub depots: HashMap<Key, crate::deployer::Depot>,
-    pub chutes: HashMap<Key, crate::chute::Chute>,
-    pub funnels: HashMap<Key, crate::funnel::Funnel>,
-    pub ejectors: HashMap<Key, crate::ejector::Ejector>,
+    pub deployers: KeyMap<crate::deployer::Deployer>,
+    pub depots: KeyMap<crate::deployer::Depot>,
+    pub chutes: KeyMap<crate::chute::Chute>,
+    pub funnels: KeyMap<crate::funnel::Funnel>,
+    pub ejectors: KeyMap<crate::ejector::Ejector>,
     pub flights: Vec<crate::ejector::Flight>,
     ejector_forms: HashMap<u32, Key>,
     /// The block each player picked as the next ejector's target (sneak-click with one).
@@ -107,52 +107,52 @@ pub struct Create {
     pub granted: crate::advancements::Granted,
     /// Belts by their first segment, each segment's belt, and the shaft a player picked
     /// first with the belt item.
-    pub belts: HashMap<Key, crate::belt::Belt>,
-    pub belt_of: HashMap<Key, Key>,
+    pub belts: KeyMap<crate::belt::Belt>,
+    pub belt_of: KeyMap<Key>,
     pub belt_first: HashMap<i32, Key>,
     /// Item vaults by their lowest corner, and each vault block's vault.
-    pub vaults: HashMap<Key, crate::vault::Vault>,
-    pub vault_of: HashMap<Key, Key>,
+    pub vaults: KeyMap<crate::vault::Vault>,
+    pub vault_of: KeyMap<Key>,
     /// Mechanical arms, the points each player picked with the arm item (take, and what
     /// the point is), belt segments arms hold items on, arm forms, and composters ripening.
-    pub arms: HashMap<Key, crate::arm::Arm>,
+    pub arms: KeyMap<crate::arm::Arm>,
     pub arm_select: HashMap<i32, Vec<(Key, (bool, crate::arm::Point))>>,
     pub arm_locks: HashSet<Key>,
     arm_forms: HashMap<u32, Key>,
     pub ripening: Vec<(Key, u64)>,
     /// Brass tunnels, and their mode forms.
-    pub tunnels: HashMap<Key, crate::tunnel::Tunnel>,
+    pub tunnels: KeyMap<crate::tunnel::Tunnel>,
     tunnel_forms: HashMap<u32, Key>,
     /// Fluids: pipes, tanks by their lowest corner and each tank block's tank, spouts,
     /// item drains (whose items sit in `depots`), and what open pipe ends are moving.
-    pub pipes: HashMap<Key, crate::fluids::Pipe>,
-    pub valves: HashMap<Key, crate::fluids::Valve>,
-    pub hoses: HashMap<Key, crate::fluids::Hose>,
+    pub pipes: KeyMap<crate::fluids::Pipe>,
+    pub valves: KeyMap<crate::fluids::Valve>,
+    pub hoses: KeyMap<crate::fluids::Hose>,
     /// Steam engines, and the tanks they make boilers of (by the tank's lowest corner).
     pub engines: HashSet<Key>,
-    pub boilers: HashMap<Key, crate::steam::Boiler>,
+    pub boilers: KeyMap<crate::steam::Boiler>,
     /// Sequenced gearshifts' programs, and their forms waiting for an answer.
-    pub sequencers: HashMap<Key, crate::sequencer::Sequencer>,
-    pub crafters: HashMap<Key, crate::crafter::Crafter>,
-    pub gadgets: HashMap<Key, crate::redstone::Thing>,
-    pub whistles: HashMap<Key, crate::whistle::Whistle>,
-    pub nixies: HashMap<Key, crate::nixie::Tube>,
-    pub seats: HashMap<Key, crate::seat::Seat>,
-    pub elevators: HashMap<Key, crate::elevator::Elevator>,
+    pub sequencers: KeyMap<crate::sequencer::Sequencer>,
+    pub crafters: KeyMap<crate::crafter::Crafter>,
+    pub gadgets: KeyMap<crate::redstone::Thing>,
+    pub whistles: KeyMap<crate::whistle::Whistle>,
+    pub nixies: KeyMap<crate::nixie::Tube>,
+    pub seats: KeyMap<crate::seat::Seat>,
+    pub elevators: KeyMap<crate::elevator::Elevator>,
     pub elevator_orphans: Vec<(Key, String)>,
     pub columns: HashMap<crate::elevator::Column, Key>,
     pub contacts: std::collections::HashSet<Key>,
     pub contacts_dirty: std::collections::HashSet<Key>,
-    pub pulses: HashMap<Key, u64>,
-    pub assemblers: HashMap<Key, crate::cart::Assembler>,
+    pub pulses: KeyMap<u64>,
+    pub assemblers: KeyMap<crate::cart::Assembler>,
     pub mounts: HashMap<i32, crate::cart::Mount>,
-    pub links: HashMap<Key, crate::display::Link>,
+    pub links: KeyMap<crate::display::Link>,
     pub link_choice: HashMap<i32, Key>,
     pub link_forms: HashMap<u32, Key>,
-    pub board_text: HashMap<Key, Vec<String>>,
-    pub board_shown: HashMap<Key, Vec<i32>>,
+    pub board_text: KeyMap<Vec<String>>,
+    pub board_shown: KeyMap<Vec<i32>>,
     pub boards_dirty: std::collections::HashSet<Key>,
-    pub stations: HashMap<Key, crate::train::Station>,
+    pub stations: KeyMap<crate::train::Station>,
     pub station_forms: HashMap<u32, Key>,
     pub schedule_forms: HashSet<u32>,
     pub trains: HashMap<i32, crate::train::Train>,
@@ -162,7 +162,7 @@ pub struct Create {
     pub track_observers: std::collections::HashSet<Key>,
     /// Contraptions: mechanical pistons, structures left moving at a restart, super glue,
     /// the first corner each player glued, chassis and their range forms.
-    pub pistons: HashMap<Key, crate::piston::Piston>,
+    pub pistons: KeyMap<crate::piston::Piston>,
     pub piston_orphans: Vec<(Key, i32, String, String)>,
     pub glue: Vec<crate::contraption::Glue>,
     pub glue_first: HashMap<i32, Key>,
@@ -174,22 +174,22 @@ pub struct Create {
     pub click_last: HashMap<i32, (Key, String, u64)>,
     /// Where a player's run of track starts (sneak-using track).
     pub track_start: HashMap<i32, Key>,
-    pub chassis: HashMap<Key, crate::contraption::Chassis>,
+    pub chassis: KeyMap<crate::contraption::Chassis>,
     pub chassis_forms: HashMap<u32, Key>,
     /// Chassis and glue riding on moving structures, by the structure's uuid.
     pub carried: HashMap<String, crate::contraption::Carried>,
-    pub bearings: HashMap<Key, crate::bearing::Bearing>,
+    pub bearings: KeyMap<crate::bearing::Bearing>,
     pub bearing_orphans: Vec<(Key, String, u32)>,
-    pub pulleys: HashMap<Key, crate::pulley::Pulley>,
+    pub pulleys: KeyMap<crate::pulley::Pulley>,
     pub pulley_orphans: Vec<(Key, String, String)>,
-    pub carriages: HashMap<Key, crate::gantry::Carriage>,
+    pub carriages: KeyMap<crate::gantry::Carriage>,
     pub gantry_runs: Vec<crate::gantry::Run>,
     switch_forms: HashMap<u32, Key>,
     seq_forms: HashMap<u32, Key>,
-    pub tanks: HashMap<Key, crate::fluids::Tank>,
-    pub tank_of: HashMap<Key, Key>,
-    pub spouts: HashMap<Key, crate::fluids::Small>,
-    pub drains: HashMap<Key, crate::fluids::Small>,
+    pub tanks: KeyMap<crate::fluids::Tank>,
+    pub tank_of: KeyMap<Key>,
+    pub spouts: KeyMap<crate::fluids::Small>,
+    pub drains: KeyMap<crate::fluids::Small>,
     pub open_ends: HashMap<(Key, crate::kinetics::Dir), crate::fluids::OpenEnd>,
 }
 
@@ -421,6 +421,9 @@ impl Create {
     pub fn changed(&mut self, pos: BlockPos, old: &str, new: &str) {
         let k = state::key(&pos);
         shifting_gears(&k, pos, new);
+        if world::id(new) == world::NOZZLE {
+            world::nozzle_placed();
+        }
         {
             use crate::contraption::{CONTROLS, CONTROLS_OFF};
             let kept = |s: &str| matches!(world::id(s), CONTROLS | CONTROLS_OFF | crate::contraption::ROLLER);
@@ -486,6 +489,7 @@ impl Create {
         self.tick += 1;
         let tick = self.tick;
         world::forget_players();
+        world::tick_begins();
         crate::store::tick(tick);
         crate::advancements::tick(self);
         crate::cardboard::tick(self);
@@ -560,6 +564,7 @@ impl Create {
         if tick % 4 == 0 {
             self.show_goggles();
         }
+        world::tick_ends();
     }
 
     /// Engineer's goggles (and any gauge) tell players what the part they look at does.
@@ -1035,9 +1040,9 @@ impl Create {
 
 /// The parts of one dimension, as the solver sees them.
 struct View<'a> {
-    parts: &'a HashMap<Key, Entry>,
-    belt_of: &'a HashMap<Key, Key>,
-    conveyors: &'a HashMap<Key, crate::chainconv::Conveyor>,
+    parts: &'a KeyMap<Entry>,
+    belt_of: &'a KeyMap<Key>,
+    conveyors: &'a KeyMap<crate::chainconv::Conveyor>,
     dim: u8,
 }
 

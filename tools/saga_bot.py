@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost. All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -516,7 +516,92 @@ def places(p):
     expect(not left, f"{len(found)} of {len(want)} places are known (still looking for: {sorted(left)}, not in this world: {none})")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places}
+def die(p):
+    """Dies and comes back at the world's spawn, as somebody without a bed does."""
+    p.op.chat.clear()
+    p.run("kill SagaOp", 0.6)
+    p.op.send(12, vi(0))
+    p.op.pump(4.0)
+    return " ".join(map(str, p.op.chat))
+
+
+def smokes(p):
+    """How many lumps of smoke are in the world, near the player or not."""
+    return int((re.findall(r"(\d+)", p.run("execute if entity @e[tag=saga_smoke]", 0.4)) or ["0"])[-1])
+
+
+def lost(p):
+    """Whoever dies in the middle of a quest finds the way back, and every step leads somewhere."""
+    x, y, z = p.hearth()
+    p.run("saga reset", 0.5)
+    p.run("saga goto first_night", 0.5)
+    p.run("gamerule keep_inventory false")
+    p.run("gamerule respawn_radius 0")
+    p.run("difficulty peaceful")
+    sx, sz = x + 260, z - 40
+    p.tp(sx, 200, sz, 3.0)
+    p.run(f"setworldspawn {sx} 200 {sz}", 0.3)
+    p.run("clear SagaOp")
+    p.run("give SagaOp saga:lantern")
+    p.run("gamemode survival")
+    if "first_night" not in p.status()["active"]:
+        p.take("first_night")
+    p.tp(sx - 90, 200, sz, 1.0)
+    told = die(p)
+    s = p.status()
+    expect(s["tracked"] == "first_night" and s["aim"] and s["aim"][0] and abs(s["aim"][0][1] - x) < 30 and abs(s["aim"][0][3] - z) < 30, f"a quest without a place leads back to who gave it ({s['aim']})")
+    expect("there is smoke going over, and it comes from the west" in told, f"the smoke is told of ({told[-160:]!r})")
+    p.op.pump(6.0)
+    n = smokes(p)
+    expect(n > 20, f"and it is there ({n})")
+    expect("found 1 " in p.run("clear SagaOp saga:lantern 0", 0.3).lower(), "the lantern came along")
+    p.run("gamemode creative")
+    p.tp(x + 0.5, y + 1, z + 6.5, 3.0)
+    p.tp(sx, 200, sz, 9.0)
+    n = smokes(p)
+    expect(n == 0, f"once at the fire again, it no longer leads ({n})")
+    p.run("gamemode survival")
+    p.run(f"spawnpoint SagaOp {sx} 200 {sz}", 0.3)
+    expect("smoke going over" not in die(p), "whoever has a bed is not led by it")
+    p.run("gamemode creative")
+    # Through a portal, and dead on the other side.
+    p.tp(sx, 210, sz, 1.0)
+    p.run(f"fill {sx - 2} 209 {sz} {sx + 1} 213 {sz} obsidian")
+    p.run(f"fill {sx - 1} 210 {sz} {sx} 212 {sz} nether_portal[axis=x]")
+    p.tp(sx, 210, sz + 0.5, 12.0)
+    there = "nether" in p.run("data get entity SagaOp Dimension", 0.4)
+    expect(there, "the portal leads to the Nether")
+    id = next(q["id"] for q in QUESTS.values() if any(t.startswith(("find emberdeep:", "?emberdeep find emberdeep:")) for t in q["steps"][0]))
+    p.run(f"saga goto {id}", 0.5)
+    if id not in p.status()["active"]:
+        p.take(id)
+    for _ in range(40):
+        s = p.status()
+        if s["aim"] and s["aim"][0]:
+            break
+        p.op.pump(1.0)
+    print("  in the Nether:", id, s["aim"])
+    p.run("gamemode survival")
+    die(p)
+    s = p.status()
+    expect(s["aim"] and s["aim"][0] and s["aim"][0][0] == "minecraft:overworld" and abs(s["aim"][0][1] - sx) < 4 and "portal" in s["aim"][1], f"who dies in the Nether is led to their portal ({s['aim']})")
+    p.run("gamemode creative")
+    # Every step of every quest.
+    dark, steps = [], 0
+    for q in [q for q in QUESTS.values() if q["id"] != "wake"]:
+        p.run("saga reset", 0.05)
+        p.run(f"saga goto {q['id']}", 0.1)
+        for _ in q["steps"]:
+            s = p.status()
+            steps += 1
+            if not s["aim"] or not s["aim"][1]:
+                dark.append((q["id"], s["tracked"], s["aim"]))
+            p.run("saga step", 0.05)
+    expect(not dark, f"every step leads somewhere ({steps} looked at, {dark[:5]})")
+    p.run("gamerule keep_inventory true")
+
+
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost}
 
 
 def main():

@@ -5,18 +5,44 @@
 //! the API does not have yet (see docs/API-GAPS.md).
 
 use crate::kinetics::{Axis, Dir, Pos};
-use crate::state::{self, Key};
+use crate::state::{self, Key, QuickHash};
 use flint_plugin::prelude::*;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 thread_local! {
     /// The players as they were when this tick first asked for them.
     static PLAYERS: std::cell::RefCell<Option<Rc<Vec<Player>>>> = std::cell::RefCell::default();
+    /// The chunks that `loaded` found in the world this tick. None outside of a tick, when it asks each time.
+    static LOADED: std::cell::RefCell<Option<HashSet<(u8, i32, i32), QuickHash>>> = std::cell::RefCell::default();
+    /// How many nozzles went up since the start (`nozzles_placed`).
+    static NOZZLES: std::cell::Cell<u32> = std::cell::Cell::default();
 }
 
 /// Once a tick: `players` and `in_play` are to ask anew who is there.
 pub fn forget_players() {
     PLAYERS.with(|p| p.borrow_mut().take());
+}
+
+/// While Create does its work of a tick, no chunk goes: `loaded` need not ask again about one that is there.
+pub fn tick_begins() {
+    LOADED.with(|l| l.borrow_mut().get_or_insert_default().clear());
+}
+
+/// Between ticks `loaded` asks the server each time.
+pub fn tick_ends() {
+    LOADED.with(|l| l.borrow_mut().take());
+}
+
+pub const NOZZLE: &str = "create:nozzle";
+
+/// Changes whenever a nozzle is put anywhere, so that a fan without one need not look for it.
+pub fn nozzles_placed() -> u32 {
+    NOZZLES.with(|n| n.get())
+}
+
+pub fn nozzle_placed() {
+    NOZZLES.with(|n| n.set(n.get().wrapping_add(1)));
 }
 
 /// Everybody online, as this tick found them. For what runs every tick: asking the server
@@ -34,7 +60,15 @@ pub fn in_play(at: &Location) -> bool {
 }
 
 pub fn loaded(k: &Key) -> bool {
-    server::is_loaded(state::block_pos(k))
+    let chunk = (k.0, k.1.x >> 4, k.1.z >> 4);
+    if LOADED.with(|l| l.borrow().as_ref().is_some_and(|l| l.contains(&chunk))) {
+        return true;
+    }
+    let is = server::is_loaded(state::block_pos(k));
+    if is {
+        LOADED.with(|l| l.borrow_mut().as_mut().map(|l| l.insert(chunk)));
+    }
+    is
 }
 
 pub fn block_at(k: &Key, p: Pos) -> String {

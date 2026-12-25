@@ -5,9 +5,39 @@ use crate::blocks;
 use crate::kinetics::{Part, Pos};
 use crate::store::{self, Table};
 use flint_plugin::prelude::*;
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 /// A part's place: dimension and position.
 pub type Key = (u8, Pos);
+
+/// What is known of places. Every tick looks up hundreds of them, for which the standard
+/// library's hash (made to withstand chosen keys) is slow.
+pub type KeyMap<T> = HashMap<Key, T, QuickHash>;
+pub type QuickHash = BuildHasherDefault<PlaceHasher>;
+
+/// A quick hash for places: few small numbers.
+#[derive(Default)]
+pub struct PlaceHasher(u64);
+
+impl Hasher for PlaceHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        bytes.iter().for_each(|b| self.write_u64(*b as u64));
+    }
+    fn write_u8(&mut self, n: u8) {
+        self.write_u64(n as u64);
+    }
+    fn write_i32(&mut self, n: i32) {
+        self.write_u64(n as u32 as u64);
+    }
+    fn write_u64(&mut self, n: u64) {
+        self.0 = (self.0.rotate_left(23) ^ n).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+    fn finish(&self) -> u64 {
+        // (Maps go by the lowest and the highest bits: both are to depend on every number.)
+        self.0 ^ self.0 >> 32
+    }
+}
 
 pub fn dim_id(d: Dimension) -> u8 {
     dims::code(d)
@@ -69,6 +99,8 @@ pub struct State {
     pub fan_reach: f32,
     pub fan_path: Vec<Option<crate::recipes::FanKind>>,
     pub fan_check: i32,
+    /// `world::nozzles_placed` when it was seen that no nozzle is in front.
+    pub fan_bare: Option<u32>,
     // A shaft a steam engine drives (`PoweredShaftBlockEntity`): the engine's efficiency and
     // which way it turns the shaft. Worked out again from the boiler, so not saved.
     pub engine: f32,
@@ -178,5 +210,24 @@ mod tests {
         assert_eq!(back.input, st.input);
         assert_eq!(back.outputs, st.outputs);
         assert_eq!(back.timer, 40);
+    }
+
+    #[test]
+    fn places_side_by_side_hash_apart() {
+        let hash = |k: Key| std::hash::BuildHasher::hash_one(&QuickHash::default(), k);
+        let mut low = std::collections::HashSet::new();
+        let mut all = std::collections::HashSet::new();
+        for x in -8..8 {
+            for y in -64..-48 {
+                for z in 100..116 {
+                    let h = hash((0, Pos::new(x, y, z)));
+                    low.insert(h & 0xfff);
+                    all.insert(h);
+                }
+            }
+        }
+        // 4096 places: all differ, and by chance about 63% of the lowest 4096 slots are taken.
+        assert_eq!(all.len(), 4096);
+        assert!(low.len() > 2300, "{}", low.len());
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "guide"
-version = "0.1.12"
+version = "0.1.13"
 edition = "2024"
 description = "Guide for Flint: a menu where players see which plugins a server has and what they add, and owners manage them"
 authors = ["Flint MC plugins"]

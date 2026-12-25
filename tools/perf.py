@@ -687,7 +687,28 @@ def waystones(s):
         b.run("waystones give waystone @s 8", 0.3)
         for j in range(6):
             s.con(f"setblock {30 * i + 2 * j} {G} 54 waystones:waystone")
+        if i == 0:
+            linked_plates(b)
         s.go_on(b, says("waystones list", "waystones all", wait=1.0))
+
+
+def linked_plates(b):
+    """Four warp plates in two pairs, with somebody on one and a cow on another."""
+    for x, other in ((0, 3), (6, 9)):
+        for at in (x, other):
+            b.run(f"setblock {at} {G} 48 waystones:warp_plate", 0.2)
+        for held, at in (("dormant_shard", other), ("attuned_shard", x)):
+            b.run(f"tp @s {at + .5} {G} 50.5 180 0", 0.6)
+            if held == "dormant_shard":
+                b.run("clear @s", 0.2)
+                b.run("waystones give dormant_shard @s 1", 0.4)
+            click(b, at, G, 48)
+            b.pump(0.6)
+    b.pk.clear()
+    if not any("4 stones" in c or "warp plate" in c.lower() for c in b.run("waystones all", 0.6)):
+        raise RuntimeError("no warp plate was taken in")
+    b.run(f"summon cow 9.5 {G + 1} 48.5 {{NoAI:1b,PersistenceRequired:1b}}", 0.3)
+    b.run(f"tp @s 3.5 {G + 1} 48.5", 0.5)
 
 
 def fly(s):

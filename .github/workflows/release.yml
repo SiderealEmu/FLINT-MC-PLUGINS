@@ -39,12 +39,11 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
-      FLINT_TESTED: 55c75735
-      COMPANION_COMMIT: c04b4e6e
-      # Plugins that stay out of the release for now, with spaces between them. embody: on Bedrock it shows
-      # wrong skins on a Flint older than cde67f2d; take it off this list once the public build has that. testbench: made for
-      # trying things out while the plugins are built.
-      HOLD_BACK: embody testbench
+      FLINT_TESTED: e3bc157f
+      COMPANION_COMMIT: 63b71dcc
+      # Plugins that stay out of the release, with spaces between them. testbench: made for trying
+      # things out while the plugins are built.
+      HOLD_BACK: testbench
     steps:
       - uses: actions/checkout@v4
 
