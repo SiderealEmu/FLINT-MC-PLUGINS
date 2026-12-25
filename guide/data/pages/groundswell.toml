@@ -1,12 +1,12 @@
 name = "Groundswell"
 summary = "Oceans that really move"
 about = """
-The whole open sea is made of blocks of water that rise and sink as the waves roll by, with foam on the crests, higher in rain and highest in a thunderstorm. Toward land it grows calm, and rivers and lakes stay still.
+The whole open sea rises and sinks as the waves roll by, higher in rain and highest in a thunderstorm. It is the game's own water, so it looks like the rest of the sea. Toward land it grows calm, and rivers and lakes stay still.
 """
 adds = [
   "A moving sea on every ocean, with no flat water far out",
+  "Waves seven blocks high in clear weather, more in a storm",
   "Boats and rafts that ride up and down with it",
-  "Swimmers who are carried over the top",
   "Tidewright ships that rise and fall with the sea",
 ]
 start = """

@@ -16,8 +16,8 @@ const SWELLS: [(f64, f64, f64, f64); 8] = [
     (55.0, 176.0, 0.55, 2.2),
 ];
 
-/// What pulls on the water, in blocks and ticks: a real sea is about twice as quick.
-const PULL: f64 = 0.015;
+/// What pulls on the water, in blocks and ticks: a real sea is about three times as quick.
+const PULL: f64 = 0.007;
 
 /// So strong together they come near to the highest there is.
 const FULL: f64 = 2.2;

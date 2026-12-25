@@ -4,9 +4,10 @@ use crate::advancements;
 use crate::blocks::{self, id};
 use crate::content;
 use crate::hull::{self, Cell, Hull, Trouble};
+use crate::known::Known;
 use crate::power::{self, Power};
 use crate::sea::{self, Rig};
-use crate::ship::{self, Known, Obstacle, Ship};
+use crate::ship::{self, Obstacle, Ship};
 use crate::store::{self, Saved};
 use flint_plugin::prelude::*;
 use flint_plugin::{info, storage, warn};
@@ -94,10 +95,6 @@ fn berth_key(helm: &BlockPos) -> String {
 fn list(cells: impl Iterator<Item = [i32; 3]>) -> String {
     let v: Vec<String> = cells.map(|c| format!("{},{},{}", c[0], c[1], c[2])).collect();
     if v.is_empty() { "-".into() } else { v.join(";") }
-}
-
-fn player(who: i32) -> Option<Player> {
-    server::online_players().into_iter().find(|p| p.id == who)
 }
 
 /// Tells quests (the Saga plugin, if there is one) what a player did: `cast_off` 1, `sailed`
@@ -223,7 +220,7 @@ impl Tidewright {
     fn surveyed(&mut self, mut plan: Plan, power: Option<Power>) {
         let create = power.is_some();
         plan.power = power.unwrap_or_default();
-        let Some(p) = player(plan.who) else { return };
+        let Some(p) = server::get_player(plan.who) else { return };
         if plan.ask {
             let hull = Hull::of(plan.blocks.iter().cloned());
             let mut about = report(&hull, &Rig::of(&hull), &plan.power);
@@ -270,7 +267,7 @@ impl Tidewright {
 
     /// She is a moving structure now.
     fn cast_off(&mut self, plan: Plan, entity: i32) {
-        let p = player(plan.who);
+        let p = server::get_player(plan.who);
         let key = berth_key(&plan.helm);
         let name = storage::get(&key).unwrap_or_else(|| p.as_ref().map_or("A nameless ship".into(), |p| format!("{}'s ship", p.name)));
         let known = Saved { name, power: plan.power, ..Saved::default() };
@@ -380,7 +377,7 @@ impl Tidewright {
     fn docked(&mut self, l: Landing, by_create: Option<bool>) {
         let done = by_create.unwrap_or_else(|| server::land_structure(l.entity).map_err(|e| warn!("a ship cannot be put down: {e}")).is_ok());
         let tell = |s: &str| {
-            if let Some(p) = l.who.and_then(player) {
+            if let Some(p) = l.who.and_then(server::get_player) {
                 p.send_message(s);
             }
         };
@@ -408,13 +405,13 @@ impl Tidewright {
             }
         }
         for (who, at) in l.crew {
-            if let Some(now) = player(who) {
+            if let Some(now) = server::get_player(who) {
                 server::teleport(who, Location { yaw: now.location.yaw, pitch: now.location.pitch, ..at });
             }
         }
         server::play_sound("minecraft:block.wood.place", ship.location(), 1.0, 0.7, None);
         self.known.clear();
-        if let Some(p) = l.who.and_then(player) {
+        if let Some(p) = l.who.and_then(server::get_player) {
             did(&p.uuid, "docked", 1);
             advancements::give(&p, "docked");
         }
@@ -479,9 +476,15 @@ impl Tidewright {
     }
 
     fn sail(&mut self) {
-        let players = server::online_players();
+        // Everybody counts only when ships look round and care for who is aboard (every tenth tick
+        // is one of the fifth). In between only who steers one does.
+        let players = if self.tick % 5 == 0 || self.tick % 20 == 1 {
+            server::online_players()
+        } else {
+            self.ships.iter().filter_map(|s| s.pilot).filter_map(server::get_player).collect()
+        };
+        self.known.fade(self.tick);
         if self.tick % 20 == 1 {
-            self.known.clear();
             self.muster(&players);
         } else if self.tick % 5 == 0 {
             for s in self.ships.iter_mut().filter(|s| !s.docking) {
@@ -492,8 +495,12 @@ impl Tidewright {
         if !self.ships.iter().any(|s| s.awake) {
             return;
         }
-        let rain = server::get_weather() != Weather::Clear;
-        let wind = sea::wind(server::game_time() as f64, rain);
+        // (Only canvas feels it.)
+        let wind = if self.ships.iter().any(|s| s.awake && !s.rig.canvas.is_empty()) {
+            sea::wind(server::game_time() as f64, server::get_weather() != Weather::Clear)
+        } else {
+            [0.0; 2]
+        };
         // Only ships near each other can touch.
         let hulls: Vec<Obstacle> = if self.ships.iter().filter(|s| s.awake).count() > 1 { self.ships.iter().map(Ship::obstacle).collect() } else { Vec::new() };
         let mut gone = Vec::new();
@@ -538,7 +545,7 @@ impl Tidewright {
         let (ships, tick) = (&self.ships, self.tick);
         self.returning.retain(|(who, uuid, at, until)| {
             let Some(s) = ships.iter().find(|s| s.uuid == *uuid) else { return tick < *until };
-            if let Some(p) = player(*who) {
+            if let Some(p) = server::get_player(*who) {
                 let to = s.spot(*at);
                 server::teleport(*who, Location { yaw: p.location.yaw, pitch: p.location.pitch, y: to.y + 0.08, ..to });
             }
@@ -709,7 +716,7 @@ impl Tidewright {
             Some(Pending::Lift(plan)) => match rest.parse::<i32>() {
                 Ok(id) => self.cast_off(plan, id),
                 Err(_) => {
-                    if let Some(p) = player(plan.who) {
+                    if let Some(p) = server::get_player(plan.who) {
                         p.send_message(&format!("§cShe does not come loose: {}", rest.trim_start_matches("! ")));
                     }
                 }
@@ -777,7 +784,7 @@ impl Plugin for Tidewright {
             let (id, lift) = (words.next().and_then(|w| w.parse::<i32>().ok()), words.next().and_then(|w| w.parse::<f64>().ok()));
             if let (Some(id), Some(lift)) = (id, lift) {
                 if let Some(s) = self.ships.iter_mut().find(|s| s.id == id) {
-                    s.heave = lift.clamp(0.0, 8.0);
+                    s.heave = lift.clamp(-8.0, 8.0);
                 }
             }
         }
