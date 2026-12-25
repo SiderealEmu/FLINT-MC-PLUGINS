@@ -1,5 +1,5 @@
 // What a Bedrock player's game is told of a storm: rain only where it is, the fog, the sounds, the
-// tornado's rings and the leaves that move, on a running Flint server with tempest.wasm (offline mode, a flat
+// tornado's rings and leaves that fly, on a running Flint server with tempest.wasm (offline mode, a flat
 // world, reading console commands from a file). It takes about two minutes.
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/tempest_bedrock.js <port> <console file>
 const bedrock = require('bedrock-protocol')
@@ -12,17 +12,17 @@ const check = (what, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
 
 async function main() {
   const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: name, raknetBackend: 'jsp-raknet', version: '1.26.70' })
-  let fogs = [], events = [], made = [], heard = [], particles = 0
+  let fogs = [], events = [], made = [], heard = [], flown = [], particles = 0
   c.on('player_fog', p => fogs.push(p.stack.join()))
   c.on('level_event', p => events.push(p.event))
   c.on('add_entity', p => made.push(p.entity_type))
   c.on('play_sound', p => heard.push(p.name))
-  c.on('spawn_particle_effect', () => particles++)
+  c.on('spawn_particle_effect', p => { particles++; flown.push(p.particle_name) })
   c.on('error', e => console.log('ERR', e && e.message))
   c.once('start_game', () => c.queue('request_chunk_radius', { chunk_radius: 8 }))
   await new Promise(r => c.once('spawn', r))
   const say = async (lines, ms = 500) => {
-    fogs = []; events = []; made = []; heard = []; particles = 0
+    fogs = []; events = []; made = []; heard = []; flown = []; particles = 0
     for (const l of [].concat(lines)) fs.appendFileSync(consoleFile, l.replaceAll('BedStorm', name) + '\n')
     await sleep(ms)
   }
@@ -43,7 +43,7 @@ async function main() {
   await say('tempest end', 33000)
   check('and the fog clears', fogs.length && fogs[fogs.length - 1] === '', fogs.join(' '))
   await say([`fill ${X + 4} -56 ${X + 4} ${X + 9} -53 ${X + 9} oak_leaves[persistent=true]`, 'tempest wind 80'], 7000)
-  check('leaves that move', made.some(m => /tuft/.test(m)), [...new Set(made)])
+  check('leaves fly off, and nothing is put into the trees', flown.some(m => /tempest:leaf/.test(m)) && !made.length, `${[...new Set(flown)]} ${[...new Set(made)]}`)
   await say([`fill ${X + 4} -56 ${X + 4} ${X + 9} -53 ${X + 9} air`, `execute positioned ${X + 60} -60 ${X} run tempest make tornado 3 90`], 74000)
   const rings = made.filter(m => /ring/.test(m)).length
   check("a tornado's rings", rings >= 14, `${rings}: ${[...new Set(made)]}`)
