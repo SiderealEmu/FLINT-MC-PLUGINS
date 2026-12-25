@@ -11,6 +11,9 @@ pub const DEFAULT: &str = r#"# Groundswell: waves on the oceans.
 clear = 8
 rain = 9.5
 thunder = 12
+# And in the worst storm of the weather plugin, Tempest (up to 20). With it the sea goes by its wind: flat in a
+# dead calm, `clear` high on a usual day, `thunder` high in strong wind.
+storm = 18
 
 # How far from land, in blocks, the waves begin to grow, and how far out they are at their full
 # height. Nearer to land than `begin` there are only small ones, one block high.
@@ -38,6 +41,7 @@ pub struct Config {
     pub clear: f64,
     pub rain: f64,
     pub thunder: f64,
+    pub storm: f64,
     pub begin: f64,
     pub full: f64,
     pub reach: f64,
@@ -50,7 +54,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { clear: 8.0, rain: 9.5, thunder: 12.0, begin: 20.0, full: 80.0, reach: 112.0, far: 512.0, boats: true, swimmers: None, sea_level: 62 }
+        Config { clear: 8.0, rain: 9.5, thunder: 12.0, storm: 18.0, begin: 20.0, full: 80.0, reach: 112.0, far: 512.0, boats: true, swimmers: None, sea_level: 62 }
     }
 }
 
@@ -76,6 +80,7 @@ pub fn read(text: &str) -> Result<Config, String> {
     for v in [&mut c.clear, &mut c.rain, &mut c.thunder] {
         within(v, 1.5, 14.0);
     }
+    within(&mut c.storm, 1.5, 20.0);
     within(&mut c.begin, 8.0, 96.0);
     let begin = c.begin;
     within(&mut c.full, begin + 16.0, 128.0);

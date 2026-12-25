@@ -105,7 +105,7 @@ class Shown:
     def high(self, x, z):
         """How many blocks over the still sea the water stands at a place for this client. (Water of
         level 4 fills half its block.)"""
-        for up in range(9, -9, -1):
+        for up in range(13, -9, -1):
             state = self.at(x, SEA + up, z)
             if state in (WATER, HALF):
                 return up if state == WATER else up - 0.5
@@ -174,12 +174,19 @@ def main():
     op.run("ride @s dismount", 0.3)
     op.run("kill @e[type=minecraft:oak_boat]", 0.3)
 
-    # The switch.
+    # A storm builds up, with foam on the crests: in the block over their water.
     op.run("tp @s 100 20 100", 0.5)
-    op.pump(3)
+    op.run("weather thunder", 25)
+    tops = [max((sea.high(x, z) for x in range(100, 140) for z in range(80, 120)), default=0) for _ in range(12) if op.pump(1) or True]
+    expect(max(tops) >= 5.5, f"in a storm the waves are higher ({max(tops)})")
+    foam = {p for of in sea.chunks.values() for p, state in of.items() if state not in (AIR, WATER, HALF) and p[1] > SEA and max(abs(p[0]), abs(p[2])) > ISLE + 1}
+    lies = sum(sea.at(x, y - 1, z) in (WATER, HALF) for x, y, z in foam)
+    expect(len(foam) > 50 and lies == len(foam), f"foam lies on the high crests ({lies} of {len(foam)})")
+    op.run("weather clear", 0.5)
 
+    # The switch.
     def flat():
-        return sum(1 for of in sea.chunks.values() for (x, y, z), state in of.items() if abs(x - 100) < 90 and abs(z - 100) < 90 and (state in (AIR, HALF) if y <= SEA else state in (WATER, HALF)))
+        return sum(1 for of in sea.chunks.values() for (x, y, z), state in of.items() if abs(x - 100) < 90 and abs(z - 100) < 90 and (state in (AIR, HALF) if y <= SEA else state != AIR and y < SEA + 14 and max(abs(x), abs(z)) > ISLE + 1))
 
     before = flat()
     r = " ".join(op.run("waves off", 1.5))
