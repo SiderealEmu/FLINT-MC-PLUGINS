@@ -47,6 +47,7 @@ STORAGE = {
 TABLES = {
     "create": ([("parts", (0, 9000, 70, 9000, "create:shaft", "")), ("packages", (7, "Test", ""))], [("schematics", (WHO, "test", ""))]),
     "essentials": ([("homes", (WHO, "home", LOC)), ("places", ("warp", "test", LOC, "x", 1))], [("mail", (1, WHO, "x", 1, 0, 0, "hello")), ("worth", ("minecraft:dirt", 5))]),
+    "homegrown": ([("soil", ("minecraft:overworld", 9000, 70, 9000, 1, 2, 0, 0))], []),
     "skills": ([("placed", ("minecraft:overworld", 562, 562, b"abc"))], [("levels", (WHO, "mining", 50, 1.0))]),
     "skywright": ([("charges", (0, 9000, 70, 9000, 1.0)), ("marks", (0, 9000, 70, 9000, "Test"))], []),
     "waystones": ([("points", (900, "waystones:stone_waystone", 0, 9000, 70, 9000, 0, "Test", None, "", 1, 0, 0, "", "", 0, 0)), ("known", (WHO, 900, 0, 0, 1))], []),

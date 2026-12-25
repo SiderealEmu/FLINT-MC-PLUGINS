@@ -385,6 +385,23 @@ def pastimes(s):
     raise RuntimeError("not all twenty sit")
 
 
+def homegrown(s):
+    """Beside everybody who walks and builds: 6,000 plants of the game's and of ours, forty sprinklers and
+    a greenhouse of 21 by 21."""
+    everyday(s)
+    s.con("gamerule random_tick_speed 3", "time set noon", "forceload add 60 60 218 132")
+    time.sleep(4)
+    for i, plant in enumerate(("wheat", "carrots", "homegrown:corn_seeds", "homegrown:tomato_seeds", "homegrown:onion_seeds")):
+        x = 60 + 32 * i
+        s.con(f"fill {x} {G - 1} 60 {x + 29} {G - 1} 99 farmland[moisture=7]", f"fill {x} {G} 60 {x + 29} {G} 99 {plant}")
+        for n in range(8):
+            at = f"{x + 7 + n % 2 * 14} {G - 1} {64 + n // 2 * 10}"
+            s.con(f"setblock {at} water", f"setblock {at.replace(str(G - 1), str(G), 1)} homegrown:sprinkler")
+    s.con(f"fill 60 {G} 110 82 {G + 6} 132 glass", f"fill 61 {G} 111 81 {G + 5} 131 air", f"fill 61 {G - 1} 111 81 {G - 1} 131 farmland[moisture=7]",
+          f"fill 61 {G} 111 81 {G} 130 homegrown:grape_seeds", f"setblock 70 {G} 131 homegrown:weather_glass")
+    s.go_on(s.player(), says("homegrown", "crops"))
+
+
 def armsmaster(s):
     everyday(s)
     kinds = re.findall(r'kind!\("(\w+)"', open(f"{HERE}/../armsmaster/src/arms.rs").read())
@@ -914,6 +931,7 @@ SCENES = {
     "guide": (guide, FLAT, []),
     "handiwork": (handiwork, FLAT, []),
     "heft": (heft, FLAT, []),
+    "homegrown": (homegrown, FLAT, []),
     "horizons": (horizons, LAND, []),
     "landmarks": (landmarks, FLAT, []),
     "lastlight": (lastlight, FLAT, []),

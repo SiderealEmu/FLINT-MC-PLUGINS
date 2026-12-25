@@ -19,7 +19,8 @@ pub struct Yield {
 pub fn block(state: &str) -> Option<Yield> {
     let b = base(state);
     if b.contains(':') {
-        return None;
+        // The crops of our plugin Homegrown count as the game's own.
+        return ripe(state).then_some(Yield { skill: Skill::Herbalism, xp: 50.0, tier: 0, doubles: true });
     }
     let y = |skill, xp| Some(Yield { skill, xp, tier: 0, doubles: true });
     let mine = |xp, tier| Some(Yield { skill: Skill::Mining, xp, tier, doubles: true });
@@ -125,6 +126,7 @@ pub fn ripe_age(b: &str) -> Option<u8> {
         "beetroots" | "nether_wart" => 3,
         "cocoa" => 2,
         "pitcher_crop" => 4,
+        _ if b.starts_with("homegrown:") && b.ends_with("_seeds") => 3,
         _ => return None,
     })
 }
@@ -248,6 +250,8 @@ mod tests {
         assert_eq!(block("minecraft:wheat[age=7]").unwrap().skill, Skill::Herbalism);
         assert!(block("minecraft:nether_wart[age=3]").is_some());
         assert!(!tracked("minecraft:wheat[age=7]"), "crops need no mark");
+        assert_eq!(block("homegrown:corn_seeds[age=3]").unwrap().skill, Skill::Herbalism);
+        assert!(block("homegrown:corn_seeds[age=2]").is_none() && block("homegrown:sprinkler").is_none());
         assert!(tracked("minecraft:sugar_cane[age=0]"));
     }
 

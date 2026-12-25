@@ -31,13 +31,20 @@ pub fn buttons(all: &[PluginStanding], pages: &Pages, hidden: &[String], may_use
 
 impl Menu<'_> {
     pub fn main(&self) -> Shown {
-        let list: Vec<_> = buttons(self.all, self.pages, self.hidden, self.may_use)
+        let mut list: Vec<_> = buttons(self.all, self.pages, self.hidden, self.may_use)
             .into_iter()
             .map(|(id, o)| {
                 let card = Card::new(&o.icon.unwrap_or_else(|| picture(&id)), &o.name);
                 (if o.about.is_empty() { card } else { card.about(&format!("§7{}", o.about)) }, Act::Run(o.command))
             })
             .collect();
+        let ways = Card::new(&icon("info"), "Shortcuts").about("§7Quicker ways to this menu");
+        // Two of the four buttons below turn the pages: always on Java, on Bedrock from the twenty-first card
+        // on. A tab has no words on Bedrock, so there it is one card more.
+        let long = list.len() > panels::CARDS;
+        if self.viewer.bedrock && long {
+            list.push((ways.clone(), Act::Go(At::Ways)));
+        }
         let (cards, acts): (Vec<Card>, Vec<Act>) = list.into_iter().unzip();
         let mut d = Draft::new("MENU", Body::Wide(cards));
         d.acts = acts.into_iter().enumerate().map(|(n, a)| (Press::Card(n), a)).collect();
@@ -45,9 +52,11 @@ impl Menu<'_> {
         if self.visible().any(|p| self.teaches(p)) {
             d.button(Card::new(&icon("eye"), "Tutorials").about("§7Moving pictures of how things work").tone(Tone::Gold), Act::Go(At::AllTutorials));
         }
-        let ways = Card::new(&icon("info"), "Shortcuts").about("§7Quicker ways to this menu");
-        // On Java two of the four buttons below turn the pages. On Bedrock a tab has no words.
-        if self.viewer.bedrock { d.button(ways, Act::Go(At::Ways)) } else { d.tab(ways, Act::Go(At::Ways)) }
+        if !self.viewer.bedrock {
+            d.tab(ways, Act::Go(At::Ways));
+        } else if !long {
+            d.button(ways, Act::Go(At::Ways));
+        }
         d.done()
     }
 
@@ -219,6 +228,22 @@ mod tests {
     }
 
     #[test]
+    fn a_long_menu_leaves_room_to_turn_its_pages() {
+        let mut all = vec![plugin("skills", PluginState::Running, &[], &[])];
+        all[0].commands = vec![command("skills", 0)];
+        let mut pages = Pages::new();
+        let mut page = pages.get("skills").unwrap().clone();
+        let one = page.open[0].clone();
+        page.open = (0..21).map(|n| Open { name: format!("Skills {n}"), ..one.clone() }).collect();
+        pages.tell("skills", page);
+        let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
+        let tutorials = crate::tutorials::Tutorials::new();
+        let shown = Menu { all: &all, problems: &Vec::new, pages: &pages, tutorials: &tutorials, hidden: &[], viewer, g_key: true, emote: None, may_use: &|_| true }.show(&At::Menu);
+        assert!(shown.panel.foot.len() <= 2);
+        assert!(shown.acts.contains(&(Press::Card(21), Act::Go(At::Ways))));
+    }
+
+    #[test]
     fn the_emote_is_told_where_it_works() {
         let pages = Pages::new();
         let viewer = Viewer { bedrock: true, manages: false, owner: false, spoilers: true };
@@ -232,7 +257,7 @@ mod tests {
     fn all_of_ours_fit() {
         let open = Pages::new().all_open();
         assert!(panels::whole(&panels::Panel::new("§6MENU", Body::Wide(open.iter().map(|o| Card::new("a:b", &o.name)).collect()))));
-        assert!((10..=panels::CARDS).contains(&open.len()), "{}", open.len());
+        assert!((10..=2 * panels::CARDS).contains(&open.len()), "{}", open.len());
         assert_eq!(dialog(&open)["actions"].as_array().unwrap().len(), open.len() + 1);
         let mut names: Vec<_> = open.iter().map(|o| &o.name).collect();
         names.sort();
