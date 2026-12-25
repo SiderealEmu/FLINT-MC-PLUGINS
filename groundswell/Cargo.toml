@@ -10,7 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# (Newer than what most others are built with: 0.82 reads many blocks at once.)
-flint-plugin = { path = "/home/user/flint-pr/plugin-sdk" }
+# (Newer than what most others are built with: 0.114 shows a whole sea at once.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "931c653eceb36e38d5a225b1ee949926098eab4e" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

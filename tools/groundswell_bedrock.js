@@ -91,12 +91,13 @@ async function main() {
   const kinds = Object.keys(names).map(Number)
   check('it is shown nothing but water and air', kinds.every(k => [water, half, air].includes(k)), kinds)
   const high = (x, z) => { for (let up = 9; up > -9; up--) { const id = cells.get([x, -1 + up, z].join()); if (id === undefined ? up <= 0 : id !== air) return id === half ? up - 0.5 : up } return -9 }
+  // (Where Flint can't look at the sea far away, the waves end 56 blocks from a Bedrock player.)
   const seen = []
   told = 0; bytes = 0
   for (let i = 0; i < 25; i++) {
     await sleep(1000)
     const now = []
-    for (let x = 160; x <= 240; x += 5) for (let z = 160; z <= 240; z += 5) now.push(high(x, z))
+    for (let x = 160; x <= 240; x += 5) for (let z = 160; z <= 240; z += 5) if (Math.hypot(x - 200, z - 200) < 44) now.push(high(x, z))
     seen.push(now)
   }
   console.log(`${Math.round(told / 25)} packets and ${(bytes / 25000).toFixed(1)} kB a second before packing`)
