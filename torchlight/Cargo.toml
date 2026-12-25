@@ -1,6 +1,6 @@
 [package]
 name = "torchlight"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around"
 authors = ["Flint MC plugins"]

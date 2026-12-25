@@ -6,10 +6,12 @@
 
 use crate::choose::{self, Lamp, Light};
 use crate::config::{self, Config};
+use crate::crowd;
 use crate::glow;
+use crate::quick::{Map, Set};
 use flint_plugin::prelude::*;
 use flint_plugin::{Structure, config_text, storage, warn};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// Ticks between two looks for new things that glow.
 const LOOK: u64 = 10;
@@ -31,22 +33,22 @@ pub struct Torchlight {
     /// Those who do not want it.
     off: HashSet<String>,
     /// How bright an item is, and whether it is an open flame.
-    items: HashMap<String, Shine>,
+    items: Map<String, Shine>,
     /// Light a block of a ship gives, by its state.
-    blocks: HashMap<String, u8>,
+    blocks: Map<String, u8>,
     /// What players have in the other hand and on the head, by their ids.
-    extra: HashMap<i32, Vec<Shine>>,
+    extra: Map<i32, Vec<Shine>>,
     /// What glows and is no player, by its id.
-    things: HashMap<i32, Thing>,
-    holds: HashMap<i32, Held>,
+    things: Map<i32, Thing>,
+    holds: Map<i32, Held>,
     /// How many more blocks shown as entities may be read in this look.
     reads: usize,
-    ships: HashMap<i32, Ship>,
-    places: HashMap<BlockPos, Place>,
+    ships: Map<i32, Ship>,
+    places: Map<BlockPos, Place>,
     /// Whom a player with a light is hidden from, as pairs of who looks and who is hidden.
-    hidden: HashSet<(i32, i32)>,
+    hidden: Set<(i32, i32)>,
     /// What each player was told last.
-    told: HashMap<i32, Vec<(BlockPos, u8)>>,
+    told: Map<i32, Vec<(BlockPos, u8)>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -71,6 +73,8 @@ struct Thing {
     shines: Vec<Shine>,
     /// Looks since it last moved.
     rests: u8,
+    /// When that look was.
+    looked: u64,
 }
 
 struct Ship {
@@ -207,16 +211,21 @@ impl Torchlight {
             return;
         }
         let rests = self.things.get(&e.id).filter(|t| t.at == e.location).map_or(0, |t| t.rests.saturating_add(1));
-        self.things.insert(e.id, Thing { at: e.location, off, shines, rests });
+        self.things.insert(e.id, Thing { at: e.location, off, shines, rests, looked: self.now });
     }
 
     /// Looks round all players for what glows.
     fn look(&mut self, players: &[Player]) {
-        let mut seen: HashSet<i32> = HashSet::new();
+        let mut seen: Set<i32> = Set::default();
         self.reads = READS;
-        for (middle, more) in groups(players) {
-            for e in server::entities_near(middle, self.cfg.reach + more) {
-                if e.kind != "minecraft:player" && seen.insert(e.id) {
+        let places: Vec<Location> = players.iter().map(|p| p.location).collect();
+        let groups = crowd::groups(&places, TOGETHER);
+        // (Groups near each other have the same things around them, which the server would copy for each.)
+        let widest = groups.iter().map(|g| g.1).fold(0.0, f64::max);
+        for ball in crowd::balls(&places, self.cfg.reach + widest) {
+            for e in server::entities_near(ball.middle, ball.radius) {
+                let near = |(middle, more): &(Location, f64)| middle.distance(&e.location) <= self.cfg.reach + more;
+                if e.kind != "minecraft:player" && groups.iter().any(near) && seen.insert(e.id) {
                     self.consider(&e);
                 }
             }
@@ -241,7 +250,7 @@ impl Torchlight {
     /// Which ships and machines are near, and what lamps they have.
     fn look_for_ships(&mut self, players: &[Player]) {
         let there = server::structures();
-        let ids: HashSet<i32> = there.iter().copied().collect();
+        let ids: Set<i32> = there.iter().copied().collect();
         self.ships.retain(|id, _| ids.contains(id));
         for id in there {
             let Some(s) = server::get_structure(id) else { continue };
@@ -271,14 +280,14 @@ impl Torchlight {
     /// light there already.
     fn light(&mut self, at: &Location, shines: &[Shine], of: Option<i32>) -> Option<Light> {
         let mid = BlockPos::in_dimension(at.dimension, at.x.floor() as i32, at.y.floor() as i32, at.z.floor() as i32);
-        let wet = self.place(mid).wet;
-        let level = brightest(shines, wet);
+        let here = self.place(mid);
+        let level = brightest(shines, here.wet);
         if level == 0 {
             return None;
         }
         for dy in [0, -1, 1] {
             let pos = mid.offset(0, dy, 0);
-            let p = self.place(pos);
+            let p = if dy == 0 { here } else { self.place(pos) };
             if p.open {
                 return (p.lit < level).then_some(Light { pos, level, of });
             }
@@ -306,7 +315,7 @@ impl Torchlight {
         let mut things = std::mem::take(&mut self.things);
         things.retain(|id, t| {
             // (What lies still is looked at when all is.)
-            if t.rests < 3 {
+            if t.rests < 3 && t.looked != self.now {
                 let Some(e) = server::get_entity(*id) else { return false };
                 t.at = e.location;
             }
@@ -357,7 +366,8 @@ impl Torchlight {
             }
         }
         let lights = if players.iter().all(|p| self.off.contains(&p.uuid)) { Vec::new() } else { self.lights(&players) };
-        if step % (looks * 2) == 0 {
+        // (In a tick without any of the other looks.)
+        if step % (looks * 2) == looks * 2 - 1 {
             self.see_who_hides(&players, &lights);
         }
         for p in &players {
@@ -391,18 +401,6 @@ impl Torchlight {
     }
 }
 
-/// Where players stand together, and how far the others of a group are from its place.
-fn groups(players: &[Player]) -> Vec<(Location, f64)> {
-    let mut out: Vec<(Location, f64)> = Vec::new();
-    for p in players {
-        match out.iter_mut().map(|g| (g.0.distance(&p.location), g)).find(|(far, _)| *far <= TOGETHER) {
-            Some((far, g)) => g.1 = g.1.max(far),
-            None => out.push((p.location, 0.0)),
-        }
-    }
-    out
-}
-
 impl Plugin for Torchlight {
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
@@ -413,16 +411,16 @@ impl Plugin for Torchlight {
             cfg,
             now: server::current_tick(),
             off,
-            items: HashMap::new(),
-            blocks: HashMap::new(),
-            extra: HashMap::new(),
-            things: HashMap::new(),
-            holds: HashMap::new(),
+            items: Map::default(),
+            blocks: Map::default(),
+            extra: Map::default(),
+            things: Map::default(),
+            holds: Map::default(),
             reads: 0,
-            ships: HashMap::new(),
-            places: HashMap::new(),
-            hidden: HashSet::new(),
-            told: HashMap::new(),
+            ships: Map::default(),
+            places: Map::default(),
+            hidden: Set::default(),
+            told: Map::default(),
         })
     }
 
