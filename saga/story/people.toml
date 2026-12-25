@@ -21,11 +21,12 @@ chat = [
 id = "nell"
 name = "Nell Harrow"
 line = "Innkeeper"
-about = "Runs the Last Candle. Four beds, one table and a lot of rules. If you look hungry she won't ask, she'll just put a bowl down."
-posts = [{ at = "hearth:inn", from = "first_night" }]
+about = "Had an inn for twenty years, walked away from it, and is putting up another one here. If you look hungry she won't ask, she'll just put a bowl down."
+posts = [{ at = "hearth:inn", from = "first_night" }, { at = "hearth:pond", from = "regent", until = "fishpond" }]
 defends = { with = "minecraft:iron_axe", damage = 5.0, says = ["Not in my yard! Did I say you could come in? I did not!", "Out! Out! And wipe your feet on the way, what's left of them!"] }
 chat = [
-  { say = "Boots off. Sword on the hook. If you're going to talk about the end of the world, do it after breakfast." },
+  { until = "inn", say = "Mind the stove, that's the kitchen. You're standing in the kitchen." },
+  { after = "inn", say = "Boots off. Sword on the hook. If you're going to talk about the end of the world, do it after breakfast." },
   { after = "faces", say = "One of them came up to the window last week and just stood there looking at the fire. I put a bowl out for it. Don't tell Brannoc, he'd have a fit." },
   { after = "maiden_flight", say = "That captain of yours says my stew needs altitude. What does that mean? Is that an insult? It's an insult, isn't it." },
   { after = "long_night", say = "I washed forty bowls after that night. There's eleven of us. I'm not asking and I don't want you to ask either." },
@@ -50,7 +51,8 @@ about = "Made swords for thirty years and carried one for ten. Doesn't like talk
 posts = [{ at = "hearth:forge", from = "first_night" }]
 defends = { with = "minecraft:mace", damage = 9.0, says = ["Mine.", "Left one's yours."] }
 chat = [
-  { say = "Give it here. ...What've you been cutting with this, rocks?" },
+  { until = "forge", say = "Anvil's getting wet." },
+  { after = "forge", say = "Give it here. ...What've you been cutting with this, rocks?" },
   { after = "steel", say = "Roll first. You can look good after." },
   { after = "warden", say = "Stone, was it? The whole man? Huh. How'd you get through the neck?" },
   { after = "long_night", say = "Counted the arrows, after. Then counted us. Then I went round the back of the forge a bit. Anyway. You did all right." },
@@ -207,7 +209,7 @@ id = "petrik"
 name = "Old Petrik"
 line = "Fisherman"
 about = "Sixty years on the same water. Talks about as much as the fish do."
-posts = [{ at = "hearth:pond", from = "regent" }]
+posts = [{ at = "hearth:pond", from = "ember" }]
 defends = { with = "minecraft:trident", damage = 7.0, says = ["Had one like you on a line once...", "Mm. Bigger ones in the pond."] }
 chat = [
   { say = "Shh. ...No, nothing's biting. I just like it quiet. Not that kind of quiet. You know what I mean." },

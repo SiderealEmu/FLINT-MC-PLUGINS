@@ -5,12 +5,12 @@ id = "petrik"
 title = "The Man on the Shore"
 chapter = 8
 giver = "maren"
-after = ["ash_names"]
+after = ["ember", "fishpond"]
 ends = "petrik"
 minutes = 30
 about = "An old man has put a chair down by our pond and is complaining about the sea."
 offer = [
-  "There's an old man at the pond with a fishing rod. He was just there when I got up. I asked him what he's called and he went 'shh'. At me! In my own village!",
+  "There's an old man at Nell's pond with a fishing rod. He was just there when I got up. I asked him what he's called and he went 'shh'. At me! In my own village!",
   "He says the sea's singing, though. And the seventh Keeper was a choirmaster, so... Go and talk to him. You'll get shushed. Everyone's been shushed.",
 ]
 yes = "I'll go and be shushed"

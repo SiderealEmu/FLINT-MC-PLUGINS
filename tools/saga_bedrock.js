@@ -209,8 +209,44 @@ async function main() {
     check('zombies are gone', left < 2, left)
     await run('/kill @e[tag=foe]')
   }
+  // The inn goes up block by block, and quicker for whoever clicks on it.
+  await run('/gamemode creative')
+  await run('/time set 1000')
+  const works = async () => {
+    const line = (await run('/saga works', 500)).find(t => t.startsWith('[{')) || '[]'
+    return Object.fromEntries(JSON.parse(line).map(h => [h.house, h]))
+  }
+  await run('/saga goto first_night', 600)
+  await run('/saga skip', 600)
+  let w = {}
+  for (let i = 0; i < 40 && !(w.inn && w.forge); i++) { await sleep(1000); w = await works() }
+  check('two plots are staked out, and nothing stands on them', w.inn && w.forge && w.inn.missing > 500, w)
+  if (w.inn) {
+    const [bx, by, bz] = w.inn.at, [fx, fy, fz] = w.inn.front
+    await run('/saga goto inn', 600)
+    await run('/saga step', 300)
+    const by_ = [fx + (fx - bx - 0.5) * 0.1, fy, fz + (fz - bz - 0.5) * 0.1]
+    await run(`/tp BedLook ${by_.join(' ')}`, 6000)
+    const part = async () => (await works()).inn.parts[0]
+    got.update_block = []
+    let from = await part()
+    await sleep(6000)
+    const alone = await part() - from
+    const seen = (got.update_block || []).filter(p => Math.abs(p.position.x - bx) < 10 && Math.abs(p.position.z - bz) < 10).length
+    check('its blocks go in one by one', alone > 2 && alone < 20 && seen > 8, [alone, seen])
+    const spot = { x: Math.round(fx + (bx + 0.5 - fx) * 0.45 - 0.5), y: by, z: Math.round(fz + (bz + 0.5 - fz) * 0.45 - 0.5) }
+    from = await part()
+    for (let i = 0; i < 15; i++) {
+      c.queue('inventory_transaction', { transaction: { legacy: { legacy_request_id: 0, legacy_transactions: undefined }, transaction_type: 'item_use', actions: [],
+        transaction_data: { action_type: 'click_block', trigger_type: 'player_input', block_position: spot, face: 1, hotbar_slot: 0, hand: 'main_hand',
+          held_item: { network_id: 0, count: 0, metadata: 0, has_stack_id: false, block_runtime_id: 0, extra: undefined }, player_pos: { x: by_[0], y: by_[1] + 1.62, z: by_[2] }, click_pos: { x: 0.5, y: 1, z: 0.5 }, block_runtime_id: 0, client_prediction: 'success', client_cooldown_state: 'off' } } })
+      await sleep(400)
+    }
+    const helped = await part() - from
+    check('a helping hand makes it quicker', helped > alone + 8, [alone, helped])
+  }
   c.close()
   process.exit(failed ? 1 : 0)
 }
-setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 160000)
+setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 240000)
 main()

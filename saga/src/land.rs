@@ -191,35 +191,45 @@ impl Built {
         self.dim().chunks((a.x, a.z), (b.x, b.z)).iter().all(|c| server::is_loaded(self.dim().block(c.x * 16, 64, c.z * 16)))
     }
 
-    /// Puts it into the world. The chunks must be there.
-    pub fn build(&self) -> Result<(), String> {
-        let p = content::plan(&self.plan).ok_or("no such building")?;
-        let (a, b) = self.bounds();
-        let d = self.dim();
-        let round = matches!(self.plan.as_str(), "camp" | "ring" | "cairn" | "pond" | "unwritten");
-        // Nothing hangs over it: the land above is taken away, trees too.
-        if !round {
-            server::fill_blocks(d.block(a.x, self.y + 1, a.z), d.block(b.x, b.y + 8, b.z), "minecraft:air")?;
-        } else if self.plan != "unwritten" {
-            for x in a.x..=b.x {
-                for z in a.z..=b.z {
-                    if ((x - self.x) as f64).hypot((z - self.z) as f64) <= (b.x - a.x) as f64 / 2.0 + 0.4 {
-                        server::fill_blocks(d.block(x, self.y + 1, z), d.block(x, b.y + 8, z), "minecraft:air")?;
-                    }
-                }
-            }
-        }
+    /// Where one stands before it, looking away from its door.
+    pub fn front(&self) -> Location {
+        let far = content::plan(&self.plan).map_or(8.0, |p| (p.size[2] - 1 - p.middle[2]) as f64 + 2.0);
+        let (x, z) = turned(self.turn, 0.0, far);
+        Location { yaw: 90.0 * self.turn as f32, ..self.dim().at(self.x as f64 + 0.5 + x, self.y as f64 + 1.0, self.z as f64 + 0.5 + z) }
+    }
+
+    /// Where its template goes, and how it is turned.
+    pub fn placing(&self) -> Option<(BlockPos, TemplatePlacing)> {
+        let p = content::plan(&self.plan)?;
         let (cx, cz) = turned(self.turn, p.middle[0] as f64, p.middle[2] as f64);
         let turn = [TemplateTurn::None, TemplateTurn::Right, TemplateTurn::Around, TemplateTurn::Left][self.turn as usize % 4];
-        template::place(&format!("saga:{}", self.plan), d.block(self.x - cx as i32, self.y - p.middle[1], self.z - cz as i32), TemplatePlacing::turned(turn))?;
-        if matches!(self.plan.as_str(), "unwritten" | "pond") {
-            return Ok(());
-        }
-        // Nor does it hang in the air: walls go down to the ground below.
+        Some((self.dim().block(self.x - cx as i32, self.y - p.middle[1], self.z - cz as i32), TemplatePlacing::turned(turn)))
+    }
+
+    /// Puts its own blocks into the world, and nothing else.
+    pub fn place(&self) -> Result<(), String> {
+        let (at, how) = self.placing().ok_or("no such building")?;
+        template::place(&format!("saga:{}", self.plan), at, how)
+    }
+
+    /// All that is over its ground, up to some blocks above its roof.
+    pub fn above(&self) -> Vec<BlockPos> {
+        let ((a, b), d) = (self.bounds(), self.dim());
+        let round = matches!(self.plan.as_str(), "camp" | "ring" | "cairn" | "pond" | "unwritten");
+        let far = |x: i32, z: i32| ((x - self.x) as f64).hypot((z - self.z) as f64);
+        let inside = |x: i32, z: i32| !round || far(x, z) <= (b.x - a.x) as f64 / 2.0 + 0.4;
+        let columns = (a.x..=b.x).flat_map(|x| (a.z..=b.z).map(move |z| (x, z))).filter(|c| inside(c.0, c.1));
+        columns.flat_map(|(x, z)| (self.y + 1..=b.y + 8).map(move |y| d.block(x, y, z))).collect()
+    }
+
+    /// What has to be under it so that it does not hang in the air: walls at its edge that go down
+    /// to the ground below, and earth between them. `floor`: whether it has one at a column.
+    fn under(&self, floor: &dyn Fn(i32, i32) -> bool) -> Vec<(BlockPos, String)> {
+        let ((a, b), d) = (self.bounds(), self.dim());
+        let mut out = Vec::new();
         for x in a.x..=b.x {
             for z in a.z..=b.z {
-                let here = server::get_block(d.block(x, self.y, z));
-                if open(&here) || short(&here) == "water" {
+                if !floor(x, z) {
                     continue;
                 }
                 let edge = x == a.x || x == b.x || z == a.z || z == b.z;
@@ -231,10 +241,43 @@ impl Built {
                         break;
                     }
                     let fill = if edge { if (x * 7 + z * 3 + y * 5) % 4 == 0 { "minecraft:mossy_cobblestone" } else { "minecraft:cobblestone" } } else { "minecraft:dirt" };
-                    server::set_block(d.block(x, y, z), fill)?;
+                    out.push((d.block(x, y, z), fill.to_string()));
                     y -= 1;
                 }
             }
+        }
+        out
+    }
+
+    /// The same before it is there: from what its template has at the height of the ground.
+    pub fn footings(&self) -> Vec<(BlockPos, String)> {
+        let blocks = self.placing().and_then(|(at, how)| template::blocks(&format!("saga:{}", self.plan), at, how).ok()).unwrap_or_default();
+        let floor: std::collections::HashSet<(i32, i32)> = blocks.iter().filter(|(p, block)| p.y == self.y && !open(block)).map(|(p, _)| (p.x, p.z)).collect();
+        self.under(&|x, z| floor.contains(&(x, z)))
+    }
+
+    /// Puts it into the world, all at once. The chunks must be there.
+    pub fn build(&self) -> Result<(), String> {
+        let (a, b) = self.bounds();
+        let d = self.dim();
+        // Nothing hangs over it: the land above is taken away, trees too.
+        if !matches!(self.plan.as_str(), "camp" | "ring" | "cairn" | "pond" | "unwritten") {
+            server::fill_blocks(d.block(a.x, self.y + 1, a.z), d.block(b.x, b.y + 8, b.z), "minecraft:air")?;
+        } else if self.plan != "unwritten" {
+            for low in self.above().into_iter().filter(|p| p.y == self.y + 1) {
+                server::fill_blocks(low, d.block(low.x, b.y + 8, low.z), "minecraft:air")?;
+            }
+        }
+        self.place()?;
+        if matches!(self.plan.as_str(), "unwritten" | "pond") {
+            return Ok(());
+        }
+        let floor = |x: i32, z: i32| {
+            let here = server::get_block(d.block(x, self.y, z));
+            !open(&here) && short(&here) != "water"
+        };
+        for (at, block) in self.under(&floor) {
+            server::set_block(at, &block)?;
         }
         Ok(())
     }

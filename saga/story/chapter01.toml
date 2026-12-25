@@ -39,21 +39,92 @@ steps = [
 done = [
   "Oh, that's plenty. Just drop it there. No, there. Thanks. My back's not what it was.",
   "Hang on. Who's that? Is that Nell? That's Nell Harrow! And Brannoc's with her. They must have seen the smoke, same as you.",
-  "Go and say hello, would you? The skinny kid is Tobin. He'll talk your ear off about maps. Just nod.",
+  "Look at them. Everything they own is on their backs. Well, there's room here. There's nothing but room. They can each pick a patch and we'll see what we can put on it.",
+  "Go and say hello, would you? Lend a hand if you've got one spare. The skinny kid is Tobin. He'll talk your ear off about maps. Just nod.",
 ]
 reward = ["minecraft:cooked_beef 8", "minecraft:shield 1", "xp 30"]
+
+# Every house of the Hearth is built in a quest of its own: a plot with stakes, then what the
+# player brings, part by part (`build <house> <part>`, see src/works.rs). `?hearth:inn:1`: only
+# while nobody has brought that yet. `stood`: what is said when others have built it already.
+
+[[quest]]
+id = "inn"
+title = "A Floor to Start With"
+chapter = 1
+giver = "nell"
+after = ["first_night"]
+minutes = 25
+about = "Nell has put some stakes in the grass and says it's an inn. She can build it, she just can't carry it. She needs stone for the floor, then logs for the walls, then planks for the roof. If I work on the site with her it goes quicker."
+offer = [
+  "You're the new one. Nell. I had an inn down on the south road, twenty years, and then one morning I couldn't tell you what it was called. My own inn! I went out to check the sign and there was nothing on it.",
+  "So I locked up and walked, and this is me now. A stove, a barrel and four sticks with a bit of grass in the middle. That's the front door you're standing in, by the way. Wipe your feet.",
+  "I can build. My father was a roofer, I was up a ladder before I could read. What I can't do is build AND fetch. You get me stone for a floor, and then we'll talk about walls.",
+]
+yes = "I'll fetch, you build"
+stood = [
+  "You're the new one. Nell. I had an inn down on the south road, twenty years, and then one morning I couldn't tell you what it was called. My own inn! I went out to check the sign and there was nothing on it.",
+  "So I locked up and walked, and we put this one up out of what people could carry. You missed the hard part. Come in, come in. Wipe your feet.",
+]
+during = "I can't nail down what isn't here, love. And if you've a hand free, use it on that wall, it doesn't bite."
+steps = [
+  ["?hearth:inn:1 give minecraft:cobblestone,minecraft:cobbled_deepslate,minecraft:stone,minecraft:andesite,minecraft:diorite,minecraft:granite 24 nell | Bring Nell 24 stone for the floor"],
+  ["build inn 1 | The floor (tap or use the site to help)", "?hearth:inn:2 give #minecraft:logs 24 nell | Bring Nell 24 logs for the walls"],
+  ["build inn 2 | The walls (tap or use the site to help)", "?hearth:inn:3 give #minecraft:planks 48 nell | Bring Nell 48 planks for the roof"],
+  ["build inn 3 | The roof (tap or use the site to help)"],
+]
+say.voice1 = ["Nell has rolled her sleeves up. She talks to the stones while she lays them. She calls most of them love."]
+say.voice2 = ["Nell stamps on the floor, twice, all the way across. It holds."]
+say.voice3 = ["The walls are up. From in there you can't hear the wind any more."]
+done = [
+  "Stand here. No, here, next to me. Look at that. This morning it was grass.",
+  "There's a beam in there I put in crooked and I'm not telling you which. If anybody asks, it was you.",
+]
+reward = ["minecraft:bread 6", "minecraft:emerald 2", "xp 40"]
+
+[[quest]]
+id = "forge"
+title = "Somewhere to Put the Anvil"
+chapter = 1
+giver = "brannoc"
+after = ["first_night"]
+minutes = 25
+about = "Brannoc carried an anvil here on his back. He'd like somewhere to put it. That means a lot of stone, and coal for the fire. He'll do the building."
+offer = [
+  "Brannoc. Smith. Was a soldier.",
+  "That's my anvil. Carried it nine days. It's sitting in the grass. It'll rust.",
+  "Bring stone. I'll lay it.",
+]
+yes = "Stone it is"
+stood = [
+  "Brannoc. Smith. Was a soldier.",
+  "Carried that anvil nine days. Then there was nowhere to put it, so we built round it. Mind the step.",
+]
+during = "More stone. ...Or pick that up and help."
+steps = [
+  ["?hearth:forge:1 give minecraft:cobblestone,minecraft:cobbled_deepslate,minecraft:stone,minecraft:andesite,minecraft:diorite,minecraft:granite 24 brannoc | Bring Brannoc 24 stone for the floor"],
+  ["build forge 1 | The floor (tap or use the site to help)", "?hearth:forge:2 give minecraft:cobblestone,minecraft:cobbled_deepslate,minecraft:stone,minecraft:andesite,minecraft:diorite,minecraft:granite 40 brannoc | Bring Brannoc 40 stone for the walls"],
+  ["build forge 2 | The walls (tap or use the site to help)", "?hearth:forge:3 give minecraft:coal,minecraft:charcoal 8 brannoc | Bring Brannoc 8 coal for the fire", "?hearth:forge:3 give #minecraft:logs 8 brannoc | Bring Brannoc 8 logs for the roof"],
+  ["build forge 3 | The roof and the chimney (tap or use the site to help)"],
+]
+say.voice2 = ["Brannoc puts a stone down, looks at it for a while, and turns it round. Then he nods."]
+done = [
+  "Draws well. The chimney.",
+  "Didn't think I'd build another one. Hm. Go away, I've got to light it.",
+]
+reward = ["minecraft:stone_pickaxe 1", "minecraft:torch 16", "xp 40"]
 
 [[quest]]
 id = "roof"
 title = "The Last Candle"
 chapter = 1
 giver = "nell"
-after = ["first_night"]
+after = ["inn"]
 minutes = 25
-about = "Nell wants to open an inn here. There are about five of us. I didn't argue. She needs food, and she wants me to sleep in an actual bed."
+about = "The inn has a roof on it and an empty larder. Nell needs food, and she wants me to sleep in an actual bed."
 offer = [
-  "You're the new one. Nell. I had an inn down on the south road, twenty years, and then one morning I couldn't tell you what it was called. My own inn! I went out to check the sign and there was nothing on it.",
-  "So I locked up and walked. Anyway. I'm starting again, here, and I'm not doing it on an empty larder. Bring me some food. Proper food, not berries. And make a bed, you look dreadful.",
+  "Well, it's got walls. It's got a stove. Do you know what it hasn't got? Anything to put ON the stove. I looked in the larder this morning and there was a beetle, and he looked as disappointed as I was.",
+  "I'm not opening on an empty larder. Bring me some food. Proper food, not berries. And make a bed, you look dreadful.",
 ]
 yes = "Food and a bed. Fine by me"
 during = "Have you eaten? You haven't, have you. I can tell."
@@ -68,16 +139,47 @@ done = [
 reward = ["minecraft:golden_carrot 6", "minecraft:emerald 3", "xp 30"]
 
 [[quest]]
+id = "lodge"
+title = "Wren Doesn't Need a House"
+chapter = 1
+giver = "wren"
+after = ["roof"]
+minutes = 20
+about = "There's somebody called Wren camping at the edge of the village. She says she doesn't need a house. She has put the stakes in, though."
+offer = [
+  "Smelled the stew. I'm Wren. I hunt. I'll bring you what I shoot, you leave me be.",
+  "Nell says I can't sleep in a bush. I've slept in that bush nine years. It's a good bush.",
+  "...Fine. Logs. One room. I'll build it, I don't want anybody fussing.",
+]
+yes = "I'll get the logs. No fussing"
+stood = [
+  "I'm Wren. I hunt.",
+  "They made me build a house. It's all right. It's got a door. I leave it open.",
+]
+during = "I'm not in a hurry. The bush is still there."
+steps = [
+  ["?hearth:lodge:1 give #minecraft:logs 32 wren | Bring Wren 32 logs for the walls"],
+  ["build lodge 1 | The log walls (tap or use the site to help)", "?hearth:lodge:2 give #minecraft:planks 32 wren | Bring Wren 32 planks for the roof"],
+  ["build lodge 2 | The roof (tap or use the site to help)"],
+]
+say.voice1 = ["Wren doesn't measure anything. She holds a log up, shuts one eye, and it fits."]
+done = [
+  "Huh. It's dry in there.",
+  "I put a pot in the window. With a flower in it. Don't say anything.",
+]
+reward = ["minecraft:leather 6", "minecraft:arrow 16", "xp 40"]
+
+[[quest]]
 id = "iron"
 title = "Something with an Edge"
 chapter = 1
 giver = "brannoc"
-after = ["first_night"]
+after = ["forge"]
 minutes = 35
-about = "Brannoc took one look at my weapon and told me to go and find iron. He didn't say it nicely."
+about = "The forge is lit. Brannoc took one look at my weapon and told me to go and find iron. He didn't say it nicely."
 offer = [
   "What's that supposed to be? ...No. Put it away.",
-  "Brannoc. I'm a smith. Was a soldier. You want to stay alive, you need iron, and there's none up here. So dig. Take torches. You hear something breathing down there, you turn round.",
+  "Fire's hot and I've nothing to put in it. You want to stay alive, you need iron, and there's none up here. So dig. Take torches. You hear something breathing down there, you turn round.",
 ]
 yes = "All right, I'll dig"
 during = "That's not iron."
@@ -96,7 +198,7 @@ id = "watchtower"
 title = "A High Place"
 chapter = 1
 giver = "tobin"
-after = ["roof", "iron"]
+after = ["lodge", "iron"]
 minutes = 25
 about = "Tobin is drawing a map and so far it has one arrow on it. He wants me to climb a watchtower for him, because he doesn't like heights."
 offer = [
