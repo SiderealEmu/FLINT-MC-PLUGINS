@@ -51,7 +51,7 @@ answers = ["Yes", "A little", "No"]
 Only `name` is needed. The console runs the commands where the player stood at the start, also
 those of `stop` and `every`, so `~` always means the same place. A command in `start` with a `/` before
 it is run by the player themselves, as if they had typed it: for screens, and for commands of plugins.
-Those come last. The others are not told in the chat (the game rule `send_command_feedback` is off while they run), and what the ones in `start` answer is in the server's log. If a test leaves entities behind, have it
+Those come last. `camera` (of Bedrock) runs without a place, so give it coordinates and no `~`. The others are not told in the chat (the game rule `send_command_feedback` is off while they run), and what the ones in `start` answer is in the server's log. If a test leaves entities behind, have it
 `forceload` its place until it stops, or `stop` misses them when the player is far away.
 
 Tests that come with this plugin are in `data/tests` (and in `BUNDLED` in `src/tests.rs`).
