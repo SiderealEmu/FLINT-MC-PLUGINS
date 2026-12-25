@@ -29,7 +29,7 @@ A volcano only wakes while somebody is near, about once in three hours of that, 
 | `/volcano` | The volcanoes that were found, the nearest first (everybody) |
 | `/volcano erupt [small\|giant]` | The nearest one erupts, after a quarter of a minute |
 | `/volcano calm` | Ends it. The lava then grows cold |
-| `/volcano raise [great\|lesser]` | A new volcano, 150 blocks ahead of you. **It buries what stands there** |
+| `/volcano raise [great\|lesser]` | A new volcano, some 150 blocks ahead of you. **It buries what stands there** |
 | `/volcano protect <radius>`, `unprotect` | Keeps the place round you whole |
 | `/volcano reload` | Reads the config again |
 

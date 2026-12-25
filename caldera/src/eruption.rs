@@ -262,9 +262,9 @@ impl Eruption {
             self.throw(now, s, rng);
         }
         let big = self.m.kind.radius() / 101.0;
-        let amount = 5600.0 * s.cfg.amount * big * if self.giant { 1.0 } else { 0.5 };
+        let amount = 7500.0 * s.cfg.amount * big * if self.giant { 1.0 } else { 0.5 };
         let reach = s.cfg.reach;
-        let mut vents = vec![Vent { from: now + 60, flow: Flow::new((self.m.x, self.m.z), reach, (amount * 0.55) as i32, 2.3 * big), side: None }];
+        let mut vents = vec![Vent { from: now + 60, flow: Flow::new((self.m.x, self.m.z), reach, (amount * 0.55) as i32, 3.4 * big), side: None }];
         let sides = if self.giant { 2 + rng.below(2) } else { rng.below(2) };
         let turn = rng.within(0.0, TAU);
         for k in 0..sides {
@@ -273,7 +273,7 @@ impl Eruption {
             let at = (self.m.x + (a.cos() * r) as i32, self.m.z + (a.sin() * r) as i32);
             let reach = reach - r as i32;
             let from = now + (lasts as f64 * rng.within(0.05, 0.3)) as u64;
-            vents.push(Vent { from, flow: Flow::new(at, reach, (amount * 0.45 / sides as f64) as i32, 1.9), side: Some(at) });
+            vents.push(Vent { from, flow: Flow::new(at, reach, (amount * 0.45 / sides as f64) as i32, 2.4), side: Some(at) });
         }
         self.vents = vents;
         self.lava_a_beat = amount / (lasts as f64 * 0.75 / BEAT as f64);

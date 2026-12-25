@@ -187,10 +187,13 @@ impl Flow {
                 if (dx, dz) == (0, 0) || ((dx * dx + dz * dz) as f64) > r * r || self.seen.contains(&at) {
                     continue;
                 }
-                if let Some(s) = ground.at(at.0, at.1).filter(|s| s.top == Top::Solid && (c.y - 2..=c.y).contains(&s.y)) {
+                if let Some(s) = ground.at(at.0, at.1).filter(|s| s.top == Top::Solid && (c.y - 2..=c.y + 1).contains(&s.y)) {
                     self.seen.insert(at);
                     self.lay(at.0, at.1, s, out);
-                    self.beside(ground, at.0, at.1, s.y, 0, rng);
+                    // (On what is higher it lies, but it does not go on from there: it would climb out of the valley.)
+                    if s.y <= c.y {
+                        self.beside(ground, at.0, at.1, s.y, 0, rng);
+                    }
                 }
             }
         }

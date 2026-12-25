@@ -1,7 +1,7 @@
 id = "giant"
 name = "Caldera: giant eruption"
 about = "Does a volcano look right when it erupts?"
-look = "Go where the land may be destroyed, and look at open land. A volcano rises ahead of you, about 170 blocks away, and erupts after half a minute. It takes some seven minutes."
+look = "Go where the land may be destroyed, and look at open land. A volcano rises ahead of you, about 190 blocks away, and erupts after half a minute. It takes some seven minutes."
 start = ["/volcano test"]
 stop = ["volcano calm"]
 [[ask]]

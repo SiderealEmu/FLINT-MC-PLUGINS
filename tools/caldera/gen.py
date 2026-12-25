@@ -355,16 +355,16 @@ def loot():
 
 
 VOLCANOES = [
-    Volcano('great', 11, radius=101, height=98, crater=19, pool=15, deep=30, tiles=5, breach=.5, cave=(17, 21, 12)),
-    Volcano('lesser', 29, radius=64, height=56, crater=14, pool=9, deep=24, tiles=3, breach=2.2, cave=None),
+    Volcano('great', 11, radius=101, height=98, crater=19, pool=15, deep=46, tiles=5, breach=.5, cave=(17, 21, 12)),
+    Volcano('lesser', 29, radius=64, height=56, crater=14, pool=9, deep=36, tiles=3, breach=2.2, cave=None),
 ]
 
 
 def write():
     chains = {v.id: v.pieces() for v in VOLCANOES}
-    structure('volcano', 'great', chains['great'], LAND, {'radius': 100, 'max_difference': 30, 'max_step': 12, 'max_water': 4})
-    structure('lesser_volcano', 'lesser', chains['lesser'], LAND, {'radius': 62, 'max_difference': 24, 'max_step': 10, 'max_water': 4})
-    structure('volcano_island', 'great', chains['great'], SEA, {'radius': 80, 'max_difference': 30, 'max_step': 14}, 'OCEAN_FLOOR_WG')
+    structure('volcano', 'great', chains['great'], LAND, {'radius': 92, 'max_difference': 46, 'max_step': 16, 'max_water': 4})
+    structure('lesser_volcano', 'lesser', chains['lesser'], LAND, {'radius': 60, 'max_difference': 34, 'max_step': 14, 'max_water': 4})
+    structure('volcano_island', 'great', chains['great'], SEA, {'radius': 80, 'max_difference': 44, 'max_step': 16}, 'OCEAN_FLOOR_WG')
     put(f'{NS}/tags/worldgen/structure/volcano', {'values': [f'{NS}:volcano', f'{NS}:lesser_volcano', f'{NS}:volcano_island']})
     loot()
     data = os.path.join(HOME, 'data')

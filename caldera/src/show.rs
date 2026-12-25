@@ -78,8 +78,14 @@ impl Scene<'_> {
         for _ in 0..(puffs + rng.unit()) as u32 {
             let grey = rng.within(0.17, 0.33);
             // From below it is lit by the lava.
-            let glow = if rng.chance(0.3 * force) { rng.within(0.1, 0.3) } else { 0.0 };
-            let what = format!("smoke{{color:[{:.2},{:.2},{:.2}],scale:{:.2}}}", (grey + glow).min(1.0), grey + glow * 0.3, grey, big * rng.within(2.8, 4.8));
+            let lit = rng.chance(0.3 * force);
+            let (kind, color) = if lit {
+                let glow = rng.within(0.25, 0.5);
+                ("lit_smoke", [glow, glow * 0.45, glow * 0.25])
+            } else {
+                ("smoke", [grey; 3])
+            };
+            let what = format!("{kind}{{color:[{:.2},{:.2},{:.2}],scale:{:.2}}}", color[0], color[1], color[2], big * if lit { rng.within(2.0, 3.6) } else { rng.within(2.8, 4.8) });
             // (It comes to rest after some 73 times its speed.)
             let rise = high / 73.0 * rng.within(0.7, 1.12) * (0.45 + 0.55 * force);
             let fly = v(rng.within(-0.16, 0.16) + self.wind.0 * 0.6, rise, rng.within(-0.16, 0.16) + self.wind.1 * 0.6);

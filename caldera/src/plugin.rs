@@ -334,7 +334,7 @@ impl Caldera {
             "raise" => {
                 let kind = second.map_or(Some(Kind::Great), Kind::named).ok_or("/volcano raise [great|lesser]")?;
                 let p = stands()?;
-                self.raise(p, kind, if kind == Kind::Great { 150.0 } else { 110.0 }, None)
+                self.raise(p, kind, if kind == Kind::Great { 175.0 } else { 125.0 }, None)
             }
             // For Test Bench.
             "test" => {
@@ -342,7 +342,7 @@ impl Caldera {
                     return Err("One erupts already.".into());
                 }
                 let p = stands()?;
-                self.raise(p, Kind::Great, 170.0, Some(true))
+                self.raise(p, Kind::Great, 190.0, Some(true))
             }
             "protect" => {
                 let radius: i32 = second.and_then(|r| r.parse().ok()).filter(|r| (1..=2000).contains(r)).ok_or("/volcano protect <radius>, 1 to 2000 blocks round you")?;
@@ -371,7 +371,7 @@ impl Caldera {
 }
 
 fn offer_tests() {
-    server::publish("testbench:test", include_str!("../data/test_giant.toml"));
+    server::publish("testbench:test", include_str!("../testbench/giant.toml"));
 }
 
 impl Plugin for Caldera {

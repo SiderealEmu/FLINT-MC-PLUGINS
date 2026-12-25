@@ -23,8 +23,8 @@ pub fn sets(land: &Land, others: &[String]) -> Vec<(String, String)> {
     }
     let mut out = Vec::new();
     for (name, much, spacing, salt, list) in [
-        ("volcanoes", land.volcanoes, 64.0, 720_415_389u32, r#"{"structure":"caldera:volcano","weight":3},{"structure":"caldera:lesser_volcano","weight":2}"#),
-        ("islands", land.islands, 84.0, 183_650_927, r#"{"structure":"caldera:volcano_island","weight":1}"#),
+        ("volcanoes", land.volcanoes, 42.0, 720_415_389u32, r#"{"structure":"caldera:volcano","weight":3},{"structure":"caldera:lesser_volcano","weight":2}"#),
+        ("islands", land.islands, 64.0, 183_650_927, r#"{"structure":"caldera:volcano_island","weight":1}"#),
     ] {
         if much < 0.01 {
             continue;
@@ -53,6 +53,8 @@ pub fn content(land: &Land, others: &[String]) -> Content {
     let mut c = Content::new()
         // The column over the crater, which grows wide as it rises, and what trails off from its top.
         .particle(CustomParticle::new("smoke", smoke).size(4.5).end_size(8.0).life(150, 200).gravity(-0.0004).drag(0.012).fades())
+        // Lit by the lava below it, at night too.
+        .particle(CustomParticle::new("lit_smoke", smoke).size(4.5).end_size(7.0).life(70, 110).gravity(-0.0004).drag(0.012).fades().glows())
         .particle(CustomParticle::new("steam", smoke).size(2.0).end_size(6.0).life(90, 140).gravity(-0.0006).drag(0.02).fades())
         .particle(CustomParticle::new("ember", include_bytes!("../assets/ember.png")).size(0.9).end_size(0.3).life(30, 60).gravity(0.035).drag(0.015).glows())
         .particle(CustomParticle::new("flake", include_bytes!("../assets/flake.png")).size(0.22).life(80, 120).gravity(0.0016).drag(0.03).spin(2.0))
@@ -84,7 +86,7 @@ mod tests {
         assert!(all[0].1.contains("caldera:islands") && !all[1].1.contains("caldera:islands") && all[0].1.contains("landmarks:large"));
         assert!(!sets(&Land::default(), &[])[0].1.contains("landmarks"));
         assert!(sets(&Land { volcanoes: 0.0, islands: 0.0 }, &[]).is_empty());
-        assert!(sets(&Land { volcanoes: 4.0, islands: 0.0 }, &[])[0].1.contains("\"spacing\":32"));
+        assert!(sets(&Land { volcanoes: 4.0, islands: 0.0 }, &[])[0].1.contains("\"spacing\":21"));
     }
 
     #[test]
