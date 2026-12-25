@@ -150,7 +150,7 @@ fn ours(seen_by: &Option<Vec<String>>) -> bool {
 pub struct Heft {
     cfg: Config,
     viewers: Viewers,
-    items: HashMap<i32, Item>,
+    items: BTreeMap<i32, Item>,
     /// Items that are left as they are.
     others: HashSet<i32>,
     /// All items we know of that are not ours: those `others`, and what is too far from
@@ -561,23 +561,30 @@ impl Heft {
     fn tick(&mut self) {
         self.now += 1;
         self.thuds = 0;
-        let due = |it: &Item| it.state != State::Resting || it.aboard || it.turn(self.now) % LOOK == 0 || self.picked.contains_key(&it.id);
-        let mut ids: Vec<i32> = self.items.values().filter(|it| due(it)).map(|it| it.id).collect();
-        ids.sort_unstable();
-        for id in ids {
-            let Some(mut it) = self.items.remove(&id) else { continue };
-            let there = if self.picked.contains_key(&id) && server::velocity(id).is_none() {
+        // (All at once out of `self`: each by itself out of the map and back costs as much as
+        // asking the server about it.)
+        let mut items = std::mem::take(&mut self.items);
+        let mut gone = Vec::new();
+        for (&id, it) in &mut items {
+            let picked = !self.picked.is_empty() && self.picked.contains_key(&id);
+            if it.state == State::Resting && !it.aboard && it.turn(self.now) % LOOK != 0 && !picked {
+                continue;
+            }
+            let there = if picked && server::velocity(id).is_none() {
                 false
             } else if it.state == State::Resting {
-                self.rests(&mut it)
+                self.rests(it)
             } else {
-                self.moves(&mut it)
+                self.moves(it)
             };
-            if there {
-                self.items.insert(id, it);
-            } else {
-                self.let_go(it);
+            if !there {
+                gone.push(id);
             }
+        }
+        let gone: Vec<Item> = gone.iter().filter_map(|id| items.remove(id)).collect();
+        self.items = items;
+        for it in gone {
+            self.let_go(it);
         }
         self.picked.clear();
         let now = self.now;
@@ -669,8 +676,19 @@ impl Heft {
 
     /// Whether we know every item in there. The game counts them for much less than it takes to
     /// hand over all that is there, of which most are our own displays. `well`: see first where
-    /// those that are not ours are by now. (Else one that moved may only make us look for nothing.)
+    /// those that are not ours are by now. Without it that waits until the numbers differ, since
+    /// mostly one of them only moved or is gone.
     fn nothing_new(&mut self, ball: &Ball, well: bool) -> bool {
+        let count = items_in(ball);
+        let known = |heft: &mut Heft, well| {
+            let known = heft.known_in(ball, well);
+            known.is_some() && known == count
+        };
+        known(self, well) || !well && count.is_some() && known(self, true)
+    }
+
+    /// How many items we know of in there. (None: one is too near the edge to say.)
+    fn known_in(&mut self, ball: &Ball, well: bool) -> Option<usize> {
         let mut count = 0;
         let mut unsure = false;
         let mut within = |at: &Location| {
@@ -690,7 +708,7 @@ impl Heft {
             within(&s.at);
             true
         });
-        !unsure && items_in(ball) == Some(count)
+        (!unsure).then_some(count)
     }
 
     /// Players came or went: each edition is to see its own displays. (Those of an edition that
@@ -742,7 +760,7 @@ impl Plugin for Heft {
         Ok(Heft {
             cfg,
             viewers: Viewers::of(&server::online_players()),
-            items: HashMap::new(),
+            items: BTreeMap::new(),
             others: HashSet::new(),
             strangers: BTreeMap::new(),
             picked: HashMap::new(),
