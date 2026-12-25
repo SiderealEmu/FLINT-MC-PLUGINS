@@ -361,7 +361,7 @@ impl Caldera {
                 }
             }
             "status" => Ok(match &self.now {
-                Some(e) => json!({"id": e.m.id, "phase": format!("{:?}", e.phase), "giant": e.giant, "lava": e.lava(), "x": e.m.x, "y": e.m.y, "z": e.m.z, "force": e.force(server::game_time())}).to_string(),
+                Some(e) => json!({"id": e.m.id, "phase": format!("{:?}", e.phase), "giant": e.giant, "lava": e.lava(), "burst": e.burst(), "rock": e.rock, "next_rock": e.next_rock(server::game_time()), "x": e.m.x, "y": e.m.y, "z": e.m.z, "force": e.force(server::game_time())}).to_string(),
                 None => json!({"phase": null, "known": self.known.len()}).to_string(),
             }),
             "reload" => {

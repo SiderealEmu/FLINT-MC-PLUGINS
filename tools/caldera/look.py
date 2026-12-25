@@ -64,6 +64,50 @@ def smoke():
             m[r.randrange(3)] = r.choice((-15, 28 - w // 2))
             boxes.append((m, [min(32, v + w) for v in m], '#light' if i % 3 == 0 else '#side'))
         write(f'embers_{k}', boxes)
+    thrown(write)
+
+
+def thrown(write):
+    """What flies out of the crater (`src/flung.rs`): clots of lava, and a great rock with what glows in it."""
+    r = random.Random('caldera thrown')
+    im = Image.new('RGBA', (16, 16))
+    for x in range(16):
+        for y in range(16):
+            v = 84 + r.choice((-16, -10, -5, 0, 0, 5, 11, 20))
+            im.putpixel((x, y), (v + 4, v - 4, v - 8, 255))
+    for _ in range(3):
+        x, y = r.randrange(16), r.randrange(16)
+        for _ in range(9):
+            im.putpixel((x % 16, y % 16), (24, 20, 22, 255))
+            x, y = x + r.choice((0, 1, 1)), y + r.choice((-1, 0, 1))
+    im.save(os.path.join(OUT, 'smoke', 'rock.png'))
+    near = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+    for k in 'abc':
+        boxes = [([1, 1, 1], [15, 15, 15], '#light')]
+        for i, d in enumerate(r.sample(near, 4)):
+            w = 12 - 2 * i - .3
+            lo = [round(8 - w / 2 + v * (6 + w / 2) + r.uniform(-2, 2), 2) for v in d]
+            boxes.append((lo, [round(v + w, 2) for v in lo], '#side'))
+        write(f'clot_{k}', boxes)
+    # Four blocks each way without the corners, round a core. Each a bit larger or smaller than the next.
+    boxes, i = [([-10, -10, -10], [26, 26, 26], '#side')], 0
+    for x in range(4):
+        for y in range(4):
+            for z in range(4):
+                ends = sum(v in (0, 3) for v in (x, y, z))
+                if ends == 0 or ends == 3 or ends == 2 and r.random() < .35:
+                    continue
+                i += 1
+                off = i % 7 * .16
+                lo = [-16 + 12 * v + off for v in (x, y, z)]
+                boxes.append(([round(v, 2) for v in lo], [round(v + 12 - 2 * off, 2) for v in lo], r.choice(('#side', '#side', '#side', '#light'))))
+    write('great_boulder', boxes)
+    boxes = []
+    for i in range(26):
+        w, m = r.choice((4, 5, 6, 8)), [r.randint(-9, 18) for _ in range(3)]
+        m[i % 3] = r.choice((-15.5, 31.5 - w))
+        boxes.append((m, [v + w for v in m], '#light' if i % 3 == 0 else '#side'))
+    write('great_glow', boxes)
 
 
 def ember(n=8):
