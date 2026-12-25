@@ -1,11 +1,11 @@
 //! The command, the answers players give, and what the owner's buttons set off.
 
-use crate::advancements::{self, Book};
+use crate::advancements::{self, Book, Shelf};
 use crate::folder::{find, runs};
 use crate::hub;
 use crate::pages::{self, Pages};
 use crate::tutorials::{SCENES, Tutorials};
-use crate::screens::{Act, At, Menu, Shown, Viewer, name};
+use crate::screens::{Act, At, Menu, Shown, Viewer};
 use flint_plugin::prelude::*;
 use flint_plugin::{CommandSpec, config_text, data_dir, storage, warn};
 use serde::Deserialize;
@@ -63,6 +63,7 @@ struct Guide {
     pages: Pages,
     tutorials: Tutorials,
     panels: Panels,
+    shelf: Shelf,
     /// What clicks on the page each player has open do.
     acts: HashMap<i32, Vec<(Press, Act)>>,
     /// The last tick each player used the menu's item: one click can arrive as several events.
@@ -108,10 +109,9 @@ impl Guide {
     /// Calls `f` with the menu as this player sees it.
     fn menu<R>(&self, p: &Player, f: impl FnOnce(&Menu) -> R) -> R {
         let viewer = Viewer { bedrock: p.edition == Edition::Bedrock, manages: p.has_permission(MANAGE), owner: p.op_level >= OWNER, spoilers: self.config.spoilers };
-        let problems = if viewer.manages { server::plugin_problems() } else { Vec::new() };
         let all = server::plugin_standings();
         let emote = (viewer.bedrock && self.emotes_open(&all)).then(|| hub::emote_opens(p));
-        f(&Menu { all: &all, problems: &problems, pages: &self.pages, tutorials: &self.tutorials, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, emote, may_use: &|c| may_use(p, c) })
+        f(&Menu { all: &all, problems: &server::plugin_problems, pages: &self.pages, tutorials: &self.tutorials, hidden: &self.config.hidden, viewer, g_key: self.config.g_key, emote, may_use: &|c| may_use(p, c) })
     }
 
     /// Whether emotes open the menu here, for whoever has not switched that off.
@@ -146,10 +146,15 @@ impl Guide {
     }
 
     fn show(&mut self, p: &Player, at: &At) {
-        let Shown { panel, acts, row } = match at {
-            At::Advancements(_) | At::Tab(..) | At::Advancement(..) => Book::of(p).show(at),
+        let shown = match at {
+            At::Advancements(_) | At::Tab(..) | At::Advancement(..) => Book::new(&self.shelf.tree(), &|id| advancements::how_far(p, id)).show(at),
             _ => self.menu(p, |m| m.show(at)),
         };
+        self.put(p, shown);
+    }
+
+    fn put(&mut self, p: &Player, shown: Shown) {
+        let Shown { panel, acts, row } = shown;
         match self.panels.show_at(p, panel, row) {
             Ok(()) => {
                 self.acts.insert(p.id, acts);
@@ -251,7 +256,7 @@ impl Guide {
     fn on_tutorial_command(&mut self, p: &Player, asked: &str) {
         let asked = asked.trim().to_lowercase();
         let held = p.held_item.as_ref().and_then(|i| self.tutorials.about(&i.id));
-        let at = self.menu(p, |m| {
+        let find = |m: &Menu| {
             let taught = m.taught();
             if asked.is_empty() {
                 return held.filter(|at| matches!(at, At::Lesson(id, ..) if taught.iter().any(|t| t.info.id == *id)));
@@ -263,11 +268,15 @@ impl Guide {
                 let n = m.tutorials.of(&t.info.id).iter().position(|l| l.name.to_lowercase().contains(&asked) || l.items.iter().any(|i| i.replace('_', " ").contains(&asked)))?;
                 Some(At::Lesson(t.info.id.clone(), n, 0))
             })
+        };
+        let shown = self.menu(p, |m| {
+            let at = find(m);
+            if at.is_none() && !asked.is_empty() {
+                p.send_message(&format!("§cThere is no tutorial about {asked}."));
+            }
+            m.show(&at.unwrap_or(At::AllTutorials))
         });
-        if at.is_none() && !asked.is_empty() {
-            p.send_message(&format!("§cThere is no tutorial about {asked}."));
-        }
-        self.show(p, &at.unwrap_or(At::AllTutorials));
+        self.put(p, shown);
     }
 
     fn on_menu_command(&mut self, p: &Player, args: &[String]) {
@@ -301,7 +310,7 @@ impl Plugin for Guide {
         Command::new("tutorial").description("Moving pictures of how things work").usage("/tutorial [plugin or lesson]").alias("tutorials").permission(USE).register()?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
-        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
+        Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), shelf: Shelf::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), noted: 0 })
     }
 
     fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {
@@ -322,22 +331,19 @@ impl Plugin for Guide {
             return Outcome::Allow;
         }
         let asked = args.join(" ");
-        let at = if asked.trim().is_empty() {
-            At::List(None)
-        } else {
-            let found = self.menu(&p, |m| {
-                let seen: Vec<PluginStanding> = m.seen().into_iter().cloned().collect();
-                find(&seen, |s| name(&self.pages, s), &asked).map(|s| s.info.id.clone())
-            });
-            match found {
-                Some(id) => At::Plugin(id),
+        let shown = self.menu(&p, |m| {
+            if asked.trim().is_empty() {
+                return m.show(&At::List(None));
+            }
+            match find(&m.seen(), |s| m.name(s), &asked) {
+                Some(s) => m.show(&At::Plugin(s.info.id.clone())),
                 None => {
                     p.send_message(&format!("§cThere is no plugin called {asked} here."));
-                    At::List(None)
+                    m.show(&At::List(None))
                 }
             }
-        };
-        self.show(&p, &at);
+        });
+        self.put(&p, shown);
         Outcome::Allow
     }
 
@@ -389,7 +395,7 @@ impl Plugin for Guide {
 
     fn on_advancement(&mut self, player: Player, advancement: String, title: Option<String>) -> Outcome {
         if let Some(title) = title.filter(|_| self.config.toasts) {
-            advancements::tell(&player, &advancement, &title);
+            advancements::tell(&mut self.shelf, &player, &advancement, &title);
         }
         Outcome::Allow
     }
