@@ -33,7 +33,7 @@ Official plugins for the [Flint](https://github.com/SiderealEmu/FLINT-MC) Minecr
 
 ## What you need
 
-- **Flint's [development build](https://github.com/SiderealEmu/FLINT-MC/releases/tag/dev-build), commit `@FLINT@` or newer** (plugin API 0.109). This set was tested on that build.
+- **Flint's [development build](https://github.com/SiderealEmu/FLINT-MC/releases/tag/dev-build), commit `@FLINT@` or newer** (plugin API 0.119). This set was tested on that build.
 - Java Edition 26.4.1 or Bedrock Edition 1.26.71.
 
 ## Install everything
