@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, build. All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -130,7 +130,7 @@ class Player:
         """Hands over what a step asks for. Whether it asks for anything."""
         who = None
         for t in q["steps"][stage]:
-            m = re.match(r"(?:[?]\w+ )?give (\S+) (\d+) (\w+) \|", t)
+            m = re.match(r"(?:[?][\w:]+ )?give (\S+) (\d+) (\w+) \|", t)
             if m:
                 item, n, who = m[1].split(",")[0], int(m[2]), m[3]
                 item = {"#minecraft:logs": "minecraft:oak_log", "#minecraft:planks": "minecraft:oak_planks", "#minecraft:wool": "minecraft:white_wool"}.get(item, item)
@@ -179,6 +179,9 @@ class Player:
             if self.page.title != "" and any(n.startswith(q["title"][:16]) or n == "Next page" for n in self.page.names()):
                 self.page.pick(q["title"][:16], 0.2)
             said = self.through()
+            if "Farewell" in self.page.names() and q.get("stood") and q["stood"][0][:20] in heard[-1][1] + said:
+                self.page.pick("Farewell", 0.2)
+                return True  # Others have built it.
             yes = (q.get("yes") or "I will do it")
             found = next((n for n in self.page.names() if n.startswith(yes[:12])), None)
             if found:
@@ -778,7 +781,117 @@ def guard2(p):
 
 DEAD = next(q["id"] for q in QUESTS.values() if any(t.startswith("kill dead 12") for s in q["steps"] for t in s))
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2}
+
+def works(p):
+    """How far the houses are."""
+    p.sync()
+    for _ in range(40):
+        for line in p.op.run("saga works", 0.3):
+            if line.startswith("["):
+                return {h["house"]: h for h in json.loads(line)}
+    raise SystemExit("no answer to /saga works")
+
+
+def build(p):
+    """The first houses: only stakes at first, and then block by block from what one brings."""
+    x, y, z = p.hearth()
+    p.run("saga reset", 0.5)
+    p.run("clear SagaOp")
+    p.run("gamerule spawn_mobs false")
+    p.run("time set 1000")
+    p.run("gamemode creative")
+    p.tp(x + 0.5, y + 1, z + 6.5, 1.0)
+    expect(works(p) == {}, "at first there is only the fire")
+    p.finish("wake")
+    p.take("first_night")
+    p.finish("first_night")
+    for _ in range(60):  # The trees round the fire are felled first.
+        w = works(p)
+        if len(w) > 1:
+            break
+        p.op.pump(1.5)
+    expect(set(w) == {"inn", "forge"}, f"two plots are staked out ({set(w)})")
+    expect(all(h["missing"] > 200 and h["parts"] == [0, 0, 0] and h["paid"] == 0 for h in w.values()), f"and nothing is built ({w})")
+    inn = w["inn"]
+    fx, fy, fz = inn["front"]
+    p.tp(fx + 2, fy + 1, fz + 2, 1.0)
+    p.op.pump(9.0)
+
+    p.run(f"execute positioned {fx} {fy} {fz} run tag @e[type=mannequin,distance=..6,sort=nearest,limit=1] add nell")
+
+    def nell():
+        return nums(p.run("data get entity @e[tag=nell,limit=1] Pos", 0.2))
+
+    def held():
+        return p.run("data get entity @e[tag=nell,limit=1] equipment.mainhand.id", 0.2)
+
+    at = nell()
+    expect(at and abs(at[0] - fx) + abs(at[2] - fz) < 1.0, f"Nell stands before her stakes ({at}, {inn['front']})")
+    p.op.pump(6.0)
+    expect(works(p)["inn"]["missing"] == inn["missing"], "and nothing happens by itself")
+    expect(p.take("inn"), "she asks for stone")
+    q, seen = QUESTS["inn"], [inn["missing"]]
+    # Ground of the site that one can reach from before it.
+    reach = [round(f + (m - f) * 0.45 - 0.5) for f, m in ((fx, inn["at"][0] + 0.5), (fz, inn["at"][2] + 0.5))]
+    p.tp(fx + (fx - inn["at"][0] - 0.5) * 0.1, fy + 0.1, fz + (fz - inn["at"][2] - 0.5) * 0.1, 0.5)
+    for part in (1, 2, 3):
+        p.bring(q, part - 1)
+        p.op.pump(1.5)
+        p.talk("nell")
+        p.op.close()
+        a = p.status()["active"]["inn"]
+        expect(a["stage"] == part, f"what part {part} takes is handed over ({a})")
+        moved, axe, end, t0, big = 0.0, False, time.time() + 240, time.time(), 0
+        while time.time() < end:
+            h = works(p)["inn"]
+            big = max(big, seen[-1] - h["missing"]) if part > 1 or h["parts"][0] else big
+            seen.append(h["missing"])
+            at = nell()
+            if at:
+                moved = max(moved, abs(at[0] - fx) + abs(at[2] - fz))
+            axe = axe or "iron_axe" in held()
+            if part == 1 and h["parts"][0] < 90 and time.time() - t0 > 12:
+                p.bring(q, 1)  # The logs are there already, but the floor is not.
+                p.talk("nell")
+                p.op.close()
+                if p.status()["active"]["inn"]["stage"] != 1:
+                    expect(False, "the logs are taken before the floor lies")
+            if part == 2:
+                # A helping hand: a click on the site.
+                for _ in range(6):
+                    p.op.use_on(reach[0], inn["at"][1], reach[1])
+                    p.op.pump(0.25)
+            if h["parts"][part - 1] >= 100:
+                break
+        took = time.time() - t0
+        later = works(p)["inn"]["parts"][part:]
+        expect(h["parts"][part - 1] == 100 and all(k == 0 for k in later), f"part {part} is done after {took:.0f} s, and the next has not begun ({h['parts']})")
+        expect(moved > 3 and axe, f"Nell is at it, with an axe, all round the house ({moved:.1f}, {axe})")
+        if part == 2:
+            expect(took < 60, f"with a helping hand it goes quicker ({took:.0f} s)")
+        expect(big < 120, f"it grows bit by bit (at most {big} blocks between two looks)")
+    p.op.pump(10.0)
+    h = works(p)["inn"]
+    expect(h["missing"] == 0, f"all of the inn is there ({h})")
+    lies = p.run(f"execute positioned {fx} {fy} {fz} run execute if entity @e[type=item,distance=..30]", 0.3)
+    expect("Count" not in lies and "count" not in lies, f"nothing fell off ({lies[:80]})")
+    a, held_now = nell(), held()
+    expect(a and abs(a[0] - inn["at"][0]) < 7 and abs(a[2] - inn["at"][2]) < 7 and "shovel" in held_now, f"Nell has moved in ({a}, {held_now[-50:]})")
+    expect(p.finish("inn"), "and she is glad")
+    p.run("saga reset", 0.5)
+    p.run("saga goto inn", 0.5)
+    p.run("saga reset", 0.5)
+    p.finish("wake")
+    p.take("first_night")
+    p.finish("first_night")
+    p.talk("nell")
+    said = p.through()
+    p.page.pick("Farewell", 0.4)
+    expect("we put this one up" in said and "inn" in done_of(p), f"whoever comes later meets her in it ({said[:60]!r})")
+    p.run("gamerule spawn_mobs true")
+
+
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "build": build}
 
 
 def main():

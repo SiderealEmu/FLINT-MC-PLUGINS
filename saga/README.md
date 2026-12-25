@@ -2,15 +2,15 @@
 
 A long story campaign for the whole server: *The Long Quiet*. You wake up without a name, follow
 the smoke to a fire, and find Maren Vale, who writes names into a book. Something is taking the
-names out of the world, and nine Keepers once stopped it. There are 72 main quests in 11 chapters
-(about 54 hours for somebody who plays it all through), 79 side quests, 18 contracts that come
+names out of the world, and nine Keepers once stopped it. There are 81 main quests in 11 chapters
+(about 58 hours for somebody who plays it all through), 79 side quests, 18 contracts that come
 again, and 109 echoes to hear in old places. It goes through the overworld, the Nether and the End,
 and through every other plugin of this repository that is installed.
 
 It works in any world, and leaves alone what players built. The Hearth, the village the story is about,
 looks for even ground from 90 blocks from the spawn on, but only in land where nobody has been yet; in a
 world that is explored far and wide it is further away. It begins as a fire
-and a bench, and grows a house whenever the story brings somebody home. Everything else is looked up in
+and a bench, and whoever the story brings home builds a house there, with what the players bring (see *How the Hearth grows*). Everything else is looked up in
 the world the server has: the nearest windmill, fortress or colosseum. What is too far away is built
 nearer, in land where nobody has been yet. Without one of the other plugins, the steps that need it
 fall away or ask for something from the plain game instead.
@@ -55,6 +55,23 @@ thread. No wise last lines, no lists of three, and nothing told that is not ther
 | Ines | Loud. "Sunshine", "bloody". Everything is a dare |
 | Isk | Learned the language late: short plain sentences, asks what things cost |
 | Petrik | Mumbles. A fishing story without its end |
+
+## How the Hearth grows
+
+No house appears. When somebody comes to stay, they stake out a plot and camp beside it with what they
+carry. Then a quest asks for what the house takes, part by part: floor, walls, roof. What is brought lies on a pile
+by the door, and the house goes up block by block, with its owner walking round it, tool in hand.
+(`src/works.rs`; the list of houses is there, the quests are `inn`, `forge`, `lodge`, `chapel`, `workshop`,
+`archive`, `dock`, `fishpond` and `ember`.)
+
+* A part takes its builder about 80 seconds alone. Whoever uses, taps or hits the building site lends a
+  hand, and it goes quicker. When nobody is near, it goes on all the same.
+* It is one village for everybody on the server. What one player has brought nobody else is asked for, and
+  whoever comes to a house that stands just meets the person in it (`stood` in the quest).
+* Houses from before version 0.1.13 stay as they are.
+* A plot looks for even ground in up to six places round the fire.
+* The great bell of chapter 10 is made in steps too: the frame, the pot, the bell.
+* `/saga works` tells an operator how far each house is.
 
 ## The Hearth defends itself
 
@@ -132,6 +149,7 @@ Operators (permission `saga.admin`) have more commands:
 | `/saga talk <person>` | Speaks to somebody from anywhere |
 | `/saga reset [player]` | The story from the beginning |
 | `/saga shows` | What of the story is standing around, and where |
+| `/saga works` | How far each house of the Hearth is |
 | `/saga status [player]`, `/saga done [player]` | What a player is at, for scripts |
 | `/saga check` | Looks for quests that name items or advancements this server does not have |
 | `/saga reload` | Reads the settings and the quests again |
