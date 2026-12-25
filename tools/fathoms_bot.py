@@ -113,13 +113,23 @@ def gear(op):
     op.pump(1.5)
     expect("water_breathing" not in effects(op), "without gear there is no air")
     op.run("item replace entity @s armor.head with fathoms:diving_helmet", 0.1)
-    # Two seconds until it is noticed, and two more until the next breath.
+    # Two seconds until the next breath.
     op.pump(4.5)
     e = effects(op)
     expect("water_breathing" in e and "conduit_power" not in e, "the diving helmet lets one breathe")
     wear(op, "diving")
     op.pump(4.5)
     expect("conduit_power" in effects(op), "a whole diving set gives sight and quick digging too")
+    # Who dies loses it, and with it what it gave.
+    op.run("gamerule keep_inventory false", 0.1)
+    op.run("kill @s", 0.5)
+    op.send(12, b"\x00")
+    op.pump(1.0)
+    op.run("gamerule keep_inventory true", 0.1)
+    tank(op)
+    op.pump(4.5)
+    e = effects(op)
+    expect("conduit_power" not in e and "water_breathing" not in e, "whoever died with it on comes back without its air")
     # A short tank: config says 180 s, so only its start can be seen here; the rest is in the unit tests.
     wear(op, "")
     op.run("effect clear @s", 0.1)

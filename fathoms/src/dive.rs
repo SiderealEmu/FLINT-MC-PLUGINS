@@ -184,11 +184,10 @@ impl Dive {
         }
     }
 
-    /// Every ten ticks: air, sight and bells.
-    pub fn breathe(&mut self, now: u64, players: &[Player]) {
-        for p in players.iter().filter(|p| p.game_mode != GameMode::Spectator) {
+    /// Every ten ticks: air, sight and bells. `under` says of each whether they are under water.
+    pub fn breathe(&mut self, now: u64, players: &[Player], under: &[bool]) {
+        for (p, &under) in players.iter().zip(under).filter(|(p, _)| p.game_mode != GameMode::Spectator) {
             let outfit = self.outfit(p.id);
-            let under = under_water(p);
             let bell = under && self.bell_near(&p.location);
             if bell && now % 40 < 10 {
                 server::add_effect(p.id, &quiet("minecraft:water_breathing", 100));
