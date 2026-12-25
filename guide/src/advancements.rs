@@ -31,8 +31,10 @@ impl Entry<'_> {
 /// All advancements there are.
 pub struct Tree {
     all: Vec<Advancement>,
-    /// Those that follow on each, and the first ones under nothing.
-    below: HashMap<Option<String>, Vec<usize>>,
+    /// Those that follow on each, by its place in `all`.
+    below: Vec<Vec<usize>>,
+    /// The first ones.
+    roots: Vec<usize>,
 }
 
 /// The plugin an advancement is from.
@@ -54,19 +56,15 @@ fn tab_picture(root: &str) -> String {
 impl Tree {
     fn new(mut all: Vec<Advancement>) -> Tree {
         all.sort_by(|a, b| a.id.cmp(&b.id));
-        let mut below: HashMap<Option<String>, Vec<usize>> = HashMap::new();
+        let place: HashMap<&str, usize> = all.iter().enumerate().map(|(n, a)| (a.id.as_str(), n)).collect();
+        let (mut below, mut roots) = (vec![Vec::new(); all.len()], Vec::new());
         for (n, a) in all.iter().enumerate() {
-            below.entry(a.parent.clone()).or_default().push(n);
+            match &a.parent {
+                None => roots.push(n),
+                Some(parent) => place.get(parent.as_str()).into_iter().for_each(|p| below[*p].push(n)),
+            }
         }
-        Tree { all, below }
-    }
-
-    fn under(&self, id: &str) -> &[usize] {
-        self.below.get(&Some(id.to_string())).map_or(&[], Vec::as_slice)
-    }
-
-    fn roots(&self) -> &[usize] {
-        self.below.get(&None).map_or(&[], Vec::as_slice)
+        Tree { all, below, roots }
     }
 }
 
@@ -114,7 +112,7 @@ impl<'a> Book<'a> {
 
     /// The first of each tab, the plugins' before the game's own.
     fn tabs(&self) -> Vec<&Advancement> {
-        let mut tabs: Vec<&Advancement> = self.tree.roots().iter().map(|n| &self.tree.all[*n]).collect();
+        let mut tabs: Vec<&Advancement> = self.tree.roots.iter().map(|n| &self.tree.all[*n]).collect();
         tabs.sort_by_key(|a| (plugin(&a.id) == "minecraft", a.title.to_lowercase()));
         tabs
     }
@@ -124,7 +122,7 @@ impl<'a> Book<'a> {
     /// up to two steps further, but nothing hidden.
     fn tab(&self, root: &str) -> Vec<(Entry<'_>, bool)> {
         let mut out = Vec::new();
-        if let Some(n) = self.tree.roots().iter().find(|n| self.tree.all[**n].id == root) {
+        if let Some(n) = self.tree.roots.iter().find(|n| self.tree.all[**n].id == root) {
             self.walk(*n, 3, &mut out);
         }
         out
@@ -141,7 +139,7 @@ impl<'a> Book<'a> {
         let here = out.len();
         out.push((e, since <= 2));
         let mut any = e.done;
-        for child in self.tree.under(&e.is.id) {
+        for child in &self.tree.below[n] {
             any |= self.walk(*child, since, out);
         }
         out[here].1 |= any;
