@@ -82,6 +82,7 @@ impl Plugin for Embody {
 }
 
 flint_plugin::export!(Embody);
+impact::stated!();
 
 #[cfg(test)]
 mod tests {

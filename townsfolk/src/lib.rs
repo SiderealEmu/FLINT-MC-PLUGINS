@@ -25,3 +25,4 @@ pub mod towns;
 pub const ID: &str = "townsfolk";
 
 flint_plugin::export!(plugin::Townsfolk);
+impact::stated!();

@@ -24,3 +24,4 @@ impl Plugin for Emotes {
 }
 
 flint_plugin::export!(Emotes);
+impact::stated!();

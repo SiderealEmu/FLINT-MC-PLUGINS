@@ -17,3 +17,4 @@ pub mod plugin;
 pub mod shape;
 
 flint_plugin::export!(plugin::Handiwork);
+impact::stated!();

@@ -1,6 +1,6 @@
 [package]
 name = "skywright"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 description = "Skywright: build a ship out of blocks, fill its envelope with hot air and fly it"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 worlds = { package = "worlds-129", path = "../newer/worlds" }
 feats = { package = "feats-129", path = "../newer/feats" }
 dims = { package = "dims-129", path = "../newer/dims" }

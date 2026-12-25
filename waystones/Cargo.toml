@@ -1,6 +1,6 @@
 [package]
 name = "waystones"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Waystones for Flint: fast travel between places you have found, with sharestones, warp plates, scrolls and portals"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 worlds = { package = "worlds-129", path = "../newer/worlds" }
 feats = { package = "feats-129", path = "../newer/feats" }
 panels = { package = "panels-129", path = "../newer/panels" }

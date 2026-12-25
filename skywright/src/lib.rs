@@ -19,3 +19,4 @@ pub mod store;
 pub mod world;
 
 flint_plugin::export!(plugin::Skywright);
+impact::stated!();

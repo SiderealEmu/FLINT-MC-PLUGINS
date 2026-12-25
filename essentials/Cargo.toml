@@ -1,6 +1,6 @@
 [package]
 name = "essentials"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 description = "Essentials for Flint: homes, warps, teleport requests, kits, an economy, chat, moderation and the everyday admin commands"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 worlds = { package = "worlds-129", path = "../newer/worlds" }
 dims = { package = "dims-129", path = "../newer/dims" }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8" }

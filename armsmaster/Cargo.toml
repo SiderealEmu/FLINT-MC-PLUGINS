@@ -1,6 +1,6 @@
 [package]
 name = "armsmaster"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "Armsmaster for Flint: eighteen kinds of weapons with combos, sweeping blows, special moves, a combat roll and thirty-six famous arms to find"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { workspace = true }
 feats = { workspace = true }
 flint-plugin = { workspace = true }
 panels = { workspace = true }

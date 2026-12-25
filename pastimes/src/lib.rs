@@ -26,3 +26,4 @@ pub fn id_of(block: &str) -> &str {
 }
 
 flint_plugin::export!(plugin::Pastimes);
+impact::stated!();

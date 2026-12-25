@@ -1,6 +1,6 @@
 [package]
 name = "embody"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Players see their own body when they look down, and switch it on and off"
 authors = ["Flint MC plugins"]
@@ -10,5 +10,6 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 # (Newer than what the others are built with: 0.101 lets a plugin show players their body.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "c278a653d6f1d95ef3fe5a8c3a45ef41f55019ae" }

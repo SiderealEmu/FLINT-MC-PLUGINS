@@ -35,3 +35,4 @@ impl Plugin for Pangaea {
 }
 
 flint_plugin::export!(Pangaea);
+impact::stated!();
