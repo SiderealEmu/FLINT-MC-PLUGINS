@@ -131,9 +131,9 @@ dependencies = [
 
 [[package]]
 name = "earshot"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
- "flint-plugin 0.115.0",
+ "flint-plugin 0.127.0",
 ]
 
 [[package]]
@@ -310,6 +310,13 @@ dependencies = [
 name = "flint-plugin"
 version = "0.115.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=02fc4ae7e3bf9082633926d86ce3e3fe878bdd32#02fc4ae7e3bf9082633926d86ce3e3fe878bdd32"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.127.0"
 dependencies = [
  "wit-bindgen",
 ]

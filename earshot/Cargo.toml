@@ -1,6 +1,6 @@
 [package]
 name = "earshot"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 description = "Sounds that know the walls around them: muffled behind stone, clear through a doorway, echoing in a cave"
 authors = ["Flint MC plugins"]
@@ -10,4 +10,4 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
+flint-plugin = { path = "/home/user/FLINT-MC/plugin-sdk" }

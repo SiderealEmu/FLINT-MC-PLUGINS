@@ -1,4 +1,4 @@
-// What a Bedrock player's game is told to play in Earshot's listening rooms, on a running Flint server with
+// What a Bedrock player hears with Earshot, on a running Flint server with
 // earshot.wasm and testbench.wasm (flat creative world, commands from a file, level 4 for BedEar):
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/earshot_bedrock.js <port> <console file> [file for what was played, for tools/earshot_listen.py]
 const bedrock = require('bedrock-protocol')
@@ -59,36 +59,74 @@ async function main() {
   const heard = []
   c.on('move_player', p => { where = p.position })
   c.on('set_title', p => { if (p.type === 'set_title') title = p.text })
-  c.on('play_sound', p => { if (p.name.startsWith('earshot')) heard.push({ mode: title.includes('Real') ? 'real' : 'normal', at: Date.now(), name: p.name, x: p.coordinates.x / 8, y: p.coordinates.y / 8, z: p.coordinates.z / 8, volume: p.volume, pitch: p.pitch }) })
-  await con('op BedEar', 'gamerule spawn_mobs false', 'gamerule advance_time false', 'clear BedEar', 'tp BedEar 0.5 -60 40.5')
-  const rounds = []
-  const round = async () => { heard.length = 0; await sleep(20600); rounds.push({ ear: where, heard: [...heard] }); return { normal: heard.filter(h => h.mode === 'normal'), real: heard.filter(h => h.mode === 'real') } }
-  const kinds = l => [...new Set(l.map(h => h.name.split('_')[1]))].sort().join()
+  c.on('play_sound', p => heard.push({ mode: title.includes('Real') ? 'real' : 'normal', at: Date.now(), name: p.name, x: p.coordinates.x / 8, y: p.coordinates.y / 8, z: p.coordinates.z / 8, volume: p.volume, pitch: p.pitch }))
+  // How loud it is at the player's ears.
+  const loud = h => h.volume * Math.max(0, 1 - Math.hypot(h.x - ear[0], h.y - ear[1], h.z - ear[2]) / 16)
+  let ear = [0.5, -58.38, 40.5]
+  await con('op BedEar', 'gamerule spawn_mobs false', 'gamerule advance_time false', 'clear BedEar', `tp BedEar 0.5 -60 40.5`)
+  // Plays a chest at a place and says what comes of it.
+  const chest = async (x, y, z) => {
+    heard.length = 0
+    await con(`playsound minecraft:block.chest.open block @a ${x} ${y} ${z} 1 1`)
+    const all = heard.filter(h => h.name.includes('chest'))
+    return { first: all[0], n: all.length, late: all.slice(1), loud: all[0] ? loud(all[0]) : 0, all }
+  }
+  await sleep(1500)
+  await chest(0.5, -59, 48.5) // (Its blocks are looked at now.)
+  await sleep(1000)
 
+  const open = await chest(0.5, -59, 48.5)
+  check('in the open a sound is as ever', open.n === 1 && open.first.volume === 1 && Math.abs(open.first.z - 48.5) < 0.2, open)
+  await con('fill -20 -60 44 20 -50 45 stone')
+  await sleep(1500)
+  const wall = await chest(0.5, -59, 48.5)
+  check('behind a wall it is quieter', wall.n === 1 && wall.loud > 0.02 && wall.loud < open.loud * 0.6, [open.loud, wall])
+  await con('fill 4 -60 44 5 -57 45 air')
+  await sleep(1500)
+  const round = await chest(0.5, -59, 48.5)
+  check('with an opening it comes from there', round.first && round.first.x > 2.5 && round.loud > wall.loud * 1.1 && round.loud < open.loud, [wall.loud, round])
+  await con('fill -20 -60 44 20 -50 45 air')
+  await sleep(1500)
+  check('and is clear again without the wall', (await chest(0.5, -59, 48.5)).first.volume === 1, '')
+
+  // A hall of stone.
+  await con('fill -14 -61 26 15 -48 55 stone', 'fill -13 -60 27 14 -49 54 air')
+  await sleep(3500)
+  const hall = await chest(0.5, -59, 48.5)
+  check('a hall echoes, softer and softer', hall.n === 4 && hall.first.volume === 1 && hall.late.every((h, i, l) => h.at - hall.first.at > 60 && (!i || loud(h) < loud(l[i - 1]))), hall.all.map(h => [h.at - hall.first.at, +loud(h).toFixed(3)]))
+  heard.length = 0
+  await con('summon tnt 0.5 -60 50.5 {fuse:1}', 'gamerule tnt_explodes true')
+  await sleep(900)
+  check('a blast rumbles on', heard.some(h => h.name.includes('explode')) && heard.filter(h => h.name.startsWith('earshot')).length === 4, heard.map(h => h.name))
+  check('and is told of in Bedrock\'s way', (got.level_event_generic || []).length > 0, Object.keys(got).filter(k => k.includes('level')))
+  const off = await run('/earshot', 800)
+  check('who switches it off', off.some(t => t.includes('are off')), off)
+  await con('fill -20 -60 44 20 -50 45 stone')
+  await sleep(1500)
+  const plain = await chest(0.5, -59, 48.5)
+  check('hears the game\'s own', plain.n === 1 && plain.first.volume === 1, plain)
+  await run('/earshot', 800)
+  await sleep(1500)
+  check('and has it back', (await chest(0.5, -59, 48.5)).loud < open.loud * 0.8, '')
+  await con('fill -20 -61 26 20 -48 55 air', 'fill -20 -61 26 20 -61 55 grass_block', 'tp BedEar 0.5 -60 40.5')
+
+  // The rooms to compare in.
+  const rounds = []
+  const listen = async () => { heard.length = 0; await sleep(20600); rounds.push({ ear: where, heard: [...heard] }); return { normal: heard.filter(h => h.mode === 'normal'), real: heard.filter(h => h.mode === 'real') } }
   await run('/earshot wall', 1500)
   const began = where
   check('the player is put into the room', began && began.y > -40, began)
-  const [ox, oy, oz] = [began.x - 4.5, began.y - 1 - 1.62, began.z - 5.5] // the room's corner
-  let r = await round()
-  check('Normal plays the plain sounds alone', kinds(r.normal) === 'plain' && r.normal.length >= 6 && r.normal.every(h => h.volume === 1), kinds(r.normal))
-  check('behind the wall it is muffled', kinds(r.real).includes('deep') && !kinds(r.real).includes('plain'), r.real.filter(h => h.name.includes('anvil')))
-  const door = r.real.find(h => h.name.endsWith('dull'))
-  check('and comes from the opening, on the left', door && door.x > began.x + 2, door)
-  check('all of one sound comes at once', r.real.filter(h => h.name.includes('groan')).every((h, i, l) => h.at - l[0].at < 40), r.real.length)
-  await con(`tp BedEar ${ox + 11.5} ${oy + 1} ${oz + 8.5}`)
-  r = await round()
-  check('at the opening it is clear', r.real.some(h => h.name.endsWith('plain') && h.volume > 0.2), r.real.filter(h => h.name.includes('anvil')))
-  await con(`tp BedEar ${ox + 6.5} ${oy + 1} ${oz + 15.5}`)
-  r = await round()
-  check('beside it nothing is muffled', kinds(r.real) === 'plain,room', kinds(r.real))
+  let r = await listen()
+  check('Normal plays the plain sounds alone', r.normal.length >= 6 && r.normal.every(h => h.volume === 1), r.normal.length)
+  const anvil = r.real.find(h => h.name.includes('anvil'))
+  check('Realistic comes from the opening, on the left', anvil && anvil.x > began.x + 2, anvil)
   await con('earshot stop')
   check('and back again', Math.abs(where.x - 0.5) < 0.1 && where.y < -55, where)
-
   await run('/earshot cave', 1500)
-  check('the player is put into the hall', where.y > -40, where)
-  r = await round()
-  check('the hall echoes', kinds(r.real) === 'cave,plain', r.real.filter(h => h.name.includes('anvil')))
+  r = await listen()
+  check('the hall echoes', r.real.length > r.normal.length * 2, [r.normal.length, r.real.length])
   await con('earshot stop')
+  await sleep(700)
   const before = heard.length
   await sleep(3000)
   check('it is quiet afterwards', heard.length === before, heard.length - before)
