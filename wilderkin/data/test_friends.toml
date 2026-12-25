@@ -3,16 +3,17 @@ name = "Wilderkin: friends"
 about = "Feeding, riding, tricks and flying"
 look = "A wild doe, a friendly zebra and a friendly griffin appear. Sneak up to the doe with the treats and feed it until hearts come. Hold the stick out to it: it does its trick. Put a saddle on the zebra, then click it with an empty hand and ride. Do the same with the griffin and hold jump."
 start = [
-  "/animals bring doe 1",
-  "/animals bring zebra 1 friend",
-  "/animals bring griffin 1 friend",
+  "forceload add ~-20 ~-20 ~20 ~20",
+  "/animals bring doe 1 test",
+  "/animals bring zebra 1 friend test",
+  "/animals bring griffin 1 friend test",
   "give @p wilderkin:animal_treat 16",
   "give @p minecraft:saddle 2",
   "give @p minecraft:stick",
   "give @p wilderkin:whistle",
   "give @p wilderkin:field_notes",
 ]
-stop = ["/animals away"]
+stop = ["animals away test", "forceload remove ~-20 ~-20 ~20 ~20"]
 [[ask]]
 name = "Feeding"
 about = "Could you feed the doe until it was your friend?"

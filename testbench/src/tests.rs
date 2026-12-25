@@ -133,6 +133,24 @@ mod testing {
         assert!(a.tests["look3"].stays() && !a.tests["chest"].stays());
     }
 
+    /// The tests that other plugins of this repository bring are not refused.
+    #[test]
+    fn what_other_plugins_bring_reads() {
+        let mut n = 0;
+        for plugin in std::fs::read_dir("..").unwrap().flatten() {
+            for folder in ["data", "assets", "testbench"] {
+                for f in std::fs::read_dir(plugin.path().join(folder)).into_iter().flatten().flatten() {
+                    let text = std::fs::read_to_string(f.path()).unwrap_or_default();
+                    if f.path().extension().is_some_and(|e| e == "toml") && text.contains("[[ask]]") {
+                        assert_eq!(read(&text).err(), None, "{}", f.path().display());
+                        n += 1;
+                    }
+                }
+            }
+        }
+        assert!(n >= 12, "only {n} found");
+    }
+
     #[test]
     fn the_folder_counts_first_and_slips_are_told() {
         let dir = std::env::temp_dir().join(format!("testbench-{}", std::process::id()));
