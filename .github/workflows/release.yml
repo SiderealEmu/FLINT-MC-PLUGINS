@@ -42,8 +42,8 @@ jobs:
       FLINT_TESTED: e3bc157f
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
-      # things out while the plugins are built. torchlight: until a public Flint has plugin API 0.113.
-      HOLD_BACK: testbench torchlight
+      # things out while the plugins are built. handiwork: until Wilson has decided about it.
+      HOLD_BACK: testbench handiwork
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit: the version
       # of that commit goes out instead. groundswell: 0.3 needs plugin API 0.114, this is 0.2.0.
       OLDER: groundswell=1c8318a5cb9b75824b56bd985bca18d89995474e
