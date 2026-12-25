@@ -345,6 +345,14 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
+version = "0.128.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=4e4ee789e3c42a2cc0949f3f2665d10046f3f494#4e4ee789e3c42a2cc0949f3f2665d10046f3f494"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
 version = "0.132.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c8ef37235ed4272e97bcf126b226cfaa4061ef77#c8ef37235ed4272e97bcf126b226cfaa4061ef77"
 dependencies = [
@@ -651,6 +659,15 @@ dependencies = [
 [[package]]
 name = "seas"
 version = "0.1.0"
+
+[[package]]
+name = "seasons"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.128.0",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "semver"
