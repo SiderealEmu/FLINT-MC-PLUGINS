@@ -182,6 +182,28 @@ impl View {
     }
 }
 
+/// All that a minimap on the screen is made of, to see whether it would be the same again.
+#[derive(PartialEq, Debug)]
+pub struct Made {
+    /// The view, the direction and the height that are written on it.
+    pub view: (i32, i32, i32, i32),
+    pub heading: i32,
+    pub y: i32,
+    pub marks: Vec<Mark>,
+    /// The land, as one number (`sum`).
+    pub land: u64,
+    /// Where it stands.
+    pub corner: u8,
+    pub away: (i32, u8),
+}
+
+/// Many colours as one number: with other colours it is, as good as always, another one.
+pub fn sum(land: &[u32]) -> u64 {
+    let mut pairs = land.chunks_exact(2);
+    let all = pairs.by_ref().fold(land.len() as u64, |h, p| (h.rotate_left(23) ^ (p[0] as u64 | (p[1] as u64) << 32)).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    pairs.remainder().iter().fold(all, |h, c| (h.rotate_left(23) ^ *c as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15))
+}
+
 /// Draw a minimap: the land with a frame, marks, the player's arrow, the points of the
 /// compass and, under it, where they are. Two pixels wider than the land, nine higher.
 /// `land`: the colours of the view, row by row.
@@ -211,12 +233,25 @@ pub fn draw(v: &View, yaw: f32, y: i32, marks: &[Mark], land: &[u32]) -> Picture
     p
 }
 
+/// Where a mark is in a view, in pixels from its middle, how far marks may be, and whether it is
+/// within that.
+fn within(v: &View, m: &Mark) -> ((i32, i32), (i32, i32), bool) {
+    let half = v.n / 2;
+    let (x, z) = (m.dx.div_euclid(v.scale), m.dz.div_euclid(v.scale));
+    let (lo, hi) = (3 - half, v.n - half - 4);
+    ((x, z), (lo, hi), (lo..=hi).contains(&x) && (lo..=hi).contains(&z))
+}
+
+/// The marks one sees in a view: those in it, and those that stay at its edge.
+pub fn seen(v: &View, marks: Vec<Mark>) -> Vec<Mark> {
+    marks.into_iter().filter(|m| m.stays || within(v, m).2).collect()
+}
+
 pub fn draw_marks(p: &mut Picture, v: &View, frame: i32, marks: &[Mark]) {
     let half = v.n / 2;
     for m in marks {
-        let (mut x, mut z) = (m.dx.div_euclid(v.scale), m.dz.div_euclid(v.scale));
-        let (lo, hi) = (3 - half, v.n - half - 4);
-        if !(lo..=hi).contains(&x) || !(lo..=hi).contains(&z) {
+        let ((mut x, mut z), (lo, hi), inside) = within(v, m);
+        if !inside {
             if !m.stays {
                 continue;
             }
@@ -348,19 +383,15 @@ const MANY: usize = 1024;
 fn different(pixels: impl Iterator<Item = u32>) -> Option<Vec<u32>> {
     // Each colour at its place in a table, or at the next free one. 0 is a free place, so that
     // colour is looked after by itself.
-    let mut table = [0u32; MANY * 4];
-    let (mut all, mut last, mut nothing) = (Vec::new(), 0, false);
+    const PLACES: usize = MANY * 4;
+    let mut table = [0u32; PLACES];
+    let (mut all, mut nothing) = (Vec::new(), false);
     for c in pixels {
-        if c == 0 {
-            nothing = true;
-        }
-        if c == last {
-            continue;
-        }
-        last = c;
-        let mut at = (c.wrapping_mul(0x9e37_79b1) >> 16) as usize % table.len();
+        nothing |= c == 0;
+        let mut at = (c.wrapping_mul(0x9e37_79b1) >> 16) as usize % PLACES;
+        // (Nearly always it is there already, so no shorter way is tried before.)
         while table[at] != c && table[at] != 0 {
-            at = (at + 1) % table.len();
+            at = (at + 1) % PLACES;
         }
         if table[at] != c {
             if all.len() == MANY {
@@ -446,10 +477,31 @@ mod tests {
         assert_eq!(at(1 + 26 + 10, 1 + 26 - 10), argb([1, 2, 3]));
         assert!(p.pixels.contains(&argb([9, 9, 9])) && !p.pixels.contains(&argb([8, 8, 8])), "waypoints stay at the edge, players do not");
         assert_eq!(at(27, 30), WHITE, "the arrow points south");
+        let few = seen(&v, marks.to_vec());
+        assert_eq!(few.len(), 2, "a player far away changes nothing");
+        assert!(draw(&v, 0.0, 64, &few, &land).pixels == p.pixels);
         // No higher and wider than the screen takes.
         let v = View { n: Size::Large.pixels(), ..v };
         let big = draw(&v, 0.0, -64, &[], &view(&v, |_, _| NOTHING));
         assert!(big.width <= 96 && big.height <= 96);
+    }
+
+    #[test]
+    fn a_change_of_the_land_is_seen() {
+        let mut land: Vec<u32> = (0..68 * 68 + 1).map(|i| 0xff00_0000 | i % 7 * 12).collect();
+        let (n, before) = (land.len(), sum(&land));
+        assert_eq!(before, sum(&land.clone()));
+        for i in 0..n {
+            let was = std::mem::replace(&mut land[i], NOTHING);
+            assert_ne!(sum(&land), before, "{i}");
+            land[i] = was;
+        }
+        // Two that changed places, too.
+        land.swap(0, 1);
+        assert_ne!(sum(&land), before);
+        land.swap(0, 1);
+        land.swap(10, 13);
+        assert_ne!(sum(&land), before);
     }
 
     #[test]
