@@ -149,6 +149,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "earshot"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.130.0",
+]
+
+[[package]]
 name = "emberdeep"
 version = "0.1.8"
 dependencies = [
@@ -353,6 +360,14 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
+version = "0.130.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7123c32f96f705eba31df0e45500e69505c574b1#7123c32f96f705eba31df0e45500e69505c574b1"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
 version = "0.132.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c8ef37235ed4272e97bcf126b226cfaa4061ef77#c8ef37235ed4272e97bcf126b226cfaa4061ef77"
 dependencies = [
@@ -376,7 +391,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.25"
+version = "0.1.26"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",

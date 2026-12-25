@@ -21,6 +21,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java |
+| [`earshot`](earshot) | Sounds that know the walls around you: faint behind stone, from the corner when they come round it, with an echo in caves and halls, on both editions |
 | [`emberdeep`](emberdeep) | A new Nether: eleven new biomes, thirteen kinds of buildings with a safe town among them, stronger monsters, three bosses and their gear |
 | [`embody`](embody) | See your own body, legs and armor when you look down; `/body` turns it off for you |
 | [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) |
@@ -65,7 +66,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `farsight` for 0.132, `seasons` for 0.128.
+`skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
@@ -142,7 +143,7 @@ with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot
 Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays forty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/caldera_bot.py` (and `tools/caldera_bedrock.js`) for Caldera, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/uniquemobs_bot.py`, `tools/uniquemobs_beasts_bot.py` (and `tools/uniquemobs_bedrock.js`) for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
-`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/seasons_bot.py` (and `tools/seasons_bedrock.js`) for Seasons, `tools/cumulus_bedrock.js` for Cumulus, `tools/farsight_bot.py` for Farsight, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
+`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/earshot_bot.py` (and `tools/earshot_bedrock.js`) for Earshot, `tools/seasons_bot.py` (and `tools/seasons_bedrock.js`) for Seasons, `tools/cumulus_bedrock.js` for Cumulus, `tools/farsight_bot.py` for Farsight, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
 Compendium, and
 `tools/skills_bedrock.js` for the screens of Skills on Bedrock, `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
