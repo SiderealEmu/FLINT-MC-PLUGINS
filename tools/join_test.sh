@@ -25,6 +25,8 @@ problem() { echo "FAIL $*"; bad=1; }
 
 mkdir -p "$out/server/plugins"
 cp "$plugins"/*.wasm "$out/server/plugins/"
+# Beside Cumulus, Daybreak brings no clouds of its own from the second start on (it logs an error at the first).
+[ -e "$plugins/cumulus.wasm" ] && mkdir -p "$out/server/plugins/daybreak" && touch "$out/server/plugins/daybreak/clouds-by-cumulus"
 printf 'online_mode = false\n[java]\nbind = "127.0.0.1:%s"\n[bedrock]\nbind = "127.0.0.1:%s"\n' "$jport" "$bport" > "$out/server/flint.toml"
 (cd "$here/client_check" && go build -o "$out/client_check" .) || exit 2
 

@@ -1,0 +1,28 @@
+id = "far"
+name = "How far clouds show"
+about = "Six coloured clouds"
+look = """
+Stand on high open ground and look east (where the sun rises). Six clouds stand in a fan, each further away than the last: red 100 blocks, orange 160, yellow 240, green 350, blue 500, purple 700. Red is on the left.
+"""
+start = ["/clouds on", "/clouds far"]
+stop = ["execute as @a run clouds fair"]
+answers = ["In its colour", "Pale, in the haze", "Not there"]
+
+[[ask]]
+name = "Red"
+about = "100 blocks away"
+[[ask]]
+name = "Orange"
+about = "160 blocks away"
+[[ask]]
+name = "Yellow"
+about = "240 blocks away"
+[[ask]]
+name = "Green"
+about = "350 blocks away"
+[[ask]]
+name = "Blue"
+about = "500 blocks away"
+[[ask]]
+name = "Purple"
+about = "700 blocks away"

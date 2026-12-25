@@ -319,6 +319,7 @@ pub fn cut(text: &str, most: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::progress::Active;
 
     #[test]
     fn lines_are_cut_between_words() {
@@ -340,6 +341,42 @@ mod tests {
                 }
             }
         }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    /// Every page, with nothing begun, with every quest at each of its steps, and with all done.
+    #[test]
+    fn every_page_opens_on_both_editions() {
+        let story = Story::load().unwrap();
+        let runs = |_: &str| true;
+        let name = "A_Player_Of_16__";
+        let mut saves = vec![Save::default()];
+        for stage in 0..=story.quests.iter().map(|q| q.steps.len()).max().unwrap() {
+            let mut s = Save::default();
+            for q in &story.quests {
+                let stage = stage.min(q.steps.len());
+                let have = q.steps.get(stage).map_or(Vec::new(), |s| s.iter().map(|t| t.target()).collect());
+                s.active.insert(q.id.clone(), Active { stage, have });
+            }
+            saves.push(s);
+        }
+        let done = story.quests.iter().map(|q| q.id.clone()).collect();
+        saves.push(Save { done, echoes: story.echoes.keys().cloned().collect(), ..Save::default() });
+        let mut bad = Vec::new();
+        for save in &saves {
+            let e = Eyes { story: &story, save, runs: &runs, name };
+            for (tab, ..) in TABS {
+                // What a row is about may be cut, but not its name and what is to do.
+                bad.extend(rows(&e, tab).into_iter().filter(|(c, _)| c.name.chars().count() + c.value.chars().count() > 200).map(|(c, _)| c.name));
+                bad.extend(panels::too_long(&journal(&e, tab)));
+            }
+            bad.extend(story.quests.iter().flat_map(|q| panels::too_long(&quest(&e, &q.id))));
+            for p in &story.people {
+                let picks: Vec<Pick> = story.quests.iter().filter(|q| q.giver == p.id).map(|q| Pick::Quest(q.id.clone())).chain([Pick::Chat, Pick::Trade, Pick::Bye]).collect();
+                bad.extend(panels::too_long(&ask(&e, &p.id, &picks)).into_iter().chain(panels::too_long(&person(&e, &p.id))));
+            }
+        }
+        bad.extend(panels::too_long(&name_it()));
         assert!(bad.is_empty(), "{bad:#?}");
     }
 }

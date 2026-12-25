@@ -42,9 +42,9 @@ jobs:
       FLINT_TESTED: 5d8d2f82
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
-      # things out while the plugins are built. handiwork: until Wilson has decided about it.
+      # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.
       # tempest: needs a public Flint with plugin API 0.127, and Wilson's word.
-      HOLD_BACK: testbench handiwork tempest
+      HOLD_BACK: testbench handiwork cumulus tempest
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       OLDER: ""

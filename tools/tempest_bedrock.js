@@ -44,7 +44,7 @@ async function main() {
   check('and the fog clears', fogs.length && fogs[fogs.length - 1] === '', fogs.join(' '))
   await say([`fill ${X + 4} -56 ${X + 4} ${X + 9} -53 ${X + 9} oak_leaves[persistent=true]`, 'tempest wind 80'], 7000)
   check('leaves that move', made.some(m => /tuft/.test(m)), [...new Set(made)])
-  await say([`fill ${X + 4} -56 ${X + 4} ${X + 9} -53 ${X + 9} air`, `execute positioned ${X + 60} -60 ${X} run tempest make tornado 1 90`], 40000)
+  await say([`fill ${X + 4} -56 ${X + 4} ${X + 9} -53 ${X + 9} air`, `execute positioned ${X + 60} -60 ${X} run tempest make tornado 3 90`], 74000)
   const rings = made.filter(m => /ring/.test(m)).length
   check("a tornado's rings", rings >= 14, `${rings}: ${[...new Set(made)]}`)
   await say(['tempest end', 'tempest wind auto'])

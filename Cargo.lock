@@ -101,8 +101,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cumulus"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.113.0",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "daybreak"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "flint-plugin 0.109.0",
  "serde_json",
@@ -332,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.22"
+version = "0.1.23"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -597,7 +606,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "crowd",
  "dims",
