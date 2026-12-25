@@ -10,6 +10,9 @@ use std::rc::Rc;
 /// A category with more items than this is shown by its groups first.
 const MANY: usize = 2 * CARDS;
 
+/// How many searches are remembered.
+const SEARCHES: usize = 64;
+
 /// A group's name, and its items as places in `Index::entries`.
 pub type Group = (&'static str, Vec<usize>);
 
@@ -19,6 +22,8 @@ pub struct Entry {
     pub id: String,
     pub name: String,
     pub max_stack: u8,
+    /// Its picture for a card, empty for an item nobody made a list entry for.
+    pub picture: &'static str,
     /// Its category (an index into `Index::categories`); none for what is in no tab of the
     /// creative inventory, which the book does not list.
     pub category: Option<usize>,
@@ -51,10 +56,9 @@ pub struct Index {
     /// name, its id and its category's name. One long text is much quicker to search than many.
     text: String,
     lines: Vec<Line>,
-    /// Where each item's picture is in the game's packs, for Bedrock (`tools/gen_item_pictures.py`).
-    pictures: HashMap<&'static str, &'static str>,
-    /// The last search and what it found: the pages of its list all ask for it again.
-    last: RefCell<(String, Rc<[usize]>)>,
+    /// The last searches and what they found: the pages of a list all ask for it again, and many
+    /// players look for the same things.
+    searched: RefCell<HashMap<String, Rc<[usize]>>>,
 }
 
 /// A line of `Index::text`.
@@ -92,7 +96,9 @@ fn spelled(id: &str) -> String {
 impl Index {
     /// `plugins`: the id and the name of each plugin.
     pub fn new(items: Vec<ItemInfo>, plugins: &[(String, String)]) -> Index {
-        let mut out = Index { pictures: include_str!("../assets/pictures.txt").lines().filter_map(|l| l.split_once(' ')).collect(), ..Index::default() };
+        // Where each item's picture is in the game's packs, for Bedrock (`tools/gen_item_pictures.py`).
+        let pictures: HashMap<&str, &'static str> = include_str!("../assets/pictures.txt").lines().filter_map(|l| l.split_once(' ')).collect();
+        let mut out = Index::default();
         for (_, name, icon) in VANILLA {
             out.categories.push(Category::new(name.into(), icon.into()));
         }
@@ -117,7 +123,8 @@ impl Index {
                 out.text += &format!(" {} {}\n", it.id, out.categories[c].name.to_lowercase());
             }
             out.places.entry(it.id.clone()).or_insert(out.entries.len());
-            out.entries.push(Entry { id: it.id, name: it.name, max_stack: it.max_stack, category });
+            let picture = pictures.get(it.id.as_str()).copied().unwrap_or_default();
+            out.entries.push(Entry { id: it.id, name: it.name, max_stack: it.max_stack, picture, category });
         }
         out
     }
@@ -128,12 +135,12 @@ impl Index {
 
     /// An item's picture for a card; nothing for an item nobody made a list entry for.
     pub fn picture(&self, id: &str) -> &'static str {
-        self.pictures.get(id).copied().unwrap_or_default()
+        self.get(id).map_or("", |e| e.picture)
     }
 
     /// The items in the book that have no picture.
     pub fn without_picture(&self) -> Vec<&str> {
-        self.entries.iter().filter(|e| e.category.is_some() && self.picture(&e.id).is_empty()).map(|e| e.id.as_str()).collect()
+        self.entries.iter().filter(|e| e.category.is_some() && e.picture.is_empty()).map(|e| e.id.as_str()).collect()
     }
 
     /// The ids of items by their places.
@@ -145,8 +152,9 @@ impl Index {
         self.get(id).map_or(id, |e| &e.name)
     }
 
-    pub fn category_of(&self, id: &str) -> Option<&str> {
-        self.get(id)?.category.map(|c| self.categories[c].name.as_str())
+    /// The name of an item's category.
+    pub fn category_of(&self, e: &Entry) -> Option<&str> {
+        e.category.map(|c| self.categories[c].name.as_str())
     }
 
     /// The groups of a category that has many items; none for one that is a single list.
@@ -165,11 +173,16 @@ impl Index {
     /// name itself, names that start with the text, names with a word that does, names that
     /// have it anywhere, and then what only matches by its id or category.
     pub fn search(&self, text: &str) -> Rc<[usize]> {
-        let mut last = self.last.borrow_mut();
-        if last.0 != text {
-            *last = (text.to_string(), self.look_for(text).into());
+        let mut searched = self.searched.borrow_mut();
+        if let Some(found) = searched.get(text) {
+            return found.clone();
         }
-        last.1.clone()
+        if searched.len() >= SEARCHES {
+            searched.clear();
+        }
+        let found: Rc<[usize]> = self.look_for(text).into();
+        searched.insert(text.to_string(), found.clone());
+        found
     }
 
     fn look_for(&self, text: &str) -> Vec<usize> {
@@ -230,8 +243,8 @@ pub mod tests {
         let names: Vec<(&str, usize)> = i.categories.iter().map(|c| (c.name.as_str(), c.items.len())).collect();
         assert_eq!(names, [("Building Blocks", 1), ("Nature", 0), ("Equipment", 0), ("Items", 3), ("Create", 2), ("Warp Gates", 1)]);
         assert_eq!(i.categories[4].icon, "create:cogwheel");
-        assert_eq!(i.category_of("create:wrench"), Some("Create"));
-        assert_eq!(i.category_of("minecraft:barrier"), None);
+        let category = |id: &str| i.category_of(i.get(id).unwrap());
+        assert_eq!((category("create:wrench"), category("minecraft:barrier")), (Some("Create"), None));
     }
 
     #[test]
@@ -246,6 +259,12 @@ pub mod tests {
         assert_eq!(found("gate"), ["Gate"]);
         // (Not from the end of one item to the start of the next.)
         assert!(found("blocks stick").is_empty() && found("gates\n").len() == 1);
+        // (The same again, also after so many others that it was forgotten.)
+        for n in 0..SEARCHES {
+            assert_eq!(found("gate"), ["Gate"]);
+            assert!(found(&format!("nothing {n}")).is_empty());
+        }
+        assert!(i.searched.borrow().len() <= SEARCHES);
         assert!(found("barrier").is_empty() && found("  ").is_empty() && found("zzz").is_empty());
     }
 }
