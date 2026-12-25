@@ -36,7 +36,7 @@ from plugin_bot import boss as boss_bars, join  # noqa: E402
 RESULTS = []
 KINDS = {
     "butcher": "zombie", "plague_doctor": "zombie", "gravedigger": "zombie", "riot_guard": "zombie", "sand_pharaoh": "husk", "drowned_admiral": "drowned",
-    "dread_ranger": "skeleton", "frost_reaver": "stray", "ember_knight": "wither_skeleton", "broodmother": "spider", "walking_bomb": "creeper",
+    "dread_ranger": "skeleton", "frost_reaver": "stray", "ember_knight": "wither_skeleton", "broodmother": "spider", "walking_bomb": "creeper", "dreadweave": "uniquemobs:dreadweave",
 }
 
 
@@ -91,7 +91,7 @@ def main():
             title = [b[1] for b in boss_bars(op) if b[0] == 0]
             d = data(op, mob)
             health = float(re.search(r"Health: ([\d.]+)f", d).group(1)) if "Health" in d else 0
-            geared = d.count(f'"flint:item": "uniquemobs:{kind}_') == 4 or kind in ("broodmother", "walking_bomb")
+            geared = d.count(f'"flint:item": "uniquemobs:{kind}_') == 4 or kind in ("broodmother", "walking_bomb", "dreadweave")
             ok.append("is here" in r and "☠" in d and geared and health > 30 and any("☠" in t for t in title))
             if not ok[-1]:
                 print(kind, tier, r, health, geared, title)

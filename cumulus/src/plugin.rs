@@ -1,0 +1,292 @@
+//! Showing the clouds: every player has a set of their own, as neither game shows an entity that is far away.
+//! A cloud's entity therefore stands near the player, and only what it draws is where the cloud is.
+
+use crate::config::{self, Config};
+use crate::shape::{self, KINDS};
+use crate::sky::{self, CUBE};
+use flint_plugin::prelude::*;
+use flint_plugin::{config_text, warn};
+use std::collections::{HashMap, HashSet};
+
+/// Ticks between two looks at who needs which clouds.
+const LOOK: u32 = 10;
+/// Ticks after which a cloud is sent on, and for how long it could go on by itself.
+const AGAIN: u64 = 600;
+const GLIDE: u64 = 660;
+/// Blocks a player can go from where they were given a cloud's entity until it gets a new one. (It has to stay
+/// within the least a player sees of the world.)
+const LEASH: f64 = 40.0;
+/// How far from the player a cloud's entity stands, on the way to the cloud. (Bedrock draws nothing of an
+/// entity whose own place is off the screen, so it has to be where the cloud is seen.)
+const NEAR: f64 = 64.0;
+/// About how tall a cloud is, in blocks.
+const TALL: f64 = 30.0;
+/// Ticks an old entity stays beside the one that takes its place, until that is on the screen.
+const BOTH: u64 = 10;
+
+/// The colours of a cloud's foot and top: fair, grey, dark.
+const TONES: [([u8; 3], [u8; 3]); 3] = [([232, 238, 248], [255, 255, 255]), ([150, 156, 168], [214, 218, 226]), ([58, 62, 74], [128, 132, 144])];
+/// For the trial of how far clouds can be seen: the same cloud at each of these distances, each in a colour.
+const MARKS: [(&str, [u8; 3], f64); 6] = [
+    ("red", [220, 50, 47], 100.0),
+    ("orange", [240, 140, 30], 160.0),
+    ("yellow", [245, 220, 50], 240.0),
+    ("green", [60, 180, 75], 350.0),
+    ("blue", [50, 100, 220], 500.0),
+    ("purple", [150, 60, 190], 700.0),
+];
+const MARK_KIND: usize = 2;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Key {
+    Place(i32, i32),
+    Mark(usize),
+    Storm,
+}
+
+/// A cloud somebody is shown.
+struct Shown {
+    entity: i32,
+    model: String,
+    /// Where its entity stands.
+    anchor: Location,
+    /// Where the player was then.
+    from: [f64; 2],
+    /// When it is sent on.
+    due: u64,
+}
+
+/// A cloud as it should be now.
+struct Wanted {
+    key: Key,
+    model: String,
+    turns: u8,
+    /// The middle of its underside.
+    at: [f64; 3],
+    drifts: bool,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Trial {
+    /// Where the row of coloured clouds or the storm began.
+    marks: Option<[f64; 2]>,
+    storm: Option<[f64; 2]>,
+}
+
+pub struct Cumulus {
+    cfg: Config,
+    /// How far the field has drifted, and when that was.
+    drift: [f64; 2],
+    then: u64,
+    shown: HashMap<i32, HashMap<Key, Shown>>,
+    /// Entities that others have taken the place of, and when they go.
+    old: Vec<(u64, i32)>,
+    off: HashSet<i32>,
+    trial: HashMap<i32, Trial>,
+}
+
+/// The entity data that draws a cloud at a place, `ticks` from now.
+fn data(anchor: &Location, w: &Wanted, at: [f64; 3], ticks: u64) -> String {
+    let size = CUBE * 16.0;
+    let [x, y, z] = [at[0] - anchor.x, at[1] - anchor.y + size / 2.0, at[2] - anchor.z];
+    let (sin, cos) = (-(w.turns as f64) * std::f64::consts::FRAC_PI_4).sin_cos();
+    format!(
+        "{{view_range:64f,brightness:{{sky:15,block:0}},interpolation_duration:{ticks},start_interpolation:0,transformation:{{\
+         translation:[{x:.3}f,{y:.3}f,{z:.3}f],left_rotation:[0f,{sin:.5}f,0f,{cos:.5}f],scale:[{size}f,{size}f,{size}f],right_rotation:[0f,1f,0f,0f]}}}}"
+    )
+}
+
+impl Cumulus {
+    fn drift_on(&mut self, now: u64) {
+        let secs = (now - self.then) as f64 / 20.0;
+        self.drift = [0, 1].map(|i| self.drift[i] + self.cfg.wind[i] * secs);
+        self.then = now;
+    }
+
+    /// The clouds a player is to see.
+    fn wanted(&self, p: &Player) -> Vec<Wanted> {
+        let trial = self.trial.get(&p.id).copied().unwrap_or_default();
+        if let Some([x, z]) = trial.marks {
+            let mark = |(n, m): (usize, &(&str, [u8; 3], f64))| {
+                // (Fanned out, so that none hides another.)
+                let turn = (n as f64 - 2.5) * 0.32;
+                let at = [x + m.2 * turn.cos(), self.cfg.base, z + m.2 * turn.sin()];
+                Wanted { key: Key::Mark(n), model: format!("cumulus:{}", m.0), turns: 1, at, drifts: false }
+            };
+            return MARKS.iter().enumerate().map(mark).collect();
+        }
+        let l = &p.location;
+        let (cover, tone) = match server::get_weather() {
+            Weather::Clear => (self.cfg.cover, 0),
+            Weather::Rain => (self.cfg.cover.max(0.8), 1),
+            Weather::Thunder => (self.cfg.cover.max(0.95), 2),
+        };
+        let mut all: Vec<Wanted> = sky::places(l.x - self.drift[0], l.z - self.drift[1], self.cfg.reach)
+            .filter_map(|place| {
+                let c = sky::cloud(place, cover)?;
+                let at = [c.x + self.drift[0], self.cfg.base + c.up, c.z + self.drift[1]];
+                Some(Wanted { key: Key::Place(place.0, place.1), model: sky::model(c.kind, tone), turns: c.turns, at, drifts: true })
+            })
+            .collect();
+        if let Some([x, z]) = trial.storm {
+            all.push(Wanted { key: Key::Storm, model: sky::model(KINDS.len() - 1, 2), turns: 0, at: [x, self.cfg.base - 8.0, z], drifts: false });
+        }
+        all
+    }
+
+    fn put(&self, p: &Player, w: &Wanted, now: u64) -> Result<Shown, String> {
+        let l = &p.location;
+        let way = [w.at[0] - l.x, w.at[1] + TALL / 2.0 - l.y, w.at[2] - l.z];
+        let part = (NEAR / way[0].hypot(way[2]).max(NEAR)).min(1.0);
+        let mut anchor = Location { x: l.x + way[0] * part, y: l.y + way[1] * part, z: l.z + way[2] * part, yaw: 0.0, pitch: 0.0, ..l.clone() };
+        // (Bedrock draws it as light as it is there, so never inside a hill.)
+        if let Some(ground) = server::highest_block(anchor.dimension.clone(), anchor.x.floor() as i32, anchor.z.floor() as i32) {
+            anchor.y = anchor.y.max(ground as f64 + 2.0);
+        }
+        let entity = server::spawn_model(&w.model, anchor.clone(), ModelPose::new(0.0, w.turns as f32 * 90.0))?;
+        server::set_seen_by(entity, Some(&[p.uuid.clone()]))?;
+        server::set_saved(entity, false)?;
+        server::merge_entity_data(entity, &data(&anchor, w, w.at, 0))?;
+        // (It sets off once it has been drawn where it is now.)
+        Ok(Shown { entity, model: w.model.clone(), anchor, from: [l.x, l.z], due: if w.drifts { now + LOOK as u64 } else { u64::MAX } })
+    }
+
+    fn show(&mut self, p: &Player, now: u64) {
+        let wanted = if self.off.contains(&p.id) || p.location.dimension != Dimension::Overworld { Vec::new() } else { self.wanted(p) };
+        let mut had = self.shown.remove(&p.id).unwrap_or_default();
+        let mut has = HashMap::with_capacity(wanted.len());
+        for w in &wanted {
+            let far = |s: &Shown| (s.from[0] - p.location.x).hypot(s.from[1] - p.location.z) > LEASH;
+            let s = match had.remove(&w.key) {
+                Some(mut s) if !far(&s) && s.model == w.model => {
+                    if s.due <= now {
+                        let secs = GLIDE as f64 / 20.0;
+                        let to = [w.at[0] + self.cfg.wind[0] * secs, w.at[1], w.at[2] + self.cfg.wind[1] * secs];
+                        if let Err(e) = server::merge_entity_data(s.entity, &data(&s.anchor, w, to, GLIDE)) {
+                            warn!("a cloud does not drift: {e}");
+                        }
+                        s.due = now + AGAIN;
+                    }
+                    s
+                }
+                before => {
+                    if let Some(s) = before {
+                        self.old.push((now + BOTH, s.entity));
+                    }
+                    match self.put(p, w, now) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            warn!("no cloud for {}: {e}", p.name);
+                            continue;
+                        }
+                    }
+                }
+            };
+            has.insert(w.key, s);
+        }
+        self.old.extend(had.into_values().map(|s| (now, s.entity)));
+        self.shown.insert(p.id, has);
+    }
+
+    fn forget(&mut self, player: i32) {
+        for s in self.shown.remove(&player).into_iter().flat_map(HashMap::into_values) {
+            server::remove_entity(s.entity);
+        }
+        self.trial.remove(&player);
+        self.off.remove(&player);
+    }
+
+    fn say_where(&self) {
+        server::publish("cumulus:here", &format!("{{\"base\":{}}}", self.cfg.base));
+    }
+}
+
+impl Plugin for Cumulus {
+    fn content() -> Content {
+        let mut c = Content::new();
+        for (tone, (foot, top)) in TONES.iter().enumerate() {
+            let png = shape::picture(*foot, *top);
+            for (kind, k) in KINDS.iter().enumerate() {
+                let name = sky::model(kind, tone);
+                c = c.model(CustomModel::new(name.trim_start_matches("cumulus:"), &shape::model(k)).texture("cloud", &png));
+            }
+        }
+        for (name, colour, _) in MARKS {
+            let foot = colour.map(|v| (v as f32 * 0.7) as u8);
+            c = c.model(CustomModel::new(name, &shape::model(&KINDS[MARK_KIND])).texture("cloud", &shape::picture(foot, colour)));
+        }
+        let none = shape::no_clouds();
+        c.java_file("minecraft/textures/environment/clouds.png", &none[..]).bedrock_file("textures/environment/clouds.png", &none[..])
+    }
+
+    fn enable() -> Result<Self, String> {
+        let cfg = config::parse(&config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
+        Command::new("clouds").description("Clouds made of blocks").usage("/clouds [on | off | far | storm | fair]").permission("cumulus.use").register()?;
+        server::schedule(LOOK, LOOK);
+        let c = Cumulus { cfg, drift: [0.0; 2], then: server::current_tick(), shown: HashMap::new(), old: Vec::new(), off: HashSet::new(), trial: HashMap::new() };
+        c.say_where();
+        for t in TESTS {
+            server::publish("testbench:test", t);
+        }
+        Ok(c)
+    }
+
+    fn disable(&mut self) {
+        for id in self.shown.values().flat_map(|m| m.values().map(|s| s.entity)).chain(self.old.iter().map(|o| o.1)) {
+            server::remove_entity(id);
+        }
+        server::publish("cumulus:here", "{\"gone\":true}");
+    }
+
+    fn on_timer(&mut self, _task: u32) -> Outcome {
+        let now = server::current_tick();
+        self.drift_on(now);
+        self.old.retain(|(due, id)| {
+            let stays = *due > now;
+            if !stays {
+                server::remove_entity(*id);
+            }
+            stays
+        });
+        for p in server::online_players() {
+            self.show(&p, now);
+        }
+        Outcome::Allow
+    }
+
+    fn on_quit(&mut self, player: Player) -> Outcome {
+        self.forget(player.id);
+        Outcome::Allow
+    }
+
+    fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
+        match topic.as_str() {
+            "cumulus:ask" | "tempest:ask" => self.say_where(),
+            "testbench:tests?" => TESTS.iter().for_each(|t| _ = server::publish("testbench:test", t)),
+            _ => {}
+        }
+        Outcome::Allow
+    }
+
+    fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
+        let Some(p) = sender.player() else {
+            server::reply("Only a player sees clouds.");
+            return Outcome::Allow;
+        };
+        let here = [p.location.x, p.location.z];
+        let trial = self.trial.entry(p.id).or_default();
+        match args.first().map(String::as_str) {
+            Some("on") => _ = self.off.remove(&p.id),
+            Some("off") => _ = self.off.insert(p.id),
+            Some("far") => *trial = Trial { marks: Some(here), storm: None },
+            // (To the east, near enough to stand out against the haze.)
+            Some("storm") => *trial = Trial { marks: None, storm: Some([here[0] + 170.0, here[1]]) },
+            Some("fair") => *trial = Trial::default(),
+            _ => server::reply("§7/clouds on, off, far (a coloured cloud at each distance), storm, or fair"),
+        }
+        Outcome::Allow
+    }
+}
+
+/// Looks for the Test Bench.
+const TESTS: &[&str] = &[include_str!("../data/look.toml"), include_str!("../data/far.toml"), include_str!("../data/storm.toml")];

@@ -19,7 +19,7 @@ See what is far away as near as you like.
 `plugins/farsight/config.toml` has the strengths of both, and who may zoom without a spyglass: `"creative"` (the default),
 `"everyone"` or `"nobody"`.
 
-It needs a Flint with plugin API 0.127 or newer.
+It needs a Flint with plugin API 0.132 or newer.
 
 ## How it works
 
