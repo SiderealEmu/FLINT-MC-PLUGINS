@@ -418,6 +418,17 @@ impl Plugin for Emberdeep {
         Outcome::Allow
     }
 
+    // What is lost or kept through a death, `on_wear` does not tell.
+    fn on_death(&mut self, player: Player, _message: String) -> Outcome {
+        self.looked.remove(&player.id);
+        Outcome::Allow
+    }
+
+    fn on_respawn(&mut self, player: Player) -> Outcome {
+        self.looked.remove(&player.id);
+        Outcome::Allow
+    }
+
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         let Some(item) = item else { return Outcome::Allow };
         let Some(name) = item.id.strip_prefix("emberdeep:") else { return Outcome::Allow };
