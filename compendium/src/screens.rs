@@ -1,15 +1,11 @@
 //! What each page of the book shows, and what a press on it does. Every page is a panel of cards:
 //! five lines of four, four buttons below, and a tab that leads to the first page.
 
-use crate::groups;
 use crate::index::Index;
 use crate::machines::{Made, Thing};
 use flint_plugin::{ItemStack, RecipeInfo, RecipePlace};
 use panels::{Body, CARDS, Card, Panel, Press, Tone};
 use std::collections::HashMap;
-
-/// A category with more items than this is shown by its groups first.
-const MANY: usize = 2 * CARDS;
 
 /// The two sides of an item's page.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -155,23 +151,19 @@ pub fn show(index: &Index, page: &Page, ways: &[Way], takes: bool) -> Shown {
         }
         Page::Category { category, page } => {
             let Some(c) = index.categories.get(*category) else { return show(index, &Page::Home, ways, takes) };
-            let ids = index.ids(&c.items);
-            let again = |page| Page::Category { category: *category, page };
-            let groups = if ids.len() > MANY { groups::divide(&ids, CARDS) } else { Vec::new() };
-            if groups.len() < 2 {
-                return list(out, &c.name, &ids, *page, again);
+            let groups = index.groups(*category);
+            if groups.is_empty() {
+                return list(out, &c.name, &index.ids(&c.items), *page, |page| Page::Category { category: *category, page });
             }
             out.wide = true;
-            for (n, (name, things)) in groups.into_iter().enumerate() {
-                let card = out.card(ids[things[0]], name).about(&format!("§7{}", count(things.len(), "item")));
+            for (n, (name, things)) in groups.iter().enumerate() {
+                let card = out.card(&index.entries[things[0]].id, name).about(&format!("§7{}", count(things.len(), "item")));
                 out.put(n, card, Some(Act::Open(Page::Group { category: *category, name, page: 0 })));
             }
-            out.done(&c.name.to_uppercase(), String::new(), format!("§7{}", count(ids.len(), "item")), false, [None, None])
+            out.done(&c.name.to_uppercase(), String::new(), format!("§7{}", count(c.items.len(), "item")), false, [None, None])
         }
         Page::Group { category, name, page } => {
-            let ids = index.categories.get(*category).map_or(Vec::new(), |c| index.ids(&c.items));
-            let group = groups::divide(&ids, CARDS).into_iter().find(|g| g.0 == *name).map_or(Vec::new(), |g| g.1);
-            let ids: Vec<&str> = group.into_iter().map(|n| ids[n]).collect();
+            let ids = index.groups(*category).iter().find(|g| g.0 == *name).map_or(Vec::new(), |g| index.ids(&g.1));
             list(out, name, &ids, *page, |page| Page::Group { category: *category, name, page })
         }
         Page::Found { text, page } => {
