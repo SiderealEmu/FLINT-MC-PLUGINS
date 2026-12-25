@@ -294,12 +294,21 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
  "serde",
  "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "handiwork"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.111.0",
+ "serde",
  "toml",
 ]
 

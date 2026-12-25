@@ -646,6 +646,8 @@ SHAPES = {
     # Test Bench: a clipboard with two ticks and a cross.
     "testbench": [("re", "b", 2, 2, 13, 14), ("re", "w", 4, 4, 11, 13), ("re", "g", 5, 1, 10, 3), ("li", "e", 5, 6, 6, 7), ("li", "e", 6, 7, 8, 5),
                   ("li", "e", 5, 9, 6, 10), ("li", "e", 6, 10, 8, 8), ("li", "r", 5, 11, 7, 13), ("li", "r", 7, 11, 5, 13), ("li", "d", 9, 7, 10, 7), ("li", "d", 9, 10, 10, 10), ("li", "d", 9, 12, 10, 12)],
+    # Handiwork: a bench with things on it.
+    "handiwork": [("re", "B", 1, 7, 14, 9), ("re", "b", 2, 10, 4, 14), ("re", "b", 11, 10, 13, 14), ("re", "c", 3, 3, 6, 6), ("re", "r", 9, 4, 12, 6), ("re", "b", 5, 11, 10, 12)],
     # Heft: an anvil that has just landed.
     "heft": [("po", "d", 2, 4, 13, 4, 13, 6, 10, 8, 5, 8, 2, 6), ("re", "g", 3, 4, 12, 5), ("re", "d", 6, 8, 9, 10), ("re", "g", 4, 11, 11, 12), ("li", "c", 1, 14, 14, 14)],
     # Waystones.
@@ -674,7 +676,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles byways compendium create daybreak emberdeep embody emotes essentials fathoms guide=book heft horizons landmarks lastlight maps pangaea pastimes saga skills=star skywright testbench tidewright torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles byways compendium create daybreak emberdeep embody emotes essentials fathoms guide=book handiwork heft horizons landmarks lastlight maps pangaea pastimes saga skills=star skywright testbench tidewright torchlight uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
