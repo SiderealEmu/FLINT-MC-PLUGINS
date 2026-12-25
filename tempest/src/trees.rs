@@ -11,11 +11,11 @@ use std::collections::HashMap;
 /// Every so many ticks they are seen to.
 pub const BEAT: u64 = 2;
 /// How far from a player there are any, how far they stay, and how many for each group of players.
-const REACH: f64 = 22.0;
-const LEAVE: f64 = 30.0;
-const MOST: usize = 70;
+const REACH: f64 = 34.0;
+const LEAVE: f64 = 42.0;
+const MOST: usize = 110;
 /// Columns looked at for each group in one look.
-const LOOKS: usize = 40;
+const LOOKS: usize = 60;
 
 struct Tuft {
     entity: i32,
@@ -93,7 +93,7 @@ impl Trees {
             if there >= MOST {
                 continue;
             }
-            let mut room = (MOST - there).min(12);
+            let mut room = (MOST - there).min(16);
             for _ in 0..LOOKS {
                 let (x, z) = ((g.x + dice.either() * reach).floor() as i32, (g.z + dice.either() * reach).floor() as i32);
                 let Some(y) = server::highest_block(g.dimension, x, z) else { continue };

@@ -174,7 +174,7 @@ impl Person {
         let near = (self.level * FULL).round() as i32;
         // The air is coloured long before it is thick.
         // Under a tornado it hardly is, so that one sees it come.
-        let coloured = if self.haze == Haze::Murk { 9.0 } else { 2.2 };
+        let coloured = if self.haze == Haze::Murk { 18.0 } else { 2.2 };
         let colour = ((self.level * coloured).min(1.0).powf(0.7) * FULL).round() as i32;
         let dark = (night * colour as f64).round() as i32;
         let names = ["near", self.haze.id(), "night"];
@@ -231,8 +231,8 @@ impl Person {
         match self.felt.kind {
             Some(Kind::Sandstorm) => {
                 // Lighter and darker than the air, or none of it would be seen.
-                fly("grain", 0xf6dfb2, 1.1, 5.0 * s, 0.75, 0.02);
-                fly("grain", 0x7d5220, 1.0, 5.0 * s, 0.7, 0.02);
+                fly("grain", 0xf6dfb2, 1.1, 7.0 * s, 0.75, 0.02);
+                fly("grain", 0x7d5220, 1.0, 7.0 * s, 0.7, 0.02);
                 fly("puff", 0xa9793a, 1.3, 1.2 * s, 0.5, 0.01);
                 fly("puff", 0xe6c288, 1.2, 1.0 * s, 0.42, 0.01);
             }

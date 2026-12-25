@@ -52,7 +52,7 @@ impl Haze {
     }
     fn colour(self) -> &'static str {
         match self {
-            Haze::Grey => "c4ccd4",
+            Haze::Grey => "d6dde4",
             Haze::White => "dbe3ea",
             Haze::Sand => "c9954f",
             Haze::Heat => "e8c88e",
