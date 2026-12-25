@@ -17,6 +17,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places |
 | [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it |
 | [`byways`](byways) | Chance encounters on the road: 41 people, animals and odd things that call out to you, each with its own rules and end, and 17 more at the places of the other plugins, like the crew of a ghost ship |
+| [`caldera`](caldera) | Volcanoes that sleep and wake: smoke, ash and lightning, flying rocks, and lava that finds its way down the mountain and burns what is in it |
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used |
 | [`create`](create) | A port of the Create mod: rotational power, stress, and the machines that run on it |
 | [`daybreak`](daybreak) | Prettier graphics for both editions: light, shadows, water and reflections, with Vibrant Visuals on Bedrock and the companion mod on Java |
@@ -63,7 +64,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115, `earshot` for 0.130.
+`skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `earshot` for 0.130.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
@@ -137,7 +138,7 @@ do. [docs/PERFORMANCE.md](docs/PERFORMANCE.md) says how to use it and how the pl
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays forty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
+Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays forty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/caldera_bot.py` (and `tools/caldera_bedrock.js`) for Caldera, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/uniquemobs_bot.py`, `tools/uniquemobs_beasts_bot.py` (and `tools/uniquemobs_bedrock.js`) for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
 `tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/earshot_bot.py` (and `tools/earshot_bedrock.js`) for Earshot, `tools/cumulus_bedrock.js` for Cumulus, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,

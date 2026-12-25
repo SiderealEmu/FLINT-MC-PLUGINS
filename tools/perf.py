@@ -892,6 +892,20 @@ def earshot(s):
     s.go_on(s.player(), play)
 
 
+def caldera(s):
+    """A great volcano beside them erupts for as long as this takes."""
+    everyday(s)
+    b = s.player()
+    b.run("tp @s 0 -40 0 0 0", 0.5)
+    b.run("volcano raise great", 1)
+    end = time.time() + 90
+    while '"known":1' not in " ".join(b.run("volcano status", 1)):
+        if time.time() > end:
+            raise RuntimeError("no volcano rose")
+    b.run("volcano erupt giant", 0.5)
+    s.go_on(b)
+
+
 def apart(s, players=30, mobs=80, gap=512):
     """Players far from each other, and something for the game to do around each of them."""
     s.con(*RULES[:4], "time set midnight")
@@ -940,6 +954,7 @@ SCENES = {
     "armsmaster": (armsmaster, FLAT, []),
     "biometitles": (fly, LAND, []),
     "byways": (byways, FLAT, []),
+    "caldera": (caldera, {"settings": {"caldera": "minutes = 60.0\namount = 4.0\n"}}, []),
     "compendium": (compendium, FLAT, []),
     "create": (create, FLAT, []),
     "cumulus": (everyday, FLAT, []),
