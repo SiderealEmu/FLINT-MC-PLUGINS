@@ -1,6 +1,6 @@
 [package]
 name = "essentials"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Essentials for Flint: homes, warps, teleport requests, kits, an economy, chat, moderation and the everyday admin commands"
 authors = ["Flint MC plugins"]

@@ -3,7 +3,8 @@
 use crate::items::Saved;
 use flint_plugin::{Dimension, Location, db};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Seconds since 1970.
 pub fn now() -> i64 {
@@ -213,15 +214,54 @@ pub fn forget_spots() -> Result<(), String> {
     Ok(())
 }
 
+/// What was read before, by player, so that the database is not asked again. Only this file
+/// writes to the tables behind it, and every write there forgets the player's entry.
+struct Known<T>(RefCell<HashMap<String, T>>);
+
+impl<T: Clone> Known<T> {
+    fn new() -> Known<T> {
+        Known(RefCell::new(HashMap::new()))
+    }
+
+    fn get(&self, uuid: &str) -> Option<T> {
+        self.0.borrow().get(uuid).cloned()
+    }
+
+    fn keep(&self, uuid: &str, v: T) {
+        let mut known = self.0.borrow_mut();
+        if known.len() >= 1000 {
+            known.clear();
+        }
+        known.insert(uuid.into(), v);
+    }
+
+    fn forget(&self, uuid: &str) {
+        self.0.borrow_mut().remove(uuid);
+    }
+}
+
+thread_local! {
+    static MONEY: Known<i64> = Known::new();
+    static HOMES: Known<Vec<(String, Loc)>> = Known::new();
+}
+
 // ----- money -----
 
 pub fn balance(uuid: &str) -> Result<i64, String> {
-    Ok(db::query_value("SELECT money FROM users WHERE uuid = ?", &[uuid.into()])?.and_then(|v| v.as_i64()).unwrap_or(0))
+    if let Some(cents) = MONEY.with(|m| m.get(uuid)) {
+        return Ok(cents);
+    }
+    let cents = db::query_value("SELECT money FROM users WHERE uuid = ?", &[uuid.into()])?.and_then(|v| v.as_i64());
+    if let Some(cents) = cents {
+        MONEY.with(|m| m.keep(uuid, cents));
+    }
+    Ok(cents.unwrap_or(0))
 }
 
 /// Add to a balance (or take, below 0), if it stays between `min` and `max`. False when it
 /// would not, or when there is no such player.
 pub fn add_money(uuid: &str, cents: i64, min: i64, max: i64) -> Result<bool, String> {
+    MONEY.with(|m| m.forget(uuid));
     // Taking money may not go below the least, but giving it is fine from anywhere.
     let sql = if cents < 0 {
         "UPDATE users SET money = money + ?2 WHERE uuid = ?1 AND money + ?2 >= ?3"
@@ -232,6 +272,7 @@ pub fn add_money(uuid: &str, cents: i64, min: i64, max: i64) -> Result<bool, Str
 }
 
 pub fn set_money(uuid: &str, cents: i64) -> Result<(), String> {
+    MONEY.with(|m| m.forget(uuid));
     db::execute("UPDATE users SET money = ? WHERE uuid = ?", &[cents.into(), uuid.into()])?;
     Ok(())
 }
@@ -247,20 +288,28 @@ pub fn richest(skip: i64, n: i64) -> Result<(Vec<(String, i64)>, i64, i64), Stri
 // ----- homes -----
 
 pub fn homes(uuid: &str) -> Result<Vec<(String, Loc)>, String> {
+    if let Some(homes) = HOMES.with(|h| h.get(uuid)) {
+        return Ok(homes);
+    }
     let rows = db::query("SELECT name, loc FROM homes WHERE uuid = ? ORDER BY name", &[uuid.into()])?;
-    Ok(rows.rows.iter().filter_map(|r| Some((text(r, 0), loc(r[1].as_str()?)?))).collect())
+    let homes: Vec<(String, Loc)> = rows.rows.iter().filter_map(|r| Some((text(r, 0), loc(r[1].as_str()?)?))).collect();
+    HOMES.with(|h| h.keep(uuid, homes.clone()));
+    Ok(homes)
 }
 
 pub fn set_home(uuid: &str, name: &str, l: Loc) -> Result<(), String> {
+    HOMES.with(|h| h.forget(uuid));
     db::execute("INSERT OR REPLACE INTO homes VALUES (?, ?, ?)", &[uuid.into(), name.into(), to_json(&l).into()])?;
     Ok(())
 }
 
 pub fn delete_home(uuid: &str, name: &str) -> Result<bool, String> {
+    HOMES.with(|h| h.forget(uuid));
     Ok(db::execute("DELETE FROM homes WHERE uuid = ? AND name = ?", &[uuid.into(), name.into()])? > 0)
 }
 
 pub fn rename_home(uuid: &str, from: &str, to: &str) -> Result<bool, String> {
+    HOMES.with(|h| h.forget(uuid));
     Ok(db::execute("UPDATE homes SET name = ? WHERE uuid = ? AND name = ?", &[to.into(), uuid.into(), from.into()])? > 0)
 }
 
@@ -457,4 +506,27 @@ pub fn setting(key: &str) -> Option<String> {
 pub fn set_setting(key: &str, value: &str) -> Result<(), String> {
     db::execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", &[key.into(), value.into()])?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_until_forgotten() {
+        let k = Known::new();
+        assert_eq!(k.get("a"), None);
+        k.keep("a", 5);
+        k.keep("b", 6);
+        assert_eq!(k.get("a"), Some(5));
+        k.forget("a");
+        assert_eq!((k.get("a"), k.get("b")), (None, Some(6)));
+    }
+
+    #[test]
+    fn known_stays_small() {
+        let k = Known::new();
+        (0..5000).for_each(|n| k.keep(&n.to_string(), n));
+        assert!(k.0.borrow().len() <= 1000 && k.get("4999") == Some(4999));
+    }
 }

@@ -66,8 +66,16 @@ impl Essentials {
     }
 
     pub fn prefix(&self, p: &Player) -> String {
-        let rank = self.cfg.chat.ranks.iter().find(|r| p.has_permission(&format!("essentials.rank.{}", r.name)));
-        rank.map(|r| color(&r.prefix)).unwrap_or_default()
+        self.rank_prefix(self.rank(p))
+    }
+
+    /// The first rank in the config that a player has.
+    pub fn rank(&self, p: &Player) -> Option<usize> {
+        self.rank_nodes.iter().position(|node| p.has_permission(node))
+    }
+
+    pub fn rank_prefix(&self, rank: Option<usize>) -> String {
+        rank.map(|n| color(&self.cfg.chat.ranks[n].prefix)).unwrap_or_default()
     }
 
     fn chat_line(&self, p: &Player, msg: &str) -> String {

@@ -35,11 +35,14 @@ pub struct Profile {
     /// When each ability can be used again (seconds since 1970).
     pub cooldowns: [u64; ABILITIES],
     pub dirty: bool,
+    /// The level and experience of each skill as the database has them, so that only what
+    /// changed is written.
+    kept: [Option<(u32, f64)>; COUNT],
 }
 
 impl Default for Profile {
     fn default() -> Profile {
-        Profile { levels: [0; COUNT], xp: [0.0; COUNT], abilities: true, bars: true, sidebar: false, notices: true, god: false, cooldowns: [0; ABILITIES], dirty: false }
+        Profile { levels: [0; COUNT], xp: [0.0; COUNT], abilities: true, bars: true, sidebar: false, notices: true, god: false, cooldowns: [0; ABILITIES], dirty: false, kept: [None; COUNT] }
     }
 }
 
@@ -59,8 +62,8 @@ impl Profile {
         }
         for row in db::query("SELECT skill, level, xp FROM levels WHERE uuid = ?", &[uuid.into()])?.rows {
             let Some(s) = row[0].as_str().and_then(|s| Skill::ALL.into_iter().find(|k| k.key() == s)) else { continue };
-            p.levels[s.i()] = row[1].as_i64().unwrap_or(0).max(0) as u32;
-            p.xp[s.i()] = row[2].as_f64().unwrap_or(0.0).max(0.0);
+            let (level, xp) = (row[1].as_i64().unwrap_or(0).max(0) as u32, row[2].as_f64().unwrap_or(0.0).max(0.0));
+            (p.levels[s.i()], p.xp[s.i()], p.kept[s.i()]) = (level, xp, Some((level, xp)));
         }
         Ok(Some(p))
     }
@@ -87,7 +90,7 @@ impl Profile {
                     cd.join(",").as_str().into(),
                 ],
             )?;
-            for s in Skill::ALL {
+            for s in Skill::ALL.into_iter().filter(|s| self.kept[s.i()] != Some((self.levels[s.i()], self.xp[s.i()]))) {
                 db::execute(
                     "INSERT OR REPLACE INTO levels (uuid, skill, level, xp) VALUES (?, ?, ?, ?)",
                     &[uuid.into(), s.key().as_str().into(), (self.levels[s.i()] as i64).into(), self.xp[s.i()].into()],
@@ -96,7 +99,10 @@ impl Profile {
             Ok(())
         });
         match r {
-            Ok(()) => self.dirty = false,
+            Ok(()) => {
+                self.dirty = false;
+                self.kept = std::array::from_fn(|i| Some((self.levels[i], self.xp[i])));
+            }
             // It stays dirty: the next round tries again.
             Err(e) => warn!("cannot save {name}: {e}"),
         }

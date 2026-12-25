@@ -127,7 +127,8 @@ cannot pay.
 
 Flint's own `/tp`, `/give`, `/gamemode`, `/time`, `/weather`, `/clear`, `/xp` and `/kill`
 stay as they are. `/ban`, `/kick`, `/msg`, `/me`, `/list` and `/enchant` are this plugin's;
-`/execute run enchant ...` and the like still reach the game's.
+on older Flint servers `/execute run enchant ...` and the like still reach the game's, newer ones have only
+this plugin's. There `/unban` cannot lift bans that were made without this plugin.
 
 ## Code
 

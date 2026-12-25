@@ -69,8 +69,10 @@ fn skill_of(t: Tool) -> Option<Skill> {
 struct Target {
     id: i32,
     kind: String,
+    name: Option<String>,
     at: Location,
     health: f32,
+    max_health: f32,
     player: bool,
 }
 
@@ -108,7 +110,7 @@ impl Skills {
         if !self.may(p.id, skill) {
             return amount;
         }
-        let level = self.level(p.id, skill);
+        let level = self.trained(p.id, skill);
         // Things that are not alive take what they take.
         let alive = t.player || xp::mob(&t.kind) > 0.0;
         if !alive {
@@ -121,7 +123,7 @@ impl Skills {
         match weapon {
             Tool::Sword => {
                 dmg += bonus(Perk::Stab);
-                if self.roll(p.id, Perk::Rupture) {
+                if self.roll_at(level, Perk::Rupture) {
                     self.bleed(p.id, t, Perk::Rupture.rank(level));
                 }
                 if self.trigger(p, Ability::SerratedStrikes) {
@@ -136,11 +138,11 @@ impl Skills {
                 if t.player {
                     self.dent_armor(t.id, level);
                 }
-                if !wears_armor(t) && self.roll(p.id, Perk::GreaterImpact) {
+                if !wears_armor(t) && self.roll_at(level, Perk::GreaterImpact) {
                     dmg += 2.0 * vigor;
                     self.shove(p, t, 1.2);
                 }
-                if self.roll(p.id, Perk::CriticalStrikes) {
+                if self.roll_at(level, Perk::CriticalStrikes) {
                     dmg *= if t.player { 1.5 } else { 2.0 };
                     self.note(p, "§cCritical strike!");
                     let _ = server::spawn_particle("minecraft:crit", t.at.offset(0.0, 1.0, 0.0), 12, Vec3::new(0.3, 0.4, 0.3), 0.2, None);
@@ -157,7 +159,7 @@ impl Skills {
             }
             Tool::Mace => {
                 dmg += bonus(Perk::Crush);
-                if self.roll(p.id, Perk::Cripple) {
+                if self.roll_at(level, Perk::Cripple) {
                     let r = Perk::Cripple.rank(level) as u8;
                     server::add_effect(t.id, &Effect::new("minecraft:slowness", if t.player { 1 } else { 2 } + r as u32 / 2, r.div_ceil(2)));
                     self.note(p, "§7You cripple your target.");
@@ -165,18 +167,18 @@ impl Skills {
             }
             Tool::Spear => {
                 dmg += bonus(Perk::SpearMastery);
-                if self.roll(p.id, Perk::Momentum) {
+                if self.roll_at(level, Perk::Momentum) {
                     p.add_effect("minecraft:speed", 2 + Perk::Momentum.rank(level) as u32 / 3, 1);
                 }
             }
             Tool::Trident => dmg += bonus(Perk::Impale),
             Tool::Bow => {
                 dmg += bonus(Perk::SkillShot);
-                if t.player && self.roll(p.id, Perk::Daze) {
+                if t.player && self.roll_at(level, Perk::Daze) {
                     self.daze(p, t);
                     dmg += 2.0;
                 }
-                if !t.player && self.roll(p.id, Perk::ArrowRetrieval) {
+                if !t.player && self.roll_at(level, Perk::ArrowRetrieval) {
                     *self.combat.stuck.entry(t.id).or_default() += 1;
                 }
             }
@@ -189,9 +191,7 @@ impl Skills {
         self.combat_xp(p, skill, t, dmg);
         if self.cfg.mob_health && p.edition == Edition::Java && !t.player {
             let left = (t.health - dmg).max(0.0);
-            if let Some(m) = server::get_entity(t.id) {
-                p.send_action_bar(&health_text(&m.name.clone().unwrap_or_else(|| title(&t.kind)), left, m.max_health));
-            }
+            p.send_action_bar(&health_text(&t.name.clone().unwrap_or_else(|| title(&t.kind)), left, t.max_health));
         }
         dmg
     }
@@ -254,7 +254,7 @@ impl Skills {
                 continue;
             }
             left -= 1;
-            let other = Target { id: e.id, kind: e.kind.clone(), at: e.location, health: e.health, player: e.is_player() };
+            let other = Target { id: e.id, kind: e.kind.clone(), name: e.name.clone(), at: e.location, health: e.health, max_health: e.max_health, player: e.is_player() };
             let skill = if cut { Skill::Swords } else { Skill::Axes };
             server::damage(e.id, amount.max(1.0), Some(p.id));
             self.combat_xp(p, skill, &other, amount);
@@ -357,7 +357,7 @@ impl Skills {
                 }
             }
         }
-        let t = Target { id: e.id, kind: e.kind.clone(), at: e.location, health: e.health, player: false };
+        let t = Target { id: e.id, kind: e.kind.clone(), name: e.name.clone(), at: e.location, health: e.health, max_health: e.max_health, player: false };
         let new = self.hit_by(&t, amount, cause, attacker);
         Self::settle(amount, new)
     }
@@ -461,7 +461,7 @@ impl Skills {
             server::play_sound("minecraft:item.shield.block", p.location, 0.7, 1.5, None);
             return DamageOutcome::Cancel;
         }
-        let t = Target { id: p.id, kind: "minecraft:player".into(), at: p.location, health: p.health, player: true };
+        let t = Target { id: p.id, kind: "minecraft:player".into(), name: Some(p.name.clone()), at: p.location, health: p.health, max_health: p.max_health, player: true };
         new = self.hit_by(&t, new, cause, attacker);
         if let Some(by) = attacker.filter(|a| plays && *a != p.id && !c.contains("explosion")) {
             let foe = server::get_entity(by);
