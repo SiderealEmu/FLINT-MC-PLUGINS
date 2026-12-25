@@ -1,0 +1,43 @@
+id = "creatures"
+name = "Spiders and creepers"
+about = "Thirteen creatures standing in two rows"
+look = """
+Stand on open, flat ground in the evening and look south. Thirteen creatures stand there and do nothing.
+Behind, from the left (east, when you look south): a young spider, a white one, a sand one, one with a light and one with moss.
+In front: a skeleton with a bucket, half a dead man, a small creeper, then a lumpy, a copper, a glowing, an icy and a bushy one.
+"""
+start = [
+  "forceload add ~-8 ~4 ~8 ~15",
+  "summon uniquemobs:mosscrawl ~-6 ~ ~13 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:glowspin ~-3 ~ ~13 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:dunestalk ~0 ~ ~13 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:rimecrawl ~3 ~ ~13 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:weaverling ~6 ~ ~13 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:briarfuse ~-7 ~ ~9 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:rimefuse ~-5 ~ ~9 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:emberfuse ~-3 ~ ~9 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:stormfuse ~-1 ~ ~9 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:splitfuse ~1 ~ ~9 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:fuseling ~3 ~ ~9 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:gravecrawl ~5 ~ ~9 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+  "summon uniquemobs:rattler ~7 ~ ~9 {NoAI:1b,Rotation:[180f,0f],Tags:[\"uniquemobs_row\"]}",
+]
+stop = [
+  "tp @e[tag=uniquemobs_row,distance=..80] ~ -500 ~",
+  "forceload remove ~-8 ~4 ~8 ~15",
+]
+
+[[ask]]
+name = "Spiders"
+about = "Do the five in the back look like spiders, each its own way?"
+answers = ["Yes, they look great", "Yes, but they could be better", "Something is broken", "I see none"]
+
+[[ask]]
+name = "Creepers"
+about = "Do the six creepers look good?"
+answers = ["Yes, they look great", "Yes, but they could be better", "Something is broken", "I see none"]
+
+[[ask]]
+name = "The dead"
+about = "Do the skeleton and the half dead man look good?"
+answers = ["Yes, they look great", "Yes, but they could be better", "Something is broken", "I see none"]
