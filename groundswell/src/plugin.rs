@@ -1147,7 +1147,8 @@ impl Plugin for Groundswell {
 
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
         if topic != wind::TOPIC {
-            return Outcome::Unhandled;
+            // (Never `Unhandled`: then nothing at all would be told any more.)
+            return Outcome::Allow;
         }
         if let Err(e) = self.wind.hear(&payload, self.now, &self.config) {
             warn!("cannot read the wind that the weather plugin tells of: {e}");

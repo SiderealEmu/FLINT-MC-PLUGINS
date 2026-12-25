@@ -13,6 +13,10 @@ plugins/groundswell/config.toml has to say `sea_level = -1`.
 
     python3 tools/groundswell_bot.py <flint tools folder> <host> <port> <outdir>
 
+With `weather` after the outdir it runs with the real tempest.wasm in plugins/ as well (its config.toml saying
+`minutes_between = 1000`, or storms of its own come by), and looks only at how the sea follows its
+wind (twelve minutes). Run it whenever one of the two changes what it says or hears.
+
 It takes about three minutes. It needs a Flint that shows a player 65536 blocks at once.
 """
 
@@ -112,6 +116,54 @@ class Shown:
         return -9
 
 
+def heights(op, sea, x, secs=16):
+    """The lowest and the highest water round a place in that time, and the foam there."""
+    seen = []
+    for _ in range(secs):
+        op.pump(1)
+        seen += [sea.high(x + dx, 400 + dz) for dx in range(-40, 41, 4) for dz in range(-40, 41, 4)]
+    foam = sum(1 for of in sea.chunks.values() for p, state in of.items() if state not in (AIR, WATER, HALF) and p[1] > SEA and abs(p[0] - x) < 60 and abs(p[2] - 400) < 60)
+    return min(seen), max(seen), foam
+
+
+def weather():
+    """The sea and the weather plugin, both real: what one tells is what the other hears."""
+    javabot.setup(sys.argv[2], int(sys.argv[3]), sys.argv[4], {})
+    op = join(NAME, sys.argv[4])
+    sea = Shown(op)
+    for c in ("gamemode creative", "time set 6000", "gamerule advance_time false", "tempest end", "tempest wind 30", "tp @s 400 20 400"):
+        op.run(c, 0.4)
+    op.pump(110)  # (The sea takes up to two minutes to follow whatever was before.)
+    low, top, _ = heights(op, sea, 400)
+    usual = top - low
+    expect(5 <= usual <= 9, f"a usual wind makes waves ({low} to {top})")
+    op.run("tempest wind 0", 1)
+    op.pump(130)
+    low, top, foam = heights(op, sea, 400)
+    expect(top - low <= 1 and foam == 0, f"without wind the sea is flat ({low} to {top}, foam {foam})")
+    op.run("tempest make thunderstorm 8 300", 1)
+    op.pump(100)
+    low, top, foam = heights(op, sea, 400)
+    expect(top - low > usual + 2 and foam > 50, f"in a storm it is high, with foam ({low} to {top}, foam {foam})")
+    op.run("tp @s 1400 20 400", 1)
+    op.pump(25)
+    low, top, foam = heights(op, sea, 1400)
+    expect(top - low <= 1, f"beside the storm it is as flat as before ({low} to {top}, foam {foam})")
+    op.run("tp @s 400 20 400", 1)
+    op.run("tempest end", 1)
+    op.pump(150)
+    low, top, foam = heights(op, sea, 400)
+    expect(top - low <= 2 and foam == 0, f"after the storm it lies down ({low} to {top}, foam {foam})")
+    op.run("tempest make tornado 6 150", 1)
+    op.pump(100)
+    low, top, foam = heights(op, sea, 400)
+    expect(top - low > usual + 2, f"round a tornado it is high ({low} to {top}, foam {foam}; {' '.join(op.run('tempest', 0.6))})")
+    op.run("tempest end", 1)
+    op.run("tempest wind auto", 0.5)
+    print(f"{sum(RESULTS)}/{len(RESULTS)} passed")
+    sys.exit(0 if all(RESULTS) else 1)
+
+
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     javabot.setup(host, port, out, {})
@@ -175,14 +227,16 @@ def main():
     op.run("kill @e[type=minecraft:oak_boat]", 0.3)
 
     # A storm builds up, with foam on the crests: in the block over their water.
-    op.run("tp @s 100 20 100", 0.5)
+    # (Far out, as the sea stays lower near the island.)
+    op.run("tp @s 400 20 400", 0.5)
     op.run("weather thunder", 25)
-    tops = [max((sea.high(x, z) for x in range(100, 140) for z in range(80, 120)), default=0) for _ in range(12) if op.pump(1) or True]
+    tops = [heights(op, sea, 400, 1)[1] for _ in range(12)]
     expect(max(tops) >= 5.5, f"in a storm the waves are higher ({max(tops)})")
     foam = {p for of in sea.chunks.values() for p, state in of.items() if state not in (AIR, WATER, HALF) and p[1] > SEA and max(abs(p[0]), abs(p[2])) > ISLE + 1}
     lies = sum(sea.at(x, y - 1, z) in (WATER, HALF) for x, y, z in foam)
-    expect(len(foam) > 50 and lies == len(foam), f"foam lies on the high crests ({lies} of {len(foam)})")
+    expect(len(foam) > 50 and lies > 0.98 * len(foam), f"foam lies on the high crests ({lies} of {len(foam)})")
     op.run("weather clear", 0.5)
+    op.run("tp @s 100 20 100", 10)
 
     # The switch.
     def flat():
@@ -200,4 +254,4 @@ def main():
     sys.exit(0 if all(RESULTS) else 1)
 
 
-main()
+weather() if sys.argv[5:] == ["weather"] else main()

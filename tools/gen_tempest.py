@@ -163,15 +163,6 @@ def models():
     for y, a in ((6, None), (10, 45)):
         lid.append(element([-16, y, -16], [32, y, 32], {"up": face([0, 0, 16, 16], "lid"), "down": face([0, 0, 16, 16], "lid")}, a))
     model("lid", lid)
-    # A tuft of leaves that sticks out of its block on all sides.
-    tuft = []
-    for a in (45, -45, 0):
-        f = {"north": face([0, 0, 16, 16], "leaves"), "south": face([0, 0, 16, 16], "leaves")}
-        tuft.append(element([-8, -6, 8], [24, 24, 8], f, a))
-    f = {"up": face([0, 0, 16, 16], "leaves"), "down": face([0, 0, 16, 16], "leaves")}
-    tuft.append(element([-8, 9, -8], [24, 9, 24], f, 22.5))
-    model("tuft", tuft)
-
     def box(a, b, texture):
         return element(a, b, {s: face([0, 0, min(16, max(1, w)), min(16, max(1, h))], texture) for s, w, h in (
             ("north", b[0] - a[0], b[1] - a[1]), ("south", b[0] - a[0], b[1] - a[1]), ("east", b[2] - a[2], b[1] - a[1]),
@@ -214,26 +205,6 @@ def lid():
     img[..., 0], img[..., 1], img[..., 2] = shade * 0.95, shade, shade * 1.02
     img[..., 3] = (a * 240).astype(np.uint8)
     save(Image.fromarray(img), "lid")
-
-
-LEAVES = {"green": (74, 146, 44), "deep": (66, 104, 60), "pale": (100, 134, 64), "lush": (52, 160, 34), "dry": (138, 134, 50), "gold": (208, 142, 40), "rust": (186, 82, 36), "pink": (236, 170, 204), "olive": (88, 93, 47)}
-
-
-def tufts():
-    """Sprays of leaves, dense in the middle and ragged at the edge, as dark as leaves on a tree are."""
-    for name, colour in LEAVES.items():
-        r = random.Random(5)
-        img = Image.new("RGBA", (32, 32))
-        px = img.load()
-        for _ in range(260):
-            a, far = r.random() * 2 * math.pi, 15.5 * r.random() ** 0.62
-            x, y = int(16 + far * math.cos(a)), int(16 + far * math.sin(a))
-            k = r.choice((0.42, 0.52, 0.62, 0.72, 0.84)) + 0.1 * (far / 16)
-            c = tuple(int(v * k) for v in colour) + (255,)
-            for ox, oy in ((0, 0), (1, 0), (0, 1), (1, 1)) if r.random() < 0.6 else ((0, 0), (1, 1), (1, 0)):
-                if 0 <= x + ox < 32 and 0 <= y + oy < 32:
-                    px[x + ox, y + oy] = c
-        save(img, "leaves_" + name)
 
 
 # ----- sounds -----
@@ -299,5 +270,4 @@ if __name__ == "__main__":
     models()
     swirl()
     lid()
-    tufts()
     sounds()
