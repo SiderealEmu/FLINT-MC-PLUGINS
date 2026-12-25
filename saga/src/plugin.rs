@@ -2043,7 +2043,7 @@ impl Plugin for Saga {
         if let Some(at) = block
             && hand == Hand::MainHand
         {
-            let touched = self.village.kept.sites.iter().find(|(_, b)| b.dim() == at.dimension && b.spot("touch").is_some_and(|l| l.distance(&at.center()) < 2.6)).map(|(id, _)| id.clone());
+            let touched = self.village.kept.sites.iter().find(|(_, b)| b.is_near(&at, 3) && b.dim() == at.dimension && b.spot("touch").is_some_and(|l| l.distance(&at.center()) < 2.6)).map(|(id, _)| id.clone());
             if let Some(id) = touched {
                 let kind = self.village.kept.sites[&id].plan.clone();
                 self.note(&player, &Event::Touched(&id));
@@ -2055,7 +2055,7 @@ impl Plugin for Saga {
                 }
             }
             // The notice board is Tobin's.
-            let board = self.village.plaza().and_then(|b| b.spot("board")).is_some_and(|l| l.distance(&at.center()) < 2.2);
+            let board = self.village.plaza().filter(|b| b.is_near(&at, 3)).and_then(|b| b.spot("board")).is_some_and(|l| l.distance(&at.center()) < 2.2);
             if board && server::get_block(at).contains("sign") {
                 self.approach(&player, "tobin");
                 return Outcome::Cancel;

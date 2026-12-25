@@ -186,7 +186,9 @@ impl Save {
         if let Event::Chose(k, v) = event {
             self.choices.insert(k.to_string(), v.to_string());
         }
-        for id in self.active.keys().cloned().collect::<Vec<_>>() {
+        // (Asked for every block somebody breaks or places, which few quests wait for.)
+        let waits = |(id, a): (&String, &Active)| story.quest(id).and_then(|q| q.steps.get(a.stage)).is_some_and(|s| s.iter().any(|t| hears(&t.goal, event))).then(|| id.clone());
+        for id in self.active.iter().filter_map(waits).collect::<Vec<_>>() {
             let (Some(q), Some(a)) = (story.quest(&id), self.active.get_mut(&id)) else { continue };
             let Some(step) = q.steps.get(a.stage) else { continue };
             a.have.resize(step.len(), 0);
@@ -359,6 +361,29 @@ enum More {
     To(u32),
 }
 
+/// Whether an event could count for such a goal, by its kind alone: those `counted` looks at.
+fn hears(goal: &Goal, event: &Event) -> bool {
+    matches!(
+        (goal, event),
+        (Goal::Craft(..), Event::Craft(..))
+            | (Goal::Eat(..), Event::Eat(..))
+            | (Goal::Place(..), Event::Place(..))
+            | (Goal::Break(..), Event::Break(..))
+            | (Goal::Kill(..), Event::Kill(..))
+            | (Goal::Beat(..), Event::Kill(..) | Event::Did(..))
+            | (Goal::Find(..), Event::Found(..) | Event::Did(..))
+            | (Goal::Go(..), Event::Came(..))
+            | (Goal::Touch(..), Event::Touched(..))
+            | (Goal::Deed(..), Event::Deed(..))
+            | (Goal::Did { .. }, Event::Did(..))
+            | (Goal::Run(..), Event::Run(..))
+            | (Goal::Stand(..), Event::Stood(..))
+            | (Goal::Talk(..), Event::Talked(..))
+            | (Goal::Choose(..), Event::Chose(..))
+            | (Goal::Finale, Event::Won)
+    )
+}
+
 /// Whether an event counts for a goal, and how much.
 fn counted(goal: &Goal, event: &Event, world: &dyn World) -> Option<More> {
     let tag = |id: &str, tag: &str| world.tagged(id, tag);
@@ -487,6 +512,29 @@ mod tests {
         assert_eq!(s.note(&story, &Event::Chose("k", "y"), &world).last(), Some(&News::Done("b".into())));
         assert_eq!(s.choices["k"], "y");
         assert!(s.is_done("b") && s.active.is_empty());
+    }
+
+    #[test]
+    fn whatever_counts_is_heard() {
+        let world = Pretend::default();
+        let story = Story::load().unwrap();
+        let goals: Vec<&Goal> = story.quests.iter().flat_map(|q| q.steps.iter().flatten()).map(|t| &t.goal).collect();
+        // What each goal names, told as every kind of thing that can happen.
+        let mut heard = 0;
+        for goal in &goals {
+            let words = format!("{goal:?}");
+            let words: Vec<String> = words.split('"').skip(1).step_by(2).flat_map(|w| [w.to_string(), w.replacen(':', ":beat/", 1), w.replacen(':', ":found/", 1)]).collect();
+            for w in words.iter().map(String::as_str).chain(["minecraft:zombie"]) {
+                let mut events = vec![Event::Craft(w, 1), Event::Eat(w), Event::Place(w), Event::Break(w), Event::Kill(w, None), Event::Did(w, 1), Event::Run(w), Event::Came(w)];
+                events.extend([Event::Found(w), Event::Touched(w), Event::Stood(w), Event::Talked(w), Event::Chose(w, w), Event::Won]);
+                events.extend(goals.iter().filter_map(|g| if let Goal::Deed(d, _) = g { Some(Event::Deed(*d)) } else { None }));
+                for e in events.iter().filter(|e| counted(goal, e, &world).is_some()) {
+                    assert!(hears(goal, e), "{goal:?}");
+                    heard += 1;
+                }
+            }
+        }
+        assert!(heard > goals.len() / 2, "{heard} of {}", goals.len());
     }
 
     #[test]
