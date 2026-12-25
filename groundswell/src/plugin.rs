@@ -40,9 +40,11 @@ pub const LIFT: &str = "groundswell:lift";
 const LOOKS: usize = 12;
 const TRIES: usize = 64;
 const SURVEY: u64 = 5;
-/// After how many ticks one in which something changed is looked at again, and one that was not
-/// in play.
-const STALE: u64 = 1200;
+/// After how many ticks one in which something changed is looked at again. Where that was nothing
+/// to the sea (kelp grows all the time), it is twice as long each time, up to this. And one that was
+/// not in play.
+const STALE: u64 = 400;
+const STALEST: u64 = 3200;
 const ABSENT: u64 = 60;
 /// After how many ticks the sea is worked out again while more and more land comes into play.
 const RESOUND: u64 = 60;
@@ -71,6 +73,7 @@ const WET: usize = 8;
 const DRY: usize = 9;
 /// After how many ticks the sea is shown anew, by how far away it is.
 const BEATS: [(f64, u64); 3] = [(40.0, 4), (72.0, 8), (NEAR, 16)];
+const TOGETHER: f64 = 72.0;
 /// Farther than this a chunk's turn to be looked at comes every so many ticks, and it is shown anew
 /// at every so many of its turns.
 const NEAR: f64 = 128.0;
@@ -130,6 +133,8 @@ struct Looked {
     /// When that was seen, or tried.
     at: u64,
     changed: bool,
+    /// How long to wait when something changed.
+    wait: u64,
 }
 
 /// The sea of a chunk while nobody builds in it.
@@ -342,7 +347,7 @@ impl Groundswell {
             let due = match self.land.get(&c) {
                 None => true,
                 Some(l) if l.land.is_none() => now >= l.at + ABSENT,
-                Some(l) => l.changed && now >= l.at + STALE,
+                Some(l) => l.changed && now >= l.at + l.wait,
             };
             if !due {
                 continue;
@@ -355,6 +360,7 @@ impl Groundswell {
             // What was there stays known when the chunk goes out of play.
             if let Some(seen) = seen {
                 of.changed = false;
+                of.wait = if of.land.as_ref() == Some(&seen) { (of.wait * 2).clamp(STALE, STALEST) } else { STALE };
                 let old = of.land.replace(seen).map(|l| l.squares);
                 // (What was seen of it from afar counts too.)
                 let old = old.unwrap_or_else(|| self.squares_afar(c));
@@ -592,6 +598,8 @@ impl Groundswell {
                 let far = far / eye.near;
                 let when = now + (c.0 * 5 + c.1 * 3).rem_euclid(1200) as u64;
                 let due = match BEATS.iter().find(|b| far < b.0) {
+                    // Those next to a player all at once, or there are steps where chunks meet.
+                    Some(b) if far < TOGETHER => (now + p.id as u64).is_multiple_of(b.1),
                     Some(b) => when.is_multiple_of(b.1),
                     // (On Bedrock some of the near ones count as far.)
                     None if far * eye.near < NEAR && !when.is_multiple_of(TURN) => false,
@@ -781,7 +789,7 @@ impl Groundswell {
     fn changed(&mut self, pos: BlockPos) {
         if pos.dimension == Dimension::Overworld && (-1..6).contains(&(pos.y - self.config.sea_level)) {
             if let Some(l) = self.land.get_mut(&(pos.x >> 4, pos.z >> 4)) {
-                (l.changed, l.at) = (true, l.at.saturating_sub(STALE));
+                (l.changed, l.wait) = (true, 0);
             }
         }
     }
