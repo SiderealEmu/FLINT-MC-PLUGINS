@@ -4,12 +4,14 @@
 //!   chunks, `tile` is the flat map's format, `mesh` the 3D map's);
 //! - `web/` is the page that shows them; the server itself answers the browsers;
 //! - `minimap` draws the small map for players;
+//! - `full` is the map over the whole screen;
 //! - `markers` are the signs on all of them.
 
 pub mod colors;
 pub mod config;
 pub mod far;
 pub mod files;
+mod full;
 pub mod markers;
 pub mod mesh;
 pub mod minimap;
@@ -55,6 +57,8 @@ struct Choice {
     no_markers: bool,
     /// Not on the web map or anyone's minimap.
     hidden: bool,
+    /// The full map is as large as Bedrock can have it.
+    large: bool,
     /// The number of the map drawn for them, once they had one.
     map: Option<i32>,
     /// They were told how to get a map.
@@ -85,6 +89,10 @@ struct Maps {
     visitors: HashMap<i32, Visitor>,
     /// Settings forms that are open.
     forms: HashMap<u32, i32>,
+    /// The full maps players have open, the menus over them, and the forms for waypoints.
+    full: HashMap<i32, full::Full>,
+    panels: panels::Panels,
+    asked: HashMap<u32, (i32, full::Asked)>,
     /// Areas being marked out, by player.
     drafts: HashMap<i32, Area>,
     /// Coloured flat tiles for minimaps; those of the closest zoom are kept up chunk by chunk.
@@ -144,6 +152,8 @@ fn our_slots(id: i32) -> Vec<u8> {
 }
 
 const OFFHAND: u8 = 40;
+/// Added to a dimension in `Maps::land` for the map of its caves.
+const CAVES: u8 = 0x80;
 
 impl Maps {
     /// The players others may see on the maps.
@@ -231,9 +241,12 @@ impl Maps {
     }
 
     /// The colours of a flat tile, as they were or none at all when there is no time.
-    fn land(&mut self, dim: u8, zoom: u8, x: i32, z: i32) -> Option<Rc<Vec<u32>>> {
-        let k = (dim, zoom, x, z);
-        if zoom == 0
+    fn land(&mut self, dim: u8, layer: Layer, zoom: u8, x: i32, z: i32) -> Option<Rc<Vec<u32>>> {
+        let caves = layer == Layer::Caves;
+        let k = (dim + if caves { CAVES } else { 0 }, zoom, x, z);
+        // Those of the closest zoom are kept up (`color_painted`), but not the caves.
+        let kept = zoom == 0 && !caves;
+        if kept
             && let Some((_, c, used)) = self.land.get_mut(&k)
         {
             *used = self.tick;
@@ -242,7 +255,7 @@ impl Maps {
         if self.late() {
             return self.land.get(&k).map(|l| l.1.clone());
         }
-        let tile = self.render.tile((dim, Layer::Surface, zoom, x, z))?;
+        let tile = self.render.tile((dim, layer, zoom, x, z))?;
         if let Some((Some(of), c, used)) = self.land.get_mut(&k)
             && Rc::ptr_eq(of, &tile)
         {
@@ -251,7 +264,7 @@ impl Maps {
         }
         self.made = true;
         let c = Rc::new(minimap::colored(&tile));
-        self.land.insert(k, ((zoom > 0).then_some(tile), c.clone(), self.tick));
+        self.land.insert(k, ((!kept).then_some(tile), c.clone(), self.tick));
         Some(c)
     }
 
@@ -295,7 +308,7 @@ impl Maps {
                 let land = match cave {
                     // The last height's picture stands in until this one's is drawn.
                     Some((feet, before)) => self.slice(dim, tx, tz, feet).or_else(|| self.slices.get(&(dim, tx, tz, before)).map(|s| s.0.clone())),
-                    None => self.land(dim, zoom, tx, tz),
+                    None => self.land(dim, Layer::Surface, zoom, tx, tz),
                 };
                 let Some(land) = land else { continue };
                 let cell = if cave.is_some() { 1 } else { v.scale };
@@ -318,7 +331,7 @@ impl Maps {
                 let (x, z) = (x0 + i as i32 % v.n * v.scale, z0 + i as i32 / v.n * v.scale);
                 let at = (x.div_euclid(SIDE as i32), z.div_euclid(SIDE as i32));
                 if last.as_ref().is_none_or(|(l, _)| *l != at) {
-                    last = Some((at, self.land(dim, 0, at.0, at.1)));
+                    last = Some((at, self.land(dim, Layer::Surface, 0, at.0, at.1)));
                 }
                 if let Some((_, Some(land))) = &last {
                     *c = land[z.rem_euclid(SIDE as i32) as usize * SIDE + x.rem_euclid(SIDE as i32) as usize];
@@ -371,6 +384,9 @@ impl Maps {
     }
 
     fn draw_minimap(&mut self, p: &Player, visible: &[&Player]) {
+        if self.has_full(p.id) {
+            return; // It covers the small one.
+        }
         let Some(v) = self.visitors.get(&p.id) else { return };
         let (choice, shown, feet_before, was) = (v.choice.clone(), v.shown, v.feet, v.under);
         let screen = server::can_show_pictures(p.id);
@@ -511,15 +527,19 @@ impl Maps {
         let place = |list: &[&str], v: &str| list.iter().position(|n| *n == v).unwrap_or(0) as u32;
         let sizes = minimap::SIZES.map(|s| s.0);
         let corners = minimap::CORNERS.map(|s| s.0);
-        let form = Form::input("Minimap")
+        let mut form = Form::input("Minimap")
             .toggle("Show it on the screen", c.on.unwrap_or(m.on_at_first))
             .dropdown("Size", &sizes, place(&sizes, c.size.as_deref().unwrap_or(&m.size)))
             .dropdown("Place", &corners, place(&corners, c.corner.as_deref().unwrap_or(&m.corner)))
             .dropdown("View", &minimap::ZOOMS.map(|z| z.0), c.zoom)
             .toggle("Other players", !c.no_players)
             .toggle("Markers", !c.no_markers)
-            .toggle("Hide me from everyone's maps", c.hidden)
-            .submit("Save");
+            .toggle("Hide me from everyone's maps", c.hidden);
+        // Java's fills any window as it is.
+        if p.edition == Edition::Bedrock {
+            form = form.toggle("Larger big map (for a TV)", c.large);
+        }
+        let form = form.submit("Save");
         match panels::show_form(p, &form) {
             Ok(n) => {
                 self.forms.insert(n, p.id);
@@ -720,7 +740,12 @@ impl Maps {
         let what = args.first().map_or("", String::as_str);
         let rest = args.get(1..).unwrap_or_default();
         match what {
-            "" => self.link(p),
+            "" => match p {
+                // Who cannot see it gets the address of the web map.
+                Some(p) if server::can_show_pictures(p.id) => self.open_full(p),
+                _ => self.link(p),
+            },
+            "web" => self.link(p),
             "hide" | "show" => {
                 let Some(p) = p else { return error("Only players are on the map") };
                 if !may("maps.hide") {
@@ -737,7 +762,7 @@ impl Maps {
             "marker" | "area" if !may("maps.markers") => error("You may not change markers. /waypoint add <name> sets one that only you see"),
             "marker" => self.marker_command(p, rest),
             "area" => self.area_command(p, rest),
-            _ => error("Usage: /map [hide|show|marker|area|render|status|cancel]"),
+            _ => error("Usage: /map [web|hide|show|marker|area|render|status|cancel]"),
         }
     }
 }
@@ -763,7 +788,7 @@ impl Plugin for Maps {
         permission::declare("maps.hide", "Hide from the maps with /map hide", 0)?;
         permission::declare("maps.render", "Draw the maps again with /map render, and see how far they are", 2)?;
         permission::declare("maps.markers", "Put markers and areas on everyone's maps", 2)?;
-        Command::new("map").description("The map of the world").usage("/map [hide|show|marker|area|render|status|cancel]").permission("maps.map").register()?;
+        Command::new("map").description("The map of the world, over your whole screen").usage("/map [web|hide|show|marker|area|render|status|cancel]").permission("maps.map").register()?;
         Command::new("minimap").description("The small map in the game").usage("/minimap [on|off|settings|item]").permission("maps.minimap").register()?;
         Command::new("waypoint").alias("wp").description("Your own marks on your minimap").usage("/waypoint [add|remove|list]").permission("maps.waypoint").register()?;
 
@@ -786,6 +811,9 @@ impl Plugin for Maps {
             markers: Markers::load(),
             visitors: HashMap::new(),
             forms: HashMap::new(),
+            full: HashMap::new(),
+            panels: Default::default(),
+            asked: HashMap::new(),
             drafts: HashMap::new(),
             land: HashMap::new(),
             slices: HashMap::new(),
@@ -808,6 +836,8 @@ impl Plugin for Maps {
     }
 
     fn disable(&mut self) {
+        let open: Vec<i32> = self.full.keys().copied().collect();
+        open.into_iter().for_each(|id| self.close_full(id));
         self.render.save(true);
     }
 
@@ -817,6 +847,9 @@ impl Plugin for Maps {
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
+        self.full.remove(&player.id);
+        self.asked.retain(|_, a| a.0 != player.id);
+        self.panels.forget(player.id);
         self.visitors.remove(&player.id);
         self.drafts.remove(&player.id);
         self.forms.retain(|_, id| *id != player.id);
@@ -865,6 +898,7 @@ impl Plugin for Maps {
         let at: Vec<(u8, i32, i32)> = players.iter().filter_map(|p| Some((dim_index(p.location.dimension)?, p.location.x.floor() as i32 >> 4, p.location.z.floor() as i32 >> 4))).collect();
         self.render.work(&at);
         self.color_painted();
+        self.full_turn(&players);
         if self.cfg.minimap.enabled && players.iter().any(|p| (t + p.id as u64) % every == 0) {
             let visible = self.visible(&players);
             for p in players.iter().filter(|p| (t + p.id as u64) % every == 0) {
@@ -918,12 +952,101 @@ impl Plugin for Maps {
         Outcome::Allow
     }
 
+    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
+        if let Some(press) = self.panels.clicked(&player, menu, slot) {
+            self.full_pressed(&player, press);
+        }
+        Outcome::Allow
+    }
+
+    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
+        if let Some(press) = self.panels.closed(&player, menu) {
+            self.full_pressed(&player, press);
+        }
+        Outcome::Allow
+    }
+
+    fn on_hold_slot(&mut self, player: Player, slot: u32, was: u32) -> Outcome {
+        self.full_slot(&player, slot, was);
+        Outcome::Allow
+    }
+
+    fn on_toggle_sneak(&mut self, player: Player, sneaking: bool) -> Outcome {
+        if sneaking {
+            self.close_full(player.id);
+        }
+        Outcome::Allow
+    }
+
+    // While the map is open, clicks are the map's and nothing happens in the world. (None of these
+    // may answer `Unhandled`: Flint would never tell of the next one.)
+
+    fn on_swing(&mut self, player: Player, _item: Option<ItemStack>) -> Outcome {
+        self.full_click(&player);
+        Outcome::Allow
+    }
+
+    fn on_block_hit(&mut self, player: Player, _pos: BlockPos, _block: String, _face: Direction) -> Outcome {
+        if self.full_click(&player) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_block_break(&mut self, player: Player, _pos: BlockPos, _block: String) -> Outcome {
+        if self.has_full(player.id) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_interact(&mut self, player: Player, _hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        if self.full_click(&player) {
+            return Outcome::Cancel;
+        }
+        // The map in the hand opens the large one, but not in place of a chest.
+        if block.is_none() && item.as_ref().is_some_and(is_ours) && server::can_show_pictures(player.id) && player.has_permission("maps.map") {
+            self.open_full(&player);
+            return Outcome::Cancel;
+        }
+        Outcome::Allow
+    }
+
+    fn on_interact_entity(&mut self, player: Player, _entity: Entity, _hand: Hand) -> Outcome {
+        if self.full_click(&player) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_swap_hands(&mut self, player: Player) -> Outcome {
+        if self.has_full(player.id) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_drop_item(&mut self, player: Player, _item: ItemStack) -> Outcome {
+        if self.has_full(player.id) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_toggle_flight(&mut self, player: Player, _flying: bool) -> Outcome {
+        if self.has_full(player.id) { Outcome::Cancel } else { Outcome::Allow }
+    }
+
+    fn on_damage(&mut self, player: Player, _amount: f32, _cause: String, _attacker: Option<i32>) -> DamageOutcome {
+        // Somebody hits them: they have to see it.
+        self.close_full(player.id);
+        DamageOutcome::Allow
+    }
+
+    fn on_entity_damage(&mut self, _entity: Entity, _amount: f32, cause: String, attacker: Option<i32>) -> DamageOutcome {
+        let theirs = cause.contains("player") && attacker.is_some_and(|a| self.has_full(a));
+        if theirs { DamageOutcome::Cancel } else { DamageOutcome::Allow }
+    }
+
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(press) = self.panels.answered(&player, form, &response) {
+            self.full_pressed(&player, press);
+            return Outcome::Allow;
+        }
+        if let Some((_, what)) = self.asked.remove(&form) {
+            self.full_answered(&player, what, &response);
+            return Outcome::Allow;
+        }
         if self.forms.remove(&form).is_none() {
             return Outcome::Allow;
         }
         let FormResponse::Values(v) = response else { return Outcome::Allow };
-        if let [FormValue::Toggle(on), FormValue::Choice(size), FormValue::Choice(corner), FormValue::Choice(zoom), FormValue::Toggle(players), FormValue::Toggle(marks), FormValue::Toggle(hidden)] = v.as_slice() {
+        if let [FormValue::Toggle(on), FormValue::Choice(size), FormValue::Choice(corner), FormValue::Choice(zoom), FormValue::Toggle(players), FormValue::Toggle(marks), FormValue::Toggle(hidden), rest @ ..] = v.as_slice() {
             let may_hide = player.has_permission("maps.hide");
             self.change(player.id, |c| {
                 c.on = Some(*on);
@@ -933,6 +1056,9 @@ impl Plugin for Maps {
                 c.no_players = !players;
                 c.no_markers = !marks;
                 c.hidden = *hidden && may_hide;
+                if let [FormValue::Toggle(large)] = rest {
+                    c.large = *large;
+                }
             });
             player.send_message("Minimap settings saved");
         }
@@ -955,7 +1081,7 @@ impl Plugin for Maps {
         let names = |list: Vec<&String>| list.into_iter().filter(|n| n.starts_with(&typed.to_lowercase())).cloned().collect();
         let looks: Vec<&str> = markers::COLORS.iter().map(|c| c.0).chain(markers::ICONS).collect();
         Some(match (command.as_str(), words.as_slice()) {
-            ("map", [_]) => matching(&["hide", "show", "marker", "area", "render", "status", "cancel"], typed),
+            ("map", [_]) => matching(&["web", "hide", "show", "marker", "area", "render", "status", "cancel"], typed),
             ("map", ["render", _]) => matching(&["200", "overworld", "the_nether", "the_end"], typed),
             ("map", ["marker", _]) => matching(&["add", "remove", "list"], typed),
             ("map", ["area", _]) => matching(&["start", "point", "finish", "cancel", "remove"], typed),

@@ -1,10 +1,11 @@
 # Maps
 
-A minimap on the screen in the game, and a map of the world for browsers, flat and in 3D.
+A minimap on the screen in the game, a map that fills the screen, and a map of the world for
+browsers, flat and in 3D.
 It works for Java and Bedrock players, with nothing to install on their side.
 
 Maps is an original plugin with its own drawing, icons and web page. It needs a Flint server
-with plugin API 0.85 or newer.
+with plugin API 0.111 or newer.
 
 ## Setting it up
 
@@ -19,9 +20,9 @@ with plugin API 0.85 or newer.
 3. Open `http://<the server's address>:8123`. Players on the internet need that port opened
    like the game's own.
 
-Without an address there is only the minimap. `127.0.0.1:8123` keeps the page to the
+Without an address there are only the maps in the game. `127.0.0.1:8123` keeps the page to the
 machine itself, for a web server in front of it that adds HTTPS. Then set `public_url` in
-`plugins/maps/config.toml`, so that `/map` gives players the right link.
+`plugins/maps/config.toml`, so that `/map web` gives players the right link.
 
 The page has no login: whoever can reach the address sees the whole map and the players on
 it.
@@ -40,6 +41,28 @@ it.
 The land that exists is drawn once when the plugin first starts, and from then on what
 changes. New land is drawn as soon as players come to it, the nearest first; its 3D view
 follows when there is time. Nothing is generated for the map.
+
+## The map that fills the screen
+
+`/map` opens it: the same land as on the web map, with the player's own waypoints, places,
+areas and players on it. The player stands still while it is open, and their keys are the map's:
+
+| | Java | Bedrock |
+|---|---|---|
+| Move | WASD, or the mouse; sprint is faster | Left stick or the walking buttons, or look about |
+| Zoom | Wheel, or the number keys | The shoulder buttons, or tap a slot |
+| Menu | Space, or a click | Jump, or hit |
+| Close | Shift | Sneak |
+
+What is under the cross in the middle has its name at the top. The menu puts a waypoint under
+the cross, changes or removes the one that is there, lists all places to go to one, comes back to
+the player, and shows the other worlds and the caves. Being hurt closes the map, and so does
+stepping into another world.
+
+It shows the land that is drawn already, and black where nobody has been. It needs the server's
+resource packs, like the minimap. On Java it is up to 480 by 240 pixels of the interface: with a
+small "GUI Scale" in a big window there is dark space around it. On Bedrock `/minimap settings`
+has a bigger one for wide screens.
 
 ## The minimap
 
@@ -68,7 +91,8 @@ It moves to the left while the game shows the icons of potion effects.
 
 | Command | Does | Permission |
 |---|---|---|
-| `/map` | The web map's address | `maps.map` |
+| `/map` | The map that fills the screen | `maps.map` |
+| `/map web` | The web map's address | `maps.map` |
 | `/map hide`, `/map show` | Leave the web map and others' minimaps, or come back | `maps.hide` (all) |
 | `/map marker add <name> [color] [icon]` | Put a place on everyone's maps | `maps.markers` (op 2) |
 | `/map marker remove <name>`, `list` | | `maps.markers` |
@@ -127,7 +151,8 @@ over a restart: they say `maps:ready` when they start, and that is the time to s
 `src/scan.rs` finds what is seen in each column of a chunk, `tile.rs` and `mesh.rs` write
 flat and 3D tiles, and `render.rs` decides what is drawn when. The page in `web/` colours
 the tiles itself, so day, night and torchlight need no tiles of their own. `minimap.rs` draws
-the picture for the game.
+the small picture for the game and `full.rs` the one that fills the screen, with letters from
+`assets/letters.bin` (made by `tools/letters.py` from those of [`panels`](../panels)).
 
 `assets/blocks.txt` and `assets/biomes.txt` hold one or two average colours for each block
 and the tints of each biome, and no pictures of the game. `tools/block_colors.py` makes them

@@ -1,6 +1,6 @@
 [package]
 name = "maps"
-version = "0.1.4"
+version = "0.2.0"
 edition = "2024"
 description = "Maps of the world: a minimap in the game and a web map in 2D and 3D, for Java and Bedrock players alike"
 authors = ["Flint MC plugins"]
@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 dims = { package = "dims-newer", path = "newer/dims" }
 # (Newer than what the others are built with: 0.80 has jobs, which write the map's files.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "f8f6becd36b6be509e8a1b5690e667f72443e318" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "2ac98e7dd7d8b8eae46ccf6096b5aed66f3040b2" }
 panels = { package = "panels-newer", path = "newer/panels" }
 miniz_oxide = "0.8"
 serde = { version = "1", features = ["derive"] }

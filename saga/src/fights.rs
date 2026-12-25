@@ -127,6 +127,15 @@ impl Fights {
         self.live.is_empty() && self.bursts.is_empty() && self.powers.is_empty()
     }
 
+    /// Which fight a monster belongs to.
+    pub fn stand_of(&self, mob: i32) -> Option<&str> {
+        self.live.values().find(|f| f.mobs.contains(&mob)).map(|f| f.stand.id.as_str())
+    }
+
+    pub fn is_ours(&self, mob: i32) -> bool {
+        self.stand_of(mob).is_some()
+    }
+
     /// Somebody who has to win this one is there.
     pub fn come(&mut self, stand: &Stand, at: Location, p: &Player, now: u64) {
         if !can_fight(p) || p.location.dimension != at.dimension || flat(&p.location, &at) > NEAR || (p.location.y - at.y).abs() > 24.0 {

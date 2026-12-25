@@ -61,12 +61,12 @@ def page(path):
     return json.loads(get(path))
 
 
-def pictures(bot):
+def pictures(bot, bar="f117b1c7ba25"):
     """The pictures the bot was sent since its packets were last cleared: {(x, y): 0xrrggbb}
     with x from the middle of the screen, or None where one was taken away; and their bytes."""
     out = []
     for d in bot.got(10):
-        if d[:6] != bytes.fromhex("f117b1c7ba25"):
+        if d[:6] != bytes.fromhex(bar):
             continue
         op, j = rvi(d, 16)
         if op == 1:
@@ -79,6 +79,12 @@ def pictures(bot):
             color = int(part["color"][1:], 16) if "color" in part else None
             for ch in part["text"]:
                 n = ord(ch)
+                if n in (0x200, 0x201):  # the squares around a picture that fills the screen
+                    at += 8193
+                    continue
+                if 0x210 <= n < 0x21C:  # long pen moves
+                    at += (256 << (n - 0x210) // 2) * (1 if n % 2 else -1)
+                    continue
                 if n < 0x4E00:
                     at += n - 0x100 - 128
                     continue
@@ -91,6 +97,20 @@ def pictures(bot):
         assert at == 0, "a title without a width stands in the middle"
         out.append((seen, len(d)))
     return out
+
+
+def same(a, b):
+    """Whether two pictures show the same place: a leaf may have fallen between them."""
+    return isinstance(a, dict) and isinstance(b, dict) and sum(a.get(k) != b.get(k) for k in a.keys() | b.keys()) < len(a) / 100
+
+
+def full(bot, secs=1.5, fresh=True):
+    """The full map as it stands on the screen after some seconds, or None when it is away."""
+    if fresh:
+        bot.pk.clear()
+    bot.pump(secs)
+    got = pictures(bot, "f117b1c7ba27")
+    return got[-1][0] if got else "nothing new"
 
 
 def png(path, seen, scale=5):
@@ -127,6 +147,103 @@ def until(bot, what, secs):
         if r:
             return r
     return what()
+
+
+def middle(seen):
+    """The land in the middle rows, without the bars above and below."""
+    return {(x, y): c for (x, y), c in seen.items() if 20 < y < 220}
+
+
+def full_map(op, out, x, high, z):
+    """The map that fills the screen: opening, moving, zooming, a waypoint, closing."""
+    keys = lambda *held: op.send(43, bytes([sum(held)]))
+    forward, right, jump, shift = 1, 8, 16, 32
+    slot = lambda n: op.send(54, n.to_bytes(2, "big"))
+    op.run(f"tp @s {x + 0.5} {high + 5} {z + 0.5}")
+    slot(4)
+    op.look(30, 10)
+    # All of it has been done, and they have been hurt, before the map opens for the first time:
+    # it still has to hear of the next time.
+    keys(shift)
+    op.pump(0.2)
+    keys()
+    op.run("damage @s 1 minecraft:generic_kill")
+    op.pump(1)
+    op.pk.clear()
+    op.run("map")
+    first = full(op, 2, False)
+    if not expect(isinstance(first, dict), "/map opens the map that fills the screen"):
+        return
+    size = png(f"{out}/full.png", first, 2)
+    print(f"      {pictures(op, 'f117b1c7ba27')[-1][1]} bytes, {len(set(first.values()))} colours")
+    expect(size == (480, 240), f"it is {size[0]} by {size[1]}")
+    expect(len(set(middle(first).values())) > 4, "with land on it")
+    expect(all(p[0] is None for p in pictures(op)[-1:]), "the minimap is not drawn meanwhile")
+    # (On new land something still changes: leaves fall, water runs.)
+    waits = [full(op) for _ in range(4)]
+    expect("nothing new" in waits and all(w == "nothing new" or same(w, first) for w in waits), "it is not sent again while nothing changes")
+
+    keys(right)
+    op.pump(1)
+    keys()
+    moved = full(op)
+    expect(isinstance(moved, dict) and not same(moved, first), "walking keys move it")
+    # The land has gone to the left by as much as the place moved.
+    a, b = middle(first), middle(moved)
+    shift_by = max(range(0, 200), key=lambda d: sum(a.get((px + d, py)) == b.get((px, py)) for px in range(-100, 40, 3) for py in range(60, 180, 5)))
+    expect(shift_by > 10, f"to the right, by {shift_by} pixels")
+    op.look(60, 10)
+    turned = full(op)
+    expect(isinstance(turned, dict) and not same(turned, moved), "looking about moves it")
+    slot(3)
+    nearer = full(op)
+    expect(isinstance(nearer, dict) and not same(nearer, turned), "a slot to the left comes nearer")
+    slot(4)
+    back = full(op)
+    expect(isinstance(back, dict) and same(back, turned), "and to the right goes back")
+
+    op.events.clear()
+    keys(jump)
+    op.pump(1)
+    keys()
+    menu = [e for e in op.events if e[0] == "open_screen"]
+    expect(menu, "jumping opens the menu")
+    op.close()
+    op.pump(0.5)
+    op.run("waypoint add Big rock lime tower")
+    # It stands where the player is: closing and opening again puts that in the middle.
+    keys(shift)
+    op.pk.clear()
+    op.pump(1)
+    keys()
+    got = pictures(op, "f117b1c7ba27")
+    expect(got and got[-1][0] is None, "sneaking closes it")
+    op.pump(1)
+    expect(pictures(op) and pictures(op)[-1][0], "and the minimap is back")
+    r = op.run("map web")
+    expect(any("http" in c for c in r), f"/map web gives the address {r}")
+    op.pk.clear()
+    op.run("map")
+    marked = full(op, 2, False)
+    expect(isinstance(marked, dict) and len({marked.get((px, py)) for px in range(-60, 60) for py in range(1, 10)}) > 1, "a waypoint is on it, with its name above")
+    expect(len({first.get((px, py)) for px in range(-60, 60) for py in range(1, 10)}) == 1, "where nothing had been")
+    png(f"{out}/full-waypoint.png", marked, 2)
+    op.pk.clear()
+    op.run("damage @s 1 minecraft:generic_kill")
+    op.pump(1)
+    got = pictures(op, "f117b1c7ba27")
+    expect(got and got[-1][0] is None, "being hurt closes it")
+    for n in range(2):
+        op.run("map")
+        op.pump(0.5)
+        op.pk.clear()
+        keys(shift)
+        op.pump(0.5)
+        keys()
+        op.pump(0.3)
+        got = pictures(op, "f117b1c7ba27")
+        expect(got and got[-1][0] is None, "sneaking closes it again" + " and again" * n)
+    op.run("waypoint remove Big rock")
 
 
 def main():
@@ -248,6 +365,8 @@ def main():
     op.pump(1.5)
     m = page("markers.json")
     expect(m == {"areas": [], "markers": []}, "markers and areas go away again")
+
+    full_map(op, out, x, high, z)
 
     # A dimension that opens now: none of its first chunks may be missed.
     op.run("execute in minecraft:the_nether run tp @s 0 90 0")

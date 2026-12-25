@@ -56,6 +56,20 @@ thread. No wise last lines, no lists of three, and nothing told that is not ther
 | Isk | Learned the language late: short plain sentences, asks what things cost |
 | Petrik | Mumbles. A fishing story without its end |
 
+## The Hearth defends itself
+
+Monsters that come near the fire are not only the player's business. Everybody at the Hearth with a
+`defends` line in `story/people.toml` takes up a weapon, goes for them, and walks back to where they stood:
+Maren alone at first, ten of them in the end. They cannot be hurt. (`src/guard.rs`)
+
+* They go for monsters within 40 blocks, those next to a player first, and draw them off the player. Pets
+  with a name, monsters in boats and carts, zombie villagers that are being healed, and endermen and
+  piglins nobody made angry are left alone.
+* Fights of the story stay the player's: of those monsters, and of any with more than 30 hearts, they leave
+  the last quarter. Nobody helps in Brannoc's drill.
+* What a player struck and one of them ended counts for the player's quests. What they kill alone does not.
+* `defended = false` under `[village]` in `config.toml` turns it off.
+
 ## What is there to see
 
 What somebody speaks of is in the world, not only in the text: the pan with the dent, the row of coats,
@@ -86,7 +100,7 @@ Echoes (`story/echoes.toml`) are words and, where somebody says them, one or two
 ## For the owner
 
 `plugins/saga/config.toml` is written on the first start, with a comment for each setting: whether the
-story begins by itself, whether the Hearth is protected and safe, how far from the spawn it may be, how
+story begins by itself, whether the Hearth is protected, safe and defended, how far from the spawn it may be, how
 strong the story's monsters are, and how often the Hushed come at night.
 
 ### Where it builds

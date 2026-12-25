@@ -17,6 +17,8 @@ begins_by_itself = true
 protected = true
 # No monsters come up by themselves in it.
 safe = true
+# Its people fight monsters that come near it.
+defended = true
 # How far from the world spawn it is looked for, in blocks. It only ever goes into land that
 # nobody has been in, so that nothing players built is in its way. Where all of this is
 # explored, it goes further out. An operator can choose the spot: /saga hearth here.
@@ -48,6 +50,7 @@ pub struct StoryPart {
 pub struct Village {
     pub protected: bool,
     pub safe: bool,
+    pub defended: bool,
     pub nearest: u32,
     pub farthest: u32,
 }
@@ -83,7 +86,7 @@ impl Default for StoryPart {
 
 impl Default for Village {
     fn default() -> Self {
-        Village { protected: true, safe: true, nearest: 90, farthest: 520 }
+        Village { protected: true, safe: true, defended: true, nearest: 90, farthest: 520 }
     }
 }
 

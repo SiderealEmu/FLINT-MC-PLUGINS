@@ -44,6 +44,24 @@ pub struct Person {
     /// takes.
     #[serde(default)]
     pub sells: Vec<String>,
+    /// How they fight monsters that come near the Hearth. Nothing: they do not.
+    pub defends: Option<Defends>,
+}
+
+/// How somebody fights.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Defends {
+    /// What they take in their hand for it.
+    pub with: String,
+    /// What a blow or an arrow takes, in half hearts.
+    pub damage: f32,
+    /// They shoot, as long as it is not right in front of them.
+    #[serde(default)]
+    pub shoots: bool,
+    /// What they call out.
+    #[serde(default)]
+    pub says: Vec<String>,
 }
 
 /// Where somebody stands, and between which quests.

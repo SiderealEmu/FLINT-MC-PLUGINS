@@ -2,12 +2,13 @@
 // new world, the player BedMap an operator):
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/maps_bedrock.js <port> [out folder]
 // The map on the screen (a title that only the server's pack understands), beside real
-// titles, and the map to hold. In the out folder: the packs, and the last map as text.
+// titles, the map that fills the screen, and the map to hold. In the out folder: the packs,
+// and the maps as text.
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
 const port = +process.argv[2], out = process.argv[3]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-const short = v => JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x).slice(0, 400)
+const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
 let failed = 0
 const check = (what, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${what} (${short(detail)})`) }
 
@@ -101,6 +102,105 @@ async function main() {
   await run('/minimap on')
   await until(() => rows(last()).length >= 50)
   check('/minimap on brings it back', rows(last()).length >= 50, last().length)
+
+  // The map that fills the screen: a picture with a mark of its own.
+  let tick = 0n
+  const st = { move: { x: 0, z: 0 }, flags: [], yaw: 0, pitch: 0, on: true, pos: start.player_position }
+  c.on('move_player', p => { st.pos = p.position })
+  const ticking = setInterval(() => st.on && c.queue('player_auth_input', {
+    pitch: st.pitch, yaw: st.yaw, position: st.pos, move_vector: st.move, head_yaw: st.yaw,
+    input_data: ['vertical_collision', ...st.flags], input_mode: 'game_pad', play_mode: 'normal', interaction_model: 'crosshair',
+    interact_rotation: { x: 0, z: 0 }, tick: tick++, delta: { x: 0, y: 0, z: 0 },
+    analogue_move_vector: st.move, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: st.move,
+  }), 50)
+  const big = () => titles.filter(t => t[2].startsWith('flint_pic_f_')).map(t => rows(t[2])).filter(r => r.length)
+  // What is there once it stopped changing.
+  const settled = async () => { await sleep(1800); const b = big(); return (b[b.length - 1] || []).join('\n') }
+  const slot = n => c.queue('mob_equipment', { runtime_entity_id: start.runtime_entity_id, item: { network_id: 0 }, slot: n, selected_slot: n, window_id: 'inventory' })
+  // Two maps are the same place when next to nothing differs: a leaf may have fallen.
+  const same = (a, b) => a.length === b.length && [...a].filter((x, i) => x !== b[i]).length < a.length / 100
+  const sneak = async () => {
+    st.flags = ['sneak_down', 'sneaking', 'start_sneaking']
+    await sleep(500)
+    st.flags = ['stop_sneaking']
+    await sleep(100)
+    st.flags = []
+  }
+  // Sneaking before the map opens must not be the only time it hears of it.
+  await sneak()
+  slot(4)
+  titles.length = 0
+  await run('/map', 500)
+  const first = await settled(), size = first.split('\n')
+  check('/map fills the screen', size.length === 96 && size.every(l => l.length === 192), [size.length, (size[0] || '').length])
+  check('with land on it', new Set(first).size > 12, new Set(first).size)
+  check('the minimap is not drawn meanwhile', !titles.slice(-1)[0][2].startsWith('flint_pic_r_'), titles.length)
+  if (out) fs.writeFileSync(`${out}/full.txt`, first)
+  st.move = { x: -1, z: 0 }; st.flags = ['right']
+  await sleep(1000)
+  st.move = { x: 0, z: 0 }; st.flags = []
+  const moved = await settled()
+  check('the stick moves it', !same(moved, first), moved.length)
+  st.yaw = 25
+  const turned = await settled()
+  check('looking about moves it', !same(turned, moved), turned.length)
+  slot(3)
+  const nearer = await settled()
+  check('a slot to the left comes nearer', !same(nearer, turned), nearer.length)
+  slot(4)
+  const back = await settled()
+// (New land may have been drawn meanwhile, where it was dark: at the right edge, as they came from the left.)
+  const dark = turned.split('\n')[48].slice(-1)
+  const other = [...turned].filter((x, i) => x !== dark && x !== back[i]).length
+  check('and to the right goes back', back.length === turned.length && other < turned.length / 100, other)
+  got.modal_form_request = []
+  st.flags = ['jump_down', 'jumping', 'start_jumping']
+  await sleep(300)
+  st.flags = []
+  await sleep(700)
+  const form = got.modal_form_request.pop()
+  check('jumping opens the menu', form && form.data.includes('Waypoint'), form)
+  if (form) {
+    if (out) fs.writeFileSync(`${out}/menu.json`, form.data)
+    // The first button of the menu is a new waypoint: its form, filled in.
+    c.queue('modal_form_response', { form_id: form.form_id, has_response_data: true, data: '0\n', has_cancel_reason: false })
+    await sleep(700)
+    const ask = got.modal_form_request.pop()
+    const fields = ask ? JSON.parse(ask.data).content : []
+    check('its form asks for a name', fields.some(f => f.type === 'input'), ask)
+    if (ask) {
+      const words = fields.map(f => f.type === 'input' ? 'Big rock' : f.type === 'label' ? null : f.type === 'toggle' ? false : 0)
+      c.queue('modal_form_response', { form_id: ask.form_id, has_response_data: true, data: JSON.stringify(words) + '\n', has_cancel_reason: false })
+      const marked = await settled()
+      // Its name stands above, in the middle, where there was nothing.
+      const name = m => new Set(m.split('\n').slice(1, 8).map(l => l.slice(60, 130)).join('')).size
+      check('the waypoint is on the map', name(marked) > 1 && name(turned) === 1, [name(turned), name(marked)])
+      if (out) fs.writeFileSync(`${out}/full-waypoint.txt`, marked)
+      check('and in the list', (await run('/waypoint list')).some(t => t.includes('Big rock')), got.text)
+    }
+  }
+  await sneak()
+  await until(() => rows(last()).length >= 50 && last().startsWith('flint_pic_r_'))
+  check('sneaking closes it, and the minimap is back', last().startsWith('flint_pic_r_') && rows(last()).length >= 50, last().slice(0, 30))
+  await run('/waypoint remove Big rock')
+  // The larger one, for a television: the last switch of the settings.
+  got.modal_form_request = []
+  await run('/minimap settings', 700)
+  const set = got.modal_form_request.pop(), options = set ? JSON.parse(set.data).content : []
+  check('the settings have a switch for a larger map', options.length && options[options.length - 1].text.includes('Larger'), options.length)
+  if (set) {
+    c.queue('modal_form_response', { form_id: set.form_id, has_response_data: true, data: JSON.stringify(options.map((f, i) => i === options.length - 1 ? true : f.type === 'label' ? null : f.type === 'toggle' ? !!f.default : f.default || 0)) + '\n', has_cancel_reason: false })
+    await sleep(500)
+    titles.length = 0
+    await run('/map', 500)
+    const larger = await settled(), lines = larger.split('\n')
+    check('and it comes', lines.length === 118 && lines.every(l => l.length === 236), [lines.length, lines[0].length])
+    if (out) fs.writeFileSync(`${out}/full-large.txt`, larger)
+    await sneak()
+    await until(() => last().startsWith('flint_pic_r_'))
+    check('sneaking closes it again', last().startsWith('flint_pic_r_'), last().slice(0, 30))
+  }
+  clearInterval(ticking)
 
   // The map to hold comes in the off hand, which the client only takes as a whole window.
   got.inventory_content = []; got.clientbound_map_item_data = []
