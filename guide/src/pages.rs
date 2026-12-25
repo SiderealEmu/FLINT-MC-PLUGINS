@@ -56,6 +56,20 @@ macro_rules! bundled {
 }
 bundled!["armsmaster", "biometitles", "byways", "compendium", "create", "daybreak", "emberdeep", "embody", "emotes", "essentials", "fathoms", "groundswell", "guide", "handiwork", "heft", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "saga", "skills", "skywright", "testbench", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands"];
 
+macro_rules! measured {
+    ($($id:literal),* $(,)?) => {
+        /// How heavy the official plugins are, as their own files say it too.
+        const IMPACTS: &[(&str, &str)] = &[$(($id, include_str!(concat!("../../", $id, "/impact.txt")))),*];
+    };
+}
+// (All but the Test Bench, which is only for trying things out.)
+measured!["armsmaster", "biometitles", "byways", "compendium", "create", "daybreak", "emberdeep", "embody", "emotes", "essentials", "fathoms", "groundswell", "guide", "handiwork", "heft", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "saga", "skills", "skywright", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands"];
+
+/// How heavy a plugin is, from 1 to 10.
+pub fn impact(id: &str) -> Option<u8> {
+    IMPACTS.iter().find(|i| i.0 == id).map(|i| impact::level(i.1.as_bytes()))
+}
+
 /// All pages, by the plugin's id.
 #[derive(Default)]
 pub struct Pages {
@@ -109,6 +123,14 @@ mod tests {
                 assert!((1..3500).contains(&s.text.chars().count()), "{id}: {}", s.title);
             }
         }
+    }
+
+    #[test]
+    fn every_plugin_has_its_impact() {
+        for (id, _) in BUNDLED.iter().filter(|b| b.0 != "testbench") {
+            assert!(impact(id).is_some_and(|n| (1..=10).contains(&n)), "{id}: {:?}", impact(id));
+        }
+        assert_eq!(impact("nobody"), None);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "lastlight"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 description = "Lastlight for Flint: a new End beyond the dragon's island, with eleven biomes, creatures of its own, places, three bosses and gear"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { workspace = true }
 crowd = { workspace = true }
 worlds = { workspace = true }
 dims = { workspace = true }

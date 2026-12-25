@@ -1,6 +1,6 @@
 [package]
 name = "groundswell"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2024"
 description = "Oceans that move: high far out, calm near land, and boats that ride them"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 # (Newer than what most others are built with: 0.114 shows a whole sea at once.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "931c653eceb36e38d5a225b1ee949926098eab4e" }
 serde = { version = "1", features = ["derive"] }

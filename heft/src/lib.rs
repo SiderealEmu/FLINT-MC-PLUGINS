@@ -13,3 +13,4 @@ pub mod snbt;
 pub mod weight;
 
 flint_plugin::export!(plugin::Heft);
+impact::stated!();

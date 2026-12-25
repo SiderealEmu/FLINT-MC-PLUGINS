@@ -88,6 +88,21 @@ Maps draws for as many milliseconds a tick as its config allows, so while it has
 little. How much it draws in that time counts too: `drawn` in the results, and `behind`, the tiles that still wait
 (also those that changed and wait their few seconds on purpose). Fewer chunks drawn is no loss if fewer wait.
 
+## The impact number
+
+Each plugin tells the server's owner how heavy it is with a number from 1 (next to nothing) to 10 (a quarter of what a tick
+has); each is for twice as much as the one before. Only that number is shown in the game: Wilson wants no details there
+and no list of what takes the most. It is in `<plugin>/impact.txt`, goes from there into the plugin's own file
+(crate `impact`), where Flint reads it, and into the Guide. How it is reckoned stands in `tools/perf.py` above `level`.
+
+After a change that makes a plugin clearly faster, slower or able to do more, measure it anew before the pull request, build
+the plugin again afterwards, and correct the number in the table of README.md:
+
+    tools/perf.py ../FLINT-MC/tools impact <plugin> --build <flint>,<your files>
+
+A run that changes nothing in the plugin leaves the number alone: near a border it would only jump to and fro. A new plugin needs
+a scene, an `impact.txt`, `impact::stated!();` beside its `export!`, and its id in `measured!` in `guide/src/pages.rs`.
+
 ## Who hears of it
 
 Write to the person only when something got faster (one or two sentences, with the numbers before and after) or when you need

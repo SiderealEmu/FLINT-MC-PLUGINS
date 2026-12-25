@@ -1,6 +1,6 @@
 [package]
 name = "horizons"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2024"
 description = "Shows land far away to Java players who have the Distant Horizons mod"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 # (Newer than what the others are built with: 0.97 makes far land only as finely as it shows.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "b8336f6d4e09c785bdf8d5203742a539546c23eb" }
 lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-encode", "safe-decode", "frame"] }

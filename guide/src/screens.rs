@@ -2,7 +2,7 @@
 //! (`panels`), the same for both editions.
 
 use crate::folder::{goes_with, runs};
-use crate::pages::{BUNDLED, Page, Pages};
+use crate::pages::{BUNDLED, Page, Pages, impact};
 use crate::tutorials::Tutorials;
 use flint_plugin::{CommandSpec, PluginStanding, PluginState};
 use panels::{Body, Card, Panel, Press, Tone};
@@ -322,6 +322,9 @@ impl Menu<'_> {
         }];
         let by = if i.authors.is_empty() { String::new() } else { format!(" by {}", i.authors.join(", ")) };
         lines.push(format!("Version {}{by}, from {}", i.version, p.file));
+        if let Some(n) = impact(&i.id) {
+            lines.push(format!("Impact on the server: {n} of 10"));
+        }
         let needs: Vec<String> = i.needs.iter().filter(|n| !n.optional).map(|n| self.name_of(&n.id)).collect();
         if !needs.is_empty() {
             lines.push(format!("Needs: {}", needs.join(", ")));
@@ -487,7 +490,7 @@ mod tests {
             let Body::Rows(rows) = &shown.panel.body else { panic!("not a list") };
             assert_eq!((rows[0].value.as_str(), rows[0].icon.as_str(), rows[1].icon.as_str()), ("§7Machines that run on rotating shafts", "guide:create", "guide:other"));
             let (body, buttons) = text(&m.show(&At::Plugin("create".into())));
-            assert!(body.contains("What it adds") && !body.contains("create.wasm"), "{body}");
+            assert!(body.contains("What it adds") && !body.contains("create.wasm") && !body.contains("Impact"), "{body}");
             assert_eq!(buttons, ["Back", "Tutorials", "Commands (1)", "Spoilers (2)"]);
             assert_eq!(text(&m.show(&At::Commands("create".into(), 0))).1, ["§e/gears", "Back"]);
             // Nobody gets to an owner's page, or a hidden plugin's, by knowing it is there.
@@ -523,7 +526,8 @@ mod tests {
             let Body::Rows(rows) = &shown.panel.body else { panic!("not a list") };
             assert_eq!(rows.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(), ["§aOn", "§aOn", "§7Off", "§cNot running", "§aOn"]);
             let (body, buttons) = text(&m.show(&At::Plugin("bank".into())));
-            assert!(body.contains("from bank.wasm") && body.contains("Needed by: Shop"), "{body}");
+            assert!(body.contains("from bank.wasm") && body.contains("Needed by: Shop") && !body.contains("Impact"), "{body}");
+            assert!(text(&m.show(&At::Plugin("create".into()))).0.contains("\nImpact on the server: "));
             assert!(buttons.contains(&"Switch off".into()));
             assert!(text(&m.show(&At::Plugin("maps".into()))).1.contains(&"Switch on".into()));
             let ask = m.show(&At::AskSwitch("bank".into(), false));

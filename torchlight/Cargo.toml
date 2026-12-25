@@ -1,6 +1,6 @@
 [package]
 name = "torchlight"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+impact = { path = "../impact" }
 # (Newer than what most others are built with: 0.113 shows players lights that are not in the world.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "0adc5773deff76df21eb27077ea25c231d60117e" }
 serde = { version = "1", features = ["derive"] }

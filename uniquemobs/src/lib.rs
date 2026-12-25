@@ -17,3 +17,4 @@ pub mod plugin;
 pub mod rng;
 
 flint_plugin::export!(plugin::UniqueMobs);
+impact::stated!();

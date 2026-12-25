@@ -22,3 +22,4 @@ pub mod swell;
 pub mod water;
 
 flint_plugin::export!(plugin::Groundswell);
+impact::stated!();

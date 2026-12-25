@@ -118,6 +118,7 @@ impl Plugin for Daybreak {
 }
 
 flint_plugin::export!(Daybreak);
+impact::stated!();
 
 #[cfg(test)]
 mod tests {
