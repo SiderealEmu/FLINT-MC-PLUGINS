@@ -284,7 +284,13 @@ impl Maps {
         for (dim, x, z) in self.render.painted() {
             let (tx, tz) = (x.div_euclid(8), z.div_euclid(8));
             let Some((_, colors, _)) = self.land.get_mut(&(dim, 0, tx, tz)) else { continue };
-            let Some(tile) = self.render.tile((dim, Layer::Surface, 0, tx, tz)) else { continue };
+            let k = (dim, Layer::Surface, 0, tx, tz);
+            let Some(tile) = self.render.tile(k) else {
+                if self.render.coming(k) {
+                    self.render.paint_again((dim, x, z));
+                }
+                continue;
+            };
             let (px, pz) = ((x & 7) as usize * 16, (z & 7) as usize * 16);
             // One row more: its shade comes from the land to the north.
             minimap::recolor(&tile, Rc::make_mut(colors).as_mut_slice(), (px, px + 16), (pz, pz + 17));

@@ -270,6 +270,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.113.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=0adc5773deff76df21eb27077ea25c231d60117e#0adc5773deff76df21eb27077ea25c231d60117e"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -286,7 +294,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -427,7 +435,7 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "dims-newer",
  "flint-plugin 0.111.0",
@@ -738,8 +746,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
+name = "torchlight"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.113.0",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "townsfolk"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "crowd",
  "flint-plugin 0.67.0",

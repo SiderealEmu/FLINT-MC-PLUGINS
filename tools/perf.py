@@ -776,6 +776,21 @@ def land(s, dimension, plugin):
     return {"land_us": round(1e6 * (last - before) / chunks, 1), "land_calls": away}
 
 
+def torchlight(s):
+    """At night everybody carries a torch, forty lie about and twenty of the mobs burn."""
+    everyday(s)
+    b = s.player()
+    b.run("tp @s 0 -40 0", 0.5)
+
+    def play(b):
+        s.con("time set 18000", "item replace entity @a weapon.mainhand with torch", "execute as @e[type=!player,type=!item,limit=20,sort=nearest,x=0,y=-60,z=0] run data merge entity @s {Fire:400s}")
+        b.pump(10)
+
+    for i in range(40):
+        s.con(f"summon item {i % 8 * 9 - 32} {G} {i // 8 * 9 - 20} {{Age:-32768,PickupDelay:32767,Item:{{id:\"minecraft:lantern\",count:1}}}}")
+    s.go_on(b, play)
+
+
 def together(s):
     everyday(s)
     s.go_on(s.player())
@@ -809,6 +824,7 @@ SCENES = {
     "skills": (skills, FLAT, []),
     "skywright": (skywright, FLAT, []),
     "tidewright": (tidewright, WATER, ["create"]),
+    "torchlight": (torchlight, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
     "waystones": (waystones, FLAT, []),
