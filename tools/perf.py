@@ -499,6 +499,38 @@ def essentials(s):
         s.go_on(b, says(f"home h{i}", "balance", f"warp w{i}", "homes", "kits", "near", wait=0.35))
 
 
+def farsight(s):
+    """Two look through a weaker spyglass, put it down and set it to another strength, and one zooms without."""
+    everyday(s)
+    lookers = [s.player(), s.player()]
+    b = s.player()
+    for i, look in enumerate(lookers):
+        look.run(f"tp @s {i * 3} ~ 30.5", 0.3)
+        look.run("item replace entity @s weapon.mainhand with spyglass", 0.3)
+
+    def sneak(b, wait):
+        b.sneak(True)
+        b.pump(0.1)
+        b.sneak(False)
+        b.pump(wait)
+
+    def look(b):
+        b.use_item(0, 0)
+        b.pump(1.5)
+        sneak(b, 1.5)
+        b.send(41, b"\x06" + bytes(10))  # (it is let go)
+        b.pump(1.0)
+
+    def zoom(b):
+        sneak(b, 0.1)
+        for _ in range(4):
+            sneak(b, 1.0)
+
+    for one in lookers:
+        s.go_on(one, look)
+    s.go_on(b, zoom)
+
+
 def fathoms(s):
     s.con(*RULES)
     names = re.findall(r'\bid: "(\w+)"', open(f"{HERE}/../fathoms/src/creatures.rs").read())
@@ -1000,7 +1032,7 @@ SCENES = {
     "embody": (everyday, FLAT, []),
     "emotes": (everyday, FLAT, ["guide"]),
     "essentials": (essentials, FLAT, []),
-    "farsight": (everyday, FLAT, []),
+    "farsight": (farsight, FLAT, []),
     "fathoms": (fathoms, WATER, []),
     "groundswell": (groundswell, WATER, []),
     "guide": (guide, FLAT, []),
