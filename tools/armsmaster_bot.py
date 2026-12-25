@@ -102,7 +102,11 @@ class Play:
         self.op.run(f"summon {kind} {self.x + 0.5 - right} {TOP} {0.5 + ahead} {nbt}", 0.25)
         for _ in range(60):  # (it is only sent once the land round it is)
             for d in self.op.got(1):  # add_entity: id, uuid, type, position
-                return rvi(d, 0)[0]
+                eid, at = rvi(d, 0)
+                x, _, z = struct.unpack_from(">3d", d, rvi(d, at + 16)[1])
+                # (Not whoever else came just now: other plugins bring some of their own.)
+                if abs(x - self.x - 0.5 + right) < 0.1 and abs(z - 0.5 - ahead) < 0.1:
+                    return eid
             self.op.pump(0.05)
         raise RuntimeError(f"no {kind} came")
 
