@@ -67,11 +67,13 @@ fn grown(block: &str) -> bool {
     matches!(name(block), "grass_block" | "podzol" | "mycelium" | "moss_block" | "farmland" | "dirt_path" | "rooted_dirt")
 }
 
-/// So many blocks of height are looked at round where the lava is: this many below it, and above.
-const BELOW: i32 = 56;
-const ABOVE: i32 = 40;
+/// A chunk is looked at in bands of so many blocks of height, each with so many below and above it. (Streams at the
+/// top of a mountain and at its foot then do not take turns in having the same chunk read again.)
+const BAND: i32 = 32;
+const BELOW: i32 = 40;
+const ABOVE: i32 = 32;
 /// After so many ticks a chunk is looked at again: somebody may have built a wall.
-const STALE: u64 = 200;
+const STALE: u64 = 600;
 /// Nothing is set on fire this near to a place that stays whole.
 const MARGIN: i32 = 12;
 
@@ -102,7 +104,8 @@ pub struct Land {
     now: u64,
     /// Where the lava is about: that high is looked.
     near: i32,
-    patches: HashMap<(i32, i32), Patch>,
+    /// By chunk and band.
+    patches: HashMap<(i32, i32, i32), Patch>,
     held: HashSet<(i32, i32)>,
 }
 
@@ -149,12 +152,14 @@ impl Land {
     }
 
     fn patch(&mut self, x: i32, z: i32) -> Option<&Patch> {
-        let at = (x >> 4, z >> 4);
-        let (now, near) = (self.now, self.near);
-        let fresh = |p: &Patch| p.seen + STALE > now && (p.y0 + 24..p.y0 + BELOW + ABOVE - 12).contains(&near);
-        if !self.patches.get(&at).is_some_and(fresh) {
-            let y0 = (near - BELOW).max(self.bounds.0);
-            let y1 = (near + ABOVE).min(self.bounds.1);
+        let (now, band) = (self.now, self.near.div_euclid(BAND));
+        let at = (x >> 4, z >> 4, band);
+        if !self.patches.get(&at).is_some_and(|p| p.seen + STALE > now) {
+            let y0 = (band * BAND - BELOW).max(self.bounds.0);
+            let y1 = (band * BAND + BAND - 1 + ABOVE).min(self.bounds.1);
+            if y1 < y0 {
+                return None;
+            }
             let from = self.pos(at.0 << 4, y0, at.1 << 4);
             let area = server::read_blocks(from, from.offset(15, y1 - y0, 15)).ok()?;
             let kinds = area.palette.iter().map(|b| kind(b)).collect();
@@ -165,10 +170,30 @@ impl Land {
 
     /// Something changed there.
     pub fn forget(&mut self, x: i32, z: i32) {
-        const FAR: i32 = 6;
-        for (dx, dz) in [(-FAR, -FAR), (FAR, -FAR), (-FAR, FAR), (FAR, FAR)] {
-            self.patches.remove(&((x + dx) >> 4, (z + dz) >> 4));
+        const FAR: i32 = 3;
+        let at = |v: i32| ((v - FAR) >> 4)..=((v + FAR) >> 4);
+        self.patches.retain(|&(cx, cz, _), _| !at(x).contains(&cx) || !at(z).contains(&cz));
+    }
+
+    /// The highest solid blocks with air above them right round a place, a little above or below it. It is looked at
+    /// anew, and only there.
+    pub fn tops(&self, x: i32, y: i32, z: i32) -> Vec<(i32, i32, i32)> {
+        let (y0, y1) = ((y - 18).max(self.bounds.0), (y + 4).min(self.bounds.1));
+        if y1 <= y0 {
+            return Vec::new();
         }
+        let from = self.pos(x - 1, y0, z - 1);
+        let Ok(area) = server::read_blocks(from, from.offset(2, y1 - y0, 2)) else { return Vec::new() };
+        let of = |dx: i32, up: i32, dz: i32| kind(&area.palette[area.blocks[(dx + dz * 3 + up * 9) as usize] as usize]);
+        let mut out = Vec::new();
+        for (dx, dz) in (0..9).map(|i| (i % 3, i / 3)) {
+            if let Some(up) = (0..y1 - y0).rev().find(|&up| of(dx, up, dz) == Kind::Solid && of(dx, up + 1, dz) != Kind::Solid) {
+                if of(dx, up + 1, dz) == Kind::Air {
+                    out.push((x - 1 + dx, y0 + up, z - 1 + dz));
+                }
+            }
+        }
+        out
     }
 
     pub fn kind_at(&mut self, x: i32, y: i32, z: i32) -> Option<Kind> {
@@ -236,7 +261,7 @@ impl Ground for Land {
         const FAR: i32 = 5;
         let chunks: HashSet<(i32, i32)> = [(-FAR, -FAR), (FAR, -FAR), (-FAR, FAR), (FAR, FAR)].map(|(dx, dz)| ((x + dx) >> 4, (z + dz) >> 4)).into();
         // (What was looked at is known, also when it is not in play any more.)
-        let missing: Vec<(i32, i32)> = chunks.into_iter().filter(|c| !self.held.contains(c) || !self.patches.contains_key(c)).filter(|c| !server::is_loaded(self.pos(c.0 << 4, self.near, c.1 << 4))).collect();
+        let missing: Vec<(i32, i32)> = chunks.into_iter().filter(|c| !self.held.contains(c) || !self.patches.contains_key(&(c.0, c.1, self.near.div_euclid(BAND)))).filter(|c| !server::is_loaded(self.pos(c.0 << 4, self.near, c.1 << 4))).collect();
         if missing.is_empty() {
             return true;
         }

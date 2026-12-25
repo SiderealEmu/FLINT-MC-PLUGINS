@@ -3,7 +3,7 @@
 use crate::config::{Config, Spare};
 use crate::feats;
 use crate::flow::{Flow, Ground, Top};
-use crate::land::{Kind, Land, Paint};
+use crate::land::{Land, Paint};
 use crate::mountains::Mountain;
 use crate::rng::Rng;
 use crate::show::Scene;
@@ -443,8 +443,8 @@ impl Eruption {
         if self.m.away(last) < self.m.kind.crater() {
             return;
         }
-        self.land.look_near(last.y as i32);
-        let y = self.land.at(x, z).filter(|c| c.top != Top::Kept && (c.y as f64 - last.y).abs() < 12.0).map_or(last.y, |c| c.y as f64 + 1.0);
+        let ground = self.land.tops(x, last.y as i32, z).into_iter().map(|t| t.1).max();
+        let y = ground.map_or(last.y, |y| y as f64 + 1.0);
         let at = Location { y, ..*last };
         let off = self.land.off(x, z);
         let near = |far: f64| s.players.iter().filter(move |p| p.location.distance(&at) < far);
@@ -455,16 +455,12 @@ impl Eruption {
         if cfg.rocks_break && off > 8 {
             // What is left of the rock. (Fire on magma never goes out, so there is little of that.)
             let mut paint = Paint::default();
-            for _ in 0..7 {
-                let (x, z) = (x + rng.below(3) as i32 - 1, z + rng.below(3) as i32 - 1);
-                if let Some(c) = self.land.at(x, z).filter(|c| c.top == Top::Solid && (c.y as f64 - y).abs() < 6.0) {
-                    if self.land.kind_at(x, c.y + 1, z) == Some(Kind::Air) {
-                        paint.set(x, c.y + rng.below(2) as i32, z, ["minecraft:basalt", "minecraft:blackstone", "minecraft:basalt", "minecraft:blackstone", "minecraft:magma_block"][rng.below(5) as usize]);
-                    }
+            for (x, y, z) in self.land.tops(x, y as i32, z) {
+                if rng.chance(0.55) {
+                    paint.set(x, y + rng.below(2) as i32, z, ["minecraft:basalt", "minecraft:blackstone", "minecraft:basalt", "minecraft:blackstone", "minecraft:magma_block"][rng.below(5) as usize]);
                 }
             }
             paint.put(self.dimension, false);
-            self.land.forget(x, z);
         }
         for p in close {
             if server::get_player(p.id).is_some_and(|p| p.health > 0.0) {
