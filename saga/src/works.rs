@@ -110,6 +110,8 @@ struct Site {
 #[derive(Default)]
 pub struct Works {
     sites: HashMap<String, Site>,
+    /// When the last of them was begun.
+    begun: Option<u64>,
 }
 
 /// Where somebody is at work now.
@@ -131,6 +133,10 @@ fn fitting(id: &str) -> Option<u8> {
     } else {
         None
     }
+}
+
+pub fn is_fitting(id: &str) -> bool {
+    fitting(id).is_some()
 }
 
 /// The blocks of a house in the order they go in, and where each part ends.
@@ -260,9 +266,11 @@ impl Works {
         let d = b.dim();
         let near = players.iter().any(|p| p.location.dimension == d && land::flat(&p.location, &b.middle()) < FAR);
         if !self.sites.contains_key(h.name) {
-            if !b.is_loaded() {
+            // (One house a tick: reading its plan and its land takes a while.)
+            if self.begun == Some(server::current_tick()) || !b.is_loaded() {
                 return false;
             }
+            self.begun = Some(server::current_tick());
             let (blocks, ends) = match plan(h, b) {
                 Ok(p) => p,
                 Err(e) => {
@@ -413,7 +421,11 @@ pub fn missing(b: &Built) -> usize {
 /// What has to be dug away, from the top, and filled up, from the bottom, before a floor can lie.
 fn ground(h: &House, b: &Built) -> VecDeque<(BlockPos, String)> {
     let mut dig = Vec::new();
+    let mut tops = HashMap::new();
     for at in b.above() {
+        if at.y > *tops.entry((at.x, at.z)).or_insert_with(|| server::highest_block(at.dimension, at.x, at.z).unwrap_or(i32::MAX)) {
+            continue;
+        }
         let there = server::get_block(at);
         if !matches!(land::short(&there), "air" | "cave_air") {
             dig.push((at, "minecraft:air".to_string()));
