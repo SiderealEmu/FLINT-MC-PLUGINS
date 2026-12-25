@@ -25,6 +25,8 @@ const SHOWN: [(Kind, f64); 6] = [(Kind::Windstorm, 35.0), (Kind::Fog, 35.0), (Ki
 const ASH_LASTS: u64 = 3600;
 /// A cloud's underside, unless a plugin that draws clouds says otherwise.
 const CLOUDS: f64 = 192.0;
+/// How far round its fire Saga's village stays whole, as Caldera has it.
+const HEARTH: i32 = 90;
 
 pub struct Tempest {
     cfg: Config,
@@ -247,7 +249,17 @@ impl Tempest {
             }
             there
         });
-        let spare: Vec<Spare> = self.spare.values().flatten().copied().collect();
+        let mut spare: Vec<Spare> = self.spare.values().flatten().copied().collect();
+        // Saga's village says where it is when asked.
+        if feet.iter().any(|f| !self.twisters.contains_key(&f.storm)) {
+            let at = server::ask("saga", "hearth", "").ok().flatten();
+            let fire = at.as_deref().and_then(|at| match at.split(' ').collect::<Vec<_>>()[..] {
+                [d, x, _, z] => Spare::read(&format!("{d} {x} {z} {HEARTH}")),
+                _ => None,
+            });
+            spare.extend(fire);
+            self.spare.insert("saga hearth".into(), fire.into_iter().collect());
+        }
         for f in feet {
             let t = self.twisters.entry(f.storm).or_insert_with(|| Twister::new(Dimension::Overworld, self.base));
             t.beat(&f, &self.cfg, (&self.spawn, &spare), self.griefing, now, &mut self.dice);
@@ -399,7 +411,7 @@ impl Plugin for Tempest {
         server::set_weather_areas(Dimension::Overworld, Some(&[]))?;
         t.rain();
         server::publish("tempest:here", "");
-        for ask in ["tempest:ask", "seasons:ask", "caldera:ask", "cumulus:ask"] {
+        for ask in ["tempest:ask", "seasons:ask", "caldera:ask", "cumulus:ask", "caldera:spare?"] {
             server::publish(ask, "");
         }
         t.publish(0, true);
@@ -473,11 +485,8 @@ impl Plugin for Tempest {
                 let all = v.as_array().into_iter().flatten().filter(|a| a["dimension"].as_str().is_none_or(|d| d == "minecraft:overworld"));
                 self.ash.insert(from, (now, all.map(|a| Ash { x: number(a, "x"), z: number(a, "z"), radius: number(a, "radius"), strength: number(a, "strength").clamp(0.0, 1.0) }).collect()));
             }
-            "tempest:spare" => {
-                let v: Value = serde_json::from_str(&payload).unwrap_or_default();
-                let all = v.as_array().into_iter().flatten().filter(|a| a["dimension"].as_str().is_none_or(|d| d == "minecraft:overworld"));
-                self.spare.insert(from, all.map(|a| Spare { x: number(a, "x"), z: number(a, "z"), radius: number(a, "radius") }).collect());
-            }
+            // Said for the volcanoes, and as good for tornadoes. Each message takes the place of that plugin's last.
+            "caldera:spare" => _ = self.spare.insert(from, payload.lines().filter_map(Spare::read).collect()),
             "cumulus:here" => {
                 let v: Value = serde_json::from_str(&payload).unwrap_or_default();
                 self.base = v["base"].as_f64().unwrap_or(CLOUDS);

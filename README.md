@@ -25,6 +25,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`embody`](embody) | See your own body, legs and armor when you look down; `/body` turns it off for you |
 | [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands |
+| [`farsight`](farsight) | A spyglass with several strengths, changed by sneaking while you look through it, and a zoom without one in creative mode |
 | [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there |
 | [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land and high in storms, and boats and ships ride it |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner |
@@ -37,6 +38,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
 | [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives |
 | [`saga`](saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin |
+| [`seasons`](seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
 | [`tempest`](tempest) | Weather that is somewhere: storms that form, drift and pass, with wind, fog, hail, blizzards, sandstorms and tornadoes, a weather vane and a barometer |
@@ -64,7 +66,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `tempest` for 0.127.
+`skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
@@ -141,7 +143,7 @@ with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot
 Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays forty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/caldera_bot.py` (and `tools/caldera_bedrock.js`) for Caldera, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/uniquemobs_bot.py`, `tools/uniquemobs_beasts_bot.py` (and `tools/uniquemobs_bedrock.js`) for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
-`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/cumulus_bedrock.js` for Cumulus, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
+`tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/seasons_bot.py` (and `tools/seasons_bedrock.js`) for Seasons, `tools/cumulus_bedrock.js` for Cumulus, `tools/farsight_bot.py` for Farsight, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/handiwork_bot.py` for Handiwork, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
 Compendium, and
 `tools/skills_bedrock.js` for the screens of Skills on Bedrock, `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same

@@ -45,8 +45,8 @@ Tempest publishes these when they change (at most every 2 seconds), once a minut
 - `tempest:here` at its start and as an answer to `tempest:ask`.
 
 It listens to `seasons:now` (which season, and in which biomes), `homegrown:here` (then it leaves crops alone),
-`tempest:spare` (a list of `{"dimension","x","z","radius"}`: places of another plugin that no
-tornado tears up; send it at your start and when `tempest:here` comes), `caldera:ash` (a volcano's ash, seen as dark air) and `cumulus:here` (how high the clouds are).
+`caldera:spare` (the places
+of another plugin that neither a volcano nor a tornado is to harm, as `caldera/README.md` has it; Saga's village is asked for by itself), `caldera:ash` (a volcano's ash, seen as dark air) and `cumulus:here` (how high the clouds are).
 
 ## How it works
 

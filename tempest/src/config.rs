@@ -63,6 +63,16 @@ pub struct Spare {
     pub radius: f64,
 }
 
+impl Spare {
+    /// As plugins say it: `minecraft:overworld <x> <z> <radius>`. Nothing for other dimensions, which have no tornadoes.
+    pub fn read(line: &str) -> Option<Spare> {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let (["minecraft:overworld", x, z, radius] | [x, z, radius]) = words[..] else { return None };
+        let n = |w: &str| w.parse::<f64>().ok().filter(|n| n.is_finite());
+        Some(Spare { x: n(x)?, z: n(z)?, radius: n(radius)? })
+    }
+}
+
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Feel {
@@ -136,5 +146,12 @@ mod tests {
         assert_eq!(parse(DEFAULT).unwrap(), Config::default());
         assert!(parse("minutes_between = 0").is_err() && parse("nevr = []").is_err() && parse("never = [\"frogs\"]").is_err());
         assert_eq!(parse("never = [\"tornado\"]\n[tornado]\ntears = \"nature\"").unwrap().tornado.tears, Tears::Nature);
+    }
+
+    #[test]
+    fn places_of_other_plugins_are_read() {
+        assert_eq!(Spare::read("minecraft:overworld 100 -20 64"), Some(Spare { x: 100.0, z: -20.0, radius: 64.0 }));
+        assert_eq!(Spare::read("5 6 7"), Some(Spare { x: 5.0, z: 6.0, radius: 7.0 }));
+        assert!(Spare::read("minecraft:the_nether 1 2 3").is_none() && Spare::read("").is_none() && Spare::read("a b c").is_none());
     }
 }

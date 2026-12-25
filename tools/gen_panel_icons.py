@@ -628,6 +628,7 @@ SHAPES = {
     "tempest": [("el", "g", 1, 3, 8, 9), ("el", "s", 4, 1, 12, 8), ("el", "g", 8, 4, 14, 9), ("po", "y", 7, 8, 10, 8, 8, 11, 10, 11, 6, 15, 7, 12, 5, 12), ("li", "u", 3, 10, 2, 12), ("li", "u", 13, 10, 12, 12)],
     "embody": [("re", "u", 3, 1, 12, 7), ("re", "b", 3, 7, 7, 12), ("re", "b", 8, 7, 12, 12), ("re", "B", 7, 7, 8, 11), ("re", "g", 3, 12, 6, 14), ("re", "g", 9, 12, 12, 14), ("re", "d", 3, 14, 6, 14), ("re", "d", 9, 14, 12, 14)],
     "essentials": [("po", "b", 2, 12, 8, 6, 10, 8, 4, 14), ("re", "s", 7, 2, 13, 6), ("re", "g", 7, 5, 13, 7), ("re", "s", 6, 3, 7, 5)],
+    "farsight": [("po", "b", 9, 2, 13, 6, 9, 10, 5, 6), ("po", "o", 6, 5, 10, 9, 5, 14, 1, 10), ("li", "y", 5, 6, 9, 10), ("li", "y", 9, 2, 13, 6), ("pt", "c", 11, 3, 12, 4)],
     "fathoms": [("el", "o", 2, 1, 13, 11), ("re", "o", 3, 10, 12, 13), ("re", "b", 2, 12, 13, 14), ("re", "B", 1, 5, 2, 8), ("re", "B", 13, 5, 14, 8), ("el", "b", 4, 3, 11, 10), ("el", "c", 5, 4, 10, 9), ("pt", "w", 6, 5, 7, 5, 6, 6)],
     "landmarks": [("re", "g", 4, 4, 11, 14), ("re", "s", 3, 2, 4, 5), ("re", "s", 7, 2, 8, 5), ("re", "s", 11, 2, 12, 5), ("re", "s", 3, 5, 12, 6), ("re", "d", 7, 10, 8, 14), ("re", "y", 7, 7, 8, 8)],
     "lastlight": [("el", "P", 1, 9, 14, 14), ("re", "P", 3, 9, 12, 11), ("po", "p", 1, 10, 8, 8, 14, 10, 8, 12), ("po", "y", 8, 0, 9, 3, 12, 4, 9, 5, 8, 8, 7, 5, 4, 4, 7, 3), ("pt", "w", 8, 4, 7, 4, 8, 3, 8, 5)],
@@ -640,6 +641,7 @@ SHAPES = {
     "uniquemobs": [("re", "e", 3, 2, 12, 12), ("re", "k", 5, 5, 6, 7), ("re", "k", 9, 5, 10, 7), ("re", "k", 7, 8, 8, 10), ("re", "E", 3, 11, 12, 12), ("re", "y", 4, 1, 11, 2), ("pt", "r", 7, 1, 8, 1)],
     "waystones": [("re", "g", 4, 1, 11, 11), ("re", "d", 2, 12, 13, 14), ("re", "s", 4, 1, 5, 11), ("po", "c", 7, 3, 8, 3, 9, 6, 8, 9, 7, 9, 6, 6)],
     "wildlands": [("re", "b", 7, 9, 8, 14), ("el", "E", 2, 1, 13, 10), ("el", "e", 3, 1, 10, 7), ("pt", "r", 5, 4, 9, 7, 11, 5)],
+    "seasons": [("po", "e", 8, 1, 3, 5, 3, 10, 7, 13), ("po", "o", 8, 1, 13, 5, 13, 10, 8, 13), ("li", "B", 8, 4, 8, 15), ("pt", "w", 5, 7, 6, 9, 10, 6, 11, 9)],
     "pastimes": [("re", "B", 3, 1, 5, 14), ("re", "b", 5, 7, 12, 9), ("re", "b", 10, 9, 12, 14), ("re", "r", 6, 5, 12, 6)],
     "other": [("re", "p", 2, 5, 10, 13), ("el", "p", 4, 2, 8, 6), ("el", "p", 9, 7, 13, 11), ("re", "P", 2, 12, 10, 13)],
     # The item that opens the main menu.
@@ -678,7 +680,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles byways caldera compendium create daybreak emberdeep embody emotes essentials fathoms guide=book handiwork heft horizons landmarks lastlight maps pangaea pastimes saga skills=star skywright tempest testbench tidewright torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles byways caldera compendium create daybreak emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft horizons landmarks lastlight maps pangaea pastimes saga seasons skills=star skywright tempest testbench tidewright torchlight uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
