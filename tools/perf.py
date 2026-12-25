@@ -385,6 +385,16 @@ def pastimes(s):
     raise RuntimeError("not all twenty sit")
 
 
+def tempest(s):
+    """Everybody in a snowstorm of everyday size, near trees, with a thunderstorm beside it."""
+    everyday(s)
+    for x in range(-60, 200, 9):
+        for z in range(-60, 200, 45):
+            s.con(f"fill {x} {G + 4} {z} {x + 3} {G + 6} {z + 3} oak_leaves[persistent=true]")
+    s.con("tempest end", f"execute positioned 60 {G} 60 run tempest make blizzard 60 300", f"execute positioned 260 {G} 60 run tempest make thunderstorm 60 300")
+    time.sleep(12)
+
+
 def armsmaster(s):
     everyday(s)
     kinds = re.findall(r'kind!\("(\w+)"', open(f"{HERE}/../armsmaster/src/arms.rs").read())
@@ -922,6 +932,7 @@ SCENES = {
     "saga": (saga, FLAT, []),
     "skills": (skills, FLAT, []),
     "skywright": (skywright, FLAT, []),
+    "tempest": (tempest, FLAT, []),
     "tidewright": (tidewright, WATER, ["create"]),
     "torchlight": (torchlight, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),

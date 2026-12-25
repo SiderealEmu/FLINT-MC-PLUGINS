@@ -308,6 +308,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.127.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c081a94f3499d1e2f3e198fcc50806c0eeaa3974#c081a94f3499d1e2f3e198fcc50806c0eeaa3974"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -711,6 +719,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tempest"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.127.0",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]

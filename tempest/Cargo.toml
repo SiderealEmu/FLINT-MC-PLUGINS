@@ -1,0 +1,17 @@
+[package]
+name = "tempest"
+version = "0.1.0"
+edition = "2024"
+description = "Weather that is somewhere: storms that form, drift and pass, with wind, fog, hail, blizzards, sandstorms and tornadoes"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# (Newer than what most others are built with: 0.127 has rain in one place, and clocks of a player's own.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "c081a94f3499d1e2f3e198fcc50806c0eeaa3974" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
