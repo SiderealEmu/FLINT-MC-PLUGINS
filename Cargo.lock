@@ -130,6 +130,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "earshot"
+version = "0.0.1"
+dependencies = [
+ "flint-plugin 0.115.0",
+]
+
+[[package]]
 name = "emberdeep"
 version = "0.1.8"
 dependencies = [
