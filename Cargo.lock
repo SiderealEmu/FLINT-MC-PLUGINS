@@ -74,7 +74,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "compendium"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
@@ -92,7 +92,7 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "crowd-115",
  "dims-115",
@@ -157,6 +157,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "earshot"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.130.0",
+]
+
+[[package]]
 name = "emberdeep"
 version = "0.1.9"
 dependencies = [
@@ -205,6 +212,15 @@ dependencies = [
  "serde_json",
  "toml",
  "worlds-115",
+]
+
+[[package]]
+name = "farsight"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.132.0",
+ "serde",
+ "toml",
 ]
 
 [[package]]
@@ -348,6 +364,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.128.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=4e4ee789e3c42a2cc0949f3f2665d10046f3f494#4e4ee789e3c42a2cc0949f3f2665d10046f3f494"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.130.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7123c32f96f705eba31df0e45500e69505c574b1#7123c32f96f705eba31df0e45500e69505c574b1"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.132.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c8ef37235ed4272e97bcf126b226cfaa4061ef77#c8ef37235ed4272e97bcf126b226cfaa4061ef77"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -365,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.25"
+version = "0.1.28"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
@@ -409,6 +449,20 @@ dependencies = [
  "impact",
  "serde",
  "toml",
+]
+
+[[package]]
+name = "homegrown"
+version = "0.1.0"
+dependencies = [
+ "dims-115",
+ "feats-115",
+ "flint-plugin 0.115.0",
+ "panels-115",
+ "serde",
+ "serde_json",
+ "toml",
+ "worlds-115",
 ]
 
 [[package]]
@@ -664,6 +718,15 @@ name = "seas"
 version = "0.1.0"
 
 [[package]]
+name = "seasons"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.128.0",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -736,7 +799,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "skills"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "dims-115",
  "feats-115",
@@ -772,7 +835,7 @@ dependencies = [
 
 [[package]]
 name = "testbench"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dims",
  "flint-plugin 0.67.0",
@@ -948,7 +1011,7 @@ dependencies = [
 
 [[package]]
 name = "whatsit"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",

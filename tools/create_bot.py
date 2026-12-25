@@ -1204,6 +1204,8 @@ def main():
     op.pump(1.0)
     dropped = passed(op, 'if entity @e[type=item,nbt={Item:{id:"minecraft:wheat"}}]') or any("Found" in x for x in op.run("clear CreateOp minecraft:wheat 0", 0.5))
     expect(reaped and dropped, f"a pushed harvester reaps the ripe wheat it passes through ({reaped}, {dropped})")
+    behind = passed(op, f"if block 155 {fy} {zh} air") and passed(op, f"if block 153 {fy} {zh} create:mechanical_piston_head")
+    expect(behind, "and shoves none of it ahead")
 
     # 45. Seats: a dye recolours one; a pig put on it sits down, and is sent off when a
     # player uses the seat; then the player sits on it.
