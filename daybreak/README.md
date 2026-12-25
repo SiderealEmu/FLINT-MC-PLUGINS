@@ -8,7 +8,7 @@ pictures.
 |---|---|
 | Bedrock, with Vibrant Visuals on (Settings, Video) | everything |
 | Java, with the [companion mod](https://github.com/SiderealEmu/FLINT-MC/tree/main/companion), Iris and Sodium | everything; it goes off again when they leave the server |
-| Everyone else | the game as it always was, but for the shapes of the clouds |
+| Everyone else | the colours and the fogginess of the waters, and the shapes of the clouds; the rest is the game as it always was |
 
 The clouds have rounder, bigger groups than the game's own. The pattern (`tools/gen_clouds.py`) is the same picture for
 every player, with or without the mod, because a Bedrock pack can change nothing else about them. So nothing else is
@@ -24,8 +24,24 @@ change. Both editions follow it, as far as each can.
 Water is clear at the surface and murkier with the depth. `water.takes` says how much a block of it swallows of red, green
 and blue (Java), `water.deep` how much murk gathers in the deep.
 
-Diving gear, a conduit and night vision clear the water: on Bedrock with a fog for that player alone, on Java in the
-companion mod's shaders (0.14.0 or newer).
+Each water has a colour and a fogginess of its own (`src/seas.rs`), which belong to the biome, so every player sees them:
+
+| Water | Colour | How far one sees in it (blocks) |
+|---|---|---|
+| Warm, lukewarm ocean | turquoise, light blue | 128, 110 |
+| Ocean | blue | 84 |
+| Cold ocean | teal | 52 |
+| Frozen ocean | pale ice blue | 72 |
+| Their deep versions | darker | less, down to 44 |
+| Rivers | blue green | 48 |
+| Lakes | the colours Bedrock has for them, now on Java too | 110 in the mountains, 72 on plains, 44 in jungles, 30 in badlands |
+| Swamps, mangroves | brown green | 18, 24 |
+
+Fathoms' and Wildlands' biomes bring theirs. In the shaders a surface only knows its colour, so from above the green and dark
+waters are the murky ones. A world that is there already changes as well, after a restart.
+
+Diving gear, a conduit and night vision clear the water: on Bedrock with a fog for that player alone (in the colour of
+the ocean they are in), on Java in the companion mod's shaders (0.14.0 or newer; the colours of the waters need 0.16.0).
 
 ## Building
 
@@ -38,7 +54,7 @@ It needs a Flint server with plugin API 0.109 or newer: that lets it give one Be
 - The Bedrock pack was seen on an Xbox and looks right there. Its light is on the scale of the game's own files, where
   the sun is 100: real lux, as the documentation gives, made the picture brighter until it was white. Settings cannot
   leave that scale. Its water had algae, silt and haze in it at first and looked like mud on a real Bedrock device; it now
-  has as little as the game's own (none), and haze only below the surface. That and the divers' clear fog were not seen on a real device yet
+  has as little as the game's own (none), and haze only below the surface. That, the colours of the waters and the divers' clear fog were not seen on a real device yet
   (`tools/daybreak_bedrock.js` checks that a scripted player is told of it). The new clouds were not seen on a real Bedrock device yet.
 - On Java, reflections on the game's own blocks go by a list in the companion mod. Create's machines bring their own (`create/assets/shine`), for both editions; our other plugins' blocks do not shine yet.
 - On Bedrock, how each block shines is up to the game's own Vibrant Visuals.
