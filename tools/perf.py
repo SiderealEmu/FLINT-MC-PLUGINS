@@ -892,6 +892,19 @@ def earshot(s):
     s.go_on(s.player(), play)
 
 
+def seasons(s):
+    """Winter comes, deepens and goes again while players walk about: snow is laid and melts all around them."""
+    everyday(s)
+    b = s.player()
+
+    def play(b):
+        for when in ("winter 0", "winter 10", "winter 50", "spring 50"):
+            s.con(f"season set {when}")
+            b.pump(6)
+
+    s.go_on(b, play)
+
+
 def caldera(s):
     """A great volcano beside them erupts for as long as this takes."""
     everyday(s)
@@ -980,6 +993,7 @@ SCENES = {
     "tidewright": (tidewright, WATER, ["create"]),
     "earshot": (earshot, FLAT, []),
     "torchlight": (torchlight, FLAT, []),
+    "seasons": (seasons, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
     "waystones": (waystones, FLAT, []),
