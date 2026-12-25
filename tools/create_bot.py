@@ -3933,6 +3933,30 @@ def main():
     op.run("clear CreateOp", 0.3)
     expect("create:polished_rose_quartz" in inv, f"sand paper held in use polishes rose quartz ({inv[-200:]})")
 
+    # 150. A blast that takes one end of a vault loses no items: what does not fit into the rest drops.
+    zb = 1760
+    near(148, fy, zb - 4)
+    op.run(f"fill 146 {fy} {zb - 2} 158 {fy + 4} {zb + 2} air")
+    op.run(f"fill 146 {fy - 1} {zb - 2} 158 {fy - 1} {zb + 2} minecraft:obsidian")
+    op.run(f"fill 150 {fy} {zb} 152 {fy} {zb} create:item_vault[facing=east]", 0.5)
+    op.run(f'setblock 150 {fy + 1} {zb} minecraft:hopper[facing=down]{{Items:[{{Slot:0b,id:"minecraft:iron_ingot",count:20}}]}}', 0.4)
+    full = ""
+    for _ in range(14):
+        op.pump(1.0)
+        full = info(op, 150, fy, zb)
+        if "iron_ingot x20" in full:
+            break
+    op.run(f"setblock 150 {fy + 1} {zb} obsidian", 0.3)
+    # (The blast comes from the far end; obsidian keeps it from the near one.)
+    op.run(f"summon tnt 153.6 {fy} {zb}.5 {{fuse:1}}", 1.5)
+    left = [x for x in (150, 151, 152) if passed(op, f"if block {x} {fy} {zb} create:item_vault")]
+    kept = sum(int(n) for n in __import__("re").findall(r"iron_ingot x(\d+)", info(op, left[0], fy, zb))) if left else 0
+    lying = 0
+    for line in op.run(f"execute as @e[type=item,x=151,y={fy},z={zb},distance=..12,nbt={{Item:{{id:\"minecraft:iron_ingot\"}}}}] run data get entity @s Item.count", 0.5):
+        n = __import__("re").search(r"data: (\d+)", line)
+        lying += int(n[1]) if n else 0
+    expect("iron_ingot x20" in full and len(left) < 3 and kept + lying == 20, f"a blast loses nothing of a vault ({full}; left {left}, kept {kept}, lying {lying})")
+
     ok = sum(RESULTS)
     print(f"{ok}/{len(RESULTS)} passed")
     sys.exit(0 if ok == len(RESULTS) else 1)
