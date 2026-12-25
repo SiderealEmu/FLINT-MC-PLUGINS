@@ -51,7 +51,7 @@ jobs:
       HOLD_BACK: testbench handiwork cumulus caldera farsight seasons earshot tempest
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
-      OLDER: ""
+      OLDER: "daybreak=f2bf448ec845cd5a8bb41f11040d3f74f5a4879c"
     steps:
       - uses: actions/checkout@v4
 
