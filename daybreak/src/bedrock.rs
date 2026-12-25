@@ -15,6 +15,7 @@
 //! below the surface and gathers with the depth.
 
 use crate::look::Look;
+use crate::seas::{KINDS, Sea, USUAL, WATERS};
 use serde_json::{Value, json};
 
 /// Light as a screen shows it.
@@ -46,28 +47,11 @@ const NOON: f64 = 100.0;
 /// How high the sea stands.
 const SEA: f64 = 63.0;
 
-/// The seas, rivers and beaches of the game, which have a fog of their own under water: its
-/// colour (Mojang's), and how much haze the game puts in the air over them (none: nothing said).
-const SHORES: [(&str, &str, &str, Option<f64>); 12] = [
-    ("fogs/daybreak_beach.json", "beach", "#157cab", Some(0.05)),
-    ("fogs/daybreak_cold_ocean.json", "cold_ocean", "#14559b", None),
-    ("fogs/daybreak_deep_cold_ocean.json", "deep_cold_ocean", "#185390", None),
-    ("fogs/daybreak_deep_frozen_ocean.json", "deep_frozen_ocean", "#1a4879", Some(0.0)),
-    ("fogs/daybreak_deep_lukewarm_ocean.json", "deep_lukewarm_ocean", "#0e72b9", Some(0.05)),
-    ("fogs/daybreak_deep_ocean.json", "deep_ocean", "#1463a5", None),
-    ("fogs/daybreak_deep_warm_ocean.json", "deep_warm_ocean", "#0686ca", Some(0.05)),
-    ("fogs/daybreak_frozen_ocean.json", "frozen_ocean", "#174985", Some(0.0)),
-    ("fogs/daybreak_lukewarm_ocean.json", "lukewarm_ocean", "#0a74c4", Some(0.05)),
-    ("fogs/daybreak_ocean.json", "ocean", "#1165b0", None),
-    ("fogs/daybreak_river.json", "river", "#0084ff", None),
-    ("fogs/daybreak_warm_ocean.json", "warm_ocean", "#0289d5", Some(0.05)),
-];
-
-/// How far one sees under water: farther than in the game itself (60 blocks), and the eyes are
-/// used to it after a few seconds instead of half a minute.
-fn water_distance(color: &str) -> Value {
+/// How far one sees under water: in most of it farther than in the game itself (60 blocks), and the
+/// eyes are used to it after a few seconds instead of half a minute.
+fn water_distance(color: &str, sight: f64) -> Value {
     json!({
-        "fog_start": 0.0, "fog_end": 96.0, "fog_color": color, "render_distance_type": "fixed",
+        "fog_start": 0.0, "fog_end": sight, "fog_color": color, "render_distance_type": "fixed",
         "transition_fog": {
             "init_fog": { "fog_start": 0.0, "fog_end": 0.01, "fog_color": color, "render_distance_type": "fixed" },
             "min_percent": 0.5, "mid_seconds": 2, "mid_percent": 0.8, "max_seconds": 6,
@@ -75,31 +59,38 @@ fn water_distance(color: &str) -> Value {
     })
 }
 
-/// The fog of one of `SHORES`: the game's own but for the water.
-fn shore(name: &str, color: &str, air: Option<f64>) -> Value {
+/// The fog of a biome: the game's own but for the water.
+fn water_fog(sea: &Sea) -> Value {
     let mut fog = json!({
-        "description": { "identifier": format!("minecraft:fog_{name}") },
-        "distance": { "water": water_distance(color) },
+        "description": { "identifier": sea.fog() },
+        "distance": { "water": water_distance(sea.under, sea.sight) },
     });
-    if let Some(much) = air {
-        let (scatters, forward) = if much > 0.0 { (0.04, 0.6) } else { (0.0, 0.75) };
+    if let Some(a) = &sea.haze {
         fog["volumetric"] = json!({
-            "density": { "air": { "max_density": much, "zero_density_height": 320.0, "max_density_height": 320.0 } },
-            "media_coefficients": { "air": { "scattering": [scatters, scatters, scatters], "absorption": [0.0, 0.0, 0.0] } },
-            "henyey_greenstein_g": { "air": { "henyey_greenstein_g": forward } },
+            "density": { "air": { "max_density": a.thick, "zero_density_height": 320.0, "max_density_height": 320.0 } },
+            "media_coefficients": { "air": { "scattering": [a.scatters, a.scatters, a.scatters], "absorption": a.takes } },
+            "henyey_greenstein_g": { "air": { "henyey_greenstein_g": a.forward } },
         });
     }
     json!({ "format_version": "1.21.90", "minecraft:fog_settings": fog })
 }
 
-/// The fogs of who sees well under water (a diving set, a conduit, night vision): near the
-/// surface, and in the deep. They lie over the biome's, and only speak of water.
-pub const CLEAR: [&str; 2] = ["daybreak:clear", "daybreak:clear_deep"];
+/// The fogs of who sees well under water (a diving set, a conduit, night vision), near the surface
+/// and in the deep, for each of `seas::KINDS`. They lie over the biome's, and only speak of water.
+pub const CLEAR: [[&str; 2]; KINDS.len()] = [
+    ["daybreak:clear", "daybreak:clear_deep"],
+    ["daybreak:clear_warm", "daybreak:clear_warm_deep"],
+    ["daybreak:clear_lukewarm", "daybreak:clear_lukewarm_deep"],
+    ["daybreak:clear_cold", "daybreak:clear_cold_deep"],
+    ["daybreak:clear_frozen", "daybreak:clear_frozen_deep"],
+];
+/// Their colours.
+const CLEAR_COLORS: [[&str; 2]; KINDS.len()] =
+    [["#1670bd", "#0c3a68"], ["#14b0ba", "#0a5a66"], ["#1690c4", "#0b4c6c"], ["#1d7480", "#0e3c46"], ["#4a86aa", "#234a60"]];
 /// Below this the second of them holds.
 pub const DEEP: f64 = 38.0;
 
-/// Far sight and no haze. (A fog that lies over another has to say its colour too, so the biome's
-/// is lost: the one of an ocean and a dark one have to do.)
+/// Far sight and no haze.
 fn clear(id: &str, color: &str) -> Value {
     json!({
         "format_version": "1.21.90",
@@ -112,7 +103,7 @@ fn clear(id: &str, color: &str) -> Value {
 }
 
 /// Every file of the pack but the pictures.
-pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
+pub fn files(look: &Look) -> Vec<(String, Value)> {
     let n = |name| look.number(name);
     let c = |name| look.color(name);
     let usual = Look::read("").0;
@@ -122,7 +113,7 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
     let moon = (0.4 * part("moon.strength")).clamp(0.0, 1.0);
     let glare = (0.75 * n("glare")).clamp(0.0, 1.0);
     let mist = part("mist").clamp(0.0, 20.0);
-    let mut files = vec![
+    let main = vec![
         (
             "lighting/global.json",
             json!({
@@ -205,7 +196,8 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                         "speed": (1.6 * part("wave.speed")).clamp(0.01, 10.0), "speed_scaling": 1.03,
                     },
                     "caustics": { "enabled": true, "frame_length": 0.05, "power": 2, "scale": 0.6 },
-                    "biome_water_color_contribution": 0.25,
+                    // (Without it every sea has the same blue: the colour is the biome's, seas.rs.)
+                    "biome_water_color_contribution": 0.6,
                 }
             }),
         ),
@@ -217,7 +209,7 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
                     "description": { "identifier": "minecraft:fog_default" },
                     "distance": {
                         "air": { "fog_start": 0.92, "fog_end": 1.0, "fog_color": "#abd2ff", "render_distance_type": "render" },
-                        "water": water_distance("#44aff5"),
+                        "water": water_distance("#44aff5", USUAL),
                         "weather": { "fog_start": 0.23, "fog_end": 0.7, "fog_color": "#666666", "render_distance_type": "render" },
                         "lava": { "fog_start": 0.0, "fog_end": 0.64, "fog_color": "#991a00", "render_distance_type": "fixed" },
                         "lava_resistance": { "fog_start": 2.0, "fog_end": 4.0, "fog_color": "#991a00", "render_distance_type": "fixed" },
@@ -253,9 +245,12 @@ pub fn files(look: &Look) -> Vec<(&'static str, Value)> {
             }),
         ),
     ];
-    files.push(("fogs/daybreak_clear.json", clear(CLEAR[0], "#1670bd")));
-    files.push(("fogs/daybreak_clear_deep.json", clear(CLEAR[1], "#0c3a68")));
-    files.extend(SHORES.map(|(path, name, color, air)| (path, shore(name, color, air))));
+    let mut files: Vec<(String, Value)> = main.into_iter().map(|(path, v)| (path.to_string(), v)).collect();
+    for (ids, colors) in CLEAR.iter().zip(CLEAR_COLORS) {
+        files.extend(ids.iter().zip(colors).map(|(id, color)| (format!("fogs/{}.json", id.replace(':', "_")), clear(id, color))));
+    }
+    files.extend(WATERS.iter().map(|s| (s.fog_path(), water_fog(s))));
+    files.extend(WATERS.iter().filter(|s| s.ours).map(|s| (s.bedrock_path(), s.bedrock_file())));
     files
 }
 

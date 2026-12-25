@@ -11,6 +11,8 @@
 //! can be played through with any of the other plugins missing. `?hearth:inn:1`: only as long as
 //! nobody has brought what the first part of the inn takes.
 
+use std::borrow::Cow;
+
 /// Something players do that is counted, whatever it is done to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deed {
@@ -141,6 +143,7 @@ impl Foe {
     }
 
     pub fn is(&self, kind: &str, name: Option<&str>) -> bool {
+        let kind = &like(kind);
         let short = kind.strip_prefix("minecraft:").unwrap_or(kind);
         let name = plain(name.unwrap_or(""));
         match self {
@@ -151,6 +154,18 @@ impl Foe {
             Foe::Kinds(k) => k.iter().any(|w| w == kind || w.strip_suffix('*').is_some_and(|s| kind.starts_with(s))),
             Foe::Named(n) => name.contains(n.as_str()),
         }
+    }
+}
+
+/// What a mob counts as: Unique Mobs has creatures come in place of the game's spiders, creepers and dead.
+pub fn like(kind: &str) -> Cow<'_, str> {
+    let Some(own) = kind.strip_prefix("uniquemobs:") else { return kind.into() };
+    match own {
+        "dreadweave" | "weaverling" | "mosscrawl" | "glowspin" | "dunestalk" | "rimecrawl" => "minecraft:spider".into(),
+        "rattler" => "minecraft:skeleton".into(),
+        "gravecrawl" => "minecraft:zombie".into(),
+        _ if own.starts_with("fuse") || own.ends_with("fuse") => "minecraft:creeper".into(),
+        _ => kind.into(),
     }
 }
 
@@ -355,6 +370,8 @@ mod tests {
         assert!(Foe::read("starred").is("minecraft:zombie", Some("§6Harold the Butcher §6★★")));
         assert!(!Foe::read("starred").is("minecraft:zombie", None));
         assert!(Foe::read("dead").is("minecraft:husk", None) && !Foe::read("dead").is("minecraft:creeper", None));
+        assert!(Foe::read("minecraft:spider,minecraft:cave_spider").is("uniquemobs:mosscrawl", None) && Foe::read("dead").is("uniquemobs:rattler", None));
+        assert!(Foe::read("minecraft:creeper").is("uniquemobs:fuseling", None) && Foe::read("minecraft:creeper").is("uniquemobs:stormfuse", None));
         assert!(Foe::read("landmarks:*").is("landmarks:baron", None));
         assert!(Foe::read("name:The_Cinder_King").is("minecraft:blaze", Some("§6The Cinder King")));
     }
