@@ -36,6 +36,7 @@ STORAGE = {
     "landmarks": ({"mark/test/9000 9000": "x", "blessed/0 9000 40 9000": "1"}, {f"found/{WHO}": "test"}),
     "lastlight": ({"mark/test/9000 9000": "x", "blessed/0 9000 40 9000": "1"}, {f"found/{WHO}": "test"}),
     "maps": ({"marker/test": MARK, f"waypoint/{WHO}/test": MARK}, {f"player/{WHO}": '{"size":"large"}'}),
+    "pastimes": ({f"stand/{WHO}": "minecraft:overworld 9000.5 70 9000.5"}, {f"off/{WHO}": "1"}),
     "saga": ({"place/test": "x", "spot/test": "x"}, {f"player/{WHO}": "{}"}),
     "skywright": ({f"crew:{WHO}": "1 0 0 0"}, {}),
     "tidewright": ({f"ship/{WHO}": "Test", "berth/0 9000 63 9000": "Test", f"aboard/{WHO}": "x"}, {}),
