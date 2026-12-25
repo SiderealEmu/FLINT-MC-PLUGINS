@@ -3,6 +3,7 @@
 use crate::advancements;
 use crate::config::Config;
 use crate::content;
+use crate::doors::Doors;
 use crate::echoes::Echoes;
 use crate::fights::{Fights, can_fight, particles, sound};
 use crate::finale::{Finale, LAST, Told, WORDS};
@@ -93,6 +94,9 @@ pub struct Saga {
     /// When they last talked: a click comes for each hand.
     spoke: HashMap<i32, u64>,
     shops: HashSet<u32>,
+    doors: Doors,
+    /// What of the story's things the dead get back.
+    kept: HashMap<String, HashSet<&'static str>>,
 }
 
 /// A player as the rules see them.
@@ -492,17 +496,45 @@ impl Saga {
         self.village.kept.sites.get(id).map(|b| b.middle())
     }
 
-    /// Where the followed quest leads now, and what is there. No place: words that help.
+    /// Where the followed quest leads now, and what is there. No place: words that help. What is in
+    /// another dimension is reached by the portal the player knows.
     fn aim(&self, p: &Player) -> Option<(Option<Location>, String)> {
+        let here = p.location.dimension;
+        if self.finale.is_there(&p.location) {
+            return None;
+        }
+        let (at, name) = self.goes(p)?;
+        match at {
+            Some(l) if l.dimension != here => match self.door(p, l.dimension) {
+                Some(d) => Some((Some(d), format!("{name}, through the portal"))),
+                None => Some((at, name)),
+            },
+            _ => Some((at, name)),
+        }
+    }
+
+    /// The way from here to another dimension.
+    fn door(&self, p: &Player, to: Dimension) -> Option<Location> {
+        let here = p.location.dimension;
+        let hall = || (here == Dimension::Overworld && to == Dimension::TheEnd).then(|| self.places.at("minecraft:stronghold")).flatten().map(|b| b.center());
+        self.doors.from(&p.uuid, here, to).or_else(hall)
+    }
+
+    /// Where the followed quest leads, whatever dimension that is in.
+    fn goes(&self, p: &Player) -> Option<(Option<Location>, String)> {
         let save = self.saves.get(&p.uuid)?;
         let r = |i: &str| self.runs(i);
         let to_person = |who: &str| {
             let w = self.story.person(who)?;
             Some((self.person_at(save, w), w.name.clone()))
         };
+        let home = || self.village.plaza().map(|b| (Some(b.middle()), "The Hearth".to_string()));
         let Some(id) = save.tracked.as_ref().filter(|t| save.active.contains_key(*t)) else {
-            let q = self.story.quests.iter().find(|q| q.main() && !q.auto && save.may_begin(q, &r))?;
-            return to_person(&q.giver);
+            let q = self.story.quests.iter().find(|q| q.main() && !q.auto && save.may_begin(q, &r));
+            return match q {
+                Some(q) => to_person(&q.giver),
+                None => home().filter(|_| !save.active.is_empty() || save.lost),
+            };
         };
         let q = self.story.quest(id)?;
         if save.ready(q) {
@@ -521,13 +553,16 @@ impl Saga {
                     Some((b.and_then(|b| b.spot("touch")), self.story.site(s).map_or(String::new(), |s| s.name.clone())))
                 }
                 Goal::Stand(s) if !full && self.story.stand(s).is_some_and(|s| s.at != "here") => Some((self.stand_at(s, p), self.story.stand(s).map_or(String::new(), |s| s.name.clone()))),
+                Goal::Dimension(d) if !full => Dimension::named(d).filter(|d| *d != p.location.dimension).and_then(|d| self.door(p, d)).map(|l| (Some(l), "The portal".into())),
                 _ => None,
             };
             if found.is_some() {
                 return found;
             }
         }
-        None
+        // Nothing of it is in one place, as wood is not. Then the way back is what one may need:
+        // to whoever waits for it, or else to the fire.
+        to_person(&q.ends).filter(|a| a.0.is_some()).or_else(home)
     }
 
     /// Whether somebody is at a place whose middle is known. (The world does not know what
@@ -619,6 +654,13 @@ impl Saga {
         if !news.is_empty() {
             self.tell(p, news);
         }
+        if self.village.near(&p.location, 24.0)
+            && let Some(s) = self.saves.get_mut(&p.uuid).filter(|s| s.lost)
+        {
+            s.lost = false;
+            self.dirty.insert(p.uuid.clone());
+        }
+        self.doors.look(p);
         self.arrive(p, second, now);
         if (second + p.id as u64).is_multiple_of(5) {
             self.prepare(p);
@@ -727,8 +769,8 @@ impl Saga {
     fn guide(&mut self, p: &Player, second: u64) {
         let aim = self.aim(p);
         let Some(save) = self.saves.get(&p.uuid) else { return };
-        // The smoke leads, and no number.
-        let smoke = self.follows_smoke(&p.uuid);
+        // Before the first talk the smoke leads, and no number.
+        let smoke = save.active.contains_key("wake");
         let here = aim.as_ref().and_then(|a| a.0).filter(|l| l.dimension == p.location.dimension);
         let away = here.map(|l| flat(&l, &p.location));
         let lantern = p.held_item.as_ref().is_some_and(|i| i.id == content::LANTERN);
@@ -772,7 +814,15 @@ impl Saga {
                     Some(d) => format!("§b{} blocks {}", (d as i32 / 5) * 5, here.map_or("", |l| compass(&p.location, &l))),
                     None => w.clone(),
                 };
-                lines.push(w);
+                // Where the quest itself does not say whose way that is.
+                let mut way = Vec::new();
+                if let Some((Some(_), name)) = aim.as_ref().filter(|a| away.is_some_and(|d| d >= 5.0) && lines.iter().all(|l| !l.contains(&a.1))) {
+                    way.extend(screens::cut(name, 30).into_iter().map(|l| format!("§7{l}")));
+                }
+                way.push(w);
+                // A long quest does not push the way off the board.
+                lines.truncate(13 - way.len().min(12));
+                lines.extend(way);
             }
             lines.truncate(13);
         }
@@ -823,14 +873,16 @@ impl Saga {
         }
     }
 
-    /// Whether the smoke is what leads a player now: they have not found the Hearth yet.
-    fn follows_smoke(&self, uuid: &str) -> bool {
-        self.saves.get(uuid).is_some_and(|s| !s.away && s.active.contains_key("wake"))
+    /// Whether the smoke leads a player now: they have not found the Hearth yet, or died and came
+    /// back far from it, and what they are at does not lead elsewhere.
+    fn follows_smoke(&self, p: &Player) -> bool {
+        let Some(s) = self.saves.get(&p.uuid).filter(|s| !s.away) else { return false };
+        s.active.contains_key("wake") || s.lost && self.goes(p).is_none_or(|(at, _)| at.is_none_or(|l| self.village.near(&l, 90.0)))
     }
 
     fn blow(&mut self, players: &[Player], now: u64) {
         let fire = self.village.plaza().map(|b| b.middle());
-        let seekers: HashSet<String> = players.iter().filter(|p| self.follows_smoke(&p.uuid)).map(|p| p.uuid.clone()).collect();
+        let seekers: HashSet<String> = players.iter().filter(|p| self.follows_smoke(p)).map(|p| p.uuid.clone()).collect();
         if let Some(fire) = &fire
             && self.beat.is_multiple_of(SECOND)
         {
@@ -838,7 +890,7 @@ impl Saga {
             for p in players.iter().filter(|p| seekers.contains(&p.uuid)) {
                 self.smoke.wisps(fire, p, second, dark());
                 // For whoever cannot make it out.
-                if second.is_multiple_of(HINT) && p.location.dimension == fire.dimension {
+                if second.is_multiple_of(HINT) && self.saves.get(&p.uuid).is_some_and(|s| !s.lost) && p.location.dimension == fire.dimension {
                     p.send_message(&format!("§7§oThe wind brings the smoke from the {}.", compass(&p.location, fire)));
                 }
             }
@@ -1029,6 +1081,7 @@ impl Saga {
         self.village.forget();
         self.places.forget();
         self.people.forget();
+        self.doors.forget();
         self.unshow();
         self.look_round();
     }
@@ -1719,7 +1772,7 @@ impl Plugin for Saga {
     }
 
     fn enable() -> Result<Saga, String> {
-        worlds::storage(&["village", "seed", "place/", "spot/", "old_land", "touched", "chosen"]);
+        worlds::storage(&["village", "seed", "place/", "spot/", "old_land", "touched", "chosen", "door/"]);
         let config = Config::load()?;
         let _ = std::fs::create_dir_all("/quests");
         let story = Saga::read_story("/quests")?;
@@ -1754,6 +1807,8 @@ impl Plugin for Saga {
             hurt: HashMap::new(),
             spoke: HashMap::new(),
             shops: HashSet::new(),
+            doors: Doors::default(),
+            kept: HashMap::new(),
         };
         saga.look_round();
         Ok(saga)
@@ -1786,8 +1841,51 @@ impl Plugin for Saga {
         Outcome::Allow
     }
 
+    fn on_portal(&mut self, entity: Entity, to: Dimension) -> Outcome {
+        if entity.kind == "minecraft:player"
+            && let Some(p) = server::get_player(entity.id)
+        {
+            self.doors.through(&p.uuid, &entity.location, to);
+        }
+        Outcome::Allow
+    }
+
+    fn on_death(&mut self, player: Player, _message: String) -> Outcome {
+        // The lantern shows the way back and the page is the last quest's, so neither is left
+        // behind. (What they had already lies there when a plugin hears of it.)
+        for e in server::entities_near(player.location, 6.0) {
+            let id = e.item.as_ref().and_then(|i| [content::LANTERN, content::PAGE].into_iter().find(|id| i.id == *id));
+            if let Some(id) = id
+                && self.kept.entry(player.uuid.clone()).or_default().insert(id)
+            {
+                e.remove();
+            }
+        }
+        Outcome::Allow
+    }
+
+    fn on_respawn(&mut self, player: Player) -> Outcome {
+        for id in self.kept.remove(&player.uuid).unwrap_or_default() {
+            give(&player, id, 1);
+        }
+        // Whoever has a bed knows where they are.
+        let Some(fire) = self.village.plaza().map(|b| b.middle()) else { return Outcome::Allow };
+        let bed = player.respawn_point().is_some();
+        let far = player.location.dimension == fire.dimension && flat(&player.location, &fire) > 48.0;
+        let save = self.save_of(&player.uuid);
+        if far && !bed && !save.away && save.is_done("wake") && !save.lost {
+            save.lost = true;
+            self.dirty.insert(player.uuid.clone());
+        }
+        if self.follows_smoke(&player) {
+            self.cue(&player, 40, Cue::Say(format!("§7§oYou wake up where it all began. Your head hurts again. But there is smoke going over, and it comes from the {}.", compass(&player.location, &fire))));
+        }
+        Outcome::Allow
+    }
+
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.write_down();
+        self.doors.quit(&player.uuid);
         self.saves.remove(&player.uuid);
         self.panels.forget(player.id);
         self.fights.quit(player.id);

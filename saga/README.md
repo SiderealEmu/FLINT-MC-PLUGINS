@@ -23,7 +23,10 @@ fall away or ask for something from the plain game instead.
   minutes a line says where it comes from.) No number of blocks is shown until you have been there.
 * From then on the side of the screen says what to do, the line above
   the hotbar where, and Maren's Lantern draws a trail of light there. With [Maps](../maps), a star
-  marks the place.
+  marks the place. Where a step has no place of its own, as "gather 16 logs", they lead back to whoever
+  waits for it; where it lies in another dimension, to the portal you went through.
+* Whoever dies and comes back at the world's spawn sees the smoke again until they are at the Hearth, unless their
+  quest leads elsewhere or they have a bed. The lantern and the page of the last quest are not lost.
 * Talk to people by using them. They have something new to say as the story goes on, and some trade.
 * `/saga` (also `/quests`, `/journal`), or using the lantern, opens the journal: story, side quests, echoes, people,
   options. Any quest can be followed; the trail, the board and the trail of light can be turned off.
