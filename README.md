@@ -33,6 +33,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`lastlight`](lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear |
 | [`maps`](maps) | A minimap in the corner, a map that fills the screen with waypoints and zoom, and a live web map, flat and in 3D |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them |
+| [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives |
 | [`saga`](saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels |
@@ -132,7 +133,7 @@ scripted Java client: it builds machines with `/setblock` and checks what they d
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
 Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays forty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
-Pangaea, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
+Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/uniquemobs_bot.py` for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
 `tools/armsmaster_bot.py` for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for

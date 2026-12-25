@@ -286,7 +286,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -478,6 +478,17 @@ dependencies = [
  "feats",
  "flint-plugin 0.67.0",
  "serde_json",
+]
+
+[[package]]
+name = "pastimes"
+version = "0.1.0"
+dependencies = [
+ "feats",
+ "flint-plugin 0.67.0",
+ "serde",
+ "toml",
+ "worlds",
 ]
 
 [[package]]

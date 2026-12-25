@@ -637,6 +637,7 @@ SHAPES = {
     "uniquemobs": [("re", "e", 3, 2, 12, 12), ("re", "k", 5, 5, 6, 7), ("re", "k", 9, 5, 10, 7), ("re", "k", 7, 8, 8, 10), ("re", "E", 3, 11, 12, 12), ("re", "y", 4, 1, 11, 2), ("pt", "r", 7, 1, 8, 1)],
     "waystones": [("re", "g", 4, 1, 11, 11), ("re", "d", 2, 12, 13, 14), ("re", "s", 4, 1, 5, 11), ("po", "c", 7, 3, 8, 3, 9, 6, 8, 9, 7, 9, 6, 6)],
     "wildlands": [("re", "b", 7, 9, 8, 14), ("el", "E", 2, 1, 13, 10), ("el", "e", 3, 1, 10, 7), ("pt", "r", 5, 4, 9, 7, 11, 5)],
+    "pastimes": [("re", "B", 3, 1, 5, 14), ("re", "b", 5, 7, 12, 9), ("re", "b", 10, 9, 12, 14), ("re", "r", 6, 5, 12, 6)],
     "other": [("re", "p", 2, 5, 10, 13), ("el", "p", 4, 2, 8, 6), ("el", "p", 9, 7, 13, 11), ("re", "P", 2, 12, 10, 13)],
     # The item that opens the main menu.
     "menu": [("re", "U", 2, 1, 13, 14), ("re", "y", 2, 1, 13, 1), ("re", "y", 2, 14, 13, 14), ("re", "y", 2, 1, 2, 14), ("re", "y", 13, 1, 13, 14),
@@ -672,7 +673,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles byways compendium create daybreak emberdeep embody emotes essentials fathoms guide=book heft horizons landmarks lastlight maps pangaea saga skills=star skywright testbench tidewright uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles byways compendium create daybreak emberdeep embody emotes essentials fathoms guide=book heft horizons landmarks lastlight maps pangaea pastimes saga skills=star skywright testbench tidewright uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
