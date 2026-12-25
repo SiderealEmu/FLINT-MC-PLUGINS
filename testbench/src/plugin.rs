@@ -48,6 +48,10 @@ struct Place {
 impl Place {
     fn run(&self, command: &str) -> Vec<String> {
         let [x, y, z] = self.at;
+        // (Bedrock's own commands, such as this one, are none that `execute` can run.)
+        if command.starts_with("camera ") {
+            return server::run_command(command);
+        }
         server::run_command(&format!("execute in {} positioned {} {y}.0 {} run {command}", self.dimension, f64::from(x) + 0.5, f64::from(z) + 0.5))
     }
     fn end(&self, id: &str) {

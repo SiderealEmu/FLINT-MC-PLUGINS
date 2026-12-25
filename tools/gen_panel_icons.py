@@ -627,6 +627,7 @@ SHAPES = {
     "torchlight": [("po", "y", 7, 1, 10, 4, 9, 7, 6, 7, 5, 4), ("po", "o", 7, 3, 9, 5, 8, 7, 7, 7, 6, 5), ("re", "b", 6, 8, 9, 14), ("re", "B", 6, 8, 7, 14), ("pt", "y", 2, 3, 13, 3, 1, 7, 14, 7, 3, 11, 12, 11)],
     "embody": [("re", "u", 3, 1, 12, 7), ("re", "b", 3, 7, 7, 12), ("re", "b", 8, 7, 12, 12), ("re", "B", 7, 7, 8, 11), ("re", "g", 3, 12, 6, 14), ("re", "g", 9, 12, 12, 14), ("re", "d", 3, 14, 6, 14), ("re", "d", 9, 14, 12, 14)],
     "essentials": [("po", "b", 2, 12, 8, 6, 10, 8, 4, 14), ("re", "s", 7, 2, 13, 6), ("re", "g", 7, 5, 13, 7), ("re", "s", 6, 3, 7, 5)],
+    "farsight": [("po", "b", 9, 2, 13, 6, 9, 10, 5, 6), ("po", "o", 6, 5, 10, 9, 5, 14, 1, 10), ("li", "y", 5, 6, 9, 10), ("li", "y", 9, 2, 13, 6), ("pt", "c", 11, 3, 12, 4)],
     "fathoms": [("el", "o", 2, 1, 13, 11), ("re", "o", 3, 10, 12, 13), ("re", "b", 2, 12, 13, 14), ("re", "B", 1, 5, 2, 8), ("re", "B", 13, 5, 14, 8), ("el", "b", 4, 3, 11, 10), ("el", "c", 5, 4, 10, 9), ("pt", "w", 6, 5, 7, 5, 6, 6)],
     "landmarks": [("re", "g", 4, 4, 11, 14), ("re", "s", 3, 2, 4, 5), ("re", "s", 7, 2, 8, 5), ("re", "s", 11, 2, 12, 5), ("re", "s", 3, 5, 12, 6), ("re", "d", 7, 10, 8, 14), ("re", "y", 7, 7, 8, 8)],
     "lastlight": [("el", "P", 1, 9, 14, 14), ("re", "P", 3, 9, 12, 11), ("po", "p", 1, 10, 8, 8, 14, 10, 8, 12), ("po", "y", 8, 0, 9, 3, 12, 4, 9, 5, 8, 8, 7, 5, 4, 4, 7, 3), ("pt", "w", 8, 4, 7, 4, 8, 3, 8, 5)],
@@ -680,7 +681,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles byways caldera compendium create daybreak emberdeep embody emotes essentials fathoms guide=book handiwork heft homegrown horizons landmarks lastlight maps pangaea pastimes saga skills=star skywright testbench tidewright torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles byways caldera compendium create daybreak emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown horizons landmarks lastlight maps pangaea pastimes saga skills=star skywright testbench tidewright torchlight uniquemobs waystones "
          "whatsit=find wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 
