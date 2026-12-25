@@ -26,7 +26,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`embody`](embody) | See your own body, legs and armor when you look down; `/body` turns it off for you | 1 |
 | [`emotes`](emotes) | Bedrock players open the main menu with an emote (needs `guide`) | 1 |
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands | 3 |
-| [`farsight`](farsight) | A spyglass with several strengths, changed by sneaking while you look through it, and a zoom without one in creative mode | – |
+| [`farsight`](farsight) | A spyglass with several strengths, changed by sneaking while you look through it, and a zoom without one in creative mode | 1 |
 | [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there | 2 |
 | [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it | 6 |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner | 3 |
