@@ -234,6 +234,15 @@ impl Tempest {
         self.tools.beat(&self.sky, &self.season, now);
         self.griefing = server::game_rule("mob_griefing").is_none_or(|v| v != "false");
         self.ash.retain(|_, (since, _)| now < *since + ASH_LASTS);
+        if now / 20 % 10 == 1 {
+            // Saga's village says where it is when asked.
+            let at = server::ask("saga", "hearth", "").ok().flatten();
+            let fire = at.as_deref().and_then(|at| match at.split(' ').collect::<Vec<_>>()[..] {
+                [d, x, _, z] => Spare::read(&format!("{d} {x} {z} {HEARTH}")),
+                _ => None,
+            });
+            self.spare.insert("saga hearth".into(), fire.into_iter().collect());
+        }
         if now / 20 % 60 == 0 {
             self.save();
         }
@@ -249,17 +258,7 @@ impl Tempest {
             }
             there
         });
-        let mut spare: Vec<Spare> = self.spare.values().flatten().copied().collect();
-        // Saga's village says where it is when asked.
-        if feet.iter().any(|f| !self.twisters.contains_key(&f.storm)) {
-            let at = server::ask("saga", "hearth", "").ok().flatten();
-            let fire = at.as_deref().and_then(|at| match at.split(' ').collect::<Vec<_>>()[..] {
-                [d, x, _, z] => Spare::read(&format!("{d} {x} {z} {HEARTH}")),
-                _ => None,
-            });
-            spare.extend(fire);
-            self.spare.insert("saga hearth".into(), fire.into_iter().collect());
-        }
+        let spare: Vec<Spare> = self.spare.values().flatten().copied().collect();
         for f in feet {
             let t = self.twisters.entry(f.storm).or_insert_with(|| Twister::new(Dimension::Overworld, self.base));
             t.beat(&f, &self.cfg, (&self.spawn, &spare), self.griefing, now, &mut self.dice);
@@ -446,7 +445,9 @@ impl Plugin for Tempest {
         self.spin(now, &folk);
         if now % feel::BEAT == 0 {
             self.feel(now, &folk);
-            self.bolts.beat(now);
+            let spare: Vec<Spare> = self.spare.values().flatten().copied().collect();
+            let (cfg, spawn) = (&self.cfg, &self.spawn);
+            self.bolts.beat(now, |at| ground::spared(cfg, spawn, &spare, at.x, at.z));
             if let Some((at, until)) = self.devil {
                 ground::whirl(&at, now);
                 self.devil = (now < until).then_some((at.offset(0.12, 0.0, 0.05), until));

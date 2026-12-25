@@ -6,7 +6,7 @@ allow_flight = true.
 
     python3 tools/tempest_bot.py <flint tools folder> <host> <port> <outdir>
 
-It takes about three minutes.
+It takes about six minutes.
 """
 
 import json
@@ -119,7 +119,7 @@ def main():
     run("tempest end", "tempest wind 0", f"setblock {FAR + 3} {Y} {FAR + 3} air", wait=2.0)
 
     # A tornado takes a wooden house, and leaves stone and chests.
-    run(f"gamemode creative {NAME}", f"fill {FAR - 12} {Y} {FAR - 12} {FAR + 12} {Y} {FAR + 12} oak_planks", f"fill {FAR - 40} {Y} {FAR - 40} {FAR - 13} {Y} {FAR - 13} oak_planks", f"setblock {FAR} {Y + 1} {FAR} chest", f"fill {FAR + 14} {Y} {FAR + 14} {FAR + 30} {Y} {FAR + 30} iron_block")
+    run(f"gamemode creative {NAME}", f"fill {FAR - 40} {Y} {FAR + 14} {FAR + 13} {Y} {FAR + 40} oak_planks", f"fill {FAR - 40} {Y} {FAR - 40} {FAR + 40} {Y} {FAR + 13} oak_planks", f"setblock {FAR} {Y + 1} {FAR} chest", f"fill {FAR + 14} {Y} {FAR + 14} {FAR + 30} {Y} {FAR + 30} iron_block")
     planks, iron = count("oak_planks", 40, 1), count("iron_block", 40, 1)
     # It goes where it likes, so pigs stand all around.
     pigs = [f"summon pig {FAR + x} {Y + 1} {FAR + z} {{Tags:[flier]}}" for x in (-16, 0, 8, 16) for z in (-16, 4, 16)]
@@ -140,6 +140,21 @@ def main():
     run("tempest end", wait=26.0)
     gone = run("execute if entity @e[type=item_display]")
     expect("passed" not in gone.lower(), f"it is gone at the end ({gone[:80]})")
+
+    # Round the world's spawn all stays as it is, animals too.
+    run(f"tp {NAME} 0.5 {Y} 0.5", "kill @e[tag=flier]", wait=2.0)
+    op.pos = [0.5, Y, 0.5]
+    run(f"fill -20 {Y} -20 20 {Y} 20 oak_planks", *(f"summon pig {x} {Y + 1} {x} {{Tags:[homely]}}" for x in (-8, 0, 8)), "tempest make tornado 3 90")
+    high, rings = Y, 0
+    for _ in range(60):
+        op.pump(1.0)
+        y = re.findall(r"(-?\d+\.\d+)d", run(f"execute positioned 0 {Y + 200} 0 run data get entity @e[tag=homely,limit=1,sort=nearest] Pos", wait=0))
+        if len(y) > 1:
+            high = max(high, float(y[1]))
+        rings = max(rings, int(number("execute if entity @e[type=item_display]") or 0))
+    whole = number(f"fill -20 {Y} -20 20 {Y} 20 structure_void replace oak_planks")
+    expect(rings >= 14 and whole == 41 * 41 and high < Y + 4, f"a place that is spared stays whole ({rings}, {whole}, {high - Y})")
+    run("tempest end", f"fill -20 {Y} -20 20 {Y} 20 air", wait=1.0)
     print(f"{sum(RESULTS)}/{len(RESULTS)} passed")
     sys.exit(0 if all(RESULTS) else 1)
 

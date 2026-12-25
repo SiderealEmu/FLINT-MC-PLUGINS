@@ -23,7 +23,8 @@ storms of Tempest's.
 
 `plugins/tempest/config.toml` says how often storms form, which kinds never do, what the weather does to players, and
 what a tornado may tear up (`tears = "all"`, `"nature"` or `"nothing"`). It tears nothing up near the world's spawn, in the places
-under `spare`, or while the game rule `mob_griefing` is off.
+under `spare`, or while the game rule `mob_griefing` is off. In those places the
+lightning Tempest sends starts no fires either.
 
 `/tempest` (operators) tells what there is. `/tempest make sandstorm 5 200` makes one here for 5 minutes, 200 blocks to
 each side; `/tempest send thunderstorm` has one come; `/tempest show` goes through them all; `/tempest end` ends it all;

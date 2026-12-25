@@ -50,10 +50,11 @@ impl Bolts {
         }
     }
 
-    pub fn beat(&mut self, now: u64) {
+    /// `spared` says where a flash is only to be seen: no fire, no harm.
+    pub fn beat(&mut self, now: u64, spared: impl Fn(&Location) -> bool) {
         self.due.retain(|(when, at)| {
             if now >= *when {
-                server::strike_lightning(*at, false);
+                server::strike_lightning(*at, spared(at));
                 return false;
             }
             let _ = server::spawn_particle("minecraft:electric_spark", at.offset(0.0, 0.6, 0.0), 5, Vec3::new(0.3, 0.5, 0.3), 0.05, None);
