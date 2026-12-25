@@ -39,18 +39,14 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
-      FLINT_TESTED: e3bc157f
+      FLINT_TESTED: 5d8d2f82
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork: until Wilson has decided about it.
       HOLD_BACK: testbench handiwork
-      # Plugins whose newest version needs a Flint that is not public yet, as name=commit: the version
-      # of that commit goes out instead. create, essentials, skills, skywright: from 0.1.12, 0.1.3, 0.1.4 and 0.1.6 on they need 0.115.
-      OLDER: >-
-        create=5d5974782cbc76f61d383d0dfd6b38b68167872f
-        essentials=f2edb46055b7977f3a9b6f5c65c017b1caa7af0e
-        skills=f2edb46055b7977f3a9b6f5c65c017b1caa7af0e
-        skywright=f2edb46055b7977f3a9b6f5c65c017b1caa7af0e
+      # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
+      # them: the version of that commit goes out instead.
+      OLDER: ""
     steps:
       - uses: actions/checkout@v4
 
