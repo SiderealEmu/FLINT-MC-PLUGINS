@@ -1,8 +1,8 @@
 [package]
 name = "uniquemobs"
-version = "0.1.4"
+version = "0.2.1"
 edition = "2024"
-description = "Unique Mobs for Flint: zombies and skeletons with their own faces and clothes, and mini-bosses with gear, traits and loot"
+description = "Unique Mobs for Flint: zombies and skeletons with their own faces and clothes, spiders and creepers with shapes and habits of their own, and mini-bosses with gear, traits and loot"
 authors = ["Flint MC plugins"]
 license = "MIT"
 

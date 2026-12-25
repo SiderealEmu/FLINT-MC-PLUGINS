@@ -1,0 +1,35 @@
+//! Caldera: volcanoes that erupt.
+//!
+//! - `files`: the volcanoes, drawn by `tools/caldera/gen.py`; `content`: how many there are, and smoke and sounds
+//! - `flow`: which way lava goes
+//! - `land`: what the ground is made of, and changing it
+//! - `eruption`: one eruption from the first tremor until the lava is cold
+//! - `show`: what of it is seen, heard and felt
+//! - `mountains`: the volcanoes the plugin knows
+//! - `config`, `advancements`, `rng`: `config.toml`, the advancements, the dice
+//! - `plugin`: events, chance and commands
+
+pub mod advancements;
+pub mod config;
+pub mod content;
+pub mod eruption;
+pub mod files;
+pub mod flow;
+pub mod land;
+pub mod mountains;
+pub mod plugin;
+pub mod rng;
+pub mod show;
+
+/// (These crates are built for another version of Flint's API.)
+#[path = "../../feats/src/lib.rs"]
+#[allow(dead_code)]
+pub mod feats;
+#[path = "../../worlds/src/lib.rs"]
+#[allow(dead_code)]
+mod worlds;
+
+pub const ID: &str = "caldera";
+
+flint_plugin::export!(plugin::Caldera);
+impact::stated!();

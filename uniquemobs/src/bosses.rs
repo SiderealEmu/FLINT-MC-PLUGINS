@@ -32,6 +32,8 @@ pub enum Skill {
     BigBang,
     /// Throws fireballs.
     Fireball,
+    /// All that `weaver` has it do.
+    Weaver,
 }
 
 /// A mini-boss.
@@ -55,6 +57,13 @@ pub struct Kind {
     pub particle: &'static str,
     /// For the bestiary.
     pub about: &'static str,
+}
+
+impl Kind {
+    /// The mob the command calls. One that comes from no monster has a body of its own.
+    pub fn mob(&self) -> String {
+        self.from.first().map_or_else(|| format!("{ID}:{}", self.id), |m| format!("minecraft:{m}"))
+    }
 }
 
 #[derive(Debug)]
@@ -219,6 +228,21 @@ pub static KINDS: &[Kind] = &[
         particle: "minecraft:smoke",
         about: "A huge blast on a long fuse. When it hisses, run.",
     },
+    Kind {
+        id: "dreadweave",
+        title: "Dread Weaver",
+        // It comes by a chance of its own (`[creatures]` in the config), in place of a spider.
+        from: &[],
+        health: 160.0,
+        damage: 7.0,
+        speed: 0.31,
+        scale: 2.4,
+        geared: false,
+        weapon: Some(Weapon { item: "minecraft:iron_sword", name: "Weaver's Fang", enchants: &[("minecraft:sharpness", 4), ("minecraft:bane_of_arthropods", 3), ("minecraft:unbreaking", 3)] }),
+        skills: &[Skill::PoisonHit, Skill::Weaver],
+        particle: "minecraft:crimson_spore",
+        about: "A spider as large as a house. It webs you, leaps, and drops from the ceiling. Get out of the rings, and shoot it down from its thread.",
+    },
 ];
 
 /// Something any mini-boss may have on top.
@@ -337,7 +361,7 @@ impl Make {
         match t {
             Trait::Venomous => melee && !skills.contains(&Skill::PoisonHit),
             Trait::Vampiric | Trait::Brute | Trait::Frosty => melee,
-            Trait::Blinking => !skills.contains(&Skill::BigBang),
+            Trait::Blinking => !skills.contains(&Skill::BigBang) && !skills.contains(&Skill::Weaver),
             _ => true,
         }
     }
@@ -483,7 +507,12 @@ impl Make {
                 out.push(piece.lore(&format!("§7Taken from a {} {}", TIER_NAMES[t], self.kind().title)));
             }
         }
-        if rng.chance([0.12, 0.3, 0.7][t] * loot) {
+        if self.does(Skill::Weaver) {
+            out.push(ItemStack::new("minecraft:cobweb", rng.between(2, 3 + self.tier)));
+            out.push(ItemStack::new("minecraft:string", rng.between(6, 12)));
+            out.push(ItemStack::new("minecraft:diamond", rng.between(1, 1 + self.tier)));
+        }
+        if rng.chance(if self.does(Skill::Weaver) { [0.4, 0.7, 1.0][t] } else { [0.12, 0.3, 0.7][t] } * loot) {
             out.extend(self.weapon().map(|w| w.lore(&format!("§7Taken from a {} {}", TIER_NAMES[t], self.kind().title))));
         }
         out

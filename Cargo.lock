@@ -56,6 +56,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "caldera"
+version = "0.1.1"
+dependencies = [
+ "flint-plugin 0.126.0",
+ "impact",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -204,7 +215,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fathoms"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "crowd",
  "dims",
@@ -329,6 +340,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.126.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5e9d7fc1e24548eb9aeb8e76036b00da2681f31b#5e9d7fc1e24548eb9aeb8e76036b00da2681f31b"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -346,7 +365,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.24"
+version = "0.1.25"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
@@ -624,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
  "crowd",
  "dims",
@@ -717,7 +736,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "skills"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "dims-115",
  "feats-115",
@@ -868,7 +887,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "uniquemobs"
-version = "0.1.4"
+version = "0.2.1"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",
@@ -940,7 +959,7 @@ dependencies = [
 
 [[package]]
 name = "wildlands"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "feats",
  "flate2",
