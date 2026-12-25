@@ -80,9 +80,8 @@ fn free(at: &Location) -> bool {
     [feet, feet.offset(0, 1, 0)].iter().all(|p| !solid(&server::get_block(*p)))
 }
 
-fn burns(at: BlockPos) -> bool {
-    let b = server::get_block(at);
-    id_of(&b).ends_with("campfire") && block_property(&b, "lit") == Some("true")
+fn burns(block: &str) -> bool {
+    id_of(block).ends_with("campfire") && block_property(block, "lit") == Some("true")
 }
 
 /// The campfire nearest to a place, burning or not.
@@ -191,15 +190,19 @@ impl Pastimes {
     }
 
     /// Somebody clicked a block that may be a seat.
-    fn sit_on(&mut self, p: &Player, at: BlockPos) -> bool {
-        if !self.cfg.sit || p.location.distance(&at.center()) > REACH || server::storage_get(&format!("{OFF}{}", p.uuid)).is_some() {
+    fn sit_on(&mut self, p: &Player, at: BlockPos, block: &str) -> bool {
+        if !self.cfg.sit || p.location.distance(&at.center()) > REACH {
+            return false;
+        }
+        // Most blocks are none, which costs nothing to see: the server is asked only about the others.
+        let Some(seat) = seats::find(at, block, &self.cfg, server::get_block, solid) else { return false };
+        if server::storage_get(&format!("{OFF}{}", p.uuid)).is_some() {
             return false;
         }
         // Somebody in a boat or on a horse stays there.
         if server::vehicle(p.id).is_some() && !self.seats.contains_key(&p.id) {
             return false;
         }
-        let Some(seat) = seats::find(at, &self.cfg, server::get_block, solid) else { return false };
         if let Some((who, _)) = self.seats.iter().find(|(_, s)| s.block.as_ref().is_some_and(|(b, _)| *b == at)) {
             if *who != p.id {
                 p.send_action_bar("§7Somebody sits here");
@@ -213,7 +216,7 @@ impl Pastimes {
         let (x, _, z) = way.step();
         let f = seats::forward(seat.kind);
         let top = Location { y: at.y as f64 + seat.high, ..middle }.offset(x as f64 * f, 0.0, z as f64 * f);
-        if self.seat(p, top, seats::yaw(way), Some((at, id_of(&server::get_block(at)).to_string())), fire) {
+        if self.seat(p, top, seats::yaw(way), Some((at, id_of(block).to_string())), fire) {
             let on = if seat.kind == Kind::Carpet { "minecraft:block.wool.step" } else { "minecraft:block.wood.step" };
             sound(on, top, 0.5, 0.8);
         }
@@ -275,7 +278,7 @@ impl Pastimes {
     /// What a fire does for somebody who sits at it, once a second.
     fn warm(&mut self, who: i32, age: u64) {
         let every = self.cfg.warmth_seconds as u64;
-        let Some(fire) = self.seats[&who].fire.filter(|f| every > 0 && burns(*f)) else { return };
+        let Some(fire) = self.seats[&who].fire.filter(|f| every > 0 && burns(&server::get_block(*f))) else { return };
         let Some(p) = server::get_player(who) else { return };
         let company = self.seats.iter().any(|(w, s)| *w != who && s.fire == Some(fire));
         if company {
@@ -294,8 +297,8 @@ impl Pastimes {
 
     // ---------- the rest ----------
 
-    fn poke(&mut self, p: &Player, at: BlockPos) -> bool {
-        if !burns(at) {
+    fn poke(&mut self, p: &Player, at: BlockPos, block: &str) -> bool {
+        if !burns(block) {
             return false;
         }
         if self.rested(p) {
@@ -408,7 +411,7 @@ impl Pastimes {
     }
 
     /// What an empty hand does to a block. True when it did something.
-    fn touch(&mut self, p: &Player, at: BlockPos) -> bool {
+    fn touch(&mut self, p: &Player, at: BlockPos, block: &str) -> bool {
         if p.sneaking {
             let feet = p.location.offset(0.0, -0.1, 0.0).block();
             if self.cfg.sit_on_ground && at == feet && p.location.pitch > 55.0 && server::vehicle(p.id).is_none() {
@@ -419,12 +422,11 @@ impl Pastimes {
             }
             return false;
         }
-        let block = server::get_block(at);
         if self.cfg.read && block == "minecraft:bookshelf" {
             self.leaf(p, at);
             return true;
         }
-        self.cfg.harvest && self.harvest(p, at, &block) || self.sit_on(p, at)
+        self.cfg.harvest && self.harvest(p, at, block) || self.sit_on(p, at, block)
     }
 }
 
@@ -495,23 +497,22 @@ impl Plugin for Pastimes {
             // The game asks for the other hand with the same click.
             return if self.used.get(&player.id).is_some_and(|t| now <= t + 1) { Outcome::Cancel } else { Outcome::Allow };
         }
+        // Asked for once, as clicks come by the dozen and most of them are none of ours.
+        let b = server::get_block(at);
         let did = match item.as_ref().map(|i| i.id.as_str()) {
-            None => self.touch(&player, at),
-            Some("minecraft:stick") => self.cfg.poke && !player.sneaking && self.poke(&player, at),
-            Some(hoe) if hoe.ends_with("_hoe") => self.cfg.harvest && !player.sneaking && self.harvest(&player, at, &server::get_block(at)),
+            None => self.touch(&player, at, &b),
+            Some("minecraft:stick") => self.cfg.poke && !player.sneaking && self.poke(&player, at, &b),
+            Some(hoe) if hoe.ends_with("_hoe") => self.cfg.harvest && !player.sneaking && self.harvest(&player, at, &b),
             // Nothing else to do on a chair, and a hand is seldom empty on the road.
-            Some(tool) if idle_on_seats(tool) => !player.sneaking && self.sit_on(&player, at),
+            Some(tool) if idle_on_seats(tool) => !player.sneaking && self.sit_on(&player, at, &b),
             _ => false,
         };
         if did {
             self.used.insert(player.id, now);
             return Outcome::Cancel;
         }
-        if self.cfg.double_doors {
-            let b = server::get_block(at);
-            if doors::is_door(&b) {
-                self.after(1, Later::Fellow { door: at, open: doors::is_open(&b) });
-            }
+        if self.cfg.double_doors && doors::is_door(&b) {
+            self.after(1, Later::Fellow { door: at, open: doors::is_open(&b) });
         }
         Outcome::Allow
     }
