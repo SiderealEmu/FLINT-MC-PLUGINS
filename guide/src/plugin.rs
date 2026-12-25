@@ -20,9 +20,9 @@ macro_rules! icons {
 
 /// A picture for each plugin with a page of ours, and one for the others.
 /// `tools/gen_panel_icons.py` draws them.
-const ICONS: [(&str, &[u8]); 30] = icons![
+const ICONS: [(&str, &[u8]); 31] = icons![
     "armsmaster" "biometitles" "byways" "compendium" "create" "daybreak" "emberdeep" "embody" "emotes" "essentials" "fathoms" "guide" "handiwork" "heft" "horizons" "landmarks" "lastlight" "maps" "pangaea" "pastimes" "saga" "skills" "skywright"
-    "testbench" "tidewright" "uniquemobs" "waystones" "whatsit" "wildlands" "other"
+    "testbench" "tidewright" "torchlight" "uniquemobs" "waystones" "whatsit" "wildlands" "other"
 ];
 
 /// The plugin that tells of emotes, and the topic it does so on (with the player's uuid).

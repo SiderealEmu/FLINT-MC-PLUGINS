@@ -334,7 +334,7 @@ pub async fn majesty(s: Stage) -> bool {
         s.shout(guards[0], "ARISE!");
         s.sound("ui.toast.challenge_complete", &l, 0.8, 1.1);
         s.wait(30).await;
-        let name = s.p().name;
+        let name = s.p().name.clone();
         s.say(guards[0], &format!("Arise, {name}, Knight of the Egg. It's mostly a ceremonial thing.")).await;
         s.give(ItemStack::new("minecraft:egg", 1).named("§6Order of the Egg").lore("§7By appointment to Her Majesty").components("{\"minecraft:enchantment_glint_override\":1b}"));
         s.gift("gold_ingot", 4);

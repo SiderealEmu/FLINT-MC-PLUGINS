@@ -42,8 +42,8 @@ jobs:
       FLINT_TESTED: e3bc157f
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
-      # things out while the plugins are built.
-      HOLD_BACK: testbench
+      # things out while the plugins are built. torchlight: until a public Flint has plugin API 0.113.
+      HOLD_BACK: testbench torchlight
     steps:
       - uses: actions/checkout@v4
 
@@ -71,6 +71,18 @@ jobs:
             | jq -r '.packages[] | select(any(.targets[]; .kind | index("cdylib"))) | "\(.name) \(.version)"' \
             | while read -r name version; do
                 case " $HOLD_BACK " in *" $name "*) echo "$name stays out of this release"; continue;; esac
+                for older in $OLDER; do
+                  case "$older" in "$name="*) ;; *) continue;; esac
+                  # (In a folder of its own, with what it was built with then.)
+                  commit=${older#*=}
+                  git fetch --depth 1 origin "$commit" < /dev/null
+                  git worktree add --detach "$RUNNER_TEMP/older-$name" "$commit" < /dev/null
+                  (cd "$RUNNER_TEMP/older-$name" && cargo build --release --locked --target wasm32-wasip2 -p "$name" --target-dir target < /dev/null)
+                  version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$RUNNER_TEMP/older-$name/$name/Cargo.toml" | head -1)
+                  cp "$RUNNER_TEMP/older-$name/target/wasm32-wasip2/release/${name//-/_}.wasm" "dist/${name}-${version}.wasm"
+                  echo "$name goes out as $version"
+                  continue 2
+                done
                 file="target/wasm32-wasip2/release/${name//-/_}.wasm"
                 test -f "$file" || { echo "::error::$file was not built"; exit 1; }
                 cp "$file" "dist/${name}-${version}.wasm"

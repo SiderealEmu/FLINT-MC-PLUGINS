@@ -5,7 +5,7 @@
 //! it, or nobody would see black smoke in a black sky. (The game's own smoke is
 //! sent to nobody farther than 32 blocks from it, and Bedrock draws it shorter still.)
 
-use crate::land::flat;
+use crate::land::{Watch, flat};
 use flint_plugin::prelude::*;
 use std::collections::{HashMap, HashSet};
 
@@ -30,6 +30,14 @@ const PAST: f64 = 44.0;
 const SHORT: f64 = 60.0;
 /// How high above the trees it drifts, far from the fire.
 const ABOVE: f64 = 13.0;
+
+/// So many lumps go on at each look, however slow the server is.
+const FEW: usize = 6;
+/// If more than this have to, they leave no crumbs. (One player's smoke has some 60 in all.)
+const MANY: usize = 70;
+
+/// So many smokes are gone through at each look.
+const AT_ONCE: usize = 6;
 
 /// Which way it blows.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,6 +123,26 @@ fn embers(n: i64, s: f64) -> Option<&'static str> {
     (s < 30.0 || n % 2 == 0).then(|| three[n.rem_euclid(3) as usize])
 }
 
+/// Which part of the way of the smoke somebody at a place could see, as the least and the most of it.
+fn span(w: &Wind, fire: &Location, l: &Location) -> Option<(f64, f64)> {
+    let along = ((l.x - fire.x) * w.x + (l.z - fire.z) * w.z).clamp(0.0, w.reach);
+    // (It strays from its middle by some blocks, and climbs before it goes anywhere.)
+    (w.off(fire, l) < SHOWN + 10.0).then(|| (along - SHOWN - 10.0, along + SHOWN + 10.0 + CLIMB + BEND))
+}
+
+/// A lump that has to go on, or to appear.
+struct Hop {
+    key: (u32, i64),
+    s: f64,
+    length: f64,
+    to: Location,
+    cell: (i32, i32, i32),
+    y: f64,
+    top: f64,
+    /// For how many looks it has been where it is.
+    waited: u64,
+}
+
 struct Puff {
     entity: i32,
     ember: Option<i32>,
@@ -122,6 +150,8 @@ struct Puff {
     y: f64,
     /// The top of the land or the trees under it.
     top: Option<f64>,
+    /// The look at which it came here.
+    since: u64,
 }
 
 pub struct Smoke {
@@ -133,6 +163,10 @@ pub struct Smoke {
     crumbs: Vec<(u64, i32)>,
     /// What is no part of it.
     other: HashSet<i32>,
+    /// How high the land and its trees are, by squares of four blocks, and when that was looked up.
+    tops: HashMap<(i32, i32), (u64, Option<f64>)>,
+    /// Where is still to be looked for what the world kept, one place at each look.
+    unswept: Vec<crowd::Ball>,
     moulds: Moulds,
 }
 
@@ -196,7 +230,7 @@ impl Moulds {
 
 impl Smoke {
     pub fn new() -> Smoke {
-        Smoke { crumbs: Vec::new(), strays: Vec::new(), next: 1, puffs: HashMap::new(), other: HashSet::new(), moulds: Moulds::default() }
+        Smoke { crumbs: Vec::new(), strays: Vec::new(), next: 1, puffs: HashMap::new(), other: HashSet::new(), unswept: Vec::new(), tops: HashMap::new(), moulds: Moulds::default() }
     }
 
     /// Whether something happens to it in this tick.
@@ -211,6 +245,7 @@ impl Smoke {
             return;
         }
         let round = now / STRIDE;
+        let watch = Watch::start();
         self.crumbs.retain(|(since, id)| {
             if now < since + 6 {
                 return true;
@@ -235,15 +270,20 @@ impl Smoke {
             }
         }
         let winds: Vec<(u32, Wind)> = std::iter::once((0, home)).chain(self.strays.iter().map(|s| (s.2, s.1))).collect();
+        // With many of them only some are gone through at each look: their lumps rest longer.
+        let share = 1 + (winds.len() / AT_ONCE) as u64;
+        let turn = |id: u32| (round + id as u64).is_multiple_of(share);
         let mut kept: HashSet<(u32, i64)> = HashSet::new();
-        for (id, w) in &winds {
+        let mut hops: Vec<Hop> = Vec::new();
+        for (id, w) in winds.iter().filter(|w| turn(w.0)) {
             let length = w.length();
+            let spans: Vec<(f64, f64)> = there.iter().filter_map(|p| span(w, &fire, &p.location)).collect();
             // One comes after the other at `GAP` and an offset of its own.
             let each = GAP;
             let newest = (round as f64 * HOP / REST as f64 / each).ceil() as i64 + 1;
             for n in newest - (length / each) as i64 - 3..=newest {
                 let s = come(round, n);
-                if !(0.0..length).contains(&s) {
+                if !(0.0..length).contains(&s) || !spans.iter().any(|(a, b)| (*a..=*b).contains(&s)) {
                     continue;
                 }
                 let (x, up, z) = drift(w, n, s);
@@ -254,8 +294,19 @@ impl Smoke {
                 let old = self.puffs.get(&(*id, n));
                 // What is under it is looked up now and then, not all at once.
                 let under = match old {
-                    Some(o) if !(round + n as u64).is_multiple_of(6) => o.top,
-                    _ => top(&at),
+                    Some(o) if !(round / share + n as u64).is_multiple_of(6) => o.top,
+                    // (Those that are still to come ask for the same land again and again.)
+                    _ => {
+                        let cell = (at.x.floor() as i32 >> 2, at.z.floor() as i32 >> 2);
+                        match self.tops.get(&cell).filter(|t| t.0 + 24 > round) {
+                            Some(t) => t.1,
+                            None => {
+                                let y = top(&at);
+                                self.tops.insert(cell, (round, y));
+                                y
+                            }
+                        }
+                    }
                 };
                 let Some(under) = under else { continue };
                 let (far, straight) = bend(s);
@@ -264,35 +315,39 @@ impl Smoke {
                 let over = under + ABOVE + up - straight;
                 let want = (rise + (over - rise) * blown).max(if far > 6.0 { under + 7.0 } else { rise });
                 // It goes over a hill in time.
-                let y = old.map_or(want, |o| if far > 0.0 { o.y + (want - o.y).clamp(-0.35, 0.35) } else { want });
+                let y = old.map_or(want, |o| if far > 0.0 { o.y + (want - o.y).clamp(-0.35 * share as f64, 0.35 * share as f64) } else { want });
                 // Blocks keep to the grid.
                 let cell = (at.x.floor() as i32, y.round() as i32, at.z.floor() as i32);
                 let key = (*id, n);
                 kept.insert(key);
+                let mut waited = REST;
                 if let Some(p) = self.puffs.get_mut(&key) {
                     (p.y, p.top) = (y, Some(under));
-                    if !(round as i64 + n * 7).rem_euclid(REST as i64).eq(&0) || p.at == cell {
+                    waited = round.saturating_sub(p.since);
+                    // One whose turn it was, and that had to wait, goes as soon as it can.
+                    if (round as i64 + n * 7).rem_euclid(REST as i64) != 0 && waited <= REST || p.at == cell {
                         continue;
                     }
                 }
                 let to = Location { x: cell.0 as f64 + 0.5, y: cell.1 as f64 + 0.5, z: cell.2 as f64 + 0.5, yaw: 0.0, pitch: 0.0, ..at };
-                if let Ok(entity) = self.moulds.puff(look(n, s, length), to, n, false) {
-                    let ember = embers(n, s).filter(|_| dark).and_then(|m| self.moulds.puff(m, to, n, true).ok());
-                    if let Some(old) = self.puffs.insert(key, Puff { entity, ember, at: cell, y, top: Some(under) }) {
-                        old.remove();
-                        let was = Location { x: old.at.0 as f64 + 0.5, y: old.at.1 as f64 + 0.5, z: old.at.2 as f64 + 0.5, ..to };
-                        if let Ok(c) = self.moulds.puff(if n % 2 == 0 { "saga:smoke_crumbs_a_dark" } else { "saga:smoke_crumbs_b_dark" }, was, n / 2, false) {
-                            self.crumbs.push((now, c));
-                        }
-                    }
-                }
+                hops.push(Hop { key, s, length, to, cell, y, top: under, waited });
             }
+        }
+        // Many players who are lost in different places have a smoke each, and all of that is too
+        // much for a server: whatever waited longest goes on, and the rest when there is time.
+        hops.sort_by_key(|h| std::cmp::Reverse(h.waited));
+        let crowded = hops.len() > MANY;
+        for (done, h) in hops.iter().enumerate() {
+            if done >= FEW && watch.is_over() {
+                break;
+            }
+            self.hop(h, now, round, dark, !crowded);
         }
         // A wind that has turned takes its smoke away bit by bit.
         let turned = |k: &(u32, i64)| winds.iter().all(|(id, _)| *id != k.0);
         let mut hurry = 2;
         for (_, p) in self.puffs.extract_if(|k, _| {
-            if kept.contains(k) {
+            if kept.contains(k) || !turn(k.0) && !turned(k) {
                 return false;
             }
             if turned(k) {
@@ -304,7 +359,27 @@ impl Smoke {
             p.remove();
         }
         if round.is_multiple_of(50) {
-            self.sweep(&there);
+            self.tops.retain(|_, t| t.0 + 24 > round);
+            let places: Vec<Location> = there.iter().map(|p| p.location).collect();
+            self.unswept = crowd::balls(&places, SHOWN + 24.0);
+        }
+        if let Some(b) = self.unswept.pop() {
+            self.sweep(&b);
+        }
+    }
+
+    /// Takes a lump to its next place. `bursts`: it leaves crumbs behind.
+    fn hop(&mut self, h: &Hop, now: u64, round: u64, dark: bool, bursts: bool) {
+        let n = h.key.1;
+        let Ok(entity) = self.moulds.puff(look(n, h.s, h.length), h.to, n, false) else { return };
+        let ember = embers(n, h.s).filter(|_| dark).and_then(|m| self.moulds.puff(m, h.to, n, true).ok());
+        let Some(old) = self.puffs.insert(h.key, Puff { entity, ember, at: h.cell, y: h.y, top: Some(h.top), since: round }) else { return };
+        old.remove();
+        if bursts {
+            let was = Location { x: old.at.0 as f64 + 0.5, y: old.at.1 as f64 + 0.5, z: old.at.2 as f64 + 0.5, ..h.to };
+            if let Ok(c) = self.moulds.puff(if n % 2 == 0 { "saga:smoke_crumbs_a_dark" } else { "saga:smoke_crumbs_b_dark" }, was, n / 2, false) {
+                self.crumbs.push((now, c));
+            }
         }
     }
 
@@ -326,20 +401,16 @@ impl Smoke {
     }
 
     /// Takes away puffs that the world kept from the time before.
-    fn sweep(&mut self, players: &[&Player]) {
+    fn sweep(&mut self, b: &crowd::Ball) {
         let ours: HashSet<i32> = self.puffs.values().flat_map(|p| std::iter::once(p.entity).chain(p.ember)).chain(self.crumbs.iter().map(|c| c.1)).collect();
-        let mut seen = HashSet::new();
-        let places: Vec<Location> = players.iter().map(|p| p.location).collect();
-        for b in crowd::balls(&places, SHOWN + 24.0) {
-            for e in server::entities_near(b.middle, b.radius) {
-                if e.kind != "minecraft:item_display" || ours.contains(&e.id) || !seen.insert(e.id) || self.other.contains(&e.id) {
-                    continue;
-                }
-                if server::entity_data(e.id).is_some_and(|d| d.contains(&format!("\"{TAG}\""))) {
-                    server::remove_entity(e.id);
-                } else {
-                    self.other.insert(e.id);
-                }
+        for e in server::entities_near(b.middle, b.radius) {
+            if e.kind != "minecraft:item_display" || ours.contains(&e.id) || self.other.contains(&e.id) {
+                continue;
+            }
+            if server::entity_data(e.id).is_some_and(|d| d.contains(&format!("\"{TAG}\""))) {
+                server::remove_entity(e.id);
+            } else {
+                self.other.insert(e.id);
             }
         }
         if self.other.len() > 4000 {
@@ -401,6 +472,21 @@ mod tests {
         assert_eq!(part(data, "transformation"), Some("transformation:{scale:[1.0f,1.0f,1.0f]}"));
         assert_eq!(part(data, "brightness"), None);
         assert_eq!(part("{Air:300s,item:{", "item"), None);
+    }
+
+    #[test]
+    fn whoever_is_near_sees_all_of_it() {
+        let (fire, w) = (at(0.0, 0.0), Wind::to(&at(0.0, 0.0), &at(300.0, 0.0), PAST));
+        for l in [at(0.0, 5.0), at(-60.0, 0.0), at(150.0, 60.0), at(300.0, 0.0), at(390.0, 20.0), at(150.0, 200.0)] {
+            for k in 0..(w.length() as i64 * 2) {
+                let (x, _, z) = drift(&w, k, k as f64 / 2.0);
+                if flat(&fire.offset(x, 0.0, z), &l) < SHOWN {
+                    let (a, b) = span(&w, &fire, &l).unwrap();
+                    assert!((a..=b).contains(&(k as f64 / 2.0)), "{} {} at {}", l.x, l.z, k / 2);
+                }
+            }
+        }
+        assert!(span(&w, &fire, &at(150.0, 200.0)).is_none());
     }
 
     #[test]

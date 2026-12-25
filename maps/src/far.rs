@@ -110,6 +110,7 @@ fn meshes(at: Place, mask: u16, new: &mut Vec<String>) {
 mod tests {
     use super::*;
     use crate::scan::{Cut, tests::chunk};
+    use crate::tile::Part;
 
     #[test]
     fn a_3d_tile_beside_is_made_again_if_it_is_there() {
@@ -127,7 +128,7 @@ mod tests {
         let root = format!("{}/", dir.to_str().unwrap());
         let c = chunk(|_, y, _| if y < 4 { "minecraft:stone" } else { "minecraft:air" });
         let mut t = Tile::default();
-        t.put(0, 0, &c, &c.columns(Cut::Top));
+        t.put(0, 0, &Part::new(&c, &c.columns(Cut::Top)));
         let k = (0, Layer::Surface, 0, -1, 2);
         write_new(&format!("{root}{}", tile_file(k)), &t.encode()).unwrap();
         let up = parent(k).unwrap();

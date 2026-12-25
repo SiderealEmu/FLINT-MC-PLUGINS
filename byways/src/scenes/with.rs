@@ -62,7 +62,7 @@ pub async fn muster(s: Stage) -> bool {
         here.push(w);
     }
     // The last name on the list.
-    let me = s.p().name;
+    let me = s.p().name.clone();
     s.sound("block.bell.resonate", &s.at(), 1.5, 0.5);
     let n = s.ask(crail, &format!("...{me}?"), &["Aye.", "I'm not one of yours."]).await;
     match n {
@@ -824,7 +824,7 @@ pub async fn old_master(s: Stage) -> bool {
     if !s.hail(oren, &["You walk badly. Come here.", "You. With the shoulders. Stop slouching."], 5.0, 1_100).await {
         return false;
     }
-    let uuid = s.p().uuid;
+    let uuid = s.p().uuid.clone();
     let level = |k: &str| server::ask("skills", "level", &format!("{uuid} {k}")).ok().flatten().and_then(|n| n.trim().parse::<u32>().ok()).unwrap_or(0);
     let best = TRADES.iter().map(|t| (level(t.0), t)).max_by_key(|t| t.0).filter(|t| t.0 > 0);
     let (skill, line) = best.map_or(("acrobatics", "Hands like a duke. You've never done a day's work, have you? Good. Nothing to unlearn."), |(_, t)| *t);

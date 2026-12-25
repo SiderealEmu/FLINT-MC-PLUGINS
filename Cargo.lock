@@ -42,7 +42,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "byways"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",
@@ -263,6 +263,14 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
+version = "0.113.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=0adc5773deff76df21eb27077ea25c231d60117e#0adc5773deff76df21eb27077ea25c231d60117e"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
 version = "0.114.0"
 dependencies = [
  "wit-bindgen",
@@ -285,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.20"
+version = "0.1.21"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
@@ -426,7 +434,7 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "dims-newer",
  "flint-plugin 0.111.0",
@@ -542,7 +550,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "crowd",
  "dims",
@@ -735,6 +743,15 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
+name = "torchlight"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.113.0",
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "townsfolk"

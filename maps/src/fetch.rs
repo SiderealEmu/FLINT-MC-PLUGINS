@@ -1,9 +1,12 @@
-//! What Maps needs from the disk, read on another core: its own tiles, land that is not in the
-//! server's memory, and the lists of saved land. A busy disk takes up to half a second for one
-//! of them, and the whole game would wait along. So whoever asks goes on without, and finds it
-//! here some ticks later.
+//! What Maps reads on another core: its own tiles, land that is to be drawn, land that is not in
+//! the server's memory, and the lists of saved land. A busy disk takes up to half a second for one
+//! of them, and the whole game would wait along; a chunk takes half a millisecond even from
+//! memory, and with many players far apart there are dozens to draw in every tick. So whoever
+//! asks goes on without, and finds it here some ticks later.
 
-use crate::render::{Place, TILES_AT, TileKey, div, tile_file};
+use crate::render::{NETHER, Place, TILES_AT, TileKey, bit, div, tile_file};
+use crate::scan::{Chunk, Cut};
+use crate::tile::Part;
 use crate::{config::DIMENSIONS, files};
 use flint_plugin::prelude::*;
 use flint_plugin::warn;
@@ -13,8 +16,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 pub const JOB: &str = "read";
 /// So much at a time, for the sake of what is asked for next.
 const AT_ONCE: usize = 32;
-/// Land for the maps is asked for ahead of time, but no more than this: a chunk has 200 KB.
-const AHEAD: usize = 24;
+/// So many chunks to draw may be on their way: some for the job under way, and those for the next.
+const AHEAD: usize = 64;
 /// What nobody comes for is dropped after so many ticks.
 const KEEP: u64 = 200;
 /// After a job failed, the next one waits so long, in ticks.
@@ -26,6 +29,8 @@ pub enum Thing {
     Tile(TileKey),
     /// A chunk (`chunk`).
     Chunk(Place),
+    /// What a chunk looks like from above, and its caves if they are wanted (`parts`).
+    Look(Place, bool),
     /// The chunks in the file of a region (`region`).
     Region(Place),
 }
@@ -67,9 +72,9 @@ impl Fetch {
         self.here.remove(&what).map(|h| h.0)
     }
 
-    /// Whether so much land is on its way that no more is to be asked for ahead of time.
+    /// Whether so much land to draw is on its way that no more is to be asked for.
     pub fn enough(&self) -> bool {
-        self.asked.iter().filter(|t| matches!(t, Thing::Chunk(_))).count() >= AHEAD
+        self.asked.iter().filter(|t| matches!(t, Thing::Look(..))).count() >= AHEAD
     }
 
     /// The chunks that wait for something, by flat tile, one bit each.
@@ -78,7 +83,7 @@ impl Fetch {
         for t in &self.asked {
             match *t {
                 Thing::Tile((d, _, 0, x, z)) => *all.entry((d, x, z)).or_default() = u64::MAX,
-                Thing::Chunk((d, x, z)) => *all.entry((d, div(x, 8), div(z, 8))).or_default() |= crate::render::bit(x, z),
+                Thing::Look((d, x, z), _) => *all.entry((d, div(x, 8), div(z, 8))).or_default() |= bit(x, z),
                 _ => {}
             }
         }
@@ -142,10 +147,27 @@ pub fn run(input: &[u8]) -> Result<Vec<u8>, String> {
     Ok(together(all.into_iter().map(read)))
 }
 
+fn land((d, x, z): Place) -> Option<ChunkBlocks> {
+    server::read_chunk(ChunkPos { dimension: DIMENSIONS[d as usize].0, x, z })
+}
+
+/// A chunk's part of the tiles it is in, one for each layer.
+fn look(dim: u8, caves: bool, c: &Chunk) -> Vec<u8> {
+    let top = if dim == NETHER { Cut::UnderRoof } else { Cut::Top };
+    let cuts = std::iter::once(top).chain(caves.then_some(Cut::Caves));
+    together(cuts.map(|cut| Some(Part::new(c, &c.columns(cut)).encode())))
+}
+
+/// These parts again, still encoded.
+pub fn parts(found: &[u8], layers: usize) -> Option<Vec<Vec<u8>>> {
+    apart(found, layers)?.into_iter().collect()
+}
+
 fn read(what: Thing) -> Found {
     match what {
         Thing::Tile(k) => files::unpacked(std::fs::read(format!("{TILES_AT}{}", tile_file(k))).ok()?),
-        Thing::Chunk((d, x, z)) => server::read_chunk(ChunkPos { dimension: DIMENSIONS[d as usize].0, x, z }).map(|c| chunk_bytes(&c)),
+        Thing::Chunk(at) => land(at).map(|c| chunk_bytes(&c)),
+        Thing::Look(at, caves) => land(at).map(|c| look(at.0, caves, &Chunk::new(c))),
         Thing::Region((d, x, z)) => {
             let chunks: Vec<(i32, i32)> = server::saved_chunks(DIMENSIONS[d as usize].0, x, z).iter().map(|c| (c.x, c.z)).collect();
             serde_json::to_vec(&chunks).ok()
@@ -215,8 +237,20 @@ mod tests {
     }
 
     #[test]
+    fn a_chunk_is_seen_from_above_and_in_its_caves() {
+        // Stone with a cave in it.
+        let mut c = crate::scan::tests::chunk(|_, y, _| if y < 4 || y == 8 { "minecraft:stone" } else { "minecraft:air" });
+        c.data.light.iter_mut().take(8 * 256).for_each(|l| *l = 0);
+        let bytes = look(0, true, &c);
+        let found = parts(&bytes, 2).unwrap();
+        assert_eq!(found, [Cut::Top, Cut::Caves].map(|cut| Part::new(&c, &c.columns(cut)).encode()));
+        assert!(found[0] != found[1] && parts(&bytes, 1).is_none());
+        assert_eq!(parts(&look(0, false, &c), 1).unwrap(), found[..1]);
+    }
+
+    #[test]
     fn what_is_asked_for_comes_once_and_never_old() {
-        let (a, b, c) = (Thing::Chunk((0, -1, 9)), Thing::Tile((0, crate::render::Layer::Surface, 0, 4, 4)), Thing::Region((1, 0, 0)));
+        let (a, b, c) = (Thing::Look((0, -1, 9), true), Thing::Tile((0, crate::render::Layer::Surface, 0, 4, 4)), Thing::Region((1, 0, 0)));
         let mut f = Fetch::default();
         [a, b, a, c].into_iter().for_each(|t| f.ask(t));
         assert_eq!(f.want.len(), 3);
