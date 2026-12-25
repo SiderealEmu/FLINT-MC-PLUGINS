@@ -1,6 +1,6 @@
 [package]
 name = "waystones"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 description = "Waystones for Flint: fast travel between places you have found, with sharestones, warp plates, scrolls and portals"
 authors = ["Flint MC plugins"]
@@ -10,9 +10,9 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-worlds = { workspace = true }
-feats = { workspace = true }
-panels = { workspace = true }
-dims = { workspace = true }
-flint-plugin = { workspace = true }
-titles = { workspace = true }
+worlds = { package = "worlds-115", path = "../newer/worlds" }
+feats = { package = "feats-115", path = "../newer/feats" }
+panels = { package = "panels-115", path = "../newer/panels" }
+dims = { package = "dims-115", path = "../newer/dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
+titles = { package = "titles-115", path = "../newer/titles" }

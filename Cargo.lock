@@ -745,6 +745,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "titles-115"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.115.0",
+]
+
+[[package]]
 name = "toml"
 version = "0.9.12+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -867,14 +874,14 @@ dependencies = [
 
 [[package]]
 name = "waystones"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
- "dims",
- "feats",
- "flint-plugin 0.67.0",
- "panels",
- "titles",
- "worlds",
+ "dims-115",
+ "feats-115",
+ "flint-plugin 0.115.0",
+ "panels-115",
+ "titles-115",
+ "worlds-115",
 ]
 
 [[package]]
