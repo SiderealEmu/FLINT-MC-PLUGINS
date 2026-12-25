@@ -186,6 +186,37 @@ mod tests {
         println!("{} files, {} bytes", files.len(), files.iter().map(|f| f.contents.len()).sum::<usize>());
     }
 
+    /// A server that finds a larger offset in a file does not start.
+    #[test]
+    fn no_offset_is_too_large() {
+        fn look(v: &Value, path: &str) {
+            if v["type"] == "minecraft:offset" {
+                for axis in ["x", "y", "z"] {
+                    let of = |key: &str| v[axis].get(key).unwrap_or(&v[axis]).as_i64();
+                    let ends = [["min_inclusive", "max_inclusive"], ["min", "max"]].into_iter().find_map(|[a, b]| Some([of(a)?, of(b)?]));
+                    let reach = crate::json::REACH as i64;
+                    assert!(ends.is_some_and(|e| e.iter().all(|n| n.abs() <= reach)), "{path}: {v}");
+                }
+            }
+            match v {
+                Value::Object(o) => o.values().for_each(|v| look(v, path)),
+                Value::Array(a) => a.iter().for_each(|v| look(v, path)),
+                _ => {}
+            }
+        }
+        for f in build(&crate::list::all()).iter().filter(|f| f.path.ends_with(".json")) {
+            look(&serde_json::from_slice(&f.contents).unwrap(), &f.path);
+        }
+    }
+
+    #[test]
+    fn far_up_goes_all_the_way() {
+        for y in -40..=80 {
+            let steps = crate::json::far_up(y);
+            assert_eq!(steps.iter().map(|s| s["y"].as_i64().unwrap()).sum::<i64>(), y as i64);
+        }
+    }
+
     /// The groups of [`each`] lead to the rules a list of one after the other would.
     #[test]
     fn every_biome_finds_its_own_rules() {
