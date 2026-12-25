@@ -5,6 +5,7 @@
                   [--rounds 3] [--out results.json] [--keep folder]
     tools/perf.py <flint tools folder> spread <a,b,c or none or all> ... --build <name>=<flint>,<folder>
                   [--rounds 3] [--out results.json]
+    tools/perf.py <flint tools folder> impact <plugin or all> ... --build <flint>,<folder> [--rounds 2] [--out results.json]
     tools/perf.py <flint tools folder> closely <plugin> <name>=<flint>,<folder> ... [--seconds 20]
     tools/perf.py row <results.json> <base> <new> [--old row.json] [--note "what was done"]
     tools/perf.py list
@@ -34,6 +35,10 @@ Flint tells hundredths of a millisecond, so what is below 20 us a tick is hardly
 apart, and a plugin that wants to know something at the wrong moment brings it all back to one core. Thirty
 players stand 512 blocks from each other, each with eighty mobs, a field and some redstone, and what counts is `mspt`, the
 whole server's tick, with each of the sets of plugins named: `none` against `<plugin>`, or `all`.
+
+`impact` gives each plugin its number from 1 (next to nothing) to 10 (a quarter of what the server has), which owners
+see. It writes `<plugin>/impact.txt`, which goes into the plugin's file and into the Guide. How
+the number comes about stands above FIRST below. What was measured is only told here and in `--out`.
 
 `closely` sets up the same scene once and has Flint look at the plugin for some seconds: which calls to the server
 and which of its own functions take the time (`/plugins times <plugin> <seconds>`, Flint 95562fb8 or newer).
@@ -89,6 +94,7 @@ class Scene:
     def __init__(self, tools, flint, wasm, plugins, folder, level="flat", layers="{}", settings={}):
         self.tools, self.folder, self.port = tools, folder, free_port()
         self.players, self.jobs, self.over = [], [], threading.Event()
+        self.walkers = 0
         self.failed = []
         os.makedirs(f"{folder}/plugins")
         for p in plugins:
@@ -166,6 +172,7 @@ bind = "127.0.0.1:{free_port()}"
         """Bots of flint-bench, which cost this machine little."""
         bench = f"{self.tools}/bench/target/release/flint-bench"
         prefix = prefix or f"{mode.split(':')[0]}{len(self.jobs)}n"
+        self.walkers += bots
         self.jobs.append(subprocess.Popen([bench, f"127.0.0.1:{self.port}", str(bots), "3600", mode, "50", prefix], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
 
     def player(self):
@@ -253,7 +260,7 @@ bind = "127.0.0.1:{free_port()}"
         cpu = 100 * (self.worked() - used) / (time.time() - began)
         rss = int(re.search(r"VmRSS:\s+(\d+)", open(f"/proc/{self.server.pid}/status").read()).group(1)) / 1024
         self.sound()
-        whole = {"rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
+        whole = {"players": self.walkers + len(self.players), "rss_mb": round(rss), "cpu_pct": round(cpu, 1), "mspt": mspt, "boot_s": round(self.boot, 2)}
         if plugin == "maps":
             # It draws for as long as it may: how much it drew by now, and the tiles that wait.
             whole |= dict(zip(("drawn", "behind"), map(int, re.search(r"Drew (\d+) chunks.*changes in (\d+) tiles", self.ask("map status", "Drew")).groups())))
@@ -402,6 +409,23 @@ def pastimes(s):
         if "ount: 20" in s.ask("execute if entity @a[tag=sits]", "Test "):
             return
     raise RuntimeError("not all twenty sit")
+
+
+def homegrown(s):
+    """Beside everybody who walks and builds: 6,000 plants of the game's and of ours, forty sprinklers and
+    a greenhouse of 21 by 21."""
+    everyday(s)
+    s.con("gamerule random_tick_speed 3", "time set noon", "forceload add 60 60 218 132")
+    time.sleep(4)
+    for i, plant in enumerate(("wheat", "carrots", "homegrown:corn_seeds", "homegrown:tomato_seeds", "homegrown:onion_seeds")):
+        x = 60 + 32 * i
+        s.con(f"fill {x} {G - 1} 60 {x + 29} {G - 1} 99 farmland[moisture=7]", f"fill {x} {G} 60 {x + 29} {G} 99 {plant}")
+        for n in range(8):
+            at = f"{x + 7 + n % 2 * 14} {G - 1} {64 + n // 2 * 10}"
+            s.con(f"setblock {at} water", f"setblock {at.replace(str(G - 1), str(G), 1)} homegrown:sprinkler")
+    s.con(f"fill 60 {G} 110 82 {G + 6} 132 glass", f"fill 61 {G} 111 81 {G + 5} 131 air", f"fill 61 {G - 1} 111 81 {G - 1} 131 farmland[moisture=7]",
+          f"fill 61 {G} 111 81 {G} 130 homegrown:grape_seeds", f"setblock 70 {G} 131 homegrown:weather_glass")
+    s.go_on(s.player(), says("homegrown", "crops"))
 
 
 def armsmaster(s):
@@ -873,7 +897,7 @@ def fly(s):
 
 
 def land(s, dimension, plugin):
-    """What new land costs the server: its processor time for each chunk of the same 2,048."""
+    """What new land costs the server: its processor time for each chunk of the same 2,048. No plugin: the game's own land."""
     s.con(*RULES)
     s.settled()
     time.sleep(3)
@@ -890,7 +914,7 @@ def land(s, dimension, plugin):
         now = s.worked()
         quiet = quiet + 1 if now - last < 0.25 else 0
         last = now
-    away = s.times(plugin)["away"]
+    away = s.times(plugin)["away"] if plugin else {}
     return {"land_us": round(1e6 * (last - before) / chunks, 1), "land_calls": away}
 
 
@@ -1014,6 +1038,7 @@ SCENES = {
     "guide": (guide, FLAT, []),
     "handiwork": (handiwork, FLAT, []),
     "heft": (heft, FLAT, []),
+    "homegrown": (homegrown, FLAT, []),
     "horizons": (horizons, LAND, []),
     "landmarks": (landmarks, FLAT, []),
     "lastlight": (lastlight, FLAT, []),
@@ -1040,6 +1065,59 @@ SCENES = {
 JOBS, LANDS, STARTS = ["horizons"], ["pangaea", "wildlands"], ["daybreak", "embody", "emotes"]
 
 
+# A plugin's impact is a number from 1 to 10, and each is for twice as much as the one before: 1 is for less than
+# FIRST ms of each tick, 2 for less than twice that, and 10 for 12.8 ms and more, a quarter of a tick. What counts is
+# the time in the tick in the plugin's scene, plus a tenth of its time on other cores, as the game does not wait
+# for that. New land is counted as if NEW_LAND chunks of it were made in each tick, as somebody who walks on needs them.
+# (Flint's guide for plugin authors asks them to go by the same numbers.)
+FIRST, AWAY, NEW_LAND = 0.05, 0.1, 0.25
+
+
+def level(load):
+    n = 1
+    while n < 10 and load >= FIRST * 2 ** (n - 1):
+        n += 1
+    return n
+
+
+def impact_of(r, plain):
+    """The number and what was measured, from a round's results and what new land costs without the plugin."""
+    tick, away = r.get("tick_us", 0) / 1000, r.get("away_us", 0) / 1000
+    land = max(0, r["land_us"] - plain) / 1000 if "land_us" in r else 0
+    said = []
+    if "tick_us" in r:
+        said.append(f"{tick:.2f} ms of each tick with {r['players']:.0f} players" if tick >= 0.005 else f"next to nothing with {r['players']:.0f} players")
+    if away >= 0.1:
+        said.append(f"{away:.0f} ms on other cores" if away >= 9.5 else f"{away:.1f} ms on other cores")
+    if land >= 0.5:
+        said.append(f"{land:.0f} ms on other cores for each new chunk of land")
+    return level(tick + AWAY * (away + NEW_LAND * land)), " and ".join(said) or "next to nothing"
+
+
+def impact(o, builds):
+    (flint, wasm), = builds.values()
+    plugins = sorted(SCENES) if o.what == ["all"] else o.what
+    plain, out = {}, {}
+    # (Twice as many rounds: all that is made of land is compared with this.)
+    for where in sorted({GROUND[p] for p in plugins if p in GROUND}):
+        plain[where] = statistics.median(play(o.tools, None, flint, wasm, o.keep, where)["land_us"] for _ in range(2 * o.rounds))
+        print(f"  {where} without plugins: {plain[where]} us a chunk", file=sys.stderr, flush=True)
+    for p in plugins:
+        try:
+            r = median([once(o.tools, p, flint, wasm, o.keep, starts=False) for _ in range(o.rounds)])
+        except Exception as e:
+            print(f"  {p} was not measured: {e}", file=sys.stderr, flush=True)
+            continue
+        n, said = impact_of(r, plain.get(GROUND.get(p)))
+        out[p] = {"impact": n, "said": said} | r
+        with open(f"{HERE}/../{p}/impact.txt", "w") as f:
+            f.write(f"{n}\n")
+        print(f"  {p}: {n}, {said}", file=sys.stderr, flush=True)
+        if o.out:
+            with open(o.out, "w") as f:
+                json.dump({"plain": plain, "plugins": out}, f)
+
+
 def row(o):
     said = json.load(open(o.results))
     base, new = said["builds"][o.base], said["builds"][o.new]
@@ -1055,14 +1133,14 @@ def row(o):
     print(json.dumps(out | {"history": (old.get("history", []) + [done])[-400:]}))
 
 
-def once(tools, plugin, flint, wasm, keep):
+def once(tools, plugin, flint, wasm, keep, starts=True):
     """One round: the scene, and the land of those that have some."""
     out = {}
     if plugin not in LANDS:
         out = play(tools, plugin, flint, wasm, keep)
     if plugin in GROUND:
         out |= play(tools, plugin, flint, wasm, keep, GROUND[plugin])
-    if plugin in STARTS and out["start_us"] is not None:
+    if starts and plugin in STARTS and out["start_us"] is not None:
         out["start_us"] = statistics.median(first_start(tools, plugin, flint, wasm) for _ in range(10))
     return out
 
@@ -1081,6 +1159,8 @@ def first_start(tools, plugin, flint, wasm):
 def play(tools, plugin, flint, wasm, keep, ground=None, seconds=None):
     if plugin == "all":
         scene, world, plugins = together, FLAT, sorted(SCENES)
+    elif plugin is None:
+        scene, world, plugins = None, FLAT, []
     else:
         scene, world, others = SCENES[plugin]
         plugins = [plugin, *others]
@@ -1157,8 +1237,11 @@ def main():
     close.add_argument("--keep")
     far.add_argument("what", nargs="+")
     far.add_argument("--build", dest="builds", action="append", required=True)
-    for b in (run, far):
-        b.add_argument("--rounds", type=int, default=3)
+    felt = does.add_parser("impact")
+    felt.add_argument("what", nargs="+", metavar="plugin", choices=[*SCENES, "all"])
+    felt.add_argument("--build", dest="builds", action="append", required=True)
+    for b in (run, far, felt):
+        b.add_argument("--rounds", type=int, default=2 if b is felt else 3)
         b.add_argument("--out")
         b.add_argument("--keep")
     o = a.parse_args()
@@ -1169,7 +1252,7 @@ def main():
     if not os.path.exists(lang):
         # A server's first start gets Mojang's data, which the scripted client reads too.
         with tempfile.TemporaryDirectory() as first:
-            Scene(o.tools, os.path.abspath(o.builds[0].partition("=")[2].partition(",")[0]), "", [], first).stop()
+            Scene(o.tools, os.path.abspath(o.builds[0].rpartition("=")[2].partition(",")[0]), "", [], first).stop()
     os.environ.setdefault("FLINT_LANG", lang)
     global javabot, plugin_bot, panel_words
     import javabot
@@ -1187,11 +1270,13 @@ def main():
     javabot.open = lambda *_: nowhere
     builds = {}
     for b in o.builds:
-        name, _, where = b.partition("=")
+        name, _, where = b.rpartition("=")
         flint, _, wasm = where.partition(",")
         builds[name] = (os.path.abspath(flint), os.path.abspath(wasm))
     if o.does == "spread":
         return spread(o, builds)
+    if o.does == "impact":
+        return impact(o, builds)
     if o.does == "closely":
         for n, (flint, wasm) in builds.items():
             print(f"{n}:\n{play(o.tools, o.plugin, flint, wasm, o.keep, seconds=o.seconds)}", flush=True)

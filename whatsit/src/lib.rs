@@ -11,3 +11,4 @@ pub mod names;
 pub mod plugin;
 
 flint_plugin::export!(plugin::Whatsit);
+impact::stated!();

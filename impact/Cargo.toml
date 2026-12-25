@@ -1,0 +1,7 @@
+[package]
+name = "impact"
+version = "0.1.0"
+edition = "2024"
+description = "How heavy a plugin is, from 1 to 10, said in the plugin's file"
+authors = ["Flint MC plugins"]
+license = "MIT"

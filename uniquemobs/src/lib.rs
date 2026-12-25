@@ -25,3 +25,4 @@ pub mod weaver;
 pub mod wild;
 
 flint_plugin::export!(plugin::UniqueMobs);
+impact::stated!();

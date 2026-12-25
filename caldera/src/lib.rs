@@ -32,3 +32,4 @@ mod worlds;
 pub const ID: &str = "caldera";
 
 flint_plugin::export!(plugin::Caldera);
+impact::stated!();
