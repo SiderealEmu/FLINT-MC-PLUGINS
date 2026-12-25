@@ -1,0 +1,17 @@
+name = "Torchlight"
+summary = "Torches light up the way in your hand"
+about = """
+Light goes where the torch goes. Carry one and the cave around you is lit, for you and for everybody near, with nothing to install.
+"""
+adds = [
+  "Torches, lanterns, lava buckets and other bright things shine in either hand, on the head and on the ground",
+  "Burning mobs, blazes, glow squids and fireballs light up what is near",
+  "Lanterns on ships and airships shine while they travel",
+  "Torches go out under water, lanterns and sea lanterns do not",
+]
+start = """
+Take a torch in your hand in the dark. That is all.
+It is light to see by only: monsters still appear where no real torch stands.
+/lights turns it off and on for you alone, and the server remembers it.
+"""
+owner = "Without it, only blocks give light again. Nothing is placed in the world. What shines, how brightly and how far is in plugins/torchlight/config.toml."
