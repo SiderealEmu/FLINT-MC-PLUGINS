@@ -1604,6 +1604,9 @@ impl Plugin for Skywright {
             .description("Skywright: dock the ship you are on, or see how she is doing")
             .usage("/ship [info|dock|name <name>|list|give]")
             .register()?;
+        // Of all the changes of blocks only these parts' matter.
+        // (Asked about before they happen, which is rare enough: the world does not change them by itself.)
+        server::hear_changes(&[ChangeRule::before(store::KEPT).with_turns(), ChangeRule::after(store::KEPT).with_turns()])?;
         server::schedule(1, 1);
         info!("Skywright is ready: {} ships in the air", me.ships.len());
         Ok(me)

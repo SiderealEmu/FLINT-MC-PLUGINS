@@ -551,7 +551,10 @@ impl Skills {
             // Gone: the mark goes too. A block that turned into another one keeps it. (What
             // a player puts down is told here as well, right after it got its mark.)
             _ if matches!(n, "air" | "water" | "cave_air") => {
-                self.placed.take(pos);
+                // This is told at the end of the tick: what stands there by then has a mark of its own.
+                if self.placed.has(pos) && matches!(base(&server::get_block(pos)), "air" | "water" | "cave_air") {
+                    self.placed.take(pos);
+                }
             }
             _ => {}
         }
@@ -639,6 +642,36 @@ pub fn look_at(p: &Player, range: f64, fits: impl Fn(&str) -> bool) -> Option<Bl
     None
 }
 
+/// Plants and snow that water washes away, of what `xp::tracked` knows.
+const WASHED: [&str; 59] = [
+    "allium", "azure_bluet", "bamboo", "blue_orchid", "brown_mushroom", "bush", "cactus", "cactus_flower",
+    "chorus_flower", "chorus_plant", "closed_eyeblossom", "cornflower", "crimson_fungus", "crimson_roots",
+    "dandelion", "dead_bush", "fern", "firefly_bush", "glow_lichen", "hanging_roots", "kelp", "kelp_plant",
+    "large_fern", "lilac", "lily_of_the_valley", "lily_pad", "nether_sprouts", "open_eyeblossom", "orange_tulip",
+    "oxeye_daisy", "peony", "pink_petals", "pink_tulip", "poppy", "red_mushroom", "red_tulip", "rose_bush",
+    "sea_pickle", "seagrass", "short_dry_grass", "short_grass", "snow", "spore_blossom", "sugar_cane", "sunflower",
+    "tall_dry_grass", "tall_grass", "tall_seagrass", "torchflower", "twisting_vines", "twisting_vines_plant", "vine",
+    "warped_fungus", "warped_roots", "weeping_vines", "weeping_vines_plant", "white_tulip", "wildflowers",
+    "wither_rose",
+];
+
+/// The changes of blocks that `changed` does something with. All others Flint need not send. It tells of these at the
+/// end of the tick, so that it can work them out on several cores at once.
+pub fn heard() -> Vec<ChangeRule> {
+    let ids = |l: &[&str]| l.iter().map(|s| format!("minecraft:{s}")).collect::<Vec<_>>();
+    let rule = |before: &[&str], after: &[&str], causes: &[BlockCause]| {
+        ChangeRule::before(ids(before)).into_one_of(ids(after)).caused_by(causes.iter().copied()).afterwards()
+    };
+    use BlockCause::*;
+    vec![
+        rule(&[], &["stone", "cobblestone", "obsidian", "basalt"], &[Fluid]),
+        rule(&[], &[], &[Entity]),
+        rule(&[], &["air", "water", "cave_air"], &[RandomTick, BlockTick, Explosion, Deed, Other]),
+        // Water that flows into air is most of what water does, and nothing to hear of.
+        rule(&WASHED, &["water"], &[Fluid]),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -649,5 +682,10 @@ mod tests {
         assert_ne!(family("oak_log"), family("dark_oak_log"));
         assert_eq!(family("mangrove_roots"), family("mangrove_log"));
         assert_eq!(family("crimson_stem"), family("crimson_hyphae"));
+    }
+
+    #[test]
+    fn what_water_washes_away_can_have_a_mark() {
+        assert!(super::WASHED.iter().all(|b| crate::xp::tracked(&format!("minecraft:{b}"))));
     }
 }

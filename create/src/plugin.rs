@@ -1150,6 +1150,7 @@ impl Plugin for Create {
             .description("Create for Flint: see what a part does, or get the parts")
             .usage("/create [give|info [x y z]]")
             .register()?;
+        server::hear_changes(&heard())?;
         server::schedule(1, 1);
         info!("Create is ready: {} kinetic parts in the world", me.parts.len());
         Ok(me)
@@ -2642,6 +2643,19 @@ impl Plugin for Create {
         self.last_use.remove(&player.id);
         Outcome::Allow
     }
+}
+
+/// The changes of blocks that `changed` does something with: those of Create's own blocks, and a soul fire that
+/// appears under a peculiar bell. All others Flint need not send, and may work out on several cores at once.
+/// Those of Create's are asked about before they happen: when a blast takes several blocks of one vault or tank,
+/// each goes while the others are still there, and what it held moves on into them. The world rarely changes them
+/// by itself, so hardly anything waits for that.
+fn heard() -> [ChangeRule; 3] {
+    [
+        ChangeRule::before(["create:*"]).with_turns(),
+        ChangeRule::after(["create:*"]).with_turns(),
+        ChangeRule::after(["minecraft:soul_fire", "minecraft:soul_campfire"]).with_turns().afterwards(),
+    ]
 }
 
 /// `shifting_gears`: a large cogwheel set diagonally next to a small one on the same axis,

@@ -215,6 +215,12 @@ pub fn ships() -> Result<Vec<SavedShip>, String> {
     Ok(out)
 }
 
+/// The parts something is kept about: those with a charge, and the marked ones.
+pub const KEPT: [&str; 8] = {
+    use crate::blocks::*;
+    [EMBER_BOX, CLATTER_ENGINE, MAINSPRING, WEATHERGLASS, HELM, LOOKOUT, BELL, TELEGRAPH]
+};
+
 /// Blocks with a number of their own: fuel, winding, or the height a weatherglass holds.
 pub fn holds_charge(state: &str) -> bool {
     use crate::blocks::*;

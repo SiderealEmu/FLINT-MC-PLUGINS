@@ -205,6 +205,34 @@ def mining(p):
     p.expect(moved and p.xp("mining") == got, f"nor when a piston moved it ({moved}, {p.xp('mining')})")
     p.run(f"fill {x - 3} {y} {z} {x + 3} {y} {z} air")
 
+    # Obsidian that water makes of lava could be made forever: it teaches nothing.
+    p.run(f"fill {x - 3} {y} {z - 1} {x + 1} {y} {z + 1} glass")
+    p.run(f"fill {x - 2} {y} {z} {x} {y} {z} air")
+    p.run(f"setblock {x} {y} {z} lava")
+    p.run(f"setblock {x - 2} {y} {z} water", 1.5)
+    made = p.is_block(x, y, z, "obsidian")
+    p.dig(x, y, z, 2.5)
+    gone = not p.is_block(x, y, z, "obsidian")
+    p.expect(made and gone and p.xp("mining") == got, f"nor obsidian that water made ({made}, {gone}, {p.xp('mining')})")
+    p.run(f"fill {x - 3} {y} {z - 1} {x + 1} {y} {z + 1} air", 0.6)
+
+    # A blast takes the block and what was known of it: another one in its place teaches again.
+    p.hold("stone")
+    p.op.use_on(x, y - 1, z)
+    p.op.pump(0.4)
+    placed = p.is_block(x, y, z, "stone")
+    p.run(f"effect give {p.name} resistance 5 4 true")
+    p.run(f"summon tnt {x}.5 {y + 1} {z}.5 {{fuse:1}}", 1.0)
+    gone = p.is_block(x, y, z, "air")
+    p.run(f"fill {x - 8} {y - 1} -8 {x + 8} {y - 1} 12 stone", 0.5)
+    p.run(f"tp {p.name} {x}.5 {y} 0.5", 0.5)
+    p.run(f"setblock {x} {y} {z} stone")
+    p.hold("netherite_pickaxe[enchantments={efficiency:5}]")
+    p.dig(x, y, z)
+    after = p.xp("mining")
+    p.expect(placed and gone and after != got, f"a new block where a blast took theirs teaches ({placed}, {gone}, {after})")
+    p.tidy()
+
     # Double Drops always work at level 100.
     p.level("mining", 100)
     p.tidy()

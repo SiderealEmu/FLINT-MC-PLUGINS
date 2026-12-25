@@ -45,8 +45,14 @@ jobs:
       # things out while the plugins are built. handiwork: until Wilson has decided about it.
       HOLD_BACK: testbench handiwork
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit: the version
-      # of that commit goes out instead. groundswell: 0.3 needs plugin API 0.114, this is 0.2.0.
-      OLDER: groundswell=1c8318a5cb9b75824b56bd985bca18d89995474e
+      # of that commit goes out instead. groundswell: 0.3 needs plugin API 0.114, this is 0.2.0. create,
+      # essentials, skills, skywright: from 0.1.12, 0.1.3, 0.1.4 and 0.1.6 on they need 0.115.
+      OLDER: >-
+        groundswell=1c8318a5cb9b75824b56bd985bca18d89995474e
+        create=5d5974782cbc76f61d383d0dfd6b38b68167872f
+        essentials=f2edb46055b7977f3a9b6f5c65c017b1caa7af0e
+        skills=f2edb46055b7977f3a9b6f5c65c017b1caa7af0e
+        skywright=f2edb46055b7977f3a9b6f5c65c017b1caa7af0e
     steps:
       - uses: actions/checkout@v4
 

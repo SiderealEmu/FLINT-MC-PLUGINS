@@ -435,6 +435,7 @@ impl Plugin for Skills {
             screens: Default::default(),
         };
         s.reload_config();
+        server::hear_changes(&crate::gather::heard())?;
         // After `/plugins reload` people are here already.
         for p in server::online_players() {
             s.arrive(&p);
