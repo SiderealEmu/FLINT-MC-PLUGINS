@@ -244,7 +244,12 @@ pub fn hoppers(c: &mut Create) {
             continue;
         }
         for d in Dir::ALL {
-            let at = state::block_pos(&(k.0, k.1.offset(d)));
+            let beside = (k.0, k.1.offset(d));
+            // (One of Create's own blocks is no hopper.)
+            if c.parts.contains_key(&beside) || c.vault_of.contains_key(&beside) {
+                continue;
+            }
+            let at = state::block_pos(&beside);
             let s = server::get_block(at);
             if crate::world::id(&s) != "minecraft:hopper" || crate::world::prop(&s, "facing") != Some(d.opposite().name()) {
                 continue;
