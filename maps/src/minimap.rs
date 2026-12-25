@@ -9,9 +9,9 @@ use std::collections::HashMap;
 
 /// See-through, the dark of what was not made or drawn yet, and black.
 pub const NOTHING: u32 = 0xff14_161a;
-const FRAME: u32 = 0xff0c_0d10;
-const EDGE: u32 = 0xffc9_ccd1;
-const WHITE: u32 = 0xffff_ffff;
+pub const FRAME: u32 = 0xff0c_0d10;
+pub const EDGE: u32 = 0xffc9_ccd1;
+pub const WHITE: u32 = 0xffff_ffff;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Size {
@@ -130,7 +130,7 @@ impl Picture {
         }
     }
 
-    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) {
+    pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: u32) {
         (y..y + h).for_each(|y| (x..x + w).for_each(|x| self.set(x, y, c)));
     }
 
@@ -224,25 +224,25 @@ pub fn draw_marks(p: &mut Picture, v: &View, frame: i32, marks: &[Mark]) {
             (x, z) = ((x * hi / far).clamp(lo, hi), (z * hi / far).clamp(lo, hi));
         }
         let (cx, cy) = (x + half + frame, z + half + frame);
-        let c = argb(m.color);
-        match &m.icon {
-            Some(icon) => {
-                let rows = sign(icon);
-                let on = |x: i32, y: i32| (0..7).contains(&x) && (0..7).contains(&y) && rows[y as usize] >> (6 - x) & 1 == 1;
-                for y in -1..8 {
-                    for x in -1..8 {
-                        if on(x, y) {
-                            p.set(cx - 3 + x, cy - 3 + y, c);
-                        } else if on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1) {
-                            p.set(cx - 3 + x, cy - 3 + y, FRAME);
-                        }
-                    }
-                }
-            }
-            None => {
-                p.rect(cx - 2, cy - 1, 5, 3, FRAME);
-                p.rect(cx - 1, cy - 2, 3, 5, FRAME);
-                p.rect(cx - 1, cy - 1, 3, 3, c);
+        sign_at(p, cx, cy, m.icon.as_deref(), argb(m.color));
+    }
+}
+
+/// A sign with a dark edge, or a player's dot, around its middle.
+pub fn sign_at(p: &mut Picture, cx: i32, cy: i32, icon: Option<&str>, c: u32) {
+    let Some(icon) = icon else {
+        p.rect(cx - 2, cy - 1, 5, 3, FRAME);
+        p.rect(cx - 1, cy - 2, 3, 5, FRAME);
+        return p.rect(cx - 1, cy - 1, 3, 3, c);
+    };
+    let rows = sign(icon);
+    let on = |x: i32, y: i32| (0..7).contains(&x) && (0..7).contains(&y) && rows[y as usize] >> (6 - x) & 1 == 1;
+    for y in -1..8 {
+        for x in -1..8 {
+            if on(x, y) {
+                p.set(cx - 3 + x, cy - 3 + y, c);
+            } else if on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1) {
+                p.set(cx - 3 + x, cy - 3 + y, FRAME);
             }
         }
     }
