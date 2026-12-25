@@ -687,6 +687,7 @@ fn soil_ok(block: &str, below: &str) -> bool {
         "minecraft:wheat" | "minecraft:carrots" | "minecraft:potatoes" | "minecraft:beetroots" | "minecraft:melon_stem" | "minecraft:pumpkin_stem"
         | "minecraft:torchflower_crop" | "minecraft:pitcher_crop" => below == "minecraft:farmland",
         "minecraft:nether_wart" => below == "minecraft:soul_sand",
+        _ if block.starts_with("homegrown:") && block.ends_with("_seeds") => below == "minecraft:farmland",
         _ => true,
     }
 }

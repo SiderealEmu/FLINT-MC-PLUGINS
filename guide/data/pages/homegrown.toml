@@ -1,0 +1,25 @@
+name = "Homegrown"
+summary = "New crops, seasons for all of them, greenhouses"
+about = """
+Farming with more to it. Fifteen new crops, each with its time and place, and soil that likes a change. With a plugin that makes seasons, crops grow only in theirs, the game's own too. A greenhouse grows everything all year.
+"""
+adds = [
+  "Lettuce, strawberries, onions, rice, flax, tomatoes, cucumbers, chilies, corn, eggplants, grapes, cabbages, leeks, kale and coffee",
+  "Eighteen dishes, some with an effect: pizza, sushi, chili, coffee...",
+  "Greenhouses of any shape, with a weather glass that says whether they are closed",
+  "Sprinklers that keep a field of 13 by 13 wet",
+  "Soil that tires of the same crop, and compost that makes it new",
+  "The Farmer's Almanac: use it on a plant to hear why it does not grow",
+]
+start = """
+Cut grass, and now and then there are seeds in it. New crops also grow wild in new land, and wandering traders sell seeds.
+Plant them in farmland with water near. Click a ripe plant to pick it.
+/crops opens the almanac: what is green grows where you stand, now.
+For a greenhouse, build a room with at least half of the ceiling of glass, and put a weather glass in it.
+Frost and hail kill tomatoes and other tender plants under the open sky. Leeks, kale, cabbages, onions and flax are hardy.
+"""
+owner = "plugins/homegrown/config.toml: whether seasons count, also for the game's own crops, whether frost kills, whether soil tires, and how fast the new crops grow. Without a seasons plugin, what grows goes by whether the land is hot, mild or cold."
+[[open]]
+name = "Almanac"
+about = "What grows here and now"
+command = "crops"
