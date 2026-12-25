@@ -982,6 +982,10 @@ def caldera(s):
         if time.time() > end:
             raise RuntimeError("no volcano rose")
     b.run("volcano erupt giant", 0.5)
+    # (It grows for a minute or so before the great blast. The first versions do not.)
+    end = time.time() + 120
+    while '"burst":false' in " ".join(b.run("volcano status", 1)) and time.time() < end:
+        pass
     s.go_on(b)
 
 

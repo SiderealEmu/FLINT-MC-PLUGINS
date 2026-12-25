@@ -22,6 +22,9 @@ const REACH: f64 = 64.0;
 /// Ticks from one place to the next: on its way up, and when it spreads out.
 const CLIMBS: u64 = 12;
 const SPREADS: u64 = 28;
+/// What has been up for so long only glides on, so many ticks at a time.
+const HOPS: f64 = 90.0;
+const GLIDES: u64 = 60;
 /// How long crumbs are there.
 const CRUMBS: u64 = 8;
 
@@ -56,11 +59,14 @@ pub struct Way {
     pub steam: bool,
     /// The side it goes to.
     pub turn: f64,
+    /// How many ticks it takes to get most of the way to the side, and by how much it grows there.
+    pub slow: f64,
+    pub swells: f64,
 }
 
 impl Way {
     pub fn new(steam: bool, high: f64, climbs: f64, stays: f64, rng: &mut Rng) -> Way {
-        Way { high, climbs, out: 0.0, wide: 0.0, stays, size: 1.0, steam, turn: rng.within(0.0, TAU) }
+        Way { high, climbs, out: 0.0, wide: 0.0, stays, size: 1.0, steam, turn: rng.within(0.0, TAU), slow: 110.0, swells: 0.3 }
     }
 
     fn lasts(&self) -> f64 {
@@ -73,7 +79,7 @@ impl Way {
         let over = (age - self.climbs).max(0.0);
         // The column is narrowest a little above the crater.
         let from = self.out * (1.0 - 0.45 * (up * 4.0).min(1.0) + 0.8 * up * up);
-        let spread = 1.0 - (-over / 110.0).exp();
+        let spread = 1.0 - (-over / self.slow).exp();
         let far = from + self.wide * spread;
         let turn = self.turn + up * 1.6;
         // The wind takes hold of it higher up.
@@ -83,10 +89,10 @@ impl Way {
 
     fn size_at(&self, age: f64) -> f64 {
         let up = (age / self.climbs).min(1.0);
-        let spread = 1.0 - (-(age - self.climbs).max(0.0) / 110.0).exp();
+        let spread = 1.0 - (-(age - self.climbs).max(0.0) / self.slow).exp();
         // It gets less before it is gone.
-        let left = ((self.lasts() - age) / 70.0).clamp(0.45, 1.0);
-        self.size * (0.72 + 0.38 * up + 0.3 * spread) * left
+        let left = ((self.lasts() - age) / 70.0).clamp(0.3, 1.0);
+        self.size * (0.72 + 0.38 * up + self.swells * spread) * left
     }
 
     fn look(&self, age: f64) -> &'static [&'static str] {
@@ -104,6 +110,9 @@ struct Shown {
     group: u32,
     entity: i32,
     ember: Option<i32>,
+    /// Where the entity itself is, and what it is a model of.
+    stands: [f64; 3],
+    model: &'static str,
 }
 
 struct Lump {
@@ -118,18 +127,47 @@ struct Lump {
     shown: Vec<Shown>,
 }
 
-struct Group {
-    id: u32,
+pub struct Group {
+    pub id: u32,
     middle: Location,
     who: Vec<String>,
-    far: bool,
+    pub far: bool,
+    /// The height of the crater.
+    crater: f64,
+}
+
+/// What is farther off than the first of these is drawn nearer, and as much smaller, but never nearer than what is in
+/// front of it: it looks the same, and the haze at the end of what a player's game shows does not swallow it. All of it
+/// is less than the sum of both away.
+const CLEAR: f64 = 90.0;
+const HAZE: f64 = 60.0;
+
+impl Group {
+    /// Where something is drawn for them, and by how much smaller.
+    fn drawn(&self, at: [f64; 3]) -> ([f64; 3], f64) {
+        let m = [self.middle.x, self.middle.y, self.middle.z];
+        let way = [0, 1, 2].map(|i| at[i] - m[i]);
+        let far = way[0].hypot(way[1]).hypot(way[2]);
+        // (Below the rim the mountain may be in front of it.)
+        if far <= CLEAR || at[1] < self.crater + 14.0 {
+            return (at, 1.0);
+        }
+        let part = (CLEAR + HAZE * (1.0 - (-(far - CLEAR) / 250.0).exp())) / far;
+        ([0, 1, 2].map(|i| m[i] + way[i] * part), part)
+    }
+
+    /// Has a model they see glide on to a place, which it reaches in so many ticks.
+    pub fn glide(&self, entity: i32, at: [f64; 3], stands: [f64; 3], turn: [f64; 4], size: f64, ticks: u64) {
+        let (at, part) = self.drawn(at);
+        let _ = server::merge_entity_data(entity, &format!("{{start_interpolation:0,interpolation_duration:{ticks},{}}}", drawn(at, stands, turn, size * part)));
+    }
 }
 
 #[derive(Default)]
 pub struct Plume {
     lumps: Vec<Lump>,
     crumbs: Vec<(u64, i32)>,
-    groups: Vec<Group>,
+    pub groups: Vec<Group>,
     /// The item of each model, as entity data. (To put up an entity with all of its data at once costs a server far less
     /// than to change it afterwards.)
     items: HashMap<&'static str, String>,
@@ -159,12 +197,27 @@ fn remove(s: Shown) {
 }
 
 /// What a model is drawn like.
-struct Drawn {
-    model: &'static str,
-    turns: i64,
-    size: f64,
+pub struct Drawn {
+    pub model: &'static str,
+    /// The way it is turned, as a quaternion.
+    pub turn: [f64; 4],
+    pub size: f64,
     /// How much light of blocks falls on it.
-    glow: i32,
+    pub glow: i32,
+}
+
+/// So many quarters of a right angle about the upright axis.
+fn turned(n: i64) -> [f64; 4] {
+    let (sin, cos) = (n as f64 * std::f64::consts::FRAC_PI_4).sin_cos();
+    [0.0, sin, 0.0, cos]
+}
+
+/// `transformation:{...}`: drawn at a place by an entity that stands elsewhere.
+fn drawn(at: [f64; 3], stands: [f64; 3], turn: [f64; 4], size: f64) -> String {
+    let ([x, y, z], [a, b, c, d]) = ([0, 1, 2].map(|i| at[i] - stands[i]), turn);
+    format!(
+        "transformation:{{translation:[{x:.2}f,{y:.2}f,{z:.2}f],left_rotation:[{a:.4}f,{b:.4}f,{c:.4}f,{d:.4}f],scale:[{size:.2}f,{size:.2}f,{size:.2}f],right_rotation:[0f,0f,0f,1f]}}"
+    )
 }
 
 impl Plume {
@@ -198,7 +251,7 @@ impl Plume {
                 Some(n) => &mut self.groups[n],
                 None => {
                     self.named += 1;
-                    self.groups.push(Group { id: self.named, middle: *l, who: Vec::new(), far: off > NEAR });
+                    self.groups.push(Group { id: self.named, middle: *l, who: Vec::new(), far: off > NEAR, crater: crater.y });
                     self.groups.last_mut().unwrap()
                 }
             };
@@ -208,8 +261,10 @@ impl Plume {
     }
 
     /// Puts a model up so that a group sees it at a place.
-    fn put(items: &mut HashMap<&'static str, String>, g: &Group, at: [f64; 3], d: &Drawn) -> Result<i32, String> {
+    fn put(items: &mut HashMap<&'static str, String>, g: &Group, at: [f64; 3], d: &Drawn) -> Result<(i32, [f64; 3]), String> {
         let m = &g.middle;
+        let (at, part) = g.drawn(at);
+        let size = d.size * part;
         let way = [at[0] - m.x, at[1] - m.y, at[2] - m.z];
         let part = (REACH / way[0].hypot(way[2]).hypot(way[1])).min(1.0);
         let mut stands = Location { x: m.x + way[0] * part, y: m.y + way[1] * part, z: m.z + way[2] * part, yaw: 0.0, pitch: 0.0, ..*m };
@@ -232,19 +287,17 @@ impl Plume {
                 items.entry(d.model).or_insert(found)
             }
         };
-        let (sin, cos) = (d.turns as f64 * std::f64::consts::FRAC_PI_4).sin_cos();
-        let size = d.size;
-        let data = format!(
-            "{{view_range:64f,brightness:{{sky:15,block:{}}},{item},transformation:{{translation:[{:.2}f,{:.2}f,{:.2}f],left_rotation:[0f,{sin:.4}f,0f,{cos:.4}f],scale:[{size:.2}f,{size:.2}f,{size:.2}f],right_rotation:[0f,0f,0f,1f]}}}}",
-            d.glow,
-            at[0] - stands.x,
-            at[1] - stands.y,
-            at[2] - stands.z
-        );
+        let from = [stands.x, stands.y, stands.z];
+        let data = format!("{{view_range:64f,brightness:{{sky:15,block:{}}},{item},{}}}", d.glow, drawn(at, from, d.turn, size));
         let id = server::spawn_entity("minecraft:item_display", stands, Some(&data))?;
         let _ = server::set_saved(id, false);
         let _ = server::set_seen_by(id, Some(&g.who));
-        Ok(id)
+        Ok((id, from))
+    }
+
+    /// The same for the group with this number, for other things than smoke: the entity, and where it stands.
+    pub fn show(&mut self, group: usize, at: [f64; 3], d: &Drawn) -> Option<(i32, [f64; 3])> {
+        Self::put(&mut self.items, self.groups.get(group)?, at, d).ok()
     }
 
     /// Goes on with all of it. `wind`: blocks a tick.
@@ -256,10 +309,10 @@ impl Plume {
             }
             stays
         });
+        self.gather(&crater, players);
         if self.lumps.is_empty() {
             return;
         }
-        self.gather(&crater, players);
         let dark = (13500..22500).contains(&(server::time_of_day() % 24000));
         // Many groups: what they see moves on less often.
         let share = 2 * (1 + self.groups.len() as u64 / 4);
@@ -275,14 +328,17 @@ impl Plume {
                 continue;
             }
             // (Not all at once.)
-            let every = if age < l.way.climbs { CLIMBS } else { SPREADS };
+            let glides = age > l.way.climbs + HOPS;
+            let every = if age < l.way.climbs { CLIMBS } else if glides { GLIDES } else { SPREADS };
             l.next = now + if l.hops == 0 { 4 * (1 + l.n as u64 % 3) } else { every };
-            let to = l.way.at(age, wind);
+            // What glides is told where it is to be when it moves on again.
+            let then = if glides { (age + every as f64).min(l.way.lasts()) } else { age };
+            let to = l.way.at(then, wind);
             // Blocks keep to the grid.
             let to = [crater.x + to[0], crater.y + to[1], crater.z + to[2]].map(|v| v.floor() + 0.5);
             // (No two of one size, or sides that lie in one another would flicker.)
-            let size = l.way.size_at(age) * (0.9 + 0.2 * (l.n as f64 * 0.618).fract());
-            let looks = l.way.look(age);
+            let size = l.way.size_at(then) * (0.9 + 0.2 * (l.n as f64 * 0.618).fract());
+            let looks = l.way.look(age)[(l.n % 4) as usize];
             let (up, was, had) = (to[1] - crater.y, l.at, l.size);
             // The lava lights it from below.
             let low = (1.0 - up / 70.0).max(0.0);
@@ -290,24 +346,34 @@ impl Plume {
             for g in &self.groups {
                 let far = g.far || crowded;
                 let old = l.shown.iter().position(|s| s.group == g.id);
-                if far && (l.n % 2 == 1 && !l.way.steam || old.is_some() && !l.hops.is_multiple_of(share)) {
+                if far && (l.n % 2 == 1 && !l.way.steam || !glides && old.is_some() && !l.hops.is_multiple_of(share)) {
                     continue;
                 }
                 let size = size * if far && !l.way.steam { 1.4 } else { 1.0 };
-                let Ok(entity) = Self::put(&mut self.items, g, to, &Drawn { model: looks[(l.n % 4) as usize], turns: l.n / 4 % 4, size, glow }) else { continue };
+                if let Some(s) = old.map(|i| &l.shown[i]).filter(|s| glides && s.model == looks) {
+                    g.glide(s.entity, to, s.stands, turned(l.n / 4 % 4), size, every);
+                    if let Some(e) = s.ember {
+                        g.glide(e, to, s.stands, turned(l.n % 4), size, every);
+                    }
+                    continue;
+                }
+                // (What gets another look stays where it was, and glides on the next time.)
+                let to = if glides && l.hops > 0 { was } else { to };
+                let Ok((entity, stands)) = Self::put(&mut self.items, g, to, &Drawn { model: looks, turn: turned(l.n / 4 % 4), size, glow }) else { continue };
                 let hot = !l.way.steam && if low > 0.0 { l.n % 4 < 2 } else { dark && (l.n % 4 == 0 || l.n % 6 == 1) };
-                let ember = hot.then(|| Self::put(&mut self.items, g, to, &Drawn { model: EMBERS[(l.n % 3) as usize], turns: l.n % 4, size, glow: 15 }).ok()).flatten();
+                let ember = hot.then(|| Self::put(&mut self.items, g, to, &Drawn { model: EMBERS[(l.n % 3) as usize], turn: turned(l.n % 4), size, glow: 15 }).ok()).flatten().map(|e| e.0);
                 if let Some(i) = old {
                     remove(l.shown.swap_remove(i));
                     if !far
+                        && !glides
                         && !l.way.steam
                         && l.n % 2 == 0
-                        && let Ok(c) = Self::put(&mut self.items, g, was, &Drawn { model: BURST[(l.n / 2 % 2) as usize], turns: l.hops as i64 % 4, size: had, glow })
+                        && let Ok((c, _)) = Self::put(&mut self.items, g, was, &Drawn { model: BURST[(l.n / 2 % 2) as usize], turn: turned(l.hops as i64 % 4), size: had, glow })
                     {
                         self.crumbs.push((now, c));
                     }
                 }
-                l.shown.push(Shown { group: g.id, entity, ember });
+                l.shown.push(Shown { group: g.id, entity, ember, stands, model: looks });
             }
             // Those who are no longer there, or somewhere else.
             for i in (0..l.shown.len()).rev() {
@@ -352,6 +418,19 @@ mod tests {
         }
         assert!(far(60.0).0 < 9.0 && far(170.0).0 < 14.0, "the column is narrow");
         assert!(last.0 > 60.0 && last.1 > 125.0, "{last:?}");
+    }
+
+    #[test]
+    fn far_smoke_is_drawn_nearer() {
+        let g = Group { id: 1, middle: Location::new(0.0, 60.0, 0.0), who: Vec::new(), far: true, crater: 150.0 };
+        let far = |d: f64| {
+            let (at, part) = g.drawn([d, 250.0, 0.0]);
+            assert!((at[1] - 60.0 - 190.0 * part).abs() < 1e-9 && (at[0] - d * part).abs() < 1e-9, "it is on the same line");
+            at[0].hypot(at[1] - 60.0)
+        };
+        assert!((1..60).all(|i| far(i as f64 * 10.0) > far(i as f64 * 10.0 - 10.0)), "what is behind stays behind");
+        assert!(far(600.0) < CLEAR + HAZE);
+        assert_eq!(g.drawn([400.0, 120.0, 0.0]), ([400.0, 120.0, 0.0], 1.0));
     }
 
     #[test]

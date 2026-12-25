@@ -1,6 +1,6 @@
 [package]
 name = "caldera"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "Volcanoes that erupt: smoke, ash and lightning, flying rocks, and lava that finds its way down and burns what is in it"
 authors = ["Flint MC plugins"]

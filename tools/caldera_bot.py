@@ -109,9 +109,18 @@ def main():
     x, y, z = s["x"], s["y"], s["z"]
     expect("one eruption at a time" in run("volcano erupt"), "there is one at a time")
     expect(until(lambda s: s["phase"] == "Erupts", 40) is not None, "then it erupts")
+    s = status()
+    expect(not s["burst"] and s["force"] < 0.35, f"with little at first: {s['force']:.2f}")
+    s = until(lambda s: s["burst"], 60)
+    expect(s is not None and s["force"] > 0.6, "it grows until the great blast")
     before = kinds.get(1, 0)
     op.pump(10)
     expect(kinds.get(1, 0) - before > 60, f"smoke, embers and rocks are there to see: {kinds.get(1, 0) - before} in ten seconds")
+    s = until(lambda s: s["rock"], 40)
+    if expect(s is not None, f"a great rock comes down: {s and s['rock']}"):
+        rx, ry, rz = s["rock"]
+        n = sum(count(f"minecraft:{b}", rx - 9, ry - 3, rz - 9, rx + 9, ry + 8, rz + 9) for b in ("blackstone", "basalt", "magma_block"))
+        expect(n > 60 and max(abs(rx - 60), abs(rz - 60)) > 20, f"and lies there, away from the protected house: {n} blocks")
     s = until(lambda s: s["phase"] == "Wanes", 150)
     if expect(s is not None and s["lava"] > 800, f"lava came down: {s and s['lava']}"):
         n = count("minecraft:lava", x - 100, -60, z - 100, x + 100, y - 20, z - 90 + 60)
