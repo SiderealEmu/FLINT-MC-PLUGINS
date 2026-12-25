@@ -5,6 +5,7 @@
                   [--rounds 3] [--out results.json] [--keep folder]
     tools/perf.py <flint tools folder> spread <a,b,c or none or all> ... --build <name>=<flint>,<folder>
                   [--rounds 3] [--out results.json]
+    tools/perf.py <flint tools folder> closely <plugin> <name>=<flint>,<folder> ... [--seconds 20]
     tools/perf.py row <results.json> <base> <new> [--old row.json] [--note "what was done"]
     tools/perf.py list
 
@@ -33,6 +34,10 @@ Flint tells hundredths of a millisecond, so what is below 20 us a tick is hardly
 apart, and a plugin that wants to know something at the wrong moment brings it all back to one core. Thirty
 players stand 512 blocks from each other, each with eighty mobs, a field and some redstone, and what counts is `mspt`, the
 whole server's tick, with each of the sets of plugins named: `none` against `<plugin>`, or `all`.
+
+`closely` sets up the same scene once and has Flint look at the plugin for some seconds: which calls to the server
+and which of its own functions take the time (`/plugins times <plugin> <seconds>`, Flint 95562fb8 or newer).
+Build the plugin with CARGO_PROFILE_RELEASE_STRIP=debuginfo, or its functions have no names. Work on other cores is not in it.
 
 `row` turns the results into what the page of all plugins shows of this one: the new measurement
 beside the ones before, which `--old` holds.
@@ -201,6 +206,20 @@ bind = "127.0.0.1:{free_port()}"
         time.sleep(0.3)  # lines of the answer may come after the word that follows it
         said = "".join(re.sub("§.", "", line) for line in self.lines[since:])
         return clock(said, plugin)
+
+    def closely(self, plugin, seconds):
+        """What `/plugins times <plugin> <seconds>` tells."""
+        time.sleep(30)  # what is only done at the start is over
+        since = len(self.lines)
+        self.con(f"plugins times {plugin} {seconds}")
+        time.sleep(seconds + 2)
+        self.sound()
+        said = [re.sub("§.", "", line) for line in self.lines[since:]]
+        at = [i for i, line in enumerate(said) if re.search("of each tick:|did next to nothing", line)]
+        if not at:
+            raise RuntimeError("Flint did not say what it saw (it can since 95562fb8):\n" + "".join(said))
+        # (Without what the players did meanwhile.)
+        return "".join(line for line in said[at[0] :] if re.search(r"\d%|did next to|With all that|have no names", line))
 
     def whole(self):
         """The whole server's tick, over three quarters of a minute, and its processor time."""
@@ -917,6 +936,7 @@ SCENES = {
     "byways": (byways, FLAT, []),
     "compendium": (compendium, FLAT, []),
     "create": (create, FLAT, []),
+    "cumulus": (everyday, FLAT, []),
     "daybreak": (everyday, FLAT, []),
     "emberdeep": (emberdeep, FLAT, []),
     "embody": (everyday, FLAT, []),
@@ -990,7 +1010,7 @@ def first_start(tools, plugin, flint, wasm):
             s.stop()
 
 
-def play(tools, plugin, flint, wasm, keep, ground=None):
+def play(tools, plugin, flint, wasm, keep, ground=None, seconds=None):
     if plugin == "all":
         scene, world, plugins = together, FLAT, sorted(SCENES)
     else:
@@ -1007,7 +1027,7 @@ def play(tools, plugin, flint, wasm, keep, ground=None):
             return land(s, ground, plugin) | ({"start_us": s.times(plugin)["start_us"]} if plugin in LANDS else {})
         scene(s)
         s.settled()
-        return s.measure(plugin)
+        return s.closely(plugin, seconds) if seconds else s.measure(plugin)
     finally:
         if s:
             s.stop()
@@ -1060,9 +1080,13 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("tools")
     does = a.add_subparsers(dest="does", required=True)
-    run, far = does.add_parser("run"), does.add_parser("spread")
+    run, far, close = does.add_parser("run"), does.add_parser("spread"), does.add_parser("closely")
     run.add_argument("plugin", choices=[*SCENES, "all"])
     run.add_argument("builds", nargs="+")
+    close.add_argument("plugin", choices=SCENES)
+    close.add_argument("builds", nargs="+")
+    close.add_argument("--seconds", type=int, default=20)
+    close.add_argument("--keep")
     far.add_argument("what", nargs="+")
     far.add_argument("--build", dest="builds", action="append", required=True)
     for b in (run, far):
@@ -1100,6 +1124,10 @@ def main():
         builds[name] = (os.path.abspath(flint), os.path.abspath(wasm))
     if o.does == "spread":
         return spread(o, builds)
+    if o.does == "closely":
+        for n, (flint, wasm) in builds.items():
+            print(f"{n}:\n{play(o.tools, o.plugin, flint, wasm, o.keep, seconds=o.seconds)}", flush=True)
+        return
     rounds = {n: [] for n in builds}
     for i in range(o.rounds):
         # Each goes first as often as the others.
