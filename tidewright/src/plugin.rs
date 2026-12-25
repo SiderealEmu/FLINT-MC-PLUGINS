@@ -483,7 +483,10 @@ impl Tidewright {
         } else {
             self.ships.iter().filter_map(|s| s.pilot).filter_map(server::get_player).collect()
         };
-        self.known.fade(self.tick);
+        self.known.fade(self.tick, |d, since| {
+            let news = server::changed_chunks(dims::from_code(d), since);
+            (news.chunks.iter().map(|c| [c.x, c.z]).collect(), news.upto)
+        });
         if self.tick % 20 == 1 {
             self.muster(&players);
         } else if self.tick % 5 == 0 {
