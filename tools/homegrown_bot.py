@@ -193,7 +193,7 @@ def fields(f):
     f.field(4)
     f.cmd(f"fill 0 {f.fy} 4 7 {f.fy} 4 homegrown:tomato_seeds[age=1]", f"fill 0 {f.fy} 7 7 {f.fy} 7 homegrown:onion_seeds[age=1]")
     f.storm("hail")
-    f.grow(5)
+    f.grow(15)  # each may live through several tries
     dead = [x for x in range(8) if f.at(x, 0, 4, "homegrown:withered_crop")]
     onions = f.ages("homegrown:onion_seeds", 7, range(8))
     expect(len(dead) >= 6 and onions == [1] * 8, f"hail kills tomatoes, onions only wait ({dead}, {onions})")
