@@ -3,9 +3,11 @@
 use crate::coast::{self, ACROSS, Land, Region, Sea, Window};
 use crate::config::{self, Config};
 use crate::crowd;
+use crate::foam::{self, Foam};
 use crate::ride;
 use crate::swell::{GRID, Moment, STEP, Spot};
 use crate::water;
+use crate::wind::{self, Wind};
 use flint_plugin::prelude::*;
 use flint_plugin::{info, storage, warn};
 use std::collections::hash_map::Entry;
@@ -66,13 +68,11 @@ const SLOW: f64 = 8.0;
 const SLOWS: (f64, f64) = (0.65, 48.0);
 /// How much of its height the sea has near the shore.
 const RIPPLE: f64 = 0.18;
-/// Blocks a tick by which its height changes with the weather.
-const TURNS: f64 = 0.01;
 /// The waves rise from here: what is lower is a trough.
 const MEAN: f64 = 0.42;
 /// Layers of water that are looked at for the deepest trough, and of air for the highest wave.
-const WET: usize = 8;
-const DRY: usize = 9;
+const WET: usize = 9;
+const DRY: usize = 13;
 /// After how many ticks the sea is shown anew, by how far away it is.
 const BEATS: [(f64, u64); 3] = [(40.0, 4), (72.0, 8), (NEAR, 16)];
 const TOGETHER: f64 = 72.0;
@@ -254,10 +254,11 @@ pub struct Groundswell {
     sees_far: bool,
     /// The chunks round a player, the nearest first, with how far away they are.
     round: Vec<(ChunkAt, f64)>,
-    /// How high the sea is by now, from the lowest trough to the highest crest.
-    high: f64,
+    wind: Wind,
     /// How high each place is shown to each player, by chunk (index: x + 16 z), in half blocks.
     shown: HashMap<i32, Places<Box<[i8; 256]>>>,
+    /// The foam each player sees, by chunk.
+    white: HashMap<i32, Places<Foam>>,
     now: u64,
     /// Where the players at sea are.
     eyes: Vec<Eye>,
@@ -288,6 +289,21 @@ fn square_of(x: f64, z: f64) -> usize {
 fn runs_at(sea: Option<Sea>) -> f64 {
     let s = sea.unwrap_or_default();
     s.big + (1.0 - s.big) * s.small * RIPPLE
+}
+
+/// Whether a chunk is less than so many blocks from the one a player is in. (`hypot` is slow in WASM.)
+fn within(c: &ChunkAt, mid: ChunkAt, blocks: f64) -> bool {
+    let (x, z) = (((c.0 - mid.0) * 16) as f64, ((c.1 - mid.1) * 16) as f64);
+    x * x + z * z < blocks * blocks
+}
+
+/// How high the sea runs in the world's weather.
+fn weather(config: &Config) -> f64 {
+    match server::get_weather() {
+        Weather::Clear => config.clear,
+        Weather::Rain => config.rain,
+        Weather::Thunder => config.thunder,
+    }
 }
 
 fn chunks_round(at: ChunkAt, r: i32) -> impl Iterator<Item = ChunkAt> {
@@ -611,14 +627,6 @@ impl Groundswell {
         near.or_else(|| known.from_afar(square_of(x, z)).flatten().map(|s| s.0)).unwrap_or_default() as f64
     }
 
-    fn weather(&self) -> f64 {
-        match server::get_weather() {
-            Weather::Clear => self.config.clear,
-            Weather::Rain => self.config.rain,
-            Weather::Thunder => self.config.thunder,
-        }
-    }
-
     /// How far a place is from the nearest player.
     fn far(&self, x: f64, z: f64) -> f64 {
         self.eyes.iter().map(|e| long(e.x - x, e.z - z) / e.near).fold(f64::MAX, f64::min)
@@ -654,7 +662,7 @@ impl Groundswell {
         let far = self.far(x, z);
         let slow = self.slow(far);
         let of = |m: &Moment, part: f64| if part > 0.0 { m.height(x, z) * part } else { 0.0 };
-        share * ((self.end() - far) / RIM).clamp(0.0, 1.0) * self.calm_at(x, z) * self.high * (of(&m.near, 1.0 - slow) + of(&m.far, slow) - MEAN)
+        share * ((self.end() - far) / RIM).clamp(0.0, 1.0) * self.calm_at(x, z) * self.wind.high(x, z) * (of(&m.near, 1.0 - slow) + of(&m.far, slow) - MEAN)
     }
 
     /// How much of the sea is the slow one so far away.
@@ -707,9 +715,17 @@ impl Groundswell {
                 *share *= self.calm_at((cx * 16 + (i % GRID) as i32 * STEP) as f64, (cz * 16 + (i / GRID) as i32 * STEP) as f64) as f32;
             }
         }
+        let (x, z) = ((cx * 16) as f64, (cz * 16) as f64);
         let mut at = [0.0; GRID * GRID];
-        for i in 0..GRID * GRID {
-            at[i] = share[i] * self.high as f32 * (high[i] - MEAN as f32);
+        if let Some(runs) = self.wind.even(x + 8.0, z + 8.0) {
+            for i in 0..GRID * GRID {
+                at[i] = share[i] * runs as f32 * (high[i] - MEAN as f32);
+            }
+        } else {
+            for i in 0..GRID * GRID {
+                let runs = self.wind.high(x + ((i % GRID) as i32 * STEP) as f64, z + ((i / GRID) as i32 * STEP) as f64);
+                at[i] = share[i] * runs as f32 * (high[i] - MEAN as f32);
+            }
         }
         water::between(&at, &bed.squares, bed.columns.as_deref())
     }
@@ -717,16 +733,20 @@ impl Groundswell {
     /// Shows every player the sea as high as it is now.
     fn wash(&mut self, now: u64, players: &[Player]) {
         self.eyes = players.iter().map(|p| Eye { x: p.location.x, z: p.location.z, near: if p.edition == Edition::Bedrock { BEDROCK } else { 1.0 } }).collect();
-        self.high += (self.weather() - self.high).clamp(-TURNS, TURNS);
         let m = Time::at(now as f64);
         let mut shown = std::mem::take(&mut self.shown);
         let mut beds = std::mem::take(&mut self.beds);
+        let mut whites = std::mem::take(&mut self.white);
         let turn = TURN as usize;
+        // (Only where the land is in play, also when it is taken back: else the player is sent the chunk again.)
+        let foamy = HALF.min((self.view - 3) as f64 * 16.0);
         let near = self.round.partition_point(|r| r.1 < NEAR);
         for (p, eye) in players.iter().zip(&self.eyes) {
             let of = shown.entry(p.id).or_default();
             let mid = chunk_of(p.location.x, p.location.z);
             let mut seas = Vec::new();
+            let white = whites.entry(p.id).or_default();
+            let mut flecks = Vec::new();
             if (now + p.id as u64).is_multiple_of(TURN) {
                 // What lies behind them now is as it is.
                 let end = self.config.far + 48.0;
@@ -764,6 +784,9 @@ impl Groundswell {
                 let Some(bed) = beds.get(c, || self.bed(c)) else {
                     if of.remove(&c).is_some() {
                         seas.push(self.sea_of(c, None));
+                        if let Some(was) = white.remove(&c) {
+                            foam::changes(c, self.config.sea_level, &was, &Vec::new(), &mut flecks);
+                        }
                     }
                     continue;
                 };
@@ -778,10 +801,41 @@ impl Groundswell {
                         }
                     }
                 }
+                // (Farther away it is not to be seen among the crests.)
+                if far < HALF + 32.0 {
+                    let was = white.remove(&c).unwrap_or_default();
+                    // It forms and goes every `TURN` ticks, and between them only follows the water.
+                    let foam = if far >= HALF || !within(&c, mid, foamy) {
+                        Vec::new()
+                    } else if far < TOGETHER && !together[2] {
+                        foam::rides(&was, &new)
+                    } else {
+                        let runs = self.wind.high((c.0 * 16 + 8) as f64, (c.1 * 16 + 8) as f64) as f32;
+                        let mut foam = foam::on(c, &rises, &new, runs);
+                        foam::keeps(&was, &mut foam);
+                        foam
+                    };
+                    foam::changes(c, self.config.sea_level, &was, &foam, &mut flecks);
+                    if !foam.is_empty() {
+                        white.insert(c, foam);
+                    }
+                }
                 if **was != new {
                     **was = new;
                     seas.push(self.sea_of(c, Some(was)));
                 }
+            }
+            if now.is_multiple_of(TURN) {
+                white.retain(|c, of| {
+                    let near = within(c, mid, foamy + 24.0);
+                    if !near {
+                        foam::changes(*c, self.config.sea_level, of, &Vec::new(), &mut flecks);
+                    }
+                    near
+                });
+            }
+            if !flecks.is_empty() {
+                let _ = server::show_blocks(p.id, &flecks);
             }
             if !seas.is_empty() {
                 // (Who left the server is shown nothing any more.)
@@ -790,6 +844,7 @@ impl Groundswell {
         }
         self.shown = shown;
         self.beds = beds;
+        self.white = whites;
     }
 
     /// The sea of a chunk for a player to see, or the real one again.
@@ -873,6 +928,12 @@ impl Groundswell {
         was.max(water::step(rise as f32, was, false)) as i32
     }
 
+    /// Whether something at `l` is as high as the waves there come.
+    fn floats(&self, l: &Location) -> bool {
+        let high = self.wind.high(l.x, l.z);
+        (self.still() - high * MEAN - 2.5..self.still() + high + 3.0).contains(&l.y)
+    }
+
     /// Throws one that floats at `l` so that it stays on the waves, which are as they are `AHEAD` from now
     /// at `soon`.
     fn carry(&mut self, now: u64, soon: &Time, id: i32, l: Location, lies: f64, weight: f64) {
@@ -910,13 +971,11 @@ impl Groundswell {
         if !now.is_multiple_of(ride::EVERY) {
             return;
         }
-        let high = self.high;
-        let floats = |y: f64, still: f64| (still - high * MEAN - 2.5..still + high + 3.0).contains(&y);
         if self.config.boats {
             let soon = Time::at(now as f64 + AHEAD);
             for id in self.boats.clone() {
                 let Some(e) = server::get_entity(id) else { continue };
-                if floats(e.location.y, self.still()) && server::vehicle(id).is_none() && self.sea_at(e.location.x, e.location.z).is_some() {
+                if self.floats(&e.location) && server::vehicle(id).is_none() && self.sea_at(e.location.x, e.location.z).is_some() {
                     self.carry(now, &soon, id, e.location, DRAUGHT, 0.04);
                 }
             }
@@ -934,6 +993,11 @@ impl Groundswell {
     }
 
     fn flatten(&mut self, id: i32) {
+        if let Some(white) = self.white.remove(&id) {
+            let mut flecks = Vec::new();
+            white.iter().for_each(|(c, of)| foam::changes(*c, self.config.sea_level, of, &Vec::new(), &mut flecks));
+            let _ = server::show_blocks(id, &flecks);
+        }
         let Some(of) = self.shown.remove(&id) else { return };
         let seas: Vec<ShownSea> = of.keys().map(|c| self.sea_of(*c, None)).collect();
         // (Who left the server is shown nothing any more.)
@@ -953,13 +1017,14 @@ impl Groundswell {
 
 impl Plugin for Groundswell {
     fn content() -> Content {
-        Content::new()
+        foam::content()
     }
 
     fn enable() -> Result<Self, String> {
         let config = config::read(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
         Command::new("waves").description("See the sea move, or don't").usage("/waves [on|off]").register()?;
         server::schedule(1, 1);
+        server::publish(wind::ASK, "");
         info!("Groundswell is ready");
         Ok(Groundswell {
             land: Places::default(),
@@ -969,12 +1034,13 @@ impl Plugin for Groundswell {
             heard: server::changed_chunks(Dimension::Overworld, 0).upto,
             rests: HashMap::new(),
             sounded: HashMap::new(),
-            high: config.clear,
+            wind: Wind::new(config.clear),
             afar: Places::default(),
             jobs: HashMap::new(),
             sees_far: false,
             round: round(config.far),
             shown: HashMap::new(),
+            white: HashMap::new(),
             now: server::current_tick(),
             eyes: Vec::new(),
             hulls: HashMap::new(),
@@ -1034,6 +1100,8 @@ impl Plugin for Groundswell {
         if now.is_multiple_of(4) {
             self.find_hulls(&players);
         }
+        let config = &self.config;
+        self.wind.blow(now, || weather(config));
         self.calm(&players);
         self.wash(now, &players);
         if now.is_multiple_of(2) {
@@ -1074,6 +1142,16 @@ impl Plugin for Groundswell {
             self.unsound(|m| away(m.0, region.0).max(away(m.1, region.1)) <= r);
         }
         self.afar.insert(region, (seen.or(old), self.now));
+        Outcome::Allow
+    }
+
+    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic != wind::TOPIC {
+            return Outcome::Unhandled;
+        }
+        if let Err(e) = self.wind.hear(&payload, self.now, &self.config) {
+            warn!("cannot read the wind that the weather plugin tells of: {e}");
+        }
         Outcome::Allow
     }
 

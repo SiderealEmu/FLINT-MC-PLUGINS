@@ -414,6 +414,23 @@ def tempest(s):
     time.sleep(12)
 
 
+def homegrown(s):
+    """Beside everybody who walks and builds: 6,000 plants of the game's and of ours, forty sprinklers and
+    a greenhouse of 21 by 21."""
+    everyday(s)
+    s.con("gamerule random_tick_speed 3", "time set noon", "forceload add 60 60 218 132")
+    time.sleep(4)
+    for i, plant in enumerate(("wheat", "carrots", "homegrown:corn_seeds", "homegrown:tomato_seeds", "homegrown:onion_seeds")):
+        x = 60 + 32 * i
+        s.con(f"fill {x} {G - 1} 60 {x + 29} {G - 1} 99 farmland[moisture=7]", f"fill {x} {G} 60 {x + 29} {G} 99 {plant}")
+        for n in range(8):
+            at = f"{x + 7 + n % 2 * 14} {G - 1} {64 + n // 2 * 10}"
+            s.con(f"setblock {at} water", f"setblock {at.replace(str(G - 1), str(G), 1)} homegrown:sprinkler")
+    s.con(f"fill 60 {G} 110 82 {G + 6} 132 glass", f"fill 61 {G} 111 81 {G + 5} 131 air", f"fill 61 {G - 1} 111 81 {G - 1} 131 farmland[moisture=7]",
+          f"fill 61 {G} 111 81 {G} 130 homegrown:grape_seeds", f"setblock 70 {G} 131 homegrown:weather_glass")
+    s.go_on(s.player(), says("homegrown", "crops"))
+
+
 def armsmaster(s):
     everyday(s)
     kinds = re.findall(r'kind!\("(\w+)"', open(f"{HERE}/../armsmaster/src/arms.rs").read())
@@ -887,6 +904,21 @@ def torchlight(s):
     s.go_on(b, play)
 
 
+def earshot(s):
+    """Walls and a hall among everybody, and eight of the mobs heard every half second besides all else."""
+    everyday(s)
+    for i in range(6):
+        s.con(f"fill {i * 24 - 70} {G} -40 {i * 24 - 69} {G + 7} 40 stone", f"fill {i * 24 - 70} {G} -4 {i * 24 - 69} {G + 2} -2 air")
+    s.con(f"fill -20 {G - 1} 44 20 {G + 12} 80 stone", f"fill -19 {G} 45 19 {G + 11} 79 air", f"fill -2 {G} 44 2 {G + 4} 44 air")
+
+    def play(b):
+        for sound in ("cow.ambient", "zombie.ambient", "sheep.ambient", "villager.ambient"):
+            s.con(f"execute as @e[type=!player,limit=4,sort=random] at @s run playsound minecraft:entity.{sound} neutral @a[distance=..16]")
+            b.pump(0.25)
+
+    s.go_on(s.player(), play)
+
+
 def seasons(s):
     """Winter comes, deepens and goes again while players walk about: snow is laid and melts all around them."""
     everyday(s)
@@ -977,6 +1009,7 @@ SCENES = {
     "guide": (guide, FLAT, []),
     "handiwork": (handiwork, FLAT, []),
     "heft": (heft, FLAT, []),
+    "homegrown": (homegrown, FLAT, []),
     "horizons": (horizons, LAND, []),
     "landmarks": (landmarks, FLAT, []),
     "lastlight": (lastlight, FLAT, []),
@@ -987,6 +1020,7 @@ SCENES = {
     "skywright": (skywright, FLAT, []),
     "tempest": (tempest, FLAT, []),
     "tidewright": (tidewright, WATER, ["create"]),
+    "earshot": (earshot, FLAT, []),
     "torchlight": (torchlight, FLAT, []),
     "seasons": (seasons, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),

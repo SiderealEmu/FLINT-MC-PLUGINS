@@ -1,0 +1,17 @@
+name = "Earshot"
+summary = "Walls and caves change what you hear"
+about = """
+Sounds behave as they do in a real place. What is behind a wall is faint, what is round the corner is heard from the corner, and big halls and caves echo. Nothing to install.
+"""
+adds = [
+  "Stone, wood, wool and glass each let through a different part of a sound",
+  "Sounds come through doorways and windows, so you can tell where the way is",
+  "Caves and halls echo, small rooms and forests hardly do",
+  "Blasts rumble on, longer the farther away they are",
+]
+start = """
+Just listen. Shut a door between you and a cow, then open it again.
+Your own steps, breaking blocks, rain and music sound as always, because your game makes them by itself.
+/earshot turns it off and on for you alone, and the server remembers it.
+"""
+owner = "Without it, sounds are as in the plain game. Nothing is kept in the world. /earshot wall and /earshot cave are two rooms to compare in, and /earshot stop leaves them."
