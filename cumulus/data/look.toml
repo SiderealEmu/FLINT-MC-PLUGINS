@@ -1,0 +1,29 @@
+id = "look"
+name = "Block clouds"
+about = "Our own clouds, in 3D"
+look = """
+Stand outside by day, if you can on a hill, and look round the sky for a minute. The game's own flat clouds should be gone. In their place there are clouds made of white blocks, which drift slowly to the west.
+Turn your head slowly too: a cloud should not vanish while part of it is still on the screen.
+"""
+start = ["/clouds on", "/clouds fair"]
+
+[[ask]]
+name = "Look"
+about = "How do the clouds look?"
+answers = ["Great", "Good, needs work", "I prefer the game's", "I see none"]
+[[ask]]
+name = "Game's own"
+about = "Are the game's flat clouds gone?"
+answers = ["Gone", "Still there"]
+[[ask]]
+name = "Drift"
+about = "How do they move?"
+answers = ["Smoothly", "In jumps", "Not at all"]
+[[ask]]
+name = "Turning"
+about = "When you turn your head"
+answers = ["All stay", "Some vanish at the edge", "Some flicker"]
+[[ask]]
+name = "Speed"
+about = "Does the game run as well as before?"
+answers = ["As before", "A bit slower", "Much slower"]

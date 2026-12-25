@@ -1,0 +1,13 @@
+id = "storm"
+name = "Storm cloud"
+about = "A dark tower in the east"
+look = """
+Look east (where the sun rises). A dark storm cloud more than 100 blocks high stands 170 blocks away. Walk towards it if you like, and under it.
+"""
+start = ["/clouds on", "/clouds storm"]
+stop = ["execute as @a run clouds fair"]
+
+[[ask]]
+name = "Look"
+about = "Does it look like a storm?"
+answers = ["Yes", "Needs work", "I see none"]

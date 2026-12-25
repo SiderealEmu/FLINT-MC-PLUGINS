@@ -53,6 +53,22 @@ fn file() -> PathBuf {
     flint_plugin::data_dir().join("look.txt")
 }
 
+/// There as long as Cumulus is, which draws clouds of its own and leaves the game's picture of them
+/// empty. (`content` runs before a plugin can ask who else is there, so it goes by the last start.)
+fn others_clouds() -> PathBuf {
+    flint_plugin::data_dir().join("clouds-by-cumulus")
+}
+
+fn note_others_clouds() {
+    let there = server::plugins().iter().any(|p| p.id == "cumulus");
+    if there != others_clouds().exists() {
+        let done = if there { std::fs::write(others_clouds(), "") } else { std::fs::remove_file(others_clouds()) };
+        if let Err(e) = done {
+            flint_plugin::warn!("cannot note who draws the clouds: {e}");
+        }
+    }
+}
+
 impl Plugin for Daybreak {
     fn content() -> Content {
         let (look, _) = Look::read(&std::fs::read_to_string(file()).unwrap_or_default());
@@ -63,12 +79,16 @@ impl Plugin for Daybreak {
         for sea in seas::WATERS.iter().filter(|s| s.java) {
             c = c.merge_world_file(&format!("minecraft/worldgen/biome/{}.json", sea.name), sea.java_file().to_string());
         }
+        if others_clouds().exists() {
+            return c;
+        }
         c.java_file("minecraft/textures/environment/clouds.png", CLOUDS)
             .bedrock_file("textures/environment/clouds.png", CLOUDS)
     }
 
     fn enable() -> Result<Self, String> {
         server::schedule(BEAT, BEAT);
+        note_others_clouds();
         let owner = match std::fs::read_to_string(file()) {
             // (The file an owner gets changes nothing, so there is nothing to look over in it.)
             Err(e) if e.kind() == ErrorKind::NotFound => {
