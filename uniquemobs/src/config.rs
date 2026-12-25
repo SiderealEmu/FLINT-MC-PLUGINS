@@ -55,6 +55,25 @@ break_blocks = false
 bar_range = 28
 # Tell everyone when a player beats a mini-boss of this tier or a higher one (4: never).
 announce_from_tier = 2
+
+[creatures]
+# Creatures with shapes of their own, in place of some of the game's: the share of natural spiders,
+# of creepers, and of zombies and skeletons that is one of them.
+spiders = 0.6
+creepers = 0.4
+undead = 0.08
+# The share of ordinary zombies and skeletons who know a trick: they call others, leap, hop away
+# or loose three arrows at once.
+tricks = 0.25
+# How many of the natural spiders are the Dread Weaver, a giant one with a boss's health. The rules of
+# [bosses] about distance, the first days, tiers, strength and loot count for it too.
+giant_spider = 0.004
+# Never two giants this close to each other.
+giant_spacing = 300
+# Creatures that lie in wait: under ceilings, as a bush, in the ground.
+ambush = 0.4
+# Creatures to leave out, such as ["splitfuse", "gravecrawl"].
+off = []
 "#;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -86,11 +105,31 @@ pub struct Bosses {
     pub announce_from_tier: u8,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Creatures {
+    pub spiders: f64,
+    pub creepers: f64,
+    pub undead: f64,
+    pub tricks: f64,
+    pub giant_spider: f64,
+    pub giant_spacing: f64,
+    pub ambush: f64,
+    pub off: Vec<String>,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub looks: Looks,
     pub bosses: Bosses,
+    pub creatures: Creatures,
+}
+
+impl Default for Creatures {
+    fn default() -> Creatures {
+        Creatures { spiders: 0.6, creepers: 0.4, undead: 0.08, tricks: 0.25, giant_spider: 0.004, giant_spacing: 300.0, ambush: 0.4, off: Vec::new() }
+    }
 }
 
 impl Default for Looks {
@@ -121,12 +160,18 @@ impl Default for Bosses {
 
 impl Config {
     pub fn parse(text: &str) -> Result<Config, String> {
-        let mut c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
-        let l = &mut c.looks;
-        for p in [&mut l.face_chance, &mut l.clothes_chance, &mut l.outfit_chance, &mut l.drop_chance, &mut l.custom_share, &mut c.bosses.chance] {
-            if !(0.0..=1.0).contains(p) {
+        let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
+        let (l, w) = (&c.looks, &c.creatures);
+        for p in [l.face_chance, l.clothes_chance, l.outfit_chance, l.drop_chance, l.custom_share, c.bosses.chance, w.spiders, w.creepers, w.undead, w.tricks, w.giant_spider, w.ambush] {
+            if !(0.0..=1.0).contains(&p) {
                 return Err(format!("{p} is not a chance from 0.0 to 1.0"));
             }
+        }
+        if let Some(o) = w.off.iter().find(|o| crate::creatures::named(o).is_none()) {
+            return Err(format!("off: there is no creature \"{o}\""));
+        }
+        if w.giant_spacing.is_nan() || w.giant_spacing < 0.0 {
+            return Err("giant_spacing cannot be negative".into());
         }
         let b = &c.bosses;
         if !(0.1..=100.0).contains(&b.strength) {
@@ -214,7 +259,7 @@ mod tests {
 
     #[test]
     fn nonsense_is_refused() {
-        for bad in ["[looks]\nface_chance = 3.0", "[bosses]\ntiers = [0, 0, 0]", "[bosses]\nchanse = 0.1", "[bosses]\nstrength = -1.0", "x = ["] {
+        for bad in ["[looks]\nface_chance = 3.0", "[bosses]\ntiers = [0, 0, 0]", "[bosses]\nchanse = 0.1", "[bosses]\nstrength = -1.0", "[creatures]\noff = [\"cow\"]", "[creatures]\ntricks = 2.0", "x = ["] {
             assert!(Config::parse(bad).is_err(), "{bad}");
         }
     }

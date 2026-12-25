@@ -1,0 +1,41 @@
+id = "giant_spider"
+name = "Giant spider"
+about = "Its shape, climbing, webs and the ceiling"
+look = """
+Stand on open ground and look south. The test builds a stone hall there, in place of what is there, and the Dread Weaver in it: a spider as large as a house. In this test it hurts nobody.
+Walk in and wait about a minute. It comes after you, spits webs, leaps, goes up to the ceiling on a thread, runs along it upside down and falls down again.
+"""
+start = [
+  "forceload add ~-13 ~2 ~13 ~28",
+  "fill ~-13 ~-1 ~3 ~13 ~-1 ~28 minecraft:stone",
+  "fill ~-13 ~ ~3 ~13 ~10 ~28 minecraft:stone outline",
+  "fill ~-12 ~ ~4 ~12 ~9 ~27 minecraft:light[level=12]",
+  "fill ~-3 ~ ~3 ~3 ~4 ~3 minecraft:air",
+  "/uniquemobs boss dreadweaver 1 show",
+]
+stop = [
+  "kill @e[type=uniquemobs:dreadweaver,distance=..80]",
+  "kill @e[type=uniquemobs:weaverling,distance=..80]",
+  "fill ~-13 ~ ~3 ~13 ~10 ~28 minecraft:air",
+  "forceload remove ~-13 ~2 ~13 ~28",
+]
+
+[[ask]]
+name = "Shape"
+about = "A huge black spider with a mask of bone and eight jointed legs?"
+answers = ["Yes, it looks great", "Yes, but it could be better", "Something is broken", "I see no spider"]
+
+[[ask]]
+name = "Legs"
+about = "Do all its legs move when it walks?"
+answers = ["Yes", "Some do not", "They slide"]
+
+[[ask]]
+name = "Ceiling"
+about = "Does it hang from a thread, and run upside down along the ceiling?"
+answers = ["Yes", "It floats below it", "It is inside the stone", "It never went up"]
+
+[[ask]]
+name = "Webs"
+about = "Do white balls fly, and does a web hold you?"
+answers = ["Yes", "No balls", "No web"]
