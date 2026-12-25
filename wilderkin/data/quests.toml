@@ -1,0 +1,85 @@
+# Quests for the story plugin (Saga), if it runs: the people of the Hearth on animals.
+
+[[quest]]
+id = "w_shy"
+title = "Ever So Quietly"
+giver = "tobin"
+after = ["roof"]
+minutes = 15
+about = "Tobin saw a doe behind the houses, and then it saw Tobin."
+offer = [
+  "There was a DEER! Right there! And I said 'hello deer' and it was gone. It didn't even wait for the rest.",
+  "Nell says you have to go slow, and duck down, and hold something nice out. Can you show me? I'll watch. I'll be so quiet. I'll be the quietest.",
+]
+yes = "I'll make friends with one"
+during = "Did you duck? You have to duck. And don't say hello, that's where I went wrong."
+steps = [["did wilderkin:met 3 | Meet 3 kinds of wild animals", "did wilderkin:befriended 1 | Feed a wild animal until it is your friend"]]
+done = [
+  "It came to you! It just WALKED UP and ate out of your hand! I didn't breathe the whole time. I still feel a bit funny.",
+  "Here, I made this. Well, Brannoc made it. I found the string.",
+]
+reward = ["wilderkin:whistle 1", "wilderkin:animal_treat 8", "minecraft:emerald 4", "skill taming 200", "xp 40"]
+
+[[quest]]
+id = "w_coats"
+title = "Winter Coats"
+giver = "nell"
+after = ["w_shy"]
+minutes = 20
+about = "Nell is filling a blanket, and there is nothing in it yet."
+offer = [
+  "Feel this. Go on, feel it. That's not a blanket, that's two bits of cloth being polite to each other! I need something to put in between.",
+  "Now those animals of yours, they're dropping fur all over the hills and nobody's even picking it up. Take a brush to them. They'll love it, mine always did.",
+]
+yes = "I'll take the brush"
+during = "Along the back, not against the hair. You wouldn't like it either."
+steps = [["did wilderkin:brushed 4 | Brush animals 4 times until something comes off", "give wilderkin:soft_fur,wilderkin:plume 6 nell | Bring Nell 6 pieces of soft fur or fine plumes"]]
+done = [
+  "Oh, that's lovely. Oh, feel that! That's somebody's whole winter, that is.",
+  "You keep the first one. No, you do. I'll make another, I've got the hang of it now.",
+]
+reward = ["wilderkin:basket 1", "minecraft:brown_bed 1", "minecraft:emerald 6", "xp 60"]
+
+[[quest]]
+id = "w_legend"
+title = "It Had a Horn"
+giver = "tobin"
+after = ["w_coats"]
+minutes = 60
+about = "Tobin knows what they saw, and nobody believes him."
+offer = [
+  "I'm going to tell you something and you can't laugh. I saw a horse. With a HORN. On its HEAD. And Aldous said 'how nice' in that voice.",
+  "There's more of them! There's a whole page in the back of the old book. Birds on fire and everything. If you see one, just one, you write it down, and then they'll have to believe me.",
+]
+yes = "I believe you"
+during = "They're really rare. That's why nobody believes me. But rare isn't none!"
+steps = [["did wilderkin:legend 1 | Note down an animal out of the legends"]]
+done = [
+  "You SAW it. You wrote it DOWN. Look, that's your handwriting! I'm putting it on the board. I'm putting it on ALL the boards.",
+  "Aldous read it twice. And then he said 'oh'. Just 'oh'. It was the best day of my life.",
+]
+reward = ["minecraft:golden_carrot 6", "minecraft:golden_apple 2", "minecraft:emerald 12", "xp 200"]
+
+[[contract]]
+id = "w_notes"
+title = "What's Out There"
+about = "I'm making a list of all the animals. I've got 'bird'. Can you help?"
+task = "did wilderkin:met 4 | Note down 4 kinds of animals you have not met"
+reward = ["minecraft:emerald 5", "money 60", "skill taming 200", "xp 40"]
+after = "w_shy"
+
+[[contract]]
+id = "w_friends"
+title = "Company"
+about = "Can you make two new friends? Animals I mean. People take longer."
+task = "did wilderkin:befriended 2 | Befriend 2 wild animals"
+reward = ["wilderkin:animal_treat 12", "minecraft:emerald 5", "money 70", "skill taming 300", "xp 60"]
+after = "w_shy"
+
+[[contract]]
+id = "w_truffle"
+title = "Smells Like Socks"
+about = "Nell wants truffles. You need a boar for it. A NICE boar. I'm not coming."
+task = "give wilderkin:truffle 2 tobin | Bring Tobin 2 truffles"
+reward = ["minecraft:emerald 14", "money 160", "xp 120"]
+after = "w_shy"

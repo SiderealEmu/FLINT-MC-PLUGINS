@@ -491,6 +491,8 @@ pub struct Skywright {
     unsaved: HashSet<Spot>,
     /// Helms (with their ships' names), lookouts, bells and telegraphs that stand in the world.
     marks: HashMap<Spot, String>,
+    /// Where Skywright's own parts stand in the land that is in play, as the server tells.
+    parts: HashSet<Spot>,
     /// The signal each lookout was last told to give, and each bell and telegraph last heard.
     signals: HashMap<Spot, u8>,
     /// Everybody near a ship who could be walking on her, as of this tick.
@@ -1607,6 +1609,7 @@ impl Plugin for Skywright {
         // Of all the changes of blocks only these parts' matter.
         // (Asked about before they happen, which is rare enough: the world does not change them by itself.)
         server::hear_changes(&[ChangeRule::before(store::KEPT).with_turns(), ChangeRule::after(store::KEPT).with_turns()])?;
+        server::follow_blocks(&store::KEPT, false)?;
         server::schedule(1, 1);
         info!("Skywright is ready: {} ships in the air", me.ships.len());
         Ok(me)
@@ -1756,6 +1759,16 @@ impl Plugin for Skywright {
         Outcome::Allow
     }
 
+    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
+        for b in blocks {
+            match b.news {
+                BlockNews::Here | BlockNews::Turned => self.parts.insert(store::spot(&b.pos)),
+                BlockNews::Gone | BlockNews::Away => self.parts.remove(&store::spot(&b.pos)),
+            };
+        }
+        Outcome::Allow
+    }
+
     /// Fuel stays with its block, which a piston would push away from it.
     fn on_piston(&mut self, _pos: BlockPos, _direction: Direction, _extending: bool, moved: Vec<BlockPos>) -> Outcome {
         if moved.iter().any(|b| self.charges.contains_key(&store::spot(b))) { Outcome::Cancel } else { Outcome::Allow }
@@ -1765,6 +1778,11 @@ impl Plugin for Skywright {
         let Some(pos) = block else { return Outcome::Allow };
         // Sneaking builds onto a part instead of using it.
         if hand != Hand::MainHand || player.sneaking {
+            return Outcome::Allow;
+        }
+        // (Most clicks are on blocks of others: those need no look at the world.)
+        let s = store::spot(&pos);
+        if !self.parts.contains(&s) && !self.marks.contains_key(&s) && !self.charges.contains_key(&s) {
             return Outcome::Allow;
         }
         let state = server::get_block(pos);

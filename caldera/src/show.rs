@@ -1,6 +1,7 @@
 //! What is seen, heard and felt of an eruption.
 
 use crate::config::Config;
+use crate::flung::{Arc, Flung};
 use crate::mountains::Mountain;
 use crate::rng::Rng;
 use crate::smoke::{Plume, SEEN, Way};
@@ -39,7 +40,7 @@ impl Scene<'_> {
 
     /// How high the smoke rises above the rim.
     pub fn column(&self) -> f64 {
-        self.big() * if self.giant { 125.0 } else { 80.0 }
+        self.big() * if self.giant { 140.0 } else { 85.0 }
     }
 
     /// How far round the crater ash falls.
@@ -89,21 +90,30 @@ impl Scene<'_> {
 
     /// The column of smoke, for one beat. `force` from 0 to 1.
     pub fn smoke(&self, plume: &mut Plume, now: u64, force: f64, rng: &mut Rng) {
-        plume.more(now, if self.giant { 1.35 } else { 0.8 } * (0.3 + 0.7 * force), || self.lump(force, 0.75, rng));
+        plume.more(now, if self.giant { 1.6 } else { 0.9 } * (0.3 + 0.7 * force), || self.lump(force, 0.75, rng));
     }
 
     /// One lump of the column, that climbs so many blocks a tick.
     fn lump(&self, force: f64, fast: f64, rng: &mut Rng) -> Way {
-        let high = self.column() * (0.5 + 0.5 * force) * rng.within(0.8, 1.08);
-        let (wide, stays) = if self.giant { (rng.unit().sqrt() * 72.0, rng.within(230.0, 360.0)) } else { (rng.unit().sqrt() * 34.0, rng.within(120.0, 210.0)) };
-        Way { out: rng.within(0.15, 0.6) * self.m.kind.crater(), wide: wide * self.big(), size: self.big() * rng.within(5.0, 6.6), ..Way::new(false, high, high / fast, stays, rng) }
+        let high = self.column() * (0.25 + 0.75 * force) * rng.within(0.8, 1.08);
+        // At the top it becomes a cloud that covers the land around, the wider the stronger it comes.
+        let (wide, stays, slow) = if self.giant { (230.0, rng.within(650.0, 950.0), 300.0) } else { (115.0, rng.within(380.0, 540.0), 210.0) };
+        let wide = rng.unit().powf(0.7) * wide * (0.15 + 0.85 * force) * self.big();
+        Way {
+            out: rng.within(0.15, 0.6) * self.m.kind.crater(),
+            wide,
+            slow,
+            swells: 0.3 + wide / 260.0,
+            size: self.big() * rng.within(5.0, 6.6) * (0.6 + 0.4 * force),
+            ..Way::new(false, high, high / fast, stays * (0.4 + 0.6 * force), rng)
+        }
     }
 
     /// The first moment of it.
     pub fn shown_blast(&self, plume: &mut Plume, now: u64, rng: &mut Rng) {
         let (x, _, z) = self.middle();
         self.shown("caldera:ember{scale:2.2}", v(x, self.rim(), z), v(4.0, 2.0, 4.0), 0.9, 60, (0.0, SEEN));
-        plume.more(now, 16.0, || {
+        plume.more(now, if self.giant { 26.0 } else { 16.0 }, || {
             let fast = rng.within(1.0, 2.0);
             self.lump(1.0, fast, rng)
         });
@@ -120,6 +130,43 @@ impl Scene<'_> {
             // (At night a few are seen from afar too.)
             if rng.chance(0.2) {
                 self.shown(&what, at, fly, 1.0, 0, (NEAR, SEEN));
+            }
+        }
+    }
+
+    /// A leap of the lava: `n` clots of it fly up, the highest so many blocks above the rim.
+    pub fn spurt(&self, flung: &mut Flung, dimension: Dimension, now: u64, n: usize, high: f64, rng: &mut Rng) {
+        let (x, y, z) = self.middle();
+        let high = high * self.big();
+        for _ in 0..n {
+            let (sin, cos) = rng.within(0.0, std::f64::consts::TAU).sin_cos();
+            let (out, r) = (0.06 + 0.5 * rng.unit().powf(1.3), rng.within(0.0, 0.3) * self.m.kind.crater());
+            let from = [x + cos * r, self.rim() - 5.0, z + sin * r];
+            let up = Arc::leap(5.0 + high * rng.within(0.35, 1.0));
+            let size = self.big() * rng.within(2.0, 5.0) * (0.65 + high / 160.0);
+            flung.clot(now, dimension, Arc { from, speed: [cos * out, up, sin * out] }, y - 100.0, size, rng);
+        }
+        self.shown("caldera:ember{scale:1.8}", v(x, self.rim() - 2.0, z), v(3.0, 1.5, 3.0), 0.3 + high / 90.0, 6 + 2 * n as u32, (0.0, NEAR));
+    }
+
+    /// A clot of lava comes down.
+    pub fn splash(&self, at: Location) {
+        self.shown("caldera:ember{scale:1.2}", v(at.x, at.y + 0.6, at.z), v(0.8, 0.3, 0.8), 0.22, 7, (0.0, NEAR * 0.6));
+        server::play_sound("minecraft:block.lava.pop", at, 1.0, 0.6, None);
+    }
+
+    /// The great rock comes down.
+    pub fn crash(&self, at: Location, size: f64) {
+        let l = v(at.x, at.y + 2.0, at.z);
+        self.shown("minecraft:explosion_emitter", l, v(2.0, 1.0, 2.0), 0.0, 3, (0.0, SEEN));
+        self.shown("caldera:ember{scale:2}", l, v(size, 1.0, size), 0.8, 50, (0.0, SEEN));
+        self.shown("minecraft:large_smoke", l, v(size * 2.0, 2.0, size * 2.0), 0.12, 90, (0.0, NEAR));
+        server::play_sound("caldera:rock", at, 1.0, 0.5, None);
+        server::play_sound("caldera:eruption", at, 0.8, 1.4, None);
+        for p in self.players {
+            let much = 3.0 * (1.0 - p.location.distance(&at) / 170.0) * self.cfg.shaking;
+            if much > 0.08 && p.location.dimension.id() == self.m.dimension && !p.flight().flying {
+                server::shake_camera(p.id, much as f32, 40);
             }
         }
     }

@@ -42,6 +42,8 @@ async function main() {
     if (name === 'remove_entity') { shown.delete(String(p.entity_id_self)); gone.add(String(p.entity_id_self)) }
     if (name === 'take_item_entity') taken.push(p)
     if (name === 'animate_entity') for (const id of p.runtime_entity_ids || []) poses.set(String(id), [...(poses.get(String(id)) || []), text(p)])
+    // (Since Flint 0.119 what turns is led by numbers in the fox's own data.)
+    if (name === 'set_entity_data') poses.set(String(p.runtime_entity_id), [...(poses.get(String(p.runtime_entity_id)) || []), text(p)])
     if (/sound/.test(name)) sounds.push(p)
   })
   c.on('error', e => { bad++; console.log('ERR', e && e.message) })
@@ -63,9 +65,9 @@ async function main() {
   check('nobody is shown the game\'s own items', items.length === 0, items)
   const lie = foxes()
   check('one sword and a pile of three stones lie there', lie.length === 4, [...shown.values()].map(p => p.entity_type))
-  // One that glides is sent a formula (`v.f_…`) that a real Xbox gets wrong.
+  // One that glides is sent a formula that goes by the time (`q.life_time`), which a real Xbox gets wrong.
   check('they tumble', lie.some(id => (poses.get(id) || []).length > 12), lie.map(id => (poses.get(id) || []).length))
-  check('without ever gliding', lie.every(id => (poses.get(id) || []).length && !poses.get(id).some(t => t.includes('v.f_'))), lie.map(id => (poses.get(id) || []).pop()))
+  check('without ever gliding', lie.every(id => (poses.get(id) || []).length && !poses.get(id).some(t => t.includes('q.life_time'))), lie.map(id => (poses.get(id) || []).pop()))
   const last = lie.map(id => (poses.get(id) || []).length)
   await sleep(700)
   check('and are told nothing more once they lie', lie.every((id, i) => (poses.get(id) || []).length === last[i]), last)

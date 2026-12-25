@@ -32,7 +32,7 @@ impl Ball {
     }
 
     /// The smallest one around both. (None: they are in two dimensions.)
-    fn with(&self, other: &Ball) -> Option<Ball> {
+    pub fn with(&self, other: &Ball) -> Option<Ball> {
         let apart = self.middle.distance(&other.middle);
         if !apart.is_finite() {
             None
