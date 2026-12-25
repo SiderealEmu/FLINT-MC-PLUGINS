@@ -43,6 +43,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`seasons`](seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | – |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards | 3 |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels | 5 |
+| [`tempest`](tempest) | Weather that is somewhere: storms that form, drift and pass, with wind, fog, hail, blizzards, sandstorms and tornadoes, a weather vane and a barometer | 5 |
 | [`testbench`](testbench) | For operators: an item with a list of tests to start, look at and answer with buttons; other plugins can add theirs | – |
 | [`tidewright`](tidewright) | Boats and submarines built out of blocks: rowed, sailed or driven by Create's shafts, and dry inside at the bottom of the sea | 3 |
 | [`cumulus`](cumulus) | A trial: clouds made of blocks in place of the game's flat ones, on both editions | 2 |
@@ -69,7 +70,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128.
+`skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
