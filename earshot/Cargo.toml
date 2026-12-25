@@ -10,4 +10,4 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-flint-plugin = { path = "/home/user/FLINT-MC/plugin-sdk" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "cc6851bfdff71b3db3118f4e4e24229865a55f68" }

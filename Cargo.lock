@@ -326,6 +326,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.127.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=cc6851bfdff71b3db3118f4e4e24229865a55f68#cc6851bfdff71b3db3118f4e4e24229865a55f68"
 dependencies = [
  "wit-bindgen",
 ]
@@ -347,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.23"
+version = "0.1.24"
 dependencies = [
  "flint-plugin 0.67.0",
  "panels",
