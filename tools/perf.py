@@ -366,6 +366,25 @@ def fighter(s, x, z, item, foe="husk"):
     s.go_on(bot, play)
 
 
+def pastimes(s):
+    """Beside everybody who walks and builds, twenty who sit, each with a campfire before them."""
+    everyday(s)
+    s.crowd(20, "walk", "sit")
+    time.sleep(4)
+    for i in range(20):
+        s.con(f"tp sit{i} {120 + i % 5 * 20} {G} {120 + i // 5 * 20}")
+    for _ in range(20):  # nobody sits down in the middle of a jump or a fall
+        time.sleep(0.7)
+        for i in range(20):
+            on_foot = f"execute as @a[name=sit{i},tag=!sits] at @s"
+            s.con(f"{on_foot} run setblock ~2 {G} ~ campfire[lit=true]", f"{on_foot} run sit")
+        s.con("execute as @e[tag=pastimes_seat] on passengers run tag @s add sits")
+        s.settled()
+        if "ount: 20" in s.ask("execute if entity @a[tag=sits]", "Test "):
+            return
+    raise RuntimeError("not all twenty sit")
+
+
 def armsmaster(s):
     everyday(s)
     kinds = re.findall(r'kind!\("(\w+)"', open(f"{HERE}/../armsmaster/src/arms.rs").read())
@@ -482,6 +501,8 @@ def guide(s):
 def handiwork(s):
     """A hundred benches with things in them, and somebody who crafts."""
     everyday(s)
+    s.con("forceload add -32 -32 31 47")  # (nobody is here yet, and a block goes only where land is loaded)
+    s.settled()
     kinds = ["furnace[facing=north]", "smoker[facing=east]", "blast_furnace[facing=south]", "crafting_table", "jukebox", "loom[facing=west]", "brewing_stand", "smithing_table"]
     for i, (x, z) in enumerate(spots(100, 40)):
         at = f"{int(x)} {G} {int(z)}"
@@ -906,7 +927,7 @@ SCENES = {
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
     "waystones": (waystones, FLAT, []),
-    "pastimes": (everyday, FLAT, []),
+    "pastimes": (pastimes, FLAT, []),
     "whatsit": (everyday, FLAT, []),
     "wildlands": (None, LAND, []),
 }

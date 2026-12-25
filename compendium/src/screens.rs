@@ -82,8 +82,9 @@ impl Maker<'_> {
 
     /// A card for an item, with its category under the mouse.
     fn item(&self, id: &str) -> Card {
-        let card = self.card(id, self.index.name_of(id));
-        match self.index.category_of(id) {
+        let Some(e) = self.index.get(id) else { return Card::new("flint_panels:tag", id).item(id) };
+        let card = Card::new("flint_panels:tag", &e.name).item(id).picture(e.picture);
+        match self.index.category_of(e) {
             Some(c) => card.about(&format!("§9{c}")),
             None => card,
         }

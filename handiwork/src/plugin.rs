@@ -29,6 +29,10 @@ const LOOK: u64 = 10;
 const OFTEN: u64 = 10;
 const SELDOM: u64 = 40;
 const CLOSE: f64 = 12.0;
+/// Benches are looked at in every fifth tick only. (`OFTEN` and `SELDOM` are multiples of it.)
+const TURNS: u64 = 5;
+/// How many benches that come into sight at once are laid out in one tick.
+const AT_ONCE: usize = 20;
 /// How much further than `reach` somebody has to go before a bench is let go of.
 const SLACK: f64 = 6.0;
 /// A record turns as a real one does, 33 times and a third a minute.
@@ -45,11 +49,26 @@ struct Shown {
     record: Option<(&'static str, bool, i32)>,
     /// What the block holds, as last read.
     holds: Vec<Option<ItemStack>>,
+    /// What `pieces` were made from.
+    laid: Option<Laid>,
+    /// Whether there is room before it and above it, once that is known.
+    room: Option<[bool; 2]>,
     plays: bool,
     /// Somebody is close.
     close: bool,
     /// When it is next looked at.
     due: u64,
+    /// When somebody was last seen near it.
+    near: u64,
+}
+
+/// All that decides how the items on a bench lie.
+#[derive(PartialEq)]
+struct Laid {
+    quarter: u8,
+    free: bool,
+    slots: Vec<Option<ItemStack>>,
+    result: Option<ItemStack>,
 }
 
 /// What somebody has lying on the screen of a bench.
@@ -66,6 +85,14 @@ type Chunk = (Dimension, i32, i32);
 
 fn chunk_of(p: &BlockPos) -> Chunk {
     (p.dimension, p.x >> 4, p.z >> 4)
+}
+
+/// When a bench is next looked at, if that is every so many ticks. They take turns, so that they are
+/// not all looked at in the same tick, but some together, as the first question to the server in a tick
+/// takes much longer than the next.
+fn turn(p: &BlockPos, now: u64, every: u64) -> u64 {
+    let own = [p.x, p.y, p.z].iter().fold(0u32, |n, v| (n ^ *v as u32).wrapping_mul(0x9E37_79B1).rotate_left(15)) as u64 * TURNS;
+    now + every - (now + own) % every
 }
 
 /// The middle of a block.
@@ -100,6 +127,8 @@ pub struct Handiwork {
     hands: HashMap<i32, Hand>,
     /// To look at in the next tick.
     dirty: HashSet<BlockPos>,
+    /// The last change of the land that was heard of, by dimension.
+    heard: HashMap<Dimension, u64>,
     /// Whether a block leaves room for what we show in its place.
     clear: HashMap<String, bool>,
     blocks: HashMap<String, bool>,
@@ -153,35 +182,69 @@ impl Handiwork {
     fn look_who_is_near(&mut self) {
         let players: Vec<Location> = server::online_players().iter().map(|p| p.location).collect();
         let wide = self.cfg.reach + SLACK;
-        let mut near: HashMap<BlockPos, f64> = HashMap::new();
-        for p in &players {
-            let chunk = |v: f64| (v.floor() as i32) >> 4;
-            for x in chunk(p.x - wide)..=chunk(p.x + wide) {
-                for z in chunk(p.z - wide)..=chunk(p.z + wide) {
-                    for pos in self.chunks.get(&(p.dimension, x, z)).into_iter().flatten() {
-                        let far = p.distance(&middle(pos));
-                        if far <= wide {
-                            near.entry(*pos).and_modify(|f| *f = f.min(far)).or_insert(far);
-                        }
-                    }
+        let mut order: Vec<(BlockPos, f64)> = Vec::new();
+        let mut here: Vec<&Location> = Vec::new();
+        for ((dimension, x, z), all) in &self.chunks {
+            // How far somebody is from a chunk along one axis.
+            let off = |v: f64, chunk: i32| (v - (chunk as f64 * 16.0 + 8.0)).abs() - 8.0;
+            here.clear();
+            here.extend(players.iter().filter(|p| p.dimension == *dimension && off(p.x, *x) <= wide && off(p.z, *z) <= wide));
+            if here.is_empty() {
+                continue;
+            }
+            for pos in all {
+                let m = middle(pos);
+                let far = here.iter().map(|p| (p.x - m.x).powi(2) + (p.y - m.y).powi(2) + (p.z - m.z).powi(2)).fold(f64::MAX, f64::min).sqrt();
+                if far <= self.cfg.reach || far <= wide && self.shown.contains_key(pos) {
+                    order.push((*pos, far));
                 }
             }
         }
-        let mut order: Vec<(BlockPos, f64)> = near.into_iter().filter(|(pos, far)| *far <= self.cfg.reach || self.shown.contains_key(pos)).collect();
         if order.len() > self.cfg.most {
             order.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| (a.0.x, a.0.y, a.0.z).cmp(&(b.0.x, b.0.y, b.0.z))));
             order.truncate(self.cfg.most);
         }
-        let keep: HashSet<BlockPos> = order.iter().map(|o| o.0).collect();
-        let gone: Vec<BlockPos> = self.shown.keys().filter(|p| !keep.contains(*p)).copied().collect();
+        let mut new = 0;
+        for (pos, far) in order {
+            let s = self.shown.entry(pos).or_insert_with(|| {
+                new += 1;
+                Shown { due: self.now + ((new - 1) / AT_ONCE) as u64, ..Shown::default() }
+            });
+            s.near = self.now;
+            s.close = far <= CLOSE;
+            if s.close {
+                s.due = s.due.min(turn(&pos, self.now, OFTEN));
+            }
+        }
+        let gone: Vec<BlockPos> = self.shown.iter().filter(|(_, s)| s.near != self.now).map(|(p, _)| *p).collect();
         for pos in gone {
             self.hide(&pos);
         }
-        for (pos, far) in order {
-            let s = self.shown.entry(pos).or_default();
-            s.close = far <= CLOSE;
-            if s.close {
-                s.due = s.due.min(self.now + OFTEN);
+    }
+
+    /// Where blocks changed, see again whether the benches there have room.
+    fn look_around(&mut self) {
+        let mut dimensions: Vec<Dimension> = Vec::new();
+        for p in self.shown.keys() {
+            if !dimensions.contains(&p.dimension) {
+                dimensions.push(p.dimension);
+            }
+        }
+        for d in dimensions {
+            let news = server::changed_chunks(d, self.heard.get(&d).copied().unwrap_or(0));
+            self.heard.insert(d, news.upto);
+            for c in news.chunks {
+                for pos in self.chunks.get(&(d, c.x, c.z)).cloned().unwrap_or_default() {
+                    let Some(was) = self.shown.get(&pos).and_then(|s| s.room) else { continue };
+                    let Some(b) = self.benches.get(&pos).copied() else { continue };
+                    let is = self.has_room(&pos, &b);
+                    if is != was {
+                        if let Some(s) = self.shown.get_mut(&pos) {
+                            s.room = Some(is);
+                        }
+                        self.dirty.insert(pos);
+                    }
+                }
             }
         }
     }
@@ -199,14 +262,23 @@ impl Handiwork {
         clear
     }
 
+    /// Whether there is room before a bench, and above it.
+    fn has_room(&mut self, pos: &BlockPos, b: &Bench) -> [bool; 2] {
+        [Room::Front, Room::Above].map(|r| self.is_clear(room(pos, r, b.quarter)))
+    }
+
     /// Read what it holds, and bring what is shown of it up to date.
     fn look_at(&mut self, pos: BlockPos) {
         let Some(&b) = self.benches.get(&pos) else { return };
         let Some(mut s) = self.shown.remove(&pos) else { return };
-        // (Not all in one tick.)
-        s.due = self.now + if s.close { OFTEN } else { SELDOM };
-        let front = self.is_clear(room(&pos, Room::Front, b.quarter));
-        let above = self.is_clear(room(&pos, Room::Above, b.quarter));
+        s.due = turn(&pos, self.now, if s.close { OFTEN } else { SELDOM });
+        let [front, above] = match s.room {
+            Some(known) => known,
+            None => self.has_room(&pos, &b),
+        };
+        // (`look_around` hears of changes in the bench's own chunk. What is in the next one is asked
+        // for every time: it may not be loaded yet, and nothing tells when it is.)
+        s.room = (chunk_of(&room(&pos, Room::Front, b.quarter)) == chunk_of(&pos)).then_some([front, above]);
         let is_free = |r: Room| if r == Room::Front { front } else { above };
 
         if self.cfg.items && b.kind.keeps() == Keeps::Block {
@@ -274,11 +346,17 @@ impl Handiwork {
         let round = matches!(b.kind, Kind::CraftingTable | Kind::SmithingTable | Kind::EnchantingTable);
         let quarter = hand.map_or(b.quarter, |h| if round { h.quarter } else { b.quarter });
         let slots = hand.map_or(&s.holds, |h| &h.slots);
+        let result = hand.and_then(|h| h.result.as_ref());
+        let same = s.laid.as_ref().is_some_and(|l| l.quarter == quarter && l.free == free && l.slots == *slots && l.result.as_ref() == result);
+        if same && s.pieces.iter().all(|(_, id)| server::velocity(*id).is_some()) {
+            return;
+        }
+        let laid = Laid { quarter, free, slots: slots.clone(), result: result.cloned() };
         let mut want: Vec<(String, ItemStack, Place, usize, usize)> = Vec::new();
         if free {
-            let laid = slots.iter().enumerate().filter_map(|(i, stack)| Some((stack.clone()?, bench::place(b.kind, i)?)));
-            let result = hand.and_then(|h| h.result.clone()).map(|r| (r, bench::RESULT));
-            for (stack, place) in laid.chain(result) {
+            let all = laid.slots.iter().enumerate().filter_map(|(i, stack)| Some((stack.clone()?, bench::place(b.kind, i)?)));
+            let result = laid.result.clone().map(|r| (r, bench::RESULT));
+            for (stack, place) in all.chain(result) {
                 let n = bench::pieces(stack.count, place.pieces);
                 for i in 0..n {
                     let key = format!("{quarter} {:?} {i}/{n} {}", place.at, item::snbt(&stack));
@@ -293,6 +371,7 @@ impl Handiwork {
             }
             stays
         });
+        let wanted = want.len();
         for (key, stack, place, i, n) in want {
             if !s.pieces.iter().any(|p| p.0 == key) {
                 if let Some(id) = self.put_item(pos, &stack, &place, quarter, i, n) {
@@ -300,6 +379,8 @@ impl Handiwork {
                 }
             }
         }
+        // (What could not be put there is tried again.)
+        s.laid = (s.pieces.len() == wanted).then_some(laid);
     }
 
     fn put_item(&mut self, pos: &BlockPos, stack: &ItemStack, place: &Place, quarter: u8, i: usize, n: usize) -> Option<i32> {
@@ -376,6 +457,7 @@ impl Handiwork {
         self.now += 1;
         if self.now % LOOK == 0 {
             self.look_who_is_near();
+            self.look_around();
             self.sparked.retain(|_, t| *t + 20 > self.now);
         }
         let mut due: Vec<BlockPos> = self.dirty.drain().collect();
@@ -406,6 +488,7 @@ impl Plugin for Handiwork {
             shown: HashMap::new(),
             hands: HashMap::new(),
             dirty: HashSet::new(),
+            heard: HashMap::new(),
             clear: HashMap::new(),
             blocks: HashMap::new(),
             sparked: HashMap::new(),

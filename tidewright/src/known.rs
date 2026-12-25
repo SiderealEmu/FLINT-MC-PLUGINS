@@ -1,15 +1,20 @@
-//! What stands in the way of hulls, remembered for a second.
+//! What the world is like round ships, remembered until it changes.
 //!
 //! A ship feels for the world with every block of her skin on every tick, so these places are
-//! kept in pieces of eight blocks a side, and looking one up costs next to nothing.
+//! kept in pieces of eight blocks a side, and looking one up costs next to nothing. The server tells
+//! in which chunks something changed; pieces in those are forgotten within a second.
 
 use crate::blocks;
 use crate::hull::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 
-/// A second, in ticks: how long a piece is remembered.
+/// A second, in ticks: how long what is known may be out of date.
 const KEPT: u64 = 20;
+/// Every so many ticks the server is asked what changed.
+const ASKS: u64 = 5;
+/// A piece that no ship asked about for so many ticks is forgotten.
+const IDLE: u64 = 200;
 const SIDE: i32 = 8;
 
 /// A box of places, numbered through.
@@ -109,6 +114,16 @@ pub struct Kind {
 }
 
 impl Kind {
+    /// As one byte that is never 0.
+    fn pack(self) -> u8 {
+        1 | (self.way as u8) << 1 | u8::from(self.air) << 3 | u8::from(self.wet) << 4
+    }
+
+    fn unpack(b: u8) -> Option<Kind> {
+        let way = [Way::Open, Way::Brittle, Way::Blocked, Way::Blocked][usize::from(b >> 1 & 3)];
+        (b != 0).then_some(Kind { way, air: b & 8 != 0, wet: b & 16 != 0 })
+    }
+
     fn of(state: &str) -> Kind {
         let way = if blocks::is_brittle(state) {
             Way::Brittle
@@ -121,38 +136,60 @@ impl Kind {
     }
 }
 
+/// Where the blocks come from.
+pub trait World {
+    fn block(&self, at: Cell) -> String;
+    /// Whether the chunk of this place is loaded. What is not looks like air, and nobody tells when it
+    /// comes.
+    fn there(&self, at: Cell) -> bool;
+}
+
+/// The chunks (x and z) that changed, and the number of the last change.
+pub type News = (Vec<[i32; 2]>, u64);
+
 /// The dimension, and the piece's place in it.
 type Key = (u8, i32, i32, i32);
 
 struct Piece {
     key: Key,
-    ways: [Option<Way>; (SIDE * SIDE * SIDE) as usize],
+    /// Something in its chunk changed, or its chunk was not there when it was looked at.
+    stale: bool,
+    /// The tick in which its chunk was last seen to be there.
+    there: u64,
+    used: u64,
+    /// `Kind`s, packed; 0 where nobody looked yet.
+    kinds: [u8; (SIDE * SIDE * SIDE) as usize],
     /// Those of them known to be open: a bit for each height, column by column.
     open: [u8; (SIDE * SIDE) as usize],
 }
 
 impl Piece {
     fn new(key: Key) -> Piece {
-        Piece { key, ways: [None; _], open: [0; _] }
+        Piece { key, stale: false, there: u64::MAX, used: 0, kinds: [0; _], open: [0; _] }
     }
 
-    fn way(&self, at: Cell) -> Option<Way> {
+    fn kind(&self, at: Cell) -> Option<Kind> {
         let [x, y, z] = at.map(|v| v.rem_euclid(SIDE));
-        self.ways[(x + SIDE * (z + SIDE * y)) as usize]
+        Kind::unpack(self.kinds[(x + SIDE * (z + SIDE * y)) as usize])
     }
 
-    fn set(&mut self, at: Cell, way: Way) {
+    fn set(&mut self, at: Cell, kind: Kind) {
         let [x, y, z] = at.map(|v| v.rem_euclid(SIDE));
-        self.ways[(x + SIDE * (z + SIDE * y)) as usize] = Some(way);
+        self.kinds[(x + SIDE * (z + SIDE * y)) as usize] = kind.pack();
         let column = &mut self.open[(x + SIDE * z) as usize];
-        *column = *column & !(1 << y) | u8::from(way == Way::Open) << y;
+        *column = *column & !(1 << y) | u8::from(kind.way == Way::Open) << y;
     }
 
-    /// The tick of a second in which it is forgotten. Neighbours have different ones, so that a
-    /// ship does not ask for all that is round her at once.
+    fn chunk(&self) -> [i32; 2] {
+        [self.key.1.div_euclid(16 / SIDE), self.key.3.div_euclid(16 / SIDE)]
+    }
+
+    /// Which of the times in a second that the server is asked is the one to forget it, if it
+    /// is stale. Neighbours have different ones, so that a ship does not ask for all that is round her
+    /// at once.
     fn turn(&self) -> u64 {
         let (d, x, y, z) = self.key;
-        (x * 7 + y * 11 + z * 3 + i32::from(d)).rem_euclid(KEPT as i32) as u64
+        (x + y * 3 + z * 2 + i32::from(d)).rem_euclid((KEPT / ASKS) as i32) as u64
     }
 }
 
@@ -166,13 +203,18 @@ pub struct Known {
     window: Window,
     /// The blocks met so far.
     kinds: HashMap<String, Kind, QuickBuild>,
+    tick: u64,
+    /// Up to which change of each dimension this is up to date.
+    since: HashMap<u8, u64>,
+    /// Counts the times that something stale was forgotten.
+    pub news: u64,
 }
 
 #[derive(Default)]
 struct Window {
     dimension: u8,
     span: Span,
-    ways: Vec<Option<Way>>,
+    kinds: Vec<Option<Kind>>,
 }
 
 impl Window {
@@ -183,7 +225,16 @@ impl Window {
 
 impl Default for Known {
     fn default() -> Known {
-        Known { pieces: Vec::new(), index: HashMap::default(), recent: [0; 64], window: Window::default(), kinds: HashMap::default() }
+        Known {
+            pieces: Vec::new(),
+            index: HashMap::default(),
+            recent: [0; 64],
+            window: Window::default(),
+            kinds: HashMap::default(),
+            tick: 0,
+            since: HashMap::new(),
+            news: 0,
+        }
     }
 }
 
@@ -198,49 +249,57 @@ impl Known {
                 self.pieces.len() - 1
             });
         }
-        &mut self.pieces[*recent]
+        let piece = &mut self.pieces[*recent];
+        piece.used = self.tick;
+        piece
     }
 
     /// A ship is about to look at many places from `lo` to `hi`, most of them more than once.
     pub fn open_window(&mut self, dimension: u8, lo: Cell, hi: Cell) {
         self.window.dimension = dimension;
         self.window.span = Span::new(lo, hi);
-        self.window.ways.clear();
-        self.window.ways.resize(self.window.span.len(), None);
+        self.window.kinds.clear();
+        self.window.kinds.resize(self.window.span.len(), None);
     }
 
     fn shut_window(&mut self) {
         self.window.span = Span::default();
     }
 
-    /// What is known of a place, or else of the block that `look` finds there.
-    pub fn way(&mut self, dimension: u8, at: Cell, look: impl FnOnce() -> String) -> Way {
+    /// What is known of a place, or else what stands there in the world.
+    pub fn at(&mut self, dimension: u8, at: Cell, world: &impl World) -> Kind {
         let pane = self.window.at(dimension, &at);
-        if let Some(way) = pane.and_then(|i| self.window.ways[i]) {
-            return way;
+        if let Some(kind) = pane.and_then(|i| self.window.kinds[i]) {
+            return kind;
         }
-        let way = match self.piece(dimension, at).way(at) {
-            Some(way) => way,
+        let kind = match self.piece(dimension, at).kind(at) {
+            Some(kind) => kind,
             None => {
-                let way = self.kind(&look()).way;
-                self.piece(dimension, at).set(at, way);
-                way
+                let kind = self.kind(&world.block(at));
+                let tick = self.tick;
+                let piece = self.piece(dimension, at);
+                piece.set(at, kind);
+                if kind.air && piece.there != tick {
+                    piece.there = tick;
+                    piece.stale |= !world.there(at);
+                }
+                kind
             }
         };
         if let Some(i) = pane {
-            self.window.ways[i] = Some(way);
+            self.window.kinds[i] = Some(kind);
         }
-        way
+        kind
     }
 
     /// Whether every place of a column from height `lo` to `hi` is open. Stops at the first that is not.
-    pub fn all_open(&mut self, dimension: u8, [x, z]: [i32; 2], lo: i32, hi: i32, look: impl Fn(Cell) -> String) -> bool {
+    pub fn all_open(&mut self, dimension: u8, [x, z]: [i32; 2], lo: i32, hi: i32, world: &impl World) -> bool {
         let mut y = lo;
         while y <= hi {
             let top = (y.div_euclid(SIDE) * SIDE + SIDE - 1).min(hi);
             let bits = u8::MAX << y.rem_euclid(SIDE) & u8::MAX >> (SIDE - 1 - top.rem_euclid(SIDE));
             let open = self.piece(dimension, [x, y, z]).open[(x.rem_euclid(SIDE) + SIDE * z.rem_euclid(SIDE)) as usize];
-            if open & bits != bits && !(y..=top).all(|y| self.way(dimension, [x, y, z], || look([x, y, z])) == Way::Open) {
+            if open & bits != bits && !(y..=top).all(|y| self.at(dimension, [x, y, z], world).way == Way::Open) {
                 return false;
             }
             y = top + 1;
@@ -248,10 +307,13 @@ impl Known {
         true
     }
 
-    pub fn set(&mut self, dimension: u8, at: Cell, way: Way) {
-        self.piece(dimension, at).set(at, way);
+    /// Takes a place for this until it is looked at again, within a second.
+    pub fn set(&mut self, dimension: u8, at: Cell, kind: Kind) {
+        let piece = self.piece(dimension, at);
+        piece.set(at, kind);
+        piece.stale = true;
         if let Some(i) = self.window.at(dimension, &at) {
-            self.window.ways[i] = Some(way);
+            self.window.kinds[i] = Some(kind);
         }
     }
 
@@ -265,15 +327,38 @@ impl Known {
         k
     }
 
-    /// To be called on every tick: forgets the pieces whose turn it is.
-    pub fn fade(&mut self, tick: u64) {
+    /// To be called on every tick: forgets what is out of date. `changed` tells what changed in a
+    /// dimension after the change with this number.
+    pub fn fade(&mut self, tick: u64, mut changed: impl FnMut(u8, u64) -> News) {
         self.shut_window();
-        let mut i = 0;
+        self.tick = tick;
+        if tick % ASKS != 0 {
+            return;
+        }
+        let mut dimensions: Vec<u8> = self.pieces.iter().map(|p| p.key.0).collect();
+        dimensions.sort_unstable();
+        dimensions.dedup();
+        for d in dimensions {
+            let before = self.since.get(&d).copied();
+            let (chunks, upto) = changed(d, before.unwrap_or(0));
+            self.since.insert(d, upto);
+            // Until it is asked for the first time the server does not count the changes.
+            if before.is_some() && chunks.is_empty() {
+                continue;
+            }
+            let chunks: HashSet<[i32; 2], QuickBuild> = chunks.into_iter().collect();
+            for p in self.pieces.iter_mut().filter(|p| p.key.0 == d) {
+                p.stale |= before.is_none() || chunks.contains(&p.chunk());
+            }
+        }
+        let (turn, mut i) = (tick / ASKS % (KEPT / ASKS), 0);
         while i < self.pieces.len() {
-            if self.pieces[i].turn() != tick % KEPT {
+            let p = &self.pieces[i];
+            if !(p.stale && p.turn() == turn || p.used + IDLE < tick) {
                 i += 1;
                 continue;
             }
+            self.news += u64::from(p.stale);
             let gone = self.pieces.swap_remove(i);
             self.index.remove(&gone.key);
             if let Some(moved) = self.pieces.get(i) {
@@ -286,64 +371,121 @@ impl Known {
         self.shut_window();
         self.pieces.clear();
         self.index.clear();
+        self.news += 1;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
 
     const STONE: &str = "minecraft:stone";
     const WATER: &str = "minecraft:water[level=0]";
 
+    /// A world made by a rule, which keeps count of what it is asked.
+    struct Made<F> {
+        block: F,
+        there: bool,
+        asked: RefCell<Vec<Cell>>,
+    }
+
+    fn made<F: Fn(Cell) -> &'static str>(block: F) -> Made<F> {
+        Made { block, there: true, asked: RefCell::default() }
+    }
+
+    impl<F: Fn(Cell) -> &'static str> World for Made<F> {
+        fn block(&self, at: Cell) -> String {
+            self.asked.borrow_mut().push(at);
+            (self.block)(at).into()
+        }
+
+        fn there(&self, _: Cell) -> bool {
+            self.there
+        }
+    }
+
+    fn quiet(_: u8, since: u64) -> News {
+        (Vec::new(), since)
+    }
+
     #[test]
-    fn a_place_is_asked_for_once_a_second() {
+    fn a_place_is_asked_for_again_when_its_chunk_changed() {
         let mut k = Known::default();
         let cells: Vec<Cell> = (0..4000).map(|i| [i % 20 - 10, i / 400 - 5, i / 20 % 20 - 10]).collect();
-        let what = |c: &Cell| if (c[0] * 3 + c[1] * 5 + c[2]).rem_euclid(4) == 0 { STONE } else { WATER };
-        let mut asked: HashMap<Cell, Vec<u64>> = HashMap::new();
-        for tick in 0..60 {
-            k.fade(tick);
+        let what = |c: Cell| if (c[0] * 3 + c[1] * 5 + c[2]).rem_euclid(4) == 0 { STONE } else { WATER };
+        // From this tick on there is only stone in one of the chunks.
+        const TURNS: u64 = 63;
+        let changed = |c: &Cell| c[0] < 0 && c[2] >= 0;
+        for tick in 0..150 {
+            k.fade(tick, |d, since| {
+                assert_eq!(d, 0);
+                if since < 7 && tick >= TURNS { (vec![[-1, 0], [40, 40]], 7) } else { (Vec::new(), since) }
+            });
             // Whether a ship has a window on these places or not, or on some of them.
             if tick % 3 > 0 {
-                k.open_window(0, [-10; 3], [tick as i32 - 30; 3]);
+                k.open_window(0, [-10; 3], [(tick % 40) as i32 - 30; 3]);
             }
+            let world = made(|c: Cell| if tick >= TURNS && changed(&c) { STONE } else { what(c) });
             for c in &cells {
-                let found = k.way(0, *c, || {
-                    asked.entry(*c).or_default().push(tick);
-                    what(c).into()
-                });
-                assert_eq!(found, if what(c) == STONE { Way::Blocked } else { Way::Open }, "{c:?}");
+                let way = k.at(0, *c, &world).way;
+                let now = if (world.block)(*c) == STONE { Way::Blocked } else { Way::Open };
+                let was = if what(*c) == STONE { Way::Blocked } else { Way::Open };
+                assert!(way == now || way == was && tick < TURNS + KEPT, "{c:?} in tick {tick}");
+            }
+            let asked = world.asked.borrow();
+            // (All at first, and once more when the changes are counted.)
+            if tick > KEPT {
+                assert!(asked.iter().all(changed) && asked.len() <= 700, "{} in tick {tick}", asked.len());
+                assert!(asked.is_empty() || (TURNS..TURNS + KEPT).contains(&tick), "tick {tick}");
             }
         }
-        for ticks in asked.values() {
-            assert!(ticks[0] == 0 && ticks[1] <= KEPT && ticks[1..].windows(2).all(|w| w[1] - w[0] == KEPT), "{ticks:?}");
+    }
+
+    #[test]
+    fn what_was_not_loaded_and_what_nobody_asks_for_is_forgotten() {
+        let mut k = Known::default();
+        k.fade(0, quiet);
+        k.at(0, [100, 0, 0], &made(|_| WATER));
+        k.fade(5, quiet);
+        for t in 6..=25 {
+            k.fade(t, quiet);
         }
-        for tick in 1..60 {
-            let n = asked.values().filter(|t| t.contains(&tick)).count();
-            assert!(n <= cells.len() / 4, "{n} of {} at once", cells.len());
+        let away = Made { there: false, ..made(|_| "minecraft:air") };
+        assert!(k.at(0, [0; 3], &away).air);
+        k.at(0, [100, 0, 0], &made(|_| WATER));
+        for t in 26..=45 {
+            k.fade(t, quiet);
         }
+        assert!(k.at(0, [0; 3], &made(|_| WATER)).wet);
+        assert_eq!(k.pieces.len(), 2);
+        for t in 46..=45 + IDLE + ASKS {
+            k.fade(t, quiet);
+        }
+        assert_eq!((k.pieces.len(), k.index.len()), (0, 0));
     }
 
     #[test]
     fn columns_are_open_where_all_their_places_are() {
         let mut k = Known::default();
-        let what = |c: Cell| if c == [3, -9, -2] { STONE } else if c == [3, 12, -2] { "minecraft:lily_pad" } else { WATER };
+        let world = made(|c| if c == [3, -9, -2] { STONE } else if c == [3, 12, -2] { "minecraft:lily_pad" } else { WATER });
+        let nothing = made(|_| panic!("known"));
+        let open = Kind { way: Way::Open, air: false, wet: true };
         for _ in 0..2 {
             for lo in -20..20 {
                 for hi in lo..20 {
                     let open = !(lo..=hi).any(|y| y == -9 || y == 12);
-                    assert_eq!(k.all_open(0, [3, -2], lo, hi, |c| what(c).into()), open, "{lo} to {hi}");
-                    assert!(k.all_open(0, [4, -2], lo, hi, |c| what(c).into()));
+                    assert_eq!(k.all_open(0, [3, -2], lo, hi, &world), open, "{lo} to {hi}");
+                    assert!(k.all_open(0, [4, -2], lo, hi, &world));
                 }
             }
         }
         // What is known is not asked for again.
-        assert!(k.all_open(0, [3, -2], -8, 11, |_| panic!("known")));
-        k.set(0, [3, 12, -2], Way::Open);
-        assert!(k.all_open(0, [3, -2], -8, 12, |_| panic!("known")));
-        k.set(0, [3, 0, -2], Way::Blocked);
-        assert!(!k.all_open(0, [3, -2], -8, 12, |_| panic!("known")));
+        assert!(k.all_open(0, [3, -2], -8, 11, &nothing));
+        k.set(0, [3, 12, -2], open);
+        assert!(k.all_open(0, [3, -2], -8, 12, &nothing));
+        k.set(0, [3, 0, -2], Kind { way: Way::Blocked, ..open });
+        assert!(!k.all_open(0, [3, -2], -8, 12, &nothing));
     }
 
     #[test]
@@ -365,13 +507,15 @@ mod tests {
     #[test]
     fn dimensions_are_apart_and_what_broke_is_open() {
         let mut k = Known::default();
+        let (pad, stone) = (made(|_| "minecraft:lily_pad"), made(|_| STONE));
         k.open_window(0, [-4; 3], [12; 3]);
-        assert_eq!(k.way(0, [-1, 5, 9], || "minecraft:lily_pad".into()), Way::Brittle);
-        assert_eq!(k.way(1, [-1, 5, 9], || STONE.into()), Way::Blocked);
-        k.set(0, [-1, 5, 9], Way::Open);
-        assert_eq!(k.way(0, [-1, 5, 9], || STONE.into()), Way::Open);
+        assert_eq!(k.at(0, [-1, 5, 9], &pad).way, Way::Brittle);
+        assert_eq!(k.at(1, [-1, 5, 9], &stone).way, Way::Blocked);
+        let air = Kind { way: Way::Open, air: true, wet: false };
+        k.set(0, [-1, 5, 9], air);
+        assert_eq!(k.at(0, [-1, 5, 9], &stone), air);
         k.clear();
-        assert_eq!(k.way(0, [-1, 5, 9], || STONE.into()), Way::Blocked);
+        assert_eq!(k.at(0, [-1, 5, 9], &stone).way, Way::Blocked);
     }
 
     #[test]
@@ -381,6 +525,10 @@ mod tests {
             assert_eq!(k.kind("minecraft:cave_air"), Kind { way: Way::Open, air: true, wet: false });
             assert_eq!(k.kind(WATER), Kind { way: Way::Open, air: false, wet: true });
             assert_eq!(k.kind("minecraft:sea_pickle[pickles=1,waterlogged=true]"), Kind { way: Way::Brittle, air: false, wet: true });
+            for (way, n) in [Way::Open, Way::Brittle, Way::Blocked].into_iter().flat_map(|w| (0..4).map(move |n| (w, n))) {
+                let kind = Kind { way, air: n & 1 != 0, wet: n & 2 != 0 };
+                assert_eq!(Kind::unpack(kind.pack()), Some(kind));
+            }
             assert_eq!(k.kind("minecraft:oak_slab[type=top,waterlogged=false]"), Kind { way: Way::Blocked, air: false, wet: false });
         }
     }
