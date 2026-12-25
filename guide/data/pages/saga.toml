@@ -4,8 +4,8 @@ about = """
 A campaign of more than 40 hours, in any world. You wake on a road without a name, and people round a fire take you in. Eleven chapters lead through this world, the Nether and the End, and through every other plugin on this server.
 """
 adds = [
-  "72 main quests in 11 chapters, 79 side quests, and work from a notice board every day",
-  "The Hearth, a village that grows as your story does",
+  "81 main quests in 11 chapters, 79 side quests, and work from a notice board every day",
+  "The Hearth, a village you build up house by house: bring the wood and stone, lend a hand, and watch the walls rise",
   "Eleven people to talk to, some of whom trade",
   "People at the Hearth who fight monsters off when you run home",
   "109 echoes to hear in old places",
@@ -14,6 +14,7 @@ adds = [
 start = """
 The story begins when you join. Follow the smoke to the Hearth and talk to Maren.
 Hold Maren's lantern: its light shows the way to your quest, and using it opens your journal. So does /saga.
+Tap or use a building site at the Hearth to help build it.
 Everybody has their own progress. Friends near you share kills and fights.
 No time for a story? Turn it off in the journal, under Options.
 """

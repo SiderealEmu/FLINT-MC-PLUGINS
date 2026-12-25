@@ -26,5 +26,6 @@ mod smoke;
 mod story;
 mod taken;
 mod village;
+mod works;
 
 flint_plugin::export!(plugin::Saga);

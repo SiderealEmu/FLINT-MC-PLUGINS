@@ -8,7 +8,8 @@
 //! ```
 //!
 //! `?plugin` in front: only when that plugin runs. `!plugin`: only when it does not. So the story
-//! can be played through with any of the other plugins missing.
+//! can be played through with any of the other plugins missing. `?hearth:inn:1`: only as long as
+//! nobody has brought what the first part of the inn takes.
 
 /// Something players do that is counted, whatever it is done to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +63,8 @@ pub enum Goal {
     Sunrise(i32),
     /// Run a command, by its first word.
     Run(Vec<String>),
+    /// See a part of one of the Hearth's houses go up: which house, and which part, from 1.
+    Build(String, u32),
     /// Hold the village, or a place, against what comes.
     Stand(String),
     /// Echoes heard at landmarks, over the whole story.
@@ -216,6 +219,7 @@ impl Task {
             "below" => Goal::Below(height(1)?),
             "sunrise" => Goal::Sunrise(height(1)?),
             "run" => Goal::Run(list(&word(1)?)),
+            "build" => Goal::Build(word(1)?, number(2)?),
             "stand" => Goal::Stand(word(1)?),
             "echoes" => Goal::Echoes(number(1)?),
             "favours" => Goal::Favours(number(1)?),
@@ -248,6 +252,8 @@ impl Task {
         match &self.goal {
             Goal::Have(_, n) | Goal::Give(_, n, _) | Goal::Craft(_, n) | Goal::Eat(_, n) | Goal::Place(_, n) | Goal::Break(_, n) | Goal::Kill(_, n) | Goal::Skill(_, n) | Goal::Deed(_, n) | Goal::Biomes(n) | Goal::Echoes(n) | Goal::Favours(n) => *n,
             Goal::Did { n, .. } => *n,
+            // In hundredths.
+            Goal::Build(..) => 100,
             _ => 1,
         }
     }

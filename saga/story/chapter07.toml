@@ -244,6 +244,37 @@ done = [
 reward = ["minecraft:netherite_scrap 4", "minecraft:emerald 16", "xp 500"]
 end_scene = "chapter"
 
+[[quest]]
+id = "ember"
+title = "What a Wall Costs"
+chapter = 7
+giver = "isk"
+after = ["ash_names"]
+minutes = 35
+about = "Isk has put four stones in the grass and is standing between them. She wants walls, the black kind, from home. She is worried about what they cost."
+offer = [
+  "Maren says I pick a place, and it is mine. I asked how much. She said nothing. So I picked a small one, in case she is lying.",
+  "I want walls. Black ones, from below. White walls look like bones. I build it, I know how. You carry, because you are strong and I have only one back.",
+  "And I pay you. No? You people. Then I say thank you, but I say it loud.",
+]
+yes = "Black walls. No charge"
+stood = [
+  "This is my house. It cost nothing. I checked four times.",
+  "You can come in. That is also nothing. I am trying it out.",
+]
+during = "It is still grass. I sat on it. It is wet. Why is it wet?"
+steps = [
+  ["?hearth:ember:1 give minecraft:blackstone,minecraft:polished_blackstone,minecraft:polished_blackstone_bricks 48 isk | Bring Isk 48 blackstone"],
+  ["build ember 1 | The black walls (tap or use the site to help)", "?hearth:ember:2 give #minecraft:planks 24 isk | Bring Isk 24 planks for the roof", "?hearth:ember:2 give minecraft:gold_ingot 9 isk | Bring Isk 9 gold, so that it looks like somebody lives there"],
+  ["build ember 2 | The roof (tap or use the site to help)"],
+]
+say.voice1 = ["Isk knocks on every block with her knuckle and listens before she puts it in. Two of them she sends back."]
+done = [
+  "It has a door. I shut it. Then I was alone, so I opened it. Then I shut it. It is a very good door.",
+  "At home the wall belongs to whoever is behind it longest. So you will have to visit, or it is only mine.",
+]
+reward = ["minecraft:gold_ingot 12", "minecraft:emerald 10", "xp 350"]
+
 # ---- what is there to see
 
 [[show]]

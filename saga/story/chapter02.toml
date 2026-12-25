@@ -69,6 +69,36 @@ done = [
 reward = ["minecraft:golden_apple 1", "minecraft:emerald 6", "xp 90"]
 
 [[quest]]
+id = "chapel"
+title = "A Small Chapel"
+chapter = 2
+giver = "aldous"
+after = ["ribbons"]
+minutes = 35
+about = "Aldous has dug the outline of a chapel with his spade. It's bigger than he said it would be, and he's embarrassed about it. He needs stone bricks, and then glass and candles."
+offer = [
+  "I've marked it out with the spade. I'm afraid it came out a little larger than I meant. I kept thinking of somebody else who ought to have a seat.",
+  "I've built a wall before. Mostly round graves, but it's the same idea. If you could bring the stone, I'd be very happy to do the bending down.",
+]
+yes = "I'll bring the stone"
+stood = [
+  "Come in, come in. It isn't locked. I don't believe I put a lock on it.",
+  "Everybody carried something for it, you know. I read the names in the mornings. You're very welcome to come, or to sleep through it. Most of them sleep through it.",
+]
+during = "No hurry at all. I've been talking to the stakes. ...I'm quite all right."
+steps = [
+  ["?hearth:chapel:1 give minecraft:stone_bricks,minecraft:mossy_stone_bricks,minecraft:cracked_stone_bricks 48 aldous | Bring Aldous 48 stone bricks"],
+  ["build chapel 1 | The walls (tap or use the site to help)", "?hearth:chapel:2 give #minecraft:planks 32 aldous | Bring Aldous 32 planks for the roof", "?hearth:chapel:2 give minecraft:glass,minecraft:glass_pane 8 aldous | Bring Aldous 8 glass for the windows"],
+  ["build chapel 2 | The roof and the little tower (tap or use the site to help)"],
+]
+say.voice1 = ["Aldous says good morning to every stone before he puts it down. It takes a bit longer that way."]
+done = [
+  "Oh. Oh, it's got a tower. I know I drew the tower. I didn't think there'd really be one.",
+  "I'd like to read the first ones now, if you've a minute. Marta Oden. Piet. Josef Lund. ...There. Now they've been said indoors.",
+]
+reward = ["minecraft:candle 8", "minecraft:emerald 6", "xp 110"]
+
+[[quest]]
 id = "steel"
 title = "Brannoc's Lesson"
 chapter = 2
@@ -123,7 +153,7 @@ id = "gravekeeper"
 title = "The Ruined Abbey"
 chapter = 2
 giver = "aldous"
-after = ["ribbons", "the_star"]
+after = ["chapel", "the_star"]
 minutes = 50
 about = "Brother Aldous ran away from his abbey when the abbot stopped knowing who anybody was. He hasn't been back. He wants me to go."
 offer = [
