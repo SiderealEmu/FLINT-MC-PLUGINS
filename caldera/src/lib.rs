@@ -20,6 +20,7 @@ pub mod mountains;
 pub mod plugin;
 pub mod rng;
 pub mod show;
+pub mod smoke;
 
 /// (These crates are built for another version of Flint's API.)
 #[path = "../../feats/src/lib.rs"]
