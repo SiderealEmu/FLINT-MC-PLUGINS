@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2. All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -61,8 +61,13 @@ class Player:
         self.page = Page(self.op)
         self.op.run("gamerule keep_inventory true", 0.2)
 
+    heard = ""
+
     def run(self, line, secs=0.15):
-        return " ".join(self.op.run(line, secs))
+        before = " ".join(map(str, self.op.chat))
+        now = " ".join(self.op.run(line, secs))
+        self.heard = f"{self.heard} {before} {now}"[-20000:]
+        return now
 
     def sync(self):
         """Waits until all that the server said so far is here: under load it comes late."""
@@ -601,7 +606,179 @@ def lost(p):
     p.run("gamerule keep_inventory true")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost}
+def nums(text):
+    return [float(n) for n in re.findall(r"(-?\d+(?:\.\d+)?)[dfb]?(?=[,\]\s]|$)", text.split("data:")[-1])]
+
+
+def at_the_fire(p):
+    """At the Hearth by night, and what is needed to look round there."""
+    x, y, z = p.hearth()
+    p.run("gamemode creative")
+    p.run("gamerule spawn_mobs false")
+    p.run("difficulty normal")
+    p.run("time set 18000")
+    p.run("saga reset", 0.5)
+    p.run("saga goto first_night", 0.5)
+    p.tp(x + 0.5, y + 1, z + 6.5, 4.0)
+    maren = "@e[type=mannequin,limit=1,sort=nearest,x=%s,y=%s,z=%s]" % (x, y, z)
+
+    def where(who=maren):
+        return nums(p.run(f"data get entity {who} Pos", 0.2))
+
+    def held(who=maren):
+        return p.run(f"data get entity {who} equipment.mainhand.id", 0.2)
+
+    def far(a, b):
+        return ((a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5
+
+    def left(tag):
+        return int((re.findall(r"[Cc]ount: (\d+)", p.run(f"execute if entity @e[tag={tag}]", 0.2)) or ["0"])[-1])
+
+    def ground(dx, dz):
+        """Over open ground there."""
+        return f"positioned {x + dx} {y} {z + dz} positioned over motion_blocking_no_leaves"
+
+    def summon(kind, dx, dz, tag, more=""):
+        data = f'Tags:["{tag}"],PersistenceRequired:1b' + (f",{more}" if more else "")
+        return p.run(f"execute {ground(dx, dz)} run summon {kind} ~ ~ ~ {{{data}}}", 0.1)
+
+    def playing(stand):
+        """At the step of the story where a fight is to be won."""
+        q = next(q for q in QUESTS.values() if any(t.startswith(f"stand {stand} ") for s in q["steps"] for t in s))
+        p.run(f"saga goto {q['id']}", 0.5)
+        p.take(q["id"])
+        p.op.close()
+        while not any(t.startswith(f"stand {stand} ") for t in q["steps"][p.status()["active"][q["id"]]["stage"]]):
+            p.run("saga step", 0.4)
+    return x, y, z, maren, where, held, far, left, ground, summon, playing
+
+
+def guard(p):
+    """The people of the Hearth go for monsters that come near, and for nothing else."""
+    x, y, z, maren, where, held, far, left, ground, summon, playing = at_the_fire(p)
+    post = where()
+    if not expect(len(post) == 3 and "book" in held(), f"Maren stands there with her book ({post}, {held()})"):
+        return
+    # A player who is chased to the fire.
+    p.run("gamemode survival")
+    p.run("effect give SagaOp resistance 600 4 true")
+    p.heard = ""
+    for k in range(3):
+        summon("zombie", 12 + k, 9, "foe")
+    strayed, armed, end = 0.0, False, time.time() + 45
+    while time.time() < end:
+        at = where()
+        if len(at) == 3:
+            strayed = max(strayed, far(at, post))
+        armed |= "iron_sword" in held()
+        if not left("foe"):
+            break
+        p.op.pump(0.4)
+    n = left("foe")
+    expect(n == 0 and strayed > 1.0 and armed, f"Maren kills what chases a player ({n} left, she went {strayed:.1f} blocks, sword {armed}, {45 - (end - time.time()):.0f} s)")
+    expect("Maren Vale: " in re.sub("§.", "", p.heard), "and says something")
+    p.op.pump(14.0)
+    at = where()
+    expect(far(at, post) < 0.1 and "book" in held(), f"she goes back to where she stood, and to her book ({far(at, post):.2f}, {held()[-40:]})")
+    # Friends, pets, and what somebody put into a boat.
+    p.run("kill @e[tag=friend]")
+    summon("zombie", 7, 9, "friend", 'CustomName:"Bob",NoAI:1b')
+    summon("iron_golem", 9, 9, "friend", "NoAI:1b")
+    summon("cow", 11, 9, "friend", "NoAI:1b")
+    summon("wolf", 7, 12, "friend", "NoAI:1b")
+    p.run(f'execute {ground(9, 12)} run summon oak_boat ~ ~ ~ {{Tags:["friend"],Passengers:[{{id:"minecraft:zombie",Tags:["friend"],PersistenceRequired:1b,NoAI:1b}}]}}', 0.2)
+    summon("enderman", 11, 12, "friend", "NoAI:1b")
+    p.run("gamemode creative")
+    before = left("friend")
+    p.op.pump(14.0)
+    hurt = p.run("execute as @e[tag=friend,type=!oak_boat] unless data entity @s {HurtTime:0s} run say hurt", 0.3)
+    expect(before == 7 and left("friend") == 7 and far(where(), post) < 0.1 and "hurt" not in hurt, f"pets, tame ones and quiet ones are left alone ({before}, {left('friend')})")
+    p.run("kill @e[tag=friend]")
+    # A creeper does not get to the end of its fuse.
+    p.run("gamemode survival")
+    summon("creeper", 10, 9, "boom")
+    end = time.time() + 30
+    while time.time() < end and left("boom"):
+        p.op.pump(0.4)
+    p.op.pump(0.5)
+    xp = p.run("execute if entity @e[type=item,nbt={Item:{id:\"minecraft:gunpowder\"}}]", 0.2)
+    expect(not left("boom"), f"a creeper is dealt with ({xp[:60]})")
+    # What a player fought is theirs.
+    p.run(f"saga goto {DEAD}", 0.5)
+    p.take(DEAD)
+    p.op.close()
+    p.run("effect give SagaOp resistance 600 4 true")
+
+    def have():
+        return p.status()["active"][DEAD]["have"][0]
+
+    for struck in (False, True):
+        was = have()
+        p.tp(x + 0.5, y + 1, z + 6.5, 0.5)
+        summon("zombie", 10, 9, "one")
+        end = time.time() + 40
+        while time.time() < end and left("one"):
+            if struck:
+                p.run("damage @e[tag=one,limit=1] 1 minecraft:player_attack by SagaOp", 0.1)
+                struck = None
+            p.op.pump(0.4)
+        gone = not left("one")
+        if struck is False:
+            expect(gone and have() == was, f"a kill of hers is not the player's ({was}, {have()})")
+        else:
+            expect(gone and have() == was + 1, f"one the player fought is ({was}, {have()})")
+    p.run("gamerule spawn_mobs true")
+
+
+def guard2(p):
+    """They leave the fights of the story to the player, and later all of them defend the village."""
+    x, y, z, maren, where, held, far, left, ground, summon, playing = at_the_fire(p)
+    # The drill is the player's own.
+    p.run("kill @e[type=item]")
+    p.run("gamemode survival")
+    playing("drill")
+    p.tp(x + 0.5, y + 1, z + 6.5, 0.5)
+    p.op.pump(24.0)
+    healthy = p.run("execute as @e[type=zombie,distance=..60] unless data entity @s {Health:20.0f} run say weak", 0.3)
+    there = p.run("execute if entity @e[type=zombie,distance=..60]", 0.3)
+    expect("passed" in there and "weak" not in healthy, f"nobody helps with the drill ({there[-30:]}, {healthy[:60]})")
+    p.run("gamemode creative")  # Nobody fights any more: it is over after a while.
+    p.op.pump(18.0)
+    p.run("gamemode survival")
+    # The First Hush: they help, and leave the end of it to the player.
+    p.run("saga reset", 0.3)
+    playing("first_hush")
+    p.tp(x + 0.5, y + 1, z + 6.5, 0.5)
+    low, most = 99.0, 0
+    for _ in range(30):
+        p.op.pump(1.2)
+        p.run("effect give SagaOp resistance 600 4 true")
+        hp = [float(h) for h in re.findall(r"data: (\d+\.?\d*)f", p.run("execute as @e[type=saga:hushed] run data get entity @s Health", 0.3))]
+        most = max(most, len(hp))
+        low = min([low, *hp])
+    expect(most == 4 and len(hp) == 4 and 0 < low < 12, f"in a fight of the story they help but do not win it ({most}, {len(hp)}, weakest {low})")
+    p.run("kill @e[type=saga:hushed]")
+    # Everybody.
+    p.run("saga reset", 0.3)
+    p.run("saga goto home", 0.5)
+    p.tp(x + 0.5, y + 1, z + 6.5, 8.0)
+    for k in range(12):
+        summon("zombie" if k % 3 else "skeleton", 14 * (1 if k % 2 else -1), 2 * k - 10, "horde")
+    end = time.time() + 70
+    armed = set()
+    while time.time() < end and left("horde"):
+        armed |= set(re.findall(r'"minecraft:(\w+)"', p.run("execute as @e[type=mannequin] run data get entity @s equipment.mainhand.id", 0.3)))
+        p.op.pump(0.4)
+    expect(not left("horde"), f"the whole village holds against twelve ({left('horde')} left after {70 - (end - time.time()):.0f} s, held {sorted(armed)})")
+    p.op.pump(20.0)
+    after = p.run("execute as @e[type=mannequin] run data get entity @s equipment.mainhand.id", 0.4)
+    expect("iron_sword" not in after and "iron_axe" not in after, "and puts its weapons away")
+    p.run("gamerule spawn_mobs true")
+
+
+DEAD = next(q["id"] for q in QUESTS.values() if any(t.startswith("kill dead 12") for s in q["steps"] for t in s))
+
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2}
 
 
 def main():

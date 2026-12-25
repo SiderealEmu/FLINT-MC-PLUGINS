@@ -6,6 +6,7 @@ use crate::content;
 use crate::doors::Doors;
 use crate::echoes::Echoes;
 use crate::fights::{Fights, can_fight, particles, sound};
+use crate::guard::Guards;
 use crate::finale::{Finale, LAST, Told, WORDS};
 use crate::goal::{Deed, Goal, Items, Task};
 use crate::land::{self, beside, flat};
@@ -77,6 +78,7 @@ pub struct Saga {
     panels: Panels,
     views: HashMap<i32, View>,
     fights: Fights,
+    guards: Guards,
     finale: Finale,
     beat: u64,
     /// The plugins that run, and the places this world does not have.
@@ -1064,6 +1066,11 @@ impl Saga {
             self.look(p, second, now);
         }
         self.arrange(players);
+        if self.config.village.defended
+            && let Some(home) = self.village.plaza().map(|b| b.middle())
+        {
+            self.guards.look(home, &self.people, &self.story, &self.fights, players, now);
+        }
         self.show_all(players, second);
         if second.is_multiple_of(3) {
             self.dress_the_dead(players);
@@ -1782,6 +1789,7 @@ impl Plugin for Saga {
         let rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         let mut saga = Saga {
             fights: Fights::new(config.fights.clone(), rng),
+            guards: Guards::default(),
             config,
             story,
             saves: HashMap::new(),
@@ -1936,6 +1944,9 @@ impl Plugin for Saga {
             self.blow(&players, now);
         }
         self.people.walk(self.beat);
+        if !self.guards.is_quiet() {
+            self.guards.beat(self.beat, now, &self.fights);
+        }
         self.echoes.beat(now);
         if self.beat.is_multiple_of(SECOND) {
             self.second(&players, now);
@@ -2177,6 +2188,10 @@ impl Plugin for Saga {
     // ---------- fights ----------
 
     fn on_damage(&mut self, player: Player, _amount: f32, _cause: String, attacker: Option<i32>) -> DamageOutcome {
+        // Nobody of the Hearth hurts a player, not even with an arrow that went astray.
+        if attacker.is_some_and(|a| self.people.who(a).is_some()) {
+            return DamageOutcome::Cancel;
+        }
         if attacker.is_some() {
             self.hurt.insert(player.id, server::current_tick());
         }
@@ -2189,6 +2204,9 @@ impl Plugin for Saga {
         }
         if let Some(by) = attacker {
             self.fights.hurt(entity.id, by);
+            if self.village.near(&entity.location, 64.0) && server::get_player(by).is_some() {
+                self.guards.struck(entity.id, by, server::current_tick());
+            }
         }
         match self.finale.may_hurt(&entity, amount) {
             Some(false) => DamageOutcome::Cancel,
@@ -2197,6 +2215,8 @@ impl Plugin for Saga {
     }
 
     fn on_entity_death(&mut self, entity: Entity, killer: Option<i32>) -> Outcome {
+        // What a player fought and one of the Hearth ended is the player's.
+        let killer = killer.and_then(|k| if self.people.who(k).is_some() { self.guards.kill_of(entity.id, server::current_tick()) } else { Some(k) });
         let Some(by) = killer.and_then(server::get_player) else { return Outcome::Allow };
         for p in server::online_players() {
             if p.id == by.id || p.location.dimension == entity.location.dimension && p.location.distance(&entity.location) < TOGETHER && can_fight(&p) {
