@@ -25,6 +25,8 @@ fall away or ask for something from the plain game instead.
   the hotbar where, and Maren's Lantern draws a trail of light there. With [Maps](../maps), a star
   marks the place. Where a step has no place of its own, as "gather 16 logs", they lead back to whoever
   waits for it; where it lies in another dimension, to the portal you went through.
+* Players who look for the fire in places far apart have a smoke each. With many of them the lumps rest longer before
+  they go on, so that it never takes a server more than a small part of a tick.
 * Whoever dies and comes back at the world's spawn sees the smoke again until they are at the Hearth, unless their
   quest leads elsewhere or they have a bed. The lantern and the page of the last quest are not lost.
 * Talk to people by using them. They have something new to say as the story goes on, and some trade.

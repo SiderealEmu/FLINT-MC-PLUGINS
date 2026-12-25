@@ -55,6 +55,8 @@ struct Bubble {
     who: Who,
     until: u64,
     high: f64,
+    /// Where the words hang.
+    at: Cell<Location>,
 }
 
 struct Loop {
@@ -72,7 +74,9 @@ pub struct Leaver {
 struct Inner {
     id: &'static str,
     uuid: String,
-    lead: RefCell<Player>,
+    /// The player, by their id, and as they were at the last beat.
+    player: i32,
+    lead: RefCell<Rc<Player>>,
     at: Cell<Location>,
     now: Cell<u64>,
     beat: Cell<u64>,
@@ -128,7 +132,8 @@ impl Stage {
         Stage(Rc::new(Inner {
             id,
             uuid: lead.uuid.clone(),
-            lead: RefCell::new(lead),
+            player: lead.id,
+            lead: RefCell::new(Rc::new(lead)),
             at: Cell::new(at),
             now: Cell::new(clock()),
             beat: Cell::new(0),
@@ -159,12 +164,17 @@ impl Stage {
         &self.0.uuid
     }
 
+    /// The player's id.
+    pub fn player(&self) -> i32 {
+        self.0.player
+    }
+
     /// Before each poll: the clock, where the player is, the words over heads, what goes on by itself.
     pub fn tick(&self, now: u64, lead: Player) {
         let i = &self.0;
         i.now.set(now);
         i.beat.set(i.beat.get() + 1);
-        i.lead.replace(lead);
+        i.lead.replace(Rc::new(lead));
         if i.beat.get().is_multiple_of(FOLLOW) {
             let over: Vec<i32> = {
                 let mut bubbles = i.bubbles.borrow_mut();
@@ -236,8 +246,8 @@ impl Stage {
         self.0.now.get()
     }
 
-    /// The player it is about.
-    pub fn p(&self) -> Player {
+    /// The player it is about. (Shared, not copied: some ask for them many times in a beat.)
+    pub fn p(&self) -> Rc<Player> {
         self.0.lead.borrow().clone()
     }
 
@@ -676,7 +686,11 @@ impl Stage {
 
     fn follow(&self, b: &Bubble) -> bool {
         let Some(e) = server::get_entity(b.who.0) else { return false };
-        server::teleport(b.text, Location { yaw: 0.0, pitch: 0.0, ..e.location.offset(0.0, b.high, 0.0) });
+        let to = Location { yaw: 0.0, pitch: 0.0, ..e.location.offset(0.0, b.high, 0.0) };
+        // Most stand still while they talk.
+        if b.at.replace(to) != to {
+            server::teleport(b.text, to);
+        }
         true
     }
 
@@ -691,7 +705,7 @@ impl Stage {
         let at = Location { yaw: 0.0, pitch: 0.0, ..self.place(who).offset(0.0, high, 0.0) };
         if let Ok(id) = server::spawn_entity("minecraft:text_display", at, Some(&data)) {
             let _ = server::set_saved(id, false);
-            self.0.bubbles.borrow_mut().push(Bubble { text: id, who, until: self.now() + ticks, high });
+            self.0.bubbles.borrow_mut().push(Bubble { text: id, who, until: self.now() + ticks, high, at: Cell::new(at) });
         }
         let mut said = self.0.said.borrow_mut();
         said.push_back(format!("{}: {text}", self.name(who)));
