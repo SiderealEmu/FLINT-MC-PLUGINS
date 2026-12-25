@@ -79,11 +79,11 @@ dependencies = [
 name = "create"
 version = "0.1.13"
 dependencies = [
- "crowd-127",
- "dims-127",
- "flint-plugin 0.127.0",
- "panels-127",
- "worlds-127",
+ "crowd-129",
+ "dims-129",
+ "flint-plugin 0.129.0",
+ "panels-129",
+ "worlds-129",
 ]
 
 [[package]]
@@ -94,10 +94,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "crowd-127"
+name = "crowd-129"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.127.0",
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -125,10 +125,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "dims-127"
+name = "dims-129"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.127.0",
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -175,14 +175,14 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "essentials"
 version = "0.1.3"
 dependencies = [
- "dims-127",
+ "dims-129",
  "fastrand",
- "flint-plugin 0.127.0",
- "panels-127",
+ "flint-plugin 0.129.0",
+ "panels-129",
  "serde",
  "serde_json",
  "toml",
- "worlds-127",
+ "worlds-129",
 ]
 
 [[package]]
@@ -195,17 +195,17 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 name = "fathoms"
 version = "0.1.9"
 dependencies = [
- "crowd-127",
- "dims-127",
- "flint-plugin 0.127.0",
- "panels-127",
+ "crowd-129",
+ "dims-129",
+ "flint-plugin 0.129.0",
+ "panels-129",
  "seas",
  "serde",
  "serde_json",
- "sight-127",
- "titles-127",
+ "sight-129",
+ "titles-129",
  "toml",
- "worlds-127",
+ "worlds-129",
 ]
 
 [[package]]
@@ -226,10 +226,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "feats-127"
+name = "feats-129"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.127.0",
+ "flint-plugin 0.129.0",
  "serde_json",
 ]
 
@@ -310,8 +310,8 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.127.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=0ac221d341466ae3347981a8a968c58de40ffecd#0ac221d341466ae3347981a8a968c58de40ffecd"
+version = "0.129.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8#07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8"
 dependencies = [
  "wit-bindgen",
 ]
@@ -520,10 +520,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "panels-127"
+name = "panels-129"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.127.0",
+ "flint-plugin 0.129.0",
  "serde_json",
 ]
 
@@ -683,10 +683,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "sight-127"
+name = "sight-129"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.127.0",
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -699,23 +699,23 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 name = "skills"
 version = "0.1.5"
 dependencies = [
- "dims-127",
- "feats-127",
- "flint-plugin 0.127.0",
- "panels-127",
+ "dims-129",
+ "feats-129",
+ "flint-plugin 0.129.0",
+ "panels-129",
  "toml",
- "worlds-127",
+ "worlds-129",
 ]
 
 [[package]]
 name = "skywright"
 version = "0.1.6"
 dependencies = [
- "dims-127",
- "feats-127",
- "flint-plugin 0.127.0",
- "panels-127",
- "worlds-127",
+ "dims-129",
+ "feats-129",
+ "flint-plugin 0.129.0",
+ "panels-129",
+ "worlds-129",
 ]
 
 [[package]]
@@ -761,10 +761,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "titles-127"
+name = "titles-129"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.127.0",
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -892,12 +892,12 @@ dependencies = [
 name = "waystones"
 version = "0.1.4"
 dependencies = [
- "dims-127",
- "feats-127",
- "flint-plugin 0.127.0",
- "panels-127",
- "titles-127",
- "worlds-127",
+ "dims-129",
+ "feats-129",
+ "flint-plugin 0.129.0",
+ "panels-129",
+ "titles-129",
+ "worlds-129",
 ]
 
 [[package]]
@@ -1032,10 +1032,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "worlds-127"
+name = "worlds-129"
 version = "0.1.0"
 dependencies = [
- "flint-plugin 0.127.0",
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
