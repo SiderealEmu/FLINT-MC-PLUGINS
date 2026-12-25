@@ -92,10 +92,11 @@ class Model:
         self.bones[name] = dict(name=name, pivot=pivot, parent=parent, rot=rot)
         return name
 
-    def box(self, bone, x, y, z, w, h, d, r, kind='flat', inflate=0, marks=None):
-        """A box from its lowest corner. `marks`: {face: {(x, y): colour}} painted on top."""
+    def box(self, bone, x, y, z, w, h, d, r, kind='flat', inflate=0, marks=None, rot=None, about=None):
+        """A box from its lowest corner. `marks`: {face: {(x, y): colour}} painted on top. `rot`: turned
+        by itself, round the point `about`."""
         assert all(float(v).is_integer() for v in (w, h, d)), (self.name, bone, w, h, d)
-        self.cubes.append(dict(bone=bone, o=(x, y, z), s=(int(w), int(h), int(d)), r=r, kind=kind, inflate=inflate, marks=marks or {}))
+        self.cubes.append(dict(bone=bone, o=(x, y, z), s=(int(w), int(h), int(d)), r=r, kind=kind, inflate=inflate, marks=marks or {}, rot=rot, about=about))
         return self.cubes[-1]
 
     def both(self, bone_l, bone_r, x, y, z, w, h, d, r, kind='flat', **k):
@@ -169,6 +170,8 @@ class Model:
                     q = {'origin': list(c['o']), 'size': list(c['s']), 'uv': list(c['uv'])}
                     if c['inflate']:
                         q['inflate'] = c['inflate']
+                    if c.get('rot'):
+                        q['pivot'], q['rotation'] = list(c['about']), list(c['rot'])
                     cubes.append(q)
             if cubes:
                 e['cubes'] = cubes
@@ -246,6 +249,8 @@ def preview(m, yaw=35, pitch=18, scale=6, pose=None, at=0.0):
         for f, (fu, fv, fw, fh, _) in m.faces(*c['uv'], w, h, d).items():
             corner = {'front': ((X0, Y1, Z0), (X1, Y1, Z0), (X0, Y0, Z0)), 'back': ((X1, Y1, Z1), (X0, Y1, Z1), (X1, Y0, Z1)), 'right': ((X0, Y1, Z1), (X0, Y1, Z0), (X0, Y0, Z1)),
                       'left': ((X1, Y1, Z0), (X1, Y1, Z1), (X1, Y0, Z0)), 'up': ((X0, Y1, Z1), (X1, Y1, Z1), (X0, Y1, Z0)), 'down': ((X0, Y0, Z0), (X1, Y0, Z0), (X0, Y0, Z1))}[f]
+            if c.get('rot'):
+                corner = tuple(turn(q, c['rot'], c['about']) for q in corner)
             o, a, b = (view(place(q, c['bone'])) for q in corner)
             if fw == 0 or fh == 0:
                 continue

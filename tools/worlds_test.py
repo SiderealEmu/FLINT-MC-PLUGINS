@@ -29,6 +29,7 @@ MARK = '{"name":"Test","world":"overworld","x":9000,"y":70,"z":9000,"icon":"pin"
 WHO = "00000000-0000-0000-0000-00000000000a"
 # What lies in each plugin's storage: of the world, and of players or the server.
 STORAGE = {
+    "caldera": ({"mountain/900": "great minecraft:overworld 9000 70 9000 0", "spare/minecraft:overworld 9000 9000": "minecraft:overworld 9000 9000 30"}, {}),
     "create": ({"cargo/test": "x", "cargofluid/test": "x", "cargobelt/test": "x", "guest/test": "x"}, {}),
     "emberdeep": ({f"boss/{WHO}": "cinder_king 1 9000 44 9000"}, {f"found/{WHO}": "ember_foundry"}),
     "fathoms": ({"bell/0 9000 40 9000": "1", "blessed/0 9000 40 9000": "1"}, {f"beaten/{WHO}/test": "2"}),
@@ -38,6 +39,7 @@ STORAGE = {
     "maps": ({"marker/test": MARK, f"waypoint/{WHO}/test": MARK}, {f"player/{WHO}": '{"size":"large"}'}),
     "pastimes": ({f"stand/{WHO}": "minecraft:overworld 9000.5 70 9000.5"}, {f"off/{WHO}": "1"}),
     "saga": ({"place/test": "x", "spot/test": "x"}, {f"player/{WHO}": "{}"}),
+    "seasons": ({"year/test": "x"}, {}),
     "skywright": ({f"crew:{WHO}": "1 0 0 0"}, {}),
     "tidewright": ({f"ship/{WHO}": "Test", "berth/0 9000 63 9000": "Test", f"aboard/{WHO}": "x"}, {}),
     "uniquemobs": ({f"boss/{WHO}": "0 butcher/1//0"}, {f"kills/{WHO}/test": "2"}),
@@ -48,6 +50,7 @@ TABLES = {
     "create": ([("parts", (0, 9000, 70, 9000, "create:shaft", "")), ("packages", (7, "Test", ""))], [("schematics", (WHO, "test", ""))]),
     "essentials": ([("homes", (WHO, "home", LOC)), ("places", ("warp", "test", LOC, "x", 1))], [("mail", (1, WHO, "x", 1, 0, 0, "hello")), ("worth", ("minecraft:dirt", 5))]),
     "skills": ([("placed", ("minecraft:overworld", 562, 562, b"abc"))], [("levels", (WHO, "mining", 50, 1.0))]),
+    "seasons": ([("land", (562, 562, 3, None))], []),
     "skywright": ([("charges", (0, 9000, 70, 9000, 1.0)), ("marks", (0, 9000, 70, 9000, "Test"))], []),
     "waystones": ([("points", (900, "waystones:stone_waystone", 0, 9000, 70, 9000, 0, "Test", None, "", 1, 0, 0, "", "", 0, 0)), ("known", (WHO, 900, 0, 0, 1))], []),
 }

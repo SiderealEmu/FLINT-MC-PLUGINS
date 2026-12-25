@@ -1,0 +1,26 @@
+id = "giant"
+name = "Caldera: giant eruption"
+about = "Does a volcano look right when it erupts?"
+look = "Go where the land may be destroyed, and look at open land. A volcano rises ahead of you, about 190 blocks away, and erupts after half a minute. It takes some seven minutes."
+start = ["/volcano test"]
+stop = ["volcano calm"]
+[[ask]]
+name = "Smoke"
+about = "Is there a tall, dark column of smoke that spreads out at the top?"
+answers = ["Yes", "Too thin", "Too low", "None"]
+[[ask]]
+name = "Lava"
+about = "Does lava run down the mountain and set trees on fire?"
+answers = ["Yes", "Only lava", "No"]
+[[ask]]
+name = "Rocks"
+about = "Do burning rocks fly out and leave holes?"
+answers = ["Yes", "No"]
+[[ask]]
+name = "Smoothness"
+about = "Does the game run smoothly?"
+answers = ["Yes", "A bit slow", "Bad"]
+[[ask]]
+name = "Shaking"
+about = "How is the shaking and the noise?"
+answers = ["Right", "Too much", "Too little"]

@@ -793,8 +793,12 @@ def uniquemobs(s):
     b = survivor(s, 0, 40)
     for i in range(60):
         b.run(f"uniquemobs folk {['zombie', 'skeleton', 'husk', 'stray'][i % 4]}", 0.05)
-    for kind in ("butcher", "dread_ranger", "broodmother", "plague_doctor"):
+    for kind in ("butcher", "dread_ranger", "broodmother", "plague_doctor", "dreadweave"):
         b.run(f"uniquemobs boss {kind}", 0.3)
+    # (The first version knows none of these and says so.)
+    for kind in ("mosscrawl", "glowspin", "dunestalk", "rimecrawl", "rimefuse", "gravecrawl", "rattler"):
+        for _ in range(3):
+            b.run(f"uniquemobs creature {kind}", 0.05)
     s.go_on(b)
 
 
@@ -873,6 +877,48 @@ def torchlight(s):
     s.go_on(b, play)
 
 
+def earshot(s):
+    """Walls and a hall among everybody, and eight of the mobs heard every half second besides all else."""
+    everyday(s)
+    for i in range(6):
+        s.con(f"fill {i * 24 - 70} {G} -40 {i * 24 - 69} {G + 7} 40 stone", f"fill {i * 24 - 70} {G} -4 {i * 24 - 69} {G + 2} -2 air")
+    s.con(f"fill -20 {G - 1} 44 20 {G + 12} 80 stone", f"fill -19 {G} 45 19 {G + 11} 79 air", f"fill -2 {G} 44 2 {G + 4} 44 air")
+
+    def play(b):
+        for sound in ("cow.ambient", "zombie.ambient", "sheep.ambient", "villager.ambient"):
+            s.con(f"execute as @e[type=!player,limit=4,sort=random] at @s run playsound minecraft:entity.{sound} neutral @a[distance=..16]")
+            b.pump(0.25)
+
+    s.go_on(s.player(), play)
+
+
+def seasons(s):
+    """Winter comes, deepens and goes again while players walk about: snow is laid and melts all around them."""
+    everyday(s)
+    b = s.player()
+
+    def play(b):
+        for when in ("winter 0", "winter 10", "winter 50", "spring 50"):
+            s.con(f"season set {when}")
+            b.pump(6)
+
+    s.go_on(b, play)
+
+
+def caldera(s):
+    """A great volcano beside them erupts for as long as this takes."""
+    everyday(s)
+    b = s.player()
+    b.run("tp @s 0 -40 0 0 0", 0.5)
+    b.run("volcano raise great", 1)
+    end = time.time() + 90
+    while '"known":1' not in " ".join(b.run("volcano status", 1)):
+        if time.time() > end:
+            raise RuntimeError("no volcano rose")
+    b.run("volcano erupt giant", 0.5)
+    s.go_on(b)
+
+
 def apart(s, players=30, mobs=80, gap=512):
     """Players far from each other, and something for the game to do around each of them."""
     s.con(*RULES[:4], "time set midnight")
@@ -921,6 +967,7 @@ SCENES = {
     "armsmaster": (armsmaster, FLAT, []),
     "biometitles": (fly, LAND, []),
     "byways": (byways, FLAT, []),
+    "caldera": (caldera, {"settings": {"caldera": "minutes = 60.0\namount = 4.0\n"}}, []),
     "compendium": (compendium, FLAT, []),
     "create": (create, FLAT, []),
     "cumulus": (everyday, FLAT, []),
@@ -929,6 +976,7 @@ SCENES = {
     "embody": (everyday, FLAT, []),
     "emotes": (everyday, FLAT, ["guide"]),
     "essentials": (essentials, FLAT, []),
+    "farsight": (everyday, FLAT, []),
     "fathoms": (fathoms, WATER, []),
     "groundswell": (groundswell, WATER, []),
     "guide": (guide, FLAT, []),
@@ -943,7 +991,9 @@ SCENES = {
     "skills": (skills, FLAT, []),
     "skywright": (skywright, FLAT, []),
     "tidewright": (tidewright, WATER, ["create"]),
+    "earshot": (earshot, FLAT, []),
     "torchlight": (torchlight, FLAT, []),
+    "seasons": (seasons, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
     "waystones": (waystones, FLAT, []),
