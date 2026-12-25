@@ -128,18 +128,23 @@ impl Chunk {
                     y -= 1;
                 }
             }
-            Cut::Caves => loop {
-                // Dark air under something.
-                while y >= bottom && self.kind_at(x, y, z) != Kind::Air {
-                    y -= 1;
+            Cut::Caves => {
+                // Dark air under something. (A long way down, so by places in the lists and not by y.)
+                let mut left = Self::place(x, 0, z) as i32 + (y - bottom + 1) * 256;
+                let air = |left: i32| self.kinds[self.data.blocks[left as usize - 256] as usize] == Kind::Air;
+                loop {
+                    while left >= 256 && !air(left) {
+                        left -= 256;
+                    }
+                    if left < 256 || self.data.light[left as usize - 256] >> 4 == 0 {
+                        break;
+                    }
+                    while left >= 256 && air(left) {
+                        left -= 256;
+                    }
                 }
-                if y < bottom || self.light_at(x, y, z).0 == 0 {
-                    break;
-                }
-                while y >= bottom && self.kind_at(x, y, z) == Kind::Air {
-                    y -= 1;
-                }
-            },
+                y = bottom - 1 + left / 256;
+            }
             Cut::At(feet) => {
                 y = y.min(feet + 1);
                 // Inside a wall: nothing to see.

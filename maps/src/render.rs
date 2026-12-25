@@ -3,14 +3,14 @@
 //! Land nobody has seen on the map yet is drawn at once, the chunks nearest to players first:
 //! each goes into the flat tile in memory, which is what minimaps show. All else waits for
 //! that. Chunks that changed wait `delay_seconds`, so that a player who builds has their work
-//! drawn once and not block by block. The files follow: the flat tiles, the zoomed out ones,
-//! then the 3D tiles, which take most of the time. A whole world is gone through region by
-//! region, the land near players first. Everything is done in small steps, and stops whenever
-//! the tick's time is up.
+//! drawn once and not block by block. A whole world is gone through region by region, the land
+//! near players first. Everything is done in small steps, and stops whenever the tick's time is
+//! up. The files follow in jobs on another core (`files`), which make the zoomed out tiles and
+//! the 3D ones too (`far`).
 
 use crate::config::{self, Config, DIMENSIONS};
-use crate::files::Files;
-use crate::mesh;
+use crate::far::{self, Far};
+use crate::files::{Files, Over};
 use crate::scan::{Chunk, Cut};
 use crate::tile::Tile;
 use flint_plugin::prelude::*;
@@ -20,12 +20,15 @@ use std::time::{Duration, Instant};
 
 /// Zoom levels: a tile of level n covers 128 * 2^n blocks.
 pub const ZOOMS: u8 = 6;
-/// Chunks kept to look at again (their neighbours need them): some 100 KB each.
-const CHUNKS: usize = 110;
-const TILES: usize = 80;
+/// Chunks kept to look at again (minimaps of caves need them): some 200 KB each.
+const CHUNKS: usize = 80;
+/// Flat tiles kept: 130 KB each.
+const TILES: usize = 110;
 /// So many tiles more may stay in memory while their files are behind: those are made one by
 /// one, in the time there is for drawing.
 const TILES_BEHIND: usize = 16;
+/// So many tiles may wait for more of their chunks at a time.
+const UNSAVED: usize = 40;
 /// How long a look at what changed may take to read tiles.
 const LOOK: Duration = Duration::from_millis(5);
 /// Files changed lately that browsers are told of.
@@ -38,6 +41,11 @@ const GATHER: u64 = 40;
 const GATHER_MOST: u64 = 200;
 /// Zoomed out tiles are put together this often, so that what is drawn in between is done once.
 const ZOOM_EVERY: u64 = 100;
+/// So many zoomed out tiles and 3D tiles for one job, so that the other cores have time left.
+const ZOOMS_AT_ONCE: usize = 48;
+const MESHES_AT_ONCE: u32 = 8;
+/// What a job failed to make waits so long, in ticks.
+const AGAIN: u64 = 1200;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Layer {
@@ -55,10 +63,10 @@ impl Layer {
 }
 
 /// The Nether in `DIMENSIONS`.
-const NETHER: u8 = 1;
+pub const NETHER: u8 = 1;
 /// (dimension, x, z) of a tile, a region or a chunk.
-type Place = (u8, i32, i32);
-type TileKey = (u8, Layer, u8, i32, i32);
+pub type Place = (u8, i32, i32);
+pub type TileKey = (u8, Layer, u8, i32, i32);
 
 /// Chunks of a tile that wait to be drawn, one bit each.
 #[derive(Clone, Copy, Default)]
@@ -85,7 +93,7 @@ struct Saved {
 
 pub const STATE: &str = "/state.json";
 /// Where the tiles are.
-const TILES_AT: &str = "/web/tiles/";
+pub const TILES_AT: &str = "/web/tiles/";
 
 pub struct Renderer {
     dims: Vec<u8>,
@@ -104,8 +112,6 @@ pub struct Renderer {
     unsaved: BTreeMap<TileKey, u64>,
     /// 3D tiles to make: a bit for each of the 4 by 4 in a tile, and the tick from which.
     meshes: BTreeMap<Place, (u16, u64)>,
-    /// The tile whose 3D tiles are being made.
-    mesh_job: Option<(Place, u16)>,
     /// Chunks drawn into flat tiles since it was last asked.
     painted: Vec<Place>,
     /// A whole world's chunks, by tile, and the regions still to look into.
@@ -114,8 +120,8 @@ pub struct Renderer {
     /// Zoomed out tiles to put together again: which quarters.
     zooms: BTreeMap<TileKey, u8>,
     begun: Vec<u8>,
-    /// The tick the zoomed out tiles were last all done.
-    zoomed: u64,
+    /// The tick from which the zoomed out tiles are next put together.
+    zoom_at: u64,
     chunks: HashMap<Place, (Option<Rc<Chunk>>, u64)>,
     tiles: HashMap<TileKey, (Option<Rc<Tile>>, u64)>,
     /// Which chunks of the closest flat tiles were ever drawn, one bit each, for all looked at so
@@ -130,7 +136,7 @@ pub struct Renderer {
     files: Files,
 }
 
-fn div(v: i32, by: i32) -> i32 {
+pub fn div(v: i32, by: i32) -> i32 {
     v.div_euclid(by)
 }
 
@@ -138,7 +144,7 @@ pub fn tile_file(k: TileKey) -> String {
     format!("{}/{}/{}/{}_{}.fmt", DIMENSIONS[k.0 as usize].1, k.1.name(), k.2, k.3, k.4)
 }
 
-fn mesh_file(dim: u8, x: i32, z: i32) -> String {
+pub fn mesh_file(dim: u8, x: i32, z: i32) -> String {
     format!("{}/3d/{x}_{z}.fmt", DIMENSIONS[dim as usize].1)
 }
 
@@ -156,13 +162,12 @@ impl Renderer {
             changed: BTreeMap::new(),
             unsaved: BTreeMap::new(),
             meshes: BTreeMap::new(),
-            mesh_job: None,
             painted: Vec::new(),
             whole: BTreeMap::new(),
             regions: VecDeque::new(),
             zooms: BTreeMap::new(),
             begun: Vec::new(),
-            zoomed: 0,
+            zoom_at: ZOOM_EVERY,
             chunks: HashMap::new(),
             tiles: HashMap::new(),
             there: HashMap::new(),
@@ -227,7 +232,7 @@ impl Renderer {
     /// (tiles with changes, chunks of whole worlds known of, regions not looked into yet, 3D
     /// tiles to make).
     pub fn waiting(&self) -> (usize, u32, usize, u32) {
-        let meshes = self.meshes.values().map(|m| m.0).chain(self.mesh_job.map(|j| j.1)).map(u16::count_ones).sum();
+        let meshes = self.meshes.values().map(|m| m.0).chain(self.files.making().into_iter().flat_map(|f| &f.meshes).map(|m| m.1)).map(u16::count_ones).sum();
         (self.changed.len(), self.whole.values().map(|m| m.count_ones()).sum(), self.regions.len(), meshes)
     }
 
@@ -257,19 +262,22 @@ impl Renderer {
             zooms.clone_from(&self.zooms);
         } else {
             // Their files come one by one. Should the server crash before, they are drawn again.
-            for (dim, layer, zoom, x, z) in self.unsaved.keys().copied() {
-                if zoom == 0 {
-                    tiles.insert((dim, x, z), u64::MAX);
-                } else {
-                    zooms.insert((dim, layer, zoom, x, z), 15);
-                }
-            }
+            tiles.extend(self.unsaved.keys().map(|(dim, _, _, x, z)| ((*dim, *x, *z), u64::MAX)));
         }
         self.dirty = false;
         self.changed.iter().for_each(|(k, w)| *tiles.entry(*k).or_default() |= w.now | w.later);
         let mut meshes: BTreeMap<Place, u16> = self.meshes.iter().map(|(k, m)| (*k, m.0)).collect();
-        if let Some((k, m)) = self.mesh_job {
-            *meshes.entry(k).or_default() |= m;
+        // What the job under way makes, it may not get to.
+        for (k, m) in self.files.making().into_iter().flat_map(|f| &f.meshes) {
+            *meshes.entry(*k).or_default() |= m;
+        }
+        for (k, m) in self.files.making().into_iter().flat_map(|f| &f.zooms) {
+            // Those farther out too: they follow only from a tile that changes, and it may be there already.
+            let mut next = Some((*k, *m));
+            while let Some((k, m)) = next {
+                *zooms.entry(k).or_default() |= m;
+                next = far::parent(k);
+            }
         }
         let s = Saved {
             tiles: tiles.into_iter().collect(),
@@ -286,8 +294,81 @@ impl Renderer {
 
     /// The job that wrote files is over.
     pub fn written(&mut self, job: u32, end: Result<Vec<u8>, String>) {
-        let files = self.files.done(job, end);
-        self.tell(files);
+        let over = self.files.done(job, end);
+        self.over(over);
+    }
+
+    fn over(&mut self, over: Option<Over>) {
+        let Some(Over { new, undone }) = over else { return };
+        // Zoomed out tiles in memory are as the files were.
+        self.tiles.retain(|k, _| k.2 == 0 || !new.contains(&format!("{TILES_AT}{}", tile_file(*k))));
+        self.tell(new);
+        self.dirty = true;
+        if !undone.is_empty() {
+            self.zoom_at = self.clock + AGAIN;
+            undone.zooms.into_iter().for_each(|(k, m)| *self.zooms.entry(k).or_default() |= m);
+            for (k, m) in undone.meshes {
+                self.meshes.entry(k).or_insert((0, self.clock + AGAIN)).0 |= m;
+            }
+        }
+    }
+
+    /// Send off the files that wait, and with them what else is to be made.
+    fn send(&mut self, players: &[(u8, i32, i32)]) {
+        let batch = self.files.next();
+        let far = if self.budget.is_zero() { Far::default() } else { Far { zooms: self.zooms_due(), meshes: self.meshes_due(players) } };
+        let over = self.files.send(batch, far);
+        self.over(over);
+    }
+
+    /// The zoomed out tiles for the next job: those whose closer ones are in their files by then.
+    fn zooms_due(&mut self) -> Vec<(TileKey, u8)> {
+        if self.clock < self.zoom_at || !self.whole.is_empty() && self.zooms.len() <= 40 {
+            return Vec::new();
+        }
+        let waits = |k: TileKey| self.files.waits(&format!("{TILES_AT}{}", tile_file(k)));
+        let ready = |(dim, layer, zoom, x, z): TileKey| zoom > 1 || (0..4).all(|q| !waits((dim, layer, 0, x * 2 + (q & 1), z * 2 + (q >> 1))));
+        let mut due: Vec<(TileKey, u8)> = self.zooms.iter().filter(|(k, _)| ready(**k)).map(|(k, q)| (*k, *q)).collect();
+        // Closer levels first, so each is put together once.
+        due.sort_by_key(|(k, _)| k.2);
+        due.truncate(ZOOMS_AT_ONCE);
+        for (k, _) in &due {
+            self.zooms.remove(k);
+        }
+        if self.zooms.is_empty() {
+            self.zoom_at = self.clock + ZOOM_EVERY;
+        }
+        due
+    }
+
+    /// The 3D tiles for the next job, the nearest first.
+    fn meshes_due(&mut self, players: &[(u8, i32, i32)]) -> Vec<(Place, u16)> {
+        let mut near: Vec<(i32, Place)> = self.meshes.iter().filter(|(_, m)| m.1 <= self.clock).map(|(at, _)| (away(players, *at, 8), *at)).collect();
+        near.sort_unstable();
+        let (mut due, mut left) = (Vec::new(), MESHES_AT_ONCE);
+        for (_, at) in near {
+            let Some((mask, _)) = self.meshes.get_mut(&at) else { continue };
+            let mut now = 0;
+            while left > 0 && *mask != 0 {
+                now |= *mask & mask.wrapping_neg();
+                *mask &= *mask - 1;
+                left -= 1;
+            }
+            if *mask == 0 {
+                self.meshes.remove(&at);
+            }
+            due.push((at, now));
+            if left == 0 {
+                break;
+            }
+        }
+        due
+    }
+
+    /// Whether there is a 3D tile, or will be when the job under way is over.
+    fn has_mesh(&self, dim: u8, mx: i32, mz: i32) -> bool {
+        let (at, bit) = mesh_bit(dim, mx, mz);
+        self.files.making().is_some_and(|f| f.meshes.iter().any(|(k, m)| *k == at && m & bit != 0)) || self.files.exists(&format!("{TILES_AT}{}", mesh_file(dim, mx, mz)))
     }
 
     /// Ask the server what changed: the chunks (dimension, x, z).
@@ -337,8 +418,9 @@ impl Renderer {
     /// first.
     pub fn work(&mut self, players: &[(u8, i32, i32)]) {
         self.clock += 1;
-        let files = self.files.tick();
-        self.tell(files);
+        if self.files.due() {
+            self.send(players);
+        }
         if self.budget.is_zero() {
             return;
         }
@@ -376,7 +458,7 @@ impl Renderer {
     /// One piece of work; false when nothing waits.
     fn step(&mut self, players: &[(u8, i32, i32)]) -> bool {
         let oldest = self.unsaved.iter().min_by_key(|(_, since)| **since).map(|(k, since)| (*k, self.clock - since));
-        if let Some((k, _)) = oldest.filter(|o| o.1 >= GATHER_MOST || self.unsaved.len() > TILES / 2) {
+        if let Some((k, _)) = oldest.filter(|o| o.1 >= GATHER_MOST || self.unsaved.len() > UNSAVED) {
             self.write_tile(k);
             return true;
         }
@@ -392,21 +474,6 @@ impl Renderer {
         }
         if let Some((k, _)) = oldest.filter(|o| o.1 >= GATHER) {
             self.write_tile(k);
-            return true;
-        }
-        if !self.zooms.is_empty() && self.clock >= self.zoomed + ZOOM_EVERY && (self.whole.is_empty() || self.zooms.len() > 40) {
-            let more = self.zoom_step();
-            if self.zooms.is_empty() {
-                self.zoomed = self.clock;
-            }
-            return more;
-        }
-        if self.mesh_job.is_none() {
-            let next = self.meshes.iter().filter(|(_, m)| m.1 <= self.clock).map(|(at, _)| (away(players, *at, 8), *at)).min();
-            self.mesh_job = next.and_then(|(_, at)| Some((at, self.meshes.remove(&at)?.0)));
-        }
-        if let Some((at, mask)) = self.mesh_job.take() {
-            self.mesh_step(at, mask);
             return true;
         }
         if self.whole.len() < 16
@@ -455,7 +522,7 @@ impl Renderer {
             self.want_mesh(dim, mx, mz);
             // A change on a chunk's edge opens or shuts its neighbour's side.
             for (nx, nz) in [(div(x - 1, 2), mz), (div(x + 1, 2), mz), (mx, div(z - 1, 2)), (mx, div(z + 1, 2))] {
-                if (nx, nz) != (mx, mz) && self.files.exists(&format!("{TILES_AT}{}", mesh_file(dim, nx, nz))) {
+                if (nx, nz) != (mx, mz) && self.has_mesh(dim, nx, nz) {
                     self.want_mesh(dim, nx, nz);
                 }
             }
@@ -466,7 +533,8 @@ impl Renderer {
 
     fn want_mesh(&mut self, dim: u8, mx: i32, mz: i32) {
         // Its neighbours are often on their way too.
-        self.meshes.entry((dim, div(mx, 4), div(mz, 4))).or_insert((0, self.clock + GATHER)).0 |= 1 << ((mz & 3) * 4 + (mx & 3));
+        let (at, bit) = mesh_bit(dim, mx, mz);
+        self.meshes.entry(at).or_insert((0, self.clock + GATHER)).0 |= bit;
     }
 
     /// The chunks drawn into flat tiles since the last call.
@@ -474,56 +542,15 @@ impl Renderer {
         std::mem::take(&mut self.painted)
     }
 
-    /// Read one chunk for the next 3D tile of a tile, or make it when they are all there.
-    fn mesh_step(&mut self, at: Place, mask: u16) {
-        let dim = at.0;
-        let i = mask.trailing_zeros() as i32;
-        let (mx, mz) = (at.1 * 4 + i % 4, at.2 * 4 + i / 4);
-        let near = |i: i32| (mx * 2 - 1 + i % 4, mz * 2 - 1 + i / 4);
-        // One chunk at a time, so that a tick's time is kept to.
-        if let Some((x, z)) = (0..16).map(near).find(|(x, z)| !self.has_chunk(dim, *x, *z)) {
-            self.chunk(dim, x, z);
-            self.mesh_job = Some((at, mask));
-            return;
-        }
-        let rest = mask & (mask - 1);
-        self.mesh_job = (rest != 0).then_some((at, rest));
-        let around: mesh::Around = std::array::from_fn(|i| self.chunk(dim, near(i as i32).0, near(i as i32).1));
-        if let Some(data) = mesh::build(&around, dim == NETHER) {
-            self.files.put(format!("{TILES_AT}{}", mesh_file(dim, mx, mz)), data);
-        }
-    }
-
     /// Have the file of a tile written that changed in memory.
     fn write_tile(&mut self, k: TileKey) {
         self.unsaved.remove(&k);
         let Some((Some(tile), _)) = self.tiles.get(&k) else { return };
         self.files.put(format!("{TILES_AT}{}", tile_file(k)), tile.encode());
-        let (dim, layer, zoom, x, z) = k;
-        if zoom + 1 < ZOOMS {
-            *self.zooms.entry((dim, layer, zoom + 1, div(x, 2), div(z, 2))).or_default() |= 1 << ((z & 1) * 2 + (x & 1));
+        if let Some((k, quarter)) = far::parent(k) {
+            *self.zooms.entry(k).or_default() |= quarter;
         }
         self.dirty = true;
-    }
-
-    fn zoom_step(&mut self) -> bool {
-        // Closer levels first, so each is put together once.
-        let Some(k) = self.zooms.keys().min_by_key(|k| k.2).copied() else { return false };
-        let quarters = self.zooms.remove(&k).unwrap_or(0);
-        let (dim, layer, zoom, x, z) = k;
-        let old = self.tile(k);
-        let mut tile = old.as_deref().cloned().unwrap_or_default();
-        for q in (0..4).filter(|q| quarters >> q & 1 == 1) {
-            let (qx, qz) = (q & 1, q >> 1);
-            if let Some(t) = self.tile((dim, layer, zoom - 1, x * 2 + qx, z * 2 + qz)) {
-                tile.put_quarter(qx as usize, qz as usize, &t);
-            }
-        }
-        if old.is_none_or(|o| *o != tile) {
-            self.tiles.insert(k, (Some(Rc::new(tile)), self.clock));
-            self.write_tile(k);
-        }
-        true
     }
 
     /// These files are new: browsers get to know.
@@ -548,11 +575,6 @@ impl Renderer {
         let c = server::read_chunk(ChunkPos { dimension: DIMENSIONS[dim as usize].0, x, z }).map(|d| Rc::new(Chunk::new(d)));
         self.chunks.insert((dim, x, z), (c.clone(), clock));
         c
-    }
-
-    /// Whether a chunk can be had without reading it.
-    fn has_chunk(&self, dim: u8, x: i32, z: i32) -> bool {
-        self.chunks.contains_key(&(dim, x, z))
     }
 
     /// A flat tile, from its file.
@@ -583,6 +605,11 @@ impl Renderer {
 /// The bit of a chunk in its tile's mask.
 fn bit(x: i32, z: i32) -> u64 {
     1 << ((z & 7) * 8 + (x & 7))
+}
+
+/// The flat tile a 3D tile is in, and its bit there.
+fn mesh_bit(dim: u8, mx: i32, mz: i32) -> (Place, u16) {
+    ((dim, div(mx, 4), div(mz, 4)), 1 << ((mz & 3) * 4 + (mx & 3)))
 }
 
 /// How many chunks from the nearest player the middle of a place of so many chunks each way is;

@@ -38,6 +38,8 @@ const OPEN: u8 = 2;
 const WATER: u8 = 4;
 /// Part of the roof that is cut off: not shown.
 const CUT: u8 = 8;
+/// Nothing there to draw.
+const AIR: u8 = 16;
 
 /// The file of a 3D tile, not packed yet; None when there is nothing to show. `roof`: cut the bedrock roof
 /// off (the Nether).
@@ -51,42 +53,57 @@ pub fn build(around: &Around, roof: bool) -> Option<Vec<u8>> {
     // One layer of open sky over the highest block and one of ground under the lowest.
     let layers = (top - bottom + 3) as usize;
     let mut cells = vec![0u8; layers * LAYER];
-    for z in 0..WIDE {
-        for x in 0..WIDE {
-            let (wx, wz) = (x + 15, z + 15);
-            let Some(chunk) = around[wz / 16 * 4 + wx / 16].as_ref() else {
-                // Not made yet: shut, so the edge of the world has no walls.
-                (0..layers).for_each(|y| cells[y * LAYER + z * WIDE + x] = OPAQUE);
-                continue;
-            };
-            let (bx, bz) = (wx % 16, wz % 16);
-            let mut above = start(chunk, bx, bz, roof);
-            for l in (0..layers).rev() {
-                let y = bottom + l as i32 - 1;
-                let cell = &mut cells[l * LAYER + z * WIDE + x];
-                if y < chunk.data.min_y {
-                    *cell = OPAQUE;
-                    continue;
-                }
-                let Some(s) = chunk.state(bx, y, bz) else {
-                    *cell = OPEN;
+    // Layer by layer, as the chunks have them: `above` tells for each column how far down it is open.
+    let mut above: Vec<Option<i32>> = (0..LAYER)
+        .map(|i| {
+            let (wx, wz) = (i % WIDE + 15, i / WIDE + 15);
+            around[wz / 16 * 4 + wx / 16].as_ref().and_then(|c| start(c, wx % 16, wz % 16, roof))
+        })
+        .collect();
+    // What each block state is, once for a chunk.
+    let marks: Vec<Vec<u8>> = around
+        .iter()
+        .map(|c| {
+            let c = c.iter().flat_map(|c| c.kinds.iter().zip(&c.opaque));
+            c.map(|(kind, solid)| if *solid { OPAQUE } else { 0 } | if *kind == Kind::Water { WATER } else { 0 } | if *kind == Kind::Air { AIR } else { 0 }).collect()
+        })
+        .collect();
+    for l in (0..layers).rev() {
+        let y = bottom + l as i32 - 1;
+        for z in 0..WIDE {
+            // The row's pieces: the last column of one chunk, all of two, the first of the next.
+            for (cx, from, to) in [(0, 0, 1), (1, 1, 17), (2, 17, 33), (3, 33, 34)] {
+                let which = (z + 15) / 16 * 4 + cx;
+                let row = l * LAYER + z * WIDE;
+                let cells = &mut cells[row + from..row + to];
+                let Some(chunk) = around[which].as_ref().filter(|c| y >= c.data.min_y) else {
+                    // Not made yet: shut, so the edge of the world has no walls.
+                    cells.fill(OPAQUE);
                     continue;
                 };
-                let kind = chunk.kinds[s as usize];
-                let solid = chunk.opaque[s as usize];
-                if above.is_some_and(|a| y > a) {
-                    // The roof: gone, but nothing behind it opens either.
-                    *cell = if solid { OPAQUE | CUT } else { CUT };
+                let at = (y - chunk.data.min_y) as usize * 256 + (z + 15) % 16 * 16 + (from + 15) % 16;
+                let n = to - from;
+                let Some(states) = chunk.data.blocks.get(at..at + n) else {
+                    cells.fill(OPEN | AIR);
                     continue;
+                };
+                let light = &chunk.data.light[at..at + n];
+                let above = &mut above[z * WIDE + from..z * WIDE + to];
+                for (((cell, s), light), above) in cells.iter_mut().zip(states).zip(light).zip(above) {
+                    let mark = marks[which][*s as usize];
+                    *cell = if above.is_some_and(|a| y > a) {
+                        // The roof: gone, but nothing behind it opens either.
+                        mark & OPAQUE | CUT
+                    } else if mark & OPAQUE != 0 {
+                        // Under the first solid block only the light of the sky tells.
+                        *above = None;
+                        OPAQUE
+                    } else if above.is_some() || !roof && light >> 4 > 0 {
+                        mark | OPEN
+                    } else {
+                        mark
+                    };
                 }
-                if solid {
-                    *cell = OPAQUE;
-                    // Under the first solid block only the light of the sky tells.
-                    above = None;
-                    continue;
-                }
-                let sky = !roof && chunk.light_at(bx, y, bz).0 > 0;
-                *cell = if above.is_some() || sky { OPEN } else { 0 } | if kind == Kind::Water { WATER } else { 0 };
             }
         }
     }
@@ -98,15 +115,23 @@ pub fn build(around: &Around, roof: bool) -> Option<Vec<u8>> {
     let steps = [-(LAYER as isize), LAYER as isize, -(WIDE as isize), WIDE as isize, -1, 1];
     for l in 1..layers - 1 {
         for z in 0..SIDE {
+            // Most rows are deep in the ground or up in the air: nothing open in or around them, or
+            // nothing in them.
+            let row = l * LAYER + (z + 1) * WIDE + 1;
+            let any = |from: usize| cells[from..from + SIDE].iter().fold(0, |m, c| m | c);
+            let own_row = &cells[row..row + SIDE];
+            if own_row.iter().all(|c| c & AIR != 0) || [row - 1, row + 1, row - WIDE, row + WIDE, row - LAYER, row + LAYER].into_iter().fold(any(row), |m, r| m | any(r)) & OPEN == 0 {
+                continue;
+            }
             for x in 0..SIDE {
                 let which = z / 16 * 2 + x / 16;
                 let Some(chunk) = own[which] else { continue };
                 let (bx, bz, y) = (x % 16, z % 16, bottom + l as i32 - 1);
-                let Some(s) = chunk.state(bx, y, bz) else { continue };
-                if chunk.kinds[s as usize] == Kind::Air {
+                let at = row + x;
+                if cells[at] & AIR != 0 {
                     continue;
                 }
-                let at = l * LAYER + (z + 1) * WIDE + x + 1;
+                let Some(s) = chunk.state(bx, y, bz) else { continue };
                 let near = steps.map(|d| cells[(at as isize + d) as usize]);
                 let me = cells[at];
                 let shows = |n: u8| if me & OPAQUE != 0 { n & OPEN != 0 } else if me & WATER != 0 { n & (OPAQUE | WATER) == 0 } else { n & OPAQUE == 0 };

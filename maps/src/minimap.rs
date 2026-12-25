@@ -340,13 +340,35 @@ pub fn cave(chunk: &Chunk, feet: i32) -> Vec<u32> {
         .collect()
 }
 
+/// Whether there are at most so many different colours.
+fn no_more_than(pixels: &[u32], most: usize) -> bool {
+    // Each colour at its place in a table, or at the next free one.
+    let mut table = vec![None; (most * 4).next_power_of_two()];
+    let (mut count, mut last) = (0, None);
+    for c in pixels.iter().copied() {
+        if last == Some(c) {
+            continue;
+        }
+        last = Some(c);
+        let mut at = (c.wrapping_mul(0x9e37_79b1) >> 16) as usize & (table.len() - 1);
+        while table[at].is_some_and(|t| t != c) {
+            at = (at + 1) & (table.len() - 1);
+        }
+        if table[at].is_none() {
+            table[at] = Some(c);
+            count += 1;
+            if count > most {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 /// Bring a picture down to so many colours: ever coarser steps until they fit.
 pub fn few_colors(p: &mut Picture, most: usize) {
     for bits in 3..8 {
-        let mut seen: Vec<u32> = p.pixels.clone();
-        seen.sort_unstable();
-        seen.dedup();
-        if seen.len() <= most {
+        if no_more_than(&p.pixels, most) {
             return;
         }
         let keep = (0xffu32 << bits & 0xff) * 0x01_0101;
@@ -418,6 +440,7 @@ mod tests {
     fn colours_can_be_brought_down() {
         let mut p = Picture::new(90, 90, 0);
         p.pixels.iter_mut().enumerate().for_each(|(i, c)| *c = 0xff00_0000 | (i as u32 * 7919) & 0xff_ffff);
+        assert!(no_more_than(&[1, 2, 1, 3, 3], 3) && !no_more_than(&[1, 2, 1, 3, 3], 2) && !no_more_than(&p.pixels, 128));
         few_colors(&mut p, 128);
         let mut c = p.pixels.clone();
         c.sort_unstable();
