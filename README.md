@@ -31,7 +31,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it | 8 |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner | 3 |
 | [`handiwork`](handiwork) | Workbenches with depth: furnaces, crafting tables and the like stand out of their blocks and show what lies in them and on them | 3 |
-| [`heft`](heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight | 5 |
+| [`heft`](heft) | Dropped items tumble, land and lie on the ground instead of floating above it, and have a weight | 4 |
 | [`homegrown`](homegrown) | Farming with more to it: 15 new crops and 18 dishes, crops that grow in their season only, soil that tires, greenhouses, sprinklers, and an almanac that says why something does not grow | 3 |
 | [`horizons`](horizons) | Land kilometres away, for Java players with the Distant Horizons mod: mountains, forests and structures nobody has been to yet | 9 |
 | [`landmarks`](landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright | 3 |
@@ -69,7 +69,7 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` for 0.119, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
+built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.114, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` and `heft` for 0.119, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
 `skills`, `skywright` and `waystones` for 0.115, `caldera` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
