@@ -20,6 +20,7 @@ mod scene;
 
 pub use scene::Scene;
 
+use flint_plugin::FormField;
 use flint_plugin::prelude::*;
 use std::collections::HashMap;
 
@@ -194,12 +195,64 @@ pub fn scenes(content: Content, scenes: &[Scene]) -> Content {
     scenes.iter().fold(content, |c, s| s.files(c))
 }
 
+/// The most letters the server takes for a title, a button or a field's name, and for a text. One
+/// letter more, and it shows nothing at all.
+const LINE: usize = 256;
+const BODY: usize = 4096;
+
+/// The text, cut to so many letters.
+fn clip(text: &str, most: usize) -> String {
+    if text.chars().count() <= most {
+        return text.into();
+    }
+    let kept: String = text.chars().take(most.saturating_sub(3)).collect();
+    // (Half a `§` code would show.)
+    format!("{}...", kept.trim_end_matches([' ', '\n', '§']))
+}
+
+/// The form with every text cut to what the server takes: words with their end missing are better
+/// than a screen that does not open.
+fn fitted(mut f: Form) -> Form {
+    let line = |t: &mut String| *t = clip(t, LINE);
+    match &mut f {
+        Form::Buttons(b) => {
+            line(&mut b.title);
+            b.body = clip(&b.body, BODY);
+            b.buttons.iter_mut().for_each(line);
+        }
+        Form::Confirm(c) => {
+            c.body = clip(&c.body, BODY);
+            [&mut c.title, &mut c.yes, &mut c.no].into_iter().for_each(line);
+        }
+        Form::Input(i) => {
+            line(&mut i.title);
+            line(&mut i.submit);
+            for field in &mut i.fields {
+                match field {
+                    FormField::Label(l) => *l = clip(l, BODY),
+                    FormField::Text(t) => {
+                        [&mut t.label, &mut t.placeholder].into_iter().for_each(line);
+                        t.initial = t.initial.chars().take(t.max_length as usize).collect();
+                    }
+                    FormField::Toggle(t) => line(&mut t.label),
+                    FormField::Dropdown(d) => {
+                        line(&mut d.label);
+                        d.options.iter_mut().for_each(line);
+                    }
+                    FormField::Slider(s) => line(&mut s.label),
+                }
+            }
+        }
+    }
+    f
+}
+
 /// Shows a form in our look. (`p.show_form` with the same answer, but see [`confirmed`].)
 pub fn show_form(p: &Player, form: &Form) -> Result<u32, String> {
     match p.edition {
-        Edition::Bedrock => p.show_form(&bedrock::plain_form(form)),
-        Edition::Java if drawn(p) => p.show_form(&java::form(form)),
-        Edition::Java => p.show_form(form),
+        Edition::Bedrock => p.show_form(&fitted(bedrock::plain_form(form))),
+        Edition::Java if drawn(p) => p.show_form(&fitted(java::form(&fitted(form.clone())))),
+        Edition::Java => p.show_form(&fitted(form.clone())),
     }
 }
 
@@ -220,7 +273,7 @@ pub fn title(p: &Player, text: &str, rows: u8) -> String {
 
 /// Shows an item menu in our look.
 pub fn show_menu(p: &Player, menu: &ItemMenu) -> Result<u32, String> {
-    p.show_menu(&ItemMenu { title: title(p, &menu.title, menu.rows), ..menu.clone() })
+    p.show_menu(&ItemMenu { title: clip(&title(p, &menu.title, menu.rows), LINE), ..menu.clone() })
 }
 
 /// How many rows a player sees at once.
@@ -299,16 +352,16 @@ impl Panels {
         // What closes now was ours, and is not the player's doing.
         self.open.remove(&p.id);
         let (number, form, presses) = match &panel.body {
-            _ if p.edition == Edition::Bedrock => (p.show_form(&bedrock::form(&panel, page))?, true, Vec::new()),
+            _ if p.edition == Edition::Bedrock => (p.show_form(&fitted(bedrock::form(&panel, page)))?, true, Vec::new()),
             _ if !drawn(p) => {
                 let (form, presses) = java::list_page(&panel, page);
                 p.close_menu();
-                (p.show_form(&form)?, true, presses)
+                (p.show_form(&fitted(form))?, true, presses)
             }
             Body::Text(t) => {
                 let (form, presses) = java::text_page(&panel, t);
                 p.close_menu(); // (A dialog would leave it open behind it.)
-                (p.show_form(&form)?, true, presses)
+                (p.show_form(&fitted(form))?, true, presses)
             }
             _ => (p.show_menu(&java::menu(&panel, page))?, false, Vec::new()),
         };
@@ -376,4 +429,73 @@ fn plain(text: &str) -> String {
         }
     }
     out
+}
+
+/// The words of the panel that [`Panels::show`] has to cut so that the server takes them, on any
+/// page and either edition: titles and texts. (The second line of a Bedrock row or card is cut
+/// where it is drawn, as its end would not be seen.) For tests.
+pub fn too_long(panel: &Panel) -> Vec<String> {
+    let mut forms: Vec<Form> = (0..pages(panel, CARDS)).flat_map(|n| [bedrock::form(panel, n), java::list_page(panel, n).0]).collect();
+    let mut out = Vec::new();
+    match &panel.body {
+        Body::Text(t) => forms.push(java::text_page(panel, t).0),
+        _ => out.extend((0..pages(panel, java::per_page(panel))).map(|n| java::menu(panel, n).title)),
+    }
+    for f in forms {
+        let Form::Buttons(b) = f else { continue };
+        out.extend(b.buttons.into_iter().chain([b.title]));
+        if b.body.chars().count() > BODY {
+            return vec![b.body];
+        }
+    }
+    out.retain(|t| t.chars().count() > LINE);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn check(f: Form) {
+        let Form::Buttons(b) = fitted(f) else { panic!("not a menu") };
+        assert!(b.buttons.iter().chain([&b.title]).all(|t| t.chars().count() <= LINE && !t.trim_end_matches("...").ends_with('§')));
+        assert!(b.body.chars().count() <= BODY);
+    }
+
+    #[test]
+    fn no_words_are_too_long_for_a_screen() {
+        let long = "§aÄ word ".repeat(700);
+        let card = Card::new("a:b", &long).value(&long).about(&long);
+        let bodies = [
+            Body::Cards(vec![Some(card.clone()); CARDS]),
+            Body::Wide(vec![card.clone(); 45]),
+            Body::Rows(vec![card.clone(); 45]),
+            Body::Text(long.clone()),
+            Body::Scene { name: "a".into(), words: long.clone() },
+        ];
+        for body in bodies {
+            let mut p = Panel::new(&long, body);
+            (p.right, p.note, p.heads) = (long.clone(), long.clone(), std::array::from_fn(|_| long.clone()));
+            p.foot = vec![Some(card.clone()); FOOT];
+            p.tabs = vec![card.clone(); TABS];
+            for page in 0..pages(&p, CARDS) {
+                check(bedrock::form(&p, page));
+                check(java::list_page(&p, page).0);
+            }
+            check(java::text_page(&p, &long).0);
+            for page in 0..pages(&p, java::per_page(&p)) {
+                assert!(java::menu(&p, page).title.chars().count() <= LINE);
+            }
+        }
+    }
+
+    #[test]
+    fn plain_forms_are_cut_too() {
+        let long = "word ".repeat(1000);
+        let f = Form::menu(&long, &long).button(&long);
+        check(f.clone());
+        check(java::form(&fitted(f)));
+        assert_eq!(clip(&"a".repeat(256), LINE).len(), 256);
+        assert_eq!(clip("ab§cdef", 6), "ab...");
+    }
 }
