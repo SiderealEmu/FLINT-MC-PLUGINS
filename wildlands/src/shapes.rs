@@ -2,7 +2,7 @@
 //! here block by block and saved as structure templates, which a `template` feature then
 //! puts into the land. Where a shape has no block, the land stays as it is.
 
-use crate::json::full;
+use crate::json::{far_up, full};
 use flate2::{Compression, write::GzEncoder};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -591,10 +591,18 @@ pub fn formation(id: &str, shape: Shape, mix: Mix, variants: u32) -> (Vec<(Strin
         // Each drawing has its own depth, so each is a feature with an offset of its own.
         options.push(json!({
             "feature": {"type": "minecraft:template", "templates": [{"data": {"id": format!("wildlands:{file}")}, "weight": 1}]},
-            "placement": [crate::json::up(lowest(c))]
+            "placement": far_up(lowest(c))
         }));
     }
     (files, json!({"type": "minecraft:simple_random_selector", "features": options}))
+}
+
+/// The feature between `lo` and `hi` blocks higher up, each height as likely as the others. An
+/// offset can't choose among so many, but a choice between features can, with the one random
+/// number an offset would take: no island in anyone's world moves.
+pub fn lifted(feature: &Value, lo: i32, hi: i32) -> Value {
+    let options: Vec<Value> = (lo..=hi).map(|y| json!({"feature": feature, "placement": far_up(y)})).collect();
+    json!({"type": "minecraft:simple_random_selector", "features": options})
 }
 
 #[cfg(test)]

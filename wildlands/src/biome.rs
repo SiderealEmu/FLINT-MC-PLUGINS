@@ -260,8 +260,10 @@ impl Biome {
 
     /// Land high above the ground.
     pub fn floating(self, per_chunk: f32, name: &str, shape: Shape, mix: Mix, lo: i32, hi: i32) -> Self {
-        let lift = json!({"type": "minecraft:offset", "x": 0, "y": between(lo, hi), "z": 0});
-        self.shape_at(per_chunk, name, shape, mix, "WORLD_SURFACE_WG", vec![lift])
+        let mut b = self.shape_at(per_chunk, name, shape, mix, "WORLD_SURFACE_WG", vec![]);
+        let feature = &mut b.features.last_mut().expect("just placed").2["feature"];
+        *feature = shapes::lifted(feature, lo, hi);
+        b
     }
 
     fn shape_at(mut self, per_chunk: f32, name: &str, shape: Shape, mix: Mix, map: &str, then: Vec<Value>) -> Self {

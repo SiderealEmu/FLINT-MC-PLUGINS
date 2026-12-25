@@ -18,6 +18,8 @@ pub struct Far {
     pub zooms: Vec<(TileKey, u8)>,
     /// 3D tiles, by the flat tile they are in: a bit for each of the 4 by 4.
     pub meshes: Vec<(Place, u16)>,
+    /// Those beside land that changed: to be made again if they are there.
+    pub beside: Vec<(Place, u16)>,
 }
 
 /// The tile one zoom farther out that a tile is a part of, and the bit of its quarter there.
@@ -27,13 +29,17 @@ pub fn parent((dim, layer, zoom, x, z): TileKey) -> Option<(TileKey, u8)> {
 
 impl Far {
     pub fn is_empty(&self) -> bool {
-        self.zooms.is_empty() && self.meshes.is_empty()
+        self.zooms.is_empty() && self.meshes.is_empty() && self.beside.is_empty()
     }
 
     /// Make the files; the paths of those that changed.
     pub fn make(self) -> Vec<String> {
         let mut new = put_together(TILES_AT, self.zooms);
-        for (at, mask) in self.meshes {
+        let mut todo: BTreeMap<Place, u16> = self.meshes.into_iter().collect();
+        for (at, mask) in self.beside {
+            *todo.entry(at).or_default() |= those_there(TILES_AT, at, mask);
+        }
+        for (at, mask) in todo {
             meshes(at, mask, &mut new);
         }
         new
@@ -67,12 +73,26 @@ fn put_together(root: &str, zooms: Vec<(TileKey, u8)>) -> Vec<String> {
     new
 }
 
+/// The place of a 3D tile in a flat one, by its bit.
+fn mesh_at(at: Place, i: i32) -> (i32, i32) {
+    (at.1 * 4 + i % 4, at.2 * 4 + i / 4)
+}
+
+/// Which of these 3D tiles have a file.
+fn those_there(root: &str, at: Place, mask: u16) -> u16 {
+    let there = |i: &i32| {
+        let (x, z) = mesh_at(at, *i);
+        std::fs::exists(format!("{root}{}", mesh_file(at.0, x, z))).unwrap_or(false)
+    };
+    (0..16).filter(|i| mask >> i & 1 == 1).filter(there).fold(0, |m, i| m | 1 << i)
+}
+
 /// The 3D tiles in a flat tile.
 fn meshes(at: Place, mask: u16, new: &mut Vec<String>) {
     let dim = at.0;
     let mut chunks: HashMap<(i32, i32), Option<Rc<Chunk>>> = HashMap::new();
     for i in (0..16).filter(|i| mask >> i & 1 == 1) {
-        let (mx, mz) = (at.1 * 4 + i % 4, at.2 * 4 + i / 4);
+        let (mx, mz) = mesh_at(at, i);
         // Row by row: what lies behind is not needed again.
         chunks.retain(|(_, z), _| *z >= mz * 2 - 1);
         let around: mesh::Around = std::array::from_fn(|i| {
@@ -90,6 +110,16 @@ fn meshes(at: Place, mask: u16, new: &mut Vec<String>) {
 mod tests {
     use super::*;
     use crate::scan::{Cut, tests::chunk};
+
+    #[test]
+    fn a_3d_tile_beside_is_made_again_if_it_is_there() {
+        let dir = std::env::temp_dir().join(format!("maps-beside-{}", std::process::id()));
+        let root = format!("{}/", dir.to_str().unwrap());
+        // The second in the last row of the flat tile at -1 -1.
+        write_new(&format!("{root}{}", mesh_file(0, -3, -1)), &[1]).unwrap();
+        assert_eq!((those_there(&root, (0, -1, -1), u16::MAX), those_there(&root, (0, -1, -1), 1), those_there(&root, (0, 0, 0), u16::MAX)), (1 << 13, 0, 0));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn a_new_tile_shows_at_every_zoom() {

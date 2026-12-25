@@ -89,6 +89,21 @@ pub fn up(y: i32) -> Value {
     json!({"type": "minecraft:offset", "x": 0, "y": y, "z": 0})
 }
 
+/// The most blocks one offset may move by. The server does not start with a larger one in it.
+pub const REACH: i32 = 16;
+
+/// So many blocks up (or down), in as many steps as that takes.
+pub fn far_up(mut y: i32) -> Vec<Value> {
+    let mut steps = Vec::new();
+    while y.abs() > REACH {
+        let step = y.clamp(-REACH, REACH);
+        steps.push(up(step));
+        y -= step;
+    }
+    steps.push(up(y));
+    steps
+}
+
 pub fn only(predicate: Value) -> Value {
     json!({"type": "minecraft:block_predicate_filter", "predicate": predicate})
 }
