@@ -19,7 +19,7 @@ measured on, are in the project's files under `performance/baseline/`.
        tools/perf.py ../FLINT-MC/tools run <plugin> base=<first flint>,<first files> now=<flint>,<your files> --out /tmp/before.json
 
    `base` is always the first Flint with the first files (`performance/baseline/`), so that what Flint itself got faster
-   counts too. Nothing else may run meanwhile. If `cpu_pct` or the rounds of one build differ wildly, measure again.
+   counts too. A plugin that came later and does not load on it takes the Flint in `performance/flint/` for `base`. Nothing else may run meanwhile. If `cpu_pct` or the rounds of one build differ wildly, measure again.
 3. **Look for what costs most.** `events` says which calls take the time. Read that code and ask
    why it does so much: work done every tick that could wait for a change, the same question asked of the server twice, all
    players against all things, text or JSON made only to be thrown away, data copied over to the server that did not
@@ -42,6 +42,21 @@ measured on, are in the project's files under `performance/baseline/`.
    What did not work: giving each player's look a tick of its own. The first call after a pause costs several times what the
    next do (a command for each player, 30 at once: 0.6 ms; one at a time: 0.1 ms each, 3 ms in all). Ask one question
    about everybody instead (`execute at @a if ...`), and go on to each player only if the answer is yes.
+   **What brings the world back to one core counts as well**, and no clock of a plugin shows it. Flint ticks one world on
+   several cores when players are far apart and there are 200 mobs or more. While blocks tick, water flows
+   or something blows up, a plugin that is told of it and looks at the world makes all of that wait for one
+   core, and for as long as that work lasts. So:
+   - `on_block_change` is the worst. In Flint's own test the split took a tick from 81 to 50 ms, but only from 82 to 78 ms
+     beside a plugin that hears every change. Hear only what is needed (`hear_changes`, plugin API 0.114, once Flint has it), use a narrower event if there is one, or answer
+     `Unhandled` if nothing is needed. Flint stops sending an event for good after that answer, so never give it for "not this time".
+   - After it comes `on_entity_spawn`. Decide by the kind of the entity, which the event brings along, before asking the server anything.
+   - In both, note what happened and look at the world in the next `on_timer`, if a player can't tell the difference.
+
+   See it with players spread far apart, which the plugin's own scene does not have:
+
+       tools/perf.py ../FLINT-MC/tools spread none <plugin> --build now=<flint>,<your files>
+
+   What `<plugin>` has more than `none` in `mspt`, beyond its own `tick_us`, is what it costs the other cores.
 4. **Change it, and measure `before` against `after`** (two builds of the same Flint). Keep a change only if it is
    clearly better, by more than the rounds differ among themselves (`spread`).
 5. **Nothing may play differently.** Run `cargo test -p <plugin>`, the plugin's own play-test
