@@ -1,6 +1,6 @@
 [package]
 name = "skywright"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "Skywright: build a ship out of blocks, fill its envelope with hot air and fly it"
 authors = ["Flint MC plugins"]
@@ -10,8 +10,8 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-worlds = { workspace = true }
-feats = { workspace = true }
-dims = { workspace = true }
-flint-plugin = { workspace = true }
-panels = { workspace = true }
+worlds = { package = "worlds-115", path = "../newer/worlds" }
+feats = { package = "feats-115", path = "../newer/feats" }
+dims = { package = "dims-115", path = "../newer/dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
+panels = { package = "panels-115", path = "../newer/panels" }

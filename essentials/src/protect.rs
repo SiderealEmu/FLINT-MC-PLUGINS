@@ -81,12 +81,31 @@ impl Essentials {
         if keep { ExplodeOutcome::KeepBlocks } else { ExplodeOutcome::Allow }
     }
 
+    /// Has Flint send only the changes that `block_change` may stop: none at all unless config.toml asks for it.
+    pub fn hear_changes(&self) -> Result<(), String> {
+        use BlockCause::*;
+        let c = &self.cfg.protect;
+        let rule = |after: &[&str], causes: &[BlockCause]| {
+            ChangeRule::after(after.iter().map(|s| format!("minecraft:{s}"))).caused_by(causes.iter().copied()).with_turns()
+        };
+        let mut rules = Vec::new();
+        if c.fire_spread {
+            rules.push(rule(&["fire", "air"], &[RandomTick, BlockTick]));
+        }
+        if c.lava_flow {
+            rules.push(rule(&["lava"], &[Fluid]));
+        }
+        if c.water_flow {
+            rules.push(rule(&["water"], &[Fluid]));
+        }
+        if c.enderman_grief || c.crop_trample {
+            rules.push(rule(&[], &[Entity]));
+        }
+        server::hear_changes(&rules)
+    }
+
     pub fn block_change(&self, old: &str, new: &str, cause: BlockCause) -> Outcome {
         let c = &self.cfg.protect;
-        if !(c.fire_spread || c.lava_flow || c.water_flow || c.enderman_grief || c.crop_trample) {
-            // Not asked for: Flint need not send these.
-            return Outcome::Unhandled;
-        }
         let (was, is) = (name(old), name(new));
         let stop = match cause {
             BlockCause::RandomTick | BlockCause::BlockTick => {

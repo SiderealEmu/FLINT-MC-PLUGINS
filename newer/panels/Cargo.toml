@@ -1,0 +1,17 @@
+# `panels` once more, for the newer Flint interface (0.115) that create, essentials, skills and skywright are built with.
+# To be dropped when the workspace's own `flint-plugin` is at 0.115 or later.
+[package]
+name = "panels-115"
+version = "0.1.0"
+edition = "2024"
+description = "panels, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "panels"
+path = "../../panels/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
+serde_json = "1"

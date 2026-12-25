@@ -226,7 +226,7 @@ impl Essentials {
             self.worth.insert(id, cents(*price));
         }
         self.worth.extend(store::worth()?);
-        Ok(())
+        self.hear_changes()
     }
 
     pub fn reload(&mut self) -> Result<(), String> {
