@@ -104,6 +104,9 @@ fn turned(turn: u8, x: f64, z: f64) -> (f64, f64) {
     }
 }
 
+/// No building reaches further from its middle, and none has a spot further off.
+const WIDEST: i32 = 32;
+
 /// A building that stands in the world: its middle, at the height of the ground.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Built {
@@ -121,7 +124,14 @@ impl Built {
     }
 
     pub fn dim(&self) -> Dimension {
-        Dimension::named(&self.dimension).unwrap_or(Dimension::Overworld)
+        // (`named` has the server list all of its dimensions, and this is asked for every block
+        // a player breaks. Nearly every building is in the one that is always there.)
+        if self.dimension == "minecraft:overworld" { Dimension::Overworld } else { Dimension::named(&self.dimension).unwrap_or(Dimension::Overworld) }
+    }
+
+    /// Whether a block is so near that it could be in it, or at one of its spots.
+    pub fn is_near(&self, at: &BlockPos, margin: i32) -> bool {
+        (at.x - self.x).abs().max((at.z - self.z).abs()) <= WIDEST + margin
     }
 
     pub fn middle(&self) -> Location {
@@ -145,6 +155,9 @@ impl Built {
     }
 
     pub fn holds(&self, at: &BlockPos, margin: i32) -> bool {
+        if !self.is_near(at, margin) {
+            return false;
+        }
         let (a, b) = self.bounds();
         at.dimension == self.dim() && (a.x - margin..=b.x + margin).contains(&at.x) && (a.z - margin..=b.z + margin).contains(&at.z) && (a.y - 8..=b.y + 8).contains(&at.y)
     }
@@ -364,6 +377,20 @@ mod tests {
         assert_eq!(turned(3, 0.0, 1.0), (1.0, 0.0));
         assert_eq!(p.spots["guest"][3], 180.0);
         assert_eq!(b(2).turn, 2);
+    }
+
+    #[test]
+    fn whatever_a_building_holds_is_near_it() {
+        for plan in ["plaza", "inn", "forge", "lodge", "chapel", "workshop", "archive", "dock", "ember", "pond", "bell", "camp", "ring", "mast", "study", "cairn", "unwritten"] {
+            let p = content::plan(plan).unwrap();
+            for turn in 0..4 {
+                let b = Built { plan: plan.into(), dimension: "minecraft:overworld".into(), x: 100, y: 64, z: -50, turn };
+                let (low, high) = b.bounds();
+                assert!(b.is_near(&low, 0) && b.is_near(&high, 0), "{plan}");
+                assert!(b.holds(&low, 0) && b.holds(&high, 0) && b.holds(&low.offset(-30, 0, 0), 30), "{plan}");
+                assert!(p.spots.keys().all(|s| b.is_near(&b.spot(s).unwrap().block(), 0)), "{plan}");
+            }
+        }
     }
 
     #[test]
