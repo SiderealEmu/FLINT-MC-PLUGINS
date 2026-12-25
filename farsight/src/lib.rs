@@ -203,3 +203,4 @@ impl Plugin for Farsight {
 }
 
 flint_plugin::export!(Farsight);
+impact::stated!();

@@ -34,7 +34,7 @@ pub enum Event {
     Blow { by: i32, on: Who },
     /// A player threw or shot something near it.
     Launch { by: i32, shot: i32 },
-    /// A player began to dig near it.
+    /// The player began to dig. Only told to those who asked for it (`Stage::hear_digs`).
     Dig { by: i32, at: BlockPos },
     /// A place that was looked for (`find_place`); none when there is none.
     Found(Option<(String, BlockPos)>),
@@ -84,6 +84,8 @@ struct Inner {
     reach: Cell<f64>,
     /// Questions can be answered by looking at whoever asks, for those one cannot reach.
     from_afar: Cell<bool>,
+    /// Whether it wants to know where its player digs.
+    digs: Cell<bool>,
     /// The answers of `find_place` it waits for.
     looks_for: RefCell<Vec<u32>>,
     /// None: this server wants no fights.
@@ -139,6 +141,7 @@ impl Stage {
             beat: Cell::new(0),
             reach: Cell::new(90.0),
             from_afar: Cell::new(false),
+            digs: Cell::new(false),
             looks_for: RefCell::default(),
             strength,
             rng: RefCell::new(Rng::new(seed)),
@@ -206,6 +209,10 @@ impl Stage {
         self.0.ask.borrow_mut().take()
     }
 
+    pub fn hears_digs(&self) -> bool {
+        self.0.digs.get()
+    }
+
     pub fn waits_for(&self, request: u32) -> bool {
         let mut of = self.0.looks_for.borrow_mut();
         let n = of.len();
@@ -263,6 +270,12 @@ impl Stage {
 
     pub fn reach(&self, blocks: f64) {
         self.0.reach.set(blocks);
+    }
+
+    /// From now on it is told where the player digs. (Others are not, as every blow on a block
+    /// of everybody on the server costs a call.)
+    pub fn hear_digs(&self) {
+        self.0.digs.set(true);
     }
 
     pub fn from_afar(&self) {
