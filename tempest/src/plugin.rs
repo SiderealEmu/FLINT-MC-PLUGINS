@@ -115,7 +115,9 @@ impl Tempest {
             .iter()
             .filter_map(|s| {
                 let (t, much) = (s.kind.traits(), s.strength() as f32);
-                (t.rain * much > 0.01).then(|| WeatherArea { x: s.x.round(), z: s.z.round(), radius: s.radius.round(), edge: s.edge().round(), rain: (t.rain * much * 50.0).round() / 50.0, thunder: (t.thunder * much * 50.0).round() / 50.0 })
+                // A tornado's sky stays light enough for it to be seen from afar: its lightning is only what the plugin throws.
+                let thunder = if s.kind == Kind::Tornado { 0.0 } else { t.thunder };
+                (t.rain * much > 0.01).then(|| WeatherArea { x: s.x.round(), z: s.z.round(), radius: s.radius.round(), edge: s.edge().round(), rain: (t.rain * much * 50.0).round() / 50.0, thunder: (thunder * much * 50.0).round() / 50.0 })
             })
             .collect();
         let same = areas.len() == self.rained.len() && areas.iter().zip(&self.rained).all(|(a, b)| (a.x, a.z, a.rain, a.thunder) == (b.x, b.z, b.rain, b.thunder));
@@ -356,7 +358,9 @@ impl Plugin for Tempest {
         for name in looks::clocks() {
             let clock = looks::clock(name);
             for line in [format!("time of {clock} set 0"), format!("time of {clock} pause")] {
-                if let Err(e) = server::run_quietly(&line) {
+                if let Err(e) = server::run_quietly(&line)
+                    && !e.contains("already")
+                {
                     warn!("fog on Java may be wrong: /{line}: {e}");
                 }
             }
@@ -445,13 +449,16 @@ impl Plugin for Tempest {
             "seasons:now" => {
                 let v: Value = serde_json::from_str(&payload).unwrap_or_default();
                 let colour = |c: &Value| u32::from_str_radix(c.as_str()?.trim_start_matches('#'), 16).ok();
-                self.season = Season {
+                let season = Season {
                     name: v["season"].as_str().unwrap_or_default().to_string(),
                     biomes: v["biomes"].as_array().into_iter().flatten().filter_map(|b| Some(b.as_str()?.to_string())).collect(),
                     foliage: v["foliage"].as_object().into_iter().flatten().filter_map(|(b, c)| Some((b.clone(), colour(c)?))).collect(),
                 };
-                // Leaves are looked at anew, in their new colours.
-                self.trees.clear();
+                if season.foliage != self.season.foliage {
+                    // Leaves are looked at anew, in their new colours.
+                    self.trees.clear();
+                }
+                self.season = season;
             }
             "caldera:ash" => {
                 let v: Value = serde_json::from_str(&payload).unwrap_or_default();

@@ -13,9 +13,9 @@ pub const BEAT: u64 = 2;
 /// How far from a player there are any, how far they stay, and how many for each group of players.
 const REACH: f64 = 22.0;
 const LEAVE: f64 = 30.0;
-const MOST: usize = 44;
+const MOST: usize = 70;
 /// Columns looked at for each group in one look.
-const LOOKS: usize = 26;
+const LOOKS: usize = 40;
 
 struct Tuft {
     entity: i32,
@@ -70,12 +70,12 @@ impl Trees {
     pub fn look_around(&mut self, groups: &[(Location, f64)], season: &Season, sky: &Sky, dice: &mut Dice) {
         let gone: Vec<(i32, i32, i32)> = self
             .tufts
-            .keys()
-            .filter(|(x, y, z)| {
+            .iter()
+            .filter(|((x, y, z), t)| {
                 let at = Location::new(*x as f64 + 0.5, *y as f64, *z as f64 + 0.5);
-                !groups.iter().any(|(g, r)| g.distance(&at) < LEAVE + r) || !id_of(&server::get_block(at.block())).ends_with("leaves")
+                !groups.iter().any(|(g, r)| g.distance(&at) < LEAVE + r) || !id_of(&server::get_block(at.block())).ends_with("leaves") || server::get_entity(t.entity).is_none()
             })
-            .copied()
+            .map(|(at, _)| *at)
             .collect();
         for at in gone {
             if let Some(t) = self.tufts.remove(&at) {
@@ -92,7 +92,7 @@ impl Trees {
             if there >= MOST {
                 continue;
             }
-            let mut room = (MOST - there).min(8);
+            let mut room = (MOST - there).min(12);
             for _ in 0..LOOKS {
                 let (x, z) = ((g.x + dice.either() * reach).floor() as i32, (g.z + dice.either() * reach).floor() as i32);
                 let Some(y) = server::highest_block(g.dimension, x, z) else { continue };
@@ -112,13 +112,18 @@ impl Trees {
                     }
                 }
                 // Only where a side of it is in the open.
-                let open = Direction::ALL.iter().any(|d| server::get_block(at.next(*d)) == "minecraft:air");
-                if !open || self.tufts.contains_key(&(at.x, at.y, at.z)) || g.distance(&at.center()) > reach {
+                let open: Vec<BlockPos> = Direction::ALL.iter().map(|d| at.next(*d)).filter(|n| server::get_block(*n) == "minecraft:air").collect();
+                if open.is_empty() || self.tufts.contains_key(&(at.x, at.y, at.z)) || g.distance(&at.center()) > reach {
                     continue;
                 }
                 let Some(look) = look(&server::get_block(at), &server::biome(at), season) else { continue };
                 let heading = (dice.next() % 4) as f32 * 90.0;
-                let made = server::spawn_model(&format!("tempest:tuft_{}", LEAVES[look].0), at.center(), ModelPose::new(0.0, heading)).and_then(|id| server::set_saved(id, false).map(|_| id));
+                // It leans out of the crown on the open sides, where it gets their light.
+                let mut stands = at.center();
+                for side in &open {
+                    stands = stands.offset((side.x - at.x) as f64 * 0.32, (side.y - at.y) as f64 * 0.32, (side.z - at.z) as f64 * 0.32);
+                }
+                let made = server::spawn_model(&format!("tempest:tuft_{}", LEAVES[look].0), stands, ModelPose::new(0.0, heading)).and_then(|id| server::set_saved(id, false).map(|_| id));
                 match made {
                     Ok(entity) => _ = self.tufts.insert((at.x, at.y, at.z), Tuft { entity, look, turn: 0, back: dice.next() % 2 == 0, heading }),
                     Err(e) => return flint_plugin::warn!("leaves do not move: {e}"),

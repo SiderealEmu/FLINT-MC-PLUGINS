@@ -173,7 +173,9 @@ impl Person {
     fn java(&mut self, p: &Player, night: f64) {
         let near = (self.level * FULL).round() as i32;
         // The air is coloured long before it is thick.
-        let colour = ((self.level * 2.2).min(1.0).powf(0.7) * FULL).round() as i32;
+        // Under a tornado it hardly is, so that one sees it come.
+        let coloured = if self.haze == Haze::Murk { 9.0 } else { 2.2 };
+        let colour = ((self.level * coloured).min(1.0).powf(0.7) * FULL).round() as i32;
         let dark = (night * colour as f64).round() as i32;
         let names = ["near", self.haze.id(), "night"];
         for ((told, now), name) in self.clocks.iter_mut().zip([near, colour, dark]).zip(names) {

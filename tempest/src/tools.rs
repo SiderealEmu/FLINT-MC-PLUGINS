@@ -86,7 +86,8 @@ impl Tools {
             let c = pos.center();
             let fair = pos.dimension == Dimension::Overworld;
             let wind = if fair { sky.wind_at(c.x, c.z) } else { Wind::default() };
-            if arrow.is_none() {
+            // One that was taken away (/kill) comes back.
+            if arrow.is_none_or(|id| server::get_entity(id).is_none()) {
                 *arrow = server::spawn_model("tempest:vane_arrow", c, ModelPose::new(0.0, 0.0)).ok().filter(|id| server::set_saved(*id, false).is_ok());
                 *heading = 0.0;
             }

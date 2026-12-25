@@ -71,7 +71,7 @@ def main():
 
     # Rain is where the storm is and nowhere else.
     run("tempest make rain 5 60", wait=16.0)
-    raining = 'execute if predicate {condition:"minecraft:weather_check",raining:true}'
+    raining = 'execute if predicate {type:"minecraft:weather_check",raining:true}'
     expect("passed" in run(raining).lower(), "it rains")
     run(f"setblock {FAR + 2} {Y} {FAR} cauldron", f"setblock {FAR + 4} {Y - 1} {FAR} farmland", "setblock 0 -61 0 farmland")
     run("tempest end", wait=1.0)
@@ -80,7 +80,7 @@ def main():
     run("tempest make blizzard 3 120", wait=26.0)
     cold = number(f"data get entity {NAME} TicksFrozen")
     expect(cold and cold > 60, f"a blizzard freezes whoever stands in the open ({cold})")
-    run(f"item replace entity {NAME} armor.feet with leather_boots", wait=6.0)
+    run(f"item replace entity {NAME} armor.feet with leather_boots", wait=1.5)
     warm = number(f"data get entity {NAME} TicksFrozen")
     expect(warm is not None and warm < cold, f"leather boots help ({cold}, {warm})")
     run("tempest end", f"clear {NAME}", f"effect give {NAME} instant_health 1 5", wait=1.0)
@@ -99,7 +99,7 @@ def main():
     run("tempest end", wait=1.0)
 
     # The vane shows the wind as redstone.
-    run(f"setblock {FAR + 3} {Y} {FAR + 3} tempest:weather_vane", f"setblock {FAR + 4} {Y} {FAR + 3} redstone_wire", "tempest wind 100", wait=2.5)
+    run(f"setblock {FAR + 3} {Y} {FAR + 3} tempest:weather_vane", f"setblock {FAR + 4} {Y} {FAR + 3} redstone_wire", "tempest wind 100", wait=14.0)
     power = [n for n in range(16) if "passed" in run(f"execute if block {FAR + 4} {Y} {FAR + 3} redstone_wire[power={n}]", wait=0).lower()]
     expect(power and power[0] >= 13, f"a weather vane gives power by the wind ({power})")
     arrow = run(f"execute as @e[type=item_display,x={FAR + 3},y={Y},z={FAR + 3},distance=..2] run data get entity @s Rotation")

@@ -144,7 +144,7 @@ impl Kind {
             Kind::Sandstorm => t(0.0, 0.0, 0.9, 0.0, 0.0, Some((Sand, 0.95)), (180.0, 400.0), (4.0, 9.0), (0.8, 1.8)),
             Kind::Heat => t(0.0, 0.0, 0.05, 0.0, 0.0, Some((Heat, 0.6)), (250.0, 500.0), (8.0, 16.0), (0.0, 0.2)),
             Kind::Windstorm => t(0.0, 0.0, 0.95, 0.6, 0.3, None, (250.0, 500.0), (5.0, 11.0), (0.8, 1.8)),
-            Kind::Tornado => t(1.0, 0.8, 1.0, 1.0, 1.0, Some((Murk, 0.5)), (260.0, 340.0), (8.0, 11.0), (0.6, 1.1)),
+            Kind::Tornado => t(0.4, 0.8, 1.0, 1.0, 1.0, Some((Murk, 0.1)), (260.0, 340.0), (8.0, 11.0), (0.6, 1.1)),
             Kind::Calm => t(0.0, 0.0, 0.0, 0.0, 0.0, None, (300.0, 600.0), (5.0, 12.0), (0.0, 0.1)),
         }
     }
@@ -309,7 +309,7 @@ impl Storm {
         if self.kind != Kind::Tornado {
             return None;
         }
-        let (from, to) = (self.life * 0.25, self.life * 0.8);
+        let (from, to) = ((self.life * 0.25).min(45.0), self.life * 0.8);
         let grown = smooth((self.age - from) / 25.0).min(smooth((to - self.age) / 20.0));
         if grown <= 0.0 {
             return None;

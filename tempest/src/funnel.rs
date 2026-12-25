@@ -12,9 +12,10 @@ use flint_plugin::warn;
 
 /// Every so many ticks it moves.
 pub const BEAT: u64 = 2;
-/// The width of each ring from the ground up, for a foot of 9 blocks, in blocks. Each is a third as high.
-const RINGS: usize = 13;
-const GROWS: f64 = 1.27;
+/// So many rings, each wider than the one below it and a third as high as wide.
+const RINGS: usize = 14;
+/// How much of a ring's height the next one leaves in sight.
+const SHOWS: f64 = 0.86;
 /// How far around its foot it pulls.
 const REACH: f64 = 46.0;
 /// How high it lifts things, and players.
@@ -40,16 +41,22 @@ pub struct Twister {
 
 /// Width and middle of each ring, for a funnel that reaches so high.
 fn shape(foot: f64, high: f64) -> Vec<(f64, f64)> {
-    let widths: Vec<f64> = (0..RINGS).map(|n| foot * 0.8 * GROWS.powi(n as i32)).collect();
-    // As high as they are for the pictures not to be drawn out, then stretched to meet the clouds.
-    let all: f64 = widths.iter().map(|w| w / 3.0 * 0.86).sum();
+    let widths = |grows: f64| (0..RINGS).map(move |n| foot * 1.6 * grows.powi(n as i32));
+    let reaches = |grows: f64| widths(grows).map(|w| w / 3.0 * SHOWS).sum::<f64>();
+    // Bedrock draws a model at one size on every axis, so none can be stretched: they widen just
+    // so quickly that together they reach the clouds.
+    let (mut low, mut top) = (1.02, 1.5);
+    for _ in 0..30 {
+        let grows = (low + top) / 2.0;
+        if reaches(grows) < high { low = grows } else { top = grows }
+    }
+    let pressed = (high / reaches(low)).min(1.0);
     let mut y = 0.0;
-    widths
-        .iter()
+    widths(low)
         .map(|w| {
-            let tall = w / 3.0 * 0.86 * high / all;
+            let tall = w / 3.0 * SHOWS * pressed;
             y += tall;
-            (*w, y - tall / 2.0)
+            (w, y - tall / 2.0)
         })
         .collect()
 }
@@ -136,9 +143,16 @@ impl Twister {
             let bend = (h / high * std::f64::consts::PI).sin() * high * 0.07;
             self.at.offset((t * 0.31 + h * 0.035).sin() * bend, h, (t * 0.27 + h * 0.028).cos() * bend)
         };
-        let (at_lid, widest) = (place(high), cfg.tornado.foot * 0.8 * GROWS.powi(RINGS as i32));
+        let rings = shape(cfg.tornado.foot, high);
+        let (at_lid, widest) = (place(high), rings[RINGS - 1].0);
+        if now % 40 < BEAT {
+            // Those that were taken away (/kill) come back.
+            for r in self.rings.iter_mut().chain([&mut self.lid]) {
+                *r = r.filter(|id| server::get_entity(*id).is_some());
+            }
+        }
         let mut trouble = None;
-        for (n, (width, height)) in shape(cfg.tornado.foot, high).into_iter().enumerate() {
+        for (n, (width, height)) in rings.into_iter().enumerate() {
             // It comes down from the clouds.
             let there = height > high * (1.0 - f.grown);
             match self.rings[n] {
@@ -160,7 +174,7 @@ impl Twister {
         }
         match self.lid {
             Some(l) => server::teleport(l, at_lid),
-            None if f.grown > 0.0 => match put("tempest:lid", at_lid, widest * 1.5 / 3.0, 1.6) {
+            None if f.grown > 0.0 => match put("tempest:lid", at_lid, widest * 2.4 / 3.0, 1.6) {
                 Ok(l) => self.lid = Some(l),
                 Err(e) => trouble = Some(e),
             },
@@ -183,7 +197,7 @@ impl Twister {
             if n % 3 == 0 {
                 particle("bit", 0x6b5a42, dice.between((0.8, 1.8)), at, to, 0.75, None);
             } else {
-                particle("puff", 0x7d7468, dice.between((1.6, 3.0)), at, to, 0.5, None);
+                particle("clod", 0x7d7468, dice.between((1.2, 2.6)), at, to, 0.5, None);
             }
         }
     }
@@ -281,7 +295,7 @@ impl Twister {
         if self.flying.len() >= FLYING {
             return;
         }
-        let lands = dice.part() < 0.25;
+        let lands = dice.part() < 0.12;
         let (dx, dz) = (at.x as f64 - self.at.x, at.z as f64 - self.at.z);
         let d = dx.hypot(dz).max(1.0);
         let data = format!(
@@ -308,7 +322,7 @@ mod tests {
         for high in [60.0, 120.0] {
             let s = shape(9.0, high);
             assert!(s.windows(2).all(|w| w[1].0 > w[0].0 && w[1].1 > w[0].1));
-            assert!(s[0].1 < 4.0 && s[RINGS - 1].1 > high * 0.75 && s[RINGS - 1].1 < high);
+            assert!(s[0].1 < 4.0 && s[RINGS - 1].0 < 90.0 && s[RINGS - 1].1 > high * 0.75 && s[RINGS - 1].1 < high);
         }
     }
 

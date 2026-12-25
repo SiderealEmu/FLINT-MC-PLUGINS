@@ -44,11 +44,22 @@ def particle(name, rows):
 
 def particles():
     particle("grain", ["........", "........", "...22...", "..2992..", "..29F2..", "...22...", "........", "........"])
-    particle("streak", ["........", "........", "........", "13579753", ".2468642", "........", "........", "........"])
+    particle("streak", ["........", "........", "........", "12345543", ".1234432", "........", "........", "........"])
     particle("flake", ["........", "...5....", ".5.9.5..", "..999...", "59999995", "..999...", ".5.9.5..", "...5...."])
     particle("stone", ["........", "..999...", ".99999..", ".9999J..", ".999JJ..", "..JJJ...", "........", "........"])
     particle("leaf", ["......9.", "....999.", "..9999J.", ".999J9..", ".99J99..", ".9J99...", "9.99....", "9......."])
     particle("bit", ["........", ".999....", ".99999..", "..99JJ..", "..9JJJJ.", "...JJJ..", "........", "........"])
+    # A clod of dust with a torn rim. It has no half clear pixels: those would cut holes into the funnel behind it.
+    n = 16
+    r = random.Random(3)
+    img = Image.new("RGBA", (n, n))
+    for y in range(n):
+        for x in range(n):
+            d = math.hypot(x - 7.5, y - 7.5) / 8 + 0.14 * math.sin(x * 1.7 + 1) * math.cos(y * 1.4) + 0.5 * (r.random() - 0.5)
+            if d < 0.8:
+                v = 250 - int(60 * y / n) - r.randrange(26)
+                img.putpixel((x, y), (v, v, v, 255))
+    save(img, "clod")
     # A puff, soft at its rim.
     n = 16
     img = Image.new("RGBA", (n, n))
@@ -132,17 +143,20 @@ def face(uv, texture):
 
 
 def models():
-    # One ring of the funnel: eight sides, three blocks across and one high.
-    side = 24 * math.tan(math.pi / 8)
+    # One ring of the funnel: sixteen sides, three blocks across and one high, the picture four times around.
+    side = 24 * math.tan(math.pi / 16) + 0.02
     lo, hi = round(8 - side, 3), round(8 + side, 3)
     ring = []
-    for turned in (None, 45):
-        for z in (-16, 32):
-            both = {"north": face([0, 0, 16, 16], "swirl"), "south": face([0, 0, 16, 16], "swirl")}
-            ring.append(element([lo, 0, z], [hi, 16, z], both, turned))
-        for x in (-16, 32):
-            both = {"east": face([0, 0, 16, 16], "swirl"), "west": face([0, 0, 16, 16], "swirl")}
-            ring.append(element([x, 0, lo], [x, 16, hi], both, turned))
+    for step, turned in enumerate((None, 22.5, 45, -22.5)):
+        for quarter, (out, back) in enumerate((("north", "south"), ("west", "east"), ("south", "north"), ("east", "west"))):
+            # Counted the way one sees them from the left to the right.
+            u = (quarter * 4 + (-1 if step == 3 else step)) % 4 * 4
+            faces = {out: face([u, 0, u + 4, 16], "swirl"), back: face([u + 4, 0, u, 16], "swirl")}
+            at = -16 if quarter < 2 else 32
+            if quarter % 2 == 0:
+                ring.append(element([lo, 0, at], [hi, 16, at], faces, turned))
+            else:
+                ring.append(element([at, 0, lo], [at, 16, hi], faces, turned))
     model("ring", ring)
     # The dark cloud it hangs from: two sheets.
     lid = []
@@ -151,11 +165,11 @@ def models():
     model("lid", lid)
     # A tuft of leaves that sticks out of its block on all sides.
     tuft = []
-    for a in (45, -45):
+    for a in (45, -45, 0):
         f = {"north": face([0, 0, 16, 16], "leaves"), "south": face([0, 0, 16, 16], "leaves")}
-        tuft.append(element([-3, -3, 8], [19, 19, 8], f, a))
+        tuft.append(element([-8, -6, 8], [24, 24, 8], f, a))
     f = {"up": face([0, 0, 16, 16], "leaves"), "down": face([0, 0, 16, 16], "leaves")}
-    tuft.append(element([-3, 9, -3], [19, 9, 19], f, 22.5))
+    tuft.append(element([-8, 9, -8], [24, 9, 24], f, 22.5))
     model("tuft", tuft)
 
     def box(a, b, texture):
@@ -180,11 +194,11 @@ def swirl():
         v += np.sin(k * (x[None, :] + 5.2 * y) + noise.random() * 7 + 3 * np.sin(2 * np.pi * y * (k % 3 + 1))) / k**0.7
     v = (v - v.min()) / (v.max() - v.min())
     grit = noise.random((n, n))
-    a = np.clip((v - 0.22) * 2.1 + (grit - 0.5) * 0.35, 0.0, 1.0)
-    shade = 58 + 58 * v + 16 * (grit - 0.5)
+    a = np.clip((v - 0.1) * 2.6 + (grit - 0.5) * 0.35, 0.25, 1.0)
+    shade = 26 + 66 * v + 16 * (grit - 0.5)
     img = np.zeros((n, n, 4), np.uint8)
     img[..., 0], img[..., 1], img[..., 2] = shade * 1.03, shade, shade * 0.96
-    img[..., 3] = (a * 225).astype(np.uint8)
+    img[..., 3] = (a * 245).astype(np.uint8)
     save(Image.fromarray(img), "swirl")
 
 
@@ -195,27 +209,28 @@ def lid():
     r, t = np.hypot(dx, dy), np.arctan2(dy, dx)
     v = 0.5 + 0.25 * np.sin(2 * t + 9 * r) + 0.15 * np.sin(5 * t + 14 * r + 1) + 0.12 * (noise.random((n, n)) - 0.5)
     a = np.clip((1.0 - r) * 2.4 + (v - 0.5) * 1.2, 0, 1) * (r < 0.98)
-    shade = 44 + 46 * v
+    shade = 30 + 44 * v
     img = np.zeros((n, n, 4), np.uint8)
     img[..., 0], img[..., 1], img[..., 2] = shade * 0.95, shade, shade * 1.02
     img[..., 3] = (a * 240).astype(np.uint8)
     save(Image.fromarray(img), "lid")
 
 
-LEAVES = {"green": (92, 142, 44), "deep": (66, 110, 58), "pale": (122, 158, 78), "lush": (58, 158, 36), "dry": (150, 144, 60), "gold": (208, 142, 40), "rust": (186, 82, 36), "pink": (236, 170, 204)}
+LEAVES = {"green": (74, 146, 44), "deep": (66, 104, 60), "pale": (100, 134, 64), "lush": (52, 160, 34), "dry": (138, 134, 50), "gold": (208, 142, 40), "rust": (186, 82, 36), "pink": (236, 170, 204)}
 
 
 def tufts():
+    """Sprays of leaves, dense in the middle and ragged at the edge, as dark as leaves on a tree are."""
     for name, colour in LEAVES.items():
         r = random.Random(5)
         img = Image.new("RGBA", (32, 32))
         px = img.load()
-        for _ in range(170):
-            a, far = r.random() * 2 * math.pi, 15 * math.sqrt(r.random())
+        for _ in range(260):
+            a, far = r.random() * 2 * math.pi, 15.5 * r.random() ** 0.62
             x, y = int(16 + far * math.cos(a)), int(16 + far * math.sin(a))
-            k = r.choice((0.62, 0.74, 0.86, 1.0))
+            k = r.choice((0.42, 0.52, 0.62, 0.72, 0.84)) + 0.1 * (far / 16)
             c = tuple(int(v * k) for v in colour) + (255,)
-            for ox, oy in ((0, 0), (1, 0), (0, 1)) if r.random() < 0.6 else ((0, 0), (1, 1), (1, 0)):
+            for ox, oy in ((0, 0), (1, 0), (0, 1), (1, 1)) if r.random() < 0.6 else ((0, 0), (1, 1), (1, 0)):
                 if 0 <= x + ox < 32 and 0 <= y + oy < 32:
                     px[x + ox, y + oy] = c
         save(img, "leaves_" + name)

@@ -56,7 +56,7 @@ impl Haze {
             Haze::White => "dbe3ea",
             Haze::Sand => "c9954f",
             Haze::Heat => "e8c88e",
-            Haze::Murk => "4d5a4a",
+            Haze::Murk => "8b9a80",
             Haze::Ash => "4a4542",
         }
     }
@@ -134,6 +134,7 @@ pub fn content() -> Content {
         .particle(CustomParticle::new("grain", png!("grain")).size(0.12).life(14, 26).drag(0.02).fades())
         .particle(CustomParticle::new("streak", png!("streak")).size(0.35).life(10, 18).drag(0.01).fades())
         .particle(CustomParticle::new("puff", png!("puff")).size(1.6).end_size(3.2).life(24, 44).drag(0.03).spin(1.5).fades())
+        .particle(CustomParticle::new("clod", png!("clod")).size(1.0).end_size(0.2).life(16, 34).drag(0.03).spin(4.0))
         .particle(CustomParticle::new("flake", png!("flake")).size(0.16).life(16, 30).gravity(0.01).drag(0.01).spin(6.0))
         .particle(CustomParticle::new("stone", png!("stone")).size(0.13).life(20, 34).gravity(0.055))
         .particle(CustomParticle::new("leaf", png!("leaf")).size(0.16).life(40, 80).gravity(0.012).drag(0.03).spin(14.0))
