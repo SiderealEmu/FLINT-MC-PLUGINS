@@ -437,6 +437,33 @@ def guide(s):
         s.go_on(s.player(), says("guide", "menu", "guide guide", "advancements", "tutorial"))
 
 
+def handiwork(s):
+    """A hundred benches with things in them, and somebody who crafts."""
+    everyday(s)
+    kinds = ["furnace[facing=north]", "smoker[facing=east]", "blast_furnace[facing=south]", "crafting_table", "jukebox", "loom[facing=west]", "brewing_stand", "smithing_table"]
+    for i, (x, z) in enumerate(spots(100, 40)):
+        at = f"{int(x)} {G} {int(z)}"
+        s.con(f"setblock {at} {kinds[i % 8]}")
+        if i % 8 < 3:
+            s.con(f"item replace block {at} container.0 with raw_iron 64", f"item replace block {at} container.1 with coal 64")
+    b = s.player()
+    b.run("tp @s 0.5 ~ 30.5", 0.3)
+    s.con(f"setblock 0 {G} 33 crafting_table")
+    b.run("item replace entity @s hotbar.0 with diamond 64", 0.3)
+    b.use_on(0, G, 33, 2)
+    b.pump(0.5)
+
+    def play(b):
+        b.click(10 + 27)
+        b.click(4)
+        b.pump(0.5)
+        b.click(4)
+        b.click(10 + 27)
+        b.pump(0.5)
+
+    s.go_on(b, play)
+
+
 def heft(s):
     everyday(s)
     kinds = ["stone", "iron_sword", "feather", "diamond", "oak_log", "bread", "iron_block", "stick"]
@@ -771,6 +798,7 @@ SCENES = {
     "essentials": (essentials, FLAT, []),
     "fathoms": (fathoms, WATER, []),
     "guide": (guide, FLAT, []),
+    "handiwork": (handiwork, FLAT, []),
     "heft": (heft, FLAT, []),
     "horizons": (horizons, LAND, []),
     "landmarks": (landmarks, FLAT, []),
