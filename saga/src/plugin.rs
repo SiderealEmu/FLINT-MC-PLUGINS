@@ -1922,6 +1922,8 @@ impl Plugin for Saga {
             kept: HashMap::new(),
         };
         saga.look_round();
+        // Other plugins have quests too.
+        server::publish("saga:quests?", "");
         Ok(saga)
     }
 
@@ -2365,6 +2367,7 @@ impl Plugin for Saga {
         match topic.as_str() {
             "maps:ready" => self.marks.clear(),
             "saga:quests" => match self.story.add(&payload) {
+                Ok(0) => {}
                 Ok(n) => log(LogLevel::Info, &format!("{n} quests from {from}")),
                 Err(e) => log(LogLevel::Warn, &format!("quests from {from}: {e}")),
             },

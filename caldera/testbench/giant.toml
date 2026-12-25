@@ -6,16 +6,20 @@ start = ["/volcano test"]
 stop = ["volcano calm"]
 [[ask]]
 name = "Smoke"
-about = "Is there a tall, dark column of smoke that spreads out at the top?"
-answers = ["Yes", "Too thin", "Too low", "None"]
+about = "After the great blast (about a minute after it begins): is there a dark column of smoke made of blocks that becomes a cloud over all the land?"
+answers = ["Yes", "Too thin", "Too low", "In the wrong place", "None"]
 [[ask]]
 name = "Lava"
 about = "Does lava run down the mountain and set trees on fire?"
 answers = ["Yes", "Only lava", "No"]
 [[ask]]
-name = "Rocks"
-about = "Do burning rocks fly out and leave holes?"
-answers = ["Yes", "No"]
+name = "Lava in the air"
+about = "Do glowing clots of lava leap out of the crater, more and more, and fly smoothly?"
+answers = ["Yes", "Not smoothly", "In the wrong place", "None"]
+[[ask]]
+name = "Great rock"
+about = "Does a rock as large as a house fly out with the blast, and lie there afterwards?"
+answers = ["Yes", "Not smoothly", "Only lies there", "No"]
 [[ask]]
 name = "Smoothness"
 about = "Does the game run smoothly?"

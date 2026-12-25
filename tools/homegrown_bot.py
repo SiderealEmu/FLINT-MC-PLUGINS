@@ -240,6 +240,12 @@ def houses(f):
     f.click(1, 0, 9, 5)
     said = f.words()
     expect(glass("warm") and "warm" in said and "Fire: yes" in said, f"a campfire warms it, and a click says so ({said[:300]})")
+    f.cmd(f"fill 1 {y + 4} 5 5 {y + 4} 9 snow")
+    f.op.pump(1)
+    dark = f.ok(f"unless block 3 {y + 4} 7 air")
+    f.click(1, 0, 9, 5)
+    f.op.pump(1.5)
+    expect(dark and glass("warm") and not any(f.at(x, 4, z, "snow") for x in (1, 3, 5) for z in (5, 9)), "snow on its roof melts")
     f.grow(7)
     expect((f.ages("homegrown:coffee_seeds", 6, [3])[0] or 0) > 0, "then coffee grows too")
 

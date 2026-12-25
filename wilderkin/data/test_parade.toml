@@ -1,0 +1,29 @@
+id = "wilderkin"
+name = "Wilderkin: animals"
+about = "A row of the new animals to look at"
+look = "Stand on open, flat ground. Ten animals appear around you: a stag, a boar, a bear, an elephant, a giraffe, a zebra, a lion, a flamingo, a peacock and a unicorn. They are friendly here. Walk round them and watch them move for a while."
+start = [
+  "/animals bring elephant 1 friend",
+  "/animals bring giraffe 1 friend",
+  "/animals bring stag 1 friend",
+  "/animals bring boar 1 friend",
+  "/animals bring bear 1 friend",
+  "/animals bring zebra 1 friend",
+  "/animals bring lion 1 friend",
+  "/animals bring flamingo 1 friend",
+  "/animals bring peacock 1 friend",
+  "/animals bring unicorn 1 friend",
+]
+stop = ["/animals away"]
+[[ask]]
+name = "Looks"
+about = "Do they look like the animals they are?"
+answers = ["Yes, all", "Some are off", "No"]
+[[ask]]
+name = "Movement"
+about = "Do legs, heads and tails move well when they walk?"
+answers = ["Yes", "Some look odd", "No"]
+[[ask]]
+name = "In one piece"
+about = "Is any part loose, or stuck in another animal's body?"
+answers = ["All fine", "Something is off"]

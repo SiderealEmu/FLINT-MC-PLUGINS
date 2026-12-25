@@ -19,7 +19,8 @@ pub const BELL: &str = "skywright:harbour_bell";
 
 /// The block's id without its state.
 pub fn id(state: &str) -> &str {
-    state.split('[').next().unwrap_or(state)
+    // (By bytes, as every ship asks this of her working parts in each tick.)
+    &state[..state.bytes().position(|b| b == b'[').unwrap_or(state.len())]
 }
 
 /// The id without its namespace.

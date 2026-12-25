@@ -5,11 +5,12 @@ use crate::eruption::{BEAT, Eruption, Phase, flows};
 use crate::mountains::{self, Kind, Mountain};
 use crate::rng::Rng;
 use crate::show::Scene;
+use crate::smoke::Plume;
 use crate::{content, feats, worlds};
 use flint_plugin::prelude::*;
 use flint_plugin::{storage, warn};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// So near to a volcano one is there.
 const THERE: f64 = 256.0;
@@ -45,6 +46,8 @@ pub struct Caldera {
     /// The last word on the ash, and when it went out.
     said: (String, u64),
     beat: u64,
+    /// The steam of those that sleep, by volcano.
+    steam: HashMap<u32, Plume>,
 }
 
 /// Tempest's wind at a place, in blocks a second.
@@ -358,7 +361,7 @@ impl Caldera {
                 }
             }
             "status" => Ok(match &self.now {
-                Some(e) => json!({"id": e.m.id, "phase": format!("{:?}", e.phase), "giant": e.giant, "lava": e.lava(), "x": e.m.x, "y": e.m.y, "z": e.m.z, "force": e.force(server::game_time())}).to_string(),
+                Some(e) => json!({"id": e.m.id, "phase": format!("{:?}", e.phase), "giant": e.giant, "lava": e.lava(), "burst": e.burst(), "rock": e.rock, "next_rock": e.next_rock(server::game_time()), "x": e.m.x, "y": e.m.y, "z": e.m.z, "force": e.force(server::game_time())}).to_string(),
                 None => json!({"phase": null, "known": self.known.len()}).to_string(),
             }),
             "reload" => {
@@ -395,6 +398,7 @@ impl Plugin for Caldera {
             fogged: HashSet::new(),
             said: ("[]".into(), 0),
             beat: 0,
+            steam: HashMap::new(),
         };
         for topic in ["tempest:ask", "caldera:spare?"] {
             server::publish(topic, "");
@@ -407,6 +411,7 @@ impl Plugin for Caldera {
     }
 
     fn disable(&mut self) {
+        self.steam.values_mut().for_each(Plume::clear);
         if let Some(e) = &mut self.now {
             e.stop();
             server::publish("caldera:ash", "[]");
@@ -424,7 +429,7 @@ impl Plugin for Caldera {
         self.beat += 1;
         let look = self.beat % 25 == 0;
         // A volcano that sleeps smokes a little.
-        let smokes = self.beat % 8 == 0 && !self.known.is_empty();
+        let smokes = self.beat % 3 == 0 && !self.known.is_empty();
         if self.now.is_none() && !look && !smokes {
             return Outcome::Allow;
         }
@@ -442,10 +447,16 @@ impl Plugin for Caldera {
             self.look_round(&players);
         }
         if smokes {
-            for m in self.known.iter().filter(|m| self.now.as_ref().is_none_or(|e| e.m.id != m.id)) {
-                if players.iter().any(|p| m.away(&p.location) < 200.0 && p.location.dimension.id() == m.dimension) {
+            let now = server::game_time();
+            for m in &self.known {
+                let sleeps = self.now.as_ref().is_none_or(|e| e.m.id != m.id) && players.iter().any(|p| m.away(&p.location) < 220.0 && p.location.dimension.id() == m.dimension);
+                if sleeps {
                     let s = Scene { m, giant: false, cfg: &self.cfg, players: &players, wind: self.drift(m) };
-                    s.steam(0.0, &mut self.rng);
+                    let plume = self.steam.entry(m.id).or_default();
+                    s.steam(plume, now, 0.6, &mut self.rng);
+                    s.drift(plume, now);
+                } else if let Some(mut plume) = self.steam.remove(&m.id) {
+                    plume.clear();
                 }
             }
         }
