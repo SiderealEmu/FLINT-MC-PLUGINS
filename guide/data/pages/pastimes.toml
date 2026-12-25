@@ -1,0 +1,22 @@
+name = "Pastimes"
+summary = "Sit down, pet a cow, knock on doors"
+about = """
+Small things to do with the world that is there already. Chairs are for sitting on now.
+"""
+adds = [
+  "Sit on stairs, slabs, lying logs, stumps, carpets and hay, or on the ground",
+  "Sit by a burning campfire to warm up and slowly heal",
+  "Poke a campfire with a stick, pet animals, give a high five",
+  "Knock on doors, and open both halves of a double door at once",
+  "Harvest ripe crops and plant them again with one click",
+  "Leaf through bookshelves",
+]
+start = """
+All of it is done with an empty hand.
+Sit: click a chair, a log or a carpet. A sword or pickaxe in hand is fine for that. Jump or sneak to get up. For the ground, sneak, look at your feet and click, then let go of sneak. /sit does it too.
+Pet: sneak and click an animal.
+Knock: hit a door.
+High five: click another player, and have them click you.
+/sit off stops clicks from sitting you down.
+"""
+owner = "Each of these can be switched off in plugins/pastimes/config.toml, and blocks can be added to the seats or taken from them."

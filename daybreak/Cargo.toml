@@ -1,6 +1,6 @@
 [package]
 name = "daybreak"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 description = "One prettier look for both editions: light, sky and water"
 authors = ["Flint MC plugins"]
