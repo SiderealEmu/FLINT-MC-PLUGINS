@@ -159,8 +159,27 @@ async function main() {
     check(`the page ${tab}`, flat(f).includes(has), f)
   }
   form = undefined
+  // The next quest asks for wood, which is in no place: whoever dies on the way is led back.
+  await run('/saga goto first_night', 600)
+  await run('/gamerule keep_inventory false', 200)
+  await run('/clear BedLook', 200)
+  await run('/give BedLook saga:lantern', 300)
+  got.set_score = []
+  await run(`/setworldspawn ${at[0] + 260} ${at[1] + 60} ${at[2]}`, 300)
+  await run(`/tp BedLook ${at[0] + 260} ${at[1] + 60} ${at[2]}`, 3000)
+  got.add_entity = []
+  await run('/kill BedLook', 800)
+  c.queue('respawn', { position: { x: 0, y: 0, z: 0 }, state: 2, runtime_entity_id: start.runtime_entity_id })
+  c.queue('player_action', { runtime_entity_id: start.runtime_entity_id, action: 'respawn', position: { x: 0, y: 0, z: 0 }, result_position: { x: 0, y: 0, z: 0 }, face: 0 })
+  await sleep(9000)
+  const told = (got.text || []).map(t => t.message).join(' ')
+  check('the dead are told of the smoke', /smoke going over, and it comes from the west/.test(told), told.slice(-200))
+  check('and see it', lumps(/smoke_(small|middle|large)_/).length > 60, lumps(/smoke_(small|middle|large)_/).length)
+  check('the board says how far it is to Maren', /Maren Vale .*blocks west/.test(side()), side().slice(-200))
+  const lit = (await run('/clear BedLook saga:lantern 0', 600)).join(' ')
+  check('the lantern came along', /1/.test(lit), lit)
   c.close()
   process.exit(failed ? 1 : 0)
 }
-setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 90000)
+setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 120000)
 main()

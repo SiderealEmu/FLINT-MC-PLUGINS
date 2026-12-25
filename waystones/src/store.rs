@@ -4,7 +4,7 @@
 use crate::content::Part;
 use crate::names;
 use flint_plugin::prelude::*;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// A block's place: dimension (0 overworld, 1 nether, 2 end, then those of data packs), x, y, z.
 pub type Spot = (u8, i32, i32, i32);
@@ -153,6 +153,8 @@ pub struct Store {
     pub points: BTreeMap<i64, Point>,
     pub by_spot: HashMap<Spot, i64>,
     by_chunk: HashMap<(u8, i32, i32), Vec<i64>>,
+    /// The warp plates that lie somewhere.
+    pub plates: BTreeSet<i64>,
     pub known: HashMap<String, HashMap<i64, Known>>,
     pub guests: HashMap<i64, HashMap<String, String>>,
     pub portals: Vec<Portal>,
@@ -252,11 +254,15 @@ impl Store {
         if !p.packed {
             self.by_spot.insert(p.at, p.id);
             self.by_chunk.entry((p.at.0, p.at.1 >> 4, p.at.3 >> 4)).or_default().push(p.id);
+            if p.part == Part::Plate {
+                self.plates.insert(p.id);
+            }
         }
         self.points.insert(p.id, p);
     }
 
     fn unindex(&mut self, id: i64) {
+        self.plates.remove(&id);
         let Some(p) = self.points.get(&id) else { return };
         if self.by_spot.get(&p.at) == Some(&id) {
             self.by_spot.remove(&p.at);

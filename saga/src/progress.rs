@@ -66,6 +66,8 @@ pub struct Save {
     pub no_board: bool,
     pub no_trail: bool,
     pub welcomed: bool,
+    /// They died and came back far from the Hearth: until they are there again the smoke leads.
+    pub lost: bool,
 }
 
 /// What came of something.

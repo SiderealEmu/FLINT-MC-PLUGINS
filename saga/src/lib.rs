@@ -7,6 +7,7 @@
 mod advancements;
 mod config;
 mod content;
+mod doors;
 mod echoes;
 mod fights;
 mod finale;
