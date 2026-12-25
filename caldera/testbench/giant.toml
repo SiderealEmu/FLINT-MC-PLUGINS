@@ -6,8 +6,8 @@ start = ["/volcano test"]
 stop = ["volcano calm"]
 [[ask]]
 name = "Smoke"
-about = "Is there a tall, dark column of smoke that spreads out at the top?"
-answers = ["Yes", "Too thin", "Too low", "None"]
+about = "Is there a tall, dark column of smoke made of blocks, with embers in it, that spreads out at the top?"
+answers = ["Yes", "Too thin", "Too low", "In the wrong place", "None"]
 [[ask]]
 name = "Lava"
 about = "Does lava run down the mountain and set trees on fire?"

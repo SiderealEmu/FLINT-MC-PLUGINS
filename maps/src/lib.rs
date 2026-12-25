@@ -26,7 +26,7 @@ use config::{Config, DIMENSIONS, dim_index, dim_name, dim_named};
 use flint_plugin::prelude::*;
 use flint_plugin::{color, info, permission, storage, warn};
 use markers::{Area, Marker, Markers, own};
-use minimap::{Mark, View};
+use minimap::{Made, Mark, View};
 use render::{Layer, Renderer, ZOOMS};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -74,6 +74,8 @@ struct Visitor {
     waypoints: BTreeMap<String, Marker>,
     /// The picture is on their screen.
     shown: bool,
+    /// What that picture was made of, and the tick it was sent at.
+    made: Option<(Made, u64)>,
     /// The tick they came at.
     joined: u64,
     /// The height their caves were last drawn at.
@@ -135,7 +137,7 @@ fn forget_spots() {
 impl Visitor {
     fn load(p: &Player, tick: u64) -> Visitor {
         let choice = storage::get(&key_of(&p.uuid)).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        Visitor { uuid: p.uuid.clone(), choice, waypoints: own::load(&p.uuid), shown: false, joined: tick, feet: 0, under: false }
+        Visitor { uuid: p.uuid.clone(), choice, waypoints: own::load(&p.uuid), shown: false, made: None, joined: tick, feet: 0, under: false }
     }
 
     fn save(&self) {
@@ -155,6 +157,8 @@ fn our_slots(id: i32) -> Vec<u8> {
 }
 
 const OFFHAND: u8 = 40;
+/// After so many ticks a minimap is sent again though it is the same, should the server have lost it.
+const AGAIN: u64 = 40;
 /// Added to a dimension in `Maps::land` for the map of its caves.
 const CAVES: u8 = 0x80;
 
@@ -427,7 +431,7 @@ impl Maps {
         let on = choice.on.unwrap_or(self.cfg.minimap.on_at_first) && screen && dim.is_some();
         if !on && shown {
             server::hide_picture(p.id, "minimap");
-            self.visitors.entry(p.id).and_modify(|v| v.shown = false);
+            self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made) = (false, None));
         }
         let in_hand = choice.map.is_some_and(|_| {
             let hands = server::inventory(p.id);
@@ -452,16 +456,21 @@ impl Maps {
             let corner = choice.corner.as_deref().and_then(minimap::corner_named).or(minimap::corner_named(&self.cfg.minimap.corner)).unwrap_or(ScreenCorner::TopRight);
             let v = View { x, z, scale, n: size.pixels() };
             let land = self.view_land(&v, dim, cave);
-            let mut pic = minimap::draw(&v, l.yaw, y, &marks, &land);
-            minimap::few_colors(&mut pic, 120);
             let effects = server::effects(p.id);
-            let (away, down) = minimap::place(corner, p.edition == Edition::Bedrock, effects.iter().map(|e| e.id.as_str()));
-            let picture = ScreenPicture { width: pic.width as u8, height: pic.height as u8, pixels: pic.pixels, corner, x: away, y: down };
-            match server::show_picture(p.id, "minimap", &picture) {
-                Ok(()) => {
-                    self.visitors.entry(p.id).and_modify(|v| v.shown = true);
+            let away = minimap::place(corner, p.edition == Edition::Bedrock, effects.iter().map(|e| e.id.as_str()));
+            let made = Made { view: (v.x, v.z, v.scale, v.n), heading: minimap::heading(l.yaw), y, marks: minimap::seen(&v, marks.clone()), land: minimap::sum(&land), corner: corner as u8, away };
+            // For someone who stands still it is the same picture again: they have it.
+            let have = shown && self.visitors.get(&p.id).and_then(|v| v.made.as_ref()).is_some_and(|(m, at)| *m == made && self.tick < at + AGAIN);
+            if !have {
+                let mut pic = minimap::draw(&v, l.yaw, y, &made.marks, &land);
+                minimap::few_colors(&mut pic, 120);
+                let picture = ScreenPicture { width: pic.width as u8, height: pic.height as u8, pixels: pic.pixels, corner, x: away.0, y: away.1 };
+                match server::show_picture(p.id, "minimap", &picture) {
+                    Ok(()) => {
+                        self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made) = (true, Some((made, self.tick))));
+                    }
+                    Err(e) => warn!("minimap: {e}"),
                 }
-                Err(e) => warn!("minimap: {e}"),
             }
         }
         if let (true, Some(map)) = (in_hand, choice.map) {

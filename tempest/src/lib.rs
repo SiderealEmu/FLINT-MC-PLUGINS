@@ -6,7 +6,7 @@
 //! - [`feel`]: what one player sees, hears and feels.
 //! - [`ground`]: lightning, crops and snow.
 //! - [`funnel`]: tornadoes, what they pull along and what they tear up.
-//! - [`trees`]: leaves that move.
+//! - [`trees`]: leaves that fly off in the wind.
 //! - [`tools`]: the weather vane and the barometer.
 //! - [`looks`]: pictures, sounds, fogs, blocks.
 //! - [`config`]: the owner's settings.

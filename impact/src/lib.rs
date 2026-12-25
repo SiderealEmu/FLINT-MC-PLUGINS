@@ -5,7 +5,7 @@
 //! [`stated!`] puts that into the plugin's file, where Flint reads it (`/plugins <plugin>`,
 //! `/plugins menu`). The Guide has all of them, for older Flints.
 //!
-//! (Flint's SDK has the same as `flint_plugin::impact!`, but only since its plugin API 0.126, and
+//! (Flint's SDK has the same as `flint_plugin::impact!`, but only since the end of 2026, and
 //! these plugins are built for older versions, to run on more servers.)
 
 /// `impact::stated!();` once in a plugin: what its `impact.txt` says goes into its file.

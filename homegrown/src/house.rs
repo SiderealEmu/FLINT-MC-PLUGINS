@@ -24,9 +24,13 @@ pub struct Grid {
 }
 
 impl Grid {
-    fn kind(&self, p: [i32; 3]) -> Option<(Is, bool)> {
+    /// Which kind stands there; none outside the box.
+    pub fn id(&self, p: [i32; 3]) -> Option<u16> {
         let inside = (0..3).all(|i| p[i] >= 0 && p[i] < self.size[i]);
-        inside.then(|| self.kinds[self.blocks[(p[0] + (p[2] + p[1] * self.size[2]) * self.size[0]) as usize] as usize])
+        inside.then(|| self.blocks[(p[0] + (p[2] + p[1] * self.size[2]) * self.size[0]) as usize])
+    }
+    fn kind(&self, p: [i32; 3]) -> Option<(Is, bool)> {
+        self.id(p).map(|n| self.kinds[n as usize])
     }
 }
 
@@ -45,8 +49,8 @@ pub struct Found {
     /// How much of its ceiling is glass, 0 to 1.
     pub glass: f32,
     pub warm: bool,
-    /// A place right under the glass, where there should be daylight.
-    pub top: Option<[i32; 3]>,
+    /// The places right under the glass, where there should be daylight.
+    pub panes: Vec<[i32; 3]>,
 }
 
 const WAYS: [[i32; 3]; 6] = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
@@ -66,7 +70,7 @@ pub fn explore(grid: &Grid, from: [i32; 3], most: usize, mut roofed: impl FnMut(
         }
     }
     let mut found = Found::default();
-    let (mut ceiling, mut glass) = (0, 0);
+    let mut ceiling = 0;
     let mut next = VecDeque::from([from]);
     found.cells.insert(from);
     while let Some(p) = next.pop_front() {
@@ -88,8 +92,7 @@ pub fn explore(grid: &Grid, from: [i32; 3], most: usize, mut roofed: impl FnMut(
                 _ if way[1] == 1 => {
                     ceiling += 1;
                     if is == Is::Glass {
-                        glass += 1;
-                        found.top.get_or_insert(p);
+                        found.panes.push(p);
                     }
                 }
                 _ => {}
@@ -99,7 +102,7 @@ pub fn explore(grid: &Grid, from: [i32; 3], most: usize, mut roofed: impl FnMut(
             return Room::TooLarge;
         }
     }
-    found.glass = glass as f32 / ceiling.max(1) as f32;
+    found.glass = found.panes.len() as f32 / ceiling.max(1) as f32;
     Room::Closed(found)
 }
 
@@ -170,7 +173,7 @@ mod tests {
     fn a_closed_room_with_a_glass_roof() {
         let Room::Closed(f) = explore(&house(|_| None), MIDDLE, 999, |_| false) else { panic!("it is closed") };
         assert_eq!((f.cells.len(), f.glass, f.warm), (75, 1.0, false));
-        assert!(f.top.is_some());
+        assert!(f.panes.len() == 25 && f.panes.contains(&[6, 4, 6]));
         let Room::Closed(f) = explore(&house(|p| (p == [5, 2, 5]).then_some(3)), MIDDLE, 999, |_| false) else { panic!("it is closed") };
         assert!(f.warm);
     }

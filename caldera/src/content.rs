@@ -47,21 +47,39 @@ pub fn sets(land: &Land, others: &[String]) -> Vec<(String, String)> {
     out
 }
 
+/// What `smoke` is made of. The second picture is on some of the blocks.
+fn smoke() -> Vec<CustomModel> {
+    let mut all = Vec::new();
+    macro_rules! lumps {
+        ($($side:literal $light:literal: $shape:literal $($k:literal)*;)*) => {
+            $($(all.push(CustomModel::new(concat!("smoke_", $shape, "_", $k, "_", $side), include_str!(concat!("../assets/smoke/", $shape, "_", $k, ".json")))
+                .texture("side", include_bytes!(concat!("../assets/smoke/", $side, ".png")))
+                .texture("light", include_bytes!(concat!("../assets/smoke/", $light, ".png"))));)*)*
+        };
+    }
+    lumps! {
+        "soot" "dark": "lump" "a" "b" "c" "d";
+        "dark" "ash": "lump" "a" "b" "c" "d";
+        "ash" "pale": "lump" "a" "b" "c" "d";
+        "pale" "white": "small" "a" "b" "c" "d";
+        "dark" "ash": "crumbs" "a" "b";
+        "ember" "spark": "embers" "a" "b" "c";
+    }
+    all
+}
+
 pub fn content(land: &Land, others: &[String]) -> Content {
-    let smoke = include_bytes!("../assets/smoke.png");
     let sound = |name: &str, file: &[u8], says: &str| CustomSound::new(name, file).subtitle(says).range(256).category(SoundCategory::Weather);
     let mut c = Content::new()
-        // The column over the crater, which grows wide as it rises, and what trails off from its top.
-        .particle(CustomParticle::new("smoke", smoke).size(4.5).end_size(8.0).life(150, 200).gravity(-0.0004).drag(0.012).fades())
-        // Lit by the lava below it, at night too.
-        .particle(CustomParticle::new("lit_smoke", smoke).size(4.5).end_size(7.0).life(70, 110).gravity(-0.0004).drag(0.012).fades().glows())
-        .particle(CustomParticle::new("steam", smoke).size(2.0).end_size(6.0).life(90, 140).gravity(-0.0006).drag(0.02).fades())
         .particle(CustomParticle::new("ember", include_bytes!("../assets/ember.png")).size(0.9).end_size(0.3).life(30, 60).gravity(0.035).drag(0.015).glows())
         .particle(CustomParticle::new("flake", include_bytes!("../assets/flake.png")).size(0.22).life(80, 120).gravity(0.0016).drag(0.03).spin(2.0))
         .sound(sound("rumble", include_bytes!("../assets/rumble1.ogg"), "The ground rumbles").or(include_bytes!("../assets/rumble2.ogg")).long())
         .sound(sound("eruption", include_bytes!("../assets/eruption.ogg"), "A volcano erupts").long())
         .sound(sound("rock", include_bytes!("../assets/rock1.ogg"), "A rock crashes down").or(include_bytes!("../assets/rock2.ogg")))
         .bedrock_file("fogs/caldera_ash.json", FOG_FILE);
+    for m in smoke() {
+        c = c.model(m);
+    }
     for (path, bytes) in FILES {
         c = c.world_file(path, *bytes);
     }
