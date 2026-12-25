@@ -78,12 +78,11 @@ fn seat(block: &str, cfg: &Config) -> Option<Seat> {
     None
 }
 
-/// Whether one can sit on the block at `at`. Staircases, roofs, floors and trees are no seats,
+/// Whether one can sit on `block`, which is at `at`. Staircases, roofs, floors and trees are no seats,
 /// though they are made of the same blocks. `world` tells the block at a place, `solid` whether
 /// a block is in somebody's way.
-pub fn find(at: BlockPos, cfg: &Config, world: impl Fn(BlockPos) -> String, solid: impl Fn(&str) -> bool) -> Option<Seat> {
-    let block = world(at);
-    let seat = seat(&block, cfg)?;
+pub fn find(at: BlockPos, block: &str, cfg: &Config, world: impl Fn(BlockPos) -> String, solid: impl Fn(&str) -> bool) -> Option<Seat> {
+    let seat = seat(block, cfg)?;
     let up = at.offset(0, 1, 0);
     if !is_air(&world(up)) || seat.high > 0.5 && solid(&world(up.offset(0, 1, 0))) {
         return None;
@@ -100,12 +99,12 @@ pub fn find(at: BlockPos, cfg: &Config, world: impl Fn(BlockPos) -> String, soli
             !step(at.next(back).offset(0, 1, 0)) && !step(at.next(back.opposite()).offset(0, -1, 0))
         }
         // A bench is a row of them; more is a floor.
-        Kind::Slab => beside(&|b| id_of(b).ends_with("_slab") && block_property(b, "type") == block_property(&block, "type")) <= 2,
+        Kind::Slab => beside(&|b| id_of(b).ends_with("_slab") && block_property(b, "type") == block_property(block, "type")) <= 2,
         Kind::Carpet => {
             let u = under();
             beside(&|b| is_carpet(id_of(b))) <= 2 && !["_fence", "_wall", "_pane", ":iron_bars"].iter().any(|t| id_of(&u).ends_with(t))
         }
-        Kind::Log if !lies(&block) => !is_log(id_of(&under())) && beside(&|b| is_log(id_of(b))) == 0,
+        Kind::Log if !lies(block) => !is_log(id_of(&under())) && beside(&|b| is_log(id_of(b))) == 0,
         // A raft or a floor of trunks is none.
         Kind::Log => beside(&|b| lies(b)) <= 2,
         Kind::Block => true,
@@ -148,7 +147,9 @@ mod tests {
 
     fn at(blocks: &[(i32, i32, i32, &str)]) -> Option<Seat> {
         let m: HashMap<_, _> = blocks.iter().map(|(x, y, z, b)| ((*x, *y, *z), format!("minecraft:{b}"))).collect();
-        find(BlockPos::new(0, 0, 0), &Config::default(), |p| m.get(&(p.x, p.y, p.z)).cloned().unwrap_or("minecraft:air".into()), |b| !is_air(b))
+        let world = |p: BlockPos| m.get(&(p.x, p.y, p.z)).cloned().unwrap_or("minecraft:air".into());
+        let origin = BlockPos::new(0, 0, 0);
+        find(origin, &world(origin), &Config::default(), world, |b| !is_air(b))
     }
 
     const STAIR: &str = "oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]";
