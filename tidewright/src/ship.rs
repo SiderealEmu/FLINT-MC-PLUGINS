@@ -90,8 +90,12 @@ pub struct Ship {
     log: (f64, f64),
 }
 
+fn look(dimension: Dimension, at: Cell) -> String {
+    server::get_block(BlockPos::in_dimension(dimension, at[0], at[1], at[2]))
+}
+
 fn way(known: &mut Known, dimension: Dimension, at: Cell) -> Way {
-    known.way(dims::code(dimension), at, || server::get_block(BlockPos::in_dimension(dimension, at[0], at[1], at[2])))
+    known.way(dims::code(dimension), at, || look(dimension, at))
 }
 
 /// Where the one at the wheel sits: they go with her whatever she runs into, and do not walk.
@@ -522,8 +526,7 @@ impl Ship {
         let mine = reach(&self.hull);
         let near: Vec<(Lie, &Obstacle)> = others
             .iter()
-            .filter(|o| o.id != self.id && o.dimension == self.dimension)
-            .filter(|o| (0..3).map(|i| (o.m.pos[i] - m.pos[i]).powi(2)).sum::<f64>().sqrt() < o.reach + mine)
+            .filter(|o| self.near(o, m, mine))
             .map(|o| (Lie::of(&o.m), o))
             .collect();
         let lie = Lie::of(m);
@@ -545,27 +548,54 @@ impl Ship {
         n
     }
 
-    /// Takes from this tick's motion what the world does not allow.
-    fn give_way(&mut self, known: &mut Known, others: &[Obstacle]) {
+    /// Whether there is nothing at all in the places where `brush_aside` would look. Those where she
+    /// could bump into the world are among them.
+    fn all_open(&self, known: &mut Known, m: &Motion) -> bool {
+        let (lie, d) = (Lie::of(m), self.dimension);
+        self.hull.columns.iter().all(|([x, z], [lo, hi])| {
+            let [x, y, z] = lie.place([*x as f64, 0.0, *z as f64]);
+            let rim = |v: f64| [(v - 0.5).floor() as i32, (v + 0.5).floor() as i32];
+            let (xs, zs) = (rim(x), rim(z));
+            let (lo, hi) = ((y + *lo as f64 - 0.5).floor() as i32, (y + *hi as f64 + 1.4).floor() as i32);
+            xs.iter().all(|x| zs.iter().all(|z| known.all_open(dims::code(d), [*x, *z], lo, hi, |c| look(d, c))))
+        })
+    }
+
+    /// Whether another ship is so near that they could touch.
+    fn has_company(&self, others: &[Obstacle], m: &Motion) -> bool {
+        let mine = reach(&self.hull);
+        others.iter().any(|o| self.near(o, m, mine))
+    }
+
+    fn near(&self, o: &Obstacle, m: &Motion, mine: f64) -> bool {
+        o.id != self.id && o.dimension == self.dimension && (0..3).map(|i| (o.m.pos[i] - m.pos[i]).powi(2)).sum::<f64>().sqrt() < o.reach + mine
+    }
+
+    /// Takes from this tick's motion what the world does not allow. True: she goes through open
+    /// water and air only, and there is nothing to brush aside either.
+    fn give_way(&mut self, known: &mut Known, others: &[Obstacle]) -> bool {
         let to = |m: &Motion, axes: [bool; 3], turn: bool| Motion {
             pos: std::array::from_fn(|i| m.pos[i] + if axes[i] { m.vel[i] } else { 0.0 }),
             yaw: m.yaw + if turn { m.spin } else { 0.0 },
             ..*m
         };
         if self.m.vel.iter().all(|v| v.abs() < 1e-3) && self.m.spin == 0.0 {
-            return;
+            return false;
         }
         let ahead = to(&self.m, [true; 3], true);
+        if !self.has_company(others, &ahead) && self.all_open(known, &ahead) {
+            return true;
+        }
         let (lo, hi) = self.span(&[Lie::of(&self.m), Lie::of(&ahead)]);
         known.open_window(dims::code(self.dimension), lo.map(|v| v - 1), hi.map(|v| v + 2));
         let next = self.bumps(known, others, &ahead);
         if next == 0 {
-            return;
+            return false;
         }
         let now = self.bumps(known, others, &self.m);
         // A ship that is stuck may always get out.
         if next <= now && now > 0 && next < now {
-            return;
+            return false;
         }
         for (i, axes) in [(1, [false, true, false]), (0, [true, false, false]), (2, [false, false, true])] {
             if self.m.vel[i] != 0.0 && self.bumps(known, others, &to(&self.m, axes, false)) > now {
@@ -585,6 +615,7 @@ impl Ship {
                 self.m.vel = [0.0; 3];
             }
         }
+        false
     }
 
     /// Breaks the lily pads and the like that she goes over, also those just over her deck.
@@ -675,7 +706,7 @@ impl Ship {
         for v in self.m.vel.iter_mut().filter(|v| v.abs() < 0.0008) {
             *v = 0.0;
         }
-        self.give_way(known, others);
+        let open = self.give_way(known, others);
         let v = self.m.vel;
         let go = (Vec3::new(v[0], v[1], v[2]), self.m.spin);
         let same = self.sent.is_some_and(|(s, d)| (s.x, s.y, s.z, d) == (go.0.x, go.0.y, go.0.z, go.1));
@@ -692,7 +723,7 @@ impl Ship {
             self.log.1 = self.log.1.max(self.sunk());
         }
         let moving = v != [0.0; 3] || self.m.spin != 0.0;
-        if moving {
+        if moving && !open {
             self.brush_aside(known);
         }
         if let Some(seat) = self.seat.as_ref().filter(|_| moving || !same) {

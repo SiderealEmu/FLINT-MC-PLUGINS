@@ -125,6 +125,10 @@ pub struct Hull {
     pub skin: Vec<Cell>,
     /// The same blocks, to look one up; other ships run into them.
     pub shell: Arc<HashSet<Cell, QuickBuild>>,
+    /// What each tight block of the skin can bear, in blocks of water over it.
+    pub bears: Vec<(Cell, f64)>,
+    /// The skin by its columns: x and z, and the lowest and highest block of each piece of it.
+    pub columns: Vec<([i32; 2], [i32; 2])>,
     /// Blocks with none: they stand in the dry, like the machines in an engine room.
     pub core: Vec<Cell>,
 }
@@ -265,6 +269,16 @@ impl Hull {
         let kept = |c: &Cell| inside.contains(c) || self.blocks.contains_key(c);
         (self.skin, self.core) = self.blocks.keys().partition(|c| SIDES.iter().any(|s| !kept(&add(**c, *s))));
         self.skin.sort_unstable();
+        self.bears = self.skin.iter().map(|c| (c, &self.blocks[c])).filter(|(_, s)| blocks::is_tight(s)).map(|(c, s)| (*c, blocks::rated(s))).collect();
+        let mut upright = self.skin.clone();
+        upright.sort_unstable_by_key(|c| (c[0], c[2], c[1]));
+        self.columns.clear();
+        for [x, y, z] in upright {
+            match self.columns.last_mut() {
+                Some((at, ends)) if *at == [x, z] && ends[1] + 1 == y => ends[1] = y,
+                _ => self.columns.push(([x, z], [y, y])),
+            }
+        }
         self.shell = Arc::new(self.skin.iter().copied().collect());
         self.core.sort_unstable();
     }
@@ -352,6 +366,18 @@ pub mod tests {
     }
 
     const PLANKS: &str = "minecraft:oak_planks";
+
+    #[test]
+    fn columns_are_the_skin() {
+        let mut b = shell([0, 0, 0], [4, 4, 6], PLANKS);
+        b.insert([2, 6, 2], PLANKS.into());
+        b.insert([2, 7, 2], PLANKS.into());
+        let h = Hull::of(b);
+        let mut all: Vec<Cell> = h.columns.iter().flat_map(|([x, z], [lo, hi])| (*lo..=*hi).map(move |y| [*x, y, *z])).collect();
+        all.sort_unstable();
+        assert_eq!(all, h.skin);
+        assert!(h.columns.contains(&([0, 0], [0, 4])) && h.columns.contains(&([2, 2], [6, 7])));
+    }
 
     #[test]
     fn a_closed_hull_is_dry_at_any_depth() {
