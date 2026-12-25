@@ -526,13 +526,13 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
             st.fan_check = 30; // `fanBlockCheckRate`
         }
     }
-    let (reach, path) = {
-        let st = &c.parts[&k].st;
-        (st.fan_reach, st.fan_path.clone())
-    };
+    let st = &mut c.parts.get_mut(&k).unwrap().st;
+    let reach = st.fan_reach;
     if reach <= 0.0 {
         return;
     }
+    // (Lent for what follows, and put back at the end.)
+    let path = std::mem::take(&mut st.fan_path);
     // `getAirFlowDirection`: positive speed blows out of the front.
     let pushing = convert_to_direction(speed, facing) > 0.0;
     let (nx, ny, nz) = facing.normal();
@@ -627,6 +627,9 @@ fn fan(c: &mut Create, k: Key, speed: f32, fanned: &mut HashSet<i32>) {
                 }
             }
         }
+    }
+    if let Some(e) = c.parts.get_mut(&k) {
+        e.st.fan_path = path;
     }
 }
 

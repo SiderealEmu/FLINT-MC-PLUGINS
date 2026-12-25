@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "caldera"
-version = "0.1.2"
+version = "0.3.0"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -92,7 +92,7 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
  "crowd-129",
  "dims-129",
@@ -107,6 +107,13 @@ name = "crowd"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.67.0",
+]
+
+[[package]]
+name = "crowd-119"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.119.0",
 ]
 
 [[package]]
@@ -351,14 +358,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.114.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=931c653eceb36e38d5a225b1ee949926098eab4e#931c653eceb36e38d5a225b1ee949926098eab4e"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.119.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5d8d2f8257fed526c215f01be112c149d1fba1bd#5d8d2f8257fed526c215f01be112c149d1fba1bd"
 dependencies = [
@@ -414,6 +413,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.134.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=358405ebbfdf3ba5b734906b28043513fd7e197c#358405ebbfdf3ba5b734906b28043513fd7e197c"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -421,9 +428,9 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "groundswell"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
- "flint-plugin 0.114.0",
+ "flint-plugin 0.134.0",
  "impact",
  "serde",
  "serde_json",
@@ -432,7 +439,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.32"
+version = "0.1.36"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
@@ -469,10 +476,10 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "heft"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
- "crowd",
- "flint-plugin 0.67.0",
+ "crowd-119",
+ "flint-plugin 0.119.0",
  "impact",
  "serde",
  "toml",
@@ -480,7 +487,7 @@ dependencies = [
 
 [[package]]
 name = "homegrown"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dims-129",
  "feats-129",
@@ -598,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "maps"
-version = "0.2.5"
+version = "0.2.6"
 dependencies = [
  "dims-newer",
  "flint-plugin 0.111.0",
@@ -680,7 +687,7 @@ dependencies = [
 
 [[package]]
 name = "pastimes"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",
@@ -733,7 +740,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "crowd",
  "dims",
@@ -856,7 +863,7 @@ dependencies = [
 
 [[package]]
 name = "skywright"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "dims-129",
  "feats-129",
@@ -879,7 +886,7 @@ dependencies = [
 
 [[package]]
 name = "tempest"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flint-plugin 0.127.0",
  "impact",
@@ -1072,6 +1079,20 @@ dependencies = [
  "impact",
  "panels",
  "serde",
+ "toml",
+]
+
+[[package]]
+name = "wilderkin"
+version = "0.1.0"
+dependencies = [
+ "crowd-129",
+ "feats-129",
+ "flint-plugin 0.129.0",
+ "impact",
+ "panels-129",
+ "serde",
+ "serde_json",
  "toml",
 ]
 

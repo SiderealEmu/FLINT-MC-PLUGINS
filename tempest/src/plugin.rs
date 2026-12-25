@@ -6,7 +6,7 @@ use crate::funnel::{self, Twister};
 use crate::ground::{self, Bolts, Snow};
 use crate::storms::{Climate, Dice, Kind, Sky, climate};
 use crate::tools::{self, Tools};
-use crate::trees::{self, Trees};
+use crate::trees;
 use crate::{crowd, looks, worlds};
 use flint_plugin::prelude::*;
 use flint_plugin::{FollowedBlock, warn};
@@ -42,7 +42,6 @@ pub struct Tempest {
     bolts: Bolts,
     snow: Snow,
     twisters: HashMap<u64, Twister>,
-    trees: Trees,
     tools: Tools,
     base: f64,
     spawn: Location,
@@ -228,9 +227,6 @@ impl Tempest {
                 season.of(&biome).is_some() || sky.felt(at.x as f64, at.z as f64, climate(&biome), false).kind == Some(Kind::Blizzard)
             });
         }
-        if self.cfg.leaves {
-            self.trees.look_around(&crowd::groups(&out, 16.0), &self.season, &self.sky, &mut self.dice);
-        }
         self.tools.beat(&self.sky, &self.season, now);
         self.griefing = server::game_rule("mob_griefing").is_none_or(|v| v != "false");
         self.ash.retain(|_, (since, _)| now < *since + ASH_LASTS);
@@ -395,7 +391,6 @@ impl Plugin for Tempest {
             bolts: Bolts::new(),
             snow: Snow::load(),
             twisters: HashMap::new(),
-            trees: Trees::default(),
             tools: Tools::default(),
             base: CLOUDS,
             spawn: server::spawn_location(),
@@ -421,7 +416,6 @@ impl Plugin for Tempest {
     fn disable(&mut self) {
         self.save();
         self.twisters.values_mut().for_each(Twister::gone);
-        self.trees.clear();
         self.tools.clear();
         for p in server::online_players() {
             if let Some(person) = self.people.get_mut(&p.id) {
@@ -454,7 +448,8 @@ impl Plugin for Tempest {
             }
         }
         if self.cfg.leaves && now % trees::BEAT == 0 {
-            self.trees.beat(&self.sky, now, &mut self.dice);
+            let out: Vec<Location> = folk.iter().filter(|p| p.location.dimension == Dimension::Overworld).map(|p| p.location).collect();
+            trees::beat(&crowd::groups(&out, 16.0), &self.season, &self.sky, &mut self.dice);
         }
         Outcome::Allow
     }
@@ -475,10 +470,6 @@ impl Plugin for Tempest {
                     biomes: v["biomes"].as_array().into_iter().flatten().filter_map(|b| Some(b.as_str()?.to_string())).collect(),
                     foliage: v["foliage"].as_object().into_iter().flatten().filter_map(|(b, c)| Some((b.clone(), colour(c)?))).collect(),
                 };
-                if season.foliage != self.season.foliage {
-                    // Leaves are looked at anew, in their new colours.
-                    self.trees.clear();
-                }
                 self.season = season;
             }
             "caldera:ash" => {

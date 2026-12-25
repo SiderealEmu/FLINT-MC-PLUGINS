@@ -24,7 +24,7 @@ const TABS: [(Page, &str, &str); 4] = [(Page::Ours, "flint_panels:list", "New cr
 
 const GREENHOUSES: &str = "§lA room of glass§r\n\n\
 In a greenhouse every crop grows all year, in every land. Frost, hail and drought stay outside.\n\n\
-1. Build a room of any size and shape. Walls may be of anything, but at least half of the ceiling must be glass, with the sky above it. Doors count as closed.\n\
+1. Build a room of any size and shape. Walls may be of anything, but at least half of the ceiling must be glass, with the sky above it. Doors count as closed. Snow on the glass melts by itself.\n\
 2. Put a §bWeather Glass§r anywhere inside. Green means closed. If it stays grey, click it: it says what is missing, and sparks show where the air gets out.\n\
 3. Chilies and coffee also want a fire while it is cold outside: a campfire, a burning furnace, lava or a magma block in the room. The weather glass turns orange then.\n\n\
 Weather Glass: glass, two copper ingots, redstone and three planks.";

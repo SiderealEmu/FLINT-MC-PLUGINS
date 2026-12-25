@@ -1,6 +1,6 @@
 [package]
 name = "homegrown"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Farming with more to it: 15 new crops, growing seasons, soil that tires, greenhouses, sprinklers and 18 dishes"
 authors = ["Flint MC plugins"]

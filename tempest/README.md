@@ -7,7 +7,7 @@ few hundred blocks away. It works alike for Java and Bedrock players, with nothi
   sandstorms, heat waves, windstorms, dead calm and, seldom, a tornado.
 - **Air you can see**: fog, flying sand and driving snow close in slowly, and the sky takes their colour.
 - **Wind**: it swings between dead calm and a fresh breeze, and storms bring gusts. They shove players who don't sneak,
-  empty boats and dropped items. Leaves sway on the trees near you, and fly off in a gale.
+  empty boats and dropped items. Leaves fly off the trees in a gale.
 - **It does things**: blizzards freeze whoever wears no leather and has no fire near, and leave deep snow; hail hurts
   without a helmet; heat makes hungry; lightning goes for what is highest, with sparks a moment before; rain helps
   crops grow.
@@ -56,7 +56,7 @@ of another plugin that neither a volcano nor a tornado is to harm, as `caldera/R
 - `feel.rs` sees to one player at a time. On Java the fog is a timeline that goes by a clock of its own, of which each
   player is given their own time; on Bedrock it is one of a row of fogs.
 - `funnel.rs` draws a tornado as a stack of turning rings, and moves what is near.
-- `trees.rs` sets tufts of leaves on crowns near players and swings them. The trees' blocks stay as they are.
+- `trees.rs` has leaves fly off the trees near players. The trees' blocks stay as they are.
 
 ## Tests
 

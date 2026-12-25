@@ -424,6 +424,10 @@ impl Story {
     pub fn add(&mut self, text: &str) -> Result<usize, String> {
         let f: File = toml::from_str(text).map_err(|e| e.to_string())?;
         let quests = f.quest.into_iter().map(Quest::of).chain(f.contract.into_iter().map(Contract::quest)).collect::<Result<Vec<_>, _>>()?;
+        // The same file once more: its plugin was started again.
+        if !quests.is_empty() && quests.iter().all(|q| self.index.contains_key(&q.id)) {
+            return Ok(0);
+        }
         let mut new = HashSet::new();
         for q in &quests {
             if self.index.contains_key(&q.id) || !new.insert(q.id.clone()) {
@@ -558,6 +562,15 @@ mod tests {
     #[test]
     fn everything_in_the_story_fits_together() {
         let story = Story::load().unwrap();
+        assert_eq!(story.problems(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn quests_of_other_plugins_fit_in_once() {
+        let mut story = Story::load().unwrap();
+        let animals = include_str!("../../wilderkin/data/quests.toml");
+        assert!(story.add(animals).unwrap() > 0);
+        assert_eq!(story.add(animals), Ok(0));
         assert_eq!(story.problems(), Vec::<String>::new());
     }
 

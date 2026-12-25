@@ -2,6 +2,7 @@
 //!
 //! - `files`: the volcanoes, drawn by `tools/caldera/gen.py`; `content`: how many there are, and smoke and sounds
 //! - `flow`: which way lava goes
+//! - `smoke`, `flung`: the smoke, and what flies out of the crater
 //! - `land`: what the ground is made of, and changing it
 //! - `eruption`: one eruption from the first tremor until the lava is cold
 //! - `show`: what of it is seen, heard and felt
@@ -15,11 +16,13 @@ pub mod content;
 pub mod eruption;
 pub mod files;
 pub mod flow;
+pub mod flung;
 pub mod land;
 pub mod mountains;
 pub mod plugin;
 pub mod rng;
 pub mod show;
+pub mod smoke;
 
 /// (These crates are built for another version of Flint's API.)
 #[path = "../../feats/src/lib.rs"]
