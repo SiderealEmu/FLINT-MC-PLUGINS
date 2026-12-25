@@ -339,11 +339,14 @@ impl Maps {
                 // The pixels of the view that this piece covers.
                 let range = |t: i32, from: i32| (((t * size - from) as f32 / v.scale as f32).ceil().max(0.0) as i32, (((t + 1) * size - 1 - from).div_euclid(v.scale) + 1).min(v.n));
                 let ((px0, px1), (pz0, pz1)) = (range(tx, x0), range(tz, z0));
+                if px0 >= px1 {
+                    continue;
+                }
+                // (A pixel is a cell: caves are never shown zoomed out.)
                 for pz in pz0..pz1 {
-                    let row = (z0 + pz * v.scale - tz * size) / cell * side;
-                    for px in px0..px1 {
-                        out[(pz * v.n + px) as usize] = land[(row + (x0 + px * v.scale - tx * size) / cell) as usize];
-                    }
+                    let (to, from) = (pz * v.n + px0, (z0 + pz * v.scale - tz * size) / cell * side + (x0 + px0 * v.scale - tx * size) / cell);
+                    let n = (px1 - px0) as usize;
+                    out[to as usize..][..n].copy_from_slice(&land[from as usize..][..n]);
                 }
             }
         }
@@ -401,6 +404,10 @@ impl Maps {
             return true;
         }
         let (x, y, z) = (l.x.floor() as i32, l.y.floor() as i32 + 1, l.z.floor() as i32);
+        // Out in the open there is no need to look at the whole chunk.
+        if server::light(l.dimension.block(x, y, z)).is_some_and(|l| l.sky >= 5) {
+            return false;
+        }
         let Some(c) = dim_index(l.dimension).and_then(|d| self.render.chunk(d, x >> 4, z >> 4)) else { return false };
         let (bx, bz) = ((x & 15) as usize, (z & 15) as usize);
         let covered = c.data.surface[bz * 16 + bx] > y;
@@ -445,8 +452,7 @@ impl Maps {
             let corner = choice.corner.as_deref().and_then(minimap::corner_named).or(minimap::corner_named(&self.cfg.minimap.corner)).unwrap_or(ScreenCorner::TopRight);
             let v = View { x, z, scale, n: size.pixels() };
             let land = self.view_land(&v, dim, cave);
-            let (x0, z0) = v.corner();
-            let mut pic = minimap::draw(&v, l.yaw, y, &marks, |bx, bz| land[((bz - z0) / scale * v.n + (bx - x0) / scale) as usize]);
+            let mut pic = minimap::draw(&v, l.yaw, y, &marks, &land);
             minimap::few_colors(&mut pic, 120);
             let effects = server::effects(p.id);
             let (away, down) = minimap::place(corner, p.edition == Edition::Bedrock, effects.iter().map(|e| e.id.as_str()));
