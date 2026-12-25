@@ -14,7 +14,7 @@ use crate::files::{Files, Over};
 use crate::scan::{Chunk, Cut};
 use crate::tile::Tile;
 use flint_plugin::prelude::*;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -89,6 +89,26 @@ struct Saved {
     /// 3D tiles to make, by tile, one bit each.
     #[serde(default)]
     meshes: Vec<(Place, u16)>,
+    /// The same for those to make again if they are there.
+    #[serde(default)]
+    beside: Vec<(Place, u16)>,
+}
+
+/// 3D tiles to make, one bit for each of the 4 by 4 in a flat tile.
+#[derive(Clone, Copy, Default)]
+struct Meshes {
+    sure: u16,
+    /// Those beside land that changed, if they are there: the job looks.
+    beside: u16,
+    /// The tick from which to make them.
+    from: u64,
+}
+
+impl Meshes {
+    fn add(&mut self, sure: u16, beside: u16) {
+        self.sure |= sure;
+        self.beside = (self.beside | beside) & !self.sure;
+    }
 }
 
 pub const STATE: &str = "/state.json";
@@ -110,8 +130,8 @@ pub struct Renderer {
     changed: BTreeMap<Place, Waiting>,
     /// Flat tiles whose file is behind, and since when.
     unsaved: BTreeMap<TileKey, u64>,
-    /// 3D tiles to make: a bit for each of the 4 by 4 in a tile, and the tick from which.
-    meshes: BTreeMap<Place, (u16, u64)>,
+    /// 3D tiles to make, by flat tile.
+    meshes: BTreeMap<Place, Meshes>,
     /// Chunks drawn into flat tiles since it was last asked.
     painted: Vec<Place>,
     /// A whole world's chunks, by tile, and the regions still to look into.
@@ -127,6 +147,8 @@ pub struct Renderer {
     /// Which chunks of the closest flat tiles were ever drawn, one bit each, for all looked at so
     /// far: no need to read a tile again to know.
     there: HashMap<Place, u64>,
+    /// The flat and zoomed out tiles that have a file (`Files::read`).
+    filed: HashSet<TileKey>,
     clock: u64,
     news: VecDeque<(u64, String)>,
     pub news_count: u64,
@@ -142,6 +164,31 @@ pub fn div(v: i32, by: i32) -> i32 {
 
 pub fn tile_file(k: TileKey) -> String {
     format!("{}/{}/{}/{}_{}.fmt", DIMENSIONS[k.0 as usize].1, k.1.name(), k.2, k.3, k.4)
+}
+
+/// The tile of a file in a folder of tiles.
+fn tile_named(dim: u8, layer: Layer, zoom: u8, name: &str) -> Option<TileKey> {
+    let (x, z) = name.strip_suffix(".fmt")?.split_once('_')?;
+    Some((dim, layer, zoom, x.parse().ok()?, z.parse().ok()?))
+}
+
+/// The tile a file below `TILES_AT` is, unless it is a 3D one.
+fn tile_of(file: &str) -> Option<TileKey> {
+    let mut parts = file.split('/');
+    let dim = parts.next()?;
+    let dim = DIMENSIONS.iter().position(|d| d.1 == dim)? as u8;
+    let layer = parts.next()?;
+    let layer = [Layer::Surface, Layer::Caves].into_iter().find(|l| l.name() == layer)?;
+    tile_named(dim, layer, parts.next()?.parse().ok()?, parts.next()?)
+}
+
+/// The tiles of a dimension that have a file.
+fn tiles_there(root: &str, dim: u8) -> impl Iterator<Item = TileKey> {
+    let folders = [Layer::Surface, Layer::Caves].into_iter().flat_map(|l| (0..ZOOMS).map(move |z| (l, z)));
+    folders.flat_map(move |(layer, zoom)| {
+        let files = std::fs::read_dir(format!("{root}{}/{}/{zoom}", DIMENSIONS[dim as usize].1, layer.name()));
+        files.into_iter().flatten().flatten().filter_map(move |f| tile_named(dim, layer, zoom, f.file_name().to_str()?))
+    })
 }
 
 pub fn mesh_file(dim: u8, x: i32, z: i32) -> String {
@@ -171,6 +218,7 @@ impl Renderer {
             chunks: HashMap::new(),
             tiles: HashMap::new(),
             there: HashMap::new(),
+            filed: dims.iter().flat_map(|d| tiles_there(TILES_AT, *d)).collect(),
             clock: 0,
             news: VecDeque::new(),
             news_count: 0,
@@ -184,7 +232,9 @@ impl Renderer {
             r.regions = s.regions.into_iter().filter(|t| r.dims.contains(&t.0)).collect();
             r.zooms = s.zooms.into_iter().collect();
             r.begun = s.begun;
-            r.meshes = s.meshes.into_iter().filter(|t| r.three_d && r.dims.contains(&t.0.0)).map(|(k, m)| (k, (m, 0))).collect();
+            let mine = |t: &(Place, u16)| r.three_d && r.dims.contains(&t.0.0);
+            s.meshes.into_iter().filter(mine).for_each(|(k, m)| r.meshes.entry(k).or_default().add(m, 0));
+            s.beside.into_iter().filter(mine).for_each(|(k, m)| r.meshes.entry(k).or_default().add(0, m));
         }
         for d in r.dims.clone() {
             // From here on the server keeps count of what changes.
@@ -232,7 +282,7 @@ impl Renderer {
     /// (tiles with changes, chunks of whole worlds known of, regions not looked into yet, 3D
     /// tiles to make).
     pub fn waiting(&self) -> (usize, u32, usize, u32) {
-        let meshes = self.meshes.values().map(|m| m.0).chain(self.files.making().into_iter().flat_map(|f| &f.meshes).map(|m| m.1)).map(u16::count_ones).sum();
+        let meshes = self.meshes.values().map(|m| m.sure).chain(self.files.making().into_iter().flat_map(|f| &f.meshes).map(|m| m.1)).map(u16::count_ones).sum();
         (self.changed.len(), self.whole.values().map(|m| m.count_ones()).sum(), self.regions.len(), meshes)
     }
 
@@ -266,10 +316,11 @@ impl Renderer {
         }
         self.dirty = false;
         self.changed.iter().for_each(|(k, w)| *tiles.entry(*k).or_default() |= w.now | w.later);
-        let mut meshes: BTreeMap<Place, u16> = self.meshes.iter().map(|(k, m)| (*k, m.0)).collect();
+        let mut meshes = self.meshes.clone();
         // What the job under way makes, it may not get to.
-        for (k, m) in self.files.making().into_iter().flat_map(|f| &f.meshes) {
-            *meshes.entry(*k).or_default() |= m;
+        if let Some(f) = self.files.making() {
+            f.meshes.iter().for_each(|(k, m)| meshes.entry(*k).or_default().add(*m, 0));
+            f.beside.iter().for_each(|(k, m)| meshes.entry(*k).or_default().add(0, *m));
         }
         for (k, m) in self.files.making().into_iter().flat_map(|f| &f.zooms) {
             // Those farther out too: they follow only from a tile that changes, and it may be there already.
@@ -284,7 +335,8 @@ impl Renderer {
             regions: self.regions.iter().copied().collect(),
             zooms: zooms.into_iter().collect(),
             begun: self.begun.clone(),
-            meshes: meshes.into_iter().collect(),
+            meshes: meshes.iter().filter(|(_, m)| m.sure != 0).map(|(k, m)| (*k, m.sure)).collect(),
+            beside: meshes.iter().filter(|(_, m)| m.beside != 0).map(|(k, m)| (*k, m.beside)).collect(),
         };
         self.files.put(STATE.into(), serde_json::to_vec(&s).unwrap_or_default());
         if always {
@@ -302,21 +354,26 @@ impl Renderer {
         let Some(Over { new, undone }) = over else { return };
         // Zoomed out tiles in memory are as the files were.
         self.tiles.retain(|k, _| k.2 == 0 || !new.contains(&format!("{TILES_AT}{}", tile_file(*k))));
+        self.filed.extend(new.iter().filter_map(|f| tile_of(f.strip_prefix(TILES_AT)?)));
         self.tell(new);
         self.dirty = true;
         if !undone.is_empty() {
             self.zoom_at = self.clock + AGAIN;
             undone.zooms.into_iter().for_each(|(k, m)| *self.zooms.entry(k).or_default() |= m);
-            for (k, m) in undone.meshes {
-                self.meshes.entry(k).or_insert((0, self.clock + AGAIN)).0 |= m;
-            }
+            let again = Meshes { from: self.clock + AGAIN, ..Meshes::default() };
+            undone.meshes.into_iter().for_each(|(k, m)| self.meshes.entry(k).or_insert(again).add(m, 0));
+            undone.beside.into_iter().for_each(|(k, m)| self.meshes.entry(k).or_insert(again).add(0, m));
         }
     }
 
     /// Send off the files that wait, and with them what else is to be made.
     fn send(&mut self, players: &[(u8, i32, i32)]) {
         let batch = self.files.next();
-        let far = if self.budget.is_zero() { Far::default() } else { Far { zooms: self.zooms_due(), meshes: self.meshes_due(players) } };
+        let mut far = Far::default();
+        if !self.budget.is_zero() {
+            far.zooms = self.zooms_due();
+            (far.meshes, far.beside) = self.meshes_due(players);
+        }
         let over = self.files.send(batch, far);
         self.over(over);
     }
@@ -341,34 +398,34 @@ impl Renderer {
         due
     }
 
-    /// The 3D tiles for the next job, the nearest first.
-    fn meshes_due(&mut self, players: &[(u8, i32, i32)]) -> Vec<(Place, u16)> {
-        let mut near: Vec<(i32, Place)> = self.meshes.iter().filter(|(_, m)| m.1 <= self.clock).map(|(at, _)| (away(players, *at, 8), *at)).collect();
+    /// The 3D tiles for the next job, the nearest first: those to make, and those to make if they
+    /// are there.
+    fn meshes_due(&mut self, players: &[(u8, i32, i32)]) -> (Vec<(Place, u16)>, Vec<(Place, u16)>) {
+        let mut near: Vec<(i32, Place)> = self.meshes.iter().filter(|(_, m)| m.from <= self.clock).map(|(at, _)| (away(players, *at, 8), *at)).collect();
         near.sort_unstable();
-        let (mut due, mut left) = (Vec::new(), MESHES_AT_ONCE);
+        let (mut due, mut beside, mut left) = (Vec::new(), Vec::new(), MESHES_AT_ONCE);
         for (_, at) in near {
-            let Some((mask, _)) = self.meshes.get_mut(&at) else { continue };
-            let mut now = 0;
-            while left > 0 && *mask != 0 {
-                now |= *mask & mask.wrapping_neg();
-                *mask &= *mask - 1;
+            let Some(m) = self.meshes.get_mut(&at) else { continue };
+            let (mut now, mut mask) = (0, m.sure | m.beside);
+            while left > 0 && mask != 0 {
+                now |= mask & mask.wrapping_neg();
+                mask &= mask - 1;
                 left -= 1;
             }
-            if *mask == 0 {
+            for (to, of) in [(&mut due, &mut m.sure), (&mut beside, &mut m.beside)] {
+                if *of & now != 0 {
+                    to.push((at, *of & now));
+                }
+                *of &= mask;
+            }
+            if mask == 0 {
                 self.meshes.remove(&at);
             }
-            due.push((at, now));
             if left == 0 {
                 break;
             }
         }
-        due
-    }
-
-    /// Whether there is a 3D tile, or will be when the job under way is over.
-    fn has_mesh(&self, dim: u8, mx: i32, mz: i32) -> bool {
-        let (at, bit) = mesh_bit(dim, mx, mz);
-        self.files.making().is_some_and(|f| f.meshes.iter().any(|(k, m)| *k == at && m & bit != 0)) || self.files.exists(&format!("{TILES_AT}{}", mesh_file(dim, mx, mz)))
+        (due, beside)
     }
 
     /// Ask the server what changed: the chunks (dimension, x, z).
@@ -519,11 +576,11 @@ impl Renderer {
         }
         if self.three_d {
             let (mx, mz) = (div(x, 2), div(z, 2));
-            self.want_mesh(dim, mx, mz);
+            self.want_mesh(dim, mx, mz, true);
             // A change on a chunk's edge opens or shuts its neighbour's side.
             for (nx, nz) in [(div(x - 1, 2), mz), (div(x + 1, 2), mz), (mx, div(z - 1, 2)), (mx, div(z + 1, 2))] {
-                if (nx, nz) != (mx, mz) && self.has_mesh(dim, nx, nz) {
-                    self.want_mesh(dim, nx, nz);
+                if (nx, nz) != (mx, mz) && self.may_have_mesh(dim, nx, nz) {
+                    self.want_mesh(dim, nx, nz, false);
                 }
             }
         }
@@ -531,10 +588,18 @@ impl Renderer {
         self.dirty = true;
     }
 
-    fn want_mesh(&mut self, dim: u8, mx: i32, mz: i32) {
+    /// Whether there can be a 3D tile: not where no chunk of it was ever drawn.
+    fn may_have_mesh(&self, dim: u8, mx: i32, mz: i32) -> bool {
+        let chunks = (0..4).fold(0, |m, i| m | bit(mx * 2 + i % 2, mz * 2 + i / 2));
+        self.there.get(&mesh_bit(dim, mx, mz).0).is_none_or(|there| there & chunks != 0)
+    }
+
+    /// Have a 3D tile made; if not `sure`, only when it is there already.
+    fn want_mesh(&mut self, dim: u8, mx: i32, mz: i32, sure: bool) {
         // Its neighbours are often on their way too.
         let (at, bit) = mesh_bit(dim, mx, mz);
-        self.meshes.entry(at).or_insert((0, self.clock + GATHER)).0 |= bit;
+        let from = self.clock + GATHER;
+        self.meshes.entry(at).or_insert(Meshes { from, ..Meshes::default() }).add(if sure { bit } else { 0 }, bit);
     }
 
     /// The chunks drawn into flat tiles since the last call.
@@ -596,7 +661,7 @@ impl Renderer {
                 self.tiles.remove(k);
             }
         }
-        let t = self.files.read(&format!("{TILES_AT}{}", tile_file(k))).and_then(|b| Tile::decode(&b)).map(Rc::new);
+        let t = self.files.read(&format!("{TILES_AT}{}", tile_file(k)), self.filed.contains(&k)).and_then(|b| Tile::decode(&b)).map(Rc::new);
         self.tiles.insert(k, (t.clone(), clock));
         t
     }
@@ -640,9 +705,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_tiles_there_are_found() {
+        let dir = std::env::temp_dir().join(format!("maps-there-{}", std::process::id()));
+        let root = format!("{}/", dir.to_str().unwrap());
+        let mut all = vec![(0, Layer::Surface, 0, -1, 3), (0, Layer::Surface, 5, 0, 0), (0, Layer::Caves, 0, 2, 2)];
+        for file in all.iter().map(|k| tile_file(*k)).chain([tile_file((1, Layer::Surface, 0, 0, 0)), mesh_file(0, 0, 0), "overworld/surface/0/1_1.fmt.part".into()]) {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, []).unwrap();
+        }
+        let mut found: Vec<TileKey> = tiles_there(&root, 0).collect();
+        all.sort();
+        found.sort();
+        assert_eq!(found, all);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_3d_tile_to_make_is_not_only_one_beside() {
+        let mut m = Meshes::default();
+        m.add(0, 6);
+        m.add(2, 0);
+        m.add(0, 2);
+        assert_eq!((m.sure, m.beside), (2, 4));
+    }
+
+    #[test]
     fn places_and_names() {
         assert_eq!(tile_file((1, Layer::Surface, 2, -1, 3)), "the_nether/surface/2/-1_3.fmt");
         assert_eq!((bit(-1, -1), bit(8, 0)), (1 << 63, 1));
+        for k in [(1, Layer::Surface, 2, -1, 3), (0, Layer::Caves, 0, 12, -40)] {
+            assert_eq!(tile_of(&tile_file(k)), Some(k));
+        }
+        assert_eq!((tile_of(&mesh_file(0, 1, 2)), tile_of("overworld/surface/0/1_2.fmt.part")), (None, None));
         assert_eq!((div(-1, 8), div(7, 8)), (-1, 0));
         let mut m: HashMap<i32, ((), u64)> = (0..16).map(|i| (i, ((), i as u64))).collect();
         forget(&mut m, 16);
