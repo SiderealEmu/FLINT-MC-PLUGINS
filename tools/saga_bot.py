@@ -535,7 +535,8 @@ def die(p):
 
 def smokes(p):
     """How many lumps of smoke are in the world, near the player or not."""
-    return int((re.findall(r"(\d+)", p.run("execute if entity @e[tag=saga_smoke]", 0.4)) or ["0"])[-1])
+    # (Other lines have numbers too: how many blocks it is to somebody.)
+    return int((re.findall(r"[Cc]ount: (\d+)", p.run("execute if entity @e[tag=saga_smoke]", 0.4)) or ["0"])[-1])
 
 
 def lost(p):
