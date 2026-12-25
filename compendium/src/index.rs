@@ -1,7 +1,17 @@
 //! Every item there is, by category, and the search.
 
+use crate::groups;
 use flint_plugin::{CreativeTab, ItemInfo};
+use panels::CARDS;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
+use std::rc::Rc;
+
+/// A category with more items than this is shown by its groups first.
+const MANY: usize = 2 * CARDS;
+
+/// A group's name, and its items as places in `Index::entries`.
+pub type Group = (&'static str, Vec<usize>);
 
 /// One item of the book.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +31,14 @@ pub struct Category {
     pub icon: String,
     /// Its items, as places in `Index::entries`.
     pub items: Vec<usize>,
+    /// What `Index::groups` found when it was first asked.
+    groups: OnceCell<Vec<Group>>,
+}
+
+impl Category {
+    fn new(name: String, icon: String) -> Category {
+        Category { name, icon, items: Vec::new(), groups: OnceCell::new() }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -35,6 +53,8 @@ pub struct Index {
     lines: Vec<Line>,
     /// Where each item's picture is in the game's packs, for Bedrock (`tools/gen_item_pictures.py`).
     pictures: HashMap<&'static str, &'static str>,
+    /// The last search and what it found: the pages of its list all ask for it again.
+    last: RefCell<(String, Rc<[usize]>)>,
 }
 
 /// A line of `Index::text`.
@@ -74,7 +94,7 @@ impl Index {
     pub fn new(items: Vec<ItemInfo>, plugins: &[(String, String)]) -> Index {
         let mut out = Index { pictures: include_str!("../assets/pictures.txt").lines().filter_map(|l| l.split_once(' ')).collect(), ..Index::default() };
         for (_, name, icon) in VANILLA {
-            out.categories.push(Category { name: name.into(), icon: icon.into(), items: Vec::new() });
+            out.categories.push(Category::new(name.into(), icon.into()));
         }
         let mut of_plugin: Vec<(String, usize)> = Vec::new();
         for it in items {
@@ -85,7 +105,7 @@ impl Index {
                 Some(*at)
             } else {
                 let name = plugins.iter().find(|(id, name)| id == space && name != id).map(|(_, name)| name.clone());
-                out.categories.push(Category { name: name.unwrap_or_else(|| spelled(space)), icon: it.id.clone(), items: Vec::new() });
+                out.categories.push(Category::new(name.unwrap_or_else(|| spelled(space)), it.id.clone()));
                 of_plugin.push((space.to_string(), out.categories.len() - 1));
                 Some(out.categories.len() - 1)
             };
@@ -129,10 +149,30 @@ impl Index {
         self.get(id)?.category.map(|c| self.categories[c].name.as_str())
     }
 
+    /// The groups of a category that has many items; none for one that is a single list.
+    pub fn groups(&self, category: usize) -> &[Group] {
+        let Some(c) = self.categories.get(category).filter(|c| c.items.len() > MANY) else { return &[] };
+        c.groups.get_or_init(|| {
+            let groups = groups::divide(&self.ids(&c.items), CARDS);
+            if groups.len() < 2 {
+                return Vec::new();
+            }
+            groups.into_iter().map(|(name, things)| (name, things.into_iter().map(|n| c.items[n]).collect())).collect()
+        })
+    }
+
     /// The items whose name, id or category has every word of the text, the best first: the
     /// name itself, names that start with the text, names with a word that does, names that
     /// have it anywhere, and then what only matches by its id or category.
-    pub fn search(&self, text: &str) -> Vec<usize> {
+    pub fn search(&self, text: &str) -> Rc<[usize]> {
+        let mut last = self.last.borrow_mut();
+        if last.0 != text {
+            *last = (text.to_string(), self.look_for(text).into());
+        }
+        last.1.clone()
+    }
+
+    fn look_for(&self, text: &str) -> Vec<usize> {
         let text = text.trim().to_lowercase();
         let words: Vec<&str> = text.split_whitespace().collect();
         let Some(longest) = words.iter().max_by_key(|w| w.len()) else { return Vec::new() };
@@ -197,7 +237,7 @@ pub mod tests {
     #[test]
     fn the_best_match_comes_first() {
         let i = index();
-        let found = |t: &str| i.search(t).into_iter().map(|n| i.entries[n].name.as_str()).collect::<Vec<_>>();
+        let found = |t: &str| i.search(t).iter().map(|&n| i.entries[n].name.as_str()).collect::<Vec<_>>();
         assert_eq!(found("stick"), ["Stick", "Sticky Piston", "Joystick"]);
         assert_eq!(found(" PLANKS oak "), ["Oak Planks"]);
         assert_eq!(found("create"), ["Cogwheel", "Wrench"]);

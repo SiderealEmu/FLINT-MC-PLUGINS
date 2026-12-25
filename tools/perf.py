@@ -348,6 +348,16 @@ def compendium(s):
     everyday(s)
     for _ in range(3):
         s.go_on(s.player(), says("compendium", "compendium iron_sword", "compendium minecraft:oak_planks", "compendium stone"))
+    from panel_words import Page
+
+    def browse(bot):
+        bot.pk.clear()
+        bot.run("compendium", 0.5)
+        page = Page(bot).look()
+        if not (page.pick("Building Blocks") and page.pick("Stairs") and page.pick("Next page")):
+            raise RuntimeError("the book does not turn its pages")
+
+    s.go_on(s.player(), browse)
 
 
 def create(s):
