@@ -47,10 +47,11 @@ measured on, are in the project's files under `performance/baseline/`.
    or something blows up, a plugin that is told of it and looks at the world makes all of that wait for one
    core, and for as long as that work lasts. So:
    - `on_block_change` comes first. In Flint's own test the split took a tick from 81 to 50 ms, but only from 82 to 78 ms
-     beside a plugin that hears every change. Here Create, Skills and Skywright, which do, cost about 3 ms of 41 with players far apart
-     (2026-12-25). Hear only what is needed (`hear_changes`, plugin API 0.115, once Flint has it), use a narrower event if there
-     is one, or answer `Unhandled` if nothing is needed. Flint stops sending an event for good after that answer,
-     so never give it for "not this time".
+     beside a plugin that hears every change. So say which ones are needed with
+     `hear_changes` (plugin API 0.115), as Create, Essentials, Skills and Skywright do: with all plugins a tick took 28 to 45 ms before
+     and 26 to 40 after, 2 to 5 less in each round (2026-12-25). `.afterwards()` belongs on a rule unless the plugin stops the change or needs the
+     blocks around as they were: Create's vaults and tanks do. Flint stops sending an event for good after the answer
+     `Unhandled`, so never give it for "not this time".
    - After it comes `on_entity_spawn`. Decide by the kind of the entity, which the event brings along, before asking the server anything.
    - In both, note what happened and look at the world in the next `on_timer`, if a player can't tell the difference.
 
