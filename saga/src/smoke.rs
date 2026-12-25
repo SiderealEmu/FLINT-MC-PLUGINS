@@ -39,6 +39,23 @@ const MANY: usize = 70;
 /// So many smokes are gone through at each look.
 const AT_ONCE: usize = 6;
 
+/// How much of a smoke there is in a crowd: how far from a player it is shown, and which lumps,
+/// one in so many. All lumps are entities, which cost a server and the players' games something
+/// even while they rest: some 60 for a player who is alone.
+const THICK: [(f64, i64); 3] = [(SHOWN, 1), (56.0, 1), (56.0, 2)];
+
+/// Which of those it is next, by how many lumps there are. (Thinner from 500 and 700 on. What
+/// is left then is well above what makes it thicker again, so that it does not go back and forth.)
+fn thickness(lumps: usize, is: usize) -> usize {
+    match is {
+        0 if lumps > 500 => 1,
+        1 if lumps > 700 => 2,
+        1 if lumps < 340 => 0,
+        2 if lumps < 280 => 1,
+        _ => is,
+    }
+}
+
 /// Which way it blows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Wind {
@@ -118,9 +135,9 @@ fn look(n: i64, s: f64, length: f64) -> &'static str {
 
 /// The embers that fly with lump `n` at night: close to the fire with each, farther on with
 /// every other.
-fn embers(n: i64, s: f64) -> Option<&'static str> {
+fn embers(n: i64, s: f64, every: i64) -> Option<&'static str> {
     let three = ["saga:smoke_embers_a_ember", "saga:smoke_embers_b_ember", "saga:smoke_embers_c_ember"];
-    (s < 30.0 || n % 2 == 0).then(|| three[n.rem_euclid(3) as usize])
+    (s < 30.0 && every == 1 || n % (2 * every) == 0).then(|| three[n.rem_euclid(3) as usize])
 }
 
 /// Which part of the way of the smoke somebody at a place could see, as the least and the most of it.
@@ -128,6 +145,11 @@ fn span(w: &Wind, fire: &Location, l: &Location) -> Option<(f64, f64)> {
     let along = ((l.x - fire.x) * w.x + (l.z - fire.z) * w.z).clamp(0.0, w.reach);
     // (It strays from its middle by some blocks, and climbs before it goes anywhere.)
     (w.off(fire, l) < SHOWN + 10.0).then(|| (along - SHOWN - 10.0, along + SHOWN + 10.0 + CLIMB + BEND))
+}
+
+/// The first smoke somebody at a place is under, or the one to the spawn.
+fn under(winds: &[(u32, Wind)], fire: &Location, l: &Location) -> u32 {
+    winds.iter().find(|(_, w)| w.off(fire, l) < STRAY).map_or(0, |w| w.0)
 }
 
 /// A lump that has to go on, or to appear.
@@ -139,7 +161,7 @@ struct Hop {
     cell: (i32, i32, i32),
     y: f64,
     top: f64,
-    /// For how many looks it has been where it is.
+    /// For how many looks it has been where it is; the most there is if it is new.
     waited: u64,
 }
 
@@ -163,6 +185,8 @@ pub struct Smoke {
     crumbs: Vec<(u64, i32)>,
     /// What is no part of it.
     other: HashSet<i32>,
+    /// Which of `THICK` it is now.
+    thick: usize,
     /// How high the land and its trees are, by squares of four blocks, and when that was looked up.
     tops: HashMap<(i32, i32), (u64, Option<f64>)>,
     /// Where is still to be looked for what the world kept, one place at each look.
@@ -230,7 +254,7 @@ impl Moulds {
 
 impl Smoke {
     pub fn new() -> Smoke {
-        Smoke { crumbs: Vec::new(), strays: Vec::new(), next: 1, puffs: HashMap::new(), other: HashSet::new(), unswept: Vec::new(), tops: HashMap::new(), moulds: Moulds::default() }
+        Smoke { crumbs: Vec::new(), strays: Vec::new(), next: 1, puffs: HashMap::new(), other: HashSet::new(), unswept: Vec::new(), thick: 0, tops: HashMap::new(), moulds: Moulds::default() }
     }
 
     /// Whether something happens to it in this tick.
@@ -272,23 +296,27 @@ impl Smoke {
         let winds: Vec<(u32, Wind)> = std::iter::once((0, home)).chain(self.strays.iter().map(|s| (s.2, s.1))).collect();
         // With many of them only some are gone through at each look: their lumps rest longer.
         let share = 1 + (winds.len() / AT_ONCE) as u64;
+        self.thick = thickness(self.puffs.len(), self.thick);
+        let (shown, every) = THICK[self.thick];
         let turn = |id: u32| (round + id as u64).is_multiple_of(share);
         let mut kept: HashSet<(u32, i64)> = HashSet::new();
         let mut hops: Vec<Hop> = Vec::new();
         for (id, w) in winds.iter().filter(|w| turn(w.0)) {
             let length = w.length();
-            let spans: Vec<(f64, f64)> = there.iter().filter_map(|p| span(w, &fire, &p.location)).collect();
+            // In a crowd everybody is shown only the one they are under, and not all that pass by.
+            let shown_to: Vec<&Player> = there.iter().copied().filter(|p| self.thick == 0 || under(&winds, &fire, &p.location) == *id).collect();
+            let spans: Vec<(f64, f64)> = shown_to.iter().filter_map(|p| span(w, &fire, &p.location)).collect();
             // One comes after the other at `GAP` and an offset of its own.
             let each = GAP;
             let newest = (round as f64 * HOP / REST as f64 / each).ceil() as i64 + 1;
             for n in newest - (length / each) as i64 - 3..=newest {
                 let s = come(round, n);
-                if !(0.0..length).contains(&s) || !spans.iter().any(|(a, b)| (*a..=*b).contains(&s)) {
+                if n % every != 0 || !(0.0..length).contains(&s) || !spans.iter().any(|(a, b)| (*a..=*b).contains(&s)) {
                     continue;
                 }
                 let (x, up, z) = drift(w, n, s);
                 let at = fire.offset(x, 0.0, z);
-                if !there.iter().any(|p| flat(&at, &p.location) < SHOWN) {
+                if !shown_to.iter().any(|p| flat(&at, &p.location) < shown) {
                     continue;
                 }
                 let old = self.puffs.get(&(*id, n));
@@ -320,7 +348,8 @@ impl Smoke {
                 let cell = (at.x.floor() as i32, y.round() as i32, at.z.floor() as i32);
                 let key = (*id, n);
                 kept.insert(key);
-                let mut waited = REST;
+                // (New ones first, or whoever comes into a crowd would never see any.)
+                let mut waited = u64::MAX;
                 if let Some(p) = self.puffs.get_mut(&key) {
                     (p.y, p.top) = (y, Some(under));
                     waited = round.saturating_sub(p.since);
@@ -334,7 +363,7 @@ impl Smoke {
             }
         }
         // Many players who are lost in different places have a smoke each, and all of that is too
-        // much for a server: whatever waited longest goes on, and the rest when there is time.
+        // much for a server: what is new appears, whatever waited longest goes on, and the rest when there is time.
         hops.sort_by_key(|h| std::cmp::Reverse(h.waited));
         let crowded = hops.len() > MANY;
         for (done, h) in hops.iter().enumerate() {
@@ -345,7 +374,8 @@ impl Smoke {
         }
         // A wind that has turned takes its smoke away bit by bit.
         let turned = |k: &(u32, i64)| winds.iter().all(|(id, _)| *id != k.0);
-        let mut hurry = 2;
+        // (Of many at once more, or they would pile up.)
+        let mut hurry = (self.puffs.keys().filter(|k| turned(k)).count() / 40).max(2) as i32;
         for (_, p) in self.puffs.extract_if(|k, _| {
             if kept.contains(k) || !turn(k.0) && !turned(k) {
                 return false;
@@ -372,7 +402,7 @@ impl Smoke {
     fn hop(&mut self, h: &Hop, now: u64, round: u64, dark: bool, bursts: bool) {
         let n = h.key.1;
         let Ok(entity) = self.moulds.puff(look(n, h.s, h.length), h.to, n, false) else { return };
-        let ember = embers(n, h.s).filter(|_| dark).and_then(|m| self.moulds.puff(m, h.to, n, true).ok());
+        let ember = embers(n, h.s, THICK[self.thick].1).filter(|_| dark).and_then(|m| self.moulds.puff(m, h.to, n, true).ok());
         let Some(old) = self.puffs.insert(h.key, Puff { entity, ember, at: h.cell, y: h.y, top: Some(h.top), since: round }) else { return };
         old.remove();
         if bursts {
@@ -492,5 +522,15 @@ mod tests {
     #[test]
     fn there_are_not_too_many_puffs() {
         assert!(2.0 * SHOWN / GAP + (CLIMB + BEND) / GAP < 86.0);
+        // However many there are, it settles.
+        for all in 1..3000 {
+            let lumps = |is: usize| (all as f64 * THICK[is].0 / SHOWN) as usize / THICK[is].1 as usize;
+            let mut is = 0;
+            for _ in 0..4 {
+                is = thickness(lumps(is), is);
+            }
+            assert_eq!(thickness(lumps(is), is), is, "{all}");
+        }
+        assert_eq!((thickness(60, 0), thickness(480, 0)), (0, 0));
     }
 }
