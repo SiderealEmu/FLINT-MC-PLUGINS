@@ -49,6 +49,8 @@ pub struct Tempest {
     devil: Option<(Location, u64)>,
     /// When the world's weather was last changed by a command, so that it isn't taken for the game's own.
     ordered: u64,
+    /// The game's steps since the start. The server's own count goes on by the clock when `/tick rate` slows the game.
+    steps: u64,
     /// Where all kinds are shown one by one, which is next, and when.
     show: Option<(Location, usize, u64)>,
 }
@@ -277,7 +279,7 @@ impl Tempest {
             Some("thunder") => Some(Kind::Thunderstorm),
             _ => return,
         };
-        self.ordered = server::current_tick();
+        self.ordered = self.steps;
         // It is told seconds, or ticks with a `t`, or days with a `d`.
         let lasts = words.next().and_then(|w| {
             let (n, unit) = w.split_at(w.find(|c: char| c.is_alphabetic()).unwrap_or(w.len()));
@@ -387,6 +389,7 @@ impl Plugin for Tempest {
             rained: Vec::new(),
             devil: None,
             ordered: 0,
+            steps: 0,
             show: None,
         };
         server::set_weather_areas(Dimension::Overworld, Some(&[]))?;
@@ -395,7 +398,7 @@ impl Plugin for Tempest {
         for ask in ["tempest:ask", "seasons:ask", "caldera:ask", "cumulus:ask"] {
             server::publish(ask, "");
         }
-        t.publish(server::current_tick(), true);
+        t.publish(0, true);
         server::publish("testbench:test", include_str!("../data/test_weather.toml"));
         Ok(t)
     }
@@ -415,7 +418,8 @@ impl Plugin for Tempest {
     }
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
-        let now = server::current_tick();
+        self.steps += 1;
+        let now = self.steps;
         let folk = if now % feel::BEAT.min(funnel::BEAT) == 0 { server::online_players() } else { return Outcome::Allow };
         if folk.is_empty() {
             return Outcome::Allow;
@@ -439,7 +443,7 @@ impl Plugin for Tempest {
     }
 
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
-        let now = server::current_tick();
+        let now = self.steps;
         match topic.as_str() {
             "tempest:ask" if from != crate::ID => {
                 server::publish("tempest:here", "");
@@ -513,7 +517,7 @@ impl Plugin for Tempest {
             Weather::Rain => Kind::Rain,
             Weather::Thunder => Kind::Thunderstorm,
         };
-        if server::current_tick() > self.ordered + 5 {
+        if self.steps > self.ordered + 5 {
             let out: Vec<Location> = server::online_players().iter().filter(|p| p.location.dimension == Dimension::Overworld).map(|p| p.location).collect();
             for (at, _) in crowd::groups(&out, TOGETHER) {
                 let kind = kind.over(climate(&server::biome(at.block())), false);

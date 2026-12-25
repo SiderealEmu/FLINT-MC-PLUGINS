@@ -146,7 +146,7 @@ impl Person {
         let day = 1.0 - air.night;
         let storm = self.felt.kind.and_then(|k| k.traits().haze.map(|(h, most)| (h, most * self.felt.strength * if h == Haze::Heat { day } else { 1.0 })));
         let ash = air.ash.iter().map(|a| a.strength * smooth((a.radius - (x - a.x).hypot(z - a.z)) / (a.radius * 0.6).max(1.0))).fold(0.0, f64::max);
-        let (haze, level) = [storm, Some((Haze::Ash, ash * 0.9))].into_iter().flatten().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((self.haze, 0.0));
+        let (haze, level) = [storm, Some((Haze::Ash, ash * 0.75))].into_iter().flatten().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((self.haze, 0.0));
         (haze, if self.roof { level * 0.6 } else { level })
     }
 
@@ -230,8 +230,11 @@ impl Person {
         };
         match self.felt.kind {
             Some(Kind::Sandstorm) => {
-                fly("grain", 0xe0b878, 1.0, 9.0 * s, 0.75, 0.02);
-                fly("puff", 0xcf9f5c, 1.2, 2.2 * s, 0.45, 0.01);
+                // Lighter and darker than the air, or none of it would be seen.
+                fly("grain", 0xf6dfb2, 1.1, 5.0 * s, 0.75, 0.02);
+                fly("grain", 0x7d5220, 1.0, 5.0 * s, 0.7, 0.02);
+                fly("puff", 0xa9793a, 1.3, 1.2 * s, 0.5, 0.01);
+                fly("puff", 0xe6c288, 1.2, 1.0 * s, 0.42, 0.01);
             }
             Some(Kind::Blizzard) => {
                 fly("flake", 0xffffff, 1.0, 9.0 * s, 0.7, 0.18);

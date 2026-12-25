@@ -26,8 +26,8 @@ macro_rules! ogg {
 pub const VANE: &str = "tempest:weather_vane";
 pub const BAROMETER: &str = "tempest:barometer";
 /// What the leaves on the trees look like, each a model `tuft_<name>`, and the colour of one that flies.
-pub const LEAVES: [(&str, u32); 8] =
-    [("green", 0x5c8e2c), ("deep", 0x426e3a), ("pale", 0x7a9e4e), ("lush", 0x3a9e24), ("dry", 0x96903c), ("gold", 0xd08e28), ("rust", 0xba5224), ("pink", 0xecaacc)];
+pub const LEAVES: [(&str, u32); 9] =
+    [("green", 0x5c8e2c), ("deep", 0x426e3a), ("pale", 0x7a9e4e), ("lush", 0x3a9e24), ("dry", 0x96903c), ("gold", 0xd08e28), ("rust", 0xba5224), ("pink", 0xecaacc), ("olive", 0x585d2f)];
 
 /// A clock goes this far for all of it.
 pub const FULL: f64 = 1000.0;
@@ -52,7 +52,7 @@ impl Haze {
     }
     fn colour(self) -> &'static str {
         match self {
-            Haze::Grey => "8a939c",
+            Haze::Grey => "c4ccd4",
             Haze::White => "dbe3ea",
             Haze::Sand => "c9954f",
             Haze::Heat => "e8c88e",
@@ -149,7 +149,7 @@ pub fn content() -> Content {
         .model(CustomModel::new("ring", shape!("ring")).texture("swirl", png!("swirl")))
         .model(CustomModel::new("lid", shape!("lid")).texture("lid", png!("lid")));
     let leaves =
-        [png!("leaves_green"), png!("leaves_deep"), png!("leaves_pale"), png!("leaves_lush"), png!("leaves_dry"), png!("leaves_gold"), png!("leaves_rust"), png!("leaves_pink")];
+        [png!("leaves_green"), png!("leaves_deep"), png!("leaves_pale"), png!("leaves_lush"), png!("leaves_dry"), png!("leaves_gold"), png!("leaves_rust"), png!("leaves_pink"), png!("leaves_olive")];
     for ((name, _), picture) in LEAVES.iter().zip(leaves) {
         c = c.model(CustomModel::new(&format!("tuft_{name}"), shape!("tuft")).texture("leaves", picture));
     }

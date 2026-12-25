@@ -48,6 +48,7 @@ pub fn look(block: &str, biome: &str, season: &Season) -> Option<usize> {
         "birch_leaves" | "pale_oak_leaves" => of("pale"),
         "spruce_leaves" => of("deep"),
         "azalea_leaves" | "flowering_azalea_leaves" => of("green"),
+        _ if biome == "minecraft:swamp" => of("olive"),
         _ => match climate(biome) {
             Climate::Dry => of("dry"),
             Climate::Wet => of("lush"),
@@ -177,6 +178,7 @@ mod tests {
         let name = |b: &str, biome: &str, s: &Season| look(b, biome, s).map(|n| LEAVES[n].0);
         assert_eq!(name("minecraft:oak_leaves[distance=1]", "minecraft:plains", &none), Some("green"));
         assert_eq!(name("minecraft:jungle_leaves", "minecraft:jungle", &none), Some("lush"));
+        assert_eq!(name("minecraft:oak_leaves", "minecraft:swamp", &none), Some("olive"));
         assert_eq!(name("minecraft:cherry_leaves", "minecraft:cherry_grove", &none), Some("pink"));
         assert_eq!(name("minecraft:oak_log", "minecraft:plains", &none), None);
         let autumn = Season { foliage: vec![("minecraft:plains".into(), 0xc8702a)], ..Season::default() };
