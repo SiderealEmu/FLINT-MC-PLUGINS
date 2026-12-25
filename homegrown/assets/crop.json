@@ -1,0 +1,9 @@
+{
+  "textures": {"plant": "plant", "particle": "plant"},
+  "elements": [
+    {"from": [0, 0, 8], "to": [16, 30, 8], "shade": false, "rotation": {"origin": [8, 8, 8], "axis": "y", "angle": 45},
+      "faces": {"north": {"uv": [0, 1, 8, 16], "texture": "#plant"}, "south": {"uv": [0, 1, 8, 16], "texture": "#plant"}}},
+    {"from": [8, 0, 0], "to": [8, 30, 16], "shade": false, "rotation": {"origin": [8, 8, 8], "axis": "y", "angle": 45},
+      "faces": {"east": {"uv": [0, 1, 8, 16], "texture": "#plant"}, "west": {"uv": [0, 1, 8, 16], "texture": "#plant"}}}
+  ]
+}

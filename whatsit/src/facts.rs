@@ -38,7 +38,6 @@ pub type Detail = (String, Option<f32>);
 
 /// What a block is doing. `data` is its data as SNBT, for those that `has_data`.
 pub fn detail(s: &State, data: Option<&str>) -> Option<Detail> {
-    let name = s.id.strip_prefix("minecraft:")?;
     let grown = |oldest: u32| {
         let part = (s.number("age")? as f32 / oldest as f32).min(1.0);
         Some((if part >= 1.0 { "Fully grown".to_string() } else { format!("{:.0}% grown", part * 100.0) }, Some(part)))
@@ -47,7 +46,11 @@ pub fn detail(s: &State, data: Option<&str>) -> Option<Detail> {
         let n = s.number(prop)?;
         Some((format!("{what} {n}/{most}"), Some((n as f32 / most as f32).min(1.0))))
     };
-    match name {
+    // The crops of our plugin Homegrown.
+    if s.id.starts_with("homegrown:") && s.id.ends_with("_seeds") {
+        return grown(3);
+    }
+    match s.id.strip_prefix("minecraft:")? {
         "wheat" | "carrots" | "potatoes" | "melon_stem" | "pumpkin_stem" => grown(7),
         "beetroots" | "nether_wart" | "sweet_berry_bush" => grown(3),
         "cocoa" | "torchflower_crop" => grown(2),
@@ -173,6 +176,7 @@ mod tests {
     fn blocks_say_what_they_do() {
         assert_eq!(say("minecraft:stone", None), None);
         assert_eq!(say("minecraft:wheat[age=7]", None), Some(("Fully grown".into(), Some(1.0))));
+        assert_eq!(say("homegrown:corn_seeds[age=3]", None), Some(("Fully grown".into(), Some(1.0))));
         assert_eq!(say("minecraft:cocoa[age=1,facing=north]", None), Some(("50% grown".into(), Some(0.5))));
         assert_eq!(say("minecraft:composter[level=8]", None).unwrap().0, "Bone meal ready");
         assert_eq!(say("minecraft:cake[bites=3]", None).unwrap().0, "4 of 7 slices");
