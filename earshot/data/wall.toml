@@ -1,0 +1,28 @@
+id = "wall"
+name = "Sounds: wall"
+about = "Do walls and openings change sounds?"
+look = "Use headphones or turn the volume up. You are put into a wooden room in the sky. An anvil, a zombie, a door and steps are heard from the room next door, behind stone. The screen says Normal or Realistic, and it changes every 10 seconds. Listen from where you start, then walk to the opening on the left, stop there, and go through to the red and white target block, where the sounds are made. Use the Tests item to answer; Stop brings you back."
+start = ["/earshot wall"]
+stop = ["earshot stop"]
+answers = ["Yes", "A little", "No"]
+
+[[ask]]
+name = "Wall"
+about = "Where you start: does Realistic sound as if it came from behind a wall?"
+
+[[ask]]
+name = "Opening"
+about = "Do the sounds seem to come through the opening?"
+
+[[ask]]
+name = "Walking"
+about = "Does it get clearer in a natural way as you walk to the opening and through it?"
+
+[[ask]]
+name = "Quality"
+about = "Do the Realistic sounds sound good?"
+answers = ["Good", "Too quiet", "Too muffled", "Crackling or odd", "Doubled"]
+
+[[ask]]
+name = "Verdict"
+about = "Would you want the whole game to sound like this?"
