@@ -225,6 +225,9 @@ impl Saga {
 
     fn write_down(&mut self) {
         self.village.taken.save();
+        if self.village.at_work() {
+            self.village.save();
+        }
         for uuid in std::mem::take(&mut self.dirty) {
             let Some(s) = self.saves.get(&uuid) else { continue };
             if let Err(e) = serde_json::to_string(s).map_err(|e| e.to_string()).and_then(|t| storage::set(&format!("player/{uuid}"), t)) {

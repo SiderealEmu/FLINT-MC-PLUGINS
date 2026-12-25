@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, build. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, build, late. All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -878,12 +878,17 @@ def build(p):
     a, held_now = nell(), held()
     expect(a and abs(a[0] - inn["at"][0]) < 7 and abs(a[2] - inn["at"][2]) < 7 and "shovel" in held_now, f"Nell has moved in ({a}, {held_now[-50:]})")
     expect(p.finish("inn"), "and she is glad")
+    late(p)
+
+
+def late(p):
+    """Somebody who comes when the inn stands (after `build`)."""
     p.run("saga reset", 0.5)
-    p.run("saga goto inn", 0.5)
-    p.run("saga reset", 0.5)
+    p.op.pump(3.0)
     p.finish("wake")
     p.take("first_night")
     p.finish("first_night")
+    p.op.pump(2.0)
     p.talk("nell")
     said = p.through()
     p.page.pick("Farewell", 0.4)
@@ -891,7 +896,7 @@ def build(p):
     p.run("gamerule spawn_mobs true")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "build": build}
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "build": build, "late": late}
 
 
 def main():
