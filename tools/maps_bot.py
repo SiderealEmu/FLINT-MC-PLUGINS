@@ -251,6 +251,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     javabot.setup(host, port, out, {})
     op = join("MapsOp", out)
+    op.pongs = True  # as the game does: the server asks after each full picture, and waits with the next
     op.run("gamemode creative")
     op.run("time set noon")
     x, y, z = (int(v // 1) for v in op.pos)
