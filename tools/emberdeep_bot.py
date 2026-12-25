@@ -32,6 +32,7 @@ from plugin_bot import boss as boss_bars, join  # noqa: E402
 
 RESULTS = []
 X, Y, Z = 8, 60, 8  # the arena in the Nether
+NORTH = 2  # the side of an altar that the player before it sees (the anti-cheat knows it cannot see the top)
 ELITES = {
     "prism_piglin": "piglin", "ash_stalker": "wither_skeleton", "fen_stinger": "bogged", "dune_reaver": "husk", "charwood_burner": "wither_skeleton",
     "silkweaver": "cave_spider", "rift_spawn": "magma_cube", "rimebound": "stray", "gilded_champion": "piglin", "spire_watcher": "enderman",
@@ -86,7 +87,7 @@ def altar(op, name):
 def call(op, name):
     at = altar(op, name)
     hold(op, f"emberdeep:{BOSSES[name][1]}")
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(3.8)
     return at
 
@@ -137,13 +138,13 @@ def altars(op):
     at = altar(op, "pale_abbot")
     hold(op, "emberdeep:ember_sigil")
     op.seen.clear()
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(0.5)
     expect(raw(op, "does not know this sigil"), "an altar refuses another boss's sigil")
     op.run("gamemode survival @s", 0.2)
     hold(op, "emberdeep:pale_sigil")
     op.seen.clear()
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(0.6)
     expect("pale_sigil" not in data(op, "@s", "Inventory"), "the altar takes the sigil")
     op.pump(3.2)
@@ -161,7 +162,7 @@ def altars(op):
     gone = health_of(op, "evoker")
     op.run("difficulty normal", 0.3)
     hold(op, "emberdeep:pale_sigil")
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(3.8)
     expect(here and not gone and health_of(op, "evoker"), "an altar works again after its boss vanished on peaceful")
 
