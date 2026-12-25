@@ -1,9 +1,10 @@
 name = "Maps"
-summary = "A minimap, and a map of the world for your browser"
+summary = "A minimap, a big map with waypoints, one for browsers"
 about = """
-A small map of the land around you, and a web page with the whole world on it, flat or in 3D. The web map needs the server's owner to switch it on.
+A small map of the land around you, a big one that fills the screen, and a web page with the whole world on it, flat or in 3D. The web map needs the server's owner to switch it on.
 """
 adds = [
+  "A map that fills the screen: move it, zoom, set waypoints",
   "A minimap on the screen for Java players who took the server's resource pack",
   "The same map as an item to hold, for everybody else",
   "Your own waypoints",
@@ -13,7 +14,8 @@ start = """
 /minimap turns the map on the screen on or off.
 /minimap item gives you a map to hold (Bedrock players use this one).
 /waypoint add <name> marks where you stand.
-/map gives you the address of the web map. /map hide keeps you off it.
+/map opens the big map. Walking keys or looking about move it, the hotbar zooms, jump opens its menu, sneak closes it.
+/map web gives you the address of the web map. /map hide keeps you off it.
 """
 [[open]]
 name = "Minimap"
@@ -21,7 +23,7 @@ about = "Settings of the small map"
 command = "minimap settings"
 [[open]]
 name = "World map"
-about = "The map for your browser"
+about = "The big map, to move and zoom"
 command = "map"
 icon = "flint_panels:compass"
 [[open]]
