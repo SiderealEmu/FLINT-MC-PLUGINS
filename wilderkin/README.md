@@ -56,7 +56,7 @@ page in the Guide says who.
 
 ## Commands
 
-`/animals` opens the field notes. For operators: `/animals bring <name> [how many] [friend|baby]` and `/animals away`.
+`/animals` opens the field notes. For operators: `/animals bring <name> [how many] [friend|baby] [test]` and `/animals away [test]`. What came with `test` is never saved, and `away test` takes only that: the look tests use it.
 
 ## Other plugins
 
@@ -80,4 +80,4 @@ and which animals are not to come.
 
 ## Tests
 
-`cargo test -p wilderkin`, `tools/wilderkin_bot.py` (Java) and `tools/wilderkin_bedrock.js` on a running server.
+`cargo test -p wilderkin`, `tools/wilderkin_bot.py` (Java; its part `looks` needs `testbench.wasm` beside it) and `tools/wilderkin_bedrock.js` on a running server.
