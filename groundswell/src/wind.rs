@@ -58,7 +58,16 @@ struct Patch {
 
 impl Patch {
     fn share(&self, x: f64, z: f64) -> f64 {
-        let far = (x - self.x).hypot(z - self.z);
+        // (Most places are deep in it or far out of it. `hypot` is slow in WASM.)
+        let (dx, dz) = (x - self.x, z - self.z);
+        let (far, deep) = (dx * dx + dz * dz, self.radius - self.edge);
+        if far >= self.radius * self.radius {
+            return 0.0;
+        }
+        if deep > 0.0 && far <= deep * deep {
+            return self.part;
+        }
+        let far = far.sqrt();
         let t = ((self.radius - far) / self.edge).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t) * self.part
     }
@@ -146,8 +155,12 @@ impl Wind {
 
     /// The same where it is even all over a chunk with this middle.
     pub fn even(&self, x: f64, z: f64) -> Option<f64> {
-        let far = |p: &Patch| (x - p.x).hypot(z - p.z) > p.radius + 16.0;
-        self.patches.iter().all(far).then_some(self.high)
+        let all = |p: &Patch| {
+            let (dx, dz, deep) = (x - p.x, z - p.z, p.radius - p.edge - 16.0);
+            let (far, out) = (dx * dx + dz * dz, p.radius + 16.0);
+            far > out * out || deep > 0.0 && far < deep * deep
+        };
+        self.patches.iter().all(all).then(|| self.high(x, z))
     }
 }
 

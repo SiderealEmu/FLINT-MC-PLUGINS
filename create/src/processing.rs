@@ -14,6 +14,7 @@ use crate::store::{self, Table};
 use crate::world;
 use flint_plugin::prelude::*;
 use std::collections::HashSet;
+use std::rc::Rc;
 use std::sync::OnceLock;
 
 /// A basin's tanks hold 1000 mB each (`SmartFluidTankBehaviour`, two in, two out).
@@ -190,7 +191,21 @@ pub fn fuel_of(item: &str) -> Option<(u8, i32)> {
 // ---------------------------------------------------------------- what is stored
 
 fn stacks(v: &[Stack]) -> String {
-    v.iter().map(|s| format!("{}*{}", s.id, s.count)).collect::<Vec<_>>().join(",")
+    listed(v.iter().map(|s| (s.id.as_str(), s.count)))
+}
+/// `id*count,id*count`. (Put together by hand: a basin is written out several times a second, and
+/// `format!` takes many times as long.)
+fn listed<'a>(v: impl Iterator<Item = (&'a str, u32)>) -> String {
+    let mut out = String::with_capacity(64);
+    for (id, n) in v {
+        if !out.is_empty() {
+            out.push(',');
+        }
+        out.push_str(id);
+        out.push('*');
+        out.push_str(&n.to_string());
+    }
+    out
 }
 fn parse_stacks(s: &str) -> Vec<Stack> {
     s.split(',')
@@ -201,7 +216,7 @@ fn parse_stacks(s: &str) -> Vec<Stack> {
         .collect()
 }
 fn fluids(v: &[(String, u32)]) -> String {
-    v.iter().map(|(f, a)| format!("{f}*{a}")).collect::<Vec<_>>().join(",")
+    listed(v.iter().map(|(f, a)| (f.as_str(), *a)))
 }
 fn parse_fluids(s: &str) -> Vec<(String, u32)> {
     parse_stacks(s).into_iter().map(|s| (s.id, s.count)).collect()
@@ -209,7 +224,7 @@ fn parse_fluids(s: &str) -> Vec<(String, u32)> {
 
 impl Basin {
     pub fn encode(&self) -> String {
-        format!("{}|{}|{}|{}", stacks(&self.inputs), stacks(&self.outputs), fluids(&self.fluids_in), fluids(&self.fluids_out))
+        [stacks(&self.inputs), stacks(&self.outputs), fluids(&self.fluids_in), fluids(&self.fluids_out)].join("|")
     }
     pub fn decode(s: &str) -> Basin {
         let mut p = s.split('|');
@@ -965,7 +980,12 @@ fn axis_vec(a: Axis) -> (i32, i32, i32) {
 
 /// `CrushingWheelControllerBlockEntity.tick` for every pair of wheels.
 fn crushers(c: &mut Create) {
-    let found = controllers(c);
+    // (Where wheels meet changes only with the parts and their speeds.)
+    let now = (c.parts.version(), c.speed.version());
+    if c.crusher_pairs.0 != Some(now) {
+        c.crusher_pairs = (Some(now), Rc::new(controllers(c)));
+    }
+    let found = c.crusher_pairs.1.clone();
     // Gone: what was inside falls out.
     let gone: Vec<Key> = c.crushers.keys().filter(|k| !found.contains_key(k)).copied().collect();
     for k in gone {
@@ -976,7 +996,7 @@ fn crushers(c: &mut Create) {
         }
         drop_stacks(&all, state::block_pos(&k).center());
     }
-    for (k, (facing, crushing_speed)) in found {
+    for (&k, &(facing, crushing_speed)) in found.iter() {
         if !world::loaded(&k) {
             continue;
         }

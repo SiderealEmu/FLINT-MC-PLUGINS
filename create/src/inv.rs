@@ -222,6 +222,8 @@ pub fn max_stack(id: &str) -> u32 {
     STACK
 }
 
+pub const HOPPER: &str = "minecraft:hopper";
+
 /// Vanilla hoppers pointing into one of Create's inventories hand it an item every eight
 /// ticks (a hopper's cooldown): Create's blocks take items from hoppers through their item
 /// handlers. Flint's hoppers only know vanilla containers, so the plugin moves the item.
@@ -241,17 +243,21 @@ pub fn hoppers(c: &mut Create) {
         if !crate::world::loaded(&k) {
             continue;
         }
+        // (Flint tells only of land in play, and machines run on a little beyond it: so now and then
+        // every side is looked at.)
+        let all = c.tick.wrapping_add(crate::plugin::hash(&k)) % 512 == 0;
         for d in Dir::ALL {
             let beside = (k.0, k.1.offset(d));
             // (One of Create's own blocks is no hopper.)
-            if c.parts.contains_key(&beside) || c.vault_of.contains_key(&beside) {
+            if (!all && !c.hoppers.contains(&beside)) || c.parts.contains_key(&beside) || c.vault_of.contains_key(&beside) {
                 continue;
             }
             let at = state::block_pos(&beside);
             let s = server::get_block(at);
-            if crate::world::id(&s) != "minecraft:hopper" || crate::world::prop(&s, "facing") != Some(d.opposite().name()) {
+            if crate::world::id(&s) != HOPPER || crate::world::prop(&s, "facing") != Some(d.opposite().name()) {
                 continue;
             }
+            c.hoppers.insert(beside);
             if crate::world::prop(&s, "enabled") == Some("false") {
                 continue;
             }

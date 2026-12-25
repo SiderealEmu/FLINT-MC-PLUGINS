@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "caldera"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -92,7 +92,7 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "crowd-115",
  "dims-115",
@@ -114,6 +114,13 @@ name = "crowd-115"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.115.0",
+]
+
+[[package]]
+name = "crowd-119"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.119.0",
 ]
 
 [[package]]
@@ -344,14 +351,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.114.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=931c653eceb36e38d5a225b1ee949926098eab4e#931c653eceb36e38d5a225b1ee949926098eab4e"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.115.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=02fc4ae7e3bf9082633926d86ce3e3fe878bdd32#02fc4ae7e3bf9082633926d86ce3e3fe878bdd32"
 dependencies = [
@@ -408,6 +407,14 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
+version = "0.134.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=358405ebbfdf3ba5b734906b28043513fd7e197c#358405ebbfdf3ba5b734906b28043513fd7e197c"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
 version = "0.135.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5c7a59377707651771c53f27569adcf3f63390fa#5c7a59377707651771c53f27569adcf3f63390fa"
 dependencies = [
@@ -422,9 +429,9 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "groundswell"
-version = "0.4.3"
+version = "0.5.0"
 dependencies = [
- "flint-plugin 0.114.0",
+ "flint-plugin 0.134.0",
  "impact",
  "serde",
  "serde_json",
@@ -433,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.33"
+version = "0.1.36"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
@@ -470,10 +477,10 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "heft"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
- "crowd",
- "flint-plugin 0.67.0",
+ "crowd-119",
+ "flint-plugin 0.119.0",
  "impact",
  "serde",
  "toml",
@@ -681,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "pastimes"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",
@@ -734,7 +741,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.18"
+version = "0.1.19"
 dependencies = [
  "crowd",
  "dims",
@@ -850,7 +857,7 @@ dependencies = [
 
 [[package]]
 name = "skywright"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "dims-115",
  "feats-115",
@@ -1066,6 +1073,20 @@ dependencies = [
  "impact",
  "panels",
  "serde",
+ "toml",
+]
+
+[[package]]
+name = "wilderkin"
+version = "0.1.0"
+dependencies = [
+ "crowd-115",
+ "feats-115",
+ "flint-plugin 0.115.0",
+ "impact",
+ "panels-115",
+ "serde",
+ "serde_json",
  "toml",
 ]
 

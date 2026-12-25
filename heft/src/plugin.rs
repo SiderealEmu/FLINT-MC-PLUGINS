@@ -31,6 +31,8 @@ const LOOK: u64 = 2;
 const LOOK_WELL: u64 = 20;
 /// Slower than this along the ground, an item is at rest.
 const STILL: f64 = 0.01;
+/// An item that is no further than this from where it was has not moved.
+const UNMOVED: f64 = 0.004;
 /// Something else moves the item (a fan, a bubble column, a blast) when its speed is this far
 /// from what falling makes of it. Then its weight does not matter for a while.
 const PUSHED: f64 = 0.02;
@@ -43,6 +45,10 @@ const LEAVE: f64 = 60.0;
 const CLOSE: f64 = 16.0;
 /// Whether the game counts something this near the edge of a ball as in it, we can't be sure.
 const EDGE: f64 = 0.001;
+/// Counting the items in a ball costs the game about as much as this many more items in it would,
+/// however few there are. So one larger ball is often counted sooner than two (up to `WIDEST`).
+const PER_COUNT: usize = 100;
+const WIDEST: f64 = 64.0;
 /// At most this many sounds of landing in one tick.
 const THUDS: usize = 4;
 
@@ -89,6 +95,8 @@ struct Item {
     sunk: bool,
     /// Lies on something that is no block, and may move with it.
     aboard: bool,
+    /// When we last saw all there is to know of it (what it holds, where it is).
+    seen: u64,
 }
 
 /// A picked up item on its way to who took it.
@@ -102,6 +110,24 @@ struct Stranger {
     at: Location,
     /// Whether we ever tried to take it on.
     asked: bool,
+    /// It lay still when it was last looked at.
+    lies: bool,
+}
+
+impl Stranger {
+    /// See where it is by now. False when it is gone.
+    fn look(&mut self, id: i32) -> bool {
+        // (What lay still and has no speed is where it was. That is asked for much sooner than all
+        // there is to know of it.)
+        let Some(v) = server::velocity(id) else { return false };
+        let still = v.x.hypot(v.z) < STILL && v.y.abs() < 0.1;
+        if !(still && self.lies) {
+            let Some(e) = server::get_entity(id) else { return false };
+            self.lies = still && self.at.distance(&e.location) < UNMOVED;
+            self.at = e.location;
+        }
+        true
+    }
 }
 
 /// Who sees what: the UUIDs of the players of each edition.
@@ -178,11 +204,22 @@ fn falls(v: Vec3) -> Vec3 {
     Vec3 { x: v.x * 0.98, y: (v.y - 0.04) * 0.98, z: v.z * 0.98 }
 }
 
-/// How many items the game has in there. (None: it did not say.) The numbers have a point, since
-/// a command takes `5` for the middle of that block.
+/// How many items the game has in there. (None: it did not say.)
 fn items_in(ball: &Ball) -> Option<usize> {
+    counted(&server::run_command(&count_in(ball)))
+}
+
+/// The command for it. It is short, since reading it takes the game a third of the time: the place
+/// stands in the selector, and the overworld, where the console is, need not be named.
+fn count_in(ball: &Ball) -> String {
     let at = &ball.middle;
-    counted(&server::run_command(&format!("execute in {} positioned {:.6} {:.6} {:.6} if entity @e[type=item,distance=..{:.6}]", at.dimension.id(), at.x, at.y, at.z, ball.radius)))
+    let there = if at.dimension == Dimension::Overworld { String::new() } else { format!("in {} ", at.dimension.id()) };
+    format!("execute {there}if entity @e[type=item,x={:.6},y={:.6},z={:.6},distance=..{:.6}]", at.x, at.y, at.z, ball.radius)
+}
+
+/// All items in there, without anything else that is. (None: the game did not say.)
+fn all_items(ball: &Ball) -> Option<Vec<Entity>> {
+    server::select(&format!("@e[type=item,distance=..{:.6}]", ball.radius), ball.middle, None).ok()
 }
 
 /// What `execute if entity` answered.
@@ -192,6 +229,23 @@ fn counted(said: &[String]) -> Option<usize> {
         [one] => one.strip_prefix("Test passed. Count: ")?.parse().ok(),
         _ => None,
     }
+}
+
+/// The same ground in fewer balls, where that takes the game less. `items`: how many there are
+/// about in a ball.
+fn joined(balls: Vec<Ball>, items: impl Fn(&Ball) -> usize) -> Vec<Ball> {
+    let mut out: Vec<Ball> = Vec::with_capacity(balls.len());
+    for ball in balls {
+        let better = out.iter().enumerate().find_map(|(i, o)| {
+            let both = o.with(&ball).filter(|b| b.radius <= WIDEST)?;
+            (items(&both) <= items(o) + items(&ball) + PER_COUNT).then_some((i, both))
+        });
+        match better {
+            Some((i, both)) => out[i] = both,
+            None => out.push(ball),
+        }
+    }
+    out
 }
 
 fn chunk_of(l: &Location) -> (i32, i32) {
@@ -362,6 +416,7 @@ impl Heft {
             top: None,
             sunk: false,
             aboard: false,
+            seen: self.now,
         };
         if !rests {
             it.pitch = 50.0 * it.sway.sin();
@@ -441,6 +496,7 @@ impl Heft {
             self.mend(it);
         }
         let ground = server::on_ground(it.id);
+        it.seen = self.now;
         let was = std::mem::replace(&mut it.at, e.location);
         let went = was.distance(&it.at);
         let along = v.x.hypot(v.z);
@@ -514,7 +570,7 @@ impl Heft {
                 it.yaw += it.spin * turn;
             }
         }
-        let rests = ground && it.state != State::Afloat && along < STILL && went < 0.004;
+        let rests = ground && it.state != State::Afloat && along < STILL && went < UNMOVED;
         if rests {
             it.state = State::Resting;
             let under = server::get_block(BlockPos { y: (it.at.y - 0.1).floor() as i32, ..it.at.block() });
@@ -527,21 +583,31 @@ impl Heft {
         true
     }
 
+    /// What an item that lies there holds now, and where. False when it is gone.
+    fn see(&mut self, it: &mut Item, e: &Entity) -> bool {
+        let Some(stack) = &e.item else { return false };
+        it.seen = self.now;
+        if stack.count as u32 != it.count || stack.id != it.kind {
+            self.changed(it, stack);
+        }
+        if it.at.distance(&e.location) > 0.01 {
+            it.at = e.location;
+            it.show();
+        }
+        true
+    }
+
     /// An item that lies there. False when it is gone.
     fn rests(&mut self, it: &mut Item) -> bool {
         let turn = it.turn(self.now);
         if turn % LOOK_WELL == 0 {
             self.mend(it);
         }
-        if it.aboard || turn % LOOK_WELL == 0 {
+        // (Most have been seen with all the others around, see `look_at`.)
+        if it.aboard || self.now > it.seen + LOOK_WELL {
             let Some(e) = server::get_entity(it.id) else { return false };
-            let Some(stack) = &e.item else { return false };
-            if stack.count as u32 != it.count || stack.id != it.kind {
-                self.changed(it, stack);
-            }
-            if it.at.distance(&e.location) > 0.01 {
-                it.at = e.location;
-                it.show();
+            if !self.see(it, &e) {
+                return false;
             }
         }
         if turn % LOOK != 0 {
@@ -614,7 +680,7 @@ impl Heft {
             self.look_who_sees(&players);
             self.places = players.iter().map(|p| p.location).collect();
             self.leave_far(&self.places.clone());
-            self.close = crowd::balls(&self.places, CLOSE);
+            self.close = joined(crowd::balls(&self.places, CLOSE), |ball| self.items.values().filter(|it| ball.middle.distance(&it.at) <= ball.radius).count());
             if now % 20 == 0 {
                 self.wide = crowd::balls(&self.places, REACH);
             }
@@ -635,12 +701,25 @@ impl Heft {
 
     /// Take on the items there that are within `reach` of a player.
     fn look_at(&mut self, ball: Ball, reach: f64) {
-        if !self.nothing_new(&ball, reach == REACH) {
-            self.strangers.retain(|_, s| ball.middle.distance(&s.at) > ball.radius);
-            for e in server::entities_near(ball.middle, ball.radius) {
-                if e.kind == "minecraft:item" && !self.items.contains_key(&e.id) {
-                    self.meet(&e, reach);
+        // Far around, each item is due for a good look anyway: all at once costs less than one by
+        // one. Close by, only when the game has not as many as we know of.
+        if reach == REACH || !self.nothing_new(&ball) {
+            let Some(there) = all_items(&ball) else { return };
+            let seen: HashSet<i32> = there.iter().map(|e| e.id).collect();
+            self.strangers.retain(|id, s| ball.middle.distance(&s.at) > ball.radius || seen.contains(id));
+            let mut items = std::mem::take(&mut self.items);
+            let mut met = Vec::new();
+            for e in &there {
+                match items.get_mut(&e.id) {
+                    // (What moves is looked at every tick.)
+                    Some(it) if it.state == State::Resting => _ = self.see(it, e),
+                    Some(_) => {}
+                    None => met.push(e),
                 }
+            }
+            self.items = items;
+            for e in met {
+                self.meet(e, reach);
             }
             return;
         }
@@ -659,14 +738,18 @@ impl Heft {
     /// An item that is not ours: take it on if it is near enough, and else remember it.
     fn meet(&mut self, e: &Entity, reach: f64) {
         let near = self.near_somebody(&e.location, reach);
-        if near {
+        // (Asked once, it stays a stranger until there is room.)
+        let asked = self.others.contains(&e.id) || self.items.len() >= self.cfg.most && self.strangers.get(&e.id).is_some_and(|s| s.asked);
+        if near && !asked {
             self.adopt(e, false);
         }
         if self.items.contains_key(&e.id) {
             self.strangers.remove(&e.id);
         } else {
-            let asked = near || self.strangers.get(&e.id).is_some_and(|s| s.asked);
-            self.strangers.insert(e.id, Stranger { at: e.location, asked });
+            let was = self.strangers.get(&e.id);
+            let asked = near || was.is_some_and(|s| s.asked);
+            let lies = was.is_some_and(|s| s.at.distance(&e.location) < UNMOVED);
+            self.strangers.insert(e.id, Stranger { at: e.location, asked, lies });
         }
     }
 
@@ -674,40 +757,28 @@ impl Heft {
         self.places.iter().any(|p| p.distance(at) <= reach)
     }
 
-    /// Whether we know every item in there. The game counts them for much less than it takes to
-    /// hand over all that is there, of which most are our own displays. `well`: see first where
-    /// those that are not ours are by now. Without it that waits until the numbers differ, since
-    /// mostly one of them only moved or is gone.
-    fn nothing_new(&mut self, ball: &Ball, well: bool) -> bool {
-        let count = items_in(ball);
-        let known = |heft: &mut Heft, well| {
-            let known = heft.known_in(ball, well);
-            known.is_some() && known == count
-        };
-        known(self, well) || !well && count.is_some() && known(self, true)
+    /// Whether we know every item in there. The game counts them for less than it takes to hand
+    /// them over. If the numbers differ, mostly a stranger only moved or is gone, so see to those
+    /// first.
+    fn nothing_new(&mut self, ball: &Ball) -> bool {
+        let Some(count) = items_in(ball) else { return false };
+        if self.known_in(ball) == Some(count) {
+            return true;
+        }
+        self.strangers.retain(|&id, s| ball.middle.distance(&s.at) > ball.radius + EDGE || s.look(id));
+        self.known_in(ball) == Some(count)
     }
 
     /// How many items we know of in there. (None: one is too near the edge to say.)
-    fn known_in(&mut self, ball: &Ball, well: bool) -> Option<usize> {
+    fn known_in(&self, ball: &Ball) -> Option<usize> {
         let mut count = 0;
         let mut unsure = false;
-        let mut within = |at: &Location| {
+        // (Nobody tells us when a stranger goes or is moved. Then the numbers differ.)
+        for at in self.items.values().map(|it| &it.at).chain(self.strangers.values().map(|s| &s.at)) {
             let far = ball.middle.distance(at);
             unsure |= (far - ball.radius).abs() < EDGE;
             count += (far <= ball.radius) as usize;
-        };
-        self.items.values().for_each(|it| within(&it.at));
-        // (Nobody tells us when these go or are moved.)
-        self.strangers.retain(|&id, s| {
-            if well && ball.middle.distance(&s.at) <= ball.radius + EDGE {
-                match server::get_entity(id) {
-                    Some(e) => s.at = e.location,
-                    None => return false,
-                }
-            }
-            within(&s.at);
-            true
-        });
+        }
         (!unsure).then_some(count)
     }
 
@@ -806,7 +877,7 @@ impl Plugin for Heft {
                 self.adopt(&entity, true);
             }
             if !self.items.contains_key(&entity.id) {
-                self.strangers.insert(entity.id, Stranger { at: entity.location, asked: false });
+                self.strangers.insert(entity.id, Stranger { at: entity.location, asked: false, lies: false });
             }
         }
         Outcome::Allow
@@ -856,6 +927,25 @@ impl Plugin for Heft {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dimension_is_named_but_for_the_overworld() {
+        let ball = |dimension| Ball { middle: Location { dimension, x: 1.5, y: -60.0, z: 3.0, yaw: 0.0, pitch: 0.0 }, radius: 16.0 };
+        assert_eq!(count_in(&ball(Dimension::Overworld)), "execute if entity @e[type=item,x=1.500000,y=-60.000000,z=3.000000,distance=..16.000000]");
+        assert!(count_in(&ball(Dimension::Nether)).starts_with("execute in minecraft:the_nether if entity @e["));
+    }
+
+    #[test]
+    fn balls_are_joined_where_that_is_less_to_count() {
+        let ball = |x: f64| Ball { middle: Location { dimension: Dimension::Overworld, x, y: 0.0, z: 0.0, yaw: 0.0, pitch: 0.0 }, radius: 16.0 };
+        // Few items: one count for both, which holds both.
+        let one = joined(vec![ball(0.0), ball(40.0)], |_| 10);
+        assert_eq!(one.len(), 1);
+        assert!(one[0].holds(&ball(0.0)) && one[0].holds(&ball(40.0)));
+        // Many in between, or far apart: each by itself.
+        assert_eq!(joined(vec![ball(0.0), ball(40.0)], |b| if b.radius > 16.0 { 500 } else { 10 }).len(), 2);
+        assert_eq!(joined(vec![ball(0.0), ball(400.0)], |_| 10).len(), 2);
+    }
 
     #[test]
     fn only_a_clear_answer_counts() {

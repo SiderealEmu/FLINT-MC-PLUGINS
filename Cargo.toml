@@ -1,11 +1,11 @@
 # Official plugins for the Flint Minecraft server. Each member but `crowd`, `dims`, `feats`, `impact`, `panels`, `seas`, `sight`,
-# `titles` and `worlds`, which they share (some of them once more in `newer`, `byways/newer` and `maps/newer`), builds one `.wasm` plugin:
+# `titles` and `worlds`, which they share (some of them once more in `newer`, `byways/newer`, `heft/newer` and `maps/newer`), builds one `.wasm` plugin:
 #
 #     cargo build --release --target wasm32-wasip2
 #
 # puts `target/wasm32-wasip2/release/<name>.wasm` in place to drop into a server's `plugins/`.
 [workspace]
-members = ["armsmaster", "biometitles", "byways", "byways/newer/feats", "byways/newer/panels", "caldera", "compendium", "create", "crowd", "cumulus", "daybreak", "dims", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "feats", "groundswell", "guide", "handiwork", "heft", "homegrown", "horizons", "landmarks", "lastlight", "maps", "maps/newer/dims", "maps/newer/panels", "newer/crowd", "newer/dims", "newer/feats", "newer/panels", "newer/titles", "newer/worlds", "panels", "pangaea", "pastimes", "saga", "seas", "seasons", "sight", "skills", "skywright", "tempest", "testbench", "tidewright", "titles", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wildlands", "worlds"]
+members = ["armsmaster", "biometitles", "byways", "byways/newer/feats", "byways/newer/panels", "caldera", "compendium", "create", "crowd", "cumulus", "daybreak", "dims", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "feats", "groundswell", "guide", "handiwork", "heft", "heft/newer/crowd", "homegrown", "horizons", "landmarks", "lastlight", "maps", "maps/newer/dims", "maps/newer/panels", "newer/crowd", "newer/dims", "newer/feats", "newer/panels", "newer/titles", "newer/worlds", "panels", "pangaea", "pastimes", "saga", "seas", "seasons", "sight", "skills", "skywright", "tempest", "testbench", "tidewright", "titles", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands", "worlds"]
 resolver = "3"
 
 [workspace.dependencies]

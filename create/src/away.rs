@@ -90,7 +90,16 @@ pub fn tick(c: &mut Create) {
         });
         return;
     }
-    let here: HashSet<i32, QuickHash> = server::structures().into_iter().collect();
+    let here = server::structures();
+    // Most of the time all that was here is here, and nothing else, and nobody waits for anything.
+    let as_before = KNOWN.with(|n| {
+        let n = n.borrow();
+        n.away.is_empty() && n.names.len() == here.len() && here.iter().chain(running.iter().map(|r| &r.0)).all(|id| n.names.contains_key(id))
+    });
+    if as_before {
+        return;
+    }
+    let here: HashSet<i32, QuickHash> = here.into_iter().collect();
     let ours: HashSet<i32, QuickHash> = running.iter().map(|r| r.0).collect();
     let mut back: Vec<(i32, i32)> = Vec::new();
     KNOWN.with(|n| {

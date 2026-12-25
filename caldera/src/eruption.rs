@@ -2,8 +2,9 @@
 
 use crate::config::{Config, Spare};
 use crate::feats;
-use crate::flow::{Flow, Ground, Top};
-use crate::land::{Land, Paint};
+use crate::flow::{Flow, Ground, Spill, Top};
+use crate::flung::{Arc, Flung, Landed};
+use crate::land::{Kind, Land, Paint};
 use crate::mountains::Mountain;
 use crate::rng::Rng;
 use crate::show::Scene;
@@ -17,6 +18,12 @@ pub const BEAT: u64 = 4;
 /// How long its smoke takes to go when the blast is over, and its lava to grow cold.
 const WANES: u64 = 2400;
 const COOLS: u64 = 4800;
+/// How long it grows until the great blast, at the longest: a giant one and others.
+const BUILDS: (u64, u64) = (1500, 900);
+/// So many places at most get lava from clots that come down.
+const SPLATS: usize = 500;
+/// The great rock comes down no nearer to a place that stays whole.
+const CLEAR: i32 = 32;
 /// So many rocks are in the air at a time.
 const ROCKS: usize = 24;
 /// So many chunks round the crater stay in play.
@@ -79,6 +86,16 @@ pub struct Eruption {
     lava_a_beat: f64,
     due: f64,
     plume: Plume,
+    flung: Flung,
+    /// So many ticks after its beginning comes the great blast, and whether it has come.
+    builds: u64,
+    burst: bool,
+    /// The next leap of the lava, and when great rocks fly.
+    spurt: u64,
+    boulders: Vec<u64>,
+    splats: usize,
+    /// Where the last great rock came down.
+    pub rock: Option<[i32; 3]>,
 }
 
 pub fn flows(id: u32) -> String {
@@ -100,6 +117,11 @@ fn pack(m: &Mountain, cells: &[Cell]) -> String {
 fn unpack(m: &Mountain, text: &str) -> Vec<Cell> {
     let n: Vec<i32> = text.chars().filter_map(|c| c.to_digit(32).map(|d| d as i32)).collect();
     n.chunks_exact(7).map(|c| Cell { x: c[0] * 32 + c[1] - 512 + m.x, z: c[2] * 32 + c[3] - 512 + m.z, y: c[5] * 32 + c[6] - 512 + m.y, lake: c[4] == 1 }).collect()
+}
+
+/// How strong it is while it grows, from its beginning (0) to the great blast (1): little for long, then more and more.
+fn grown(part: f64) -> f64 {
+    0.08 + 0.57 * part.powf(1.7)
 }
 
 impl Eruption {
@@ -128,6 +150,13 @@ impl Eruption {
             lava_a_beat: 0.0,
             due: 0.0,
             plume: Plume::default(),
+            flung: Flung::default(),
+            builds: 0,
+            burst: false,
+            spurt: 0,
+            boulders: Vec::new(),
+            splats: 0,
+            rock: None,
         })
     }
 
@@ -149,7 +178,12 @@ impl Eruption {
 
     /// Its strength at this moment, 0 to 1.
     pub fn force(&self, now: u64) -> f64 {
-        let part = (now - self.from) as f64 / (self.until - self.from).max(1) as f64;
+        let builds = if self.phase == Phase::Erupts { self.builds } else { 0 };
+        let age = now - self.from;
+        if age < builds {
+            return grown(age as f64 / builds as f64);
+        }
+        let part = (age - builds) as f64 / (self.until - self.from).saturating_sub(builds).max(1) as f64;
         match self.phase {
             Phase::Stirs => 0.0,
             // It comes in waves, and gets less towards the end.
@@ -157,6 +191,16 @@ impl Eruption {
             Phase::Wanes => 0.45 * (1.0 - part).max(0.0),
             Phase::Cools => 0.0,
         }
+    }
+
+    /// Whether the great blast has been.
+    pub fn burst(&self) -> bool {
+        self.burst
+    }
+
+    /// In how many ticks the next great rock flies.
+    pub fn next_rock(&self, now: u64) -> Option<u64> {
+        self.boulders.first().filter(|_| self.phase == Phase::Erupts).map(|at| at.saturating_sub(now))
     }
 
     pub fn lava(&self) -> usize {
@@ -187,13 +231,21 @@ impl Eruption {
                     self.tremor = now + rng.within(160.0, 300.0) as u64;
                 }
                 if now >= self.until {
-                    self.blast(now, &s, rng);
+                    self.begin(now, &s, rng);
                 }
             }
             Phase::Erupts => {
                 let (force, age) = (self.force(now), now - self.from);
                 s.smoke(&mut self.plume, now, force, rng);
                 s.fountain(force, rng);
+                if !self.burst && age >= self.builds {
+                    self.blast(now, &s, rng);
+                }
+                self.leap(now, force, &s, rng);
+                if self.boulders.first().is_some_and(|at| *at <= now) {
+                    self.boulders.remove(0);
+                    self.boulder(now, &s, rng);
+                }
                 if now >= self.rumble {
                     s.sound(self.dimension, "rumble", (0.6 + 0.4 * force) as f32, rng.within(0.8, 1.05) as f32);
                     self.rumble = now + 150;
@@ -206,7 +258,7 @@ impl Eruption {
                     s.lightning(self.dimension, rng);
                 }
                 let most = if self.giant { 0.42 } else { 0.2 };
-                if self.rocks.len() < ROCKS && rng.chance(most * force * if age < 400 { 1.6 } else { 1.0 }) {
+                if self.rocks.len() < ROCKS && rng.chance(most * force * if (self.builds..self.builds + 400).contains(&age) { 1.6 } else { 0.8 }) {
                     self.throw(now, &s, rng);
                 }
                 if cfg.lava {
@@ -244,23 +296,30 @@ impl Eruption {
             }
         }
         self.fly(now, cfg, &s, rng);
+        for l in self.flung.beat(now, &mut self.plume) {
+            if l.boulder { self.crashes(now, &l, &s, rng) } else { self.splat(&l, &s, rng) }
+        }
         self.write_down(false);
-        self.phase != Phase::Cools || !self.cells.is_empty() || !self.rocks.is_empty()
+        self.phase != Phase::Cools || !self.cells.is_empty() || !self.rocks.is_empty() || !self.flung.is_empty()
     }
 
-    /// It begins.
-    fn blast(&mut self, now: u64, s: &Scene, rng: &mut Rng) {
+    /// It begins, with little.
+    fn begin(&mut self, now: u64, s: &Scene, rng: &mut Rng) {
         self.phase = Phase::Erupts;
         let lasts = (s.cfg.minutes * 1200.0 * if self.giant { 1.0 } else { 0.65 }) as u64;
         (self.from, self.until) = (now, now + lasts);
+        self.builds = (lasts / 4).min(if self.giant { BUILDS.0 } else { BUILDS.1 });
         self.rumble = now + 60;
         self.tremor = now + 140;
-        s.sound(self.dimension, "eruption", 1.0, if self.giant { 0.85 } else { 1.0 });
-        s.shake(if self.giant { 3.2 } else { 2.0 }, 70);
-        s.shown_blast(&mut self.plume, now, rng);
-        for _ in 0..if self.giant { 12 } else { 6 } {
-            self.throw(now, s, rng);
+        self.spurt = now;
+        let blast = now + self.builds;
+        self.boulders = vec![blast + 16];
+        if self.giant {
+            let left = (lasts - self.builds) as f64;
+            self.boulders.extend([0.3, 0.6].map(|part| blast + (left * (part + rng.within(-0.08, 0.08))) as u64));
         }
+        s.sound(self.dimension, "eruption", 0.35, 1.4);
+        s.shake(0.8, 40);
         let big = self.m.kind.radius() / 101.0;
         let amount = 7500.0 * s.cfg.amount * big * if self.giant { 1.0 } else { 0.5 };
         let reach = s.cfg.reach;
@@ -272,20 +331,201 @@ impl Eruption {
             let r = self.m.kind.radius() * rng.within(0.32, 0.6);
             let at = (self.m.x + (a.cos() * r) as i32, self.m.z + (a.sin() * r) as i32);
             let reach = reach - r as i32;
-            let from = now + (lasts as f64 * rng.within(0.05, 0.3)) as u64;
+            let from = blast + (lasts as f64 * rng.within(0.03, 0.22)) as u64;
             vents.push(Vent { from, flow: Flow::new(at, reach, (amount * 0.45 / sides as f64) as i32, 2.4), side: Some(at) });
         }
         self.vents = vents;
-        self.lava_a_beat = amount / (lasts as f64 * 0.75 / BEAT as f64);
+        self.lava_a_beat = amount / (lasts as f64 * 0.7 / BEAT as f64);
+    }
+
+    /// It has grown until it bursts.
+    fn blast(&mut self, now: u64, s: &Scene, rng: &mut Rng) {
+        self.burst = true;
+        s.sound(self.dimension, "eruption", 1.0, if self.giant { 0.85 } else { 1.0 });
+        s.shake(if self.giant { 3.2 } else { 2.0 }, 70);
+        s.shown_blast(&mut self.plume, now, rng);
+        s.spurt(&mut self.flung, self.dimension, now, if self.giant { 80 } else { 40 }, if self.giant { 85.0 } else { 50.0 }, rng);
+        for _ in 0..if self.giant { 12 } else { 6 } {
+            self.throw(now, s, rng);
+        }
+        self.spurt = now + 50;
+    }
+
+    /// Lava leaps out of the crater again and again: at first a few drops now and then.
+    fn leap(&mut self, now: u64, force: f64, s: &Scene, rng: &mut Rng) {
+        if now < self.spurt {
+            return;
+        }
+        let much = if self.giant { 1.0 } else { 0.65 };
+        let n = ((3.0 + 36.0 * force) * much * rng.within(0.75, 1.25)).round() as usize;
+        s.spurt(&mut self.flung, self.dimension, now, n.max(1), (12.0 + 52.0 * force) * much.sqrt() * rng.within(0.8, 1.15), rng);
+        if !self.burst {
+            s.sound(self.dimension, "eruption", (0.25 + 0.6 * force) as f32, (1.6 - 0.6 * force) as f32);
+            s.shake(0.3 + 1.6 * force, 18);
+        }
+        self.spurt = now + (rng.within(0.8, 1.2) * (90.0 - 52.0 * force)) as u64;
+    }
+
+    /// A clot of lava has come down: here and there it goes on burning.
+    fn splat(&mut self, l: &Landed, s: &Scene, rng: &mut Rng) {
+        let [x, y, z] = l.at;
+        let at = Location::in_dimension(self.dimension, x, y, z);
+        if self.m.away(&at) < self.m.kind.crater() {
+            return;
+        }
+        s.splash(at);
+        let (x, z) = (x.floor() as i32, z.floor() as i32);
+        if !s.cfg.lava || self.splats >= SPLATS || self.phase != Phase::Erupts || self.land.off(x, z) <= 12 || !rng.chance(0.4) {
+            return;
+        }
+        self.land.look_near(y as i32);
+        let mut paint = Paint::default();
+        for (dx, dz) in [(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)].into_iter().take(1 + rng.below(4) as usize) {
+            let (x, z) = (x + dx, z + dz);
+            if let Some(c) = self.land.at(x, z).filter(|c| c.top == Top::Solid && (c.y - y as i32).abs() < 12) {
+                let spill = Spill { x, z, from: c.y + 1, to: c.y + 1, quenched: false, lake: false };
+                self.land.take(&spill, &mut paint, rng);
+                self.cells.push(Cell { x, y: c.y + 1, z, lake: false });
+                self.splats += 1;
+            }
+        }
+        paint.put(self.dimension, false);
+        self.land.forget(x, z);
+    }
+
+    /// Where a great rock is to come down: on open land where somebody sees it, but on nobody.
+    fn target(&mut self, s: &Scene, rng: &mut Rng) -> Option<[f64; 3]> {
+        let foot = self.m.kind.radius();
+        let mut best: Option<(f64, [f64; 3])> = None;
+        for _ in 0..28 {
+            let (sin, cos) = rng.within(0.0, TAU).sin_cos();
+            let far = foot * rng.within(1.0, 1.8);
+            let (x, z) = (self.m.x + (cos * far) as i32, self.m.z + (sin * far) as i32);
+            if !server::is_loaded(self.land.pos(x, self.m.y, z)) || self.land.off(x, z) < CLEAR {
+                continue;
+            }
+            let Some(y) = server::highest_block(self.dimension, x, z) else { continue };
+            let at = Location::in_dimension(self.dimension, x as f64 + 0.5, y as f64 + 1.0, z as f64 + 0.5);
+            let near = s.players.iter().map(|p| p.location.distance(&at)).fold(400.0, f64::min);
+            if near < 16.0 {
+                continue;
+            }
+            let wet = server::get_block(self.land.pos(x, y, z)).starts_with("minecraft:water");
+            let good = -(near - 45.0).abs() - if wet { 90.0 } else { 0.0 };
+            if best.is_none_or(|b| good > b.0) {
+                best = Some((good, [at.x, at.y, at.z]));
+            }
+        }
+        best.map(|b| b.1)
+    }
+
+    /// A rock as large as a house shoots out.
+    fn boulder(&mut self, now: u64, s: &Scene, rng: &mut Rng) {
+        let Some(to) = self.target(s, rng) else { return };
+        let (cx, cz) = (to[0] as i32 >> 4, to[2] as i32 >> 4);
+        self.land.hold((-1..=1).flat_map(|x| (-1..=1).map(move |z| (cx + x, cz + z))));
+        let (x, _, z) = s.middle();
+        let (ticks, size) = if self.giant { (136.0, 3.8) } else { (116.0, 2.6) };
+        self.flung.boulder(now, [x, s.rim() - 6.0, z], to, ticks, size, rng);
+        s.sound(self.dimension, "eruption", 1.0, 1.15);
+        s.shake(1.8, 40);
+        s.spurt(&mut self.flung, self.dimension, now, 8, 50.0, rng);
+    }
+
+    /// And comes down: a hole in the land, and in it the rock.
+    fn crashes(&mut self, now: u64, l: &Landed, s: &Scene, rng: &mut Rng) {
+        let at = Location::in_dimension(self.dimension, l.at[0], l.at[1], l.at[2]);
+        let (x, y, z) = (at.x.floor() as i32, at.y as i32, at.z.floor() as i32);
+        let close: Vec<Player> = s.players.iter().filter(|p| p.location.distance(&at) < 24.0).cloned().collect();
+        s.crash(at, l.size);
+        self.rock = Some([x, y, z]);
+        // (It breaks nothing by itself, but whoever is there feels it.)
+        server::explode(at, 2.5 * l.size as f32, false, false);
+        if s.cfg.rocks_break && self.land.off(x, z) > CLEAR / 2 {
+            self.land.look_near(y);
+            let paint = self.hole(x, z, l.size, rng);
+            paint.put(self.dimension, true);
+            let mut paint = Paint::default();
+            for _ in 0..14 {
+                let (sin, cos) = rng.within(0.0, TAU).sin_cos();
+                let far = l.size * rng.within(2.6, 5.0);
+                self.land.scorch(x + (cos * far) as i32, y, z + (sin * far) as i32, 0.7, &mut paint, rng);
+            }
+            paint.put(self.dimension, false);
+            for (dx, dz) in [(-8, -8), (8, -8), (-8, 8), (8, 8)] {
+                self.land.forget(x + dx, z + dz);
+            }
+        }
+        for _ in 0..12 {
+            let (sin, cos) = rng.within(0.0, TAU).sin_cos();
+            let out = rng.within(0.1, 0.35);
+            let arc = Arc { from: [at.x, at.y + 1.0, at.z], speed: [cos * out, Arc::leap(rng.within(5.0, 16.0)), sin * out] };
+            self.flung.clot(now, self.dimension, arc, at.y - 30.0, rng.within(0.5, 1.2), rng);
+        }
+        for p in close {
+            if server::get_player(p.id).is_some_and(|p| p.health > 0.0) {
+                feats::give(&p, "caldera:rock");
+            }
+        }
+    }
+
+    fn hole(&mut self, x: i32, z: i32, size: f64, rng: &mut Rng) -> Paint {
+        let mut paint = Paint::default();
+        let Some(middle) = self.land.at(x, z).filter(|c| c.top == Top::Solid) else { return paint };
+        // (Half as wide again as the rock, which lies in it up to its middle.)
+        let (wide, rock) = (size * 2.1, size * 1.3);
+        let deep = wide * 0.55;
+        let reach = wide.ceil() as i32;
+        for (dx, dz) in (-reach..=reach).flat_map(|dx| (-reach..=reach).map(move |dz| (dx, dz))) {
+            let off = (dx as f64).hypot(dz as f64) / wide + rng.within(-0.06, 0.06);
+            let (bx, bz) = (x + dx, z + dz);
+            if off >= 1.0 {
+                continue;
+            }
+            let Some(c) = self.land.at(bx, bz).filter(|c| c.top == Top::Solid) else { continue };
+            let floor = c.y - (deep * (1.0 - off * off)) as i32;
+            for y in floor..=c.y + 14 {
+                match self.land.kind_at(bx, y, bz) {
+                    None | Some(Kind::Kept) => break,
+                    Some(Kind::Air) => {}
+                    Some(_) if y == floor => paint.set(bx, y, bz, ["minecraft:blackstone", "minecraft:basalt", "minecraft:basalt", "minecraft:coarse_dirt", "minecraft:magma_block"][rng.below(5) as usize]),
+                    Some(_) => paint.set(bx, y, bz, "minecraft:air"),
+                }
+            }
+        }
+        let lies = middle.y as f64 - deep + rock * 0.8;
+        let reach = rock.ceil() as i32;
+        for (dx, dy, dz) in (-reach..=reach).flat_map(|dx| (-reach..=reach).flat_map(move |dy| (-reach..=reach).map(move |dz| (dx, dy, dz)))) {
+            let y = lies.round() as i32 + dy;
+            let off = ((dx * dx + dy * dy + dz * dz) as f64).sqrt() / rock + rng.within(-0.05, 0.05);
+            if off > 1.0 || matches!(self.land.kind_at(x + dx, y, z + dz), None | Some(Kind::Kept)) {
+                continue;
+            }
+            // What came from so deep down is worth a look inside.
+            let block = match (off < 0.62, rng.below(100)) {
+                (true, 0..=17) => "minecraft:gold_ore",
+                (true, 18..=33) => "minecraft:iron_ore",
+                (true, 34..=39) => "minecraft:diamond_ore",
+                (true, 40..=69) => "minecraft:magma_block",
+                (false, 0..=17) => "minecraft:magma_block",
+                (false, 18..=34) => "minecraft:smooth_basalt",
+                (false, 35..=59) => "minecraft:basalt",
+                _ => "minecraft:blackstone",
+            };
+            paint.set(x + dx, y, z + dz, block);
+        }
+        paint
     }
 
     /// The lava goes on.
     fn pour(&mut self, now: u64, s: &Scene, rng: &mut Rng) {
+        // (As long as it grows only a little comes.)
+        let much = if self.burst { 1.0 } else { 0.3 };
         let open = self.vents.iter().filter(|v| v.from <= now && !v.flow.over()).count();
         if open == 0 {
             return;
         }
-        self.due = (self.due + self.lava_a_beat).min(60.0);
+        self.due = (self.due + self.lava_a_beat * much).min(60.0);
         let each = (self.due / open as f64) as usize;
         if each == 0 {
             return;
@@ -312,7 +552,7 @@ impl Eruption {
                     self.cells.extend((spill.from..=spill.to).map(|y| Cell { x: spill.x, y, z: spill.z, lake: spill.lake }));
                 } else if rng.chance(0.12) {
                     let at = Location::in_dimension(self.dimension, spill.x as f64 + 0.5, spill.to as f64 + 1.2, spill.z as f64 + 0.5);
-                    let _ = server::spawn_particle("caldera:steam{color:[0.9,0.9,0.9],scale:0.6}", at, 1, Vec3 { x: 0.3, y: 0.2, z: 0.3 }, 0.03, None);
+                    let _ = server::spawn_particle("minecraft:large_smoke", at, 3, Vec3 { x: 0.3, y: 0.2, z: 0.3 }, 0.03, None);
                     server::play_sound("minecraft:block.lava.extinguish", at, 0.8, rng.within(0.7, 1.1) as f32, None);
                 }
             }
@@ -501,6 +741,7 @@ impl Eruption {
             server::remove_entity(r.entity);
         }
         self.plume.clear();
+        self.flung.clear();
         if self.phase == Phase::Erupts {
             self.write_down(true);
         }
@@ -517,6 +758,12 @@ impl Eruption {
 mod tests {
     use super::*;
     use crate::mountains;
+
+    #[test]
+    fn it_grows_until_the_blast() {
+        let all: Vec<f64> = (0..=10).map(|i| grown(i as f64 / 10.0)).collect();
+        assert!(all.windows(2).all(|w| w[0] < w[1]) && all[0] < 0.1 && all[5] < 0.3 && all[10] < 0.7, "{all:?}");
+    }
 
     #[test]
     fn lava_is_read_as_it_was_written() {
