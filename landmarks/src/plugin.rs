@@ -157,12 +157,17 @@ impl Plugin for Landmarks {
     // ---------- gear ----------
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        let own = item.as_ref().is_some_and(|i| i.id.starts_with("landmarks:"));
+        // A compass is for the stone itself, and who sneaks wants to build.
+        let touches = hand == Hand::MainHand && !player.sneaking && item.as_ref().is_none_or(|i| i.id != "minecraft:compass");
+        if !own && !touches {
+            return Outcome::Allow;
+        }
         let clicked = block.map(server::get_block);
-        if let Some(pos) = block.filter(|_| clicked.as_deref() == Some("minecraft:lodestone")) {
-            // A compass is for the stone itself, and who sneaks wants to build.
-            if hand == Hand::MainHand && !player.sneaking && item.as_ref().is_none_or(|i| i.id != "minecraft:compass") && self.fight.touch_seal(&player, pos) {
-                return Outcome::Cancel;
-            }
+        if let Some(pos) = block.filter(|_| touches && clicked.as_deref() == Some("minecraft:lodestone"))
+            && self.fight.touch_seal(&player, pos)
+        {
+            return Outcome::Cancel;
         }
         let Some(item) = item else { return Outcome::Allow };
         let Some(name) = item.id.strip_prefix("landmarks:") else { return Outcome::Allow };
@@ -209,16 +214,18 @@ impl Plugin for Landmarks {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.beat += 1;
-        let players = server::online_players();
-        self.fight.beat(self.beat, server::current_tick(), &players);
+        let now = server::current_tick();
+        let round = self.beat % 50 == 25;
+        let players = if round || self.fight.needs_players(self.beat, now) { server::online_players() } else { Vec::new() };
+        self.fight.beat(self.beat, now, &players);
         if self.beat.is_multiple_of(20) {
             self.look_at_players(&players);
             // Now and then without new land too: an operator may have placed a building.
             self.works.fresh |= self.beat.is_multiple_of(200);
             self.works.look(&self.config.moving, &mut self.rng);
         }
-        if self.beat % 50 == 25 {
-            self.mender.look(&players, server::current_tick());
+        if round {
+            self.mender.look(&players, now);
         }
         Outcome::Allow
     }

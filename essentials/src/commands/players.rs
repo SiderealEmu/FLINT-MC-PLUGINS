@@ -347,7 +347,7 @@ pub fn list(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
         groups.push((r.into(), Vec::new()));
     }
     for p in &players {
-        let rank = e.cfg.chat.ranks.iter().position(|r| p.has_permission(&format!("essentials.rank.{}", r.name))).unwrap_or(groups.len() - 1);
+        let rank = e.rank(p).unwrap_or(groups.len() - 1);
         let away = if e.online.get(&p.uuid).is_some_and(|s| s.afk.is_some()) { "§7[away] " } else { "" };
         let hidden = if e.hidden(&p.uuid) { "§8[hidden] " } else { "" };
         groups[rank].1.push(format!("{hidden}{away}§f{}§r", e.display(p)));

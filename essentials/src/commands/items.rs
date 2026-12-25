@@ -110,11 +110,14 @@ pub fn itemlore(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     Ok(())
 }
 
-pub fn enchant(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
+pub fn enchant(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let typed = a.first().ok_or(Fail::Usage)?;
     // Vanilla's own form: /enchant <players> <enchantment> [level].
     if typed.starts_with('@') || (a.len() >= 2 && items::enchantment(typed).is_none() && items::enchantment(&a[1]).is_some()) {
         let line = format!("enchant {}", a.join(" "));
+        if !e.games_own(&line) {
+            return Err("This server has only /enchant <enchantment> [level], for what you hold".into());
+        }
         match &ctx.who {
             Some(p) => server::run_command_as(p.id, &format!("execute run {line}")),
             None => server::run_command(&format!("execute run {line}")).iter().for_each(|l| ctx.say(l)),

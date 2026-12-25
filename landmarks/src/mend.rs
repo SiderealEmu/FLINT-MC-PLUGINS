@@ -101,6 +101,11 @@ impl Mender {
 
     /// Look whether somebody is at an Elder Tree that was not looked after yet.
     pub fn look(&mut self, players: &[Player], now: u64) {
+        // Hardly ever is anybody at one, and to ask that of all in one command costs far less
+        // than a command for each.
+        if players.is_empty() || !fight::anyone_in("elder_tree") {
+            return;
+        }
         for p in players.iter().filter(|p| p.location.dimension == Dimension::Overworld) {
             let here = p.location.block();
             let known = |(at, until): &(BlockPos, u64)| *until > now && (at.x - here.x).abs().max((at.z - here.z).abs()) < 100;

@@ -119,17 +119,19 @@ def fell(op, f, blow=100):
 
 
 def seals(op):
+    # The server refuses sides that the player cannot see: the top is above their eyes.
+    NORTH = 2
     arena(op)
     op.run("advancement revoke @s everything", 0.2)
     f = FOES[1]
     at = seal(op, f["id"])
     hold(op, "minecraft:air")
     op.run("deop MarkOp", 0.3) if False else None
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(3.8)
     expect(there(op, "landmarks:" + f["id"]) and raw(op, "You are seen"), "a touched seal wakes its boss, which says its line")
     op.seen.clear()
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(0.4)
     expect(raw(op, "awake here already"), "one at a time")
     op.run("gamemode spectator @s", 0.1)
@@ -138,13 +140,13 @@ def seals(op):
     op.run("gamemode survival @s", 0.2)
     tough(op)
     op.seen.clear()
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(3.8)
     expect(there(op, "landmarks:" + f["id"]), "and can be woken again at once")
     op.run("gamemode creative @s", 0.1)
     expect(fell(op, f), "it falls")
     op.seen.clear()
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(0.4)
     expect(raw(op, "will be back in 5 days"), "after a win the seal sleeps for five days")
     op.run("difficulty peaceful", 0.4)
@@ -154,7 +156,7 @@ def seals(op):
     op.run(f"tp @s {X + 200} {Y} {Z} 0 0", 0.3)
     at = seal(op, "undefeated")
     op.seen.clear()
-    op.use_on(*at)
+    op.use_on(*at, NORTH)
     op.pump(0.4)
     expect(raw(op, "too peaceful"), "nothing answers on peaceful")
     op.run("difficulty normal", 0.2)

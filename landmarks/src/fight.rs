@@ -17,6 +17,8 @@ const ACT: u64 = 10;
 /// How far from its home a foe goes, and how far around that players are in the fight.
 const LEASH: f64 = 24.0;
 const ARENA: f64 = 40.0;
+/// How far around each player foes are looked for that nobody woke.
+const SEARCH: f64 = 56.0;
 /// How near a player has to come before a champion minds.
 const NOTICE: f64 = 18.0;
 /// Ticks without anyone to fight before a boss goes back to sleep and a champion recovers.
@@ -226,14 +228,25 @@ fn at_home(seal: BlockPos, foe: usize) -> bool {
     is_in(&seal.center(), place.id)
 }
 
+/// What a command asks to know whether it runs in the room of a place.
+fn in_room(place: &str) -> String {
+    format!("if predicate {{type:\"minecraft:location_check\",predicate:{{structures:\"landmarks:{place}\"}}}}")
+}
+
+/// Whether any player is in the room of a place of this kind.
+pub fn anyone_in(place: &str) -> bool {
+    server::run_command(&format!("execute at @a {}", in_room(place))).iter().any(|l| l.contains("passed"))
+}
+
 /// Whether a spot is in the room of a place, from its lowest to its highest block.
 pub fn is_in(at: &Location, place: &str) -> bool {
     let ask = format!(
-        "execute in {} positioned {:.1} {:.1} {:.1} if predicate {{type:\"minecraft:location_check\",predicate:{{structures:\"landmarks:{place}\"}}}}",
+        "execute in {} positioned {:.1} {:.1} {:.1} {}",
         at.dimension.id(),
         at.x,
         at.y,
-        at.z
+        at.z,
+        in_room(place)
     );
     server::run_command(&ask).iter().any(|l| l.contains("passed"))
 }
@@ -257,7 +270,17 @@ impl Fight {
         self.bars.retain(|(p, _)| *p != player);
     }
 
-    /// Every two ticks.
+    /// Whether this beat asks where the players are. Most do not, and to be told of all of them
+    /// is what a beat costs most.
+    pub fn needs_players(&self, beat: u64, now: u64) -> bool {
+        beat.is_multiple_of(20)
+            || (beat.is_multiple_of(ACT / 2) && !self.live.is_empty())
+            || self.waking.iter().any(|w| w.due <= now)
+            || self.live.values().any(|l| l.steps.iter().any(|s| s.0 <= now))
+            || self.bursts.iter().any(|b| b.due <= now && matches!(b.by, By::Foe(_)))
+    }
+
+    /// Every two ticks. `players` may be empty when `needs_players` says no.
     pub fn beat(&mut self, beat: u64, now: u64, players: &[Player]) {
         for w in self.waking.extract_if(.., |w| w.due <= now).collect::<Vec<_>>() {
             self.wake(w.foe, w.seal, players);
@@ -294,11 +317,13 @@ impl Fight {
 
     /// Find those that live in a place, or came back with their chunk.
     pub fn search(&mut self, players: &[Player]) {
-        for p in players {
-            for e in server::entities_near(p.location, 56.0) {
+        let places: Vec<Location> = players.iter().map(|p| p.location).collect();
+        for b in crowd::balls(&places, SEARCH) {
+            for e in server::entities_near(b.middle, b.radius) {
                 if let Some(foe) = foes::of(&e.kind)
                     && e.health > 0.0
                     && !self.live.contains_key(&e.id)
+                    && places.iter().any(|p| p.distance(&e.location) <= SEARCH)
                 {
                     self.meet(&e, foe);
                 }
