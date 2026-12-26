@@ -1,4 +1,4 @@
-{"elements": [
+{"flint:reach": 256, "elements": [
 {"from": [3.206, 0, -16], "to": [12.794, 16, -16], "faces": {"north": {"uv": [0, 0, 4, 16], "texture": "#swirl"}, "south": {"uv": [4, 0, 0, 16], "texture": "#swirl"}}},
 {"from": [-16, 0, 3.206], "to": [-16, 16, 12.794], "faces": {"west": {"uv": [0, 0, 4, 16], "texture": "#swirl"}, "east": {"uv": [4, 0, 0, 16], "texture": "#swirl"}}},
 {"from": [3.206, 0, 32], "to": [12.794, 16, 32], "faces": {"south": {"uv": [0, 0, 4, 16], "texture": "#swirl"}, "north": {"uv": [4, 0, 0, 16], "texture": "#swirl"}}},

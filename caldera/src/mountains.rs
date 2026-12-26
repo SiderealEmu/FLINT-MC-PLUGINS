@@ -24,10 +24,11 @@ impl Kind {
     }
 
     /// The structure it is built as.
-    pub fn structure(self) -> &'static str {
+    /// The folder of its pieces.
+    pub fn pieces(self) -> &'static str {
         match self {
-            Kind::Great => "caldera:volcano",
-            Kind::Lesser => "caldera:lesser_volcano",
+            Kind::Great => "great",
+            Kind::Lesser => "lesser",
         }
     }
 

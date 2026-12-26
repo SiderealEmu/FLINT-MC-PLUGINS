@@ -3,6 +3,7 @@
 use crate::config::{self, Config, Spare};
 use crate::eruption::{BEAT, Eruption, Phase, flows};
 use crate::mountains::{self, Kind, Mountain};
+use crate::raise::{self, Raise};
 use crate::rng::Rng;
 use crate::show::Scene;
 use crate::smoke::Plume;
@@ -20,15 +21,6 @@ const WARNS_SOON: u64 = 300;
 /// How far round its fire Saga's village is spared.
 const HEARTH: i32 = 90;
 const HOUR: f64 = 72_000.0;
-
-/// A volcano that an operator raises, once the land for it is there.
-struct Raise {
-    kind: Kind,
-    at: BlockPos,
-    chunks: Vec<ChunkPos>,
-    /// How strongly it is to erupt then, if at all.
-    then: Option<bool>,
-}
 
 pub struct Caldera {
     cfg: Config,
@@ -238,13 +230,12 @@ impl Caldera {
         let r = if kind == Kind::Great { 9 } else { 6 };
         let chunks: Vec<ChunkPos> = (-r..=r).flat_map(|x| (-r..=r).map(move |z| ChunkPos { dimension: at.dimension, x: cx + x, z: cz + z })).collect();
         server::hold_chunks(&chunks)?;
-        self.raises.push(Raise { kind, at, chunks, then });
+        self.raises.push(Raise::new(kind, at, chunks, then, &mut self.rng));
         Ok(format!("A volcano rises around {}, {}, about {far:.0} blocks from here.", at.x, at.z))
     }
 
-    /// The land for a volcano is there.
-    fn risen(&mut self, r: Raise) {
-        let done = server::place_structure(r.kind.structure(), r.at);
+    /// A volcano stands, or could not be built.
+    fn risen(&mut self, r: Raise, done: Result<(), String>) {
         let middle = Location::in_dimension(r.at.dimension, r.at.x as f64, r.at.y as f64, r.at.z as f64);
         mountains::look(&mut self.known, middle);
         let new = self.known.iter().filter(|m| m.away(&middle) < 60.0 && m.dimension == r.at.dimension.id()).max_by_key(|m| m.id).cloned();
@@ -427,7 +418,16 @@ impl Plugin for Caldera {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.beat += 1;
-        let look = self.beat % 25 == 0;
+        // A little at a time.
+        let builds = self.raises.iter().position(Raise::builds);
+        if let Some(n) = builds
+            && self.raises[n].go_on()
+        {
+            let r = self.raises.remove(n);
+            self.risen(r, Ok(()));
+        }
+        // (What is only half built is not looked for.)
+        let look = self.beat % 25 == 0 && builds.is_none();
         // A volcano that sleeps smokes a little.
         let smokes = self.beat % 3 == 0 && !self.known.is_empty();
         if self.now.is_none() && !look && !smokes {
@@ -467,9 +467,35 @@ impl Plugin for Caldera {
     }
 
     fn on_chunks_ready(&mut self, chunks: Vec<ChunkPos>) -> Outcome {
-        if let Some(n) = self.raises.iter().position(|r| r.chunks == chunks) {
+        if let Some(n) = self.raises.iter().position(|r| r.chunks == chunks)
+            && let Err(e) = self.raises[n].begin()
+        {
             let r = self.raises.remove(n);
-            self.risen(r);
+            self.risen(r, Err(e));
+        }
+        Outcome::Allow
+    }
+
+    fn run_job(name: String, input: Vec<u8>) -> Result<Vec<u8>, String> {
+        if name == raise::JOB { raise::job(&input) } else { Err(format!("no job {name}")) }
+    }
+
+    fn on_job_progress(&mut self, job: u32, _name: String, data: Vec<u8>) -> Outcome {
+        if let Some(r) = self.raises.iter_mut().find(|r| r.is(job)) {
+            r.more(data);
+        }
+        Outcome::Allow
+    }
+
+    fn on_job_done(&mut self, job: u32, _name: String, end: Result<Vec<u8>, String>) -> Outcome {
+        if let Some(n) = self.raises.iter().position(|r| r.is(job)) {
+            match end {
+                Ok(_) => self.raises[n].whole(),
+                Err(e) => {
+                    let r = self.raises.remove(n);
+                    self.risen(r, Err(e));
+                }
+            }
         }
         Outcome::Allow
     }

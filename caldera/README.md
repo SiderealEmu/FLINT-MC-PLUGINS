@@ -67,6 +67,7 @@ Land that is there already gets no volcanoes by itself. It needs a Flint with pl
   What has been up for a while glides on instead. What is far off is drawn nearer and smaller, on the same line, so that the haze at the
   end of a player's view does not swallow the cloud.
 - `flung.rs`: clots of lava and great rocks are models as well, that glide along an arc worked out when they start.
+- `raise.rs`: a volcano raised by a command is read and cut up on another core and put into the world a few cubes at a time.
 - `eruption.rs` is the course of one, `show.rs` what is seen and heard. Where lava lies is written down, so it grows cold after a
   restart too.
 

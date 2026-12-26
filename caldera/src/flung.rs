@@ -60,6 +60,8 @@ struct Seen {
     /// The model, and for a rock what glows in it.
     entities: [Option<i32>; 2],
     stands: [f64; 3],
+    /// It has been told a second place, and may glide (see `Plume::beat`).
+    settled: bool,
 }
 
 struct Piece {
@@ -164,7 +166,7 @@ impl Flung {
                 let (model, glow) = if p.boulder { ("caldera:smoke_great_boulder_rock", 9) } else { (CLOTS[p.n % 3], 15) };
                 let Some((body, stands)) = plume.show(n, here, &Drawn { model, turn, size, glow }) else { continue };
                 let glows = if p.boulder { plume.show(n, here, &Drawn { model: "caldera:smoke_great_glow_ember", turn, size, glow: 15 }) } else { None };
-                p.seen.push(Seen { group, entities: [Some(body), glows.map(|g| g.0)], stands });
+                p.seen.push(Seen { group, entities: [Some(body), glows.map(|g| g.0)], stands, settled: false });
                 // (It begins to glide with the next beat: its game has to know it first.)
                 p.moved = p.moved.max(now + 1);
             }
@@ -182,10 +184,16 @@ impl Flung {
             p.moved = now + STEP;
             // (The last part is as short as it has to be.)
             let then = (age + STEP).min(p.flies);
-            let (to, turn) = (p.at(then), p.turn(then as f64));
-            for s in &p.seen {
+            let (to, turn, here_turn) = (p.at(then), p.turn(then as f64), p.turn(age as f64));
+            for s in &mut p.seen {
                 let Some(g) = plume.groups.iter().find(|g| g.id == s.group) else { continue };
                 let size = p.size * if g.far && !p.boulder { 1.35 } else { 1.0 };
+                if !s.settled {
+                    s.settled = true;
+                    p.moved = now + 1;
+                    s.entities.iter().flatten().for_each(|e| g.glide(*e, here, s.stands, Some(here_turn), size, 0));
+                    continue;
+                }
                 s.entities.iter().flatten().for_each(|e| g.glide(*e, to, s.stands, Some(turn), size, then - age));
             }
         }

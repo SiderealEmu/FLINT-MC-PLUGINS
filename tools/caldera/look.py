@@ -38,7 +38,8 @@ def smoke():
     faces = lambda pick='#side': {f: {'uv': [0, 0, 16, 16], 'texture': pick} for f in ('north', 'south', 'east', 'west', 'up', 'down')}
 
     def write(name, boxes):
-        json.dump({'elements': [{'from': lo, 'to': hi, 'faces': faces(pick)} for lo, hi, pick in boxes]}, open(os.path.join(OUT, 'smoke', name + '.json'), 'w'))
+        # (How far from its entity Bedrock is to look for it, before it leaves it out.)
+        json.dump({'flint:reach': 512, 'elements': [{'from': lo, 'to': hi, 'faces': faces(pick)} for lo, hi, pick in boxes]}, open(os.path.join(OUT, 'smoke', name + '.json'), 'w'))
 
     # Blocks with some air between them; no two sides in one place, or they would flicker.
     every = [(x, y, z) for x in range(-1, 2) for y in range(-1, 2) for z in range(-1, 2)]
