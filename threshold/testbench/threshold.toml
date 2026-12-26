@@ -1,0 +1,27 @@
+id = "threshold"
+name = "Threshold: two doorways"
+about = "Look and walk through a doorway into another place"
+look = "Two stone doorways are built, one before you and one 40 blocks east with a garden behind it, and you get a key. Use the key on the frame of the first, then fly to the other and use it there from the side of the garden. Go back, look through from all sides, then walk through."
+start = [
+  "gamemode creative @p",
+  "execute at @p run fill ~-2 ~ ~5 ~2 ~4 ~5 minecraft:stone_bricks",
+  "execute at @p run fill ~-1 ~1 ~5 ~1 ~3 ~5 minecraft:air",
+  "execute at @p run fill ~38 ~ ~5 ~42 ~4 ~5 minecraft:stone_bricks",
+  "execute at @p run fill ~39 ~1 ~5 ~41 ~3 ~5 minecraft:air",
+  "execute at @p run fill ~36 ~ ~6 ~44 ~ ~14 minecraft:cherry_leaves",
+  "execute at @p run fill ~38 ~1 ~12 ~42 ~3 ~12 minecraft:gold_block",
+  "give @p threshold:key 2",
+]
+stop = []
+[[ask]]
+name = "The view"
+about = "Do you see the leaves and the gold wall through the first doorway?"
+answers = ["Yes", "Partly", "It flickers", "Nothing"]
+[[ask]]
+name = "Around it"
+about = "Walk around the frame. Does anything of the garden show outside the doorway?"
+answers = ["No", "At the edges", "Yes, a lot"]
+[[ask]]
+name = "Walking through"
+about = "How does it feel to walk through?"
+answers = ["Smooth", "A small jerk", "Land missing for a moment", "It does not work"]
