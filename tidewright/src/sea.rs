@@ -5,6 +5,7 @@
 
 use crate::blocks;
 use crate::hull::{Cell, Hull};
+use crate::known::QuickBuild;
 use std::collections::{HashMap, HashSet};
 
 const GRAVITY: f64 = 0.04;
@@ -74,9 +75,13 @@ impl Rig {
         }
         let mut layers: HashMap<i32, f64> = HashMap::new();
         let mut faces: HashSet<(i32, i32)> = HashSet::new();
+        // (She has only a few kinds of blocks, and what one is stands in its name, which takes long to read.)
+        let mut kinds: HashMap<&str, (f64, f64, bool), QuickBuild> = HashMap::default();
+        let mut kind = |s| *kinds.entry(s).or_insert_with(|| (blocks::weight(s), blocks::volume(s), blocks::is_canvas(s)));
         for (c, s) in &hull.blocks {
-            r.weight += blocks::weight(s);
-            *layers.entry(c[1]).or_default() += blocks::volume(s);
+            let (weight, volume, canvas) = kind(s.as_str());
+            r.weight += weight;
+            *layers.entry(c[1]).or_default() += volume;
             faces.insert((c[1], if r.ahead[0] != 0.0 { c[2] } else { c[0] }));
             match blocks::id(s) {
                 blocks::TANK => r.tanks += 1.0,
@@ -92,7 +97,7 @@ impl Rig {
                 blocks::PUMP => r.pumps += 1,
                 blocks::LAMP => r.lamps += 1,
                 blocks::SOUNDER => r.sounders += 1,
-                _ if blocks::is_canvas(s) => r.canvas.push(*c),
+                _ if canvas => r.canvas.push(*c),
                 _ => {}
             }
         }
@@ -102,7 +107,7 @@ impl Rig {
         // An empty place inside pushes its water aside; blocks that stand in one were counted
         // with only what they fill.
         for c in hull.rooms.iter().flat_map(|r| &r.cells) {
-            *layers.entry(c[1]).or_default() += 1.0 - hull.blocks.get(c).map_or(0.0, |s| blocks::volume(s));
+            *layers.entry(c[1]).or_default() += 1.0 - hull.blocks.get(c).map_or(0.0, |s| kind(s.as_str()).1);
         }
         r.layers = layers.into_iter().collect();
         r.layers.sort_by_key(|l| l.0);
@@ -194,7 +199,7 @@ pub struct Trim {
 /// Where a ship lies, made ready for asking about many of her points.
 #[derive(Clone, Copy, Debug)]
 pub struct Lie {
-    pos: [f64; 3],
+    pub pos: [f64; 3],
     sin: f64,
     cos: f64,
 }
