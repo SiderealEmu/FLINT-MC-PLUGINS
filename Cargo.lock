@@ -487,6 +487,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "gravestones"
+version = "0.1.0"
+dependencies = [
+ "feats-126",
+ "flint-plugin 0.126.0",
+ "impact",
+ "serde",
+ "serde_json",
+ "toml",
+ "worlds-126",
+]
+
+[[package]]
 name = "groundswell"
 version = "0.5.2"
 dependencies = [
@@ -499,7 +512,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.43"
+version = "0.1.44"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
