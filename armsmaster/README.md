@@ -21,7 +21,8 @@ players have nothing to install; Java players see the animations of the body wit
 - **Special moves.** Use the weapon. It rests for some seconds then. With a shield in the
   other hand the button is the shield's: sneak and use.
 - **The roll.** Hold a direction and sneak twice quickly. For about half a second no blow or
-  arrow hurts you.
+  arrow hurts you. (On a controller or a touch screen, where sneaking is a switch, that is on
+  and off again.)
 
 | Kind | Damage (iron) | Blows a second | Reach | Special move | What is special |
 |---|---|---|---|---|---|
@@ -74,6 +75,8 @@ Without those plugins a few of the game's rarest chests hold famous ones.
 - `tools/armsmaster/gen_art.py` draws the pictures and writes `src/art.rs`.
 - `tools/armsmaster/gen_moves.py` makes the animations and writes `src/moves.rs`.
 - `tools/armsmaster_bot.py` fights on a running server.
+- `tools/armsmaster_bedrock.js` rolls there as Bedrock players do: with keys, a controller and a
+  touch screen.
 - The Skills plugin counts these weapons by its own list (`skills/src/items.rs`).
 
 It needs a Flint server with plugin API 0.126.

@@ -22,6 +22,7 @@ pub struct Fighter {
     busy: u64,
     /// The stance they are shown in.
     stance: Option<&'static str>,
+    /// When they last pressed to sneak; 0 after a second quick press.
     sneaked: u64,
     /// Nobody can hurt them until then, and they cannot roll again until then.
     safe: u64,
@@ -133,6 +134,18 @@ fn colour(arm: &Arm) -> Option<[f32; 3]> {
         Some(_) => [0.6, 0.95, 0.9],
         None => return None,
     })
+}
+
+/// Whether somebody who begins or ends to sneak has pressed the button just now, and the ticks in
+/// which a second press makes a roll. A key is held down, so its end is no press. On a controller
+/// or a touch screen one press begins to sneak and the next one ends it; a touch screen wants two
+/// taps for each.
+fn quick(controls: Controls, sneaking: bool) -> Option<u64> {
+    match controls {
+        Controls::Keyboard => sneaking.then_some(8),
+        Controls::Controller => Some(12),
+        Controls::Touch => Some(16),
+    }
 }
 
 impl Fight {
@@ -492,11 +505,13 @@ impl Fight {
 
     // ---------- the roll ----------
 
-    /// Somebody began to sneak. The second time in a moment they roll, where their keys say.
-    pub fn sneaks(&mut self, p: &Player) {
+    /// Somebody began or ended to sneak. The second press in a moment they roll, where their keys say.
+    pub fn sneaks(&mut self, p: &Player, sneaking: bool) {
+        let controls = if p.edition == Edition::Bedrock { p.client().map_or(Controls::Keyboard, |c| c.controls) } else { Controls::Keyboard };
+        let Some(quick) = quick(controls, sneaking) else { return };
         let now = self.now;
         let f = self.all.entry(p.id).or_default();
-        let twice = now <= f.sneaked + 8 && f.sneaked != 0;
+        let twice = f.sneaked != 0 && now <= f.sneaked + quick;
         f.sneaked = if twice { 0 } else { now };
         if !twice || !self.rules.roll.enabled || now < f.rested {
             return;
@@ -873,5 +888,18 @@ fn pull(e: &Entity, to: &Location, hard: f64) {
     if away > 1.2 && firm < 1.0 {
         let hard = (away - 1.0) * hard * (1.0 - firm) / away;
         server::add_velocity(e.id, Vec3::new(x * hard, 0.22 * (1.0 - firm), z * hard));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_switch_is_pressed_to_end_sneaking_and_a_key_is_not() {
+        assert!(quick(Controls::Keyboard, true).is_some() && quick(Controls::Keyboard, false).is_none());
+        for c in [Controls::Controller, Controls::Touch] {
+            assert!(quick(c, true).is_some() && quick(c, false).is_some());
+        }
     }
 }
