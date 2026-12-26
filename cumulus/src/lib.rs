@@ -13,6 +13,7 @@ pub mod config;
 pub mod plugin;
 pub mod shape;
 pub mod sky;
+pub mod storms;
 
 flint_plugin::export!(plugin::Cumulus);
 impact::stated!();

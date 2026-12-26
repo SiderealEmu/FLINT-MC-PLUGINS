@@ -1,6 +1,7 @@
 // What a Bedrock player's game is told of the clouds, on a running Flint server with cumulus.wasm and
 // online_mode off, reading console commands from a file or pipe:
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/cumulus_bedrock.js <port> <console file>
+// With tempest.wasm beside it, and the word `tempest` at the end, it looks at the clouds of its storms instead.
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
 const [port, consoleFile] = [+process.argv[2], process.argv[3]]
@@ -67,8 +68,33 @@ async function main() {
   const moves = p => [p.properties, ...(p.all || [])].map(q => ({ nth: ((q.ints || []).find(i => i.index === 5) || {}).value, glide: ((q.floats || []).find(f => f.index === 1) || {}).value }))
   check('they are on their way', all().filter(p => moves(p).some(m => m.glide === 7)).length > all().length / 2, all().slice(0, 2).map(moves))
   check('and none sets out from the ground', all().every(p => moves(p).every(m => m.nth !== 2 || !(m.glide > 0))), all().slice(0, 1).map(moves))
-  // An entity in the ground is drawn black. (The test world's ground is below 110 here.)
-  check('their entities stand in the open', all().every(p => p.position.y > 118), all().map(p => Math.round(p.position.y)))
+  // An entity in the ground is drawn black. (GROUND: the highest there is near 0, 0. A flat world's is -61.)
+  const ground = +(process.env.GROUND || -61)
+  check('their entities stand in the open', all().every(p => p.position.y >= ground + 7), all().map(p => Math.round(p.position.y)))
+  if (process.argv[4] === 'tempest') {
+    // Which model of its family, and where it is drawn.
+    // (A family is in the order of its names as words: cloud0, cloud1, cloud10, ...)
+    const names = [...Array(30).keys()].map(String).sort()
+    const skin = p => +names[(p.properties.ints.find(i => i.index === 9) || {}).value]
+    const at = p => { const f = i => (p.properties.floats.find(f => f.index === i) || {}).value || 0; return [p.position.x + f(2) * 4, p.position.y + f(3) * 4, p.position.z - f(4) * 4] }
+    const dark = () => all().filter(p => skin(p) >= 10)
+    check('a fair sky has white clouds only', dark().length === 0, all().map(skin))
+    await con('weather rain', 3000)
+    await con('tempest end', 32000)
+    check('the sky is fair again without a storm', dark().length === 0, all().map(skin))
+    await con('execute at BedCloud run tempest make rain 10 300', 30000)
+    const above = dark().filter(p => Math.hypot(at(p)[0] - me.x, at(p)[2] - me.z) < 130)
+    check('rain has its cover', dark().length > 10 && above.length > 1, [dark().length, above.map(p => at(p).map(Math.round))])
+    check('40 blocks lower than fair clouds', dark().every(p => at(p)[1] > 215 && at(p)[1] < 226), dark().map(p => Math.round(at(p)[1])))
+    count = true
+    await sleep(15000)
+    count = false
+    console.log(`     in 15 s ${told} messages about ${clouds.size} clouds`)
+    await con('tempest end', 34000)
+    check('which goes with it', dark().length === 0, all().map(skin))
+    console.log(failed ? `${failed} FAILED` : 'ALL PASS')
+    process.exit(failed ? 1 : 0)
+  }
   count = true
   await sleep(20000)
   count = false

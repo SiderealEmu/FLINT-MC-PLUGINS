@@ -496,7 +496,7 @@ impl Plugin for Tempest {
             "caldera:spare" => _ = self.spare.insert(from, payload.lines().filter_map(Spare::read).collect()),
             "cumulus:here" => {
                 let v: Value = serde_json::from_str(&payload).unwrap_or_default();
-                self.base = v["base"].as_f64().unwrap_or(CLOUDS);
+                self.base = v["storm"].as_f64().or(v["base"].as_f64()).unwrap_or(CLOUDS);
             }
             "testbench:tests?" => server::publish("testbench:test", include_str!("../data/test_weather.toml")),
             _ => {}

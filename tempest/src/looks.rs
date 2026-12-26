@@ -32,9 +32,9 @@ pub const LEAVES: [(&str, u32); 9] =
 /// A clock goes this far for all of it.
 pub const FULL: f64 = 1000.0;
 /// How many steps Bedrock's fogs come in.
-pub const STEPS: usize = 14;
+pub const STEPS: usize = 18;
 /// How far one sees without any of it, as far as fog is concerned, and in the thickest.
-const FAR: f64 = 320.0;
+const FAR: f64 = 800.0;
 const NEAR: f64 = 14.0;
 
 pub const HAZES: [Haze; 6] = [Haze::Grey, Haze::White, Haze::Sand, Haze::Heat, Haze::Murk, Haze::Ash];

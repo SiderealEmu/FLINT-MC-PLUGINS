@@ -23,8 +23,8 @@ pub struct Kind {
     seed: u32,
 }
 
-/// Fair weather's, from small to large, then the storm's towers.
-pub const KINDS: [Kind; 8] = [
+/// Fair weather's, from small to large, then the storm's towers, then what covers the whole sky.
+pub const KINDS: [Kind; 10] = [
     Kind { name: "wisp", size: [16, 3, 11], puffs: 4, seed: 11 },
     Kind { name: "tuft", size: [20, 6, 15], puffs: 6, seed: 23 },
     Kind { name: "puff", size: [26, 8, 19], puffs: 9, seed: 35 },
@@ -33,9 +33,13 @@ pub const KINDS: [Kind; 8] = [
     Kind { name: "mound", size: [36, 14, 30], puffs: 14, seed: 61 },
     Kind { name: "tower", size: [40, 26, 36], puffs: 18, seed: 73 },
     Kind { name: "anvil", size: [48, 32, 44], puffs: 18, seed: 89 },
+    Kind { name: "sheet", size: [48, 5, 48], puffs: 0, seed: 97 },
+    Kind { name: "sheet2", size: [48, 5, 48], puffs: 0, seed: 113 },
 ];
 /// How many of `KINDS` are fair weather's.
 pub const FAIR: usize = 6;
+/// The first of the two that cover the sky.
+pub const SHEETS: usize = 8;
 
 /// A number in 0..1 that looks like chance, the same every time for the same things.
 pub fn chance(seed: u32, a: i32, b: i32) -> f64 {
@@ -66,7 +70,31 @@ impl Cubes {
     }
 }
 
+/// A flat piece of a closed cover, with lumps hanging from it, so that its underside isn't one plain face.
+fn sheet(k: &Kind) -> Cubes {
+    let [w, h, d] = k.size;
+    let mut c = Cubes { size: k.size, full: vec![false; w * h * d] };
+    for z in 0..d {
+        for x in 0..w {
+            // How far out, 0 to 1, in a square with round corners and a ragged rim.
+            let [a, b] = [(x, w), (z, d)].map(|(v, of)| ((v / 2) as f64 * 2.0 + 1.0) / of as f64 * 2.0 - 1.0);
+            let out = (a.abs().powi(5) + b.abs().powi(5)).powf(0.2) + chance(k.seed, x as i32 / 4, z as i32 / 4) * 0.1;
+            let lump = chance(k.seed + 1, x as i32 / 6, z as i32 / 6);
+            let from = if lump > 0.6 && out < 0.9 { 0 } else { 1 };
+            let to = if lump < 0.35 && out < 0.75 { 5 } else if out < 0.9 { 4 } else { 3 };
+            for y in from..if out < 1.0 { to } else { 0 } {
+                let i = c.at([x, y, z]);
+                c.full[i] = true;
+            }
+        }
+    }
+    c
+}
+
 pub fn cubes(k: &Kind) -> Cubes {
+    if k.puffs == 0 {
+        return sheet(k);
+    }
     let [w, h, d] = k.size.map(|v| v as f64);
     let pick = |n: usize, what: i32| chance(k.seed, n as i32, what);
     // (Middle and radii.)

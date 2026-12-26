@@ -147,7 +147,7 @@ impl Person {
         let day = 1.0 - air.night;
         let storm = self.felt.kind.and_then(|k| k.traits().haze.map(|(h, most)| (h, most * self.felt.strength * if h == Haze::Heat { day } else { 1.0 })));
         let ash = air.ash.iter().map(|a| a.strength * smooth((a.radius - (x - a.x).hypot(z - a.z)) / (a.radius * 0.6).max(1.0))).fold(0.0, f64::max);
-        let (haze, level) = [storm, Some((Haze::Ash, ash * 0.75))].into_iter().flatten().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((self.haze, 0.0));
+        let (haze, level) = [storm, Some((Haze::Ash, ash * 0.81))].into_iter().flatten().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((self.haze, 0.0));
         (haze, if self.roof { level * 0.6 } else { level })
     }
 
@@ -175,7 +175,7 @@ impl Person {
         let near = (self.level * FULL).round() as i32;
         // The air is coloured long before it is thick.
         // Under a tornado it hardly is, so that one sees it come.
-        let coloured = if self.haze == Haze::Murk { 18.0 } else { 2.2 };
+        let coloured = if self.haze == Haze::Murk { 18.0 } else if self.haze == Haze::Grey { 4.5 } else { 2.2 };
         let colour = ((self.level * coloured).min(1.0).powf(0.7) * FULL).round() as i32;
         let dark = (night * colour as f64).round() as i32;
         let names = ["near", self.haze.id(), "night"];
