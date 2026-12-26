@@ -1,4 +1,4 @@
-# `panels` once more, for the newer Flint interface (0.126) that compendium is built with, which tells of
+# `panels` once more, for the newer Flint interface (0.126) that compendium and guide are built with, which tells of
 # clicks with chosen items only. To be dropped when the workspace's own `flint-plugin` is at 0.125 or later.
 [package]
 name = "panels-126"

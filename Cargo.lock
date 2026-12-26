@@ -74,7 +74,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "compendium"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -92,14 +92,14 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
- "crowd-115",
- "dims-115",
- "flint-plugin 0.115.0",
+ "crowd-129",
+ "dims-129",
+ "flint-plugin 0.129.0",
  "impact",
- "panels-115",
- "worlds-115",
+ "panels-129",
+ "worlds-129",
 ]
 
 [[package]]
@@ -128,6 +128,13 @@ name = "crowd-126"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.126.0",
+]
+
+[[package]]
+name = "crowd-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -172,6 +179,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dims-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
+]
+
+[[package]]
 name = "dims-newer"
 version = "0.1.0"
 dependencies = [
@@ -180,7 +194,7 @@ dependencies = [
 
 [[package]]
 name = "earshot"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flint-plugin 0.130.0",
  "impact",
@@ -188,16 +202,16 @@ dependencies = [
 
 [[package]]
 name = "emberdeep"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
- "dims",
- "flint-plugin 0.67.0",
+ "dims-126",
+ "flint-plugin 0.126.0",
  "impact",
  "serde",
- "sight",
- "titles",
+ "sight-126",
+ "titles-126",
  "toml",
- "worlds",
+ "worlds-126",
 ]
 
 [[package]]
@@ -255,20 +269,20 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fathoms"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
- "crowd",
- "dims",
- "flint-plugin 0.67.0",
+ "crowd-129",
+ "dims-129",
+ "flint-plugin 0.129.0",
  "impact",
- "panels",
+ "panels-129",
  "seas",
  "serde",
  "serde_json",
- "sight",
- "titles",
+ "sight-129",
+ "titles-129",
  "toml",
- "worlds",
+ "worlds-129",
 ]
 
 [[package]]
@@ -413,6 +427,14 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
+version = "0.129.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8#07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
 version = "0.130.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=7123c32f96f705eba31df0e45500e69505c574b1#7123c32f96f705eba31df0e45500e69505c574b1"
 dependencies = [
@@ -451,7 +473,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "groundswell"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "flint-plugin 0.134.0",
  "impact",
@@ -462,11 +484,11 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.36"
+version = "0.1.39"
 dependencies = [
- "flint-plugin 0.67.0",
+ "flint-plugin 0.126.0",
  "impact",
- "panels",
+ "panels-126",
  "serde",
  "serde_json",
  "toml",
@@ -499,7 +521,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "heft"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "crowd-119",
  "flint-plugin 0.119.0",
@@ -699,6 +721,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "panels-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
+ "serde_json",
+]
+
+[[package]]
 name = "panels-newer"
 version = "0.1.0"
 dependencies = [
@@ -739,6 +769,17 @@ dependencies = [
  "fdeflate",
  "flate2",
  "miniz_oxide 0.8.9",
+]
+
+[[package]]
+name = "powderkeg"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
+ "impact",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -874,6 +915,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sight-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
+]
+
+[[package]]
 name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -894,13 +942,14 @@ dependencies = [
 
 [[package]]
 name = "skywright"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "dims-115",
  "feats-115",
  "flint-plugin 0.115.0",
  "impact",
  "panels-115",
+ "serde_json",
  "worlds-115",
 ]
 
@@ -941,7 +990,7 @@ dependencies = [
 
 [[package]]
 name = "tidewright"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "dims",
  "feats",
@@ -970,6 +1019,13 @@ name = "titles-126"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.126.0",
+]
+
+[[package]]
+name = "titles-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -1268,6 +1324,13 @@ name = "worlds-126"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.126.0",
+]
+
+[[package]]
+name = "worlds-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]

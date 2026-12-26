@@ -1,0 +1,18 @@
+[package]
+name = "powderkeg"
+version = "0.1.0"
+edition = "2024"
+description = "Muskets, pistols, blunderbusses and grenades, cannons, mortars and rockets, powder kegs and fuses"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+impact = { workspace = true }
+# (Newer than what most others are built with: 0.126 runs commands without telling operators.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

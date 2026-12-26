@@ -1,6 +1,6 @@
 [package]
 name = "skywright"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 description = "Skywright: build a ship out of blocks, fill its envelope with hot air and fly it"
 authors = ["Flint MC plugins"]
@@ -16,3 +16,4 @@ feats = { package = "feats-115", path = "../newer/feats" }
 dims = { package = "dims-115", path = "../newer/dims" }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
 panels = { package = "panels-115", path = "../newer/panels" }
+serde_json = "1"

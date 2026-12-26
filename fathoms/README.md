@@ -73,8 +73,8 @@ did not leave one.
 
 | Item | What it does |
 |---|---|
-| Diving set | The helmet holds three minutes of air, six with the suit. It fills above the water and at air bells. Flippers make you faster. The full set lets you dig and see as on land |
-| Abyssal set | The same without a tank, tougher, and nothing down there stings. Made from the diving set and abyssal metal |
+| Diving set | The helmet holds three minutes of air, six with the suit. It fills above the water and at air bells. Flippers make you faster. The full set lets you dig and see as on land. You look through the helmet's round window |
+| Abyssal set | The same without a tank, tougher, and nothing down there stings. Its helmet is glass nearly all round. Made from the diving set and abyssal metal |
 | Sea Scooter | Hold use under water: it pulls you where you look |
 | Air Bell | A block with air around it, for up to five blocks |
 | Sonar | Shows creatures through walls for a moment, and the way to a place. Sneak and use to choose which |

@@ -447,7 +447,7 @@ mod tests {
     const OWNER: Viewer = Viewer { bedrock: false, manages: true, owner: true, spoilers: true };
 
     fn command(name: &str, op_level: u8) -> CommandSpec {
-        CommandSpec { name: name.into(), description: "Does it".into(), usage: format!("/{name}"), aliases: vec![], op_level, permission: None }
+        CommandSpec { name: name.into(), description: "Does it".into(), usage: format!("/{name}"), aliases: vec![], op_level, permission: None, forms: vec![] }
     }
 
     fn folder() -> Vec<PluginStanding> {

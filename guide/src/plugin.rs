@@ -335,6 +335,8 @@ impl Plugin for Guide {
         Command::new("menu").description("Skills, maps and all else the plugins here add").usage("/menu [item | emote on|off]").permission(USE).register()?;
         Command::new("advancements").description("What there is to achieve, and what you have done").usage("/advancements").permission(USE).register()?;
         Command::new("tutorial").description("Moving pictures of how things work").usage("/tutorial [plugin or lesson]").alias("tutorials").permission(USE).register()?;
+        // Clicks count only with the menu's item: all others would cost their time for nothing.
+        server::hear_with("on_interact", &[hub::ITEM])?;
         let mut pages = Pages::new();
         owners_pages(&mut pages);
         Ok(Guide { config: config(), last_use: HashMap::new(), put_away: HashMap::new(), pages, tutorials: Tutorials::new(), panels: Panels::default(), shelf: Shelf::default(), folder: Folder::default(), acts: HashMap::new(), welcomes: HashMap::new(), settled: server::schedule(5, 0), switching: None, noted: 0 })
