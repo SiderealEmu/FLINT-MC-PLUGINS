@@ -563,7 +563,14 @@ impl Byways {
 
 /// What only somebody in the real game can judge, for the list of Test Bench.
 fn offer_tests() {
-    for test in [include_str!("../data/test_giant.toml"), include_str!("../data/test_cart.toml"), include_str!("../data/test_star.toml")] {
+    for test in [
+        include_str!("../data/test_giant.toml"),
+        include_str!("../data/test_cart.toml"),
+        include_str!("../data/test_star.toml"),
+        include_str!("../data/test_cannonball.toml"),
+        include_str!("../data/test_kite.toml"),
+        include_str!("../data/test_lights.toml"),
+    ] {
         server::publish("testbench:test", test);
     }
 }
