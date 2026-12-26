@@ -149,6 +149,22 @@ def seals(op):
     op.use_on(*at, NORTH)
     op.pump(0.4)
     expect(raw(op, "will be back in 5 days"), "after a win the seal sleeps for five days")
+    # Flint tells the plugin where lodestones are: what it hears has to follow them as they come and go.
+    x, y, z = at
+    op.run("gamemode survival @s", 0.2)
+    hold(op, "minecraft:diamond_pickaxe")
+    op.seen.clear()
+    dig(op, x, y, z, 2.5)
+    stays = any("passed" in q for q in op.run(f"execute if block {x} {y} {z} minecraft:lodestone", 0.2))
+    expect(stays and raw(op, "The seal does not move"), "nobody digs a seal out")
+    op.run(f"setblock {x} {y} {z} minecraft:air", 0.5)
+    op.run(f"setblock {x} {y} {z} minecraft:lodestone", 0.3)
+    hold(op, "minecraft:air")
+    op.seen.clear()
+    op.use_on(*at, NORTH)
+    op.pump(0.4)
+    expect(raw(op, "will be back in 5 days"), "a seal that was gone and is back hears a touch again")
+    op.run("gamemode creative @s", 0.1)
     op.run("difficulty peaceful", 0.4)
     arena(op)
     op.run(f"tp @s {X + 200} {Y} {Z}", 1.0)
@@ -304,6 +320,11 @@ def gear(op):
     op.run("damage @s 8 minecraft:fall", 0.4)
     expect("minecraft:resistance" in data(op, "@s", "active_effects") and op.health == before, "a whole relic set makes hard to hurt, and no fall harms")
     op.run("clear @s", 0.1)
+    # Damage is told to the plugin only while somebody wears the set.
+    op.pump(2.4)
+    before = op.health
+    op.run("damage @s 4 minecraft:fall", 0.4)
+    expect(op.health < before, "without it a fall hurts again")
     # Charm, lamp, pathfinder.
     target(3)
     op.run("gamemode creative @s", 0.1)

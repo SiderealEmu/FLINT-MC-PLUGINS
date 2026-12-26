@@ -586,18 +586,18 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "landmarks"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
- "crowd",
- "dims",
- "flint-plugin 0.67.0",
+ "crowd-126",
+ "dims-126",
+ "flint-plugin 0.126.0",
  "impact",
- "panels",
+ "panels-126",
  "serde",
- "sight",
- "titles",
+ "sight-126",
+ "titles-126",
  "toml",
- "worlds",
+ "worlds-126",
 ]
 
 [[package]]
