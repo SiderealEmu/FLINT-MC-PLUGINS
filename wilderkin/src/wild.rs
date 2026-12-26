@@ -99,17 +99,10 @@ pub fn guard(sp: &Species, uuid: &str) -> Fighter {
     if sp.guards() { f.guarding(uuid) } else { f }
 }
 
-/// Where to look for all near some of the players, and which wild ones are there.
+/// Where we looked for all near some of the players, and which of ours are there.
 struct Crowd {
     ball: Ball,
-    ours: Option<Vec<(Location, &'static Species)>>,
-}
-
-impl Crowd {
-    fn ours(&mut self) -> &[(Location, &'static Species)] {
-        let Ball { middle, radius } = self.ball;
-        self.ours.get_or_insert_with(|| server::entities_near(middle, radius).iter().filter_map(|e| Some((e.location, of(&e.kind)?))).collect())
-    }
+    ours: Vec<(Location, &'static Species)>,
 }
 
 pub struct Wild {
@@ -145,13 +138,20 @@ impl Wild {
         self.night = is_night();
         let here: Vec<&Player> = players.iter().filter(|p| p.game_mode != GameMode::Spectator && p.health > 0.0).collect();
         let places: Vec<Location> = here.iter().map(|p| p.location).collect();
+        let comes = self.cfg.animals > 0.0 && now % (2 * BEAT) < BEAT && !here.is_empty() && server::game_rule("spawn_mobs").as_deref() != Some("false");
+        // One look does for both: those to be minded, and how many there are already.
+        let mut crowds = Vec::new();
         let mut seen = HashSet::new();
-        for ball in crowd::balls(&places, MINDS) {
-            let ours: Vec<(Entity, &'static Species)> = server::entities_near(ball.middle, ball.radius).into_iter().filter(|e| e.health > 0.0).filter_map(|e| of(&e.kind).map(|s| (e, s))).filter(|(e, _)| seen.insert(e.id)).collect();
+        for ball in crowd::balls(&places, if comes { COUNTS } else { MINDS }) {
+            let mut ours: Vec<(Entity, &'static Species)> = server::entities_near(ball.middle, ball.radius).into_iter().filter_map(|e| of(&e.kind).map(|s| (e, s))).collect();
+            if comes {
+                crowds.push(Crowd { ball, ours: ours.iter().map(|(e, s)| (e.location, *s)).collect() });
+            }
+            ours.retain(|(e, _)| e.health > 0.0 && seen.insert(e.id));
             if ours.is_empty() {
                 continue;
             }
-            let near: Vec<&Player> = here.iter().filter(|p| p.location.distance(&ball.middle) <= ball.radius).copied().collect();
+            let near: Vec<&Player> = here.iter().filter(|p| p.location.distance(&ball.middle) <= ball.radius + MINDS).copied().collect();
             for (e, sp) in &ours {
                 let closest = near.iter().map(|p| (p.location.distance(&e.location), *p)).min_by(|a, b| a.0.total_cmp(&b.0));
                 if let Some((far, p)) = closest.filter(|c| c.0 <= MINDS) {
@@ -159,8 +159,7 @@ impl Wild {
                 }
             }
         }
-        if self.cfg.animals > 0.0 && now % (2 * BEAT) < BEAT && !here.is_empty() && server::game_rule("spawn_mobs").as_deref() != Some("false") {
-            let mut crowds: Vec<Crowd> = crowd::balls(&places, COUNTS).into_iter().map(|ball| Crowd { ball, ours: None }).collect();
+        if comes {
             for p in here {
                 self.bring(p, &mut crowds, sky);
             }
@@ -171,8 +170,8 @@ impl Wild {
 
     /// Something comes to the land around a player, or not.
     fn bring(&mut self, p: &Player, crowds: &mut [Crowd], sky: &Sky) {
-        let Some(crowd) = crowds.iter_mut().find(|c| c.ball.holds(&Ball { middle: p.location, radius: COUNTS })) else { return };
-        let near: Vec<&Species> = crowd.ours().iter().filter(|(l, _)| l.distance(&p.location) <= COUNTS).map(|(_, s)| *s).collect();
+        let Some(crowd) = crowds.iter().find(|c| c.ball.holds(&Ball { middle: p.location, radius: COUNTS })) else { return };
+        let near: Vec<&Species> = crowd.ours.iter().filter(|(l, _)| l.distance(&p.location) <= COUNTS).map(|(_, s)| *s).collect();
         if near.len() as f64 >= ANIMALS * self.cfg.animals {
             return;
         }
@@ -254,8 +253,8 @@ impl Wild {
             if let Some(id) = self.spawn(s, place, baby) {
                 self.guests.insert(id);
                 let _ = server::set_saved(id, false);
-                for ours in crowds.iter_mut().filter_map(|c| c.ours.as_mut()) {
-                    ours.push((place, s));
+                for c in crowds.iter_mut() {
+                    c.ours.push((place, s));
                 }
             }
         }
