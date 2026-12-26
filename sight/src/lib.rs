@@ -30,9 +30,9 @@ impl Sight {
 
     /// Whether the player sees the mob that stands at `at`, or did a moment ago.
     pub fn sees(&mut self, player: &Player, mob: i32, at: &Location, now: u64) -> bool {
-        self.last.retain(|_, last| now < *last + self.kept);
         if self.tick != now {
             self.tick = now;
+            self.last.retain(|_, last| now < *last + self.kept);
             self.tall.clear();
         }
         let seen = player.location.dimension == at.dimension && in_view_of(player, *self.tall.entry(mob).or_insert_with(|| height(mob, at)), at);

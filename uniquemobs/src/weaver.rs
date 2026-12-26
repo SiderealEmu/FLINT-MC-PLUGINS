@@ -10,13 +10,15 @@
 //! - At 60 and 25 percent of its health its young come.
 
 use crate::creatures::{CREATURES, Creature, GIANT, Spit, YOUNG, named};
-use crate::moves::{self, Aloft, Ball, Phase, Step, facing, fights, flat, particles, play, ring, sound, think, up};
+use crate::moves::{self, Aloft, Ball, Phase, Players, Step, facing, fights, flat, particles, play, ring, sound, think, up};
 use crate::rng::Rng;
 use crate::wild::climbs;
 use flint_plugin::prelude::*;
 
 /// Up to so far it knows of somebody.
 const SENSES: f64 = 28.0;
+/// Nobody this near: once in a while is enough for it.
+const AWAKE: f64 = 48.0;
 /// Ticks it lies on its back when its thread was cut.
 const STUNNED: u64 = 60;
 /// Hits by arrows that cut its thread.
@@ -55,6 +57,8 @@ pub struct Weaver {
     broods: usize,
     cuts: u8,
     looked: u64,
+    /// Whether anybody was within `AWAKE` blocks, and when that was found out.
+    company: (u64, bool),
     /// For show: it goes after everybody, those in creative mode too, and hurts nobody.
     pub mock: bool,
 }
@@ -88,12 +92,29 @@ pub fn fits(at: &Location) -> bool {
 impl Weaver {
     pub fn new(at: Location, health: f32, now: u64, mock: bool) -> Weaver {
         let broods = BROODS.iter().filter(|b| health < **b).count();
-        Weaver { act: Act::Walks, at, climbs: false, moved: now, target: None, next: [now + PATIENCE, now + 100, now + 160, now + 120], rest: now + PATIENCE, broods, cuts: 0, looked: 0, mock }
+        Weaver { act: Act::Walks, at, climbs: false, moved: now, target: None, next: [now + PATIENCE, now + 100, now + 160, now + 120], rest: now + PATIENCE, broods, cuts: 0, looked: 0, company: (0, false), mock }
     }
 
     /// Whether it moves about by itself just now.
     pub fn walks(&self) -> bool {
         matches!(self.act, Act::Walks)
+    }
+
+    /// Whom it is after.
+    pub fn target(&self) -> Option<i32> {
+        self.target
+    }
+
+    /// Whether anybody is near enough for it to matter. All players are gone through only twice a second for that.
+    pub fn awake(&mut self, at: &Location, players: &Players, now: u64) -> bool {
+        let near = |p: &Player| p.location.dimension == at.dimension && p.location.distance(at) < AWAKE;
+        if self.target.and_then(|t| players.one(t)).is_some_and(near) {
+            return true;
+        }
+        if now >= self.company.0 + 10 {
+            self.company = (now, players.all().iter().any(near));
+        }
+        self.company.1
     }
 
     /// What it is doing, for the list of the operators.
@@ -172,17 +193,20 @@ impl Weaver {
 
     /// Two ticks of the fight. `power`: how hard it hits, against a Veteran's.
     #[allow(clippy::too_many_arguments)]
-    pub fn step(&mut self, id: i32, e: &Entity, players: &[Player], power: f32, tier: u8, balls: &mut std::collections::HashMap<i32, Ball>, rng: &mut Rng, now: u64) -> Option<Ask> {
+    pub fn step(&mut self, id: i32, e: &Entity, players: &Players, power: f32, tier: u8, balls: &mut std::collections::HashMap<i32, Ball>, rng: &mut Rng, now: u64) -> Option<Ask> {
         let before = self.at;
         self.at = e.location;
         let mock = self.mock;
         let fair = |p: &&Player| (mock && p.game_mode != GameMode::Spectator && p.health > 0.0 || fights(p)) && p.location.dimension == e.location.dimension;
         if now >= self.looked + 10 {
             self.looked = now;
+            let all = players.all();
             // Who is after it already, else the nearest it can see.
             let near = |p: &Player| p.location.distance(&e.location);
-            let kept = self.target.and_then(|t| players.iter().find(|p| p.id == t)).filter(fair).filter(|p| near(p) < SENSES + 8.0);
-            let found = players.iter().filter(fair).filter(|p| near(p) < SENSES && sight::in_view(p, id, &e.location)).min_by(|a, b| near(a).total_cmp(&near(b)));
+            let kept = self.target.and_then(|t| all.iter().find(|p| p.id == t)).filter(fair).filter(|p| near(p) < SENSES + 8.0);
+            let mut close: Vec<&Player> = all.iter().filter(fair).filter(|p| near(p) < SENSES).collect();
+            close.sort_by(|a, b| near(a).total_cmp(&near(b)));
+            let found = close.into_iter().find(|p| sight::in_view(p, id, &e.location));
             let whom = match (kept, found) {
                 (Some(k), Some(f)) if near(f) + 6.0 < near(k) => Some(f),
                 (Some(k), _) => Some(k),
@@ -194,10 +218,10 @@ impl Weaver {
             }
             self.target = whom;
             if self.mock && self.walks() && !self.climbs {
-                self.stroll(id, whom.and_then(|w| players.iter().find(|p| p.id == w)), now);
+                self.stroll(id, whom.and_then(|w| all.iter().find(|p| p.id == w)), now);
             }
         }
-        let prey = self.target.and_then(|t| players.iter().find(|p| p.id == t)).filter(fair);
+        let prey = self.target.and_then(|t| players.one(t)).filter(fair);
         let (tall, half) = Weaver::body();
         match &mut self.act {
             Act::Walks => {
@@ -322,7 +346,7 @@ impl Weaver {
                 }
                 if now > since + 4 && server::on_ground(id) || now > since + 80 {
                     play(id, "slam");
-                    self.slam(id, players, power);
+                    self.slam(id, players.all(), power);
                     think(id, false);
                     self.act = Act::Stays { until: now + 18 };
                 }
@@ -356,7 +380,7 @@ impl Weaver {
                         self.act = Act::Stays { until: now + STUNNED };
                     } else {
                         play(id, "slam");
-                        self.slam(id, players, power * 1.2);
+                        self.slam(id, players.all(), power * 1.2);
                         self.act = Act::Stays { until: now + 20 };
                     }
                 }

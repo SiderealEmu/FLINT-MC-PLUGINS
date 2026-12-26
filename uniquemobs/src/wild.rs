@@ -4,7 +4,7 @@
 //! (`on_target`) or when it is put in its hiding place, and let go when it calms down.
 
 use crate::creatures::{self, Blast, CREATURES, SMALL_FUSE, Spit, Trick, Way};
-use crate::moves::{self, Aloft, Ball, Step, Web, facing, fights, flat, particles, play, sound, solid, think, up};
+use crate::moves::{self, Aloft, Ball, Players, Step, Web, facing, fights, flat, particles, play, sound, solid, think, up};
 use crate::rng::Rng;
 use flint_plugin::prelude::*;
 use std::collections::HashMap;
@@ -87,6 +87,19 @@ impl Wild {
     fn pace(&self) -> f64 {
         self.creature.map_or(0.2, |c| CREATURES[c].speed * 0.75)
     }
+
+    /// Whether `step` can have anything to do for it now: one that walks about is mostly left to the game.
+    fn stirs(&self, has_prey: bool, now: u64) -> bool {
+        if !matches!(self.state, State::Free) {
+            return !matches!(self.state, State::Hides);
+        }
+        match self.way() {
+            Way::Spider(_) => true,
+            Way::Fuse(_) => has_prey || self.swells,
+            Way::Digger => has_prey && now >= self.next,
+            _ => has_prey && now >= self.next && self.trick.is_some_and(|t| t != Trick::Howler || !self.called),
+        }
+    }
 }
 
 impl Pack {
@@ -154,7 +167,7 @@ impl Pack {
     }
 
     /// Ten ticks went by: who hides looks whether anybody comes, the rest whether they still fight.
-    pub fn beat(&mut self, players: &[Player], now: u64, rng: &mut Rng) {
+    pub fn beat(&mut self, players: &Players, now: u64, rng: &mut Rng) {
         self.webs.retain(|w| {
             let holds = now < w.until;
             if !holds {
@@ -166,7 +179,7 @@ impl Pack {
         self.embers.retain(|e| {
             particles("minecraft:flame", &up(&e.at, 0.2), 10, 1.2, 0.01);
             particles("minecraft:lava", &up(&e.at, 0.1), 2, 1.0, 0.0);
-            for p in players.iter().filter(|p| fights(p) && flat(&p.location, &e.at) < 2.4 && (p.location.y - e.at.y).abs() < 1.2) {
+            for p in players.all().iter().filter(|p| fights(p) && flat(&p.location, &e.at) < 2.4 && (p.location.y - e.at.y).abs() < 1.2) {
                 server::set_on_fire(p.id, 60);
             }
             now < e.until
@@ -176,11 +189,12 @@ impl Pack {
             if !matches!(w.state, State::Hides) {
                 match server::attack_target(*id) {
                     Some(t) => (w.target, w.seen) = (Some(t), now),
-                    None if matches!(w.state, State::Free) && now > w.seen + CALM => gone.push((*id, false)),
+                    None if matches!(w.state, State::Free) && (now > w.seen + CALM || server::get_entity(*id).is_none()) => gone.push((*id, false)),
                     None => {}
                 }
                 continue;
             }
+            let players = players.all();
             let near = players.iter().filter(|p| p.location.dimension == w.at.dimension).map(|p| p.location.distance(&w.at)).fold(f64::MAX, f64::min);
             // Nobody thinks for it, so nobody else has it vanish.
             if near > GONE || (near > 32.0 && rng.chance(0.004)) || server::get_entity(*id).is_none() {
@@ -207,8 +221,20 @@ impl Pack {
         }
     }
 
+    /// Whom those are after that `step` may have something to do for.
+    pub fn targets(&self, now: u64) -> impl Iterator<Item = i32> {
+        self.all.values().filter(move |w| w.stirs(true, now)).filter_map(|w| w.target)
+    }
+
+    /// One of them died.
+    pub fn died(&mut self, id: i32) {
+        if self.all.get(&id).is_some_and(|w| matches!(w.state, State::Free)) {
+            self.all.remove(&id);
+        }
+    }
+
     /// Two ticks went by.
-    pub fn step(&mut self, players: &[Player], now: u64, rng: &mut Rng) {
+    pub fn step(&mut self, players: &Players, now: u64, rng: &mut Rng) {
         for (at, target) in std::mem::take(&mut self.splits) {
             for i in 0..3 {
                 let a = i as f64 * 2.094 + rng.unit();
@@ -220,14 +246,18 @@ impl Pack {
         }
         let mut gone = Vec::new();
         let Pack { all, balls, .. } = self;
-        for (id, w) in all.iter_mut().filter(|(_, w)| !matches!(w.state, State::Hides)) {
+        for (id, w) in all.iter_mut().filter(|(_, w)| w.stirs(true, now)) {
+            let prey = w.target.and_then(|t| players.one(t)).filter(|p| fights(p));
+            if !w.stirs(prey.is_some(), now) {
+                continue;
+            }
             let Some(e) = server::get_entity(*id).filter(|e| e.health > 0.0) else {
                 gone.push(*id);
                 continue;
             };
             let before = w.at;
             w.at = e.location;
-            let prey = w.target.and_then(|t| players.iter().find(|p| p.id == t)).filter(|p| fights(p) && p.location.dimension == w.at.dimension);
+            let prey = prey.filter(|p| p.location.dimension == w.at.dimension);
             match &mut w.state {
                 State::Free => free(*id, w, &before, prey, now, rng, balls),
                 State::Aloft(a) => {
@@ -241,7 +271,7 @@ impl Pack {
                 State::Falls { since } => {
                     if server::on_ground(*id) || now > *since + 100 {
                         if now <= *since + 100 {
-                            land(*id, w, players);
+                            land(*id, w, players.all());
                         }
                         let _ = server::set_saved(*id, true);
                         (w.state, w.next) = (State::Free, now + 200);
@@ -259,7 +289,7 @@ impl Pack {
                         play(*id, "rise");
                         sound("minecraft:block.sand.break", to, 1.6, 0.6);
                         w.at = to;
-                        strike(*id, w, players, 1.7, 1.5, 0.55);
+                        strike(*id, w, players.all(), 1.7, 1.5, 0.55);
                         w.state = State::Rises { until: now + 10 };
                     } else if (*up_at - now) % 6 < 2 {
                         sound("minecraft:block.sand.step", dust, 0.9, 0.7);
@@ -395,16 +425,16 @@ impl Pack {
     }
 
     /// Something spat hit something.
-    pub fn splat(&mut self, ball: i32, at: &Location, hit: &ProjectileHit, players: &[Player]) {
+    pub fn splat(&mut self, ball: i32, at: &Location, hit: &ProjectileHit) {
         let Some(b) = self.balls.remove(&ball) else { return };
         particles("minecraft:item_cobweb", at, 12, 0.3, 0.05);
         let ProjectileHit::Entity(e) = hit else { return };
-        let Some(p) = players.iter().find(|p| p.id == e.id).filter(|p| b.mock || fights(p)) else { return };
+        let Some(p) = server::get_player(e.id).filter(|p| b.mock || fights(p)) else { return };
         if !b.mock {
             server::damage(p.id, b.damage, Some(b.by));
         }
         match b.what {
-            Spit::Web => self.webs.extend(moves::web(p, 3)),
+            Spit::Web => self.webs.extend(moves::web(&p, 3)),
             Spit::Venom => drop(p.add_effect("minecraft:poison", 5, 0)),
             Spit::Rime => {
                 p.add_effect("minecraft:slowness", 4, 1);
@@ -416,11 +446,12 @@ impl Pack {
     /// How many are looked after, and what they do.
     pub fn list(&self) -> Vec<String> {
         self.all
-            .values()
-            .map(|w| {
+            .iter()
+            .filter_map(|(id, w)| server::get_entity(*id).map(|e| (w, e.location)))
+            .map(|(w, at)| {
                 let what = w.creature.map_or_else(|| format!("{:?}", w.trick), |c| CREATURES[c].name.to_string());
                 let state = format!("{:?}", w.state);
-                format!("{what}: {} at {:.0} {:.0} {:.0}", state.split([' ', '(']).next().unwrap_or_default(), w.at.x, w.at.y, w.at.z)
+                format!("{what}: {} at {:.0} {:.0} {:.0}", state.split([' ', '(']).next().unwrap_or_default(), at.x, at.y, at.z)
             })
             .collect()
     }

@@ -50,7 +50,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`cumulus`](cumulus) | A trial: clouds made of blocks in place of the game's flat ones, on both editions | 2 |
 | [`torchlight`](torchlight) | Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around, on both editions | 4 |
 | [`townsfolk`](townsfolk) | Villages made new: eighteen kinds from hamlets to cities, also on the sea and below the ground, with more than 100 kinds of people, guards, goods of their own and pillager camps | 2 |
-| [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), spiders, creepers and undead with shapes and tricks of their own, mini-bosses with gear, traits and loot, and a giant spider | 3 |
+| [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), spiders, creepers and undead with shapes and tricks of their own, mini-bosses with gear, traits and loot, and a giant spider | 2 |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals | 3 |
 | [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is | 2 |
 | [`wilderkin`](wilderkin) | Eighty-two new animals in the lands they belong to, from deer, boars and elephants to a griffin: feed, befriend, brush, ride and breed them, have them do tricks, and note down each one you meet | 2 |

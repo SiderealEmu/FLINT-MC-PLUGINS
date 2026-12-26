@@ -2,6 +2,7 @@
 
 use crate::rng::Rng;
 use flint_plugin::prelude::*;
+use std::cell::OnceCell;
 
 /// The longest thread there is a movement for (`hang1` to `hang16`).
 const THREADS: f64 = 16.0;
@@ -11,6 +12,45 @@ const ABOVE: f64 = 1.1;
 const WARNING: u64 = 16;
 /// How long it goes after somebody along the ceiling, in ticks.
 const PROWL: u64 = 160;
+
+/// Up to so many players are asked for one by one; for more, all of them come at once.
+const FEW: usize = 8;
+
+/// The players, as one look at the mobs needs them. All of them are a lot to ask for many times a
+/// second, and most of the time only those somebody is after matter.
+pub struct Players {
+    /// Who was asked for one by one, and those of them that are here.
+    asked: Vec<i32>,
+    some: Vec<Player>,
+    all: OnceCell<Vec<Player>>,
+}
+
+impl Players {
+    /// For a look that is about these, most likely.
+    pub fn with(ids: impl IntoIterator<Item = i32>) -> Players {
+        let mut asked = Vec::new();
+        for id in ids {
+            if !asked.contains(&id) {
+                asked.push(id);
+            }
+            if asked.len() > FEW {
+                asked.clear();
+                break;
+            }
+        }
+        let some = asked.iter().filter_map(|id| server::get_player(*id)).collect();
+        Players { asked, some, all: OnceCell::new() }
+    }
+
+    pub fn all(&self) -> &[Player] {
+        self.all.get_or_init(server::online_players)
+    }
+
+    pub fn one(&self, id: i32) -> Option<&Player> {
+        let among = if self.asked.contains(&id) { &self.some } else { self.all() };
+        among.iter().find(|p| p.id == id)
+    }
+}
 
 pub fn up(l: &Location, h: f64) -> Location {
     l.offset(0.0, h, 0.0)
