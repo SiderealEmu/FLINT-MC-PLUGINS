@@ -95,6 +95,8 @@ pub mod tests {
                 clashes: vec![],
                 offers: offers.iter().map(|o| o.to_string()).collect(),
                 asked: Asked::Normally,
+                updates: String::new(),
+                settings: vec![],
             },
             file: format!("{id}.wasm"),
             state,

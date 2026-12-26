@@ -484,11 +484,11 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.38"
+version = "0.1.39"
 dependencies = [
- "flint-plugin 0.67.0",
+ "flint-plugin 0.126.0",
  "impact",
- "panels",
+ "panels-126",
  "serde",
  "serde_json",
  "toml",
@@ -1178,13 +1178,13 @@ dependencies = [
 
 [[package]]
 name = "wilderkin"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
- "crowd-115",
- "feats-115",
- "flint-plugin 0.115.0",
+ "crowd-126",
+ "feats-126",
+ "flint-plugin 0.126.0",
  "impact",
- "panels-115",
+ "panels-126",
  "serde",
  "serde_json",
  "toml",
