@@ -18,6 +18,23 @@ const READY_TICKS: u64 = 80;
 /// Ticks between two times that what changed is saved.
 const SAVE_EVERY: u64 = 300;
 
+/// Whether somebody who begins or ends to sneak has pressed the button just now, and the ticks in
+/// which a second press readies a tool. A key is held down, so its end is no press. On a controller
+/// or a touch screen one press begins to sneak and the next one ends it; a touch screen wants two
+/// taps for each. (Armsmaster's roll goes by the same.)
+fn quick(controls: Controls, sneaking: bool) -> Option<u64> {
+    match controls {
+        Controls::Keyboard => sneaking.then_some(8),
+        Controls::Controller => Some(12),
+        Controls::Touch => Some(16),
+    }
+}
+
+/// Whether sneaking twice is Armsmaster's roll now: it is for whoever holds a direction.
+fn rolls(p: &Player) -> bool {
+    server::held_keys(p.id).is_some_and(|k| k.forward || k.backward || k.left || k.right) && server::plugins().iter().any(|o| o.id == "armsmaster")
+}
+
 /// A player who is here.
 pub struct Online {
     pub uuid: String,
@@ -40,7 +57,7 @@ pub struct Online {
     pub landings: VecDeque<BlockPos>,
     /// Where they fished lately.
     pub casts: VecDeque<BlockPos>,
-    /// When they last sneaked, for the double sneak that readies a Bedrock player's tool.
+    /// When they last pressed to sneak, for the double sneak that readies a Bedrock player's tool; 0 after a second quick press.
     sneaked: u64,
     /// Gear waiting for a second click before it is taken apart.
     pub salvage: Option<(String, u64)>,
@@ -488,14 +505,16 @@ impl Plugin for Skills {
     fn on_toggle_sneak(&mut self, p: Player, sneaking: bool) -> Outcome {
         // A Bedrock game says nothing when a tool is used on the air, so there sneaking
         // twice quickly readies it too.
-        if sneaking && p.edition == Edition::Bedrock && self.plays(&p) {
-            let now = self.now;
-            let Some(o) = self.players.get_mut(&p.id) else { return Outcome::Allow };
-            let twice = now < o.sneaked + 8;
-            o.sneaked = now;
-            if twice {
-                self.ready(&p);
-            }
+        if p.edition != Edition::Bedrock || !self.plays(&p) {
+            return Outcome::Allow;
+        }
+        let Some(quick) = quick(p.client().map_or(Controls::Keyboard, |c| c.controls), sneaking) else { return Outcome::Allow };
+        let now = self.now;
+        let Some(o) = self.players.get_mut(&p.id) else { return Outcome::Allow };
+        let twice = o.sneaked != 0 && now <= o.sneaked + quick;
+        o.sneaked = if twice { 0 } else { now };
+        if twice && !rolls(&p) {
+            self.ready(&p);
         }
         Outcome::Allow
     }
@@ -671,5 +690,18 @@ impl Plugin for Skills {
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
         self.told(&topic, &payload);
         Outcome::Allow
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_switch_is_pressed_to_end_sneaking_and_a_key_is_not() {
+        assert!(quick(Controls::Keyboard, true).is_some() && quick(Controls::Keyboard, false).is_none());
+        for c in [Controls::Controller, Controls::Touch] {
+            assert!(quick(c, true).is_some() && quick(c, false).is_some());
+        }
     }
 }

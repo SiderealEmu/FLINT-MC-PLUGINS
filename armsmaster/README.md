@@ -80,5 +80,5 @@ Without those plugins a few of the game's rarest chests hold famous ones.
 - The Skills plugin counts these weapons by its own list (`skills/src/items.rs`).
 
 It needs a Flint server with plugin API 0.126.
-Bedrock's sneak-twice also readies a tool of the Skills plugin; the two do not get in each
-other's way.
+Bedrock's sneak-twice also readies a tool of the Skills plugin, for who stands still; with a
+direction held it is the roll alone.
