@@ -1,0 +1,24 @@
+name = "Powderkeg"
+summary = "Muskets, cannons and all that burns with a bang"
+about = """
+Gunpowder is good for more than rockets and creepers. Load a musket, wait for the smoke to clear, and load again: one shot, but one that counts. Bigger guns stand on wheels or on a railing. You take hold of one, look where it should point, and fire. Mortars throw shells over walls, racks send up nine rockets in a row, and a line of powder on the ground leads the fire to wherever you put the kegs.
+"""
+adds = [
+  "Seven guns for the hand: pistol, duck's foot pistol, musket, musket with bayonet, rifle, blunderbuss and hand mortar",
+  "Cannon, mortar, swivel gun and rocket rack, which turn to where you look",
+  "Round shot, grape shot, shells and fire shot",
+  "Grenades, smoke bombs and fire pots to throw",
+  "Powder kegs, and powder to pour out as a fuse",
+  "Six famous guns that nobody can make, in chests of far places",
+]
+start = """
+Craft a musket and some paper cartridges. Hold use until it is loaded, hold it again to aim, and let go to fire.
+A cannon takes gunpowder and round shot: use the shot on it. Then use it with an empty hand, look where to aim, and use or hit to fire. Sneaking lets go.
+Flint and steel, a linstock or redstone fire it too. Guns also work aboard ships of Tidewright and Skywright.
+/powderkeg tells all this in short.
+"""
+owner = "Cannonballs, shells and kegs break blocks, and fire shot burns them. plugins/powderkeg/config.toml turns that off, and holds how much guns do, whether they hurt other players, and how much smoke there is. /powderkeg give hands out any of it."
+
+[[spoilers]]
+title = "The famous guns"
+text = "Last Word, The Grand Quack, The King's Reply, Far Thunder, Dragon's Breath and The Doorknocker each do something no other gun does. Look for them in the best chests: woodland mansions, buried treasure, end cities, and the great places of Fathoms, Emberdeep, Lastlight and Landmarks."

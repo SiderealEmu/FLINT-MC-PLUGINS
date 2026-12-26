@@ -48,7 +48,8 @@ jobs:
       # earshot: until a public Flint has plugin API 0.130.
       # tempest: until a public Flint has plugin API 0.127 and Wilson has seen it.
       # wilderkin: until Wilson has seen the animals on a server.
-      HOLD_BACK: testbench handiwork cumulus farsight seasons earshot tempest wilderkin
+      # powderkeg: until Wilson has seen it.
+      HOLD_BACK: testbench handiwork cumulus farsight seasons earshot tempest wilderkin powderkeg
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # groundswell: 0.5.0 needs plugin API 0.134; 83fa173a has 0.4.3 (API 0.114).

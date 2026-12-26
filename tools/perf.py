@@ -1007,6 +1007,30 @@ def caldera(s):
     s.go_on(b)
 
 
+def powderkeg(s):
+    """Two batteries of cannons fire at a wall every other second, and somebody beside them fires a blunderbuss."""
+    everyday(s)
+    guns = [(x, z) for z in (-20, 20) for x in range(-12, 13, 6)]
+    for x, z in guns:
+        s.con(f"setblock {x} {G} {z} powderkeg:cannon[facing=north]", f"fill {x - 2} {G} {z + 14} {x + 2} {G + 3} {z + 14} obsidian")
+    b = s.player()
+    b.run("item replace entity @s hotbar.0 with powderkeg:blunderbuss_loaded", 0.3)
+    held = "'{\"load\":\"round_shot\",\"n\":1,\"hot\":0}'"
+
+    def play(b):
+        for x, z in guns:
+            s.con(f"data merge block {x} {G} {z} {{components:{{\"minecraft:custom_data\":{{\"flint:plugins\":{{powderkeg:{{gun:{held}}}}}}}}}}}")
+            s.con(f"setblock {x} {G} {z - 1} redstone_block")
+            b.pump(0.2)
+            s.con(f"setblock {x} {G} {z - 1} air")
+        b.run("item replace entity @s hotbar.0 with powderkeg:blunderbuss_loaded", 0.1)
+        b.use_item(0, 0)
+        b.pump(0.6)
+        b.send(41, b"\x06" + bytes(9) + b"\0")
+
+    s.go_on(b, play)
+
+
 def apart(s, players=30, mobs=80, gap=512):
     """Players far from each other, and something for the game to do around each of them."""
     s.con(*RULES[:4], "time set midnight")
@@ -1076,6 +1100,7 @@ SCENES = {
     "lastlight": (lastlight, FLAT, []),
     "maps": (maps, LAND, []),
     "pangaea": (None, LAND, []),
+    "powderkeg": (powderkeg, FLAT, []),
     "saga": (saga, FLAT, []),
     "skills": (skills, FLAT, []),
     "skywright": (skywright, FLAT, []),

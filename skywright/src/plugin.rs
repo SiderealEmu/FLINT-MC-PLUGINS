@@ -250,7 +250,7 @@ impl Ship {
                 }
                 Err(e) => warn!("a block of {} cannot be shown: {e}", self.name),
             }
-            if is_seat(&state) || store::holds_charge(&state) || id(&state) == blocks::TELEGRAPH {
+            if is_seat(&state) || store::holds_charge(&state) || id(&state) == blocks::TELEGRAPH || blocks::is_gun(&state) {
                 let data = format!("{{Tags:[\"{TAG}\"],width:1.04f,height:1.04f,response:1b}}");
                 if let Ok(entity) = server::spawn_entity("minecraft:interaction", self.stand(at, Part::Click), Some(&data)) {
                     shown.push(Shown { entity, at, part: Part::Click });
@@ -612,6 +612,10 @@ impl Skywright {
             return Err("She can neither fly nor roll.".into());
         }
         for b in &mut hull {
+            // (Turned on the ground, one of Powderkeg's guns shows only a speck where its models stand.)
+            if blocks::is_gun(&b.state) {
+                b.state = b.state.replace("bare=true", "bare=false");
+            }
             if !blocks::spills(&b.state) {
                 b.data = server::block_data(world::block_at(helm, b.at));
             }
@@ -1527,6 +1531,32 @@ impl Skywright {
         self.ships.iter().position(|s| s.seats.iter().any(|(_, e)| *e == v))
     }
 
+    /// Loads or fires one of Powderkeg's guns aboard: that plugin does it, told where the gun is now, and answers what
+    /// the block holds from now on.
+    fn serve_gun(&mut self, p: &Player, i: usize, at: [i32; 3], state: &str) {
+        let s = &self.ships[i];
+        let Some(n) = s.hull.iter().position(|b| b.at == at) else { return };
+        let placing = Placing::of(&s.motion);
+        let (dx, _, dz) = Direction::facing(state).unwrap_or(Direction::North).step();
+        let crew: Vec<i32> = s.seats.iter().flat_map(|(_, seat)| server::passengers(*seat)).collect();
+        let details = serde_json::json!({
+            "player": p.id,
+            "block": state,
+            "at": placing.place(at),
+            "front": placing.turn([dx as f64, dz as f64]),
+            "crew": crew,
+            "data": s.hull[n].data,
+        });
+        match server::ask("powderkeg", "gun", &details.to_string()) {
+            Ok(Some(data)) if !data.is_empty() => {
+                self.ships[i].hull[n].data = Some(data);
+                self.ships[i].save();
+            }
+            Ok(_) => {}
+            Err(e) => warn!("a gun of {} does not work: {e}", self.ships[i].name),
+        }
+    }
+
     fn ask_aboard(&mut self, p: &Player, i: usize) {
         let s = &self.ships[i];
         let form = Form::menu(&s.name, &report(&s.rig, &s.hull)).button("Dock here").button("Rename her").button("Carry on");
@@ -1873,6 +1903,14 @@ impl Plugin for Skywright {
             if let Some(now) = Self::stoke(&player, &state, b.charge) {
                 b.charge = now;
                 self.ships[i].save();
+            }
+            return Outcome::Cancel;
+        }
+        if blocks::is_gun(&state) {
+            if on == Some(i) {
+                self.serve_gun(&player, i, at, &state);
+            } else {
+                player.send_action_bar("§7Only her crew can work her guns.");
             }
             return Outcome::Cancel;
         }

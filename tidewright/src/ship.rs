@@ -142,7 +142,13 @@ fn takes_clicks(state: &str) -> bool {
         || is_store(state)
         || station(state).is_some()
         || blocks::is_burner(state)
+        || is_gun(i)
         || matches!(i, "create:contraption_controls" | "create:contraption_controls_off")
+}
+
+/// Powderkeg's guns, which that plugin loads and fires itself when it hears of the click.
+fn is_gun(id: &str) -> bool {
+    matches!(id, "powderkeg:cannon" | "powderkeg:mortar" | "powderkeg:swivel_gun" | "powderkeg:rocket_rack")
 }
 
 pub fn station(state: &str) -> Option<Workstation> {

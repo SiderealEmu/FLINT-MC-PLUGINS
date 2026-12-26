@@ -23,6 +23,11 @@ pub fn id(state: &str) -> &str {
     &state[..state.bytes().position(|b| b == b'[').unwrap_or(state.len())]
 }
 
+/// Powderkeg's guns, which that plugin loads and fires (`gun`, asked by whoever clicks on one aboard).
+pub fn is_gun(state: &str) -> bool {
+    matches!(id(state), "powderkeg:cannon" | "powderkeg:mortar" | "powderkeg:swivel_gun" | "powderkeg:rocket_rack")
+}
+
 /// The id without its namespace.
 fn path(state: &str) -> &str {
     let i = id(state);
