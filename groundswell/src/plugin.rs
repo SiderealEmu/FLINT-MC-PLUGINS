@@ -6,7 +6,7 @@ use crate::crowd;
 use crate::foam::{self, Foam};
 use crate::ride;
 use crate::swell::{GRID, Moment, STEP, Spot};
-use crate::water;
+use crate::water::{self, Heights};
 use crate::wind::{self, Wind};
 use flint_plugin::prelude::*;
 use flint_plugin::{info, storage, warn};
@@ -14,6 +14,7 @@ use std::cell::{OnceCell, RefCell, RefMut};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
+use std::rc::Rc;
 
 type ChunkAt = (i32, i32);
 
@@ -136,7 +137,7 @@ struct Shape {
 #[derive(Default)]
 struct Looked {
     /// None: it is not in play and never was.
-    land: Option<Land>,
+    land: Option<Rc<Land>>,
     /// When that was seen, or tried.
     at: u64,
     changed: bool,
@@ -144,15 +145,45 @@ struct Looked {
     wait: u64,
 }
 
-/// The sea of a chunk while nobody builds in it.
-struct Bed {
-    spot: Spot,
+/// What lies under the waves of a chunk.
+#[derive(PartialEq)]
+struct Ground {
     /// How much of its height the sea has every fourth block and at the far edges.
     share: [f32; GRID * GRID],
     /// How deep the water is in each square (0: there is land), and in each column where that is
-    /// known.
+    /// known to be another.
     squares: [u8; ACROSS * ACROSS],
     columns: Option<Box<[u8; 256]>>,
+}
+
+/// What the open sea is like. Most chunks at sea are, and each of them has this instead of one of its own: a
+/// plugin has only so much memory, and there are thousands of chunks round each player.
+struct Open {
+    land: Rc<Land>,
+    seas: Rc<[Sea; ACROSS * ACROSS]>,
+    ground: Rc<Ground>,
+}
+
+impl Default for Open {
+    fn default() -> Open {
+        let deep = WET as u8;
+        Open {
+            land: Rc::new(Land::new([deep; 256])),
+            seas: Rc::new([Sea { big: 1.0, small: 1.0 }; ACROSS * ACROSS]),
+            ground: Rc::new(Ground { share: [1.0; GRID * GRID], squares: [deep; ACROSS * ACROSS], columns: None }),
+        }
+    }
+}
+
+/// One of its own only for what is not as it is most often.
+fn shared<T: PartialEq>(one: T, usual: &Rc<T>) -> Rc<T> {
+    if one == **usual { usual.clone() } else { Rc::new(one) }
+}
+
+/// The sea of a chunk while nobody builds in it.
+struct Bed {
+    spot: Spot,
+    ground: Rc<Ground>,
     /// Where foam likes to be, once there was a wave high enough for it.
     grain: OnceCell<Box<[f32; 256]>>,
     /// What the waves last were here, once a player came near.
@@ -183,40 +214,71 @@ impl Bed {
     }
 }
 
-/// The beds of all chunks that somebody asked for.
+/// Some chunks, a bit for each of 16 by 16. Each one far away is asked for every second: this is small
+/// enough to stay at hand, which what is known of so many chunks is not.
 #[derive(Default)]
-struct Beds {
-    seas: Places<Box<Bed>>,
-    /// Those without any sea, a bit for each of 16 by 16 chunks. Most far away are, and each is asked
-    /// for every second: this is small enough to stay at hand, which so many beds are not.
-    none: Places<[u16; 16]>,
-}
+struct Chunks(Places<[u16; 16]>);
 
-impl Beds {
+/// What was looked up for the chunk asked for before, which is often beside the next.
+type Last = Option<(ChunkAt, [u16; 16])>;
+
+impl Chunks {
     fn bit((x, z): ChunkAt) -> (ChunkAt, usize, u16) {
         ((x >> 4, z >> 4), z as usize & 15, 1 << (x & 15))
     }
 
-    /// Whether there is known to be no sea. `last`: what was looked up for the one asked for before, which
-    /// is often beside it.
-    fn is_none(&self, c: ChunkAt, last: &mut Option<(ChunkAt, [u16; 16])>) -> bool {
+    fn has(&self, c: ChunkAt, last: &mut Last) -> bool {
         let (of, row, bit) = Self::bit(c);
-        let none = match last {
-            Some((at, none)) if *at == of => none,
-            _ => &last.insert((of, self.none.get(&of).copied().unwrap_or_default())).1,
+        let some = match last {
+            Some((at, some)) if *at == of => some,
+            _ => &last.insert((of, self.0.get(&of).copied().unwrap_or_default())).1,
         };
-        none[row] & bit != 0
+        some[row] & bit != 0
     }
 
-    /// What there is where it `is_none` not, worked out now if it was not before.
+    fn insert(&mut self, c: ChunkAt) {
+        let (of, row, bit) = Self::bit(c);
+        self.0.entry(of).or_default()[row] |= bit;
+    }
+
+    fn remove(&mut self, c: ChunkAt) {
+        let (of, row, bit) = Self::bit(c);
+        if let Some(some) = self.0.get_mut(&of) {
+            some[row] &= !bit;
+            // (Players leave many behind.)
+            if *some == [0; 16] {
+                self.0.remove(&of);
+            }
+        }
+    }
+}
+
+/// The sea as a player sees it.
+#[derive(Default)]
+struct Shown {
+    /// How high each place is, by chunk, in half blocks.
+    high: Places<Heights>,
+    /// Which chunks these are.
+    at: Chunks,
+}
+
+/// The beds of all chunks that somebody asked for.
+#[derive(Default)]
+struct Beds {
+    seas: Places<Box<Bed>>,
+    /// Those without any sea, as most far away are.
+    none: Chunks,
+}
+
+impl Beds {
+    /// What there is where `none` has nothing, worked out now if it was not before.
     fn get(&mut self, c: ChunkAt, make: impl FnOnce() -> Option<Box<Bed>>) -> Option<&Bed> {
         match self.seas.entry(c) {
             Entry::Occupied(bed) => Some(bed.into_mut()),
             Entry::Vacant(to) => match make() {
                 Some(bed) => Some(to.insert(bed)),
                 None => {
-                    let (of, row, bit) = Self::bit(c);
-                    self.none.entry(of).or_default()[row] |= bit;
+                    self.none.insert(c);
                     None
                 }
             },
@@ -226,10 +288,7 @@ impl Beds {
     /// It is worked out anew when somebody asks again.
     fn forget(&mut self, c: ChunkAt) {
         self.seas.remove(&c);
-        let (of, row, bit) = Self::bit(c);
-        if let Some(none) = self.none.get_mut(&of) {
-            none[row] &= !bit;
-        }
+        self.none.remove(c);
     }
 
     /// Only those of these squares of 16 by 16 chunks are kept.
@@ -239,7 +298,7 @@ impl Beds {
             *bed.kept.get_mut() = None;
             near.contains(&(c.0 >> 4, c.1 >> 4))
         });
-        self.none.retain(|of, _| near.contains(of));
+        self.none.0.retain(|of, _| near.contains(of));
     }
 }
 
@@ -271,7 +330,8 @@ impl Known<'_> {
 pub struct Groundswell {
     config: Config,
     land: Places<Looked>,
-    seas: Places<[Sea; ACROSS * ACROSS]>,
+    seas: Places<Rc<[Sea; ACROSS * ACROSS]>>,
+    open: Open,
     /// What the waves of a chunk go by, once somebody wanted to know.
     beds: Beds,
     /// How many chunks round a player are in play.
@@ -293,9 +353,11 @@ pub struct Groundswell {
     round: Vec<(ChunkAt, f64)>,
     /// Those of them that are farther than `NEAR`, by the tick of `TURN` in which their turn is.
     turns: Vec<Vec<(ChunkAt, f64)>>,
+    /// The nearer ones, by the tick of `BEATS[2]` in which theirs is.
+    beats: Vec<Vec<(ChunkAt, f64)>>,
     wind: Wind,
-    /// How high each place is shown to each player, by chunk (index: x + 16 z), in half blocks.
-    shown: HashMap<i32, Places<Box<[i8; 256]>>>,
+    /// What each player sees.
+    shown: HashMap<i32, Shown>,
     /// The foam each player sees, by chunk.
     white: HashMap<i32, Places<Foam>>,
     now: u64,
@@ -362,11 +424,28 @@ fn turns(round: &[(ChunkAt, f64)]) -> Vec<Vec<(ChunkAt, f64)>> {
     let far = &round[round.partition_point(|r| r.1 < NEAR)..];
     let turn = |i: usize| {
         let mut all: Vec<_> = far.iter().skip(i).step_by(TURN as usize).copied().collect();
-        // (Neighbours one after another, for `Beds::is_none`.)
+        // (Neighbours one after another, for `Chunks::has`.)
         all.sort_by_key(|((x, z), _)| (x >> 4, z >> 4));
         all
     };
     (0..TURN as usize).map(turn).collect()
+}
+
+/// Shares out those nearer than `NEAR` among the ticks of `BEATS[2]`.
+fn beats(round: &[(ChunkAt, f64)]) -> Vec<Vec<(ChunkAt, f64)>> {
+    let near = &round[..round.partition_point(|r| r.1 < NEAR)];
+    let every = BEATS[2].1;
+    (0..every).map(|beat| near.iter().filter(|(c, _)| lag(*c) % every == beat).copied().collect()).collect()
+}
+
+/// How much sooner than at tick 0 a chunk's turn comes: not all have it at once.
+fn lag(c: ChunkAt) -> u64 {
+    (c.0 * 5 + c.1 * 3).rem_euclid(1200) as u64
+}
+
+/// Which of the `beats` it is round the chunk in the middle.
+fn beat_at(now: u64, mid: ChunkAt) -> usize {
+    ((now + lag(mid)).wrapping_neg() % BEATS[2].1) as usize
 }
 
 /// How deep the water is in a column whose blocks from `WET` under the still sea's surface to `DRY`
@@ -490,8 +569,8 @@ impl Groundswell {
         let of = |c: i32| c.div_euclid(coast::CHUNKS);
         Known {
             at: c,
-            land: self.land.get(&c).and_then(|l| l.land.as_ref()),
-            seas: self.seas.get(&c),
+            land: self.land.get(&c).and_then(|l| l.land.as_deref()),
+            seas: self.seas.get(&c).map(|s| &**s),
             afar: self.afar.get(&(of(c.0), of(c.1))).and_then(|a| a.0.as_ref()),
         }
     }
@@ -557,8 +636,8 @@ impl Groundswell {
             // What was there stays known when the chunk goes out of play.
             if let Some(seen) = seen {
                 of.changed = false;
-                of.wait = if of.land.as_ref() == Some(&seen) { (of.wait * 2).clamp(STALE, STALEST) } else { STALE };
-                let old = of.land.replace(seen).map(|l| l.squares);
+                of.wait = if of.land.as_deref() == Some(&seen) { (of.wait * 2).clamp(STALE, STALEST) } else { STALE };
+                let old = of.land.replace(shared(seen, &self.open.land)).map(|l| l.squares);
                 let new = old.is_none();
                 // (What was seen of it from afar counts too.)
                 let old = old.unwrap_or_else(|| self.squares_afar(c));
@@ -624,7 +703,8 @@ impl Groundswell {
                 seas.at(x, z)
             });
             // Mostly it is as it was. (Those beside it go by its edge.)
-            if self.seas.insert(c, of) != Some(of) {
+            if self.seas.get(&c).is_none_or(|was| **was != of) {
+                self.seas.insert(c, shared(of, &self.open.seas));
                 chunks_round(c, 1).for_each(|c| self.beds.forget(c));
             }
         }
@@ -661,9 +741,11 @@ impl Groundswell {
             let k = i % GRID + i / GRID * SIDE;
             ((runs[k] * 0.5 + runs[k + 1] * 0.5) * 0.5 + (runs[k + SIDE] * 0.5 + runs[k + SIDE + 1] * 0.5) * 0.5) as f32
         });
-        let columns = known.land.map(|l| Box::new(l.deep));
+        let other = |l: &&Land| l.deep.iter().enumerate().any(|(k, deep)| *deep != squares[k % 16 / 4 + k / 64 * ACROSS]);
+        let columns = known.land.filter(other).map(|l| Box::new(l.deep));
         share.iter().any(|s| *s >= 0.01).then(|| {
-            Box::new(Bed { spot: Spot::new(c.0 * 16, c.1 * 16), share, squares, columns, grain: OnceCell::new(), kept: RefCell::new(None) })
+            let ground = shared(Ground { share, squares, columns }, &self.open.ground);
+            Box::new(Bed { spot: Spot::new(c.0 * 16, c.1 * 16), ground, grain: OnceCell::new(), kept: RefCell::new(None) })
         })
     }
 
@@ -750,7 +832,7 @@ impl Groundswell {
             (Some(high), _) | (None, Some(high)) => high,
             (None, None) => [MEAN as f32; GRID * GRID],
         };
-        let mut share = bed.share;
+        let mut share = bed.ground.share;
         if far.is_some() || rim {
             let (east, south) = ((cx as f64 * 16.0 - eye.x) as f32, (cz as f64 * 16.0 - eye.z) as f32);
             let mut away = [0.0f32; GRID * GRID];
@@ -792,7 +874,7 @@ impl Groundswell {
                 at[i] = share[i] * runs as f32 * (high[i] - MEAN as f32);
             }
         }
-        let rises = water::between(&at, &bed.squares, bed.columns.as_deref());
+        let rises = water::between(&at, &bed.ground.squares, bed.ground.columns.as_deref());
         if same {
             bed.kept().rises = (now, rises);
         }
@@ -809,7 +891,7 @@ impl Groundswell {
         let near = self.round.partition_point(|r| r.1 < NEAR);
         let mut seas = Vec::new();
         for (p, eye) in players.iter().zip(&self.eyes) {
-            let of = shown.entry(p.id).or_default();
+            let Shown { high: of, at } = shown.entry(p.id).or_default();
             let mid = chunk_of(p.location.x, p.location.z);
             seas.clear();
             let white = whites.entry(p.id).or_default();
@@ -819,6 +901,7 @@ impl Groundswell {
                 of.retain(|c, _| {
                     let near = ((c.0 - mid.0) as f64).hypot((c.1 - mid.1) as f64) * 16.0 <= end;
                     if !near {
+                        at.remove(*c);
                         seas.push(self.sea_of(*c, None, None));
                     }
                     near
@@ -829,14 +912,20 @@ impl Groundswell {
             // The near ones all, and of the far ones those whose turn it is.
             let turn = &self.turns[(now as usize + near) % TURN as usize];
             // (Those next to a player are all passed over when it is not their time.)
-            let [close, next] = [BEATS[0].0, TOGETHER].map(|to| self.round.partition_point(|r| r.1 / eye.near < to));
+            let [close, next, slow] = [BEATS[0].0, TOGETHER, NEAR].map(|to| self.round.partition_point(|r| r.1 / eye.near < to));
             let of_beat = |b: usize, from: usize, to: usize| if together[b] { &self.round[from..to] } else { &[] };
-            let around = of_beat(0, 0, close).iter().chain(of_beat(1, close, next)).chain(&self.round[next..near]);
-            let mut last = None;
+            // (Of the next ones only those whose beat it is, so none of the others is even looked at.)
+            let beat = self.beats[beat_at(now, mid)].iter().filter(|r| (TOGETHER..NEAR).contains(&(r.1 / eye.near)));
+            let around = of_beat(0, 0, close).iter().chain(of_beat(1, close, next)).chain(beat).chain(&self.round[slow.min(near)..near]);
+            let (mut nones, mut seen) = (None, None);
             for (from, far) in around.chain(turn) {
                 let c = (mid.0 + from.0, mid.1 + from.1);
+                let (none, first) = (beds.none.has(c, &mut nones), !at.has(c, &mut seen));
+                if none && first {
+                    continue;
+                }
                 let far = far / eye.near;
-                let when = now + (c.0 * 5 + c.1 * 3).rem_euclid(1200) as u64;
+                let when = now + lag(c);
                 let due = match BEATS.iter().position(|b| far < b.0) {
                     // Those next to a player all at once, or there are steps where chunks meet.
                     Some(b) if far < TOGETHER => together[b],
@@ -845,24 +934,25 @@ impl Groundswell {
                     None if far * eye.near < NEAR && !when.is_multiple_of(TURN) => false,
                     None => {
                         let every = TURNS_FAR.iter().find(|b| far < b.0).map_or(1, |b| b.1);
-                        // (What has no sea has to be asked for only when it had one.)
-                        (when / TURN).is_multiple_of(every) || !beds.is_none(c, &mut last) && !of.contains_key(&c)
+                        first || (when / TURN).is_multiple_of(every)
                     }
                 };
                 if !due {
                     continue;
                 }
-                let bed = if beds.is_none(c, &mut last) { None } else { beds.get(c, || self.bed(c)) };
+                let bed = if none { None } else { beds.get(c, || self.bed(c)) };
                 let Some(bed) = bed else {
                     if of.remove(&c).is_some() {
+                        at.remove(c);
                         seas.push(self.sea_of(c, None, None));
                         white.remove(&c);
                     }
                     continue;
                 };
                 let rises = self.rises(now, &m, c, bed, eye);
-                let was = of.entry(c).or_insert_with(|| Box::new([0; 256]));
-                let mut new: [i8; 256] = water::steps(&rises, was, far > HALF);
+                let kept = of.get_mut(&c);
+                let was = kept.as_ref().map_or([0; 256], |h| h.all());
+                let mut new: [i8; 256] = water::steps(&rises, &was, far > HALF);
                 if self.wet.contains(&c) {
                     // No wave stands in a ship: the water under her goes no higher than she does.
                     for (k, high) in new.iter_mut().enumerate() {
@@ -872,7 +962,7 @@ impl Groundswell {
                     }
                 }
                 // (Farther away it is not to be seen among the crests.)
-                let mut anew = !water::same(was, &new);
+                let mut anew = !water::same(&was, &new);
                 if far < HALF + 32.0 && (far >= TOGETHER || together[2]) {
                     // It forms and goes every `BEATS[2]` ticks, and between them only follows the water.
                     let runs = self.wind.high((c.0 * 16 + 8) as f64, (c.1 * 16 + 8) as f64) as f32;
@@ -886,16 +976,23 @@ impl Groundswell {
                         None => white.remove(&c),
                     };
                 }
+                match kept {
+                    Some(kept) if anew => kept.set(&new, far >= NEAR),
+                    Some(_) => (),
+                    None => {
+                        at.insert(c);
+                        of.insert(c, Heights::new(&new, far >= NEAR));
+                    }
+                }
                 if anew {
-                    **was = new;
-                    seas.push(self.sea_of(c, Some(was), if far < HALF { white.get(&c) } else { None }));
+                    seas.push(self.sea_of(c, Some(&new), if far < HALF { white.get(&c) } else { None }));
                 }
             }
             if now.is_multiple_of(TURN) {
                 white.retain(|c, _| {
                     let near = within(c, mid, HALF + 24.0);
                     if let (false, Some(high)) = (near, of.get(c)) {
-                        seas.push(self.sea_of(*c, Some(high), None));
+                        seas.push(self.sea_of(*c, Some(&high.all()), None));
                     }
                     near
                 });
@@ -987,7 +1084,7 @@ impl Groundswell {
     /// How many blocks over the still sea a player sees the water at a place, now or at `m`.
     fn stands(&self, m: &Time, x: f64, z: f64) -> i32 {
         let k = ((z.floor() as i32 & 15) as usize) << 4 | (x.floor() as i32 & 15) as usize;
-        let was = self.shown.values().find_map(|of| of.get(&chunk_of(x, z))).map_or(0, |c| c[k]);
+        let was = self.shown.values().find_map(|of| of.high.get(&chunk_of(x, z))).map_or(0, |c| c.at(k));
         let rise = self.height(m, x, z).max(1.0 - self.deep(x, z).max(1.0));
         was.max(water::step(rise as f32, was, false)) as i32
     }
@@ -1059,7 +1156,7 @@ impl Groundswell {
     fn flatten(&mut self, id: i32) {
         self.white.remove(&id);
         let Some(of) = self.shown.remove(&id) else { return };
-        let seas: Vec<CoveredSea> = of.keys().map(|c| self.sea_of(*c, None, None)).collect();
+        let seas: Vec<CoveredSea> = of.high.keys().map(|c| self.sea_of(*c, None, None)).collect();
         // (Who left the server is shown nothing any more.)
         let _ = server::show_covered_sea(id, &[], &seas);
     }
@@ -1090,6 +1187,7 @@ impl Plugin for Groundswell {
         Ok(Groundswell {
             land: Places::default(),
             seas: Places::default(),
+            open: Open::default(),
             beds: Beds::default(),
             view: server::get_server_info().view_distance as i32 + 1,
             heard: server::changed_chunks(Dimension::Overworld, 0).upto,
@@ -1100,6 +1198,7 @@ impl Plugin for Groundswell {
             jobs: HashMap::new(),
             sees_far: false,
             turns: turns(&round),
+            beats: beats(&round),
             round,
             shown: HashMap::new(),
             white: HashMap::new(),
@@ -1271,5 +1370,37 @@ impl Plugin for Groundswell {
 
     fn on_complete(&mut self, _sender: CommandSender, _command: String, args: Vec<String>) -> Option<Vec<String>> {
         (args.len() <= 1).then(|| vec!["on".into(), "off".into()])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_near_chunk_has_its_beat() {
+        let round = round(600.0);
+        let near: Vec<_> = round.iter().filter(|r| r.1 < NEAR).map(|r| r.0).collect();
+        let (beats, every) = (beats(&round), BEATS[2].1);
+        assert_eq!(beats.iter().map(Vec::len).sum::<usize>(), near.len());
+        for mid in [(0, 0), (-1237, 88), (400, -9001)] {
+            for (now, c) in (77..77 + every).flat_map(|now| near.iter().map(move |c| (now, c))) {
+                let due = (now + lag((mid.0 + c.0, mid.1 + c.1))).is_multiple_of(every);
+                assert_eq!(beats[beat_at(now, mid)].iter().any(|r| r.0 == *c), due, "{now} {c:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_chunk_is_there_until_it_is_taken_out() {
+        let (mut chunks, mut last) = (Chunks::default(), None);
+        let some = [(0, 0), (-1, 5), (15, 15), (16, -16)];
+        some.iter().for_each(|c| chunks.insert(*c));
+        chunks.remove((15, 15));
+        chunks.remove((900, 900));
+        let there: Vec<_> = chunks_round((0, 0), 20).filter(|c| chunks.has(*c, &mut last)).collect();
+        assert_eq!(there, [(-1, 5), (0, 0), (16, -16)]);
+        some.iter().for_each(|c| chunks.remove(*c));
+        assert!(chunks.0.is_empty());
     }
 }

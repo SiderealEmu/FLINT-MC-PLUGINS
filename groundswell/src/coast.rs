@@ -118,7 +118,8 @@ const SIDE: usize = TILES as usize * TILE;
 /// The sea in squares far from any player, looked at in a job: a region of 16 by 16 chunks.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Region {
-    /// Of each square how deep the water is (0: land), and its `Sea` in 255ths.
+    /// Of each square how deep the water is (0: land), and its `Sea` in 255ths. Only the first, if all are
+    /// alike.
     squares: Vec<[u8; 3]>,
 }
 
@@ -144,15 +145,21 @@ impl Region {
     }
 
     pub fn read(bytes: &[u8]) -> Option<Region> {
-        let squares: Vec<[u8; 3]> = bytes.chunks_exact(3).map(|b| [b[0], b[1], b[2]]).collect();
-        (squares.len() == SIDE * SIDE).then_some(Region { squares })
+        let (squares, _) = bytes.as_chunks::<3>();
+        if ![1, SIDE * SIDE].contains(&squares.len()) {
+            return None;
+        }
+        // (The open sea and the middle of a continent take next to no room so.)
+        let alike = squares.iter().all(|s| *s == squares[0]);
+        Some(Region { squares: if alike { vec![squares[0]] } else { squares.to_vec() } })
     }
 
     /// The water in a square, by its place in the world: how deep it is, and how high it runs.
     /// None: there is land.
     pub fn at(&self, x: i32, z: i32) -> Option<(u8, Sea)> {
         let side = SIDE as i32;
-        let [deep, big, small] = self.squares[(x.rem_euclid(side) + z.rem_euclid(side) * side) as usize];
+        let i = (x.rem_euclid(side) + z.rem_euclid(side) * side) as usize;
+        let [deep, big, small] = self.squares.get(i).copied().unwrap_or(self.squares[0]);
         (deep > 0).then(|| (deep, Sea { big: big as f64 / 255.0, small: small as f64 / 255.0 }))
     }
 }
@@ -224,7 +231,10 @@ mod tests {
         let deep = |x: usize, z: usize| if x < 32 || (x, z) == (80, 60) { 0 } else { 8 };
         let r = Region::new(20.0, 80.0, deep);
         assert_eq!(Region::read(&r.bytes()), Some(r.clone()));
-        assert_eq!(Region::read(&[1, 2, 3]), None);
+        assert_eq!(Region::read(&[1, 2, 3, 4, 5, 6]), None);
+        let open = Region::read(&Region::new(20.0, 80.0, |_, _| 9).bytes()).unwrap();
+        assert_eq!((open.squares.len(), open.at(-700, 41)), (1, Some((9, Sea { big: 1.0, small: 1.0 }))));
+        assert_eq!(Region::read(&open.bytes()), Some(open));
         // (Its first square is the 32nd of all.)
         assert_eq!((r.at(-64 + 48, 28), r.at(48, 28)), (None, None));
         let big = |x, z| r.at(x, z).unwrap().1.big;

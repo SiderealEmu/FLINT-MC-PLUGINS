@@ -473,7 +473,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "groundswell"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "flint-plugin 0.134.0",
  "impact",

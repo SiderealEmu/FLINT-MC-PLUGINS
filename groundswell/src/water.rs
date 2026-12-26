@@ -10,13 +10,71 @@ pub const HALVES: i32 = 2;
 /// How many of what Flint counts heights in (`show_sea`) a half block is.
 pub const EIGHTHS: i32 = 4;
 
+/// How high all places of a chunk are, in half blocks (index: x + 16 z).
+pub enum Heights {
+    Each(Box<[i8; 256]>),
+    /// The lowest, and then two in each byte: how far over it they are. There are thousands of these, and a
+    /// plugin has only so much memory.
+    Near(Box<[u8; 129]>),
+}
+
+impl Heights {
+    /// `small`: in half the room if they are near enough to each other, as they are far away mostly. It takes
+    /// a little longer.
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+    pub fn new(high: &[i8; 256], small: bool) -> Heights {
+        let (low, top) = if small { high.iter().fold((i8::MAX, i8::MIN), |(low, top), h| (low.min(*h), top.max(*h))) } else { (0, 16) };
+        if top as i32 - low as i32 >= 16 {
+            return Heights::Each(Box::new(*high));
+        }
+        let over = high.map(|h| h.wrapping_sub(low) as u8);
+        let mut all = [low as u8; 129];
+        for (i, both) in all[1..].iter_mut().enumerate() {
+            *both = over[i] | over[i + 128] << 4;
+        }
+        Heights::Near(Box::new(all))
+    }
+
+    pub fn set(&mut self, high: &[i8; 256], small: bool) {
+        match self {
+            Heights::Each(all) if !small => **all = *high,
+            _ => *self = Heights::new(high, small),
+        }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+    pub fn all(&self) -> [i8; 256] {
+        match self {
+            Heights::Each(all) => **all,
+            Heights::Near(near) => {
+                let mut out = [0; 256];
+                let (first, last) = out.split_at_mut(128);
+                for ((first, last), both) in first.iter_mut().zip(last).zip(&near[1..]) {
+                    *first = near[0].wrapping_add(both & 15) as i8;
+                    *last = near[0].wrapping_add(both >> 4) as i8;
+                }
+                out
+            }
+        }
+    }
+
+    pub fn at(&self, k: usize) -> i8 {
+        match self {
+            Heights::Each(all) => all[k],
+            Heights::Near(near) => near[0].wrapping_add(near[1 + k % 128] >> (k / 128 * 4) & 15) as i8,
+        }
+    }
+}
+
 /// A place at sea stays as high as it `was` until its wave is clearly nearer to another height.
 /// `whole`: it goes by whole blocks.
 #[inline(always)]
 pub fn step(rise: f32, was: i8, whole: bool) -> i8 {
     let (by, stays) = if whole { (HALVES as f32, 0.8) } else { (1.0, 0.62) };
+    // (Added to this a number is rounded, and stands in the last bits: `as` and `round` take longer in WASM.)
+    const ROUNDS: f32 = 12_582_912.0;
     let to = rise * HALVES as f32 / by;
-    if (to - was as f32 / by).abs() < stays { was } else { (((to + 128.5) as i32 - 128) * by as i32) as i8 }
+    if (to - was as f32 / by).abs() < stays { was } else { ((to + ROUNDS).to_bits() as i8).wrapping_mul(by as i8) }
 }
 
 /// `step` for all places of a chunk.
@@ -82,6 +140,19 @@ mod tests {
     }
 
     #[test]
+    fn heights_come_back_as_they_were() {
+        let even: [i8; 256] = std::array::from_fn(|k| (k * 7 % 16) as i8 - 18);
+        let mut steep = even;
+        steep[255] = 36;
+        let mut kept = Heights::new(&steep, false);
+        for (high, small, near) in [(even, true, true), (even, false, false), (steep, true, false), ([i8::MIN; 256], true, true)] {
+            kept.set(&high, small);
+            assert_eq!((matches!(kept, Heights::Near(_)), kept.all()), (near, high));
+            assert!((0..256).all(|k| kept.at(k) == high[k]));
+        }
+    }
+
+    #[test]
     fn no_water_stands_over_a_deck() {
         assert_eq!((under(0.0), under(2.6), under(0.1), under(-0.5), under(-1.3)), (0, 0, -1, -1, -2));
     }
@@ -113,6 +184,10 @@ mod tests {
         assert_eq!((near(0.27, 0), near(0.27, 1), near(0.35, 0), near(-1.4, 0)), (0, 1, 1, -3));
         let far = |rise, was| step(rise, was, true);
         assert_eq!((far(0.7, 0), far(0.7, 2), far(0.9, 0), far(-1.4, 0)), (0, 2, 2, -2));
+        for i in -600..450 {
+            let rise = i as f32 * 0.1 + 0.03;
+            assert_eq!((near(rise, 100), far(rise, 126)), ((rise * 2.0).round() as i8, rise.round() as i8 * 2), "{rise}");
+        }
         // One that was half a block high may stay so.
         assert_eq!((far(1.0, 1), far(1.4, 1)), (1, 2));
     }
