@@ -53,6 +53,11 @@ measured on, are in the project's files under `performance/baseline/`.
    A trap: `on_wear` spares reading everybody's armour, but it does not tell what is lost or kept through a death. Look again
    at `on_death` and `on_respawn` too, and let the play-test die with a set on.
 
+   Memory runs out before time does: Flint gives a plugin 64 MB (`max_memory_mb`) and switches it off when it asks for
+   more, and a table that grows needs three times its size for a moment. So for what is kept for each chunk or each player, count what 30
+   players far apart come to, and let what is alike share one (`Open` in `groundswell/src/plugin.rs`). The benchmark's players
+   stand together and don't show it.
+
    What did not work: giving each player's look a tick of its own. The first call after a pause costs several times what the
    next do (a command for each player, 30 at once: 0.6 ms; one at a time: 0.1 ms each, 3 ms in all). Ask one question
    about everybody instead (`execute at @a if ...`), and go on to each player only if the answer is yes.
