@@ -188,16 +188,16 @@ dependencies = [
 
 [[package]]
 name = "emberdeep"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
- "dims",
- "flint-plugin 0.67.0",
+ "dims-126",
+ "flint-plugin 0.126.0",
  "impact",
  "serde",
- "sight",
- "titles",
+ "sight-126",
+ "titles-126",
  "toml",
- "worlds",
+ "worlds-126",
 ]
 
 [[package]]

@@ -215,6 +215,9 @@ impl Plugin for Emberdeep {
             .description("Your journal of the Nether; for operators also its bosses and monsters")
             .usage("/emberdeep [journal] | boss <name> | altar <name> | elite <name> | clear | reload")
             .register()?;
+        // Everybody else's clicks and dug blocks are none of its business, and hearing of them costs more than its own.
+        server::hear_with("on_interact", &["emberdeep:*"])?;
+        server::hear_with("on_block_break", &["emberdeep:smelters_pick"])?;
         server::schedule(BEAT, BEAT);
         let known = storage::keys("boss/")
             .into_iter()
