@@ -36,6 +36,8 @@ pub struct Fathoms {
     menus: HashSet<u32>,
     /// The deepest of `DEPTHS` each player was told of.
     deepest: HashMap<i32, usize>,
+    /// All bells in the land that is in play, a boss's or not.
+    bells: HashSet<BlockPos>,
 }
 
 fn trader() -> CustomMob {
@@ -61,6 +63,12 @@ fn offers() -> Vec<TradeOffer> {
         of(pearls(10), ItemStack::new("minecraft:heart_of_the_sea", 1)),
         of(gear::stack("black_pearl", 2), gear::stack("abyssal_ingot", 4)),
     ]
+}
+
+/// Clicks matter with our own things in the hand, and with anything at all (`all`) only while
+/// there is a bell somewhere that may call a boss.
+fn hear_clicks(all: bool) -> Result<(), String> {
+    server::hear_with("on_interact", if all { &[] } else { &["fathoms:*"] })
 }
 
 impl Plugin for Fathoms {
@@ -135,7 +143,10 @@ impl Plugin for Fathoms {
             news: true,
             menus: HashSet::new(),
             deepest: HashMap::new(),
+            bells: HashSet::new(),
         };
+        server::follow_blocks(&["minecraft:bell"], false)?;
+        hear_clicks(false)?;
         plugin.tell_maps();
         Ok(plugin)
     }
@@ -172,6 +183,22 @@ impl Plugin for Fathoms {
     fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
         if topic == "maps:ready" {
             self.tell_maps();
+        }
+        Outcome::Allow
+    }
+
+    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
+        let any = !self.bells.is_empty();
+        for b in blocks {
+            match b.news {
+                BlockNews::Here | BlockNews::Turned => self.bells.insert(b.pos),
+                BlockNews::Gone | BlockNews::Away => self.bells.remove(&b.pos),
+            };
+        }
+        if any == self.bells.is_empty()
+            && let Err(e) = hear_clicks(!any)
+        {
+            log(LogLevel::Warn, &format!("the bells may not hear who rings them: {e}"));
         }
         Outcome::Allow
     }
@@ -221,7 +248,8 @@ impl Plugin for Fathoms {
         if !creative {
             // The bell, and the block it hangs over.
             let above = pos.offset(0, 1, 0);
-            if self.fight.is_bell(pos, &block).or_else(|| self.fight.is_bell(above, &server::get_block(above))).is_some() {
+            let hangs = || self.bells.contains(&above).then(|| self.fight.is_bell(above, &server::get_block(above))).flatten();
+            if self.fight.is_bell(pos, &block).or_else(hangs).is_some() {
                 player.send_action_bar("§7It does not move.");
                 return Outcome::Cancel;
             }
@@ -296,11 +324,11 @@ impl Plugin for Fathoms {
     // ---------- things in the hand ----------
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
-        let clicked = block.map(server::get_block);
-        if let (Some(pos), Some(b)) = (block, &clicked)
-            && b.starts_with("minecraft:bell")
+        if let Some(pos) = block
+            && self.bells.contains(&pos)
             && hand == Hand::MainHand
             && !player.sneaking
+            && server::get_block(pos).starts_with("minecraft:bell")
             && self.fight.ring(&player, pos)
         {
             return Outcome::Cancel;
@@ -310,7 +338,7 @@ impl Plugin for Fathoms {
         if name == "sea_scooter" {
             self.dive.starts_scooter(player.id);
         }
-        if clicked.as_deref().is_some_and(panels::answers_clicks) {
+        if block.map(server::get_block).as_deref().is_some_and(panels::answers_clicks) {
             return Outcome::Allow;
         }
         if server::item_cooldown(player.id, &item.id) > 0 {
