@@ -86,6 +86,63 @@ done = [
 reward = ["minecraft:netherite_ingot 1", "minecraft:enchanted_golden_apple 2", "minecraft:emerald 12", "xp 700"]
 
 [[quest]]
+id = "powder"
+title = "Loud"
+chapter = 10
+aside = true
+giver = "brannoc"
+after = ["walls"]
+needs = ["powderkeg"]
+minutes = 40
+about = "Brannoc knows how to make something very loud. He hasn't made one since he had sixty lads."
+offer = [
+  "Bell's Orla's. This one's mine.",
+  "Made one of these once. Iron pipe, two wheels, stands in a gate. Swore I'd not make another. ...Quiet's coming up that road. I figure it'll hate this more than I do. Need powder. Need iron, a lot. You'll have to light it. My hands aren't steady for that one.",
+]
+yes = "I'll light it"
+during = "Stand to the side. Not behind. To the SIDE."
+steps = [
+  ["give minecraft:gunpowder 16 brannoc | Bring Brannoc 16 gunpowder", "give minecraft:iron_ingot 16 brannoc | Bring Brannoc 16 iron ingots"],
+  ["craft powderkeg:cannon,powderkeg:mortar | Build a cannon", "craft powderkeg:round_shot,powderkeg:grape_shot,powderkeg:shell | Make something for it to fire"],
+  ["adv powderkeg:cannon | Load it, point it at nothing you like, and light it"],
+]
+say.voice1 = ["Brannoc draws it on the floor with a piece of coal. He does the wheels twice, because the first ones were not round."]
+say.voice2 = ["Brannoc has gone to stand by the far wall. He says it is for the light."]
+done = [
+  "Heard that. They heard that in Tarn.",
+  "Thought I'd mind it more. Door rattled, cat went up the chimney, and I thought, well. That's us told them. ...Nell's not speaking to me. There was a cake in.",
+]
+reward = ["powderkeg:round_shot 12", "powderkeg:grenade 8", "powderkeg:powder_keg 2", "minecraft:emerald 16", "xp 700"]
+
+[[quest]]
+id = "threads"
+title = "Something Hung These"
+chapter = 10
+aside = true
+giver = "wren"
+after = ["empty_shelves"]
+needs = ["uniquemobs"]
+minutes = 45
+about = "There are threads over the path by Wren's house. Spiders don't hang them that high, says Wren. Not the ones she knows."
+offer = [
+  "Look up. Higher. That's thread. A spider does that at my knee. This one did it from a treetop.",
+  "It gets quiet somewhere, and then other things move in. This one's big. Last night it was at the camp on the hill. There's a sheep up there. In a tree. Go before it comes down here. Take my good arrows.",
+]
+gift = ["minecraft:spectral_arrow 16"]
+yes = "I'll take the arrows"
+during = "It comes from above. People forget about above."
+steps = [
+  ["go hill_camp 18 | Go to the camp on the hill"],
+  ["stand weaver | Beat the Dread Weaver"],
+]
+say.voice1 = ["Every tent pole has a thread on it. They all go to the same place, and that place is up."]
+done = [
+  "Big? Show me. ...Huh. I was only guessing about the sheep.",
+  "I cut the threads down this morning. They hum when you cut them. I didn't like it. Now Nell wants to knit with it. I said no. She's already doing it.",
+]
+reward = ["minecraft:string 32", "minecraft:cobweb 8", "minecraft:diamond 8", "minecraft:emerald 20", "xp 900"]
+
+[[quest]]
 id = "long_night"
 title = "The Long Night"
 chapter = 10
@@ -314,3 +371,32 @@ things = [
   "model:saga:boots 1.5 0.02 2",
   "model:saga:boots 1.5 0.02 -1",
 ]
+
+[[show]]
+id = "powder_barrels"
+from = "powder"
+at = "hearth:forge"
+until = "never"
+shift = [3.8, 0.0, 1.4]
+things = ["minecraft:barrel[facing=up]", "minecraft:barrel[facing=up]*0.7 0.95 0 0.2", "item:minecraft:gunpowder 0 1 0"]
+title = "On the lid"
+pages = ["NO FIRE.\n\nPIPE IS FIRE, PETRIK.\n\nB."]
+
+[[show]]
+id = "threads_up"
+from = "empty_shelves"
+until = "threads"
+needs = "uniquemobs"
+at = "hearth:lodge"
+shift = [0.0, 3.4, 2.6]
+things = ["minecraft:cobweb", "minecraft:cobweb 1.2 0.4 0.3", "minecraft:cobweb*0.6 -1.1 0.3 -0.2"]
+
+[[show]]
+id = "sticky_scarf"
+from = "threads"
+at = "hearth:inn"
+until = "never"
+shift = [4.2, 0.0, 2.6]
+things = ["minecraft:barrel[facing=up]*0.7", "minecraft:white_carpet*0.7 0 0.7 0", "item:minecraft:string 0 0.76 0.1"]
+title = "Something knitted"
+pages = ["It is going to be a scarf, or a very small tent.\n\nIt is quite warm, and it does not let go of your hand straight away."]

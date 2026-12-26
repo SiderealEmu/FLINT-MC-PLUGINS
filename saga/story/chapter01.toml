@@ -271,6 +271,33 @@ done = [
 reward = ["minecraft:ender_pearl 2", "minecraft:emerald 5", "money 100", "xp 100"]
 end_scene = "chapter"
 
+[[quest]]
+id = "garden"
+title = "Anything but Carrots"
+chapter = 1
+aside = true
+giver = "nell"
+after = ["lodge"]
+needs = ["homegrown"]
+minutes = 40
+about = "Nell has been cooking carrots for a month. There are other things growing out in the grass, she says. She remembers tomatoes."
+offer = [
+  "Do you know what I made yesterday? Carrots. And the day before? Go on, guess. I dreamt about a tomato last night, and I woke up and I actually cried, isn't that ridiculous?",
+  "There's other stuff growing out there, there must be. My mother had lettuces, and corn, and those long purple things. Have a root about in the tall grass, would you? Anything with a seed in it. Then put it in the ground and we'll see what it says.",
+]
+yes = "Anything but carrots"
+during = "Is it up yet? I know you can't rush it. Is it, though?"
+steps = [
+  ["adv homegrown:seeds | Find seeds of a new crop, in tall grass or growing wild"],
+  ["adv homegrown:harvest | Grow a new crop and pick it when it is ripe", "give homegrown:lettuce,homegrown:strawberry,homegrown:onion,homegrown:rice,homegrown:flax,homegrown:tomato,homegrown:cucumber,homegrown:chili,homegrown:corn,homegrown:eggplant,homegrown:grapes,homegrown:cabbage,homegrown:leek,homegrown:kale,homegrown:coffee_cherries 4 nell | Bring Nell 4 of anything that is no carrot"],
+]
+say.voice1 = ["They are tiny, and no two are the same. Somebody must have sown these once, in rows. (/crops tells you what grows here now.)"]
+done = [
+  "Oh, smell that! No, put your nose in it. That's my mother's kitchen, that is. That's the whole kitchen, right there.",
+  "I'm putting a few in a box by the fire where I can see them. Tobin's to keep off it. I told him, and he's already trodden on it once. He said sorry to it.",
+]
+reward = ["homegrown:compost 8", "homegrown:tomato_seeds 4", "minecraft:bone_meal 16", "minecraft:emerald 4", "xp 60"]
+
 # ---- what is there to see
 
 [[show]]
@@ -353,3 +380,17 @@ sound = [
   "minecraft:entity.villager.ambient 0.25 0.6 3",
   "minecraft:entity.villager.ambient 0.2 0.8 4",
 ]
+
+[[show]]
+id = "nells_box"
+from = "garden"
+at = "hearth:fire"
+until = "never"
+shift = [6.4, 0.0, 2.6]
+things = [
+  "minecraft:composter[level=7]",
+  "item:homegrown:tomato 0 1 0",
+  "item:homegrown:lettuce 0.25 1 0.2",
+]
+title = "Nell's box"
+pages = ["Something green is coming up in there.\n\nThere is a sign stuck in the earth, and next to it the print of a boot:\n\nKEEP OFF\n\n§o(and under that, smaller)§r\n\nsorry"]

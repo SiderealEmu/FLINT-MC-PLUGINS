@@ -57,6 +57,35 @@ done = [
 reward = ["minecraft:ladder 16", "minecraft:emerald 8", "xp 220"]
 
 [[quest]]
+id = "weather_eye"
+title = "Weather Eye"
+chapter = 6
+aside = true
+giver = "ines"
+after = ["dock"]
+needs = ["tempest"]
+minutes = 45
+about = "Ines has crashed four times. She says it was the weather every time. Orla says one of them was gin."
+offer = [
+  "Four crashes, sunshine, and d'you know what every one of them had in common? Weather. All right, and gin. But mostly weather! It's not just over everything like a lid. It comes in LUMPS! You fly round a lump or you fly into it!",
+  "So before you go up you learn to look. I want a vane, so we know where the wind's going, and one of those barometer things, so we know what's behind it. Stick them up somewhere and ask them. Then go and stand in some, so you know what it's like from the inside.",
+]
+yes = "Vane, barometer, get wet"
+during = "Where's the wind? Don't look at ME, look at the vane!"
+steps = [
+  ["craft tempest:weather_vane | Make a weather vane", "craft tempest:barometer | Make a barometer"],
+  ["adv tempest:vane | Set the vane up, and ask it about the wind", "adv tempest:forecast | Set the barometer up, and ask it what is coming"],
+  ["weather drizzle,rain,downpour,thunderstorm,fog,hail,blizzard,sandstorm,heat,windstorm,calm,tornado | Go and stand in some weather (the lantern knows where there is any)"],
+]
+say.voice1 = ["Ines licks a finger and holds it up. \"That's how my gran did it,\" she says. \"She lost the finger.\""]
+say.voice2 = ["The needle twitches. Somewhere behind the hills there is a lump."]
+done = [
+  "Look at you! LOOK at you! So what was it like in there? ...No, I know what it was like, I just like hearing it.",
+  "First rule: the needle drops, you land. Second rule: if you don't land, don't tell Nell. I told Nell about crash number three and she hit me with a tea towel.",
+]
+reward = ["skywright:sailcloth 16", "minecraft:leather_leggings 1", "minecraft:emerald 10", "xp 250"]
+
+[[quest]]
 id = "sailcloth"
 title = "Keel, Cloth, Fire"
 chapter = 6
@@ -321,3 +350,13 @@ id = "empty_star"
 from = "star_room@1"
 at = "here"
 ring = [7.0, 30.0, 14.0]
+
+[[show]]
+id = "crash_list"
+from = "open:weather_eye"
+at = "hearth:dock"
+until = "never"
+shift = [2.6, 0.0, 2.4]
+things = ["minecraft:barrel[facing=up]*0.8", "item:minecraft:paper 0 0.8 0"]
+title = "Crashes, by I. Halloran"
+pages = ["1. WIND\n2. CLOUD (got out)\n3. FOG (there was a hill in it)\n4. NOT MY FAULT\n\n§o(And in Orla's handwriting:)§r\n\n4. gin"]

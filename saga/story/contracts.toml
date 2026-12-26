@@ -120,3 +120,59 @@ about = "Find another stone! I've got a whole tin of pins and only stuck in abou
 task = "stones 1 | Find another waystone"
 reward = ["waystones:warp_scroll 1", "minecraft:emerald 8", "money 100", "xp 80"]
 after = "the_stone"
+[[contract]]
+id = "greens"
+title = "Something Green"
+about = "Nell says anything but carrots. She said it LOUD. 12 of whatever, please, quick."
+task = "give homegrown:lettuce,homegrown:strawberry,homegrown:onion,homegrown:rice,homegrown:flax,homegrown:tomato,homegrown:cucumber,homegrown:chili,homegrown:corn,homegrown:eggplant,homegrown:grapes,homegrown:cabbage,homegrown:leek,homegrown:kale,homegrown:coffee_cherries 12 tobin | Bring Tobin 12 vegetables or fruits of the new sorts"
+reward = ["homegrown:compost 6", "minecraft:emerald 7", "money 80", "xp 50"]
+after = "garden"
+[[contract]]
+id = "wet"
+title = "How Wet Is It"
+about = "Ines wants to know what the big black one's doing. You just go and stand in it and tell me. I'd bring a hat."
+task = "weather thunderstorm,downpour,hail,blizzard,sandstorm,windstorm | Go and stand in a storm"
+reward = ["minecraft:emerald 7", "money 80", "xp 60"]
+after = "weather_eye"
+[[contract]]
+id = "new_legs"
+title = "The Moss Is Moving"
+about = "It's not moss. It is NOT moss. 8 of those please, the mossy ones or the glowy ones, I don't mind."
+task = "kill uniquemobs:mosscrawl,uniquemobs:glowspin,uniquemobs:dunestalk,uniquemobs:rimecrawl,uniquemobs:weaverling 8 | Beat 8 of the new spiders"
+reward = ["minecraft:string 16", "minecraft:emerald 8", "money 90", "xp 80"]
+after = "s_new_legs"
+[[contract]]
+id = "fuses"
+title = "Creepers, but Worse"
+about = "One's got ice on it and one's got LIGHTNING in it. 3. I'd understand if it was 2."
+task = "kill uniquemobs:briarfuse,uniquemobs:rimefuse,uniquemobs:emberfuse,uniquemobs:stormfuse,uniquemobs:splitfuse 3 | Beat 3 of the new creepers"
+reward = ["minecraft:gunpowder 24", "minecraft:emerald 9", "money 100", "xp 90"]
+after = "s_new_legs"
+[[contract]]
+id = "market_day"
+title = "Market Day"
+about = "Can you go and swap some stuff with people? In a village? Just so they know we're nice."
+task = "?townsfolk trade 5 | Trade 5 times with people you meet"
+reward = ["minecraft:emerald 8", "money 80", "xp 60"]
+after = "forty_villages"
+[[contract]]
+id = "camp"
+title = "Crossbows"
+about = "They took a man's donkey. It's come back, but still. 6 of them."
+task = "?townsfolk kill minecraft:pillager,minecraft:vindicator 6 | Beat 6 pillagers or vindicators"
+reward = ["minecraft:arrow 32", "minecraft:emerald 9", "money 110", "xp 90"]
+after = "s_neighbors"
+[[contract]]
+id = "cartridges"
+title = "Paper and Bang"
+about = "Brannoc needs those little paper things. 16. He says don't smoke near me while I'm carrying them. I don't even smoke!"
+task = "give powderkeg:paper_cartridge 16 tobin | Bring Tobin 16 paper cartridges"
+reward = ["minecraft:emerald 8", "money 90", "xp 60"]
+after = "s_musket"
+[[contract]]
+id = "morning_cup"
+title = "Maren Is Out of the Brown Stuff"
+about = "She's gone back to tea and she keeps SIGHING. 4 beans. Please. It's really loud, the sighing."
+task = "give homegrown:coffee_beans 4 tobin | Bring Tobin 4 roasted coffee beans"
+reward = ["minecraft:emerald 8", "money 90", "xp 60"]
+after = "s_coffee"

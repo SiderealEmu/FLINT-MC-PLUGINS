@@ -38,7 +38,7 @@ offer = [
 yes = "I'll look in on him"
 during = "Has he still got that awful sign up? Don't tell me. What does it say?"
 steps = [
-  ["have minecraft:pumpkin_pie,minecraft:cake,minecraft:rabbit_stew,minecraft:beetroot_soup 1 | Have a proper meal to bring", "find landmarks:crossroads_inn | Find a crossroads inn", "!landmarks breed 4 | Raise 4 animals"],
+  ["have minecraft:pumpkin_pie,minecraft:cake,minecraft:rabbit_stew,minecraft:beetroot_soup,homegrown:pizza,homegrown:leek_soup,homegrown:tomato_soup 1 | Have a proper meal to bring", "find landmarks:crossroads_inn | Find a crossroads inn", "!landmarks breed 4 | Raise 4 animals"],
   ["trade 2 | Trade with somebody twice", "sleep | Sleep a night on the road"],
 ]
 say.voice1 = [
@@ -49,6 +49,33 @@ done = [
   "It was an hour's walk. That's all it was, an hour, and I never went, because of raisins. Oh, that stupid man. Write him down, would you? Osric. Put that he did a good crust. He did, you know. It was only the inside.",
 ]
 reward = ["minecraft:golden_carrot 16", "minecraft:emerald 10", "money 200", "xp 200"]
+
+[[quest]]
+id = "forty_villages"
+title = "Forty Villages"
+chapter = 5
+aside = true
+giver = "maren"
+after = ["five_stones"]
+needs = ["townsfolk"]
+minutes = 75
+about = "Maren walked the roads for years and wrote down forty villages. She can't remember a single one. She'd like to know if anybody's in."
+offer = [
+  "You've got a stone in every corner now, so I can ask you this. I've been putting it off. That's the old list. Forty villages. I wrote it, it's my hand, and I could be reading you a laundry bill.",
+  "Somebody's got to still be living in them. I want to know who's got a light on. You don't have to do anything. Go in, say hello, buy an onion. Then come and tell me it was real.",
+]
+yes = "I'll go and knock"
+during = "Any lights on? ...You'd say. I know you'd say."
+steps = [
+  ["find minecraft:village | Find a village with people in it", "trade 1 | Trade something with somebody"],
+  ["advs townsfolk:found/oakstead,townsfolk:found/timberfall,townsfolk:found/amberfield,townsfolk:found/petalbrook,townsfolk:found/longhall,townsfolk:found/frosthold,townsfolk:found/sunmarket,townsfolk:found/redgrass,townsfolk:found/claimstake,townsfolk:found/canopy,townsfolk:found/mirefoot,townsfolk:found/duskmere,townsfolk:found/palewatch,townsfolk:found/capholm,townsfolk:found/saltquay,townsfolk:found/driftmoor,townsfolk:found/highcairn,townsfolk:found/deepdelve 3 | Walk into 3 different kinds of villages"],
+]
+say.voice1 = ["Chimneys. Washing. Somebody is shouting at a goat. Nobody here has heard of the Hearth, but they ask where you are from, and an old man writes it down."]
+done = [
+  "Three. Three! With goats? What sort of goats? ...I've sat here thinking it was us, and after that the dark, all the way to the sea. And they've been out there the whole time moaning about the price of onions.",
+  "I'm going to cross them off. No, the other thing. Tick them. Have you got a pen? I had one in my hair.",
+]
+reward = ["minecraft:saddle 1", "minecraft:golden_carrot 12", "minecraft:emerald 16", "money 250", "xp 300"]
 
 [[quest]]
 id = "winterqueen"
@@ -143,7 +170,7 @@ offer = [
 ]
 yes = "I'll tell you everything"
 during = "What's there? Tell me one."
-steps = [["biomes 12 | Walk through 12 different lands", "tame 1 | Make a friend of an animal", "breed 3 | Help 3 young ones into the world"]]
+steps = [["biomes 12 | Walk through 12 different lands", "tame 1 | Make a friend of an animal", "breed 3 | Help 3 young ones into the world", "?wilderkin did wilderkin:met 5 | Write down 5 kinds of animals you meet there"]]
 done = [
   "You talked about the frogs for ten minutes. No, it was good. I liked the frogs.",
   "So it's not everywhere. But I marked it on a map, where it's been. It's not spreading. It goes to one house, and then the next house. I think it's looking for someone.",
@@ -166,7 +193,7 @@ yes = "One night off. Yes please"
 during = "Is that everything? Did you get lanterns? It's no good in the dark."
 steps = [
   ["have minecraft:honey_bottle,minecraft:potion,minecraft:milk_bucket,minecraft:sweet_berries,minecraft:apple 4 | Find 4 sweet things to share", "have minecraft:lantern,minecraft:soul_lantern,#minecraft:candles 6 | Have 6 lanterns or candles", "craft minecraft:jukebox,minecraft:note_block | Make a jukebox or a note block"],
-  ["go hearth 20 | Come to the feast at the Hearth", "talk corvin | Sit with Corvin for a while"],
+  ["go hearth 20 | Come to the feast at the Hearth", "talk corvin | Sit with Corvin for a while", "?pastimes adv pastimes:fire | Sit down by the fire until you are warm"],
 ]
 say.corvin = [
   "They look happy. Is Brannoc... is that dancing? I think that's dancing.",
@@ -280,3 +307,13 @@ names = [
   "...",
   "Lio",
 ]
+
+[[show]]
+id = "forty_list"
+from = "open:forty_villages"
+at = "hearth:fire"
+until = "never"
+shift = [5.0, 0.0, 4.8]
+things = ["minecraft:barrel[facing=up]*0.8", "item:minecraft:paper 0 0.8 0", "item:minecraft:paper 0.2 0.81 0.25"]
+title = "Forty villages"
+pages = ["Tarn\nLower Ell\nMossbridge\nHob's Reach\nSeven Wells\nThe Other Ell\nGrauden\n\n§o(It goes on like that, in a neat hand, for three pages.)", "§o(Next to some of them somebody has begun to write, with a different pen:)§r\n\nhere\nhere\nhere, and goats"]

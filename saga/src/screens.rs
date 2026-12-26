@@ -199,9 +199,9 @@ pub fn rows(e: &Eyes, tab: Tab) -> Vec<(Card, Option<View>)> {
         Tab::Story => {
             let mut out: Vec<_> = e.story.quests.iter().filter(|q| q.main() && e.save.active.contains_key(&q.id)).map(row).collect();
             let now = e.save.chapter(e.story);
-            if out.is_empty() {
-                // Nothing begun: who has something?
-                let next = e.story.quests.iter().find(|q| q.main() && !q.auto && e.save.may_begin(q, e.runs));
+            if e.story.quests.iter().filter(|q| q.main() && e.save.active.contains_key(&q.id)).all(|q| q.aside) {
+                // Nothing begun that the story waits for: who has something?
+                let next = e.story.quests.iter().find(|q| e.save.leads(e.story, q, e.runs));
                 if let Some(q) = next {
                     let who = e.story.person(&q.giver).map_or("somebody", |p| p.name.as_str());
                     out.push((Card::new("saga:talk", &format!("Talk to {who}")).value("§7There is more to do").tone(Tone::Gold), None));
@@ -209,7 +209,7 @@ pub fn rows(e: &Eyes, tab: Tab) -> Vec<(Card, Option<View>)> {
             }
             for n in (1..=now).rev() {
                 let Some(c) = e.story.chapters.get(n as usize - 1) else { continue };
-                let all: Vec<&Quest> = e.story.quests.iter().filter(|q| q.chapter == n).collect();
+                let all: Vec<&Quest> = e.story.quests.iter().filter(|q| q.chapter == n && (e.save.is_done(&q.id) || q.needs.iter().all(|p| (e.runs)(p)))).collect();
                 let done = all.iter().filter(|q| e.save.is_done(&q.id)).count();
                 out.push((Card::new("saga:story", &format!("{n}. {}", c.title)).value(&format!("§7{done} of {} done", all.len())).tone(if n == now { Tone::Blue } else { Tone::Dark }).about(&c.about), None));
                 out.extend(all.into_iter().filter(|q| e.save.is_done(&q.id)).map(row));

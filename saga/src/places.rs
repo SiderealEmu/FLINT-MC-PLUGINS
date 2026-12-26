@@ -8,7 +8,7 @@ use flint_plugin::{ChunkPos, LogLevel, log, storage};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 /// Places that lie under the ground, so that who stands above them is not there yet.
-const UNDER: [&str; 12] = ["buried_library", "old_station", "echo_vault", "deep_forge", "deep_hold", "titans_tomb", "miners_refuge", "mushroom_hollow", "crystal_shrine", "spider_nest", "smugglers_vault", "trial_chambers"];
+const UNDER: [&str; 13] = ["buried_library", "old_station", "echo_vault", "deep_forge", "deep_hold", "titans_tomb", "miners_refuge", "mushroom_hollow", "crystal_shrine", "spider_nest", "smugglers_vault", "trial_chambers", "deepdelve"];
 /// Places of Landmarks that need the sea.
 const SEA: [&str; 8] = ["ghost_galleon", "sunken_cathedral", "drowned_statue", "diving_bell", "coral_court", "frozen_ship", "lighthouse", "fishers_dock"];
 
@@ -49,6 +49,22 @@ pub fn name_of_plugin(id: &str) -> &str {
 
 pub fn under(id: &str) -> bool {
     UNDER.contains(&name_of(id))
+}
+
+/// What the game calls it: some of them are a whole family of structures.
+pub fn structure(id: &str) -> String {
+    match id.split_once(':') {
+        Some(("minecraft", "village")) | Some(("caldera", "volcano")) => format!("#{id}"),
+        // A kind of village, whatever its size.
+        Some(("townsfolk", kind)) if !kind.contains('_') => format!("#{id}"),
+        _ => id.into(),
+    }
+}
+
+/// Places that are taken where they are, however far that is: too large to be built in between, or
+/// at home only in their own land.
+fn wild(id: &str) -> bool {
+    matches!(name_of_plugin(id), "minecraft" | "townsfolk" | "caldera")
 }
 
 /// The dimension a kind of place is in.
@@ -134,7 +150,7 @@ impl Places {
     pub fn work(&mut self, home: &Location, taken: &Taken) {
         while self.asked.len() < 3 {
             let Some(id) = self.waiting.pop_front() else { break };
-            match Places::from(home, &id).find_structure(&id) {
+            match Places::from(home, &id).find_structure(&structure(&id)) {
                 Ok(request) => drop(self.asked.insert(request, (id, false))),
                 Err(e) if e.contains("at a time") || e.contains("many") => {
                     self.waiting.push_front(id);
@@ -237,7 +253,7 @@ impl Places {
         let away = at.map(|p| ((p.x - from.x) as f64).hypot((p.z - from.z) as f64));
         let most = config.places.farthest as f64;
         // The game's own places and those of other dimensions are taken as they come.
-        let ours = !id.starts_with("minecraft:") && dimension_of(&id) == Dimension::Overworld || id == "minecraft:stronghold";
+        let ours = !wild(&id) && dimension_of(&id) == Dimension::Overworld || id == "minecraft:stronghold";
         match at {
             Some(p) if most == 0.0 || !ours || away.is_some_and(|a| a <= most) || id == "minecraft:stronghold" => self.set(&id, Found::At(p)),
             far if ours && most > 0.0 => self.to_build.push_back((id, far)),
@@ -255,6 +271,8 @@ mod tests {
         assert_eq!(dimension_of("emberdeep:cinder_citadel"), Dimension::Nether);
         assert_eq!(dimension_of("minecraft:stronghold"), Dimension::Overworld);
         assert_eq!(dimension_of("landmarks:windmill"), Dimension::Overworld);
+        assert_eq!((structure("caldera:volcano"), structure("townsfolk:oakstead")), ("#caldera:volcano".into(), "#townsfolk:oakstead".into()));
+        assert_eq!((structure("townsfolk:oakstead_outpost"), structure("landmarks:windmill")), ("townsfolk:oakstead_outpost".into(), "landmarks:windmill".into()));
         assert!(under("landmarks:buried_library") && !under("landmarks:windmill"));
     }
 

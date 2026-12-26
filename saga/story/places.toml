@@ -223,3 +223,9 @@ id = "bounty_knight"
 name = "The Ember Knight"
 at = "site:keeper_ring"
 waves = ["starred:ember_knight:3"]
+[[stand]]
+id = "weaver"
+name = "The Dread Weaver"
+at = "site:hill_camp"
+waves = ["uniquemobs:weaverling*5 uniquemobs:mosscrawl*2", "uniquemobs:glowspin*3 uniquemobs:mosscrawl*3", "starred:dreadweave:2"]
+calls = ["Something small runs over your boot. Then a lot of small things do.", "The threads have begun to hum.", "Look up."]

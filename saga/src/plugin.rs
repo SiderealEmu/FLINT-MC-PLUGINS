@@ -17,6 +17,7 @@ use crate::rng::Rng;
 use crate::screens::{self, Eyes, NAMES, Pick, TABS, TRUE_NAME, Tab, Then, View, words};
 use crate::shop;
 use crate::shows::{self, Shows, Wanted};
+use crate::sky::{self, Sky};
 use crate::smoke::Smoke;
 use crate::story::{Person, Post, Quest, Reward, Show, Story};
 use crate::village::{Stands, Village};
@@ -102,6 +103,7 @@ pub struct Saga {
     doors: Doors,
     /// What of the story's things the dead get back.
     kept: HashMap<String, HashSet<&'static str>>,
+    sky: Sky,
 }
 
 /// A player as the rules see them.
@@ -110,6 +112,7 @@ struct Seen<'a> {
     plugins: &'a HashSet<String>,
     gone: &'a HashSet<String>,
     village: &'a Village,
+    sky: &'a Sky,
     pockets: OnceCell<Vec<Option<ItemStack>>>,
 }
 
@@ -134,6 +137,17 @@ impl World for Seen<'_> {
     }
     fn skill(&self, name: &str) -> u32 {
         server::ask("skills", "level", &format!("{} {name}", self.p.uuid)).ok().flatten().and_then(|n| n.trim().parse().ok()).unwrap_or(0)
+    }
+    fn season(&self) -> Option<String> {
+        self.sky.season.clone()
+    }
+    fn weather(&self) -> Vec<String> {
+        let open = server::light(self.p.block_pos().offset(0, 1, 0)).is_some_and(|l| l.sky >= 12);
+        if open { self.sky.over(&self.p.location) } else { Vec::new() }
+    }
+    fn spies(&self, site: &str) -> bool {
+        server::item_in_use(self.p.id).is_some_and(|u| u.item.id == "minecraft:spyglass")
+            && self.village.kept.sites.get(site).is_some_and(|b| sky::aims(&self.p.location.offset(0.0, 1.6, 0.0), &b.middle()))
     }
     fn height(&self) -> i32 {
         self.p.location.y.floor() as i32
@@ -241,6 +255,7 @@ impl Saga {
     fn look_round(&mut self) {
         self.plugins = server::plugins().into_iter().map(|p| p.id).collect();
         self.gone = self.lacking();
+        self.sky.without(|p| self.plugins.contains(p));
     }
 
     /// The places this world does not have, and the parts of houses nobody has to bring anything
@@ -259,7 +274,7 @@ impl Saga {
     fn note(&mut self, p: &Player, event: &Event) {
         self.save_of(&p.uuid);
         let Some(save) = self.saves.get_mut(&p.uuid).filter(|s| !s.active.is_empty() || matches!(event, Event::Chose(..))) else { return };
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
         let news = save.note(&self.story, event, &seen);
         if !news.is_empty() || matches!(event, Event::Chose(..)) {
             self.dirty.insert(p.uuid.clone());
@@ -270,7 +285,7 @@ impl Saga {
     fn begin(&mut self, p: &Player, id: &str) {
         let Some(q) = self.story.quest(id).cloned() else { return };
         self.save_of(&p.uuid);
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
         let Some(save) = self.saves.get_mut(&p.uuid) else { return };
         let before = save.chapter(&self.story);
         let news = save.begin(&self.story, id, &seen);
@@ -501,6 +516,10 @@ impl Saga {
         }
     }
 
+    fn has(&self, s: &Show) -> bool {
+        s.needs.is_empty() || self.runs(&s.needs)
+    }
+
     /// Where to go to talk to somebody.
     fn person_at(&self, save: &Save, who: &Person) -> Option<Location> {
         let post = save.post(who)?;
@@ -558,8 +577,7 @@ impl Saga {
         };
         let home = || self.village.plaza().map(|b| (Some(b.middle()), "The Hearth".to_string()));
         let Some(id) = save.tracked.as_ref().filter(|t| save.active.contains_key(*t)) else {
-            let q = self.story.quests.iter().find(|q| q.main() && !q.auto && save.may_begin(q, &r));
-            return match q {
+            return match self.story.quests.iter().find(|q| save.leads(&self.story, q, &r)) {
                 Some(q) => to_person(&q.giver),
                 None => home().filter(|_| !save.active.is_empty() || save.lost),
             };
@@ -582,6 +600,7 @@ impl Saga {
                     Some((b.and_then(|b| b.spot("touch")), self.story.site(s).map_or(String::new(), |s| s.name.clone())))
                 }
                 Goal::Stand(s) if !full && self.story.stand(s).is_some_and(|s| s.at != "here") => Some((self.stand_at(s, p), self.story.stand(s).map_or(String::new(), |s| s.name.clone()))),
+                Goal::Weather(kinds) if !full => self.sky.nearest(&p.location, kinds).map(|l| (Some(l), "The weather".into())),
                 Goal::Dimension(d) if !full => Dimension::named(d).filter(|d| *d != p.location.dimension).and_then(|d| self.door(p, d)).map(|l| (Some(l), "The portal".into())),
                 _ => None,
             };
@@ -590,7 +609,12 @@ impl Saga {
             }
         }
         // Nothing of it is in one place, as wood is not. Then the way back is what one may need:
-        // to whoever waits for it, or else to the fire.
+        // to whoever waits for it, or else to the fire. What nothing waits for does not hold up the story.
+        if q.aside
+            && let Some(next) = self.story.quests.iter().find(|q| save.leads(&self.story, q, &r))
+        {
+            return to_person(&next.giver);
+        }
         to_person(&q.ends).filter(|a| a.0.is_some()).or_else(home)
     }
 
@@ -683,7 +707,7 @@ impl Saga {
         }
         let Some(save) = self.saves.get_mut(&p.uuid) else { return };
         save.follow(&self.story);
-        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
+        let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
         let before = (save.active.clone(), save.biomes.len());
         let news = save.look(&self.story, &seen);
         if (&before.0, before.1) != (&save.active, save.biomes.len()) {
@@ -755,7 +779,7 @@ impl Saga {
                 continue;
             }
             let near = self.by(&id, p);
-            if near || second.is_multiple_of(3) && inside(&p.location, &[&id]) {
+            if near || second.is_multiple_of(3) && inside(&p.location, &[&places::structure(&id)]) {
                 if self.places.at(&id).is_none_or(|b| flat(&b.center(), &p.location) > 150.0) {
                     self.places.set(&id, Found::At(p.block_pos()));
                 }
@@ -974,7 +998,7 @@ impl Saga {
         let saves: Vec<(&Player, &Save)> = players.iter().filter_map(|p| Some((p, self.saves.get(&p.uuid).filter(|v| !v.away)?))).collect();
         if second.is_multiple_of(3) {
             for &(p, v) in &saves {
-                let open: Vec<&str> = self.story.shows.iter().filter(|s| v.sees(s) && !self.shows.settled(&s.id, &[p])).map(|s| self.show_place(s)).collect();
+                let open: Vec<&str> = self.story.shows.iter().filter(|s| v.sees(s) && self.has(s) && !self.shows.settled(&s.id, &[p])).map(|s| self.show_place(s)).collect();
                 let open: HashSet<&str> = open.into_iter().filter(|at| at.contains(':') && !at.starts_with("hearth:") && !at.starts_with("site:") && places::dimension_of(at) == p.location.dimension && self.runs(places::name_of_plugin(at))).collect();
                 if inside(&p.location, &open.iter().copied().collect::<Vec<_>>()) {
                     there.insert(&p.uuid);
@@ -985,7 +1009,7 @@ impl Saga {
             if s.night && !dark {
                 continue;
             }
-            let who: Vec<&Player> = saves.iter().filter(|(_, v)| v.sees(s)).map(|(p, _)| *p).collect();
+            let who: Vec<&Player> = saves.iter().filter(|(_, v)| v.sees(s) && self.has(s)).map(|(p, _)| *p).collect();
             if who.is_empty() {
                 continue;
             }
@@ -1289,7 +1313,7 @@ impl Saga {
             if !take(p, &items) {
                 continue;
             }
-            let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
+            let seen = Seen { p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
             let Some(save) = self.saves.get_mut(&p.uuid) else { return };
             let news = save.deliver(&self.story, &id, &seen);
             self.dirty.insert(p.uuid.clone());
@@ -1378,7 +1402,7 @@ impl Saga {
             return self.show(p, View::Talk { who: who.into(), pages, at: 0, then: Then::Close });
         }
         let during = self.story.quests.iter().filter(|q| q.giver == who && save.active.contains_key(&q.id) && !q.during.is_empty()).map(|q| q.during.clone()).next();
-        let open: Vec<&str> = w.chat.iter().filter(|c| save.past(&c.after) && (c.until.is_empty() || !save.past(&c.until))).map(|c| c.say.as_str()).collect();
+        let open: Vec<&str> = w.chat.iter().filter(|c| (c.needs.is_empty() || self.runs(&c.needs)) && save.past(&c.after) && (c.until.is_empty() || !save.past(&c.until))).map(|c| c.say.as_str()).collect();
         // Mostly what is newest.
         let say = match during {
             Some(d) if self.fights.rng.chance(0.6) => d,
@@ -1747,7 +1771,7 @@ impl Saga {
             Some("step") => {
                 let p = who(args.get(1))?;
                 let id = self.saves.get(&p.uuid).and_then(|s| s.tracked.clone()).ok_or("they follow no quest")?;
-                let seen = Seen { p: &p, plugins: &self.plugins, gone: &self.gone, village: &self.village, pockets: OnceCell::new() };
+                let seen = Seen { p: &p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
                 let save = self.saves.get_mut(&p.uuid).ok_or("they are not here")?;
                 if self.story.quest(&id).is_some_and(|q| save.ready(q)) {
                     return Err("the quest only has to be ended with somebody".into());
@@ -1920,10 +1944,14 @@ impl Plugin for Saga {
             shops: HashSet::new(),
             doors: Doors::default(),
             kept: HashMap::new(),
+            sky: Sky::default(),
         };
         saga.look_round();
         // Other plugins have quests too.
         server::publish("saga:quests?", "");
+        // And they know what the sky does.
+        server::publish("seasons:ask", "");
+        server::publish("tempest:ask", "");
         Ok(saga)
     }
 
@@ -2364,6 +2392,9 @@ impl Plugin for Saga {
     // ---------- other plugins ----------
 
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
+        if self.sky.hear(&topic, &payload) {
+            return Outcome::Allow;
+        }
         match topic.as_str() {
             "maps:ready" => self.marks.clear(),
             "saga:quests" => match self.story.add(&payload) {
