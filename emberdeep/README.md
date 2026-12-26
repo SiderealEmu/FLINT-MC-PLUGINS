@@ -10,6 +10,7 @@ It is an original design: no part of it comes from another mod or data pack.
 
 ## Before you start
 
+- It needs a Flint server with plugin API 0.126.
 - The new land is made where nobody has been yet. Chunks that exist stay as they are, with
   a visible edge. For a whole new Nether, stop the server and delete the old one's region
   files first (after a backup).
