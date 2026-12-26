@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "caldera"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -74,7 +74,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "compendium"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -194,7 +194,7 @@ dependencies = [
 
 [[package]]
 name = "earshot"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flint-plugin 0.130.0",
  "impact",
@@ -202,16 +202,16 @@ dependencies = [
 
 [[package]]
 name = "emberdeep"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
- "dims",
- "flint-plugin 0.67.0",
+ "dims-126",
+ "flint-plugin 0.126.0",
  "impact",
  "serde",
- "sight",
- "titles",
+ "sight-126",
+ "titles-126",
  "toml",
- "worlds",
+ "worlds-126",
 ]
 
 [[package]]
@@ -465,7 +465,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "groundswell"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "flint-plugin 0.134.0",
  "impact",
@@ -476,7 +476,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.36"
+version = "0.1.38"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
@@ -513,7 +513,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "heft"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "crowd-119",
  "flint-plugin 0.119.0",
@@ -764,6 +764,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "powderkeg"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
+ "impact",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "prettyplease"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -923,13 +934,14 @@ dependencies = [
 
 [[package]]
 name = "skywright"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "dims-115",
  "feats-115",
  "flint-plugin 0.115.0",
  "impact",
  "panels-115",
+ "serde_json",
  "worlds-115",
 ]
 
@@ -970,7 +982,7 @@ dependencies = [
 
 [[package]]
 name = "tidewright"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "dims",
  "feats",

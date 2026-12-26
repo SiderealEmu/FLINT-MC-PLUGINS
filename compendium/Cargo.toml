@@ -1,6 +1,6 @@
 [package]
 name = "compendium"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 description = "Compendium for Flint: look up every item and recipe on the server, with search and a category for each plugin"
 authors = ["Flint MC plugins"]

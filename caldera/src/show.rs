@@ -56,10 +56,13 @@ impl Scene<'_> {
         if !self.players.iter().any(|p| (from - 8.0..to + 8.0).contains(&l(p)) && p.location.dimension.id() == self.m.dimension) {
             return;
         }
-        // (`spawn_particle` reaches 32 blocks. Nobody near enough is no mistake.)
+        // (`spawn_particle` reaches 32 blocks. Nobody near enough is no mistake. A command is
+        // in the overworld by itself, and one without `execute` is read faster.)
+        let there = if self.m.dimension == "minecraft:overworld" { String::new() } else { format!("execute in {} run ", self.m.dimension) };
+        let (x, y, z) = (format!("{:.1}", at.x), format!("{:.1}", at.y), format!("{:.1}", at.z));
         let _ = server::run_quietly(&format!(
-            "execute in {} positioned {:.1} {:.1} {:.1} run particle {what} ~ ~ ~ {:.3} {:.3} {:.3} {speed} {count} force @a[distance={from}..{to}]",
-            self.m.dimension, at.x, at.y, at.z, fly.x, fly.y, fly.z
+            "{there}particle {what} {x} {y} {z} {:.3} {:.3} {:.3} {speed} {count} force @a[x={x},y={y},z={z},distance={from}..{to}]",
+            fly.x, fly.y, fly.z
         ));
     }
 

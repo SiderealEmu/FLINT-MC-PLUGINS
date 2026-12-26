@@ -1,6 +1,6 @@
 [package]
 name = "emberdeep"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 description = "Emberdeep for Flint: a new Nether with eleven biomes, buildings, elite monsters, three bosses and gear"
 authors = ["Flint MC plugins"]
@@ -11,10 +11,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { workspace = true }
-worlds = { workspace = true }
-dims = { workspace = true }
-flint-plugin = { workspace = true }
-titles = { workspace = true }
+worlds = { package = "worlds-126", path = "../lastlight/newer/worlds" }
+dims = { package = "dims-126", path = "../lastlight/newer/dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }
+titles = { package = "titles-126", path = "../lastlight/newer/titles" }
 serde = { version = "1", features = ["derive"] }
-sight = { workspace = true }
+sight = { package = "sight-126", path = "../lastlight/newer/sight" }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
