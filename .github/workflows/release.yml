@@ -43,13 +43,12 @@ jobs:
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.
-      # caldera: until the public Flint has plugin API 0.126.
       # farsight: until a public Flint has plugin API 0.132 and Bedrock's spyglass has been tried on a device.
       # seasons: until a public Flint has plugin API 0.128.
       # earshot: until a public Flint has plugin API 0.130.
       # tempest: until a public Flint has plugin API 0.127 and Wilson has seen it.
       # wilderkin: until Wilson has seen the animals on a server.
-      HOLD_BACK: testbench handiwork cumulus caldera farsight seasons earshot tempest wilderkin
+      HOLD_BACK: testbench handiwork cumulus farsight seasons earshot tempest wilderkin
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # groundswell: 0.5.0 needs plugin API 0.134; 83fa173a has 0.4.3 (API 0.114).
