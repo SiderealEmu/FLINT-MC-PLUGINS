@@ -2,7 +2,7 @@
 //! `story/*.toml`, `goal` what quests can ask for, `progress` the rules of getting on in them;
 //! none of these know the server. The rest does: `land` finds and builds, `taken` knows
 //! what may be a player's, `village` is the Hearth, `places` where in the world things are, `people` who stands where, `screens` what
-//! they say and the journal, `fights` the waves, `finale` the end, and `plugin` holds it together.
+//! they say and the journal, `fights` the waves, `sky` the weather and the seasons of other plugins, `finale` the end, and `plugin` holds it together.
 
 mod advancements;
 mod config;
@@ -22,6 +22,7 @@ mod rng;
 mod screens;
 mod shop;
 mod shows;
+mod sky;
 mod smoke;
 mod story;
 mod taken;

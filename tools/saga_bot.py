@@ -14,6 +14,7 @@ Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), pl
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
 
+import io
 import json
 import re
 import struct
@@ -247,6 +248,11 @@ def start(p):
 def chain(p, which, name):
     """Every quest of a list, as soon as somebody offers it."""
     p.run("gamemode creative")
+    runs = " ".join(p.op.run("plugins", 0.5)).lower().replace(" ", "")
+    without = {n for q in which for n in QUESTS[q].get("needs", []) if ":" not in n and n not in runs}
+    if without:
+        print(f"  not here: {sorted(without)}")
+        which = [q for q in which if not without & set(QUESTS[q].get("needs", []))]
     s = p.status()
     known = set(done_of(p))
     left, t0 = [q for q in which if q not in known], time.time()
@@ -301,6 +307,8 @@ def side(p):
         sides = [i for i in sides if i not in his]
         p.run("saga goto home", 0.5)
         p.run("saga skip", 0.5)
+        # What stands beside the story is not done by that: somebody who comes to it late.
+        chain(p, [i for i, q in QUESTS.items() if q.get("aside")], "what is beside the story, late")
     chain(p, sides, "side quests")
 
 
@@ -319,9 +327,11 @@ def middle_step(p, id, word):
 
 FOES = ["zombie", "skeleton", "husk", "stray", "drowned", "spider", "wither_skeleton", "blaze", "bogged", "vindicator", "pillager", "piglin_brute", "zombified_piglin"]
 
+NEW_FOES = ["weaverling", "mosscrawl", "glowspin", "dreadweave"]
+
 
 def slay(p, own=("hushed", "hushed_archer", "herald", "shade")):
-    for kind in [f"saga:{k}" for k in own] + [f"minecraft:{k}" for k in FOES]:
+    for kind in [f"saga:{k}" for k in own] + [f"minecraft:{k}" for k in FOES] + [f"uniquemobs:{k}" for k in NEW_FOES]:
         p.op.run(f"kill @e[type={kind},distance=..90]", 0.03)
 
 
@@ -903,6 +913,8 @@ PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege"
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     os.makedirs(out, exist_ok=True)
+    # The bot writes down each packet it gets, gigabytes in a whole story.
+    javabot.open = lambda path, *a, **k: io.BytesIO() if str(path).startswith(out) else open(path, *a, **k)
     javabot.setup(host, port, out, {})
     p = Player(out)
     for part in sys.argv[5:] or PARTS:

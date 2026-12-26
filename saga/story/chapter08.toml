@@ -54,6 +54,33 @@ done = [
 reward = ["minecraft:heart_of_the_sea 1", "minecraft:prismarine_crystals 16", "minecraft:emerald 10", "xp 350"]
 
 [[quest]]
+id = "swell"
+title = "Up and Then Down"
+chapter = 8
+aside = true
+giver = "petrik"
+after = ["better_lungs"]
+needs = ["groundswell"]
+minutes = 30
+about = "Petrik says the sea has been lying flat for years, like a dog that's been shouted at. Now it's getting up."
+offer = [
+  "You felt that? When you were out? Up, and then down. It's not done that in, what, a long time. It was flat. Flat like a plate. You could've ironed on it. I knew a man who did, he had a... anyway.",
+  "Go out past the shallow bit, in something small. Not the big thing. And stay till the sun's up. Then tell me if it's, if it's proper, or if I'm just an old man with a wet chair.",
+]
+yes = "Small boat, sunrise"
+during = "Don't fight it. Let it go under you. Like my brother-in-law when he's talking."
+steps = [
+  ["have #minecraft:boats,#minecraft:chest_boats 1 | Have a small boat", "biome ocean | Row out onto the open sea"],
+  ["sunrise 40 | Be out there when the sun comes up"],
+]
+say.voice1 = ["The boat goes up, and you can see for miles. The boat goes down, and there is nothing in the world but water. Then it does it again."]
+done = [
+  "Up and down. Proper up and down? Show me with your hand. ...Ohh. That's it. That's her.",
+  "The wife couldn't sleep ashore. Too still, she said. She'd rock the bed with her foot. I've not slept so well myself since... it was last night, actually. I slept last night.",
+]
+reward = ["minecraft:nautilus_shell 2", "minecraft:cooked_salmon 16", "minecraft:emerald 10", "skill fishing 500", "xp 250"]
+
+[[quest]]
 id = "galleon"
 title = "The Ghost Galleon"
 chapter = 8

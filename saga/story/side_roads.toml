@@ -1,0 +1,652 @@
+# Side quests: gardens and seasons, villages, weather, mountains of fire, powder, and people met on the road.
+# Each is there only with the plugin it is about.
+
+# ---- in the ground
+
+[[quest]]
+id = "s_glasshouse"
+title = "Strawberries in the Snow"
+giver = "nell"
+after = ["garden"]
+needs = ["homegrown"]
+minutes = 60
+about = "Nell once ate a strawberry in December, at a rich man's house. She's been angry about it ever since."
+offer = [
+  "I'll tell you about the best day of my life. I was nineteen, I was carrying plates at a big house, and there was a bowl of strawberries. In DECEMBER. With snow on the window! I had one. I had one and I got the sack.",
+  "They had a glass house, see. Glass on top, shut the door, and it doesn't know it's winter. I want one. I want to stand in it in my slippers and eat the lot.",
+]
+yes = "Glass on top, shut the door"
+during = "Is there a draught? There's always a draught. Find the draught."
+steps = [
+  ["adv homegrown:greenhouse | Build a closed house with a glass roof, and hang a weather glass in it"],
+  ["adv homegrown:winter | Pick something ripe in it out of its season"],
+]
+say.voice1 = ["It is warm in there, and it smells of wet earth. The glass has fogged up, and somebody has already drawn a face in it."]
+done = [
+  "Give it here. ...Oh. Oh, no, I've got to sit down. It's the SAME. It's exactly the same!",
+  "Fifty years I've been telling people about that strawberry, and they all go 'yes, Nell.' Here. You have one. Go ON. And you can tell anyone who asks, nobody got the sack.",
+]
+reward = ["homegrown:strawberry 12", "homegrown:sprinkler 1", "minecraft:glass 32", "minecraft:emerald 10", "xp 200"]
+
+[[quest]]
+id = "s_rain_stick"
+title = "Rain on a Stick"
+giver = "orla"
+after = ["garden", "windmill"]
+needs = ["homegrown"]
+minutes = 25
+about = "Nell waters the beds with a soup ladle. Orla has been watching her do it, and she can't sleep."
+offer = [
+  "Have you SEEN her? With the ladle? One plant at a time! And she talks to them! I timed it. Forty minutes! I had to go and lie down.",
+  "So. Water comes in here, goes round, comes out there. In a circle. It's not hard, it's a pipe with ideas. You make one, you put it next to some water, and I'll go and hide that ladle.",
+]
+yes = "A pipe with ideas"
+during = "Is it going round? It should go round. It's the going round that does it."
+steps = [["adv homegrown:sprinkler | Put up a sprinkler", "adv homegrown:compost | Work compost into tired soil"]]
+done = [
+  "Fsh-fsh-fsh-fsh. Isn't that the best noise? I've been doing it all morning. Brannoc asked me to stop.",
+  "She's found the ladle. She's standing under it, with the ladle, watering. In the rain I made. I give up.",
+]
+reward = ["homegrown:sprinkler 2", "homegrown:compost 12", "minecraft:copper_ingot 12", "minecraft:emerald 6", "xp 120"]
+
+[[quest]]
+id = "s_coffee"
+title = "The Brown Stuff"
+giver = "maren"
+after = ["crossroads", "garden"]
+needs = ["homegrown"]
+minutes = 60
+about = "Maren had a cup of something once, in a port town, and she stayed up for two days and painted a fence."
+offer = [
+  "There was this stuff. In a harbor, down south, before all this. Black, and bitter as anything. I didn't sleep till Thursday. I painted a fence. It wasn't my fence.",
+  "It's off a bush. Red berries, hot country, jungle and that. You roast what's inside. I'm just saying, I sit up with this fire every night, and tea's only tea.",
+]
+yes = "One cup of not sleeping"
+during = "No, no, I'm fine. I was only resting my eyes. Have you found any?"
+steps = [
+  ["have homegrown:coffee_cherries,homegrown:coffee_beans,homegrown:coffee_seeds 1 | Find coffee, wild in a jungle or as seeds"],
+  ["adv homegrown:coffee | Brew a cup, and drink it", "give homegrown:coffee 1 maren | Bring Maren a cup"],
+]
+done = [
+  "Ohh, that's it. That's horrible. That's exactly it.",
+  "I've done the washing up. And the woodpile, and I've written the names out again, in nicer writing, and it isn't even dark yet. What do people DO all day?",
+]
+reward = ["homegrown:coffee_beans 8", "minecraft:clock 1", "minecraft:emerald 10", "xp 200"]
+
+[[quest]]
+id = "s_menu"
+title = "A Proper Menu"
+giver = "nell"
+after = ["s_glasshouse"]
+needs = ["homegrown"]
+minutes = 45
+about = "Nell has got a slate and a piece of chalk. So far the slate says STEW."
+offer = [
+  "An inn has a menu! I found this slate, and I thought, right, menu. And I wrote STEW. And then I stood there.",
+  "Now I've got salad things and corn, I've got onions coming out of my ears! You go and cook something. Eat it, tell me if it kills you, and bring me two more I can put on the slate.",
+]
+yes = "I'll test it"
+during = "Did it kill you? No? What did it taste of, then? Don't say 'nice.' Nice isn't a taste."
+steps = [["adv homegrown:dish | Eat a dish made of what you grew", "give homegrown:garden_salad,homegrown:tomato_soup,homegrown:onion_soup,homegrown:leek_soup,homegrown:pizza,homegrown:kale_chips 2 nell | Bring Nell 2 dishes for the menu"]]
+done = [
+  "Look at that slate! It's got a second line! I had to write smaller!",
+  "Tobin's had all of it. All of it, and then he asked what the stew was. I said it's stew, Tobin. He had that as well.",
+]
+reward = ["minecraft:golden_carrot 12", "minecraft:emerald 8", "skill herbalism 600", "xp 150"]
+
+[[quest]]
+id = "s_year"
+title = "One of Each Season"
+giver = "wren"
+after = ["lodge"]
+needs = ["seasons"]
+minutes = 90
+about = "Wren keeps a string with knots in it, one for each season. There's a long piece in the middle with nothing on it at all."
+offer = [
+  "This is my string. Knot for spring, knot for summer. See here? Three years. No knots. I was here. I just didn't notice.",
+  "I want to do one right. You bring me one thing for each. Not a big thing. Then I'll know it happened to somebody else too.",
+]
+yes = "One thing for each"
+during = "Whatever it is out there now, bring me that. It goes past while you're looking for it."
+steps = [
+  ["season spring | Wait for spring (/season knows when)", "give #minecraft:small_flowers 3 wren | Bring Wren 3 flowers in spring"],
+  ["season summer | Wait for summer", "sunrise 0 | See the sun come up on a summer's day", "give minecraft:wheat,minecraft:melon_slice,minecraft:honeycomb 3 wren | Bring Wren 3 wheat, honeycombs or slices of melon in summer"],
+  ["season autumn | Wait for autumn", "give minecraft:pumpkin,minecraft:apple,minecraft:sweet_berries,minecraft:leaf_litter 3 wren | Bring Wren 3 pumpkins, apples, berries or fallen leaves in autumn"],
+  ["season winter | Wait for winter", "give minecraft:snowball,minecraft:ice,minecraft:spruce_sapling 3 wren | Bring Wren 3 snowballs, ice or little spruces in winter"],
+]
+say.voice1 = ["Wren holds the flowers for a while, not smelling them. Then she ties a knot."]
+say.voice2 = ["She ties the second knot. \"Hot,\" she says. That seems to be all there is to say about summer."]
+say.voice3 = ["The third knot takes her longer. The leaves are coming down, and she keeps stopping to look."]
+done = [
+  "It's melting on my hand. Good. ...That's four. That's a year. I was there for all of it.",
+  "I tied one extra. It's not a season. It's you. You can laugh if you want.",
+]
+reward = ["minecraft:lead 2", "minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 20", "xp 500"]
+
+# ---- other people's doors
+
+[[quest]]
+id = "s_rounds"
+title = "The Long Round"
+giver = "tobin"
+after = ["forty_villages"]
+needs = ["townsfolk"]
+minutes = 90
+about = "There are villages again, so there's post again. Tobin has three letters and a very new hat."
+offer = [
+  "So if there's villages, there's people in them, and if there's people, there's letters! I wrote to three places. I just wrote 'Dear whoever.' Is that rude? I think it might be rude.",
+  "One's for the plains, one's for the forest and one's for up where it's all fir trees. I'd come, but, um, somebody's got to be here when they write BACK.",
+]
+yes = "Dear whoever. Got it"
+during = "Did they open it? In front of you? What did their face do?"
+steps = [
+  ["find townsfolk:oakstead | Take a letter to an Oakstead village, on the plains", "find townsfolk:timberfall | Take a letter to a Timberfall village, in the forest", "find townsfolk:longhall | Take a letter to a Longhall village, among the firs"],
+  ["trade 3 | Trade 3 times with people you meet"],
+]
+done = [
+  "They wrote back! 'Dear whoever yourself.' I'm going to frame it! And this one's just got a potato in it. No letter. Just the potato. That's so nice?",
+  "I've had to put up another shelf. For the post! I haven't needed a shelf in, um. I've never needed a shelf.",
+]
+reward = ["minecraft:saddle 1", "minecraft:golden_carrot 16", "minecraft:emerald 16", "money 250", "xp 350"]
+
+[[quest]]
+id = "s_city"
+title = "The Big Smoke"
+giver = "nell"
+after = ["forty_villages"]
+needs = ["townsfolk"]
+minutes = 60
+about = "Nell has a cousin who went off to live in a city. Nell says she isn't jealous. She has said it four times."
+offer = [
+  "My cousin Dorit lives in a city. Lived. Lives? A hundred chimneys, she said, and a man who only sells buttons. I said, what do you want with that many buttons?",
+  "I'm not jealous! I'm not. But if you find one, a proper city, with a wall and a market, you could have a look. See what they charge for a room. Only so I know. Not that I'm asking.",
+]
+yes = "I'll see what they charge"
+during = "How much? For one NIGHT? With breakfast?"
+steps = [["adv townsfolk:city | Find a city, and walk into it"]]
+done = [
+  "HOW much? And the breakfast's extra? Well, that's robbery. That's just robbery with a towel.",
+  "...Was it nice, though? All lit up? She always said it was nice at night. I should've written to her. I'm going to write to her. Where's Tobin?",
+]
+reward = ["minecraft:red_bed 1", "minecraft:lantern 8", "minecraft:emerald 14", "xp 250"]
+
+[[quest]]
+id = "s_deep_town"
+title = "People Down There"
+giver = "orla"
+after = ["forty_villages", "station"]
+needs = ["townsfolk"]
+minutes = 70
+about = "Orla put her ear to the rails at the old station. She heard a bell. A shop bell, she says, the kind on a door."
+offer = [
+  "You know the station? I had my ear on the rail. I do that, it's normal. And it went ding. Not 'train coming' ding. DOOR ding. Somebody went into a shop! Under the ground!",
+  "There's a town down there. There's got to be. People who went down when it all started and just stayed, with streets and everything. Find me a way in, there'll be a little house with a hole in it. There's always a little house with a hole in it.",
+]
+yes = "A little house with a hole in it"
+during = "Put your ear on the floor. No, properly. You've got to get your ear dirty."
+steps = [["find townsfolk:deepdelve | Find the town below the ground"]]
+done = [
+  "Streets. With LAMPS. Who does the lamps? Is there a lamp man? I want to meet the lamp man!",
+  "And they'd not even heard. A hundred years, and they've just been down there, selling each other bread. I don't know if that's the best thing I ever heard or the worst.",
+]
+reward = ["minecraft:raw_gold_block 1", "minecraft:lantern 16", "create:brass_ingot 8", "minecraft:emerald 16", "xp 350"]
+
+[[quest]]
+id = "s_neighbors"
+title = "Bad Neighbors"
+giver = "brannoc"
+after = ["forty_villages"]
+needs = ["townsfolk"]
+minutes = 40
+about = "The villages have people in them again. So there are people who take things from villages again. Brannoc is almost cheerful about it."
+offer = [
+  "Villages. Good. Know what comes with villages? Lads with crossbows. Always has.",
+  "They'll have a camp close by. Go and find it. Tell them to move on. Tell them hard.",
+]
+yes = "I'll tell them hard"
+during = "Tell the one with the banner first. Others go home, then."
+steps = [["adv townsfolk:outpost | Find a pillagers' camp", "kill minecraft:pillager,minecraft:vindicator,minecraft:evoker,minecraft:ravager 10 | Beat 10 of them"]]
+done = [
+  "Moved on, did they. Hm. All of them? ...All right.",
+  "Used to be a village outside our gate. Woman there brought us eggs. Never asked her for eggs. You did that for somebody with eggs.",
+]
+reward = ["minecraft:crossbow 1", "minecraft:arrow 48", "minecraft:emerald 14", "skill archery 800", "xp 250"]
+
+[[quest]]
+id = "s_ten"
+title = "The Book of People"
+giver = "tobin"
+after = ["strangers"]
+needs = ["byways"]
+minutes = 120
+about = "Tobin's book of people has one page filled in. He's drawn lines for nine more."
+offer = [
+  "Okay, so I've got ten lines, and I've got one person. And a hat, but that doesn't count. I asked Aldous and he said it doesn't count.",
+  "You're always off somewhere! They just sort of happen to you! They never happen to me, I think I look too busy. Can you get me ten? Even weird ones. ESPECIALLY weird ones.",
+]
+yes = "Especially weird ones"
+during = "Nights are good for weird ones. Um. I'm told. I don't go."
+steps = [["adv byways:ten | Have ten different encounters on the road"]]
+done = [
+  "She thought you were WHO? And you went along with it? And then there was a DUEL?",
+  "I've read it all the way through twice. You know what's mad? Nobody in it's sad they met you. I checked. There's one who's cross, but he was cross already.",
+]
+reward = ["minecraft:writable_book 2", "minecraft:golden_apple 3", "minecraft:emerald 18", "money 300", "xp 400"]
+
+# ---- the weather
+
+[[quest]]
+id = "s_storm"
+title = "Bring a Coat"
+giver = "ines"
+after = ["weather_eye"]
+needs = ["tempest"]
+minutes = 60
+about = "Ines has a list of bad weather. She has done all of it. She wants to see how far I get."
+offer = [
+  "You've been rained on. Everybody's been rained on! There's worse. There's snow that goes sideways. There's sand that'll have your eyebrows off, there's hail like someone's throwing potatoes, and there's the big one. The one that TURNS.",
+  "I've had all four. I had two of them on the same Tuesday! You do me two. Coat for the snow, tin hat for the hail, and for the big one, hold on to something that's holding on to something.",
+]
+yes = "I'll get my coat"
+during = "Which one've you done? The turning one? ...Liar. You've still got both shoes."
+steps = [
+  ["weather thunderstorm,downpour,windstorm | Go out into a thunderstorm, a downpour or a gale"],
+  ["advs tempest:blizzard,tempest:sandstorm,tempest:hail,tempest:tornado 2 | Get through two of these: a blizzard in leather, a sandstorm, hail in a helmet, a tornado"],
+]
+say.voice1 = ["The rain comes in from the side. Somewhere behind it you could swear somebody is laughing, but it is only you."]
+done = [
+  "HA! Look at the state of you! Turn round! You've got a bit of somebody's fence in your hair!",
+  "Rook used to stand on deck with his mouth open in it. 'It's free, Captain!' Daft sod. ...Get inside, go on. Nell's got soup, and you've earned a towel.",
+]
+reward = ["minecraft:elytra 1", "minecraft:wind_charge 16", "minecraft:emerald 16", "xp 400"]
+
+[[quest]]
+id = "s_clouds"
+title = "The Top Side"
+giver = "ines"
+after = ["maiden_flight"]
+needs = ["cumulus"]
+minutes = 25
+about = "Clouds have a top as well, says Ines, and hardly anybody has seen it."
+offer = [
+  "You've been looking at the bottom of them your whole life! That's the boring side! That's the side they show to people who walk!",
+  "Go up through one. It's like being inside a sheep. And then you come out on top, and if you time it right the sun's just coming up, and nobody, sunshine, nobody has ever told me that one wasn't worth it.",
+]
+yes = "Inside a sheep"
+during = "You out the top yet? Don't stop in the middle! Everybody stops in the middle!"
+steps = [["above 290 | Go up through the clouds, to height 290"], ["sunrise 270 | See the sun come up over them"]]
+done = [
+  "All pink, was it? And they go on and on? And you wanted to get out and walk on it?",
+  "Don't, by the way. I tried. That's crash number two.",
+]
+reward = ["minecraft:firework_rocket 32", "minecraft:pink_wool 16", "minecraft:emerald 8", "xp 200"]
+
+[[quest]]
+id = "s_storm_sea"
+title = "What a Sea Does When It's Cross"
+giver = "petrik"
+after = ["swell"]
+needs = ["groundswell", "tempest"]
+minutes = 40
+about = "Petrik would like to see one more proper storm at sea. His knees say no, so he's asking for mine."
+offer = [
+  "There was one took the roof off the harbor. I was nine. My uncle tied himself to the mast, and then the mast, well, the mast went, and he... he was fine, he had a pub after that.",
+  "I'd like one more. But it's the knees. You go. When it's black out there you go out in it, just a bit, and you come and tell me how high. Use your arms.",
+]
+yes = "I'll use my arms"
+during = "Bow into it. INTO it. If you go along with it, it rolls you like a, like one of them little pancakes."
+steps = [["weather thunderstorm,windstorm,downpour,hail | Meet a storm", "biome ocean | Out at sea", "have #minecraft:boats,#minecraft:chest_boats,tidewright:helm,minecraft:nautilus_shell 1 | Have something that floats"]]
+done = [
+  "How high? ...No. Higher than the inn? With the chimney? Get away.",
+  "Shh. Let me just. Let me think about it for a bit. ...With the chimney. Lovely.",
+]
+reward = ["minecraft:nautilus_shell 4", "minecraft:trident 1", "minecraft:emerald 14", "skill fishing 800", "xp 300"]
+
+# ---- the mountain
+
+[[quest]]
+id = "s_mountain_in"
+title = "The Room Under the Mountain"
+giver = "orla"
+after = ["fire_mountain"]
+needs = ["caldera", "caldera:volcano"]
+minutes = 50
+about = "Orla worked out that the mountain must be hollow. She worked it out on the back of my hand, and it won't wash off."
+offer = [
+  "Hold still. So if it breathes, there's a lung. If there's a lung, there's a room! It goes down, and then it's got to be THIS wide, or it'd have cracked. It's just a boiler! It's a boiler somebody forgot to put a gauge on!",
+  "So go down and look. There'll be a room under the crater. Take water, take something for the heat, and don't knock on anything. If it says 'gloop,' that's fine. If it STOPS saying 'gloop,' run.",
+]
+yes = "If it stops saying gloop, run"
+during = "Is it saying gloop? Good. Keep listening."
+steps = [["adv caldera:inside | Find the chamber below a crater", "have minecraft:basalt,minecraft:magma_block,minecraft:obsidian,minecraft:blackstone 8 | Bring 8 stones of the mountain"]]
+done = [
+  "It's a ROOM? I was right? I was right! I drew it on your hand! Show me your hand!",
+  "...There's no valve. I keep thinking about it. That whole mountain, and there's no valve. Well, there is. It's the top. The top's the valve.",
+]
+reward = ["minecraft:blast_furnace 1", "minecraft:lava_bucket 1", "minecraft:diamond 5", "minecraft:emerald 14", "xp 350"]
+
+[[quest]]
+id = "s_eruption"
+title = "When It Shouts"
+giver = "tobin"
+after = ["fire_mountain"]
+needs = ["caldera", "caldera:volcano"]
+minutes = 120
+about = "Isk did the mountain's shout for Tobin. Now he wants to know if it's really that loud, and he wants me to be the one who finds out."
+offer = [
+  "Isk did the shout. The mountain one. I fell off my chair. And I thought, is it REALLY like that? Because if it is, I need to put it on the map with a big, um, like, a red bit.",
+  "It doesn't do it often. She says you stay by it and one day it just does. You'd have to be sort of around. With a sandwich. And then not be around, really fast.",
+]
+yes = "With a sandwich. Fine"
+during = "Has it gone off? Would I hear it? I think I'd hear it. Wait, was that it? No. That was Brannoc."
+steps = [["adv caldera:witness | See a volcano erupt"]]
+done = [
+  "The SKY went dark? And there was a rock as big as a HOUSE? And you were just, you were stood there with a sandwich?",
+  "Right. The red bit's getting bigger. I'm going to need more red.",
+]
+reward = ["minecraft:red_dye 16", "potion long_fire_resistance 3", "minecraft:netherite_scrap 3", "minecraft:emerald 24", "xp 600"]
+
+# ---- powder
+
+[[quest]]
+id = "s_musket"
+title = "Smoke in Your Eyes"
+giver = "brannoc"
+after = ["warden"]
+needs = ["powderkeg"]
+minutes = 30
+about = "Brannoc has a drawing of something that isn't a sword. He keeps it under the good hammer, face down."
+offer = [
+  "Seen one of these? Iron tube, bit of wood. Goes bang. My lads had six between sixty.",
+  "Don't like them. Any fool can use one. That's the point of them. ...You're no fool, so you'll be good at it. Go and find out if I'm right.",
+]
+yes = "Let's go and find out"
+during = "Powder, ball, ram. Then breathe out. THEN pull."
+steps = [
+  ["craft powderkeg:musket,powderkeg:pistol,powderkeg:blunderbuss,powderkeg:rifle | Make a gun", "craft powderkeg:paper_cartridge,powderkeg:scatter_cartridge 4 | Make 4 cartridges for it"],
+  ["adv powderkeg:first | Fire it", "kill dead 6 | Lay 6 of the dead to rest, with whatever you like"],
+]
+done = [
+  "Black all round one eye. That's how you know. Leave it. Wash it tomorrow.",
+  "Loud, eh? You sleep badly after. Everybody does. ...You sleep badly, you come by the forge. I'm up anyway.",
+]
+reward = ["powderkeg:paper_cartridge 24", "powderkeg:grenade 4", "minecraft:emerald 10", "xp 200"]
+
+[[quest]]
+id = "s_broadside"
+title = "Give Her Teeth"
+giver = "ines"
+after = ["powder", "maiden_flight"]
+needs = ["powderkeg"]
+minutes = 50
+about = "Ines heard Brannoc's cannon go off. She was packed and at the dock with a rope before the smoke had cleared."
+offer = [
+  "WHAT was THAT? Was that ours? We've got one of THOSE? And you've put it on the GROUND?",
+  "Sunshine. Listen to me. On a SHIP. Air or water, I'm not fussy! You bolt it to the deck, you give it a pat, and you let one go off the side. And hold on to something, because the ship's going the other way.",
+]
+yes = "The ship's going the other way"
+during = "Bolt it DOWN! It'll go for a walk otherwise! They love a walk!"
+steps = [["?skywright adv powderkeg:ship | Fire a gun aboard a ship", "!skywright adv powderkeg:row | Hit three with one cannonball"]]
+done = [
+  "I felt that in my TEETH! Did you see the gulls? There's not a gull left between here and the sea!",
+  "Thirty years I've been getting shot at. Thirty years! And now it turns out it's much better from the other end. Who knew? Everybody. Everybody knew. Ha!",
+]
+reward = ["powderkeg:grape_shot 8", "powderkeg:rocket 9", "skywright:sailcloth 32", "minecraft:emerald 18", "xp 450"]
+
+[[quest]]
+id = "s_named_guns"
+title = "A Gun with a Name"
+giver = "brannoc"
+after = ["s_musket"]
+needs = ["powderkeg"]
+minutes = 60
+about = "There were six guns that had names of their own. Brannoc knew somebody who carried one."
+offer = [
+  "Six of them, there were, with names. Man called Petter had one. Far Thunder. Took it out of a rag on Sundays, looked at it, put it back.",
+  "He's gone. It's lying in a chest somewhere, or some thief's got it. Find one. Any of the six. I'd like to hear one again.",
+]
+yes = "I'll look in the chests"
+during = "Where there's guards, there's a chest. Where there's a chest, there's hope."
+steps = [["adv powderkeg:famous | Find one of the famous guns and fire it"]]
+done = [
+  "Do that again. ...Hm. Bit higher than I remember.",
+  "Petter snored. Slept with his boots on. Owed me four coppers. There you go. That's three things. Tell Aldous, he likes to have three things.",
+]
+reward = ["powderkeg:paper_cartridge 32", "minecraft:diamond 6", "minecraft:emerald 20", "xp 500"]
+
+[[quest]]
+id = "s_chain"
+title = "One Thing Led to Another"
+giver = "tobin"
+after = ["powder"]
+needs = ["powderkeg"]
+minutes = 25
+about = "Tobin has had an idea. He has already asked Brannoc, and Brannoc said no, so now he's asking me."
+offer = [
+  "So you know dominoes? What if dominoes, but, um. But barrels.",
+  "Five! In a row! And you light the first one and then you run away and the first one tells the second one and, okay, Brannoc said no. But he didn't say no to YOU. FAR away. Far away from everything. I'll watch with the spyglass.",
+]
+yes = "Far away from everything"
+during = "Are they in a line? Not too close! Not too far! Um. I don't know. Medium!"
+steps = [["adv powderkeg:chain | Set off five powder kegs in a row, far from everybody's house"]]
+done = [
+  "BOOM. And then BOOM. And then, wait, how many is that? And then I dropped the spyglass! It was so good!",
+  "Brannoc came out and looked at the smoke and he looked at me and he said, 'Barrels?' And I said, '...Barrels.' And he NODDED!",
+]
+reward = ["powderkeg:powder_keg 5", "minecraft:firework_rocket 32", "minecraft:emerald 12", "xp 250"]
+
+# ---- what crawls
+
+[[quest]]
+id = "s_new_legs"
+title = "Not the Usual Ones"
+giver = "wren"
+after = ["faces"]
+needs = ["uniquemobs"]
+minutes = 35
+about = "Wren knows her spiders. Lately there have been some she doesn't know."
+offer = [
+  "Found one that glows. Found one with moss on. One was the color of the sand, and it was the sand, until it wasn't.",
+  "They weren't here before. I want to know how many sorts. Kill the ones that jump you. Leave the ones that don't.",
+]
+yes = "I'll look under the moss"
+during = "Check the ceiling. Some of them like a ceiling."
+steps = [["kill uniquemobs:mosscrawl,uniquemobs:glowspin,uniquemobs:dunestalk,uniquemobs:rimecrawl,uniquemobs:weaverling 10 | Beat 10 of the new spiders", "kill uniquemobs:briarfuse,uniquemobs:rimefuse,uniquemobs:emberfuse,uniquemobs:stormfuse,uniquemobs:splitfuse 4 | Beat 4 of the new creepers"]]
+done = [
+  "That many. Hm. And the green ones too, now. One's got thorns? Who gave it thorns?",
+  "I asked Aldous where new things come from. He talked for an hour. It was nice, but he doesn't know either.",
+]
+reward = ["minecraft:string 24", "minecraft:gunpowder 16", "minecraft:spider_eye 6", "minecraft:emerald 12", "xp 200"]
+
+# ---- small things
+
+[[quest]]
+id = "s_nothing"
+title = "How to Do Nothing"
+giver = "maren"
+after = ["first_word"]
+needs = ["pastimes"]
+minutes = 15
+about = "Maren says I don't know how to stop. She has written me a list of nothing to do, and I'm supposed to do all of it."
+offer = [
+  "Sit down. No, you're crouching, that's not sitting, that's getting ready to leave. When did you last just sit? On anything? A log?",
+  "I've made you a list. There's nothing on it that matters, and I want all of it done. Sit on something. Scratch something behind the ears. Knock on a door and don't have a reason. Go on. That's an order. I don't give orders. It's a strong hint.",
+]
+yes = "All right. Nothing it is"
+during = "You're walking fast again. I can hear it from here."
+steps = [["adv pastimes:sit | Sit down on something that is no chair", "adv pastimes:pet | Pet an animal", "adv pastimes:knock | Knock on a door"], ["adv pastimes:read | Leaf through a bookshelf", "adv pastimes:fire | Sit by a campfire until you are warm"]]
+done = [
+  "There. And did anything fall down while you weren't holding it up?",
+  "No. I had to be told, too. My mother used to tie me to the chair with her apron. You looked nice, sitting there. You looked like somebody who lives here.",
+]
+reward = ["minecraft:campfire 2", "minecraft:cookie 16", "minecraft:emerald 6", "xp 100"]
+
+[[quest]]
+id = "s_spyglass"
+title = "All Three from One Hill"
+giver = "tobin"
+after = ["old_road"]
+minutes = 20
+about = "Tobin's map has three bells on it, and he thinks he's drawn them all in the wrong place. One good look would settle it."
+offer = [
+  "Okay, don't laugh. I might have the map upside down? The bells, I mean. I had to turn it round to write the names, and then I think I drew two of them the wrong way up.",
+  "If you got up on something high with a spyglass and just looked at each one. Long looks! Then you point, and I draw. I'd do it myself but, um. High.",
+]
+yes = "I'll look, you draw"
+during = "Which way did you point? Is that your left or my left?"
+steps = [
+  ["have minecraft:spyglass 1 | Have a spyglass"],
+  ["spy bell1 | Look at the Bell of Morning through it, from afar", "spy bell2 | Look at the Bell of Noon", "spy bell3 | Look at the Bell of Evening"],
+]
+say.voice1 = ["Farther off than you thought, and nearer than you walked. (The lantern shows which way a bell is. With some spyglasses you can sneak to look closer.)"]
+done = [
+  "That one's THERE? Then that's not a bell. What've I drawn, then? Is that a cow? I think I've had a cow on the map since spring.",
+  "It's really good now. You could find anything with this. If it's a bell. Or the cow, if she hasn't moved.",
+]
+reward = ["minecraft:map 2", "minecraft:emerald 5", "xp 80"]
+
+[[quest]]
+id = "s_dark"
+title = "Carry It, Don't Nail It"
+giver = "wren"
+after = ["iron"]
+needs = ["torchlight"]
+minutes = 20
+about = "Wren went down one of my mines. She says it looks like a birthday cake, and that she could see me coming from the other end."
+offer = [
+  "You put a torch on everything. Whole wall of them. Everything down there knows where you are.",
+  "Hold it. In your hand. It lights up just the same. Then when you don't want to be seen, you put it away. Go down deep and try it. Don't nail anything.",
+]
+yes = "I won't nail anything"
+during = "Drop one down a hole, if you want to see how deep. Saves you."
+steps = [["have minecraft:torch,minecraft:lantern,minecraft:soul_lantern,saga:lantern 1 | Have a light to carry", "below 0 | Go down to height 0 with it", "kill any 6 | Beat 6 of what waits in the dark"]]
+done = [
+  "Quieter, isn't it. When it's just the bit around you.",
+  "I like it better. You see less. But you look at it more.",
+]
+reward = ["minecraft:lantern 4", "minecraft:glow_berries 12", "minecraft:emerald 6", "skill mining 400", "xp 100"]
+
+[[quest]]
+id = "s_benches"
+title = "Where Everything Lies"
+giver = "brannoc"
+after = ["steel"]
+needs = ["handiwork"]
+minutes = 20
+about = "Brannoc came to look at where I work. He picked up one thing, put it down again, and sighed through his nose."
+offer = [
+  "Saw your bench. ...That's not a bench. That's a table something died on.",
+  "Fire here. Anvil there. Everything where you can see it. You ought to know what's in the oven from across the room. Set one up right, then make something at it. Slowly. Lay it out first.",
+]
+yes = "Lay it out first"
+during = "Can you see it from the door? No? Then it's in the wrong place."
+steps = [["place minecraft:furnace,minecraft:blast_furnace,minecraft:smoker 1 | Set up a furnace, a smoker or a blast furnace", "place minecraft:crafting_table 1 | Set up a crafting table", "place minecraft:anvil,minecraft:grindstone,minecraft:smithing_table,minecraft:stonecutter 1 | Set up an anvil, a grindstone, a smithing table or a stonecutter"], ["craft minecraft:* 3 | Make 3 things at it"]]
+done = [
+  "Better. I'd work there.",
+  "My first master had a bench like that. Never let me touch it. Swept round it for two years. ...You can touch mine. Not the good hammer.",
+]
+reward = ["minecraft:iron_ingot 16", "minecraft:coal_block 4", "minecraft:emerald 8", "xp 120"]
+
+[[quest]]
+id = "s_windows"
+title = "The View from in There"
+giver = "petrik"
+after = ["better_lungs"]
+needs = ["fathoms"]
+minutes = 45
+about = "Petrik put his head into Orla's copper hat and said it was like looking at the sea through a letterbox. There must be better hats."
+offer = [
+  "I had my head in that copper thing of hers. You can see one fish. ONE. And then he moves over a bit and you can't see any fish.",
+  "There was a diver had one that was nearly all glass. From way down, where it's black. He said it was like, well, he said it was like nothing, he was a very boring man. But see if there's one going. I want to know if there's more fish.",
+]
+yes = "I'll look for more fish"
+during = "How many now? Two? That's not bad, two."
+steps = [["have fathoms:abyssal_helmet,create:netherite_diving_helmet 1 | Get hold of a better diving helmet", "biome ocean,sea,reef | Take it out to sea"]]
+done = [
+  "All round? You can see them behind the first ones? And they just... go about?",
+  "I've been sat on top of that my whole life. Dangling a string in it. ...Shh. I'm imagining it.",
+]
+reward = ["minecraft:sea_lantern 8", "minecraft:prismarine_crystals 12", "minecraft:emerald 12", "xp 250"]
+
+# ---- what is there to see
+
+[[show]]
+id = "menu"
+from = "s_menu"
+at = "hearth:inn"
+until = "never"
+shift = [1.6, 0.0, 2.9]
+things = ["minecraft:barrel[facing=up]", "item:homegrown:pizza 0 1 0", "item:homegrown:garden_salad 0.3 1 0.3"]
+title = "The menu"
+pages = ["STEW\n\nTHE OTHER THING\n\n§o(and very small, underneath)§r\n\nask Nell what the other thing is. it is really good. T."]
+
+[[show]]
+id = "coffee_fence"
+from = "s_coffee"
+at = "hearth:fire"
+until = "never"
+shift = [5.8, 0.0, -1.4]
+things = ["minecraft:barrel[facing=up]*0.7", "item:homegrown:coffee 0 0.7 0"]
+title = "Maren's cup"
+pages = ["It is empty, and it has been washed twice.\n\nThere is a list next to it. Everything on the list is crossed out, and then it goes on:\n\npaint the fence\nget a fence"]
+
+[[show]]
+id = "wrens_string"
+from = "s_year@1"
+at = "hearth:lodge"
+until = "never"
+shift = [-1.6, 0.0, 1.0]
+things = ["minecraft:oak_fence", "item:minecraft:string 0 1.05 0"]
+title = "A string with knots in it"
+pages = ["The knots are as neat as stitches. Then there is a long bare piece, as long as your arm.\n\nThen the knots begin again."]
+
+[[show]]
+id = "dear_whoever"
+from = "s_rounds"
+at = "hearth:board"
+until = "never"
+shift = [-2.0, 0.0, -3.5]
+things = ["minecraft:chiseled_bookshelf[facing={front},slot_0_occupied=true,slot_2_occupied=true]", "item:minecraft:potato 0 1 0"]
+title = "The post shelf"
+pages = ["§oDear whoever yourself,\n\nwe are all right. The roof leaks. Who is this?\n\nYours,\nOakstead", "§o(The other letter is a potato. Somebody has given it a label.)§r\n\nPOST. DO NOT EAT. T."]
+
+[[show]]
+id = "crash_two"
+from = "s_clouds"
+at = "hearth:dock"
+until = "never"
+shift = [-2.4, 0.0, 2.4]
+things = ["minecraft:white_wool*0.6", "item:minecraft:feather 0 0.62 0"]
+title = "A piece of cloud"
+pages = ["It says so on the label: PIECE OF CLOUD. GENUINE.\n\nUnder it, in Wren's writing:\n\nsheep"]
+
+[[show]]
+id = "mountain_stones"
+from = "s_mountain_in"
+at = "hearth:workshop"
+until = "never"
+shift = [-0.2, 0.0, 2.8]
+things = ["minecraft:magma_block*0.5", "minecraft:basalt[axis=y]*0.5 0.6 0 0.1", "item:minecraft:paper 0.2 0.52 0"]
+title = "Drawing of a boiler"
+pages = ["A cone, a round room, a great many arrows.\n\nAt the top there is a small box with nothing in it, and next to the box:\n\nVALVE???", "§o(On the back, three weeks of sums, and at the end of them:)§r\n\nno valve. poor thing."]
+glow = "minecraft:smoke"
+
+[[show]]
+id = "red_bit"
+from = "s_eruption"
+at = "hearth:board"
+until = "never"
+shift = [-2.0, 0.0, 2.9]
+things = ["minecraft:oak_fence", "item:minecraft:filled_map 0 1.05 0"]
+title = "The red bit"
+pages = ["It is a map of everything there is, and nearly a quarter of it is red.\n\nIn the middle of the red a very small person is drawn, holding a sandwich."]
+
+[[show]]
+id = "three_things"
+from = "s_named_guns"
+at = "hearth:chapel"
+until = "never"
+shift = [-2.8, 0.0, 2.0]
+things = ["item:minecraft:paper", "item:minecraft:copper_nugget 0.1 0.03 0.12", "item:minecraft:copper_nugget -0.12 0.03 0.05", "item:minecraft:copper_nugget 0.02 0.03 -0.14", "item:minecraft:copper_nugget 0.16 0.03 -0.06"]
+title = "A page from Aldous's book"
+pages = ["Petter.\n\nSnored. Slept in his boots. Owed Brannoc four coppers.\n\n§o(Four coppers are lying on the page.)"]

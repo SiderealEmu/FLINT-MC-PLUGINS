@@ -39,8 +39,7 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
-      # (FLINT-MC's history will be written anew: its commits, these two among them, then get other ids.)
-      FLINT_TESTED: 871660c3
+      FLINT_TESTED: 569e8b37
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.

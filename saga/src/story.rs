@@ -95,6 +95,9 @@ pub struct Chat {
     pub after: String,
     #[serde(default)]
     pub until: String,
+    /// Only with this plugin.
+    #[serde(default)]
+    pub needs: String,
     pub say: String,
 }
 
@@ -139,6 +142,8 @@ pub struct Show {
     /// The quest after which it is gone. Empty: the one it comes with, if that is still open
     /// then; `never`: it stays.
     pub until: String,
+    /// Only with this plugin.
+    pub needs: String,
     /// A spot of the village (`hearth:fire`), one of the story's places (`site:bell2`, or
     /// `site:study/touch`), a place in the world, where it stands near whoever comes, or
     /// `here`: wherever they are just then.
@@ -239,6 +244,7 @@ struct Written {
     giver: String,
     ends: String,
     after: Vec<String>,
+    aside: bool,
     when: String,
     needs: Vec<String>,
     auto: bool,
@@ -267,6 +273,9 @@ pub struct Quest {
     pub giver: String,
     pub ends: String,
     pub after: Vec<String>,
+    /// A part of its chapter that nothing waits for. Once a later chapter has begun the story does
+    /// not lead there any more, but whoever has it to give still does.
+    pub aside: bool,
     /// A choice that must have been made: `mercy=spare`.
     pub when: Option<(String, String)>,
     pub needs: Vec<String>,
@@ -345,6 +354,7 @@ impl Quest {
             chapter: w.chapter,
             giver: w.giver,
             after: w.after,
+            aside: w.aside,
             when,
             needs: w.needs,
             auto: w.auto,
@@ -405,6 +415,7 @@ pub const FILES: &[(&str, &str)] = &[
     ("chapter11", include_str!("../story/chapter11.toml")),
     ("side_village", include_str!("../story/side_village.toml")),
     ("side_makers", include_str!("../story/side_makers.toml")),
+    ("side_roads", include_str!("../story/side_roads.toml")),
     ("side_wanderers", include_str!("../story/side_wanderers.toml")),
     ("echoes", include_str!("../story/echoes.toml")),
     ("contracts", include_str!("../story/contracts.toml")),
@@ -499,6 +510,12 @@ impl Story {
             for a in q.after.iter().filter(|a| !quest(a)) {
                 bad(format!("comes after {a}, which is not there"));
             }
+            if q.aside && !q.main() {
+                bad("only a part of the story can be beside it".into());
+            }
+            for a in q.after.iter().filter_map(|a| self.quest(a.strip_prefix("open:").unwrap_or(a))).filter(|a| a.aside && !q.aside && q.main()) {
+                bad(format!("the story waits for {}, which not everybody has", a.id));
+            }
             if q.when.as_ref().is_some_and(|w| !choices.contains(w)) {
                 bad("nobody can choose that".into());
             }
@@ -512,7 +529,7 @@ impl Story {
                 match &t.goal {
                     Goal::Talk(w) | Goal::Give(_, _, w) if self.person(w).is_none() => bad(format!("there is nobody called {w}")),
                     Goal::Talk(w) if !q.say.contains_key(w) => bad(format!("{w} has nothing to say")),
-                    Goal::Go(s, _) | Goal::Touch(s) if s != "hearth" && self.site(s).is_none() => bad(format!("there is no site {s}")),
+                    Goal::Go(s, _) | Goal::Touch(s) | Goal::Spy(s) if s != "hearth" && self.site(s).is_none() => bad(format!("there is no site {s}")),
                     Goal::Build(h, n) if house(h).is_none_or(|h| h.quest != q.id || !(1..=h.parts()).contains(&(*n as usize))) => bad(format!("there is no part {n} of {h} to build here")),
                     Goal::Stand(s) if self.stand(s).is_none() => bad(format!("there is no fight {s}")),
                     _ => {}

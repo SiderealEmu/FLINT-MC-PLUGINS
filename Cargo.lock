@@ -453,7 +453,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.134.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=358405ebbfdf3ba5b734906b28043513fd7e197c#358405ebbfdf3ba5b734906b28043513fd7e197c"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=91d7f458ea931d3704c9231d4c9c4befdcd78416#91d7f458ea931d3704c9231d4c9c4befdcd78416"
 dependencies = [
  "wit-bindgen",
 ]
@@ -461,7 +461,7 @@ dependencies = [
 [[package]]
 name = "flint-plugin"
 version = "0.135.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=5c7a59377707651771c53f27569adcf3f63390fa#5c7a59377707651771c53f27569adcf3f63390fa"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=703dd6a5c33cd6df2548d8e09a7a67a111c5b92c#703dd6a5c33cd6df2548d8e09a7a67a111c5b92c"
 dependencies = [
  "wit-bindgen",
 ]
@@ -485,7 +485,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.40"
+version = "0.1.41"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -813,7 +813,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.19"
+version = "0.1.20"
 dependencies = [
  "crowd",
  "dims",
