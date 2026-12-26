@@ -281,6 +281,25 @@ def bells(op):
     op.pump(0.5)
     expect(raw(op, "too peaceful"), "nothing answers on peaceful")
     op.run("difficulty normal", 0.2)
+    # So quick with the hands that one blow is enough.
+    for what, much in (("block_break_speed", 1024), ("submerged_mining_speed", 20)):
+        op.run(f"attribute @s minecraft:{what} base set {much}", 0.05)
+    op.run("gamemode survival @s", 0.1)
+    hold(op, "minecraft:diamond_pickaxe")
+    for y, what in ((Y + 1, "a boss's bell"), (Y, "the block it hangs over")):
+        op.seen.clear()
+        op.dig(X, y, Z + 3)
+        op.pump(0.5)
+        expect(raw(op, "does not move"), f"nobody digs up {what}")
+    op.run(f"setblock {X} {Y + 1} {Z + 3} minecraft:air", 0.3)
+    op.seen.clear()
+    op.dig(X, Y, Z + 3)
+    op.pump(0.5)
+    gone = any("passed" in q for q in op.run(f"execute unless block {X} {Y} {Z + 3} fathoms:pearl_block", 0.2))
+    expect(gone and not raw(op, "does not move"), "without its bell the block is like any other")
+    for what in ("block_break_speed", "submerged_mining_speed"):
+        op.run(f"attribute @s minecraft:{what} base reset", 0.05)
+    op.run("gamemode creative @s", 0.1)
 
 
 def fight(op, id, secs, want, step, champion=False):
