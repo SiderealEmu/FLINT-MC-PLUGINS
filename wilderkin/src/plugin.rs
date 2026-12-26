@@ -18,6 +18,9 @@ enum Later {
     Rise { at: Location, friend: Option<(String, String)>, seen_by: Vec<i32> },
 }
 
+/// An animal seen through it goes into the field notes.
+const SPYGLASS: &str = "minecraft:spyglass";
+
 /// The word that marks the animals of a look test: they are not saved, and `/animals away test` takes only them.
 pub const TEST: &str = "test";
 
@@ -139,6 +142,9 @@ impl Plugin for Wilderkin {
     fn enable() -> Result<Self, String> {
         let cfg = Config::load()?;
         Command::new("animals").description("Your field notes on all animals you have met").usage("/animals [bring <name>]").register()?;
+        // Everybody clicks and eats all the time, mostly with things that are none of our business.
+        server::hear_with("on_interact", &["wilderkin:*", SPYGLASS])?;
+        server::hear_with("on_consume", &[ANTIDOTE, DRAUGHT])?;
         server::schedule(BEAT as u32, BEAT as u32);
         server::publish("seasons:ask", "");
         server::publish("tempest:ask", "");
@@ -252,14 +258,14 @@ impl Plugin for Wilderkin {
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
-        let Some(item) = item.filter(|i| hand == Hand::MainHand && (i.id.starts_with("wilderkin:") || i.id == "minecraft:spyglass")) else { return Outcome::Allow };
+        let Some(item) = item.filter(|i| hand == Hand::MainHand && (i.id.starts_with("wilderkin:") || i.id == SPYGLASS)) else { return Outcome::Allow };
         if player.game_mode == GameMode::Spectator {
             return Outcome::Allow;
         }
         let now = server::current_tick();
         let again = self.used.get(&player.id).is_some_and(|t| now <= t + if item.id == WHISTLE { 15 } else { 4 });
         match item.id.as_str() {
-            "minecraft:spyglass" => {
+            SPYGLASS => {
                 if let Some(e) = player.target_entity(96.0)
                     && let Some(sp) = species::of(&e.kind)
                 {

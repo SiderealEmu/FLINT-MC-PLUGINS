@@ -39,21 +39,20 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
-      FLINT_TESTED: 64fd40a8
+      # (FLINT-MC's history will be written anew: its commits, these two among them, then get other ids.)
+      FLINT_TESTED: 871660c3
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.
-      # farsight: until a public Flint has plugin API 0.132 and Bedrock's spyglass has been tried on a device.
-      # seasons: until a public Flint has plugin API 0.128.
-      # earshot: until a public Flint has plugin API 0.130.
-      # tempest: until a public Flint has plugin API 0.127 and Wilson has seen it.
+      # farsight: until Bedrock's spyglass has been tried on a device.
+      # earshot: until Wilson has decided about sounds made from the game's own.
       # wilderkin: until Wilson has seen the animals on a server.
-      HOLD_BACK: testbench handiwork cumulus farsight seasons earshot tempest wilderkin
+      # powderkeg: until Wilson has seen it.
+      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin powderkeg
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
-      # groundswell: 0.5.0 needs plugin API 0.134; 83fa173a has 0.4.3 (API 0.114).
-      # daybreak: 0.3.0 needs plugin API 0.135; f2bf448e has 0.2.1 (API 0.109).
-      OLDER: groundswell=83fa173ab1b8bacc3dff6a60eab36bc367469a70 daybreak=f2bf448ec845cd5a8bb41f11040d3f74f5a4879c
+      # None now.
+      OLDER: ''
     steps:
       - uses: actions/checkout@v4
 

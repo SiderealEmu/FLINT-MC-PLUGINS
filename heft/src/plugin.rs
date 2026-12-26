@@ -873,7 +873,10 @@ impl Plugin for Heft {
 
     fn on_entity_spawn(&mut self, entity: Entity) -> Outcome {
         if entity.kind == "minecraft:item" {
-            if server::online_players().iter().any(|p| p.location.distance(&entity.location) < REACH) {
+            // (Mostly somebody was right there a moment ago. That spares a look at all players for
+            // each of the many items that a blast or a farm drops at once.)
+            let near = self.near_somebody(&entity.location, CLOSE) || server::online_players().iter().any(|p| p.location.distance(&entity.location) < REACH);
+            if near {
                 self.adopt(&entity, true);
             }
             if !self.items.contains_key(&entity.id) {
@@ -897,7 +900,8 @@ impl Plugin for Heft {
 
     /// Chunks can go out of play at once when somebody goes far away.
     fn on_teleport(&mut self, player: Player, to: Location, _cause: TeleportCause) -> Outcome {
-        self.leave_far(&server::online_players().iter().map(|p| if p.id == player.id { to } else { p.location }).collect::<Vec<_>>());
+        self.places = server::online_players().iter().map(|p| if p.id == player.id { to } else { p.location }).collect();
+        self.leave_far(&self.places.clone());
         Outcome::Allow
     }
 
@@ -907,7 +911,8 @@ impl Plugin for Heft {
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
-        self.leave_far(&server::online_players().iter().filter(|p| p.id != player.id).map(|p| p.location).collect::<Vec<_>>());
+        self.places = server::online_players().iter().filter(|p| p.id != player.id).map(|p| p.location).collect();
+        self.leave_far(&self.places.clone());
         Outcome::Allow
     }
 

@@ -124,7 +124,7 @@ file on the server wins over that.
 
 ## What it needs
 
-A Flint server with plugin API 0.67, like the other plugins here.
+A Flint server with plugin API 0.126.
 
 ## Testing
 

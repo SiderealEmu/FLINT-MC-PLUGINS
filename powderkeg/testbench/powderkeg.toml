@@ -1,0 +1,49 @@
+id = "powderkeg"
+name = "Powderkeg: guns"
+about = "Muskets, cannons and grenades"
+look = "Stand on open ground with nothing you care for in front of you. You get guns and what they take, and a cannon, a mortar and a rocket rack stand in front of you, with targets behind. Musket: hold use to load it, hold again to aim, let go to fire. Cannon: use a round shot on it, then use it with an empty hand to aim, use or hit to fire, sneak to let go."
+start = [
+  "setblock ~ ~ ~3 powderkeg:cannon[facing=north]",
+  "setblock ~-4 ~ ~3 powderkeg:mortar[facing=north]",
+  "setblock ~4 ~ ~3 powderkeg:rocket_rack[facing=north]",
+  "setblock ~-7 ~ ~5 powderkeg:powder_keg",
+  "fill ~-2 ~ ~22 ~2 ~3 ~22 minecraft:oak_planks",
+  "give @p powderkeg:musket_loaded",
+  "give @p powderkeg:blunderbuss_loaded",
+  "give @p powderkeg:pistol_loaded",
+  "give @p powderkeg:paper_cartridge 16",
+  "give @p powderkeg:scatter_cartridge 16",
+  "give @p powderkeg:round_shot 8",
+  "give @p powderkeg:shell 8",
+  "give @p powderkeg:rocket 9",
+  "give @p powderkeg:grenade 4",
+  "give @p minecraft:gunpowder 32",
+]
+stop = [
+  "fill ~-7 ~ ~3 ~4 ~ ~5 minecraft:air",
+  "fill ~-2 ~ ~22 ~2 ~3 ~22 minecraft:air",
+]
+[[ask]]
+name = "Loading"
+about = "Can you load the musket by holding use, and fire it by letting go?"
+answers = ["Yes", "Loading fails", "Firing fails", "Neither"]
+[[ask]]
+name = "In the hand"
+about = "Does the musket point forward while you aim it?"
+answers = ["Yes", "Points down", "Points up", "Points sideways", "Upside down"]
+[[ask]]
+name = "Cannon"
+about = "Does the cannon turn to where you look, and does it fire?"
+answers = ["Yes", "Does not turn", "Does not fire", "Looks broken"]
+[[ask]]
+name = "Smoke"
+about = "How is the smoke of blocks when guns fire?"
+answers = ["Good", "Too much", "Too little", "None"]
+[[ask]]
+name = "Sounds"
+about = "How do the guns sound?"
+answers = ["Good", "Too loud", "Too quiet", "None"]
+[[ask]]
+name = "Smoothness"
+about = "Do cannonballs, shells and rockets fly smoothly?"
+answers = ["Yes", "Not smoothly", "Not to be seen"]
