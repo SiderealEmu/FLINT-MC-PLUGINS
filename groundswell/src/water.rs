@@ -26,6 +26,12 @@ pub fn steps(rises: &[f32; 256], was: &[i8; 256], whole: bool) -> [i8; 256] {
     if whole { std::array::from_fn(|k| step(rises[k], was[k], true)) } else { std::array::from_fn(|k| step(rises[k], was[k], false)) }
 }
 
+/// Whether two chunks are alike in all places. (`==` goes byte by byte in WASM.)
+#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
+pub fn same<T: Copy + std::ops::BitXor<Output = T> + std::ops::BitOr<Output = T> + Default + PartialEq>(a: &[T; 256], b: &[T; 256]) -> bool {
+    a.iter().zip(b).fold(T::default(), |other, (a, b)| other | (*a ^ *b)) == T::default()
+}
+
 /// How high each place of a chunk is (index: x + 16 z), from the heights `at` every fourth block and at
 /// its far edges. `deep` is how deep the water is in each square, where 0 is land and stays as
 /// it is, and `columns` the same for each place, where that is known.
@@ -63,6 +69,17 @@ pub fn under(lift: f64) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_other_place_makes_a_chunk_another() {
+        let a: [i8; 256] = std::array::from_fn(|k| k as u8 as i8);
+        assert!(same(&a, &a.clone()));
+        for k in [0, 15, 16, 200, 255] {
+            let mut b = a;
+            b[k] = b[k].wrapping_add(1);
+            assert!(!same(&a, &b), "{k}");
+        }
+    }
 
     #[test]
     fn no_water_stands_over_a_deck() {

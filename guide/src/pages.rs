@@ -54,7 +54,7 @@ macro_rules! bundled {
         pub const BUNDLED: &[(&str, &str)] = &[$(($id, include_str!(concat!("../data/pages/", $id, ".toml")))),*];
     };
 }
-bundled!["armsmaster", "biometitles", "byways", "caldera", "compendium", "create", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "groundswell", "guide", "handiwork", "heft", "homegrown", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "saga", "seasons", "skills", "skywright", "tempest", "testbench", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands"];
+bundled!["armsmaster", "biometitles", "byways", "caldera", "compendium", "create", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "groundswell", "guide", "handiwork", "heft", "homegrown", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "powderkeg", "saga", "seasons", "skills", "skywright", "tempest", "testbench", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands"];
 
 macro_rules! measured {
     ($($id:literal),* $(,)?) => {
@@ -63,7 +63,7 @@ macro_rules! measured {
     };
 }
 // (Not the Test Bench, which is only for trying things out.)
-measured!["armsmaster", "biometitles", "byways", "caldera", "compendium", "create", "cumulus", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "groundswell", "guide", "handiwork", "heft", "homegrown", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "saga", "seasons", "skills", "skywright", "tempest", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands"];
+measured!["armsmaster", "biometitles", "byways", "caldera", "compendium", "create", "cumulus", "daybreak", "earshot", "emberdeep", "embody", "emotes", "essentials", "farsight", "fathoms", "groundswell", "guide", "handiwork", "heft", "homegrown", "horizons", "landmarks", "lastlight", "maps", "pangaea", "pastimes", "powderkeg", "saga", "seasons", "skills", "skywright", "tempest", "tidewright", "torchlight", "townsfolk", "uniquemobs", "waystones", "whatsit", "wilderkin", "wildlands"];
 
 /// How heavy a plugin is, from 1 to 10.
 pub fn impact(id: &str) -> Option<u8> {

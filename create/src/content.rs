@@ -342,10 +342,10 @@ pub fn content() -> Content {
         // Materials.
         .item(CustomItem::new("andesite_alloy", "Andesite Alloy", tex!("andesite_alloy")))
         .item(CustomItem::new("copper_backtank", "Copper Backtank", tex!("copper_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Copper).worn(tex!("worn_copper"))))
-        .item(CustomItem::new("copper_diving_helmet", "Copper Diving Helmet", tex!("copper_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Copper).worn(tex!("worn_copper"))))
+        .item(CustomItem::new("copper_diving_helmet", "Copper Diving Helmet", tex!("copper_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Copper).worn(tex!("worn_copper")).view(tex!("view_copper"))))
         .item(CustomItem::new("copper_diving_boots", "Copper Diving Boots", tex!("copper_diving_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Copper).worn(tex!("worn_copper"))))
         .item(CustomItem::new("netherite_backtank", "Netherite Backtank", tex!("netherite_backtank")).armour(ArmourSpec::new(ArmourPiece::Chestplate, ArmourLook::Netherite).worn(tex!("worn_netherite"))))
-        .item(CustomItem::new("netherite_diving_helmet", "Netherite Diving Helmet", tex!("netherite_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Netherite).worn(tex!("worn_netherite"))))
+        .item(CustomItem::new("netherite_diving_helmet", "Netherite Diving Helmet", tex!("netherite_diving_helmet")).armour(ArmourSpec::new(ArmourPiece::Helmet, ArmourLook::Netherite).worn(tex!("worn_netherite")).view(tex!("view_netherite"))))
         .item(CustomItem::new("netherite_diving_boots", "Netherite Diving Boots", tex!("netherite_diving_boots")).armour(ArmourSpec::new(ArmourPiece::Boots, ArmourLook::Netherite).worn(tex!("worn_netherite"))))
         .item(CustomItem::new("extendo_grip", "Extendo Grip", tex!("extendo_grip")).max_stack(1).handheld())
         .item(CustomItem::new("empty_schematic", "Empty Schematic", tex!("empty_schematic")))
