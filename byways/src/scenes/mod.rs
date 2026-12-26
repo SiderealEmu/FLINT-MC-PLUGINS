@@ -3,11 +3,15 @@
 //! the world, and nobody says what the player can see for themselves.
 
 mod again;
+mod beasts;
+mod craft;
+mod fields;
 mod fights;
 mod games;
 mod night;
 mod odd;
 mod road;
+mod sky;
 mod wild;
 mod with;
 
@@ -60,18 +64,21 @@ pub struct Scene {
     pub after: Option<&'static str>,
     /// It needs one of these plugins. Empty: it is there on any server.
     pub with: &'static [&'static str],
+    /// It needs this season where the player is ("any": some season at all), as the plugin Seasons tells it.
+    pub season: Option<&'static str>,
     /// Somebody may get hurt.
     pub fight: bool,
     pub play: fn(Stage) -> Play,
 }
 
 macro_rules! scene {
-    ($id:literal, $title:literal, $icon:literal, $place:expr, $when:ident, $room:literal, $far:literal, $play:path, $about:literal $(, after = $after:literal)? $(, fight = $fight:literal)? $(, with = $with:expr)?) => {
+    ($id:literal, $title:literal, $icon:literal, $place:expr, $when:ident, $room:literal, $far:literal, $play:path, $about:literal $(, after = $after:literal)? $(, fight = $fight:literal)? $(, with = $with:expr)? $(, season = $season:literal)?) => {
         Scene {
             id: $id, title: $title, about: $about, icon: concat!("minecraft:", $icon), place: $place, when: When::$when, room: $room, far: $far,
             after: None$(.or(Some($after)))?,
             fight: false $(|| $fight)?,
             with: { let _with: &'static [&'static str] = &[]; $(let _with: &'static [&'static str] = &$with;)? _with },
+            season: None$(.or(Some($season)))?,
             play: |s| Box::pin($play(s)),
         }
     };
@@ -139,6 +146,28 @@ pub static SCENES: std::sync::LazyLock<Vec<Scene>> = std::sync::LazyLock::new(||
         scene!("periscope", "Are You a Whale", "milk_bucket", Sea, Any, 3.0, 9.0, with::periscope, "Something looked at your boat, from all sides, and then it asked.", with = ["tidewright"]),
         scene!("which_way", "Which Way Is Down", "red_wool", Aloft, Any, 0.0, 0.0, with::which_way, "He only went up to fix the weathercock. That was nineteen days ago.", with = ["skywright"]),
         scene!("queue", "There Is a Queue", "ender_pearl", Arrival, Any, 1.0, 4.0, with::queue, "Edwin wanted to go to Harrowgate. The stone had other ideas.", with = ["waystones"]),
+        scene!("shoo", "Shoo!", "hay_block", Road, Day, 6.0, 32.0, fields::shoo, "Seven cabbages, three birds, and one minute.", with = ["homegrown"]),
+        scene!("soup", "It Needs Something", "cauldron", Road, Any, 4.0, 30.0, fields::soup, "Her grandmother's soup, all but one thing. She could almost taste what it was.", with = ["homegrown"]),
+        scene!("snowballs", "First to Three", "snow_block", Road, Day, 6.0, 30.0, fields::snowballs, "Nell and Otis had a wall, a plan, and a great many snowballs.", with = ["seasons"], season = "winter"),
+        scene!("last_leaf", "Before It Lands", "leaf_litter", Road, Day, 5.0, 30.0, fields::last_leaf, "Catch three before they touch the ground, and you may wish for something.", with = ["seasons"], season = "autumn"),
+        scene!("overslept", "What Did I Miss", "clock", Road, Any, 4.0, 28.0, fields::overslept, "He lay down for a minute, some months ago. He believes whatever he is shown.", with = ["seasons"], season = "any"),
+        scene!("teeth", "He'th Got My Teeth", "bread", Road, Any, 5.0, 30.0, beasts::teeth, "A raccoon with a very good set of teeth. They were not his.", with = ["wilderkin"]),
+        scene!("ducks", "One, Two, Three, Four", "feather", Road, Day, 5.0, 30.0, beasts::ducks, "There should have been five. The fifth was closer than you thought.", with = ["wilderkin"]),
+        scene!("good_boy", "He Only Wants to Sniff", "lead", Road, Any, 5.0, 32.0, beasts::good_boy, "He is a good boy. He is as long as a cart. Do not move while he looks.", with = ["wilderkin"]),
+        scene!("bushes", "One of These Is Not a Bush", "flowering_azalea", Road, Any, 6.0, 32.0, beasts::bushes, "A botanist, six bushes, and something that held its breath.", with = ["uniquemobs"]),
+        scene!("bones", "Some Assembly Required", "bone", Road, Any, 5.0, 30.0, beasts::bones, "He sneezed. It took him apart.", with = ["uniquemobs"]),
+        scene!("kite", "Hold This a Moment", "string", Road, Day, 4.0, 30.0, sky::kite, "She only had to tie her shoe. The wind did not wait for her.", with = ["tempest"]),
+        scene!("forecast", "Not a Drop", "water_bucket", Road, Day, 4.0, 30.0, sky::forecast, "Professor Plimm has never once been right. That is worth a great deal.", with = ["tempest"]),
+        scene!("two_lights", "Two Lanterns", "lantern", Road, Night, 5.0, 24.0, sky::two_lights, "Two lights in the fog. Both said that they knew the way.", with = ["tempest"]),
+        scene!("own_cloud", "Personal Weather", "light_gray_wool", Road, Day, 5.0, 32.0, sky::own_cloud, "It had been raining on him for eleven days. Only on him.", with = ["cumulus", "tempest"]),
+        scene!("egg", "One Minute Exactly", "egg", Site("volcano"), Any, 1.0, 7.0, sky::egg, "She boils eggs on a volcano. You were the clock.", with = ["caldera"]),
+        scene!("bottle", "By Return of Post", "glass_bottle", Sea, Any, 3.0, 8.0, sky::bottle, "A message in a bottle, from somebody who writes back very quickly.", with = ["groundswell"]),
+        scene!("lights_out", "Put That Light Out", "torch", Deep, Any, 0.0, 6.0, sky::lights_out, "There was something on the wall that nobody with a torch has ever seen.", with = ["torchlight"]),
+        scene!("cannonball", "Volunteers Wanted", "firework_rocket", Road, Day, 5.0, 34.0, craft::cannonball, "The last one resigned. He did it from quite far away.", with = ["powderkeg"]),
+        scene!("fuse", "It Goes Out by Itself", "gunpowder", Road, Any, 7.0, 34.0, craft::fuse, "He sat on the keg, and he was sure that it would be all right.", with = ["powderkeg"]),
+        scene!("neighbours", "Nine Years of Signs", "spyglass", Road, Day, 4.0, 28.0, craft::neighbours, "Two neighbours, one valley, and somebody with better eyes.", with = ["farsight"]),
+        scene!("stare", "Don't Blink", "ender_eye", Road, Any, 4.0, 30.0, craft::stare, "Nobody has ever stared longer than old Gus. There is a reason for that.", with = ["pastimes"]),
+        scene!("wrong_piece", "Something's Not Right", "crafting_table", Road, Any, 4.0, 30.0, craft::wrong_piece, "Nine squares, eight of them right.", with = ["handiwork"]),
     ]
 });
 
@@ -191,6 +220,8 @@ fn thanks(s: &Stage, big: bool) {
         ("fathoms:pearl", 3, true),
         ("waystones:warp_scroll", 3, true),
         ("lastlight:void_silk", 2, true),
+        ("homegrown:strawberry_tart", 3, false),
+        ("homegrown:chili_stew", 1, false),
         ("armsmaster:iron_claymore", 1, true),
     ]
     .into_iter()

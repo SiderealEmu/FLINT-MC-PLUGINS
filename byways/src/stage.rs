@@ -84,6 +84,8 @@ struct Inner {
     reach: Cell<f64>,
     /// Questions can be answered by looking at whoever asks, for those one cannot reach.
     from_afar: Cell<bool>,
+    /// What talks here has no voice: letters.
+    mute: Cell<bool>,
     /// Whether it wants to know where its player digs.
     digs: Cell<bool>,
     /// The answers of `find_place` it waits for.
@@ -141,6 +143,7 @@ impl Stage {
             beat: Cell::new(0),
             reach: Cell::new(90.0),
             from_afar: Cell::new(false),
+            mute: Cell::new(false),
             digs: Cell::new(false),
             looks_for: RefCell::default(),
             strength,
@@ -280,6 +283,11 @@ impl Stage {
 
     pub fn from_afar(&self) {
         self.0.from_afar.set(true);
+    }
+
+    /// Nothing is heard of what is said.
+    pub fn mute(&self) {
+        self.0.mute.set(true);
     }
 
     /// Whether somebody may get hurt on this server.
@@ -666,6 +674,11 @@ impl Stage {
         self.move_to(who, Location { yaw: facing(&l, to), pitch: 0.0, ..l });
     }
 
+    /// Puts an animal on a lead that somebody holds.
+    pub fn lead(&self, animal: Who, holder: Who) {
+        let _ = server::set_lead(animal.0, Some(LeadEnd::Entity(holder.0)));
+    }
+
     pub fn swing(&self, who: Who) {
         let _ = server::swing_arm(who.0, Hand::MainHand);
     }
@@ -741,6 +754,9 @@ impl Stage {
     }
 
     fn voice(&self, who: Who, loud: f32) {
+        if self.0.mute.get() {
+            return;
+        }
         // Everybody has a pitch of their own, by their name.
         let name = self.name(who);
         let n = name.bytes().fold(7u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32));

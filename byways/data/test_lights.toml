@@ -1,0 +1,10 @@
+id = "lights"
+name = "Byways: in the dark"
+about = "Pictures that glow on a cave's wall"
+look = "Go into a cave or a dark room of stone first, about ten blocks wide. Put your torch away and look round at the walls."
+start = ["/byways start lights_out"]
+stop = ["byways stop"]
+[[ask]]
+name = "Pictures"
+about = "Did glowing pictures appear?"
+answers = ["Yes", "In the wall", "Not there"]

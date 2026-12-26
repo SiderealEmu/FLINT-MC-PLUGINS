@@ -1,0 +1,18 @@
+id = "cannonball"
+name = "Byways: the cannon"
+about = "Does the flight feel right?"
+look = "Stand on open, even ground and look ahead. A man by a big gun calls you. Say yes, and JUMP when the powder is in the green."
+start = ["time set 4000", "/byways start cannonball"]
+stop = ["byways stop"]
+[[ask]]
+name = "Powder"
+about = "Could you see the bar and fire?"
+answers = ["Yes", "Too fast", "Would not fire"]
+[[ask]]
+name = "Flight"
+about = "How was the flight?"
+answers = ["Smooth", "It jerked", "I stayed put"]
+[[ask]]
+name = "Landing"
+about = "Did you come down unhurt?"
+answers = ["Yes", "It hurt"]

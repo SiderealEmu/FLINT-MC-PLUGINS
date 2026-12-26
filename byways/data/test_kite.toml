@@ -1,0 +1,14 @@
+id = "kite"
+name = "Byways: the kite"
+about = "Does the kite fly well?"
+look = "Stand on open, even ground and look ahead. A girl has a kite in the air. Take the string and look at the kite."
+start = ["time set 4000", "/byways start kite"]
+stop = ["byways stop"]
+[[ask]]
+name = "Kite"
+about = "Does it hang in the air in one piece?"
+answers = ["Yes", "In bits", "It jumps", "Not there"]
+[[ask]]
+name = "Holding"
+about = "How hard was it to hold?"
+answers = ["Just right", "Too hard", "Too easy"]

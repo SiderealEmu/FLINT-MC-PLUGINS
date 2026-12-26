@@ -5,7 +5,7 @@ use crate::stage::{Event, Stage, Who};
 use flint_plugin::prelude::*;
 
 /// How near a line comes to a point.
-fn passes(from: &Location, to: &Location, point: &Location) -> f64 {
+pub fn passes(from: &Location, to: &Location, point: &Location) -> f64 {
     let (dx, dy, dz) = (to.x - from.x, to.y - from.y, to.z - from.z);
     let long = dx * dx + dy * dy + dz * dz;
     let t = if long < 1e-9 { 0.0 } else { (((point.x - from.x) * dx + (point.y - from.y) * dy + (point.z - from.z) * dz) / long).clamp(0.0, 1.0) };

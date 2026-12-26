@@ -17,6 +17,8 @@ pub fn feats() -> Vec<Feat> {
         Feat::new("knight", "first", "minecraft:egg", "Knight of the Egg", "Be knighted by Her Majesty").hidden(),
         Feat::new("star", "first", "minecraft:nether_star", "Back Where It Belongs", "Throw a star back into the sky").hidden(),
         Feat::new("mercy", "first", "minecraft:beetroot", "Honest Work", "Give a robber a second chance").hidden(),
+        Feat::new("cannonball", "first", "minecraft:firework_rocket", "Human Cannonball", "Come down exactly where you were aimed").hidden(),
+        Feat::new("stare", "first", "minecraft:ender_eye", "Didn't Blink", "Outstare a man who cannot lose").hidden(),
         Feat::new("two_bits", "first", "minecraft:raw_gold", "Two Bits", "Finish what the rock has begun").hidden(),
     ]
 }
@@ -29,6 +31,8 @@ pub fn of_deed(deed: &str) -> Option<&'static str> {
         "star_back" => "byways:star",
         "signed_on" => "byways:signed_on",
         "magpie" => "byways:mercy",
+        "cannonball" => "byways:cannonball",
+        "stare" => "byways:stare",
         "knocker" => "byways:two_bits",
         _ => return None,
     })
