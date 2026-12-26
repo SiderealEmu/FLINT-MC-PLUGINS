@@ -12,6 +12,6 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 impact = { path = "../impact" }
 # (Newer than what the others are built with: 0.135 moves the leaves.)
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5c7a59377707651771c53f27569adcf3f63390fa" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "703dd6a5c33cd6df2548d8e09a7a67a111c5b92c" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
