@@ -1,6 +1,6 @@
 [package]
 name = "cumulus"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 description = "Clouds made of blocks, in place of the game's flat ones, alike on Java and Bedrock"
 authors = ["Flint MC plugins"]
@@ -13,5 +13,6 @@ crate-type = ["cdylib", "rlib"]
 impact = { workspace = true }
 # (Newer than what most others are built with, as `torchlight`.)
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "0adc5773deff76df21eb27077ea25c231d60117e" }
+serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

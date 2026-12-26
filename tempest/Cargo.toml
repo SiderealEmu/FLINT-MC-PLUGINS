@@ -1,6 +1,6 @@
 [package]
 name = "tempest"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 description = "Weather that is somewhere: storms that form, drift and pass, with wind, fog, hail, blizzards, sandstorms and tornadoes"
 authors = ["Flint MC plugins"]
