@@ -49,27 +49,36 @@ pub fn grain((cx, cz): (i32, i32)) -> Box<[f32; 256]> {
 
 /// Where foam lies in a chunk whose places rise so high (`rises`, in blocks), if there is any. `runs`: how high the
 /// sea runs there. The higher, the more of it is white. `grain`: that of the chunk.
+#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
 pub fn on<'a>(rises: &[f32; 256], runs: f32, grain: impl FnOnce() -> &'a Box<[f32; 256]>) -> Option<Foam> {
     let from = (runs * (0.57 - 0.0165 * runs)).max(2.6);
     let most = runs * 0.58 - from;
     let low = from - most * 0.6;
-    if most < 0.5 || rises.iter().all(|r| *r <= low) {
+    if most < 0.5 || !rises.iter().fold(false, |any, r| any | (*r > low)) {
         return None;
     }
     let (grain, part) = (grain(), 1.0 / most);
-    let foam: Foam = Box::new(std::array::from_fn(|k| {
-        let much = (rises[k] - from) * part + grain[k] * 1.2 - 0.6;
-        (much > 0.0) as u8 + (much > 0.2) as u8 + (much > 0.5) as u8
-    }));
-    foam.iter().any(|f| *f > 0).then_some(foam)
+    let (mut foam, mut any): (Foam, u8) = (Box::new([0; 256]), 0);
+    // (No place waits for another, so that the processor does several at once. The same in `cover`.)
+    for ((foam, rise), grain) in foam.iter_mut().zip(rises).zip(grain.iter()) {
+        let much = (rise - from) * part + grain * 1.2 - 0.6;
+        *foam = (much > 0.0) as u8 + (much > 0.2) as u8 + (much > 0.5) as u8;
+        any |= *foam;
+    }
+    (any > 0).then_some(foam)
 }
 
 /// What lies on water that is shown so high (`steps`, in half blocks): 0 for nothing, or which of the `BLOCKS`,
 /// from 1.
+#[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
 pub fn cover(foam: &Foam, steps: &[i8; 256]) -> Vec<u8> {
     // (A ship may hold the water down.)
-    let block = |(look, step): (&u8, &i8)| if *look > 0 && *step > 2 { look + (step & 1) as u8 * LOOKS.len() as u8 } else { 0 };
-    foam.iter().zip(steps).map(block).collect()
+    let mut out = [0; 256];
+    for ((out, look), step) in out.iter_mut().zip(foam.iter()).zip(steps) {
+        let some = (*look > 0) as u8 & (*step > 2) as u8;
+        *out = some * (look + (step & 1) as u8 * LOOKS.len() as u8);
+    }
+    out.to_vec()
 }
 
 #[cfg(test)]
