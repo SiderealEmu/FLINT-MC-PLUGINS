@@ -10,6 +10,7 @@ away and gets it back, and has it after dying. What the G key opens is looked at
 registries the server sends.
 """
 
+import struct
 import sys
 
 sys.path.insert(0, sys.argv[1])
@@ -57,6 +58,52 @@ def main():
     m = use()
     names = m.every()
     expect(m.title == "MENU" and {"Skills", "Minimap", "Waystones", "Compendium", "All plugins"} <= set(names), f"it opens the menu ({m.title}, {names})")
+    # The item in either hand, on blocks, and other things in the hand: Flint tells of clicks with the item only.
+    # (Away from the start, where nobody but operators may use blocks.)
+    op.run("tp Newcomer ~40 ~ ~", 0.3)
+    me.pump(1.0)
+    x, y, z = (int(v // 1) for v in me.pos)
+    op.run(f"setblock {x + 1} {y} {z} stone", 0.3)
+    op.run(f"setblock {x + 1} {y} {z + 1} chest", 0.3)
+
+    def opens(what):
+        me.close()
+        me.pump(0.6)
+        me.pk.clear()
+        what()
+        me.pump(0.8)
+        op.others()
+        return look().title
+
+    def hold(n):
+        me.send(54, n.to_bytes(2, "big"))
+        me.pump(0.3)
+
+    def with_other_hand():
+        me.dig_seq += 1
+        me.send(67, javabot.vi(1) + javabot.vi(me.dig_seq) + struct.pack(">ff", 0, 0))
+
+    in_air = lambda: me.use_item(0, 0)  # noqa: E731
+    on_stone, on_chest = (lambda: me.use_on(x + 1, y, z)), (lambda: me.use_on(x + 1, y, z + 1))
+    title = opens(on_stone)
+    expect(title == "MENU", f"the item opens it on a block too ({title})")
+    title = opens(on_chest)
+    expect(title not in ("", "MENU"), f"but a chest opens itself ({title})")
+    op.run("item replace entity Newcomer hotbar.0 with stick", 0.3)
+    hold(0)
+    titles = [opens(in_air), opens(on_stone)]
+    expect(titles == ["", ""], f"a stick opens nothing ({titles})")
+    op.run("item replace entity Newcomer hotbar.0 with air", 0.3)
+    title = opens(in_air)
+    expect(not title, f"an empty hand opens nothing ({title})")
+    op.run("item replace entity Newcomer weapon.offhand with guide:menu", 0.3)
+    title = opens(with_other_hand)
+    expect(title == "MENU", f"the item opens it from the other hand ({title})")
+    op.run("item replace entity Newcomer weapon.offhand with air", 0.3)
+    op.run("tp Newcomer ~-40 ~ ~", 0.3)
+    hold(8)
+    me.close()
+
     for name, title in [("Skills", "SKILLS"), ("Compendium", "Compendium"), ("Minimap", "Minimap"), ("Armoury", ""), ("Whatsit", "")]:
         m = use()
         me.chat.clear()

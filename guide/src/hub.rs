@@ -205,7 +205,7 @@ mod tests {
     use flint_plugin::PluginState;
 
     fn command(name: &str, op_level: u8) -> CommandSpec {
-        CommandSpec { name: name.into(), description: String::new(), usage: String::new(), aliases: vec!["lookup".into()], op_level, permission: None }
+        CommandSpec { name: name.into(), description: String::new(), usage: String::new(), aliases: vec!["lookup".into()], op_level, permission: None, forms: vec![] }
     }
 
     #[test]
