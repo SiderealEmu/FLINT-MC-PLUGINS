@@ -9,6 +9,7 @@ use crate::rng::Rng;
 use flint_plugin::prelude::*;
 use std::collections::HashMap;
 use std::f64::consts::TAU;
+use std::fmt::Write;
 
 /// So far away smoke is seen, if the player's game shows anything there.
 pub const SEEN: f64 = 500.0;
@@ -157,9 +158,10 @@ impl Group {
     }
 
     /// Has a model they see glide on to a place, which it reaches in so many ticks.
-    pub fn glide(&self, entity: i32, at: [f64; 3], stands: [f64; 3], turn: [f64; 4], size: f64, ticks: u64) {
+    /// (`turn`: only if it turns on its way.)
+    pub fn glide(&self, entity: i32, at: [f64; 3], stands: [f64; 3], turn: Option<[f64; 4]>, size: f64, ticks: u64) {
         let (at, part) = self.drawn(at);
-        let _ = server::merge_entity_data(entity, &format!("{{start_interpolation:0,interpolation_duration:{ticks},{}}}", drawn(at, stands, turn, size * part)));
+        let _ = server::merge_entity_data(entity, &glides(at, stands, turn, size * part, ticks));
     }
 }
 
@@ -212,12 +214,63 @@ fn turned(n: i64) -> [f64; 4] {
     [0.0, sin, 0.0, cos]
 }
 
-/// `transformation:{...}`: drawn at a place by an entity that stands elsewhere.
-fn drawn(at: [f64; 3], stands: [f64; 3], turn: [f64; 4], size: f64) -> String {
-    let ([x, y, z], [a, b, c, d]) = ([0, 1, 2].map(|i| at[i] - stands[i]), turn);
-    format!(
-        "transformation:{{translation:[{x:.2}f,{y:.2}f,{z:.2}f],left_rotation:[{a:.4}f,{b:.4}f,{c:.4}f,{d:.4}f],scale:[{size:.2}f,{size:.2}f,{size:.2}f],right_rotation:[0f,0f,0f,1f]}}"
-    )
+/// `[1.5f,-2f]`: numbers as entity data, with so many digits after the point at most. (Hundreds of these are written each
+/// tick, for which Rust's own way is slow, and each needless digit takes the server time to read.)
+fn numbers(out: &mut String, all: &[f64], digits: u32) {
+    let one = 10_i64.pow(digits);
+    out.push('[');
+    for (i, v) in all.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        // (Rounded by hand: that is quicker than `round` here.)
+        let n = (v * one as f64 + if *v < 0.0 { -0.5 } else { 0.5 }) as i64;
+        if n < 0 {
+            out.push('-');
+        }
+        let (mut whole, mut rest) = (n.unsigned_abs() / one as u64, n.unsigned_abs() % one as u64);
+        let mut text = [0; 20];
+        let mut from = text.len();
+        while whole > 0 || from == text.len() {
+            from -= 1;
+            text[from] = b'0' + (whole % 10) as u8;
+            whole /= 10;
+        }
+        text[from..].iter().for_each(|c| out.push(*c as char));
+        let mut place = one as u64 / 10;
+        if rest > 0 {
+            out.push('.');
+        }
+        while rest > 0 {
+            out.push((b'0' + (rest / place) as u8) as char);
+            rest %= place;
+            place /= 10;
+        }
+        out.push('f');
+    }
+    out.push(']');
+}
+
+/// What is in `transformation:{...}` when a model is drawn at a place by an entity that stands elsewhere. Without `turn` it
+/// stays turned as it is. (A new one has to be told its `right_rotation` as well, which never changes.)
+fn transformation(out: &mut String, at: [f64; 3], stands: [f64; 3], turn: Option<[f64; 4]>, size: f64) {
+    out.push_str("translation:");
+    numbers(out, &[0, 1, 2].map(|i| at[i] - stands[i]), 2);
+    out.push_str(",scale:");
+    numbers(out, &[size; 3], 2);
+    if let Some(turn) = turn {
+        out.push_str(",left_rotation:");
+        numbers(out, &turn, 4);
+    }
+}
+
+/// Entity data by which a model that is there glides on, in so many ticks from now.
+fn glides(at: [f64; 3], stands: [f64; 3], turn: Option<[f64; 4]>, size: f64, ticks: u64) -> String {
+    let mut out = String::with_capacity(192);
+    let _ = write!(out, "{{start_interpolation:0,interpolation_duration:{ticks},transformation:{{");
+    transformation(&mut out, at, stands, turn, size);
+    out.push_str("}}");
+    out
 }
 
 impl Plume {
@@ -288,7 +341,9 @@ impl Plume {
             }
         };
         let from = [stands.x, stands.y, stands.z];
-        let data = format!("{{view_range:64f,brightness:{{sky:15,block:{}}},{item},{}}}", d.glow, drawn(at, from, d.turn, size));
+        let mut data = format!("{{view_range:64f,brightness:{{sky:15,block:{}}},{item},transformation:{{right_rotation:[0f,0f,0f,1f],", d.glow);
+        transformation(&mut data, at, from, Some(d.turn), size);
+        data.push_str("}}");
         let id = server::spawn_entity("minecraft:item_display", stands, Some(&data))?;
         let _ = server::set_saved(id, false);
         let _ = server::set_seen_by(id, Some(&g.who));
@@ -351,9 +406,9 @@ impl Plume {
                 }
                 let size = size * if far && !l.way.steam { 1.4 } else { 1.0 };
                 if let Some(s) = old.map(|i| &l.shown[i]).filter(|s| glides && s.model == looks) {
-                    g.glide(s.entity, to, s.stands, turned(l.n / 4 % 4), size, every);
+                    g.glide(s.entity, to, s.stands, None, size, every);
                     if let Some(e) = s.ember {
-                        g.glide(e, to, s.stands, turned(l.n % 4), size, every);
+                        g.glide(e, to, s.stands, None, size, every);
                     }
                     continue;
                 }
@@ -438,6 +493,27 @@ mod tests {
         let w = way(&mut Rng::new(4));
         assert!(w.size_at(w.lasts() - 1.0) < w.size_at(w.lasts() - 100.0) * 0.6);
         assert_eq!((w.look(1.0), w.look(200.0), w.look(480.0)), (SOOT, DARK, ASH));
+    }
+
+    #[test]
+    fn numbers_are_written_short() {
+        let text = |all: &[f64], digits| {
+            let mut out = String::new();
+            numbers(&mut out, all, digits);
+            out
+        };
+        assert_eq!(text(&[1.5, -2.0, 0.0, -0.001, 10.05, 120.996], 2), "[1.5f,-2f,0f,0f,10.05f,121f]");
+        assert_eq!(text(&[0.70711, -0.00012, 1.0], 4), "[0.7071f,-0.0001f,1f]");
+        // They say what Rust's own way says.
+        let mut rng = Rng::new(9);
+        for _ in 0..20_000 {
+            let v = rng.within(-300.0, 300.0);
+            for digits in [2, 4] {
+                let t = text(&[v], digits);
+                assert_eq!(t[1..t.len() - 2].parse::<f32>().unwrap(), format!("{v:.0$}", digits as usize).parse::<f32>().unwrap(), "{v}");
+            }
+        }
+        assert_eq!(glides([1.0, 2.0, 3.0], [0.0, 2.5, 3.0], None, 4.0, 60), "{start_interpolation:0,interpolation_duration:60,transformation:{translation:[1f,-0.5f,0f],scale:[4f,4f,4f]}}");
     }
 
     #[test]
