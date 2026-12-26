@@ -5,7 +5,7 @@ use crate::bosses::{self, KINDS, Make, Skill, TIER_NAMES, Trait};
 use crate::config::{self, Config};
 use crate::creatures::{self, CREATURES};
 use crate::looks::{self, Custom, FACES, ID, SKELETON_FACES};
-use crate::moves::{fights, particles};
+use crate::moves::{Players, fights, particles};
 use crate::rng::Rng;
 use crate::weaver::{self, Ask, Weaver};
 use crate::wild::{self, Pack};
@@ -353,6 +353,7 @@ impl Plugin for UniqueMobs {
     }
 
     fn on_entity_death(&mut self, entity: Entity, killer: Option<i32>) -> Outcome {
+        self.pack.died(entity.id);
         let Some(b) = self.live.remove(&entity.id) else { return Outcome::Allow };
         self.forget(&b.uuid);
         self.hide_bars(entity.id);
@@ -403,7 +404,7 @@ impl Plugin for UniqueMobs {
 
     fn on_projectile_hit(&mut self, projectile: Entity, _shooter: Option<i32>, hit: ProjectileHit) -> Outcome {
         if self.pack.balls.contains_key(&projectile.id) {
-            self.pack.splat(projectile.id, &projectile.location, &hit, &server::online_players());
+            self.pack.splat(projectile.id, &projectile.location, &hit);
         }
         Outcome::Allow
     }
@@ -433,33 +434,34 @@ impl Plugin for UniqueMobs {
             return Outcome::Allow;
         }
         self.fetch_heads();
+        let players = Players::with([]);
         if !self.pack.idle() {
-            self.pack.beat(&server::online_players(), now, &mut self.rng);
+            self.pack.beat(&players, now, &mut self.rng);
             self.hurry();
         }
         let search = now >= self.searched + SEARCH && self.known.len() > self.live.len();
         if !search && self.live.is_empty() && self.soon.is_empty() && self.bars.is_empty() {
             return Outcome::Allow;
         }
-        let players = server::online_players();
+        let players = players.all();
         if search {
             self.searched = now;
-            self.search(&players);
+            self.search(players);
         }
         for (_, what) in self.soon.extract_if(.., |(at, _)| *at <= now).collect::<Vec<_>>() {
-            self.happen(what, &players);
+            self.happen(what, players);
         }
         let ids: Vec<i32> = self.live.keys().copied().collect();
         for id in ids {
             match server::get_entity(id).filter(|e| e.health > 0.0) {
-                Some(e) => self.act(id, &e, &players, now),
+                Some(e) => self.act(id, &e, players, now),
                 None => {
                     self.live.remove(&id);
                     self.hide_bars(id);
                 }
             }
         }
-        self.show_bars(&players);
+        self.show_bars(players);
         Outcome::Allow
     }
 
@@ -744,7 +746,7 @@ impl UniqueMobs {
     }
 
     fn quick_step(&mut self, now: u64) {
-        let players = server::online_players();
+        let players = Players::with(self.pack.targets(now).chain(self.live.values().filter_map(|b| b.weaver.as_ref()?.target())));
         if self.pack.busy() {
             self.pack.step(&players, now, &mut self.rng);
         }
@@ -752,9 +754,8 @@ impl UniqueMobs {
         let mut young = Vec::new();
         for (id, b) in self.live.iter_mut().filter(|(_, b)| b.weaver.is_some()) {
             let Some(w) = &mut b.weaver else { continue };
-            let near = players.iter().any(|p| p.location.dimension == b.at.dimension && p.location.distance(&b.at) < 48.0);
             // Nobody to fight: once in a while is enough.
-            if !near && w.walks() {
+            if w.walks() && !w.awake(&b.at, &players, now) {
                 continue;
             }
             let Some(e) = server::get_entity(*id).filter(|e| e.health > 0.0) else { continue };
