@@ -27,7 +27,7 @@ sink one by one, though she floats on the server.
 | Part | What it does |
 |---|---|
 | Oar | Rows, at the water line, while someone has the wheel (up to 8 count) |
-| Canvas | A sail. Pulls best with the wind, which turns slowly and freshens in rain. Create's sails work too |
+| Canvas, also black, red and blue | A sail. Pulls best with the wind, which turns slowly and freshens in rain. Create's sails work too |
 | Ship's Screw | Pushes as fast as its shaft turns it. The blades point out, the shaft goes into its back |
 | Rudder | Turns her faster while she moves (up to 3 count) |
 | Ballast Tank | Lets her dive (sprint) and rise (jump) |
@@ -89,6 +89,22 @@ it, so everybody near is shown air wherever a dry room of the ship is at that mo
 in one can breathe. Mobs and dropped items aboard still feel the water. `src/hull.rs` works out
 rooms and how water gets in, `src/sea.rs` how she floats and moves; both are plain Rust with tests.
 `create/src/guest.rs` describes the messages by which Create hands over its machines.
+
+## Holes, and ships with a crew
+
+Powderkeg says with `powderkeg:hull` what its guns hit. A shot breaks planks (metal holds), the sea comes in through the holes bit by bit, and a ship that
+is full goes down, wood or not. Planks used on the hull beside a hole close it. `minecraft:light` stands where a block was.
+
+Other plugins can have ships that sail by themselves ([Broadside](../broadside) does):
+
+| Message | What it does |
+|---|---|
+| `tidewright:launch` `<structure> <name>` | Takes over a structure with a wheel in it as a ship that is under way |
+| `tidewright:steer` `<structure> <throttle> <turn>` | What her crew does at the wheel, each from -1 to 1. It counts for three seconds; meanwhile sails pull and pumps work without a pilot. Whoever takes the wheel comes first |
+| `tidewright:mend` `<structure>` | Her crew closes the hole nearest to the wheel |
+| `tidewright:scuttle` `<structure>` | Takes her out of the world, and out of what is saved |
+
+The question `ship` with `<structure>` is answered with `{"name","water","holes","sunk","pilot","awake"}`: `water` from 0 to 1, `sunk` in blocks.
 
 For quests it publishes `saga:did` with `<player uuid> <what> <amount>`: `tidewright:cast_off`,
 `tidewright:sailed`, `tidewright:dived` and `tidewright:docked`.

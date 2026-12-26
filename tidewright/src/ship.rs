@@ -37,7 +37,7 @@ const PUMP: [f64; 2] = [0.1, 0.3];
 /// What the one at the wheel bails out of a ship without a pump.
 const BAIL: f64 = 0.03;
 /// Water a tick through one hole that was shot in her, and how many holes let in all that can come.
-const HOLE_POUR: f64 = 0.05;
+const HOLE_POUR: f64 = 0.009;
 /// Ticks until the timbers of a ship that is full through her holes have soaked up what takes her down.
 const SOAKS: f64 = 400.0;
 /// What stands in the place of a block that was shot away: nothing one sees or bumps into. (Air would have every other
@@ -77,6 +77,12 @@ pub struct Ship {
     orders: Option<(Helm, u64)>,
     /// What was shot away, and which blocks were there.
     pub holes: HashMap<Cell, String>,
+    /// The places inside her while she was whole, and how many of them, by their height, the sea has for itself since
+    /// she was shot to pieces.
+    whole: Vec<Cell>,
+    lost: Vec<(i32, usize)>,
+    /// How many of those have filled so far.
+    spilled: f64,
     /// Water in her timbers, which only comes once she has filled through a hole.
     soaked: f64,
     blades: Vec<Blades>,
@@ -165,6 +171,19 @@ fn takes_clicks(state: &str) -> bool {
         || matches!(i, "create:contraption_controls" | "create:contraption_controls_off")
 }
 
+/// How many of these places are not inside any more, by their height.
+fn missing(whole: &[Cell], now: &Hull) -> Vec<(i32, usize)> {
+    let now: HashSet<Cell> = now.places().into_iter().collect();
+    let mut all: Vec<(i32, usize)> = Vec::new();
+    for c in whole.iter().filter(|c| !now.contains(*c)) {
+        match all.iter_mut().find(|l| l.0 == c[1]) {
+            Some(l) => l.1 += 1,
+            None => all.push((c[1], 1)),
+        }
+    }
+    all
+}
+
 fn is_hole(state: &str) -> bool {
     id(state) == "minecraft:light"
 }
@@ -219,8 +238,13 @@ impl Ship {
             warn!("{} is not all she should be: {e}", s.name);
         }
         let holes: HashMap<Cell, String> = hull.blocks.iter().filter(|(_, s)| is_hole(s)).map(|(c, _)| (*c, PATCH.to_string())).collect();
+        let mut mended = hull.clone();
+        mended.blocks.extend(holes.clone());
+        mended.reshaped();
+        let whole = mended.places();
         let mut stores: Vec<Cell> = hull.blocks.iter().filter(|(_, s)| is_store(s) || id(s) == "create:item_vault").map(|(c, _)| *c).collect();
         stores.sort_unstable();
+        let lost = missing(&whole, &hull);
         let ship = Ship {
             id: entity,
             uuid,
@@ -238,6 +262,9 @@ impl Ship {
             helm: Helm::default(),
             orders: None,
             holes,
+            whole,
+            lost,
+            spilled: 0.0,
             soaked: 0.0,
             blades: Vec::new(),
             awake: false,
@@ -338,6 +365,10 @@ impl Ship {
 
     fn reshaped(&mut self) {
         self.hull.reshaped();
+        if self.holes.is_empty() {
+            self.whole = self.hull.places();
+        }
+        self.lost = missing(&self.whole, &self.hull);
         self.rig = Rig::of(&self.hull);
         self.listen();
         self.wetted();
@@ -384,13 +415,32 @@ impl Ship {
         self.orders.is_some_and(|(_, until)| until > tick)
     }
 
+    /// How full of water she is, of 1.
+    fn full(&self) -> f64 {
+        (self.hull.water() + self.spilled) / self.whole.len().max(1) as f64
+    }
+
+    /// What lies open to the sea fills as far as the sea stands, bit by bit.
+    fn spill(&mut self, line: i32, rate: f64) {
+        if self.lost.is_empty() && self.spilled == 0.0 {
+            return;
+        }
+        let lost = |line: i32| self.lost.iter().filter(|l| l.0 <= line).map(|l| l.1).sum::<usize>() as f64;
+        let (open, all) = (lost(line), lost(i32::MAX));
+        if self.spilled > all {
+            // Holes were closed: what came in is in her rooms again.
+            self.hull.pump(all - self.spilled);
+            self.spilled = all;
+        }
+        self.spilled += (open - self.spilled).clamp(-rate, rate);
+    }
+
     /// How she is, for other plugins: a line of JSON.
     pub fn told(&self) -> String {
-        let room = self.hull.rooms.iter().map(|r| r.cells.len()).sum::<usize>().max(1) as f64;
         format!(
             "{{\"name\":\"{}\",\"water\":{:.3},\"holes\":{},\"sunk\":{:.2},\"pilot\":{},\"awake\":{}}}",
             self.name.replace('\\', "").replace('"', "'"),
-            self.hull.water() / room,
+            self.full(),
             self.holes.len(),
             self.sunk(),
             self.pilot.map_or("null".to_string(), |p| p.to_string()),
@@ -860,6 +910,7 @@ impl Ship {
         self.settle = self.settle.saturating_sub(1);
         let pours = if self.holes.is_empty() { POUR } else { (HOLE_POUR * self.holes.len() as f64).min(POUR) };
         let mut changed = self.settle == 0 && self.hull.seep(sea::line(up), pours);
+        self.spill(sea::line(up), pours);
         if tick % 20 == 0 {
             (_, self.worst, self.leak) = sea::strain(&self.hull, up);
         }
@@ -886,7 +937,7 @@ impl Ship {
         let drive = Drive { rpm: self.rig.screws.iter().map(|(c, _)| self.power.rpm(c)).collect(), wind };
         // Planks would float for ever. A ship that has filled through a hole goes down all the same.
         let most = self.rig.most_lift();
-        let full = self.hull.water() / self.hull.rooms.iter().map(|r| r.cells.len()).sum::<usize>().max(1) as f64;
+        let full = self.full();
         if !self.holes.is_empty() && full > 0.75 {
             self.soaked = (self.soaked + most / SOAKS).min(most * 0.5);
         } else if self.soaked > 0.0 && full < 0.5 {
@@ -1098,11 +1149,12 @@ impl Ship {
         if let (true, Some(c)) = (self.leak > 0.0, self.worst) {
             return Some(format!("§cToo deep! {} is giving way", blocks::name(&self.hull.blocks[&c])));
         }
-        let (water, room) = (self.hull.water(), self.hull.rooms.iter().map(|r| r.cells.len()).sum::<usize>());
-        if water < 1.0 && !self.holes.is_empty() {
+        let full = self.full();
+        let wet = full * self.whole.len() as f64 >= 1.0;
+        if !wet && !self.holes.is_empty() {
             return Some(format!("§6{} holes in her: use planks beside one to mend it", self.holes.len()));
         }
-        (water >= 1.0).then(|| format!("§6Water in the ship: {:.0}%", (water / room.max(1) as f64 * 100.0).max(1.0)))
+        wet.then(|| format!("§6Water in the ship: {:.0}%", (full * 100.0).clamp(1.0, 100.0)))
     }
 
     /// Creatures round a ship with an echo sounder begin to glow.

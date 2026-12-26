@@ -1,0 +1,22 @@
+name = "Broadside"
+summary = "Ships with crews of their own that trade and fight"
+about = """
+You are no longer alone at sea. Ships cross the oceans with a captain, somebody at the wheel and a crew on deck, and they mean what they do. White sails are the navy and traders: come aboard, hear the news, buy something. Black sails are the Pale Fleet, sailors who died and never stopped sailing. They shoot at everybody, with muskets and cannons, and when the two meet they fight it out broadside to broadside until one of them goes down.
+"""
+adds = [
+  "Six kinds of ships: navy cutters and brigs, traders, and the raiders, reavers and flagship of the Pale Fleet",
+  "Crews who steer, load and fire cannons, shoot, mend holes, and draw blades when somebody boards them",
+  "Captains to talk to: news, wares, and a navy ship that sails with you for a while",
+  "Ships you can take: beat the crew, take the wheel, and she is yours, with all that is in her chests",
+  "The Tattered Ensign, which captains pay for, and the Signal Rocket, which calls the navy",
+]
+start = """
+Sail out on the open ocean. Every few minutes a ship may come over the horizon.
+White sails: go alongside, climb aboard and use the captain. Don't hit anybody. They let it pass once.
+Black sails: get away, or fight. Cannonballs make holes; a plank used on the hull beside a hole mends it. A signal rocket used at sea brings the navy.
+"""
+owner = "Broadside needs Tidewright, and with Powderkeg its crews have muskets and cannons; without it they have crossbows. No ship breaks blocks of the world. plugins/broadside/config.toml holds how often ships turn up, how many there may be, how hard they hit, and switches for either side. /broadside lists the ships at sea and puts new ones there."
+
+[[spoilers]]
+title = "The Pale Lady"
+text = "The flagship of the Pale Fleet turns up now and then, more often at night. The Pale Admiral commands her. When he is half beaten he calls his crew back up, so come with friends or a big gun. The first chest aboard often holds one of Powderkeg's famous guns."

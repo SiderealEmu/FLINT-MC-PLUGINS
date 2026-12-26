@@ -638,6 +638,8 @@ SHAPES = {
     "pangaea": [("po", "g", 1, 13, 6, 3, 7, 3, 12, 13), ("po", "d", 7, 13, 10, 6, 11, 6, 14, 13), ("po", "w", 5, 6, 6, 3, 7, 3, 8, 6, 7, 5, 6, 7), ("re", "e", 1, 12, 14, 13)],
     "saga": [("po", "t", 3, 2, 12, 2, 12, 13, 3, 13), ("re", "T", 2, 1, 13, 2), ("re", "T", 2, 13, 13, 14), ("re", "n", 5, 5, 10, 5), ("re", "n", 5, 7, 9, 7), ("re", "n", 5, 9, 10, 9), ("re", "r", 9, 10, 10, 12)],
     "skywright": [("el", "r", 2, 1, 13, 7), ("el", "o", 5, 1, 10, 7), ("li", "g", 4, 7, 5, 10), ("li", "g", 11, 7, 10, 10), ("po", "b", 2, 10, 13, 10, 11, 14, 4, 14), ("re", "B", 2, 10, 13, 11)],
+    # Broadside: a black sail with a pale mark, over a hull.
+    "broadside": [("re", "B", 7, 1, 8, 11), ("po", "k", 3, 2, 12, 2, 13, 8, 2, 8), ("el", "w", 6, 3, 9, 6), ("pt", "k", 7, 5, 8, 5), ("po", "b", 1, 10, 14, 10, 12, 14, 3, 14), ("re", "B", 1, 10, 14, 11), ("pt", "g", 5, 12, 8, 12, 11, 12)],
     "tidewright": [("re", "g", 6, 2, 8, 5), ("re", "g", 6, 2, 11, 3), ("el", "b", 1, 5, 12, 13), ("el", "B", 2, 6, 10, 9), ("el", "c", 3, 7, 6, 10), ("el", "c", 7, 7, 10, 10), ("re", "y", 13, 6, 14, 12), ("re", "u", 1, 14, 14, 14)],
     "uniquemobs": [("re", "e", 3, 2, 12, 12), ("re", "k", 5, 5, 6, 7), ("re", "k", 9, 5, 10, 7), ("re", "k", 7, 8, 8, 10), ("re", "E", 3, 11, 12, 12), ("re", "y", 4, 1, 11, 2), ("pt", "r", 7, 1, 8, 1)],
     "waystones": [("re", "g", 4, 1, 11, 11), ("re", "d", 2, 12, 13, 14), ("re", "s", 4, 1, 5, 11), ("po", "c", 7, 3, 8, 3, 9, 6, 8, 9, 7, 9, 6, 6)],
@@ -685,7 +687,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown horizons landmarks lastlight maps pangaea pastimes saga seasons skills=star skywright tempest testbench tidewright torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles broadside byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown horizons landmarks lastlight maps pangaea pastimes saga seasons skills=star skywright tempest testbench tidewright torchlight uniquemobs waystones "
          "whatsit=find wilderkin wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 

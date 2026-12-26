@@ -2615,6 +2615,9 @@ tidewright:bilge_pump_top blocks/tidewright/bilge_pump_top
 tidewright:bollard blocks/tidewright/bollard
 tidewright:bollard_top blocks/tidewright/bollard_top
 tidewright:canvas blocks/tidewright/canvas
+tidewright:black_canvas blocks/tidewright/black_canvas
+tidewright:blue_canvas blocks/tidewright/blue_canvas
+tidewright:red_canvas blocks/tidewright/red_canvas
 tidewright:deep_lamp blocks/tidewright/deep_lamp
 tidewright:helm blocks/tidewright/helm
 tidewright:oar blocks/tidewright/oar
@@ -3071,6 +3074,8 @@ lastlight:unwriter items/lastlight/unwriter
 lastlight:void_feather items/lastlight/void_feather
 lastlight:void_silk items/lastlight/void_silk
 lastlight:voidwisp_spawn_egg items/lastlight/voidwisp_spawn_egg
+broadside:ensign items/broadside/ensign
+broadside:flare items/broadside/flare
 powderkeg:cannon blocks/powderkeg/cannon
 powderkeg:mortar blocks/powderkeg/mortar
 powderkeg:powder_keg blocks/powderkeg/powder_keg

@@ -1066,6 +1066,19 @@ def apart(s, players=30, mobs=80, gap=512):
     s.settled()
 
 
+def broadside(s):
+    """A brig and a reaver fight at sea, and a trader sails by."""
+    s.con(*RULES)
+    s.crowd(20, "hover")
+    b = s.player()
+    b.run("tp @s 0.5 20 0.5 180 20", 2.0)
+    b.run("gamemode creative @s", 0.2)
+    b.run("broadside battle 45", 1.0)
+    b.run("tp @s 0.5 20 0.5 0 20", 0.5)
+    b.run("broadside spawn trader 60", 1.0)
+    s.go_on(b)
+
+
 def together(s):
     everyday(s)
     s.go_on(s.player())
@@ -1101,6 +1114,7 @@ SCENES = {
     "maps": (maps, LAND, []),
     "pangaea": (None, LAND, []),
     "powderkeg": (powderkeg, FLAT, []),
+    "broadside": (broadside, WATER, ["tidewright", "powderkeg"]),
     "saga": (saga, FLAT, []),
     "skills": (skills, FLAT, []),
     "skywright": (skywright, FLAT, []),

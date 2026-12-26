@@ -69,7 +69,7 @@ impl Broadside {
         let me = || sender.player().cloned().ok_or("Only players are somewhere.".to_string());
         match args {
             [] => {
-                let all: Vec<String> = self.fleet.ships.iter().map(|v| format!("§e{}§7 ({}): {} aboard, {:.0}% water, at {:.0} {:.0}", v.name, v.class.id, v.crew.len(), v.water * 100.0, v.frame.at[0], v.frame.at[2])).collect();
+                let all: Vec<String> = self.fleet.ships.iter().map(|v| format!("§e{}§7 ({} {}): {} aboard, {:.0}% water, at {:.0} {:.0}", v.name, v.class.id, v.id, v.crew.len(), v.water * 100.0, v.frame.at[0], v.frame.at[2])).collect();
                 Ok(if all.is_empty() { "§7No ship is at sea.".into() } else { all.join("\n") })
             }
             ["spawn", name, rest @ ..] => self.spawn(&me()?, name, far(rest.first(), 40.0)?),
@@ -87,11 +87,36 @@ impl Broadside {
                     v.crew.iter().map(|s| {
                         let now = server::get_entity(s.id).map_or(s.at, |e| [e.location.x, e.location.y, e.location.z]);
                         let at = crate::vessel::Frame::of(v.id).unwrap_or(v.frame).aboard(now);
-                        format!("{} {} {:?}: at {:.1} {:.1} {:.1}, place {:.1} {:.1} {:.1}, {:?}", v.class.id, s.kind.id, s.role, at[0], at[1], at[2], s.post[0], s.post[1], s.post[2], s.doing)
+                        format!("{} {} {:?} {}: at {:.1} {:.1} {:.1}, place {:.1} {:.1} {:.1}, {:?}", v.id, s.kind.id, s.role, s.id, at[0], at[1], at[2], s.post[0], s.post[1], s.post[2], s.doing)
                     })
                 })
                 .collect::<Vec<_>>()
                 .join("\n")),
+            ["where", id] => {
+                let f = id.parse().ok().and_then(crate::vessel::Frame::of).ok_or("There is no such ship.")?;
+                Ok(format!("She is at {:.2} {:.2} {:.2}, heads {:.1}", f.at[0], f.at[1], f.at[2], f.yaw))
+            }
+            // (These go by the numbers that "crew" and the list of ships tell.)
+            [what @ ("remove" | "flood"), id] => {
+                let i = id.parse().ok().and_then(|id: i32| self.fleet.ships.iter().position(|v| v.id == id)).ok_or("There is no such ship.")?;
+                if *what == "remove" {
+                    self.fleet.remove(i);
+                } else {
+                    // As if cannonballs had gone through her all along the waterline.
+                    let p = self.fleet.ships[i].plan.clone();
+                    for z in (p.lo[2]..=p.hi[2]).step_by(2) {
+                        for x in [p.lo[0], p.hi[0]] {
+                            server::publish("powderkeg:hull", &format!("{id} {x} 0 {z} 4 -"));
+                        }
+                    }
+                }
+                Ok("Done.".into())
+            }
+            ["kill", id] => {
+                let e = id.parse().ok().filter(|id| self.fleet.whose(*id).is_some()).and_then(server::get_entity).ok_or("There is no such sailor.")?;
+                e.damage(1000.0);
+                Ok("Done.".into())
+            }
             ["clear"] => {
                 let n = self.fleet.ships.len();
                 self.fleet.clear();

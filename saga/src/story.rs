@@ -585,9 +585,10 @@ mod tests {
     #[test]
     fn quests_of_other_plugins_fit_in_once() {
         let mut story = Story::load().unwrap();
-        let animals = include_str!("../../wilderkin/data/quests.toml");
-        assert!(story.add(animals).unwrap() > 0);
-        assert_eq!(story.add(animals), Ok(0));
+        for quests in [include_str!("../../wilderkin/data/quests.toml"), include_str!("../../broadside/data/quests.toml")] {
+            assert!(story.add(quests).unwrap() > 0);
+            assert_eq!(story.add(quests), Ok(0));
+        }
         assert_eq!(story.problems(), Vec::<String>::new());
     }
 

@@ -337,6 +337,11 @@ impl Hull {
         }
     }
 
+    /// Every place inside.
+    pub fn places(&self) -> Vec<Cell> {
+        self.rooms.iter().flat_map(|r| r.cells.iter().copied()).collect()
+    }
+
     pub fn water(&self) -> f64 {
         self.rooms.iter().map(|r| r.water).sum()
     }

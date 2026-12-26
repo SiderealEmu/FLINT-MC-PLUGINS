@@ -813,6 +813,10 @@ impl Fleet {
             && bad
         {
             advancements::give(&p, "bones");
+            // (Captains drop their flag.)
+            if s.kind.is_captain() {
+                advancements::give(&p, "ensign");
+            }
             advancements::did(&p.uuid, "slain");
         }
     }

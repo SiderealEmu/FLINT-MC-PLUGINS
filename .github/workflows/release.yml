@@ -46,7 +46,9 @@ jobs:
       # farsight: until Wilson has seen the strengths of Bedrock's spyglass on a device.
       # earshot: until Wilson has decided about sounds made from the game's own.
       # wilderkin: until Wilson has seen the animals on a server.
-      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin
+      # broadside: until Wilson has seen the ships on a server. Its crews keep their places aboard only from Flint
+      # c279e6ec on, which FLINT_TESTED does not have yet.
+      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin broadside
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # None now.

@@ -245,14 +245,16 @@ impl Vessel {
                 }
                 let strays = 3.0 - 2.0 * self.class.skill;
                 if r.powder {
-                    let order = json!({"by": s.id, "at": p, "spare": spare, "ship": self.id, "might": s.kind.might * r.damage, "strays": strays, "gun": s.kind.gun});
+                    // A player is alone against all of them.
+                    let might = s.kind.might * r.damage * if server::get_player(at).is_some() { 0.7 } else { 1.0 };
+                    let order = json!({"by": s.id, "at": p, "spare": spare, "ship": self.id, "might": might, "strays": strays, "gun": s.kind.gun});
                     if let Err(e) = powder("shoot", order) {
                         warn!("a sailor cannot fire: {e}");
                     }
                 } else if let Some(e) = server::get_entity(s.id) {
                     let far = gap(p, s.eyes());
                     let way = Vec3::new(p[0] - s.at[0], p[1] - s.at[1] - 1.55 + far * far * 0.004, p[2] - s.at[2]);
-                    let _ = e.shoot(&Shot::new("minecraft:arrow", 2.4).towards(way).spread(strays as f32 * 0.8).damage((2.0 * r.damage) as f32).no_pickup());
+                    let _ = e.shoot(&Shot::new("minecraft:arrow", 2.4).towards(way).spread(strays as f32 * 0.5).damage((4.5 * r.damage) as f32).no_pickup());
                 }
                 s.play("fire", r.now, 14);
                 s.free = r.now + if s.kind.id == "admiral" { 60 } else { 90 } + rng.below(40) as u64;
@@ -312,7 +314,7 @@ impl Vessel {
                 let (dx, dz) = if t.ship.is_some() { (a.cos() * 3.0, a.sin() * 3.0) } else { (0.0, 0.0) };
                 let order = json!({
                     "by": s.id, "at": [t.at[0] + dx, t.at[1], t.at[2] + dz], "moves": [t.moves[0], 0.0, t.moves[1]], "spare": spare, "ship": self.id,
-                    "might": 0.45 * r.damage, "strays": off, "cell": g.cell, "load": if round && g.whole { "round_shot" } else { "grape_shot" }
+                    "might": if t.ship.is_none() { 0.25 } else { 0.45 } * r.damage, "strays": off, "cell": g.cell, "load": if round && g.whole { "round_shot" } else { "grape_shot" }
                 });
                 match powder("fire", order) {
                     Ok(()) => {
