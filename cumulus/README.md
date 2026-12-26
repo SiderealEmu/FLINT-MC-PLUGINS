@@ -20,11 +20,15 @@ It needs a Flint with plugin API 0.113 or newer.
 - `sky.rs` says which cloud stands where, by numbers that look like chance but come out the same every time.
 - `plugin.rs` gives each player entities of their own for the clouds round them. They stand 64 blocks from the player, on the
   way to the cloud, and only what they draw is out where the cloud is (a display's translation), as neither game shows
-  entities that are far away. The game glides them along by itself; they are told where to every half minute.
+  entities that are far away. The game glides them along by itself; they are told where to every half minute, on Bedrock every 5 to 7 seconds.
+
+On Bedrock (seen on an Xbox, 0.1.0): an entity is as bright as the place IT stands in, wherever its model is drawn, so one that
+stands in the ground makes a black cloud. It stands half a model (32 blocks) below its display. And the game leaves a model
+out while the place round its entity is out of view: `"flint:reach"` in the model's JSON tells a newer Flint how large that place is.
 
 ## For other plugins
 
-`cumulus:here` with `{"base":192}`, the height of the clouds' underside, goes out at the start and whenever somebody publishes
+`cumulus:here` with `{"base":256}`, the height of the clouds' underside, goes out at the start and whenever somebody publishes
 `cumulus:ask`; `{"gone":true}` at the stop. To come: storm clouds where Tempest says (`tempest:storms`), and its wind.
 
 ## Limits

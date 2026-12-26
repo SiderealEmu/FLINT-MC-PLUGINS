@@ -10,6 +10,10 @@ pub const TALLEST: usize = 32;
 /// Boxes Flint takes for one model.
 pub const MOST_BOXES: usize = 256;
 
+/// How far from its entity a cloud is drawn at most, in blocks: a Flint that knows of this keeps Bedrock
+/// from leaving out a cloud whose entity is off the screen.
+const REACH: u32 = 1024;
+
 /// A kind of cloud: how many cubes wide, high and deep, and how many puffs it is heaped of.
 #[derive(Clone, Copy, Debug)]
 pub struct Kind {
@@ -172,7 +176,7 @@ pub fn model(k: &Kind) -> String {
     let mut c = cubes(k);
     let parts = enough(&mut c);
     let shift = [8 - (k.size[0] / 2) as i32, 0, 8 - (k.size[2] / 2) as i32];
-    let mut out = String::from("{\"elements\":[");
+    let mut out = format!("{{\"flint:reach\":{REACH},\"elements\":[");
     for [from, to] in parts {
         let [f, t] = [from, to].map(|p| p.map(|v| v as i32));
         // Where in the picture a height is.
