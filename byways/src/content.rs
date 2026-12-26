@@ -18,6 +18,8 @@ pub const SKINS: &[(&str, &[u8])] = &skins![
     "customer_a" "customer_b" "customer_c" "magpie_farm" "joss_baker"
     "crail" "sailor_a" "sailor_b" "sailor_c" "ina" "ilvane" "barnaby" "listener" "percy" "crier" "fortune" "philippa"
     "tilda" "oren" "harrow" "nameless" "nemony" "loft" "edwin"
+    "marrow" "bettina" "nell" "otis" "wren" "rolf" "ebbo" "duckworth" "pomeroy" "fern" "posy" "plimm" "lamp_a" "lamp_b" "dorian" "signe"
+    "barnabas" "ignaz" "ignaz_sooty" "albrecht" "ulf" "gus" "cleat"
 ];
 
 /// Somebody who fights. Made like a zombie, which is the game's plainest fighter, and nothing like it to look at.
@@ -49,6 +51,7 @@ pub const SITES: &[(&str, &[&str])] = &[
     ("raft", &["fathoms:drifters_raft", "fathoms:sea_market", "landmarks:stilt_village", "landmarks:fishers_dock", "landmarks:lighthouse"]),
     ("drowned", &["#minecraft:ocean_ruin", "fathoms:sunken_city", "fathoms:drowned_village", "landmarks:sunken_cathedral", "landmarks:coral_court"]),
     ("ember", &["emberdeep:lost_caravan", "emberdeep:lanternhold", "emberdeep:gold_camp", "emberdeep:ember_foundry"]),
+    ("volcano", &["caldera:volcano", "caldera:lesser_volcano", "caldera:volcano_island"]),
     ("end", &["lastlight:observatory", "lastlight:star_shrine", "lastlight:wayfarers_rest", "lastlight:gloam_lodge"]),
 ];
 
