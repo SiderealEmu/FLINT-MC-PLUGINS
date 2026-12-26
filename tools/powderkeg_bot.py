@@ -8,10 +8,13 @@ skywright.wasm for the parts "ship" and "airship":
     python3 tools/powderkeg_bot.py ops > <server folder>/ops.json
     python3 tools/powderkeg_bot.py <flint tools folder> <host> <port> <outdir> [part...]
 
+The part "waves" needs groundswell.wasm too and a world of its own, the sea that tools/groundswell_bot.py describes.
+
 Every part plays with a bot of its own, far from the others, so they all run at the same time.
 """
 
 import json
+import math
 import multiprocessing
 import os
 import re
@@ -20,7 +23,7 @@ import sys
 import time
 
 PARTS = ["loading", "guns", "famous", "thrown", "cannon", "mortar", "rack", "kegs", "aim", "orders"]
-EXTRA = ["ship", "airship"]
+EXTRA = ["ship", "airship", "waves"]
 
 
 def bot_name(part):
@@ -500,6 +503,90 @@ def ship(p):
     said = p.run("vessel dock", 1.0)
     data = " ".join(" ".join(p.run(f"data get block {x} {TOP + dy} {z}", 0.2)) for dy in (0, -1) for z in (-2, -1, -3)) + str(said)
     p.expect("shell" in data, f"and what is in it stays there in harbour ({data[-160:]})")
+
+
+def waves(p):
+    """A cannon on a boat in a storm, on the open sea of Groundswell's: she goes up and down, and it with her."""
+    r, x = p.op.run, p.x
+    r("weather clear", 0.1)
+    r(f"tp {p.name} {x}.5 1 2.5 180 0", 1.5)
+    r(f"fill {x - 2} -1 -4 {x + 2} 0 4 oak_planks", 0.2)
+    r(f"fill {x - 1} 0 -3 {x + 1} 0 3 air", 0.2)
+    r(f"setblock {x} 0 1 tidewright:helm[facing=south]", 0.2)
+    r(f"setblock {x} 0 4 tidewright:rudder[facing=south]", 0.2)
+    r(f"setblock {x} 0 -2 powderkeg:cannon[facing=south]", 0.2)
+    r(f"tp {p.name} {x}.5 0 2.5 180 0", 0.4)
+    p.op.pos = [x + 0.5, 0, 2.5]
+    boxes(p)
+    p.op.look(180, 30)
+    p.op.pump(0.2)
+    p.op.use_on(x, 0, 1)
+    said = cast_off(p)
+
+    def where():
+        for secs in (0.12, 0.4, 1.0):
+            for line in p.run("vessel list", secs):
+                if m := re.search(r"blocks at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+), turned (-?\d+)", line):
+                    return [float(v) for v in m.groups()]
+        return None
+
+    first = where()
+    p.expect(first, f"she casts off ({said[:200]})")
+    # (With Tempest the sea follows its wind, and takes up to two minutes to do so.)
+    r("weather thunder", 0.2)
+    r("tempest wind 40", 0.2)
+    high = []
+    end = time.time() + 130
+    while time.time() < end and (len(high) < 40 or max(high[-40:]) - min(high[-40:]) < 2.5):
+        high.append(where()[1])
+    rides = max(high[-40:]) - min(high[-40:])
+    p.expect(rides > 1.5, f"the waves lift her ({rides:.1f} blocks up and down)")
+    p.op.sneak(True)
+    p.op.pump(0.3)
+    p.op.sneak(False)
+    # The middle of her helm is what "vessel list" tells of, or some other block: from where she was built one knows.
+    gun = [x + 0.5 - first[0], 0.0 - first[1], -1.5 - first[2]]
+
+    def at_gun(item, n):
+        p.hold(item, n)
+        w = where()
+        a = math.radians(w[3])
+        to = [w[0] + gun[0] * math.cos(a) - gun[2] * math.sin(a), w[1] + gun[1], w[2] + gun[0] * math.sin(a) + gun[2] * math.cos(a)]
+        for up in (40, 1.4):
+            p.op.boxes.clear()
+            r(f"tp {p.name} {to[0]} {to[1] + up} {to[2]} {180 + w[3]} 0", 0.6)
+        p.op.pos = [to[0], to[1] + 1.4, to[2]]
+        p.op.look(180 + w[3], 0)
+        # (Which of the boxes there takes the clicks nobody can tell from outside: the others do nothing.)
+        for e in [e for e, b in p.op.boxes.items() if math.dist(b[::2], to[::2]) < 0.8 and abs(b[1] - to[1]) < 4]:
+            p.op.send(26, vi(e) + vi(0) + b"\0" + b"\0")
+        p.op.pump(0.15)
+        return w
+
+    hits, loads = 0, 0
+    for shot in range(4):
+        p.run("clear @s")
+        p.give("gunpowder", 10)
+        r(f"item replace entity {p.name} hotbar.1 with gunpowder 10", 0.1)
+        at_gun("powderkeg:round_shot", 4)
+        p.op.pump(0.3)
+        loads += p.count("powderkeg:round_shot") == 3
+        w = where()
+        z = round(w[2]) - 20
+        wall = f"{round(w[0]) - 14} -6 {z} {round(w[0]) + 14} 16 {z}"
+        r(f"fill {wall} oak_planks", 0.2)
+        at_gun("powderkeg:linstock", 1)
+        p.op.pump(1.0)
+        whole = 29 * 23
+        left = next((int(m[1]) for l in p.run(f"fill {wall} birch_planks replace oak_planks", 0.4) if (m := re.search(r"filled (\d+) block", l))), 0)
+        hits += 0 < left < whole
+        r(f"fill {wall} air", 0.2)
+        r(f"fill {round(w[0]) - 14} -6 {z} {round(w[0]) + 14} -1 {z} water", 0.2)
+        print(f"     shot {shot}: she is at {w}, {whole - left} blocks of the wall gone", flush=True)
+        p.op.pump(1.2)
+    p.expect(loads == 4, f"it can be loaded in the waves ({loads} of 4)")
+    p.expect(hits == 4, f"and its balls go where it points ({hits} of 4)")
+    r("weather clear", 0.1)
 
 
 def airship(p):
