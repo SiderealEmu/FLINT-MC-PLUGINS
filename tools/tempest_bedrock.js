@@ -27,7 +27,7 @@ async function main() {
     await sleep(ms)
   }
   const X = 900
-  await say(['tempest end', 'tempest wind 0', 'gamemode creative BedStorm', `execute in overworld run tp BedStorm ${X}.5 -60 ${X}.5`], 5000)
+  await say(['gamerule spawn_mobs false', 'tempest end', 'tempest wind 0', 'gamemode creative BedStorm', `execute in overworld run tp BedStorm ${X}.5 -60 ${X}.5`], 5000)
   await say(`execute positioned ${X + 300} -60 ${X} run tempest make rain 3 60`, 14000)
   check('no rain beside a storm', !events.some(e => /rain/.test(e)), events)
   await say('execute at BedStorm run tempest make rain 3 60', 16000)

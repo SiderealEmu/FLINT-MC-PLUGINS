@@ -66,7 +66,8 @@ pub struct Person {
     clocks: [i32; 3],
     step: usize,
     chill: u32,
-    fire: bool,
+    /// Whether a fire is near, as far as somebody had to know since the last look.
+    fire: Option<bool>,
     told: Option<Kind>,
     heard: u64,
     pattered: u64,
@@ -90,7 +91,7 @@ impl Person {
             clocks: [0; 3],
             step: 0,
             chill: 0,
-            fire: false,
+            fire: None,
             told: None,
             heard: 0,
             pattered: 0,
@@ -108,7 +109,7 @@ impl Person {
         let top = server::highest_block(p.location.dimension, at.x, at.z).unwrap_or(at.y);
         self.roof = top > at.y + 1;
         self.deep = top - at.y > 12 && at.light().is_none_or(|l| l.sky == 0);
-        self.fire = self.felt.kind == Some(Kind::Blizzard) && fire_near(at);
+        self.fire = None;
     }
 
     /// Out in the open, and somebody the weather can do something to.
@@ -309,7 +310,7 @@ impl Person {
             }
         }
         // Cold.
-        let biting = out && feel.blizzards_freeze && kind == Some(Kind::Blizzard) && strength > 0.35 && !self.fire;
+        let biting = out && feel.blizzards_freeze && kind == Some(Kind::Blizzard) && strength > 0.35 && !*self.fire.get_or_insert_with(|| fire_near(p.location.block()));
         if biting || self.chill > 0 {
             let warm = biting && dressed(p.id);
             if warm {
@@ -360,10 +361,34 @@ impl Person {
     }
 }
 
+/// Hundreds are made each second, and `{:.2}` took a quarter of the whole plugin's time.
+fn particle_id(name: &str, colour: u32, scale: f64) -> String {
+    let mut id = String::with_capacity(72);
+    id.extend(["tempest:", name, "{color:["]);
+    for (n, shift) in [16, 8, 0].into_iter().enumerate() {
+        if n > 0 {
+            id.push(',');
+        }
+        // A part of 255, in hundredths.
+        hundredths(&mut id, (((colour >> shift) & 255) * 200 + 255) / 510);
+    }
+    id.push_str("],scale:");
+    hundredths(&mut id, (scale * 100.0).round() as u32);
+    id.push('}');
+    id
+}
+
+fn hundredths(to: &mut String, n: u32) {
+    match n / 100 {
+        whole @ 0..10 => to.push((b'0' + whole as u8) as char),
+        whole => to.push_str(&whole.to_string()),
+    }
+    to.extend(['.', (b'0' + (n / 10 % 10) as u8) as char, (b'0' + (n % 10) as u8) as char]);
+}
+
 /// One of ours that flies a way.
 pub fn particle(name: &str, colour: u32, scale: f64, at: Location, to: Vec3, speed: f32, only: Option<i32>) {
-    let part = |shift: u32| ((colour >> shift) & 255) as f32 / 255.0;
-    let id = format!("tempest:{name}{{color:[{:.2},{:.2},{:.2}],scale:{scale:.2}}}", part(16), part(8), part(0));
+    let id = particle_id(name, colour, scale);
     if let Err(e) = server::spawn_particle(&id, at, 0, to, speed, only) {
         warn!("no {name}: {e}");
     }
@@ -389,4 +414,19 @@ fn fire_near(at: BlockPos) -> bool {
         })
         .collect();
     warm.contains(&true) && area.blocks.iter().any(|b| warm[*b as usize])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn particles_are_named_as_format_would() {
+        for c in 0..256 {
+            for scale in [0.05, 0.734, 1.0, 2.599, 12.346] {
+                let part = c as f32 / 255.0;
+                assert_eq!(particle_id("leaf", c << 16 | c, scale), format!("tempest:leaf{{color:[{part:.2},0.00,{part:.2}],scale:{scale:.2}}}"));
+            }
+        }
+    }
 }
