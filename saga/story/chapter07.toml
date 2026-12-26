@@ -275,6 +275,30 @@ done = [
 ]
 reward = ["minecraft:gold_ingot 12", "minecraft:emerald 10", "xp 350"]
 
+[[quest]]
+id = "fire_mountain"
+title = "Where the Fire Comes Up"
+chapter = 7
+aside = true
+giver = "isk"
+after = ["ember"]
+needs = ["caldera", "caldera:volcano"]
+minutes = 60
+about = "Isk says one of the roads down there goes up, and comes out on top of a mountain. She'd like to know if it's true."
+offer = [
+  "Down there the fire has a ceiling. You live under it, you know it. Up here I looked for it. Your ground is cold. I put my ear on it. The man with the hammer laughed. He does not laugh, so it was nice for him.",
+  "But there is a mountain that is open. Grandmother Tusk told it to the small ones. One road goes UP, and at the top the fire looks at the sky. I want to know if this is true. You go. You look over the edge. Do not fall in. I would have to explain it.",
+]
+yes = "I'll look over the edge"
+during = "Is it warm, the ground? When it is warm you are close. When it shakes you are too close."
+steps = [["find caldera:volcano | Find a mountain with fire in it", "adv caldera:rim | Stand at the edge of its crater"]]
+say.voice1 = ["Far down, something turns over in its sleep. The stones under your boots are warm, like a stove that somebody let go out an hour ago."]
+done = [
+  "So it is true. And it looked up? It saw the sky? ...Good. I thought it was only me that came up and stayed.",
+  "I tell you what she said at the end. She said, when it is tired of looking, it shouts. Then you run. She did a very good shout. All the small ones cried.",
+]
+reward = ["potion long_fire_resistance 2", "minecraft:netherite_scrap 2", "minecraft:emerald 12", "xp 450"]
+
 # ---- what is there to see
 
 [[show]]
@@ -372,3 +396,14 @@ pages = [
   "Wren. Leave the door open.\nAldous. Awful tea.\nOrla. Bang bang bang.\nCorvin.\nInes. Hide the good cups.\nMister Pickle (O. insists).\nOsric. Did a good crust.",
   "Isk.\n\nNo charge.",
 ]
+
+[[show]]
+id = "warm_stone"
+from = "fire_mountain"
+at = "hearth:ember"
+until = "never"
+shift = [-1.5, 0.0, 1.2]
+things = ["minecraft:magma_block*0.4", "item:minecraft:leather_boots 0 0.42 0"]
+glow = "minecraft:smoke"
+title = "A warm stone"
+pages = ["You brought it down in your pocket and forgot about it.\n\nSomebody has put a pair of wet boots on it to dry. They are Tobin's. They are always Tobin's."]

@@ -69,6 +69,35 @@ done = [
 reward = ["minecraft:golden_apple 1", "minecraft:emerald 6", "xp 90"]
 
 [[quest]]
+id = "strangers"
+title = "Somebody Shouted"
+chapter = 2
+aside = true
+giver = "tobin"
+after = ["ribbons"]
+needs = ["byways"]
+minutes = 40
+about = "Tobin says there are people on the roads again. One of them sold him a hat."
+offer = [
+  "So I was on the road, right, and this woman steps out and goes, 'Excuse me, have you seen my other shoe?' And I helped her look! For an hour! She was holding it. I don't, um. I don't think I made that up.",
+  "There's people out there. Since the bells, I think? Just going places. If somebody shouts at you, can you stop? I know it's creepy. Just see what they want and then tell me, because I want to write them down.",
+]
+yes = "I'll stop if somebody shouts"
+during = "Did anybody shout? You've got to actually go somewhere. They don't come here. I tried standing."
+steps = [
+  ["adv byways:first | Go travelling, and stop for somebody on the road"],
+  ["talk maren | Tell Maren that there are people about"],
+]
+say.maren = [
+  "People. Just walking about? Where to? ...No, don't tell me. I don't care where to.",
+  "When I came up this road it was me and a handcart for two hundred miles, and I ended up talking to the handcart. Go and tell Tobin. He's been hopping from one foot to the other for an hour.",
+]
+done = [
+  "Wait, slow down, how do you spell that? Okay. Okay! That's one. I've got a whole new book for this, look, it says PEOPLE on the front. It said HATS before, but I've crossed that out.",
+]
+reward = ["minecraft:leather_boots 1", "minecraft:bread 12", "minecraft:emerald 8", "xp 120"]
+
+[[quest]]
 id = "chapel"
 title = "A Small Chapel"
 chapter = 2
@@ -252,3 +281,13 @@ pages = [
   "The Nine are sealed under lodestone, each with a word.\n\nWhile they sleep, it sleeps.\n\nLet nobody bring the words together.\nLet nobody say them in order.\nLet nobody ask what it is.",
   "On the back, in a shaky hand that gets worse as it goes:\n\nI am to keep this safe\nI am to keep this\nI am\nAmbrose",
 ]
+
+[[show]]
+id = "people_book"
+from = "strangers"
+at = "hearth:board"
+until = "never"
+shift = [0.0, 0.0, 5.0]
+things = ["minecraft:barrel[facing=up]*0.8", "item:minecraft:writable_book 0 0.8 0", "item:minecraft:leather_helmet 0.3 0.8 0.3"]
+title = "Tobin's book"
+pages = ["§mHATS§r\nPEOPLE\n\n1. lady with shoe\n2.\n3.\n4.\n5.", "§o(On the last page:)§r\n\nhats: 1"]

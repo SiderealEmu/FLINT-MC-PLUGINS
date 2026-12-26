@@ -14,6 +14,7 @@ chat = [
   { after = "first_word", say = "You talk in your sleep, did you know that? Well, you hum. It's always the same tune. It's not one of ours." },
   { after = "empty_shelves", say = "I keep turning round to tell Corvin something, and then... yeah. Two years. You get used to a person." },
   { after = "long_night", say = "They were all holding hands at the end. Even Brannoc. Don't tell him I saw." },
+  { needs = "seasons", after = "watchtower", say = "Is it spring? Tobin says it's spring. I put a scarf on this morning and I took it off again, so I don't know what that makes it." },
   { after = "home", say = "I slept till noon today. Noon! Don't look at me like that." },
 ]
 
@@ -30,6 +31,8 @@ chat = [
   { after = "faces", say = "One of them came up to the window last week and just stood there looking at the fire. I put a bowl out for it. Don't tell Brannoc, he'd have a fit." },
   { after = "maiden_flight", say = "That captain of yours says my stew needs altitude. What does that mean? Is that an insult? It's an insult, isn't it." },
   { after = "long_night", say = "I washed forty bowls after that night. There's eleven of us. I'm not asking and I don't want you to ask either." },
+  { needs = "homegrown", after = "garden", say = "I talk to them, you know. The lettuces. Orla says it does nothing. Well, they're coming up, aren't they? You don't see HER lettuces." },
+  { needs = "wilderkin", after = "roof", say = "There was something with antlers in my washing this morning. It's gone off with a pillowcase. It looked very dignified, I didn't like to say anything." },
   { after = "home", say = "We had people in off the road today! Strangers! They ate everything and complained about the beds. It was lovely." },
 ]
 sells = [
@@ -56,6 +59,7 @@ chat = [
   { after = "steel", say = "Roll first. You can look good after." },
   { after = "warden", say = "Stone, was it? The whole man? Huh. How'd you get through the neck?" },
   { after = "long_night", say = "Counted the arrows, after. Then counted us. Then I went round the back of the forge a bit. Anyway. You did all right." },
+  { needs = "tempest", after = "steel", say = "Knee says rain. Knee's never wrong. ...Well. Twice." },
   { after = "home", say = "Made a plough today. It's rubbish. I'm keeping it." },
 ]
 sells = [
@@ -77,6 +81,7 @@ chat = [
   { say = "I drew you a map of how to get here! I mean, you're already here. But for next time." },
   { after = "old_road", say = "Those bells are older than the trees, did you know that? I counted. Not the bells. The trees. You count the rings. I didn't cut one down! There was a stump." },
   { after = "five_stones", say = "So I tried the stone, and my lunch got there before I did? Like a second before. It was just sitting there. I'm never doing that again. I might do it tomorrow." },
+  { needs = "townsfolk", after = "forty_villages", say = "Do you know there's a village where they live on BOATS? The whole village? What if you forget where you left it?" },
   { after = "home", say = "I've got letters! Real ones! With names on the front! I read this one out loud like four times. Just the front. I don't read people's letters." },
 ]
 sells = [
@@ -100,6 +105,8 @@ chat = [
   { say = "You walk loud." },
   { after = "faces", say = "No tracks in that valley. None. Animals go round it. That's where they are." },
   { after = "twelve_lands", say = "Twelve, huh. There's mud on you I don't even know. Good." },
+  { needs = "seasons", after = "lodge", say = "Leaves smell different this week. Something's turning." },
+  { needs = "uniquemobs", after = "faces", say = "Moss doesn't have eyes. If it has eyes, step back." },
   { after = "home", say = "Larks are back. I didn't notice they'd gone. That bothers me." },
 ]
 sells = [
@@ -138,6 +145,7 @@ chat = [
   { say = "Shh, listen. You hear that? Squeak, squeak. That's the left bearing. It's driving me up the wall." },
   { after = "belts", say = "You know what's in their manuals? Sorry. That's it, that's the manual. 'Sorry about the elevator.' What happened with the elevator?!" },
   { after = "brass", say = "Smell that? That's brass. Oh, come on, it's a good smell." },
+  { needs = "handiwork", after = "windmill", say = "I can see right into my oven from here! I just stand and look at it. There's a brick in there going pink. It's better than a book." },
   { after = "home", say = "I'm going to build something that does nothing. Big one. It'll just go round. Maybe I'll put a bell on it, I haven't decided." },
 ]
 sells = [
@@ -173,6 +181,7 @@ chat = [
   { say = "Look at it. Ground. Bloody miles of it. How do you people stand it?" },
   { after = "maiden_flight", say = "You flew her like a cow on a staircase, sunshine. I cried. I'm not joking, I actually cried." },
   { after = "regent", say = "Feel that? That's just wind! Nobody pushing it! Ha! Get your face in it, go on!" },
+  { needs = "tempest", after = "wreck", say = "See that black bit over there? That's not cloud, that's a lump. That's somebody's very bad afternoon." },
   { after = "home", say = "I'm thinking of going straight up. See what's there. There's room if you want to come, bring a coat." },
 ]
 sells = [
@@ -193,6 +202,7 @@ chat = [
   { say = "You are warm. Good. If somebody down here is cold, you run. Yes?" },
   { after = "ash_names", say = "Your sky is too big. I don't like it. I sleep under the table. Nell says it's fine, she only trips on me sometimes." },
   { after = "long_night", say = "At home when somebody dies we say how heavy they were. Heavy is good. You are very heavy. ...Why do you make that face?" },
+  { needs = "torchlight", after = "ash_names", say = "You carry a fire in your hand and it goes where you go. At home we do this too. But you do not say thank you to it. You should say thank you." },
   { after = "home", say = "Water fell on me today! From up! Everybody got some! Who pays for this?" },
 ]
 sells = [
@@ -214,6 +224,7 @@ defends = { with = "minecraft:trident", damage = 7.0, says = ["Had one like you 
 chat = [
   { say = "Shh. ...No, nothing's biting. I just like it quiet. Not that kind of quiet. You know what I mean." },
   { after = "choirmaster", say = "Tide was singing this morning. Awful. Flat as a board. I had to sit down for a bit." },
+  { needs = "groundswell", after = "petrik", say = "Hear that? In, and out. In, and... shh. You talk over the best bit, you do." },
   { after = "home", say = "Caught a boot. Had a name in it, so I took it back to him. Four miles. He'd already bought new ones." },
 ]
 sells = [

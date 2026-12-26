@@ -2,9 +2,9 @@
 
 A long story campaign for the whole server: *The Long Quiet*. You wake up without a name, follow
 the smoke to a fire, and find Maren Vale, who writes names into a book. Something is taking the
-names out of the world, and nine Keepers once stopped it. There are 81 main quests in 11 chapters
-(about 58 hours for somebody who plays it all through), 79 side quests, 18 contracts that come
-again, and 109 echoes to hear in old places. It goes through the overworld, the Nether and the End,
+names out of the world, and nine Keepers once stopped it. There are 89 main quests in 11 chapters
+(about 65 hours for somebody who plays it all through), 104 side quests, 26 contracts that come
+again, and 119 echoes to hear in old places. It goes through the overworld, the Nether and the End,
 and through every other plugin of this repository that is installed.
 
 It works in any world, and leaves alone what players built. The Hearth, the village the story is about,
@@ -32,6 +32,9 @@ fall away or ask for something from the plain game instead.
 * Talk to people by using them. They have something new to say as the story goes on, and some trade.
 * `/saga` (also `/quests`, `/journal`), or using the lantern, opens the journal: story, side quests, echoes, people,
   options. Any quest can be followed; the trail, the board and the trail of light can be turned off.
+* What newer plugins bring (a storm, a volcano, villages, new crops) stands beside the path in its chapter: the lantern leads
+  there while you are in that chapter, but nothing waits for it, and somebody who is further on is not led back. They find it with
+  whoever offers it.
 * Everybody has a story of their own. Whoever fights beside you counts too, so friends can play together.
 * `/saga lantern` brings a lost lantern back, `/saga begin` starts the story where it does not begin by itself.
 
@@ -110,6 +113,7 @@ pages = ["There is a snail in it, on a lettuce leaf."]
 * `or` is the place when no such place is in this world.
 * `things`: `minecraft:block[state=x]*scale x y z`; `item:` lies flat, `hung:` hangs upright (`#rrggbb` dyes
   it), `model:` is a model of a plugin. `{front}`, `{back}` and `{along}` are the sides seen from it.
+* `needs = "caldera"` shows it only where that plugin is. A line of small talk (`[[person.chat]]`) can have it too.
 * `wall` writes lines on the nearest wall, or on a slab of stone in the open (`size`, `colour`).
 * `sound = ["minecraft:entity.cow.ambient 0.5 1.0 23"]`: loudness, pitch, seconds between two.
 * `names`, `ring`, `night`, `dance` and `round` are for the great scenes; see `Show` in `src/story.rs`.
@@ -174,7 +178,14 @@ reward = ["minecraft:emerald 2", "xp 50"]
 ```
 
 Each list in `steps` is one step, and all of its tasks have to be done. `src/goal.rs` lists the kinds
-of tasks. `!name` in front of one means "only without the plugin `name`".
+of tasks. `?name` in front of one means "only with the plugin `name`", and `!name` "only without it".
+
+* `needs = ["caldera"]` offers a quest only where that plugin is.
+* A quest of a chapter with `aside = true` is on the path only for players who are in that chapter, and
+  nothing else may wait for it. Use it for a chapter that players may already have behind them.
+* Add a new task at the end of its step, never in between: players have the counts of the old ones saved in that order.
+* Some tasks hear other plugins: `weather` (Tempest's storms, or the game's own weather), `season` (Seasons). `spy <site>` is
+  a look at a place of the story through a spyglass, and `advs <ids> <n>` so many of these advancements.
 
 ## For other plugins
 

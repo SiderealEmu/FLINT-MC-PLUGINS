@@ -56,7 +56,7 @@ pub fn all(story: &Story) -> Vec<Feat> {
 pub fn earned(story: &Story, save: &Save) -> Vec<String> {
     let mut out = Vec::new();
     for n in 1..=CHAPTERS.len() as u32 {
-        let mut quests = story.quests.iter().filter(|q| q.main() && q.chapter == n).peekable();
+        let mut quests = story.quests.iter().filter(|q| q.main() && !q.aside && q.chapter == n).peekable();
         if quests.peek().is_some() && quests.all(|q| save.done.contains(&q.id)) {
             out.push(format!("chapter/{n}"));
         }
