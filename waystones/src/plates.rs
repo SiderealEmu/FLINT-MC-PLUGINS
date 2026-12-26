@@ -143,6 +143,7 @@ impl Waystones {
         }
         let Some(p) = self.store.points.get(&b.point).cloned() else { return };
         self.clear_blocks(&p);
+        self.plates_in_play.remove(&p.at);
         if b.player.game_mode == GameMode::Creative {
             self.announce(p.id, true);
             self.store.remove(p.id);
@@ -243,6 +244,21 @@ impl Waystones {
 
     // ----- players on plates and in portals -----
 
+    /// Flint tells of a warp plate.
+    pub fn plate_news(&mut self, at: Spot, news: BlockNews) {
+        match news {
+            BlockNews::Here | BlockNews::Turned => self.plates_in_play.insert(at),
+            BlockNews::Gone if self.store.at(at).is_some() => false,
+            BlockNews::Gone | BlockNews::Away => self.plates_in_play.remove(&at),
+        };
+    }
+
+    /// The plates something can stand on now: those in land that is not in play need no look.
+    fn plates_to_look_at(&self) -> Vec<&Point> {
+        let all = self.follows_too_many();
+        self.store.plates.iter().filter_map(|id| self.store.points.get(id)).filter(|p| all || self.plates_in_play.contains(&p.at)).collect()
+    }
+
     fn tick_players(&mut self) {
         for p in self.players_to_look_at() {
             if p.game_mode == GameMode::Spectator || p.health <= 0.0 {
@@ -256,12 +272,13 @@ impl Waystones {
     /// Whoever may be on a plate or in a portal, or was when last looked at. To be told of every
     /// player costs far more than to look around a few places.
     fn players_to_look_at(&self) -> Vec<Player> {
-        if self.store.plates.len() + self.store.portals.len() > FEW {
+        let plates = self.plates_to_look_at();
+        if plates.len() + self.store.portals.len() > FEW {
             return server::online_players();
         }
         let mut ids: BTreeSet<i32> = self.standing.keys().chain(self.stay.keys()).chain(self.passed.keys()).copied().collect();
         // (Both are a little more than `plate_under` and `in_portal` go by.)
-        let plates = self.store.plates.iter().filter_map(|id| self.store.points.get(id)).map(|p| (above(p).offset(0.0, -0.6, 0.0), 1.1));
+        let plates = plates.into_iter().map(|p| (above(p).offset(0.0, -0.6, 0.0), 1.1));
         let portals = self.store.portals.iter().map(|q| (q.at.offset(0.0, -1.0, 0.0), 1.6));
         for (at, reach) in plates.chain(portals) {
             ids.extend(server::entities_near(at, reach).into_iter().filter(Entity::is_player).map(|e| e.id));
@@ -327,13 +344,14 @@ impl Waystones {
 
     /// Mobs and dropped items on plates near players.
     fn tick_entities(&mut self) {
-        if self.store.plates.is_empty() && self.waiting.is_empty() {
+        let plates = self.plates_to_look_at();
+        if plates.is_empty() && self.waiting.is_empty() {
             return;
         }
         // Asked for when something is on a plate, or when there are too many to look at them all.
-        let mut players = (self.store.plates.len() > FEW).then(server::online_players);
+        let mut players = (plates.len() > FEW).then(server::online_players);
         let near = |players: &[Player], p: &Point| players.iter().any(|q| q.location.distance(&pos(p.at).center()) < 40.0);
-        let plates: Vec<Point> = self.store.plates.iter().filter_map(|id| self.store.points.get(id)).filter(|p| players.as_ref().is_none_or(|all| near(all, p))).cloned().collect();
+        let plates: Vec<Point> = plates.into_iter().filter(|p| players.as_ref().is_none_or(|all| near(all, p))).cloned().collect();
         let mut seen = std::collections::HashSet::new();
         for plate in plates {
             for e in server::entities_near(above(&plate), 0.9) {

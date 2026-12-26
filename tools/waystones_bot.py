@@ -550,6 +550,33 @@ def main():
         click(60, fy, 1)
         expect(not dialog(me) and not Page(me).look().names(), "a stone in its place opens nothing")
 
+        # A plate whose land was out of play: it is only looked at again once that is back.
+        run(f"clear {who}")
+        tp(1500, 4)
+        hold("warp_plate")
+        click(1500, g, 1)
+        tp(26, 4)
+        hold("dormant_shard")
+        click(26, fy, 1)
+        tp(1500, 4)
+        click(1500, fy, 1)
+        run(f"clear {who}")
+        tp(60, 4)
+        for _ in range(60):
+            if not passed(f"if loaded 1500 {fy} 1"):
+                break
+            both(0.5)
+        expect(not passed(f"if loaded 1500 {fy} 1"), "land with a plate goes out of play")
+        fresh()
+        tp(1500, 1, y=fy + 1)
+        both(1.8)
+        expect(near(26, 1, 0.8), f"and the plate works as soon as its land is back ({me.pos}, {me.chat})")
+        tp(1500, 4)
+        run(f"summon minecraft:pig 1500.5 {fy + 1} 1.5 {{NoAI:1b,Tags:[\"far\"]}}")
+        both(2.5)
+        expect(passed(f"positioned 26.5 {fy + 1} 1.5 if entity @e[type=pig,tag=far,distance=..1.5]"), "for a pig too")
+        run("kill @e[type=pig]")
+
         # 8. Blocks that a command put there.
         run(f"setblock 64 {fy} 1 waystones:red_portstone")
         tp(64, 4)
