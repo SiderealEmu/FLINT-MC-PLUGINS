@@ -20,6 +20,10 @@ thread_local! {
     /// The other plugins of this server, and the settings, for whoever asks from within an encounter.
     static OTHERS: RefCell<HashSet<String>> = RefCell::default();
     static SETTINGS: RefCell<Config> = RefCell::default();
+    /// The season, and the biomes that have one, as Seasons told it last.
+    static SEASON: RefCell<Season> = RefCell::default();
+    /// The wind over the overworld, as Tempest told it last: read only by those who ask.
+    static WIND: RefCell<String> = RefCell::default();
 }
 
 /// Whether another plugin runs on this server.
@@ -30,6 +34,31 @@ pub fn runs(plugin: &str) -> bool {
 /// The settings, as they are now.
 pub fn settings() -> Config {
     SETTINGS.with_borrow(Config::clone)
+}
+
+#[derive(Default, serde::Deserialize)]
+struct Season {
+    season: String,
+    #[serde(default)]
+    biomes: HashSet<String>,
+}
+
+/// The season at a place. None: there are none on this server, or not in this biome.
+pub fn season(at: &Location) -> Option<String> {
+    SEASON.with_borrow(|s| (at.dimension == Dimension::Overworld && !s.season.is_empty() && s.biomes.contains(&server::biome(at.block()))).then(|| s.season.clone()))
+}
+
+/// Where the wind blows to (x and z, 1 long together), and how strong it is, 0 to 1.
+pub fn wind() -> (f64, f64, f64) {
+    WIND.with_borrow(|w| read_wind(w)).unwrap_or((0.8, 0.6, 0.3))
+}
+
+fn read_wind(told: &str) -> Option<(f64, f64, f64)> {
+    let w: serde_json::Value = serde_json::from_str(told).ok()?;
+    let of = |k: &str| w.get(k)?.as_f64();
+    let (x, z, strength) = (of("x")?, of("z")?, of("strength")?);
+    let far = x.hypot(z);
+    (far > 0.01).then(|| (x / far, z / far, strength.clamp(0.0, 1.0)))
 }
 
 /// A player is at a place with an encounter of its own.
@@ -366,7 +395,7 @@ impl Byways {
         if self.running.iter().any(|r| flat(&r.stage.at(), &p.location) < 60.0) || !self.folk[&p.id].way.is_calm(now) {
             return false;
         }
-        let of = director::choices(place, &self.folk[&p.id].past.borrow(), &self.cfg, now);
+        let of = director::choices(place, season(&p.location).as_deref(), &self.folk[&p.id].past.borrow(), &self.cfg, now);
         let Some(scene) = director::pick(&of, &mut self.rng) else { return false };
         let Some(at) = director::spot(scene, p, p.location.yaw as f64, 0.0, &mut self.rng) else { return false };
         self.start(scene, p, at);
@@ -382,7 +411,7 @@ impl Byways {
         let Some(place) = director::place_of(p) else { return };
         let t = &self.folk[&p.id];
         let (heading, speed) = (t.way.heading(p), t.way.speed());
-        let of = director::choices(place, &t.past.borrow(), &self.cfg, now);
+        let of = director::choices(place, season(&p.location).as_deref(), &t.past.borrow(), &self.cfg, now);
         // What was foretold comes first.
         let fate = t.past.borrow().fate.as_deref().and_then(|f| of.iter().find(|(s, _)| s.id == f)).map(|f| f.0);
         let Some(scene) = fate.or_else(|| director::pick(&of, &mut self.rng)) else { return };
@@ -534,7 +563,14 @@ impl Byways {
 
 /// What only somebody in the real game can judge, for the list of Test Bench.
 fn offer_tests() {
-    for test in [include_str!("../data/test_giant.toml"), include_str!("../data/test_cart.toml"), include_str!("../data/test_star.toml")] {
+    for test in [
+        include_str!("../data/test_giant.toml"),
+        include_str!("../data/test_cart.toml"),
+        include_str!("../data/test_star.toml"),
+        include_str!("../data/test_cannonball.toml"),
+        include_str!("../data/test_kite.toml"),
+        include_str!("../data/test_lights.toml"),
+    ] {
         server::publish("testbench:test", test);
     }
 }
@@ -547,6 +583,8 @@ impl Plugin for Byways {
         Command::new("byways").description("What happened to you on the road").usage("/byways [quiet]").register()?;
         server::schedule(BEAT, BEAT);
         offer_tests();
+        server::publish("seasons:ask", "");
+        server::publish("tempest:ask", "");
         let mut byways = Byways {
             cfg,
             rng: Rng::new(server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64)),
@@ -622,6 +660,14 @@ impl Plugin for Byways {
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
         if topic == "testbench:tests?" {
             offer_tests();
+        }
+        match topic.as_str() {
+            "seasons:now" => match serde_json::from_str(&payload) {
+                Ok(s) => SEASON.set(s),
+                Err(e) => log(LogLevel::Warn, &format!("the season cannot be read: {e}")),
+            },
+            "tempest:wind" if payload.contains("overworld") => WIND.set(payload.clone()),
+            _ => {}
         }
         let mut words = payload.split(' ');
         if topic == "saga:did"
@@ -757,6 +803,12 @@ impl Plugin for Byways {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_wind_is_read() {
+        assert_eq!(read_wind(r#"{"dimension":"minecraft:overworld","x":0.0,"z":-2.0,"strength":0.4,"patches":[]}"#), Some((0.0, -1.0, 0.4)));
+        assert_eq!(read_wind(r#"{"dimension":"minecraft:overworld","gone":true}"#), None);
+    }
 
     #[test]
     fn places_have_names() {

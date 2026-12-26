@@ -789,6 +789,284 @@ def the_cards(p):
     p.click("A card"), p.ends("only turn them over")
 
 
+# ---- those of the newer plugins ----
+
+
+def near_quiet(p, name, far=2.6):
+    """Goes there and waits until they have seen me."""
+    p.near(name, far), p.op.pump(0.6)
+
+
+def sized(p, scale):
+    """Where the things of this size are."""
+    told = p.run(f"execute at @me as @e[type=block_display,distance=..60,nbt={{transformation:{{scale:[{scale}]}}}}] run data get entity @s Pos", 0.12)
+    return [tuple(float(n) for n in m) for m in re.findall(r"\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]", told)]
+
+
+@play
+def shoo(p):
+    p.start("shoo"), p.near("Mrs. Marrow"), p.answer("Mrs. Marrow", "That I can do")
+    row = [p.on(k * 1.3 - 3.9, 0) for k in range(7)]
+    while not p.heard("Found it", 0.1):
+        birds = [c["at"] for c in p.look()["cast"] if c["name"] == "A bird"]
+        near = sorted((min(math.dist((x, z), r) for r in row), y, x, z) for x, y, z in birds)
+        if near and near[0][0] < 3:
+            p.tp(near[0][2], p.ground, near[0][3], 0.05)
+    p.got("homegrown:cabbage", 30), p.ends("Hold out your hands") if not p.heard("frightened", 5) else p.ends("never scared anything")
+
+
+CLUES = {"never let me touch": "Chili", "throw it at people": "Tomato", "doesn't belong in soup": "Strawberry", "She cried": "Onion", "Grandad's teeth": "Corn", "both ends": "Leek"}
+
+
+@play
+def soup(p):
+    p.start("soup"), near_quiet(p, "Bettina")
+    end, what = time.time() + 30, None
+    while not what and time.time() < end:
+        p.look(), p.op.pump(0.3)
+        what = next((v for k, v in CLUES.items() if any(k in s for s in p.said)), None)
+    p.near(what, 2), p.op.pump(0.5), p.click(what)
+    p.got("homegrown:chili_stew", 30), p.ends("Sit down. No, stand")
+
+
+@play
+def snowballs(p):
+    p.start("snowballs"), p.near("Nell", 6), p.answer("Nell", "You'll be sorry"), p.heard("No ice")
+    end = time.time() + 60
+    while time.time() < end and not p.heard("There is no thing", 0.05) and not p.heard("WE WIN", 0.05):
+        p.at(0, 7.6, True)
+        for k in ("Nell", "Otis"):
+            x, y, z = p.who(k)["at"]
+            if y > p.ground - 0.5:
+                yaw, pitch = p.op.look_at(x, y + 2.0, z)
+                p.op.use_item(yaw, pitch), p.op.pump(0.25)
+                break
+    p.got("cookie"), p.ends("It's biscuits")
+
+
+@play
+def last_leaf(p):
+    p.start("last_leaf"), near_quiet(p, "Wren"), p.heard("With your head", 20)
+    end = time.time() + 70
+    while time.time() < end and not p.heard("That's a wish", 0.02):
+        leaf = sized(p, "0.55f,0.07f,0.55f")
+        if leaf:
+            p.tp(leaf[0][0], p.ground, leaf[0][2], 0.03)
+    p.near("Wren"), p.answer("Wren", "That you get"), p.got("golden_apple"), p.ends("It WORKS")
+
+
+@play
+def overslept(p):
+    p.start("overslept", lambda p: p.run("season set winter", 0.6)), near_quiet(p, "Rolf")
+    expect(p.heard("It was roasting", 15), "he knows that it is winter"), p.heard("Show me something", 15)
+    p.near("A heap of snow", 2), p.op.pump(0.3), p.click("A heap of snow"), p.got("turtle_helmet", 25), p.ends("COMING, dear")
+
+
+@play
+def teeth(p):
+    p.start("teeth"), near_quiet(p, "Ebbo", 5), p.heard("Throw him", 25)
+    for _ in range(3):
+        n = len(p.said)
+        p.run('execute at @me run summon item ~2 ~0.5 ~2 {Item:{id:"minecraft:bread",count:1}}'), p.op.pump(4)
+    end = time.time() + 30
+    while time.time() < end and not p.is_there("The teeth"):
+        p.op.pump(0.3)
+    p.op.pump(2), p.near("The teeth", 1.8), p.click("The teeth"), p.op.pump(0.5), p.near("Ebbo"), p.got("emerald", 30), p.ends("Splendid")
+
+
+@play
+def ducks(p):
+    p.start("ducks"), near_quiet(p, "Miss Duckworth"), p.heard("He's always close", 20)
+    end = time.time() + 60
+    while time.time() < end and not p.heard("FIVE", 0.05):
+        p.op.look((p.op.rot[0] + 330) % 360 - 180, 20), p.op.pump(1.6)
+    p.got("egg"), p.ends("Gerald. GERALD")
+
+
+@play
+def good_boy(p):
+    p.start("good_boy"), p.near("Mrs. Pomeroy", 9), p.answer("Mrs. Pomeroy", "That is a croc"), p.heard("scratch his nose", 20)
+    p.op.pump(1)
+    end, away = time.time() + 70, False
+    while time.time() < end and not p.heard("Who's a good boy", 0.02):
+        p.op.pump(0.04)
+        told = " ".join(bars(p.op))
+        away = told.rfind("looks away") > told.rfind("is looking")
+        if away:
+            x, _, z = p.who("Biscuit")["at"]
+            p.op.pk.clear()
+            p.walk(x, z, 0.13, lambda n=[0]: n.append(0) or len(n) > 6, 2)
+    p.got("leather_boots"), p.ends("very nice boot")
+
+
+@play
+def bushes(p):
+    p.start("bushes"), near_quiet(p, "Fern"), p.heard("Point at the one", 25)
+    seen, shaken = {}, None
+    end = time.time() + 40
+    while time.time() < end and not shaken:
+        for x, y, z in sized(p, "1.15f,1.25f,1.15f"):
+            if (round(x), round(z)) in seen and math.dist(seen[round(x), round(z)], (x, z)) > 0.02:
+                shaken = (x, z)
+            seen[round(x), round(z)] = (x, z)
+    mine = min((c for c in p.look()["cast"] if c["name"] == "A bush"), key=lambda c: math.dist((c["at"][0], c["at"][2]), shaken))
+    p.tp(shaken[0], p.ground, shaken[1] + 2), p.op.look_at(shaken[0], p.ground + 0.6, shaken[1])
+    p.op.send(26, vi(mine["id"]) + vi(0) + b"\0" + b"\0"), p.op.pump(0.3)
+    p.got("flowering_azalea", 40), p.ends("Briar Friend")
+
+
+@play
+def bones(p):
+    p.start("bones"), near_quiet(p, "Yorick")
+    for part, words in (("His legs", "Something to stand on"), ("His hips", "the bit I sit on"), ("His ribs", "My ribs"), ("His arms", "The long one")):
+        expect(p.heard(words, 25), f"he asks for {part}"), p.near(part, 2), p.click(part), p.op.pump(1)
+    p.got("bone", 40), expect(p.heard("First try", 10), "all in the right order"), p.ends("Ah... ah")
+
+
+@play
+def kite(p):
+    p.start("kite"), near_quiet(p, "Posy"), p.heard("Hold this", 15)
+    end = time.time() + 70
+    while time.time() < end and not p.heard("Done! Both", 0.02):
+        sail = sized(p, "0.9f,1.1f,0.08f")
+        if sail:
+            p.op.look_at(sail[0][0], sail[0][1] + 0.5, sail[0][2]), p.op.pump(0.03)
+    p.got("wind_charge", 30), p.ends("very well tied")
+
+
+@play
+def forecast(p):
+    p.start("forecast"), near_quiet(p, "Professor Plimm")
+    expect(p.heard("rain all week", 30), "he says that it will rain all week")
+    p.answer("Professor Plimm", "What's in the box"), p.heard("certainly NOT", 25)
+    box = f"The {re.search(r'NOT in the (red|blue|yellow)', ' '.join(p.said))[1]} box"
+    p.near(box, 2), p.click(box), p.got("emerald", 25), p.ends("terrible luck")
+
+
+@play
+def two_lights(p):
+    p.start("two_lights")
+    for k in ("Rowan", "Hazel"):
+        p.near(k), p.answer(k, "Is it night")
+        if p.heard("last time I looked", 4):
+            break
+    p.answer(k, "I'll go with you"), p.op.pump(1)
+    end = time.time() + 40
+    while time.time() < end and not p.heard("Warm your hands", 0.1):
+        p.near(k, 3), p.op.pump(0.5)
+    p.got("lantern", 30), p.ends("Lovely, that was", 60)
+
+
+@play
+def own_cloud(p):
+    p.start("own_cloud"), near_quiet(p, "Dorian"), p.heard("Right here", 25)
+    x, _, z = p.last["at"]
+    p.tp(x + 1, p.ground, z), expect(p.heard("no legs", 10), "the cloud takes a liking to me")
+    p.walk(*p.on(-7.5, 5.5), 0.05, lambda: False)
+    p.got("sunflower", 60), p.ends("my socks")
+
+
+@play
+def egg(p):
+    p.start("egg"), p.near("Signe", 2), p.answer("Signe", "Isn't this"), p.heard("Egg's in", 20)
+    clock = lambda: int(re.search(r"(\d+)", p.run("time query gametime").split("time")[-1])[1])
+    start = clock()
+    while clock() < start + 1190:
+        p.op.pump(0.1)
+    p.click("Signe"), p.got("diamond", 25), p.ends("by the way")
+
+
+@play
+def bottle(p):
+    p.start("bottle", pool(-10, 60))
+    p.answer("A bottle", "A friend"), p.answer("A bottle", "She won"), p.answer("A bottle", "Come home"), p.answer("A bottle", "Take the")
+    p.got("cocoa_beans"), p.ends("over the hedge")
+
+
+@play
+def lights_out(p):
+    def cave(p):
+        p.run("execute at @me run fill ~-6 ~-1 ~-6 ~6 ~5 ~6 minecraft:stone hollow"), p.run("give @me torch")
+    p.start("lights_out", cave)
+    expect(p.heard("light OUT", 8), "somebody minds my torch"), p.run("clear @me torch")
+    end = time.time() + 60
+    while time.time() < end and not p.heard("Nobody's looked", 0.05):
+        for color in ("verdant", "pearlescent", "ochre"):
+            spots = p.things("block", f"{color}_froglight", 20, False)
+            if spots:
+                p.op.look_at(*[sum(s[k] for s in spots) / len(spots) for k in range(3)]), p.op.pump(0.1)
+                break
+        p.op.pump(0.2)
+    p.got("glow_berries", 20), p.ends("they're family")
+
+
+@play
+def cannonball(p):
+    p.start("cannonball"), p.near("Barnabas the Great"), p.answer("Barnabas the Great", "Has anybody"), p.answer("Barnabas the Great", "Fine")
+    for go in range(3):
+        end = time.time() + 30
+        while time.time() < end:
+            p.op.pk.clear(), p.op.pump(0.05)
+            told = re.sub("§.", "", " ".join(bars(p.op))[-120:])
+            if "Powder" in told and told.rsplit("Powder ")[-1].find("█") in (15, 16):
+                break
+        p.op.send(26, vi(next(c for c in p.last["cast"])["id"]) + vi(0) + b"\0" + b"\0")
+        # (I do not fly by myself.)
+        p.heard("Two!", 5), p.op.pump(1.2)
+        x, _, z = next(iter(sized(p, "2.2f,0.12f,2.2f")), p.home)
+        p.tp(x, p.ground + 6, z), p.op.pump(0.6), p.tp(x, p.ground, z)
+        if p.heard("On the SPOT", 14):
+            break
+        p.near("Barnabas the Great"), p.answer("Barnabas the Great", "Again")
+    p.got("golden_helmet"), p.ends("gets the hat")
+
+
+@play
+def fuse(p):
+    p.start("fuse"), near_quiet(p, "Ignaz", 6), p.heard("goes out by itself", 15)
+    end = time.time() + 60
+    while time.time() < end and not p.heard("dancing", 0.05):
+        spark = p.things("block", "shroomlight", 40, False)
+        if spark:
+            p.tp(spark[0][0], spark[0][1], spark[0][2], 0.05)
+    p.near("Ignaz"), p.answer("Ignaz", "I like to dance"), p.got("gunpowder"), p.ends("Lovely footwork")
+
+
+@play
+def neighbours(p):
+    p.start("neighbours"), near_quiet(p, "Albrecht")
+    for words in ('"Your goat', '"Still have your ladder', '"Soup tonight', '"NO.'):
+        p.answer("Albrecht", words)
+    p.got("emerald", 40), p.ends("across a table")
+
+
+@play
+def stare(p):
+    p.start("stare"), p.near("Gus"), p.answer("Gus", "Sit down"), p.op.pump(0.5)
+    end = time.time() + 45
+    while time.time() < end and not p.heard("did I win", 0.05):
+        x, y, z = p.who("Gus")["at"]
+        p.op.look_at(x, y + 1.35, z), p.op.pump(0.2)
+        if any("asleep" in b for b in bars(p.op)):
+            p.click("Gus")
+    p.answer("Gus", "You were asleep"), p.got("ender_eye", 25), p.ends("eyes open")
+
+
+@play
+def wrong_piece(p):
+    p.start("wrong_piece"), near_quiet(p, "Cleat", 4)
+    odd = {"Bone", "Powder Snow Bucket", "Copper Ingot", "Cobweb", "Brick", "Sweet Berries"}
+    done, end = 0, time.time() + 60
+    while time.time() < end and not p.heard("You're hired", 0.05):
+        names = {c["name"] for c in p.look()["cast"]}
+        for k in odd & names:
+            if "Which one?" in p.said[-1] or "right" in p.said[-1]:
+                p.op.pump(0.4)
+                if p.is_there(k):
+                    p.near(k, 1.5), p.click(k), p.op.pump(1)
+    p.got("iron_ingot"), p.ends("hired")
+
+
 def main():
     args = sys.argv[5:]
     n = 0

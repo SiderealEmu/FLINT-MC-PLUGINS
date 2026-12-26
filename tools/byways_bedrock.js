@@ -58,11 +58,11 @@ async function main() {
   await new Promise(r => c.once('spawn', r))
   c.queue('set_local_player_as_initialized', { runtime_entity_id: start.runtime_entity_id })
   // The game tells twenty times a second where it is, and Flint sends some things only then.
-  let here = start.player_position, tick = 0n
+  let here = start.player_position, tick = 0n, jumping = false
   const still = { x: 0, z: 0 }
   c.on('move_player', p => { if (`${p.runtime_id}` === `${start.runtime_entity_id}`) here = p.position })
   setInterval(() => c.queue('player_auth_input', {
-    pitch: 0, yaw: 0, position: here, move_vector: still, head_yaw: 0, input_data: ['vertical_collision'], input_mode: 'game_pad', play_mode: 'normal', interaction_model: 'crosshair',
+    pitch: 0, yaw: 0, position: here, move_vector: still, head_yaw: 0, input_data: jumping ? ['vertical_collision', 'jumping', 'jump_down', 'jump_current_raw'] : ['vertical_collision'], input_mode: 'game_pad', play_mode: 'normal', interaction_model: 'crosshair',
     interact_rotation: still, tick: tick++, delta: { x: 0, y: 0, z: 0 }, transaction: undefined, item_stack_request: undefined, block_action: undefined,
     analogue_move_vector: still, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: still }), 50)
   await sleep(1000)
@@ -150,6 +150,44 @@ async function main() {
   check('and sits', await until(() => links().length > 0 || /riding/.test(text(all('set_entity_data')))), links()[0])
   await run('/byways stop')
 
+  // ----- a kite in the wind, and a ride out of a cannon (with Tempest and Powderkeg) -----
+  await run('/tp BedWay 6200 -60 5000 0 0', 2500)
+  where = await meet('kite')
+  if (/after|by itself|needs|only with|no such/i.test(where)) console.log('(no Tempest here)')
+  else {
+    const posy = await until(() => person('Posy'))
+    check('Posy flies her kite', posy, where)
+    check('of two cloths, four bows and a string', await until(() => all('add_entity').length >= 20), all('add_entity').length)
+    const moves = () => [...all('move_entity'), ...all('move_entity_delta')].length
+    const before = moves()
+    await sleep(1500)
+    check('and it moves about', moves() > before + 40, moves() - before)
+  }
+  await run('/byways stop')
+  await run('/tp BedWay 6800 -60 5000 0 0', 2500)
+  form = undefined
+  where = await meet('cannonball')
+  const boss = await until(() => person('Barnabas'), 5)
+  if (!boss) console.log(`(no Powderkeg here: ${where})`)
+  else {
+    const at = await stand(boss)
+    await until(() => heard(/to answer/))
+    use(boss, at)
+    f = await shown()
+    const said = (f.buttons || []).map(b => (b.text || '').replace(/§./g, ''))
+    check('he needs a human cannonball', said.some(w => w.includes('Load me up')), f)
+    mark()
+    await answer(Math.max(0, said.findIndex(w => w.includes('Load me up'))))
+    check('the powder is shown', await until(() => heard(/Jump to fire/)), all('set_title').slice(-1))
+    check('and one sits in the gun', await until(() => all('set_entity_link').length > 0), all('set_entity_link'))
+    await sleep(2000)
+    jumping = true
+    const shot = await until(() => all('set_entity_motion').find(p => `${p.runtime_entity_id ?? p.runtime_id}` === `${start.runtime_entity_id}`))
+    jumping = false
+    check('a jump fires it', shot && shot.velocity.y > 0.3, shot)
+  }
+  await run('/byways stop')
+
   // ----- the journal -----
   form = undefined
   going()
@@ -161,5 +199,5 @@ async function main() {
   console.log(failed ? `${failed} FAILED` : 'all passed')
   process.exit(failed ? 1 : 0)
 }
-setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 90000)
+setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 150000)
 main()

@@ -99,6 +99,10 @@ fn fits_time(when: When) -> bool {
     }
 }
 
+fn fits_season(wants: Option<&str>, is: Option<&str>) -> bool {
+    wants.is_none_or(|w| is.is_some_and(|i| w == "any" || w == i))
+}
+
 /// Whether this server has what it is about.
 pub fn is_here(scene: &Scene) -> bool {
     scene.with.is_empty() || scene.with.iter().any(|p| crate::plugin::runs(p))
@@ -106,7 +110,7 @@ pub fn is_here(scene: &Scene) -> bool {
 
 /// What a fortune teller sees coming for a player.
 pub fn fate(past: &Past, cfg: &Config, now: u64, rng: &mut Rng) -> Option<&'static Scene> {
-    let of: Vec<_> = choices(Place::Road, past, cfg, now).into_iter().filter(|(s, _)| s.when == When::Any && s.place == Place::Road).collect();
+    let of: Vec<_> = choices(Place::Road, None, past, cfg, now).into_iter().filter(|(s, _)| s.when == When::Any && s.place == Place::Road).collect();
     pick(&of, rng)
 }
 
@@ -200,10 +204,10 @@ pub fn spot(scene: &Scene, p: &Player, heading: f64, speed: f64, rng: &mut Rng) 
     })
 }
 
-/// Which encounters there are for somebody in such a place, now.
-pub fn choices(place: Place, past: &Past, cfg: &Config, now: u64) -> Vec<(&'static Scene, f64)> {
+/// Which encounters there are for somebody in such a place, now, where it is this season.
+pub fn choices(place: Place, season: Option<&str>, past: &Past, cfg: &Config, now: u64) -> Vec<(&'static Scene, f64)> {
     let there = |s: &Scene| s.place == place || place == Place::Road && s.place == Place::Shore;
-    SCENES.iter().filter(|s| there(s) && fits_time(s.when) && may(s, past, cfg, now)).map(|s| (s, weight(s, past) * if s.place == Place::Shore { 3.0 } else { 1.0 })).collect()
+    SCENES.iter().filter(|s| there(s) && fits_time(s.when) && fits_season(s.season, season) && may(s, past, cfg, now)).map(|s| (s, weight(s, past) * if s.place == Place::Shore { 3.0 } else { 1.0 })).collect()
 }
 
 #[cfg(test)]
@@ -237,6 +241,12 @@ mod tests {
         assert!(!may(again, &past, &cfg, 10));
         cfg.fights = false;
         assert!(!may(named("knight").unwrap(), &past, &cfg, 10));
+    }
+
+    #[test]
+    fn snow_is_for_winter() {
+        assert!(fits_season(None, None) && fits_season(None, Some("winter")) && fits_season(Some("winter"), Some("winter")) && fits_season(Some("any"), Some("spring")));
+        assert!(!fits_season(Some("winter"), Some("summer")) && !fits_season(Some("winter"), None) && !fits_season(Some("any"), None));
     }
 
     #[test]

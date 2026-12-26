@@ -53,6 +53,22 @@ the time (`at_places`), and rarely a second time.
 | Tidewright | At sea | Something looks at your ship |
 | Skywright | In the air | A balloon, and which way is down |
 | Waystones | After a trip | There was a queue |
+| Homegrown | Road | A cabbage patch and three birds, a soup that needs something |
+| Seasons | Road, in winter | Nell, Otis and a great many snowballs |
+| | Road, in autumn | A tree with a few leaves left to catch |
+| | Road, in any season | A man who overslept, and what you tell him |
+| Wilderkin | Road | A raccoon with somebody's teeth, five ducks less one, a good boy as long as a cart |
+| Unique Mobs | Road | Six bushes, one of which is not; a skeleton who sneezed |
+| Tempest | Road | A kite, a professor who foretells the weather (the opposite then really comes) |
+| | Road, at night | Two lanterns in the fog |
+| Tempest and Cumulus | Road | A man with a cloud of his own |
+| Caldera | On a volcano | Somebody boiling an egg |
+| Groundswell | At sea, in a boat | A bottle with a letter, and a quick reply |
+| Torchlight | In a cave | Pictures that show only without a torch |
+| Powderkeg | Road | Barnabas the Great, who needs a human cannonball; a fuse that is still lit |
+| Farsight | Road | Two neighbours who talk by signs, too far off to read |
+| Pastimes | Road | Old Gus, who has never blinked first |
+| Handiwork | Road | A workbench with one piece wrong |
 
 Rewards now and then are things of the plugins that are there. Linnea the mapmaker's place goes on the map of
 Maps. Advancements are on a page of their own.
@@ -74,11 +90,13 @@ which never come.
 
 - An encounter is one `async` function in `src/scenes/` that gets a `Stage`: who is there, what they say, what
   one can answer. `src/scenes/mod.rs` has the list. What it puts into the world goes when it ends.
+- `with = [..]` keeps an encounter away unless one of those plugins runs; `season = ".."` goes by what Seasons says of the
+  place (`seasons:now`), and the kite by the wind of Tempest (`tempest:wind`).
 - `Site` encounters: the game itself says who is in a structure, by the hidden advancements
   `byways:at/<site>` that `src/content.rs` makes from its list of structures.
 - Whatever somebody speaks of has to be there to see, and people talk like people.
 - Java shows nobody who lies down from farther than 13 blocks, so somebody to be seen from afar sits.
 - Faces are drawn by `tools/byways/gen.py`.
-- Tests: `cargo test -p byways`; `tools/byways_bot.py` plays forty of them the right way on a flat world;
-  `tools/byways_bedrock.js` is a Bedrock player who meets two.
-- With [Test Bench](../testbench) on the server, `/tests` has three things only a person can judge (`data/test_*.toml`).
+- Tests: `cargo test -p byways`; `tools/byways_bot.py` plays sixty of them the right way on a flat world;
+  `tools/byways_bedrock.js` is a Bedrock player who meets some.
+- With [Test Bench](../testbench) on the server, `/tests` has six things only a person can judge (`data/test_*.toml`).
