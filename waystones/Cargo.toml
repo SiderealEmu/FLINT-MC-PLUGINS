@@ -1,6 +1,6 @@
 [package]
 name = "waystones"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "Waystones for Flint: fast travel between places you have found, with sharestones, warp plates, scrolls and portals"
 authors = ["Flint MC plugins"]

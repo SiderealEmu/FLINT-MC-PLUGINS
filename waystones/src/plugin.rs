@@ -14,6 +14,9 @@ pub struct Waystones {
     pub store: Store,
     /// Where blocks of this plugin's stand in the land that is in play, as Flint tells of them.
     blocks: HashSet<Spot>,
+    /// Where warp plates are in play. One that is gone without the plugin's doing stays here for as long as
+    /// its point is kept.
+    pub plates_in_play: HashSet<Spot>,
     pub config: Config,
     pub seed: i64,
     pub tick: u64,
@@ -135,12 +138,17 @@ impl Waystones {
         data::put(ItemStack::new(content::ATTUNED_SHARD, 1), &[("ws_point", to)]).lore(&format!("§7Leads to §b{}", self.dest_name(&Dest::Point(to))))
     }
 
+    /// Flint may have stopped telling of blocks.
+    pub fn follows_too_many(&self) -> bool {
+        self.blocks.len() >= MANY_BLOCKS
+    }
+
     fn hit(&mut self, at: BlockPos) -> Option<Hit> {
         if let Some(p) = self.store.at(spot(at)) {
             return Some(Hit::Stone(p.id));
         }
         // Most clicks are on other blocks. (Flint tells of what was put down in this tick only in the next one.)
-        if self.blocks.len() < MANY_BLOCKS && !self.blocks.contains(&spot(at)) && !self.placing.iter().any(|p| p.at == spot(at)) {
+        if !self.follows_too_many() && !self.blocks.contains(&spot(at)) && !self.placing.iter().any(|p| p.at == spot(at)) {
             return None;
         }
         let part = Part::parse(&server::get_block(at))?;
@@ -436,6 +444,7 @@ impl Plugin for Waystones {
         let w = Waystones {
             store,
             blocks: HashSet::new(),
+            plates_in_play: HashSet::new(),
             config: load_config(),
             seed: server::get_server_info().seed,
             tick: 0,
@@ -468,6 +477,9 @@ impl Plugin for Waystones {
 
     fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
         for b in blocks {
+            if Part::parse(&b.block) == Some(Part::Plate) {
+                self.plate_news(spot(b.pos), b.news);
+            }
             match b.news {
                 BlockNews::Here | BlockNews::Turned => self.blocks.insert(spot(b.pos)),
                 BlockNews::Gone | BlockNews::Away => self.blocks.remove(&spot(b.pos)),
