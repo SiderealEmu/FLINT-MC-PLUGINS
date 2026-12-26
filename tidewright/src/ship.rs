@@ -238,10 +238,14 @@ impl Ship {
             warn!("{} is not all she should be: {e}", s.name);
         }
         let holes: HashMap<Cell, String> = hull.blocks.iter().filter(|(_, s)| is_hole(s)).map(|(c, _)| (*c, PATCH.to_string())).collect();
-        let mut mended = hull.clone();
-        mended.blocks.extend(holes.clone());
-        mended.reshaped();
-        let whole = mended.places();
+        let whole = if holes.is_empty() {
+            hull.places()
+        } else {
+            let mut mended = hull.clone();
+            mended.blocks.extend(holes.clone());
+            mended.reshaped();
+            mended.places()
+        };
         let mut stores: Vec<Cell> = hull.blocks.iter().filter(|(_, s)| is_store(s) || id(s) == "create:item_vault").map(|(c, _)| *c).collect();
         stores.sort_unstable();
         let lost = missing(&whole, &hull);

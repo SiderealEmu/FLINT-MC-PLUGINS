@@ -120,7 +120,7 @@ pub struct Hull {
     pub lo: Cell,
     pub hi: Cell,
     pub rooms: Vec<Room>,
-    ways: HashMap<Cell, Way>,
+    ways: HashMap<Cell, Way, QuickBuild>,
     /// Blocks with open water on some side of them.
     pub skin: Vec<Cell>,
     /// The same blocks, to look one up; other ships run into them.
@@ -171,7 +171,7 @@ impl Hull {
 
     /// How water and air get to every place in the ship's box that `tight` does not close,
     /// from the open water round it.
-    fn reach(&self, tight: &dyn Fn(&Hull, &Cell) -> bool) -> HashMap<Cell, Way> {
+    fn reach(&self, tight: &dyn Fn(&Hull, &Cell) -> bool) -> HashMap<Cell, Way, QuickBuild> {
         let mut edge = Vec::new();
         for x in self.lo[0] - 1..=self.hi[0] + 1 {
             for y in self.lo[1] - 1..=self.hi[1] + 1 {
@@ -184,7 +184,7 @@ impl Hull {
         }
         // Inwards, always on by the easiest way first: the first time a place is reached is
         // the best.
-        let mut rims: HashMap<Cell, i32> = HashMap::new();
+        let mut rims: HashMap<Cell, i32, QuickBuild> = HashMap::default();
         let mut queue: BinaryHeap<Reverse<(i32, Cell)>> = edge.iter().map(|c| Reverse((c[1], *c))).collect();
         while let Some(Reverse((rim, c))) = queue.pop() {
             if rims.contains_key(&c) {
@@ -198,7 +198,7 @@ impl Hull {
                 }
             }
         }
-        let mut sumps: HashMap<Cell, i32> = HashMap::new();
+        let mut sumps: HashMap<Cell, i32, QuickBuild> = HashMap::default();
         let mut queue: BinaryHeap<(i32, Cell)> = edge.iter().map(|c| (c[1], *c)).collect();
         while let Some((sump, c)) = queue.pop() {
             if sumps.contains_key(&c) {
@@ -212,7 +212,7 @@ impl Hull {
                 }
             }
         }
-        let mut ways = HashMap::new();
+        let mut ways = HashMap::default();
         for x in self.lo[0]..=self.hi[0] {
             for y in self.lo[1]..=self.hi[1] {
                 for z in self.lo[2]..=self.hi[2] {
@@ -238,7 +238,7 @@ impl Hull {
         // is worked out with the hatches as they are.
         let shut = self.reach(&|h, c| h.blocks.get(c).is_some_and(|s| blocks::is_tight(s) || blocks::is_hatch(s)));
         let now = self.reach(&|h, c| h.tight(c));
-        let mut inside: HashSet<Cell> = shut.into_iter().filter(|(c, w)| w.rim > c[1] || w.sump < c[1]).map(|(c, _)| c).collect();
+        let mut inside: HashSet<Cell, QuickBuild> = shut.into_iter().filter(|(c, w)| w.rim > c[1] || w.sump < c[1]).map(|(c, _)| c).collect();
         let doorways: Vec<Cell> = self
             .blocks
             .iter()
