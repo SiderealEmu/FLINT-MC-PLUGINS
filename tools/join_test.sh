@@ -77,8 +77,12 @@ if [ $java = 1 ]; then
 fi
 
 echo "== Server"
+# The letters of the drawn screens (`panels`), which only Java players see: Bedrock's screens are forms.
+# They take no room from other plugins' signs there. With another number somebody else has put
+# signs into that font, and those Bedrock players would miss.
+letters='the font minecraft:include/default of a resource pack has 11782 pictures: Bedrock players do not see them, for whom only 1024 would count'
 grep -E " (WARN|ERROR)\]|panicked" ../server.log \
-    | grep -v "Not visible to Bedrock LAN games lists" | sort -u > ../server_problems.txt
+    | grep -v "Not visible to Bedrock LAN games lists" | grep -vE "^\[[0-9:]+ WARN\] $letters\$" | sort -u > ../server_problems.txt
 [ -s ../server_problems.txt ] && { problem "the server warns:"; head -10 ../server_problems.txt; }
 [ $bad = 0 ] && echo "PASS: all $want plugins together" || echo "FAILED"
 echo "Kept in $out"
