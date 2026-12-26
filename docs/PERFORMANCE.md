@@ -98,7 +98,8 @@ measured on, are in the project's files under `performance/baseline/`.
    two machines are never equally fast. That is what makes the numbers of different days comparable.
 
 `embody` and `emotes` do nothing while the game runs, and `daybreak` only a look at its Bedrock players twice a second (see
-`events.on_timer` in the results: the tick is rounded to nothing), so it is their start that is compared. Flint's text says how
+`events.on_timer` in the results: the tick is rounded to nothing) and, in a storm, at where leaves shake (not in its scene:
+put `s.con("weather thunder 1000000")` before `everyday` in a scratch copy), so it is their start that is compared. Flint's text says how
 long that takes since `f96d83d`, not yet in the first Flint: name the new Flint for `base` too, with the first files. One start may
 take five times what the next does, so `run` takes the median of ten in each round. Check as well that they still take
 as good as nothing of a tick.

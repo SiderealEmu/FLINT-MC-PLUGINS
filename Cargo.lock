@@ -149,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "daybreak"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "flint-plugin 0.135.0",
  "impact",
