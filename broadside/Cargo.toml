@@ -1,0 +1,20 @@
+[package]
+name = "broadside"
+version = "0.1.0"
+edition = "2024"
+description = "Ships with crews of their own out at sea: the navy and traders, and the Pale Fleet's skeletons, who fight each other and players with flintlocks and cannons"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+feats = { package = "feats-126", path = "../wilderkin/newer/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }
+impact = { path = "../impact" }
+panels = { package = "panels-126", path = "../compendium/newer/panels" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sight = { package = "sight-126", path = "../lastlight/newer/sight" }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

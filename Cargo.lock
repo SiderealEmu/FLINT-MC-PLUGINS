@@ -43,6 +43,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
+name = "broadside"
+version = "0.1.0"
+dependencies = [
+ "feats-126",
+ "flint-plugin 0.126.0",
+ "impact",
+ "panels-126",
+ "serde",
+ "serde_json",
+ "sight-126",
+ "toml",
+]
+
+[[package]]
 name = "byways"
 version = "0.2.0"
 dependencies = [
@@ -74,7 +88,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "compendium"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -485,7 +499,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.42"
+version = "0.1.43"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -774,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "powderkeg"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -813,7 +827,7 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.20"
+version = "0.1.21"
 dependencies = [
  "crowd",
  "dims",
@@ -930,7 +944,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "skills"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "dims-115",
  "feats-115",
@@ -991,7 +1005,7 @@ dependencies = [
 
 [[package]]
 name = "tidewright"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "dims",
  "feats",

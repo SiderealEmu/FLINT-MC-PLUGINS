@@ -1,0 +1,91 @@
+# Quests for the story plugin (Saga), if it runs: the people of the Hearth on other people's ships.
+
+[[quest]]
+id = "b_sails"
+title = "Company Out There"
+giver = "petrik"
+after = ["petrik"]
+minutes = 25
+about = "Petrik counted sails this morning. He got to one, and then he had to sit down, and he was sitting down already."
+offer = [
+  "Shh. Look. No, out there. ...That's a sail. That's a sail with a boat under it and somebody holding the wheel. I thought it was a cloud. I've been watching it for an hour and I'd like to be sure.",
+  "It's the knees or I'd go. So you go. Find one with white sails, climb up the side, say hello to whoever's got the best hat. They'll shout. That's just how they say it back.",
+]
+yes = "I'll go and say hello"
+during = "White sails, mind. If they're black you, mm. You turn round."
+steps = [
+  ["did broadside:met 1 | Come near a ship with a crew, far out at sea"],
+  ["did broadside:hailed 1 | Go aboard a ship with white sails and speak to her captain"],
+]
+done = [
+  "And they've got a cook? ...And they moan about the cook? Oh, that's lovely. That's a proper ship, that is.",
+  "Here. Signal rocket. Kept it dry forty years, couldn't have told you why. You light it out at sea and the navy comes. If there's a navy. ...There's a navy. Well.",
+]
+reward = ["broadside:flare 1", "minecraft:cooked_cod 8", "minecraft:emerald 6", "xp 60"]
+
+[[quest]]
+id = "b_black"
+title = "The Black Ones"
+giver = "petrik"
+after = ["b_sails"]
+minutes = 45
+about = "Petrik knows the ships with black sails. He knew some of the people on them, too."
+offer = [
+  "The black ones. Mm. I wasn't going to say. That's the Pale Fleet. They're dead, all of them, and nobody's told them they can stop. I sailed with two of those lads. One of them owes me a hat.",
+  "I don't want them hurt. I'd like them to have a lie down. Bring me the flag off one, so I know it's been done properly.",
+]
+yes = "I'll see that they get their rest"
+during = "Not in a rowing boat. And the one with the hat is the captain. Mind the captain."
+steps = [
+  ["did broadside:slain 5 | Put 5 sailors of the Pale Fleet to rest"],
+  ["give broadside:ensign 1 petrik | Bring Petrik the ensign of a Pale captain"],
+]
+done = [
+  "That's the one. I sewed that corner, look. It's crooked. He never let me forget it was crooked.",
+  "...Mm. I'll put it somewhere dry. You go and eat something. Go on. Shh.",
+]
+reward = ["powderkeg:round_shot 16", "powderkeg:paper_cartridge 24", "minecraft:emerald 14", "xp 300"]
+
+[[quest]]
+id = "b_lady"
+title = "The Pale Lady"
+giver = "petrik"
+after = ["b_black"]
+minutes = 90
+about = "There is one ship Petrik won't talk about. Today he put his rod down and talked about it."
+offer = [
+  "There's a big one. The Pale Lady. I've seen her twice, and both times I looked at my feet till she'd gone.",
+  "Her Admiral's the one who keeps getting them up again. They lie down, and he says something, and up they get. Sixty years I've fished and I never once told a fish it wasn't allowed to stop. ...I'd ask somebody else, if there was somebody else.",
+]
+yes = "Then I'll stop him"
+during = "Take a friend. Take a big gun. Take a sandwich, it's a long way."
+steps = [["did broadside:admiral 1 | Beat the Pale Admiral aboard the Pale Lady"]]
+done = [
+  "I was sat here, and it went quiet. The other kind of quiet, I mean. The good one.",
+  "They can lie down now. ...Sit a minute. You don't have to say anything. Best thing about you, that. You don't have to say anything.",
+]
+reward = ["broadside:flare 3", "minecraft:heart_of_the_sea 1", "minecraft:diamond 8", "minecraft:emerald 30", "xp 1200"]
+
+[[contract]]
+id = "b_help"
+title = "Friends of the Navy"
+about = "White sails, black sails, a lot of banging. Go and help the white one. They remember that sort of thing. - Petrik"
+task = "did broadside:aided 1 | Help a ship with white sails beat the Pale Fleet"
+reward = ["minecraft:emerald 12", "money 150", "xp 150"]
+after = "b_sails"
+
+[[contract]]
+id = "b_rest"
+title = "Bed Time"
+about = "Some of the lads are still up. Put them to bed. Be nice about it. - Petrik"
+task = "did broadside:slain 6 | Put 6 sailors of the Pale Fleet to rest"
+reward = ["minecraft:emerald 10", "money 120", "xp 150"]
+after = "b_black"
+
+[[contract]]
+id = "b_prize"
+title = "Going Spare"
+about = "A boat with nobody on it is nobody's boat. That's not stealing. That's tidying. - Petrik"
+task = "did broadside:taken 1 | Beat the crew of a black ship and take her wheel"
+reward = ["minecraft:emerald 16", "money 200", "xp 250"]
+after = "b_black"

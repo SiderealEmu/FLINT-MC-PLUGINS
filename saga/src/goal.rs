@@ -165,8 +165,12 @@ impl Foe {
     }
 }
 
-/// What a mob counts as: Unique Mobs has creatures come in place of the game's spiders, creepers and dead.
+/// What a mob counts as: Unique Mobs has creatures come in place of the game's spiders, creepers and dead, and Broadside
+/// has dead sailors.
 pub fn like(kind: &str) -> Cow<'_, str> {
+    if kind.starts_with("broadside:bone") {
+        return "minecraft:skeleton".into();
+    }
     let Some(own) = kind.strip_prefix("uniquemobs:") else { return kind.into() };
     match own {
         "dreadweave" | "weaverling" | "mosscrawl" | "glowspin" | "dunestalk" | "rimecrawl" => "minecraft:spider".into(),
@@ -396,6 +400,7 @@ mod tests {
         assert!(!Foe::read("starred").is("minecraft:zombie", None));
         assert!(Foe::read("dead").is("minecraft:husk", None) && !Foe::read("dead").is("minecraft:creeper", None));
         assert!(Foe::read("minecraft:spider,minecraft:cave_spider").is("uniquemobs:mosscrawl", None) && Foe::read("dead").is("uniquemobs:rattler", None));
+        assert!(Foe::read("dead").is("broadside:bones1", None) && !Foe::read("dead").is("broadside:tar1", None));
         assert!(Foe::read("minecraft:creeper").is("uniquemobs:fuseling", None) && Foe::read("minecraft:creeper").is("uniquemobs:stormfuse", None));
         assert!(Foe::read("landmarks:*").is("landmarks:baron", None));
         assert!(Foe::read("name:The_Cinder_King").is("minecraft:blaze", Some("§6The Cinder King")));

@@ -157,6 +157,13 @@ def pictures():
     img, d = planks()
     ring(d, 7.5, 7.5, 5, (196, 168, 112), 2)
     save("bollard_top", img)
+    for name, cloth, seam in (("black_canvas", [(40, 38, 44), (45, 43, 50), (36, 34, 40)], (26, 24, 30)), ("red_canvas", [(152, 42, 38), (160, 48, 42), (144, 38, 36)], (116, 28, 28)), ("blue_canvas", [(48, 74, 140), (54, 80, 148), (44, 68, 132)], (34, 54, 108))):
+        img, d = new(cloth)
+        for x in (0, 8):
+            d.line((x, 0, x, 15), fill=seam)
+            for y in range(1, 16, 3):
+                d.point((x + 1, y), fill=seam)
+        save(name, img)
 
 
 def faces(texture, a, b, only=None):
