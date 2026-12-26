@@ -4,9 +4,8 @@
 //! there is such a block, they count from the helm.
 
 use crate::blocks;
-use crate::known::QuickBuild;
-use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
+use crate::known::{QuickBuild, Span};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 pub type Cell = [i32; 3];
@@ -113,6 +112,108 @@ struct Way {
     sump: i32,
 }
 
+// What is known of a place in a `Plan`.
+const BLOCK: u8 = 1;
+const TIGHT: u8 = 2;
+const HATCH: u8 = 4;
+const INSIDE: u8 = 8;
+/// Already part of a room.
+const TAKEN: u8 = 16;
+/// Farther out than anybody needs to look.
+const BEYOND: u8 = 32;
+
+/// The box a ship is in, place by place, with a layer of open water round it and one of `BEYOND` round that.
+struct Plan {
+    span: Span,
+    is: Vec<u8>,
+}
+
+impl Plan {
+    fn new(lo: Cell, hi: Cell) -> Plan {
+        let span = Span::new(lo.map(|v| v - 2), hi.map(|v| v + 2));
+        let mut is = vec![BEYOND; span.len()];
+        for y in lo[1] - 1..=hi[1] + 1 {
+            for z in lo[2] - 1..=hi[2] + 1 {
+                let row = span.number(&[lo[0] - 1, y, z]);
+                is[row..row + (hi[0] - lo[0] + 3) as usize].fill(0);
+            }
+        }
+        Plan { span, is }
+    }
+
+    fn at(&self, c: &Cell) -> usize {
+        self.span.number(c)
+    }
+
+    /// The six places round one that is not `BEYOND`.
+    fn beside(&self, i: usize) -> [usize; 6] {
+        let row = self.span.size[0] as usize;
+        let layer = row * self.span.size[2] as usize;
+        [i - layer, i + layer, i - row, i + row, i - 1, i + 1]
+    }
+
+    /// How water and air get to every place that is none of `closed`, from the open water round the ship.
+    fn reach(&self, closed: u8) -> Vec<Way> {
+        let mut ways = vec![Way { rim: i32::MAX, sump: i32::MIN }; self.is.len()];
+        let [w, h, d] = self.span.size.map(|v| v as usize);
+        let layer = w * d;
+        // The outermost places by their height, which is where to start.
+        let edge = |y: usize| {
+            let whole = y == 1 || y == h - 2;
+            (1..d - 1).flat_map(move |z| (1..w - 1).filter(move |x| whole || z == 1 || z == d - 2 || *x == 1 || *x == w - 2).map(move |x| x + w * z + layer * y))
+        };
+        // Inwards, always on by the easiest way first: the first time a place is reached is
+        // the best. So all that can be reached over a rim of one height comes before the next height.
+        let mut waits: Vec<Vec<usize>> = (0..h).map(|y| if (1..h - 1).contains(&y) { edge(y).collect() } else { Vec::new() }).collect();
+        let mut starts = waits.clone();
+        for level in 1..h - 1 {
+            let mut now = std::mem::take(&mut waits[level]);
+            while let Some(i) = now.pop() {
+                if ways[i].rim != i32::MAX {
+                    continue;
+                }
+                ways[i].rim = self.span.lo[1] + level as i32;
+                for n in self.beside(i) {
+                    if self.is[n] & (closed | BEYOND) == 0 && ways[n].rim == i32::MAX {
+                        let y = n / layer;
+                        if y > level { waits[y].push(n) } else { now.push(n) }
+                    }
+                }
+            }
+        }
+        for level in (1..h - 1).rev() {
+            let mut now = std::mem::take(&mut starts[level]);
+            while let Some(i) = now.pop() {
+                if ways[i].sump != i32::MIN {
+                    continue;
+                }
+                ways[i].sump = self.span.lo[1] + level as i32;
+                for n in self.beside(i) {
+                    if self.is[n] & (closed | BEYOND) == 0 && ways[n].sump == i32::MIN {
+                        let y = n / layer;
+                        if y < level { starts[y].push(n) } else { now.push(n) }
+                    }
+                }
+            }
+        }
+        ways
+    }
+}
+
+/// The places by their columns: x and z, and the lowest and highest place of each unbroken piece.
+pub fn columns(places: &[Cell]) -> Vec<([i32; 2], [i32; 2])> {
+    let mut upright = places.to_vec();
+    upright.sort_unstable_by_key(|c| (c[0], c[2], c[1]));
+    let mut out: Vec<([i32; 2], [i32; 2])> = Vec::new();
+    for [x, y, z] in upright {
+        match out.last_mut() {
+            Some((at, ends)) if *at == [x, z] && ends[1] + 1 == y => ends[1] = y,
+            _ => out.push(([x, z], [y, y])),
+        }
+    }
+    out
+}
+
 /// The shape of a hull: what is tight, what is inside, and how it is reached.
 #[derive(Clone, Debug, Default)]
 pub struct Hull {
@@ -121,6 +222,9 @@ pub struct Hull {
     pub hi: Cell,
     pub rooms: Vec<Room>,
     ways: HashMap<Cell, Way, QuickBuild>,
+    /// How many places of each room the sea gets to when it stands as high as this layer, which is
+    /// asked on every tick.
+    open_at: Option<(i32, Vec<usize>)>,
     /// Blocks with open water on some side of them.
     pub skin: Vec<Cell>,
     /// The same blocks, to look one up; other ships run into them.
@@ -140,18 +244,6 @@ impl Hull {
         h
     }
 
-    fn tight(&self, c: &Cell) -> bool {
-        self.blocks.get(c).is_some_and(|s| blocks::is_tight(s))
-    }
-
-    fn within(&self, c: &Cell) -> bool {
-        (0..3).all(|i| c[i] >= self.lo[i] - 1 && c[i] <= self.hi[i] + 1)
-    }
-
-    fn on_edge(&self, c: &Cell) -> bool {
-        (0..3).any(|i| c[i] == self.lo[i] - 1 || c[i] == self.hi[i] + 1)
-    }
-
     /// Changes a block and works out anew what is inside. Water stays where it is.
     pub fn set(&mut self, c: Cell, state: &str) {
         self.blocks.insert(c, state.to_string());
@@ -169,64 +261,8 @@ impl Hull {
         self.work_out(wet);
     }
 
-    /// How water and air get to every place in the ship's box that `tight` does not close,
-    /// from the open water round it.
-    fn reach(&self, tight: &dyn Fn(&Hull, &Cell) -> bool) -> HashMap<Cell, Way, QuickBuild> {
-        let mut edge = Vec::new();
-        for x in self.lo[0] - 1..=self.hi[0] + 1 {
-            for y in self.lo[1] - 1..=self.hi[1] + 1 {
-                for z in self.lo[2] - 1..=self.hi[2] + 1 {
-                    if self.on_edge(&[x, y, z]) {
-                        edge.push([x, y, z]);
-                    }
-                }
-            }
-        }
-        // Inwards, always on by the easiest way first: the first time a place is reached is
-        // the best.
-        let mut rims: HashMap<Cell, i32, QuickBuild> = HashMap::default();
-        let mut queue: BinaryHeap<Reverse<(i32, Cell)>> = edge.iter().map(|c| Reverse((c[1], *c))).collect();
-        while let Some(Reverse((rim, c))) = queue.pop() {
-            if rims.contains_key(&c) {
-                continue;
-            }
-            rims.insert(c, rim);
-            for s in SIDES {
-                let n = add(c, s);
-                if self.within(&n) && !rims.contains_key(&n) && !tight(self, &n) {
-                    queue.push(Reverse((rim.max(n[1]), n)));
-                }
-            }
-        }
-        let mut sumps: HashMap<Cell, i32, QuickBuild> = HashMap::default();
-        let mut queue: BinaryHeap<(i32, Cell)> = edge.iter().map(|c| (c[1], *c)).collect();
-        while let Some((sump, c)) = queue.pop() {
-            if sumps.contains_key(&c) {
-                continue;
-            }
-            sumps.insert(c, sump);
-            for s in SIDES {
-                let n = add(c, s);
-                if self.within(&n) && !sumps.contains_key(&n) && !tight(self, &n) {
-                    queue.push((sump.min(n[1]), n));
-                }
-            }
-        }
-        let mut ways = HashMap::default();
-        for x in self.lo[0]..=self.hi[0] {
-            for y in self.lo[1]..=self.hi[1] {
-                for z in self.lo[2]..=self.hi[2] {
-                    let c = [x, y, z];
-                    if !tight(self, &c) {
-                        ways.insert(c, Way { rim: rims.get(&c).copied().unwrap_or(i32::MAX), sump: sumps.get(&c).copied().unwrap_or(i32::MIN) });
-                    }
-                }
-            }
-        }
-        ways
-    }
-
     fn work_out(&mut self, wet: &HashSet<Cell>) {
+        self.open_at = None;
         if self.blocks.is_empty() {
             return;
         }
@@ -234,34 +270,59 @@ impl Hull {
             self.lo[i] = self.blocks.keys().map(|c| c[i]).min().unwrap_or(0);
             self.hi[i] = self.blocks.keys().map(|c| c[i]).max().unwrap_or(0);
         }
+        // (A ship is built of a few kinds of blocks, and telling them apart by their names is slow.)
+        let mut kinds: HashMap<&str, (u8, f64), QuickBuild> = HashMap::default();
+        let mut kind = |s| {
+            *kinds.entry(s).or_insert_with(|| {
+                let tight = if blocks::is_tight(s) { TIGHT } else { 0 };
+                (BLOCK | tight | if blocks::is_hatch(s) { HATCH } else { 0 }, blocks::rated(s))
+            })
+        };
+        let mut plan = Plan::new(self.lo, self.hi);
+        let mut open_hatches = Vec::new();
+        for (c, s) in &self.blocks {
+            let (is, _) = kind(s.as_str());
+            let i = plan.at(c);
+            plan.is[i] |= is;
+            if is & (HATCH | TIGHT) == HATCH {
+                open_hatches.push(i);
+            }
+        }
         // Shut every hatch, and what is inside then is inside for good. How water gets there
         // is worked out with the hatches as they are.
-        let shut = self.reach(&|h, c| h.blocks.get(c).is_some_and(|s| blocks::is_tight(s) || blocks::is_hatch(s)));
-        let now = self.reach(&|h, c| h.tight(c));
-        let mut inside: HashSet<Cell, QuickBuild> = shut.into_iter().filter(|(c, w)| w.rim > c[1] || w.sump < c[1]).map(|(c, _)| c).collect();
-        let doorways: Vec<Cell> = self
-            .blocks
-            .iter()
-            .filter(|(c, s)| blocks::is_hatch(s) && !blocks::is_tight(s) && SIDES.iter().any(|d| inside.contains(&add(**c, *d))))
-            .map(|(c, _)| *c)
-            .collect();
-        inside.extend(doorways);
-        self.ways = now.into_iter().filter(|(c, _)| inside.contains(c)).collect();
+        let mut ways = plan.reach(TIGHT | HATCH);
+        let places = |lo: Cell, hi: Cell| (lo[0]..=hi[0]).flat_map(move |x| (lo[1]..=hi[1]).flat_map(move |y| (lo[2]..=hi[2]).map(move |z| [x, y, z])));
+        for c in places(self.lo, self.hi) {
+            let i = plan.at(&c);
+            if plan.is[i] & (TIGHT | HATCH) == 0 && (ways[i].rim > c[1] || ways[i].sump < c[1]) {
+                plan.is[i] |= INSIDE;
+            }
+        }
+        if !open_hatches.is_empty() {
+            ways = plan.reach(TIGHT);
+        }
+        open_hatches.retain(|i| plan.beside(*i).iter().any(|n| plan.is[*n] & INSIDE != 0));
+        for i in open_hatches {
+            plan.is[i] |= INSIDE;
+        }
+        let inside: Vec<Cell> = places(self.lo, self.hi).filter(|c| plan.is[plan.at(c)] & INSIDE != 0).collect();
+        self.ways = inside.iter().map(|c| (*c, ways[plan.at(c)])).collect();
         // Rooms.
-        let mut left = inside.clone();
-        let mut starts: Vec<Cell> = inside.iter().copied().collect();
-        starts.sort_unstable();
         self.rooms.clear();
-        for start in starts {
-            if !left.remove(&start) {
+        for start in inside {
+            let i = plan.at(&start);
+            if plan.is[i] & TAKEN != 0 {
                 continue;
             }
+            plan.is[i] |= TAKEN;
             let mut cells = vec![start];
             let mut i = 0;
             while i < cells.len() {
                 for s in SIDES {
                     let n = add(cells[i], s);
-                    if left.remove(&n) {
+                    let at = plan.at(&n);
+                    if plan.is[at] & (INSIDE | TAKEN) == INSIDE {
+                        plan.is[at] |= TAKEN;
                         cells.push(n);
                     }
                 }
@@ -271,19 +332,10 @@ impl Hull {
             let water = cells.iter().filter(|c| wet.contains(*c)).count() as f64;
             self.rooms.push(Room { cells, water });
         }
-        let kept = |c: &Cell| inside.contains(c) || self.blocks.contains_key(c);
-        (self.skin, self.core) = self.blocks.keys().partition(|c| SIDES.iter().any(|s| !kept(&add(**c, *s))));
+        (self.skin, self.core) = self.blocks.keys().partition(|c| plan.beside(plan.at(c)).iter().any(|n| plan.is[*n] & (INSIDE | BLOCK) == 0));
         self.skin.sort_unstable();
-        self.bears = self.skin.iter().map(|c| (c, &self.blocks[c])).filter(|(_, s)| blocks::is_tight(s)).map(|(c, s)| (*c, blocks::rated(s))).collect();
-        let mut upright = self.skin.clone();
-        upright.sort_unstable_by_key(|c| (c[0], c[2], c[1]));
-        self.columns.clear();
-        for [x, y, z] in upright {
-            match self.columns.last_mut() {
-                Some((at, ends)) if *at == [x, z] && ends[1] + 1 == y => ends[1] = y,
-                _ => self.columns.push(([x, z], [y, y])),
-            }
-        }
+        self.bears = self.skin.iter().map(|c| (*c, kind(&self.blocks[c]))).filter(|(_, k)| k.0 & TIGHT != 0).map(|(c, k)| (c, k.1)).collect();
+        self.columns = columns(&self.skin);
         self.shell = Arc::new(self.skin.iter().copied().collect());
         self.core.sort_unstable();
     }
@@ -293,9 +345,17 @@ impl Hull {
         self.ways.get(c).is_some_and(|w| w.rim <= line && w.sump >= c[1])
     }
 
+    /// How many places of each room the sea gets to.
+    fn opened(&mut self, line: i32) -> &[usize] {
+        if self.open_at.as_ref().is_none_or(|o| o.0 != line) {
+            self.open_at = Some((line, self.rooms.iter().map(|r| r.cells.iter().filter(|c| self.exposed(c, line)).count()).collect()));
+        }
+        self.open_at.as_ref().map_or(&[], |o| &o.1)
+    }
+
     /// Whether the sea pours into some room. No pump is a match for that.
-    pub fn open(&self, line: i32) -> bool {
-        self.rooms.iter().flat_map(|r| &r.cells).any(|c| self.exposed(c, line))
+    pub fn open(&mut self, line: i32) -> bool {
+        self.opened(line).iter().any(|n| *n > 0)
     }
 
     /// Whether water in a place runs out by itself when the sea is no higher than `line`.
@@ -306,11 +366,9 @@ impl Hull {
     /// One tick of water coming in where the hull is open, at `rate` places a tick, and running
     /// out where it can. True when some place changed from dry to wet or back.
     pub fn seep(&mut self, line: i32, rate: f64) -> bool {
-        let mut goals = Vec::new();
-        for r in &self.rooms {
-            let open = r.cells.iter().filter(|c| self.exposed(c, line)).count() as f64;
-            let runs = r.water > 0.0 && r.flooded().last().is_some_and(|c| self.drains(c, line));
-            goals.push((open, runs));
+        let mut goals: Vec<(f64, bool)> = self.opened(line).iter().map(|n| (*n as f64, false)).collect();
+        for (r, goal) in self.rooms.iter().zip(&mut goals) {
+            goal.1 = r.water > 0.0 && r.flooded().last().is_some_and(|c| self.drains(c, line));
         }
         let mut changed = false;
         for (r, (open, runs)) in self.rooms.iter_mut().zip(goals) {

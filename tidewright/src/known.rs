@@ -19,24 +19,30 @@ const SIDE: i32 = 8;
 
 /// A box of places, numbered through.
 #[derive(Clone, Copy, Default)]
-struct Span {
-    lo: Cell,
-    size: Cell,
+pub struct Span {
+    pub lo: Cell,
+    pub size: Cell,
 }
 
 impl Span {
-    fn new(lo: Cell, hi: Cell) -> Span {
+    pub fn new(lo: Cell, hi: Cell) -> Span {
         Span { lo, size: std::array::from_fn(|i| (hi[i] - lo[i] + 1).max(0)) }
     }
 
-    fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.size.iter().map(|v| *v as usize).product()
     }
 
     fn at(&self, c: &Cell) -> Option<usize> {
         let [x, y, z] = std::array::from_fn(|i| c[i] - self.lo[i]);
         let [w, h, d] = self.size;
-        ((0..w).contains(&x) && (0..h).contains(&y) && (0..d).contains(&z)).then(|| x as usize + w as usize * (z as usize + d as usize * y as usize))
+        ((0..w).contains(&x) && (0..h).contains(&y) && (0..d).contains(&z)).then(|| self.number(c))
+    }
+
+    /// The number of a place that is known to be in it.
+    pub fn number(&self, c: &Cell) -> usize {
+        let [x, y, z] = std::array::from_fn(|i| (c[i] - self.lo[i]) as usize);
+        x + self.size[0] as usize * (z + self.size[2] as usize * y)
     }
 }
 
@@ -44,7 +50,8 @@ impl Span {
 #[derive(Default)]
 pub struct Marks {
     span: Span,
-    marked: Vec<bool>,
+    /// 0: not marked. 2: marked, and somebody has met it.
+    marked: Vec<u8>,
     pub cells: Vec<Cell>,
 }
 
@@ -53,19 +60,31 @@ impl Marks {
     pub fn reset(&mut self, lo: Cell, hi: Cell) {
         self.span = Span::new(lo, hi);
         self.marked.clear();
-        self.marked.resize(self.span.len(), false);
+        self.marked.resize(self.span.len(), 0);
         self.cells.clear();
     }
 
-    pub fn mark(&mut self, c: Cell) {
-        let Some(i) = self.span.at(&c) else { return };
-        if !std::mem::replace(&mut self.marked[i], true) {
-            self.cells.push(c);
+    /// Marks a column from one height to another.
+    pub fn mark_column(&mut self, [x, z]: [i32; 2], [lo, hi]: [i32; 2]) {
+        for y in lo..=hi {
+            let Some(i) = self.span.at(&[x, y, z]) else { continue };
+            if self.marked[i] == 0 {
+                self.marked[i] = 1;
+                self.cells.push([x, y, z]);
+            }
         }
     }
 
-    pub fn has(&self, c: &Cell) -> bool {
-        self.span.at(c).is_some_and(|i| self.marked[i])
+    /// Whether it is marked. If so, it counts as met from now on.
+    pub fn meet(&mut self, c: &Cell) -> bool {
+        let Some(i) = self.span.at(c).filter(|i| self.marked[*i] != 0) else { return false };
+        self.marked[i] = 2;
+        true
+    }
+
+    /// The marked ones that were not met.
+    pub fn strange(&self) -> impl Iterator<Item = &Cell> {
+        self.cells.iter().filter(|c| self.span.at(c).is_some_and(|i| self.marked[i] == 1))
     }
 }
 
@@ -491,17 +510,19 @@ mod tests {
     #[test]
     fn marks_are_kept_once_and_only_inside() {
         let mut m = Marks::default();
-        assert!(!m.has(&[0, 0, 0]));
+        assert!(!m.meet(&[0, 0, 0]));
         m.reset([-3, -2, -1], [1, 2, 3]);
         let all: Vec<Cell> = (0..125).map(|i| [i % 5 - 3, i / 25 - 2, i / 5 % 5 - 1]).collect();
         for c in all.iter().chain(&all) {
-            m.mark(*c);
+            m.mark_column([c[0], c[2]], [c[1]; 2]);
         }
-        m.mark([2, 0, 0]);
+        m.mark_column([2, 0], [0; 2]);
         assert_eq!(m.cells, all);
-        assert!(all.iter().all(|c| m.has(c)) && !m.has(&[2, 0, 0]) && !m.has(&[0, -3, 0]));
+        assert!(m.meet(&all[7]) && m.meet(&all[7]) && !m.meet(&[2, 0, 0]) && !m.meet(&[0, -3, 0]));
+        assert!(m.strange().eq(all.iter().filter(|c| **c != all[7])));
+        assert!(all.iter().all(|c| m.meet(c)) && m.strange().next().is_none());
         m.reset([0; 3], [1; 3]);
-        assert!(m.cells.is_empty() && !m.has(&[0; 3]));
+        assert!(m.cells.is_empty() && !m.meet(&[0; 3]));
     }
 
     #[test]

@@ -101,7 +101,9 @@ pub struct Ship {
     /// `Known::news` when she last looked at the sea's top, and at her dry rooms.
     news: [u64; 2],
     veiled_at: Option<Motion>,
-    dry: HashSet<Cell>,
+    dry: HashSet<Cell, QuickBuild>,
+    /// The same places by their columns.
+    dry_columns: Vec<([i32; 2], [i32; 2])>,
     viewers: HashSet<i32>,
     /// Water a tick that comes through blocks that are too deep.
     leak: f64,
@@ -146,6 +148,8 @@ pub struct Obstacle {
     dimension: Dimension,
     m: Motion,
     reach: f64,
+    lo: Cell,
+    hi: Cell,
     cells: Arc<HashSet<Cell, QuickBuild>>,
 }
 
@@ -173,7 +177,7 @@ fn takes_clicks(state: &str) -> bool {
 
 /// How many of these places are not inside any more, by their height.
 fn missing(whole: &[Cell], now: &Hull) -> Vec<(i32, usize)> {
-    let now: HashSet<Cell> = now.places().into_iter().collect();
+    let now: HashSet<Cell, QuickBuild> = now.places().into_iter().collect();
     let mut all: Vec<(i32, usize)> = Vec::new();
     for c in whole.iter().filter(|c| !now.contains(*c)) {
         match all.iter_mut().find(|l| l.0 == c[1]) {
@@ -257,6 +261,7 @@ impl Ship {
             m: Motion { pos, yaw, ..Motion::default() },
             rig: Rig::of(&hull),
             dry: hull.dry().into_iter().collect(),
+            dry_columns: hull::columns(&hull.dry()),
             hull,
             trim: s.trim,
             power: s.power,
@@ -521,7 +526,7 @@ impl Ship {
     }
 
     pub fn obstacle(&self) -> Obstacle {
-        Obstacle { id: self.id, dimension: self.dimension, m: self.m, reach: reach(&self.hull), cells: self.hull.shell.clone() }
+        Obstacle { id: self.id, dimension: self.dimension, m: self.m, reach: reach(&self.hull), lo: self.hull.lo, hi: self.hull.hi, cells: self.hull.shell.clone() }
     }
 
     // ---------- waking and resting ----------
@@ -761,12 +766,7 @@ impl Ship {
 
     /// How many places her hull has in common with the world, or with other ships.
     fn bumps(&self, known: &mut Known, others: &[Obstacle], m: &Motion) -> usize {
-        let mine = reach(&self.hull);
-        let near: Vec<(Lie, &Obstacle)> = others
-            .iter()
-            .filter(|o| self.near(o, m, mine))
-            .map(|o| (Lie::of(&o.m), o))
-            .collect();
+        let near = self.beside(others, m);
         let lie = Lie::of(m);
         let mut n = 0;
         for c in &self.hull.skin {
@@ -784,6 +784,27 @@ impl Ship {
             n += near.iter().filter(|(lie, o)| o.cells.contains(&sea::cell(lie.aboard(p)))).count();
         }
         n
+    }
+
+    /// The ships whose box hers is in.
+    fn beside<'a>(&self, others: &'a [Obstacle], m: &Motion) -> Vec<(Lie, &'a Obstacle)> {
+        let (mine, lie) = (reach(&self.hull), Lie::of(m));
+        let corners: [[f64; 3]; 8] = std::array::from_fn(|n| lie.place(std::array::from_fn(|i| if n >> i & 1 == 0 { self.hull.lo[i] } else { self.hull.hi[i] } as f64)));
+        let meets = |o: &Obstacle, theirs: &Lie| {
+            let at = corners.map(|p| theirs.aboard(p));
+            (0..3).all(|i| at.iter().any(|p| p[i] > o.lo[i] as f64 - 1.0) && at.iter().any(|p| p[i] < o.hi[i] as f64 + 1.0))
+        };
+        others.iter().filter(|o| self.near(o, m, mine)).map(|o| (Lie::of(&o.m), o)).filter(|(theirs, o)| meets(o, theirs)).collect()
+    }
+
+    /// Whether some block of her is in one of another ship.
+    fn touches(&self, others: &[Obstacle], m: &Motion) -> bool {
+        let (near, lie) = (self.beside(others, m), Lie::of(m));
+        !near.is_empty()
+            && self.hull.skin.iter().any(|c| {
+                let p = lie.place(c.map(|v| v as f64));
+                near.iter().any(|(lie, o)| o.cells.contains(&sea::cell(lie.aboard(p))))
+            })
     }
 
     /// Whether there is nothing at all in the places where `brush_aside` would look. Those where she
@@ -809,31 +830,36 @@ impl Ship {
         o.id != self.id && o.dimension == self.dimension && (0..3).map(|i| (o.m.pos[i] - m.pos[i]).powi(2)).sum::<f64>().sqrt() < o.reach + mine
     }
 
-    /// Takes from this tick's motion what the world does not allow. True: she goes through open
-    /// water and air only, and there is nothing to brush aside either.
-    fn give_way(&mut self, known: &mut Known, others: &[Obstacle]) -> bool {
+    /// Takes from this tick's motion what the world does not allow. True: she is alone and goes through open
+    /// water and air only. The second is true when there is nothing for `brush_aside` to do.
+    fn give_way(&mut self, known: &mut Known, others: &[Obstacle]) -> (bool, bool) {
         let to = |m: &Motion, axes: [bool; 3], turn: bool| Motion {
             pos: std::array::from_fn(|i| m.pos[i] + if axes[i] { m.vel[i] } else { 0.0 }),
             yaw: m.yaw + if turn { m.spin } else { 0.0 },
             ..*m
         };
         if self.m.vel.iter().all(|v| v.abs() < 1e-3) && self.m.spin == 0.0 {
-            return false;
+            return (false, false);
         }
         let ahead = to(&self.m, [true; 3], true);
-        if !self.has_company(others, &ahead) && self.all_open(known, &ahead) {
-            return true;
+        if self.all_open(known, &ahead) {
+            if !self.has_company(others, &ahead) {
+                return (true, true);
+            }
+            if !self.touches(others, &ahead) {
+                return (false, true);
+            }
         }
         let (lo, hi) = self.span(&[Lie::of(&self.m), Lie::of(&ahead)]);
         known.open_window(dims::code(self.dimension), lo.map(|v| v - 1), hi.map(|v| v + 2));
         let next = self.bumps(known, others, &ahead);
         if next == 0 {
-            return false;
+            return (false, false);
         }
         let now = self.bumps(known, others, &self.m);
         // A ship that is stuck may always get out.
         if next <= now && now > 0 && next < now {
-            return false;
+            return (false, false);
         }
         for (i, axes) in [(1, [false, true, false]), (0, [true, false, false]), (2, [false, false, true])] {
             if self.m.vel[i] != 0.0 && self.bumps(known, others, &to(&self.m, axes, false)) > now {
@@ -853,7 +879,7 @@ impl Ship {
                 self.m.vel = [0.0; 3];
             }
         }
-        false
+        (false, false)
     }
 
     /// Breaks the lily pads and the like that she goes over, also those just over her deck.
@@ -892,7 +918,9 @@ impl Ship {
     }
 
     fn wetted(&mut self) {
-        self.dry = self.hull.dry().into_iter().collect();
+        let dry = self.hull.dry();
+        self.dry_columns = hull::columns(&dry);
+        self.dry = dry.into_iter().collect();
         self.veiled_at = None;
         self.unsaved = true;
     }
@@ -955,7 +983,7 @@ impl Ship {
         for v in self.m.vel.iter_mut().filter(|v| v.abs() < 0.0008) {
             *v = 0.0;
         }
-        let open = self.give_way(known, others);
+        let (open, clear) = self.give_way(known, others);
         let v = self.m.vel;
         let go = (Vec3::new(v[0], v[1], v[2]), self.m.spin);
         let mut same = self.sent.is_some_and(|(s, d, _)| (s.x, s.y, s.z, d) == (go.0.x, go.0.y, go.0.z, go.1));
@@ -979,7 +1007,7 @@ impl Ship {
             self.log.1 = self.log.1.max(self.sunk());
         }
         let moving = v != [0.0; 3] || self.m.spin != 0.0;
-        if moving && !open {
+        if moving && !clear {
             self.brush_aside(known);
         }
         if let Some(seat) = self.seat.as_ref().filter(|_| moving || !same) {
@@ -1039,7 +1067,8 @@ impl Ship {
         let mut new = Vec::new();
         // Once a second she looks at every place anew, each ship in a tick of her own.
         let anew = tick % 20 == self.id as u64 % 20 || self.news[1] != known.news;
-        if !still || anew {
+        let looks = !still || anew;
+        if looks {
             self.veiled_at = Some(self.m);
             self.news[1] = known.news;
             let top = self.surface.map_or(-1e6, |s| s + 0.2);
@@ -1049,31 +1078,21 @@ impl Ship {
             let poses: Vec<Lie> = poses.iter().map(Lie::of).collect();
             let (lo, hi) = self.span(&poses);
             self.needed.reset(lo, hi);
-            for c in &self.dry {
-                for lie in &poses {
-                    if lie.place(c.map(|v| v as f64))[1] - 0.5 > top {
-                        continue;
+            for lie in &poses {
+                for ([x, z], [lo, hi]) in &self.dry_columns {
+                    // (What stands out of the sea has no water to hide.)
+                    let Some(hi) = (*lo..=*hi).rev().find(|y| lie.pos[1] + *y as f64 - 0.5 <= top) else { continue };
+                    let ys = [(lie.pos[1] + (*lo as f64 - 0.48)).floor() as i32, (lie.pos[1] + (hi as f64 + 0.48)).floor() as i32];
+                    for (ex, ez) in [(-0.48, -0.48), (0.48, -0.48), (-0.48, 0.48), (0.48, 0.48)] {
+                        let p = lie.place([*x as f64 + ex, 0.0, *z as f64 + ez]);
+                        self.needed.mark_column([p[0].floor() as i32, p[2].floor() as i32], ys);
                     }
-                    for n in 0..8 {
-                        let e = |bit: i32| if n & bit == 0 { -0.48 } else { 0.48 };
-                        let p = lie.place([c[0] as f64 + e(1), c[1] as f64 + e(2), c[2] as f64 + e(4)]);
-                        self.needed.mark(p.map(|v| v.floor() as i32));
-                    }
-                }
-            }
-            for c in &self.needed.cells {
-                if self.veil.contains_key(c) {
-                    continue;
-                }
-                let s = kind(known, self.dimension, *c);
-                if !s.air && s.way != Way::Blocked {
-                    new.push(*c);
                 }
             }
         }
         let mut old = Vec::new();
         self.veil.retain(|c, last| {
-            if self.needed.has(c) {
+            if self.needed.meet(c) {
                 *last = tick;
             } else if tick > *last + LINGER {
                 old.push(*c);
@@ -1081,6 +1100,14 @@ impl Ship {
             }
             true
         });
+        if looks {
+            for c in self.needed.strange() {
+                let s = kind(known, self.dimension, *c);
+                if !s.air && s.way != Way::Blocked {
+                    new.push(*c);
+                }
+            }
+        }
         for c in &new {
             self.veil.insert(*c, tick);
         }
