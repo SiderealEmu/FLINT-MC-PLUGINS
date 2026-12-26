@@ -45,6 +45,7 @@ async function main() {
     const s = clouds.get(String(p.runtime_entity_id))
     if (!s) return
     s.sent = p.properties
+    ;(s.all = s.all || []).push(p.properties)
     if (count) { told++; bytes += 40 }
   })
   c.once('start_game', p => { me = p.player_position; c.queue('request_chunk_radius', { chunk_radius: 8 }) })
@@ -62,7 +63,12 @@ async function main() {
   check('and are drawn large', all().every(p => scale(p) === 64), scale(all()[0]))
   // (glide, x, y, z in sixteenths of a cloud's own size: `flint:glide` and `flint:move_*` are floats 1 to 4.)
   const num = p => Object.fromEntries((((p.sent && p.sent.floats) || (p.properties && p.properties.floats)) || []).map(f => [f.index, f.value]))
-  check('they are told to glide for half a minute', all().filter(p => num(p)[1] > 30).length > all().length / 2, all().slice(0, 3).map(num))
+  // Of a model it has not drawn yet, the game takes move 2 for one that sets out from the entity's own place.
+  const moves = p => [p.properties, ...(p.all || [])].map(q => ({ nth: ((q.ints || []).find(i => i.index === 5) || {}).value, glide: ((q.floats || []).find(f => f.index === 1) || {}).value }))
+  check('they are on their way', all().filter(p => moves(p).some(m => m.glide === 7)).length > all().length / 2, all().slice(0, 2).map(moves))
+  check('and none sets out from the ground', all().every(p => moves(p).every(m => m.nth !== 2 || !(m.glide > 0))), all().slice(0, 1).map(moves))
+  // An entity in the ground is drawn black. (The test world's ground is below 110 here.)
+  check('their entities stand in the open', all().every(p => p.position.y > 118), all().map(p => Math.round(p.position.y)))
   count = true
   await sleep(20000)
   count = false

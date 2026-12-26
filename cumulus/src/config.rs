@@ -7,7 +7,7 @@ pub const DEFAULT: &str = r#"# Cumulus: clouds made of blocks, in place of the g
 # Change something here, then: /plugins reload
 
 # The height of the clouds' flat underside.
-base = 192
+base = 256
 
 # How far away from a player clouds are shown, in blocks (128 to 800). Both games let them fade
 # into the haze near the edge of the player's own view distance.
@@ -20,6 +20,17 @@ cover = 0.45
 wind = [-0.8, 0.2]
 "#;
 
+/// The file as it is, or, where an owner has left that of 0.1 as it was, today's in its place.
+pub fn renewed(text: String) -> String {
+    if text.trim() != DEFAULT.replace("base = 256", "base = 192").trim() {
+        return text;
+    }
+    if let Err(e) = std::fs::write(flint_plugin::data_dir().join("config.toml"), DEFAULT) {
+        flint_plugin::warn!("cannot write config.toml: {e}");
+    }
+    DEFAULT.to_string()
+}
+
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -31,7 +42,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { base: 192.0, reach: 384.0, cover: 0.45, wind: [-0.8, 0.2] }
+        Config { base: 256.0, reach: 384.0, cover: 0.45, wind: [-0.8, 0.2] }
     }
 }
 

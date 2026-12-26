@@ -24,7 +24,7 @@ It needs a Flint with plugin API 0.113 or newer.
 
 ## For other plugins
 
-`cumulus:here` with `{"base":192}`, the height of the clouds' underside, goes out at the start and whenever somebody publishes
+`cumulus:here` with `{"base":256}`, the height of the clouds' underside, goes out at the start and whenever somebody publishes
 `cumulus:ask`; `{"gone":true}` at the stop. To come: storm clouds where Tempest says (`tempest:storms`), and its wind.
 
 ## Limits
