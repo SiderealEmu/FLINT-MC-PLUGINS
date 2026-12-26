@@ -4,11 +4,11 @@ about = """
 A campaign of more than 40 hours, in any world. You wake on a road without a name, and people round a fire take you in. Eleven chapters lead through this world, the Nether and the End, and through every other plugin on this server.
 """
 adds = [
-  "81 main quests in 11 chapters, 79 side quests, and work from a notice board every day",
+  "89 main quests in 11 chapters, 104 side quests, and work from a notice board every day",
   "The Hearth, a village you build up house by house: bring the wood and stone, lend a hand, and watch the walls rise",
   "Eleven people to talk to, some of whom trade",
   "People at the Hearth who fight monsters off when you run home",
-  "109 echoes to hear in old places",
+  "119 echoes to hear in old places",
   "Fights in waves, new monsters and a last battle",
 ]
 start = """

@@ -49,6 +49,14 @@ pub enum Goal {
     /// Use the lodestone, bell or fire of the story's own places.
     Touch(String),
     Advancement(String),
+    /// So many of these advancements.
+    Advancements(Vec<String>, u32),
+    /// One of these seasons (the Seasons plugin's).
+    Season(Vec<String>),
+    /// Be out in one of these kinds of weather: Tempest's, or the game's `rain` and `thunderstorm`.
+    Weather(Vec<String>),
+    /// Look at one of the story's places from afar, through a spyglass.
+    Spy(String),
     /// What other plugins say a player did (`saga:did`): added up, or the most at once.
     Did { what: String, n: u32, most: bool },
     /// A level in a skill of the Skills plugin, or `total`, or `any`.
@@ -217,6 +225,16 @@ impl Task {
             "go" => Goal::Go(word(1)?, w.get(2).map_or(Ok(12), |_| number(2))?),
             "touch" => Goal::Touch(word(1)?),
             "adv" => Goal::Advancement(word(1)?),
+            "advs" => {
+                let (ids, n) = (list(&word(1)?), number(2)?);
+                if (ids.len() as u32) < n {
+                    return Err(bad("more than there are"));
+                }
+                Goal::Advancements(ids, n)
+            }
+            "season" => Goal::Season(list(&word(1)?)),
+            "weather" => Goal::Weather(list(&word(1)?)),
+            "spy" => Goal::Spy(word(1)?),
             "did" => Goal::Did { what: word(1)?, n: number(2)?, most: false },
             "most" => Goal::Did { what: word(1)?, n: number(2)?, most: true },
             "skill" => Goal::Skill(word(1)?, number(2)?),
@@ -265,7 +283,7 @@ impl Task {
     /// How many it takes.
     pub fn target(&self) -> u32 {
         match &self.goal {
-            Goal::Have(_, n) | Goal::Give(_, n, _) | Goal::Craft(_, n) | Goal::Eat(_, n) | Goal::Place(_, n) | Goal::Break(_, n) | Goal::Kill(_, n) | Goal::Skill(_, n) | Goal::Deed(_, n) | Goal::Biomes(n) | Goal::Echoes(n) | Goal::Favours(n) => *n,
+            Goal::Have(_, n) | Goal::Give(_, n, _) | Goal::Craft(_, n) | Goal::Eat(_, n) | Goal::Place(_, n) | Goal::Break(_, n) | Goal::Kill(_, n) | Goal::Skill(_, n) | Goal::Deed(_, n) | Goal::Advancements(_, n) | Goal::Biomes(n) | Goal::Echoes(n) | Goal::Favours(n) => *n,
             Goal::Did { n, .. } => *n,
             // In hundredths.
             Goal::Build(..) => 100,
@@ -305,6 +323,9 @@ fn own_plugin(goal: &Goal) -> Option<String> {
         Goal::Kill(Foe::Starred, _) => Some("uniquemobs".into()),
         Goal::Kill(Foe::Elite, _) => Some("emberdeep".into()),
         Goal::Beat(id) | Goal::Find(id) | Goal::Advancement(id) => of(id),
+        Goal::Advancements(ids, _) => all(ids),
+        Goal::Season(_) => Some("seasons".into()),
+        Goal::Weather(_) => Some("tempest".into()),
         Goal::Did { what, .. } => of(what),
         Goal::Skill(..) => Some("skills".into()),
         Goal::Deed(Deed::Stone, _) => Some("waystones".into()),
@@ -362,6 +383,10 @@ mod tests {
         assert!(t.counts(&|p| p == "create") && !t.counts(&|_| false));
         let t = Task::read("choose mercy spare=Let him go; fight=Stand your ground | Decide").unwrap();
         assert_eq!(t.goal, Goal::Choose("mercy".into(), vec![("spare".into(), "Let him go".into()), ("fight".into(), "Stand your ground".into())]));
+        let t = Task::read("advs townsfolk:found/a,townsfolk:found/b 2 | Both").unwrap();
+        assert_eq!((t.needs.as_ref().unwrap().0.as_str(), t.target()), ("townsfolk", 2));
+        assert_eq!(Task::read("!tempest weather rain | Get wet").unwrap().needs, Some(("tempest".into(), false)));
+        assert!(Task::read("advs a:b 2 | x").is_err());
         assert!(Task::read("dance | x").is_err() && Task::read("have bread 2 | x").is_err() && Task::read("talk maren").is_err());
     }
 

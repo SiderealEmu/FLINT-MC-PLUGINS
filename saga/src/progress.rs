@@ -12,6 +12,12 @@ pub trait World {
     fn runs(&self, plugin: &str) -> bool;
     fn holds(&self, items: &Items) -> u32;
     fn has_advancement(&self, id: &str) -> bool;
+    /// Which season it is, if anything has them.
+    fn season(&self) -> Option<String>;
+    /// What kinds of weather they are out in.
+    fn weather(&self) -> Vec<String>;
+    /// They look at one of the story's places through a spyglass, from afar.
+    fn spies(&self, site: &str) -> bool;
     /// A level of the Skills plugin; `any` is the best one, `total` all together.
     fn skill(&self, name: &str) -> u32;
     fn height(&self) -> i32;
@@ -128,6 +134,11 @@ impl Save {
             && q.after.iter().all(|a| self.past(a))
             && q.when.as_ref().is_none_or(|(k, v)| self.choices.get(k) == Some(v))
             && q.needs.iter().all(|n| runs(n))
+    }
+
+    /// Whether the story leads there next: a part of it that could begin, and was not left behind.
+    pub fn leads(&self, story: &Story, q: &Quest, runs: &dyn Fn(&str) -> bool) -> bool {
+        q.main() && !q.auto && self.may_begin(q, runs) && (!q.aside || self.chapter(story) <= q.chapter)
     }
 
     /// The chapter the player is in, from 1.
@@ -258,6 +269,10 @@ impl Save {
                     Goal::Advancement(id) => is(was > 0 || world.has_advancement(id)),
                     Goal::Beat(id) => is(was > 0 || id.split_once(':').is_some_and(|(by, b)| ["beaten", "beat"].iter().any(|w| world.has_advancement(&format!("{by}:{w}/{b}"))))),
                     Goal::Find(id) => is(was > 0 || id.split_once(':').is_some_and(|(by, p)| world.has_advancement(&format!("{by}:found/{p}")))),
+                    Goal::Advancements(ids, _) => cap(ids.iter().filter(|id| world.has_advancement(id)).count() as u32, t).max(was),
+                    Goal::Season(names) => is(was > 0 || world.season().is_some_and(|s| names.contains(&s))),
+                    Goal::Weather(kinds) => is(was > 0 || world.weather().iter().any(|w| kinds.contains(w))),
+                    Goal::Spy(site) => is(was > 0 || world.spies(site)),
                     Goal::Skill(name, _) => cap(world.skill(name), t).max(was),
                     Goal::Above(y) => is(world.dimension() == "minecraft:overworld" && world.height() >= *y),
                     Goal::Below(y) => is(world.dimension() == "minecraft:overworld" && world.height() <= *y),
@@ -366,7 +381,7 @@ impl Save {
             return;
         }
         let mut ids: Vec<&String> = self.active.keys().collect();
-        ids.sort_by_key(|id| !story.quest(id).is_some_and(Quest::main));
+        ids.sort_by_key(|id| story.quest(id).map_or(3, |q| if !q.main() { 2 } else { q.aside as u8 }));
         self.tracked = ids.first().map(|s| s.to_string());
     }
 }
@@ -444,6 +459,8 @@ mod tests {
         items: RefCell<BTreeMap<String, u32>>,
         plugins: Vec<&'static str>,
         built: std::cell::Cell<u32>,
+        season: RefCell<String>,
+        weather: RefCell<Vec<String>>,
     }
 
     impl World for Pretend {
@@ -454,6 +471,15 @@ mod tests {
             self.items.borrow().iter().filter(|(id, _)| items.holds(id, &|_, _| false)).map(|i| i.1).sum()
         }
         fn has_advancement(&self, _: &str) -> bool {
+            false
+        }
+        fn season(&self) -> Option<String> {
+            Some(self.season.borrow().clone())
+        }
+        fn weather(&self) -> Vec<String> {
+            self.weather.borrow().clone()
+        }
+        fn spies(&self, _: &str) -> bool {
             false
         }
         fn skill(&self, _: &str) -> u32 {
@@ -502,6 +528,91 @@ mod tests {
         auto = true
         steps = [["choose k x=X; y=Y | Pick"]]
     "#;
+
+    #[test]
+    fn the_story_does_not_go_back_for_what_is_beside_it() {
+        let mut story = Story::default();
+        story
+            .add(
+                r#"
+                [[chapter]]
+                title = "One"
+                about = ""
+                [[chapter]]
+                title = "Two"
+                about = ""
+                [[person]]
+                id = "ann"
+                name = "Ann"
+                line = ""
+                about = ""
+                posts = []
+                [[quest]]
+                id = "a"
+                title = "A"
+                chapter = 1
+                giver = "ann"
+                [[quest]]
+                id = "beside"
+                title = "Beside"
+                chapter = 1
+                aside = true
+                giver = "ann"
+                after = ["a"]
+                needs = ["farm"]
+                [[quest]]
+                id = "b"
+                title = "B"
+                chapter = 2
+                giver = "ann"
+                after = ["a"]
+            "#,
+            )
+            .unwrap();
+        assert!(story.problems().is_empty(), "{:?}", story.problems());
+        let leads = |s: &Save, farm: bool| story.quests.iter().filter(|q| s.leads(&story, q, &|p| farm && p == "farm")).map(|q| q.id.clone()).collect::<Vec<_>>();
+        let mut s = Save { done: ["a".to_string()].into(), ..Save::default() };
+        assert_eq!((leads(&s, true), leads(&s, false)), (vec!["beside".into(), "b".into()], vec!["b".to_string()]));
+        // Somebody who was past it before it came into the story.
+        s.done.insert("b".into());
+        assert!(leads(&s, true).is_empty());
+        assert_eq!(s.offers(&story, "ann", 0, &|_| true).len(), 1, "Ann still has it");
+        let mut waits = Story::default();
+        waits.add("[[chapter]]\ntitle = \"One\"\nabout = \"\"\n[[quest]]\nid = \"x\"\ntitle = \"X\"\nchapter = 1\naside = true\nauto = true\n[[quest]]\nid = \"y\"\ntitle = \"Y\"\nchapter = 1\nauto = true\nafter = [\"x\"]").unwrap();
+        assert_eq!(waits.problems().len(), 1);
+    }
+
+    #[test]
+    fn weather_and_seasons_count_once_they_were_there() {
+        let mut story = Story::default();
+        story.add("[[quest]]\nid = \"s\"\ntitle = \"S\"\nauto = true\nsteps = [[\"season winter | Winter\", \"weather hail,blizzard | A storm\"]]").unwrap();
+        let world = Pretend { plugins: vec!["seasons", "tempest"], ..Pretend::default() };
+        let mut s = Save::default();
+        *world.weather.borrow_mut() = vec!["rain".into(), "hail".into()];
+        s.begin(&story, "s", &world);
+        assert_eq!(s.active["s"].have, [0, 1]);
+        // It is over by the time winter comes.
+        world.weather.borrow_mut().clear();
+        *world.season.borrow_mut() = "winter".into();
+        s.look(&story, &world);
+        assert!(s.is_done("s"));
+        // Without either nobody waits for them.
+        let mut s = Save::default();
+        s.begin(&story, "s", &Pretend::default());
+        assert!(s.is_done("s"));
+    }
+
+    /// The main story as it was before other plugins' parts were added: whoever is in the middle of
+    /// a step finds what they did where it was.
+    #[test]
+    fn a_step_may_have_grown() {
+        let story = Story::load().unwrap();
+        let world = Pretend { plugins: vec!["wilderkin"], ..Pretend::default() };
+        let mut s = Save::default();
+        s.active.insert("twelve_lands".into(), Active { stage: 0, have: vec![7, 1, 2] });
+        s.look(&story, &world);
+        assert_eq!(s.active["twelve_lands"].have[1..], [1, 2, 0]);
+    }
 
     #[test]
     fn a_quest_goes_from_step_to_step() {

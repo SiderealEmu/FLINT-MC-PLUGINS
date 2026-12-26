@@ -13,7 +13,7 @@ offer = [
 ]
 yes = "I'll fill the pot"
 during = "Is that it for the pot? Is it? No. Well, off you go then."
-steps = [["give minecraft:carrot,minecraft:potato,minecraft:beetroot 12 nell | Bring Nell 12 vegetables", "give minecraft:beef,minecraft:mutton,minecraft:porkchop,minecraft:chicken,minecraft:rabbit 6 nell | Bring Nell 6 pieces of raw meat"]]
+steps = [["give minecraft:carrot,minecraft:potato,minecraft:beetroot,homegrown:onion,homegrown:leek,homegrown:cabbage,homegrown:tomato,homegrown:corn,homegrown:kale 12 nell | Bring Nell 12 vegetables", "give minecraft:beef,minecraft:mutton,minecraft:porkchop,minecraft:chicken,minecraft:rabbit 6 nell | Bring Nell 6 pieces of raw meat"]]
 done = [
   "Lovely. Lovely! Hands OFF, it wants four hours. ... Oh, go on. One spoon. Blow on it!",
 ]

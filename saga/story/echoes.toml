@@ -110,3 +110,13 @@
 "lastlight:unwritten_archive" = { line = 'A broom. Then a page. Then the broom again.', sound = "minecraft:item.brush.brushing.generic" }
 "lastlight:shattered_court" = { line = '"How lovely." "How lovely." "How lovely."', who = "wm" }
 "lastlight:starfall_crown" = { line = "\"And where do they go when it's morning?\" \"I don't know. Nobody ever asked.\"", who = "cw" }
+"caldera:volcano" = { line = '"Is it asleep?" "It is if we whisper."', who = "cm" }
+"caldera:lesser_volcano" = { line = '"Best place in the valley for eggs. You just put them down. Go on, feel it."', who = "w" }
+"caldera:volcano_island" = { line = "\"That wasn't there yesterday.\" \"Don't be daft. ...Was it?\"", who = "mm" }
+"townsfolk:oakstead_outpost" = { line = '"What are we guarding?" "Us." "From who?" "...Us, mostly."', who = "mm" }
+"townsfolk:frosthold_outpost" = { line = "\"You have the blanket.\" \"No, you have it.\" \"Then nobody's having it, and we're both idiots.\"", who = "mw" }
+"townsfolk:sunmarket_outpost" = { line = '"Four days, and he sold me the same water twice. Lovely man."', who = "m" }
+"townsfolk:petalbrook_outpost" = { line = "\"I'm sweeping them up.\" \"There'll be more tomorrow.\" \"I know. I like it.\"", who = "wm" }
+"townsfolk:mirefoot_outpost" = { line = '"That one is a frog. That one is a frog. That one is my boot."', who = "c" }
+"townsfolk:saltquay_outpost" = { line = "\"You can see her sail from here. When she comes. You'd see it from here.\"", who = "w" }
+"townsfolk:palewatch_outpost" = { line = "\"Keep the lamp up.\" \"There's nobody coming.\" \"That's who it's for.\"", who = "wm" }
