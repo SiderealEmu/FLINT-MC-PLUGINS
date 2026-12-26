@@ -41,7 +41,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives | 2 |
 | [`powderkeg`](powderkeg) | Muskets, pistols and blunderbusses, cannons, mortars and rocket racks you aim by looking, grenades, powder kegs and fuses, with smoke made of blocks; the guns work aboard ships too | 4 |
 | [`saga`](saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin | 5 |
-| [`seasons`](seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | 5 |
+| [`seasons`](seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | 4 |
 | [`skills`](skills) | mcMMO-style skills: 19 skills that level as you play, with perks, timed abilities, parties and leaderboards | 3 |
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels | 5 |
 | [`tempest`](tempest) | Weather that is somewhere: storms that form, drift and pass, with wind, fog, hail, blizzards, sandstorms and tornadoes, a weather vane and a barometer | 5 |
