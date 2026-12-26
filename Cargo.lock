@@ -180,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "earshot"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flint-plugin 0.130.0",
  "impact",
@@ -454,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.36"
+version = "0.1.37"
 dependencies = [
  "flint-plugin 0.67.0",
  "impact",
