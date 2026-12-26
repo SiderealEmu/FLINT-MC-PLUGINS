@@ -13,6 +13,8 @@ use flint_plugin::{FollowedBlock, warn};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
+/// The land is seen to in a step of its own each second, not in one in which everybody's air is as well.
+const SECOND: u64 = 10;
 /// The weather there is, which belongs to the world.
 const SKY: &str = "sky";
 /// Players this near each other share their weather when it comes to making it.
@@ -39,10 +41,14 @@ pub struct Tempest {
     /// Places other plugins want to stay whole.
     spare: HashMap<String, Vec<Spare>>,
     people: HashMap<i32, Person>,
+    /// Where those in the overworld were when all were last asked for.
+    out: Vec<Location>,
     bolts: Bolts,
     snow: Snow,
     twisters: HashMap<u64, Twister>,
     tools: Tools,
+    /// Clicks are told of.
+    clicks: bool,
     base: f64,
     spawn: Location,
     griefing: bool,
@@ -185,10 +191,9 @@ impl Tempest {
     }
 
     /// Every second, while anybody is there to have weather.
-    fn second(&mut self, now: u64, folk: &[Player]) {
+    fn second(&mut self, now: u64) {
         self.sky.pass(1.0);
-        let out: Vec<Location> = folk.iter().filter(|p| p.location.dimension == Dimension::Overworld).map(|p| p.location).collect();
-        let groups = crowd::groups(&out, TOGETHER);
+        let groups = crowd::groups(&self.out, TOGETHER);
         self.go_on_showing(now);
         if self.show.is_none() {
             self.form(&groups);
@@ -197,7 +202,7 @@ impl Tempest {
         if now / 20 % 2 == 0 {
             self.publish(now, false);
         }
-        let close = crowd::groups(&out, 48.0);
+        let close = crowd::groups(&self.out, 48.0);
         for (at, r) in &close {
             let biome = server::biome(at.block());
             let (land, winter) = (climate(&biome), self.winter(&biome));
@@ -378,6 +383,7 @@ impl Plugin for Tempest {
             }
         }
         Tools::follow()?;
+        server::hear("on_interact", false)?;
         server::schedule(1, 1);
         let mut t = Tempest {
             cfg,
@@ -388,10 +394,12 @@ impl Plugin for Tempest {
             ash: HashMap::new(),
             spare: HashMap::new(),
             people: HashMap::new(),
+            out: Vec::new(),
             bolts: Bolts::new(),
             snow: Snow::load(),
             twisters: HashMap::new(),
             tools: Tools::default(),
+            clicks: false,
             base: CLOUDS,
             spawn: server::spawn_location(),
             griefing: true,
@@ -429,15 +437,22 @@ impl Plugin for Tempest {
     fn on_timer(&mut self, _task: u32) -> Outcome {
         self.steps += 1;
         let now = self.steps;
-        let folk = if now % feel::BEAT.min(funnel::BEAT) == 0 { server::online_players() } else { return Outcome::Allow };
-        if folk.is_empty() {
-            return Outcome::Allow;
+        let (second, feels) = (now % 20 == SECOND, now % feel::BEAT == 0);
+        let spins = now % funnel::BEAT == 0 && (!self.twisters.is_empty() || self.sky.storms.iter().any(|s| s.kind == Kind::Tornado));
+        let folk = if second || feels || spins { server::online_players() } else { Vec::new() };
+        if second || feels || spins {
+            self.out = folk.iter().filter(|p| p.location.dimension == Dimension::Overworld).map(|p| p.location).collect();
+            if folk.is_empty() {
+                return Outcome::Allow;
+            }
         }
-        if now % 20 == 0 {
-            self.second(now, &folk);
+        if second {
+            self.second(now);
         }
-        self.spin(now, &folk);
-        if now % feel::BEAT == 0 {
+        if spins {
+            self.spin(now, &folk);
+        }
+        if feels {
             self.feel(now, &folk);
             let spare: Vec<Spare> = self.spare.values().flatten().copied().collect();
             let (cfg, spawn) = (&self.cfg, &self.spawn);
@@ -447,9 +462,9 @@ impl Plugin for Tempest {
                 self.devil = (now < until).then_some((at.offset(0.12, 0.0, 0.05), until));
             }
         }
-        if self.cfg.leaves && now % trees::BEAT == 0 {
-            let out: Vec<Location> = folk.iter().filter(|p| p.location.dimension == Dimension::Overworld).map(|p| p.location).collect();
-            trees::beat(&crowd::groups(&out, 16.0), &self.season, &self.sky, &mut self.dice);
+        // Halfway between two looks at the players, so that not all falls into one step.
+        if self.cfg.leaves && now % trees::BEAT == trees::BEAT / 2 && !self.out.is_empty() {
+            trees::beat(&crowd::groups(&self.out, 16.0), &self.season, &self.sky, &mut self.dice);
         }
         Outcome::Allow
     }
@@ -503,6 +518,14 @@ impl Plugin for Tempest {
 
     fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
         blocks.iter().for_each(|b| self.tools.news(b));
+        // Clicks matter only while there is a vane or a barometer anywhere.
+        let any = self.tools.any();
+        if any != self.clicks {
+            match server::hear("on_interact", any) {
+                Ok(()) => self.clicks = any,
+                Err(e) => warn!("vanes and barometers may not answer: {e}"),
+            }
+        }
         Outcome::Allow
     }
 

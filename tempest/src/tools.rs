@@ -14,8 +14,8 @@ const AHEAD: f64 = 480.0;
 
 #[derive(Default)]
 pub struct Tools {
-    vanes: HashMap<(i32, i32, i32), (BlockPos, Option<i32>, f32, u8)>,
-    glasses: HashMap<(i32, i32, i32), (BlockPos, u8)>,
+    vanes: HashMap<BlockPos, (Option<i32>, f32, u8)>,
+    glasses: HashMap<BlockPos, u8>,
 }
 
 /// Which way wind comes from, as people say it.
@@ -60,29 +60,34 @@ impl Tools {
     }
 
     pub fn news(&mut self, b: &FollowedBlock) {
-        let key = (b.pos.x, b.pos.y, b.pos.z);
+        let key = b.pos;
         let here = matches!(b.news, BlockNews::Here | BlockNews::Turned);
         if id_of(&b.block) == VANE {
             match self.vanes.remove(&key) {
-                Some((_, Some(arrow), ..)) if !here => _ = server::remove_entity(arrow),
+                Some((Some(arrow), ..)) if !here => _ = server::remove_entity(arrow),
                 Some(old) if here => _ = self.vanes.insert(key, old),
-                _ if here => _ = self.vanes.insert(key, (b.pos, None, -1.0, 0)),
+                _ if here => _ = self.vanes.insert(key, (None, -1.0, 0)),
                 _ => {}
             }
         } else if here {
-            self.glasses.entry(key).or_insert((b.pos, 255));
+            self.glasses.entry(key).or_insert(255);
         } else {
             self.glasses.remove(&key);
         }
     }
 
+    /// Whether there is one of them in the land that is in play.
+    pub fn any(&self) -> bool {
+        !self.vanes.is_empty() || !self.glasses.is_empty()
+    }
+
     pub fn clear(&mut self) {
-        self.vanes.drain().for_each(|(_, v)| _ = v.1.map(server::remove_entity));
+        self.vanes.drain().for_each(|(_, v)| _ = v.0.map(server::remove_entity));
     }
 
     /// Every second.
     pub fn beat(&mut self, sky: &Sky, season: &Season, now: u64) {
-        for (pos, arrow, heading, power) in self.vanes.values_mut() {
+        for (pos, (arrow, heading, power)) in &mut self.vanes {
             let c = pos.center();
             let fair = pos.dimension == Dimension::Overworld;
             let wind = if fair { sky.wind_at(c.x, c.z) } else { Wind::default() };
@@ -106,7 +111,7 @@ impl Tools {
                 *power = now;
             }
         }
-        for (pos, power) in self.glasses.values_mut() {
+        for (pos, power) in &mut self.glasses {
             // A few each second are plenty.
             if (pos.x as u64 ^ pos.z as u64 ^ now / 20) % 5 != 0 && *power != 255 {
                 continue;
@@ -133,9 +138,8 @@ impl Tools {
 
     /// Somebody asks one of them. False when it is neither.
     pub fn asked(&self, p: &Player, pos: BlockPos, sky: &Sky, season: &Season) -> bool {
-        let known = (pos.x, pos.y, pos.z);
-        // Most clicks are at something else: those in the overworld are known without a look.
-        if pos.dimension == Dimension::Overworld && !self.vanes.contains_key(&known) && !self.glasses.contains_key(&known) {
+        // Most clicks are at something else, which is known without a look.
+        if !self.vanes.contains_key(&pos) && !self.glasses.contains_key(&pos) {
             return false;
         }
         let id = server::get_block(pos);
