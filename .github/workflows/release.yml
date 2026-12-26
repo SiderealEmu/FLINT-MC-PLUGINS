@@ -47,8 +47,7 @@ jobs:
       # farsight: until Bedrock's spyglass has been tried on a device.
       # earshot: until Wilson has decided about sounds made from the game's own.
       # wilderkin: until Wilson has seen the animals on a server.
-      # powderkeg: until Wilson has seen it.
-      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin powderkeg
+      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # None now.
