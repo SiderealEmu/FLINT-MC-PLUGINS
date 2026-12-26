@@ -248,7 +248,8 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
   diagonal) or three. Operators: `/create mirror <0-4>`.
 - **Diving gear:** wear a backtank as a chestplate and a diving helmet, and you breathe
   under water from the backtank's air (one unit a second; netherite gear also keeps you
-  from burning in lava). Use a backtank on a block to set it down: driven from below it
+  from burning in lava). You see the helmet from inside: a round window through the copper
+  one, a wide one through netherite (an addition of ours; not in Create). Use a backtank on a block to set it down: driven from below it
   fills with air (900 at most), faster the faster it turns; break it to take it back with
   its air.
 - **Linked controller:** use it on a redstone link, then press a button (forward, back,

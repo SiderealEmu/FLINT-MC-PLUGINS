@@ -92,14 +92,14 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.15"
+version = "0.1.16"
 dependencies = [
- "crowd-115",
- "dims-115",
- "flint-plugin 0.115.0",
+ "crowd-129",
+ "dims-129",
+ "flint-plugin 0.129.0",
  "impact",
- "panels-115",
- "worlds-115",
+ "panels-129",
+ "worlds-129",
 ]
 
 [[package]]
@@ -128,6 +128,13 @@ name = "crowd-126"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.126.0",
+]
+
+[[package]]
+name = "crowd-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -169,6 +176,13 @@ name = "dims-126"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.126.0",
+]
+
+[[package]]
+name = "dims-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -255,20 +269,20 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fathoms"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
- "crowd",
- "dims",
- "flint-plugin 0.67.0",
+ "crowd-129",
+ "dims-129",
+ "flint-plugin 0.129.0",
  "impact",
- "panels",
+ "panels-129",
  "seas",
  "serde",
  "serde_json",
- "sight",
- "titles",
+ "sight-129",
+ "titles-129",
  "toml",
- "worlds",
+ "worlds-129",
 ]
 
 [[package]]
@@ -399,6 +413,14 @@ dependencies = [
 name = "flint-plugin"
 version = "0.128.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=4e4ee789e3c42a2cc0949f3f2665d10046f3f494#4e4ee789e3c42a2cc0949f3f2665d10046f3f494"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.129.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8#07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8"
 dependencies = [
  "wit-bindgen",
 ]
@@ -691,6 +713,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "panels-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
+ "serde_json",
+]
+
+[[package]]
 name = "panels-newer"
 version = "0.1.0"
 dependencies = [
@@ -877,6 +907,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sight-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
+]
+
+[[package]]
 name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -974,6 +1011,13 @@ name = "titles-126"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.126.0",
+]
+
+[[package]]
+name = "titles-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
@@ -1272,6 +1316,13 @@ name = "worlds-126"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.126.0",
+]
+
+[[package]]
+name = "worlds-129"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.129.0",
 ]
 
 [[package]]
