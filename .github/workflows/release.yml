@@ -48,8 +48,7 @@ jobs:
       # wilderkin: until Wilson has seen the animals on a server.
       # broadside: until Wilson has seen the ships on a server. Its crews keep their places aboard only from Flint
       # c279e6ec on, which FLINT_TESTED does not have yet.
-      # gravestones: until Wilson has seen them on a server.
-      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin broadside gravestones
+      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin broadside
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # None now.
