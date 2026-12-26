@@ -4,7 +4,7 @@ Eighty-two animals that the game does not have, in the lands they belong to, and
 milk them. Shapes, pictures and movements are our own. Java and Bedrock players see and do the same,
 with nothing to install.
 
-It needs a Flint server with plugin API 0.115.
+It needs a Flint server with plugin API 0.126.
 
 ## Who lives where
 

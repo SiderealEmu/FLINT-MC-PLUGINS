@@ -52,7 +52,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), spiders, creepers and undead with shapes and tricks of their own, mini-bosses with gear, traits and loot, and a giant spider | 3 |
 | [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals | 3 |
 | [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is | 2 |
-| [`wilderkin`](wilderkin) | Eighty-two new animals in the lands they belong to, from deer, boars and elephants to a griffin: feed, befriend, brush, ride and breed them, have them do tricks, and note down each one you meet | 4 |
+| [`wilderkin`](wilderkin) | Eighty-two new animals in the lands they belong to, from deer, boars and elephants to a griffin: feed, befriend, brush, ride and breed them, have them do tricks, and note down each one you meet | 2 |
 | [`wildlands`](wildlands) | 94 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves | 3 |
 
 The impact says how heavy a plugin is on a server, from 1 (next to nothing) to 10 (very heavy).
@@ -71,7 +71,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.134, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` and `heft` for 0.119, `torchlight` and `cumulus` for 0.113, and `create`, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115 (as are `homegrown` and `wilderkin`), `caldera`, `compendium` and `lastlight` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
+`skills`, `skywright` and `waystones` for 0.115 (as is `homegrown`), `caldera`, `compendium`, `lastlight` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And

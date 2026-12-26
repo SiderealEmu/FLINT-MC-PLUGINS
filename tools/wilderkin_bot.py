@@ -243,6 +243,14 @@ def care(g):
     g.use(0.8)
     expect(len(g.op.opened()) > n, "the field notes open")
     g.op.close()
+    g.fresh()
+    g.bring("bison", away=8)
+    g.hold("minecraft:spyglass")
+    g.op.pk.clear()
+    g.op.use_item(0, 6)
+    g.op.pump(0.5)
+    said = re.sub("§.", "", " ".join(bars(g.op)))
+    expect("New in your field notes: Bison" in said, f"one seen through a spyglass goes into them ({said})")
 
 
 def moods(g):
