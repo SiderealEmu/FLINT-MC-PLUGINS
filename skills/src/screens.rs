@@ -399,7 +399,7 @@ fn help_panel() -> Panel {
         vec![
             row("star", "Levels", "Use a skill and it grows", "Each card says what its skill grows by."),
             row("gem", "Perks", "They work by themselves", "A skill's page says what each does for you right now."),
-            row("bolt", "Abilities", "Right-click readies a tool", "Then use it within four seconds. On Bedrock you can also sneak twice quickly."),
+            row("bolt", "Abilities", "Right-click readies a tool", "Then use it within four seconds. On Bedrock you can also stand still and sneak twice quickly."),
             row("repair", "Repair and Salvage", "On blocks of iron and gold", "Use worn gear on a block of iron to repair it, on one of gold to take it apart."),
             row("people", "Parties", "Friends share experience", "They have to be near. /p <message> talks to them, /ptp <player> visits them."),
             row("list", "In chat", "/skills stats, /mining", "/skills help lists all the commands."),

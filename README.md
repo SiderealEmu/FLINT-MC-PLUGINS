@@ -73,7 +73,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.134, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` and `heft` for 0.119, `torchlight` and `cumulus` for 0.113, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115 (as is `homegrown`), `armsmaster`, `broadside`, `caldera`, `compendium`, `emberdeep`, `guide`, `landmarks`, `lastlight`, `powderkeg` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.135.
+`skywright` and `waystones` for 0.115 (as is `homegrown`), `armsmaster`, `broadside`, `caldera`, `compendium`, `emberdeep`, `guide`, `landmarks`, `lastlight`, `powderkeg`, `skills` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.135.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
@@ -153,5 +153,5 @@ Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes,
 `tools/armsmaster_bot.py` (and `tools/armsmaster_bedrock.js`) for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/earshot_bot.py` (and `tools/earshot_bedrock.js`) for Earshot, `tools/seasons_bot.py` (and `tools/seasons_bedrock.js`) for Seasons, `tools/cumulus_bedrock.js` for Cumulus, `tools/farsight_bot.py` (and `tools/farsight_bedrock.js`) for Farsight, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/homegrown_bot.py` (and `tools/homegrown_bedrock.js`) for Homegrown, `tools/handiwork_bot.py` for Handiwork, `tools/wilderkin_bot.py` (and `tools/wilderkin_bedrock.js`) for Wilderkin, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,
 `tools/compendium_bot.py` (and `tools/compendium_bedrock.js` for a Bedrock player) for
 Compendium, and
-`tools/skills_bedrock.js` for the screens of Skills on Bedrock, `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
+`tools/skills_bedrock.js` for the screens of Skills on Bedrock and readying a tool there, `tools/skills_bot.py` for Skills, where fourteen bots mine, fight, fish and brew at the same
 time.

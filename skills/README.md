@@ -25,7 +25,9 @@ menu of items. Anyone can choose that menu with `/skills plain`, and the owner f
 with `drawn_screens = false`. How the screens are made: [`panels`](../panels).
 
 **Abilities.** Right-click with the tool in hand to ready it, then use it within four
-seconds. (Bedrock players can also sneak twice quickly.)
+seconds. (Bedrock players can also sneak twice quickly; on a controller or a touch
+screen, where sneaking is a switch, that is on and off again. Beside Armsmaster they stand still for it:
+with a direction held it is a roll.)
 
 | Ability | Tool | What it does |
 |---|---|---|
