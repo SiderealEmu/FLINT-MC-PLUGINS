@@ -74,6 +74,10 @@ impl Plugin for Armsmaster {
         let config = Config::load()?;
         permission::declare(ADMIN, "Take any weapon from the armoury, change the plugin's settings", 2)?;
         Command::new("armsmaster").description("The armoury: every kind of weapon and how it fights").usage("/armsmaster [give <weapon> [player] | reload]").alias("arms").register()?;
+        // Everybody else's clicks and blows on blocks are none of its business, and hearing of them costs more than its own.
+        for event in ["on_interact", "on_block_hit", "on_item_release"] {
+            server::hear_with(event, &["armsmaster:*"])?;
+        }
         server::schedule(1, 1);
         let rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         Ok(Armsmaster { fight: Fight::new(config, rng), beat: 0, menus: HashMap::new() })
