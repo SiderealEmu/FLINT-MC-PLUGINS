@@ -105,11 +105,18 @@ def main():
     expect(snowy() == 0, "summer has no snow")
 
     season("set winter 50", 6.0)
+    # By the torch, where none falls: this could be fresh snow, had nobody seen who put it there.
+    run(f"tp {NAME} 8.5 {Y + 1} 10.5", f"fill 8 {Y} 9 11 {Y} 11 air", f"setblock 10 {Y} 10 torch", f"clear {NAME}", f"give {NAME} snow", wait=0.5)
+    op.use_on(10, Y - 1, 11)
+    op.pump(0.5)
+    placed = there(10, Y, 11, "snow")
+    run(f"tp {NAME} 0.5 {Y + 6} 0.5")
     season("set spring 0")
     some = snowy()
     season("set spring 50", 6.0)
     expect(0 < some < len(SPOTS) and snowy() == 0, f"it melts little by little ({some}, {snowy()})")
     expect(there(7, Y - 1, 7, "grass_block[snowy=false]"), "the grass is green again")
+    expect(placed and there(10, Y, 11, "snow"), f"snow that a player put down stays ({placed})")
     expect(there(-10, Y, 3, "snow") and there(-11, Y, 3, "snow_block"), "snow that was there before stays")
 
     # The calendar.

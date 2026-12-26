@@ -1,6 +1,6 @@
 [package]
 name = "seasons"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Spring, summer, autumn and winter: grass, leaves, snow, ice and crops change through the year, where the climate has seasons"
 authors = ["Flint MC plugins"]
