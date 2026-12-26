@@ -296,7 +296,9 @@ pub struct Store {
     /// of these: views only take over what is new since they last looked.
     news: Vec<Key>,
     dropped: usize,
-    /// What `missing` said in this tick, by the section in the middle, for the next who stands there.
+    /// The sections round which nothing is to be read, and until when that is so for sure, unless something
+    /// is put, changes or is forgotten; and what `missing` said in this tick, for the next who stands there.
+    whole: ByNumbers<Key, u64>,
     said: ByNumbers<Key, Rc<[C]>>,
     said_at: u64,
 }
@@ -305,6 +307,8 @@ pub struct Store {
 const AGAIN: u64 = 20;
 /// How long one is kept that nobody is near to.
 const KEPT: u64 = 1200;
+/// How often it is noted at least that a section is of use.
+const NOTED: u64 = 100;
 /// So much news is kept. Who missed more than that puts the view together anew.
 const NEWS: usize = 1024;
 
@@ -345,6 +349,7 @@ impl Store {
     /// Blocks changed in a chunk.
     pub fn changed(&mut self, dim: u32, x: i32, z: i32) {
         self.said.clear();
+        self.whole.retain(|(d, c), _| *d != dim || (c[0] - x).abs() > SIDE || (c[2] - z).abs() > SIDE);
         for (k, s) in &mut self.known {
             s.old |= k.0 == dim && k.1[0] == x && k.1[2] == z;
         }
@@ -353,6 +358,9 @@ impl Store {
     /// The columns of sections (`UP` below and above) round an ear that are to be read, the nearest first.
     pub fn missing(&mut self, dim: u32, ear: P, now: u64) -> Rc<[C]> {
         let middle = section(block(ear));
+        if self.whole.get(&(dim, middle)).is_some_and(|until| now < *until) {
+            return Rc::default();
+        }
         if self.said_at != now {
             self.said.clear();
             self.said_at = now;
@@ -361,6 +369,7 @@ impl Store {
             return all.clone();
         }
         let mut all = Vec::new();
+        let mut until = now + NOTED;
         for z in -SIDE..=SIDE {
             for x in -SIDE..=SIDE {
                 // (All three of them, as each is noted to be of use.)
@@ -369,6 +378,9 @@ impl Store {
                     let k = self.known.get_mut(&(dim, [middle[0] + x, middle[1] + y, middle[2] + z]));
                     good &= k.is_some_and(|k| {
                         k.used = now;
+                        if k.old {
+                            until = until.min(k.read + AGAIN);
+                        }
                         !k.old || k.read + AGAIN > now
                     });
                 }
@@ -376,6 +388,9 @@ impl Store {
                     all.push([middle[0] + x, middle[1], middle[2] + z]);
                 }
             }
+        }
+        if all.is_empty() {
+            self.whole.insert((dim, middle), until);
         }
         all.sort_by_key(|c| (c[0] - middle[0]).pow(2) + (c[2] - middle[2]).pow(2));
         let all: Rc<[C]> = all.into();
@@ -431,6 +446,7 @@ impl Store {
         let gone: Vec<Key> = self.known.extract_if(|_, k| k.used + KEPT <= now).map(|(key, _)| key).collect();
         gone.into_iter().for_each(|key| self.note(key));
         self.said.clear();
+        self.whole.clear();
     }
 }
 
@@ -492,6 +508,46 @@ pub mod tests {
         assert!(s.version > v && s.view(0, ear).open([20, 70, 5]) && !s.view(0, ear).open([5, 70, 5]));
         s.tidy(5000);
         assert_eq!(s.missing(0, ear, 5000).len(), 25);
+    }
+
+    #[test]
+    fn nothing_that_is_to_be_read_is_overlooked() {
+        // One store remembers where nothing is missing, the other is made to look each time.
+        let (mut s, mut plain) = (Store::default(), Store::default());
+        let mut n = 7u64;
+        let mut any = |to: u64| {
+            n = n.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(11);
+            (n >> 33) % to
+        };
+        let (mut found, mut whole) = (0, 0);
+        for now in (0..20_000).step_by(5) {
+            for s in [&mut s, &mut plain] {
+                if now % 1000 == 995 {
+                    s.tidy(now);
+                }
+            }
+            if any(3) == 0 {
+                let (dim, x, z) = (any(2) as u32, any(12) as i32 - 6, any(12) as i32 - 6);
+                s.changed(dim, x, z);
+                plain.changed(dim, x, z);
+            }
+            for _ in 0..4 {
+                let (dim, ear) = (any(2) as u32, [any(3) as f64 * 16.0, 72.0, any(2) as f64 * 16.0]);
+                plain.whole.clear();
+                let all = plain.missing(dim, ear, now);
+                assert_eq!(s.missing(dim, ear, now), all, "{now}");
+                whole += all.is_empty() as u32;
+                for c in all.iter().take(3) {
+                    found += 1;
+                    for y in -UP..=UP {
+                        for s in [&mut s, &mut plain] {
+                            s.put(dim, [c[0], c[1] + y, c[2]], &[0; CELLS], now);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(found > 300 && whole > 5000, "{found} {whole}");
     }
 
     #[test]
