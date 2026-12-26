@@ -25,6 +25,8 @@ pub struct Landmarks {
     beat: u64,
     /// Who wears the whole relic set.
     clad: HashSet<i32>,
+    /// Whether Flint tells of damage to players: only while somebody wears that set.
+    hears_falls: bool,
     /// The place each player's pathfinder is set to.
     ways: HashMap<i32, usize>,
     /// Open pathfinder menus: the player's, and the group it shows (none: the groups).
@@ -32,6 +34,8 @@ pub struct Landmarks {
     works: Works,
     mender: Mender,
     rng: Rng,
+    /// Where lodestones stand in the land in play, as Flint tells (`on_followed_blocks`): any may be a seal.
+    lodestones: HashSet<BlockPos>,
 }
 
 /// Blocks that do something of their own when they are used.
@@ -41,6 +45,13 @@ fn has_a_use(block: &str) -> bool {
     ["chest", "barrel", "door", "gate", "button", "lever", "table", "furnace", "smoker", "anvil", "bed", "shulker_box", "hopper", "dispenser", "dropper", "crafter", "stand", "lectern", "grindstone", "loom", "stonecutter", "beacon", "anchor", "bell", "cauldron", "pot", "jukebox", "shelf", "sign"]
         .iter()
         .any(|w| id.ends_with(w))
+}
+
+/// Clicks and dug blocks matter with our own things in the hand, and with anything at all (`all`)
+/// only while there is a lodestone somewhere that may be a seal.
+fn hear_clicks(all: bool) -> Result<(), String> {
+    server::hear_with("on_interact", if all { &[] } else { &["landmarks:*"] })?;
+    server::hear_with("on_block_break", if all { &[] } else { &["landmarks:kings_pick"] })
 }
 
 impl Plugin for Landmarks {
@@ -86,7 +97,11 @@ impl Plugin for Landmarks {
         server::schedule(BEAT, BEAT);
         let mut rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         let own = Rng::new(rng.next());
-        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), ways: HashMap::new(), menus: HashMap::new(), works: Works { fresh: true }, mender: Mender::default(), rng: own };
+        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), hears_falls: false, ways: HashMap::new(), menus: HashMap::new(), works: Works { fresh: true }, mender: Mender::default(), rng: own, lodestones: HashSet::new() };
+        server::follow_blocks(&["minecraft:lodestone"], false)?;
+        hear_clicks(false)?;
+        // Falls matter only to those in the whole set (`look_at_players`).
+        server::hear("on_damage", false)?;
         plugin.tell_maps();
         Ok(plugin)
     }
@@ -106,6 +121,22 @@ impl Plugin for Landmarks {
     fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
         if topic == "maps:ready" {
             self.tell_maps();
+        }
+        Outcome::Allow
+    }
+
+    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
+        let any = !self.lodestones.is_empty();
+        for b in blocks {
+            match b.news {
+                BlockNews::Here | BlockNews::Turned => self.lodestones.insert(b.pos),
+                BlockNews::Gone | BlockNews::Away => self.lodestones.remove(&b.pos),
+            };
+        }
+        if any == self.lodestones.is_empty()
+            && let Err(e) = hear_clicks(!any)
+        {
+            log(LogLevel::Warn, &format!("the seals may not hear who touches them: {e}"));
         }
         Outcome::Allow
     }
@@ -654,6 +685,13 @@ impl Landmarks {
             }
             if p.held_item.as_ref().is_some_and(|i| i.id == "landmarks:tidecaller") {
                 p.add_effect("minecraft:water_breathing", 5, 0);
+            }
+        }
+        let worn = !self.clad.is_empty();
+        if worn != self.hears_falls {
+            match server::hear("on_damage", worn) {
+                Ok(()) => self.hears_falls = worn,
+                Err(e) => log(LogLevel::Warn, &format!("the relic set may not soften falls: {e}")),
             }
         }
     }

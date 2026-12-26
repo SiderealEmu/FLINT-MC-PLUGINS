@@ -10,6 +10,7 @@ It is an original design: no part of it comes from another mod or data pack.
 
 ## Before you start
 
+- It needs a Flint server with plugin API 0.126.
 - Places are made in land where nobody has been yet. Chunks that exist stay as they are.
 - It works beside plugins that change the land (Pangaea, Wildlands): places ask for biomes by
   what they are like, new ones included, and stand on whatever ground there is.
