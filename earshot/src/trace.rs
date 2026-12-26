@@ -7,6 +7,7 @@
 use crate::land::{C, Land, P, VIEW, block, len, sub};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
+use std::sync::LazyLock;
 
 /// So many decibels are a wall. Less is a fence, a few leaves, a corner that is just grazed.
 pub const WALL: f32 = 2.5;
@@ -136,27 +137,25 @@ const BOUNCES: usize = 6;
 /// A ray that meets nothing for so long is gone.
 const GONE: f64 = 40.0;
 
+/// Where the rays go first: evenly over a ball.
+static WAYS: LazyLock<[P; RAYS]> = LazyLock::new(|| {
+    std::array::from_fn(|i| {
+        let y = 1.0 - (2 * i + 1) as f64 / RAYS as f64;
+        let turn = i as f64 * 2.399_963_229_7;
+        let r = (1.0 - y * y).sqrt();
+        [r * turn.cos(), y, r * turn.sin()]
+    })
+});
+
 /// Sends out rays that bounce off what they meet.
 pub fn room(land: &Land, ear: P) -> Room {
     let (mut way_all, mut hits, mut swallowed, mut gone) = (0.0, 0.0, 0.0, 0.0);
     let mut walls = Vec::new();
-    for i in 0..RAYS {
-        // Evenly over a ball.
-        let y = 1.0 - (2 * i + 1) as f64 / RAYS as f64;
-        let turn = i as f64 * 2.399_963_229_7;
-        let r = (1.0 - y * y).sqrt();
-        let (mut at, mut way) = (ear, [r * turn.cos(), y, r * turn.sin()]);
+    for first in WAYS.iter() {
+        let (mut at, mut way) = (ear, *first);
         let mut left = 1.0;
         for bounce in 0..BOUNCES {
-            let mut met = None;
-            land.walk(at, way, GONE, |_, s, near, _, axis| {
-                if s.open || near == 0.0 {
-                    return false;
-                }
-                met = Some((s, near, axis));
-                true
-            });
-            let Some((s, near, axis)) = met else {
+            let Some((s, near, axis)) = land.meets(at, way, GONE) else {
                 // Out into the open: all of it is lost.
                 way_all += GONE * left;
                 swallowed += left;
@@ -172,7 +171,7 @@ pub fn room(land: &Land, ear: P) -> Room {
                 at[k] += way[k] * (near - 1e-4);
             }
             // (Not the floor and the ceiling right there.)
-            if bounce == 0 && s.swallows < 0.3 && near > 1.5 && y.abs() < 0.8 {
+            if bounce == 0 && s.swallows < 0.3 && near > 1.5 && first[1].abs() < 0.8 {
                 walls.push(at);
             }
             way[axis] = -way[axis];

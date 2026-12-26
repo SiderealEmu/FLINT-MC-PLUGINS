@@ -3,7 +3,7 @@
 //! fit waits, and is heard as the game has it until then.
 
 use crate::blocks::stuff;
-use crate::land::{C, Land, P, Store, UP, block, len, sub};
+use crate::land::{ByNumbers, C, Land, P, Store, UP, block, len, sub};
 use crate::trace::{self, Finder, Hearing, Play, Room};
 use flint_plugin::BlockArea;
 use flint_plugin::prelude::*;
@@ -44,13 +44,16 @@ fn knocks(sound: &str) -> bool {
 struct Ear {
     dim: u32,
     land: Land,
-    /// The store's version when the land was put together, and when it was looked whether all is there.
+    /// The store's version and how much news it had when the land was put together, and when it was looked
+    /// whether all is there.
     version: u64,
+    told: usize,
     looked: u64,
     room: Room,
-    /// Where and when that was worked out.
+    /// Where and when that was worked out, and whether the land has been the same ever since.
     at: P,
     made: Option<u64>,
+    same: bool,
 }
 
 /// Something to be played later.
@@ -75,8 +78,8 @@ pub struct Engine {
     /// How low and how high each dimension goes, and up to where its changes are known.
     heights: HashMap<u32, (i32, i32)>,
     changes: HashMap<u32, u64>,
-    ears: HashMap<i32, Ear>,
-    ways: HashMap<(u32, C, C), Way>,
+    ears: ByNumbers<i32, Ear>,
+    ways: ByNumbers<(u32, C, C), Way>,
     finder: Finder,
     later: Vec<Later>,
     /// What is left of this tick's work.
@@ -147,7 +150,7 @@ impl Engine {
                 }
                 self.changes.insert(dim, news.upto);
             }
-            for c in self.store.missing(dim, ear, now) {
+            for &c in self.store.missing(dim, ear, now).iter() {
                 if self.left[0] == 0 {
                     all = false;
                     break;
@@ -156,23 +159,27 @@ impl Engine {
                 self.read(ears.dimension, c, now);
             }
         }
-        let version = self.store.version;
-        let e = match self.ears.remove(&player).filter(|e| e.dim == dim) {
-            Some(mut e) => {
-                if e.version != version || e.land.middle != block(ear).map(|v| v >> 4) {
-                    (e.land, e.version) = (self.store.view(dim, ear), version);
-                }
-                e
-            }
-            None => Ear { dim, land: self.store.view(dim, ear), version, looked: 0, room: Room::default(), at: ear, made: None },
-        };
-        let e = self.ears.entry(player).insert_entry(e).into_mut();
+        let (version, told) = (self.store.version, self.store.told());
+        let new = || Ear { dim, land: self.store.view(dim, ear), version, told, looked: 0, room: Room::default(), at: ear, made: None, same: false };
+        let e = self.ears.entry(player).or_insert_with(new);
+        if e.dim != dim {
+            *e = new();
+        } else if e.land.middle != block(ear).map(|v| v >> 4) {
+            (e.land, e.version, e.told, e.same) = (self.store.view(dim, ear), version, told, false);
+        } else if e.version != version {
+            e.same &= !self.store.renew(dim, &mut e.land, e.told);
+            (e.version, e.told) = (version, told);
+        }
         if looked + LOOK <= now || !all {
             e.looked = if all { now } else { 0 };
         }
         if self.left[1] > 0 && e.made.is_none_or(|t| t + GOOD <= now || len(sub(e.at, ear)) > 2.0) {
             self.left[1] -= 1;
-            (e.room, e.at, e.made) = (trace::room(&e.land, ear), ear, Some(now));
+            // (For somebody who stands still among blocks that stay it would only come out the same again.)
+            if !e.same || e.at != ear {
+                (e.room, e.at, e.same) = (trace::room(&e.land, ear), ear, true);
+            }
+            e.made = Some(now);
         }
     }
 
@@ -233,8 +240,8 @@ impl Engine {
         for h in hearers {
             self.listen(h.player, &h.ears);
         }
-        let ears: HashMap<i32, &Location> = hearers.iter().map(|h| (h.player, &h.ears)).collect();
-        let mut echoes: HashMap<i32, usize> = HashMap::new();
+        let ears: ByNumbers<i32, &Location> = hearers.iter().map(|h| (h.player, &h.ears)).collect();
+        let mut echoes: ByNumbers<i32, usize> = ByNumbers::default();
         let mut out = Vec::new();
         for (i, s) in (0u32..).zip(sounds) {
             let p = [s.at.x, s.at.y, s.at.z];
