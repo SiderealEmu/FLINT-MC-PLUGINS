@@ -14,7 +14,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 
 | Plugin | What it is | Impact |
 |---|---|---|
-| [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places | 3 |
+| [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places | 1 |
 | [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it | 1 |
 | [`byways`](byways) | Chance encounters on the road: 41 people, animals and odd things that call out to you, each with its own rules and end, and 17 more at the places of the other plugins, like the crew of a ghost ship | 2 |
 | [`caldera`](caldera) | Volcanoes that sleep and wake: an eruption that grows until a great blast, smoke over all the land, a flying rock as large as a house, and lava that finds its way down the mountain and burns what is in it | 5 |
@@ -72,7 +72,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.134, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` and `heft` for 0.119, `torchlight` and `cumulus` for 0.113, `essentials`,
-`skills`, `skywright` and `waystones` for 0.115 (as are `homegrown` and `wilderkin`), `caldera`, `compendium`, `emberdeep`, `lastlight` and `powderkeg` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.135.
+`skills`, `skywright` and `waystones` for 0.115 (as are `homegrown` and `wilderkin`), `armsmaster`, `caldera`, `compendium`, `emberdeep`, `lastlight` and `powderkeg` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.135.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And

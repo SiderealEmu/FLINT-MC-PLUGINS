@@ -76,6 +76,6 @@ Without those plugins a few of the game's rarest chests hold famous ones.
 - `tools/armsmaster_bot.py` fights on a running server.
 - The Skills plugin counts these weapons by its own list (`skills/src/items.rs`).
 
-It needs plugin API 0.63 (`on_blow`, animations of players, and how items lie in the hand).
+It needs a Flint server with plugin API 0.126.
 Bedrock's sneak-twice also readies a tool of the Skills plugin; the two do not get in each
 other's way.
