@@ -9,6 +9,7 @@ It is an original design: no part of it comes from another mod or data pack.
 
 ## Before you start
 
+- It needs a Flint server with plugin API 0.126.
 - The dragon, her island, the exit portal, the gateways and the End cities stay the game's
   own. The land within about 1,000 blocks of the middle is block for block what it was.
 - The new land is made where nobody has been yet. Chunks that exist stay as they are, with a

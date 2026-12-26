@@ -186,7 +186,7 @@ impl Flung {
             for s in &p.seen {
                 let Some(g) = plume.groups.iter().find(|g| g.id == s.group) else { continue };
                 let size = p.size * if g.far && !p.boulder { 1.35 } else { 1.0 };
-                s.entities.iter().flatten().for_each(|e| g.glide(*e, to, s.stands, turn, size, then - age));
+                s.entities.iter().flatten().for_each(|e| g.glide(*e, to, s.stands, Some(turn), size, then - age));
             }
         }
         self.pieces.retain(|p| {
