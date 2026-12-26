@@ -3,7 +3,7 @@ name = "Broadside: a friendly ship"
 about = "A trader to go aboard and talk to"
 look = "Stand on a boat or a shore with open sea in front of you. A trader turns up. Swim or row to her, climb the steps on her side, and speak to the captain by the wheel (the one with the hat)."
 start = ["/broadside clear", "/broadside spawn trader 30"]
-stop = ["/broadside clear"]
+stop = ["broadside clear"]
 [[ask]]
 name = "Look"
 about = "How do the ship and her people look?"
