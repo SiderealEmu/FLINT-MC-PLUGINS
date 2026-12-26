@@ -21,7 +21,7 @@ pub async fn kite(s: Stage) -> bool {
     let downwind = (-wx).atan2(wz).to_degrees();
     let sail = [s.block("red_wool", s.at().offset(0.0, 9.0, 0.0), [0.9, 1.1, 0.08]), s.block("yellow_wool", s.at().offset(0.0, 9.0, 0.0), [0.55, 0.7, 0.12])];
     let tail: Vec<Who> = (0..4).map(|k| s.block(["blue_wool", "yellow_wool"][k % 2], s.at().offset(0.0, 8.0, 0.0), [0.22, 0.12, 0.08])).collect();
-    let line: Vec<Who> = (0..10).map(|_| s.block("white_wool", s.at().offset(0.0, 5.0, 0.0), [0.05; 3])).collect();
+    let line: Vec<Who> = (0..14).map(|_| s.block("white_wool", s.at().offset(0.0, 5.0, 0.0), [0.08; 3])).collect();
     // Where the kite is, for whoever holds the string.
     let fly = {
         let (tail, line) = (tail.clone(), line.clone());
@@ -38,7 +38,7 @@ pub async fn kite(s: Stage) -> bool {
                 s.move_to(*w, Location { yaw: 0.0, ..l });
             }
             for (n, w) in line.iter().enumerate() {
-                let f = (n as f64 + 0.5) / 10.0;
+                let f = (n as f64 + 1.5) / 15.0;
                 let sag = (f * (1.0 - f)) * 2.2;
                 s.move_to(*w, Location { yaw: 0.0, pitch: 0.0, ..hand.offset((k.x - hand.x) * f, (k.y - 0.5 - hand.y) * f - sag, (k.z - hand.z) * f) });
             }
@@ -567,6 +567,7 @@ pub async fn bottle(s: Stage) -> bool {
     {
         let (at, what) = (at.clone(), what.clone());
         let mut k = 0u32;
+        let seat = s.p().location.y;
         s.every(2, move |s| {
             k += 1;
             let p = s.p().location;
@@ -574,11 +575,11 @@ pub async fn bottle(s: Stage) -> bool {
             let gap = flat(&l, &p);
             let l = if gap > 2.8 { along(&l, facing(&l, &p) as f64, (gap - 2.7).min(0.55)) } else { l };
             // (A boat on a wave lifts whoever sits in it.)
-            let y = l.y + ((p.y - 0.2).clamp(sea.y - 2.0, sea.y + 4.0) - l.y) * 0.3;
+            let y = l.y + ((sea.y + p.y - seat).clamp(sea.y - 2.0, sea.y + 4.0) - l.y) * 0.3;
             let l = Location { y, yaw: 0.0, pitch: 0.0, ..l };
             at.set(l);
             let (glass, grip) = what.get();
-            s.move_to(glass, Location { yaw: k as f32 * 2.0, ..l.offset(0.0, 0.3 + (k as f64 * 0.16).sin() * 0.08, 0.0) });
+            s.move_to(glass, Location { yaw: k as f32 * 2.0, ..l.offset(0.0, 0.12 + (k as f64 * 0.16).sin() * 0.08, 0.0) });
             s.move_to(grip, l.offset(0.0, -0.1, 0.0));
         });
     }
@@ -658,7 +659,13 @@ pub async fn lights_out(s: Stage) -> bool {
         let (dx, dz) = (hit.x - hit.x.round(), hit.z - hit.z.round());
         let face = if dx.abs() < dz.abs() { if to.x > 0.0 { 90.0 } else { -90.0 } } else if to.z > 0.0 { 180.0 } else { 0.0 };
         let l = along(&Location { x: hit.x, y: hit.y, z: hit.z, yaw: 0.0, pitch: 0.0, ..me }, face, 0.06);
-        if walls.iter().all(|w| flat(&w.0, &l) > 3.6) {
+        // Room for all of it, on both sides.
+        let whole = [-0.95, 0.95].iter().all(|x| {
+            let end = put(&Location { yaw: face as f32, ..l }, *x, 0.0, 0.0);
+            let to = Vec3::new(end.x - eye.x, 0.0, end.z - eye.z);
+            server::raycast(eye, to, 16.0, RayStops::BLOCKS, Some(s.player())).is_some_and(|h| (h.x - end.x).hypot(h.z - end.z) < 0.4)
+        });
+        if whole && walls.iter().all(|w| flat(&w.0, &l) > 3.6) {
             walls.push((l, face));
         }
         if walls.len() == 3 {

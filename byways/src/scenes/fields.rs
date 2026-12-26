@@ -182,7 +182,7 @@ pub async fn soup(s: Stage) -> bool {
     let table = s.on(2.6, 0.0);
     let mut things = Vec::new();
     for (n, (id, name, ..)) in pantry.iter().enumerate() {
-        let l = put(&Location { yaw: s.at().yaw, ..table }, n as f64 * 0.75 - 1.1, 0.0, if n % 2 == 0 { 0.2 } else { -0.35 });
+        let l = put(&Location { yaw: s.at().yaw, ..table }, n as f64 * 0.74 - 1.1, 0.0, 0.0);
         s.block("spruce_planks", l, [0.74, 0.7, 0.74]);
         let on = l.offset(0.0, 0.95, 0.0);
         let thing = s.item(&format!("homegrown:{id}"), Location { yaw: s.at().yaw, ..on }, 0.55, false);
@@ -443,14 +443,17 @@ pub async fn last_leaf(s: Stage) -> bool {
     let foot = s.at();
     // An old tree, nearly bare.
     s.block("dark_oak_wood", foot, [0.9, 5.2, 0.9]);
-    for (turn, high, long) in [(20.0, 3.6, 2.6), (140.0, 4.3, 2.8), (255.0, 3.9, 3.0), (320.0, 5.0, 2.0), (80.0, 5.0, 1.9)] {
-        let end = along(&foot, turn, long);
-        for k in 1..=6 {
-            let f = k as f64 / 6.0;
-            let l = along(&foot, turn, long * f).offset(0.0, high + f * f * 1.4, 0.0);
-            s.block("dark_oak_wood", l, [0.42 - f * 0.22, 0.42 - f * 0.2, 0.42 - f * 0.22]);
-        }
-        s.block(["orange_terracotta", "red_terracotta", "yellow_terracotta"][s.below(3)], end.offset(0.0, high + 1.6, 0.0), [0.4, 0.1, 0.4]);
+    for (n, (turn, high, long, lean)) in [(0.0, 3.5, 3.0, 0.5f64), (90.0, 4.1, 2.6, 0.7), (180.0, 3.9, 3.2, 0.45), (270.0, 4.5, 2.2, 0.8)].into_iter().enumerate() {
+        let yaw = foot.yaw as f64 + turn;
+        let reach = long / 2.0 * lean.cos();
+        let out = along(&foot, yaw, reach + 0.2).offset(0.0, high + long / 2.0 * lean.sin(), 0.0);
+        // A thick part, and a thinner one that goes on more steeply.
+        let along_x = (out.x - foot.x).abs() > (out.z - foot.z).abs();
+        let size = |long: f64, thick: f64| if along_x { [long, thick, thick] } else { [thick, thick, long] };
+        s.leaning("dark_oak_wood", out, size(long, 0.42), lean, (out, foot));
+        let twig = along(&foot, yaw, reach * 2.0 + 0.45).offset(0.0, high + long * lean.sin() + 0.35, 0.0);
+        s.leaning("dark_oak_wood", twig, size(1.5, 0.2), lean + 0.35, (twig, foot));
+        s.block(["orange_terracotta", "red_terracotta", "yellow_terracotta"][n % 3], along(&foot, yaw, reach * 2.0 + 0.9).offset(0.0, high + long * lean.sin() + 0.75, 0.0), [0.42, 0.09, 0.42]);
     }
     let wren = s.person("wren", "Wren", s.on(2.6, 2.2));
     if !s.hail(wren, &["Don't tread on them! You have to CATCH them!", "Oh, that was a good one! Did you see that one?"], 6.5, 1_100).await {

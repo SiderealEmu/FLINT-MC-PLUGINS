@@ -58,6 +58,8 @@ pub async fn cannonball(s: Stage) -> bool {
         // One stands at the muzzle, and comes back there if one wanders off.
         let muzzle = Location { yaw: way as f32, pitch: -30.0, ..along(&gun, way, 0.9).offset(0.0, 1.25, 0.0) };
         let stool = s.block("spruce_planks", Location { yaw: 0.0, pitch: 0.0, ..muzzle.offset(0.0, -0.2, 0.0) }, [0.9, 0.18, 0.9]);
+        server::teleport(s.player(), Location { pitch: 8.0, ..muzzle });
+        s.wait(2).await;
         let seat = s.seat(Who(s.player()), muzzle.offset(0.0, 0.1, 0.0));
         s.events();
         let t0 = s.now();
@@ -96,13 +98,19 @@ pub async fn cannonball(s: Stage) -> bool {
         let flat_speed = (far - 0.9) * 0.09;
         server::set_velocity(id, Vec3::new(to.x * flat_speed, 1.55, to.z * flat_speed));
         s.sound("entity.firework_rocket.launch", &muzzle, 2.0, 0.7);
-        let mut rose = false;
+        // At the top it is seen to that one comes down where the powder said: every client flies a little differently.
+        let goal = along(&gun, way, far);
+        let (mut high, mut falls) = (f64::MIN, false);
         s.until(200, || {
             let p = s.p().location;
             if s.now() % 4 == 0 {
                 s.dust("campfire_cosy_smoke", &p, 2, 0.1, 0.01);
             }
-            rose |= p.y > gun.y + 4.0;
+            if !falls && p.y > gun.y + 4.0 && p.y < high {
+                falls = true;
+                server::set_velocity(id, Vec3::new((goal.x - p.x) * 0.096, -0.1, (goal.z - p.z) * 0.096));
+            }
+            high = high.max(p.y);
             s.now() > t1 + 24 && (server::on_ground(id) || p.y < gun.y - 8.0)
         })
         .await;
@@ -110,7 +118,6 @@ pub async fn cannonball(s: Stage) -> bool {
         let miss = flat(&l, &mark);
         s.dust("block{block_state:\"minecraft:hay_block\"}", &l, 40, 0.6, 0.2);
         s.sound("block.grass.fall", &l, 1.6, 0.6);
-        let _ = rose;
         if miss <= 2.6 {
             for k in 0..3 {
                 s.sound("entity.firework_rocket.blast", &mark, 2.0, 0.9 + k as f32 * 0.15);
@@ -176,7 +183,7 @@ pub async fn fuse(s: Stage) -> bool {
                 .collect()
         })
         .collect();
-    let grains: Vec<Vec<Who>> = trails.iter().map(|t| t.iter().map(|l| s.block("black_concrete_powder", l.offset(0.0, 0.01, 0.0), [0.34, 0.05, 0.34])).collect()).collect();
+    let grains: Vec<Vec<Who>> = trails.iter().map(|t| t.iter().map(|l| s.block("black_concrete_powder", l.offset(0.0, 0.01, 0.0), [0.5, 0.05, 0.5])).collect()).collect();
     if !s.hail(ignaz, &["Lovely day! Come and sit down! Mind the powder!", "I wouldn't stand there! Or there!"], 11.0, 1_100).await {
         return false;
     }
@@ -276,7 +283,7 @@ pub async fn neighbours(s: Stage) -> bool {
     s.reach(120.0);
     // The other one lives across the way, in plain sight.
     let eye = s.at().offset(0.0, 1.6, 0.0);
-    let far = [52.0, 46.0, 40.0, 34.0].into_iter().flat_map(|f| (0..12).map(move |k| (f, k as f64 * 30.0))).find_map(|(f, turn)| {
+    let far = [52.0, 46.0, 40.0, 34.0].into_iter().flat_map(|f| [55.0, -55.0, 75.0, -75.0, 100.0, -100.0, 35.0, -35.0].map(|t| (f, t))).find_map(|(f, turn)| {
         let l = along(&s.at(), s.at().yaw as f64 + 180.0 + turn, f);
         let g = land::ground(l.dimension, l.x.floor() as i32, l.z.floor() as i32).filter(|g| !g.built)?;
         let l = Location { y: (g.y + 1) as f64, ..l };
@@ -290,7 +297,12 @@ pub async fn neighbours(s: Stage) -> bool {
     let post = Location { yaw: 0.0, ..put(&over, 1.6, 0.0, 0.2) };
     s.block("oak_fence", post, [1.0, 2.0, 1.0]);
     let board = post.offset(0.0, 2.3, 0.0);
-    let sign = |text: &str| s.words(text, board, 1.0);
+    let sign = |text: &str| {
+        let on = s.words(text, board, 1.0);
+        // Letters on brown wood.
+        let _ = server::merge_entity_data(on.0, "{background:-9745877}");
+        on
+    };
     let old = s.person("albrecht", "Albrecht", s.on(0.0, 0.0));
     if !s.hail(old, &["You've got young eyes! Come here!", "What's he say? What's he SAY?"], 6.0, 1_100).await {
         return false;
