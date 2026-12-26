@@ -58,6 +58,8 @@ pub struct Lastlight {
     asked: HashMap<u32, (usize, Location, Ask)>,
     /// What the monsters that struck somebody are, as they strike again and again.
     strikers: HashMap<i32, Striker>,
+    /// Where lodestones stand in the land in play, as Flint tells (`on_followed_blocks`): any may be a seal.
+    lodestones: HashSet<BlockPos>,
 }
 
 /// What matters of a monster when it strikes.
@@ -74,6 +76,13 @@ fn has_a_use(block: &str) -> bool {
     ["chest", "barrel", "door", "gate", "button", "lever", "table", "furnace", "smoker", "anvil", "bed", "shulker_box", "hopper", "dispenser", "dropper", "crafter", "stand", "lectern", "grindstone", "loom", "stonecutter", "beacon", "anchor", "bell", "cauldron", "pot", "jukebox", "shelf", "sign"]
         .iter()
         .any(|w| id.ends_with(w))
+}
+
+/// Clicks and dug blocks matter with our own things in the hand, and with anything at all (`all`)
+/// only while there is a lodestone somewhere that may be a seal.
+fn hear_clicks(all: bool) -> Result<(), String> {
+    server::hear_with("on_interact", if all { &[] } else { &["lastlight:*"] })?;
+    server::hear_with("on_block_break", if all { &[] } else { &["lastlight:star_pick"] })
 }
 
 /// Tell the campaign (and whoever else listens) what a player did.
@@ -147,7 +156,10 @@ impl Plugin for Lastlight {
             menus: HashSet::new(),
             asked: HashMap::new(),
             strikers: HashMap::new(),
+            lodestones: HashSet::new(),
         };
+        server::follow_blocks(&["minecraft:lodestone"], false)?;
+        hear_clicks(false)?;
         plugin.tell_maps();
         Ok(plugin)
     }
@@ -176,6 +188,22 @@ impl Plugin for Lastlight {
             _ => {}
         }
         Outcome::Allow // Who answers `Unhandled` is not asked again.
+    }
+
+    fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
+        let any = !self.lodestones.is_empty();
+        for b in blocks {
+            match b.news {
+                BlockNews::Here | BlockNews::Turned => self.lodestones.insert(b.pos),
+                BlockNews::Gone | BlockNews::Away => self.lodestones.remove(&b.pos),
+            };
+        }
+        if any == self.lodestones.is_empty()
+            && let Err(e) = hear_clicks(!any)
+        {
+            log(LogLevel::Warn, &format!("the seals may not hear who touches them: {e}"));
+        }
+        Outcome::Allow
     }
 
     // ---------- places ----------
@@ -354,10 +382,7 @@ impl Plugin for Lastlight {
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         // A compass is for the stone itself, and who sneaks wants to build.
         let touches = hand == Hand::MainHand && !player.sneaking && item.as_ref().is_none_or(|i| i.id != "minecraft:compass");
-        // Every block anybody places comes by here, so the server is asked only where it matters.
-        let ours = item.as_ref().is_some_and(|i| i.id.starts_with("lastlight:"));
-        let clicked = block.filter(|_| touches || ours).map(server::get_block);
-        if let Some(pos) = block.filter(|_| touches && clicked.as_deref() == Some("minecraft:lodestone"))
+        if let Some(pos) = block.filter(|pos| touches && self.lodestones.contains(pos))
             && self.fight.touch_seal(&player, pos)
         {
             return Outcome::Cancel;
@@ -367,7 +392,7 @@ impl Plugin for Lastlight {
         if name == "starfall_bow" && player.game_mode != GameMode::Creative && !has_arrow(&player) {
             return Outcome::Cancel;
         }
-        if clicked.as_deref().is_some_and(has_a_use) || server::item_cooldown(player.id, &item.id) > 0 {
+        if block.is_some_and(|pos| has_a_use(&server::get_block(pos))) || server::item_cooldown(player.id, &item.id) > 0 {
             return Outcome::Allow;
         }
         let Some(rest) = self.power(&player, name) else { return Outcome::Allow };

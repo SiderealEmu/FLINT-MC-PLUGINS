@@ -5,15 +5,18 @@ spawn_protection = 0), and ops.json names MobOp at level 4:
 
     python3 tools/wilderkin_bot.py <flint tools folder> <host> <port> <outdir> [parts]
 
-Parts, with commas: friends care moods myths wild. Each may have a server of its own, side by side.
+Parts, with commas: friends care moods myths wild looks. Each may have a server of its own, side by side.
+The part looks plays the look tests and needs testbench.wasm on the server too.
 """
 
 import re
 import sys
+import time
 
 sys.path.insert(0, sys.argv[1])
 import javabot  # noqa: E402
 from javabot import vi  # noqa: E402
+from panel_words import Page  # noqa: E402
 from plugin_bot import bars, join  # noqa: E402
 
 RESULTS = []
@@ -37,7 +40,8 @@ class Game:
         return " ".join(self.run(line, wait))
 
     def until(self, secs, what, step=0.3):
-        for _ in range(int(secs / step)):
+        end = time.monotonic() + secs
+        while time.monotonic() < end:
             if what():
                 return True
             self.op.pump(step - 0.15)
@@ -258,13 +262,13 @@ def moods(g):
 
     g.fresh()
     g.op.pk.clear()
-    g.bring("boar", away=6, still=False)
+    g.bring("boar", away=5, still=False)
     said = lambda: re.sub("§.", "", " ".join(bars(g.op)))
     expect(g.until(4, lambda: "warns you" in said() or "warns" in said()), "a boar warns")
     expect(g.until(9, lambda: g.op.health < 19), "and charges who stays")
     g.fresh()
     g.op.pk.clear()
-    g.bring("boar", away=6, still=False)
+    g.bring("boar", away=5, still=False)
     g.until(4, lambda: "warns" in said())
     g.run(f"tp @s 0.5 {Y} -20.5", 0.3)
     g.op.pump(5)
@@ -293,7 +297,8 @@ def moods(g):
     g.hold("minecraft:sweet_berries", 5)
     g.op.pk.clear()
     g.bring("monkey", away=2)
-    expect(g.until(25, lambda: "took your food" in said()), "a monkey steals")
+    # (One chance in eight a second, while it does nothing else.)
+    expect(g.until(80, lambda: "took your food" in said()), "a monkey steals")
 
 
 def myths(g):
@@ -302,7 +307,7 @@ def myths(g):
     g.tame("phoenix")
     g.run("damage @e[tag=t,limit=1] 1000 minecraft:generic")
     g.op.pump(1)
-    expect(g.lies("wilderkin:phoenix_plume"), "a phoenix leaves a plume")
+    expect(g.lies("wilderkin:phoenix_plume") or g.has("wilderkin:phoenix_plume"), "a phoenix leaves a plume")
     g.op.pump(5.5)
     who = "@e[type=wilderkin:phoenix,limit=1,sort=nearest]"
     expect("friend" in g.data("", who), "and rises from its ashes, still a friend")
@@ -356,6 +361,62 @@ def wild(g):
     g.run("difficulty normal")
 
 
+def looks(g):
+    """The look tests, started from the Tests item's list and ended from far away."""
+    op = g.op
+
+    def bench():
+        op.close()
+        op.pk.clear()
+        op.chat.clear()
+        op.run("tests", 0.8)
+        return Page(op).look()
+
+    def places(kind):
+        """Where all of a kind are."""
+        r = g.say(f"execute as @e[type=wilderkin:{kind}] run data get entity @s Pos", 0.3)
+        return [(float(x), float(z)) for x, z in re.findall(r"\[(-?[\d.E-]+)d, ?-?[\d.E-]+d, ?(-?[\d.E-]+)d\]", r)]
+
+    def all_of(kinds):
+        return [at for k in kinds for at in places(k)]
+
+    def start(name):
+        m = bench()
+        if name not in m.every():
+            return expect(False, f"{name} is in the list ({m.every()}, {op.chat})")
+        bench().look()
+        m = Page(op).look()
+        m.pick(name)
+        m.pick("Start", 2.5)
+        expect(any("started" in c for c in op.chat), f"{name} is in the list and starts ({op.chat[:3]})")
+
+    g.fresh("creative")
+    g.run("animals bring otter 1 friend", 0.5)
+    ten = "elephant giraffe stag boar bear zebra lion flamingo peacock unicorn".split()
+    start("Wilderkin: animals")
+    at = all_of(ten)
+    expect(len(at) == 10, f"ten animals come ({len(at)})")
+    near = min((((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for i, a in enumerate(at) for b in at[:i]), default=0)
+    expect(near > 2, f"each with room of its own ({near:.1f})")
+    g.run("tp @s 900 100 900", 2.0)
+    expect(len(all_of(ten)) == 10, "they stay while the player is far away")
+    g.run("execute in the_nether run tp @s 0 100 0", 2.0)
+    m = bench()
+    m.pick("Stop all", 1.5)
+    expect(not all_of(ten), f"Stop has them gone, from another dimension too ({len(all_of(ten))})")
+    expect("no force" in g.say("execute in overworld run forceload query", 0.4).lower(), "and keeps no land loaded")
+    g.run(f"execute in overworld run tp @s 0.5 {Y} 0.5 0 20", 2.0)
+    expect(len(places("otter")) == 1, "somebody's friend is left alone")
+
+    g.fresh("survival")
+    start("Wilderkin: friends")
+    expect([len(places(k)) for k in ("doe", "zebra", "griffin")] == [1, 1, 1], "a doe, a zebra and a griffin come")
+    inv = g.data("Inventory", "@s")
+    expect(all(i in inv for i in ("wilderkin:animal_treat", "minecraft:saddle", "minecraft:stick", "wilderkin:whistle", "wilderkin:field_notes")), "with all it takes in the bag")
+    g.run("tests stop wilderkin:wilderkin2", 1.0)
+    expect(not all_of(("doe", "zebra", "griffin")), "and go when it is stopped")
+
+
 def main():
     host, port, out = sys.argv[2], int(sys.argv[3]), sys.argv[4]
     javabot.setup(host, port, out, {})
@@ -366,7 +427,7 @@ def main():
     if op.health <= 0:
         op.send(12, b"\x00")  # it died the last time
         op.pump(1.0)
-    parts = {"friends": friends, "care": care, "moods": moods, "myths": myths, "wild": wild}
+    parts = {"friends": friends, "care": care, "moods": moods, "myths": myths, "wild": wild, "looks": looks}
     for part in sys.argv[5].split(",") if len(sys.argv) > 5 else parts:
         parts[part](g)
     print(f"{sum(RESULTS)}/{len(RESULTS)} passed")

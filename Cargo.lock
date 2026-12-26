@@ -124,6 +124,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "crowd-126"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
+]
+
+[[package]]
 name = "cumulus"
 version = "0.1.1"
 dependencies = [
@@ -155,6 +162,13 @@ name = "dims-115"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.115.0",
+]
+
+[[package]]
+name = "dims-126"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
 ]
 
 [[package]]
@@ -558,18 +572,18 @@ dependencies = [
 
 [[package]]
 name = "lastlight"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
- "crowd",
- "dims",
- "flint-plugin 0.67.0",
+ "crowd-126",
+ "dims-126",
+ "flint-plugin 0.126.0",
  "impact",
- "panels",
+ "panels-126",
  "serde",
- "sight",
- "titles",
+ "sight-126",
+ "titles-126",
  "toml",
- "worlds",
+ "worlds-126",
 ]
 
 [[package]]
@@ -845,6 +859,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sight-126"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
+]
+
+[[package]]
 name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -934,6 +955,13 @@ name = "titles-115"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.115.0",
+]
+
+[[package]]
+name = "titles-126"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
 ]
 
 [[package]]
@@ -1086,7 +1114,7 @@ dependencies = [
 
 [[package]]
 name = "wilderkin"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "crowd-115",
  "feats-115",
@@ -1225,6 +1253,13 @@ name = "worlds-115"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.115.0",
+]
+
+[[package]]
+name = "worlds-126"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.126.0",
 ]
 
 [[package]]

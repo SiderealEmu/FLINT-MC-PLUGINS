@@ -121,13 +121,12 @@ pub struct Wild {
     /// Whether the rules of the world were read once.
     looked: bool,
     calm: bool,
-    spawns: bool,
     night: bool,
 }
 
 impl Wild {
     pub fn new(cfg: Config, seed: u64) -> Wild {
-        Wild { cfg, rng: Rng::new(seed), wits: HashMap::new(), guests: HashSet::new(), looked: false, calm: false, spawns: true, night: false }
+        Wild { cfg, rng: Rng::new(seed), wits: HashMap::new(), guests: HashSet::new(), looked: false, calm: false, night: false }
     }
 
     /// The wits of an animal, new ones if it was not met before.
@@ -141,7 +140,6 @@ impl Wild {
     pub fn beat(&mut self, now: u64, players: &[Player], sky: &Sky) {
         if now % 600 < BEAT || !std::mem::replace(&mut self.looked, true) {
             self.calm = peaceful();
-            self.spawns = server::game_rule("spawn_mobs").as_deref() != Some("false");
             self.sweep(players, now);
         }
         self.night = is_night();
@@ -161,7 +159,7 @@ impl Wild {
                 }
             }
         }
-        if self.spawns && self.cfg.animals > 0.0 && now % (2 * BEAT) < BEAT {
+        if self.cfg.animals > 0.0 && now % (2 * BEAT) < BEAT && !here.is_empty() && server::game_rule("spawn_mobs").as_deref() != Some("false") {
             let mut crowds: Vec<Crowd> = crowd::balls(&places, COUNTS).into_iter().map(|ball| Crowd { ball, ours: None }).collect();
             for p in here {
                 self.bring(p, &mut crowds, sky);
@@ -306,7 +304,8 @@ impl Wild {
     /// It stays, whoever is near or not.
     pub fn keep(&mut self, id: i32) {
         self.guests.remove(&id);
-        let _ = server::set_saved(id, true);
+        let of_test = server::get_entity(id).and_then(|e| e.data("brought")).is_some_and(|b| b == crate::plugin::TEST);
+        let _ = server::set_saved(id, !of_test);
         let _ = server::set_stays(id, true);
     }
 
