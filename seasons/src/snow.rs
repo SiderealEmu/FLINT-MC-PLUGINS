@@ -90,7 +90,6 @@ pub fn sort(state: &str) -> Option<Sort> {
 /// A chunk as the server gives it. Places are `x + z * 16 + (y - min_y) * 256`.
 pub struct Land<'a> {
     pub min_y: i32,
-    pub palette: &'a [String],
     pub sorts: &'a [Sort],
     pub blocks: &'a [u16],
     pub light: &'a [u8],
@@ -108,8 +107,9 @@ impl Land<'_> {
         self.place(i, y).map_or(Sort::Air, |p| self.sorts[self.blocks[p] as usize])
     }
 
-    fn name(&self, i: usize, y: i32) -> &str {
-        self.place(i, y).map_or("minecraft:air", |p| &self.palette[self.blocks[p] as usize])
+    /// The block there, as it looks with snow on it or without.
+    fn turned(&self, i: usize, y: i32, snowy: bool) -> Put {
+        self.place(i, y).map_or(Put::Air, |p| Put::Turned(self.blocks[p], snowy))
     }
 
     /// The light of lamps and fire.
@@ -128,8 +128,32 @@ impl Land<'_> {
     }
 }
 
-/// A block to put: column, height and state.
-pub type Change = (usize, i32, String);
+/// A block that is put somewhere.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Put {
+    Air,
+    Water,
+    Ice,
+    Snow,
+    /// The block with this number in the chunk's palette, as it looks with snow on it or without.
+    Turned(u16, bool),
+}
+
+impl Put {
+    pub fn state(self, palette: &[String]) -> String {
+        match self {
+            Put::Air => "minecraft:air".into(),
+            Put::Water => "minecraft:water".into(),
+            Put::Ice => "minecraft:ice".into(),
+            Put::Snow => "minecraft:snow[layers=1]".into(),
+            Put::Turned(n, true) => palette[n as usize].replace("snowy=false", "snowy=true"),
+            Put::Turned(n, false) => palette[n as usize].replace("snowy=true", "snowy=false"),
+        }
+    }
+}
+
+/// A block to put: column, height and what.
+pub type Change = (usize, i32, Put);
 
 /// A number from 0 to 99 for every column of the world, the same each year.
 fn chance(x: i32, z: i32) -> u32 {
@@ -164,13 +188,13 @@ pub fn work(land: &Land, x: i32, z: i32, stage: Stage, k: &Keep, ice: bool) -> V
             }
             match s {
                 Sort::Snow(_) if !has(i) => {
-                    out.push((i, y, "minecraft:air".into()));
+                    out.push((i, y, Put::Air));
                     if land.sort(i, y - 1) == Sort::Bears(true) {
-                        out.push((i, y - 1, land.name(i, y - 1).replace("snowy=true", "snowy=false")));
+                        out.push((i, y - 1, land.turned(i, y - 1, false)));
                     }
                 }
                 // (Ice with nothing below it is somebody's roof.)
-                Sort::Ice if land.sort(i, y - 1) != Sort::Air => out.push((i, y, "minecraft:water".into())),
+                Sort::Ice if land.sort(i, y - 1) != Sort::Air => out.push((i, y, Put::Water)),
                 _ => {}
             }
         }
@@ -186,33 +210,34 @@ pub fn work(land: &Land, x: i32, z: i32, stage: Stage, k: &Keep, ice: bool) -> V
         }
         match land.sort(i, y) {
             Sort::Bears(turns) if has(i) && land.lamps(i, y + 1) < 10 => {
-                out.push((i, y + 1, "minecraft:snow[layers=1]".into()));
+                out.push((i, y + 1, Put::Snow));
                 if turns {
-                    out.push((i, y, land.name(i, y).replace("snowy=false", "snowy=true")));
+                    out.push((i, y, land.turned(i, y, true)));
                 }
             }
-            Sort::Water if ice && stage == Stage::Deep && land.lamps(i, y) < 10 => out.push((i, y, "minecraft:ice".into())),
+            Sort::Water if ice && stage == Stage::Deep && land.lamps(i, y) < 10 => out.push((i, y, Put::Ice)),
             _ => {}
         }
     }
     out
 }
 
-/// The box round some changes: its lowest y, its height, the states and the place of each in
-/// them (0: nothing changes there), by `x + z * 16 + y * 256`.
-pub fn area(changes: &[Change]) -> Option<(i32, u32, Vec<String>, Vec<u16>)> {
+/// The box round some changes in a chunk with this palette: its lowest y, its height, the states and
+/// the place of each in them (0: nothing changes there), by `x + z * 16 + y * 256`.
+pub fn area(changes: &[Change], palette: &[String]) -> Option<(i32, u32, Vec<String>, Vec<u16>)> {
     let low = changes.iter().map(|c| c.1).min()?;
     let height = (changes.iter().map(|c| c.1).max()? - low + 1) as usize;
-    let mut palette = vec![String::new()];
+    let mut puts: Vec<Put> = Vec::new();
     let mut blocks = vec![0u16; height * 256];
-    for (i, y, state) in changes {
-        let n = palette.iter().position(|p| p == state).unwrap_or_else(|| {
-            palette.push(state.clone());
-            palette.len() - 1
+    for (i, y, put) in changes {
+        let n = puts.iter().position(|p| p == put).unwrap_or_else(|| {
+            puts.push(*put);
+            puts.len() - 1
         });
-        blocks[(y - low) as usize * 256 + i] = n as u16;
+        blocks[(y - low) as usize * 256 + i] = n as u16 + 1;
     }
-    Some((low, height as u32, palette, blocks))
+    let states = std::iter::once(String::new()).chain(puts.iter().map(|p| p.state(palette))).collect();
+    Some((low, height as u32, states, blocks))
 }
 
 /// Whether chunks are looked at now for what lies there before winter comes.
@@ -252,14 +277,14 @@ mod tests {
 
         fn apply(&mut self, changes: &[Change]) {
             for (i, y, state) in changes {
-                let state = if state == "minecraft:water" { "minecraft:water[level=0]" } else { state };
-                let b = self.palette.iter().position(|p| p == state).unwrap();
+                let state = if *state == Put::Water { "minecraft:water[level=0]".into() } else { state.state(&self.palette) };
+                let b = self.palette.iter().position(|p| *p == state).unwrap();
                 self.put(*i, *y, b as u16);
             }
         }
 
         fn see<R>(&self, f: impl Fn(&Land) -> R) -> R {
-            f(&Land { min_y: 60, palette: &self.palette, sorts: &self.sorts, blocks: &self.blocks, light: &self.light, surface: &self.surface, biomes: &|_| named("plains") })
+            f(&Land { min_y: 60, sorts: &self.sorts, blocks: &self.blocks, light: &self.light, surface: &self.surface, biomes: &|_| named("plains") })
         }
 
         fn go(&mut self, stage: Stage, k: &Keep) {
@@ -332,10 +357,10 @@ mod tests {
     #[test]
     fn no_season_no_snow() {
         let m = Made::new();
-        let l = Land { min_y: 60, palette: &m.palette, sorts: &m.sorts, blocks: &m.blocks, light: &m.light, surface: &m.surface, biomes: &|i| if i < 128 { named("plains") } else { None } };
+        let l = Land { min_y: 60, sorts: &m.sorts, blocks: &m.blocks, light: &m.light, surface: &m.surface, biomes: &|i| if i < 128 { named("plains") } else { None } };
         let c = work(&l, 0, 0, Stage::Deep, &Keep::default(), true);
         assert!(c.iter().all(|c| c.0 < 128) && c.len() == 256);
-        let (low, height, palette, blocks) = area(&c).unwrap();
+        let (low, height, palette, blocks) = area(&c, &m.palette).unwrap();
         assert_eq!((low, height, palette.len(), blocks.iter().filter(|b| **b > 0).count()), (62, 2, 3, 256));
     }
 

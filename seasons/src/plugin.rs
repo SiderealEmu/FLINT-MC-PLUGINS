@@ -11,15 +11,40 @@ use flint_plugin::prelude::*;
 use flint_plugin::{AreaPlacing, BlockArea, BlockBoxesKind, ChangeRule, PermissionSpec, TemplateMirror, TemplateTurn, config_text, db, info, storage, warn};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
+use std::hash::{BuildHasherDefault, Hasher};
 
 /// Ticks between two looks at the clock.
 const CLOCK: u64 = 20;
-/// Ticks between two times that the calendar is saved.
-const SAVE: u64 = 1200;
+/// Looks at the clock between two times that the calendar is saved.
+const SAVE: u64 = 60;
+/// Chunks noted in one statement.
+const TOGETHER: usize = 100;
 const SET: &str = "seasons.set";
 /// Plugins that look after crops themselves say so on these topics.
 const FARMING: &str = "homegrown:here";
 const FARM: &str = "homegrown";
+
+/// Thousands of chunks are looked up every second while snow is laid. The hash of Rust's own maps
+/// takes much of that time; this one is enough for places.
+#[derive(Default)]
+struct Quick(u64);
+
+impl Hasher for Quick {
+    fn write(&mut self, bytes: &[u8]) {
+        bytes.iter().for_each(|b| self.write_i32(*b as i32));
+    }
+
+    fn write_i32(&mut self, n: i32) {
+        self.0 = (self.0 ^ n as u32 as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+type Chunks<T> = HashMap<(i32, i32), T, BuildHasherDefault<Quick>>;
+type ChunkSet = HashSet<(i32, i32), BuildHasherDefault<Quick>>;
 
 /// How far a chunk is, and what in it is not ours.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,7 +55,8 @@ struct Row {
 
 pub struct Seasons {
     cfg: Config,
-    now: u64,
+    /// How often the clock was looked at.
+    looks: u64,
     /// How long the year has gone, in ticks since the first morning of the first spring.
     ticks: u64,
     /// The time of day when that was counted.
@@ -46,11 +72,18 @@ pub struct Seasons {
     /// Whether another plugin looks after the crops.
     farmed: bool,
     sorts: HashMap<String, Sort>,
-    land: HashMap<(i32, i32), Row>,
+    land: Chunks<Row>,
     /// Chunks that have work, the nearest last.
     queue: Vec<(i32, i32)>,
-    /// For whom there was nothing left to do last time.
-    rest: Option<(Stage, bool, Vec<(i32, i32)>)>,
+    /// The timer that works them off, while there are any.
+    worker: Option<u32>,
+    /// Chunks whose row in the database is not what `land` says. Each write is a transaction of
+    /// its own, so they are written together, once a second.
+    unsaved: ChunkSet,
+    /// Where players are that have nothing left to do around them, at this point of the year.
+    rest: (Stage, bool, Vec<(i32, i32)>),
+    /// Whether the plugin hears of blocks that players place.
+    placing: bool,
 }
 
 fn color(m: &Moment) -> String {
@@ -140,7 +173,7 @@ impl Seasons {
         self.ticks += calendar::since(self.day, day);
         self.day = day;
         self.turn(true);
-        if self.now % SAVE == 0 {
+        if self.looks % SAVE == 0 {
             self.save();
         }
     }
@@ -148,20 +181,40 @@ impl Seasons {
     // ----- snow and ice -----
 
     fn note(&mut self, at: (i32, i32), row: Row) {
-        let (x, z) = (at.0.into(), at.1.into());
         // What is bare and has nothing to remember needs no row, but in the days when chunks are
         // looked at for the first time: that saves the second look.
-        let done = if row.stage == Stage::Bare && row.keep.is_none() && !snow::looks_ahead(&self.moment()) {
+        if row.stage == Stage::Bare && row.keep.is_none() && !snow::looks_ahead(&self.moment()) {
             self.land.remove(&at);
-            db::execute("DELETE FROM land WHERE x = ? AND z = ?", &[x, z])
         } else {
-            let keep: DbValue = row.keep.as_ref().map(|k| k.to_vec()).into();
-            let done = db::execute("INSERT OR REPLACE INTO land (x, z, stage, keep) VALUES (?, ?, ?, ?)", &[x, z, (row.stage as i64).into(), keep]);
             self.land.insert(at, row);
-            done
-        };
-        if let Err(e) = done {
-            warn!("snow at chunk {} {} could not be noted: {e}", at.0, at.1);
+        }
+        self.unsaved.insert(at);
+    }
+
+    /// Writes down what was noted.
+    fn write(&mut self) {
+        let (kept, gone): (Vec<_>, Vec<_>) = std::mem::take(&mut self.unsaved).into_iter().partition(|at| self.land.contains_key(at));
+        for some in kept.chunks(TOGETHER) {
+            let values: Vec<DbValue> = some.iter().flat_map(|at| {
+                let row = &self.land[at];
+                [at.0.into(), at.1.into(), (row.stage as i64).into(), row.keep.as_ref().map(|k| k.to_vec()).into()]
+            }).collect();
+            wrote(some.len(), db::execute(&format!("INSERT OR REPLACE INTO land (x, z, stage, keep) VALUES {}", vec!["(?, ?, ?, ?)"; some.len()].join(", ")), &values));
+        }
+        for some in gone.chunks(TOGETHER) {
+            let values: Vec<DbValue> = some.iter().flat_map(|at| [at.0.into(), at.1.into()]).collect();
+            wrote(some.len(), db::execute(&format!("DELETE FROM land WHERE (x, z) IN (VALUES {})", vec!["(?, ?)"; some.len()].join(", ")), &values));
+        }
+    }
+
+    /// What players place matters only in chunks that have a row.
+    fn heed(&mut self) {
+        let placing = !self.land.is_empty();
+        if placing != self.placing {
+            match server::hear("on_block_place", placing) {
+                Ok(()) => self.placing = placing,
+                Err(e) => warn!("placed blocks cannot be heard of: {e}"),
+            }
         }
     }
 
@@ -197,25 +250,35 @@ impl Seasons {
         if at.is_empty() || self.land.is_empty() && stage == Stage::Bare && !ahead {
             return;
         }
-        if self.rest.as_ref().is_some_and(|r| r.0 == stage && r.1 == ahead && r.2 == at) {
-            return;
+        if (self.rest.0, self.rest.1) != (stage, ahead) {
+            self.rest = (stage, ahead, Vec::new());
         }
+        let several = at.len() > 1;
         let r = self.cfg.reach;
         let mut found: Vec<(i32, (i32, i32))> = Vec::new();
-        let mut seen = HashSet::new();
+        let mut seen = ChunkSet::default();
+        let mut rest = Vec::new();
         for c in &at {
+            // (Around those nothing can have come up since: a chunk only ever goes to this stage.)
+            if self.rest.2.binary_search(c).is_ok() {
+                rest.push(*c);
+                continue;
+            }
+            let mut done = true;
             for (dx, dz) in (-r..=r).flat_map(|x| (-r..=r).map(move |z| (x, z))).filter(|(x, z)| x * x + z * z <= r * r + r) {
                 let chunk = (c.0 + dx, c.1 + dz);
-                if self.wants(chunk, stage, ahead) && (at.len() == 1 || seen.insert(chunk)) {
-                    found.push((dx * dx + dz * dz, chunk));
+                if self.wants(chunk, stage, ahead) {
+                    done = false;
+                    if !several || seen.insert(chunk) {
+                        found.push((dx * dx + dz * dz, chunk));
+                    }
                 }
             }
+            if done {
+                rest.push(*c);
+            }
         }
-        if found.is_empty() {
-            self.rest = Some((stage, ahead, at));
-            return;
-        }
-        self.rest = None;
+        self.rest.2 = rest;
         found.sort_unstable();
         let loaded = |c: &(i32, i32)| server::is_loaded(BlockPos { dimension: Dimension::Overworld, x: c.0 * 16, y: 64, z: c.1 * 16 });
         self.queue = found.into_iter().map(|f| f.1).filter(loaded).take(self.cfg.chunks * CLOCK as usize).collect();
@@ -238,13 +301,13 @@ impl Seasons {
             return;
         }
         let sorts: Vec<Sort> = c.palette.iter().map(|p| self.sort(p)).collect();
-        let land = Land { min_y: c.min_y, palette: &c.palette, sorts: &sorts, blocks: &c.blocks, light: &c.light, surface: &c.surface, biomes: &|i| kinds[c.surface_biomes[i] as usize] };
+        let land = Land { min_y: c.min_y, sorts: &sorts, blocks: &c.blocks, light: &c.light, surface: &c.surface, biomes: &|i| kinds[c.surface_biomes[i] as usize] };
         let keep = match was {
             Some(r) => r.keep,
             None => Some(Box::new(snow::first_look(&land, stage != Stage::Bare))).filter(|k| k.iter().any(|b| *b != 0)),
         };
         let changes = snow::work(&land, at.0 * 16, at.1 * 16, stage, keep.as_deref().unwrap_or(&Keep::default()), self.cfg.ice);
-        if let Some((y, height, palette, blocks)) = snow::area(&changes) {
+        if let Some((y, height, palette, blocks)) = snow::area(&changes, &c.palette) {
             let area = BlockArea { width: 16, height, depth: 16, palette, blocks, data: Vec::new() };
             let how = AreaPlacing { turn: TemplateTurn::None, mirror: TemplateMirror::None, updates: false };
             if let Err(e) = server::set_blocks(BlockPos { dimension: Dimension::Overworld, x: at.0 * 16, y, z: at.1 * 16 }, &area, how) {
@@ -297,9 +360,9 @@ fn read(text: &str, days: u32) -> Option<(u64, u32)> {
     Some((Moment::ticks(m.year, m.season, m.progress, days), day))
 }
 
-fn rows() -> Result<HashMap<(i32, i32), Row>, String> {
+fn rows() -> Result<Chunks<Row>, String> {
     db::execute("CREATE TABLE IF NOT EXISTS land (x INTEGER NOT NULL, z INTEGER NOT NULL, stage INTEGER NOT NULL, keep BLOB, PRIMARY KEY (x, z)) WITHOUT ROWID", &[])?;
-    let mut out = HashMap::new();
+    let mut out = Chunks::default();
     for r in db::query("SELECT x, z, stage, keep FROM land", &[])?.rows {
         let keep = match &r[3] {
             DbValue::Blob(b) => Keep::try_from(b.as_slice()).ok().map(Box::new),
@@ -309,6 +372,12 @@ fn rows() -> Result<HashMap<(i32, i32), Row>, String> {
         out.insert((n(0) as i32, n(1) as i32), Row { stage: Stage::from(n(2)), keep });
     }
     Ok(out)
+}
+
+fn wrote(rows: usize, done: Result<u64, String>) {
+    if let Err(e) = done {
+        warn!("snow in {rows} chunks could not be noted: {e}");
+    }
 }
 
 impl Plugin for Seasons {
@@ -338,7 +407,7 @@ impl Plugin for Seasons {
         server::register_permission(&PermissionSpec { node: SET.into(), description: "Set the season".into(), default_level: 2 })?;
         Command::new("season").alias("seasons").description("What season it is").usage("/season [next | set <spring | summer | autumn | winter> [percent]]").register()?;
         let mut s = Seasons {
-            now: 0,
+            looks: 0,
             ticks: ticks + calendar::since(was, day),
             day,
             by_id: here.iter().map(|b| (b.id, *b)).collect(),
@@ -350,34 +419,50 @@ impl Plugin for Seasons {
             sorts: HashMap::new(),
             land,
             queue: Vec::new(),
-            rest: None,
+            worker: None,
+            unsaved: ChunkSet::default(),
+            rest: (Stage::Bare, false, Vec::new()),
+            placing: true,
             cfg,
         };
         s.season = s.moment().season;
         s.wear(s.moment().phase());
         s.listen();
         s.turn(false);
-        server::schedule(1, 1);
+        s.heed();
+        server::schedule(CLOCK as u32, CLOCK as u32);
         info!("{} biomes have seasons; it is {}", s.here.len(), s.season.id());
         Ok(s)
     }
 
     fn disable(&mut self) {
+        self.write();
         self.save();
     }
 
-    fn on_timer(&mut self, _task: u32) -> Outcome {
-        self.now += 1;
-        if self.now % CLOCK == 0 {
+    fn on_timer(&mut self, task: u32) -> Outcome {
+        if self.worker != Some(task) {
+            self.looks += 1;
             self.clock();
+            self.write();
             if self.cfg.snow {
                 self.find();
             }
+            // (Nothing to do most of the year: then there is no call in every tick.)
+            if self.queue.is_empty() {
+                if let Some(task) = self.worker.take() {
+                    server::cancel_task(task);
+                }
+            } else if self.worker.is_none() {
+                self.worker = Some(server::schedule(1, 1));
+            }
+        } else {
+            for _ in 0..self.cfg.chunks {
+                let Some(at) = self.queue.pop() else { break };
+                self.bring(at);
+            }
         }
-        for _ in 0..self.cfg.chunks {
-            let Some(at) = self.queue.pop() else { break };
-            self.bring(at);
-        }
+        self.heed();
         Outcome::Allow
     }
 
