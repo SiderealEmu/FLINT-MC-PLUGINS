@@ -155,6 +155,11 @@ impl Hull {
     /// Changes a block and works out anew what is inside. Water stays where it is.
     pub fn set(&mut self, c: Cell, state: &str) {
         self.blocks.insert(c, state.to_string());
+        self.reshaped();
+    }
+
+    /// Works out anew what is inside after `blocks` changed. Water stays where it is.
+    pub fn reshaped(&mut self) {
         let wet: HashSet<Cell> = self.rooms.iter().flat_map(|r| r.flooded().iter().copied()).collect();
         self.work_out(&wet);
     }

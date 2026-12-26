@@ -211,6 +211,33 @@ impl Piece {
         (self.ahead - pitch).clamp(self.up.0, self.up.1)
     }
 
+    /// How far up it has to point to hit something so far off and so much higher, and how many ticks the shot flies.
+    pub fn lays(&self, flat: f64, high: f64) -> Option<(f32, f64)> {
+        // How high a shot is when it has got there, and when that is.
+        let there = |up: f32| {
+            let v = along(0.0, up);
+            let (mut y, mut z, mut vy, mut vz) = (v.y * self.muzzle, v.z * self.muzzle, v.y * self.speed, v.z * self.speed);
+            for t in 0..200 {
+                if z + vz >= flat {
+                    let part = ((flat - z) / vz).max(0.0);
+                    return Some((y + vy * part, t as f64 + part));
+                }
+                (y, z) = (y + vy, z + vz);
+                (vy, vz) = ((vy - 0.045) * 0.995, vz * 0.995);
+            }
+            None
+        };
+        let (mut low, mut top) = (self.up.0, self.up.1.min(40.0));
+        if there(top)?.0 < high {
+            return None;
+        }
+        for _ in 0..18 {
+            let mid = (low + top) / 2.0;
+            if there(mid).is_none_or(|t| t.0 < high) { low = mid } else { top = mid }
+        }
+        Some((top, there(top)?.1))
+    }
+
     /// About how far a shot lands on level ground from there.
     pub fn reaches(&self, up: f32, load: &str) -> f64 {
         let (mut v, pull, drag) = match load {
@@ -261,6 +288,14 @@ mod tests {
         assert!((10.0..40.0).contains(&c.reaches(0.0, "round_shot")), "{}", c.reaches(0.0, "round_shot"));
         assert!(c.reaches(20.0, "round_shot") > 120.0);
         assert_eq!((m.raised(0.0), m.raised(-60.0), m.raised(60.0)), (50.0, 82.0, 40.0));
+    }
+
+    #[test]
+    fn a_gun_is_laid_on_what_it_can_reach() {
+        let c = PIECES.iter().find(|p| p.id == "cannon").unwrap();
+        let (up, t) = c.lays(30.0, -1.0).unwrap();
+        assert!((-3.0..8.0).contains(&up) && (8.0..11.0).contains(&t), "{up} {t}");
+        assert!(c.lays(60.0, 0.0).unwrap().0 > up && c.lays(5000.0, 0.0).is_none());
     }
 
     #[test]

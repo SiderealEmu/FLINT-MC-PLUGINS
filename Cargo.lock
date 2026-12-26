@@ -43,6 +43,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
+name = "broadside"
+version = "0.1.0"
+dependencies = [
+ "feats-126",
+ "flint-plugin 0.126.0",
+ "impact",
+ "panels-126",
+ "serde",
+ "serde_json",
+ "sight-126",
+ "toml",
+]
+
+[[package]]
 name = "byways"
 version = "0.1.3"
 dependencies = [
@@ -774,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "powderkeg"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -991,7 +1005,7 @@ dependencies = [
 
 [[package]]
 name = "tidewright"
-version = "0.1.10"
+version = "0.1.11"
 dependencies = [
  "dims",
  "feats",

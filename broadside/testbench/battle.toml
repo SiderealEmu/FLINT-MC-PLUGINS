@@ -1,0 +1,18 @@
+id = "battle"
+name = "Broadside: a sea battle"
+about = "A navy brig against a ship of skeletons"
+look = "Stand on a boat or a shore with open sea in front of you. A navy brig and a black ship of skeletons turn up and fight each other. Watch them for a minute or two. The skeletons may come for you as well."
+start = ["/broadside clear", "/broadside battle 45"]
+stop = ["/broadside clear"]
+[[ask]]
+name = "Sailing"
+about = "Do the ships move smoothly, with their crews standing still on deck?"
+answers = ["Yes", "They jerk", "Crews slide or fall off"]
+[[ask]]
+name = "Fight"
+about = "Do you see and hear them fire their cannons and muskets at each other?"
+answers = ["Yes", "Only some of it", "No"]
+[[ask]]
+name = "Difficulty"
+about = "If they came for you: how was it?"
+answers = ["Good", "Too hard", "Too easy", "They did not"]

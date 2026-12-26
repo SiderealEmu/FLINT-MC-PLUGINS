@@ -290,7 +290,7 @@ impl Tidewright {
         }
         ship.launched();
         ship.save();
-        ship.look_round(&server::online_players());
+        ship.look_round(&server::online_players(), self.tick);
         if let Some(p) = &p {
             ship.take_helm(p);
             did(&p.uuid, "cast_off", 1);
@@ -343,6 +343,7 @@ impl Tidewright {
         let s = &mut self.ships[i];
         s.docking = true;
         s.rest();
+        s.clear_holes();
         s.save();
         let screws: Vec<(Cell, String)> = s.hull.blocks.iter().filter(|(_, b)| id(b) == blocks::SCREW_HOUSING).map(|(c, b)| (*c, blocks::renamed(b, blocks::SCREW))).collect();
         for (c, b) in screws {
@@ -448,7 +449,7 @@ impl Tidewright {
         }
         for s in &mut self.ships {
             if !s.docking {
-                s.look_round(players);
+                s.look_round(players, self.tick);
             }
         }
     }
@@ -491,7 +492,7 @@ impl Tidewright {
             self.muster(&players);
         } else if self.tick % 5 == 0 {
             for s in self.ships.iter_mut().filter(|s| !s.docking) {
-                s.look_round(&players);
+                s.look_round(&players, self.tick);
             }
         }
         self.bring_back();
@@ -586,6 +587,8 @@ impl Tidewright {
                 }
             } else if !p.has_permission(SAIL) {
                 p.send_message(NO_SAIL);
+            } else if s.has_crew(self.tick) {
+                p.send_action_bar("§7Her crew has the wheel.");
             } else if s.pilot.is_some() {
                 p.send_action_bar("§7Someone else has the wheel.");
             } else {
@@ -593,6 +596,18 @@ impl Tidewright {
                 p.send_action_bar("§3You have the wheel. §7Sneak to let go, use it again to dock.");
             }
             return;
+        }
+        // Planks beside a hole mend it.
+        let with = p.held_item.as_ref().map(|i| i.id.clone()).filter(|i| i.ends_with("_planks") || i == blocks::PLATING);
+        if let (false, Some(with)) = (s.holes.is_empty(), with) {
+            if s.mend(at, 1, Some(&with)) {
+                if p.game_mode != GameMode::Creative {
+                    server::take_item(p.id, &with, 1);
+                }
+                let left = s.holes.len();
+                p.send_action_bar(&if left == 0 { "§aShe is whole again.".to_string() } else { format!("§6{left} holes left") });
+                return;
+            }
         }
         if state.starts_with("create:") && blocks::is_hatch(state) {
             // Create opens its own doors.
@@ -791,7 +806,70 @@ impl Plugin for Tidewright {
                 }
             }
         }
+        match topic.as_str() {
+            // `<structure> <x> <y> <z> <power> <who>`: Powderkeg's guns hit something that moves.
+            "powderkeg:hull" => {
+                let n: Vec<f64> = payload.split(' ').take(5).filter_map(|w| w.parse().ok()).collect();
+                if let [ship, x, y, z, power] = n[..] {
+                    let tick = self.tick;
+                    if let Some(s) = self.ships.iter_mut().find(|s| s.id == ship as i32) {
+                        s.struck([x, y, z].map(|v| v as i32), power.clamp(0.0, 4.0), tick);
+                    }
+                }
+            }
+            // `<structure> <name>`: another plugin put a ship to sea.
+            "tidewright:launch" => {
+                if let Some((ship, name)) = payload.split_once(' ') {
+                    if let Some(ship) = ship.parse::<i32>().ok().filter(|e| !self.ships.iter().any(|s| s.id == *e)) {
+                        self.others.remove(&ship);
+                        if let Some(mut s) = Ship::take_on(ship, Some(Saved { name: name.to_string(), ..Saved::default() })) {
+                            s.launched();
+                            s.look_round(&server::online_players(), self.tick);
+                            self.ships.push(s);
+                        }
+                    }
+                }
+            }
+            // `<structure> <throttle> <turn>`: what her crew does at the wheel. It counts for three seconds.
+            "tidewright:steer" => {
+                let n: Vec<f64> = payload.split(' ').filter_map(|w| w.parse().ok()).collect();
+                if let [ship, throttle, turn] = n[..] {
+                    let tick = self.tick;
+                    if let Some(s) = self.ships.iter_mut().find(|s| s.id == ship as i32) {
+                        s.ordered(throttle, turn, tick);
+                    }
+                }
+            }
+            // `<structure>`: the plugin that launched her takes her out of the world again.
+            "tidewright:scuttle" => {
+                if let Some(i) = payload.parse::<i32>().ok().and_then(|e| self.ships.iter().position(|s| s.id == e)) {
+                    let mut s = self.ships.remove(i);
+                    s.unsaved = false;
+                    s.rest();
+                    store::forget(&s.uuid);
+                    server::remove_entity(s.id);
+                }
+            }
+            // `<structure>`: her crew mends a hole.
+            "tidewright:mend" => {
+                if let Some(s) = payload.parse::<i32>().ok().and_then(|e| self.ships.iter_mut().find(|s| s.id == e)) {
+                    s.mend(s.helm_at, i32::MAX, None);
+                }
+            }
+            _ => {}
+        }
         Outcome::Allow
+    }
+
+    /// `ship` `<structure>`: how a ship is.
+    fn on_ask(&mut self, _from: String, question: String, details: String) -> Reply {
+        if question != "ship" {
+            return Reply::Pass;
+        }
+        match details.parse::<i32>().ok().and_then(|e| self.ships.iter().find(|s| s.id == e)) {
+            Some(s) => Reply::Answer(s.told()),
+            None => Reply::Refuse("that is no ship".into()),
+        }
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, _item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {

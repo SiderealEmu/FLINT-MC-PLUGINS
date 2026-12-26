@@ -1,0 +1,18 @@
+id = "ships"
+name = "Broadside: a friendly ship"
+about = "A trader to go aboard and talk to"
+look = "Stand on a boat or a shore with open sea in front of you. A trader turns up. Swim or row to her, climb the steps on her side, and speak to the captain by the wheel (the one with the hat)."
+start = ["/broadside clear", "/broadside spawn trader 30"]
+stop = ["/broadside clear"]
+[[ask]]
+name = "Look"
+about = "How do the ship and her people look?"
+answers = ["Good", "Something is off", "Bad"]
+[[ask]]
+name = "On deck"
+about = "Can you walk about on her while she sails?"
+answers = ["Yes", "I slide or fall through", "I could not get aboard"]
+[[ask]]
+name = "Captain"
+about = "Does the captain's screen open, and does everything on it fit?"
+answers = ["Yes", "Something does not fit", "It does not open"]

@@ -61,7 +61,7 @@ pub fn is_burner(state: &str) -> bool {
 
 pub fn is_canvas(state: &str) -> bool {
     let i = id(state);
-    i == CANVAS || i == "create:sail_frame" || i == "skywright:sailcloth" || (i.starts_with("create:") && i.ends_with("_sail"))
+    i == CANVAS || (i.starts_with("tidewright:") && i.ends_with("_canvas")) || i == "create:sail_frame" || i == "skywright:sailcloth" || (i.starts_with("create:") && i.ends_with("_sail"))
 }
 
 pub fn is_air(state: &str) -> bool {

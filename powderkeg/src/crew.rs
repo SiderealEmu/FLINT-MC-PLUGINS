@@ -149,6 +149,7 @@ impl Powderkeg {
         match load.as_str() {
             "grape_shot" | "scatter_cartridge" => {
                 let (bullets, damage, range) = if load == "grape_shot" { (18, 6.0, 52.0) } else { (10, 4.5, 36.0) };
+                let damage = damage * spare.crew.unwrap_or(1.0);
                 let v = Volley { bullets, damage, strays: 6.5, fan: 0.0, range, push: 1.0, through: 2, fire: false };
                 self.volley(muzzle, dir, &v, by.as_ref(), &spare, None);
             }
@@ -306,7 +307,7 @@ impl Powderkeg {
         if empty && let Some(p) = by.as_ref().and_then(|w| server::get_player(w.id)) {
             p.send_action_bar(&format!("§7It is empty. It takes {}{}.", list(pc.takes), if pc.powder > 0 { format!(", and {} gunpowder", pc.powder) } else { String::new() }));
         }
-        let spare = Spare { entities: by.iter().map(|w| w.id).collect(), hull: None };
+        let spare = Spare { entities: by.iter().map(|w| w.id).collect(), hull: None, crew: None };
         let pivot = pos.center().offset(0.0, pc.high, 0.0);
         if !self.discharges(pc, &mut held, pivot, aim, by, spare) {
             return false;
@@ -436,7 +437,7 @@ impl Powderkeg {
         entities.extend(server::structure_standing(at.structure).into_iter().filter(|e| *e != p.id));
         let holder = DataHolder::Structure(at);
         let mut held = Held::read(holder);
-        if self.aboard(p, pc, &mut held, pivot, rest, Spare { entities, hull: Some(at.structure) }) {
+        if self.aboard(p, pc, &mut held, pivot, rest, Spare { entities, hull: Some(at.structure), crew: None }) {
             held.write(holder);
         }
     }
@@ -462,12 +463,99 @@ impl Powderkeg {
         let rest = Location::new(0.0, 0.0, 0.0).facing(Vec3::new(-c.front[0], 0.0, -c.front[1])).yaw;
         let mut held = c.data.as_deref().map(Held::within).unwrap_or_default();
         let entities = std::iter::once(p.id).chain(c.crew.into_iter().filter(|e| *e != p.id)).collect();
-        if self.aboard(&p, pc, &mut held, pivot, rest, Spare { entities, hull: None }) {
+        if self.aboard(&p, pc, &mut held, pivot, rest, Spare { entities, hull: None, crew: None }) {
             // (Which way it pointed on land says nothing once the ship has turned.)
             held.aim = None;
             return Ok(held.packed());
         }
         Ok(String::new())
+    }
+}
+
+/// What the crew of a ship of another plugin does with a gun (the questions `shoot` and `fire`).
+#[derive(serde::Deserialize)]
+struct Order {
+    /// Who fires, by entity id.
+    by: i32,
+    /// What it is fired at, and how fast that moves, in blocks a tick.
+    at: [f64; 3],
+    #[serde(default)]
+    moves: [f64; 3],
+    /// Whom and whose ship it must not hit.
+    #[serde(default)]
+    spare: Vec<i32>,
+    #[serde(default)]
+    ship: Option<i32>,
+    /// How strong it is, against a player's shot, and how many degrees it may stray.
+    #[serde(default = "whole")]
+    might: f32,
+    #[serde(default)]
+    strays: f64,
+    /// A hand gun by its name.
+    #[serde(default)]
+    gun: String,
+    /// A gun aboard `ship`: its place, and what is in it.
+    #[serde(default)]
+    cell: [i32; 3],
+    #[serde(default)]
+    load: String,
+}
+
+fn whole() -> f32 {
+    1.0
+}
+
+impl Powderkeg {
+    /// `shoot`: a mob fires a hand gun. The answer is how many it hit.
+    pub fn mob_shoots(&mut self, details: &str) -> Result<String, String> {
+        let o: Order = serde_json::from_str(details).map_err(|e| e.to_string())?;
+        let e = server::get_entity(o.by).ok_or("nobody has that number")?;
+        let (g, _) = crate::arms::gun(&format!("{}:{}", crate::ID, o.gun)).filter(|g| g.0.bullets > 0 && g.0.damage > 0.0).ok_or("that is no gun for this")?;
+        let eyes = server::eye_location(o.by).ok_or("they have no eyes")?;
+        let look = eyes.facing(Vec3::new(o.at[0], o.at[1], o.at[2]));
+        let dir = look.direction();
+        let side = Location { yaw: look.yaw + 90.0, pitch: 0.0, ..look }.direction();
+        let muzzle = plus(plus(eyes, dir, 0.7 + 0.35 * g.size as f64), side, 0.3).offset(0.0, -0.3, 0.0);
+        server::play_sound(&format!("powderkeg:{}", g.sound), muzzle, 1.0, 0.94 + self.rng.unit() as f32 * 0.12, None);
+        self.muzzle(muzzle, dir, g.smoke, false);
+        let v = Volley { bullets: g.bullets, damage: g.damage * o.might, strays: g.aimed + o.strays, fan: g.fan, range: g.range, push: g.push, through: 1, fire: false };
+        let spare = Spare { entities: std::iter::once(o.by).chain(o.spare).collect(), hull: o.ship, crew: Some(o.might) };
+        let by = Who { id: o.by, uuid: e.uuid };
+        Ok(self.volley(eyes, dir, &v, Some(&by), &spare, Some(g)).0.to_string())
+    }
+
+    /// `fire`: a mob fires a gun of its ship. The answer is how many ticks the shot flies. Refused, with nothing fired,
+    /// where the gun cannot point there (`side`) or not shoot so far (`far`).
+    pub fn mob_fires(&mut self, details: &str) -> Result<String, String> {
+        let o: Order = serde_json::from_str(details).map_err(|e| e.to_string())?;
+        let ship = o.ship.ok_or("no ship is named")?;
+        let s = server::get_structure(ship).ok_or("that ship is not there")?;
+        let [x, y, z] = o.cell;
+        let block = StructurePos::new(ship, x, y, z).block().ok_or("nothing is there")?;
+        let pc = piece(&block).ok_or("that is no gun")?;
+        let load = if pc.takes.contains(&o.load.as_str()) { o.load.clone() } else { pc.takes[0].to_string() };
+        let m = server::structure_point(ship, Vec3::new(x as f64, y as f64 + pc.high, z as f64)).ok_or("that ship is not there")?;
+        let pivot = Location::in_dimension(s.at.dimension, m.x, m.y, m.z);
+        let rest = Location::new(0.0, 0.0, 0.0).facing(s.turn.apply(along(rest_yaw(&block), 0.0))).yaw;
+        let bullets = matches!(load.as_str(), "grape_shot" | "scatter_cartridge");
+        let (mut ticks, mut aim) = (0.0, (rest, 0.0));
+        for _ in 0..3 {
+            let to = Vec3::new(o.at[0] + o.moves[0] * ticks - pivot.x, o.at[1] + o.moves[1] * ticks - pivot.y, o.at[2] + o.moves[2] * ticks - pivot.z);
+            let flat = to.x.hypot(to.z);
+            aim.0 = Location::new(0.0, 0.0, 0.0).facing(Vec3::new(to.x, 0.0, to.z)).yaw;
+            (aim.1, ticks) = if bullets { (to.y.atan2(flat).to_degrees() as f32, 0.0) } else { pc.lays(flat, to.y).ok_or("far")? };
+        }
+        let turned = between(rest, aim.0);
+        if turned.abs() > (if pc.whole { 18.0 } else { 75.0 }) || aim.1 < pc.up.0 - 2.0 || aim.1 > pc.up.1 {
+            return Err("side".into());
+        }
+        let mut off = || ((self.rng.unit() + self.rng.unit() - 1.0) * o.strays) as f32;
+        let aim = (rest + turned + off(), aim.1 + off() * 0.5);
+        let by = Who { id: o.by, uuid: server::get_entity(o.by).ok_or("nobody has that number")?.uuid };
+        let spare = Spare { entities: std::iter::once(o.by).chain(o.spare).collect(), hull: Some(ship), crew: Some(o.might) };
+        let mut held = Held { load: Some(load), n: 1, ..Held::default() };
+        self.discharges(pc, &mut held, pivot, aim, Some(by), spare);
+        Ok(format!("{ticks:.0}"))
     }
 }
 

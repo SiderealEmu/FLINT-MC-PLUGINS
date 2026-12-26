@@ -405,12 +405,14 @@ impl Plugin for Powderkeg {
 
     fn on_ask(&mut self, _from: String, question: String, details: String) -> Reply {
         match question.as_str() {
-            "gun" => {
+            "gun" | "shoot" | "fire" => {
                 self.now = server::current_tick();
-                match self.on_airship(&details) {
-                    Ok(data) => Reply::Answer(data),
-                    Err(e) => Reply::Refuse(e),
-                }
+                let r = match question.as_str() {
+                    "gun" => self.on_airship(&details),
+                    "shoot" => self.mob_shoots(&details),
+                    _ => self.mob_fires(&details),
+                };
+                r.map_or_else(Reply::Refuse, Reply::Answer)
             }
             _ => Reply::Pass,
         }

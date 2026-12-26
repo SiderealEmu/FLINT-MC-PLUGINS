@@ -1,6 +1,6 @@
 [package]
 name = "powderkeg"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Muskets, pistols, blunderbusses and grenades, cannons, mortars and rockets, powder kegs and fuses"
 authors = ["Flint MC plugins"]

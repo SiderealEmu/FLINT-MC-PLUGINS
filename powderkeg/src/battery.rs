@@ -30,6 +30,15 @@ impl Who {
 pub struct Spare {
     pub entities: Vec<i32>,
     pub hull: Option<i32>,
+    /// Fired by the crew of another plugin's ship: how strong, against a player's shot. Such shots break ships, but
+    /// nothing of the world.
+    pub crew: Option<f32>,
+}
+
+impl Spare {
+    fn might(&self) -> f32 {
+        self.crew.unwrap_or(1.0)
+    }
 }
 
 /// What stops a shot.
@@ -189,7 +198,8 @@ fn fragile(block: &str) -> bool {
 impl Powderkeg {
     /// Bullets hurt somebody. Whether they could.
     fn wounds(&self, e: &Entity, amount: f32, by: Option<&Who>) -> bool {
-        if e.kind == "minecraft:player" && by.is_some_and(|w| w.id != e.id) && (!self.cfg.players || server::game_rule("pvp").as_deref() == Some("false")) {
+        // (Rules for fights between players say nothing about mobs that shoot.)
+        if e.kind == "minecraft:player" && by.is_some_and(|w| w.id != e.id && w.here().is_some()) && (!self.cfg.players || server::game_rule("pvp").as_deref() == Some("false")) {
             return false;
         }
         let amount = amount * self.cfg.damage;
@@ -234,7 +244,9 @@ impl Powderkeg {
             self.trace(from, d, &path, if v.bullets > 1 { 3 } else { 9 });
             match &path.stop {
                 Stop::Block(b) => {
-                    if fragile(&b.block) && self.cfg.break_blocks {
+                    if spare.crew.is_some() {
+                        // (A stray bullet of theirs sets off no keg on land.)
+                    } else if fragile(&b.block) && self.cfg.break_blocks {
                         if let Some(p) = &shooter {
                             let _ = server::break_block_as(p.id, b.pos);
                         }
@@ -515,7 +527,7 @@ impl Powderkeg {
             for (e, ..) in &path.met {
                 if !f.hit.contains(&e.id) {
                     f.hit.push(e.id);
-                    self.wounds(e, (8.0 * speed) as f32, f.by.as_ref());
+                    self.wounds(e, (8.0 * speed) as f32 * f.spare.might(), f.by.as_ref());
                     server::add_velocity(e.id, Vec3::new(dir.x * 0.9, 0.35, dir.z * 0.9));
                     server::play_sound("powderkeg:hit", e.location, 1.0, 0.7, None);
                     f.v = times(f.v, 0.88);
@@ -528,7 +540,8 @@ impl Powderkeg {
             }
             return match &path.stop {
                 Stop::Nothing => None,
-                Stop::Hull(_) => {
+                Stop::Hull(h) => {
+                    self.holes(h, 1.0, f.by.as_ref());
                     self.lands(f, Some(path.end));
                     Some(true)
                 }
@@ -549,7 +562,7 @@ impl Powderkeg {
         if let Some((e, at, _)) = path.met.first() {
             if f.bursts {
                 if f.what != "fire_pot" {
-                    self.wounds(e, 7.0, f.by.as_ref());
+                    self.wounds(e, 7.0 * f.spare.might(), f.by.as_ref());
                 }
                 self.lands(f, Some(plus(*at, dir, -0.1)));
                 return Some(true);
@@ -565,6 +578,9 @@ impl Powderkeg {
             Stop::Hull(h) => h.face,
         };
         if f.bursts {
+            if let (Stop::Hull(h), true) = (&path.stop, f.what != "fire_pot") {
+                self.holes(h, if f.what == "shell" { 2.0 } else { 1.4 }, f.by.as_ref());
+            }
             self.lands(f, Some(plus(path.end, dir, -0.12)));
             return Some(true);
         }
@@ -580,23 +596,32 @@ impl Powderkeg {
         Some(false)
     }
 
+    /// Tells whoever built a moving hull (Tidewright) that something strong hit it. How many blocks it breaks is theirs
+    /// to say: `<structure> <x> <y> <z> <power> <who, by UUID, or ->`, with a round shot's power 1.
+    fn holes(&self, h: &StructureHit, power: f64, by: Option<&Who>) {
+        if self.cfg.break_blocks {
+            let p = h.pos;
+            server::publish("powderkeg:hull", &format!("{} {} {} {} {power} {}", p.structure, p.x, p.y, p.z, by.map_or("-", |w| &w.uuid)));
+        }
+    }
+
     /// It has got to where it goes off.
     fn lands(&mut self, f: &Flyer, at: Option<Location>) {
         let at = at.unwrap_or(f.at);
-        let by = f.by.as_ref();
+        let (by, might, breaks) = (f.by.as_ref(), f.spare.might(), f.spare.crew.is_none());
         match f.what {
             "round_shot" => {
                 if f.age < f.fuse {
-                    self.blast(at, (0.9 + length(f.v) * 0.45).min(2.4) as f32, false, true, by, 1);
+                    self.blast(at, (0.9 + length(f.v) * 0.45).min(2.4) as f32 * might, false, breaks, by, 1);
                     server::play_sound("powderkeg:crash", at, 1.0, 0.9 + self.rng.unit() as f32 * 0.2, None);
                 }
             }
-            "shell" => self.blast(at, 3.7, false, true, by, 1),
+            "shell" => self.blast(at, 3.7 * might, false, breaks, by, 1),
             "fire_shot" => {
-                self.blast(at, 2.0, true, true, by, 1);
+                self.blast(at, 2.0 * might, breaks, breaks, by, 1);
                 self.burns(at, 3.0);
             }
-            "rocket" => self.blast(at, 2.6, false, true, by, 1),
+            "rocket" => self.blast(at, 2.6 * might, false, breaks, by, 1),
             "smoke_bomb" => {
                 server::play_sound("minecraft:block.fire.extinguish", at, 1.0, 0.6, None);
                 self.clouds.push((at, self.now + 260));
@@ -606,7 +631,7 @@ impl Powderkeg {
                 self.blast(at, 1.3, true, false, by, 1);
                 self.burns(at, 3.5);
             }
-            _ => self.blast(at, 2.7, false, true, by, 1),
+            _ => self.blast(at, 2.7 * might, false, breaks, by, 1),
         }
     }
 
@@ -648,7 +673,7 @@ impl Powderkeg {
         let eyes = p.eyes();
         let dir = eyes.direction();
         let by = Who::of(p);
-        let spare = Spare { entities: [Some(p.id), server::vehicle(p.id)].into_iter().flatten().collect(), hull: None };
+        let spare = Spare { entities: [Some(p.id), server::vehicle(p.id)].into_iter().flatten().collect(), hull: None, crew: None };
         // The muzzle is a little to the right of the eyes and below them.
         let side = Location { yaw: eyes.yaw + 90.0, pitch: 0.0, ..eyes }.direction();
         let out = 0.7 + 0.35 * g.size as f64;
@@ -695,7 +720,7 @@ impl Powderkeg {
     pub fn throws(&mut self, p: &Player, what: &'static str, held: u32) {
         let eyes = p.eyes();
         let d = Location { pitch: eyes.pitch - 8.0, ..eyes }.direction();
-        let spare = Spare { entities: [Some(p.id), server::vehicle(p.id)].into_iter().flatten().collect(), hull: None };
+        let spare = Spare { entities: [Some(p.id), server::vehicle(p.id)].into_iter().flatten().collect(), hull: None, crew: None };
         let mut f = Flyer::new(what, plus(eyes, d, 0.5), times(d, 0.95), Some(Who::of(p)), spare);
         if !f.bursts {
             f.fuse = f.fuse.saturating_sub(held).max(4);

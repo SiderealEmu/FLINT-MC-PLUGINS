@@ -5,7 +5,7 @@
 //! dry room is (`veil`), and they are given breath while they are in one.
 
 use crate::blocks::{self, id};
-use crate::hull::{Cell, Hull};
+use crate::hull::{self, Cell, Hull};
 use crate::known::{Kind, Known, Marks, QuickBuild, Way, World};
 use crate::power::{self, Power};
 use crate::sea::{self, Drive, Helm, Lie, Motion, Rig, Trim};
@@ -19,6 +19,8 @@ use std::sync::Arc;
 pub const TAG: &str = "tidewright";
 /// Ticks a model takes to glide to where it is told to go. It is told that far ahead.
 const GLIDE: f64 = 4.0;
+/// How many ticks ahead Flint tells players where a moving structure will be.
+const LEAD: u64 = 5;
 /// How far in front of the middle of its housing, just clear of it, the blades of a screw turn.
 const BLADES_OUT: f64 = 0.62;
 /// Who is this near sees the inside of a ship dry.
@@ -34,6 +36,17 @@ const POUR: f64 = 0.25;
 const PUMP: [f64; 2] = [0.1, 0.3];
 /// What the one at the wheel bails out of a ship without a pump.
 const BAIL: f64 = 0.03;
+/// Water a tick through one hole that was shot in her, and how many holes let in all that can come.
+const HOLE_POUR: f64 = 0.05;
+/// Ticks until the timbers of a ship that is full through her holes have soaked up what takes her down.
+const SOAKS: f64 = 400.0;
+/// What stands in the place of a block that was shot away: nothing one sees or bumps into. (Air would have every other
+/// block of her sent again to all who see her.)
+const HOLE: &str = "minecraft:light[level=0]";
+/// How long what a crew does at the wheel counts, in ticks.
+const ORDERS: u64 = 60;
+/// Ships with a crew sail on this far from the next player.
+const CREW_AWAKE: f64 = 190.0;
 /// Ticks a ship has to settle in the water after casting off before it can lap over her sides.
 const SETTLE: u32 = 100;
 
@@ -60,6 +73,12 @@ pub struct Ship {
     pub pilot: Option<i32>,
     seat: Option<Seat>,
     helm: Helm,
+    /// What a crew that another plugin keeps does at the wheel, and until when it counts.
+    orders: Option<(Helm, u64)>,
+    /// What was shot away, and which blocks were there.
+    pub holes: HashMap<Cell, String>,
+    /// Water in her timbers, which only comes once she has filled through a hole.
+    soaked: f64,
     blades: Vec<Blades>,
     pub awake: bool,
     /// Being put down: she is left alone meanwhile.
@@ -69,7 +88,7 @@ pub struct Ship {
     pub heave: f64,
     swell: sea::Swell,
     columns: HashMap<(i32, i32), Option<f64>, QuickBuild>,
-    sent: Option<(Vec3, f64)>,
+    sent: Option<(Vec3, f64, u64)>,
     /// Places in the world that are shown dry, and when they last had to be.
     veil: HashMap<Cell, u64, QuickBuild>,
     needed: Marks,
@@ -146,6 +165,13 @@ fn takes_clicks(state: &str) -> bool {
         || matches!(i, "create:contraption_controls" | "create:contraption_controls_off")
 }
 
+fn is_hole(state: &str) -> bool {
+    id(state) == "minecraft:light"
+}
+
+/// What closes a hole when nobody knows any more what was there.
+const PATCH: &str = "minecraft:oak_planks";
+
 /// Powderkeg's guns, which that plugin loads and fires itself when it hears of the click.
 fn is_gun(id: &str) -> bool {
     matches!(id, "powderkeg:cannon" | "powderkeg:mortar" | "powderkeg:swivel_gun" | "powderkeg:rocket_rack")
@@ -189,16 +215,13 @@ impl Ship {
         }
         let s = known.or_else(|| store::load(&uuid)).unwrap_or_else(|| Saved { name: "A nameless ship".into(), ..Saved::default() });
         hull.flood(&s.wet);
-        let clicks: Vec<StructurePos> =
-            hull.blocks.iter().filter(|(_, s)| takes_clicks(s)).map(|(c, _)| StructurePos::new(entity, c[0], c[1], c[2])).collect();
-        for r in [server::set_structure_solid(entity, true), server::set_structure_clicks(entity, &StructureClicks::These(clicks))] {
-            if let Err(e) = r {
-                warn!("{} is not all she should be: {e}", s.name);
-            }
+        if let Err(e) = server::set_structure_solid(entity, true) {
+            warn!("{} is not all she should be: {e}", s.name);
         }
+        let holes: HashMap<Cell, String> = hull.blocks.iter().filter(|(_, s)| is_hole(s)).map(|(c, _)| (*c, PATCH.to_string())).collect();
         let mut stores: Vec<Cell> = hull.blocks.iter().filter(|(_, s)| is_store(s) || id(s) == "create:item_vault").map(|(c, _)| *c).collect();
         stores.sort_unstable();
-        Some(Ship {
+        let ship = Ship {
             id: entity,
             uuid,
             dimension,
@@ -213,6 +236,9 @@ impl Ship {
             pilot: None,
             seat: None,
             helm: Helm::default(),
+            orders: None,
+            holes,
+            soaked: 0.0,
             blades: Vec::new(),
             awake: false,
             docking: false,
@@ -233,7 +259,143 @@ impl Ship {
             unsaved: true,
             settle: 0,
             log: (0.0, 0.0),
-        })
+        };
+        ship.listen();
+        Some(ship)
+    }
+
+    /// Which of her blocks hear of clicks: those that do something, and those round a hole, to mend it.
+    fn listen(&self) {
+        let beside = |c: &Cell| self.holes.keys().any(|h| (0..3).all(|i| (h[i] - c[i]).abs() <= 1));
+        let clicks = self.hull.blocks.iter().filter(|(c, s)| takes_clicks(s) || (!is_hole(s) && beside(c))).map(|(c, _)| self.pos(*c)).collect();
+        if let Err(e) = server::set_structure_clicks(self.id, &StructureClicks::These(clicks)) {
+            warn!("{} is not all she should be: {e}", self.name);
+        }
+    }
+
+    // ---------- what guns do to her ----------
+
+    /// Something strong hit her: breaks the block there, and more with more power (1: a round shot).
+    pub fn struck(&mut self, at: Cell, power: f64, tick: u64) {
+        if self.docking {
+            return;
+        }
+        // (Dice that need no seed.)
+        let mut dice = tick.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ ((at[0] as u64) << 20 ^ (at[1] as u64) << 10 ^ at[2] as u64);
+        let mut roll = move || {
+            dice = (dice ^ dice >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            dice = (dice ^ dice >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
+            dice ^= dice >> 31;
+            (dice % 1000) as f64 / 1000.0
+        };
+        let spared = |s: &str| id(s) == blocks::HELM || is_store(s) || id(s) == "create:item_vault" || is_gun(id(s)) || is_hole(s);
+        // Iron holds what planks do not.
+        let breaks = |s: &str| !spared(s) && blocks::rated(s) < 70.0 * power;
+        let mut gone: Vec<Cell> = Vec::new();
+        if self.hull.blocks.get(&at).is_some_and(|s| breaks(s)) {
+            gone.push(at);
+        }
+        for d in hull::SIDES.iter().chain(&[[1, 1, 0], [-1, 1, 0], [0, 1, 1], [0, 1, -1], [1, -1, 0], [-1, -1, 0], [0, -1, 1], [0, -1, -1]]) {
+            let c = hull::add(at, *d);
+            let straight = d.iter().map(|v| v.abs()).sum::<i32>() == 1;
+            let chance = if straight { 0.22 * power } else { 0.25 * (power - 1.0) };
+            if roll() < chance && self.hull.blocks.get(&c).is_some_and(|s| breaks(s)) {
+                gone.push(c);
+            }
+        }
+        // What hangs on to her no more falls into the sea.
+        let mut held = HashSet::from([self.helm_at]);
+        let mut next = vec![self.helm_at];
+        while let Some(c) = next.pop() {
+            for d in hull::SIDES {
+                let n = hull::add(c, d);
+                if self.hull.blocks.get(&n).is_some_and(|s| !is_hole(s)) && !gone.contains(&n) && held.insert(n) {
+                    next.push(n);
+                }
+            }
+        }
+        gone.extend(self.hull.blocks.iter().filter(|(c, s)| !held.contains(*c) && !spared(s)).map(|(c, _)| *c).collect::<Vec<_>>());
+        gone.sort_unstable();
+        gone.dedup();
+        gone.retain(|c| match self.pos(*c).set_block(HOLE) {
+            Ok(()) => true,
+            Err(e) => {
+                warn!("a hole in {} does not show: {e}", self.name);
+                false
+            }
+        });
+        if gone.is_empty() {
+            return;
+        }
+        for c in gone {
+            if let Some(was) = self.hull.blocks.insert(c, HOLE.to_string()) {
+                self.holes.insert(c, was);
+            }
+            let _ = server::spawn_particle("minecraft:poof", self.spot(c.map(|v| v as f64)), 2, Vec3::new(0.3, 0.3, 0.3), 0.03, None);
+        }
+        self.reshaped();
+    }
+
+    fn reshaped(&mut self) {
+        self.hull.reshaped();
+        self.rig = Rig::of(&self.hull);
+        self.listen();
+        self.wetted();
+        self.hide_blades();
+        if self.awake {
+            self.show_blades();
+        }
+    }
+
+    /// Closes the hole nearest to a place, with this block or the one that was there. False: there is none within reach.
+    pub fn mend(&mut self, near: Cell, reach: i32, with: Option<&str>) -> bool {
+        let far = |c: &Cell| (0..3).map(|i| (c[i] - near[i]).abs()).max().unwrap_or(0);
+        let Some((c, was)) = self.holes.iter().filter(|(c, _)| far(c) <= reach).min_by_key(|(c, _)| (far(c), **c)).map(|(c, s)| (*c, s.clone())) else { return false };
+        let block = with.unwrap_or(&was);
+        if let Err(e) = self.pos(c).set_block(block) {
+            warn!("a hole in {} stays open: {e}", self.name);
+            return false;
+        }
+        self.holes.remove(&c);
+        self.hull.blocks.insert(c, block.to_string());
+        server::play_sound("minecraft:block.wood.place", self.spot(c.map(|v| v as f64)), 1.0, 0.8, None);
+        self.reshaped();
+        true
+    }
+
+    /// Before she becomes blocks again: a hole is nothing then.
+    pub fn clear_holes(&mut self) {
+        for (c, _) in self.holes.drain() {
+            if let Err(e) = StructurePos::new(self.id, c[0], c[1], c[2]).set_block("minecraft:air") {
+                warn!("a hole stays in {}: {e}", self.name);
+            }
+            self.hull.blocks.remove(&c);
+        }
+    }
+
+    // ---------- a crew of another plugin ----------
+
+    /// The crew that another plugin keeps does this at the wheel, for the next moments.
+    pub fn ordered(&mut self, throttle: f64, turn: f64, tick: u64) {
+        self.orders = Some((Helm { throttle: throttle.clamp(-1.0, 1.0), turn: turn.clamp(-1.0, 1.0), climb: 0.0, manned: true }, tick + ORDERS));
+    }
+
+    pub fn has_crew(&self, tick: u64) -> bool {
+        self.orders.is_some_and(|(_, until)| until > tick)
+    }
+
+    /// How she is, for other plugins: a line of JSON.
+    pub fn told(&self) -> String {
+        let room = self.hull.rooms.iter().map(|r| r.cells.len()).sum::<usize>().max(1) as f64;
+        format!(
+            "{{\"name\":\"{}\",\"water\":{:.3},\"holes\":{},\"sunk\":{:.2},\"pilot\":{},\"awake\":{}}}",
+            self.name.replace('\\', "").replace('"', "'"),
+            self.hull.water() / room,
+            self.holes.len(),
+            self.sunk(),
+            self.pilot.map_or("null".to_string(), |p| p.to_string()),
+            self.awake
+        )
     }
 
     pub fn save(&mut self) {
@@ -310,10 +472,11 @@ impl Ship {
 
     // ---------- waking and resting ----------
 
-    pub fn look_round(&mut self, players: &[Player]) {
+    pub fn look_round(&mut self, players: &[Player], tick: u64) {
+        let reaches = if self.has_crew(tick) { CREW_AWAKE } else { AWAKE };
         let here = self.location();
         let far = |p: &Player| if p.location.dimension == self.dimension { p.location.distance(&here) - reach(&self.hull) } else { f64::MAX };
-        let awake = players.iter().any(|p| far(p) < AWAKE);
+        let awake = players.iter().any(|p| far(p) < reaches);
         let near: HashSet<i32> = players.iter().filter(|p| far(p) < SEEN_FROM).map(|p| p.id).collect();
         if awake && !self.awake {
             self.awake = true;
@@ -476,8 +639,14 @@ impl Ship {
     }
 
     /// What the pilot's keys ask for. False: nobody is at the helm any more.
-    fn hear_pilot(&mut self, players: &[Player]) -> bool {
-        let Some(who) = self.pilot else { return false };
+    fn hear_pilot(&mut self, players: &[Player], tick: u64) -> bool {
+        let Some(who) = self.pilot else {
+            if let Some((h, until)) = self.orders {
+                self.helm = if until > tick { h } else { Helm::default() };
+                self.orders = self.orders.filter(|o| o.1 > tick);
+            }
+            return false;
+        };
         let at = self.spot(self.helm_at.map(|v| v as f64));
         let there = players
             .iter()
@@ -679,7 +848,7 @@ impl Ship {
         let Some((dimension, pos, yaw)) = pose(self.id) else { return false };
         self.dimension = dimension;
         (self.m.pos, self.m.yaw) = (pos, yaw);
-        self.hear_pilot(players);
+        self.hear_pilot(players, tick);
         self.check_hatches();
         if tick % 20 == self.id as u64 % 20 || self.news[0] != known.news {
             self.news[0] = known.news;
@@ -689,13 +858,14 @@ impl Ship {
         let up = self.waterline().map_or(-1e6, |s| s - self.m.pos[1]);
         // Water in and out.
         self.settle = self.settle.saturating_sub(1);
-        let mut changed = self.settle == 0 && self.hull.seep(sea::line(up), POUR);
+        let pours = if self.holes.is_empty() { POUR } else { (HOLE_POUR * self.holes.len() as f64).min(POUR) };
+        let mut changed = self.settle == 0 && self.hull.seep(sea::line(up), pours);
         if tick % 20 == 0 {
             (_, self.worst, self.leak) = sea::strain(&self.hull, up);
         }
         let was = self.hull.water().round();
         let pumps = self.rig.pumps as f64 * PUMP[self.power.turns() as usize];
-        let pumps = if self.pilot.is_some() { pumps.max(BAIL) } else { pumps };
+        let pumps = if self.pilot.is_some() || self.has_crew(tick) { pumps.max(BAIL) } else { pumps };
         let bilge = pumps > 0.0 && self.hull.water() > 0.0 && !self.hull.open(sea::line(up));
         if self.leak > 0.0 || bilge {
             self.hull.pump(if bilge { pumps } else { 0.0 } - self.leak);
@@ -714,7 +884,15 @@ impl Ship {
             self.stoke();
         }
         let drive = Drive { rpm: self.rig.screws.iter().map(|(c, _)| self.power.rpm(c)).collect(), wind };
-        let flooded = self.hull.water();
+        // Planks would float for ever. A ship that has filled through a hole goes down all the same.
+        let most = self.rig.most_lift();
+        let full = self.hull.water() / self.hull.rooms.iter().map(|r| r.cells.len()).sum::<usize>().max(1) as f64;
+        if !self.holes.is_empty() && full > 0.75 {
+            self.soaked = (self.soaked + most / SOAKS).min(most * 0.5);
+        } else if self.soaked > 0.0 && full < 0.5 {
+            self.soaked = (self.soaked - most / SOAKS).max(0.0);
+        }
+        let flooded = self.hull.water() + self.soaked;
         // (Waves pass over one that has dived.)
         let heave = if self.sunk() > 0.0 { 0.0 } else { self.heave };
         let (rig, trim, helm, surface) = (&self.rig, &mut self.trim, self.helm, self.surface);
@@ -725,13 +903,20 @@ impl Ship {
         let open = self.give_way(known, others);
         let v = self.m.vel;
         let go = (Vec3::new(v[0], v[1], v[2]), self.m.spin);
-        let same = self.sent.is_some_and(|(s, d)| (s.x, s.y, s.z, d) == (go.0.x, go.0.y, go.0.z, go.1));
+        let mut same = self.sent.is_some_and(|(s, d, _)| (s.x, s.y, s.z, d) == (go.0.x, go.0.y, go.0.z, go.1));
+        // Each time she is told, everybody who sees her is sent every block of hers anew, so what makes no odds waits
+        // until that glide is over.
+        if let Some((s, d, since)) = self.sent {
+            let stops = v == [0.0; 3] && self.m.spin == 0.0;
+            let little = (s.x - v[0]).abs() < 0.012 && (s.y - v[1]).abs() < 0.02 && (s.z - v[2]).abs() < 0.012 && (d - self.m.spin).abs() < 0.06;
+            same |= little && !stops && open && (since..since + LEAD).contains(&tick);
+        }
         if !same {
             // Flint turns things anticlockwise.
             if let Err(e) = server::drive_structure(self.id, StructureMotion { velocity: go.0, axis: Vec3::new(0.0, 1.0, 0.0), degrees: -go.1 }) {
                 warn!("{} does not move: {e}", self.name);
             }
-            self.sent = Some(go);
+            self.sent = Some((go.0, go.1, tick));
             self.unsaved = true;
         }
         if self.pilot.is_some() && self.surface.is_some() {
@@ -784,7 +969,8 @@ impl Ship {
         if list.is_empty() {
             return true;
         }
-        server::show_blocks(who, list).map_err(|e| warn!("the inside of {} does not look dry: {e}", self.name)).is_ok()
+        // (They may have left in this very moment.)
+        server::show_blocks(who, list).map_err(|e| if server::get_player(who).is_some() { warn!("the inside of {} does not look dry: {e}", self.name) }).is_ok()
     }
 
     /// Shows air wherever a dry room is now or will be in a moment.
@@ -913,6 +1099,9 @@ impl Ship {
             return Some(format!("§cToo deep! {} is giving way", blocks::name(&self.hull.blocks[&c])));
         }
         let (water, room) = (self.hull.water(), self.hull.rooms.iter().map(|r| r.cells.len()).sum::<usize>());
+        if water < 1.0 && !self.holes.is_empty() {
+            return Some(format!("§6{} holes in her: use planks beside one to mend it", self.holes.len()));
+        }
         (water >= 1.0).then(|| format!("§6Water in the ship: {:.0}%", (water / room.max(1) as f64 * 100.0).max(1.0)))
     }
 
