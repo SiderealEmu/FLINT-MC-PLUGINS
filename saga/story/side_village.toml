@@ -445,7 +445,7 @@ id = "stew"
 from = "s_stew"
 at = "hearth:inn"
 until = "never"
-shift = [-1.5, 0.0, 1.3]
+shift = [-1.5, 0.0, 3.9]
 things = [
   "minecraft:campfire[lit=true]",
   "minecraft:cauldron*0.7 0 0.45 0",
@@ -459,7 +459,7 @@ id = "birthday_cake"
 from = "s_cake@1"
 at = "hearth:forge"
 until = "never"
-shift = [1.8, 0.0, 1.0]
+shift = [-2.4, 0.0, 2.4]
 things = [
   "minecraft:barrel[facing=up]",
   "minecraft:cake[bites=3] 0 1 0",

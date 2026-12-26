@@ -605,7 +605,7 @@ id = "dear_whoever"
 from = "s_rounds"
 at = "hearth:board"
 until = "never"
-shift = [-3.0, 0.0, 1.4]
+shift = [-2.0, 0.0, -3.5]
 things = ["minecraft:chiseled_bookshelf[facing={front},slot_0_occupied=true,slot_2_occupied=true]", "item:minecraft:potato 0 1 0"]
 title = "The post shelf"
 pages = ["§oDear whoever yourself,\n\nwe are all right. The roof leaks. Who is this?\n\nYours,\nOakstead", "§o(The other letter is a potato. Somebody has given it a label.)§r\n\nPOST. DO NOT EAT. T."]
@@ -636,7 +636,7 @@ id = "red_bit"
 from = "s_eruption"
 at = "hearth:board"
 until = "never"
-shift = [-3.2, 0.0, 2.8]
+shift = [-2.0, 0.0, 2.9]
 things = ["minecraft:oak_fence", "item:minecraft:filled_map 0 1.05 0"]
 title = "The red bit"
 pages = ["It is a map of everything there is, and nearly a quarter of it is red.\n\nIn the middle of the red a very small person is drawn, holding a sandwich."]

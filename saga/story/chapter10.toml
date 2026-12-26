@@ -396,7 +396,7 @@ id = "sticky_scarf"
 from = "threads"
 at = "hearth:inn"
 until = "never"
-shift = [-3.0, 0.0, 1.2]
+shift = [4.2, 0.0, 2.6]
 things = ["minecraft:barrel[facing=up]*0.7", "minecraft:white_carpet*0.7 0 0.7 0", "item:minecraft:string 0 0.76 0.1"]
 title = "Something knitted"
 pages = ["It is going to be a scarf, or a very small tent.\n\nIt is quite warm, and it does not let go of your hand straight away."]

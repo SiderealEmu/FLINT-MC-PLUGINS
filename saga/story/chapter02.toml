@@ -287,7 +287,7 @@ id = "people_book"
 from = "strangers"
 at = "hearth:board"
 until = "never"
-shift = [3.4, 0.0, 1.8]
+shift = [0.0, 0.0, 5.0]
 things = ["minecraft:barrel[facing=up]*0.8", "item:minecraft:writable_book 0 0.8 0", "item:minecraft:leather_helmet 0.3 0.8 0.3"]
 title = "Tobin's book"
 pages = ["§mHATS§r\nPEOPLE\n\n1. lady with shoe\n2.\n3.\n4.\n5.", "§o(On the last page:)§r\n\nhats: 1"]
