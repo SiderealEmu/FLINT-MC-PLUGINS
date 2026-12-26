@@ -123,9 +123,7 @@ impl Plugin for Armsmaster {
     }
 
     fn on_toggle_sneak(&mut self, player: Player, sneaking: bool) -> Outcome {
-        if sneaking {
-            self.fight.sneaks(&player);
-        }
+        self.fight.sneaks(&player, sneaking);
         Outcome::Allow
     }
 

@@ -1,5 +1,5 @@
-// A Bedrock player goes through the skill screens on a running Flint server with a fresh world and
-// skills.wasm (offline mode, reading console commands from a file), and the forms they are sent
+// A Bedrock player goes through the skill screens and readies a tool by sneaking, on a running Flint server with a fresh world,
+// skills.wasm and armsmaster.wasm (offline mode, reading console commands from a file), and the forms they are sent
 // are saved for tools/panel_preview.py:
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/skills_bedrock.js <port> <console file> <folder for the forms>
 const bedrock = require('bedrock-protocol')
@@ -122,8 +122,52 @@ async function main() {
   check('the plain menu is a chest', (got.container_open || []).length > 0 && !(got.modal_form_request || []).length, (got.container_open || []).length)
   await run('/skills plain', 3000)
   check('and the panel comes back', read() && title().includes('SKILLS'), title())
+  // Readying a tool by sneaking twice, with Armsmaster beside: with a direction held that is its roll.
+  const me = start.runtime_entity_id, eye = { ...start.player_position }
+  c.on('move_player', p => { if (p.runtime_id === me) Object.assign(eye, p.position) })
+  let sneaking = false, stick = { x: 0, z: 0 }, mode = 'mouse', tick = 0n
+  const inputs = setInterval(() => c.queue('player_auth_input', {
+    pitch: 0, yaw: 0, position: eye, move_vector: stick, head_yaw: 0,
+    input_data: sneaking ? ['vertical_collision', 'sneaking'] : ['vertical_collision'], input_mode: mode, play_mode: 'normal', interaction_model: 'crosshair',
+    interact_rotation: { x: 0, z: 0 }, tick: tick++, delta: { x: 0, y: 0, z: 0 },
+    transaction: undefined, item_stack_request: undefined, block_action: undefined,
+    vehicle_rotation: undefined, predicted_vehicle: undefined,
+    analogue_move_vector: stick, camera_orientation: { x: 0, y: 0, z: 1 }, raw_move_vector: stick,
+  }), 50)
+  op('gamemode survival BedSkills')
+  op('item replace entity BedSkills hotbar.0 with diamond_pickaxe')
+  c.queue('mob_equipment', { runtime_entity_id: me, item: { network_id: 0 }, slot: 0, selected_slot: 0, window_id: 'inventory' })
+  const all = []
+  c.on('packet', d => { if (d.data.name !== 'player_list') all.push(short(d.data.params)) })
+  // Flips sneaking so many times, this long apart: how often a tool was readied, and rolls made.
+  const press = async (times, apart) => {
+    await sleep(4300) // (A readied tool stays so for four seconds.)
+    all.length = 0
+    got.set_entity_motion = []
+    for (let i = 0; i < times; i++) { sneaking = !sneaking; await sleep(apart) }
+    await sleep(400)
+    return [all.filter(t => t.includes('You ready your')).length, got.set_entity_motion.filter(p => p.runtime_entity_id === me).length].join()
+  }
+  let n = await press(2, 150)
+  check('with keys, one sneak readies nothing', n === '0,0', n)
+  n = await press(4, 90)
+  check('two quick ones ready the tool', n === '1,0', n)
+  for (const [name, m, apart] of [['a controller', 'game_pad', 300], ['a touch screen', 'touch', 500]]) {
+    mode = m
+    n = await press(1, 100)
+    check(`with ${name}, one press readies nothing`, n === '0,0', n)
+    n = await press(1, 100)
+    check('nor does another one later', n === '0,0', n)
+    n = await press(2, apart)
+    check('two quick presses ready the tool', n === '1,0', n)
+    stick = { x: 0, z: 1 }
+    n = await press(2, apart)
+    check('with a direction held they roll and ready nothing', n === '0,1', n)
+    stick = { x: 0, z: 0 }
+  }
+  clearInterval(inputs)
   c.close()
   process.exit(failed ? 1 : 0)
 }
-setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 90000)
+setTimeout(() => { console.log('FAIL timed out'); process.exit(1) }, 150000)
 main()
