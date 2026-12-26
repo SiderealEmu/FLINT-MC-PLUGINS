@@ -1,0 +1,19 @@
+name = "Spyglass strengths"
+about = "Farsight's spyglass on Bedrock: 6, 10, 15 and 20 times as near, changed by sneaking"
+look = "Stand where you can see something far away. You get a spyglass. Hold the use button to look through it, and keep holding it. Each time you press sneak, it goes on to its next strength, and a line above the hotbar says which. Go round all four, then let go. Use the Tests item to answer."
+start = ["give @p minecraft:spyglass"]
+
+[[ask]]
+name = "The strengths"
+about = "Is 6x clearly wider than 10x, and are 15x and 20x nearer still?"
+answers = ["Yes, all four differ", "Only some of them", "No, all the same"]
+
+[[ask]]
+name = "Sneaking"
+about = "Does every press of sneak change it by one step?"
+answers = ["Yes", "It skips or misses some", "It never changes"]
+
+[[ask]]
+name = "After letting go"
+about = "Is the view as usual again once you let go?"
+answers = ["Yes, at once", "Yes, but late or with a jerk", "No"]

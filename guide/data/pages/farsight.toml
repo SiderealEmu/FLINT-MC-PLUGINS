@@ -4,12 +4,12 @@ about = """
 See the land far away as near as you like. The spyglass has four strengths instead of one, and in creative mode you can zoom without it.
 """
 adds = [
-  "The spyglass brings things 2, 4, 7 or 10 times as near (Java)",
+  "The spyglass brings things 2, 4, 7 or 10 times as near on Java, and 6, 10, 15 or 20 times on Bedrock",
   "In creative and spectator mode, a zoom without any item",
 ]
 start = """
 Look through a spyglass and sneak: each time, it is set to its next strength. It stays that way until you change it.
 In creative mode, sneak twice quickly while you stand still. Sneak again for more, and once more after the last for the usual view. /zoom does the same, and /zoom 3 is as near as you say.
-On Bedrock the zoom without a spyglass goes up to 2 times, the most its game shows, and the spyglass has its one usual strength.
+On Bedrock the zoom without a spyglass goes up to 2 times, the most its game shows.
 """
 owner = "Without it, a spyglass has its one strength again. The strengths, and who may zoom without a spyglass, are in plugins/farsight/config.toml."

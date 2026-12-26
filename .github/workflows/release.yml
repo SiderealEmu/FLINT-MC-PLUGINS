@@ -44,7 +44,7 @@ jobs:
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.
-      # farsight: until Bedrock's spyglass has been tried on a device.
+      # farsight: until Wilson has seen the strengths of Bedrock's spyglass on a device.
       # earshot: until Wilson has decided about sounds made from the game's own.
       # wilderkin: until Wilson has seen the animals on a server.
       HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin
