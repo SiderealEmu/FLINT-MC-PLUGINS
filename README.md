@@ -29,6 +29,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`essentials`](essentials) | Server management: homes, warps, teleports, kits, economy, moderation, signs and more, about 140 commands | 3 |
 | [`farsight`](farsight) | A spyglass with several strengths, changed by sneaking while you look through it, and a zoom without one in creative mode | 1 |
 | [`fathoms`](fathoms) | A whole ocean: nine underwater biomes, 13 kinds of sea animals, twelve places on the sea floor, two bosses, and diving gear, scooters and sonar to get there | 2 |
+| [`gravestones`](gravestones) | Die, and a gravestone with your name keeps everything you had, armour and experience too, until you come and take it back with one click | 3 |
 | [`groundswell`](groundswell) | Oceans that move: the whole open sea rolls, calm near land, flat without wind and high with white crests in storms, and boats and ships ride it | 7 |
 | [`guide`](guide) | A menu of the server's plugins: what each adds, tutorials in moving pictures, spoilers if you ask for them, and switches for the owner | 2 |
 | [`handiwork`](handiwork) | Workbenches with depth: furnaces, crafting tables and the like stand out of their blocks and show what lies in them and on them | 3 |
@@ -73,7 +74,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.134, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` and `heft` for 0.119, `torchlight` and `cumulus` for 0.113, `essentials`,
-`skywright` and `waystones` for 0.115 (as is `homegrown`), `armsmaster`, `broadside`, `caldera`, `compendium`, `emberdeep`, `guide`, `landmarks`, `lastlight`, `powderkeg`, `skills` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.135.
+`skywright` and `waystones` for 0.115 (as is `homegrown`), `armsmaster`, `broadside`, `caldera`, `compendium`, `emberdeep`, `gravestones`, `guide`, `landmarks`, `lastlight`, `powderkeg`, `skills` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.135.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
@@ -147,7 +148,7 @@ do. [docs/PERFORMANCE.md](docs/PERFORMANCE.md) says how to use it and how the pl
 scripted Java client: it builds machines with `/setblock` and checks what they do. See the
 top of the file for how to run it. `tools/essentials_bot.py` does the same for Essentials,
 with three players, `tools/waystones_bot.py` for Waystones, `tools/skywright_bot.py` for
-Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays sixty encounters to their good end), `tools/groundswell_bot.py` for Groundswell, `tools/caldera_bot.py` (and `tools/caldera_bedrock.js`) for Caldera, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
+Skywright, `tools/tidewright_bot.py` for Tidewright (with Create), `tools/fathoms_bot.py` for Fathoms, `tools/byways_bot.py` for Byways (it plays sixty encounters to their good end), `tools/gravestones_bot.py` (and `tools/gravestones_bedrock.js`) for Gravestones, `tools/groundswell_bot.py` for Groundswell, `tools/caldera_bot.py` (and `tools/caldera_bedrock.js`) for Caldera, `tools/maps_bot.py` for Maps, `tools/pangaea_bot.py` for
 Pangaea, `tools/pastimes_bot.py` (and `tools/pastimes_bedrock.js`) for Pastimes, `tools/powderkeg_bot.py` (and `tools/powderkeg_bedrock.js`) for Powderkeg, `tools/broadside_bot.py` (and `tools/broadside_bedrock.js`) for Broadside, `tools/uniquemobs_bot.py`, `tools/uniquemobs_beasts_bot.py` (and `tools/uniquemobs_bedrock.js`) for Unique Mobs, `tools/wildlands_bot.py` for Wildlands,
 `tools/saga_bot.py` for Saga, `tools/emberdeep_bot.py` for Emberdeep, `tools/lastlight_bot.py` for Lastlight, `tools/biometitles_bot.py` for Biome Titles,
 `tools/armsmaster_bot.py` (and `tools/armsmaster_bedrock.js`) for Armsmaster, `tools/whatsit_bot.py` for Whatsit, `tools/townsfolk_bot.py` for Townsfolk, `tools/torchlight_bot.py` (and `tools/torchlight_bedrock.js`) for Torchlight, `tools/earshot_bot.py` (and `tools/earshot_bedrock.js`) for Earshot, `tools/seasons_bot.py` (and `tools/seasons_bedrock.js`) for Seasons, `tools/cumulus_bedrock.js` for Cumulus, `tools/farsight_bot.py` (and `tools/farsight_bedrock.js`) for Farsight, `tools/guide_bot.py` for Guide, `tools/heft_bot.py` for Heft, `tools/homegrown_bot.py` (and `tools/homegrown_bedrock.js`) for Homegrown, `tools/handiwork_bot.py` for Handiwork, `tools/wilderkin_bot.py` (and `tools/wilderkin_bedrock.js`) for Wilderkin, `tools/testbench_bot.py` (and `tools/testbench_bedrock.js`) for Test Bench,

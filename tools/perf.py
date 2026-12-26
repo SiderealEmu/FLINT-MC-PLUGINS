@@ -1031,6 +1031,39 @@ def powderkeg(s):
     s.go_on(b, play)
 
 
+def gravestones(s):
+    """Twelve graves stand about, and somebody among them dies and takes everything back, over and over."""
+    everyday(s)
+    b = s.player()
+    b.run("gamerule immediate_respawn false", 0.2)
+    b.run("gamemode survival @s", 0.2)
+    full = [f"item replace entity @s {slot} with stone_pickaxe[damage={n}]" for n, slot in enumerate([f"hotbar.{i}" for i in range(9)] + [f"inventory.{i}" for i in range(27)])]
+
+    def die(b, x, z):
+        b.run(f"tp @s {x} {G} {z}", 0.3)
+        b.run("kill @s", 0.5)
+        b.send(12, javabot.vi(0))
+        b.pump(0.8)
+
+    for n in range(12):
+        b.run("item replace entity @s hotbar.0 with bread 7", 0.1)
+        die(b, 8 * (n % 4) - 12, 8 * (n // 4) - 8)
+    for line in full:
+        b.run(line, 0.02)
+
+    def play(b):
+        die(b, 0, 20)
+        b.run(f"tp @s 0 {G} 21.5", 0.3)
+        # (Sneaking beside a grave opens it.)
+        b.move(*b.pos)
+        b.sneak(True)
+        b.pump(1.0)
+        b.sneak(False)
+        b.pump(1.0)
+
+    s.go_on(b, play)
+
+
 def apart(s, players=30, mobs=80, gap=512):
     """Players far from each other, and something for the game to do around each of them."""
     s.con(*RULES[:4], "time set midnight")
@@ -1103,6 +1136,7 @@ SCENES = {
     "essentials": (essentials, FLAT, []),
     "farsight": (farsight, FLAT, []),
     "fathoms": (fathoms, WATER, []),
+    "gravestones": (gravestones, FLAT, []),
     "groundswell": (groundswell, WATER, []),
     "guide": (guide, FLAT, []),
     "handiwork": (handiwork, FLAT, []),
