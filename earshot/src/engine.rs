@@ -56,6 +56,16 @@ struct Ear {
     same: bool,
 }
 
+/// Who hears the sounds of a tick.
+struct Listener<'a> {
+    player: i32,
+    at: &'a Location,
+    ear: P,
+    known: Option<&'a Ear>,
+    /// How many of these sounds had an echo for them.
+    echoes: usize,
+}
+
 /// Something to be played later.
 struct Later {
     when: u64,
@@ -77,7 +87,9 @@ pub struct Engine {
     kinds: HashMap<String, u8>,
     /// How low and how high each dimension goes, and up to where its changes are known.
     heights: HashMap<u32, (i32, i32)>,
-    changes: HashMap<u32, u64>,
+    changes: ByNumbers<u32, u64>,
+    /// The dimensions whose changes were asked for in this tick.
+    asked: Vec<u32>,
     ears: ByNumbers<i32, Ear>,
     ways: ByNumbers<(u32, C, C), Way>,
     finder: Finder,
@@ -93,6 +105,7 @@ impl Engine {
         if self.tick != now {
             self.tick = now;
             self.left = [READS, ROOMS, WAYS];
+            self.asked.clear();
         }
         now
     }
@@ -134,8 +147,7 @@ impl Engine {
     }
 
     /// Knows the blocks round a listener, and the room they are in.
-    fn listen(&mut self, player: i32, ears: &Location) {
-        let now = self.begin();
+    fn listen(&mut self, player: i32, ears: &Location, now: u64) {
         let (dim, ear) = (number(ears.dimension), point(ears));
         let known = self.ears.get(&player).filter(|e| e.dim == dim && e.land.middle == block(ear).map(|v| v >> 4));
         let looked = known.map_or(0, |e| e.looked);
@@ -143,7 +155,8 @@ impl Engine {
         if known.is_none() || looked + LOOK <= now {
             let last = self.changes.get(&dim).copied();
             // (All listeners of a dimension ask once.)
-            if last.is_none() || now.is_multiple_of(LOOK) || looked + 2 * LOOK <= now {
+            if (last.is_none() || now.is_multiple_of(LOOK) || looked + 2 * LOOK <= now) && !self.asked.contains(&dim) {
+                self.asked.push(dim);
                 let news = server::changed_chunks(ears.dimension, last.unwrap_or(0));
                 if last.is_some() {
                     news.chunks.iter().for_each(|c| self.store.changed(dim, c.x, c.z));
@@ -184,8 +197,8 @@ impl Engine {
     }
 
     /// What becomes of a sound for one listener whose surroundings are known.
-    fn hear(&mut self, player: i32, ear: P, own: bool, p: P, volume: f64, reach: f64) -> Hearing {
-        let Some(e) = self.ears.get(&player) else { return Hearing::default() };
+    fn hear(&mut self, known: Option<&Ear>, ear: P, own: bool, p: P, volume: f64, reach: f64) -> Hearing {
+        let Some(e) = known else { return Hearing::default() };
         let wall = if own { None } else { trace::walled(&e.land, ear, p) };
         let way = wall.and_then(|(p, _)| {
             let key = (e.dim, block(ear), block(p));
@@ -236,31 +249,34 @@ impl Engine {
 
     /// All that is about to be heard in this tick.
     pub fn sounds(&mut self, sounds: &[HeardSound], hearers: &[Hearer]) -> Vec<HeardAs> {
-        self.begin();
+        let now = self.begin();
         for h in hearers {
-            self.listen(h.player, &h.ears);
+            self.listen(h.player, &h.ears, now);
         }
-        let ears: ByNumbers<i32, &Location> = hearers.iter().map(|h| (h.player, &h.ears)).collect();
-        let mut echoes: ByNumbers<i32, usize> = ByNumbers::default();
+        // (Out of the engine for now, so that each listener is looked up once and not for every sound.)
+        let known = std::mem::take(&mut self.ears);
+        let mut all: Vec<Listener> = hearers.iter().map(|h| Listener { player: h.player, at: &h.ears, ear: point(&h.ears), known: known.get(&h.player), echoes: 0 }).collect();
         let mut out = Vec::new();
         for (i, s) in (0u32..).zip(sounds) {
             let p = [s.at.x, s.at.y, s.at.z];
             let blast = s.sound == "minecraft:entity.generic.explode";
+            let mut next = 0;
             for &player in &s.hearers {
-                let Some(&at) = ears.get(&player) else { continue };
-                let ear = point(at);
+                // (A sound names its listeners in the order they all are in.)
+                let Some(n) = (next..all.len()).chain(0..next).find(|n| all[*n].player == player) else { continue };
+                next = n + 1;
+                let Listener { at, ear, known, .. } = all[n];
                 let d = len(sub(p, ear));
                 if d >= s.carries as f64 {
                     continue;
                 }
                 let own = s.source == Some(player) || d < 1.3;
-                let heard = self.hear(player, ear, own, p, s.volume as f64, s.carries as f64);
+                let heard = self.hear(known, ear, own, p, s.volume as f64, s.carries as f64);
                 if let Some(play) = heard.instead {
                     out.push(HeardAs { sound: i, player, instead: played(&s.sound, ear, &play, s.pitch) });
                 }
-                let n = echoes.entry(player).or_default();
-                if *n < ECHOES && !heard.echoes.is_empty() {
-                    *n += 1;
+                if !heard.echoes.is_empty() && all[n].echoes < ECHOES {
+                    all[n].echoes += 1;
                     self.echo(player, at, (s.category, &s.sound), s.pitch, &heard);
                 }
                 if blast {
@@ -268,6 +284,7 @@ impl Engine {
                 }
             }
         }
+        self.ears = known;
         if self.ways.len() > 2000 {
             let now = self.tick;
             self.ways.retain(|_, w| w.0 + GOOD > now);
@@ -281,9 +298,12 @@ impl Engine {
     /// Plays one sound for one player, as the walls have it.
     pub fn play(&mut self, player: i32, sound: &str, source: &Location) {
         let Some(ears) = server::eye_location(player).filter(|a| a.dimension == source.dimension) else { return };
-        self.listen(player, &ears);
+        let now = self.begin();
+        self.listen(player, &ears, now);
         let ear = point(&ears);
-        let heard = self.hear(player, ear, false, point(source), 1.0, 16.0);
+        let known = self.ears.remove(&player);
+        let heard = self.hear(known.as_ref(), ear, false, point(source), 1.0, 16.0);
+        self.ears.extend(known.map(|e| (player, e)));
         let at = |v: Vec3| Location::in_dimension(ears.dimension, v.x, v.y, v.z);
         match heard.instead {
             None => server::play_sound_as(SoundCategory::Block, sound, *source, 1.0, 1.0, Some(player)),
