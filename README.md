@@ -16,7 +16,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 |---|---|---|
 | [`armsmaster`](armsmaster) | Combat with more to it: 18 kinds of weapons with combos, sweeping blows and special moves, a combat roll, and 36 famous arms hidden in the other plugins' places | 1 |
 | [`biometitles`](biometitles) | Shows the name of a biome or dimension on the screen when you come into it | 1 |
-| [`broadside`](broadside) | Ships with crews of their own out at sea: the navy and traders, and the skeletons of the Pale Fleet, who fight with flintlocks and cannons; trade, sail together, board them, take their ships (needs `tidewright`, better with `powderkeg`) | 4 |
+| [`broadside`](broadside) | Ships with crews of their own out at sea: the navy and traders, and the skeletons of the Pale Fleet, who fight with flintlocks and cannons; trade, sail together, board them, take their ships (needs `tidewright`, better with `powderkeg`) | 2 |
 | [`byways`](byways) | Chance encounters on the road: 41 people, animals and odd things that call out to you, each with its own rules and end, and 39 more with the other plugins, like the crew of a ghost ship or a man with a cannon and nobody to put in it | 2 |
 | [`caldera`](caldera) | Volcanoes that sleep and wake: an eruption that grows until a great blast, smoke over all the land, a flying rock as large as a house, and lava that finds its way down the mountain and burns what is in it | 5 |
 | [`compendium`](compendium) | A book that finds any item: categories for every plugin, a search, and how each thing is made and used | 3 |
