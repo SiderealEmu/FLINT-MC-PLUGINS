@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "caldera"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "cumulus"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flint-plugin 0.113.0",
  "impact",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "farsight"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "flint-plugin 0.132.0",
  "impact",
@@ -484,7 +484,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.39"
+version = "0.1.40"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -966,7 +966,7 @@ dependencies = [
 
 [[package]]
 name = "tempest"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flint-plugin 0.127.0",
  "impact",

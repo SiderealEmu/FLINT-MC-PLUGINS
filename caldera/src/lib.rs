@@ -7,6 +7,7 @@
 //! - `eruption`: one eruption from the first tremor until the lava is cold
 //! - `show`: what of it is seen, heard and felt
 //! - `mountains`: the volcanoes the plugin knows
+//! - `raise`: a volcano that a command raises
 //! - `config`, `advancements`, `rng`: `config.toml`, the advancements, the dice
 //! - `plugin`: events, chance and commands
 
@@ -20,6 +21,7 @@ pub mod flung;
 pub mod land;
 pub mod mountains;
 pub mod plugin;
+pub mod raise;
 pub mod rng;
 pub mod show;
 pub mod smoke;

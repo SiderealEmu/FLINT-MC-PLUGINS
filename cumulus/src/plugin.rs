@@ -10,19 +10,25 @@ use std::collections::{HashMap, HashSet};
 
 /// Ticks between two looks at who needs which clouds.
 const LOOK: u32 = 10;
-/// Ticks after which a cloud is sent on, and for how long it could go on by itself.
-const AGAIN: u64 = 600;
-const GLIDE: u64 = 660;
+/// Ticks after which a cloud is sent on, and for how long it could go on by itself. (Bedrock's game shows
+/// one that comes into view on the way already where it is going, so there the ways are short.)
+fn drifts(e: Edition) -> (u64, u64) {
+    if e == Edition::Bedrock { (100, 140) } else { (600, 660) }
+}
 /// Blocks a player can go from where they were given a cloud's entity until it gets a new one. (It has to stay
 /// within the least a player sees of the world.)
 const LEASH: f64 = 40.0;
 /// How far from the player a cloud's entity stands, on the way to the cloud. (Bedrock draws nothing of an
 /// entity whose own place is off the screen, so it has to be where the cloud is seen.)
 const NEAR: f64 = 64.0;
+/// How large a model is drawn: one of its sixteenths is a cube.
+const SIZE: f64 = CUBE * 16.0;
 /// About how tall a cloud is, in blocks.
 const TALL: f64 = 30.0;
 /// Ticks an old entity stays beside the one that takes its place, until that is on the screen.
-const BOTH: u64 = 10;
+const BOTH: u64 = 30;
+/// Blocks between the ground and the least place a cloud's entity stands at.
+const CLEAR: f64 = 8.0;
 
 /// The colours of a cloud's foot and top: fair, grey, dark.
 const TONES: [([u8; 3], [u8; 3]); 3] = [([232, 238, 248], [255, 255, 255]), ([150, 156, 168], [214, 218, 226]), ([58, 62, 74], [128, 132, 144])];
@@ -54,6 +60,8 @@ struct Shown {
     from: [f64; 2],
     /// When it is sent on.
     due: u64,
+    /// It has been put where it is a second time (see `show`).
+    again: bool,
 }
 
 /// A cloud as it should be now.
@@ -87,7 +95,7 @@ pub struct Cumulus {
 
 /// The entity data that draws a cloud at a place, `ticks` from now.
 fn data(anchor: &Location, w: &Wanted, at: [f64; 3], ticks: u64) -> String {
-    let size = CUBE * 16.0;
+    let size = SIZE;
     let [x, y, z] = [at[0] - anchor.x, at[1] - anchor.y + size / 2.0, at[2] - anchor.z];
     let (sin, cos) = (-(w.turns as f64) * std::f64::consts::FRAC_PI_4).sin_cos();
     format!(
@@ -141,14 +149,16 @@ impl Cumulus {
         let mut anchor = Location { x: l.x + way[0] * part, y: l.y + way[1] * part, z: l.z + way[2] * part, yaw: 0.0, pitch: 0.0, ..l.clone() };
         // (Bedrock draws it as light as it is there, so never inside a hill.)
         if let Some(ground) = server::highest_block(anchor.dimension.clone(), anchor.x.floor() as i32, anchor.z.floor() as i32) {
-            anchor.y = anchor.y.max(ground as f64 + 2.0);
+            anchor.y = anchor.y.max(ground as f64 + CLEAR);
         }
+        // Bedrock's own entity stands half a model below the display.
+        anchor.y += SIZE / 2.0;
         let entity = server::spawn_model(&w.model, anchor.clone(), ModelPose::new(0.0, w.turns as f32 * 90.0))?;
         server::set_seen_by(entity, Some(&[p.uuid.clone()]))?;
         server::set_saved(entity, false)?;
         server::merge_entity_data(entity, &data(&anchor, w, w.at, 0))?;
         // (It sets off once it has been drawn where it is now.)
-        Ok(Shown { entity, model: w.model.clone(), anchor, from: [l.x, l.z], due: if w.drifts { now + LOOK as u64 } else { u64::MAX } })
+        Ok(Shown { entity, model: w.model.clone(), anchor, from: [l.x, l.z], due: if w.drifts { now + LOOK as u64 } else { u64::MAX }, again: false })
     }
 
     fn show(&mut self, p: &Player, now: u64) {
@@ -160,12 +170,17 @@ impl Cumulus {
             let s = match had.remove(&w.key) {
                 Some(mut s) if !far(&s) && s.model == w.model => {
                     if s.due <= now {
-                        let secs = GLIDE as f64 / 20.0;
+                        // Bedrock's game takes the second place it hears of for the first way of something
+                        // that stood at its entity until then. One it had not drawn yet would set out from
+                        // there and rise from the ground, so the second is where the cloud is now, at once.
+                        let (next, ticks) = if s.again { drifts(p.edition) } else { (LOOK as u64, 0) };
+                        s.again = true;
+                        let secs = ticks as f64 / 20.0;
                         let to = [w.at[0] + self.cfg.wind[0] * secs, w.at[1], w.at[2] + self.cfg.wind[1] * secs];
-                        if let Err(e) = server::merge_entity_data(s.entity, &data(&s.anchor, w, to, GLIDE)) {
+                        if let Err(e) = server::merge_entity_data(s.entity, &data(&s.anchor, w, to, ticks)) {
                             warn!("a cloud does not drift: {e}");
                         }
-                        s.due = now + AGAIN;
+                        s.due = now + next;
                     }
                     s
                 }
@@ -220,7 +235,7 @@ impl Plugin for Cumulus {
     }
 
     fn enable() -> Result<Self, String> {
-        let cfg = config::parse(&config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
+        let cfg = config::parse(&config::renewed(config_text(config::DEFAULT))).map_err(|e| format!("config.toml: {e}"))?;
         Command::new("clouds").description("Clouds made of blocks").usage("/clouds [on | off | far | storm | fair]").permission("cumulus.use").register()?;
         server::schedule(LOOK, LOOK);
         let c = Cumulus { cfg, drift: [0.0; 2], then: server::current_tick(), shown: HashMap::new(), old: Vec::new(), off: HashSet::new(), trial: HashMap::new() };

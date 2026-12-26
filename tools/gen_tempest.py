@@ -135,7 +135,7 @@ def element(a, b, faces, rotation=None):
 
 def model(name, elements):
     with open(os.path.join(OUT, name + ".json"), "w") as f:
-        f.write('{"elements": [\n' + ",\n".join(json.dumps(e) for e in elements) + "\n]}\n")
+        f.write('{"flint:reach": 256, "elements": [\n' + ",\n".join(json.dumps(e) for e in elements) + "\n]}\n")
 
 
 def face(uv, texture):

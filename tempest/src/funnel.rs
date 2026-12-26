@@ -12,8 +12,15 @@ use flint_plugin::warn;
 
 /// Every so many ticks it moves.
 pub const BEAT: u64 = 2;
-/// So many rings, each wider than the one below it and a third as high as wide.
+/// It has a ring for every so many blocks of its height, so that a tall one stays as slender, and so many
+/// at least. Each is wider than the one below it and a third as high as wide.
+const RING_EACH: f64 = 9.5;
 const RINGS: usize = 14;
+/// How high it is at least and at most, whatever the clouds do.
+const TALL: (f64, f64) = (50.0, 260.0);
+/// So far above its picture a ring's entity stands. (Bedrock's stands half a model lower than ours, and
+/// draws the picture as dark as it is there: in the ground, black.)
+const LIFT: f64 = 8.0;
 /// How much of a ring's height the next one leaves in sight.
 const SHOWS: f64 = 0.8;
 /// How far around its foot it pulls.
@@ -39,9 +46,14 @@ pub struct Twister {
     pub grown: f64,
 }
 
-/// Width and middle of each ring, for a funnel that reaches so high.
-fn shape(foot: f64, high: f64) -> Vec<(f64, f64)> {
-    let widths = |grows: f64| (0..RINGS).map(move |n| foot * 1.6 * grows.powi(n as i32));
+/// How many rings a funnel has that reaches so high.
+fn count(high: f64) -> usize {
+    ((high / RING_EACH).round() as usize).max(RINGS)
+}
+
+/// Width and middle of each ring, for a funnel of so many that reaches so high.
+fn shape(foot: f64, high: f64, rings: usize) -> Vec<(f64, f64)> {
+    let widths = |grows: f64| (0..rings).map(move |n| foot * 1.6 * grows.powi(n as i32));
     let reaches = |grows: f64| widths(grows).map(|w| w / 3.0 * SHOWS).sum::<f64>();
     // Bedrock draws a model at one size on every axis, so none can be stretched: they widen just
     // so quickly that together they reach the clouds.
@@ -62,9 +74,9 @@ fn shape(foot: f64, high: f64) -> Vec<(f64, f64)> {
 }
 
 fn put(model: &str, at: Location, scale: f64, spin: f32) -> Result<i32, String> {
-    let id = server::spawn_model(model, at, ModelPose::new(0.0, 0.0))?;
+    let id = server::spawn_model(model, at.offset(0.0, LIFT, 0.0), ModelPose::new(0.0, 0.0))?;
     server::set_saved(id, false)?;
-    server::merge_entity_data(id, &format!("{{transformation:{{scale:[{scale:.2}f,{scale:.2}f,{scale:.2}f]}},view_range:12f,brightness:{{sky:12,block:0}}}}"))?;
+    server::merge_entity_data(id, &format!("{{transformation:{{translation:[0f,{:.1}f,0f],scale:[{scale:.2}f,{scale:.2}f,{scale:.2}f]}},view_range:12f,brightness:{{sky:12,block:0}}}}", -LIFT))?;
     server::spin_model(id, ModelAxis::Y, spin)?;
     Ok(id)
 }
@@ -96,7 +108,7 @@ fn state(block: &str) -> String {
 
 impl Twister {
     pub fn new(dimension: Dimension, base: f64) -> Twister {
-        Twister { dimension, ground: f64::NAN, base, rings: (0..RINGS).map(|_| None).collect(), lid: None, flying: Vec::new(), at: Location::in_dimension(dimension, 0.0, 0.0, 0.0), grown: 0.0 }
+        Twister { dimension, ground: f64::NAN, base, rings: Vec::new(), lid: None, flying: Vec::new(), at: Location::in_dimension(dimension, 0.0, 0.0, 0.0), grown: 0.0 }
     }
 
     /// Take it out of the world.
@@ -136,15 +148,18 @@ impl Twister {
     }
 
     fn draw(&mut self, f: &Funnel, cfg: &Config, now: u64) {
-        let high = (self.base - self.ground).clamp(50.0, 150.0);
+        let high = (self.base - self.ground).clamp(TALL.0, TALL.1);
         let t = now as f64 / 20.0;
         let place = |h: f64| {
             // It bends like a rope, most in the middle.
             let bend = (h / high * std::f64::consts::PI).sin() * high * 0.07;
             self.at.offset((t * 0.31 + h * 0.035).sin() * bend, h, (t * 0.27 + h * 0.028).cos() * bend)
         };
-        let rings = shape(cfg.tornado.foot, high);
-        let (at_lid, widest) = (place(high), rings[RINGS - 1].0);
+        if self.rings.is_empty() {
+            self.rings = vec![None; count(high)];
+        }
+        let rings = shape(cfg.tornado.foot, high, self.rings.len());
+        let (at_lid, widest) = (place(high), rings[rings.len() - 1].0);
         if now % 40 < BEAT {
             // Those that were taken away (/kill) come back.
             for r in self.rings.iter_mut().chain([&mut self.lid]) {
@@ -156,7 +171,7 @@ impl Twister {
             // It comes down from the clouds.
             let there = height > high * (1.0 - f.grown);
             match self.rings[n] {
-                Some(r) if there => server::teleport(r, place(height)),
+                Some(r) if there => server::teleport(r, place(height).offset(0.0, LIFT, 0.0)),
                 Some(r) => {
                     server::remove_entity(r);
                     self.rings[n] = None;
@@ -173,7 +188,7 @@ impl Twister {
             }
         }
         match self.lid {
-            Some(l) => server::teleport(l, at_lid),
+            Some(l) => server::teleport(l, at_lid.offset(0.0, LIFT, 0.0)),
             None if f.grown > 0.0 => match put("tempest:lid", at_lid, widest * 2.4 / 3.0, 1.6) {
                 Ok(l) => self.lid = Some(l),
                 Err(e) => trouble = Some(e),
@@ -323,10 +338,11 @@ mod tests {
 
     #[test]
     fn it_reaches_from_the_ground_to_the_clouds() {
-        for high in [60.0, 120.0] {
-            let s = shape(9.0, high);
+        for high in [60.0, 120.0, 194.0, 240.0] {
+            let n = count(high);
+            let s = shape(9.0, high, n);
             assert!(s.windows(2).all(|w| w[1].0 > w[0].0 && w[1].1 > w[0].1));
-            assert!(s[0].1 < 4.0 && s[RINGS - 1].0 < 90.0 && s[RINGS - 1].1 > high * 0.75 && s[RINGS - 1].1 < high);
+            assert!(s[0].1 < 4.0 && s[n - 1].0 < 90.0 && s[n - 1].1 > high * 0.75 && s[n - 1].1 < high);
         }
     }
 

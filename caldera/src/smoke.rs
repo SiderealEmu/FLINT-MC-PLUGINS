@@ -114,6 +114,8 @@ struct Shown {
     /// Where the entity itself is, and what it is a model of.
     stands: [f64; 3],
     model: &'static str,
+    /// It has been told its place a second time, and may glide.
+    settled: bool,
 }
 
 struct Lump {
@@ -321,14 +323,14 @@ impl Plume {
         let way = [at[0] - m.x, at[1] - m.y, at[2] - m.z];
         let part = (REACH / way[0].hypot(way[2]).hypot(way[1])).min(1.0);
         let mut stands = Location { x: m.x + way[0] * part, y: m.y + way[1] * part, z: m.z + way[2] * part, yaw: 0.0, pitch: 0.0, ..*m };
-        if part < 1.0 {
-            let b = stands.block();
-            if !server::is_loaded(b) {
-                stands = Location { yaw: 0.0, pitch: 0.0, ..*m };
-            } else if let Some(ground) = server::highest_block(b.dimension, b.x, b.z) {
-                // (Bedrock draws it as light as it is there, so never inside a hill.)
-                stands.y = stands.y.max(ground as f64 + 2.0);
-            }
+        if !server::is_loaded(stands.block()) {
+            stands = Location { yaw: 0.0, pitch: 0.0, ..*m };
+        }
+        // Bedrock draws it as light as it is where its own entity stands, half the size of the model below the display.
+        // In the ground that is black.
+        let b = stands.block();
+        if let Some(ground) = server::highest_block(b.dimension, b.x, b.z) {
+            stands.y = stands.y.max(ground as f64 + 2.0 + size / 2.0);
         }
         let item = match items.get(d.model) {
             Some(i) => i,
@@ -398,6 +400,7 @@ impl Plume {
             // The lava lights it from below.
             let low = (1.0 - up / 70.0).max(0.0);
             let glow = if l.way.steam { 0 } else { ((15.0 * low) as i32).max(if dark { 4 } else { 0 }) };
+            let (mut settles, mut stays) = (false, false);
             for g in &self.groups {
                 let far = g.far || crowded;
                 let old = l.shown.iter().position(|s| s.group == g.id);
@@ -405,7 +408,12 @@ impl Plume {
                     continue;
                 }
                 let size = size * if far && !l.way.steam { 1.4 } else { 1.0 };
-                if let Some(s) = old.map(|i| &l.shown[i]).filter(|s| glides && s.model == looks) {
+                if let Some(s) = old.map(|i| &mut l.shown[i]).filter(|s| glides && s.model == looks) {
+                    // Bedrock's game takes the second place it hears of for the first way of a model. One it has not drawn
+                    // yet would come flying from where its entity stands. So the second is where it is already, at once.
+                    let (to, size, every) = if s.settled { (to, size, every) } else { (was.map(|v| v + 0.1), had * if far { 1.4 } else { 1.0 }, 0) };
+                    settles |= !s.settled;
+                    s.settled = true;
                     g.glide(s.entity, to, s.stands, None, size, every);
                     if let Some(e) = s.ember {
                         g.glide(e, to, s.stands, None, size, every);
@@ -413,6 +421,7 @@ impl Plume {
                     continue;
                 }
                 // (What gets another look stays where it was, and glides on the next time.)
+                stays |= glides && l.hops > 0;
                 let to = if glides && l.hops > 0 { was } else { to };
                 let Ok((entity, stands)) = Self::put(&mut self.items, g, to, &Drawn { model: looks, turn: turned(l.n / 4 % 4), size, glow }) else { continue };
                 let hot = !l.way.steam && if low > 0.0 { l.n % 4 < 2 } else { dark && (l.n % 4 == 0 || l.n % 6 == 1) };
@@ -428,7 +437,7 @@ impl Plume {
                         self.crumbs.push((now, c));
                     }
                 }
-                l.shown.push(Shown { group: g.id, entity, ember, stands, model: looks });
+                l.shown.push(Shown { group: g.id, entity, ember, stands, model: looks, settled: false });
             }
             // Those who are no longer there, or somewhere else.
             for i in (0..l.shown.len()).rev() {
@@ -436,7 +445,13 @@ impl Plume {
                     remove(l.shown.swap_remove(i));
                 }
             }
-            (l.at, l.size) = (to, size);
+            if settles {
+                // (With the next beat it sets out.)
+                l.next = now + 4;
+                l.hops += 1;
+                continue;
+            }
+            (l.at, l.size) = (if stays { was } else { to }, size);
             l.hops += 1;
         }
         self.lumps.retain(|l| l.next != u64::MAX);
