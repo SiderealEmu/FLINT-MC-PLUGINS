@@ -116,6 +116,13 @@ async function main() {
   await all([`summon pig 2.5 ${y} -6.5 {NoAI:1b}`, `tp BedOther 20.5 ${y} -15.5 0 0`])
   await sleep(1200)
   const pigs = m => near(m.things).filter(e => /pig/.test(e.kind)).length
+  // (Another player neither. The scripted clients know each other by `add_player`, and lose them by `remove_entity`.)
+  await r.cmd(`tp BedOther 2.5 ${y} -5.5 0 0`)
+  await sleep(1200)
+  check('nor is a player behind the frame', !near(me.others).some(p => /BedOther/.test(text(p))), near(me.others))
+  await r.cmd(`tp BedOther 20.5 ${y} -15.5 0 0`)
+  await sleep(1200)
+  check('who is there again beside it', [...me.others.values()].some(p => /BedOther/.test(text(p))), [...me.others.keys()])
   check('a pig behind the frame is not seen in the picture', pigs(me) === 0, near(me.things))
   check('but by the others', pigs(other) === 1, near(other.things))
   const stand = [...me.things].find(([, e]) => /armor_stand/.test(e.kind) && e.at.z < 0)

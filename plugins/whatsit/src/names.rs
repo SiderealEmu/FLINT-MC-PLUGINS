@@ -78,6 +78,7 @@ const OURS: &[(&str, &str)] = &[
     ("lastlight:starmetal_block", "Block of Starmetal"),
     ("skywright:bench", "Crew Bench"),
     ("skywright:telegraph", "Order Telegraph"),
+    ("threshold:veil", "Far Sky"),
     ("tidewright:helm", "Ship's Wheel"),
     ("tidewright:plating", "Pressure Plating"),
     ("tidewright:screw", "Ship's Screw"),
