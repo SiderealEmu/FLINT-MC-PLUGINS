@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Draws Tidewright's 16x16 textures and writes its models into tidewright/assets/. All of
+"""Draws Tidewright's 16x16 textures and writes its models into plugins/tidewright/assets/. All of
 them are this project's own. Run it again after changing something:
 
-    python3 tools/gen_tidewright_textures.py tidewright/assets
+    python3 tools/gen_tidewright_textures.py plugins/tidewright/assets
 """
 
 import json
@@ -13,7 +13,7 @@ import sys
 
 from PIL import Image, ImageDraw
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "tidewright/assets"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "plugins/tidewright/assets"
 
 # Sea-worn oak, navy plates, brass fittings and tarred rope.
 OAK = [(150, 112, 70), (158, 119, 75), (142, 105, 65)]

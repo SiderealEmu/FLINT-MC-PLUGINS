@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Draws the items and the icons of Broadside (broadside/assets/items and icons).
+"""Draws the items and the icons of Broadside (plugins/broadside/assets/items and icons).
 
     python3 tools/broadside/items.py
 """
 import os
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../broadside/assets')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/broadside/assets')
 INK = {
     '.': (0, 0, 0, 0), 'k': (30, 27, 34, 255), 'K': (48, 44, 54, 255), 'g': (66, 61, 74, 255), 'w': (232, 226, 208, 255), 'W': (200, 191, 168, 255),
     'b': (74, 52, 34, 255), 'B': (112, 80, 50, 255), 'r': (150, 40, 36, 255), 'R': (196, 62, 50, 255), 'y': (240, 190, 70, 255), 'Y': (255, 232, 140, 255),

@@ -96,7 +96,7 @@ async function main() {
     return shown()
   }
   // A page's cards, buttons and tabs: the picture as the pack reads it, and the words. (It says how
-  // in panels/src/bedrock.rs.)
+  // in shared/panels/src/bedrock.rs.)
   const read = f => (f.buttons || []).slice(0, 29).map(b => {
     if (!b.text) return undefined
     const path = [1, 2, 4, 8, 16, 32, 64].reduce((p, n, i) => p.replace('ABCDEFG'[i].repeat(n), ''), b.text.slice(0, 64)).replace('Z', '')

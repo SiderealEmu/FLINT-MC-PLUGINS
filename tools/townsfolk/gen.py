@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes Townsfolk's world files (townsfolk/data/, the list of them in src/files.rs and the kinds
+"""Makes Townsfolk's world files (plugins/townsfolk/data/, the list of them in src/files.rs and the kinds
 of villages in src/list.rs):
 
     python3 tools/townsfolk/gen.py

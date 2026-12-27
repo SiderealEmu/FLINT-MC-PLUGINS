@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws Lastlight's items and worn armour (lastlight/assets/*.png), with the brushes of the
+"""Draws Lastlight's items and worn armour (plugins/lastlight/assets/*.png), with the brushes of the
 Emberdeep generator. All of it is original art.
 
     python3 tools/lastlight/icons.py [preview.png]
@@ -14,7 +14,7 @@ import textures as T
 from textures import BONE, Icon, handle, line, sword, worn
 from beasts import BLUESTAR, COPPER, DUSK, GLASS, GOLD, HUSH, MILK, STAR, STEEL, TEAL, VIOLET, VOID, ramp
 
-OUT = os.path.join(HERE, '../../lastlight/assets')
+OUT = os.path.join(HERE, '../../plugins/lastlight/assets')
 T.DONE.clear()
 METAL = ramp('14142c', '2c3162', '50609f', '86a1d6', 'c0dbf6', 'ffffff')
 MEAT = ramp('2a0c2c', '58204f', '8f3a72', 'c25f8e', 'e693ab', 'fbd0d3')

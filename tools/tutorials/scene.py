@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(HERE, "..", "..")
+ROOT = os.path.join(HERE, "..", "..", "plugins")
 # The game's own pictures, out of the Java client (see gen_tutorials.py).
 VANILLA = os.environ.get("VANILLA_ASSETS", "/tmp/w/vanilla/assets/minecraft/textures")
 

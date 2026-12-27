@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Writes the Bedrock screens of the panels (panels/assets/*.json):
+"""Writes the Bedrock screens of the panels (shared/panels/assets/*.json):
 
     python3 tools/gen_panel_screen.py
 
 Bedrock draws the forms of a server with `ui/server_form.json`. The file made here puts the
 screens `cards`, `rows` and `text` into it, for forms whose title starts with a mark. All 32
-buttons a form of Flint's can have are there, each with a place (`panels/src/bedrock.rs` fills
+buttons a form of Flint's can have are there, each with a place (`shared/panels/src/bedrock.rs` fills
 them):
 
     0 to 19   the cards (five lines of four) or the rows (one under the other); not on a text
@@ -423,6 +423,6 @@ def common():
 
 if __name__ == "__main__":
     for name, made in [("ui_common", common()), ("server_form", screen()), ("chest_screen", chests()), ("pocket_containers", pocket_chests())]:
-        with open(os.path.join(os.path.dirname(__file__), "..", "panels", "assets", name + ".json"), "w") as f:
+        with open(os.path.join(os.path.dirname(__file__), "..", "shared", "panels", "assets", name + ".json"), "w") as f:
             json.dump(made, f, indent=1)
             f.write("\n")

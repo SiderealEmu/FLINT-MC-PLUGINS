@@ -10,7 +10,7 @@ import gzip
 import parts
 
 GAME = sys.argv[1] if len(sys.argv) > 1 else '/tmp/van/run/generated'
-DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../townsfolk/data')
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/townsfolk/data')
 blocks = json.load(open(f'{GAME}/reports/blocks.json'))
 reg = json.load(open(f'{GAME}/reports/registries.json'))
 items, mobs = set(reg['minecraft:item']['entries']), set(reg['minecraft:entity_type']['entries'])

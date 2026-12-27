@@ -20,7 +20,7 @@ import sys
 import time
 
 PARTS = ["blows", "rows", "specials", "roll", "bows", "famous", "chests", "bosses", "orders"]
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../armsmaster/src")
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../plugins/armsmaster/src")
 
 
 def bot_name(part):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the ships of Broadside (broadside/assets/ships/*.txt).
+"""Draws the ships of Broadside (plugins/broadside/assets/ships/*.txt).
 
     python3 tools/broadside/ships.py          makes the files, and says how each floats
     python3 tools/broadside/ships.py <dir>    also puts a picture of each there (from the side, and from above)
@@ -12,7 +12,7 @@ in jerks.
 import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '../../broadside/assets/ships')
+OUT = os.path.join(HERE, '../../plugins/broadside/assets/ships')
 SIDES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 CANVAS = 'tidewright:canvas'
 

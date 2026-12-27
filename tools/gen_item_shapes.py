@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes heft/data/shapes.txt: how large each item is as it lies on the ground, and where its
+"""Writes plugins/heft/data/shapes.txt: how large each item is as it lies on the ground, and where its
 middle is, worked out from the models in the official Java game (only the numbers are kept).
 
     python3 tools/gen_item_shapes.py <Minecraft's client.jar>
@@ -123,7 +123,7 @@ for path in sorted(n for n in jar.namelist() if n.startswith("assets/minecraft/i
     key = [round((lo[i] + hi[i]) / 2, 2) + 0.0 for i in range(3)] + [round(hi[i] - lo[i], 2) for i in range(3)]
     out[" ".join(f"{v:g}" for v in key)].append(item)
 
-with open(os.path.join(ROOT, "heft/data/shapes.txt"), "w") as f:
+with open(os.path.join(ROOT, "plugins/heft/data/shapes.txt"), "w") as f:
     for key, items in sorted(out.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         f.write(f"{key} | {' '.join(items)}\n")
 print(sum(map(len, out.values())), "items with depth,", len(out), "shapes")

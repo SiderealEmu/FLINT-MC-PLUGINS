@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes Earshot's own recordings (earshot/assets/*.ogg): what a cave leaves ringing after a knock, and
+"""Makes Earshot's own recordings (plugins/earshot/assets/*.ogg): what a cave leaves ringing after a knock, and
 the rumble that follows a blast. Both are made of noise alone, by the numbers below.
 
     tools/earshot_hum.py        needs numpy and ffmpeg
@@ -12,7 +12,7 @@ import subprocess
 
 import numpy as np
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "earshot", "assets")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "earshot", "assets")
 RATE = 22050
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the skills plugin's 16x16 tonic bottles into skills/assets/. All original art.
+"""Draws the skills plugin's 16x16 tonic bottles into plugins/skills/assets/. All original art.
 
-    python3 tools/gen_skills_textures.py skills/assets
+    python3 tools/gen_skills_textures.py plugins/skills/assets
 """
 
 import os
@@ -9,7 +9,7 @@ import sys
 
 from PIL import Image
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "skills/assets"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "plugins/skills/assets"
 
 # A round flask: O outline, G glass, L light on the glass, C cork, c cork's shade,
 # 1 liquid, 2 its shade, 3 its light.

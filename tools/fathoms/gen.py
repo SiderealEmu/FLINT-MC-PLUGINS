@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the world files of Fathoms: `fathoms/data/`, the list of them in `src/files.rs`, the
+"""Makes the world files of Fathoms: `plugins/fathoms/data/`, the list of them in `src/files.rs`, the
 places in `src/list.rs`, and `src/vanilla.bin`.
 
     FATHOMS_GAME_DATA=<folder> python3 tools/fathoms/gen.py

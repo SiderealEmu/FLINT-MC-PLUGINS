@@ -1,7 +1,7 @@
 """The nine sea biomes of Fathoms: their water and light, the ground, and what grows and stands
 on it. All shapes are drawn here, block by block, from vanilla's blocks.
 
-Where each biome lies is said in `seas/src/lib.rs`.
+Where each biome lies is said in `shared/seas/src/lib.rs`.
 """
 import gzip, io, json, math, random, zlib
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws every weapon of the Armsmaster plugin, and writes the table of them.
 
-    python3 tools/armsmaster/gen_art.py            # armsmaster/assets/*.png and src/art.rs
+    python3 tools/armsmaster/gen_art.py            # plugins/armsmaster/assets/*.png and src/art.rs
     python3 tools/armsmaster/gen_art.py sheet.png  # one picture of them all as well
 
 A weapon lies along the picture's diagonal, from the grip (lower left, t = 0) to the tip (upper
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[2] / "armsmaster"
+ROOT = Path(__file__).resolve().parents[2] / "plugins/armsmaster"
 N = 32
 
 # From the outline to the brightest light.

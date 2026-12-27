@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Draws Handiwork's 16x16 textures and writes its models into handiwork/assets/. All of them are
+"""Draws Handiwork's 16x16 textures and writes its models into plugins/handiwork/assets/. All of them are
 this project's own (their colours go with the game's blocks). Run it again after changing something:
 
-    python3 tools/gen_handiwork.py handiwork/assets
+    python3 tools/gen_handiwork.py plugins/handiwork/assets
 
 The boxes here are written in the block's own sixteenths, its front to the north (z = 0) and its
 top at y = 16. A part of a front stands in the place before the block, one of a top in the place
@@ -17,7 +17,7 @@ import sys
 
 from PIL import Image, ImageDraw
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "handiwork/assets"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "plugins/handiwork/assets"
 rng = random.Random(4)
 
 

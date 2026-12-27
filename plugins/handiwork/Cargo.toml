@@ -1,0 +1,17 @@
+[package]
+name = "handiwork"
+version = "0.1.3"
+edition = "2024"
+description = "Workbenches with depth: furnaces, crafting tables and the like stand out, and show what lies in them and on them"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+impact = { path = "../../shared/impact" }
+# (Newer than what the others are built with: 0.104 tells of blocks a plugin follows. The same as `maps`.)
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "2ac98e7dd7d8b8eae46ccf6096b5aed66f3040b2" }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

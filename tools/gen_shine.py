@@ -2,7 +2,7 @@
 """Works out which parts of Create's pictures are metal, by the colours tools/gen_textures.py
 draws metal with, and writes how they take light. The pictures themselves stay as they are.
 
-    python3 tools/gen_shine.py        # writes create/assets/shine/
+    python3 tools/gen_shine.py        # writes plugins/create/assets/shine/
 
 `<name>_s.png` is for Java (labPBR 1.3: smoothness, reflectance), `<name>_m.png` for Bedrock's
 Vibrant Visuals (metalness, glow, roughness, subsurface). Pictures with hardly any metal get none.
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image
 
-HERE = Path(__file__).resolve().parent.parent / "create/assets"
+HERE = Path(__file__).resolve().parent.parent / "plugins/create/assets"
 
 # Colour, how smooth it is, and whether it is bare metal (or stone with metal in it).
 METALS = [

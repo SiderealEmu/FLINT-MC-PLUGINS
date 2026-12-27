@@ -41,29 +41,29 @@ measured on, are in the project's files under `performance/baseline/`.
    What was found before, so look for it first: `entities_near` once for every player of a crowd (`crowd::groups`, or `crowd::balls` where those groups still overlap); `online_players` for
    every machine or every item; `entity_data` of the same entities again and again; the whole inventory read for
    one slot; everything done in the same tick of twenty where it could take turns; a write to the database for every
-   change, each a transaction of its own (`create/src/store.rs` gathers them for a second); the same block asked for again by every
+   change, each a transaction of its own (`plugins/create/src/store.rs` gathers them for a second); the same block asked for again by every
    check of one click.
 
    An event that matters only at times (blows on blocks, swings, clicks on mobs) costs its 10 to 15 us every time all the same. Stop it with
-   `server::hear(event, false)` (plugin API 0.116) and have it back while it is needed: `listen` in `byways/src/plugin.rs`.
+   `server::hear(event, false)` (plugin API 0.116) and have it back while it is needed: `listen` in `plugins/byways/src/plugin.rs`.
 
    A plugin that wants clicks only with an item of its own says so with `server::hear_with("on_interact", &[ITEM])` (plugin
-   API 0.125; `compendium/src/plugin.rs`): a third of the Compendium's time went to other people's clicks.
+   API 0.125; `plugins/compendium/src/plugin.rs`): a third of the Compendium's time went to other people's clicks.
 
    One that wants clicks or blows on certain blocks, whatever is held, says so with `server::hear_on("on_interact", &["#minecraft:doors"])`
-   (plugin API 0.148; `pastimes/src/clicks.rs`, which also hears all clicks while somebody sneaks). Mind the other hand's half of a click: by then the
+   (plugin API 0.148; `plugins/pastimes/src/clicks.rs`, which also hears all clicks while somebody sneaks). Mind the other hand's half of a click: by then the
    block may be gone, so name `minecraft:air` too if the plugin stops that half. Pastimes went from 0.09 to 0.02 ms a tick.
 
    Placed blocks have no such filter, but a player places a block by a click with it. So a plugin that needs only its own keeps
    `on_block_place` off and has it come from the click with such an item (`on_interact`, told just before, in the same go) to
-   its next tick: `listen_for_places` in `waystones/src/plugin.rs`. Clicks, digging and placing together: 0.15 to 0.06 ms.
+   its next tick: `listen_for_places` in `plugins/waystones/src/plugin.rs`. Clicks, digging and placing together: 0.15 to 0.06 ms.
 
    A trap: `on_wear` spares reading everybody's armour, but it does not tell what is lost or kept through a death. Look again
    at `on_death` and `on_respawn` too, and let the play-test die with a set on.
 
    Memory runs out before time does: Flint gives a plugin 64 MB (`max_memory_mb`) and switches it off when it asks for
    more, and a table that grows needs three times its size for a moment. So for what is kept for each chunk or each player, count what 30
-   players far apart come to, and let what is alike share one (`Open` in `groundswell/src/plugin.rs`). The benchmark's players
+   players far apart come to, and let what is alike share one (`Open` in `plugins/groundswell/src/plugin.rs`). The benchmark's players
    stand together and don't show it.
 
    What did not work: giving each player's look a tick of its own. The first call after a pause costs several times what the
@@ -129,7 +129,7 @@ the plugin again afterwards, and correct the number in the table of README.md:
     tools/perf.py ../FLINT-MC/tools impact <plugin> --build <flint>,<your files>
 
 A run that changes nothing in the plugin leaves the number alone: near a border it would only jump to and fro. A new plugin needs
-a scene, an `impact.txt`, `impact::stated!();` beside its `export!`, and its id in `measured!` in `guide/src/pages.rs`.
+a scene, an `impact.txt`, `impact::stated!();` beside its `export!`, and its id in `measured!` in `plugins/guide/src/pages.rs`.
 
 ## Who hears of it
 
