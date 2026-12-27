@@ -2,6 +2,7 @@
 
 use crate::rng::Rng;
 use flint_plugin::prelude::*;
+use std::collections::HashMap;
 
 /// No more lumps than this at once.
 const MOST: usize = 170;
@@ -31,12 +32,84 @@ pub struct Way {
 #[derive(Default)]
 pub struct Smoke {
     puffs: Vec<Puff>,
+    /// Entity data of a lump that was just put up, but for its size: by its model and how many quarters it is turned.
+    /// (One that comes with all of it costs half of one that is put up and changed at once.)
+    drawn: HashMap<(&'static str, u8), String>,
 }
 
 /// Has a model glide to a place beside where it stands, in so many ticks, while it grows or shrinks.
 fn glide(entity: i32, to: Vec3, size: f64, ticks: u64) {
-    let data = format!("{{start_interpolation:0,interpolation_duration:{ticks},transformation:{{translation:[{:.2}f,{:.2}f,{:.2}f],scale:[{size:.2}f,{size:.2}f,{size:.2}f]}}}}", to.x, to.y, to.z);
-    let _ = server::merge_entity_data(entity, &data);
+    let _ = server::merge_entity_data(entity, &glides(to, size, ticks));
+}
+
+fn glides(to: Vec3, size: f64, ticks: u64) -> String {
+    let mut data = String::with_capacity(140);
+    data.push_str("{start_interpolation:0,interpolation_duration:");
+    data.push_str(&ticks.to_string());
+    data.push_str(",transformation:{translation:");
+    numbers(&mut data, &[to.x, to.y, to.z], 2);
+    data.push_str(",scale:");
+    numbers(&mut data, &[size; 3], 2);
+    data.push_str("}}");
+    data
+}
+
+/// `name:{...}` or `name:[...]` out of an entity's data.
+fn part<'a>(data: &'a str, name: &str) -> Option<&'a str> {
+    let from = data.match_indices(name).map(|(i, _)| i).find(|i| data[..*i].ends_with(['{', ',']) && data[i + name.len()..].starts_with([':']))?;
+    let mut deep = 0;
+    for (i, c) in data[from..].char_indices() {
+        match c {
+            '{' | '[' => deep += 1,
+            '}' | ']' if deep == 1 => return Some(&data[from..=from + i]),
+            '}' | ']' => deep -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// What a lump is put up with, up to its size, out of the data of one that stands there.
+/// (Where one part of the transformation is missing, the game takes none of it.)
+fn template(data: &str) -> Option<String> {
+    Some(format!("{{view_range:3f,{},transformation:{{translation:[0f,0f,0f],{},{},scale:", part(data, "item")?, part(data, "left_rotation")?, part(data, "right_rotation")?))
+}
+
+/// `[1.5f,-2f]`: numbers as entity data, with so many digits after the point at most. (Hundreds of these are written each
+/// tick, for which Rust's own way is slow, and each needless digit takes the server time to read.)
+fn numbers(out: &mut String, all: &[f64], digits: u32) {
+    let one = 10_i64.pow(digits);
+    out.push('[');
+    for (i, v) in all.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        // (Rounded by hand: that is quicker than `round` here.)
+        let n = (v * one as f64 + if *v < 0.0 { -0.5 } else { 0.5 }) as i64;
+        if n < 0 {
+            out.push('-');
+        }
+        let (mut whole, mut rest) = (n.unsigned_abs() / one as u64, n.unsigned_abs() % one as u64);
+        let mut text = [0; 20];
+        let mut from = text.len();
+        while whole > 0 || from == text.len() {
+            from -= 1;
+            text[from] = b'0' + (whole % 10) as u8;
+            whole /= 10;
+        }
+        text[from..].iter().for_each(|c| out.push(*c as char));
+        let mut place = one as u64 / 10;
+        if rest > 0 {
+            out.push('.');
+        }
+        while rest > 0 {
+            out.push((b'0' + (rest / place) as u8) as char);
+            rest %= place;
+            place /= 10;
+        }
+        out.push('f');
+    }
+    out.push(']');
 }
 
 impl Smoke {
@@ -51,13 +124,34 @@ impl Smoke {
         }
         let model = if way.dark { DARK } else { LIGHT }[rng.below(3)];
         let at = Location { yaw: 0.0, pitch: 0.0, ..at };
-        let Ok(entity) = server::spawn_model(model, at, ModelPose::new(0.0, rng.below(4) as f32 * 90.0)) else { return };
-        let _ = server::set_saved(entity, false);
+        let quarters = rng.below(4) as u8;
         // (No two of one size, or sides that lie in one another would flicker.)
         let size = way.size * (0.85 + 0.3 * rng.unit());
-        let small = size * 0.3;
-        let _ = server::merge_entity_data(entity, &format!("{{view_range:3f,transformation:{{scale:[{small:.2}f,{small:.2}f,{small:.2}f]}}}}"));
+        let Some(entity) = self.put(model, quarters, at, size * 0.3) else { return };
         self.puffs.push(Puff { entity, stage: 0, next: now + 1, to: way.to, size, hangs: way.hangs });
+    }
+
+    /// Puts a lump up.
+    fn put(&mut self, model: &'static str, quarters: u8, at: Location, size: f64) -> Option<i32> {
+        let known = self.drawn.get(&(model, quarters));
+        let entity = match known {
+            Some(d) => {
+                let mut data = String::with_capacity(d.len() + 32);
+                data.push_str(d);
+                numbers(&mut data, &[size; 3], 2);
+                data.push_str("}}");
+                server::spawn_entity("minecraft:item_display", at, Some(&data)).ok()?
+            }
+            None => server::spawn_model(model, at, ModelPose::new(0.0, quarters as f32 * 90.0)).ok()?,
+        };
+        let _ = server::set_saved(entity, false);
+        if known.is_none() {
+            if let Some(d) = server::entity_data(entity).as_deref().and_then(template) {
+                self.drawn.insert((model, quarters), d);
+            }
+            let _ = server::merge_entity_data(entity, &format!("{{view_range:3f,transformation:{{scale:[{size:.2}f,{size:.2}f,{size:.2}f]}}}}"));
+        }
+        Some(entity)
     }
 
     /// The smoke of a shot: `n` lumps out of a muzzle, `far` blocks out at most.
@@ -114,5 +208,34 @@ impl Smoke {
 
     pub fn clear(&mut self) {
         self.puffs.drain(..).for_each(|p| _ = server::remove_entity(p.entity));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_are_written_short() {
+        let text = |all: &[f64]| {
+            let mut out = String::new();
+            numbers(&mut out, all, 2);
+            out
+        };
+        assert_eq!(text(&[1.5, -2.0, 0.0, -0.001, 10.05, 120.996]), "[1.5f,-2f,0f,0f,10.05f,121f]");
+        let mut rng = Rng::new(9);
+        for _ in 0..20_000 {
+            let v = (rng.unit() - 0.5) * 40.0;
+            let t = text(&[v]);
+            assert_eq!(t[1..t.len() - 2].parse::<f32>().unwrap(), format!("{v:.2}").parse::<f32>().unwrap(), "{v}");
+        }
+        assert_eq!(glides(Vec3::new(1.0, -0.5, 0.0), 4.0, 6), "{start_interpolation:0,interpolation_duration:6,transformation:{translation:[1f,-0.5f,0f],scale:[4f,4f,4f]}}");
+    }
+
+    #[test]
+    fn a_lump_is_drawn_like_the_one_before_it() {
+        let data = r#"{Air:300s,item:{components:{"a:item":[I;1,2]},id:"x:y"},transformation:{left_rotation:[0f,1f,0f,0f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f]}}"#;
+        assert_eq!(template(data).unwrap(), r#"{view_range:3f,item:{components:{"a:item":[I;1,2]},id:"x:y"},transformation:{translation:[0f,0f,0f],left_rotation:[0f,1f,0f,0f],right_rotation:[0f,0f,0f,1f],scale:"#);
+        assert!(template("{Air:300s}").is_none());
     }
 }

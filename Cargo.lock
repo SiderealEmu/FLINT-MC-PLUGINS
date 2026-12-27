@@ -801,7 +801,7 @@ dependencies = [
 
 [[package]]
 name = "powderkeg"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
