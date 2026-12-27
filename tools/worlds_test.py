@@ -42,6 +42,7 @@ STORAGE = {
     "seasons": ({"year/test": "x"}, {}),
     "skywright": ({f"crew:{WHO}": "1 0 0 0"}, {}),
     "tempest": ({"snow": "9000,70,9000"}, {}),
+    "threshold": ({"links": "[[[0,true,9000,9000,9002,70,72],[0,true,9040,9000,9002,70,72],0]]"}, {}),
     "tidewright": ({f"ship/{WHO}": "Test", "berth/0 9000 63 9000": "Test", f"aboard/{WHO}": "x"}, {}),
     "uniquemobs": ({f"boss/{WHO}": "0 butcher/1//0"}, {f"kills/{WHO}/test": "2"}),
     "townsfolk": ({f"been/{WHO}/9000 9000": "1"}, {f"found/{WHO}": "test"}),

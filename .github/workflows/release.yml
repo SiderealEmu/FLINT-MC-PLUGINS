@@ -48,7 +48,8 @@ jobs:
       # wilderkin: until Wilson has seen the animals on a server.
       # broadside: until Wilson has seen the ships on a server. Its crews keep their places aboard only from Flint
       # c279e6ec on, which FLINT_TESTED does not have yet.
-      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin broadside
+      # threshold: until Wilson has walked through a doorway on a server.
+      HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin broadside threshold
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       # Daybreak 0.4.0 needs plugin API 0.145 (plants in the wind): until then 0.3.1 goes out.

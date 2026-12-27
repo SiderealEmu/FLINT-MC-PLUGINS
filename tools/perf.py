@@ -1031,6 +1031,36 @@ def powderkeg(s):
     s.go_on(b, play)
 
 
+def threshold(s):
+    """Two linked doorways with mobs and things behind them. Three walk about before one and go through, over and over."""
+    everyday(s)
+    for x, z in ((0, 0), (0, 60)):
+        s.con(f"fill {x - 2} {G} {z} {x + 2} {G + 3} {z} stone", f"fill {x - 1} {G} {z} {x + 1} {G + 2} {z} air")
+    herd(s, ["cow", "sheep", "villager"], 10, side=8, more=",NoAI:1b")
+    s.con(f"fill -8 {G} 52 8 {G + 5} 52 gold_block", f"summon armor_stand 1 {G} 56", f"summon oak_boat -2 {G} 57", f"summon chest_minecart 2 {G} 55")
+    walkers = [s.player() for _ in range(3)]
+    b = walkers[0]
+    b.run("item replace entity @s hotbar.0 with threshold:key 2", 0.3)
+    b.run(f"tp @s 0.5 {G} -3 0 0", 0.5)
+    b.use_on(-2, G + 1, 0, 2)
+    b.pump(0.3)
+    b.run(f"tp @s 0.5 {G} 57 0 0", 0.8)
+    b.use_on(-2, G + 1, 60, 2)
+    b.pump(0.3)
+
+    def play(b):
+        n = walkers.index(b)
+        b.run(f"tp @s {n - 0.5} {G} -4 0 0", 0.5)
+        for step in range(40):
+            x, y, z = b.pos
+            b.move(x + (0.15 if step % 20 < 10 else -0.15) * (step < 20), y, z + 0.15 * (step >= 10))
+            b.pump(0.05)
+        b.pump(1.0)
+
+    for b in walkers:
+        s.go_on(b, play)
+
+
 def gravestones(s):
     """Twelve graves stand about, and somebody among them dies and takes everything back, over and over."""
     everyday(s)
@@ -1153,6 +1183,7 @@ SCENES = {
     "skills": (skills, FLAT, []),
     "skywright": (skywright, FLAT, []),
     "tempest": (tempest, FLAT, []),
+    "threshold": (threshold, FLAT, []),
     "tidewright": (tidewright, WATER, ["create"]),
     "earshot": (earshot, FLAT, []),
     "torchlight": (torchlight, FLAT, []),
