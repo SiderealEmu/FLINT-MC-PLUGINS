@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the Compendium's list of item pictures for Bedrock (compendium/assets/pictures.txt):
+"""Writes the Compendium's list of item pictures for Bedrock (plugins/compendium/assets/pictures.txt):
 
     python3 tools/gen_item_pictures.py <Flint repository> <resource_pack of Mojang's bedrock-samples> <plugins' pack.mcpack>
 
@@ -22,7 +22,7 @@ import struct
 import sys
 import zipfile
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "compendium", "assets", "pictures.txt")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "compendium", "assets", "pictures.txt")
 
 COLOURS = "white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black".split()
 silver = lambda colour: colour.replace("light_gray", "silver")

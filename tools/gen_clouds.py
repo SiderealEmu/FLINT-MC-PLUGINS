@@ -3,7 +3,7 @@
 different sizes with open sky between them. One pixel is one square of cloud (12 blocks on Java), on both editions, and
 the picture repeats without a seam.
 
-    python3 tools/gen_clouds.py        # writes daybreak/assets/clouds.png
+    python3 tools/gen_clouds.py        # writes plugins/daybreak/assets/clouds.png
 """
 
 from pathlib import Path
@@ -41,7 +41,7 @@ def main():
         cloud = around(cloud) >= 5
     out = np.full((SIZE, SIZE, 4), 255, np.uint8)
     out[..., 3] = cloud * 255
-    to = Path(__file__).resolve().parent.parent / "daybreak/assets/clouds.png"
+    to = Path(__file__).resolve().parent.parent / "plugins/daybreak/assets/clouds.png"
     to.parent.mkdir(exist_ok=True)
     Image.fromarray(out).save(to)
     print(f"{cloud.mean():.3f} of the sky")

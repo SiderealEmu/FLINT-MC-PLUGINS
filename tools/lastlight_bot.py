@@ -37,7 +37,7 @@ from plugin_bot import boss as boss_bars, join  # noqa: E402
 
 RESULTS = []
 X, Y, Z = 8, 200, 8  # the arena in the air
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../lastlight/src")
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../plugins/lastlight/src")
 PLACES = re.findall(r'Place \{ id: "(\w+)", name: "([^"]+)", about: ".*?", group: (\w+), size: (\w+), weight: \d+, boss: (?:Some\("(\w+)"\)|None)', open(f"{SRC}/list.rs").read())
 LANDS = re.findall(r'\("(\w+)", "([^"]+)", "§', open(f"{SRC}/land.rs").read())
 ELITES = re.findall(r'Elite \{ id: "(\w+)", name: "([^"]+)", land: "(\w+)", from: ([\w":]+), health: ([\d.]+)', open(f"{SRC}/beasts.rs").read())

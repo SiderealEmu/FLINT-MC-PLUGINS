@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the people of Byways, with the painter of Saga's (tools/saga/gen.py).
 
-    python3 tools/byways/gen.py            writes byways/assets/skins/*.png
+    python3 tools/byways/gen.py            writes plugins/byways/assets/skins/*.png
     python3 tools/byways/gen.py <sheet>    and all of them from the front in one picture
 """
 import importlib.util, os, sys
@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('saga_gen', os.path.join(HERE, '../saga/gen.py'))
 gen = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gen)
-gen.ROOT = os.path.join(HERE, '../../byways')
+gen.ROOT = os.path.join(HERE, '../../plugins/byways')
 from PIL import Image
 
 TAN, PALE, BROWN, DEEP, ROSY = gen.TAN, gen.PALE, gen.BROWN, gen.DEEP, gen.ROSY

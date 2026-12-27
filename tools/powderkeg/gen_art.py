@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws everything the Powderkeg plugin shows: the weapons, their ammunition, the guns on their carriages, the smoke.
 
-    python3 tools/powderkeg/gen_art.py            # powderkeg/assets and src/art.rs
+    python3 tools/powderkeg/gen_art.py            # plugins/powderkeg/assets and src/art.rs
     python3 tools/powderkeg/gen_art.py sheet.png  # one picture of all items as well
 
 Weapons are drawn as Armsmaster's are, along the picture's diagonal: t goes from the butt (lower left) to the muzzle, s
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "armsmaster"))
 from gen_art import RAMPS, Art  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2] / "powderkeg"
+ROOT = Path(__file__).resolve().parents[2] / "plugins/powderkeg"
 
 ROUND = lambda t, s: 0.95 if s < -0.035 else 0.55 if s < -0.012 else 0.1  # noqa: E731
 

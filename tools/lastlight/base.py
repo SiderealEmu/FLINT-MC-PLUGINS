@@ -15,4 +15,4 @@ import biomes as placing  # noqa: E402  (these two take the name as they are rea
 import plants  # noqa: E402
 from common import FILES, SAVED, Canvas, mc, put, state  # noqa: E402,F401
 
-HOME = os.path.join(HERE, '../../lastlight')
+HOME = os.path.join(HERE, '../../plugins/lastlight')

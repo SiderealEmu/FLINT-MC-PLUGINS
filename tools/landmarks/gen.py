@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes Landmarks' world files (landmarks/data/, the list of them in src/files.rs and the
+"""Makes Landmarks' world files (plugins/landmarks/data/, the list of them in src/files.rs and the
 places in src/places.rs):
 
     python3 tools/landmarks/gen.py
@@ -13,7 +13,7 @@ import kit, build, loot
 from common import FILES, mc, put
 from kit import NS, PLACES, SETS
 
-HOME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../landmarks')
+HOME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/landmarks')
 GROUPS = [('wayside', 'By the Wayside', 'Find something small that somebody left behind', 'campfire'), ('land', 'Seen from Afar', 'Find something large on land', 'stone_bricks'),
           ('sea', 'Salt and Silence', 'Find something at sea', 'nautilus_shell'), ('sky', 'Head in the Clouds', 'Reach something that hangs in the sky', 'feather'),
           ('under', 'What Lies Below', 'Find something under the ground', 'lantern')]

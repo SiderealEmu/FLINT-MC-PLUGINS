@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write essentials/COMMANDS.md from the plugin's own command and permission tables:
+"""Write plugins/essentials/COMMANDS.md from the plugin's own command and permission tables:
 
     python3 tools/essentials_commands.py
 """
@@ -7,7 +7,7 @@
 import pathlib
 import re
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "essentials"
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "plugins/essentials"
 src = (ROOT / "src/commands/mod.rs").read_text()
 
 SECTIONS = re.compile(r"^        // (.+)\.$|^        c\((.+)$", re.M)

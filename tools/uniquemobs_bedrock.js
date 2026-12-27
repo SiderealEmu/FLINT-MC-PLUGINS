@@ -84,7 +84,7 @@ async function main() {
   const came = kind => (got.add_entity || []).filter(e => e.entity_type === kind)
   // The movements a creature was told to make, and waiting for one.
   // (The game is told a number: two for each movement of the shape, taken in turn.)
-  const names = k => Object.keys(JSON.parse(fs.readFileSync(`${__dirname}/../uniquemobs/assets/mobs/${k}.animation.json`)).animations).map(n => n.split('.').pop()).sort()
+  const names = k => Object.keys(JSON.parse(fs.readFileSync(`${__dirname}/../plugins/uniquemobs/assets/mobs/${k}.animation.json`)).animations).map(n => n.split('.').pop()).sort()
   const moves = e => (got.set_entity_data || []).filter(d => String(d.runtime_entity_id) === String(e.runtime_id)).flatMap(d => d.properties.ints.filter(i => i.index === 0 && i.value > 0))
     .map(i => names(e.entity_type.split(':mob_')[1])[(i.value - 1) >> 1] || `? ${i.value}`)
   const until = async (secs, f) => { for (let i = 0; i < secs * 5; i++) { if (f()) return true; await sleep(200) } return false }

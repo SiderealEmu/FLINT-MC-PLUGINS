@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws Emberdeep's items and worn armour (emberdeep/assets/*.png). All of it is original art.
+"""Draws Emberdeep's items and worn armour (plugins/emberdeep/assets/*.png). All of it is original art.
 
     python3 tools/emberdeep/textures.py [preview.png]
 """
@@ -7,7 +7,7 @@ import math, os, random, sys
 
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../emberdeep/assets')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/emberdeep/assets')
 DONE = {}
 
 

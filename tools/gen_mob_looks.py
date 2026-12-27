@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws every picture of the Unique Mobs plugin: faces, clothes and the mini-bosses' gear.
 
-    python3 tools/gen_mob_looks.py            writes uniquemobs/assets/**.png
+    python3 tools/gen_mob_looks.py            writes plugins/uniquemobs/assets/**.png
 
 Each picture is a worn picture laid out as the game's armour pictures are (64x32). A box of
 the body is painted as a strip that runs round it: its right side, its front, its left side
@@ -16,7 +16,7 @@ import sys
 
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "uniquemobs", "assets")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "uniquemobs", "assets")
 
 # box: (u, v, width, height, depth) in the armour layout
 HEAD, HAT, BODY, ARM, LEG = (0, 0, 8, 8, 8), (32, 0, 8, 8, 8), (16, 16, 8, 12, 4), (40, 16, 4, 12, 4), (0, 16, 4, 12, 4)

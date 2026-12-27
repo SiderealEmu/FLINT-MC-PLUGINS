@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws what every panel is made of (panels/assets), for both editions:
+"""Draws what every panel is made of (shared/panels/assets), for both editions:
 
     python3 tools/gen_panels.py [folder with 6x10-ISO8859-1.pcf.gz and 5x7-ISO8859-1.pcf.gz]
 
@@ -20,7 +20,7 @@ import sys
 
 from PIL import Image, ImageDraw, PcfFontFile
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "panels", "assets")
+OUT = os.path.join(os.path.dirname(__file__), "..", "shared", "panels", "assets")
 FIRST, LAST = 0x20, 0xFF
 CELL = 24  # how tall the cell of a letter is: a font lifts a letter as far as it is tall
 

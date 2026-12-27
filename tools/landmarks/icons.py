@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws Landmarks' items and worn armour (landmarks/assets/*.png), with the brushes of the
+"""Draws Landmarks' items and worn armour (plugins/landmarks/assets/*.png), with the brushes of the
 Emberdeep generator. All of it is original art.
 
     python3 tools/landmarks/icons.py [preview.png]
@@ -14,7 +14,7 @@ import textures as T
 from models import BARK, BLOOM, CORAL, DEEP, FLAME, GOLD, ICE, LEAF, SEA, SNOW, STONE, STORM, VIOLET, VOID, CLOTH_RED, COPPER
 from textures import BONE, STEEL, WOOD, Icon, handle, line, sword, worn
 
-OUT = os.path.join(HERE, '../../landmarks/assets')
+OUT = os.path.join(HERE, '../../plugins/landmarks/assets')
 T.DONE.clear()
 BRONZE = COPPER
 ORB = ['', '', '     ######', '    ########', '   ##########', '  ############', '  ############', '  ############', '  ############', '  ############', '  ############', '   ##########', '    ########', '     ######']

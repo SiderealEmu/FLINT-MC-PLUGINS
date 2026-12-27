@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Draws the Create port's 16x16 textures into create/assets/.
+"""Draws the Create port's 16x16 textures into plugins/create/assets/.
 
 Create's own textures are All Rights Reserved, so the port draws its own: simple pixel
 art in the same spirit (andesite casing, wooden cogs, iron sheets). Run it again after
 changing a picture:
 
-    python3 tools/gen_textures.py create/assets
+    python3 tools/gen_textures.py plugins/create/assets
 """
 
 import math
@@ -15,7 +15,7 @@ import sys
 
 from PIL import Image
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "create/assets"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "plugins/create/assets"
 
 # Palettes.
 ANDESITE = [(122, 124, 122), (136, 138, 135), (150, 152, 148), (110, 112, 110)]

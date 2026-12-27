@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The people of the villages and their guards: shapes, pictures and movements
-(townsfolk/assets/mobs/), and the list of them in src/folk_list.rs. All of it is made here,
+(plugins/townsfolk/assets/mobs/), and the list of them in src/folk_list.rs. All of it is made here,
 from boxes and colour ramps; nothing comes from another mod.
 
     python3 tools/townsfolk/folk.py [preview.png [part of a name ...]]
@@ -17,7 +17,7 @@ from models import Model, preview, ramp
 from plans import CODE
 from styles import ALL
 
-HOME = os.path.join(HERE, '../../townsfolk')
+HOME = os.path.join(HERE, '../../plugins/townsfolk')
 SKIN = [ramp('6d4530', '8f5f43', 'b07c5a', 'c89672', 'dcae8a', 'efcaa8'), ramp('4b2d1e', '684029', '855638', 'a06c49', 'b98660', 'd1a27c'), ramp('7a5240', 'a06f57', 'c08d72', 'd8a88c', 'ecc3a8', 'fadcc6'),
         ramp('2f1d14', '452b1d', '5c3b29', '744d37', '8c6248', 'a67a5d'), ramp('65482c', '86613c', 'a67d50', 'c09868', 'd6b283', 'eaccA2'.lower())]
 HAIR = [ramp('140e0a', '221811', '33241a', '463326', '5a4433', '705742'), ramp('3b1d0c', '5a2e13', '7a421d', '98592c', 'b57440', 'cf9158'), ramp('5b4417', '7f6124', 'a38034', 'c39d4a', 'dcb967', 'f0d58c'), ramp('55555a', '77777d', '98989f', 'b6b6bd', 'd2d2d8', 'ececf0'), ramp('3a100a', '5c1a10', '802818', 'a33a22', 'c25131', 'da6d47')]

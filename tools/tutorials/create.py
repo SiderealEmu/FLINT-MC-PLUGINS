@@ -1,4 +1,4 @@
-"""The scenes of Create's tutorials. What they show is what this port does (create/README.md)."""
+"""The scenes of Create's tutorials. What they show is what this port does (plugins/create/README.md)."""
 
 import math
 

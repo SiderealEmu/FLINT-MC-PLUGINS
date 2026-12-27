@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the letters of Biome Titles (biometitles/assets): python3 tools/gen_title_font.py <6x10-ISO8859-1.pcf.gz>
+"""Makes the letters of Biome Titles (plugins/biometitles/assets): python3 tools/gen_title_font.py <6x10-ISO8859-1.pcf.gz>
 
 The letters are those of the X11 font "6x10" (package xfonts-base; "Public domain font. Share
 and enjoy."), each as wide as what is drawn of it.
@@ -17,7 +17,7 @@ from PIL import Image, PcfFontFile
 
 ABOVE = 8  # rows above the foot of the letters
 FIRST, LAST = 0x20, 0xFF
-out = os.path.join(os.path.dirname(__file__), "..", "biometitles", "assets")
+out = os.path.join(os.path.dirname(__file__), "..", "plugins", "biometitles", "assets")
 font = PcfFontFile.PcfFontFile(io.BytesIO(gzip.open(sys.argv[1]).read()), "latin-1")
 widths = bytearray()
 letters = {}

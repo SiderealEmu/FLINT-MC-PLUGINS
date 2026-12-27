@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes Emberdeep's world files (emberdeep/data/ and the list of them in src/files.rs):
+"""Makes Emberdeep's world files (plugins/emberdeep/data/ and the list of them in src/files.rs):
 
     python3 tools/emberdeep/gen.py [another folder]
 
@@ -44,7 +44,7 @@ biomes.tags()
 terrain.build(biomes.BIOMES)
 structures.build()
 feats.build()
-home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../emberdeep')
+home = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/emberdeep')
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(home, 'data')
 common.write_all(out)
 if len(sys.argv) < 2:

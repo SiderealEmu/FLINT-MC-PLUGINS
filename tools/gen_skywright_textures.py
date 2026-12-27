@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Draws Skywright's 16x16 textures into skywright/assets/. All of them are this
+"""Draws Skywright's 16x16 textures into plugins/skywright/assets/. All of them are this
 project's own. Run it again after changing a picture:
 
-    python3 tools/gen_skywright_textures.py skywright/assets
+    python3 tools/gen_skywright_textures.py plugins/skywright/assets
 """
 
 import math
@@ -12,7 +12,7 @@ import sys
 
 from PIL import Image, ImageDraw
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "skywright/assets"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "plugins/skywright/assets"
 
 # Plum-dark wood, verdigris metal and saffron cloth.
 WOOD = [(92, 58, 66), (102, 65, 72), (84, 52, 60)]

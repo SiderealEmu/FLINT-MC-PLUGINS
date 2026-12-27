@@ -98,7 +98,7 @@ async function main() {
   const me = await player(NAME)
   await sleep(1500)
   const y = Math.round(me.at.y - 1.62)
-  const list = fs.readFileSync(`${__dirname}/../wilderkin/assets/mobs/list.txt`, 'utf8').trim().split('\n').map(l => l.split(' ')[0])
+  const list = fs.readFileSync(`${__dirname}/../plugins/wilderkin/assets/mobs/list.txt`, 'utf8').trim().split('\n').map(l => l.split(' ')[0])
   const files = Buffer.concat(me.pack).toString('latin1')
   check('every shape is in the pack', list.every(k => files.includes(k)), list.filter(k => !files.includes(k)))
   check('the game knows every animal', list.every(k => me.known.includes(`wilderkin:mob_${k}`)), list.filter(k => !me.known.includes(`wilderkin:mob_${k}`)))
@@ -126,7 +126,7 @@ async function main() {
     return [m, said]
   }
   // (The game is told a number: two for each movement of the shape, taken in turn.)
-  const names = k => Object.keys(JSON.parse(fs.readFileSync(`${__dirname}/../wilderkin/assets/mobs/${k}.animation.json`)).animations).map(n => n.split('.').pop()).sort()
+  const names = k => Object.keys(JSON.parse(fs.readFileSync(`${__dirname}/../plugins/wilderkin/assets/mobs/${k}.animation.json`)).animations).map(n => n.split('.').pop()).sort()
   const does = (m, k) => me.moves.filter(d => String(d.runtime_entity_id) === String(m.runtime_id)).flatMap(d => d.properties.ints.filter(i => i.index === 0 && i.value > 0)).map(i => names(k)[(i.value - 1) >> 1])
 
   await r.cmd('gamerule spawn_mobs false'); await r.cmd('gamerule advance_time false'); await r.cmd('time set noon')
