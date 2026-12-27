@@ -93,6 +93,11 @@ impl Plugin for Daybreak {
         if look.plants() > 0.0 {
             c = c.plants_in_wind(look.plants(), 8.0);
         }
+        // Lava's bright veins glow with Vibrant Visuals, brighter than glowstone, and its dark spots hardly.
+        let glow = |most: f64| (look.number("lava.glow") * most).clamp(0.0, 255.0) as u8;
+        if glow(60.0) > 0 {
+            c = c.glowing_picture("blocks/lava_still", glow(5.0), glow(60.0)).glowing_picture("blocks/lava_flow", glow(5.0), glow(60.0));
+        }
         if others_clouds().exists() {
             return c;
         }
