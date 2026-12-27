@@ -13,6 +13,9 @@ depth = 32
 range = 28
 # One sees through Nether portals too, and steps through them without waiting.
 nether_portals = true
+# A Nether portal that nobody has been through yet has no portal at its other end. true: the game makes it as soon as
+# somebody comes near, so that one sees through from the start. false: when the first one goes through, as ever.
+make_other_side = true
 # Mobs, players and all else that is no block can be seen on the other side too.
 mobs = true
 # The widest and highest a doorway can be to be linked, 2 to 21.
@@ -31,6 +34,7 @@ pub struct Config {
     pub depth: i32,
     pub range: f64,
     pub nether_portals: bool,
+    pub make_other_side: bool,
     pub mobs: bool,
     pub largest: i32,
     pub players_link: bool,
@@ -39,7 +43,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { depth: 32, range: 28.0, nether_portals: true, mobs: true, largest: 9, players_link: true, nether_loading_screen: false }
+        Config { depth: 32, range: 28.0, nether_portals: true, make_other_side: true, mobs: true, largest: 9, players_link: true, nether_loading_screen: false }
     }
 }
 

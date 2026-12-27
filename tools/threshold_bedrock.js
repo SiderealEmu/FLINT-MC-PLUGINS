@@ -133,6 +133,21 @@ async function main() {
   await sleep(1500)
   const after = await r.cmd('threshold list')
   check('a broken frame unlinks them', /0 linked/.test(after), after)
+  // A Nether portal that comes while somebody stands there, and that nobody has been through.
+  await r.cmd(`tp BedLooker -38 ${y} 44.5 180 0`)
+  await sleep(7000)
+  await all([`fill -40 ${y} 40 -37 ${y + 4} 40 obsidian`, `fill -39 ${y + 1} 40 -38 ${y + 3} 40 nether_portal[axis=x]`])
+  await sleep(300)
+  me.blocks.clear()
+  for (let i = 0; i < 50 && me.blocks.size < 200; i++) await sleep(500)
+  check('a portal nobody has been through shows the Nether', me.blocks.size >= 200, me.blocks.size)
+  await all([`fill -40 ${y} 41 -37 ${y} 46 stone`, `tp BedLooker -38 ${y + 1} 42.5 180 0`])
+  await sleep(1000)
+  me.step = { x: 0, z: -0.2 }
+  for (let i = 0; i < 60 && !me.dimensions; i++) await sleep(50)
+  me.step = { x: 0, z: 0 }
+  await sleep(500)
+  check('and leads there', await ok('in the_nether if entity @a[name=BedLooker,distance=0..]'), me.at)
   for (const p of [me, other]) { clearInterval(p.timer); p.c.close() }
   r.end()
   console.log(bad ? `FAILED: ${bad}` : 'PASS: all of it')

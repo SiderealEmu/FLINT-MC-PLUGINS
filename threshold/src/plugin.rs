@@ -30,10 +30,16 @@ const NETHER_GLOW: u8 = 10;
 const SEARCHED: i32 = 2;
 /// Chunks were looked through for portals so many ticks ago: look again.
 const SEARCH_AGAIN: u64 = 6000;
+/// The same for chunks that something has changed in: commands and other plugins put portals there without a word.
+const SEARCH_CHANGED: u64 = 100;
 /// The game looks through its saved land to say where a portal leads.
 const ASK_AGAIN: u64 = 200;
 /// Chunks around the far end that are made ready while somebody is near.
 const READY: i32 = 3;
+/// The game puts a new portal at most 16 blocks from where it should be: so many chunks around are needed for it.
+const ROOM: i32 = 1;
+/// No portal could be made at the other end: try again after so long.
+const MAKE_AGAIN: u64 = 6000;
 /// One steps on through a gate at the speed one came with, as the game slows it down on the ground.
 const GRIP: f64 = 0.546;
 
@@ -46,6 +52,9 @@ struct Gate {
     /// When somebody was last near.
     used: u64,
     linked: bool,
+    /// The game knows of no portal at the other end, and when one can be made there next.
+    alone: bool,
+    make: u64,
 }
 
 /// What a player is shown, and what they did last.
@@ -71,6 +80,9 @@ pub struct Threshold {
     ghosts: Ghosts,
     /// When a chunk was looked through for Nether portals.
     searched: HashMap<(u8, i32, i32), u64>,
+    /// Chunks something has changed in since, and how far that is known (`changed_chunks`).
+    changed: HashSet<(u8, i32, i32)>,
+    since: [u64; 2],
     /// Where things near linked doorways were.
     things: HashMap<i32, Point>,
     veils: [State; 4],
@@ -142,7 +154,7 @@ impl Threshold {
         });
         for l in &self.links {
             for way in [Way::new(l.a, l.b, l.quarters), Way::new(l.b, l.a, (4 - l.quarters) % 4)] {
-                self.gates.insert(way.from, Gate { way: Some(way), asked: 0, held: Vec::new(), used: 0, linked: true });
+                self.gates.insert(way.from, Gate { way: Some(way), asked: 0, held: Vec::new(), used: 0, linked: true, alone: false, make: 0 });
             }
         }
     }
@@ -169,7 +181,7 @@ impl Threshold {
             return;
         }
         if let Some(o) = self.portal_at(dim, at) {
-            self.gates.insert(o, Gate { way: None, asked: 0, held: Vec::new(), used: self.now, linked: false });
+            self.gates.insert(o, Gate { way: None, asked: 0, held: Vec::new(), used: self.now, linked: false, alone: false, make: 0 });
         }
     }
 
@@ -182,7 +194,8 @@ impl Threshold {
                 continue;
             }
             for (x, z) in (-SEARCHED..=SEARCHED).flat_map(|x| (-SEARCHED..=SEARCHED).map(move |z| ((b[0] >> 4) + x, (b[2] >> 4) + z))) {
-                if self.searched.get(&(dim, x, z)).is_some_and(|t| self.now < t + SEARCH_AGAIN) {
+                let again = if self.changed.contains(&(dim, x, z)) { SEARCH_CHANGED } else { SEARCH_AGAIN };
+                if self.searched.get(&(dim, x, z)).is_some_and(|t| self.now < t + again) {
                     continue;
                 }
                 let Some(c) = server::read_chunk(ChunkPos { dimension: dims::from_code(dim), x, z }) else {
@@ -191,6 +204,7 @@ impl Threshold {
                     continue;
                 };
                 self.searched.insert((dim, x, z), self.now);
+                self.changed.remove(&(dim, x, z));
                 let portals: HashSet<u16> = (0..).zip(&c.palette).filter(|(_, n)| n.starts_with(PORTAL)).map(|(i, _)| i).collect();
                 if !portals.is_empty() {
                     for (i, _) in c.blocks.iter().enumerate().filter(|(_, b)| portals.contains(b)) {
@@ -206,14 +220,31 @@ impl Threshold {
         }
     }
 
+    /// Remembers which of the chunks that were looked through have changed since.
+    fn hear_of_changes(&mut self) {
+        for dim in 0..2u8 {
+            if !self.searched.keys().any(|k| k.0 == dim) {
+                continue;
+            }
+            let news = server::changed_chunks(dims::from_code(dim), self.since[usize::from(dim)]);
+            self.since[usize::from(dim)] = news.upto;
+            self.changed.extend(news.chunks.iter().map(|c| (dim, c.x, c.z)).filter(|k| self.searched.contains_key(k)));
+        }
+        self.changed.retain(|k| self.searched.contains_key(k));
+    }
+
     /// Finds out where a Nether portal leads: to the portal that the game would take somebody to.
     fn lead(&mut self, o: Opening) {
         let Some(g) = self.gates.get_mut(&o).filter(|g| g.way.is_none() && self.now >= g.asked) else { return };
         g.asked = self.now + ASK_AGAIN;
-        let c = o.center();
-        let foot = o.own([(c[0].floor()) as i32, o.low, c[2].floor() as i32]);
-        let foot = o.own([foot[0], o.low, foot[2]]);
-        let Ok(Some(exit)) = server::portal_exit(pos(o.dim, foot)) else { return };
+        g.alone = false;
+        let exit = server::portal_exit(pos(o.dim, o.foot()));
+        if let Ok(None) = exit
+            && let Some(g) = self.gates.get_mut(&o)
+        {
+            g.alone = true;
+        }
+        let Ok(Some(exit)) = exit else { return };
         let (dim, at) = cell(exit);
         let Some(to) = self.portal_at(dim, at) else { return };
         let quarters = match (o.along, to.along) {
@@ -223,8 +254,45 @@ impl Threshold {
         };
         if let Some(g) = self.gates.get_mut(&o) {
             g.way = Some(Way::new(o, to, quarters));
+            // (Other chunks are needed now than while it was made.)
+            server::release_chunks(&std::mem::take(&mut g.held));
         }
         self.land.edition += 1;
+    }
+
+    /// Has the game make the portal at the other end that it would make for the first who goes through: a thing nobody sees
+    /// goes ahead, once the land over there is ready.
+    fn send_ahead(&mut self, o: Opening) {
+        if !self.cfg.make_other_side || !self.cfg.nether_portals {
+            return;
+        }
+        let now = self.now;
+        let Some(g) = self.gates.get_mut(&o).filter(|g| !g.linked && g.way.is_none() && g.alone && now >= g.make) else { return };
+        let c = o.center();
+        if g.held.is_empty() {
+            let there = |v: f64| if o.dim == 0 { v / 8.0 } else { v * 8.0 }.floor() as i32 >> 4;
+            let (x, z, dimension) = (there(c[0]), there(c[2]), dims::from_code(1 - o.dim));
+            g.held = (-ROOM..=ROOM).flat_map(|dx| (-ROOM..=ROOM).map(move |dz| ChunkPos { dimension, x: x + dx, z: z + dz })).collect();
+            if server::hold_chunks(&g.held).is_err() {
+                g.held.clear();
+                g.make = now + MAKE_AGAIN;
+            }
+            return;
+        }
+        if !g.held.iter().all(|c| server::is_loaded(BlockPos { dimension: c.dimension, x: c.x * 16, y: 64, z: c.z * 16 })) {
+            return;
+        }
+        g.make = now + MAKE_AGAIN;
+        g.asked = now + 10;
+        // (It is gone by itself two seconds later.)
+        let thing = "{Item:{id:\"minecraft:obsidian\",count:1},Age:5960s,PickupDelay:32767s,NoGravity:1b,Tags:[\"threshold\"]}";
+        match server::spawn_entity("minecraft:item", place(o.dim, [c[0], f64::from(o.low) + 0.1, c[2]], 0.0, 0.0), Some(thing)) {
+            Ok(id) => {
+                let _ = server::set_seen_by(id, Some(&[]));
+                let _ = server::set_saved(id, false);
+            }
+            Err(e) => warn!("nothing can be sent ahead through a portal: {e}"),
+        }
     }
 
     /// Whether a gate still stands.
@@ -264,6 +332,7 @@ impl Threshold {
                 }
             }
             self.lead(o);
+            self.send_ahead(o);
             let Some(g) = self.gates.get_mut(&o) else { continue };
             g.used = now;
             if let Some(w) = g.way.filter(|_| g.held.is_empty()) {
@@ -641,6 +710,8 @@ impl Plugin for Threshold {
             watchers: HashMap::new(),
             ghosts: Ghosts::default(),
             searched: HashMap::new(),
+            changed: HashSet::new(),
+            since: [0; 2],
             things: HashMap::new(),
             veils,
             now: 0,
@@ -665,6 +736,9 @@ impl Plugin for Threshold {
             self.search(&players);
         }
         if self.now.is_multiple_of(10) {
+            if self.cfg.nether_portals {
+                self.hear_of_changes();
+            }
             self.tend(&players);
             self.land.keep_up();
         }

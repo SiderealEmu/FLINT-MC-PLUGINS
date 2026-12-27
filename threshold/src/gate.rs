@@ -53,6 +53,11 @@ impl Opening {
         self.own([mid(self.lo, self.hi), mid(self.low, self.high), f64::from(self.at) + 0.5])
     }
 
+    /// The lowest cell in the middle.
+    pub fn foot(&self) -> Cell {
+        self.cell((self.lo + self.hi + 1).div_euclid(2), self.low, self.at)
+    }
+
     pub fn has(&self, c: Cell) -> bool {
         let [u, v, n] = self.own(c);
         n == self.at && (self.lo..=self.hi).contains(&u) && (self.low..=self.high).contains(&v)

@@ -512,7 +512,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.46"
+version = "0.1.47"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "threshold"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "dims-126",
  "flint-plugin 0.126.0",
