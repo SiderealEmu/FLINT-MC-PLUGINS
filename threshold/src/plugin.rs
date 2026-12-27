@@ -248,8 +248,8 @@ impl Threshold {
             .copied()
             .collect();
         for o in near {
-            let linked = self.gates[&o].linked;
-            let far = self.gates[&o].way.map(|w| w.to);
+            // (The other one of a pair is gone with the first.)
+            let Some((linked, far)) = self.gates.get(&o).map(|g| (g.linked, g.way.map(|w| w.to))) else { continue };
             if !self.stands(&o, linked) {
                 self.gone(&o);
                 continue;
@@ -339,7 +339,7 @@ impl Threshold {
         let eye = point(&eyes);
         self.watchers.entry(p.id).or_default();
         let ways = if p.health > 0.0 { self.in_sight(dim, eye) } else { Vec::new() };
-        let Some(w) = self.watchers.get_mut(&p.id).filter(|w| !ways.is_empty() || !w.shown.is_empty() || !w.lights.is_empty()) else {
+        let Some(w) = self.watchers.get_mut(&p.id).filter(|w| !ways.is_empty() || !w.gates.is_empty() || !w.shown.is_empty() || !w.lights.is_empty()) else {
             return;
         };
         if w.dim == dim && w.edition == self.land.edition && distance(w.eye, eye) < 0.05 && w.gates.len() == ways.len() {
@@ -421,7 +421,7 @@ impl Threshold {
             return;
         }
         let Some(way) = self.gates.iter().filter(|(o, g)| o.dim == dim && (g.linked || self.cfg.nether_portals) && o.crossed(from, at)).find_map(|(_, g)| g.way) else { return };
-        let mut to = way.point(at);
+        let mut to = way.point(way.from.past(from, at));
         to[1] = to[1].max(f64::from(way.to.low));
         let there = place(way.to.dim, to, way.yaw(p.location.yaw), p.location.pitch);
         if !server::is_loaded(there.block()) {
@@ -461,7 +461,7 @@ impl Threshold {
                 if server::passengers(e.id).iter().any(|r| self.watchers.contains_key(r)) {
                     continue;
                 }
-                let mut to = way.point(at);
+                let mut to = way.point(way.from.past(from, at));
                 to[1] = to[1].max(f64::from(way.to.low));
                 let v = server::velocity(e.id).map_or([at[0] - from[0], at[1] - from[1], at[2] - from[2]], |v| [v.x, v.y, v.z]);
                 let v = gate::turned(v, way.quarters);
@@ -648,6 +648,7 @@ impl Plugin for Threshold {
         self.land.now = self.now;
         let players = server::online_players();
         if players.is_empty() {
+            self.ghosts.keep_only(&[]);
             return Outcome::Allow;
         }
         if self.cfg.nether_portals {

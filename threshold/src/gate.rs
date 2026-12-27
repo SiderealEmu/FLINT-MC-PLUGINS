@@ -72,12 +72,23 @@ impl Opening {
     pub fn crossed(&self, a: Point, b: Point) -> bool {
         let (a, b, n) = (self.own(a), self.own(b), f64::from(self.at) + 0.5);
         let (da, db) = (a[2] - n, b[2] - n);
-        if da == 0.0 || (da > 0.0) == (db > 0.0) {
+        if (da > 0.0) == (db > 0.0) {
             return false;
         }
         let t = da / (da - db);
         let (u, v) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
         u >= f64::from(self.lo) && u <= f64::from(self.hi + 1) && v >= f64::from(self.low) - 0.6 && v < f64::from(self.high + 1)
+    }
+
+    /// Where somebody is who went through on the way from `a` to `b`: at `b`, but never right in the middle, where one is
+    /// on neither side and the next step would lead back.
+    pub fn past(&self, a: Point, b: Point) -> Point {
+        let (n, across) = (f64::from(self.at) + 0.5, if self.along == Along::X { 2 } else { 0 });
+        let mut b = b;
+        if (b[across] - n).abs() < 0.02 {
+            b[across] = n + 0.02_f64.copysign(b[across] - a[across]);
+        }
+        b
     }
 
     /// The opening around `at` along an axis, if solid blocks close it on all sides: at most `most` wide and high.
@@ -221,6 +232,13 @@ mod tests {
         assert!(!o.crossed([11.0, 64.0, 5.2], [11.0, 64.0, 5.4]));
         assert!(!o.crossed([9.0, 64.0, 5.2], [9.0, 64.0, 5.7]));
         assert!(!o.crossed([11.0, 68.0, 5.2], [11.0, 68.0, 5.7]));
+        // Who stops right in the middle goes through once, whichever side they come from.
+        let (south, middle, north) = ([11.0, 64.0, 5.7], [11.0, 64.0, 5.5], [11.0, 64.0, 5.3]);
+        for (from, to) in [(south, north), (north, south)] {
+            let once = [(from, middle), (middle, to)].into_iter().filter(|(a, b)| o.crossed(*a, *b)).count();
+            assert_eq!(once, 1);
+            assert!(!o.crossed(o.past(from, middle), to));
+        }
     }
 
     #[test]

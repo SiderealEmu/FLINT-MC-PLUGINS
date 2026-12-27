@@ -18,9 +18,9 @@ const HANG_AGAIN: u64 = 80;
 const SPIN: f32 = 2.865;
 /// What a likeness must not have of the one it is like: who and where it is, what it holds inside, and whatever plugins
 /// know theirs by.
-const NOT_COPIED: [&str; 16] = [
+const NOT_COPIED: [&str; 17] = [
     "UUID", "Pos", "Motion", "Rotation", "Passengers", "RootVehicle", "Tags", "data", "Brain", "leash", "drop_chances", "Inventory", "Items", "Offers", "LootTable",
-    "DeathLootTable",
+    "DeathLootTable", "Owner",
 ];
 /// What is seen of them and can change. (The rest of their data changes all the time and shows nothing.)
 const SEEN: [&str; 45] = [
@@ -44,6 +44,8 @@ enum Sort {
     Stand,
     Boat,
     Cart,
+    /// Stuck somewhere or in flight.
+    Arrow,
     Display,
     Frame,
     Painting,
@@ -67,6 +69,7 @@ impl Sort {
             "painting" => Sort::Painting,
             "item" => Sort::Item,
             "falling_block" | "tnt" => Sort::Block,
+            "arrow" | "spectral_arrow" | "trident" => Sort::Arrow,
             _ if name.ends_with("minecart") => Sort::Cart,
             _ if name.ends_with("_boat") || name.ends_with("_raft") => Sort::Boat,
             _ if e.health > 0.0 && e.max_health > 0.0 && !LEFT_OUT.contains(&&*e.kind) => Sort::Mob,
@@ -152,6 +155,7 @@ fn still(sort: Sort) -> Vec<(&'static str, String)> {
         Sort::Mob => own.extend([("NoAI", "1b"), ("PersistenceRequired", "1b"), ("CanPickUpLoot", "0b"), ("DeathLootTable", "\"minecraft:empty\"")]),
         // (Nobody can touch one that is a marker, nor take what it wears.)
         Sort::Stand => own.extend([("Marker", "1b"), ("DisabledSlots", "4144959")]),
+        Sort::Arrow => own.extend([("pickup", "0b"), ("damage", "0d")]),
         _ => {}
     }
     own.into_iter().map(|(k, v)| (k, v.to_string())).collect()
@@ -269,6 +273,8 @@ impl Ghosts {
         let data = server::entity_data(e.id).ok_or("it is gone")?;
         let looks = visible(&data);
         let id = match sort {
+            // (Fireworks, clouds and the like are none of what is told of above.)
+            Sort::Mob if server::get_mob(e.id).is_none() => return Err("it is no mob".into()),
             Sort::Person => {
                 let npc = Npc { watches: 0.0, immovable: true, invulnerable: true, ..server::get_npc(e.id).ok_or("it is gone")? };
                 let id = npc.spawn(at)?.id;
