@@ -80,6 +80,18 @@ impl Opening {
         u >= f64::from(self.lo) && u <= f64::from(self.hi + 1) && v >= f64::from(self.low) - 0.6 && v < f64::from(self.high + 1)
     }
 
+    /// Whether somebody with their feet here is right in the middle, on neither side.
+    pub fn between(&self, at: Point) -> bool {
+        let [u, v, n] = self.own(at);
+        (n - f64::from(self.at) - 0.5).abs() < 0.01 && self.beside(self.cell(u.floor() as i32, v.floor() as i32, self.at))
+    }
+
+    /// Whether somebody with their feet in this block may touch the opening.
+    pub fn beside(&self, at: Cell) -> bool {
+        let [u, v, n] = self.own(at);
+        (n - self.at).abs() <= 1 && u >= self.lo - 1 && u <= self.hi + 1 && v >= self.low - 2 && v <= self.high + 1
+    }
+
     /// Where somebody is who went through on the way from `a` to `b`: at `b`, but never right in the middle, where one is
     /// on neither side and the next step would lead back.
     pub fn past(&self, a: Point, b: Point) -> Point {
@@ -239,6 +251,10 @@ mod tests {
             assert_eq!(once, 1);
             assert!(!o.crossed(o.past(from, middle), to));
         }
+        // The game's own portals put people right there.
+        assert!(o.between(middle) && !o.between(o.past(south, middle)) && !o.between([20.0, 64.0, 5.5]));
+        // The game asks for whoever touches the portal, with their feet still before it, or below or above.
+        assert!(o.beside([10, 64, 6]) && o.beside([9, 62, 4]) && !o.beside([10, 64, 7]) && !o.beside([13, 64, 5]));
     }
 
     #[test]
