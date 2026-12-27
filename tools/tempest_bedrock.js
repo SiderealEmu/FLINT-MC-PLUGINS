@@ -13,6 +13,8 @@ const check = (what, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
 async function main() {
   const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: name, raknetBackend: 'jsp-raknet', version: '1.26.70' })
   let fogs = [], events = [], made = [], heard = [], flown = [], particles = 0
+  const told = []
+  c.on('text', p => { if (/ummon|falling/i.test(JSON.stringify([p.message, p.parameters]))) told.push(p.message) })
   c.on('player_fog', p => fogs.push(p.stack.join()))
   c.on('level_event', p => events.push(p.event))
   c.on('add_entity', p => made.push(p.entity_type))
@@ -44,10 +46,12 @@ async function main() {
   check('and the fog clears', fogs.length && fogs[fogs.length - 1] === '', fogs.join(' '))
   await say([`fill ${X + 4} -56 ${X + 4} ${X + 9} -53 ${X + 9} oak_leaves[persistent=true]`, 'tempest wind 80'], 7000)
   check('leaves fly off, and nothing is put into the trees', flown.some(m => /tempest:leaf/.test(m)) && !made.length, `${[...new Set(flown)]} ${[...new Set(made)]}`)
-  await say([`fill ${X + 4} -56 ${X + 4} ${X + 9} -53 ${X + 9} air`, `execute positioned ${X + 60} -60 ${X} run tempest make tornado 3 90`], 74000)
+  await say([`fill ${X + 4} -56 ${X + 4} ${X + 9} -53 ${X + 9} air`, `fill ${X + 25} -60 ${X - 35} ${X + 95} -60 ${X + 35} oak_planks`, `execute positioned ${X + 60} -60 ${X} run tempest make tornado 3 90`], 74000)
   const rings = made.filter(m => /ring/.test(m)).length
+  // (An operator, as those are told what commands do.)
+  check('blocks fly, and nothing is said of them', made.some(m => /falling_block/.test(m)) && !told.length, `${made.filter(m => /falling_block/.test(m)).length} blocks, ${told.length} lines ${told[0] || ''}`)
   check("a tornado's rings", rings >= 14, `${rings}: ${[...new Set(made)]}`)
-  await say(['tempest end', 'tempest wind auto'])
+  await say(['tempest end', 'tempest wind auto', 'deop BedStorm'])
   c.close()
   console.log(failed ? `${failed} failed` : 'all passed')
   process.exit(failed ? 1 : 0)
