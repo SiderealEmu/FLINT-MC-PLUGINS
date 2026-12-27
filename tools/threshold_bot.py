@@ -158,10 +158,21 @@ def things(t):
     t.p.pump(1.0)
     expect(t.ok("if entity @e[tag=threshold,type=minecart]"), "a cart with a chest is seen as a cart")
     expect(not t.ok("if entity @e[tag=threshold,type=chest_minecart]") and not t.ok("if entity @e[tag=threshold,type=item]"), "in which nothing is, and an item as a picture of it")
+    # What really stands behind the frame is not on the other side.
+    hidden = lambda tag: t.ok(f'if data entity @e[tag={tag},limit=1] "flint:seen_by"')
+    t.run(f"summon cow 2.5 {y} -6.5 {{NoAI:1b,Tags:[behind]}}")
+    t.run(f"summon cow 12.5 {y} -2.5 {{NoAI:1b,Tags:[beside]}}")
+    t.p.pump(0.6)
+    expect(hidden("behind") and not hidden("beside"), "a cow behind the frame is hidden, one beside it is not")
+    t.put(8.5, y, -4.5)
+    expect(not hidden("behind"), "and is there again for who walks round the frame")
+    t.put(2.5, y, 3.5)
+    expect(hidden("behind"), "(hidden once more)")
     t.run(f"tp GateOp 2.5 {y} 70.5")
     t.put(2.5, y, 70.5)
     t.p.pump(1.0)
     expect(not t.ok("if entity @e[tag=threshold]"), "nobody near: no likeness is left")
+    expect(not hidden("behind"), "and nothing hidden")
     t.run("kill @e[type=!player]")
 
 

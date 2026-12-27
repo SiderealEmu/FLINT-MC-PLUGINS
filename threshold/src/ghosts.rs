@@ -1,6 +1,7 @@
 //! All that is no block on the other side: likenesses of it stand behind the gate, seen by those who look through it.
 //! They are looked at and nothing more: nothing can be taken from them, ridden, picked up or broken.
 
+use crate::behind::Behind;
 use crate::gate::{Opening, Point, Way};
 use crate::view::Cone;
 use flint_plugin::prelude::*;
@@ -8,8 +9,8 @@ use std::collections::{HashMap, HashSet};
 
 /// So many at one gate at most, those nearest to it.
 const MOST: usize = 32;
-/// How far behind the other opening they are looked for.
-const REACH: f64 = 20.0;
+/// How far behind the other opening they are looked for, as a part of how far one sees there.
+const REACH: f64 = 0.625;
 /// So often the clothes, the pictures and the like are looked at again, in ticks.
 const LOOK_AGAIN: u64 = 10;
 /// A painting looks for its wall every 101 ticks, and the likeness of one has none: it is hung anew before.
@@ -162,7 +163,7 @@ fn still(sort: Sort) -> Vec<(&'static str, String)> {
 }
 
 /// What stands after the key of an entry.
-fn value<'a>(data: &'a str, key: &str) -> Option<&'a str> {
+pub fn value<'a>(data: &'a str, key: &str) -> Option<&'a str> {
     let (_, entry) = entries(data).into_iter().find(|(k, _)| *k == key)?;
     entry.split_once(':').map(|(_, v)| v.trim())
 }
@@ -333,10 +334,10 @@ impl Ghosts {
     }
 
     /// Brings the likenesses at one gate up to date. `viewers`: who looks through it, and from where.
-    pub fn follow(&mut self, way: &Way, viewers: &[(String, Point)], players: &[Player], now: u64) {
+    pub fn follow(&mut self, way: &Way, viewers: &[(String, Point)], players: &[Player], behind: &Behind, depth: i32, now: u64) {
         let to = way.to.center();
         let dim = dims::from_code(way.to.dim);
-        let near = if viewers.is_empty() { Vec::new() } else { server::entities_near(Location { dimension: dim, x: to[0], y: to[1], z: to[2], yaw: 0.0, pitch: 0.0 }, REACH) };
+        let near = if viewers.is_empty() { Vec::new() } else { server::entities_near(Location { dimension: dim, x: to[0], y: to[1], z: to[2], yaw: 0.0, pitch: 0.0 }, REACH * f64::from(depth)) };
         let mut near: Vec<(f64, &Entity, Sort)> = near
             .iter()
             .filter_map(|e| Some((e, Sort::of(e)?)))
@@ -359,7 +360,7 @@ impl Ghosts {
             if !by.is_empty() && sort == Sort::Player {
                 by.retain(|who| players.iter().find(|p| p.uuid == *who).is_none_or(|p| server::can_see(p.id, e.id)));
             } else if !by.is_empty()
-                && let Some(only) = server::seen_by(e.id)
+                && let Some(only) = behind.seen_by(e.id)
             {
                 by.retain(|who| only.contains(who));
             }
