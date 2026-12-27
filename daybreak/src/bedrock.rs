@@ -240,6 +240,8 @@ pub fn files(look: &Look) -> Vec<(String, Value)> {
                     "minecraft:campfire": { "light_color": "#ff9a48", "light_type": "point_light" },
                     "minecraft:soul_torch": { "light_color": "#58d8e8", "light_type": "point_light" },
                     "minecraft:soul_lantern": { "light_color": "#58d8e8", "light_type": "point_light" },
+                    "minecraft:lava": { "light_color": "#ff8a3c", "light_type": "static_light" },
+                    "minecraft:flowing_lava": { "light_color": "#ff8a3c", "light_type": "static_light" },
                     "minecraft:glowstone": { "light_color": "#ffd890", "light_type": "static_light" },
                 }
             }),
