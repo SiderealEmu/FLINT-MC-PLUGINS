@@ -45,3 +45,5 @@ end.mist = 0.004
 # How far the wind moves leaves: on a usual day, and in a storm. 0 is not at all, 4 the most. All
 # players see it, whatever their graphics.
 leaves = 1 1
+# How far it bends grass, flowers, saplings, bushes and crops, for all players as well. 0 is not at all, 4 the most.
+plants = 1

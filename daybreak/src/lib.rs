@@ -90,6 +90,9 @@ impl Plugin for Daybreak {
         {
             c = c.leaves_in_wind((calm, 4.0), (storm, 2.4));
         }
+        if look.plants() > 0.0 {
+            c = c.plants_in_wind(look.plants(), 8.0);
+        }
         if others_clouds().exists() {
             return c;
         }

@@ -1,14 +1,15 @@
 # Daybreak
 
 Makes the world look better, on both editions, from one set of settings: a sun with real shadows, a sky and
-mist in its colours, clear water, reflections on metal, polished stone and wet ground, and leaves that move in the wind.
+mist in its colours, clear water, reflections on metal, polished stone and wet ground, and leaves,
+grass and flowers that move in the wind.
 Blocks keep the game's own pictures.
 
 | Player | What they see |
 |---|---|
 | Bedrock, with Vibrant Visuals on (Settings, Video) | everything |
 | Java, with the [companion mod](https://github.com/SiderealEmu/FLINT-MC/tree/main/companion), Iris and Sodium | everything; it goes off again when they leave the server |
-| Everyone else | the colours and the fogginess of the waters, the moving leaves, and the shapes of the clouds; the rest is the game as it always was |
+| Everyone else | the colours and the fogginess of the waters, the moving leaves and plants, and the shapes of the clouds; the rest is the game as it always was |
 
 The clouds have rounder, bigger groups than the game's own. The pattern (`tools/gen_clouds.py`) is the same picture for
 every player, with or without the mod, because a Bedrock pack can change nothing else about them. So nothing else is
@@ -56,9 +57,19 @@ plugin nor its file has any of them. The first start after installing takes a fe
 players get a new resource pack. On Java with the shaders the outlines of leaves sway too (companion mod 0.18.0). A Bedrock pack cannot
 bend blocks, so there the edges of the blocks stay where they are, as they do on Java without the mod.
 
+## Plants in the wind
+
+Grass, ferns, flowers, saplings, bushes and crops sway too, those of our other plugins included (Homegrown's crops): roots
+stay where they are, tips lean to and fro, and every few seconds a gust goes by. `plants` in `look.txt` says how far; `0`
+keeps them still. In flower pots, in the hand and in the inventory they don't move, and neither do vines, water plants, flat
+petals, what grows in the Nether, or corn once it is two blocks high. The pictures come about like those of the leaves.
+
+They sway alike in every weather. Only the shaders on Java bend them further in a storm (companion mod 0.19.0, in which tall
+plants also bend in one piece).
+
 ## Building
 
-It needs a Flint server with plugin API 0.135 or newer, which moves the leaves.
+It needs a Flint server with plugin API 0.145 or newer, which bends the plants.
 
 ## State
 
@@ -68,6 +79,6 @@ It needs a Flint server with plugin API 0.135 or newer, which moves the leaves.
   the sun is 100: real lux, as the documentation gives, made the picture brighter until it was white. Settings cannot
   leave that scale. Its water had algae, silt and haze in it at first and looked like mud on a real Bedrock device; it now
   has as little as the game's own (none), and haze only below the surface. That, the colours of the waters and the divers' clear fog were not seen on a real device yet
-  (`tools/daybreak_bedrock.js` checks that a scripted player is told of it). Neither were the new clouds, nor the moving leaves.
+  (`tools/daybreak_bedrock.js` checks that a scripted player is told of it). Neither were the new clouds, nor the moving leaves and plants.
 - On Java, reflections on the game's own blocks go by a list in the companion mod. Create's machines bring their own (`create/assets/shine`), for both editions; our other plugins' blocks do not shine yet.
 - On Bedrock, how each block shines is up to the game's own Vibrant Visuals.
