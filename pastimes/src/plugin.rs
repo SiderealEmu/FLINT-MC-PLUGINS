@@ -1,5 +1,6 @@
 //! Events, and who sits where.
 
+use crate::clicks::Clicks;
 use crate::config::Config;
 use crate::seats::{self, Kind};
 use crate::{ID, advancements, animals, crops, doors, id_of, shelf};
@@ -52,6 +53,7 @@ enum Later {
 
 pub struct Pastimes {
     cfg: Config,
+    clicks: Clicks,
     seats: HashMap<i32, Seat>,
     later: Vec<(u64, Later)>,
     /// Who holds up a hand for whom, and until when.
@@ -436,7 +438,8 @@ impl Plugin for Pastimes {
         let cfg = Config::load()?;
         Command::new("sit").description("Sit down where you are, or choose whether a click on a chair sits you down").usage("/sit [on|off]").register()?;
         server::publish("testbench:test", include_str!("../data/test_seats.toml"));
-        Ok(Pastimes { cfg, seats: HashMap::new(), later: Vec::new(), hands: HashMap::new(), did: HashMap::new(), used: HashMap::new(), clock: None, books: 7 })
+        let clicks = Clicks::choose(&cfg)?;
+        Ok(Pastimes { cfg, clicks, seats: HashMap::new(), later: Vec::new(), hands: HashMap::new(), did: HashMap::new(), used: HashMap::new(), clock: None, books: 7 })
     }
 
     fn disable(&mut self) {
@@ -491,6 +494,7 @@ impl Plugin for Pastimes {
     }
 
     fn on_interact(&mut self, player: Player, hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
+        self.clicks.heard();
         let Some(at) = block.filter(|_| player.game_mode != GameMode::Spectator) else { return Outcome::Allow };
         let now = server::current_tick();
         if hand == Hand::OffHand {
@@ -555,6 +559,11 @@ impl Plugin for Pastimes {
         Outcome::Allow
     }
 
+    fn on_toggle_sneak(&mut self, player: Player, sneaking: bool) -> Outcome {
+        self.clicks.sneaks(player.id, sneaking);
+        Outcome::Allow
+    }
+
     fn on_dismount(&mut self, rider: Entity, vehicle: Option<Entity>) -> Outcome {
         let left = vehicle.map(|v| v.id);
         if self.seats.get(&rider.id).is_some_and(|s| left.is_none_or(|v| v == s.entity)) {
@@ -577,11 +586,16 @@ impl Plugin for Pastimes {
             map.remove(&player.id);
         }
         self.hands.remove(&player.id);
+        self.clicks.sneaks(player.id, false);
         self.wind();
         Outcome::Allow
     }
 
     fn on_join(&mut self, player: Player) -> Outcome {
+        // (Whoever came through an update of the running server may sneak already.)
+        if self.cfg.sit_on_ground && player.sneaking {
+            self.clicks.sneaks(player.id, true);
+        }
         let key = format!("{STAND}{}", player.uuid);
         if let Some(to) = server::storage_get(&key).as_deref().and_then(read) {
             server::storage_delete(&key);

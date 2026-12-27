@@ -50,6 +50,10 @@ measured on, are in the project's files under `performance/baseline/`.
    A plugin that wants clicks only with an item of its own says so with `server::hear_with("on_interact", &[ITEM])` (plugin
    API 0.125; `compendium/src/plugin.rs`): a third of the Compendium's time went to other people's clicks.
 
+   One that wants clicks or blows on certain blocks, whatever is held, says so with `server::hear_on("on_interact", &["#minecraft:doors"])`
+   (plugin API 0.148; `pastimes/src/clicks.rs`, which also hears all clicks while somebody sneaks). Mind the other hand's half of a click: by then the
+   block may be gone, so name `minecraft:air` too if the plugin stops that half. Pastimes went from 0.09 to 0.02 ms a tick.
+
    A trap: `on_wear` spares reading everybody's armour, but it does not tell what is lost or kept through a death. Look again
    at `on_death` and `on_respawn` too, and let the play-test die with a set on.
 

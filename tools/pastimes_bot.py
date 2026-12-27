@@ -12,6 +12,7 @@ SitOp at level 4:
 import hashlib
 import json
 import re
+import struct
 import sys
 import uuid
 
@@ -192,6 +193,19 @@ def main():
     pos = number("Pos")
     expect(not sits() and pos and abs(pos[1] - fy) < 0.05, f"/sit gets up again ({pos})")
 
+    # Again, after clicks on blocks of no use: the server leaves those out while nobody sneaks.
+    stand(-3.5, 2.5, 40, 80)
+    click(-4, -1, 2)
+    click(-4, -1, 2)
+    expect(not sits(), "without sneaking a click on the ground does nothing")
+    op.sneak(True)
+    op.pump(0.3)
+    click(-4, -1, 2)
+    op.sneak(False)
+    op.pump(0.6)
+    expect(sits(), "a second time on the ground")
+    op.run("sit", 0.8)
+
     # ----- doors -----
     for x, hinge in ((2, "right"), (3, "left")):
         for y, half in ((0, "lower"), (1, "upper")):
@@ -221,6 +235,16 @@ def main():
     expect("minecraft:wheat" in got, "and lies there")
     click(6, 0, 11)
     expect(ok(f"if block 6 {fy} 11 wheat[age=3]"), "what is not ripe is left alone")
+    # The game sends the same click for the other hand as well, when the crop is already gone.
+    put(6, 0, 12, "wheat[age=7]")
+    op.run("clear", 0.3)
+    op.run("item replace entity SitOp weapon.offhand with dirt", 0.4)
+    op.use_on(6, fy, 12, 1)
+    op.dig_seq += 1
+    op.send(66, vi(1) + javabot.pos_long(6, fy, 12) + vi(1) + struct.pack(">fff", 0.5, 1.0, 0.5) + b"\0\0" + vi(op.dig_seq))
+    op.pump(1.0)
+    expect(ok(f"if block 6 {fy} 12 wheat[age=0]") and ok(f"if block 6 {fy + 1} 12 air"), "the other hand puts nothing down with the same click")
+    op.run("clear", 0.3)
     put(9, 0, 11, "bookshelf")
     op.run("clear", 0.3)
     stand(9.5, 9.5)
