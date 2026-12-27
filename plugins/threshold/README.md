@@ -44,7 +44,6 @@ of it, how large doorways may be, whether players may link them, and whether the
 - The light is an approximation: a room that is dark on the other side is a little brighter through the doorway.
 - Up to 32 things show at one doorway, those nearest to it. Ships of Tidewright, Skywright and Create, large bosses, fireworks and
   particles do not, nor do doorways seen through a doorway.
-- Another player who really stands behind the frame, on your side, can be seen in the picture. Mobs and things there cannot.
 - Shooting and clicking through a doorway hits what is really behind it. Arrows themselves do fly through.
 - Going to the Nether and back shows no loading screen to Java players with the newest version of the game, or with Flint's
   companion mod if they play with mods. This needs a Flint from 2026-12-27 on. For Bedrock players the game loads as ever, but

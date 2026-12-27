@@ -358,7 +358,7 @@ impl Ghosts {
             let mut by: Vec<String> = cones.iter().filter(|(who, c)| sees(who, c)).map(|(who, _)| who.to_string()).collect();
             // Who does not see the one does not see the other.
             if !by.is_empty() && sort == Sort::Player {
-                by.retain(|who| players.iter().find(|p| p.uuid == *who).is_none_or(|p| server::can_see(p.id, e.id)));
+                by.retain(|who| players.iter().find(|p| p.uuid == *who).is_none_or(|p| behind.sees(p, e.id)));
             } else if !by.is_empty()
                 && let Some(only) = behind.seen_by(e.id)
             {
