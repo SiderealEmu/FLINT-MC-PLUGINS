@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 /// Every setting there is, and what it is unless the owner says otherwise.
 pub const DEFAULT: &str = include_str!("../look.txt");
 
-/// The one that the server itself sees to, for both editions.
+/// Those that the server itself sees to, for both editions.
 const LEAVES: &str = "leaves";
+const PLANTS: &str = "plants";
 
 /// The file an owner gets: all settings, each behind a `#`.
 pub fn template() -> String {
@@ -45,12 +46,17 @@ impl Look {
 
     /// All settings of light as the companion mod takes them.
     pub fn settings(&self) -> impl Iterator<Item = (&str, String)> {
-        self.0.iter().filter(|(name, _)| *name != LEAVES).map(|(name, v)| (name.as_str(), v.iter().map(|x| format!("{x}")).collect::<Vec<_>>().join(" ")))
+        self.0.iter().filter(|(name, _)| *name != LEAVES && *name != PLANTS).map(|(name, v)| (name.as_str(), v.iter().map(|x| format!("{x}")).collect::<Vec<_>>().join(" ")))
     }
 
     /// How far leaves are pushed by the wind, on a usual day and in a storm: 1 is as far as we find right.
     pub fn leaves(&self) -> [f32; 2] {
         [0, 1].map(|i| self.0[LEAVES][i].clamp(0.0, 4.0) as f32)
+    }
+
+    /// How far it bends small plants.
+    pub fn plants(&self) -> f32 {
+        self.number(PLANTS).clamp(0.0, 4.0) as f32
     }
 
     pub fn number(&self, name: &str) -> f64 {
@@ -73,7 +79,8 @@ mod tests {
         assert_eq!((look.number("mist"), look.color("moon.color")), (0.5, [1.0, 0.0, 0.0]));
         assert_eq!(wrong, ["line 2: sun.low takes 3 number(s)", "line 3: there is no setting \"sun.lwo\"", "line 4: wave.height takes 1 number(s)"]);
         assert_eq!(Look::read("leaves = 9 0").0.leaves(), [4.0, 0.0]);
-        assert!(look.settings().all(|(name, _)| name != "leaves") && look.leaves() == [1.0, 1.0]);
+        assert!(look.settings().all(|(name, _)| name != "leaves" && name != "plants") && look.leaves() == [1.0, 1.0]);
+        assert_eq!([look.plants(), Look::read("plants = 9").0.plants(), Look::read("plants = 0").0.plants()], [1.0, 4.0, 0.0]);
         assert_eq!(Look::read(&template()), (Look::read("").0, Vec::new()), "the file an owner gets changes nothing");
     }
 }
