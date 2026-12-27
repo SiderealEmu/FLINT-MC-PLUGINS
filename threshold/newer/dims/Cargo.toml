@@ -13,4 +13,4 @@ name = "dims"
 path = "../../../dims/src/lib.rs"
 
 [dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "2672cb9d3bf7c0b57b72b054d16d9f096214e199" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "8a09c1da14a5cea9ff38b3e5135f31c6e8d65184" }
