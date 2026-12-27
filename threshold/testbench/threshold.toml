@@ -10,6 +10,9 @@ start = [
   "execute at @p run fill ~39 ~1 ~5 ~41 ~3 ~5 minecraft:air",
   "execute at @p run fill ~36 ~ ~6 ~44 ~ ~14 minecraft:cherry_leaves",
   "execute at @p run fill ~38 ~1 ~12 ~42 ~3 ~12 minecraft:gold_block",
+  "execute at @p run summon armor_stand ~41 ~1 ~10 {equipment:{head:{id:\"minecraft:diamond_helmet\",count:1}}}",
+  "execute at @p run summon cow ~39 ~1 ~9",
+  "execute at @p run summon painting ~40 ~2 ~11 {facing:2b,variant:\"minecraft:kebab\"}",
   "give @p threshold:key 2",
 ]
 stop = []
@@ -17,6 +20,10 @@ stop = []
 name = "The view"
 about = "Do you see the leaves and the gold wall through the first doorway?"
 answers = ["Yes", "Partly", "It flickers", "Nothing"]
+[[ask]]
+name = "What stands there"
+about = "Do the armor stand, the cow and the painting on the gold wall show through the doorway before you walk through?"
+answers = ["All three", "Some of them", "None"]
 [[ask]]
 name = "Around it"
 about = "Walk around the frame. Does anything of the garden show outside the doorway?"

@@ -13,7 +13,7 @@ depth = 32
 range = 28
 # One sees through Nether portals too, and steps through them without waiting.
 nether_portals = true
-# Mobs and players on the other side can be seen.
+# Mobs, players and all else that is no block can be seen on the other side too.
 mobs = true
 # The widest and highest a doorway can be to be linked, 2 to 21.
 largest = 9
