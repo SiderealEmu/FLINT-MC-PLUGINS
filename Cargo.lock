@@ -512,7 +512,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.44"
+version = "0.1.45"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -1014,6 +1014,19 @@ dependencies = [
  "serde_json",
  "toml",
  "worlds",
+]
+
+[[package]]
+name = "threshold"
+version = "0.1.0"
+dependencies = [
+ "dims-126",
+ "flint-plugin 0.126.0",
+ "impact",
+ "serde",
+ "serde_json",
+ "toml",
+ "worlds-126",
 ]
 
 [[package]]
