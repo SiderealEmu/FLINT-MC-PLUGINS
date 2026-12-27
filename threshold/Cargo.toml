@@ -1,6 +1,6 @@
 [package]
 name = "threshold"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Portals you can see through: Nether portals and any two doorways you link"
 authors = ["Flint MC plugins"]
@@ -10,10 +10,10 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "2672cb9d3bf7c0b57b72b054d16d9f096214e199" }
 impact = { path = "../impact" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-dims = { package = "dims-126", path = "../lastlight/newer/dims" }
-worlds = { package = "worlds-126", path = "../lastlight/newer/worlds" }
+dims = { package = "dims-152", path = "newer/dims" }
+worlds = { package = "worlds-152", path = "newer/worlds" }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
