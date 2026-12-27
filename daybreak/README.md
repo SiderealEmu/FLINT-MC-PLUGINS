@@ -1,7 +1,7 @@
 # Daybreak
 
 Makes the world look better, on both editions, from one set of settings: a sun with real shadows, a sky and
-mist in its colours, clear water, lava with a glow of its own, reflections on metal, polished stone and wet ground, and leaves,
+mist in its colours, clear water, reflections on metal, polished stone and wet ground, and leaves,
 grass and flowers that move in the wind.
 Blocks keep the game's own pictures.
 
@@ -67,18 +67,9 @@ petals, what grows in the Nether, or corn once it is two blocks high. The pictur
 They sway alike in every weather. Only the shaders on Java bend them further in a storm (companion mod 0.19.0, in which tall
 plants also bend in one piece).
 
-## Lava
-
-With the shaders on Java, dark crust drifts on lava in plates of about two blocks, bright cracks glow between them, and hot
-places without a crust wander about. It goes by the place in the world, so no block looks like the next. What falls
-has less crust and streams down. On Bedrock with Vibrant Visuals lava's surface does not glow by itself; with
-Daybreak the bright veins in the game's own picture do and its dark spots hardly. A pack cannot draw anything there that is wider
-than a block, so it has no plates. Everyone else sees the game's lava. `lava.crust` and `lava.glow` are in
-`look.txt`.
-
 ## Building
 
-It needs a Flint server with plugin API 0.147 or newer, which makes lava glow on Bedrock.
+It needs a Flint server with plugin API 0.145 or newer, which bends the plants.
 
 ## State
 

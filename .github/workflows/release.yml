@@ -52,7 +52,7 @@ jobs:
       HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin broadside threshold
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
-      # Daybreak 0.4.0 needs plugin API 0.145 (plants in the wind) and 0.5.0 needs 0.147 (lava): until then 0.3.1 goes out.
+      # Daybreak 0.4.0 needs plugin API 0.145 (plants in the wind): until then 0.3.1 goes out.
       OLDER: 'daybreak=6f79e5234c7a62041db4d07225503594f14a35bd'
     steps:
       - uses: actions/checkout@v4
