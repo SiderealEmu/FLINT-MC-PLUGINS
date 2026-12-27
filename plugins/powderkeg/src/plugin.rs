@@ -66,13 +66,20 @@ fn has_a_use(block: &str) -> bool {
         .any(|w| id.ends_with(w))
 }
 
-/// Clicks matter with something of ours or a light in the hand, and with anything at all (`all`) only while one of our
-/// guns stands somewhere in the land in play. (Whoever aims one is at such a gun.)
+/// Clicks matter with something of ours or a light in the hand, and with anything at all on a gun. While somebody aims
+/// one, every click does (`all`): it is the trigger.
 pub fn hear_clicks(all: bool) -> Result<(), String> {
+    let guns: Vec<String> = if all { Vec::new() } else { gun_blocks() };
+    server::hear_on("on_interact", &guns.iter().map(String::as_str).collect::<Vec<_>>())?;
     let ours = format!("{ID}:*");
     let mut with = vec![ours.as_str()];
     with.extend(LIGHTERS.iter().filter(|l| own(l).is_none()));
     server::hear_with("on_interact", if all { &[] } else { &with })
+}
+
+/// The blocks that are guns.
+fn gun_blocks() -> Vec<String> {
+    PIECES.iter().map(|p| format!("{ID}:{}", p.id)).collect()
 }
 
 fn slot_of(p: &Player, hand: Hand) -> u8 {
@@ -227,8 +234,7 @@ impl Plugin for Powderkeg {
         Command::new("powderkeg").description("Guns and gunpowder: how they work").usage("/powderkeg [give <thing> [count] [player] | reload]").register()?;
         // What catches fire beside a keg sets it off.
         server::hear_changes(&[ChangeRule::after(["minecraft:fire", "minecraft:soul_fire"]).afterwards()])?;
-        let ids: Vec<String> = PIECES.iter().map(|p| format!("{ID}:{}", p.id)).collect();
-        server::follow_blocks(&ids.iter().map(String::as_str).collect::<Vec<_>>(), false)?;
+        server::follow_blocks(&gun_blocks().iter().map(String::as_str).collect::<Vec<_>>(), false)?;
         for e in ["on_swing", "on_block_hit"] {
             server::hear(e, false)?;
         }
@@ -268,7 +274,7 @@ impl Plugin for Powderkeg {
             return Outcome::Allow;
         }
         let id = item.as_ref().map_or("", |i| i.id.as_str());
-        // (Beside a gun we hear of every click there is: most have nothing to do with us, and need no look at the world.)
+        // (While somebody aims we hear of every click there is: most have nothing to do with us, and need no look at the world.)
         if own(id).is_none() && !LIGHTERS.contains(&id) && !block.is_some_and(|b| self.guns.contains(&b)) && !self.crews.contains_key(&player.id) {
             return Outcome::Allow;
         }
