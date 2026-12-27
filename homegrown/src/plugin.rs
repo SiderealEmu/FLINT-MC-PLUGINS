@@ -5,7 +5,7 @@ use crate::climate::{self, Climate};
 use crate::config::Config;
 use crate::content::{ALMANAC, COMPOST, DISHES, SPRINKLER, WEATHER_GLASS, WITHERED};
 use crate::crops::{self, CROPS, Crop, OWN, Place, Verdict, Why};
-use crate::house::{self, Grid, Is, Room};
+use crate::house::{self, Cells, Grid, Is, Room};
 use crate::screens::Page;
 use crate::sky::{Season, Sky};
 use crate::soil::{self, Ground, Soil};
@@ -41,7 +41,8 @@ pub struct House {
 
 /// What a look at a room found.
 pub enum Found {
-    Good { cells: HashSet<(i32, i32, i32)>, warm: bool, glass: f32 },
+    /// The cells are counted from the corner of what was looked at.
+    Good { cells: Cells, warm: bool, glass: f32 },
     Leaks(BlockPos),
     TooLarge,
     /// So much of the ceiling is glass, which is too little.
@@ -72,11 +73,16 @@ pub struct Homegrown {
     used: HashMap<i32, u64>,
     /// What kinds of blocks are to the air in a room.
     kinds: HashMap<String, (Is, bool)>,
+    climates: HashMap<String, Climate>,
     started: u64,
     /// A harvest of this plugin's own is going on: where, and whether its drops were seen.
     reaping: Option<(BlockPos, bool)>,
     /// The withered plant somebody is breaking, and what it was.
     dead: Option<(BlockPos, String)>,
+    /// The withered plants in play.
+    withered: HashSet<BlockPos>,
+    /// Whether it is told of blocks that somebody breaks.
+    hears_breaks: bool,
 }
 
 fn is_air(block: &str) -> bool {
@@ -106,17 +112,17 @@ impl Homegrown {
 
     /// The greenhouse a place is in: whether there is a fire in it. Also says which ones to look at again.
     pub fn house_at(&mut self, at: BlockPos) -> Option<bool> {
-        let now = server::current_tick();
         let (mut inside, mut again) = (None, Vec::new());
         for (pos, h) in &mut self.houses {
             if at.dimension != pos.dimension || at.x < h.from.x || at.x > h.to.x || at.z < h.from.z || at.z > h.to.z || at.y < h.from.y || at.y > h.to.y {
                 continue;
             }
             if let Some(Found::Good { cells, warm, .. }) = &h.room
-                && cells.contains(&(at.x, at.y, at.z))
+                && cells.contains([at.x - h.from.x, at.y - h.from.y, at.z - h.from.z])
             {
                 inside = Some(inside.unwrap_or(false) || *warm);
             }
+            let now = server::current_tick();
             if now > h.looked + LOOK_AGAIN {
                 h.looked = now;
                 again.push(*pos);
@@ -130,32 +136,54 @@ impl Homegrown {
 
     /// All there is to know of a place for a crop.
     pub fn place(&mut self, at: BlockPos, crop: &Crop) -> Place {
+        self.place_for(at, crop, true)
+    }
+
+    /// The same, or without `all` only what [`crops::judge`] goes by: each question to the server
+    /// takes its time, and this is asked at every step of every plant.
+    fn place_for(&mut self, at: BlockPos, crop: &Crop, all: bool) -> Place {
         let house = self.house_at(at);
         let below = at.offset(0, -1, 0);
-        let ground = server::get_block(below);
-        let wet = match id_of(&ground) {
-            "minecraft:farmland" => block_property(&ground, "moisture").is_some_and(|m| m != "0"),
-            "minecraft:mud" => true,
-            _ => !crop.field,
+        let (season, climate) = if all || crops::land_matters(crop, house) {
+            let biome = server::biome(at);
+            (self.sky.season_in(&biome).filter(|_| self.cfg.seasons), self.climate(biome))
+        } else {
+            (None, Climate::Mild)
+        };
+        let matters = crops::matters(crop, season, house, self.sky.has_storms());
+        let wet = (all || matters.wet) && {
+            let ground = server::get_block(below);
+            match id_of(&ground) {
+                "minecraft:farmland" => block_property(&ground, "moisture").is_some_and(|m| m != "0"),
+                "minecraft:mud" => true,
+                _ => !crop.field,
+            }
         };
         // Glass lets all the light through, but no frost and no hail.
-        let open = house.is_none() && at.light().is_some_and(|l| l.sky == 15) && server::highest_block(at.dimension, at.x, at.z).is_none_or(|y| y <= at.y);
-        let biome = server::biome(at);
+        let open = (all || matters.open)
+            && house.is_none()
+            && at.light().is_some_and(|l| l.sky == 15)
+            && server::highest_block(at.dimension, at.x, at.z).is_none_or(|y| y <= at.y);
         let c = at.center();
-        let wear = if self.cfg.tired_soil && crop.field { self.ground.at(below, server::game_time()).map_or(0, |s| s.wear_for(crop.number() as u8)) } else { 0 };
+        let tired = self.cfg.tired_soil && crop.field && self.ground.knows(below);
         Place {
-            season: self.sky.season_in(&biome).filter(|_| self.cfg.seasons),
-            climate: climate::of(&biome),
+            season,
+            climate,
             house,
             storm: if open && self.sky.has_storms() { self.sky.storm_at(dims::id(at.dimension), c.x, c.z) } else { None },
             open,
             wet,
-            wear,
+            wear: if tired { self.ground.at(below, server::game_time()).map_or(0, |s| s.wear_for(crop.number() as u8)) } else { 0 },
         }
     }
 
+    /// The climate of a biome. (Its name is searched for many words, so once is enough.)
+    fn climate(&mut self, biome: String) -> Climate {
+        *self.climates.entry(biome).or_insert_with_key(|b| climate::of(b))
+    }
+
     pub fn judge(&mut self, at: BlockPos, crop: &Crop) -> Verdict {
-        let place = self.place(at, crop);
+        let place = self.place_for(at, crop, false);
         self.verdict(crop, &place)
     }
 
@@ -269,7 +297,22 @@ impl Homegrown {
         if let Err(e) = server::set_block(at, WITHERED).and_then(|_| at.set_data("crop", crop.block)) {
             flint_plugin::warn!("a crop could not wither: {e}");
         }
+        // (Somebody may break it before the server tells of it.)
+        self.withered.insert(at);
+        self.listen();
         particles("minecraft:snowflake", at.center(), 6, 0.3);
+    }
+
+    /// Blocks that somebody breaks matter only while there is a greenhouse or a withered plant.
+    fn listen(&mut self) {
+        let wanted = !self.houses.is_empty() || !self.withered.is_empty();
+        if wanted == self.hears_breaks {
+            return;
+        }
+        match server::hear("on_block_break", wanted) {
+            Ok(()) => self.hears_breaks = wanted,
+            Err(e) => flint_plugin::warn!("whether broken blocks matter can't be said: {e}"),
+        }
     }
 
     // ----- greenhouses -----
@@ -313,7 +356,7 @@ impl Homegrown {
                     }
                     Found::NoSky
                 }
-                Room::Closed(f) => Found::Good { cells: f.cells.iter().map(|c| there(*c)).map(|p| (p.x, p.y, p.z)).collect(), warm: f.warm, glass: f.glass },
+                Room::Closed(f) => Found::Good { cells: f.cells, warm: f.warm, glass: f.glass },
             };
             let done = !matches!(found, Found::TooLarge);
             last = Ok((found, from, to));
@@ -437,6 +480,9 @@ impl Homegrown {
     /// What a click on a block does. True when it did something.
     fn click(&mut self, p: &Player, item: Option<&ItemStack>, at: BlockPos) -> bool {
         let held = item.map_or("", |i| i.id.as_str());
+        if p.sneaking && !matches!(held, ALMANAC | COMPOST | "minecraft:bone_meal") {
+            return false;
+        }
         let block = server::get_block(at);
         let crop = crops::find(&block);
         match held {
@@ -533,7 +579,7 @@ impl Plugin for Homegrown {
             ChangeRule::before(CROPS.iter().map(|c| c.block)).with_turns().caused_by([BlockCause::RandomTick]),
             ChangeRule::after(["minecraft:melon", "minecraft:pumpkin"]).caused_by([BlockCause::RandomTick]),
         ])?;
-        server::follow_blocks(&[WEATHER_GLASS, SPRINKLER], false)?;
+        server::follow_blocks(&[WEATHER_GLASS, SPRINKLER, WITHERED], false)?;
         Command::new("crops").description("The farmer's almanac: what grows when and where").usage("/crops").register()?;
         server::schedule(BEAT, BEAT);
         let me = Homegrown {
@@ -547,9 +593,13 @@ impl Plugin for Homegrown {
             open: HashMap::new(),
             used: HashMap::new(),
             kinds: HashMap::new(),
+            climates: HashMap::new(),
             started: server::current_tick(),
             reaping: None,
             dead: None,
+            withered: HashSet::new(),
+            // (Until the first beat, when it is known what there is.)
+            hears_breaks: true,
         };
         me.here();
         server::publish("seasons:ask", "");
@@ -676,6 +726,13 @@ impl Plugin for Homegrown {
 
     fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
         for b in blocks {
+            if id_of(&b.block) == WITHERED {
+                match b.news {
+                    BlockNews::Here | BlockNews::Turned => self.withered.insert(b.pos),
+                    BlockNews::Gone | BlockNews::Away => self.withered.remove(&b.pos),
+                };
+                continue;
+            }
             let glass = id_of(&b.block) == WEATHER_GLASS;
             match b.news {
                 BlockNews::Here if glass => {
@@ -690,6 +747,7 @@ impl Plugin for Homegrown {
                 BlockNews::Turned => {}
             }
         }
+        self.listen();
         Outcome::Allow
     }
 
@@ -697,8 +755,7 @@ impl Plugin for Homegrown {
         if player.game_mode == GameMode::Spectator {
             return Outcome::Allow;
         }
-        let now = server::current_tick();
-        if self.used.get(&player.id).is_some_and(|t| now <= t + 1) {
+        if self.used.get(&player.id).is_some_and(|t| server::current_tick() <= t + 1) {
             return Outcome::Cancel;
         }
         if hand == Hand::OffHand {
@@ -713,7 +770,7 @@ impl Plugin for Homegrown {
             None => false,
         };
         if did {
-            self.used.insert(player.id, now);
+            self.used.insert(player.id, server::current_tick());
         }
         Outcome::allow_if(!did)
     }
@@ -801,6 +858,7 @@ impl Plugin for Homegrown {
             }
         }
         self.sprinkle(now);
+        self.listen();
         if now % SOIL_SAVED_EVERY < BEAT as u64
             && let Err(e) = self.ground.save()
         {

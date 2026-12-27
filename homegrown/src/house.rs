@@ -3,7 +3,7 @@
 //! The room is found from the weather glass that stands in it, as air would flow. This looks at a
 //! copy of the land around it ([`Grid`]) and knows nothing of the server.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 
 /// What a kind of block is to the air in a room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +34,43 @@ impl Grid {
     }
 }
 
+/// Some places of a box: a bit for each, as a room is looked up for every plant that grows near it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cells {
+    size: [i32; 3],
+    bits: Vec<u64>,
+    count: usize,
+}
+
+impl Cells {
+    fn new(size: [i32; 3]) -> Cells {
+        let places: usize = size.iter().map(|n| *n as usize).product();
+        Cells { size, bits: vec![0; places.div_ceil(64)], count: 0 }
+    }
+    fn bit(&self, p: [i32; 3]) -> Option<(usize, u64)> {
+        let inside = (0..3).all(|i| p[i] >= 0 && p[i] < self.size[i]);
+        let n = || (p[0] + (p[2] + p[1] * self.size[2]) * self.size[0]) as usize;
+        inside.then(n).map(|n| (n / 64, 1 << (n % 64)))
+    }
+    /// True if it was not among them yet.
+    fn insert(&mut self, p: [i32; 3]) -> bool {
+        let Some((word, bit)) = self.bit(p) else { return false };
+        let new = self.bits[word] & bit == 0;
+        self.bits[word] |= bit;
+        self.count += new as usize;
+        new
+    }
+    pub fn contains(&self, p: [i32; 3]) -> bool {
+        self.bit(p).is_some_and(|(word, bit)| self.bits[word] & bit != 0)
+    }
+    pub fn len(&self) -> usize {
+        self.count
+    }
+    pub fn is_empty(&self) -> bool {
+        self.count == 0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Room {
     Closed(Found),
@@ -45,7 +82,7 @@ pub enum Room {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Found {
-    pub cells: HashSet<[i32; 3]>,
+    pub cells: Cells,
     /// How much of its ceiling is glass, 0 to 1.
     pub glass: f32,
     pub warm: bool,
@@ -58,18 +95,16 @@ const WAYS: [[i32; 3]; 6] = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0
 /// `roofed(x, y, z)`: whether something lies over a place that is above everything in the box.
 pub fn explore(grid: &Grid, from: [i32; 3], most: usize, mut roofed: impl FnMut([i32; 3]) -> bool) -> Room {
     // The highest thing that closes each column. Whatever is above it stands in the open.
-    let [w, h, d] = grid.size;
+    let [w, _, d] = grid.size;
     let mut lid = vec![-1; (w * d) as usize];
-    for y in 0..h {
-        for z in 0..d {
-            for x in 0..w {
-                if grid.kind([x, y, z]).is_some_and(|k| k.0 != Is::Open) {
-                    lid[(x + z * w) as usize] = y;
-                }
+    for (y, layer) in grid.blocks.chunks_exact(lid.len()).enumerate() {
+        for (top, kind) in lid.iter_mut().zip(layer) {
+            if grid.kinds[*kind as usize].0 != Is::Open {
+                *top = y as i32;
             }
         }
     }
-    let mut found = Found::default();
+    let mut found = Found { cells: Cells::new(grid.size), ..Default::default() };
     let mut ceiling = 0;
     let mut next = VecDeque::from([from]);
     found.cells.insert(from);
@@ -176,6 +211,15 @@ mod tests {
         assert!(f.panes.len() == 25 && f.panes.contains(&[6, 4, 6]));
         let Room::Closed(f) = explore(&house(|p| (p == [5, 2, 5]).then_some(3)), MIDDLE, 999, |_| false) else { panic!("it is closed") };
         assert!(f.warm);
+    }
+
+    #[test]
+    fn cells_are_told_apart() {
+        let mut c = Cells::new([5, 4, 7]);
+        assert!(c.is_empty() && c.insert([4, 3, 6]) && c.insert([0, 1, 0]) && !c.insert([0, 1, 0]) && !c.insert([5, 0, 0]));
+        let all = (-1..=5).flat_map(|x| (-1..=4).flat_map(move |y| (-1..=7).map(move |z| [x, y, z])));
+        assert_eq!(all.filter(|p| c.contains(*p)).collect::<Vec<_>>(), [[0, 1, 0], [4, 3, 6]]);
+        assert_eq!(c.len(), 2);
     }
 
     #[test]

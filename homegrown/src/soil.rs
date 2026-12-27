@@ -86,6 +86,11 @@ impl Ground {
         self.all.get(&pos).map(|s| s.rested(now))
     }
 
+    /// Whether there is anything to remember of it.
+    pub fn knows(&self, pos: BlockPos) -> bool {
+        self.all.contains_key(&pos)
+    }
+
     /// A harvest on it. Gives how it is now, and whether compost was in it.
     pub fn harvest(&mut self, pos: BlockPos, crop: u8, now: u64) -> (Soil, bool) {
         let mut soil = self.at(pos, now).unwrap_or(Soil::new(crop, now));

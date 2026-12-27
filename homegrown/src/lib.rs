@@ -26,7 +26,7 @@ pub const ID: &str = "homegrown";
 
 /// A block's id without its states: `minecraft:wheat`.
 pub fn id_of(block: &str) -> &str {
-    block.split('[').next().unwrap_or(block)
+    block.find('[').map_or(block, |end| &block[..end])
 }
 
 flint_plugin::export!(plugin::Homegrown);
