@@ -325,8 +325,15 @@ impl Twister {
             dice.between((0.5, 0.95)),
             dx / d * 0.6
         );
-        match server::spawn_entity("minecraft:falling_block", at.center().offset(0.0, 0.1, 0.0), Some(&data)) {
-            Ok(id) => self.flying.push((now + 260, id)),
+        // (`spawn_entity` makes falling blocks by a command that tells the operators of each, in the chat.)
+        let from = at.center().offset(0.0, 0.1, 0.0);
+        let made = server::run_quietly(&format!("execute in {} run summon minecraft:falling_block {:.2} {:.2} {:.2} {data}", self.dimension.id(), from.x, from.y, from.z));
+        match made {
+            // The newest one there is it.
+            Ok(_) => {
+                let id = server::entities_near(from, 1.0).into_iter().filter(|e| e.kind == "minecraft:falling_block").map(|e| e.id).max();
+                self.flying.extend(id.map(|id| (now + 260, id)));
+            }
             Err(e) => warn!("{block} does not fly: {e}"),
         }
     }
