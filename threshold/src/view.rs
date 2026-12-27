@@ -102,6 +102,11 @@ impl Cone {
 
     /// Whether a point behind the opening is in sight.
     pub fn sees(&self, way: &Way, p: Point) -> bool {
+        self.nearly_sees(way, p, 0.3)
+    }
+
+    /// The same with the opening made `more` wider.
+    pub fn nearly_sees(&self, way: &Way, p: Point, more: f64) -> bool {
         let p = way.from.own(p);
         let j = (p[2] - f64::from(way.from.at) - 0.5) * f64::from(self.behind) - 0.5;
         if j < 0.0 {
@@ -109,7 +114,7 @@ impl Cone {
         }
         let t = self.far + j;
         (0..2).all(|i| {
-            let (a, b) = self.at(i, t, 0.3);
+            let (a, b) = self.at(i, t, more);
             (a..=b).contains(&p[i])
         })
     }
@@ -118,7 +123,6 @@ impl Cone {
 pub fn look(way: &Way, eye: Point, limits: &Limits, sides: &mut dyn Sides) -> View {
     let (o, cone) = (way.from, Cone::new(way, eye));
     let mut layers: Vec<[i32; 4]> = Vec::new();
-    let mut places = 0;
     for j in 1..=limits.depth {
         let (u, v) = (cone.cells(0, j), cone.cells(1, j));
         // (Both worlds end somewhere, but only this one's end matters: nothing can be shown past it.)
@@ -126,19 +130,18 @@ pub fn look(way: &Way, eye: Point, limits: &Limits, sides: &mut dyn Sides) -> Vi
         if l[1] < l[0] || l[3] < l[2] {
             break;
         }
-        places += ((l[1] - l[0] + 1) * (l[3] - l[2] + 1)) as usize;
-        if places > limits.places && j > 4 {
-            break;
-        }
         layers.push(l);
     }
-    let mut view = View { depth: layers.len() as i32, ..View::default() };
+    let mut view = View::default();
     // From the opening one layer after the other, through whatever can be seen through.
     let mut open: Vec<bool> = Vec::new();
     let mut before = [o.lo, o.hi, o.low, o.high];
     open.resize((o.width() * o.height()) as usize, true);
     let mut todo: Vec<(i32, i32)> = Vec::new();
+    let mut looked_at = 0;
+    let mut air: Vec<Cell> = Vec::new();
     for (j, l) in (1..).zip(&layers) {
+        view.depth = j;
         let n = o.at + j * cone.behind;
         let wide = l[1] - l[0] + 1;
         let index = |u: i32, v: i32| ((v - l[2]) * wide + u - l[0]) as usize;
@@ -153,16 +156,16 @@ pub fn look(way: &Way, eye: Point, limits: &Limits, sides: &mut dyn Sides) -> Vi
                 todo.push((u, v));
             }
         }
-        let last = j == view.depth;
+        air.clear();
         while let Some((u, v)) = todo.pop() {
             let c = o.cell(u, v, n);
             let there = sides.there(way.cell(c));
-            let mut state = there.unwrap_or(AIR);
+            let state = there.unwrap_or(AIR);
             let clear = sides.clear(state);
-            if last && state == AIR {
-                state = limits.veil.unwrap_or(AIR);
-            }
-            if sides.here(c).is_some_and(|h| h != state) {
+            looked_at += 1;
+            if state == AIR {
+                air.push(c);
+            } else if sides.here(c).is_some_and(|h| h != state) {
                 view.shown.push((c, state));
             }
             if !clear {
@@ -177,6 +180,18 @@ pub fn look(way: &Way, eye: Point, limits: &Limits, sides: &mut dyn Sides) -> Vi
                     todo.push((a, b));
                 }
             }
+        }
+        // (The next layer is a little larger than what is open in this one. The depth gives way before it is too much.)
+        let next = now.iter().filter(|o| **o).count();
+        let last = j as usize == layers.len() || j > 4 && looked_at + next + next / 4 > limits.places;
+        let empty = if last { limits.veil.unwrap_or(AIR) } else { AIR };
+        for c in &air {
+            if sides.here(*c).is_some_and(|h| h != empty) {
+                view.shown.push((*c, empty));
+            }
+        }
+        if last {
+            break;
         }
         (open, before) = (now, *l);
     }
@@ -289,6 +304,17 @@ mod tests {
         let v = look(&way(), [1.0, 1.6, 0.6], &Limits { places: 8000, ..limits(48) }, &mut w);
         assert!(v.depth > 4 && v.depth < 48);
         assert!(v.shown.len() <= 8000);
+    }
+
+    #[test]
+    fn how_deep_one_sees() {
+        // Out in the open, on flat ground.
+        let ground = |c: Cell| if c[1] < 0 { STONE } else { AIR };
+        for (away, least) in [(1.0, 20), (2.0, 30), (3.0, 45), (6.0, 64), (20.0, 64)] {
+            let v = look(&way(), [1.0, 1.6, 1.0 + away], &Limits { places: 40000, ..limits(64) }, &mut Worlds(ground, ground));
+            println!("{away}: {}", v.depth);
+            assert!(v.depth >= least, "{away}: {}", v.depth);
+        }
     }
 
     #[test]

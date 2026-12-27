@@ -111,6 +111,13 @@ async function main() {
   const [frame, air] = [`2 ${y + 1} -7`, `2 ${y + 2} -6`].map(at => me.blocks.get(at))
   check('the item frame is seen', frame !== undefined && frame !== air, [frame, air])
   check('the other player is seen', near(me.others).some(p => /BedOther/.test(text(p))), [...me.others.values()].map(p => [p.username, p.position]))
+  // What really stands behind the frame is not on the other side, and only who looks through is not shown it.
+  // (The other one stands where it is behind neither doorway.)
+  await all([`summon pig 2.5 ${y} -6.5 {NoAI:1b}`, `tp BedOther 20.5 ${y} -15.5 0 0`])
+  await sleep(1200)
+  const pigs = m => near(m.things).filter(e => /pig/.test(e.kind)).length
+  check('a pig behind the frame is not seen in the picture', pigs(me) === 0, near(me.things))
+  check('but by the others', pigs(other) === 1, near(other.things))
   const stand = [...me.things].find(([, e]) => /armor_stand/.test(e.kind) && e.at.z < 0)
   if (stand) me.touch(stand[0])
   await sleep(500)
@@ -133,6 +140,7 @@ async function main() {
   await sleep(1500)
   const after = await r.cmd('threshold list')
   check('a broken frame unlinks them', /0 linked/.test(after), after)
+  check('and the pig is there again', pigs(me) === 1, near(me.things))
   // A Nether portal that comes while somebody stands there, and that nobody has been through.
   await r.cmd(`tp BedLooker -38 ${y} 44.5 180 0`)
   await sleep(7000)

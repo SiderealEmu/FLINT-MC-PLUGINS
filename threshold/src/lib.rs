@@ -9,6 +9,7 @@
 //! Games draw one world only. So the other side is shown *behind* the opening with blocks that only this player sees,
 //! no farther out than the frame hides, and it follows their eyes.
 
+pub mod behind;
 pub mod config;
 pub mod content;
 pub mod gate;

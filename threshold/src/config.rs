@@ -8,7 +8,7 @@ pub const FILE: &str = "/config.toml";
 pub const DEFAULT: &str = r#"# Threshold. /threshold reload reads this again.
 
 # How many blocks one sees into the other side, 8 to 64. More is more work for the server and for the players' games.
-depth = 32
+depth = 64
 # From how far away one sees through a gate, in blocks. Farther off a Nether portal is purple as ever.
 range = 28
 # One sees through Nether portals too, and steps through them without waiting.
@@ -43,7 +43,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { depth: 32, range: 28.0, nether_portals: true, make_other_side: true, mobs: true, largest: 9, players_link: true, nether_loading_screen: false }
+        Config { depth: 64, range: 28.0, nether_portals: true, make_other_side: true, mobs: true, largest: 9, players_link: true, nether_loading_screen: false }
     }
 }
 

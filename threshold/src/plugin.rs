@@ -1,5 +1,6 @@
 //! Events, the key, and walking through.
 
+use crate::behind::Behind;
 use crate::config::Config;
 use crate::content::{self, KEY};
 use crate::gate::{self, Along, Cell, Opening, Point, Way};
@@ -26,16 +27,12 @@ const READS: usize = 3;
 const LIGHTS: usize = 240;
 /// The Nether is never quite dark. Shown elsewhere it needs lights for that.
 const NETHER_GLOW: u8 = 10;
-/// Nether portals are looked for in chunks this near to a player.
-const SEARCHED: i32 = 2;
 /// Chunks were looked through for portals so many ticks ago: look again.
 const SEARCH_AGAIN: u64 = 6000;
 /// The same for chunks that something has changed in: commands and other plugins put portals there without a word.
 const SEARCH_CHANGED: u64 = 100;
 /// The game looks through its saved land to say where a portal leads.
 const ASK_AGAIN: u64 = 200;
-/// Chunks around the far end that are made ready while somebody is near.
-const READY: i32 = 3;
 /// The game puts a new portal at most 16 blocks from where it should be: so many chunks around are needed for it.
 const ROOM: i32 = 1;
 /// No portal could be made at the other end: try again after so long.
@@ -78,6 +75,7 @@ pub struct Threshold {
     land: Land,
     watchers: HashMap<i32, Watcher>,
     ghosts: Ghosts,
+    behind: Behind,
     /// When a chunk was looked through for Nether portals.
     searched: HashMap<(u8, i32, i32), u64>,
     /// Chunks something has changed in since, and how far that is known (`changed_chunks`).
@@ -188,12 +186,15 @@ impl Threshold {
     /// Looks for Nether portals around the players, a chunk or two in a tick.
     fn search(&mut self, players: &[Player]) {
         let mut left = 2;
+        // (As far as one sees through them, the nearest first.)
+        let far = (self.cfg.range / 16.0).ceil() as i32;
+        let ring = |r: i32| (-r..=r).flat_map(move |x| (-r..=r).map(move |z| (x, z))).filter(move |(x, z)| x.abs().max(z.abs()) == r);
         for p in players {
             let (dim, b) = cell(p.location.block());
             if dim > 1 {
                 continue;
             }
-            for (x, z) in (-SEARCHED..=SEARCHED).flat_map(|x| (-SEARCHED..=SEARCHED).map(move |z| ((b[0] >> 4) + x, (b[2] >> 4) + z))) {
+            for (x, z) in (0..=far).flat_map(ring).map(|(x, z)| ((b[0] >> 4) + x, (b[2] >> 4) + z)) {
                 let again = if self.changed.contains(&(dim, x, z)) { SEARCH_CHANGED } else { SEARCH_AGAIN };
                 if self.searched.get(&(dim, x, z)).is_some_and(|t| self.now < t + again) {
                     continue;
@@ -339,7 +340,9 @@ impl Threshold {
                 let c = w.to.center();
                 let (x, z) = ((c[0].floor() as i32) >> 4, (c[2].floor() as i32) >> 4);
                 let dimension = dims::from_code(w.to.dim);
-                g.held = (-READY..=READY).flat_map(|dx| (-READY..=READY).map(move |dz| ChunkPos { dimension, x: x + dx, z: z + dz })).collect();
+                // (All that one sees there, and what lies beside it.)
+                let ready = (self.cfg.depth + 15) / 16 + 1;
+                g.held = (-ready..=ready).flat_map(|dx| (-ready..=ready).map(move |dz| ChunkPos { dimension, x: x + dx, z: z + dz })).collect();
                 if let Err(e) = server::hold_chunks(&g.held) {
                     warn!("the land behind a gate cannot be made ready: {e}");
                 }
@@ -561,8 +564,12 @@ impl Threshold {
                 }
             }
         }
+        self.behind.follow(gates.values(), self.cfg.depth, players, |id| self.ghosts.is_one(id));
+        if !self.cfg.mobs {
+            return;
+        }
         for (way, viewers) in gates.values() {
-            self.ghosts.follow(way, viewers, players, self.now);
+            self.ghosts.follow(way, viewers, players, &self.behind, self.cfg.depth, self.now);
         }
         self.ghosts.keep_only(&gates.keys().copied().collect::<Vec<_>>());
     }
@@ -709,6 +716,7 @@ impl Plugin for Threshold {
             land,
             watchers: HashMap::new(),
             ghosts: Ghosts::default(),
+            behind: Behind::default(),
             searched: HashMap::new(),
             changed: HashSet::new(),
             since: [0; 2],
@@ -721,6 +729,7 @@ impl Plugin for Threshold {
     }
 
     fn disable(&mut self) {
+        self.behind.show_all();
         self.ghosts.keep_only(&[]);
     }
 
@@ -729,6 +738,7 @@ impl Plugin for Threshold {
         self.land.now = self.now;
         let players = server::online_players();
         if players.is_empty() {
+            self.behind.show_all();
             self.ghosts.keep_only(&[]);
             return Outcome::Allow;
         }
@@ -740,9 +750,13 @@ impl Plugin for Threshold {
                 self.hear_of_changes();
             }
             self.tend(&players);
+            if self.now.is_multiple_of(100) {
+                self.behind.mend(&players);
+            }
             self.land.keep_up();
         }
         if self.gates.is_empty() && self.watchers.values().all(|w| w.shown.is_empty()) {
+            self.behind.show_all();
             return Outcome::Allow;
         }
         for p in &players {
@@ -758,7 +772,7 @@ impl Plugin for Threshold {
                 self.see(&p);
             }
         }
-        if self.cfg.mobs && self.now.is_multiple_of(2) {
+        if self.now.is_multiple_of(2) {
             self.show_mobs(&players);
         }
         Outcome::Allow
@@ -789,6 +803,8 @@ impl Plugin for Threshold {
     }
 
     fn on_portal(&mut self, entity: Entity, _to: Dimension) -> Outcome {
+        // (It may be another one over there.)
+        self.behind.show(entity.id);
         // Players go through by walking, at once, where the other side is known. (The game asks as soon as they touch the
         // portal, with their feet still in front of it.)
         let (dim, at) = cell(entity.location.block());
