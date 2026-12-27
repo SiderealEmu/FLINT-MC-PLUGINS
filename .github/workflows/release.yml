@@ -39,21 +39,20 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       # The Flint the join test passed on, and the commit of FLINT-MC the companion mod is built from.
-      FLINT_TESTED: 569e8b37
+      FLINT_TESTED: 5be2620d
       COMPANION_COMMIT: 63b71dcc
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
       # things out while the plugins are built. handiwork, cumulus: until Wilson has decided about them.
       # farsight: until Wilson has seen the strengths of Bedrock's spyglass on a device.
       # earshot: until Wilson has decided about sounds made from the game's own.
       # wilderkin: until Wilson has seen the animals on a server.
-      # broadside: until Wilson has seen the ships on a server. Its crews keep their places aboard only from Flint
-      # c279e6ec on, which FLINT_TESTED does not have yet.
+      # broadside: until Wilson has seen the ships on a server.
       # threshold: until Wilson has walked through a doorway on a server.
       HOLD_BACK: testbench handiwork cumulus farsight earshot wilderkin broadside threshold
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
-      # Daybreak 0.4.0 needs plugin API 0.145 (plants in the wind): until then 0.3.1 goes out.
-      OLDER: 'daybreak=6f79e5234c7a62041db4d07225503594f14a35bd'
+      # None now.
+      OLDER: ''
     steps:
       - uses: actions/checkout@v4
 
