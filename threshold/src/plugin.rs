@@ -619,7 +619,7 @@ impl Plugin for Threshold {
         Command::new("threshold").description("See-through gates").usage("/threshold [list | unlink <number> | reload | status]").permission(ADMIN).register()?;
         server::publish("testbench:test", LOOK_TEST);
         server::schedule(1, 1);
-        server::hear_with("on_interact", &[KEY.into()])?;
+        server::hear_with("on_interact", &[KEY])?;
         let mut land = Land::default();
         land.names.number("minecraft:air");
         let veils = ["day", "night", "nether", "end"].map(|s| land.names.number(&content::veil(s)));
@@ -654,7 +654,7 @@ impl Plugin for Threshold {
         if self.cfg.nether_portals {
             self.search(&players);
         }
-        if self.now % 10 == 0 {
+        if self.now.is_multiple_of(10) {
             self.tend(&players);
             self.land.keep_up();
         }
@@ -668,13 +668,13 @@ impl Plugin for Threshold {
         self.land.read_some(READS);
         for p in &players {
             // (Each second tick, and not all in the same one.)
-            if (self.now + p.id as u64) % 2 == 0
+            if (self.now + p.id as u64).is_multiple_of(2)
                 && let Some(p) = server::get_player(p.id)
             {
                 self.see(&p);
             }
         }
-        if self.cfg.mobs && self.now % 2 == 0 {
+        if self.cfg.mobs && self.now.is_multiple_of(2) {
             self.show_mobs(&players);
         }
         Outcome::Allow

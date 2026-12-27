@@ -48,7 +48,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`skywright`](skywright) | Ships built out of blocks that fly on hot air, buoystones and airscrews, and carts that drive on wheels | 5 |
 | [`tempest`](tempest) | Weather that is somewhere: storms that form, drift and pass, with wind, fog, hail, blizzards, sandstorms and tornadoes, a weather vane and a barometer | 3 |
 | [`testbench`](testbench) | For operators: an item with a list of tests to start, look at and answer with buttons; other plugins can add theirs | – |
-| [`threshold`](threshold) | Portals you look through: the Nether shows behind its portals, and any two doorways can be linked, with everything on the other side in sight | 5 |
+| [`threshold`](threshold) | Portals you look through: the Nether shows behind its portals, and any two doorways can be linked, with everything on the other side in sight | 4 |
 | [`tidewright`](tidewright) | Boats and submarines built out of blocks: rowed, sailed or driven by Create's shafts, and dry inside at the bottom of the sea | 3 |
 | [`cumulus`](cumulus) | A trial: clouds made of blocks in place of the game's flat ones, on both editions | 2 |
 | [`torchlight`](torchlight) | Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around, on both editions | 4 |
