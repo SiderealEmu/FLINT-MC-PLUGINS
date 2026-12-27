@@ -416,7 +416,16 @@ impl Threshold {
         let (dim, at) = (dims::code(p.location.dimension), point(&p.location));
         let w = self.watchers.entry(p.id).or_default();
         let before = w.at.replace((dim, at));
-        let Some((_, from)) = before.filter(|b| b.0 == dim && b.1 != at && distance(b.1, at) < 8.0) else { return };
+        let Some((_, from)) = before.filter(|b| b.0 == dim && distance(b.1, at) < 8.0) else {
+            // Whoever is put right into the middle (the game's own portals do that) has yet to choose a side.
+            if self.gates.keys().any(|o| o.dim == dim && o.between(at)) {
+                w.at = None;
+            }
+            return;
+        };
+        if from == at {
+            return;
+        }
         if p.health <= 0.0 || p.game_mode == GameMode::Spectator {
             return;
         }
@@ -705,9 +714,10 @@ impl Plugin for Threshold {
     }
 
     fn on_portal(&mut self, entity: Entity, _to: Dimension) -> Outcome {
-        // Players go through by walking, at once, where the other side is known.
+        // Players go through by walking, at once, where the other side is known. (The game asks as soon as they touch the
+        // portal, with their feet still in front of it.)
         let (dim, at) = cell(entity.location.block());
-        let ready = |(o, g): (&Opening, &Gate)| o.dim == dim && !g.linked && g.way.is_some() && o.has(at);
+        let ready = |(o, g): (&Opening, &Gate)| o.dim == dim && !g.linked && g.way.is_some() && o.beside(at);
         if self.cfg.nether_portals && entity.kind == "minecraft:player" && self.gates.iter().any(ready) { Outcome::Cancel } else { Outcome::Allow }
     }
 
