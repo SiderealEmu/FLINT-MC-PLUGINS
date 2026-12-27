@@ -79,10 +79,18 @@ pub struct Homegrown {
     reaping: Option<(BlockPos, bool)>,
     /// The withered plant somebody is breaking, and what it was.
     dead: Option<(BlockPos, String)>,
-    /// The withered plants in play.
-    withered: HashSet<BlockPos>,
-    /// Whether it is told of blocks that somebody breaks.
+    /// Whether it is told of every block that somebody breaks, or of withered plants only.
     hears_breaks: bool,
+    /// Whether it is told of every click, or only of those with [`ITEMS`] or on what [`clicked`] names.
+    hears_clicks: bool,
+}
+
+/// What does something in the hand, whatever is clicked with it.
+const ITEMS: [&str; 3] = [ALMANAC, COMPOST, "minecraft:bone_meal"];
+
+/// The blocks that answer a click with anything, or with nothing, in the hand.
+fn clicked() -> Vec<&'static str> {
+    CROPS.iter().filter(|c| c.is_own()).map(|c| c.block).chain([WEATHER_GLASS]).collect()
 }
 
 fn is_air(block: &str) -> bool {
@@ -297,21 +305,35 @@ impl Homegrown {
         if let Err(e) = server::set_block(at, WITHERED).and_then(|_| at.set_data("crop", crop.block)) {
             flint_plugin::warn!("a crop could not wither: {e}");
         }
-        // (Somebody may break it before the server tells of it.)
-        self.withered.insert(at);
-        self.listen();
         particles("minecraft:snowflake", at.center(), 6, 0.3);
     }
 
-    /// Blocks that somebody breaks matter only while there is a greenhouse or a withered plant.
+    /// What somebody breaks matters only while there is a greenhouse, but for withered plants.
     fn listen(&mut self) {
-        let wanted = !self.houses.is_empty() || !self.withered.is_empty();
-        if wanted == self.hears_breaks {
+        let all = !self.houses.is_empty();
+        if all == self.hears_breaks {
             return;
         }
-        match server::hear("on_block_break", wanted) {
-            Ok(()) => self.hears_breaks = wanted,
-            Err(e) => flint_plugin::warn!("whether broken blocks matter can't be said: {e}"),
+        match server::hear_on("on_block_break", if all { &[] } else { &[WITHERED] }) {
+            Ok(()) => self.hears_breaks = all,
+            Err(e) => flint_plugin::warn!("which broken blocks matter can't be said: {e}"),
+        }
+    }
+
+    /// Clicks that can't do anything are not told of. For a moment after one that did, all are:
+    /// the same click may come again as another event, which is then stopped.
+    fn listen_to_clicks(&mut self, all: bool) {
+        if all == self.hears_clicks {
+            return;
+        }
+        let said = if all {
+            server::hear_with("on_interact", &[]).and_then(|_| server::hear_on("on_interact", &[]))
+        } else {
+            server::hear_with("on_interact", &ITEMS).and_then(|_| server::hear_on("on_interact", &clicked()))
+        };
+        match said {
+            Ok(()) => self.hears_clicks = all,
+            Err(e) => flint_plugin::warn!("which clicks matter can't be said: {e}"),
         }
     }
 
@@ -579,10 +601,10 @@ impl Plugin for Homegrown {
             ChangeRule::before(CROPS.iter().map(|c| c.block)).with_turns().caused_by([BlockCause::RandomTick]),
             ChangeRule::after(["minecraft:melon", "minecraft:pumpkin"]).caused_by([BlockCause::RandomTick]),
         ])?;
-        server::follow_blocks(&[WEATHER_GLASS, SPRINKLER, WITHERED], false)?;
+        server::follow_blocks(&[WEATHER_GLASS, SPRINKLER], false)?;
         Command::new("crops").description("The farmer's almanac: what grows when and where").usage("/crops").register()?;
         server::schedule(BEAT, BEAT);
-        let me = Homegrown {
+        let mut me = Homegrown {
             cfg,
             sky: Sky::default(),
             ground,
@@ -597,10 +619,11 @@ impl Plugin for Homegrown {
             started: server::current_tick(),
             reaping: None,
             dead: None,
-            withered: HashSet::new(),
-            // (Until the first beat, when it is known what there is.)
             hears_breaks: true,
+            hears_clicks: true,
         };
+        me.listen();
+        me.listen_to_clicks(false);
         me.here();
         server::publish("seasons:ask", "");
         server::publish("tempest:ask", "");
@@ -726,13 +749,6 @@ impl Plugin for Homegrown {
 
     fn on_followed_blocks(&mut self, blocks: Vec<FollowedBlock>) -> Outcome {
         for b in blocks {
-            if id_of(&b.block) == WITHERED {
-                match b.news {
-                    BlockNews::Here | BlockNews::Turned => self.withered.insert(b.pos),
-                    BlockNews::Gone | BlockNews::Away => self.withered.remove(&b.pos),
-                };
-                continue;
-            }
             let glass = id_of(&b.block) == WEATHER_GLASS;
             match b.news {
                 BlockNews::Here if glass => {
@@ -771,6 +787,7 @@ impl Plugin for Homegrown {
         };
         if did {
             self.used.insert(player.id, server::current_tick());
+            self.listen_to_clicks(true);
         }
         Outcome::allow_if(!did)
     }
@@ -859,6 +876,9 @@ impl Plugin for Homegrown {
         }
         self.sprinkle(now);
         self.listen();
+        if self.hears_clicks && self.used.values().all(|t| now > t + 1) {
+            self.listen_to_clicks(false);
+        }
         if now % SOIL_SAVED_EVERY < BEAT as u64
             && let Err(e) = self.ground.save()
         {

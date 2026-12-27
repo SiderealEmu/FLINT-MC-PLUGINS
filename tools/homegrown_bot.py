@@ -329,6 +329,18 @@ def hands(f):
     f.click(3, 0, 4)
     expect(f.at(3, 0, 4, "homegrown:corn_seeds[age=2]"), "what is not ripe stays")
 
+    # The game sends such a click a second time, for what is in the hand. A clock's beat later it is a new one.
+    f.hold("minecraft:snowball 3")
+    f.put(1, 0, 4, "homegrown:tomato_seeds[age=3]")
+    f.op.pump(0.8)
+    f.op.use_on(1, y, 4)
+    f.op.use_item(0, 60)
+    f.op.pump(1.5)
+    expect(f.at(1, 0, 4, "homegrown:tomato_seeds[age=1]") and f.has("snowball") == 3, f"whoever picks does not throw what they hold as well ({f.has('snowball')})")
+    f.op.use_item(0, 60)
+    f.op.pump(0.6)
+    expect(f.has("snowball") == 2, f"but can throw it after that ({f.has('snowball')})")
+
     # The soil.
     f.sweep()
     counts = []
