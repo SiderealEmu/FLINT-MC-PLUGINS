@@ -2,7 +2,7 @@
 //! soil and greenhouses.
 
 use crate::climate;
-use crate::crops::{self, CROPS, Crop, OWN, Verdict};
+use crate::crops::{self, CROPS, Crop, OWN, Place, Verdict};
 use crate::plugin::{Found, Homegrown, House, tell, time_and_land};
 use crate::soil::FED;
 use flint_plugin::prelude::*;
@@ -41,11 +41,8 @@ Click a ripe plant to harvest it. Tomatoes, strawberries, cucumbers, chilies, gr
 
 impl Homegrown {
     /// A card for a crop: green where it grows.
-    fn card(&mut self, crop: &'static Crop, at: BlockPos) -> Card {
-        let mut place = self.place(at, crop);
-        // What counts is the land, not the spot they stand on.
-        (place.wet, place.wear, place.open) = (true, 0, true);
-        let v = self.verdict(crop, &place);
+    fn card(&self, crop: &'static Crop, place: &Place) -> Card {
+        let v = self.verdict(crop, place);
         let item = if crop.is_own() { crop.fruit } else { icon(crop) };
         let picture = if crop.is_own() { format!("items/homegrown/{}", crop.fruit.trim_start_matches("homegrown:")) } else { picture(crop).into() };
         let card = Card::new("homegrown:soil", crop.name).item(item).picture(&picture).about(&format!("§7Season: §f{}", crop.grows_in()));
@@ -141,7 +138,11 @@ impl Homegrown {
         let at = p.location.block();
         let biome = server::biome(at);
         let season = self.sky.season_in(&biome).filter(|_| self.cfg.seasons);
-        let cards = |me: &mut Self, list: &'static [Crop]| Body::Cards(list.iter().map(|c| Some(me.card(c, at))).collect());
+        let cards = |me: &mut Self, list: &'static [Crop]| {
+            // What counts is the land, not the spot they stand on, and that is the same for all of them.
+            let place = Place { wet: true, wear: 0, open: true, ..me.place(at, &list[0]) };
+            Body::Cards(list.iter().map(|c| Some(me.card(c, &place))).collect())
+        };
         let (title, body) = match page {
             Page::Ours => ("ALMANAC", cards(self, &CROPS[..OWN])),
             Page::Games => ("ALMANAC", cards(self, &CROPS[OWN..])),

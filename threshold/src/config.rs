@@ -19,6 +19,10 @@ mobs = true
 largest = 9
 # Players can link doorways with a Threshold Key. Without this only operators can.
 players_link = true
+# false: no loading screen on the way to the Nether and back. For Bedrock players, and for Java players with the newest
+# version of the game or with Flint's companion mod; Java needs a Flint from 2026-12-27 on. A change holds from the next
+# start of the server on.
+nether_loading_screen = false
 "#;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -30,11 +34,12 @@ pub struct Config {
     pub mobs: bool,
     pub largest: i32,
     pub players_link: bool,
+    pub nether_loading_screen: bool,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { depth: 32, range: 28.0, nether_portals: true, mobs: true, largest: 9, players_link: true }
+        Config { depth: 32, range: 28.0, nether_portals: true, mobs: true, largest: 9, players_link: true, nether_loading_screen: false }
     }
 }
 

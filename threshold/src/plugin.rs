@@ -12,7 +12,7 @@ use flint_plugin::{permission, warn};
 use std::collections::{HashMap, HashSet};
 
 pub const ADMIN: &str = "threshold.admin";
-const LOOK_TEST: &str = include_str!("../testbench/threshold.toml");
+const LOOK_TESTS: [&str; 2] = [include_str!("../testbench/threshold.toml"), include_str!("../testbench/nether.toml")];
 const PORTAL: &str = "minecraft:nether_portal";
 /// The largest Nether portal the game makes.
 const LARGEST_PORTAL: i32 = 21;
@@ -618,7 +618,8 @@ impl Plugin for Threshold {
     }
 
     fn content() -> Content {
-        content::content()
+        // (`enable` says what is wrong with the file.)
+        content::content(Config::load().unwrap_or_default().nether_loading_screen)
     }
 
     fn enable() -> Result<Threshold, String> {
@@ -626,7 +627,7 @@ impl Plugin for Threshold {
         let cfg = Config::load()?;
         permission::declare(ADMIN, "List and unlink doorways, change the plugin's settings", 2)?;
         Command::new("threshold").description("See-through gates").usage("/threshold [list | unlink <number> | reload | status]").permission(ADMIN).register()?;
-        server::publish("testbench:test", LOOK_TEST);
+        LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
         server::schedule(1, 1);
         server::hear_with("on_interact", &[KEY])?;
         let mut land = Land::default();
@@ -732,7 +733,7 @@ impl Plugin for Threshold {
 
     fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
         if topic == "testbench:tests?" {
-            server::publish("testbench:test", LOOK_TEST);
+            LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
         }
         Outcome::Allow
     }
