@@ -4,7 +4,7 @@ about = """
 Nether portals are windows here. Stand before one and you see the Nether behind it, with everything that walks about in it, and step straight in. With a Threshold Key any two doorways can be linked in the same way: look through the one and you see what lies behind the other, however far away that is.
 """
 adds = [
-  "Nether portals you see through, without waiting in the purple",
+  "Nether portals you see through before anybody has been there, without waiting in the purple",
   "No loading screen on the way to the Nether",
   "The Threshold Key, which links two doorways of the same size",
   "Mobs, thrown items and arrows go through too",
@@ -16,4 +16,4 @@ Build two frames of solid blocks with an opening of the same size, up to 9 by 9.
 Stand on the side you want to come out at: in at the front of the one is out at the front of the other.
 To undo it, sneak and use a key on the frame, or break the frame.
 """
-owner = "/threshold list shows the linked doorways and /threshold unlink <number> undoes a pair. plugins/threshold/config.toml says how far one sees into the other side, whether Nether portals are part of it, how large doorways may be, whether players may link them or only operators, and whether the way to the Nether has a loading screen."
+owner = "/threshold list shows the linked doorways and /threshold unlink <number> undoes a pair. plugins/threshold/config.toml says how far one sees into the other side, whether Nether portals are part of it and get their other side made ahead, how large doorways may be, whether players may link them or only operators, and whether the way to the Nether has a loading screen."

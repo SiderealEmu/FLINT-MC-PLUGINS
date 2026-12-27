@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import sys
+import time
 import uuid
 
 
@@ -166,15 +167,19 @@ def things(t):
 
 def nether(t):
     y = t.y
-    t.run(f"fill -40 {y} 40 -37 {y + 4} 40 obsidian")
-    t.run(f"fill -39 {y + 1} 40 -38 {y + 3} 40 nether_portal[axis=x]")
+    # Somebody has stood there for a while when the portal comes, and nobody has been through it.
     t.run("gamemode creative Walker")
     t.put(-38, y + 1, 44.5)
-    for _ in range(20):
-        t.p.pump(1.0)
-        said = t.run("execute as Walker run threshold status")
-        if '"shown":0' not in said and '"shown"' in t.run("execute as Walker run threshold status", 0.4):
-            break
+    t.p.pump(7.0)
+    t.run(f"fill -40 {y} 40 -37 {y + 4} 40 obsidian")
+    t.run(f"fill -39 {y + 1} 40 -38 {y + 3} 40 nether_portal[axis=x]")
+    start = time.time()
+    shown = lambda: re.search(r'"shown": ?[1-9]', str(t.run("execute as Walker run threshold status", 0.4)))
+    while not (seen := shown()) and time.time() < start + 25:
+        t.p.pump(0.5)
+    expect(seen, f"a portal nobody has been through shows the Nether ({time.time() - start:.1f} s after it was put there)")
+    t.p.pump(3.0)
+    expect(not t.ok("if entity @e[type=item,tag=threshold]") and not t.ok("in the_nether if entity @e[type=item,tag=threshold]"), "and what was sent ahead for it is gone")
     t.run(f"fill -40 {y} 41 -37 {y} 46 stone")
     t.put(-38, y + 1, 41.8)
     t.walk(0, -0.2, 20)

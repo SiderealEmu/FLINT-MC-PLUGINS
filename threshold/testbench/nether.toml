@@ -1,13 +1,17 @@
 id = "threshold-nether"
 name = "Threshold: into the Nether"
 about = "Walk into the Nether and back without a loading screen"
-look = "A Nether portal stands before you. Walk through it, wait until you see the Nether, and walk back. The first time the game makes the portal over there, so do it twice and answer for the second time."
+look = "A Nether portal stands before you. Within a few seconds the purple gives way to the Nether behind it. Walk through, look back, and walk back."
 start = [
   "gamemode creative @p",
   "execute at @p run fill ~-2 ~ ~5 ~1 ~4 ~5 minecraft:obsidian",
   "execute at @p run fill ~-1 ~1 ~5 ~0 ~3 ~5 minecraft:nether_portal[axis=x]",
 ]
 stop = []
+[[ask]]
+name = "The view"
+about = "Before you walk through: do you see the Nether through the portal?"
+answers = ["Yes", "Only after a long time", "No, it stays purple"]
 [[ask]]
 name = "The way in"
 about = "What do you see between the portal and the Nether?"

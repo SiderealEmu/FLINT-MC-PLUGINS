@@ -9,8 +9,9 @@ players install nothing.
   the one is out at the front of the other. They may stand in different dimensions, and may be turned any way.
 - **Walking through** keeps your speed and the way you look, turned as the doorways are. Mobs, thrown items, arrows, boats and
   carts go through as well.
-- **Nether portals** show the Nether (and from there the Overworld) as soon as the other side has a portal. You step through
-  at once instead of standing in the purple.
+- **Nether portals** show the Nether, and from there the Overworld. A new one has no portal at its other end yet: the game makes
+  it as soon as somebody comes near, and not only when the first one goes through (`make_other_side`). You step through at once
+  instead of standing in the purple.
 - **What is on the other side** shows as it is: mobs, players with what they wear and hold, armor stands, item frames, paintings,
   dropped items, boats, minecarts, arrows and displays.
 - Sneak and use the key on a linked frame to undo it; the key comes back. Breaking the frame ends the link too.
