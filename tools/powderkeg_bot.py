@@ -327,6 +327,24 @@ def aim(p):
     p.put(0, 0, 3, "air")
     p.op.pump(3.5)
     p.expect(p.models() == 0, f"its models go with the block ({p.models()})")
+    # Whoever aims fires by any click, with anything in the hand, and nobody else does.
+    floor, sky = lambda: p.on(4, -1, 2, 0.6), lambda: p.press(0.6)
+    for aims, click, where in ((True, floor, "on the ground"), (True, sky, "at nothing"), (False, floor, "on the ground")):
+        p.put(0, 0, 3, "powderkeg:cannon[facing=north]")
+        p.hold("powderkeg:shell")
+        p.home(1.2)
+        p.on(0, 0, 3)
+        p.hold("stick")
+        if aims:
+            p.on(0, 0, 3, 1.0)
+        click()
+        data = " ".join(p.run(f"data get block {p.x} {TOP} 3", 0.3))
+        p.expect("gun" in data and ("shell" in data) != aims, f"a click {where} {'fires the gun one aims' if aims else 'does nothing to a gun nobody aims'}: {data[-200:]}")
+        p.op.sneak(True)
+        p.op.pump(0.3)
+        p.op.sneak(False)
+        p.put(0, 0, 3, "air")
+        p.op.pump(0.3)
 
 
 def mortar(p):

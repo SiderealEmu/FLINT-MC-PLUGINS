@@ -219,13 +219,16 @@ impl Powderkeg {
         self.wake();
     }
 
-    /// Hears of blows only while somebody aims: they are the trigger.
+    /// Hears of blows, and of clicks on anything, only while somebody aims: they are the trigger.
     pub fn listens(&mut self) {
         let hears = !self.crews.is_empty();
         if hears != self.hears {
             self.hears = hears;
             for e in ["on_swing", "on_block_hit"] {
                 let _ = server::hear(e, hears);
+            }
+            if let Err(e) = hear_clicks(hears) {
+                flint_plugin::warn!("the guns may not hear who clicks: {e}");
             }
         }
     }
@@ -384,7 +387,6 @@ impl Powderkeg {
 
     /// Blocks of ours came into play, or left it.
     pub fn followed(&mut self, all: Vec<FollowedBlock>) {
-        let any = !self.guns.is_empty();
         for b in all {
             match b.news {
                 BlockNews::Here => {
@@ -408,11 +410,6 @@ impl Powderkeg {
                     }
                 }
             }
-        }
-        if any == self.guns.is_empty()
-            && let Err(e) = hear_clicks(!any)
-        {
-            flint_plugin::warn!("the guns may not hear who clicks on them: {e}");
         }
     }
 
