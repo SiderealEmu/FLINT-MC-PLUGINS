@@ -13,15 +13,13 @@ pub const ADMIN: &str = "gravestones.admin";
 const LOOK_TEST: &str = include_str!("../testbench/gravestones.toml");
 /// Graves this near to somebody are looked after.
 const NEAR: f64 = 64.0;
-/// How near somebody is when clicks are listened to: each click of any player costs the server a little until then.
-const REACH: f64 = 24.0;
 /// From here on the words over a stone show.
 const READABLE: f64 = 16.0;
 /// Who sneaks this near to their grave opens it.
 const BESIDE: f64 = 2.6;
 /// So many graves of a player are marked, the newest.
 const MARKED: usize = 5;
-/// Clicks matter only where a grave is near, and cost nothing elsewhere.
+/// Told of the stone alone: clicks on other blocks cost nothing.
 const CLICKS: [&str; 3] = ["on_interact", "on_block_hit", "on_block_break"];
 /// The last slot of the pack, before what one wears.
 const PACK: usize = 36;
@@ -39,7 +37,6 @@ pub struct Gravestones {
     woke: HashMap<String, Location>,
     /// Who was told how to open the grave they stand at.
     hinted: HashMap<i32, i64>,
-    hears: bool,
 }
 
 /// Points of experience for so many levels, as the game counts them.
@@ -93,17 +90,6 @@ fn quoted(text: &str) -> String {
 }
 
 impl Gravestones {
-    fn listen(&mut self, hears: bool) {
-        if self.hears != hears {
-            self.hears = hears;
-            for e in CLICKS {
-                if let Err(e) = server::hear(e, hears) {
-                    warn!("{e}");
-                }
-            }
-        }
-    }
-
     fn may_open(&self, g: &Grave, p: &Player) -> bool {
         let minutes = self.cfg.others_after_minutes;
         g.uuid == p.uuid || minutes > 0 && server::game_time() as i64 >= g.died + minutes as i64 * 1200 || p.sneaking && p.has_permission(ADMIN)
@@ -230,7 +216,6 @@ impl Gravestones {
         }
         self.fresh.insert(p.uuid.clone(), g.id);
         self.graves.push(g);
-        self.listen(true);
         self.mark(p);
         Ok(())
     }
@@ -380,7 +365,6 @@ impl Gravestones {
                 let owner = server::player_by_uuid(&g.uuid);
                 self.graves.push(g);
                 self.graves.sort_by_key(|g| g.id);
-                self.listen(true);
                 if let Some(p) = owner {
                     self.mark(&p);
                 }
@@ -440,9 +424,9 @@ impl Plugin for Gravestones {
         server::publish("testbench:test", LOOK_TEST);
         server::schedule(20, 20);
         for e in CLICKS {
-            server::hear(e, false)?;
+            server::hear_on(e, &[STONE])?;
         }
-        let g = Gravestones { cfg, graves, labels: HashMap::new(), ground: HashMap::new(), fresh: HashMap::new(), woke: HashMap::new(), hinted: HashMap::new(), hears: false };
+        let g = Gravestones { cfg, graves, labels: HashMap::new(), ground: HashMap::new(), fresh: HashMap::new(), woke: HashMap::new(), hinted: HashMap::new() };
         server::online_players().iter().for_each(|p| g.mark(p));
         Ok(g)
     }
@@ -548,7 +532,6 @@ impl Plugin for Gravestones {
             }
         }
         if self.graves.is_empty() {
-            self.listen(false);
             return Outcome::Allow;
         }
         // How far the nearest player is from each grave, and its owner if they are near.
@@ -562,7 +545,6 @@ impl Plugin for Gravestones {
                 near.push((g.id, first, owner));
             }
         }
-        self.listen(near.iter().any(|n| n.1 <= REACH));
         let off: Vec<i64> = self.labels.keys().copied().filter(|id| !near.iter().any(|n| n.0 == *id && n.1 <= READABLE)).collect();
         off.into_iter().for_each(|id| self.unlabel(id));
         for (id, first, owner) in near {
