@@ -14,6 +14,8 @@ use std::collections::{HashMap, HashSet};
 pub const ADMIN: &str = "powderkeg.admin";
 /// On a gun with two barrels that has fired one.
 const ONE_LEFT: &str = "§eOne barrel left";
+/// What sets a light to things, in a hand.
+const LIGHTERS: [&str; 3] = ["powderkeg:linstock", "minecraft:flint_and_steel", "minecraft:fire_charge"];
 const LOOK_TEST: &str = include_str!("../testbench/powderkeg.toml");
 
 /// What is to happen at a certain tick.
@@ -46,6 +48,8 @@ pub struct Powderkeg {
     pub clouds: Vec<(Location, u64)>,
     /// What burns already.
     pub lit: HashSet<BlockPos>,
+    /// Where our guns stand in the land in play, as Flint tells (`on_followed_blocks`).
+    pub guns: HashSet<BlockPos>,
     pub stands: HashMap<BlockPos, Stand>,
     pub crews: HashMap<i32, Crew>,
     pub hears: bool,
@@ -60,6 +64,15 @@ fn has_a_use(block: &str) -> bool {
     ["chest", "barrel", "door", "gate", "button", "lever", "table", "furnace", "smoker", "anvil", "bed", "shulker_box", "hopper", "dispenser", "dropper", "crafter", "stand", "lectern", "grindstone", "loom", "stonecutter", "beacon", "bell", "jukebox", "sign"]
         .iter()
         .any(|w| id.ends_with(w))
+}
+
+/// Clicks matter with something of ours or a light in the hand, and with anything at all (`all`) only while one of our
+/// guns stands somewhere in the land in play. (Whoever aims one is at such a gun.)
+pub fn hear_clicks(all: bool) -> Result<(), String> {
+    let ours = format!("{ID}:*");
+    let mut with = vec![ours.as_str()];
+    with.extend(LIGHTERS.iter().filter(|l| own(l).is_none()));
+    server::hear_with("on_interact", if all { &[] } else { &with })
 }
 
 fn slot_of(p: &Player, hand: Hand) -> u8 {
@@ -219,6 +232,8 @@ impl Plugin for Powderkeg {
         for e in ["on_swing", "on_block_hit"] {
             server::hear(e, false)?;
         }
+        hear_clicks(false)?;
+        server::hear_with("on_item_release", &[&format!("{ID}:*")])?;
         server::publish("testbench:test", LOOK_TEST);
         let rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         Ok(Powderkeg {
@@ -231,6 +246,7 @@ impl Plugin for Powderkeg {
             smoke: Smoke::default(),
             clouds: Vec::new(),
             lit: HashSet::new(),
+            guns: HashSet::new(),
             stands: HashMap::new(),
             crews: HashMap::new(),
             hears: false,
@@ -251,8 +267,12 @@ impl Plugin for Powderkeg {
         if player.game_mode == GameMode::Spectator {
             return Outcome::Allow;
         }
-        self.now = server::current_tick();
         let id = item.as_ref().map_or("", |i| i.id.as_str());
+        // (Beside a gun we hear of every click there is: most have nothing to do with us, and need no look at the world.)
+        if own(id).is_none() && !LIGHTERS.contains(&id) && !block.is_some_and(|b| self.guns.contains(&b)) && !self.crews.contains_key(&player.id) {
+            return Outcome::Allow;
+        }
+        self.now = server::current_tick();
         if let Some(pos) = block {
             let state = server::get_block(pos);
             if let Some(pc) = piece(&state) {
@@ -265,7 +285,7 @@ impl Plugin for Powderkeg {
                 }
                 return Outcome::Cancel;
             }
-            if matches!(id, "powderkeg:linstock" | "minecraft:flint_and_steel" | "minecraft:fire_charge") && self.light(pos, Some(Who::of(&player)), 12, 1) {
+            if LIGHTERS.contains(&id) && self.light(pos, Some(Who::of(&player)), 12, 1) {
                 return Outcome::Cancel;
             }
             if has_a_use(&state) && !player.sneaking {

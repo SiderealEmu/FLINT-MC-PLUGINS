@@ -1008,12 +1008,17 @@ def caldera(s):
 
 
 def powderkeg(s):
-    """Two batteries of cannons fire at a wall every other second, and somebody beside them fires a blunderbuss."""
+    """Two batteries of cannons fire at a wall every other second, and somebody beside them fires a blunderbuss.
+    It is away from those who build, or the shots would drive them off and each round would hear another number of clicks."""
     everyday(s)
-    guns = [(x, z) for z in (-20, 20) for x in range(-12, 13, 6)]
+    guns = [(x, z) for z in (-20, 20) for x in range(208, 233, 6)]
+    # (Nobody is there yet, so without this no gun would stand anywhere.)
+    s.con("forceload add 200 -24 240 40")
+    s.settled()
     for x, z in guns:
         s.con(f"setblock {x} {G} {z} powderkeg:cannon[facing=north]", f"fill {x - 2} {G} {z + 14} {x + 2} {G + 3} {z + 14} obsidian")
     b = s.player()
+    b.run(f"tp @s 220 {G} 0", 1.0)
     b.run("item replace entity @s hotbar.0 with powderkeg:blunderbuss_loaded", 0.3)
     held = "'{\"load\":\"round_shot\",\"n\":1,\"hot\":0}'"
 

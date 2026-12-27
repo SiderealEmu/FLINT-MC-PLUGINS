@@ -8,7 +8,7 @@ use crate::arms::thing;
 use crate::battery::{Flyer, Spare, Volley, Who, plus};
 use crate::ordnance::{Held, Piece, along, between, piece, rest_yaw};
 use crate::own;
-use crate::plugin::{Due, Powderkeg};
+use crate::plugin::{Due, Powderkeg, hear_clicks};
 use flint_plugin::prelude::*;
 
 /// So far from it one still has hold of a gun.
@@ -25,6 +25,8 @@ pub struct Stand {
     pub barrel: i32,
     /// Still on its way back from a shot.
     pub rolls: u64,
+    /// In how many ticks its models get to where they are moved.
+    pub glides: u32,
 }
 
 /// Who aims a gun.
@@ -63,7 +65,7 @@ impl Stand {
     }
 
     /// Moves it back from where it stands, in so many ticks.
-    fn shoved(&self, pos: BlockPos, by: f64, ticks: u32) {
+    fn shoved(&mut self, pos: BlockPos, by: f64, ticks: u32) {
         let back = along(self.yaw, 0.0);
         let (c, b) = self.at(pos);
         for (id, at) in [(self.carriage, c), (self.barrel, b)] {
@@ -71,9 +73,12 @@ impl Stand {
             if id == self.carriage && !self.piece.whole {
                 continue;
             }
-            let _ = server::merge_entity_data(id, &format!("{{teleport_duration:{ticks}}}"));
+            if self.glides != ticks {
+                let _ = server::merge_entity_data(id, &format!("{{teleport_duration:{ticks}}}"));
+            }
             server::teleport(id, plus(at, back, -by));
         }
+        self.glides = ticks;
     }
 
     fn at_rest(&self) -> bool {
@@ -243,7 +248,7 @@ impl Powderkeg {
         let barrel = put("barrel", c.offset(0.0, pc.high, 0.0), ModelPose::new(up, yaw));
         match (carriage, barrel) {
             (Ok(carriage), Ok(barrel)) => {
-                self.stands.insert(pos, Stand { piece: pc, yaw, up, rest, carriage, barrel, rolls: 0 });
+                self.stands.insert(pos, Stand { piece: pc, yaw, up, rest, carriage, barrel, rolls: 0, glides: 2 });
                 // (The models are there before the block goes, so that nothing blinks.)
                 if block_property(block, "bare") != Some("true") {
                     self.due.push((self.now + 2, Due::Bare(pos)));
@@ -326,7 +331,7 @@ impl Powderkeg {
     }
 
     pub fn rolls_back(&mut self, pos: BlockPos) {
-        if let Some(s) = self.stands.get(&pos) {
+        if let Some(s) = self.stands.get_mut(&pos) {
             s.shoved(pos, 0.0, 14);
         }
     }
@@ -379,15 +384,18 @@ impl Powderkeg {
 
     /// Blocks of ours came into play, or left it.
     pub fn followed(&mut self, all: Vec<FollowedBlock>) {
+        let any = !self.guns.is_empty();
         for b in all {
             match b.news {
                 BlockNews::Here => {
+                    self.guns.insert(b.pos);
                     if let Some(pc) = piece(&b.block).filter(|_| block_property(&b.block, "bare") == Some("true")) {
                         self.stands_up(b.pos, &b.block, pc);
                     }
                 }
                 BlockNews::Turned => {}
                 BlockNews::Gone | BlockNews::Away => {
+                    self.guns.remove(&b.pos);
                     if let Some(s) = self.stands.remove(&b.pos) {
                         s.remove();
                     }
@@ -400,6 +408,11 @@ impl Powderkeg {
                     }
                 }
             }
+        }
+        if any == self.guns.is_empty()
+            && let Err(e) = hear_clicks(!any)
+        {
+            flint_plugin::warn!("the guns may not hear who clicks on them: {e}");
         }
     }
 

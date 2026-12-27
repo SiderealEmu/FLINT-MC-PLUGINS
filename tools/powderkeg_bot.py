@@ -202,7 +202,7 @@ def guns(p):
     p.expect(lost > 14, f"a blunderbuss up close: {lost}")
     p.run("kill @e[tag=near,distance=..90]")
     p.foe("a", 0, 4)
-    p.foe("b", 1.6, 4)
+    p.foe("b", 0.95, 4)  # (Where its outer barrels point.)
     p.hold("powderkeg:ducksfoot_loaded")
     p.press(1.0)
     p.let_go()
@@ -392,6 +392,17 @@ def kegs(p):
     p.put(1, 0, 30, "fire")
     p.op.pump(1.6)
     p.expect(not p.block(0, 0, 30, "powderkeg:powder_keg"), "fire beside it sets one off")
+    # What of the game's own lights one. (No gun need stand anywhere for it: run this part alone.)
+    for light in ("flint_and_steel", "fire_charge"):
+        p.home()
+        # (A blast leaves fires.)
+        p.run(f"fill {p.x - 8} {TOP} -8 {p.x + 8} {TOP + 1} 10 air")
+        p.put(1, 0, 3, "powderkeg:powder_keg")
+        p.hold(light)
+        p.run(f"effect give {p.name} resistance 10 4 true")
+        p.expect(p.block(1, 0, 3, "powderkeg:powder_keg"), f"a keg stands there for {light}")
+        p.on(1, 0, 3, 1.6)
+        p.expect(not p.block(1, 0, 3, "powderkeg:powder_keg"), f"{light} lights one")
 
 
 def orders(p):
