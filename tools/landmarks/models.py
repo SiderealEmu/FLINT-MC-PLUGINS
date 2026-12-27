@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shapes, pictures and movements of the bosses and champions (landmarks/assets/mobs/). All of
+"""Shapes, pictures and movements of the bosses and champions (plugins/landmarks/assets/mobs/). All of
 it is made here, from boxes and colour ramps; nothing comes from another mod.
 
     python3 tools/landmarks/models.py [preview.png [name ...]]
@@ -10,7 +10,7 @@ import json, math, os, random, sys, zlib
 
 from PIL import Image, ImageDraw
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../landmarks/assets/mobs')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/landmarks/assets/mobs')
 MODELS = {}
 
 

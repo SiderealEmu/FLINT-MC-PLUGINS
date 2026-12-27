@@ -69,7 +69,7 @@ FAR = 1200  # farther than ships see
 def drawing(ship):
     """A ship's blocks by their places, and those of her crew."""
     palette, blocks, spots = [], {}, []
-    for line in open(os.path.join(HERE, "..", "broadside", "assets", "ships", ship + ".txt"), encoding="utf-8"):
+    for line in open(os.path.join(HERE, "..", "plugins", "broadside", "assets", "ships", ship + ".txt"), encoding="utf-8"):
         first, _, rest = line.strip().partition(" ")
         if first == "=":
             palette.append(rest)

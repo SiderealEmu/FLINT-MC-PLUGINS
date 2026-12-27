@@ -4,7 +4,7 @@ canvas of Landmarks does not know (turning a drawing, corners of stairs, plots a
 import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-HOME = os.path.join(HERE, '../../townsfolk')
+HOME = os.path.join(HERE, '../../plugins/townsfolk')
 sys.path += [os.path.join(HERE, '../landmarks'), os.path.join(HERE, '../emberdeep')]
 # The game's own data: `java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports --server --output <folder>`.
 GAME = os.environ.get('TOWNSFOLK_GAME_DATA', '/tmp/van/run/generated')

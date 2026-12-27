@@ -77,6 +77,6 @@ VIEWS = {
 if __name__ == "__main__":
     for name, (picture, plugins) in VIEWS.items():
         for plugin in plugins:
-            picture.save(ROOT / plugin / "assets" / f"view_{name}.png")
+            picture.save(ROOT / "plugins" / plugin / "assets" / f"view_{name}.png")
         clear = np.asarray(picture)[..., 3] == 0
         print(f"{name}: {clear.mean():.0%} of the screen to see through")

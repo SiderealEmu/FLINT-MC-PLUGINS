@@ -84,7 +84,7 @@ Some go together: `emotes` needs `guide`. `tidewright`'s engines, and the places
 - **Many plugins at once cost a server time.** The Guide's page of each says how heavy it is, from 1 to 10.
 - **`/unban` in `essentials`** can't lift bans made without that plugin, such as those from before you installed it. For those, stop the server and take the entry out of `banned-players.json` or `banned-ips.json` in Flint's folder.
 - A few parts of Create can't work on Flint yet, such as dyed belts and curved track.
-- The web map of `maps` is off until you give it an address (see [its page](https://github.com/@REPO@/tree/@TAG@/maps)). It has no login, so anyone who can reach the address can see it.
+- The web map of `maps` is off until you give it an address (see [its page](https://github.com/@REPO@/tree/@TAG@/plugins/maps)). It has no login, so anyone who can reach the address can see it.
 
 Found a bug? Please [open an issue](https://github.com/@REPO@/issues) and say which edition and device you play on, and which Flint commit the server runs.
 

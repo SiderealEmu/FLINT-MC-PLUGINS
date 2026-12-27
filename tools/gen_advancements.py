@@ -1,7 +1,7 @@
-"""Writes create/src/adv_data.rs from Create's AllAdvancements.java (MIT): each
+"""Writes plugins/create/src/adv_data.rs from Create's AllAdvancements.java (MIT): each
 advancement's id, icon, title, description, parent, kind and how it is earned.
 
-    python3 tools/gen_advancements.py <create checkout> create/src/adv_data.rs
+    python3 tools/gen_advancements.py <create checkout> plugins/create/src/adv_data.rs
 """
 import json
 import re

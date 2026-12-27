@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes Lastlight's world files (lastlight/data/, the list of them in src/files.rs and the
+"""Makes Lastlight's world files (plugins/lastlight/data/, the list of them in src/files.rs and the
 places in src/list.rs):
 
     python3 tools/lastlight/gen.py

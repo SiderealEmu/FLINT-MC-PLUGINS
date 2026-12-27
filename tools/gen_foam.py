@@ -7,7 +7,7 @@ nearly closed, and the models that lay them on the water. (Needs Pillow.)
 import json, os, random
 from PIL import Image
 
-HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../groundswell/assets")
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../plugins/groundswell/assets")
 WHITE, PALE, GRAY = (255, 255, 255, 255), (240, 245, 247, 255), (222, 231, 235, 255)
 
 

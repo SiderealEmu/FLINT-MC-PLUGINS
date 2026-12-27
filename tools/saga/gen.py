@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Makes the pictures and buildings of Saga. All of it is original.
 
-    python3 tools/saga/gen.py            writes saga/assets/**.png and saga/data/**
+    python3 tools/saga/gen.py            writes plugins/saga/assets/**.png and plugins/saga/data/**
 
-Buildings: `saga/data/structure/<name>.nbt` and `saga/data/spots.json`, which says how large each
+Buildings: `plugins/saga/data/structure/<name>.nbt` and `plugins/saga/data/spots.json`, which says how large each
 is, where its middle is, and where people stand and what can be touched in it.
 """
 import json, math, os, random, sys
@@ -13,7 +13,7 @@ import kit
 from kit import Build, candle, common, fire, lamp, leaves, log, slab, stairs, st, trapdoor
 from PIL import Image
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../saga')
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/saga')
 
 # ---------------------------------------------------------------- pictures
 

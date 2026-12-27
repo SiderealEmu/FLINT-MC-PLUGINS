@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws every picture of Homegrown (homegrown/assets): the crops at their four ages, seeds, fruit,
+"""Draws every picture of Homegrown (plugins/homegrown/assets): the crops at their four ages, seeds, fruit,
 dishes and blocks. All of it is drawn here from simple shapes, nothing is copied.
 
     python3 tools/gen_homegrown.py [sheet.png]
@@ -14,7 +14,7 @@ import sys
 
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "homegrown", "assets")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "homegrown", "assets")
 os.makedirs(OUT, exist_ok=True)
 MADE = {}
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-OUT = Path(__file__).resolve().parents[2] / "powderkeg/assets/sounds"
+OUT = Path(__file__).resolve().parents[2] / "plugins/powderkeg/assets/sounds"
 RATE = 32000
 
 

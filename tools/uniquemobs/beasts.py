@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shapes, pictures and movements of Unique Mobs' own creatures (uniquemobs/assets/mobs/): the
+"""Shapes, pictures and movements of Unique Mobs' own creatures (plugins/uniquemobs/assets/mobs/): the
 giant spider, the lesser ones, the creepers' kin and two of the undead. Built from boxes and
 colour ramps with Landmarks' tools; nothing comes from another mod or from the game.
 
@@ -19,7 +19,7 @@ from models import BONE, FLAME, ICE, LEAF, MOSS, SAND, SNOW, STEEL, STONE, STORM
 
 models.MODELS.clear()
 MODELS = models.MODELS
-OUT = os.path.join(HERE, '../../uniquemobs/assets/mobs')
+OUT = os.path.join(HERE, '../../plugins/uniquemobs/assets/mobs')
 
 ASH = ramp('0b0a0d', '17151b', '25222b', '37323e', '4d4756', '6d6578')
 BLOOD = ramp('3a0408', '7a0a12', 'c0161c', 'f03a2c', 'ff7a52', 'ffd2a0')

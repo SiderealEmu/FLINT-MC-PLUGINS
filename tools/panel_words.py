@@ -16,7 +16,7 @@ import command_bot
 import plugin_bot
 from command_bot import rvi
 
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "panels", "assets", "java")
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "panels", "assets", "java")
 PENS, WORDS, DOUBLE, LETTERS = 0xF0400, 0xF1000, 0xF4000, 224
 PAIRS = open(os.path.join(ASSETS, "pairs.txt"), encoding="utf-8").read()
 OPEN_SCREEN, CONTENT, DIALOG, CLOSE = 61, 19, 144, 18

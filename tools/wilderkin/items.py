@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pictures of Wilderkin's items (wilderkin/assets/items/), all drawn here.
+"""Pictures of Wilderkin's items (plugins/wilderkin/assets/items/), all drawn here.
 
     python3 tools/wilderkin/items.py [preview.png]
 """
@@ -9,7 +9,7 @@ from PIL import Image
 
 from kit import ramp
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../wilderkin/assets/items')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/wilderkin/assets/items')
 
 # A letter for each colour; each picture may have more of its own.
 BASE = {

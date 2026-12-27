@@ -2,10 +2,10 @@
 """Draws the Create port's sliding doors and train trapdoors from its own casing pictures.
 
 Create's textures are All Rights Reserved, so these are drawn here from the port's own
-casings (create/assets/*_casing.png, palette/framed_glass.png). Run it again after a
+casings (plugins/create/assets/*_casing.png, palette/framed_glass.png). Run it again after a
 casing changes:
 
-    python3 tools/gen_doors.py create/assets
+    python3 tools/gen_doors.py plugins/create/assets
 """
 
 import os
@@ -13,7 +13,7 @@ import sys
 
 from PIL import Image
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "create/assets"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "plugins/create/assets"
 
 # Door, the picture it is drawn from, and whether its upper half has a window.
 DOORS = [

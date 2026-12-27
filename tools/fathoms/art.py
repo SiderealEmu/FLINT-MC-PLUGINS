@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the items, blocks and worn gear of Fathoms (fathoms/assets/*.png), with the brushes of
+"""Draws the items, blocks and worn gear of Fathoms (plugins/fathoms/assets/*.png), with the brushes of
 the Emberdeep generator. All of it is original art.
 
     python3 tools/fathoms/art.py [preview.png]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The crews of Broadside's ships: shapes, pictures and movements (broadside/assets/mobs/). Built from boxes and colour
+"""The crews of Broadside's ships: shapes, pictures and movements (plugins/broadside/assets/mobs/). Built from boxes and colour
 ramps with Landmarks' tools; nothing comes from another mod or from the game.
 
     python3 tools/broadside/crew.py [preview.png]
@@ -16,7 +16,7 @@ import models
 from models import BONE, GOLD, STEEL, Model, dots, preview, ramp
 
 models.MODELS.clear()
-OUT = os.path.join(HERE, '../../broadside/assets/mobs')
+OUT = os.path.join(HERE, '../../plugins/broadside/assets/mobs')
 
 SKIN = [ramp('6d4530', '8f5f43', 'b07c5a', 'c89672', 'dcae8a', 'efcaa8'), ramp('4b2d1e', '684029', '855638', 'a06c49', 'b98660', 'd1a27c'), ramp('2f1d14', '452b1d', '5c3b29', '744d37', '8c6248', 'a67a5d')]
 HAIR = [ramp('140e0a', '221811', '33241a', '463326', '5a4433', '705742'), ramp('5a2e13', '7a421d', '98592c', 'b57440', 'cf9158', 'e5b07c'), ramp('55555a', '77777d', '98989f', 'b6b6bd', 'd2d2d8', 'ececf0')]

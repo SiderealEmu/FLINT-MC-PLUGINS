@@ -505,7 +505,7 @@ def wrap(text, room, widths):
 
 def words(text, scale, room, high, who, colour="ffffff"):
     """Text in our own letters, which are about as wide as the game's, and its size."""
-    folder = os.path.join(HERE, "..", "panels", "assets", "java")
+    folder = os.path.join(HERE, "..", "shared", "panels", "assets", "java")
     sheet, widths = Image.open(os.path.join(folder, "big.png")).convert("RGBA"), open(os.path.join(folder, "big.bin"), "rb").read()
     text = wrap(text, max(room, 8) / scale, widths)
     out = Image.new("RGBA", (600, 10 * text.count("\n") + 20))

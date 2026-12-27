@@ -60,7 +60,7 @@ def main():
         return shown
 
     def read(s):
-        """Name and line are in alphabets of their own (biometitles/src/java.rs)."""
+        """Name and line are in alphabets of their own (plugins/biometitles/src/java.rs)."""
         name = "".join(chr(ord(c) - 0xE000 + 32) for c in s if 0xE000 <= ord(c) < 0xE0E0)
         line = "".join(chr(ord(c) - 0xE0E0 + 32) for c in s if 0xE0E0 <= ord(c) < 0xE1C0)
         return name, line

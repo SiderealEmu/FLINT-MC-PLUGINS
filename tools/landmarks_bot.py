@@ -37,7 +37,7 @@ from plugin_bot import boss as boss_bars, join  # noqa: E402
 
 RESULTS = []
 X, Y, Z = 8, 200, 8  # the arena in the air
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../landmarks/src")
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../plugins/landmarks/src")
 PLACES = re.findall(r'Place \{ id: "(\w+)", name: "([^"]+)", about: ".*?", group: (\w+), size: (\w+), weight: \d+, boss: (?:Some\("(\w+)"\)|None)', open(f"{SRC}/list.rs").read())
 FOES = []
 for part in open(f"{SRC}/foes.rs").read().split("    Foe {\n")[1:]:

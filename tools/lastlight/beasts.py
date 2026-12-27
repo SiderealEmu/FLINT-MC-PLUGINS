@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Shapes, pictures and movements of Lastlight's creatures, bosses and champions
-(lastlight/assets/mobs/), built from boxes and colour ramps with Landmarks' tools. Nothing
+(plugins/lastlight/assets/mobs/), built from boxes and colour ramps with Landmarks' tools. Nothing
 comes from another mod.
 
     python3 tools/lastlight/beasts.py [preview.png [name[:movement:share] ...]]
@@ -14,7 +14,7 @@ from models import (BONE, CLOTH_BLACK, CLOTH_BLUE, COPPER, GOLD, GREY, NIGHT, PA
 
 models.MODELS.clear()
 MODELS = models.MODELS
-OUT = os.path.join(HERE, '../../lastlight/assets/mobs')
+OUT = os.path.join(HERE, '../../plugins/lastlight/assets/mobs')
 
 DUSK = ramp('1a1030', '2b1b4d', '43296f', '614095', '8762bb', 'b592dd')
 TEAL = ramp('0a2b33', '12505a', '1f7f86', '3fb3b0', '7fe0d2', 'd8fff3')

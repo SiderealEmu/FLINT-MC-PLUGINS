@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Draws the 16x16 icons of the panels: python3 tools/gen_panel_icons.py
 
-Those of Skills (skills/assets/icons), those every plugin has (panels/assets/icons), and one for
-each plugin in the guide (guide/assets/icons). Our own drawings: a letter a pixel (PALETTE), or a
+Those of Skills (plugins/skills/assets/icons), those every plugin has (shared/panels/assets/icons), and one for
+each plugin in the guide (plugins/guide/assets/icons). Our own drawings: a letter a pixel (PALETTE), or a
 few shapes with a dark edge around them (SHAPES). Panels show the same icons on both editions.
 """
 
@@ -703,9 +703,9 @@ if __name__ == "__main__":
     skills = all_icons()
     every = skills | {name: shape(parts) for name, parts in SHAPES.items()}
     some = lambda names: {n.split("=")[0]: every[n.split("=")[-1]] for n in names.split()}
-    save(skills, "skills", "assets", "icons")
-    save(some(SHARED), "panels", "assets", "icons")
-    save(some(GUIDE), "guide", "assets", "icons")
-    save(some("menu"), "guide", "assets")
-    save(some("tests=testbench"), "testbench", "assets")
-    save(some(WAYSTONES), "waystones", "assets", "icons")
+    save(skills, "plugins", "skills", "assets", "icons")
+    save(some(SHARED), "shared", "panels", "assets", "icons")
+    save(some(GUIDE), "plugins", "guide", "assets", "icons")
+    save(some("menu"), "plugins", "guide", "assets")
+    save(some("tests=testbench"), "plugins", "testbench", "assets")
+    save(some(WAYSTONES), "plugins", "waystones", "assets", "icons")

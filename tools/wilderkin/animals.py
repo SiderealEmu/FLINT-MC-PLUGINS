@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shapes, pictures and movements of Wilderkin's animals (wilderkin/assets/mobs/). All of it is made
+"""Shapes, pictures and movements of Wilderkin's animals (plugins/wilderkin/assets/mobs/). All of it is made
 here, from boxes and colour ramps; nothing comes from another mod or from the game.
 
     python3 tools/wilderkin/animals.py [preview.png [name[:movement:share[:yaw:pitch]] ...]]
@@ -12,7 +12,7 @@ import json, math, os, sys
 from kit import MODELS, Model, apart, bird, coat, common, egg, first, formula, held, join, net, noise, patches, quad, ramp, rear, rump, saddle, spots, still, stripes, swing, under, wave
 from models import BLOOM, BONE, CLOUD, FLAME, GOLD, GREY, ICE, LEAF, MOSS, SNOW, STONE, STORM, VIOLET, biped, dots, moves, preview
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../wilderkin/assets/mobs')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/wilderkin/assets/mobs')
 
 FAWN = ramp('4a2d18', '6e4526', '935f36', 'b07a49', 'c89561', 'dcb383')
 RED = ramp('4d2010', '74321a', '9c4824', 'bd6132', 'd67e47', 'eaa06a')
