@@ -60,7 +60,7 @@ pub fn kick(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
     may_punish(e, ctx, &p.uuid)?;
     let why = reason(a, 1, "Kicked from the server");
-    p.kick(&why);
+    crate::text::kick(&p, &why);
     store::record(&p.uuid, "kick", ctx.name(), &why, 0)?;
     announce(e, ctx, &format!("{} kicked {}: §f{why}", ctx.name(), p.name));
     Ok(())
@@ -70,7 +70,7 @@ pub fn kickall(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let why = reason(a, 0, "Kicked from the server");
     let mut n = 0;
     for p in server::online_players().into_iter().filter(|p| !ctx.is(p)) {
-        p.kick(&why);
+        crate::text::kick(&p, &why);
         n += 1;
     }
     announce(e, ctx, &format!("{} kicked {}", ctx.name(), crate::text::plural(n, "player")));
@@ -83,7 +83,7 @@ fn ban_player(e: &mut Essentials, ctx: &Ctx, u: &User, until: i64, why: String) 
     store::set_ban("player", &b)?;
     store::record(&u.uuid, "ban", ctx.name(), &why, until)?;
     if let Some(p) = e.player(&u.uuid) {
-        p.kick(&ban_text(&b));
+        crate::text::kick(&p, &ban_text(&b));
     }
     announce(e, ctx, &format!("{} banned {} {}: §f{why}", ctx.name(), u.name, left(until)));
     Ok(())
@@ -122,7 +122,7 @@ fn ban_address(e: &mut Essentials, ctx: &Ctx, typed: &str, until: i64, why: Stri
     store::set_ban("ip", &b)?;
     for u in here {
         if let Some(p) = e.player(&u) {
-            p.kick(&ban_text(&b));
+            crate::text::kick(&p, &ban_text(&b));
         }
     }
     announce(e, ctx, &format!("{} banned the address {ip} {}: §f{why}", ctx.name(), left(until)));
@@ -336,7 +336,7 @@ pub fn sudo(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         match line.strip_prefix("c:") {
             Some(text) => {
                 if let ChatOutcome::Allow = e.chat(&p, text.trim()) {
-                    server::broadcast(&format!("<{}> {}", p.name, text.trim()));
+                    crate::text::broadcast(&format!("<{}> {}", p.name, text.trim()));
                 }
             }
             None => server::run_command_as(p.id, line.trim_start_matches('/')),

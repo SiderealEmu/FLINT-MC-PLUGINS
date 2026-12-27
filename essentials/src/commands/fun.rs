@@ -49,7 +49,7 @@ pub fn beezooka(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
 pub fn antioch(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?;
     let hit = target(&p.location, p.sneaking, 100.0).ok_or("You are not looking at a block")?;
-    server::broadcast("§6One, two, five!");
+    crate::text::broadcast("§6One, two, five!");
     server::spawn_entity("minecraft:tnt", Location { y: hit.pos.y as f64 + 1.0, ..hit.pos.center() }, Some("{fuse:80s}"))?;
     Ok(())
 }
