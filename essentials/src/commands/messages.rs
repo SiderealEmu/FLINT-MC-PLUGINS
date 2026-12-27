@@ -182,7 +182,7 @@ pub fn broadcast(_e: &mut Essentials, _ctx: &Ctx, a: &[String]) -> Res {
     if a.is_empty() {
         return Err(Fail::Usage);
     }
-    server::broadcast(&format!("§6[§4Broadcast§6] §a{}", color(&a.join(" "))));
+    crate::text::broadcast(&format!("§6[§4Broadcast§6] §a{}", color(&a.join(" "))));
     Ok(())
 }
 

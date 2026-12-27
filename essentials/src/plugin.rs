@@ -720,7 +720,7 @@ impl Essentials {
 
     pub fn afk_said(&self, uuid: &str, msg: &str) {
         if self.cfg.afk.announce && !self.hidden(uuid) {
-            server::broadcast(msg);
+            crate::text::broadcast(msg);
         } else if let Some(p) = self.player(uuid) {
             p.send_message(msg);
         }
@@ -736,7 +736,7 @@ impl Essentials {
             self.afk_said(&p.uuid, &format!("§7* {name} §7is away"));
         }
         if kick > 0 && idle >= kick && !p.has_permission("essentials.afk.kickexempt") {
-            p.kick(&format!("You did nothing for {}", crate::text::duration(kick)));
+            crate::text::kick(&p, &format!("You did nothing for {}", crate::text::duration(kick)));
         }
     }
 
@@ -903,7 +903,7 @@ impl Plugin for Essentials {
             _ => Ok(b),
         });
         match ban {
-            Ok(Some(b)) => return LoginOutcome::Deny(commands::moderation::ban_text(&b)),
+            Ok(Some(b)) => return LoginOutcome::Deny(crate::text::without_emoji(&commands::moderation::ban_text(&b))),
             Ok(None) => {}
             Err(e) => warn!("could not look up bans for {name}: {e}"),
         }
@@ -921,7 +921,7 @@ impl Plugin for Essentials {
             Ok(f) => f,
             Err(e) => {
                 warn!("could not load {}: {e}", p.name);
-                p.kick("The server could not load your data. Please try again, and tell an admin if it stays that way.");
+                crate::text::kick(&p, "The server could not load your data. Please try again, and tell an admin if it stays that way.");
                 return Outcome::Allow;
             }
         };
@@ -929,7 +929,7 @@ impl Plugin for Essentials {
         let soon = server::current_tick() + 5;
         if first {
             if !self.cfg.newcomers.announce.is_empty() {
-                server::broadcast(&self.filled(&self.cfg.newcomers.announce, Some(&p)));
+                crate::text::broadcast(&self.filled(&self.cfg.newcomers.announce, Some(&p)));
             }
             let kit = self.cfg.newcomers.kit.clone();
             if !kit.is_empty() {

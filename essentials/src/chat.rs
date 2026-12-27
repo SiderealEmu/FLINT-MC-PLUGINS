@@ -130,7 +130,7 @@ impl Essentials {
             match l.strip_prefix("c:") {
                 Some(text) => {
                     if let ChatOutcome::Allow = self.chat(p, text) {
-                        server::broadcast(&format!("<{}> {text}", p.name));
+                        crate::text::broadcast(&format!("<{}> {text}", p.name));
                     }
                 }
                 None => server::run_command_as(p.id, l.trim_start_matches('/')),

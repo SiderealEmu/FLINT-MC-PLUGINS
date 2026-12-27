@@ -1,5 +1,7 @@
 //! Text the players see and type: colour codes, durations, money, placeholders.
 
+use flint_plugin::prelude::*;
+
 /// The game's sixteen colours, for picking the nearest one to `&#rrggbb`.
 const COLORS: [(char, [i32; 3]); 16] = [
     ('0', [0, 0, 0]),
@@ -83,6 +85,23 @@ pub fn color_with(s: &str, allow: Codes) -> String {
 
 pub fn color(s: &str) -> String {
     color_with(s, Codes::ALL)
+}
+
+/// The text without emoji and the other signs past U+FFFF. Flint writes those in a way that Java
+/// games cannot read in a broadcast or in the reason of a kick, and they lose their connection
+/// (public builds up to 5be2620d at least).
+pub fn without_emoji(s: &str) -> String {
+    s.chars().filter(|&c| c <= '\u{ffff}').collect()
+}
+
+/// Tells everybody. All broadcasts go through here, as a player's words may be in them.
+pub fn broadcast(msg: &str) {
+    server::broadcast(&without_emoji(msg));
+}
+
+/// Sends a player off, for a reason that somebody may have typed.
+pub fn kick(p: &Player, why: &str) {
+    p.kick(&without_emoji(why));
 }
 
 /// The text without its `§` codes.
@@ -239,6 +258,11 @@ mod tests {
         let none = Codes { color: false, format: false, magic: false };
         assert_eq!(color_with("&aHi&r", none), "&aHi&r");
         assert_eq!(plain("§aHi §lthere"), "Hi there");
+    }
+
+    #[test]
+    fn emoji_go() {
+        assert_eq!(without_emoji("§aWell done 🎉, Zoë ❤ 你好🐦"), "§aWell done , Zoë ❤ 你好");
     }
 
     #[test]
