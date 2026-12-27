@@ -618,7 +618,8 @@ impl Plugin for Threshold {
     }
 
     fn content() -> Content {
-        content::content()
+        // (`enable` says what is wrong with the file.)
+        content::content(Config::load().unwrap_or_default().nether_loading_screen)
     }
 
     fn enable() -> Result<Threshold, String> {
