@@ -51,6 +51,7 @@ fn crystal_place(p: &Point) -> Location {
 impl Waystones {
     pub fn tick(&mut self) {
         self.tick += 1;
+        self.listen_for_places(false);
         for p in std::mem::take(&mut self.placing) {
             self.finish_placing(p);
         }

@@ -1080,13 +1080,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "titles-115"
-version = "0.1.0"
-dependencies = [
- "flint-plugin 0.115.0",
-]
-
-[[package]]
 name = "titles-126"
 version = "0.1.0"
 dependencies = [
@@ -1098,6 +1091,13 @@ name = "titles-129"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.129.0",
+]
+
+[[package]]
+name = "titles-148"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.148.0",
 ]
 
 [[package]]
@@ -1226,15 +1226,15 @@ dependencies = [
 
 [[package]]
 name = "waystones"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
- "dims-115",
- "feats-115",
- "flint-plugin 0.115.0",
+ "dims-148",
+ "feats-148",
+ "flint-plugin 0.148.0",
  "impact",
- "panels-115",
- "titles-115",
- "worlds-115",
+ "panels-148",
+ "titles-148",
+ "worlds-148",
 ]
 
 [[package]]

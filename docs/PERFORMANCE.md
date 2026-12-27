@@ -54,6 +54,10 @@ measured on, are in the project's files under `performance/baseline/`.
    (plugin API 0.148; `pastimes/src/clicks.rs`, which also hears all clicks while somebody sneaks). Mind the other hand's half of a click: by then the
    block may be gone, so name `minecraft:air` too if the plugin stops that half. Pastimes went from 0.09 to 0.02 ms a tick.
 
+   Placed blocks have no such filter, but a player places a block by a click with it. So a plugin that needs only its own keeps
+   `on_block_place` off and has it come from the click with such an item (`on_interact`, told just before, in the same go) to
+   its next tick: `listen_for_places` in `waystones/src/plugin.rs`. Clicks, digging and placing together: 0.15 to 0.06 ms.
+
    A trap: `on_wear` spares reading everybody's armour, but it does not tell what is lost or kept through a death. Look again
    at `on_death` and `on_respawn` too, and let the play-test die with a set on.
 
