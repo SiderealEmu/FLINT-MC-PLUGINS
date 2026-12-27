@@ -807,14 +807,14 @@ dependencies = [
 
 [[package]]
 name = "pastimes"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
- "feats",
- "flint-plugin 0.67.0",
+ "feats-148",
+ "flint-plugin 0.148.0",
  "impact",
  "serde",
  "toml",
- "worlds",
+ "worlds-148",
 ]
 
 [[package]]

@@ -6,11 +6,13 @@
 //! - `crops`: what is ripe, and what is planted again
 //! - `animals`: who likes to be petted
 //! - `shelf`: what is in the books on a shelf
+//! - `clicks`: which clicks and blows the server tells of
 //! - `config`, `advancements`: the owner's settings, the advancements
 //! - `plugin`: events, and who sits where
 
 pub mod advancements;
 pub mod animals;
+pub mod clicks;
 pub mod config;
 pub mod crops;
 pub mod doors;

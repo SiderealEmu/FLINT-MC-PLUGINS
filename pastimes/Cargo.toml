@@ -1,6 +1,6 @@
 [package]
 name = "pastimes"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "Small things to do with the world: sit on chairs and logs, warm up at a fire, pet animals, knock on doors, high fives"
 authors = ["Flint MC plugins"]
@@ -10,9 +10,9 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-impact = { workspace = true }
-feats = { workspace = true }
-flint-plugin = { workspace = true }
+impact = { path = "../impact" }
+feats = { package = "feats-148", path = "../gravestones/newer/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "4dac6252b949ad1f3ff12399bbb2f69bba3a83b8" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
-worlds = { workspace = true }
+worlds = { package = "worlds-148", path = "../gravestones/newer/worlds" }

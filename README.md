@@ -40,7 +40,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`lastlight`](lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear | 3 |
 | [`maps`](maps) | A minimap in the corner, a map that fills the screen with waypoints and zoom, and a live web map, flat and in 3D | 7 |
 | [`pangaea`](pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them | 4 |
-| [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives | 2 |
+| [`pastimes`](pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives | 1 |
 | [`powderkeg`](powderkeg) | Muskets, pistols and blunderbusses, cannons, mortars and rocket racks you aim by looking, grenades, powder kegs and fuses, with smoke made of blocks; the guns work aboard ships too | 4 |
 | [`saga`](saga) | A story campaign of 50 hours and more: main and side quests, people to talk to, a village that grows, and a road through every other plugin | 5 |
 | [`seasons`](seasons) | Spring, summer, autumn and winter where the climate has them: grass and leaves change their colours, snow and ice come and melt, and crops rest in winter | 4 |
@@ -75,7 +75,7 @@ server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
 built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.134, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` and `heft` for 0.119, `torchlight` and `cumulus` for 0.113, `essentials`,
-`skywright` and `waystones` for 0.115, `armsmaster`, `broadside`, `caldera`, `compendium`, `emberdeep`, `guide`, `landmarks`, `lastlight`, `powderkeg`, `skills`, `threshold` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.147, `gravestones` and `homegrown` for 0.148.
+`skywright` and `waystones` for 0.115, `armsmaster`, `broadside`, `caldera`, `compendium`, `emberdeep`, `guide`, `landmarks`, `lastlight`, `powderkeg`, `skills`, `threshold` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.147, `gravestones`, `homegrown` and `pastimes` for 0.148.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And
