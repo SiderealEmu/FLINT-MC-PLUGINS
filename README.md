@@ -54,7 +54,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`torchlight`](torchlight) | Light that moves: a torch in the hand, a burning mob, a dropped lantern or a ship's lamps light up what is around, on both editions | 4 |
 | [`townsfolk`](townsfolk) | Villages made new: eighteen kinds from hamlets to cities, also on the sea and below the ground, with more than 100 kinds of people, guards, goods of their own and pillager camps | 2 |
 | [`uniquemobs`](uniquemobs) | Zombies and skeletons with their own faces and clothes (custom heads too), spiders, creepers and undead with shapes and tricks of their own, mini-bosses with gear, traits and loot, and a giant spider | 2 |
-| [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals | 3 |
+| [`waystones`](waystones) | Fast travel between places you have found: waystones, sharestones, warp plates, scrolls and portals | 2 |
 | [`whatsit`](whatsit) | Says what block or mob you look at, the tool for it, and how far a crop or furnace is | 2 |
 | [`wilderkin`](wilderkin) | Eighty-two new animals in the lands they belong to, from deer, boars and elephants to a griffin: feed, befriend, brush, ride and breed them, have them do tricks, and note down each one you meet | 2 |
 | [`wildlands`](wildlands) | 94 new overworld biomes made of vanilla blocks: maple forests, painted mesas, volcanoes, floating isles, crystal caves | 3 |
@@ -74,8 +74,8 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.134, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` and `heft` for 0.119, `torchlight` and `cumulus` for 0.113, `essentials`,
-`skywright` and `waystones` for 0.115, `armsmaster`, `broadside`, `caldera`, `compendium`, `emberdeep`, `guide`, `landmarks`, `lastlight`, `powderkeg`, `skills`, `threshold` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.147, `gravestones`, `homegrown` and `pastimes` for 0.148.
+built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.134, `maps` and `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `byways` and `heft` for 0.119, `torchlight` and `cumulus` for 0.113, `essentials`
+and `skywright` for 0.115, `armsmaster`, `broadside`, `caldera`, `compendium`, `emberdeep`, `guide`, `landmarks`, `lastlight`, `powderkeg`, `skills`, `threshold` and `wilderkin` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `create` and `fathoms` for 0.129, `daybreak` for 0.147, `gravestones`, `homegrown`, `pastimes` and `waystones` for 0.148.
 
 `dims` is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And

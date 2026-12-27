@@ -31,6 +31,8 @@ pub struct Waystones {
     pub charging: HashMap<i32, Charge>,
     pub landings: Vec<Landing>,
     pub placing: Vec<Placing>,
+    /// Whether the server tells of blocks being placed: only from a click with one of the plugin's to the next tick.
+    pub hears_places: bool,
     pub breaking: Vec<Breaking>,
     /// When each player's warp stone and feather work again.
     pub stone_ready: HashMap<String, u64>,
@@ -51,6 +53,9 @@ pub struct Waystones {
 
 /// With more blocks than this about, each one clicked is asked for again: Flint stops telling of them at 100,000.
 const MANY_BLOCKS: usize = 50_000;
+
+/// All blocks, or all items, of this plugin's.
+const OURS: &str = "waystones:*";
 
 /// As a mark: the stack must not carry that number at all.
 pub const UNMARKED: i64 = i64::MIN;
@@ -138,6 +143,13 @@ impl Waystones {
         data::put(ItemStack::new(content::ATTUNED_SHARD, 1), &[("ws_point", to)]).lore(&format!("§7Leads to §b{}", self.dest_name(&Dest::Point(to))))
     }
 
+    /// Hear of placed blocks, or no longer. All that others build would cost as much as the rest of the plugin.
+    pub fn listen_for_places(&mut self, on: bool) {
+        if self.hears_places != on && server::hear("on_block_place", on).is_ok() {
+            self.hears_places = on;
+        }
+    }
+
     /// Flint may have stopped telling of blocks.
     pub fn follows_too_many(&self) -> bool {
         self.blocks.len() >= MANY_BLOCKS
@@ -147,7 +159,7 @@ impl Waystones {
         if let Some(p) = self.store.at(spot(at)) {
             return Some(Hit::Stone(p.id));
         }
-        // Most clicks are on other blocks. (Flint tells of what was put down in this tick only in the next one.)
+        // An item of the plugin's used on another block. (Flint tells of what was put down in this tick only in the next one.)
         if !self.follows_too_many() && !self.blocks.contains(&spot(at)) && !self.placing.iter().any(|p| p.at == spot(at)) {
             return None;
         }
@@ -439,6 +451,11 @@ impl Plugin for Waystones {
         let standing = store.points.values().filter(|p| !p.packed).count();
         let blocks: Vec<String> = Part::every().into_iter().flat_map(|p| if p.tall() { vec![p.id(), p.half(true).id()] } else { vec![p.id()] }).collect();
         server::follow_blocks(&blocks.iter().map(String::as_str).collect::<Vec<_>>(), false)?;
+        // Only clicks on a block of the plugin's or with one of its items matter, and only its own blocks when dug.
+        server::hear_on("on_interact", &[OURS])?;
+        server::hear_with("on_interact", &[OURS])?;
+        server::hear_on("on_block_break", &[OURS])?;
+        server::hear("on_block_place", false)?;
         server::schedule(1, 1);
         flint_plugin::info!("{standing} stones stand");
         let w = Waystones {
@@ -457,6 +474,7 @@ impl Plugin for Waystones {
             charging: HashMap::new(),
             landings: Vec::new(),
             placing: Vec::new(),
+            hears_places: false,
             breaking: Vec::new(),
             stone_ready: HashMap::new(),
             tether_ready: HashMap::new(),
@@ -510,6 +528,10 @@ impl Plugin for Waystones {
     fn on_interact(&mut self, player: Player, _hand: Hand, item: Option<ItemStack>, block: Option<BlockPos>) -> Outcome {
         if player.game_mode == GameMode::Spectator {
             return Outcome::Allow;
+        }
+        // A block is placed by a click with it, right after this.
+        if item.as_ref().is_some_and(|i| Part::parse(&i.id).is_some()) {
+            self.listen_for_places(true);
         }
         let hit = block.and_then(|b| self.hit(b));
         let ours = item.as_ref().filter(|i| i.id.starts_with("waystones:"));
