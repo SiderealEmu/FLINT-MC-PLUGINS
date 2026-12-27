@@ -1,0 +1,26 @@
+id = "threshold-nether"
+name = "Threshold: into the Nether"
+about = "Walk into the Nether and back without a loading screen"
+look = "A Nether portal stands before you. Walk through it, wait until you see the Nether, and walk back. The first time the game makes the portal over there, so do it twice and answer for the second time."
+start = [
+  "gamemode creative @p",
+  "execute at @p run fill ~-2 ~ ~5 ~1 ~4 ~5 minecraft:obsidian",
+  "execute at @p run fill ~-1 ~1 ~5 ~0 ~3 ~5 minecraft:nether_portal[axis=x]",
+]
+stop = []
+[[ask]]
+name = "The way in"
+about = "What do you see between the portal and the Nether?"
+answers = ["Nothing, I am just there", "Fog or sky for a moment", "A black or frozen picture", "The loading screen"]
+[[ask]]
+name = "The way back"
+about = "And on the way back?"
+answers = ["Nothing, I am just there", "Fog or sky for a moment", "A black or frozen picture", "The loading screen"]
+[[ask]]
+name = "How long"
+about = "How long is it until you can walk on?"
+answers = ["At once", "About a second", "A few seconds", "Longer"]
+[[ask]]
+name = "Trouble"
+about = "Did anything go wrong, such as falling, being put back or getting stuck?"
+answers = ["No", "Yes"]

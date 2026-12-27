@@ -44,8 +44,9 @@ of it, how large doorways may be, whether players may link them, and whether the
 - A mob that really stands behind the frame, on your side, can be seen in the picture.
 - Shooting and clicking through a doorway hits what is really behind it. Arrows themselves do fly through.
 - Going to the Nether and back shows no loading screen to Java players with the newest version of the game, or with Flint's
-  companion mod if they play with mods. This needs a Flint from 2026-12-27 on. Everybody else, Bedrock players among them, still
-  sees the game's loading screen for a moment, and so does whoever goes to the End. Between two doorways of one dimension there is none.
+  companion mod if they play with mods. This needs a Flint from 2026-12-27 on. For Bedrock players the game loads as ever, but
+  the resource pack leaves its screen empty, so that they see fog for a moment (not seen on a real device yet). Older versions of
+  Java keep the screen, and so does the way to the End. Between two doorways of one dimension there is none.
 
 ## Tests
 

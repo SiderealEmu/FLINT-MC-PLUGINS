@@ -19,8 +19,9 @@ mobs = true
 largest = 9
 # Players can link doorways with a Threshold Key. Without this only operators can.
 players_link = true
-# false: no loading screen on the way to the Nether and back. For Java players, with the newest version of the game or with
-# Flint's companion mod; needs a Flint from 2026-12-27 on. A change holds from the next start of the server on.
+# false: no loading screen on the way to the Nether and back. For Bedrock players, and for Java players with the newest
+# version of the game or with Flint's companion mod; Java needs a Flint from 2026-12-27 on. A change holds from the next
+# start of the server on.
 nether_loading_screen = false
 "#;
 

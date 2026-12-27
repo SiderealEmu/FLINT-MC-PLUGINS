@@ -5,7 +5,7 @@ Nether portals are windows here. Stand before one and you see the Nether behind 
 """
 adds = [
   "Nether portals you see through, without waiting in the purple",
-  "No loading screen on the way to the Nether, for most Java players",
+  "No loading screen on the way to the Nether",
   "The Threshold Key, which links two doorways of the same size",
   "Mobs, thrown items and arrows go through too",
   "Mobs, players and things on the other side show before you go",
