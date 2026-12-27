@@ -40,7 +40,7 @@ from javabot import rvi, vi  # noqa: E402
 from panel_words import Page  # noqa: E402
 from plugin_bot import bars, boss as boss_bars, join  # noqa: E402
 
-FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../saga/story")
+FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../plugins/saga/story")
 QUESTS, CONTRACTS, STANDS = {}, [], {}
 for f in sorted(os.listdir(FOLDER)):
     told = tomllib.load(open(f"{FOLDER}/{f}", "rb"))

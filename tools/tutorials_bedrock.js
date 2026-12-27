@@ -75,7 +75,7 @@ async function main() {
   check('a plugin has lessons', title() === 'flint:rows:CREATE' && labels()[0] === 'First power', [title(), labels()])
   save('lessons')
   // Every plugin with lessons, from its file's name, and all that `list.txt` says was drawn.
-  const guide = `${__dirname}/../guide`
+  const guide = `${__dirname}/../plugins/guide`
   const names = new Set()
   for (const file of fs.readdirSync(`${guide}/data/tutorials`)) {
     await run(`/tutorial ${file.replace('.toml', '')}`)

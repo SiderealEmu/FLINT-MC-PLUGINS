@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Makes the animations of the Armsmaster plugin: armsmaster/assets/*.animation.json
-and armsmaster/src/moves.rs.
+"""Makes the animations of the Armsmaster plugin: plugins/armsmaster/assets/*.animation.json
+and plugins/armsmaster/src/moves.rs.
 
     python3 tools/armsmaster/gen_moves.py
 
@@ -12,7 +12,7 @@ import json
 import math
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[2] / "armsmaster/assets"
+OUT = Path(__file__).resolve().parents[2] / "plugins/armsmaster/assets"
 STEP = 0.05
 
 # ---------- turns, in the frame of the game's models: x to the left, y down, z to the back ----------

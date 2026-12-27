@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws Caldera's smoke and particles and computes its sounds (caldera/assets/):
+"""Draws Caldera's smoke and particles and computes its sounds (plugins/caldera/assets/):
 
     python3 tools/caldera/look.py
 
@@ -9,7 +9,7 @@ import json, os, random, subprocess
 import numpy as np
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../caldera/assets')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/caldera/assets')
 RATE = 32000
 
 

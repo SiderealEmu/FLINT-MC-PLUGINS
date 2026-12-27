@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws how Create's armour looks when worn (create/assets/worn_*.png): engineer's goggles,
+"""Draws how Create's armour looks when worn (plugins/create/assets/worn_*.png): engineer's goggles,
 the copper and netherite diving gear and backtanks, and cardboard armour. Original art, laid
 out as the game's humanoid armour pictures are (64x32).
 
@@ -9,7 +9,7 @@ import os, random, sys
 
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../create/assets')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../plugins/create/assets')
 
 
 def hexc(s): return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))

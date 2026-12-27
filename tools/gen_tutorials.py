@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the looping animations of the Guide's tutorials (guide/assets/tutorials):
+"""Draws the looping animations of the Guide's tutorials (plugins/guide/assets/tutorials):
 
     python3 tools/gen_tutorials.py [--look <folder>] [name ...]
 
@@ -28,7 +28,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-OUT = os.path.join(HERE, "..", "guide", "assets", "tutorials")
+OUT = os.path.join(HERE, "..", "plugins", "guide", "assets", "tutorials")
 
 from tutorials.scene import H, W, Canvas, Scene  # noqa: E402
 

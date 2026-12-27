@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Shapes, pictures and movements of the animals, monsters and bosses of Fathoms
-(fathoms/assets/mobs/). All of it is made here, from boxes and colour ramps, with the drawing
+(plugins/fathoms/assets/mobs/). All of it is made here, from boxes and colour ramps, with the drawing
 tools of Landmarks' monsters; nothing comes from another mod.
 
     python3 tools/fathoms/beasts.py [preview.png [name[:movement:when] ...]]

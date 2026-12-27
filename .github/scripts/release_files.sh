@@ -22,7 +22,7 @@ for file in *.wasm; do
     # What it is comes from the table in README.md.
     about=$(sed -n "s/^| \[\`${name%%-*}\`\]([^)]*) | //p" "$OLDPWD/README.md")
     [ -n "$about" ] || { echo "README.md has no line for ${name%%-*}" >&2; exit 1; }
-    plugins+=$'\n'"| [\`${name%%-*}\`](https://github.com/$repo/tree/$tag/${name%%-*}) | ${name#*-} | $about"
+    plugins+=$'\n'"| [\`${name%%-*}\`](https://github.com/$repo/tree/$tag/plugins/${name%%-*}) | ${name#*-} | $about"
 done > "$all/sources.txt"
 rm -f flint-plugins-*.zip
 (cd "$all" && zip -q -9 "$dist/flint-plugins-$tag.zip" ./*)

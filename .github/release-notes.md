@@ -71,7 +71,7 @@ Some go together: `emotes` needs `guide`. `tidewright`'s engines, and the places
 - **The corner map of `maps`** shows on an Xbox. On an iPhone it did not with older Flint builds, and the fix has not been confirmed there. If it does not show for you, `/minimap item` gives a map to hold.
 - **`/unban` in `essentials`** can't lift bans made without that plugin, such as those from before you installed it. For those, stop the server and take the entry out of `banned-players.json` or `banned-ips.json` in Flint's folder.
 - A few parts of Create can't work on Flint yet, such as dyed belts and curved track.
-- The web map of `maps` is off until you give it an address (see [its page](https://github.com/@REPO@/tree/@TAG@/maps)). It has no login, so anyone who can reach the address can see it.
+- The web map of `maps` is off until you give it an address (see [its page](https://github.com/@REPO@/tree/@TAG@/plugins/maps)). It has no login, so anyone who can reach the address can see it.
 
 Found a bug? Please [open an issue](https://github.com/@REPO@/issues) and say which edition and device you play on, and which Flint commit the server runs.
 

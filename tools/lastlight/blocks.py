@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws Lastlight's blocks and plants (lastlight/assets/blocks/*.png). All of it is original art.
+"""Draws Lastlight's blocks and plants (plugins/lastlight/assets/blocks/*.png). All of it is original art.
 
     python3 tools/lastlight/blocks.py [preview.png]
 """
@@ -7,7 +7,7 @@ import math, os, random, sys
 
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../lastlight/assets/blocks')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/lastlight/assets/blocks')
 DONE = {}
 
 

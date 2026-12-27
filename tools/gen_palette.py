@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Create's stone palettes (`AllPaletteStoneTypes`, `AllPaletteBlockPatterns`): for each of
 fourteen stones, cut, polished cut, cut bricks, small bricks, layered and pillar blocks, and
-slabs of the first four. Draws their pictures into create/assets/palette/ and writes
-create/src/palette.rs with the blocks and their recipes (stonecutting from the stone, and
+slabs of the first four. Draws their pictures into plugins/create/assets/palette/ and writes
+plugins/create/src/palette.rs with the blocks and their recipes (stonecutting from the stone, and
 three blocks to six slabs). Stairs and walls wait for block shapes Flint does not have yet.
 
-    python3 tools/gen_palette.py create
+    python3 tools/gen_palette.py plugins/create
 """
 
 import os
@@ -14,7 +14,7 @@ import sys
 
 from PIL import Image
 
-ROOT = sys.argv[1] if len(sys.argv) > 1 else "create"
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "plugins/create"
 ASSETS = os.path.join(ROOT, "assets", "palette")
 
 # Stone, display name, the item the variants are cut from, three shades (mid, light, dark).

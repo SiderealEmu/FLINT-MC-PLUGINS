@@ -1,5 +1,5 @@
 """Draws the Create port's own models of turning parts (shapes and pictures of our own;
-Create's assets are All Rights Reserved) into create/assets/models/.
+Create's assets are All Rights Reserved) into plugins/create/assets/models/.
 
 Every model turns round its y axis (bottom to top) and is posed for x or z.
 Run: python3 tools/gen_models.py
@@ -11,7 +11,7 @@ import random
 
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "create", "assets", "models")
+OUT = os.path.join(os.path.dirname(__file__), "..", "plugins", "create", "assets", "models")
 FACES = ("north", "south", "east", "west", "up", "down")
 
 

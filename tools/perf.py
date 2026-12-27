@@ -440,7 +440,7 @@ def homegrown(s):
 
 def armsmaster(s):
     everyday(s)
-    kinds = re.findall(r'kind!\("(\w+)"', open(f"{HERE}/../armsmaster/src/arms.rs").read())
+    kinds = re.findall(r'kind!\("(\w+)"', open(f"{HERE}/../plugins/armsmaster/src/arms.rs").read())
     for i in range(4):
         fighter(s, 60 + 12 * i, 0, f"armsmaster:{kinds[i]}")
 
@@ -492,7 +492,7 @@ def create(s):
 
 def emberdeep(s):
     everyday(s, 30)
-    names = re.findall(r'\bid: "(\w+)"', open(f"{HERE}/../emberdeep/src/elites.rs").read())
+    names = re.findall(r'\bid: "(\w+)"', open(f"{HERE}/../plugins/emberdeep/src/elites.rs").read())
     boss = survivor(s, 0, 20)
     for i in range(40):
         boss.run(f"emberdeep elite {names[i % len(names)]}", 0.1)
@@ -543,7 +543,7 @@ def farsight(s):
 
 def fathoms(s):
     s.con(*RULES)
-    names = re.findall(r'\bid: "(\w+)"', open(f"{HERE}/../fathoms/src/creatures.rs").read())
+    names = re.findall(r'\bid: "(\w+)"', open(f"{HERE}/../plugins/fathoms/src/creatures.rs").read())
     s.crowd(20, "walk")
     herd(s, [f"fathoms:{n}" for n in names], 70, y=-20)
     b = survivor(s, 0, 0, y=-30)
@@ -709,7 +709,7 @@ def landmarks(s):
 
 def lastlight(s):
     everyday(s, 30)
-    names = re.findall(r'Elite \{ id: "(\w+)"', open(f"{HERE}/../lastlight/src/beasts.rs").read())
+    names = re.findall(r'Elite \{ id: "(\w+)"', open(f"{HERE}/../plugins/lastlight/src/beasts.rs").read())
     for i, boss in enumerate(["vesper", "nameless"]):
         b = survivor(s, 60 + 60 * i, 60)
         for j in range(20):
@@ -876,7 +876,7 @@ def whistle(bot):
 def wilderkin(s):
     """A hundred animals of all kinds among everybody, more that come by themselves, and four players with ten friends each."""
     everyday(s)
-    kinds = [line.split()[0] for line in open(f"{HERE}/../wilderkin/assets/mobs/list.txt")]
+    kinds = [line.split()[0] for line in open(f"{HERE}/../plugins/wilderkin/assets/mobs/list.txt")]
     herd(s, [f"wilderkin:{k}" for k in kinds], n=100, side=90)
     for i, kind in enumerate(("doe", "raccoon", "goose", "capybara")):
         b = survivor(s, 40 * i, 40)
@@ -1253,7 +1253,7 @@ def impact(o, builds):
             continue
         n, said = impact_of(r, plain.get(GROUND.get(p)))
         out[p] = {"impact": n, "said": said} | r
-        with open(f"{HERE}/../{p}/impact.txt", "w") as f:
+        with open(f"{HERE}/../plugins/{p}/impact.txt", "w") as f:
             f.write(f"{n}\n")
         print(f"  {p}: {n}, {said}", file=sys.stderr, flush=True)
         if o.out:

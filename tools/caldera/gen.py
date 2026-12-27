@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes Caldera's world files: the volcanoes themselves, as structures the server builds into new land.
 
-    python3 tools/caldera/gen.py                writes caldera/data/ and caldera/src/files.rs
+    python3 tools/caldera/gen.py                writes plugins/caldera/data/ and plugins/caldera/src/files.rs
     python3 tools/caldera/gen.py <picture.png>  and draws every volcano from above and cut open
 
 Everything is computed here; nothing comes from another pack or mod. Needs numpy (and Pillow for the picture).
@@ -14,7 +14,7 @@ sys.path.append(os.path.join(HERE, '../emberdeep'))
 import common
 from common import mc
 
-HOME = os.path.join(HERE, '../../caldera')
+HOME = os.path.join(HERE, '../../plugins/caldera')
 NS = 'caldera'
 T = 48  # the side of a piece
 FILES = {}

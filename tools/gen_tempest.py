@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Draws Tempest's pictures, writes its models and makes its sounds, all into tempest/assets/. Everything
+"""Draws Tempest's pictures, writes its models and makes its sounds, all into plugins/tempest/assets/. Everything
 is this project's own: drawn by the lines below, and the sounds are filtered noise. Run it again after
 changing something (it needs numpy, Pillow and ffmpeg):
 
-    python3 tools/gen_tempest.py tempest/assets
+    python3 tools/gen_tempest.py plugins/tempest/assets
 """
 
 import json
@@ -16,7 +16,7 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "tempest/assets"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "plugins/tempest/assets"
 rng = random.Random(11)
 noise = np.random.default_rng(11)
 

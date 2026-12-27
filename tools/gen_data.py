@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates create/src/data.rs: Create's recipes and the vanilla cooking recipes the
+"""Generates plugins/create/src/data.rs: Create's recipes and the vanilla cooking recipes the
 fan needs, as Rust tables.
 
 Create's recipes are read straight from its source (MIT-licensed data), so the port
@@ -7,7 +7,7 @@ processes exactly what Create does. Vanilla's cooking recipes and item tags come
 the official Minecraft server jar, so tags like #minecraft:planks expand to the same
 items the game uses.
 
-    python3 tools/gen_data.py <create checkout> <vanilla data dir> create/src/data.rs
+    python3 tools/gen_data.py <create checkout> <vanilla data dir> plugins/create/src/data.rs
 
 <create checkout> is a clone of Creators-of-Create/Create (branch mc1.21.1/dev).
 <vanilla data dir> holds data/minecraft/{recipe,tags} unpacked from the server jar of
@@ -22,7 +22,7 @@ import json
 import os
 import sys
 
-# Create items this port adds. Keep in step with create/src/content.rs.
+# Create items this port adds. Keep in step with plugins/create/src/content.rs.
 SUPPORTED = {
     "schedule", "crafting_blueprint", "cardboard_sword", "bound_cardboard_block", "rose_quartz_block", "rose_quartz_tiles", "small_rose_quartz_tiles", "minecart_coupling", "minecart_contraption", "cardboard_helmet", "cardboard_chestplate", "cardboard_leggings", "cardboard_boots",
     "andesite_alloy", "andesite_alloy_block", "andesite_casing", "iron_sheet", "golden_sheet",

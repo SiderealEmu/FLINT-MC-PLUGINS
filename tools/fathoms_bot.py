@@ -25,7 +25,7 @@ from plugin_bot import boss as boss_bars, join  # noqa: E402
 
 RESULTS = []
 X, Y, Z = 8, 180, 8  # the tank in the air: its floor's top is Y
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../fathoms/src")
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../plugins/fathoms/src")
 PLACES = re.findall(r'Place \{ id: "(\w+)", name: "([^"]+)", about: ".*?", size: (\w+), weight: \d+, boss: (?:Some\("(\w+)"\)|None)', open(f"{SRC}/list.rs").read())
 CREATURES = re.findall(r'\bid: "(\w+)"', open(f"{SRC}/creatures.rs").read())
 
