@@ -560,17 +560,17 @@ dependencies = [
 
 [[package]]
 name = "homegrown"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
- "dims-115",
- "feats-115",
- "flint-plugin 0.115.0",
+ "dims-126",
+ "feats-126",
+ "flint-plugin 0.126.0",
  "impact",
- "panels-115",
+ "panels-126",
  "serde",
  "serde_json",
  "toml",
- "worlds-115",
+ "worlds-126",
 ]
 
 [[package]]

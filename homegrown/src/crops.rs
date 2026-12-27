@@ -190,6 +190,25 @@ impl Verdict {
     }
 }
 
+/// Which parts of a [`Place`] have a say in what [`judge`] makes of it. The others need not be asked for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Matters {
+    pub open: bool,
+    pub wet: bool,
+}
+
+/// The season and the climate, which come first, matter outside of greenhouses and to what wants heat.
+pub fn land_matters(crop: &Crop, house: Option<bool>) -> bool {
+    house.is_none() || crop.heat
+}
+
+/// `storms`: whether there are any at all.
+pub fn matters(crop: &Crop, season: Option<Season>, house: Option<bool>, storms: bool) -> Matters {
+    let storms = storms && house.is_none();
+    let frost = house.is_none() && crop.tender && season == Some(Season::Winter);
+    Matters { open: storms || frost, wet: storms || crop.is_own() }
+}
+
 pub fn judge(crop: &Crop, p: &Place) -> Verdict {
     let suffers = |why| if crop.tender && p.open { Verdict::Suffers(why) } else { Verdict::Rests(why) };
     let cold = p.season == Some(Season::Winter) || p.season.is_none() && p.climate == Climate::Cold;
@@ -310,6 +329,36 @@ mod tests {
         assert_eq!(judge(crop("corn"), &Place { wet: false, ..place() }), Verdict::Grows(0.3));
         assert!(matches!(judge(crop("wheat"), &Place { wear: 4, ..place() }), Verdict::Grows(s) if (s - 0.4).abs() < 0.01));
         assert_eq!(judge(crop("corn"), &Place { storm: Some(Storm::Heat), wet: false, ..place() }), Verdict::Rests(Why::Drought));
+    }
+
+    #[test]
+    fn what_does_not_matter_changes_nothing() {
+        let seasons = [None, Some(Season::Spring), Some(Season::Summer), Some(Season::Autumn), Some(Season::Winter)];
+        let climates = [Climate::Hot, Climate::Mild, Climate::Cold];
+        let both = [false, true];
+        for crop in CROPS {
+            for (season, climate) in seasons.into_iter().flat_map(|s| climates.map(|c| (s, c))) {
+                for house in [None, Some(false), Some(true)] {
+                    for told in [None, Some(Storm::Hail), Some(Storm::Blizzard), Some(Storm::Heat)] {
+                        for (open, wet, wear) in both.into_iter().flat_map(|o| both.into_iter().flat_map(move |w| [0, 2, 4].map(|t| (o, w, t)))) {
+                            // (In a greenhouse nothing is open, and storms are only where it is.)
+                            let open = open && house.is_none();
+                            let all = Place { season, climate, house, storm: told.filter(|_| open), open, wet, wear };
+                            let mut few = all.clone();
+                            if !land_matters(crop, house) {
+                                (few.season, few.climate) = (None, Climate::Mild);
+                            }
+                            let m = matters(crop, few.season, house, told.is_some());
+                            if !m.open {
+                                (few.open, few.storm) = (false, None);
+                            }
+                            few.wet &= m.wet;
+                            assert_eq!(judge(crop, &all), judge(crop, &few), "{} {all:?}", crop.name);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]
