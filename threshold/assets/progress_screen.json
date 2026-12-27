@@ -1,0 +1,18 @@
+{
+  "namespace": "progress",
+
+  "nether_loading_progress_screen": {
+    "$screen_content": "common.empty_panel",
+    "$screen_bg_content": "common.empty_panel",
+    "$screen_animations": [],
+    "$force_render_below": true,
+    "render_game_behind": true
+  },
+  "overworld_loading_progress_screen": {
+    "$screen_content": "common.empty_panel",
+    "$screen_bg_content": "common.empty_panel",
+    "$screen_animations": [],
+    "$force_render_below": true,
+    "render_game_behind": true
+  }
+}

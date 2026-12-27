@@ -26,7 +26,8 @@ likeness there that only those who look through the opening can see, and that no
 ## Settings
 
 `plugins/threshold/config.toml` says how far one sees into the other side, from how far away, whether Nether portals are part
-of it, how large doorways may be and whether players may link them. `/threshold reload` reads it again.
+of it, how large doorways may be, whether players may link them, and whether the way to the Nether has a loading screen.
+`/threshold reload` reads it again; the loading screen changes with the next start of the server.
 
 | Command | What it does | Who |
 |---|---|---|
@@ -42,7 +43,10 @@ of it, how large doorways may be and whether players may link them. `/threshold 
   particles do not, nor do doorways seen through a doorway.
 - A mob that really stands behind the frame, on your side, can be seen in the picture.
 - Shooting and clicking through a doorway hits what is really behind it. Arrows themselves do fly through.
-- Going to the Nether still shows the game's loading screen for a moment. Between two doorways of one dimension there is none.
+- Going to the Nether and back shows no loading screen to Java players with the newest version of the game, or with Flint's
+  companion mod if they play with mods. This needs a Flint from 2026-12-27 on. For Bedrock players the game loads as ever, but
+  the resource pack leaves its screen empty, so that they see fog for a moment (not seen on a real device yet). Older versions of
+  Java keep the screen, and so does the way to the End. Between two doorways of one dimension there is none.
 
 ## Tests
 
