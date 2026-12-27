@@ -69,7 +69,7 @@ plants also bend in one piece).
 
 ## Building
 
-It needs a Flint server with plugin API 0.144 or newer, which bends the plants.
+It needs a Flint server with plugin API 0.145 or newer, which bends the plants.
 
 ## State
 
