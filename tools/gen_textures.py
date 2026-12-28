@@ -663,6 +663,14 @@ def main():
     rect(belt_top, 0, 0, 1, 16, (30, 30, 32))
     rect(belt_top, 15, 0, 16, 16, (30, 30, 32))
     save("belt_top", belt_top)
+    # The same on its way, a pixel further in each picture of the column: to the top (the way the
+    # block faces) and back.
+    for name, way in (("belt_top_ahead", 1), ("belt_top_back", -1)):
+        column = Image.new("RGBA", (16, 256))
+        for i in range(16):
+            for y in range(16):
+                column.paste(belt_top.crop((0, (y + way * i) % 16, 16, (y + way * i) % 16 + 1)), (0, i * 16 + y))
+        save(name, column)
     belt_side = new(ANDESITE)
     rect(belt_side, 0, 3, 16, 13, RUBBER[1])
     rect(belt_side, 0, 3, 16, 4, (30, 30, 32))

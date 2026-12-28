@@ -312,7 +312,7 @@ pub fn millstone_take(c: &mut Create, player: &Player, k: Key) {
 // ---------------------------------------------------------------- press
 
 /// `PressingBehaviour.CYCLE`.
-const CYCLE: i32 = 240;
+pub const CYCLE: i32 = 240;
 
 fn press(c: &mut Create, k: Key, speed: f32) {
     let pos = state::block_pos(&k);

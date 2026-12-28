@@ -106,14 +106,14 @@ dependencies = [
 
 [[package]]
 name = "create"
-version = "0.1.17"
+version = "0.1.18"
 dependencies = [
- "crowd-129",
- "dims-129",
- "flint-plugin 0.129.0",
+ "crowd-152",
+ "dims-152",
+ "flint-plugin 0.152.0",
  "impact",
- "panels-129",
- "worlds-129",
+ "panels-152",
+ "worlds-152",
 ]
 
 [[package]]
@@ -149,6 +149,13 @@ name = "crowd-129"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.129.0",
+]
+
+[[package]]
+name = "crowd-152"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.152.0",
 ]
 
 [[package]]
@@ -799,6 +806,14 @@ name = "panels-148"
 version = "0.1.0"
 dependencies = [
  "flint-plugin 0.148.0",
+ "serde_json",
+]
+
+[[package]]
+name = "panels-152"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.152.0",
  "serde_json",
 ]
 

@@ -1,6 +1,6 @@
 [package]
 name = "create"
-version = "0.1.17"
+version = "0.1.18"
 edition = "2024"
 description = "Create for Flint: rotational power, stress, and the machines that run on it (a port of the Create mod)"
 authors = ["Flint MC plugins"]
@@ -11,8 +11,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { path = "../../shared/impact" }
-worlds = { package = "worlds-129", path = "../fathoms/newer/worlds" }
-dims = { package = "dims-129", path = "../fathoms/newer/dims" }
-crowd = { package = "crowd-129", path = "../fathoms/newer/crowd" }
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8" }
-panels = { package = "panels-129", path = "../fathoms/newer/panels" }
+worlds = { package = "worlds-152", path = "../threshold/newer/worlds" }
+dims = { package = "dims-152", path = "../threshold/newer/dims" }
+crowd = { package = "crowd-152", path = "newer/crowd" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "8a09c1da14a5cea9ff38b3e5135f31c6e8d65184" }
+panels = { package = "panels-152", path = "newer/panels" }

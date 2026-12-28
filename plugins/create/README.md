@@ -70,6 +70,10 @@ nuggets) and **andesite casing** (use andesite alloy on a stripped log).
 - **Weighted ejector:** turned by a shaft, it throws what lands on it (items, or you) along
   Create's arc to a spot it is set to; use it with an empty hand to set how far ahead and
   how high. Items that land on a depot, chute or container go in.
+- **What moves is seen to move:** a mechanical arm's joints and hand, a press's head, a mixer's whisk, a
+  deployer's hand and an elevator's belt are drawn with models of this port's own, and the rubber of a running
+  belt runs. Moving structures are solid: players and mobs stand on them and go along. Drills, saws,
+  ploughs and rollers rest while they are pulled backwards (saws still fell trees).
 - **Mechanical belts:** use the belt item on a shaft, then on another shaft in line with it
   (along the ground, up a 45° slope, or straight up, up to 20 blocks) to lay a belt. It turns
   with its shafts and carries what is dropped on it, and whoever stands on it, to its far

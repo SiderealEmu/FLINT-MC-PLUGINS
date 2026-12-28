@@ -129,6 +129,36 @@ MODELS = {
 }
 
 
+def limbs():
+    """What moves on machines that are plain cubes otherwise (limbs.rs). None turns by itself but the
+    whisk; each is placed by its middle (8, 8, 8)."""
+    long = 1.9 * 8
+    return {
+        "arm_turntable": ("A mechanical arm's turntable, on top of its block", [
+            box([2, 0, 2], [14, 2, 14], "hub"), box([4, 2, 4], [12, 5, 12], "brass"),
+            box([4, 5, 5], [6, 10, 11], "brass"), box([10, 5, 5], [12, 10, 11], "brass"), box([5, 6, 7], [11, 8, 9], "axle")]),
+        "arm_link": ("One of a mechanical arm's two long parts, along y", [
+            box([6, 8 - long, 6], [10, 8 + long, 10], "brass"), box([5, 6 - long, 5.5], [11, 10 - long, 10.5], "hub"),
+            box([5, 6 + long, 5.5], [11, 10 + long, 10.5], "hub")]),
+        "arm_claw": ("A mechanical arm's hand, open to below", [
+            box([6, 9, 6], [10, 12, 10], "hub"), box([3, 7, 6.5], [13, 9, 9.5], "brass"),
+            box([3, 2, 6.5], [5, 7, 9.5], "axle"), box([11, 2, 6.5], [13, 7, 9.5], "axle")]),
+        "drill_block": ("A mechanical drill, its head to the north", [
+            box([0, 0, 0], [16, 16, 16], "casing"), box([2, 2, -3], [14, 14, 0], "hub"), box([4, 4, -6], [12, 12, -3], "axle"),
+            box([5.5, 5.5, -9], [10.5, 10.5, -6], "hub"), box([7, 7, -12], [9, 9, -9], "axle")]),
+        "lift_belt": ("A block of the belt an elevator hangs on", [box([4, 0, 7], [12, 16, 9], "belt")]),
+        "press_head": ("A mechanical press's head and its rod", [
+            box([1, 5, 1], [15, 9, 15], "hub"), box([5.5, 9, 5.5], [10.5, 24, 10.5], "axle")]),
+        "mixer_whisk": ("A mechanical mixer's whisk and its rod", [
+            box([7, 9, 7], [9, 24, 9], "axle"), box([3, 7, 7], [13, 9, 9], "hub"), box([7, 7, 3], [9, 9, 13], "hub"),
+            box([3, 0, 7], [5, 7, 9], "axle"), box([11, 0, 7], [13, 7, 9], "axle"),
+            box([7, 0, 3], [9, 7, 5], "axle"), box([7, 0, 11], [9, 7, 13], "axle")]),
+        "deployer_hand": ("A deployer's hand and its rod", [
+            box([4, 5, 4], [12, 9, 12], "brass"), box([6, 9, 6], [10, 24, 10], "axle"),
+            box([4, 2, 4], [6, 5, 12], "hub"), box([10, 2, 4], [12, 5, 12], "hub")]),
+    }
+
+
 def picture(name, base, spread, seed, stripes=None):
     rnd = random.Random(seed)
     img = Image.new("RGBA", (16, 16))
@@ -144,7 +174,7 @@ def picture(name, base, spread, seed, stripes=None):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for name, (credit, els) in MODELS.items():
+    for name, (credit, els) in {**MODELS, **limbs()}.items():
         with open(os.path.join(OUT, f"{name}.json"), "w") as f:
             json.dump({"credit": f"Create port (Flint): {credit}", "elements": els}, f, indent=1)
     picture("axle", (150, 152, 158), 8, 1, lambda x, y: y % 4 == 0)
@@ -154,6 +184,7 @@ def main():
     picture("arm", (128, 92, 56), 8, 5, lambda x, y: y % 5 == 0)
     picture("knob", (170, 130, 80), 6, 6, lambda x, y: x in (0, 15))
     picture("paddle", (136, 100, 60), 10, 7, lambda x, y: x % 4 == 0)
+    picture("brass", (206, 164, 88), 8, 8, lambda x, y: x in (0, 15) or y % 8 == 0)
     Image.new("RGBA", (16, 16), (0, 0, 0, 0)).save(os.path.join(OUT, "clear.png"))
 
 

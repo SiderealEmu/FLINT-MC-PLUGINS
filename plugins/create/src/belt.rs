@@ -1010,8 +1010,60 @@ pub fn under_funnel(c: &Create, fk: &Key) -> Option<(Key, Dir)> {
     Some((seg, movement_facing(c.speed_at(ck), b.facing)))
 }
 
+/// The property of a belt's blocks that says which way its rubber is seen to go: `still`, `ahead` (the
+/// way the block faces) or `back`.
+pub const MOVING: &str = "moving";
+
+thread_local! {
+    /// Which way each belt near players was last shown to go.
+    static LOOKS: std::cell::RefCell<state::KeyMap<Option<Dir>>> = std::cell::RefCell::default();
+}
+
+/// Has the blocks of the belts near players look the way they go.
+fn show_moving(c: &Create) {
+    let every_block = c.tick % 100 == 3;
+    LOOKS.with(|l| {
+        let mut looks = l.borrow_mut();
+        looks.retain(|ck, _| c.belts.contains_key(ck));
+        for (ck, b) in c.belts.iter().filter(|(ck, _)| world::loaded(ck) && world::in_play(&state::block_pos(ck).center())) {
+            let rpm = c.speed_at(ck);
+            let way = (rpm != 0.0 && b.carries()).then(|| movement_facing(rpm, b.facing));
+            // (Blocks are also set anew one by one, as when a casing goes on: a look at each now and then.)
+            if looks.insert(*ck, way) == Some(way) && !every_block {
+                continue;
+            }
+            for s in &b.segs {
+                set_moving(&(ck.0, *s), way);
+            }
+        }
+    });
+}
+
+pub fn set_moving(k: &Key, way: Option<Dir>) {
+    if !world::loaded(k) {
+        return;
+    }
+    let pos = state::block_pos(k);
+    let now = server::get_block(pos);
+    if world::prop(&now, MOVING).is_none() || !now.starts_with("create:belt") {
+        return;
+    }
+    let value = match way {
+        None => "still",
+        Some(d) if world::prop(&now, "facing") == Some(d.name()) => "ahead",
+        Some(_) => "back",
+    };
+    let want = world::with_prop(&now, MOVING, value);
+    if want != now {
+        let _ = server::set_block(pos, &want);
+    }
+}
+
 /// One tick of every belt (`BeltInventory.tick`, `BeltMovementHandler`).
 pub fn tick(c: &mut Create) {
+    if c.tick % 5 == 3 {
+        show_moving(c);
+    }
     let keys: Vec<Key> = c.belts.keys().copied().collect();
     for ck in keys {
         if !world::loaded(&ck) {

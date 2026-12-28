@@ -636,6 +636,7 @@ pub fn added(c: &mut Create, k: Key) {
 /// `ArmBlockEntity.destroy`: what it carries drops.
 pub fn removed(c: &mut Create, k: &Key) {
     delete_thing(&(k.0 + ROW, k.1));
+    HANDS.with(|h| h.borrow_mut().remove(k));
     let Some(a) = c.arms.remove(k) else { return };
     hide(a.shown);
     if let Some(h) = a.held {
@@ -809,7 +810,13 @@ pub fn tick(c: &mut Create, k: Key, speed: f32) {
     }
     // `tickMovementProgress`.
     let reached_before = a.progress >= 1.0;
+    let was = a.progress;
     a.progress = (a.progress + speed.abs().min(256.0) / 1024.0).min(1.0);
+    if a.progress > was {
+        let now = hand(&k);
+        let next = swing(now, goal(&k, &a, now), f64::from((a.progress - was) / (1.0 - was)));
+        HANDS.with(|h| h.borrow_mut().insert(k, next));
+    }
     let reached = !reached_before && a.progress >= 1.0;
     if a.progress >= 1.0 {
         match a.phase {
@@ -855,15 +862,47 @@ fn hide(shown: Option<i32>) {
     }
 }
 
-/// Where the arm's hand is: above the arm at rest, swinging out to its target and back.
-fn hand_at(k: &Key, a: &Arm) -> Location {
-    let home = state::block_pos(k).center().offset(0.0, 1.0, 0.0);
-    let Some(t) = a.targeted() else { return home };
-    let there = state::at(k, t.pos).center().offset(0.0, 0.6, 0.0);
-    // It swings out and back in a half arc (`ArmAngleTarget`): close to home early on.
-    let f = (a.progress as f64).clamp(0.0, 1.0);
-    let f = f * f * (3.0 - 2.0 * f);
-    Location { x: home.x + (there.x - home.x) * f, y: home.y + (there.y - home.y) * f + (f * std::f64::consts::PI).sin() * 0.6, z: home.z + (there.z - home.z) * f, ..home }
+/// Where an arm's hand is, seen from its shoulder: the way it points (0 north, a quarter turn east),
+/// how far out and how high.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hand {
+    pub yaw: f64,
+    pub out: f64,
+    pub up: f64,
+}
+
+/// At rest: folded up, a little in front of the arm.
+const FOLDED: Hand = Hand { yaw: 0.0, out: 0.9, up: 0.5 };
+/// How high the shoulder is over the middle of the arm's block.
+pub const SHOULDER: f64 = 0.9;
+
+thread_local! {
+    static HANDS: std::cell::RefCell<state::KeyMap<Hand>> = std::cell::RefCell::default();
+}
+
+pub fn hand(k: &Key) -> Hand {
+    HANDS.with(|h| h.borrow().get(k).copied()).unwrap_or(FOLDED)
+}
+
+/// A hand's place in the world.
+pub fn place(k: &Key, h: Hand) -> Location {
+    state::block_pos(k).center().offset(h.yaw.sin() * h.out, SHOULDER + h.up, -h.yaw.cos() * h.out)
+}
+
+/// Where the hand is to go: just over its target, or folded up.
+fn goal(k: &Key, a: &Arm, now: Hand) -> Hand {
+    let Some(t) = a.targeted() else { return Hand { yaw: now.yaw, ..FOLDED } };
+    let (dx, dy, dz) = (f64::from(t.pos.x - k.1.x), f64::from(t.pos.y - k.1.y), f64::from(t.pos.z - k.1.z));
+    let out = dx.hypot(dz);
+    // (Straight above or below: the way it points already.)
+    let yaw = if out < 0.1 { now.yaw } else { dx.atan2(-dz) };
+    crate::limbs::within_reach(Hand { yaw, out, up: dy + 0.65 - SHOULDER })
+}
+
+/// Moves the hand on by a share of the way that is left.
+fn swing(now: Hand, to: Hand, share: f64) -> Hand {
+    let turn = (to.yaw - now.yaw + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+    Hand { yaw: now.yaw + turn * share, out: now.out + (to.out - now.out) * share, up: now.up + (to.up - now.up) * share }
 }
 
 fn show(c: &mut Create, k: &Key, a: &mut Arm) {
@@ -872,7 +911,7 @@ fn show(c: &mut Create, k: &Key, a: &mut Arm) {
         hide(a.shown.take());
         return;
     };
-    let at = hand_at(k, a);
+    let at = place(k, hand(k));
     match a.shown.and_then(server::get_entity) {
         Some(e) if e.item.as_ref().is_some_and(|s| crate::assembly::id_of(s) == h.id && s.count as u32 == h.count.min(STACK)) => {
             if e.location.distance(&at) > 0.01 {
@@ -906,6 +945,13 @@ fn clean(k: &Key) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hand_takes_the_short_way_round() {
+        let (a, b) = (Hand { yaw: 3.0, ..FOLDED }, Hand { yaw: -3.0, ..FOLDED });
+        assert!((swing(a, b, 0.5).yaw - std::f64::consts::PI).abs() < 1e-9);
+        assert_eq!(swing(a, Hand { yaw: 3.0, out: 2.0, up: 1.0 }, 1.0), Hand { yaw: 3.0, out: 2.0, up: 1.0 });
+    }
 
     #[test]
     fn arms_round_trip() {

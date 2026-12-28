@@ -1025,6 +1025,7 @@ fn cross(c: &mut Create, t: &Train, id: i32) -> Option<i32> {
         let loc = Location { x: p.x, y: p.y, z: p.z, yaw: 0.0, pitch: 0.0, dimension: state::dimension(d2) };
         match server::spawn_structure(blocks, loc) {
             Ok(nid) => {
+                let _ = server::set_structure_solid(nid, true);
                 let _ = server::move_structure(nid, p, Turn::about(Vec3::new(0.0, 1.0, 0.0), r), 0);
                 news.push(nid);
             }
