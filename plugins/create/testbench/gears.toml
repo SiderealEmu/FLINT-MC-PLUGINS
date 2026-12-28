@@ -1,0 +1,46 @@
+id = "gears"
+name = "Create: gears"
+about = "Water wheel, cogwheels, flywheel"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+Water turns the big wheel in the glass box. It drives a row of cogwheels, a flywheel and a speedometer.
+"""
+start = [
+  "forceload add ~2 ~-4 ~13 ~5",
+  "fill ~2 ~-1 ~-4 ~13 ~-1 ~5 minecraft:smooth_stone",
+  "fill ~2 ~ ~-4 ~13 ~6 ~5 minecraft:air",
+  "fill ~3 ~ ~-1 ~7 ~2 ~1 minecraft:glass",
+  "fill ~4 ~ ~ ~6 ~2 ~ minecraft:air",
+  "setblock ~5 ~1 ~ create:water_wheel[axis=z]",
+  "setblock ~5 ~1 ~1 create:shaft[axis=z]",
+  "setblock ~5 ~1 ~2 create:large_cogwheel[axis=z]",
+  "setblock ~6 ~2 ~2 create:cogwheel[axis=z]",
+  "setblock ~7 ~2 ~2 create:cogwheel[axis=z]",
+  "setblock ~8 ~2 ~2 create:cogwheel[axis=z]",
+  "setblock ~9 ~1 ~2 create:large_cogwheel[axis=z]",
+  "setblock ~9 ~1 ~3 create:speedometer[axis=z]",
+  "setblock ~8 ~2 ~3 create:shaft[axis=z]",
+  "setblock ~8 ~2 ~4 create:flywheel[axis=z]",
+  "setblock ~4 ~2 ~ minecraft:water",
+  "/tp @s ~ ~ ~ facing ~7 ~2 ~1",
+  "/create adopt ~2 ~-1 ~-4 ~13 ~6 ~5",
+]
+stop = [
+  "create clear ~2 ~ ~-4 ~13 ~6 ~5",
+  "forceload remove ~2 ~-4 ~13 ~5",
+]
+
+[[ask]]
+name = "Water wheel"
+about = "Does the wheel in the water turn?"
+answers = ["Smoothly", "In jumps", "Not at all"]
+
+[[ask]]
+name = "Cogwheels"
+about = "Does each cogwheel turn against the one beside it, with the teeth fitting?"
+answers = ["Yes", "They turn, teeth clash", "Wrong way", "Some stand still"]
+
+[[ask]]
+name = "Speeds"
+about = "Do the two large cogwheels turn half as fast as the small ones?"
+answers = ["Yes", "No"]

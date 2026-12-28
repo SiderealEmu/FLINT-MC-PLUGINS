@@ -1,0 +1,47 @@
+id = "crane"
+name = "Create: crane"
+about = "A rope pulley lifts a platform"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+The pulley at the top lets its rope down to the platform. When it has arrived, stand on the platform and use the lever on the thick post beside it: it lifts you up. Use it again to go down.
+"""
+start = [
+  "forceload add ~3 ~-4 ~16 ~4",
+  "fill ~3 ~-1 ~-4 ~16 ~-1 ~4 minecraft:smooth_stone",
+  "fill ~3 ~ ~-4 ~16 ~11 ~4 minecraft:air",
+  "setblock ~6 ~ ~ create:creative_motor[facing=up]",
+  "setblock ~6 ~1 ~ create:gearshift[axis=y]",
+  "fill ~6 ~2 ~ ~6 ~8 ~ create:shaft[axis=y]",
+  "setblock ~6 ~9 ~ create:gearbox[axis=z]",
+  "fill ~7 ~9 ~ ~9 ~9 ~ create:shaft[axis=x]",
+  "setblock ~10 ~9 ~ create:rope_pulley[facing=east]",
+  "setblock ~7 ~1 ~ minecraft:lever[face=wall,facing=east]",
+  "fill ~10 ~ ~-3 ~10 ~9 ~-3 minecraft:spruce_log",
+  "fill ~10 ~ ~3 ~10 ~9 ~3 minecraft:spruce_log",
+  "fill ~10 ~10 ~-3 ~10 ~10 ~3 minecraft:stripped_spruce_log[axis=z]",
+  "fill ~9 ~ ~-1 ~11 ~ ~1 minecraft:spruce_planks",
+  "setblock ~10 ~1 ~ minecraft:barrel[facing=up]",
+  "/tp @s ~ ~ ~ facing ~10 ~3 ~",
+  "/create adopt ~3 ~-1 ~-4 ~16 ~11 ~4",
+  "/create glue ~9 ~ ~-1 ~11 ~1 ~1",
+  "/create motor ~6 ~ ~ 32",
+]
+stop = [
+  "create clear ~3 ~ ~-4 ~16 ~11 ~4",
+  "forceload remove ~3 ~-4 ~16 ~4",
+]
+
+[[ask]]
+name = "Rope"
+about = "Does the rope come down to the platform?"
+answers = ["Yes", "No"]
+
+[[ask]]
+name = "Lift"
+about = "Does the platform go up and down with the lever?"
+answers = ["Yes", "Only one way", "No"]
+
+[[ask]]
+name = "Riding"
+about = "How is it to stand on it while it moves?"
+answers = ["Good", "It shakes me", "I fall through", "I stay behind"]

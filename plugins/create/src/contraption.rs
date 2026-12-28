@@ -93,7 +93,7 @@ pub const MAX_BLOCKS: usize = 2048;
 /// `maxChassisRange`.
 pub const MAX_CHASSIS_RANGE: u8 = 16;
 /// How far apart the corners of one patch of glue can be (`SuperGlueSelectionHandler`).
-const GLUE_RANGE: i32 = 24;
+pub const GLUE_RANGE: i32 = 24;
 /// Ticks in which a second click on the same block is taken for the first one held down.
 const GLUE_REPEAT: u64 = 10;
 
@@ -155,6 +155,11 @@ pub fn add_glue(c: &mut Create, dim: u8, min: Pos, max: Pos) {
     c.glue.retain(|o| o.dim != dim || o.min != min);
     c.glue.push(g);
     save_thing(&glue_key(&g), "glue", format!("{}|{}|{}", max.x, max.y, max.z));
+}
+
+/// A patch of glue is gone.
+pub fn forget_glue(g: &Glue) {
+    delete_thing(&glue_key(g));
 }
 
 pub fn is_glued(c: &Create, dim: u8, a: Pos, d: Dir) -> bool {
@@ -845,16 +850,55 @@ pub fn set_roller_setting(k: Key, block: Option<&str>, mode: &str) {
     }
 }
 
-/// Takes one `block` from the structure's chests and barrels.
-fn take_from_stores(id: i32, block: &str, stores: &mut Option<Vec<StructurePos>>) -> bool {
-    let list = stores.get_or_insert_with(|| {
+/// The structure's chests and barrels, looked for once.
+fn stores_of(id: i32, stores: &mut Option<Vec<StructurePos>>) -> &[StructurePos] {
+    stores.get_or_insert_with(|| {
         server::structure_blocks(id)
             .into_iter()
             .map(|b| StructurePos { structure: id, x: b.x, y: b.y, z: b.z })
             .filter(|p| p.items().is_some())
             .collect()
-    });
-    list.iter().any(|p| p.extract(Some(block), 1).ok().flatten().is_some_and(|i| i.count > 0))
+    })
+}
+
+/// Breaks a block for a machine on a structure. What it drops goes into the chests, barrels and
+/// vaults that move along, and lies on the ground only if there are none or they are full
+/// (`MovementBehaviour.collectOrDropItem`).
+fn dig(id: i32, me: &str, pos: BlockPos, stores: &mut Option<Vec<StructurePos>>) {
+    let vaults = crate::cargo::has(me);
+    if stores_of(id, stores).is_empty() && !vaults {
+        server::break_block(pos, true);
+        return;
+    }
+    let there = |e: &Entity| e.kind == "minecraft:item";
+    let before: HashSet<i32> = server::entities_near(pos.center(), 1.5).into_iter().filter(there).map(|e| e.id).collect();
+    server::break_block(pos, true);
+    for e in server::entities_near(pos.center(), 1.5).into_iter().filter(|e| there(e) && !before.contains(&e.id)) {
+        let Some(mut left) = e.item.clone() else { continue };
+        let whole = left.count;
+        for p in stores_of(id, stores) {
+            if left.count == 0 {
+                break;
+            }
+            if let Ok(rest) = p.insert(&left) {
+                left.count = rest.map_or(0, |r| r.count);
+            }
+        }
+        if left.count > 0 && vaults {
+            left.count = crate::cargo::insert(me, &crate::assembly::id_of(&left), left.count.into(), false) as u8;
+        }
+        if left.count < whole {
+            server::remove_entity(e.id);
+            if left.count > 0 {
+                let _ = server::drop_item(&left, e.location);
+            }
+        }
+    }
+}
+
+/// Takes one `block` from the structure's chests and barrels.
+fn take_from_stores(id: i32, block: &str, stores: &mut Option<Vec<StructurePos>>) -> bool {
+    stores_of(id, stores).iter().any(|p| p.extract(Some(block), 1).ok().flatten().is_some_and(|i| i.count > 0))
 }
 
 /// `RollerMovementBehaviour`'s paving where a roller comes to: the ground under it becomes
@@ -1053,9 +1097,9 @@ pub fn act(id: i32) {
                     continue;
                 }
                 if kind == SAW && world::id(&s).ends_with("_log") {
-                    fell(l.dimension, ahead);
+                    fell(l.dimension, ahead, &mut |b| dig(id, &me, b, &mut stores));
                 } else {
-                    server::break_block(at(ahead), true);
+                    dig(id, &me, at(ahead), &mut stores);
                 }
             }
             ROLLER => {
@@ -1069,7 +1113,7 @@ pub fn act(id: i32) {
                         continue;
                     }
                     if movable(&s) {
-                        server::break_block(at(p), true);
+                        dig(id, &me, at(p), &mut stores);
                     }
                 }
                 let mid = at(ahead).center();
@@ -1090,8 +1134,8 @@ pub fn act(id: i32) {
                     let s = server::get_block(at(p));
                     match ripe(&s) {
                         Some(true) => {
+                            dig(id, &me, at(p), &mut stores);
                             let id = world::id(&s).to_string();
-                            server::break_block(at(p), true);
                             if !matches!(id.as_str(), "minecraft:pumpkin" | "minecraft:melon") {
                                 let replant = match world::prop(&s, "facing") {
                                     Some(fc) => format!("{id}[facing={fc}]"),
@@ -1119,7 +1163,7 @@ pub fn act(id: i32) {
 }
 
 /// `TreeCutter`: the logs joined to a cut log, and the leaves on them, come down.
-fn fell(dim: Dimension, start: Pos) {
+fn fell(dim: Dimension, start: Pos, cut: &mut dyn FnMut(BlockPos)) {
     let mut frontier = VecDeque::from([start]);
     let mut seen = HashSet::new();
     let mut n = 0;
@@ -1135,7 +1179,7 @@ fn fell(dim: Dimension, start: Pos) {
         if !(log || leaves) {
             continue;
         }
-        server::break_block(b, true);
+        cut(b);
         n += 1;
         for dx in -1..=1 {
             for dy in 0..=1 {

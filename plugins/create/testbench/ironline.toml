@@ -1,0 +1,50 @@
+id = "ironline"
+name = "Create: iron line"
+about = "Belt and press make iron sheets"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+The funnel on the left puts iron from the chest on a belt. The press in the middle presses it into sheets on the way, and the funnel on the right takes them into the other chest. Open both chests.
+"""
+start = [
+  "forceload add ~2 ~-8 ~10 ~8",
+  "fill ~2 ~-1 ~-8 ~10 ~-1 ~8 minecraft:smooth_stone",
+  "fill ~2 ~ ~-8 ~10 ~5 ~8 minecraft:air",
+  "fill ~6 ~ ~-6 ~6 ~ ~6 create:andesite_casing",
+  "setblock ~6 ~1 ~-5 create:shaft[axis=x]",
+  "setblock ~6 ~1 ~5 create:shaft[axis=x]",
+  "setblock ~7 ~1 ~-5 create:creative_motor[facing=west]",
+  "setblock ~7 ~ ~-5 create:andesite_casing",
+  "setblock ~6 ~1 ~-6 minecraft:smooth_stone",
+  'setblock ~6 ~2 ~-6 chest[facing=west]{Items:[{Slot:0b,id:"minecraft:iron_ingot",count:24}]}',
+  "setblock ~6 ~2 ~-5 create:andesite_funnel[facing=south]",
+  "setblock ~6 ~3 ~ create:mechanical_press[facing=east]",
+  "setblock ~7 ~3 ~ create:creative_motor[facing=west]",
+  "fill ~8 ~ ~ ~8 ~3 ~ minecraft:spruce_log",
+  "setblock ~6 ~1 ~6 minecraft:smooth_stone",
+  "setblock ~6 ~2 ~6 minecraft:chest[facing=west]",
+  "setblock ~6 ~2 ~5 create:andesite_funnel[facing=north]",
+  "/tp @s ~ ~ ~ facing ~6 ~2 ~",
+  "/create adopt ~2 ~-1 ~-8 ~10 ~5 ~8",
+  "/create belt ~6 ~1 ~-5 ~6 ~1 ~5",
+  "/create motor ~7 ~1 ~-5 -32",
+  "/create motor ~7 ~3 ~ 64",
+]
+stop = [
+  "create clear ~2 ~ ~-8 ~10 ~5 ~8",
+  "forceload remove ~2 ~-8 ~10 ~8",
+]
+
+[[ask]]
+name = "Belt"
+about = "How does the iron move on the belt?"
+answers = ["Smoothly", "In jumps", "Not at all"]
+
+[[ask]]
+name = "Press"
+about = "Does the press come down on the iron, and is it a sheet afterwards?"
+answers = ["Yes", "No press movement", "It stays iron"]
+
+[[ask]]
+name = "Chest"
+about = "Do the sheets arrive in the chest on the right?"
+answers = ["Yes", "No"]

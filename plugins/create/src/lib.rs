@@ -63,6 +63,7 @@ pub mod recipes;
 pub mod content;
 pub mod machines;
 pub mod plugin;
+mod rig;
 mod away;
 mod parts;
 mod processing;

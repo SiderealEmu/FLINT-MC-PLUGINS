@@ -584,14 +584,26 @@ pub fn deselect(c: &mut Create, player: &Player, k: Key) -> bool {
     true
 }
 
+/// Whether an arm at `arm` reaches a block.
+pub fn in_range(arm: Pos, p: Pos) -> bool {
+    let d = p.add(-arm.x, -arm.y, -arm.z);
+    d.x * d.x + d.y * d.y + d.z * d.z < RANGE * RANGE
+}
+
+/// Gives an arm its points without its item (rig.rs).
+pub fn set_points(c: &mut Create, k: Key, inputs: Vec<Target>, outputs: Vec<Target>) {
+    let a = Arm { inputs, outputs, ..Arm::default() };
+    save(&k, &a);
+    c.arms.insert(k, a);
+}
+
 /// A new arm takes the points its placer picked that are in range (`flushSettings`).
 pub fn placed(c: &mut Create, player: &Player, k: Key) {
     let picks = c.arm_select.remove(&player.id).unwrap_or_default();
     let mut a = c.arms.remove(&k).unwrap_or_default();
     let mut removed = 0;
     for (q, (take, point)) in picks {
-        let d = q.1.add(-k.1.x, -k.1.y, -k.1.z);
-        if q.0 != k.0 || d.x * d.x + d.y * d.y + d.z * d.z >= RANGE * RANGE {
+        if q.0 != k.0 || !in_range(k.1, q.1) {
             removed += 1;
             continue;
         }

@@ -194,7 +194,14 @@ fn disassemble(c: &mut Create, k: Key, cart: i32) -> bool {
 
 /// Puts down every structure riding a cart where it is (when the plugin stops).
 pub fn land_all(c: &mut Create) {
-    for (_, m) in std::mem::take(&mut c.mounts) {
+    land_where(c, &|_| true);
+}
+
+/// Puts down what rides a cart in some place, where it is.
+pub fn land_where(c: &mut Create, there: &dyn Fn(&Location) -> bool) {
+    let here: Vec<i32> = c.mounts.iter().filter(|(_, m)| there(&m.last)).map(|(cart, _)| *cart).collect();
+    for cart in here {
+        let Some(m) = c.mounts.remove(&cart) else { continue };
         if let Some(st) = server::get_structure(m.id) {
             let quarter = ((m.heading - m.start) / 90.0).round() * 90.0;
             let at = st.at;

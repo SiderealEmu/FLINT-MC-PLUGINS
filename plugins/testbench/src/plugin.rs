@@ -76,6 +76,8 @@ struct Bench {
     last_use: HashMap<i32, u64>,
     put_away: HashMap<u32, i32>,
     gifts: HashMap<u32, i32>,
+    /// Tests that begin anew a moment after they were stopped, and for whom.
+    again: HashMap<u32, (i32, String)>,
     /// The task that comes every tick while a test has something to do.
     clock: Option<u32>,
     settled: u32,
@@ -167,7 +169,12 @@ impl Bench {
         let Some(test) = self.all().tests.remove(id) else {
             return p.send_message(&format!("§cThere is no test called {id}."));
         };
-        self.stop(id);
+        // Flint runs a command of another plugin only after this call. So one in `stop` would clear
+        // away what `start` builds now, if both ran in the same call.
+        if self.stop(id) {
+            self.again.insert(server::schedule(1, 0), (p.id, id.to_string()));
+            return;
+        }
         // A new round begins without answers. The old ones stay in the file.
         storage::delete(&answers_key(p, id));
         let _ = storage::set(&format!("current/{}", p.uuid), id);
@@ -315,6 +322,7 @@ impl Plugin for Bench {
             last_use: HashMap::new(),
             put_away: HashMap::new(),
             gifts: HashMap::new(),
+            again: HashMap::new(),
             clock: None,
             settled: server::schedule(20, 0),
         })
@@ -426,6 +434,10 @@ impl Plugin for Bench {
                 }
             }
             server::publish("testbench:tests?", "");
+        } else if let Some((player, id)) = self.again.remove(&task) {
+            if let Some(p) = server::get_player(player) {
+                self.start(&p, &id);
+            }
         } else if let Some(p) = self.put_away.remove(&task).and_then(server::get_player) {
             for (n, slot) in server::inventory(p.id).iter().enumerate() {
                 if slot.as_ref().is_some_and(|i| i.id == ITEM) {

@@ -387,3 +387,14 @@ visibly rotate yet. Each gap is listed in
 - `plugin.rs`, `machines.rs`, `world.rs`, `state.rs`: the plugin: events, the tick, the
   machines, reading the world, and saving parts in the plugin's database.
 - Textures in `assets/` are drawn by `tools/gen_textures.py`.
+
+## Machines to look at
+
+`testbench/` holds 15 machines as tests for the plugin Test Bench (`plugins/testbench`), which gets them from
+this plugin: a radial harvester, a tree farm, a windmill, a tunnel drill, a crane, an elevator, a train and more.
+`tools/create_looks_bot.py` runs them all and checks that they work and leave nothing behind.
+
+They are set up with commands for operators, where `~` counts from the block the player is in:
+`/create adopt|glue|clear <x y z> <x y z>` (run the parts another plugin set there, glue the box, empty the box),
+`belt <x y z> <x y z>`, `motor <x y z> <rpm>`, `start <x y z>` (windmill or elevator),
+`arm <x y z> take|put <x y z> ...`, `burner <x y z> smouldering|kindled|seething` and `extract <x y z>` (a funnel).

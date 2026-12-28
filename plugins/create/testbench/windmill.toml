@@ -1,0 +1,63 @@
+id = "windmill"
+name = "Create: windmill"
+about = "A windmill grinds wheat into flour"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it. It is 20 blocks high.
+The sails turn a shaft that goes down through the mill to a millstone. The chest above the millstone holds wheat; the one below gets the flour. Walk round it and open them.
+"""
+start = [
+  "forceload add ~3 ~-10 ~21 ~10",
+  "fill ~3 ~-1 ~-10 ~21 ~-1 ~10 minecraft:smooth_stone",
+  "fill ~3 ~ ~-10 ~21 ~20 ~10 minecraft:air",
+  "fill ~14 ~ ~-2 ~14 ~12 ~-2 minecraft:stripped_oak_log",
+  "fill ~14 ~ ~2 ~14 ~12 ~2 minecraft:stripped_oak_log",
+  "fill ~18 ~ ~-2 ~18 ~12 ~-2 minecraft:stripped_oak_log",
+  "fill ~18 ~ ~2 ~18 ~12 ~2 minecraft:stripped_oak_log",
+  "fill ~14 ~13 ~-2 ~18 ~13 ~2 minecraft:spruce_planks",
+  "fill ~14 ~14 ~-1 ~18 ~14 ~1 minecraft:spruce_planks",
+  "fill ~14 ~9 ~-2 ~18 ~9 ~2 minecraft:spruce_planks",
+  "setblock ~14 ~11 ~ create:windmill_bearing[facing=west]",
+  "setblock ~15 ~11 ~ create:shaft[axis=x]",
+  "setblock ~16 ~11 ~ create:gearbox[axis=z]",
+  "fill ~16 ~2 ~ ~16 ~10 ~ create:shaft[axis=y]",
+  "setblock ~16 ~1 ~ create:large_cogwheel[axis=y]",
+  "setblock ~17 ~1 ~1 create:cogwheel[axis=y]",
+  "setblock ~18 ~1 ~1 create:millstone",
+  "setblock ~18 ~ ~1 minecraft:chest[facing=west]",
+  "setblock ~18 ~2 ~1 minecraft:hopper[facing=down]",
+  'setblock ~18 ~3 ~1 chest[facing=west]{Items:[{Slot:0b,id:"minecraft:wheat",count:64}]}',
+  "fill ~13 ~3 ~ ~13 ~19 ~ minecraft:stripped_spruce_log[axis=y]",
+  "fill ~13 ~11 ~-8 ~13 ~11 ~8 minecraft:stripped_spruce_log[axis=z]",
+  "fill ~13 ~13 ~1 ~13 ~19 ~2 create:white_sail[facing=west]",
+  "fill ~13 ~3 ~-2 ~13 ~9 ~-1 create:white_sail[facing=west]",
+  "fill ~13 ~9 ~2 ~13 ~10 ~8 create:white_sail[facing=west]",
+  "fill ~13 ~12 ~-8 ~13 ~13 ~-2 create:white_sail[facing=west]",
+  "/tp @s ~ ~ ~ facing ~13 ~9 ~",
+  "/create adopt ~3 ~-1 ~-10 ~21 ~20 ~10",
+  "/create glue ~13 ~3 ~-8 ~13 ~19 ~8",
+  "/create start ~14 ~11 ~",
+]
+stop = [
+  "create clear ~3 ~ ~-10 ~21 ~20 ~10",
+  "forceload remove ~3 ~-10 ~21 ~10",
+]
+
+[[ask]]
+name = "Sails"
+about = "How do the sails turn?"
+answers = ["Smoothly", "In jumps", "Not at all"]
+
+[[ask]]
+name = "Mill"
+about = "Do the shaft and the cogwheels inside turn?"
+answers = ["Yes", "Only some", "No"]
+
+[[ask]]
+name = "Flour"
+about = "Is there flour in the lower chest after a minute?"
+answers = ["Yes", "No"]
+
+[[ask]]
+name = "Look"
+about = "Do the sails look right, with no gaps?"
+answers = ["Yes", "Gaps or loose parts", "Blocks missing"]

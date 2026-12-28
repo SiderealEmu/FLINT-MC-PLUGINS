@@ -371,7 +371,7 @@ impl Create {
     }
 
     /// Works out again the networks of the parts marked dirty.
-    fn solve_dirty(&mut self) {
+    pub fn solve_dirty(&mut self) {
         let mut done: HashSet<Key> = HashSet::new();
         let mut rounds = 0;
         while let Some(&k) = self.dirty.iter().next() {
@@ -1158,6 +1158,7 @@ impl Plugin for Create {
         server::hear_changes(&heard())?;
         server::follow_blocks(&[crate::inv::HOPPER], false)?;
         server::schedule(1, 1);
+        crate::rig::tell_tests();
         info!("Create is ready: {} kinetic parts in the world", me.parts.len());
         Ok(me)
     }
@@ -1383,6 +1384,10 @@ impl Plugin for Create {
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
         if topic == "maps:ready" {
             crate::trainmap::maps_ready(self);
+            return Outcome::Allow;
+        }
+        if topic == "testbench:tests?" {
+            crate::rig::tell_tests();
             return Outcome::Allow;
         }
         if topic == "compendium:recipes?" {
@@ -2310,9 +2315,20 @@ impl Plugin for Create {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let CommandSender::Player(p) = sender else {
+            // (The end of a look test comes from the console.)
+            if let Some(said) = crate::rig::console(self, &args) {
+                server::reply(&said);
+                return Outcome::Allow;
+            }
             server::reply(&format!("Create: {} kinetic parts, {} turning", self.parts.len(), self.speed.values().filter(|s| **s != 0.0).count()));
             return Outcome::Allow;
         };
+        if p.has_permission(GIVE_PERMISSION)
+            && let Some(said) = crate::rig::command(self, &p, &args)
+        {
+            server::reply(&said);
+            return Outcome::Allow;
+        }
         match args.first().map(String::as_str) {
             Some("valve") if args.len() == 2 => {
                 // `/create valve <degrees>`: the angle the valve handle looked at turns per use
@@ -2334,7 +2350,7 @@ impl Plugin for Create {
             Some("link") if args.len() >= 5 => {
                 // `/create link <x> <y> <z> <text...>`: a display link's text (its form's text
                 // field), which is also the objective a scoreboard source shows.
-                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..4]);
                 let ok = n.len() == 3 && {
                     let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                     crate::display::set_text(self, k, &args[4..].join(" "))
@@ -2392,7 +2408,7 @@ impl Plugin for Create {
             Some("address") if args.len() >= 5 => {
                 // `/create address <x> <y> <z> <address>`: a packager's address, where it has
                 // no sign.
-                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..4]);
                 let addr = args[4..].join(" ");
                 let ok = p.has_permission(GIVE_PERMISSION) && n.len() == 3 && {
                     let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
@@ -2403,7 +2419,7 @@ impl Plugin for Create {
             }
             Some("cannon") if args.len() == 6 && args[4] == "replace" => {
                 // `/create cannon <x> <y> <z> replace <none|solid|any|empty>`
-                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..4]);
                 if !p.has_permission(GIVE_PERMISSION) || n.len() != 3 {
                     return Outcome::Allow;
                 }
@@ -2414,7 +2430,7 @@ impl Plugin for Create {
             }
             Some("shop") if args.len() == 6 => {
                 // `/create shop <x> <y> <z> <item>*<n> <price>*<n>`
-                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..4]);
                 if !p.has_permission(GIVE_PERMISSION) || n.len() != 3 {
                     return Outcome::Allow;
                 }
@@ -2430,7 +2446,7 @@ impl Plugin for Create {
             }
             Some("gauge") if args.len() >= 5 => {
                 // `/create gauge <x> <y> <z> <item>*<target> [per <n>] [recipe <item>*<n>,...]`
-                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..4]);
                 if !p.has_permission(GIVE_PERMISSION) || n.len() != 3 {
                     return Outcome::Allow;
                 }
@@ -2441,7 +2457,7 @@ impl Plugin for Create {
             }
             Some("delay") if args.len() == 5 => {
                 // `/create delay <x> <y> <z> <ticks>`: a brass diode's delay.
-                let n: Vec<i32> = args[1..5].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..5]);
                 if !p.has_permission(GIVE_PERMISSION) || n.len() != 4 {
                     return Outcome::Allow;
                 }
@@ -2452,7 +2468,7 @@ impl Plugin for Create {
             }
             Some("chain") if args.len() == 7 => {
                 // `/create chain <x> <y> <z> <x> <y> <z>`: joins two chain conveyors.
-                let n: Vec<i32> = args[1..7].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..7]);
                 if !p.has_permission(GIVE_PERMISSION) || n.len() != 6 {
                     return Outcome::Allow;
                 }
@@ -2468,7 +2484,7 @@ impl Plugin for Create {
             Some(cmd @ ("network" | "requester")) if args.len() == 5 => {
                 // `/create network <x> <y> <z> <net>` and `/create requester <x> <y> <z>
                 // <item>*<count>,...`, for operators.
-                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..4]);
                 let ok = p.has_permission(GIVE_PERMISSION) && n.len() == 3 && {
                     let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                     if cmd == "network" {
@@ -2516,7 +2532,7 @@ impl Plugin for Create {
             }
             Some("clock") if args.len() == 5 && args[1] == "show" => {
                 // `/create clock show <x> <y> <z>`: a cuckoo clock puts on its show now.
-                let n: Vec<i32> = args[2..].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[2..]);
                 let ok = p.has_permission(GIVE_PERMISSION)
                     && n.len() == 3
                     && crate::gadgets::start_show(self, state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2])));
@@ -2536,7 +2552,7 @@ impl Plugin for Create {
                     server::reply("§cThat takes the permission create.give.");
                     return Outcome::Allow;
                 }
-                let n: Vec<i32> = args[1..4].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..4]);
                 if n.len() != 3 {
                     return Outcome::Cancel;
                 }
@@ -2613,7 +2629,7 @@ impl Plugin for Create {
                 server::reply("§6A box of Create parts. Wear the goggles to see speeds and stress.");
             }
             Some("info") if args.len() == 4 => {
-                let n: Vec<i32> = args[1..].iter().filter_map(|a| a.parse().ok()).collect();
+                let n = crate::rig::numbers(&p, &args[1..]);
                 if n.len() != 3 {
                     return Outcome::Cancel;
                 }

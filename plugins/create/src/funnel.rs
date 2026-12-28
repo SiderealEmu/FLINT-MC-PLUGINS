@@ -90,6 +90,14 @@ pub fn insert_through(c: &mut Create, k: &Key, id: &str, count: u32) -> u32 {
     inv::insert(c, &behind, id, count, false)
 }
 
+/// Has a funnel take out of what it is on (rig.rs).
+pub fn extract_from_now(c: &mut Create, k: Key) -> bool {
+    let Some(f) = c.funnels.get_mut(&k) else { return false };
+    f.extracting = true;
+    save_funnel(&k, f);
+    true
+}
+
 /// The wrench switches a funnel between collecting and extracting.
 pub fn wrench(c: &mut Create, player: &Player, k: Key) {
     // `BeltFunnelBlock.onWrenched`: on a flat belt, facing along it, the funnel reaches out
