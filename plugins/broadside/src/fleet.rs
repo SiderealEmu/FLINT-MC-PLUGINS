@@ -10,6 +10,7 @@ use crate::vessel::{Foe, Frame, State, Target, Vessel};
 use crate::{ID, advancements, loot, talk};
 use flint_plugin::prelude::*;
 use flint_plugin::warn;
+use peril::Peril;
 use sight::Sight;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -44,6 +45,8 @@ struct Seen {
 pub struct Fleet {
     pub cfg: Config,
     pub rng: Rng,
+    /// How dangerous the land is to be for whom (from Saga).
+    pub peril: Peril,
     /// Own ticks: they stand still when the game does.
     pub now: u64,
     pub ships: Vec<Vessel>,
@@ -99,6 +102,7 @@ impl Fleet {
         Fleet {
             cfg,
             rng: Rng::new(seed),
+            peril: Peril::default(),
             now: 0,
             ships: Vec::new(),
             tide: false,
@@ -263,7 +267,7 @@ impl Fleet {
                 continue;
             };
             self.next.insert(p.uuid.clone(), self.now + (every as f64 * (0.6 + self.rng.unit() * 0.8)) as u64);
-            let bad = !self.cfg.good_ships || self.cfg.bad_ships && self.rng.chance(if night { 0.7 } else { 0.45 });
+            let bad = !self.cfg.good_ships || self.cfg.bad_ships && self.rng.chance((if night { 0.7 } else { 0.45 } * self.peril.of(&p.uuid)).min(0.85));
             let class = self.pick(if bad { Side::Bad } else { Side::Good });
             // Not straight at them, not straight away.
             let heading = sail::norm(sail::bearing(at, flat(&p.location)) + (self.rng.unit() - 0.5) * 110.0);

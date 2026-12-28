@@ -155,6 +155,7 @@ impl Plugin for Broadside {
         server::schedule(STEP as u32, STEP as u32);
         LOOKS.iter().for_each(|t| server::publish("testbench:test", t));
         server::publish("saga:quests", QUESTS);
+        server::publish(peril::ASK, "");
         let seed = server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick();
         Ok(Broadside { fleet: Fleet::new(cfg, seed), talk: Talk::default(), hears: false, told: false })
     }
@@ -175,6 +176,7 @@ impl Plugin for Broadside {
 
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
         match topic.as_str() {
+            peril::TOPIC => self.fleet.peril.hear(&payload),
             "powderkeg:hull" => self.fleet.hull_hit(&payload),
             "testbench:tests?" => LOOKS.iter().for_each(|t| server::publish("testbench:test", t)),
             "saga:quests?" => server::publish("saga:quests", QUESTS),

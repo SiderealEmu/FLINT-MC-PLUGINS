@@ -1,0 +1,7 @@
+[package]
+name = "peril"
+version = "0.1.0"
+edition = "2024"
+description = "How dangerous the land is to be for each player, as the story of Saga goes on"
+authors = ["Flint MC plugins"]
+license = "MIT"

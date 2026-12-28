@@ -1,6 +1,6 @@
 [package]
 name = "uniquemobs"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 description = "Unique Mobs for Flint: zombies and skeletons with their own faces and clothes, spiders and creepers with shapes and habits of their own, and mini-bosses with gear, traits and loot"
 authors = ["Flint MC plugins"]
@@ -14,6 +14,7 @@ impact = { workspace = true }
 worlds = { workspace = true }
 feats = { workspace = true }
 flint-plugin = { workspace = true }
+peril = { workspace = true }
 png = "0.18"
 serde = { version = "1", features = ["derive"] }
 sight = { workspace = true }

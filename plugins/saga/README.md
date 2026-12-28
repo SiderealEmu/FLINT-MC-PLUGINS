@@ -204,6 +204,10 @@ of tasks. `?name` in front of one means "only with the plugin `name`", and `!nam
   `saga:quests?`, which Saga says when it starts. (`plugins/wilderkin/data/quests.toml` is an example.)
 * Ask `saga` `chapter` with a player's uuid for how far they are, or `hearth` for where the village is.
   `may_wake` with `<uuid> <boss>` answers `yes` if that player's story needs the boss now.
+* The land grows more dangerous with the story (`src/calm.rs`; `[world] grows` in the config): a quarter of the usual in
+  chapter 1, the usual in chapter 5, twice that in chapter 11. Saga itself lets fewer of the game's monsters in around
+  beginners. A plugin that brings anything that hurts players should follow: take the crate `peril` (`shared/peril`),
+  hear `saga:peril`, and bring less or more of it.
 
 ## Tests
 

@@ -10,6 +10,7 @@ use crate::rng::Rng;
 use crate::world::*;
 use crowd::Ball;
 use flint_plugin::prelude::*;
+use peril::Peril;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -31,6 +32,8 @@ const WHALE_RESTS: u64 = 12_000;
 pub struct Life {
     pub rules: config::Life,
     rng: Rng,
+    /// How dangerous the land is to be for whom (from Saga).
+    pub peril: Peril,
     /// Those that came by themselves and may go again.
     guests: HashSet<i32>,
     /// Who was hurt by a player, and until when it remembers.
@@ -65,7 +68,7 @@ impl Crowd {
 
 impl Life {
     pub fn new(rules: config::Life, rng: Rng) -> Life {
-        Life { rules, rng, guests: HashSet::new(), angry: HashMap::new(), charged: HashMap::new(), shocks: Vec::new(), aired: HashMap::new(), stung: HashMap::new(), chasing: HashSet::new(), bitten: HashMap::new(), calm: false, spawns: true }
+        Life { rules, rng, peril: Peril::default(), guests: HashSet::new(), angry: HashMap::new(), charged: HashMap::new(), shocks: Vec::new(), aired: HashMap::new(), stung: HashMap::new(), chasing: HashSet::new(), bitten: HashMap::new(), calm: false, spawns: true }
     }
 
     /// Every ten ticks. `under` says of each player whether they are under water.
@@ -95,14 +98,15 @@ impl Life {
             let here: Vec<&Player> = players.iter().filter(|p| p.location.dimension == Dimension::Overworld && p.game_mode != GameMode::Spectator).collect();
             let places: Vec<Location> = here.iter().map(|p| p.location).collect();
             let mut crowds: Vec<Crowd> = crowd::balls(&places, COUNTS).into_iter().map(|ball| Crowd { ball, ours: None }).collect();
-            for p in here {
-                self.bring(p, &mut crowds);
+            for p in &here {
+                let peril = self.peril.at(here.iter().map(|o| (o.uuid.as_str(), o.location.distance(&p.location))));
+                self.bring(p, &mut crowds, peril);
             }
         }
     }
 
     /// Something comes into the water around a player, or not.
-    fn bring(&mut self, p: &Player, crowds: &mut [Crowd]) {
+    fn bring(&mut self, p: &Player, crowds: &mut [Crowd], peril: f64) {
         let (a, r) = (self.rng.unit() * TAU, NEAR + self.rng.unit() * (FAR - NEAR));
         let lift = -20.0 + self.rng.unit() * 34.0;
         let mut at = Location { yaw: (a.to_degrees() % 360.0) as f32, pitch: 0.0, ..p.location.offset(a.cos() * r, lift, a.sin() * r) };
@@ -126,7 +130,7 @@ impl Life {
         let Some(crowd) = crowds.iter_mut().find(|c| c.ball.holds(&Ball { middle: p.location, radius: COUNTS })) else { return };
         let near: Vec<&Creature> = crowd.ours().iter().filter(|(l, _)| l.distance(&p.location) <= COUNTS).map(|(_, c)| *c).collect();
         let count = |monsters: bool| near.iter().filter(|c| c.is_monster() == monsters).count() as f64;
-        let (animals, monsters) = (count(false) < ANIMALS * self.rules.animals, !self.calm && count(true) < MONSTERS * self.rules.monsters);
+        let (animals, monsters) = (count(false) < ANIMALS * self.rules.animals, !self.calm && count(true) < MONSTERS * self.rules.monsters * peril);
         // One whale is enough of a wonder.
         let whale = near.iter().any(|c| c.id == "bluewhale");
         let y = at.y as i32;

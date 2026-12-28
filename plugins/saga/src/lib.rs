@@ -5,6 +5,7 @@
 //! they say and the journal, `fights` the waves, `sky` the weather and the seasons of other plugins, `finale` the end, and `plugin` holds it together.
 
 mod advancements;
+mod calm;
 mod config;
 mod content;
 mod doors;
