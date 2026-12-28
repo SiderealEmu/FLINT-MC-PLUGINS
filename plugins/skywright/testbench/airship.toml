@@ -1,0 +1,73 @@
+id = "airship"
+name = "Skywright: airship"
+about = "A ship ready to fly: get in and go"
+look = """
+Stand on open ground with much room around you: the ship is built in front of you, in place of what is there. Her fires burn for a long time, so you need no coal.
+Go up the steps on her side and use the helm at the front, then choose "Cast off".
+Forward and back drive her, left and right turn her, jump climbs, sprint sinks. Sneak lets go of the helm, so that you can walk about on deck; use the helm to take it again. To land, sink to the ground, use the helm and choose to dock.
+Stopping the test takes the ship away, wherever she flies. Land first.
+"""
+start = [
+  "forceload add ~3 ~-5 ~19 ~5",
+  "fill ~3 ~-1 ~-5 ~19 ~-1 ~5 minecraft:grass_block",
+  "fill ~3 ~ ~-5 ~19 ~12 ~5 minecraft:air",
+  "fill ~6 ~ ~-2 ~14 ~ ~2 minecraft:spruce_planks",
+  "fill ~15 ~ ~-1 ~15 ~ ~1 minecraft:spruce_planks",
+  "setblock ~16 ~ ~ minecraft:spruce_planks",
+  "fill ~6 ~ ~-2 ~14 ~ ~-2 minecraft:stripped_spruce_log[axis=x]",
+  "fill ~6 ~ ~2 ~14 ~ ~2 minecraft:stripped_spruce_log[axis=x]",
+  "fill ~5 ~5 ~-3 ~15 ~10 ~3 skywright:sailcloth",
+  "fill ~6 ~5 ~-2 ~14 ~9 ~2 minecraft:air",
+  "fill ~6 ~1 ~-2 ~14 ~1 ~-2 minecraft:spruce_fence",
+  "fill ~6 ~1 ~2 ~14 ~1 ~2 minecraft:spruce_fence",
+  "fill ~15 ~1 ~-1 ~15 ~1 ~1 minecraft:spruce_fence",
+  "fill ~6 ~1 ~-2 ~6 ~5 ~-2 minecraft:spruce_fence",
+  "fill ~6 ~1 ~2 ~6 ~5 ~2 minecraft:spruce_fence",
+  "fill ~14 ~1 ~-2 ~14 ~5 ~-2 minecraft:spruce_fence",
+  "fill ~14 ~1 ~2 ~14 ~5 ~2 minecraft:spruce_fence",
+  "fill ~8 ~1 ~-2 ~9 ~1 ~-2 minecraft:air",
+  "setblock ~8 ~ ~-3 minecraft:spruce_stairs[facing=south]",
+  "setblock ~9 ~ ~-3 minecraft:spruce_stairs[facing=south]",
+  "setblock ~13 ~1 ~ skywright:helm[facing=west]",
+  "setblock ~11 ~1 ~1 skywright:bench",
+  "setblock ~11 ~1 ~-1 skywright:bench",
+  "setblock ~9 ~1 ~1 skywright:ember_box",
+  "setblock ~12 ~1 ~1 skywright:ember_box",
+  "setblock ~6 ~1 ~ skywright:clatter_engine[facing=west]",
+  "setblock ~5 ~ ~-1 skywright:airscrew[facing=west]",
+  "setblock ~5 ~ ~1 skywright:airscrew[facing=west]",
+  "fill ~7 ~ ~ ~12 ~ ~ skywright:buoystone",
+  "setblock ~16 ~1 ~ minecraft:lantern",
+  'setblock ~6 ~1 ~1 minecraft:chest[facing=east]{Items:[{Slot:0b,id:"minecraft:coal",count:32},{Slot:1b,id:"minecraft:bread",count:16}]}',
+  "/tp @s ~ ~ ~ facing ~10 ~3 ~",
+  "/ship ready ~13 ~1 ~ The Skylark",
+]
+stop = [
+  "ship scrap The Skylark",
+  "forceload remove ~3 ~-5 ~19 ~5",
+]
+
+[[ask]]
+name = "Take-off"
+about = "Does she cast off and climb when you hold jump?"
+answers = ["Yes", "She casts off, no climb", "She stays down"]
+
+[[ask]]
+name = "Steering"
+about = "How does she fly and turn?"
+answers = ["Well", "In jumps", "Too slow", "Wrong way", "Not at all"]
+
+[[ask]]
+name = "Deck"
+about = "Let go of the helm in the air: can you walk about on deck?"
+answers = ["Yes", "I slip a little", "I fall through"]
+
+[[ask]]
+name = "Look"
+about = "Does the ship look right while she flies?"
+answers = ["Yes", "Gaps when she turns", "Blocks missing", "Tiny or wrong blocks"]
+
+[[ask]]
+name = "Landing"
+about = "Can you dock her on the ground, all in one piece?"
+answers = ["Yes", "She found no room", "Blocks missing"]
