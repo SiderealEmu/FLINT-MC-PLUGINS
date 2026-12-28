@@ -2,48 +2,32 @@
 
 Official plugins for the [Flint](https://github.com/SiderealEmu/FLINT-MC) Minecraft server, for Java and Bedrock players in the same world. Players don't need to install anything.
 
-## New since beta 3
+## New since beta 4
 
-**New plugins**
+**Create**
 
-- **Threshold:** portals you look through. A Nether portal shows the Nether itself, and two doorways anywhere can be linked with a Threshold Key so that one leads straight into the other.
-- **Broadside:** ships with crews of their own sail the sea, trade, and fight each other and you. Needs `tidewright`, and `powderkeg` for its guns.
-- **Powderkeg:** muskets, cannons and other gunpowder weapons.
-- **Caldera:** volcanoes in new land that sleep, tremble and erupt. The lava changes the land around them.
-- **Tempest:** weather that is somewhere. Storms drift by, with hail, blizzards, sandstorms and, seldom, a tornado that tears up trees and houses (its settings can turn that off).
-- **Seasons:** spring to winter, in the biomes that have them.
-- **Homegrown:** 15 crops, 18 dishes, greenhouses, sprinklers, and crops that keep to their season.
-- **Wilderkin:** 82 new animals, real and mythical, and more to do with them.
-- **Gravestones:** a stone keeps your things where you die, for you alone.
-- **Pastimes:** sit on chairs and logs, pet animals, knock on doors, high five.
-- **Handiwork:** furnaces and workbenches with depth, that show what lies in them.
-- **Torchlight:** torches light the way in your hand.
-- **Farsight:** a spyglass with several strengths (sneak while you look), and a zoom in creative.
-- **Earshot:** sounds know the walls around you: quieter behind them, from the doorway when they come through it, echoing in caves and halls. `/earshot` turns it off for you.
-- **Cumulus:** clouds made of blocks in place of the game's flat ones. It is a trial, see below.
+- Parts that nobody could see are drawn now: the joints of the arm, the press head, the mixer's whisk, the deployer's hand, the drills' heads and the elevator's belt. Drills spin, running belts move, and lit burners show flames.
+- Moving structures are solid, so nobody falls through them any more, and riders stay on lifts and cranes that arrive.
+- What drills, saws, rollers and harvesters break on a moving structure goes into its chests.
+- Drills, saws, ploughs and rollers rest while they go backwards. That should also keep a tunnel drill from eating its own base, which happened on one server and could not be repeated in tests.
+- Gravel in the way no longer leaves a piston's machine stuck.
 
-**Changed**
+**Saga**
 
-- **Saga:** the people of the Hearth fight monsters that come near. Its houses are built from what the players bring. Whoever dies in the middle of a quest is led back. The new plugins have quests.
-- **Maps:** `/map` opens a map that fills the screen, with waypoints.
-- **Groundswell:** waves reach to the horizon, follow the wind and have white tops.
-- **Daybreak:** every water has a colour and a fogginess of its own, leaves and plants move in the wind, and lava glows.
-- **Unique Mobs:** spiders and creepers with shapes and tricks of their own, and a giant spider.
-- **Byways:** 22 more encounters, with the newer plugins.
-- **Armsmaster** and **Skills:** the roll, and sneaking twice to ready a tool, work with a controller and on a touch screen.
-- **Diving helmets** are seen from inside.
-- **Compendium, Guide** and most other plugins take less of the server's time.
+- The people of the Hearth help against wild animals that attack you, not only against monsters.
+- The quest board on Bedrock should no longer show numbers beside its lines. Nobody has seen that on a device yet.
 
-**Fixed**
+**Powderkeg** takes less of the server's time.
 
-- **Essentials:** an emoji in a broadcast or a kick reason no longer costs Java players their connection.
-- **Landmarks:** the lanterns of the Elder Tree stay up.
+**Flint itself:** on Bedrock, cannons and drills on ships and moving machines should no longer lie sideways. That comes with the Flint build named below, not with these files.
 
-**To update from beta 3:** first update Flint to the build named below, since many of these plugins do not run on older ones. Then type `plugins update all` in the server console, get the new plugins you want with `plugins get` (see "Install only some"), and restart. Until that restart the console may say that some new plugins did not start. Or go by "Install everything".
+[Beta 4](https://github.com/@REPO@/releases/tag/v0.1.0-beta.4) brought 15 new plugins; its page lists them.
+
+**To update from beta 4:** first update Flint to the build named below. Then type `plugins update all` in the server console and restart. From beta 3 it is the same, and you get the new plugins of beta 4 with `plugins get` (see "Install only some"). Until the restart the console may say that some new plugins did not start. Or go by "Install everything".
 
 ## What you need
 
-- **Flint's [development build](https://github.com/SiderealEmu/FLINT-MC/releases/tag/dev-build), commit `@FLINT@` or newer** (plugin API 0.152). This set was tested on that build.
+- **Flint's [development build](https://github.com/SiderealEmu/FLINT-MC/releases/tag/dev-build), commit `@FLINT@` or newer** (plugin API 0.154). This set was tested on that build.
 - Java Edition 26.4.1 or Bedrock Edition 1.26.71.
 
 ## Install everything
