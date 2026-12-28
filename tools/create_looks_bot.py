@@ -130,11 +130,11 @@ def check(m):
         down = m.info(10, 9, 0)
         m.use(7, 1, 0)
         m.op.pump(9.0)
-        up, raised = m.info(10, 9, 0), m.block(10, 7, 0, "spruce_planks")
+        up, raised = m.info(10, 9, 0), m.block(10, 5, 0, "spruce_planks")
         m.use(7, 1, 0)
         m.op.pump(9.0)
         again = m.block(10, 0, 0, "spruce_planks")
-        return has(down, "rope §f7") and has(up, "rope §f0") and raised and again, f"{down} / {up} / raised: {raised}, down again: {again}"
+        return has(down, "rope §f5") and has(up, "rope §f0") and raised and again, f"{down} / {up} / raised: {raised}, down again: {again}"
     if n == "elevator":
         seen = set()
         for _ in range(13):

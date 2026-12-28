@@ -593,6 +593,33 @@ pub fn places(id: i32) -> Vec<BlockPos> {
         .collect()
 }
 
+thread_local! {
+    /// Structures that have arrived with somebody on them, and for how many ticks they have stood still.
+    static ARRIVED: std::cell::RefCell<HashMap<i32, u32>> = Default::default();
+}
+
+/// How long one stands still under its riders before it turns back into blocks, in ticks.
+const SETTLES: u32 = 10;
+
+/// Whether a structure that has just arrived at `to` has to wait there before it is put down. Who is carried up comes a little
+/// after the floor: were it blocks at once, their feet would be in those, and they would fall through or be
+/// pushed out at the side. (It glides the last bit, for who stands on it is not taken along by a jump.)
+pub fn settles(id: i32, to: Vec3) -> bool {
+    ARRIVED.with(|a| {
+        let mut a = a.borrow_mut();
+        let waited = a.get(&id).copied().unwrap_or(0);
+        if waited >= SETTLES || waited == 0 && server::structure_standing(id).is_empty() {
+            a.remove(&id);
+            return false;
+        }
+        if waited == 0 {
+            let _ = server::move_structure(id, to, Turn::NONE, 2);
+        }
+        a.insert(id, waited + 1);
+        true
+    })
+}
+
 /// Puts a structure's blocks down where it is; the port's own blocks among them start
 /// working again there, and its chassis and glue come back where they landed. False when
 /// something is in the way (it stays a structure).

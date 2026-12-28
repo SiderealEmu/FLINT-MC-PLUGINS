@@ -144,8 +144,12 @@ def limbs():
             box([6, 9, 6], [10, 12, 10], "hub"), box([3, 7, 6.5], [13, 9, 9.5], "brass"),
             box([3, 2, 6.5], [5, 7, 9.5], "axle"), box([11, 2, 6.5], [13, 7, 9.5], "axle")]),
         "drill_block": ("A mechanical drill, its head to the north", [
-            box([0, 0, 0], [16, 16, 16], "casing"), box([2, 2, -3], [14, 14, 0], "hub"), box([4, 4, -6], [12, 12, -3], "axle"),
-            box([5.5, 5.5, -9], [10.5, 10.5, -6], "hub"), box([7, 7, -12], [9, 9, -9], "axle")]),
+            box([0, 0, 0], [16, 16, 16], "casing"), box([4, 4, -3], [12, 12, 0], "hub"), box([5, 5, -6], [11, 11, -3], "hub"),
+            box([6, 6, -9], [10, 10, -6], "hub"), box([7.2, 7.2, -11.5], [8.8, 8.8, -9], "hub")]),
+        # (Around the head of the block, which it hides as it turns. Its middle is inside the block, for light.)
+        "drill_head": ("A mechanical drill's head, which spins; its point up", [
+            box([2.2, 9.6, 2.2], [13.8, 12.6, 13.8], "hub"), box([3.6, 12.6, 3.6], [12.4, 15.6, 12.4], "axle"),
+            box([5, 15.6, 5], [11, 18.6, 11], "hub"), box([6.6, 18.6, 6.6], [9.4, 21.6, 9.4], "axle")]),
         "lift_belt": ("A block of the belt an elevator hangs on", [box([4, 0, 7], [12, 16, 9], "belt")]),
         "press_head": ("A mechanical press's head and its rod", [
             box([1, 5, 1], [15, 9, 15], "hub"), box([5.5, 9, 5.5], [10.5, 24, 10.5], "axle")]),

@@ -104,6 +104,11 @@ fn finish(c: &mut Create, i: usize, n: i32) -> bool {
     let r = c.gantry_runs[i].clone();
     let (x, y, z) = r.d.normal();
     let to = Vec3::new(r.at.x + x as f64 * n as f64, r.at.y + y as f64 * n as f64, r.at.z + z as f64 * n as f64);
+    if contraption::settles(r.id, to) {
+        c.gantry_runs[i].v = 0.0;
+        c.gantry_runs[i].limit = n as f32;
+        return false;
+    }
     let _ = server::drive_structure(r.id, StructureMotion::STILL);
     let _ = server::move_structure(r.id, to, Turn::NONE, 0);
     if !contraption::land(c, r.id) {
