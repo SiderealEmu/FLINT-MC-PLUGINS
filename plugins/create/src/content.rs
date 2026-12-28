@@ -716,9 +716,20 @@ pub fn content() -> Content {
                 b = b.shape(BlockShape::Rod);
             }
         }
+        if d.kind == Kind::Drill {
+            b = b.model("drill_block");
+        }
         if matches!(d.kind, Kind::Belt | Kind::BeltPulley | Kind::SideBelt | Kind::SideBeltPulley) {
             // A belt comes from (and gives back) the belt item, laid between two shafts.
             b = b.hardness(0.8).drops(crate::belt::CONNECTOR, 1, 1);
+            if matches!(d.kind, Kind::Belt | Kind::BeltPulley) {
+                // (Its underside goes the other way, and is seen from the other side: the same picture.)
+                let (ahead, back) = (tex!("belt_top_ahead"), tex!("belt_top_back"));
+                b = b.moves(PictureMoves::every(1)).property(
+                    crate::belt::MOVING,
+                    [BlockValue::new("still"), BlockValue::new("ahead").top(ahead).bottom(ahead), BlockValue::new("back").top(back).bottom(back)],
+                );
+            }
         }
         // Encased shafts and cogwheels give back what was encased (`encasedBase`'s loot).
         // A backtank set down gives back the worn backtank, with its air (`diving`).

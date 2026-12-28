@@ -23,6 +23,11 @@ macro_rules! model {
         include_str!(concat!("../assets/models/", $name, ".json"))
     };
 }
+macro_rules! tex {
+    ($name:literal) => {
+        include_bytes!(concat!("../assets/", $name, ".png")) as &'static [u8]
+    };
+}
 macro_rules! pic {
     ($name:literal) => {
         include_bytes!(concat!("../assets/models/", $name, ".png")) as &'static [u8]
@@ -35,7 +40,7 @@ macro_rules! pic {
 pub fn models() -> Vec<CustomModel> {
     let wood = |name: &str, json: &str| {
         let mut m = CustomModel::new(name, json);
-        for (key, png) in [("axle", pic!("axle")), ("wheel", pic!("wheel")), ("tooth", pic!("tooth")), ("hub", pic!("hub")), ("arm", pic!("arm")), ("knob", pic!("knob")), ("paddle", pic!("paddle"))] {
+        for (key, png) in [("axle", pic!("axle")), ("wheel", pic!("wheel")), ("tooth", pic!("tooth")), ("hub", pic!("hub")), ("arm", pic!("arm")), ("knob", pic!("knob")), ("paddle", pic!("paddle")), ("brass", pic!("brass"))] {
             if json.contains(&format!("#{key}\"")) {
                 m = m.texture(key, png);
             }
@@ -51,6 +56,14 @@ pub fn models() -> Vec<CustomModel> {
         wood("large_water_wheel", model!("large_water_wheel")),
         wood("crank", model!("crank")),
         wood("crank_block", model!("crank_block")),
+        wood("arm_turntable", model!("arm_turntable")),
+        wood("arm_link", model!("arm_link")),
+        wood("arm_claw", model!("arm_claw")),
+        wood("drill_block", model!("drill_block")).texture("casing", tex!("machine_side")),
+        CustomModel::new("lift_belt", model!("lift_belt")).texture("belt", tex!("elevator_belt")),
+        wood("press_head", model!("press_head")),
+        wood("mixer_whisk", model!("mixer_whisk")),
+        wood("deployer_hand", model!("deployer_hand")),
         CustomModel::new("blank", model!("blank")).texture("clear", pic!("clear")),
     ];
     out
@@ -123,6 +136,14 @@ fn up_of(orient: Orient, axis: Axis) -> Dir {
             Axis::Y => Dir::Up,
             Axis::Z => Dir::North,
         },
+    }
+}
+
+/// The way a part that faces looks.
+pub fn facing(orient: Orient) -> Option<Dir> {
+    match orient {
+        Orient::Facing(f) => Some(f),
+        _ => None,
     }
 }
 

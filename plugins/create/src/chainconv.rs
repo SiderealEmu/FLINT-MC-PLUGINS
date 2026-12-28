@@ -417,7 +417,7 @@ pub fn tick(c: &mut Create) {
             let players: Vec<Location> = world::players().iter().map(|p| p.location).collect();
             for (middle, spread) in crowd::groups(&players, 32.0) {
                 for e in server::entities_near(middle, 64.0 + spread) {
-                    if e.kind != "minecraft:item_display" || !seen.insert(e.id) || c.not_boxes.contains(&e.id) || models.contains(&e.id) {
+                    if e.kind != "minecraft:item_display" || !seen.insert(e.id) || c.not_boxes.contains(&e.id) || models.contains(&e.id) || crate::limbs::is_limb(e.id) {
                         continue;
                     }
                     if server::entity_data(e.id).is_some_and(|d| d.contains("create_chain_box")) {

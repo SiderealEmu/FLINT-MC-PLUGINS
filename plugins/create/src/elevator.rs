@@ -279,9 +279,6 @@ pub fn tick(c: &mut Create) {
         if r.y != before {
             let shift = r.y - r.from;
             let _ = server::move_structure(r.id, Vec3::new(r.at.x, r.at.y + shift, r.at.z), Turn::NONE, 1);
-            let rounded = shift.round() as i32;
-            let set: HashSet<Pos> = r.moving.iter().map(|q| q.add(0, rounded, 0)).collect();
-            contraption::carry(k.0, &contraption::tops(&set), Dir::Up, r.y - before);
             if c.tick % 2 == 0 {
                 contraption::act(r.id);
             }

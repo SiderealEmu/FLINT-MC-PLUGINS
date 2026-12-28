@@ -163,10 +163,11 @@ pub fn tick(c: &mut Create) {
             }
             continue;
         }
+        let moved = contraption::come(r.id, &r.at, r.d).unwrap_or(r.moved);
         let powered = c.parts.get(&r.shaft).is_some_and(|e| e.st.powered);
         let v = if powered { 0.0 } else { (-c.speed_at(&r.shaft) / 512.0).clamp(-0.49, 0.49) };
         if v == 0.0 || v.signum() != r.v.signum() {
-            let n = (r.moved.round() as i32).min(r.limit as i32);
+            let n = (moved.round() as i32).min(r.limit as i32);
             if !finish(c, i, n) {
                 i += 1;
             }
@@ -179,14 +180,10 @@ pub fn tick(c: &mut Create) {
         if v != r.v {
             contraption::drive(r.id, r.d, v.abs() as f64);
         }
-        let (x, y, z) = r.d.normal();
-        let s = r.moved.round() as i32;
-        let now: HashSet<Pos> = r.moving.iter().map(|q| q.add(x * s, y * s, z * s)).collect();
-        contraption::carry(r.shaft.0, &contraption::tops(&now), r.d, v.abs() as f64);
-        if c.tick % 2 == 0 {
+        let next = moved + v.abs();
+        if c.tick % 2 == 0 && next < r.limit {
             contraption::act(r.id);
         }
-        let next = r.moved + v.abs();
         if next >= r.limit {
             if !finish(c, i, r.limit as i32) {
                 i += 1;

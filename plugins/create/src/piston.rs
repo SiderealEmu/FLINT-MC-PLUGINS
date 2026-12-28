@@ -256,6 +256,7 @@ fn assemble(c: &mut Create, k: Key, v: f32) -> Result<(), String> {
         .collect();
     let arm_at = state::block_pos(&(k.0, at(&k, f, front))).center();
     let arm_id = server::spawn_structure(&blocks, arm_at)?;
+    server::set_structure_solid(arm_id, true)?;
     let (load_id, load_at) = if load.is_empty() {
         (None, None)
     } else {
@@ -360,7 +361,7 @@ pub fn tick(c: &mut Create) {
                 }
             }
             Some(r) => {
-                let offset = p.offset;
+                let offset = contraption::come(r.arm, &r.arm_at, p.facing).map_or(p.offset, |n| r.from + n);
                 if r.v == 0.0 {
                     // Waiting for room to be put down.
                     finish(c, k, r.limit as i32);
@@ -390,13 +391,7 @@ pub fn tick(c: &mut Create) {
                 }
                 let next = offset + v;
                 let done = if v > 0.0 { next >= r.limit } else { next <= r.limit };
-                // Carry what stands on top along.
-                let shift = offset - r.from;
-                let (x, y, z) = p.facing.normal();
-                let s = shift.round() as i32;
-                let now: HashSet<Pos> = r.moving.iter().map(|q| q.add(x * s, y * s, z * s)).collect();
-                contraption::carry(k.0, &contraption::tops(&now), p.facing, v as f64);
-                if let (Some(id), true) = (r.load, c.tick % 2 == 0) {
+                if let (Some(id), true) = (r.load, c.tick % 2 == 0 && !done) {
                     contraption::act(id);
                 }
                 if done {

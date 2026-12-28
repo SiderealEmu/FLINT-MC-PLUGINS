@@ -1,0 +1,141 @@
+{
+ "credit": "Create port (Flint): A mechanical press's head and its rod",
+ "elements": [
+  {
+   "from": [
+    1,
+    5,
+    1
+   ],
+   "to": [
+    15,
+    9,
+    15
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      14,
+      4
+     ],
+     "texture": "#hub"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      14,
+      4
+     ],
+     "texture": "#hub"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      14,
+      4
+     ],
+     "texture": "#hub"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      14,
+      4
+     ],
+     "texture": "#hub"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      14,
+      14
+     ],
+     "texture": "#hub"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      14,
+      14
+     ],
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    5.5,
+    9,
+    5.5
+   ],
+   "to": [
+    10.5,
+    24,
+    10.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      15
+     ],
+     "texture": "#axle"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      15
+     ],
+     "texture": "#axle"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      15
+     ],
+     "texture": "#axle"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      15
+     ],
+     "texture": "#axle"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      5.0
+     ],
+     "texture": "#axle"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      5.0
+     ],
+     "texture": "#axle"
+    }
+   }
+  }
+ ]
+}

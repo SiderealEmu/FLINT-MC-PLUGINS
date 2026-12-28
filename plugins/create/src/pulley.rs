@@ -239,7 +239,7 @@ pub fn tick(c: &mut Create) {
         }
         let speed = if c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::RopePulley) { c.speed_at(&k) } else { 0.0 };
         let v = (speed / 512.0).clamp(-0.49, 0.49);
-        let Some(p) = c.pulleys.get(&k).cloned() else { continue };
+        let Some(mut p) = c.pulleys.get(&k).cloned() else { continue };
         if crate::away::any(p.run.iter().flat_map(|r| std::iter::once(r.magnet).chain(r.load))) || c.pulley_orphans.iter().any(|o| o.0 == k) {
             continue;
         }
@@ -257,6 +257,9 @@ pub fn tick(c: &mut Create) {
             }
             continue;
         };
+        if let Some(n) = contraption::come(r.magnet, &r.magnet_at, Dir::Down) {
+            p.offset = r.from + n;
+        }
         if r.v == 0.0 {
             finish(c, k, r.limit as i32);
             continue;
@@ -301,13 +304,10 @@ pub fn tick(c: &mut Create) {
                 }
             }
         }
-        let shift = (p.offset - r.from).round() as i32;
-        let set: HashSet<Pos> = r.moving.iter().map(|q| q.add(0, -shift, 0)).collect();
-        contraption::carry(k.0, &contraption::tops(&set), Dir::Down, v as f64);
-        if let (Some(id), true) = (r.load, c.tick % 2 == 0) {
+        let done = if v > 0.0 { next >= r.limit } else { next <= r.limit };
+        if let (Some(id), true) = (r.load, c.tick % 2 == 0 && !done) {
             contraption::act(id);
         }
-        let done = if v > 0.0 { next >= r.limit } else { next <= r.limit };
         // With nothing on the magnet yet, it picks up what it meets (`lazyTick`).
         let meets = r.load.is_none() && v > 0.0 && {
             let s = contraption::block(k.0, below(&k, next.floor() as i32 + 1));

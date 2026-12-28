@@ -1,0 +1,209 @@
+{
+ "credit": "Create port (Flint): One of a mechanical arm's two long parts, along y",
+ "elements": [
+  {
+   "from": [
+    6,
+    -7.2,
+    6
+   ],
+   "to": [
+    10,
+    23.2,
+    10
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      4,
+      16
+     ],
+     "texture": "#brass"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      4,
+      16
+     ],
+     "texture": "#brass"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      16
+     ],
+     "texture": "#brass"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      16
+     ],
+     "texture": "#brass"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#brass"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      4,
+      4
+     ],
+     "texture": "#brass"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    -9.2,
+    5.5
+   ],
+   "to": [
+    11,
+    -5.2,
+    10.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      6,
+      4.0
+     ],
+     "texture": "#hub"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      6,
+      4.0
+     ],
+     "texture": "#hub"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      4.0
+     ],
+     "texture": "#hub"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      4.0
+     ],
+     "texture": "#hub"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      6,
+      5.0
+     ],
+     "texture": "#hub"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      6,
+      5.0
+     ],
+     "texture": "#hub"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    21.2,
+    5.5
+   ],
+   "to": [
+    11,
+    25.2,
+    10.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      6,
+      4.0
+     ],
+     "texture": "#hub"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      6,
+      4.0
+     ],
+     "texture": "#hub"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      4.0
+     ],
+     "texture": "#hub"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      5.0,
+      4.0
+     ],
+     "texture": "#hub"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      6,
+      5.0
+     ],
+     "texture": "#hub"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      6,
+      5.0
+     ],
+     "texture": "#hub"
+    }
+   }
+  }
+ ]
+}

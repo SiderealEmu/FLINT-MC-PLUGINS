@@ -496,9 +496,12 @@ fn rel(p: Pos, middle: Pos) -> Pos {
 /// among them are forgotten (their machines stop) until they are put down again.
 pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32, String> {
     crate::visuals::settle(dim, blocks);
+    blocks.iter().filter(|p| c.belt_of.contains_key(&(dim, **p))).for_each(|p| crate::belt::set_moving(&(dim, *p), None));
     let states: Vec<(BlockPos, String)> = blocks.iter().map(|p| (state::block_pos(&(dim, *p)), block(dim, *p))).collect();
     let controls_at: Vec<Pos> = blocks.iter().zip(&states).filter(|(_, (_, s))| matches!(world::id(s), CONTROLS | CONTROLS_OFF) || is_door(s)).map(|(p, _)| rel(*p, middle)).collect();
     let id = server::lift_structure(&states.iter().map(|(b, _)| *b).collect::<Vec<_>>(), state::block_pos(&(dim, middle)))?;
+    // Players and mobs stand on it, run into it and go along with it (`ContraptionCollider`).
+    server::set_structure_solid(id, true)?;
     let set: HashSet<Pos> = blocks.iter().copied().collect();
     let mut carried = Carried::default();
     for p in blocks {
@@ -597,9 +600,11 @@ pub fn land(c: &mut Create, id: i32) -> bool {
     let at = places(id);
     let Some(st) = server::get_structure(id) else { return false };
     let key = uuid(id);
-    // It comes to rest where its harvester has just planted: a crop makes way, as it did on the way there.
+    // What came in its way meanwhile makes way (`addBlocksToWorld`): a crop its harvester has just planted, gravel
+    // that fell there. Only what nothing breaks stops it.
     for b in &at {
-        if passes_through(&server::get_block(*b)) {
+        let s = server::get_block(*b);
+        if passes_through(&s) || needs_moving(&s) && movable(&s) && server::get_block_info(&s).is_some_and(|i| i.hardness >= 0.0) {
             server::break_block(*b, true);
         }
     }
@@ -720,6 +725,8 @@ thread_local! {
     static MOVING_FILTERS: std::cell::RefCell<HashMap<(String, Pos), String>> = Default::default();
     /// What moving deployers hold, and whether they punch.
     static MOVING_HANDS: std::cell::RefCell<HashMap<(String, Pos), (ItemStack, bool)>> = Default::default();
+    /// Create's own blocks that drills and the like broke since the last tick.
+    static DUG: std::cell::RefCell<Vec<(BlockPos, String)>> = Default::default();
     /// Moving deployers' uses waiting for the next tick (they need the machines' state):
     /// the hand's key, the deployer's block, the way it faces, and the block ahead.
     static MOVING_USES: std::cell::RefCell<Vec<((String, Pos), BlockPos, Dir, BlockPos)>> = Default::default();
@@ -760,12 +767,30 @@ thread_local! {
     /// The block each actor of a moving structure last reached: entities are hurt and thrown
     /// once for each new block (`visitNewPosition`).
     static VISITED: std::cell::RefCell<HashMap<(i32, i32, i32, i32), Pos>> = Default::default();
+    /// Where each actor of a moving structure was the last time, to tell which way it goes.
+    static WERE: std::cell::RefCell<HashMap<(i32, i32, i32, i32), Vec3>> = Default::default();
     /// Moving structures without a machine on them, and how often `act` still passes them by before
     /// it looks at their blocks again (Create itself puts no machine on one that moves).
     static IDLE: std::cell::RefCell<HashMap<i32, u32>> = Default::default();
 }
 
 const LOOKS_SPARED: u32 = 9;
+
+/// Whether something that faces `front` goes backwards, by how far it came (`isActive` of drills, saws,
+/// ploughs and rollers: they rest then).
+fn backwards(way: Vec3, front: Dir) -> bool {
+    let (x, y, z) = front.normal();
+    let long = (way.x * way.x + way.y * way.y + way.z * way.z).sqrt();
+    long > 1e-3 && (way.x * f64::from(x) + way.y * f64::from(y) + way.z * f64::from(z)) / long < -0.72
+}
+
+/// How far along `d` a structure has come since it stood at `from`. (What drives it goes by this and not by a
+/// count of its own: where the two part, a machine would run on into what stands behind its end.)
+pub fn come(id: i32, from: &Location, d: Dir) -> Option<f32> {
+    let at = server::get_structure(id)?.at;
+    let (x, y, z) = d.normal();
+    Some(((at.x - from.x) * f64::from(x) + (at.y - from.y) * f64::from(y) + (at.z - from.z) * f64::from(z)) as f32)
+}
 
 /// What the actors on a moving structure do (`MovementBehaviour`s): drills break the block
 /// in front of them, saws fell what they cut (a whole tree for a log), harvesters take ripe
@@ -817,6 +842,9 @@ fn deploy(me: &str, rel_at: Pos, here: BlockPos, front: Dir, ahead: BlockPos, ba
 
 /// The moving deployers' waiting uses, done with the machines' state at hand.
 pub fn run_moving_uses(c: &mut Create) {
+    for (pos, was) in DUG.with(|d| std::mem::take(&mut *d.borrow_mut())) {
+        c.changed(pos, &was, &server::get_block(pos));
+    }
     let uses = MOVING_USES.with(|u| std::mem::take(&mut *u.borrow_mut()));
     for (key, here, front, ahead) in uses {
         let Some((h, punch)) = MOVING_HANDS.with(|m| m.borrow().get(&key).cloned()) else { continue };
@@ -866,6 +894,11 @@ fn stores_of(id: i32, stores: &mut Option<Vec<StructurePos>>) -> &[StructurePos]
 /// (`MovementBehaviour.collectOrDropItem`).
 fn dig(id: i32, me: &str, pos: BlockPos, stores: &mut Option<Vec<StructurePos>>) {
     let vaults = crate::cargo::has(me);
+    // (The server tells a plugin nothing of the blocks it breaks itself.)
+    let was = server::get_block(pos);
+    if was.starts_with("create:") {
+        DUG.with(|d| d.borrow_mut().push((pos, was)));
+    }
     if stores_of(id, stores).is_empty() && !vaults {
         server::break_block(pos, true);
         return;
@@ -1045,6 +1078,19 @@ pub fn act(id: i32) {
         let ahead = here.offset(front);
         let at = |p: Pos| BlockPos::in_dimension(l.dimension, p.x, p.y, p.z);
         let s = server::get_block(at(ahead));
+        let now = Vec3::new(l.x + v.x, l.y + v.y, l.z + v.z);
+        let was = WERE.with(|w| {
+            let mut w = w.borrow_mut();
+            if w.len() > 4096 {
+                w.clear();
+            }
+            w.insert((id, b.x, b.y, b.z), now)
+        });
+        // (Saws still fell trees and harvesters still reap on their way back, which harms nothing that was built.)
+        let tree = kind == SAW && (world::id(&s).ends_with("_log") || world::id(&s).ends_with("_leaves"));
+        if matches!(kind, DRILL | SAW | PLOUGH | ROLLER) && !tree && was.is_some_and(|w| backwards(Vec3::new(now.x - w.x, now.y - w.y, now.z - w.z), front)) {
+            continue;
+        }
         // `BlockBreakingMovementBehaviour.visitNewPosition`: drills and saws hurt what stands
         // where they go, and they and ploughs throw it ahead (`throwEntity`).
         let entered = VISITED.with(|v| {
@@ -1251,40 +1297,6 @@ pub fn drive(id: i32, d: Dir, v: f64) {
     let (x, y, z) = d.normal();
     let motion = StructureMotion { velocity: Vec3::new(x as f64 * v, y as f64 * v, z as f64 * v), ..StructureMotion::STILL };
     let _ = server::drive_structure(id, motion);
-}
-
-/// Carries what stands on the moving blocks along with them (`ContraptionCollider`, for
-/// riders on top): mobs, items and players on a block's top face go where it goes.
-pub fn carry(dim: u8, top: &[Pos], d: Dir, v: f64) {
-    if top.is_empty() {
-        return;
-    }
-    let (x, y, z) = d.normal();
-    let first = state::block_pos(&(dim, top[0])).center();
-    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
-    for p in top {
-        lo = [lo[0].min(p.x as f64), lo[1].min(p.y as f64), lo[2].min(p.z as f64)];
-        hi = [hi[0].max(p.x as f64 + 1.0), hi[1].max(p.y as f64 + 1.0), hi[2].max(p.z as f64 + 1.0)];
-    }
-    let reach = ((hi[0] - lo[0]).powi(2) + (hi[2] - lo[2]).powi(2)).sqrt() + 2.0;
-    let centre = Location { x: (lo[0] + hi[0]) / 2.0, y: hi[1], z: (lo[2] + hi[2]) / 2.0, ..first };
-    for e in server::entities_near(centre, reach) {
-        let l = e.location;
-        let on = top.iter().any(|p| {
-            let surface = p.y as f64 + 1.0;
-            l.x >= p.x as f64 && l.x < p.x as f64 + 1.0 && l.z >= p.z as f64 && l.z < p.z as f64 + 1.0 && l.y >= surface - 0.3 && l.y <= surface + 0.6
-        });
-        if on && e.kind != "minecraft:text_display" {
-            let top_y = top.iter().filter(|p| l.x >= p.x as f64 && l.x < p.x as f64 + 1.0 && l.z >= p.z as f64 && l.z < p.z as f64 + 1.0).map(|p| p.y as f64 + 1.0).fold(f64::MIN, f64::max);
-            let ny = if y != 0 { top_y + y as f64 * v } else { top_y };
-            e.teleport(Location { x: l.x + x as f64 * v, y: ny.max(l.y.min(top_y)), z: l.z + z as f64 * v, ..l });
-        }
-    }
-}
-
-/// The blocks of a set whose top face is open (nothing of the set above them).
-pub fn tops(set: &HashSet<Pos>) -> Vec<Pos> {
-    set.iter().filter(|p| !set.contains(&p.offset(Dir::Up))).copied().collect()
 }
 
 /// The end of a linear chassis's own picture that faces `d` (top or bottom), the chassis lying
@@ -1542,6 +1554,13 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drill_rests_on_its_way_back() {
+        assert!(backwards(Vec3::new(0.0, 0.0, -0.1), Dir::South));
+        assert!(!backwards(Vec3::new(0.0, 0.0, 0.1), Dir::South));
+        assert!(!backwards(Vec3::new(0.0, 0.0, 0.0), Dir::South) && !backwards(Vec3::new(0.1, 0.0, 0.0), Dir::South));
+    }
 
     #[test]
     fn rules() {
