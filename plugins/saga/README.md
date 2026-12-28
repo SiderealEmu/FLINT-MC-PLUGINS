@@ -87,7 +87,9 @@ Maren alone at first, ten of them in the end. They cannot be hurt. (`src/guard.r
 * They go for monsters within 40 blocks, those next to a player first, and draw them off the player. Pets
   with a name, monsters in boats and carts, zombie villagers that are being healed, and endermen and
   piglins nobody made angry are left alone.
-* Fights of the story stay the player's: of those monsters, and of any with more than 30 hearts, they leave
+* They go for a wild animal, of the game or of Wilderkin, only while it is after a player, and let it go once
+  it has had enough and is away from the players. Tame ones and players' friends are left alone.
+* Fights of the story stay the player's: of those monsters, and of any other but animals with more than 30 hearts, they leave
   the last quarter. Nobody helps in Brannoc's drill.
 * What a player struck and one of them ended counts for the player's quests. What they kill alone does not.
 * `defended = false` under `[village]` in `config.toml` turns it off.
