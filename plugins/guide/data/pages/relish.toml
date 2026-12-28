@@ -1,0 +1,20 @@
+name = "Relish"
+summary = "Shows what food does for you"
+about = """
+Behind the hunger bar is a second one that the game never shows: saturation, which is used up first. Relish draws it as a golden edge around the drumsticks. Hold some food, and you see what it would fill and heal before you eat it. All of the game's food has a new picture.
+"""
+adds = [
+  "A golden edge around the drumsticks: your saturation",
+  "Darker drumsticks and hearts: what the food in your hand would fill and heal",
+  "Brown and golden drumsticks under the name of every food, also of other plugins: hunger and saturation",
+  "New pictures for 40 foods",
+]
+start = """
+It is on already. Hold some bread when you are hungry and watch the hunger bar.
+/relish says your hunger, saturation and health in numbers. /relish off gives you the game's own bars back.
+"""
+owner = "plugins/relish/config.toml: the new pictures, the lines under a food's name and the signs on the bars can each be switched off."
+[[open]]
+name = "How well fed am I?"
+about = "Hunger, saturation and health in numbers"
+command = "relish"
