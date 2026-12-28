@@ -83,6 +83,14 @@ pub fn heat_ok(need: Heat, have: HeatLevel) -> bool {
     }
 }
 
+/// A burner that stays at one heat for good, as with creative blaze cakes (rig.rs).
+pub fn keep_hot(c: &mut Create, k: Key, heat: i32) -> bool {
+    let Some(b) = c.burners.get_mut(&k) else { return false };
+    *b = Burner { fuel: 3, burn: heat };
+    show_burner(c, k);
+    true
+}
+
 impl Burner {
     /// `BlazeBurnerBlockEntity.getHeatLevel`.
     pub fn heat(&self) -> HeatLevel {
@@ -1077,6 +1085,18 @@ fn crusher(c: &mut Create, k: Key, pos: BlockPos, facing: Dir, crushing_speed: f
         }
         cr.bypass.retain(|id| server::get_entity(*id).is_some());
         return;
+    }
+
+    // What falls in from above meanwhile waits on top of the wheels: for all but what is inside or
+    // came out, the controller is a solid block (`CrushingWheelControllerBlock.getCollisionShape`).
+    if facing.axis() == Axis::Y {
+        let bypass = &c.crushers[&k].bypass;
+        for e in server::entities_near(center, REACH) {
+            if e.kind == "minecraft:item" && !bypass.contains(&e.id) && inside(&e.location, &pos, -0.5) && e.location.y > center.y - 0.1 {
+                // (As much as it falls in a tick.)
+                server::set_velocity(e.id, Vec3::new(0.0, 0.04, 0.0));
+            }
+        }
     }
 
     // `processingSpeed`: slower for bigger stacks until the recipe is applied.

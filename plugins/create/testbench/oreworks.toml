@@ -1,0 +1,61 @@
+id = "oreworks"
+name = "Create: ore works"
+about = "Ore is crushed, washed, collected"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+Raw iron falls from the chest at the top between two crushing wheels. The crushed ore rides on the belt against the air of a fan that blows through water, which washes it into iron nuggets. They end in the chest at the right end.
+"""
+start = [
+  "forceload add ~2 ~-9 ~11 ~11",
+  "fill ~2 ~-1 ~-9 ~11 ~-1 ~11 minecraft:smooth_stone",
+  "fill ~2 ~ ~-9 ~11 ~9 ~11 minecraft:air",
+  "fill ~6 ~ ~-7 ~6 ~ ~6 create:andesite_casing",
+  "setblock ~6 ~4 ~-6 create:crushing_wheel[axis=x]",
+  "setblock ~6 ~4 ~-4 create:crushing_wheel[axis=x]",
+  "setblock ~7 ~4 ~-6 create:creative_motor[facing=west]",
+  "setblock ~5 ~4 ~-4 create:creative_motor[facing=east]",
+  'setblock ~6 ~7 ~-5 chest[facing=west]{Items:[{Slot:0b,id:"minecraft:raw_iron",count:32}]}',
+  "setblock ~6 ~6 ~-5 create:chute",
+  "fill ~8 ~ ~-7 ~8 ~7 ~-7 minecraft:spruce_log",
+  "fill ~8 ~ ~-3 ~8 ~7 ~-3 minecraft:spruce_log",
+  "fill ~8 ~7 ~-6 ~8 ~7 ~-4 minecraft:spruce_planks",
+  "setblock ~7 ~7 ~-5 minecraft:spruce_planks",
+  "setblock ~6 ~1 ~-7 create:shaft[axis=x]",
+  "setblock ~6 ~1 ~5 create:shaft[axis=x]",
+  "setblock ~7 ~1 ~-7 create:creative_motor[facing=west]",
+  "setblock ~6 ~1 ~6 create:chute",
+  "setblock ~6 ~ ~6 minecraft:chest[facing=west]",
+  "fill ~5 ~1 ~7 ~7 ~3 ~7 minecraft:glass",
+  "setblock ~7 ~2 ~6 minecraft:glass",
+  "setblock ~6 ~2 ~6 minecraft:oak_wall_sign[facing=west]",
+  "setblock ~6 ~2 ~7 minecraft:water",
+  "setblock ~6 ~2 ~8 create:encased_fan[facing=north]",
+  "setblock ~6 ~2 ~9 create:creative_motor[facing=north]",
+  "fill ~6 ~ ~8 ~6 ~1 ~9 create:andesite_casing",
+  "/tp @s ~ ~ ~ facing ~6 ~3 ~",
+  "/create adopt ~2 ~-1 ~-9 ~11 ~9 ~11",
+  "/create belt ~6 ~1 ~-7 ~6 ~1 ~5",
+  "/create motor ~7 ~1 ~-7 -16",
+  "/create motor ~7 ~4 ~-6 -32",
+  "/create motor ~5 ~4 ~-4 -32",
+  "/create motor ~6 ~2 ~9 128",
+]
+stop = [
+  "create clear ~2 ~ ~-9 ~11 ~9 ~11",
+  "forceload remove ~2 ~-9 ~11 ~11",
+]
+
+[[ask]]
+name = "Crushing"
+about = "Is the ore crushed between the wheels, and does it land on the belt?"
+answers = ["Yes", "It gets stuck", "It falls beside it"]
+
+[[ask]]
+name = "Washing"
+about = "Does the ore turn into iron nuggets on the belt?"
+answers = ["Yes", "No"]
+
+[[ask]]
+name = "Chest"
+about = "Do the nuggets arrive in the chest at the end?"
+answers = ["Yes", "No"]

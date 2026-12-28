@@ -1,0 +1,63 @@
+id = "harvester"
+name = "Create: harvester"
+about = "Radial harvester over a wheat field"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+A motor on the beam turns two long arms round over a wheat field. The harvesters on them cut the ripe wheat and plant it again. The chest in the middle turns with them and takes the wheat in. The field is made ripe again every 20 seconds.
+To look into the chest, answer the questions first and stop the test last.
+"""
+start = [
+  "forceload add ~2 ~-9 ~18 ~9",
+  "fill ~2 ~-1 ~-9 ~18 ~-1 ~9 minecraft:smooth_stone",
+  "fill ~2 ~ ~-9 ~18 ~6 ~9 minecraft:air",
+  "fill ~4 ~-1 ~-6 ~16 ~-1 ~-2 minecraft:farmland[moisture=7]",
+  "fill ~4 ~-1 ~2 ~16 ~-1 ~6 minecraft:farmland[moisture=7]",
+  "fill ~4 ~-1 ~-1 ~16 ~-1 ~1 minecraft:coarse_dirt",
+  "fill ~4 ~ ~-6 ~16 ~ ~-2 minecraft:wheat[age=7]",
+  "fill ~4 ~ ~2 ~16 ~ ~6 minecraft:wheat[age=7]",
+  "fill ~10 ~ ~-8 ~10 ~4 ~-8 minecraft:spruce_log",
+  "fill ~10 ~ ~8 ~10 ~4 ~8 minecraft:spruce_log",
+  "fill ~10 ~5 ~-8 ~10 ~5 ~8 minecraft:stripped_spruce_log[axis=z]",
+  "setblock ~10 ~4 ~ create:creative_motor[facing=down]",
+  "setblock ~10 ~3 ~ create:mechanical_bearing[facing=down]",
+  "setblock ~10 ~2 ~ create:andesite_casing",
+  "setblock ~10 ~1 ~ minecraft:chest[facing=west]",
+  "fill ~4 ~ ~ ~16 ~ ~ minecraft:spruce_planks",
+  "fill ~11 ~ ~1 ~16 ~ ~1 create:mechanical_harvester[facing=south]",
+  "fill ~4 ~ ~-1 ~9 ~ ~-1 create:mechanical_harvester[facing=north]",
+  "/tp @s ~ ~ ~ facing ~10 ~1 ~",
+  "/create adopt ~2 ~-1 ~-9 ~18 ~6 ~9",
+  "/create glue ~4 ~ ~-1 ~16 ~2 ~1",
+  "/create motor ~10 ~4 ~ 4",
+]
+stop = [
+  "create clear ~2 ~ ~-9 ~18 ~6 ~9",
+  "forceload remove ~2 ~-9 ~18 ~9",
+]
+
+[[every]]
+ticks = 400
+run = [
+  "fill ~4 ~ ~-6 ~16 ~ ~-2 minecraft:wheat[age=7]",
+  "fill ~4 ~ ~2 ~16 ~ ~6 minecraft:wheat[age=7]",
+]
+
+[[ask]]
+name = "Turning"
+about = "How do the arms turn?"
+answers = ["Smoothly", "In jumps", "Not at all"]
+
+[[ask]]
+name = "Harvest"
+about = "Is the wheat cut and planted again where the harvesters pass?"
+answers = ["Yes", "Cut, not planted", "Not cut"]
+
+[[ask]]
+name = "Wheat"
+about = "Does the wheat go into the machine, without lying around in the field?"
+answers = ["Yes", "It lies around", "I see none"]
+
+[[ask]]
+name = "Look"
+about = "Does it look right, with no gaps between its blocks?"
+answers = ["Yes", "Gaps or loose parts", "Blocks missing"]

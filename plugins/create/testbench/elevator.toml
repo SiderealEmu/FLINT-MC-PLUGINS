@@ -1,0 +1,68 @@
+id = "elevator"
+name = "Create: elevator"
+about = "Ride between three floors"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+The cabin goes by itself: up to the top, down to the middle, down to the ground, with a stop of a few seconds. Step in when it stands on the ground and ride along, and get out at a floor.
+"""
+start = [
+  "forceload add ~3 ~-3 ~12 ~3",
+  "fill ~3 ~-1 ~-3 ~12 ~-1 ~3 minecraft:smooth_stone",
+  "fill ~3 ~ ~-3 ~12 ~14 ~3 minecraft:air",
+  "fill ~11 ~ ~-2 ~11 ~12 ~2 minecraft:stone_bricks",
+  "setblock ~8 ~13 ~ create:elevator_pulley[facing=east]",
+  "setblock ~7 ~13 ~ create:creative_motor[facing=east]",
+  "fill ~9 ~13 ~ ~11 ~13 ~ minecraft:spruce_planks",
+  "fill ~7 ~ ~-1 ~9 ~ ~1 minecraft:spruce_planks",
+  "fill ~7 ~3 ~-1 ~9 ~3 ~1 minecraft:spruce_planks",
+  "fill ~7 ~1 ~-1 ~7 ~2 ~-1 minecraft:stripped_spruce_log",
+  "fill ~7 ~1 ~1 ~7 ~2 ~1 minecraft:stripped_spruce_log",
+  "fill ~9 ~1 ~-1 ~9 ~2 ~-1 minecraft:stripped_spruce_log",
+  "fill ~9 ~1 ~1 ~9 ~2 ~1 minecraft:stripped_spruce_log",
+  "setblock ~9 ~1 ~ create:redstone_contact[facing=east]",
+  "setblock ~10 ~1 ~ create:elevator_contact[facing=west]",
+  "setblock ~10 ~5 ~ create:elevator_contact[facing=west]",
+  "setblock ~10 ~9 ~ create:elevator_contact[facing=west]",
+  "fill ~3 ~4 ~-2 ~6 ~4 ~2 minecraft:smooth_stone",
+  "fill ~3 ~8 ~-2 ~6 ~8 ~2 minecraft:smooth_stone",
+  "fill ~3 ~ ~-2 ~3 ~7 ~-2 minecraft:stone_brick_wall",
+  "fill ~3 ~ ~2 ~3 ~7 ~2 minecraft:stone_brick_wall",
+  "scoreboard objectives add create_lift dummy",
+  "scoreboard players set step create_lift 0",
+  "/tp @s ~ ~ ~ facing ~8 ~2 ~",
+  "/create adopt ~3 ~-1 ~-3 ~12 ~14 ~3",
+  "/create glue ~7 ~ ~-1 ~9 ~3 ~1",
+  "/create motor ~7 ~13 ~ 64",
+  "/create start ~8 ~13 ~",
+]
+stop = [
+  "create clear ~3 ~ ~-3 ~12 ~14 ~3",
+  "scoreboard objectives remove create_lift",
+  "forceload remove ~3 ~-3 ~12 ~3",
+]
+
+[[every]]
+ticks = 160
+run = [
+  "scoreboard players add step create_lift 1",
+  "execute if score step create_lift matches 3 run scoreboard players set step create_lift 0",
+  "fill ~11 ~1 ~ ~11 ~9 ~ minecraft:stone_bricks replace minecraft:redstone_block",
+  "execute if score step create_lift matches 1 run setblock ~11 ~9 ~ minecraft:redstone_block",
+  "execute if score step create_lift matches 2 run setblock ~11 ~5 ~ minecraft:redstone_block",
+  "execute if score step create_lift matches 0 run setblock ~11 ~1 ~ minecraft:redstone_block",
+]
+
+[[ask]]
+name = "Cabin"
+about = "How does the cabin move?"
+answers = ["Smoothly", "In jumps", "Not at all"]
+
+[[ask]]
+name = "Floors"
+about = "Does it stop level with each floor?"
+answers = ["Yes", "Not quite level", "It misses floors"]
+
+[[ask]]
+name = "Riding"
+about = "How is it to ride in it?"
+answers = ["Good", "It shakes me", "I fall through", "I stay behind"]

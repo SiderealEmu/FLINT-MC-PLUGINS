@@ -1,0 +1,53 @@
+id = "clock"
+name = "Create: clock"
+about = "A clock face that shows the time"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+A clockwork bearing turns the two hands to the time of the game. The short dark hand shows the hours, the long light one the minutes: it goes round once in 50 seconds. Noon is when the sun stands highest.
+"""
+start = [
+  "forceload add ~3 ~-7 ~11 ~7",
+  "fill ~3 ~-1 ~-7 ~11 ~-1 ~7 minecraft:smooth_stone",
+  "fill ~3 ~ ~-7 ~11 ~13 ~7 minecraft:air",
+  "fill ~8 ~ ~-6 ~8 ~12 ~6 minecraft:stone_bricks",
+  "fill ~8 ~1 ~-5 ~8 ~11 ~5 minecraft:quartz_block",
+  "setblock ~8 ~11 ~ minecraft:black_concrete",
+  "setblock ~8 ~1 ~ minecraft:black_concrete",
+  "setblock ~8 ~6 ~5 minecraft:black_concrete",
+  "setblock ~8 ~6 ~-5 minecraft:black_concrete",
+  "setblock ~8 ~10 ~3 minecraft:black_concrete",
+  "setblock ~8 ~10 ~-3 minecraft:black_concrete",
+  "setblock ~8 ~2 ~3 minecraft:black_concrete",
+  "setblock ~8 ~2 ~-3 minecraft:black_concrete",
+  "setblock ~8 ~8 ~5 minecraft:black_concrete",
+  "setblock ~8 ~8 ~-5 minecraft:black_concrete",
+  "setblock ~8 ~4 ~5 minecraft:black_concrete",
+  "setblock ~8 ~4 ~-5 minecraft:black_concrete",
+  "setblock ~8 ~6 ~ create:clockwork_bearing[facing=west]",
+  "setblock ~9 ~6 ~ create:creative_motor[facing=west]",
+  "fill ~7 ~6 ~ ~7 ~8 ~ minecraft:dark_oak_planks",
+  "fill ~6 ~6 ~ ~6 ~10 ~ minecraft:birch_planks",
+  "/tp @s ~ ~ ~ facing ~8 ~6 ~",
+  "/create adopt ~3 ~-1 ~-7 ~11 ~13 ~7",
+  "/create glue ~7 ~6 ~ ~7 ~8 ~",
+  "/create glue ~6 ~6 ~ ~6 ~10 ~",
+]
+stop = [
+  "create clear ~3 ~ ~-7 ~11 ~13 ~7",
+  "forceload remove ~3 ~-7 ~11 ~7",
+]
+
+[[ask]]
+name = "Hands"
+about = "How does the long hand move?"
+answers = ["Smoothly", "In jumps", "Not at all"]
+
+[[ask]]
+name = "Way round"
+about = "Do the hands go round clockwise?"
+answers = ["Yes", "The other way"]
+
+[[ask]]
+name = "Time"
+about = "Does the short hand fit the time of day? (Morning: left half going up, noon: up, evening: right half)"
+answers = ["Yes", "No", "Not sure"]

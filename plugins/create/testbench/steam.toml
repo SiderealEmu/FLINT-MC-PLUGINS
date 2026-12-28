@@ -1,0 +1,59 @@
+id = "steam"
+name = "Create: steam engine"
+about = "Steam engines turn flywheels"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+A pump brings water into the tank, three blaze burners heat it, and two steam engines on the tank turn a shaft with a flywheel each. The whistle blows when you use the lever beside it.
+"""
+start = [
+  "forceload add ~2 ~-8 ~13 ~9",
+  "fill ~2 ~-1 ~-8 ~13 ~-1 ~9 minecraft:smooth_stone",
+  "fill ~2 ~ ~-8 ~13 ~8 ~9 minecraft:air",
+  "fill ~9 ~-1 ~-7 ~11 ~-1 ~-5 minecraft:water",
+  "setblock ~10 ~ ~-6 create:fluid_pipe",
+  "setblock ~10 ~1 ~-6 create:mechanical_pump[facing=up]",
+  "setblock ~10 ~2 ~-6 create:fluid_pipe",
+  "fill ~10 ~2 ~-5 ~10 ~2 ~-3 create:fluid_pipe",
+  "setblock ~11 ~1 ~-6 create:cogwheel[axis=y]",
+  "setblock ~11 ~ ~-6 create:creative_motor[facing=up]",
+  "fill ~9 ~1 ~-2 ~10 ~4 ~-1 create:fluid_tank",
+  "fill ~9 ~ ~-2 ~10 ~ ~-1 create:blaze_burner",
+  "setblock ~8 ~3 ~-1 create:steam_engine[facing=west]",
+  "setblock ~6 ~3 ~-1 create:shaft[axis=z]",
+  "setblock ~6 ~3 ~ create:shaft[axis=z]",
+  "setblock ~6 ~3 ~1 create:flywheel[axis=z]",
+  "setblock ~9 ~3 ~ create:steam_engine[facing=south]",
+  "setblock ~9 ~3 ~2 create:shaft[axis=x]",
+  "setblock ~10 ~3 ~2 create:shaft[axis=x]",
+  "setblock ~11 ~3 ~2 create:flywheel[axis=x]",
+  "setblock ~8 ~4 ~-2 create:steam_whistle[facing=west]",
+  "setblock ~7 ~4 ~-2 minecraft:stone_bricks",
+  "fill ~7 ~ ~-2 ~7 ~3 ~-2 minecraft:stone_brick_wall",
+  "setblock ~6 ~4 ~-2 minecraft:lever[face=wall,facing=west]",
+  "/tp @s ~ ~ ~ facing ~7 ~3 ~",
+  "/create adopt ~2 ~-1 ~-8 ~13 ~8 ~9",
+  "/create burner ~9 ~ ~-2 kindled",
+  "/create burner ~9 ~ ~-1 kindled",
+  "/create burner ~10 ~ ~-2 kindled",
+  "/create burner ~10 ~ ~-1 kindled",
+  "/create motor ~11 ~ ~-6 128",
+]
+stop = [
+  "create clear ~2 ~ ~-8 ~13 ~8 ~9",
+  "forceload remove ~2 ~-8 ~13 ~9",
+]
+
+[[ask]]
+name = "Flywheels"
+about = "Do both flywheels turn?"
+answers = ["Both", "Only one", "None"]
+
+[[ask]]
+name = "Whistle"
+about = "Does the whistle blow with steam while the lever is on?"
+answers = ["Yes", "Sound, no steam", "Steam, no sound", "Nothing"]
+
+[[ask]]
+name = "Look"
+about = "Do tank, pipes and burners look right?"
+answers = ["Yes", "No"]

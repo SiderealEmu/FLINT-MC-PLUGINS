@@ -1,0 +1,58 @@
+id = "brass"
+name = "Create: brass mixer"
+about = "A mixer melts copper and zinc"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+The belt on the left brings copper and zinc into a basin over a blaze burner. The mixer comes down and stirs, and brass ingots come out on the right and pile up on the depot at the end.
+"""
+start = [
+  "forceload add ~2 ~-9 ~10 ~8",
+  "fill ~2 ~-1 ~-9 ~10 ~-1 ~8 minecraft:smooth_stone",
+  "fill ~2 ~ ~-9 ~10 ~6 ~8 minecraft:air",
+  "setblock ~6 ~ ~ create:blaze_burner",
+  "setblock ~6 ~1 ~ create:basin",
+  "setblock ~6 ~3 ~ create:mechanical_mixer",
+  "setblock ~7 ~3 ~1 create:large_cogwheel[axis=y]",
+  "setblock ~7 ~2 ~1 create:creative_motor[facing=up]",
+  "fill ~7 ~ ~1 ~7 ~1 ~1 minecraft:spruce_log",
+  "fill ~6 ~ ~-7 ~6 ~ ~-1 create:andesite_casing",
+  "setblock ~6 ~1 ~-6 create:shaft[axis=x]",
+  "setblock ~6 ~1 ~-1 create:shaft[axis=x]",
+  "setblock ~7 ~1 ~-6 create:creative_motor[facing=west]",
+  "setblock ~6 ~1 ~-7 minecraft:smooth_stone",
+  'setblock ~6 ~2 ~-7 chest[facing=west]{Items:[{Slot:0b,id:"minecraft:copper_ingot",count:16},{Slot:1b,id:"minecraft:recovery_compass",count:16,components:{"minecraft:custom_data":{"flint:item":"create:zinc_ingot"}}}]}',
+  "setblock ~6 ~2 ~-6 create:andesite_funnel[facing=south]",
+  "setblock ~6 ~1 ~1 create:andesite_funnel[facing=south]",
+  "setblock ~6 ~ ~1 create:shaft[axis=x]",
+  "setblock ~6 ~ ~5 create:shaft[axis=x]",
+  "setblock ~5 ~ ~1 create:creative_motor[facing=east]",
+  "setblock ~6 ~ ~6 create:depot",
+  "/tp @s ~ ~ ~ facing ~6 ~2 ~",
+  "/create adopt ~2 ~-1 ~-9 ~10 ~6 ~8",
+  "/create belt ~6 ~1 ~-6 ~6 ~1 ~-1",
+  "/create belt ~6 ~ ~1 ~6 ~ ~5",
+  "/create extract ~6 ~1 ~1",
+  "/create burner ~6 ~ ~ kindled",
+  "/create motor ~7 ~2 ~1 32",
+  "/create motor ~7 ~1 ~-6 -32",
+  "/create motor ~5 ~ ~1 32",
+]
+stop = [
+  "create clear ~2 ~ ~-9 ~10 ~6 ~8",
+  "forceload remove ~2 ~-9 ~10 ~8",
+]
+
+[[ask]]
+name = "Mixer"
+about = "Does the mixer come down and stir?"
+answers = ["Yes", "No movement", "It looks wrong"]
+
+[[ask]]
+name = "Burner"
+about = "Is the blaze burner alight under the basin?"
+answers = ["Yes", "No"]
+
+[[ask]]
+name = "Brass"
+about = "Do brass ingots come out on the right and pile up on the depot?"
+answers = ["Yes", "They get stuck", "None come"]

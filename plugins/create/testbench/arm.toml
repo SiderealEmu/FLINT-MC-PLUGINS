@@ -1,0 +1,48 @@
+id = "arm"
+name = "Create: robot arms"
+about = "Two arms hand items round"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+Two mechanical arms pass gold ingots round between two depots, on and on.
+"""
+start = [
+  "forceload add ~2 ~-6 ~14 ~6",
+  "fill ~2 ~-1 ~-6 ~14 ~-1 ~6 minecraft:smooth_stone",
+  "fill ~2 ~ ~-6 ~14 ~5 ~6 minecraft:air",
+  "setblock ~8 ~ ~-3 create:depot",
+  "setblock ~8 ~ ~3 create:depot",
+  "setblock ~6 ~ ~ create:andesite_casing",
+  "setblock ~6 ~1 ~ create:mechanical_arm",
+  "setblock ~6 ~ ~1 create:creative_motor[facing=up]",
+  "setblock ~6 ~1 ~1 create:cogwheel[axis=y]",
+  "setblock ~10 ~ ~ create:andesite_casing",
+  "setblock ~10 ~1 ~ create:mechanical_arm",
+  "setblock ~10 ~ ~1 create:creative_motor[facing=up]",
+  "setblock ~10 ~1 ~1 create:cogwheel[axis=y]",
+  'summon minecraft:item ~8 ~1 ~-3 {Item:{id:"minecraft:gold_ingot",count:8}}',
+  "/tp @s ~ ~ ~ facing ~8 ~1 ~",
+  "/create adopt ~2 ~-1 ~-6 ~14 ~5 ~6",
+  "/create arm ~6 ~1 ~ take ~8 ~ ~-3 put ~8 ~ ~3",
+  "/create arm ~10 ~1 ~ take ~8 ~ ~3 put ~8 ~ ~-3",
+  "/create motor ~6 ~ ~1 64",
+  "/create motor ~10 ~ ~1 64",
+]
+stop = [
+  "create clear ~2 ~ ~-6 ~14 ~5 ~6",
+  "forceload remove ~2 ~-6 ~14 ~6",
+]
+
+[[ask]]
+name = "Arms"
+about = "Do items go from depot to depot, on and on?"
+answers = ["Yes", "They stop after a while", "No"]
+
+[[ask]]
+name = "Movement"
+about = "How do the items move between the depots?"
+answers = ["Smoothly", "In jumps", "Not at all"]
+
+[[ask]]
+name = "Look"
+about = "Can you see which arm carries what?"
+answers = ["Yes", "Hardly", "No"]

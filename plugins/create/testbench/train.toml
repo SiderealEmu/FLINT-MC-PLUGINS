@@ -1,0 +1,49 @@
+id = "train"
+name = "Create: train"
+about = "A train goes round between stations"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+A train goes round on the track between two stations and waits a few seconds at each. Step onto its flat car while it waits and ride along. It runs over whoever stands on the track.
+"""
+start = [
+  "forceload add ~3 ~-14 ~27 ~14",
+  "fill ~3 ~-1 ~-14 ~27 ~-1 ~14 minecraft:smooth_stone",
+  "fill ~3 ~ ~-14 ~27 ~6 ~14 minecraft:air",
+  "fill ~6 ~ ~-12 ~6 ~ ~12 create:track[facing=south]",
+  "fill ~24 ~ ~-12 ~24 ~ ~12 create:track[facing=south]",
+  "fill ~7 ~ ~-12 ~23 ~ ~-12 create:track[facing=east]",
+  "fill ~7 ~ ~12 ~23 ~ ~12 create:track[facing=east]",
+  "setblock ~7 ~ ~ create:track_station",
+  "setblock ~23 ~ ~ create:track_station",
+  "setblock ~6 ~1 ~-3 create:small_bogey[facing=south]",
+  "fill ~6 ~1 ~-2 ~6 ~1 ~ create:railway_casing",
+  "setblock ~6 ~1 ~1 create:small_bogey[facing=south]",
+  "setblock ~6 ~2 ~1 create:controls[facing=south]",
+  'setblock ~6 ~2 ~-3 barrel[facing=up]{Items:[{Slot:0b,id:"minecraft:coal",count:64}]}',
+  "/tp @s ~ ~ ~ facing ~5 ~1 ~",
+  "/create adopt ~3 ~-1 ~-14 ~27 ~6 ~14",
+  "/create glue ~6 ~1 ~-3 ~6 ~2 ~1",
+  "/create station ~7 ~ ~ name Near",
+  "/create station ~23 ~ ~ name Far",
+  "/create station ~7 ~ ~ assemble",
+  "/create station ~7 ~ ~ schedule 4 Far, Near",
+]
+stop = [
+  "create clear ~3 ~ ~-14 ~27 ~6 ~14",
+  "forceload remove ~3 ~-14 ~27 ~14",
+]
+
+[[ask]]
+name = "Round"
+about = "Does the train go round and stop at both stations?"
+answers = ["Yes", "It stands still", "It stops at one"]
+
+[[ask]]
+name = "Curves"
+about = "How does it go through the corners?"
+answers = ["Good", "It jumps", "It leaves the track"]
+
+[[ask]]
+name = "Riding"
+about = "How is it to stand on it while it moves?"
+answers = ["Good", "It shakes me", "I fall through", "I stay behind"]

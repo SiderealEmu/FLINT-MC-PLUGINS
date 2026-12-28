@@ -70,7 +70,8 @@ fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outc
 ```
 
 Send it in `enable` too, for when only your plugin is reloaded. Its commands can be your
-plugin's own (`"/myplugin show"`).
+plugin's own (`"/myplugin show"`). Such a command runs only after everything else in `start`, `stop` or
+`every`, as Flint holds it back until Test Bench is done with its turn.
 
 ## Testing
 

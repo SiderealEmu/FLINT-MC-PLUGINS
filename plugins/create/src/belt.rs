@@ -295,6 +295,17 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
     Ok(())
 }
 
+/// Lays a belt between two shafts without an item in hand (rig.rs).
+pub fn lay(c: &mut Create, first: Key, second: Key) -> Result<(), &'static str> {
+    let shaft = |k: &Key| c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Shaft);
+    if first == second || !shaft(&first) || !shaft(&second) {
+        return Err("it goes from one shaft to another");
+    }
+    can_connect(c, first, second)?;
+    create(c, first, second);
+    Ok(())
+}
+
 /// `BeltConnectorItem.createBelts`.
 fn create(c: &mut Create, start: Key, end: Key) {
     let dim = start.0;

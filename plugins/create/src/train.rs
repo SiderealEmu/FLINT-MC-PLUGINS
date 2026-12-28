@@ -718,9 +718,16 @@ fn disassemble(c: &mut Create, id: i32) -> bool {
 
 /// Puts every train down (when the plugin stops).
 pub fn land_all(c: &mut Create) {
+    land_where(c, &|_| true);
+}
+
+/// Puts down the trains whose first carriage is in some place.
+pub fn land_where(c: &mut Create, there: &dyn Fn(&Location) -> bool) {
     let ids: Vec<i32> = c.trains.keys().copied().collect();
     for id in ids {
-        disassemble(c, id);
+        if server::get_structure(id).is_some_and(|s| there(&s.at)) {
+            disassemble(c, id);
+        }
     }
 }
 

@@ -1,0 +1,53 @@
+id = "drill"
+name = "Create: tunnel drill"
+about = "Nine drills bore through rock"
+look = """
+Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
+A mechanical piston pushes nine drills through a wall of rock with ores in it. Once they are through, use the lever on the machine: it pulls the drills back, and you can look at what they brought in the barrel on top of them. Use it again to push them out.
+"""
+start = [
+  "forceload add ~2 ~-14 ~10 ~13",
+  "fill ~2 ~-1 ~-14 ~10 ~-1 ~13 minecraft:smooth_stone",
+  "fill ~2 ~ ~-14 ~10 ~5 ~13 minecraft:air",
+  "fill ~6 ~1 ~-12 ~6 ~1 ~-3 create:piston_extension_pole[facing=south]",
+  "setblock ~6 ~1 ~-2 create:sticky_mechanical_piston[facing=south]",
+  "fill ~6 ~ ~-12 ~6 ~ ~-2 create:andesite_casing",
+  "setblock ~5 ~1 ~-2 create:gearshift[axis=x]",
+  "setblock ~4 ~1 ~-2 create:creative_motor[facing=east]",
+  "setblock ~5 ~2 ~-2 minecraft:lever[face=floor,facing=west]",
+  "fill ~5 ~ ~-1 ~7 ~2 ~-1 create:andesite_casing",
+  "setblock ~6 ~2 ~-1 minecraft:barrel[facing=up]",
+  "fill ~5 ~ ~ ~7 ~2 ~ create:mechanical_drill[facing=south]",
+  "fill ~5 ~ ~2 ~8 ~3 ~9 minecraft:stone",
+  "fill ~5 ~1 ~4 ~6 ~2 ~4 minecraft:iron_ore",
+  "fill ~6 ~ ~6 ~7 ~1 ~6 minecraft:coal_ore",
+  "fill ~5 ~2 ~7 ~6 ~2 ~8 minecraft:copper_ore",
+  "/tp @s ~ ~ ~ facing ~6 ~1 ~",
+  "/create adopt ~2 ~-1 ~-14 ~10 ~5 ~13",
+  "/create glue ~5 ~ ~-1 ~7 ~2 ~",
+  "/create motor ~4 ~1 ~-2 32",
+]
+stop = [
+  "create clear ~2 ~ ~-14 ~10 ~5 ~13",
+  "forceload remove ~2 ~-14 ~10 ~13",
+]
+
+[[ask]]
+name = "Drilling"
+about = "Do the drills bore a tunnel through the rock?"
+answers = ["Yes", "They stop at it", "They pass through it"]
+
+[[ask]]
+name = "Barrel"
+about = "Are cobblestone and ores in the barrel?"
+answers = ["Yes", "They lie around", "I see none"]
+
+[[ask]]
+name = "Lever"
+about = "Does the lever pull them back and push them out again?"
+answers = ["Yes", "Only back", "No"]
+
+[[ask]]
+name = "Movement"
+about = "How do the drills move?"
+answers = ["Smoothly", "In jumps", "Not at all"]
