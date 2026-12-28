@@ -1,0 +1,27 @@
+name = "Tidy"
+summary = "Sorts your inventory and your chests"
+about = """
+Stacks that belong together are joined, and everything lies in the order of the creative inventory: blocks first, then tools, food and the rest, and the things of plugins at the end. Your hotbar, your armour and your other hand stay as they are.
+"""
+adds = [
+  "One quick move that sorts, in your inventory and in chests",
+  "/sort for your inventory, and /sort chest for the chest you opened last",
+  "If you like: an inventory that sorts itself, and chests that are sorted when you close them",
+]
+start = """
+Open your inventory or a chest, pick up a whole stack and put it straight back where it was. That sorts what it lies in.
+On a touch screen use /sort, or the menu.
+/sort menu has everything as buttons, with a switch for each way to sort. Your choice is kept.
+Chests, barrels, shulker boxes and ender chests can be sorted.
+"""
+owner = "plugins/tidy/config.toml says what is on for players who have not chosen for themselves."
+
+[[open]]
+name = "Sort my bag"
+about = "Everything but your hotbar, at once"
+command = "sort"
+
+[[open]]
+name = "Sorting"
+about = "Sort a chest, or switch it to automatic"
+command = "sort menu"
