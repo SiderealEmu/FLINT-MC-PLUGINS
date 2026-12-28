@@ -557,7 +557,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.47"
+version = "0.1.48"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -1100,6 +1100,17 @@ dependencies = [
  "impact",
  "panels",
  "worlds",
+]
+
+[[package]]
+name = "tidy"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.152.0",
+ "impact",
+ "panels-152",
+ "serde",
+ "toml",
 ]
 
 [[package]]

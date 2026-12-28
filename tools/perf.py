@@ -509,6 +509,13 @@ def essentials(s):
         s.go_on(b, says(f"home h{i}", "balance", f"warp w{i}", "homes", "kits", "near", wait=0.35))
 
 
+def tidy(s):
+    """Beside everybody who walks and builds, two sort a mess over and over."""
+    everyday(s)
+    for _ in range(2):
+        s.go_on(s.player(), says("item replace entity @s inventory.5 with stone 9", "item replace entity @s inventory.13 with bread 3", "sort"))
+
+
 def farsight(s):
     """Two look through a weaker spyglass, put it down and set it to another strength, and one zooms without."""
     everyday(s)
@@ -1195,6 +1202,7 @@ SCENES = {
     "seasons": (seasons, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
+    "tidy": (tidy, FLAT, []),
     "waystones": (waystones, FLAT, []),
     "wilderkin": (wilderkin, FLAT, []),
     "pastimes": (pastimes, FLAT, []),
