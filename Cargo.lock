@@ -1016,7 +1016,7 @@ dependencies = [
 
 [[package]]
 name = "skywright"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "dims-115",
  "feats-115",

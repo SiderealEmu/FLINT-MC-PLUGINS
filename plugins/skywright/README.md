@@ -124,6 +124,8 @@ replaces the ship that left from there.
 ## Commands and permissions
 
 - `/ship info`, `/ship dock`, `/ship name <name>`, `/ship list` (operators), `/ship give`.
+- For operators: `/ship ready <x> <y> <z> <name>` names the ship on that helm and fills her fires, and
+  `/ship scrap <name>` takes all ships of a name away for good, in the air or docked.
 - `skywright.fly` (everyone by default, needed to place or ring a harbour bell too) and `skywright.give` (level 2).
 
 ### Advancements
@@ -153,3 +155,6 @@ A new world on the same server begins without the ships of the old one. They com
 
 `cargo test -p skywright` checks hulls and flight. `tools/skywright_bot.py` flies a ship on
 a running server.
+
+`testbench/airship.toml` is a ready ship to fly around, as a test for the plugin
+[Test Bench](../testbench). `tools/skywright_look_bot.py` checks it.

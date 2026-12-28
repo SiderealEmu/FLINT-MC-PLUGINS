@@ -39,6 +39,9 @@ const BLADES_OUT: f64 = 10.5 / 16.0;
 /// How far wheels lift a ship in a tick as they climb a step.
 const STEP: f64 = 0.25;
 
+/// A ship to fly around, which the plugin Test Bench builds.
+const LOOK: &str = include_str!("../testbench/airship.toml");
+
 struct Shown {
     entity: i32,
     at: Cell,
@@ -700,6 +703,84 @@ impl Skywright {
         self.ships.push(ship);
         self.open.clear();
         Ok(())
+    }
+
+    // ---------- ships to try out ----------
+
+    /// Makes the ship on a helm ready to go (`/ship ready`): a name, and full fires.
+    fn ready(&mut self, helm: BlockPos, name: &str) -> Result<String, String> {
+        if id(&server::get_block(helm)) != blocks::HELM {
+            return Err("There is no helm.".into());
+        }
+        let mut hull = self.survey(helm)?;
+        for b in hull.iter_mut().filter(|b| matches!(id(&b.state), blocks::EMBER_BOX | blocks::CLATTER_ENGINE)) {
+            b.charge = FUEL_FULL;
+            let s = store::spot(&world::block_at(helm, b.at));
+            self.charges.insert(s, b.charge);
+            store::set_charge(s, b.charge);
+        }
+        self.mark(store::spot(&helm), name);
+        Ok(report(&Rig::of(&hull), &hull))
+    }
+
+    /// Takes all ships of a name away for good (`/ship scrap`), in the air or docked, with what is in
+    /// them. How many there were, and how many docked ones are too far away.
+    fn scrap(&mut self, name: &str) -> (usize, usize) {
+        let (mut gone, mut far) = (0, 0);
+        while let Some(i) = self.ships.iter().position(|s| s.name == name) {
+            let mut ship = self.ships.remove(i);
+            ship.lift(usize::MAX);
+            let aboard: Vec<i32> = ship.crew.keys().chain(ship.walkers.keys()).copied().collect();
+            for p in aboard.into_iter().filter_map(server::get_player) {
+                server::dismount(p.id);
+                p.add_effect("slow_falling", 30, 0);
+            }
+            ship.hide();
+            if let Err(e) = store::delete_ship(ship.id) {
+                warn!("ship {} is not deleted: {e}", ship.id);
+            }
+            gone += 1;
+        }
+        let docked: Vec<Spot> = self.marks.iter().filter(|(_, n)| *n == name).map(|(s, _)| *s).collect();
+        for s in docked {
+            let helm = BlockPos::in_dimension(world::dimension(s.0), s.1, s.2, s.3);
+            if !server::is_loaded(helm) {
+                far += 1;
+                continue;
+            }
+            if id(&server::get_block(helm)) == blocks::HELM
+                && let Ok(mut hull) = self.survey(helm)
+            {
+                hull.sort_by_key(|b| (blocks::lift_order(&b.state), b.at[1]));
+                for b in &hull {
+                    let at = world::block_at(helm, b.at);
+                    let _ = server::set_block(at, "minecraft:air");
+                    let s = store::spot(&at);
+                    if self.charges.remove(&s).is_some() {
+                        self.unsaved.remove(&s);
+                        store::drop_charge(s);
+                    }
+                    self.unmark(s);
+                }
+                gone += 1;
+            }
+            self.unmark(s);
+            // (Else she would come back after a crash.)
+            let same = |m: &Moored| store::spot(&BlockPos::in_dimension(m.dimension, m.at.helm[0], m.at.helm[1], m.at.helm[2])) == s;
+            while let Some(n) = self.moored.iter().position(same) {
+                let _ = store::delete_ship(self.moored.remove(n).id);
+            }
+        }
+        self.open.clear();
+        (gone, far)
+    }
+
+    /// What `/ship scrap <name>` answers.
+    fn scrapped(&mut self, name: &str) -> String {
+        match self.scrap(name) {
+            (n, 0) => format!("§7{n} ships called {name} are gone."),
+            (n, far) => format!("§7{n} ships called {name} are gone, {far} docked too far away."),
+        }
     }
 
     // ---------- docking ----------
@@ -1641,6 +1722,7 @@ impl Plugin for Skywright {
         server::hear_changes(&[ChangeRule::before(store::KEPT).with_turns(), ChangeRule::after(store::KEPT).with_turns()])?;
         server::follow_blocks(&store::KEPT, false)?;
         server::schedule(1, 1);
+        server::publish("testbench:test", LOOK);
         info!("Skywright is ready: {} ships in the air", me.ships.len());
         Ok(me)
     }
@@ -1717,6 +1799,7 @@ impl Plugin for Skywright {
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
         match topic.as_str() {
             "create:speed" => self.shaft_turns(&payload),
+            "testbench:tests?" => server::publish("testbench:test", LOOK),
             "skywright:cast_off" => match course::order(&payload) {
                 Some(o) => {
                     if let Err(e) = self.cast_off(o) {
@@ -2021,6 +2104,11 @@ impl Plugin for Skywright {
             server::reply(&format!("§7{} ships in the air", me.ships.len()));
         };
         let CommandSender::Player(p) = sender else {
+            if args.len() > 1 && args[0] == "scrap" {
+                let said = self.scrapped(&args[1..].join(" "));
+                server::reply(&said);
+                return Outcome::Allow;
+            }
             list(self);
             return Outcome::Allow;
         };
@@ -2043,6 +2131,27 @@ impl Plugin for Skywright {
                 None => server::reply("§cOnly whoever is at the helm can name a ship."),
             },
             Some("list") if p.op_level >= 2 => list(self),
+            Some("scrap") if p.op_level >= 2 && args.len() > 1 => {
+                let said = self.scrapped(&args[1..].join(" "));
+                server::reply(&said);
+            }
+            // `/ship ready <x> <y> <z> <name>`, where `~2` counts from the block the player is in.
+            Some("ready") if p.op_level >= 2 && args.len() > 4 => {
+                let l = &p.location;
+                let at: Vec<i32> = args[1..4]
+                    .iter()
+                    .zip([l.x, l.y, l.z])
+                    .filter_map(|(w, from)| match w.strip_prefix('~') {
+                        Some(n) => Some(from.floor() as i32 + if n.is_empty() { 0 } else { n.parse::<i32>().ok()? }),
+                        None => w.parse().ok(),
+                    })
+                    .collect();
+                let &[x, y, z] = &at[..] else { return Outcome::Cancel };
+                match self.ready(BlockPos::in_dimension(l.dimension, x, y, z), &args[4..].join(" ")) {
+                    Ok(how) => server::reply(&how),
+                    Err(e) => server::reply(&format!("§c{e}")),
+                }
+            }
             Some("give") => {
                 if !p.has_permission(GIVE) {
                     server::reply("§cYou may not hand out parts (that takes the permission skywright.give).");
