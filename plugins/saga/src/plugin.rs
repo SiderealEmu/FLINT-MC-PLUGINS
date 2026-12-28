@@ -892,7 +892,7 @@ impl Saga {
             if lines.is_empty() {
                 p.clear_sidebar();
             } else {
-                p.set_sidebar("§6The Long Quiet", &lines.iter().map(String::as_str).collect::<Vec<_>>());
+                p.set_sidebar(crate::content::BOARD, &lines.iter().map(String::as_str).collect::<Vec<_>>());
             }
             self.boards.insert(p.id, lines);
         }
