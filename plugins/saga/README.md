@@ -94,6 +94,12 @@ Maren alone at first, ten of them in the end. They cannot be hurt. (`src/guard.r
 * What a player struck and one of them ended counts for the player's quests. What they kill alone does not.
 * `defended = false` under `[village]` in `config.toml` turns it off.
 
+## The board at the side of the screen
+
+It is a scoreboard, and Bedrock shows a score beside each line, which only keeps the lines in order. The pack for
+Bedrock (`assets/ui/scoreboards.json`) hides the scores while the title is ours, so a server's own scoreboards keep
+theirs. Java shows none.
+
 ## What is there to see
 
 What somebody speaks of is in the world, not only in the text: the pan with the dent, the row of coats,
