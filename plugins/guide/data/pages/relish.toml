@@ -15,6 +15,6 @@ It is on already. Hold some bread when you are hungry and watch the hunger bar.
 """
 owner = "plugins/relish/config.toml: the new pictures, the lines under a food's name and the signs on the bars can each be switched off."
 [[open]]
-name = "How well fed am I?"
+name = "My hunger"
 about = "Hunger, saturation and health in numbers"
 command = "relish"

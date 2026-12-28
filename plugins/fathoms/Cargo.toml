@@ -1,6 +1,6 @@
 [package]
 name = "fathoms"
-version = "0.1.11"
+version = "0.1.12"
 edition = "2024"
 description = "Fathoms for Flint: nine sea biomes, sea animals and monsters, two bosses, diving gear and places under the sea"
 authors = ["Flint MC plugins"]
@@ -16,6 +16,7 @@ crowd = { package = "crowd-129", path = "newer/crowd" }
 dims = { package = "dims-129", path = "newer/dims" }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "07d9d57449c5e6a9a28fdbefeebfb9b18bbf01a8" }
 panels = { package = "panels-129", path = "newer/panels" }
+peril = { workspace = true }
 seas = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 sight = { package = "sight-129", path = "newer/sight" }

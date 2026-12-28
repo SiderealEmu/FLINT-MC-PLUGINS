@@ -10,6 +10,7 @@ use crate::species::{self, SOARS, SPECIES};
 use crate::wild::{BEAT, Wild, bitten};
 use crate::world::*;
 use flint_plugin::prelude::*;
+use peril::Peril;
 use std::collections::HashMap;
 
 /// What is to be done a little later.
@@ -148,6 +149,7 @@ impl Plugin for Wilderkin {
         server::schedule(BEAT as u32, BEAT as u32);
         server::publish("seasons:ask", "");
         server::publish("tempest:ask", "");
+        server::publish(peril::ASK, "");
         LOOKS.iter().for_each(|t| server::publish("testbench:test", t));
         server::publish("saga:quests", QUESTS);
         Ok(Wilderkin { wild: Wild::new(cfg, server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(7, |t| t.as_nanos() as u64)), sky: Sky::default(), notes: Notes::default(), later: Vec::new(), used: HashMap::new(), riders: HashMap::new(), wings: None })
@@ -167,6 +169,10 @@ impl Plugin for Wilderkin {
 
     fn on_message(&mut self, from: String, topic: String, payload: String) -> Outcome {
         let read = match topic.as_str() {
+            peril::TOPIC => {
+                self.wild.peril.hear(&payload);
+                Ok(())
+            }
             "seasons:now" => self.sky.seasons(&payload),
             "tempest:storms" => self.sky.storms(&payload),
             "saga:quests?" => {
@@ -189,6 +195,7 @@ impl Plugin for Wilderkin {
         match id.as_str() {
             "seasons" => self.sky.no_seasons(),
             "tempest" => self.sky.no_storms(),
+            "saga" => self.wild.peril = Peril::default(),
             _ => {}
         }
         Outcome::Allow

@@ -1,7 +1,8 @@
-//! The people of the Hearth do not stand by. When a monster comes near, whoever can fight
-//! (`defends` in the story) goes for it, turns it away from the players, and walks back to
-//! where they stood. They cannot be hurt, so they never win a player's fight for them: of a
-//! `[[stand]]` and of anything strong they leave the last quarter to the players.
+//! The people of the Hearth do not stand by. When a monster comes near, or a wild animal goes
+//! for a player, whoever can fight (`defends` in the story) goes for it, turns it away from the
+//! players, and walks back to where they stood. They cannot be hurt, so they never win a
+//! player's fight for them: of a `[[stand]]` and of any strong monster they leave the last
+//! quarter to the players.
 
 use crate::fights::{Fights, can_fight, sound};
 use crate::goal::like;
@@ -27,6 +28,10 @@ const LEFT_ALONE: u64 = 300;
 const HELD: u64 = 30;
 /// Ticks between two things they call out.
 const BREATH: u64 = 1200;
+/// Ticks after which an animal that is after nobody any more is let go, if it is this far from
+/// every player. A boar next to one only takes a breath.
+const CALM: u64 = 30;
+const AWAY: f64 = 12.0;
 /// Healthier than this is strong.
 const STRONG: f32 = 60.0;
 
@@ -37,6 +42,23 @@ const MONSTERS: [&str; 24] = [
 ];
 /// These only when a player has made them angry.
 const TOUCHY: [&str; 6] = ["enderman", "zombified_piglin", "piglin", "piglin_brute", "hoglin", "zoglin"];
+/// Animals of the game that can turn on a player.
+const ANIMALS: [&str; 10] = ["wolf", "polar_bear", "bee", "llama", "panda", "dolphin", "fox", "goat", "rabbit", "nautilus"];
+
+/// Whether something is an animal: it is an enemy only for as long as it is after somebody.
+fn is_animal(kind: &str) -> bool {
+    match kind.split_once(':') {
+        Some(("minecraft", k)) => ANIMALS.contains(&k),
+        Some(("wilderkin", _)) => true,
+        _ => false,
+    }
+}
+
+/// Whether an animal is somebody's, by its saved data: a pet or a mount of the game, or a friend
+/// from Wilderkin.
+fn is_somebodys(data: &str) -> bool {
+    data.contains("Owner:") || data.contains("friend:")
+}
 
 /// Whether something is an enemy, by what it is, its name, and whether it is after a player.
 fn is_foe(kind: &str, named: bool, after: impl FnOnce() -> bool) -> bool {
@@ -44,6 +66,7 @@ fn is_foe(kind: &str, named: bool, after: impl FnOnce() -> bool) -> bool {
         // One with a name may be somebody's pet.
         Some(("minecraft", k)) if MONSTERS.contains(&k) => !named || after(),
         Some(("minecraft", k)) if TOUCHY.contains(&k) => after(),
+        _ if is_animal(kind) => after(),
         Some(("minecraft" | "townsfolk", _)) => false,
         _ => after(),
     }
@@ -65,6 +88,8 @@ struct Duty {
     /// When the next blow falls, and when the last one did.
     next: u64,
     last: u64,
+    /// When the animal they went for was last seen to be after somebody.
+    wild: u64,
     /// Where they last were when they got on, and when.
     came: (Location, u64),
 }
@@ -124,7 +149,7 @@ impl Guards {
             .into_iter()
             .filter(|e| e.health > 0.0 && e.kind != "minecraft:player")
             .filter(|e| is_foe(&like(&e.kind), e.name.is_some() && !fights.is_ours(e.id), || server::attack_target(e.id).is_some_and(|t| players.iter().any(|p| p.id == t))))
-            .filter(|e| wanted(e, fights))
+            .filter(|e| wanted(e, fights) && !(is_animal(&e.kind) && server::entity_data(e.id).is_some_and(|d| is_somebodys(&d))))
             .collect();
         // The ones next to a player first.
         let danger = |e: &Entity| players.iter().filter(|p| can_fight(p) && p.location.dimension == e.location.dimension).map(|p| p.location.distance(&e.location)).fold(f64::MAX, f64::min);
@@ -142,7 +167,7 @@ impl Guards {
             if !self.on.contains_key(&guard) {
                 rouse(guard, &does.with);
             }
-            self.on.insert(guard, Duty { person: who.to_string(), post, does: does.clone(), foe: Some(foe), next: now + 6, last, came: (from, now) });
+            self.on.insert(guard, Duty { person: who.to_string(), post, does: does.clone(), foe: Some(foe), next: now + 6, last, wild: now, came: (from, now) });
             self.turn += 1;
             if now >= self.quiet_until && !does.says.is_empty() {
                 self.quiet_until = now + BREATH;
@@ -185,6 +210,15 @@ impl Guards {
                 d.foe = Some(-1);
                 continue;
             }
+            if is_animal(&foe.kind) {
+                if server::attack_target(foe.id).is_some() {
+                    d.wild = now;
+                } else if now > d.wild + CALM && !server::online_players().iter().any(|p| can_fight(p) && p.location.dimension == foe.location.dimension && p.location.distance(&foe.location) < AWAY) {
+                    // It has had enough, and may go.
+                    d.foe = Some(-1);
+                    continue;
+                }
+            }
             let _ = server::look_at(id, spot(&foe.location.offset(0.0, 1.0, 0.0)));
             let far = me.location.distance(&foe.location);
             let shoots = d.does.shoots && SHOT.contains(&far) && sees(id, &me.location, &foe, true);
@@ -207,7 +241,7 @@ impl Guards {
             if now < d.next || !shoots && (far > REACH || !sees(id, &me.location, &foe, false)) {
                 continue;
             }
-            let leave = fights.is_ours(foe.id) || foe.max_health > STRONG;
+            let leave = is_left(&foe, fights.is_ours(foe.id));
             let hurts = blow(d.does.damage, like(&foe.kind) == "minecraft:creeper", foe.health, foe.max_health, leave);
             d.next = now + if shoots { 30 } else { 16 };
             d.last = now;
@@ -240,6 +274,12 @@ fn spot(l: &Location) -> Vec3 {
     Vec3::new(l.x, l.y, l.z)
 }
 
+/// Whether they leave the end of it to the players: of what the story sends, and of anything
+/// strong but an animal, which nobody has to win against.
+fn is_left(e: &Entity, ours: bool) -> bool {
+    ours || e.max_health > STRONG && !is_animal(&e.kind)
+}
+
 /// Whether there is something for them to do about it.
 fn wanted(e: &Entity, fights: &Fights) -> bool {
     let ours = fights.stand_of(e.id);
@@ -247,7 +287,7 @@ fn wanted(e: &Entity, fights: &Fights) -> bool {
     if ours == Some("drill") {
         return false;
     }
-    if (ours.is_some() || e.max_health > STRONG) && e.health <= e.max_health * 0.26 {
+    if is_left(e, ours.is_some()) && e.health <= e.max_health * 0.26 {
         return false;
     }
     // One in a boat or a cart was put there by somebody.
@@ -303,8 +343,12 @@ mod tests {
         assert!(is_foe("minecraft:zombie", true, || true));
         assert!(!is_foe("minecraft:enderman", false, || false));
         assert!(is_foe("minecraft:enderman", false, || true));
-        for friend in ["minecraft:iron_golem", "minecraft:wolf", "minecraft:cow", "minecraft:villager", "townsfolk:grd_plains"] {
+        for friend in ["minecraft:iron_golem", "minecraft:cow", "minecraft:villager", "townsfolk:grd_plains"] {
             assert!(!is_foe(friend, false, || true), "{friend}");
+        }
+        for animal in ["minecraft:wolf", "minecraft:polar_bear", "wilderkin:boar"] {
+            assert!(is_foe(animal, false, || true), "{animal} attacks");
+            assert!(!is_foe(animal, false, || false), "{animal} is quiet");
         }
         assert!(is_foe("saga:hushed", false, || true));
         assert!(!is_foe("saga:hushed", false, || false));

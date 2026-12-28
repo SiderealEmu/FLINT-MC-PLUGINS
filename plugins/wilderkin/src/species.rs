@@ -19,6 +19,17 @@ pub enum Nature {
     Hunter(f32, When),
 }
 
+impl Nature {
+    /// How much more or less often such a one comes where the land is to be this dangerous.
+    pub fn share(self, peril: f64) -> f64 {
+        match self {
+            Nature::Hunter(..) => peril,
+            Nature::Proud(_) => peril.min(1.0),
+            Nature::Calm | Nature::Shy(_) | Nature::Bold => 1.0,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum When {
     Always,
@@ -1839,6 +1850,13 @@ pub fn of(kind: &str) -> Option<&'static Species> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_those_that_go_at_players_mind_how_calm_it_is_to_be() {
+        assert_eq!([0.25, 1.0, 2.0].map(|p| Nature::Hunter(9.0, When::Always).share(p)), [0.25, 1.0, 2.0]);
+        assert_eq!([0.25, 1.0, 2.0].map(|p| Nature::Proud(9.0).share(p)), [0.25, 1.0, 1.0]);
+        assert_eq!([0.25, 1.0, 2.0].map(|p| Nature::Calm.share(p)), [1.0; 3]);
+    }
     use std::collections::HashSet;
 
     #[test]

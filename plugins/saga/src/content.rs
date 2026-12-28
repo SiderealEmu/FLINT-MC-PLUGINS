@@ -10,6 +10,10 @@ pub const LANTERN: &str = "saga:lantern";
 pub const RIBBON: &str = "saga:name_ribbon";
 pub const PAGE: &str = "saga:page";
 pub const RECKONING: &str = "saga:reckoning";
+/// The title of the board at the side of the screen.
+pub const BOARD: &str = "§6The Long Quiet";
+/// Bedrock puts a line's score beside it. This hides the scores under that title, and no others.
+const BOARD_UI: &str = include_str!("../assets/ui/scoreboards.json");
 
 macro_rules! pictures {
     ($dir:literal: $($name:literal)*) => {
@@ -118,6 +122,7 @@ pub fn content() -> Content {
     for (name, nbt) in BUILDINGS {
         c = c.world_file(&format!("saga/structure/{name}.nbt"), nbt);
     }
+    c = c.bedrock_file("ui/scoreboards.json", BOARD_UI);
     // The last place looks like the End, but no dragon and no endermen come to it.
     c = c.world_file("saga/dimension_type/unwritten.json", include_bytes!("../data/worldgen/type.json"));
     c.world_file("saga/worldgen/biome/unwritten.json", include_bytes!("../data/worldgen/biome.json"))
@@ -126,6 +131,13 @@ pub fn content() -> Content {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_board_without_numbers_is_ours() {
+        let ui: serde_json::Value = serde_json::from_str(BOARD_UI).unwrap();
+        let shown = ui["scoreboard_sidebar_score"]["bindings"][2]["source_property_name"].as_str().unwrap();
+        assert!(shown.contains(&format!("'{}'", BOARD.trim_start_matches("§6"))), "{shown}");
+    }
 
     #[test]
     fn every_building_has_its_plan() {

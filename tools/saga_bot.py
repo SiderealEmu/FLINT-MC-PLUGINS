@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, build, late. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late, calm (also with uniquemobs.wasm). All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -790,6 +790,63 @@ def guard2(p):
     p.run("gamerule spawn_mobs true")
 
 
+def animals(p):
+    """The people of the Hearth help against wild animals that go for a player, and leave the others alone."""
+    x, y, z, maren, where, held, far, left, ground, summon, playing = at_the_fire(p)
+    post = where()
+
+    def fight(tag, secs=45):
+        armed, end = False, time.time() + secs
+        while time.time() < end and left(tag):
+            armed |= "iron_sword" in held()
+            p.op.pump(0.4)
+        return armed
+
+    # Quiet ones, and a tame one that is after a player.
+    p.run("gamemode survival")
+    p.run("effect give SagaOp resistance 600 4 true")
+    summon("polar_bear", 9, 12, "quiet")
+    summon("wolf", 7, 9, "quiet")
+    summon("wolf", 10, 9, "tame", "Owner:[I;1,2,3,4]")
+    p.run("damage @e[tag=tame,limit=1] 1 minecraft:player_attack by SagaOp", 0.1)
+    armed, end = False, time.time() + 10
+    while time.time() < end:
+        armed |= "iron_sword" in held()
+        p.op.pump(0.4)
+    expect(left("quiet") == 2 and left("tame") == 1 and not armed, f"quiet animals and tame ones are left alone ({left('quiet')}, {left('tame')}, sword {armed})")
+    p.run("kill @e[tag=quiet]")
+    p.run("kill @e[tag=tame]")
+    for kind in ("polar_bear", "wolf"):
+        summon(kind, 9, 9, kind)
+        p.run(f"damage @e[tag={kind},limit=1] 1 minecraft:player_attack by SagaOp", 0.1)
+        armed = fight(kind)
+        expect(armed and not left(kind), f"Maren helps against a {kind} (sword {armed}, {left(kind)} left)")
+    # A boar, which goes for whoever comes too near.
+    p.run("animals bring boar", 0.3)
+    p.run("tag @e[type=wilderkin:boar] add boar")
+    there = left("boar")
+    end = time.time() + 40
+    armed = False
+    while time.time() < end and left("boar"):
+        armed |= "iron_sword" in held()
+        p.run("execute at @e[tag=boar,limit=1] run tp SagaOp ~2 ~ ~", 0.4)
+        if armed:
+            break
+    # The player stays near it.
+    end = time.time() + 30
+    while time.time() < end and left("boar"):
+        p.run("execute at @e[tag=boar,limit=1] run tp SagaOp ~2 ~ ~", 1.0)
+    expect(there == 1 and armed and not left("boar"), f"and against a boar (sword {armed}, {left('boar')} left)")
+    # A friend of a player's.
+    p.run("animals away")
+    p.run("animals bring boar friend", 0.4)
+    data = p.run("data get entity @e[type=wilderkin:boar,limit=1]", 0.4)
+    expect("friend:" in data, f"a friend is known as one ({len(data)})")
+    p.run("animals away")
+    p.op.pump(16.0)
+    expect(far(where(), post) < 0.1 and "book" in held(), "and she goes back to her book")
+
+
 DEAD = next(q["id"] for q in QUESTS.values() if any(t.startswith("kill dead 12") for s in q["steps"] for t in s))
 
 
@@ -907,7 +964,49 @@ def late(p):
     p.run("gamerule spawn_mobs true")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "build": build, "late": late}
+GAMES = "zombie zombie_villager husk drowned skeleton stray bogged parched spider cave_spider creeper enderman witch slime phantom".split()
+OURS = "mosscrawl glowspin dunestalk rimecrawl weaverling briarfuse rimefuse emberfuse stormfuse splitfuse".split()
+
+
+def calm(p):
+    """Few monsters around somebody who has only begun, and more and worse ones for whoever is far on."""
+    x, _, z = p.hearth()
+    p.run("saga reset", 0.5)
+    p.run("gamemode creative")
+    p.run("difficulty hard")
+    p.run("gamerule advance_time false")
+    p.run("time set 18000")
+
+    def count(kinds):
+        n = 0
+        for k in kinds:
+            m = re.search(r"Count: (\d+)", p.run(f"execute if entity @e[type={k},distance=..128]", 0.15))
+            n += int(m.group(1)) if m else 0
+        return n
+
+    def look(dx):
+        p.tp(x + dx, 120, z, 3.0)
+        p.run(f"spreadplayers {x + dx} {z} 0 20 false SagaOp", 1.0)
+        p.run("kill @e[type=!player,distance=..160]", 1.0)
+        p.op.pump(30.0)
+        nasty = count(["creeper", "witch", "enderman", "phantom", "cave_spider"])
+        ours = count([f"uniquemobs:{o}" for o in OURS])
+        return count(GAMES), nasty, ours
+
+    p.op.pump(4.0)
+    expect(p.status()["peril"] == 0.25, "a quarter of the usual at first")
+    first = look(700)
+    expect(0 < first[0] + first[2] <= 24 and first[1] <= 3, f"few come up, and hardly a nasty one {first}")
+    last = [q for q in QUESTS.values() if not q.get("side") and q.get("chapter") == 11][-1]["id"]
+    p.run(f"saga goto {last}", 0.5)
+    p.op.pump(4.0)
+    expect(p.status()["peril"] == 2.0, f"twice the usual in the last chapter ({last})")
+    late = look(1500)
+    expect(late[0] + late[2] > 1.7 * (first[0] + first[2]) and late[1] + late[2] > 3 + first[1] + first[2], f"many, and more of the bad ones {late}")
+    p.run("gamerule advance_time true")
+
+
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late, "calm": calm}
 
 
 def main():

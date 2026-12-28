@@ -11,6 +11,7 @@ use crate::{advancements, content};
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, log, storage};
 use panels::{Body, Card, Panel, Panels, Press, Tone};
+use peril::Peril;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -96,6 +97,8 @@ struct Traveller {
 pub struct Byways {
     cfg: Config,
     rng: Rng,
+    /// How dangerous the land is to be for whom (from Saga).
+    peril: Peril,
     running: Vec<Running>,
     folk: HashMap<i32, Traveller>,
     leavers: Vec<Leaver>,
@@ -178,7 +181,7 @@ impl Byways {
 
     fn start(&mut self, scene: &'static Scene, p: &Player, at: Location) {
         let past = self.traveller(p).past.clone();
-        let stage = Stage::new(scene.id, p.clone(), at, self.cfg.fights.then_some(self.cfg.strength), past, self.rng.next());
+        let stage = Stage::new(scene.id, p.clone(), at, self.cfg.fights.then_some(self.cfg.strength * self.peril.of(&p.uuid).clamp(0.6, 1.6)), past, self.rng.next());
         let play = (scene.play)(stage.clone());
         self.running.push(Running { scene, stage, play, left: 0 });
         self.listen();
@@ -395,7 +398,7 @@ impl Byways {
         if self.running.iter().any(|r| flat(&r.stage.at(), &p.location) < 60.0) || !self.folk[&p.id].way.is_calm(now) {
             return false;
         }
-        let of = director::choices(place, season(&p.location).as_deref(), &self.folk[&p.id].past.borrow(), &self.cfg, now);
+        let of = director::by_peril(director::choices(place, season(&p.location).as_deref(), &self.folk[&p.id].past.borrow(), &self.cfg, now), self.peril.of(&p.uuid));
         let Some(scene) = director::pick(&of, &mut self.rng) else { return false };
         let Some(at) = director::spot(scene, p, p.location.yaw as f64, 0.0, &mut self.rng) else { return false };
         self.start(scene, p, at);
@@ -411,7 +414,7 @@ impl Byways {
         let Some(place) = director::place_of(p) else { return };
         let t = &self.folk[&p.id];
         let (heading, speed) = (t.way.heading(p), t.way.speed());
-        let of = director::choices(place, season(&p.location).as_deref(), &t.past.borrow(), &self.cfg, now);
+        let of = director::by_peril(director::choices(place, season(&p.location).as_deref(), &t.past.borrow(), &self.cfg, now), self.peril.of(&p.uuid));
         // What was foretold comes first.
         let fate = t.past.borrow().fate.as_deref().and_then(|f| of.iter().find(|(s, _)| s.id == f)).map(|f| f.0);
         let Some(scene) = fate.or_else(|| director::pick(&of, &mut self.rng)) else { return };
@@ -585,8 +588,10 @@ impl Plugin for Byways {
         offer_tests();
         server::publish("seasons:ask", "");
         server::publish("tempest:ask", "");
+        server::publish(peril::ASK, "");
         let mut byways = Byways {
             cfg,
+            peril: Peril::default(),
             rng: Rng::new(server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64)),
             running: Vec::new(),
             folk: HashMap::new(),
@@ -667,6 +672,7 @@ impl Plugin for Byways {
                 Err(e) => log(LogLevel::Warn, &format!("the season cannot be read: {e}")),
             },
             "tempest:wind" if payload.contains("overworld") => WIND.set(payload.clone()),
+            peril::TOPIC => self.peril.hear(&payload),
             _ => {}
         }
         let mut words = payload.split(' ');
