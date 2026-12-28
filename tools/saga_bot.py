@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, build, late. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late. All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -790,6 +790,63 @@ def guard2(p):
     p.run("gamerule spawn_mobs true")
 
 
+def animals(p):
+    """The people of the Hearth help against wild animals that go for a player, and leave the others alone."""
+    x, y, z, maren, where, held, far, left, ground, summon, playing = at_the_fire(p)
+    post = where()
+
+    def fight(tag, secs=45):
+        armed, end = False, time.time() + secs
+        while time.time() < end and left(tag):
+            armed |= "iron_sword" in held()
+            p.op.pump(0.4)
+        return armed
+
+    # Quiet ones, and a tame one that is after a player.
+    p.run("gamemode survival")
+    p.run("effect give SagaOp resistance 600 4 true")
+    summon("polar_bear", 9, 12, "quiet")
+    summon("wolf", 7, 9, "quiet")
+    summon("wolf", 10, 9, "tame", "Owner:[I;1,2,3,4]")
+    p.run("damage @e[tag=tame,limit=1] 1 minecraft:player_attack by SagaOp", 0.1)
+    armed, end = False, time.time() + 10
+    while time.time() < end:
+        armed |= "iron_sword" in held()
+        p.op.pump(0.4)
+    expect(left("quiet") == 2 and left("tame") == 1 and not armed, f"quiet animals and tame ones are left alone ({left('quiet')}, {left('tame')}, sword {armed})")
+    p.run("kill @e[tag=quiet]")
+    p.run("kill @e[tag=tame]")
+    for kind in ("polar_bear", "wolf"):
+        summon(kind, 9, 9, kind)
+        p.run(f"damage @e[tag={kind},limit=1] 1 minecraft:player_attack by SagaOp", 0.1)
+        armed = fight(kind)
+        expect(armed and not left(kind), f"Maren helps against a {kind} (sword {armed}, {left(kind)} left)")
+    # A boar, which goes for whoever comes too near.
+    p.run("animals bring boar", 0.3)
+    p.run("tag @e[type=wilderkin:boar] add boar")
+    there = left("boar")
+    end = time.time() + 40
+    armed = False
+    while time.time() < end and left("boar"):
+        armed |= "iron_sword" in held()
+        p.run("execute at @e[tag=boar,limit=1] run tp SagaOp ~2 ~ ~", 0.4)
+        if armed:
+            break
+    # The player stays near it.
+    end = time.time() + 30
+    while time.time() < end and left("boar"):
+        p.run("execute at @e[tag=boar,limit=1] run tp SagaOp ~2 ~ ~", 1.0)
+    expect(there == 1 and armed and not left("boar"), f"and against a boar (sword {armed}, {left('boar')} left)")
+    # A friend of a player's.
+    p.run("animals away")
+    p.run("animals bring boar friend", 0.4)
+    data = p.run("data get entity @e[type=wilderkin:boar,limit=1]", 0.4)
+    expect("friend:" in data, f"a friend is known as one ({len(data)})")
+    p.run("animals away")
+    p.op.pump(16.0)
+    expect(far(where(), post) < 0.1 and "book" in held(), "and she goes back to her book")
+
+
 DEAD = next(q["id"] for q in QUESTS.values() if any(t.startswith("kill dead 12") for s in q["steps"] for t in s))
 
 
@@ -907,7 +964,7 @@ def late(p):
     p.run("gamerule spawn_mobs true")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "build": build, "late": late}
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late}
 
 
 def main():
