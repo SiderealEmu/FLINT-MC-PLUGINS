@@ -13,8 +13,9 @@ use crate::visuals;
 use crate::world;
 use flint_plugin::prelude::*;
 use std::cell::RefCell;
+use std::collections::HashMap;
 
-const DRAWN: [Kind; 5] = [Kind::Arm, Kind::Press, Kind::Mixer, Kind::Deployer, Kind::ElevatorPulley];
+const DRAWN: [Kind; 6] = [Kind::Drill, Kind::Arm, Kind::Press, Kind::Mixer, Kind::Deployer, Kind::ElevatorPulley];
 /// How long each of an arm's two long parts is (`arm_link`).
 const LINK: f64 = 1.9;
 /// How high the end of the arm is over what the hand holds.
@@ -32,8 +33,22 @@ struct Shown {
     spin: f32,
 }
 
+#[derive(Default)]
+struct Aboard {
+    drills: Vec<(Vec3, Vec3)>,
+    heads: Vec<(i32, Location, ModelPose)>,
+}
+
+/// How far out of a drill's middle its head's middle is, and how fast one spins aboard a structure, in degrees
+/// a tick.
+const HEAD_OUT: f64 = 0.4;
+const ABOARD_SPIN: f32 = 24.0;
+
 thread_local! {
     static SHOWN: RefCell<KeyMap<Shown>> = RefCell::default();
+    /// The drills aboard moving structures, by the structure: where they are in it, the way they face, and
+    /// their heads if they are shown.
+    static ABOARD: RefCell<HashMap<i32, Aboard>> = RefCell::default();
 }
 
 /// The same hand, drawn in to where the arm gets.
@@ -110,6 +125,12 @@ fn limbs(c: &Create, k: &Key) -> Option<(Vec<Limb>, f32)> {
     Some(match e.part.kind {
         Kind::Arm => (arm_limbs(k), 0.0),
         Kind::Press => (vec![head("press_head", k, Dir::Down, 0.57, pressed(ticks))], 0.0),
+        Kind::Drill => {
+            let d = visuals::facing(e.part.orient)?;
+            let (x, y, z) = d.normal();
+            let at = state::block_pos(k).center().offset(f64::from(x) * HEAD_OUT, f64::from(y) * HEAD_OUT, f64::from(z) * HEAD_OUT);
+            (vec![("drill_head", at, visuals::pose(d))], visuals::degrees(c.speed_at(k), d))
+        }
         Kind::Mixer => {
             let spin = if e.st.running { visuals::degrees(c.speed_at(k), Dir::Up) } else { 0.0 };
             // (As in Create, it stirs at half its cogwheel's speed but no slower than one can see.)
@@ -155,6 +176,72 @@ fn hide(s: Shown) {
 
 pub fn hide_all() {
     SHOWN.with(|s| s.borrow_mut().drain().for_each(|(_, s)| hide(s)));
+    ABOARD.with(|a| a.borrow_mut().drain().for_each(|(_, a)| hide(Shown { limbs: a.heads, spin: 0.0 })));
+}
+
+/// The heads of drills aboard moving structures go along with them.
+fn aboard(c: &Create) {
+    ABOARD.with(|a| {
+        let mut all = a.borrow_mut();
+        let ids = crate::away::owned(c);
+        all.retain(|id, a| {
+            let stays = ids.contains(id);
+            if !stays {
+                hide(Shown { limbs: std::mem::take(&mut a.heads), spin: 0.0 });
+            }
+            stays
+        });
+        for id in ids {
+            let a = match all.entry(id) {
+                std::collections::hash_map::Entry::Occupied(a) => a.into_mut(),
+                std::collections::hash_map::Entry::Vacant(a) => {
+                    let blocks = server::structure_blocks(id);
+                    // (None at all: it is away for now.)
+                    if blocks.is_empty() {
+                        continue;
+                    }
+                    let faces = |b: &str| world::prop(b, "facing").and_then(Dir::from_name).map(|d| d.normal());
+                    let drills = blocks.iter().filter(|b| world::id(&b.block) == "create:mechanical_drill").filter_map(|b| {
+                        let (x, y, z) = faces(&b.block)?;
+                        Some((Vec3::new(b.x.into(), b.y.into(), b.z.into()), Vec3::new(x.into(), y.into(), z.into())))
+                    });
+                    a.insert(Aboard { drills: drills.collect(), heads: Vec::new() })
+                }
+            };
+            if a.drills.is_empty() {
+                continue;
+            }
+            let Some(st) = server::get_structure(id).filter(|st| world::in_play(&st.at)) else {
+                hide(Shown { limbs: std::mem::take(&mut a.heads), spin: 0.0 });
+                continue;
+            };
+            let fresh = a.heads.is_empty();
+            for (i, (at, faces)) in a.drills.iter().enumerate() {
+                let (v, f) = (st.turn.apply(*at), st.turn.apply(*faces));
+                let to = st.at.offset(v.x + f.x * HEAD_OUT, v.y + f.y * HEAD_OUT, v.z + f.z * HEAD_OUT);
+                let stands = ModelPose::new(f.y.clamp(-1.0, 1.0).acos().to_degrees() as f32, f.x.atan2(-f.z).to_degrees() as f32);
+                if fresh {
+                    let Some(head) = put_up(("drill_head", to, stands)) else { break };
+                    let _ = server::spin_model(head.0, ModelAxis::Y, ABOARD_SPIN);
+                    a.heads.push(head);
+                } else if let Some((id, at, pose)) = a.heads.get_mut(i) {
+                    follow(*id, (at, pose), (to, stands));
+                }
+            }
+        }
+    });
+}
+
+/// Has a model that stood somewhere stand elsewhere.
+fn follow(id: i32, (at, pose): (&mut Location, &mut ModelPose), (to, stands): (Location, ModelPose)) {
+    if at.distance(&to) > 0.002 {
+        server::teleport(id, to);
+        *at = to;
+    }
+    if (pose.x - stands.x).abs() > 0.1 || (pose.y - stands.y).abs() > 0.1 {
+        let _ = server::pose_model(id, stands);
+        *pose = stands;
+    }
 }
 
 /// Flames at the four sides of the burners that burn, over what the blocks show.
@@ -170,6 +257,7 @@ pub fn tick(c: &Create) {
     if c.tick % 10 == 3 {
         flames(c);
     }
+    aboard(c);
     SHOWN.with(|s| {
         let mut shown = s.borrow_mut();
         // (Whether players came or went is looked at now and then.)
@@ -196,14 +284,7 @@ pub fn tick(c: &Create) {
             }
             was.limbs.extend(now.iter().skip(was.limbs.len()).copied().filter_map(put_up));
             for ((id, at, pose), (_, to, stands)) in was.limbs.iter_mut().zip(now) {
-                if at.distance(&to) > 0.002 {
-                    server::teleport(*id, to);
-                    *at = to;
-                }
-                if (pose.x - stands.x).abs() > 0.1 || (pose.y - stands.y).abs() > 0.1 {
-                    let _ = server::pose_model(*id, stands);
-                    *pose = stands;
-                }
+                follow(*id, (at, pose), (to, stands));
             }
             if was.spin != spin
                 && let Some((id, ..)) = was.limbs.first()
@@ -222,6 +303,7 @@ fn seen(k: &Key) -> bool {
 /// Whether an entity is one of these models.
 pub fn is_limb(entity: i32) -> bool {
     SHOWN.with(|s| s.borrow().values().any(|s| s.limbs.iter().any(|l| l.0 == entity)))
+        || ABOARD.with(|a| a.borrow().values().any(|a| a.heads.iter().any(|l| l.0 == entity)))
 }
 
 #[cfg(test)]

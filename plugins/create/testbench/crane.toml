@@ -20,10 +20,11 @@ start = [
   "fill ~10 ~ ~3 ~10 ~9 ~3 minecraft:spruce_log",
   "fill ~10 ~10 ~-3 ~10 ~10 ~3 minecraft:stripped_spruce_log[axis=z]",
   "fill ~9 ~ ~-1 ~11 ~ ~1 minecraft:spruce_planks",
-  "setblock ~10 ~1 ~ minecraft:barrel[facing=up]",
+  "fill ~10 ~1 ~ ~10 ~2 ~ minecraft:stripped_spruce_log",
+  "setblock ~10 ~3 ~ minecraft:barrel[facing=up]",
   "/tp @s ~ ~ ~ facing ~10 ~3 ~",
   "/create adopt ~3 ~-1 ~-4 ~16 ~11 ~4",
-  "/create glue ~9 ~ ~-1 ~11 ~1 ~1",
+  "/create glue ~9 ~ ~-1 ~11 ~3 ~1",
   "/create motor ~6 ~ ~ 32",
 ]
 stop = [
@@ -44,4 +45,4 @@ answers = ["Yes", "Only one way", "No"]
 [[ask]]
 name = "Riding"
 about = "How is it to stand on it while it moves?"
-answers = ["Good", "It shakes me", "I fall through", "I stay behind"]
+answers = ["Good", "It shakes me", "I fall through", "I get pushed off"]

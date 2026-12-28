@@ -61,6 +61,7 @@ pub fn models() -> Vec<CustomModel> {
         wood("arm_claw", model!("arm_claw")),
         wood("drill_block", model!("drill_block")).texture("casing", tex!("machine_side")),
         CustomModel::new("lift_belt", model!("lift_belt")).texture("belt", tex!("elevator_belt")),
+        wood("drill_head", model!("drill_head")),
         wood("press_head", model!("press_head")),
         wood("mixer_whisk", model!("mixer_whisk")),
         wood("deployer_hand", model!("deployer_hand")),

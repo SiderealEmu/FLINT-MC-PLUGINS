@@ -302,6 +302,16 @@ fn finish(c: &mut Create, k: Key, n: i32) -> bool {
     let (x, y, z) = f.normal();
     let shift = n as f64 - r.from as f64;
     let to = |l: &Location| Vec3::new(l.x + x as f64 * shift, l.y + y as f64 * shift, l.z + z as f64 * shift);
+    if let (Some(id), Some(l)) = (r.load, r.load_at.as_ref())
+        && contraption::settles(id, to(l))
+    {
+        let _ = server::move_structure(r.arm, to(&r.arm_at), Turn::NONE, 2);
+        if let Some(run) = c.pistons.get_mut(&k).and_then(|p| p.run.as_mut()) {
+        run.v = 0.0;
+        run.limit = n as f32;
+        }
+        return false;
+    }
     let _ = server::move_structure(r.arm, to(&r.arm_at), Turn::NONE, 0);
     if let (Some(id), Some(l)) = (r.load, r.load_at.as_ref()) {
         let _ = server::move_structure(id, to(l), Turn::NONE, 0);
