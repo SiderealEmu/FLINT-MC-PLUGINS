@@ -25,6 +25,12 @@ defended = true
 nearest = 90
 farthest = 520
 
+[world]
+# The land is calm for whoever has only begun the story, and grows more dangerous with each
+# chapter: from the fifth on it is as usual, and later harder than that. Where players are
+# together, the one who is least far counts. false: it is as usual for everyone.
+grows = true
+
 [places]
 # A place of the story that is farther than this from the Hearth is built nearer, in land
 # where nobody has been. 0: never build any.
@@ -57,6 +63,12 @@ pub struct Village {
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
+pub struct WorldPart {
+    pub grows: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
 pub struct PlacesPart {
     pub farthest: u32,
 }
@@ -74,6 +86,7 @@ pub struct Fights {
 pub struct Config {
     pub story: StoryPart,
     pub village: Village,
+    pub world: WorldPart,
     pub places: PlacesPart,
     pub fights: Fights,
 }
@@ -87,6 +100,12 @@ impl Default for StoryPart {
 impl Default for Village {
     fn default() -> Self {
         Village { protected: true, safe: true, defended: true, nearest: 90, farthest: 520 }
+    }
+}
+
+impl Default for WorldPart {
+    fn default() -> Self {
+        WorldPart { grows: true }
     }
 }
 

@@ -13,6 +13,7 @@ use crate::species::Rarity;
 use crate::world::*;
 use crowd::Ball;
 use flint_plugin::prelude::*;
+use peril::Peril;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
@@ -108,6 +109,8 @@ struct Crowd {
 pub struct Wild {
     pub cfg: Config,
     pub rng: Rng,
+    /// How dangerous the land is to be for whom (from Saga).
+    pub peril: Peril,
     pub wits: HashMap<i32, Wits>,
     /// Those that came by themselves and may go again.
     pub guests: HashSet<i32>,
@@ -119,7 +122,7 @@ pub struct Wild {
 
 impl Wild {
     pub fn new(cfg: Config, seed: u64) -> Wild {
-        Wild { cfg, rng: Rng::new(seed), wits: HashMap::new(), guests: HashSet::new(), looked: false, calm: false, night: false }
+        Wild { cfg, rng: Rng::new(seed), peril: Peril::default(), wits: HashMap::new(), guests: HashSet::new(), looked: false, calm: false, night: false }
     }
 
     /// The wits of an animal, new ones if it was not met before.
@@ -160,8 +163,9 @@ impl Wild {
             }
         }
         if comes {
-            for p in here {
-                self.bring(p, &mut crowds, sky);
+            for p in &here {
+                let peril = if p.location.dimension == Dimension::Overworld { self.peril.at(here.iter().filter(|o| o.location.dimension == p.location.dimension).map(|o| (o.uuid.as_str(), o.location.distance(&p.location)))) } else { peril::USUAL };
+                self.bring(p, &mut crowds, sky, peril);
             }
         }
     }
@@ -169,7 +173,7 @@ impl Wild {
     // ---- who comes
 
     /// Something comes to the land around a player, or not.
-    fn bring(&mut self, p: &Player, crowds: &mut [Crowd], sky: &Sky) {
+    fn bring(&mut self, p: &Player, crowds: &mut [Crowd], sky: &Sky, peril: f64) {
         let Some(crowd) = crowds.iter().find(|c| c.ball.holds(&Ball { middle: p.location, radius: COUNTS })) else { return };
         let near: Vec<&Species> = crowd.ours.iter().filter(|(l, _)| l.distance(&p.location) <= COUNTS).map(|(_, s)| *s).collect();
         if near.len() as f64 >= ANIMALS * self.cfg.animals {
@@ -210,7 +214,7 @@ impl Wild {
         let storm = dimension == Dimension::Overworld && (server::get_weather() == Weather::Thunder || sky.thunders(at.x, at.z));
         let bank = !wet && by_water(&at);
         let one_myth = near.iter().any(|s| s.rarity == Rarity::Myth);
-        let share = |s: &Species| match () {
+        let often = |s: &Species| match () {
             _ if s.lands & lands == 0 || self.cfg.without.iter().any(|w| w == s.id) => 0,
             _ if s.rarity == Rarity::Myth && (one_myth || !self.cfg.myths) => 0,
             _ if s.id == "thunderb" => 12 * storm as u32,
@@ -222,6 +226,7 @@ impl Wild {
             _ if s.is(BANK) => s.rarity.weight() * 2,
             _ => s.rarity.weight(),
         };
+        let share = |s: &Species| (often(s) as f64 * 100.0 * s.nature.share(peril)) as u32;
         let all: u32 = SPECIES.iter().map(share).sum();
         let mut n = self.rng.below(all as usize) as u32;
         let Some(s) = SPECIES.iter().find(|s| {

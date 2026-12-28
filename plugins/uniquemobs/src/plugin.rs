@@ -11,6 +11,7 @@ use crate::weaver::{self, Ask, Weaver};
 use crate::wild::{self, Pack};
 use flint_plugin::prelude::*;
 use flint_plugin::{LogLevel, color, log, storage};
+use peril::Peril;
 use sight::Sight;
 use std::collections::{HashMap, HashSet};
 
@@ -81,6 +82,8 @@ pub struct UniqueMobs {
     to_fetch: Vec<(String, String)>,
     fetching: HashMap<u32, String>,
     pack: Pack,
+    /// How dangerous the land is to be for whom (from Saga).
+    peril: Peril,
     /// Mobs of the game that another takes the place of, once they are in the world: until then
     /// another plugin may still keep them out.
     swaps: Vec<(i32, Swap)>,
@@ -132,6 +135,11 @@ fn counts(reason: &str, spawners: bool) -> bool {
 /// How likely a monster this far from the world's spawn is a mini-boss.
 fn odds(c: &config::Bosses, distance: f64) -> f64 {
     c.chance * (1.0 + c.chance_per_1000_blocks * distance / 1000.0)
+}
+
+/// A chance made smaller or greater. Greater, it leaves one in ten as the game made them.
+fn scaled(chance: f64, by: f64) -> f64 {
+    if by > 1.0 { (chance * by).min(chance.max(0.9)) } else { chance * by }
 }
 
 /// How many of a kind of mini-boss a player has beaten.
@@ -189,6 +197,7 @@ impl Plugin for UniqueMobs {
             to_fetch: Vec::new(),
             fetching: HashMap::new(),
             pack: Pack::default(),
+            peril: Peril::default(),
             swaps: Vec::new(),
             quick: None,
             beat,
@@ -206,10 +215,14 @@ impl Plugin for UniqueMobs {
         }
         u.find_heads();
         LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
+        server::publish(peril::ASK, "");
         Ok(u)
     }
 
-    fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
+    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic == peril::TOPIC {
+            self.peril.hear(&payload);
+        }
         if topic == "testbench:tests?" {
             LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
         }
@@ -267,7 +280,7 @@ impl Plugin for UniqueMobs {
         }
         if let Some(kind) = kind {
             if counts(&reason, self.config.bosses.from_spawners) && self.boss_here(&entity.location) && !is_baby(entity.id) {
-                let tier = bosses::pick_tier(self.config.bosses.tiers, &mut self.rng);
+                let tier = self.tier_at(&entity.location);
                 let make = Make::new(kind, tier, &mut self.rng);
                 self.crown(&entity, make);
                 return Outcome::Allow;
@@ -396,7 +409,8 @@ impl Plugin for UniqueMobs {
                 self.later(mob.id, Swap::Crown);
                 return Outcome::Allow;
             }
-            self.pack.found(&mob, &target, self.config.creatures.tricks, server::current_tick());
+            let tricks = self.config.creatures.tricks * if mob.location.dimension == Dimension::Overworld { self.peril.of(&target.uuid) } else { peril::USUAL };
+            self.pack.found(&mob, &target, tricks, server::current_tick());
             self.hurry();
         }
         Outcome::Allow
@@ -644,8 +658,9 @@ impl UniqueMobs {
             "minecraft:creeper" => c.creepers,
             _ => c.undead,
         };
-        let giant = spider && self.rng.chance(c.giant_spider);
-        if !giant && !self.rng.chance(share) {
+        let (giants, at) = (c.giant_spider, e.location);
+        let giant = spider && self.comes(giants, 2, &at);
+        if !giant && !self.comes(share, 1, &at) {
             return false;
         }
         // Asked for only now, as most mobs never get here.
@@ -663,6 +678,32 @@ impl UniqueMobs {
         };
         self.later(e.id, what);
         true
+    }
+
+    /// How dangerous the land is to be at a place.
+    fn peril_at(&self, at: &Location) -> f64 {
+        if self.peril.is_usual() || at.dimension != Dimension::Overworld {
+            return peril::USUAL;
+        }
+        let players = server::online_players();
+        self.peril.at(players.iter().filter(|p| p.location.dimension == at.dimension).map(|p| (p.uuid.as_str(), p.location.distance(at))))
+    }
+
+    /// Whether something with this chance comes at a place: less likely where it is to be calm, more
+    /// where it is to be hard. With a `power` of 2 that counts twice.
+    fn comes(&mut self, chance: f64, power: i32, at: &Location) -> bool {
+        let of = |peril: f64| scaled(chance, peril.powi(power));
+        let most = of(self.peril.most());
+        // The players are looked up only for the few that could.
+        self.rng.chance(most) && (self.peril.is_usual() || self.rng.chance(of(self.peril_at(at)) / most))
+    }
+
+    /// The tier of a mini-boss there.
+    fn tier_at(&mut self, at: &Location) -> u8 {
+        let p = self.peril_at(at);
+        let [a, b, c] = self.config.bosses.tiers;
+        let by = |n: u32, k: f64| (n as f64 * 100.0 * k) as u32;
+        bosses::pick_tier(if p == peril::USUAL || a == 0 { [a, b, c] } else { [by(a, 1.0), by(b, p), by(c, p * p)] }, &mut self.rng)
     }
 
     fn later(&mut self, id: i32, what: Swap) {
@@ -710,7 +751,7 @@ impl UniqueMobs {
             match what {
                 Swap::Giant => {
                     let Some(kind) = bosses::kind_named(creatures::GIANT) else { continue };
-                    let tier = bosses::pick_tier(self.config.bosses.tiers, &mut self.rng);
+                    let tier = self.tier_at(&e.location);
                     self.call(kind, tier, e.location);
                 }
                 Swap::Crown => {}
@@ -781,9 +822,11 @@ impl UniqueMobs {
         let spawn = server::spawn_location();
         let far = (at.x - spawn.x).hypot(at.z - spawn.z);
         let c = &self.config.bosses;
-        if !self.rng.chance(odds(c, far)) {
+        let odds = odds(c, far);
+        if !self.comes(odds, 1, at) {
             return false;
         }
+        let c = &self.config.bosses;
         if at.dimension == spawn.dimension && far < c.safe_radius || server::game_time() < c.grace_days * 24_000 {
             return false;
         }
@@ -1218,6 +1261,12 @@ impl UniqueMobs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chance_goes_up_and_down_and_leaves_some_as_they_were() {
+        assert_eq!([0.25, 1.0, 2.0].map(|p| scaled(0.4, p)), [0.1, 0.4, 0.8]);
+        assert_eq!((scaled(0.6, 2.0), scaled(1.0, 2.0), scaled(0.95, 2.0), scaled(0.0, 2.0)), (0.9, 1.0, 0.95, 0.0));
+    }
 
     #[test]
     fn uuids_turn_into_snbt() {

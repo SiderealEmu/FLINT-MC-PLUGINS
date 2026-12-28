@@ -148,6 +148,7 @@ impl Plugin for Fathoms {
         server::follow_blocks(&["minecraft:bell"], false)?;
         hear_clicks(false)?;
         plugin.tell_maps();
+        server::publish(peril::ASK, "");
         Ok(plugin)
     }
 
@@ -180,7 +181,10 @@ impl Plugin for Fathoms {
         Outcome::Allow
     }
 
-    fn on_message(&mut self, _from: String, topic: String, _payload: String) -> Outcome {
+    fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
+        if topic == peril::TOPIC {
+            self.life.peril.hear(&payload);
+        }
         if topic == "maps:ready" {
             self.tell_maps();
         }

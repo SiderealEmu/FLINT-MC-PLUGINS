@@ -138,6 +138,12 @@ pub fn weight(scene: &Scene, past: &Past) -> f64 {
     }
 }
 
+/// Fights come less often to whoever is to have it calm, and more often to whoever is far on.
+pub fn by_peril(mut from: Vec<(&'static Scene, f64)>, peril: f64) -> Vec<(&'static Scene, f64)> {
+    from.iter_mut().filter(|f| f.0.fight).for_each(|f| f.1 *= peril);
+    from
+}
+
 /// Picks one of these by their weights.
 pub fn pick<'a>(from: &[(&'a Scene, f64)], rng: &mut Rng) -> Option<&'a Scene> {
     let all: f64 = from.iter().map(|f| f.1).sum();

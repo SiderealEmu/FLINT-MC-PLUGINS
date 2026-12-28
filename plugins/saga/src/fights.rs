@@ -518,21 +518,21 @@ impl Fights {
         }
     }
 
-    /// The Hushed find somebody who is out at night.
-    pub fn night(&mut self, p: &Player) {
-        if self.rng.unit() > 0.09 * self.rules.hushed_at_night {
+    /// The Hushed find somebody who is out at night: the further their story, the more often and the more of them.
+    pub fn night(&mut self, p: &Player, peril: f64) {
+        if self.rng.unit() > 0.09 * self.rules.hushed_at_night * peril {
             return;
         }
         let there = server::entities_near(p.location, 56.0).iter().filter(|e| e.kind.starts_with("saga:hush")).count();
-        if there >= 5 {
+        if there as f64 >= 5.0 * peril.max(1.0) {
             return;
         }
         let a = self.rng.unit() * TAU;
         let r = 18.0 + self.rng.unit() * 9.0;
         let middle = p.location.offset(a.cos() * r, 0.0, a.sin() * r);
         let Some(middle) = footing(&middle, 12) else { return };
-        for k in 0..2 + (self.rng.unit() * 3.0) as i32 {
-            let kind = if k == 2 { "saga:hushed_archer" } else { "saga:hushed" };
+        for k in 0..2 + (self.rng.unit() * 3.0 * peril.max(1.0)) as i32 {
+            let kind = if k % 3 == 2 { "saga:hushed_archer" } else { "saga:hushed" };
             if let Some(l) = footing(&middle.offset(k as f64 * 1.5 - 2.0, 0.0, (k % 2) as f64 * 2.0), 4)
                 && let Some(m) = self.spawn(kind, l, None, 1)
             {

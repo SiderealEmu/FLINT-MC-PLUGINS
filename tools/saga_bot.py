@@ -9,7 +9,7 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late. All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late, calm (also with uniquemobs.wasm). All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
@@ -964,7 +964,49 @@ def late(p):
     p.run("gamerule spawn_mobs true")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late}
+GAMES = "zombie zombie_villager husk drowned skeleton stray bogged parched spider cave_spider creeper enderman witch slime phantom".split()
+OURS = "mosscrawl glowspin dunestalk rimecrawl weaverling briarfuse rimefuse emberfuse stormfuse splitfuse".split()
+
+
+def calm(p):
+    """Few monsters around somebody who has only begun, and more and worse ones for whoever is far on."""
+    x, _, z = p.hearth()
+    p.run("saga reset", 0.5)
+    p.run("gamemode creative")
+    p.run("difficulty hard")
+    p.run("gamerule advance_time false")
+    p.run("time set 18000")
+
+    def count(kinds):
+        n = 0
+        for k in kinds:
+            m = re.search(r"Count: (\d+)", p.run(f"execute if entity @e[type={k},distance=..128]", 0.15))
+            n += int(m.group(1)) if m else 0
+        return n
+
+    def look(dx):
+        p.tp(x + dx, 120, z, 3.0)
+        p.run(f"spreadplayers {x + dx} {z} 0 20 false SagaOp", 1.0)
+        p.run("kill @e[type=!player,distance=..160]", 1.0)
+        p.op.pump(30.0)
+        nasty = count(["creeper", "witch", "enderman", "phantom", "cave_spider"])
+        ours = count([f"uniquemobs:{o}" for o in OURS])
+        return count(GAMES), nasty, ours
+
+    p.op.pump(4.0)
+    expect(p.status()["peril"] == 0.25, "a quarter of the usual at first")
+    first = look(700)
+    expect(0 < first[0] + first[2] <= 24 and first[1] <= 3, f"few come up, and hardly a nasty one {first}")
+    last = [q for q in QUESTS.values() if not q.get("side") and q.get("chapter") == 11][-1]["id"]
+    p.run(f"saga goto {last}", 0.5)
+    p.op.pump(4.0)
+    expect(p.status()["peril"] == 2.0, f"twice the usual in the last chapter ({last})")
+    late = look(1500)
+    expect(late[0] + late[2] > 1.7 * (first[0] + first[2]) and late[1] + late[2] > 3 + first[1] + first[2], f"many, and more of the bad ones {late}")
+    p.run("gamerule advance_time true")
+
+
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late, "calm": calm}
 
 
 def main():

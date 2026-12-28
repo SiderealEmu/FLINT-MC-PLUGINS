@@ -1,6 +1,7 @@
 //! What happens on the server, handed to the story, and what the story wants of the server.
 
 use crate::advancements;
+use crate::calm::{self, Calm};
 use crate::config::Config;
 use crate::content;
 use crate::doors::Doors;
@@ -81,6 +82,8 @@ pub struct Saga {
     views: HashMap<i32, View>,
     fights: Fights,
     guards: Guards,
+    /// How dangerous the land is.
+    calm: Calm,
     finale: Finale,
     beat: u64,
     /// The plugins that run, and the places this world does not have.
@@ -1127,6 +1130,9 @@ impl Saga {
         for p in players {
             self.look(p, second, now);
         }
+        if second.is_multiple_of(3) {
+            self.calm_down(players);
+        }
         self.arrange(players);
         self.toil(now);
         if self.config.village.defended
@@ -1144,6 +1150,16 @@ impl Saga {
         if second.is_multiple_of(10) {
             self.night(players);
         }
+    }
+
+    /// How dangerous the land is to be for each player, by how far their story is.
+    fn calm_down(&mut self, players: &[Player]) {
+        let grows = self.config.world.grows;
+        let of = players.iter().filter(|_| grows).filter_map(|p| self.saves.get(&p.uuid).filter(|s| !s.away).map(|s| (p.uuid.clone(), calm::percent(s.chapter(&self.story))))).collect();
+        if self.calm.know(of) {
+            server::publish(peril::TOPIC, &self.calm.said());
+        }
+        self.calm.look(players, |e| e.health > 0.0 && (MONSTERS.contains(&land::short(&e.kind)) || e.kind.starts_with("uniquemobs:")));
     }
 
     /// Forgets where everything is. Players keep what they have done.
@@ -1249,7 +1265,7 @@ impl Saga {
             let far_enough = self.saves.get(&p.uuid).is_some_and(|s| !s.away && s.is_done("first_word") && !s.is_done("finale"));
             let sky = server::light(p.block_pos().offset(0, 1, 0)).is_some_and(|l| l.sky >= 12);
             if far_enough && sky && !self.village.near(&p.location, 90.0) {
-                self.fights.night(p);
+                self.fights.night(p, self.calm.peril(&p.uuid));
             }
         }
     }
@@ -1845,8 +1861,9 @@ impl Saga {
             Some("status") => {
                 let p = who(args.get(1))?;
                 let aim = self.aim(&p).map(|(l, name)| (l.map(|l| (l.dimension.id(), l.x as i32, l.y as i32, l.z as i32)), name));
+                let peril = self.calm.peril(&p.uuid);
                 let s = self.save_of(&p.uuid);
-                Ok(serde_json::json!({ "aim": aim, "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len() }).to_string())
+                Ok(serde_json::json!({ "aim": aim, "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len(), "peril": peril }).to_string())
             }
             Some("works") => Ok(serde_json::Value::Array(self.village.report()).to_string()),
             _ => Err("§7/saga | lantern | begin | hearth [here] | where <place> | goto <quest> [player] | step [player] | skip [player] | talk <person> | reset [player] | status [player] | done [player] | shows | works | check | reload".into()),
@@ -1916,6 +1933,7 @@ impl Plugin for Saga {
         let mut saga = Saga {
             fights: Fights::new(config.fights.clone(), rng),
             guards: Guards::default(),
+            calm: Calm::default(),
             config,
             story,
             saves: HashMap::new(),
@@ -1957,6 +1975,7 @@ impl Plugin for Saga {
 
     fn disable(&mut self) {
         self.write_down();
+        server::publish(peril::TOPIC, "");
         self.fights.clear();
         self.finale.reset();
         self.people.clear();
@@ -2385,8 +2404,14 @@ impl Plugin for Saga {
     }
 
     fn on_entity_spawn(&mut self, entity: Entity) -> Outcome {
-        let hostile = entity.max_health > 0.0 && self.config.village.safe && self.village.near(&entity.location, 48.0) && server::spawn_reason(entity.id).as_deref() == Some("natural") && MONSTERS.contains(&land::short(&entity.kind));
-        if hostile { Outcome::Cancel } else { Outcome::Allow }
+        let kind = land::short(&entity.kind);
+        if entity.max_health <= 0.0 || !MONSTERS.contains(&kind) {
+            return Outcome::Allow;
+        }
+        let reason = server::spawn_reason(entity.id).unwrap_or_default();
+        let safe = self.config.village.safe && reason == "natural" && self.village.near(&entity.location, 48.0);
+        let itself = matches!(reason.as_str(), "natural" | "patrol" | "reinforcement" | "jockey");
+        if safe || itself && !self.calm.lets_in(kind, &entity.location, self.fights.rng.unit()) { Outcome::Cancel } else { Outcome::Allow }
     }
 
     // ---------- other plugins ----------
@@ -2396,6 +2421,7 @@ impl Plugin for Saga {
             return Outcome::Allow;
         }
         match topic.as_str() {
+            peril::ASK => server::publish(peril::TOPIC, &self.calm.said()),
             "maps:ready" => self.marks.clear(),
             "saga:quests" => match self.story.add(&payload) {
                 Ok(0) => {}
