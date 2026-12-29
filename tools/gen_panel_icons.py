@@ -649,6 +649,8 @@ SHAPES = {
     "wildlands": [("re", "b", 7, 9, 8, 14), ("el", "E", 2, 1, 13, 10), ("el", "e", 3, 1, 10, 7), ("pt", "r", 5, 4, 9, 7, 11, 5)],
     "seasons": [("po", "e", 8, 1, 3, 5, 3, 10, 7, 13), ("po", "o", 8, 1, 13, 5, 13, 10, 8, 13), ("li", "B", 8, 4, 8, 15), ("pt", "w", 5, 7, 6, 9, 10, 6, 11, 9)],
     "pastimes": [("re", "B", 3, 1, 5, 14), ("re", "b", 5, 7, 12, 9), ("re", "b", 10, 9, 12, 14), ("re", "r", 6, 5, 12, 6)],
+    # Relish: a drumstick.
+    "relish": [("el", "b", 2, 1, 11, 10), ("el", "o", 3, 2, 8, 7), ("li", "w", 10, 9, 13, 12), ("li", "w", 9, 10, 12, 13), ("re", "w", 13, 11, 14, 12), ("re", "w", 11, 13, 12, 14)],
     "other": [("re", "p", 2, 5, 10, 13), ("el", "p", 4, 2, 8, 6), ("el", "p", 9, 7, 13, 11), ("re", "P", 2, 12, 10, 13)],
     # The item that opens the main menu.
     "menu": [("re", "U", 2, 1, 13, 14), ("re", "y", 2, 1, 13, 1), ("re", "y", 2, 14, 13, 14), ("re", "y", 2, 1, 2, 14), ("re", "y", 13, 1, 13, 14),
@@ -689,7 +691,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles broadside byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown horizons landmarks lastlight maps pangaea pastimes saga seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles broadside byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown horizons landmarks lastlight maps pangaea pastimes relish saga seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
          "whatsit=find wilderkin wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 

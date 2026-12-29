@@ -1,0 +1,48 @@
+// What Relish sends a Bedrock player: the lines under a food's name and the pictures over the bars. On a running Flint
+// server with relish.wasm, in offline mode, that reads console commands from a file:
+//   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/relish_bedrock.js <port> <console file>
+const bedrock = require('bedrock-protocol')
+const fs = require('fs')
+const [port, consoleFile] = [+process.argv[2], process.argv[3]]
+const name = 'Hungry' + Date.now() % 100000
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+let failed = 0
+const check = (what, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${what} (${String(detail).slice(0, 200)})`) }
+
+async function main() {
+  const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: name, raknetBackend: 'jsp-raknet', version: '1.26.70' })
+  // The newest picture on each bar: how many letters its title has. (`h` the hearts, `u` the hunger bar.)
+  const bars = {}
+  let items = ''
+  const chat = []
+  c.on('set_title', p => { const m = /^flint_pic_([hu])_/.exec(p.text); if (m) bars[m[1]] = p.text.length })
+  const keep = p => { items = JSON.stringify(p, (_, v) => typeof v === 'bigint' ? Number(v) : v) }
+  c.on('inventory_content', p => p.window_id === 'inventory' && keep(p))
+  c.on('inventory_slot', keep)
+  c.on('text', p => chat.push(p.message || ''))
+  c.on('error', e => console.log('ERR', e && e.message))
+  c.once('start_game', () => c.queue('request_chunk_radius', { chunk_radius: 4 }))
+  await new Promise(r => c.once('spawn', r))
+  const say = async (lines, ms = 1500) => { for (const l of [].concat(lines)) fs.appendFileSync(consoleFile, l + '\n'); await sleep(ms) }
+  await say(['difficulty normal', `gamemode survival ${name}`, `clear ${name}`], 4000)
+  const full = bars.u
+  check('a fed player has a golden edge', full > 20, full)
+  await say(`effect give ${name} hunger 12 250 true`, 14000)
+  const hungry = bars.u
+  check('it is gone when the saturation is', (hungry || 0) < full, `${full} then ${hungry}`)
+  await say(`item replace entity ${name} hotbar.0 with bread 3`)
+  check('bread in the hand shows on the hunger bar', bars.u > (hungry || 0) + 20, `${hungry} then ${bars.u}`)
+  check('bread says what it gives', /Lore/.test(items) && /bread|lore/i.test(items), items)
+  await say(`damage ${name} 8`, 1000)
+  await say(`item replace entity ${name} hotbar.0 with golden_apple`)
+  check('a golden apple shows on the hearts', bars.h > 20, bars.h)
+  await say(`item replace entity ${name} hotbar.0 with air`)
+  check('an empty hand shows none', (bars.h || 0) < 20, bars.h)
+  await say(`item replace entity ${name} hotbar.0 with bread 3`)
+  await say(`gamemode creative ${name}`)
+  check('creative mode has no bars', (bars.u || 0) < 20, bars.u)
+  c.close()
+  console.log(failed ? `${failed} failed` : 'all passed')
+  process.exit(failed ? 1 : 0)
+}
+main()

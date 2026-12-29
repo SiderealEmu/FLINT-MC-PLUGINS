@@ -1,0 +1,16 @@
+[package]
+name = "relish"
+version = "0.1.0"
+edition = "2024"
+description = "Shows what food does for you: hidden saturation, what a bite would fill and heal, and new pictures for all food"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "0ef4fcb3f452d59d77f49b28e285bce6a43d6bb1" }
+impact = { path = "../../shared/impact" }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
