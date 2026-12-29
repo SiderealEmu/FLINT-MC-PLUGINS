@@ -2,7 +2,7 @@
 
 use super::{economy, kits, on_off, switch};
 use crate::items::{self, CONDENSE, short, title};
-use crate::plugin::{Ctx, Essentials, Fail, Menu, Res};
+use crate::plugin::{Ctx, Essentials, Fail, Res};
 use crate::snbt::Value;
 use crate::text::{color, plain, plural};
 use flint_plugin::prelude::*;
@@ -461,18 +461,6 @@ pub fn stonecutter(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
 pub fn disposal(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?;
     Ok(server::open_disposal(p.id, &panels::title(p, "Throw away", 4), 4)?)
-}
-
-/// A click in one of the plugin's windows.
-pub fn clicked(e: &mut Essentials, p: &Player, menu: u32, slot: u32, click: MenuClick) {
-    let kit = match e.session(&p.uuid).and_then(|s| s.menu.as_ref()).filter(|(n, _)| *n == menu) {
-        Some((_, Menu::Kits(l))) => l.get(slot as usize).cloned(),
-        _ => None,
-    };
-    let Some(kit) = kit else { return };
-    if let Err(f) = kits::clicked(e, p, &kit, click == MenuClick::Secondary) {
-        Essentials::fail(&Ctx::player(p), f, "");
-    }
 }
 
 // ----- tools and blocks with powers -----

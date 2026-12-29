@@ -346,7 +346,7 @@ fn hearts(h: f32) -> String {
 
 impl Plugin for Whatsit {
     fn content() -> Content {
-        panels::content(Content::new(), "whatsit", &[])
+        panels::content(Content::new(), "whatsit", &[], &panels::looks::LENS)
     }
 
     fn enable() -> Result<Self, String> {
@@ -401,6 +401,7 @@ impl Plugin for Whatsit {
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        let Some((form, response)) = panels::filled(&player, form, response) else { return Outcome::Allow };
         if self.forms.remove(&form).is_none() {
             return Outcome::Allow;
         }

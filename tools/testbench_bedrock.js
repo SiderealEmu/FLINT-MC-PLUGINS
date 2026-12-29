@@ -4,6 +4,7 @@
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/testbench_bedrock.js <port> <console file> <plugins folder> [folder for the forms]
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
+const panel = require('./panel_form')
 const [port, consoleFile, plugins, out] = [+process.argv[2], process.argv[3], process.argv[4], process.argv[5]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
@@ -61,10 +62,10 @@ async function main() {
     await sleep(ms === undefined ? 700 : ms)
     return read()
   }
-  // A panel's places: rows, tabs, buttons below; a button's words come after 36 letters.
-  const labels = () => (shown && shown.buttons || []).map(b => b.text.slice(36).replace(/§./g, '').split('\n')[0].split(' - ')[0])
+  // A panel's places: rows, tabs, buttons below; panel_form.js reads them.
+  const labels = () => panel.read(shown).buttons.map(b => b ? b.name.split(' - ')[0] : '')
   const pick = async (text, ms) => answer(shown.buttons.findIndex((b, n) => labels()[n].startsWith(text)), ms)
-  const title = () => shown && shown.title.replace(/§./g, '').trim()
+  const title = () => { const p = panel.read(shown); return shown && `flint:${p.kind}:${p.title}` }
   const save = name => out && fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(shown))
   // A form that comes by itself.
   const wait = async want => { for (let i = 0; i < 100; i++) { await sleep(200); if ((got.modal_form_request || []).length && read() && title() === want) return } }
@@ -97,10 +98,10 @@ async function main() {
   await sleep(1500)
 
   await use()
-  check('the item opens the list', title() === 'flint:rows:TESTS' && labels().includes('Wool row') && labels().includes('Moving pictures'), [title(), labels()])
+  check('the item opens the list', title() === 'flint:list:Tests' && labels().includes('Wool row') && labels().includes('Moving pictures'), [title(), labels()])
   save('list')
   await pick('Wool row')
-  check('a test says what to look for', title() === 'flint:text:WOOL ROW' && shown.content.includes('south side') && labels().includes('Start') && !labels().includes('Stop'), [title(), labels()])
+  check('a test says what to look for', title() === 'flint:text:Wool row' && shown.content.includes('south side') && labels().includes('Start') && !labels().includes('Stop'), [title(), labels()])
   save('test')
   const seen = () => (got.add_entity || []).filter(e => e.entity_type === 'minecraft:fox').length
   got.add_entity = []
@@ -108,7 +109,7 @@ async function main() {
   check('Start leaves the view free', !shown, shown)
   check('and the blocks are shown', seen() >= 7, seen())
   await use()
-  check('the item then asks about the first wool', title() === 'flint:rows:RED  1 of 8' && labels().includes('All right'), [title(), labels()])
+  check('the item then asks about the first wool', title() === 'flint:list:Red  1 of 8' && labels().includes('All right'), [title(), labels()])
   save('ask')
   await answer(null) // (Closing it loses nothing.)
   await use()
@@ -117,18 +118,18 @@ async function main() {
     await pick(a, 500)
   }
   await pick('Not there')
-  check('after the last one it says thanks', title() === 'flint:text:WOOL ROW' && shown.content.includes('All answered') && labels().includes('My answers'), shown && shown.content)
+  check('after the last one it says thanks', title() === 'flint:text:Wool row' && shown.content.includes('All answered') && labels().includes('My answers'), shown && shown.content)
   const r = results()
   check('the answers are in the file', r.length === 8 && r[3].question === 'Green' && r[3].answer === 'Not there' && r[7].question === 'Black' && r[0].edition === 'bedrock' && r[0].test === 'look3', r)
   await pick('My answers')
-  check('and can be looked over', title() === 'flint:rows:MY ANSWERS' && shown.buttons[2].text.includes('Wrong place'), shown && shown.buttons[2])
+  check('and can be looked over', title() === 'flint:list:My answers' && shown.buttons[2].text.includes('Wrong place'), shown && shown.buttons[2])
   save('answers')
   await pick('Yellow')
   await pick('All right')
   check('and changed', results().pop().question === 'Yellow' && results().pop().answer === 'All right', results().pop())
   got.remove_entity = []
   await pick('Stop', 1500)
-  check('Stop clears it away', (got.remove_entity || []).length >= 7 && title() === 'flint:text:WOOL ROW' && !labels().includes('Stop'), [(got.remove_entity || []).length, labels()])
+  check('Stop clears it away', (got.remove_entity || []).length >= 7 && title() === 'flint:text:Wool row' && !labels().includes('Stop'), [(got.remove_entity || []).length, labels()])
   const old = shown
   op('deop BedTester')
   await sleep(1000)

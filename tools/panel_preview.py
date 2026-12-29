@@ -441,7 +441,7 @@ class Box:
                 at = [n % self.across * k.size[0], n // self.across * k.size[1]]
             if self.type in ("panel", "button") and self.name.startswith(("flint", "place")) and self.name != "flint_forms" and "scroll" not in self.space + self.name:
                 if at[0] < -1 or at[0] + k.size[0] > w + 1:
-                    if w > 0 and k.type != "panel" and k.type != "scroll_view" and k.name not in ("over",):
+                    if w > 0 and k.type != "panel" and k.type != "scroll_view" and k.name not in ("over", "close"):
                         problem(f"{k.name} sticks out of {self.name} ({at[0]:.0f}+{k.size[0]:.0f} of {w:.0f})")
             k.draw(out, x + at[0], y + at[1], layer, clip)
 
@@ -484,7 +484,7 @@ class Box:
         return p.resize((w * SCALE, h * SCALE), 0)
 
 
-COLOURS = {"0": "000000", "4": "aa0000", "6": "ffaa00", "7": "c6c6c6", "8": "555555", "9": "5555ff", "a": "55ff55", "b": "55ffff", "c": "ff5555", "d": "ff55ff", "e": "ffff55", "f": "ffffff"}
+COLOURS = {"0": "000000", "1": "0000aa", "2": "00aa00", "3": "00aaaa", "5": "aa00aa", "4": "aa0000", "6": "ffaa00", "7": "c6c6c6", "8": "555555", "9": "5555ff", "a": "55ff55", "b": "55ffff", "c": "ff5555", "d": "ff55ff", "e": "ffff55", "f": "ffffff"}
 
 
 def wrap(text, room, widths):

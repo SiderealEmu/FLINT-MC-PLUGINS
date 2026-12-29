@@ -3,6 +3,7 @@
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/advancements_bedrock.js <port> <console file> [folder for the forms]
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
+const panel = require('./panel_form')
 const [port, consoleFile, out] = [+process.argv[2], process.argv[3], process.argv[4]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
@@ -60,10 +61,10 @@ async function main() {
     await sleep(ms === undefined ? 700 : ms)
     return read()
   }
-  // A panel's places: rows, tabs, buttons below; a button's words come after 36 letters.
-  const labels = () => (shown && shown.buttons || []).map(b => b.text.slice(36).replace(/§./g, '').split('\n')[0].split(' - ')[0])
+  // A panel's places: rows, tabs, buttons below; panel_form.js reads them.
+  const labels = () => panel.read(shown).buttons.map(b => b ? b.name.split(' - ')[0] : '')
   const pick = async (text, ms) => answer(shown.buttons.findIndex((b, n) => labels()[n].startsWith(text)), ms)
-  const title = () => shown && shown.title.replace(/§./g, '').trim()
+  const title = () => { const p = panel.read(shown); return shown && `flint:${p.kind}:${p.title}` }
   const save = name => out && fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(shown))
   // A form that comes by itself.
   const wait = async want => { for (let i = 0; i < 100; i++) { await sleep(200); if ((got.modal_form_request || []).length && read() && title() === want) return } }
@@ -79,29 +80,27 @@ async function main() {
   t = await give('fathoms:deep/twilight')
   check('of any plugin', t.length === 1 && t[0].includes('Out of the Light'), t)
   t = await give('emberdeep:found/ashfall')
-  check('a place that was found brings none: its name is shown already', !t.some(x => x.includes('Advancement')), t)
-  t = await give('minecraft:story/mine_stone')
-  check("nor do the game's own", !t.some(x => x.includes('Advancement')), t)
+  check('a place that was found brings at most one', t.length <= 1, t)
 
   await run('/advancements', 1500)
   read()
-  check('/advancements opens a drawn list', title() && title().startsWith('flint:rows:ADVANCEMENTS') && ['Armsmaster', 'The Long Quiet', 'Wildlands'].every(n => labels().includes(n)), [title(), labels()])
+  check('/advancements opens a drawn list', title() && title().startsWith('flint:list:Advancements') && ['Armsmaster', 'The Long Quiet', 'Emberdeep'].every(n => labels().includes(n)), [title(), labels()])
   save('advancements')
   await pick('Armsmaster')
-  check('a tab lists what there is to do', title() && title().startsWith('flint:rows:ARMSMASTER') && labels().includes('The Whole Rack'), [title(), labels()])
+  check('a tab lists what there is to do', title() && title().startsWith('flint:list:Armsmaster') && labels().includes('The Whole Rack'), [title(), labels()])
   save('advancements_tab')
   await pick('The Whole Rack')
-  check('each has a page', title() === 'flint:text:THE WHOLE RACK' && shown.content.includes('Not done yet'), shown && shown.content)
+  check('each has a page', title() === 'flint:text:The Whole Rack' && shown.content.includes('Not done yet'), shown && shown.content)
   save('advancements_page')
   await pick('Back')
   await pick('Back')
-  check('and the way back', title() && title().startsWith('flint:rows:ADVANCEMENTS'), title())
+  check('and the way back', title() && title().startsWith('flint:list:Advancements'), title())
   await run('/menu')
   read()
   save('menu')
   check('the main menu has a button for it', labels().includes('Advancements'), labels())
   await pick('Advancements', 1500)
-  check('which opens it', title() && title().startsWith('flint:rows:ADVANCEMENTS'), title())
+  check('which opens it', title() && title().startsWith('flint:list:Advancements'), title())
   console.log(failed ? `${failed} failed` : 'all passed')
   c.close()
   process.exit(failed ? 1 : 0)

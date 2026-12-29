@@ -57,7 +57,7 @@ def main():
     me.pump(0.3)
     m = use()
     names = m.every()
-    expect(m.title == "MENU" and {"Skills", "Minimap", "Waystones", "Compendium", "All plugins"} <= set(names), f"it opens the menu ({m.title}, {names})")
+    expect(m.title == "Menu" and {"Skills", "Minimap", "Waystones", "Compendium", "All plugins"} <= set(names), f"it opens the menu ({m.title}, {names})")
     # The item in either hand, on blocks, and other things in the hand: Flint tells of clicks with the item only.
     # (Away from the start, where nobody but operators may use blocks.)
     op.run("tp Newcomer ~40 ~ ~", 0.3)
@@ -86,9 +86,9 @@ def main():
     in_air = lambda: me.use_item(0, 0)  # noqa: E731
     on_stone, on_chest = (lambda: me.use_on(x + 1, y, z)), (lambda: me.use_on(x + 1, y, z + 1))
     title = opens(on_stone)
-    expect(title == "MENU", f"the item opens it on a block too ({title})")
+    expect(title == "Menu", f"the item opens it on a block too ({title})")
     title = opens(on_chest)
-    expect(title not in ("", "MENU"), f"but a chest opens itself ({title})")
+    expect(title not in ("", "Menu"), f"but a chest opens itself ({title})")
     op.run("item replace entity Newcomer hotbar.0 with stick", 0.3)
     hold(0)
     titles = [opens(in_air), opens(on_stone)]
@@ -98,33 +98,33 @@ def main():
     expect(not title, f"an empty hand opens nothing ({title})")
     op.run("item replace entity Newcomer weapon.offhand with guide:menu", 0.3)
     title = opens(with_other_hand)
-    expect(title == "MENU", f"the item opens it from the other hand ({title})")
+    expect(title == "Menu", f"the item opens it from the other hand ({title})")
     op.run("item replace entity Newcomer weapon.offhand with air", 0.3)
     op.run("tp Newcomer ~-40 ~ ~", 0.3)
     hold(8)
     me.close()
 
-    for name, title in [("Skills", "SKILLS"), ("Compendium", "Compendium"), ("Minimap", "Minimap"), ("Armoury", ""), ("Whatsit", "")]:
+    for name, title in [("Skills", "Skills"), ("Compendium", "Compendium"), ("Minimap", "Minimap"), ("Armoury", ""), ("Whatsit", "")]:
         m = use()
         me.chat.clear()
         m.pick(name, 1.2)
         m.look()
-        expect(m.title.lower().startswith(title.lower()) and m.title not in ("", "MENU"), f"{name} opens its screen ({m.title!r}, {me.chat[:2]})")
+        expect(m.title.lower().startswith(title.lower()) and m.title not in ("", "Menu"), f"{name} opens its screen ({m.title!r}, {me.chat[:2]})")
     for name in ("Landmarks", "Waystones", "Home", "Warps", "Kits", "Waypoints", "World map", "Biomes", "Emberdeep", "Bestiary"):
         m = use()
         me.chat.clear()
         m.pick(name, 1.2)
         m.look()
-        shown = m.title not in ("", "MENU") or bool(me.chat) or len(me.pk) > 0
+        shown = m.title not in ("", "Menu") or bool(me.chat) or len(me.pk) > 0
         expect(shown and not any("Unknown" in c for c in me.chat), f"{name} answers ({m.title!r}, {me.chat[:3]})")
 
     m = use()
     m.pick("All plugins")
-    expect(m.title == "PLUGINS" and "Main menu" in m.names(), f"all plugins are one click away ({m.title}, {m.names()})")
+    expect(m.title == "Plugins" and "Main menu" in m.names(), f"all plugins are one click away ({m.title}, {m.names()})")
     m.pick("Main menu")
-    expect(m.title == "MENU", f"and it leads back ({m.title})")
+    expect(m.title == "Menu", f"and it leads back ({m.title})")
     m.pick("Shortcuts")
-    expect("The G key" in m.body and "Get the item" in m.names(), f"the other ways are explained ({m.body[:120]!r})")
+    expect("The G key" in m.body and "Give me it" in m.names(), f"the other ways are explained ({m.body[:120]!r})")
 
     me.close()
     me.chat.clear()
@@ -140,7 +140,7 @@ def main():
     me.close()
     me.pk.clear()
     me.run("menu", 0.8)
-    expect(look().title == "MENU", "/menu opens it too")
+    expect(look().title == "Menu", "/menu opens it too")
 
     op.run("kill Newcomer", 1.0)
     me.pump(1.5)

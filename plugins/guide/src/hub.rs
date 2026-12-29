@@ -46,7 +46,7 @@ impl Menu<'_> {
             list.push((ways.clone(), Act::Go(At::Ways)));
         }
         let (cards, acts): (Vec<Card>, Vec<Act>) = list.into_iter().unzip();
-        let mut d = Draft::new("MENU", Body::Wide(cards));
+        let mut d = Draft::new("Menu", Body::Wide(cards));
         d.acts = acts.into_iter().enumerate().map(|(n, a)| (Press::Card(n), a)).collect();
         d.button(Card::new(&icon("book"), "All plugins").about("§7What each of them adds"), Act::Go(At::List(None)));
         if self.visible().any(|p| self.teaches(p)) {
@@ -61,7 +61,7 @@ impl Menu<'_> {
     }
 
     pub fn ways(&self) -> Shown {
-        let mut d = Draft::text("SHORTCUTS");
+        let mut d = Draft::text("Shortcuts");
         d.say("§6The Menu item§r\nHold it and use it. If you drop it, it is put away.");
         if !self.viewer.bedrock && self.g_key {
             d.say("§6The G key§r\nIt opens a list of the same things. So does a button in the Escape menu. You can choose another key in the game's controls: Quick Actions.");
@@ -73,7 +73,7 @@ impl Menu<'_> {
         }
         d.say("§6Commands§r\n/menu opens this menu, and /menu item gives you the item.");
         d.back(At::Menu);
-        d.button(Card::new(&icon("plus"), "Get the item").tone(Tone::Gold), Act::Item);
+        d.button(Card::new(&icon("plus"), "Give me it").tone(Tone::Gold), Act::Item);
         match self.emote {
             Some(true) => d.button(Card::new(&icon("minus"), "Emote off"), Act::Emote(false)),
             Some(false) => d.button(Card::new(&icon("plus"), "Emote on"), Act::Emote(true)),
@@ -256,7 +256,7 @@ mod tests {
     #[test]
     fn all_of_ours_fit() {
         let open = Pages::new().all_open();
-        assert!(panels::whole(&panels::Panel::new("§6MENU", Body::Wide(open.iter().map(|o| Card::new("a:b", &o.name)).collect()))));
+        assert!(panels::whole(&panels::Panel::new("§6Menu", Body::Wide(open.iter().map(|o| Card::new("a:b", &o.name)).collect()))));
         assert!((10..=2 * panels::CARDS).contains(&open.len()), "{}", open.len());
         assert_eq!(dialog(&open)["actions"].as_array().unwrap().len(), open.len() + 1);
         let mut names: Vec<_> = open.iter().map(|o| &o.name).collect();

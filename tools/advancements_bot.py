@@ -127,7 +127,7 @@ def main():
     op.pk.clear()
     run("advancements", 1.5)
     page.look()
-    expect(page.title == "ADVANCEMENTS", f"/advancements opens the screen ({page.title!r}, {page.body[:80]!r})")
+    expect(page.title == "Advancements", f"/advancements opens the screen ({page.title!r}, {page.body[:80]!r})")
     seen = []
     for _ in range(12):
         seen += [n for n in page.names() if n not in seen]
@@ -140,15 +140,15 @@ def main():
     run("menu", 1.0)
     page.look()
     page.pick("Advancements", 1.5)
-    expect(page.title == "ADVANCEMENTS", f"the main menu leads there ({page.title!r})")
+    expect(page.title == "Advancements", f"the main menu leads there ({page.title!r})")
     page.pick("Armsmaster", 0.8)
-    expect(page.title == "ARMSMASTER" and "One, Two, Three" in page.names(), f"a tab lists what there is to do ({page.title!r}, {page.names()})")
+    expect(page.title == "Armsmaster" and "One, Two, Three" in page.names(), f"a tab lists what there is to do ({page.title!r}, {page.names()})")
     page.pick("The Whole Rack", 0.8)
     expect("Not done yet" in page.body, f"and each has a page ({page.title!r}, {page.body!r})")
     page.pick("Back", 0.8)
-    expect(page.title == "ARMSMASTER", f"which leads back ({page.title!r})")
+    expect(page.title == "Armsmaster", f"which leads back ({page.title!r})")
     page.pick("Back", 0.8)
-    expect(page.title == "ADVANCEMENTS", f"and on to the tabs ({page.title!r})")
+    expect(page.title == "Advancements", f"and on to the tabs ({page.title!r})")
 
     print(f"{sum(RESULTS)} of {len(RESULTS)} passed")
     sys.exit(not all(RESULTS))

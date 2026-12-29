@@ -2,7 +2,7 @@
 
 use crate::index::Index;
 use crate::machines::{self, Made};
-use crate::screens::{Act, Page, Side, Way, show};
+use crate::screens::{Act, List, Page, Picked, Side, Way, of_item, settled, show};
 use flint_plugin::prelude::*;
 use panels::{Panels, Press};
 use std::collections::{BTreeMap, HashMap};
@@ -40,7 +40,7 @@ pub struct Compendium {
 
 impl Compendium {
     fn ways(&self, page: &Page) -> Vec<Way> {
-        let Page::Item { id, side, .. } = page else { return Vec::new() };
+        let Some(Picked { id, side, .. }) = &page.item else { return Vec::new() };
         let own = |m: &&Made| match side {
             Side::Made => &m.makes,
             Side::Used => &m.takes,
@@ -60,7 +60,8 @@ impl Compendium {
 
     /// Shows a player a page.
     fn turn_to(&mut self, player: &Player, page: Page, trail: Vec<Page>) {
-        let shown = show(&self.index, &page, &self.ways(&page), Self::may_take(player));
+        let page = settled(&self.index, &page);
+        let shown = show(&self.index, &page, &self.ways(&page), Self::may_take(player), !trail.is_empty());
         match self.panels.show(player, shown.panel) {
             Ok(()) => {
                 self.reading.insert(player.id, Reading { page, trail, acts: shown.acts });
@@ -80,17 +81,17 @@ impl Compendium {
         }
         let text = text.trim();
         if text.is_empty() {
-            self.turn_to(player, Page::Home, Vec::new());
+            self.turn_to(player, Page::new(List::Home), Vec::new());
         } else {
-            self.find(player, text, vec![Page::Home]);
+            self.find(player, text, vec![Page::new(List::Home)]);
         }
     }
 
     /// Shows what a search finds: the item itself when there is only one.
     fn find(&mut self, player: &Player, text: &str, trail: Vec<Page>) {
         let page = match self.index.search(text)[..] {
-            [only] => Page::Item { id: self.index.entries[only].id.clone(), side: Side::Made, nth: 0 },
-            _ => Page::Found { text: text.to_string(), page: 0 },
+            [only] => of_item(&self.index, &self.index.entries[only].id),
+            _ => Page::new(List::Found(text.to_string())),
         };
         self.turn_to(player, page, trail);
     }
@@ -98,8 +99,8 @@ impl Compendium {
     fn ask_search(&mut self, player: &Player) {
         let was = self.reading.remove(&player.id);
         self.panels.close(player);
-        let before = match was.as_ref().map(|r| &r.page) {
-            Some(Page::Found { text, .. }) => text.clone(),
+        let before = match was.as_ref().map(|r| &r.page.list) {
+            Some(List::Found(text)) => text.clone(),
             _ => String::new(),
         };
         let form = Form::input("Compendium").text("Find an item (a plugin's name works too)", "Item name", &before).submit("Search");
@@ -135,10 +136,10 @@ impl Compendium {
             }
             Act::Turn(page) => self.turn_to(player, page, trail),
             Act::Back => {
-                let page = trail.pop().unwrap_or(Page::Home);
+                let page = trail.pop().unwrap_or(Page::new(List::Home));
                 self.turn_to(player, page, trail);
             }
-            Act::Home => self.turn_to(player, Page::Home, Vec::new()),
+            Act::Home => self.turn_to(player, Page::new(List::Home), Vec::new()),
             Act::Search => self.ask_search(player),
             Act::Take(id, count) => {
                 // (They may have left creative mode with the book open.)
@@ -152,11 +153,9 @@ impl Compendium {
         }
     }
 
-    /// The same page once more: a Bedrock form is gone after a press.
+    /// The same page once more: a screen is gone after a press.
     fn again(&mut self, player: &Player, page: Page, trail: Vec<Page>) {
-        if player.edition == Edition::Bedrock {
-            self.turn_to(player, page, trail);
-        }
+        self.turn_to(player, page, trail);
     }
 }
 
@@ -166,7 +165,7 @@ impl Plugin for Compendium {
     }
 
     fn content() -> Content {
-        panels::content(Content::new(), "compendium", &[])
+        panels::content(Content::new(), "compendium", &[], &panels::looks::BOOK)
             .item(CustomItem::new("compendium", "Compendium", include_bytes!("../assets/compendium.png")).max_stack(1))
             .recipe(CustomRecipe::shapeless("compendium", &["minecraft:book", "minecraft:compass"]).makes(BOOK, 1))
     }
@@ -239,20 +238,6 @@ impl Plugin for Compendium {
         Outcome::Cancel
     }
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        if let Some(press) = self.panels.clicked(&player, menu, slot) {
-            self.pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
-    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        if let Some(press) = self.panels.closed(&player, menu) {
-            self.pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
         if let Some(press) = self.panels.answered(&player, form, &response) {
             self.pressed(&player, press);
@@ -262,7 +247,7 @@ impl Plugin for Compendium {
             return Outcome::Allow;
         }
         let Some((_, was)) = self.searching.remove(&player.id) else { return Outcome::Allow };
-        let (page, mut trail) = was.unwrap_or((Page::Home, Vec::new()));
+        let (page, mut trail) = was.unwrap_or((Page::new(List::Home), Vec::new()));
         let text = match response {
             FormResponse::Values(v) => match v.first() {
                 Some(FormValue::Text(t)) => t.trim().to_string(),
@@ -274,7 +259,7 @@ impl Plugin for Compendium {
             self.turn_to(&player, page, trail);
         } else {
             // (One search after another does not pile up.)
-            if !matches!(page, Page::Found { .. }) {
+            if !matches!(page.list, List::Found(_)) {
                 trail.push(page);
             }
             self.find(&player, &text, trail);

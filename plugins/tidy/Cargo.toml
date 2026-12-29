@@ -1,6 +1,6 @@
 [package]
 name = "tidy"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Sorts your inventory and your chests: with one move on the screen, from the menu, or by itself"
 authors = ["Flint MC plugins"]
@@ -10,8 +10,8 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "8a09c1da14a5cea9ff38b3e5135f31c6e8d65184" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
 impact = { path = "../../shared/impact" }
-panels = { package = "panels-152", path = "../create/newer/panels" }
+panels = { path = "../../shared/panels" }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }

@@ -119,7 +119,7 @@ impl Tidy {
             switch("people", "Tidy inventory", c.inventory, "Sorts itself as you pick up"),
             switch("lock", "Tidy chests", c.chests, "Sorted when you close them"),
         ];
-        let mut panel = Panel::new("§6SORTING", Body::Rows(rows));
+        let mut panel = Panel::new("§6Sorting", Body::Rows(rows));
         panel.note = "§7Click to sort, or to switch on and off".into();
         if let Err(e) = self.panels.show(p, panel) {
             warn!("cannot show {} the screen: {e}", p.name);
@@ -129,7 +129,6 @@ impl Tidy {
     fn pressed(&mut self, p: &Player, press: Option<Press>) {
         let Some(Press::Card(n)) = press else { return };
         if n < 2 {
-            self.panels.close(p);
             return self.sort(p, if n == 0 { What::Inventory } else { What::Chest });
         }
         let c = &mut self.known(p).choice;
@@ -153,7 +152,7 @@ impl Plugin for Tidy {
     }
 
     fn content() -> Content {
-        panels::content(Content::new(), "tidy", &[])
+        panels::content(Content::new(), "tidy", &[], &panels::looks::DRAWERS)
     }
 
     fn enable() -> Result<Self, String> {
@@ -234,17 +233,6 @@ impl Plugin for Tidy {
                 warn!("the inventory of {} is not sorted: {e}", p.name);
             }
         }
-        Outcome::Allow
-    }
-
-    fn on_menu_click(&mut self, p: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        let press = self.panels.clicked(&p, menu, slot);
-        self.pressed(&p, press);
-        Outcome::Allow
-    }
-
-    fn on_menu_close(&mut self, p: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        self.panels.closed(&p, menu);
         Outcome::Allow
     }
 

@@ -681,21 +681,8 @@ impl Plugin for Waystones {
         Outcome::Allow
     }
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, click: MenuClick) -> Outcome {
-        if let Some(press) = self.panels.clicked(&player, menu, slot) {
-            self.pressed(&player, press, click == MenuClick::Secondary);
-        }
-        Outcome::Allow
-    }
-
-    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        if let Some(press) = self.panels.closed(&player, menu) {
-            self.pressed(&player, press, false);
-        }
-        Outcome::Allow
-    }
-
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        let Some((form, response)) = panels::filled(&player, form, response) else { return Outcome::Allow };
         self.answered(&player, form, response);
         Outcome::Allow
     }

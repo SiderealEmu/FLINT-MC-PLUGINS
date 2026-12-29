@@ -821,7 +821,7 @@ impl Plugin for Maps {
     fn content() -> Content {
         // This runs before the plugin starts: the config decides whether the pack is needed.
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).unwrap_or_default();
-        if cfg.minimap.enabled { panels::content(Content::new().pictures(), "maps", &[]) } else { Content::new() }
+        if cfg.minimap.enabled { panels::content(Content::new().pictures(), "maps", &[], &panels::looks::ATLAS) } else { Content::new() }
     }
 
     fn enable() -> Result<Self, String> {
@@ -996,20 +996,6 @@ impl Plugin for Maps {
         Outcome::Allow
     }
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        if let Some(press) = self.panels.clicked(&player, menu, slot) {
-            self.full_pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
-    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        if let Some(press) = self.panels.closed(&player, menu) {
-            self.full_pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
     fn on_hold_slot(&mut self, player: Player, slot: u32, was: u32) -> Outcome {
         self.full_slot(&player, slot, was);
         Outcome::Allow
@@ -1078,6 +1064,7 @@ impl Plugin for Maps {
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        let Some((form, response)) = panels::filled(&player, form, response) else { return Outcome::Allow };
         if let Some(press) = self.panels.answered(&player, form, &response) {
             self.full_pressed(&player, press);
             return Outcome::Allow;

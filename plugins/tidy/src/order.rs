@@ -57,7 +57,7 @@ mod tests {
 
     fn order() -> Order {
         let known = [("minecraft:stone", 64), ("minecraft:oak_log", 64), ("minecraft:iron_sword", 1), ("minecraft:ender_pearl", 16), ("gems:ruby", 64)];
-        Order::new(known.map(|(id, max_stack)| ItemInfo { id: id.into(), name: String::new(), max_stack, tab: None }).into())
+        Order::new(known.map(|(id, max_stack)| ItemInfo { id: id.into(), name: String::new(), max_stack, tab: None, food: None }).into())
     }
 
     fn slots(text: &str) -> Slots {

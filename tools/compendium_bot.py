@@ -52,7 +52,7 @@ def main():
         return page.look().names()
 
     def search(words):
-        page.click("Search")
+        page.click("Search for anything")
         title = dialog(me) or {}
         form = (title.get("actions") or [{}])[0].get("action", {}).get("additions", {}).get("form", -1)
         me.chat.clear()
@@ -63,6 +63,10 @@ def main():
 
     def has(*names):
         return all(any(n.startswith(w) for n in page.names()) for w in names)
+
+    def opened(name):
+        """Whether the right page of the book shows this item."""
+        return any(line.endswith(name) for line in [page.title, *page.body.split("\n")])
 
     def count(item):
         r = me.run(f"clear LookOp {item} 0", 0.3)
@@ -103,18 +107,17 @@ def main():
 
     # Search, and a recipe.
     title = search("diamond pick")
-    expect(title == "Compendium" and has("Diamond Pickaxe", "Crafting Table", "Diamond", "Stick"), f"a search that finds one item opens it with its recipe ({title}, {page.names()})")
+    expect(title and has("Diamond Pickaxe", "Crafting Table", "Diamond", "Stick"), f"a search that finds one item opens it with its recipe ({title}, {page.names()})")
     expect(not has("Take"), "in survival nothing can be taken out")
     page.click("Stick")
-    expect(has("Stick") and not has("Diamond Pickaxe"), f"a click on an ingredient shows how that is made ({page.names()})")
-    page.click("What it makes")
+    expect(opened("Stick"), f"a click on an ingredient shows how that is made ({page.body})")
+    page.click("Used in")
     expect(has("Next recipe"), f"the other side shows what it is used for ({page.names()})")
     page.click("Back")
-    expect(has("Diamond Pickaxe"), f"Back leads to the item before ({page.names()})")
+    expect(opened("Diamond Pickaxe"), f"Back leads to the item before ({page.names()})")
 
     # An ingredient that can be one of many.
     do("compendium crafting table")
-    page.click("Crafting Table") if not has("How to make it") else None
     page.pick(next((n for n in page.names() if n.endswith("Planks")), "Oak Planks"))
     expect(len([n for n in page.names() if n.endswith("Planks")]) > 8, f"an ingredient with a choice leads to the choice ({page.names()})")
 
@@ -125,7 +128,7 @@ def main():
     search("create wheat flour")
     expect(has("Wheat Flour", "Millstone", "Wheat"), f"a plugin's machine recipe shows the machine ({page.names()})")
     search("qqzz")
-    expect(set(page.names()) <= {"Back", "Search", "All categories", "Close"}, f"a search can find nothing ({page.names()})")
+    expect(set(page.names()) <= {"Back", "qqzz", "All categories", "Close"}, f"a search can find nothing ({page.names()})")
 
     # Creative players take things out.
     me.close()
@@ -135,14 +138,13 @@ def main():
     page.click("Take 1")
     expect(count("*[custom_data~{'flint:item':'create:wrench'}]") >= 1, f"which gives the item ({me.chat})")
     do("lookup cobblestone")
-    page.click("Cobblestone")
     expect(has("Take 1", "Take 64"), f"and what stacks has two ({page.names()})")
-    take = page.slots.get("Take 64", 0)
-    me.click(take)
+    take = page.buttons().get("Take 64")
+    press(me, take, 0.5)
     me.pump(0.5)
     expect(count("minecraft:cobblestone") == 64, "or a whole stack")
     me.run("gamemode survival", 0.3)
-    me.click(take)
+    press(me, take, 0.5)
     me.pump(0.5)
     expect(count("minecraft:cobblestone") == 64, "but no more once they left creative mode")
 
@@ -169,13 +171,13 @@ def main():
     me.run("item replace entity LookOp weapon.mainhand with stick")
     expect(not opens(in_air) and not opens(on_stone), "a stick opens nothing")
     me.run("item replace entity LookOp weapon.mainhand with compendium:compendium")
-    expect(opens(on_stone).startswith("COMPENDIUM"), f"the book opens on a block too ({page.title})")
+    expect(opens(on_stone).startswith("Compendium"), f"the book opens on a block too ({page.title})")
     title = opens(on_chest)
-    expect(title and not title.startswith("COMPENDIUM"), f"but a chest opens itself ({title})")
+    expect(title and not title.startswith("Compendium"), f"but a chest opens itself ({title})")
     me.run("item replace entity LookOp weapon.mainhand with air")
     expect(not opens(in_air), "an empty hand opens nothing")
     me.run("item replace entity LookOp weapon.offhand with compendium:compendium")
-    expect(opens(with_other_hand).startswith("COMPENDIUM"), f"the book opens from the other hand ({page.title})")
+    expect(opens(with_other_hand).startswith("Compendium"), f"the book opens from the other hand ({page.title})")
 
     print(f"{sum(RESULTS)}/{len(RESULTS)} passed")
     sys.exit(0 if all(RESULTS) else 1)

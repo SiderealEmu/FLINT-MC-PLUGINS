@@ -64,8 +64,8 @@ pub enum Act {
     PowerMode(i64),
 }
 
-/// The page a player has open. It is shown again when a click on it does nothing, because a
-/// Bedrock player's is gone then.
+/// The page a player has open. It is shown again when a click on it does nothing, because it is
+/// gone then.
 pub struct Open {
     page: Page,
     /// The row its list is turned to.
@@ -79,7 +79,7 @@ pub enum Ask {
     Tether { uuid: String, name: String },
 }
 
-/// Something to click: how it looks, what a click does and what a right click does (Java).
+/// Something to click: how it looks, what a click does and what its small wheel does.
 #[derive(Clone)]
 struct Entry {
     card: Card,
@@ -127,6 +127,8 @@ fn place(q: &Point, name: &str, act: Act) -> Entry {
 #[derive(Clone, Default)]
 struct Page {
     title: String,
+    /// Places to go, on stones beside a dial, instead of a list.
+    dial: bool,
     /// A line over the list.
     note: String,
     rows: Vec<Entry>,
@@ -138,7 +140,7 @@ struct Page {
 impl Page {
     fn panel(&self) -> Panel {
         let cards = |e: &[Entry]| e.iter().map(|e| e.card.clone()).collect::<Vec<_>>();
-        let mut panel = Panel::new(&format!("§6{}", self.title), Body::Rows(cards(&self.rows)));
+        let mut panel = Panel::new(&format!("§6{}", self.title), if self.dial { Body::Dial(cards(&self.rows)) } else { Body::Rows(cards(&self.rows)) });
         panel.note = self.note.clone();
         panel.foot = cards(&self.foot).into_iter().map(Some).collect();
         panel.tabs = cards(&self.tabs);
@@ -161,30 +163,23 @@ impl Waystones {
     }
 
     /// Something on the page was clicked.
-    pub fn pressed(&mut self, p: &Player, press: Press, alt: bool) {
+    pub fn pressed(&mut self, p: &Player, press: Press) {
         let Some(o) = self.open.get(&p.id) else { return };
         let entry = match press {
-            Press::Card(n) => o.page.rows.get(n),
+            Press::Card(n) | Press::More(n) => o.page.rows.get(n),
             Press::Foot(n) => o.page.foot.get(n),
             Press::Tab(n) => o.page.tabs.get(n),
-            Press::Closed => {
+            Press::In(_) | Press::Closed => {
                 self.open.remove(&p.id);
                 return;
             }
         };
-        let act = entry.map_or(Act::Nothing, |e| e.alt.clone().filter(|_| alt).unwrap_or(e.act.clone()));
+        let act = entry.map_or(Act::Nothing, |e| e.alt.clone().filter(|_| matches!(press, Press::More(_))).unwrap_or(e.act.clone()));
         if matches!(act, Act::Nothing) {
-            if p.edition == Edition::Bedrock || !panels::drawn(p) {
-                let (page, row) = (o.page.clone(), o.row);
-                self.show_at(p, page, row);
-            }
-            return;
+            let (page, row) = (o.page.clone(), o.row);
+            return self.show_at(p, page, row);
         }
         self.open.remove(&p.id);
-        // A page that leads to another is replaced by it; anything else closes it.
-        if matches!(act, Act::Go(..) | Act::Search(_) | Act::Rename(_)) {
-            self.panels.close(p);
-        }
         // A long page of settings stays turned to where it was clicked.
         self.row = if let Press::Card(n) = press { n } else { 0 };
         self.act(p, act);
@@ -319,7 +314,9 @@ impl Waystones {
             .then(a.id.cmp(&b.id))
         });
 
-        let mut page = Page::default();
+        // The farthest place is at the edge of the dial, and near ones have more room than far ones.
+        let edge = all.iter().map(|(q, _)| far(q)).filter(|d| d.is_finite()).fold(1.0, f64::max);
+        let mut page = Page { dial: true, ..Page::default() };
         if v.places == Places::Known && !v.edit && v.via != Via::PortalScroll && self.store.memorials.contains_key(&p.uuid) {
             page.rows.push(entry("soul", "§dWhere you died", Act::Go(Dest::Memorial, v.via.clone())).item(content::MEMORIAL_CHARM).value("§7Free, and only once"));
         }
@@ -334,6 +331,13 @@ impl Waystones {
             let mut e = place(q, &format!("{mark}{color}{}", q.name), if v.edit { detail.clone() } else { Act::Go(dest, v.via.clone()) })
                 .value(&format!("§a{} §8- §7{away}", self.price_text(price)));
             e.card.tone = if k.favourite { Tone::Gold } else if k.hidden { Tone::Dark } else { Tone::Grey };
+            if d.is_finite() {
+                let (to, out) = (pos(q.at).center(), (d / edge).sqrt() / d.max(1.0));
+                e.card = e.card.lies(((to.x - p.location.x) * out) as f32, ((to.z - p.location.z) * out) as f32);
+            }
+            if !v.edit {
+                e.card = e.card.more();
+            }
             // Bedrock has room for two lines.
             if p.edition == Edition::Java {
                 e = e.about(&format!("§7{} §8{} {} {}", dim_name(q.at.0), q.at.1, q.at.2, q.at.3));
@@ -342,9 +346,6 @@ impl Waystones {
                 }
                 if k.hidden {
                     e = e.about("§8Hidden from your list");
-                }
-                if !v.edit {
-                    e = e.about("§8Right-click for more");
                 }
             }
             e.alt = Some(detail);
@@ -405,7 +406,7 @@ impl Waystones {
         let price = self.price_text(self.price(p, &dest, &v.via));
         let owner = if q.owner_name.is_empty() { "nobody" } else { &q.owner_name };
         let mut rows = vec![
-            entry("go", "§aGo there", Act::Go(dest, v.via.clone())).value(&format!("§7{price}")).tone(Tone::Green),
+            entry("go", "Go there", Act::Go(dest, v.via.clone())).value(&format!("§7{price}")).tone(Tone::Green),
             entry("star", if k.favourite { "No longer a favourite" } else { "Make it a favourite" }, Act::Favourite(id, v.clone()))
                 .value("§7Favourites come first")
                 .tone(if k.favourite { Tone::Gold } else { Tone::Grey }),
@@ -426,7 +427,7 @@ impl Waystones {
             .filter_map(|id| self.store.points.get(id).filter(|q| !q.packed))
             .map(|q| place(q, &format!("§b{}", q.name), Act::Go(Dest::Point(q.id), Via::Plate(plate.at))).value(&format!("§7{}", dim_name(q.at.0))))
             .collect();
-        self.show(p, Page { title: "WHERE TO?".into(), rows, ..Page::default() });
+        self.show(p, Page { title: "WHERE TO?".into(), dial: true, rows, ..Page::default() });
     }
 
     // ----- settings -----
@@ -522,7 +523,7 @@ impl Waystones {
 
     pub fn answered(&mut self, p: &Player, number: u32, response: FormResponse) {
         if let Some(press) = self.panels.answered(p, number, &response) {
-            return self.pressed(p, press, false);
+            return self.pressed(p, press);
         }
         if self.asks.get(&p.id).is_none_or(|a| a.0 != number) {
             return;

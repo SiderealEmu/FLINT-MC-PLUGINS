@@ -103,7 +103,7 @@ fn marks() -> Vec<CustomModel> {
 }
 
 pub fn content() -> Content {
-    let mut c = panels::content(Content::new(), "saga", &ICONS);
+    let mut c = panels::content(Content::new(), "saga", &ICONS, &panels::looks::SCROLL);
     let item = |name: &str, shown: &str, png: &[u8]| CustomItem::new(name, shown, png);
     c = c
         .item(item("lantern", "§6Maren's Lantern", include_bytes!("../assets/item/lantern.png")).max_stack(1).handheld())

@@ -5,6 +5,7 @@
 // The folder gets the pages, for tools/panel_preview.py.
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
+const panel = require('./panel_form')
 const [port, consoleFile] = [+process.argv[2], process.argv[3]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
@@ -94,21 +95,15 @@ async function main() {
     c.queue('modal_form_response', { form_id: f.form_id, has_response_data: true, data: JSON.stringify(data), has_cancel_reason: false })
     return shown()
   }
-  // A page's cards, buttons and tabs: the picture as the pack reads it, and the words. (It says how
-  // in shared/panels/src/bedrock.rs.)
-  const read = f => (f.buttons || []).slice(0, 29).map(b => {
-    if (!b.text) return undefined
-    const path = [1, 2, 4, 8, 16, 32, 64].reduce((p, n, i) => p.replace('ABCDEFG'[i].repeat(n), ''), b.text.slice(0, 64)).replace('Z', '')
-    const [name, value] = b.text.slice(76).replace(/§./g, '').split('\n')
-    return { path, name, value: value || '' }
-  })
+  // A page's cards, buttons and tabs, in the order of the screen's places.
+  const read = f => panel.read(f).buttons.map(b => b || undefined)
   const save = (f, name) => { if (process.argv[4]) fs.writeFileSync(`${process.argv[4]}/${name}.json`, JSON.stringify(f)) }
   const names = p => p.map(x => x && x.name)
   going()
   await run('/compendium')
   let f = await shown(), p = read(f)
   save(f, 'home')
-  check('the book opens at its categories, right after the command', f.title.startsWith('flint:items:') && ['Building Blocks', 'Create', 'Compendium'].every(n => names(p).includes(n)), names(p))
+  check('the book opens at its categories, right after the command', panel.read(f).look === 'book' && ['Building Blocks', 'Create', 'Compendium'].every(n => names(p).includes(n)), names(p))
   const go = async name => {
     const at = names(p).indexOf(name)
     if (at < 0) return check(`there is a "${name}" to press`, false, names(p))
@@ -120,30 +115,30 @@ async function main() {
   check('a big category has groups', ['Stairs', 'Slabs', 'Copper'].every(n => names(p).includes(n)), names(p))
   await go('Stairs')
   save(f, 'list')
-  check('a group lists its items with their pictures', p.slice(0, 20).every(x => x && /^(blocks|items)\//.test(x.path)) && p[3].name === 'Oak Stairs' && p[3].path === 'blocks/planks_oak', p.slice(0, 4))
-  await go('Next page')
-  check('and has more pages', p.slice(0, 20).every(Boolean) && !names(p).includes('Stone Stairs') && f.title.includes('2 of'), f.title)
-  f = await answer(20) // (The first tab, a house, is the way to the first page.)
+  check('a group lists its items with their pictures', p.slice(0, 20).every(x => x && /^(blocks|items)\//.test(x.path)) && p[3].path === 'blocks/planks_oak' && names(p).includes('1/3'), p.slice(0, 4))
+  await go('>')
+  check('and has more pages', p.slice(0, 20).every(Boolean) && p[3].path !== 'blocks/planks_oak' && names(p).includes('2/3'), names(p).filter(Boolean))
+  f = await answer(p.findIndex(x => x && x.path.includes('home'))) // (The house leads to the first page.)
   p = read(f)
   await go('Create')
   save(f, 'create')
-  check('a plugin\'s category has groups too', names(p).includes('Stone') && p.slice(0, 20).some(x => x && /\/create\//.test(x.path)), p.slice(0, 20))
-  f = await answer(names(p).indexOf('Search'))
+  check('a plugin\'s category has groups too', names(p).includes('Toolboxes') && p.slice(0, 20).some(x => x && /\/create\//.test(x.path)), p.slice(0, 20))
+  f = await answer(names(p).indexOf('Search for anything'))
   check('Search asks for a name', f.type === 'custom_form' && f.title.includes('Compendium'), f)
   f = await answer(['create wrench']); p = read(f)
   save(f, 'item')
-  const at = n => p[n] && p[n].name
-  check('and opens what it finds, with its recipe', at(0) === 'Wrench' && at(11) === 'Wrench' && at(3) === 'Crafting Table' && p[0].path === 'items/create/wrench', p.slice(0, 20).filter(Boolean))
+  check('and opens what it finds, with its recipe', ['Wrench', 'Crafting Table'].every(n => names(p).includes(n)) && p.some(x => x && x.path === 'items/create/wrench'), p.filter(Boolean).slice(0, 30))
   await run('/clear')
   form = undefined // (The scripted player typed over the page.)
   going()
   await run('/compendium create wrench')
   f = await shown(); p = read(f)
   await go('Take 1')
-  check('a creative player can take it, and stays on the page', at(0) === 'Wrench', p.slice(0, 4))
+  check('a creative player can take it, and stays on the page', names(p).includes('Wrench'), names(p).filter(Boolean))
   const have = await run('/clear')
   check('and has it then', have.some(t => /\b1\b/.test(t)), have)
-  await go('Back')
+  f = await answer(p.findIndex(x => x && x.path.includes('left')))
+  p = read(f)
   check('Back leads back', names(p).includes('Building Blocks'), names(p))
   const id = form.form_id
   form = undefined

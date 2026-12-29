@@ -1,6 +1,7 @@
 //! What happens on the server besides the fights: lands and places found, creatures, the
 //! gear's powers, maps and commands.
 
+use panels::{Body, Card, Panel, Panels, Press, Tone};
 use crate::beasts::{self, ELITES, Elite, Trick};
 use crate::config::Config;
 use crate::fight::{Burst, By, Fight, Online, Then, count_of, fights, hostile, particles, sound, towards, up};
@@ -54,7 +55,7 @@ pub struct Lastlight {
     within: HashMap<i32, String>,
     /// The place each player's compass is set to.
     ways: HashMap<i32, usize>,
-    menus: HashSet<u32>,
+    panels: Panels,
     asked: HashMap<u32, (usize, Location, Ask)>,
     /// What the monsters that struck somebody are, as they strike again and again.
     strikers: HashMap<i32, Striker>,
@@ -92,7 +93,7 @@ pub fn did(p: &Player, what: &str, amount: u32) {
 
 impl Plugin for Lastlight {
     fn content() -> Content {
-        let mut c = panels::content(Content::new(), "lastlight", &[]);
+        let mut c = panels::content(Content::new(), "lastlight", &[], &panels::looks::ENDER);
         let world = match Config::load() {
             Ok(config) => config.world,
             Err(e) => {
@@ -153,7 +154,7 @@ impl Plugin for Lastlight {
             lands: HashMap::new(),
             within: HashMap::new(),
             ways: HashMap::new(),
-            menus: HashSet::new(),
+            panels: Panels::default(),
             asked: HashMap::new(),
             strikers: HashMap::new(),
             lodestones: HashSet::new(),
@@ -169,6 +170,7 @@ impl Plugin for Lastlight {
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
+        self.panels.forget(player.id);
         self.fight.quit(player.id);
         self.clad.remove(&player.id);
         self.looked.remove(&player.id);
@@ -437,22 +439,10 @@ impl Plugin for Lastlight {
         Outcome::Allow
     }
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        if !self.menus.contains(&menu) {
-            return Outcome::Allow;
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(press) = self.panels.answered(&player, form, &response) {
+            self.pressed(&player, press);
         }
-        if let Some(q) = PLACES.get(slot as usize) {
-            self.ways.insert(player.id, slot as usize);
-            self.menus.remove(&menu);
-            player.close_menu();
-            player.send_action_bar(&format!("§6The needle looks for: §e{}", q.name));
-            server::play_sound("minecraft:item.lodestone_compass.lock", player.location, 0.8, 1.2, Some(player.id));
-        }
-        Outcome::Cancel
-    }
-
-    fn on_menu_close(&mut self, _player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        self.menus.remove(&menu);
         Outcome::Allow
     }
 
@@ -937,15 +927,25 @@ impl Lastlight {
 
     fn show_places(&mut self, p: &Player) {
         let found = list_of("found", p);
-        let mut menu = ItemMenu::new("Where to?", PLACES.len().div_ceil(9) as u8);
-        for (slot, q) in PLACES.iter().enumerate() {
-            let been = if found.contains(q.id) { "§aYou have been to one" } else { "§8You have not seen one yet" };
-            menu = menu.item(slot as u32, ItemStack::new(q.icon, 1).named(&format!("§d{}", q.name)).lore(&format!("§5{}", q.size.title())).lore(&format!("§7{}", q.about)).lore(been));
+        let rows = PLACES.iter().map(|q| {
+            let been = found.contains(q.id);
+            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "You have been to one" } else { "Not seen yet" });
+            card.tone(if been { Tone::Green } else { Tone::Grey }).about(&format!("§d{}", q.size.title())).about(&format!("§7{}", q.about))
+        });
+        let mut panel = Panel::new("Star Compass", Body::Rows(rows.collect()));
+        panel.note = "Pick what the needle looks for".into();
+        panel.right = format!("{} of {}", PLACES.iter().filter(|q| found.contains(q.id)).count(), PLACES.len());
+        if let Err(e) = self.panels.show(p, panel) {
+            log(LogLevel::Warn, &format!("the star compass cannot open: {e}"));
         }
-        match panels::show_menu(p, &menu) {
-            Ok(id) => drop(self.menus.insert(id)),
-            Err(e) => log(LogLevel::Warn, &format!("the star compass cannot open: {e}")),
-        }
+    }
+
+    fn pressed(&mut self, p: &Player, press: Press) {
+        let Press::Card(n) = press else { return };
+        let Some(q) = PLACES.get(n) else { return };
+        self.ways.insert(p.id, n);
+        p.send_action_bar(&format!("§6The needle looks for: §e{}", q.name));
+        server::play_sound("minecraft:item.lodestone_compass.lock", p.location, 0.8, 1.2, Some(p.id));
     }
 
     // ---------- players ----------

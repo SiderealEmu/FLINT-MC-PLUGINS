@@ -1,6 +1,6 @@
 [package]
 name = "essentials"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "Essentials for Flint: homes, warps, teleport requests, kits, an economy, chat, moderation and the everyday admin commands"
 authors = ["Flint MC plugins"]
@@ -11,10 +11,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { path = "../../shared/impact" }
-worlds = { package = "worlds-115", path = "../../shared/newer/worlds" }
-dims = { package = "dims-115", path = "../../shared/newer/dims" }
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "02fc4ae7e3bf9082633926d86ce3e3fe878bdd32" }
-panels = { package = "panels-115", path = "../../shared/newer/panels" }
+worlds = { package = "worlds-now", path = "../../shared/now/worlds" }
+dims = { package = "dims-now", path = "../../shared/now/dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
+panels = { path = "../../shared/panels" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.9"

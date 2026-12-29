@@ -82,11 +82,10 @@ impl Ctx {
     }
 }
 
-/// An item menu someone has open.
+/// A page someone has open.
 pub enum Menu {
     Kits(Vec<String>),
-    /// Only to look at.
-    View,
+    Kit(String),
 }
 
 /// What decides a player's name in the player list, besides the config and their own name.
@@ -113,7 +112,7 @@ pub struct Session {
     pub cooldowns: HashMap<String, i64>,
     /// A command that waits to be typed again.
     pub confirm: Option<(String, i64)>,
-    pub menu: Option<(u32, Menu)>,
+    pub menu: Option<Menu>,
     pub joined: i64,
     /// Their name in the player list, where it is not the game's own.
     pub listed: Option<String>,
@@ -130,6 +129,7 @@ pub struct Essentials {
     pub jails: BTreeMap<String, Place>,
     pub spawns: BTreeMap<String, Place>,
     pub kits: BTreeMap<String, commands::kits::Kit>,
+    pub panels: panels::Panels,
     /// The permission of each rank in the config.
     pub rank_nodes: Vec<String>,
     /// Item id to cents.
@@ -845,7 +845,7 @@ impl Essentials {
 
 impl Plugin for Essentials {
     fn content() -> Content {
-        panels::content(Content::new(), "essentials", &[])
+        panels::content(Content::new(), "essentials", &[], &panels::looks::CRATE)
     }
 
     fn enable() -> Result<Self, String> {
@@ -861,6 +861,7 @@ impl Plugin for Essentials {
             jails: store::places("jail")?,
             spawns: store::places("spawn")?,
             kits: BTreeMap::new(),
+            panels: panels::Panels::default(),
             rank_nodes: Vec::new(),
             worth: HashMap::new(),
             signs: store::signs()?.into_iter().collect(),
@@ -950,6 +951,7 @@ impl Plugin for Essentials {
     }
 
     fn on_quit(&mut self, p: Player) -> Outcome {
+        self.panels.forget(p.id);
         if let Some(s) = self.online.get_mut(&p.uuid) {
             s.last = p.location;
             if s.user.vanished.is_none() {
@@ -1113,16 +1115,11 @@ impl Plugin for Essentials {
         signs::written(self, &p, pos, front, lines)
     }
 
-    fn on_menu_click(&mut self, p: Player, menu: u32, slot: u32, click: MenuClick) -> Outcome {
-        commands::items::clicked(self, &p, menu, slot, click);
-        Outcome::Allow
-    }
-
-    fn on_menu_close(&mut self, p: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        if let Some(s) = self.online.get_mut(&p.uuid) {
-            if s.menu.as_ref().is_some_and(|(n, _)| *n == menu) {
-                s.menu = None;
-            }
+    fn on_form_response(&mut self, p: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(press) = self.panels.answered(&p, form, &response)
+            && let Err(f) = commands::kits::pressed(self, &p, press)
+        {
+            Essentials::fail(&Ctx::player(&p), f, "");
         }
         Outcome::Allow
     }

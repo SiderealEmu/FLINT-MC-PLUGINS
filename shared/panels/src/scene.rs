@@ -1,6 +1,6 @@
 //! A looping animation on a panel, played by each game itself: the server only sends the screen.
 //!
-//! - Java: an item whose model is flat and as wide as the panel (`oversized_in_gui`). Its
+//! - Java: an item below the text whose model is flat and lies on the blackboard (`oversized_in_gui`). Its
 //!   pictures are animated ones of the game's kind (`.mcmeta`). A still picture is behind, and
 //!   only what changes is animated, for animated pictures stay in the graphics card's memory.
 //! - Bedrock: a picture with all steps in it and the list of them beside it, as the drawing
@@ -8,16 +8,21 @@
 //!
 //! `tools/gen_tutorials.py` draws them.
 
+use crate::layout::{self, FILM};
 use flint_plugin::prelude::*;
 use serde_json::{Value, json};
 
-/// How large an animation is, in its own dots. It is shown half as large on Java.
+/// How large an animation is, in its own dots. It is shown two thirds as large.
 const WIDE: f64 = 288.0;
 const HIGH: f64 = 144.0;
-/// How large Java draws the model, and how many dots of the animation are then one of the
-/// model's sixteenths. (A model reaches from -16 to 32 at most: with 3, that is the whole width.)
-const SCALE: f64 = 3.0;
-const DOTS: f64 = 2.0 * SCALE;
+/// How many dots of the animation are one of the model's sixteenths. (A model reaches from -16 to
+/// 32 at most: that is the whole width.)
+const DOTS: f64 = WIDE / 48.0;
+/// How large Java draws the model: as wide as the film on the blackboard.
+const SCALE: f64 = FILM[2] as f64 / 48.0;
+/// Where the middle of the model would be on the screen, from its upper left corner: an item below
+/// a text (as `item_boards.rs` in Flint has it).
+const MIDDLE: [f64; 2] = [layout::WIDE as f64 / 2.0 + 6.5, layout::HIGH as f64 + 30.5];
 
 pub struct Scene {
     /// Small letters, digits and `_`.
@@ -54,9 +59,18 @@ impl Scene {
             content = content.java_file(&file, *strip).java_file(&format!("{file}.mcmeta"), moving.to_string());
         }
         let model = json!({ "gui_light": "front", "textures": pictures, "elements": boxes, "display": { "gui": { "scale": [SCALE, SCALE, SCALE] } } });
-        let item = json!({ "oversized_in_gui": true, "model": { "type": "minecraft:model", "model": format!("flint_panels:item/scene/{name}") } });
+        let item = json!({ "oversized_in_gui": true, "model": {
+            "type": "minecraft:model", "model": format!("flint_panels:item/scene/{name}"),
+            "transformation": { "translation": moved(), "scale": [1, 1, 1], "left_rotation": [0, 0, 0, 1], "right_rotation": [0, 0, 0, 1] }
+        } });
         content.java_file(&format!("flint_panels/models/item/scene/{name}.json"), model.to_string()).java_file(&format!("flint_panels/items/scene/{name}.json"), item.to_string())
     }
+}
+
+/// How far the model has to go to lie on the film: in blocks, before it is made larger.
+fn moved() -> [f64; 3] {
+    let film = [FILM[0] as f64 + FILM[2] as f64 / 2.0, FILM[1] as f64 + FILM[3] as f64 / 2.0];
+    [(film[0] - MIDDLE[0]) / 16.0 / SCALE, (MIDDLE[1] - film[1]) / 16.0 / SCALE, 0.0]
 }
 
 /// A picture without depth at its place, `z` sixteenths towards the eye.

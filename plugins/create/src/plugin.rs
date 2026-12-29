@@ -27,6 +27,12 @@ const CLICK_REPEAT: u64 = 8;
 
 type KnownRecipe = (crate::processing::Basin, crate::processing::HeatLevel, Option<&'static crate::recipes::Basin>);
 
+/// A panel a player has open.
+pub enum Open {
+    Stock { ticker: Key, shown: Vec<ItemStack>, amount: usize },
+    Attributes(crate::attrfilter::Screen),
+}
+
 #[derive(Default)]
 pub struct Create {
     pub parts: crate::parts::Parts,
@@ -81,14 +87,14 @@ pub struct Create {
     pub diodes_check: Vec<Key>,
     pub lamps: KeyMap<bool>,
     pub lamp_input: std::collections::HashSet<Key>,
-    pub ticker_menus: HashMap<u32, (Key, Vec<ItemStack>)>,
-    pub ticker_amounts: HashMap<u32, u32>,
+    pub panels: panels::Panels,
+    /// The panel each player has open.
+    pub screens: HashMap<i32, Open>,
     pub toolbox_menus: HashMap<u32, Key>,
     pub clipboard_forms: HashMap<u32, ()>,
     pub blueprint_forms: HashMap<u32, i32>,
     pub reach: HashMap<i32, u8>,
     pub filter_menus: HashMap<u32, (i32, u8)>,
-    pub attr_menus: HashMap<u32, crate::attrfilter::Screen>,
     pub remotes: HashMap<i32, crate::controller::Remote>,
     pub backtanks: KeyMap<crate::diving::Tank>,
     pub wand_forms: HashMap<u32, ()>,
@@ -1271,25 +1277,14 @@ impl Plugin for Create {
         if self.toolbox_menus.contains_key(&menu) {
             crate::toolbox::click(self, &player, menu, slot);
         }
-        if self.ticker_menus.contains_key(&menu) {
-            crate::logistics::menu_click(self, &player, menu, slot);
-            return Outcome::Cancel;
-        }
         if self.filter_menus.contains_key(&menu) {
             crate::filter::click(self, &player, menu, slot);
-        }
-        if self.attr_menus.contains_key(&menu) {
-            crate::attrfilter::click(self, &player, menu, slot);
-            return Outcome::Cancel;
         }
         Outcome::Allow
     }
 
     fn on_menu_close(&mut self, _player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
         self.filter_menus.remove(&menu);
-        self.attr_menus.remove(&menu);
-        self.ticker_menus.remove(&menu);
-        self.ticker_amounts.remove(&menu);
         self.toolbox_menus.remove(&menu);
         Outcome::Allow
     }
@@ -2186,6 +2181,16 @@ impl Plugin for Create {
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        let Some((form, response)) = panels::filled(&player, form, response) else { return Outcome::Allow };
+        if let Some(press) = self.panels.answered(&player, form, &response) {
+            match self.screens.remove(&player.id) {
+                _ if press == panels::Press::Closed => {}
+                Some(Open::Stock { ticker, shown, amount }) => crate::logistics::stock_pressed(self, &player, ticker, &shown, amount, press),
+                Some(Open::Attributes(s)) => crate::attrfilter::pressed(self, &player, s, press),
+                None => {}
+            }
+            return Outcome::Allow;
+        }
         if self.quill_forms.remove(&form).is_some() {
             if let FormResponse::Values(values) = response {
                 if let Some(FormValue::Text(name)) = values.into_iter().next() {
@@ -2679,6 +2684,8 @@ impl Plugin for Create {
 
     fn on_quit(&mut self, player: Player) -> Outcome {
         self.last_use.remove(&player.id);
+        self.panels.forget(player.id);
+        self.screens.remove(&player.id);
         Outcome::Allow
     }
 }

@@ -35,6 +35,10 @@ sys.path.insert(0, sys.argv[1])
 import javabot  # noqa: E402
 from plugin_bot import boss as boss_bars, join  # noqa: E402
 
+# (This folder's own modules, too.)
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from panel_words import Page  # noqa: E402
+
 RESULTS = []
 X, Y, Z = 8, 200, 8  # the arena in the air
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../plugins/lastlight/src")
@@ -454,11 +458,12 @@ def gear(op):
     expect(raw(op, "only knows the End"), "the star compass knows only the End")
     op.run(END + "run tp @s 1500.5 200 0.5", 2.5)
     op.seen.clear()
+    op.pk.clear()
     op.use_item(0, 0)
     op.pump(1.0)
-    expect(raw(op, "Wayfarer's Rest") and raw(op, "The Lost Vault"), "there it asks where to")
-    op.click(0)
-    op.pump(0.5)
+    page = Page(op).look()
+    expect("Wayfarer's Rest" in page.names() and "The Lost Vault" in page.names(), f"there it asks where to ({page.names()})")
+    page.pick("Wayfarer's Rest")
     expect(raw(op, "The needle looks for"), "a click chooses one")
     op.pump(1.5)
     op.seen.clear()

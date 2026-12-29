@@ -65,11 +65,11 @@ pub fn list(all: &All, runs: &[String]) -> Shown {
     for (id, wrong) in &all.broken {
         rows.push(Card::new(&icon("warn"), id).value(&format!("§c{wrong}")).tone(Tone::Red));
     }
-    let mut s = Shown::new("TESTS", Body::Rows(rows));
+    let mut s = Shown::new("Tests", Body::Rows(rows));
     s.acts = acts;
     s.panel.note = "§7Pick one to see what it does".into();
     if runs.is_empty() {
-        s.button(Card::new(&icon("plus"), "Get the item"), Act::Item);
+        s.button(Card::new(&icon("plus"), "Give me it"), Act::Item);
     } else {
         s.button(Card::new(&icon("close"), "Stop all").tone(Tone::Red), Act::StopAll);
     }
@@ -90,7 +90,7 @@ pub fn test(id: &str, t: &Test, runs: bool, given: &Answers) -> Shown {
             n => format!("\n\n§e{n} of {} answered.", t.ask.len()),
         };
     }
-    let mut s = Shown::new(&t.name.to_uppercase(), Body::Text(words));
+    let mut s = Shown::new(&t.name, Body::Text(words));
     s.button(Card::new(&icon("power"), if runs { "Start again" } else { "Start" }).tone(Tone::Green), Act::Start(id.into()));
     if !t.ask.is_empty() {
         let (name, at) = match open_question(t, given) {
@@ -111,7 +111,7 @@ pub fn ask(id: &str, t: &Test, n: usize, given: &Answers) -> Option<Shown> {
     let was = given.get(&q.name);
     let answers = t.answers(q);
     let rows = answers.iter().map(|a| Card::new(&icon(if was == Some(a) { "star" } else { "right" }), a).tone(if was == Some(a) { Tone::Gold } else { Tone::Grey })).collect();
-    let mut s = Shown::new(&q.name.to_uppercase(), Body::Rows(rows));
+    let mut s = Shown::new(&q.name, Body::Rows(rows));
     s.panel.right = format!("§7{} of {}", n + 1, t.ask.len());
     s.panel.note = format!("§7{}", q.about);
     s.acts = answers.into_iter().enumerate().map(|(k, a)| (Press::Card(k), Act::Answer(id.into(), n, a))).collect();
@@ -126,7 +126,7 @@ pub fn answers(id: &str, t: &Test, given: &Answers) -> Shown {
         Some(a) => Card::new(&icon("star"), &q.name).value(&format!("§e{a}")),
         None => Card::new(&icon("scroll"), &q.name).value("§7Not answered yet").tone(Tone::Dark),
     });
-    let mut s = Shown::new("MY ANSWERS", Body::Rows(rows.collect()));
+    let mut s = Shown::new("My answers", Body::Rows(rows.collect()));
     s.panel.note = "§7Pick one to change it".into();
     s.acts = (0..t.ask.len()).map(|n| (Press::Card(n), Act::Go(At::Ask(id.into(), n)))).collect();
     s.button(Card::new(&icon("info"), "About the test"), Act::Go(At::Test(id.into())));

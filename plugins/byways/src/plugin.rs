@@ -450,8 +450,8 @@ impl Byways {
         let mut panel = Panel::new("Byways", Body::Rows(met));
         panel.right = format!("{count} of {all}");
         panel.note = "What happened to you on the road".into();
-        let quiet = if past.quiet { Card::new("flint_panels:power", "Off").tone(Tone::Red).about("§7Nobody calls out to you. Click to change that.") } else { Card::new("flint_panels:power", "On").tone(Tone::Green).about("§7Things happen to you on the road. Click to be left alone.") };
-        panel.foot = vec![Some(quiet), Some(Card::new("flint_panels:close", "Close"))];
+        let quiet = if past.quiet { Card::new("flint_panels:power", "Byways").value("Off").tone(Tone::Red).about("§7Nobody calls out to you. Click to change that.") } else { Card::new("flint_panels:power", "Byways").value("On").tone(Tone::Green).about("§7Things happen to you on the road. Click to be left alone.") };
+        panel.foot = vec![Some(quiet)];
         drop(past);
         if let Err(e) = self.panels.show(p, panel) {
             p.send_message(&format!("§cThe journal cannot be shown: {e}"));
@@ -464,8 +464,7 @@ impl Byways {
                 self.quiet(p);
                 self.journal(p);
             }
-            Press::Foot(1) => self.panels.close(p),
-            Press::Card(_) if p.edition == Edition::Bedrock => self.journal(p),
+            Press::Card(_) => self.journal(p),
             _ => {}
         }
     }
@@ -625,7 +624,7 @@ impl Plugin for Byways {
     }
 
     fn content() -> Content {
-        let content = panels::content(content::content(Content::new()), crate::ID, &[]);
+        let content = panels::content(content::content(Content::new()), crate::ID, &[], &panels::looks::LETTER);
         feats::content(content, crate::ID, "minecraft:block/dirt_path_top", &advancements::feats())
     }
 
@@ -765,18 +764,6 @@ impl Plugin for Byways {
         } else if let Some(press) = self.panels.answered(&player, form, &response) {
             self.pressed(&player, press);
         }
-        Outcome::Allow
-    }
-
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        if let Some(press) = self.panels.clicked(&player, menu, slot) {
-            self.pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
-    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        let _ = self.panels.closed(&player, menu);
         Outcome::Allow
     }
 

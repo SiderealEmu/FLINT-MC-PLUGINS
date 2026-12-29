@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws what every panel is made of (shared/panels/assets), for both editions:
+"""Draws what all screens have in common (shared/panels/assets), for both editions:
 
     python3 tools/gen_panels.py [folder with 6x10-ISO8859-1.pcf.gz and 5x7-ISO8859-1.pcf.gz]
 
@@ -8,8 +8,8 @@ Without the folder the letters stay as they are.
 The letters are those of the X11 fonts "6x10" and "5x7" (package xfonts-base; "Public domain
 font. Share and enjoy."), each as wide as what is drawn of it. The rest is our own.
 
-Java draws the whole panel as letters of a font, in the title of a chest screen, so its pictures
-are cells of sheets. Bedrock has its own pictures in the file `ui/server_form.json` names.
+This is what the game's own chests and forms get, and what all screens share. The screens of a
+plugin's own have looks, which `tools/gen_looks.py` draws.
 """
 
 import gzip
@@ -84,25 +84,6 @@ def frame(d, x, y, w, h):
 LEFT, TOP = 4, 9  # how far the panel goes over the chest screen's edges (176 by 222)
 
 
-def java_panel():
-    w, h = 176 + 2 * LEFT, 222 + TOP + 5
-    p = new(256, 256)
-    d = ImageDraw.Draw(p)
-    frame(d, 0, 0, w, h)
-    at = lambda x, y: (x + LEFT, y + TOP)
-    # The line with the title, and what is below it.
-    d.rectangle((3, 3, w - 4, TOP + 4), rgb(BACK2))
-    d.line((3, TOP + 5, w - 4, TOP + 5), rgb(EDGE2))
-    # The player's own things.
-    x, y = at(7, 126)
-    d.line((3, y + 1, w - 4, y + 1), rgb(EDGE2))
-    d.line((3, y + 2, w - 4, y + 2), rgb(EDGE))
-    for r in range(4):
-        for c in range(9):
-            sunk(d, *at(7 + 18 * c, 138 + 18 * r + (4 if r == 3 else 0)), 18, 18)
-    return p
-
-
 def java_chest(rows):
     """A chest screen with so many rows: the same frame, with a place for every item."""
     less = 18 * (6 - rows)
@@ -137,39 +118,16 @@ def java_dialog():
     return {"banner": banner, "key": key, "sheet": sheet}
 
 
-def java_boxes():
-    """Cards and buttons of two slots, wide ones of four, rows of eight, tabs of one: a sheet each, a kind a line."""
-    sheets = {}
-    for name, w in [("card", 35), ("row", 143), ("tab", 17), ("wide", 71)]:
-        # A card is there once without a bar and once for each sixteenth a bar can be filled.
-        states = range(-1, 17) if name == "card" else [-1]
-        p = new((w + 1) * len(states), 18 * len(KINDS))
-        d = ImageDraw.Draw(p)
-        for i, k in enumerate(KINDS):
-            for full in states:
-                x = (w + 1) * (full + 1)
-                box(d, x, 18 * i, w, 17, k)
-                if full >= 0:
-                    d.rectangle((x + 18, 18 * i + 11, x + 33, 18 * i + 13), rgb("14151c"))
-                if full > 0:
-                    d.rectangle((x + 18, 18 * i + 11, x + 17 + full, 18 * i + 13), rgb(BARS.get(k[0] if k in ("red", "green", "blue") else "y")))
-        sheets[name] = p
-    return sheets
-
-
 # ----- Bedrock -----
 
 
 def bedrock_pictures():
     """Boxes and the frame are stretched from the middle, so they are small."""
     pictures = {}
-    for k in KINDS:
+    for k in ("grey", "gold"):
         p = new(8, 8)
         box(ImageDraw.Draw(p), 0, 0, 8, 8, k)
         pictures["box_" + k.ljust(8, "_")] = p
-    p = new(12, 12)
-    frame(ImageDraw.Draw(p), 0, 0, 12, 12)
-    pictures["frame"] = p
     p = new(4, 4)
     ImageDraw.Draw(p).rectangle((0, 0, 3, 3), rgb("ffffff"))
     pictures["white"] = p
@@ -255,36 +213,6 @@ def letters(path, clearer={}):
     return sheet, widths
 
 
-# Common pairs of letters are one letter of the font, because a title has room for few: the most
-# frequent ones in the words of our panels and in English.
-PAIRS = """
-th he in er an re on at en nd ti es or te of ed is it al ar st to nt ng se ha as ou io le ve co me de hi ri ro ic ne ea ra ce li ch ll be ma si om ur
-el la ss oo il us ge ow ac ta un ee ke ot ut ir ow ay wo do ho am ab ad ap av ba bl bo br by ca ck cl cr cu da di dr ds ep et ev ex fe fi fo fr ga gh
-gi gl go gr id ie if ig im ip ks lf lo ly mi mo mp na nc nk no ns ny ok op os ow pa pe pi pl po pr pu qu rc rd rk rm rn rs rt ry sa sc sh sk sl so sp
-su sw ty ty ub uc ul um up uc vi wa we wh wi yo ys
-"""
-
-
-def pairs(sheet, widths):
-    """The same letters two by two, in cells of 16. A space in front moves the second letter."""
-    found = list(dict.fromkeys(PAIRS.split()))
-    spaced = [" " + c for c in "abcdefghilmnoprstuwy"]
-    digits = ["00", "10", "20", "50"]
-    found = (found + spaced + digits)[: 16 * 14]
-    found += [f"{a}{b}" for a in "ABCDEFGHILMPRSTU" for b in "aeiou" if f"{a}{b}" not in found][: 16 * 14 - len(found)]
-    out = new(16 * 16, 14 * CELL)
-    for i, (a, b) in enumerate(found):
-        x = 0
-        for c in (a, b):
-            n = ord(c) - FIRST
-            w = widths[n]
-            letter = sheet.crop((n % 16 * 8, n // 16 * CELL, n % 16 * 8 + w, (n // 16 + 1) * CELL)) if w else None
-            if letter:
-                out.paste(letter, (i % 16 * 16 + x, i // 16 * CELL))
-            x += w + 1 if w else 3
-    return out, "".join(found)
-
-
 def save(p, *name):
     path = os.path.join(OUT, *name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -292,13 +220,10 @@ def save(p, *name):
 
 
 if __name__ == "__main__":
-    save(java_panel(), "java", "panel.png")
     for rows in range(1, 7):
         save(java_chest(rows), "java", f"chest{rows}.png")
     for name, picture in java_dialog().items():
         save(picture, "java", name + ".png")
-    for name, sheet in java_boxes().items():
-        save(sheet, "java", name + ".png")
     for name, picture in bedrock_pictures().items():
         save(picture, "bedrock", name + ".png")
     shutil.copy(os.path.join(OUT, "icons", "close.png"), os.path.join(OUT, "bedrock"))
@@ -309,7 +234,3 @@ if __name__ == "__main__":
         save(sheet, "java", name + ".png")
         with open(os.path.join(OUT, "java", name + ".bin"), "wb") as f:
             f.write(widths)
-    sheet, found = pairs(sheet, widths)
-    save(sheet, "java", "pairs.png")
-    with open(os.path.join(OUT, "java", "pairs.txt"), "w") as f:
-        f.write(found)

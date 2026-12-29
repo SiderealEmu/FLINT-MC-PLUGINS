@@ -35,6 +35,10 @@ sys.path.insert(0, sys.argv[1])
 import javabot  # noqa: E402
 from plugin_bot import boss as boss_bars, join  # noqa: E402
 
+# (This folder's own modules, too.)
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from panel_words import Page  # noqa: E402
+
 RESULTS = []
 X, Y, Z = 8, 200, 8  # the arena in the air
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../plugins/landmarks/src")
@@ -339,14 +343,14 @@ def gear(op):
     arena(op)
     hold(op, "landmarks:pathfinder")
     op.seen.clear()
+    op.pk.clear()
     op.use_item(0, 0)
     op.pump(0.6)
-    expect(raw(op, "By the wayside") and raw(op, "In the sky"), "the pathfinder asks where to")
-    op.click(9)
-    op.pump(0.6)
-    expect(raw(op, "Traveller's Camp"), "it lists the places of a kind")
-    op.click(5)
-    op.pump(0.5)
+    page = Page(op).look()
+    expect("By the wayside" in page.names() and "In the sky" in page.names(), f"the pathfinder asks where to ({page.names()})")
+    page.pick("By the wayside", 0.6)
+    expect("Traveller's Camp" in page.names(), f"it lists the places of a kind ({page.names()})")
+    page.pick("Traveller's Camp")
     expect(raw(op, "The needle looks for"), "a click chooses one")
     op.pump(0.5)
     op.seen.clear()

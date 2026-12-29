@@ -1,6 +1,7 @@
 //! What happens on the server: places found, bells rung, the gear in players' hands, trade, maps
 //! and commands. What each of those does is in the other files.
 
+use panels::{Body, Card, Panel, Panels, Press, Tone};
 use crate::config::{self, Config};
 use crate::creatures::{self, CREATURES};
 use crate::dive::Dive;
@@ -32,8 +33,8 @@ pub struct Fathoms {
     beat: u64,
     /// Somebody came or changed clothes since the last beat.
     news: bool,
-    /// Open sonar menus.
-    menus: HashSet<u32>,
+    /// The sonar's screens.
+    panels: Panels,
     /// The deepest of `DEPTHS` each player was told of.
     deepest: HashMap<i32, usize>,
     /// All bells in the land that is in play, a boss's or not.
@@ -77,7 +78,7 @@ impl Plugin for Fathoms {
     }
 
     fn content() -> Content {
-        let mut c = panels::content(Content::new(), crate::ID, &[]);
+        let mut c = panels::content(Content::new(), crate::ID, &[], &panels::looks::SEA);
         for i in gear::items() {
             c = c.item(i);
         }
@@ -141,7 +142,7 @@ impl Plugin for Fathoms {
             config,
             beat: 0,
             news: true,
-            menus: HashSet::new(),
+            panels: Panels::default(),
             deepest: HashMap::new(),
             bells: HashSet::new(),
         };
@@ -175,6 +176,7 @@ impl Plugin for Fathoms {
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
+        self.panels.forget(player.id);
         self.fight.quit(player.id);
         self.dive.quit(player.id);
         self.deepest.remove(&player.id);
@@ -378,30 +380,10 @@ impl Plugin for Fathoms {
         Outcome::Allow
     }
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        if !self.menus.contains(&menu) {
-            return Outcome::Allow;
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(press) = self.panels.answered(&player, form, &response) {
+            self.pressed(&player, press);
         }
-        let name = match slot as usize {
-            0 => {
-                self.dive.ways.remove(&player.id);
-                "whatever is nearest"
-            }
-            n if n <= PLACES.len() => {
-                self.dive.ways.insert(player.id, n - 1);
-                PLACES[n - 1].name
-            }
-            _ => return Outcome::Cancel,
-        };
-        self.menus.remove(&menu);
-        player.close_menu();
-        player.send_action_bar(&format!("§bThe sonar listens for: §e{name}"));
-        server::play_sound("minecraft:block.note_block.bell", player.location, 0.7, 1.4, Some(player.id));
-        Outcome::Cancel
-    }
-
-    fn on_menu_close(&mut self, _player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        self.menus.remove(&menu);
         Outcome::Allow
     }
 
@@ -610,15 +592,33 @@ impl Fathoms {
     /// The sonar's list of places.
     fn choose(&mut self, p: &Player) {
         let found = places::found_by(&p.uuid);
-        let mut menu = ItemMenu::new("Listen for", (PLACES.len() + 1).div_ceil(9) as u8);
-        menu = menu.item(0, ItemStack::new("minecraft:nautilus_shell", 1).named("§eWhatever is nearest"));
-        for (slot, q) in PLACES.iter().enumerate() {
-            let been = if found.contains(q.id) { "§aYou have been to one" } else { "§8You have not seen one yet" };
-            menu = menu.item(slot as u32 + 1, ItemStack::new(q.icon, 1).named(&format!("§e{}", q.name)).lore(&format!("§6{}", q.size.title())).lore(&format!("§7{}", q.about)).lore(been));
+        let nearest = Card::new("flint_panels:find", "Whatever is nearest").item("minecraft:nautilus_shell").value("Any place there is").tone(Tone::Gold);
+        let places = PLACES.iter().map(|q| {
+            let been = found.contains(q.id);
+            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "You have been to one" } else { "Not seen yet" });
+            card.tone(if been { Tone::Green } else { Tone::Grey }).about(&format!("§6{}", q.size.title())).about(&format!("§7{}", q.about))
+        });
+        let mut panel = Panel::new("Sonar", Body::Rows([nearest].into_iter().chain(places).collect()));
+        panel.note = "Pick what to listen for".into();
+        panel.right = format!("{} of {}", PLACES.iter().filter(|q| found.contains(q.id)).count(), PLACES.len());
+        if let Err(e) = self.panels.show(p, panel) {
+            log(LogLevel::Warn, &format!("the sonar cannot show its places: {e}"));
         }
-        match panels::show_menu(p, &menu) {
-            Ok(id) => drop(self.menus.insert(id)),
-            Err(e) => log(LogLevel::Warn, &format!("the sonar cannot show its places: {e}")),
-        }
+    }
+
+    fn pressed(&mut self, p: &Player, press: Press) {
+        let Press::Card(n) = press else { return };
+        let name = match n.checked_sub(1) {
+            Some(n) if n < PLACES.len() => {
+                self.dive.ways.insert(p.id, n);
+                PLACES[n].name
+            }
+            _ => {
+                self.dive.ways.remove(&p.id);
+                "whatever is nearest"
+            }
+        };
+        p.send_action_bar(&format!("§bThe sonar listens for: §e{name}"));
+        server::play_sound("minecraft:block.note_block.bell", p.location, 0.7, 1.4, Some(p.id));
     }
 }

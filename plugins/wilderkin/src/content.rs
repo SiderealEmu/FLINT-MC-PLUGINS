@@ -83,6 +83,6 @@ pub fn content() -> Content {
         .recipe(mix("eggs_from_ostrich", &["wilderkin:ostrich_egg"], "minecraft:egg", 4))
         .recipe(mix("antidote", &[VENOM, "minecraft:honey_bottle", "minecraft:glow_berries"], ANTIDOTE, 2))
         .recipe(mix("clear_draught", &["wilderkin:unicorn_hair", "minecraft:honey_bottle", "minecraft:glistering_melon_slice"], DRAUGHT, 2));
-    let c = panels::content(c, ID, ICONS);
+    let c = panels::content(c, ID, ICONS, &panels::looks::SKETCH);
     feats::content(c, ID, "minecraft:block/moss_block", &crate::advancements::feats())
 }

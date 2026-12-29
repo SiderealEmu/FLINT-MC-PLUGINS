@@ -55,8 +55,7 @@ graphics card's memory. So let the ground and the water lie still.
 
 `/advancements`, or the button in the main menu, shows what there is to achieve: a tab for each
 plugin and those of the game, with how far the player is. It shows as much as Java's own screen
-(the L key) does. Bedrock has no such screen for what a server adds, and shows nothing when a
-player gets one, so the Guide also tells Bedrock players at the top of the screen.
+(the L key) does. Flint itself tells Bedrock players at the top of the screen when they get one.
 
 ## For whoever runs the server
 
@@ -89,7 +88,6 @@ If you switch the Guide itself off, `/plugins on guide` brings it back.
 | `item` | `true` | Give every player the Menu item once |
 | `g_key` | `true` | Java's G key and Escape menu list what the plugins show (from the next start on) |
 | `emote` | `true` | On Bedrock, an emote opens the main menu, if the plugin [`emotes`](../emotes) is there |
-| `toasts` | `true` | Tell Bedrock players at the top of the screen when they get an advancement of a plugin |
 | `spoilers` | `true` | Show the spoiler sections at all |
 | `hidden` | `[]` | Ids of plugins players do not see in the list |
 

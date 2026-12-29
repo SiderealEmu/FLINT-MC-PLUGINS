@@ -25,7 +25,7 @@ const ICONS: [(&str, &[u8]); 34] = icons![
 ];
 
 pub fn content(content: Content) -> Content {
-    panels::content(content, "skills", &ICONS)
+    panels::content(content, "skills", &ICONS, &panels::looks::STARS)
 }
 
 /// How many of the best players are on their page.
@@ -185,7 +185,7 @@ impl Skills {
                 .about(&format!("§7{}", s.how()))
                 .about(if on { "§eClick for its perks" } else { "§cTurned off on this server" })
         };
-        let mut panel = Panel::new("§6SKILLS", Body::Cards(places().into_iter().map(|s| s.map(card)).collect()));
+        let mut panel = Panel::new("§6Skills", Body::Cards(places().into_iter().map(|s| s.map(card)).collect()));
         panel.right = format!("§7Power §f{}", o.prof.power());
         panel.heads = ["§cCOMBAT".into(), String::new(), "§aGATHER".into(), "§9OTHER".into()];
         let switch = |name: &str, t: Toggle, on: bool, about: &str| {
@@ -221,7 +221,7 @@ impl Skills {
             }
         }));
         let note = format!("§7{} of {} to level {}", group(o.prof.xp[s.i()]), group(self.cfg.needed(l)), l + 1);
-        let mut panel = list(&s.name().to_uppercase(), &note, rows);
+        let mut panel = list(s.name(), &note, rows);
         panel.right = format!("§7Level §f{l}");
         panel.foot = vec![back(), Some(Card::new(&icon("trophy"), "Best players").about(&format!("§7in {}", s.name())))];
         Some(panel)
@@ -241,7 +241,7 @@ impl Skills {
             let about = capital(i.about.strip_prefix("Ability: ").unwrap_or(i.about));
             Card::new(&icon(&i.skill.key()), a.name()).tone(tone).value(&state).about(&format!("§7{about}")).about(&format!("§eClick for {}", i.skill.name()))
         });
-        Some(list("ABILITIES", if p.edition == Edition::Bedrock { "§7Use a tool to ready it" } else { "§7Right-click readies a tool" }, rows.collect()))
+        Some(list("Abilities", if p.edition == Edition::Bedrock { "§7Use a tool to ready it" } else { "§7Right-click readies a tool" }, rows.collect()))
     }
 
     fn best_panel(&mut self, p: &Player, skill: Option<Skill>) -> Panel {
@@ -256,7 +256,7 @@ impl Skills {
             })
             .collect();
         let empty = rows.is_empty();
-        let mut panel = list("BEST PLAYERS", &format!("§7{}", skill.map_or("All skills together", |s| s.name())), rows);
+        let mut panel = list("Best players", &format!("§7{}", skill.map_or("All skills together", |s| s.name())), rows);
         panel.right = match store::place(&p.uuid, skill) {
             Some(n) => format!("§7You: §f#{n}"),
             None => String::new(),
@@ -279,7 +279,7 @@ impl Skills {
                 rows.insert(0, Card::new(&icon("bell"), &format!("You are invited to {name}")).tone(Tone::Gold).value("Say yes with the button below"));
                 foot.push(Some(Card::new(&icon("people"), "Join them").tone(Tone::Gold).value(&short(p, "Yes")).about(&format!("§7{name}"))));
             }
-            let mut panel = list("PARTY", "§7You are in no party", rows);
+            let mut panel = list("Party", "§7You are in no party", rows);
             panel.foot = foot;
             return panel;
         };
@@ -288,7 +288,7 @@ impl Skills {
             let state = format!("{}{}", if here { "§aOnline" } else { "§8Away" }, if n == 0 { " §6- leads the party" } else { "" });
             Card::new(&icon(if n == 0 { "star" } else { "people" }), name).tone(if here { Tone::Blue } else { Tone::Dark }).value(&state)
         });
-        let mut panel = list("PARTY", &format!("§7Experience is {}", if party.share { "shared" } else { "not shared" }), rows.collect());
+        let mut panel = list("Party", &format!("§7Experience is {}", if party.share { "shared" } else { "not shared" }), rows.collect());
         panel.right = format!("§f{} §7{}/{}", party.name, party.members.len(), self.cfg.party_max);
         panel.foot = vec![
             Some(Card::new(&icon("star"), "Invite").tone(Tone::Green).value(&short(p, "Ask")).about("§7Ask someone to join")),
@@ -320,7 +320,6 @@ impl Skills {
             (Page::Abilities, Press::Card(n)) => Ability::ALL.get(n).map_or(page, |a| Page::Skill(a.perk().info().skill)),
             (Page::Best(Some(s)), Press::Foot(_)) => Page::Skill(s),
             (Page::Party, Press::Foot(n)) => return self.party_button(p, n),
-            _ if p.edition == Edition::Java => return, // It is still on the screen.
             _ => page,
         };
         self.open_page(p, next);
@@ -355,18 +354,6 @@ impl Skills {
 
     // ----- what the server tells -----
 
-    pub fn screen_clicked(&mut self, p: &Player, menu: u32, slot: u32) {
-        if let Some(press) = self.screens.panels.clicked(p, menu, slot) {
-            self.pressed(p, press);
-        }
-    }
-
-    pub fn screen_closed(&mut self, p: &Player, menu: u32) {
-        if let Some(press) = self.screens.panels.closed(p, menu) {
-            self.pressed(p, press);
-        }
-    }
-
     pub fn form_answered(&mut self, p: &Player, form: u32, response: FormResponse) {
         if let Some(press) = self.screens.panels.answered(p, form, &response) {
             return self.pressed(p, press);
@@ -394,7 +381,7 @@ impl Skills {
 fn help_panel() -> Panel {
     let row = |picture: &str, name: &str, value: &str, about: &str| Card::new(&icon(picture), name).value(value).about(&format!("§7{about}"));
     list(
-        "HOW IT WORKS",
+        "How it works",
         "§7You get better at what you do",
         vec![
             row("star", "Levels", "Use a skill and it grows", "Each card says what its skill grows by."),

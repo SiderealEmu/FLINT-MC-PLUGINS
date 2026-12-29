@@ -12,5 +12,5 @@ pub fn content() -> Content {
     for k in folk::KINDS {
         c = c.mob(k.mob());
     }
-    feats::content(panels::content(c, ID, ICONS), ID, "minecraft:block/dark_oak_planks", &advancements::all())
+    feats::content(panels::content(c, ID, ICONS, &panels::looks::LOG), ID, "minecraft:block/dark_oak_planks", &advancements::all())
 }

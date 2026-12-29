@@ -17,13 +17,13 @@ Craft a Compendium from a book and a compass and use it, or type `/compendium` (
   Every plugin that adds items has a category with its name. Big ones are divided into groups,
   such as Stairs, Doors or Copper.
 - **Search:** part of a name is enough, and a plugin's name works too.
-- **An item's page** shows how to make it, laid out as in the crafting grid. "What it makes"
-  turns to what it is used for, and the buttons at the bottom to the next recipe. Click any item
+- **An item's page** shows how to make it, laid out as in the crafting grid. "Used in"
+  turns to what it is used for, and the arrows below to the next recipe. Click any item
   in a recipe for its own page. Where several items will do, a click lists them all.
 - "Back" goes back, the house to all the categories.
 - In creative mode, an item's page has buttons to take one or a full stack.
 
-It is a drawn screen of its own (`shared/panels/`), like that of Skills. A server can't add tabs or a
+It is drawn as an open book (`shared/panels/`), with the list on the left page and the item on the right. A server can't add tabs or a
 panel to the inventory of the game.
 
 ## Permissions

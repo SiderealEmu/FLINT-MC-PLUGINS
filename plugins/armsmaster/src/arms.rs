@@ -353,6 +353,17 @@ pub fn lore(id: &str) -> Vec<String> {
     lines
 }
 
+/// What an item of ours is called.
+pub fn title(name: &str) -> String {
+    let id = format!("{ID}:{name}");
+    match (arm(&id), bow(&id)) {
+        (Some(Arm { famous: Some(f), .. }), _) | (_, Some(Bow { famous: Some(f), .. })) => f.name.into(),
+        (Some(a), _) => TIERS.iter().find(|t| name.starts_with(t.id)).map_or(a.kind.name.into(), |t| format!("{} {}", t.name, a.kind.name)),
+        (_, Some(b)) => b.kind.name.into(),
+        _ => name.into(),
+    }
+}
+
 /// An item as players find it, with its lines.
 pub fn stack(name: &str) -> ItemStack {
     let id = format!("{ID}:{name}");

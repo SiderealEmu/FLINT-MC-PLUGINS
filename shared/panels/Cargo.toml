@@ -7,5 +7,5 @@ authors = ["Flint MC plugins"]
 license = "MIT"
 
 [dependencies]
-flint-plugin = { workspace = true }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
 serde_json = "1"

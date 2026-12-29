@@ -79,9 +79,9 @@ def main():
     op.send(54, slot("BenchOp").to_bytes(2, "big"))
     m = use(op)
     names = m.every()
-    expect(m.title == "TESTS" and {"Wool row", "Moving pictures", "Chest screen"} <= set(names), f"the item opens the list ({m.title}, {names})")
+    expect(m.title == "Tests" and {"Wool row", "Moving pictures", "Chest screen"} <= set(names), f"the item opens the list ({m.title}, {names})")
     m.pick("Wool row")
-    expect(m.title == "WOOL ROW" and "south side" in m.body and "Start" in m.names(), f"a test says what to look for ({m.title}, {m.names()})")
+    expect(m.title == "Wool row" and "south side" in m.body and "Start" in m.names(), f"a test says what to look for ({m.title}, {m.names()})")
     m.pick("Start", 1.5)
     expect(len(op.chat) == 1 and "started" in op.chat[0], f"Start says so in one line ({op.chat[:4]})")
     expect(count("look3") == 8, f"it builds the row ({count('look3')})")
@@ -93,9 +93,9 @@ def main():
     a = turn()
     expect(a and a != turn(), "and keeps it moving")
     m = use(op)
-    expect(m.title.startswith("RED") and "All right" in m.names(), f"the item then asks ({m.title}, {m.names()})")
+    expect(m.title.startswith("Red") and "All right" in m.names(), f"the item then asks ({m.title}, {m.names()})")
     m.pick("Not there")
-    expect(m.title.startswith("ORANGE"), f"one after the other ({m.title})")
+    expect(m.title.startswith("Orange"), f"one after the other ({m.title})")
     last = json.loads(open(os.path.join(folder, "results.jsonl")).read().strip().split("\n")[-1])
     expect((last["test"], last["question"], last["answer"], last["player"], last["edition"]) == ("look3", "Red", "Not there", "BenchOp", "java"), f"the answer is in the file ({last})")
 
@@ -109,7 +109,7 @@ def main():
 
     op.close()
     m = use(op)
-    expect(m.title == "TESTS", f"the item no longer asks about it ({m.title})")
+    expect(m.title == "Tests", f"the item no longer asks about it ({m.title})")
 
     # New files, without a reload.
     os.makedirs(os.path.join(folder, "tests"), exist_ok=True)
@@ -133,7 +133,7 @@ def main():
     old = m.names()
     op.run("deop BenchOp", 0.6)
     m.pick("Chest screen" if "Chest screen" in old else old[0])
-    expect(m.title in ("", "TESTS") and any("for operators" in c for c in op.chat), f"an open screen does nothing for one who is no operator any more ({m.title!r}, {op.chat})")
+    expect(m.title in ("", "Tests") and any("for operators" in c for c in op.chat), f"an open screen does nothing for one who is no operator any more ({m.title!r}, {op.chat})")
     for name in ("mine", "slip"):
         os.remove(os.path.join(folder, "tests", name + ".toml"))
     print(f"{sum(RESULTS)} of {len(RESULTS)} passed")

@@ -5,6 +5,7 @@
 // The folder gets the screens, for tools/panel_preview.py.
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
+const panel = require('./panel_form')
 const [port, consoleFile] = [+process.argv[2], process.argv[3]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
@@ -95,14 +96,8 @@ async function main() {
     c.queue('modal_form_response', { form_id: f.form_id, has_response_data: true, data: JSON.stringify(data), has_cancel_reason: false })
     return shown()
   }
-  // A page's cards, buttons and tabs: the picture as the pack reads it, and the words. (It says how
-  // in shared/panels/src/bedrock.rs.)
-  const read = f => (f.buttons || []).slice(0, 29).map(b => {
-    if (!b.text) return undefined
-    const path = [1, 2, 4, 8, 16, 32, 64].reduce((p, n, i) => p.replace('ABCDEFG'[i].repeat(n), ''), b.text.slice(0, 64)).replace('Z', '')
-    const [name, value] = b.text.slice(76).replace(/§./g, '').split('\n')
-    return { path, name, value: value || '' }
-  })
+  // A page's cards, buttons and tabs, in the order of the screen's places.
+  const read = f => panel.read(f).buttons.map(b => b || undefined)
   const save = (f, name) => { if (process.argv[4]) fs.writeFileSync(`${process.argv[4]}/${name}.json`, JSON.stringify(f)) }
   const names = p => p.map(x => x && x.name)
   const people = () => [...(got.add_player || []), ...(got.add_entity || [])]
