@@ -42,8 +42,8 @@ jobs:
       FLINT_TESTED: 10daab77
       COMPANION_COMMIT: 4909ca3e
       # Plugins that stay out of the release, with spaces between them. testbench: made for trying
-      # things out while the plugins are built.
-      HOLD_BACK: testbench
+      # things out while the plugins are built. relish: needs a public Flint with plugin API 0.155.
+      HOLD_BACK: testbench relish
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
       OLDER: ''

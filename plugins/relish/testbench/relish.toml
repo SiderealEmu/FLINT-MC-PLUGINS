@@ -1,0 +1,35 @@
+id = "relish"
+name = "Relish: a hungry bite"
+about = "What food gives, on your bars and under its name"
+look = "You are hungry and a little hurt, with some food in your hotbar. Hold the bread, then the golden apple, then an empty slot, and watch the hunger bar and the hearts. Then open your inventory and look at the food there."
+start = [
+  "gamemode survival @p",
+  "item replace entity @p hotbar.0 with minecraft:bread 8",
+  "item replace entity @p hotbar.1 with minecraft:golden_apple 4",
+  "item replace entity @p hotbar.2 with minecraft:cooked_beef 8",
+  "item replace entity @p hotbar.3 with minecraft:apple 8",
+  "item replace entity @p hotbar.4 with air",
+  "effect give @p minecraft:hunger 25 120 true",
+  "damage @p 9",
+]
+stop = ["effect clear @p minecraft:hunger"]
+[[ask]]
+name = "The bite to come"
+about = "With bread in your hand: do darker drumsticks show on the hunger bar where the bread would fill it?"
+answers = ["Yes", "Beside the bar", "Too high or too low", "Nothing there"]
+[[ask]]
+name = "The hearts"
+about = "With the golden apple in your hand: do darker hearts show where it would heal you?"
+answers = ["Yes", "Beside the hearts", "Too high or too low", "Nothing there"]
+[[ask]]
+name = "Saturation"
+about = "Eat some bread. Does a golden edge lie exactly around the drumsticks at the right?"
+answers = ["Yes", "One pixel off", "Far off", "Nothing there"]
+[[ask]]
+name = "Under the name"
+about = "Do small drumsticks, brown and golden, stand under the name of a food in your inventory?"
+answers = ["Yes", "Odd letters", "Nothing there"]
+[[ask]]
+name = "The pictures"
+about = "How do the new pictures of the food look?"
+answers = ["Good", "Some are odd", "I like the old ones more", "They are the old ones"]

@@ -529,6 +529,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.155.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=0ef4fcb3f452d59d77f49b28e285bce6a43d6bb1#0ef4fcb3f452d59d77f49b28e285bce6a43d6bb1"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -560,7 +568,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.48"
+version = "0.1.49"
 dependencies = [
  "flint-plugin 0.126.0",
  "impact",
@@ -904,6 +912,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
+]
+
+[[package]]
+name = "relish"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.155.0",
+ "impact",
+ "serde",
+ "toml",
 ]
 
 [[package]]
