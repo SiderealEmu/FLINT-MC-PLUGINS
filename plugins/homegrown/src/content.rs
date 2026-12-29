@@ -225,7 +225,7 @@ pub fn content() -> Content {
     for w in WILD {
         c = c.land(LandAddition::surface(&format!("wild_{}", w.0), &patch(w.0, w.1)).biomes(w.2));
     }
-    let c = panels::content(c, crate::ID, ICONS);
+    let c = panels::content(c, crate::ID, ICONS, &panels::looks::GARDEN);
     feats::content(c, crate::ID, "minecraft:block/farmland_moist", &crate::advancements::feats())
 }
 

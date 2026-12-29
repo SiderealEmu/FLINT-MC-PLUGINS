@@ -1,6 +1,7 @@
 //! What happens on the server: villages found and named, people greeting whoever walks by,
 //! their goods, the maps and the commands.
 
+use panels::{Body, Card, Panel, Panels, Press, Tone};
 use crate::config::Config;
 use crate::list::STYLES;
 use crate::rng::Rng;
@@ -75,14 +76,14 @@ pub struct Townsfolk {
     whatsit: bool,
     /// People whose trade window has just opened.
     trading: Vec<i32>,
-    menus: HashSet<u32>,
+    panels: Panels,
     /// Who asked for which place.
     asked: HashMap<u32, (i32, String, BlockPos)>,
 }
 
 impl Plugin for Townsfolk {
     fn content() -> Content {
-        let mut c = panels::content(Content::new(), "townsfolk", &[]);
+        let mut c = panels::content(Content::new(), "townsfolk", &[], &panels::looks::LEDGER);
         for b in folk_list::BODIES {
             c = c.mob(b.mob());
         }
@@ -124,7 +125,7 @@ impl Plugin for Townsfolk {
             told: HashMap::new(),
             whatsit: false,
             trading: Vec::new(),
-            menus: HashSet::new(),
+            panels: Panels::default(),
             asked: HashMap::new(),
         };
         plugin.towns.iter().for_each(|t| plugin.mark(t));
@@ -138,6 +139,7 @@ impl Plugin for Townsfolk {
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
+        self.panels.forget(player.id);
         self.inside.remove(&player.id);
         self.heard.remove(&player.id);
         self.told.remove(&player.id);
@@ -226,12 +228,11 @@ impl Plugin for Townsfolk {
         Outcome::Allow
     }
 
-    fn on_menu_click(&mut self, _player: Player, menu: u32, _slot: u32, _click: MenuClick) -> Outcome {
-        if self.menus.contains(&menu) { Outcome::Cancel } else { Outcome::Allow }
-    }
-
-    fn on_menu_close(&mut self, _player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        self.menus.remove(&menu);
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        // (There is nothing to press: the list stays.)
+        if let Some(Press::Card(_)) = self.panels.answered(&player, form, &response) {
+            self.journal(&player);
+        }
         Outcome::Allow
     }
 
@@ -703,15 +704,16 @@ impl Townsfolk {
 
     fn journal(&mut self, p: &Player) {
         let found = found_by(p);
-        let mut menu = ItemMenu::new(&format!("Villages: {} of {}", found.len(), STYLES.len()), 2);
-        for (slot, s) in STYLES.iter().enumerate() {
+        let rows = STYLES.iter().map(|s| {
             let been = found.contains(s.id);
-            let item = ItemStack::new(s.icon, 1).named(&format!("§e{}", s.name)).lore(&format!("§7{}", s.about));
-            menu = menu.item(slot as u32, item.lore(if been { "§aYou have been to one" } else { "§8You have not seen one yet" }));
-        }
-        match panels::show_menu(p, &menu) {
-            Ok(id) => drop(self.menus.insert(id)),
-            Err(e) => log(LogLevel::Warn, &format!("the list of villages cannot open: {e}")),
+            let card = Card::new("flint_panels:home", s.name).item(s.icon).value(if been { "You have been to one" } else { "Not seen yet" });
+            card.tone(if been { Tone::Green } else { Tone::Grey }).about(&format!("§7{}", s.about))
+        });
+        let mut panel = Panel::new("Villages", Body::Rows(rows.collect()));
+        panel.note = "The kinds of villages there are".into();
+        panel.right = format!("{} of {}", found.len(), STYLES.len());
+        if let Err(e) = self.panels.show(p, panel) {
+            log(LogLevel::Warn, &format!("the list of villages cannot open: {e}"));
         }
     }
 }

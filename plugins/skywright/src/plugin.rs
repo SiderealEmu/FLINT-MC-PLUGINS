@@ -2029,6 +2029,7 @@ impl Plugin for Skywright {
     }
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        let Some((form, response)) = panels::filled(&player, form, response) else { return Outcome::Allow };
         let Some(asked) = self.forms.remove(&form) else { return Outcome::Allow };
         // Only whoever is at the helm gives orders; they may have let go of it meanwhile.
         let steers = |me: &Self, ship: i64| {

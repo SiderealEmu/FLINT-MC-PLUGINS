@@ -5,15 +5,15 @@
 //! modes: whitelist where any attribute will do, whitelist where every one must hold, or
 //! blacklist. Each attribute can be added the other way round ("is not ...").
 //!
-//! Used in the air it opens its screen: the top row is its list (click one to take it
-//! off), the paper switches the mode, the comparator switches whether the next attribute
-//! is added the other way round, and clicking an item from your inventory (bottom rows)
-//! shows the attributes that item has in the third row, to click on.
+//! Used in the air it opens its screen: its list (click one to take it off), and below it how
+//! the list counts, and a button to add more. Those are picked from what an item in the player's
+//! inventory has, as "is" or "is not".
 //!
 //! On a block it is kept as `@t:<any|all|deny>:<attr>+<attr>`; an attribute is a name,
 //! `tag=<tag>` or `mod=<namespace>`, with `!` in front when added the other way round.
 
 use flint_plugin::prelude::*;
+use panels::{Body, Card, Panel, Press, Tone};
 
 use crate::plugin::Create;
 use crate::recipes;
@@ -225,12 +225,20 @@ pub fn stack_with(a: &Attrs) -> ItemStack {
 
 // ---------------------------------------------------------------- the screen
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, PartialEq)]
+pub enum Page {
+    /// What is in the filter.
+    List,
+    /// Items to pick attributes from.
+    Items(Vec<String>),
+    /// The attributes of one.
+    Of(String, Vec<String>),
+}
+
+#[derive(Clone, Debug)]
 pub struct Screen {
-    pub player: i32,
     pub slot: u8,
-    pub offered: Vec<String>,
-    pub candidates: Vec<String>,
+    pub page: Page,
     pub invert: bool,
 }
 
@@ -246,37 +254,6 @@ fn offered(player: i32) -> Vec<String> {
     out
 }
 
-fn paper(name: String) -> ItemStack {
-    let mut p = ItemStack::new("minecraft:paper", 1);
-    p.name = Some(name);
-    p
-}
-
-fn mode_item(a: &Attrs) -> ItemStack {
-    let mut m = ItemStack::new("minecraft:writable_book", 1);
-    m.name = Some(match a.mode {
-        Mode::Any => "§aWhitelist (any) §7(click to switch)".into(),
-        Mode::All => "§aWhitelist (all) §7(click to switch)".into(),
-        Mode::Deny => "§cBlacklist §7(click to switch)".into(),
-    });
-    m
-}
-
-fn invert_item(inv: bool) -> ItemStack {
-    let mut m = ItemStack::new(if inv { "minecraft:redstone_torch" } else { "minecraft:lever" }, 1);
-    m.name = Some(if inv { "§cAdd as: is not".into() } else { "§aAdd as: is".into() });
-    m
-}
-
-fn draw(player: i32, a: &Attrs, s: &Screen) {
-    for i in 0..MAX as u32 {
-        server::set_menu_item(player, i, a.list.get(i as usize).map(|x| paper(format!("§f{}", describe(x)))).as_ref());
-        server::set_menu_item(player, 18 + i, s.candidates.get(i as usize).map(|x| paper(format!("§e+ {}", describe(&if s.invert { format!("!{x}") } else { x.clone() })))).as_ref());
-    }
-    server::set_menu_item(player, 12, Some(&mode_item(a)));
-    server::set_menu_item(player, 14, Some(&invert_item(s.invert)));
-}
-
 fn held_slot(player: &Player) -> Option<u8> {
     let inv = server::inventory(player.id);
     let held = player.held_item.as_ref()?;
@@ -284,66 +261,90 @@ fn held_slot(player: &Player) -> Option<u8> {
 }
 
 pub fn open(c: &mut Create, player: &Player) {
-    let Some(stack) = player.held_item.as_ref() else { return };
-    let Some(slot) = held_slot(player) else { return };
-    let a = attrs_of(stack);
-    let offer = offered(player.id);
-    let mut m = ItemMenu::new("Attribute Filter", 6);
-    for (i, x) in a.list.iter().enumerate() {
-        m = m.item(i as u32, paper(format!("§f{}", describe(x))));
-    }
-    for (i, id) in offer.iter().enumerate() {
-        m = m.item(27 + i as u32, crate::assembly::stack(id, 1));
-    }
-    m = m.item(12, mode_item(&a)).item(14, invert_item(false));
-    if let Ok(id) = panels::show_menu(player, &m) {
-        c.attr_menus.insert(id, Screen { player: player.id, slot, offered: offer, candidates: Vec::new(), invert: false });
+    if let Some(slot) = held_slot(player) {
+        show_page(c, player, Screen { slot, page: Page::List, invert: false });
     }
 }
 
-pub fn click(c: &mut Create, player: &Player, menu_id: u32, slot: u32) {
-    let Some(mut s) = c.attr_menus.get(&menu_id).cloned() else { return };
-    if s.player != player.id {
-        return;
+/// The filter, if the player still has it there.
+fn filter_in(player: &Player, slot: u8) -> Option<Attrs> {
+    let stack = server::inventory(player.id).get(slot as usize).cloned().flatten()?;
+    (stack.id == ATTRIBUTE_FILTER).then(|| attrs_of(&stack))
+}
+
+fn show_page(c: &mut Create, player: &Player, s: Screen) {
+    let Some(a) = filter_in(player, s.slot) else { return };
+    let back = Some(Card::new("flint_panels:left", "Back"));
+    let rows: Vec<Card> = match &s.page {
+        Page::List => a.list.iter().map(|x| Card::new("flint_panels:tag", &describe(x)).value("Click to take it off")).collect(),
+        Page::Items(ids) => ids.iter().map(|id| Card::new("flint_panels:tag", &crate::assembly::title(id)).item(id).value("What it is")).collect(),
+        Page::Of(_, all) => all.iter().map(|x| Card::new("flint_panels:plus", &describe(&if s.invert { format!("!{x}") } else { x.clone() })).value("Click to add it")).collect(),
+    };
+    let mut panel = Panel::new("Attribute Filter", if rows.is_empty() && s.page == Page::List { Body::Text("It is empty. Add what the items that it lets through have in common.".into()) } else { Body::Rows(rows) });
+    panel.right = format!("{} of {MAX}", a.list.len());
+    match &s.page {
+        Page::List => {
+            let (word, about, tone) = match a.mode {
+                Mode::Any => ("Any of them", "Items pass that have any of these", Tone::Green),
+                Mode::All => ("All of them", "Items pass that have all of these", Tone::Green),
+                Mode::Deny => ("None of them", "Items pass that have none of these", Tone::Red),
+            };
+            panel.note = about.into();
+            let add = Card::new("flint_panels:plus", "Add").tone(if a.list.len() < MAX { Tone::Gold } else { Tone::Dark });
+            panel.foot = vec![Some(Card::new("flint_panels:sort", word).tone(tone).about("Click to change it")), Some(add)];
+        }
+        Page::Items(_) => {
+            panel.note = "Pick an item that has it".into();
+            panel.foot = vec![back];
+        }
+        Page::Of(id, _) => {
+            panel.note = crate::assembly::title(id);
+            let is = if s.invert { Card::new("flint_panels:minus", "Is not").tone(Tone::Red) } else { Card::new("flint_panels:plus", "Is").tone(Tone::Green) };
+            panel.foot = vec![back, Some(is.about("Click to turn it round"))];
+        }
     }
-    let inv = server::inventory(player.id);
-    let Some(Some(stack)) = inv.get(s.slot as usize).cloned() else { return };
-    if stack.id != ATTRIBUTE_FILTER {
-        return;
+    match c.panels.show(player, panel) {
+        Ok(()) => _ = c.screens.insert(player.id, crate::plugin::Open::Attributes(s)),
+        Err(e) => flint_plugin::warn!("the attribute filter cannot be shown: {e}"),
     }
-    let mut a = attrs_of(&stack);
-    match slot {
-        12 => {
+}
+
+pub fn pressed(c: &mut Create, player: &Player, mut s: Screen, press: Press) {
+    let Some(mut a) = filter_in(player, s.slot) else { return };
+    let before = a.clone();
+    match (&s.page, press) {
+        (Page::List, Press::Card(n)) if n < a.list.len() => _ = a.list.remove(n),
+        (Page::List, Press::Foot(0)) => {
             a.mode = match a.mode {
                 Mode::Any => Mode::All,
                 Mode::All => Mode::Deny,
                 Mode::Deny => Mode::Any,
             }
         }
-        14 => s.invert = !s.invert,
-        n if (n as usize) < MAX => {
-            if (n as usize) < a.list.len() {
-                a.list.remove(n as usize);
+        (Page::List, Press::Foot(1)) if a.list.len() < MAX => s.page = Page::Items(offered(player.id)),
+        (Page::Items(ids), Press::Card(n)) => {
+            if let Some(id) = ids.get(n) {
+                s.page = Page::Of(id.clone(), of(id));
             }
         }
-        n if (18..27).contains(&n) => {
-            if let Some(x) = s.candidates.get(n as usize - 18) {
+        (Page::Items(_), Press::Foot(0)) => s.page = Page::List,
+        (Page::Of(_, all), Press::Card(n)) => {
+            if let Some(x) = all.get(n) {
                 let x = if s.invert { format!("!{x}") } else { x.clone() };
                 if !a.list.contains(&x) && a.list.len() < MAX {
                     a.list.push(x);
                 }
+                s.page = Page::List;
             }
         }
-        n if n >= 27 => {
-            if let Some(id) = s.offered.get(n as usize - 27) {
-                s.candidates = of(id);
-            }
-        }
-        _ => return,
+        (Page::Of(..), Press::Foot(0)) => s.page = Page::Items(offered(player.id)),
+        (Page::Of(..), Press::Foot(1)) => s.invert = !s.invert,
+        _ => {}
     }
-    let _ = server::set_slot(player.id, s.slot, Some(&stack_with(&a)));
-    draw(player.id, &a, &s);
-    c.attr_menus.insert(menu_id, s);
+    if a != before {
+        let _ = server::set_slot(player.id, s.slot, Some(&stack_with(&a)));
+    }
+    show_page(c, player, s);
 }
 
 /// Sets the held attribute filter (for operators): `any|all|deny attr...`.

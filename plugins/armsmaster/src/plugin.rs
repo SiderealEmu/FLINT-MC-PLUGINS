@@ -1,5 +1,6 @@
 //! Events and commands.
 
+use panels::{Body, Card, Panel, Panels, Press, Tone};
 use crate::arms::{self, BOWS, FAMOUS, KINDS, arm, bow};
 use crate::config::Config;
 use crate::fight::Fight;
@@ -14,8 +15,9 @@ pub const ADMIN: &str = "armsmaster.admin";
 pub struct Armsmaster {
     fight: Fight,
     beat: u64,
-    /// Open pages of the armoury: the menu, and the kind it shows (none: all of them).
-    menus: HashMap<u32, Option<usize>>,
+    panels: Panels,
+    /// The kind of arms on the page each player has open. None: all kinds.
+    shows: HashMap<i32, Option<usize>>,
 }
 
 /// Blocks that do something of their own when they are used.
@@ -43,11 +45,6 @@ fn of_kind(id: &str) -> Vec<String> {
     plain.into_iter().chain(FAMOUS.iter().filter(|f| f.kind == id).map(|f| f.id.to_string())).collect()
 }
 
-/// Where a kind lies on the first page: the blades in two rows, the bows in the third.
-fn place(i: usize) -> u32 {
-    if i < KINDS.len() { i as u32 } else { 20 + (i - KINDS.len()) as u32 * 2 }
-}
-
 impl Plugin for Armsmaster {
     fn info(info: PluginInfo) -> PluginInfo {
         PluginInfo { name: "Armsmaster".into(), ..info }
@@ -56,7 +53,7 @@ impl Plugin for Armsmaster {
     fn content() -> Content {
         let rolls = ["roll", "roll_left", "roll_right", "roll_back"].map(|r| (r, PlainMove::Spin));
         let c = feats::content(Content::new(), "armsmaster", "minecraft:block/dark_oak_planks", &crate::advancements::all());
-        let mut c = panels::content(c, "armsmaster", &[]).player_animations(include_str!("../assets/moves.animation.json"), &[]).player_animations(include_str!("../assets/body.animation.json"), &rolls);
+        let mut c = panels::content(c, "armsmaster", &[], &panels::looks::STEEL).player_animations(include_str!("../assets/moves.animation.json"), &[]).player_animations(include_str!("../assets/body.animation.json"), &rolls);
         for i in arms::items() {
             c = c.item(i);
         }
@@ -80,10 +77,11 @@ impl Plugin for Armsmaster {
         }
         server::schedule(1, 1);
         let rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
-        Ok(Armsmaster { fight: Fight::new(config, rng), beat: 0, menus: HashMap::new() })
+        Ok(Armsmaster { fight: Fight::new(config, rng), beat: 0, panels: Panels::default(), shows: HashMap::new() })
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
+        self.panels.forget(player.id);
         self.fight.gone(player.id);
         Outcome::Allow
     }
@@ -198,33 +196,10 @@ impl Plugin for Armsmaster {
 
     // ---------- the armoury ----------
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        let Some(shown) = self.menus.get(&menu).copied() else { return Outcome::Allow };
-        match shown {
-            None => {
-                if let Some(i) = (0..kinds().count()).find(|i| place(*i) == slot) {
-                    self.menus.remove(&menu);
-                    self.page(&player, i);
-                }
-            }
-            Some(_) if slot == 0 => {
-                self.menus.remove(&menu);
-                self.armoury(&player);
-            }
-            Some(kind) => {
-                let Some((id, ..)) = kinds().nth(kind) else { return Outcome::Cancel };
-                if let Some(name) = slot.checked_sub(2).and_then(|i| of_kind(id).into_iter().nth(i as usize))
-                    && player.has_permission(ADMIN)
-                {
-                    let _ = player.give_stack(&arms::stack(&name));
-                }
-            }
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(press) = self.panels.answered(&player, form, &response) {
+            self.pressed(&player, press);
         }
-        Outcome::Cancel
-    }
-
-    fn on_menu_close(&mut self, _player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        self.menus.remove(&menu);
         Outcome::Allow
     }
 
@@ -306,34 +281,60 @@ fn tell(p: &Player) {
 
 impl Armsmaster {
     fn armoury(&mut self, p: &Player) {
-        let mut menu = ItemMenu::new("The armoury", 3);
-        for (i, (id, name, about)) in kinds().enumerate() {
+        let cards = kinds().enumerate().map(|(i, (id, name, about))| {
             let icon = if i < KINDS.len() { format!("{ID}:diamond_{id}") } else { format!("{ID}:{id}") };
-            menu = menu.item(place(i), ItemStack::new(&icon, 1).named(&format!("§6{name}")).lore(&format!("§7{about}")));
-        }
-        self.open(p, &menu, None);
+            Some(Card::new("flint_panels:star", name).item(&icon).about(&format!("§7{about}")))
+        });
+        let mut panel = Panel::new("The Armoury", Body::Cards(cards.collect()));
+        panel.note = "Pick a weapon to see all there are of its kind".into();
+        self.open(p, panel, None);
     }
 
     fn page(&mut self, p: &Player, kind: usize) {
-        let Some((id, name, _)) = kinds().nth(kind) else { return };
+        let Some((id, name, about)) = kinds().nth(kind) else { return };
         let all = p.has_permission(ADMIN);
-        let mut menu = ItemMenu::new(name, 1).item(0, ItemStack::new("minecraft:arrow", 1).named("§eBack"));
-        for (i, n) in of_kind(id).iter().enumerate() {
-            let shown = if arms::famous(n).is_some() && !all {
+        let arms = of_kind(id);
+        let rows = arms.iter().map(|n| {
+            if arms::famous(n).is_some() && !all {
                 // Those are for finding.
-                ItemStack::new("minecraft:paper", 1).named("§6§k???????").lore("§7A famous one. Somebody hid it well.")
-            } else {
-                arms::stack(n)
+                return Card::new("flint_panels:lock", "???????").tone(Tone::Dark).value("A famous one, hidden well");
+            }
+            let arm = arms::stack(n);
+            let card = Card::new("flint_panels:star", &arms::title(n)).item(&arm.id);
+            let card = match arm.lore.first() {
+                Some(first) => card.value(first),
+                None => card,
             };
-            menu = menu.item(2 + i as u32, shown);
-        }
-        self.open(p, &menu, Some(kind));
+            let card = arm.lore.iter().fold(card, |c, l| c.about(l));
+            if arms::famous(n).is_some() { card.tone(Tone::Gold) } else { card }
+        });
+        let mut panel = Panel::new(name, Body::Rows(rows.collect()));
+        panel.note = about.into();
+        panel.foot = vec![Some(Card::new("flint_panels:left", "Back"))];
+        self.open(p, panel, Some(kind));
     }
 
-    fn open(&mut self, p: &Player, menu: &ItemMenu, shows: Option<usize>) {
-        match panels::show_menu(p, menu) {
-            Ok(id) => drop(self.menus.insert(id, shows)),
+    fn open(&mut self, p: &Player, panel: Panel, shows: Option<usize>) {
+        match self.panels.show(p, panel) {
+            Ok(()) => drop(self.shows.insert(p.id, shows)),
             Err(e) => log(LogLevel::Warn, &format!("the armoury cannot open: {e}")),
+        }
+    }
+
+    fn pressed(&mut self, p: &Player, press: Press) {
+        let Some(shown) = self.shows.remove(&p.id) else { return };
+        match (shown, press) {
+            (_, Press::Closed) => {}
+            (None, Press::Card(i)) => self.page(p, i),
+            (Some(kind), Press::Card(i)) => {
+                if let Some(name) = kinds().nth(kind).and_then(|k| of_kind(k.0).into_iter().nth(i))
+                    && p.has_permission(ADMIN)
+                {
+                    let _ = p.give_stack(&arms::stack(&name));
+                }
+                self.page(p, kind);
+            }
+            _ => self.armoury(p),
         }
     }
 }
@@ -341,17 +342,12 @@ impl Armsmaster {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
 
     #[test]
-    fn the_armoury_has_a_place_for_every_kind() {
-        let n = kinds().count();
-        let places: HashSet<u32> = (0..n).map(place).collect();
-        assert_eq!(places.len(), n);
-        assert!(places.iter().all(|p| *p < 27));
+    fn the_armoury_has_every_arm() {
+        assert!(kinds().count() <= 20);
         let shown: usize = kinds().map(|k| of_kind(k.0).len()).sum();
         assert_eq!(shown, arms::names().len());
-        assert!(kinds().all(|k| of_kind(k.0).len() <= 7));
     }
 
     #[test]

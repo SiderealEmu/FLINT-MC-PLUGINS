@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the Compendium's list of item pictures for Bedrock (plugins/compendium/assets/pictures.txt):
+"""Writes the Compendium's list of item pictures for Bedrock (plugins/compendium/assets/pictures.txt), and the
+short one of all plugins' screens (shared/panels/assets/things.txt):
 
     python3 tools/gen_item_pictures.py <Flint repository> <resource_pack of Mojang's bedrock-samples> <plugins' pack.mcpack>
 
@@ -23,6 +24,7 @@ import sys
 import zipfile
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugins", "compendium", "assets", "pictures.txt")
+SHARED = os.path.join(os.path.dirname(OUT), "..", "..", "..", "shared", "panels", "assets", "things.txt")
 
 COLOURS = "white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black".split()
 silver = lambda colour: colour.replace("light_gray", "silver")
@@ -167,6 +169,16 @@ def plugins(pack):
     return out
 
 
+def shared(lines):
+    """The same for all plugins' screens (shared/panels), but only what their names do not say: the
+    first line has the plugins that are known, and an item without a line is `items/<its name>`."""
+    pairs = [l.split(" ") for l in lines]
+    known = sorted({k.split(":")[0] for k, _ in pairs} - {"minecraft"})
+    told = lambda k: "items/" + k.removeprefix("minecraft:").replace(":", "/")
+    with open(SHARED, "w") as f:
+        f.write("\n".join([" ".join(known), *(f"{k.removeprefix('minecraft:')} {p}" for k, p in pairs if p != told(k))]) + "\n")
+
+
 def main():
     flint, vanilla, pack = sys.argv[1:4]
     v = Vanilla(vanilla)
@@ -191,6 +203,7 @@ def main():
     if not bad:
         with open(OUT, "w") as f:
             f.write("\n".join(lines) + "\n")
+        shared(lines)
     return 1 if bad else 0
 
 

@@ -1,10 +1,11 @@
-//! What each page of the book shows, and what a press on it does. Every page is a panel of cards:
-//! five lines of four, four buttons below, and a tab that leads to the first page.
+//! What each page of the book shows, and what a press on it does. The book lies open: on the left is
+//! what one can pick from, a table of contents or many items, and on the right the item that was
+//! picked and how it is made.
 
 use crate::index::Index;
 use crate::machines::{Made, Thing};
 use flint_plugin::{ItemStack, RecipeInfo, RecipePlace};
-use panels::{Body, CARDS, Card, Panel, Press, Tone};
+use panels::{Body, Book, Card, Opened, Panel, Part, Press, Tone};
 use std::collections::HashMap;
 
 /// The two sides of an item's page.
@@ -16,18 +17,56 @@ pub enum Side {
     Used,
 }
 
-/// Where in the book a player is.
+/// What the left page lists.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Page {
+pub enum List {
     /// The categories.
     Home,
     /// A category: its groups, or its items when it has few.
-    Category { category: usize, page: usize },
-    Group { category: usize, name: &'static str, page: usize },
-    Found { text: String, page: usize },
+    Category(usize),
+    Group { category: usize, name: &'static str },
+    Found(String),
     /// The things that will do for an ingredient.
-    Choice { ids: Vec<String>, page: usize },
-    Item { id: String, side: Side, nth: usize },
+    Choice(Vec<String>),
+}
+
+/// An item on the right page.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Picked {
+    pub id: String,
+    pub side: Side,
+    /// Which of its recipes.
+    pub nth: usize,
+}
+
+impl Picked {
+    pub fn new(id: &str) -> Picked {
+        Picked { id: id.into(), side: Side::Made, nth: 0 }
+    }
+}
+
+/// Where in the book a player is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Page {
+    pub list: List,
+    /// Of the list.
+    pub page: usize,
+    pub item: Option<Picked>,
+}
+
+impl Page {
+    pub fn new(list: List) -> Page {
+        Page { list, page: 0, item: None }
+    }
+
+    /// The list turned to another page.
+    fn turned(&self, page: usize) -> Page {
+        Page { page, ..self.clone() }
+    }
+
+    fn with(&self, item: Picked) -> Page {
+        Page { item: Some(item), ..self.clone() }
+    }
 }
 
 /// What a press does.
@@ -56,25 +95,64 @@ pub enum Way {
     Machine(Made),
 }
 
-const PREVIOUS: usize = 2;
-const NEXT: usize = 3;
+/// How many items the left page has, and how many lines both pages of a table of contents.
+const ITEMS: usize = 48;
+const LINES: usize = 12;
+
+/// What a list has: lines that lead to other lists, or items.
+enum Has<'a> {
+    Lists(Vec<(&'a str, &'a str, usize, List)>),
+    Items(Vec<&'a str>),
+}
+
+fn has<'a>(index: &'a Index, list: &'a List) -> Has<'a> {
+    match list {
+        // (Room for any number: these have pages too.)
+        List::Home => Has::Lists(index.categories.iter().enumerate().filter(|(_, c)| !c.items.is_empty()).map(|(n, c)| (&*c.icon, &*c.name, c.items.len(), List::Category(n))).collect()),
+        List::Category(category) => {
+            let groups = index.groups(*category);
+            if groups.is_empty() {
+                return Has::Items(index.categories.get(*category).map_or(Vec::new(), |c| index.ids(&c.items)));
+            }
+            Has::Lists(groups.iter().map(|(name, things)| (&*index.entries[things[0]].id, *name, things.len(), List::Group { category: *category, name })).collect())
+        }
+        List::Group { category, name } => Has::Items(index.groups(*category).iter().find(|g| g.0 == *name).map_or(Vec::new(), |g| index.ids(&g.1))),
+        List::Found(text) => Has::Items(index.ids(&index.search(text))),
+        List::Choice(ids) => Has::Items(ids.iter().map(String::as_str).collect()),
+    }
+}
+
+/// The page with an item on the right if there is one to show: a list of items opens at its first.
+pub fn settled(index: &Index, page: &Page) -> Page {
+    let first = match has(index, &page.list) {
+        Has::Items(ids) => ids.get(page.page * ITEMS).or(ids.first()).map(|id| Picked::new(id)),
+        Has::Lists(_) => None,
+    };
+    let item = if first.is_none() { None } else { page.item.clone().or(first) };
+    Page { item, ..page.clone() }
+}
+
+/// Where in the book an item is: in its category's list, turned to the page with it.
+pub fn of_item(index: &Index, id: &str) -> Page {
+    let item = Some(Picked::new(id));
+    let Some(category) = index.get(id).and_then(|e| e.category) else { return Page { item, ..Page::new(List::Choice(vec![id.into()])) } };
+    let lists = index.groups(category).iter().map(|g| List::Group { category, name: g.0 }).chain([List::Category(category)]);
+    for list in lists {
+        let at = if let Has::Items(ids) = has(index, &list) { ids.iter().position(|i| *i == id) } else { None };
+        if let Some(at) = at {
+            return Page { list, page: at / ITEMS, item };
+        }
+    }
+    Page { item, ..Page::new(List::Choice(vec![id.into()])) }
+}
 
 struct Maker<'a> {
     index: &'a Index,
-    cards: Vec<Option<Card>>,
-    /// The few cards have their names on them on Java too.
-    wide: bool,
+    page: Page,
     acts: HashMap<Press, Act>,
 }
 
 impl Maker<'_> {
-    fn put(&mut self, at: usize, card: Card, act: Option<Act>) {
-        self.cards[at] = Some(card);
-        if let Some(act) = act {
-            self.acts.insert(Press::Card(at), act);
-        }
-    }
-
     /// A card with an item's picture.
     fn card(&self, id: &str, name: &str) -> Card {
         Card::new("flint_panels:tag", name).item(id).picture(self.index.picture(id))
@@ -83,124 +161,95 @@ impl Maker<'_> {
     /// A card for an item, with its category under the mouse.
     fn item(&self, id: &str) -> Card {
         let Some(e) = self.index.get(id) else { return Card::new("flint_panels:tag", id).item(id) };
-        let card = Card::new("flint_panels:tag", &e.name).item(id).picture(e.picture);
+        let card = self.card(id, &e.name);
         match self.index.category_of(e) {
             Some(c) => card.about(&format!("§9{c}")),
             None => card,
         }
     }
 
-    /// The page with its buttons. `turns`: the pages before and after this one.
-    fn done(mut self, title: &str, right: String, head: String, home: bool, turns: [Option<Page>; 2]) -> Shown {
-        let body = if self.wide { Body::Wide(self.cards.into_iter().flatten().collect()) } else { Body::Cards(self.cards) };
-        let mut panel = Panel::new(&format!("§6{title}"), body);
-        panel.right = right;
-        panel.note = head.clone();
-        panel.heads[0] = head;
-        let mut button = |at: usize, icon: &str, name: &str, act: Act| {
-            self.acts.insert(Press::Foot(at), act);
-            Some(Card::new(&format!("flint_panels:{icon}"), name))
-        };
-        let [previous, next] = turns;
-        panel.foot = vec![
-            if home { None } else { button(0, "left", "Back", Act::Back) },
-            button(1, "find", "Search", Act::Search),
-            previous.and_then(|p| button(PREVIOUS, "left", "Previous page", Act::Turn(p))),
-            next.and_then(|p| button(NEXT, "right", "Next page", Act::Turn(p))),
-        ];
-        panel.tabs = vec![Card::new("flint_panels:home", "All categories").tone(if home { Tone::Gold } else { Tone::Grey })];
-        if !home {
-            self.acts.insert(Press::Tab(0), Act::Home);
-        }
-        Shown { panel, acts: self.acts }
+    fn act(&mut self, part: Part, act: Act) {
+        self.acts.insert(Press::In(part), act);
     }
-}
 
-/// How many pages so many things fill (at least one).
-fn pages(things: usize) -> usize {
-    things.div_ceil(CARDS).max(1)
-}
-
-/// The page before and the one after, of so many.
-fn turns(at: usize, of: usize, page: impl Fn(usize) -> Page) -> [Option<Page>; 2] {
-    [at.checked_sub(1).map(&page), (at + 1 < of).then(|| page(at + 1))]
+    /// Another item on the right page.
+    fn picks(&mut self, press: Press, id: &str) {
+        self.acts.insert(press, Act::Open(self.page.with(Picked::new(id))));
+    }
 }
 
 fn count(n: usize, what: &str) -> String {
     format!("{n} {what}{}", if n == 1 { "" } else { "s" })
 }
 
-/// The end of a list's title: which of its pages this is.
-fn where_in(at: usize, of: usize) -> String {
-    if of > 1 { format!("§7{} of {of}", at + 1) } else { String::new() }
-}
-
-/// `ways` are the recipes of an item's page. `takes`: the player may take items out.
-pub fn show(index: &Index, page: &Page, ways: &[Way], takes: bool) -> Shown {
-    let mut out = Maker { index, cards: vec![None; CARDS], wide: false, acts: HashMap::new() };
-    match page {
-        Page::Home => {
-            out.wide = true;
-            // (Room for any number: these turn their own pages.)
-            let filled: Vec<_> = index.categories.iter().enumerate().filter(|(_, c)| !c.items.is_empty()).collect();
-            out.cards = vec![None; filled.len()];
-            for (n, (category, c)) in filled.into_iter().enumerate() {
-                let card = out.card(&c.icon, &c.name).about(&format!("§7{}", count(c.items.len(), "item")));
-                out.put(n, card, Some(Act::Open(Page::Category { category, page: 0 })));
-            }
-            out.done("COMPENDIUM", String::new(), "§7Pick a category, or search".into(), true, [None, None])
-        }
-        Page::Category { category, page } => {
-            let Some(c) = index.categories.get(*category) else { return show(index, &Page::Home, ways, takes) };
-            let groups = index.groups(*category);
-            if groups.is_empty() {
-                return list(out, &c.name, &index.ids(&c.items), *page, |page| Page::Category { category: *category, page });
-            }
-            out.wide = true;
-            for (n, (name, things)) in groups.iter().enumerate() {
-                let card = out.card(&index.entries[things[0]].id, name).about(&format!("§7{}", count(things.len(), "item")));
-                out.put(n, card, Some(Act::Open(Page::Group { category: *category, name, page: 0 })));
-            }
-            out.done(&c.name.to_uppercase(), String::new(), format!("§7{}", count(c.items.len(), "item")), false, [None, None])
-        }
-        Page::Group { category, name, page } => {
-            let ids = index.groups(*category).iter().find(|g| g.0 == *name).map_or(Vec::new(), |g| index.ids(&g.1));
-            list(out, name, &ids, *page, |page| Page::Group { category: *category, name, page })
-        }
-        Page::Found { text, page } => {
-            let ids = index.ids(&index.search(text));
-            // (The title has room for so much.)
-            let short: String = text.chars().take(14).collect();
-            list(out, &format!("\"{short}\""), &ids, *page, |page| Page::Found { text: text.clone(), page })
-        }
-        Page::Choice { ids, page } => {
-            let all: Vec<&str> = ids.iter().map(String::as_str).collect();
-            list(out, "Any of these", &all, *page, |page| Page::Choice { ids: ids.clone(), page })
-        }
-        Page::Item { id, side, nth } => item(out, id, *side, *nth, ways, takes),
+/// `page` is a [`settled`] one, and `ways` are the recipes of its item. `takes`: the player may take
+/// items out. `back`: there is a page to go back to.
+pub fn show(index: &Index, page: &Page, ways: &[Way], takes: bool, back: bool) -> Shown {
+    let mut out = Maker { index, page: page.clone(), acts: HashMap::new() };
+    let title = match &page.list {
+        List::Home => "Compendium".into(),
+        List::Category(c) => index.categories.get(*c).map_or(String::new(), |c| c.name.clone()),
+        List::Group { name, .. } => name.to_string(),
+        List::Found(_) => "Search".into(),
+        List::Choice(_) => "Any of these".into(),
+    };
+    let mut book = Book::default();
+    if let List::Found(text) = &page.list {
+        book.search = text.clone();
     }
-}
-
-fn list(mut out: Maker, title: &str, ids: &[&str], page: usize, again: impl Fn(usize) -> Page) -> Shown {
-    let of = pages(ids.len());
-    let at = page.min(of - 1);
-    for (n, id) in ids.iter().skip(at * CARDS).take(CARDS).enumerate() {
-        out.put(n, out.item(id), Some(Act::Open(Page::Item { id: id.to_string(), side: Side::Made, nth: 0 })));
+    let right;
+    match has(index, &page.list) {
+        Has::Lists(lists) => {
+            let of = lists.len().div_ceil(LINES).max(1);
+            book.page = (page.page.min(of - 1), of);
+            right = String::new();
+            for (n, (icon, name, things, list)) in lists.into_iter().skip(book.page.0 * LINES).take(LINES).enumerate() {
+                book.list.push(out.card(icon, name).value(&things.to_string()));
+                out.acts.insert(Press::Card(n), Act::Open(Page::new(list)));
+            }
+        }
+        Has::Items(ids) => {
+            let of = ids.len().div_ceil(ITEMS).max(1);
+            book.page = (page.page.min(of - 1), of);
+            right = if ids.is_empty() { String::new() } else { count(ids.len(), "item") };
+            for (n, id) in ids.iter().skip(book.page.0 * ITEMS).take(ITEMS).enumerate() {
+                book.list.push(out.item(id));
+                out.picks(Press::Card(n), id);
+            }
+        }
     }
-    let head = if ids.is_empty() { "§7Nothing has that name".into() } else { format!("§7{}", count(ids.len(), "item")) };
-    out.done(&title.to_uppercase(), where_in(at, of), head, false, turns(at, of, again))
+    let (at, of) = book.page;
+    if at > 0 {
+        out.act(Part::Before, Act::Turn(page.turned(at - 1)));
+    }
+    if at + 1 < of {
+        out.act(Part::After, Act::Turn(page.turned(at + 1)));
+    }
+    out.act(Part::Search, Act::Search);
+    book.item = page.item.as_ref().map(|item| opened(&mut out, item, ways, takes));
+    let empty = book.list.is_empty();
+    let mut panel = Panel::new(&title, Body::Book(Box::new(book)));
+    panel.right = right;
+    if empty {
+        panel.note = "Nothing has that name".into();
+    } else if page.list == List::Home {
+        panel.note = "Pick a category, or search".into();
+    }
+    panel.tabs = vec![Card::new("flint_panels:home", "All categories").tone(if page.list == List::Home { Tone::Gold } else { Tone::Red })];
+    if page.list != List::Home {
+        out.acts.insert(Press::Tab(0), Act::Home);
+    }
+    if back {
+        panel.tabs.push(Card::new("flint_panels:left", "Back").tone(Tone::Blue));
+        out.acts.insert(Press::Tab(1), Act::Back);
+    }
+    Shown { panel, acts: out.acts }
 }
 
-const TOP: usize = 0;
-const MADE: usize = 1;
-const USED: usize = 2;
-/// Where it is made.
-const PLACE: usize = 3;
-/// The nine cells of what goes in, and the cells of what comes out.
-const CELLS: [usize; 9] = [4, 5, 6, 8, 9, 10, 12, 13, 14];
-const RESULTS: [usize; 5] = [11, 7, 15, 19, 18];
-const TAKE_ONE: usize = 16;
-const TAKE_STACK: usize = 17;
+/// The places of what goes in that are used for one thing alone.
+const MIDDLE: usize = 4;
+/// So many things that come out are shown.
+const RESULTS: usize = 4;
 
 fn place(p: RecipePlace) -> (&'static str, &'static str) {
     match p {
@@ -215,52 +264,53 @@ fn place(p: RecipePlace) -> (&'static str, &'static str) {
     }
 }
 
-fn item(mut out: Maker, id: &str, side: Side, nth: usize, ways: &[Way], takes: bool) -> Shown {
-    let index = out.index;
-    let nth = nth.min(ways.len().saturating_sub(1));
-    let to = |side, nth| Page::Item { id: id.to_string(), side, nth };
-    out.put(TOP, out.item(id).tone(Tone::Gold), None);
-    for (at, this, icon, name) in [(MADE, Side::Made, "minecraft:crafting_table", "How to make it"), (USED, Side::Used, "minecraft:hopper", "What it makes")] {
-        let on = side == this;
-        out.put(at, out.card(icon, name).tone(if on { Tone::Green } else { Tone::Dark }), (!on).then(|| Act::Turn(to(this, 0))));
-    }
+/// The right page.
+fn opened(out: &mut Maker, item: &Picked, ways: &[Way], takes: bool) -> Opened {
+    let nth = item.nth.min(ways.len().saturating_sub(1));
+    let page = out.page.clone();
+    let to = |side, nth| page.with(Picked { id: item.id.clone(), side, nth });
+    let entry = out.index.get(&item.id);
+    let category = entry.and_then(|e| out.index.category_of(e)).unwrap_or_default();
+    let mut open = Opened { card: out.item(&item.id).value(category), made: item.side == Side::Made, nth: (nth, ways.len()), ..Opened::default() };
+    let other = if open.made { (Part::Used, Side::Used) } else { (Part::Made, Side::Made) };
+    out.act(other.0, Act::Turn(to(other.1, 0)));
     if takes {
-        let most = index.get(id).map_or(1, |e| e.max_stack);
-        for (at, n) in [(TAKE_ONE, 1), (TAKE_STACK, most)].into_iter().take(if most > 1 { 2 } else { 1 }) {
-            out.put(at, Card::new("flint_panels:plus", &format!("Take {n}")).tone(Tone::Blue), Some(Act::Take(id.to_string(), n)));
+        let most = entry.map_or(1, |e| e.max_stack);
+        open.give = if most > 1 { vec![1, most] } else { vec![1] };
+        for (n, count) in open.give.iter().enumerate() {
+            out.act(Part::Give(n), Act::Take(item.id.clone(), *count));
         }
     }
-    let Some(way) = ways.get(nth) else {
-        let none = if side == Side::Made { "§7No recipe makes this" } else { "§7No recipe uses this" };
-        return out.done("ITEM", String::new(), none.into(), false, [None, None]);
-    };
-    let note = match way {
-        Way::Recipe(r) => recipe(&mut out, r),
-        Way::Machine(m) => machine(&mut out, m),
-    };
-    let right = format!("§7Recipe {} of {}", nth + 1, ways.len());
-    let head = if note.is_empty() { String::new() } else { format!("§7{note}") };
-    let mut shown = out.done("ITEM", right, head, false, turns(nth, ways.len(), |n| to(side, n)));
-    for (at, name) in [(PREVIOUS, "Previous recipe"), (NEXT, "Next recipe")] {
-        if let Some(c) = &mut shown.panel.foot[at] {
-            c.name = name.into();
-        }
+    if nth > 0 {
+        out.act(Part::Earlier, Act::Turn(to(item.side, nth - 1)));
     }
-    shown
+    if nth + 1 < ways.len() {
+        out.act(Part::Later, Act::Turn(to(item.side, nth + 1)));
+    }
+    match ways.get(nth) {
+        None => open.note = if open.made { "Nothing makes it" } else { "Nothing uses it" }.into(),
+        Some(Way::Recipe(r)) => recipe(out, &mut open, r),
+        Some(Way::Machine(m)) => machine(out, &mut open, m),
+    }
+    open
 }
 
 fn times(n: u8) -> String {
     if n > 1 { format!("x{n}") } else { String::new() }
 }
 
-/// Puts an ingredient in its cell: the first thing that will do, and the others by name.
-fn ingredient(out: &mut Maker, at: usize, any: &[ItemStack]) {
+/// Puts an ingredient in its place: the first thing that will do, and the others by name.
+fn ingredient(out: &mut Maker, open: &mut Opened, at: usize, any: &[ItemStack]) {
     let Some(first) = any.first() else { return };
     let mut ids: Vec<String> = any.iter().map(|s| s.id.clone()).collect();
     ids.dedup();
     let mut card = out.item(&first.id).value(&times(first.count));
+    if first.count > 1 {
+        card = card.about(&format!("§7{} of them", first.count));
+    }
     if ids.len() == 1 {
-        out.put(at, card, Some(Act::Open(Page::Item { id: first.id.clone(), side: Side::Made, nth: 0 })));
+        out.picks(Press::In(Part::Takes(at)), &first.id);
+        open.takes[at] = Some(card);
         return;
     }
     card = card.about("§7Any of these will do:");
@@ -270,62 +320,64 @@ fn ingredient(out: &mut Maker, at: usize, any: &[ItemStack]) {
     if ids.len() > 6 {
         card = card.about(&format!("§8and {} more", ids.len() - 6));
     }
-    if card.value.is_empty() {
-        card.value = "any".into();
-    } else {
-        card.value += " any";
+    open.takes[at] = Some(card);
+    out.act(Part::Takes(at), Act::Open(Page::new(List::Choice(ids))));
+}
+
+fn result(out: &mut Maker, open: &mut Opened, id: &str, value: &str) {
+    let mut card = out.item(id).value(value);
+    if !value.is_empty() {
+        card.about.insert(0, format!("§7{value}"));
     }
-    out.put(at, card, Some(Act::Open(Page::Choice { ids, page: 0 })));
+    out.picks(Press::In(Part::Makes(open.makes.len())), id);
+    open.makes.push(card);
 }
 
-fn result(out: &mut Maker, at: usize, id: &str, value: &str) {
-    let card = out.item(id).tone(Tone::Green).value(value);
-    out.put(at, card, Some(Act::Open(Page::Item { id: id.into(), side: Side::Made, nth: 0 })));
+fn made_at(out: &mut Maker, open: &mut Opened, icon: &str, name: &str) {
+    open.place = Some(out.card(icon, name));
+    out.picks(Press::In(Part::Place), icon);
 }
 
-/// What there is to say about the recipe besides what is on the cards.
-fn recipe(out: &mut Maker, r: &RecipeInfo) -> String {
+fn recipe(out: &mut Maker, open: &mut Opened, r: &RecipeInfo) {
     let (icon, name) = place(r.place);
     let cells: Vec<usize> = match (r.width, r.place) {
-        (Some(w), _) => (0..r.ingredients.len()).filter_map(|i| CELLS.get(i / w.max(1) as usize * 3 + i % w.max(1) as usize).copied()).collect(),
-        (None, RecipePlace::Crafting) => CELLS.to_vec(),
-        (None, RecipePlace::SmithingTable) => CELLS[3..6].to_vec(),
-        (None, RecipePlace::BrewingStand) => vec![CELLS[4], CELLS[1]],
-        _ => vec![CELLS[4]],
+        (Some(w), _) => (0..r.ingredients.len()).map(|i| i / w.max(1) as usize * 3 + i % w.max(1) as usize).filter(|n| *n < 9).collect(),
+        (None, RecipePlace::Crafting) => (0..9).collect(),
+        (None, RecipePlace::SmithingTable) => vec![3, 4, 5],
+        (None, RecipePlace::BrewingStand) => vec![4, 1],
+        _ => vec![MIDDLE],
     };
     for (at, any) in cells.into_iter().zip(&r.ingredients) {
-        ingredient(out, at, any);
+        ingredient(out, open, at, any);
     }
-    let card = out.card(icon, name).tone(Tone::Blue);
-    out.put(PLACE, card, Some(Act::Open(Page::Item { id: icon.into(), side: Side::Made, nth: 0 })));
-    result(out, RESULTS[0], &r.makes.id, &times(r.makes.count));
-    match (r.width, r.place) {
+    made_at(out, open, icon, name);
+    result(out, open, &r.makes.id, &times(r.makes.count));
+    open.note = match (r.width, r.place) {
         _ if r.cook_ticks > 0 => format!("Takes {} seconds", r.cook_ticks as f32 / 20.0),
         (None, RecipePlace::Crafting) => "In any order".into(),
         _ => String::new(),
-    }
+    };
 }
 
-fn machine(out: &mut Maker, m: &Made) -> String {
+fn machine(out: &mut Maker, open: &mut Opened, m: &Made) {
     let stacks = |t: &Thing| t.ids.iter().map(|id| ItemStack::new(id, t.count)).collect::<Vec<_>>();
     // (A single ingredient lies in the middle.)
-    let cells = if m.takes.len() == 1 { &CELLS[4..5] } else { &CELLS[..] };
-    for (at, t) in cells.iter().zip(&m.takes) {
-        ingredient(out, *at, &stacks(t));
+    let first = if m.takes.len() == 1 { MIDDLE } else { 0 };
+    for (n, t) in m.takes.iter().take(9).enumerate() {
+        ingredient(out, open, first + n, &stacks(t));
     }
-    let card = out.card(&m.icon, &m.machine).tone(Tone::Blue);
-    out.put(PLACE, card, Some(Act::Open(Page::Item { id: m.icon.clone(), side: Side::Made, nth: 0 })));
-    for (at, t) in RESULTS.iter().zip(&m.makes) {
+    made_at(out, open, &m.icon, &m.machine);
+    for t in m.makes.iter().take(RESULTS) {
         let value = match t.chance {
             Some(c) => format!("{} {c}%", times(t.count)),
             None => times(t.count),
         };
-        result(out, *at, &t.ids[0], value.trim());
+        result(out, open, &t.ids[0], value.trim());
     }
-    match m.makes.len().saturating_sub(RESULTS.len()) {
+    open.note = match m.makes.len().saturating_sub(RESULTS) {
         0 => m.note.clone(),
         more => format!("{} And {more} more things", m.note).trim().into(),
-    }
+    };
 }
 
 #[cfg(test)]
@@ -333,16 +385,21 @@ mod tests {
     use super::*;
     use crate::index::tests::index;
 
-    fn card(s: &Shown, at: usize) -> Option<&Card> {
-        match &s.panel.body {
-            Body::Cards(cards) => cards.get(at)?.as_ref(),
-            Body::Wide(cards) => cards.get(at),
-            _ => panic!("not cards"),
-        }
+    fn book(s: &Shown) -> &Book {
+        let Body::Book(b) = &s.panel.body else { panic!("not a book") };
+        b
     }
 
-    fn filled(s: &Shown) -> usize {
-        (0..CARDS).filter(|&n| card(s, n).is_some()).count()
+    fn open(s: &Shown) -> &Opened {
+        book(s).item.as_ref().unwrap()
+    }
+
+    fn at(index: &Index, page: &Page, ways: &[Way], takes: bool) -> Shown {
+        show(index, &settled(index, page), ways, takes, false)
+    }
+
+    fn act(s: &Shown, part: Part) -> Option<&Act> {
+        s.acts.get(&Press::In(part))
     }
 
     fn shaped(width: u8, cells: &[&[&str]]) -> Way {
@@ -350,73 +407,81 @@ mod tests {
         Way::Recipe(RecipeInfo { id: "x:y".into(), place: RecipePlace::Crafting, width: Some(width), ingredients, makes: ItemStack::new("minecraft:stick", 4), cook_ticks: 0 })
     }
 
+    fn stick(nth: usize) -> Page {
+        Page { item: Some(Picked { nth, ..Picked::new("minecraft:stick") }), ..Page::new(List::Choice(vec!["minecraft:stick".into()])) }
+    }
+
     #[test]
     fn home_leads_to_the_categories() {
-        let s = show(&index(), &Page::Home, &[], false);
+        let s = at(&index(), &Page::new(List::Home), &[], false);
         // (Two of the game's are empty in the test.)
-        assert_eq!(filled(&s), 4);
-        assert_eq!(s.acts.get(&Press::Card(2)), Some(&Act::Open(Page::Category { category: 4, page: 0 })));
-        assert!(!s.acts.contains_key(&Press::Foot(0)) && !s.acts.contains_key(&Press::Tab(0)));
-        assert_eq!(s.acts.get(&Press::Foot(1)), Some(&Act::Search));
+        assert_eq!((book(&s).list.len(), book(&s).item.is_none()), (4, true));
+        assert_eq!(s.acts.get(&Press::Card(2)), Some(&Act::Open(Page::new(List::Category(4)))));
+        assert!(!s.acts.contains_key(&Press::Tab(0)));
+        assert_eq!(act(&s, Part::Search), Some(&Act::Search));
     }
 
     #[test]
     fn long_lists_have_pages() {
-        let ids: Vec<String> = (0..50).map(|i| format!("a:{i}")).collect();
-        let at = |page| show(&index(), &Page::Choice { ids: ids.clone(), page }, &[], false);
-        let (first, last) = (at(0), at(2));
-        assert_eq!((filled(&first), filled(&last)), (20, 10));
+        let list = List::Choice((0..130).map(|i| format!("a:{i}")).collect());
+        let on = |page| at(&index(), &Page { page, ..Page::new(list.clone()) }, &[], false);
+        let (first, last) = (on(0), on(2));
+        assert_eq!((book(&first).list.len(), book(&last).list.len()), (48, 34));
         assert_eq!(first.acts.get(&Press::Tab(0)), Some(&Act::Home));
-        assert!(!first.acts.contains_key(&Press::Foot(PREVIOUS)) && !last.acts.contains_key(&Press::Foot(NEXT)));
-        assert!(matches!(first.acts.get(&Press::Foot(NEXT)), Some(Act::Turn(Page::Choice { page: 1, .. }))));
-        assert!(last.acts.contains_key(&Press::Foot(PREVIOUS)));
-        // (A page past the end is the last one.)
-        assert_eq!(at(9).panel, last.panel);
+        assert!(act(&first, Part::Before).is_none() && act(&last, Part::After).is_none() && act(&last, Part::Before).is_some());
+        assert!(matches!(act(&first, Part::After), Some(Act::Turn(Page { page: 1, .. }))));
+        // A list opens with its first item on the right page, and a page past the end is the last one.
+        assert_eq!((open(&first).card.name.as_str(), open(&last).card.name.as_str()), ("a:0", "a:96"));
+        assert_eq!(book(&on(9)).list, book(&last).list);
+        // An item leaves the list as it is.
+        let Some(Act::Open(p)) = last.acts.get(&Press::Card(3)) else { panic!("no item") };
+        assert_eq!((p.page, p.item.as_ref().unwrap().id.as_str()), (2, "a:99"));
     }
 
     #[test]
     fn big_categories_have_groups() {
-        let items = (0..90).map(|n| flint_plugin::ItemInfo { id: format!("a:x{n}{}", if n < 30 { "_stairs" } else { "" }), name: format!("X{n}"), max_stack: 64, tab: None }).collect();
+        let items = (0..90).map(|n| flint_plugin::ItemInfo { id: format!("a:x{n}{}", if n < 30 { "_stairs" } else { "" }), name: format!("X{n}"), max_stack: 64, food: None, tab: None }).collect();
         let index = Index::new(items, &[]);
-        let page = Page::Category { category: 4, page: 0 };
-        let s = show(&index, &page, &[], false);
-        assert_eq!((filled(&s), card(&s, 0).unwrap().name.as_str()), (2, "Stairs"));
+        let s = at(&index, &Page::new(List::Category(4)), &[], false);
+        assert_eq!((book(&s).list.len(), book(&s).list[0].name.as_str(), book(&s).list[0].value.as_str()), (2, "Stairs", "30"));
         let Some(Act::Open(group)) = s.acts.get(&Press::Card(1)) else { panic!("no group") };
-        let s = show(&index, group, &[], false);
-        assert_eq!((filled(&s), card(&s, 0).unwrap().name.as_str(), s.panel.right.as_str()), (20, "X30", "§71 of 3"));
+        let s = at(&index, group, &[], false);
+        assert_eq!((book(&s).list.len(), book(&s).list[0].name.as_str(), s.panel.right.as_str(), book(&s).page), (48, "X30", "60 items", (0, 2)));
+        // An item that was searched for is shown among those beside it.
+        let p = of_item(&index, "a:x85");
+        assert_eq!((p.page, p.list), (1, group.list.clone()));
     }
 
     #[test]
     fn recipes_keep_their_shape() {
-        let page = |nth| Page::Item { id: "minecraft:stick".into(), side: Side::Made, nth };
         let ways = [shaped(1, &[&["minecraft:oak_planks", "minecraft:birch_planks"], &["minecraft:oak_planks"]]), shaped(2, &[&["a:b"], &[], &[], &["a:c"]])];
-        let s = show(&index(), &page(0), &ways, false);
+        let s = at(&index(), &stick(0), &ways, false);
         // One above the other, and the one with a choice leads to the choice.
-        assert!(matches!(s.acts.get(&Press::Card(4)), Some(Act::Open(Page::Choice { ids, .. })) if ids.len() == 2));
-        assert_eq!(s.acts.get(&Press::Card(8)), Some(&Act::Open(Page::Item { id: "minecraft:oak_planks".into(), side: Side::Made, nth: 0 })));
-        assert!(card(&s, 5).is_none() && card(&s, TAKE_ONE).is_none());
-        assert_eq!(card(&s, RESULTS[0]).unwrap().value, "x4");
-        assert_eq!(s.acts.get(&Press::Foot(NEXT)), Some(&Act::Turn(page(1))));
-        let s = show(&index(), &page(1), &ways, true);
-        assert!(card(&s, 4).is_some() && card(&s, 9).is_some() && card(&s, 5).is_none() && card(&s, 8).is_none());
-        assert_eq!(s.acts.get(&Press::Card(TAKE_STACK)), Some(&Act::Take("minecraft:stick".into(), 64)));
+        assert!(matches!(act(&s, Part::Takes(0)), Some(Act::Open(Page { list: List::Choice(ids), .. })) if ids.len() == 2));
+        assert!(matches!(act(&s, Part::Takes(3)), Some(Act::Open(Page { item: Some(i), .. })) if i.id == "minecraft:oak_planks"));
+        assert!(open(&s).takes[1].is_none() && open(&s).give.is_empty());
+        assert_eq!(open(&s).makes[0].value, "x4");
+        assert_eq!(act(&s, Part::Later), Some(&Act::Turn(stick(1))));
+        let s = at(&index(), &stick(1), &ways, true);
+        let there: Vec<usize> = (0..9).filter(|n| open(&s).takes[*n].is_some()).collect();
+        assert_eq!(there, [0, 4]);
+        assert_eq!(act(&s, Part::Give(1)), Some(&Act::Take("minecraft:stick".into(), 64)));
     }
 
     #[test]
     fn machines_show_what_comes_out() {
         let m = crate::machines::read("Millstone\tcreate:millstone\tcreate:flour*2 minecraft:wheat_seeds@25\tminecraft:wheat").unwrap();
-        let s = show(&index(), &Page::Item { id: "create:flour".into(), side: Side::Made, nth: 0 }, &[Way::Machine(m)], false);
-        assert_eq!(card(&s, CELLS[4]).unwrap().item.as_deref(), Some("minecraft:wheat"));
-        assert_eq!((card(&s, RESULTS[0]).unwrap().value.as_str(), card(&s, RESULTS[1]).unwrap().value.as_str()), ("x2", "25%"));
-        assert_eq!(card(&s, PLACE).unwrap().name, "Millstone");
+        let s = at(&index(), &Page::new(List::Choice(vec!["create:flour".into()])), &[Way::Machine(m)], false);
+        assert_eq!(open(&s).takes[MIDDLE].as_ref().unwrap().item.as_deref(), Some("minecraft:wheat"));
+        assert_eq!((open(&s).makes[0].value.as_str(), open(&s).makes[1].value.as_str()), ("x2", "25%"));
+        assert_eq!(open(&s).place.as_ref().unwrap().name, "Millstone");
     }
 
     #[test]
-    fn everything_fits_on_javas_screen() {
+    fn the_server_takes_every_page() {
         let all = |n: usize| (0..n).map(|_| &["minecraft:oak_planks", "minecraft:birch_planks"][..]).collect::<Vec<_>>();
-        let s = show(&index(), &Page::Item { id: "minecraft:stick".into(), side: Side::Used, nth: 1 }, &[shaped(3, &all(9)), shaped(3, &all(9)), shaped(3, &all(9))], true);
-        assert!(panels::whole(&s.panel));
-        let ids: Vec<String> = (0..500).map(|i| format!("a:{i}")).collect();
-        assert!(panels::whole(&show(&index(), &Page::Choice { ids, page: 11 }, &[], true).panel));
+        assert!(panels::too_long(&at(&index(), &stick(1), &[shaped(3, &all(9)), shaped(3, &all(9)), shaped(3, &all(9))], true).panel).is_empty());
+        let nothing = at(&index(), &Page::new(List::Found("zzz".into())), &[], true);
+        assert!(book(&nothing).item.is_none() && nothing.panel.note == "Nothing has that name");
     }
 }

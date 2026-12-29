@@ -280,8 +280,8 @@ impl Bench {
             return;
         }
         let Some(act) = self.acts.get(&p.id).and_then(|acts| acts.iter().find(|a| a.0 == press)).map(|a| a.1.clone()) else {
-            // A row that does nothing. A Bedrock form is gone then, so the list comes back.
-            if p.edition == Edition::Bedrock && p.has_permission(USE) {
+            // A row that does nothing. The screen is gone then, so the list comes back.
+            if p.has_permission(USE) {
                 self.show(p, &At::List);
             }
             return;
@@ -302,7 +302,7 @@ impl Plugin for Bench {
     }
 
     fn content() -> Content {
-        panels::content(Content::new(), "testbench", &[])
+        panels::content(Content::new(), "testbench", &[], &panels::looks::CLIP)
             .world_file("testbench/function/loud.mcfunction", format!("gamerule {FEEDBACK} true\n"))
             .item(CustomItem::new("tests", "Tests", include_bytes!("../assets/tests.png")).max_stack(1))
     }
@@ -397,20 +397,6 @@ impl Plugin for Bench {
 
     fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
         if let Some(press) = self.panels.answered(&player, form, &response) {
-            self.pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        if let Some(press) = self.panels.clicked(&player, menu, slot) {
-            self.pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
-    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        if let Some(press) = self.panels.closed(&player, menu) {
             self.pressed(&player, press);
         }
         Outcome::Allow

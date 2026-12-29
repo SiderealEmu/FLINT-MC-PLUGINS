@@ -9,7 +9,7 @@ use crate::screens::{Act, At, Menu, Shown, Viewer};
 use flint_plugin::prelude::*;
 use flint_plugin::{CommandSpec, PluginState, config_text, data_dir, storage, warn};
 use serde::Deserialize;
-use panels::{Panels, Press};
+use panels::{Panels, Press, looks};
 use std::collections::HashMap;
 
 macro_rules! icons {
@@ -20,9 +20,9 @@ macro_rules! icons {
 
 /// A picture for each plugin with a page of ours, and one for the others.
 /// `tools/gen_panel_icons.py` draws them.
-const ICONS: [(&str, &[u8]); 40] = icons![
-    "armsmaster" "biometitles" "broadside" "byways" "caldera" "compendium" "create" "daybreak" "earshot" "emberdeep" "embody" "emotes" "essentials" "farsight" "fathoms" "guide" "handiwork" "heft" "homegrown" "horizons" "landmarks" "lastlight" "maps" "pangaea" "pastimes" "saga" "seasons" "skills" "skywright"
-    "tempest" "testbench" "tidewright" "tidy" "torchlight" "uniquemobs" "waystones" "whatsit" "wilderkin" "wildlands" "other"
+const ICONS: [(&str, &[u8]); 45] = icons![
+    "armsmaster" "biometitles" "broadside" "byways" "caldera" "compendium" "create" "daybreak" "earshot" "emberdeep" "embody" "emotes" "essentials" "farsight" "fathoms" "gravestones" "groundswell" "guide" "handiwork" "heft" "homegrown" "horizons" "landmarks" "lastlight" "maps" "pangaea" "pastimes" "powderkeg" "saga" "seasons" "skills" "skywright"
+    "tempest" "testbench" "threshold" "tidewright" "tidy" "torchlight" "townsfolk" "uniquemobs" "waystones" "whatsit" "wilderkin" "wildlands" "other"
 ];
 
 /// The plugin that tells of emotes, and the topic it does so on (with the player's uuid).
@@ -49,14 +49,13 @@ struct Config {
     item: bool,
     g_key: bool,
     emote: bool,
-    toasts: bool,
     spoilers: bool,
     hidden: Vec<String>,
 }
 
 impl Default for Config {
     fn default() -> Config {
-        Config { welcome: true, item: true, g_key: true, emote: true, toasts: true, spoilers: true, hidden: Vec::new() }
+        Config { welcome: true, item: true, g_key: true, emote: true, spoilers: true, hidden: Vec::new() }
     }
 }
 
@@ -190,23 +189,19 @@ impl Guide {
     fn act(&mut self, p: &Player, act: Act) {
         match act {
             Act::Go(at) => self.show(p, &at),
+            // What it shows takes the menu's place, or it answers in the chat.
             Act::Run(command) => {
-                // What it shows takes the menu's place, or it answers in the chat.
-                self.panels.close(p);
                 server::run_command_as(p.id, &command);
             }
             Act::Item => {
-                self.panels.close(p);
                 hub::hand_out(p);
             }
             Act::Emote(on) => {
-                self.panels.close(p);
                 self.switch_emote(p, on);
             }
             // The permission may be gone since the button was shown.
             _ if !p.has_permission(MANAGE) => p.send_message("§cYou may not manage the plugins."),
             Act::Tell(what) => {
-                self.panels.close(p); // The answer comes in the chat.
                 Self::plugins(p, what);
             }
             Act::Reload => Self::reload(p, "reload", ""),
@@ -289,7 +284,7 @@ impl Guide {
                 return held.filter(|at| matches!(at, At::Lesson(id, ..) if taught.iter().any(|t| t.info.id == *id)));
             }
             if let Some(t) = taught.iter().find(|t| t.info.id == asked || m.name(t).to_lowercase() == asked) {
-                return Some(At::Tutorials(t.info.id.clone(), 0));
+                return Some(At::Lesson(t.info.id.clone(), 0, 0));
             }
             taught.iter().find_map(|t| {
                 let n = m.tutorials.of(&t.info.id).iter().position(|l| l.name.to_lowercase().contains(&asked) || l.items.iter().any(|i| i.replace('_', " ").contains(&asked)))?;
@@ -322,7 +317,8 @@ impl Plugin for Guide {
     }
 
     fn content() -> Content {
-        let content = panels::scenes(panels::content(Content::new(), "guide", &ICONS), SCENES).item(
+        let content = panels::content(Content::new(), "guide", &ICONS, &looks::NOTICE);
+        let content = panels::scenes([&looks::PINNED, &looks::VELVET, &looks::CHALK].into_iter().fold(content, |c, l| panels::also(c, l)), SCENES).item(
             CustomItem::new("menu", "Menu", include_bytes!("../assets/menu.png")).max_stack(1),
         );
         if config().g_key { hub::on_the_g_key(content) } else { content }
@@ -401,30 +397,9 @@ impl Plugin for Guide {
         Outcome::Allow
     }
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        if let Some(press) = self.panels.clicked(&player, menu, slot) {
-            self.pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
-    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        if let Some(press) = self.panels.closed(&player, menu) {
-            self.pressed(&player, press);
-        }
-        Outcome::Allow
-    }
-
     fn on_join(&mut self, player: Player) -> Outcome {
         if self.config.welcome || self.config.item {
             self.welcomes.insert(server::schedule(WELCOME_AFTER, 0), player.id);
-        }
-        Outcome::Allow
-    }
-
-    fn on_advancement(&mut self, player: Player, advancement: String, title: Option<String>) -> Outcome {
-        if let Some(title) = title.filter(|_| self.config.toasts) {
-            advancements::tell(&mut self.shelf, &player, &advancement, &title);
         }
         Outcome::Allow
     }

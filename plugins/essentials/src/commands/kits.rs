@@ -2,11 +2,12 @@
 
 use super::places::good_name;
 use crate::config::{KitSpec, cents};
-use crate::items::{Saved, parse_line};
+use crate::items::{Saved, parse_line, title};
 use crate::plugin::{Ctx, Essentials, Fail, Menu, Res};
 use crate::store::{self, now};
 use crate::text::{duration, parse_duration};
 use flint_plugin::prelude::*;
+use panels::{Body, Card, Panel, Press, Tone};
 
 pub struct Kit {
     pub about: String,
@@ -117,50 +118,64 @@ pub fn kit(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 }
 
 /// The kits to click on.
-fn menu(e: &mut Essentials, p: &Player, mut list: Vec<String>) -> Res {
-    list.truncate(54);
-    let mut m = ItemMenu::new("§8Kits", list.len().div_ceil(9) as u8);
-    for (i, name) in list.iter().enumerate() {
+fn menu(e: &mut Essentials, p: &Player, list: Vec<String>) -> Res {
+    let rows = list.iter().map(|name| {
         let kit = &e.kits[name];
         let face = kit.items.first().map_or("minecraft:chest", |(s, _)| &s.id);
-        let mut it = ItemStack::new(face, 1).named(&format!("§e{name}"));
-        if !kit.about.is_empty() {
-            it = it.lore(&format!("§7{}", kit.about));
-        }
-        if kit.cost > 0 {
-            it = it.lore(&format!("§6Costs {}", e.money(kit.cost)));
-        }
-        it = it.lore(&match wait(e, p, name, kit) {
-            Some(0) => "§aClick to take it".to_string(),
-            Some(n) => format!("§cAgain in {}", duration(n)),
-            None => "§cTaken".into(),
-        });
-        m = m.item(i as u32, it.lore("§8Right-click to look inside"));
-    }
-    let n = panels::show_menu(p, &m)?;
+        let (when, tone) = match wait(e, p, name, kit) {
+            Some(0) => ("Ready".to_string(), Tone::Green),
+            Some(n) => (format!("Again in {}", duration(n)), Tone::Grey),
+            None => ("Taken".into(), Tone::Dark),
+        };
+        let price = if kit.cost > 0 { format!(", costs {}", e.money(kit.cost)) } else { String::new() };
+        let card = Card::new("flint_panels:star", name).item(face).tone(tone).value(&format!("{when}{price}"));
+        if kit.about.is_empty() { card } else { card.about(&format!("§7{}", kit.about)) }
+    });
+    let mut panel = Panel::new("Kits", Body::Rows(rows.collect()));
+    panel.note = "Pick one to see what is in it".into();
+    e.panels.show(p, panel)?;
     if let Some(s) = e.session(&p.uuid) {
-        s.menu = Some((n, Menu::Kits(list)));
+        s.menu = Some(Menu::Kits(list));
     }
     Ok(())
 }
 
-pub fn clicked(e: &mut Essentials, p: &Player, name: &str, look: bool) -> Res {
-    if look {
-        return preview(e, p, name);
+/// Something on one of these pages was pressed.
+pub fn pressed(e: &mut Essentials, p: &Player, press: Press) -> Res {
+    let Some(menu) = e.session(&p.uuid).and_then(|s| s.menu.take()) else { return Ok(()) };
+    match (menu, press) {
+        (_, Press::Closed) => Ok(()),
+        (Menu::Kits(list), Press::Card(n)) => preview(e, p, list.get(n).ok_or("There is no kit of that name")?),
+        (Menu::Kit(name), Press::Foot(1)) => take(e, p, &name),
+        (Menu::Kit(_), Press::Foot(_)) => {
+            let list = visible(e, &Ctx::player(p));
+            self::menu(e, p, list)
+        }
+        (Menu::Kit(name), _) => preview(e, p, &name),
+        _ => Ok(()),
     }
-    p.close_menu();
-    take(e, p, name)
 }
 
+/// What is in a kit, and a button to take it.
 fn preview(e: &mut Essentials, p: &Player, name: &str) -> Res {
     let kit = e.kits.get(name).ok_or("There is no kit of that name")?;
-    let mut m = ItemMenu::new(&format!("§8Kit {name}"), (kit.items.len().div_ceil(9) as u8).clamp(1, 6));
-    for (i, (s, n)) in kit.items.iter().take(54).enumerate() {
-        m = m.item(i as u32, ItemStack { count: (*n).min(64) as u8, ..s.clone() });
-    }
-    let n = panels::show_menu(p, &m)?;
+    let rows = kit.items.iter().map(|(s, n)| {
+        let card = Card::new("flint_panels:tag", &s.name.clone().unwrap_or_else(|| title(&s.id))).item(&s.id).value(&format!("{n}"));
+        s.lore.iter().fold(card, |c, l| c.about(l))
+    });
+    let mut panel = Panel::new(&format!("Kit {name}"), Body::Rows(rows.collect()));
+    panel.note = kit.about.clone();
+    let take = Card::new("flint_panels:plus", "Take it");
+    let take = match wait(e, p, name, kit) {
+        Some(0) => take.tone(Tone::Green),
+        Some(n) => take.tone(Tone::Dark).about(&format!("Again in {}", duration(n))),
+        None => take.tone(Tone::Dark).about("You had it, and it is there only once"),
+    };
+    let take = if kit.cost > 0 { take.about(&format!("Costs {}", e.money(kit.cost))) } else { take };
+    panel.foot = vec![Some(Card::new("flint_panels:left", "All kits")), Some(take)];
+    e.panels.show(p, panel)?;
     if let Some(s) = e.session(&p.uuid) {
-        s.menu = Some((n, Menu::View));
+        s.menu = Some(Menu::Kit(name.into()));
     }
     Ok(())
 }

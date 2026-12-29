@@ -3,7 +3,8 @@
 
 use crate::screens::{Act, At, Draft, Menu, Shown, icon, picture};
 use flint_plugin::prelude::*;
-use panels::{Body, Card, Tone};
+use panels::looks::CHALK;
+use panels::{Body, Card, Press, Tone};
 use serde::Deserialize;
 
 include!(concat!(env!("OUT_DIR"), "/scenes.rs"));
@@ -73,47 +74,52 @@ impl Menu<'_> {
     }
 
     pub fn all_tutorials(&self) -> Shown {
-        let mut d = Draft::rows("TUTORIALS", "§7Short moving pictures that show how it works");
+        let mut d = Draft::rows("Tutorials", "§7Short moving pictures that show how it works");
+        d.panel.look = Some(&CHALK);
         for p in self.taught() {
             let lessons = self.tutorials.of(&p.info.id);
             let names: Vec<&str> = lessons.iter().map(|l| l.name.as_str()).collect();
             let card = Card::new(&picture(&p.info.id), &self.name(p)).value(&format!("§7{}", names.join(", ")));
-            d.row(card, Act::Go(At::Tutorials(p.info.id.clone(), 0)));
+            d.row(card, Act::Go(At::Lesson(p.info.id.clone(), 0, 0)));
         }
         d.button(Card::new(&icon("home"), "Main menu"), Act::Go(At::Menu));
         d.done()
     }
 
-    /// A plugin's lessons, turned to one of them.
-    pub fn tutorials(&self, p: &PluginStanding, n: usize) -> Shown {
-        let id = &p.info.id;
-        let mut d = Draft::rows(&self.name(p).to_uppercase(), "§7Pick what you want to see");
-        d.row = n;
-        for (n, l) in self.tutorials.of(id).iter().enumerate() {
-            d.row(Card::new(&icon("eye"), &l.name).value(&format!("§7{}", l.about)), Act::Go(At::Lesson(id.clone(), n, 0)));
-        }
-        d.button(Card::new(&icon("list"), "All tutorials"), Act::Go(At::AllTutorials));
-        d.button(Card::new(&icon("book"), "The plugin").about("§7What it adds"), Act::Go(At::Plugin(id.clone())));
-        d.done()
-    }
-
+    /// A step of a lesson on the blackboard. The lessons of all plugins are written beside it.
     pub fn lesson(&self, p: &PluginStanding, n: usize, at: usize) -> Option<Shown> {
         let id = &p.info.id;
-        let lessons = self.tutorials.of(id);
-        let lesson = lessons.get(n)?;
+        let own = self.tutorials.of(id);
+        let lesson = own.get(n)?;
         let step = lesson.step.get(at)?;
-        let mut d = Draft::new(&lesson.name.to_uppercase(), Body::Scene { name: step.scene.clone(), words: step.text.clone() });
-        d.panel.right = format!("§7{}/{}", at + 1, lesson.step.len());
-        let go = |n, at| Act::Go(At::Lesson(id.clone(), n, at));
-        d.button(Card::new(&icon("list"), "All lessons"), Act::Go(At::Tutorials(id.clone(), n)));
+        let (mut lessons, mut acts, mut this) = (Vec::new(), Vec::new(), 0);
+        for q in self.taught() {
+            for (m, l) in self.tutorials.of(&q.info.id).iter().enumerate() {
+                if q.info.id == *id && m == n {
+                    this = lessons.len();
+                }
+                acts.push((Press::Card(lessons.len()), Act::Go(At::Lesson(q.info.id.clone(), m, 0))));
+                lessons.push(Card::new(&picture(&q.info.id), &l.name).about(&format!("§7{}", l.about)));
+            }
+        }
+        // (Whoever manages the plugins can look at one that does not run.)
+        if let Some(l) = lessons.get_mut(this) {
+            l.tone = Tone::Gold;
+        }
+        let next = acts.get(this + 1).map(|a| a.1.clone()).zip(lessons.get(this + 1).map(|l| l.name.clone()));
+        let mut d = Draft::new(&self.name(p), Body::Scene { name: step.scene.clone(), words: step.text.clone(), lessons, step: (at, lesson.step.len()) });
+        d.panel.look = Some(&CHALK);
+        d.acts = acts;
+        d.button(Card::new(&icon("list"), "All lessons"), Act::Go(At::AllTutorials));
+        d.button(Card::new(&icon("book"), "The plugin").about("§7What it adds"), Act::Go(At::Plugin(id.clone())));
         match at.checked_sub(1) {
-            Some(before) => d.button(Card::new(&icon("left"), "Back"), go(n, before)),
+            Some(before) => d.button(Card::new(&icon("left"), "Back"), Act::Go(At::Lesson(id.clone(), n, before))),
             None => d.panel.foot.push(None),
         }
         if at + 1 < lesson.step.len() {
-            d.button(Card::new(&icon("right"), "Next").tone(Tone::Gold), go(n, at + 1));
-        } else if let Some(next) = lessons.get(n + 1) {
-            d.button(Card::new(&icon("right"), "Next lesson").about(&format!("§7{}", next.name)), go(n + 1, 0));
+            d.button(Card::new(&icon("right"), "Next").tone(Tone::Gold), Act::Go(At::Lesson(id.clone(), n, at + 1)));
+        } else if let Some((act, name)) = next {
+            d.button(Card::new(&icon("right"), "Next lesson").about(&format!("§7{name}")), act);
         }
         Some(d.done())
     }
@@ -134,8 +140,7 @@ mod tests {
                 assert!((1..=24).contains(&l.name.chars().count()) && (1..=60).contains(&l.about.chars().count()), "{id}: {}", l.name);
                 for s in &l.step {
                     assert!(SCENES.iter().any(|k| k.name == s.scene), "{id}: there is no {}", s.scene);
-                    let mut p = panels::Panel::new(&l.name.to_uppercase(), Body::Scene { name: s.scene.clone(), words: s.text.clone() });
-                    p.right = "§710/10".into();
+                    let mut p = panels::Panel::new(&l.name, Body::Scene { name: s.scene.clone(), words: s.text.clone(), lessons: Vec::new(), step: (9, 10) });
                     p.foot = vec![Some(Card::new("a:b", "Next")); 3];
                     if !panels::whole(&p) {
                         long.push(s.text.clone());

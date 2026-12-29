@@ -4,6 +4,7 @@
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/skills_bedrock.js <port> <console file> <folder for the forms>
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
+const panel = require('./panel_form')
 const [port, consoleFile, out] = [+process.argv[2], process.argv[3], process.argv[4]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
@@ -62,12 +63,12 @@ async function main() {
     return read()
   }
   const labels = () => (shown && shown.buttons || []).map(b => b.text)
-  const title = () => shown && shown.title
+  const title = () => { const p = panel.read(shown); return shown && `flint:${p.kind}:${p.title}` }
   // The panel's places: cards or rows, tabs, buttons below. Clicks go by number.
   const [TAB, BELOW] = [20, 25]
   const save = name => fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(shown))
-  const words = n => shown && shown.buttons[n].text.slice(36)
-  const find = text => shown.buttons.findIndex(b => b.text.slice(36).startsWith(`§f${text}`))
+  const words = n => shown && shown.buttons[n].text.slice(85)
+  const find = text => panel.read(shown).buttons.findIndex(b => b && b.name.startsWith(text))
   const op = command => fs.appendFileSync(consoleFile, command + '\n')
   for (const [skill, level] of [['mining', 46], ['swords', 100], ['taming', 1000], ['fishing', 88], ['alchemy', 12]]) op(`setlevel BedSkills ${skill} ${level}`)
   op('addxp BedSkills swords 9000')
@@ -79,23 +80,24 @@ async function main() {
 
   await run('/skills')
   read()
-  check('the skills open as a drawn form', title() === 'flint:cards:§6SKILLS  §r§7Power §f1246' && shown.buttons.length === 32, title())
+  check('the skills open as a drawn form', title() === 'flint:cards:Skills  Power 1246' && shown.buttons.length === 32, title())
   check('with every skill', shown.buttons.slice(0, TAB).filter(b => b.text).length === 19 && find('Mining') === 14, labels().slice(0, 20))
-  check('and what a button looks like', /^skills_mining___________g\d\d_green___§fMining\n§7Level §f46$/.test(shown.buttons[14].text), shown.buttons[14].text)
+  const mining = panel.read(shown).buttons[14]
+  check('and what a button looks like', mining.value === 'Level 46' && mining.path.includes('skills_mining') && mining.tone === 'green' && /^g\d\d_$/.test(mining.bar), mining)
   save('skills')
   await answer(14)
-  check('a skill has a page', title().startsWith('flint:rows:§6MINING') && shown.content.includes('to level 47') && words(1).includes('Super Breaker'), [title(), words(1)])
+  check('a skill has a page', title().startsWith('flint:list:Mining') && shown.content.includes('to level 47') && words(1).includes('Super Breaker'), [title(), words(1)])
   save('mining')
   await answer(3)
-  check('a row that does nothing leaves the page there', title().startsWith('flint:rows:§6MINING'), title())
+  check('a row that does nothing leaves the page there', title().startsWith('flint:list:Mining'), title())
   await answer(BELOW + 1)
-  check('its best players', title().includes('BEST PLAYERS') && shown.content === '§7Mining' && words(0).includes('1. BedSkills'), [title(), words(0)])
+  check('its best players', title().includes('Best players') && shown.content === '§7Mining' && words(0).includes('1. BedSkills'), [title(), words(0)])
   save('best')
   await answer(TAB + 1)
-  check('abilities', title().includes('ABILITIES') && words(3).includes('Ready'), [title(), words(3)])
+  check('abilities', title().includes('Abilities') && words(3).includes('Ready'), [title(), words(3)])
   save('abilities')
   await answer(TAB + 4)
-  check('help', title().includes('HOW IT WORKS'), title())
+  check('help', title().includes('How it works'), title())
   save('help')
   await answer(TAB)
   await answer(BELOW + 2)
@@ -110,7 +112,7 @@ async function main() {
   check('and there it is', title().includes('Diggers') && words(0).includes('BedSkills'), [title(), words(0)])
   save('party')
   await answer(BELOW + 1)
-  check('leaving asks first', shown && shown.type === 'form' && shown.buttons[0].text === 'Leave', shown)
+  check('leaving asks first', shown && shown.type === 'form' && labels()[0] === 'Leave', shown)
   await answer(0)
   check('and leaves', shown.content.includes('no party'), shown.content)
   got.modal_form_request = []
@@ -121,7 +123,7 @@ async function main() {
   await run('/skills plain', 3000)
   check('the plain menu is a chest', (got.container_open || []).length > 0 && !(got.modal_form_request || []).length, (got.container_open || []).length)
   await run('/skills plain', 3000)
-  check('and the panel comes back', read() && title().includes('SKILLS'), title())
+  check('and the panel comes back', read() && title().includes('Skills'), title())
   // Readying a tool by sneaking twice, with Armsmaster beside: with a direction held that is its roll.
   const me = start.runtime_entity_id, eye = { ...start.player_position }
   c.on('move_player', p => { if (p.runtime_id === me) Object.assign(eye, p.position) })

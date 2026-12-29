@@ -151,12 +151,6 @@ impl Talk {
         self.show(p, ship, &v.name, says, rows);
     }
 
-    pub fn clicked(&mut self, p: &Player, menu: u32, slot: u32) -> Option<Press> {
-        self.panels.clicked(p, menu, slot)
-    }
-    pub fn closed(&mut self, p: &Player, menu: u32) -> Option<Press> {
-        self.panels.closed(p, menu)
-    }
     pub fn answered(&mut self, p: &Player, form: u32, response: &FormResponse) -> Option<Press> {
         self.panels.answered(p, form, response)
     }

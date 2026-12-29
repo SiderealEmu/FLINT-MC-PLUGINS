@@ -1,0 +1,16 @@
+# `crowd` once more, for the newest Flint interface: plugins with screens of their own need it (`DrawnText`).
+# To be dropped when the workspace's own `flint-plugin` has it.
+[package]
+name = "crowd-now"
+version = "0.1.0"
+edition = "2024"
+description = "crowd, built with a newer flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "crowd"
+path = "../../crowd/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }

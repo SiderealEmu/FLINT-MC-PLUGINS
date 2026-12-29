@@ -27,7 +27,7 @@ fn model(name: &str, shape: &str) -> CustomModel {
 
 pub fn content() -> Content {
     use BlockMaterial::{Metal, Wood, Wool};
-    panels::content(Content::new(), "tidewright", &[])
+    panels::content(Content::new(), "tidewright", &[], &panels::looks::HELM)
         .block(CustomBlock::new("helm", "Ship's Wheel", tex!("oak")).material(Wood).turns(BlockTurn::Horizontal).model("helm"))
         .model(model("helm", include_str!("../assets/helm.json")))
         .block(CustomBlock::new("screw", "Ship's Screw", tex!("blade")).material(Metal).hardness(2.5).turns(BlockTurn::Facing).model("screw"))

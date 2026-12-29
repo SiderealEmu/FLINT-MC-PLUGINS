@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 
 use flint_plugin::prelude::*;
+use panels::{Body, Card, Panel, Press, Tone};
 
 use crate::kinetics::Dir;
 use crate::plugin::Create;
@@ -303,24 +304,7 @@ pub fn interact(c: &mut Create, player: &Player, k: &Key, held: Option<&ItemStac
     let Some(l) = c.linked.get(k).cloned() else { return false };
     match l.what {
         What::Ticker => {
-            let stock = summary(c, l.net);
-            let mut m = ItemMenu::new("Stock Ticker", 6);
-            let mut shown = Vec::new();
-            for (i, (s, n)) in stock.iter().take(45).enumerate() {
-                let mut show = s.clone();
-                show.count = (*n).min(64) as u8;
-                show.lore.push(format!("§7In stock: §f{n}"));
-                show.lore.push("§8Click to order (amount below)".into());
-                m = m.item(i as u32, show);
-                shown.push(s.clone());
-            }
-            for (i, a) in AMOUNTS.iter().enumerate() {
-                m = m.item(45 + i as u32, amount_button(*a, *a == 0));
-            }
-            if let Ok(id) = panels::show_menu(player, &m) {
-                c.ticker_menus.insert(id, (*k, shown));
-                c.ticker_amounts.insert(id, 0);
-            }
+            show_stock(c, player, k, 3, 0, String::new());
             true
         }
         What::Requester => {
@@ -464,42 +448,48 @@ pub fn set_gauge(c: &mut Create, k: &Key, args: &[String]) -> bool {
 /// The amounts a ticker's screen offers to order (0: a stack of the item).
 const AMOUNTS: [u32; 6] = [1, 8, 16, 0, 256, 576];
 
-fn amount_button(a: u32, picked: bool) -> ItemStack {
-    let mut b = ItemStack::new(if picked { "minecraft:lime_dye" } else { "minecraft:gray_dye" }, if a == 0 { 1 } else { a.min(64) as u8 });
-    b.name = Some(format!("{}Order {}", if picked { "§a" } else { "§7" }, if a == 0 { "a stack".to_string() } else { a.to_string() }));
-    b
+/// The stock list of a ticker. `amount`: which of [`AMOUNTS`] a click orders. `row`: where the list is turned to.
+fn show_stock(c: &mut Create, player: &Player, k: &Key, amount: usize, row: usize, said: String) {
+    let Some(net) = c.linked.get(k).map(|l| l.net) else { return };
+    let stock = summary(c, net);
+    let rows = stock.iter().map(|(s, n)| {
+        let name = s.name.clone().unwrap_or_else(|| crate::assembly::title(&s.id));
+        s.lore.iter().fold(Card::new("flint_panels:tag", &name).item(&s.id).value(&format!("{n} in stock")), |c, l| c.about(l))
+    });
+    let to = address(c, k);
+    let mut panel = Panel::new("Stock Ticker", if stock.is_empty() { Body::Text("Nothing is in stock. A Packager with a Stock Link on it brings what its chest holds into the network.".into()) } else { Body::Rows(rows.collect()) });
+    panel.note = if said.is_empty() { format!("Click what to send to {}", if to.is_empty() { "nowhere yet: it has no address" } else { &to }) } else { said };
+    panel.right = format!("Order {}", if AMOUNTS[amount] == 0 { "a stack".to_string() } else { AMOUNTS[amount].to_string() });
+    let button = |icon: &str, name: &str, there: bool| Some(Card::new(icon, name).tone(if there { Tone::Gold } else { Tone::Dark }));
+    panel.foot = vec![button("flint_panels:minus", "Fewer", amount > 0), button("flint_panels:plus", "More", amount + 1 < AMOUNTS.len())];
+    match c.panels.show_at(player, panel, row) {
+        Ok(()) => _ = c.screens.insert(player.id, crate::plugin::Open::Stock { ticker: *k, shown: stock.into_iter().map(|s| s.0).collect(), amount }),
+        Err(e) => flint_plugin::warn!("the stock list cannot be shown: {e}"),
+    }
 }
 
-/// A click on a ticker's list orders the amount picked in its bottom row (a stack at
-/// first) of that item to the ticker's address; a click in the bottom row picks it.
-pub fn menu_click(c: &mut Create, player: &Player, menu: u32, slot: u32) {
-    let Some((k, shown)) = c.ticker_menus.get(&menu).cloned() else { return };
-    if (45..45 + AMOUNTS.len() as u32).contains(&slot) {
-        let pick = AMOUNTS[(slot - 45) as usize];
-        c.ticker_amounts.insert(menu, pick);
-        for (i, a) in AMOUNTS.iter().enumerate() {
-            server::set_menu_item(player.id, 45 + i as u32, Some(&amount_button(*a, *a == pick)));
+/// A click on something in a ticker's list orders the amount picked below (a stack at
+/// first) of that item to the ticker's address.
+pub fn stock_pressed(c: &mut Create, player: &Player, k: Key, shown: &[ItemStack], amount: usize, press: Press) {
+    let (amount, row, said) = match press {
+        Press::Foot(0) => (amount.saturating_sub(1), 0, String::new()),
+        Press::Foot(1) => ((amount + 1).min(AMOUNTS.len() - 1), 0, String::new()),
+        Press::Card(row) => {
+            let Some(want) = shown.get(row) else { return };
+            let Some(net) = c.linked.get(&k).map(|l| l.net) else { return };
+            let addr = address(c, &k);
+            let n = match AMOUNTS[amount] {
+                0 => 64.min(crate::inv::max_stack(&want.id)),
+                a => a,
+            };
+            let missing = request(c, net, want, n, &addr);
+            let said = format!("Ordered {} {} to {}", n - missing, crate::assembly::title(&want.id), if addr.is_empty() { "nowhere" } else { &addr });
+            player.send_action_bar(&format!("§6Stock Ticker§7: {said}"));
+            (amount, row, said)
         }
-        return;
-    }
-    if slot >= 45 {
-        return;
-    }
-    let Some(want) = shown.get(slot as usize) else { return };
-    let Some(net) = c.linked.get(&k).map(|l| l.net) else { return };
-    let addr = address(c, &k);
-    let n = match c.ticker_amounts.get(&menu).copied().unwrap_or(0) {
-        0 => 64.min(crate::inv::max_stack(&want.id)),
-        a => a,
+        _ => return,
     };
-    let missing = request(c, net, want, n, &addr);
-    player.send_action_bar(&format!(
-        "§6Stock Ticker§7: ordered §f{} {}§7 to §f{}",
-        n - missing,
-        want.id.trim_start_matches("minecraft:"),
-        if addr.is_empty() { "nowhere" } else { &addr }
-    ));
-    server::close_menu(player.id);
+    show_stock(c, player, &k, amount, row, said);
 }
 
 /// Requesters send their order when redstone first reaches them.

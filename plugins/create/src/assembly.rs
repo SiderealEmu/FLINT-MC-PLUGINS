@@ -120,7 +120,7 @@ pub fn filling(item: &str, fluid: &str) -> Option<(u32, &'static [Out])> {
 }
 
 /// "create:large_cogwheel" as "Large Cogwheel".
-fn title(id: &str) -> String {
+pub fn title(id: &str) -> String {
     let path = id.split_once(':').map_or(id, |p| p.1);
     path.split('_').map(|w| {
         let mut c = w.chars();

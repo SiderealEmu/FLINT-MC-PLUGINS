@@ -1,18 +1,20 @@
-//! A panel as a Bedrock form with a button for every place, which the pack's
+//! A screen for Bedrock players: a form with a button for every place, which the pack's
 //! `ui/server_form.json` draws. `tools/gen_panel_screen.py` writes that file and says what the
 //! letters before a button's words mean. It gives other forms and chest screens our colours too.
 
-use crate::{Body, CARDS, Card, FOOT, LINE, Panel, Press, TABS, Tone, below, clip, plain};
+use crate::java::Style;
+use crate::layout::RINGS;
+use crate::look::{Ink, Look};
+use crate::sheet::{Hit, Sheet, Spot};
+use crate::{Card, LINE, TONES, Tone, clip, plain};
 use flint_plugin::prelude::*;
+use std::collections::HashMap;
 
-/// Where the tabs, the buttons below and the words over the columns begin.
-const TAB: usize = CARDS;
-const BELOW: usize = TAB + TABS;
-const HEADS: usize = BELOW + FOOT;
-const ALL: usize = HEADS + 3;
 const ICON: usize = 24;
 /// The most letters the path of a picture can have (`PATH` in `tools/gen_panel_screen.py`).
 const PATH: usize = 64;
+/// So many letters of the second line of a row fit into its box, in two lines.
+const LISTED: usize = 96;
 
 macro_rules! pictures {
     ($($name:literal)*) => {
@@ -28,14 +30,14 @@ macro_rules! bars {
 
 type Picture = (&'static str, &'static [u8]);
 
-const BOXES: [Picture; 19] = pictures![
-    "box_grey____" "box_red_____" "box_green___" "box_blue____" "box_gold____" "box_dark____" "frame" "white" "close"
-    "dialog" "box" "header" "cell" "sunk" "sunk_on" "switch_on" "switch_off" "switch_on_hover" "switch_off_hover"
-];
+const BOXES: [Picture; 13] =
+    pictures!["none" "box_grey____" "box_gold____" "white" "close" "dialog" "box" "header" "cell" "sunk" "sunk_on" "switch_on" "switch_off"];
+const SWITCHES: [Picture; 2] = pictures!["switch_on_hover" "switch_off_hover"];
 /// The pictures that are stretched: how wide their edges are (left, top, right, below), which stay
 /// as they are, and their size.
-const STRETCHED: [(&str, [u8; 4], [u8; 2]); 7] = [
-    ("frame", [4; 4], [12, 12]),
+const STRETCHED: [(&str, [u8; 4], [u8; 2]); 8] = [
+    ("box_grey____", [2; 4], [8, 8]),
+    ("box_gold____", [2; 4], [8, 8]),
     ("dialog", [9, 23, 9, 9], [24, 40]),
     ("box", [5; 4], [16, 16]),
     ("header", [3; 4], [12, 12]),
@@ -54,15 +56,14 @@ const BARS: [[Picture; 21]; 4] = [
     bars!["y": "00" "01" "02" "03" "04" "05" "06" "07" "08" "09" "10" "11" "12" "13" "14" "15" "16" "17" "18" "19" "20"],
 ];
 
-pub fn files(mut content: Content) -> Content {
-    for (name, png) in BOXES.iter().chain(BARS.iter().flatten()).copied() {
+pub fn files(mut content: Content, look: &Look) -> Content {
+    for (name, png) in BOXES.iter().chain(&SWITCHES).chain(BARS.iter().flatten()).copied() {
         content = content.bedrock_file(&format!("textures/flint_panels/{name}.png"), png);
-        let boxes = name.starts_with("box_").then_some(([2; 4], [8, 8]));
-        if let Some((edge, size)) = STRETCHED.iter().find(|s| s.0 == name).map(|s| (s.1, s.2)).or(boxes) {
+        if let Some((_, edge, size)) = STRETCHED.iter().find(|s| s.0 == name) {
             content = content.bedrock_file(&format!("textures/flint_panels/{name}.json"), format!("{{\"nineslice_size\": {edge:?}, \"base_size\": {size:?}}}"));
         }
     }
-    content
+    look.bedrock(content)
         .bedrock_file("ui/server_form.json", include_str!("../assets/server_form.json"))
         .bedrock_file("ui/ui_common.json", include_str!("../assets/ui_common.json"))
         .bedrock_file("ui/chest_screen.json", include_str!("../assets/chest_screen.json"))
@@ -74,15 +75,32 @@ pub fn box_title(text: &str) -> String {
 }
 
 /// The pack gives every form our colours but a question with two answers, which is another screen
-/// of the game's: it is asked as a list of two.
+/// of the game's: it is asked as a list of two. A short menu is a screen of ours.
 pub fn plain_form(f: &Form) -> Form {
-    match f {
+    let f = match f {
         Form::Confirm(c) => Form::menu(&c.title, &c.body).button(&c.yes).button(&c.no),
         f => f.clone(),
+    };
+    let Form::Buttons(b) = &f else { return f };
+    let short = b.pictures.is_empty() && b.buttons.len() <= ASKED && b.body.chars().count() <= 60 * (ROOM - 2 * b.buttons.len().div_ceil(2));
+    let look = crate::worn();
+    if !short {
+        return f;
     }
+    let form = Form::menu(&title("ask___", look, &b.title, ""), &look.coded(&b.body, Ink::Words));
+    b.buttons.iter().fold(form, |form, t| form.button(&button(&Card::new("", t), look, None, &look.coded(t, Ink::OnBox))))
 }
 
-/// An icon's name in the pack and in a button's text: always as long.
+/// The most buttons of a short menu, and how many lines of words there would be without any.
+const ASKED: usize = 8;
+const ROOM: usize = 11;
+
+fn title(kind: &str, look: &Look, title: &str, right: &str) -> String {
+    let right = if plain(right).is_empty() { String::new() } else { format!("  {}", look.coded(right, look.beside_title())) };
+    format!("flint:{kind}:{}{}{right}", look.folder(), look.coded(title, Ink::Title))
+}
+
+/// An icon's name in the pack: always as long.
 fn icon_name(id: &str) -> String {
     format!("{:_<ICON$}", id.replace(':', "_"))
 }
@@ -92,14 +110,7 @@ pub fn icon(content: Content, plugin: &str, name: &str, png: &[u8]) -> Content {
 }
 
 fn tone(t: Tone) -> &'static str {
-    match t {
-        Tone::Grey => "grey____",
-        Tone::Red => "red_____",
-        Tone::Green => "green___",
-        Tone::Blue => "blue____",
-        Tone::Gold => "gold____",
-        Tone::Dark => "dark____",
-    }
+    TONES.iter().find(|x| x.0 == t).map_or("grey", |x| x.1)
 }
 
 fn bar(c: &Card) -> String {
@@ -112,14 +123,33 @@ fn bar(c: &Card) -> String {
     c.bar.map_or("none".into(), |full| format!("{colour}{:02}_", (full * 20.0) as u32))
 }
 
-/// A picture for the form that takes any: its path, filled up with capitals the pack takes out
-/// again.
+thread_local! {
+    /// Which pictures of the packs stand for items (`tools/gen_item_pictures.py`): the plugins that
+    /// are known, and the items whose picture has another name than they have.
+    static THINGS: (Vec<&'static str>, HashMap<&'static str, &'static str>) = {
+        let (known, more) = include_str!("../assets/things.txt").split_once('\n').unwrap_or_default();
+        (known.split(' ').collect(), more.lines().filter_map(|l| l.split_once(' ')).collect())
+    };
+}
+
+/// The picture of an item. Nothing for one of a plugin that is not known.
+fn thing(id: &str) -> Option<String> {
+    let id = id.strip_prefix("minecraft:").unwrap_or(id);
+    THINGS.with(|(known, more)| match (more.get(id), id.split_once(':')) {
+        (Some(path), _) => Some(path.to_string()),
+        (None, Some((plugin, name))) => known.contains(&plugin).then(|| format!("items/{plugin}/{name}")),
+        (None, None) => Some(format!("items/{id}")),
+    })
+}
+
+/// The path of a picture, filled up with capitals the pack takes out again.
 fn path(c: &Card) -> String {
-    let own = format!("flint_panels/icon/{}", icon_name(&c.icon));
-    let (path, strip) = match c.picture.strip_suffix('|') {
-        _ if c.picture.is_empty() => (own.as_str(), ""),
+    let picture = if c.picture.is_empty() { c.item.as_deref().and_then(thing).unwrap_or_default() } else { c.picture.clone() };
+    let own = if c.icon.is_empty() { "flint_panels/none".into() } else { format!("flint_panels/icon/{}", icon_name(&c.icon)) };
+    let (path, strip) = match picture.strip_suffix('|') {
+        _ if picture.is_empty() => (own.as_str(), ""),
         Some(path) => (path, "Z"),
-        None => (c.picture.as_str(), ""),
+        None => (picture.as_str(), ""),
     };
     let known = path.len() + strip.len() <= PATH && !path.contains(|c: char| !c.is_ascii() || c.is_ascii_uppercase());
     let (path, strip) = if known { (path, strip) } else { (own.as_str(), "") };
@@ -131,150 +161,95 @@ fn path(c: &Card) -> String {
     out
 }
 
-/// `any`: the form takes any picture.
-fn button(c: &Card, words: &str, any: bool) -> String {
-    let picture = if any { path(c) } else { icon_name(&c.icon) };
-    let head = format!("{picture}{}{}", bar(c), tone(c.tone));
-    // Dark grey cannot be read on a dark box.
-    let words = clip(&words.replace("§8", "§7"), LINE - head.chars().count());
+/// A button that has a box or a picture: the picture's path, the bar, the look and the box, the words.
+fn button(c: &Card, look: &Look, gem: Option<usize>, words: &str) -> String {
+    let picture = match gem {
+        Some(n) => path(&Card { picture: format!("flint_panels/{}/gem_{n}", look.folder()), ..Card::default() }),
+        None => path(c),
+    };
+    let head = format!("{picture}{}{}/{:_<8}", bar(c), look.folder(), tone(c.tone));
+    let words = clip(words, LINE - head.chars().count());
     head + &words
 }
 
-pub fn form(p: &Panel, page: usize) -> Form {
-    let rows = matches!(p.body, Body::Rows(_));
-    let any = match &p.body {
-        Body::Cards(c) => c.iter().flatten().any(|c| !c.picture.is_empty()),
-        Body::Wide(c) => c.iter().any(|c| !c.picture.is_empty()),
-        _ => false,
-    };
-    let foot = below(p, page, CARDS);
-    let scene = if let Body::Scene { name, .. } = &p.body { Some(name) } else { None };
-    let mut buttons = vec![String::new(); ALL];
-    for (n, text) in buttons.iter_mut().enumerate() {
-        *text = match n {
-            0 if scene.is_some() => scene.cloned(),
-            _ if n < TAB => p.cell(page * CARDS + n).map(|c| {
-                let words = match (rows, c.about.first()) {
-                    (false, _) if any && c.value.is_empty() => format!("§f{}", c.name),
-                    (false, _) => format!("§f{}\n§7{}", c.name, c.value),
-                    // (Java shows the line whole under the mouse. Here it would be there twice.)
-                    (true, Some(about)) if c.value.is_empty() || plain(&c.value) == plain(about) => format!("§f{}\n§7{about}", c.name),
-                    (true, Some(about)) => format!("§f{} - §7{}\n§7{about}", c.name, c.value),
-                    (true, None) => format!("§f{}\n§7{}", c.name, c.value),
-                };
-                button(c, &words, any)
-            }),
-            _ if n < BELOW => p.tabs.get(n - TAB).map(|c| button(c, "", any)),
-            _ if n < HEADS => foot[n - BELOW].as_ref().map(|c| button(c, &format!("§f{}\n§7{}", c.name, c.value), any)),
-            _ => matches!(p.body, Body::Cards(_) | Body::Wide(_)).then(|| p.heads[n - HEADS + 1].clone()),
+/// The words of a place, and whether a box or a picture is there too.
+fn words(style: Style, s: &Spot, look: &Look) -> (String, bool) {
+    let c = &s.card;
+    let two = |ink: Ink| if c.value.is_empty() { look.coded(&c.name, ink) } else { format!("{}\n{}", look.coded(&c.name, ink), look.coded(&format!("§7{}", c.value), ink)) };
+    match style {
+        // (Java shows the line whole under the mouse. Here it would be there twice.)
+        Style::Listed => {
+            let line = match c.about.first() {
+                Some(about) if c.value.is_empty() || plain(&c.value) == plain(about) => format!("§f{}\n§7{}", c.name, clip(about, LISTED)),
+                Some(about) => format!("§f{} - §7{}\n§7{}", c.name, c.value, clip(about, LISTED)),
+                None if c.value.is_empty() => format!("§f{}", c.name),
+                None => format!("§f{}\n§7{}", c.name, clip(&c.value, LISTED)),
+            };
+            (look.coded(&line, Ink::OnBox), true)
         }
-        .unwrap_or_default();
+        Style::Foot if !c.value.is_empty() => (look.coded(&format!("{}: {}", c.name, c.value), Ink::OnBox), true),
+        Style::Card | Style::Row | Style::Foot | Style::Chip | Style::Plate => (two(Ink::OnBox), true),
+        Style::Entry => (two(Ink::Words), true),
+        Style::Tab | Style::Icon | Style::Large => (String::new(), true),
+        Style::Slot => (format!("§f{}", c.value), true),
+        Style::Link => {
+            let on = c.tone == Tone::Gold || (s.hit.is_some() && c.tone != Tone::Dark);
+            (look.coded(&c.name, if on { Ink::Title } else { Ink::Quiet }), false)
+        }
+        Style::Line => (look.coded(&c.name, if c.tone == Tone::Gold { Ink::Title } else { Ink::Words }), false),
+        Style::Field => (look.coded(&c.name, if c.value.is_empty() { Ink::Quiet } else { Ink::Words }), false),
+        Style::Name | Style::Middle => (look.coded(&c.name, Ink::Words), false),
+        Style::Small => (look.coded(&c.name, Ink::Quiet), false),
     }
-    let (mark, words) = match &p.body {
-        Body::Rows(_) => ("flint:rows:", &p.note),
-        Body::Cards(_) | Body::Wide(_) if any => ("flint:items:", &p.heads[0]),
-        Body::Cards(_) | Body::Wide(_) => ("flint:cards:", &p.heads[0]),
-        Body::Text(t) => ("flint:text:", t),
-        Body::Scene { words, .. } => ("flint:scene:", words),
-    };
-    let title = if plain(&p.right).is_empty() { p.title.clone() } else { format!("{}  §r{}", p.title, p.right) };
-    let form = Form::menu(&format!("{mark}{title}"), words);
-    buttons.iter().fold(form, |f, b| f.button(b))
 }
 
-/// What the button of this number is. None: a place without one.
-pub fn press(p: &Panel, page: usize, n: usize) -> Option<Press> {
-    match n {
-        _ if n < TAB => p.cell(page * CARDS + n).map(|_| Press::Card(page * CARDS + n)),
-        _ if n < BELOW => p.tabs.get(n - TAB).map(|_| Press::Tab(n - TAB)),
-        _ if n < HEADS => below(p, page, CARDS)[n - BELOW].as_ref().map(|_| Press::Foot(n - BELOW)),
-        _ => None,
+/// Which of the places on the dial is nearest: eight directions, three rings.
+fn on_dial([x, y]: [i32; 2]) -> usize {
+    let far = f64::from(x * x + y * y).sqrt();
+    let ring = (0..RINGS.len()).min_by_key(|r| (far - f64::from(RINGS[*r])).abs() as i32).unwrap_or(0);
+    let turn = (f64::from(y).atan2(f64::from(x)) / std::f64::consts::FRAC_PI_4).round() as i32;
+    turn.rem_euclid(8) as usize + 8 * ring
+}
+
+/// The form, and what each of its buttons does.
+pub fn form(s: &Sheet) -> (Form, Vec<Option<Hit>>) {
+    let look = s.look;
+    let mut buttons = Vec::new();
+    let mut hits = Vec::new();
+    for (n, (spot, place)) in s.spots.iter().zip(s.kind.places).enumerate() {
+        let text = spot.as_ref().map(|spot| {
+            let (words, boxed) = words(place.style, spot, look);
+            let gem = (place.style == Style::Plate).then_some(n % 6);
+            if boxed { button(&spot.card, look, gem, &words) } else { clip(&words, LINE) }
+        });
+        buttons.push(text.unwrap_or_default());
+        hits.push(spot.as_ref().and_then(|s| s.hit));
     }
+    if s.kind.name == "dial__" {
+        let mut dots = vec![String::new(); 8 * RINGS.len()];
+        for (colour, at) in &s.dots {
+            dots[on_dial(*at)] = format!("{}/dot_{colour}", look.folder());
+        }
+        buttons.extend(dots);
+    }
+    if let Some(scene) = &s.scene {
+        buttons.push(scene.clone());
+    }
+    let words = if s.text.is_empty() { look.coded(&s.note, Ink::Quiet) } else { look.coded(&s.text, Ink::Words) };
+    let form = Form::menu(&title(s.kind.name, look, &s.title, &s.right), &words);
+    (buttons.iter().fold(form, |f, b| f.button(b)), hits)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn panel() -> Panel {
-        let mut p = Panel::new("§6SKILLS", Body::Cards(vec![Some(Card::new("skills:mining", "Mining").value("Level 7").tone(Tone::Green).bar(0.51)), None]));
-        p.right = "§fPower 7".into();
-        p.tabs = vec![Card::new("skills:star", "Skills")];
-        p.foot = vec![None, Some(Card::new("skills:bell", "Notices").value("On"))];
-        p
-    }
-
     #[test]
-    fn a_form_has_a_button_for_every_place() {
-        let Form::Buttons(f) = form(&panel(), 0) else { panic!("not a menu") };
-        assert_eq!(f.title, "flint:cards:§6SKILLS  §r§fPower 7");
-        assert_eq!(f.buttons.len(), 32);
-        assert_eq!(f.buttons[0], "skills_mining___________g10_green___§fMining\n§7Level 7");
-        assert_eq!(f.buttons[20], "skills_star_____________nonegrey____");
-        assert_eq!(f.buttons.iter().filter(|b| !b.is_empty()).count(), 3);
-    }
-
-    #[test]
-    fn any_picture_can_be_on_a_card() {
-        let card = |picture: &str| Some(Card::new("skills:mining", "X").picture(picture));
-        let mut p = panel();
-        p.body = Body::Cards(vec![card("items/apple"), card("blocks/magma|"), card(""), card("items/Apple")]);
-        let Form::Buttons(f) = form(&p, 0) else { panic!("not a menu") };
-        assert!(f.title.starts_with("flint:items:"));
-        // As the pack reads it.
-        let read = |n: usize| {
-            let (head, rest) = f.buttons[n].split_at(PATH);
-            let path = (0..7).fold(head.to_string(), |t, n| t.replacen(&char::from(b'A' + n).to_string().repeat(1 << n), "", 1));
-            (path, rest.to_string())
-        };
-        let own = "flint_panels/icon/skills_mining___________";
-        assert_eq!([0, 1, 2, 3].map(|n| read(n).0), ["items/apple", "blocks/magmaZ", own, own]);
-        assert_eq!(read(0).1, "nonegrey____§fX");
-        assert_eq!(read(20).1, "nonegrey____");
-    }
-
-    #[test]
-    fn a_scene_is_named_by_the_first_button() {
-        let p = Panel::new("T", Body::Scene { name: "create_press".into(), words: "Words".into() });
-        let Form::Buttons(f) = form(&p, 0) else { panic!("not a menu") };
-        assert_eq!((f.title.as_str(), f.body.as_str(), f.buttons[0].as_str()), ("flint:scene:T", "Words", "create_press"));
-        assert_eq!(press(&p, 0, 0), None);
-    }
-
-    #[test]
-    fn a_long_list_has_pages() {
-        let p = Panel::new("T", Body::Rows((0..25).map(|n| Card::new("a:b", &format!("Row {n}"))).collect()));
-        let texts = |page| {
-            let Form::Buttons(f) = form(&p, page) else { panic!("not a menu") };
-            f.buttons
-        };
-        assert!(texts(0)[BELOW + 3].contains("Next page") && texts(0)[BELOW + 2].is_empty());
-        assert!(texts(1)[4].contains("Row 24") && texts(1)[5].is_empty() && texts(1)[BELOW + 2].contains("Previous page"));
-        assert_eq!([press(&p, 1, 4), press(&p, 1, 5)], [Some(Press::Card(24)), None]);
-    }
-
-    #[test]
-    fn a_long_row_is_cut_and_says_nothing_twice() {
-        let line = "\"Take her from me.\" ".repeat(5);
-        let row = |c: Card| {
-            let Form::Buttons(f) = form(&Panel::new("T", Body::Rows(vec![c])), 0) else { panic!("not a menu") };
-            f.buttons[0].clone()
-        };
-        let echo = row(Card::new("a:b", "Echo").value(&format!("§7{line}")).about(&line));
-        assert_eq!(echo.matches(&line).count(), 1);
-        let quest = row(Card::new("a:b", "Quest").value("§eTalk to Maren").about(&line.repeat(3)));
-        assert!(quest.chars().count() <= LINE && quest.contains("Quest - §7§eTalk to Maren\n§7") && quest.ends_with("..."), "{quest}");
-    }
-
-    #[test]
-    fn questions_are_lists_of_two() {
-        let Form::Buttons(f) = plain_form(&Form::confirm("Leave?", "Sure?", "Leave", "Stay")) else { panic!("not a menu") };
-        assert_eq!(f.buttons, ["Leave", "Stay"]);
-    }
-
-    #[test]
-    fn only_what_is_there_can_be_pressed() {
-        let p = panel();
-        assert_eq!([0, 1, 20, 21, 25, 26, 31].map(|n| press(&p, 0, n)), [Some(Press::Card(0)), None, Some(Press::Tab(0)), None, None, Some(Press::Foot(1)), None]);
+    fn items_have_pictures() {
+        assert_eq!(thing("minecraft:apple").as_deref(), Some("items/apple"));
+        assert_eq!(thing("minecraft:compass").as_deref(), Some("items/compass_item"));
+        assert_eq!(thing("armsmaster:iron_katana").as_deref(), Some("items/armsmaster/iron_katana"));
+        assert_eq!(thing("create:shaft").map(|p| p.starts_with("blocks/create/")), Some(true));
+        assert_eq!(thing("somebody:thing"), None);
     }
 }

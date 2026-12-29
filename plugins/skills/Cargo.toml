@@ -1,6 +1,6 @@
 [package]
 name = "skills"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 description = "Skills that level up as you play: 19 skills with passive perks, timed abilities, parties and leaderboards"
 authors = ["Flint MC plugins"]
@@ -11,9 +11,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { path = "../../shared/impact" }
-worlds = { package = "worlds-126", path = "../lastlight/newer/worlds" }
-feats = { package = "feats-126", path = "../wilderkin/newer/feats" }
-dims = { package = "dims-126", path = "../lastlight/newer/dims" }
-flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "5e9d7fc1e24548eb9aeb8e76036b00da2681f31b" }
-panels = { package = "panels-126", path = "../compendium/newer/panels" }
+worlds = { package = "worlds-now", path = "../../shared/now/worlds" }
+feats = { package = "feats-now", path = "../../shared/now/feats" }
+dims = { package = "dims-now", path = "../../shared/now/dims" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
+panels = { path = "../../shared/panels" }
 toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

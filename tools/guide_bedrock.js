@@ -4,6 +4,7 @@
 //   NODE_PATH=<flint>/tools/bedrock_tests/node_modules node tools/guide_bedrock.js <port> <console file> [folder for the forms]
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
+const panel = require('./panel_form')
 const [port, consoleFile, out] = [+process.argv[2], process.argv[3], process.argv[4]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
@@ -61,10 +62,10 @@ async function main() {
     await sleep(ms === undefined ? 700 : ms)
     return read()
   }
-  // A panel's places: rows, tabs, buttons below; a button's words come after 36 letters.
-  const labels = () => (shown && shown.buttons || []).map(b => b.text.slice(36).replace(/§./g, '').split('\n')[0].split(' - ')[0])
+  // A panel's places: rows, tabs, buttons below; panel_form.js reads them.
+  const labels = () => panel.read(shown).buttons.map(b => b ? b.name.split(' - ')[0] : '')
   const pick = async (text, ms) => answer(shown.buttons.findIndex((b, n) => labels()[n].startsWith(text)), ms)
-  const title = () => shown && shown.title.replace(/§./g, '').trim()
+  const title = () => { const p = panel.read(shown); return shown && `flint:${p.kind}:${p.title}` }
   const save = name => out && fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(shown))
   // A form that comes by itself.
   const wait = async want => { for (let i = 0; i < 100; i++) { await sleep(200); if ((got.modal_form_request || []).length && read() && title() === want) return } }
@@ -79,10 +80,10 @@ async function main() {
       player_pos: start.player_position, click_pos: { x: 0, y: 0, z: 0 }, block_runtime_id: 0, client_prediction: 'success', client_cooldown_state: 'off' } } })
   await sleep(1000)
   read()
-  check('the Menu item opens the main menu', title() === 'flint:cards:MENU' && labels().includes('Minimap'), [title(), labels()])
+  check('the Menu item opens the main menu', title() === 'flint:list:Menu' && labels().includes('Minimap'), [title(), labels()])
   save('menu')
   await pick('Shortcuts')
-  check('the ways to it are told, without the key that Bedrock does not have', title() === 'flint:text:SHORTCUTS' && !shown.content.includes('G key'), shown && shown.content)
+  check('the ways to it are told, without the key that Bedrock does not have', title() === 'flint:text:Shortcuts' && !shown.content.includes('G key'), shown && shown.content)
   check('so is the emote, with a switch', shown && shown.content.includes('An emote') && labels().includes('Emote off'), labels())
 
   const emote = async () => {
@@ -94,9 +95,9 @@ async function main() {
   }
   const told = word => (got.text || []).some(t => JSON.stringify(t, (k, x) => typeof x === 'bigint' ? x.toString() : x).includes(word))
   await emote()
-  check('an emote opens the main menu, and says how to stop that', title() === 'flint:cards:MENU' && told('/menu emote off'), [title(), got.text])
+  check('an emote opens the main menu, and says how to stop that', title() === 'flint:list:Menu' && told('/menu emote off'), [title(), got.text])
   await emote()
-  check('it says so only once', title() === 'flint:cards:MENU' && !told('/menu emote off'), [title(), got.text])
+  check('it says so only once', title() === 'flint:list:Menu' && !told('/menu emote off'), [title(), got.text])
   await pick('Shortcuts')
   got.text = []
   await pick('Emote off')
@@ -105,7 +106,7 @@ async function main() {
   check('then an emote opens nothing', shown === undefined, title())
   await run('/menu emote on')
   await emote()
-  check('/menu emote on brings it back', title() === 'flint:cards:MENU', title())
+  check('/menu emote on brings it back', title() === 'flint:list:Menu', title())
 
   await run('/menu')
   read()
@@ -114,13 +115,13 @@ async function main() {
 
   await run('/guide')
   read()
-  check('the list opens as a drawn form', title() && title().startsWith('flint:rows:PLUGINS') && labels().includes('Create'), [title(), labels()])
+  check('the list opens as a drawn form', title() && title().startsWith('flint:list:Plugins') && labels().includes('Create'), [title(), labels()])
   save('guide')
   await pick('Create')
-  check('a plugin has a page', title() === 'flint:text:CREATE' && shown.content.includes('What it adds') && labels().slice(25, 28).join() === 'Back,Tutorials,Commands (1)', [title(), labels()])
+  check('a plugin has a page', title() === 'flint:text:Create' && shown.content.includes('What it adds') && labels().slice(5, 8).join() === 'Back,Tutorials,Commands (1)', [title(), labels()])
   save('create')
   await pick('Spoilers')
-  check('spoilers ask first', title() === 'flint:text:SPOILERS' && labels().includes('Show me'), [title(), labels()])
+  check('spoilers ask first', title() === 'flint:text:Spoilers' && labels().includes('Show me'), [title(), labels()])
   await pick('Show me')
   check('then show titles', labels().includes('Two odd clocks and an odd bell'), labels())
   await pick('Two odd clocks')
@@ -137,12 +138,12 @@ async function main() {
   await pick('Switch off')
   save('switch')
   await pick('Switch off', 0)
-  await wait('flint:text:MAPS')
-  check('the menu comes back with it off', title() === 'flint:text:MAPS' && labels().includes('Switch on'), [title(), labels()])
+  await wait('flint:text:Maps')
+  check('the menu comes back with it off', title() === 'flint:text:Maps' && labels().includes('Switch on'), [title(), labels()])
   await pick('Switch on')
   await pick('Switch on', 0)
-  await wait('flint:text:MAPS')
-  check('and on again', title() === 'flint:text:MAPS' && labels().includes('Switch off'), [title(), labels()])
+  await wait('flint:text:Maps')
+  check('and on again', title() === 'flint:text:Maps' && labels().includes('Switch off'), [title(), labels()])
   c.close()
   process.exit(failed ? 1 : 0)
 }

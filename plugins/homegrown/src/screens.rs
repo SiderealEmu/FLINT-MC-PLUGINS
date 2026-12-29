@@ -144,12 +144,12 @@ impl Homegrown {
             Body::Cards(list.iter().map(|c| Some(me.card(c, &place))).collect())
         };
         let (title, body) = match page {
-            Page::Ours => ("ALMANAC", cards(self, &CROPS[..OWN])),
-            Page::Games => ("ALMANAC", cards(self, &CROPS[OWN..])),
-            Page::Greenhouses => ("GREENHOUSES", Body::Text(GREENHOUSES.into())),
-            Page::Soil => ("SOIL AND WATER", Body::Text(SOIL.into())),
-            Page::Crop(n, plant) => ("ALMANAC", Body::Text(self.about_crop(&CROPS[n], plant, p))),
-            Page::House(glass) => ("GREENHOUSE", Body::Text(self.about_house(glass))),
+            Page::Ours => ("Almanac", cards(self, &CROPS[..OWN])),
+            Page::Games => ("Almanac", cards(self, &CROPS[OWN..])),
+            Page::Greenhouses => ("Greenhouses", Body::Text(GREENHOUSES.into())),
+            Page::Soil => ("Soil and water", Body::Text(SOIL.into())),
+            Page::Crop(n, plant) => ("Almanac", Body::Text(self.about_crop(&CROPS[n], plant, p))),
+            Page::House(glass) => ("Greenhouse", Body::Text(self.about_house(glass))),
         };
         let mut panel = Panel::new(title, body);
         panel.right = season.map_or(String::new(), |s| capital(s.name()));

@@ -1,105 +1,192 @@
-"""Reads the drawn screens (panels/) that the scripted Java client is shown: the panel is a chest
-screen whose title is letters of a font of ours, or a dialog whose words have them too.
+"""Reads the drawn screens (shared/panels) that the scripted Java client is shown: a dialog whose
+text is letters of fonts of ours, with stretches of it that can be clicked. A chest menu of a
+plugin's is read by the names of its items.
 
 Import it after Flint's tools folder is in sys.path:
 
     page = Page(bot).look()      # what is on the bot's screen
-    page.title, page.body        # a dialog's text, or what the chest's title says
+    page.title, page.body        # what is written on it
     page.names()                 # what can be clicked
     page.pick("Commands")        # clicks what starts with this, turning the pages of a list
 """
 
 import os
 import re
+import struct
 
 import command_bot
 import plugin_bot
 from command_bot import rvi
 
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "panels", "assets", "java")
-PENS, WORDS, DOUBLE, LETTERS = 0xF0400, 0xF1000, 0xF4000, 224
-PAIRS = open(os.path.join(ASSETS, "pairs.txt"), encoding="utf-8").read()
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "panels", "assets")
 OPEN_SCREEN, CONTENT, DIALOG, CLOSE = 61, 19, 144, 18
-
-theirs = command_bot.nbt
-
-
-def nbt(b, i, t):
-    """A string with letters outside the first plane has them in two halves."""
-    if t != 8:
-        return theirs(b, i, t)
-    n = int.from_bytes(b[i : i + 2], "big")
-    halves = b[i + 2 : i + 2 + n].decode("utf-8", "surrogatepass")
-    return halves.encode("utf-16", "surrogatepass").decode("utf-16", "replace"), i + 2 + n
+LINE = 9
 
 
-command_bot.nbt = plugin_bot.nbt = nbt
+def rust(file, name):
+    """A list of numbers in one of the library's files."""
+    text = open(os.path.join(ASSETS, "..", "src", file), encoding="utf-8").read()
+    return [int(n) for n in re.search(r"const " + name + r"[^=]*= \[(.*?)\];", text, re.S)[1].replace("\n", " ").replace(" ", "").strip(",").split(",")]
 
 
-def read(text):
-    """The words in a drawn text. The game's own letters stay; colours go."""
-    out, was, gap = "", None, 0
-    for c in re.sub("§.", "", text):
-        n = ord(c)
-        if n < 0xF0000:
-            out, was, gap = out + c, None, 0
-        elif PENS - 400 <= n <= PENS + 400:
-            gap += n - PENS
-        elif n >= WORDS:
-            height = (n - (DOUBLE if n >= DOUBLE else WORDS)) // LETTERS
-            letter = (n - WORDS) % LETTERS
-            letter = PAIRS[2 * ((n - DOUBLE) % LETTERS) :][:2] if n >= DOUBLE else chr(letter + 0x20)
-            # The pen goes over a blank between words, and goes away between two texts.
-            if out and (was is not None or gap) and not out.endswith("\n"):
-                out += "" if was == height and not gap else " " if was == height and 0 < gap < 8 else "|"
-            out, was, gap = out + letter, height, 0
-        else:
-            was, gap = None, 0
-    return out.strip("|")
+GAME = rust("java.rs", "GAME")
+BIG, SMALL = (open(os.path.join(ASSETS, "java", f), "rb").read() for f in ("big.bin", "small.bin"))
+LOOKS = {
+    name: ([[int(n) for n in pair.split(",")] for pair in re.findall(r"\[(\d+, \d+)\]", halves)], re.findall(r'"(\w+)"', sheets))
+    for name, halves, sheets in re.findall(r'look!\("(\w+)", \[[^\]]*\], \[((?:\[\d+, \d+\](?:, )?)+)\], \[([^\]]*)\]', open(os.path.join(ASSETS, "..", "src", "looks.rs"), encoding="utf-8").read())
+}
+
+
+def wide(font, c):
+    """How far a letter moves the pen."""
+    n = ord(c)
+    if 0xF000 <= n < 0xF020:
+        return -(1 << (n - 0xF010)) if n >= 0xF010 else 1 << (n - 0xF000)
+    of, _, name = font.partition(":")
+    if name.startswith("look/"):
+        halves, sheets = LOOKS[name[5:]]
+        if n < 0xE010:
+            return halves[(n - 0xE000) // 2][n % 2]
+        with open(os.path.join(ASSETS, "looks", name[5:], sheets[(n - 0xE100) // 64] + ".png"), "rb") as f:
+            return struct.unpack(">I", f.read(20)[16:])[0] + 1
+    if name.startswith("panel/"):
+        return 17
+    if n == 0xE0FF:
+        return 1
+    small = name[0] == "s"
+    if c == " ":
+        return 3 if small else 4
+    return (SMALL[n - 0x20] if small else GAME[n - 0x20] if n < 0x7F else BIG[n - 0x20]) + 1
+
+
+def read(contents):
+    """What a drawn text has: the words with where they are, as (y, x, words, end), and what can be
+    clicked or pointed at, as {"at": (x, lines), "click": payload, "hint": words}."""
+    words, areas, line, x = [], [], 0, 0
+    for piece in contents.get("extra", []):
+        font, text = piece.get("font", ""), piece["text"]
+        if "click_event" in piece or "hover_event" in piece:
+            w = sum(wide(font, c) for c in text)
+            hint = piece.get("hover_event", {}).get("value", "")
+            click = piece.get("click_event", {}).get("payload")
+            for a in areas:
+                if a["x"] == (x, x + w) and a["click"] == click and a["hint"] == hint and a["lines"][-1] == line - 1:
+                    a["lines"].append(line)
+                    break
+            else:
+                areas.append({"x": (x, x + w), "lines": [line], "click": click, "hint": hint})
+            x += w
+            continue
+        run, start = "", x
+        for c in text:
+            if c == "\n":
+                line, x = line + 1, 0
+                continue
+            x += wide(font, c)
+            if 0x20 <= ord(c) < 0xE000 and re.match(r"flint_panels:[ts]\d", font):
+                run += c
+            elif not run:
+                start = x
+        if run.strip("- ") or (run.strip() and len(run) < 3):
+            words.append((LINE * line + int(font[-1]), start, run, x))
+    return words, areas
+
+
+def joined(words):
+    """Runs of words beside each other as lines, with two spaces where there is a gap."""
+    lines = {}
+    for y, x, w, end in sorted(words):
+        line = lines.setdefault(y, [])
+        if line and x > line[-1][1] + 8:
+            line.append(("  ", x))
+        line.append((w, end))
+    return ["".join(w for w, _ in line) for line in lines.values()]
+
+
+def bare(text):
+    return re.sub("§.", "", text)
 
 
 def dialog(bot):
-    """`plugin_bot.dialog`, with the words of ours readable."""
+    """`plugin_bot.dialog`, and for a drawn one its "title" and what is written on it as text."""
+    d = plugin_bot.dialog(bot)
+    if d and is_drawn(d):
+        page = Page(bot)
+        page.take(d)
+        d = {**d, "title": page.title, "body": [{"contents": page.body}], "actions": [{"label": n, "action": {"payload": p}} for n, p in page.areas.items()]}
+    return d
 
-    def undress(v):
-        if isinstance(v, dict):
-            return {k: undress(x) for k, x in v.items()}
-        if isinstance(v, list):
-            return [undress(x) for x in v]
-        return read(v) if isinstance(v, str) and any(ord(c) >= 0xF0000 for c in v) else v
 
-    return undress(plugin_bot.dialog(bot))
+def is_drawn(d):
+    body = d.get("body") or [{}]
+    contents = (body[0] if isinstance(body, list) else body).get("contents")
+    return isinstance(contents, dict) and any("look/" in p.get("font", "") for p in contents.get("extra", []))
+
+
+def said(text):
+    """The words of a text of the game's."""
+    if isinstance(text, dict):
+        return bare(text.get("text", "")) + "".join(said(t) for t in text.get("extra", []))
+    return bare(str(text))
 
 
 class Page:
     def __init__(self, bot):
-        self.bot, self.d, self.slots, self.title, self.body = bot, None, {}, "", ""
+        self.bot, self.d, self.slots, self.areas, self.title, self.right, self.body = bot, None, {}, {}, "", "", ""
+
+    def take(self, d):
+        """What a drawn dialog shows. `hints`: what is said of a thing that is pointed at, `words`: what is
+        written on it."""
+        words, areas = read(d["body"][0]["contents"])
+        self.hints, self.words = {}, {}
+        for a in areas:
+            low, high = LINE * a["lines"][0] - 3, LINE * a["lines"][-1] + 8
+            mine = [w for w in words if a["x"][0] <= w[1] < a["x"][1] and low <= w[0] <= high]
+            words = [w for w in words if w not in mine]
+            hint = bare(a["hint"]).split("\n")
+            name = hint[0] or (joined(mine) or [""])[0]
+            if re.match(r"Page \d+ of \d+$", hint[-1]) and name in ("Next", "Previous"):
+                name += " page"
+            if name in ("<", ">"):  # Beside the title, or in a book: its list is on its left page, and the recipes of an item on its right.
+                name = {"<": "Previous ", ">": "Next "}[name] + ("page" if a["x"][0] < 168 or a["lines"][0] < 2 else "recipe")
+            self.hints.setdefault(name, "\n".join(hint[1:] if hint[0] else joined(mine)[1:]))
+            self.words.setdefault(name, "\n".join(joined(mine)))
+            if a["click"]:
+                self.areas.setdefault(name, a["click"])
+        lines = joined([w for w in words if w[2] not in ("<", ">")])
+        self.title, _, self.right = (lines or [""])[0].partition("  ")
+        self.body = "\n".join(lines[1:])
 
     def look(self):
         """What came last since the bot's packets were cleared."""
-        self.d, self.slots, self.title, self.body = None, {}, "", ""
+        self.d, self.slots, self.areas, self.title, self.right, self.body, self.hints, self.words = None, {}, {}, "", "", "", {}, {}
         last = [p for p, _ in self.bot.pk if p in (OPEN_SCREEN, DIALOG)]
         if last[-1:] == [DIALOG]:
             self.d = plugin_bot.dialog(self.bot) or {}
-            self.title = read(self.d.get("title", ""))
-            self.body = "\n".join(read(b["contents"]) for b in self.d.get("body", [])).strip("\n")
+            if self.d and is_drawn(self.d):
+                self.take(self.d)
+                return self
+            self.title = said(self.d.get("title", ""))
+            body = self.d.get("body", [])
+            self.body = "\n".join(said(b["contents"]) for b in (body if isinstance(body, list) else [body]) if "contents" in b).strip("\n")
         elif last:
             data = self.bot.got(OPEN_SCREEN)[-1]
-            words = read(command_bot.text(data, rvi(data, rvi(data, 0)[1])[1])[0])
-            self.title, _, self.body = words.partition("|")
+            self.title = bare(command_bot.text(data, rvi(data, rvi(data, 0)[1])[1])[0])
             try:
                 _, stacks, _ = plugin_bot.screen(self.bot)
             except ValueError:  # Items with more to them than the bot reads: a title is all there is.
                 return self
             for n, s in enumerate(stacks[:-36]):
                 if s[1] and "custom_name" in s[2]:
-                    self.slots.setdefault(re.sub("§.", "", s[2]["custom_name"]), n)
+                    self.slots.setdefault(bare(s[2]["custom_name"]), n)
         return self
 
     def buttons(self):
         """A dialog's buttons: their words, and what to press."""
+        if self.areas:
+            return self.areas
         acts = (self.d.get("actions") or [self.d[k] for k in ("yes", "no", "action") if k in self.d]) if self.d else []
-        return {read(a["label"]): a["action"].get("payload") or a["action"].get("additions") for a in acts}
+        return {said(a["label"]): a["action"].get("payload") or a["action"].get("additions") for a in acts}
 
     def names(self):
         return list(self.slots) or list(self.buttons())
@@ -128,6 +215,14 @@ class Page:
             plugin_bot.press(self.bot, self.buttons()[name], secs)
         self.bot.others()  # They have to answer the server now and then too.
         return self.look()
+
+    def whole(self):
+        """A text with all its pages, which is left on its last."""
+        text = self.body
+        while "Next page" in self.names():
+            self.click("Next page", 0.3)
+            text += "\n" + self.body
+        return text
 
     def every(self):
         """The names on all pages of a list, which is left on its last."""

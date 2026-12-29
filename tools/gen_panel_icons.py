@@ -7,6 +7,8 @@ few shapes with a dark edge around them (SHAPES). Panels show the same icons on 
 """
 
 import os
+import subprocess
+import sys
 
 from PIL import Image, ImageDraw
 
@@ -709,3 +711,5 @@ if __name__ == "__main__":
     save(some("menu"), "plugins", "guide", "assets")
     save(some("tests=testbench"), "plugins", "testbench", "assets")
     save(some(WAYSTONES), "plugins", "waystones", "assets", "icons")
+    # The game's fonts need something in the last column of each.
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon_edges.py")], check=True)

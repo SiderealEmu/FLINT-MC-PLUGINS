@@ -4,6 +4,7 @@
 use crate::screens::{Act, At, Draft, Shown, icon, picture};
 use flint_plugin::Advancement;
 use flint_plugin::prelude::*;
+use panels::looks::VELVET;
 use panels::{Body, Card, Tone};
 use std::cell::OnceCell;
 use std::collections::HashMap;
@@ -157,7 +158,8 @@ impl<'a> Book<'a> {
     }
 
     fn overview(&self, turned_to: &str) -> Shown {
-        let mut d = Draft::rows("ADVANCEMENTS", "§7Pick one to see what there is to do");
+        let mut d = Draft::rows("Advancements", "§7Pick one to see what there is to do");
+        d.panel.look = Some(&VELVET);
         // The first of a tab is there for everybody and does not count.
         let count = |root: &str| {
             let tab = self.tab(root);
@@ -184,7 +186,7 @@ impl<'a> Book<'a> {
             1 => "§7One more shows up later".to_string(),
             n => format!("§7{n} more show up later"),
         };
-        let mut d = Draft::rows(&first.0.is.title.to_uppercase(), &note);
+        let mut d = Draft::rows(&first.0.is.title, &note);
         d.panel.right = format!("§f{}/{}", rest.iter().filter(|e| e.0.done).count(), rest.len());
         d.row = seen.iter().position(|e| e.0.is.id == turned_to).unwrap_or(0);
         for (e, _) in seen {
@@ -196,12 +198,13 @@ impl<'a> Book<'a> {
             d.row(card.tone(if e.done { Tone::Green } else { Tone::Grey }), Act::Go(At::Advancement(root.into(), e.is.id.clone())));
         }
         d.back(At::Advancements(root.into()));
+        d.panel.look = Some(&VELVET);
         Some(d.done())
     }
 
     fn one(&self, root: &str, id: &str) -> Option<Shown> {
         let e = self.tab(root).into_iter().find(|e| e.1 && e.0.is.id == id)?.0;
-        let mut d = Draft::new(&e.is.title.to_uppercase(), Body::Text(String::new()));
+        let mut d = Draft::new(&e.is.title, Body::Text(String::new()));
         d.say(&e.is.description);
         d.say(if e.done { "§aYou have done this.§r" } else { "§7Not done yet.§r" });
         // What is still missing is only counted: finding out is the fun of it.
@@ -211,19 +214,8 @@ impl<'a> Book<'a> {
             d.say(&lines.join("\n"));
         }
         d.back(At::Tab(root.into(), id.into()));
+        d.panel.look = Some(&VELVET);
         Some(d.done())
-    }
-}
-
-/// Bedrock's game shows nothing when a player gets an advancement of a server, so they get a
-/// toast from here. Not for the start of a tab, which everybody has, nor for a place that was
-/// found, whose name the plugin itself puts on the screen.
-pub fn tell(shelf: &mut Shelf, p: &Player, id: &str, title: &str) {
-    if p.edition != Edition::Bedrock || plugin(id) == "minecraft" || id.contains(":found/") {
-        return;
-    }
-    if shelf.tree().all.iter().any(|a| a.id == id && a.parent.is_some()) {
-        let _ = p.show_toast(&Toast::new("§eAdvancement made!").message(title));
     }
 }
 
@@ -297,14 +289,14 @@ mod tests {
             assert_eq!(top.panel.right, "§f1/8");
             let Act::Go(at) = &top.acts[0].1 else { panic!("no page") };
             let tab = b.show(at);
-            assert_eq!((tab.panel.title.as_str(), tab.panel.note.as_str()), ("§6ROOT", "§73 more show up later"));
+            assert_eq!((tab.panel.title.as_str(), tab.panel.note.as_str()), ("§6Root", "§73 more show up later"));
             let one = b.show(&At::Advancement("a:root".into(), "a:one".into()));
             let Body::Text(text) = &one.panel.body else { panic!("no text") };
             assert!(text.contains("1 of 3 steps") && text.contains("- Step 0") && !text.contains("Step 1"), "{text}");
             assert_eq!(one.acts[0].1, Act::Go(At::Tab("a:root".into(), "a:one".into())));
             assert_eq!(b.show(one.acts.first().map(|a| if let Act::Go(at) = &a.1 { at } else { panic!() }).unwrap()).row, 2);
             // What a player may not see yet is not shown to whoever asks for it either.
-            assert_eq!(b.show(&At::Advancement("a:root".into(), "a:secret".into())).panel.title, "§6ADVANCEMENTS");
+            assert_eq!(b.show(&At::Advancement("a:root".into(), "a:secret".into())).panel.title, "§6Advancements");
         });
     }
 }

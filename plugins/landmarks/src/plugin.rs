@@ -1,6 +1,7 @@
 //! What happens on the server besides the fights: places found, seals touched, the gear's
 //! powers, maps and commands.
 
+use panels::{Body, Card, Panel, Panels, Press, Tone};
 use crate::config::Config;
 use crate::fight::{Burst, By, Fight, Then, hostile, particles, sound, towards, up};
 use crate::foes::{self, Element, FOES};
@@ -29,8 +30,9 @@ pub struct Landmarks {
     hears_falls: bool,
     /// The place each player's pathfinder is set to.
     ways: HashMap<i32, usize>,
-    /// Open pathfinder menus: the player's, and the group it shows (none: the groups).
-    menus: HashMap<u32, Option<Group>>,
+    panels: Panels,
+    /// The pathfinder's page each player has open: a group, or none for the list of groups.
+    shows: HashMap<i32, Option<Group>>,
     works: Works,
     mender: Mender,
     rng: Rng,
@@ -56,7 +58,7 @@ fn hear_clicks(all: bool) -> Result<(), String> {
 
 impl Plugin for Landmarks {
     fn content() -> Content {
-        let mut c = panels::content(Content::new(), "landmarks", &[]);
+        let mut c = panels::content(Content::new(), "landmarks", &[], &panels::looks::FIELD);
         for i in gear::items() {
             c = c.item(i);
         }
@@ -97,7 +99,7 @@ impl Plugin for Landmarks {
         server::schedule(BEAT, BEAT);
         let mut rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         let own = Rng::new(rng.next());
-        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), hears_falls: false, ways: HashMap::new(), menus: HashMap::new(), works: Works { fresh: true }, mender: Mender::default(), rng: own, lodestones: HashSet::new() };
+        let plugin = Landmarks { fight: Fight::new(config.bosses.clone(), rng), config, beat: 0, clad: HashSet::new(), hears_falls: false, ways: HashMap::new(), panels: Panels::default(), shows: HashMap::new(), works: Works { fresh: true }, mender: Mender::default(), rng: own, lodestones: HashSet::new() };
         server::follow_blocks(&["minecraft:lodestone"], false)?;
         hear_clicks(false)?;
         // Falls matter only to those in the whole set (`look_at_players`).
@@ -111,6 +113,7 @@ impl Plugin for Landmarks {
     }
 
     fn on_quit(&mut self, player: Player) -> Outcome {
+        self.panels.forget(player.id);
         self.fight.quit(player.id);
         self.clad.remove(&player.id);
         self.ways.remove(&player.id);
@@ -213,31 +216,10 @@ impl Plugin for Landmarks {
         Outcome::Cancel
     }
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        let Some(shown) = self.menus.get(&menu).copied() else { return Outcome::Allow };
-        match shown {
-            None => {
-                if let Some(g) = GROUPS.iter().enumerate().find(|(i, _)| GROUP_SLOTS[*i] == slot).map(|g| *g.1) {
-                    self.menus.remove(&menu);
-                    self.show_places(&player, g);
-                }
-            }
-            Some(g) => {
-                let places: Vec<usize> = in_group(g);
-                if let Some(place) = places.get(slot as usize) {
-                    self.ways.insert(player.id, *place);
-                    self.menus.remove(&menu);
-                    player.close_menu();
-                    player.send_action_bar(&format!("§6The needle looks for: §e{}", PLACES[*place].name));
-                    server::play_sound("minecraft:item.lodestone_compass.lock", player.location, 0.8, 1.2, Some(player.id));
-                }
-            }
+    fn on_form_response(&mut self, player: Player, form: u32, response: FormResponse) -> Outcome {
+        if let Some(press) = self.panels.answered(&player, form, &response) {
+            self.pressed(&player, press);
         }
-        Outcome::Cancel
-    }
-
-    fn on_menu_close(&mut self, _player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
-        self.menus.remove(&menu);
         Outcome::Allow
     }
 
@@ -430,7 +412,6 @@ fn journal(p: &Player) {
     }
 }
 
-const GROUP_SLOTS: [u32; 5] = [9, 11, 13, 15, 17];
 
 fn mark_said(key: &str, place: usize, l: &str) -> Option<String> {
     let mut w = l.split(' ').filter_map(|n| n.parse::<i32>().ok());
@@ -644,31 +625,49 @@ impl Landmarks {
 
     fn show_groups(&mut self, p: &Player) {
         let found = found_by(p);
-        let mut menu = ItemMenu::new("Where to?", 3);
-        for (g, slot) in GROUPS.iter().zip(GROUP_SLOTS) {
+        let rows = GROUPS.iter().map(|g| {
             let all = in_group(*g);
             let n = all.iter().filter(|i| found.contains(PLACES[**i].id)).count();
-            menu = menu.item(slot, ItemStack::new(g.icon(), 1).named(&format!("§6{}", g.title())).lore(&format!("§7Found {n} of {}", all.len())));
-        }
-        self.open(p, &menu, None);
+            Card::new("flint_panels:compass", g.title()).item(g.icon()).value(&format!("Found {n} of {}", all.len())).tone(if n == all.len() { Tone::Green } else { Tone::Grey })
+        });
+        let mut panel = Panel::new("Pathfinder", Body::Rows(rows.collect()));
+        panel.note = "Where do you want to go?".into();
+        self.open(p, panel, None);
     }
 
     fn show_places(&mut self, p: &Player, g: Group) {
         let found = found_by(p);
-        let all = in_group(g);
-        let mut menu = ItemMenu::new(g.title(), all.len().div_ceil(9) as u8);
-        for (slot, i) in all.iter().enumerate() {
-            let q = &PLACES[*i];
-            let been = if found.contains(q.id) { "§aYou have been to one" } else { "§8You have not seen one yet" };
-            menu = menu.item(slot as u32, ItemStack::new(q.icon, 1).named(&format!("§e{}", q.name)).lore(&format!("§6{}", q.size.title())).lore(&format!("§7{}", q.about)).lore(been));
-        }
-        self.open(p, &menu, Some(g));
+        let rows = in_group(g).into_iter().map(|i| {
+            let q = &PLACES[i];
+            let been = found.contains(q.id);
+            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "You have been to one" } else { "Not seen yet" });
+            card.tone(if been { Tone::Green } else { Tone::Grey }).about(&format!("§6{}", q.size.title())).about(&format!("§7{}", q.about))
+        });
+        let mut panel = Panel::new(g.title(), Body::Rows(rows.collect()));
+        panel.note = "Pick what the needle looks for".into();
+        panel.foot = vec![Some(Card::new("flint_panels:left", "Back"))];
+        self.open(p, panel, Some(g));
     }
 
-    fn open(&mut self, p: &Player, menu: &ItemMenu, shows: Option<Group>) {
-        match panels::show_menu(p, menu) {
-            Ok(id) => drop(self.menus.insert(id, shows)),
+    fn open(&mut self, p: &Player, panel: Panel, shows: Option<Group>) {
+        match self.panels.show(p, panel) {
+            Ok(()) => drop(self.shows.insert(p.id, shows)),
             Err(e) => log(LogLevel::Warn, &format!("the pathfinder cannot open: {e}")),
+        }
+    }
+
+    fn pressed(&mut self, p: &Player, press: Press) {
+        let Some(shown) = self.shows.remove(&p.id) else { return };
+        match (shown, press) {
+            (None, Press::Card(n)) if n < GROUPS.len() => self.show_places(p, GROUPS[n]),
+            (Some(g), Press::Card(n)) => {
+                let Some(place) = in_group(g).get(n).copied() else { return };
+                self.ways.insert(p.id, place);
+                p.send_action_bar(&format!("§6The needle looks for: §e{}", PLACES[place].name));
+                server::play_sound("minecraft:item.lodestone_compass.lock", p.location, 0.8, 1.2, Some(p.id));
+            }
+            (Some(_), Press::Foot(_)) => self.show_groups(p),
+            _ => {}
         }
     }
 

@@ -46,7 +46,8 @@ jobs:
       HOLD_BACK: testbench
       # Plugins whose newest version needs a Flint that is not public yet, as name=commit with spaces between
       # them: the version of that commit goes out instead.
-      OLDER: ''
+      # (The drawn menus need plugin API 0.156.)
+      OLDER: 'armsmaster=a92b8940 broadside=a92b8940 byways=a92b8940 compendium=a92b8940 create=a92b8940 essentials=a92b8940 fathoms=a92b8940 guide=a92b8940 homegrown=a92b8940 landmarks=a92b8940 lastlight=a92b8940 maps=a92b8940 saga=a92b8940 skills=a92b8940 skywright=a92b8940 tidewright=a92b8940 tidy=a92b8940 townsfolk=a92b8940 waystones=a92b8940 whatsit=a92b8940 wilderkin=a92b8940'
     steps:
       - uses: actions/checkout@v4
 

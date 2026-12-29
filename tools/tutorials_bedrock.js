@@ -4,6 +4,7 @@
 // `tools/panel_preview.py` checks the forms it keeps against the pack, and draws them.
 const bedrock = require('bedrock-protocol')
 const fs = require('fs')
+const panel = require('./panel_form')
 const [port, out] = [+process.argv[2], process.argv[3]]
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const short = v => String(JSON.stringify(v, (k, x) => typeof x === 'bigint' ? x.toString() : x)).slice(0, 400)
@@ -61,18 +62,18 @@ async function main() {
     for (let i = 0; i < 40 && !(got.modal_form_request || []).length; i++) await sleep(50)
     return read()
   }
-  // A panel's places: rows, tabs, buttons below; a button's words come after 36 letters.
-  const labels = () => (shown && shown.buttons || []).map(b => b.text.slice(36).replace(/§./g, '').split('\n')[0].split(' - ')[0])
+  // A panel's places: rows, tabs, buttons below; panel_form.js reads them.
+  const labels = () => panel.read(shown).buttons.map(b => b ? b.name.split(' - ')[0] : '')
   const pick = async text => answer(shown.buttons.findIndex((b, n) => labels()[n].startsWith(text)))
-  const title = () => shown && shown.title.replace(/§./g, '').trim()
+  const title = () => { const p = panel.read(shown); return shown && `flint:${p.kind}:${p.title}` }
   const save = name => out && fs.writeFileSync(`${out}/${name}.json`, JSON.stringify(shown))
 
   await run('/tutorial')
   read()
-  check('/tutorial lists the plugins', title() === 'flint:rows:TUTORIALS' && labels().includes('Create'), [title(), labels()])
+  check('/tutorial lists the plugins', title() === 'flint:list:Tutorials' && labels().includes('Create'), [title(), labels()])
   save('tutorials')
   await pick('Create')
-  check('a plugin has lessons', title() === 'flint:rows:CREATE' && labels()[0] === 'First power', [title(), labels()])
+  check('a plugin has lessons', title().startsWith('flint:lesson:Create') && labels().includes('First power'), [title(), labels()])
   save('lessons')
   // Every plugin with lessons, from its file's name, and all that `list.txt` says was drawn.
   const guide = `${__dirname}/../plugins/guide`
@@ -80,10 +81,10 @@ async function main() {
   for (const file of fs.readdirSync(`${guide}/data/tutorials`)) {
     await run(`/tutorial ${file.replace('.toml', '')}`)
     if (!read()) { check(`/tutorial opens the lessons of ${file}`, false, got.text); continue }
-    await answer(0)
     for (let n = 0; n < 200 && shown; n++) {
-      const name = shown.buttons[0].text
-      if (!shown.title.startsWith('flint:scene:') || !/^[a-z0-9_]+$/.test(name) || !shown.content || names.has(name)) { check('a step has its animation and its words', false, shown); break }
+      const name = shown.buttons[shown.buttons.length - 1].text
+      if (!shown.title.startsWith('flint:lesson:') || !/^[a-z0-9_]+$/.test(name) || !shown.content) { check('a step has its animation and its words', false, shown); break }
+      if (names.has(name)) break // (Next leads on into the next plugin's lessons.)
       names.add(name)
       save(`scene_${name}`)
       if (!labels().some(l => l.startsWith('Next'))) break
@@ -94,9 +95,9 @@ async function main() {
   check('Next goes through all of them', drawn.length > 0 && drawn.every(n => names.has(n)), drawn.filter(n => !names.has(n)))
   await run('/tutorial belts')
   read()
-  check('a lesson opens by its name', shown && title().startsWith('flint:scene:BELTS'), title())
+  check('a lesson opens by its name', shown && title().startsWith('flint:lesson:Create') && /§e/.test(shown.buttons[labels().indexOf('Belts')].text), title())
   await pick('All lessons')
-  check('and leads back to the list', title() === 'flint:rows:CREATE', title())
+  check('and leads back to the list', title() === 'flint:list:Tutorials', title())
   c.close()
   process.exit(failed ? 1 : 0)
 }

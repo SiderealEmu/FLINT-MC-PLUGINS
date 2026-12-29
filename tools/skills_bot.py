@@ -15,6 +15,7 @@ run at the same time. Start with a fresh database (delete plugins/sqlite.databas
 
 import json
 import multiprocessing
+import os
 import re
 import struct
 import sys
@@ -50,6 +51,10 @@ import javabot  # noqa: E402
 import plugin_bot  # noqa: E402
 from command_bot import text  # noqa: E402
 from javabot import rvi, vi  # noqa: E402
+
+# (This folder's own modules, too.)
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from panel_words import Page  # noqa: E402
 
 FAR = 400  # farther than the server shows things
 
@@ -790,16 +795,12 @@ def screens(p):
     p.level("mining", 42)
     p.op.pk.clear()
     r = p.run("skills", 0.6)
-    p.expect(p.op.got(61), f"/skills opens a menu ({r})")
-    p.op.pk.clear()
-    # Mining is in the gathering rows; click along them until a page opens.
-    p.op.click(20)
-    p.op.pump(0.5)
-    p.expect(p.op.got(61), "a click opens a skill's page")
-    p.op.pk.clear()
-    p.op.click(26)
-    p.op.pump(0.5)
-    p.expect(p.op.got(61), "and the arrow leads back")
+    page = Page(p.op).look()
+    p.expect(page.title == "Skills" and "Mining" in page.names(), f"/skills opens a screen ({r}, {page.title}, {page.names()})")
+    page.pick("Mining")
+    p.expect(page.title.startswith("Mining"), f"a click opens a skill's page ({page.title}, {page.names()})")
+    page.pick("Back")
+    p.expect(page.title == "Skills", f"and the way leads back ({page.title})")
     p.op.close()
     p.op.pump(0.2)
     r = p.run("skills stats")

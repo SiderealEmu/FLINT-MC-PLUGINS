@@ -653,17 +653,16 @@ impl Plugin for Skills {
 
     fn on_menu_click(&mut self, p: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
         self.menu_clicked(&p, menu, slot);
-        self.screen_clicked(&p, menu, slot);
         Outcome::Allow
     }
 
     fn on_menu_close(&mut self, p: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
         self.menu_closed(&p, menu);
-        self.screen_closed(&p, menu);
         Outcome::Allow
     }
 
     fn on_form_response(&mut self, p: Player, form: u32, response: FormResponse) -> Outcome {
+        let Some((form, response)) = panels::filled(&p, form, response) else { return Outcome::Allow };
         self.form_answered(&p, form, response);
         Outcome::Allow
     }

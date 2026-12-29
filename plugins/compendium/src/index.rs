@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 /// A category with more items than this is shown by its groups first.
-const MANY: usize = 2 * CARDS;
+const MANY: usize = 48;
 
 /// How many searches are remembered.
 const SEARCHES: usize = 64;
@@ -223,7 +223,7 @@ pub mod tests {
     use super::*;
 
     pub fn index() -> Index {
-        let it = |id: &str, name: &str, tab| ItemInfo { id: id.into(), name: name.into(), max_stack: 64, tab };
+        let it = |id: &str, name: &str, tab| ItemInfo { id: id.into(), name: name.into(), max_stack: 64, tab, food: None };
         let items = vec![
             it("minecraft:oak_planks", "Oak Planks", Some(CreativeTab::Construction)),
             it("minecraft:stick", "Stick", Some(CreativeTab::Items)),

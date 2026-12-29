@@ -554,7 +554,7 @@ impl Maps {
         if server::web_address().is_some() || !self.cfg.public_url.is_empty() {
             all.push((Card::new(&icon("book"), "Web map").about("§7Its address, for your browser"), Act::Web));
         }
-        let mut panel = Panel::new("MAP", Body::Text(String::new()));
+        let mut panel = Panel::new("Map", Body::Text(String::new()));
         let mut acts = HashMap::new();
         acts.extend(all.iter().enumerate().map(|(n, a)| (Press::Card(n), a.1.clone())));
         panel.body = Body::Wide(all.into_iter().map(|a| a.0).collect());
@@ -580,7 +580,7 @@ impl Maps {
             };
             Card::new(&format!("flint_panels:{icon}"), &s.name).value(&format!("{} {}   {way}", s.x, s.z))
         });
-        let mut panel = Panel::new("PLACES", Body::Rows(rows.collect()));
+        let mut panel = Panel::new("Places", Body::Rows(rows.collect()));
         panel.note = if all.is_empty() { "§7None yet. Waypoint in the menu makes one".into() } else { "§7Choose one to see it on the map".into() };
         panel.foot = vec![Some(Card::new("flint_panels:left", "Back"))];
         let mut acts: HashMap<Press, Act> = all.iter().enumerate().map(|(n, (d, s))| (Press::Card(n), Act::Go(*d, s.x, s.z))).collect();
@@ -600,7 +600,7 @@ impl Maps {
             }
         }
         let acts = all.iter().enumerate().map(|(n, a)| (Press::Card(n), a.1.clone())).chain([(Press::Foot(0), Act::Menu)]).collect();
-        let mut panel = Panel::new("WORLDS", Body::Wide(all.into_iter().map(|a| a.0).collect()));
+        let mut panel = Panel::new("Worlds", Body::Wide(all.into_iter().map(|a| a.0).collect()));
         panel.foot = vec![Some(Card::new("flint_panels:left", "Back"))];
         self.show_over(p, panel, acts);
     }

@@ -89,13 +89,13 @@ impl Notes {
         let mut panel = match page {
             Page::List(n) => {
                 let cards = SPECIES[list(n)].iter().map(|s| Some(card(p, s))).collect();
-                let mut panel = Panel::new("FIELD NOTES", Body::Cards(cards));
+                let mut panel = Panel::new("Field notes", Body::Cards(cards));
                 panel.right = format!("{} of {}", met(&p.uuid, |m| m.len()), SPECIES.len());
                 panel.tabs = LISTS.iter().enumerate().map(|(i, t)| Card::new(t.0, t.1).tone(if i == n { Tone::Gold } else { Tone::Grey })).collect();
                 panel
             }
             Page::One(n, from) => {
-                let mut panel = Panel::new("FIELD NOTES", Body::Text(words(&SPECIES[n])));
+                let mut panel = Panel::new("Field notes", Body::Text(words(&SPECIES[n])));
                 panel.foot = vec![Some(Card::new("flint_panels:left", "Back").about(LISTS[from].1))];
                 panel
             }

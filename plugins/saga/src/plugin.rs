@@ -2161,18 +2161,8 @@ impl Plugin for Saga {
         Outcome::Allow
     }
 
-    fn on_menu_click(&mut self, player: Player, menu: u32, slot: u32, _click: MenuClick) -> Outcome {
-        if let Some(press) = self.panels.clicked(&player, menu, slot) {
-            self.pressed(&player, press);
-        }
-        Outcome::Cancel
-    }
-
-    fn on_menu_close(&mut self, player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
+    fn on_menu_close(&mut self, _player: Player, menu: u32, _items: Vec<MenuItem>) -> Outcome {
         self.shops.remove(&menu);
-        if let Some(press) = self.panels.closed(&player, menu) {
-            self.pressed(&player, press);
-        }
         Outcome::Allow
     }
 
