@@ -183,7 +183,7 @@ ACTS = {
     "effect": ("effect = \"glowing\"", "effect glowing"),
     "say": ("text = \"Boo from {mob}\"", "said Boo from Trier"),
     "title": ("text = \"BEHOLD\"", "title BEHOLD"),
-    "sound": ("sound = \"entity.goat.scream.ambient\"", "sound entity.goat.scream.ambient"),
+    "sound": ("sound = \"entity.goat.screaming.ambient\"", "sound entity.goat.screaming.ambient"),
     "particles": ("particle = \"heart\"", "particles"),
     "command": ("line = \"summon minecraft:chicken ~ ~ ~\"", "saw chicken"),
 }
@@ -493,7 +493,7 @@ def main():
     javabot.setup(host, port, out, {})
     op = join("MwOp", out)
     op.pump(2)
-    for line in ("gamerule spawn_mobs false", "gamerule keep_inventory true", "gamerule natural_health_regeneration false", "time set midnight", "difficulty normal"):
+    for line in ("difficulty normal", "gamerule spawn_mobs false", "gamerule keep_inventory true", "gamerule natural_health_regeneration false", "time set midnight"):  # (Set with no mobs allowed, the difficulty keeps monsters away for good.)
         op.run(line, 0.2)
     if part not in ("world", "again"):
         op.run("tp MwOp 0.5 ~ 0.5 0 0", 0.3)
