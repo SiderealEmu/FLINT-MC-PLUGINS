@@ -40,7 +40,7 @@ with all of them, and how to install them. They are pre-releases (betas) for now
 | [`landmarks`](plugins/landmarks) | 72 places to find, from camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses and their gear; clocks and wheels turn with Create, airships fly with Skywright | 2 |
 | [`lastlight`](plugins/lastlight) | A new End beyond the dragon: eleven lands, eight creatures, fifteen kinds of places, three bosses, and starmetal gear | 3 |
 | [`maps`](plugins/maps) | A minimap in the corner, a map that fills the screen with waypoints and zoom, and a live web map, flat and in 3D | 7 |
-| [`mobwright`](plugins/mobwright) | Make your own mobs and bosses, in the game or in files: strengths, gear, skins and shapes, 25 kinds of abilities, phases, loot, and where they turn up | 2 |
+| [`mobwright`](plugins/mobwright) | Make your own mobs and bosses, in the game or in files: strengths, gear, skins and shapes, 25 kinds of abilities, phases, loot, and where they turn up | 3 |
 | [`pangaea`](plugins/pangaea) | Huge landscapes: continents, deep oceans, long mountain ranges and rivers that run under them | 4 |
 | [`pastimes`](plugins/pastimes) | Small things to do with the world: sit on chairs, logs and the ground, warm up at a fire, pet animals, knock on doors, high fives | 1 |
 | [`powderkeg`](plugins/powderkeg) | Muskets, pistols and blunderbusses, cannons, mortars and rocket racks you aim by looking, grenades, powder kegs and fuses, with smoke made of blocks; the guns work aboard ships too | 4 |
