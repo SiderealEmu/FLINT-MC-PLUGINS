@@ -8,6 +8,7 @@ on a console. It works alike on Bedrock and Java.
 Drop `testbench.wasm` into the server's `plugins/` folder and restart.
 
 - An operator gets the **Tests** item once. Dropping it puts it away, `/tests item` brings it back.
+- The list has what runs on top, then the tests you have not answered yet, then the others, each by name.
 - `/tests` opens the list, `/tests run <test>` starts one, `/tests stop [test]` ends one or all (the
   console can do that too).
 - A test that is running when the server stops is cleared away at the next start.

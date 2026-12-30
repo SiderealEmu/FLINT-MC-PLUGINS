@@ -1,6 +1,6 @@
 [package]
 name = "relish"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Shows what food does for you: hidden saturation, what a bite would fill and heal, and new pictures for all food"
 authors = ["Flint MC plugins"]

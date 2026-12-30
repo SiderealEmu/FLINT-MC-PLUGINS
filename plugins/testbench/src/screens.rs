@@ -50,17 +50,22 @@ pub fn open_question(test: &Test, given: &Answers) -> Option<usize> {
     test.ask.iter().position(|a| !given.contains_key(&a.name))
 }
 
-/// `runs` are the ids of the tests that run.
-pub fn list(all: &All, runs: &[String]) -> Shown {
+/// `runs` are the ids of the tests that run, `done` those of the tests this player has answered.
+pub fn list(all: &All, runs: &[String], done: &[String]) -> Shown {
     let mut rows = Vec::new();
     let mut acts = Vec::new();
-    // What runs is on top.
-    let (on, off): (Vec<_>, Vec<_>) = all.tests.iter().partition(|(id, _)| runs.contains(id));
-    for (id, t) in on.iter().chain(&off) {
+    // What runs is on top, then what has no answer yet, each by its name: a new test is not lost among the old ones.
+    let mut tests: Vec<_> = all.tests.iter().collect();
+    tests.sort_by_key(|(id, t)| (!runs.contains(id), done.contains(id), t.name.to_lowercase()));
+    for (id, t) in tests {
         let runs = runs.contains(id);
         acts.push((Press::Card(rows.len()), Act::Go(At::Test(id.to_string()))));
-        let line = if runs { "§aRunning" } else { &format!("§7{}", t.about) };
-        rows.push(Card::new(&icon(if runs { "power" } else { "eye" }), &t.name).value(line).tone(if runs { Tone::Green } else { Tone::Grey }));
+        let line = match done.contains(id) {
+            _ if runs => "§aRunning".into(),
+            true => format!("§2Answered. §8{}", t.about),
+            false => format!("§7{}", t.about),
+        };
+        rows.push(Card::new(&icon(if runs { "power" } else { "eye" }), &t.name).value(&line).tone(if runs { Tone::Green } else { Tone::Grey }));
     }
     for (id, wrong) in &all.broken {
         rows.push(Card::new(&icon("warn"), id).value(&format!("§c{wrong}")).tone(Tone::Red));
@@ -145,10 +150,10 @@ mod testing {
     #[test]
     fn all_that_comes_along_fits() {
         let mut all = bundled();
-        assert!(panels::whole(&list(&all, &[]).panel));
-        assert!(panels::whole(&list(&all, &["look3".into()]).panel));
+        assert!(panels::whole(&list(&all, &[], &[]).panel));
+        assert!(panels::whole(&list(&all, &["look3".into()], &[]).panel));
         all.broken.push(("x".into(), "no".into()));
-        assert_eq!(list(&all, &[]).acts.iter().filter(|a| matches!(a.0, Press::Card(_))).count(), all.tests.len(), "a broken one opens nothing");
+        assert_eq!(list(&all, &[], &[]).acts.iter().filter(|a| matches!(a.0, Press::Card(_))).count(), all.tests.len(), "a broken one opens nothing");
         for (id, t) in &all.tests {
             for runs in [false, true] {
                 let s = test(id, t, runs, &Answers::new());
@@ -169,9 +174,13 @@ mod testing {
     #[test]
     fn what_runs_is_on_top_and_can_be_stopped() {
         let all = bundled();
-        let s = list(&all, &["pictures".into()]);
+        let s = list(&all, &["pictures".into()], &[]);
         assert_eq!(s.acts[0], (Press::Card(0), Act::Go(At::Test("pictures".into()))));
         assert!(s.acts.contains(&(Press::Foot(0), Act::StopAll)));
+        // What is answered already is below what is not.
+        let first = &all.tests.iter().min_by_key(|(_, t)| t.name.to_lowercase()).unwrap().0;
+        assert_eq!(list(&all, &[], &[]).acts[0].1, Act::Go(At::Test(first.to_string())));
+        assert_eq!(list(&all, &[], &[first.to_string()]).acts[all.tests.len() - 1].1, Act::Go(At::Test(first.to_string())));
         let s = test("look3", &all.tests["look3"], true, &Answers::new());
         assert!(s.acts.iter().any(|a| a.1 == Act::Stop("look3".into())));
     }
