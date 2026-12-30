@@ -875,6 +875,16 @@ def uniquemobs(s):
     s.go_on(b)
 
 
+def mobwright(s):
+    everyday(s)
+    b = survivor(s, 0, 40)
+    b.run("effect give @s minecraft:resistance infinite 4 true", 0.1)
+    for mob, n in (("bandit", 20), ("bandit", 10), ("slaghulk", 8), ("frostking", 2)):
+        b.run(f"mobwright call {mob} {n}", 0.3)
+    b.run("mobwright place bandit 5 4", 0.3)
+    s.go_on(b)
+
+
 def whistle(bot):
     bot.use_item(0, 0)
     bot.pump(8.0)
@@ -1202,6 +1212,7 @@ SCENES = {
     "seasons": (seasons, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
+    "mobwright": (mobwright, FLAT, []),
     "tidy": (tidy, FLAT, []),
     "waystones": (waystones, FLAT, []),
     "wilderkin": (wilderkin, FLAT, []),

@@ -37,6 +37,7 @@ STORAGE = {
     "landmarks": ({"mark/test/9000 9000": "x", "blessed/0 9000 40 9000": "1"}, {f"found/{WHO}": "test"}),
     "lastlight": ({"mark/test/9000 9000": "x", "blessed/0 9000 40 9000": "1"}, {f"found/{WHO}": "test"}),
     "maps": ({"marker/test": MARK, f"waypoint/{WHO}/test": MARK}, {f"player/{WHO}": '{"size":"large"}'}),
+    "mobwright": ({"place/1": "bandit minecraft:overworld 9000.50 70.00 9000.50 0 300 1 40 0", "mob/00000000-0000-0000-0000-0000000000ab": "bandit 0 0.35 5 0 minecraft:overworld 9000 70 9000"}, {}),
     "pastimes": ({f"stand/{WHO}": "minecraft:overworld 9000.5 70 9000.5"}, {f"off/{WHO}": "1"}),
     "saga": ({"place/test": "x", "spot/test": "x"}, {f"player/{WHO}": "{}"}),
     "seasons": ({"year/test": "x"}, {}),

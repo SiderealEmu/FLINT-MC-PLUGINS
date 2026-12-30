@@ -1,0 +1,32 @@
+name = "Mobwright"
+summary = "Mobs and bosses made by this server's owner"
+about = """
+Whoever runs this server can make mobs and bosses of their own: how strong they are, what they wear, what they do in a fight, how they change when they are weak, and what they leave behind. So what you meet here may be found nowhere else.
+"""
+adds = [
+  "Bosses with a bar, that fight in phases",
+  "Attacks with a warning: a ring or a line on the ground shows where to run",
+  "Mobs with skins and shapes of their own",
+  "Loot for everybody who helped",
+]
+start = """
+When a ring appears on the ground, leave it. When a line points at you, step aside.
+A boss that all have left is soon as strong as before.
+"""
+owner = """
+/mobwright opens the workshop: make a mob, give it abilities, phases, gear and drops, and call it. Three examples are there to begin with, and none of them turns up by itself.
+Each mob is a file in plugins/mobwright/mobs, with notes in the examples. /mobwright reload reads them again.
+Skins and Blockbench shapes go into plugins/mobwright/looks, and show after the server's next start.
+"""
+
+[[open]]
+name = "The workshop"
+about = "For operators: make your own mobs"
+command = "mobwright"
+[[spoilers]]
+title = "How to beat the Frost King"
+text = """
+He is one of the examples, and comes only when an operator calls him.
+Below 60% health nothing hurts him for five seconds: use the time to beat his guards.
+Below 30% he is fast and rains blasts. Keep moving, and stay close: his arrows are for those far away.
+"""
