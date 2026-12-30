@@ -90,7 +90,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "compendium"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.50"
+version = "0.1.51"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
@@ -790,6 +790,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
+]
+
+[[package]]
+name = "regalia"
+version = "0.1.0"
+dependencies = [
+ "feats-now",
+ "flint-plugin 0.156.0",
+ "impact",
+ "panels",
+ "serde",
+ "toml",
 ]
 
 [[package]]

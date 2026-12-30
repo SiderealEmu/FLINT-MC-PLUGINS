@@ -1,4 +1,4 @@
-armsmaster broadside compendium create emberdeep fathoms guide homegrown landmarks lastlight powderkeg saga skills skywright testbench tidewright uniquemobs waystones
+armsmaster broadside compendium create emberdeep fathoms guide homegrown landmarks lastlight powderkeg regalia saga skills skywright testbench tidewright uniquemobs waystones
 stone blocks/stone
 granite blocks/stone_granite
 polished_granite blocks/stone_granite_smooth

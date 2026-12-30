@@ -1,0 +1,18 @@
+[package]
+name = "regalia"
+version = "0.1.0"
+edition = "2024"
+description = "Regalia: five sets of armour, fourteen talismans, a runestaff with six spells and a satchel, learnt one after the other"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+impact = { workspace = true }
+feats = { package = "feats-now", path = "../../shared/now/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
+panels = { path = "../../shared/panels" }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
