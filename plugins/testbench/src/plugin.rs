@@ -142,7 +142,10 @@ impl Bench {
             At::Ask(id, n) => all.tests.get(id).and_then(|t| screens::ask(id, t, *n, &given(p, id))),
             At::Answers(id) => all.tests.get(id).map(|t| screens::answers(id, t, &given(p, id))),
         };
-        let Shown { panel, acts } = page.unwrap_or_else(|| screens::list(&all, &self.running()));
+        let Shown { panel, acts } = page.unwrap_or_else(|| {
+            let done: Vec<String> = all.tests.iter().filter(|(id, t)| !t.ask.is_empty() && screens::open_question(t, &given(p, id)).is_none()).map(|(id, _)| id.clone()).collect();
+            screens::list(&all, &self.running(), &done)
+        });
         match self.panels.show(p, panel) {
             Ok(()) => {
                 self.acts.insert(p.id, acts);

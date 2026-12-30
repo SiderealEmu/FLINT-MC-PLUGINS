@@ -11,11 +11,22 @@ const check = (what, ok, detail) => { if (!ok) failed++; console.log(`${ok ? 'PA
 
 async function main() {
   const c = bedrock.createClient({ host: '127.0.0.1', port, offline: true, username: name, raknetBackend: 'jsp-raknet', version: '1.26.70' })
-  // The newest picture on each bar: how many letters its title has. (`h` the hearts, `u` the hunger bar.)
+  // How many pixels are drawn on each bar. (`h` the hearts, `u` the hunger bar.) They come as the subtitle: 9 rows for the
+  // hearts, then 9 for the hunger bar, U+EFFF being a pixel that is seen through. And the marks of the titles that came.
   const bars = {}
   let items = ''
   const chat = []
-  c.on('set_title', p => { const m = /^flint_pic_([hu])_/.exec(p.text); if (m) bars[m[1]] = p.text.length })
+  const titles = new Set()
+  c.on('set_title', p => {
+    const mark = /^flint_pic_[a-z]_/.exec(p.text)
+    const sub = p.type === 'set_subtitle' || p.type === 3
+    if (!sub && mark) titles.add(mark[0])
+    if (!sub || (p.text && !mark)) return
+    const rows = p.text.slice(12).split('\n')
+    const drawn = r => [...r.join('')].filter(l => l.charCodeAt(0) !== 0xefff).length
+    bars.h = drawn(rows.slice(0, 9)); bars.u = drawn(rows.slice(9)); bars.rows = rows.length
+    if (process.env.KEEP && p.text) fs.appendFileSync(process.env.KEEP, JSON.stringify(p.text) + '\n')
+  })
   const keep = p => { items = JSON.stringify(p, (_, v) => typeof v === 'bigint' ? Number(v) : v) }
   c.on('inventory_content', p => p.window_id === 'inventory' && keep(p))
   c.on('inventory_slot', keep)
@@ -41,6 +52,7 @@ async function main() {
   await say(`item replace entity ${name} hotbar.0 with bread 3`)
   await say(`gamemode creative ${name}`)
   check('creative mode has no bars', (bars.u || 0) < 20, bars.u)
+  check('no title of a bar takes the place of a map', [...titles].every(t => 'lmrb'.includes(t[10])), [...titles])
   c.close()
   console.log(failed ? `${failed} failed` : 'all passed')
   process.exit(failed ? 1 : 0)

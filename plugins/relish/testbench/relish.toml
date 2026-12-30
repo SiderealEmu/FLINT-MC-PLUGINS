@@ -26,6 +26,10 @@ name = "Saturation"
 about = "Eat some bread. Does a golden edge lie exactly around the drumsticks at the right?"
 answers = ["Yes", "One pixel off", "Far off", "Nothing there"]
 [[ask]]
+name = "The map"
+about = "Does the small map in the corner stay there while you change what you hold and while you eat?"
+answers = ["Yes", "It flashes", "It goes away", "I have no map"]
+[[ask]]
 name = "Under the name"
 about = "Do small drumsticks, brown and golden, stand under the name of a food in your inventory?"
 answers = ["Yes", "Odd letters", "Nothing there"]
