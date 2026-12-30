@@ -11,6 +11,9 @@ pub static PINNED: Look = look!("pinned", ["back"], [[169, 169]], ["card" "row" 
 /// A case of medals: dark cloth behind a golden edge.
 #[rustfmt::skip]
 pub static VELVET: Look = look!("velvet", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["f3cf73", "f0e2d6", "c19ab2", "fbeedd", "cbb2b0"], "6f7f", [false, false, false]);
+/// A beast's hide nailed to a wall, with the marks of its claws.
+#[rustfmt::skip]
+pub static LAIR: Look = look!("lair", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["ffcf8a", "f6e6d6", "c79f8b", "fff0dc", "d7bea9"], "6f7f", [false, false, false]);
 /// The night sky, with the signs of the stars.
 #[rustfmt::skip]
 pub static STARS: Look = look!("stars", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["ffe9b0", "e4e9ff", "95a2d8", "eef1ff", "b3b8d1"], "ef7f", [false, false, false]);

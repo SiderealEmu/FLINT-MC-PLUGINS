@@ -201,6 +201,25 @@ def velvet():
     return im
 
 
+def lair():
+    """A beast's hide nailed to a wall, with the marks of its claws."""
+    im, d = framed(img(grain(W - X0, H, "39332f", 5, 4, 3, 21)), "6b615a", "1c1816", "110e0d")
+    hide = vignette(grain(W - X0 - 14, H - 14, "4c2620", 7, 3, 2.5, 22), 14, 36)
+    im.paste(img(hide), (X0 + 7, 7))
+    outline(d, X0 + 6, 6, W - X0 - 12, H - 12, "20100d")
+    for x in range(X0 + 12, W - 12, 12):  # stitches, but not where the title stands
+        rect(d, x, H - 10, 6, 1, "a5805e")
+    for n in range(4):  # four claws went over it
+        x = 262 + n * 15
+        for i in range(74):
+            w = max(1, int(3.4 * (1 - abs(i - 34) / 40)))
+            rect(d, x - i // 3, 32 + n * 3 + i, w, 1, "1e0b09"), rect(d, x - i // 3 + w, 32 + n * 3 + i, 1, 1, "7d443a")
+    for x, y in ((X0, 0), (W - 6, 0), (X0, H - 6), (W - 6, H - 6)):  # teeth for nails
+        rect(d, x, y, 6, 6, "2b1512"), rect(d, x + 1, y + 1, 4, 4, "e8dcc0"), rect(d, x + 1, y + 1, 2, 2, "fffbe9")
+    rule(d, "8f5a44")
+    return im
+
+
 def stars():
     """The night sky, with the signs of the stars."""
     a = grain(W - X0, H, "141a36", 3, 1.6, 1.4, 12)
@@ -784,6 +803,7 @@ LOOKS = {
     "notice": (notice, ("7a2d1c", "f7ecd0", "e8d3a6"), ("efe2be", "4a3420"), "4fq0"),
     "pinned": (pinned, ("7a2d1c", "3f2d1b", "8b7146"), ("efe2be", "4a3420"), "4000"),
     "velvet": (velvet, ("f3cf73", "f0e2d6", "c19ab2"), ("5d2847", "fbeedd"), "6f7f"),
+    "lair": (lair, ("ffcf8a", "f6e6d6", "c79f8b"), ("7a4a35", "fff0dc"), "6f7f"),
     "stars": (stars, ("ffe9b0", "e4e9ff", "95a2d8"), ("2a3566", "eef1ff"), "ef7f"),
     "scroll": (scroll, ("7c2418", "3f2a16", "8d6f41"), ("c9a866", "38230f"), "4000"),
     "log": (log, ("7c2418", "33271c", "85694a"), ("71492d", "f7e8c8"), "400f"),
