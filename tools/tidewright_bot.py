@@ -160,8 +160,9 @@ class Crew:
         # What makes her solid has boxes too, one for each part of a block; those to click on
         # come last.
         near = [e for e, p in self.op.boxes.items() if math.dist(p, to) < 1.3 and math.dist(p[::2], to[::2]) < 0.4]
+        self.last = max(near, default=None)
         if near:
-            self.click(max(near))
+            self.click(self.last)
         self.on = was
         return bool(near)
 
@@ -246,6 +247,19 @@ def boat(c):
     expect(c.use((1, 1, -3), (0.5, 0.5, -1.5)), "her chest can be clicked on")
     opened = op.opened()
     expect(op.opened(), f"her chest opens ({opened[:2]})")
+    # The button is still down (a game pad's clicks again before the menu is up).
+    op.pk.clear()
+    op.events.clear()
+    c.click(c.last)
+    said = bars(op)
+    expect(not said and not op.opened(), f"a click that goes on leaves it as it is ({said})")
+    # A game that never showed the menu: its player clicks again later.
+    op.pump(1)
+    op.pk.clear()
+    op.events.clear()
+    c.click(c.last)
+    said = bars(op)
+    expect(op.opened() and not said, f"her chest opens again for whoever does not see it ({said})")
     expect("diamond" in str(op.slot(4)) or op.slot(4), f"and holds the diamonds ({op.slot(4)})")
     op.click(4, 0, 1)
     op.pump(0.3)
