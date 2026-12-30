@@ -495,7 +495,7 @@ def main():
     op.pump(2)
     for line in ("gamerule spawn_mobs false", "gamerule keep_inventory true", "gamerule natural_health_regeneration false", "time set midnight", "difficulty normal"):
         op.run(line, 0.2)
-    if part != "again":
+    if part not in ("world", "again"):
         op.run("tp MwOp 0.5 ~ 0.5 0 0", 0.3)
     try:
         {"examples": examples, "acts": acts, "acts2": lambda p: acts(p, 1), "workshop": workshop, "world": world, "again": again}[part](Play(op))
