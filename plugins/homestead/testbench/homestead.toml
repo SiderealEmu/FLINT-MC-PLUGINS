@@ -1,0 +1,21 @@
+id = "homestead"
+name = "Homestead: claim land"
+about = "A golden shovel and two corners"
+look = "Click on the ground with the golden shovel, walk ten steps away and to the side, and click again. Then type /claim."
+start = [
+  "gamemode survival @p",
+  "item replace entity @p hotbar.0 with minecraft:golden_shovel",
+]
+stop = []
+[[ask]]
+name = "The first corner"
+about = "Did a yellow frame stand round the block you clicked first?"
+answers = ["Yes", "Only for a moment", "Nothing there"]
+[[ask]]
+name = "The border"
+about = "After the second click: is there a green line all the way round your land?"
+answers = ["Yes", "Parts are missing", "Nothing there"]
+[[ask]]
+name = "The screen"
+about = "Does /claim open a paper with a wax seal, and can you read all of it?"
+answers = ["Yes", "Words run over", "It looks broken", "It does not open"]

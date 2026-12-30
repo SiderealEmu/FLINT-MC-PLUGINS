@@ -1,0 +1,20 @@
+[package]
+name = "homestead"
+version = "0.1.0"
+edition = "2024"
+description = "Land of your own: mark it with a golden shovel, and nobody changes anything there unless you let them"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+feats = { package = "feats-now", path = "../../shared/now/feats" }
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
+impact = { path = "../../shared/impact" }
+panels = { path = "../../shared/panels" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde"] }
+worlds = { package = "worlds-now", path = "../../shared/now/worlds" }

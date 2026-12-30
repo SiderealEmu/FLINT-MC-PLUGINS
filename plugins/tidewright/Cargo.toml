@@ -1,6 +1,6 @@
 [package]
 name = "tidewright"
-version = "0.1.14"
+version = "0.1.15"
 edition = "2024"
 description = "Tidewright: build boats and submarines out of blocks and drive them with Create's power"
 authors = ["Flint MC plugins"]
@@ -10,6 +10,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+claims = { path = "../../shared/claims" }
 impact = { workspace = true }
 worlds = { package = "worlds-now", path = "../../shared/now/worlds" }
 feats = { package = "feats-now", path = "../../shared/now/feats" }

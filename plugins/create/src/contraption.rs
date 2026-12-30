@@ -36,6 +36,8 @@ pub const DOORS: &[&str] = &[
 ];
 
 thread_local! {
+    /// Where the structures were put together, by their UUID: whose machines they are, for the claims.
+    static HOMES: std::cell::RefCell<HashMap<String, BlockPos>> = std::cell::RefCell::new(HashMap::new());
     /// Structures whose doors are locked: trains on the move.
     static LOCKED: std::cell::RefCell<HashSet<i32>> = std::cell::RefCell::new(HashSet::new());
 }
@@ -435,6 +437,11 @@ pub fn gather(c: &Create, dim: u8, start: &[Pos], forced: Option<Dir>, anchors: 
             return Err(format!("more than {MAX_BLOCKS} blocks"));
         }
     }
+    // Not over the border of somebody's land.
+    let from = anchors.iter().next().or(start.first());
+    if let Some(q) = from.and_then(|a| out.iter().find(|p| !claims::machine(state::block_pos(&(dim, *a)), state::block_pos(&(dim, **p))))) {
+        return Err(format!("the block at {} {} {} is on somebody else's land", q.x, q.y, q.z));
+    }
     if out.iter().any(|p| matches!(world::id(&block(dim, *p)), DRILL | SAW | HARVESTER | PLOUGH | ROLLER)) {
         if let Some(s) = start.first() {
             crate::advancements::note(&(dim, *s), "contraption_actors");
@@ -466,6 +473,11 @@ pub fn free_travel(dim: u8, moving: &HashSet<Pos>, d: Dir, most: i32, through: &
             }
             if through.contains(&q) {
                 continue;
+            }
+            // (Somebody's land is a wall to machines from outside.)
+            if !claims::machine(state::block_pos(&(dim, *p)), state::block_pos(&(dim, q))) {
+                free = step;
+                break;
             }
             let s = block(dim, q);
             // Crops have nothing to bump into (no collision shape): a structure passes
@@ -516,6 +528,7 @@ pub fn lift(c: &mut Create, dim: u8, blocks: &[Pos], middle: Pos) -> Result<i32,
     }
     c.glue = staying;
     let key = uuid(id);
+    HOMES.with(|h| h.borrow_mut().insert(key.clone(), state::block_pos(&(dim, middle))));
     for p in blocks {
         // Deployers take what they hold along (`DeployerMovementBehaviour`).
         if let Some(d) = c.deployers.get_mut(&(dim, *p)) {
@@ -620,6 +633,18 @@ pub fn settles(id: i32, to: Vec3) -> bool {
     })
 }
 
+/// Whether a structure may change a block: whether the place it was put together at may, by the claims. (After a
+/// restart: the place it is seen at first.)
+fn may(me: &str, pos: BlockPos) -> bool {
+    HOMES.with(|h| {
+        let mut h = h.borrow_mut();
+        if h.len() > 4096 {
+            h.clear();
+        }
+        claims::machine(*h.entry(me.to_string()).or_insert(pos), pos)
+    })
+}
+
 /// Puts a structure's blocks down where it is; the port's own blocks among them start
 /// working again there, and its chassis and glue come back where they landed. False when
 /// something is in the way (it stays a structure).
@@ -627,6 +652,9 @@ pub fn land(c: &mut Create, id: i32) -> bool {
     let at = places(id);
     let Some(st) = server::get_structure(id) else { return false };
     let key = uuid(id);
+    if !at.iter().all(|b| may(&key, *b)) {
+        return false;
+    }
     // What came in its way meanwhile makes way (`addBlocksToWorld`): a crop its harvester has just planted, gravel
     // that fell there. Only what nothing breaks stops it.
     for b in &at {
@@ -835,7 +863,7 @@ pub fn act_on_cart(id: i32) {
 fn deploy(me: &str, rel_at: Pos, here: BlockPos, front: Dir, ahead: BlockPos, back: BlockPos) {
     let key = (me.to_string(), rel_at);
     let Some((h, punch)) = MOVING_HANDS.with(|m| m.borrow().get(&key).cloned()) else { return };
-    if h.count == 0 {
+    if h.count == 0 || !may(me, ahead) {
         return;
     }
     let id = crate::assembly::id_of(&h);
@@ -920,6 +948,9 @@ fn stores_of(id: i32, stores: &mut Option<Vec<StructurePos>>) -> &[StructurePos]
 /// vaults that move along, and lies on the ground only if there are none or they are full
 /// (`MovementBehaviour.collectOrDropItem`).
 fn dig(id: i32, me: &str, pos: BlockPos, stores: &mut Option<Vec<StructurePos>>) {
+    if !may(me, pos) {
+        return;
+    }
     let vaults = crate::cargo::has(me);
     // (The server tells a plugin nothing of the blocks it breaks itself.)
     let was = server::get_block(pos);
@@ -970,7 +1001,11 @@ fn pave(id: i32, setting: &str, here: Pos, front: Dir, at: &dyn Fn(Pos) -> Block
     }
     let side = if matches!(front, Dir::North | Dir::South) { Dir::East } else { Dir::South };
     let ground = here.offset(Dir::Down);
+    let me = uuid(id);
     let mut lay = |p: Pos| -> bool {
+        if !may(&me, at(p)) {
+            return false;
+        }
         let s = server::get_block(at(p));
         if world::id(&s) == block {
             return true;
@@ -1203,7 +1238,7 @@ pub fn act(id: i32) {
                 }
             }
             HARVESTER => {
-                for p in [here, ahead] {
+                for p in [here, ahead].into_iter().filter(|p| may(&me, at(*p))) {
                     let s = server::get_block(at(p));
                     match ripe(&s) {
                         Some(true) => {
@@ -1221,6 +1256,7 @@ pub fn act(id: i32) {
                     }
                 }
             }
+            _ if !may(&me, at(ahead)) => {}
             _ => {
                 // Plough: plants make way; dirt and grass under its path become farmland.
                 if needs_moving(&s) && brittle(&s) || !needs_moving(&s) && !world::is_air(&s) && world::fluid(&s).is_none() {
@@ -1275,6 +1311,12 @@ pub fn find(uuid: &str) -> Option<i32> {
 /// rides with it moves to the new one.
 pub fn rekey(c: &mut Create, old: i32, new: i32) {
     let (ko, kn) = (uuid(old), uuid(new));
+    HOMES.with(|h| {
+        let mut h = h.borrow_mut();
+        if let Some(home) = h.remove(&ko) {
+            h.insert(kn.clone(), home);
+        }
+    });
     if let Some(car) = c.carried.remove(&ko) {
         c.carried.insert(kn.clone(), car);
     }

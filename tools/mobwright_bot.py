@@ -426,7 +426,8 @@ def world(p):
     p.run("setblock ~4 ~ ~ air")
     p.clear()
     # In place of the game's.
-    print(p.write("swapper", 'kind = "husk"\nname = "Swapper"\nhealth = 44\nburns = false\n[[spawns]]\ninstead_of = ["zombie", "skeleton", "creeper", "spider", "slime"]\nchance = 1\nmost = 16\n'))
+    p.run("tp MwOp 300 -60 300", 1.0)  # Land with nothing in it yet.
+    p.write("swapper", 'kind = "husk"\nname = "Swapper"\nhealth = 44\nburns = false\n[[spawns]]\ninstead_of = ["zombie", "skeleton", "creeper", "spider", "slime"]\nchance = 1\nmost = 16\n')
     p.run("gamemode creative")
     p.run("time set midnight")
     p.run("gamerule spawn_mobs true")
@@ -435,8 +436,6 @@ def world(p):
         if p.count("tag=mobwright.swapper") > 2:
             break
     n, others = p.count("tag=mobwright.swapper"), [p.count(f"type={k}") for k in ("zombie", "skeleton", "creeper", "spider")]
-    if n <= 2:
-        print(p.run("time query gametime"), {k: p.count(f"type={k}") for k in ("slime", "husk", "cow", "sheep", "pig", "chicken", "item", "experience_orb", "vindicator", "stray", "witch", "enderman")}, p.run("execute if entity @e"), op.pos)
     p.run("gamerule spawn_mobs false")
     expect(n > 2 and p.value("swapper", "max_health") == 44, f"they turn up in place of the game's ({n}, others {others})")
     expect(n <= 16, f"never more than it says ({n})")
