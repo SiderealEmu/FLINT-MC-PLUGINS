@@ -754,6 +754,9 @@ fn durability(item: &str) -> Option<u32> {
 /// `DeployerHandler.activateInner`.
 fn activate(c: &mut Create, k: &Key, f: Dir, target: Pos) {
     let tpos = state::at(k, target);
+    if !claims::machine(state::block_pos(k), tpos) {
+        return;
+    }
     let punch = c.deployers[k].punch;
     let held = c.deployers[k].held.clone();
 

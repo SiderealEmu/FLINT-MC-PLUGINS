@@ -472,6 +472,10 @@ pub fn tick(c: &mut Create) {
             let pos = state::block_pos(&(dim, Pos::new(at.x + off.x, at.y + off.y, at.z + off.z)));
             let want = crate::symmetry::turn_state(s, turn_flips(p.turns));
             let here = server::get_block(pos);
+            if !claims::machine(state::block_pos(&k), pos) {
+                next += 1;
+                continue;
+            }
             if here == want || world::id(&here) == world::id(&want) && item_for(&want).is_none() {
                 next += 1;
                 continue;

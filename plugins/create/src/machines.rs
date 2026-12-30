@@ -789,7 +789,7 @@ fn breaker(c: &mut Create, k: Key, speed: f32) {
     }
     let s = server::get_block(tpos);
     let h = hardness(&s);
-    let can = h >= 0.0 && (part.kind != Kind::Saw || saw_can_break(&s));
+    let can = h >= 0.0 && (part.kind != Kind::Saw || saw_can_break(&s)) && claims::machine(state::block_pos(&k), tpos);
     if !can {
         if e.st.progress > 0 {
             let _ = server::show_cracks(tpos, None);
@@ -878,7 +878,7 @@ fn fell_tree(k: &Key, start: Pos) {
     }
     // From the top down, as Create's `Tree.destroyBlocks` orders them.
     logs.sort_by_key(|p| std::cmp::Reverse(p.y));
-    for p in logs.iter().chain(leaves.iter()) {
+    for p in logs.iter().chain(leaves.iter()).filter(|p| claims::machine(state::block_pos(k), state::at(k, **p))) {
         server::break_block(state::at(k, *p), true);
     }
 }

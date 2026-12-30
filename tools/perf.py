@@ -516,6 +516,17 @@ def tidy(s):
         s.go_on(s.player(), says("item replace entity @s inventory.5 with stone 9", "item replace entity @s inventory.13 with bread 3", "sort"))
 
 
+def homestead(s):
+    """Everybody walks and builds, on and beside the claims of four players, two of whom look at their land."""
+    everyday(s)
+    for i in range(4):
+        b = s.player()
+        b.run(f"tp @s {i % 2 * 40 - 20}.5 ~ {i // 2 * 40 - 20}.5", 0.4)
+        b.run("claim 10", 0.3)
+        if i < 2:
+            s.go_on(b, says("claim show", "claim", wait=2))
+
+
 def farsight(s):
     """Two look through a weaker spyglass, put it down and set it to another strength, and one zooms without."""
     everyday(s)
@@ -1202,6 +1213,7 @@ SCENES = {
     "seasons": (seasons, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
+    "homestead": (homestead, FLAT, []),
     "tidy": (tidy, FLAT, []),
     "waystones": (waystones, FLAT, []),
     "wilderkin": (wilderkin, FLAT, []),

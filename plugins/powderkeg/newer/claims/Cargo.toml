@@ -1,0 +1,15 @@
+# `claims` once more, for the Flint interface (0.148) that powderkeg is built with.
+[package]
+name = "claims-148"
+version = "0.1.0"
+edition = "2024"
+description = "claims, built with an older flint-plugin"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+name = "claims"
+path = "../../../../shared/claims/src/lib.rs"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "4dac6252b949ad1f3ff12399bbb2f69bba3a83b8" }
