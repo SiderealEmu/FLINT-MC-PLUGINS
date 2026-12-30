@@ -40,6 +40,7 @@ permission `regalia.admin` (operators have it).
 - `tools/regalia_bot.py` (Java) and `tools/regalia_bedrock.js` play it on a running server.
 - Attributes are changed with the game's own `/attribute`, under names that begin with
   `regalia:`. They are taken off when a player leaves, and again when they join.
+- Bloom asks `shared/claims` before it makes anything grow, so not on land claimed by others.
 - Other plugins' bosses count through the message `saga:did` with `beat/` in it.
 
 It needs a Flint server with plugin API 0.156.

@@ -468,6 +468,26 @@ def main():
     expect("near" not in near and "Scatter" in said, f"Scatter sends them off ({said}, {near})")
     gone()
 
+    # ----- somebody's land (with homestead.wasm there too) -----
+    if "homestead" in run("plugins", 0.4).lower():
+        ann = plugin_bot.join("RegaliaAnn", out)
+        run("gamemode survival RegaliaAnn")
+        run(f"tp RegaliaAnn 40.5 {y} 40.5", 1.0)
+        ann.run("claim 10", 0.8)
+        run(f"fill 40 {y - 1} 42 40 {y - 1} 42 farmland", 0.1)
+        run(f"setblock 40 {y} 42 wheat", 0.1)
+        run(f"tp {NAME} 40.5 {y} 40.5 0 45", 0.5)
+        op.rot = [0.0, 45.0]
+        hold("regalia:runestaff")
+        for _ in range(2 + 5):
+            if "Bloom" in (said := (turn(), " ".join(bare(b) for b in plugin_bot.bars(op)))[1]):
+                break
+        rested(8)
+        said = use()
+        still = run(f"execute if block 40 {y} 42 wheat[age=0] run say small", 0.3)
+        expect("wants to grow" in said and "small" in still, f"Bloom does nothing on somebody else's land ({said}, {still})")
+        run(f"tp {NAME} 0.5 {y} 0.5 0 0", 0.4)
+
     # ----- satchels -----
     hold("regalia:satchel")
     use(0.6)

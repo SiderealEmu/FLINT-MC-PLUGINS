@@ -548,7 +548,7 @@ impl Magic {
         let (b, mut grown) = (at.block(), 0);
         for (x, y, z) in (-2..=2).flat_map(|x| (-1..=1).flat_map(move |y| (-2..=2).map(move |z| (x, y, z)))) {
             let pos = b.offset(x, y, z);
-            if grows(&server::get_block(pos)) && server::bone_meal(pos) {
+            if grows(&server::get_block(pos)) && claims::player(&p.uuid, pos) && server::bone_meal(pos) {
                 grown += 1;
             }
         }
