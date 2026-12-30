@@ -713,7 +713,7 @@ fn vanilla_target(s: &str) -> Option<(&'static str, u32, String)> {
 fn take_from_world(c: &mut Create, end: (Key, Dir)) {
     let at = (end.0 .0, end.0 .1.offset(end.1));
     let pos = state::block_pos(&at);
-    if !world::loaded(&at) {
+    if !world::loaded(&at) || !claims::machine(state::block_pos(&end.0), pos) {
         return;
     }
     let s = server::get_block(pos);
@@ -744,7 +744,7 @@ fn room_in_world(c: &Create, end: (Key, Dir), fluid: &str) -> bool {
         return false;
     }
     let at = (end.0 .0, end.0 .1.offset(end.1));
-    if !world::loaded(&at) {
+    if !world::loaded(&at) || !claims::machine(state::block_pos(&end.0), state::block_pos(&at)) {
         return false;
     }
     let s = world::block_at(&at, at.1);
@@ -1045,7 +1045,7 @@ fn hose_search(c: &mut Create, k: &Key) {
     let mut queue = VecDeque::from([root]);
     let mut sources = Vec::new();
     while let Some(p) = queue.pop_front() {
-        if source_in(&world::block_at(&(dim, p), p)).is_some() {
+        if source_in(&world::block_at(&(dim, p), p)).is_some() && claims::machine(state::block_pos(k), state::block_pos(&(dim, p))) {
             sources.push(p);
         }
         if seen.len() >= HOSE_THRESHOLD {
@@ -1144,7 +1144,7 @@ fn hose_deposit(c: &mut Create, k: &Key, fluid: &str, simulate: bool) -> bool {
     let d2 = |p: &Pos| (p.x - root.x).pow(2) + (p.z - root.z).pow(2);
     while let Some(p) = queue.pop_front() {
         let s = world::block_at(&(dim, p), p);
-        if source_in(&s).is_none() && best.is_none_or(|b| (p.y, d2(&p)) < (b.y, d2(&b))) {
+        if source_in(&s).is_none() && best.is_none_or(|b| (p.y, d2(&p)) < (b.y, d2(&b))) && claims::machine(state::block_pos(k), state::block_pos(&(dim, p))) {
             best = Some(p);
         }
         if seen.len() >= 4096 {

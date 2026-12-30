@@ -611,6 +611,11 @@ impl Skywright {
         if hull.iter().any(|b| !server::is_loaded(world::block_at(helm, b.at))) {
             return Err("Part of the ship is too far away.".into());
         }
+        // (By a bell: whose land the helm is on.)
+        let who = by.map_or(By::Bell(helm), |p| By::Player(&p.uuid));
+        if !hull.iter().all(|b| who.may(world::block_at(helm, b.at))) {
+            return Err("Part of her is on somebody else's land. Whose it is must let you build there.".into());
+        }
         if by.is_none() && (hull.len() < 2 || !Rig::of(&hull).can_go()) {
             return Err("She can neither fly nor roll.".into());
         }
@@ -786,7 +791,7 @@ impl Skywright {
     // ---------- docking ----------
 
     /// Puts a ship back into the world as blocks, square to it, at the nearest place she fits.
-    fn dock(&mut self, i: usize) -> Result<(), String> {
+    fn dock(&mut self, i: usize, by: By) -> Result<(), String> {
         self.ships[i].lift(usize::MAX);
         let ship = &self.ships[i];
         if !ship.awake() {
@@ -813,6 +818,10 @@ impl Skywright {
             .map(spots)
             .find(fits)
             .ok_or("There is no room for her here. Docking turns her square to the world, so she needs some space around her.")?;
+
+        if !places.iter().all(|p| by.may(*p)) {
+            return Err("This is somebody else's land. Whose it is must let you build there.".into());
+        }
 
         let mut ship = self.ships.remove(i);
         // The helm is cell 0 of the hull, wherever it is in the list.
@@ -1517,7 +1526,7 @@ impl Skywright {
         let ship = flying.filter_map(|(i, s)| near(s.motion.pos).map(|d| (i, d))).min_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((i, _)) = ship {
             let name = self.ships[i].name.clone();
-            return self.dock(i).map(|()| format!("§6{name} docks."));
+            return self.dock(i, By::Bell(bell)).map(|()| format!("§6{name} docks."));
         }
         let mut helms: Vec<(Spot, f64)> =
             self.marks.keys().filter(|s| s.0 == d).filter_map(|s| near([s.1, s.2, s.3].map(|v| v as f64 + 0.5)).map(|d| (*s, d))).collect();
@@ -1647,12 +1656,27 @@ impl Skywright {
     }
 
     fn try_dock(&mut self, p: &Player, i: usize) {
-        match self.dock(i) {
+        match self.dock(i, By::Player(&p.uuid)) {
             Ok(()) => {
                 advancements::give(p, "docked");
                 p.send_message("§6Docked. §7Use the helm to cast off again.");
             }
             Err(e) => p.send_message(&format!("§c{e}")),
+        }
+    }
+}
+
+/// Who has a ship put down or taken up, for whose land it is.
+enum By<'a> {
+    Player(&'a str),
+    Bell(BlockPos),
+}
+
+impl By<'_> {
+    fn may(&self, at: BlockPos) -> bool {
+        match self {
+            By::Player(uuid) => claims::player(uuid, at),
+            By::Bell(bell) => claims::machine(*bell, at),
         }
     }
 }

@@ -325,6 +325,23 @@ def ledger():
     return im
 
 
+def deed():
+    """The deed to a piece of land: a surveyor's drawing on parchment, under a seal of wax."""
+    im, d = framed(planks(W - X0, H, "5a4129", 7, 6), "8b6a45", "2f2012", wide=0)
+    lay(im, paper(302, 150, "ecdcb4", 11, 20), 25, 6)
+    outline(d, 27, 8, 298, 146, "b79a62"), outline(d, 29, 10, 294, 142, "d3bd88")
+    line = rgb("d9c594")
+    for x1, y1, x2, y2 in ((29, 62, 120, 50), (120, 50, 136, 10), (120, 50, 158, 112), (158, 112, 322, 84), (158, 112, 146, 151), (236, 98, 222, 10)):
+        d.line((x1, y1, x2, y2), fill=line)  # what is whose
+    for x, y in ((120, 50), (158, 112), (236, 98), (222, 40)):
+        rect(d, x - 1, y - 1, 3, 3, "c4a868")
+    for r, c in ((9, "6f1712"), (8, "a92a20"), (6, "8d1f18"), (5, "b83a2d")):
+        d.ellipse((310 - r, 124 - r, 310 + r, 124 + r), fill=rgb(c))
+    rect(d, 307, 121, 7, 1, "e07b66"), rect(d, 310, 119, 1, 10, "8d1f18")
+    rule(d, "b0935a", x=34, w=292)
+    return im
+
+
 def lens():
     """Something looked at closely: glass in a ring of brass."""
     im, d = framed(img(grain(W - X0, H, "8d6b33", 5, 2, 2, 2)), "e4be74", "49330f", "1c1204")
@@ -751,6 +768,7 @@ LOOKS = {
     "steel": (steel, ("ffe0a8", "f0f3f7", "b4bcc7"), ("6a717c", "ffffff"), "ef7f"),
     "ender": (ender, ("f3c6ff", "f1e8f7", "ab8fbf"), ("4c2f61", "f9ecff"), "df7f"),
     "sky": (sky, ("4a2c0c", "2d3d4a", "56707f"), ("a9752f", "fff3d6"), "000f"),
+    "deed": (deed, ("7a2016", "3b2a16", "86683a"), ("7c5a30", "fff1d2"), "400f"),
     "ledger": (ledger, ("22502c", "27332a", "6f8571"), ("4f7d57", "f3fbef"), "200f"),
     "lens": (lens, ("ffdf94", "e9f4fa", "9fbccb"), ("8d6b33", "fff6e0"), "ef7f"),
     "sea": (sea, ("ffc9a5", "e6f7fb", "93c3d2"), ("1d6379", "ecfbff"), "6fbf"),

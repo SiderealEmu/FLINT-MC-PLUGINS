@@ -32,6 +32,9 @@ pub static ENDER: Look = look!("ender", ["back"], [[169, 169]], ["card" "row" "f
 /// The panel of an airship: striped cloth, wood, and brass.
 #[rustfmt::skip]
 pub static SKY: Look = look!("sky", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["4a2c0c", "2d3d4a", "56707f", "fff3d6", "e5cda3"], "000f", [true, true, false]);
+/// The deed to a piece of land: a surveyor's drawing on parchment, under a seal of wax.
+#[rustfmt::skip]
+pub static DEED: Look = look!("deed", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["7a2016", "3b2a16", "86683a", "fff1d2", "d7c3a1"], "400f", [true, true, false]);
 /// A village's ledger: green cloth, lined paper.
 #[rustfmt::skip]
 pub static LEDGER: Look = look!("ledger", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["22502c", "27332a", "6f8571", "f3fbef", "c1d5c1"], "200f", [true, true, false]);

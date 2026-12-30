@@ -633,7 +633,7 @@ fn clocks(c: &mut Create) {
             let _ = server::set_block(pos, "minecraft:air");
             c.remove_part(k);
             c.small.clocks.remove(&k);
-            server::explode(pos.center(), 3.0, false, true);
+            server::explode(pos.center(), 3.0, false, claims::blast(pos.center(), 3.0, None));
         }
     }
 }

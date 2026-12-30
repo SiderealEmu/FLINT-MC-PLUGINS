@@ -271,7 +271,7 @@ pub fn placed(c: &mut Create, player: &Player, pos: BlockPos, block: &str) {
             let at = state::block_pos(&(k.0, q));
             let here = server::get_block(at);
             let free = world::is_air(&here) || server::get_block_info(&here).is_some_and(|i| i.replaceable);
-            if !free {
+            if !free || !claims::player(&player.uuid, at) {
                 continue;
             }
             if !creative && server::take_item(player.id, &item, 1) == 0 {
@@ -302,7 +302,7 @@ pub fn broken(c: &mut Create, player: &Player, pos: BlockPos, block: &str) {
         for (q, _) in m.copies(k.1) {
             let at = state::block_pos(&(k.0, q));
             let here = server::get_block(at);
-            if world::is_air(&here) || (!creative && world::id(&here) != world::id(block)) {
+            if world::is_air(&here) || !claims::player(&player.uuid, at) || (!creative && world::id(&here) != world::id(block)) {
                 continue;
             }
             if server::get_block_info(&here).is_some_and(|i| i.hardness < 0.0) {

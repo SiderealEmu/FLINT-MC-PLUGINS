@@ -33,6 +33,7 @@ STORAGE = {
     "create": ({"cargo/test": "x", "cargofluid/test": "x", "cargobelt/test": "x", "guest/test": "x"}, {}),
     "emberdeep": ({f"boss/{WHO}": "cinder_king 1 9000 44 9000"}, {f"found/{WHO}": "ember_foundry"}),
     "fathoms": ({"bell/0 9000 40 9000": "1", "blessed/0 9000 40 9000": "1"}, {f"beaten/{WHO}/test": "2"}),
+    "homestead": ({"claim/900": '{"dimension":"minecraft:overworld","area":[9000,9000,9009,9009],"owner":"' + WHO + '","owner_name":"Test"}'}, {f"player/{WHO}": "60 0"}),
     "horizons": ({"salt": "test"}, {}),
     "landmarks": ({"mark/test/9000 9000": "x", "blessed/0 9000 40 9000": "1"}, {f"found/{WHO}": "test"}),
     "lastlight": ({"mark/test/9000 9000": "x", "blessed/0 9000 40 9000": "1"}, {f"found/{WHO}": "test"}),
