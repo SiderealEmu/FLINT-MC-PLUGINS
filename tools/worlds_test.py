@@ -39,6 +39,7 @@ STORAGE = {
     "lastlight": ({"mark/test/9000 9000": "x", "blessed/0 9000 40 9000": "1"}, {f"found/{WHO}": "test"}),
     "maps": ({"marker/test": MARK, f"waypoint/{WHO}/test": MARK}, {f"player/{WHO}": '{"size":"large"}'}),
     "pastimes": ({f"stand/{WHO}": "minecraft:overworld 9000.5 70 9000.5"}, {f"off/{WHO}": "1"}),
+    "regalia": ({}, {f"known/{WHO}": "learnt=roamer;great=1;nether=1;end=0;pouch=-,-,-,-;spell=0;phoenix=0"}),
     "saga": ({"place/test": "x", "spot/test": "x"}, {f"player/{WHO}": "{}"}),
     "seasons": ({"year/test": "x"}, {}),
     "skywright": ({f"crew:{WHO}": "1 0 0 0"}, {}),

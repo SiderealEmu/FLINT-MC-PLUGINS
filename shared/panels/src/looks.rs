@@ -29,6 +29,9 @@ pub static STEEL: Look = look!("steel", ["back"], [[169, 169]], ["card" "row" "f
 /// The End: pale stone round the dark between the islands.
 #[rustfmt::skip]
 pub static ENDER: Look = look!("ender", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["f3c6ff", "f1e8f7", "ab8fbf", "f9ecff", "c5b3cf"], "df7f", [false, false, false]);
+/// A codex of old magic: ink-blue velvet in a frame of dark metal, with a ring of signs.
+#[rustfmt::skip]
+pub static RUNES: Look = look!("runes", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["f0c8ff", "efe9ff", "a99cd0", "fbf4ff", "c5bcd8"], "df7f", [false, false, false]);
 /// The panel of an airship: striped cloth, wood, and brass.
 #[rustfmt::skip]
 pub static SKY: Look = look!("sky", ["back"], [[169, 169]], ["card" "row" "foot" "tab"], [], ["4a2c0c", "2d3d4a", "56707f", "fff3d6", "e5cda3"], "000f", [true, true, false]);

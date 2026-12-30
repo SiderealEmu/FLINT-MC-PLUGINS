@@ -283,6 +283,29 @@ def steel():
     return im
 
 
+def runes():
+    """A codex of old magic: ink-blue velvet in a frame of dark metal, with a ring of signs."""
+    im, d = framed(img(grain(W - X0, H, "3a3346", 13, 2.2, 1.6, 3)), "7c6c98", "15111c", "0b0810")
+    a = grain(W - X0 - 12, H - 12, "1a1633", 21, 1.6, 1.2, 9)
+    y, x = np.mgrid[0 : H - 12, 0 : W - X0 - 12]
+    glow = np.exp(-(((x - 152) / 110.0) ** 2 + ((y - 78) / 60.0) ** 2)) * 14
+    a[..., :3] += glow[..., None] * np.array([1.3, 0.8, 1.9])
+    im.paste(img(vignette(a, 14, 40)), (X0 + 6, 6))
+    for r, c in ((66, "3a2f66"), (62, "2b2450"), (40, "33295c")):  # the rings, quiet behind the words
+        d.ellipse((178 - r, 84 - r, 178 + r, 84 + r), outline=rgb(c))
+    sign = np.random.RandomState(5)
+    for i in range(16):
+        t = i * np.pi / 8
+        cx, cy = 178 + 51 * np.cos(t), 84 + 51 * np.sin(t)
+        for _ in range(3):
+            x1, y1, x2, y2 = (int(v) for v in sign.randint(-4, 5, 4))
+            d.line((cx + x1, cy + y1, cx + x2, cy + y2), fill=rgb("43376f"))
+    outline(d, X0 + 5, 5, W - X0 - 10, H - 10, "c8a2f0"), outline(d, X0 + 4, 4, W - X0 - 8, H - 8, "4d3a72")
+    corners(im, "f2dcff", "b48ae0", "4a2f78", 9)
+    rule(d, "5a4590")
+    return im
+
+
 def ender():
     """The End: pale stone round the dark between the islands."""
     im, d = framed(img(grain(W - X0, H, "d9dc9d", 5, 4, 6, 4)), "f4f6cf", "8d905c", "2a1a35")
@@ -767,6 +790,7 @@ LOOKS = {
     "letter": (letter, ("8a4a1c", "3f2a16", "8d6f41"), ("a9764a", "fff3da"), "400f"),
     "steel": (steel, ("ffe0a8", "f0f3f7", "b4bcc7"), ("6a717c", "ffffff"), "ef7f"),
     "ender": (ender, ("f3c6ff", "f1e8f7", "ab8fbf"), ("4c2f61", "f9ecff"), "df7f"),
+    "runes": (runes, ("f0c8ff", "efe9ff", "a99cd0"), ("4a3a80", "fbf4ff"), "df7f"),
     "sky": (sky, ("4a2c0c", "2d3d4a", "56707f"), ("a9752f", "fff3d6"), "000f"),
     "deed": (deed, ("7a2016", "3b2a16", "86683a"), ("7c5a30", "fff1d2"), "400f"),
     "ledger": (ledger, ("22502c", "27332a", "6f8571"), ("4f7d57", "f3fbef"), "200f"),

@@ -1,0 +1,47 @@
+id = "regalia"
+name = "Regalia: armor and a staff"
+about = "Five sets of armor, the runestaff and the codex"
+look = "You wear the Gale Set and hold the runestaff. Look at yourself from the outside, then jump, and press jump again in the air. Use the staff on something. Your inventory has the other four sets to try on. /regalia opens the codex."
+start = [
+  "gamemode survival @p",
+  "regalia teach all @p",
+  "item replace entity @p armor.head with regalia:gale_helmet",
+  "item replace entity @p armor.chest with regalia:gale_chestplate",
+  "item replace entity @p armor.legs with regalia:gale_leggings",
+  "item replace entity @p armor.feet with regalia:gale_boots",
+  "item replace entity @p weapon.mainhand with regalia:runestaff",
+  "give @p regalia:roamer_helmet",
+  "give @p regalia:roamer_chestplate",
+  "give @p regalia:roamer_leggings",
+  "give @p regalia:roamer_boots",
+  "give @p regalia:briar_helmet",
+  "give @p regalia:briar_chestplate",
+  "give @p regalia:briar_leggings",
+  "give @p regalia:briar_boots",
+  "give @p regalia:shade_helmet",
+  "give @p regalia:shade_chestplate",
+  "give @p regalia:shade_leggings",
+  "give @p regalia:shade_boots",
+  "give @p regalia:aegis_helmet",
+  "give @p regalia:aegis_chestplate",
+  "give @p regalia:aegis_leggings",
+  "give @p regalia:aegis_boots",
+  "give @p regalia:heartwood",
+]
+stop = []
+[[ask]]
+name = "The armor on you"
+about = "How do the five sets look when you wear them?"
+answers = ["Good", "Some are odd", "Wrong colors or holes", "Nothing shows"]
+[[ask]]
+name = "The second jump"
+about = "Does pressing jump again in the air throw you up once more?"
+answers = ["Yes", "Sometimes", "I start to fly", "No"]
+[[ask]]
+name = "The staff"
+about = "Does it lie well in the hand, and does a line of light come out when you use it?"
+answers = ["Yes", "It sits wrong", "No light", "Nothing happens"]
+[[ask]]
+name = "The codex"
+about = "Open /regalia. Can you read everything, and do the pictures show?"
+answers = ["Yes", "Hard to read", "Pictures missing", "Something else"]
