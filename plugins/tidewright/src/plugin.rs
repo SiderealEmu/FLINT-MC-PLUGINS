@@ -68,6 +68,37 @@ struct Open {
     ship: i32,
     at: Cell,
     slots: usize,
+    /// The server's tick when it was opened.
+    since: u64,
+}
+
+/// A click on a chest whose menu was opened less than this many ticks ago is the same click still:
+/// a button that is held down clicks again before the menu is on the screen.
+const STILL_OPENING: u64 = 20;
+/// Whoever is farther from a chest than this (in blocks) does not look into it any more.
+const REACH: f64 = 10.0;
+
+/// Whose a chest aboard is when somebody clicks on it.
+#[derive(Debug, PartialEq)]
+enum Chest {
+    Free,
+    /// They have just opened it.
+    Opening,
+    /// Somebody else looks into it.
+    Taken(i32),
+}
+
+/// (Nobody can click on a block with a menu before them. So whoever has had this chest open for a
+/// while, and clicks on it, does not see it, and it is opened anew.)
+fn chest_for(chests: &HashMap<i32, Open>, who: i32, ship: i32, at: Cell, now: u64) -> Chest {
+    let here = |o: &Open| o.ship == ship && o.at == at;
+    if let Some((other, _)) = chests.iter().find(|(p, o)| **p != who && here(o)) {
+        return Chest::Taken(*other);
+    }
+    match chests.get(&who) {
+        Some(o) if here(o) && now < o.since + STILL_OPENING => Chest::Opening,
+        _ => Chest::Free,
+    }
 }
 
 #[derive(Default)]
@@ -665,8 +696,20 @@ impl Tidewright {
         }
         if ship::is_store(state) {
             let entity = s.id;
-            if self.chests.values().any(|o| o.ship == entity && o.at == at) {
-                return p.send_action_bar("§7Someone is at this chest.");
+            let now = server::current_tick();
+            match chest_for(&self.chests, p.id, entity, at, now) {
+                Chest::Free => {}
+                Chest::Opening => return,
+                Chest::Taken(other) => {
+                    let l = s.spot(at.map(|v| v as f64));
+                    let near = |o: Player| o.location.dimension == l.dimension && (o.location.x - l.x).hypot(o.location.z - l.z).hypot(o.location.y - l.y) < REACH;
+                    if server::get_player(other).is_some_and(near) {
+                        return p.send_action_bar("§7Someone is at this chest.");
+                    }
+                    // (What they moved in it is written down already.)
+                    self.chests.remove(&other);
+                    server::close_menu(other);
+                }
             }
             let Some(items) = s.pos(at).items() else { return };
             let slots = items.len().min(54);
@@ -678,7 +721,7 @@ impl Tidewright {
             }
             match panels::show_menu(p, &menu) {
                 Ok(menu) => {
-                    self.chests.insert(p.id, Open { menu, ship: entity, at, slots });
+                    self.chests.insert(p.id, Open { menu, ship: entity, at, slots, since: now });
                 }
                 Err(e) => warn!("a chest of a ship does not open: {e}"),
             }
@@ -1069,5 +1112,27 @@ impl Plugin for Tidewright {
     fn on_complete(&mut self, _sender: CommandSender, _command: String, args: Vec<String>) -> Option<Vec<String>> {
         let last = args.last().map(String::as_str).unwrap_or("");
         (args.len() <= 1).then(|| ["info", "dock", "name", "list", "give"].iter().filter(|o| o.starts_with(last)).map(|o| o.to_string()).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chest_is_taken_by_others_alone() {
+        let open = |at, since| Open { menu: 1, ship: 7, at, slots: 27, since };
+        let mut chests = HashMap::from([(1, open([0, 1, 2], 100))]);
+        // The click that opened it goes on, or comes again.
+        assert_eq!(chest_for(&chests, 1, 7, [0, 1, 2], 100), Chest::Opening);
+        assert_eq!(chest_for(&chests, 1, 7, [0, 1, 2], 119), Chest::Opening);
+        // They do not see it.
+        assert_eq!(chest_for(&chests, 1, 7, [0, 1, 2], 120), Chest::Free);
+        // Another chest, and another ship's.
+        assert_eq!(chest_for(&chests, 1, 7, [0, 1, 3], 101), Chest::Free);
+        assert_eq!(chest_for(&chests, 2, 8, [0, 1, 2], 101), Chest::Free);
+        assert_eq!(chest_for(&chests, 2, 7, [0, 1, 2], 500), Chest::Taken(1));
+        chests.remove(&1);
+        assert_eq!(chest_for(&chests, 2, 7, [0, 1, 2], 500), Chest::Free);
     }
 }
