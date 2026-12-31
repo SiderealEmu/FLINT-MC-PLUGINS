@@ -187,7 +187,7 @@ async function main() {
   got.modal_form_request = []
   await run('/minimap settings', 700)
   const set = got.modal_form_request.pop(), options = set ? JSON.parse(set.data).content : []
-  check('the settings have a switch for a larger map', options.length && options[options.length - 1].text.includes('Larger'), options.length)
+  check('the settings have a switch for a larger map', options.length && options[options.length - 1].text.includes('Large'), options.length)
   if (set) {
     c.queue('modal_form_response', { form_id: set.form_id, has_response_data: true, data: JSON.stringify(options.map((f, i) => i === options.length - 1 ? true : f.type === 'label' ? null : f.type === 'toggle' ? !!f.default : f.default || 0)) + '\n', has_cancel_reason: false })
     await sleep(500)

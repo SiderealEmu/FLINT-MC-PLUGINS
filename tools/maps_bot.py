@@ -36,7 +36,7 @@ sys.path.insert(0, sys.argv[1])
 import javabot  # noqa: E402
 from command_bot import nbt  # noqa: E402
 from javabot import rvi  # noqa: E402
-from plugin_bot import join  # noqa: E402
+from plugin_bot import dialog, join  # noqa: E402
 
 RESULTS = []
 WEB = "http://" + (sys.argv[5] if len(sys.argv) > 5 else "127.0.0.1:8123")
@@ -206,7 +206,7 @@ def full_map(op, out, x, high, z):
     keys(jump)
     op.pump(1)
     keys()
-    menu = [e for e in op.events if e[0] == "open_screen"]
+    menu = dialog(op) or [e for e in op.events if e[0] == "open_screen"]
     expect(menu, "jumping opens the menu")
     op.close()
     op.pump(0.5)
@@ -286,7 +286,7 @@ def main():
     op.pump(0.5)
     op.run("map area finish")
     r = op.run("map area point") + op.run("map area finish")
-    expect(any("on the map" in c for c in r), "/map area")
+    expect(any("to the map" in c for c in r), "/map area")
     op.pump(1.5)
     m = page("markers.json")
     expect([(a["name"], a["icon"], a["color"]) for a in m["markers"]] == [("Town hall", "house", "#f2c93a")], "the marker is on the web map")
@@ -331,6 +331,48 @@ def main():
     got = pictures(op)
     print(f"      walking 2 s: {len(got)} pictures, {sum(s for _, s in got)} bytes")
     expect(0 < len(got) <= 12, "it moves along, a few times a second")
+    # It turns with the player, unless they want north at the top.
+    def shown(yaw):
+        op.pk.clear()
+        op.look(yaw, 10)
+        op.pump(1)
+        got = [p for p, _ in pictures(op) if p]
+        return got[-1] if got else None
+
+    x0, y0 = right - 69, 3
+    # The land without its edge, the letters and the arrow, as rows.
+    land_of = lambda p: [[p.get((x0 + 1 + c, y0 + 1 + r)) for c in range(68)] for r in range(68)]
+
+    def alike(a, b):
+        """How much of the land is the same, away from what is written on it."""
+        spots = [(r, c) for r in range(12, 56) for c in range(12, 56) if abs(r - 34) > 9 or abs(c - 34) > 9]
+        return sum(a[r][c] == b[r][c] for r, c in spots) / len(spots)
+
+    by_yaw = {yaw: shown(yaw) for yaw in (180, -90, 0, 90)}
+    if expect(all(by_yaw.values()), "looking about turns the minimap"):
+        for yaw, p in by_yaw.items():
+            png(f"{out}/minimap-looking-{yaw}.png", p)
+        north, east, south = (land_of(by_yaw[y]) for y in (180, -90, 0))
+        # Its middle is the pixel right below the middle of the picture.
+        turned = lambda a, f: [[(lambda r2, c2: a[r2][c2] if 0 <= r2 < 68 and 0 <= c2 < 68 else None)(*f(r - 34, c - 34)) for c in range(68)] for r in range(68)]
+        quarter, half = turned(north, lambda y, x: (x + 34, 34 - y)), turned(north, lambda y, x: (34 - y, 34 - x))
+        expect(alike(quarter, east) > 0.95 and alike(half, south) > 0.95, f"to the east and the south it is the same land turned ({alike(quarter, east):.2f}, {alike(half, south):.2f}; as it was {alike(north, east):.2f})")
+    op.pk.clear()
+    began = time.time()
+    for n in range(40):
+        op.look(90 + n * 6, 10)
+        op.pump(0.05)
+    got, took = pictures(op), time.time() - began
+    print(f"      turning for {took:.1f} s: {len(got)} pictures, {sum(s for _, s in got)} bytes, {sum(len(zlib.compress(d)) for d in op.got(10))} packed")
+    expect(7 < len(got) / took < 12, "it turns smoothly, about ten times a second")
+    png(f"{out}/minimap-between.png", got[len(got) // 3][0])
+    op.run("minimap north")
+    north, east = shown(180), shown(-90)
+    # (Only the arrow is another.)
+    expect(north and east and alike(land_of(north), land_of(east)) > 0.98, "/minimap north keeps north at the top")
+    png(f"{out}/minimap-north-up.png", east)
+    op.run("minimap rotate")
+    expect(shown(0) and alike(land_of(shown(180)), land_of(shown(-90))) < 0.9, "/minimap rotate turns it again")
     op.run("waypoint add Far away pink star")
     op.run("minimap off")
     op.pump(0.5)
@@ -353,13 +395,13 @@ def main():
     op.run(f"tp @s {x} {high + 5} {z}")
     op.pk.clear()
     r = op.run("minimap item")
-    expect(any("Here is your minimap" in c for c in r), "/minimap item gives a map")
+    expect(any("Gave you a minimap" in c for c in r), "/minimap item gives a map")
     op.move(x + 3.5, high + 5, z + 0.5, False)
     op.pump(1.5)
     maps = op.got(53)
     expect(any(len(d) > 200 for d in maps), "the map in the hand is drawn")
     r = op.run("minimap item")
-    expect(any("back" in c for c in r), "/minimap item again takes it back")
+    expect(any("Removed" in c for c in r), "/minimap item again takes it back")
     op.run("waypoint remove Far away")
     op.run("map marker remove Town hall")
     op.run("map area remove Market")

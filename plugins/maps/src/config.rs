@@ -53,8 +53,13 @@ on_at_first = true
 size = "medium"
 # Default screen position: top-right, top-left, or top.
 corner = "top-right"
+# Turn the minimap with the player by default (false: north is always up).
+# Each player can choose in /minimap settings.
+rotate = true
 # Update interval in ticks (20 ticks = 1 second). Only sent when changed.
 every_ticks = 5
+# The same while a player looks around and their minimap turns with them.
+turning_ticks = 2
 # Show other visible players on the minimap.
 players = true
 # Switch to cave view automatically when underground.
@@ -100,7 +105,9 @@ pub struct Minimap {
     pub on_at_first: bool,
     pub size: String,
     pub corner: String,
+    pub rotate: bool,
     pub every_ticks: u32,
+    pub turning_ticks: u32,
     pub players: bool,
     pub caves: bool,
 }
@@ -125,7 +132,7 @@ impl Default for Web {
 
 impl Default for Minimap {
     fn default() -> Minimap {
-        Minimap { enabled: true, on_at_first: true, size: "medium".into(), corner: "top-right".into(), every_ticks: 5, players: true, caves: true }
+        Minimap { enabled: true, on_at_first: true, size: "medium".into(), corner: "top-right".into(), rotate: true, every_ticks: 5, turning_ticks: 2, players: true, caves: true }
     }
 }
 

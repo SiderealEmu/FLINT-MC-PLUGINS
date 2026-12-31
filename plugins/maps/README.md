@@ -75,7 +75,12 @@ The packs come from the server by themselves when a player joins and says yes to
 
 It shows the land around the player, other players, places and the player's own waypoints.
 Under ground it shows the cave around them. `/minimap settings` opens a form for size,
-corner, zoom and what is shown; each player has their own.
+corner, zoom, rotation and what is shown; each player has their own.
+
+It turns with the player: ahead is always up, and the letters of the compass move along its
+edge. Who wants north at the top instead picks that in the settings, or with `/minimap north`
+(`/minimap rotate` turns it back on). `rotate` under `[minimap]` in the config says what
+players have who chose nothing; `turning_ticks` how often it is drawn while someone looks around.
 
 On Java the picture hangs on a boss bar, so real boss bars move down by one. Servers that do
 not want this can turn it off for all with `enabled = false` under `[minimap]`. In the top
@@ -101,6 +106,7 @@ It moves to the left while the game shows the icons of potion effects.
 | `/map render [world or radius]` | Draw a world, or the land around you, again | `maps.render` (op 2) |
 | `/map status`, `/map cancel` | How far the drawing is; stop drawing whole worlds | `maps.render` |
 | `/minimap [on\|off]` | The minimap on the screen | `maps.minimap` |
+| `/minimap rotate`, `/minimap north` | Turn it with you, or keep north at the top | `maps.minimap` |
 | `/minimap settings`, `/minimap item` | Settings; a map to hold, and back again | `maps.minimap` |
 | `/waypoint add <name> [color] [icon]`, `remove`, `list` | Marks only you see. `/wp` is short for it | `maps.waypoint` |
 

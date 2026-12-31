@@ -52,6 +52,8 @@ struct Choice {
     on: Option<bool>,
     size: Option<String>,
     corner: Option<String>,
+    /// Whether it turns with them, or north is always up (none: what the config says).
+    rotate: Option<bool>,
     zoom: u32,
     /// Without the other players, without the markers.
     no_players: bool,
@@ -76,6 +78,10 @@ struct Visitor {
     shown: bool,
     /// What that picture was made of, and the tick it was sent at.
     made: Option<(Made, u64)>,
+    /// The land around that picture, when it turns with them: enough to turn it once more.
+    around: Vec<u32>,
+    /// Their effects as last asked for (`EFFECTS`).
+    effects: Vec<String>,
     /// The tick they came at.
     joined: u64,
     /// The height their caves were last drawn at.
@@ -137,7 +143,7 @@ fn forget_spots() {
 impl Visitor {
     fn load(p: &Player, tick: u64) -> Visitor {
         let choice = storage::get(&key_of(&p.uuid)).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        Visitor { uuid: p.uuid.clone(), choice, waypoints: own::load(&p.uuid), shown: false, made: None, joined: tick, feet: 0, under: false }
+        Visitor { uuid: p.uuid.clone(), choice, waypoints: own::load(&p.uuid), shown: false, made: None, around: Vec::new(), effects: effects(p.id), joined: tick, feet: 0, under: false }
     }
 
     fn save(&self) {
@@ -156,7 +162,16 @@ fn our_slots(id: i32) -> Vec<u8> {
     server::inventory(id).iter().enumerate().filter(|(_, s)| s.as_ref().is_some_and(is_ours)).map(|(i, _)| i as u8).collect()
 }
 
+fn effects(id: i32) -> Vec<String> {
+    server::effects(id).into_iter().map(|e| e.id).collect()
+}
+
 const OFFHAND: u8 = 40;
+/// Players' effects are asked for after so many ticks.
+const EFFECTS: u64 = 10;
+/// So many minimaps are turned in one tick at most, between their usual pictures. When more
+/// players look around at once, each of them is turned less often.
+const TURNED: usize = 4;
 /// After so many ticks a minimap is sent again though it is the same, should the server have lost it.
 const AGAIN: u64 = 40;
 /// Added to a dimension in `Maps::land` for the map of its caves.
@@ -170,7 +185,7 @@ impl Maps {
             .iter()
             .filter(|p| !self.visitors.get(&p.id).is_some_and(|v| v.choice.hidden))
             .filter(|p| !(w.hide_sneaking && p.sneaking || w.hide_spectators && p.game_mode == GameMode::Spectator))
-            .filter(|p| !w.hide_invisible || !server::effects(p.id).iter().any(|e| e.id == "minecraft:invisibility"))
+            .filter(|p| !w.hide_invisible || !self.visitors.get(&p.id).is_some_and(|v| v.effects.iter().any(|e| e == "minecraft:invisibility")))
             .collect()
     }
 
@@ -431,7 +446,7 @@ impl Maps {
         let on = choice.on.unwrap_or(self.cfg.minimap.on_at_first) && screen && dim.is_some();
         if !on && shown {
             server::hide_picture(p.id, "minimap");
-            self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made) = (false, None));
+            self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made, v.around) = (false, None, Vec::new()));
         }
         let in_hand = choice.map.is_some_and(|_| {
             let hands = server::inventory(p.id);
@@ -451,39 +466,76 @@ impl Maps {
         });
         let marks = self.marks(p, visible);
         let scale = if under { 1 } else { minimap::ZOOMS[choice.zoom as usize % minimap::ZOOMS.len()].1 };
+        let rotates = self.rotates(&choice);
+        // The arrow points up when the land turns.
+        let yaw = if rotates { 180.0 } else { l.yaw };
         if on {
             let size = choice.size.as_deref().and_then(minimap::Size::named).or(minimap::Size::named(&self.cfg.minimap.size)).unwrap_or(minimap::Size::Medium);
             let corner = choice.corner.as_deref().and_then(minimap::corner_named).or(minimap::corner_named(&self.cfg.minimap.corner)).unwrap_or(ScreenCorner::TopRight);
-            let v = View { x, z, scale, n: size.pixels() };
-            let land = self.view_land(&v, dim, cave);
-            let effects = server::effects(p.id);
-            let away = minimap::place(corner, p.edition == Edition::Bedrock, effects.iter().map(|e| e.id.as_str()));
-            let made = Made { view: (v.x, v.z, v.scale, v.n), heading: minimap::heading(l.yaw), y, marks: minimap::seen(&v, marks.clone()), land: minimap::sum(&land), corner: corner as u8, away };
+            let last = self.visitors.get(&p.id);
+            let before = last.and_then(|v| v.made.as_ref()).map(|m| m.0.view.turn);
+            let away = minimap::place(corner, p.edition == Edition::Bedrock, last.iter().flat_map(|v| &v.effects).map(String::as_str));
+            let v = View { x, z, scale, n: size.pixels(), turn: if rotates { minimap::turn(l.yaw, before) } else { 0 } };
+            let whole = if rotates { v.around() } else { v };
+            let land = self.view_land(&whole, dim, cave);
+            let made = Made { view: v, heading: minimap::heading(yaw), y, marks: minimap::seen(&whole, marks.clone()), land: minimap::sum(&land), corner: corner as u8, away };
             // For someone who stands still it is the same picture again: they have it.
             let have = shown && self.visitors.get(&p.id).and_then(|v| v.made.as_ref()).is_some_and(|(m, at)| *m == made && self.tick < at + AGAIN);
             if !have {
-                let mut pic = minimap::draw(&v, l.yaw, y, &made.marks, &land);
-                minimap::few_colors(&mut pic, 120);
-                let picture = ScreenPicture { width: pic.width as u8, height: pic.height as u8, pixels: pic.pixels, corner, x: away.0, y: away.1 };
-                match server::show_picture(p.id, "minimap", &picture) {
-                    Ok(()) => {
-                        self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made) = (true, Some((made, self.tick))));
-                    }
-                    Err(e) => warn!("minimap: {e}"),
+                let sent = if rotates { Self::show(p.id, &made, corner, &v.cut(&land)) } else { Self::show(p.id, &made, corner, &land) };
+                if sent {
+                    let around = if rotates { land } else { Vec::new() };
+                    self.visitors.entry(p.id).and_modify(|v| (v.shown, v.made, v.around) = (true, Some((made, self.tick)), around));
                 }
             }
         }
         if let (true, Some(map)) = (in_hand, choice.map) {
-            let v = View { x, z, scale, n: 128 };
-            let mut pic = minimap::Picture { width: 128, height: 128, pixels: self.view_land(&v, dim, cave) };
+            let v = View { x, z, scale, n: 128, turn: if rotates { minimap::turn(l.yaw, None) } else { 0 } };
+            let pixels = if rotates { v.cut(&self.view_land(&v.around(), dim, cave)) } else { self.view_land(&v, dim, cave) };
+            let mut pic = minimap::Picture { width: 128, height: 128, pixels };
             minimap::draw_marks(&mut pic, &v, 0, &marks);
-            let me = MapMarker { icon: "minecraft:player".into(), x: 64.5, y: 64.5, rotation: minimap::heading(l.yaw) as f32 * 22.5, label: None };
+            if rotates {
+                minimap::compass(&mut pic, &v, 128);
+            }
+            let me = MapMarker { icon: "minecraft:player".into(), x: 64.5, y: 64.5, rotation: minimap::heading(yaw) as f32 * 22.5, label: None };
             if let Err(e) = server::draw_map(map, 0, 0, 128, 128, &pic.pixels).and_then(|()| server::set_map_markers(map, &[me])) {
                 // The world lost it (a new world with the old plugin folder): make another.
                 warn!("minimap: {e}");
                 self.change(p.id, |c| c.map = None);
             }
         }
+    }
+
+    fn rotates(&self, choice: &Choice) -> bool {
+        choice.rotate.unwrap_or(self.cfg.minimap.rotate)
+    }
+
+    /// Put a minimap on a player's screen; `land` is that of its view.
+    fn show(id: i32, made: &Made, corner: ScreenCorner, land: &[u32]) -> bool {
+        let mut pic = minimap::draw(&made.view, made.heading as f32 * 22.5, made.y, &made.marks, land);
+        minimap::few_colors(&mut pic, 120);
+        let picture = ScreenPicture { width: pic.width as u8, height: pic.height as u8, pixels: pic.pixels, corner, x: made.away.0, y: made.away.1 };
+        server::show_picture(id, "minimap", &picture).inspect_err(|e| warn!("minimap: {e}")).is_ok()
+    }
+
+    /// Between its usual pictures, turn a minimap whose player looks around: the last picture's
+    /// land and marks once more, with another side up. Whether a picture was sent.
+    fn turn_minimap(&mut self, p: &Player) -> bool {
+        let (tick, wait) = (self.tick, self.cfg.minimap.turning_ticks.max(1) as u64);
+        if self.has_full(p.id) {
+            return false;
+        }
+        let Some(v) = self.visitors.get_mut(&p.id) else { return false };
+        // (Without land it does not turn.)
+        let Some((made, at)) = v.made.as_mut().filter(|(_, at)| v.shown && !v.around.is_empty() && tick >= at + wait) else { return false };
+        let turn = minimap::turn(p.location.yaw, Some(made.view.turn));
+        if turn == made.view.turn {
+            return false;
+        }
+        let Some(corner) = minimap::CORNERS.iter().map(|c| c.1).find(|c| *c as u8 == made.corner) else { return false };
+        made.view.turn = turn;
+        *at = tick;
+        Self::show(p.id, made, corner, &made.view.cut(&v.around))
     }
 
     fn change(&mut self, id: i32, f: impl FnOnce(&mut Choice)) {
@@ -543,7 +595,11 @@ impl Maps {
                 self.change(p.id, |c| c.on = Some(want));
                 server::reply(if want { "Minimap enabled. Use /minimap settings to customize it." } else { "Minimap disabled." });
             }
-            _ => error("Usage: /minimap [on|off|settings|item]"),
+            "rotate" | "north" => {
+                self.change(p.id, |c| c.rotate = Some(what == "rotate"));
+                server::reply(if what == "rotate" { "Your minimap now rotates with you." } else { "Your minimap now always has north at the top." });
+            }
+            _ => error("Usage: /minimap [on|off|rotate|north|settings|item]"),
         }
     }
 
@@ -573,6 +629,7 @@ impl Maps {
             .dropdown("Size", &["Small", "Medium", "Large"], place(&sizes, c.size.as_deref().unwrap_or(&m.size)))
             .dropdown("Position", &["Top Right", "Top Left", "Top Center"], place(&corners, c.corner.as_deref().unwrap_or(&m.corner)))
             .dropdown("Zoom", &minimap::ZOOMS.map(|z| z.0), c.zoom)
+            .dropdown("Rotation", &["Rotate with me", "North always up"], !self.rotates(&c) as u32)
             .toggle("Show other players", !c.no_players)
             .toggle("Show markers", !c.no_markers)
             .toggle("Hide me from maps", c.hidden);
@@ -830,7 +887,7 @@ impl Plugin for Maps {
         permission::declare("maps.render", "Re-render maps and view render status with /map render", 2)?;
         permission::declare("maps.markers", "Manage public map markers and areas", 2)?;
         Command::new("map").description("Open the fullscreen world map or web map link").usage("/map [web|hide|show|marker|area|render|status|cancel]").permission("maps.map").register()?;
-        Command::new("minimap").description("Toggle or configure the in-game minimap").usage("/minimap [on|off|settings|item]").permission("maps.minimap").register()?;
+        Command::new("minimap").description("Toggle or configure the in-game minimap").usage("/minimap [on|off|rotate|north|settings|item]").permission("maps.minimap").register()?;
         Command::new("waypoint").alias("wp").description("Manage personal waypoints on your minimap").usage("/waypoint [add|remove|list]").permission("maps.waypoint").register()?;
 
         for (path, kind, text) in PAGES {
@@ -941,10 +998,23 @@ impl Plugin for Maps {
         self.render.work(&at);
         self.color_painted();
         self.full_turn(&players);
-        if self.cfg.minimap.enabled && players.iter().any(|p| (t + p.id as u64) % every == 0) {
-            let visible = self.visible(&players);
-            for p in players.iter().filter(|p| (t + p.id as u64) % every == 0) {
-                self.draw_minimap(p, &visible);
+        for p in players.iter().filter(|p| (t + p.id as u64) % EFFECTS == 0) {
+            self.visitors.entry(p.id).and_modify(|v| v.effects = effects(p.id));
+        }
+        if self.cfg.minimap.enabled {
+            let (now, others): (Vec<&Player>, Vec<&Player>) = players.iter().partition(|p| (t + p.id as u64) % every == 0);
+            if !now.is_empty() {
+                let visible = self.visible(&players);
+                now.iter().for_each(|p| self.draw_minimap(p, &visible));
+            }
+            // Another one begins each time, so that all have their turn.
+            let first = t as usize % others.len().max(1);
+            let mut left = TURNED;
+            for p in others[first..].iter().chain(&others[..first]) {
+                if left == 0 {
+                    break;
+                }
+                left -= self.turn_minimap(p) as usize;
             }
         }
         if t % 20 == 0 {
@@ -1077,13 +1147,14 @@ impl Plugin for Maps {
             return Outcome::Allow;
         }
         let FormResponse::Values(v) = response else { return Outcome::Allow };
-        if let [FormValue::Toggle(on), FormValue::Choice(size), FormValue::Choice(corner), FormValue::Choice(zoom), FormValue::Toggle(players), FormValue::Toggle(marks), FormValue::Toggle(hidden), rest @ ..] = v.as_slice() {
+        if let [FormValue::Toggle(on), FormValue::Choice(size), FormValue::Choice(corner), FormValue::Choice(zoom), FormValue::Choice(north), FormValue::Toggle(players), FormValue::Toggle(marks), FormValue::Toggle(hidden), rest @ ..] = v.as_slice() {
             let may_hide = player.has_permission("maps.hide");
             self.change(player.id, |c| {
                 c.on = Some(*on);
                 c.size = minimap::SIZES.get(*size as usize).map(|s| s.0.into());
                 c.corner = minimap::CORNERS.get(*corner as usize).map(|s| s.0.into());
                 c.zoom = *zoom % minimap::ZOOMS.len() as u32;
+                c.rotate = Some(*north == 0);
                 c.no_players = !players;
                 c.no_markers = !marks;
                 c.hidden = *hidden && may_hide;
@@ -1119,7 +1190,7 @@ impl Plugin for Maps {
             ("map", ["marker", "remove", _]) => names(self.markers.markers.keys().collect()),
             ("map", ["area", "remove", _]) => names(self.markers.areas.keys().collect()),
             ("map", ["marker" | "area", "add" | "start", _, _, ..]) | ("waypoint" | "wp", ["add", _, _, ..]) => matching(&looks, typed),
-            ("minimap", [_]) => matching(&["on", "off", "settings", "item"], typed),
+            ("minimap", [_]) => matching(&["on", "off", "rotate", "north", "settings", "item"], typed),
             ("waypoint" | "wp", [_]) => matching(&["add", "remove", "list"], typed),
             ("waypoint" | "wp", ["remove", _]) => names(sender.player().and_then(|p| self.visitors.get(&p.id)).map(|v| v.waypoints.keys().collect()).unwrap_or_default()),
             _ => Vec::new(),
