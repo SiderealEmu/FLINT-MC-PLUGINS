@@ -1,6 +1,6 @@
 [package]
 name = "nightfall"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Nights that differ: bright under a full moon, pitch dark without one, and now and then a red moon that brings more and stronger monsters"
 authors = ["Flint MC plugins"]
