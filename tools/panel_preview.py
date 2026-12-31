@@ -2,12 +2,13 @@
 """Checks the panels' Bedrock screen and draws what it should look like, since no Bedrock game
 runs here:
 
-    python3 tools/panel_preview.py <pack> <the game's ui folder> <form.json> <picture.png> [pocket] [step=<n>]
+    python3 tools/panel_preview.py <pack> <the game's ui folder> <form.json> <picture.png> [pocket] [step=<n>] [on=<n>]
 
 <pack>: the plugins' Bedrock pack, unpacked (tools/join_test.sh keeps it as bedrock.mcpack).
 <the game's ui folder>: resource_pack/ui of Mojang's bedrock-samples.
 <form.json>: a form as the server sends it (tools/skills_bedrock.js saves some), or a chest screen:
-{"type": "chest", "title": "...", "rows": 3 or 6}. `pocket` draws a chest as phones show it, `step=7` an animation at its eighth picture.
+{"type": "chest", "title": "...", "rows": 3 or 6}. `pocket` draws a chest as phones show it, `step=7` an animation at its eighth picture,
+`on=3` the pointer on the form's fourth button, `on=x` on the cross.
 
 It reads the screen files as the game does, as far as our screen needs it: elements that build on
 others (`name@space.base`), `$` variables, also those with a condition, bindings and their sums,
@@ -29,6 +30,7 @@ SCALE = 3
 HERE = os.path.dirname(os.path.abspath(__file__))
 problems = []
 STEP = next((int(a[5:]) for a in sys.argv if a.startswith("step=")), 0)
+ON = next((a[3:] for a in sys.argv if a.startswith("on=")), None)
 
 
 def problem(text):
@@ -284,7 +286,9 @@ class Box:
                     problem(f"the button {self.name} has no {state} {get(state)}")
             if not get("button_mappings") or not self.v.get("$pressed_button_name"):
                 problem(f"the button {self.name} does nothing")
-            self.kids = [k for k in self.kids if k.name not in (get("hover_control"), get("pressed_control"))]
+            on = self.name == "close" if ON == "x" else ON is not None and bool(self.collection) and self.collection[1] == int(ON)
+            away = [get("default_control") if on else get("hover_control"), get("pressed_control")]
+            self.kids = [k for k in self.kids if k.name not in away]
 
     def known(self):
         """What the game says of the whole form."""

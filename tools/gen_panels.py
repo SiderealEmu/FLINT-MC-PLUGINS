@@ -131,6 +131,12 @@ def bedrock_pictures():
     p = new(4, 4)
     ImageDraw.Draw(p).rectangle((0, 0, 3, 3), rgb("ffffff"))
     pictures["white"] = p
+    # What is around the button that is pointed at: white between two dark lines.
+    p = new(12, 12)
+    d = ImageDraw.Draw(p)
+    for n, c in enumerate(("000000", "ffffff", "ffffff", "000000")):
+        d.rectangle((n, n, 11 - n, 11 - n), outline=rgb(c))
+    pictures["pointed"] = p
     # A form: the frame with a line for its title. Chests: the same without the line.
     p = new(24, 40)
     d = ImageDraw.Draw(p)
