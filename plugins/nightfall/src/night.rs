@@ -15,7 +15,7 @@ const RISES: u32 = 11_000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
-    /// Of this brightness, from -1 (pitch dark) over 0 (as the game has it) to 1.
+    /// Of this brightness, from -1 (black air all around) to 1 (clear, as the game has its nights).
     Plain(f64),
     Red,
 }
@@ -35,7 +35,6 @@ impl Kind {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Shades {
     pub dark: f64,
-    pub bright: f64,
     pub red: f64,
 }
 
@@ -58,7 +57,7 @@ pub fn of(cfg: &Config, seed: i64, day: u64) -> Kind {
     }
     let moon = MOONLIGHT[month as usize];
     let air = dice(seed, day, 2) * 2.0 - 1.0;
-    Kind::Plain(((moon + air * cfg.chance).clamp(-1.0, 1.0)) * cfg.contrast)
+    Kind::Plain(1.0 - (1.0 - (moon + air * cfg.chance).clamp(-1.0, 1.0)) * cfg.contrast)
 }
 
 /// The next day whose night is red, today's too, if one comes in the next hundred full moons.
@@ -81,7 +80,7 @@ pub fn shades(kind: Kind, time: u32) -> Shades {
     let d = depth(time);
     match kind {
         Kind::Red => Shades { red: d, ..Shades::default() },
-        Kind::Plain(v) => Shades { dark: (-v).max(0.0) * d, bright: v.max(0.0) * d, red: 0.0 },
+        Kind::Plain(v) => Shades { dark: (1.0 - v) / 2.0 * d, red: 0.0 },
     }
 }
 
@@ -123,7 +122,7 @@ mod tests {
             }
         }
         let still = Config { contrast: 0.0, ..c };
-        assert!((1..5).all(|d| of(&still, 5, d).id() == "plain"));
+        assert!((1..5).all(|d| of(&still, 5, d) == Kind::Plain(1.0)));
     }
 
     #[test]
@@ -145,7 +144,7 @@ mod tests {
     fn it_comes_and_goes_with_the_sun() {
         assert_eq!((depth(6000), depth(18_000), depth(23_900), depth(0)), (0.0, 1.0, 0.0, 0.0));
         assert!((11_900..13_300).all(|t| depth(t) <= depth(t + 1)) && (22_700..23_800).all(|t| depth(t) >= depth(t + 1)));
-        assert_eq!(shades(Kind::Plain(-0.5), 18_000), Shades { dark: 0.5, bright: 0.0, red: 0.0 });
+        assert_eq!((shades(Kind::Plain(0.0), 18_000).dark, shades(Kind::Plain(1.0), 18_000).dark), (0.5, 0.0));
         assert_eq!((moon(Kind::Red, 8, 6000), moon(Kind::Red, 8, 18_000), moon(Kind::Plain(-1.0), 12, 1)), (Moon::Day(0), Moon::Red, Moon::None));
     }
 }

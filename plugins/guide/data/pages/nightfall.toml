@@ -1,10 +1,10 @@
 name = "Nightfall"
 summary = "Nights that follow the moon, and dangerous red moons"
 about = """
-Makes every night different. A full moon lights up the land, a night without a moon is very dark, and on some full moons a red moon rises: monsters are stronger, and there are more of them.
+Makes every night different. Under a full moon you see far, without a moon the darkness comes close, and on some full moons a red moon rises: monsters are stronger, and there are more of them.
 """
 adds = [
-  "Brighter and darker nights that follow the moon's phases",
+  "Clear and dark nights that follow the moon's phases",
   "Red moon nights with a red sky and a large red moon",
   "More and stronger monsters under a red moon, with double experience and extra drops",
 ]

@@ -1,7 +1,7 @@
 id = "nightfall_dark"
 name = "Nightfall: a dark night"
-about = "How dark a night can get"
-look = "Stand in the open, away from torches, and look at the land and the sky. After about 15 seconds the night is as dark as it gets."
+about = "How near the darkness comes"
+look = "Stand in the open, away from torches, and look over the land. After about 15 seconds all that is some 50 blocks away should be black, on Xbox as on Java. The ground at your feet stays as bright as on other nights."
 start = ["time set 18000", "/nightfall dark"]
 stop = ["nightfall auto", "time set 1000"]
 [[ask]]

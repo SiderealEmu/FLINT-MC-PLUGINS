@@ -46,17 +46,26 @@ def main():
         found = re.findall(r"-?\d+(?:\.\d+)?", run(line).rsplit(":", 1)[-1])
         return float(found[-1]) if found else 0.0
 
-    def many(tag=""):
-        return number(f"execute if entity @e[type=#minecraft:undead,distance=..140{tag}]") if tag else number("execute if entity @e[type=#minecraft:undead,distance=..140]")
+    def anew():
+        """Kills all until none is left (big slimes leave small ones as they die), and lets new ones come."""
+        run("gamerule spawn_mobs false")
+        for _ in range(5):
+            run("kill @e[type=!player]", wait=1.3)
+        run("gamerule spawn_mobs true", wait=15)
+
+    def many(more=""):
+        # (All of them: what kinds come is chance, and on flat land slimes fill the room at first.)
+        return number(f"execute if entity @e[type=!player,type=!item,type=!experience_orb,distance=..140{more}]")
 
     run("difficulty normal", "gamerule advance_time false", "gamerule natural_health_regeneration false", "gamemode creative", "kill @e[type=!player]", "nightfall auto", "time set 1000")
     expect("full" in run("nightfall").lower(), "/nightfall tells of tonight and the moon")
     expect("red moon" in run("nightfall next"), "and when the next red one comes")
-    run("nightfall plain", "time set 18000", wait=12)
+    run("nightfall plain", "time set 18000", wait=2)
+    anew()
     plain, strong = many(), many(",tag=nightfall.red")
     expect(strong == 0, f"a usual night has usual monsters ({plain:.0f}, {strong:.0f} stronger)")
     run("nightfall red", wait=2)
-    run("kill @e[type=!player]", wait=22)
+    anew()
     red, strong = many(), many(",tag=nightfall.red")
     expect(red > plain * 1.25 and strong > red * 0.8, f"a red moon has more of them, and stronger ({red:.0f}, {strong:.0f} stronger)")
     run("tag @e[type=zombie,tag=nightfall.red,limit=1] add one")
