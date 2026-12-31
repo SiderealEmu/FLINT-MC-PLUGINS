@@ -15,8 +15,8 @@ nothing runs while the server does: no events, no timers.
 
 `src/looks.rs` writes models for the game's own blocks. The edge of a face is a face by itself, whose
 `cullface` names the side where a neighbour hides it. Java's game then leaves it out, and Flint tells
-Bedrock's game to do the same (`block_culling` in its pack; that needs a Flint with the change named in
-the pull request that brought this plugin). The models show parts of the game's own pictures and bring none.
+Bedrock's game to do the same (`block_culling` in its pack; that needs a Flint with
+[FLINT-MC PR 311](https://github.com/SiderealEmu/FLINT-MC/pull/311), which no API number shows). The models show parts of the game's own pictures and bring none.
 The frame is in a list of its own in the models, `flint:edges`, which Flint and the companion mod read.
 
 ## Good to know
