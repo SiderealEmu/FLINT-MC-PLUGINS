@@ -2354,8 +2354,9 @@ impl Plugin for Saga {
         if attacker.is_some_and(|a| self.people.who(a).is_some()) {
             return DamageOutcome::Cancel;
         }
-        if attacker.is_some() {
+        if let Some(by) = attacker {
             self.hurt.insert(player.id, server::current_tick());
+            self.guards.hurt(by, server::current_tick());
         }
         DamageOutcome::Allow
     }
@@ -2453,7 +2454,7 @@ impl Plugin for Saga {
 }
 
 /// Monsters that stay away from the Hearth.
-const MONSTERS: [&str; 16] = ["zombie", "zombie_villager", "husk", "drowned", "skeleton", "stray", "bogged", "parched", "spider", "cave_spider", "creeper", "enderman", "witch", "slime", "phantom", "pillager"];
+const MONSTERS: [&str; 17] = ["zombie", "zombie_villager", "husk", "drowned", "skeleton", "stray", "bogged", "parched", "spider", "cave_spider", "creeper", "enderman", "witch", "slime", "phantom", "pillager", "frostbite"];
 
 fn id_of(block: &str) -> &str {
     block.split(['[', '{']).next().unwrap_or(block)

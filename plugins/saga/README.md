@@ -85,8 +85,9 @@ Monsters that come near the fire are not only the player's business. Everybody a
 Maren alone at first, ten of them in the end. They cannot be hurt. (`src/guard.rs`)
 
 * They go for monsters within 40 blocks, those next to a player first, and draw them off the player. Pets
-  with a name, monsters in boats and carts, zombie villagers that are being healed, and endermen and
-  piglins nobody made angry are left alone.
+  with a name, monsters in boats and carts, zombie villagers that are being healed are left alone.
+* Of all else, whatever is after a player or has just hurt one is an enemy, from any plugin. Until then it is left
+  alone (endermen, piglins). Iron golems and Townsfolk's guards never are.
 * They go for a wild animal, of the game or of Wilderkin, only while it is after a player, and let it go once
   it has had enough and is away from the players. Tame ones and players' friends are left alone.
 * Fights of the story stay the player's: of those monsters, and of any other but animals with more than 30 hearts, they leave
