@@ -54,6 +54,9 @@ the pack was taken.
   (`tools/panel_layout.py` says what is where for both.) `ui/chest_screen.json` (and
   `ui/pocket_containers.json` for phones) does the same for chest screens. `ui/ui_common.json` has the closing
   cross for phones.
+  What the pointer is on, or a controller's choice, has a thick white frame between dark lines
+  (`pointed_at` in `tools/gen_panel_screen.py`): with a faint tint in its place, a player on an Xbox
+  pressed the cross and took it for the button below. A controller is asked not to begin on the cross.
 
 ## Moving pictures
 

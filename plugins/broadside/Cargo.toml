@@ -1,6 +1,6 @@
 [package]
 name = "broadside"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 description = "Ships with crews of their own out at sea: the navy and traders, and the Pale Fleet's skeletons, who fight each other and players with flintlocks and cannons"
 authors = ["Flint MC plugins"]
