@@ -277,6 +277,11 @@ impl Storm {
         self.power * smooth(self.age / self.build).min(smooth((self.life - self.age) / self.fade))
     }
 
+    /// How strong its rain and thunder are: they wait until its clouds have come from afar.
+    pub fn falling(&self) -> f64 {
+        self.strength() * smooth((self.age - 20.0) / 30.0)
+    }
+
     /// What it is over such land.
     pub fn over_land(&self, land: Climate, winter: bool) -> Kind {
         if self.asked { self.kind } else { self.kind.over(land, winter) }
