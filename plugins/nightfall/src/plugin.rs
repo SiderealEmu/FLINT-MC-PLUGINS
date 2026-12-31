@@ -47,7 +47,7 @@ const LOOK_TESTS: &[&str] = &[include_str!("../testbench/red.toml"), include_str
 #[derive(Default)]
 struct Sight {
     shades: Shades,
-    clocks: Option<[u32; 4]>,
+    clocks: Option<[u32; CLOCKS.len()]>,
     fog: Option<String>,
     /// Days between the world's and the one they are told.
     ahead: u64,
@@ -135,15 +135,15 @@ impl Nightfall {
         let bedrock = p.edition == Edition::Bedrock;
         let mut to = if out { night::shades(self.kind, self.time) } else { Shades::default() };
         let s = self.sights.entry(p.id).or_default();
-        // (Java's light and sky keep to the open by themselves. A fog does not.)
-        let hidden = bedrock && to != Shades::default() && below(p);
+        // (A fog does not keep to the open by itself.)
+        let hidden = to != Shades::default() && below(p);
         if hidden {
             to = Shades::default();
         }
         s.shades = if at_once || hidden {
             to
         } else {
-            Shades { dark: toward(s.shades.dark, to.dark), bright: toward(s.shades.bright, to.bright), red: toward(s.shades.red, to.red) }
+            Shades { dark: toward(s.shades.dark, to.dark), red: toward(s.shades.red, to.red) }
         };
         let moon = night::moon(self.kind, self.day, self.time);
         if bedrock {
@@ -164,7 +164,7 @@ impl Nightfall {
             }
         } else {
             let now = looks::clocks(s.shades, moon);
-            let told = s.clocks.map_or([None; 4], |c| c.map(Some));
+            let told = s.clocks.map_or([None; CLOCKS.len()], |c| c.map(Some));
             for ((clock, now), told) in CLOCKS.iter().zip(now).zip(told) {
                 if told != Some(now)
                     && let Err(e) = p.set_clock(clock, Some(PlayerTime { ticks: now, moving: false }))
@@ -274,7 +274,7 @@ impl Plugin for Nightfall {
             seed,
             day: 0,
             time: 0,
-            kind: Kind::Plain(0.0),
+            kind: Kind::Plain(1.0),
             asked: None,
             peril: Peril::default(),
             sights: HashMap::new(),

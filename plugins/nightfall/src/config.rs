@@ -7,7 +7,8 @@ pub const FILE: &str = "/config.toml";
 
 pub const DEFAULT: &str = r#"# Nightfall. After a change: /plugins reload nightfall
 
-# How much brighter or darker than the game's own a night gets, from 0 (all alike) to 1.
+# How much darker than the game's own a night without a moon gets, from 0 (all alike) to 1. It is how far one sees, the
+# same for Java and Bedrock players; the brightest nights are the game's own.
 contrast = 1.0
 # How much of that is chance (clear or hazy air) and not the moon, from 0 to 1.
 chance = 0.25
