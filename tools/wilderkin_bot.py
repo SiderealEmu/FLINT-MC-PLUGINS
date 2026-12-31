@@ -113,7 +113,7 @@ class Game:
             if "friend" in said:
                 break
         self.run("clear @s", 0.15)
-        return "is your friend now" in said
+        return "is now your companion" in said
 
     def has(self, item):
         return "Found" in (r := self.say(f"clear @s {item} 0", 0.2)) and "No items" not in r
@@ -134,7 +134,7 @@ def friends(g):
         if "friend" in said:
             break
         said = g.click()
-    expect("is your friend now" in said, f"until it is a friend ({said})")
+    expect("is now your companion" in said, f"until it is a friend ({said})")
     g.run("clear @s", 0.2)
     said = [g.click(), g.click(), g.click()]
     expect("stays right here" in said[0] and "at home around here" in said[1] and "comes with you" in said[2], f"three clicks, three orders ({said})")

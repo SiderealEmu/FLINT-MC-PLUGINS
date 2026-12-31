@@ -120,7 +120,7 @@ async function main() {
     const m = await bring(k)
     await hold('wilderkin:animal_treat', 16)
     let said = ''
-    for (let i = 0; i < 8 && !said.includes('your friend'); i++) said = await touch(m)
+    for (let i = 0; i < 8 && !said.includes('your companion'); i++) said = await touch(m)
     await r.cmd(`clear ${NAME}`)
     await sleep(250)
     return [m, said]
@@ -139,7 +139,7 @@ async function main() {
 
   await fresh()
   let [m, said] = await tame('raccoon')
-  check('a raccoon becomes a friend', said.includes('your friend now'), said)
+  check('a raccoon becomes a friend', said.includes('now your companion'), said)
   check('and is glad', does(m, 'raccoon').includes('glad'), does(m, 'raccoon'))
   said = await touch(m)
   check('a touch tells it to stay', said.includes('stays right here'), said)
