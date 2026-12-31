@@ -816,6 +816,17 @@ def animals(p):
     expect(left("quiet") == 2 and left("tame") == 1 and not armed, f"quiet animals and tame ones are left alone ({left('quiet')}, {left('tame')}, sword {armed})")
     p.run("kill @e[tag=quiet]")
     p.run("kill @e[tag=tame]")
+    # A frostbite needs no reason.
+    summon("frostbite", 12, 9, "cold")
+    armed = fight("cold")
+    expect(armed and not left("cold"), f"Maren helps against a frostbite (sword {armed}, {left('cold')} left)")
+    # Whatever hurts a player is an enemy, even without a target.
+    summon("cow", 9, 9, "mad")
+    p.run("effect clear SagaOp resistance", 0.1)
+    p.run("damage SagaOp 1 minecraft:mob_attack by @e[tag=mad,limit=1]", 0.1)
+    p.run("effect give SagaOp resistance 600 4 true")
+    armed = fight("mad")
+    expect(armed and not left("mad"), f"and against whatever hurt a player (sword {armed}, {left('mad')} left)")
     for kind in ("polar_bear", "wolf"):
         summon(kind, 9, 9, kind)
         p.run(f"damage @e[tag={kind},limit=1] 1 minecraft:player_attack by SagaOp", 0.1)

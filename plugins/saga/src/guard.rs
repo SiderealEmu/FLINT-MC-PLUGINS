@@ -1,5 +1,5 @@
-//! The people of the Hearth do not stand by. When a monster comes near, or a wild animal goes
-//! for a player, whoever can fight (`defends` in the story) goes for it, turns it away from the
+//! The people of the Hearth do not stand by. When a monster comes near, or anything else
+//! goes for a player, whoever can fight (`defends` in the story) goes for it, turns it away from the
 //! players, and walks back to where they stood. They cannot be hurt, so they never win a
 //! player's fight for them: of a `[[stand]]` and of any strong monster they leave the last
 //! quarter to the players.
@@ -35,15 +35,20 @@ const AWAY: f64 = 12.0;
 /// Healthier than this is strong.
 const STRONG: f32 = 60.0;
 
-/// They are after everybody.
-const MONSTERS: [&str; 24] = [
+/// Ticks for which whoever hurt a player counts as after them.
+const GRUDGE: u64 = 100;
+
+/// They are after everybody, so nobody waits until they attack.
+const MONSTERS: [&str; 27] = [
     "zombie", "zombie_villager", "husk", "drowned", "skeleton", "stray", "bogged", "parched", "spider", "cave_spider", "creeper", "witch", "slime", "magma_cube", "phantom", "pillager", "vindicator", "evoker", "vex",
-    "illusioner", "ravager", "silverfish", "blaze", "wither_skeleton",
+    "illusioner", "ravager", "silverfish", "blaze", "wither_skeleton", "frostbite", "endermite", "breeze",
 ];
-/// These only when a player has made them angry.
-const TOUCHY: [&str; 6] = ["enderman", "zombified_piglin", "piglin", "piglin_brute", "hoglin", "zoglin"];
 /// Animals of the game that can turn on a player.
 const ANIMALS: [&str; 10] = ["wolf", "polar_bear", "bee", "llama", "panda", "dolphin", "fox", "goat", "rabbit", "nautilus"];
+
+fn is_monster(kind: &str) -> bool {
+    like(kind).strip_prefix("minecraft:").is_some_and(|k| MONSTERS.contains(&k))
+}
 
 /// Whether something is an animal: it is an enemy only for as long as it is after somebody.
 fn is_animal(kind: &str) -> bool {
@@ -54,20 +59,20 @@ fn is_animal(kind: &str) -> bool {
     }
 }
 
-/// Whether an animal is somebody's, by its saved data: a pet or a mount of the game, or a friend
+/// Whether something is somebody's, by its saved data: a pet or a mount of the game, or a friend
 /// from Wilderkin.
 fn is_somebodys(data: &str) -> bool {
     data.contains("Owner:") || data.contains("friend:")
 }
 
-/// Whether something is an enemy, by what it is, its name, and whether it is after a player.
+/// Whether something is an enemy, by what it is, its name, and whether it is after a player:
+/// whatever is after one is, also what no plugin of ours has brought yet.
 fn is_foe(kind: &str, named: bool, after: impl FnOnce() -> bool) -> bool {
     match kind.split_once(':') {
         // One with a name may be somebody's pet.
         Some(("minecraft", k)) if MONSTERS.contains(&k) => !named || after(),
-        Some(("minecraft", k)) if TOUCHY.contains(&k) => after(),
-        _ if is_animal(kind) => after(),
-        Some(("minecraft" | "townsfolk", _)) => false,
+        // They guard the villages, and go for a player only who hurt somebody there.
+        Some(("minecraft", "iron_golem") | ("townsfolk", _)) => false,
         _ => after(),
     }
 }
@@ -101,6 +106,8 @@ pub struct Guards {
     left: HashMap<(i32, i32), u64>,
     /// Which player last struck a monster near the Hearth.
     struck: HashMap<i32, (i32, u64)>,
+    /// Who last hurt a player, and when.
+    hurt: HashMap<i32, u64>,
     quiet_until: u64,
     turn: usize,
 }
@@ -119,6 +126,11 @@ impl Guards {
         self.struck.insert(mob, (by, now));
     }
 
+    /// Something hurt a player.
+    pub fn hurt(&mut self, by: i32, now: u64) {
+        self.hurt.insert(by, now);
+    }
+
     /// Whose kill it is when one of the Hearth ended it: the player's who fought it.
     pub fn kill_of(&mut self, mob: i32, now: u64) -> Option<i32> {
         self.struck.remove(&mob).filter(|(_, t)| now < t + 600).map(|(by, _)| by)
@@ -128,6 +140,7 @@ impl Guards {
     pub fn look(&mut self, home: Location, people: &People, story: &Story, fights: &Fights, players: &[Player], now: u64) {
         self.left.retain(|_, t| *t > now);
         self.struck.retain(|_, (_, t)| now < *t + 600);
+        self.hurt.retain(|_, t| now < *t + GRUDGE);
         let free = people.free();
         // Whoever is needed elsewhere stops.
         self.on.retain(|e, d| {
@@ -148,8 +161,8 @@ impl Guards {
         let mut foes: Vec<Entity> = server::entities_near(home, ROUND + 12.0)
             .into_iter()
             .filter(|e| e.health > 0.0 && e.kind != "minecraft:player")
-            .filter(|e| is_foe(&like(&e.kind), e.name.is_some() && !fights.is_ours(e.id), || server::attack_target(e.id).is_some_and(|t| players.iter().any(|p| p.id == t))))
-            .filter(|e| wanted(e, fights) && !(is_animal(&e.kind) && server::entity_data(e.id).is_some_and(|d| is_somebodys(&d))))
+            .filter(|e| is_foe(&like(&e.kind), e.name.is_some() && !fights.is_ours(e.id), || self.hurt.contains_key(&e.id) || server::attack_target(e.id).is_some_and(|t| players.iter().any(|p| p.id == t))))
+            .filter(|e| wanted(e, fights) && !(!is_monster(&e.kind) && server::entity_data(e.id).is_some_and(|d| is_somebodys(&d))))
             .collect();
         // The ones next to a player first.
         let danger = |e: &Entity| players.iter().filter(|p| can_fight(p) && p.location.dimension == e.location.dimension).map(|p| p.location.distance(&e.location)).fold(f64::MAX, f64::min);
@@ -244,7 +257,6 @@ impl Guards {
             let leave = is_left(&foe, fights.is_ours(foe.id));
             let hurts = blow(d.does.damage, like(&foe.kind) == "minecraft:creeper", foe.health, foe.max_health, leave);
             d.next = now + if shoots { 30 } else { 16 };
-            d.last = now;
             let _ = server::swing_arm(id, Hand::MainHand);
             if shoots {
                 let to = foe.location;
@@ -253,10 +265,14 @@ impl Guards {
                 // What an arrow does is its damage times its speed.
                 let arrow = Shot::new("minecraft:arrow", 2.4).towards(way).spread(0.4).damage(hurts / 2.4).no_pickup();
                 if server::shoot(id, &arrow).is_ok() {
+                    d.last = now;
                     sound("minecraft:entity.arrow.shoot", me.location, 1.0, 0.9);
                 }
             } else {
-                server::damage(foe.id, hurts, Some(id));
+                // What nothing can hurt they give up after a while.
+                if server::damage(foe.id, hurts, Some(id)) {
+                    d.last = now;
+                }
                 sound("minecraft:entity.player.attack.strong", me.location, 0.8, 0.95);
             }
             // It turns on whoever hit it, and lets go of the player.
@@ -343,7 +359,12 @@ mod tests {
         assert!(is_foe("minecraft:zombie", true, || true));
         assert!(!is_foe("minecraft:enderman", false, || false));
         assert!(is_foe("minecraft:enderman", false, || true));
-        for friend in ["minecraft:iron_golem", "minecraft:cow", "minecraft:villager", "townsfolk:grd_plains"] {
+        assert!(is_foe("minecraft:frostbite", false, || false));
+        for other in ["minecraft:goat", "minecraft:warden", "mobwright:frostking", "someone:new"] {
+            assert!(is_foe(other, false, || true), "{other} attacks");
+            assert!(!is_foe(other, false, || false), "{other} is quiet");
+        }
+        for friend in ["minecraft:iron_golem", "townsfolk:grd_plains"] {
             assert!(!is_foe(friend, false, || true), "{friend}");
         }
         for animal in ["minecraft:wolf", "minecraft:polar_bear", "wilderkin:boar"] {
