@@ -59,7 +59,7 @@ every = 8
 | `[gear]` | `hand`, `off`, `head`, `chest`, `legs`, `feet`, and the `chance` that each is left behind |
 | `[[drops]]` | `item`, `min`, `max`, `chance`, and `each = true` for one for everybody who helped |
 | `[[phases]]` | From `below` so many percent of its health on: `say`, `damage`, `speed` and `size` (times the first), `bar` |
-| `[[spawns]]` | It takes the place of some of the game's: `instead_of`, `chance`, `biomes`, `dimension`, `time`, `min_y`, `max_y`, `away` from the spawn, `most` near one another |
+| `[[spawns]]` | It takes the place of some of the game's: `instead_of`, `chance`, `biomes`, `dimension`, `time` (`day`, `night`, or `red`: only under a red moon of the plugin `nightfall`), `min_y`, `max_y`, `away` from the spawn, `most` near one another |
 
 An item is `"iron_sword"`, or `{ item = "iron_sword", name = "...", lore = ["..."], enchants = { sharpness = 2 }, components = '{...}' }`.
 Items of other plugins work too. A mob with a skin or shape of its own shows it after the server's next start, and its

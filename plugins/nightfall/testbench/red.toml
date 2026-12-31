@@ -1,0 +1,18 @@
+id = "nightfall_red"
+name = "Nightfall: a red moon"
+about = "The red moon, its light and its monsters"
+look = "It is a red-moon night. Look east for the rising moon, then at the land and the sky around you. Fight a monster or two."
+start = ["difficulty normal", "gamemode survival @p", "give @p minecraft:iron_sword", "time set 13600", "/nightfall red"]
+stop = ["nightfall auto", "time set 1000"]
+[[ask]]
+name = "The moon"
+about = "Is there one large red moon in the east?"
+answers = ["Yes", "It is white", "It looks broken", "No moon"]
+[[ask]]
+name = "The light"
+about = "How does the red air look?"
+answers = ["Good", "Too strong", "Too weak", "Not red at all"]
+[[ask]]
+name = "The monsters"
+about = "How hard is it?"
+answers = ["Just right", "Too hard", "Too easy"]

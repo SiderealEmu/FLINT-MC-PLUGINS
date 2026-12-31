@@ -508,7 +508,7 @@ impl Mobwright {
                     .text("Of how many (percent)", "1", &plainly(s.chance * 100.0))
                     .text("Biomes (none: all)", "#is_forest, plains", &s.biomes.join(", "))
                     .text("In which dimension", "overworld", &s.dimension)
-                    .dropdown("When", &["Always", "By day", "At night"], ["", "day", "night"].iter().position(|t| *t == s.time).unwrap_or(0) as u32);
+                    .dropdown("When", &["Always", "By day", "At night", "Under a red moon (Nightfall)"], ["", "day", "night", "red"].iter().position(|t| *t == s.time).unwrap_or(0) as u32);
                 let f = slider(f, "At most near each other", 1.0, 16.0, 1.0, s.most as f64).text("Blocks from the spawn", "0", &plainly(s.away));
                 if n.is_some() { f.toggle("Take it out", false).submit("Save") } else { f.submit("Add") }
             }
@@ -674,7 +674,7 @@ impl Mobwright {
                     ("chance", Some(num_fine(chance))),
                     ("biomes", Some(biomes).filter(|b| !b.is_empty()).map(Value::from)),
                     ("dimension", Some(dimension).filter(|d| !d.is_empty() && d != "overworld").map(Value::from)),
-                    ("time", [None, Some("day"), Some("night")][chosen(get(4)?).min(2)].map(Value::from)),
+                    ("time", [None, Some("day"), Some("night"), Some("red")][chosen(get(4)?).min(3)].map(Value::from)),
                     ("most", unless(slid(get(5)?), 2.0)),
                     ("away", typed(get(6)?, "Blocks from the spawn")?.filter(|v| v.as_integer() != Some(0))),
                 ];

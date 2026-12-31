@@ -431,8 +431,8 @@ impl Mob {
             }
         }
         for s in &self.spawns {
-            if s.instead_of.is_empty() || !(0.0..=1.0).contains(&s.chance) || !matches!(s.time.as_str(), "" | "day" | "night") {
-                return Err("each of `spawns` needs `instead_of`, a `chance` from 0 to 1, and a `time` that is \"day\" or \"night\" if it has one".into());
+            if s.instead_of.is_empty() || !(0.0..=1.0).contains(&s.chance) || !matches!(s.time.as_str(), "" | "day" | "night" | "red") {
+                return Err("each of `spawns` needs `instead_of`, a `chance` from 0 to 1, and a `time` that is \"day\", \"night\" or \"red\" if it has one".into());
             }
         }
         if self.abilities.len() > 32 {

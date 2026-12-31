@@ -1,0 +1,14 @@
+id = "nightfall_bright"
+name = "Nightfall: a bright night"
+about = "How bright a night can get"
+look = "Stand in the open, away from torches, and look at the land and the sky. After about 15 seconds the night is as bright as it gets."
+start = ["time set 18000", "/nightfall bright"]
+stop = ["nightfall auto", "time set 1000"]
+[[ask]]
+name = "The night"
+about = "How is it?"
+answers = ["Good", "Too bright", "Not bright enough", "Like any other night"]
+[[ask]]
+name = "In a cave or house"
+about = "Go inside for a moment. Is all as usual there?"
+answers = ["Yes", "It is still changed", "I did not try"]

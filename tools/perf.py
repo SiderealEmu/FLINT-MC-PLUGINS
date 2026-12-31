@@ -896,6 +896,16 @@ def mobwright(s):
     s.go_on(b)
 
 
+def nightfall(s):
+    """A red moon over everybody, with monsters that come, are made stronger and fight four players."""
+    everyday(s)
+    for i in range(4):
+        b = survivor(s, 40 * i, 40)
+        b.run("effect give @s minecraft:resistance infinite 4 true", 0.1)
+        s.go_on(b)
+    s.con("time set 14000", "gamerule spawn_mobs true", "nightfall red")
+
+
 def whistle(bot):
     bot.use_item(0, 0)
     bot.pump(8.0)
@@ -1224,6 +1234,7 @@ SCENES = {
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
     "mobwright": (mobwright, FLAT, []),
+    "nightfall": (nightfall, FLAT, []),
     "homestead": (homestead, FLAT, []),
     "tidy": (tidy, FLAT, []),
     "waystones": (waystones, FLAT, []),
