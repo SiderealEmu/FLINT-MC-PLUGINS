@@ -90,8 +90,8 @@ class Crew:
         # (A busy machine may answer late.)
         for secs in (0.12, 0.3, 1.0):
             r = " ".join(self.op.run("vessel list", secs))
-            m = re.search(r"(\d+) blocks at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+), turned (-?\d+)", r)
-            if m or "0 ships" in r:
+            m = re.search(r"(\d+) blocks at (-?[\d.]+), (-?[\d.]+), (-?[\d.]+) \(yaw (-?\d+)", r)
+            if m or "0 active ships" in r:
                 break
         return tuple(float(v) for v in m.groups()) if m else None
 
@@ -191,7 +191,7 @@ def rowboat(c):
     op.use_on(0, 0, 1)
     op.pump(1.0)
     d = json.dumps(dialog(op) or {})
-    expect("floats" in d and "8 oars" in d and "sink" not in d, f"the wheel says she floats and is rowed ({d[:600]})")
+    expect("Floats" in d and "8 oars" in d and "sink" not in d, f"the wheel says she floats and is rowed ({d[:600]})")
     op.boxes.clear()
     _, said = c.answer(0)
     s = c.ship()
@@ -241,7 +241,7 @@ def boat(c):
     expect(math.dist((a[1], a[3]), (b[1], b[3])) < 0.7, f"she comes to rest without her oars ({a} {b})")
     c.stand_up()
     said = " ".join(op.run("vessel dock", 0.5))
-    expect("whoever" in said, f"sneaking lets go of the wheel ({said})")
+    expect("must be at the wheel" in said, f"sneaking lets go of the wheel ({said})")
     # The chest, and the wheel again.
     op.events.clear()
     expect(c.use((1, 1, -3), (0.5, 0.5, -1.5)), "her chest can be clicked on")
@@ -322,7 +322,7 @@ def submarine(c):
     op.use_on(x, -5, z - 2)
     op.pump(1.0)
     d = json.dumps(dialog(op) or {})
-    expect("can dive" in d and "1 of 1 screws" in d, f"she can dive, and her screw turns ({d[:700]})")
+    expect("Submarine-capable" in d and "1/1 screws" in d, f"she can dive, and her screw turns ({d[:700]})")
     op.boxes.clear()
     c.answer(0)
     s = c.ship()
@@ -347,12 +347,12 @@ def submarine(c):
     expect(c.use((0, 2, 0), (0, -1.5, 0.5)), "the hatch can be clicked on")
     c.rest(6)
     said = " ".join(op.run("vessel info", 0.4))
-    m = re.search(r"Water in the ship: (\d+)%", said)
+    m = re.search(r"Flooding: (\d+)%", said)
     expect(m and int(m.group(1)) > 30, f"an open hatch floods her ({said[-160:]})")
     c.use((0, 2, 0), (0, -1.5, 0.5))
     c.rest(12)
     said = " ".join(op.run("vessel info", 0.4))
-    n = re.search(r"Water in the ship: (\d+)%", said)
+    n = re.search(r"Flooding: (\d+)%", said)
     expect(m and (not n or int(n.group(1)) < int(m.group(1)) - 10), f"shut, the pump clears her ({said[-60:]})")
     # Away from the wheel its keys do nothing, so it is taken again.
     c.use((0, -1, -2), (0, -1.5, -1))
@@ -404,7 +404,7 @@ def steam(c):
     op.use_on(x + 7, 0, z + 1)
     op.pump(1.0)
     d = json.dumps(dialog(op) or {})
-    expect("1 of 1 screws" in d and "Fuel in the burners" in d, f"the wheel knows about her engine and her fire ({d[:700]})")
+    expect("1/1 screws" in d and "Burner fuel" in d, f"the wheel knows about her engine and her fire ({d[:700]})")
     c.on = (0, 0, 1.5)
     c.answer(0)
     s = c.follow()
@@ -415,7 +415,7 @@ def steam(c):
     c.keys(FORWARD, 8)
     f = c.follow()
     expect(f[3] < s[3] - 5, f"steam drives her ({s} -> {f})")
-    expect("Fuel in the burners for" in before, f"her fire has fuel ({before[-140:]})")
+    expect("Burner fuel: " in before, f"her fire has fuel ({before[-140:]})")
     c.keys(BACK, 5)
     x, y, z = dock(c, 0)
     lit = [b for b in ("blaze_burner", "blaze_burner_kindled") if "1 block" in " ".join(op.run(f"fill {x - 9} {y - 6} {z - 9} {x + 9} {y + 6} {z + 9} minecraft:gold_block replace create:{b}", 0.5))]
