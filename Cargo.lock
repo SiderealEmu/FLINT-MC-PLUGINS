@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.56"
+version = "0.1.57"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
