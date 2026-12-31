@@ -245,6 +245,10 @@ pub fn set_kind(player: &Player, index: usize) -> bool {
 
 /// The mirrors that are on in a player's hotbar.
 fn mirrors(player: &Player) -> Vec<Mirror> {
+    // (Asked for every block that anybody places or breaks, and hardly anyone has a wand.)
+    if server::count_items(player.id, WAND) == 0 {
+        return Vec::new();
+    }
     server::inventory(player.id).into_iter().take(9).flatten().filter(|s| s.id == WAND).filter_map(|s| mirror_of(&s)).filter(|m| m.on).collect()
 }
 

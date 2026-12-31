@@ -115,14 +115,14 @@ class Player:
             self.op.pump(0.2)
         return self.page
 
-    def through(self, last="Farewell"):
+    def through(self, last="Leave"):
         """Reads to the last page. The words, all of them."""
         said = [self.page.body]
         for _ in range(12):
             names = self.page.names()
-            if "Go on" not in names:
+            if "Continue" not in names:
                 break
-            self.page.pick("Go on", 0.1)
+            self.page.pick("Continue", 0.1)
             self.shown()
             said.append(self.page.body)
         return "\n".join(said)
@@ -152,7 +152,7 @@ class Player:
                 who = q.get("ends") or q["giver"]
                 self.talk(who)
                 said = self.through()
-                want = (q.get("done") or [""])[0][:20]
+                want = (q.get("done") or [""])[0][:20].replace("—", "-").replace("–", "-")
                 if want and "{" not in want and want not in said.replace("\n", " "):
                     print(f"  {id}: {who} said {said[:120]!r}, not {want!r}")
                     return False
@@ -177,20 +177,20 @@ class Player:
             if not self.page.title:
                 self.talk(q["giver"])
             heard.append((self.page.names(), self.page.body[:60]))
-            if self.page.title != "" and any(n.startswith(q["title"][:16]) or n == "Next page" for n in self.page.names()):
+            if self.page.title != "" and any(n.startswith(q["title"][:16]) for n in self.page.names()):
                 self.page.pick(q["title"][:16], 0.2)
             said = self.through()
-            if "Farewell" in self.page.names() and q.get("stood") and q["stood"][0][:20] in heard[-1][1] + said:
-                self.page.pick("Farewell", 0.2)
+            if "Leave" in self.page.names() and q.get("stood") and q["stood"][0][:20] in heard[-1][1] + said:
+                self.page.pick("Leave", 0.2)
                 return True  # Others have built it.
-            yes = (q.get("yes") or "I will do it")
+            yes = (q.get("yes") or "Accept")
             found = next((n for n in self.page.names() if n.startswith(yes[:12])), None)
             if found:
                 self.page.pick(found, 0.2)
                 if id in self.status()["active"]:
                     return True
-            elif "Farewell" in self.page.names():
-                self.page.pick("Farewell", 0.2)
+            elif "Leave" in self.page.names():
+                self.page.pick("Leave", 0.2)
         print(f"  {id}: {q['giver']} does not offer it: {heard} (told: {self.told[:200]!r})")
         return False
 
@@ -228,7 +228,7 @@ def start(p):
         p.op.pump(0.5)
         if p.page.look().title:
             break
-    expect(p.page.title == "Maren Vale" and "You're real" in p.page.body, f"using her begins the talk ({p.page.title}, {p.page.body[:40]!r})")
+    expect(p.page.title == "Maren Vale" and "you're alive" in p.page.body, f"using her begins the talk ({p.page.title}, {p.page.body[:40]!r})")
     said = p.through()
     expect("SagaOp" in said, "she writes down the player's own name")
     expect(p.status()["done"] == 1, "the first quest is done")
@@ -237,11 +237,11 @@ def start(p):
     p.run("saga", 0.4)
     p.page.look()
     expect(p.page.title.startswith("The Long Quiet"), f"/saga opens the journal ({p.page.title}, {p.page.names()[:4]})")
-    for tab in ["Side quests", "Echoes", "People", "Options"]:
+    for tab in ["Side Quests", "Echoes", "People", "Options"]:
         p.page.pick(tab, 0.3)
         expect(len(p.page.names()) > 4, f"the page {tab} ({p.page.names()[:3]})")
-    p.page.pick("Quest on the screen", 0.3)
-    p.page.pick("Quest on the screen", 0.3)
+    p.page.pick("Quest Tracker", 0.3)
+    p.page.pick("Quest Tracker", 0.3)
     p.op.close()
 
 
@@ -425,7 +425,7 @@ def last_fight(p, spare):
     p.talk("corvin")
     p.through()
     expect(len(p.page.names()) >= 2, f"Corvin leaves a choice ({p.page.names()})")
-    choice = [n for n in p.page.names() if n != "Farewell"]
+    choice = [n for n in p.page.names() if n != "Leave"]
     p.page.pick(choice[0 if spare else 1], 0.5)
     seen, stones, kneels, end = set(), 0, False, time.time() + 150
     foe = "saga:quiet"
@@ -970,7 +970,7 @@ def late(p):
     p.op.pump(2.0)
     p.talk("nell")
     said = p.through()
-    p.page.pick("Farewell", 0.4)
+    p.page.pick("Leave", 0.4)
     expect("we put this one up" in said and "inn" in done_of(p), f"whoever comes later meets her in it ({said[:60]!r})")
     p.run("gamerule spawn_mobs true")
 

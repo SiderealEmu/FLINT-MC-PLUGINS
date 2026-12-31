@@ -228,27 +228,9 @@ fn at_home(seal: BlockPos, foe: usize) -> bool {
     is_in(&seal.center(), place.id)
 }
 
-/// What a command asks to know whether it runs in the room of a place.
-fn in_room(place: &str) -> String {
-    format!("if predicate {{type:\"minecraft:location_check\",predicate:{{structures:\"landmarks:{place}\"}}}}")
-}
-
-/// Whether any player is in the room of a place of this kind.
-pub fn anyone_in(place: &str) -> bool {
-    server::run_command(&format!("execute at @a {}", in_room(place))).iter().any(|l| l.contains("passed"))
-}
-
 /// Whether a spot is in the room of a place, from its lowest to its highest block.
 pub fn is_in(at: &Location, place: &str) -> bool {
-    let ask = format!(
-        "execute in {} positioned {:.1} {:.1} {:.1} {}",
-        at.dimension.id(),
-        at.x,
-        at.y,
-        at.z,
-        in_room(place)
-    );
-    server::run_command(&ask).iter().any(|l| l.contains("passed"))
+    server::structures_at(at.block()).iter().any(|s| s.in_piece && s.id.strip_prefix("landmarks:") == Some(place))
 }
 
 impl Fight {

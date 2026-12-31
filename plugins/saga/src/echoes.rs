@@ -14,7 +14,7 @@ enum Do {
     Say(Location, String, u64),
     Sound(String, Location),
     /// Something goes, in a little light or none.
-    Gone(String, bool),
+    Gone(i32, bool),
 }
 
 #[derive(Default)]
@@ -22,7 +22,7 @@ pub struct Echoes {
     next: Vec<(u64, i32, Do)>,
 }
 
-fn figure(kind: char, at: Location, p: &Player) -> Option<String> {
+fn figure(kind: char, at: Location, p: &Player) -> Option<i32> {
     let skin = match kind {
         'c' => "echo_child",
         'w' => "echo_woman",
@@ -35,7 +35,7 @@ fn figure(kind: char, at: Location, p: &Player) -> Option<String> {
         let _ = server::set_attribute(e.id, "minecraft:scale", 0.62);
     }
     server::spawn_particle("minecraft:end_rod", at.offset(0.0, 1.0, 0.0), 16, Vec3::new(0.3, 0.7, 0.3), 0.01, Some(p.id)).ok();
-    Some(e.uuid)
+    Some(e.id)
 }
 
 impl Echoes {
@@ -52,7 +52,7 @@ impl Echoes {
             l
         });
         let a = (spot.yaw as f64).to_radians();
-        let mut who: Vec<(char, Location, Option<String>)> = Vec::new();
+        let mut who: Vec<(char, Location, Option<i32>)> = Vec::new();
         for (k, c) in echo.who.chars().take(2).enumerate() {
             let two = echo.who.len() > 1;
             let side = if !two { 0.0 } else if k == 0 { -1.1 } else { 1.1 };
@@ -74,8 +74,8 @@ impl Echoes {
             self.next.push((at, p.id, Do::Say(head, l.clone(), long)));
             at += long + 6;
         }
-        for (_, _, uuid) in who {
-            self.next.extend(uuid.map(|u| (at.max(now + 130) + 16, p.id, Do::Gone(u, true))));
+        for (_, _, e) in who {
+            self.next.extend(e.map(|e| (at.max(now + 130) + 16, p.id, Do::Gone(e, true))));
         }
     }
 
@@ -94,18 +94,14 @@ impl Echoes {
                     let _ = server::set_saved(e, false);
                     let _ = server::set_seen_by(e, Some(std::slice::from_ref(&p.uuid)));
                     server::play_sound("minecraft:block.amethyst_block.chime", at, 0.7, 0.6, Some(id));
-                    if let Some(e) = server::get_entity(e) {
-                        self.next.push((now + long, id, Do::Gone(e.uuid, false)));
-                    }
+                    self.next.push((now + long, id, Do::Gone(e, false)));
                 }
                 Do::Sound(sound, at) => server::play_sound(&sound, at, 1.0, 0.8, Some(id)),
-                Do::Gone(uuid, light) => {
-                    if let Some(e) = server::entity_by_uuid(&uuid) {
-                        if light {
-                            server::spawn_particle("minecraft:end_rod", e.location.offset(0.0, 1.0, 0.0), 24, Vec3::new(0.3, 0.7, 0.3), 0.03, Some(id)).ok();
-                        }
-                        server::remove_entity(e.id);
+                Do::Gone(gone, light) => {
+                    if light && let Some(e) = server::get_entity(gone) {
+                        server::spawn_particle("minecraft:end_rod", e.location.offset(0.0, 1.0, 0.0), 24, Vec3::new(0.3, 0.7, 0.3), 0.03, Some(id)).ok();
                     }
+                    server::remove_entity(gone);
                 }
             }
         }
@@ -114,10 +110,8 @@ impl Echoes {
     /// Nobody is there any more.
     pub fn clear(&mut self) {
         for (_, _, what) in self.next.drain(..) {
-            if let Do::Gone(uuid, _) = what
-                && let Some(e) = server::entity_by_uuid(&uuid)
-            {
-                server::remove_entity(e.id);
+            if let Do::Gone(e, _) = what {
+                server::remove_entity(e);
             }
         }
     }

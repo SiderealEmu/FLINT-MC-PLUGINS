@@ -23,7 +23,7 @@ pub struct Wanted {
 }
 
 struct There {
-    entities: Vec<String>,
+    entities: Vec<i32>,
     /// What a click has to hit.
     grip: Option<i32>,
     at: Location,
@@ -37,7 +37,7 @@ pub struct Shows {
     pub spots: HashMap<String, Location>,
     /// How often no good place was found for something.
     tries: HashMap<String, u32>,
-    rising: Vec<(u64, String)>,
+    rising: Vec<(u64, i32)>,
 }
 
 /// A block's name with its state as an entity's data has it.
@@ -143,10 +143,8 @@ impl Shows {
     }
 
     fn drop(&mut self, id: &str) {
-        for uuid in self.here.remove(id).map(|t| t.entities).unwrap_or_default() {
-            if let Some(e) = server::entity_by_uuid(&uuid) {
-                server::remove_entity(e.id);
-            }
+        for e in self.here.remove(id).map(|t| t.entities).unwrap_or_default() {
+            server::remove_entity(e);
         }
     }
 
@@ -161,7 +159,7 @@ impl Shows {
         let gone: Vec<String> = self
             .here
             .iter()
-            .filter(|(k, t)| want.get(*k).is_none_or(|w| w.0.distance(&t.at) > 0.1) || t.entities.iter().any(|u| server::entity_by_uuid(u).is_none()))
+            .filter(|(k, t)| want.get(*k).is_none_or(|w| w.0.distance(&t.at) > 0.1) || t.entities.iter().any(|e| server::get_entity(*e).is_none()))
             .map(|(k, _)| k.clone())
             .collect();
         for k in gone {
@@ -173,8 +171,8 @@ impl Shows {
             let mut fresh = false;
             if let Some(t) = self.here.get_mut(&k) {
                 if t.seen != seen {
-                    for e in t.entities.iter().filter_map(|u| server::entity_by_uuid(u)) {
-                        let _ = server::set_seen_by(e.id, Some(&seen));
+                    for e in &t.entities {
+                        let _ = server::set_seen_by(*e, Some(&seen));
                     }
                     t.seen = seen.clone();
                 }
@@ -189,13 +187,11 @@ impl Shows {
             self.stir(&s, &at, players.iter().filter(|p| seen.contains(&p.uuid)), &seen, second, fresh);
         }
         let now = server::current_tick();
-        self.rising.retain(|(due, uuid)| {
+        self.rising.retain(|(due, e)| {
             if *due > now {
                 return true;
             }
-            if let Some(e) = server::entity_by_uuid(uuid) {
-                server::remove_entity(e.id);
-            }
+            server::remove_entity(*e);
             false
         });
     }
@@ -229,9 +225,7 @@ impl Shows {
             if let Ok(e) = server::spawn_entity("minecraft:text_display", from, Some(&data)) {
                 let _ = server::set_saved(e, false);
                 let _ = server::set_seen_by(e, Some(seen));
-                if let Some(x) = server::get_entity(e) {
-                    self.rising.push((server::current_tick() + RISE, x.uuid));
-                }
+                self.rising.push((server::current_tick() + RISE, e));
                 server::teleport(e, from.offset(0.0, 3.2, 0.0));
             }
         }
@@ -241,10 +235,8 @@ impl Shows {
         for k in self.here.keys().cloned().collect::<Vec<_>>() {
             self.drop(&k);
         }
-        for (_, uuid) in self.rising.drain(..) {
-            if let Some(e) = server::entity_by_uuid(&uuid) {
-                server::remove_entity(e.id);
-            }
+        for (_, e) in self.rising.drain(..) {
+            server::remove_entity(e);
         }
     }
 }
@@ -312,9 +304,7 @@ fn build(s: &Show, mut at: Location, seen: &[String]) -> There {
         Ok(id) => {
             let _ = server::set_seen_by(id, Some(seen));
             let _ = server::set_saved(id, false);
-            if let Some(e) = server::get_entity(id) {
-                t.entities.push(e.uuid);
-            }
+            t.entities.push(id);
             Some(id)
         }
         Err(e) => {
@@ -382,7 +372,7 @@ fn build(s: &Show, mut at: Location, seen: &[String]) -> There {
     for id in own {
         let _ = server::set_seen_by(id, Some(seen));
         let _ = server::set_saved(id, false);
-        t.entities.extend(server::get_entity(id).map(|e| e.uuid));
+        t.entities.push(id);
     }
     t
 }

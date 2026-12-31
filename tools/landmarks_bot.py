@@ -103,7 +103,7 @@ def there(op, mob):
 
 def seal(op, name):
     r = " ".join(op.run(f"landmarks seal {name}", 0.3))
-    m = re.search(r"stands at (-?\d+) (-?\d+) (-?\d+)", r)
+    m = re.search(r"(?:stands|seal) at (-?\d+) (-?\d+) (-?\d+)", r)
     return tuple(map(int, m.groups())) if m else print(r)
 
 
@@ -137,7 +137,7 @@ def seals(op):
     op.seen.clear()
     op.use_on(*at, NORTH)
     op.pump(0.4)
-    expect(raw(op, "awake here already"), "one at a time")
+    expect(raw(op, "already active here"), "one at a time")
     op.run("gamemode spectator @s", 0.1)
     op.pump(23)
     expect(not there(op, "landmarks:" + f["id"]), "a boss nobody fights goes back to sleep")
@@ -178,7 +178,7 @@ def seals(op):
     op.seen.clear()
     op.use_on(*at, NORTH)
     op.pump(0.4)
-    expect(raw(op, "too peaceful"), "nothing answers on peaceful")
+    expect(raw(op, "on Peaceful difficulty"), "nothing answers on peaceful")
     op.run("difficulty normal", 0.2)
     tough(op, False)
 
@@ -351,7 +351,7 @@ def gear(op):
     page.pick("By the wayside", 0.6)
     expect("Traveller's Camp" in page.names(), f"it lists the places of a kind ({page.names()})")
     page.pick("Traveller's Camp")
-    expect(raw(op, "The needle looks for"), "a click chooses one")
+    expect(raw(op, "Tracking: "), "a click chooses one")
     op.pump(0.5)
     op.seen.clear()
     op.use_item(0, 0)
@@ -455,7 +455,7 @@ def halls(op, only=""):
         expect(near, f"and {boss} steps out beside it: seal {at}, boss {[round(p, 1) for p in pos]}")
         op.pump(10)
         pos = [float(p) for p in re.findall(r"-?[\d.]+(?=d)", data(op, who, "Pos"))]
-        blessed = any(raw(op, w) for w in ("not where it belongs",))
+        blessed = any(raw(op, w) for w in ("inactive here",))
         expect(len(pos) == 3 and not blessed and op.health < 1000, f"and fights ({1000 - op.health:.0f} hurt, now at {[round(p, 1) for p in pos]})")
         op.run("landmarks clear", 0.2)
         tough(op, False)
