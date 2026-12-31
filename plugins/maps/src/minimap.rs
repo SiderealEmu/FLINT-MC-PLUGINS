@@ -164,6 +164,7 @@ fn argb(c: Rgb) -> u32 {
 }
 
 /// The land of a minimap: a square of `n` by `n` pixels around a block.
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct View {
     pub x: i32,
     pub z: i32,
@@ -171,9 +172,62 @@ pub struct View {
     pub scale: i32,
     /// Pixels each way.
     pub n: i32,
+    /// Which way is up: north, turned to the right by so many of `TURNS` steps.
+    pub turn: i32,
+}
+
+/// The steps a map that turns with its player has for a whole turn, 2.8 degrees each.
+pub const TURNS: i32 = 128;
+
+/// The step for a direction. It stays what it was until one has clearly left it, so that a hand
+/// that is not quite still does not send a picture again and again.
+pub fn turn(yaw: f32, was: Option<i32>) -> i32 {
+    // Yaw 180 looks north.
+    let steps = (yaw - 180.0).rem_euclid(360.0) * TURNS as f32 / 360.0;
+    match was {
+        Some(w) if ((steps - w as f32 + TURNS as f32 * 1.5).rem_euclid(TURNS as f32) - TURNS as f32 / 2.0).abs() < 0.75 => w,
+        _ => steps.round() as i32 % TURNS,
+    }
 }
 
 impl View {
+    /// The land needed to turn this view any way: the same middle and north up, out to its corners.
+    pub fn around(&self) -> View {
+        let half = (self.n as f32 / 2.0 * std::f32::consts::SQRT_2).ceil() as i32 + 1;
+        View { n: 2 * half, turn: 0, ..*self }
+    }
+
+    /// The way to the right in the picture: so much to the east, so much to the south.
+    fn right(&self) -> (f64, f64) {
+        let (s, c) = (self.turn as f64 * std::f64::consts::TAU / TURNS as f64).sin_cos();
+        (c, s)
+    }
+
+    /// Pixels east and south of the middle as pixels to the right and down.
+    fn turned(&self, x: i32, z: i32) -> (i32, i32) {
+        let ((c, s), x, z) = (self.right(), x as f64, z as f64);
+        ((x * c + z * s).round() as i32, (z * c - x * s).round() as i32)
+    }
+
+    /// This view's pixels out of the land `around` it.
+    pub fn cut(&self, land: &[u32]) -> Vec<u32> {
+        let (big, half) = (self.around().n, self.n / 2);
+        // In parts of 65536, with a half more to round.
+        let (c, s) = self.right();
+        let (c, s) = ((c * 65536.0).round() as i32, (s * 65536.0).round() as i32);
+        let middle = big / 2 * 65536 + 32768;
+        let mut out = Vec::with_capacity((self.n * self.n) as usize);
+        for y in -half..self.n - half {
+            let (mut x0, mut z0) = (middle - half * c - y * s, middle - half * s + y * c);
+            for _ in 0..self.n {
+                out.push(land[((z0 >> 16) * big + (x0 >> 16)) as usize]);
+                x0 += c;
+                z0 += s;
+            }
+        }
+        out
+    }
+
     /// The block at the north west corner; pixels stand on whole multiples of the scale, so
     /// the land does not flicker as one walks.
     pub fn corner(&self) -> (i32, i32) {
@@ -183,10 +237,10 @@ impl View {
 }
 
 /// All that a minimap on the screen is made of, to see whether it would be the same again.
-#[derive(PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct Made {
-    /// The view, the direction and the height that are written on it.
-    pub view: (i32, i32, i32, i32),
+    /// The view, the direction of the arrow and the height that are written on it.
+    pub view: View,
     pub heading: i32,
     pub y: i32,
     pub marks: Vec<Mark>,
@@ -215,11 +269,7 @@ pub fn draw(v: &View, yaw: f32, y: i32, marks: &[Mark], land: &[u32]) -> Picture
         to[1..=v.n as usize].copy_from_slice(from);
     }
     draw_marks(&mut p, v, 1, marks);
-    let mid = side / 2;
-    p.letter(mid, 4, 'N');
-    p.letter(mid, side - 5, 'S');
-    p.letter(4, mid, 'W');
-    p.letter(side - 5, mid, 'E');
+    compass(&mut p, v, side);
     arrow(&mut p, 1 + v.n / 2, 1 + v.n / 2, yaw);
     // Corners cut, for a softer look.
     for (x, y) in [(0, 0), (side - 1, 0), (0, side - 1), (side - 1, side - 1)] {
@@ -233,11 +283,23 @@ pub fn draw(v: &View, yaw: f32, y: i32, marks: &[Mark], land: &[u32]) -> Picture
     p
 }
 
+/// The points of the compass along the edge of a picture `side` wide.
+pub fn compass(p: &mut Picture, v: &View, side: i32) {
+    let (mid, (c, s)) = (side / 2, v.right());
+    // How far they are from the middle: up and to the left, and down and to the right.
+    let (near, far) = (mid - 4, side - 5 - mid);
+    for (ch, x, y) in [('N', -s, -c), ('S', s, c), ('W', -c, s), ('E', c, -s)] {
+        let most = x.abs().max(y.abs());
+        let at = |d: f64| mid + (d / most * if d < 0.0 { near } else { far } as f64).round() as i32;
+        p.letter(at(x), at(y), ch);
+    }
+}
+
 /// Where a mark is in a view, in pixels from its middle, how far marks may be, and whether it is
 /// within that.
 fn within(v: &View, m: &Mark) -> ((i32, i32), (i32, i32), bool) {
     let half = v.n / 2;
-    let (x, z) = (m.dx.div_euclid(v.scale), m.dz.div_euclid(v.scale));
+    let (x, z) = v.turned(m.dx.div_euclid(v.scale), m.dz.div_euclid(v.scale));
     let (lo, hi) = (3 - half, v.n - half - 4);
     ((x, z), (lo, hi), (lo..=hi).contains(&x) && (lo..=hi).contains(&z))
 }
@@ -461,7 +523,7 @@ mod tests {
 
     #[test]
     fn a_minimap_has_the_land_the_marks_and_the_player() {
-        let v = View { x: -100, z: 7, scale: 2, n: 52 };
+        let v = View { x: -100, z: 7, scale: 2, n: 52, turn: 0 };
         assert_eq!(v.corner(), (-50 * 2 - 52, 3 * 2 - 52));
         let marks = [
             Mark { dx: 20, dz: -20, color: [1, 2, 3], icon: None, stays: false },
@@ -484,6 +546,40 @@ mod tests {
         let v = View { n: Size::Large.pixels(), ..v };
         let big = draw(&v, 0.0, -64, &[], &view(&v, |_, _| NOTHING));
         assert!(big.width <= 96 && big.height <= 96);
+    }
+
+    #[test]
+    fn a_map_turns_with_its_player() {
+        assert_eq!([180.0, -180.0, -90.0, 0.0, 90.0, 178.0].map(|y| turn(y, None)), [0, 0, 32, 64, 96, 127]);
+        // A little to and fro at the border of two steps is none.
+        assert_eq!([turn(181.5, Some(0)), turn(178.5, Some(0)), turn(182.5, Some(0)), turn(178.5, Some(127))], [0, 0, 1, 127]);
+        // Each block has a colour of its own.
+        let north = View { x: -100, z: 7, scale: 1, n: 52, turn: 0 };
+        let color = |x: i32, z: i32| 0xff00_0000 | ((x + 500) << 12 | (z + 500)) as u32;
+        let land = view(&north.around(), color);
+        assert!(north.cut(&land) == view(&north, color), "north up it is the same as ever");
+        // Up is where they look, and to the right what is to their right.
+        for (yaw, up, right) in [(180.0, (0, -1), (1, 0)), (-90.0, (1, 0), (0, 1)), (0.0, (0, 1), (-1, 0)), (90.0, (-1, 0), (0, -1))] {
+            let v = View { turn: turn(yaw, None), ..north };
+            let cut = v.cut(&land);
+            let at = |x: i32, y: i32| cut[((26 + y) * 52 + 26 + x) as usize];
+            assert_eq!([at(0, 0), at(0, -10), at(7, 0)], [color(-100, 7), color(-100 + 10 * up.0, 7 + 10 * up.1), color(-100 + 7 * right.0, 7 + 7 * right.1)], "{yaw}");
+            // A mark stands on its land.
+            let mark = Mark { dx: 10 * up.0, dz: 10 * up.1, color: [1, 2, 3], icon: None, stays: false };
+            assert_eq!(within(&v, &mark).0, (0, -10));
+        }
+        // In every direction the land reaches into the corners, for all sizes.
+        for n in SIZES.map(|s| s.1.pixels()).into_iter().chain([128]) {
+            for turn in 0..TURNS {
+                let v = View { n, turn, ..north };
+                let land = vec![EDGE; (v.around().n * v.around().n) as usize];
+                assert_eq!(v.cut(&land).len(), (n * n) as usize);
+                let mut p = Picture::new(n + 2, n + 2, 0);
+                compass(&mut p, &v, n + 2);
+                assert!((0..n + 2).all(|i| p.pixels[i as usize] == 0), "the letters stay inside");
+            }
+        }
+        println!("{}", show(&draw(&View { turn: 20, ..north }, 180.0, 64, &[], &vec![EDGE; 52 * 52])));
     }
 
     #[test]
