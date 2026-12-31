@@ -42,6 +42,10 @@ const STEP: f64 = 0.25;
 /// A ship to fly around, which the plugin Test Bench builds.
 const LOOK: &str = include_str!("../testbench/airship.toml");
 
+/// The most of a ship's plain blocks that are one structure: Flint glides those of up to 600 blocks for Bedrock
+/// players, whose games draw a larger one in steps on older Flints.
+const IN_ONE: usize = 560;
+
 struct Shown {
     entity: i32,
     at: Cell,
@@ -77,6 +81,11 @@ struct Ship {
     skin: Vec<Cell>,
     /// Its entities, while it is in loaded chunks (none: asleep).
     shown: Vec<Shown>,
+    /// All of her other blocks, as structures of Flint's that turn round the helm. (Clients have far less to do
+    /// with these than with a display for each block, and Bedrock's draw whole pieces of them.)
+    bodies: Vec<i32>,
+    /// Whether those are on their way.
+    under_way: bool,
     /// Helm first, then benches: the cell and the entity its rider sits on.
     seats: Vec<(Cell, i32)>,
     /// Who sat where when last looked.
@@ -150,6 +159,8 @@ impl Ship {
             rig,
             skin,
             shown: Vec::new(),
+            bodies: Vec::new(),
+            under_way: false,
             seats: Vec::new(),
             crew: HashMap::new(),
             sent: None,
@@ -175,7 +186,7 @@ impl Ship {
     }
 
     fn awake(&self) -> bool {
-        !self.shown.is_empty()
+        !self.shown.is_empty() || !self.bodies.is_empty()
     }
 
     /// Ticks between two moves sent to the clients, which glide in between: every block
@@ -219,8 +230,16 @@ impl Ship {
         let glide = self.stride();
         let mut shown = Vec::new();
         let mut seats = Vec::new();
+        let mut plain = Vec::new();
         for &at in &self.skin {
             let state = self.state(at).to_string();
+            if is_plain(&state) {
+                plain.push(StructureBlock::new(at[0], at[1], at[2], &state));
+                if works(&state) {
+                    shown.extend(self.clickable(at));
+                }
+                continue;
+            }
             if id(&state) == blocks::AIRSCREW {
                 let to = Direction::facing(&state).unwrap_or(Direction::North);
                 for (model, part) in [("skywright:airscrew_body", Part::Block), ("skywright:airscrew_blades", Part::Blades(to))] {
@@ -253,19 +272,71 @@ impl Ship {
                 }
                 Err(e) => warn!("a block of {} cannot be shown: {e}", self.name),
             }
-            if is_seat(&state) || store::holds_charge(&state) || id(&state) == blocks::TELEGRAPH || blocks::is_gun(&state) {
-                let data = format!("{{Tags:[\"{TAG}\"],width:1.04f,height:1.04f,response:1b}}");
-                if let Ok(entity) = server::spawn_entity("minecraft:interaction", self.stand(at, Part::Click), Some(&data)) {
-                    shown.push(Shown { entity, at, part: Part::Click });
-                }
+            if works(&state) {
+                shown.extend(self.clickable(at));
             }
         }
+        for blocks in in_bodies(plain) {
+            match self.build_body(&blocks) {
+                Ok(entity) => self.bodies.push(entity),
+                Err(e) => warn!("{} blocks of {} cannot be shown: {e}", blocks.len(), self.name),
+            }
+        }
+        self.under_way = false;
         seats.sort_by_key(|(c, _)| (*c != [0; 3], *c));
         (self.shown, self.seats) = (shown, seats);
         self.sent_from = (self.motion.pos, self.motion.yaw);
         self.sent = Some(self.sent_from);
         self.spin = 0.0;
         self.rolling.clear();
+    }
+
+    /// The box over a block that players can click on.
+    fn clickable(&self, at: Cell) -> Option<Shown> {
+        let data = format!("{{Tags:[\"{TAG}\"],width:1.04f,height:1.04f,response:1b}}");
+        let entity = server::spawn_entity("minecraft:interaction", self.stand(at, Part::Click), Some(&data)).ok()?;
+        Some(Shown { entity, at, part: Part::Click })
+    }
+
+    /// Makes a structure of these blocks, where she is.
+    fn build_body(&self, blocks: &[StructureBlock]) -> Result<i32, String> {
+        let (at, turn) = self.deck_at((self.motion.pos, self.motion.yaw), 0.0);
+        let entity = server::spawn_structure(blocks, at)?;
+        // (She is kept in the plugin's own storage.)
+        server::set_saved(entity, false)?;
+        server::move_structure(entity, at.into(), turn, 0)?;
+        Ok(entity)
+    }
+
+    /// Sends the structures of her blocks on to where she is now, there when the next move comes. They go on by
+    /// themselves until then, so Java's game can be told ahead and shows them moving evenly.
+    fn move_bodies(&mut self, now: Pose) {
+        let (at, turn) = self.deck_at(now, 0.0);
+        let mut lost = false;
+        for &e in &self.bodies {
+            let Some(s) = server::get_structure(e) else {
+                lost = true;
+                continue;
+            };
+            let from = ([s.at.x, s.at.y, s.at.z], deck::heading(&s.turn));
+            // (One that waited for the land ahead has to catch up at once.)
+            let sent = match deck::drive(from, now, self.stride()) {
+                Some(motion) => server::drive_structure(e, motion),
+                None => server::move_structure(e, at.into(), turn, 0),
+            };
+            lost |= sent.is_err();
+        }
+        self.under_way = !lost;
+    }
+
+    /// She does not move any more, so neither do they.
+    fn stop_bodies(&mut self, now: Pose) {
+        if std::mem::take(&mut self.under_way) {
+            let (at, turn) = self.deck_at(now, 0.0);
+            for &e in &self.bodies {
+                let _ = server::move_structure(e, at.into(), turn, 0);
+            }
+        }
     }
 
     /// Puts a model there that turns and glides with the ship, facing `to` as she was launched.
@@ -332,7 +403,7 @@ impl Ship {
     /// Whether the server still has all of her: a look at some of her entities, which are in
     /// every chunk she reaches into.
     fn whole(&self) -> bool {
-        self.shown.iter().step_by(self.shown.len() / 40 + 1).all(|s| server::get_entity(s.entity).is_some())
+        self.shown.iter().step_by(self.shown.len() / 40 + 1).map(|s| s.entity).chain(self.bodies.iter().copied()).all(|e| server::get_entity(e).is_some())
     }
 
     /// Takes up to so many of her blocks out of the world that are still in it.
@@ -347,6 +418,9 @@ impl Ship {
     fn hide(&mut self) {
         for s in self.shown.drain(..) {
             server::remove_entity(s.entity);
+        }
+        for e in self.bodies.drain(..) {
+            server::remove_entity(e);
         }
         self.strike_decks();
         self.walkers.clear();
@@ -425,8 +499,10 @@ impl Ship {
     fn move_entities(&mut self, tick: u64) {
         let now = (self.motion.pos, self.motion.yaw);
         if self.sent == Some(now) {
+            self.stop_bodies(now);
             return;
         }
+        self.move_bodies(now);
         let placing = Placing::of(&self.motion);
         for s in &self.shown {
             server::teleport(s.entity, self.stand_at(&placing, s.at, s.part));
@@ -468,6 +544,23 @@ fn rest(y: f64) -> f64 {
 fn weigh(who: i32) {
     let Some(e) = server::get_entity(who) else { return };
     server::run_command(&format!("attribute {} minecraft:gravity modifier remove skywright:deck", e.uuid));
+}
+
+/// Whether nothing of a block changes or moves by itself while she flies, and nobody sits on it.
+fn is_plain(state: &str) -> bool {
+    !is_seat(state) && !matches!(id(state), blocks::AIRSCREW | blocks::WHEEL | blocks::TELEGRAPH)
+}
+
+/// Whether players can click on it aboard.
+fn works(state: &str) -> bool {
+    is_seat(state) || store::holds_charge(state) || id(state) == blocks::TELEGRAPH || blocks::is_gun(state)
+}
+
+/// Her blocks in as few structures as they need, each a slice of her from bow to stern.
+fn in_bodies(mut blocks: Vec<StructureBlock>) -> Vec<Vec<StructureBlock>> {
+    blocks.sort_unstable_by_key(|b| (b.z, b.y, b.x));
+    let each = blocks.len().div_ceil(blocks.len().div_ceil(IN_ONE).max(1)).max(1);
+    blocks.chunks(each).map(<[StructureBlock]>::to_vec).collect()
 }
 
 fn is_seat(state: &str) -> bool {
@@ -1327,7 +1420,7 @@ impl Skywright {
     /// Takes away ships' entities that belong to no ship any more (the server stopped
     /// before it could).
     fn sweep(&self, near: Location) {
-        let ours: HashSet<i32> = self.ships.iter().flat_map(|s| s.shown.iter().map(|e| e.entity).chain(s.decks.iter().map(|d| d.1))).collect();
+        let ours: HashSet<i32> = self.ships.iter().flat_map(|s| s.shown.iter().map(|e| e.entity).chain(s.decks.iter().map(|d| d.1)).chain(s.bodies.iter().copied())).collect();
         for e in server::entities_near(near, hull::REACH as f64 * 2.0) {
             let kind = matches!(e.kind.as_str(), "minecraft:block_display" | "minecraft:item_display" | "minecraft:interaction" | "minecraft:shulker");
             if kind && !ours.contains(&e.id) && server::entity_data(e.id).is_some_and(|d| d.contains(&format!("\"{TAG}\""))) {
