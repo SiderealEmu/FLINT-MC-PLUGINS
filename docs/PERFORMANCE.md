@@ -66,6 +66,11 @@ measured on, are in the project's files under `performance/baseline/`.
    players far apart come to, and let what is alike share one (`Open` in `plugins/groundswell/src/plugin.rs`). The benchmark's players
    stand together and don't show it.
 
+   Large lists cost far more in a plugin that is built for an older plugin API, if the call that carries them has changed since: Flint's translator
+   then hands them over number by number instead of all at once. Nearly every answer changed with 0.157 (`error`, `heard`), so whoever moves
+   a hundred kilobytes at a time should be built for that or newer, as Horizons is: 0.49 to 0.21 ms a tick, together with fewer copies of its own.
+   `closely` shows it as "functions without a name".
+
    What did not work: giving each player's look a tick of its own. The first call after a pause costs several times what the
    next do (a command for each player, 30 at once: 0.6 ms; one at a time: 0.1 ms each, 3 ms in all). Ask one question
    about everybody instead (`execute at @a if ...`), and go on to each player only if the answer is yes.
