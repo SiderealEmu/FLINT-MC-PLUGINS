@@ -84,8 +84,10 @@ async function main() {
     check('the sky is fair again without a storm', dark().length === 0, all().map(skin))
     await con('execute at BedCloud run tempest make rain 10 300', 30000)
     const above = dark().filter(p => Math.hypot(at(p)[0] - me.x, at(p)[2] - me.z) < 130)
-    check('rain has its cover', dark().length > 10 && above.length > 1, [dark().length, above.map(p => at(p).map(Math.round))])
+    check('rain has its cover', dark().length > 6 && above.length > 0, [dark().length, above.map(p => at(p).map(Math.round))])
     check('40 blocks lower than fair clouds', dark().every(p => at(p)[1] > 215 && at(p)[1] < 226), dark().map(p => Math.round(at(p)[1])))
+    const far = p => Math.hypot(p.position.x - me.x, p.position.y + 32 - me.y, p.position.z - me.z)
+    check('and their entities near, also those overhead', dark().every(p => far(p) < 110), dark().map(p => Math.round(far(p))))
     count = true
     await sleep(15000)
     count = false

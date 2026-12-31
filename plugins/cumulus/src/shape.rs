@@ -33,13 +33,15 @@ pub const KINDS: [Kind; 10] = [
     Kind { name: "mound", size: [36, 14, 30], puffs: 14, seed: 61 },
     Kind { name: "tower", size: [40, 26, 36], puffs: 18, seed: 73 },
     Kind { name: "anvil", size: [48, 32, 44], puffs: 18, seed: 89 },
-    Kind { name: "sheet", size: [48, 5, 48], puffs: 0, seed: 97 },
-    Kind { name: "sheet2", size: [48, 5, 48], puffs: 0, seed: 113 },
+    Kind { name: "sheet", size: [48, 8, 48], puffs: 0, seed: 97 },
+    Kind { name: FLOOR, size: [48, 8, 48], puffs: 0, seed: 113 },
 ];
 /// How many of `KINDS` are fair weather's.
 pub const FAIR: usize = 6;
-/// The first of the two that cover the sky.
+/// The first of the two that cover the sky. The other one has a flat top, `FLOOR_TOP` cubes up, for a tower to stand on.
 pub const SHEETS: usize = 8;
+const FLOOR: &str = "floor";
+pub const FLOOR_TOP: f64 = 5.0;
 
 /// A number in 0..1 that looks like chance, the same every time for the same things.
 pub fn chance(seed: u32, a: i32, b: i32) -> f64 {
@@ -70,19 +72,33 @@ impl Cubes {
     }
 }
 
-/// A flat piece of a closed cover, with lumps hanging from it, so that its underside isn't one plain face.
+/// A square piece of a closed cover, which fits its neighbours without a gap: a layer two cubes thick, with round
+/// heaps that hang from it and, but for the one towers stand on, others that rise from it.
 fn sheet(k: &Kind) -> Cubes {
     let [w, h, d] = k.size;
     let mut c = Cubes { size: k.size, full: vec![false; w * h * d] };
+    let pick = |n: usize, what: i32| chance(k.seed, n as i32, what);
+    // (Middle, radius and height of the heaps on one side, all of them inside the piece.)
+    let heaps = |side: i32| -> Vec<[f64; 4]> {
+        (0..16)
+            .map(|n| {
+                let r = 4.5 + 4.0 * pick(n, side);
+                let at = |of: usize, what: i32| ((of as f64 + 0.15 + 0.7 * pick(n, side + what)) * w as f64 / 4.0).clamp(r, w as f64 - r);
+                [at(n % 4, 1), at(n / 4, 2), r, 1.6 + 2.2 * pick(n, side + 3)]
+            })
+            .collect()
+    };
+    let (below, above) = (heaps(10), heaps(20));
+    let high = |all: &[[f64; 4]], x: usize, z: usize| {
+        // (In steps of two cubes, so that it stays few boxes.)
+        let [x, z] = [x, z].map(|v| (v / 2) as f64 * 2.0 + 1.0);
+        let one = |[a, b, r, tall]: &[f64; 4]| tall * (1.0 - ((x - a).powi(2) + (z - b).powi(2)) / (r * r)).max(0.0).sqrt();
+        (all.iter().map(one).fold(0.0, f64::max).round() as usize).min(3)
+    };
     for z in 0..d {
         for x in 0..w {
-            // How far out, 0 to 1, in a square with round corners and a ragged rim.
-            let [a, b] = [(x, w), (z, d)].map(|(v, of)| ((v / 2) as f64 * 2.0 + 1.0) / of as f64 * 2.0 - 1.0);
-            let out = (a.abs().powi(5) + b.abs().powi(5)).powf(0.2) + chance(k.seed, x as i32 / 4, z as i32 / 4) * 0.1;
-            let lump = chance(k.seed + 1, x as i32 / 6, z as i32 / 6);
-            let from = if lump > 0.6 && out < 0.9 { 0 } else { 1 };
-            let to = if lump < 0.35 && out < 0.75 { 5 } else if out < 0.9 { 4 } else { 3 };
-            for y in from..if out < 1.0 { to } else { 0 } {
+            let up = if k.name == FLOOR { 0 } else { high(&above, x, z) };
+            for y in 3 - high(&below, x, z)..5 + up {
                 let i = c.at([x, y, z]);
                 c.full[i] = true;
             }

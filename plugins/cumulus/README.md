@@ -32,7 +32,8 @@ out while the place round its entity is out of view: `"flint:reach"` in the mode
 the start and whenever somebody publishes `cumulus:ask`; `{"gone":true}` at the stop.
 
 It hears `tempest:storms` and `tempest:wind`. With Tempest beside it, each of its storms has a closed cover of clouds that goes
-along with it (`storms.rs`), as dark as the storm says and 70 blocks wider than the rain, with towers on the dark ones. Fair
+along with it (`storms.rs`), as dark as the storm says and wider than the rain: square sheets that touch but never overlap (overlapping faces
+flash), single clouds round them as a ragged rim, and towers on the dark ones. Storms near each other get heights of their own. Fair
 weather's clouds go with Tempest's wind, and there are more or fewer of them as Tempest says. Without Tempest the game's own rain
 and thunder bring the same cover everywhere.
 

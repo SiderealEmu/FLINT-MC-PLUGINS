@@ -22,6 +22,8 @@ const LEASH: f64 = 40.0;
 /// How far from the player a cloud's entity stands, on the way to the cloud. (Bedrock draws nothing of an
 /// entity whose own place is off the screen, so it has to be where the cloud is seen.)
 const NEAR: f64 = 64.0;
+/// Blocks a storm's clouds are shown further away than fair weather's: they are larger, and dark.
+const FURTHER: f64 = 120.0;
 /// How large a model is drawn: one of its sixteenths is a cube.
 const SIZE: f64 = CUBE * 16.0;
 /// About how tall a cloud is, in blocks.
@@ -157,7 +159,9 @@ impl Cumulus {
                 open.then(|| Wanted { key: Key::Place(place.0, place.1), model: sky::model(c.kind, 0), turns: c.turns, at, way: Some(wind) })
             })
             .collect();
-        all.extend(storms.iter().flat_map(|s| s.clouds(l.x, l.z, self.cfg.reach)).map(|c| Wanted {
+        let shown = self.shown.get(&p.id);
+        let is_shown = |k: (u64, i32, i32, bool)| shown.is_some_and(|m| m.contains_key(&Key::Of(k.0, k.1, k.2, k.3)));
+        all.extend(storms.iter().flat_map(|s| s.clouds(l.x, l.z, self.cfg.reach + FURTHER, is_shown)).map(|c| Wanted {
             key: Key::Of(c.key.0, c.key.1, c.key.2, c.key.3),
             model: sky::model(c.kind, c.tone),
             turns: c.turns,
@@ -173,7 +177,8 @@ impl Cumulus {
     fn put(&self, p: &Player, w: &Wanted, now: u64) -> Result<Shown, String> {
         let l = &p.location;
         let way = [w.at[0] - l.x, w.at[1] + TALL / 2.0 - l.y, w.at[2] - l.z];
-        let part = (NEAR / way[0].hypot(way[2]).max(NEAR)).min(1.0);
+        // (Upwards too: a storm's cover is overhead, and Bedrock leaves out an entity that is as far up as that.)
+        let part = NEAR / way.iter().map(|v| v * v).sum::<f64>().sqrt().max(NEAR);
         let mut anchor = Location { x: l.x + way[0] * part, y: l.y + way[1] * part, z: l.z + way[2] * part, yaw: 0.0, pitch: 0.0, ..l.clone() };
         // (Bedrock draws it as light as it is there, so never inside a hill.)
         if let Some(ground) = server::highest_block(anchor.dimension.clone(), anchor.x.floor() as i32, anchor.z.floor() as i32) {

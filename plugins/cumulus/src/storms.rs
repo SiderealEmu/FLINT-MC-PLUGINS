@@ -1,15 +1,27 @@
 //! What Tempest tells of the weather (`tempest:storms`, `tempest:wind`), and the clouds that belong to it: every
 //! storm has a field of its own that goes along with it, so that no rain falls from an open sky.
 
-use crate::shape::{KINDS, SHEETS, chance};
+use crate::shape::{FAIR, FLOOR_TOP, KINDS, SHEETS, WIDEST, chance};
 use crate::sky::CUBE;
 use serde::Deserialize;
 
-/// Blocks between two sheets of a storm's cover. (A sheet is 192 wide, so they leave no gap.)
-const APART: f64 = 140.0;
-/// The clouds reach so many blocks further than the rain.
-const RIM: f64 = 70.0;
-/// Blocks between the underside of a storm's clouds and that of fair weather's, which is higher.
+/// Blocks between two places of a storm's field: as wide as a sheet, so that sheets touch and none lies in
+/// another. (Where two did, the games drew now the one, now the other: it flashed.)
+const APART: f64 = WIDEST as f64 * CUBE;
+/// Blocks beyond the rain with sheets, which leaves no rain without one, and with single clouds, a ragged rim.
+const CLOSED: f64 = 90.0;
+const RIM: f64 = 230.0;
+/// A cover from here on is a closed one.
+const ALL: f64 = 0.75;
+/// Storms near each other have their clouds at heights of their own, so many blocks apart. (Not a whole number of
+/// cubes, or faces of two of them could lie in one plane.)
+const STOREY: f64 = 25.5;
+const STOREYS: i32 = 3;
+/// Storms further from each other than this don't meet.
+const NEAR: f64 = 2500.0;
+/// Blocks a cloud may be further away than one that is new, until it goes.
+const KEPT: f64 = 100.0;
+/// Blocks between the underside of a storm's clouds, if no other is near, and that of fair weather's, which is higher.
 pub const LOWER: f64 = 40.0;
 /// As far as a storm may be from where it was thought to be before its clouds are moved over.
 const OFF: f64 = 3.0;
@@ -36,6 +48,11 @@ pub struct Storm {
     pub vx: f64,
     #[serde(default)]
     pub vz: f64,
+    #[serde(default)]
+    kind: String,
+    /// Which of the heights its clouds have.
+    #[serde(skip)]
+    storey: i32,
 }
 
 #[derive(Deserialize, Debug)]
@@ -54,7 +71,7 @@ struct Wind {
 /// One cloud of a storm.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cloud {
-    /// Its place in the storm's field, and whether it is a tower on top of the cover.
+    /// Its storm, its place in that one's field, and whether it is a tower on top of the cover.
     pub key: (u64, i32, i32, bool),
     pub kind: usize,
     pub tone: usize,
@@ -67,7 +84,7 @@ pub struct Cloud {
 
 /// The game's own weather, where no Tempest is: the same everywhere, and it goes with the wind.
 pub fn everywhere(thunder: bool, at: [f64; 2], way: [f64; 2]) -> Storm {
-    Storm { id: 0, dimension: String::new(), x: at[0], z: at[1], radius: 1e9, edge: 1.0, strength: 1.0, cover: 1.0, dark: if thunder { 0.9 } else { 0.45 }, vx: way[0], vz: way[1] }
+    Storm { id: 0, dimension: String::new(), x: at[0], z: at[1], radius: 1e9, edge: 1.0, strength: 1.0, cover: 1.0, dark: if thunder { 0.9 } else { 0.45 }, vx: way[0], vz: way[1], kind: String::new(), storey: 0 }
 }
 
 fn smooth(t: f64) -> f64 {
@@ -78,8 +95,13 @@ fn smooth(t: f64) -> f64 {
 impl Storm {
     /// How much of the sky over a place its clouds take, 0 to 1. They are there before it rains.
     pub fn over(&self, x: f64, z: f64) -> f64 {
-        let inside = (self.radius + RIM - (x - self.x).hypot(z - self.z)) / (RIM + self.edge * 0.5).max(1.0);
-        self.cover * smooth(inside * 1.6) * (self.strength * 4.0).min(1.0)
+        let inside = (self.radius + RIM - (x - self.x).hypot(z - self.z)) / (RIM - CLOSED);
+        let cover = if self.closed() { 1.0 } else { self.cover };
+        cover * smooth(inside) * (self.strength * 4.0).min(1.0)
+    }
+
+    fn closed(&self) -> bool {
+        self.cover >= ALL
     }
 
     pub fn tone(&self) -> usize {
@@ -90,30 +112,41 @@ impl Storm {
         }
     }
 
-    /// Its clouds within `reach` of a place.
-    pub fn clouds(&self, x: f64, z: f64, reach: f64) -> impl Iterator<Item = Cloud> {
+    /// Its clouds within `reach` of a place, and a little further those that are `there` already.
+    pub fn clouds(&self, x: f64, z: f64, reach: f64, there: impl Fn((u64, i32, i32, bool)) -> bool) -> impl Iterator<Item = Cloud> {
+        let far = reach + KEPT;
         let to = |v: f64| (v / APART).round() as i32;
         let (dx, dz) = (x - self.x, z - self.z);
-        let nobody = self.cover <= 0.0 || dx.hypot(dz) > self.radius + RIM + reach;
-        let across = if nobody { 1..=0 } else { to(dx - reach)..=to(dx + reach) };
-        across.flat_map(move |i| (to(dz - reach)..=to(dz + reach)).map(move |j| (i, j))).flat_map(move |(i, j)| {
+        let nobody = self.cover <= 0.0 || dx.hypot(dz) > self.radius + RIM + far;
+        let across = if nobody { 1..=0 } else { to(dx - far)..=to(dx + far) };
+        across.flat_map(move |i| (to(dz - far)..=to(dz + far)).map(move |j| (i, j))).flat_map(move |(i, j)| {
+            let key = (self.id, i, j, false);
             let pick = |n: u32| chance(4513 * (n + 1) + self.id as u32, i, j);
-            let [cx, cz] = [i, j].map(|v| v as f64 * APART);
-            let (cx, cz) = (self.x + cx + (pick(1) - 0.5) * 30.0, self.z + cz + (pick(2) - 0.5) * 30.0);
-            let much = self.over(cx, cz);
-            let there = (cx - x).hypot(cz - z) <= reach && pick(0) < much;
-            let cloud = |tower: bool, kind: usize, up: f64| Cloud {
-                key: (self.id, i, j, tower),
+            let [cx, cz] = [self.x + i as f64 * APART, self.z + j as f64 * APART];
+            let away = (cx - x).hypot(cz - z);
+            let seen = (away <= reach || away <= far && there(key)) && pick(0) < self.over(cx, cz);
+            let height = self.storey as f64 * STOREY;
+            let cloud = |key, kind: usize, [dx, up, dz]: [f64; 3]| Cloud {
+                key,
                 kind,
                 tone: self.tone(),
                 turns: (pick(3) * 4.0) as u8 % 4,
-                at: [cx, up * CUBE, cz],
+                at: [cx + dx, height + up * CUBE, cz + dz],
                 way: [self.vx, self.vz],
             };
-            let sheet = cloud(false, SHEETS + (pick(4) * 2.0) as usize % 2, (pick(5) * 3.0).floor());
+            let sheet = self.closed() && (cx - self.x).hypot(cz - self.z) < self.radius + CLOSED;
             // What is dark has towers on it, for those who see it come.
-            let tower = cloud(true, SHEETS - 1 - (pick(6) * 2.0) as usize % 2, 2.0);
-            [there.then_some(sheet), (there && self.tone() == 2 && pick(7) < 0.22).then_some(tower)].into_iter().flatten()
+            let tower = sheet && self.tone() == 2 && pick(7) < 0.3;
+            let first = if sheet {
+                cloud(key, SHEETS + tower as usize, [0.0; 3])
+            } else {
+                // One like fair weather's, somewhere in its place but not beyond.
+                let kind = FAIR - 1 - (pick(4) * 3.0) as usize % 3;
+                let free = (WIDEST - KINDS[kind].size[0].max(KINDS[kind].size[2])) as f64 * CUBE;
+                cloud(key, kind, [(pick(1) - 0.5) * free, (pick(5) * 3.0).floor(), (pick(2) - 0.5) * free])
+            };
+            let second = cloud((self.id, i, j, true), SHEETS - 1 - (pick(6) * 2.0) as usize % 2, [0.0, FLOOR_TOP, 0.0]);
+            [seen.then_some(first), (seen && tower).then_some(second)].into_iter().flatten()
         })
     }
 }
@@ -147,11 +180,30 @@ impl Told {
     pub fn hear_storms(&mut self, text: &str) -> Result<(), String> {
         let mut new: Vec<Storm> = serde_json::from_str(text).map_err(|e| e.to_string())?;
         new.retain(|s| s.dimension.is_empty() || s.dimension == "minecraft:overworld");
+        let had = |id: u64| self.storms.iter().flatten().find(|o| o.id == id);
         for s in &mut new {
             // Places are told in whole blocks: where it was thought to be is the smoother way.
-            if let Some(o) = self.storms.iter().flatten().find(|o| o.id == s.id && (o.x - s.x).hypot(o.z - s.z) < OFF) {
+            if let Some(o) = had(s.id).filter(|o| (o.x - s.x).hypot(o.z - s.z) < OFF) {
                 (s.x, s.z) = (o.x, o.z);
             }
+        }
+        // A storm keeps its height. A new one takes the lowest that none near it has.
+        let mut placed: Vec<(f64, f64, i32)> = new.iter().filter_map(|s| Some((s.x, s.z, had(s.id)?.storey))).collect();
+        for s in &mut new {
+            s.storey = match had(s.id) {
+                Some(o) => o.storey,
+                None => {
+                    let free = |n: &i32| !placed.iter().any(|p| p.2 == *n && (p.0 - s.x).hypot(p.1 - s.z) < NEAR);
+                    // (A tornado's funnel ends at the usual height, so its clouds can be lower but not higher.)
+                    let n = match s.kind.as_str() {
+                        "tornado" if free(&0) => 0,
+                        "tornado" => -1,
+                        _ => (0..STOREYS).find(free).unwrap_or((s.id % STOREYS as u64) as i32),
+                    };
+                    placed.push((s.x, s.z, n));
+                    n
+                }
+            };
         }
         self.storms = Some(new);
         Ok(())
@@ -184,41 +236,89 @@ mod tests {
         t.storms().unwrap()[0].clone()
     }
 
-    /// How much of the sky over the rain is cloud, by the middles of the clouds' cubes.
+    /// A cloud's cubes, as the numbers of the squares they stand over, and their lowest and highest.
+    fn squares(c: &Cloud) -> Vec<([i64; 2], [i64; 2])> {
+        let k = &KINDS[c.kind];
+        let shape = crate::shape::cubes(k);
+        let half = [k.size[0] as i64 / 2, k.size[2] as i64 / 2];
+        let base = (c.at[1] / CUBE).floor() as i64;
+        let mut out = Vec::new();
+        for (x, z) in (0..k.size[0]).flat_map(|x| (0..k.size[2]).map(move |z| (x, z))) {
+            let full: Vec<i64> = (0..k.size[1]).filter(|&y| shape.has([x as i32, y as i32, z as i32])).map(|y| base + y as i64).collect();
+            if let (Some(&lo), Some(&hi)) = (full.first(), full.last()) {
+                // (Turned round its middle, in quarters.)
+                let mut p = [x as i64 - half[0], z as i64 - half[1]];
+                for _ in 0..c.turns {
+                    p = [-p[1] - 1, p[0]];
+                }
+                let at = [c.at[0], c.at[2]].map(|v| (v / CUBE).round() as i64);
+                out.push(([p[0] + at[0], p[1] + at[1]], [lo, hi]));
+            }
+        }
+        out
+    }
+
+    fn none(_: (u64, i32, i32, bool)) -> bool {
+        false
+    }
+
+    /// How much of the sky over the rain is cloud.
     fn covered(s: &Storm) -> f64 {
-        let clouds: Vec<Cloud> = s.clouds(s.x, s.z, 600.0).filter(|c| !c.key.3).collect();
+        let over: std::collections::HashSet<[i64; 2]> = s.clouds(s.x, s.z, 800.0, none).flat_map(|c| squares(&c)).map(|q| q.0).collect();
+        let to = |v: f64| (v / CUBE).floor() as i64;
         let spots: Vec<(f64, f64)> = (-20..=20).flat_map(|i| (-20..=20).map(move |j| (i as f64 * 10.0, j as f64 * 10.0))).filter(|p| p.0.hypot(p.1) < 200.0).collect();
-        let under = |p: &&(f64, f64)| {
-            clouds.iter().any(|c| {
-                let shape = crate::shape::cubes(&KINDS[c.kind]);
-                let to = |v: f64| (v / CUBE).floor() as i32 + 24;
-                (0..5).any(|y| shape.has([to(s.x + p.0 - c.at[0]), y, to(s.z + p.1 - c.at[2])]))
-            })
-        };
-        spots.iter().filter(under).count() as f64 / spots.len() as f64
+        spots.iter().filter(|p| over.contains(&[to(s.x + p.0), to(s.z + p.1)])).count() as f64 / spots.len() as f64
     }
 
     #[test]
     fn it_rains_from_clouds_only() {
-        assert!(covered(&storm(1.0, 0.45, 0.8)) > 0.97, "{}", covered(&storm(1.0, 0.45, 0.8)));
-        assert!(covered(&storm(1.0, 0.9, 0.3)) > 0.97);
-        assert!((0.5..1.0).contains(&covered(&storm(0.8, 0.25, 0.8))));
-        assert_eq!(storm(0.0, 0.0, 1.0).clouds(100.0, -50.0, 400.0).count(), 0);
-        assert_eq!(storm(1.0, 0.5, 1.0).clouds(2000.0, -50.0, 400.0).count(), 0);
+        for s in [storm(1.0, 0.45, 0.8), storm(1.0, 0.9, 0.3), storm(0.8, 0.25, 0.8)] {
+            assert_eq!(covered(&s), 1.0);
+        }
+        assert!((0.1..0.9).contains(&covered(&storm(0.6, 0.3, 0.8))));
+        assert_eq!(storm(0.0, 0.0, 1.0).clouds(100.0, -50.0, 400.0, none).count(), 0);
+        assert_eq!(storm(1.0, 0.5, 1.0).clouds(2000.0, -50.0, 400.0, none).count(), 0);
         let own = everywhere(true, [5000.0, 5000.0], [0.0; 2]);
-        assert!(own.clouds(0.0, 0.0, 384.0).count() > 20);
+        assert!(own.clouds(0.0, 0.0, 384.0, none).count() > 10);
+    }
+
+    #[test]
+    fn no_cloud_lies_in_another() {
+        for dark in [0.45, 0.9] {
+            let mut taken = std::collections::HashMap::new();
+            for c in storm(1.0, dark, 1.0).clouds(100.0, -50.0, 700.0, none) {
+                for (square, [lo, hi]) in squares(&c) {
+                    for y in lo..=hi {
+                        assert_eq!(taken.insert((square, y), c.key), None, "{c:?}");
+                    }
+                }
+            }
+            assert!(taken.len() > 10_000);
+        }
+    }
+
+    #[test]
+    fn storms_that_meet_have_heights_of_their_own() {
+        let one = |id: u32, x: i32, kind: &str| format!(r#"{{"id":{id},"kind":"{kind}","x":{x},"z":0,"radius":300,"strength":1,"cover":1,"dark":0.9}}"#);
+        let mut t = Told::default();
+        let storeys = |t: &Told| t.storms().unwrap().iter().map(|s| s.storey).collect::<Vec<_>>();
+        t.hear_storms(&format!("[{},{},{},{}]", one(4, 0, "rain"), one(8, 200, "hail"), one(9, 90000, "rain"), one(10, 50, "tornado"))).unwrap();
+        assert_eq!(storeys(&t), [0, 1, 0, -1]);
+        // The first has passed, and the second stays where it is.
+        t.hear_storms(&format!("[{},{}]", one(11, 100, "rain"), one(8, 200, "hail"))).unwrap();
+        assert_eq!(storeys(&t), [0, 1]);
     }
 
     #[test]
     fn a_storm_keeps_its_clouds_on_its_way() {
         let mut t = Told::default();
         t.hear_storms(r#"[{"id":1,"x":0,"z":0,"radius":300,"edge":100,"strength":1,"cover":1,"dark":0.9,"vx":1,"vz":0}]"#).unwrap();
-        let first: Vec<Cloud> = t.storms().unwrap()[0].clouds(0.0, 0.0, 300.0).collect();
+        let first: Vec<Cloud> = t.storms().unwrap()[0].clouds(0.0, 0.0, 300.0, none).collect();
         t.pass(1.4);
         t.hear_storms(r#"[{"id":1,"x":1,"z":0,"radius":300,"edge":100,"strength":1,"cover":1,"dark":0.9,"vx":1,"vz":0}]"#).unwrap();
         let s = t.storms().unwrap()[0].clone();
         assert_eq!(s.x, 1.4);
-        let then: Vec<Cloud> = s.clouds(1.4, 0.0, 300.0).collect();
+        let then: Vec<Cloud> = s.clouds(1.4, 0.0, 300.0, none).collect();
         assert_eq!(first.iter().map(|c| c.key).collect::<Vec<_>>(), then.iter().map(|c| c.key).collect::<Vec<_>>());
         assert!(first.iter().zip(&then).all(|(a, b)| (b.at[0] - a.at[0] - 1.4).abs() < 1e-6));
         t.hear_wind(r#"{"dimension":"minecraft:overworld","x":0.6,"z":-0.8,"strength":0.4,"cover":0.5,"patches":[]}"#).unwrap();
