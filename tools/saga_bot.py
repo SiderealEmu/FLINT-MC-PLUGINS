@@ -9,13 +9,14 @@ a normal world, allow_flight = true, and ops.json naming SagaOp at level 4:
     FLINT_LANG=<vanilla dir>/lang_en.json \\
     python3 tools/saga_bot.py <flint tools folder> <host> <port> <outdir> [part ...]
 
-Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late, calm (also with uniquemobs.wasm). All of them when none is named.
+Parts: start, story, side, fights, siege, finale, finale2 (Corvin is fought), places, lost, guard, guard2, animals (with wilderkin.wasm), build, late, calm (also with uniquemobs.wasm), snow. All of them when none is named.
 `story` goes through every main quest in turn: it talks to whoever offers it, brings what is
 asked for, takes the other steps with /saga step, and hears the end of it.
 """
 
 import io
 import json
+import math
 import re
 import struct
 import sys
@@ -1017,7 +1018,42 @@ def calm(p):
     p.run("gamerule advance_time true")
 
 
-PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late, "calm": calm}
+def snow(p):
+    """Nothing the story shows at the fire stands in snow: Bedrock would draw it black."""
+    x, y, z = p.hearth()
+    p.run("saga reset", 0.5)
+    p.run("gamemode creative")
+    p.run("gamerule random_tick_speed 0")
+    p.tp(x + 0.5, y + 3, z + 0.5, 1.0)
+    p.finish("wake")
+    p.take("first_night")
+    p.finish("first_night")
+
+    def fall():
+        for layers in (1, 3, 6):  # All that is open gets snow, of three depths.
+            p.run(f"fill {x - 8} {y + 1} {z - 8 + layers} {x + 8} {y + 1} {z + 8} minecraft:snow[layers={layers}] replace minecraft:air", 0.2)
+
+    def lies(cx, cz):
+        return "passed" in p.run(f"execute if block {cx} {y + 1} {cz} minecraft:snow", 0.15).lower()
+
+    for when in ("snow that lay there first", "snow that falls later"):
+        fall()
+        p.op.pump(7.0)
+        p.sync()
+        up = {}
+        for line in p.op.run("saga shows", 0.4):
+            if line.startswith("["):
+                up = {k: (a, b, c) for k, a, b, c, _ in json.loads(line)}
+        expect({"woodpile", "book1"} <= set(up), f"the wood and the book are there ({up})")
+        for k in ("woodpile", "book1"):
+            a, _, c = up[k]
+            cells = {(math.floor(a + e), math.floor(c + f)) for e in (-0.4, 0.4) for f in (-0.4, 0.4)}
+            left = [at for at in cells if lies(*at)]
+            expect(not left, f"{when}: {k} stands free ({sorted(cells)}, snow in {left})")
+        expect(lies(x + 5, z + 4) and lies(x - 1, z + 6), f"{when}: the rest of it stays")
+
+
+PARTS = {"start": start, "story": story, "side": side, "fights": fights, "siege": siege, "finale": finale, "finale2": finale2, "places": places, "lost": lost, "guard": guard, "guard2": guard2, "animals": animals, "build": build, "late": late, "calm": calm, "snow": snow}
 
 
 def main():

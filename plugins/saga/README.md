@@ -105,7 +105,9 @@ theirs. Java shows none.
 
 What somebody speaks of is in the world, not only in the text: the pan with the dent, the row of coats,
 the marks on the door frame. Each such thing is a `[[show]]` next to its quest. It is made of display
-entities, so no block of the world is changed, and only players who have come that far see it.
+entities, so no block of the world is changed, and only players who have come that far see it. (But
+snow is swept away from under it, also what falls later: Bedrock draws an entity black whose place is in a
+block of snow or in the ground. So nothing may have a height below 0.)
 
 ```toml
 [[show]]

@@ -332,7 +332,7 @@ things = [
   "minecraft:stripped_dark_oak_wood[axis=y] -2 1 0",
   "minecraft:stripped_dark_oak_wood[axis=x] -1 0 1.2",
   "minecraft:stripped_dark_oak_wood[axis=y] 2 0 0",
-  "minecraft:bell[attachment=floor,facing=north]*2.4 0.1 -0.5 0",
+  "minecraft:bell[attachment=floor,facing=north]*2.4 0.1 0 0",
   "minecraft:gravel*0.4 1.2 0 0.9",
   "minecraft:raw_gold_block*0.3 -1 0 -0.8",
 ]
