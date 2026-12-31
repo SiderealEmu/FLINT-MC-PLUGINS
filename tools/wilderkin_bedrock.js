@@ -120,7 +120,7 @@ async function main() {
     const m = await bring(k)
     await hold('wilderkin:animal_treat', 16)
     let said = ''
-    for (let i = 0; i < 8 && !said.includes('your friend'); i++) said = await touch(m)
+    for (let i = 0; i < 8 && !said.includes('your companion'); i++) said = await touch(m)
     await r.cmd(`clear ${NAME}`)
     await sleep(250)
     return [m, said]
@@ -139,7 +139,7 @@ async function main() {
 
   await fresh()
   let [m, said] = await tame('raccoon')
-  check('a raccoon becomes a friend', said.includes('your friend now'), said)
+  check('a raccoon becomes a friend', said.includes('now your companion'), said)
   check('and is glad', does(m, 'raccoon').includes('glad'), does(m, 'raccoon'))
   said = await touch(m)
   check('a touch tells it to stay', said.includes('stays right here'), said)
@@ -166,6 +166,23 @@ async function main() {
   const down = await high()
   check('and glides when it is let go', down < up - 1, [up, down])
   await r.cmd(`ride ${NAME} dismount`)
+
+  // The game is told that a yak walks, and it strolls fast enough for whole steps (GOES in tools/wilderkin/kit.py).
+  await fresh()
+  me.moves = []
+  for (const x of [-9, -3, 3, 9]) await r.cmd(`summon wilderkin:yak ${x} ${y} 10 {Tags:["yak"]}`)
+  const places = async () => Object.fromEntries(((await r.cmd('execute as @e[tag=yak] run data get entity @s Pos')).match(/\[[^\]]*\]/g) || []).map((p, i) => [i, p.match(/-?\d+\.\d+/g).map(Number)]))
+  let fastest = 0, was = await places(), when = Date.now()
+  for (let i = 0; i < 40; i++) {
+    await sleep(500)
+    const now = await places(), t = Date.now(), ticks = (t - when) / 50
+    for (const k in now) if (was[k]) fastest = Math.max(fastest, Math.hypot(now[k][0] - was[k][0], now[k][2] - was[k][2]) / ticks);
+    [was, when] = [now, t]
+  }
+  const walks = me.moves.some(d => d.properties.ints.some(i => i.index === 1 && i.value === 1))
+  console.log(`     a yak strolls ${fastest.toFixed(3)} blocks a tick`)
+  check('a yak that strolls is told to walk', walks)
+  check('and takes whole steps', Math.min(1, fastest * 4 * 8) > .9, fastest)
 
   await fresh()
   await hold('wilderkin:field_notes')

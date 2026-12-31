@@ -123,10 +123,15 @@ def join(m, name, **bones):
             m.anims[name]['bones'].setdefault(b, {}).update(ch)
 
 
+# How far a movement of walking has come up, 0 to 1. An animal that strolls has a move speed of 0.1 to 0.3
+# only, and it takes whole steps all the same (they follow the ground, so slow ones are not wrong).
+GOES = 'math.min(1, q.modified_move_speed * 8)'
+
+
 def swing(leg, size, amp, phase=0, sign=1):
     """A leg that keeps step with the ground, however fast it goes. (0 to 360 for a stride.)"""
     f = round(38.17 * 12 / (leg * size), 2)
-    return f'math.cos(q.modified_distance_moved * {f} + {phase}) * {sign * amp} * math.min(1, q.modified_move_speed * 1.6)'
+    return f'math.cos(q.modified_distance_moved * {f} + {phase}) * {sign * amp} * {GOES}'
 
 
 def common(m, legs, high, wide, breath=3.0):
@@ -157,9 +162,18 @@ def quad(name, body, leg, fur, *, size=1.0, kind='fur', pattern=None, belly=None
     a = math.radians(na)
     root = (0, ll + bh - max(1, nd / 2), -bl / 2 + nd / 2)
     m.bone('neck', root, 'torso')
+    end = (0, root[1] + nl * math.cos(a), root[2] - nl * math.sin(a))
+    # A low head must stand out in front of the chest: no more than a seventh of it is in the body. The neck
+    # grows as far forward as that takes.
+    share = max(0, min(1, (ll + bh + hump - end[1] + hh * .35) / hh))
+    push = max(0, round(end[2] + nd / 2 + bl / 2 - hd / 7 / max(.01, share), 1))
+    if push:
+        end = (0, end[1], end[2] - push)
+        reach = math.dist(root, end)
+        nl, a = max(1, round(reach)), math.atan2(root[2] - end[2], end[1] - root[1])
+        na = math.degrees(a)
     if nl:
         m.box('neck', -nw / 2, root[1], root[2] - nd / 2, nw, nl, nd, fur, kind, marks=coat(nw, nl, nd, kind, pattern, seed + 1) if pattern else None, rot=(na, 0, 0), about=root)
-    end = (0, root[1] + nl * math.cos(a), root[2] - nl * math.sin(a))
     if mane:
         m.box('neck', -1, root[1] + 1, root[2] + nd / 2 - .5, 2, max(1, nl), 2, mane, 'fur', rot=(na, 0, 0), about=root)
     hy, hz = round(end[1] - hh * .35, 1), round(end[2] - hd + nd / 2, 1)
@@ -184,7 +198,7 @@ def quad(name, body, leg, fur, *, size=1.0, kind='fur', pattern=None, belly=None
         sw, sh, sd, sr = snout
         top = {(x, 0): nose for x in range(sw // 2 - 1, sw - sw // 2 + 1) if 0 <= x < sw}
         m.box('head', -sw / 2, hy, hz - sd, sw, sh, sd, sr or fur, kind, marks={'front': top})
-    at = dict(ll=ll, top=ll + bh, front=-bl / 2, back=bl / 2, head=(hy, hz), crown=hy + hh, hz1=hz + hd, hw=hw, hh=hh, hd=hd, snout=snout, bw=bw, end=end, lip=hz - (snout[2] if snout else 0))
+    at = dict(push=push, ll=ll, top=ll + bh, front=-bl / 2, back=bl / 2, head=(hy, hz), crown=hy + hh, hz1=hz + hd, hw=hw, hh=hh, hd=hd, snout=snout, bw=bw, end=end, lip=hz - (snout[2] if snout else 0))
     if ears:
         how, ew, eh, *r = ears
         r = r[0] if r else fur

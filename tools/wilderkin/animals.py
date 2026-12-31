@@ -9,7 +9,7 @@ Besides what plays by itself, every animal has `graze`, `rest`, `call` and `glad
 """
 import json, math, os, sys
 
-from kit import MODELS, Model, apart, bird, coat, common, egg, first, formula, held, join, net, noise, patches, quad, ramp, rear, rump, saddle, spots, still, stripes, swing, under, wave
+from kit import GOES, MODELS, Model, apart, bird, coat, common, egg, first, formula, held, join, net, noise, patches, quad, ramp, rear, rump, saddle, spots, still, stripes, swing, under, wave
 from models import BLOOM, BONE, CLOUD, FLAME, GOLD, GREY, ICE, LEAF, MOSS, SNOW, STONE, STORM, VIOLET, biped, dots, moves, preview
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../plugins/wilderkin/assets/mobs')
@@ -165,7 +165,7 @@ def charge(m):
 
 def ball(m, w):
     """Rolled up: head and legs drawn in."""
-    m.anim('curl', 2.0, True, torso={'position': [(0, 0, -2, 0), (.5, 0, -1.8, 0), (1, 0, -2, 0)], 'scale': held(1.05, 1.1, .92)}, head={'rotation': held(70, 0, 0), 'position': held(0, -1, 5), 'scale': held(.8, .8, .8)}, **{b: {'scale': held(.5, .1, .5), 'position': held(0, 1, 0)} for b in ('leg_fl', 'leg_fr', 'leg_bl', 'leg_br')})
+    m.anim('curl', 2.0, True, torso={'position': [(0, 0, -2, 0), (.5, 0, -1.8, 0), (1, 0, -2, 0)], 'scale': held(1.05, 1.1, .92)}, head={'rotation': held(70, 0, 0), 'position': held(0, -1, 5 + m.at['push']), 'scale': held(.8, .8, .8)}, **{b: {'scale': held(.5, .1, .5), 'position': held(0, 1, 0)} for b in ('leg_fl', 'leg_fr', 'leg_bl', 'leg_br')})
 
 
 # ================================================================ grasslands
@@ -342,8 +342,8 @@ def curls(m, at):
 def hops(m, high):
     """Both hind legs at once: the whole of it goes up and comes down as it goes along."""
     d = 'q.modified_distance_moved * 80'
-    m.anims['walk']['bones'].update(root={'position': [0, f'math.abs(math.sin({d})) * {high} * math.min(1, q.modified_move_speed * 2)', 0], 'rotation': [f'math.cos({d} * 2) * 8 * math.min(1, q.modified_move_speed * 2)', 0, 0]},
-                                    **{b: {'rotation': [f'math.cos({d} * 2) * 40 * math.min(1, q.modified_move_speed * 2)', 0, 0]} for b in ('leg_bl', 'leg_br')}, tail={'rotation': [f'math.cos({d} * 2) * -14 * math.min(1, q.modified_move_speed * 2)', 0, 0]})
+    m.anims['walk']['bones'].update(root={'position': [0, f'math.abs(math.sin({d})) * {high} * {GOES}', 0], 'rotation': [f'math.cos({d} * 2) * 8 * {GOES}', 0, 0]},
+                                    **{b: {'rotation': [f'math.cos({d} * 2) * 40 * {GOES}', 0, 0]} for b in ('leg_bl', 'leg_br')}, tail={'rotation': [f'math.cos({d} * 2) * -14 * {GOES}', 0, 0]})
 
 
 def kangaroo():
@@ -381,7 +381,7 @@ def rattlesnake():
     m.bone('rattle', (0, 1, 16), prev); m.box('rattle', -1, .3, 15, 2, 2, 3, BONE, 'plate')
     m.bone('torso', (0, 1.5, -9), 'part0'); m.bone('neck', (0, 1.5, -9), 'torso'); m.bone('head', (0, 1.5, -10), 'neck')
     m.box('head', -2.5, .4, -15, 5, 3, 6, DUST, 'stone', marks={'front': {(0, 1): SUN[4], (4, 1): SUN[4]}, 'left': {(1, 1): INK, (0, 1): SUN[4]}, 'right': {(4, 1): INK, (5, 1): SUN[4]}}); m.bone('tongue', (0, 1, -15), 'head'); m.box('tongue', -.5, .8, -16, 1, 1, 4, BERRY)
-    s = lambda k, a: {'rotation': [0, f'math.sin(q.modified_distance_moved * 220 - {k * 70}) * {a} * math.min(1, q.modified_move_speed * 3)', 0]}
+    s = lambda k, a: {'rotation': [0, f'math.sin(q.modified_distance_moved * 220 - {k * 70}) * {a} * {GOES}', 0]}
     formula(m, 'walk', **{f'part{i}': s(i, 26) for i in range(5)}, head=s(-1, -18))
     m.anim('idle', 3.0, True, part1={'rotation': held(0, 34, 0)}, part2={'rotation': held(0, -58, 0)}, part3={'rotation': held(0, 60, 0)}, part4={'rotation': held(0, -40, 0)}, tongue={'position': still((.4, 0, 0, 0), (.44, 0, 0, -3), (.48, 0, 0, 0), (.52, 0, 0, -3), (.56, 0, 0, 0))})
     coil = dict(part0={'rotation': held(-34, 0, 0), 'position': held(0, 3, 4)}, part1={'rotation': held(30, 86, 0)}, part2={'rotation': held(4, 92, 0)}, part3={'rotation': held(0, 88, 0)}, part4={'rotation': held(-24, 70, 0)}, head={'rotation': held(34, 0, 0)})
@@ -401,8 +401,9 @@ def cold():
     quad('reindeer', (10, 10, 17), (3, 10), MOLE, belly=WHITE, pattern=rump(WHITE, 15), neck=(5, 7, 5, 44), head=(6, 6, 7), snout=(4, 4, 3, CREAM), ears=('side', 2, 3), tail=('stub', 3, WHITE), hoof=DARK, sock=WHITE, extra=rein, sway=30)
 
     def shag(m, at):
-        horns(m, at, HORN, 5, lean=0, out=66, bend=0); m.box('torso', -7.5, at['ll'] - 5, -10, 15, 8, 20, SOOT, 'cloth'); m.box('head', -3, at['crown'] - 1, at['head'][1] - .6, 6, 3, 4, UMBER, 'fur')
-    quad('yak', (14, 13, 21), (4, 9), UMBER, neck=(9, 3, 9, 64), head=(8, 8, 8), snout=(5, 5, 3, CREAM), ears=('side', 2, 4), tail=('horse', 11, SOOT), hump=3, extra=shag, sway=24)
+        horns(m, at, HORN, 5, lean=0, out=66, bend=0); m.box('torso', -7.5, at['ll'] - 2, -10, 15, 5, 20, SOOT, 'cloth')  # (short enough to see it walk)
+        m.box('head', -3, at['crown'] - 1, at['head'][1] - .6, 6, 3, 4, UMBER, 'fur')
+    quad('yak', (14, 13, 21), (4, 9), UMBER, neck=(9, 3, 9, 64), head=(8, 8, 8), snout=(5, 5, 3, CREAM), ears=('side', 2, 4), tail=('horse', 11, SOOT), hump=3, extra=shag, sway=30)
     quad('ibex', (9, 9, 15), (3, 9), MOLE, belly=CREAM, neck=(5, 5, 5, 34), head=(5, 6, 7), snout=(3, 4, 2, DUST), ears=('side', 2, 3), tail=('stub', 2, SOOT), hoof=DARK, extra=lambda m, at: (horns(m, at, HORN, 8, lean=-34, out=8, thick=2, bend=-42), m.box('head', -1, at['head'][0] - 4, at['head'][1] + 1, 2, 4, 2, UMBER, 'fur')), sway=32)
     charge(MODELS['ibex'])
     quad('snowlep', (9, 9, 18), (3, 7), GREY, pattern=spots(SOOT, .22, 2, 2), belly=WHITE, neck=(6, 3, 6, 58), head=(7, 6, 6), snout=(4, 3, 2, WHITE), ears=('round', 2, 2), tail=('bushy', 16, GREY, SOOT), hunter=True, white=(150, 200, 210), sway=32)
@@ -440,7 +441,7 @@ def flippers(name, body, hd, r, b, size):
     for q, e in (('l', 1), ('r', -1)):
         a = m.bone('leg_f' + q, (e * (w / 2 - 1), 3, -l / 2 + 5), 'torso', (0, -e * 30, 0)); m.box(a, w / 2 - 2 if e > 0 else -w / 2 - w // 2 + 2, 0, -l / 2 + 3, w // 2, 1, 5, SOOT, 'cloth')
     d = 'q.modified_distance_moved * 70'
-    g = 'math.min(1, q.modified_move_speed * 3)'
+    g = GOES
     formula(m, 'walk', torso={'position': [0, f'math.abs(math.sin({d})) * 2.5 * {g}', 0], 'rotation': [f'math.cos({d}) * 7 * {g}', 0, 0]}, leg_fl={'rotation': [0, f'math.cos({d}) * 30 * {g}', f'math.sin({d}) * 20 * {g}']}, leg_fr={'rotation': [0, f'math.cos({d}) * -30 * {g}', f'math.sin({d}) * -20 * {g}']}, tail={'rotation': [f'math.sin({d}) * 16 * {g}', 0, 0]})
     m.anim('idle', 4.0, True, neck={'rotation': still((.5, 4, 0, 0))}, head={'rotation': still((.3, 0, 10, 0), (.7, 0, -10, 0))}, tail={'rotation': still((.1, -16, 0, 0), (.2, 0, 0, 0))})
     m.anim('attack', .6, False, neck={'rotation': still((.3, -26, 0, 0), (.6, 24, 0, 0))})
