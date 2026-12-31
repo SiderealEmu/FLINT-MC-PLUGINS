@@ -1,0 +1,15 @@
+name = "Seamless"
+summary = "Glass, bookshelves and sandstone that look like one piece"
+about = """
+Blocks of one kind that stand side by side join up. A window is one pane, shelves run on, and sandstone has its rim only at the top.
+"""
+adds = [
+  "Glass, stained and tinted glass without lines between the blocks",
+  "One thin frame round each whole pane",
+  "Long bookshelves with boards only at their ends",
+  "Smooth sandstone and red sandstone walls",
+]
+start = """
+There is nothing to do: put the blocks next to each other. On Java, the frame round a pane is only seen with the Flint companion mod.
+"""
+owner = "Only looks change, never the world. You can switch it off or take it out at any time."

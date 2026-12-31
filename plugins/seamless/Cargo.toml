@@ -1,0 +1,15 @@
+[package]
+name = "seamless"
+version = "0.1.0"
+edition = "2024"
+description = "Glass, bookshelves and sandstone without the lines between blocks that belong together"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
+impact = { path = "../../shared/impact" }
+serde_json = "1"
