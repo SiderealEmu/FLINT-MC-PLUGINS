@@ -1,6 +1,6 @@
 [package]
 name = "tidy"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Sorts your inventory and your chests: with one move on the screen, from the menu, or by itself"
 authors = ["Flint MC plugins"]

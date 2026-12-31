@@ -30,14 +30,15 @@ macro_rules! bars {
 
 type Picture = (&'static str, &'static [u8]);
 
-const BOXES: [Picture; 13] =
-    pictures!["none" "box_grey____" "box_gold____" "white" "close" "dialog" "box" "header" "cell" "sunk" "sunk_on" "switch_on" "switch_off"];
+const BOXES: [Picture; 14] =
+    pictures!["none" "box_grey____" "box_gold____" "white" "pointed" "close" "dialog" "box" "header" "cell" "sunk" "sunk_on" "switch_on" "switch_off"];
 const SWITCHES: [Picture; 2] = pictures!["switch_on_hover" "switch_off_hover"];
 /// The pictures that are stretched: how wide their edges are (left, top, right, below), which stay
 /// as they are, and their size.
-const STRETCHED: [(&str, [u8; 4], [u8; 2]); 8] = [
+const STRETCHED: [(&str, [u8; 4], [u8; 2]); 9] = [
     ("box_grey____", [2; 4], [8, 8]),
     ("box_gold____", [2; 4], [8, 8]),
+    ("pointed", [4; 4], [12, 12]),
     ("dialog", [9, 23, 9, 9], [24, 40]),
     ("box", [5; 4], [16, 16]),
     ("header", [3; 4], [12, 12]),

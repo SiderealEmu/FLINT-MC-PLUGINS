@@ -1,6 +1,6 @@
 [package]
 name = "regalia"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Regalia: five sets of armour, fourteen talismans, a runestaff with six spells and a satchel, learnt one after the other"
 authors = ["Flint MC plugins"]
