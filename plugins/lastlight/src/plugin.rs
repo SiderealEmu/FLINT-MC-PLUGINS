@@ -469,55 +469,55 @@ impl Plugin for Lastlight {
         if let [] | ["journal"] = args[..] {
             match sender.player() {
                 Some(p) => journal(p),
-                None => server::reply("Only players keep a journal."),
+                None => server::reply("Only players can open a journal."),
             }
             return Outcome::Allow;
         }
         if sender.player().is_some_and(|p| !p.has_permission(ADMIN)) {
-            server::reply("§cYou may only read your journal: /lastlight");
+            server::reply("§cYou don't have permission for that subcommand. Run /lastlight to open your journal.");
             return Outcome::Allow;
         }
         match args[..] {
             [what @ ("boss" | "champion" | "seal"), name] => {
                 let Some(p) = sender.player() else {
-                    server::reply("Only players can do that.");
+                    server::reply("This command can only be run by a player.");
                     return Outcome::Allow;
                 };
                 let bosses = what != "champion";
                 let Some(foe) = foes::named(name).filter(|f| FOES[*f].is_boss() == bosses) else {
-                    server::reply(&format!("§cThere are: {}", names(bosses).join(", ")));
+                    server::reply(&format!("§cAvailable: {}", names(bosses).join(", ")));
                     return Outcome::Allow;
                 };
                 if what == "seal" {
                     let at = p.block_pos().next(p.facing()).next(p.facing());
                     let _ = server::set_block(at, FOES[foe].mark.unwrap_or("minecraft:stone"));
                     let _ = server::set_block(at.offset(0, 1, 0), "minecraft:lodestone");
-                    server::reply(&format!("A seal of {} stands at {} {} {}. The first touch of an operator makes it work.", FOES[foe].name, at.x, at.y + 1, at.z));
+                    server::reply(&format!("Placed {} seal at {} {} {}. Interact once as an operator to activate.", FOES[foe].name, at.x, at.y + 1, at.z));
                 } else {
                     self.fight.wake(foe, p.block_pos(), &server::online_players());
-                    server::reply(&format!("{} is here.", FOES[foe].name));
+                    server::reply(&format!("Summoned {}.", FOES[foe].name));
                 }
             }
             ["elite", name] => {
                 let Some(p) = sender.player() else {
-                    server::reply("Only players can do that.");
+                    server::reply("This command can only be run by a player.");
                     return Outcome::Allow;
                 };
                 let Some(e) = beasts::elite(name) else {
-                    server::reply(&format!("§cThere are: {}", ELITES.iter().map(|e| e.id).collect::<Vec<_>>().join(", ")));
+                    server::reply(&format!("§cAvailable: {}", ELITES.iter().map(|e| e.id).collect::<Vec<_>>().join(", ")));
                     return Outcome::Allow;
                 };
                 match server::spawn_entity(e.from, p.location, None).map(server::get_entity) {
                     Ok(Some(mob)) => {
                         self.raise(&mob, e);
-                        server::reply(&format!("{} is here.", e.name));
+                        server::reply(&format!("Summoned {}.", e.name));
                     }
-                    _ => server::reply("§cIt cannot be here."),
+                    _ => server::reply("§cFailed to spawn elite here."),
                 }
             }
             ["locate", name] => {
                 let Some(place) = places::named(name) else {
-                    server::reply("§cThere is no such place. Tab lists them.");
+                    server::reply("§cUnknown landmark. Use tab-complete to list valid names.");
                     return Outcome::Allow;
                 };
                 let end = Location { dimension: Dimension::TheEnd, ..Location::new(0.0, 64.0, 0.0) };
@@ -529,15 +529,15 @@ impl Plugin for Lastlight {
             ["clear"] => {
                 self.fight.search(&server::online_players());
                 let n = self.fight.clear();
-                server::reply(&if n == 1 { "Sent 1 boss back to sleep.".to_string() } else { format!("Sent {n} bosses back to sleep.") });
+                server::reply(&if n == 1 { "Despawned 1 active boss.".to_string() } else { format!("Despawned {n} active bosses.") });
             }
             ["reload"] => match Config::load() {
                 Ok(c) => {
                     self.fight.rules = c.bosses.clone();
                     self.config = c;
-                    server::reply("Read config.toml again. [world] counts from the next start.");
+                    server::reply("Reloaded config.toml. Worldgen settings apply after restart.");
                 }
-                Err(e) => server::reply(&format!("§cNothing changed: {e}")),
+                Err(e) => server::reply(&format!("§cReload failed: {e}")),
             },
             _ => return Outcome::Cancel,
         }
@@ -909,7 +909,7 @@ impl Lastlight {
             }
             "star_compass" => {
                 if here.dimension != Dimension::TheEnd {
-                    p.send_action_bar("§7The needle spins. It only knows the End.");
+                    p.send_action_bar("§7Star Compass only works in the End.");
                     return Some(20);
                 }
                 let Some(place) = self.ways.get(&p.id).copied().filter(|_| !p.sneaking) else {
@@ -929,12 +929,12 @@ impl Lastlight {
         let found = list_of("found", p);
         let rows = PLACES.iter().map(|q| {
             let been = found.contains(q.id);
-            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "You have been to one" } else { "Not seen yet" });
+            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "Discovered" } else { "Undiscovered" });
             card.tone(if been { Tone::Green } else { Tone::Grey }).about(&format!("§d{}", q.size.title())).about(&format!("§7{}", q.about))
         });
         let mut panel = Panel::new("Star Compass", Body::Rows(rows.collect()));
-        panel.note = "Pick what the needle looks for".into();
-        panel.right = format!("{} of {}", PLACES.iter().filter(|q| found.contains(q.id)).count(), PLACES.len());
+        panel.note = "Select a landmark to track".into();
+        panel.right = format!("{}/{}", PLACES.iter().filter(|q| found.contains(q.id)).count(), PLACES.len());
         if let Err(e) = self.panels.show(p, panel) {
             log(LogLevel::Warn, &format!("the star compass cannot open: {e}"));
         }
@@ -944,7 +944,7 @@ impl Lastlight {
         let Press::Card(n) = press else { return };
         let Some(q) = PLACES.get(n) else { return };
         self.ways.insert(p.id, n);
-        p.send_action_bar(&format!("§6The needle looks for: §e{}", q.name));
+        p.send_action_bar(&format!("§6Tracking: §e{}", q.name));
         server::play_sound("minecraft:item.lodestone_compass.lock", p.location, 0.8, 1.2, Some(p.id));
     }
 

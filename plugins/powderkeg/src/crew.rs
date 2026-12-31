@@ -205,7 +205,7 @@ impl Powderkeg {
 
     fn takes_hold(&mut self, p: &Player, pos: BlockPos, block: &str, pc: &'static Piece) {
         if self.crews.values().any(|c| c.pos == pos) {
-            p.send_action_bar("§7Somebody else has hold of it.");
+            p.send_action_bar("§7Someone else is already operating this.");
             return;
         }
         self.lets_go(p.id);
@@ -214,7 +214,7 @@ impl Powderkeg {
         }
         self.crews.insert(p.id, Crew { pos, since: self.now });
         self.listens();
-        p.send_action_bar("§6Look where to aim. §eUse or hit §6fires, §esneak §6lets go.");
+        p.send_action_bar("§6Look to aim | §eUse/Attack §6to fire | §eSneak §6to release");
         server::play_sound("minecraft:block.wood.place", pos.center(), 0.7, 0.6, None);
         self.wake();
     }
@@ -313,7 +313,7 @@ impl Powderkeg {
         });
         let empty = held.load.is_none();
         if empty && let Some(p) = by.as_ref().and_then(|w| server::get_player(w.id)) {
-            p.send_action_bar(&format!("§7It is empty. It takes {}{}.", list(pc.takes), if pc.powder > 0 { format!(", and {} gunpowder", pc.powder) } else { String::new() }));
+            p.send_action_bar(&format!("§7Empty. Load with {}{}.", list(pc.takes), if pc.powder > 0 { format!(" + {} gunpowder", pc.powder) } else { String::new() }));
         }
         let spare = Spare { entities: by.iter().map(|w| w.id).collect(), hull: None, crew: None };
         let pivot = pos.center().offset(0.0, pc.high, 0.0);
@@ -364,10 +364,10 @@ impl Powderkeg {
             if self.now.is_multiple_of(5) && self.now > since + 50 {
                 let held = Held::read(DataHolder::Block(pos));
                 let text = match &held.load {
-                    _ if held.too_hot(self.now) && held.load.is_none() => format!("§6{:.0}° §8| §7too hot to load", s.up),
-                    None => format!("§6{:.0}° §8| §7empty: use {} on it", s.up, list(s.piece.takes)),
-                    Some(l) if l.contains("grape") || l.contains("scatter") => format!("§6{:.0}° §8| §e{} §8| §7best up close", s.up, named(l)),
-                    Some(l) => format!("§6{:.0}° §8| §e{} §8| §7lands about {:.0} blocks away", s.up, named(l), s.piece.reaches(s.up, l)),
+                    _ if held.too_hot(self.now) && held.load.is_none() => format!("§6{:.0}° §8| §7Cooling down", s.up),
+                    None => format!("§6{:.0}° §8| §7Empty — load with {}", s.up, list(s.piece.takes)),
+                    Some(l) if l.contains("grape") || l.contains("scatter") => format!("§6{:.0}° §8| §e{} §8| §7Close range", s.up, named(l)),
+                    Some(l) => format!("§6{:.0}° §8| §e{} §8| §7~{:.0} blocks", s.up, named(l), s.piece.reaches(s.up, l)),
                 };
                 p.send_action_bar(&text);
             }

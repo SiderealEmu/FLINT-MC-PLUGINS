@@ -2,63 +2,63 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>World map</title>
+<title>World Map</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23417a3c' d='M1 3l5-2v12l-5 2z'/%3E%3Cpath fill='%235f9f4a' d='M6 1l4 2v12l-4-2z'/%3E%3Cpath fill='%232f6fae' d='M10 3l5-2v12l-5 2z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="flat" tabindex="0" aria-label="Map of the world. Drag to move, scroll to zoom."></canvas>
-<canvas id="solid" tabindex="0" aria-label="The world in 3D. Drag to move, drag with the right button to turn, scroll to zoom." hidden></canvas>
+<canvas id="flat" tabindex="0" aria-label="World map. Drag to pan, scroll to zoom."></canvas>
+<canvas id="solid" tabindex="0" aria-label="3D world map. Drag to pan, right-drag to rotate, scroll to zoom." hidden></canvas>
 <div id="signs"></div>
 
 <header>
-  <button id="menu" aria-expanded="false" aria-controls="side" title="Places and players"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
-  <h1 id="title">World map</h1>
-  <div id="worlds" class="pick" role="group" aria-label="World"></div>
+  <button id="menu" aria-expanded="false" aria-controls="side" title="Toggle sidebar"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  <h1 id="title">World Map</h1>
+  <div id="worlds" class="pick" role="group" aria-label="Dimension"></div>
 </header>
 
 <aside id="side">
   <section id="who">
     <h2>Players <b id="count">0</b></h2>
     <ul id="players"></ul>
-    <p id="nobody">Nobody is on the map right now.</p>
+    <p id="nobody">No players online.</p>
   </section>
   <section id="places">
-    <h2>Places</h2>
-    <input id="find" type="search" placeholder="Search places" aria-label="Search places">
+    <h2>Markers</h2>
+    <input id="find" type="search" placeholder="Search markers" aria-label="Search markers">
     <ul id="markers"></ul>
-    <p id="nothing">No places are marked yet.</p>
+    <p id="nothing">No markers yet.</p>
   </section>
   <section>
-    <h2>Show</h2>
+    <h2>Display</h2>
     <label><input type="checkbox" id="show-players" checked> Players</label>
-    <label><input type="checkbox" id="show-markers" checked> Places</label>
+    <label><input type="checkbox" id="show-markers" checked> Markers</label>
     <label><input type="checkbox" id="show-areas" checked> Areas</label>
   </section>
 </aside>
 
 <div id="tools">
   <div id="dims" class="pick" role="group" aria-label="View">
-    <button data-v="flat">Flat</button><button data-v="solid">3D</button>
+    <button data-v="flat">2D</button><button data-v="solid">3D</button>
   </div>
   <div id="layers" class="pick" role="group" aria-label="Layer">
-    <button data-v="surface">Land</button><button data-v="caves">Caves</button>
+    <button data-v="surface">Surface</button><button data-v="caves">Caves</button>
   </div>
-  <div id="lights" class="pick" role="group" aria-label="Light">
-    <button data-v="live" title="As it is in the game now">Now</button><button data-v="day">Day</button><button data-v="night">Night</button>
+  <div id="lights" class="pick" role="group" aria-label="Lighting">
+    <button data-v="live" title="Match server time">Live</button><button data-v="day">Day</button><button data-v="night">Night</button>
   </div>
 </div>
 
 <div id="zoom">
-  <button id="in" title="Closer" aria-label="Closer"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
-  <button id="out" title="Farther" aria-label="Farther"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
-  <button id="home" title="To the spawn point" aria-label="To the spawn point"><svg viewBox="0 0 20 20"><path d="M3 10l7-6 7 6M5.5 9v7h9V9"/></svg></button>
+  <button id="in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+  <button id="out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+  <button id="home" title="Center on spawn" aria-label="Center on spawn"><svg viewBox="0 0 20 20"><path d="M3 10l7-6 7 6M5.5 9v7h9V9"/></svg></button>
 </div>
 
 <footer>
-  <form id="go"><input id="where" aria-label="Go to x z" title="Type x z and press Enter" autocomplete="off" spellcheck="false" inputmode="text"></form>
+  <form id="go"><input id="where" aria-label="Go to coordinates" title="Enter X Z coordinates" autocomplete="off" spellcheck="false" inputmode="text"></form>
   <span id="what"></span>
   <span id="clock"></span>
 </footer>

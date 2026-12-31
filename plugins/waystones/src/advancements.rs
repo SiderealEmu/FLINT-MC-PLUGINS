@@ -10,20 +10,20 @@ const FOUND: [(usize, &str); 3] = [(1, "found"), (10, "found_10"), (25, "found_2
 pub fn all() -> Vec<Feat> {
     let way = "waystones:waystone";
     vec![
-        Feat::tab(way, "Waystones", "The world is large, and there are short ways through it"),
-        Feat::new("found", "root", way, "You Are Here", "Know your first waystone"),
-        Feat::new("found_10", "found", "minecraft:map", "Well Connected", "Know ten waystones"),
-        Feat::new("found_25", "found_10", "minecraft:filled_map", "All Roads Lead There", "Know twenty-five waystones").goal(),
-        Feat::new("built", "found", "minecraft:obsidian", "Put It on the Map", "Put up a waystone of your own"),
-        Feat::new("travel", "found", "minecraft:ender_pearl", "In the Blink of an Eye", "Travel from one place to another"),
-        Feat::new("far", "travel", "minecraft:leather_boots", "Boots Were Made for Others", "Cross 5000 blocks in one trip").goal(),
-        Feat::new("dimension", "travel", "minecraft:crying_obsidian", "Who Needs a Portal?", "Travel to another dimension by waystone").goal(),
-        Feat::new("company", "travel", "minecraft:lead", "Leash Included", "Bring an animal along on a trip"),
-        Feat::new("plate", "travel", WARP_PLATE, "Mind Your Step", "Let a warp plate send you somewhere"),
-        Feat::new("scroll", "travel", WARP_SCROLL, "Light Reading", "Travel with a scroll"),
-        Feat::new("portal", "scroll", PORTAL_SCROLL, "After You", "Open a portal with a scroll"),
-        Feat::new("tether", "travel", TETHER_FEATHER, "Never Far Apart", "Travel to somebody you are tied to"),
-        Feat::new("memorial", "travel", MEMORIAL_CHARM, "Back for My Things", "Return to where you died"),
+        Feat::tab(way, "Waystones", "Fast travel across a vast world"),
+        Feat::new("found", "root", way, "You Are Here", "Discover your first waystone"),
+        Feat::new("found_10", "found", "minecraft:map", "Well Connected", "Discover 10 waystones"),
+        Feat::new("found_25", "found_10", "minecraft:filled_map", "All Roads Lead There", "Discover 25 waystones").goal(),
+        Feat::new("built", "found", "minecraft:obsidian", "Put It on the Map", "Place a waystone of your own"),
+        Feat::new("travel", "found", "minecraft:ender_pearl", "In the Blink of an Eye", "Fast-travel using a waystone"),
+        Feat::new("far", "travel", "minecraft:leather_boots", "Long Distance", "Travel 5,000 blocks in a single warp").goal(),
+        Feat::new("dimension", "travel", "minecraft:crying_obsidian", "Who Needs a Portal?", "Travel across dimensions with a waystone").goal(),
+        Feat::new("company", "travel", "minecraft:lead", "Leash Included", "Bring a leashed animal along when warping"),
+        Feat::new("plate", "travel", WARP_PLATE, "Mind Your Step", "Teleport using a warp plate"),
+        Feat::new("scroll", "travel", WARP_SCROLL, "Light Reading", "Teleport using a scroll"),
+        Feat::new("portal", "scroll", PORTAL_SCROLL, "After You", "Open a portal using a Portal Scroll"),
+        Feat::new("tether", "travel", TETHER_FEATHER, "Never Far Apart", "Teleport to a player using a Tether Feather"),
+        Feat::new("memorial", "travel", MEMORIAL_CHARM, "Back for My Gear", "Return to your death location"),
     ]
 }
 

@@ -91,9 +91,9 @@ impl Plugin for Landmarks {
     fn enable() -> Result<Landmarks, String> {
         worlds::storage(&["mark/", "mended/", "blessed/", "asleep/"]);
         let config = Config::load()?;
-        permission::declare(ADMIN, "Wake bosses and champions, build seals, look for places, change the plugin's settings", 2)?;
+        permission::declare(ADMIN, "Summon bosses and champions, place seals, locate landmarks, and reload config", 2)?;
         Command::new("landmarks")
-            .description("Your journal of places; for operators also their bosses")
+            .description("Open your Landmarks journal or run admin commands")
             .usage("/landmarks [journal] | boss <name> | champion <name> | seal <boss> | locate <place> | clear | reload")
             .register()?;
         server::schedule(BEAT, BEAT);
@@ -273,35 +273,35 @@ impl Plugin for Landmarks {
                     let at = p.block_pos().next(p.facing()).next(p.facing());
                     let _ = server::set_block(at, FOES[foe].mark.unwrap_or("minecraft:stone"));
                     let _ = server::set_block(at.offset(0, 1, 0), "minecraft:lodestone");
-                    server::reply(&format!("A seal of {} stands at {} {} {}. The first touch of an operator makes it work.", FOES[foe].name, at.x, at.y + 1, at.z));
+                    server::reply(&format!("Placed {} seal at {} {} {}. Interact with it once as an operator to activate.", FOES[foe].name, at.x, at.y + 1, at.z));
                 } else {
                     self.fight.wake(foe, p.block_pos(), &server::online_players());
-                    server::reply(&format!("{} is here.", FOES[foe].name));
+                    server::reply(&format!("Summoned {}.", FOES[foe].name));
                 }
             }
             ["locate", name] => {
                 let Some(place) = places::named(name) else {
-                    server::reply("§cThere is no such place. Tab lists them.");
+                    server::reply("§cUnknown landmark. Use tab-complete to list valid names.");
                     return Outcome::Allow;
                 };
                 let from = sender.player().map_or(Location::new(0.0, 64.0, 0.0), |p| p.location);
                 match find(&from, place) {
-                    Some((x, z)) => server::reply(&format!("{} is at {x:.0} ~ {z:.0}, {:.0} blocks away.", PLACES[place].name, (x - from.x).hypot(z - from.z))),
-                    None => server::reply(&format!("There is no {} anywhere near.", PLACES[place].name)),
+                    Some((x, z)) => server::reply(&format!("{} is at {x:.0} ~ {z:.0} ({:.0} blocks away).", PLACES[place].name, (x - from.x).hypot(z - from.z))),
+                    None => server::reply(&format!("No {} found nearby.", PLACES[place].name)),
                 }
             }
             ["clear"] => {
                 self.fight.search(&server::online_players());
                 let n = self.fight.clear();
-                server::reply(&if n == 1 { "Sent 1 boss back to sleep.".to_string() } else { format!("Sent {n} bosses back to sleep.") });
+                server::reply(&if n == 1 { "Despawned 1 active boss.".to_string() } else { format!("Despawned {n} active bosses.") });
             }
             ["reload"] => match Config::load() {
                 Ok(c) => {
                     self.fight.rules = c.bosses.clone();
                     self.config = c;
-                    server::reply("Read config.toml again. [world] counts from the next start.");
+                    server::reply("Reloaded config.toml. Worldgen settings apply after restart.");
                 }
-                Err(e) => server::reply(&format!("§cNothing changed: {e}")),
+                Err(e) => server::reply(&format!("§cReload failed: {e}")),
             },
             _ => return Outcome::Cancel,
         }
@@ -628,10 +628,10 @@ impl Landmarks {
         let rows = GROUPS.iter().map(|g| {
             let all = in_group(*g);
             let n = all.iter().filter(|i| found.contains(PLACES[**i].id)).count();
-            Card::new("flint_panels:compass", g.title()).item(g.icon()).value(&format!("Found {n} of {}", all.len())).tone(if n == all.len() { Tone::Green } else { Tone::Grey })
+            Card::new("flint_panels:compass", g.title()).item(g.icon()).value(&format!("Discovered {n}/{}", all.len())).tone(if n == all.len() { Tone::Green } else { Tone::Grey })
         });
         let mut panel = Panel::new("Pathfinder", Body::Rows(rows.collect()));
-        panel.note = "Where do you want to go?".into();
+        panel.note = "Choose a landmark category".into();
         self.open(p, panel, None);
     }
 
@@ -640,11 +640,11 @@ impl Landmarks {
         let rows = in_group(g).into_iter().map(|i| {
             let q = &PLACES[i];
             let been = found.contains(q.id);
-            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "You have been to one" } else { "Not seen yet" });
+            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "Discovered" } else { "Undiscovered" });
             card.tone(if been { Tone::Green } else { Tone::Grey }).about(&format!("§6{}", q.size.title())).about(&format!("§7{}", q.about))
         });
         let mut panel = Panel::new(g.title(), Body::Rows(rows.collect()));
-        panel.note = "Pick what the needle looks for".into();
+        panel.note = "Select a landmark to track".into();
         panel.foot = vec![Some(Card::new("flint_panels:left", "Back"))];
         self.open(p, panel, Some(g));
     }
@@ -663,7 +663,7 @@ impl Landmarks {
             (Some(g), Press::Card(n)) => {
                 let Some(place) = in_group(g).get(n).copied() else { return };
                 self.ways.insert(p.id, place);
-                p.send_action_bar(&format!("§6The needle looks for: §e{}", PLACES[place].name));
+                p.send_action_bar(&format!("§6Tracking: §e{}", PLACES[place].name));
                 server::play_sound("minecraft:item.lodestone_compass.lock", p.location, 0.8, 1.2, Some(p.id));
             }
             (Some(_), Press::Foot(_)) => self.show_groups(p),
@@ -701,10 +701,10 @@ fn point(p: &Player, place: usize) {
     let l = &p.location;
     let title = PLACES[place].name;
     if l.dimension != Dimension::Overworld {
-        return p.send_action_bar("§7The needle hangs still. It only knows the overworld.");
+        return p.send_action_bar("§7Pathfinder only works in the Overworld.");
     }
     let Some((x, z)) = find(l, place) else {
-        return p.send_action_bar(&format!("§7The needle finds no {title} anywhere near."));
+        return p.send_action_bar(&format!("§7No {title} found nearby."));
     };
     let away = (x - l.x).hypot(z - l.z);
     if away < 32.0 {
@@ -713,9 +713,9 @@ fn point(p: &Player, place: usize) {
             Group::Under => "below you",
             _ => "right here",
         };
-        p.send_action_bar(&format!("§6{title}§7: it is {where_to}."));
+        p.send_action_bar(&format!("§6{title}§7: {where_to}."));
     } else {
-        p.send_action_bar(&format!("§6{title}§7: §e{away:.0}§7 blocks to the §e{}§7. Sneak to choose another.", places::bearing(x - l.x, z - l.z)));
+        p.send_action_bar(&format!("§6{title}§7: §e{away:.0}§7 blocks §e{}§7 (sneak-use to switch).", places::bearing(x - l.x, z - l.z)));
     }
     let (dx, dz) = towards(l, &Location { x, z, ..*l });
     for k in 1..=8 {

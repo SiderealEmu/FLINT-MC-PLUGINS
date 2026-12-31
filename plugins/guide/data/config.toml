@@ -1,26 +1,25 @@
-# Settings of the Guide plugin. After a change: /plugins reload
+# Guide plugin settings. Run /plugins reload after editing.
 
-# Tell players about the menu the first time they join.
+# Show a welcome message about the menu when a player joins for the first time.
 welcome = true
 
-# Give every player the Menu item once. Without it, /menu item still hands it out.
+# Give each player the Menu item once. Even if false, /menu item still works.
 item = true
 
-# Java's G key ("Quick Actions") and a button in the Escape menu list what the plugins show.
-# A change counts from the next start of the server.
+# Add server menu shortcuts to Java's G key ("Quick Actions") and Escape menu.
+# Requires a server restart to take effect.
 g_key = true
 
-# On Bedrock, an emote opens the main menu. Needs the plugin "emotes". Players can turn it off
-# for themselves with /menu emote off.
+# Allow Bedrock players to open the main menu by using any emote (requires the "emotes" plugin).
+# Players can opt out individually with /menu emote off.
 emote = true
 
-# Tell Bedrock players at the top of the screen when they get an advancement of a plugin, as
-# Java's game does by itself.
+# Show toast notifications on Bedrock when earning plugin advancements (matching Java).
 toasts = true
 
-# Show the spoiler sections. Players still have to open them and say yes to a warning.
+# Include spoiler sections in plugin guides (behind a confirmation warning).
 spoilers = true
 
-# Plugins players do not see in the list, by id: ["essentials"]. Whoever may manage the
-# plugins sees them all.
+# Plugin IDs to hide from regular players (e.g. ["essentials"]).
+# Admins with guide.manage still see all plugins.
 hidden = []

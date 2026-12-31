@@ -99,7 +99,7 @@ impl Skills {
     fn repair(&mut self, p: &Player, mut item: ItemStack) {
         let (Some(m), Some(max)) = (made(&item.id), durability(&item.id)) else { return };
         if item.damage == 0 {
-            p.send_action_bar("§7It is as good as new.");
+            p.send_action_bar("§7This item is already at full durability.");
             return;
         }
         let Some(slot) = hand_slot(p, &item) else { return };
@@ -142,10 +142,10 @@ impl Skills {
                 kept.push(e);
             }
             p.send_message(match (kept.len(), weaker) {
-                (n, false) if n == before => "§aThe magic holds.",
-                (0, _) => "§cThe magic is gone.",
-                (n, _) if n < before => "§eSome of the magic is gone.",
-                _ => "§eSome of the magic got weaker.",
+                (n, false) if n == before => "§aAll enchantments preserved.",
+                (0, _) => "§cAll enchantments were lost.",
+                (n, _) if n < before => "§eSome enchantments were lost.",
+                _ => "§eSome enchantments lost a level.",
             });
             item.enchantments = kept;
         }
@@ -155,7 +155,7 @@ impl Skills {
             return;
         }
         if great {
-            p.send_message("§aA masterful repair!");
+            p.send_message("§aSuper Repair!");
         }
         sound(p, "minecraft:block.anvil.use", 0.5, 1.3);
         self.earn(p, Skill::Repair, m.worth * fixed as f64 / max as f64);
@@ -201,9 +201,9 @@ impl Skills {
         if !book.is_empty() {
             let b = ItemStack::new("minecraft:enchanted_book", 1).components(&format!("{{\"minecraft:stored_enchantments\":{{{}}}}}", book.join(",")));
             let _ = server::drop_item(&b, top.center());
-            p.send_message("§aYou save the magic in a book.");
+            p.send_message("§aExtracted enchantments into a book.");
         } else if !item.enchantments.is_empty() {
-            p.send_message("§7The magic is lost.");
+            p.send_message("§7Failed to extract enchantments.");
         }
         sound(p, "minecraft:entity.item.break", 0.8, 1.0);
         self.earn(p, Skill::Salvage, m.worth * left as f64 * got as f64 / m.count as f64);

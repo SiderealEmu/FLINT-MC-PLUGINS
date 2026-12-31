@@ -530,31 +530,31 @@ fn bar(share: f64) -> String {
 /// What a ship can do, in a few lines.
 fn report(rig: &Rig, hull: &[Block]) -> String {
     let (hot, drives) = flight::supplies(hull.iter());
-    let mut s = format!("Blocks: {}\nWeight: {:.0}\nMost lift: {:.0}", hull.len(), rig.weight, rig.most_lift());
+    let mut s = format!("Blocks: {}\nWeight: {:.0}\nMax lift: {:.0}", hull.len(), rig.weight, rig.most_lift());
     if rig.hot_lift > 0.0 {
-        s += &format!(" (hot air {:.0})", rig.hot_lift);
+        s += &format!(" (hot air: {:.0})", rig.hot_lift);
     }
     if rig.wheels > 0.0 {
-        s += &format!("\nWheels: {:.0}, which carry {:.0}", rig.wheels, rig.wheels * flight::WHEEL_CARRY);
+        s += &format!("\nWheels: {:.0} (capacity: {:.0})", rig.wheels, rig.wheels * flight::WHEEL_CARRY);
     }
     if rig.idle_wheels > 0.0 {
-        s += &format!("\n§6{:.0} of her wheels cannot roll.§r They belong at her very bottom, facing out to her sides.", rig.idle_wheels);
+        s += &format!("\n§6{:.0} wheels can't roll.§r Place Road Wheels on the bottom edge facing outward.", rig.idle_wheels);
     }
     if rig.wheels > 0.0 && !rig.can_fly() {
         s += if rig.weight > rig.wheels * flight::WHEEL_CARRY {
-            "\n\n§6Too heavy for her wheels.§r She will be slow. More wheels carry more."
+            "\n\n§6Too heavy for its wheels.§r Movement will be slow; add more Road Wheels."
         } else {
-            "\n\nShe is too heavy to fly, so she drives on her wheels."
+            "\n\nToo heavy to fly — will drive on Road Wheels."
         };
     } else if !rig.can_fly() {
-        s += "\n\n§cToo heavy to fly.§r She needs a bigger envelope over an ember box, buoystones or upright airscrews. Or give her road wheels and drive.";
+        s += "\n\n§cToo heavy to fly.§r Add a larger Sailcloth envelope above an Ember Box, Buoystones, or vertical Airscrews — or add Road Wheels to drive.";
     } else if rig.hot_lift > 0.0 && hot == 0.0 && rig.stone_lift < rig.weight {
-        s += "\n\n§6The ember boxes are cold.§r Use coal on them before you cast off.";
+        s += "\n\n§6Ember Boxes are unlit.§r Fuel them with coal before launching.";
     }
     if rig.screws() == 0.0 && rig.wheels == 0.0 {
-        s += "\n\nNo airscrews: she will go up and down, and turn a little, but not travel.";
+        s += "\n\nNo Airscrews: can climb, descend, and turn slightly, but cannot cruise.";
     } else if drives == 0.0 {
-        s += "\n\n§6Nothing drives her.§r Fuel a clatter engine or wind a mainspring.";
+        s += "\n\n§6No propulsion.§r Fuel a Clatter Engine or wind a Mainspring.";
     }
     s
 }
@@ -569,9 +569,9 @@ impl Skywright {
 
     fn survey(&self, helm: BlockPos) -> Result<Vec<Block>, String> {
         let found = hull::gather(|c| server::get_block(world::block_at(helm, c))).map_err(|t| match t {
-            Trouble::TooBig => format!("More than {} blocks hang together here. Set chocks where the ship should end.", hull::MAX_BLOCKS),
-            Trouble::TooWide => format!("She reaches more than {} blocks from the helm. Set chocks where the ship should end.", hull::REACH),
-            Trouble::TwoHelms => "There are two helms on this ship. She can only have one.".to_string(),
+            Trouble::TooBig => format!("Too many connected blocks (limit: {}). Place Chocks to separate the craft from the dock.", hull::MAX_BLOCKS),
+            Trouble::TooWide => format!("Craft extends more than {} blocks from the Helm. Place Chocks to separate it from the dock.", hull::REACH),
+            Trouble::TwoHelms => "This craft has more than one Helm. Remove the extra one.".to_string(),
         })?;
         Ok(found
             .into_iter()
@@ -584,7 +584,7 @@ impl Skywright {
 
     fn ask_launch(&mut self, p: &Player, helm: BlockPos) {
         if !p.has_permission(FLY) {
-            p.send_message("§cYou may not fly ships here (that takes the permission skywright.fly).");
+            p.send_message("§cYou don't have permission to fly airships (requires skywright.fly).");
             return;
         }
         let hull = match self.survey(helm) {
@@ -592,11 +592,11 @@ impl Skywright {
             Err(e) => return p.send_message(&format!("§c{e}")),
         };
         if hull.len() < 2 {
-            p.send_message("§7This helm steers nothing yet. Build a ship onto it.");
+            p.send_message("§7This Helm isn't attached to a craft yet. Build an airship around it.");
             return;
         }
         let rig = Rig::of(&hull);
-        let form = Form::menu("Ready to cast off?", &report(&rig, &hull)).button("Cast off").button("Not yet");
+        let form = Form::menu("Ready to launch?", &report(&rig, &hull)).button("Launch").button("Cancel");
         if let Ok(f) = panels::show_form(p, &form) {
             self.forms.insert(f, Asked::Launch(helm));
         }
@@ -605,14 +605,14 @@ impl Skywright {
     /// Casts a ship off, by a player at her helm or (`by`: none) by a harbour bell.
     fn launch(&mut self, by: Option<&Player>, helm: BlockPos) -> Result<(), String> {
         if id(&server::get_block(helm)) != blocks::HELM {
-            return Err("The helm is gone.".into());
+            return Err("The Helm is missing.".into());
         }
         let mut hull = self.survey(helm)?;
         if hull.iter().any(|b| !server::is_loaded(world::block_at(helm, b.at))) {
-            return Err("Part of the ship is too far away.".into());
+            return Err("Part of the craft is in unloaded chunks.".into());
         }
         if by.is_none() && (hull.len() < 2 || !Rig::of(&hull).can_go()) {
-            return Err("She can neither fly nor roll.".into());
+            return Err("This craft can neither fly nor roll.".into());
         }
         for b in &mut hull {
             // (Turned on the ground, one of Powderkeg's guns shows only a speck where its models stand.)
@@ -628,8 +628,8 @@ impl Skywright {
         let berth = store::spot(&helm);
         let name = match (self.marks.get(&berth).filter(|n| !n.is_empty()), by) {
             (Some(name), _) => name.clone(),
-            (None, Some(p)) => format!("{}'s ship", p.name),
-            (None, None) => "A nameless ship".to_string(),
+            (None, Some(p)) => format!("{}'s Airship", p.name),
+            (None, None) => "Unnamed Airship".to_string(),
         };
         // Written down first: whatever happens next, the blocks are not lost.
         let mut berths = vec![Berth { helm: [helm.x, helm.y, helm.z], quarters: 0 }];
@@ -679,7 +679,7 @@ impl Skywright {
             Some((_, seat)) if server::mount(who.id, seat).is_ok() => {
                 free.remove(0);
             }
-            _ => who.send_message("§6You are aboard. §7She has no free bench for you, so mind the edge."),
+            _ => who.send_message("§6You're aboard. §7No free Crew Bench available — watch your step near the edge."),
         };
         if let Some(p) = by {
             board(p);
@@ -697,8 +697,8 @@ impl Skywright {
             if ship.rig.wheels > 0.0 {
                 advancements::give(p, "cart");
             }
-            let rises = if ship.rig.can_fly() { ", jump climbs, sprint sinks" } else { "" };
-            p.send_message(&format!("§6Cast off! §7Forward and back drive her, left and right turn her{rises}. Use the helm or /ship dock to put her down; sneaking lets go of the helm."));
+            let rises = if ship.rig.can_fly() { ", Jump to climb, Sprint to descend" } else { "" };
+            p.send_message(&format!("§6Launched! §7Move forward/back for throttle, left/right to steer{rises}. Right-click the Helm or run /ship dock to land; sneak to leave the Helm."));
         }
         self.ships.push(ship);
         self.open.clear();
@@ -710,7 +710,7 @@ impl Skywright {
     /// Makes the ship on a helm ready to go (`/ship ready`): a name, and full fires.
     fn ready(&mut self, helm: BlockPos, name: &str) -> Result<String, String> {
         if id(&server::get_block(helm)) != blocks::HELM {
-            return Err("There is no helm.".into());
+            return Err("No Helm found at that position.".into());
         }
         let mut hull = self.survey(helm)?;
         for b in hull.iter_mut().filter(|b| matches!(id(&b.state), blocks::EMBER_BOX | blocks::CLATTER_ENGINE)) {
@@ -778,8 +778,8 @@ impl Skywright {
     /// What `/ship scrap <name>` answers.
     fn scrapped(&mut self, name: &str) -> String {
         match self.scrap(name) {
-            (n, 0) => format!("§7{n} ships called {name} are gone."),
-            (n, far) => format!("§7{n} ships called {name} are gone, {far} docked too far away."),
+            (n, 0) => format!("§7Removed {n} airship(s) named {name}."),
+            (n, far) => format!("§7Removed {n} airship(s) named {name} ({far} docked in unloaded chunks)."),
         }
     }
 
@@ -790,7 +790,7 @@ impl Skywright {
         self.ships[i].lift(usize::MAX);
         let ship = &self.ships[i];
         if !ship.awake() {
-            return Err("She is too far away.".into());
+            return Err("The airship is in unloaded chunks.".into());
         }
         let quarters = (ship.motion.yaw / 90.0).round() as i32;
         let square = quarters as f64 * 90.0;
@@ -812,7 +812,7 @@ impl Skywright {
             .into_iter()
             .map(spots)
             .find(fits)
-            .ok_or("There is no room for her here. Docking turns her square to the world, so she needs some space around her.")?;
+            .ok_or("Not enough room to dock here. Docking aligns the craft to the block grid, so make sure there is clear space around it.")?;
 
         let mut ship = self.ships.remove(i);
         // The helm is cell 0 of the hull, wherever it is in the list.
@@ -958,7 +958,7 @@ impl Skywright {
             ship.course = None;
             store::set_course(ship.id, None);
             if let Some(who) = pilot {
-                server::send_message(who, &format!("§6You have the helm of {}. §7She goes where you steer her now; use the helm or /ship dock to put her down.", ship.name));
+                server::send_message(who, &format!("§6Taking manual control of {}. §7Right-click the Helm or run /ship dock to land.", ship.name));
             }
         }
         let helm = orders::follow(ship.working(), ship.motion.pos[1], helm);

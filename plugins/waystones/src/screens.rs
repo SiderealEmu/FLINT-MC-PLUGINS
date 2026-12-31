@@ -194,7 +194,7 @@ impl Waystones {
                 if let Via::Stone(s) = via {
                     // They may have walked off with the page open.
                     if p.location.distance(&pos(s).center()) > 9.0 {
-                        p.send_message("§cYou are too far from the stone.");
+                        p.send_message("§cYou're too far from the waystone.");
                         return;
                     }
                 }
@@ -210,7 +210,7 @@ impl Waystones {
                 self.show_list(p, v);
             }
             Act::Search(v) => {
-                let f = Form::input("Find a place").text("Part of its name", "home", &v.query).submit("Search");
+                let f = Form::input("Search Waystones").text("Name", "home", &v.query).submit("Search");
                 self.ask(p, &f, Ask::Search(v));
             }
             Act::Detail(id, v) => self.show_detail(p, id, v),
@@ -242,7 +242,7 @@ impl Waystones {
             Act::Guest(id, uuid, name, welcome) if self.may_edit(p, id) => {
                 self.store.set_guest(id, &uuid, &name, welcome);
                 if let Some(q) = server::player_by_uuid(&uuid).filter(|_| welcome) {
-                    q.send_message(&format!("§7{} lets you use the waystone §b{}§7.", p.name, self.dest_name(&Dest::Point(id))));
+                    q.send_message(&format!("§7{} granted you access to waystone §b{}§7.", p.name, self.dest_name(&Dest::Point(id))));
                 }
                 self.show_guests(p, id);
             }
@@ -274,7 +274,7 @@ impl Waystones {
                 self.store.change(id, |s| s.power = s.power.next());
                 self.show_settings(p, id);
             }
-            _ => p.send_message("§cThat is not yours to change."),
+            _ => p.send_message("§cYou don't have permission to edit this waystone."),
         }
     }
 
@@ -318,13 +318,13 @@ impl Waystones {
         let edge = all.iter().map(|(q, _)| far(q)).filter(|d| d.is_finite()).fold(1.0, f64::max);
         let mut page = Page { dial: true, ..Page::default() };
         if v.places == Places::Known && !v.edit && v.via != Via::PortalScroll && self.store.memorials.contains_key(&p.uuid) {
-            page.rows.push(entry("soul", "§dWhere you died", Act::Go(Dest::Memorial, v.via.clone())).item(content::MEMORIAL_CHARM).value("§7Free, and only once"));
+            page.rows.push(entry("soul", "§dDeath Location", Act::Go(Dest::Memorial, v.via.clone())).item(content::MEMORIAL_CHARM).value("§7Free, one-time use"));
         }
         for (q, k) in &all {
             let dest = Dest::Point(q.id);
             let price = self.price(p, &dest, &v.via);
             let d = far(q);
-            let away = if d.is_finite() { format!("{} blocks", d.round()) } else { dim_name(q.at.0).to_string() };
+            let away = if d.is_finite() { format!("{}m", d.round()) } else { dim_name(q.at.0).to_string() };
             let mark = if k.favourite { "§e* " } else { "" };
             let color = if k.hidden { "§8" } else if let Part::Share { color, .. } = q.part { DYES[color as usize].2 } else { "§b" };
             let detail = Act::Detail(q.id, View { row: page.rows.len(), ..v.clone() });
@@ -345,29 +345,29 @@ impl Waystones {
                     e = e.about("§bGlobal");
                 }
                 if k.hidden {
-                    e = e.about("§8Hidden from your list");
+                    e = e.about("§8Hidden");
                 }
             }
             e.alt = Some(detail);
             page.rows.push(e);
         }
-        let by = ["by name", "nearest first", "last used first"][sort as usize];
+        let by = ["A–Z", "Nearest", "Recent"][sort as usize];
         if total > 0 || v.edit {
-            let e = if v.edit { entry("right", "Done", Act::List(View { edit: false, row: 0, ..v.clone() })).tone(Tone::Green) } else { entry("list", "Edit list", Act::List(View { edit: true, row: 0, ..v.clone() })) };
-            page.foot.push(e.about("§7Favourites, and what the list hides"));
+            let e = if v.edit { entry("right", "Done", Act::List(View { edit: false, row: 0, ..v.clone() })).tone(Tone::Green) } else { entry("list", "Edit List", Act::List(View { edit: true, row: 0, ..v.clone() })) };
+            page.foot.push(e.about("§7Manage favorites and hidden waystones"));
         }
         if let Some(id) = here.filter(|&id| self.may_edit(p, id)) {
-            page.foot.push(entry("gear", "Settings", Act::Settings(id)).about("§7Of this stone"));
+            page.foot.push(entry("gear", "Settings", Act::Settings(id)).about("§7Configure this waystone"));
         }
         if total > 1 {
-            page.tabs.push(entry("sort", "Sort", Act::Sort(View { row: 0, ..v.clone() })).about(&format!("§7Now {by}")));
+            page.tabs.push(entry("sort", "Sort", Act::Sort(View { row: 0, ..v.clone() })).about(&format!("§7Sort: {by}")));
         }
         if dims.len() > 1 || v.dim.is_some() {
             let next = match v.dim {
                 None => dims.first().copied(),
                 Some(d) => dims.iter().copied().find(|&n| n > d),
             };
-            let e = entry("compass", "Another dimension", Act::List(View { dim: next, row: 0, ..v.clone() }));
+            let e = entry("compass", "Dimension", Act::List(View { dim: next, row: 0, ..v.clone() }));
             page.tabs.push(e.tone(if v.dim.is_some() { Tone::Blue } else { Tone::Grey }));
         }
         if total > 8 || !v.query.is_empty() {
@@ -376,25 +376,25 @@ impl Waystones {
         }
         if page.rows.is_empty() {
             let (title, more) = if total > 0 {
-                ("Nothing has that name".into(), "Search for another one")
+                ("No matching waystones".into(), "Try another search")
             } else if let Places::Share(c) = v.places {
-                (format!("No other {} one", DYES[c as usize].1.to_lowercase()), "Put up a second stone")
+                (format!("No other {} sharestones", DYES[c as usize].1.to_lowercase()), "Place a second one to link them")
             } else {
-                ("None found yet".into(), "Look in a village")
+                ("No waystones discovered".into(), "Explore villages or craft one")
             };
             page.rows.push(entry("info", &format!("§f{title}"), Act::Nothing).value(&format!("§7{more}")).tone(Tone::Dark));
         }
         let shown = v.dim.map_or("All dimensions", dim_name);
         page.note = match (total, v.query.as_str()) {
             (0, _) => String::new(),
-            (_, "") => format!("§7{shown}, {by}"),
+            (_, "") => format!("§7{shown} · {by}"),
             (_, q) => format!("§7Search: §f{q}"),
         };
         page.title = match (&v.via, here) {
-            _ if v.edit => "YOUR PLACES".into(),
-            (Via::PortalScroll, _) => "OPEN A PORTAL TO".into(),
+            _ if v.edit => "EDIT WAYSTONES".into(),
+            (Via::PortalScroll, _) => "OPEN PORTAL TO".into(),
             (_, Some(id)) => self.store.points[&id].name.clone(),
-            _ => "WHERE TO?".into(),
+            _ => "WAYSTONES".into(),
         };
         self.show_at(p, page, v.row);
     }
@@ -404,18 +404,18 @@ impl Waystones {
         let k = self.store.known(&p.uuid, id).unwrap_or_default();
         let dest = Dest::Point(id);
         let price = self.price_text(self.price(p, &dest, &v.via));
-        let owner = if q.owner_name.is_empty() { "nobody" } else { &q.owner_name };
+        let owner = if q.owner_name.is_empty() { "None" } else { &q.owner_name };
         let mut rows = vec![
-            entry("go", "Go there", Act::Go(dest, v.via.clone())).value(&format!("§7{price}")).tone(Tone::Green),
-            entry("star", if k.favourite { "No longer a favourite" } else { "Make it a favourite" }, Act::Favourite(id, v.clone()))
-                .value("§7Favourites come first")
+            entry("go", "Teleport", Act::Go(dest, v.via.clone())).value(&format!("§7{price}")).tone(Tone::Green),
+            entry("star", if k.favourite { "Remove Favorite" } else { "Add Favorite" }, Act::Favourite(id, v.clone()))
+                .value("§7Pinned to top of list")
                 .tone(if k.favourite { Tone::Gold } else { Tone::Grey }),
-            entry(if k.hidden { "eye" } else { "hide" }, if k.hidden { "Show it in the list" } else { "Hide it from the list" }, Act::Hide(id, v.clone())).value("§7Only for you"),
+            entry(if k.hidden { "eye" } else { "hide" }, if k.hidden { "Unhide" } else { "Hide" }, Act::Hide(id, v.clone())).value("§7Only affects your list"),
         ];
         if self.may_edit(p, id) {
-            rows.push(entry("gear", "Settings", Act::Settings(id)).value("§7Name, visitors and effects"));
+            rows.push(entry("gear", "Settings", Act::Settings(id)).value("§7Name, access, and effects"));
         }
-        rows.push(entry("people", &format!("{} {owner}", if q.natural { "Found by" } else { "Owned by" }), Act::Nothing).value(&format!("§7At {} {} {}", q.at.1, q.at.2, q.at.3)).tone(Tone::Dark));
+        rows.push(entry("people", &format!("{} {owner}", if q.natural { "Discovered by" } else { "Owner:" }), Act::Nothing).value(&format!("§7{}, {}, {}", q.at.1, q.at.2, q.at.3)).tone(Tone::Dark));
         self.show(p, Page { title: q.name, note: format!("§7{}", dim_name(q.at.0)), rows, foot: vec![entry("left", "Back", Act::List(v))], ..Page::default() });
     }
 
@@ -427,7 +427,7 @@ impl Waystones {
             .filter_map(|id| self.store.points.get(id).filter(|q| !q.packed))
             .map(|q| place(q, &format!("§b{}", q.name), Act::Go(Dest::Point(q.id), Via::Plate(plate.at))).value(&format!("§7{}", dim_name(q.at.0))))
             .collect();
-        self.show(p, Page { title: "WHERE TO?".into(), dial: true, rows, ..Page::default() });
+        self.show(p, Page { title: "CHOOSE DESTINATION".into(), dial: true, rows, ..Page::default() });
     }
 
     // ----- settings -----
@@ -440,37 +440,37 @@ impl Waystones {
     pub fn show_settings(&mut self, p: &Player, id: i64) {
         let Some(s) = self.store.points.get(&id).cloned() else { return };
         if !self.may_edit(p, id) {
-            p.send_message(&format!("§b{}§7 {}.", s.name, if s.natural { "belongs to nobody".into() } else { format!("belongs to {}", s.owner_name) }));
+            p.send_message(&format!("§b{}§7 {}.", s.name, if s.natural { "has no owner".into() } else { format!("is owned by {}", s.owner_name) }));
             return;
         }
         let mut rows = vec![entry("tag", "Rename", Act::Rename(id)).value(&format!("§b{}", s.name))];
         if matches!(s.part, Part::Way { .. }) {
-            rows.push(entry("lock", "Who may come here", Act::Access(id)).value(s.access.title()));
+            rows.push(entry("lock", "Access", Act::Access(id)).value(s.access.title()));
             if s.access == Access::Private {
                 let n = self.store.guests.get(&id).map_or(0, |g| g.len());
-                rows.push(entry("people", "Invited players", Act::Guests(id)).value(&format!("§7{n} invited")));
+                rows.push(entry("people", "Invited Players", Act::Guests(id)).value(&format!("§7{n} invited")));
             }
         }
         if s.part == Part::Plate {
-            rows.push(entry("list", "With several shards", Act::PickMode(id)).value(&format!("§7{}", s.pick.title())));
+            rows.push(entry("list", "Selection Mode", Act::PickMode(id)).value(&format!("§7{}", s.pick.title())));
             rows.push(entry("power", "Redstone", Act::PowerMode(id)).value(&format!("§7{}", s.power.title())));
             for (n, to) in s.shards.iter().enumerate() {
                 let to = self.dest_name(&Dest::Point(*to));
-                rows.push(entry("go", &format!("§dTo {to}"), Act::TakeShard(id, n)).item(content::ATTUNED_SHARD).value("§7Take the shard out"));
+                rows.push(entry("go", &format!("§dTo {to}"), Act::TakeShard(id, n)).item(content::ATTUNED_SHARD).value("§7Click to remove shard"));
             }
         }
         for (n, m) in s.mods.iter().enumerate() {
-            let what = content::modifier(m).map_or("nothing", |m| m.1);
-            rows.push(entry("star", &format!("§a{what}§7 on arrival"), Act::TakeMod(id, n)).item(m).value("§7Take it out"));
+            let what = content::modifier(m).map_or("none", |m| m.1);
+            rows.push(entry("star", &format!("§a{what}§7 on arrival"), Act::TakeMod(id, n)).item(m).value("§7Click to remove"));
         }
         let help = |rows: &mut Vec<Entry>, title: &str, short: &str, long: &[&str]| {
             let e = entry("info", title, Act::Nothing).value(&format!("§7{short}")).tone(Tone::Dark);
             rows.push(if p.edition == Edition::Java { long.iter().fold(e, |e, l| e.about(&format!("§7{l}"))) } else { e });
         };
         if s.part == Part::Plate {
-            help(&mut rows, "Say where it leads", "Use an attuned shard on it", &[]);
+            help(&mut rows, "Add Destination", "Use an Attuned Shard on this plate", &[]);
         }
-        help(&mut rows, "Effects for who arrives", "Sneak and use an item on it", &["A feather: slow falling", "Sugar: speed, and so on"]);
+        help(&mut rows, "Arrival Effects", "Sneak-use a modifier item on it", &["Feather: Slow Falling", "Sugar: Speed, and more"]);
         self.show_at(p, Page { title: s.name, note: format!("§7{}", s.part.title()), rows, ..Page::default() }, self.row);
     }
 
@@ -481,15 +481,15 @@ impl Waystones {
         let mut list: Vec<(&String, &String)> = guests.iter().collect();
         list.sort_by_key(|(_, name)| name.to_lowercase());
         for (uuid, name) in list {
-            rows.push(entry("people", &format!("§a{name}"), Act::Guest(id, uuid.clone(), name.clone(), false)).value("§7Take the invitation back").tone(Tone::Green));
+            rows.push(entry("people", &format!("§a{name}"), Act::Guest(id, uuid.clone(), name.clone(), false)).value("§7Click to revoke access").tone(Tone::Green));
         }
         for q in server::online_players() {
             if s.owner.as_deref() != Some(&q.uuid) && !guests.contains_key(&q.uuid) {
-                rows.push(entry("plus", &format!("§f{}", q.name), Act::Guest(id, q.uuid, q.name, true)).value("§7Invite"));
+                rows.push(entry("plus", &format!("§f{}", q.name), Act::Guest(id, q.uuid, q.name, true)).value("§7Click to invite"));
             }
         }
         if rows.is_empty() {
-            rows.push(entry("info", "Nobody to invite", Act::Nothing).value("§7No one else is online").tone(Tone::Dark));
+            rows.push(entry("info", "No players to invite", Act::Nothing).value("§7No other players online").tone(Tone::Dark));
         }
         let page = Page { title: "INVITED PLAYERS".into(), note: format!("§7{}", s.name), rows, foot: vec![entry("left", "Back", Act::Settings(id))], ..Page::default() };
         self.show_at(p, page, self.row);
@@ -508,7 +508,7 @@ impl Waystones {
 
     pub fn ask_name(&mut self, p: &Player, id: i64, first: bool) {
         let Some(s) = self.store.points.get(&id) else { return };
-        let field = FormField::Text(TextField { label: "Name".into(), placeholder: "A name for this place".into(), initial: s.name.clone(), max_length: 32 });
+        let field = FormField::Text(TextField { label: "Name".into(), placeholder: "Enter waystone name".into(), initial: s.name.clone(), max_length: 32 });
         let mut form = Form::input(&s.part.title());
         if let Form::Input(f) = &mut form {
             f.fields.push(field);
@@ -517,7 +517,7 @@ impl Waystones {
     }
 
     pub fn ask_tether(&mut self, to: &Player, from: &Player) {
-        let f = Form::confirm("Tether Feather", &format!("{} offers to tie a feather between you. Each of you can then go to the other at any time.", from.name), "Accept", "Refuse");
+        let f = Form::confirm("Tether Feather", &format!("{} wants to link a Tether Feather with you. Either of you will be able to teleport to the other at any time.", from.name), "Accept", "Decline");
         self.ask(to, &f, Ask::Tether { uuid: from.uuid.clone(), name: from.name.clone() });
     }
 
@@ -550,27 +550,27 @@ impl Waystones {
                     self.announce(id, false);
                 }
                 if name != old || first {
-                    p.send_message(&format!("§7This place is called §b{name}§7."));
+                    p.send_message(&format!("§7Waystone named §b{name}§7."));
                 }
             }
             Ask::Tether { uuid, name } => {
                 let Some(from) = server::player_by_uuid(&uuid) else {
-                    p.send_message(&format!("§c{name} has left."));
+                    p.send_message(&format!("§c{name} is no longer online."));
                     return;
                 };
                 if !panels::confirmed(&response) {
-                    from.send_message(&format!("§7{} does not want to be tied to you.", p.name));
+                    from.send_message(&format!("§7{} declined your tether request.", p.name));
                     return;
                 }
                 if !use_up(from.id, content::TETHER_FEATHER, Some(("ws_tether", crate::plugin::UNMARKED))) {
-                    p.send_message(&format!("§c{name} no longer holds the feather."));
+                    p.send_message(&format!("§c{name} no longer has the Tether Feather."));
                     return;
                 }
                 match self.store.add_tether((&from.uuid, &from.name), (&p.uuid, &p.name)) {
                     Ok(id) => {
                         for (who, other) in [(&from, p), (p, &from)] {
-                            let _ = who.give_stack(&crate::data::put(ItemStack::new(content::TETHER_FEATHER, 1), &[("ws_tether", id)]).lore(&format!("§7Leads to §b{}", other.name)));
-                            who.send_message(&format!("§dYou and {} are tied. Use the feather to go to them.", other.name));
+                            let _ = who.give_stack(&crate::data::put(ItemStack::new(content::TETHER_FEATHER, 1), &[("ws_tether", id)]).lore(&format!("§7Linked to §b{}", other.name)));
+                            who.send_message(&format!("§dTether linked with {}. Use the feather to teleport to them.", other.name));
                         }
                     }
                     Err(e) => flint_plugin::error!("a tether could not be kept: {e}"),

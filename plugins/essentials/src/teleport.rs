@@ -55,7 +55,7 @@ impl Essentials {
     /// sets. `what` is said when they leave: `home`, `spawn`.
     pub fn go(&mut self, p: &Player, to: Location, what: &str) -> Res {
         if to.dimension != p.location.dimension && !self.cfg.teleport.between_dimensions && !p.has_permission("essentials.teleport.dimensions") {
-            return Err("You may not teleport between dimensions".into());
+            return Err("You don't have permission to teleport between dimensions.".into());
         }
         self.teleport_ready(p)?;
         let to = self.checked(p, to)?;
@@ -65,7 +65,7 @@ impl Essentials {
             self.arrive(p, to, what);
             return Ok(());
         }
-        p.send_message(&format!("§6Teleporting in §e{}§6. Don't move", duration(delay)));
+        p.send_message(&format!("§6Teleporting in §e{}§6. Don't move.", duration(delay)));
         let due = server::current_tick() + delay as u64 * 20;
         self.pending.push(Pending { uuid: p.uuid.clone(), to, from: p.location, due, what: what.into() });
         Ok(())
@@ -74,7 +74,7 @@ impl Essentials {
     fn teleport_ready(&self, p: &Player) -> Res {
         let left = self.online.get(&p.uuid).and_then(|s| s.cooldowns.get("#teleport")).map_or(0, |t| t - now());
         if left > 0 && !p.has_permission("essentials.bypass.teleport-cooldown") {
-            return Err(format!("Wait {} before teleporting again", duration(left)).into());
+            return Err(format!("You must wait {} before teleporting again.", duration(left)).into());
         }
         Ok(())
     }
@@ -84,7 +84,7 @@ impl Essentials {
         if !self.careful(p) {
             return Ok(to);
         }
-        world::safe_near(to).ok_or_else(|| "It is not safe there".into())
+        world::safe_near(to).ok_or_else(|| "No safe location found at the destination.".into())
     }
 
     /// Whether a place must be safe for this player.
@@ -114,7 +114,7 @@ impl Essentials {
                 Some(to) => p.teleport(to),
                 None => {
                     p.teleport(x.from);
-                    p.send_message("§cIt is not safe there");
+                    p.send_message("§cDestination was unsafe; returned you to your previous location.");
                 }
             }
         }
@@ -145,7 +145,7 @@ impl Essentials {
     pub fn hurt(&mut self, p: &Player) {
         if self.pending.iter().any(|x| x.uuid == p.uuid) {
             self.pending.retain(|x| x.uuid != p.uuid);
-            p.send_message("§cTeleport cancelled: you were hurt");
+            p.send_message("§cTeleport cancelled because you took damage.");
         }
     }
 
@@ -156,7 +156,7 @@ impl Essentials {
             let l = p.location;
             let moved = (l.x - x.from.x).abs().max((l.z - x.from.z).abs()) > 0.3 || (l.y - x.from.y).abs() > 1.0 || l.dimension != x.from.dimension;
             if moved && !p.has_permission("essentials.bypass.teleport-move") {
-                p.send_message("§cTeleport cancelled: you moved");
+                p.send_message("§cTeleport cancelled because you moved.");
             } else if x.due <= tick {
                 self.arrive(&p, x.to, &x.what);
             } else {
@@ -171,20 +171,20 @@ impl Essentials {
     pub fn ask(&mut self, ctx: &Ctx, to: &Player, here: bool) -> Res {
         let p = ctx.me()?.clone();
         if p.uuid == to.uuid {
-            return Err("That is you".into());
+            return Err("You can't send a teleport request to yourself.".into());
         }
-        let Some(s) = self.online.get(&to.uuid) else { return Err("They are not online".into()) };
+        let Some(s) = self.online.get(&to.uuid) else { return Err("That player is not online.".into()) };
         let name = self.display(to);
         if s.user.tp_off && !ctx.may("tptoggle.exempt") {
-            return Err(format!("{name}§c does not take teleport requests").into());
+            return Err(format!("{name}§c has teleport requests disabled.").into());
         }
         if s.user.ignores.contains(&p.uuid) {
             // They are not told why.
-            ctx.say(format!("§6Request sent to §e{name}"));
+            ctx.say(format!("§6Teleport request sent to §e{name}§6."));
             return Ok(());
         }
         if s.user.tp_auto && !here && s.user.jail.is_none() {
-            ctx.say(format!("§e{name}§6 takes every request"));
+            ctx.say(format!("§e{name}§6 has auto-accept enabled; teleporting..."));
             return self.go(&p, to.location, &name);
         }
         let until = now() + self.cfg.teleport.request_timeout;
@@ -192,17 +192,17 @@ impl Essentials {
         let s = self.online.get_mut(&to.uuid).unwrap();
         s.requests.retain(|r| r.from != p.uuid);
         s.requests.push(Request { from: p.uuid.clone(), name: p.name.clone(), here, until });
-        to.send_message(&if here { format!("§e{asker}§6 asks you to teleport to them") } else { format!("§e{asker}§6 asks to teleport to you") });
+        to.send_message(&if here { format!("§e{asker}§6 has requested that you teleport to them.") } else { format!("§e{asker}§6 has requested to teleport to you.") });
         self.answer_buttons(to, &p.name);
         to.play_sound("minecraft:block.note_block.pling");
-        ctx.say(format!("§6Request sent to §e{name}§6. §e/tpacancel§6 takes it back"));
+        ctx.say(format!("§6Teleport request sent to §e{name}§6. Use §e/tpacancel§6 to cancel."));
         Ok(())
     }
 
     /// "Accept" and "Deny" to click on Java, the commands to type on Bedrock.
     fn answer_buttons(&self, to: &Player, asker: &str) {
         if to.edition == Edition::Bedrock {
-            to.send_message(&format!("§6Type §a/tpaccept {asker}§6 or §c/tpdeny {asker}"));
+            to.send_message(&format!("§6Type §a/tpaccept {asker}§6 to accept or §c/tpdeny {asker}§6 to deny."));
             return;
         }
         let button = |label: &str, col: &str, cmd: &str| {
@@ -225,10 +225,10 @@ impl Essentials {
 
     pub fn go_random(&mut self, p: &Player) -> Res {
         if self.random.iter().any(|r| r.uuid == p.uuid) {
-            return Err("Already looking for a place".into());
+            return Err("Already searching for a random teleport location.".into());
         }
         let d = p.location.dimension;
-        p.send_action_bar("§6Looking for a safe place...");
+        p.send_action_bar("§6Searching for a safe location...");
         let r = self.pick(Random { uuid: p.uuid.clone(), dim: d, at: (0, 0), tries: 0, since: 0 });
         self.random.push(r);
         Ok(())
@@ -261,7 +261,7 @@ impl Essentials {
             let place = y.map(|y| Location { dimension: r.dim, x: r.at.0 as f64 + 0.5, y: y as f64, z: r.at.1 as f64 + 0.5, yaw: p.location.yaw, pitch: 0.0 });
             match place {
                 Some(to) if p.location.dimension == r.dim => {
-                    if let Err(f) = self.go(&p, to, "somewhere new") {
+                    if let Err(f) = self.go(&p, to, "a random location") {
                         Self::fail(&Ctx::player(&p), f, "");
                     } else if self.cfg.random_teleport.cooldown > 0 {
                         let until = now() + self.cfg.random_teleport.cooldown;
@@ -275,7 +275,7 @@ impl Essentials {
                     self.random.push(next);
                 }
                 _ => {
-                    p.send_message("§cFound no safe place. Try again");
+                    p.send_message("§cCouldn't find a safe location. Try again.");
                 }
             }
         }

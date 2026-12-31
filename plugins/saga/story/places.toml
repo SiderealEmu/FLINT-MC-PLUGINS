@@ -2,37 +2,37 @@
 
 [[chapter]]
 title = "A Name Written Down"
-about = "I woke on a hillside with nothing, not even a name. There was smoke on the wind."
+about = "I woke on a hillside with nothing, not even my own name. Smoke is drifting on the wind."
 [[chapter]]
 title = "What Walks at Night"
-about = "The dead around here have their work clothes on. Nobody can tell me who they were."
+about = "The dead out here still wear their work clothes, and no one can say who they were."
 [[chapter]]
 title = "The Wheel Turns"
-about = "There are old machines about that still run. And an engineer who shouts at them."
+about = "Old Wayfarer machines are still running in the hills, along with an engineer determined to figure them out."
 [[chapter]]
 title = "The Nine"
-about = "Nine people let themselves be sealed in, to keep the Quiet asleep. It's waking up."
+about = "Nine people had themselves sealed away to keep the Quiet asleep. Now it is stirring."
 [[chapter]]
 title = "Old Roads"
-about = "Snow one way, sand the other. Two more Keepers. Tobin has packed sandwiches."
+about = "Snow to one side, desert to the other, and two more Keepers waiting at the end of the road."
 [[chapter]]
 title = "Wings"
-about = "One of them is up in the sky. So we need a ship, and somebody mad enough to fly it."
+about = "The next Keeper waits above the clouds. We need an airship and a captain willing to fly it."
 [[chapter]]
 title = "Below the Fire"
-about = "Three people carried a name down into the Nether to burn it. They're still down there."
+about = "Three people carried a name down into the Nether to burn it. They never came back out."
 [[chapter]]
 title = "The Drowned Choir"
-about = "The sea sings at night. Petrik says it never used to, and he wants it to stop."
+about = "The sea has started singing at night. Petrik says it never used to, and he wants it silenced."
 [[chapter]]
 title = "The King and the Eye"
-about = "Two to go. One is under a mountain. The other one has been watching me since I woke up."
+about = "Two left. One sleeps beneath a mountain, and the other has been watching me since the day I woke up."
 [[chapter]]
 title = "The Long Night"
-about = "The book's gone, and so is Corvin. And it's awake now."
+about = "The book is gone, Corvin is gone, and the Quiet is awake."
 [[chapter]]
 title = "Where Names Go"
-about = "He went to the end of everything. So that's where I'm going."
+about = "He went to the end of everything. That is where I have to follow."
 
 [[site]]
 id = "bell1"
@@ -102,37 +102,37 @@ id = "drill"
 name = "Brannoc's Drill"
 at = "hearth"
 waves = ["minecraft:zombie*3", "minecraft:zombie*3 minecraft:skeleton*2", "minecraft:husk*4 minecraft:skeleton*2"]
-calls = ["Three of them! Keep your feet moving!", "Bows at the back. Close in, or find a wall!", "Last lot. Show me the roll!"]
+calls = ["Three of them! Keep your feet moving!", "Archers in the back. Close the gap or take cover!", "Last wave. Use that roll!"]
 [[stand]]
 id = "starred"
 name = "The One with the Star"
 at = "site:cold_camp"
 waves = ["minecraft:zombie*4", "starred:gravedigger:1 minecraft:zombie*2"]
-calls = ["Something's moving between the tents.", "A big one, with a spade. He's still digging."]
+calls = ["Something is moving between the tents.", "A big one with a spade. He's still digging."]
 [[stand]]
 id = "first_hush"
 name = "The First Hush"
 at = "hearth"
 waves = ["saga:hushed*4", "saga:hushed*5 saga:hushed_archer*2", "saga:hushed*4 saga:hushed_archer*2 saga:herald"]
-calls = ["What's that? Who's that by the trees?", "They haven't got faces. They haven't got FACES!", "That one's talking. Why can't I hear it talking?"]
+calls = ["Hold on, who's out by the treeline?", "They don't have faces! None of them have faces!", "That one's mouth is moving, so why can't I hear a sound?"]
 [[stand]]
 id = "camp_hush"
 name = "The Camp on the Hill"
 at = "site:hill_camp"
 waves = ["saga:hushed*5", "saga:hushed*5 saga:hushed_archer*3", "saga:herald saga:hushed*4"]
-calls = ["The fire is burning, and it makes no sound.", "More of them, out of the grass.", "A Herald. It's pointing at you."]
+calls = ["The campfire is burning, completely silent.", "More of them coming through the grass.", "A Herald. It's pointing straight at you."]
 [[stand]]
 id = "study_hush"
 name = "Corvin's House"
 at = "site:study"
 waves = ["saga:hushed*6 saga:hushed_archer*2", "saga:herald*2 saga:hushed*4"]
-calls = ["He left somebody to mind the door.", "Two Heralds. He really doesn't want to be followed."]
+calls = ["He left guards to watch the door.", "Two Heralds. He really doesn't want to be followed."]
 [[stand]]
 id = "ring_hush"
 name = "The Keepers' Ring"
 at = "site:keeper_ring"
 waves = ["saga:hushed*8 saga:hushed_archer*3", "saga:herald saga:hushed*8", "saga:herald*2 saga:hushed_archer*4"]
-calls = ["They stand between the stones, where the Nine once stood.", "The middle stone is shaking.", "Two more. They don't want you in here."]
+calls = ["They're standing between the stones where the Nine once stood.", "The center stone is starting to shake.", "Two more Heralds. They're trying to keep you out."]
 [[stand]]
 id = "long_night"
 name = "The Long Night"
@@ -148,14 +148,14 @@ waves = [
   "saga:herald*4 saga:hushed*12 saga:hushed_archer*6",
 ]
 calls = [
-  "Here they come! Stay in the light! Stay in the LIGHT!",
-  "Archers! Nell, away from the window!",
-  "Wait, those are people! Those are ours! Aldous, talk to them!",
-  "Heralds. Both ends. I've got the forge. Go!",
-  "The bell! Somebody hit the bell! HIT IT!",
-  "That one's got a cleaver. Course he's got a cleaver.",
-  "It's cracked! Never mind the bell, hold hands! Say names! Any names!",
-  "It's getting light! Once more! Louder! OSRIC!",
+  "Here they come! Stay in the firelight!",
+  "Archers! Nell, get away from the window!",
+  "Wait, those are townsfolk! Aldous, call out to them!",
+  "Heralds on both sides. I've got the forge, move!",
+  "The bell! Somebody ring the bell!",
+  "That one has a cleaver. Watch your flank!",
+  "The bell's cracked! Forget it, hold hands and call out names! Any names!",
+  "The sky's paling! One more push! Call them louder! Osric!",
 ]
 # In worlds without Landmarks the Keepers wait at the ring.
 [[stand]]
@@ -228,4 +228,4 @@ id = "weaver"
 name = "The Dread Weaver"
 at = "site:hill_camp"
 waves = ["uniquemobs:weaverling*5 uniquemobs:mosscrawl*2", "uniquemobs:glowspin*3 uniquemobs:mosscrawl*3", "starred:dreadweave:2"]
-calls = ["Something small runs over your boot. Then a lot of small things do.", "The threads have begun to hum.", "Look up."]
+calls = ["Something small skitters over your boot, then dozens more follow.", "The web threads begin to hum.", "Look up."]

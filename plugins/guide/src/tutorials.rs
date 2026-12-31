@@ -74,7 +74,7 @@ impl Menu<'_> {
     }
 
     pub fn all_tutorials(&self) -> Shown {
-        let mut d = Draft::rows("Tutorials", "§7Short moving pictures that show how it works");
+        let mut d = Draft::rows("Tutorials", "§7Short animated guides for server features");
         d.panel.look = Some(&CHALK);
         for p in self.taught() {
             let lessons = self.tutorials.of(&p.info.id);
@@ -110,8 +110,8 @@ impl Menu<'_> {
         let mut d = Draft::new(&self.name(p), Body::Scene { name: step.scene.clone(), words: step.text.clone(), lessons, step: (at, lesson.step.len()) });
         d.panel.look = Some(&CHALK);
         d.acts = acts;
-        d.button(Card::new(&icon("list"), "All lessons"), Act::Go(At::AllTutorials));
-        d.button(Card::new(&icon("book"), "The plugin").about("§7What it adds"), Act::Go(At::Plugin(id.clone())));
+        d.button(Card::new(&icon("list"), "All tutorials"), Act::Go(At::AllTutorials));
+        d.button(Card::new(&icon("book"), "Plugin page").about("§7View plugin details"), Act::Go(At::Plugin(id.clone())));
         match at.checked_sub(1) {
             Some(before) => d.button(Card::new(&icon("left"), "Back"), Act::Go(At::Lesson(id.clone(), n, before))),
             None => d.panel.foot.push(None),

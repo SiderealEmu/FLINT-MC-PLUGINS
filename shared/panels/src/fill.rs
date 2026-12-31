@@ -145,19 +145,19 @@ impl Filling {
         let icon = |name: &str| format!("flint_panels:{name}");
         match (&self.form.fields[n], &self.values[n]) {
             (FormField::Toggle(t), FormValue::Toggle(on)) => {
-                Card::new(&icon("power"), &t.label).tone(if *on { Tone::Green } else { Tone::Dark }).value(if *on { "§aOn" } else { "§7Off" }).about("§eClick to change")
+                Card::new(&icon("power"), &t.label).tone(if *on { Tone::Green } else { Tone::Dark }).value(if *on { "§aOn" } else { "§7Off" }).about("§eClick to toggle")
             }
             (FormField::Dropdown(d), FormValue::Choice(c)) => {
                 let now = d.options.get(*c as usize).map_or("", String::as_str);
-                Card::new(&icon("list"), &d.label).value(now).about(&format!("§7{now}")).about(if d.options.len() > TURNS { "§eClick to choose" } else { "§eClick to change" })
+                Card::new(&icon("list"), &d.label).value(now).about(&format!("§7{now}")).about(if d.options.len() > TURNS { "§eClick to select" } else { "§eClick to cycle" })
             }
             (FormField::Slider(s), FormValue::Number(now)) => {
                 let now = short(*now);
-                Card::new(&icon("sort"), &s.label).value(&now).about(&format!("§7{now}, from {} to {}", short(s.min), short(s.max))).about("§eClick to change")
+                Card::new(&icon("sort"), &s.label).value(&now).about(&format!("§7Range: {} - {}", short(s.min), short(s.max))).about("§eClick to adjust")
             }
             (FormField::Text(t), FormValue::Text(now)) => {
-                let card = Card::new(&icon("tag"), &t.label).about("§eClick to write");
-                if now.is_empty() { card.value(&format!("§8{}", if t.placeholder.is_empty() { "Nothing" } else { &t.placeholder })) } else { card.value(now) }
+                let card = Card::new(&icon("tag"), &t.label).about("§eClick to edit");
+                if now.is_empty() { card.value(&format!("§8{}", if t.placeholder.is_empty() { "Empty" } else { &t.placeholder })) } else { card.value(now) }
             }
             (FormField::Label(l), _) => Card::new(&icon("info"), l).tone(Tone::Dark),
             _ => Card::default(),
@@ -207,9 +207,9 @@ impl Filling {
                 } else {
                     let by = |sign: &str, icon: &str| STEPS.iter().map(|s| Card::new(&format!("flint_panels:{icon}"), &format!("{sign}{}", short(*s as f32 * step)))).collect::<Vec<_>>();
                     let mut all = by("-", "minus");
-                    all.push(Card::new("flint_panels:left", "Least").value(&short(min)));
+                    all.push(Card::new("flint_panels:left", "Min").value(&short(min)));
                     all.extend(by("+", "plus"));
-                    all.push(Card::new("flint_panels:right", "Most").value(&short(min + step * count as f32)));
+                    all.push(Card::new("flint_panels:right", "Max").value(&short(min + step * count as f32)));
                     all
                 };
                 let mut p = Panel::new(label, Body::Cards(cards.into_iter().map(Some).collect()));
@@ -226,7 +226,7 @@ impl Filling {
         {
             let mut field = t.clone();
             field.initial = now.clone();
-            let form = Form::Input(InputForm { title: self.form.title.clone(), fields: vec![FormField::Text(field)], submit: "Write".into() });
+            let form = Form::Input(InputForm { title: self.form.title.clone(), fields: vec![FormField::Text(field)], submit: "Save".into() });
             return p.show_form(&fitted(dress::form(&fitted(form))));
         }
         let form = self.draw();
@@ -322,7 +322,7 @@ mod tests {
         click(&mut f, "Line: 3");
         click(&mut f, "16");
         click(&mut f, "Amount: 90");
-        for words in ["+50", "+0.5", "-5", "Most", "-50"] {
+        for words in ["+50", "+0.5", "-5", "Max", "-50"] {
             click(&mut f, words);
         }
         click(&mut f, "Back");

@@ -48,7 +48,7 @@ pub fn beezooka(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
 
 pub fn antioch(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?;
-    let hit = target(&p.location, p.sneaking, 100.0).ok_or("You are not looking at a block")?;
+    let hit = target(&p.location, p.sneaking, 100.0).ok_or("You aren't looking at a block.")?;
     crate::text::broadcast("§6One, two, five!");
     server::spawn_entity("minecraft:tnt", Location { y: hit.pos.y as f64 + 1.0, ..hit.pos.center() }, Some("{fuse:80s}"))?;
     Ok(())
@@ -61,7 +61,7 @@ pub fn nuke(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         None => vec![ctx.me()?.clone()],
     };
     for p in targets {
-        p.send_message("§cLook up");
+        p.send_message("§cLook up!");
         let top = crate::world::height(p.location.dimension).1 as f64;
         for x in -2..=2 {
             for z in -2..=2 {

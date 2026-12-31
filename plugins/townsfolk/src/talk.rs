@@ -53,52 +53,233 @@ pub fn guard(night: bool, rng: &mut Rng) -> &'static str {
 }
 
 const EVERYBODY: &[&str] = &[
-    "Morning. Or is it past noon already?",
-    "Mind the step there. Everybody trips on it.",
-    "Have you seen a grey cat? Answers to nothing.",
-    "My back's killing me.",
-    "Don't buy the fish today. You didn't hear that from me.",
-    "I only came out for a minute. That was an hour ago.",
-    "If my sister asks, you haven't seen me.",
-    "Somebody left their gate open again.",
-    "Hm? Oh. Hello.",
-    "I had something in my hand just now. Where did I put it?",
-    "That's a lot of stuff you're carrying.",
-    "Nice boots. Where'd you get them?",
-    "We're having soup again. Third day.",
-    "They say it'll be a good year. They say that every year.",
+    "Good day to you.",
+    "Watch your step on the cobbles, a few of them came loose.",
+    "Have you seen a grey stray cat around the square?",
+    "My back's been aching since this morning.",
+    "I wouldn't bother with the fish stall today. Came in late.",
+    "Busy week. Feels like there's always another chore waiting.",
+    "Heading out on the road, or staying in town?",
+    "Somebody left the pasture gate unlatched again.",
+    "Oh, hello there.",
+    "Now where did I set my basket down...",
+    "Looks like you've been on the road a while.",
+    "Good pair of boots you've got there.",
+    "Pot of stew's been on the fire since noon.",
+    "Folks say the harvest will be decent this year. Hope they're right.",
 ];
-const MORNING: &[&str] = &["Too early. Ask me later.", "Did you sleep? I didn't. The dog barked all night.", "Bread's still warm, if you hurry.", "I'm not awake yet, sorry."];
-const EVENING: &[&str] = &["That's me done for today.", "Getting dark. You've got somewhere to stay?", "I'd get inside soon if I were you.", "Is there anything left at the inn, do you know?", "One more hour, then I'm putting my feet up."];
-const NIGHT: &[&str] = &["What are you doing out at this hour?", "Shh. People are asleep.", "I thought I heard something. Was that you?", "Go to bed. That's what I'm doing."];
-const RAIN: &[&str] = &["And I've just hung up the washing.", "My roof's dripping on the bed again.", "Good for the garden, at least.", "Come stand under here, you're soaked.", "It was sunny when I left the house!"];
-const STRANGER: &[&str] = &["You're not from around here, are you?", "New face. Staying long?", "If you're looking for the square, it's just down there.", "You came all this way on foot?", "Careful with that sword, there are children here."];
-const KNOWN: &[&str] = &["Oh, you again! Good.", "Back already? How was the road?", "I told my husband you'd be back. He owes me an egg.", "There you are. Somebody was asking about you.", "You look thinner. Are you eating?"];
-const NO_TRADE: &[&str] = &["Me? I've got nothing to sell. Ask at the market.", "I'm between jobs. Have been for a while.", "Sorry, you want one of the ones with a workbench.", "I'd sell you something if I had something.", "Try the shops. I just live here.", "Haven't found my trade yet. My mother brings it up a lot."];
-const GUARD_DAY: &[&str] = &["Move along. Or don't, it's a public road.", "Quiet so far.", "No trouble, please. I'm off in an hour.", "I've been on my feet since sunrise.", "The spear's heavier than it looks.", "Somebody stole a pie yesterday. That's the whole report.", "Hit a villager and we'll have a problem, you and me."];
-const GUARD_NIGHT: &[&str] = &["Stay where it's lit.", "Something's out past the last house. Do you hear it?", "Two skeletons already tonight.", "Get indoors. I mean it.", "Oh, it's you. Say something next time!"];
+const MORNING: &[&str] = &[
+    "Morning. Still waking up myself.",
+    "Barely slept a wink. The hounds were barking past midnight.",
+    "Fresh loaves are coming out of the oven if you're hungry.",
+    "Crisp morning out here.",
+];
+const EVENING: &[&str] = &[
+    "Almost time to pack it in for the day.",
+    "Getting late. Do you have a bed for the night?",
+    "Best head indoors before the sun drops completely.",
+    "Wonder if the inn still has hot soup left.",
+    "One more errand, then I'm calling it a night.",
+];
+const NIGHT: &[&str] = &[
+    "Late hour to be wandering the streets.",
+    "Keep it down, half the town's asleep.",
+    "Thought I heard footsteps by the fence. Glad it's just you.",
+    "Should get some rest. Nothing good stays out past midnight.",
+];
+const RAIN: &[&str] = &[
+    "Figures it would rain right after I hung the laundry.",
+    "Roof's leaking over the corner bunk again.",
+    "At least the gardens needed a good soaking.",
+    "Step under the awning if you want to dry off.",
+    "Clear skies an hour ago, and now look at it.",
+];
+const STRANGER: &[&str] = &[
+    "Don't recognize you. Passing through?",
+    "New face in town. Staying long?",
+    "The market square's just down the lane if you need supplies.",
+    "Long road getting out here, isn't it?",
+    "Keep that blade sheathed around town, alright?",
+];
+const KNOWN: &[&str] = &[
+    "Good to see you back in town.",
+    "Back again? How's the road been treating you?",
+    "Thought I saw you coming up the path earlier.",
+    "Welcome back. Things have been quiet since you left.",
+    "You look worn out. Make sure you get a proper meal.",
+];
+const NO_TRADE: &[&str] = &[
+    "Nothing for sale here. Try the stalls over by the square.",
+    "I don't keep a shop. Still looking for steady work.",
+    "You'll want somebody with a workbench if you're trading.",
+    "Wish I had something to sell you, traveler.",
+    "Just a resident here. Check in with the merchants.",
+    "Haven't settled on a trade yet.",
+];
+const GUARD_DAY: &[&str] = &[
+    "Keep moving, citizen.",
+    "Quiet watch so far.",
+    "No trouble today, alright? Shift ends in an hour.",
+    "Been on patrol since sunrise.",
+    "Keep your weapons stowed while you're inside town.",
+    "A couple of wagons came through this morning. Nothing out of order.",
+    "Lay a hand on the townsfolk and you'll answer to me.",
+];
+const GUARD_NIGHT: &[&str] = &[
+    "Stick to the lanterns after dark.",
+    "Heard something moving past the outer fence. Stay sharp.",
+    "Already drove off two skeletons near the south edge.",
+    "Get inside if you don't have business out here.",
+    "State yourself! Oh, it's you. Don't sneak up like that.",
+];
 
 #[rustfmt::skip]
 fn style(id: &str) -> &'static [&'static str] {
     match id {
-        "oakstead" => &["The wheat's nearly ready. If the crows leave any.", "We painted the inn last spring. Looks no different.", "The bell's a bit flat. We got it cheap.", "Whose cow is that?", "The miller says the wind's wrong. The miller always says that.", "Third house on the left has the best jam. Don't tell the second house."],
-        "timberfall" => &["Watch out for the trees. I mean it, they're cutting today.", "You stop hearing the saw after a week or so.", "There's sawdust in my bread.", "We put up a new house and then somebody wants a bigger one.", "My brother counts rings. Says that oak was older than the king.", "I've got splinters in places you wouldn't believe."],
-        "amberfield" => &["Take a pumpkin. Please. We've got too many.", "The leaves come down faster than I can sweep.", "Cider's ready. It's strong this year.", "The barn's full and there's still half a field out there.", "I like it here best when it smells of smoke and apples.", "My daughter named every single pumpkin. Now we can't cook them."],
-        "petalbrook" => &["I swept this path an hour ago. Look at it.", "Shoes off if you come in, please.", "The petals get into everything. I found one in the rice.", "Sit by the water a while. That's what the bench is for.", "My grandmother planted that tree. She complained about it, too.", "Tea? It's no trouble."],
-        "longhall" => &["There's mead. There's always mead.", "He says he fought a bear. It was a goat.", "Shut the door behind you, the heat's getting out!", "They'll be singing again tonight. Bring something for your ears.", "My uncle sailed off in that boat's sister. We never got a letter.", "You can sleep in the hall. Just not next to Orm, he kicks."],
-        "frosthold" => &["Don't lick the lamp post. Just trust me.", "This isn't cold. You should see it in winter. Well. More winter.", "I haven't felt my toes since breakfast.", "Come in by the fire, you're blue.", "We cut the ice, we sell the ice, it snows. That's the business.", "Lost a glove. If you see one with a red thumb, that's mine."],
-        "sunmarket" => &["For you, my friend, a special price. Higher, but special.", "Walk on the shady side. Everybody does.", "That carpet? My cousin made it. All right, I bought it.", "There's sand in the tea. There's sand in everything.", "Drink something before you fall over.", "He asked nine, I said four, we both went home happy."],
-        "redgrass" => &["The straw needs changing before the rains.", "Did the lions keep you up as well?", "Sit under the big tree. That's where everything gets decided.", "The children painted that wall. We're leaving it.", "It's too hot to argue, so whatever you said, yes.", "My roof blew off once. We found it two days later, in good shape."],
-        "claimstake" => &["Found a nugget this big. Well. This big.", "Don't lean on that. It's holding up the porch.", "Everybody here's leaving next month. I've been leaving for eleven years.", "There's gold in that hill. I've got the hole to prove I looked.", "The piano's missing two keys. Nobody's noticed.", "You wouldn't want to buy a mine? Barely used."],
-        "canopy" => &["Hold on to the rope. No, the other one.", "The birds learned my name. Now I get no peace at all.", "It'll rain at four. It always rains at four.", "I dropped my hat off the bridge. It's a frog's hat now.", "My neighbour keeps a parrot that swears.", "You get used to the height. Or you move to the ground floor."],
-        "mirefoot" => &["Stay on the boards. Really.", "One of my boots is still down there somewhere.", "The big frog's not dangerous. He's just rude.", "Everything I own is slightly damp.", "You sleep well here, once you like the croaking.", "Eel pie. Don't make that face, try it first."],
-        "duskmere" => &["We don't mind the dark. You save on curtains.", "I've been burning the same candle since Tuesday.", "The house on the corner isn't haunted. It's just old Quentin.", "If something taps on your window tonight, that's a branch. Usually.", "Nobody's seen the sun here in years. Good for the skin.", "I knitted this in the dark. You can tell."],
-        "palewatch" => &["Don't go out there after dark. The trees aren't all trees.", "We count heads every evening. So don't leave without saying.", "Those flowers were shut a minute ago.", "If the lamp goes out, you light it. That's the only rule we have.", "It only creaks when you're not looking. So keep looking.", "Eleven years and nobody's lost. Well. One. He came back."],
-        "capholm" => &["The ceiling's growing again.", "You can eat the wall in that house. Please don't, though.", "I had red spots for a week. The doctor said it was the hat.", "Yes, it's soup. It's always soup.", "Nothing bad ever comes out at night here. We don't ask why.", "The cows have mushrooms on them. You stop noticing."],
-        "saltquay" => &["The gulls got my lunch. Again.", "Tide's going out. So's my husband.", "That net's older than I am and has fewer holes.", "You can smell the weather here. That's rain. Or fish.", "They paint the houses white so you find them again in the fog.", "I don't swim. Nobody here does. Why would we?"],
-        "driftmoor" => &["It's not you, it's the floor.", "We were a bit further east last week.", "If you drop something, wave it goodbye.", "I went ashore once. It didn't move at all. Horrible.", "Somebody untied my kitchen. I got it back.", "Knock before you come aboard. That's my front door."],
-        "highcairn" => &["Hold your hat. No, too late.", "The goats got onto the roof again.", "Up here you shout everything twice.", "On a clear day you see the sea. We had one in spring.", "Breathe slowly. It passes after a day or two.", "I carried every one of those stones up. Well, the goat did."],
-        "deepdelve" => &["Is it still there? The sky?", "Day shift, night shift, it's all the same down here.", "Don't whistle in the tunnels. I don't know why. Just don't.", "I went up once. Too bright, too wide, and something bit me.", "Hear that? That's just the rock settling. I think.", "My boy asked me what rain is. I said it's like a leak."],
+        "oakstead" => &[
+            "The wheat's nearly ready to cut if the crows stay off it.",
+            "Fresh limewash on the inn walls already looks weathered.",
+            "The town bell's cracked, you can hear it when it rings noon.",
+            "Whose cow wandered into the lane again?",
+            "The miller says the wind's shifted north. Bad for grinding.",
+            "Try the third cottage on the left if you want good berry jam.",
+        ],
+        "timberfall" => &[
+            "Watch your footing near the clearing, they're felling pines today.",
+            "After a month here you barely notice the sound of the saws.",
+            "Timber carts churned the road into mud after last night's rain.",
+            "Half the village is busy framing a new barn before frost hits.",
+            "My brother counted the rings on that felled oak. Over two centuries.",
+            "Hands are raw from hauling split logs all morning.",
+        ],
+        "amberfield" => &[
+            "Take a pumpkin if you want one. We've got piles left over.",
+            "Swept the porch twice today and it's already buried in leaves.",
+            "First press of autumn cider came out strong this season.",
+            "The main barn's packed full and we still have half a field left.",
+            "Nothing beats the smell of woodsmoke and apples in October.",
+            "Chilly nights like this mean the first frost isn't far off.",
+        ],
+        "petalbrook" => &[
+            "Just swept the stone path and the wind covered it in blossoms again.",
+            "Please leave muddy boots outside if you step indoors.",
+            "Blossoms drift into everything this time of year, even the well.",
+            "The bench by the stream is quiet if you want to rest your feet.",
+            "My grandmother planted the big cherry tree by the bridge.",
+            "Kettle's on if you'd like a cup of tea before heading out.",
+        ],
+        "longhall" => &[
+            "There's warm mead by the hearth if the wind got to you.",
+            "Old Halvard's bragging about hunting bears in the north pass again.",
+            "Shut the heavy door behind you, you're letting the cold in.",
+            "There'll be singing in the hall tonight once the work's done.",
+            "My uncle sailed north in a longboat like that years ago.",
+            "Plenty of room by the fire if you need a place to sleep.",
+        ],
+        "frosthold" => &[
+            "Keep your gloves on out here. Metal's cold enough to bite skin.",
+            "Wind's picking up off the ridge. Gonna be a hard night.",
+            "Haven't felt my toes since I shoveled the steps at dawn.",
+            "Step inside by the stove before you catch a chill.",
+            "Cut ice, haul firewood, clear the roof. That's winter out here.",
+            "Dropped a wool mitten near the square. Red stitching on the cuff.",
+        ],
+        "sunmarket" => &[
+            "Good wares today, traveler. Come take a look under the awning.",
+            "Stick to the shaded side of the street till the sun drops.",
+            "Spices came in from the coast yesterday. Whole alley smells of clove.",
+            "Fine dust gets into the tea no matter how tight you lid the pot.",
+            "Drink plenty of water before you head back into the dunes.",
+            "Haggled him down from nine emeralds to five. Fair deal for both of us.",
+        ],
+        "redgrass" => &[
+            "Need to re-thatch the roof before the wet season rolls in.",
+            "Heard lions calling out in the tall grass half the night.",
+            "Folks gather under the old acacia tree whenever there's news to share.",
+            "The kids painted red ochre patterns along the courtyard wall.",
+            "Too hot at midday to do anything but sit in the shade.",
+            "A dry squall tore half the thatch off my shed last week.",
+        ],
+        "claimstake" => &[
+            "Pulled a decent bit of gold dust out of the creek bed this morning.",
+            "Don't lean against that post, the porch rail's half rotted through.",
+            "Half the prospectors say they're moving on next month. Few ever do.",
+            "Folks swear there's still a rich vein deeper in the red canyon.",
+            "Supply wagon's overdue by three days. Prices are already climbing.",
+            "Watch for old mine shafts if you ride off the main trail.",
+        ],
+        "canopy" => &[
+            "Keep a hand on the guide rope when the planks are slick.",
+            "Parrots up in the branches have been mimicking the market bell.",
+            "Cloudbank's building already. Downpour will hit right around four.",
+            "Lost my sunhat over the walkway railing during yesterday's gust.",
+            "The rope bridges need re-lashing after every big storm.",
+            "Takes a few days to get used to living thirty feet off the ground.",
+        ],
+        "mirefoot" => &[
+            "Stay on the boardwalks. The mud looks solid till it takes your boot.",
+            "Lost a good leather boot in the reeds last week.",
+            "Frogs around the south dock get loud once the mist settles.",
+            "Nothing ever dries all the way out here in the marsh.",
+            "Quiet life once you get used to the frogs and the damp.",
+            "Eel stew's on at the tavern. Better than it sounds, trust me.",
+        ],
+        "duskmere" => &[
+            "Shade stays thick all day under these dark oaks.",
+            "Tallows burn fast when you keep a lantern lit from noon to dusk.",
+            "Old Quentin lives in the corner house. Keeps to himself mostly.",
+            "Branches scrape the shutters whenever the wind moves through the woods.",
+            "Hardly ever see direct sunlight down in the hollow.",
+            "Keep a torch handy if you're walking out past the hedgerows.",
+        ],
+        "palewatch" => &[
+            "Don't wander into the pale woods after sundown.",
+            "The watch takes a headcount every evening. Let someone know if you leave.",
+            "Those pale blossoms only open once the light starts fading.",
+            "If a street lantern goes out, relight it right away. That's the rule.",
+            "Wood in that forest creaks even when there isn't any wind.",
+            "Stay on the lit road and you'll make it through without trouble.",
+        ],
+        "capholm" => &[
+            "Had to scrape fresh moss off the ceiling beams again this morning.",
+            "Carving rooms out of giant caps beats hauling timber across the sea.",
+            "Spore season's starting. Everybody's sneezing up and down the lane.",
+            "Mushroom stew again tonight. At least we never go hungry here.",
+            "Funny how monsters never seem to bother this island after dark.",
+            "Mooshrooms wander right through the gardens if you leave the fence low.",
+        ],
+        "saltquay" => &[
+            "Gulls stole half my lunch right off the dock crate.",
+            "Boats went out with the morning tide. Should be back before dusk.",
+            "Spent three hours mending tear after tear in the herring net.",
+            "Air smells heavy with salt. Storm's brewing offshore.",
+            "We whitewash the walls so the fishing crews can spot home in the fog.",
+            "Water's freezing out past the breakwater, even in summer.",
+        ],
+        "driftmoor" => &[
+            "Takes an hour or two to find your sea legs on these walkways.",
+            "Currents pushed the whole settlement a bit further east this week.",
+            "Keep a tight grip on your tools. Drop anything here and it's gone.",
+            "Visited a mainland town once. Ground felt strangely still.",
+            "Had to re-tie the moorings on the storehouse after last night's swell.",
+            "Mind the gap between the barges when the waves pick up.",
+        ],
+        "highcairn" => &[
+            "Hold onto your hat once you cross the ridge.",
+            "Mountain goats climbed onto the storehouse roof again.",
+            "Have to raise your voice up here just to be heard over the wind.",
+            "On a clear morning you can see all the way to the coast from the pass.",
+            "Air's thin up here. Take it slow on the stairs till you adjust.",
+            "Every stone in these walls had to be hauled up the switchbacks.",
+        ],
+        "deepdelve" => &[
+            "How's the weather up on the surface? Clear skies?",
+            "Hard to tell morning from midnight down here without the shift bell.",
+            "Old miners say never to whistle in a deep tunnel. Bad luck.",
+            "Went up to the surface once. Sky felt way too wide open.",
+            "Just the stone settling overhead. You get used to the creaks.",
+            "Lamps need fresh coal oil before the next shift starts.",
+        ],
         _ => &[],
     }
 }
@@ -106,20 +287,89 @@ fn style(id: &str) -> &'static [&'static str] {
 #[rustfmt::skip]
 fn job(id: &str) -> &'static [&'static str] {
     match names::trade(id) {
-        Some("armorer") => &["If it pinches, it fits.", "Bring that back to me before the hole gets bigger.", "I made a helmet for a donkey once. Paid on time, too.", "Don't touch that, it's hot. Everything here is hot."],
-        Some("butcher") => &["Fresh today. Mostly.", "The dog gets the bones. That's the deal we have.", "How thick do you want it?", "I haven't eaten meat in years, to be honest with you."],
-        Some("mapmaker") => &["That hill isn't on any map. I checked. Now it is.", "People ask for the shortest way and then complain about the swamp.", "I've never been further than the bridge, actually.", "Which way is up on this one?"],
-        Some("healer") => &["Show me your tongue. Hm. Put it away.", "Drink this. Don't ask what it is.", "It'll either fall off or get better.", "Two people came in today and both of them just wanted to chat."],
-        Some("farmer") => &["You're standing on my carrots.", "Rain, sun, rain, and then hail. That's farming.", "Get up at five, talk to the beets, go to bed.", "My beetroot's bigger than his. Go and look."],
-        Some("fisher") => &["Nothing's biting. Been here since dawn.", "I had one this long. Ask anybody. Well, don't.", "I caught a boot. The other one last week, so now I've got a pair.", "Shh. You'll scare them."],
-        Some("fletcher") => &["The chickens don't like me much.", "Straight sticks. You'd think that's easy to find.", "Shot my own hat off testing this one.", "Bring me flint, I'm all out."],
-        Some("tanner") => &["Yes, it's me that smells. It's the job.", "Good leather. It'll be around when we're not.", "Softens up after a week. Your feet, I mean.", "I'll do you a saddle, but not before Thursday."],
-        Some("librarian") => &["You bring it back, yes? With all the pages?", "Somebody's been drawing in the margins again.", "I've read all of them. The one about turnips twice.", "Quiet, please. No, you're fine. I meant the cat."],
-        Some("mason") => &["That wall's straight. It's the street that's crooked.", "You build it once properly or three times badly.", "I've got dust in my ears.", "Whoever laid those bricks should be ashamed. It was me. I was young."],
-        Some("weaver") => &["The sheep's in a mood today.", "You want blue? Everybody wants blue.", "I've been spinning since breakfast and I've got one sock.", "Hold this end for a moment, would you?"],
-        Some("toolsmith") => &["What did you do to that pickaxe?", "It's not blunt, you're holding it wrong.", "New handle, new head. Same old axe.", "If you want it today, you should have come yesterday."],
-        Some("weaponsmith") => &["Pointy end away from you. That's the whole lesson.", "I make them. I don't ask.", "I sell more kitchen knives, if I'm honest.", "Careful, I only just sharpened that."],
-        _ => &["I should probably learn a trade.", "Nothing to do, and I'm still late.", "I'm just watching the others work. Somebody has to."],
+        Some("armorer") => &[
+            "Check your straps now and then. Loose mail won't stop a blade.",
+            "Bring that breastplate in before that dent splits the iron.",
+            "Good steel takes patience. Rush the quench and it'll crack.",
+            "Careful by the hearth, those tongs just came out of the coals.",
+        ],
+        Some("butcher") => &[
+            "Fresh cuts on the block if you're stocking up for the road.",
+            "Salted pork keeps best if you're heading into the wilds.",
+            "How thick do you want it sliced?",
+            "Smokehouse has been running since dawn.",
+        ],
+        Some("mapmaker") => &[
+            "Still charting the ridge to the east. Half the old maps are wrong.",
+            "Travelers always want the shortest route until they hit the marsh.",
+            "Good ink's getting harder to find lately.",
+            "Let me know if you spot any ruins out past the border.",
+        ],
+        Some("healer") => &[
+            "Any scrapes or fever? Better to treat it before it worsens.",
+            "Brewed a fresh batch of willow tonic this morning.",
+            "Keep your wounds clean out on the road.",
+            "Quiet day in the infirmary, thankfully.",
+        ],
+        Some("farmer") => &[
+            "Watch your boots, I just seeded that row of carrots.",
+            "Too much rain rots the roots, too little dries out the stalks.",
+            "Up before sunrise, back in after dusk. Same every season.",
+            "Soil's rich this year. Should be a solid beetroot crop.",
+        ],
+        Some("fisher") => &[
+            "Nothing biting since sunrise. Might try the deeper bend.",
+            "Saw a big salmon break the surface down by the reeds earlier.",
+            "Line snagged on sunken driftwood twice already.",
+            "Keep your voice down by the water or you'll spook the shoal.",
+        ],
+        Some("fletcher") => &[
+            "Always short on clean goose feathers this time of year.",
+            "Finding straight ash shafts takes longer than carving the heads.",
+            "Check your bowstring for frays before you draw it full.",
+            "Bring me flint if you've got spare. Running low.",
+        ],
+        Some("tanner") => &[
+            "Sorry about the smell of the curing vats. Comes with the trade.",
+            "Well-oiled leather will outlast half the gear in your pack.",
+            "New boots always feel stiff the first few miles.",
+            "I can stitch a fresh saddle, though it won't be ready till Thursday.",
+        ],
+        Some("librarian") => &[
+            "Make sure any borrowed books come back dry and intact.",
+            "Somebody left charcoal smudges across the ledger margins again.",
+            "Just finished cataloging the old parish records.",
+            "Keep your voice low near the shelves, please.",
+        ],
+        Some("mason") => &[
+            "Mortar takes a full day to set properly in damp weather.",
+            "Build a wall right the first time and it'll stand a hundred years.",
+            "Stone dust gets into your collar no matter how you tie it.",
+            "Had to patch the corner of the well after the frost cracked it.",
+        ],
+        Some("weaver") => &[
+            "Sheep were stubborn getting into the shearing pen today.",
+            "Blue dye's been in high demand all week.",
+            "Spun three skeins of wool since breakfast.",
+            "Good heavy cloth makes all the difference once autumn hits.",
+        ],
+        Some("toolsmith") => &[
+            "Rough rock chewed up that pickaxe edge, didn't it?",
+            "Keep an edge dressed and the blade does half the work for you.",
+            "Fitted a fresh oak haft on this axe. Should hold steady.",
+            "Got a backlog of repairs, so leave your tools early if you need them.",
+        ],
+        Some("weaponsmith") => &[
+            "Balance matters more than weight when you're swinging all day.",
+            "I forge them and hone them. What you fight is your business.",
+            "Honestly, I sharpen more belt knives than longswords around here.",
+            "Careful with the rack, I just put a fresh edge on those blades.",
+        ],
+        _ => &[
+            "Still deciding what trade to take up.",
+            "Quiet afternoon. Just taking a walk around town.",
+            "Thinking of apprenticing at the market if a spot opens up.",
+        ],
     }
 }
 

@@ -737,16 +737,16 @@ pub fn form(c: &Create, player: &Player, k: &Key) -> Option<u32> {
     let sched = here.and_then(|id| c.trains.get(&id)).map(|t| t.schedule.join(", ")).unwrap_or_default();
     let wait = here.and_then(|id| c.trains.get(&id)).map(|t| t.wait).unwrap_or(5);
     let actions: &[&str] = if here.is_some() {
-        &["Nothing", "Board and drive", "Start the schedule", "Stop the schedule", "Take the train apart"]
+        &["None", "Board and drive", "Start schedule", "Stop schedule", "Disassemble train"]
     } else {
-        &["Nothing", "Put the train here together"]
+        &["None", "Assemble train"]
     };
     let f = Form::input("Train Station")
         .text("Station name", "Name", &s.name)
-        .dropdown("Do", actions, 0)
-        .text("Schedule: stations to go round, by name", "Station 1, Station 2", &sched)
+        .dropdown("Action", actions, 0)
+        .text("Schedule (comma-separated station names)", "Station 1, Station 2", &sched)
         .slider("Wait at each station (seconds)", 0.0, 60.0, 1.0, wait as f32)
-        .submit("Done");
+        .submit("Save");
     panels::show_form(player, &f).ok()
 }
 
@@ -775,7 +775,7 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
     match (here, choice) {
         (None, 1) => match assemble(c, k) {
             Ok(id) => {
-                say("§atrain put together");
+                say("§atrain assembled");
                 crate::advancements::award(c, &player.name, "train");
                 if c.trains.get(&id).is_some_and(|t| t.cars.len() + 1 >= 6) {
                     crate::advancements::award(c, &player.name, "long_train");
@@ -789,7 +789,7 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
                     t.driver = Some(player.id);
                     t.schedule.clear();
                 }
-                say("§adriving: forward and back to go, jump to brake, left and right at junctions, sneak to get off");
+                say("§aDriving: W/S to move, Space to brake, A/D at junctions, Sneak to dismount");
             }
         }
         (Some(id), 2) => {
@@ -799,7 +799,7 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
                 t.stop = 0;
                 t.until = 0;
             }
-            say(if schedule.is_empty() { "§cthe schedule is empty" } else { "§aschedule started" });
+            say(if schedule.is_empty() { "§cschedule is empty" } else { "§aschedule started" });
             if !schedule.is_empty() {
                 crate::advancements::award(c, &player.name, "conductor");
             }
@@ -812,7 +812,7 @@ pub fn set_form(c: &mut Create, player: &Player, k: Key, values: Vec<FormValue>)
         }
         (Some(id), 4) => {
             if !disassemble(c, id) {
-                say("§csomething is in the way");
+                say("§cnot enough space to disassemble");
             }
         }
         (Some(id), _) => {
@@ -1836,9 +1836,9 @@ pub fn schedule_stack(wait: u32, stops: &[String]) -> ItemStack {
 pub fn schedule_form(player: &Player, held: &ItemStack) -> Option<u32> {
     let (wait, stops) = written(held).unwrap_or((5, Vec::new()));
     let f = Form::input("Train Schedule")
-        .text("Stations to go round, by name; what to wait for in brackets: [10s redstone time 6000 riders 1 items coal > 32 fluids water > 1000 idle 5]", "Station 1, Station 2 [redstone]", &stops.join(", "))
+        .text("Stations (comma-separated). Optional wait conditions in brackets: [10s redstone time 6000 riders 1 items coal > 32 fluids water > 1000 idle 5]", "Station 1, Station 2 [redstone]", &stops.join(", "))
         .slider("Wait at each station (seconds)", 0.0, 60.0, 1.0, wait as f32)
-        .submit("Write");
+        .submit("Save");
     panels::show_form(player, &f).ok()
 }
 
@@ -1872,11 +1872,11 @@ pub fn set_held_schedule(player: i32, wait: u32, stops: &[String]) -> bool {
 pub fn hand_schedule(c: &mut Create, player: &Player, k: Key, held: &ItemStack) {
     let say = |m: &str| server::send_action_bar(player.id, &format!("§6Train Schedule§7: {m}"));
     let Some((wait, stops)) = written(held) else {
-        say("§cnothing is written on it yet (use it in the air)");
+        say("§cschedule is blank (right-click in the air to edit)");
         return;
     };
     let Some(id) = station_track(&k).and_then(|p| train_at(c, p)) else {
-        say("§cno train is at this station");
+        say("§cno train at this station");
         return;
     };
     if let Some(t) = c.trains.get_mut(&id) {
@@ -1886,7 +1886,7 @@ pub fn hand_schedule(c: &mut Create, player: &Player, k: Key, held: &ItemStack) 
         t.until = 0;
         t.driver = None;
     }
-    say("§athe train takes the schedule");
+    say("§aschedule assigned to train");
     crate::advancements::award(c, &player.name, "conductor");
 }
 
@@ -1911,7 +1911,7 @@ pub fn track_clicked(c: &Create, player: &Player, at: BlockPos, held: &str) -> b
     let near_station = c.stations.keys().filter(|s| s.0 == k.0 && (s.1.x - track.x).abs() <= MAX_LENGTH as i32 && (s.1.z - track.z).abs() <= MAX_LENGTH as i32).any(|s| station_track(s).is_some_and(|st| station_line(k.0, st).contains(&track)));
     if !near_station {
         if bogey.is_none() {
-            server::send_action_bar(player.id, "§cBogeys are made on the track by a station");
+            server::send_action_bar(player.id, "§cBogeys can only be placed on track next to a station");
             return true;
         }
         return false;
@@ -1937,7 +1937,7 @@ pub fn track_clicked(c: &Create, player: &Player, at: BlockPos, held: &str) -> b
     if player.game_mode != GameMode::Creative {
         server::take_item(player.id, CASING, 1);
     }
-    server::send_action_bar(player.id, "§6Bogey made");
+    server::send_action_bar(player.id, "§6Bogey placed");
     true
 }
 
@@ -1962,7 +1962,7 @@ pub fn track_run(from: Pos, to: Pos, first: Option<Dir>) -> Result<Vec<(Pos, Dir
     let corner = steps.len();
     steps.extend(if x_first { leg(dz, false) } else { leg(dx, true) });
     if steps.len() > 64 {
-        return Err("too long: at most 64 pieces at a time".into());
+        return Err("too long (max 64 tracks at a time)".into());
     }
     // Climbs (or drops) go on straight steps whose piece and the one before it run the same
     // way: not onto or off the corner, nor the first step off a turn.
@@ -1976,7 +1976,7 @@ pub fn track_run(from: Pos, to: Pos, first: Option<Dir>) -> Result<Vec<(Pos, Dir
         }
     }
     if climbs.len() < dy.unsigned_abs() as usize {
-        return Err("too steep: track climbs at most a block for each block along".into());
+        return Err("slope too steep (max 1 block up per block forward)".into());
     }
     let climb_at: HashSet<usize> = climbs.into_iter().take(dy.unsigned_abs() as usize).collect();
     let mut out = Vec::new();
@@ -2006,11 +2006,11 @@ pub fn lay_track(c: &mut Create, player: &Player, clicked: BlockPos, face: Optio
     let say = |m: &str| server::send_action_bar(player.id, &format!("§6Track§7: {m}"));
     let Some((sd, start)) = c.track_start.remove(&player.id) else {
         c.track_start.insert(player.id, (k.0, spot));
-        say("now sneak-click where the run ends");
+        say("sneak-click the end point to lay track");
         return true;
     };
     if sd != k.0 || start == spot {
-        say("§cstart again");
+        say("§cselection cancelled");
         return true;
     }
     let first = track_at(sd, start).and_then(|s| axis_of(&s));
@@ -2026,7 +2026,7 @@ pub fn lay_track(c: &mut Create, player: &Player, clicked: BlockPos, face: Optio
     for (p, _) in &pieces {
         let s = contraption::block(sd, *p);
         if !world::is_air(&s) && !world::is_passable(&s) {
-            say("§csomething is in the way");
+            say("§cpath is blocked");
             return true;
         }
     }

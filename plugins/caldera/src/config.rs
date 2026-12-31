@@ -5,43 +5,42 @@ use serde::Deserialize;
 
 pub const FILE: &str = "/config.toml";
 
-pub const DEFAULT: &str = r#"# Caldera: volcanoes that erupt. /volcano reload reads this again (what is under [land]: at the next start).
+pub const DEFAULT: &str = r#"# Caldera configuration. Run /volcano reload to apply changes ([land] changes take effect on restart).
 
-# Volcanoes erupt by themselves. Without this only /volcano erupt starts one.
+# Allow volcanoes to erupt naturally. If false, eruptions only start via /volcano erupt.
 erupts = true
-# How many hours somebody has to be near a volcano, on average, until it erupts. It is left to chance: it can take much
-# less or much more.
+# Average hours a player must spend near a volcano before it erupts (randomized).
 hours = 3.0
-# How many hours a volcano sleeps at least after an eruption, whoever is near.
+# Minimum cooldown in hours after an eruption before the same volcano can erupt again.
 rest_hours = 2.0
-# How likely an eruption is a giant one, 0.0 to 1.0.
+# Probability that an eruption is a giant eruption (0.0 to 1.0).
 giant = 0.35
-# How many minutes one lasts, from the blast until the lava stops.
+# Duration of an eruption in minutes, from initial blast until lava stops flowing.
 minutes = 7.0
 
-# Lava runs down the mountain and over the land. Without this it stays in the crater.
+# Allow lava to flow down the mountain slopes. If false, lava stays inside the crater.
 lava = true
-# How far from the crater it can get, in blocks (64 to 320).
+# Maximum distance lava can flow from the crater, in blocks (64 to 320).
 reach = 230
-# How much of it there is: 2.0 is twice as much (0.1 to 4.0).
+# Lava volume multiplier (0.1 to 4.0; 2.0 doubles the flow).
 amount = 1.0
-# What the lava touches catches fire: trees, wooden houses. Fire then spreads as it always does in the game.
+# Allow flowing lava to ignite flammable blocks like trees and wood.
 burn = true
-# Rocks that fly out of the crater leave holes where they land. Without this they only burst.
+# Allow launched volcanic boulders to create impact craters. If false, they burst without breaking blocks.
 rocks_break = true
 
-# Around the world's spawn point nothing is ever burnt or broken, so many blocks far.
+# Protected radius around world spawn where eruptions cannot burn or destroy blocks.
 spare_spawn = 64
-# Other places that stay whole: "x z radius", or "dimension x z radius". /volcano protect adds more in the game.
+# Additional protected areas: "x z radius" or "dimension x z radius". You can also use /volcano protect in-game.
 spare = []
 
-# How strongly the ground shakes, 0.0 to 1.0.
+# Screen-shake intensity during eruptions (0.0 to 1.0).
 shaking = 1.0
 
 [land]
-# How many volcanoes new land gets: 2.0 is twice as many, 0.0 none.
+# Volcano spawn rate multiplier in newly generated terrain (2.0 doubles it, 0.0 disables it).
 volcanoes = 1.0
-# And in the oceans, as islands.
+# Volcanic island spawn rate multiplier in oceans.
 islands = 1.0
 "#;
 

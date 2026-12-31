@@ -1,40 +1,40 @@
 //! The server owner's settings: `plugins/pangaea/config.toml`.
 
-pub const DEFAULT: &str = r#"# Pangaea settings: the shape of new land. They are read when the server starts.
+pub const DEFAULT: &str = r#"# Pangaea terrain settings. Loaded on server startup.
 #
-# Set them before the world is made. Land that is already there never changes, so a change
-# later leaves cliffs where old land meets new.
+# Configure these before generating a world. Existing chunks do not change, so
+# changing terrain settings later will create chunk borders.
 
-# How wide continents are, roughly, in blocks (2000 to 60000).
+# Approximate continent width in blocks (2000 to 60000).
 continent_size = 9000
-# How much of the world is land, from 0.1 to 0.9.
+# Fraction of the world covered by land (0.1 to 0.9).
 land = 0.5
-# Islands in the oceans: 0 has none, 2 has many.
+# Ocean island frequency (0 = none, 2 = many).
 islands = 1.0
-# How deep the open sea goes: 1 is about 80 blocks of water, 0 is vanilla's 30.
+# Open ocean depth scale (1 = ~80 blocks deep, 0 = vanilla ~30 blocks).
 ocean_depth = 1.0
 
-# Mountain ranges: how far apart they run, in blocks (3000 to 60000), how wide they are (0.3
-# to 3) and how high (0.3 to 1.2; 1 has peaks near the top of the world).
+# Mountain ranges: spacing in blocks (3000 to 60000), width scale (0.3 to 3),
+# and height scale (0.3 to 1.2; 1 reaches near world height).
 range_spacing = 9000
 range_width = 1.0
 mountain_height = 1.0
 
-# How wide hills, valleys and rivers are, and how large the climate zones biomes follow
-# (1 is vanilla's size; 0.5 to 6).
+# Scale for hills, valleys, and rivers, and for biome climate zones
+# (1 = vanilla scale; 0.5 to 6).
 valley_size = 2.5
 climate_size = 1.3
 
-# Single kinds of landscape.
-# Rivers that go on through the mountains, underground.
+# Optional terrain features.
+# Rivers that carve underground tunnels through mountain ranges.
 underground_rivers = true
-# Rivers of lava, deep down.
+# Deep underground lava rivers.
 lava_rivers = true
-# Steps of cliffs on high plains.
+# Terraced cliff plateaus on high plains.
 plateaus = true
-# Rolling dunes in deserts.
+# Rolling sand dunes in deserts.
 dunes = true
-# Pillars of stone in some jungles.
+# Stone pillars in select jungles.
 jungle_pillars = true
 "#;
 

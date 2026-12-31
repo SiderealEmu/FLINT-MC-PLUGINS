@@ -477,7 +477,7 @@ impl Fight {
                 let thin = Sweep { reach: 9.0, arc: 16.0 };
                 let whom = self.around(p, 9.0).into_iter().filter(|e| meets(&eyes, &e.location, thin) && open(eyes, &middle(e), id)).min_by(|x, y| seen_from(&eyes, &x.location).0.total_cmp(&seen_from(&eyes, &y.location).0));
                 let Some(e) = whom else {
-                    p.send_action_bar("§7Nobody there to fetch.");
+                    p.send_action_bar("§7No target in range.");
                     return 5;
                 };
                 let strength = (a.damage + sharpness(p.held_item.as_ref())) * self.rules.blows.strength;

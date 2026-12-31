@@ -88,7 +88,7 @@ pub fn lines() -> Vec<String> {
     procs(&mut out, data::SPLASHING, "Bulk Washing", "create:encased_fan", "an encased fan blowing through water");
     procs(&mut out, data::HAUNTING, "Bulk Haunting", "create:encased_fan", "an encased fan blowing through soul fire");
     procs(&mut out, data::CUTTING, "Mechanical Saw", "create:mechanical_saw", "");
-    procs(&mut out, data::POLISHING, "Sand Paper", "create:sand_paper", "hold sand paper, with the item in the other hand");
+    procs(&mut out, data::POLISHING, "Sand Paper", "create:sand_paper", "hold sand paper with the item in your other hand");
 
     for (list, machine, icon, base) in [
         (data::MIXING, "Mechanical Mixer", "create:mechanical_mixer", "in a basin"),
@@ -142,7 +142,7 @@ pub fn lines() -> Vec<String> {
         out.extend(line("Deployer", "create:deployer", &outs(results), &[thing(inputs, 1, 1.0), thing(held, 1, 1.0)], note));
     }
     for (on, used, result) in data::ITEM_APPLICATION {
-        out.extend(line("Item Application", "create:deployer", &[result.to_string()], &[thing(on, 1, 1.0), thing(used, 1, 1.0)], "use the item on the block, or a deployer does"));
+        out.extend(line("Item Application", "create:deployer", &[result.to_string()], &[thing(on, 1, 1.0), thing(used, 1, 1.0)], "use the item on the block, or apply with a deployer"));
     }
 
     for g in data::GRID {
@@ -159,7 +159,7 @@ pub fn lines() -> Vec<String> {
         }
         let takes: Vec<String> = counts.iter().map(|(c, n)| thing(data::GRID_INGREDIENTS[*c as usize - 1], *n, 1.0)).collect();
         let makes = [thing(&[result], *count as u32, 1.0)];
-        out.extend(line("Mechanical Crafter", "create:mechanical_crafter", &makes, &takes, &format!("{width} by {height} crafters")));
+        out.extend(line("Mechanical Crafter", "create:mechanical_crafter", &makes, &takes, &format!("{width}x{height} Mechanical Crafters")));
     }
     out
 }

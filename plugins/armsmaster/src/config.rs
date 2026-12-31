@@ -5,42 +5,42 @@ use serde::Deserialize;
 
 pub const FILE: &str = "/config.toml";
 
-pub const DEFAULT: &str = r#"# Armsmaster. /armsmaster reload reads this again.
+pub const DEFAULT: &str = r#"# Armsmaster configuration. Run /armsmaster reload to apply changes.
 
 [blows]
-# Blows also strike the monsters beside the one that was aimed at, and as far as the weapon is long.
+# Sweeping melee swings also hit nearby enemies within the weapon's reach and arc.
 sweeping = true
-# Multiplies what blows do to the others, and what special moves do.
+# Damage multiplier for sweeping hits and special attacks.
 strength = 1.0
-# Three blows in a row, the third one stronger.
+# Enable 3-hit combos with a stronger third hit.
 combos = true
-# Special moves (use the weapon).
+# Enable weapon special attacks (use/right-click).
 specials = true
-# Sweeping blows and special moves strike players too.
+# Allow sweeping hits and special attacks to damage other players.
 players = false
 
 [roll]
-# Sneak twice quickly to roll.
+# Double-tap sneak while moving to dodge-roll.
 enabled = true
-# About how many blocks far.
+# Approximate roll distance in blocks.
 distance = 4.0
-# Seconds until the next one.
+# Cooldown in seconds between rolls.
 rest = 1.2
-# Ticks (20 a second) in which nobody can hurt who rolls.
+# Invulnerability window during a roll, in ticks (20 ticks = 1 second).
 safe = 9
 
 [looks]
-# Animations of the body. Bedrock players see them, and Java players with the companion mod.
+# Play weapon attack and roll animations (visible on Bedrock and Java with the companion mod).
 animations = true
-# Large weapons are carried over the shoulder or in both hands.
+# Use two-handed and shoulder stances for heavy weapons.
 stances = true
-# The trail of a blow.
+# Show particle trails on weapon swings.
 trails = true
 
 [loot]
-# Multiplies the chance that a boss leaves a weapon. (Chests are fixed when the server starts.)
+# Multiplier for legendary weapon drop rates from bosses.
 bosses = 1.0
-# Multiplies how often chests hold one. Counts from the next start.
+# Multiplier for weapon spawn rates in loot chests (takes effect on restart).
 chests = 1.0
 "#;
 

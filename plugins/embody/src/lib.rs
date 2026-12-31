@@ -23,15 +23,15 @@ fn wanted(args: &[&str], off: bool) -> Result<bool, &'static str> {
         [] | ["toggle"] => Ok(off),
         ["on"] => Ok(true),
         ["off"] => Ok(false),
-        _ => Err("Use /body, /body on or /body off."),
+        _ => Err("Usage: /body [on | off]"),
     }
 }
 
 fn answer(shown: bool, edition: Edition) -> &'static str {
     match (shown, edition) {
-        (false, _) => "§7You no longer see your own body when you look down. §f/body§7 brings it back.",
-        (true, Edition::Bedrock) => "§aLook down: there are your own legs. §f/body§a turns it off again.",
-        (true, Edition::Java) => "§aLook down: there are your own legs, if your game has the Flint companion mod. §f/body§a turns it off again.",
+        (false, _) => "§7First-person body hidden. Use §f/body§7 to turn it back on.",
+        (true, Edition::Bedrock) => "§aFirst-person body enabled — look down to see it. Use §f/body§a to turn it off.",
+        (true, Edition::Java) => "§aFirst-person body enabled (requires the Flint companion mod on Java). Use §f/body§a to turn it off.",
     }
 }
 
@@ -41,7 +41,7 @@ impl Plugin for Embody {
     }
 
     fn enable() -> Result<Self, String> {
-        Command::new("body").description("See your own body when you look down, or not").usage("/body [on | off]").register()?;
+        Command::new("body").description("Toggle first-person body visibility").usage("/body [on | off]").register()?;
         // (After a reload there are players already.)
         for p in server::online_players() {
             p.show_own_body(!is_off(&p));
@@ -58,7 +58,7 @@ impl Plugin for Embody {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let Some(p) = sender.player() else {
-            server::reply("Only a player has a body to look at.");
+            server::reply("Only players can use /body.");
             return Outcome::Allow;
         };
         let args: Vec<&str> = args.iter().map(String::as_str).collect();

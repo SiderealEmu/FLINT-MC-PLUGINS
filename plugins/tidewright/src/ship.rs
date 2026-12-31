@@ -236,7 +236,7 @@ impl Ship {
             }
             hull.blocks.insert(*c, housing);
         }
-        let s = known.or_else(|| store::load(&uuid)).unwrap_or_else(|| Saved { name: "A nameless ship".into(), ..Saved::default() });
+        let s = known.or_else(|| store::load(&uuid)).unwrap_or_else(|| Saved { name: "Unnamed Ship".into(), ..Saved::default() });
         hull.flood(&s.wet);
         if let Err(e) = server::set_structure_solid(entity, true) {
             warn!("{} is not all she should be: {e}", s.name);
@@ -1178,14 +1178,15 @@ impl Ship {
 
     pub fn trouble(&self) -> Option<String> {
         if let (true, Some(c)) = (self.leak > 0.0, self.worst) {
-            return Some(format!("§cToo deep! {} is giving way", blocks::name(&self.hull.blocks[&c])));
+            return Some(format!("§cToo deep! {} is failing under pressure", blocks::name(&self.hull.blocks[&c])));
         }
         let full = self.full();
         let wet = full * self.whole.len() as f64 >= 1.0;
         if !wet && !self.holes.is_empty() {
-            return Some(format!("§6{} holes in her: use planks beside one to mend it", self.holes.len()));
+            let n = self.holes.len();
+            return Some(format!("§6{n} hull {} — right-click beside a breach with planks to repair", if n == 1 { "breach" } else { "breaches" }));
         }
-        wet.then(|| format!("§6Water in the ship: {:.0}%", (full * 100.0).clamp(1.0, 100.0)))
+        wet.then(|| format!("§6Flooding: {:.0}%", (full * 100.0).clamp(1.0, 100.0)))
     }
 
     /// Creatures round a ship with an echo sounder begin to glow.
@@ -1207,25 +1208,25 @@ impl Ship {
         let ahead = sea::turned(self.rig.ahead, self.m.yaw);
         let mut s = format!("§e{} §7{:.1} m/s {}", self.name, v[0].hypot(v[2]) * 20.0, sea::compass(ahead));
         if self.sunk() > 0.5 {
-            s += &format!(" §b{:.0} m down", self.sunk());
+            s += &format!(" §bDepth: {:.0}m", self.sunk());
         }
         if self.rig.sounders > 0 {
             s += &match self.below() {
-                Some(d) => format!(" §3floor {d} m"),
-                None => " §3no floor".to_string(),
+                Some(d) => format!(" §3Floor: {d}m"),
+                None => " §3Floor: --".to_string(),
             };
             if contacts > 0 {
-                s += &format!(", {contacts} near");
+                s += &format!(", {contacts} nearby");
             }
         }
         if self.power.needs_fuel() {
             let left = (self.power.fuel / 20.0) as u64;
-            s += &format!(" {}fuel {}:{:02}", if left < 60 { "§c" } else { "§6" }, left / 60, left % 60);
+            s += &format!(" {}Fuel {}:{:02}", if left < 60 { "§c" } else { "§6" }, left / 60, left % 60);
         } else if self.power.strained() {
-            s += " §6overstressed";
+            s += " §6Overstressed";
         }
         if !self.rig.canvas.is_empty() {
-            s += &format!(" §fwind to {}", sea::compass(wind));
+            s += &format!(" §fWind: {}", sea::compass(wind));
         }
         if let Some(t) = self.trouble() {
             s += &format!(" {t}");

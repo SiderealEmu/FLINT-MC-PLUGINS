@@ -1,29 +1,29 @@
 name = "Armsmaster"
-summary = "New weapons, combos, special moves and a combat roll"
+summary = "18 weapon types, combos, special moves, and dodge rolls"
 about = """
-Eighteen new kinds of weapons, from daggers to great hammers, each with its own reach, speed and animations. A wide weapon strikes everyone in its way, not only the one you aim at. Three blows in a row make a combo, and the third is the strongest.
-Every blade also has a special move, and you can roll out of harm's way.
+Adds 18 new weapon types from daggers to great hammers, each with custom reach, attack speed, and animations. Wide weapons cleave through multiple enemies at once, and landing three timed hits executes a high-damage combo finisher.
+Every melee weapon has an active special attack, and you can dodge roll to evade hits.
 """
 adds = [
-  "Fifteen kinds of blades in iron, diamond and netherite, and three kinds of bows",
-  "Combos and special moves",
-  "A combat roll that nothing can hit",
-  "Famous weapons with powers of their own, hidden in treasure chests and carried by bosses",
+  "15 melee weapon types (iron, diamond, and netherite) plus 3 new bows",
+  "3-hit weapon combos and active special attacks",
+  "Combat dodge roll with brief invulnerability",
+  "Unique named weapons with special abilities in loot chests and boss drops",
 ]
 start = """
-Look at every kind of weapon in the armoury: /armsmaster
-Strike three times in a row for a combo. Use the weapon (right click, or the left trigger) for its special move. With a shield in the other hand, sneak and use.
-To roll, hold a direction and sneak twice quickly.
+Run /armsmaster to browse all weapon types and their stats in the Armoury.
+Attack three times in rhythm to execute a combo. Use a weapon (right-click or left trigger) to activate its special move; if you're holding a shield in your offhand, sneak-use instead.
+Hold a movement direction and double-tap sneak to dodge roll.
 """
-owner = "config.toml sets the strength of sweeping blows, the roll, and how often weapons lie in chests. Sweeping blows spare players unless you allow it. Java players see the animations of the body with the Flint companion mod; Bedrock players need nothing."
+owner = "Configure cleave damage, dodge roll settings, and chest loot rates in plugins/armsmaster/config.toml. Cleave attacks do not hit players unless PvP cleave is enabled. Java players can install the Flint companion mod for full third-person weapon animations; Bedrock works out of the box."
 [[open]]
 name = "Armoury"
-about = "Every weapon and how it fights"
+about = "Browse weapons and combat moves"
 command = "armsmaster"
 [[spoilers]]
-title = "How to make the weapons"
+title = "Weapon crafting recipes"
 text = """
-M is iron or diamond, S a stick, L leather, C a chain, T string. A slash starts the next row, a dot is an empty place.
+M = iron or diamond, S = stick, L = leather, C = chain, T = string. Slashes separate rows; dots are empty slots.
 
 Dagger: M / S
 Sickle: MM / .M / S.
@@ -40,16 +40,16 @@ Flail: .CM / .SC / S..
 Claws: MMM / LLL
 Scythe: MMM / ..S / .S.
 Whip: LLM / L.. / S..
-Longbow: .ST / M.T / .ST with iron
+Longbow: .ST / M.T / .ST (with iron)
 Shortbow: ST / LT / ST
 Repeater: iron, redstone, iron / string, crossbow, string / .S.
 
-Netherite ones are made of diamond ones at a smithing table, as always.
+Upgrade diamond weapons to netherite at a smithing table as usual.
 """
 [[spoilers]]
-title = "Where the famous weapons are"
+title = "Where to find unique weapons"
 text = """
-The deeper or higher the place, the better the chance.
+Higher-tier structures have better drop rates.
 
 Castles: Kingsgrave, Gatewarden
 Crypts: Last Harvest, Widow's Bell
@@ -58,41 +58,41 @@ Bandit hoards: Adderkiss, Captain's Share
 Pagodas: Windcutter, Crimson Dusk, Leaf Fall
 Dragon bones: Hearthsplitter, Cinderbrand
 Mazes: Pale Gardener, Duelist's Regret
-The colossus: Worldtamer, Badger's Grudge
-The monolith: Nightmower, Moonfang
-The sun temple: Skypiercer, Swarmcaller, Red Thunder
-The frost palace: Winter's Needle, Rimehook, Frostwhistle, Hailmaker
-The elder tree: Old Oak's Patience, Viperlash, Sparrow
-Places in the sky: Stormtalons, Skypiercer, Stormtongue
-The deepest halls: Anvil of the Deep, Farewell
-Under the sea: Sunken Star, Saltbite
+The Colossus: Worldtamer, Badger's Grudge
+The Monolith: Nightmower, Moonfang
+Sun Temple: Skypiercer, Swarmcaller, Red Thunder
+Frost Palace: Winter's Needle, Rimehook, Frostwhistle, Hailmaker
+Elder Tree: Old Oak's Patience, Viperlash, Sparrow
+Sky structures: Stormtalons, Skypiercer, Stormtongue
+Deep underground halls: Anvil of the Deep, Farewell
+Underwater ruins: Sunken Star, Saltbite
 Ships: Captain's Share, Saltbite, Thunderbox
-Forges below: Emberlash, Worldtamer, Thunderbox
-In the Nether: Cinderbrand, Hearthsplitter and Emberlash in citadels, Pale Gardener in reliquaries, Thunderbox in foundries
+Underground forges: Emberlash, Worldtamer, Thunderbox
+Nether: Cinderbrand, Hearthsplitter, and Emberlash in citadels; Pale Gardener in reliquaries; Thunderbox in foundries
 
-Bosses leave one in four of ten fights, champions in two. A mini-boss with three stars may carry any of them.
+Bosses have a 40% chance to drop one, champions 20%, and 3-star mini-bosses can drop any unique weapon.
 """
 [[spoilers]]
-title = "What the famous weapons do"
+title = "Unique weapon abilities"
 text = """
-Cinderbrand, Hearthsplitter, Emberlash: set alight
-Winter's Needle, Rimehook, Frostwhistle, Hailmaker: slow down
-Adderkiss, Viperlash: poison
-Stormtongue, Monsoon Pole, Red Thunder, Stormtalons: lightning leaps on with the third blow
-Last Harvest, Pale Gardener: heal you
-Nightmower, Anvil of the Deep: pull everyone together
-Windcutter, Leaf Fall, Sparrow: make you faster
-Crimson Dusk, Badger's Grudge: stronger the more you are hurt
-Kingsgrave, Farewell: stronger against the nearly beaten
-Moonfang: more than twice as strong from behind
-Saltbite, Skypiercer: throw foes up
-Gatewarden: makes you hard to hurt
-Old Oak's Patience: roots foes to the ground
-Widow's Bell: stuns
-Worldtamer: shakes the ground
-Sunken Star: heals everyone near when a foe falls
-Duelist's Regret: strikes again by itself
-Captain's Share: the fallen leave emeralds
-Swarmcaller: five arrows at once
-Thunderbox: bolts that burst
+Cinderbrand, Hearthsplitter, Emberlash: ignite targets
+Winter's Needle, Rimehook, Frostwhistle, Hailmaker: inflict Slowness
+Adderkiss, Viperlash: inflict Poison
+Stormtongue, Monsoon Pole, Red Thunder, Stormtalons: chain lightning on the 3rd combo hit
+Last Harvest, Pale Gardener: lifesteal on hit
+Nightmower, Anvil of the Deep: pull nearby enemies inward
+Windcutter, Leaf Fall, Sparrow: grant Speed
+Crimson Dusk, Badger's Grudge: deal more damage as your health drops
+Kingsgrave, Farewell: deal bonus execute damage to low-HP enemies
+Moonfang: over 2x damage on backstabs
+Saltbite, Skypiercer: launch enemies into the air
+Gatewarden: grants damage resistance
+Old Oak's Patience: roots enemies in place
+Widow's Bell: stuns targets
+Worldtamer: creates a ground shockwave
+Sunken Star: heals nearby allies on kill
+Duelist's Regret: triggers an automatic follow-up strike
+Captain's Share: defeated enemies drop emeralds
+Swarmcaller: fires 5 arrows at once
+Thunderbox: fires explosive bolts
 """

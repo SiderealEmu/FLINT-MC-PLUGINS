@@ -1,13 +1,13 @@
 name = "Biome Titles"
-summary = "Shows a biome's name when you enter it"
+summary = "Displays biome and dimension names as you explore"
 about = """
-Walk into a biome and its name shows at the top of the screen. The Nether, the End and other dimensions show their names too.
+Shows a clean title banner when you enter a new biome or travel to another dimension, and keeps track of every biome you've discovered.
 """
 start = """
-There is nothing to do but travel. /biometitles lists the biomes you have found, and /biometitles off stops the names for you.
+Just explore the world. Run /biometitles to view your discovered biomes, or /biometitles off to hide the banners for yourself.
 """
 [[open]]
 name = "Biomes"
-about = "The biomes you have found"
+about = "View biomes you've discovered"
 command = "biometitles"
 icon = "flint_panels:list"

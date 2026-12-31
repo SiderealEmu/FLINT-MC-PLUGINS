@@ -2,20 +2,20 @@
 
 use serde::Deserialize;
 
-pub const DEFAULT: &str = r#"# Farsight: spyglasses with several strengths, and a zoom without one.
+pub const DEFAULT: &str = r#"# Farsight: multi-level spyglass zoom and standalone camera zoom.
 #
-# Change something here, then: /plugins reload
+# Edit settings below, then run: /plugins reload
 
-# How many times as near a spyglass brings things (1.5 to 10), one after the other as a player sneaks
-# while they look through it. 10 is the game's own.
+# Spyglass zoom levels on Java (1.5 to 10), cycled by sneaking while looking through it.
+# 10 is vanilla spyglass zoom.
 spyglass = [2, 4, 7, 10]
-# The same for Bedrock players, whose game can do 5.5 to 20.
+# Spyglass zoom levels on Bedrock (5.5 to 20).
 bedrock_spyglass = [6, 10, 15, 20]
 
-# The zoom without a spyglass: sneak twice quickly while standing still.
-# "creative": players in creative and spectator mode. "everyone": all. "nobody": it is off.
+# Standalone zoom without a spyglass (double-tap sneak while standing still):
+# "creative" = Creative and Spectator only, "everyone" = all players, "nobody" = disabled.
 zoom = "creative"
-# Its strengths, one after the other with each sneak, then off. (Bedrock's game shows at most 2.)
+# Standalone zoom levels cycled by sneaking, then off (Bedrock supports up to 2x).
 steps = [2, 4, 8]
 "#;
 
@@ -46,10 +46,10 @@ pub fn parse(text: &str) -> Result<Config, String> {
     let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
     for (name, list, least, most) in [("spyglass", &c.spyglass, 1.5, 10.0), ("bedrock_spyglass", &c.bedrock_spyglass, 5.5, 20.0), ("steps", &c.steps, 1.5, 10.0)] {
         if list.is_empty() || list.len() > 16 {
-            return Err(format!("`{name}` has to have 1 to 16 numbers"));
+            return Err(format!("`{name}` must contain 1 to 16 values"));
         }
         if let Some(n) = list.iter().find(|n| !(least..=most).contains(*n)) {
-            return Err(format!("`{name}` has {n} in it, which is not from {least} to {most}"));
+            return Err(format!("`{name}` contains {n}, which must be between {least} and {most}"));
         }
     }
     Ok(c)

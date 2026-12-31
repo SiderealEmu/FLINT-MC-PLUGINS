@@ -167,9 +167,9 @@ pub fn track_placed(dim: u8, at: Pos, track: &str) {
                 if world::is_air(&there) {
                     let _ = server::set_block(state::block_pos(&(d2, piece)), &format!("{}[facing={}]", crate::train::TRACK, out.name()));
                 }
-                tell("§6Portal Track§7: the track goes on from the other side");
+                tell("§6Portal Track§7: track linked through portal");
             }
-            None => tell("§6Portal Track§7: §cgo through this portal once, so the track knows where it leads"),
+            None => tell("§6Portal Track§7: §ctravel through this portal once to link its destination"),
         }
     }
 }

@@ -79,7 +79,7 @@ pub static BOSSES: &[Boss] = &[
         prizes: &[("kingsbrand", 0.35), ("ember_bow", 0.3), ("cinder_helmet", 0.35)],
         roar: "minecraft:entity.wither.ambient",
         greeting: "Kneel, or burn standing.",
-        about: "He sits in the Cinder Citadel. Step over the rings of fire, never stand still under the rain, and stay close: he leaps at those who run.",
+        about: "Found in the Cinder Citadel. Jump over his fire rings, keep moving during fire rain, and stay close — he leaps at players who flee.",
     },
     Boss {
         id: "pale_abbot",
@@ -99,7 +99,7 @@ pub static BOSSES: &[Boss] = &[
         prizes: &[("abbots_crook", 0.35), ("soul_censer", 0.3), ("rime_helmet", 0.35)],
         roar: "minecraft:entity.evoker.prepare_attack",
         greeting: "Hush. The ice is listening.",
-        about: "He prays in the Pale Reliquary. Frost runs along the ground towards you; when the snow swirls around him, get away. Kill what he calls first.",
+        about: "Found in the Pale Reliquary. Dodge the creeping frost lines, back off when snow swirls around him, and clear his summons first.",
     },
     Boss {
         id: "slagbeast",
@@ -118,8 +118,8 @@ pub static BOSSES: &[Boss] = &[
         heart: "molten_heart",
         prizes: &[("foundry_maul", 0.35), ("smelters_pick", 0.35), ("gale_horn", 0.3)],
         roar: "minecraft:entity.ravager.roar",
-        greeting: "Something in the furnace turns its head.",
-        about: "It sleeps in the core of the Ember Foundry. When its shell glows, blades slide off and slag flies: wait. When it cools, its shell cracks, and every blow counts half again.",
+        greeting: "The furnace roars to life.",
+        about: "Found in the core of the Ember Foundry. Wait out its glowing armored shell while dodging slag — once the shell cracks, it takes 50% bonus damage.",
     },
 ];
 

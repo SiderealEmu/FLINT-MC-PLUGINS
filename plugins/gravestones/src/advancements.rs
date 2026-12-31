@@ -5,12 +5,12 @@ use flint_plugin::prelude::*;
 
 pub fn all() -> Vec<Feat> {
     vec![
-        Feat::tab("gravestones:gravestone", "Gravestones", "Everybody gets one sooner or later"),
-        Feat::new("first", "root", "minecraft:bone", "Here Lies You", "Die, and leave a gravestone behind"),
-        Feat::new("back", "first", "minecraft:chest", "Grave Robber", "Take everything back out of your own grave"),
-        Feat::new("quick", "back", "minecraft:clock", "Barely Cold", "Be back at your grave within a minute").goal(),
-        Feat::new("three", "first", "minecraft:skeleton_skull", "Family Plot", "Have three graves at once").hidden(),
-        Feat::new("far", "back", "minecraft:compass", "Pilgrimage", "Take your things back 2,000 blocks from where you woke up").goal(),
+        Feat::tab("gravestones:gravestone", "Gravestones", "Keep your items safe after death"),
+        Feat::new("first", "root", "minecraft:bone", "Here Lies You", "Die and leave a gravestone behind"),
+        Feat::new("back", "first", "minecraft:chest", "Grave Robber", "Recover all of your items from your gravestone"),
+        Feat::new("quick", "back", "minecraft:clock", "Barely Cold", "Recover your gravestone within 60 seconds of dying").goal(),
+        Feat::new("three", "first", "minecraft:skeleton_skull", "Family Plot", "Have three active gravestones at the same time").hidden(),
+        Feat::new("far", "back", "minecraft:compass", "Pilgrimage", "Recover a gravestone at least 2,000 blocks from your respawn point").goal(),
     ]
 }
 

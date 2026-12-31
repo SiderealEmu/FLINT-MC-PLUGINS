@@ -105,7 +105,7 @@ impl Gravestones {
             {
                 warn!("no mark for a grave of {}: {e}", p.name);
             }
-            let body = serde_json::json!({"id": format!("grave-{}", g.id), "name": "Your grave", "world": g.at.dimension.id(), "x": g.at.x, "y": g.at.y, "z": g.at.z, "icon": "skull", "color": "white", "for": p.uuid});
+            let body = serde_json::json!({"id": format!("grave-{}", g.id), "name": "Gravestone", "world": g.at.dimension.id(), "x": g.at.x, "y": g.at.y, "z": g.at.z, "icon": "skull", "color": "white", "for": p.uuid});
             server::publish("maps:marker", &body.to_string());
         }
     }
@@ -230,7 +230,7 @@ impl Gravestones {
             Ok(items) => items,
             Err(e) => {
                 warn!("grave {} cannot be read: {e}", g.id);
-                p.send_message("§cThe grave does not open. Tell an operator.");
+                p.send_message("§cFailed to open gravestone. Please contact an admin.");
                 return;
             }
         };
@@ -250,7 +250,7 @@ impl Gravestones {
             if left.len() < count || g.experience > 0 {
                 server::play_sound("minecraft:item.armor.equip_generic", at, 1.0, 0.8, None);
             }
-            p.send_action_bar(&format!("§eYour pack is full. {} still in the grave.", if left.len() == 1 { "One thing is".into() } else { format!("{} things are", left.len()) }));
+            p.send_action_bar(&format!("§eInventory full. {} item{} left in your grave.", left.len(), if left.len() == 1 { "" } else { "s" }));
             return;
         }
         self.gone(i);
@@ -258,13 +258,13 @@ impl Gravestones {
         server::play_sound("minecraft:particle.soul_escape", at, 2.0, 1.0, None);
         let _ = server::spawn_particle("minecraft:soul", at.offset(0.0, 0.3, 0.0), 12, Vec3::new(0.3, 0.3, 0.3), 0.04, None);
         if !own {
-            p.send_action_bar(&format!("§7You have emptied the grave of §f{}§7.", g.name));
+            p.send_action_bar(&format!("§7Looted §f{}§7's gravestone.", g.name));
             if let Some(o) = server::player_by_uuid(&g.uuid) {
-                o.send_message(&format!("§7Your grave at {} was opened by §f{}§7.", whereabouts(g.at, &o.location), p.name));
+                o.send_message(&format!("§7Your gravestone at {} was opened by §f{}§7.", whereabouts(g.at, &o.location), p.name));
             }
             return;
         }
-        p.send_action_bar("§aYou have everything back.");
+        p.send_action_bar("§aItems recovered from your gravestone.");
         advancements::give(p, "back");
         if server::game_time() as i64 - g.died <= 1200 {
             advancements::give(p, "quick");
@@ -299,12 +299,12 @@ impl Gravestones {
         }
         let g = &self.graves[i];
         let more = if p.has_permission(ADMIN) {
-            " §8Sneak and click to open it.".into()
+            " §8Sneak-click to open.".into()
         } else if self.cfg.others_after_minutes > 0 {
             let left = (g.died + self.cfg.others_after_minutes as i64 * 1200 - server::game_time() as i64) / 1200 + 1;
-            format!(" Only they can open it for {left} more minute{}.", if left == 1 { "" } else { "s" })
+            format!(" Protected for {left} more minute{}.", if left == 1 { "" } else { "s" })
         } else {
-            " Only they can open it.".into()
+            " Only the owner can open it.".into()
         };
         p.send_action_bar(&format!("§7Here lies §f{}§7.{more}", g.name));
         true
@@ -314,16 +314,16 @@ impl Gravestones {
 
     fn command(&mut self, sender: &CommandSender, args: &[&str]) -> Result<(), String> {
         let admin = sender.player().is_none_or(|p| p.has_permission(ADMIN));
-        let number = |t: &str| t.trim_start_matches('#').parse::<i64>().map_err(|_| "Give the number of a grave, as /graves of <player> shows it".to_string());
+        let number = |t: &str| t.trim_start_matches('#').parse::<i64>().map_err(|_| "Invalid grave ID. Use /graves of <player> to list grave IDs".to_string());
         match args {
             [] => {
-                let p = sender.player().ok_or("Say whose: /graves of <player>")?;
+                let p = sender.player().ok_or("Usage: /graves of <player>")?;
                 let own: Vec<&Grave> = self.graves.iter().rev().filter(|g| g.uuid == p.uuid).collect();
                 if own.is_empty() {
-                    server::reply("§7You have no grave. May it stay that way.");
+                    server::reply("§7You have no active gravestones.");
                     return Ok(());
                 }
-                server::reply(&format!("§7You have {} grave{}:", own.len(), if own.len() == 1 { "" } else { "s" }));
+                server::reply(&format!("§7Active gravestones ({}):", own.len()));
                 for g in own.iter().take(10) {
                     server::reply(&format!("§7- {}", whereabouts(g.at, &p.location)));
                 }
@@ -341,19 +341,19 @@ impl Gravestones {
                     any = true;
                 }
                 if !any {
-                    return Err(format!("{name} has no graves"));
+                    return Err(format!("No gravestones found for {name}"));
                 }
             }
             ["go", n] if admin => {
-                let (g, _) = store::find(number(n)?)?.ok_or("There is no such grave")?;
-                let p = sender.player().ok_or("Only players can go there")?;
+                let (g, _) = store::find(number(n)?)?.ok_or("Gravestone not found")?;
+                let p = sender.player().ok_or("Only players can teleport to a gravestone")?;
                 server::teleport(p.id, g.at.offset(0, 1, 0).center());
             }
             // For what went wrong: the grave stands again with all that was in it.
             ["restore", n] if admin => {
-                let (mut g, open) = store::find(number(n)?)?.ok_or("There is no such grave")?;
+                let (mut g, open) = store::find(number(n)?)?.ok_or("Gravestone not found")?;
                 if !open {
-                    return Err("That grave still stands".into());
+                    return Err("That gravestone is still active".into());
                 }
                 store::close(g.id)?;
                 g.look.clear();
@@ -361,7 +361,7 @@ impl Gravestones {
                     self.put_up(&mut g, None)?;
                     store::moved(&g)?;
                 }
-                server::reply(&format!("§aGrave #{} of {} stands again at {} {} {}. Whoever has the things from it already gets them twice.", g.id, g.name, g.at.x, g.at.y, g.at.z));
+                server::reply(&format!("§aRestored {}'s gravestone #{} at {} {} {}. Note: previously retrieved items are not removed.", g.name, g.id, g.at.x, g.at.y, g.at.z));
                 let owner = server::player_by_uuid(&g.uuid);
                 self.graves.push(g);
                 self.graves.sort_by_key(|g| g.id);
@@ -371,17 +371,17 @@ impl Gravestones {
             }
             ["remove", n] if admin => {
                 let n = number(n)?;
-                let i = self.graves.iter().position(|g| g.id == n).ok_or("There is no such grave")?;
+                let i = self.graves.iter().position(|g| g.id == n).ok_or("Gravestone not found")?;
                 store::opened(n)?;
                 self.gone(i);
-                server::reply(&format!("§aGrave #{n} is gone, with what was in it. For a week /graves restore {n} brings it back."));
+                server::reply(&format!("§aRemoved gravestone #{n}. Use /graves restore {n} within 7 days to undo."));
             }
             ["reload"] if admin => {
                 self.cfg = Config::load()?;
-                server::reply("§aGravestones has read its settings again.");
+                server::reply("§aGravestones config reloaded.");
             }
-            _ if admin => return Err("/graves [of <player> | go <number> | restore <number> | remove <number> | reload]".into()),
-            _ => return Err("/graves shows where your graves are".into()),
+            _ if admin => return Err("Usage: /graves [of <player> | go <id> | restore <id> | remove <id> | reload]".into()),
+            _ => return Err("Usage: /graves".into()),
         }
         Ok(())
     }
@@ -419,8 +419,8 @@ impl Plugin for Gravestones {
     fn enable() -> Result<Gravestones, String> {
         let graves = store::open()?;
         let cfg = Config::load()?;
-        permission::declare(ADMIN, "Open, find, restore and remove the graves of others, change the plugin's settings", 2)?;
-        Command::new("graves").description("Where your graves are").usage("/graves").register()?;
+        permission::declare(ADMIN, "Inspect, open, restore, and remove player gravestones, and reload config", 2)?;
+        Command::new("graves").description("Show the locations of your gravestones").usage("/graves").register()?;
         server::publish("testbench:test", LOOK_TEST);
         server::schedule(20, 20);
         for e in CLICKS {
@@ -488,7 +488,7 @@ impl Plugin for Gravestones {
         if let Some(id) = self.fresh.remove(&player.uuid)
             && let Some(g) = self.graves.iter().find(|g| g.id == id)
         {
-            player.send_message(&format!("§7A gravestone keeps your things at {}. Click it to have them back.", whereabouts(g.at, &player.location)));
+            player.send_message(&format!("§7Your items are safe in a gravestone at {}. Click or sneak beside it to recover them.", whereabouts(g.at, &player.location)));
         }
         Outcome::Allow
     }
@@ -562,7 +562,7 @@ impl Plugin for Gravestones {
                 // (Also where a click is not heard, as within the server's spawn protection.)
                 self.take(i, p);
             } else if far <= 5.0 && self.hinted.insert(p.id, id) != Some(id) {
-                p.send_action_bar("§7Click the stone, or sneak beside it, to have your things back");
+                p.send_action_bar("§7Click or sneak beside your gravestone to recover your items");
             }
         }
         Outcome::Allow

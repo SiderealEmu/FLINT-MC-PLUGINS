@@ -23,22 +23,22 @@ pub fn tpaall(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     for p in server::online_players().into_iter().filter(|p| p.uuid != me && ctx.sees(p)) {
         n += e.ask(ctx, &p, true).is_ok() as usize;
     }
-    if n == 0 { Err("Nobody to ask".into()) } else { Ok(()) }
+    if n == 0 { Err("No players available to send a request to.".into()) } else { Ok(()) }
 }
 
 /// The open requests to a player that `arg` means: the newest, one player's, or all.
 fn take_requests(e: &mut Essentials, uuid: &str, arg: Option<&String>) -> Res<Vec<Request>> {
-    let Some(s) = e.online.get_mut(uuid) else { return Err("Try again".into()) };
+    let Some(s) = e.online.get_mut(uuid) else { return Err("Unable to process request; please try again.".into()) };
     s.requests.retain(|r| r.until > now());
     if s.requests.is_empty() {
-        return Err("Nobody asked to teleport".into());
+        return Err("You have no pending teleport requests.".into());
     }
     match arg.map(String::as_str) {
         None => Ok(s.requests.pop().into_iter().collect()),
         Some("*") => Ok(std::mem::take(&mut s.requests)),
         Some(name) => {
             let n = name.to_lowercase();
-            let i = s.requests.iter().rposition(|r| r.name.to_lowercase().starts_with(&n)).ok_or("They did not ask")?;
+            let i = s.requests.iter().rposition(|r| r.name.to_lowercase().starts_with(&n)).ok_or("No pending teleport request from that player.")?;
             Ok(vec![s.requests.remove(i)])
         }
     }
@@ -49,13 +49,13 @@ pub fn tpaccept(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     for r in take_requests(e, &me.uuid, a.first())? {
         let Some(other) = e.player(&r.from) else { continue };
         let name = e.display(&other);
-        ctx.say(format!("§aAccepted §e{name}"));
+        ctx.say(format!("§aAccepted §e{name}§a's teleport request."));
         let mine = e.display(&me);
-        other.send_message(&format!("§e{mine}§a accepted"));
+        other.send_message(&format!("§e{mine}§a accepted your teleport request."));
         // Whoever moves waits and is told what goes wrong.
         let (who, to, what) = if r.here { (&me, &other, name) } else { (&other, &me, mine) };
         if e.jailed(&who.uuid) || e.jailed(&to.uuid) {
-            ctx.say("§cNobody teleports in or out of jail");
+            ctx.say("§cYou can't teleport while in jail.");
             continue;
         }
         if let Err(f) = e.go(who, to.location, &what) {
@@ -68,9 +68,9 @@ pub fn tpaccept(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 pub fn tpdeny(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let me = ctx.me()?.clone();
     for r in take_requests(e, &me.uuid, a.first())? {
-        ctx.say(format!("§6Refused §e{}", r.name));
+        ctx.say(format!("§6Denied §e{}§6's teleport request.", r.name));
         if let Some(o) = e.player(&r.from) {
-            o.send_message(&format!("§e{}§c refused", e.display(&me)));
+            o.send_message(&format!("§e{}§c denied your teleport request.", e.display(&me)));
         }
     }
     Ok(())
@@ -87,9 +87,9 @@ pub fn tpacancel(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         let _ = uuid;
     }
     if n == 0 {
-        return Err("You have no open requests".into());
+        return Err("You have no pending teleport requests to cancel.".into());
     }
-    ctx.say("§aTaken back");
+    ctx.say("§aTeleport request cancelled.");
     Ok(())
 }
 
@@ -98,7 +98,7 @@ pub fn tpauto(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let now = e.session(&p.uuid).is_some_and(|s| s.user.tp_auto);
     let on = switch(a.first(), now)?;
     e.edit(&p.uuid, |u| u.tp_auto = on)?;
-    ctx.say(format!("§6Accepting requests by itself: {}", on_off(on)));
+    ctx.say(format!("§6Auto-accept teleport requests: {}", on_off(on)));
     Ok(())
 }
 
@@ -119,7 +119,7 @@ pub fn tphere(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let me = ctx.me()?.clone();
     let p = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
     e.arrive(&p, me.location, &e.display(&me));
-    ctx.say(format!("§aBrought §e{}", e.display(&p)));
+    ctx.say(format!("§aTeleported §e{}§a to you.", e.display(&p)));
     Ok(())
 }
 
@@ -131,7 +131,7 @@ pub fn tpo(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     };
     e.arrive(&who, to.location, &e.display(&to));
     if ctx.who.as_ref().is_none_or(|me| me.uuid != who.uuid) {
-        ctx.say(format!("§aSent §e{}§a to §e{}", e.display(&who), e.display(&to)));
+        ctx.say(format!("§aTeleported §e{}§a to §e{}§a.", e.display(&who), e.display(&to)));
     }
     Ok(())
 }
@@ -146,7 +146,7 @@ pub fn tpall(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     for p in &others {
         e.arrive(p, to.location, &name);
     }
-    ctx.say(format!("§aBrought {}", crate::text::plural(others.len(), "player")));
+    ctx.say(format!("§aTeleported {} to §e{name}§a.", crate::text::plural(others.len(), "player")));
     Ok(())
 }
 
@@ -158,8 +158,8 @@ pub fn tpoffline(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         return Ok(());
     }
     let u = e.find_user(name)?;
-    let to = u.loc.ok_or("Nobody knows where they were")?;
-    e.arrive(&me, to.into(), &format!("where {} was", u.name));
+    let to = u.loc.ok_or("No saved location for that player.")?;
+    e.arrive(&me, to.into(), &format!("{}'s last location", u.name));
     Ok(())
 }
 
@@ -170,7 +170,7 @@ fn coord(s: &str, here: f64) -> Res<f64> {
         Some(d) => d.parse::<f64>().map(|d| here + d),
         None => s.parse(),
     };
-    v.ok().filter(|v| v.is_finite() && v.abs() < 3e7).ok_or_else(|| format!("\"{s}\" is not a coordinate").into())
+    v.ok().filter(|v| v.is_finite() && v.abs() < 3e7).ok_or_else(|| format!("Invalid coordinate: \"{s}\".").into())
 }
 
 pub fn tppos(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
@@ -200,13 +200,13 @@ pub fn tpr(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         let p = ctx.me()?.clone();
         let left = e.session(&p.uuid).and_then(|s| s.cooldowns.get("#random").copied()).map_or(0, |t| t - now());
         if left > 0 && !ctx.may("bypass.cooldown") {
-            return Err(format!("Wait {} before going somewhere random again", crate::text::duration(left)).into());
+            return Err(format!("You must wait {} before using /tpr again.", crate::text::duration(left)).into());
         }
         return e.go_random(&p);
     }
     for p in e.targets(ctx, a.first(), "tpr")? {
         e.go_random(&p)?;
-        ctx.say(format!("§aLooking for a place for §e{}", p.name));
+        ctx.say(format!("§aSearching for a random location for §e{}§a...", p.name));
     }
     Ok(())
 }
@@ -224,23 +224,23 @@ pub fn settpr(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         _ => return Err(Fail::Usage),
     }
     if max <= min {
-        return Err("The farthest must be more than the nearest".into());
+        return Err("Max range must be greater than min range.".into());
     }
     set_setting(&format!("tpr.{}", dim_number(d)), &format!("{min} {max} {x} {z}"))?;
-    ctx.say(format!("§a/tpr in {} leads {min} to {max} blocks from {x} {z}", dim_title(d)));
+    ctx.say(format!("§aSet /tpr range in {} to {min}-{max} blocks from ({x}, {z}).", dim_title(d)));
     Ok(())
 }
 
 pub fn back(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     if a.is_empty() {
         let p = ctx.me()?.clone();
-        let to = e.session(&p.uuid).and_then(|s| s.user.back).ok_or("There is nowhere to go back to")?;
-        return e.go(&p, to.into(), "where you were");
+        let to = e.session(&p.uuid).and_then(|s| s.user.back).ok_or("No previous location to return to.")?;
+        return e.go(&p, to.into(), "your previous location");
     }
     for p in e.targets(ctx, a.first(), "back")? {
-        let to = e.session(&p.uuid).and_then(|s| s.user.back).ok_or("There is nowhere for them to go back to")?;
-        e.arrive(&p, to.into(), "where you were");
-        ctx.say(format!("§aSent §e{}§a back", p.name));
+        let to = e.session(&p.uuid).and_then(|s| s.user.back).ok_or("That player has no previous location to return to.")?;
+        e.arrive(&p, to.into(), "your previous location");
+        ctx.say(format!("§aTeleported §e{}§a to their previous location.", p.name));
     }
     Ok(())
 }
@@ -254,7 +254,7 @@ pub fn world(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         None => Dimension::Overworld,
     };
     if to == l.dimension {
-        return Err("You are there already".into());
+        return Err("You are already in that dimension.".into());
     }
     let k = match (l.dimension, to) {
         (Dimension::Nether, Dimension::Overworld) => 8.0,
@@ -271,7 +271,7 @@ pub fn world(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         Location { dimension: to, x: l.x * k, y: l.y.clamp(lo as f64 + 5.0, top), z: l.z * k, ..l }
     };
     let at = if e.careful(&p) && server::is_loaded(at.block()) {
-        world::safe_near(at).or_else(|| world::safe_column(at)).ok_or("It is not safe there")?
+        world::safe_near(at).or_else(|| world::safe_column(at)).ok_or("No safe location found at the destination.")?
     } else {
         at
     };
@@ -282,7 +282,7 @@ pub fn world(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 pub fn top(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?.clone();
     let b = p.block_pos();
-    let y = server::highest_block(b.dimension, b.x, b.z).ok_or("There is nothing above or below you")?;
+    let y = server::highest_block(b.dimension, b.x, b.z).ok_or("No solid block found in this column.")?;
     e.arrive(&p, Location { y: y as f64 + 1.0, x: b.x as f64 + 0.5, z: b.z as f64 + 0.5, ..p.location }, "the top");
     Ok(())
 }
@@ -291,17 +291,17 @@ pub fn bottom(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?.clone();
     let b = p.block_pos();
     let (lo, _) = world::height(b.dimension);
-    let y = (lo + 1..b.y).find(|&y| world::safe_at(b.dimension, b.x, y, b.z)).ok_or("There is no free place below you")?;
+    let y = (lo + 1..b.y).find(|&y| world::safe_at(b.dimension, b.x, y, b.z)).ok_or("No safe spot found below you.")?;
     e.arrive(&p, Location { y: y as f64, x: b.x as f64 + 0.5, z: b.z as f64 + 0.5, ..p.location }, "the bottom");
     Ok(())
 }
 
 pub fn jump(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?.clone();
-    let hit = world::target(&p.location, p.sneaking, 160.0).ok_or("You are not looking at a block")?;
+    let hit = world::target(&p.location, p.sneaking, 160.0).ok_or("You aren't looking at a block.")?;
     let at = |y: i32| server::get_block(BlockPos { y, ..hit.pos });
     // On top of the block, or as high as it takes to stand.
-    let y = (hit.pos.y + 1..hit.pos.y + 160).find(|&y| world::passable(&at(y)) && world::passable(&at(y + 1))).ok_or("There is no room there")?;
+    let y = (hit.pos.y + 1..hit.pos.y + 160).find(|&y| world::passable(&at(y)) && world::passable(&at(y + 1))).ok_or("No safe space to stand there.")?;
     e.arrive(&p, Location { x: hit.pos.x as f64 + 0.5, y: y as f64, z: hit.pos.z as f64 + 0.5, ..p.location }, "");
     Ok(())
 }

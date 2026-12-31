@@ -5,35 +5,35 @@
 id = "maren"
 name = "Maren Vale"
 line = "Keeper of the Hearth"
-about = "She walked the roads for years and wrote down every village she came to. Now she keeps the fire going and writes down who comes in."
+about = "She traveled these roads for years, recording every village she passed. Now she tends the fire and keeps track of everyone who arrives."
 posts = [{ at = "hearth:fire" }]
-defends = { with = "minecraft:iron_sword", damage = 6.0, says = ["Behind me. By the fire, go on.", "I've only just got you dry. Get behind me.", "Oh, for... not at supper."] }
+defends = { with = "minecraft:iron_sword", damage = 6.0, says = ["Get behind me. Back toward the fire.", "Stay back. I have this one.", "Can't we have one quiet evening?"] }
 chat = [
-  { say = "Sit for a minute. No? Suit yourself. There's tea if you change your mind." },
-  { after = "faces", say = "I had forty villages written down, the year it started. I couldn't tell you one of them now without looking." },
-  { after = "first_word", say = "You talk in your sleep, did you know that? Well, you hum. It's always the same tune. It's not one of ours." },
-  { after = "empty_shelves", say = "I keep turning round to tell Corvin something, and then... yeah. Two years. You get used to a person." },
-  { after = "long_night", say = "They were all holding hands at the end. Even Brannoc. Don't tell him I saw." },
-  { needs = "seasons", after = "watchtower", say = "Is it spring? Tobin says it's spring. I put a scarf on this morning and I took it off again, so I don't know what that makes it." },
-  { after = "home", say = "I slept till noon today. Noon! Don't look at me like that." },
+  { say = "Take a seat if you want. There's hot tea on the coals." },
+  { after = "faces", say = "I had forty villages written in my ledger the year this started. I couldn't name a single one of them now without reading the page." },
+  { after = "first_word", say = "You hum in your sleep. Always the same melody, and it isn't one I know." },
+  { after = "empty_shelves", say = "I still turn around to tell Corvin something before I remember he's gone. Two years is a long time to share a camp." },
+  { after = "long_night", say = "Everyone was holding hands by the end of it. Even Brannoc. Keep that to yourself." },
+  { needs = "seasons", after = "watchtower", say = "Tobin swears it's spring already. I wore a scarf this morning and took it off by noon, so I wouldn't bet on it." },
+  { after = "home", say = "I slept until noon today. First time in years I didn't wake up listening for the fire." },
 ]
 
 [[person]]
 id = "nell"
 name = "Nell Harrow"
 line = "Innkeeper"
-about = "Had an inn for twenty years, walked away from it, and is putting up another one here. If you look hungry she won't ask, she'll just put a bowl down."
+about = "Ran a roadside inn for twenty years before she left it behind to build a new one here. If you look hungry, she sets a bowl in front of you without asking."
 posts = [{ at = "hearth:inn", from = "first_night" }, { at = "hearth:pond", from = "regent", until = "fishpond" }]
-defends = { with = "minecraft:iron_axe", damage = 5.0, says = ["Not in my yard! Did I say you could come in? I did not!", "Out! Out! And wipe your feet on the way, what's left of them!"] }
+defends = { with = "minecraft:iron_axe", damage = 5.0, says = ["Get out of my yard!", "Back off! You're not setting foot inside!"] }
 chat = [
-  { until = "inn", say = "Mind the stove, that's the kitchen. You're standing in the kitchen." },
-  { after = "inn", say = "Boots off. Sword on the hook. If you're going to talk about the end of the world, do it after breakfast." },
-  { after = "faces", say = "One of them came up to the window last week and just stood there looking at the fire. I put a bowl out for it. Don't tell Brannoc, he'd have a fit." },
-  { after = "maiden_flight", say = "That captain of yours says my stew needs altitude. What does that mean? Is that an insult? It's an insult, isn't it." },
-  { after = "long_night", say = "I washed forty bowls after that night. There's eleven of us. I'm not asking and I don't want you to ask either." },
-  { needs = "homegrown", after = "garden", say = "I talk to them, you know. The lettuces. Orla says it does nothing. Well, they're coming up, aren't they? You don't see HER lettuces." },
-  { needs = "wilderkin", after = "roof", say = "There was something with antlers in my washing this morning. It's gone off with a pillowcase. It looked very dignified, I didn't like to say anything." },
-  { after = "home", say = "We had people in off the road today! Strangers! They ate everything and complained about the beds. It was lovely." },
+  { until = "inn", say = "Watch your step around the stove. That patch of grass is the kitchen." },
+  { after = "inn", say = "Boots off by the door, weapon on the hook. Whatever is wrong with the world can wait until after breakfast." },
+  { after = "faces", say = "One of them stood outside the window last week, just watching the hearth. I set a bowl on the sill for it. Don't mention it to Brannoc." },
+  { after = "maiden_flight", say = "That captain told me my stew needs altitude. I'm fairly sure that's an insult." },
+  { after = "long_night", say = "I washed forty bowls the morning after that night. There are eleven of us in this camp, and I'm not asking who ate the rest." },
+  { needs = "homegrown", after = "garden", say = "Orla says talking to the lettuces does nothing. Mine are coming in thick and green, and I haven't seen her grow a single leaf." },
+  { needs = "wilderkin", after = "roof", say = "Some antlered creature wandered through my laundry line this morning and walked off with a pillowcase. I didn't feel like arguing with it." },
+  { after = "home", say = "Travelers stopped in off the road today. Real strangers. They cleared the pots and complained about the mattresses. It felt good." },
 ]
 sells = [
   "minecraft:bread 6 for minecraft:emerald 1",
@@ -50,17 +50,17 @@ sells = [
 id = "brannoc"
 name = "Brannoc"
 line = "Smith, retired soldier"
-about = "Made swords for thirty years and carried one for ten. Doesn't like talking about the ten."
+about = "Forged blades for thirty years and carried one for ten. He rarely talks about the ten."
 posts = [{ at = "hearth:forge", from = "first_night" }]
-defends = { with = "minecraft:mace", damage = 9.0, says = ["Mine.", "Left one's yours."] }
+defends = { with = "minecraft:mace", damage = 9.0, says = ["That one's mine.", "Take the one on the left."] }
 chat = [
-  { until = "forge", say = "Anvil's getting wet." },
-  { after = "forge", say = "Give it here. ...What've you been cutting with this, rocks?" },
-  { after = "steel", say = "Roll first. You can look good after." },
-  { after = "warden", say = "Stone, was it? The whole man? Huh. How'd you get through the neck?" },
-  { after = "long_night", say = "Counted the arrows, after. Then counted us. Then I went round the back of the forge a bit. Anyway. You did all right." },
-  { needs = "tempest", after = "steel", say = "Knee says rain. Knee's never wrong. ...Well. Twice." },
-  { after = "home", say = "Made a plough today. It's rubbish. I'm keeping it." },
+  { until = "forge", say = "My anvil is sitting in the rain." },
+  { after = "forge", say = "Hand that blade over. Looks like you've been chopping gravel with it." },
+  { after = "steel", say = "Roll out of the swing first. Style doesn't keep you breathing." },
+  { after = "warden", say = "Solid stone, from head to heel? How did you even find a seam at the neck?" },
+  { after = "long_night", say = "I counted the arrows left afterward, then counted how many of us were still standing. Had to step behind the forge for a minute. You held your ground." },
+  { needs = "tempest", after = "steel", say = "My bad knee says rain before sundown. It's only been wrong twice in twenty years." },
+  { after = "home", say = "Forged a plowshare this morning. Crooked as anything, first one I've made in decades, and I'm keeping it." },
 ]
 sells = [
   "minecraft:arrow 32 for minecraft:emerald 1",
@@ -75,14 +75,14 @@ sells = [
 id = "tobin"
 name = "Tobin Reed"
 line = "Courier and mapmaker"
-about = "He's twenty and he has been lost pretty much everywhere. Pins up the jobs on the board and draws you a map to get there."
+about = "Twenty years old and familiar with every wrong turn in the region. He posts jobs on the board and sketches maps to get you there."
 posts = [{ at = "hearth:board", from = "first_night" }]
 chat = [
-  { say = "I drew you a map of how to get here! I mean, you're already here. But for next time." },
-  { after = "old_road", say = "Those bells are older than the trees, did you know that? I counted. Not the bells. The trees. You count the rings. I didn't cut one down! There was a stump." },
-  { after = "five_stones", say = "So I tried the stone, and my lunch got there before I did? Like a second before. It was just sitting there. I'm never doing that again. I might do it tomorrow." },
-  { needs = "townsfolk", after = "forty_villages", say = "Do you know there's a village where they live on BOATS? The whole village? What if you forget where you left it?" },
-  { after = "home", say = "I've got letters! Real ones! With names on the front! I read this one out loud like four times. Just the front. I don't read people's letters." },
+  { say = "I drew you a map back to the Hearth. I know you're already standing in it, but it's handy once you head out." },
+  { after = "old_road", say = "Those bells are older than the oaks around them. I counted the rings on a fallen stump nearby to be sure." },
+  { after = "five_stones", say = "I tried using a waystone yesterday, and my lunch pack arrived a second ahead of me. Just sitting there in the dirt. Took me a minute to trust my legs again." },
+  { needs = "townsfolk", after = "forty_villages", say = "Did you know there's a whole village built on boats? I keep wondering what happens if someone forgets to tie their house down." },
+  { after = "home", say = "I have real letters to deliver again, sealed and addressed with actual names on the front. I still keep checking the envelopes to be sure they haven't gone blank." },
 ]
 sells = [
   "minecraft:map 1 for minecraft:emerald 1",
@@ -97,17 +97,17 @@ sells = [
 [[person]]
 id = "wren"
 name = "Wren"
-line = "Hunter, reader of land"
-about = "Hunter. She's usually standing behind you. Knows every plant around here and about six people."
+line = "Hunter and tracker"
+about = "Quiet hunter who knows every trail and plant in the valley, and prefers the woods to a crowd."
 posts = [{ at = "hearth:lodge", from = "roof" }]
-defends = { with = "minecraft:bow", damage = 6.0, shoots = true, says = ["Duck.", "I see it."] }
+defends = { with = "minecraft:bow", damage = 6.0, shoots = true, says = ["Keep your head down.", "I've got a shot."] }
 chat = [
-  { say = "You walk loud." },
-  { after = "faces", say = "No tracks in that valley. None. Animals go round it. That's where they are." },
-  { after = "twelve_lands", say = "Twelve, huh. There's mud on you I don't even know. Good." },
-  { needs = "seasons", after = "lodge", say = "Leaves smell different this week. Something's turning." },
-  { needs = "uniquemobs", after = "faces", say = "Moss doesn't have eyes. If it has eyes, step back." },
-  { after = "home", say = "Larks are back. I didn't notice they'd gone. That bothers me." },
+  { say = "You step heavy. Everything in the brush hears you coming." },
+  { after = "faces", say = "There are no tracks in that valley. Deer skirt the whole ridge. Whatever is out there is keeping them away." },
+  { after = "twelve_lands", say = "Twelve regions, and mud on your boots from places I've never seen. Good." },
+  { needs = "seasons", after = "lodge", say = "The leaves smell different this week. Weather is turning." },
+  { needs = "uniquemobs", after = "faces", say = "Moss doesn't blink. If a patch of it watches you, back away." },
+  { after = "home", say = "The larks came back this morning. What bothers me is that I hadn't noticed when they left." },
 ]
 sells = [
   "minecraft:leather 4 for minecraft:emerald 1",
@@ -121,14 +121,14 @@ sells = [
 id = "aldous"
 name = "Brother Aldous"
 line = "Gravekeeper"
-about = "The last monk from the abbey. He won't bury anyone without a name, so he has a lot of names to find."
+about = "The last monk from the ruined abbey. He refuses to bury anyone nameless, which leaves him with a great many names to find."
 posts = [{ at = "landmarks:graveyard", or = "site:cold_camp", from = "open:graveyard", until = "ribbons" }, { at = "hearth:chapel", from = "ribbons" }]
-defends = { with = "minecraft:iron_shovel", damage = 5.0, says = ["I'm so sorry about this. Really, I am.", "Forgive me, friend. Back to sleep now."] }
+defends = { with = "minecraft:iron_shovel", damage = 5.0, says = ["I'm terribly sorry about this.", "Peace now, friend. Back to rest."] }
 chat = [
-  { say = "Oh, walk wherever you like, they don't mind. I step on Mister Hobb every morning. I do apologise to him." },
-  { after = "gravekeeper", say = "Two hundred and eleven names now. I say them before breakfast. It used to be after, but then I'd get sleepy." },
-  { after = "long_night", say = "I went out to them, you know, when it was over. I was shaking like anything. And I read the names, and they just... lay down. One after the other. I had to stop for a while." },
-  { after = "home", say = "Very quiet last night. Oh dear, we'll have to find another word, won't we? They slept. That's all I mean." },
+  { say = "Walk wherever you need to; they don't mind. I cross Mister Hobb's plot every morning and always offer my apologies." },
+  { after = "gravekeeper", say = "Two hundred and eleven names in the ledger now. I read them before breakfast while my mind is clear." },
+  { after = "long_night", say = "I went out to the edge of camp when the fighting broke, shaking the whole way. I read the names aloud, and one by one they simply lay down. I had to sit in the grass for a long time afterward." },
+  { after = "home", say = "It was peaceful last night. Not quiet, we'll need another word for peace. Everyone slept." },
 ]
 sells = [
   "minecraft:candle 6 for minecraft:emerald 1",
@@ -138,15 +138,15 @@ sells = [
 id = "orla"
 name = "Orla Finch"
 line = "Engineer"
-about = "Engineer. Came to see why a windmill was still turning with nobody in it, and never got round to leaving."
+about = "Came out here to figure out why an abandoned windmill was still turning on its own, and ended up staying."
 posts = [{ at = "landmarks:windmill", or = "site:mast_east", from = "open:windmill", until = "windmill" }, { at = "hearth:workshop", from = "windmill" }]
-defends = { with = "minecraft:iron_pickaxe", damage = 5.0, says = ["It's walking at the machine. No. No, it isn't.", "All right, so, hit it where the hinge would be..."] }
+defends = { with = "minecraft:iron_pickaxe", damage = 5.0, says = ["Keep it away from the gearwork!", "Hold still. Let's see where your joints give."] }
 chat = [
-  { say = "Shh, listen. You hear that? Squeak, squeak. That's the left bearing. It's driving me up the wall." },
-  { after = "belts", say = "You know what's in their manuals? Sorry. That's it, that's the manual. 'Sorry about the elevator.' What happened with the elevator?!" },
-  { after = "brass", say = "Smell that? That's brass. Oh, come on, it's a good smell." },
-  { needs = "handiwork", after = "windmill", say = "I can see right into my oven from here! I just stand and look at it. There's a brick in there going pink. It's better than a book." },
-  { after = "home", say = "I'm going to build something that does nothing. Big one. It'll just go round. Maybe I'll put a bell on it, I haven't decided." },
+  { say = "Hear that faint scrape? Left bearing is wearing dry. It's been gnawing at me all morning." },
+  { after = "belts", say = "Half the old Wayfarer maintenance manuals just have apologies scribbled in the margins. One of them says, 'Sorry about the elevator.' I'd love to know what happened to that elevator." },
+  { after = "brass", say = "Fresh-milled brass has a sharper smell than iron. Nothing better when a workshop gets going." },
+  { needs = "handiwork", after = "windmill", say = "I can watch the kiln from my bench now. One of the bricks is firing pale pink. More interesting than half the manuals I've read." },
+  { after = "home", say = "Once the real work settles down, I want to build a big clockwork piece that serves no purpose at all. Just turns smoothly, maybe chimes on the hour." },
 ]
 sells = [
   "minecraft:redstone 16 for minecraft:emerald 1",
@@ -160,29 +160,29 @@ sells = [
 id = "corvin"
 name = "Corvin Ashe"
 line = "Scholar"
-about = "A scholar. He has read whatever is left about the Wayfarers. Polite, always tired. Changes the subject if you ask about home."
+about = "Studied everything left behind by the Wayfarers. Measured, always tired, and quick to steer the conversation away from his own past."
 posts = [{ at = "landmarks:buried_library", or = "site:keeper_ring", from = "open:library", until = "library" }, { at = "hearth:archive", from = "library", until = "open:empty_shelves" }, { at = "hearth:archive", from = "home", when = "corvin=spare" }]
-defends = { with = "minecraft:iron_sword", damage = 6.0, says = ["Would you stand behind me, please?", "I used to be better at this. Never mind."] }
+defends = { with = "minecraft:iron_sword", damage = 6.0, says = ["Stay behind me, please.", "I used to be steadier with a blade. Still, this will do."] }
 chat = [
-  { after = "home", say = "They let me sweep the archive. Aldous reads her name out in the mornings and I stand at the back. It hurts, every time. I'd... no. I'd rather have it." },
-  { say = "Careful, that pile's in order. It doesn't look it, I know. Did you need something?" },
-  { after = "first_word", say = "I keep wanting to look things up and then I remember there's nobody left who wrote about it. Just me. It's not as nice as you'd think." },
-  { after = "five_words", say = "Do you dream much? I had the same one for years. A morning, nothing special about it. I'd rather not have it any more. Sorry. What did you want to ask?" },
+  { after = "home", say = "They still let me sweep the archive. Aldous reads her name each morning and I listen from the back. It hurts every time, and I wouldn't trade that for anything." },
+  { say = "Careful with that stack. It's sorted, even if it doesn't look it. Did you need something?" },
+  { after = "first_word", say = "I keep reaching for a reference book before I remember there's no one left who wrote on the subject. Only me now." },
+  { after = "five_words", say = "I used to have the same dream for years, just an ordinary morning with nothing remarkable about it. I'm almost relieved it stopped. Sorry. What did you want to ask?" },
 ]
 
 [[person]]
 id = "ines"
 name = "Captain Ines Halloran"
-line = "Airship captain, at present without airship"
-about = "Airship captain. No airship right now. She has crashed four times and will tell you about every one of them."
+line = "Airship captain, currently grounded"
+about = "An airship captain without a flying ship. She has walked away from four crashes and remembers the details of every one."
 posts = [{ at = "landmarks:airship_wreck", or = "site:mast_west", from = "open:wreck", until = "wreck" }, { at = "hearth:dock", from = "wreck" }]
-defends = { with = "minecraft:iron_sword", damage = 7.0, says = ["Come on then, you bloody great lump!", "That one's mine, sunshine!"] }
+defends = { with = "minecraft:iron_sword", damage = 7.0, says = ["Come on then, let's see what you've got!", "Leave this one to me!"] }
 chat = [
-  { say = "Look at it. Ground. Bloody miles of it. How do you people stand it?" },
-  { after = "maiden_flight", say = "You flew her like a cow on a staircase, sunshine. I cried. I'm not joking, I actually cried." },
-  { after = "regent", say = "Feel that? That's just wind! Nobody pushing it! Ha! Get your face in it, go on!" },
-  { needs = "tempest", after = "wreck", say = "See that black bit over there? That's not cloud, that's a lump. That's somebody's very bad afternoon." },
-  { after = "home", say = "I'm thinking of going straight up. See what's there. There's room if you want to come, bring a coat." },
+  { say = "Miles of flat dirt in every direction. I don't know how people live down here without going stir-crazy." },
+  { after = "maiden_flight", say = "You flew her like a wagon sliding down a hill, and I still teared up watching you clear the ridge." },
+  { after = "regent", say = "Feel that breeze? Plain, honest wind with nothing driving it. Best feeling I've had in years." },
+  { needs = "tempest", after = "wreck", say = "See that dark bank rolling in off the ridge? That isn't passing cloud. That's a squall waiting to ruin someone's afternoon." },
+  { after = "home", say = "Once the rigging is tuned, I'm taking a ship straight up to see how far the sky goes. Bring a heavy coat if you want a berth." },
 ]
 sells = [
   "skywright:sailcloth 16 for minecraft:emerald 2 | sailcloth",
@@ -195,15 +195,15 @@ sells = [
 id = "isk"
 name = "Isk"
 line = "Of the Ember Road"
-about = "She fell through a gate when she was four and piglins brought her up. She's still getting used to things like rain and prices."
+about = "Fell through a Nether gate at four years old and was raised by piglins. Still making sense of Overworld habits like rain and coinage."
 posts = [{ at = "gate:nether", from = "open:ember_road" }, { at = "hearth:ember", from = "ash_names" }]
-defends = { with = "minecraft:golden_sword", damage = 6.0, says = ["You go now. No? Then I help you go.", "This one is free."] }
+defends = { with = "minecraft:golden_sword", damage = 6.0, says = ["Leave now, or I will make you.", "This blade costs you nothing."] }
 chat = [
-  { say = "You are warm. Good. If somebody down here is cold, you run. Yes?" },
-  { after = "ash_names", say = "Your sky is too big. I don't like it. I sleep under the table. Nell says it's fine, she only trips on me sometimes." },
-  { after = "long_night", say = "At home when somebody dies we say how heavy they were. Heavy is good. You are very heavy. ...Why do you make that face?" },
-  { needs = "torchlight", after = "ash_names", say = "You carry a fire in your hand and it goes where you go. At home we do this too. But you do not say thank you to it. You should say thank you." },
-  { after = "home", say = "Water fell on me today! From up! Everybody got some! Who pays for this?" },
+  { say = "You are warm. Good. Down here, if someone feels cold, you run." },
+  { after = "ash_names", say = "Your sky has no ceiling. It makes me uneasy, so I sleep under the table. Nell says she doesn't mind, even when she trips over my boots." },
+  { after = "long_night", say = "Where I grew up, we honor the dead by saying how heavy they were. Heavy means they mattered. You are very heavy. Why are you looking at me like that?" },
+  { needs = "torchlight", after = "ash_names", say = "You carry fire in your hand and it follows you through the dark. My people do the same, though we thank it first." },
+  { after = "home", say = "Water fell right out of the sky today, onto everyone at once. Who pays for all that water?" },
 ]
 sells = [
   "minecraft:blaze_powder 6 for minecraft:gold_ingot 8",
@@ -218,14 +218,14 @@ sells = [
 id = "petrik"
 name = "Old Petrik"
 line = "Fisherman"
-about = "Sixty years on the same water. Talks about as much as the fish do."
+about = "Sixty years on the same stretch of water. Speaks about as often as the fish."
 posts = [{ at = "hearth:pond", from = "ember" }]
-defends = { with = "minecraft:trident", damage = 7.0, says = ["Had one like you on a line once...", "Mm. Bigger ones in the pond."] }
+defends = { with = "minecraft:trident", damage = 7.0, says = ["Reeled in uglier things than you.", "Had bigger than you snap my line."] }
 chat = [
-  { say = "Shh. ...No, nothing's biting. I just like it quiet. Not that kind of quiet. You know what I mean." },
-  { after = "choirmaster", say = "Tide was singing this morning. Awful. Flat as a board. I had to sit down for a bit." },
-  { needs = "groundswell", after = "petrik", say = "Hear that? In, and out. In, and... shh. You talk over the best bit, you do." },
-  { after = "home", say = "Caught a boot. Had a name in it, so I took it back to him. Four miles. He'd already bought new ones." },
+  { say = "Easy now. Nothing's biting, I just prefer it calm. Not silent, just calm." },
+  { after = "choirmaster", say = "The tide was singing off-key at dawn. Terrible sound. Had to set my rod down and wait it out." },
+  { needs = "groundswell", after = "petrik", say = "Listen to the swell coming in and pulling back. Best part of the morning, if nobody talks over it." },
+  { after = "home", say = "Hooked an old boot with a man's name inside. Walked four miles to return it, and he'd already bought a new pair." },
 ]
 sells = [
   "minecraft:cod 8 for minecraft:emerald 1",
@@ -239,53 +239,53 @@ sells = [
 id = "agnes"
 name = "Agnes"
 line = "Engineer, Orla's teacher"
-about = "Taught Orla everything. Three sugars, half a braid. Walked here from a lighthouse to complain about a bell."
+about = "Taught Orla her trade. Takes three sugars in her tea and walked from a lighthouse just to point out a flaw in a bell."
 posts = [{ at = "hearth:workshop", from = "finale", shift = [1.8, 0.0, 0.8] }]
 chat = [
-  { say = "It was flat. I'm not being unkind. It was a quarter-tone flat, and I walked four days to tell her, and I'd do it again." },
-  { say = "Three sugars, please. Oh, she remembered? She remembered that?" },
+  { say = "It was a quarter-tone flat. I'm not being harsh. It was measurably flat, and I walked four days to tell her so." },
+  { say = "Three sugars, if you're pouring. She remembered that after all this time?" },
 ]
 
 [[person]]
 id = "osric"
 name = "Osric"
-line = "Innkeeper, the other one"
-about = "Ran the inn at the crossroads. Puts raisins in things. Good crust."
+line = "Innkeeper from the crossroads"
+about = "Ran the crossroads inn. Known for putting raisins in his pies and making an exceptional crust."
 posts = [{ at = "hearth:inn", from = "finale", shift = [1.8, 0.0, 0.8] }]
 chat = [
-  { say = "She ate it. All of it. She says she didn't, but I've got the dish." },
-  { say = "I'd have come over years ago. I thought she was cross about the raisins. She WAS cross about the raisins." },
+  { say = "She ate the entire slice. She'll deny it, of course, but I still have the clean plate." },
+  { say = "I would have walked over years ago, only I thought she was still angry about the raisins. Turns out she was." },
 ]
 
 [[person]]
 id = "rook"
 name = "Rook"
 line = "First mate"
-about = "Ines's first mate, nine years. He's got his button back."
+about = "Served as Ines's first mate for nine years. Has his coat button back."
 posts = [{ at = "hearth:dock", from = "finale", shift = [1.8, 0.0, 0.8] }]
 chat = [
-  { say = "I hear I attacked you. With a ship. Sorry about that. Was I any good?" },
-  { say = "She hit me and then she gave me a button. That's how I knew I was home." },
+  { say = "I hear I came after you with a warship. Sorry about that. Tell me I at least handled the rigging well." },
+  { say = "She punched my shoulder and handed me my button back. That's how I knew I was home." },
 ]
 
 [[person]]
 id = "stranger_a"
 name = "Josef Lund"
 line = "Canal digger"
-about = "Woke up in a ditch with no spade."
+about = "Woke up in a ditch with his memory back and his spade missing."
 posts = [{ at = "hearth:fire", from = "finale", shift = [-3.2, 0.0, 5.0] }]
 chat = [
-  { say = "These aren't my boots. Whose boots are these? They're better than mine, I'm not complaining." },
-  { say = "You haven't seen a spade, have you? It's got my name on it. They tell me the canal's finished. Finished! I missed it!" },
+  { say = "These aren't my boots. Better leather than mine, though, so I'm not giving them back until someone claims them." },
+  { say = "If you come across a spade with my name burned into the handle, let me know. People tell me the canal is finished, and I missed the whole ending." },
 ]
 
 [[person]]
 id = "stranger_b"
 name = "Elke Vos"
-line = "Off the train"
-about = "She was on a list once, with a line through her name."
+line = "Passenger from the train"
+about = "Her name was crossed out on the old station manifest."
 posts = [{ at = "hearth:fire", from = "finale", shift = [3.2, 0.0, 5.0] }]
 chat = [
-  { say = "We got on a train. That's the last thing. And Marten said 'did you lock the door?', and I've just this minute remembered that I didn't." },
-  { say = "Four hundred of us, and one toilet. I'm glad I forgot most of it, honestly." },
+  { say = "Last thing I remember is boarding the train, and Marten asking if I'd locked the front door. Just realized I hadn't." },
+  { say = "Four hundred people packed on one train with a single washroom. Honestly, I'm fine not remembering most of that trip." },
 ]

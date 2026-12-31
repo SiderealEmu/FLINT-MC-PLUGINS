@@ -5,22 +5,21 @@ use serde::Deserialize;
 
 pub const FILE: &str = "/config.toml";
 
-pub const DEFAULT: &str = r#"# Gravestones. /graves reload reads this again.
+pub const DEFAULT: &str = r#"# Gravestones configuration. Run /graves reload to apply changes.
 
-# After so many minutes anybody may open a grave. 0: never, only its owner (and operators).
+# Minutes before other players can open a gravestone (0 = owner and admins only).
 others_after_minutes = 0
-# The grave keeps all the levels of who died. Without this it keeps what the game would drop: 7 points for each level,
-# at most 100.
+# Store all of the player's XP in the gravestone instead of vanilla death drops (max 100 XP).
 all_experience = false
-# Faint wisps rise from your own grave when you are near. Nobody else sees them.
+# Show faint soul-flame wisps rising from your own gravestone when nearby.
 wisps = true
-# A mark on the bar above the hotbar shows you which way your graves are.
+# Show a directional marker on the HUD pointing toward your gravestones.
 marks = true
-# Worlds without graves, where things drop as they always did: ["minecraft:the_end"]
+# Dimensions where gravestones are disabled (items drop normally), e.g.: ["minecraft:the_end"]
 not_in = []
-# Items you still have when you come back, and that never go into a grave.
+# Items kept in inventory on death instead of going into a gravestone.
 keep = ["guide:menu"]
-# Items that drop on the ground as ever, because their own plugins look for them there.
+# Items that drop on the ground normally instead of going into a gravestone.
 leave = ["waystones:memorial_charm", "saga:lantern", "saga:page"]
 "#;
 

@@ -24,17 +24,17 @@ pub async fn pot_shots(s: Stage) -> bool {
             pots.push((s.block("decorated_pot", top, [0.6, 0.6, 0.6]), top.offset(0.0, 0.3, 0.0)));
         }
     }
-    if !s.hail(sorrel, &["Oi! Can you throw?", "Three pots! Nobody's got all three today!"], 6.0, 1_000).await {
+    if !s.hail(sorrel, &["Hey! Got a good throwing arm?", "Three clay pots, eight snowballs! Nobody's cleared them all day!"], 6.0, 1_000).await {
         return false;
     }
-    let n = s.ask(sorrel, "Eight snowballs, three pots. You get them all, I pay you five emeralds. You don't, you pay me two.", &["You're on.", "No, thanks."]).await;
+    let n = s.ask(sorrel, "Eight snowballs for three pots. Break them all and I pay five emeralds. Miss even one and you owe me two.", &["Deal.", "Pass."]).await;
     if n != Some(0) {
-        s.say(sorrel, "It's the wrist, isn't it. It's all right. Lots of people have bad wrists.").await;
+        s.say(sorrel, "Fair enough. Better than losing two emeralds.").await;
         return n.is_some();
     }
     let had = s.count("snowball");
     s.give(ItemStack::new("minecraft:snowball", 8));
-    s.mutter(sorrel, "From here. No, back a bit. You know what, wherever you like.");
+    s.mutter(sorrel, "Stand back behind the line—actually, wherever you like.");
     s.events();
     // Each ball in the air, with where it was last.
     let mut balls: Vec<(i32, Location)> = Vec::new();
@@ -62,7 +62,7 @@ pub async fn pot_shots(s: Stage) -> bool {
                 s.dust("block{block_state:\"minecraft:terracotta\"}", &at, 24, 0.25, 0.1);
                 s.remove(pot);
                 server::remove_entity(*id);
-                s.mutter(sorrel, ["Oh, you've done this before.", "That's two. Hm.", "First one's luck."][pots.len()]);
+                s.mutter(sorrel, ["Alright, you've definitely got an arm.", "Two down. Getting nervous.", "First one's always the easy one."][pots.len()]);
                 return false;
             }
             *was = is;
@@ -79,23 +79,23 @@ pub async fn pot_shots(s: Stage) -> bool {
     s.wait(30).await;
     match pots.len() {
         0 if thrown <= 3 => {
-            s.say(sorrel, "Three. For three.").await;
-            s.say(sorrel, "I'm not even cross. I'm going to tell people I taught you.").await;
+            s.say(sorrel, "Three throws, three pots.").await;
+            s.say(sorrel, "Alright, I know when I'm beat. Take the purse—and this.").await;
             s.gift("emerald", 5);
-            s.give(ItemStack::new("minecraft:bow", 1).named("§rSorrel's Second-Best Bow").enchant("minecraft:power", 2).enchant("minecraft:punch", 1));
+            s.give(ItemStack::new("minecraft:bow", 1).named("§rSorrel's Spare Bow").enchant("minecraft:power", 2).enchant("minecraft:punch", 1));
             s.learn(30);
         }
         0 => {
-            s.say(sorrel, "All three! And I'd just set those up nicely.").await;
+            s.say(sorrel, "All three! Just finished setting those up, too.").await;
             s.gift("emerald", 5);
             s.learn(20);
         }
         n => {
-            s.say(sorrel, if n == 1 { "Ooh, so close. That's what the last one said." } else { "The pots say thank you." }).await;
+            s.say(sorrel, if n == 1 { "Just one left—so close." } else { "Looks like the pots win this round." }).await;
             if s.take("emerald", 2) {
                 s.say(sorrel, "Pleasure doing business.").await;
             } else {
-                s.say(sorrel, "You haven't got two emeralds? You BET with me? ...I like you.").await;
+                s.say(sorrel, "Wait, you don't even have two emeralds? Taking a bet with empty pockets... I almost respect it.").await;
             }
             s.learn(6);
         }
@@ -109,7 +109,7 @@ pub async fn cups(s: Stage) -> bool {
     let sideways = matches!(((s.at().yaw.rem_euclid(360.0) + 45.0) / 90.0) as i32 % 4, 0 | 2);
     s.block("spruce_planks", s.on(0.0, 0.6), if sideways { [2.6, 0.75, 0.9] } else { [0.9, 0.75, 2.6] });
     let seat = |n: usize, high: f64| put(&s.on(0.0, 0.6), (n as f64 - 1.0) * 0.8, 0.75 + high, 0.0);
-    if !s.hail(quill, &["Find the emerald! It's only three cups!", "A child could do it! A child did, this morning!"], 5.0, 1_000).await {
+    if !s.hail(quill, &["Find the emerald! Three cups, simple as can be!", "Step right up! Easy coin if your eyes are sharp!"], 5.0, 1_000).await {
         return false;
     }
     let cups: Vec<Who> = (0..3).map(|n| s.block("flower_pot", seat(n, 0.0), [1.3, 1.1, 1.3])).collect();
@@ -119,13 +119,13 @@ pub async fn cups(s: Stage) -> bool {
     // Which cup stands at which place.
     let mut order = [0usize, 1, 2];
     for round in 0..3 {
-        let text = ["Two emeralds. Watch the cup, not me. Everybody watches me, it's the face.", "Double it? It'd be rude not to.", "Last one. All of it. I'll even go slowly."][round];
-        let n = s.ask(quill, text, &[&format!("Play ({stake} emeralds)"), "I'm done."]).await;
+        let text = ["Two emeralds to play. Watch the cups, not my hands.", "Double or nothing? You're already on a roll.", "Last round, all in. I'll even slow it down for you."][round];
+        let n = s.ask(quill, text, &[&format!("Play ({stake} emeralds)"), "I'm out."]).await;
         if n != Some(0) {
             break;
         }
         if round == 0 && !s.take("emerald", stake) {
-            s.say(quill, "With what, buttons?").await;
+            s.say(quill, "Come back when you've got emeralds to wager.").await;
             break;
         }
         // The emerald under its cup, for everybody to see.
@@ -157,9 +157,9 @@ pub async fn cups(s: Stage) -> bool {
         }
         // The last time there is nothing under any of them.
         let cheats = round == 2;
-        s.mutter(quill, if cheats { "And there we are. No hurry. Which one?" } else { "Which one? Click on it." });
+        s.mutter(quill, if cheats { "There we go. Take your time—which cup?" } else { "Which cup? Click to pick." });
         if cheats {
-            s.hint("§7Something slides into his sleeve.");
+            s.hint("§7You catch a flash of green slipping up his sleeve.");
         }
         s.events();
         let mut pick = None;
@@ -181,18 +181,18 @@ pub async fn cups(s: Stage) -> bool {
             // Not a cup: his sleeve.
             if cheats {
                 s.sound("entity.item.pickup", &s.place(quill), 1.0, 1.4);
-                s.say(quill, "That's... my lucky sleeve emerald. It lives in there.").await;
-                s.say(quill, "All right! ALL RIGHT. Keep your voice down. Take it, take it all, you never saw me.").await;
+                s.say(quill, "Oh, that? Just my lucky emerald. I keep it up my sleeve.").await;
+                s.say(quill, "Alright, alright, keep it down! Take the whole pot and forget you saw me.").await;
                 won = stake * 2;
                 s.gift("emerald", won as u8);
-                s.give(ItemStack::new("minecraft:flower_pot", 3).named("§rQuill's Honest Cup"));
+                s.give(ItemStack::new("minecraft:flower_pot", 3).named("§rQuill's Rigged Cups"));
                 s.learn(35);
                 s.leave(quill, 1.4);
                 cups.iter().for_each(|c| s.remove(*c));
                 s.wait(60).await;
                 return true;
             }
-            s.say(quill, "Not me! I'm not one of the cups!").await;
+            s.say(quill, "Hey, pick a cup, not me!").await;
             s.gift("emerald", stake.max(won) as u8);
             won = 0;
             break;
@@ -203,7 +203,7 @@ pub async fn cups(s: Stage) -> bool {
             s.sound("entity.player.levelup", &seat(pick, 0.0), 0.6, 1.5);
             won = stake * 2;
             s.wait(20).await;
-            s.say(quill, ["Beginner's luck! I love beginners.", "Well! I'm going to need a bigger table."][round.min(1)]).await;
+            s.say(quill, ["Nice eye. Ready for another?", "Two for two. You're cleaning me out here."][round.min(1)]).await;
             stake *= 2;
             s.move_to(cups[order[pick]], seat(pick, 0.0));
             s.wait(8).await;
@@ -211,7 +211,7 @@ pub async fn cups(s: Stage) -> bool {
         } else {
             s.wait(16).await;
             won = 0;
-            s.say(quill, if cheats { "Ohh. And you were doing so well." } else { "Ohh. It was right next door, too." }).await;
+            s.say(quill, if cheats { "Tough luck. Almost had it." } else { "Ooh, wrong cup. So close." }).await;
             s.sound("block.note_block.bass", &seat(pick, 0.0), 1.0, 0.6);
             break;
         }
@@ -219,7 +219,7 @@ pub async fn cups(s: Stage) -> bool {
     if won > 0 {
         s.gift("emerald", won as u8);
         s.learn(12);
-        s.say(quill, "Come back when I've got more!").await;
+        s.say(quill, "Stop by again when my luck turns around.").await;
     }
     s.wait(80).await;
     true
@@ -227,7 +227,7 @@ pub async fn cups(s: Stage) -> bool {
 
 pub async fn race(s: Stage) -> bool {
     let tam = s.person("tam", "Tam", s.at());
-    if !s.hail(tam, &["Bet you can't catch me!", "Hey, slowcoach!"], 6.0, 900).await {
+    if !s.hail(tam, &["Hey! Think you can outrun me?", "Up for a footrace?"], 6.0, 900).await {
         return false;
     }
     let p = s.p().location;
@@ -244,19 +244,19 @@ pub async fn race(s: Stage) -> bool {
         }
     }
     let Some(goal) = goal else {
-        s.say(tam, "Actually, no. Look at this ground. I'd break something. YOU'D break something.").await;
+        s.say(tam, "Actually, forget it—look at this terrain. One of us is going to twist an ankle.").await;
         return true;
     };
     s.reach(170.0);
     s.block("red_banner", goal, [1.6, 1.6, 1.6]);
     s.block("red_wool", goal.offset(0.0, 3.2, 0.0), [0.9, 0.9, 0.9]);
-    let n = s.ask(tam, "See that red flag? First one there. Three emeralds. I should tell you I've never lost.", &["Go on, then.", "I don't race."]).await;
+    let n = s.ask(tam, "See that red flag up ahead? First one there takes three emeralds. Fair warning, I haven't lost a race yet.", &["You're on.", "Not interested."]).await;
     if n != Some(0) {
-        s.say(tam, "That's what I'd say, too, if I were you.").await;
+        s.say(tam, "Smart move. Save your coin.").await;
         return n.is_some();
     }
     if server::vehicle(s.p().id).is_some() {
-        s.say(tam, "On your OWN legs. Off you get.").await;
+        s.say(tam, "On foot—dismount first.").await;
         if !s.until(400, || server::vehicle(s.p().id).is_none()).await {
             return true;
         }
@@ -268,11 +268,11 @@ pub async fn race(s: Stage) -> bool {
         s.sound("block.note_block.hat", &line, 1.5, high);
         s.wait(20).await;
         if flat(&s.p().location, &line) > 9.0 {
-            s.say(tam, "Ey! I hadn't said go! Come back here!").await;
+            s.say(tam, "Hey! Wait for 'go'! Get back to the line!").await;
             s.until(400, || flat(&s.p().location, &s.place(tam)) < 5.0).await;
         }
     }
-    s.shout(tam, "GO!");
+    s.shout(tam, "Go!");
     s.sound("block.note_block.bell", &line, 2.0, 1.4);
     let whole = flat(&line, &goal);
     let mut winner = None;
@@ -291,7 +291,7 @@ pub async fn race(s: Stage) -> bool {
         }
         if s.now().is_multiple_of(110) && taunts < 3 {
             taunts += 1;
-            s.shout(tam, if his < mine { s.one(&["You'll want to use both legs!", "I can wait, if you like!", "My gran's behind you, and she's gaining!"]) } else { s.one(&["Wait! My lace!", "You had a head start!", "Is that a bear? Behind you! A bear!"]) });
+            s.shout(tam, if his < mine { s.one(&["Pick up the pace!", "Want me to slow down a bit?", "I'm barely jogging here!"]) } else { s.one(&["Hold on, my bootlace!", "Hey, you jumped the start!", "Watch out, pothole!"]) });
         }
         if mine < 3.0 {
             winner = Some(true);
@@ -306,19 +306,19 @@ pub async fn race(s: Stage) -> bool {
             s.sound("ui.toast.challenge_complete", &goal, 0.7, 1.0);
             s.dust("firework", &goal.offset(0.0, 2.0, 0.0), 40, 0.6, 0.15);
             s.walk(tam, &s.p().location, 1.2, 200).await;
-            s.say(tam, "I had... a stone... in my shoe...").await;
-            s.say(tam, "No, I didn't. Nobody's ever... huh. Is that what it feels like?").await;
+            s.say(tam, "Hold on... need to catch my breath...").await;
+            s.say(tam, "Alright, no excuses. You beat me clean. Here.").await;
             s.gift("emerald", 3);
-            s.give(ItemStack::new("minecraft:leather_boots", 1).named("§rTam's Lucky Boots").lore("§7Undefeated, until today").enchant("minecraft:feather_falling", 3).enchant("minecraft:unbreaking", 2));
+            s.give(ItemStack::new("minecraft:leather_boots", 1).named("§rTam's Running Boots").lore("§7Undefeated until today").enchant("minecraft:feather_falling", 3).enchant("minecraft:unbreaking", 2));
             s.learn(25);
         }
         Some(false) => {
             s.until(300, || s.away(tam) < 7.0).await;
-            s.say(tam, "I did mention it.").await;
+            s.say(tam, "Told you I was fast.").await;
             if s.take("emerald", 3) {
-                s.say(tam, "Ta. Same time tomorrow?").await;
+                s.say(tam, "Thanks. Rematch anytime.").await;
             } else {
-                s.say(tam, "No emeralds? Then you owe me a pie.").await;
+                s.say(tam, "No emeralds? Guess you owe me next time.").await;
             }
             s.learn(8);
         }
@@ -334,19 +334,19 @@ pub async fn duel(s: Stage) -> bool {
     s.holds(ysolde, "minecraft:iron_sword");
     s.block("bell[attachment=floor]", s.on(2.6, -0.6), [1.0; 3]);
     let bell = s.on(2.6, -0.6);
-    if !s.hail(ysolde, &["You carry yourself like somebody who's any good.", "Stop there. Do you fence?"], 6.0, 1_000).await {
+    if !s.hail(ysolde, &["You move like someone who knows their way around a blade.", "Hold on. Care to spar?"], 6.0, 1_000).await {
         return false;
     }
-    let n = s.ask(ysolde, "First touch. We stand, the bell goes, and whoever moves before it is a cheat. Nobody bleeds. Much.", &["Ready.", "Not today."]).await;
+    let n = s.ask(ysolde, "First to two touches. Wait for the bell—swing early and it's a foul. Friendly match, no blood.", &["I'm ready.", "Not today."]).await;
     if n != Some(0) {
-        s.say(ysolde, "Sensible. I'll practise on a tree.").await;
+        s.say(ysolde, "Fair enough. Back to drills.").await;
         return n.is_some();
     }
     let (mut mine, mut hers, mut fouls) = (0, 0, 0);
     while mine < 2 && hers < 2 && fouls < 2 {
-        s.mutter(ysolde, if mine + hers + fouls == 0 { "Come close. Closer. There. Wait for the bell." } else { "Again." });
+        s.mutter(ysolde, if mine + hers + fouls == 0 { "Step closer. Right there. Wait for the bell." } else { "Again." });
         if !s.until(400, || s.away(ysolde) < 3.4).await {
-            s.say(ysolde, "Where are you going?").await;
+            s.say(ysolde, "Leaving already?").await;
             return true;
         }
         s.wait(20).await;
@@ -368,7 +368,7 @@ pub async fn duel(s: Stage) -> bool {
             .await;
         if early {
             fouls += 1;
-            s.say(ysolde, if fouls == 1 { "That was a crow. You hit me because of a crow." } else { "No. Twice is a habit. We're done." }).await;
+            s.say(ysolde, if fouls == 1 { "That wasn't the bell. Watch your nerves." } else { "Twice early. We're done here." }).await;
             continue;
         }
         s.sound("block.bell.use", &bell, 3.0, 1.2);
@@ -378,7 +378,7 @@ pub async fn duel(s: Stage) -> bool {
         if s.until(time, || struck(&s)).await {
             mine += 1;
             s.sound("entity.player.attack.crit", &s.place(ysolde), 1.0, 1.0);
-            s.say(ysolde, if mine == 1 { "Ow. Good." } else { "Ha!" }).await;
+            s.say(ysolde, if mine == 1 { "Clean hit. Good." } else { "Nice!" }).await;
         } else {
             hers += 1;
             s.swing(ysolde);
@@ -387,16 +387,16 @@ pub async fn duel(s: Stage) -> bool {
             s.dust("sweep_attack", &p.location.offset(0.0, 1.0, 0.0), 1, 0.0, 0.0);
             let d = along(&Location::new(0.0, 0.0, 0.0), facing(&s.place(ysolde), &p.location) as f64, 0.45);
             server::add_velocity(p.id, Vec3::new(d.x, 0.2, d.z));
-            s.say(ysolde, if hers == 1 { "Touch. You blinked." } else { "And that's two." }).await;
+            s.say(ysolde, if hers == 1 { "My point. Too slow." } else { "That's two." }).await;
         }
     }
     if mine >= 2 {
-        s.say(ysolde, "I've looked for somebody who could do that for three years. I thought I'd feel worse.").await;
-        s.give(ItemStack::new("minecraft:iron_sword", 1).named("§rYsolde's Second").lore("§7Quick, for something this old").enchant("minecraft:sharpness", 3).enchant("minecraft:sweeping_edge", 1).enchant("minecraft:unbreaking", 2));
+        s.say(ysolde, "Three years on the road looking for a proper match, and I finally get one. Take this.").await;
+        s.give(ItemStack::new("minecraft:iron_sword", 1).named("§rYsolde's Practice Blade").lore("§7Well-balanced, despite the wear").enchant("minecraft:sharpness", 3).enchant("minecraft:sweeping_edge", 1).enchant("minecraft:unbreaking", 2));
         s.holds(ysolde, "minecraft:stick");
         s.learn(35);
     } else if hers >= 2 {
-        s.say(ysolde, "You think about it. Don't. Next time only listen.").await;
+        s.say(ysolde, "You're thinking too much. Next time, just react to the bell.").await;
         s.gift("cooked_beef", 4);
         s.learn(12);
     }
@@ -427,26 +427,26 @@ pub async fn stone_sword(s: Stage) -> bool {
         }
         n += 1;
     });
-    if !s.hail(ambrose, &["Whoso pulleth out this sword! One emerald a go!", "Be king by suppertime! Mind the queue!"], 6.0, 1_000).await {
+    if !s.hail(ambrose, &["Step right up! Pull the sword from the stone—one emerald a try!", "Test your strength! Claim the blade of kings!"], 6.0, 1_000).await {
         return false;
     }
-    s.say(fan, "It moved! Did you see? It moved a bit!").await;
+    s.say(fan, "Wait, it budged! I swear it moved a little!").await;
     s.leave(fan, 0.7);
     for go in 0..3 {
-        let n = s.ask(ambrose, ["The Sword of Kings. Four hundred years in that stone. One emerald, both hands, no tools.", "So close! I felt that in my own back. Again?", "One more and I'd say it's fate."][go], &["Pull it. (1 emerald)", "Is it glued?", "No."]).await;
+        let n = s.ask(ambrose, ["The Sword of Kings—stuck fast for four hundred years. One emerald, bare hands, no tools.", "Almost had it! Want another try?", "Third time's the charm. Care to go again?"][go], &["Pull the sword (1 emerald)", "Is it glued in there?", "No thanks."]).await;
         match n {
             Some(0) if s.take("emerald", 1) => {}
             Some(0) => {
-                s.say(ambrose, "Kings have money, usually.").await;
+                s.say(ambrose, "No emerald, no pull.").await;
                 break;
             }
             Some(1) => {
-                s.say(ambrose, "Is it... I'm going to pretend I didn't hear that. In front of the sword.").await;
+                s.say(ambrose, "Glued? Please. Don't insult an ancient relic.").await;
                 continue;
             }
             _ => break,
         }
-        s.hint("§7Click the sword as fast as you can");
+        s.hint("§7Click the sword rapidly to pull it free");
         s.wait(20).await;
         s.events();
         let (mut pull, mut best, end) = (0.0f64, 0.0f64, s.now() + 150);
@@ -474,16 +474,16 @@ pub async fn stone_sword(s: Stage) -> bool {
         s.sound("ui.toast.challenge_complete", &stone, 1.0, 1.0);
         s.dust("firework", &stone.offset(0.0, 2.0, 0.0), 40, 0.4, 0.2);
         s.wait(40).await;
-        s.say(ambrose, "It's not supposed to do that.").await;
-        s.say(ambrose, "That was a whole POT of glue.").await;
+        s.say(ambrose, "Wait. It's not supposed to come out.").await;
+        s.say(ambrose, "I used a whole pot of resin on that thing...").await;
         s.remove(sword);
-        s.give(ItemStack::new("minecraft:golden_sword", 1).named("§6The Sword of Kings").lore("§7There is some glue on it").enchant("minecraft:looting", 3).enchant("minecraft:unbreaking", 3).enchant("minecraft:smite", 2));
-        s.say(ambrose, "Well. Hail, I suppose. Your Majesty wouldn't happen to know anybody who sells swords?").await;
+        s.give(ItemStack::new("minecraft:golden_sword", 1).named("§6The Sword of Kings").lore("§7Still sticky with resin").enchant("minecraft:looting", 3).enchant("minecraft:unbreaking", 3).enchant("minecraft:smite", 2));
+        s.say(ambrose, "Well... congratulations, Your Majesty. You wouldn't happen to know a good blacksmith, would you?").await;
         s.learn(35);
         s.wait(60).await;
         return true;
     }
-    s.say(ambrose, "Not a king, then. Somebody has to do the other jobs.").await;
+    s.say(ambrose, "Guess the kingdom will have to wait.").await;
     s.learn(5);
     s.wait(80).await;
     true

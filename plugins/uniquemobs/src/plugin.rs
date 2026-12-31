@@ -174,15 +174,15 @@ impl Plugin for UniqueMobs {
         worlds::storage(&["boss/"]);
         let config = Config::load()?;
         std::fs::create_dir_all(SKELETON_FACES).map_err(|e| format!("the folder faces cannot be made: {e}"))?;
-        permission::declare(ADMIN, "Spawn mini-bosses and change the plugin's settings", 2)?;
+        permission::declare(ADMIN, "Spawn mini-bosses and manage Unique Mobs settings", 2)?;
         Command::new("uniquemobs")
-            .description("Mini-bosses and unique mobs")
+            .description("Spawn and manage mini-bosses and custom creatures")
             .usage("/uniquemobs boss <kind> [tier] | creature <kind> [hide] | folk [mob] | list | clear | reload")
             .alias("um")
             .op_level(2)
             .permission(ADMIN)
             .register()?;
-        Command::new("bestiary").description("The mini-bosses and how many of each you beat").usage("/bestiary").register()?;
+        Command::new("bestiary").description("View mini-bosses and your kill counts").usage("/bestiary").register()?;
         let beat = server::schedule(BEAT, BEAT);
         let mut u = UniqueMobs {
             config,
@@ -397,7 +397,7 @@ impl Plugin for UniqueMobs {
             feats::give(&player, "uniquemobs:nightmare");
         }
         if b.make.tier >= self.config.bosses.announce_from_tier {
-            server::broadcast(&format!("{}{}{} has beaten {}", color::GOLD, player.name, color::GRAY, b.name));
+            server::broadcast(&format!("{}{}{} defeated {}", color::GOLD, player.name, color::GRAY, b.name));
         }
         Outcome::Allow
     }
@@ -500,7 +500,7 @@ impl Plugin for UniqueMobs {
         if command == "bestiary" {
             match sender.player() {
                 Some(p) => self.bestiary(p),
-                None => server::reply("Only players can read the bestiary."),
+                None => server::reply("Only players can open the Bestiary."),
             }
             return Outcome::Allow;
         }
@@ -515,19 +515,19 @@ impl Plugin for UniqueMobs {
                 for line in self.pack.list() {
                     server::reply(&line);
                 }
-                server::reply(&format!("{} looked after.", self.pack.list().len()));
+                server::reply(&format!("Tracking {} active creature(s).", self.pack.list().len()));
             }
             ["folk"] => self.command_folk(&sender, "zombie"),
             ["folk", mob] => self.command_folk(&sender, mob),
             ["list"] => {
                 if self.live.is_empty() {
-                    server::reply("There are no mini-bosses near anyone.");
+                    server::reply("No active mini-bosses found.");
                 }
                 for b in self.live.values() {
                     let l = &b.at;
-                    server::reply(&format!("{}§7: {:.0} of {:.0} health at {:.0} {:.0} {:.0}, {}", b.name, b.health, b.max_health, l.x, l.y, l.z, b.make.traits_line()));
+                    server::reply(&format!("{}§7: {:.0}/{:.0} HP at {:.0}, {:.0}, {:.0} ({})", b.name, b.health, b.max_health, l.x, l.y, l.z, b.make.traits_line()));
                     if let Some(w) = &b.weaver {
-                        server::reply(&format!("§7It {} just now.", w.doing().to_lowercase()));
+                        server::reply(&format!("§7Current action: {}", w.doing().to_lowercase()));
                     }
                 }
             }
@@ -540,15 +540,15 @@ impl Plugin for UniqueMobs {
                     self.hide_bars(*id);
                     self.forget(&b.uuid);
                 }
-                server::reply(&format!("Removed {} mini-bosses.", gone.len()));
+                server::reply(&format!("Removed {} mini-boss(es).", gone.len()));
             }
             ["reload"] => match Config::load() {
                 Ok(c) => {
                     self.config = c;
                     self.find_heads();
-                    server::reply("Read config.toml again.");
+                    server::reply("Reloaded config.toml.");
                 }
-                Err(e) => server::reply(&format!("§cNothing changed: {e}")),
+                Err(e) => server::reply(&format!("§cReload failed: {e}")),
             },
             _ => return Outcome::Cancel,
         }
@@ -1187,30 +1187,30 @@ impl UniqueMobs {
     }
 
     fn command_boss(&mut self, sender: &CommandSender, kind: &str, tier: Option<&str>, show: bool) {
-        let Some(p) = sender.player() else { return server::reply("Only players can call a mini-boss.") };
+        let Some(p) = sender.player() else { return server::reply("Only players can spawn a mini-boss.") };
         let Some(kind) = bosses::kind_named(kind) else {
-            return server::reply(&format!("§cThere is no such mini-boss. There are: {}", KINDS.iter().map(|k| k.id).collect::<Vec<_>>().join(", ")));
+            return server::reply(&format!("§cUnknown mini-boss. Available: {}", KINDS.iter().map(|k| k.id).collect::<Vec<_>>().join(", ")));
         };
         let tier = match tier.map(str::parse) {
             None => bosses::pick_tier(self.config.bosses.tiers, &mut self.rng),
             Some(Ok(t @ 1..=3)) => t,
-            _ => return server::reply("§cThe tier is 1, 2 or 3."),
+            _ => return server::reply("§cTier must be 1, 2, or 3."),
         };
         // For show it waits at the other end of the hall that Test Bench has built.
         let at = if show { crate::moves::facing(&p.location.offset(0.0, 0.0, 18.0), &p.location) } else { p.location };
-        let Some(e) = self.call(kind, tier, at) else { return server::reply("§cIt cannot be here.") };
+        let Some(e) = self.call(kind, tier, at) else { return server::reply("§cFailed to spawn here.") };
         if let Some(b) = self.live.get_mut(&e.id) {
             if let Some(w) = &mut b.weaver {
                 w.mock = show;
             }
-            server::reply(&format!("{}§7 is here: {}, {}", b.name, TIER_NAMES[tier as usize - 1], b.make.traits_line()));
+            server::reply(&format!("Spawned {}§7 ({}, {}).", b.name, TIER_NAMES[tier as usize - 1], b.make.traits_line()));
         }
     }
 
     fn command_creature(&mut self, sender: &CommandSender, kind: &str, hide: bool) {
-        let Some(p) = sender.player() else { return server::reply("Only players can call a creature.") };
+        let Some(p) = sender.player() else { return server::reply("Only players can spawn a creature.") };
         let Some(i) = creatures::named(kind).filter(|_| kind != creatures::GIANT) else {
-            return server::reply("§cThere is no such creature.");
+            return server::reply("§cUnknown creature.");
         };
         // Not on top of who calls it.
         let look = (p.location.yaw as f64).to_radians();
@@ -1218,26 +1218,26 @@ impl UniqueMobs {
         let at = footing(&ahead).unwrap_or(p.location);
         match server::spawn_entity(&CREATURES[i].kind(), at, None) {
             Ok(id) if hide => match self.pack.hide(id, i, &at, server::current_tick()) {
-                true => server::reply("It lies in wait."),
-                false => server::reply("§cIt finds no hiding place here."),
+                true => server::reply("Spawned in ambush."),
+                false => server::reply("§cNo suitable ambush spot found here."),
             },
-            Ok(_) => server::reply("Here it is."),
-            Err(e) => server::reply(&format!("§cIt cannot be here: {e}")),
+            Ok(_) => server::reply("Spawned."),
+            Err(e) => server::reply(&format!("§cFailed to spawn: {e}")),
         }
     }
 
     fn command_folk(&mut self, sender: &CommandSender, mob: &str) {
-        let Some(p) = sender.player() else { return server::reply("Only players can call a mob.") };
+        let Some(p) = sender.player() else { return server::reply("Only players can spawn a mob.") };
         let kind = if mob.contains(':') { mob.to_string() } else { format!("minecraft:{mob}") };
         if looks::wearer(&kind).is_none() {
-            return server::reply("§cThat mob wears no clothes.");
+            return server::reply("§cThat mob type doesn't support custom outfits.");
         }
         match server::spawn_entity(&kind, p.location, None).map(server::get_entity) {
             Ok(Some(e)) => {
                 self.dress(&e);
-                server::reply("Here it is.");
+                server::reply("Spawned.");
             }
-            _ => server::reply("§cIt cannot be here."),
+            _ => server::reply("§cFailed to spawn here."),
         }
     }
 
@@ -1246,14 +1246,15 @@ impl UniqueMobs {
         let all: u32 = KINDS.iter().map(|k| beaten(k.id)).sum();
         // No colour codes: Java's book screen draws a hard shadow behind any text after one.
         let mut book = Book::new("Bestiary", "Unique Mobs").page(&format!(
-            "☠ Bestiary\n\nSome monsters have a name, better gear and a few tricks.\n\nMore stars mean a harder fight and better loot.\n\nYou have beaten {all}."
+            "☠ Bestiary\n\nNamed mini-bosses roam the world with special gear and abilities.\n\nHigher star tiers mean tougher fights and better loot.\n\nTotal defeated: {all}"
         ));
         for k in KINDS {
             let from: Vec<String> = k.from.iter().map(|m| looks::title(m)).collect();
-            book = book.page(&format!("☠ {}\n({})\n\n{}\n\nBeaten: {}", k.title, from.join(", "), k.about, beaten(k.id)));
+            let origin = if from.is_empty() { "Unique Boss".to_string() } else { from.join(", ") };
+            book = book.page(&format!("☠ {}\n({origin})\n\n{}\n\nDefeated: {}", k.title, k.about, beaten(k.id)));
         }
         if let Err(e) = p.show_book(&book) {
-            server::reply(&format!("§cThe bestiary cannot be shown: {e}"));
+            server::reply(&format!("§cFailed to open Bestiary: {e}"));
         }
     }
 }

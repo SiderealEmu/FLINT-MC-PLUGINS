@@ -12,20 +12,20 @@ const TOTALS: [(f32, &str); 3] = [(100.0, "total_100"), (500.0, "total_500"), (1
 pub fn all() -> Vec<Feat> {
     let every = || Skill::ALL.map(Skill::name);
     let mut v = vec![
-        Feat::tab("minecraft:iron_pickaxe", "Skills", "Whatever you do, you get better at it"),
-        Feat::new("first", "root", "minecraft:wooden_pickaxe", "Beginner's Luck", "Reach the first level of any skill"),
-        Feat::new("ten", "first", "minecraft:stone_pickaxe", "Getting the Hang of It", "Reach a tenth of the way to mastery in a skill"),
-        Feat::new("half", "ten", "minecraft:iron_pickaxe", "Old Hand", "Reach half of the way to mastery in a skill"),
-        Feat::new("total_100", "first", "minecraft:copper_ingot", "Handy to Have Around", "Have as many levels in all skills together as one mastery takes"),
-        Feat::new("total_500", "total_100", "minecraft:gold_ingot", "Pillar of the Village", "Have as many levels in all skills together as five masteries take").goal(),
-        Feat::new("total_1000", "total_500", "minecraft:netherite_ingot", "Living Legend", "Have as many levels in all skills together as ten masteries take").challenge(),
-        Feat::new("everything", "first", "minecraft:crafting_table", "Jack of All Trades", "Reach the first level of every skill").goal().steps(every()),
-        Feat::new("ability", "root", "minecraft:beacon", "Now Watch This", "Use one of the abilities"),
-        Feat::new("abilities", "ability", "minecraft:nether_star", "Full of Tricks", "Use all eight abilities").goal().steps(Ability::ALL.map(Ability::name)),
-        Feat::new("party", "root", "minecraft:cake", "Better Together", "Be in a party with somebody"),
+        Feat::tab("minecraft:iron_pickaxe", "Skills", "Level up your skills and unlock perks"),
+        Feat::new("first", "root", "minecraft:wooden_pickaxe", "Beginner's Luck", "Reach level 1 in any skill"),
+        Feat::new("ten", "first", "minecraft:stone_pickaxe", "Getting the Hang of It", "Reach 10% mastery in any skill"),
+        Feat::new("half", "ten", "minecraft:iron_pickaxe", "Old Hand", "Reach 50% mastery in any skill"),
+        Feat::new("total_100", "first", "minecraft:copper_ingot", "Handy to Have Around", "Reach a total power level equal to one mastered skill"),
+        Feat::new("total_500", "total_100", "minecraft:gold_ingot", "Pillar of the Village", "Reach a total power level equal to five mastered skills").goal(),
+        Feat::new("total_1000", "total_500", "minecraft:netherite_ingot", "Living Legend", "Reach a total power level equal to ten mastered skills").challenge(),
+        Feat::new("everything", "first", "minecraft:crafting_table", "Jack of All Trades", "Reach level 1 in every skill").goal().steps(every()),
+        Feat::new("ability", "root", "minecraft:beacon", "Now Watch This", "Activate any skill ability"),
+        Feat::new("abilities", "ability", "minecraft:nether_star", "Full of Tricks", "Activate all 8 skill abilities").goal().steps(Ability::ALL.map(Ability::name)),
+        Feat::new("party", "root", "minecraft:cake", "Better Together", "Join a party with another player"),
     ];
     for s in Skill::ALL {
-        v.push(Feat::new(&format!("master/{}", s.key()), "half", s.icon(), &format!("Master of {}", s.name()), &format!("Reach mastery in {}: level 100, or 1000 on the long scale", s.name())).goal());
+        v.push(Feat::new(&format!("master/{}", s.key()), "half", s.icon(), &format!("Master of {}", s.name()), &format!("Master {} (level 100, or 1000 on long scale)", s.name())).goal());
     }
     v.push(Feat::new("masters", "half", "minecraft:dragon_egg", "Nothing Left to Learn", "Master every skill").challenge().steps(every()));
     v

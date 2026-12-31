@@ -1,33 +1,33 @@
 name = "Waystones"
-summary = "Fast travel between places you have found"
+summary = "Fast travel between discovered waystones"
 about = """
-Touch a waystone once and you can travel to it from any other waystone. Trips cost a little experience, more the further you go.
+Activate a waystone once to unlock fast travel to it from any other waystone. Teleporting costs a small amount of XP based on distance.
 """
 adds = [
-  "Waystones in ten styles",
-  "Sharestones: every one of the same colour is connected, for everybody",
-  "Portstones, a one-way way out, and warp plates to stand on",
-  "Warp stones and scrolls that work anywhere",
-  "Tether feathers to go to a friend",
+  "Waystones in 10 architectural styles",
+  "Sharestones that link all stones of the same color for every player",
+  "One-way portstones and pressure-activated warp plates",
+  "Portable warp stones and warp scrolls",
+  "Tether feathers to teleport directly to a friend",
 ]
 start = """
-Make a waystone from a warp stone, three blocks of the style and three obsidian, put it down and name it. Then do the same somewhere else.
-Sneak and use an empty hand on your own stone for its settings. Nobody else can break it.
-/waystones lists the ones you know.
+Craft a waystone from a warp stone, 3 matching blocks, and 3 obsidian, then place and name it. Repeat at another location to travel between them.
+Sneak-interact with an empty hand on your own waystone to open its settings. Other players can't break your waystones.
+Run /waystones to list the waystones you've discovered.
 """
 [[open]]
 name = "Waystones"
-about = "The waystones you know"
+about = "Your discovered waystones"
 command = "waystones"
 [[spoilers]]
-title = "Where to find waystones in the wild"
+title = "Finding wild waystones"
 text = """
-About one in 625 new chunks has a waystone, in the overworld, the Nether and the End. Villages in new land have one near the bell. If you are the first to find one, you name it.
+Waystones generate in roughly 1 in 625 new chunks across the Overworld, Nether, and End, as well as near village bells in newly generated villages. The first player to discover one gets to name it.
 """
 [[spoilers]]
-title = "Effects for people who arrive"
+title = "Arrival status effects"
 text = """
-Sneak and use one of these on your stone, and everybody who arrives gets its effect (five at most):
-feather: slow falling, sugar: speed, rabbit's foot: jump boost, magma cream: fire resistance, turtle scute: resistance, ghast tear: regeneration, golden carrot: night vision, pufferfish: water breathing, blaze powder: strength, glow berries: glowing, milk: clears effects, cake: feeds
-And the mean ones: ink sac: blindness, cobweb: slowness, poisonous potato: poison, wither rose: wither, fermented spider eye: weakness
+Sneak-interact with any of these items on your waystone to apply its effect to arriving players (up to 5):
+Feather: Slow Falling, Sugar: Speed, Rabbit's Foot: Jump Boost, Magma Cream: Fire Resistance, Turtle Scute: Resistance, Ghast Tear: Regeneration, Golden Carrot: Night Vision, Pufferfish: Water Breathing, Blaze Powder: Strength, Glow Berries: Glowing, Milk Bucket: Clears effects, Cake: Restores hunger
+Harmful effects: Ink Sac: Blindness, Cobweb: Slowness, Poisonous Potato: Poison, Wither Rose: Wither, Fermented Spider Eye: Weakness
 """

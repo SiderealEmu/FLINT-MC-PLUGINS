@@ -85,7 +85,7 @@ struct Guide {
 
 fn config() -> Config {
     toml::from_str(&config_text(include_str!("../data/config.toml"))).unwrap_or_else(|e| {
-        warn!("config.toml is not used: {}", e.message());
+        warn!("failed to load config.toml: {}", e.message());
         Config::default()
     })
 }
@@ -105,7 +105,7 @@ fn owners_pages(pages: &mut Pages) {
         let Some(id) = file.file_stem().and_then(|s| s.to_str()).filter(|_| file.extension().is_some_and(|e| e == "toml")) else { continue };
         match std::fs::read_to_string(&file).map_err(|e| e.to_string()).and_then(|t| pages::read(&t)) {
             Ok(page) => pages.set_owners(id, page),
-            Err(e) => warn!("pages/{id}.toml is not used: {e}"),
+            Err(e) => warn!("failed to load pages/{id}.toml: {e}"),
         }
     }
 }
@@ -127,9 +127,9 @@ impl Guide {
     fn switch_emote(&self, p: &Player, on: bool) {
         hub::set_emote(p, on);
         p.send_message(match on {
-            true if !self.emotes_open(&self.folder.standings()) => "§cEmotes do not open the menu on this server.",
-            true => "§7An emote opens the menu now.",
-            false => "§7Emotes no longer open the menu. §e/menu emote on§7 brings that back.",
+            true if !self.emotes_open(&self.folder.standings()) => "§cThe emote menu shortcut is disabled on this server.",
+            true => "§7Emotes will now open the menu.",
+            false => "§7Emotes no longer open the menu. Use §e/menu emote on§7 to re-enable.",
         });
     }
 
@@ -145,7 +145,7 @@ impl Guide {
         }
         if hub::first_emote(p) {
             hub::set_emote(p, true);
-            p.send_message("§7Your emote opens this menu. If you do not want that: §e/menu emote off");
+            p.send_message("§7Emotes open the server menu. Run §e/menu emote off§7 to disable this.");
         }
         self.show(p, &At::Menu);
     }
@@ -164,7 +164,7 @@ impl Guide {
             Ok(()) => {
                 self.acts.insert(p.id, acts);
             }
-            Err(e) => p.send_message(&format!("§cThe menu does not open: {e}")),
+            Err(e) => p.send_message(&format!("§cCould not open menu: {e}")),
         }
     }
 
@@ -182,7 +182,7 @@ impl Guide {
     /// Reloads the plugins (this one too), to go on at a plugin's page or the owner's.
     fn reload(p: &Player, line: &str, plugin: &str) {
         let _ = storage::set(GO_ON, format!("{} {} {plugin}", server::game_time(), p.uuid));
-        p.send_action_bar("§eThe plugins are starting anew...");
+        p.send_action_bar("§eReloading plugins...");
         Self::plugins(p, line);
     }
 
@@ -200,7 +200,7 @@ impl Guide {
                 self.switch_emote(p, on);
             }
             // The permission may be gone since the button was shown.
-            _ if !p.has_permission(MANAGE) => p.send_message("§cYou may not manage the plugins."),
+            _ if !p.has_permission(MANAGE) => p.send_message("§cYou don't have permission to manage plugins."),
             Act::Tell(what) => {
                 Self::plugins(p, what);
             }
@@ -261,16 +261,16 @@ impl Guide {
         }
         let g = match p.edition {
             Edition::Java if self.config.g_key => " You can also press §eG§7.",
-            Edition::Bedrock if self.emotes_open(&self.folder.standings()) => " Any emote opens it too.",
+            Edition::Bedrock if self.emotes_open(&self.folder.standings()) => " You can also use any emote.",
             _ => "",
         };
         let known = format!("welcomed/{}", p.uuid);
         // (Without room for it, they get it another time.)
         if self.config.item && hub::never_had(&p) && hub::give(&p) {
             let _ = storage::set(&known, 1);
-            p.send_message(&format!("§7The §eMenu§7 in your inventory opens skills, maps and all else the plugins here add: hold it and use it.{g} If you drop it, it is put away, and §e/menu item§7 brings it back."));
+            p.send_message(&format!("§7Use the §eMenu§7 item in your inventory to access skills, maps, guides, and more.{g} Drop it to remove it, or run §e/menu item§7 to get it back."));
         } else if self.config.welcome && storage::get(&known).is_none() && storage::set(&known, 1).is_ok() {
-            p.send_message(&format!("§7Type §e/menu§7 for skills, maps and all else the plugins here add.{g}"));
+            p.send_message(&format!("§7Run §e/menu§7 to access skills, maps, guides, and server features.{g}"));
         }
     }
 
@@ -294,7 +294,7 @@ impl Guide {
         let shown = self.menu(p, |m| {
             let at = find(m);
             if at.is_none() && !asked.is_empty() {
-                p.send_message(&format!("§cThere is no tutorial about {asked}."));
+                p.send_message(&format!("§cNo tutorial found for '{asked}'."));
             }
             m.show(&at.unwrap_or(At::AllTutorials))
         });
@@ -306,7 +306,7 @@ impl Guide {
             [] => self.show(p, &At::Menu),
             [word] if word == "item" => hub::hand_out(p),
             [word, on] if word == "emote" && (on == "on" || on == "off") => self.switch_emote(p, on == "on"),
-            _ => p.send_message("§c/menu [item | emote on|off]"),
+            _ => p.send_message("§cUsage: /menu [item | emote on|off]"),
         }
     }
 }
@@ -325,12 +325,12 @@ impl Plugin for Guide {
     }
 
     fn enable() -> Result<Self, String> {
-        permission::declare(USE, "Opening the guide to the plugins", 0)?;
-        permission::declare(MANAGE, "Switching plugins on and off and reloading them in the guide", OWNER)?;
-        Command::new("guide").description("See the server's plugins and what they add").usage("/guide [plugin]").alias("pl").permission(USE).register()?;
-        Command::new("menu").description("Skills, maps and all else the plugins here add").usage("/menu [item | emote on|off]").permission(USE).register()?;
-        Command::new("advancements").description("What there is to achieve, and what you have done").usage("/advancements").permission(USE).register()?;
-        Command::new("tutorial").description("Moving pictures of how things work").usage("/tutorial [plugin or lesson]").alias("tutorials").permission(USE).register()?;
+        permission::declare(USE, "Open the server guide and menu", 0)?;
+        permission::declare(MANAGE, "Enable, disable, and reload plugins from the guide", OWNER)?;
+        Command::new("guide").description("Browse installed plugins and their features").usage("/guide [plugin]").alias("pl").permission(USE).register()?;
+        Command::new("menu").description("Open the server menu for skills, maps, and plugin features").usage("/menu [item | emote on|off]").permission(USE).register()?;
+        Command::new("advancements").description("View all server advancements and your progress").usage("/advancements").permission(USE).register()?;
+        Command::new("tutorial").description("Watch short animated tutorials for server features").usage("/tutorial [plugin or lesson]").alias("tutorials").permission(USE).register()?;
         // Clicks count only with the menu's item: all others would cost their time for nothing.
         server::hear_with("on_interact", &[hub::ITEM])?;
         let mut pages = Pages::new();
@@ -340,7 +340,7 @@ impl Plugin for Guide {
 
     fn on_command(&mut self, sender: CommandSender, command: String, args: Vec<String>) -> Outcome {
         let Some(p) = sender.player() else {
-            server::reply("Players only. The console has /plugins");
+            server::reply("This command is for players only. Use /plugins from the console.");
             return Outcome::Allow;
         };
         if command == "menu" {
@@ -363,7 +363,7 @@ impl Plugin for Guide {
             match find(&m.seen(), |s| m.name(s), &asked) {
                 Some(s) => m.show(&At::Plugin(s.info.id.clone())),
                 None => {
-                    p.send_message(&format!("§cThere is no plugin called {asked} here."));
+                    p.send_message(&format!("§cNo plugin found matching '{asked}'."));
                     m.show(&At::List(None))
                 }
             }
@@ -439,7 +439,7 @@ impl Plugin for Guide {
             if player.has_permission(USE) {
                 self.show(&player, &At::Menu);
             } else {
-                player.send_message("§cYou may not use the menu here.");
+                player.send_message("§cYou don't have permission to use the menu.");
             }
         }
         Outcome::Cancel
@@ -477,7 +477,7 @@ impl Plugin for Guide {
         if topic == "guide:page" {
             match pages::read(&payload) {
                 Ok(page) => self.pages.tell(&from, page),
-                Err(e) => warn!("the page {from} sent is not used: {e}"),
+                Err(e) => warn!("failed to load guide page from {from}: {e}"),
             }
             return Outcome::Allow;
         }

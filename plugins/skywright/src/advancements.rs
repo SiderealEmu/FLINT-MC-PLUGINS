@@ -11,19 +11,19 @@ const HEIGHTS: [(f64, &str); 2] = [(200.0, "clouds"), (300.0, "ceiling")];
 
 pub fn all() -> Vec<Feat> {
     vec![
-        Feat::tab(blocks::HELM, "Skywright", "Why walk, when the house could fly?"),
-        Feat::new("launched", "root", blocks::HELM, "Cast Off", "Cast off in a ship of your own"),
-        Feat::new("flying", "launched", blocks::SAILCLOTH, "She Flies!", "Get a ship off the ground"),
-        Feat::new("flown_1000", "flying", "minecraft:compass", "Over the Hills", "Fly 1000 blocks"),
+        Feat::tab(blocks::HELM, "Skywright", "Why walk when your house can fly?"),
+        Feat::new("launched", "root", blocks::HELM, "Cast Off", "Launch a custom-built airship"),
+        Feat::new("flying", "launched", blocks::SAILCLOTH, "She Flies!", "Lift an airship off the ground"),
+        Feat::new("flown_1000", "flying", "minecraft:compass", "Over the Hills", "Fly 1,000 blocks"),
         Feat::new("flown_10000", "flown_1000", "minecraft:elytra", "Far Away", "Fly 10,000 blocks").goal(),
-        Feat::new("clouds", "flying", "minecraft:white_wool", "Head in the Clouds", "Fly a ship above height 200"),
-        Feat::new("ceiling", "clouds", blocks::WEATHERGLASS, "There Is a Ceiling", "Fly a ship above height 300").goal(),
-        Feat::new("docked", "launched", blocks::CHOCK, "Gently Does It", "Dock your ship"),
-        Feat::new("bell", "docked", blocks::BELL, "Ring for Service", "Call or send off a ship with a harbour bell"),
-        Feat::new("crew", "flying", blocks::BENCH, "All Aboard", "Fly with somebody else on your ship"),
-        Feat::new("autopilot", "flying", blocks::TELEGRAPH, "Look, No Hands", "Fly in a ship under way with nobody at her helm").goal(),
-        Feat::new("big", "launched", "minecraft:oak_planks", "They Said It Would Never Fly", "Cast off in a ship of 500 blocks or more").goal(),
-        Feat::new("cart", "launched", blocks::WHEEL, "Sunday Drive", "Cast off in a ship that rolls on wheels"),
+        Feat::new("clouds", "flying", "minecraft:white_wool", "Head in the Clouds", "Fly an airship above Y=200"),
+        Feat::new("ceiling", "clouds", blocks::WEATHERGLASS, "There Is a Ceiling", "Fly an airship above Y=300").goal(),
+        Feat::new("docked", "launched", blocks::CHOCK, "Gently Does It", "Dock your airship"),
+        Feat::new("bell", "docked", blocks::BELL, "Ring for Service", "Dock or launch an airship with a Harbour Bell"),
+        Feat::new("crew", "flying", blocks::BENCH, "All Aboard", "Fly with another player aboard your airship"),
+        Feat::new("autopilot", "flying", blocks::TELEGRAPH, "Look, No Hands", "Fly on an airship under autopilot with nobody at the helm").goal(),
+        Feat::new("big", "launched", "minecraft:oak_planks", "They Said It Would Never Fly", "Launch an airship of 500 blocks or more").goal(),
+        Feat::new("cart", "launched", blocks::WHEEL, "Sunday Drive", "Launch a wheeled vehicle"),
     ]
 }
 

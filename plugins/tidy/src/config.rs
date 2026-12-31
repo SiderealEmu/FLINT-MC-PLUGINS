@@ -2,17 +2,17 @@
 
 use serde::Deserialize;
 
-pub const DEFAULT: &str = r#"# Tidy: sorts inventories and chests.
+pub const DEFAULT: &str = r#"# Tidy: inventory and container sorting.
 #
-# Change something here, then: /plugins reload
+# Apply changes with: /plugins reload
 #
-# What is on for players who have not chosen for themselves (/sort menu).
+# Default settings for players who haven't customized them in /sort menu.
 
-# Pick a whole stack up and put it straight back: that sorts the inventory or the chest it is in.
+# Pick up a full stack and place it right back in the same slot to sort that inventory or container.
 quick = true
-# The inventory is sorted by itself when something new comes into it. The hotbar never is.
+# Automatically sort the main inventory when picking up items (hotbar is never touched).
 inventory = false
-# A chest is sorted by itself when its screen is closed.
+# Automatically sort containers when closing them.
 chests = false
 "#;
 

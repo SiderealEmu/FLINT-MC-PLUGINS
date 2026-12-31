@@ -55,14 +55,14 @@ kit = ""
 # {MAX} {BALANCE} {WORLD}
 motd = [
     "&6Welcome, {DISPLAYNAME}&6!",
-    "&6Players online: &c{ONLINE}&6. Type &c/list&6 to see who.",
+    "&6Players online: &c{ONLINE}&6. Type &c/list&6 to see who's online.",
 ]
 rules = [
-    "&61. &fBe kind.",
-    "&62. &fDo not grief.",
-    "&63. &fDo not cheat.",
+    "&61. &fBe respectful to other players.",
+    "&62. &fNo griefing.",
+    "&63. &fNo cheating or hacking.",
 ]
-info = ["&6This server runs on Flint."]
+info = ["&6This server is running Flint."]
 # The lines everyone reads when a player joins, leaves or dies. {MESSAGE} is the game's own
 # line; also {PLAYER}, {DISPLAYNAME}, {PREFIX} (from the rank) and {WORLD}. "" says nothing.
 join = "{MESSAGE}"
@@ -82,7 +82,7 @@ announcement-interval = "10m"
 enabled = true
 # Also {PREFIX} (from the rank), {PLAYER} (the real name) and {WORLD}.
 format = "{PREFIX}&f<{DISPLAYNAME}&f> {MESSAGE}"
-# Names in Java's player list (Tab). {STATE} is "[away] " or "[hidden] "; also {PREFIX} and
+# Names in Java's player list (Tab). {STATE} is "[AFK] " or "[Vanished] "; also {PREFIX} and
 # {PLAYER}. "" leaves the list to the game. Bedrock's list shows the names players have.
 player-list = "{STATE}{PREFIX}&f{DISPLAYNAME}"
 # Only players this near hear a message (0: everyone). A message starting with ! goes to
@@ -159,17 +159,17 @@ blaze_rod = 6
 # An item is `id [count]` and then what is special about it: an enchantment and its level
 # (sharpness:2), name:&6Two_words, lore:First_line|Second_line, unbreakable, damage:10.
 [kits.tools]
-description = "Stone tools to start with"
+description = "Starter stone tools and food"
 cooldown = "10m"
 cost = 0
 level = 0
 items = ["stone_sword 1", "stone_pickaxe 1", "stone_axe 1", "stone_shovel 1", "bread 8"]
 
 [kits.miner]
-description = "For the deep"
+description = "Mining gear for caving"
 cooldown = "1d"
 level = 2
-items = ["iron_pickaxe 1 efficiency:2 name:&bDigger", "torch 32", "cooked_beef 16"]
+items = ["iron_pickaxe 1 efficiency:2 name:&bMiner_Pickaxe", "torch 32", "cooked_beef 16"]
 
 [moderation]
 # Commands muted and jailed players may not use.

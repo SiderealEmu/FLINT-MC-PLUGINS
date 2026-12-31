@@ -158,7 +158,7 @@ impl<'a> Book<'a> {
     }
 
     fn overview(&self, turned_to: &str) -> Shown {
-        let mut d = Draft::rows("Advancements", "§7Pick one to see what there is to do");
+        let mut d = Draft::rows("Advancements", "§7Select a category to view progress");
         d.panel.look = Some(&VELVET);
         // The first of a tab is there for everybody and does not count.
         let count = |root: &str| {
@@ -169,7 +169,7 @@ impl<'a> Book<'a> {
         d.panel.right = format!("§f{}/{}", tabs.iter().map(|t| t.1.0).sum::<usize>(), tabs.iter().map(|t| t.1.1).sum::<usize>());
         d.row = tabs.iter().position(|(a, _)| a.id == turned_to).unwrap_or(0);
         for (a, (done, all)) in tabs {
-            let card = Card::new(&tab_picture(&a.id), &a.title).value(&format!("§7{done} of {all}")).bar(done as f32 / all as f32);
+            let card = Card::new(&tab_picture(&a.id), &a.title).value(&format!("§7{done}/{all}")).bar(done as f32 / all as f32);
             let card = card.about(&format!("§7{}", a.description)).tone(if done == all { Tone::Green } else { Tone::Grey });
             d.row(card, Act::Go(At::Tab(a.id.clone(), String::new())));
         }
@@ -183,8 +183,8 @@ impl<'a> Book<'a> {
         let (seen, unseen): (Vec<&(Entry, bool)>, Vec<_>) = rest.iter().partition(|e| e.1);
         let note = match unseen.len() {
             0 => format!("§7{}", first.0.is.description),
-            1 => "§7One more shows up later".to_string(),
-            n => format!("§7{n} more show up later"),
+            1 => "§71 more to unlock".to_string(),
+            n => format!("§7{n} more to unlock"),
         };
         let mut d = Draft::rows(&first.0.is.title, &note);
         d.panel.right = format!("§f{}/{}", rest.iter().filter(|e| e.0.done).count(), rest.len());
@@ -206,10 +206,10 @@ impl<'a> Book<'a> {
         let e = self.tab(root).into_iter().find(|e| e.1 && e.0.is.id == id)?.0;
         let mut d = Draft::new(&e.is.title, Body::Text(String::new()));
         d.say(&e.is.description);
-        d.say(if e.done { "§aYou have done this.§r" } else { "§7Not done yet.§r" });
+        d.say(if e.done { "§aCompleted§r" } else { "§7Not completed yet§r" });
         // What is still missing is only counted: finding out is the fun of it.
         if let Some((has, all)) = e.part() {
-            let mut lines = vec![format!("§6{has} of {all} steps§r")];
+            let mut lines = vec![format!("§6Progress: {has}/{all}§r")];
             lines.extend(e.has.iter().map(|s| format!("- {}", words(s))));
             d.say(&lines.join("\n"));
         }
@@ -285,14 +285,14 @@ mod tests {
         book(|b| {
             let top = b.show(&At::Advancements(String::new()));
             let Body::Rows(rows) = &top.panel.body else { panic!("no list") };
-            assert_eq!(rows.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(), ["§71 of 7", "§70 of 1"]);
+            assert_eq!(rows.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(), ["§71/7", "§70/1"]);
             assert_eq!(top.panel.right, "§f1/8");
             let Act::Go(at) = &top.acts[0].1 else { panic!("no page") };
             let tab = b.show(at);
-            assert_eq!((tab.panel.title.as_str(), tab.panel.note.as_str()), ("§6Root", "§73 more show up later"));
+            assert_eq!((tab.panel.title.as_str(), tab.panel.note.as_str()), ("§6Root", "§73 more to unlock"));
             let one = b.show(&At::Advancement("a:root".into(), "a:one".into()));
             let Body::Text(text) = &one.panel.body else { panic!("no text") };
-            assert!(text.contains("1 of 3 steps") && text.contains("- Step 0") && !text.contains("Step 1"), "{text}");
+            assert!(text.contains("Progress: 1/3") && text.contains("- Step 0") && !text.contains("Step 1"), "{text}");
             assert_eq!(one.acts[0].1, Act::Go(At::Tab("a:root".into(), "a:one".into())));
             assert_eq!(b.show(one.acts.first().map(|a| if let Act::Go(at) = &a.1 { at } else { panic!() }).unwrap()).row, 2);
             // What a player may not see yet is not shown to whoever asks for it either.

@@ -1,8 +1,8 @@
-# How the world looks. The same settings make the Vibrant Visuals pack for Bedrock players and
-# the shaders of Java players with the Flint companion mod and Iris.
+# Daybreak visual settings. These generate the Vibrant Visuals pack for Bedrock
+# players and Iris shaders for Java players with the Flint companion mod.
 #
-# Take the # away from a line below to change it, then restart the server. Colours are red,
-# green and blue as light: 1 is all of it, 0 none, and more than 1 is brighter than a screen.
+# Uncomment any line below to override it, then restart the server. Colors are
+# linear RGB (0 = none, 1 = full, >1 = HDR brightness).
 #
 sun.high = 1.0 0.93 0.82
 sun.low = 1.0 0.42 0.13
@@ -41,13 +41,12 @@ nether.air = 0.16 0.045 0.022
 nether.mist = 0.011
 end.air = 0.075 0.055 0.105
 end.mist = 0.004
-# Lava, on Bedrock with Vibrant Visuals as well: how brightly it glows, 0 is not at all. And on Java, how much dark
-# crust drifts on it: 0 is none, 1 the most.
+# Lava appearance. lava.glow controls emissive brightness (0 = off); lava.crust
+# controls dark crust coverage on Java (0 = none, 1 = max).
 lava.crust = 1.0
 lava.glow = 1.0
 #
-# How far the wind moves leaves: on a usual day, and in a storm. 0 is not at all, 4 the most. All
-# players see it, whatever their graphics.
+# Leaf wind sway intensity (normal weather, storm; 0 = off, 4 = max). Applies to all players.
 leaves = 1 1
-# How far it bends grass, flowers, saplings, bushes and crops, for all players as well. 0 is not at all, 4 the most.
+# Foliage wind sway intensity for grass, flowers, saplings, bushes, and crops (0 = off, 4 = max).
 plants = 1

@@ -125,7 +125,7 @@ fn regroup(c: &mut Create) {
 /// Joins two conveyors with a chain: an error to show, if it can't be done.
 pub fn connect(c: &mut Create, a: Key, b: Key) -> Result<u32, &'static str> {
     if a == b || a.0 != b.0 {
-        return Err("pick another chain conveyor");
+        return Err("select a different chain conveyor");
     }
     for k in [a, b] {
         if !c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::ChainConveyor) {
@@ -133,15 +133,15 @@ pub fn connect(c: &mut Create, a: Key, b: Key) -> Result<u32, &'static str> {
         }
     }
     if length(a.1, b.1) > MAX_LENGTH {
-        return Err("too far apart (32 blocks at most)");
+        return Err("too far apart (max 32 blocks)");
     }
     let la = c.conveyors.entry(a).or_default().links.clone();
     let lb = c.conveyors.entry(b).or_default().links.clone();
     if la.contains(&b.1) {
-        return Err("already joined");
+        return Err("already connected");
     }
     if la.len() >= MAX_CHAINS || lb.len() >= MAX_CHAINS {
-        return Err("a chain conveyor takes four chains at most");
+        return Err("a chain conveyor can only hold 4 chains");
     }
     c.conveyors.get_mut(&a).unwrap().links.push(b.1);
     c.conveyors.get_mut(&b).unwrap().links.push(a.1);
@@ -164,7 +164,7 @@ pub fn use_chain(c: &mut Create, player: &Player, k: Key) -> bool {
         if refund > 0 && player.game_mode != GameMode::Creative {
             let _ = server::give_item(player.id, &ItemStack::new("minecraft:chain", refund as u8));
         }
-        player.send_action_bar("§6Chain Conveyor§7: chains taken off");
+        player.send_action_bar("§6Chain Conveyor§7: chains disconnected");
         return true;
     }
     match c.chain_first.remove(&player.id) {
@@ -183,14 +183,14 @@ pub fn use_chain(c: &mut Create, player: &Player, k: Key) -> bool {
                         server::take_item(player.id, "minecraft:chain", cost);
                     }
                     server::play_sound("minecraft:block.chain.place", state::block_pos(&k).center(), 1.0, 1.0, None);
-                    player.send_action_bar(&format!("§6Chain Conveyor§7: joined ({cost} chains)"));
+                    player.send_action_bar(&format!("§6Chain Conveyor§7: connected ({cost} chains)"));
                 }
                 Err(e) => player.send_action_bar(&format!("§6Chain Conveyor§7: §c{e}")),
             }
         }
         _ => {
             c.chain_first.insert(player.id, k);
-            player.send_action_bar("§6Chain Conveyor§7: now use the chains on another chain conveyor");
+            player.send_action_bar("§6Chain Conveyor§7: click another chain conveyor to connect");
         }
     }
     true

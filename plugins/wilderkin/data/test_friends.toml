@@ -1,7 +1,7 @@
 id = "wilderkin2"
-name = "Wilderkin: friends"
-about = "Feeding, riding, tricks and flying"
-look = "A wild doe, a friendly zebra and a friendly griffin appear. Sneak up to the doe with the treats and feed it until hearts come. Hold the stick out to it: it does its trick. Put a saddle on the zebra, then click it with an empty hand and ride. Do the same with the griffin and hold jump."
+name = "Wilderkin: Taming & Mounts"
+about = "Taming, tricks, riding, and griffin flight"
+look = "Spawns a wild doe, a tame zebra, and a tame griffin. Sneak up to the doe with Animal Treats and feed it until it's tamed, then hold a stick to make it do a trick. Saddle the zebra and right-click with an empty hand to ride it, then do the same on the griffin and hold Jump to fly."
 start = [
   "forceload add ~-20 ~-20 ~20 ~20",
   "/animals bring doe 1 test",
@@ -15,18 +15,18 @@ start = [
 ]
 stop = ["animals away test", "forceload remove ~-20 ~-20 ~20 ~20"]
 [[ask]]
-name = "Feeding"
-about = "Could you feed the doe until it was your friend?"
+name = "Taming"
+about = "Were you able to feed and tame the doe?"
 answers = ["Yes", "It ran away", "Nothing happened"]
 [[ask]]
 name = "Riding"
-about = "Could you steer the zebra, and did you sit right on its back?"
-answers = ["Yes", "Steering is odd", "I sat wrong", "I could not ride"]
+about = "Could you mount and steer the zebra cleanly?"
+answers = ["Yes", "Steering felt off", "Rider position misaligned", "Couldn't mount"]
 [[ask]]
-name = "Flying"
-about = "Did the griffin fly while you held jump?"
-answers = ["Yes", "It stuttered", "No"]
+name = "Flight"
+about = "Did the griffin fly smoothly while holding Jump?"
+answers = ["Yes", "Stuttered", "No"]
 [[ask]]
-name = "Notes"
-about = "Do the field notes open and show the animals you met?"
-answers = ["Yes", "Hard to read", "They do not open"]
+name = "Field Notes"
+about = "Did the Field Notes menu open and list the animals you encountered?"
+answers = ["Yes", "Hard to read", "Won't open"]

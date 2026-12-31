@@ -1158,9 +1158,9 @@ impl Plugin for Create {
             me.parts.insert(k, Entry { part, st });
             me.dirty.insert(k);
         }
-        permission::declare(GIVE_PERMISSION, "Get Create's parts and tools with /create give", 2)?;
+        permission::declare(GIVE_PERMISSION, "Give Create parts and tools with /create give", 2)?;
         Command::new("create")
-            .description("Create for Flint: see what a part does, or get the parts")
+            .description("Inspect Create machines or spawn Create parts")
             .usage("/create [give|info [x y z]]")
             .register()?;
         server::hear_changes(&heard())?;
@@ -2351,7 +2351,7 @@ impl Plugin for Create {
                     }
                     _ => false,
                 };
-                server::reply(if ok { "Valve handle set." } else { "§cLook at a valve handle and give an angle from -180 to 180." });
+                server::reply(if ok { "Valve handle updated." } else { "§cLook at a valve handle and specify an angle between -180 and 180." });
                 return Outcome::Allow;
             }
             Some("link") if args.len() >= 5 => {
@@ -2362,7 +2362,7 @@ impl Plugin for Create {
                     let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                     crate::display::set_text(self, k, &args[4..].join(" "))
                 };
-                server::reply(if ok { "Display link set." } else { "§cNo display link there." });
+                server::reply(if ok { "Display link updated." } else { "§cNo display link found there." });
                 return Outcome::Allow;
             }
             Some("controller") if args.len() == 6 && args[1] == "bind" => {
@@ -2371,19 +2371,19 @@ impl Plugin for Create {
                 let n: Vec<i32> = args[2..].iter().filter_map(|a| a.parse().ok()).collect();
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n.get(1).copied().unwrap_or(0), n.get(2).copied().unwrap_or(0), n.get(3).copied().unwrap_or(0)));
                 let ok = n.len() == 4 && crate::redstone::frequency_of(self, &k).is_some_and(|f| crate::controller::bind(&p, n[0] as usize, f));
-                server::reply(if ok { "Button bound." } else { "§cHold a linked controller, and name a button 0-5 and a redstone link." });
+                server::reply(if ok { "Button bound." } else { "§cHold a linked controller and specify a button (0-5) and redstone link coordinates." });
                 return Outcome::Allow;
             }
             Some("filter") if args.len() >= 2 && matches!(args[1].as_str(), "allow" | "deny") => {
                 // `/create filter allow|deny <item>...`: the filter screen's list, for operators.
                 let ok = crate::filter::set_list(&p, args[1] == "deny", &args[2..]);
-                server::reply(if ok { "Filter set." } else { "§cHold a filter." });
+                server::reply(if ok { "Filter updated." } else { "§cHold a filter." });
                 return Outcome::Allow;
             }
             Some("attributes") if args.len() >= 2 => {
                 // `/create attributes any|all|deny <attr>...`: the attribute filter's screen, for operators.
                 let ok = crate::attrfilter::set(&p, &args[1], &args[2..]);
-                server::reply(if ok { "Attribute filter set." } else { "§cHold an attribute filter." });
+                server::reply(if ok { "Attribute filter updated." } else { "§cHold an attribute filter." });
                 return Outcome::Allow;
             }
             Some("clipboard") if args.len() >= 2 => {
@@ -2392,7 +2392,7 @@ impl Plugin for Create {
                 let line = args[1..].join(" ");
                 let entries = line.split(';').filter(|e| !e.trim().is_empty()).map(|e| (e.trim().starts_with('+'), e.trim().trim_start_matches('+').to_string())).collect();
                 let ok = crate::clipboard::write(&p, entries);
-                server::reply(if ok { "Clipboard written." } else { "§cHold a clipboard." });
+                server::reply(if ok { "Clipboard updated." } else { "§cHold a clipboard." });
                 return Outcome::Allow;
             }
             Some("schematic") if args.len() >= 3 && matches!(args[1].as_str(), "save" | "write") => {
@@ -2405,9 +2405,9 @@ impl Plugin for Create {
                         Err(e) => format!("§c{e}"),
                     }
                 } else if crate::schematic::write(&p, &name) {
-                    "Written.".to_string()
+                    "Schematic written.".to_string()
                 } else {
-                    "§cHold an empty schematic, and name a saved build.".to_string()
+                    "§cHold an empty schematic and specify a saved schematic name.".to_string()
                 };
                 server::reply(&msg);
                 return Outcome::Allow;
@@ -2421,7 +2421,7 @@ impl Plugin for Create {
                     let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                     crate::packages::set_address(self, k, &addr) || crate::logistics::set_address(self, &k, &addr) || crate::chainconv::set_address(self, &k, &addr)
                 };
-                server::reply(if ok { "Address set." } else { "§cNo packager, stock ticker or requester there." });
+                server::reply(if ok { "Address updated." } else { "§cNo packager, stock ticker, or requester found there." });
                 return Outcome::Allow;
             }
             Some("cannon") if args.len() == 6 && args[4] == "replace" => {
@@ -2432,7 +2432,7 @@ impl Plugin for Create {
                 }
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                 let ok = crate::schematic::set_replace(self, &k, &args[5]);
-                server::reply(if ok { "Replace mode set." } else { "§cNo schematicannon there, or no such mode." });
+                server::reply(if ok { "Replace mode updated." } else { "§cNo schematicannon found there, or invalid replace mode." });
                 return Outcome::Allow;
             }
             Some("shop") if args.len() == 6 => {
@@ -2448,7 +2448,7 @@ impl Plugin for Create {
                 };
                 let ((item, count), (price, cost)) = (split(&args[4]), split(&args[5]));
                 crate::shops::set(self, &k, &p.name, &item, count, &price, cost);
-                server::reply("Shop set.");
+                server::reply("Shop updated.");
                 return Outcome::Allow;
             }
             Some("gauge") if args.len() >= 5 => {
@@ -2459,7 +2459,7 @@ impl Plugin for Create {
                 }
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                 let ok = crate::logistics::set_gauge(self, &k, &args[4..]);
-                server::reply(if ok { "Gauge set." } else { "§cNo factory gauge there." });
+                server::reply(if ok { "Factory gauge updated." } else { "§cNo factory gauge found there." });
                 return Outcome::Allow;
             }
             Some("delay") if args.len() == 5 => {
@@ -2470,7 +2470,7 @@ impl Plugin for Create {
                 }
                 let k = state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2]));
                 let ok = crate::diodes::set_delay(self, &k, n[3].max(0) as u32);
-                server::reply(if ok { "Delay set." } else { "§cNo diode there." });
+                server::reply(if ok { "Delay updated." } else { "§cNo diode found there." });
                 return Outcome::Allow;
             }
             Some("chain") if args.len() == 7 => {
@@ -2483,7 +2483,7 @@ impl Plugin for Create {
                 let a = state::key(&BlockPos::in_dimension(d, n[0], n[1], n[2]));
                 let b = state::key(&BlockPos::in_dimension(d, n[3], n[4], n[5]));
                 match crate::chainconv::connect(self, a, b) {
-                    Ok(cost) => server::reply(&format!("Joined ({cost} chains).")),
+                    Ok(cost) => server::reply(&format!("Connected ({cost} chains).")),
                     Err(e) => server::reply(&format!("§c{e}")),
                 }
                 return Outcome::Allow;
@@ -2500,7 +2500,7 @@ impl Plugin for Create {
                         crate::logistics::set_order(self, &k, &args[4])
                     }
                 };
-                server::reply(if ok { "Done." } else { "§cNothing of that kind there." });
+                server::reply(if ok { "Updated." } else { "§cNo matching block found there." });
                 return Outcome::Allow;
             }
             Some("blueprint") if args.len() >= 2 => {
@@ -2510,9 +2510,9 @@ impl Plugin for Create {
                 let near = server::entities_near(p.location, 6.0).into_iter().find(crate::blueprint::is_blueprint);
                 let r = near.map(|e| crate::blueprint::set(e.id, &items));
                 server::reply(&match r {
-                    Some(Some((r, n))) => format!("Blueprint makes {n} {r}."),
-                    Some(None) => "§cThat is no recipe.".into(),
-                    None => "§cNo blueprint near.".into(),
+                    Some(Some((r, n))) => format!("Blueprint set to {n} {r}."),
+                    Some(None) => "§cNot a valid crafting recipe.".into(),
+                    None => "§cNo crafting blueprint nearby.".into(),
                 });
                 return Outcome::Allow;
             }
@@ -2520,7 +2520,7 @@ impl Plugin for Create {
                 // `/create writeschedule <wait> <station>,<station>...`: writes on the held schedule.
                 let wait: u32 = args[1].parse().unwrap_or(5);
                 let stops: Vec<String> = args[2..].join(" ").split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
-                server::reply(if crate::train::set_held_schedule(p.id, wait, &stops) { "Schedule written." } else { "§cHold a train schedule." });
+                server::reply(if crate::train::set_held_schedule(p.id, wait, &stops) { "Schedule updated." } else { "§cHold a train schedule." });
                 return Outcome::Allow;
             }
             Some("packagefilter") if args.len() >= 2 => {
@@ -2531,7 +2531,7 @@ impl Plugin for Create {
                 match slot {
                     Some(s) => {
                         let _ = server::set_slot(p.id, s, Some(&crate::packages::filter_stack(&addr)));
-                        server::reply("Package filter set.");
+                        server::reply("Package filter updated.");
                     }
                     None => server::reply("§cHold a package filter."),
                 }
@@ -2543,20 +2543,20 @@ impl Plugin for Create {
                 let ok = p.has_permission(GIVE_PERMISSION)
                     && n.len() == 3
                     && crate::gadgets::start_show(self, state::key(&BlockPos::in_dimension(p.location.dimension, n[0], n[1], n[2])));
-                server::reply(if ok { "The show starts." } else { "§cNo cuckoo clock there." });
+                server::reply(if ok { "Cuckoo clock triggered." } else { "§cNo cuckoo clock found there." });
                 return Outcome::Allow;
             }
             Some("mirror") if args.len() == 2 => {
                 // `/create mirror <0-4>`: the wand form's choice of mirror, for operators.
                 let ok = args[1].parse::<usize>().is_ok_and(|i| crate::symmetry::set_kind(&p, i));
-                server::reply(if ok { "Mirror set." } else { "§cHold a wand of symmetry with a mirror, and give 0 to 4." });
+                server::reply(if ok { "Mirror mode updated." } else { "§cHold a Wand of Symmetry with an active mirror and pass 0–4." });
                 return Outcome::Allow;
             }
             Some("station") if args.len() >= 5 => {
                 // `/create station <x> <y> <z> <what>`: what the station's form does, for
                 // operators and command blocks.
                 if !p.has_permission(GIVE_PERMISSION) {
-                    server::reply("§cThat takes the permission create.give.");
+                    server::reply("§cRequires the create.give permission.");
                     return Outcome::Allow;
                 }
                 let n = crate::rig::numbers(&p, &args[1..4]);
@@ -2568,7 +2568,7 @@ impl Plugin for Create {
             }
             Some("give") => {
                 if !p.has_permission(GIVE_PERMISSION) {
-                    server::reply("§cYou may not hand out Create's parts (that takes the permission create.give).");
+                    server::reply("§cYou don't have permission to spawn Create items (requires create.give).");
                     return Outcome::Allow;
                 }
                 let kit: &[(&str, u8)] = &[
@@ -2633,7 +2633,7 @@ impl Plugin for Create {
                 for (item, n) in kit {
                     let _ = p.give(item, *n);
                 }
-                server::reply("§6A box of Create parts. Wear the goggles to see speeds and stress.");
+                server::reply("§6Gave Create starter kit. Equip Engineer's Goggles to inspect speed and stress.");
             }
             Some("info") if args.len() == 4 => {
                 let n = crate::rig::numbers(&p, &args[1..]);
@@ -2657,7 +2657,7 @@ impl Plugin for Create {
                         None => server::reply(&self.describe_other(&k)),
                     }
                 }
-                None => server::reply("§7Look at a kinetic part."),
+                None => server::reply("§7Look at a Create block to inspect it."),
             },
             Some(_) => return Outcome::Cancel,
         }

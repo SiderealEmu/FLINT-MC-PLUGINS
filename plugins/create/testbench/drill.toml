@@ -1,9 +1,9 @@
 id = "drill"
-name = "Create: tunnel drill"
-about = "Nine drills bore through rock"
+name = "Create: Tunnel Drill"
+about = "Mechanical piston pushing a 3x3 drill head through stone"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-A mechanical piston pushes nine drills through a wall of rock with ores in it. Once they are through, use the lever on the machine: it pulls the drills back, and you can look at what they brought in the barrel on top of them. Use it again to push them out.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+A mechanical piston pushes nine drills through a wall of stone and ore. Once through, flip the lever to retract the drills and check the barrel on top for the mined blocks. Flip it again to extend.
 """
 start = [
   "forceload add ~2 ~-14 ~10 ~13",
@@ -34,20 +34,20 @@ stop = [
 
 [[ask]]
 name = "Drilling"
-about = "Do the drills bore a tunnel through the rock?"
-answers = ["Yes", "They stop at it", "They pass through it"]
+about = "Do the drills bore a tunnel through the wall?"
+answers = ["Yes", "Stopped at wall", "Clipped through without mining"]
 
 [[ask]]
-name = "Barrel"
-about = "Are cobblestone and ores in the barrel?"
-answers = ["Yes", "They lie around", "I see none"]
+name = "Storage"
+about = "Are the mined cobblestone and ores collected in the barrel?"
+answers = ["Yes", "Dropped on ground", "Missing"]
 
 [[ask]]
 name = "Lever"
-about = "Does the lever pull them back and push them out again?"
-answers = ["Yes", "Only back", "No"]
+about = "Does the lever retract and extend the drills properly?"
+answers = ["Yes", "Only retracts", "No"]
 
 [[ask]]
 name = "Movement"
-about = "How do the drills move?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+about = "How smoothly do the drills move?"
+answers = ["Smoothly", "Jittery", "Not moving"]

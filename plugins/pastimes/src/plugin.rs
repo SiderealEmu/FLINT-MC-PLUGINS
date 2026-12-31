@@ -179,7 +179,7 @@ impl Pastimes {
                 self.seats.insert(p.id, Seat { entity, block, at, stand, fire, since: server::current_tick(), warm: false });
                 feats::give(p, "pastimes:sit");
                 if p.edition == Edition::Bedrock {
-                    p.send_action_bar("§7Jump or sneak to get up");
+                    p.send_action_bar("§7Jump or sneak to stand up");
                 }
                 self.wind();
                 true
@@ -207,7 +207,7 @@ impl Pastimes {
         }
         if let Some((who, _)) = self.seats.iter().find(|(_, s)| s.block.as_ref().is_some_and(|(b, _)| *b == at)) {
             if *who != p.id {
-                p.send_action_bar("§7Somebody sits here");
+                p.send_action_bar("§7Someone is already sitting here");
             }
             return true;
         }
@@ -394,9 +394,9 @@ impl Pastimes {
         }
         let new = self.hands.insert(p.id, (other.id, now + HAND_UP)).is_none_or(|(whom, until)| whom != other.id || now > until);
         if new {
-            p.send_action_bar("§7You hold up a hand");
+            p.send_action_bar("§7You raise a hand for a high five");
             if let Some(o) = server::get_player(other.id) {
-                o.send_action_bar(&format!("§e{} wants a high five!§7 Click them with an empty hand", p.name));
+                o.send_action_bar(&format!("§e{} wants a high five!§7 Right-click them with an empty hand", p.name));
             }
         }
     }
@@ -419,7 +419,7 @@ impl Pastimes {
             if self.cfg.sit_on_ground && at == feet && p.location.pitch > 55.0 && server::vehicle(p.id).is_none() {
                 self.later.retain(|(_, l)| !matches!(l, Later::Ground { player, .. } if *player == p.id));
                 self.after(1, Later::Ground { player: p.id, until: server::current_tick() + SETTLE });
-                p.send_action_bar("§7Let go of sneak to sit down");
+                p.send_action_bar("§7Release sneak to sit down");
                 return true;
             }
             return false;
@@ -436,7 +436,7 @@ impl Plugin for Pastimes {
     fn enable() -> Result<Self, String> {
         worlds::storage(&[STAND]);
         let cfg = Config::load()?;
-        Command::new("sit").description("Sit down where you are, or choose whether a click on a chair sits you down").usage("/sit [on|off]").register()?;
+        Command::new("sit").description("Sit on the ground, or toggle right-click sitting on seats").usage("/sit [on|off]").register()?;
         server::publish("testbench:test", include_str!("../data/test_seats.toml"));
         let clicks = Clicks::choose(&cfg)?;
         Ok(Pastimes { cfg, clicks, seats: HashMap::new(), later: Vec::new(), hands: HashMap::new(), did: HashMap::new(), used: HashMap::new(), clock: None, books: 7 })
@@ -462,27 +462,27 @@ impl Plugin for Pastimes {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let CommandSender::Player(p) = sender else {
-            server::reply("Only players can sit down.");
+            server::reply("Only players can use /sit.");
             return Outcome::Allow;
         };
         let key = format!("{OFF}{}", p.uuid);
         match args.first().map(String::as_str) {
             None if self.seats.contains_key(&p.id) => self.get_up(p.id),
-            None if !self.cfg.sit_on_ground => server::reply("§7Sitting on the ground is switched off on this server."),
+            None if !self.cfg.sit_on_ground => server::reply("§7Sitting on the ground is disabled on this server."),
             None => {
                 if !self.sit_down(&p) {
-                    server::reply("§7You can't sit down here.");
+                    server::reply("§7You can't sit here.");
                 }
             }
             Some("on") => {
                 server::storage_delete(&key);
-                server::reply("Click a chair, a log or a carpet with an empty hand to sit down.");
+                server::reply("Click-to-sit enabled. Right-click stairs, slabs, logs, or carpets with an empty hand to sit.");
             }
             Some("off") => {
                 if let Err(e) = server::storage_set(&key, "1") {
                     flint_plugin::warn!("{} cannot switch sitting off: {e}", p.name);
                 }
-                server::reply("A click no longer sits you down. /sit on brings it back, /sit still works.");
+                server::reply("Click-to-sit disabled. Use /sit on to re-enable it (/sit still works on the ground).");
             }
             _ => server::reply("/sit [on|off]"),
         }

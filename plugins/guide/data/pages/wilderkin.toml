@@ -1,57 +1,57 @@
 name = "Wilderkin"
-summary = "Eighty-two new animals to meet, feed, ride and befriend"
+summary = "82 wildlife species to discover, tame, and ride"
 about = """
-Animals in every land: deer and boars in the woods, elephants and lions in the savanna, penguins on the ice, birds nearly everywhere. Most mind their own business. Some warn you first, and a few hunt. And there are some that nobody quite believes in.
+Populates every biome with wildlife: deer and boars in forests, elephants and lions on savannas, penguins on ice, and birds almost everywhere. Most animals are peaceful, some are territorial and warn you before attacking, a few are predators, and rare legendary creatures roam hidden corners of the world.
 """
 adds = [
-  "Animals of the land you are in, coming and going by themselves, by day, by night and by season",
-  "Friends: feed one until it trusts you, and it follows, stays, guards you and brings you things",
-  "Eleven animals to ride, one of them through the air",
-  "Brushing, milking, showers, tricks and young ones",
-  "Field notes that fill with every animal you meet",
-  "Animals out of the legends, very rare",
+  "Biome-appropriate wildlife that spawns naturally by time of day and season",
+  "Tamable companions that follow, stay, defend you, and bring gifts",
+  "11 rideable animals, including a flying mount",
+  "Brushing, milking, elephant showers, tricks, and baby animals",
+  "A Field Guide that logs every species you encounter",
+  "Rare legendary creatures with special abilities",
 ]
 start = """
-Click an animal with an empty hand to hear what it likes. Then hold that out: it comes closer. Sneak near the shy ones.
-Feed it until hearts come up. Click your friend to tell it to follow, to stay or to look around. Sneak and click to pet it.
-A saddle goes on the big ones. A stick has a friend show its trick, and a grooming brush gives fur, plumes or quills.
-When a boar paws the ground or a snake rattles, step back slowly. At night, a torch in your hand keeps hunters away.
-/animals opens your field notes. Craft them as a book too, from a book, a feather and wheat seeds.
+Interact with an animal empty-handed to learn its favorite food, then hold that food to coax it closer. Sneak near shy species.
+Feed an animal until hearts appear to tame it. Interact with a companion to toggle follow, stay, or wander; sneak-interact to pet it.
+Use a saddle on large mounts, a stick to trigger tricks, and a grooming brush to collect fur, plumes, or quills.
+If a boar paws the ground or a snake rattles, back away slowly. Holding a torch at night deters predators.
+Run /animals to open your Field Guide, or craft it with a book, feather, and wheat seeds.
 """
-owner = "plugins/wilderkin/config.toml: how many animals there are, whether some hunt or defend their place, whether some steal food, whether there are animals out of legends, and which animals are not to come. /animals bring <name> [how many] [friend|baby] brings one, /animals away sends all home."
+owner = "Configure spawn density, predators, food stealing, legendary creatures, and disabled species in plugins/wilderkin/config.toml. Use /animals bring <name> [count] [friend|baby] to spawn animals and /animals away to despawn them."
 [[open]]
-name = "Field notes"
-about = "The animals you have met"
+name = "Field Guide"
+about = "Animals you have discovered"
 command = "animals"
 [[spoilers]]
-title = "What friends do for you"
+title = "Companion abilities"
 text = """
-Capybara: calm, and wounds that close
-Cheetah: speed. Gorilla: strength. Monkey: higher jumps
-Owl and moon stag: eyes for the night
-Otter and seal: fast swimming
-Tortoise: a thicker skin. Jackalope: luck
-Goose and meerkat: raise the alarm when a monster is after you
-Skunk: with a stick, a smell that monsters mind too
-Elephant: with a bucket of water, a shower that puts out fires and wets fields
-Boar: finds truffles. Rattlesnake: gives venom into a glass bottle, for antidotes
+Capybara: calming aura and health regeneration
+Cheetah: Speed. Gorilla: Strength. Monkey: Jump Boost
+Owl and Moon Stag: Night Vision
+Otter and Seal: fast swimming
+Tortoise: Resistance. Jackalope: Luck
+Goose and Meerkat: alert you when hostile mobs approach
+Skunk: use a stick to spray an odor that repels monsters
+Elephant: use a water bucket to spray water that puts out fires and hydrates crops
+Boar: digs up truffles. Rattlesnake: collect venom in a glass bottle to craft antidotes
 """
 [[spoilers]]
-title = "Who hunts, and who only warns"
+title = "Predators, territorial animals, and thieves"
 text = """
-Hunters by day and night: tigers, crocodiles. The yeti only comes out at night
-Hunters by night: lions, lionesses, hyenas
-They warn you before they attack: boars, moose, bears, rhinos, hippos, geese, rattlesnakes, skunks and others
-Fire in your hand, or bright light where you stand, keeps hunters off. Sneaking lets you come closer to those who warn.
-Raccoons, monkeys, crows and seagulls take food out of your hand.
+Day & night predators: tigers, crocodiles. Night-only: yetis
+Night predators: lions, lionesses, hyenas
+Territorial (warn before attacking): boars, moose, bears, rhinos, hippos, geese, rattlesnakes, skunks, and others
+Holding a torch or standing in bright light deters predators. Sneaking reduces aggro range around territorial animals.
+Raccoons, monkeys, crows, and seagulls can steal food straight from your hand.
 """
 [[spoilers]]
-title = "The animals out of legends"
+title = "Legendary creatures"
 text = """
-Unicorns, kitsune and jackalopes keep to meadows, blossom and open land, a moon stag walks the woods at night, griffins nest in the mountains, a phoenix keeps to hot land, and the thunderbird comes with a storm.
-The mossback carries a garden. Fields near it grow faster.
-A phoenix that dies comes back out of its ashes.
-A unicorn ends poison and other ills. Its hair makes a draught that does the same.
-A griffin with a saddle flies: hold jump to rise.
-Feed them gold, embers or stars: golden apples and carrots, blaze powder and magma cream, chorus fruit and glow berries.
+Unicorns, kitsune, and jackalopes appear in meadows, cherry groves, and open plains; moon stags roam forests at night; griffins nest in mountains; phoenixes appear in hot biomes; thunderbirds arrive during storms.
+Mossbacks carry living gardens that speed up nearby crop growth.
+Phoenixes revive from their own ashes when killed.
+Unicorns cure poison and negative effects, and their hair brews curative potions.
+Saddled griffins can fly—hold jump to climb.
+Tame legendaries with rare treats: golden apples, golden carrots, blaze powder, magma cream, chorus fruit, or glow berries.
 """

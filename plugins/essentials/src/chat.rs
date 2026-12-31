@@ -53,11 +53,11 @@ impl Essentials {
                 heard += (o.uuid != p.uuid) as u32;
                 o.send_message(&line);
             } else if self.online.get(&o.uuid).is_some_and(|s| s.user.socialspy) {
-                o.send_message(&format!("§8[far] {line}"));
+                o.send_message(&format!("§8[Local] {line}"));
             }
         }
         if near.is_some() && heard == 0 {
-            p.send_action_bar("§7Nobody is near enough to hear you");
+            p.send_action_bar("§7No players nearby to hear you.");
         }
         if near.is_none() && self.cfg.discord.chat {
             self.discord(&format!("**{}**: {}", p.name, plain(&msg)));

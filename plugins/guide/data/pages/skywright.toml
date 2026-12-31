@@ -1,20 +1,20 @@
 name = "Skywright"
-summary = "Build ships that fly and carts that drive"
+summary = "Build and pilot custom block-built airships and carts"
 about = """
-Build a ship out of blocks, fill its envelope with hot air and fly it. Or put it on wheels and drive. Friends can ride along.
+Construct custom airships and wheeled vehicles out of blocks, lift them with hot-air envelopes, and fly across the world with friends aboard.
 """
 adds = [
-  "Helm, crew benches and sailcloth",
-  "Ember boxes and buoystones for lift",
-  "Airscrews, engines and mainsprings to move",
-  "Road wheels for carts",
-  "Telegraphs, weatherglasses, bells and lookouts for ships that fly themselves",
+  "Airship helms, crew seating benches, and sailcloth envelopes",
+  "Ember boxes and buoystones for altitude lift",
+  "Airscrews, clatter engines, and mainsprings for propulsion",
+  "Road wheels for drivable land vehicles",
+  "Telegraphs, weatherglasses, bells, and lookouts for automated flight",
 ]
 start = """
-1. Build a deck and put a helm on it. The bow is on the far side of the wheel.
-2. Put an ember box on the deck and an envelope of sailcloth above it: closed at the sides and top, open underneath. Hold it up with fences.
-3. Add an airscrew or two and a clatter engine.
-4. Use coal on the ember box and on the engine, then use the helm.
-In the air: forward, back, left and right steer, jump climbs, sprint sinks and sneak lets go of the helm. /ship dock puts it down.
+1. Build a deck and place a Helm on it (the front of the ship faces away from the wheel).
+2. Add an Ember Box on deck and construct a Sailcloth balloon envelope above it—sealed on top and sides, open underneath, supported by fences.
+3. Attach airscrews and a Clatter Engine for thrust.
+4. Fuel the Ember Box and engine with coal, then interact with the Helm to launch.
+Controls: WASD to steer, Jump to climb, Sprint to descend, Sneak to leave the helm. Run /ship dock to convert back into blocks.
 """
-owner = "Dock the ships that are in the air before you switch it off."
+owner = "Dock all airborne ships before disabling Skywright."

@@ -1,9 +1,9 @@
 id = "arm"
-name = "Create: robot arms"
-about = "Two arms hand items round"
+name = "Create: Mechanical Arms"
+about = "Two mechanical arms passing items in a loop"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-Two mechanical arms pass gold ingots round between two depots, on and on.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+Two mechanical arms pass gold ingots back and forth between two depots continuously.
 """
 start = [
   "forceload add ~2 ~-6 ~14 ~6",
@@ -34,15 +34,15 @@ stop = [
 
 [[ask]]
 name = "Arms"
-about = "Do items go from depot to depot, on and on?"
+about = "Do items pass continuously between both depots?"
 answers = ["Yes", "They stop after a while", "No"]
 
 [[ask]]
 name = "Movement"
-about = "How do the items move between the depots?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+about = "How smoothly do the items move between depots?"
+answers = ["Smoothly", "Jittery", "Not moving"]
 
 [[ask]]
-name = "Look"
-about = "Can you see which arm carries what?"
-answers = ["Yes", "Hardly", "No"]
+name = "Visibility"
+about = "Can you tell which arm is holding an item?"
+answers = ["Yes", "Barely", "No"]

@@ -1,27 +1,27 @@
 name = "Tidy"
-summary = "Sorts your inventory and your chests"
+summary = "Sort your inventory and chests automatically"
 about = """
-Stacks that belong together are joined, and everything lies in the order of the creative inventory: blocks first, then tools, food and the rest, and the things of plugins at the end. Your hotbar, your armour and your other hand stay as they are.
+Merges partial stacks and arranges items in creative-inventory order: blocks first, then tools, food, miscellaneous items, and plugin items at the end. Your hotbar, armor, and offhand are left untouched.
 """
 adds = [
-  "One quick move that sorts, in your inventory and in chests",
-  "/sort for your inventory, and /sort chest for the chest you opened last",
-  "If you like: an inventory that sorts itself, and chests that are sorted when you close them",
+  "Quick-sort gesture for both your inventory and containers",
+  "/sort for your inventory and /sort chest for the last chest you opened",
+  "Optional auto-sorting for your inventory and for chests when you close them",
 ]
 start = """
-Open your inventory or a chest, pick up a whole stack and put it straight back where it was. That sorts what it lies in.
-On a touch screen use /sort, or the menu.
-/sort menu has everything as buttons, with a switch for each way to sort. Your choice is kept.
-Chests, barrels, shulker boxes and ender chests can be sorted.
+Open your inventory or a container, pick up a full stack, and place it right back in the same slot to sort the container.
+On touch devices, use /sort or the sorting menu.
+Run /sort menu to open the settings menu and toggle auto-sort options. Preferences are saved per player.
+Works on chests, barrels, shulker boxes, and ender chests.
 """
-owner = "plugins/tidy/config.toml says what is on for players who have not chosen for themselves."
+owner = "Default settings for new players are configured in plugins/tidy/config.toml."
 
 [[open]]
-name = "Sort my bag"
-about = "Everything but your hotbar, at once"
+name = "Sort bag"
+about = "Sort everything except your hotbar"
 command = "sort"
 
 [[open]]
-name = "Sorting"
-about = "Sort a chest, or switch it to automatic"
+name = "Sort menu"
+about = "Sort containers or toggle auto-sorting"
 command = "sort menu"

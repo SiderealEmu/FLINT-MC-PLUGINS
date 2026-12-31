@@ -1,13 +1,13 @@
 [[lesson]]
-name = "How to fight"
-about = "Combos, special moves and the roll"
+name = "Combat Basics"
+about = "Combos, special attacks, and dodge rolls"
 items = ["iron_claymore", "iron_katana", "iron_dagger", "iron_halberd", "iron_greathammer"]
 [[lesson.step]]
 scene = "armsmaster_combo"
-text = "Three blows in a row are a combo. Wait until the weapon is ready again. The third is the strongest."
+text = "Land three timed hits in a row for a combo. Wait for the swing cooldown; the third hit deals extra damage."
 [[lesson.step]]
 scene = "armsmaster_special"
-text = "Use the weapon for its special move. A claymore whirls and strikes everybody around you."
+text = "Use a weapon to trigger its special attack. For example, a claymore performs a spinning AoE slash."
 [[lesson.step]]
 scene = "armsmaster_roll"
-text = "Hold a direction and sneak twice quickly to roll. For half a second nothing can hurt you."
+text = "Hold a movement direction and double-tap sneak to dodge roll with brief invulnerability."

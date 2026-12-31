@@ -1,34 +1,33 @@
 name = "Create"
-summary = "Machines that run on rotating shafts"
+summary = "Mechanical machines, belts, fluids, and trains"
 about = """
-Water wheels, windmills and steam engines turn shafts and cogwheels, and machines use that turning to grind, press, mix, wash, dig, saw and craft. Belts, pipes and trains carry things between them.
-It is a port of the Create mod. Nobody has to install anything.
+Server-side port of the Create mod—no client mods required. Generate rotational power with water wheels, windmills, and steam engines to run kinetic machinery for milling, pressing, mixing, bulk washing, mining, and automated crafting, all connected with belts, fluid pipes, and trains.
 """
 adds = [
-  "Power: hand crank, water wheels, windmills, steam engines",
-  "Machines: millstone, press, mixer, fan, drill, saw, deployer, crafters",
-  "Transport: belts, funnels, chutes, tunnels, mechanical arms, packages",
-  "Fluids: pumps, pipes, tanks, spouts and drains",
-  "Moving structures: pistons, bearings, pulleys, gantries, elevators",
-  "Trains with tracks, stations, signals and schedules",
-  "Tools and gear: wrench, goggles, potato cannon, diving gear, toolboxes",
-  "Decoration: windows, glass, stone palettes, display boards",
+  "Power sources: hand crank, water wheels, windmills, and steam engines",
+  "Processing machines: millstone, mechanical press, mixer, encased fan, drill, saw, deployer, and crafters",
+  "Item logistics: belts, funnels, chutes, tunnels, mechanical arms, and packages",
+  "Fluid handling: mechanical pumps, pipes, fluid tanks, spouts, and item drains",
+  "Moving contraptions: pistons, bearings, pulleys, gantries, and elevators",
+  "Trains with curved tracks, stations, signals, and automated schedules",
+  "Tools and gear: wrench, engineer's goggles, potato cannon, diving gear, and toolboxes",
+  "Building blocks: custom glass, windows, stone palettes, and display boards",
 ]
 start = """
-1. Make andesite alloy from andesite and iron nuggets.
-2. Use it on a stripped log to get andesite casing.
-3. Put a water wheel in flowing water and join it to a millstone with shafts and cogwheels.
-Wear engineer's goggles to see how fast a part turns. Every source gives stress units and every machine uses some. If they use too much, everything stops.
+1. Craft andesite alloy from andesite and iron nuggets.
+2. Right-click a stripped log with andesite alloy to create an andesite casing.
+3. Place a water wheel in flowing water and connect it to a millstone using shafts and cogwheels.
+Wear Engineer's Goggles to inspect RPM and Stress Units (SU). Every power source provides SU and machines consume it—if demand exceeds supply, the network overstresses and stops.
 """
 [[spoilers]]
-title = "Two odd clocks and an odd bell"
+title = "Secret clocks and the haunted bell"
 text = """
-The cuckoo clock puts on a show at noon and at dusk. The mysterious cuckoo clock does too, but its show ends with an explosion.
-The peculiar bell turns into a haunted bell over soul fire. Ring it and soul flames show the dark spots within 10 blocks where monsters can spawn.
+The Cuckoo Clock plays a chime animation at noon and dusk. The Mysterious Cuckoo Clock does the same, except its performance ends in an explosion.
+Place a Peculiar Bell over soul fire to turn it into a Haunted Bell. Ringing it emits soul flames highlighting every dark spot within 10 blocks where hostile mobs can spawn.
 """
 [[spoilers]]
-title = "How to make a precision mechanism"
+title = "Crafting Precision Mechanisms and Sturdy Sheets"
 text = """
-Start with a golden sheet. Deployers add a cogwheel, a large cogwheel and an iron nugget, and the whole round is done five times. It usually ends in a precision mechanism, and sometimes in scrap.
-Sturdy sheets are made in steps too: a spout fills powdered obsidian with lava, then a press presses it twice.
+Precision Mechanism: start with a Golden Sheet on a belt or depot, then have Deployers apply a Cogwheel, a Large Cogwheel, and an Iron Nugget in sequence, repeated five times. Most attempts succeed, though some yield scrap.
+Sturdy Sheet: use a Spout to pour lava onto Powdered Obsidian, then run it under a Mechanical Press twice.
 """

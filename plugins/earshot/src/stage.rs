@@ -105,13 +105,13 @@ impl Stage {
             let air = |s: &String| s.is_empty() || s.ends_with(":air") || s.ends_with("_air");
             there.blocks.iter().all(|b| there.palette.get(*b as usize).is_some_and(air)).then_some(corner)
         };
-        let corner = (1..=8).map(|i| here.y + 30 * i).find_map(free).ok_or("There is no free place in the sky above you. Go somewhere open.")?;
+        let corner = (1..=8).map(|i| here.y + 30 * i).find_map(free).ok_or("Not enough open sky above you. Move to an open area.")?;
         // (Should the server stop meanwhile, it is taken away at the next start.)
         let dim = here.dimension;
         if let Err(e) = storage::set("stage", note(corner, scene)) {
             warn!("cannot remember the listening room: {e}");
         }
-        room.place(corner).map_err(|e| format!("The room cannot be built: {e}"))?;
+        room.place(corner).map_err(|e| format!("Could not build test room: {e}"))?;
         let at = scene.places().1;
         let mut to = Location::in_dimension(dim, corner.x as f64 + at[0], corner.y as f64 + at[1], corner.z as f64 + at[2]);
         to.yaw = 0.0;
@@ -141,7 +141,7 @@ impl Stage {
         let t = (server::current_tick().saturating_sub(self.began) as u32) % (HALF * 2);
         let (real, t, source) = (t >= HALF, t % HALF, self.source());
         if t == 0 {
-            let (title, below) = if real { ("§a§lRealistic", "§7the walls count") } else { ("§e§lNormal", "§7as the game plays it") };
+            let (title, below) = if real { ("§a§lRealistic", "§7acoustics enabled") } else { ("§e§lNormal", "§7vanilla audio") };
             for (id, _) in &self.guests {
                 server::send_title(*id, title, below, 0, 30, 10);
             }

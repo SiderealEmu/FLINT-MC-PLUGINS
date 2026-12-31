@@ -321,13 +321,13 @@ impl Whatsit {
 
     fn settings(&mut self, p: &Player) {
         let c = self.viewers.get(&p.id).map_or(self.cfg.at_first, |v| v.choice);
-        let form = Form::input("What am I looking at?")
-            .toggle("Show it", c.on)
-            .dropdown("Place", &["Top of the screen", "Above the hotbar"], (c.place == Place::Hotbar) as u32)
-            .toggle("Mobs too, with their health", c.mobs)
-            .toggle("The tool a block needs", c.tool)
-            .toggle("Growth, smelting and the like", c.details)
-            .toggle("The plugin a block is from", c.source)
+        let form = Form::input("HUD Settings")
+            .toggle("Show HUD", c.on)
+            .dropdown("Position", &["Top of screen", "Above hotbar"], (c.place == Place::Hotbar) as u32)
+            .toggle("Show mobs and health", c.mobs)
+            .toggle("Show required tool", c.tool)
+            .toggle("Show block details", c.details)
+            .toggle("Show plugin source", c.source)
             .submit("Save");
         match panels::show_form(p, &form) {
             Ok(n) => {
@@ -351,7 +351,7 @@ impl Plugin for Whatsit {
 
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
-        Command::new("whatsit").description("The line that says what you look at").usage("/whatsit [on | off | top | hotbar]").register()?;
+        Command::new("whatsit").description("Configure the block and mob info HUD").usage("/whatsit [on | off | top | hotbar]").register()?;
         server::schedule(cfg.every_ticks, cfg.every_ticks);
         Ok(Whatsit { cfg, viewers: HashMap::new(), forms: HashMap::new(), sources: HashMap::new(), turns: 0, ships: false, known: Known::default() })
     }
@@ -369,28 +369,28 @@ impl Plugin for Whatsit {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let CommandSender::Player(p) = sender else {
-            server::reply("Only players look at things");
+            server::reply("Only players can use this command.");
             return Outcome::Allow;
         };
         match args.first().map(String::as_str) {
             None => self.settings(&p),
             Some("on") => {
                 self.change(&p, |c| c.on = true);
-                server::reply("You are told what you look at");
+                server::reply("§aWhatsit HUD enabled.");
             }
             Some("off") => {
                 self.change(&p, |c| c.on = false);
-                server::reply("You are no longer told what you look at");
+                server::reply("§7Whatsit HUD disabled.");
             }
             Some("top") => {
                 self.change(&p, |c| (c.on, c.place) = (true, Place::Top));
-                server::reply("It is at the top of the screen now");
+                server::reply("§aWhatsit HUD moved to the top of the screen.");
             }
             Some("hotbar") => {
                 self.change(&p, |c| (c.on, c.place) = (true, Place::Hotbar));
-                server::reply("It is above the hotbar now");
+                server::reply("§aWhatsit HUD moved above the hotbar.");
             }
-            Some(_) => server::reply("§c/whatsit [on | off | top | hotbar]"),
+            Some(_) => server::reply("§cUsage: /whatsit [on | off | top | hotbar]"),
         }
         Outcome::Allow
     }
@@ -409,7 +409,7 @@ impl Plugin for Whatsit {
         if let [FormValue::Toggle(on), FormValue::Choice(place), FormValue::Toggle(mobs), FormValue::Toggle(tool), FormValue::Toggle(details), FormValue::Toggle(source)] = v[..] {
             let place = if place == 1 { Place::Hotbar } else { Place::Top };
             self.change(&player, |c| *c = Choice { on, place, mobs, tool, details, source });
-            player.send_message("Saved");
+            player.send_message("§aHUD settings saved.");
         }
         Outcome::Allow
     }

@@ -204,7 +204,7 @@ impl Dive {
                     if *left < tank {
                         *left = (*left + tank / 20).min(tank);
                         if *left == tank {
-                            p.send_action_bar("§bThe tank is full.");
+                            p.send_action_bar("§bAir tank full.");
                             sound("minecraft:block.fire.extinguish", p.location, 0.3, 1.8);
                         }
                     }
@@ -442,7 +442,7 @@ impl Dive {
             server::add_effect(e.id, &Effect::new("minecraft:glowing", 10, 0));
         }
         if here.dimension != Dimension::Overworld {
-            return p.send_action_bar("§7Only rock answers. The sonar knows the overworld.");
+            return p.send_action_bar("§7Sonar only works in the Overworld.");
         }
         if self.asked.values().any(|a| matches!(a, Asked::Way(q) if *q == p.id)) {
             return;
@@ -462,7 +462,7 @@ impl Dive {
             Asked::Way(player) => {
                 let p = server::get_player(player)?;
                 let Some(f) = found else {
-                    p.send_action_bar("§7Nothing answers anywhere near.");
+                    p.send_action_bar("§7No matching landmarks found nearby.");
                     return None;
                 };
                 let place = PLACES.iter().find(|q| f.id == format!("fathoms:{}", q.id)).map_or("Something", |q| q.name);

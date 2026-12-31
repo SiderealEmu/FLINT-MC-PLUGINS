@@ -290,12 +290,12 @@ pub fn form(c: &Create, player: &Player, k: &Key) -> Option<u32> {
     let t = c.gadgets.get(k)?;
     let Gadget::Switch { on, off, stacks, inverted, .. } = &t.gadget else { return None };
     let f = Form::input("Threshold Switch")
-        .label("On at or above the first amount, off again at or below the second. Use an item on it to count only that item.")
+        .label("Turns on at or above the upper threshold and off at or below the lower threshold. Right-click with an item to filter.")
         .text("Turn on at", "128", &on.to_string())
         .text("Turn off at", "64", &off.to_string())
         .dropdown("Count in", &["Items", "Stacks"], *stacks as u32)
         .toggle("Inverted", *inverted)
-        .submit("Set");
+        .submit("Save");
     panels::show_form(player, &f).ok()
 }
 

@@ -826,7 +826,7 @@ impl Heft {
 impl Plugin for Heft {
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
-        Command::new("heft").description("How many items lie on the ground, and what that costs").usage("/heft").op_level(2).register()?;
+        Command::new("heft").description("Show dropped item physics stats and tick time").usage("/heft").op_level(2).register()?;
         server::schedule(1, 1);
         Ok(Heft {
             cfg,
@@ -924,7 +924,7 @@ impl Plugin for Heft {
     fn on_command(&mut self, _sender: CommandSender, _command: String, _args: Vec<String>) -> Outcome {
         let rest = self.items.values().filter(|i| i.state == State::Resting).count();
         let shown: usize = self.items.values().map(|i| i.java.len() + i.bedrock.len()).sum();
-        server::reply(&format!("{} items on the ground ({} at rest, {shown} pieces drawn), {} left alone. {:.2} ms a tick.", self.items.len(), rest, self.others.len(), self.last));
+        server::reply(&format!("{} dropped items ({} resting, {shown} displays), {} unmanaged. {:.2} ms/tick.", self.items.len(), rest, self.others.len(), self.last));
         Outcome::Allow
     }
 }

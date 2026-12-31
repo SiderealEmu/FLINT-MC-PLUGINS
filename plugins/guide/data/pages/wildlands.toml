@@ -1,18 +1,18 @@
 name = "Wildlands"
-summary = "94 new biomes made of vanilla blocks"
+summary = "94 new Overworld biomes built from vanilla blocks"
 about = """
-The overworld has 94 new biomes among the ones you know, with their own ground, plants, trees and rock formations. Everything is made of the game's own blocks.
-Only land that nobody has been to yet has them.
+Adds 94 custom Overworld biomes alongside vanilla terrain, each with its own ground cover, flora, custom trees, and rock formations—all built purely from vanilla blocks.
+Only newly explored chunks generate these biomes.
 """
 adds = [
-  "New forests, deserts, wetlands, mountains, coasts and snowy lands",
-  "New caves",
-  "New kinds of trees, such as maples, palms and redwoods",
+  "New forests, deserts, wetlands, mountains, coastlines, and tundra biomes",
+  "Custom underground cave biomes",
+  "Custom tree varieties including maples, palms, and redwoods",
 ]
-start = "Explore new land. /wildlands says which biome you are in."
-owner = "Without it, land that was made with it reads as plains. The blocks stay."
+start = "Explore unexplored chunks. Run /wildlands to check your current biome."
+owner = "If disabled, previously generated Wildlands chunks revert to plains biome IDs while keeping all placed blocks intact."
 [[spoilers]]
-title = "All biomes on the surface"
+title = "Surface biomes"
 text = """
 Snow: Frostbloom Meadow, Snowy Birchwood, Winterberry Forest, Frozen Steppe, Snowy Pinewood, Glacier, Snowy Cherry Grove, Frozen Marsh
 Cool: Steppe, Heather Moor, Golden Grove, Mossy Boulderwood, Wildflower Prairie, Mixed Woodland, Redwood Forest, Fernwood
@@ -25,5 +25,5 @@ Wetlands: Peat Bog, Orchid Swamp, Willow Bayou, Reed Fen, Mudflats
 Coasts and seas: Pebble, Palm and Black Beach, Basalt Shore, Chalk Cliffs, Tropical and Volcanic Isle, Kelp Forest, Seagrass Meadows, Coral Gardens, Thermal Vents
 """
 [[spoilers]]
-title = "All caves"
-text = "Fungal, Crystal, Ember, Granite, Marble, Sandstone, Overgrown and Boneyard Caves, the Glowing Grotto and the Spider Den."
+title = "Cave biomes"
+text = "Fungal, Crystal, Ember, Granite, Marble, Sandstone, Overgrown and Boneyard Caves, the Glowing Grotto, and the Spider Den."

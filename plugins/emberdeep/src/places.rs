@@ -2,17 +2,17 @@
 
 /// A biome of the new Nether: its id below `emberdeep:`, its name, its colour, a line about it.
 pub static BIOMES: &[(&str, &str, &str, &str)] = &[
-    ("quartz_steppe", "Quartz Steppe", "§f", "Pale halls full of crystal. Rich in quartz."),
-    ("ashfall", "Ashfall", "§7", "Grey dunes under an endless fall of ash."),
-    ("sulfur_fens", "Sulfur Fens", "§e", "Yellow mud, bubbling pools and slime."),
-    ("red_dunes", "Red Dunes", "§6", "A buried desert, with bones as tall as houses."),
-    ("charwood", "Charwood", "§8", "A forest that never stopped burning."),
-    ("mushroom_vault", "Mushroom Vault", "§d", "Quiet caves of giant mushrooms. Hardly anything hunts here."),
-    ("hanging_gardens", "Hanging Gardens", "§a", "Moss and trees that grow down from the roof."),
-    ("magma_rifts", "Magma Rifts", "§c", "Deep cracks where the lava sea breathes."),
-    ("soulfrost", "Soulfrost", "§b", "The one cold place down here. The ice remembers."),
-    ("gilded_hollows", "Gilded Hollows", "§6", "Gold in every wall, and piglins to guard it."),
-    ("weeping_spires", "Weeping Spires", "§5", "Towers of crying obsidian, watched by endermen."),
+    ("quartz_steppe", "Quartz Steppe", "§f", "Pale crystal caverns rich in quartz."),
+    ("ashfall", "Ashfall", "§7", "Gray dunes beneath an endless ashfall."),
+    ("sulfur_fens", "Sulfur Fens", "§e", "Sulfurous mud, bubbling pools, and slimes."),
+    ("red_dunes", "Red Dunes", "§6", "Subterranean crimson desert dotted with giant fossils."),
+    ("charwood", "Charwood", "§8", "A scorched forest that never stopped burning."),
+    ("mushroom_vault", "Mushroom Vault", "§d", "Quiet caverns of giant mushrooms with few hostiles."),
+    ("hanging_gardens", "Hanging Gardens", "§a", "Overgrown caverns with moss and trees growing from the ceiling."),
+    ("magma_rifts", "Magma Rifts", "§c", "Deep volcanic fissures above churning magma."),
+    ("soulfrost", "Soulfrost", "§b", "A rare frozen expanse deep in the Nether."),
+    ("gilded_hollows", "Gilded Hollows", "§6", "Gold-veined caverns heavily guarded by piglins."),
+    ("weeping_spires", "Weeping Spires", "§5", "Crying obsidian towers haunted by endermen."),
 ];
 
 /// The buildings the wayfinder knows: the id below `emberdeep:` and the name.

@@ -14,11 +14,11 @@ pub async fn teeth(s: Stage) -> bool {
     let mut at = s.on(3.0, -2.0);
     let thief = s.mob("wilderkin:raccoon", "A raccoon", at, TAME);
     let teeth = s.item("minecraft:quartz", at.offset(0.0, 0.7, 0.0), 0.4, false);
-    if !s.hail(ebbo, &["Hey! You! He'th got my teeth!", "Shtop that raccoon! My TEETH!"], 9.0, 1_100).await {
+    if !s.hail(ebbo, &["Hey! You! That raccoon took my teeth!", "Stop him! He'th got my dentures!"], 9.0, 1_100).await {
         return false;
     }
-    s.say(ebbo, "I put them down for one minute. One! And he PUT THEM IN.").await;
-    s.mutter(ebbo, "You can't catch him, I've tried. But he'th greedy. Throw him thomething to eat! Here!");
+    s.say(ebbo, "I set them down for one second to wash my face, and he popped them right into his mouth!").await;
+    s.mutter(ebbo, "He'th too quick to catch, I've tried. Toss him some food to distract him—here, take these!");
     let had = s.count("bread");
     s.gift("bread", 3);
     let (mut to, mut beat, mut fed) = (at, 0u32, 0);
@@ -42,7 +42,7 @@ pub async fn teeth(s: Stage) -> bool {
                 s.sound("entity.generic.eat", &at, 1.1, 1.3);
                 s.dust("happy_villager", &at.offset(0.0, 0.5, 0.0), 5, 0.3, 0.0);
                 if fed < 3 {
-                    s.mutter(ebbo, ["He'th chewing with MY TEETH!", "One more! He'th getting full, look at him!"][fed - 1]);
+                    s.mutter(ebbo, ["He'th chewing with my own teeth!", "One more bite! He'th slowing down!"][fed - 1]);
                 }
             }
         } else {
@@ -61,7 +61,7 @@ pub async fn teeth(s: Stage) -> bool {
         }
         s.move_to(teeth, Location { yaw: at.yaw, pitch: 0.0, ..along(&at, at.yaw as f64, 0.45).offset(0.0, 0.42 + (beat as f64 * 0.7).sin() * 0.03, 0.0) });
         if beat.is_multiple_of(160) {
-            s.hint("§7Throw him food. He will not be caught.");
+            s.hint("§7Drop food near the raccoon—he's too fast to catch.");
         }
         fed >= 3 || s.away(ebbo) > 34.0
     })
@@ -77,7 +77,7 @@ pub async fn teeth(s: Stage) -> bool {
     let away = s.ground(&along(&at, facing(&s.p().location, &at) as f64, 16.0));
     s.until(60, || step(&s, thief, &mut at, &away, 0.45)).await;
     s.puff(thief);
-    s.hint("§7He has dropped them. Pick them up.");
+    s.hint("§7He dropped the dentures! Pick them up.");
     let mut got = false;
     s.events();
     s.until(700, || {
@@ -93,19 +93,18 @@ pub async fn teeth(s: Stage) -> bool {
     s.remove(grip);
     if got {
         s.sound("entity.item.pickup", &drop, 1.0, 0.7);
-        s.hint("§7They are wet. Better give them back.");
+        s.hint("§7They're covered in crumbs. Better hand them back to Ebbo.");
         if !s.until(700, || s.away(ebbo) < 3.5).await {
             return true;
         }
     }
     let left = s.count("bread").saturating_sub(had);
-    s.mutter(ebbo, "Oh, bleth you. Don't look.");
+    s.mutter(ebbo, "Oh, thank you. Give me a second here—don't look.");
     s.wait(50).await;
     s.sound("block.bone_block.place", &s.place(ebbo), 1.2, 1.2);
     s.wait(24).await;
-    s.say(ebbo, "Ahh. Peter Piper picked a peck of pickled peppers.").await;
-    s.say(ebbo, "Mississippi. Sixty-six. Splendid! I'm back.").await;
-    s.say(ebbo, if left > 0 { "Keep the bread. I can't eat it, it gets under the plate." } else { "They taste of bread. And of raccoon." }).await;
+    s.say(ebbo, "Ah, much better. Sixty-six sassafras sticks. Good as new!").await;
+    s.say(ebbo, if left > 0 { "Go ahead and keep the extra bread. Hard crust always gets under the plate anyway." } else { "Tastes a little like sourdough and raccoon, but I'll live. Thanks for the help." }).await;
     s.gift("emerald", 3);
     s.learn(20);
     if s.chance(0.5) {
@@ -130,10 +129,10 @@ pub async fn ducks(s: Stage) -> bool {
         .collect();
     let talk: Vec<Location> = four.iter().map(|d| d.1).collect();
     s.every(76, move |s| s.sound("entity.chicken.ambient", &talk[s.below(talk.len())], 0.8, 0.7));
-    if !s.hail(lady, &["One, two, three, four. No. One, two, three...", "Have you seen a duck? A fifth one?"], 6.5, 1_100).await {
+    if !s.hail(lady, &["One, two, three, four... where's the fifth?", "Excuse me! Have you seen another duck around here?"], 6.5, 1_100).await {
         return false;
     }
-    s.say(lady, "There are five of them. There were five this morning. One, two, three, four. You see?").await;
+    s.say(lady, "I started out with five this morning, and now there are only four.").await;
     // It has been behind the player since they came.
     let mut turn = s.p().location.yaw as f64 + 180.0;
     let spot = |turn: f64| {
@@ -145,8 +144,8 @@ pub async fn ducks(s: Stage) -> bool {
     let fifth = s.mob("wilderkin:duck", "The fifth duck", at, TAME);
     s.sound("entity.chicken.ambient", &at, 1.2, 1.2);
     s.wait(10).await;
-    s.say(lady, "Did you hear that? He's close. He's always close. He thinks it's funny.").await;
-    s.hint("§7Something quacks behind you.");
+    s.say(lady, "Hear that? He's right nearby—he loves playing hide and seek.").await;
+    s.hint("§7You hear a quack right behind you.");
     let (mut seen, mut beat, mut quiet) = (0, 0u32, 0u32);
     let found = s
         .until(2_400, || {
@@ -168,14 +167,14 @@ pub async fn ducks(s: Stage) -> bool {
                 s.sound("entity.chicken.hurt", &at, 1.0, 1.4);
                 s.dust("poof", &at.offset(0.0, 0.3, 0.0), 6, 0.2, 0.02);
                 match seen {
-                    1 => s.mutter(lady, "THERE! Behind you! No, the other behind you!"),
-                    2 => s.mutter(lady, "He went round! Turn round! Faster!"),
+                    1 => s.mutter(lady, "There he is! Right behind you—oops, he ducked around again!"),
+                    2 => s.mutter(lady, "He's circling behind you! Spin around fast!"),
                     _ => {}
                 }
                 turn = p.yaw as f64 + 180.0;
             }
             if beat.is_multiple_of(200) {
-                s.hint("§7It is right behind you. Turn round quicker than it can run.");
+                s.hint("§7It's staying behind you—spin around faster than it can waddle!");
             }
             seen >= 3 || s.away(lady) > 28.0
         })
@@ -183,14 +182,14 @@ pub async fn ducks(s: Stage) -> bool {
     if !found || seen < 3 {
         return true;
     }
-    s.hint("§7It looks at its feet. It knows that it was fun while it lasted.");
+    s.hint("§7Caught red-handed. The duck gives up and waddles back into line.");
     let home = Location { yaw: s.at().yaw, ..s.on(2.75, 0.0) };
     s.until(300, || step(&s, fifth, &mut at, &home, 0.16)).await;
     at = Location { yaw: home.yaw, ..at };
     s.move_to(fifth, at);
     four.push((fifth, at));
-    s.say(lady, "One. Two. Three. Four. FIVE.").await;
-    s.say(lady, "His name is Gerald. He's had a very good day.").await;
+    s.say(lady, "One, two, three, four, five! All present and accounted for.").await;
+    s.say(lady, "That's Gerald. He pulls this every week. Thank you for catching him!").await;
     // Off they go, one behind the other.
     let away = facing(&s.p().location, &s.at()) as f64;
     s.leave_to(lady, &s.ground(&along(&s.at(), away, 40.0)), 0.8);
@@ -198,7 +197,7 @@ pub async fn ducks(s: Stage) -> bool {
     s.gift("feather", 5);
     s.gift("emerald", 3);
     s.learn(20);
-    s.mutter(lady, "Come along! Left, right, left, right! Gerald. GERALD.");
+    s.mutter(lady, "Come along, everybody! Single file! Eyes front, Gerald!");
     let start = s.now();
     s.until(200, || {
         for (n, (d, l)) in four.iter_mut().enumerate() {
@@ -220,25 +219,25 @@ pub async fn good_boy(s: Stage) -> bool {
     let mut at = Location { yaw: den.yaw, ..den };
     let boy = s.mob("wilderkin:crocodile", "Biscuit", at, TAME);
     s.lead(boy, lady);
-    if !s.hail(lady, &["Don't mind him! He only wants to sniff!", "He's never bitten anybody! Not all the way!"], 13.0, 1_100).await {
+    if !s.hail(lady, &["Don't be shy! He just wants to sniff you!", "He's completely harmless! Well, mostly!"], 13.0, 1_100).await {
         return false;
     }
-    let n = s.ask(lady, "Isn't he lovely? The man at the market said he's a spaniel. Do come and say hello, he gets so lonely.", &["Hello, Biscuit.", "That is a crocodile."]).await;
+    let n = s.ask(lady, "Isn't he precious? The breeder at the market told me he's a rare river spaniel. Come say hi!", &["Hello, Biscuit.", "Ma'am, that's a crocodile."]).await;
     match n {
         None => return true,
-        Some(0) => s.say(lady, "Oh, he likes you! Look at him smile.").await,
+        Some(0) => s.say(lady, "Aw, he likes you! Look at that big grin.").await,
         Some(_) => {
-            s.say(lady, "A what? No. He's a SPANIEL. He's got papers.").await;
+            s.say(lady, "Nonsense, he's a spaniel! I paid extra for the pedigree papers and everything.").await;
         }
     }
-    s.mutter(lady, "Just don't move while he's looking. He gets excited. Then come and scratch his nose.");
+    s.mutter(lady, "Just hold still whenever he looks at you so he doesn't get overexcited. Come give his nose a scratch!");
     s.wait(50).await;
     // Grandmother's footsteps.
     if flat(&s.p().location, &at) < 7.0 {
-        s.hint("§7Go back a little first.");
+        s.hint("§7Step back a bit first.");
         s.until(600, || flat(&s.p().location, &at) > 7.5).await;
     }
-    s.hint("§7Go to him while he looks away. Stand still while he looks at you.");
+    s.hint("§7Move closer while Biscuit looks away. Freeze when he looks at you!");
     let (mut looks, mut turn_at, mut snaps, mut still) = (false, s.now() + 50, 0, 0u32);
     let mut before = s.p().location;
     let mut bit = false;
@@ -255,9 +254,9 @@ pub async fn good_boy(s: Stage) -> bool {
                 s.move_to(boy, at);
                 if looks {
                     s.sound("entity.hoglin.ambient", &at, 1.1, 0.5);
-                    s.hint("§c§lHe is looking.");
+                    s.hint("§c§lHe's looking—freeze!");
                 } else {
-                    s.hint("§aHe looks away.");
+                    s.hint("§aHe looked away—move!");
                 }
             }
             still += 1;
@@ -269,7 +268,7 @@ pub async fn good_boy(s: Stage) -> bool {
                 let push = facing(&at, &p) as f64;
                 let to = along(&Location { x: 0.0, y: 0.0, z: 0.0, ..p }, push, 0.95);
                 server::set_velocity(s.p().id, Vec3::new(to.x, 0.42, to.z));
-                s.mutter(lady, ["Biscuit! Manners! He's only playing!", "He's never done that before. Today.", "He does that when he likes somebody."][(snaps - 1) % 3]);
+                s.mutter(lady, ["Biscuit! Mind your manners! He's only teething!", "He's usually so gentle, I promise!", "That just means he wants to play!"][(snaps - 1) % 3]);
                 still = 0;
                 turn_at = now + 50;
                 looks = false;
@@ -281,7 +280,7 @@ pub async fn good_boy(s: Stage) -> bool {
         .await;
     if bit {
         s.wait(30).await;
-        s.say(lady, "Perhaps he's tired. He was up all night, eating the postman's bag.").await;
+        s.say(lady, "Oh dear, he must be cranky. He stayed up half the night chewing on the mailman's satchel.").await;
         s.gift("leather", 3);
         s.gift("paper", 2);
         s.learn(8);
@@ -293,18 +292,18 @@ pub async fn good_boy(s: Stage) -> bool {
     }
     at.yaw = facing(&at, &s.p().location);
     s.move_to(boy, at);
-    s.hint("§7He shuts his eyes. You scratch his nose.");
+    s.hint("§7Biscuit closes his eyes as you scratch his snout.");
     for _ in 0..3 {
         s.dust("heart", &at.offset(0.0, 1.1, 0.0), 2, 0.4, 0.0);
         s.sound("entity.hoglin.ambient", &at, 0.8, 0.4);
         s.wait(26).await;
     }
-    s.say(lady, "There. Who's a good boy? Who's a good boy? He never lets anybody do that. The last one only had one hand left to try.").await;
+    s.say(lady, "Who's a good boy? He almost never lets strangers pet him without losing a glove first!").await;
     s.sound("entity.player.burp", &at, 1.3, 0.5);
     s.dust("item{item:\"minecraft:leather_boots\"}", &at.offset(0.0, 0.7, 0.0), 12, 0.3, 0.1);
     s.wait(24).await;
-    s.say(lady, "Oh, look, he's brought you something! That's a very nice boot. Is there still... no. Lovely.").await;
-    s.give(ItemStack::new("minecraft:leather_boots", 1).named("§rA Postman's Boot").lore("§7Slightly chewed").enchant("minecraft:feather_falling", 4).enchant("minecraft:depth_strider", 2));
+    s.say(lady, "Oh, look—he brought you a present! That's a sturdy boot, too. Go on, take it.").await;
+    s.give(ItemStack::new("minecraft:leather_boots", 1).named("§rMailman's Boot").lore("§7Slightly chewed").enchant("minecraft:feather_falling", 4).enchant("minecraft:depth_strider", 2));
     s.gift("emerald", 3);
     s.learn(if snaps == 0 { 34 } else { 24 });
     s.wait(80).await;
@@ -323,12 +322,12 @@ pub async fn bushes(s: Stage) -> bool {
         })
         .collect();
     let hides = all[real].2;
-    if !s.hail(fern, &["Stop! Nobody move! Not you. The bushes.", "Shh! One of them breathes!"], 6.0, 1_100).await {
+    if !s.hail(fern, &["Hold it! Don't spook the bushes!", "Keep quiet—one of those bushes is breathing!"], 6.0, 1_100).await {
         return false;
     }
-    s.say(fern, "I counted five bushes. I went to sharpen my pencil. Now there are six.").await;
-    s.say(fern, "One of them is not a bush. I'd go closer, but I've got a family. Well, a cat.").await;
-    s.mutter(fern, "They can't keep quite still, you know. And they hiss, when you're close. Point at the one!");
+    s.say(fern, "There were five azaleas here ten minutes ago. I stopped to sharpen my pencil, and now there are six.").await;
+    s.say(fern, "One of them's a mimic. I'd check myself, but I don't want to get blown up before dinner.").await;
+    s.mutter(fern, "Watch closely—it twitches now and then, and it hisses if you get close. Point out the fake!");
     let mut wrong = 0;
     loop {
         let mut pick = None;
@@ -348,7 +347,7 @@ pub async fn bushes(s: Stage) -> bool {
                 s.move_to(*b, hides.offset(a, 0.0, -a));
             }
             if beat.is_multiple_of(170) {
-                s.hint("§7Watch them, and listen. Then click on the one that is none.");
+                s.hint("§7Watch and listen closely, then click the bush that's a fake.");
             }
             pick = s.events().into_iter().find_map(|e| match e {
                 Event::Click { on, .. } | Event::Blow { on, .. } => all.iter().position(|b| b.0 == on),
@@ -368,7 +367,7 @@ pub async fn bushes(s: Stage) -> bool {
         }
         wrong += 1;
         if wrong == 2 {
-            s.say(fern, "That was a bush, too. That was a rare one.").await;
+            s.say(fern, "Nope, that was another real azalea. Oh—look out!").await;
             // It has had enough of being looked for.
             s.sound("entity.creeper.primed", &hides, 1.2, 1.0);
             let k = all.iter().position(|b| flat(&b.2, &hides) < 0.1).unwrap_or(0);
@@ -379,7 +378,7 @@ pub async fn bushes(s: Stage) -> bool {
             s.wait(16).await;
             let mut at = hides;
             let away = s.ground(&along(&hides, facing(&s.p().location, &hides) as f64, 18.0));
-            s.mutter(fern, "It's THAT one! It's getting away! It's got LEGS!");
+            s.mutter(fern, "There it goes! It bolted—and it's fast!");
             s.until(100, || step(&s, it, &mut at, &away, 0.38)).await;
             s.puff(it);
             s.wait(20).await;
@@ -388,25 +387,25 @@ pub async fn bushes(s: Stage) -> bool {
             s.wait(50).await;
             return true;
         }
-        s.mutter(fern, "No, that was a bush. That was a perfectly good bush. Try another.");
+        s.mutter(fern, "Nope, that was a real bush. Keep looking.");
     }
     let mut at = Location { yaw: facing(&hides, &s.p().location), ..hides };
     let it = s.mob("uniquemobs:briarfuse", "Not a bush", at, TAME);
     s.sound("entity.creeper.primed", &at, 1.2, 1.0);
-    s.shout(fern, "THAT'S IT! That's not a bush! DON'T POKE IT!");
+    s.shout(fern, "That's the one! Careful, don't poke it!");
     // It is more frightened than anybody.
     for k in 0..14 {
         let a = if k % 2 == 0 { 0.07 } else { -0.07 };
         s.move_to(it, at.offset(a, 0.0, a));
         s.wait(2).await;
     }
-    s.hint("§7It is more frightened than you are.");
+    s.hint("§7It looks more scared of you than you are of it.");
     s.wait(20).await;
     let away = s.ground(&along(&hides, facing(&s.p().location, &hides) as f64, 20.0));
     s.until(110, || step(&s, it, &mut at, &away, 0.4)).await;
     s.puff(it);
-    s.say(fern, "It ran! They run! Nobody's ever written that down, because nobody's ever... had the time.").await;
-    s.say(fern, "What's your name? No, don't tell me. I'll call it Briar Friend. You can have the berries it dropped.").await;
+    s.say(fern, "It actually ran! None of the field guides mention that—guess nobody usually sticks around to find out.").await;
+    s.say(fern, "Thanks for the help! Take the berries and gunpowder it left behind.").await;
     s.gift("sweet_berries", 9);
     s.gift("flowering_azalea", 2);
     s.gift("gunpowder", 4);
@@ -420,10 +419,10 @@ pub async fn bones(s: Stage) -> bool {
     // Where each piece belongs, from the ground up, and what it looks like.
     let home = s.at();
     let parts: [(&str, &str, [f64; 3], f64, &str); 5] = [
-        ("His legs", "bone_block[axis=y]", [0.36, 0.75, 0.2], 0.0, "Something to stand on. That's how you start. My mother always said so."),
-        ("His hips", "smooth_quartz", [0.5, 0.18, 0.26], 0.75, "Now the bit I sit on. It's the shortest one. Don't laugh."),
-        ("His ribs", "bone_block[axis=x]", [0.56, 0.55, 0.28], 0.93, "My ribs. I keep the draught in there."),
-        ("His arms", "bone_block[axis=x]", [1.5, 0.15, 0.15], 1.3, "Arms! The long one! I want to scratch my nose. Then somebody tell me I haven't got a nose."),
+        ("His legs", "bone_block[axis=y]", [0.36, 0.75, 0.2], 0.0, "Start from the bottom—grab my legs first."),
+        ("His hips", "smooth_quartz", [0.5, 0.18, 0.26], 0.75, "Next up is the pelvis. The short flat piece."),
+        ("His ribs", "bone_block[axis=x]", [0.56, 0.55, 0.28], 0.93, "Now the ribcage. Careful, it's drafty."),
+        ("His arms", "bone_block[axis=x]", [1.5, 0.15, 0.15], 1.3, "Last are the arms—the long ones!"),
         ("Somebody else's bone", "honeycomb_block", [0.5, 0.22, 0.22], 0.0, ""),
     ];
     let mut lying: Vec<(usize, Who, Who, Location)> = parts
@@ -438,11 +437,11 @@ pub async fn bones(s: Stage) -> bool {
     let skull = Location { yaw: 0.0, pitch: 0.0, ..s.on(0.0, 1.0) };
     let head = s.block("skeleton_skull[rotation=0]", skull, [1.0; 3]);
     let voice = s.grip("Yorick", skull, 0.6, 0.6);
-    if !s.hail(voice, &["Down here! No, DOWN here!", "Mind your feet! I'd mind mine, but they're over there!"], 5.5, 1_100).await {
+    if !s.hail(voice, &["Hey! Down here by your boots!", "Watch your step—my shins are right over there!"], 5.5, 1_100).await {
         return false;
     }
-    s.say(voice, "I sneezed. It happens. Usually there's more of me left.").await;
-    s.mutter(voice, "Put me back together, would you? In the right order. I'll tell you which.");
+    s.say(voice, "Sneezed too hard and fell clean apart. Happens more than you'd think.").await;
+    s.mutter(voice, "Mind putting me back together? Bottom to top—I'll call out the pieces.");
     s.wait(80).await;
     let mut wrong = 0;
     for next in 0..4 {
@@ -467,7 +466,7 @@ pub async fn bones(s: Stage) -> bool {
             if n != next {
                 wrong += 1;
                 s.sound("entity.skeleton.hurt", &at, 0.8, 1.2);
-                s.mutter(voice, if n == 4 { "That's not mine. That's a CHICKEN'S. Put it down." } else { s.one(&["Not that one! Not yet! Do you want me walking on my elbows?", "One at a time. Listen to the head. The head's in charge."]) });
+                s.mutter(voice, if n == 4 { "Hey, that's not even mine—that's honeycomb! Put it back." } else { s.one(&["Not that one yet! Unless you want me walking on my elbows.", "Wrong piece. Go in order from the bottom up."]) });
                 continue;
             }
             lying.remove(k);
@@ -483,7 +482,7 @@ pub async fn bones(s: Stage) -> bool {
             break;
         }
     }
-    s.say(voice, "Now me. Careful. CAREFUL. I'm the clever one.").await;
+    s.say(voice, "Alright, now pop my head back on. Gently!").await;
     let mut at = skull;
     s.sound("entity.skeleton.step", &at, 1.2, 1.2);
     s.until(60, || step(&s, head, &mut at, &home.offset(0.0, 2.6, 0.0), 0.2)).await;
@@ -496,13 +495,13 @@ pub async fn bones(s: Stage) -> bool {
     s.dust("poof", &l.offset(0.0, 1.0, 0.0), 20, 0.4, 0.03);
     s.sound("entity.skeleton.ambient", &l, 1.3, 1.2);
     s.wait(24).await;
-    s.say(him, "Oh, that's good. Fingers. Toes. Everything clicks.").await;
-    s.say(him, if wrong == 0 { "First try, all of it. Were you a doctor? You'd be wasted on the living." } else { "One of my knees is on backwards, but I like it. I can see where I've been." }).await;
+    s.say(him, "Oh, that's a relief. Everything's back in its socket.").await;
+    s.say(him, if wrong == 0 { "First try on every bone! You've got a knack for this." } else { "Pretty sure my left knee is backwards, but it'll hold. Thanks for the help." }).await;
     s.gift("bone", 6);
     s.gift("arrow", 24);
     s.gift("emerald", 3);
     s.learn(if wrong == 0 { 32 } else { 22 });
-    s.say(him, "If you get pepper on you, stay away from me.").await;
+    s.say(him, "Well, I'd better get moving before the pollen picks up.").await;
     let mut at = l;
     let away = s.ground(&along(&l, facing(&s.p().location, &l) as f64, 22.0));
     let mut k = 0u32;
@@ -517,7 +516,7 @@ pub async fn bones(s: Stage) -> bool {
     .await;
     s.wait(4).await;
     s.sound("entity.fox.sniff", &at, 2.0, 1.2);
-    s.shout(him, "Ah... ah...");
+    s.shout(him, "Ah... ah-choo!");
     s.wait(36).await;
     s.dust("block{block_state:\"minecraft:bone_block\"}", &at.offset(0.0, 1.0, 0.0), 60, 0.6, 0.3);
     s.sound("entity.skeleton.death", &at, 2.0, 1.0);

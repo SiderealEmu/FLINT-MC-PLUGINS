@@ -314,9 +314,9 @@ impl Fights {
             let all: Vec<Entity> = f.mobs.iter().filter_map(|m| server::get_entity(*m)).collect();
             let health: f32 = all.iter().map(|e| e.health).sum();
             let (title, full) = match f.due {
-                Some(due) => (format!("§6{} §7- §e{}", f.stand.name, due.saturating_sub(now).div_ceil(20)), 1.0 - due.saturating_sub(now) as f32 / if f.wave == 0 { FIRST } else { NEXT } as f32),
+                Some(due) => (format!("§6{} §7- {} in §e{}s", f.stand.name, if f.wave == 0 { "Starting" } else { "Next wave" }, due.saturating_sub(now).div_ceil(20)), 1.0 - due.saturating_sub(now) as f32 / if f.wave == 0 { FIRST } else { NEXT } as f32),
                 None if f.stand.waves.len() == 1 || f.lone.is_some() => (format!("§5{}", f.stand.name), health / f.whole),
-                None => (format!("§6{} §7- wave {} of {}", f.stand.name, f.wave, f.stand.waves.len()), health / f.whole),
+                None => (format!("§6{} §7- Wave {}/{}", f.stand.name, f.wave, f.stand.waves.len()), health / f.whole),
             };
             let mut bar = BossBar::new(&title, full.clamp(0.0, 1.0));
             bar.color = if f.lone.is_some() { BarColor::Purple } else { BarColor::Yellow };

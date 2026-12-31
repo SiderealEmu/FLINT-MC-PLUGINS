@@ -58,7 +58,7 @@ fn done(p: &Player, sorted: Result<bool, String>, what: &str) {
             p.play_sound("minecraft:item.bundle.insert");
             p.send_action_bar(&format!("§a{what} sorted"));
         }
-        Ok(false) => p.send_action_bar(&format!("§7{what} is in order already")),
+        Ok(false) => p.send_action_bar(&format!("§7{what} is already sorted")),
         Err(why) => p.send_action_bar(&format!("§c{why}")),
     }
 }
@@ -76,7 +76,7 @@ impl Tidy {
     /// Whether anything was out of order.
     fn sort_inventory(&mut self, p: &Player) -> Result<bool, String> {
         let mut all = server::inventory(p.id);
-        let Some(mine) = all.get(MAIN) else { return Err("Your inventory cannot be sorted now".into()) };
+        let Some(mine) = all.get(MAIN) else { return Err("Can't sort your inventory right now".into()) };
         let tidy = self.sorted(mine);
         if mine == tidy {
             return Ok(false);
@@ -87,9 +87,9 @@ impl Tidy {
     }
 
     fn sort_chest(&mut self, p: &Player) -> Result<bool, String> {
-        let pos = self.known(p).chest.filter(|b| near(p, *b)).ok_or("Open the chest once, then sort it")?;
-        let holder = chest::at(pos).ok_or("Only chests, barrels and shulker boxes can be sorted")?;
-        let items = holder.items(p).ok_or("This chest cannot be sorted now")?;
+        let pos = self.known(p).chest.filter(|b| near(p, *b)).ok_or("Open a container first before sorting it")?;
+        let holder = chest::at(pos).ok_or("Only chests, barrels, and shulker boxes can be sorted")?;
+        let items = holder.items(p).ok_or("Can't sort this container right now")?;
         let tidy = self.sorted(&items);
         if items == tidy {
             return Ok(false);
@@ -110,17 +110,17 @@ impl Tidy {
     fn show(&mut self, p: &Player) {
         let c = self.known(p).choice;
         let switch = |icon: &str, name: &str, on: bool, about: &str| {
-            Card::new(&format!("flint_panels:{icon}"), name).tone(if on { Tone::Green } else { Tone::Dark }).value(&format!("{} §7{about}", if on { "§aOn." } else { "§8Off." }))
+            Card::new(&format!("flint_panels:{icon}"), name).tone(if on { Tone::Green } else { Tone::Dark }).value(&format!("{} §7- {about}", if on { "§aOn" } else { "§8Off" }))
         };
         let rows = vec![
-            Card::new("flint_panels:sort", "Sort my inventory").tone(Tone::Gold).value("§7All but the hotbar"),
-            Card::new("flint_panels:sort", "Sort the last chest").tone(Tone::Gold).value("§7The one you opened last"),
-            switch("star", "Quick sort", c.quick, "Pick a stack up, put it back"),
-            switch("people", "Tidy inventory", c.inventory, "Sorts itself as you pick up"),
-            switch("lock", "Tidy chests", c.chests, "Sorted when you close them"),
+            Card::new("flint_panels:sort", "Sort Inventory").tone(Tone::Gold).value("§7Main inventory (excludes hotbar)"),
+            Card::new("flint_panels:sort", "Sort Last Container").tone(Tone::Gold).value("§7Last chest or barrel you opened"),
+            switch("star", "Quick Sort", c.quick, "Pick up and place a stack back to sort"),
+            switch("people", "Auto-Sort Inventory", c.inventory, "Sort automatically on item pickup"),
+            switch("lock", "Auto-Sort Containers", c.chests, "Sort containers automatically on close"),
         ];
         let mut panel = Panel::new("§6Sorting", Body::Rows(rows));
-        panel.note = "§7Click to sort, or to switch on and off".into();
+        panel.note = "§7Click an option to sort or toggle".into();
         if let Err(e) = self.panels.show(p, panel) {
             warn!("cannot show {} the screen: {e}", p.name);
         }
@@ -157,10 +157,10 @@ impl Plugin for Tidy {
 
     fn enable() -> Result<Self, String> {
         let usual = config::parse(&config_text(config::DEFAULT)).unwrap_or_else(|e| {
-            warn!("config.toml: {e}. Going on with the usual settings.");
+            warn!("config.toml: {e}. Using default settings.");
             Choice::default()
         });
-        Command::new("sort").description("Sort your inventory, or the chest you opened last").usage("/sort [chest | menu]").register()?;
+        Command::new("sort").description("Sort your inventory or last opened container").usage("/sort [chest | menu]").register()?;
         Ok(Tidy { usual, order: None, players: HashMap::new(), due: HashMap::new(), panels: Panels::default() })
     }
 
@@ -172,14 +172,14 @@ impl Plugin for Tidy {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let Some(p) = sender.player() else {
-            server::reply("Only a player has something to sort.");
+            server::reply("Only players can use this command.");
             return Outcome::Allow;
         };
         match args.first().map(String::as_str) {
             None => self.sort(&p, What::Inventory),
             Some("chest") => self.sort(&p, What::Chest),
             Some("menu") => self.show(&p),
-            Some(_) => server::reply("Use /sort, /sort chest or /sort menu."),
+            Some(_) => server::reply("Usage: /sort [chest | menu]"),
         }
         Outcome::Allow
     }

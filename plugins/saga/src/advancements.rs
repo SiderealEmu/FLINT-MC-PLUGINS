@@ -11,21 +11,21 @@ use flint_plugin::prelude::*;
 const FAVOURS: [(u32, &str); 3] = [(1, "favour"), (15, "favours_15"), (50, "favours_50")];
 const ECHOES: [(u32, &str); 3] = [(1, "echo"), (20, "echoes_20"), (60, "echoes_60")];
 const CHAPTERS: [(&str, &str); 11] = [
-    (LANTERN, "Reach the end of chapter 1"),
-    (RIBBON, "Reach the end of chapter 2"),
-    ("minecraft:clock", "Reach the end of chapter 3"),
-    ("minecraft:chiseled_bookshelf", "Reach the end of chapter 4"),
-    ("minecraft:lodestone", "Reach the end of chapter 5"),
-    ("minecraft:feather", "Reach the end of chapter 6"),
-    ("minecraft:blaze_powder", "Reach the end of chapter 7"),
-    ("minecraft:nautilus_shell", "Reach the end of chapter 8"),
-    ("minecraft:ender_eye", "Reach the end of chapter 9"),
-    ("minecraft:bell", "Reach the end of chapter 10"),
-    (PAGE, "Reach the end of the story"),
+    (LANTERN, "Complete Chapter 1"),
+    (RIBBON, "Complete Chapter 2"),
+    ("minecraft:clock", "Complete Chapter 3"),
+    ("minecraft:chiseled_bookshelf", "Complete Chapter 4"),
+    ("minecraft:lodestone", "Complete Chapter 5"),
+    ("minecraft:feather", "Complete Chapter 6"),
+    ("minecraft:blaze_powder", "Complete Chapter 7"),
+    ("minecraft:nautilus_shell", "Complete Chapter 8"),
+    ("minecraft:ender_eye", "Complete Chapter 9"),
+    ("minecraft:bell", "Complete Chapter 10"),
+    (PAGE, "Complete the main story"),
 ];
 
 pub fn all(story: &Story) -> Vec<Feat> {
-    let mut v = vec![Feat::tab(LANTERN, "The Long Quiet", "Somebody still writes the names down")];
+    let mut v = vec![Feat::tab(LANTERN, "The Long Quiet", "Follow the story of the Hearth")];
     let mut parent = "root".to_string();
     for (n, (icon, about)) in CHAPTERS.iter().enumerate() {
         let id = format!("chapter/{}", n + 1);
@@ -39,14 +39,14 @@ pub fn all(story: &Story) -> Vec<Feat> {
         parent = id;
     }
     v.extend([
-        Feat::new("mercy", "chapter/9", RECKONING, "Lio", "Close the book instead").goal().hidden(),
-        Feat::new("favour", "root", "minecraft:bread", "Happy to Help", "Do somebody a favour: end a side quest"),
-        Feat::new("favours_15", "favour", "minecraft:cookie", "Good Neighbour", "End fifteen side quests").goal(),
-        Feat::new("favours_50", "favours_15", "minecraft:cake", "They Know Your Name", "End fifty side quests").challenge(),
-        Feat::new("contract", "favour", "minecraft:paper", "Signed and Sealed", "Fulfil a contract"),
-        Feat::new("echo", "root", "minecraft:amethyst_shard", "Did You Hear That?", "Hear an echo in an old place, with the lantern on you"),
-        Feat::new("echoes_20", "echo", "minecraft:amethyst_cluster", "A Good Listener", "Hear twenty echoes").goal(),
-        Feat::new("echoes_60", "echoes_20", "minecraft:sculk_shrieker", "The World Remembers", "Hear sixty echoes").challenge(),
+        Feat::new("mercy", "chapter/9", RECKONING, "Lio", "Close the book without a fight").goal().hidden(),
+        Feat::new("favour", "root", "minecraft:bread", "Happy to Help", "Complete your first side quest"),
+        Feat::new("favours_15", "favour", "minecraft:cookie", "Good Neighbor", "Complete 15 side quests").goal(),
+        Feat::new("favours_50", "favours_15", "minecraft:cake", "They Know Your Name", "Complete 50 side quests").challenge(),
+        Feat::new("contract", "favour", "minecraft:paper", "Signed and Sealed", "Complete a contract"),
+        Feat::new("echo", "root", "minecraft:amethyst_shard", "Did You Hear That?", "Hold Maren's Lantern at an ancient site to hear an echo"),
+        Feat::new("echoes_20", "echo", "minecraft:amethyst_cluster", "A Good Listener", "Discover 20 echoes").goal(),
+        Feat::new("echoes_60", "echoes_20", "minecraft:sculk_shrieker", "The World Remembers", "Discover 60 echoes").challenge(),
     ]);
     v
 }

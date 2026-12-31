@@ -23,7 +23,7 @@ pub enum Size {
 pub const SIZES: [(&str, Size); 3] = [("small", Size::Small), ("medium", Size::Medium), ("large", Size::Large)];
 pub const CORNERS: [(&str, ScreenCorner); 3] = [("top-right", ScreenCorner::TopRight), ("top-left", ScreenCorner::TopLeft), ("top", ScreenCorner::Top)];
 /// Blocks to a pixel.
-pub const ZOOMS: [(&str, i32); 3] = [("near", 1), ("far", 2), ("very far", 4)];
+pub const ZOOMS: [(&str, i32); 3] = [("Close (1x)", 1), ("Medium (2x)", 2), ("Far (4x)", 4)];
 
 impl Size {
     pub fn named(n: &str) -> Option<Size> {

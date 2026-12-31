@@ -1,7 +1,7 @@
 id = "wilderkin"
-name = "Wilderkin: animals"
-about = "Ten of the new animals to look at"
-look = "Stand on open, flat ground. Ten animals appear around you: a stag, a boar, a bear, an elephant, a giraffe, a zebra, a lion, a flamingo, a peacock and a unicorn. They are friendly here. Walk round them and watch them move for a while."
+name = "Wilderkin: Wildlife Showcase"
+about = "Inspect ten custom animals up close"
+look = "Stand on open, flat ground. Ten friendly animals spawn around you: a stag, boar, bear, elephant, giraffe, zebra, lion, flamingo, peacock, and unicorn. Walk around and observe their models and animations."
 start = [
   "forceload add ~-20 ~-20 ~20 ~20",
   "/animals bring elephant 1 friend test",
@@ -17,14 +17,14 @@ start = [
 ]
 stop = ["animals away test", "forceload remove ~-20 ~-20 ~20 ~20"]
 [[ask]]
-name = "Looks"
-about = "Do they look like the animals they are?"
-answers = ["Yes, all", "Some are off", "No"]
+name = "Models"
+about = "Do all ten animals look recognizable and well-proportioned?"
+answers = ["Yes, all", "Some look off", "No"]
 [[ask]]
-name = "Movement"
-about = "Do legs, heads and tails move well when they walk?"
-answers = ["Yes", "Some look odd", "No"]
+name = "Animations"
+about = "Do their legs, heads, and tails animate smoothly while walking?"
+answers = ["Yes", "Some look stiff or off", "No"]
 [[ask]]
-name = "In one piece"
-about = "Is any part loose, or stuck in another animal's body?"
-answers = ["All fine", "Something is off"]
+name = "Parts"
+about = "Are all model parts properly attached without floating or clipping?"
+answers = ["All good", "Something looks off"]

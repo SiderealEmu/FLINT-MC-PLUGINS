@@ -1,18 +1,18 @@
 id = "giant"
-name = "Byways: the giant"
-about = "Does he sit, as big as a house?"
-look = "Stand on open, even ground and look ahead. A giant dozes there, about 40 blocks away. Sneak to his bag."
+name = "Byways: Sleeping Giant"
+about = "Check the sleeping giant's pose, props, and wake-up chase"
+look = "Stand on open, level ground and look ahead. A giant is dozing against a boulder about 40 blocks away. Sneak up to his satchel, then try waking him."
 start = ["/byways start giant"]
 stop = ["byways stop"]
 [[ask]]
 name = "Sitting"
-about = "Does he sit on his blanket?"
-answers = ["Yes", "Floats", "Sunk in", "Not there"]
+about = "Is the giant seated cleanly on his blanket?"
+answers = ["Yes", "Floating", "Sunk in ground", "Missing"]
 [[ask]]
-name = "Rock"
-about = "Rock behind him, bag beside him?"
-answers = ["Yes", "Something is off"]
+name = "Props"
+about = "Are the boulder behind him and satchel beside him placed properly?"
+answers = ["Yes", "Something looks off"]
 [[ask]]
-name = "Awake"
-about = "Wake him. Does he come after you?"
+name = "Wake-up"
+about = "When woken, does he stand up and chase you?"
 answers = ["Yes", "No"]

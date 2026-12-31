@@ -841,7 +841,7 @@ impl Stage {
             }
             hint += 1;
             if hint % 25 == 5 && !open && away < 9.0 {
-                self.p().send_action_bar(&format!("§7{} §f{name}§7 to answer", if afar { "Look at" } else { "Click on" }));
+                self.p().send_action_bar(&format!("§7{} §f{name}§7 to reply", if afar { "Look at" } else { "Interact with" }));
             }
             Poll::Pending
         })

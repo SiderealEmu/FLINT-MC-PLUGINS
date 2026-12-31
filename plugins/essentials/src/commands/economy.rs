@@ -13,9 +13,9 @@ pub fn balance(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         Some(n) => {
             ctx.need("balance.others")?;
             let u = e.find_user(n)?;
-            ctx.say(format!("§6{} has §a{}", e.shown(&u), e.money(store::balance(&u.uuid)?)));
+            ctx.say(format!("§6{}'s balance: §a{}", e.shown(&u), e.money(store::balance(&u.uuid)?)));
         }
-        None => ctx.say(format!("§6You have §a{}", e.money(store::balance(&ctx.me()?.uuid)?))),
+        None => ctx.say(format!("§6Balance: §a{}", e.money(store::balance(&ctx.me()?.uuid)?))),
     }
     Ok(())
 }
@@ -26,7 +26,7 @@ pub fn baltop(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let pages = ((count + 9) / 10).max(1);
     let n = n.min(pages);
     let (list, ..) = store::richest((n - 1) * 10, 10)?;
-    ctx.say(format!("§6The richest §7(page {n} of {pages}; all together {})", e.money(total)));
+    ctx.say(format!("§6Top Balances §7(Page {n}/{pages} | Server total: {})", e.money(total)));
     for (i, (name, cents)) in list.iter().enumerate() {
         ctx.say(format!("§e{}. §f{name}§7: §a{}", (n - 1) * 10 + i as i64 + 1, e.money(*cents)));
     }
@@ -35,21 +35,21 @@ pub fn baltop(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 fn amount(s: Option<&String>) -> Res<i64> {
     let s = s.ok_or(Fail::Usage)?;
-    parse_money(s).ok_or_else(|| format!("\"{s}\" is not an amount").into())
+    parse_money(s).ok_or_else(|| format!("Invalid amount: \"{s}\".").into())
 }
 
 /// Move money between two players, both or neither.
 pub fn transfer(e: &Essentials, from: &str, to: &str, cents: i64) -> Res {
     if store::balance(from)? < cents {
-        return Err("You do not have that much".into());
+        return Err("Insufficient funds.".into());
     }
     db::transaction(|| {
         // Payments never go into debt, whatever the config lets commands do.
         if !store::add_money(from, -cents, 0, 0)? {
-            return Err("You do not have that much".into());
+            return Err("Insufficient funds.".into());
         }
         if !e.pay_in(to, cents)? {
-            return Err("They cannot take that much".into());
+            return Err("That player's balance cannot exceed the server limit.".into());
         }
         Ok(())
     })?;
@@ -61,23 +61,23 @@ pub fn pay(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (Some(name), cents) = (a.first(), amount(a.get(1))?) else { return Err(Fail::Usage) };
     let to = e.find_user(name)?;
     if to.uuid == p.uuid {
-        return Err("That is you".into());
+        return Err("You can't pay yourself.".into());
     }
     if cents < crate::config::cents(e.cfg.economy.min_pay).max(1) {
-        return Err(format!("Pay {} at least", e.money(crate::config::cents(e.cfg.economy.min_pay).max(1))).into());
+        return Err(format!("Minimum payment amount is {}.", e.money(crate::config::cents(e.cfg.economy.min_pay).max(1))).into());
     }
     if to.pay_off || to.ignores.contains(&p.uuid) {
-        return Err(format!("{} does not take payments", to.name).into());
+        return Err(format!("{} is not accepting payments.", to.name).into());
     }
     let sum = e.money(cents);
     if e.session(&p.uuid).is_some_and(|s| s.user.pay_confirm) && !confirmed(e, &p, &format!("pay {} {cents}", to.uuid)) {
-        ctx.say(format!("§6Pay {} §a{sum}§6? Type it again to do it", to.name));
+        ctx.say(format!("§6Confirm payment of §a{sum}§6 to §e{}§6 by running the command again.", to.name));
         return Ok(());
     }
     transfer(e, &p.uuid, &to.uuid, cents)?;
-    ctx.say(format!("§6You paid {} §a{sum}", e.shown(&to)));
+    ctx.say(format!("§6Sent §a{sum}§6 to §e{}§6.", e.shown(&to)));
     if let Some(o) = e.player(&to.uuid) {
-        o.send_message(&format!("§6{} paid you §a{sum}", e.display(&p)));
+        o.send_message(&format!("§6Received §a{sum}§6 from §e{}§6.", e.display(&p)));
     }
     info!("{} paid {} {sum}", p.name, to.name);
     Ok(())
@@ -98,7 +98,7 @@ pub fn paytoggle(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let taking = e.session(&p.uuid).is_some_and(|s| !s.user.pay_off);
     let on = switch(a.first(), taking)?;
     e.edit(&p.uuid, |u| u.pay_off = !on)?;
-    ctx.say(format!("§6Payments from others: {}", on_off(on)));
+    ctx.say(format!("§6Accepting payments: {}", on_off(on)));
     Ok(())
 }
 
@@ -107,7 +107,7 @@ pub fn payconfirm(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let now = e.session(&p.uuid).is_some_and(|s| s.user.pay_confirm);
     let on = switch(a.first(), now)?;
     e.edit(&p.uuid, |u| u.pay_confirm = on)?;
-    ctx.say(format!("§6Asked before paying: {}", on_off(on)));
+    ctx.say(format!("§6Payment confirmation: {}", on_off(on)));
     Ok(())
 }
 
@@ -126,18 +126,18 @@ pub fn eco(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         match what.as_str() {
             "give" => {
                 if !store::add_money(&uuid, amount(a.get(2))?, 0, max)? {
-                    return Err(format!("{name} cannot have more than {}", e.money(max)).into());
+                    return Err(format!("{name}'s balance cannot exceed {}.", e.money(max)).into());
                 }
             }
             "take" => {
                 if !store::add_money(&uuid, -amount(a.get(2))?, min, 0)? {
-                    return Err(format!("{name} does not have that much").into());
+                    return Err(format!("{name} doesn't have enough funds.").into());
                 }
             }
             "set" => {
                 let v = amount(a.get(2))?;
                 if v > max {
-                    return Err(format!("Nobody can have more than {}", e.money(max)).into());
+                    return Err(format!("Balance cannot exceed {}.", e.money(max)).into());
                 }
                 store::set_money(&uuid, v)?;
             }
@@ -146,9 +146,9 @@ pub fn eco(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         }
         let has = e.money(store::balance(&uuid)?);
         info!("{} used /eco {}: {name} has {has}", ctx.name(), a.join(" "));
-        ctx.say(format!("§6{name} has §a{has}§6 now"));
+        ctx.say(format!("§6Set §e{name}§6's balance to §a{has}§6."));
         if let Some(p) = e.player(&uuid).filter(|p| !ctx.is(p)) {
-            p.send_message(&format!("§6You have §a{has}§6 now"));
+            p.send_message(&format!("§6Your balance is now §a{has}§6."));
         }
     }
     Ok(())
@@ -164,7 +164,7 @@ fn price(e: &Essentials, s: &ItemStack) -> Option<i64> {
 pub fn sell(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?.clone();
     if p.game_mode == GameMode::Creative {
-        return Err("Not in creative mode".into());
+        return Err("You can't sell items in creative mode.".into());
     }
     let what = a.first().ok_or(Fail::Usage)?.to_lowercase();
     let mut want = match a.get(1) {
@@ -175,7 +175,7 @@ pub fn sell(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let only = match what.as_str() {
         "hand" => {
             ctx.need("sell.hand")?;
-            Some(p.held_item.as_ref().ok_or("You hold nothing")?.id.clone())
+            Some(p.held_item.as_ref().ok_or("You aren't holding an item.")?.id.clone())
         }
         "all" | "inventory" => {
             ctx.need("sell.bulk")?;
@@ -183,7 +183,7 @@ pub fn sell(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         }
         id => {
             ctx.need("sell.hand")?;
-            Some(items::item_id(id).ok_or_else(|| format!("There is no item called {id}"))?)
+            Some(items::item_id(id).ok_or_else(|| format!("Unknown item: {id}."))?)
         }
     };
     // `hand` sells the one stack.
@@ -202,10 +202,10 @@ pub fn sell(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         sold.push((i as u8, s.clone(), n));
     }
     if sold.is_empty() {
-        return Err("Nothing there that can be sold".into());
+        return Err("No sellable items found.".into());
     }
     if !e.pay_in(&p.uuid, total)? {
-        return Err("You cannot have more money".into());
+        return Err("You have reached the maximum balance.".into());
     }
     let mut count = 0;
     for (slot, s, n) in sold {
@@ -214,35 +214,40 @@ pub fn sell(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         let rest = (left > 0).then(|| ItemStack { count: left as u8, ..s });
         server::set_slot(p.id, slot, rest.as_ref())?;
     }
-    ctx.say(format!("§6Sold {} for §a{}", plural(count, "item"), e.money(total)));
+    ctx.say(format!("§6Sold {} for §a{}§6.", plural(count, "item"), e.money(total)));
     info!("{} sold {count} items for {}", p.name, e.money(total));
     Ok(())
 }
 
 pub fn worth(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (id, held) = match a.first() {
-        Some(n) if n != "hand" => (items::item_id(n).ok_or_else(|| format!("There is no item called {n}"))?, 1),
+        Some(n) if n != "hand" => (items::item_id(n).ok_or_else(|| format!("Unknown item: {n}."))?, 1),
         _ => {
-            let h = ctx.me()?.held_item.as_ref().ok_or("Hold an item or name one")?;
+            let h = ctx.me()?.held_item.as_ref().ok_or("Hold an item or specify an item name.")?;
             (h.id.clone(), h.count as i64)
         }
     };
     let n = a.get(1).map_or(Ok(held), |n| n.parse::<i64>().map_err(|_| Fail::Usage))?.clamp(1, 1_000_000);
-    let each = *e.worth.get(&id).ok_or("That cannot be sold")?;
-    ctx.say(format!("§6{} sells for §a{}{}", items::title(&id), e.money(each), if n > 1 { format!("§6, {n} for §a{}", e.money(each * n)) } else { String::new() }));
+    let each = *e.worth.get(&id).ok_or("That item has no sell value.")?;
+    ctx.say(format!(
+        "§6{} is worth §a{}{}",
+        items::title(&id),
+        e.money(each),
+        if n > 1 { format!("§6 each ({n} for §a{}§6).", e.money(each * n)) } else { "§6.".to_string() }
+    ));
     Ok(())
 }
 
 pub fn setworth(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (id, price) = match a {
-        [n, v] => (items::item_id(n).ok_or_else(|| format!("There is no item called {n}"))?, v),
-        [v] => (ctx.me()?.held_item.as_ref().ok_or("Hold an item or name one")?.id.clone(), v),
+        [n, v] => (items::item_id(n).ok_or_else(|| format!("Unknown item: {n}."))?, v),
+        [v] => (ctx.me()?.held_item.as_ref().ok_or("Hold an item or specify an item name.")?.id.clone(), v),
         _ => return Err(Fail::Usage),
     };
     let cents = parse_money(price).ok_or(Fail::Usage)?;
     store::set_worth(&id, cents)?;
     e.worth.insert(id.clone(), cents);
-    ctx.say(format!("§a{} sells for {} now", items::title(&id), e.money(cents)));
+    ctx.say(format!("§aSet worth of {} to {}.", items::title(&id), e.money(cents)));
     Ok(())
 }
 

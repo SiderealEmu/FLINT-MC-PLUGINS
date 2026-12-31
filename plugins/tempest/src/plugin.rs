@@ -344,13 +344,13 @@ impl Tempest {
 
     fn list(&self, at: Option<&Location>) -> String {
         let fair = self.sky.fair_wind();
-        let mut lines = vec![format!("§f{} in fair weather{}", tools::words(fair.strength()), if fair.strength() < 0.05 { String::new() } else { format!(", from the {}", tools::from(fair)) })];
+        let mut lines = vec![format!("§fClear-weather wind: {}{}", tools::words(fair.strength()).to_lowercase(), if fair.strength() < 0.05 { String::new() } else { format!(" from the {}", tools::from(fair)) })];
         for s in &self.sky.storms {
             let far = at.map_or(String::new(), |a| format!(", {:.0} blocks away", (s.x - a.x).hypot(s.z - a.z)));
-            lines.push(format!("§e{}§f at {:.0} {:.0}{far}, {:.0} blocks wide, {:.0}% strong, for {:.0} more minutes", s.kind.id(), s.x, s.z, s.radius * 2.0, s.strength() * 100.0, (s.life - s.age) / 60.0));
+            lines.push(format!("§e{}§f at {:.0}, {:.0}{far} — {:.0} blocks wide, {:.0}% intensity, {:.0}m left", s.kind.id(), s.x, s.z, s.radius * 2.0, s.strength() * 100.0, (s.life - s.age) / 60.0));
         }
         if self.sky.storms.is_empty() {
-            lines.push("§7No storms anywhere".into());
+            lines.push("§7No active storms".into());
         }
         lines.join("\n")
     }
@@ -367,8 +367,8 @@ impl Plugin for Tempest {
         let seed = server::get_server_info().seed as u64 ^ server::game_time();
         let sky: Sky = server::storage_get(SKY).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| Sky { clock: (seed % 50_000) as f64, ..Sky::default() });
         Command::new("tempest")
-            .description("The weather: what there is, and making or ending it")
-            .usage("/tempest [make <kind> [minutes] [radius] | send <kind> | show | end | wind <0 to 100, or auto>]")
+            .description("View, spawn, or clear localized weather and wind")
+            .usage("/tempest [make <type> [minutes] [radius] | send <type> | show | end | wind <0-100|auto>]")
             .op_level(2)
             .register()?;
         // Each clock stands still, so that only those who are given a time of it see any of it.
@@ -582,35 +582,35 @@ impl Plugin for Tempest {
             [] | ["list"] => server::reply(&self.list(Some(&at))),
             ["make" | "send", kind, rest @ ..] => {
                 let Some(kind) = Kind::named(kind) else {
-                    server::reply(&format!("§cThere is no such weather. Try one of: {}", Kind::ALL.map(Kind::id).join(", ")));
+                    server::reply(&format!("§cUnknown weather type. Options: {}", Kind::ALL.map(Kind::id).join(", ")));
                     return Outcome::Allow;
                 };
                 if args[0] == "send" {
                     self.sky.send(kind, at.x, at.z, &mut self.dice);
-                    server::reply(&format!("{} is on its way", kind.title()));
+                    server::reply(&format!("{} is heading this way.", kind.title()));
                 } else {
                     let n = |i: usize| rest.get(i).and_then(|t| t.parse::<f64>().ok());
                     self.overhead(kind, &at, n(0).unwrap_or(8.0) * 60.0, n(1));
                     self.sky.storms.last_mut().expect("just made").asked = true;
-                    server::reply(&format!("{} begins here", kind.title()));
+                    server::reply(&format!("Started {} here.", kind.title().to_lowercase()));
                 }
             }
             ["show"] => {
                 self.show = Some((at, 0, 0));
-                server::reply("One kind of weather after the other, for about six minutes");
+                server::reply("Cycling through all weather types (~6 minutes).");
             }
             ["end"] => {
                 self.show = None;
                 self.sky.storms.iter_mut().for_each(|s| s.end(20.0));
-                server::reply("All of it ends within half a minute");
+                server::reply("Clearing all storms over the next 20 seconds.");
             }
             ["wind", "auto"] => {
                 self.sky.wind = None;
-                server::reply("The wind blows as it likes again");
+                server::reply("Wind reset to automatic.");
             }
             ["wind", n] if n.parse::<f64>().is_ok_and(|n| (0.0..=100.0).contains(&n)) => {
                 self.sky.wind = n.parse::<f64>().ok().map(|n| n / 100.0);
-                server::reply(&format!("In fair weather: {}", tools::words(self.sky.fair_wind().strength()).to_lowercase()));
+                server::reply(&format!("Clear-weather wind set to: {}", tools::words(self.sky.fair_wind().strength()).to_lowercase()));
             }
             _ => return Outcome::Cancel,
         }

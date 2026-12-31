@@ -1,11 +1,11 @@
 name = "Compendium"
-summary = "A book that finds every item and its recipe"
+summary = "In-game recipe and item browser for vanilla and plugins"
 about = """
-Look up any item of the game and of the plugins here: how it is made and what it is used for.
+Browse and search every vanilla and custom plugin item on the server, including crafting recipes and what each item is used to make.
 """
-adds = ["The Compendium, a book with a search and a category for each plugin"]
-start = "Craft it from a book and a compass and use it, or type /compendium. /compendium iron finds everything with iron in its name."
+adds = ["The Compendium book with instant search and per-plugin item categories"]
+start = "Craft a Compendium with a book and a compass, or run /compendium. Use /compendium <query> (e.g. /compendium iron) to search directly."
 [[open]]
 name = "Compendium"
-about = "Look up an item and its recipes"
+about = "Search items and crafting recipes"
 command = "compendium"

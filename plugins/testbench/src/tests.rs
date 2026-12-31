@@ -50,7 +50,7 @@ pub struct Test {
 impl Test {
     pub fn answers(&self, ask: &Ask) -> Vec<String> {
         let own = if ask.answers.is_empty() { &self.answers } else { &ask.answers };
-        if own.is_empty() { ["Yes, all right", "No, something is wrong"].map(String::from).to_vec() } else { own.clone() }
+        if own.is_empty() { ["Yes, looks good", "No, something is wrong"].map(String::from).to_vec() } else { own.clone() }
     }
 
     /// Whether it goes on until someone stops it.
@@ -62,13 +62,13 @@ impl Test {
 pub fn read(text: &str) -> Result<Test, String> {
     let t: Test = toml::from_str(text).map_err(|e| e.message().to_string())?;
     if t.name.trim().is_empty() {
-        return Err("it has no name".into());
+        return Err("missing `name`".into());
     }
     if t.every.iter().any(|e| e.ticks == 0) {
-        return Err("`ticks` has to be 1 or more".into());
+        return Err("`ticks` must be at least 1".into());
     }
     if t.every.iter().flat_map(|e| &e.run).chain(&t.stop).any(|c| c.starts_with('/')) {
-        return Err("only `start` can have commands with a / (the player may be gone later)".into());
+        return Err("only `start` can use player commands starting with /".into());
     }
     if let Some(a) = t.ask.iter().find(|a| t.answers(a).len() > ANSWERS) {
         return Err(format!("{} has more than {ANSWERS} answers", a.name));
@@ -113,7 +113,7 @@ pub fn all(folder: &Path, told: &BTreeMap<String, Test>) -> All {
         if plain_id(id) {
             add(id, std::fs::read_to_string(file).map_err(|e| e.to_string()));
         } else {
-            add(id, Err("its name may only have small letters, digits, _ and -".into()));
+            add(id, Err("filename may only use lowercase letters, digits, _, and -".into()));
         }
     }
     all.tests.extend(told.iter().map(|(id, t)| (id.clone(), t.clone())));

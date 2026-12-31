@@ -322,7 +322,7 @@ impl Fight {
         let b = &FOES[foe];
         if self.rules.only_at_home && !at_home(bell, foe) {
             if !p.has_permission(crate::plugin::ADMIN) {
-                p.send_action_bar("§7Nobody hears it. This is not where it belongs.");
+                p.send_action_bar("§7This bell is inactive here.");
                 return true;
             }
             // Made with /place, or by an operator's hand: from now on it counts.
@@ -331,7 +331,7 @@ impl Fight {
         let near = |at: BlockPos| at.dimension == bell.dimension && at.center().distance(&bell.center()) < 2.0 * ARENA;
         self.search(std::slice::from_ref(p));
         if self.waking.iter().any(|w| near(w.bell)) || self.live.values().any(|l| FOES[l.foe].is_boss() && near(l.home)) {
-            p.send_action_bar("§7Something is awake here already.");
+            p.send_action_bar("§7A boss is already active here.");
             return true;
         }
         let time = server::game_time();
@@ -346,7 +346,7 @@ impl Fight {
             }
         }
         if peaceful() {
-            p.send_action_bar("§7Nothing answers. The world is too peaceful.");
+            p.send_action_bar("§7Bosses cannot be summoned on Peaceful difficulty.");
             return true;
         }
         let at = bell.center();
@@ -506,7 +506,7 @@ impl Fight {
                     p.send_title(name, &line);
                 }
             } else {
-                p.send_action_bar(&format!("§b{}§7 is beaten.", b.name));
+                p.send_action_bar(&format!("§b{}§7 has been defeated.", b.name));
             }
         }
         if b.is_boss() {

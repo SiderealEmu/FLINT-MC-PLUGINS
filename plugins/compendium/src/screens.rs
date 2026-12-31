@@ -231,11 +231,11 @@ pub fn show(index: &Index, page: &Page, ways: &[Way], takes: bool, back: bool) -
     let mut panel = Panel::new(&title, Body::Book(Box::new(book)));
     panel.right = right;
     if empty {
-        panel.note = "Nothing has that name".into();
+        panel.note = "No matching items found".into();
     } else if page.list == List::Home {
-        panel.note = "Pick a category, or search".into();
+        panel.note = "Select a category or search".into();
     }
-    panel.tabs = vec![Card::new("flint_panels:home", "All categories").tone(if page.list == List::Home { Tone::Gold } else { Tone::Red })];
+    panel.tabs = vec![Card::new("flint_panels:home", "All Categories").tone(if page.list == List::Home { Tone::Gold } else { Tone::Red })];
     if page.list != List::Home {
         out.acts.insert(Press::Tab(0), Act::Home);
     }
@@ -288,7 +288,7 @@ fn opened(out: &mut Maker, item: &Picked, ways: &[Way], takes: bool) -> Opened {
         out.act(Part::Later, Act::Turn(to(item.side, nth + 1)));
     }
     match ways.get(nth) {
-        None => open.note = if open.made { "Nothing makes it" } else { "Nothing uses it" }.into(),
+        None => open.note = if open.made { "No recipes found" } else { "No uses found" }.into(),
         Some(Way::Recipe(r)) => recipe(out, &mut open, r),
         Some(Way::Machine(m)) => machine(out, &mut open, m),
     }
@@ -306,19 +306,19 @@ fn ingredient(out: &mut Maker, open: &mut Opened, at: usize, any: &[ItemStack]) 
     ids.dedup();
     let mut card = out.item(&first.id).value(&times(first.count));
     if first.count > 1 {
-        card = card.about(&format!("§7{} of them", first.count));
+        card = card.about(&format!("§7Count: {}", first.count));
     }
     if ids.len() == 1 {
         out.picks(Press::In(Part::Takes(at)), &first.id);
         open.takes[at] = Some(card);
         return;
     }
-    card = card.about("§7Any of these will do:");
+    card = card.about("§7Any of:");
     for id in ids.iter().take(6) {
         card = card.about(&format!("§8- {}", out.index.name_of(id)));
     }
     if ids.len() > 6 {
-        card = card.about(&format!("§8and {} more", ids.len() - 6));
+        card = card.about(&format!("§8+{} more", ids.len() - 6));
     }
     open.takes[at] = Some(card);
     out.act(Part::Takes(at), Act::Open(Page::new(List::Choice(ids))));
@@ -353,8 +353,8 @@ fn recipe(out: &mut Maker, open: &mut Opened, r: &RecipeInfo) {
     made_at(out, open, icon, name);
     result(out, open, &r.makes.id, &times(r.makes.count));
     open.note = match (r.width, r.place) {
-        _ if r.cook_ticks > 0 => format!("Takes {} seconds", r.cook_ticks as f32 / 20.0),
-        (None, RecipePlace::Crafting) => "In any order".into(),
+        _ if r.cook_ticks > 0 => format!("Cook time: {}s", r.cook_ticks as f32 / 20.0),
+        (None, RecipePlace::Crafting) => "Shapeless recipe".into(),
         _ => String::new(),
     };
 }
@@ -376,7 +376,7 @@ fn machine(out: &mut Maker, open: &mut Opened, m: &Made) {
     }
     open.note = match m.makes.len().saturating_sub(RESULTS) {
         0 => m.note.clone(),
-        more => format!("{} And {more} more things", m.note).trim().into(),
+        more => if m.note.is_empty() { format!("+{more} more outputs") } else { format!("{} (+{more} more)", m.note) },
     };
 }
 
@@ -482,6 +482,6 @@ mod tests {
         let all = |n: usize| (0..n).map(|_| &["minecraft:oak_planks", "minecraft:birch_planks"][..]).collect::<Vec<_>>();
         assert!(panels::too_long(&at(&index(), &stick(1), &[shaped(3, &all(9)), shaped(3, &all(9)), shaped(3, &all(9))], true).panel).is_empty());
         let nothing = at(&index(), &Page::new(List::Found("zzz".into())), &[], true);
-        assert!(book(&nothing).item.is_none() && nothing.panel.note == "Nothing has that name");
+        assert!(book(&nothing).item.is_none() && nothing.panel.note == "No matching items found");
     }
 }

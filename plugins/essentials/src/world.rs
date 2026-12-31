@@ -4,9 +4,9 @@ use flint_plugin::{BlockPos, Dimension, Location, server};
 
 pub fn dim_title(d: Dimension) -> &'static str {
     match d {
-        Dimension::Overworld => "the Overworld",
-        Dimension::Nether => "the Nether",
-        Dimension::TheEnd => "the End",
+        Dimension::Overworld => "Overworld",
+        Dimension::Nether => "Nether",
+        Dimension::TheEnd => "The End",
         d => dims::id(d),
     }
 }

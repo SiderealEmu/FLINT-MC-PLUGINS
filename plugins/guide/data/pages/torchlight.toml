@@ -1,17 +1,17 @@
 name = "Torchlight"
-summary = "Torches light up the way in your hand"
+summary = "Dynamic lighting from held torches and bright items"
 about = """
-Light goes where the torch goes. Carry one and the cave around you is lit, for you and for everybody near, with nothing to install.
+Held light sources illuminate the area around you as you move, visible to you and nearby players with no client mods required.
 """
 adds = [
-  "Torches, lanterns, lava buckets and other bright things shine in either hand, on the head and on the ground",
-  "Burning mobs, blazes, glow squids and fireballs light up what is near",
-  "Lanterns on ships and airships shine while they travel",
-  "Torches go out under water, lanterns and sea lanterns do not",
+  "Torches, lanterns, lava buckets, and other light items glow in either hand, on your head, or when dropped",
+  "Burning mobs, blazes, glow squids, and fireballs cast dynamic light",
+  "Lanterns on moving ships and airships stay lit while traveling",
+  "Torches go out underwater; lanterns and sea lanterns stay lit",
 ]
 start = """
-Take a torch in your hand in the dark. That is all.
-It is light to see by only: monsters still appear where no real torch stands.
-/lights turns it off and on for you alone, and the server remembers it.
+Hold a torch or lantern in the dark—it works automatically.
+Dynamic light is visual only and does not prevent mob spawns.
+Run /lights to toggle dynamic lighting for yourself (saved per player).
 """
-owner = "Without it, only blocks give light again. Nothing is placed in the world. What shines, how brightly and how far is in plugins/torchlight/config.toml."
+owner = "Disabling this restores vanilla block-only lighting without modifying the world. Light items, brightness, and range can be configured in plugins/torchlight/config.toml."

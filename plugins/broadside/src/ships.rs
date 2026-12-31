@@ -44,9 +44,9 @@ macro_rules! drawing {
     };
 }
 
-const NAVY: &[&str] = &["Steadfast", "Vigilant", "Plain Dealing", "Mind the Gap", "Unamused", "Second Opinion", "Fair Warning", "Prudence", "Good Behaviour", "Punctual", "Resolute", "Sensible Shoes"];
-const TRADE: &[&str] = &["Second Breakfast", "Honest Margaret", "Fair Exchange", "Butter Side Up", "Merry Penny", "Slightly Used", "No Refunds", "Aunt Agatha", "Fresh Fish Friday", "Early Riser"];
-const PALE: &[&str] = &["Long Regret", "Widow's Tooth", "Last Supper", "Cold Comfort", "Idle Hands", "No Survivors", "Hollow Laugh", "Unpaid Debt", "Rattling Good Time", "Bad Manners", "Marrow", "Late Again"];
+const NAVY: &[&str] = &["Steadfast", "Vigilant", "Resolute", "Valiant", "Sovereign", "Dauntless", "Sentinel", "Vanguard", "Defiance", "Halcyon", "Northwind", "Bulwark"];
+const TRADE: &[&str] = &["Fairwind", "Golden Hind", "Silver Gull", "Morning Star", "Harbor Belle", "Sea Swallow", "Red Horizon", "Amber Crest", "Tradewind", "Swift Tern"];
+const PALE: &[&str] = &["Blackwake", "Widow's Reef", "Drowned Star", "Ashen Keel", "Cold Tide", "Gallowglass", "Dreadnought", "Hollow Wake", "Saltwraith", "Grim Horizon", "Dead Reckoning", "Sable Crown"];
 
 pub static CLASSES: [Class; 6] = [
     Class { id: "cutter", called: "a navy cutter", side: Side::Good, shy: false, drawing: drawing!("cutter"), captain: "captain", crew: &["marine", "tar1", "tar2"], names: NAVY, often: 4, skill: 0.55, haste: 1.0, riches: 1 },

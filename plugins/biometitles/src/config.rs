@@ -5,38 +5,38 @@ use crate::walk::Pace;
 use serde::Deserialize;
 use std::collections::HashMap;
 
-pub const DEFAULT: &str = r#"# Biome Titles settings. Type /biometitles reload to apply them.
+pub const DEFAULT: &str = r#"# Biome Titles configuration. Run /biometitles reload to apply changes.
 
-# Only show a biome the first time a player is in it.
+# Only show titles the first time a player discovers a biome.
 only_new = false
-# Show a dimension's name on the way into it (the Nether, the End, a data pack's).
+# Show the dimension name when entering another dimension (Nether, End, custom dimensions).
 dimensions = true
 
-# ----- when -----
-# How many seconds a player must be in a biome before its name shows.
+# ----- timing -----
+# Seconds a player must stay in a biome before its title appears.
 settle_seconds = 1.5
-# A biome's name stays away for this long after a player left it, so that walking along an
-# edge does not repeat it.
+# Cooldown (in seconds) before showing the same biome title again after leaving it.
 repeat_seconds = 120
-# The least time between the names of two biomes.
+# Minimum seconds between consecutive biome titles.
 gap_seconds = 8
 
-# ----- how long -----
+# ----- animation -----
 fade_in_seconds = 0.5
 stay_seconds = 4.5
 fade_out_seconds = 1.0
 
 # ----- sounds -----
-# Any sound of the game; "" for none.
+# Minecraft sound ID, or "" to disable.
 new_sound = "minecraft:block.amethyst_block.chime"
 sound = ""
 dimension_sound = ""
 
-# Biomes that never show, such as ["river", "beach", "somepack:thicket"].
+# Biomes that never trigger a title, e.g.: ["river", "beach", "somepack:thicket"].
 skip = []
 
-# Other names and colours for biomes and dimensions. A colour is one of the game's names
-# (gold, dark_green, light_purple...).
+# Custom display names and colours for biomes and dimensions.
+# Valid colours: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple,
+# gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white.
 [names]
 # "plains" = "The Green Fields"
 # "somepack:moon" = "The Moon"
@@ -122,7 +122,7 @@ impl Config {
     pub fn parse(text: &str) -> Result<Config, String> {
         let mut c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
         if let Some((biome, wrong)) = c.colours.iter().find(|(_, v)| colour(v).is_none()) {
-            return Err(format!("the colour of \"{biome}\", \"{wrong}\", is none of {}", COLOURS.join(", ")));
+            return Err(format!("invalid colour \"{wrong}\" for \"{biome}\"; expected one of: {}", COLOURS.join(", ")));
         }
         // Each is found by the short id, however it was written.
         c.skip = c.skip.iter().map(|b| short(b).to_string()).collect();

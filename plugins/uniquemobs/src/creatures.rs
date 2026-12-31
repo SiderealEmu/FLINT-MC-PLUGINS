@@ -119,7 +119,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Plain,
         sounds: SKITTER,
         drops: &[("minecraft:string", 0, 1)],
-        about: "The young of the Dread Weaver.",
+        about: "Spawned by the Dread Weaver.",
     },
     Creature {
         id: "mosscrawl",
@@ -135,7 +135,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Spider(Spit::Venom),
         sounds: SKITTER,
         drops: SILK,
-        about: "Toadstools grow on its back. It spits poison.",
+        about: "Moss-covered spider that spits venom.",
     },
     Creature {
         id: "glowspin",
@@ -151,7 +151,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Spider(Spit::Web),
         sounds: SKITTER,
         drops: &[("minecraft:string", 1, 3), ("minecraft:glowstone_dust", 0, 1)],
-        about: "A light on a cave's ceiling that lets itself down on a thread.",
+        about: "Glowing cave spider that drops from ceilings on a silk thread.",
     },
     Creature {
         id: "dunestalk",
@@ -167,7 +167,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Digger,
         sounds: SKITTER,
         drops: SILK,
-        about: "Digs itself in and comes up under your feet. Watch the dust, and step aside.",
+        about: "Burrows underground and ambushes from below. Watch the dust and sidestep.",
     },
     Creature {
         id: "rimecrawl",
@@ -183,7 +183,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Spider(Spit::Rime),
         sounds: SKITTER,
         drops: &[("minecraft:string", 0, 2), ("minecraft:snowball", 0, 3)],
-        about: "What it spits is so cold that it hurts.",
+        about: "Spits freezing venom that chills and damages on impact.",
     },
     Creature {
         id: "briarfuse",
@@ -199,7 +199,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Fuse(Blast::Thorns),
         sounds: HISS,
         drops: &[("minecraft:gunpowder", 0, 2), ("minecraft:sweet_berries", 0, 2)],
-        about: "A bush that stands where none was yesterday. Its thorns are poisonous.",
+        about: "Disguises itself as a bush and explodes in poisonous thorns.",
     },
     Creature {
         id: "rimefuse",
@@ -215,7 +215,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Fuse(Blast::Frost),
         sounds: ["minecraft:block.powder_snow.step", "minecraft:block.glass.hit", "minecraft:block.glass.break"],
         drops: &[("minecraft:gunpowder", 0, 2), ("minecraft:ice", 0, 1)],
-        about: "Bursts into cold that freezes you to the spot.",
+        about: "Detonates in a freezing blast that slows everything nearby.",
     },
     Creature {
         id: "emberfuse",
@@ -231,7 +231,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Fuse(Blast::Embers),
         sounds: ["minecraft:block.lava.pop", "minecraft:entity.magma_cube.hurt", "minecraft:entity.magma_cube.death"],
         drops: &[("minecraft:gunpowder", 0, 2), ("minecraft:magma_cream", 0, 1)],
-        about: "Leaves the ground glowing for a while. Do not run through it.",
+        about: "Leaves burning embers across the ground. Don't step through them.",
     },
     Creature {
         id: "stormfuse",
@@ -247,7 +247,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Fuse(Blast::Storm),
         sounds: ["minecraft:block.copper.step", "minecraft:entity.copper_golem.hurt", "minecraft:entity.copper_golem.death"],
         drops: &[("minecraft:gunpowder", 0, 2), ("minecraft:copper_ingot", 0, 2)],
-        about: "Throws you high into the air, and lightning follows.",
+        about: "Launches you skyward and calls down lightning.",
     },
     Creature {
         id: "splitfuse",
@@ -263,7 +263,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Fuse(Blast::Split),
         sounds: HISS,
         drops: &[("minecraft:gunpowder", 1, 3)],
-        about: "Goes off with a small bang and leaves three fuselings, who have fuses of their own.",
+        about: "Detonates in a small blast and splits into three fuselings.",
     },
     Creature {
         id: SMALL_FUSE,
@@ -295,7 +295,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Crawler,
         sounds: ["minecraft:entity.zombie.ambient", "minecraft:entity.zombie.hurt", "minecraft:entity.zombie.death"],
         drops: &[("minecraft:rotten_flesh", 0, 2), ("minecraft:bone", 0, 1)],
-        about: "Half a dead man, under the ground until you walk over it. It holds on to your legs.",
+        about: "Burrows underground until you walk over it, then grabs your legs.",
     },
     Creature {
         id: "rattler",
@@ -311,7 +311,7 @@ pub static CREATURES: &[Creature] = &[
         way: Way::Rattler,
         sounds: ["minecraft:entity.skeleton.ambient", "minecraft:entity.skeleton.hurt", "minecraft:entity.skeleton.death"],
         drops: &[("minecraft:bone", 1, 3)],
-        about: "Falls into a heap of bones and gets up again. Break the heap.",
+        about: "Collapses into a pile of bones and reassembles. Break the bone pile to finish it.",
     },
 ];
 

@@ -1,43 +1,43 @@
 name = "Fathoms"
-summary = "A living ocean with new biomes, places and diving gear"
+summary = "Deep-sea overhaul with 9 biomes, sea life, and diving gear"
 about = """
-Nine underwater biomes, from pearl shoals to trenches where no light falls. Rays, sharks, jellyfish and singing whales live in them, and twelve kinds of places wait on the sea floor. New gear lets you stay down there.
+Transforms the oceans with 9 underwater biomes ranging from shallow pearl shoals to pitch-black abyssal trenches. Encounter manta rays, sharks, jellyfish, and whales, explore 12 oceanic structures, and craft diving gear to reach the ocean floor.
 """
 adds = [
-  "9 sea biomes: kelp forests of giants, drowned woods, smoking vents, the abyssal plain and more",
-  "13 kinds of animals and monsters, one you can ride",
-  "12 places to find, on the floor and afloat",
-  "Diving gear, a sea scooter, sonar, air bells and a harpoon gun",
-  "Weapons with powers, pearls to trade and a metal from the deep",
-  "A logbook of the places you have found, also on the map if Maps is installed",
+  "9 ocean biomes: giant kelp forests, sunken woods, hydrothermal vents, abyssal plains, and more",
+  "13 new marine mobs, including rideable manta rays",
+  "12 ocean-floor and floating structures to explore",
+  "Diving gear, Sea Scooters, Sonar, Air Bells, and harpoon guns",
+  "Pearl trading currency, abyssal metal, and special underwater weapons",
+  "A discovery logbook (also marks locations on Maps if installed)",
 ]
 start = """
-1. Make a Diving Helmet from 5 copper ingots, a glass pane and 2 leather. It holds three minutes of air and fills up above the water. The Diving Suit doubles that, and flippers make you faster.
-2. Take an Air Bell along. Put it down and you can breathe around it.
-3. Dig oyster beds in shallow sand for pearls. The Pearlmonger at a Sea Market takes them as money.
-4. A Sonar shows what is near and points to a place. Sneak and use it to choose which.
-A Sea Scooter pulls you where you look while you hold use. A manta ray that trusts you, with a saddle on it, carries you without needing air.
-/fathoms opens your logbook.
+1. Craft a Diving Helmet (5 copper ingots, 1 glass pane, 2 leather) for 3 minutes of oxygen that refills at the surface. Pair with a Diving Suit for double air and flippers for swim speed.
+2. Place an Air Bell on the seafloor to create a breathable refill pocket.
+3. Mine oyster beds in shallow sand for pearls and trade them with the Pearlmonger at a Sea Market.
+4. Use Sonar to reveal nearby mobs, or sneak-use it to track specific underwater structures.
+Hold use with a Sea Scooter to propel yourself forward, or tame and saddle a manta ray for unlimited-air underwater travel. Run /fathoms to open your logbook.
 """
-owner = "The biomes and places are made only in land where nobody has been yet. With Wildlands on the server, its config decides whether the sea biomes come."
+owner = "Biomes and structures only generate in unexplored ocean chunks. If Wildlands is installed, its config controls ocean biome generation."
 [[open]]
 name = "Fathoms"
-about = "The places you have found"
+about = "View your ocean discovery logbook"
 command = "fathoms"
 [[spoilers]]
-title = "How to tame a manta ray, and what a whale wants"
+title = "Taming manta rays and feeding whales"
 text = """
-Give a manta ray pufferfish until hearts show, then put a saddle on it. A blue whale likes jelly, which jellyfish drop. It pays with ambergris, worth a lot of pearls.
+Feed a manta ray pufferfish until hearts appear, then equip a saddle to ride it.
+Blue whales love jelly dropped by jellyfish—feed them to receive ambergris, which trades for a large stack of pearls.
 """
 [[spoilers]]
-title = "The two bosses"
+title = "Ocean bosses"
 text = """
-The Kraken lies in the Kraken's Maw and the Pearl Empress in the Sunken City. Ring the bell there to call them. After a win they stay away for five days.
-The Kraken: cut its arms first. When the last one is gone its head is open for a while.
-The Empress: swim over or under the shining tide, and keep your blows while her shell is closed.
+Find the Kraken in the Kraken's Maw and the Pearl Empress in the Sunken City. Ring the bell at either arena to summon them (5-day respawn cooldown after defeat).
+Kraken: destroy its tentacles first to expose its head for burst damage.
+Pearl Empress: swim over or under her glowing tidal waves, and save your heavy attacks for when her shell opens.
 """
 [[spoilers]]
-title = "The champion, and the best gear"
+title = "The Foreman and Abyssal gear"
 text = """
-The Foreman still works in the Deep Station. Abyssal metal lies there, in the great chests, and as ore under the deep sea. With it diving gear becomes abyssal gear: air without end, and nothing down there stings.
+The Foreman guards the Deep Station. Collect Abyssal metal there, in high-tier sea chests, or by mining deep seafloor ore. Upgrading diving gear with Abyssal metal grants infinite air and immunity to deep-sea hazards.
 """

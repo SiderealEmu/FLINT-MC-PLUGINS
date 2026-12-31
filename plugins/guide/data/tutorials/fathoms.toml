@@ -1,16 +1,16 @@
 [[lesson]]
-name = "Diving"
-about = "Breathe, dig and move under water"
+name = "Deep-Sea Diving"
+about = "Breathing, pearls, scooters, and sonar"
 items = ["diving_helmet", "diving_suit", "air_bell", "sea_scooter", "sonar", "oyster_bed", "pearl"]
 [[lesson.step]]
 scene = "fathoms_dive"
-text = "A Diving Helmet holds three minutes of air. It fills up again near an Air Bell."
+text = "A Diving Helmet stores 3 minutes of air. Refill it at the surface or next to an Air Bell."
 [[lesson.step]]
 scene = "fathoms_pearls"
-text = "Dig oyster beds in shallow sand for pearls. At a Sea Market they are money."
+text = "Mine oyster beds in shallow sand for pearls, then spend them as currency at a Sea Market."
 [[lesson.step]]
 scene = "fathoms_scooter"
-text = "Hold use with a Sea Scooter and it pulls you where you look."
+text = "Hold use with a Sea Scooter to propel yourself quickly in the direction you're looking."
 [[lesson.step]]
 scene = "fathoms_sonar"
-text = "A Sonar shows creatures through walls for a moment. Sneak and use to choose a place it points to."
+text = "Use Sonar to reveal nearby mobs through walls. Sneak-use to pick a structure to track."

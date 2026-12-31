@@ -1,19 +1,19 @@
-name = "Spyglass strengths"
-about = "Farsight's spyglass on Bedrock: 6, 10, 15 and 20 times as near, changed by sneaking"
-look = "Stand where you can see something far away. You get a spyglass. Hold the use button to look through it, and keep holding it. Each time you press sneak, it goes on to its next strength, and a line above the hotbar says which. Go round all four, then let go. Use the Tests item to answer."
+name = "Spyglass Zoom Levels"
+about = "Bedrock spyglass zoom levels: 6x, 10x, 15x, and 20x, cycled by sneaking"
+look = "Stand where you can see something far away. You'll receive a spyglass. Hold Use to look through it and keep holding. Press Sneak to cycle to the next zoom level — the action bar shows the current level. Cycle through all four, then release. Use the Tests item to answer."
 start = ["give @p minecraft:spyglass"]
 
 [[ask]]
-name = "The strengths"
-about = "Is 6x clearly wider than 10x, and are 15x and 20x nearer still?"
+name = "Zoom levels"
+about = "Is 6x clearly wider than 10x, and are 15x and 20x zoomed in further?"
 answers = ["Yes, all four differ", "Only some of them", "No, all the same"]
 
 [[ask]]
 name = "Sneaking"
-about = "Does every press of sneak change it by one step?"
-answers = ["Yes", "It skips or misses some", "It never changes"]
+about = "Does each press of Sneak advance by one level?"
+answers = ["Yes", "Skips or misses some", "Never changes"]
 
 [[ask]]
-name = "After letting go"
-about = "Is the view as usual again once you let go?"
-answers = ["Yes, at once", "Yes, but late or with a jerk", "No"]
+name = "After releasing"
+about = "Does the view return to normal when you release the spyglass?"
+answers = ["Yes, immediately", "Yes, with delay or stutter", "No"]

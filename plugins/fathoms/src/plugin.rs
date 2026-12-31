@@ -592,15 +592,15 @@ impl Fathoms {
     /// The sonar's list of places.
     fn choose(&mut self, p: &Player) {
         let found = places::found_by(&p.uuid);
-        let nearest = Card::new("flint_panels:find", "Whatever is nearest").item("minecraft:nautilus_shell").value("Any place there is").tone(Tone::Gold);
+        let nearest = Card::new("flint_panels:find", "Nearest Landmark").item("minecraft:nautilus_shell").value("Track closest site").tone(Tone::Gold);
         let places = PLACES.iter().map(|q| {
             let been = found.contains(q.id);
-            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "You have been to one" } else { "Not seen yet" });
+            let card = Card::new("flint_panels:compass", q.name).item(q.icon).value(if been { "Discovered" } else { "Undiscovered" });
             card.tone(if been { Tone::Green } else { Tone::Grey }).about(&format!("§6{}", q.size.title())).about(&format!("§7{}", q.about))
         });
         let mut panel = Panel::new("Sonar", Body::Rows([nearest].into_iter().chain(places).collect()));
-        panel.note = "Pick what to listen for".into();
-        panel.right = format!("{} of {}", PLACES.iter().filter(|q| found.contains(q.id)).count(), PLACES.len());
+        panel.note = "Select a landmark to track".into();
+        panel.right = format!("{}/{}", PLACES.iter().filter(|q| found.contains(q.id)).count(), PLACES.len());
         if let Err(e) = self.panels.show(p, panel) {
             log(LogLevel::Warn, &format!("the sonar cannot show its places: {e}"));
         }
@@ -615,10 +615,10 @@ impl Fathoms {
             }
             _ => {
                 self.dive.ways.remove(&p.id);
-                "whatever is nearest"
+                "nearest landmark"
             }
         };
-        p.send_action_bar(&format!("§bThe sonar listens for: §e{name}"));
+        p.send_action_bar(&format!("§bSonar tracking: §e{name}"));
         server::play_sound("minecraft:block.note_block.bell", p.location, 0.7, 1.4, Some(p.id));
     }
 }

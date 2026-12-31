@@ -19,7 +19,7 @@ fn told(e: &Essentials, ctx: &Ctx, p: &Player, them: &str, other: &str) {
 pub fn heal(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     for p in e.targets(ctx, a.first(), "heal")? {
         if p.health <= 0.0 {
-            return Err("They are dead".into());
+            return Err("That player is dead".into());
         }
         server::set_health(p.id, p.max_health);
         server::set_food(p.id, 20);
@@ -28,7 +28,7 @@ pub fn heal(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
                 server::remove_effect(p.id, &x.id);
             }
         }
-        told(e, ctx, &p, "You are healed", "is healed");
+        told(e, ctx, &p, "You have been healed", "has been healed");
     }
     Ok(())
 }
@@ -41,7 +41,7 @@ const BAD: [&str; 19] = [
 pub fn feed(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     for p in e.targets(ctx, a.first(), "feed")? {
         server::set_food(p.id, 20);
-        told(e, ctx, &p, "You are full", "is full");
+        told(e, ctx, &p, "Hunger restored", "has been fed");
     }
     Ok(())
 }
@@ -58,7 +58,7 @@ pub fn god(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
             server::set_food(p.id, 20);
         }
         let s = super::on_off(on);
-        told(e, ctx, &p, &format!("God mode: {s}"), &format!("has god mode {s}"));
+        told(e, ctx, &p, &format!("God mode: {s}"), &format!("god mode: {s}"));
     }
     Ok(())
 }
@@ -72,7 +72,7 @@ pub fn fly(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         e.edit(&p.uuid, |u| u.fly = on)?;
         p.set_flight(Flight { allowed: on, ..f });
         let s = super::on_off(on);
-        told(e, ctx, &p, &format!("Flying: {s}"), &format!("has flying {s}"));
+        told(e, ctx, &p, &format!("Flight: {s}"), &format!("flight: {s}"));
     }
     Ok(())
 }
@@ -91,12 +91,12 @@ pub fn speed(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         let what = if kind.unwrap_or(f.flying) {
             e.edit(&p.uuid, |u| u.fly_speed = (n != 1.0).then_some(n))?;
             p.set_flight(Flight { speed: n, ..f });
-            "Flying"
+            "Fly"
         } else {
             server::run_command(&format!("attribute {} minecraft:movement_speed base set {}", p.name, n as f64 / 10.0));
-            "Walking"
+            "Walk"
         };
-        told(e, ctx, &p, &format!("{what} speed: §e{n}"), &format!("has the {} speed §e{n}", what.to_lowercase()));
+        told(e, ctx, &p, &format!("{what} speed set to §e{n}"), &format!("{} speed set to §e{n}", what.to_lowercase()));
     }
     Ok(())
 }
@@ -116,9 +116,9 @@ pub fn vanish(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
             if on { p.hide(Some("essentials.vanish.see")) } else { p.show() }
         }
         if on {
-            told(e, ctx, &p, "You are hidden. Only staff see you", "is hidden");
+            told(e, ctx, &p, "Vanish enabled (visible to staff only)", "is now vanished");
         } else {
-            told(e, ctx, &p, "Everyone sees you", "is seen by everyone");
+            told(e, ctx, &p, "Vanish disabled (visible to everyone)", "is now visible");
         }
     }
     Ok(())
@@ -132,7 +132,7 @@ pub fn ping(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let whose = if ctx.is(&p) { "Your ping".into() } else { format!("{}§6's ping", e.display(&p)) };
     ctx.say(match p.ping() {
         Some(ms) => format!("§6{whose}: §e{ms} ms"),
-        None => format!("§6{whose} is not measured yet"),
+        None => format!("§6{whose} is not available yet"),
     });
     Ok(())
 }
@@ -141,14 +141,14 @@ pub fn burn(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = e.target(ctx, a.first().ok_or(Fail::Usage)?)?;
     let secs = a.get(1).and_then(|s| crate::text::parse_duration(s)).filter(|s| (1..=3600).contains(s)).ok_or(Fail::Usage)?;
     server::set_on_fire(p.id, secs as u32 * 20);
-    ctx.say(format!("§6{} burns for {}", e.display(&p), duration(secs)));
+    ctx.say(format!("§6Set {} on fire for {}", e.display(&p), duration(secs)));
     Ok(())
 }
 
 pub fn ext(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     for p in e.targets(ctx, a.first(), "ext")? {
         server::set_on_fire(p.id, 0);
-        told(e, ctx, &p, "You are not on fire", "is not on fire any more");
+        told(e, ctx, &p, "You have been extinguished", "has been extinguished");
     }
     Ok(())
 }
@@ -157,7 +157,7 @@ pub fn ice(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     for p in e.targets(ctx, a.first(), "ice")? {
         // It hurts from 140 on, and thaws by two a tick: ten seconds.
         server::set_frozen_ticks(p.id, 540);
-        told(e, ctx, &p, "You freeze", "freezes");
+        told(e, ctx, &p, "You have been frozen", "has been frozen");
     }
     Ok(())
 }
@@ -175,7 +175,7 @@ fn mode(e: &mut Essentials, ctx: &Ctx, m: GameMode, who: Option<&String>) -> Res
     let name = mode_name(m);
     for p in e.targets(ctx, who, "gamemode")? {
         p.set_game_mode(m);
-        told(e, ctx, &p, &format!("You are in {name} mode"), &format!("is in {name} mode"));
+        told(e, ctx, &p, &format!("Game mode set to {name}"), &format!("game mode set to {name}"));
     }
     Ok(())
 }
@@ -245,17 +245,17 @@ pub fn potion(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     if what == "clear" {
         for p in e.targets(ctx, a.get(1), "potion")? {
             server::clear_effects(p.id);
-            told(e, ctx, &p, "Your effects are gone", "has no effects any more");
+            told(e, ctx, &p, "Cleared all potion effects", "had all potion effects cleared");
         }
         return Ok(());
     }
-    let id = items::effect(&what).ok_or_else(|| format!("There is no effect called {what}"))?;
+    let id = items::effect(&what).ok_or_else(|| format!("Unknown effect: {what}"))?;
     let secs = a.get(1).map_or(Some(60), |s| crate::text::parse_duration(s)).filter(|s| (1..=1_000_000).contains(s)).ok_or(Fail::Usage)?;
     let level = a.get(2).map_or(Some(1), |s| s.parse::<u8>().ok()).filter(|l| *l > 0).ok_or(Fail::Usage)?;
     for p in e.targets(ctx, a.get(3), "potion")? {
         p.add_effect(&format!("minecraft:{id}"), secs as u32, level - 1);
         let name = items::title(id);
-        told(e, ctx, &p, &format!("You have {name} {level} for {}", duration(secs)), &format!("has {name} {level} for {}", duration(secs)));
+        told(e, ctx, &p, &format!("Applied {name} {level} for {}", duration(secs)), &format!("received {name} {level} for {}", duration(secs)));
     }
     Ok(())
 }
@@ -263,7 +263,7 @@ pub fn potion(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 pub fn suicide(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?;
     if e.jailed(&p.uuid) {
-        return Err("Not in jail".into());
+        return Err("You can't use /suicide while in jail".into());
     }
     server::set_health(p.id, 0.0);
     Ok(())
@@ -277,20 +277,20 @@ pub fn whois(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         ctx.say(format!("§7Nickname: §f{n}"));
     }
     if let Some(p) = e.player(&u.uuid).filter(|p| ctx.sees(p)) {
-        ctx.say(format!("§7Health: §f{:.0}/{:.0}§7, food: §f{}§7, level: §f{}", p.health, p.max_health, p.food, p.level));
+        ctx.say(format!("§7Health: §f{:.0}/{:.0}§7, hunger: §f{}§7, level: §f{}", p.health, p.max_health, p.food, p.level));
         let l = store::Loc::from(p.location);
-        ctx.say(format!("§7At: §f{l}§7, in §f{}§7 mode, on §f{}§7 edition", mode_name(p.game_mode), if p.edition == Edition::Bedrock { "Bedrock" } else { "Java" }));
-        ctx.say(format!("§7Operator level: §f{}§7, god mode: §f{}§7, away: §f{}", p.op_level, yes(u.god), yes(e.online.get(&u.uuid).is_some_and(|s| s.afk.is_some()))));
+        ctx.say(format!("§7Location: §f{l}§7, mode: §f{}§7, edition: §f{}", mode_name(p.game_mode), if p.edition == Edition::Bedrock { "Bedrock" } else { "Java" }));
+        ctx.say(format!("§7Op level: §f{}§7, god mode: §f{}§7, AFK: §f{}", p.op_level, yes(u.god), yes(e.online.get(&u.uuid).is_some_and(|s| s.afk.is_some()))));
         let f = p.flight();
-        let ping = p.ping().map_or("not measured yet".into(), |ms| format!("{ms} ms"));
-        ctx.say(format!("§7May fly: §f{}§7, flying speed: §f{}§7, hidden: §f{}§7, ping: §f{ping}", yes(f.allowed), f.speed, yes(u.vanished.is_some())));
+        let ping = p.ping().map_or("unavailable".into(), |ms| format!("{ms} ms"));
+        ctx.say(format!("§7Flight: §f{}§7, fly speed: §f{}§7, vanished: §f{}§7, ping: §f{ping}", yes(f.allowed), f.speed, yes(u.vanished.is_some())));
     } else {
         ctx.say(format!("§7Offline for §f{}", duration(now() - u.last_quit)));
     }
-    ctx.say(format!("§7Money: §f{}§7, homes: §f{}§7, played: §f{}", e.money(store::balance(&u.uuid)?), store::homes(&u.uuid)?.len(), duration(played(e, &u))));
-    ctx.say(format!("§7Muted: §f{}§7, in jail: §f{}§7, banned: §f{}", yes(u.mute.as_ref().is_some_and(|m| !m.over())), yes(u.jail.is_some()), yes(store::ban("player", &u.uuid)?.is_some())));
+    ctx.say(format!("§7Balance: §f{}§7, homes: §f{}§7, playtime: §f{}", e.money(store::balance(&u.uuid)?), store::homes(&u.uuid)?.len(), duration(played(e, &u))));
+    ctx.say(format!("§7Muted: §f{}§7, jailed: §f{}§7, banned: §f{}", yes(u.mute.as_ref().is_some_and(|m| !m.over())), yes(u.jail.is_some()), yes(store::ban("player", &u.uuid)?.is_some())));
     if ctx.may("seen.ip") {
-        ctx.say(format!("§7Address: §f{}", u.ip.as_deref().unwrap_or("not known")));
+        ctx.say(format!("§7IP: §f{}", u.ip.as_deref().unwrap_or("unknown")));
     }
     Ok(())
 }
@@ -301,24 +301,24 @@ pub fn seen(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     if let Ok(ip) = typed.parse::<std::net::IpAddr>() {
         ctx.need("seen.ip")?;
         let names = accounts(&ip.to_string())?;
-        ctx.say(if names.is_empty() { format!("§6Nobody came from {ip}") } else { format!("§6From {ip}: §f{}", names.join(", ")) });
+        ctx.say(if names.is_empty() { format!("§6No players recorded from {ip}") } else { format!("§6Players from {ip}: §f{}", names.join(", ")) });
         return Ok(());
     }
     let u = e.find_user(typed)?;
     match e.player(&u.uuid).filter(|p| ctx.sees(p)) {
-        Some(_) => ctx.say(format!("§6{} is §aonline§6 for {}", e.shown(&u), duration(now() - u.last_join))),
-        None => ctx.say(format!("§6{} was here {} ago", e.shown(&u), duration(now() - u.last_quit.max(u.last_join)))),
+        Some(_) => ctx.say(format!("§6{} has been §aonline§6 for {}", e.shown(&u), duration(now() - u.last_join))),
+        None => ctx.say(format!("§6{} was last seen {} ago", e.shown(&u), duration(now() - u.last_quit.max(u.last_join)))),
     }
     if let Some(b) = store::ban("player", &u.uuid)? {
         ctx.say(format!("§cBanned: §f{}", b.reason));
     }
     if ctx.may("seen.ip") {
         if let Some(l) = u.loc {
-            ctx.say(format!("§7Last at: §f{l}"));
+            ctx.say(format!("§7Last location: §f{l}"));
         }
         if let Some(ip) = &u.ip {
             let others: Vec<String> = accounts(ip)?.into_iter().filter(|n| *n != u.name).collect();
-            ctx.say(format!("§7Address: §f{ip}{}", if others.is_empty() { String::new() } else { format!("§7, also used by §f{}", others.join(", ")) }));
+            ctx.say(format!("§7IP: §f{ip}{}", if others.is_empty() { String::new() } else { format!("§7 (also used by §f{}§7)", others.join(", ")) }));
         }
     }
     Ok(())
@@ -333,7 +333,7 @@ pub fn playtime(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         Some(n) => e.find_user(n)?,
         None => e.find_user(&ctx.me()?.name)?,
     };
-    ctx.say(format!("§6{} has played for §e{}", e.shown(&u), duration(played(e, &u))));
+    ctx.say(format!("§6{}'s playtime: §e{}", e.shown(&u), duration(played(e, &u))));
     Ok(())
 }
 
@@ -341,19 +341,19 @@ pub fn list(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let mut players = server::online_players();
     players.retain(|p| ctx.sees(p));
     players.sort_by_key(|p| p.name.to_lowercase());
-    ctx.say(format!("§6{} of {} players online", players.len(), server::get_server_info().max_players));
+    ctx.say(format!("§6Online players ({}/{}):", players.len(), server::get_server_info().max_players));
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
     for r in e.cfg.chat.ranks.iter().map(|r| r.name.as_str()).chain([""]) {
         groups.push((r.into(), Vec::new()));
     }
     for p in &players {
         let rank = e.rank(p).unwrap_or(groups.len() - 1);
-        let away = if e.online.get(&p.uuid).is_some_and(|s| s.afk.is_some()) { "§7[away] " } else { "" };
-        let hidden = if e.hidden(&p.uuid) { "§8[hidden] " } else { "" };
+        let away = if e.online.get(&p.uuid).is_some_and(|s| s.afk.is_some()) { "§7[AFK] " } else { "" };
+        let hidden = if e.hidden(&p.uuid) { "§8[vanished] " } else { "" };
         groups[rank].1.push(format!("{hidden}{away}§f{}§r", e.display(p)));
     }
     for (name, members) in groups.into_iter().filter(|g| !g.1.is_empty()) {
-        let title = if name.is_empty() { "players".into() } else { name };
+        let title = if name.is_empty() { "Players".into() } else { name };
         ctx.say(format!("§e{title}§7: {}", members.join("§7, ")));
     }
     Ok(())
@@ -370,10 +370,10 @@ pub fn near(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
     if found.is_empty() {
-        ctx.say("§6Nobody is near");
+        ctx.say("§6No players nearby");
     } else {
-        let list: Vec<String> = found.iter().map(|(d, n)| format!("§f{n}§7 ({d:.0} blocks)")).collect();
-        ctx.say(format!("§6Near you: {}", list.join("§7, ")));
+        let list: Vec<String> = found.iter().map(|(d, n)| format!("§f{n}§7 ({d:.0}m)")).collect();
+        ctx.say(format!("§6Nearby players: {}", list.join("§7, ")));
     }
     Ok(())
 }
@@ -392,7 +392,7 @@ pub fn getpos(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 }
 
 pub fn compass(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
-    ctx.say(format!("§6You face §e{}", world::compass(ctx.me()?.location.yaw)));
+    ctx.say(format!("§6Facing: §e{}", world::compass(ctx.me()?.location.yaw)));
     Ok(())
 }
 

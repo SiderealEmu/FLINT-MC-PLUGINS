@@ -1,10 +1,10 @@
-name = "Chest screen"
-about = "Does a drawn chest open?"
+name = "Custom Chest UI"
+about = "Check if the custom chest UI renders properly"
 look = """
-Opens an empty chest screen, the disposal. It should have our dark look with a gold edge. Put nothing in that you want to keep: it is thrown away. Close it and use the Tests item again.
+Opens an empty disposal chest screen. It should use the dark theme with a gold border. Don't put anything in that you want to keep, as items are deleted on close. Close it and use the Tests item again.
 """
 start = ["/disposal"]
 [[ask]]
-name = "Screen"
-about = "What did you see?"
-answers = ["Dark with a gold edge", "The game's grey chest", "Nothing opened"]
+name = "Appearance"
+about = "How did the chest UI look?"
+answers = ["Dark theme with gold border", "Vanilla gray chest", "Did not open"]

@@ -146,7 +146,7 @@ impl Tools {
         let c = pos.center();
         if pos.dimension != Dimension::Overworld {
             if matches!(id_of(&id), VANE | BAROMETER) {
-                p.send_action_bar("§7There is no weather here");
+                p.send_action_bar("§7No weather in this dimension");
                 return true;
             }
             return false;
@@ -167,10 +167,10 @@ impl Tools {
                 let now = here.kind.filter(|_| here.strength > 0.3);
                 let next = sky.forecast(c.x, c.z, land, winter, AHEAD);
                 let line = match (now, next) {
-                    (None, None) => "§eFair, and it stays that way for a while".to_string(),
-                    (None, Some((k, t))) => format!("§f{} is coming, {}", k.title(), soon(t)),
-                    (Some(k), Some((n, t))) => format!("§f{} now, then {} {}", k.title(), n.title().to_lowercase(), soon(t)),
-                    (Some(k), None) => format!("§f{} now, nothing worse to come", k.title()),
+                    (None, None) => "§eClear skies ahead for a while".to_string(),
+                    (None, Some((k, t))) => format!("§f{} incoming {}", k.title(), soon(t)),
+                    (Some(k), Some((n, t))) => format!("§f{} right now, then {} {}", k.title(), n.title().to_lowercase(), soon(t)),
+                    (Some(k), None) => format!("§f{} right now, nothing worse ahead", k.title()),
                 };
                 p.send_action_bar(&line);
                 server::play_sound("minecraft:block.wood.hit", c, 0.5, 1.6, None);

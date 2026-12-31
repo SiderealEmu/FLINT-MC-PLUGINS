@@ -181,14 +181,14 @@ impl Wild {
             w.busy = server::current_tick() + 100;
             let _ = e.play("glad");
             particles("minecraft:happy_villager", e.location.offset(0.0, 0.8, 0.0), 6, 0.4, 0.0);
-            p.send_action_bar(&format!("§a{} is getting used to you. §7({n} of {})", called(e, sp), sp.meals()));
+            p.send_action_bar(&format!("§a{} is warming up to you. §7({n}/{})", called(e, sp), sp.meals()));
             return true;
         }
         self.befriend(e, p);
         let _ = e.play("glad");
         hearts(e, sp, 8);
         sound(sp.call.0, e.location, 1.0, sp.call.1);
-        p.send_action_bar(&format!("§6{} is your friend now! §7Click it to tell it to stay or to follow.", called(e, sp)));
+        p.send_action_bar(&format!("§6{} is now your companion! §7Interact to toggle follow or stay.", called(e, sp)));
         feats::give(p, "wilderkin:friend");
         if !sp.is_myth() {
             feats::step(p, "wilderkin:friends", sp.id);
@@ -213,14 +213,14 @@ impl Wild {
         let willing = |o: &Entity| o.data("love").and_then(|t| t.parse::<u64>().ok()).is_some_and(|t| now < t + 600 && now >= t);
         let mate = server::entities_near(e.location, 9.0).into_iter().find(|o| o.id != e.id && of(&o.kind).is_some_and(|s| s.pairs(sp)) && willing(o) && o.data("friend").is_some());
         let Some(mate) = mate else {
-            p.send_action_bar(&format!("§d{} would like company. §7Feed another one close by.", called(e, sp)));
+            p.send_action_bar(&format!("§d{} is ready to breed. §7Feed another nearby.", called(e, sp)));
             return;
         };
         for o in [e, &mate] {
             let _ = o.remove_data("love");
         }
         if !ready(e, "bred", 6_000) || !ready(&mate, "bred", 6_000) {
-            p.send_action_bar("§7Not so soon after the last one.");
+            p.send_action_bar("§7Not ready to breed again yet.");
             return;
         }
         // It takes after one of its parents.
@@ -231,7 +231,7 @@ impl Wild {
             hearts(&child, kind, 6);
         }
         server::give_experience(p.id, 4);
-        p.send_action_bar(&format!("§d{} has a young one!", called(e, sp)));
+        p.send_action_bar(&format!("§d{} had a baby!", called(e, sp)));
         feats::give(p, "wilderkin:young");
         did(&p.uuid, "bred");
     }
@@ -255,9 +255,9 @@ impl Wild {
             BASKET => self.pack_up(p, e, sp, mine),
             "minecraft:saddle" if sp.is(RIDES) => {
                 if !mine {
-                    p.send_action_bar(&format!("§e{} does not trust you that far.", called(e, sp)));
+                    p.send_action_bar(&format!("§eTame {} before putting a saddle on it.", called(e, sp)));
                 } else if e.mob().is_some_and(|m| m.baby) {
-                    p.send_action_bar("§7It is too young for that.");
+                    p.send_action_bar("§7Too young to ride.");
                 } else if e.mob().is_some_and(|m| m.saddle.is_none()) {
                     match e.set_saddle(Some(&ItemStack::new("minecraft:saddle", 1))) {
                         Ok(()) => {
@@ -265,7 +265,7 @@ impl Wild {
                                 server::take_item(p.id, &item, 1);
                             }
                             sound("minecraft:entity.horse.saddle", e.location, 0.8, 1.0);
-                            p.send_action_bar("§aClick it with an empty hand to ride.");
+                            p.send_action_bar("§aInteract with an empty hand to ride.");
                         }
                         Err(why) => flint_plugin::warn!("{} takes no saddle: {why}", sp.name),
                     }
@@ -283,9 +283,9 @@ impl Wild {
             }
             "minecraft:glass_bottle" if sp.id == "rattlesnk" => {
                 if !mine {
-                    p.send_action_bar("§eYou would need it to be your friend for that.");
+                    p.send_action_bar("§eTame this snake before collecting venom.");
                 } else if !ready(e, "venom", VENOM_COMES) {
-                    p.send_action_bar("§7It has none left. Try again later.");
+                    p.send_action_bar("§7No venom ready yet. Try again later.");
                 } else if server::take_item(p.id, &item, 1) == 1 || p.game_mode == GameMode::Creative {
                     give(p, &ItemStack::new(VENOM, 1));
                     sound("minecraft:item.bottle.fill", e.location, 1.0, 0.8);
@@ -298,12 +298,12 @@ impl Wild {
                     }
                     self.shower(p, e, act);
                 } else {
-                    p.send_action_bar("§7It looks at the bucket, and at you, and waits to be introduced.");
+                    p.send_action_bar("§7Tame this elephant first.");
                 }
             }
             "minecraft:stick" => {
                 if !mine {
-                    p.send_action_bar("§7Only a friend shows you its tricks.");
+                    p.send_action_bar("§7Tame this animal to see its tricks.");
                 } else {
                     self.trick(p, e, act);
                 }
@@ -361,11 +361,11 @@ impl Wild {
 
     fn brush(&mut self, p: &Player, e: &Entity, sp: &Species, mine: bool) {
         let Some(coat) = sp.coat else {
-            p.send_action_bar(&format!("§7There is nothing to brush on {}.", called(e, sp).to_lowercase()));
+            p.send_action_bar(&format!("§7Nothing to brush on {}.", called(e, sp).to_lowercase()));
             return;
         };
         if !mine && !matches!(sp.nature, Nature::Calm) {
-            p.send_action_bar(&format!("§e{} does not hold still for you.", called(e, sp)));
+            p.send_action_bar(&format!("§e{} won't hold still for you yet.", called(e, sp)));
             return;
         }
         let _ = server::swing_arm(p.id, Hand::MainHand);
@@ -373,7 +373,7 @@ impl Wild {
         let _ = e.play("glad");
         if !ready(e, "coat", COAT_GROWS) {
             hearts(e, sp, 1);
-            p.send_action_bar("§7Shiny already. It likes it all the same.");
+            p.send_action_bar("§7Already groomed — try again later.");
             return;
         }
         let n = self.rng.between(1, if coat == "wilderkin:soft_fur" || coat == "wilderkin:quill" { 3 } else { 1 });
@@ -446,16 +446,16 @@ impl Wild {
             let _ = server::merge_entity_data(q.id, "{Fire:0s}");
             effect(q, "fire_resistance", 20, 0);
         }
-        p.send_action_bar(if out > 0 { "§bThe fire is out!" } else { "§bWashed, watered and very wet." });
+        p.send_action_bar(if out > 0 { "§bFire extinguished!" } else { "§bSoaked everything nearby!" });
         feats::give(p, "wilderkin:shower");
     }
 
     /// Into the basket with it.
     fn pack_up(&mut self, p: &Player, e: &Entity, sp: &Species, mine: bool) {
         if !sp.is(SMALL) {
-            p.send_action_bar("§7It would never fit.");
+            p.send_action_bar("§7Too large to fit in a basket.");
         } else if !mine {
-            p.send_action_bar(&format!("§e{} would have to be your friend first.", called(e, sp)));
+            p.send_action_bar(&format!("§eTame {} before putting it in a basket.", called(e, sp)));
         } else if server::take_item(p.id, BASKET, 1) == 1 || p.game_mode == GameMode::Creative {
             let baby = e.mob().is_some_and(|m| m.baby);
             let name = e.name.clone().unwrap_or_default();
@@ -510,11 +510,11 @@ impl Wild {
             }
         }
         p.send_action_bar(&match (n, mode) {
-            (0, _) => "§7Nobody hears it who knows you.".to_string(),
-            (1, Mode::Stay) => "§aYour friend stays where it is.".to_string(),
-            (1, _) => "§aYour friend is on its way.".to_string(),
-            (n, Mode::Stay) => format!("§a{n} friends stay where they are."),
-            (n, _) => format!("§a{n} friends are on their way."),
+            (0, _) => "§7No tamed companions within earshot.".to_string(),
+            (1, Mode::Stay) => "§aOrdered 1 companion to stay.".to_string(),
+            (1, _) => "§aCalled 1 companion.".to_string(),
+            (n, Mode::Stay) => format!("§aOrdered {n} companions to stay."),
+            (n, _) => format!("§aCalled {n} companions."),
         });
         if n >= 5 && mode == Mode::Follow {
             feats::give(p, "wilderkin:piper");

@@ -1,7 +1,7 @@
 id = "threshold-nether"
-name = "Threshold: into the Nether"
-about = "Walk into the Nether and back without a loading screen"
-look = "A Nether portal stands before you. Within a few seconds the purple gives way to the Nether behind it. Walk through, look back, and walk back."
+name = "Threshold: Seamless Nether Portal"
+about = "See into and walk through a Nether portal without a loading screen"
+look = "A Nether portal stands in front of you. Within a few seconds the purple swirl should clear to show the Nether beyond. Walk through, look back, and walk back to the Overworld."
 start = [
   "gamemode creative @p",
   "execute at @p run fill ~-2 ~ ~5 ~1 ~4 ~5 minecraft:obsidian",
@@ -9,22 +9,22 @@ start = [
 ]
 stop = []
 [[ask]]
-name = "The view"
-about = "Before you walk through: do you see the Nether through the portal?"
-answers = ["Yes", "Only after a long time", "No, it stays purple"]
+name = "Portal View"
+about = "Before walking through, can you see the Nether through the portal?"
+answers = ["Yes", "Only after a delay", "No, stays purple"]
 [[ask]]
-name = "The way in"
-about = "What do you see between the portal and the Nether?"
-answers = ["Nothing, I am just there", "Fog or sky for a moment", "A black or frozen picture", "The loading screen"]
+name = "Entering Nether"
+about = "What do you see while crossing into the Nether?"
+answers = ["Seamless transition", "Brief fog or sky", "Black or frozen frame", "Vanilla loading screen"]
 [[ask]]
-name = "The way back"
-about = "And on the way back?"
-answers = ["Nothing, I am just there", "Fog or sky for a moment", "A black or frozen picture", "The loading screen"]
+name = "Returning"
+about = "What do you see while crossing back?"
+answers = ["Seamless transition", "Brief fog or sky", "Black or frozen frame", "Vanilla loading screen"]
 [[ask]]
-name = "How long"
-about = "How long is it until you can walk on?"
-answers = ["At once", "About a second", "A few seconds", "Longer"]
+name = "Resume Delay"
+about = "How quickly can you move after crossing?"
+answers = ["Immediately", "About a second", "A few seconds", "Longer"]
 [[ask]]
-name = "Trouble"
-about = "Did anything go wrong, such as falling, being put back or getting stuck?"
+name = "Glitches"
+about = "Did anything go wrong (falling, rubberbanding, getting stuck)?"
 answers = ["No", "Yes"]

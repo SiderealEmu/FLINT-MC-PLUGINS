@@ -7,8 +7,8 @@ const ICONS: &[(&str, &[u8])] = &[("flag", include_bytes!("../assets/icons/flag.
 
 pub fn content() -> Content {
     let mut c = Content::new()
-        .item(CustomItem::new("ensign", "Tattered Ensign", include_bytes!("../assets/items/ensign.png")).rarity(Rarity::Uncommon).max_stack(16).description("§7The flag of a captain of the Pale Fleet.\n§7The captains of other ships like to see one."))
-        .item(CustomItem::new("flare", "Signal Rocket", include_bytes!("../assets/items/flare.png")).rarity(Rarity::Uncommon).max_stack(16).description("§7Use it at sea, and the navy comes to help."));
+        .item(CustomItem::new("ensign", "Tattered Ensign", include_bytes!("../assets/items/ensign.png")).rarity(Rarity::Uncommon).max_stack(16).description("§7Taken from a Pale Fleet captain.\n§7Turn in to any navy or merchant captain for a bounty."))
+        .item(CustomItem::new("flare", "Signal Rocket", include_bytes!("../assets/items/flare.png")).rarity(Rarity::Uncommon).max_stack(16).description("§7Fire over open water to summon a navy escort."));
     for k in folk::KINDS {
         c = c.mob(k.mob());
     }

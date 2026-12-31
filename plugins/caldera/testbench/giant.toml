@@ -1,30 +1,30 @@
 id = "giant"
-name = "Caldera: giant eruption"
-about = "Does a volcano look right when it erupts?"
-look = "Go where the land may be destroyed, and look at open land. A volcano rises ahead of you, about 190 blocks away, and erupts after half a minute. It takes some seven minutes."
+name = "Caldera: Giant Eruption"
+about = "Verify the visuals, pacing, and performance of a giant volcanic eruption."
+look = "Move to open terrain where destruction is safe and look ahead. A volcano will rise roughly 190 blocks in front of you and erupt after 15 seconds. The full eruption lasts about 7 minutes."
 start = ["/volcano test"]
 stop = ["volcano calm"]
 [[ask]]
-name = "Smoke"
-about = "After the great blast (about a minute after it begins): is there a dark column of smoke made of blocks that becomes a cloud over all the land?"
-answers = ["Yes", "Too thin", "Too low", "In the wrong place", "None"]
+name = "Ash Plume"
+about = "After the main blast (about a minute in), does a dark column of smoke blocks rise and spread into a cloud overhead?"
+answers = ["Yes", "Too thin", "Too low", "Wrong position", "None"]
 [[ask]]
-name = "Lava"
-about = "Does lava run down the mountain and set trees on fire?"
-answers = ["Yes", "Only lava", "No"]
+name = "Lava Flow"
+about = "Does lava flow down the slopes and ignite nearby trees?"
+answers = ["Yes", "Lava only (no fire)", "No"]
 [[ask]]
-name = "Lava in the air"
-about = "Do glowing clots of lava leap out of the crater, more and more, and fly smoothly?"
-answers = ["Yes", "Not smoothly", "In the wrong place", "None"]
+name = "Lava Bombs"
+about = "Do glowing clumps of lava launch out of the crater in increasing numbers and arc smoothly through the air?"
+answers = ["Yes", "Choppy motion", "Wrong position", "None"]
 [[ask]]
-name = "Great rock"
-about = "Does a rock as large as a house fly out with the blast, and lie there afterwards?"
-answers = ["Yes", "Not smoothly", "Only lies there", "No"]
+name = "Giant Boulder"
+about = "Does a house-sized boulder launch out during the blast and remain where it lands?"
+answers = ["Yes", "Choppy motion", "Appears without flying", "No"]
 [[ask]]
-name = "Smoothness"
-about = "Does the game run smoothly?"
-answers = ["Yes", "A bit slow", "Bad"]
+name = "Performance"
+about = "Does the server/client stay smooth throughout the eruption?"
+answers = ["Yes", "Slightly laggy", "Poor"]
 [[ask]]
-name = "Shaking"
-about = "How is the shaking and the noise?"
-answers = ["Right", "Too much", "Too little"]
+name = "Camera Shake & Audio"
+about = "How do the ground shaking and eruption sounds feel?"
+answers = ["Just right", "Too intense", "Too subtle"]

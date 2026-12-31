@@ -8,20 +8,20 @@ giver = "tobin"
 after = ["quiet_told"]
 ends = "orla"
 minutes = 25
-about = "There's a windmill that never stopped turning, and Tobin heard somebody inside it hammering and swearing."
+about = "An old Wayfarer windmill in the hills never stopped turning, and Tobin heard someone inside hammering and cursing at the gears."
 offer = [
-  "Okay so there's this windmill, right, and it's still going round? Nobody's oiled it for like a hundred years. Which is already amazing. And now there's somebody IN it. Hammering!",
-  "I shouted hello, and somebody shouted 'hold this', so, um, I left. I'm not proud of it. Could you go?",
+  "There's an old Wayfarer windmill out in the hills that hasn't stopped turning in a hundred years—nobody's oiled it, nobody's tended it, and the sails still spin. Better yet, someone is working inside it right now.",
+  "I called out from the doorway and whoever is up there yelled at me to come hold a gear shaft, so I backed out and ran for camp. Think you could go talk to them?",
 ]
-yes = "I'll go and hold it"
-steps = [["find landmarks:windmill | Find a windmill", "!landmarks go mast_east 18 | Go to the East Mast", "talk orla | Talk to whoever is hammering"]]
+yes = "I'll go check the mill"
+steps = [["find landmarks:windmill | Find the windmill", "!landmarks go mast_east 18 | Go to the East Mast", "talk orla | Talk to whoever is inside"]]
 say.orla = [
-  "Hold this. No, other end. Don't let go. Don't let go don't let go... okay. Let go. Ta.",
-  "Orla Finch. I'm an engineer. I came to see why this thing's still turning and I said I'd stay one night, and that was in autumn. It's just so well made, it's making me angry. Who are you, sorry?",
+  "Brace that beam—the far end, not the pinion. Hold steady until the pin seats... there. You can let go now. Thanks.",
+  "Orla Finch, engineer. I stopped by last autumn to figure out how a century-old mill kept running without seizing, and I still haven't left. The craftsmanship is infuriatingly good. Who are you?",
 ]
 done = [
-  "Hang on. Say that again. Nine people are buried, there's a thing eating everybody's names, and you walked out here to ask me about gears?",
-  "Yeah, all right. I'm in. I was running out of jam anyway. But you're learning to build. I'm not lugging parts around after somebody who can't tell which way up a cog goes.",
+  "Let me get this straight. Nine sealed Keepers, something erasing names across the valley, and you trekked out here because you need someone who understands gearwork?",
+  "Count me in—I was nearly out of rations anyway. One condition, though: you learn the craft yourself. I'm not hauling tools across the countryside for someone who can't tell a drive shaft from a fence post.",
 ]
 reward = ["minecraft:redstone 16", "minecraft:emerald 5", "xp 60"]
 
@@ -32,26 +32,26 @@ chapter = 3
 giver = "orla"
 after = ["windmill"]
 minutes = 35
-about = "Orla can't teach me anything in a field. She wants a workshop, she has drawn it on the back of a jam label, and she wants bricks."
+about = "Orla refuses to teach engineering in an open field. She sketched a workshop on the back of a jam label and wants kiln-fired bricks for the walls."
 offer = [
-  "Right, so, I can't work in a field. I put a spring down this morning and a sheep ate it. So we need a workshop. I've drawn it. That's not a stain, that's the wheel.",
-  "Bricks, first. Proper ones, clay, out of a furnace. Wood burns, and I've got a history with that. I'll put it up, and you hold things. You're good at holding things.",
+  "I can't teach you clockwork in an open pasture—I set a tension spring down this morning and a sheep nearly swallowed it. We need a proper workshop. Here's my sketch; that ring on the side is the drive wheel.",
+  "Start with fired clay bricks from a furnace. Timber catches too easily around my workbenches, and I have a bad track record with shop fires. Bring the materials and I'll handle the layout.",
 ]
-yes = "Bricks. And I'll hold things"
+yes = "Bricks and timber, got it"
 stood = [
-  "Oh, good, you found it. Don't touch the wheel. Or do, it's fine, it only goes round.",
-  "We put it up in a couple of days and I've already set fire to it once. Only a bit. Come in.",
+  "Glad you made it over. Mind your sleeves around the side wheel.",
+  "Camp pitched in and raised the walls in two days. Only singed one corner beam so far. Step inside.",
 ]
-during = "I'm timing you. I'm not, I haven't got a clock. I'd love a clock."
+during = "Whenever you're ready with those bricks. I'm running out of dry ground to lay parts on."
 steps = [
   ["?hearth:workshop:1 give minecraft:brick 48 orla | Bring Orla 48 bricks from the furnace"],
-  ["build workshop 1 | The brick walls (tap or use the site to help)", "?hearth:workshop:2 give #minecraft:planks 32 orla | Bring Orla 32 planks for the roof", "?hearth:workshop:2 give minecraft:copper_ingot 12 orla | Bring Orla 12 copper for the wheel"],
-  ["build workshop 2 | The roof and the wheel (tap or use the site to help)"],
+  ["build workshop 1 | Build the brick walls (tap or use the site to help)", "?hearth:workshop:2 give #minecraft:planks 32 orla | Bring Orla 32 planks for the roof", "?hearth:workshop:2 give minecraft:copper_ingot 12 orla | Bring Orla 12 copper ingots for the wheel"],
+  ["build workshop 2 | Build the roof and wheel (tap or use the site to help)"],
 ]
-say.voice1 = ["Orla lays bricks very fast and swears at every fifth one. You can't work out what is wrong with the fifth one."]
+say.voice1 = ["Orla sets bricks at a brisk pace, tossing aside any that don't ring clean against her trowel."]
 done = [
-  "It turns! Look at it! It's not connected to anything, it's not doing ANYTHING, and it turns!",
-  "Okay. Okay. Now I can teach you something. Wash your hands. No, don't, they'll only get dirty.",
+  "Look at that wheel go—smooth as glass, no wobble in the axle, not even hooked to a belt yet.",
+  "All right, now we have a real bench to work from. Grab your tools and let's start with the basics.",
 ]
 reward = ["minecraft:redstone 16", "minecraft:iron_ingot 8", "xp 120"]
 
@@ -62,19 +62,19 @@ chapter = 3
 giver = "orla"
 after = ["workshop"]
 minutes = 35
-about = "Orla says everything the Wayfarers built starts with the same boring grey metal. She made me touch it."
+about = "Orla says almost everything the Wayfarers built starts with the same dull grey alloy. She wants me to smelt a supply and frame my first casings."
 offer = [
-  "Right. Andesite. I know, it's grey, it's just lying about, nobody cares. But you mix it with a bit of iron, or zinc, and it goes hard and it doesn't wear. Everything in that mill is made of it.",
-  "Make a load of it. And a few casings. The recipes are in the Compendium, if you've got one, I'm not reciting them.",
+  "Every reliable machine starts with andesite alloy. Plain grey rock on its own, nothing to look at, but bind it with iron or zinc and it turns hard enough to outlast a century of friction. Half the old mill is built out of it.",
+  "Put together a solid batch and frame your first andesite casings. Check your Compendium if you need the exact layouts.",
 ]
-yes = "Grey and boring. Got it"
-during = "Andesite and a nugget. It's in the Compendium!"
+yes = "I'll make the alloy"
+during = "Andesite and iron or zinc nuggets. Check the Compendium if you forget the ratio."
 steps = [
-  ["adv create:andesite_alloy | Make andesite alloy", "have create:andesite_alloy 24 | Have 24 andesite alloy", "adv create:andesite_casing | Make an andesite casing", "!create have minecraft:redstone 32 | Have 32 redstone", "!create craft minecraft:piston 4 | Make 4 pistons"],
+  ["adv create:andesite_alloy | Craft andesite alloy", "have create:andesite_alloy 24 | Gather 24 andesite alloy", "adv create:andesite_casing | Craft an andesite casing", "!create have minecraft:redstone 32 | Gather 32 redstone", "!create craft minecraft:piston 4 | Craft 4 pistons"],
 ]
 done = [
-  "Oh, that's nice. That's really nice, that is. Look how ugly it is.",
-  "So I've been opening their old gearboxes, and there's always something scratched on the inside, where you'd never see it. And it's not who made it. It's who it's for. 'For Wim.' 'For my sister.' Who does that? I've started doing it.",
+  "Solid batch—clean joints on the casings, too. Nothing pretty about grey alloy, and that's why it lasts.",
+  "Funny thing I noticed opening the old Wayfarer gearboxes: the makers never signed their own names inside the housings. They scratched who the machine was built for—'For Wim,' 'For my sister.' I caught myself doing the same on a casing this morning.",
 ]
 reward = ["create:shaft 16", "create:cogwheel 12", "minecraft:iron_ingot 12", "xp 80"]
 
@@ -85,19 +85,19 @@ chapter = 3
 giver = "orla"
 after = ["andesite"]
 minutes = 40
-about = "My first machine. A wheel in a river that grinds things while I stand there."
+about = "My first powered machine: a water wheel set into a stream to drive a millstone."
 offer = [
-  "So now you need something to turn it. You can use a crank, by hand, and your arm'll drop off. Or you find some water that's going downhill anyway and stick a wheel in it.",
-  "Put a shaft on the wheel, put a millstone on the shaft, chuck something in. I don't care where. I'm not going to help. All right, I'll help if it catches fire.",
+  "Parts won't move themselves. You can crank a shaft by hand until your shoulder gives out, or you can drop a water wheel into a flowing stream and let gravity do the work.",
+  "Couple a shaft to the wheel, link it to a millstone, and grind something down. Set it up wherever you find steady flow—I'll only step in if you manage to set water on fire.",
 ]
-yes = "I'll find a river"
-during = "Is it going round? What are you doing here, then? Go and look at it!"
+yes = "I'll find a stream"
+during = "Wheel turning yet? Don't stand here talking—go watch it run."
 steps = [
-  ["adv create:water_wheel | Get a water wheel turning", "adv create:millstone | Get a millstone grinding", "!create place minecraft:piston,minecraft:sticky_piston,minecraft:observer 3 | Build something that moves by itself", "!create craft minecraft:hopper 2 | Make 2 hoppers"],
+  ["adv create:water_wheel | Get a water wheel turning", "adv create:millstone | Grind something with a millstone", "!create place minecraft:piston,minecraft:sticky_piston,minecraft:observer 3 | Build a self-moving mechanism", "!create craft minecraft:hopper 2 | Craft 2 hoppers"],
 ]
 done = [
-  "You stood there and watched it, didn't you? How long? Ten minutes? I did an hour, my first one. My mum thought I'd drowned.",
-  "That's it now, by the way. You're going to look at every river and think about it. Sorry.",
+  "You stood there watching the wheel spin for ten minutes, didn't you? I watched my first one for nearly an hour—my mother sent neighbors out thinking I'd slipped into the creek.",
+  "Fair warning: you'll never look at a river the same way again. Every bend looks like wasted torque.",
 ]
 reward = ["create:belt_connector 4", "minecraft:gold_ingot 6", "xp 120"]
 
@@ -108,22 +108,22 @@ chapter = 3
 giver = "orla"
 after = ["water_wheel"]
 minutes = 45
-about = "A press, a fan and a saw. Orla says you can make nearly anything out of those three, including a ship."
+about = "A mechanical press, an encased fan, and a saw. Orla says those three tools can fabricate almost anything we'll need—even parts for an airship."
 offer = [
-  "Three things today. A press, that's for flattening. A fan, that blows, but if you put lava in front it cooks, and if it's water it washes, it's brilliant. And a saw. It's a saw.",
-  "We'll need plates and planks for whatever's coming. Loads. So get them set up now, when nobody's shouting at us.",
+  "Three tools next: a mechanical press to hammer metal into sheets, an encased fan to move air—put lava in front and it smelts, water and it washes—and a mechanical saw for clean timber.",
+  "Whatever we end up building for the distant Keepers is going to eat through plates and planks by the crate. Better to get your line running now while camp is calm.",
 ]
-yes = "Press, fan, saw"
+yes = "Press, fan, and saw"
 steps = [
-  ["adv create:mechanical_press | Get a mechanical press working", "have create:iron_sheet 12 | Have 12 iron sheets", "!create have minecraft:iron_block 2 | Have 2 blocks of iron"],
-  ["adv create:encased_fan | Get an encased fan blowing", "adv create:fan_processing | Work something with the wind of a fan", "adv create:saw_processing | Cut something with a mechanical saw", "!create craft minecraft:dispenser,minecraft:dropper 2 | Make 2 dispensers or droppers", "!create craft minecraft:blast_furnace | Make a blast furnace"],
+  ["adv create:mechanical_press | Operate a mechanical press", "have create:iron_sheet 12 | Gather 12 iron sheets", "!create have minecraft:iron_block 2 | Gather 2 blocks of iron"],
+  ["adv create:encased_fan | Power an encased fan", "adv create:fan_processing | Process items with an encased fan", "adv create:saw_processing | Cut materials with a mechanical saw", "!create craft minecraft:dispenser,minecraft:dropper 2 | Craft 2 dispensers or droppers", "!create craft minecraft:blast_furnace | Craft a blast furnace"],
 ]
 say.voice1 = [
-  "Orla has chalked something on the wall of her workshop. It is for you.",
+  "Orla has chalked a brief note on the workshop wall for you.",
 ]
 done = [
-  "You saw the wall? I meant it. It's not bad.",
-  "My teacher used to do that, leave notes. I can't get her name. I've got her hands, I can see her hands, and I know she had three sugars in her tea. Three! It was basically syrup. D'you think that counts for anything? If that's all I've got?",
+  "Saw the chalk note? Meant every word. Your layout is clean.",
+  "My old teacher used to leave workshop notes on the brick like that. I can't pull up her name anymore—just her steady hands, and the fact that she took three spoonfuls of sugar in her tea. Do you think holding on to little things like that still counts?",
 ]
 reward = ["create:brass_ingot 4", "minecraft:diamond 2", "xp 150"]
 
@@ -134,22 +134,22 @@ chapter = 3
 giver = "orla"
 after = ["press"]
 minutes = 45
-about = "Belts and funnels, so the machines hand things to each other and I don't have to. When it all runs at once it nearly sounds like a tune."
+about = "Belts and funnels let the machines pass materials along on their own. When everything runs together, the rhythm almost sounds like a melody."
 offer = [
-  "Okay, so you've got a press here, and a saw there, and you're running between them like a waiter. Stop it. Put a belt in. Funnel on each end. Then hands in your pockets.",
-  "That's the hard bit, honestly, not touching it. When it's going, have it make us some supplies. Iron, planks. We're nearly out of both.",
+  "You've got a press on one side and a saw on the other, and you're still jogging between them carrying stacks by hand. Lay a mechanical belt between them, cap the ends with funnels, and let the line do the hauling.",
+  "Once it's running steady, turn out a batch of iron and planks for camp. Both stores are running low.",
 ]
-yes = "Hands in pockets. I'll try"
+yes = "I'll automate the line"
 steps = [
-  ["adv create:belt | Run a belt", "adv create:funnel | Set a funnel to work", "adv create:compacting | Compact something in a basin", "!create craft minecraft:powered_rail,minecraft:rail 16 | Make 16 rails", "!create craft minecraft:minecart,minecraft:hopper_minecart | Make a minecart"],
+  ["adv create:belt | Run a mechanical belt", "adv create:funnel | Connect a funnel to a line", "adv create:compacting | Compact materials in a basin", "!create craft minecraft:powered_rail,minecraft:rail 16 | Craft 16 rails", "!create craft minecraft:minecart,minecraft:hopper_minecart | Craft a minecart"],
   ["give minecraft:iron_ingot 32 orla | Bring Orla 32 iron ingots", "give #minecraft:planks 64 orla | Bring Orla 64 planks"],
 ]
 say.voice1 = [
-  "~2 Everything is running at once. It almost sounds like a tune, and you almost know it.",
+  "~2 Every shaft and belt turns in rhythm. The hum almost forms a melody—one you feel like you nearly recognize.",
 ]
 done = [
-  "Look at your face! You're so pleased with yourself. Good. You should be.",
-  "Hey, what was that you were humming, before? While it was running? No, you were. The mill does it as well, when it's windy. I spent a week looking for a loose bearing.",
+  "Look how pleased you are—and you earned it. That's a genuine workshop line.",
+  "Wait a second: what tune were you humming while the belts ran? You definitely were. The old windmill hums that exact same cadence when a stiff wind hits the sails. I wasted a week looking for a loose bearing before I realized it wasn't mechanical.",
 ]
 reward = ["create:wrench 1", "create:goggles 1", "minecraft:emerald 10", "xp 200"]
 
@@ -160,21 +160,21 @@ chapter = 3
 giver = "orla"
 after = ["belts"]
 minutes = 40
-about = "There's an old railway station under the hills. Orla wants to know who used it, and where they all went."
+about = "An old Wayfarer railway station lies buried beneath the hills. Orla wants to inspect the wreckage and see if any records survived."
 offer = [
-  "They had trains. Under the hills! There's meant to be a station still down there. If they left any papers anywhere it'll be there, 'cause who's going to steal a timetable?",
-  "Take torches. If there's any machinery still running down there, don't touch it. No, do. Touch it and then tell me what happened.",
+  "The Wayfarers ran rail lines right under these hills, and there's supposed to be an old underground station not far off. If any paper survived down there, it'll be in the station office—nobody loots a timetable.",
+  "Pack plenty of torches and check out the broken viaduct along the way. If any machinery is still turning down there, take notes on how it's rigged.",
 ]
-yes = "I'll get you the timetable"
+yes = "I'll find the station"
 steps = [
-  ["find landmarks:old_station | Find the old station", "!landmarks below 0 | Climb down to height 0", "find landmarks:broken_viaduct | Find a broken viaduct", "!landmarks have minecraft:redstone,minecraft:lapis_lazuli 48 | Find 48 redstone or lapis"],
+  ["find landmarks:old_station | Find the Old Station", "!landmarks below 0 | Descend below height 0", "find landmarks:broken_viaduct | Find a Broken Viaduct", "!landmarks have minecraft:redstone,minecraft:lapis_lazuli 48 | Gather 48 redstone or lapis"],
 ]
 say.voice1 = [
-  "There is a stack of papers here. Nobody has moved them for a very long time.",
+  "A ledger of heavy paper rests on the lectern, undisturbed for decades.",
 ]
 done = [
-  "That's not a timetable. That's people. That's four hundred people, and somebody's crossed out every single one. Same pen. Same hand. They must have sat there and watched everyone get on, and then... so that nobody could ever ask them where.",
-  "Sorry. Give me a sec. Look, at the bottom there. 'The Scholar keeps the rest, under the shelves.' Tell Maren. She'll know what that means. She always says she doesn't, and then she does.",
+  "That isn't a timetable—it's a passenger manifest. Four hundred people, and every single name is struck out in the same ink, the same hand. Someone stood on that platform, watched them all board, and erased the record so no one could trace where the train went.",
+  "Give me a second. Look at the line at the bottom of the last page: 'The Scholar keeps the rest, under the shelves.' Take this to Maren—she always insists she doesn't know these old stories until you put the proof in front of her.",
 ]
 reward = ["minecraft:diamond 3", "minecraft:book 8", "money 250", "xp 220"]
 end_scene = "chapter"
@@ -196,7 +196,7 @@ id = "not_bad"
 from = "press@1"
 until = "never"
 at = "hearth:workshop"
-wall = ["NOT BAD", "", "(saw's a bit close to the wall)", "(mind your sleeve)", "O."]
+wall = ["Not bad.", "", "(Saw sits a bit close to the wall.)", "(Watch your sleeves.)", "- O."]
 size = 0.9
 
 [[show]]

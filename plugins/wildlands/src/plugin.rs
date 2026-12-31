@@ -23,14 +23,14 @@ impl Wildlands {
     fn list(&self) -> String {
         let on = BIOMES.len() - self.choice.off.len();
         let names: Vec<String> = BIOMES.iter().map(|b| format!("{}{}", if self.choice.off.contains(b.id) { "§8§m" } else { "§a" }, b.id)).collect();
-        format!("§e{on} of {} biomes are in this world:§r {}", BIOMES.len(), names.join("§r§7, "))
+        format!("§e{on} of {} biomes enabled:§r {}", BIOMES.len(), names.join("§r§7, "))
     }
 
     fn here(sender: &CommandSender) -> String {
-        let Some(p) = sender.player() else { return "§cThe console stands nowhere. Try /wildlands list.".into() };
+        let Some(p) = sender.player() else { return "§cOnly players can check their current biome. Try /wildlands list.".into() };
         let biome = server::biome(p.block_pos());
-        let whose = if biome.starts_with("wildlands:") { "one of Wildlands' biomes" } else { "not one of Wildlands' biomes" };
-        format!("§eYou are in §a{}§e, {whose}.", title(&biome))
+        let whose = if biome.starts_with("wildlands:") { "a Wildlands biome" } else { "not a Wildlands biome" };
+        format!("§eYou are in §a{}§e ({whose}).", title(&biome))
     }
 }
 
@@ -49,8 +49,8 @@ impl Plugin for Wildlands {
         for p in problems {
             flint_plugin::warn!("config.toml, {p}");
         }
-        permission::declare("wildlands.use", "See which biome you are in with /wildlands", 0)?;
-        Command::new("wildlands").description("The biome you are in, and all of them").usage("/wildlands [list]").permission("wildlands.use").register()?;
+        permission::declare("wildlands.use", "Check your current biome with /wildlands", 0)?;
+        Command::new("wildlands").description("Show your current biome or list Wildlands biomes").usage("/wildlands [list]").permission("wildlands.use").register()?;
         flint_plugin::info!("{} biomes", BIOMES.len() - choice.off.len());
         Ok(Wildlands { choice })
     }

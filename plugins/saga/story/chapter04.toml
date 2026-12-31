@@ -8,20 +8,20 @@ giver = "maren"
 after = ["station"]
 ends = "corvin"
 minutes = 35
-about = "Somewhere underground there's a library, and somebody in it who keeps the rest. The rest of what, nobody's told me."
+about = "Somewhere underground lies a buried library, and a scholar inside who keeps the rest of the Wayfarer records."
 offer = [
-  "A buried library. My mother used to say that when we lost our shoes. 'Try the buried library.' And you're telling me it's real and there's a man in it with a list.",
-  "Well, go and knock. And be nice. If you've only had books to talk to for that long you're probably a bit... you know. Wren's like that, and Wren gets out.",
+  "A buried library. My mother used to joke about that whenever someone misplaced a boot—'check the buried library.' Turns out it's real, and there's a scholar sitting inside it with the missing records.",
+  "Head down there and knock. Give him a little patience if he's guarded—years alone underground with nothing but books will make anyone uneasy around company.",
 ]
-yes = "I'll knock"
-steps = [["find landmarks:buried_library | Find the buried library", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "talk corvin | Talk to the scholar"]]
+yes = "I'll find the library"
+steps = [["find landmarks:buried_library | Find the Buried Library", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "talk corvin | Talk to the scholar"]]
 say.corvin = [
-  "Please don't lean on that. The shelf. Everything behind it is leaning on it already. You're... I'm sorry, are you real? I've had to ask that before, and the last one wasn't.",
-  "Corvin Ashe. I read. I used to teach, but one needs students. Is that a page of the Nine? Could I... my hands are clean. They're very clean, there's nothing else to do down here but wash them.",
+  "Careful with that bookcase—the whole row behind it leans on that frame. Wait... forgive me, are you actually here? I've had to ask before, and the last visitor wasn't.",
+  "Corvin Ashe. I used to teach before the lecture halls emptied. Is that a fragment from the seal of the Nine? May I see it? My hands are clean—there's been little else to do down here.",
 ]
 done = [
-  "The Long Verse. Nine lines, nine Keepers. I've been looking for that sentence for eleven years. Where did you say it was? His sleeve?",
-  "I'd like to come with you, if I may. Please don't ask why. It's for research. Well. It's mostly for research.",
+  "The Long Verse. Nine lines divided among nine Keepers. I've searched eleven years for confirmation of that text—and you pulled it from an abbot's sleeve?",
+  "If there's room at your camp, I'd like to come back with you. For the research, mostly.",
 ]
 reward = ["minecraft:bookshelf 6", "minecraft:lapis_lazuli 16", "xp 120"]
 
@@ -32,26 +32,26 @@ chapter = 4
 giver = "corvin"
 after = ["library"]
 minutes = 35
-about = "Corvin came up with as many books as he could carry, and they are standing in the grass under his coat. He would like a roof over them. He keeps saying it doesn't have to be nice."
+about = "Corvin brought up two hundred books wrapped in his coat and stacked them in the grass. He needs a dry stone archive with proper shelving."
 offer = [
-  "I'm sorry about the pile. I could only carry two hundred, and I've put my coat over them, but I don't think the coat will do if it rains. Does it still rain?",
-  "It wouldn't have to be nice. Stone, if there is any, because of the damp. And shelves. I can lay a course of bricks, one of my students was a mason. He was bored, so we swapped lessons.",
+  "Forgive the clutter by the edge of camp. I could only carry two hundred volumes up from the stacks, and my coat won't keep the damp out if the weather turns.",
+  "It doesn't need to be grand—just dry stone walls and sturdy shelving. I can lay the masonry myself; one of my old students was a stonemason, and we traded lessons when he grew bored of history.",
 ]
-yes = "Let's get them out of the grass"
+yes = "Let's get them under a roof"
 stood = [
-  "Do come in. Mind the third shelf, it's holding up the fourth.",
-  "They built all this for some old books. Nobody even asked me what was in them. I find that I... well. Please, sit down.",
+  "Come in. Mind the third bookcase—it braces the fourth.",
+  "Everyone here hauled stone and timber for a stack of fragile books without once asking what they were worth. Please, take a seat.",
 ]
-during = "They're still dry. I counted them again. I count them rather a lot."
+during = "Still dry under the canvas. I've checked the count twice already."
 steps = [
   ["?hearth:archive:1 give minecraft:stone_bricks,minecraft:mossy_stone_bricks,minecraft:cracked_stone_bricks 48 corvin | Bring Corvin 48 stone bricks"],
-  ["build archive 1 | The walls (tap or use the site to help)", "?hearth:archive:2 give minecraft:bookshelf 6 corvin | Bring Corvin 6 bookshelves", "?hearth:archive:2 give #minecraft:planks 32 corvin | Bring Corvin 32 planks for the roof"],
-  ["build archive 2 | The roof and the shelves (tap or use the site to help)"],
+  ["build archive 1 | Build the walls (tap or use the site to help)", "?hearth:archive:2 give minecraft:bookshelf 6 corvin | Bring Corvin 6 bookshelves", "?hearth:archive:2 give #minecraft:planks 32 corvin | Bring Corvin 32 planks for the roof"],
+  ["build archive 2 | Build the roof and shelves (tap or use the site to help)"],
 ]
-say.voice1 = ["Corvin works in his good coat. He wipes every stone with his sleeve before he sets it."]
+say.voice1 = ["Corvin works without taking off his coat, brushing dust from each stone before setting it into mortar."]
 done = [
-  "They're in. All two hundred. In order, too, I couldn't sleep.",
-  "I used to have a room like this. The window was on the other side. There was somebody who used to draw on the... It's a very good room. Thank you.",
+  "Every last volume is shelved and dry. All two hundred, back in catalog order.",
+  "I had a study much like this once, though the window faced the other way. Someone used to draw pictures on the frost there... Never mind. It's a fine room. Thank you.",
 ]
 reward = ["minecraft:book 8", "minecraft:lapis_lazuli 16", "xp 150"]
 
@@ -62,20 +62,20 @@ chapter = 4
 giver = "corvin"
 after = ["archive"]
 minutes = 40
-about = "Corvin says an enchantment is only a word that somebody really meant. I have to learn to mean one."
+about = "Corvin explains that enchanting is simply binding a clear intention into steel. He wants me to build an enchanting table and master the basics."
 offer = [
-  "You can't go in there with a plain sword. It needs writing on it. That's all enchanting is, really, it's a word that somebody meant, and then things do as they're told. I'm oversimplifying. My students used to hate that.",
-  "You'll want a table, and books all round it. And do get the Compendium, if you haven't one. I've started it six times.",
+  "Plain steel won't hold up against a Keeper—your blade needs inscriptions. Stripped down to basics, enchanting is simply a word meant so completely that iron obeys it. My students hated when I simplified it like that, though it holds true.",
+  "Set up an enchanting table ringed with bookshelves, bind a few enchantments, and craft a Compendium if you haven't already. I started writing one six times myself.",
 ]
-yes = "All right, teach me"
-during = "More shelves. It's nearly always more shelves."
+yes = "I'll set up the table"
+during = "You'll need more bookshelves around the table for stronger inscriptions."
 steps = [
-  ["craft minecraft:enchanting_table | Make an enchanting table", "place minecraft:bookshelf 8 | Set up 8 bookshelves"],
-  ["enchant 3 | Enchant 3 things", "craft compendium:compendium | Make a Compendium"],
+  ["craft minecraft:enchanting_table | Craft an enchanting table", "place minecraft:bookshelf 8 | Place 8 bookshelves around it"],
+  ["enchant 3 | Enchant 3 items", "craft compendium:compendium | Craft a Compendium"],
 ]
 done = [
-  "That's good. No, that's very good. May I see your hand? There's a hook you do, on the last letter. I've only ever seen that in books. Very old ones. Who taught you?",
-  "You don't know. No. Well, it's... never mind. Is it raining, do you think? I can't get used to having weather.",
+  "Clean work—surprisingly clean. Hold your hand still for a second. That hooked stroke you made on the final glyph only appears in the oldest Wayfarer texts. Who taught you to form it like that?",
+  "You don't remember. Strange. Anyway, you're ready for what's coming.",
 ]
 reward = ["minecraft:experience_bottle 16", "minecraft:lapis_lazuli 16", "xp 150"]
 
@@ -86,20 +86,20 @@ chapter = 4
 giver = "brannoc"
 after = ["library"]
 minutes = 50
-about = "Brannoc has been told what a Keeper is. He wants me in diamond before I go anywhere near one."
+about = "After hearing what a Keeper actually is, Brannoc refuses to let me face one without diamond gear and golden apples."
 offer = [
-  "Giant. Made of stone. Guarding a poem. That right?",
-  "Hm. Diamond, then. Weapon, and two bits of armor at least. Golden apples. I've made enough grave markers this year, and I'm out of nails.",
+  "A walking giant carved from solid stone, guarding a line of verse. That's what the scholar wants you fighting?",
+  "Then you go in wearing diamond—a weapon, at least two pieces of plate, and golden apples in your pack. I've hammered enough grave markers this year.",
 ]
-yes = "Diamond it is"
-during = "Deeper. It's always deeper."
+yes = "I'll mine for diamond"
+during = "Go deeper. Diamonds don't sit near the surface."
 steps = [
-  ["below -40 | Go down to height -40", "have minecraft:diamond 8 | Find 8 diamonds"],
-  ["craft minecraft:diamond_helmet,minecraft:diamond_chestplate,minecraft:diamond_leggings,minecraft:diamond_boots 2 | Make 2 pieces of diamond armor", "craft minecraft:diamond_sword,minecraft:diamond_axe,minecraft:diamond_spear,armsmaster:* | Make a diamond weapon", "have minecraft:golden_apple,minecraft:enchanted_golden_apple 2 | Have 2 golden apples"],
+  ["below -40 | Descend below height -40", "have minecraft:diamond 8 | Gather 8 diamonds"],
+  ["craft minecraft:diamond_helmet,minecraft:diamond_chestplate,minecraft:diamond_leggings,minecraft:diamond_boots 2 | Craft 2 pieces of diamond armor", "craft minecraft:diamond_sword,minecraft:diamond_axe,minecraft:diamond_spear,armsmaster:* | Craft a diamond weapon", "have minecraft:golden_apple,minecraft:enchanted_golden_apple 2 | Carry 2 golden apples"],
 ]
 done = [
-  "Turn round. Other way. That'll do.",
-  "Big things are slow. Watch the shoulder, not the fist. When it moves, don't be there. That's all I know about giants.",
+  "Turn around so I can check the seams. Good—that'll take a blow.",
+  "Huge foes telegraph their reach. Watch the shoulder, not the fist. The moment it shifts, get clear. That's all you need to know about fighting giants.",
 ]
 reward = ["minecraft:golden_apple 3", "minecraft:arrow 64", "skill mining 1000", "xp 180"]
 
@@ -110,23 +110,23 @@ chapter = 4
 giver = "corvin"
 after = ["letters", "ready_for_stone"]
 minutes = 60
-about = "The Stone Warden sits in the Sitting Colossus and has the first line of the Verse. He's been sitting so long that birds nest on him."
+about = "The Stone Warden waits inside the Sitting Colossus with the first line of the Verse. He has been still so long that birds nest on his shoulders."
 offer = [
-  "The first one's called the Stone Warden. He was a mason. He went round the villages building fireplaces for people, and he wouldn't take money. And then he let them wall him up in a statue. It says here he only asked for a view.",
-  "There'll be a lodestone, that's the seal. Touch it and he wakes up. He won't know you, and he won't... he'll try to kill you, {name}. I should have started with that. And when it's over, please listen. The line comes at the very end.",
+  "The first Keeper is the Stone Warden. Before the Quiet, he was a traveling mason who built village hearths without asking payment. When he agreed to be sealed inside the Colossus, the records say he only asked to face the valley.",
+  "Touching the lodestone breaks his seal. After a century in the dark, he won't know friend from foe—he will try to kill you, {name}. When he finally falls, stay quiet and listen. The line is spoken at the very end.",
 ]
-yes = "I'll listen"
-during = "The Sitting Colossus. It's enormous, you can't really miss it."
+yes = "I'll listen for the line"
+during = "Look for the Sitting Colossus—you can see it from miles away."
 steps = [
   ["find landmarks:sitting_colossus | Find the Sitting Colossus", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring"],
-  ["beat landmarks:stonewarden | Wake and beat the Stone Warden", "!landmarks stand keeper1 | Wake and beat the Stone Warden's shade"],
+  ["beat landmarks:stonewarden | Wake and defeat the Stone Warden", "!landmarks stand keeper1 | Wake and defeat the Stone Warden's shade"],
 ]
 say.voice1 = [
-  "Something has built a nest here. There are eggs in it, and they are warm.",
+  "A bird's nest sits tucked in the stone hollows, three warm eggs resting inside.",
 ]
 done = [
-  "Say it again? Slowly, if you don't mind. 'Stone for the hearth where the small fire lay.'",
-  "You hummed it. Did you notice? You didn't say it, you hummed it. It's a lullaby. The strongest seal anyone ever made and it's... it's a thing for getting a child to go to sleep. Sorry. I need to write this down.",
+  "Repeat it slowly so I can copy it down: 'Stone for the hearth where the small fire lay.'",
+  "Did you realize you hummed that? You didn't recite it—you hummed the meter. It's a lullaby. The strongest seal the Wayfarers ever forged is a song meant to put a child to sleep. Give me a moment to record this.",
 ]
 reward = ["minecraft:diamond 5", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 12", "money 300", "xp 400"]
 end_scene = "word1"
@@ -138,21 +138,21 @@ chapter = 4
 giver = "maren"
 after = ["warden"]
 minutes = 30
-about = "The night after I got the first line, the crickets stopped. All of them. Something heard us."
+about = "The evening I brought back the first line, every cricket around camp went silent. Something heard us."
 offer = [
-  "Can you hear the crickets? No. Me neither. They were going all evening, and then you walked in and said that line, and they just stopped.",
-  "It knows. I think it turned over in its sleep. So something's going to come tonight, and it won't be the dead ones, it'll be the others. Stay by the fire. And make noise, will you? Bang things. I can't stand this.",
+  "Listen closely. Notice what's missing? The crickets stopped the moment you walked into camp and spoke that line.",
+  "The Quiet felt the seal loosen—turned over in its sleep. Whatever comes out of the trees tonight won't be the ordinary dead. Stay inside the firelight, keep your weapon ready, and make some noise.",
 ]
 yes = "Let them come"
-during = "Still nothing. Not one cricket."
+during = "Still dead silent out there. Not a single cricket."
 steps = [["stand first_hush | Hold the Hearth against the Hushed"], ["talk corvin | Ask Corvin what they are"]]
 say.corvin = [
-  "They're called the Hushed. I'd only read about them. They were never people. When somebody's gone and everybody's forgotten them there's a sort of gap, and it... cuts them out of that. I'm not explaining it well. My hands are shaking, look.",
-  "They'll come after you at night now. Wherever you are. I did know there might be something like that. I ought to have said, and I didn't, and I'm sorry.",
+  "Those were the Hushed. I had only seen descriptions in old texts. They were never living people—when someone vanishes from every memory, a hollow space is left behind, and the Quiet carves them out of that emptiness.",
+  "Now that the first seal is broken, they will track you after dark wherever you travel. I knew there was a risk they'd wake, and I should have warned you beforehand. I'm sorry.",
 ]
 done = [
-  "Everybody's here. I counted. Then I counted again, and then I made them all stand up and I counted again.",
-  "Nell threw a pan at one! It went right through it, and it's still lying out there, and nobody's allowed to pick it up until she's calmed down. I think we're all right, you know. I think we're too annoyed to be scared.",
+  "Everyone's accounted for. I counted heads twice, then had everyone step into the firelight to be sure.",
+  "Nell threw her cast-iron skillet straight through one of them—it's still lying out in the grass, and nobody dares touch it until she cools off. At least folks here are too stubborn to panic.",
 ]
 reward = ["minecraft:totem_of_undying 1", "minecraft:emerald 10", "xp 300"]
 
@@ -163,23 +163,23 @@ chapter = 4
 giver = "wren"
 after = ["first_word"]
 minutes = 65
-about = "Wren knows a tree that's so big it has its own weather. The second Keeper is asleep at the bottom of it."
+about = "Wren knows a colossal tree deep in the woods. The second Keeper has slept beneath its roots for a century."
 offer = [
-  "I know where the second one is. There's a tree. It's big. You're thinking of a big tree. Bigger.",
-  "She delivered babies. She did apple trees too, grafting. Then she went down in the roots and stayed. There's things living in there that like her. Bring a torch. Don't burn the tree. I'd know.",
+  "I know where the second Keeper sleeps. Deep in the timber stands an elder tree wide enough to shelter a whole village beneath its boughs.",
+  "Before the seal, she was a midwife and orchard keeper—delivered half the valley's children and grafted their apple trees. Things that live under those roots still protect her. Carry a torch, and keep the flame off the bark.",
 ]
-yes = "I won't burn the tree"
-during = "North side has the moss. That's not true, by the way. Moss goes where it wants."
+yes = "I won't harm the tree"
+during = "Don't trust the old tale about moss growing only on the north side—it grows wherever the shade holds."
 steps = [
-  ["find landmarks:elder_tree | Find the Elder Tree", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "biome jungle,forest,taiga,grove,wood | Stand in a forest"],
-  ["beat landmarks:rootmother | Wake and beat the Rootmother", "!landmarks stand keeper2 | Wake and beat the Rootmother's shade"],
+  ["find landmarks:elder_tree | Find the Elder Tree", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "biome jungle,forest,taiga,grove,wood | Travel into a forest"],
+  ["beat landmarks:rootmother | Wake and defeat the Rootmother", "!landmarks stand keeper2 | Wake and defeat the Rootmother's shade"],
 ]
 say.voice1 = [
-  "Somebody has cut a letter into the bark, low down. A child did it. The tree has grown round it and kept it.",
+  "A single letter is carved low into the trunk, etched by a child's hand. A century of bark has grown carefully around it.",
 ]
 done = [
-  "'Root for the branch at the break of the day.' Hm. She'd have said that to a lot of babies. Half the valley.",
-  "I went there after. Sat with her a bit. There's a sapling where she was. Little pink one. I put a stick next to it so nobody steps on it.",
+  "'Root for the branch at the break of the day.' Sounds like something she'd whisper over a cradle.",
+  "I walked back out there after you left and sat by the roots for a while. A pale pink sapling is already pushing up where she fell. I drove a stake beside it so nobody tramples it.",
 ]
 reward = ["minecraft:diamond 5", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 12", "skill herbalism 1500", "xp 450"]
 end_scene = "word2"
@@ -191,23 +191,23 @@ chapter = 4
 giver = "brannoc"
 after = ["rootmother"]
 minutes = 60
-about = "He never lost a fight. Then he agreed to stand in an empty arena until somebody beat him, and nobody came for a hundred years."
+about = "A champion who never lost a duel, sealed inside an empty colosseum until someone could finally best him. Nobody entered for a hundred years."
 offer = [
-  "Third one's the Undefeated. Knew about him before any of this. We all did. Two hundred fights. Never lost. Used to help the other man up, after.",
-  "Hundred years on his own in there. Nobody to fight. So give him a proper one. Don't go easy. And when he's down... You put your hand out. Understand?",
+  "The third is the Undefeated. Every soldier in my generation knew his stories—two hundred bouts without a loss, and he offered a hand up to every man he put in the dirt.",
+  "He's stood alone in that empty arena for a hundred years waiting for a challenger. Give him an honest fight. Don't hold back—and when he goes down, extend your hand to him.",
 ]
-yes = "I'll put my hand out"
-during = "He'll be waiting. Used to it."
+yes = "I'll offer him my hand"
+during = "He'll be waiting in the sand. He's had a century of practice."
 steps = [
-  ["find landmarks:grand_colosseum | Find the Grand Colosseum", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "kill any 30 | Win 30 fights on the way"],
-  ["beat landmarks:undefeated | Wake and beat the Undefeated", "!landmarks stand keeper3 | Beat the shade of the Undefeated"],
+  ["find landmarks:grand_colosseum | Find the Grand Colosseum", "!landmarks go keeper_ring 18 | Go to the Keepers' Ring", "kill any 30 | Win 30 fights along the way"],
+  ["beat landmarks:undefeated | Wake and defeat the Undefeated", "!landmarks stand keeper3 | Defeat the shade of the Undefeated"],
 ]
 say.voice1 = [
-  "There is a rake lying here, and the sand is smooth. He has done it every day, in case somebody came.",
+  "A mended wooden rake lies by the gate, and the arena sand is combed smooth. He groomed it every day, waiting for a challenger.",
 ]
 done = [
-  "'Hand to hold fast when the others let go.' Did you? Put your hand out?",
-  "...Good. That's good. Smoke's bad in here today. Get out, will you, I've got work.",
+  "'Hand to hold fast when the others let go.' Tell me you offered him your hand at the end.",
+  "Good. He deserved that much. Leave me be for a while—forge smoke is getting thick in here.",
 ]
 reward = ["minecraft:diamond 6", "minecraft:enchanted_golden_apple 1", "minecraft:emerald 14", "money 300", "skill swords 1500", "xp 500"]
 end_scene = "word3"
@@ -219,21 +219,21 @@ chapter = 4
 giver = "corvin"
 after = ["undefeated"]
 minutes = 25
-about = "Three lines out of nine. Corvin has started humming in his sleep. They say I have too."
+about = "Three lines out of nine. Corvin has started humming the lullaby in his sleep, and Maren says I do the same."
 offer = [
-  "May I bother you with something? It's a lullaby, so there has to be somebody who's being sung to. And it never says who. 'The small fire.' 'The branch.' 'When the others let go.' It keeps walking round a... it keeps walking round somebody. Quite a small somebody.",
-  "The old places have echoes in them. If you take your lantern and stand still, you can hear people. I wondered if you'd go and listen to a few. I would, but I'm not good with... I'd just rather not.",
+  "Do you have a moment? Every lullaby is sung to someone, yet these three lines never give a name. 'The small fire.' 'The branch.' 'When the others let go.' The whole verse circles around a single child.",
+  "Old Wayfarer ruins still hold echoes of the people who lived there. If you stand still with your lantern, their voices sometimes surface. Could you visit a few sites and listen? I'd go myself, only I'd rather not hear what's waiting.",
 ]
-yes = "I'll go and listen"
-during = "You do have to stand still, I'm afraid. And wait."
-steps = [["echoes 8 | Hear 8 echoes at old places", "!landmarks sunrise 0 | Watch the sun come up"], ["talk maren | Tell Maren what you heard"]]
+yes = "I'll listen to the echoes"
+during = "Hold your lantern still in the ruins and give the echoes a moment to surface."
+steps = [["echoes 8 | Listen to 8 echoes in old ruins", "!landmarks sunrise 0 | Watch the sun come up"], ["talk maren | Tell Maren what you heard"]]
 say.maren = [
-  "'Come in now, it's getting dark.' You heard that? In a ruin? I say that. I must have said that a thousand times, I can hear exactly how I say it. Only... who to? I never had children.",
-  "I think I had a brother. A little one. Oh, I don't like this.",
+  "'Come in now, it's getting dark.' You heard that in a ruin? I know that exact phrasing—I can hear my own voice saying it, clear as yesterday, only I never had children.",
+  "I think I had a little brother once. I don't like what we're digging up, but don't stop now.",
 ]
 done = [
-  "Yes, I've heard some of them as well, when I was looking for this place. There was one that sounded just like...",
-  "It's dusty in here, isn't it? You should talk to Tobin. The next ones are a long way off, and he's got a plan. It has sandwiches in it.",
+  "I heard echoes like that too, years ago when I was searching for the buried library. One of them sounded unmistakably like someone I knew.",
+  "Never mind that for now. Go talk to Tobin—the next two Keepers are far across the snow and desert, and he has a travel plan worked out.",
 ]
 reward = ["minecraft:experience_bottle 24", "minecraft:emerald 8", "xp 250"]
 end_scene = "chapter"
@@ -271,7 +271,7 @@ until = "rootmother"
 shift = [2.6, 0.0, 2.4]
 things = ["item:minecraft:heavy_weighted_pressure_plate"]
 title = "Nell's good pan"
-pages = ["It has a dent in it, and frost all round the dent.\n\nSomebody has put a note under it:\n\nNOBODY TOUCH THIS\nI AM STILL CROSS\n\nNell"]
+pages = ["It has a deep dent in the iron, ringed with frost.\n\nA folded note is tucked beneath the handle:\n\nNobody touch this. I'm still angry.\n\n- Nell"]
 
 [[show]]
 id = "bark"
@@ -303,4 +303,4 @@ at = "landmarks:grand_colosseum"
 or = "site:keeper_ring"
 things = ["item:minecraft:wooden_hoe"]
 title = "A rake"
-pages = ["The handle has been mended nine times, with nine different bits of string.\n\nThere are marks scratched all the way down it, one for each day, and then somebody ran out of handle."]
+pages = ["The wooden handle has been lashed together nine times with different scraps of cord.\n\nTally marks run the entire length of the shaft—one for each day—until he ran out of wood."]

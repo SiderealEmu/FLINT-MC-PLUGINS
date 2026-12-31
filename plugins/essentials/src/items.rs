@@ -158,34 +158,34 @@ pub fn apply(stack: &mut ItemStack, words: &[&str], unsafe_levels: bool) -> Resu
             "name" => stack.name = Some(text()),
             "lore" => stack.lore = text().split('|').map(String::from).collect(),
             "unbreakable" => comps.set("minecraft:unbreakable", Value::Map(Vec::new())),
-            "damage" => stack.damage = val.parse().map_err(|_| format!("\"{val}\" is not a number"))?,
+            "damage" => stack.damage = val.parse().map_err(|_| format!("Invalid number: \"{val}\"."))?,
             "glint" => comps.set("minecraft:enchantment_glint_override", Value::Raw("true".into())),
             "player" | "owner" if id == "player_head" => {
                 comps.set("minecraft:profile", Value::Map(vec![("name".into(), Value::Text(val.into()))]));
             }
             "color" | "colour" if id.starts_with("leather_") => {
-                let n = i32::from_str_radix(val.trim_start_matches('#'), 16).map_err(|_| format!("\"{val}\" is not a colour (write it like #ff8800)"))?;
+                let n = i32::from_str_radix(val.trim_start_matches('#'), 16).map_err(|_| format!("Invalid color \"{val}\" (use hex like #ff8800)."))?;
                 comps.set("minecraft:dyed_color", Value::Raw(n.to_string()));
             }
             "author" if id == "written_book" => set_in(&mut comps, "minecraft:written_book_content", "author", Value::Text(text())),
             "title" if id == "written_book" => set_in(&mut comps, "minecraft:written_book_content", "title", Value::Text(text())),
             "effect" => {
-                let e = effect(val).ok_or_else(|| format!("There is no effect called {val}"))?;
+                let e = effect(val).ok_or_else(|| format!("Unknown effect: {val}."))?;
                 potion.push((format!("minecraft:{e}"), 0, 60));
             }
             // The words after `effect:` belong to it; without one, `power` is the bow's.
             "power" if !potion.is_empty() => {
-                let n: u8 = val.parse().ok().filter(|n| *n > 0).ok_or("The power is a number from 1 to 255")?;
+                let n: u8 = val.parse().ok().filter(|n| *n > 0).ok_or("Effect level must be between 1 and 255.")?;
                 potion.last_mut().unwrap().1 = n - 1;
             }
             "duration" if !potion.is_empty() => {
-                potion.last_mut().unwrap().2 = parse_duration(val).filter(|d| *d <= 1_000_000).ok_or_else(|| format!("\"{val}\" is not a duration"))?;
+                potion.last_mut().unwrap().2 = parse_duration(val).filter(|d| *d <= 1_000_000).ok_or_else(|| format!("Invalid duration: \"{val}\"."))?;
             }
             _ => {
-                let (e, max) = enchantment(key).ok_or_else(|| format!("\"{key}\" is not an enchantment or anything else an item can have"))?;
-                let level: u8 = if val.is_empty() { max } else { val.parse().map_err(|_| format!("\"{val}\" is not a level"))? };
+                let (e, max) = enchantment(key).ok_or_else(|| format!("Unknown item option or enchantment: \"{key}\"."))?;
+                let level: u8 = if val.is_empty() { max } else { val.parse().map_err(|_| format!("Invalid enchantment level: \"{val}\"."))? };
                 if level > max && !unsafe_levels {
-                    return Err(format!("{e} goes up to {max}"));
+                    return Err(format!("Max level for {e} is {max}."));
                 }
                 let e = format!("minecraft:{e}");
                 stack.enchantments.retain(|x| x.id != e);
@@ -223,15 +223,15 @@ fn set_in(v: &mut Value, outer: &str, key: &str, new: Value) {
 
 /// `id [count] [meta...]`. The count may be bigger than a stack.
 pub fn parse_words(words: &[&str], default_count: Option<u32>, unsafe_levels: bool) -> Result<(ItemStack, u32), String> {
-    let (first, rest) = words.split_first().ok_or("Name an item")?;
-    let id = item_id(first).ok_or_else(|| format!("There is no item called {first}"))?;
+    let (first, rest) = words.split_first().ok_or("Specify an item name.")?;
+    let id = item_id(first).ok_or_else(|| format!("Unknown item: {first}."))?;
     let mut stack = ItemStack::new(&id, 1);
     let (count, rest) = match rest.first().and_then(|w| w.parse::<u32>().ok()) {
         Some(n) => (n, &rest[1..]),
         None => (default_count.unwrap_or_else(|| info(&id).map_or(1, |i| i.max_stack as u32)), rest),
     };
     if count == 0 || count > 64 * 36 {
-        return Err("The amount is a number from 1 to 2304".into());
+        return Err("Amount must be between 1 and 2304.".into());
     }
     apply(&mut stack, rest, unsafe_levels)?;
     Ok((stack, count))

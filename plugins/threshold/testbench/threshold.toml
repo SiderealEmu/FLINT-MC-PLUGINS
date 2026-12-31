@@ -1,7 +1,7 @@
 id = "threshold"
-name = "Threshold: two doorways"
-about = "Look and walk through a doorway into another place"
-look = "Two stone doorways are built, one before you and one 40 blocks east with a garden behind it, and you get a key. Use the key on the frame of the first, then fly to the other and use it there from the side of the garden. Go back, look through from all sides, then walk through."
+name = "Threshold: Linked Doorways"
+about = "See through and walk between two linked doorways"
+look = "Two stone doorways have been built—one in front of you and one 40 blocks east with a garden behind it—and you've been given a Threshold Key. Right-click the first frame with the key, fly to the second and use it from the garden side, then return to inspect and walk through."
 start = [
   "gamemode creative @p",
   "execute at @p run fill ~-2 ~ ~5 ~2 ~4 ~5 minecraft:stone_bricks",
@@ -17,18 +17,18 @@ start = [
 ]
 stop = []
 [[ask]]
-name = "The view"
-about = "Do you see the leaves and the gold wall through the first doorway?"
+name = "Portal View"
+about = "Can you see the cherry leaves and gold wall through the first doorway?"
 answers = ["Yes", "Partly", "It flickers", "Nothing"]
 [[ask]]
-name = "What stands there"
-about = "Do the armor stand, the cow and the painting on the gold wall show through the doorway before you walk through?"
+name = "Entities Through Portal"
+about = "Do the armor stand, cow, and painting on the gold wall appear through the doorway before you step through?"
 answers = ["All three", "Some of them", "None"]
 [[ask]]
-name = "Around it"
-about = "Walk around the frame. Does anything of the garden show outside the doorway?"
+name = "Frame Clipping"
+about = "Walk around the frame. Does any of the garden bleed outside the doorway opening?"
 answers = ["No", "At the edges", "Yes, a lot"]
 [[ask]]
-name = "Walking through"
-about = "How does it feel to walk through?"
-answers = ["Smooth", "A small jerk", "Land missing for a moment", "It does not work"]
+name = "Transition"
+about = "How smooth is walking through the doorway?"
+answers = ["Smooth", "Slight stutter", "Terrain missing briefly", "Doesn't work"]

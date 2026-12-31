@@ -1,9 +1,9 @@
 id = "giant_spider"
-name = "Giant spider"
-about = "Its shape, climbing, webs and the ceiling"
+name = "Unique Mobs: Dread Weaver"
+about = "Verify the Dread Weaver's model, leg animation, web spit, and ceiling traversal."
 look = """
-Stand on open ground and look south. The test builds a stone hall there, in place of what is there, and the Dread Weaver in it: a spider as large as a house. In this test it hurts nobody.
-Walk in and wait about a minute. It comes after you, spits webs, leaps, goes up to the ceiling on a thread, runs along it upside down and falls down again.
+Stand on open ground and face south. This test builds a temporary stone chamber ahead of you and spawns a harmless Dread Weaver inside.
+Walk in and watch for about a minute: it should pursue you, spit webs, leap, climb to the ceiling on a silk thread, scuttle upside down, and drop back down.
 """
 start = [
   "forceload add ~-13 ~2 ~13 ~28",
@@ -21,21 +21,21 @@ stop = [
 ]
 
 [[ask]]
-name = "Shape"
-about = "A huge black spider with a mask of bone and eight jointed legs?"
-answers = ["Yes, it looks great", "Yes, but it could be better", "Something is broken", "I see no spider"]
+name = "Model"
+about = "Does it render as a giant black spider with a bone mask and eight jointed legs?"
+answers = ["Yes, it looks great", "Yes, could be better", "Something is broken", "Not visible"]
 
 [[ask]]
-name = "Legs"
-about = "Do all its legs move when it walks?"
-answers = ["Yes", "Some do not", "They slide"]
+name = "Leg Animation"
+about = "Do all eight legs animate properly as it walks?"
+answers = ["Yes", "Some legs don't move", "It slides"]
 
 [[ask]]
-name = "Ceiling"
-about = "Does it hang from a thread, and run upside down along the ceiling?"
-answers = ["Yes", "It floats below it", "It is inside the stone", "It never went up"]
+name = "Ceiling Traversal"
+about = "Does it climb up on a silk thread and crawl upside down along the ceiling?"
+answers = ["Yes", "Floats below ceiling", "Clips into stone", "Never climbed"]
 
 [[ask]]
-name = "Webs"
-about = "Do white balls fly, and does a web hold you?"
-answers = ["Yes", "No balls", "No web"]
+name = "Web Projectiles"
+about = "Does it spit visible web projectiles that snare you on hit?"
+answers = ["Yes", "No projectiles", "No snare effect"]

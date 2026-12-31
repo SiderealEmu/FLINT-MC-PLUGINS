@@ -31,10 +31,10 @@ impl Season {
     /// What people read when it begins.
     pub fn greeting(self) -> &'static str {
         [
-            "The snow melts and the grass comes back",
-            "Long, green days",
-            "The leaves turn",
-            "The first snow settles",
+            "The snow melts and spring returns",
+            "Long, warm days",
+            "The leaves begin to turn",
+            "The first snow falls",
         ][self as usize]
     }
 

@@ -1,6 +1,6 @@
 [[lesson]]
-name = "Find the new Nether"
-about = "New land lies where nobody has been"
+name = "Exploring Emberdeep"
+about = "New Nether biomes generate in unexplored chunks"
 [[lesson.step]]
 scene = "emberdeep_go"
-text = "Go through a portal and walk to land nobody has seen. New biomes show their name as you enter."
+text = "Enter the Nether and explore untouched chunks. New biome names appear on screen as you enter them."

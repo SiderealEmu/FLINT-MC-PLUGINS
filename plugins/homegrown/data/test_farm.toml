@@ -1,7 +1,7 @@
 id = "homegrown"
-name = "Homegrown: crops"
-about = "New crops, a weather glass and a sprinkler"
-look = "Stand on open, flat ground. A small field with all 15 new crops appears in front of you, ripe, with corn at the left end. Behind it stand a weather glass and a sprinkler. Click a few ripe plants with an empty hand. The Farmer's Almanac is in your inventory: use it on a plant."
+name = "Homegrown: Crops"
+about = "Custom crops, Weather Glass, and Sprinkler"
+look = "Stand on open, flat ground. A test plot with all 15 ripe custom crops appears in front of you, starting with corn on the left, with a Weather Glass and Sprinkler behind it. Right-click a few ripe crops with an empty hand, and use the Farmer's Almanac in your inventory on a crop."
 start = [
   "fill ~-8 ~-1 ~2 ~8 ~-1 ~6 minecraft:farmland[moisture=7]",
   "fill ~-8 ~ ~2 ~8 ~2 ~6 minecraft:air",
@@ -27,17 +27,17 @@ start = [
 stop = ["fill ~-8 ~ ~2 ~8 ~2 ~6 minecraft:air", "fill ~-8 ~-1 ~2 ~8 ~-1 ~6 minecraft:grass_block"]
 [[ask]]
 name = "Plants"
-about = "Do all 15 look like plants (corn twice as high)?"
-answers = ["Yes, all", "Some are off", "No"]
+about = "Do all 15 crops render properly (with corn two blocks tall)?"
+answers = ["Yes, all", "Some look off", "No"]
 [[ask]]
-name = "Picking"
-about = "Does a click harvest a plant?"
+name = "Harvesting"
+about = "Does right-clicking harvest a ripe crop?"
 answers = ["Yes", "Not always", "No"]
 [[ask]]
 name = "Almanac"
-about = "Does the almanac open, and can you read it?"
-answers = ["Yes", "Hard to read", "It does not open"]
+about = "Does the Farmer's Almanac open and display cleanly?"
+answers = ["Yes", "Hard to read", "Won't open"]
 [[ask]]
-name = "Weather glass"
-about = "Do the weather glass and the sprinkler look right?"
-answers = ["Yes", "One is off", "No"]
+name = "Blocks"
+about = "Do the Weather Glass and Sprinkler render properly?"
+answers = ["Yes", "One looks off", "No"]

@@ -2,36 +2,37 @@
 
 use serde::Deserialize;
 
-pub const DEFAULT: &str = r#"# Groundswell: waves on the oceans.
+pub const DEFAULT: &str = r#"# Groundswell: dynamic ocean waves.
 #
-# Change something here, then: /plugins reload
+# Edit settings below, then run: /plugins reload
 
-# How high the crests of the open sea are, in blocks, when it is clear, when it rains and in a
-# thunderstorm (1.5 to 14), counted from the deepest trough.
+# Open-ocean wave height in blocks (trough to crest, 1.5 to 14) for clear weather,
+# rain, and thunderstorms.
 clear = 8
 rain = 9.5
 thunder = 12
-# And in the worst storm of the weather plugin, Tempest (up to 20). With it the sea goes by its wind: flat in a
-# dead calm, `clear` high on a usual day, `thunder` high in strong wind.
+# Wave height during severe Tempest storms (up to 20). When Tempest is installed,
+# waves scale with wind speed: calm water in dead calm, `clear` on a normal day,
+# and `thunder` in high winds.
 storm = 18
 
-# How far from land, in blocks, the waves begin to grow, and how far out they are at their full
-# height. Nearer to land than `begin` there are only small ones, one block high.
+# Distance from shore (in blocks) where waves start growing and where they reach
+# full height. Closer than `begin`, waves stay gentle (about 1 block high).
 begin = 20
 full = 80
 
-# How far round a player the waves run at their full pace, in blocks (48 to 160). Less is easier on
-# phones.
+# Radius around each player (in blocks, 48 to 160) where waves animate at full speed.
+# Lower values improve performance on mobile devices.
 reach = 112
 
-# How far away waves are to be seen at all, in blocks (up to 1024; 0: no farther than `reach`).
-# Beyond `reach` they move slowly. No player sees them farther than their game shows the sea.
+# Maximum wave render distance in blocks (up to 1024; 0 = same as `reach`).
+# Beyond `reach`, waves update more slowly. Capped by each player's view distance.
 far = 512
 
-# Whether waves carry boats.
+# Whether waves push and lift boats.
 boats = true
 
-# Height of the sea: the y of its highest blocks of water.
+# Sea level (Y coordinate of the top water block).
 sea_level = 62
 "#;
 

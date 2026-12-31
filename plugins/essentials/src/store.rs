@@ -164,7 +164,7 @@ fn users(sql: &str, params: &[flint_plugin::DbValue]) -> Result<Vec<User>, Strin
     rows.rows
         .iter()
         .map(|r| {
-            let mut u: User = serde_json::from_str(r[3].as_str().unwrap_or("{}")).map_err(|e| format!("the record of {} is damaged: {e}", text(r, 1)))?;
+            let mut u: User = serde_json::from_str(r[3].as_str().unwrap_or("{}")).map_err(|e| format!("corrupted user data for {}: {e}", text(r, 1)))?;
             u.uuid = text(r, 0);
             u.name = text(r, 1);
             u.ip = r[2].as_str().map(String::from);

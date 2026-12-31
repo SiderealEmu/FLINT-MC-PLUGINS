@@ -12,7 +12,7 @@ const HEAD: u8 = 39;
 /// The hotbar slot a player has selected.
 pub fn selected(p: &Player) -> Res<u8> {
     let slot = server::entity_data(p.id).and_then(|d| Value::parse(&d)).and_then(|v| v.get("SelectedItemSlot")?.number());
-    slot.map(|n| n as u8).filter(|n| *n < 9).ok_or_else(|| "Could not tell which slot you hold".into())
+    slot.map(|n| n as u8).filter(|n| *n < 9).ok_or_else(|| "Could not determine your held item slot.".into())
 }
 
 /// What the player holds and where.
@@ -20,7 +20,7 @@ fn held(p: &Player) -> Res<(u8, ItemStack)> {
     let slot = selected(p)?;
     match server::inventory(p.id).get(slot as usize) {
         Some(Some(s)) => Ok((slot, s.clone())),
-        _ => Err("You hold nothing".into()),
+        _ => Err("You aren't holding an item.".into()),
     }
 }
 
@@ -32,7 +32,7 @@ pub fn item(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let words: Vec<&str> = a.iter().map(String::as_str).collect();
     let (stack, n) = items::parse_words(&words, None, ctx.may("enchant.unsafe"))?;
     kits::give(p, &stack, n)?;
-    ctx.say(format!("§6You got §e{n} {}", title(&stack.id)));
+    ctx.say(format!("§6Given §e{n} {}§6.", title(&stack.id)));
     Ok(())
 }
 
@@ -42,7 +42,7 @@ pub fn more(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let max = items::info(&s.id).map_or(64, |i| i.max_stack).max(1);
     let n = a.first().map_or(Ok(max), |n| n.parse::<u8>().map_err(|_| Fail::Usage))?;
     if s.count >= max {
-        return Err("The stack is full".into());
+        return Err("That stack is already full.".into());
     }
     s.count = s.count.saturating_add(n).min(max);
     server::set_slot(p.id, slot, Some(&s))?;
@@ -51,14 +51,14 @@ pub fn more(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 pub fn itemdb(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let s = match a.first() {
-        Some(n) => ItemStack::new(&items::item_id(n).ok_or_else(|| format!("There is no item called {n}"))?, 1),
-        None => ctx.me()?.held_item.clone().ok_or("Hold an item or name one")?,
+        Some(n) => ItemStack::new(&items::item_id(n).ok_or_else(|| format!("Unknown item: {n}."))?, 1),
+        None => ctx.me()?.held_item.clone().ok_or("Hold an item or specify an item name.")?,
     };
     ctx.say(format!("§6{} §7({})", title(&s.id), s.id));
     if let Some(i) = items::info(&s.id) {
-        ctx.say(format!("§7Stacks to §f{}", i.max_stack));
+        ctx.say(format!("§7Max stack size: §f{}", i.max_stack));
         if i.durability > 0 {
-            ctx.say(format!("§7Uses left: §f{}§7 of §f{}", i.durability.saturating_sub(s.damage), i.durability));
+            ctx.say(format!("§7Durability: §f{}/{}", i.durability.saturating_sub(s.damage), i.durability));
         }
     }
     if !s.enchantments.is_empty() {
@@ -76,11 +76,11 @@ pub fn itemname(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (slot, mut s) = held(p)?;
     let name = color(&a.join(" "));
     if plain(&name).chars().count() > 128 {
-        return Err("That is too long".into());
+        return Err("Item name is too long (max 128 characters).".into());
     }
     s.name = (!name.is_empty()).then_some(name);
     server::set_slot(p.id, slot, Some(&s))?;
-    ctx.say(if a.is_empty() { "§6It has its own name again" } else { "§6Named" });
+    ctx.say(if a.is_empty() { "§6Cleared custom item name." } else { "§6Renamed item." });
     Ok(())
 }
 
@@ -90,23 +90,23 @@ pub fn itemlore(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     match a.first().map(String::as_str) {
         Some("add") if a.len() > 1 => s.lore.push(color(&a[1..].join(" "))),
         Some("set") if a.len() > 2 => {
-            let n = a[1].parse::<usize>().ok().filter(|n| (1..=s.lore.len()).contains(n)).ok_or("There is no such line")?;
+            let n = a[1].parse::<usize>().ok().filter(|n| (1..=s.lore.len()).contains(n)).ok_or("Invalid lore line number.")?;
             s.lore[n - 1] = color(&a[2..].join(" "));
         }
         Some("clear") => match a.get(1) {
             None => s.lore.clear(),
             Some(n) => {
-                let n = n.parse::<usize>().ok().filter(|n| (1..=s.lore.len()).contains(n)).ok_or("There is no such line")?;
+                let n = n.parse::<usize>().ok().filter(|n| (1..=s.lore.len()).contains(n)).ok_or("Invalid lore line number.")?;
                 s.lore.remove(n - 1);
             }
         },
         _ => return Err(Fail::Usage),
     }
     if s.lore.len() > 100 {
-        return Err("An item has 100 lines at most".into());
+        return Err("An item can have at most 100 lore lines.".into());
     }
     server::set_slot(p.id, slot, Some(&s))?;
-    ctx.say("§6Done");
+    ctx.say("§6Updated item lore.");
     Ok(())
 }
 
@@ -116,7 +116,7 @@ pub fn enchant(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     if typed.starts_with('@') || (a.len() >= 2 && items::enchantment(typed).is_none() && items::enchantment(&a[1]).is_some()) {
         let line = format!("enchant {}", a.join(" "));
         if !e.games_own(&line) {
-            return Err("This server has only /enchant <enchantment> [level], for what you hold".into());
+            return Err("Use /enchant <enchantment> [level] on the item in your hand.".into());
         }
         match &ctx.who {
             Some(p) => server::run_command_as(p.id, &format!("execute run {line}")),
@@ -126,7 +126,7 @@ pub fn enchant(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     }
     let p = ctx.me()?;
     let (slot, mut s) = held(p)?;
-    items::enchantment(typed).ok_or_else(|| format!("There is no enchantment called {typed}"))?;
+    items::enchantment(typed).ok_or_else(|| format!("Unknown enchantment: {typed}."))?;
     let word = match a.get(1) {
         Some(l) => format!("{typed}:{l}"),
         None => typed.clone(),
@@ -134,7 +134,7 @@ pub fn enchant(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let word = word.replacen("minecraft:", "", 1);
     items::apply(&mut s, &[&word], ctx.may("enchant.unsafe"))?;
     server::set_slot(p.id, slot, Some(&s))?;
-    ctx.say(if a.get(1).is_some_and(|l| l == "0") { "§6The enchantment is gone" } else { "§6Enchanted" });
+    ctx.say(if a.get(1).is_some_and(|l| l == "0") { "§6Removed enchantment." } else { "§6Applied enchantment." });
     Ok(())
 }
 
@@ -144,11 +144,11 @@ pub fn repair(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         None | Some("hand") => {
             let (slot, mut s) = held(p)?;
             if s.damage == 0 {
-                return Err("There is nothing to repair".into());
+                return Err("No damaged items to repair.".into());
             }
             s.damage = 0;
             server::set_slot(p.id, slot, Some(&s))?;
-            ctx.say(format!("§6Repaired your {}", title(&s.id)));
+            ctx.say(format!("§6Repaired your {}.", title(&s.id)));
         }
         Some("all") => {
             ctx.need("repair.all")?;
@@ -169,9 +169,9 @@ pub fn repair_all(ctx: &Ctx, p: &Player) -> Res {
         }
     }
     if n == 0 {
-        return Err("There is nothing to repair".into());
+        return Err("No damaged items to repair.".into());
     }
-    ctx.say(format!("§6Repaired {}", plural(n, "item")));
+    ctx.say(format!("§6Repaired {}.", plural(n, "item")));
     Ok(())
 }
 
@@ -180,10 +180,10 @@ pub fn hat(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let inv = server::inventory(p.id);
     let worn = inv.get(HEAD as usize).cloned().flatten();
     if worn.as_ref().is_some_and(|w| w.enchantments.iter().any(|e| short(&e.id) == "binding_curse")) && p.game_mode != GameMode::Creative {
-        return Err("What you wear is cursed".into());
+        return Err("Your helmet has Curse of Binding and can't be removed.".into());
     }
     if a.first().is_some_and(|w| w == "remove") {
-        let w = worn.ok_or("You wear nothing on your head")?;
+        let w = worn.ok_or("You aren't wearing anything on your head.")?;
         server::set_slot(p.id, HEAD, None)?;
         p.give_stack(&w)?;
         return Ok(());
@@ -199,7 +199,7 @@ pub fn hat(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     } else {
         server::set_slot(p.id, slot, worn.as_ref())?;
     }
-    ctx.say("§6Enjoy your new hat");
+    ctx.say("§6Enjoy your new hat!");
     Ok(())
 }
 
@@ -207,12 +207,12 @@ pub fn skull(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?;
     let who = a.first().map_or(p.name.as_str(), String::as_str);
     if who.is_empty() || who.len() > 16 || !who.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return Err("That is not a player's name".into());
+        return Err("Invalid player name.".into());
     }
     let mut s = ItemStack::new("minecraft:player_head", 1);
     items::apply(&mut s, &[&format!("player:{who}")], false)?;
     p.give_stack(&s)?;
-    ctx.say(format!("§6You got the head of §e{who}"));
+    ctx.say(format!("§6Given §e{who}§6's head."));
     Ok(())
 }
 
@@ -221,9 +221,9 @@ pub fn book(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?;
     let (slot, mut s) = held(p)?;
     if short(&s.id) != "written_book" {
-        return Err("Hold a signed book".into());
+        return Err("You must be holding a signed book.".into());
     }
-    let mut comps = s.components.as_deref().and_then(Value::parse).ok_or("The book is empty")?;
+    let mut comps = s.components.as_deref().and_then(Value::parse).ok_or("That book has no content.")?;
     match a.first().map(String::as_str) {
         None => {
             // Back to a book and quill, which holds plain text.
@@ -234,7 +234,7 @@ pub fn book(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         }
         Some(what @ ("title" | "author")) if a.len() > 1 => {
             let text: String = color(&a[1..].join(" ")).chars().take(32).collect();
-            let mut b = comps.get(WRITTEN).cloned().ok_or("The book is empty")?;
+            let mut b = comps.get(WRITTEN).cloned().ok_or("That book has no content.")?;
             b.set(what, Value::Text(text));
             comps.set(WRITTEN, b);
             s.components = Some(comps.to_string());
@@ -242,7 +242,7 @@ pub fn book(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         _ => return Err(Fail::Usage),
     }
     server::set_slot(p.id, slot, Some(&s))?;
-    ctx.say("§6Done");
+    ctx.say("§6Book updated.");
     Ok(())
 }
 
@@ -257,7 +257,7 @@ pub fn firework(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?;
     let (slot, mut s) = held(p)?;
     if short(&s.id) != "firework_rocket" {
-        return Err("Hold firework rockets".into());
+        return Err("You must be holding firework rockets.".into());
     }
     match a.first().map(String::as_str) {
         None => return Err(Fail::Usage),
@@ -284,7 +284,7 @@ pub fn firework(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
                 v.split(',')
                     .map(|c| match DYES.iter().find(|(n, _)| *n == c) {
                         Some((_, v)) => Ok(*v),
-                        None => i32::from_str_radix(c.trim_start_matches('#'), 16).ok().filter(|v| (0..=0xFFFFFF).contains(v)).ok_or_else(|| format!("There is no colour {c}").into()),
+                        None => i32::from_str_radix(c.trim_start_matches('#'), 16).ok().filter(|v| (0..=0xFFFFFF).contains(v)).ok_or_else(|| format!("Unknown color: {c}.").into()),
                     })
                     .collect()
             };
@@ -298,7 +298,7 @@ pub fn firework(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
                             "star" => "star",
                             "creeper" => "creeper",
                             "burst" => "burst",
-                            _ => return Err(format!("There is no shape {v}").into()),
+                            _ => return Err(format!("Unknown firework shape: {v}.").into()),
                         }
                     }
                     ("color" | "colour", v) => col = colours(v)?,
@@ -308,7 +308,7 @@ pub fn firework(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
                     _ => return Err(Fail::Usage),
                 }
             }
-            let mut new = Value::parse(&items::firework(1, shape, &col, &fade, trail, twinkle)).ok_or("That did not work")?;
+            let mut new = Value::parse(&items::firework(1, shape, &col, &fade, trail, twinkle)).ok_or("Failed to update firework.")?;
             // Another explosion joins the ones there are.
             if let Some(old) = s.components.as_deref().and_then(Value::parse).and_then(|c| c.get(FIREWORKS).cloned()) {
                 let mut f = old.clone();
@@ -322,13 +322,13 @@ pub fn firework(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         }
     }
     server::set_slot(p.id, slot, Some(&s))?;
-    ctx.say("§6Your fireworks changed");
+    ctx.say("§6Updated firework rocket.");
     Ok(())
 }
 
 pub fn condense(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?;
-    let only = a.first().map(|n| items::item_id(n).ok_or_else(|| format!("There is no item called {n}"))).transpose()?;
+    let only = a.first().map(|n| items::item_id(n).ok_or_else(|| format!("Unknown item: {n}."))).transpose()?;
     let mut made = 0;
     // Nuggets first: the ingots they make may pack further.
     for (from, per, to) in CONDENSE {
@@ -355,9 +355,9 @@ pub fn condense(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         made += blocks;
     }
     if made == 0 {
-        return Err("There is nothing to pack".into());
+        return Err("No items available to condense.".into());
     }
-    ctx.say(format!("§6Packed into {}", plural(made as usize, "item")));
+    ctx.say(format!("§6Condensed into {}.", plural(made as usize, "item")));
     Ok(())
 }
 
@@ -367,13 +367,13 @@ pub fn clearinventory(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (who, rest) = if named { (a.first(), &a[1..]) } else { (None, a) };
     let targets = e.targets(ctx, who, "clearinventory")?;
     let all = rest.first().is_none_or(|w| w == "**" || w == "*");
-    let id = if all { None } else { Some(items::item_id(&rest[0]).ok_or_else(|| format!("There is no player or item called {}", rest[0]))?) };
+    let id = if all { None } else { Some(items::item_id(&rest[0]).ok_or_else(|| format!("Unknown player or item: {}.", rest[0]))?) };
     let count = rest.get(1).map_or(Ok(u32::MAX), |n| n.parse::<u32>().map_err(|_| Fail::Usage))?;
     // `**` takes what is worn as well.
     let worn = rest.first().is_some_and(|w| w == "**");
     if let Some(p) = &ctx.who {
         if e.session(&p.uuid).is_some_and(|s| s.user.clear_confirm) && !economy::confirmed(e, p, &format!("ci {}", a.join(" "))) {
-            ctx.say("§6Clear it? Type it again to do it");
+            ctx.say("§6Run the command again to confirm clearing inventory.");
             return Ok(());
         }
     }
@@ -390,7 +390,7 @@ pub fn clearinventory(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
                 }
             }
         }
-        ctx.say(format!("§6Took {} from {}", plural(n as usize, "item"), e.display(&p)));
+        ctx.say(format!("§6Cleared {} from {}.", plural(n as usize, "item"), e.display(&p)));
     }
     Ok(())
 }
@@ -400,7 +400,7 @@ pub fn clearconfirm(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let now = e.session(&p.uuid).is_some_and(|s| s.user.clear_confirm);
     let on = switch(a.first(), now)?;
     e.edit(&p.uuid, |u| u.clear_confirm = on)?;
-    ctx.say(format!("§6Asked before clearing: {}", on_off(on)));
+    ctx.say(format!("§6Clear inventory confirmation: {}", on_off(on)));
     Ok(())
 }
 
@@ -460,24 +460,24 @@ pub fn stonecutter(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
 
 pub fn disposal(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?;
-    Ok(server::open_disposal(p.id, &panels::title(p, "Throw away", 4), 4)?)
+    Ok(server::open_disposal(p.id, &panels::title(p, "Disposal", 4), 4)?)
 }
 
 // ----- tools and blocks with powers -----
 
 pub fn powertool(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?;
-    let id = p.held_item.as_ref().ok_or("Hold the item it should be")?.id.clone();
+    let id = p.held_item.as_ref().ok_or("Hold an item to bind a powertool to.")?.id.clone();
     let line = a.join(" ");
     let name = title(&id);
     let msg = e.edit(&p.uuid, |u| match line.as_str() {
         "" | "d:" => match u.powertools.remove(&id) {
-            Some(_) => format!("§6{name} runs nothing any more"),
-            None => format!("§6{name} runs nothing"),
+            Some(_) => format!("§6Cleared powertool commands from {name}."),
+            None => format!("§6No powertool commands bound to {name}."),
         },
         "l:" => match u.powertools.get(&id) {
-            Some(l) => format!("§6{name} runs: §f/{}", l.join("§7, §f/")),
-            None => format!("§6{name} runs nothing"),
+            Some(l) => format!("§6{name} powertool commands: §f/{}", l.join("§7, §f/")),
+            None => format!("§6No powertool commands bound to {name}."),
         },
         l => {
             let list = u.powertools.entry(id.clone()).or_default();
@@ -485,7 +485,7 @@ pub fn powertool(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
                 Some(more) => list.push(more.trim_start_matches('/').to_string()),
                 None => *list = vec![l.trim_start_matches('/').to_string()],
             }
-            format!("§6{name} runs §f/{}§6 when you use it", list.join("§7, §f/"))
+            format!("§6Bound §f/{}§6 to {name}.", list.join("§7, §f/"))
         }
     })?;
     ctx.say(msg);
@@ -506,14 +506,14 @@ pub fn unlimited(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let msg = match a.first().map(String::as_str) {
         None | Some("list") => {
             let l = e.user(&p.uuid)?.map(|u| u.unlimited).unwrap_or_default();
-            if l.is_empty() { "§6Nothing is unlimited".into() } else { format!("§6Unlimited: §f{}", l.iter().map(|i| title(i)).collect::<Vec<_>>().join(", ")) }
+            if l.is_empty() { "§6No unlimited items set.".into() } else { format!("§6Unlimited: §f{}", l.iter().map(|i| title(i)).collect::<Vec<_>>().join(", ")) }
         }
         Some("clear") => {
             e.edit(&p.uuid, |u| u.unlimited.clear())?;
-            "§6Nothing is unlimited any more".into()
+            "§6Cleared all unlimited items.".into()
         }
         Some(n) => {
-            let id = if n == "hand" { p.held_item.as_ref().ok_or("You hold nothing")?.id.clone() } else { items::item_id(n).ok_or_else(|| format!("There is no item called {n}"))? };
+            let id = if n == "hand" { p.held_item.as_ref().ok_or("You aren't holding an item.")?.id.clone() } else { items::item_id(n).ok_or_else(|| format!("Unknown item: {n}."))? };
             // A refill comes back as a plain item, so a shulker box or a map would copy nothing.
             let on = e.edit(&p.uuid, |u| if u.unlimited.remove(&id) { false } else { u.unlimited.insert(id.clone()) })?;
             format!("§6Unlimited {}: {}", title(&id), on_off(on))

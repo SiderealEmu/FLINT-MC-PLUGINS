@@ -130,10 +130,10 @@ pub fn placed_of(stack: &ItemStack) -> Option<Placed> {
 
 pub fn schematic_item(p: &Placed) -> ItemStack {
     let mut s = ItemStack::new(SCHEMATIC, 1).components(&format!("{{\"minecraft:custom_data\":{{{DATA}:\"{}\"}}}}", encode_placed(p)));
-    let mut lore = vec![format!("§7Build: §f{}", p.name)];
+    let mut lore = vec![format!("§7Schematic: §f{}", p.name)];
     match p.at {
-        Some((_, a)) => lore.push(format!("§7At §f{} {} {}§7, turned §f{}°", a.x, a.y, a.z, p.turns as u32 * 90)),
-        None => lore.push("§8Use it on a block to set where it goes".into()),
+        Some((_, a)) => lore.push(format!("§7Position: §f{} {} {}§7 ({}°)", a.x, a.y, a.z, p.turns as u32 * 90)),
+        None => lore.push("§8Right-click a block to set placement".into()),
     }
     s.lore = lore;
     s
@@ -157,7 +157,7 @@ pub fn quill_on(c: &mut Create, player: &Player, pos: BlockPos) {
         (Some(a), None) if a.0 == k.0 => {
             sel.1 = Some(k);
             let (lo, hi) = bounds(a.1, k.1);
-            player.send_action_bar(&format!("§6Schematic and Quill§7: {}x{}x{} selected; use it in the air to save", hi.x - lo.x + 1, hi.y - lo.y + 1, hi.z - lo.z + 1));
+            player.send_action_bar(&format!("§6Schematic and Quill§7: {}x{}x{} selected (right-click in air to save)", hi.x - lo.x + 1, hi.y - lo.y + 1, hi.z - lo.z + 1));
         }
         _ => {
             *sel = (Some(k), None);
@@ -178,10 +178,10 @@ pub fn quill_air(c: &mut Create, player: &Player) {
         return;
     }
     if !matches!(c.quills.get(&player.id), Some((Some(_), Some(_)))) {
-        player.send_action_bar("§6Schematic and Quill§7: use it on two blocks first");
+        player.send_action_bar("§6Schematic and Quill§7: select two corners first");
         return;
     }
-    let f = Form::input("Save Schematic").text("Name", "my build", "").submit("Save");
+    let f = Form::input("Save Schematic").text("Name", "My Build", "").submit("Save");
     if let Ok(id) = panels::show_form(player, &f) {
         c.quill_forms.insert(id, ());
     }
@@ -191,12 +191,12 @@ pub fn quill_air(c: &mut Create, player: &Player) {
 pub fn save_selection(c: &mut Create, player: &Player, name: &str) -> Result<usize, String> {
     let name = clean_name(name);
     if name.is_empty() {
-        return Err("Give it a name.".into());
+        return Err("Enter a schematic name.".into());
     }
     let Some((Some(a), Some(b))) = c.quills.get(&player.id).copied() else { return Err("Select two corners first.".into()) };
     let (lo, hi) = bounds(a.1, b.1);
     if hi.x - lo.x >= MAX || hi.y - lo.y >= MAX || hi.z - lo.z >= MAX {
-        return Err(format!("At most {MAX} blocks each way."));
+        return Err(format!("Selection exceeds the {MAX}-block limit on one or more axes."));
     }
     let mut build = Build { size: Pos::new(hi.x - lo.x + 1, hi.y - lo.y + 1, hi.z - lo.z + 1), blocks: Vec::new() };
     for y in lo.y..=hi.y {
@@ -222,11 +222,11 @@ pub fn table(c: &mut Create, player: &Player) -> bool {
     }
     let list = names(&player.uuid);
     if list.is_empty() {
-        player.send_action_bar("§6Schematic Table§7: save a build with the schematic and quill first");
+        player.send_action_bar("§6Schematic Table§7: no saved schematics yet (use a Schematic and Quill first)");
         return true;
     }
     let refs: Vec<&str> = list.iter().map(|s| s.as_str()).collect();
-    let f = Form::input("Schematic Table").dropdown("Build", &refs, 0).submit("Write");
+    let f = Form::input("Schematic Table").dropdown("Schematic", &refs, 0).submit("Write");
     if let Ok(id) = panels::show_form(player, &f) {
         c.table_forms.insert(id, list);
     }
@@ -260,7 +260,7 @@ pub fn deploy(player: &Player, pos: BlockPos, face: Direction) -> bool {
     p.at = Some((k.0, at));
     let Some(slot) = held_slot(player) else { return false };
     let _ = server::set_slot(player.id, slot, Some(&schematic_item(&p)));
-    player.send_action_bar(&format!("§6Schematic§7: {} set at {} {} {}", p.name, at.x, at.y, at.z));
+    player.send_action_bar(&format!("§6Schematic§7: placed {} at {} {} {}", p.name, at.x, at.y, at.z));
     true
 }
 
@@ -376,11 +376,11 @@ pub fn use_cannon(c: &mut Create, player: &Player, k: Key) -> bool {
         Some(SCHEMATIC) => {
             let Some(p) = held.as_ref().and_then(placed_of) else { return true };
             if p.at.is_none() {
-                player.send_action_bar("§6Schematicannon§7: set where the schematic goes first (use it on a block)");
+                player.send_action_bar("§6Schematicannon§7: set a placement position first (right-click a block)");
                 return true;
             }
             if m.schematic.is_some() {
-                player.send_action_bar("§6Schematicannon§7: it already has a schematic (sneak with an empty hand to take it out)");
+                player.send_action_bar("§6Schematicannon§7: already loaded (sneak-click with an empty hand to unload)");
                 return true;
             }
             if let Some(slot) = held_slot(player) {
@@ -390,7 +390,7 @@ pub fn use_cannon(c: &mut Create, player: &Player, k: Key) -> bool {
             m.next = 0;
             m.placed = 0;
             m.running = false;
-            player.send_action_bar("§6Schematicannon§7: loaded; use it with an empty hand to start");
+            player.send_action_bar("§6Schematicannon§7: loaded (right-click with an empty hand to start)");
         }
         Some("minecraft:gunpowder") => {
             let n = if player.sneaking { held.as_ref().map(|s| s.count).unwrap_or(1) as u32 } else { 1 };

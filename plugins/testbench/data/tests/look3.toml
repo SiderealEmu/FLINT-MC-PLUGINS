@@ -1,10 +1,10 @@
-name = "Wool row"
-about = "Do turning blocks show?"
+name = "Rotating Display Entities"
+about = "Check block and item display rotation"
 look = """
-Stand on open ground. The test builds a strip 24 blocks long to your east, in place of what is there. Look at it from the south side.
-Over each wool a small plank block should float, in the middle and not touching it. All but the blue, purple and white one should turn.
+Stand on open ground. This test places a 24-block strip to the east (overwriting existing blocks). View it from the south side.
+A small floating dark oak plank block should hover centered above each wool block. All except blue, purple, and white should rotate.
 """
-answers = ["All right", "Not there", "Wrong place", "Does not move right"]
+answers = ["Looks good", "Missing", "Wrong position", "Broken movement"]
 start = [
   "forceload add ~-1 ~-1 ~22 ~4",
   "kill @e[tag=look3]",
@@ -48,25 +48,25 @@ run = ["execute as @e[tag=l3_t20] at @s run tp @s ~ ~ ~ ~45 0"]
 
 [[ask]]
 name = "Red"
-about = "Turns twice a second"
+about = "Rotates twice per second"
 [[ask]]
 name = "Orange"
-about = "Turns all the time"
+about = "Rotates continuously"
 [[ask]]
 name = "Yellow"
-about = "Turns all the time"
+about = "Rotates continuously"
 [[ask]]
 name = "Green"
-about = "Turns fast"
+about = "Rotates quickly"
 [[ask]]
 name = "Blue"
-about = "Tilted, stands still"
+about = "Tilted and stationary"
 [[ask]]
 name = "Purple"
-about = "Turns round to face you"
+about = "Rotates horizontally to face you"
 [[ask]]
 name = "White"
-about = "Faces you, also from above"
+about = "Always faces you (including vertically)"
 [[ask]]
 name = "Black"
-about = "Turns, like a ship's blocks"
+about = "Rotates smoothly (block display)"

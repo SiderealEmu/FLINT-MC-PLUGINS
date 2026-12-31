@@ -76,22 +76,22 @@ const REGEN: (&str, u32) = ("minecraft:regeneration", 5);
 
 pub const DISHES: &[Dish] = &[
     dish!("roasted_corn" "Roasted Corn" (6, 7.2) [] None, true 1 ["homegrown:corn"] "Mind your teeth"),
-    dish!("popcorn" "Popcorn" (4, 2.0) [("minecraft:jump_boost", 20)] None, false 2 ["homegrown:roasted_corn", "minecraft:paper", "minecraft:sugar"] "It makes you hop too"),
+    dish!("popcorn" "Popcorn" (4, 2.0) [("minecraft:jump_boost", 20)] None, false 2 ["homegrown:roasted_corn", "minecraft:paper", "minecraft:sugar"] "Gives a little extra bounce"),
     dish!("corn_bread" "Corn Bread" (7, 8.4) [] None, false 2 ["homegrown:corn", "homegrown:corn", "minecraft:wheat", "minecraft:egg"] "Better than plain bread"),
-    dish!("kale_chips" "Kale Chips" (5, 6.0) [] None, true 1 ["homegrown:kale"] "Quite good, really"),
-    dish!("garden_salad" "Garden Salad" (8, 9.6) [REGEN] BOWL, false 1 ["homegrown:lettuce", "homegrown:tomato", "homegrown:cucumber", "minecraft:bowl"] "Heals a little"),
-    dish!("tomato_soup" "Tomato Soup" (7, 8.4) [REGEN] BOWL, false 1 ["homegrown:tomato", "homegrown:tomato", "homegrown:onion", "minecraft:bowl"] "Heals a little"),
+    dish!("kale_chips" "Kale Chips" (5, 6.0) [] None, true 1 ["homegrown:kale"] "Surprisingly good"),
+    dish!("garden_salad" "Garden Salad" (8, 9.6) [REGEN] BOWL, false 1 ["homegrown:lettuce", "homegrown:tomato", "homegrown:cucumber", "minecraft:bowl"] "Restores a bit of health"),
+    dish!("tomato_soup" "Tomato Soup" (7, 8.4) [REGEN] BOWL, false 1 ["homegrown:tomato", "homegrown:tomato", "homegrown:onion", "minecraft:bowl"] "Restores a bit of health"),
     dish!("onion_soup" "Onion Soup" (8, 9.6) [("minecraft:resistance", 15)] BOWL, false 1 ["homegrown:onion", "homegrown:onion", "minecraft:bread", "minecraft:bowl"] "Keeps everyone at a distance"),
-    dish!("leek_soup" "Leek and Potato Soup" (9, 12.0) [("minecraft:resistance", 20)] BOWL, false 1 ["homegrown:leek", "homegrown:leek", "minecraft:baked_potato", "minecraft:bowl"] "Warm from the inside"),
+    dish!("leek_soup" "Leek and Potato Soup" (9, 12.0) [("minecraft:resistance", 20)] BOWL, false 1 ["homegrown:leek", "homegrown:leek", "minecraft:baked_potato", "minecraft:bowl"] "Hearty and warming"),
     dish!("chili_stew" "Chili Stew" (10, 13.0) [("minecraft:fire_resistance", 60)] BOWL, false 1 ["homegrown:chili", "homegrown:tomato", "homegrown:onion", "minecraft:cooked_beef", "minecraft:bowl"] "After this, lava is nothing"),
     dish!("rice_bowl" "Bowl of Rice" (6, 7.2) [] BOWL, false 1 ["homegrown:cooked_rice", "homegrown:cooked_rice", "minecraft:bowl"] "Goes with everything"),
-    dish!("sushi" "Sushi" (6, 8.0) [("minecraft:dolphins_grace", 20)] None, false 4 ["homegrown:cooked_rice", "homegrown:cooked_rice", "homegrown:cucumber", "minecraft:salmon", "minecraft:dried_kelp"] "Swim like what is in it"),
-    dish!("stuffed_eggplant" "Stuffed Eggplant" (10, 14.0) [] None, false 1 ["homegrown:eggplant", "homegrown:tomato", "homegrown:onion", "minecraft:cooked_mutton"] "A whole meal"),
-    dish!("cabbage_rolls" "Cabbage Rolls" (9, 12.0) [("minecraft:strength", 20)] None, false 2 ["homegrown:cabbage", "homegrown:cooked_rice", "minecraft:cooked_porkchop"] "Gives strength"),
+    dish!("sushi" "Sushi" (6, 8.0) [("minecraft:dolphins_grace", 20)] None, false 4 ["homegrown:cooked_rice", "homegrown:cooked_rice", "homegrown:cucumber", "minecraft:salmon", "minecraft:dried_kelp"] "Swim like a salmon"),
+    dish!("stuffed_eggplant" "Stuffed Eggplant" (10, 14.0) [] None, false 1 ["homegrown:eggplant", "homegrown:tomato", "homegrown:onion", "minecraft:cooked_mutton"] "A hearty meal"),
+    dish!("cabbage_rolls" "Cabbage Rolls" (9, 12.0) [("minecraft:strength", 20)] None, false 2 ["homegrown:cabbage", "homegrown:cooked_rice", "minecraft:cooked_porkchop"] "Grants Strength"),
     dish!("pizza" "Pizza" (12, 16.0) [] None, false 1 ["homegrown:tomato", "homegrown:tomato", "homegrown:chili", "minecraft:milk_bucket", "minecraft:bread"] "No pineapple"),
     dish!("strawberry_toast" "Strawberry Toast" (7, 6.0) [("minecraft:speed", 15)] None, false 1 ["homegrown:strawberry", "homegrown:strawberry", "minecraft:sugar", "minecraft:bread"] "A quick breakfast"),
     dish!("strawberry_tart" "Strawberry Tart" (8, 6.0) [REGEN] None, false 1 ["homegrown:strawberry", "homegrown:strawberry", "minecraft:sugar", "minecraft:egg", "minecraft:wheat"] "Worth waiting for spring"),
-    dish!("grape_juice" "Grape Juice" (5, 4.0) [("minecraft:absorption", 30)] Some("minecraft:glass_bottle"), false 1 ["homegrown:grapes", "homegrown:grapes", "minecraft:glass_bottle"] "Two hearts more, for a while"),
+    dish!("grape_juice" "Grape Juice" (5, 4.0) [("minecraft:absorption", 30)] Some("minecraft:glass_bottle"), false 1 ["homegrown:grapes", "homegrown:grapes", "minecraft:glass_bottle"] "Grants two bonus hearts temporarily"),
     dish!("coffee" "Coffee" (1, 1.0) [("minecraft:speed", 120), ("minecraft:haste", 120)] BOWL, false 1 ["homegrown:coffee_beans", "homegrown:coffee_beans", "minecraft:water_bucket", "minecraft:bowl"] "Faster feet, faster hands"),
 ];
 
@@ -182,8 +182,8 @@ pub fn content() -> Content {
         )
         .block(CustomBlock::new("sprinkler", "Sprinkler", pic!("sprinkler")).material(BlockMaterial::Metal).hardness(1.5).shape(BlockShape::Rod).model("sprinkler"))
         .block(CustomBlock::new("greenhouse_glass", "Greenhouse Glass", pic!("greenhouse_glass")).material(BlockMaterial::Metal).hardness(0.6).see_through())
-        .item(CustomItem::new("compost", "Compost", pic!("compost")).description("Use it on farmland or a crop:\nthe soil is as new, and gives more\nfor three harvests."))
-        .item(CustomItem::new("almanac", "Farmer's Almanac", pic!("almanac")).max_stack(1).description("Tells what grows when and where.\nUse it on a crop to see how it does."))
+        .item(CustomItem::new("compost", "Compost", pic!("compost")).description("Use on farmland or a crop to\nrestore depleted soil and add\n+1 yield for three harvests."))
+        .item(CustomItem::new("almanac", "Farmer's Almanac", pic!("almanac")).max_stack(1).description("Shows what grows in each season and climate.\nUse on a crop or Weather Glass to inspect it."))
         .item(CustomItem::new("cooked_rice", "Cooked Rice", pic!("rice")).food(FoodSpec::new(3, 3.6)))
         .item(CustomItem::new("coffee_beans", "Roasted Coffee Beans", pic!("coffee_beans")));
 

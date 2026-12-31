@@ -1,9 +1,9 @@
 [[lesson]]
-name = "Homes and visits"
-about = "Go home, or go to a friend"
+name = "Homes & Teleports"
+about = "Set homes and teleport to other players"
 [[lesson.step]]
 scene = "essentials_home"
-text = "Type /sethome where you live. From then on /home brings you back from anywhere."
+text = "Run /sethome at your base. Afterwards, use /home to teleport back from anywhere."
 [[lesson.step]]
 scene = "essentials_tpa"
-text = "/tpa and a name asks a player if you may come. They say yes with /tpaccept."
+text = "Run /tpa <player> to request a teleport to another player. They can accept with /tpaccept."

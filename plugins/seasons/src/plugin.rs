@@ -328,13 +328,13 @@ impl Seasons {
 
     fn about(&self, to: &CommandSender) {
         let m = self.moment();
-        self.say(to, &format!("{}, day {} of {}, year {}", color(&m), m.day, m.days, m.year));
+        self.say(to, &format!("{} §7- Day {}/{}, Year {}", color(&m), m.day, m.days, m.year));
         let next = Season::ALL[(m.season as usize + 1) % 4];
         let left = m.days - m.day + 1;
-        self.say(to, &format!("§7{}{} comes in {left} {}.", next.color().to_string() + next.name(), "§7", if left == 1 { "day" } else { "days" }));
+        self.say(to, &format!("§7{}{} begins in {left} {}.", next.color().to_string() + next.name(), "§7", if left == 1 { "day" } else { "days" }));
         if let CommandSender::Player(p) = to {
             let has = p.dimension() == Dimension::Overworld && self.by_id.contains_key(server::biome(p.block_pos()).as_str());
-            self.say(to, if has { "§7This land has seasons." } else { "§7This land is the same all year." });
+            self.say(to, if has { "§7This biome experiences seasons." } else { "§7This biome does not change with the seasons." });
         }
     }
 
@@ -404,8 +404,8 @@ impl Plugin for Seasons {
         if here.is_empty() {
             warn!("no biome of this world has seasons");
         }
-        server::register_permission(&PermissionSpec { node: SET.into(), description: "Set the season".into(), default_level: 2 })?;
-        Command::new("season").alias("seasons").description("What season it is").usage("/season [next | set <spring | summer | autumn | winter> [percent]]").register()?;
+        server::register_permission(&PermissionSpec { node: SET.into(), description: "Change the current season".into(), default_level: 2 })?;
+        Command::new("season").alias("seasons").description("Check or change the current season").usage("/season [next | set <spring | summer | autumn | winter> [percent]]").register()?;
         let mut s = Seasons {
             looks: 0,
             ticks: ticks + calendar::since(was, day),
@@ -519,7 +519,7 @@ impl Plugin for Seasons {
         if let CommandSender::Player(p) = &sender
             && !p.has_permission(SET)
         {
-            p.send_message("§cYou may not change the season.");
+            p.send_message("§cYou don't have permission to change the season.");
             return Outcome::Allow;
         }
         let m = self.moment();

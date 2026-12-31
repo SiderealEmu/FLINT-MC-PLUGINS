@@ -136,7 +136,7 @@ impl Plugin for Relish {
                 }
             }
         }
-        Command::new("relish").description("How well fed you are, and the signs on your hunger bar").usage("/relish [on | off]").register()?;
+        Command::new("relish").description("Check hunger/saturation stats or toggle HUD overlays").usage("/relish [on | off]").register()?;
         if cfg.bars {
             server::schedule(EVERY, EVERY);
         }
@@ -170,18 +170,18 @@ impl Plugin for Relish {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let CommandSender::Player(p) = sender else {
-            server::reply("Only players eat");
+            server::reply("Only players can use /relish.");
             return Outcome::Allow;
         };
         match args.first().map(String::as_str) {
             None => {
                 if let Some(b) = belly(&p) {
-                    server::reply(&format!("§7Hunger §f{}§7 of 10, saturation §f{}§7, health §f{}§7 of {}", signs(b.food as f32), signs(b.saturation), signs(p.health), signs(p.max_health)));
+                    server::reply(&format!("§7Hunger: §f{}/10 §7| Saturation: §f{} §7| Health: §f{}/{}", signs(b.food as f32), signs(b.saturation), signs(p.health), signs(p.max_health)));
                 }
             }
-            Some("on" | "off") if !self.cfg.bars => server::refuse("The signs on the hunger bar are switched off on this server"),
+            Some("on" | "off") if !self.cfg.bars => server::refuse("HUD overlays are disabled on this server."),
             Some(word @ ("on" | "off")) => match self.switch(&p, word == "on") {
-                Ok(()) => server::reply(if word == "on" { "Your hunger bar shows saturation and what food gives" } else { "Your hunger bar looks as the game made it" }),
+                Ok(()) => server::reply(if word == "on" { "HUD overlays enabled." } else { "HUD overlays disabled." }),
                 Err(e) => server::refuse(&e),
             },
             Some(_) => server::refuse("/relish [on | off]"),

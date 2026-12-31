@@ -7,19 +7,19 @@ use flint_plugin::prelude::*;
 pub fn all() -> Vec<Feat> {
     let feat = Feat::new;
     vec![
-        Feat::tab("broadside:ensign", "Broadside", "Other people have ships too"),
-        feat("sails", "root", "minecraft:spyglass", "Sail Ho", "Come near a ship with a crew of her own"),
-        feat("captain", "sails", "minecraft:writable_book", "Permission to Come Aboard", "Speak to the captain of a ship"),
-        feat("bones", "sails", "minecraft:bone", "No Stomach for It", "Beat a sailor of the Pale Fleet"),
-        feat("ensign", "bones", "broadside:ensign", "Lower Your Colours", "Take the ensign of a captain of the Pale Fleet"),
-        feat("reward", "ensign", "minecraft:emerald", "Services Rendered", "Hand an ensign over to a captain"),
-        feat("aid", "captain", "minecraft:shield", "In the Nick of Time", "Help a ship against the Pale Fleet and see her win").goal(),
-        feat("escort", "captain", "minecraft:lead", "Safety in Numbers", "Have a navy ship sail with you"),
+        Feat::tab("broadside:ensign", "Broadside", "Naval encounters and sea battles"),
+        feat("sails", "root", "minecraft:spyglass", "Sail Ho", "Approach a crewed ship at sea"),
+        feat("captain", "sails", "minecraft:writable_book", "Permission to Come Aboard", "Speak with a friendly ship's captain"),
+        feat("bones", "sails", "minecraft:bone", "Dead Men Tell No Tales", "Defeat a sailor of the Pale Fleet"),
+        feat("ensign", "bones", "broadside:ensign", "Strike the Colors", "Claim an ensign from a Pale Fleet captain"),
+        feat("reward", "ensign", "minecraft:emerald", "Services Rendered", "Turn in a Pale Ensign to a captain"),
+        feat("aid", "captain", "minecraft:shield", "In the Nick of Time", "Help a friendly vessel defeat the Pale Fleet").goal(),
+        feat("escort", "captain", "minecraft:lead", "Safety in Numbers", "Hire a navy vessel as an escort"),
         feat("sunk", "bones", "minecraft:heart_of_the_sea", "Down She Goes", "Sink a ship of the Pale Fleet").goal(),
-        feat("prize", "bones", "tidewright:helm", "Finders, Keepers", "Beat a whole crew and take the wheel of their ship").goal(),
-        feat("lady", "sunk", "powderkeg:cannon", "Farewell, Pale Lady", "Beat the Pale Admiral").challenge(),
-        feat("pirate", "captain", "minecraft:iron_sword", "Wrong Side of the Law", "Have the crew of a good ship turn on you").hidden(),
-        feat("all", "sails", "minecraft:filled_map", "Ship Spotter", "Come near every kind of ship there is").goal().steps(CLASSES.iter().map(|c| c.id)),
+        feat("prize", "bones", "tidewright:helm", "Prize Vessel", "Clear a ship's crew and claim the helm").goal(),
+        feat("lady", "sunk", "powderkeg:cannon", "Farewell, Pale Lady", "Defeat the Pale Admiral").challenge(),
+        feat("pirate", "captain", "minecraft:iron_sword", "Wrong Side of the Law", "Provoke a friendly crew into opening fire").hidden(),
+        feat("all", "sails", "minecraft:filled_map", "Ship Spotter", "Encounter every class of vessel").goal().steps(CLASSES.iter().map(|c| c.id)),
     ]
 }
 

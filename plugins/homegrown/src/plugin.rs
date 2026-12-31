@@ -233,7 +233,7 @@ impl Homegrown {
         if let Some((s, _)) = soil
             && s.wear >= 3
         {
-            p.send_action_bar(&format!("§eThis soil is tired of {}. Plant something else, or work in compost.", crop.name.to_lowercase()));
+            p.send_action_bar(&format!("§eThis soil is depleted from {}. Rotate crops or apply compost.", crop.name.to_lowercase()));
             if s.wear >= soil::MOST {
                 feats::give(p, "homegrown:tired");
             }
@@ -523,7 +523,7 @@ impl Homegrown {
                     return false;
                 }
                 if !self.ground.feed(ground, server::game_time()) {
-                    p.send_action_bar("§7This soil has plenty of compost.");
+                    p.send_action_bar("§7This soil is already composted.");
                 } else {
                     if p.game_mode != GameMode::Creative {
                         server::take_item(p.id, COMPOST, 1);
@@ -531,7 +531,7 @@ impl Homegrown {
                     let _ = server::swing_arm(p.id, Hand::MainHand);
                     particles("minecraft:composter", ground.center().offset(0.0, 0.7, 0.0), 12, 0.4);
                     server::play_sound("minecraft:item.bone_meal.use", ground.center(), 1.0, 0.8, None);
-                    p.send_action_bar("§aThe soil is as good as new.");
+                    p.send_action_bar("§aSoil restored and fertilized.");
                     feats::give(p, "homegrown:compost");
                 }
                 return true;
@@ -574,12 +574,12 @@ impl Homegrown {
 /// What a look at a greenhouse found, in a line.
 pub fn tell(found: &Found) -> String {
     match found {
-        Found::Good { warm: true, .. } => "§aThis greenhouse is closed and warm: everything grows in here.".into(),
-        Found::Good { .. } => "§aThis greenhouse is closed. (Chilies and coffee want a fire in here while it is cold outside.)".into(),
-        Found::Leaks(p) => format!("§eNo greenhouse: it is open at {} {} {}.", p.x, p.y, p.z),
-        Found::TooLarge => "§eNo greenhouse: the room is too large, or open to a cave.".into(),
-        Found::Dark(share) => format!("§eNo greenhouse yet: {:.0}% of the ceiling is glass, and it takes half.", share * 100.0),
-        Found::NoSky => "§eNo greenhouse: no daylight comes through the glass.".into(),
+        Found::Good { warm: true, .. } => "§aGreenhouse sealed and heated — all crops can grow here.".into(),
+        Found::Good { .. } => "§aGreenhouse sealed. Add a heat source for chilies and coffee in cold weather.".into(),
+        Found::Leaks(p) => format!("§eGreenhouse not sealed: leak at {} {} {}.", p.x, p.y, p.z),
+        Found::TooLarge => "§eGreenhouse invalid: room is too large or open to a cave.".into(),
+        Found::Dark(share) => format!("§eGreenhouse needs more glass: {:.0}% of the ceiling is glass (requires 50%).", share * 100.0),
+        Found::NoSky => "§eGreenhouse invalid: ceiling glass has no skylight.".into(),
     }
 }
 
@@ -587,7 +587,7 @@ pub fn tell(found: &Found) -> String {
 pub fn time_and_land(season: Option<Season>, climate: Climate) -> String {
     match season {
         Some(s) => s.name().to_string(),
-        None => format!("{} land without seasons", climate.name()),
+        None => format!("{} climate (no seasons)", climate.name()),
     }
 }
 
@@ -602,7 +602,7 @@ impl Plugin for Homegrown {
             ChangeRule::after(["minecraft:melon", "minecraft:pumpkin"]).caused_by([BlockCause::RandomTick]),
         ])?;
         server::follow_blocks(&[WEATHER_GLASS, SPRINKLER], false)?;
-        Command::new("crops").description("The farmer's almanac: what grows when and where").usage("/crops").register()?;
+        Command::new("crops").description("Open the Farmer's Almanac").usage("/crops").register()?;
         server::schedule(BEAT, BEAT);
         let mut me = Homegrown {
             cfg,
@@ -723,13 +723,13 @@ impl Plugin for Homegrown {
             if id_of(&block) == SPRINKLER {
                 feats::give(&player, "homegrown:sprinkler");
                 if !Self::has_water(pos) {
-                    player.send_action_bar("§eA sprinkler needs water beside or below it.");
+                    player.send_action_bar("§eSprinkler needs water adjacent to or below it.");
                 }
             }
             return Outcome::Allow;
         };
         if crop.is_own() && player.game_mode != GameMode::Creative && id_of(&server::get_block(pos.offset(0, -1, 0))) == "minecraft:grass_block" {
-            player.send_action_bar("§eSeeds want farmland: till the ground with a hoe first.");
+            player.send_action_bar("§eTill the ground with a hoe before planting seeds.");
             return Outcome::Cancel;
         }
         if let Some(why) = self.judge(pos, crop).why() {
@@ -826,7 +826,7 @@ impl Plugin for Homegrown {
     fn on_command(&mut self, sender: CommandSender, _command: String, _args: Vec<String>) -> Outcome {
         match sender {
             CommandSender::Player(p) => self.show(&p, Page::Ours),
-            _ => server::reply(&format!("{} crops, {} greenhouses in play, {}.", CROPS.len(), self.houses.len(), self.sky.season().map_or("no seasons", |s| s.name()))),
+            _ => server::reply(&format!("{} crops, {} active greenhouses, season: {}.", CROPS.len(), self.houses.len(), self.sky.season().map_or("no seasons", |s| s.name()))),
         }
         Outcome::Allow
     }

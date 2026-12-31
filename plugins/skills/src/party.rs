@@ -128,14 +128,14 @@ fn good_name(n: &str) -> bool {
 }
 
 const HELP: &[&str] = &[
-    "§6§lParties",
-    "§e/party create <name> [password] §7start a party",
-    "§e/party invite <player> §7- §e/party accept §7ask someone in, or say yes",
-    "§e/party join <party> [password] §7- §e/party leave",
-    "§e/party info §7who is in it",
-    "§e/party chat §7talk to your party only; §e/p <message> §7once",
-    "§e/ptp <player> §7ask to teleport to a member; §e/ptp accept",
-    "§7Leaders: §e/party kick|owner <player>§7, §eshare§7, §elock§7, §eunlock§7, §epassword <word>§7, §edisband",
+    "§6§lParty Commands",
+    "§e/party create <name> [password] §7- Create a party",
+    "§e/party invite <player> §7| §e/party accept §7- Invite a player or accept an invite",
+    "§e/party join <party> [password] §7| §e/party leave §7- Join or leave a party",
+    "§e/party info §7- Show party members and settings",
+    "§e/party chat §7- Toggle party chat  §e/p <message> §7- Send one party message",
+    "§e/ptp <player> §7| §e/ptp accept §7- Request or accept a party teleport",
+    "§7Leader: §e/party kick|owner <player>§7, §eshare§7, §elock§7, §eunlock§7, §epassword [pass]§7, §edisband",
 ];
 
 impl Skills {
@@ -153,7 +153,7 @@ impl Skills {
 
     fn join_party(&mut self, p: &Player, i: usize) {
         if self.parties.at(&p.uuid).is_some() {
-            return p.send_message("§cYou are in a party already. §7/party leave");
+            return p.send_message("§cYou're already in a party. §7Use /party leave first.");
         }
         if self.parties.list[i].members.len() >= self.cfg.party_max {
             return p.send_message("§cThat party is full.");
@@ -176,7 +176,7 @@ impl Skills {
         party.members.remove(m);
         party.save();
         if let (0, Some(next)) = (m, party.members.first()) {
-            party.tell(&format!("§e{} leads the party now.", next.1));
+            party.tell(&format!("§e{} is now the party leader.", next.1));
         }
         if party.members.is_empty() {
             self.parties.list.remove(i);
@@ -193,24 +193,24 @@ impl Skills {
         match (sub.as_str(), arg) {
             ("" | "info", _) if mine.is_some() => {
                 let party = &self.parties.list[mine.unwrap()];
-                p.send_message(&format!("§6§l{} §7({} of {})", party.name, party.members.len(), self.cfg.party_max));
+                p.send_message(&format!("§6§l{} §7({}/{})", party.name, party.members.len(), self.cfg.party_max));
                 let names: Vec<String> = party
                     .members
                     .iter()
                     .enumerate()
-                    .map(|(i, (u, n))| format!("{}{n}{}", if server::player_by_uuid(u).is_some() { "§a" } else { "§8" }, if i == 0 { " §6(leader)" } else { "" }))
+                    .map(|(i, (u, n))| format!("{}{n}{}", if server::player_by_uuid(u).is_some() { "§a" } else { "§8" }, if i == 0 { " §6(Leader)" } else { "" }))
                     .collect();
                 p.send_message(&names.join("§7, "));
-                p.send_message(&format!("§7Shares experience: §f{}§7. Locked: §f{}§7.", yes(party.share), yes(party.locked)));
+                p.send_message(&format!("§7XP Sharing: §f{} §8| §7Locked: §f{}", yes(party.share), yes(party.locked)));
             }
             ("" | "help" | "?", _) => HELP.iter().for_each(|l| p.send_message(l)),
             ("create", Some(name)) => {
                 if mine.is_some() {
-                    p.send_message("§cYou are in a party already. §7/party leave");
+                    p.send_message("§cYou're already in a party. §7Use /party leave first.");
                 } else if !good_name(name) {
-                    p.send_message("§cA party's name has 2 to 16 letters, digits, - or _.");
+                    p.send_message("§cParty names must be 2-16 characters (letters, numbers, - or _).");
                 } else if self.parties.list.iter().any(|x| x.name.eq_ignore_ascii_case(name)) {
-                    p.send_message("§cThere is a party with that name.");
+                    p.send_message("§cA party with that name already exists.");
                 } else {
                     let party = Party {
                         name: name.to_string(),
@@ -221,12 +221,12 @@ impl Skills {
                     };
                     party.save();
                     self.parties.list.push(party);
-                    p.send_message(&format!("§aYou started the party §e{name}§a. §7/party invite <player>"));
+                    p.send_message(&format!("§aCreated party §e{name}§a. §7Invite players with /party invite <player>"));
                 }
             }
             ("join", Some(name)) => {
                 let Some(i) = self.parties.list.iter().position(|x| x.name.eq_ignore_ascii_case(name)) else {
-                    p.send_message("§cThere is no such party.");
+                    p.send_message("§cParty not found.");
                     return Outcome::Allow;
                 };
                 let party = &self.parties.list[i];
@@ -235,15 +235,15 @@ impl Skills {
                 if invited || !party.locked || !party.password.is_empty() && party.password == word {
                     self.join_party(p, i);
                 } else {
-                    p.send_message("§cYou need an invitation or the password.");
+                    p.send_message("§cThis party requires an invite or password to join.");
                 }
             }
             ("accept", _) => match self.parties.invites.get(&p.uuid).and_then(|n| self.parties.list.iter().position(|x| x.name == *n)) {
                 Some(i) => self.join_party(p, i),
-                None => p.send_message("§cNobody invited you."),
+                None => p.send_message("§cYou don't have any pending party invites."),
             },
             ("create" | "join", None) => return Outcome::Cancel,
-            _ if mine.is_none() => p.send_message("§cYou are not in a party. §7/party help"),
+            _ if mine.is_none() => p.send_message("§cYou aren't in a party. §7Run /party help for commands."),
             ("leave" | "quit", _) => {
                 self.leave_party(&p.uuid, "left the party");
                 p.send_message("§eYou left the party.");
@@ -251,27 +251,27 @@ impl Skills {
             ("chat", _) => {
                 if let Some(o) = self.players.get_mut(&p.id) {
                     o.party_chat = !o.party_chat;
-                    p.send_message(if o.party_chat { "§aOnly your party hears you now." } else { "§aEveryone hears you again." });
+                    p.send_message(if o.party_chat { "§aParty chat enabled." } else { "§aParty chat disabled." });
                 }
             }
             ("invite", Some(name)) => match server::find_player(name) {
                 Some(o) if o.id != p.id => {
                     let party = &self.parties.list[mine.unwrap()];
                     if party.members.iter().any(|m| m.0 == o.uuid) {
-                        p.send_message("§eThey are in your party already.");
+                        p.send_message("§eThat player is already in your party.");
                     } else {
-                        o.send_message(&format!("§a{} invites you to the party §e{}§a. §7/party accept", p.name, party.name));
-                        p.send_message(&format!("§aYou invited {}.", o.name));
+                        o.send_message(&format!("§a{} invited you to join §e{}§a. §7Run /party accept to join.", p.name, party.name));
+                        p.send_message(&format!("§aInvited {} to the party.", o.name));
                         self.parties.invites.insert(o.uuid, party.name.clone());
                     }
                 }
-                Some(_) => p.send_message("§eYou are here already."),
-                None => p.send_message("§cNo such player is online."),
+                Some(_) => p.send_message("§eYou can't invite yourself."),
+                None => p.send_message("§cPlayer not found or offline."),
             },
             (cmd @ ("kick" | "owner" | "share" | "lock" | "unlock" | "password" | "disband"), _) => {
                 let i = mine.unwrap();
                 if !self.parties.list[i].leads(&p.uuid) {
-                    p.send_message("§cOnly the leader can do that.");
+                    p.send_message("§cOnly the party leader can do that.");
                     return Outcome::Allow;
                 }
                 self.lead(p, i, cmd, arg);
@@ -286,18 +286,18 @@ impl Skills {
         match cmd {
             "share" => {
                 party.share = !party.share;
-                party.tell(if party.share { "§aThe party shares experience." } else { "§eThe party no longer shares experience." });
+                party.tell(if party.share { "§aParty XP sharing enabled." } else { "§eParty XP sharing disabled." });
             }
             "lock" | "unlock" => {
                 party.locked = cmd == "lock";
-                p.send_message(if party.locked { "§aJoining takes an invitation now." } else { "§aAnyone can join now." });
+                p.send_message(if party.locked { "§aParty locked (invite or password required)." } else { "§aParty unlocked (anyone can join)." });
             }
             "password" => {
                 party.password = arg.unwrap_or("").to_string();
-                p.send_message(if arg.is_some() { "§aThe password is set." } else { "§aThe password is gone." });
+                p.send_message(if arg.is_some() { "§aParty password updated." } else { "§aParty password removed." });
             }
             "disband" => {
-                party.tell("§eThe party is over.");
+                party.tell("§eThe party has been disbanded.");
                 let gone = self.parties.list.remove(i);
                 Party { members: Vec::new(), ..gone.clone() }.save();
                 for o in self.players.values_mut().filter(|o| gone.members.iter().any(|m| m.0 == o.uuid)) {
@@ -307,17 +307,17 @@ impl Skills {
             }
             _ => {
                 let Some(m) = arg.and_then(|n| party.members.iter().position(|m| m.1.eq_ignore_ascii_case(n))) else {
-                    return p.send_message("§cThey are not in your party.");
+                    return p.send_message("§cThat player isn't in your party.");
                 };
                 if m == 0 {
-                    return p.send_message("§cThat is you. §7/party leave");
+                    return p.send_message("§cYou can't target yourself. §7Use /party leave to leave.");
                 }
                 if cmd == "kick" {
                     let uuid = party.members[m].0.clone();
-                    return self.leave_party(&uuid, "was sent away");
+                    return self.leave_party(&uuid, "was kicked from the party");
                 }
                 party.members.swap(0, m);
-                party.tell(&format!("§e{} leads the party now.", party.members[0].1));
+                party.tell(&format!("§e{} is now the party leader.", party.members[0].1));
             }
         }
         self.parties.list[i].save();
@@ -332,10 +332,10 @@ impl Skills {
             match ask.and_then(|a| server::player_by_uuid(&a.0)).filter(|o| self.parties.together(&o.uuid, &p.uuid)) {
                 Some(o) => {
                     o.teleport(p.location);
-                    o.send_message(&format!("§aYou are with {}.", p.name));
+                    o.send_message(&format!("§aTeleported to {}.", p.name));
                     self.parties.last_teleport.insert(o.uuid, t);
                 }
-                None => p.send_message("§cNobody asked to come to you."),
+                None => p.send_message("§cYou don't have any pending teleport requests."),
             }
             return Outcome::Allow;
         }
@@ -343,21 +343,21 @@ impl Skills {
         match server::find_player(arg) {
             Some(o) if o.id != p.id && self.parties.together(&o.uuid, &p.uuid) => {
                 if left > 0 {
-                    p.send_message(&format!("§cYou can teleport again in §e{left}s§c."));
+                    p.send_message(&format!("§cParty teleport is on cooldown: §e{left}s§c remaining."));
                 } else {
-                    o.send_message(&format!("§a{} wants to teleport to you. §7/ptp accept", p.name));
-                    p.send_message(&format!("§aYou asked {}.", o.name));
+                    o.send_message(&format!("§a{} requested to teleport to you. §7Run /ptp accept to allow.", p.name));
+                    p.send_message(&format!("§aTeleport request sent to {}.", o.name));
                     self.parties.asks.insert(o.uuid, (p.uuid.clone(), t + 60));
                 }
             }
-            _ => p.send_message("§cNo such member of your party is online."),
+            _ => p.send_message("§cThat party member isn't online."),
         }
         Outcome::Allow
     }
 }
 
 fn yes(b: bool) -> &'static str {
-    if b { "yes" } else { "no" }
+    if b { "Yes" } else { "No" }
 }
 
 #[cfg(test)]

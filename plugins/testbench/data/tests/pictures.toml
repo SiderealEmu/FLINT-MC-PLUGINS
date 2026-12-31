@@ -1,14 +1,14 @@
-name = "Moving pictures"
-about = "Do the tutorials move?"
+name = "Tutorial Animations"
+about = "Check if tutorial images animate smoothly"
 look = """
-Opens the tutorials. Pick any lesson and watch its picture for a few seconds, then close it and use the Tests item again.
+Opens the tutorials menu. Select any lesson and watch its preview image for a few seconds, then close it and use the Tests item again.
 """
 start = ["/tutorial"]
 [[ask]]
-name = "Picture"
-about = "Is there a picture?"
-answers = ["Yes", "Empty or broken"]
+name = "Image"
+about = "Did the preview image load?"
+answers = ["Yes", "Blank or broken"]
 [[ask]]
-name = "Movement"
-about = "Does it move smoothly?"
-answers = ["Yes", "Stands still", "Jumps or flickers"]
+name = "Animation"
+about = "Did it animate smoothly?"
+answers = ["Yes", "Static / frozen", "Choppy or flickering"]

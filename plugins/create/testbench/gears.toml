@@ -1,9 +1,9 @@
 id = "gears"
-name = "Create: gears"
-about = "Water wheel, cogwheels, flywheel"
+name = "Create: Gears & Water Wheel"
+about = "Water wheel driving a gear train, flywheel, and speedometer"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-Water turns the big wheel in the glass box. It drives a row of cogwheels, a flywheel and a speedometer.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+Flowing water turns the large wheel inside the glass tank, driving a line of cogwheels, a flywheel, and a speedometer.
 """
 start = [
   "forceload add ~2 ~-4 ~13 ~5",
@@ -31,16 +31,16 @@ stop = [
 ]
 
 [[ask]]
-name = "Water wheel"
-about = "Does the wheel in the water turn?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+name = "Water Wheel"
+about = "Does the water wheel spin properly?"
+answers = ["Smoothly", "Jittery", "Not moving"]
 
 [[ask]]
 name = "Cogwheels"
-about = "Does each cogwheel turn against the one beside it, with the teeth fitting?"
-answers = ["Yes", "They turn, teeth clash", "Wrong way", "Some stand still"]
+about = "Do adjacent cogwheels spin in opposite directions with teeth meshing?"
+answers = ["Yes", "Teeth clip", "Wrong direction", "Some stuck"]
 
 [[ask]]
-name = "Speeds"
-about = "Do the two large cogwheels turn half as fast as the small ones?"
+name = "Gear Ratio"
+about = "Do the two large cogwheels spin at half the speed of the small ones?"
 answers = ["Yes", "No"]

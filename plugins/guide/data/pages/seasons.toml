@@ -1,16 +1,16 @@
 name = "Seasons"
-summary = "The year goes round, where the climate has seasons"
+summary = "Dynamic spring, summer, autumn, and winter cycles"
 about = """
-Fresh green in spring, golden and red woods in autumn, snow and frozen rivers in winter. Deserts, jungles, savannas and lands of eternal ice stay as they are all year.
+Cycles temperate biomes through all four seasons—bright spring greens, autumn reds and golds, and snowy winters with frozen water—while deserts, jungles, savannas, and frozen biomes keep their year-round climates.
 """
 adds = [
-  "Grass, leaves and vines change their colours through the year",
-  "In winter it snows instead of raining, snow settles bit by bit and still water freezes; in spring it all melts",
-  "Crops under the open sky are slow in autumn and rest in winter. Under a roof, of glass too, they grow all year",
-  "Snow you put down yourself, and what lay there before winter, stays",
+  "Seasonal foliage and grass color transitions throughout the year",
+  "Winter snowfall replacing rain, accumulating snow, and freezing still water—all melting in spring",
+  "Seasonal crop growth (slower in autumn, dormant outdoors in winter; indoor/greenhouse crops grow year-round)",
+  "Player-placed snow and natural permanent snow remain untouched during spring thaw",
 ]
 start = """
-/season tells what season it is, how long it lasts, and whether the land you stand on has seasons.
-Bring in your harvest before winter, or build a glasshouse. A lamp beside water keeps it from freezing.
+Run /season to check the current season, days remaining, and whether your current biome experiences seasons.
+Harvest outdoor crops before winter or build a greenhouse, and place light sources near water to prevent freezing.
 """
-owner = "/season next and /season set <season> [percent] change the date (permission seasons.set). How long a season lasts, and whether it brings snow, ice and rest for crops, is in plugins/seasons/config.toml. A farming plugin takes over the crops when there is one. Before you take the plugin away, set summer and let the snow melt where players are: afterwards nothing melts it."
+owner = "Admins with seasons.set can change seasons using /season next or /season set <season> [percent]. Adjust season length, snow/ice behavior, and crop rules in plugins/seasons/config.toml (Homegrown overrides crop rules when installed). Before removing Seasons, switch to summer so accumulated winter snow melts naturally."

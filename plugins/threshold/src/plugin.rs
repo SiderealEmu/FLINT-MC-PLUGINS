@@ -609,41 +609,41 @@ impl Threshold {
 
     fn turn_key(&mut self, p: &Player, at: BlockPos) -> Result<String, String> {
         if !self.cfg.players_link && !p.has_permission(ADMIN) {
-            return Err("Only operators can link doorways here".into());
+            return Err("Only operators can link doorways.".into());
         }
-        let (o, front) = self.doorway(p, at).ok_or_else(|| format!("That is no doorway: it needs solid blocks all around an opening of at most {0} by {0}", self.cfg.largest))?;
+        let (o, front) = self.doorway(p, at).ok_or_else(|| format!("Not a valid frame: needs solid blocks around an opening up to {0}x{0}.", self.cfg.largest))?;
         if let Some(l) = self.links.iter().find(|l| l.a == o || l.b == o).copied() {
             if !p.sneaking {
-                return Err("This doorway is linked already. Sneak and use the key to unlink it".into());
+                return Err("This doorway is already linked. Sneak + right-click with the key to unlink it.".into());
             }
             self.gone(&l.a);
             if p.game_mode != GameMode::Creative {
                 let _ = server::give_item(p.id, &ItemStack::new(KEY, 1));
             }
-            return Ok("§7The doorways are ordinary ones again".into());
+            return Ok("§7Doorways unlinked.".into());
         }
         let w = self.watchers.entry(p.id).or_default();
         let Some((first, first_front)) = w.first.filter(|f| f.0 != o) else {
             w.first = Some((o, front));
-            return Ok(format!("§dNow use the key on another doorway that is {} wide and {} high", o.width(), o.height()));
+            return Ok(format!("§dNow use the key on another {}x{} doorway to link them.", o.width(), o.height()));
         };
         if (first.width(), first.height()) != (o.width(), o.height()) {
             w.first = Some((o, front));
-            return Err(format!("The first doorway was {} by {}, this one is {} by {}. Begin again from this one", first.width(), first.height(), o.width(), o.height()));
+            return Err(format!("Size mismatch: first was {}x{}, this one is {}x{}. Starting fresh from this one.", first.width(), first.height(), o.width(), o.height()));
         }
         w.first = None;
         if !self.stands(&first, true) {
-            return Err("The first doorway is gone".into());
+            return Err("The first doorway is no longer valid.".into());
         }
         if p.game_mode != GameMode::Creative && server::take_item(p.id, KEY, 1) == 0 {
-            return Err("The key is gone".into());
+            return Err("You need a Threshold Key in your hand.".into());
         }
         self.links.push(Link { a: first, b: o, quarters: gate::quarters_between(first_front, front) });
         store::save(&self.links);
         self.put_links();
         self.land.edition += 1;
         server::play_sound("minecraft:block.end_portal_frame.fill", place(o.dim, o.center(), 0.0, 0.0), 1.0, 1.2, None);
-        Ok("§dThe doorways are linked. Walk through!".into())
+        Ok("§dDoorways linked! Walk on through.".into())
     }
 
     fn command(&mut self, sender: &CommandSender, args: &[&str]) -> Result<(), String> {
@@ -651,27 +651,27 @@ impl Threshold {
             ["reload"] => {
                 self.cfg = Config::load()?;
                 self.land.edition += 1;
-                server::reply("§aThreshold has read its settings again.");
+                server::reply("§aReloaded Threshold config.");
             }
             ["list"] => {
-                server::reply(&format!("§7{} linked pairs of doorways, {} gates in use now", self.links.len(), self.gates.values().filter(|g| g.way.is_some() && self.now < g.used + 40).count()));
+                server::reply(&format!("§7{} linked doorway pairs ({} active gates)", self.links.len(), self.gates.values().filter(|g| g.way.is_some() && self.now < g.used + 40).count()));
                 for (n, l) in (1..).zip(&self.links) {
                     let say = |o: &Opening| {
                         let c = o.cell(o.lo, o.low, o.at);
-                        format!("{} {} {} in {}", c[0], c[1], c[2], dims::from_code(o.dim).id())
+                        format!("{}, {}, {} ({})", c[0], c[1], c[2], dims::from_code(o.dim).id())
                     };
-                    server::reply(&format!("§f#{n}§7 {} and {}", say(&l.a), say(&l.b)));
+                    server::reply(&format!("§f#{n}§7 {} <-> {}", say(&l.a), say(&l.b)));
                 }
             }
             ["unlink", n] => {
-                let n: usize = n.trim_start_matches('#').parse().map_err(|_| "Give the number that /threshold list shows")?;
-                let l = *n.checked_sub(1).and_then(|n| self.links.get(n)).ok_or("There is no such pair")?;
+                let n: usize = n.trim_start_matches('#').parse().map_err(|_| "Provide a link number from /threshold list.")?;
+                let l = *n.checked_sub(1).and_then(|n| self.links.get(n)).ok_or("No linked pair with that number.")?;
                 self.gone(&l.a);
-                server::reply("§aThe doorways are ordinary ones again.");
+                server::reply("§aDoorways unlinked.");
             }
             // For tests: what somebody is shown.
             ["status"] => {
-                let p = sender.player().ok_or("Only for players")?;
+                let p = sender.player().ok_or("Only players can use this subcommand.")?;
                 let w = self.watchers.get(&p.id);
                 let out = serde_json::json!({"shown": w.map_or(0, |w| w.shown.len()), "lights": w.map_or(0, |w| w.lights.len()), "gates": w.map_or(0, |w| w.gates.len())});
                 server::reply(&out.to_string());
@@ -701,8 +701,8 @@ impl Plugin for Threshold {
     fn enable() -> Result<Threshold, String> {
         let links = store::open();
         let cfg = Config::load()?;
-        permission::declare(ADMIN, "List and unlink doorways, change the plugin's settings", 2)?;
-        Command::new("threshold").description("See-through gates").usage("/threshold [list | unlink <number> | reload | status]").permission(ADMIN).register()?;
+        permission::declare(ADMIN, "Manage linked doorways and reload Threshold config", 2)?;
+        Command::new("threshold").description("Manage see-through portal doorways").usage("/threshold [list | unlink <number> | reload | status]").permission(ADMIN).register()?;
         LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
         server::schedule(1, 1);
         server::hear_with("on_interact", &[KEY])?;

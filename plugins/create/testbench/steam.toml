@@ -1,9 +1,9 @@
 id = "steam"
-name = "Create: steam engine"
-about = "Steam engines turn flywheels"
+name = "Create: Steam Engine"
+about = "Boiler with blaze burners, steam engines, flywheels, and whistle"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-A pump brings water into the tank, three blaze burners heat it, and two steam engines on the tank turn a shaft with a flywheel each. The whistle blows when you use the lever beside it.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+A mechanical pump feeds water into the tank, heated by blaze burners underneath. Two steam engines drive separate shafts and flywheels. Flip the lever next to the tank to blow the steam whistle.
 """
 start = [
   "forceload add ~2 ~-8 ~13 ~9",
@@ -45,15 +45,15 @@ stop = [
 
 [[ask]]
 name = "Flywheels"
-about = "Do both flywheels turn?"
-answers = ["Both", "Only one", "None"]
+about = "Are both flywheels spinning?"
+answers = ["Both", "Only one", "Neither"]
 
 [[ask]]
 name = "Whistle"
-about = "Does the whistle blow with steam while the lever is on?"
-answers = ["Yes", "Sound, no steam", "Steam, no sound", "Nothing"]
+about = "Does the whistle emit both sound and steam while the lever is on?"
+answers = ["Yes", "Sound only", "Steam only", "Nothing"]
 
 [[ask]]
-name = "Look"
-about = "Do tank, pipes and burners look right?"
+name = "Visuals"
+about = "Do the tank, pipes, and burners render properly?"
 answers = ["Yes", "No"]

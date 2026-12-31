@@ -60,12 +60,12 @@ pub fn command(c: &mut Create, p: &Player, args: &[String]) -> Option<String> {
         }),
         // `/create belt <x y z> <x y z>`: a belt between two shafts.
         "belt" => n(1, 7).map(|n| match belt::lay(c, key(&n[..3]), key(&n[3..])) {
-            Ok(()) => "The belt is laid.".to_string(),
-            Err(why) => format!("§cNo belt: {why}."),
+            Ok(()) => "Belt placed.".to_string(),
+            Err(why) => format!("§cCan't place belt: {why}."),
         }),
         // `/create motor <x y z> <rpm>`: the speed of a creative motor or speed controller.
         "motor" => n(1, 4).zip(args.get(4).and_then(|a| a.parse::<i32>().ok())).map(|(n, rpm)| {
-            if c.set_motor(key(&n), rpm) { "The speed is set.".to_string() } else { "§cNo motor there.".to_string() }
+            if c.set_motor(key(&n), rpm) { "Motor speed updated.".to_string() } else { "§cNo motor found at that position.".to_string() }
         }),
         // `/create start <x y z>`: what an empty hand does to a windmill bearing or an elevator pulley.
         "start" => n(1, 4).map(|n| {
@@ -74,11 +74,11 @@ pub fn command(c: &mut Create, p: &Player, args: &[String]) -> Option<String> {
             c.solve_dirty();
             if c.bearings.get(&k).is_some_and(|b| b.windmill) {
                 bearing::set_going(c, k);
-                "The windmill is set going.".to_string()
+                "Windmill started.".to_string()
             } else if elevator::clicked(c, p, k) {
                 elevator::describe(c, &k).unwrap_or_default()
             } else {
-                "§cNo windmill bearing or elevator pulley there.".to_string()
+                "§cNo windmill bearing or elevator pulley found there.".to_string()
             }
         }),
         // `/create arm <x y z> take <x y z> put <x y z> ...`: what a mechanical arm works with.
@@ -98,10 +98,10 @@ pub fn command(c: &mut Create, p: &Player, args: &[String]) -> Option<String> {
         }),
         // `/create burner <x y z> <smouldering|kindled|seething>`: a burner that stays as hot.
         "burner" => n(1, 4).zip(args.get(4).and_then(|h| ["smouldering", "kindled", "seething"].iter().position(|x| x == h))).map(|(n, heat)| {
-            if processing::keep_hot(c, key(&n), heat as i32) { "It burns.".to_string() } else { "§cNo blaze burner there.".to_string() }
+            if processing::keep_hot(c, key(&n), heat as i32) { "Blaze burner heated.".to_string() } else { "§cNo blaze burner found there.".to_string() }
         }),
         // `/create extract <x y z>`: the funnel there takes out of what it is on.
-        "extract" => n(1, 4).map(|n| if funnel::extract_from_now(c, key(&n)) { "The funnel takes out.".to_string() } else { "§cNo funnel there.".to_string() }),
+        "extract" => n(1, 4).map(|n| if funnel::extract_from_now(c, key(&n)) { "Funnel set to extract.".to_string() } else { "§cNo funnel found there.".to_string() }),
         // `/create clear <x y z> <x y z>`: takes a box of blocks away with all that runs there.
         "clear" => n(1, 7).filter(|n| volume(n) <= MOST).map(|n| clear(c, dim, corners(&n))),
         _ => return None,
@@ -123,7 +123,7 @@ fn adopt(c: &mut Create, dim: u8, (a, b): (Pos, Pos)) -> String {
             }
         }
     }
-    format!("{} parts of Create run.", crate::adopt::adopt(c, dim, &parts))
+    format!("Adopted {} Create blocks.", crate::adopt::adopt(c, dim, &parts))
 }
 
 fn volume(n: &[i32]) -> i64 {
@@ -140,17 +140,17 @@ fn within(p: Pos, a: Pos, b: Pos) -> bool {
 
 fn set_arm(c: &mut Create, k: Key, points: &[(bool, Key)]) -> String {
     if !c.arms.contains_key(&k) {
-        return "§cNo mechanical arm there.".into();
+        return "§cNo mechanical arm found there.".into();
     }
     let (mut inputs, mut outputs) = (Vec::new(), Vec::new());
     for (take, at) in points {
-        let Some(point) = arm::classify(c, at) else { return format!("§cAn arm can't work with what is at {} {} {}.", at.1.x, at.1.y, at.1.z) };
+        let Some(point) = arm::classify(c, at) else { return format!("§cMechanical arm can't interact with the block at {} {} {}.", at.1.x, at.1.y, at.1.z) };
         if !arm::in_range(k.1, at.1) || (*take && point.deposit_only()) {
-            return format!("§cThe arm can't do that at {} {} {}.", at.1.x, at.1.y, at.1.z);
+            return format!("§cInvalid target for mechanical arm at {} {} {}.", at.1.x, at.1.y, at.1.z);
         }
         if *take { &mut inputs } else { &mut outputs }.push(Target { pos: at.1, point });
     }
-    let said = format!("The arm has {} to take from and {} to put into.", inputs.len(), outputs.len());
+    let said = format!("Mechanical arm configured with {} input(s) and {} output(s).", inputs.len(), outputs.len());
     arm::set_points(c, k, inputs, outputs);
     said
 }

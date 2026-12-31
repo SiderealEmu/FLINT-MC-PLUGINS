@@ -238,10 +238,10 @@ pub fn tick_flights(c: &mut Create) {
 /// Right-click with an empty hand: set where it throws.
 pub fn form(player: &Player, e: &Ejector) -> Result<u32, String> {
     let form = Form::input("Weighted Ejector")
-        .label("Where it throws: blocks ahead of it, and up (or down).")
-        .slider("Ahead", 0.0, 32.0, 1.0, e.ahead as f32)
-        .slider("Up", -32.0, 32.0, 1.0, e.up as f32)
-        .submit("Set");
+        .label("Target offset in blocks forward and up/down.")
+        .slider("Distance", 0.0, 32.0, 1.0, e.ahead as f32)
+        .slider("Height", -32.0, 32.0, 1.0, e.up as f32)
+        .submit("Save");
     panels::show_form(player, &form)
 }
 

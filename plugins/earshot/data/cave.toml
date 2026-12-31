@@ -1,14 +1,14 @@
 id = "cave"
-name = "Sounds: cave"
-about = "Do sounds echo in a big stone hall?"
-look = "Use headphones or turn the volume up. You are put into a big stone hall in the sky. An anvil, a zombie, a door and steps are heard from the red and white target block. The screen says Normal or Realistic, and it changes every 10 seconds. Listen near the target and far away from it. Use the Tests item to answer; Stop brings you back."
+name = "Acoustics: Cave"
+about = "Do sounds echo in a large stone chamber?"
+look = "Use headphones or turn up your volume. You'll be teleported to a large stone chamber in the sky. An anvil, zombie, door, and footsteps play from the red-and-white target block. The title alternates between Normal and Realistic every 10 seconds. Listen both near and far from the target. Use the Tests item to answer, or Stop to return."
 start = ["/earshot cave"]
 stop = ["earshot stop"]
 answers = ["Yes", "A little", "No"]
 
 [[ask]]
 name = "Echo"
-about = "Does Realistic sound like a big cave?"
+about = "Does Realistic sound like a large cave?"
 answers = ["Yes", "Too much echo", "Too little echo", "No"]
 
 [[ask]]
@@ -17,9 +17,9 @@ about = "Far from the target, does it sound farther away in Realistic?"
 
 [[ask]]
 name = "Quality"
-about = "Do the Realistic sounds sound good?"
+about = "Do the Realistic sounds sound clean?"
 answers = ["Good", "Too quiet", "Too loud", "Crackling or odd", "Doubled"]
 
 [[ask]]
 name = "Verdict"
-about = "Would you want caves in the whole game to sound like this?"
+about = "Would you want caves across the game to sound like this?"

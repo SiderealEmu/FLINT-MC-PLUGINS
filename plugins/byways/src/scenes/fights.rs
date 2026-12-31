@@ -28,10 +28,10 @@ pub async fn wolves(s: Stage) -> bool {
             s.sound("entity.wolf.growl", &s.place(*w), 1.5, 0.9);
         }
     });
-    if !s.hail(otto, &["Up here! UP HERE! Mind the dogs!", "Don't come any closer! No, do! Do come closer!"], 14.0, 1_100).await {
+    if !s.hail(otto, &["Hey! Up here on the rock! Watch out for the wolves!", "Careful—they've got me cornered up here!"], 14.0, 1_100).await {
         return false;
     }
-    s.mutter(otto, "They're not nasty. They're hungry. Have you got any meat on you? Throw them some!");
+    s.mutter(otto, "They're just starving, not rabid. Got any meat or bones you can toss them?");
     let is_meat = |id: &str| ["beef", "pork", "chicken", "mutton", "rabbit", "bone", "rotten_flesh", "cod", "salmon"].iter().any(|m| id.contains(m));
     let (mut left, mut fed) = (pack.clone(), 0);
     let mut beat = 0;
@@ -55,12 +55,12 @@ pub async fn wolves(s: Stage) -> bool {
                     fed += 1;
                     left.remove(0);
                     s.leave(w, 1.2);
-                    s.mutter(otto, s.one(&["That's it! Good dog! Go AWAY, good dog!", "One less! Keep it coming!", "Is that beef? That's better than what I had for breakfast."]));
+                    s.mutter(otto, s.one(&["Nice! That one's heading off!", "One down! Keep tossing food!", "That's working—they're backing off!"]));
                 } else {
                     s.go(w, &f.location, 1.4);
                 }
             } else if beat % 100 == 0 {
-                s.mutter(otto, s.one(&["I've counted the clouds. Nine.", "One of them has my shoe.", "Meat! Bones! Throw them anything!"]));
+                s.mutter(otto, s.one(&["Been stuck up here for half an hour...", "Pretty sure one of them ran off with my boot.", "Any meat or bones will distract them!"]));
             }
             left.is_empty()
         })
@@ -74,21 +74,21 @@ pub async fn wolves(s: Stage) -> bool {
     s.pose(otto, NpcPose::Standing);
     s.sound("entity.player.small_fall", &l, 1.0, 1.0);
     if fed == 3 {
-        s.say(otto, "Not a scratch on any of them. Or me. Mostly on me, but that's old.").await;
-        s.say(otto, "Take this. It's a whistle. No idea if it's for dogs.").await;
+        s.say(otto, "Didn't even have to hurt them! Appreciate that—most folks just start swinging.").await;
+        s.say(otto, "Here, take this horn and a few emeralds for the rescue.").await;
         s.give(ItemStack::new("minecraft:goat_horn", 1).named("§rOtto's Whistle").components("{\"minecraft:instrument\":\"minecraft:admire_goat_horn\"}"));
         s.gift("emerald", 4);
         s.learn(25);
     } else if fed > 0 {
-        s.say(otto, "Well, that's most of the shouting over.").await;
+        s.say(otto, "Whew, thanks for clearing them out. Thought I'd be camping on that boulder all night.").await;
         thanks(&s, false);
         s.learn(18);
     } else {
-        s.say(otto, "Oh. I'd sort of got used to them.").await;
+        s.say(otto, "Well, that handled it. Thanks for getting me down.").await;
         s.gift("emerald", 3);
         s.learn(12);
     }
-    s.say(otto, "Which way did you come from? Good. I'll go that way.").await;
+    s.say(otto, "I'm heading back the way you came. Safe travels!").await;
     s.leave(otto, 0.9);
     s.wait(60).await;
     true
@@ -112,41 +112,41 @@ pub async fn toll(s: Stage) -> bool {
     s.holds(magpie, "minecraft:iron_axe");
     let men = [s.person("robber_a", "Hob", s.on(-2.2, -0.8)), s.person("robber_b", "Little Hob", s.on(2.2, -0.8))];
     men.iter().for_each(|m| s.holds(*m, "minecraft:stone_sword"));
-    if !s.hail(magpie, &["Afternoon! Road's closed. Unless it isn't.", "Toll road! Since this morning!"], 6.5, 1_000).await {
+    if !s.hail(magpie, &["Hold up! Toll road ahead.", "Stop right there—new toll gate as of this morning!"], 6.5, 1_000).await {
         return false;
     }
     let price = 4 + 2 * s.chance(0.5) as u32;
     let scary = armour(&s) >= 3 || s.p().level >= 25;
-    let text = format!("{price} emeralds. It's for the upkeep. Look at the state of this road.");
-    let n = s.ask(magpie, &text, &["Here.", "Do you know who I am?", "No."]).await;
+    let text = format!("{price} emeralds to pass. Road upkeep isn't cheap.");
+    let n = s.ask(magpie, &text, &["Fine, here you go.", "Take a good look at my gear.", "Not happening."]).await;
     match n {
         None => return true,
         Some(0) if s.take("emerald", price) => {
-            s.say(magpie, "Really? Oh. That's... thank you. Hob, lift the thing.").await;
-            s.say(men[0], "We've got no receipt. You didn't say about receipts.").await;
-            s.say(magpie, "Have an apple, then. Fair's fair.").await;
+            s.say(magpie, "Oh—didn't expect it to go that smoothly. Thanks! Hob, let them through.").await;
+            s.say(men[0], "Uh, we didn't make any receipts.").await;
+            s.say(magpie, "Here, have an apple instead. Safe travels.").await;
             s.gift("apple", 1);
             s.learn(8);
             [magpie, men[0], men[1]].iter().for_each(|w| s.leave(*w, 0.8));
             s.wait(60).await;
             return true;
         }
-        Some(0) => s.say(magpie, "You haven't got it, have you. People always say 'here' and then they haven't got it.").await,
+        Some(0) => s.say(magpie, "You're short on emeralds. Don't try bluffing a toll collector.").await,
         Some(1) if scary => {
-            s.say(men[1], "Mags. Mags, look at that armour.").await;
-            s.say(magpie, "I'm looking at it.").await;
-            s.say(magpie, "Turns out you're exempt. Congratulations. Mind how you go.").await;
+            s.say(men[1], "Mags... look at that armor.").await;
+            s.say(magpie, "Yeah, I see it.").await;
+            s.say(magpie, "Actually, you qualify for our VIP exemption. Go right ahead!").await;
             s.gift("emerald", 3);
-            s.hint("§7Little Hob has pressed something into your hand.");
+            s.hint("§7Little Hob nervously slips a few emeralds into your hand.");
             s.learn(20);
             [magpie, men[0], men[1]].iter().for_each(|w| s.leave(*w, 1.3));
             s.wait(60).await;
             return true;
         }
-        Some(1) => s.say(men[1], "...No?").await,
-        Some(_) => s.say(magpie, "Hob, they said no. What do we do when they say no? We never talked about that.").await,
+        Some(1) => s.say(men[1], "Not impressed.").await,
+        Some(_) => s.say(magpie, "Hob, they refused. Guess we're doing this the hard way.").await,
     }
-    s.mutter(magpie, "Right! Get their bag! Not the face!");
+    s.mutter(magpie, "Alright boys, grab their pack!");
     let mut foes = Vec::new();
     for (m, name) in men.into_iter().zip(["Hob", "Little Hob"]) {
         let l = s.place(m);
@@ -157,7 +157,7 @@ pub async fn toll(s: Stage) -> bool {
     let won = s
         .until(2_400, || {
             if s.now().is_multiple_of(140) {
-                s.mutter(magpie, s.one(&["Left, Hob! Your OTHER left!", "I'm supervising!", "Use the sharp end!"]));
+                s.mutter(magpie, s.one(&["Flank 'em, Hob!", "I'm managing from back here!", "Watch your footing!"]));
             }
             s.now().is_multiple_of(10) && !foes.iter().any(|f| s.is_there(*f))
         })
@@ -167,18 +167,18 @@ pub async fn toll(s: Stage) -> bool {
     }
     s.holds(magpie, "");
     s.sound("item.shield.break", &s.place(magpie), 1.0, 1.0);
-    s.shout(magpie, "All right! All right. I've put it down. Look, it's down.");
+    s.shout(magpie, "Okay, okay! Dropping the axe! I yield!");
     if !s.until(700, || s.away(magpie) < 6.0).await {
         return true;
     }
-    match s.ask(magpie, "First day. It was my first day. Hob said it'd be easy. What happens now?", &["Go home. Find honest work.", "Turn out your pockets."]).await {
+    match s.ask(magpie, "First day as a highway bandit and it's already a disaster. Hob swore this was easy money. What now?", &["Go find honest work.", "Empty your pockets."]).await {
         Some(0) => {
             s.did("magpie");
-            s.say(magpie, "Honest work. Like what? ...No, you're right. You're right. Turnips or something.").await;
+            s.say(magpie, "Honest work, huh? Yeah... you're probably right. Maybe I'll try farming.").await;
             s.gift("emerald", 3);
         }
         Some(_) => {
-            s.say(magpie, "That's everybody's toll from today. Two of them paid in eggs.").await;
+            s.say(magpie, "Fine, here's everything we collected today—plus the eggs some farmer paid with.").await;
             s.gift("emerald", 7);
             s.gift("egg", 5);
         }
@@ -194,33 +194,33 @@ pub async fn knight(s: Stage) -> bool {
     let odo = s.still("odo", "Sir Odo", s.at(), NpcPose::Sleeping);
     s.item("minecraft:iron_helmet", s.on(1.4, 0.6), 0.8, true);
     s.item("minecraft:iron_sword", s.on(-1.3, 0.9), 0.9, true);
-    if !s.hail(odo, &["I'm not dead. If anybody was wondering.", "Hello? I can hear feet."], 4.5, 1_100).await {
+    if !s.hail(odo, &["I'm alive—just catching my breath down here.", "Hey! Over here!"], 4.5, 1_100).await {
         return false;
     }
-    s.say(odo, "Don't help me up. Something's come loose and I'd rather it stayed where it is.").await;
+    s.say(odo, "Don't try pulling me up yet—pretty sure I bruised every rib I own.").await;
     let mut fed = false;
     let foods = ["bread", "cooked_beef", "cooked_porkchop", "baked_potato", "cooked_chicken", "apple", "cooked_mutton", "carrot", "cookie", "golden_apple"];
     for _ in 0..2 {
-        match s.ask(odo, "I don't suppose you've got a bite to eat? I'd fight better on something other than grass.", &["Here, take this.", "What happened to you?", "Sorry, no."]).await {
+        match s.ask(odo, "Got anything to eat? I've been lying here since morning.", &["Here, have some food.", "What happened to you?", "Sorry, fresh out."]).await {
             Some(0) => {
                 if let Some(f) = foods.iter().find(|f| s.count(f) > 0) {
                     s.take(f, 1);
                     fed = true;
                     s.sound("entity.generic.eat", &s.at(), 1.0, 1.0);
-                    s.say(odo, "Mm. Oh, that's good. That's stupidly good.").await;
+                    s.say(odo, "Oh, that hits the spot. Much appreciated.").await;
                 } else {
-                    s.say(odo, "That's an empty hand. It's a kind thought, though.").await;
+                    s.say(odo, "Looks like you're out too. Thanks for checking anyway.").await;
                 }
                 break;
             }
-            Some(1) => s.say(odo, "The Bristleback happened to me. I told the whole inn I'd have it by Sunday. It's Tuesday.").await,
+            Some(1) => s.say(odo, "Ran into the Bristleback. Bragged at the tavern I'd take it down by Sunday, and now it's Tuesday.").await,
             Some(_) => break,
             None => return true,
         }
     }
-    let n = s.ask(odo, "It's just over there, in the hollow. Size of a shed. If you were to... I mean, I loosened it up for you.", &["I'll do it.", "I'd rather live."]).await;
+    let n = s.ask(odo, "It's holed up in that hollow just ahead—massive boar, size of a barn. Any chance you could finish the job?", &["I'll handle it.", "Not risking my neck."]).await;
     if n != Some(0) {
-        s.say(odo, "That's what I should've said, at the inn.").await;
+        s.say(odo, "Can't blame you. Probably what I should've said at the tavern.").await;
         return n.is_some();
     }
     s.reach(130.0);
@@ -237,7 +237,7 @@ pub async fn knight(s: Stage) -> bool {
             s.sound("entity.hoglin.angry", &s.place(snort), 2.5, 0.55);
         }
     });
-    s.hint("§7Something snorts, over there.");
+    s.hint("§7You hear heavy snorting from nearby.");
     let near = s.until(2_400, || s.away(beast) < 12.0 || !s.is_there(beast)).await;
     if !near {
         return true;
@@ -281,7 +281,7 @@ pub async fn knight(s: Stage) -> bool {
     if !won || s.is_there(beast) {
         return true;
     }
-    s.hint("§7It is very quiet in the hollow. Sir Odo will want to hear this.");
+    s.hint("§7The Bristleback is down. Head back to tell Sir Odo.");
     s.pose(odo, NpcPose::Standing);
     if let Some(n) = server::get_npc(odo.0) {
         let _ = server::set_npc(odo.0, &Npc { watches: 12.0, ..n });
@@ -289,24 +289,24 @@ pub async fn knight(s: Stage) -> bool {
     if !s.until(2_400, || s.away(odo) < 5.0).await {
         return true;
     }
-    s.say(odo, "It's gone quiet. Is it...? You didn't. You DID.").await;
-    let n = s.ask(odo, "Listen. The inn. They'll all ask. What do I tell them?", &["That you did it.", "That I did it.", "That we did it."]).await;
+    s.say(odo, "Wait—you actually took it down? I can't believe it.").await;
+    let n = s.ask(odo, "Everyone at the tavern is going to ask what happened. What should I tell them?", &["Take the credit.", "Tell them I did it.", "Say we brought it down together."]).await;
     match n {
         Some(0) => {
-            s.say(odo, "You'd... I can't take that. I'm going to take that. You're a better knight than I am.").await;
+            s.say(odo, "You'd really let me claim it? You're a better knight than I am. Here—take these diamonds.").await;
             s.did("odo_owes");
             s.gift("diamond", 3);
         }
         Some(2) => {
-            s.say(odo, "WE. I like we. I'll do the voices.").await;
+            s.say(odo, "A team effort—I like the sound of that. Next round's on me!").await;
             s.gift("emerald", 8);
         }
         _ => {
-            s.say(odo, "Right. Yes. Honesty. I'll say I was there, though. I WAS there.").await;
+            s.say(odo, "Fair enough, you earned the bragging rights. I'll at least say I weakened it first!").await;
             s.gift("emerald", 5);
         }
     }
-    s.give(ItemStack::new("minecraft:shield", 1).named("§rSir Odo's Shield").lore("§7Dented on the inside").enchant("minecraft:unbreaking", 3));
+    s.give(ItemStack::new("minecraft:shield", 1).named("§rSir Odo's Shield").lore("§7Heavily dented from the Bristleback").enchant("minecraft:unbreaking", 3));
     if fed {
         s.gift("golden_apple", 1);
     }
@@ -349,7 +349,7 @@ pub async fn giant(s: Stage) -> bool {
         } else if t % 80 == 40 {
             s.sound("entity.horse.breathe", &bed, 4.0, 0.5);
             if far < 40.0 && far > 18.0 && !looted {
-                s.hint("§7The ground is... snoring?");
+                s.hint("§7Is the ground... snoring?");
             }
         }
         if far < 17.0 {
@@ -358,7 +358,7 @@ pub async fn giant(s: Stage) -> bool {
             stir += if gone > 0.45 { 2.6 } else if gone > 0.12 && !p.sneaking { 1.3 } else if gone > 0.12 { 0.12 } else { -0.35 };
             stir = stir.clamp(0.0, 100.0);
             if t.is_multiple_of(6) {
-                s.gauge("He stirs", stir / 100.0);
+                s.gauge("Noise", stir / 100.0);
             }
             if t.is_multiple_of(50) && stir > 55.0 {
                 s.sound("entity.ravager.hurt", &bed, 3.0, 0.5);
@@ -375,9 +375,9 @@ pub async fn giant(s: Stage) -> bool {
                     for (item, n) in [("cooked_beef", 24), ("emerald", 6), ("gold_ingot", 5)] {
                         s.gift(item, n);
                     }
-                    s.give(ItemStack::new("minecraft:bread", 1).named("§rA Giant's Crumb").lore("§7It feeds four"));
+                    s.give(ItemStack::new("minecraft:bread", 1).named("§rGiant's Loaf Crumb").lore("§7Big enough to feed four"));
                     s.learn(25);
-                    s.hint("§7Now out again. Softly.");
+                    s.hint("§7Got it—now sneak back out quietly.");
                 }
                 Event::Blow { on, .. } if on == giant => stir = 100.0,
                 _ => {}
@@ -389,7 +389,7 @@ pub async fn giant(s: Stage) -> bool {
     .await;
     if !woke {
         if looted {
-            s.hint("§7Behind you he scratches his ear, and snores on.");
+            s.hint("§7Behind you, the giant rolls over and keeps snoring.");
             s.wait(80).await;
         }
         return looted;
@@ -400,7 +400,7 @@ pub async fn giant(s: Stage) -> bool {
     if let Some(n) = server::get_npc(giant.0) {
         let _ = server::set_npc(giant.0, &Npc { pose: NpcPose::Standing, immovable: false, name: Some("A giant".into()), ..n });
     }
-    s.shout(giant, "WHO IS THAT? WHO'S STANDING ON MY BLANKET?");
+    s.shout(giant, "WHO'S THERE? GET OFF MY BLANKET!");
     s.wait(30).await;
     let mut step = 0;
     let mut thrown = false;
@@ -428,7 +428,7 @@ pub async fn giant(s: Stage) -> bool {
     .await;
     s.stop(giant);
     s.wait(24).await;
-    s.shout(giant, if thrown { "AND STAY OUT!" } else { "SMALL ONES. ALWAYS THE SMALL ONES." });
+    s.shout(giant, if thrown { "AND STAY OUT!" } else { "PESKY LITTLE THIEVES!" });
     s.wait(60).await;
     s.did("giant_woke");
     s.learn(10);
@@ -459,12 +459,12 @@ pub async fn pickpocket(s: Stage) -> bool {
     {
         return false;
     }
-    s.mutter(wick, "'Scuse me! Sorry! Nice day!");
+    s.mutter(wick, "Excuse me! Watch your step—sorry!");
     s.sound("entity.player.attack.nodamage", &s.p().location, 0.6, 1.4);
     let Some((slot, stack)) = plenty(&s) else {
         s.leave(wick, 0.9);
         s.wait(50).await;
-        s.shout(wick, "You've got NOTHING in there! You should be ashamed!");
+        s.shout(wick, "Nothing worth taking? Come on, carry some loot next time!");
         s.wait(60).await;
         return true;
     };
@@ -480,9 +480,9 @@ pub async fn pickpocket(s: Stage) -> bool {
     let away = facing(&s.p().location, &s.place(wick)) as f64;
     s.go(wick, &s.ground(&along(&s.place(wick), away, 12.0)), 1.0);
     s.wait(26).await;
-    s.hint("§7Your pocket feels lighter.");
+    s.hint("§7Your pockets feel lighter!");
     s.holds(wick, &taken.id);
-    s.mutter(wick, "Bye!");
+    s.mutter(wick, "See ya!");
     let mut turn = away;
     s.events();
     let caught = s
@@ -493,32 +493,32 @@ pub async fn pickpocket(s: Stage) -> bool {
                 s.go(wick, &s.ground(&along(&s.place(wick), turn, 14.0)), if near { 1.34 } else { 1.2 });
             }
             if s.now().is_multiple_of(130) {
-                s.shout(wick, s.one(&["You're quick for somebody with a full pack!", "It's only borrowing!", "My mum's worse than me, you know!"]));
+                s.shout(wick, s.one(&["Fast for someone hauling a full pack!", "Just borrowing it!", "You'll never catch me!"]));
             }
             s.away(wick) < 1.9 || s.events().iter().any(|e| matches!(e, Event::Blow { on, .. } | Event::Click { on, .. } if *on == wick))
         })
         .await;
     s.stop(wick);
     if !caught {
-        s.shout(wick, "Oh, have it! It's heavy anyway!");
+        s.shout(wick, "Ugh, take it back—this stuff is heavy!");
         s.wait(20).await;
         back(&s, &taken);
-        s.give(ItemStack::new("minecraft:string", 1).named("§rA Button on a String").lore("§7It must have come out of the same pocket"));
+        s.give(ItemStack::new("minecraft:string", 1).named("§rLoose Button on a String").lore("§7Probably snagged from your pocket"));
         s.leave(wick, 1.4);
         s.wait(60).await;
         return true;
     }
-    s.say(wick, "Ow, ow, ow. All right. You've got me. You've got my ear.").await;
-    let n = s.ask(wick, "Here. It's all there. I'd have only sold it for supper.", &["Give it back.", "Keep it. Go and eat."]).await;
+    s.say(wick, "Ow, alright, you got me! Let go of my ear!").await;
+    let n = s.ask(wick, "Here, take it back. I was only going to trade it for dinner anyway.", &["Hand it over.", "Keep it—go get something to eat."]).await;
     if n == Some(1) {
         crate::plugin::owe(&s.p().uuid, None);
         s.did("wick");
-        s.say(wick, "What, really? What's wrong with you?").await;
-        s.say(wick, "...I'll pay it back. I'm not joking. I count things.").await;
+        s.say(wick, "Wait, seriously? You're letting me keep it?").await;
+        s.say(wick, "I'll pay you back one day, I swear. I keep track of what I owe.").await;
         s.learn(25);
     } else {
         back(&s, &taken);
-        s.say(wick, "Can I have my ear back as well?").await;
+        s.say(wick, "Alright, all yours. Mind letting go now?").await;
         s.learn(12);
     }
     s.leave(wick, 1.2);

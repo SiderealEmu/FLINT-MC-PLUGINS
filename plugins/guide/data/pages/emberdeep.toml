@@ -1,71 +1,71 @@
 name = "Emberdeep"
-summary = "A new Nether with new places, monsters and bosses"
+summary = "Nether overhaul with 11 biomes, structures, mobs, and bosses"
 about = """
-The Nether has eleven new biomes between the ones you know, with hills, rifts and high halls. There are buildings to explore, stronger monsters, bosses and new gear.
-Only parts of the Nether where nobody has been yet are new.
+Expands the Nether with 11 new biomes alongside the vanilla ones, featuring sweeping rifts, caverns, and towering halls. Discover loot-filled structures, stronger mobs, summonable bosses, and new gear.
+New biomes and structures only generate in unexplored Nether chunks.
 """
 adds = [
-  "Eleven Nether biomes, from quartz caves to a frozen valley",
-  "Thirteen kinds of buildings with loot",
-  "A safe town in the Nether, with people who trade",
-  "Stronger monsters, each with a trick of its own",
-  "Bosses that wait to be called",
-  "New weapons, tools, armour and food",
+  "11 new Nether biomes, from quartz caverns to frozen soul valleys",
+  "13 new structure types with custom loot",
+  "Lanternhold, a mob-free Nether outpost with unique merchants",
+  "Stronger Nether mobs with distinct combat abilities",
+  "3 summonable bosses with scaling multiplayer health",
+  "New weapons, tools, armor sets, and food",
 ]
 start = """
-Go through a Nether portal and walk until you reach land nobody has seen. The name of a new biome shows when you enter it.
-Your journal keeps the places you found: /emberdeep
+Step through a Nether portal and explore untouched chunks. Biome names appear on screen as you discover them.
+Open your Nether exploration journal anytime with /emberdeep.
 """
-owner = "Its Nether is made from vanilla blocks and stays if you switch the plugin off, but its biomes and buildings are then unknown to the world. Make a backup first."
+owner = "All structures and terrain use vanilla blocks and remain if disabled, though custom biome IDs and structure data will no longer register. Back up your world before removing."
 [[open]]
 name = "Emberdeep"
-about = "Your journal of the Nether"
+about = "Your Nether exploration journal"
 command = "emberdeep"
 [[spoilers]]
-title = "The biomes"
+title = "All 11 Nether biomes"
 text = """
-Quartz Steppe: pale halls full of crystal, rich in quartz
-Ashfall: grey dunes and dead trees under falling ash
-Sulfur Fens: yellow mud, bubbling pools and slime
-Red Dunes: a buried desert with giant ribs
-Charwood: a burnt forest where the ground still glows
-Mushroom Vault: quiet caves of giant mushrooms
-Hanging Gardens: trees that grow down from the roof
-Magma Rifts: deep cracks, fire and falling lava
-Soulfrost: ice, snow and soul fire
-Gilded Hollows: gold in the walls, and piglins who mind it
-Weeping Spires: towers of crying obsidian, watched by endermen
+Quartz Steppe: pale crystal caverns rich in quartz
+Ashfall: gray dunes and dead trees under falling ash
+Sulfur Fens: yellow mudflats, bubbling pools, and slimes
+Red Dunes: buried desert strewn with giant ribs
+Charwood: scorched forest with glowing embers underfoot
+Mushroom Vault: quiet caverns of giant mushrooms
+Hanging Gardens: inverted trees growing down from the ceiling
+Magma Rifts: deep chasms filled with fire and cascading lava
+Soulfrost: snow, ice, and soul fire
+Gilded Hollows: gold-veined walls guarded by piglins
+Weeping Spires: crying obsidian towers patrolled by endermen
 """
 [[spoilers]]
-title = "Places worth finding"
+title = "Notable structures"
 text = """
-Lanternhold: a round vault with lights in its wall. No monster comes inside. The smith and the wayfarer sell things you find nowhere else for emeralds, and the hall has a charged respawn anchor.
-Hushed Shrine: a frozen camp. Its keepers rise when you come near. The last one leaves a key for the vault.
-Lost Caravan: raiders sit at the fire. Open the cage and the wayfarer trades with you.
+Lanternhold: a circular, well-lit vault safe from hostile mobs. Features a charged respawn anchor plus a smith and wayfarer selling exclusive items for emeralds.
+Hushed Shrine: a frozen camp whose keepers awaken when approached; the last keeper drops the vault key.
+Lost Caravan: guarded by raiders around a campfire. Free the caged wayfarer to unlock trades.
 """
 [[spoilers]]
-title = "The bosses and how to call them"
+title = "Summoning and fighting the bosses"
 text = """
-Look for a sigil in the chests around an altar, or make one from shards. Use it on the altar's lodestone. You can also build an altar: a lodestone on crying obsidian, with the boss's own block beside the obsidian.
+Find a boss sigil in chests near an altar, or craft one from shards, then use it on the altar's lodestone. You can also build an altar manually: place a lodestone on crying obsidian with the boss's signature block beside the obsidian.
 
-The Cinder King (Ember Sigil, gilded blackstone): jump over the rings of fire, keep moving under the rain and stay close.
-The Pale Abbot (Pale Sigil, calcite): frost runs along the ground. Get away when snow swirls around him.
-The Slagbeast (Forge Sigil, waxed cut copper): wait while its shell glows. When it cracks, your blows count half again.
+The Cinder King (Ember Sigil, gilded blackstone): jump over fire rings, keep moving during fire rain, and stay close.
+The Pale Abbot (Pale Sigil, calcite): avoid frost trails along the ground and back off when snow swirls around him.
+The Slagbeast (Forge Sigil, waxed cut copper): hold back while its shell glows—once it cracks, attacks deal 50% more damage.
 
-Below half health a boss is quicker. It has more health the more players are there.
+Bosses attack faster below 50% HP and scale their health with nearby player count.
 """
 [[spoilers]]
-title = "What the special gear does"
+title = "Special gear abilities"
 text = """
-Kingsbrand: a wave of fire rolls ahead
-Ash Reaper: cuts everything around you
-Abbot's Crook: a burst of frost around you
-Foundry Maul: slams the ground and throws monsters up
-Ember Bow: its arrows burst into flame
-Soul Censer: hold and let go for a beam of souls that heals you
-Smelter's Pick: ores come out smelted
-Gale Horn: blows monsters away and lifts you
-Wayfinder: points to the nearest building of a kind
-Cinder armour, whole set: fire cannot hurt you
-Rime armour, whole set: you are swift and attackers slow down
+Kingsbrand: launches a rolling wave of fire forward
+Ash Reaper: cleaves all enemies around you
+Abbot's Crook: unleashes an AoE frost burst
+Foundry Maul: slams the ground and launches enemies upward
+Ember Bow: arrows ignite on impact
+Soul Censer: charge and release for a life-draining soul beam
+Smelter's Pick: auto-smelts mined ores
+Gale Horn: knocks back enemies and launches you upward
+Wayfinder: points to the nearest structure of your chosen type
+Cinder Armor (full set): complete fire immunity
+Rime Armor (full set): bonus movement speed and slows attackers
 """

@@ -86,7 +86,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:iron_axe", name: "The Cleaver", enchants: &[("minecraft:sharpness", 2)] }),
         skills: &[Skill::Bleed],
         particle: "minecraft:crimson_spore",
-        about: "Its cleaver leaves wounds that keep bleeding. Hurt it badly and it only gets faster.",
+        about: "Its cleaver inflicts bleeding wounds. When low on health, it enters a frenzy and moves faster.",
     },
     Kind {
         id: "plague_doctor",
@@ -100,7 +100,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:stick", name: "The Doctor's Cane", enchants: &[("minecraft:knockback", 2), ("minecraft:sharpness", 3)] }),
         skills: &[Skill::PoisonCloud, Skill::PoisonHit],
         particle: "minecraft:witch",
-        about: "Leaves clouds of poison under your feet. Keep moving, and bring milk.",
+        about: "Drops lingering poison clouds under your feet. Keep moving, and bring milk.",
     },
     Kind {
         id: "gravedigger",
@@ -114,7 +114,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:iron_shovel", name: "Last Shovel", enchants: &[("minecraft:efficiency", 4), ("minecraft:unbreaking", 3)] }),
         skills: &[Skill::Raise("minecraft:zombie")],
         particle: "minecraft:mycelium",
-        about: "Digs up its old customers to help. The longer the fight, the bigger the crowd.",
+        about: "Summons zombies to fight alongside it. The longer the fight lasts, the bigger the horde.",
     },
     Kind {
         id: "riot_guard",
@@ -128,7 +128,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:iron_sword", name: "Crowd Control", enchants: &[("minecraft:knockback", 2)] }),
         skills: &[Skill::ArrowProof],
         particle: "minecraft:crit",
-        about: "Arrows bounce off its armour. You will have to get close.",
+        about: "Its armor deflects arrows and projectiles. You'll have to fight it up close.",
     },
     Kind {
         id: "sand_pharaoh",
@@ -142,7 +142,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:golden_sword", name: "Sceptre of Dunes", enchants: &[("minecraft:sharpness", 4), ("minecraft:unbreaking", 3)] }),
         skills: &[Skill::Blind, Skill::Raise("minecraft:husk")],
         particle: "minecraft:white_ash",
-        about: "Throws sand in your eyes and calls its servants while you cannot see.",
+        about: "Blinds nearby players with sand and summons husks while you can't see.",
     },
     Kind {
         id: "drowned_admiral",
@@ -156,7 +156,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:trident", name: "The Admiral's Word", enchants: &[("minecraft:loyalty", 2), ("minecraft:impaling", 2)] }),
         skills: &[Skill::Pull],
         particle: "minecraft:falling_water",
-        about: "A current drags you to it. Do not let it catch you in deep water.",
+        about: "Pulls distant targets in with a rushing current. Don't let it catch you in deep water.",
     },
     Kind {
         id: "dread_ranger",
@@ -170,7 +170,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:bow", name: "Nightfall", enchants: &[("minecraft:power", 2), ("minecraft:punch", 1)] }),
         skills: &[Skill::Volley],
         particle: "minecraft:smoke",
-        about: "Looses five arrows at once. Use cover, and cross the open between volleys.",
+        about: "Fires a 5-arrow volley. Use cover and move in between shots.",
     },
     Kind {
         id: "frost_reaver",
@@ -184,7 +184,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:iron_sword", name: "Winterbite", enchants: &[("minecraft:sharpness", 3)] }),
         skills: &[Skill::FrostNova],
         particle: "minecraft:snowflake",
-        about: "Bursts of cold slow everyone around it. Step back when the snow starts to swirl.",
+        about: "Unleashes freezing bursts that slow everyone nearby. Back up when snow begins to swirl.",
     },
     Kind {
         id: "ember_knight",
@@ -198,7 +198,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:netherite_sword", name: "Cinderbrand", enchants: &[("minecraft:fire_aspect", 1)] }),
         skills: &[Skill::Fireball],
         particle: "minecraft:flame",
-        about: "Sets you alight up close and throws fire from afar.",
+        about: "Ignites you in melee and hurls fireballs from range.",
     },
     Kind {
         id: "broodmother",
@@ -212,7 +212,7 @@ pub static KINDS: &[Kind] = &[
         weapon: None,
         skills: &[Skill::PoisonHit, Skill::Burst("minecraft:cave_spider", 4)],
         particle: "minecraft:item_slime",
-        about: "Its bite is poison, and its young are not far when it dies.",
+        about: "Its bite is venomous, and it bursts into cave spiders on death.",
     },
     Kind {
         id: "walking_bomb",
@@ -226,7 +226,7 @@ pub static KINDS: &[Kind] = &[
         weapon: None,
         skills: &[Skill::BigBang],
         particle: "minecraft:smoke",
-        about: "A huge blast on a long fuse. When it hisses, run.",
+        about: "Longer fuse, massive blast. When it hisses, run.",
     },
     Kind {
         id: "dreadweave",
@@ -241,7 +241,7 @@ pub static KINDS: &[Kind] = &[
         weapon: Some(Weapon { item: "minecraft:iron_sword", name: "Weaver's Fang", enchants: &[("minecraft:sharpness", 4), ("minecraft:bane_of_arthropods", 3), ("minecraft:unbreaking", 3)] }),
         skills: &[Skill::PoisonHit, Skill::Weaver],
         particle: "minecraft:crimson_spore",
-        about: "A spider as large as a house. It webs you, leaps, and drops from the ceiling. Get out of the rings, and shoot it down from its thread.",
+        about: "A house-sized spider that spits webs, leaps, and hunts from the ceiling. Dodge its rings and shoot it off its silk thread.",
     },
 ];
 
@@ -504,7 +504,7 @@ impl Make {
                 if self.tier == 3 {
                     piece = piece.enchant("minecraft:mending", 1);
                 }
-                out.push(piece.lore(&format!("§7Taken from a {} {}", TIER_NAMES[t], self.kind().title)));
+                out.push(piece.lore(&format!("§7Looted from: {} {}", TIER_NAMES[t], self.kind().title)));
             }
         }
         if self.does(Skill::Weaver) {
@@ -513,7 +513,7 @@ impl Make {
             out.push(ItemStack::new("minecraft:diamond", rng.between(1, 1 + self.tier)));
         }
         if rng.chance(if self.does(Skill::Weaver) { [0.4, 0.7, 1.0][t] } else { [0.12, 0.3, 0.7][t] } * loot) {
-            out.extend(self.weapon().map(|w| w.lore(&format!("§7Taken from a {} {}", TIER_NAMES[t], self.kind().title))));
+            out.extend(self.weapon().map(|w| w.lore(&format!("§7Looted from: {} {}", TIER_NAMES[t], self.kind().title))));
         }
         out
     }

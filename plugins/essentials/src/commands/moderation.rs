@@ -8,11 +8,11 @@ use crate::text::{color, duration, parse_duration};
 use flint_plugin::prelude::*;
 
 fn left(until: i64) -> String {
-    if until == 0 { "for good".into() } else { format!("for {}", duration(until - now())) }
+    if until == 0 { "permanently".into() } else { format!("for {}", duration(until - now())) }
 }
 
 pub fn ban_text(b: &Ban) -> String {
-    let end = if b.until == 0 { String::new() } else { format!("\n§7It ends in {}", duration(b.until - now())) };
+    let end = if b.until == 0 { String::new() } else { format!("\n§7Expires in {}", duration(b.until - now())) };
     format!("§cYou are banned from this server\n§f{}{end}", b.reason)
 }
 
@@ -41,7 +41,7 @@ fn may_punish(e: &Essentials, ctx: &Ctx, uuid: &str) -> Res {
         Some(p) => p.has_permission("essentials.punish.exempt"),
         None => e.user(uuid)?.is_some_and(|u| u.exempt),
     };
-    if ctx.who.is_some() && exempt && ctx.uuid() != uuid { Err("They cannot be punished".into()) } else { Ok(()) }
+    if ctx.who.is_some() && exempt && ctx.uuid() != uuid { Err("That player is exempt from punishments".into()) } else { Ok(()) }
 }
 
 fn announce(e: &Essentials, ctx: &Ctx, msg: &str) {
@@ -106,14 +106,14 @@ fn address(e: &Essentials, typed: &str) -> Res<String> {
         return Ok(ip.to_string());
     }
     let u = e.find_user(typed)?;
-    u.ip.ok_or_else(|| format!("The address of {} is not known", u.name).into())
+    u.ip.ok_or_else(|| format!("No IP address on record for {}", u.name).into())
 }
 
 fn ban_address(e: &mut Essentials, ctx: &Ctx, typed: &str, until: i64, why: String) -> Res {
     let ip = address(e, typed)?;
     let here: Vec<String> = e.online.values().filter(|s| s.user.ip.as_deref() == Some(&ip)).map(|s| s.user.uuid.clone()).collect();
     if here.iter().any(|u| u == ctx.uuid()) {
-        return Err("That is your own address".into());
+        return Err("You can't ban your own IP address".into());
     }
     for u in &here {
         may_punish(e, ctx, u)?;
@@ -125,7 +125,7 @@ fn ban_address(e: &mut Essentials, ctx: &Ctx, typed: &str, until: i64, why: Stri
             crate::text::kick(&p, &ban_text(&b));
         }
     }
-    announce(e, ctx, &format!("{} banned the address {ip} {}: §f{why}", ctx.name(), left(until)));
+    announce(e, ctx, &format!("{} banned IP {ip} {}: §f{why}", ctx.name(), left(until)));
     Ok(())
 }
 
@@ -154,9 +154,9 @@ fn lift(e: &mut Essentials, ctx: &Ctx, kind: &str, targets: &[&str], command: &s
         }
     }
     if !found {
-        return Err("They are not banned".into());
+        return Err("That player or IP is not banned".into());
     }
-    announce(e, ctx, &format!("{} lifted the ban of {}", ctx.name(), targets[0]));
+    announce(e, ctx, &format!("{} unbanned {}", ctx.name(), targets[0]));
     Ok(())
 }
 
@@ -168,7 +168,7 @@ pub fn unban(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
             let had = store::unban("player", &u.uuid)?;
             match lift(e, ctx, "player", &[&u.name], "pardon") {
                 Err(_) if had => {
-                    announce(e, ctx, &format!("{} lifted the ban of {}", ctx.name(), u.name));
+                    announce(e, ctx, &format!("{} unbanned {}", ctx.name(), u.name));
                     Ok(())
                 }
                 r => r,
@@ -193,7 +193,7 @@ pub fn banlist(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         }
     }
     if lines.is_empty() {
-        ctx.say("§6Nobody is banned");
+        ctx.say("§6No active bans");
         return Ok(());
     }
     page(ctx, &format!("Bans ({})", lines.len()), &lines, a.first(), "bans")
@@ -204,7 +204,7 @@ pub fn mute(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     if u.mute.as_ref().is_some_and(|m| !m.over()) && a.len() == 1 {
         e.edit(&u.uuid, |u| u.mute = None)?;
         if let Some(p) = e.player(&u.uuid) {
-            p.send_message("§aYou may speak again");
+            p.send_message("§aYou have been unmuted");
         }
         announce(e, ctx, &format!("{} unmuted {}", ctx.name(), u.name));
         return Ok(());
@@ -234,11 +234,11 @@ pub fn jail(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
                 }
             })?,
         }
-        announce(e, ctx, &format!("{} let {} out of jail", ctx.name(), u.name));
+        announce(e, ctx, &format!("{} released {} from jail", ctx.name(), u.name));
         return Ok(());
     }
     if e.jails.is_empty() {
-        return Err("There is no jail. Make one with /setjail".into());
+        return Err("No jails configured. Create one with /setjail".into());
     }
     may_punish(e, ctx, &u.uuid)?;
     // The jail's name may be left out: then it is the first one.
@@ -262,15 +262,15 @@ pub fn jail(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     store::record(&u.uuid, "jail", ctx.name(), &why, until)?;
     if let Some(p) = online {
         p.teleport(place.loc.into());
-        p.send_message(&format!("§cYou are in jail {}{}", left(until), if why.is_empty() { String::new() } else { format!(": {why}") }));
+        p.send_message(&format!("§cYou have been jailed {}{}", left(until), if why.is_empty() { String::new() } else { format!(": {why}") }));
     }
-    announce(e, ctx, &format!("{} put {} in jail {} {}{}", ctx.name(), u.name, place.name, left(until), if why.is_empty() { String::new() } else { format!(": §f{why}") }));
+    announce(e, ctx, &format!("{} jailed {} in {} {}{}", ctx.name(), u.name, place.name, left(until), if why.is_empty() { String::new() } else { format!(": §f{why}") }));
     Ok(())
 }
 
 pub fn jails(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     if e.jails.is_empty() {
-        return Err("There is no jail. Make one with /setjail".into());
+        return Err("No jails configured. Create one with /setjail".into());
     }
     let list: Vec<&str> = e.jails.values().map(|j| j.name.as_str()).collect();
     ctx.say(format!("§6Jails: §f{}", list.join("§7, §f")));
@@ -286,7 +286,7 @@ pub fn jailedplayers(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
         }
     }
     if n == 0 {
-        ctx.say("§6Nobody online is in jail");
+        ctx.say("§6No online players are jailed");
     }
     Ok(())
 }
@@ -296,13 +296,13 @@ pub fn setjail(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let j = Place { name: name.into(), loc: ctx.me()?.location.into(), by: ctx.name().into(), at: now() };
     store::set_place("jail", &j)?;
     e.jails.insert(name.to_lowercase(), j);
-    ctx.say(format!("§aJail §e{name}§a set"));
+    ctx.say(format!("§aJail §e{name}§a created"));
     Ok(())
 }
 
 pub fn deljail(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let name = a.first().ok_or(Fail::Usage)?.to_lowercase();
-    e.jails.remove(&name).ok_or("There is no jail of that name")?;
+    e.jails.remove(&name).ok_or("No jail found with that name")?;
     store::delete_place("jail", &name)?;
     ctx.say(format!("§aJail §e{name}§a deleted"));
     Ok(())
@@ -318,10 +318,10 @@ pub fn history(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         })
         .collect();
     if lines.is_empty() {
-        ctx.say(format!("§6{} was never punished", u.name));
+        ctx.say(format!("§6{} has no punishment history", u.name));
         return Ok(());
     }
-    page(ctx, &format!("{}'s record", u.name), &lines, a.get(1), &format!("history {}", u.name))
+    page(ctx, &format!("{}'s punishment history", u.name), &lines, a.get(1), &format!("history {}", u.name))
 }
 
 pub fn sudo(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
@@ -341,7 +341,7 @@ pub fn sudo(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
             }
             None => server::run_command_as(p.id, line.trim_start_matches('/')),
         }
-        ctx.say(format!("§6{} does: §f{line}", p.name));
+        ctx.say(format!("§6Forced {} to run: §f{line}", p.name));
     }
     Ok(())
 }

@@ -1,14 +1,14 @@
 id = "star"
-name = "Byways: the star"
-about = "Something falls at night"
-look = "Stand on open ground and look ahead. It gets dark, and something falls from the sky. Go and pick it up."
+name = "Byways: Fallen Star"
+about = "Check the falling star trail, light beam, and pickup"
+look = "Stand on open ground and look ahead. Night will fall and a star will streak down from the sky. Walk over and click it to pick it up."
 start = ["time set 18000", "/byways start star"]
 stop = ["byways stop", "time set day"]
 [[ask]]
-name = "Falling"
-about = "Did you see it come down?"
-answers = ["Yes", "It jumped", "No"]
+name = "Fall"
+about = "Did the star fall smoothly across the sky?"
+answers = ["Yes", "Jittery", "Didn't appear"]
 [[ask]]
-name = "Light"
-about = "Is there a beam of light over it?"
+name = "Beam"
+about = "Was there a visible pillar of light marking where it landed?"
 answers = ["Yes", "No"]

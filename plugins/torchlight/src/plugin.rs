@@ -110,7 +110,7 @@ fn wanted(args: &[&str], off: bool) -> Result<bool, &'static str> {
         [] | ["toggle"] => Ok(off),
         ["on"] => Ok(true),
         ["off"] => Ok(false),
-        _ => Err("Use /lights, /lights on or /lights off."),
+        _ => Err("Usage: /lights [on | off]"),
     }
 }
 
@@ -404,7 +404,7 @@ impl Torchlight {
 impl Plugin for Torchlight {
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
-        Command::new("lights").description("See light from torches in hands, or not").usage("/lights [on | off]").register()?;
+        Command::new("lights").description("Toggle dynamic lighting").usage("/lights [on | off]").register()?;
         server::schedule(1, cfg.every);
         let off = storage::keys("off/").into_iter().filter_map(|k| k.strip_prefix("off/").map(Into::into)).collect();
         Ok(Torchlight {
@@ -450,7 +450,7 @@ impl Plugin for Torchlight {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let Some(p) = sender.player() else {
-            server::reply("Only a player sees lights.");
+            server::reply("Only players can use /lights.");
             return Outcome::Allow;
         };
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -465,13 +465,13 @@ impl Plugin for Torchlight {
         if shown {
             storage::delete(&key);
             self.off.remove(&p.uuid);
-            server::reply("§aTorches in hands, burning mobs and the like light up what is around. §f/lights§a turns it off again.");
+            server::reply("§aDynamic lighting enabled. Use §f/lights§a to turn it off.");
         } else {
             if let Err(e) = storage::set(&key, "1") {
                 warn!("cannot save that {} wants no lights: {e}", p.name);
             }
             self.off.insert(p.uuid.clone());
-            server::reply("§7You no longer see light from what moves. §f/lights§7 brings it back.");
+            server::reply("§7Dynamic lighting disabled. Use §f/lights§7 to turn it back on.");
         }
         Outcome::Allow
     }

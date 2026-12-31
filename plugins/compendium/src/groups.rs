@@ -8,7 +8,7 @@ type Group = (&'static str, &'static [&'static str]);
 
 /// Of everything, whichever category it is in, a plugin's too.
 const GROUPS: &[Group] = &[
-    ("Spawn eggs", &["_spawn_egg"]),
+    ("Spawn Eggs", &["_spawn_egg"]),
     ("Stairs", &["_stairs"]),
     ("Slabs", &["_slab"]),
     ("Walls", &["_wall"]),
@@ -18,11 +18,11 @@ const GROUPS: &[Group] = &[
     ("Banners", &["_banner", "_banner_pattern", "loom"]),
     ("Glass", &["glass", "tinted_glass", "_stained_glass", "glass_pane", "_stained_glass_pane", "_window", "_window_pane", "*framed_glass", "tiled_glass"]),
     ("Beds", &["_bed", "_cushion"]),
-    ("Shulker boxes", &["_shulker_box", "shulker_box"]),
+    ("Shulker Boxes", &["_shulker_box", "shulker_box"]),
     ("Music", &["music_disc_", "disc_fragment_5", "jukebox", "note_block", "goat_horn"]),
     ("Sherds", &["_pottery_sherd"]),
     ("Templates", &["_smithing_template"]),
-    ("Boats & rails", &["_boat", "_raft", "_minecart", "minecart", "rail", "_rail"]),
+    ("Boats & Rails", &["_boat", "_raft", "_minecart", "minecart", "rail", "_rail"]),
     ("Harnesses", &["_harness", "saddle", "_horse_armor", "_nautilus_armor", "wolf_armor", "lead"]),
     ("Bundles", &["bundle", "_bundle"]),
     ("Buttons", &["_button", "_pressure_plate", "lever", "tripwire_hook"]),
@@ -35,8 +35,8 @@ const GROUPS: &[Group] = &[
     ("Sails", &["_sail"]),
     ("Toolboxes", &["_toolbox"]),
     ("Postboxes", &["_postbox"]),
-    ("Table cloths", &["_table_cloth"]),
-    ("Valve handles", &["_valve_handle"]),
+    ("Tablecloths", &["_table_cloth"]),
+    ("Valve Handles", &["_valve_handle"]),
     ("Dyes", &["_dye", "ink_sac", "glow_ink_sac", "cocoa_beans", "lapis_lazuli", "bone_meal"]),
     ("Lights", &["torch", "_torch", "_lantern", "lantern", "candle", "_candle", "sea_pickle", "glowstone", "redstone_lamp", "campfire", "soul_campfire", "end_rod", "beacon", "_copper_bulb", "copper_bulb", "shroomlight", "_froglight", "jack_o_lantern", "conduit"]),
     ("Tools", &["_pickaxe", "_axe", "_shovel", "_hoe", "shears", "flint_and_steel", "fishing_rod", "_on_a_stick", "brush", "spyglass", "clock", "compass", "recovery_compass", "map", "_wrench", "wrench"]),
@@ -56,9 +56,9 @@ const GROUPS: &[Group] = &[
     ("Flowers", &["dandelion", "_dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "_tulip", "_daisy", "cornflower", "lily_of_the_valley", "sunflower", "lilac", "_bush", "peony", "pitcher_plant", "pink_petals", "wildflowers", "wither_rose", "torchflower", "cactus_flower", "_eyeblossom", "spore_blossom"]),
     ("Plants", &["_seeds", "pitcher_pod", "wheat", "melon", "pumpkin", "carved_pumpkin", "fern", "large_fern", "_grass", "bush", "*mushroom", "_fungus", "_roots", "*vine", "*vines", "_shrub", "*sprouts", "cactus", "bamboo", "sugar_cane", "*dripleaf", "moss_", "pale_moss_", "pale_hanging_moss", "glow_lichen", "nether_wart", "chorus_"]),
     ("Bricks", &["bricks", "_bricks", "_tiles"]),
-    ("Metals & gems", &["coal", "charcoal", "diamond", "emerald", "quartz", "raw_", "_ingot", "_nugget", "_scrap", "_shard", "_crystals", "_sheet", "coal_block", "iron_block", "gold_block", "emerald_block", "diamond_block", "lapis_block", "netherite_block"]),
+    ("Metals & Gems", &["coal", "charcoal", "diamond", "emerald", "quartz", "raw_", "_ingot", "_nugget", "_scrap", "_shard", "_crystals", "_sheet", "coal_block", "iron_block", "gold_block", "emerald_block", "diamond_block", "lapis_block", "netherite_block"]),
     ("Redstone", &["redstone", "redstone_", "observer", "daylight_detector", "repeater", "comparator", "hopper", "dropper", "dispenser", "crafter", "piston", "sticky_piston", "tnt", "*lightning_rod", "slime_block", "honey_block"]),
-    ("Workplaces", &["_table", "furnace", "_furnace", "smoker", "anvil", "_anvil", "grindstone", "stonecutter", "cauldron", "composter", "lectern", "brewing_stand", "respawn_anchor", "beehive", "bookshelf", "chiseled_bookshelf", "chest", "_chest", "barrel", "bell", "lodestone"]),
+    ("Workstations", &["_table", "furnace", "_furnace", "smoker", "anvil", "_anvil", "grindstone", "stonecutter", "cauldron", "composter", "lectern", "brewing_stand", "respawn_anchor", "beehive", "bookshelf", "chiseled_bookshelf", "chest", "_chest", "barrel", "bell", "lodestone"]),
     ("Buckets", &["bucket", "_bucket"]),
     ("Materials", &[
         "stick", "string", "feather", "flint", "gunpowder", "leather", "rabbit_hide", "rabbit_foot", "bone", "brick", "_brick", "clay_ball", "glowstone_dust", "nautilus_shell", "heart_of_the_sea", "_scute", "phantom_membrane",
@@ -70,9 +70,9 @@ const GROUPS: &[Group] = &[
         "stone", "*granite", "*diorite", "*andesite", "*deepslate", "*tuff", "*basalt", "*blackstone", "*calcite", "*cinnabar", "*sulfur", "*sandstone", "*cobblestone", "smooth_stone", "obsidian", "crying_obsidian", "bedrock", "end_stone",
         "netherrack", "*limestone", "*dripstone", "*scorchia", "*scoria", "*asurine", "*crimsite", "*ochrum", "*veridium", "*quartz", "calcite_pillar", "*prismarine", "purpur_",
     ]),
-    ("Earth & ice", &["_nylium", "soul_", "grass_block", "podzol", "mycelium", "dirt", "_dirt", "dirt_path", "farmland", "mud", "packed_mud", "clay", "gravel", "sand", "red_sand", "*ice", "icicle", "ice_crystal", "snow", "snow_block", "magma_block", "suspicious_"]),
+    ("Terrain & Ice", &["_nylium", "soul_", "grass_block", "podzol", "mycelium", "dirt", "_dirt", "dirt_path", "farmland", "mud", "packed_mud", "clay", "gravel", "sand", "red_sand", "*ice", "icicle", "ice_crystal", "snow", "snow_block", "magma_block", "suspicious_"]),
 ];
-const REST: &str = "The rest";
+const REST: &str = "Other";
 
 fn fits(id: &str, pattern: &str) -> bool {
     match (pattern.strip_prefix('*'), pattern.starts_with('_'), pattern.ends_with('_')) {
@@ -130,7 +130,7 @@ mod tests {
         for (id, group) in [
             ("minecraft:oak_stairs", "Stairs"),
             ("minecraft:waxed_cut_copper", "Copper"),
-            ("minecraft:cow_spawn_egg", "Spawn eggs"),
+            ("minecraft:cow_spawn_egg", "Spawn Eggs"),
             ("minecraft:iron_pickaxe", "Tools"),
             ("minecraft:cooked_cod", "Food"),
             ("minecraft:music_disc_cat", "Music"),

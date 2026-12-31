@@ -1,15 +1,15 @@
 name = "Heft"
-summary = "Dropped items lie on the ground"
+summary = "Realistic item physics for dropped items"
 about = """
-Things you drop tumble through the air, land and stay lying there, instead of floating and turning above the ground.
+Gives dropped items physical weight and orientation: items tumble through the air, land naturally on surfaces, and rest flat instead of floating and spinning.
 """
 adds = [
-  "Swords and paper lie flat, blocks stand on one side, and stacks are small piles",
-  "Iron, stone and anvils fall fast, land with a thud and hardly slide",
-  "Feathers, paper and leaves drift down",
-  "In still water heavy things sink and the others bob on top",
+  "Flat items like tools and paper lie down, blocks rest on a face, and stacks form small piles",
+  "Heavy items (iron, stone, anvils) fall quickly and land with a solid thud",
+  "Light items (feathers, paper, leaves) flutter gently downward",
+  "Heavy items sink in still water while lighter items float",
 ]
 start = """
-There is nothing to do. Walk over things to pick them up, as always.
+Works automatically—walk over dropped items to pick them up as usual.
 """
-owner = "Without it, items float above the ground again. None are lost. Weight, sounds and sinking can be switched off one by one in plugins/heft/config.toml."
+owner = "Disabling Heft returns dropped items to vanilla floating behavior without losing any items. Toggle item physics, impact sounds, and buoyancy individually in plugins/heft/config.toml."

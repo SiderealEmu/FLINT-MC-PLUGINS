@@ -246,7 +246,7 @@ impl Skills {
         if left > 0 {
             if now >= o.told + 60 && o.prof.notices {
                 o.told = now;
-                p.send_action_bar(&format!("§c{} is tired: §e{left}s", first.name()));
+                p.send_action_bar(&format!("§c{} on cooldown: §e{left}s", first.name()));
             }
             return;
         }
@@ -268,7 +268,7 @@ impl Skills {
         }
         let left = self.cooldown_left(p.id, a);
         if left > 0 {
-            p.send_action_bar(&format!("§c{} is tired: §e{left}s", a.name()));
+            p.send_action_bar(&format!("§c{} on cooldown: §e{left}s", a.name()));
             return false;
         }
         let mut length = a.length(self.level(p.id, a.skill()));

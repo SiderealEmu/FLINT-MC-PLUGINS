@@ -61,7 +61,7 @@ pub struct Gun {
 const PISTOL: Gun = Gun {
     id: "pistol",
     name: "Flintlock Pistol",
-    about: "Quick to load, for close by.",
+    about: "Quick to reload, best at close range.",
     said: "",
     damage: 11.0,
     bullets: 1,
@@ -85,7 +85,7 @@ const PISTOL: Gun = Gun {
 const DUCKSFOOT: Gun = Gun {
     id: "ducksfoot",
     name: "Duck's Foot Pistol",
-    about: "Four barrels that point at everybody at once.",
+    about: "Four splayed barrels that cover a wide spread.",
     damage: 8.0,
     bullets: 4,
     loads: 70,
@@ -103,7 +103,7 @@ const DUCKSFOOT: Gun = Gun {
 const MUSKET: Gun = Gun {
     id: "musket",
     name: "Musket",
-    about: "One strong shot that carries far.",
+    about: "Heavy shot with solid range.",
     damage: 19.0,
     loads: 60,
     aimed: 0.5,
@@ -120,11 +120,11 @@ const MUSKET: Gun = Gun {
     steady: 16,
     ..PISTOL
 };
-const BAYONET: Gun = Gun { id: "bayonet_musket", name: "Musket with Bayonet", about: "A musket that is a spear once it is empty.", loads: 66, blow: 7.0, ..MUSKET };
+const BAYONET: Gun = Gun { id: "bayonet_musket", name: "Musket with Bayonet", about: "Doubles as a melee weapon when empty.", loads: 66, blow: 7.0, ..MUSKET };
 const RIFLE: Gun = Gun {
     id: "rifle",
     name: "Long Rifle",
-    about: "Slow to load. It hits what you can see.",
+    about: "Slow to reload, pinpoint accuracy at long range.",
     damage: 25.0,
     loads: 96,
     aimed: 0.05,
@@ -139,7 +139,7 @@ const RIFLE: Gun = Gun {
 const BLUNDERBUSS: Gun = Gun {
     id: "blunderbuss",
     name: "Blunderbuss",
-    about: "A hatful of lead for those who come too close.",
+    about: "Devastating scattershot at point-blank range.",
     damage: 3.2,
     bullets: 10,
     loads: 54,
@@ -159,7 +159,7 @@ const BLUNDERBUSS: Gun = Gun {
 const HAND_MORTAR: Gun = Gun {
     id: "hand_mortar",
     name: "Hand Mortar",
-    about: "Throws a grenade far over any wall.",
+    about: "Launches grenades in a high arc over walls.",
     damage: 0.0,
     loads: 60,
     aimed: 0.6,
@@ -182,11 +182,11 @@ pub static GUNS: &[Gun] = &[
     RIFLE,
     BLUNDERBUSS,
     HAND_MORTAR,
-    Gun { id: "last_word", name: "Last Word", about: "Two barrels: two shots before it is empty.", said: "The argument was over. Then it was over again.", damage: 13.0, loads: 44, uses: 1400, perk: Perk::Twice, ..PISTOL },
+    Gun { id: "last_word", name: "Last Word", about: "Double-barreled: fires twice per reload.", said: "The argument was over. Then it was over again.", damage: 13.0, loads: 44, uses: 1400, perk: Perk::Twice, ..PISTOL },
     Gun {
         id: "grand_quack",
         name: "The Grand Quack",
-        about: "Seven barrels for a very bad evening.",
+        about: "Seven splayed barrels for clearing a room.",
         said: "Nobody laughs at it for long.",
         bullets: 7,
         fan: 7.5,
@@ -196,10 +196,10 @@ pub static GUNS: &[Gun] = &[
         perk: Perk::Quack,
         ..DUCKSFOOT
     },
-    Gun { id: "kings_reply", name: "The King's Reply", about: "Its bullet goes through a whole row.", said: "The letter was long. The reply was short.", damage: 22.0, loads: 54, uses: 1600, perk: Perk::Row, ..MUSKET },
-    Gun { id: "far_thunder", name: "Far Thunder", about: "The farther off its target, the harder it hits.", said: "First they fell, and then they heard it.", damage: 22.0, loads: 84, uses: 1600, perk: Perk::Far, ..RIFLE },
-    Gun { id: "dragons_breath", name: "Dragon's Breath", about: "Sets alight all that stands before it.", said: "Do not look into it. It looks back.", damage: 3.4, uses: 1600, perk: Perk::Fire, ..BLUNDERBUSS },
-    Gun { id: "doorknocker", name: "The Doorknocker", about: "Its grenades burst where they hit.", said: "It only knocks once.", loads: 48, uses: 1200, perk: Perk::Burst, ..HAND_MORTAR },
+    Gun { id: "kings_reply", name: "The King's Reply", about: "Piercing shot passes straight through multiple targets.", said: "The letter was long. The reply was short.", damage: 22.0, loads: 54, uses: 1600, perk: Perk::Row, ..MUSKET },
+    Gun { id: "far_thunder", name: "Far Thunder", about: "Deals more damage the farther the target is.", said: "First they fell, and then they heard it.", damage: 22.0, loads: 84, uses: 1600, perk: Perk::Far, ..RIFLE },
+    Gun { id: "dragons_breath", name: "Dragon's Breath", about: "Ignites every target in its blast.", said: "Don't look down the barrel. It looks back.", damage: 3.4, uses: 1600, perk: Perk::Fire, ..BLUNDERBUSS },
+    Gun { id: "doorknocker", name: "The Doorknocker", about: "Grenades detonate on impact.", said: "It only knocks once.", loads: 48, uses: 1200, perk: Perk::Burst, ..HAND_MORTAR },
 ];
 
 /// The gun an item is, and whether it is loaded.
@@ -238,7 +238,7 @@ impl Gun {
         } else {
             out += &format!("§7{}\n", self.about);
         }
-        out += &format!("§8Takes: {takes}");
+        out += &format!("§8Ammo: {takes}");
         if self.famous() {
             out += &format!("\n§8§o{}", self.said);
         }
@@ -258,17 +258,17 @@ pub struct Thing {
 pub const HAND_FUSE: u32 = 70;
 
 pub static THINGS: &[Thing] = &[
-    Thing { id: "paper_cartridge", name: "Paper Cartridge", about: "Powder and a ball in paper, for pistols, muskets and rifles.", thrown: None },
-    Thing { id: "scatter_cartridge", name: "Scatter Cartridge", about: "Powder and small shot, for blunderbusses, duck's foot pistols and swivel guns.", thrown: None },
-    Thing { id: "grenade", name: "Grenade", about: "Hold to light it, let go to throw. Do not hold it for long.", thrown: Some(HAND_FUSE) },
-    Thing { id: "smoke_bomb", name: "Smoke Bomb", about: "Monsters lose sight of whom they chase.", thrown: Some(HAND_FUSE) },
-    Thing { id: "fire_pot", name: "Fire Pot", about: "Breaks where it lands and sets it on fire.", thrown: Some(HAND_FUSE) },
-    Thing { id: "round_shot", name: "Round Shot", about: "For a cannon. Goes through walls, and through whoever stands in line.", thrown: None },
-    Thing { id: "grape_shot", name: "Grape Shot", about: "For a cannon or a swivel gun. Sweeps clean what is close.", thrown: None },
-    Thing { id: "shell", name: "Shell", about: "For a cannon or a mortar. Bursts where it lands.", thrown: None },
-    Thing { id: "fire_shot", name: "Fire Shot", about: "For a cannon or a mortar. Glowing hot.", thrown: None },
-    Thing { id: "rocket", name: "War Rocket", about: "For a rocket rack, up to nine at once. Flies roughly where you point it.", thrown: None },
-    Thing { id: "linstock", name: "Linstock", about: "A slow match on a stick. Lights cannons, kegs and powder trails.", thrown: None },
+    Thing { id: "paper_cartridge", name: "Paper Cartridge", about: "Ammo for pistols, muskets, and rifles.", thrown: None },
+    Thing { id: "scatter_cartridge", name: "Scatter Cartridge", about: "Ammo for blunderbusses, duck's foot pistols, and swivel guns.", thrown: None },
+    Thing { id: "grenade", name: "Grenade", about: "Hold to light the fuse, release to throw. Don't hold it too long.", thrown: Some(HAND_FUSE) },
+    Thing { id: "smoke_bomb", name: "Smoke Bomb", about: "Creates a thick smoke screen that breaks mob aggro.", thrown: Some(HAND_FUSE) },
+    Thing { id: "fire_pot", name: "Fire Pot", about: "Shatters on impact and sets the area on fire.", thrown: Some(HAND_FUSE) },
+    Thing { id: "round_shot", name: "Round Shot", about: "Cannon ammo. Smashes through walls and pierces targets in a line.", thrown: None },
+    Thing { id: "grape_shot", name: "Grape Shot", about: "Cannon and swivel gun ammo. Shreds targets at close range.", thrown: None },
+    Thing { id: "shell", name: "Shell", about: "Cannon and mortar ammo. Explodes on impact.", thrown: None },
+    Thing { id: "fire_shot", name: "Fire Shot", about: "Cannon and mortar ammo. Red-hot incendiary shot.", thrown: None },
+    Thing { id: "rocket", name: "War Rocket", about: "Rocket Rack ammo (holds up to 9). Flies roughly where aimed.", thrown: None },
+    Thing { id: "linstock", name: "Linstock", about: "Slow match on a pole. Ignites cannons, powder kegs, and powder trails.", thrown: None },
 ];
 
 pub fn thing(id: &str) -> Option<&'static Thing> {

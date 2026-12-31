@@ -5,43 +5,41 @@ use serde::Deserialize;
 
 pub const FILE: &str = "/config.toml";
 
-pub const DEFAULT: &str = r#"# Saga. /saga reload reads this again.
+pub const DEFAULT: &str = r#"# Saga configuration. Run /saga reload to apply changes.
 
 [story]
-# The story begins by itself for everyone who joins. false: it waits for /saga begin.
+# Automatically start the story for players when they join. If false, players start manually with /saga begin.
 begins_by_itself = true
-# More quests can lie in plugins/saga/quests as .toml files (see the README).
+# Custom quest .toml files can be added in plugins/saga/quests (see the README).
 
 [village]
-# Nobody but operators in creative mode can change the Hearth, and explosions leave it whole.
+# Protect the Hearth from block changes (except creative-mode admins) and explosions.
 protected = true
-# No monsters come up by themselves in it.
+# Prevent natural hostile mob spawns inside the Hearth.
 safe = true
-# Its people fight monsters that come near it.
+# Allow Hearth NPCs to defend players from nearby monsters.
 defended = true
-# How far from the world spawn it is looked for, in blocks. It only ever goes into land that
-# nobody has been in, so that nothing players built is in its way. Where all of this is
-# explored, it goes further out. An operator can choose the spot: /saga hearth here.
+# Distance range (in blocks) from world spawn to search for an unexplored site for the Hearth.
+# Searches further out if everything in range is already explored. Admins can override with /saga hearth here.
 nearest = 90
 farthest = 520
 
 [world]
-# The land is calm for whoever has only begun the story, and grows more dangerous with each
-# chapter: from the fifth on it is as usual, and later harder than that. Where players are
-# together, the one who is least far counts. false: it is as usual for everyone.
+# Scale world difficulty with story progress: calmer in early chapters, normal by Chapter 5, and harder afterward.
+# When players are grouped together, the lowest chapter counts. Set to false for normal vanilla difficulty.
 grows = true
 
 [places]
-# A place of the story that is farther than this from the Hearth is built nearer, in land
-# where nobody has been. 0: never build any.
+# If a story structure is farther than this many blocks from the Hearth, generate a closer one in unexplored land.
+# Set to 0 to disable generating closer copies.
 farthest = 2600
 
 [fights]
-# Multiplies the health and damage of the story's own monsters.
+# Multiplier for custom story mob health and attack damage.
 strength = 1.0
-# How many more of them there are for each player beyond the first (0.4: 40 in 100).
+# Extra mob scaling per additional player in a fight (e.g. 0.4 = +40% per extra player).
 more_per_player = 0.4
-# From the fourth chapter on, the Hushed come at night. 0: never, 1: as meant, 2: twice as often.
+# Spawn frequency multiplier for nighttime Hushed patrols starting in Chapter 4 (0 = disabled, 1 = default).
 hushed_at_night = 1.0
 "#;
 
@@ -125,13 +123,13 @@ impl Config {
     pub fn parse(text: &str) -> Result<Config, String> {
         let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
         if c.village.farthest < c.village.nearest || c.village.farthest > 20_000 {
-            return Err("farthest under [village] must be 20000 at most, and not less than nearest".into());
+            return Err("village.farthest must be at most 20000 and at least village.nearest".into());
         }
         if !(0.1..=20.0).contains(&c.fights.strength) {
-            return Err("strength must be 0.1 to 20".into());
+            return Err("fights.strength must be between 0.1 and 20.0".into());
         }
         if !(0.0..=5.0).contains(&c.fights.more_per_player) || !(0.0..=10.0).contains(&c.fights.hushed_at_night) {
-            return Err("more_per_player must be 0 to 5, and hushed_at_night 0 to 10".into());
+            return Err("fights.more_per_player must be 0..=5 and fights.hushed_at_night must be 0..=10".into());
         }
         Ok(c)
     }
@@ -141,10 +139,10 @@ impl Config {
         match std::fs::read_to_string(FILE) {
             Ok(text) => Config::parse(&text).map_err(|e| format!("config.toml: {e}")),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                std::fs::write(FILE, DEFAULT).map_err(|e| format!("config.toml cannot be written: {e}"))?;
+                std::fs::write(FILE, DEFAULT).map_err(|e| format!("Failed to write config.toml: {e}"))?;
                 Ok(Config::default())
             }
-            Err(e) => Err(format!("config.toml cannot be read: {e}")),
+            Err(e) => Err(format!("Failed to read config.toml: {e}")),
         }
     }
 }

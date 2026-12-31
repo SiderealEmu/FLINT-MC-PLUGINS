@@ -1,9 +1,9 @@
 id = "clock"
-name = "Create: clock"
-about = "A clock face that shows the time"
+name = "Create: Clock"
+about = "Clockwork bearing displaying the in-game time"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-A clockwork bearing turns the two hands to the time of the game. The short dark hand shows the hours, the long light one the minutes: it goes round once in 50 seconds. Noon is when the sun stands highest.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+A clockwork bearing turns two hands to match the in-game time. The short dark hand shows hours and the long light hand shows minutes (one full rotation every 50 seconds). Straight up is noon.
 """
 start = [
   "forceload add ~3 ~-7 ~11 ~7",
@@ -39,15 +39,15 @@ stop = [
 
 [[ask]]
 name = "Hands"
-about = "How does the long hand move?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+about = "How smoothly does the minute hand move?"
+answers = ["Smoothly", "Jittery", "Not moving"]
 
 [[ask]]
-name = "Way round"
-about = "Do the hands go round clockwise?"
-answers = ["Yes", "The other way"]
+name = "Direction"
+about = "Do the hands rotate clockwise?"
+answers = ["Yes", "Counterclockwise"]
 
 [[ask]]
 name = "Time"
-about = "Does the short hand fit the time of day? (Morning: left half going up, noon: up, evening: right half)"
+about = "Does the hour hand match the time of day? (Morning: left, noon: top, evening: right)"
 answers = ["Yes", "No", "Not sure"]

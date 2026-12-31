@@ -1,7 +1,8 @@
 name = "Menu Emote"
-summary = "On Bedrock, an emote opens the menu"
-about = "Any emote opens the main menu, with nothing to type and nothing to hold. Other players see your emote as usual."
+summary = "Open the server menu on Bedrock with any emote"
+about = "Lets Bedrock players open the main server menu by triggering any emote—no commands or items needed. Other players still see your emote normally."
 start = """
-Bedrock: do an emote. /menu emote off lets you emote without the menu, and /menu emote on brings it back. Java has no emotes: press G there.
+Bedrock: use any emote to open the menu. Run /menu emote off to disable the shortcut, or /menu emote on to re-enable it.
+Java: press G instead (Java Edition has no emotes).
 """
-owner = "Without it, emotes are only emotes again. The Menu item and /menu stay."
+owner = "Disabling Menu Emote returns emotes to normal behavior. The Menu item and /menu command still work."

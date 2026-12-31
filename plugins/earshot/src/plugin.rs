@@ -66,7 +66,7 @@ impl Plugin for Earshot {
     }
 
     fn enable() -> Result<Self, String> {
-        Command::new("earshot").description("Realistic sounds for you, on or off").usage("/earshot").register()?;
+        Command::new("earshot").description("Toggle realistic sound acoustics").usage("/earshot").register()?;
         stage::tidy();
         for t in TESTS {
             server::publish("testbench:test", t);
@@ -123,7 +123,7 @@ impl Plugin for Earshot {
         let Some(player) = sender.player() else {
             match word {
                 "stop" => self.end(),
-                _ => server::reply("Only a player can listen."),
+                _ => server::reply("Only players can use /earshot."),
             }
             return Outcome::Allow;
         };
@@ -135,15 +135,15 @@ impl Plugin for Earshot {
                     Ok(stage) => {
                         self.stage = Some(stage);
                         self.wind();
-                        server::reply("§aListen: first as the game plays it, then with the walls.");
+                        server::reply("§aListen: alternates between vanilla audio and acoustic simulation.");
                     }
                     Err(why) => server::reply(&format!("§c{why}")),
                 }
             }
             None if word == "stop" && player.is_op(2) => self.end(),
             None => match self.switch(player) {
-                Ok(true) => server::reply("§aRealistic sounds are on for you."),
-                Ok(false) => server::reply("§eRealistic sounds are off for you. §7/earshot switches them on again."),
+                Ok(true) => server::reply("§aRealistic sound enabled."),
+                Ok(false) => server::reply("§eRealistic sound disabled. §7Use /earshot to turn it back on."),
                 Err(why) => server::reply(&format!("§c{why}")),
             },
         }

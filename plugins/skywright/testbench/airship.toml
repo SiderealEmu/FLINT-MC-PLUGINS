@@ -1,11 +1,11 @@
 id = "airship"
-name = "Skywright: airship"
-about = "A ship ready to fly: get in and go"
+name = "Skywright: Airship"
+about = "Pre-built airship ready to fly"
 look = """
-Stand on open ground with much room around you: the ship is built in front of you, in place of what is there. Her fires burn for a long time, so you need no coal.
-Go up the steps on her side and use the helm at the front, then choose "Cast off".
-Forward and back drive her, left and right turn her, jump climbs, sprint sinks. Sneak lets go of the helm, so that you can walk about on deck; use the helm to take it again. To land, sink to the ground, use the helm and choose to dock.
-Stopping the test takes the ship away, wherever she flies. Land first.
+Stand on open ground with plenty of clearance — the airship spawns right in front of you and replaces existing blocks. Its Ember Boxes and engine are pre-fueled.
+Climb the side stairs, right-click the Helm at the front, and select "Launch".
+Use forward/back for throttle, left/right to steer, Jump to climb, and Sprint to descend. Sneak to leave the Helm and walk around the deck; right-click the Helm to retake control. To land, descend to the ground, right-click the Helm, and select "Dock Here".
+Stopping the test removes the airship wherever it is, so land first.
 """
 start = [
   "forceload add ~3 ~-5 ~19 ~5",
@@ -49,25 +49,25 @@ stop = [
 
 [[ask]]
 name = "Take-off"
-about = "Does she cast off and climb when you hold jump?"
-answers = ["Yes", "She casts off, no climb", "She stays down"]
+about = "Does the airship launch and climb when you hold Jump?"
+answers = ["Yes", "Launches, won't climb", "Stays on the ground"]
 
 [[ask]]
 name = "Steering"
-about = "How does she fly and turn?"
-answers = ["Well", "In jumps", "Too slow", "Wrong way", "Not at all"]
+about = "How smoothly does the airship fly and turn?"
+answers = ["Smoothly", "Stutters", "Too slow", "Wrong direction", "Doesn't move"]
 
 [[ask]]
 name = "Deck"
-about = "Let go of the helm in the air: can you walk about on deck?"
-answers = ["Yes", "I slip a little", "I fall through"]
+about = "After leaving the Helm midair, can you walk around on the deck?"
+answers = ["Yes", "Slightly slippery", "I fall through"]
 
 [[ask]]
-name = "Look"
-about = "Does the ship look right while she flies?"
-answers = ["Yes", "Gaps when she turns", "Blocks missing", "Tiny or wrong blocks"]
+name = "Visuals"
+about = "Does the airship render properly in flight?"
+answers = ["Yes", "Gaps while turning", "Missing blocks", "Wrong block scale or type"]
 
 [[ask]]
 name = "Landing"
-about = "Can you dock her on the ground, all in one piece?"
-answers = ["Yes", "She found no room", "Blocks missing"]
+about = "Can you dock the airship on the ground intact?"
+answers = ["Yes", "Couldn't find room", "Missing blocks"]

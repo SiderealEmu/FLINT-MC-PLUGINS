@@ -70,11 +70,11 @@ pub fn broken(e: &mut Essentials, p: &Player, pos: BlockPos) -> Outcome {
     }
     let s = e.signs[&key(pos)].clone();
     if s.owner != p.uuid && !p.has_permission("essentials.signs.create") {
-        p.send_action_bar("§cYou may not break this sign");
+        p.send_action_bar("§cYou don't have permission to break this sign.");
         return Outcome::Cancel;
     }
     if s.lines[0] == "trade" && s.owner != p.uuid {
-        p.send_message("§cOnly its owner can take down a [Trade] sign");
+        p.send_message("§cOnly the owner can break a [Trade] sign.");
         return Outcome::Cancel;
     }
     forget(e, pos);
@@ -92,7 +92,7 @@ pub fn hand_back(e: &mut Essentials, p: &Player) {
             let _ = e.edit(&p.uuid, |u| u.owed.push((what, n)));
         }
     }
-    p.send_message("§6You got back what your [Trade] sign held");
+    p.send_message("§6Returned remaining stock from your [Trade] sign.");
 }
 
 /// Something a sign takes or gives: money, or a number of an item.
@@ -105,7 +105,7 @@ impl Good {
     fn parse(line: &str) -> Res<Good> {
         let line = line.trim();
         if line.starts_with(['$', '€', '£']) {
-            return parse_money(line).filter(|m| *m > 0).map(Good::Money).ok_or_else(|| format!("\"{line}\" is not an amount").into());
+            return parse_money(line).filter(|m| *m > 0).map(Good::Money).ok_or_else(|| format!("Invalid amount: \"{line}\".").into());
         }
         // `16 bread` or `bread 16`.
         let mut w: Vec<&str> = line.split_whitespace().collect();
@@ -134,7 +134,7 @@ impl Good {
         match self {
             Good::Money(c) => {
                 if !store::add_money(&p.uuid, -c, 0, 0)? {
-                    return Err(format!("You need {}", e.money(*c)).into());
+                    return Err(format!("You need {} to do that.", e.money(*c)).into());
                 }
                 Ok(())
             }
@@ -146,7 +146,7 @@ impl Good {
         match self.times(times) {
             Good::Money(c) => {
                 if !e.pay_in(&p.uuid, c)? {
-                    return Err("You cannot have more money".into());
+                    return Err("You have reached the maximum balance.".into());
                 }
                 Ok(())
             }
@@ -161,7 +161,7 @@ fn take_items(p: &Player, id: &str, n: u32) -> Res {
     let plain = |s: &ItemStack| s.id == id && s.damage == 0 && s.name.is_none() && s.lore.is_empty() && s.enchantments.is_empty() && s.components.is_none();
     let slots: Vec<(u8, ItemStack)> = inv.into_iter().enumerate().take(36).filter_map(|(i, s)| Some((i as u8, s.filter(|s| plain(s))?))).collect();
     if slots.iter().map(|(_, s)| s.count as u32).sum::<u32>() < n {
-        return Err(format!("You need {n} {}", items::title(id)).into());
+        return Err(format!("You need {n} {} to do that.", items::title(id)).into());
     }
     let mut left = n;
     for (i, s) in slots {
@@ -194,7 +194,7 @@ pub fn written(e: &mut Essentials, p: &Player, pos: BlockPos, front: bool, lines
             return SignOutcome::Cancel;
         }
         if e.signs[&key(pos)].lines[0] == "trade" {
-            p.send_message("§cBreak the sign to change it");
+            p.send_message("§cBreak the [Trade] sign to change it.");
             return SignOutcome::Cancel;
         }
         forget(e, pos);
@@ -222,17 +222,17 @@ fn create(e: &mut Essentials, p: &Player, pos: BlockPos, kind: &str, mut l: Vec<
     let ctx = Ctx::player(p);
     let trade = kind == "trade";
     if !ctx.may("signs.create") && !(trade && ctx.may("signs.trade")) {
-        return Err("You may not make signs like that".into());
+        return Err("You don't have permission to create that sign.".into());
     }
     l.resize(4, String::new());
-    let known = |ok: bool, what: &str| -> Res { if ok { Ok(()) } else { Err(format!("Line 2 is {what}").into()) } };
+    let known = |ok: bool, what: &str| -> Res { if ok { Ok(()) } else { Err(format!("Line 2 must be {what}.").into()) } };
     match kind {
-        "warp" => known(e.warps.contains_key(&l[1].to_lowercase()), "the name of a warp")?,
-        "kit" => known(e.kits.contains_key(&l[1].to_lowercase()), "the name of a kit")?,
-        "gamemode" => known(["survival", "creative", "adventure", "spectator"].contains(&l[1].to_lowercase().as_str()), "a game mode")?,
-        "time" => known(["day", "night", "noon"].contains(&l[1].to_lowercase().as_str()), "day, noon or night")?,
-        "weather" => known(["sun", "rain", "storm"].contains(&l[1].to_lowercase().as_str()), "sun, rain or storm")?,
-        "enchant" => known(items::enchantment(l[1].split(':').next().unwrap_or("")).is_some(), "an enchantment, such as sharpness:2")?,
+        "warp" => known(e.warps.contains_key(&l[1].to_lowercase()), "a valid warp name")?,
+        "kit" => known(e.kits.contains_key(&l[1].to_lowercase()), "a valid kit name")?,
+        "gamemode" => known(["survival", "creative", "adventure", "spectator"].contains(&l[1].to_lowercase().as_str()), "a valid game mode")?,
+        "time" => known(["day", "night", "noon"].contains(&l[1].to_lowercase().as_str()), "day, noon, or night")?,
+        "weather" => known(["sun", "rain", "storm"].contains(&l[1].to_lowercase().as_str()), "sun, rain, or storm")?,
+        "enchant" => known(items::enchantment(l[1].split(':').next().unwrap_or("")).is_some(), "a valid enchantment (e.g. sharpness:2)")?,
         "repair" => known(["", "hand", "all"].contains(&l[1].to_lowercase().as_str()), "hand or all")?,
         "free" => {
             Good::parse(&l[1])?;
@@ -240,8 +240,8 @@ fn create(e: &mut Essentials, p: &Player, pos: BlockPos, kind: &str, mut l: Vec<
         "buy" | "sell" => {
             // Lines 2 and 3: how much of what; line 4: the price.
             let goods = format!("{} {}", l[2], l[1]);
-            Good::parse(&goods).map_err(|_| "Line 2 is an amount and line 3 an item, line 4 the price")?;
-            parse_money(&l[3]).filter(|m| *m > 0).ok_or("Line 4 is the price")?;
+            Good::parse(&goods).map_err(|_| "Line 2 must be an amount, line 3 an item, and line 4 the price.")?;
+            parse_money(&l[3]).filter(|m| *m > 0).ok_or("Line 4 must be a valid price.")?;
         }
         "trade" => {
             Good::parse(&l[1])?;
@@ -256,7 +256,7 @@ fn create(e: &mut Essentials, p: &Player, pos: BlockPos, kind: &str, mut l: Vec<
     // Signs that cost something say so on line 4 (buying and selling have their own way).
     let has_price = !matches!(kind, "buy" | "sell" | "trade" | "balance" | "info" | "mail" | "disposal" | "free") && !l[3].is_empty();
     if has_price {
-        Good::parse(&l[3]).map_err(|_| "Line 4 is the price, such as $10 or 5 diamond")?;
+        Good::parse(&l[3]).map_err(|_| "Line 4 must be a valid cost (e.g. $10 or 5 diamond).")?;
     }
     let shown_kind = items::title(kind);
     let mut shown = l.clone();
@@ -268,25 +268,25 @@ fn create(e: &mut Essentials, p: &Player, pos: BlockPos, kind: &str, mut l: Vec<
     let s = Sign { owner: p.uuid.clone(), lines: l };
     store::set_sign(key(pos), &s)?;
     e.signs.insert(key(pos), s);
-    p.send_message(&format!("§aYour [{shown_kind}] sign works"));
+    p.send_message(&format!("§aCreated [{shown_kind}] sign."));
     Ok(shown)
 }
 
 /// `16 bread:5`: the goods of one trade, and how many trades there is stock for.
 fn trade_goods(line: &str) -> Res<(Good, u32)> {
-    let (goods, n) = line.split_once(':').ok_or("Line 2 is the price, line 3 the goods and how many times you put in, such as 16 bread:5")?;
-    let n = n.trim().parse::<u32>().ok().filter(|n| (1..=1000).contains(n)).ok_or("After the : comes how many times, 1 to 1000")?;
+    let (goods, n) = line.split_once(':').ok_or("Line 2 must be the price; line 3 must be the item and stock count (e.g. 16 bread:5).")?;
+    let n = n.trim().parse::<u32>().ok().filter(|n| (1..=1000).contains(n)).ok_or("Stock count after ':' must be between 1 and 1000.")?;
     Ok((Good::parse(goods)?, n))
 }
 
 pub fn used(e: &mut Essentials, p: &Player, pos: BlockPos) {
     let ctx = Ctx::player(p);
     if !ctx.may("signs.use") {
-        p.send_action_bar("§cYou may not use this sign");
+        p.send_action_bar("§cYou don't have permission to use this sign.");
         return;
     }
     if let Err(f) = run(e, &ctx, p, pos) {
-        Essentials::fail(&ctx, f, "That sign does not work any more");
+        Essentials::fail(&ctx, f, "This sign is no longer valid.");
     }
 }
 
@@ -365,7 +365,7 @@ fn run(e: &mut Essentials, ctx: &Ctx, p: &Player, pos: BlockPos) -> Res {
                 from.give(e, p, 1)?;
                 return Err(f);
             }
-            ctx.say(format!("§6You {} §e{}§6 for §a{}", if way == "buy" { "bought" } else { "sold" }, goods.shown(e), money.shown(e)));
+            ctx.say(format!("§6{} §e{}§6 for §a{}§6.", if way == "buy" { "Bought" } else { "Sold" }, goods.shown(e), money.shown(e)));
             Ok(())
         }
         "trade" => {
@@ -374,22 +374,22 @@ fn run(e: &mut Essentials, ctx: &Ctx, p: &Player, pos: BlockPos) -> Res {
             let owner = s.owner == p.uuid;
             let (left, paid) = if owner {
                 if paid == 0 {
-                    ctx.say(format!("§6Nobody bought anything yet. It holds §e{}§6. Break the sign to take it back", goods.times(left).shown(e)));
+                    ctx.say(format!("§6No sales yet. Remaining stock: §e{}§6. Break the sign to reclaim it.", goods.times(left).shown(e)));
                     return Ok(());
                 }
                 cost.give(e, p, paid)?;
-                ctx.say(format!("§6You collected §a{}§6. Left: §e{}", cost.times(paid).shown(e), goods.times(left).shown(e)));
+                ctx.say(format!("§6Collected §a{}§6. Remaining stock: §e{}§6.", cost.times(paid).shown(e), goods.times(left).shown(e)));
                 (left, 0)
             } else {
                 if left == 0 {
-                    return Err("It is sold out".into());
+                    return Err("This trade sign is out of stock.".into());
                 }
                 cost.take(e, p)?;
                 if let Err(f) = goods.give(e, p, 1) {
                     cost.give(e, p, 1)?;
                     return Err(f);
                 }
-                ctx.say(format!("§6You got §e{}§6 for §a{}", goods.shown(e), cost.shown(e)));
+                ctx.say(format!("§6Received §e{}§6 for §a{}§6.", goods.shown(e), cost.shown(e)));
                 (left - 1, paid + 1)
             };
             let new = Sign { owner: s.owner.clone(), lines: vec![l[0].clone(), l[1].clone(), l[2].clone(), format!("{left}:{paid}")] };

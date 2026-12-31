@@ -347,12 +347,12 @@ impl Person {
         }
         self.told = kind;
         let words = match kind {
-            Some(Kind::Hail) => "§bIt begins to hail. Put on a helmet or find a roof.",
-            Some(Kind::Blizzard) => "§bA blizzard! Leather keeps you warm, and so does a fire.",
-            Some(Kind::Sandstorm) => "§6A sandstorm rolls in",
-            Some(Kind::Heat) => "§6It is getting hot. Shade and water help.",
-            Some(Kind::Windstorm) => "§7The wind picks up. Sneak to stand firm.",
-            Some(Kind::Tornado) => "§cThe sky turns green. A tornado is forming!",
+            Some(Kind::Hail) => "§bIt's starting to hail. Put on a helmet or get under cover.",
+            Some(Kind::Blizzard) => "§bBlizzard! Wear leather armor or stay near a fire to keep warm.",
+            Some(Kind::Sandstorm) => "§6A sandstorm is rolling in.",
+            Some(Kind::Heat) => "§6It's getting hot. Find shade or water.",
+            Some(Kind::Windstorm) => "§7High winds! Sneak to hold your ground.",
+            Some(Kind::Tornado) => "§cThe sky is turning green—a tornado is forming!",
             _ => return,
         };
         if air.cfg.tell {

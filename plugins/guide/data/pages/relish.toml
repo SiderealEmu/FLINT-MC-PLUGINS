@@ -1,20 +1,20 @@
 name = "Relish"
-summary = "Shows what food does for you"
+summary = "HUD saturation display, food previews, and custom sprites"
 about = """
-Behind the hunger bar is a second one that the game never shows: saturation, which is used up first. Relish draws it as a golden edge around the drumsticks. Hold some food, and you see what it would fill and heal before you eat it. All of the game's food has a new picture.
+Visualizes hidden food saturation as a golden outline around your hunger bar, previews how much hunger and health held food will restore before you eat it, and upgrades 40 vanilla food items with refreshed sprites.
 """
 adds = [
-  "A golden edge around the drumsticks: your saturation",
-  "Darker drumsticks and hearts: what the food in your hand would fill and heal",
-  "Brown and golden drumsticks under the name of every food, also of other plugins: hunger and saturation",
-  "New pictures for 40 foods",
+  "Golden hunger-bar outline displaying your current saturation",
+  "Live hunger and health restoration previews while holding food",
+  "Hunger and saturation tooltips on all vanilla and plugin foods",
+  "Refreshed item sprites for 40 vanilla foods",
 ]
 start = """
-It is on already. Hold some bread when you are hungry and watch the hunger bar.
-/relish says your hunger, saturation and health in numbers. /relish off gives you the game's own bars back.
+Active automatically—hold any food item while hungry to preview its restoration on your HUD.
+Run /relish to view exact hunger, saturation, and health numbers, or /relish off to restore the vanilla HUD.
 """
-owner = "plugins/relish/config.toml: the new pictures, the lines under a food's name and the signs on the bars can each be switched off."
+owner = "Toggle custom sprites, food tooltips, and HUD overlays independently in plugins/relish/config.toml."
 [[open]]
 name = "My hunger"
-about = "Hunger, saturation and health in numbers"
+about = "Check exact hunger and saturation stats"
 command = "relish"

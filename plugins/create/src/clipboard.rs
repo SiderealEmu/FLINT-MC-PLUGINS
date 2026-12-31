@@ -167,14 +167,14 @@ pub fn use_on(c: &mut Create, player: &Player, k: &Key) -> bool {
     let Some(mut sh) = player.held_item.as_ref().filter(|s| s.id == CLIPBOARD).map(sheet_of) else { return false };
     if player.sneaking {
         let Some(s) = settings(c, k) else { return false };
-        player.send_action_bar(&format!("§6Clipboard§7: copied the settings of the {}", s.0));
+        player.send_action_bar(&format!("§6Clipboard§7: copied settings from {}", s.0));
         sh.copied = Some(s);
         put(player, &sh);
         return true;
     }
     let Some((kind, v)) = sh.copied.clone() else { return false };
     if settings(c, k).is_some_and(|s| s.0 == kind) && paste(c, k, &kind, &v) {
-        player.send_action_bar(&format!("§6Clipboard§7: pasted the settings onto the {kind}"));
+        player.send_action_bar(&format!("§6Clipboard§7: pasted settings to {kind}"));
         return true;
     }
     false

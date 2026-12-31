@@ -3,30 +3,30 @@
 use serde::Deserialize;
 use std::collections::HashMap;
 
-pub const DEFAULT: &str = r#"# Whatsit: says what block or mob a player looks at.
+pub const DEFAULT: &str = r#"# Whatsit: displays info about the block or mob you're looking at.
 #
-# Change something here, then: /plugins reload
+# Apply changes with: /plugins reload
 
-# How far away it still says so, in blocks (a player reaches 4.5; at most 64).
+# Maximum raycast distance in blocks (default player reach is 4.5; max 64).
 reach = 5.0
-# How often it looks, in ticks (20 a second).
+# Update interval in ticks (20 ticks = 1 second).
 every_ticks = 4
 
-# What players have until they change it for themselves with /whatsit.
+# Default HUD settings for players (customizable via /whatsit).
 [at_first]
 on = true
-# "top" (a bar at the top of the screen) or "hotbar" (text above the hotbar).
+# Display position: "top" (boss bar) or "hotbar" (action bar).
 place = "top"
-# Also name mobs, with their health.
+# Show mobs and their current health.
 mobs = true
-# The tool a block needs, and whether it is in the hand.
+# Show required tool and whether you're holding a valid one.
 tool = true
-# How grown a crop is, how far a furnace is, and the like.
+# Show block state details (crop growth, furnace progress, redstone power, etc.).
 details = true
-# The plugin a block is from.
+# Show which plugin adds custom blocks and entities.
 source = true
 
-# Other names for blocks and mobs: "minecraft:tnt" = "Boom"
+# Custom display names for blocks and entities, e.g.: "minecraft:tnt" = "Boom"
 [names]
 "#;
 
@@ -86,10 +86,10 @@ impl Choice {
 pub fn parse(text: &str) -> Result<Config, String> {
     let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
     if !(1.0..=64.0).contains(&c.reach) {
-        return Err(format!("reach: {} is not between 1 and 64", c.reach));
+        return Err(format!("reach must be between 1 and 64 (got {})", c.reach));
     }
     if !(1..=100).contains(&c.every_ticks) {
-        return Err(format!("every_ticks: {} is not between 1 and 100", c.every_ticks));
+        return Err(format!("every_ticks must be between 1 and 100 (got {})", c.every_ticks));
     }
     Ok(c)
 }

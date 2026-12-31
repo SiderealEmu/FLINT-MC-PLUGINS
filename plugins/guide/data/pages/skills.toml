@@ -1,33 +1,32 @@
 name = "Skills"
-summary = "You get better at whatever you do"
+summary = "19 RPG skills, passive perks, active abilities, and parties"
 about = """
-19 skills level up while you play. Mining makes you a better miner, fighting with a sword makes you a better swordfighter. Levels unlock perks that work by themselves, and abilities you set off yourself.
-It plays like the well-known mcMMO plugin.
+Level up 19 RPG skills naturally as you mine, fight, farm, fish, and craft—similar to classic mcMMO. Higher levels unlock passive bonuses and powerful active tool abilities.
 """
 adds = [
-  "Fighting: archery, axes, crossbows, maces, spears, swords, taming, tridents, unarmed",
-  "Gathering: excavation, fishing, herbalism, mining, woodcutting",
-  "More: acrobatics, alchemy, repair, salvage, smelting",
-  "Eight abilities, such as felling a whole tree at once",
-  "Parties that share experience, and leaderboards",
+  "Combat skills: Archery, Axes, Crossbows, Maces, Spears, Swords, Taming, Tridents, Unarmed",
+  "Gathering skills: Excavation, Fishing, Herbalism, Mining, Woodcutting",
+  "Utility skills: Acrobatics, Alchemy, Repair, Salvage, Smelting",
+  "8 active abilities, including Tree Feller and Super Breaker",
+  "XP-sharing parties and server skill leaderboards",
 ]
 start = """
-/skills opens a screen with your levels. Pick a skill to see its perks. The tabs show abilities, the best players and your party. /skills plain gives a plain menu instead.
-To use an ability, right-click with the tool in your hand, then use the tool within four seconds. On Bedrock you can also stand still and sneak twice quickly.
-Blocks that players put down teach you nothing.
+Run /skills to view your levels, unlockable perks, active abilities, leaderboards, and party menu (use /skills plain for a simplified list).
+To trigger an active ability, right-click in the air with your tool, then use it within 4 seconds. On Bedrock, you can also double-tap sneak while standing still.
+Player-placed blocks do not grant gathering XP.
 """
 [[open]]
 name = "Skills"
-about = "Your levels, perks and abilities"
+about = "View your skill levels and abilities"
 command = "skills"
 [[spoilers]]
-title = "Repair, salvage and calling animals"
+title = "Repair, Salvage, and Taming summons"
 text = """
-Right-click a block of iron with worn gear to repair it, and a block of gold to take gear apart.
-Sneak and right-click with ten bones, raw cod or apples to call a wolf, a cat or a horse.
+Right-click an Iron Block with damaged gear to repair it, or a Gold Block to salvage materials back from it.
+Sneak and right-click with 10 bones, raw cod, or apples to summon a tamed wolf, cat, or horse.
 """
 [[spoilers]]
-title = "What the special tonics are brewed from"
+title = "Custom Alchemy potion ingredients"
 text = """
-Alchemy brews eight tonics from awkward potions. The ingredients are carrot, pumpkin, quartz, kelp, apple, lapis, obsidian and prismarine crystals.
+Brew 8 custom potions from Awkward Potions using: carrot, pumpkin, quartz, kelp, apple, lapis lazuli, obsidian, and prismarine crystals.
 """
