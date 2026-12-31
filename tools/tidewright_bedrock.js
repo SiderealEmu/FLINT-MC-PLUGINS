@@ -108,9 +108,9 @@ async function main() {
     '/setblock 0 -4 4 create:shaft[axis=z]', '/setblock 0 -4 3 create:creative_motor[facing=south]']) await run(line, 150)
   await go(0.5, -5, -0.5)
   const f = await form(() => click(0, -5, -3, 0, empty), 1500)
-  check('the wheel asks in a form', f && f.type === 'form' && f.content && f.content.includes('She can dive') && f.content.includes('16 RPM'), f)
+  check('the wheel asks in a form', f && f.type === 'form' && f.content && f.content.includes('Submarine-capable') && f.content.includes('16 RPM'), f)
   if (!f) process.exit(1)
-  const where = async () => { const m = (await run('/vessel list', 250)).join(' ').match(/blocks at (-?[\d.]+) (-?[\d.]+) (-?[\d.]+), turned (-?\d+)/); return m && m.slice(1).map(Number) }
+  const where = async () => { const m = (await run('/vessel list', 250)).join(' ').match(/blocks at (-?[\d.]+), (-?[\d.]+), (-?[\d.]+) \(yaw (-?\d+)/); return m && m.slice(1).map(Number) }
   got.update_block = []; got.update_subchunk_blocks = []; got.add_entity = []; got.set_entity_link = []
   await answer(f.id, 0, 1500)
   const s = await where()
@@ -150,7 +150,7 @@ async function main() {
   const u = await hold(['jump_down', 'jumping'], { x: 0, z: 0 }, 9000)
   check('jump brings her up', u && u[1] > e[1] + 3, [e, u])
   const said = await run('/vessel dock', 1500)
-  check('she docks', said.join(' ').includes('is docked') && !(await where()), said)
+  check('she docks', said.join(' ').includes(' docked') && !(await where()), said)
   clearInterval(timer)
   c.close()
   process.exit(failed ? 1 : 0)

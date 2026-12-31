@@ -518,7 +518,7 @@ impl Tidewright {
     fn sail(&mut self) {
         // Everybody counts only when ships look round and care for who is aboard (every tenth tick
         // is one of the fifth). In between only who steers one does.
-        let players = if self.tick % 5 == 0 || self.tick % 20 == 1 {
+        let players = if self.tick % 20 == 1 || (self.tick % 5 == 0 && !self.ships.is_empty()) {
             server::online_players()
         } else {
             self.ships.iter().filter_map(|s| s.pilot).filter_map(server::get_player).collect()
@@ -826,6 +826,10 @@ impl Plugin for Tidewright {
             .description("Inspect, rename, or dock your ship")
             .usage("/vessel [info|dock|name <name>|list|give]")
             .register()?;
+        // Everybody clicks on and digs up things all the time, and only a wheel ashore is of any interest here.
+        for event in ["on_interact", "on_block_break"] {
+            server::hear_on(event, &[blocks::HELM])?;
+        }
         server::schedule(1, 1);
         info!("Tidewright is ready");
         Ok(Tidewright::default())
