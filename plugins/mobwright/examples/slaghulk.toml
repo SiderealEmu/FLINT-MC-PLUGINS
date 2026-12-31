@@ -1,0 +1,58 @@
+# The Slag Hulk: slow, heavy, and with a shape and movements of its own, made in Blockbench as a
+# "Bedrock Entity". Its three files are in looks/.
+
+name = "§6Slag Hulk"
+kind = "zombie"
+shape = "slaghulk.geo.json"
+texture = "slaghulk.png"
+animations = "slaghulk.animation.json"   # idle, walk, attack, hurt and death play by themselves
+head = "head"                            # the bone that looks at people
+health = 90
+damage = 9
+speed = 0.8
+size = 1.3
+armor = 10
+steady = 1.0
+experience = 40
+usual_drops = false
+
+# `slam` is a movement of its own. The blow comes as its fists come down.
+[[abilities]]
+do = "slam"
+every = 8
+within = 7
+radius = 5
+amount = 9
+warn = 1.2
+then = [{ do = "animation", movement = "slam" }]
+
+[[abilities]]
+do = "charge"
+every = 12
+beyond = 7
+within = 18
+amount = 7
+
+[[abilities]]
+when = "hurt"
+chance = 0.25
+every = 6
+do = "flames"
+radius = 3
+amount = 2
+seconds = 3
+warn = 0.7
+
+[[drops]]
+item = "magma_block"
+min = 1
+max = 3
+
+[[drops]]
+item = "netherite_scrap"
+chance = 0.1
+
+# [[spawns]]
+# instead_of = ["zombie", "husk"]
+# chance = 0.01
+# max_y = 20                 # deep down only

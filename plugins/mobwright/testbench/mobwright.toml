@@ -1,0 +1,36 @@
+id = "mobwright"
+name = "Your own bosses"
+about = "Three example mobs, and the screen to make more"
+look = "The Frost King stands ahead of you. Fight him (you are in survival, with good gear). Then type nothing: use the Tests item again to answer. Afterwards /mw opens the workshop."
+start = [
+  "time set midnight",
+  "gamemode survival @p",
+  "item replace entity @p armor.head with minecraft:netherite_helmet",
+  "item replace entity @p armor.chest with minecraft:netherite_chestplate",
+  "item replace entity @p armor.legs with minecraft:netherite_leggings",
+  "item replace entity @p armor.feet with minecraft:netherite_boots",
+  "item replace entity @p hotbar.0 with minecraft:netherite_sword",
+  "effect give @p minecraft:regeneration 600 1 true",
+  "/mobwright call frostking",
+]
+stop = ["kill @e[tag=mobwright.frostking]", "kill @e[tag=mobwright.slaghulk]", "kill @e[tag=mobwright.bandit]", "effect clear @p minecraft:regeneration"]
+[[ask]]
+name = "The king"
+about = "Is he a person with an icy face and a crown, larger than you?"
+answers = ["Yes", "A plain stray", "Something odd"]
+[[ask]]
+name = "The rings"
+about = "Before his bursts of cold, does a blue ring on the ground show how far they reach?"
+answers = ["Yes, in time", "Too late to run", "No ring"]
+[[ask]]
+name = "The bar"
+about = "Does a bar with his name show once you see him, and change its colour when he is weak?"
+answers = ["Yes", "No bar", "The colour stays"]
+[[ask]]
+name = "The fight"
+about = "How is the fight?"
+answers = ["Good", "Too easy", "Too hard", "Boring"]
+[[ask]]
+name = "The workshop"
+about = "Type /mw. Is the screen easy to read and to use?"
+answers = ["Yes", "Hard to read", "Hard to use", "Looks broken"]

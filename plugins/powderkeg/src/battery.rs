@@ -334,7 +334,8 @@ impl Powderkeg {
                 }
             }
         }
-        server::explode(at, power, fire && self.cfg.fire, breaks && self.cfg.break_blocks);
+        let may = claims::blast(at, power, by.map(|w| w.uuid.as_str()));
+        server::explode(at, power, fire && may && self.cfg.fire, breaks && may && self.cfg.break_blocks);
         let n = ((3.0 + power * 3.0) as f64 * self.cfg.smoke) as u32;
         self.smoke.burst(self.now, at, n, 0.5 + power as f64 * 0.17, power as f64 * 0.8, &mut self.rng);
         self.shakes(&at, power as f64 * 6.0, 0.25 * power);

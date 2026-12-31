@@ -60,7 +60,7 @@ impl Skills {
         let t = tool(held.map(|i| i.id.as_str()));
         let b = base(state);
         if t == Tool::Axe && is_leaf(b) && self.rank(p.id, Perk::LeafBlower) > 0 {
-            self.blow_leaves(pos);
+            self.blow_leaves(p, pos);
         }
         if t == Tool::Sword && natural {
             self.hylian_luck(p, pos, b);
@@ -212,7 +212,7 @@ impl Skills {
     /// Whether the player may break a block that comes down along with the one they broke.
     /// Adventure players may only break what the game lets them.
     fn allowed(&self, p: &Player, at: BlockPos, _state: &str) -> bool {
-        p.game_mode == GameMode::Survival && server::is_loaded(at)
+        p.game_mode == GameMode::Survival && server::is_loaded(at) && claims::player(&p.uuid, at)
     }
 
     // ----- Woodcutting -----
@@ -234,11 +234,15 @@ impl Skills {
                 let state = server::get_block(n);
                 let b = base(&state);
                 if is_log(b) && family(b) == family(&kind) && !self.placed.has(n) {
+                    // (Nor onto somebody's land.)
+                    if !self.allowed(p, n, &state) {
+                        continue;
+                    }
                     logs.push(n);
                     queue.push_back(n);
                 } else if is_leaf(b) {
                     // Leaves players put there stay for good: they are no sign of a tree.
-                    if prop(&state, "persistent") != Some("true") {
+                    if prop(&state, "persistent") != Some("true") && self.allowed(p, n, &state) {
                         wild = true;
                         leaves.push(n);
                     }
@@ -302,10 +306,10 @@ impl Skills {
         self.gather.falling = trees;
     }
 
-    fn blow_leaves(&mut self, pos: BlockPos) {
+    fn blow_leaves(&mut self, p: &Player, pos: BlockPos) {
         for n in around(pos) {
             let state = server::get_block(n);
-            if is_leaf(base(&state)) && prop(&state, "persistent") == Some("false") {
+            if is_leaf(base(&state)) && prop(&state, "persistent") == Some("false") && self.allowed(p, n, &state) {
                 server::break_block(n, true);
             }
         }

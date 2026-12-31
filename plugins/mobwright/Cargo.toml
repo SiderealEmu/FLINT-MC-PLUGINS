@@ -1,0 +1,23 @@
+[package]
+name = "mobwright"
+version = "0.1.0"
+edition = "2024"
+description = "Mobs and bosses of a server's own: strengths, gear, looks, abilities, phases, drops and where they turn up, from small files or on a screen in the game"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
+impact = { path = "../../shared/impact" }
+panels = { path = "../../shared/panels" }
+peril = { path = "../../shared/peril" }
+png = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sight = { package = "sight-now", path = "../../shared/now/sight" }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
+toml_edit = "0.23"
+worlds = { package = "worlds-now", path = "../../shared/now/worlds" }

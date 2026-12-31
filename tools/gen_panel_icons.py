@@ -639,6 +639,8 @@ SHAPES = {
     "horizons": [("el", "y", 5, 2, 11, 8), ("po", "s", 1, 9, 4, 5, 7, 8, 11, 6, 14, 9, 14, 10, 1, 10), ("po", "u", 1, 10, 5, 8, 9, 10, 12, 8, 14, 10, 14, 12, 1, 12), ("po", "e", 1, 12, 4, 11, 9, 12, 14, 11, 14, 13, 1, 13)],
     "pangaea": [("po", "g", 1, 13, 6, 3, 7, 3, 12, 13), ("po", "d", 7, 13, 10, 6, 11, 6, 14, 13), ("po", "w", 5, 6, 6, 3, 7, 3, 8, 6, 7, 5, 6, 7), ("re", "e", 1, 12, 14, 13)],
     "saga": [("po", "t", 3, 2, 12, 2, 12, 13, 3, 13), ("re", "T", 2, 1, 13, 2), ("re", "T", 2, 13, 13, 14), ("re", "n", 5, 5, 10, 5), ("re", "n", 5, 7, 9, 7), ("re", "n", 5, 9, 10, 9), ("re", "r", 9, 10, 10, 12)],
+    # Mobwright: a horned head on an anvil.
+    "mobwright": [("po", "t", 2, 1, 4, 3, 5, 5, 3, 5), ("po", "t", 13, 1, 11, 3, 10, 5, 12, 5), ("el", "R", 4, 3, 11, 10), ("re", "y", 5, 6, 6, 6), ("re", "y", 9, 6, 10, 6), ("re", "k", 6, 9, 9, 9), ("po", "d", 2, 11, 13, 11, 11, 13, 4, 13), ("re", "d", 3, 14, 12, 14)],
     "skywright": [("el", "r", 2, 1, 13, 7), ("el", "o", 5, 1, 10, 7), ("li", "g", 4, 7, 5, 10), ("li", "g", 11, 7, 10, 10), ("po", "b", 2, 10, 13, 10, 11, 14, 4, 14), ("re", "B", 2, 10, 13, 11)],
     # Broadside: a black sail with a pale mark, over a hull.
     "broadside": [("re", "B", 7, 1, 8, 11), ("po", "k", 3, 2, 12, 2, 13, 8, 2, 8), ("el", "w", 6, 3, 9, 6), ("pt", "k", 7, 5, 8, 5), ("po", "b", 1, 10, 14, 10, 12, 14, 3, 14), ("re", "B", 1, 10, 14, 11), ("pt", "g", 5, 12, 8, 12, 11, 12)],
@@ -649,6 +651,8 @@ SHAPES = {
     "wildlands": [("re", "b", 7, 9, 8, 14), ("el", "E", 2, 1, 13, 10), ("el", "e", 3, 1, 10, 7), ("pt", "r", 5, 4, 9, 7, 11, 5)],
     "seasons": [("po", "e", 8, 1, 3, 5, 3, 10, 7, 13), ("po", "o", 8, 1, 13, 5, 13, 10, 8, 13), ("li", "B", 8, 4, 8, 15), ("pt", "w", 5, 7, 6, 9, 10, 6, 11, 9)],
     "pastimes": [("re", "B", 3, 1, 5, 14), ("re", "b", 5, 7, 12, 9), ("re", "b", 10, 9, 12, 14), ("re", "r", 6, 5, 12, 6)],
+    # Regalia: a talisman on its cord.
+    "regalia": [("li", "b", 2, 1, 7, 6), ("li", "b", 13, 1, 8, 6), ("el", "y", 3, 5, 12, 14), ("el", "P", 5, 7, 10, 12), ("el", "p", 6, 8, 9, 11), ("pt", "w", 6, 8, 7, 8, 6, 9)],
     # Relish: a drumstick.
     "relish": [("el", "b", 2, 1, 11, 10), ("el", "o", 3, 2, 8, 7), ("li", "w", 10, 9, 13, 12), ("li", "w", 9, 10, 12, 13), ("re", "w", 13, 11, 14, 12), ("re", "w", 11, 13, 12, 14)],
     "other": [("re", "p", 2, 5, 10, 13), ("el", "p", 4, 2, 8, 6), ("el", "p", 9, 7, 13, 11), ("re", "P", 2, 12, 10, 13)],
@@ -691,7 +695,7 @@ def shape(parts):
 
 # What goes where besides the icons of Skills; "a=b" is the icon b by another name.
 SHARED = "close left right star list people book lock gear find info eye hide compass sort tag home plus minus warn power scroll"
-GUIDE = ("armsmaster=swords biometitles broadside byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown horizons landmarks lastlight maps pangaea pastimes relish saga seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
+GUIDE = ("armsmaster=swords biometitles broadside byways caldera compendium create daybreak earshot emberdeep embody emotes essentials farsight fathoms guide=book handiwork heft homegrown homestead=home horizons landmarks lastlight maps mobwright pangaea pastimes regalia relish saga seasons skills=star skywright tempest testbench tidewright tidy=sort torchlight uniquemobs waystones "
          "whatsit=find wilderkin wildlands other")
 WAYSTONES = "waystone=waystones portstone sharestone plate soul go"
 

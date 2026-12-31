@@ -516,6 +516,17 @@ def tidy(s):
         s.go_on(s.player(), says("item replace entity @s inventory.5 with stone 9", "item replace entity @s inventory.13 with bread 3", "sort"))
 
 
+def homestead(s):
+    """Everybody walks and builds, on and beside the claims of four players, two of whom look at their land."""
+    everyday(s)
+    for i in range(4):
+        b = s.player()
+        b.run(f"tp @s {i % 2 * 40 - 20}.5 ~ {i // 2 * 40 - 20}.5", 0.4)
+        b.run("claim 10", 0.3)
+        if i < 2:
+            s.go_on(b, says("claim show", "claim", wait=2))
+
+
 def farsight(s):
     """Two look through a weaker spyglass, put it down and set it to another strength, and one zooms without."""
     everyday(s)
@@ -875,6 +886,16 @@ def uniquemobs(s):
     s.go_on(b)
 
 
+def mobwright(s):
+    everyday(s)
+    b = survivor(s, 0, 40)
+    b.run("effect give @s minecraft:resistance infinite 4 true", 0.1)
+    for mob, n in (("bandit", 20), ("bandit", 10), ("slaghulk", 8), ("frostking", 2)):
+        b.run(f"mobwright call {mob} {n}", 0.3)
+    b.run("mobwright place bandit 5 4", 0.3)
+    s.go_on(b)
+
+
 def whistle(bot):
     bot.use_item(0, 0)
     bot.pump(8.0)
@@ -1202,6 +1223,8 @@ SCENES = {
     "seasons": (seasons, FLAT, []),
     "townsfolk": (townsfolk, FLAT, []),
     "uniquemobs": (uniquemobs, FLAT, []),
+    "mobwright": (mobwright, FLAT, []),
+    "homestead": (homestead, FLAT, []),
     "tidy": (tidy, FLAT, []),
     "waystones": (waystones, FLAT, []),
     "wilderkin": (wilderkin, FLAT, []),

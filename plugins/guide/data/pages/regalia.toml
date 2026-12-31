@@ -1,0 +1,45 @@
+name = "Regalia"
+summary = "Armor sets, talismans and magic gear to unlock"
+about = """
+Five armor sets that do something once you wear all four pieces, fourteen talismans, a staff with six spells, and a satchel that goes where you go. You learn how to make each of them in the codex, for experience levels.
+There are four circles. What you have learnt, where you have been and which great foes you have beaten open the next one.
+"""
+adds = [
+  "Five armor sets, from the Roamer's to the Aegis with its ward",
+  "Fourteen talismans, and a pouch for up to four of them",
+  "A runestaff with six spells",
+  "Two satchels",
+  "Six essences that monsters leave, each in its own part of the world",
+]
+start = """
+Open the codex: /regalia
+Slay monsters for their essences, pick something from the first circle, and learn it for a few levels. Then it can be made at a crafting table.
+Use a talisman to put it into your pouch. It works there, and you keep it when you die.
+With the staff in your hand, use it to cast, and sneak and use it to turn to the next spell.
+"""
+owner = "config.toml sets how many monsters leave essences, what learning costs, how strong the powers are and whether they touch other players. /regalia give and /regalia teach are for operators (permission regalia.admin)."
+[[open]]
+name = "Codex"
+about = "Everything there is to learn"
+command = "regalia"
+[[spoilers]]
+title = "Where the essences are"
+text = """
+Wild: monsters above ground
+Stone: monsters in caves, below y 45
+Tide: monsters in the water
+Gale: monsters above y 110, phantoms and breezes
+Ember: monsters in the Nether
+Void: monsters in the End
+
+Great foes, with 100 health or more, always leave some. A few lie in chests too.
+"""
+[[spoilers]]
+title = "How the circles open"
+text = """
+Second circle: learn four things of the first, and go to the Nether.
+Third circle: learn four things of the second, and beat a great foe.
+Fourth circle: learn four things of the third, beat three great foes, and go to the End.
+
+Each circle adds a place to your pouch.
+"""

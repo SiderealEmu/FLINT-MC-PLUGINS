@@ -1,0 +1,180 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.slaghulk",
+    "texture_width": 128,
+    "texture_height": 64,
+    "visible_bounds_width": 4,
+    "visible_bounds_height": 3,
+    "visible_bounds_offset": [
+     0,
+     1,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "body",
+     "pivot": [
+      0,
+      12,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -8,
+        10,
+        -5
+       ],
+       "size": [
+        16,
+        14,
+        10
+       ],
+       "uv": [
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "name": "head",
+     "pivot": [
+      0,
+      22,
+      -4
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -4,
+        20,
+        -11
+       ],
+       "size": [
+        8,
+        7,
+        8
+       ],
+       "uv": [
+        56,
+        0
+       ]
+      }
+     ],
+     "parent": "body"
+    },
+    {
+     "name": "rightArm",
+     "pivot": [
+      -9,
+      21,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -14,
+        5,
+        -3
+       ],
+       "size": [
+        6,
+        18,
+        6
+       ],
+       "uv": [
+        0,
+        26
+       ]
+      }
+     ],
+     "parent": "body"
+    },
+    {
+     "name": "leftArm",
+     "pivot": [
+      9,
+      21,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        8,
+        5,
+        -3
+       ],
+       "size": [
+        6,
+        18,
+        6
+       ],
+       "uv": [
+        26,
+        26
+       ]
+      }
+     ],
+     "parent": "body"
+    },
+    {
+     "name": "rightLeg",
+     "pivot": [
+      -4,
+      10,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -7,
+        0,
+        -3
+       ],
+       "size": [
+        6,
+        10,
+        6
+       ],
+       "uv": [
+        56,
+        26
+       ]
+      }
+     ]
+    },
+    {
+     "name": "leftLeg",
+     "pivot": [
+      4,
+      10,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        1,
+        0,
+        -3
+       ],
+       "size": [
+        6,
+        10,
+        6
+       ],
+       "uv": [
+        82,
+        26
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+name = "Homestead"
+summary = "Land of your own that nobody else can change"
+about = """
+Mark a piece of land with a golden shovel, and it is yours: nobody else can build or dig there, open your chests or harm your animals, and no TNT, fire, water or piston from next door reaches it. It goes from the bottom of the world to the top. You decide who else may do what.
+"""
+adds = [
+  "Claims you mark by clicking two corners with a golden shovel, and move by their corners",
+  "/claim with everything about your land: its border, people, name, size and rules",
+  "Three levels of trust: visitors open doors, helpers use chests and animals, builders do everything",
+  "Switches for each claim: explosions, spreading fire, and peace between players",
+  "A small claim around your first chest, by itself",
+  "More land the longer you play, and claims on the maps",
+]
+start = """
+Put down your first chest: the land around it is yours at once.
+For more, take a golden shovel, click on the ground at one corner and then at the one across from it. A frame shows you the border.
+To make it larger, click on a corner of your land and then where that corner should be.
+/claim has everything as buttons. Walk onto somebody's land and you read whose it is.
+Monsters can be fought on anybody's land.
+"""
+owner = "plugins/homestead/config.toml says how much land players get and which blocks everybody may click on. Operators are players like all others here: /claimadmin ignore lets you change everybody's land until you type it again, and /claimadmin server gives the land you stand on to the server."
+
+[[open]]
+name = "My land"
+about = "The land you stand on and who may use it"
+command = "claim"

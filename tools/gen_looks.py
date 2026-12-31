@@ -201,6 +201,25 @@ def velvet():
     return im
 
 
+def lair():
+    """A beast's hide nailed to a wall, with the marks of its claws."""
+    im, d = framed(img(grain(W - X0, H, "39332f", 5, 4, 3, 21)), "6b615a", "1c1816", "110e0d")
+    hide = vignette(grain(W - X0 - 14, H - 14, "4c2620", 7, 3, 2.5, 22), 14, 36)
+    im.paste(img(hide), (X0 + 7, 7))
+    outline(d, X0 + 6, 6, W - X0 - 12, H - 12, "20100d")
+    for x in range(X0 + 12, W - 12, 12):  # stitches, but not where the title stands
+        rect(d, x, H - 10, 6, 1, "a5805e")
+    for n in range(4):  # four claws went over it
+        x = 262 + n * 15
+        for i in range(74):
+            w = max(1, int(3.4 * (1 - abs(i - 34) / 40)))
+            rect(d, x - i // 3, 32 + n * 3 + i, w, 1, "1e0b09"), rect(d, x - i // 3 + w, 32 + n * 3 + i, 1, 1, "7d443a")
+    for x, y in ((X0, 0), (W - 6, 0), (X0, H - 6), (W - 6, H - 6)):  # teeth for nails
+        rect(d, x, y, 6, 6, "2b1512"), rect(d, x + 1, y + 1, 4, 4, "e8dcc0"), rect(d, x + 1, y + 1, 2, 2, "fffbe9")
+    rule(d, "8f5a44")
+    return im
+
+
 def stars():
     """The night sky, with the signs of the stars."""
     a = grain(W - X0, H, "141a36", 3, 1.6, 1.4, 12)
@@ -283,6 +302,29 @@ def steel():
     return im
 
 
+def runes():
+    """A codex of old magic: ink-blue velvet in a frame of dark metal, with a ring of signs."""
+    im, d = framed(img(grain(W - X0, H, "3a3346", 13, 2.2, 1.6, 3)), "7c6c98", "15111c", "0b0810")
+    a = grain(W - X0 - 12, H - 12, "1a1633", 21, 1.6, 1.2, 9)
+    y, x = np.mgrid[0 : H - 12, 0 : W - X0 - 12]
+    glow = np.exp(-(((x - 152) / 110.0) ** 2 + ((y - 78) / 60.0) ** 2)) * 14
+    a[..., :3] += glow[..., None] * np.array([1.3, 0.8, 1.9])
+    im.paste(img(vignette(a, 14, 40)), (X0 + 6, 6))
+    for r, c in ((66, "3a2f66"), (62, "2b2450"), (40, "33295c")):  # the rings, quiet behind the words
+        d.ellipse((178 - r, 84 - r, 178 + r, 84 + r), outline=rgb(c))
+    sign = np.random.RandomState(5)
+    for i in range(16):
+        t = i * np.pi / 8
+        cx, cy = 178 + 51 * np.cos(t), 84 + 51 * np.sin(t)
+        for _ in range(3):
+            x1, y1, x2, y2 = (int(v) for v in sign.randint(-4, 5, 4))
+            d.line((cx + x1, cy + y1, cx + x2, cy + y2), fill=rgb("43376f"))
+    outline(d, X0 + 5, 5, W - X0 - 10, H - 10, "c8a2f0"), outline(d, X0 + 4, 4, W - X0 - 8, H - 8, "4d3a72")
+    corners(im, "f2dcff", "b48ae0", "4a2f78", 9)
+    rule(d, "5a4590")
+    return im
+
+
 def ender():
     """The End: pale stone round the dark between the islands."""
     im, d = framed(img(grain(W - X0, H, "d9dc9d", 5, 4, 6, 4)), "f4f6cf", "8d905c", "2a1a35")
@@ -322,6 +364,23 @@ def ledger():
         rect(d, 25, y, 302, 1, "d3dccb")
     rect(d, 25, 21, 302, 1, "6f9b73")
     rect(d, 25, 6, 302, 1, "ffffff"), outline(d, 24, 5, 304, 152, "1c3521")
+    return im
+
+
+def deed():
+    """The deed to a piece of land: a surveyor's drawing on parchment, under a seal of wax."""
+    im, d = framed(planks(W - X0, H, "5a4129", 7, 6), "8b6a45", "2f2012", wide=0)
+    lay(im, paper(302, 150, "ecdcb4", 11, 20), 25, 6)
+    outline(d, 27, 8, 298, 146, "b79a62"), outline(d, 29, 10, 294, 142, "d3bd88")
+    line = rgb("d9c594")
+    for x1, y1, x2, y2 in ((29, 62, 120, 50), (120, 50, 136, 10), (120, 50, 158, 112), (158, 112, 322, 84), (158, 112, 146, 151), (236, 98, 222, 10)):
+        d.line((x1, y1, x2, y2), fill=line)  # what is whose
+    for x, y in ((120, 50), (158, 112), (236, 98), (222, 40)):
+        rect(d, x - 1, y - 1, 3, 3, "c4a868")
+    for r, c in ((9, "6f1712"), (8, "a92a20"), (6, "8d1f18"), (5, "b83a2d")):
+        d.ellipse((310 - r, 124 - r, 310 + r, 124 + r), fill=rgb(c))
+    rect(d, 307, 121, 7, 1, "e07b66"), rect(d, 310, 119, 1, 10, "8d1f18")
+    rule(d, "b0935a", x=34, w=292)
     return im
 
 
@@ -744,13 +803,16 @@ LOOKS = {
     "notice": (notice, ("7a2d1c", "f7ecd0", "e8d3a6"), ("efe2be", "4a3420"), "4fq0"),
     "pinned": (pinned, ("7a2d1c", "3f2d1b", "8b7146"), ("efe2be", "4a3420"), "4000"),
     "velvet": (velvet, ("f3cf73", "f0e2d6", "c19ab2"), ("5d2847", "fbeedd"), "6f7f"),
+    "lair": (lair, ("ffcf8a", "f6e6d6", "c79f8b"), ("7a4a35", "fff0dc"), "6f7f"),
     "stars": (stars, ("ffe9b0", "e4e9ff", "95a2d8"), ("2a3566", "eef1ff"), "ef7f"),
     "scroll": (scroll, ("7c2418", "3f2a16", "8d6f41"), ("c9a866", "38230f"), "4000"),
     "log": (log, ("7c2418", "33271c", "85694a"), ("71492d", "f7e8c8"), "400f"),
     "letter": (letter, ("8a4a1c", "3f2a16", "8d6f41"), ("a9764a", "fff3da"), "400f"),
     "steel": (steel, ("ffe0a8", "f0f3f7", "b4bcc7"), ("6a717c", "ffffff"), "ef7f"),
     "ender": (ender, ("f3c6ff", "f1e8f7", "ab8fbf"), ("4c2f61", "f9ecff"), "df7f"),
+    "runes": (runes, ("f0c8ff", "efe9ff", "a99cd0"), ("4a3a80", "fbf4ff"), "df7f"),
     "sky": (sky, ("4a2c0c", "2d3d4a", "56707f"), ("a9752f", "fff3d6"), "000f"),
+    "deed": (deed, ("7a2016", "3b2a16", "86683a"), ("7c5a30", "fff1d2"), "400f"),
     "ledger": (ledger, ("22502c", "27332a", "6f8571"), ("4f7d57", "f3fbef"), "200f"),
     "lens": (lens, ("ffdf94", "e9f4fa", "9fbccb"), ("8d6b33", "fff6e0"), "ef7f"),
     "sea": (sea, ("ffc9a5", "e6f7fb", "93c3d2"), ("1d6379", "ecfbff"), "6fbf"),

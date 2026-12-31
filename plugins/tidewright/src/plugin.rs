@@ -228,6 +228,10 @@ impl Tidewright {
         if found.iter().any(|(c, _)| !server::is_loaded(helm.offset(c[0], c[1], c[2]))) {
             return Err("Part of the ship is in unloaded chunks.".into());
         }
+        let uuid = server::get_player(who).map(|p| p.uuid).unwrap_or_default();
+        if found.iter().any(|(c, _)| !claims::player(&uuid, helm.offset(c[0], c[1], c[2]))) {
+            return Err("Part of her is on somebody else's land. Whose it is must let you build there.".into());
+        }
         let left = hull::left_behind(&found, |c| server::get_block(helm.offset(c[0], c[1], c[2])));
         let mid: Cell = std::array::from_fn(|i| {
             let (lo, hi) = found.iter().fold((i32::MAX, i32::MIN), |(a, b), (c, _)| (a.min(c[i]), b.max(c[i])));
@@ -361,6 +365,10 @@ impl Tidewright {
             .map(|o| sea::Motion { pos: std::array::from_fn(|n| near(s.m.pos[n]) + o[n]), yaw: square, ..Default::default() })
             .find(fits)
             .ok_or("Not enough room to dock here. Docking aligns the ship to the block grid, so make sure there is clear space around the hull.")?;
+        let uuid = who.and_then(server::get_player).map(|p| p.uuid).unwrap_or_default();
+        if s.hull.blocks.keys().any(|c| !claims::player(&uuid, world(&at, c))) {
+            return Err("This area is claimed by someone else. You need build permission from the owner.".into());
+        }
         let crew: Vec<(i32, Location)> = server::online_players()
             .iter()
             .filter_map(|p| {

@@ -1,0 +1,127 @@
+# The Frost King: a boss in three phases, and an example of nearly all a mob can have.
+# He comes only when he is called: /mobwright call frostking, or /mobwright place frostking.
+
+name = "§b§lFrost King"
+kind = "stray"               # what is under it: any of the game's mobs
+skin = "frostking.png"       # a player's skin in looks/ (seen after the server's next start)
+boss = true                  # a bar once he is seen; he stays, and is whole again when all have left
+bar = "blue"
+health = 300                 # 20 is a player
+damage = 5                   # 2 is a heart; his sword adds 6 more
+speed = 1.15                 # times the usual
+size = 1.5
+armor = 6
+steady = 0.7                 # how little blows push him, 0 to 1
+sight = 40
+experience = 500
+usual_drops = false
+arrives = "§bThe air turns cold. Somebody has woken the king."
+falls = "§b{players} §7broke the ice around the heart of {mob}§r§7."
+
+[gear]
+hand = { item = "diamond_sword", name = "§bWinter's Word", enchants = { sharpness = 2 } }
+chance = 0.0                 # how often he leaves his gear, 0 to 1
+
+# ----- what he does -----
+
+# A ring on the ground shows how far it reaches: run.
+[[abilities]]
+do = "frost"
+every = 9
+within = 10
+radius = 6
+amount = 6
+warn = 1.2
+
+[[abilities]]
+do = "arrows"
+every = 7
+beyond = 5                   # only at those who keep away
+count = 5
+amount = 5
+
+[[abilities]]
+when = "hit"
+do = "effect"
+effect = "slowness"
+seconds = 3
+
+# Once, when half of him is gone: nothing hurts him while his guard comes.
+[[abilities]]
+when = "once"
+below = 60
+do = "shield"
+seconds = 5
+then = [
+  { do = "say", text = "Guards! Your king is under attack!" },
+  { do = "summon", mob = "stray", count = 3, most = 6 },
+  { after = 1.0, do = "sound", sound = "entity.evoker.prepare_summon", pitch = 0.7 },
+]
+
+[[abilities]]
+do = "beam"
+below = 60
+every = 11
+amount = 10
+length = 20
+
+[[abilities]]
+do = "meteors"
+below = 30
+every = 14
+count = 8
+radius = 10
+amount = 8
+
+[[abilities]]
+do = "blink"
+below = 30
+every = 10
+beyond = 6
+
+[[abilities]]
+when = "death"
+do = "particles"
+particle = "snowflake"
+count = 200
+
+# ----- how he changes -----
+
+[[phases]]
+below = 60
+say = "You should not have come here."
+damage = 1.15
+bar = "purple"
+
+[[phases]]
+below = 30
+say = "Then freeze with me!"
+damage = 1.3
+speed = 1.25
+bar = "red"
+
+# ----- what he leaves -----
+
+[[drops]]
+item = "diamond"
+min = 2
+max = 4
+each = true                  # everybody who helped gets their own
+
+[[drops]]
+item = "diamond_sword"
+name = "§bWinter's Word"
+lore = ["§7Cold to the touch, whoever holds it"]
+enchants = { sharpness = 5, unbreaking = 3, knockback = 1 }
+chance = 0.25
+
+# ----- where he turns up by himself -----
+# Take the # away to have him come in place of one in 500 strays and zombies in the snow.
+
+# [[spawns]]
+# instead_of = ["stray", "zombie"]
+# chance = 0.002
+# biomes = ["snowy_plains", "ice_spikes", "frozen_peaks", "snowy_taiga"]
+# time = "night"
+# away = 500                 # blocks from the world's spawn
+# most = 1

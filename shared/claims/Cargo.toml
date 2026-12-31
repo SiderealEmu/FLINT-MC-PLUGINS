@@ -1,0 +1,10 @@
+[package]
+name = "claims"
+version = "0.1.0"
+edition = "2024"
+description = "Whether a plugin may change blocks somewhere, by the claims of the plugin Homestead"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }
