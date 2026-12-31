@@ -1,7 +1,7 @@
 //! Walking on a ship in the air: which of her blocks carry somebody, and how those who stand
 //! on her are kept there.
 //!
-//! The blocks shown in the air are not solid. So while somebody on foot is near, unseen
+//! Her blocks in the air are not solid. So while somebody on foot is near, unseen
 //! structures of Flint's go along with her, with a barrier in the place of each block that
 //! one could stand on. Flint makes them solid for players of both editions and carries along
 //! who is on them.
@@ -9,6 +9,7 @@
 use crate::blocks;
 use crate::flight;
 use crate::hull::{Block, Cell};
+use flint_plugin::prelude::*;
 use std::collections::HashMap;
 
 /// How near to one of her solid blocks somebody has to be for her to be solid to them.
@@ -27,6 +28,22 @@ fn turn(from: f64, to: f64) -> f64 {
 /// How a client shows a ship on her way from one pose to the next.
 pub fn between(a: Pose, b: Pose, share: f64) -> Pose {
     (std::array::from_fn(|i| a.0[i] + (b.0[i] - a.0[i]) * share), a.1 + turn(a.1, b.1) * share)
+}
+
+/// Which way a structure of hers heads that has been turned about the upright line alone.
+pub fn heading(turn: &Turn) -> f64 {
+    -2.0 * turn.y.atan2(turn.w).to_degrees()
+}
+
+/// How a structure of hers has to move to get from one pose to another in so many ticks; none if it is so far behind
+/// that it has to be put there.
+pub fn drive(from: Pose, to: Pose, ticks: u64) -> Option<StructureMotion> {
+    let way: [f64; 3] = std::array::from_fn(|i| (to.0[i] - from.0[i]) / ticks as f64);
+    if way.iter().any(|v| v.abs() > 4.0) {
+        return None;
+    }
+    let velocity = Vec3::new(way[0], way[1], way[2]);
+    Some(StructureMotion { velocity, ..StructureMotion::turning(Vec3::new(0.0, 1.0, 0.0), -turn(from.1, to.1) / ticks as f64) })
 }
 
 /// A place in the world as one on the ship, counted from the middle of her helm.
@@ -123,5 +140,17 @@ mod tests {
         assert_eq!(under(&deck, [4.0, 0.5, 0.0]), None);
         assert_eq!(under(&deck, [0.0, -1.0, 0.0]), None, "below her");
         assert!(is_near(&deck, [10.5, 2.0, 0.0]) && !is_near(&deck, [11.5, 2.0, 0.0]) && !is_near(&deck, [0.0, -9.0, 0.0]));
+    }
+
+    #[test]
+    fn a_structure_gets_where_she_is() {
+        let from = ([1.0, 70.0, -3.0], 170.0);
+        let to = ([2.0, 70.5, -5.0], -172.0);
+        let m = drive(from, to, 4).unwrap();
+        assert_eq!((m.velocity.x, m.velocity.y, m.velocity.z), (0.25, 0.125, -0.5));
+        // (The short way round, and a heading goes the other way than a turn about the line up.)
+        assert!((m.degrees + 4.5).abs() < 1e-9);
+        assert!((heading(&Turn::about(Direction::Up, 35.0)) + 35.0).abs() < 1e-6);
+        assert!(drive(from, ([40.0, 70.0, -3.0], 170.0), 4).is_none());
     }
 }

@@ -136,8 +136,6 @@ A tab of advancements goes with it: taking off, distance and height, docking, a 
 
 - On Bedrock, walking on a ship in the air was only tried with scripted players. They may slip a
   little when she starts, stops or turns.
-- Bedrock cannot turn single blocks, so there a turning ship's blocks move to their right
-  places but each stays square to the world.
 - An airscrew's blades need open air in front of them: they go through whatever is there.
 - Chests and machines cannot be used in the air. Dock first.
 - Ships only fly where the world is loaded. One with nobody aboard waits when no player is

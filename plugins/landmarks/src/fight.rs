@@ -299,13 +299,21 @@ impl Fight {
 
     /// Find those that live in a place, or came back with their chunk.
     pub fn search(&mut self, players: &[Player]) {
-        let places: Vec<Location> = players.iter().map(|p| p.location).collect();
-        for b in crowd::balls(&places, SEARCH) {
-            for e in server::entities_near(b.middle, b.radius) {
+        let Some(first) = players.first() else { return };
+        // Asked for by kind: there are few of them at any time, and very many others around players.
+        for f in FOES {
+            let found = match server::select(&format!("@e[type=landmarks:{}]", f.id), first.location, None) {
+                Ok(found) => found,
+                Err(why) => {
+                    log(LogLevel::Warn, &format!("{} cannot be looked for: {why}", f.name));
+                    continue;
+                }
+            };
+            for e in found {
                 if let Some(foe) = foes::of(&e.kind)
                     && e.health > 0.0
                     && !self.live.contains_key(&e.id)
-                    && places.iter().any(|p| p.distance(&e.location) <= SEARCH)
+                    && players.iter().any(|p| p.location.distance(&e.location) <= SEARCH)
                 {
                     self.meet(&e, foe);
                 }
