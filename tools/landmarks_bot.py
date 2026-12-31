@@ -356,7 +356,7 @@ def gear(op):
     op.seen.clear()
     op.use_item(0, 0)
     op.pump(1.5)
-    expect(raw(op, "blocks to the") or raw(op, "right here"), "and then it points there")
+    expect(raw(op, "sneak-use to switch") or raw(op, "right here"), "and then it points there")
     op.run("clear @s", 0.1)
 
 

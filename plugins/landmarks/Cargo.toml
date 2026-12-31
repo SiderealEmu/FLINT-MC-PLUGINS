@@ -1,6 +1,6 @@
 [package]
 name = "landmarks"
-version = "0.1.11"
+version = "0.1.12"
 edition = "2024"
 description = "Landmarks for Flint: 66 structures from wayside camps to colossal monoliths, on land, at sea, in the sky and below, with nine bosses, eight champions and their gear"
 authors = ["Flint MC plugins"]
@@ -11,7 +11,6 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 impact = { workspace = true }
-crowd = { package = "crowd-now", path = "../../shared/now/crowd" }
 worlds = { package = "worlds-now", path = "../../shared/now/worlds" }
 dims = { package = "dims-now", path = "../../shared/now/dims" }
 flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "fde3ac106e283612768903e2872da703ea672f61" }

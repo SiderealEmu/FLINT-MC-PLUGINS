@@ -121,16 +121,23 @@ fn named(data: &str) -> Option<&'static Work> {
     WORKS.iter().find(|w| w.id == id)
 }
 
-#[derive(Default)]
 pub struct Works {
     /// Land came into play since the markers were last looked for.
     pub fresh: bool,
+    /// The last look was for new land. A selector finds nobody in the tick in which their land
+    /// comes, so there is one more look after it.
+    again: bool,
 }
 
 impl Works {
+    pub fn new() -> Works {
+        Works { fresh: true, again: false }
+    }
+
     /// Looks for markers whose time has come. Cheap when there is no new land.
     pub fn look(&mut self, on: &Moving, rng: &mut Rng) {
-        if !std::mem::take(&mut self.fresh) {
+        let fresh = std::mem::take(&mut self.fresh);
+        if !std::mem::replace(&mut self.again, fresh) && !fresh {
             return;
         }
         let running: Vec<String> = server::plugins().into_iter().map(|p| p.id).collect();
@@ -144,7 +151,13 @@ impl Works {
         if !there(Needs::Create) && !there(Needs::Skywright) {
             return;
         }
-        for e in server::entities(Dimension::Overworld).iter().filter(|e| e.kind == "minecraft:marker") {
+        // By their kind: a list of all that lives there takes the longer, the more does. (Not by
+        // their tag as well: up to API 0.158 Flint may then find nobody, with few players online.)
+        let markers = match server::select("@e[type=minecraft:marker]", Location::new(0.0, 0.0, 0.0), None) {
+            Ok(found) => found,
+            Err(why) => return log(LogLevel::Warn, &format!("the places that move cannot be looked for: {why}")),
+        };
+        for e in markers.iter().filter(|e| e.location.dimension == Dimension::Overworld) {
             let Some(work) = server::entity_data(e.id).as_deref().and_then(named) else { continue };
             if !there(work.needs) {
                 continue;
