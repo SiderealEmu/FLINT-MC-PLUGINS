@@ -1,18 +1,17 @@
 name = "Groundswell"
-summary = "Oceans that really move"
+summary = "Dynamic rolling ocean waves that react to storms"
 about = """
-The whole open sea rises and sinks as the waves roll by, higher in rain and highest in a thunderstorm, with white foam on the highest crests. You see the waves as far out as you see the sea. It is the game's own water, so it looks like the rest of it. Toward land it grows calm, and rivers and lakes stay still.
+Brings open oceans to life with rolling 3D water waves all the way to the horizon—gentle in clear weather and towering with whitecaps during storms. Water calms naturally near coastlines, while rivers and inland lakes stay still.
 """
 adds = [
-  "A moving sea on every ocean, all the way to the horizon",
-  "Waves seven blocks high in clear weather, more in a storm",
-  "With Tempest, a flat sea when no wind blows and huge waves where a storm is",
-  "Boats and rafts that ride up and down with it",
-  "Tidewright ships that rise and fall with the sea",
+  "Rolling ocean waves rendered across open water to the horizon",
+  "Waves up to 7 blocks high in clear weather, and larger in storms",
+  "Integrates with Tempest for calm seas in still air and massive storm swells",
+  "Boats, rafts, and Tidewright ships bob and pitch realistically with the waves",
 ]
 start = """
-Take a boat and row straight out from the coast. The sea grows the farther you get from land.
-Nothing on land gets wet, and no block changes.
-Don't want to see it? Type /waves off. With /waves on it comes back.
+Sail a boat out past the coastline—waves grow taller the farther you get from land.
+No terrain or coastal builds are flooded or modified.
+Run /waves off to disable waves for yourself, or /waves on to re-enable them.
 """
-owner = "Height and distance from land are in plugins/groundswell/config.toml. A smaller reach is easier on phones."
+owner = "Adjust wave height, coastal falloff, and render range in plugins/groundswell/config.toml. Reducing range improves performance on mobile devices."

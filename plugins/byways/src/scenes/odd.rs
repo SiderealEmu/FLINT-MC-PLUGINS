@@ -69,10 +69,10 @@ pub async fn scarecrow(s: Stage) -> bool {
     s.mutter(crow, "Boo.");
     s.wait(50).await;
     s.sound("entity.witch.celebrate", &l, 1.0, 1.3);
-    s.mutter(crow, "Your FACE.");
+    s.mutter(crow, "Gotcha!");
     s.wait(50).await;
     s.gift("pumpkin_pie", 3);
-    s.give(ItemStack::new("minecraft:carved_pumpkin", 1).named("§rThe Scarecrow's Spare Head").lore("§7It always faces you"));
+    s.give(ItemStack::new("minecraft:carved_pumpkin", 1).named("§rScarecrow's Spare Head").lore("§7Feels like it's watching you"));
     s.learn(25);
     s.dust("poof", &l.offset(0.0, 1.0, 0.0), 20, 0.3, 0.02);
     s.remove(crow);
@@ -150,7 +150,7 @@ pub async fn double(s: Stage) -> bool {
     server::set_health(p.id, p.max_health);
     server::set_food(p.id, 20);
     s.feel("resistance", 60, 0);
-    s.give(ItemStack::new("minecraft:amethyst_shard", 1).named("§dA Piece of a Mirror").lore("§7In it you are looking the other way").components("{\"minecraft:enchantment_glint_override\":1b}"));
+    s.give(ItemStack::new("minecraft:amethyst_shard", 1).named("§dMirror Shard").lore("§7Your reflection looks the other way").components("{\"minecraft:enchantment_glint_override\":1b}"));
     s.learn(35);
     s.wait(60).await;
     true
@@ -176,13 +176,13 @@ pub async fn well(s: Stage) -> bool {
             s.sound("entity.villager.ambient", &mid, 2.2, 0.55);
         }
     });
-    if !s.hail(voice, &["Hellooo? Is that feet?", "You up there! With the feet!"], 5.0, 1_100).await {
+    if !s.hail(voice, &["Hello? Anyone up there?", "Hey! Up by the rim!"], 5.0, 1_100).await {
         return false;
     }
-    s.say(voice, "It IS feet. Oh, lovely. Have you got anything? Anything at all. Throw it in.").await;
+    s.say(voice, "Oh, a visitor! Got anything interesting? Drop something down the well!").await;
     let mut got = 0;
     while got < 3 {
-        s.hint("§7Drop something into the well");
+        s.hint("§7Drop an item into the well");
         let mut thing: Option<(i32, ItemStack)> = None;
         s.until(900, || {
             if s.now().is_multiple_of(6) {
@@ -215,45 +215,45 @@ pub async fn well(s: Stage) -> bool {
         if item.components.is_some() || any(&["_sword", "_pickaxe", "_axe", "_shovel", "_hoe", "bow", "trident", "helmet", "chestplate", "leggings", "boots", "elytra", "shield", "shulker"]) || !item.id.starts_with("minecraft:") {
             // Nothing that somebody would miss.
             toss(item);
-            s.say(voice, "No, no, that's somebody's GOOD one. Have it back. I'm not a thief.").await;
+            s.say(voice, "Whoa, keep your good gear! Here, catch.").await;
             got -= 1;
         } else if any(&["diamond", "emerald", "gold", "netherite", "amethyst", "lapis"]) {
-            s.say(voice, "Shiny. We've got lots of shiny. It's the only thing we HAVE got.").await;
+            s.say(voice, "Shiny stuff? We've got piles of that down here—take yours back plus a couple extras.").await;
             toss(ItemStack { count: 1, ..item });
             toss(give("emerald", 2));
         } else if any(&["bread", "beef", "pork", "chicken", "mutton", "potato", "carrot", "apple", "cookie", "cake", "pie", "stew", "soup", "melon", "berries", "cod", "salmon", "rabbit"]) {
             s.sound("entity.generic.eat", &mid, 1.5, 0.6);
-            s.say(voice, s.one(&["Oh. Oh, that's got a CRUST.", "Mmf. Don't... mmf. Don't look.", "Is that what they eat now? You lucky things."])).await;
+            s.say(voice, s.one(&["Oh man, real food! That hits the spot.", "Haven't tasted anything this good in ages.", "You folks up top eat well. Here, take these!"])).await;
             toss(give("emerald", 3));
         } else if any(&["torch", "lantern", "candle", "glow", "coal"]) {
-            s.say(voice, "Put it OUT! Put it out. We don't want to see each other.").await;
+            s.say(voice, "Ack, put that out! Too bright down here!").await;
             toss(give("glow_ink_sac", 4));
         } else if any(&["rope", "lead", "string", "ladder", "chain", "vine"]) {
-            s.say(voice, "Is that so I can climb out? ...Why would I climb out? You're all wet up there. It RAINS.").await;
+            s.say(voice, "Trying to haul me out? No thanks—it rains up there!").await;
             toss(give("prismarine_crystals", 5));
         } else if any(&["feather", "flower", "tulip", "poppy", "dandelion", "rose", "music", "disc", "book", "paper", "map"]) {
-            s.say(voice, "For me? Nobody's ever... go away a minute. I've got something in my eye.").await;
+            s.say(voice, "Wait, a keepsake from the surface? That's genuinely kind of you. Take this.").await;
             toss(give("nautilus_shell", 1));
         } else {
-            s.say(voice, s.one(&["What's this? No. What IS it? No, I don't want to know.", "We've got that already. We've got a whole room of that.", "You can keep that one."])).await;
+            s.say(voice, s.one(&["Huh—no use for that down here. Sending it back.", "Already have a whole stack of those. Keep it.", "Not quite what I was hoping for."])).await;
             toss(ItemStack { count: 1, ..item });
         }
     }
     if got == 0 {
-        s.say(voice, "Just feet, then. All right.").await;
+        s.say(voice, "Nothing, huh? Alright, see you around.").await;
         return true;
     }
-    match s.ask(voice, "You've been very decent. Was there anything else?", &["Who are you?", "How many are you?", "Good night."]).await {
-        Some(0) => s.say(voice, "Who are YOU? You're the one standing on our roof.").await,
+    match s.ask(voice, "Thanks for stopping by. Anything else before you head off?", &["Who are you?", "How many of you are down there?", "Good night."]).await {
+        Some(0) => s.say(voice, "Just your downstairs neighbor.").await,
         Some(1) => {
-            s.say(voice, "One.").await;
+            s.say(voice, "Just me.").await;
             s.wait(16).await;
             s.sound("entity.villager.ambient", &mid, 1.5, 0.5);
             s.sound("entity.villager.no", &mid, 1.2, 0.7);
             s.sound("entity.villager.yes", &mid, 1.0, 0.9);
-            s.say(voice, "Shh! I SAID one.").await;
+            s.say(voice, "Shh! Quiet, you guys! Just me!").await;
         }
-        _ => s.say(voice, "It's always night. But thank you.").await,
+        _ => s.say(voice, "Always night down here, but thanks!").await,
     }
     s.learn(10 + got * 6);
     s.wait(100).await;
@@ -292,7 +292,7 @@ pub async fn majesty(s: Stage) -> bool {
                 s.sound("entity.chicken.ambient", &l, 1.6, 0.8);
             }
             if beat % 130 == 0 {
-                s.shout(guards[1], s.one(&["Eyes down! Her Majesty does not like eyes!", "Clear the road for the Crown!"]));
+                s.shout(guards[1], s.one(&["Eyes down! Do not stare at Her Majesty!", "Clear the road for the royal procession!"]));
             }
             false
         })
@@ -301,7 +301,7 @@ pub async fn majesty(s: Stage) -> bool {
         return false;
     }
     guards.iter().for_each(|g| s.stop(*g));
-    s.mutter(guards[0], "You there. One kneels.");
+    s.mutter(guards[0], "Halt, traveler. Kneel before Her Majesty.");
     let mut held = 0;
     let mut warned = false;
     let mut struck = false;
@@ -313,38 +313,38 @@ pub async fn majesty(s: Stage) -> bool {
             struck |= s.events().iter().any(|e| matches!(e, Event::Blow { on, .. } if *on == queen));
             if !warned && s.now() > t0 + 170 && held == 0 {
                 warned = true;
-                s.shout(guards[1], "KNEEL!");
+                s.shout(guards[1], "Kneel! (Hold sneak!)");
             }
             struck || held > 24
         })
         .await;
     if struck || !s.is_there(queen) {
-        s.shout(guards[0], "REGICIDE!");
+        s.shout(guards[0], "Treason! Guards!");
         s.sound("entity.chicken.hurt", &l, 2.0, 0.8);
         s.wait(50).await;
-        s.say(guards[1], "She's fine. She's fine! She's laid one, look.").await;
+        s.say(guards[1], "Wait, she's fine—look, she laid an egg.").await;
         s.gift("egg", 1);
     } else if knelt {
         s.sound("entity.chicken.ambient", &l, 1.0, 0.7);
         s.wait(40).await;
-        s.say(guards[1], "Hush. She's thinking.").await;
+        s.say(guards[1], "Quiet—she's deciding your honor.").await;
         s.wait(20).await;
         s.sound("entity.chicken.egg", &l, 1.5, 0.8);
         s.wait(10).await;
-        s.shout(guards[0], "ARISE!");
+        s.shout(guards[0], "Arise!");
         s.sound("ui.toast.challenge_complete", &l, 0.8, 1.1);
         s.wait(30).await;
         let name = s.p().name.clone();
-        s.say(guards[0], &format!("Arise, {name}, Knight of the Egg. It's mostly a ceremonial thing.")).await;
-        s.give(ItemStack::new("minecraft:egg", 1).named("§6Order of the Egg").lore("§7By appointment to Her Majesty").components("{\"minecraft:enchantment_glint_override\":1b}"));
+        s.say(guards[0], &format!("Arise, {name}, Knight of the Egg. Mostly ceremonial, of course.")).await;
+        s.give(ItemStack::new("minecraft:egg", 1).named("§6Order of the Egg").lore("§7Bestowed by Her Majesty").components("{\"minecraft:enchantment_glint_override\":1b}"));
         s.gift("gold_ingot", 4);
         s.did("knight_of_the_egg");
         s.learn(25);
     } else {
         s.sound("entity.chicken.ambient", &l, 1.0, 1.2);
         s.wait(30).await;
-        s.say(guards[1], "Her Majesty says you are either very brave or very stupid.").await;
-        s.say(guards[0], "She says it's the second one.").await;
+        s.say(guards[1], "Her Majesty is unimpressed by your lack of manners.").await;
+        s.say(guards[0], "Move along, then.").await;
         s.learn(5);
     }
     s.remove(crown);
@@ -366,8 +366,8 @@ pub async fn bees(s: Stage) -> bool {
     // He runs right past.
     let legs = [along(&along(&p, way + 90.0, 2.5), way, -2.0), along(&along(&p, way + 100.0, 7.0), way, 14.0), along(&along(&p, way + 60.0, 12.0), way, 40.0)];
     let mut leg = 0;
-    let mut words = ["HELP! No! Don't help! RUN!", "Don't swat them! They REMEMBER!", "Is there a POND? Has anybody seen a POND?", "Ow! OW! That's the one I LIKED!"].into_iter();
-    s.shout(man, "BEES!");
+    let mut words = ["Look out! Don't help, just run!", "Don't swat them—it only makes them madder!", "Is there a pond around here?!", "Ow! Right on the ear!"].into_iter();
+    s.shout(man, "Bees! Bees!");
     let mut beat = 0u64;
     let mut close = false;
     s.until(620, || {
@@ -402,17 +402,17 @@ pub async fn bees(s: Stage) -> bool {
     let l = s.place(man);
     s.sound("entity.generic.splash", &l, 4.0, 1.0);
     s.wait(24).await;
-    s.shout(man, "FOUND ONE!");
+    s.shout(man, "Found a pond!");
     s.wait(50).await;
     swarm.iter().for_each(|b| s.remove(*b));
     s.dust("splash", &l.offset(0.0, 0.5, 0.0), 40, 0.6, 0.1);
     s.remove(man);
     // He has lost something on the way.
     let l = s.round(30.0, 2.5);
-    for i in [ItemStack::new("minecraft:honeycomb", 5), ItemStack::new("minecraft:honey_bottle", 2), ItemStack::new("minecraft:leather_helmet", 1).named("§rMr. Applegarth's Hat").lore("§7It buzzes")] {
+    for i in [ItemStack::new("minecraft:honeycomb", 5), ItemStack::new("minecraft:honey_bottle", 2), ItemStack::new("minecraft:leather_helmet", 1).named("§rMr. Applegarth's Hat").lore("§7Still faintly buzzing")] {
         let _ = server::drop_item(&i, l.offset(0.0, 0.6, 0.0));
     }
-    s.hint("§7He has lost his hat.");
+    s.hint("§7He dropped his hat and some honey as he ran by.");
     s.learn(8);
     s.wait(60).await;
     true

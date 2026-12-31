@@ -6,18 +6,18 @@ use flint_plugin::prelude::*;
 
 pub fn all() -> Vec<Feat> {
     vec![
-        Feat::tab("armsmaster:diamond_claymore", "Armsmaster", "There is more to fighting than swinging a sword"),
-        Feat::new("armed", "root", "armsmaster:iron_dagger", "Pointy End First", "Hold one of the new weapons"),
-        Feat::new("kinds", "armed", "armsmaster:diamond_halberd", "The Whole Rack", "Have held every kind of weapon").goal().steps(KINDS.iter().map(|k| k.name).chain(BOWS.iter().map(|b| b.name))),
-        Feat::new("combo", "armed", "armsmaster:iron_katana", "One, Two, Three", "Land the third blow of a combo"),
-        Feat::new("crowd", "combo", "armsmaster:iron_scythe", "Room, Please", "Hit five monsters with one blow").goal(),
-        Feat::new("special", "armed", "armsmaster:iron_glaive", "Showing Off", "Use a weapon's special move"),
-        Feat::new("specials", "special", "armsmaster:diamond_scythe", "The Full Repertoire", "Use the special move of every blade").goal().steps(KINDS.iter().map(|k| k.name)),
-        Feat::new("roll", "root", "minecraft:rabbit_foot", "Do a Barrel Roll", "Roll: hold a direction and sneak twice quickly"),
-        Feat::new("dodge", "roll", "minecraft:feather", "Missed Me", "Roll or dash out of the way of a blow"),
-        Feat::new("famous", "armed", "minecraft:gold_ingot", "It Has a Name", "Find one of the famous weapons"),
-        Feat::new("famous_10", "famous", "minecraft:gold_block", "Private Collection", "Find ten of the famous weapons").goal(),
-        Feat::new("famous_all", "famous_10", "minecraft:nether_star", "Curator of the Armoury", "Find all thirty-six famous weapons").challenge().steps(FAMOUS.iter().map(|f| f.name)),
+        Feat::tab("armsmaster:diamond_claymore", "Armsmaster", "Master weapons, combos, and special attacks"),
+        Feat::new("armed", "root", "armsmaster:iron_dagger", "Pointy End First", "Equip an Armsmaster weapon"),
+        Feat::new("kinds", "armed", "armsmaster:diamond_halberd", "The Whole Rack", "Wield every weapon type").goal().steps(KINDS.iter().map(|k| k.name).chain(BOWS.iter().map(|b| b.name))),
+        Feat::new("combo", "armed", "armsmaster:iron_katana", "One, Two, Three", "Land the third hit of a combo"),
+        Feat::new("crowd", "combo", "armsmaster:iron_scythe", "Room, Please", "Hit five enemies with a single swing").goal(),
+        Feat::new("special", "armed", "armsmaster:iron_glaive", "Showing Off", "Use a weapon's special attack"),
+        Feat::new("specials", "special", "armsmaster:diamond_scythe", "The Full Repertoire", "Use every melee weapon's special attack").goal().steps(KINDS.iter().map(|k| k.name)),
+        Feat::new("roll", "root", "minecraft:rabbit_foot", "Do a Barrel Roll", "Double-tap sneak while moving to dodge-roll"),
+        Feat::new("dodge", "roll", "minecraft:feather", "Missed Me", "Dodge an incoming attack with a roll or dash"),
+        Feat::new("famous", "armed", "minecraft:gold_ingot", "It Has a Name", "Find a legendary weapon"),
+        Feat::new("famous_10", "famous", "minecraft:gold_block", "Private Collection", "Find ten legendary weapons").goal(),
+        Feat::new("famous_all", "famous_10", "minecraft:nether_star", "Curator of the Armory", "Find all 36 legendary weapons").challenge().steps(FAMOUS.iter().map(|f| f.name)),
     ]
 }
 

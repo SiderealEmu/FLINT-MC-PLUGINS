@@ -44,13 +44,13 @@ impl Broadside {
 
     /// `/broadside spawn <ship> [blocks away]`: ahead of whoever says it.
     fn spawn(&mut self, p: &Player, name: &str, far: f64) -> Result<String, String> {
-        let c = class(name).ok_or_else(|| format!("There is no such ship. There are: {}.", CLASSES.iter().map(|c| c.id).collect::<Vec<_>>().join(", ")))?;
+        let c = class(name).ok_or_else(|| format!("Unknown ship class. Available: {}.", CLASSES.iter().map(|c| c.id).collect::<Vec<_>>().join(", ")))?;
         self.fleet.ask_round();
         if !self.fleet.tide {
-            return Err("Tidewright does not run, and ships need it.".into());
+            return Err("Tidewright is not running; ships require it.".into());
         }
         if peaceful() {
-            return Err("There are no crews on peaceful.".into());
+            return Err("Ships do not spawn on Peaceful difficulty.".into());
         }
         let (me, look) = ([p.location.x, p.location.z], p.location.yaw as f64 + 180.0);
         for turn in [0.0, 25.0, -25.0, 50.0, -50.0, 90.0, -90.0, 180.0] {
@@ -58,19 +58,19 @@ impl Broadside {
             if let Some(sea) = self.fleet.sea_at(p.location.dimension, at) {
                 self.fleet.launch(c, p.location.dimension, at, sea, sail::norm(look + turn + 90.0))?;
                 self.listen();
-                return Ok(format!("{}, to the {}.", self.fleet.ships.last().map_or("", |v| &v.name), sail::compass(look + turn)));
+                return Ok(format!("Spawned {} to the {}.", self.fleet.ships.last().map_or("", |v| &v.name), sail::compass(look + turn)));
             }
         }
-        Err("There is no open sea there, or something is in the way.".into())
+        Err("No open water found nearby to spawn a ship.".into())
     }
 
     fn command(&mut self, sender: &CommandSender, args: &[&str]) -> Result<String, String> {
-        let far = |w: Option<&&str>, or: f64| w.map_or(Ok(or), |w| w.parse::<f64>().ok().filter(|f| (15.0..=150.0).contains(f)).ok_or("How far: 15 to 150 blocks.".to_string()));
-        let me = || sender.player().cloned().ok_or("Only players are somewhere.".to_string());
+        let far = |w: Option<&&str>, or: f64| w.map_or(Ok(or), |w| w.parse::<f64>().ok().filter(|f| (15.0..=150.0).contains(f)).ok_or("Distance must be between 15 and 150 blocks.".to_string()));
+        let me = || sender.player().cloned().ok_or("This command can only be run by a player.".to_string());
         match args {
             [] => {
                 let all: Vec<String> = self.fleet.ships.iter().map(|v| format!("§e{}§7 ({} {}): {} aboard, {:.0}% water, at {:.0} {:.0}", v.name, v.class.id, v.id, v.crew.len(), v.water * 100.0, v.frame.at[0], v.frame.at[2])).collect();
-                Ok(if all.is_empty() { "§7No ship is at sea.".into() } else { all.join("\n") })
+                Ok(if all.is_empty() { "§7No active ships.".into() } else { all.join("\n") })
             }
             ["spawn", name, rest @ ..] => self.spawn(&me()?, name, far(rest.first(), 40.0)?),
             ["battle", rest @ ..] => {
@@ -93,12 +93,12 @@ impl Broadside {
                 .collect::<Vec<_>>()
                 .join("\n")),
             ["where", id] => {
-                let f = id.parse().ok().and_then(crate::vessel::Frame::of).ok_or("There is no such ship.")?;
-                Ok(format!("She is at {:.2} {:.2} {:.2}, heads {:.1}", f.at[0], f.at[1], f.at[2], f.yaw))
+                let f = id.parse().ok().and_then(crate::vessel::Frame::of).ok_or("Ship not found.")?;
+                Ok(format!("Position: {:.2}, {:.2}, {:.2} (heading {:.1})", f.at[0], f.at[1], f.at[2], f.yaw))
             }
             // (These go by the numbers that "crew" and the list of ships tell.)
             [what @ ("remove" | "flood"), id] => {
-                let i = id.parse().ok().and_then(|id: i32| self.fleet.ships.iter().position(|v| v.id == id)).ok_or("There is no such ship.")?;
+                let i = id.parse().ok().and_then(|id: i32| self.fleet.ships.iter().position(|v| v.id == id)).ok_or("Ship not found.")?;
                 if *what == "remove" {
                     self.fleet.remove(i);
                 } else {
@@ -113,22 +113,22 @@ impl Broadside {
                 Ok("Done.".into())
             }
             ["kill", id] => {
-                let e = id.parse().ok().filter(|id| self.fleet.whose(*id).is_some()).and_then(server::get_entity).ok_or("There is no such sailor.")?;
+                let e = id.parse().ok().filter(|id| self.fleet.whose(*id).is_some()).and_then(server::get_entity).ok_or("Sailor not found.")?;
                 e.damage(1000.0);
                 Ok("Done.".into())
             }
             ["clear"] => {
                 let n = self.fleet.ships.len();
                 self.fleet.clear();
-                Ok(format!("{n} ships are gone."))
+                Ok(format!("Removed {n} ships."))
             }
             ["forgive"] => {
                 self.fleet.angry.clear();
-                Ok("The navy forgets.".into())
+                Ok("Cleared navy hostility.".into())
             }
             ["reload"] => {
                 self.fleet.cfg = Config::load()?;
-                Ok("Read again.".into())
+                Ok("Reloaded config.".into())
             }
             _ => Err("/broadside [spawn <ship> [blocks] | battle [blocks] | clear | forgive | reload]".into()),
         }
@@ -146,8 +146,8 @@ impl Plugin for Broadside {
 
     fn enable() -> Result<Broadside, String> {
         let cfg = Config::load()?;
-        permission::declare(ADMIN, "Put ships to sea with /broadside and change the plugin's settings", 2)?;
-        Command::new("broadside").description("Ships with crews: which are at sea").usage("/broadside [spawn <ship> [blocks] | battle | clear | forgive | reload]").permission(ADMIN).register()?;
+        permission::declare(ADMIN, "Spawn and manage Broadside ships and reload config", 2)?;
+        Command::new("broadside").description("Manage Broadside ships at sea").usage("/broadside [spawn <ship> [blocks] | battle | clear | forgive | reload]").permission(ADMIN).register()?;
         for e in ["on_entity_damage", "on_entity_death", "on_interact_entity"] {
             server::hear(e, false)?;
         }
@@ -222,7 +222,7 @@ impl Plugin for Broadside {
         let _ = server::set_item_cooldown(player.id, "broadside:flare", 60);
         self.fleet.ask_round();
         if !self.fleet.tide || peaceful() || player.location.dimension != Dimension::Overworld || !self.fleet.rescue(&player) {
-            player.send_action_bar("§7Nobody could come here: there is not enough open sea around you.");
+            player.send_action_bar("§7Not enough open water nearby for a navy ship to respond.");
             return Outcome::Cancel;
         }
         self.listen();
@@ -231,7 +231,7 @@ impl Plugin for Broadside {
         if let Err(e) = server::spawn_entity("minecraft:firework_rocket", player.eyes(), Some(data)) {
             warn!("the rocket does not fly: {e}");
         }
-        player.send_action_bar("§eSomebody has seen it. The navy is on its way.");
+        player.send_action_bar("§eSignal spotted. A navy vessel is inbound.");
         Outcome::Cancel
     }
 

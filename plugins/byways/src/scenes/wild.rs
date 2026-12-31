@@ -42,13 +42,13 @@ pub async fn flute(s: Stage) -> bool {
             if far < 16.0 {
                 if !told {
                     told = true;
-                    s.hint("§7None of them has noticed you. Softly now.");
+                    s.hint("§7They haven't noticed you yet. Sneak closer quietly.");
                 }
                 let gone = flat(&p.location, &before);
                 noise += if gone > 0.45 { 5.0 } else if gone > 0.1 && !p.sneaking { 2.2 } else { -0.8 };
                 noise = noise.clamp(0.0, 100.0);
                 if noise > 20.0 && beat.is_multiple_of(4) {
-                    s.gauge("They prick up their ears", noise / 100.0);
+                    s.gauge("Alert", noise / 100.0);
                 }
                 // A head goes up here and there.
                 if noise > 50.0 && beat.is_multiple_of(10) {
@@ -58,7 +58,7 @@ pub async fn flute(s: Stage) -> bool {
             if far < 8.0 && noise < 50.0 {
                 heard += 1;
                 if heard == 60 {
-                    s.hint("§7A rabbit moves over to make room.");
+                    s.hint("§7A rabbit hops aside to make room for you.");
                     s.turn(crowd[2], &p.location);
                 }
             }
@@ -78,17 +78,16 @@ pub async fn flute(s: Stage) -> bool {
         }
         s.wait(30).await;
         s.turn(merrin, &s.p().location);
-        s.say(merrin, "Four days, that took me.").await;
-        s.say(merrin, "The sheep was starting to hum.").await;
+        s.say(merrin, "Took me four days to earn their trust...").await;
+        s.say(merrin, "That sheep was finally starting to stay still, too.").await;
         s.wait(20).await;
         s.puff(merrin);
         return true;
     }
     s.wait(16).await;
     s.turn(merrin, &s.p().location);
-    s.say(merrin, "You're new. You can stay, the fox likes you.").await;
-    s.say(merrin, "He doesn't like anybody.").await;
-    s.give(ItemStack::new("minecraft:music_disc_wait", 1).named("§rMerrin's Record").lore("§7For evenings without a rabbit"));
+    s.say(merrin, "You're welcome to listen—the fox seems to like you, and he's usually skittish.").await;
+    s.give(ItemStack::new("minecraft:music_disc_wait", 1).named("§rMerrin's Record").lore("§7For quiet evenings"));
     s.gift("sweet_berries", 8);
     s.feel("regeneration", 20, 0);
     s.feel("speed", 180, 0);
@@ -98,7 +97,7 @@ pub async fn flute(s: Stage) -> bool {
         n += 1;
         s.wait(8).await;
     }
-    s.say(merrin, "That's all for tonight. Mind your tails.").await;
+    s.say(merrin, "That's all for tonight, little ones.").await;
     for c in &crowd {
         let _ = server::merge_entity_data(c.0, "{NoAI:0b}");
         s.leave(*c, 0.8);
@@ -149,7 +148,7 @@ pub async fn fox(s: Stage) -> bool {
     let way = facing(&p, &from) as f64 + if s.chance(0.5) { 35.0 } else { -35.0 };
     let fits = |far: f64| [0.0, 20.0, -20.0, 45.0, -45.0, 75.0, -75.0].into_iter().map(|t| along(&from, way + t, far)).find_map(|l| crate::land::ground(l.dimension, l.x.floor() as i32, l.z.floor() as i32).filter(|g| !g.wet && !g.built && !g.tree).map(|g| Location { y: g.y as f64 + 1.0, ..l }));
     let goal = fits(72.0).or_else(|| fits(48.0)).or_else(|| fits(30.0)).unwrap_or(from);
-    s.hint("§7She turns, and looks back at you.");
+    s.hint("§7She turns and looks back, waiting for you to follow.");
     let mut stuck = 0;
     let mut last = from;
     let there = s
@@ -191,7 +190,7 @@ pub async fn fox(s: Stage) -> bool {
         s.remove(fox);
         s.feel("unluck", 600, 0);
         server::set_weather(Weather::Rain, Some(3_600));
-        s.hint("§7Snow, for a moment. Then only rain.");
+        s.hint("§7A burst of snow, then cold rain.");
         s.wait(80).await;
         return true;
     }
@@ -210,7 +209,7 @@ pub async fn fox(s: Stage) -> bool {
     s.block("coarse_dirt", goal, [1.3, 0.06, 1.3]);
     let bag = s.block("brown_wool", goal.offset(0.0, 0.05, 0.0), [0.55, 0.45, 0.45]);
     s.leave(fox, 1.2);
-    s.hint("§7An old satchel. Somebody's initials are on it.");
+    s.hint("§7A weathered satchel with faded initials stitched on it.");
     let grip = s.grip("An old satchel", goal, 1.0, 0.9);
     if !s.clicked(grip, 900).await {
         return true;
@@ -218,7 +217,7 @@ pub async fn fox(s: Stage) -> bool {
     s.sound("item.bundle.drop_contents", &goal, 1.0, 0.8);
     s.remove(bag);
     s.remove(grip);
-    s.give(ItemStack::new("minecraft:paper", 1).named("§rA Page, Much Folded").lore("§7\"She keeps coming back for scraps.").lore("§7I've started calling her Snow.\""));
+    s.give(ItemStack::new("minecraft:paper", 1).named("§rFolded Journal Page").lore("§7\"She keeps coming back for scraps.").lore("§7I've started calling her Snow.\""));
     thanks(&s, true);
     s.gift("emerald", 4);
     s.learn(30);
@@ -234,7 +233,7 @@ pub async fn ten_paces(s: Stage) -> bool {
     let stone = s.at();
     s.block("andesite", stone.offset(-0.75, 0.0, 0.0), [1.1, 1.5, 1.6]);
     s.block("andesite", stone.offset(0.75, 0.0, 0.1), [1.1, 1.3, 1.5]);
-    let (dir, word, wrong) = [((-1.0, 0.0), "Ten paces to where the sun goes down", "the side it comes up"), ((1.0, 0.0), "Ten paces to where the sun comes up", "the side it goes down")][s.below(2)];
+    let (dir, word, wrong) = [((-1.0, 0.0), "Ten paces toward the setting sun", "the sunrise side"), ((1.0, 0.0), "Ten paces toward the rising sun", "the sunset side")][s.below(2)];
     let goal = s.ground(&stone.offset(dir.0 * 10.0, 0.0, dir.1 * 10.0));
     for (x, z) in [(6.5, 1.5), (9.8, -1.8), (10.3, 2.2), (8.0, 0.0), (11.5, 0.3), (9.0, 4.0)] {
         let l = s.ground(&stone.offset(-dir.0 * x, 0.0, z));
@@ -249,24 +248,24 @@ pub async fn ten_paces(s: Stage) -> bool {
             s.sound("item.shovel.flatten", &s.place(hester), 1.5, 0.9);
         }
     });
-    if !s.hail(hester, &["Ten! It says TEN! I've DONE ten!", "Nine holes! Nine! You could plant a hedge!"], 6.0, 1_100).await {
+    if !s.hail(hester, &["Ten paces! The map clearly says ten!", "Nine holes already and nothing to show for it!"], 6.0, 1_100).await {
         return false;
     }
-    let text = format!("Read this for me. \"{word}, from the split stone.\" I've dug that whole side to bits.");
-    let n = s.ask(hester, &text, &["Which way did you go?", "Let me have a go.", "Good luck."]).await;
+    let text = format!("Here, read this note: \"{word}, from the split stone.\" I've dug up half this hillside!");
+    let n = s.ask(hester, &text, &["Which direction were you digging?", "Mind if I try?", "Good luck with that."]).await;
     match n {
         None => return true,
         Some(2) => {
-            s.say(hester, "Luck. Yes. That's what's been missing. Not the hole.").await;
+            s.say(hester, "Yeah, thanks. Clearly I need it.").await;
             return true;
         }
         Some(0) => {
-            s.say(hester, &format!("That way! ...That's {wrong}. Isn't it.")).await;
-            s.say(hester, "Don't say anything. Just dig.").await;
+            s.say(hester, &format!("Over here... wait, that's {wrong}, isn't it?")).await;
+            s.say(hester, "Don't say a word. Just go dig.").await;
         }
-        Some(_) => s.say(hester, "Be my guest. My back's gone. My back went at hole four.").await,
+        Some(_) => s.say(hester, "Be my guest—my back gave out four holes ago.").await,
     }
-    s.hint("§7Ten paces from the split stone. Dig where you think it is.");
+    s.hint("§7Ten paces from the split stone. Start digging where the clue points.");
     let mut tries = 0;
     s.hear_digs();
     s.events();
@@ -283,7 +282,7 @@ pub async fn ten_paces(s: Stage) -> bool {
                 found = true;
             } else {
                 tries += 1;
-                let line = if off < 4.0 { "Ooh. That sounded hollow. Did that sound hollow?" } else if off < 8.0 { "Warmer. I think. I don't know, I'm guessing." } else { "We've BEEN there. That's hole six." };
+                let line = if off < 4.0 { "Wait—did that sound hollow? Try right around there!" } else if off < 8.0 { "Getting warmer, I think." } else { "Pretty sure I already dug over there." };
                 if tries % 3 == 1 {
                     s.shout(hester, line);
                 }
@@ -293,7 +292,7 @@ pub async fn ten_paces(s: Stage) -> bool {
     })
     .await;
     if !found {
-        s.shout(hester, "Leave it. I'll try again when it's not so sunny.");
+        s.shout(hester, "Forget it—I'll come back when it's cooler out.");
         s.wait(60).await;
         return true;
     }
@@ -301,29 +300,29 @@ pub async fn ten_paces(s: Stage) -> bool {
     s.dust("block{block_state:\"minecraft:dirt\"}", &goal.offset(0.0, 0.3, 0.0), 60, 0.6, 0.1);
     s.block("coarse_dirt", goal, [1.7, 0.06, 1.7]);
     let chest = s.block("barrel[facing=up]", goal.offset(0.0, 0.05, 0.0), [0.9, 0.6, 0.9]);
-    s.shout(hester, "That was WOOD! That was a wood noise!");
+    s.shout(hester, "You hit wood! That's gotta be it!");
     s.walk(hester, &s.ground(&put(&goal, 1.6, 0.0, 1.0)), 1.3, 200).await;
     s.change_block(chest, "barrel[facing=up,open=true]");
     s.sound("block.barrel.open", &goal, 1.0, 0.9);
     s.wait(24).await;
-    let n = s.ask(hester, "Forty years my granddad went on about this. Look at it. Look at it! What do you want for the digging?", &["Half.", "All of it. I found it.", "Nothing. It's your granddad's."]).await;
+    let n = s.ask(hester, "Granddad talked about this stash for forty years! What's fair for helping me find it?", &["Split it down the middle.", "Finder's keepers—all of it.", "Keep it, it's your family's."]).await;
     match n {
         Some(0) => {
-            s.say(hester, "Half's fair. One for you, one for me, one for... you.").await;
+            s.say(hester, "Half and half—more than fair. Here's your share.").await;
             s.gift("gold_ingot", 6);
             s.gift("emerald", 5);
         }
         Some(1) => {
-            s.say(hester, "All right. All right. He'd have said the same, the old goat.").await;
+            s.say(hester, "Alright, fine. Guess you did find it. Take the lot.").await;
             s.gift("gold_ingot", 12);
             s.gift("emerald", 9);
             s.feel("unluck", 600, 0);
-            s.say(hester, "Can I keep the barrel?").await;
+            s.say(hester, "At least let me keep the barrel.").await;
         }
         Some(_) => {
-            s.say(hester, "You're having me on. ...You're not.").await;
-            s.say(hester, "Then take his shovel. He'd want it with somebody who can tell east from west.").await;
-            s.give(ItemStack::new("minecraft:iron_shovel", 1).named("§rGranddad's Shovel").lore("§7Older than the stone").enchant("minecraft:efficiency", 4).enchant("minecraft:unbreaking", 3).enchant("minecraft:fortune", 2));
+            s.say(hester, "Seriously? You don't want any of it?").await;
+            s.say(hester, "Then at least take Granddad's shovel. Belongs with someone who actually knows east from west.").await;
+            s.give(ItemStack::new("minecraft:iron_shovel", 1).named("§rGranddad's Shovel").lore("§7Well-balanced and older than the split stone").enchant("minecraft:efficiency", 4).enchant("minecraft:unbreaking", 3).enchant("minecraft:fortune", 2));
         }
         None => return true,
     }
@@ -346,15 +345,15 @@ pub async fn angler(s: Stage) -> bool {
             s.dust("fishing", &s.place(bob), 4, 0.3, 0.05);
         }
     });
-    if !s.hail(bart, &["Help! No, wait, shh. HELP! Quietly!", "I've got it! I've got it! It's got ME!"], 5.0, 1_100).await {
+    if !s.hail(bart, &["Hey! Quick—give me a hand!", "Got a monster on the line! It's pulling me in!"], 5.0, 1_100).await {
         return false;
     }
-    s.say(bart, "Get hold of my belt. When it pulls, dig your heels in. When it stops, let go, or the line'll snap.").await;
-    s.hint("§7Stand behind him. §fSneak§7 while it pulls, stand up when it rests.");
+    s.say(bart, "Stand behind me and brace when it pulls! Ease off when it rests so we don't snap the line.").await;
+    s.hint("§7Stand near Bart. §fSneak§7 while it pulls, release when it rests.");
     s.wait(50).await;
     let (mut line, mut fish) = (0.0f64, 0.35f64);
     let (mut pulls, mut turn) = (false, s.now() + 10);
-    let mut lines = ["It's a whale! It's a river whale!", "My brother said there was nothing in here!", "Not the boots! I LIKE these boots!", "It LOOKED at me!"].into_iter().cycle();
+    let mut lines = ["Feels like a whole whale on there!", "My brother swore this pond was fished out!", "Hold steady—don't let me go in!", "Whoa, did you see the size of that tail?!"].into_iter().cycle();
     let mut beat = 0u32;
     s.until(1_500, || {
         beat += 1;
@@ -382,8 +381,8 @@ pub async fn angler(s: Stage) -> bool {
         }
         if beat.is_multiple_of(3) {
             let n = (fish.clamp(0.0, 1.0) * 20.0).round() as usize;
-            let what = if pulls { "§e§lIT PULLS " } else { "§7it rests  " };
-            s.hint(&format!("{what}§r§b{}§8{}{}", "|".repeat(n), "|".repeat(20 - n), if line > 0.6 { "  §cthe line!" } else { "" }));
+            let what = if pulls { "§e§lPULLING " } else { "§7resting " };
+            s.hint(&format!("{what}§r§b{}§8{}{}", "|".repeat(n), "|".repeat(20 - n), if line > 0.6 { "  §cLine straining!" } else { "" }));
         }
         fish >= 1.0 || fish <= 0.0 || line >= 1.0
     })
@@ -394,8 +393,8 @@ pub async fn angler(s: Stage) -> bool {
         s.holds(bart, "minecraft:stick");
         s.wait(20).await;
         s.turn(bart, &s.p().location);
-        s.say(bart, if line >= 1.0 { "It snapped. You felt it, though. You FELT it." } else { "It's gone. It's gone home to tell the others." }).await;
-        s.say(bart, "You're my witness. This big. No. THIS big.").await;
+        s.say(bart, if line >= 1.0 { "Snapped clean through! You felt the weight of that thing, right?" } else { "Got away! Unbelievable." }).await;
+        s.say(bart, "At least I've got a witness now—nobody back home believes me. Here, take my earlier catch.").await;
         s.gift("cod", 3);
         s.learn(10);
         return true;
@@ -420,10 +419,10 @@ pub async fn angler(s: Stage) -> bool {
         s.wait(9).await;
     }
     s.turn(bart, &shore);
-    s.say(bart, "Oh, you beauty. Oh, you horrible, horrible thing.").await;
-    match s.ask(bart, "Nobody will believe this. What do we do with it?", &["Supper.", "Put it back."]).await {
+    s.say(bart, "Look at the size of that monster!").await;
+    match s.ask(bart, "Nobody's going to believe we actually landed this. What should we do with it?", &["Cook it up.", "Throw it back."]).await {
         Some(1) => {
-            s.say(bart, "Put it... Do you know, I'd rather. It'd be odd in here without it.").await;
+            s.say(bart, "Yeah, you know what? Feels right to let a fish that old go.").await;
             s.sound("entity.player.splash.high_speed", &float, 2.0, 0.6);
             s.dust("splash", &float, 100, 1.0, 0.3);
             s.remove(big);
@@ -432,17 +431,17 @@ pub async fn angler(s: Stage) -> bool {
             s.dust("splash", &float, 40, 0.5, 0.2);
             s.sound("entity.dolphin.splash", &float, 1.5, 0.7);
             let _ = server::drop_item(&ItemStack::new("minecraft:heart_of_the_sea", 1), s.p().location.offset(0.0, 1.0, 0.0));
-            s.say(bart, "Did it just spit something at you?").await;
+            s.say(bart, "Whoa—did it just spit a treasure up onto the bank?").await;
             s.did("fish_free");
         }
         Some(_) => {
             s.remove(big);
             s.gift("cooked_salmon", 20);
-            s.say(bart, "That's you fed until spring. I'll take the head. For the wall. For my BROTHER.").await;
+            s.say(bart, "Enough fillets to last you a month! I'm mounting the trophy head just to shut my brother up.").await;
         }
         None => {}
     }
-    s.give(ItemStack::new("minecraft:fishing_rod", 1).named("§rBart's Second Best Rod").enchant("minecraft:lure", 3).enchant("minecraft:unbreaking", 2));
+    s.give(ItemStack::new("minecraft:fishing_rod", 1).named("§rBart's Backup Rod").enchant("minecraft:lure", 3).enchant("minecraft:unbreaking", 2));
     s.learn(35);
     s.wait(80).await;
     true
@@ -463,21 +462,21 @@ pub async fn castaway(s: Stage) -> bool {
     let cuthbert = s.still("cuthbert", "Cuthbert", sea.offset(0.0, 0.06, 0.2), NpcPose::Sleeping);
     let bed = sea;
     s.every(40, move |s| s.dust("splash", &bed.offset(0.0, 0.0, 1.9), 3, 0.8, 0.02));
-    if !s.hail(cuthbert, &["You're in my sun!", "Left a bit! ...You're still in my sun!"], 7.0, 1_300).await {
+    if !s.hail(cuthbert, &["Hey—you're blocking my sun!", "Scoot over a little, you're casting a shadow!"], 7.0, 1_300).await {
         return false;
     }
-    let n = s.ask(cuthbert, "Yes? Can I help you?", &["I'll save you!", "What are you doing out here?", "Sorry about the sun."]).await;
+    let n = s.ask(cuthbert, "Yes? Can I help you?", &["I'm here to rescue you!", "What are you doing out here?", "Sorry about the shadow."]).await;
     match n {
         None => return true,
         Some(0) => {
-            s.say(cuthbert, "Save me? From what? I've got a parasol.").await;
-            s.say(cuthbert, "Three ships this week. One of them threw a rope at me. It HIT me.").await;
+            s.say(cuthbert, "Rescue me from what? I've got a shade umbrella and cold drinks.").await;
+            s.say(cuthbert, "Third passing ship this week trying to haul me aboard. One of 'em smacked me right in the face with a rope.").await;
         }
         Some(1) => {
-            s.say(cuthbert, "Fourteen days at sea, it said. Bring your own raft.").await;
-            s.say(cuthbert, "Cost me nine emeralds. No children. No wife. No goats.").await;
+            s.say(cuthbert, "Taking a two-week vacation! Bring-your-own-raft cruise.").await;
+            s.say(cuthbert, "Best nine emeralds I ever spent. Complete peace and quiet.").await;
         }
-        Some(_) => s.say(cuthbert, "No, no. Kind of you to notice. Nobody notices the sun until it's gone.").await,
+        Some(_) => s.say(cuthbert, "No worries. Nice to meet someone considerate out on the open water.").await,
     }
     // The wind has other plans.
     s.sound("entity.breeze.wind_burst", &sea, 1.2, 0.8);
@@ -486,7 +485,7 @@ pub async fn castaway(s: Stage) -> bool {
     l.yaw = 0.0;
     let hat = s.item("minecraft:leather_helmet", l.offset(0.0, 0.1, 0.0), 1.0, false);
     let grip = s.grip("Cuthbert's hat", l, 1.6, 1.2);
-    s.shout(cuthbert, "MY HAT! That's my HAT! Not the hat!");
+    s.shout(cuthbert, "Whoa—my hat! Grab my sunhat before it drifts off!");
     let mut turn = way;
     let mut beat = 0u32;
     s.events();
@@ -509,35 +508,35 @@ pub async fn castaway(s: Stage) -> bool {
             turn += 140.0;
         }
         if beat.is_multiple_of(60) {
-            s.hint("§7The hat drifts away. Reach out for it when you are close.");
+            s.hint("§7The hat is drifting—get close and click it to grab it.");
             s.dust("splash", &l, 6, 0.3, 0.05);
         }
         got
     })
     .await;
     if !got {
-        s.shout(cuthbert, "Let it go. LET IT GO. It's having a holiday, too.");
+        s.shout(cuthbert, "Ah, let it go! Guess the hat wanted its own vacation.");
         s.wait(60).await;
         return true;
     }
     s.remove(hat);
     s.remove(grip);
     s.sound("item.armor.equip_leather", &s.p().location, 1.0, 1.0);
-    s.hint("§7Now back to the raft with it.");
+    s.hint("§7Bring the hat back to Cuthbert's raft.");
     if !s.until(1_600, || s.away(cuthbert) < 6.0).await {
         s.gift("leather_helmet", 1);
         return true;
     }
     s.wears(cuthbert, EquipmentSlot::Head, "minecraft:leather_helmet");
-    s.say(cuthbert, "Oh, thank you. It's not the hat, it's what's under it. I burn.").await;
-    s.say(cuthbert, "Here. These keep climbing on in the night. You have them.").await;
+    s.say(cuthbert, "Lifesaver! I sunburn like a lobster without this thing.").await;
+    s.say(cuthbert, "Here, take these shells and fish—they keep washing up on the raft anyway.").await;
     s.gift("nautilus_shell", 4);
     s.gift("tropical_fish", 3);
     s.gift("honey_bottle", 2);
     s.feel("dolphins_grace", 120, 0);
     s.feel("water_breathing", 300, 0);
     s.learn(25);
-    s.say(cuthbert, "If you meet my wife, I'm in the Nether. On business.").await;
+    s.say(cuthbert, "Oh, and if you run into my wife—I'm in the Nether on a business trip.").await;
     s.wait(60).await;
     true
 }
@@ -561,9 +560,9 @@ pub async fn knocker(s: Stage) -> bool {
             }
             s.events();
             if !heard {
-                s.hint("§7Something in the rock knocks.");
+                s.hint("§7Something is knocking from inside the rock... try tapping a block back.");
             } else if n == 2 {
-                s.hint("§7You know how that one ends.");
+                s.hint("§7Finish the rhythm!");
             }
             let (mut hits, mut last) = (0, 0);
             s.until(130, || {
@@ -578,7 +577,7 @@ pub async fn knocker(s: Stage) -> bool {
             .await;
             if hits > 0 && !heard {
                 heard = true;
-                s.hint("§7It is listening.");
+                s.hint("§7It's listening...");
                 s.wait(20).await;
             }
             if hits == want {
@@ -614,17 +613,17 @@ pub async fn knocker(s: Stage) -> bool {
     let _ = server::set_attribute(gnome.0, "minecraft:scale", 0.38);
     s.holds(gnome, "minecraft:iron_pickaxe");
     s.wait(16).await;
-    s.say(gnome, "Two bits! You knew it! Nobody knows it any more!").await;
-    s.say(gnome, "They only scream. You knock, all polite, and they scream and block up the hole.").await;
+    s.say(gnome, "Two bits! Finally, someone who knows the knock!").await;
+    s.say(gnome, "Most miners just panic and wall up the tunnel. Nice to meet someone polite.").await;
     s.swing(gnome);
     s.gift("raw_gold", 7);
     s.gift("diamond", 2);
-    s.give(ItemStack::new("minecraft:rabbit_foot", 1).named("§rA Knocker's Thumb").lore("§7He said he had a spare"));
+    s.give(ItemStack::new("minecraft:rabbit_foot", 1).named("§rKnocker's Lucky Charm").lore("§7A gift from under the stone"));
     s.feel("haste", 300, 1);
     s.feel("night_vision", 300, 0);
     s.learn(40);
     s.did("knocker");
-    s.say(gnome, "Three knocks means get out. Don't count them. Just get out.").await;
+    s.say(gnome, "Remember: if you ever hear three fast knocks down here, run—that means a cave-in!").await;
     s.puff(gnome);
     s.wait(30).await;
     true
@@ -642,16 +641,16 @@ pub async fn cards(s: Stage) -> bool {
         s.item(if n == 1 { "minecraft:gold_ingot" } else { "minecraft:paper" }, table.offset(x, 0.88, 0.1), 0.4, true);
     }
     s.every(110, move |s| s.sound("entity.piglin.ambient", &s.place(piglin), 1.4, 0.9));
-    if !s.hail(renske, &["Psst! You! Do you speak pig?", "You with the pockets! Over here!"], 5.5, 1_100).await {
+    if !s.hail(renske, &["Psst! Hey—got a minute?", "Hey, traveler! Over here, quick!"], 5.5, 1_100).await {
         return false;
     }
-    s.say(renske, "Don't look at him. He can smell when you look at him.").await;
+    s.say(renske, "Keep your voice down and don't stare at the piglin.").await;
     let mut said = false;
     let pick = loop {
-        let n = s.ask(renske, "I owe him five gold ingots and I've got a hat. He doesn't want the hat.", &["Pay the five ingots.", "I'll play him for it.", "How did this happen?", "I was never here."]).await;
+        let n = s.ask(renske, "I'm down five gold ingots and all I've got left to wager is my hat. He doesn't want the hat.", &["Here's five gold.", "I'll play him for your debt.", "How'd you lose to a piglin?", "Not my problem."]).await;
         if n == Some(2) && !said {
             said = true;
-            s.say(renske, "I had a system. He's got a system too. His is having all the aces.").await;
+            s.say(renske, "Turns out my card-counting system doesn't work when the dealer hides extra aces.").await;
             continue;
         }
         break n;
@@ -660,23 +659,23 @@ pub async fn cards(s: Stage) -> bool {
         None => return true,
         Some(0) => {
             if !s.take("gold_ingot", 5) {
-                s.say(renske, "That's not five. He can count, you know. That's the worst thing about him.").await;
+                s.say(renske, "You're short—and trust me, he definitely knows how to count gold.").await;
                 return true;
             }
             s.sound("entity.piglin.admiring_item", &s.place(piglin), 1.5, 1.0);
             s.swing(piglin);
             s.wait(40).await;
-            s.say(renske, "He says we're square. He says you've got nice ears.").await;
+            s.say(renske, "He says we're square. Thanks for bailing me out.").await;
         }
         Some(1) => {
             s.sound("entity.piglin.admiring_item", &s.place(piglin), 1.5, 1.1);
-            s.say(renske, "You WILL? Right. One card up. You say if the next one's higher or lower. Three in a row.").await;
+            s.say(renske, "You'll play? Alright, simple rules: call whether the next card is higher or lower. Three in a row clears the debt.").await;
             let mut card = 4 + s.below(7);
             let mut good = 0;
             while good < 3 {
                 let shown = s.words(&format!("§e§l{}", face(card)), table.offset(0.0, 1.35, 0.0), 1.6);
                 s.sound("item.book.page_turn", &table, 1.2, 1.2);
-                let n = s.ask(renske, &format!("It's a {}. The next one?", face(card)), &["Higher.", "Lower."]).await;
+                let n = s.ask(renske, &format!("Showing a {}. Next card?", face(card)), &["Higher", "Lower"]).await;
                 let Some(n) = n else { return true };
                 let mut next = 1 + s.below(13);
                 while next == card {
@@ -693,31 +692,31 @@ pub async fn cards(s: Stage) -> bool {
                 }
                 good += 1;
                 card = next;
-                s.mutter(renske, ["One! Don't breathe.", "Two! He's sweating. Do they sweat?", "THREE!"][good - 1]);
+                s.mutter(renske, ["That's one!", "Two in a row—he's getting nervous!", "Three! You cleared it!"][good - 1]);
                 s.wait(30).await;
             }
             if good < 3 {
                 s.sound("entity.piglin.celebrate", &s.place(piglin), 1.5, 1.0);
-                s.say(renske, "Ah. No. That's him laughing.").await;
-                s.say(renske, "He's taken the hat. He says you can go. I've to do the washing up until Friday.").await;
+                s.say(renske, "Oof, busted. Hear him snorting? That's him laughing.").await;
+                s.say(renske, "He took my hat and says you're free to go. Guess I'm stuck washing dishes in the bastion.").await;
                 s.learn(12);
                 return true;
             }
             s.sound("entity.piglin.angry", &s.place(piglin), 1.5, 0.9);
             s.wait(30).await;
-            s.say(renske, "He says you had a card up your sleeve. He says he respects that.").await;
+            s.say(renske, "He thinks you cheated—and somehow respects you for it. Paid out double!").await;
             s.gift("gold_ingot", 10);
         }
         Some(_) => {
-            s.say(renske, "No. Nor was I, if anybody asks.").await;
+            s.say(renske, "Fair enough. Forget you saw me.").await;
             return true;
         }
     }
     s.did("cards");
-    s.give(ItemStack::new("minecraft:potion", 1).named("§rWhat Renske Had Left").components("{\"minecraft:potion_contents\":{potion:\"minecraft:long_fire_resistance\"}}"));
+    s.give(ItemStack::new("minecraft:potion", 1).named("§rRenske's Spare Potion").components("{\"minecraft:potion_contents\":{potion:\"minecraft:long_fire_resistance\"}}"));
     s.gift("ender_pearl", 3);
     s.learn(30);
-    s.say(renske, "I'm going to walk away slowly now. And then I'm going to walk away fast.").await;
+    s.say(renske, "I'm going to back away slowly, and then sprint for the portal.").await;
     s.leave(renske, 1.2);
     s.wait(60).await;
     true

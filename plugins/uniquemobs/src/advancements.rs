@@ -18,16 +18,16 @@ fn icon(k: &Kind) -> String {
 
 pub fn all() -> Vec<Feat> {
     let mut v = vec![
-        Feat::tab("minecraft:zombie_head", "Unique Mobs", "Some monsters have a face, and some of those a name"),
-        Feat::new("first", "root", "minecraft:iron_sword", "Nothing Personal", "Beat a mini-boss"),
-        Feat::new("ten", "first", "minecraft:diamond_sword", "Star Hunter", "Beat ten mini-bosses"),
-        Feat::new("fifty", "ten", "minecraft:netherite_sword", "Nobody Left to Name", "Beat fifty mini-bosses").goal(),
-        Feat::new("nightmare", "first", "minecraft:wither_skeleton_skull", "Sweet Dreams", "Beat a Nightmare, a mini-boss of three stars").goal(),
+        Feat::tab("minecraft:zombie_head", "Unique Mobs", "Hunt named mini-bosses and fill out your bestiary"),
+        Feat::new("first", "root", "minecraft:iron_sword", "Nothing Personal", "Defeat a mini-boss"),
+        Feat::new("ten", "first", "minecraft:diamond_sword", "Star Hunter", "Defeat 10 mini-bosses"),
+        Feat::new("fifty", "ten", "minecraft:netherite_sword", "Nobody Left to Name", "Defeat 50 mini-bosses").goal(),
+        Feat::new("nightmare", "first", "minecraft:wither_skeleton_skull", "Sweet Dreams", "Defeat a 3-star Nightmare mini-boss").goal(),
     ];
     for k in KINDS {
-        v.push(Feat::new(&format!("beaten/{}", k.id), "first", &icon(k), k.title, &format!("Beat the {}", k.title)));
+        v.push(Feat::new(&format!("beaten/{}", k.id), "first", &icon(k), k.title, &format!("Defeat the {}", k.title)));
     }
-    v.push(Feat::new("all", "first", "minecraft:writable_book", "The Bestiary Is Full", "Beat every kind of mini-boss").challenge().steps(KINDS.iter().map(|k| k.title)));
+    v.push(Feat::new("all", "first", "minecraft:writable_book", "The Bestiary Is Full", "Defeat every type of mini-boss").challenge().steps(KINDS.iter().map(|k| k.title)));
     v
 }
 

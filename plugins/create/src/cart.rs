@@ -437,7 +437,7 @@ pub fn pick_up(c: &mut Create, player: &Player, cart: &Entity) -> bool {
     let say = |s: &str| server::send_action_bar(player.id, &format!("§6Minecart Contraption§7: {s}"));
     let Some(st) = server::get_structure(m.id) else { return false };
     if st.blocks as usize > MOST {
-        say(&format!("§ctoo big to carry (at most {MOST} blocks)"));
+        say(&format!("§ctoo large to carry (max {MOST} blocks)"));
         return true;
     }
     // Down square where it stands, then read off and taken away.
@@ -447,7 +447,7 @@ pub fn pick_up(c: &mut Create, player: &Player, cart: &Entity) -> bool {
     let _ = server::move_structure(m.id, base, Turn::about(up(), quarter), 0);
     let places = contraption::places(m.id);
     if !contraption::land(c, m.id) {
-        say("§csomething is in the way");
+        say("§cnot enough space to pick up");
         return true;
     }
     c.mounts.remove(&cart.id);
@@ -522,7 +522,7 @@ pub fn place(c: &mut Create, player: &Player, rail: BlockPos, held: &ItemStack) 
         return false;
     }
     if blocks.iter().any(|(b, _, _)| !world::is_air(&server::get_block(*b))) {
-        say("§cthere is no room for its load here");
+        say("§cnot enough space to place contraption");
         return true;
     }
     let mid = rail.center();
@@ -544,7 +544,7 @@ pub fn place(c: &mut Create, player: &Player, rail: BlockPos, held: &ItemStack) 
     let tops: Vec<crate::kinetics::Pos> = blocks.iter().map(|(b, _, _)| state::key(b).1).collect();
     let lifted = contraption::lift(c, k.0, &tops, rail_at);
     let Ok(id) = lifted else {
-        say("§ccould not load the cart");
+        say("§ccould not assemble contraption");
         return true;
     };
     let heading = rail_heading(&server::get_block(rail));
@@ -554,6 +554,6 @@ pub fn place(c: &mut Create, player: &Player, rail: BlockPos, held: &ItemStack) 
     if player.game_mode != GameMode::Creative {
         server::take_item(player.id, ITEM, 1);
     }
-    say("§aon the rails");
+    say("§aplaced on rail");
     true
 }

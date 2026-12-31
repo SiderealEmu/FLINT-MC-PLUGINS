@@ -253,11 +253,11 @@ impl Village {
     /// `anyway`: also where it looks as if somebody had built.
     pub fn move_to(&mut self, l: &Location, anyway: bool) -> Result<(), String> {
         if l.dimension != Dimension::Overworld {
-            return Err("the Hearth belongs into the overworld".into());
+            return Err("The Hearth must be placed in the Overworld.".into());
         }
         let at = l.block();
         if !anyway && (self.taken.touched(at.x, at.z, 12) || land::suspicious(&Survey::default(), at.dimension, at.x, at.z, 10)) {
-            return Err("somebody may have built here, or there are trees or a slope. The fire's place is 17 blocks wide and takes the place of all that stands there. /saga hearth here anyway does it all the same".into());
+            return Err("This area looks built on, wooded, or uneven (the plaza is 17x17 and clears existing blocks). Run /saga hearth here anyway to force placement.".into());
         }
         self.drop_jobs();
         self.kept = Kept::default();

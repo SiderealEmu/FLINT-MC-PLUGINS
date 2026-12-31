@@ -1,18 +1,18 @@
 id = "cart"
-name = "Byways: the cart"
-about = "Somebody calls from a broken cart"
-look = "Stand on open, even ground and look ahead. A man calls from beside his cart. Go there and answer him."
+name = "Byways: Broken Cart"
+about = "Check the tipped cart, speech bubbles, and dialogue menu"
+look = "Stand on open, level ground and look ahead. A driver calls out from beside a broken cart. Walk over and click him to respond."
 start = ["/byways start cart"]
 stop = ["byways stop"]
 [[ask]]
 name = "Cart"
-about = "Does it lean in one piece?"
-answers = ["Yes", "In bits", "Not there"]
+about = "Does the tilted cart display cleanly in one piece?"
+answers = ["Yes", "Pieces misaligned", "Missing"]
 [[ask]]
-name = "Words"
-about = "Could you read what he says?"
-answers = ["Yes", "Too small", "Too short", "Not there"]
+name = "Dialogue"
+about = "Were the floating speech bubbles easy to read?"
+answers = ["Yes", "Too small", "Disappeared too fast", "Missing"]
 [[ask]]
-name = "Answering"
-about = "Did the answers open on a click?"
+name = "Choices"
+about = "Did clicking the NPC open the response menu?"
 answers = ["Yes", "No"]

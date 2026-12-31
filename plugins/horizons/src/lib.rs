@@ -360,7 +360,7 @@ impl Plugin for Horizons {
             Config::default()
         });
         server::open_mod_channel(wire::CHANNEL)?;
-        Command::new("horizons").description("Who is sent far land, and how much").usage("/horizons").op_level(2).register()?;
+        Command::new("horizons").description("Show Distant Horizons LOD streaming stats").usage("/horizons").op_level(2).register()?;
         server::schedule(PERIOD, PERIOD);
         // (The salt too: a new world may have the seed of the one before, and players keep far land by name.)
         worlds::storage(&["changes/", "salt"]);
@@ -422,7 +422,7 @@ impl Plugin for Horizons {
 
     fn on_command(&mut self, _sender: CommandSender, _command: String, _args: Vec<String>) -> Outcome {
         server::reply(&format!(
-            "Far land up to {} chunks away; {} jobs under way, {} sections at hand",
+            "LOD render distance: {} chunks; {} active jobs, {} cached sections",
             self.config.distance,
             self.jobs.len(),
             self.made.len()
@@ -431,7 +431,7 @@ impl Plugin for Horizons {
             let name = server::get_player(*id).map_or(String::new(), |p| p.name);
             let (sections, bytes) = c.sent;
             let mb = bytes as f64 / 1e6;
-            server::reply(&format!("{name}: {sections} sections sent ({mb:.1} MB), {} of them because of changes; {} asked for, {} changed", c.renewed, c.wants.len(), c.news.len()));
+            server::reply(&format!("{name}: {sections} sections sent ({mb:.1} MB, {} updated); {} queued, {} dirty", c.renewed, c.wants.len(), c.news.len()));
         }
         Outcome::Allow
     }
@@ -492,7 +492,7 @@ impl Plugin for Horizons {
                     })
                     .collect();
                 for (id, request) in refused {
-                    self.say(id, &wire::refuse(request, No::Never, "that land could not be made"));
+                    self.say(id, &wire::refuse(request, No::Never, "failed to generate LOD section"));
                 }
             }
         }

@@ -477,7 +477,7 @@ impl Wild {
         let Some(p) = by else { return DamageOutcome::Allow };
         if w.bond.as_ref().is_some_and(|b| b.owner == p.uuid) && !p.sneaking {
             // Nobody means to hit their own in the heat of a fight.
-            p.send_action_bar("§7That is your friend. (Sneak to hit it all the same.)");
+            p.send_action_bar("§7That's your companion (sneak to hit anyway).");
             return DamageOutcome::Cancel;
         }
         let bold = matches!(sp.nature, Nature::Bold | Nature::Proud(_)) && w.bond.is_none();
@@ -541,10 +541,10 @@ fn warn(e: &Entity, w: &mut Wits, p: &Player, now: u64) {
     w.show(e, what, if w.sp.id == "boar" { 24 } else { 40 }, now);
     sound(w.sp.call.0, e.location, 1.5, w.sp.call.1);
     let words = match w.sp.id {
-        "skunk" => "§eThe skunk lifts its tail. Leave. Now.".to_string(),
-        "rattlesnk" => "§eSomething rattles by your feet. Step back.".to_string(),
+        "skunk" => "§eThe skunk raises its tail — back away!".to_string(),
+        "rattlesnk" => "§eA rattlesnake rattles at your feet — step back!".to_string(),
         "goose" => "§eThe goose hisses at you.".to_string(),
-        _ => format!("§eThe {} warns you. Step back, slowly.", w.sp.name.to_lowercase()),
+        _ => format!("§eThe {} warns you to back away.", w.sp.name.to_lowercase()),
     };
     p.send_action_bar(&words);
 }
@@ -573,7 +573,7 @@ pub fn spray(e: &Entity, only: Option<&Player>) {
     if let Some(p) = only.filter(|p| fights(p)) {
         effect(p, "nausea", 9, 0);
         effect(p, "blindness", 3, 0);
-        p.send_action_bar("§aYou smell. Everyone will know for a while.");
+        p.send_action_bar("§aYou got sprayed by a skunk!");
         feats::give(p, "wilderkin:skunked");
     }
 }

@@ -4,24 +4,24 @@ use crate::weight::Weight;
 use serde::Deserialize;
 use std::collections::HashMap;
 
-pub const DEFAULT: &str = r#"# Heft: dropped items tumble, land and lie on the ground.
+pub const DEFAULT: &str = r#"# Heft: dropped item physics — items tumble, land, and rest flat on the ground.
 #
-# Change something here, then: /plugins reload
+# Edit settings below, then run: /plugins reload
 
-# Heavy things fall faster and stop where they land, light ones drift down. Off: everything
-# moves as in the plain game and only looks different.
+# Enable weight physics (heavy items fall faster and stop quickly; light items drift).
+# If false, items use vanilla motion and only render flat on the ground.
 weight = true
-# Heavy things sink in still water. (Never in water that flows, so item streams go on working.)
+# Heavy items sink in still water (flowing water still carries items normally).
 sink = true
-# The sound of something landing.
+# Play landing impact sounds for dropped items.
 sounds = true
-# How many pieces a full stack is drawn as, 1 to 5. Fewer are less work for players' devices.
+# Number of visual pieces rendered for a full stack (1 to 5). Lower values help performance.
 pile = 3
-# At most this many items lie on the ground at a time, in the whole world. Any beyond it float
-# and turn as in the plain game, until there is room again.
+# Maximum number of physics-managed dropped items across the server. Extra items use
+# vanilla bobbing until space frees up.
 most = 400
 
-# How heavy single items are: "heavy", "medium" or "light". What is not here goes by its name.
+# Override item weight: "heavy", "medium", or "light". Unlisted items are inferred by ID.
 [weights]
 # "minecraft:cake" = "heavy"
 "#;

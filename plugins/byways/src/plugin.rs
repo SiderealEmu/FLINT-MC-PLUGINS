@@ -147,7 +147,7 @@ fn repay(p: &Player) {
     if server::give_item(p.id, &item).is_err() {
         let _ = server::drop_item(&item, p.location);
     }
-    p.send_message("§7Somebody has put what was yours back into your pocket.");
+    p.send_message("§7Your stolen items have been returned to your inventory.");
 }
 
 impl Byways {
@@ -440,7 +440,7 @@ impl Byways {
                 let times = if n > 1 { format!(" §8({n} times)") } else { String::new() };
                 Card::new("flint_panels:book", s.title).item(s.icon).value(&format!("§7{}{times}", s.about)).tone(Tone::Gold)
             } else {
-                Card::new("flint_panels:lock", "§8???").item("minecraft:gray_dye").value("§8Not yet").tone(Tone::Dark)
+                Card::new("flint_panels:lock", "§8???").item("minecraft:gray_dye").value("§8Undiscovered").tone(Tone::Dark)
             });
         }
         // What one has met stands before what one has not.
@@ -448,13 +448,13 @@ impl Byways {
         let (count, all) = (met.len(), met.len() + unmet.len());
         met.extend(unmet);
         let mut panel = Panel::new("Byways", Body::Rows(met));
-        panel.right = format!("{count} of {all}");
-        panel.note = "What happened to you on the road".into();
-        let quiet = if past.quiet { Card::new("flint_panels:power", "Byways").value("Off").tone(Tone::Red).about("§7Nobody calls out to you. Click to change that.") } else { Card::new("flint_panels:power", "Byways").value("On").tone(Tone::Green).about("§7Things happen to you on the road. Click to be left alone.") };
+        panel.right = format!("{count} / {all}");
+        panel.note = "Encounters from your travels".into();
+        let quiet = if past.quiet { Card::new("flint_panels:power", "Encounters").value("Off").tone(Tone::Red).about("§7Road encounters are paused. Click to turn them back on.") } else { Card::new("flint_panels:power", "Encounters").value("On").tone(Tone::Green).about("§7Road encounters are active. Click to pause them.") };
         panel.foot = vec![Some(quiet)];
         drop(past);
         if let Err(e) = self.panels.show(p, panel) {
-            p.send_message(&format!("§cThe journal cannot be shown: {e}"));
+            p.send_message(&format!("§cCould not open journal: {e}"));
         }
     }
 
@@ -481,13 +481,13 @@ impl Byways {
 
     /// Begins one right here, for owners who want to see it.
     fn begin(&mut self, id: &str, who: &str) -> Result<String, String> {
-        let p = server::online_players().into_iter().find(|p| p.name.eq_ignore_ascii_case(who)).ok_or_else(|| format!("{who} is not here"))?;
-        let scene = named(id).ok_or_else(|| format!("There is no encounter {id} (/byways list)"))?;
+        let p = server::online_players().into_iter().find(|p| p.name.eq_ignore_ascii_case(who)).ok_or_else(|| format!("Player '{who}' is not online."))?;
+        let scene = named(id).ok_or_else(|| format!("Unknown encounter '{id}'. Use /byways list to see available encounters."))?;
         self.drop_of(p.id);
         let heading = p.location.yaw as f64;
-        let at = director::spot(scene, &p, heading, 0.0, &mut self.rng).ok_or("There is no room for it ahead of them. It needs open, even land (or water, or a cave) in the direction they look.")?;
+        let at = director::spot(scene, &p, heading, 0.0, &mut self.rng).ok_or("No valid space ahead of the player. Needs open, level ground (or water/cave space) in the direction they are facing.")?;
         self.start(scene, &p, at);
-        Ok(format!("{}, {:.0} blocks ahead of {}.", scene.title, flat(&at, &p.location), p.name))
+        Ok(format!("Started '{}' ({:.0} blocks ahead of {}).", scene.title, flat(&at, &p.location), p.name))
     }
 
     fn command(&mut self, sender: &CommandSender, args: &[String]) -> Result<String, String> {
@@ -498,21 +498,21 @@ impl Byways {
         let owner = player.as_ref().is_none_or(|p| p.has_permission("byways.admin"));
         let word = args.first().map_or("", String::as_str);
         if word.is_empty() {
-            let p = player.ok_or("Say /byways list, start, stop, status or reload.")?;
+            let p = player.ok_or("Usage: /byways <list|start|stop|status|reload>")?;
             self.journal(&p);
             return Ok(String::new());
         }
         if word == "quiet" {
-            let p = player.ok_or("Only players can be left alone.")?;
-            return Ok(if self.quiet(&p) { "Nobody will call out to you any more. /byways quiet again changes that.".into() } else { "Things may happen to you on the road again.".into() });
+            let p = player.ok_or("Only players can toggle quiet mode.")?;
+            return Ok(if self.quiet(&p) { "Road encounters paused. Run /byways quiet again to re-enable them.".into() } else { "Road encounters enabled again.".into() });
         }
         if !owner {
-            return Err("Say /byways for your journal, or /byways quiet to be left alone.".into());
+            return Err("Use /byways to open your journal, or /byways quiet to pause encounters.".into());
         }
         match word {
             "start" => {
-                let id = args.get(1).ok_or("Which one? /byways list names them.")?;
-                let who = args.get(2).cloned().or(player.map(|p| p.name)).ok_or("For whom? /byways start <name> <player>")?;
+                let id = args.get(1).ok_or("Usage: /byways start <encounter> [player] (see /byways list)")?;
+                let who = args.get(2).cloned().or(player.map(|p| p.name)).ok_or("Usage: /byways start <encounter> <player>")?;
                 self.begin(id, &who)
             }
             "stop" => {
@@ -520,7 +520,7 @@ impl Byways {
                 let all: Vec<i32> = self.running.iter().map(|r| r.stage.p()).filter(|p| who.as_ref().is_none_or(|w| p.name.to_lowercase() == *w)).map(|p| p.id).collect();
                 let n = all.len();
                 all.into_iter().for_each(|id| self.drop_of(id));
-                Ok(format!("{n} ended."))
+                Ok(format!("Stopped {n} encounter{}.", if n == 1 { "" } else { "s" }))
             }
             "list" => Ok(SCENES.iter().map(|s| s.id).collect::<Vec<_>>().join(", ")),
             "status" => {
@@ -528,13 +528,19 @@ impl Byways {
                     let of: Vec<_> = self.running.iter().map(|r| r.stage.report()).collect();
                     return Ok(serde_json::json!({"running": of, "leaving": self.leavers.len()}).to_string());
                 }
-                let mut lines = vec![format!("{} encounters take place, {} people are on their way off.", self.running.len(), self.leavers.len())];
+                let mut lines = vec![format!(
+                    "{} active encounter{}, {} departing NPC{}.",
+                    self.running.len(),
+                    if self.running.len() == 1 { "" } else { "s" },
+                    self.leavers.len(),
+                    if self.leavers.len() == 1 { "" } else { "s" }
+                )];
                 for p in server::online_players() {
                     let road = self.traveller(&p).past.borrow().road;
                     let what = match (self.of(p.id), road) {
                         (Some(r), _) => format!("in \"{}\"", r.scene.title),
-                        (None, Some(s)) => format!("something after {:.0} more seconds on the road", s.max(0.0)),
-                        (None, None) => "not on the road yet".into(),
+                        (None, Some(s)) => format!("next encounter in ~{:.0}s of travel", s.max(0.0)),
+                        (None, None) => "not travelling yet".into(),
                     };
                     lines.push(format!("{}: {what}", p.name));
                 }
@@ -542,17 +548,17 @@ impl Byways {
             }
             // The next one comes as soon as they walk: for trying things out.
             "soon" => {
-                let who = args.get(1).cloned().or(player.map(|p| p.name)).ok_or("For whom? /byways soon <player>")?;
-                let p = server::online_players().into_iter().find(|p| p.name.eq_ignore_ascii_case(&who)).ok_or_else(|| format!("{who} is not here"))?;
+                let who = args.get(1).cloned().or(player.map(|p| p.name)).ok_or("Usage: /byways soon <player>")?;
+                let p = server::online_players().into_iter().find(|p| p.name.eq_ignore_ascii_case(&who)).ok_or_else(|| format!("Player '{who}' is not online."))?;
                 self.traveller(&p).past.borrow_mut().road = Some(1.0);
-                Ok(format!("Something will happen to {} as soon as they are on the road.", p.name))
+                Ok(format!("Queued an encounter for {} as soon as they start travelling.", p.name))
             }
             "reload" => {
                 self.cfg = Config::load()?;
                 SETTINGS.set(self.cfg.clone());
-                Ok("Read config.toml again.".into())
+                Ok("Reloaded config.toml.".into())
             }
-            _ => Err("Say /byways start <name> [player], stop [player], soon [player], list, status, reload or quiet.".into()),
+            _ => Err("Usage: /byways <start|stop|soon|list|status|reload|quiet>".into()),
         }
     }
 
@@ -581,8 +587,8 @@ impl Plugin for Byways {
     fn enable() -> Result<Self, String> {
         let cfg = Config::load()?;
         SETTINGS.set(cfg.clone());
-        permission::declare("byways.admin", "Start and stop encounters, and reload the settings", 2)?;
-        Command::new("byways").description("What happened to you on the road").usage("/byways [quiet]").register()?;
+        permission::declare("byways.admin", "Start and stop encounters, and reload config", 2)?;
+        Command::new("byways").description("View your travel journal or toggle road encounters").usage("/byways [quiet]").register()?;
         server::schedule(BEAT, BEAT);
         offer_tests();
         server::publish("seasons:ask", "");

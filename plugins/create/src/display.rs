@@ -464,11 +464,11 @@ pub fn form(c: &Create, player: &Player, k: &Key) -> Option<u32> {
     let all = modes(c, &src);
     let at = all.iter().position(|m| *m == l.mode).unwrap_or(0) as u32;
     let form = Form::input("Display Link")
-        .label(&format!("Reads the {} behind it.", name(world::id(&crate::contraption::block(src.0, src.1)))))
+        .label(&format!("Reads from: {}", name(world::id(&crate::contraption::block(src.0, src.1)))))
         .dropdown("Show", &all, at)
-        .text("Custom text", "Text to show", &l.text)
-        .slider("Line of the target", 1.0, 16.0, 1.0, l.line as f32 + 1.0)
-        .submit("Done");
+        .text("Custom text", "Text to display", &l.text)
+        .slider("Target line", 1.0, 16.0, 1.0, l.line as f32 + 1.0)
+        .submit("Save");
     panels::show_form(player, &form).ok()
 }
 
@@ -498,13 +498,13 @@ pub fn set_form(c: &mut Create, k: Key, values: Vec<FormValue>) {
 
 pub fn describe(c: &Create, k: &Key) -> Option<String> {
     if let Some(l) = c.links.get(k) {
-        let t = l.target.map(|p| format!("{} {} {}", p.x, p.y, p.z)).unwrap_or_else(|| "nothing".into());
-        let mode = if l.mode.is_empty() { "the first thing it can" } else { l.mode.as_str() };
+        let t = l.target.map(|p| format!("{} {} {}", p.x, p.y, p.z)).unwrap_or_else(|| "none".into());
+        let mode = if l.mode.is_empty() { "default" } else { l.mode.as_str() };
         return Some(format!("§6Display Link§7: shows §f{mode} §7on §f{t} §7line §f{} §7| sent §f{}", l.line + 1, l.sent.join(" / ")));
     }
     let (o, w, h, _) = board_of(k.0, k.1)?;
     let lines = c.board_text.get(&(k.0, o)).cloned().unwrap_or_default();
-    Some(format!("§6Display Board§7: {w} by {h} | §f{}", lines.join(" / ")))
+    Some(format!("§6Display Board§7: {w}x{h} | §f{}", lines.join(" / ")))
 }
 
 #[cfg(test)]

@@ -1,12 +1,12 @@
 id = "far"
-name = "How far clouds show"
-about = "Six coloured clouds"
+name = "Cloud Render Distance"
+about = "Six colored clouds at increasing distances"
 look = """
-Stand on high open ground and look east (where the sun rises). Six clouds stand in a fan, each further away than the last: red 100 blocks, orange 160, yellow 240, green 350, blue 500, purple 700. Red is on the left.
+Stand on high, open ground and look east (toward sunrise). Six clouds appear in a fan at increasing distances: red at 100 blocks, orange at 160, yellow at 240, green at 350, blue at 500, and purple at 700. Red is on the left.
 """
 start = ["/clouds on", "/clouds far"]
 stop = ["execute as @a run clouds fair"]
-answers = ["In its colour", "Pale, in the haze", "Not there"]
+answers = ["Clearly colored", "Faded in fog", "Not visible"]
 
 [[ask]]
 name = "Red"

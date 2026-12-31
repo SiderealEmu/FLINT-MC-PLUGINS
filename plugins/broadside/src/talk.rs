@@ -93,9 +93,9 @@ impl Talk {
             if v.helped_by.contains(&p.uuid) {
                 "You came at the right time back there. What can we do for you?"
             } else if v.class.shy {
-                "Welcome aboard! Mind the merchandise."
+                "Welcome aboard. Looking to trade?"
             } else {
-                "Navy business. Be quick, and don't lean on that."
+                "Navy vessel. State your business."
             }
         };
         advancements::give(p, "captain");
@@ -117,19 +117,19 @@ impl Talk {
     fn front(&mut self, fleet: &Fleet, p: &Player, ship: i32, says: &str) {
         let Some(v) = fleet.ships.iter().find(|v| v.id == ship) else { return };
         let mut rows = vec![
-            (Act::News, Card::new("flint_panels:compass", "Any news?").value("What they have seen out here")),
-            (Act::Wares, Card::new("broadside:coin", "What have you got to sell?").value(&format!("{} things aboard", v.wares.len()))),
+            (Act::News, Card::new("flint_panels:compass", "News").value("Recent sightings at sea")),
+            (Act::Wares, Card::new("broadside:coin", "Trade").value(&format!("{} items for sale", v.wares.len()))),
         ];
         if !v.class.shy {
             rows.push(if v.follows.is_some_and(|f| f.0 == p.id) {
-                (Act::Dismiss, Card::new("broadside:flag", "We'll manage from here").value("They sail with you now"))
+                (Act::Dismiss, Card::new("broadside:flag", "Dismiss Escort").value("Currently sailing with you"))
             } else {
-                (Act::Escort, Card::new("broadside:flag", "Sail with me").value(&format!("{ESCORT} emeralds, for ten minutes")))
+                (Act::Escort, Card::new("broadside:flag", "Hire Escort").value(&format!("{ESCORT} emeralds for 10 minutes")))
             });
         }
         let n = count(p, "broadside:ensign");
         if n > 0 {
-            rows.push((Act::Ensign, Card::new("broadside:pale", "I took this flag from the Pale Fleet").tone(Tone::Gold).value(&format!("You have {n}"))));
+            rows.push((Act::Ensign, Card::new("broadside:pale", "Turn In Pale Ensign").tone(Tone::Gold).value(&format!("In inventory: {n}"))));
         }
         self.show(p, ship, &v.name, says, rows);
     }
@@ -147,7 +147,7 @@ impl Talk {
                 (Act::Buy(*i), if money >= w.3 as u32 { card } else { card.tone(Tone::Dark) })
             })
             .collect();
-        rows.push((Act::Back, Card::new("flint_panels:left", "Something else")));
+        rows.push((Act::Back, Card::new("flint_panels:left", "Back")));
         self.show(p, ship, &v.name, says, rows);
     }
 
@@ -162,7 +162,7 @@ impl Talk {
         let v = &fleet.ships[i];
         // The ship may have sailed on, or been hit, in the meantime.
         if v.captain().is_none() || v.distance(&p.location) > 24.0 || fleet.is_angry(&p.uuid) {
-            p.send_action_bar("§7The captain is not listening any more.");
+            p.send_action_bar("§7The captain is out of range.");
             return self.panels.close(p);
         }
         match acts.get(n) {
@@ -170,42 +170,42 @@ impl Talk {
                 let says = news(fleet, i, p);
                 self.front(fleet, p, ship, &says);
             }
-            Some(Act::Wares) => self.shop(fleet, p, ship, "Have a look."),
-            Some(Act::Back) => self.front(fleet, p, ship, "What else?"),
+            Some(Act::Wares) => self.shop(fleet, p, ship, "Here's what we have aboard."),
+            Some(Act::Back) => self.front(fleet, p, ship, "Anything else?"),
             Some(Act::Buy(w)) => {
                 let w = &WARES[*w];
                 let says = if count(p, "minecraft:emerald") < w.3 as u32 {
-                    "That's not enough. I counted twice."
+                    "Not enough emeralds."
                 } else if server::take_item(p.id, "minecraft:emerald", w.3 as u32) < w.3 as u32 {
-                    "Something went wrong with the purse."
+                    "Could not complete the trade."
                 } else {
                     gives(p, &ItemStack::new(w.0, w.1));
                     server::play_sound("minecraft:entity.villager.yes", p.location, 0.8, 1.0, Some(p.id));
-                    "A pleasure."
+                    "Pleasure doing business."
                 };
                 self.shop(fleet, p, ship, says);
             }
             Some(Act::Escort) => {
                 let free = v.helped_by.contains(&p.uuid);
                 let says = if v.follows.is_some_and(|f| f.0 != p.id) {
-                    "We already sail with somebody else."
+                    "We're already escorting another vessel."
                 } else if !free && server::take_item(p.id, "minecraft:emerald", if count(p, "minecraft:emerald") < ESCORT { 0 } else { ESCORT }) < ESCORT {
-                    "The navy is not a charity. Six emeralds."
+                    "An escort costs six emeralds."
                 } else {
                     fleet.ships[i].follows = Some((p.id, fleet.now + ESCORT_TICKS));
                     advancements::give(p, "escort");
                     advancements::did(&p.uuid, "escorted");
-                    "Lead on, we'll keep up."
+                    "Set the course. We'll follow."
                 };
                 self.front(fleet, p, ship, says);
             }
             Some(Act::Dismiss) => {
                 fleet.ships[i].follows = None;
-                self.front(fleet, p, ship, "Fair winds, then.");
+                self.front(fleet, p, ship, "Fair winds to you.");
             }
             Some(Act::Ensign) => {
                 let says = if server::take_item(p.id, "broadside:ensign", 1) == 0 {
-                    "What flag?"
+                    "You don't have a Pale Ensign."
                 } else {
                     gives(p, &ItemStack::new("minecraft:emerald", REWARD));
                     gives(p, &ItemStack::new("broadside:flare", 1));
@@ -215,9 +215,9 @@ impl Talk {
                     if fleet.powder && fleet.rng.chance(0.2) {
                         let gun = fleet.rng.pick(&loot::FAMOUS).copied().unwrap_or(loot::FAMOUS[0]);
                         gives(p, &ItemStack::new(gun, 1));
-                        "Ha! I know that one. This belonged to its captain. Have it, and ten emeralds."
+                        "I recognize that ensign. Take ten emeralds, a flare, and this weapon from the captain's locker."
                     } else {
-                        "Ten emeralds, and a rocket. Light it when you need us."
+                        "Ten emeralds and a signal rocket. Fire it if you need backup."
                     }
                 };
                 self.front(fleet, p, ship, says);
@@ -237,7 +237,7 @@ fn news(fleet: &mut Fleet, i: usize, p: &Player) -> String {
     let v = &fleet.ships[i];
     let me = v.frame.flat();
     if let Some(Foe::Ship(_)) = v.foe {
-        return "News? They're SHOOTING at us!".into();
+        return "We're taking fire! Talk later!".into();
     }
     let bad = fleet.ships.iter().filter(|o| o.class.side == Side::Bad && o.sails() && o.frame.dimension == p.location.dimension);
     if let Some(o) = bad.min_by(|a, b| sail::distance(a.frame.flat(), me).total_cmp(&sail::distance(b.frame.flat(), me))) {

@@ -86,7 +86,7 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
     let shop = c.shops.get(&k).cloned();
     if player.sneaking {
         if shop.as_ref().is_some_and(|s| !s.owner.is_empty() && s.owner != player.name) {
-            player.send_action_bar("§6Shop§7: §conly its keeper can change this");
+            player.send_action_bar("§6Shop§7: §conly the shop owner can edit this");
             return true;
         }
         let mut s = shop.unwrap_or_default();
@@ -134,8 +134,8 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, held: Option<&ItemStack
 /// Buys an offer `times` over: the stock must be there, and the price comes out of the
 /// player's inventory. What it says to the player.
 fn buy(c: &mut Create, player: &Player, k: &Key, times: u32) -> Result<String, String> {
-    let s = c.shops.get(k).cloned().filter(|s| !s.item.is_empty() && !s.price.is_empty()).ok_or("§6Shop§7: §cthat shop is gone")?;
-    let t = ticker_near(c, k).ok_or("§6Shop§7: §cno stock ticker near")?;
+    let s = c.shops.get(k).cloned().filter(|s| !s.item.is_empty() && !s.price.is_empty()).ok_or("§6Shop§7: §cthis shop is no longer active")?;
+    let t = ticker_near(c, k).ok_or("§6Shop§7: §cno stock ticker nearby")?;
     let (count, cost) = (s.count * times, s.cost * times);
     let net = c.linked.get(&t).map(|l| l.net).unwrap_or(0);
     let stock: u32 = crate::logistics::summary(c, net).iter().filter(|(st, _)| crate::assembly::id_of(st) == s.item).map(|(_, n)| *n).sum();

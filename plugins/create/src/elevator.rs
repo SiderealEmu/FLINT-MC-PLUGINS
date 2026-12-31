@@ -164,7 +164,7 @@ pub fn clicked(c: &mut Create, player: &Player, k: Key) -> bool {
     }
     let res = assemble(c, k);
     let msg = match &res {
-        Ok(()) => "§6Elevator Pulley§7: §acabin picked up".to_string(),
+        Ok(()) => "§6Elevator Pulley§7: §acabin assembled".to_string(),
         Err(e) => format!("§6Elevator Pulley§7: §c{e}"),
     };
     server::send_action_bar(player.id, &msg);
@@ -187,14 +187,14 @@ fn put_down(c: &mut Create, r: &Run) {
 fn assemble(c: &mut Create, k: Key) -> Result<(), String> {
     let speed = if c.parts.get(&k).is_some_and(|e| e.part.kind == Kind::ElevatorPulley) { c.speed_at(&k) } else { 0.0 };
     if speed == 0.0 {
-        return Err("its shaft does not turn".into());
+        return Err("not powered by rotation".into());
     }
     let mut i = 1;
     while i <= MAX_ROPE && !contraption::needs_moving(&contraption::block(k.0, k.1.add(0, -i, 0))) {
         i += 1;
     }
     if i > MAX_ROPE {
-        return Err("nothing hangs below it".into());
+        return Err("no cabin found below pulley".into());
     }
     let anchor = k.1.add(0, -i, 0);
     let blocks = contraption::gather(c, k.0, &[anchor], None, &HashSet::from([k.1]))?;
@@ -207,14 +207,14 @@ fn assemble(c: &mut Create, k: Key) -> Result<(), String> {
         })
         .collect();
     let (cp, cf) = match contacts.as_slice() {
-        [] => return Err("the cabin needs a redstone contact on a side".into()),
+        [] => return Err("cabin needs a sideways-facing Redstone Contact".into()),
         [one] => *one,
-        _ => return Err("the cabin has more than one redstone contact".into()),
+        _ => return Err("cabin can only have one Redstone Contact".into()),
     };
     let wall = cp.offset(cf);
     let column = (k.0, wall.x, wall.z);
     if c.columns.get(&column).is_some_and(|o| *o != k) {
-        return Err("another elevator runs along that wall".into());
+        return Err("another elevator already uses this shaft wall".into());
     }
     let id = contraption::lift(c, k.0, &blocks, anchor)?;
     let at = state::block_pos(&(k.0, anchor)).center();
@@ -319,9 +319,9 @@ pub fn describe(c: &Create, k: &Key) -> Option<String> {
     let e = c.elevators.get(k)?;
     Some(match (&e.run, &e.problem) {
         (Some(r), _) if r.arrived => format!("§acabin at §f{}", r.y.round() as i32),
-        (Some(r), _) => format!("§amoving §7to §f{} §7({:.2} blocks a tick)", e.target.unwrap_or(0), r.v.abs()),
+        (Some(r), _) => format!("§amoving §7to §f{} §7({:.2} blocks/tick)", e.target.unwrap_or(0), r.v.abs()),
         (None, Some(p)) => format!("§c{p}"),
-        _ => "§fidle §7(use with an empty hand to pick the cabin up)".to_string(),
+        _ => "§fidle §7(right-click with an empty hand to assemble)".to_string(),
     })
 }
 

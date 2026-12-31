@@ -225,7 +225,7 @@ impl Contract {
             minutes: 10,
             offer: vec![self.about.clone()],
             about: self.about,
-            yes: "I will take it".into(),
+            yes: "Accept Contract".into(),
             steps: vec![vec![self.task]],
             reward: self.reward,
             ..Written::default()
@@ -361,7 +361,7 @@ impl Quest {
             minutes: w.minutes,
             about: w.about,
             offer: w.offer,
-            yes: if w.yes.is_empty() { "I will do it".into() } else { w.yes },
+            yes: if w.yes.is_empty() { "Accept".into() } else { w.yes },
             stood: w.stood,
             during: w.during,
             done: w.done,

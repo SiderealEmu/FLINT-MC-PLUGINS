@@ -180,7 +180,7 @@ pub fn lay(p: &Panel, look: &'static Look, page: usize, edition: Edition) -> She
             out.spots = cells(stones);
             let shown = stones.iter().enumerate().skip(page * per).take(per);
             out.spots.extend((page * per..(page + 1) * per).map(|n| {
-                stones.get(n).filter(|s| s.more).map(|_| Spot { card: Card::new("flint_panels:gear", "More").about("§7Favourite, hide, settings"), hit: Some(Hit::Press(Press::More(n))) })
+                stones.get(n).filter(|s| s.more).map(|_| Spot { card: Card::new("flint_panels:gear", "Options").about("§7Favorite, hide, settings"), hit: Some(Hit::Press(Press::More(n))) })
             }));
             for (n, s) in shown {
                 if let Some((east, south)) = s.lies {
@@ -212,7 +212,7 @@ pub fn lay(p: &Panel, look: &'static Look, page: usize, edition: Edition) -> She
                 opened(&mut out.spots, i);
             }
             out.spots.extend(tabs(3));
-            let search = if b.search.is_empty() { Card::new("", "Search for anything") } else { Card::new("", &b.search).value("x") };
+            let search = if b.search.is_empty() { Card::new("", "Search...") } else { Card::new("", &b.search).value("x") };
             out.spots.push(Some(Spot { card: search, hit: part(Part::Search) }));
             let (at, of) = b.page;
             for (name, there, to) in [("<", at > 0, Part::Before), (">", at + 1 < of, Part::After)] {
@@ -246,7 +246,7 @@ fn opened(spots: &mut Vec<Option<Spot>>, i: &Opened) {
     spots.extend((0..4).map(|n| i.makes.get(n).and_then(|c| part(c, Part::Makes(n)))));
     spots.push(Some(Spot { card: i.card.clone(), hit: None }));
     spots.extend((0..2).map(|n| i.give.get(n).and_then(|count| part(&Card::new("", &format!("Take {count}")).tone(Tone::Green), Part::Give(n)))));
-    for (name, open, p) in [("How to make", i.made, Part::Made), ("Used in", !i.made, Part::Used)] {
+    for (name, open, p) in [("Recipes", i.made, Part::Made), ("Uses", !i.made, Part::Used)] {
         let card = Card::new("", name).tone(if open { Tone::Gold } else { Tone::Dark });
         spots.push(Some(Spot { card, hit: (!open).then_some(Hit::Press(Press::In(p))) }));
     }

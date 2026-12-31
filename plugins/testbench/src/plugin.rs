@@ -101,7 +101,7 @@ fn has(p: &Player) -> bool {
 }
 
 fn give(p: &Player) -> bool {
-    let item = ItemStack::new(ITEM, 1).lore("§7Hold it and use it to open the tests");
+    let item = ItemStack::new(ITEM, 1).lore("§7Use to open the test menu");
     let there = has(p) || (server::inventory(p.id).iter().take(36).any(Option::is_none) && p.give_stack(&item).is_ok());
     if there {
         let _ = storage::set(&item_key(p), 1);
@@ -150,7 +150,7 @@ impl Bench {
             Ok(()) => {
                 self.acts.insert(p.id, acts);
             }
-            Err(e) => p.send_message(&format!("§cThe tests do not open: {e}")),
+            Err(e) => p.send_message(&format!("§cFailed to open tests: {e}")),
         }
     }
 
@@ -170,7 +170,7 @@ impl Bench {
 
     fn start(&mut self, p: &Player, id: &str) {
         let Some(test) = self.all().tests.remove(id) else {
-            return p.send_message(&format!("§cThere is no test called {id}."));
+            return p.send_message(&format!("§cUnknown test: {id}."));
         };
         // Flint runs a command of another plugin only after this call. So one in `stop` would clear
         // away what `start` builds now, if both ran in the same call.
@@ -198,7 +198,7 @@ impl Bench {
         for own in test.start.iter().filter_map(|c| c.strip_prefix('/')) {
             server::run_command_as(p.id, own);
         }
-        p.send_message(&format!("§6{}§r is started.{}", test.name, if test.ask.is_empty() { "" } else { " Use the §eTests§r item again to answer." }));
+        p.send_message(&format!("§6{}§r started.{}", test.name, if test.ask.is_empty() { "" } else { " Use the §eTests§r item again to submit your answers." }));
         if test.stays() {
             self.runs.insert(id.to_string(), Run { place, test, ticks: 0 });
             self.wind();
@@ -260,7 +260,7 @@ impl Bench {
         let mut now = given(p, &id);
         now.insert(q.name.clone(), answer.clone());
         if let Err(e) = storage::set(&answers_key(p, &id), serde_json::to_string(&now).unwrap_or_default()) {
-            p.send_message(&format!("§cThe answer is not saved: {e}"));
+            p.send_message(&format!("§cFailed to save your answer: {e}"));
         }
         note(p, &id, &q.name, &answer);
         match screens::open_question(&test, &now) {
@@ -271,8 +271,8 @@ impl Bench {
 
     fn hand_out(&self, p: &Player) {
         p.send_message(match (has(p), give(p)) {
-            (true, _) => "§7You have the Tests item already.",
-            (_, true) => "§7Here is the §eTests§7 item. Hold it and use it.",
+            (true, _) => "§7You already have the Tests item.",
+            (_, true) => "§7Gave you the §eTests§7 item. Use it to open the test menu.",
             _ => "§cYour inventory is full.",
         });
     }
@@ -294,7 +294,7 @@ impl Bench {
             self.act(p, act);
         } else {
             self.panels.close(p);
-            p.send_message("§cThe tests are for operators.");
+            p.send_message("§cYou need operator permissions to use tests.");
         }
     }
 }
@@ -312,8 +312,8 @@ impl Plugin for Bench {
 
     fn enable() -> Result<Self, String> {
         worlds::storage(&[RUNNING]);
-        permission::declare(USE, "Starting tests, which run commands as the console", OWNER)?;
-        Command::new("tests").description("Tests to look at and answer").usage("/tests [item | run <test> | stop [test]]").permission(USE).register()?;
+        permission::declare(USE, "Run interactive tests (executes console commands)", OWNER)?;
+        Command::new("tests").description("Run interactive tests and record results").usage("/tests [item | run <test> | stop [test]]").permission(USE).register()?;
         if let Err(e) = std::fs::create_dir_all(data_dir().join("tests")) {
             warn!("there is no folder for tests: {e}");
         }
@@ -335,13 +335,16 @@ impl Plugin for Bench {
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         let p = sender.player();
         match (&args[..], &p) {
-            (["stop"], _) => server::reply(&format!("Tests stopped: {}", self.stop_all())),
-            (["stop", id], _) => server::reply(&if self.stop(id) { format!("{id} is stopped") } else { format!("{id} does not run") }),
-            (_, None) => server::reply("Players only, but for /tests stop"),
+            (["stop"], _) => {
+                let n = self.stop_all();
+                server::reply(&format!("Stopped {n} test{}.", if n == 1 { "" } else { "s" }));
+            }
+            (["stop", id], _) => server::reply(&if self.stop(id) { format!("Stopped test {id}.") } else { format!("Test {id} is not running.") }),
+            (_, None) => server::reply("Only players can use this command (except /tests stop)."),
             ([], Some(p)) => self.show(p, &At::List),
             (["item"], Some(p)) => self.hand_out(p),
             (["run", id], Some(p)) => self.start(p, id),
-            _ => server::reply("/tests [item | run <test> | stop [test]]"),
+            _ => server::reply("Usage: /tests [item | run <test> | stop [test]]"),
         }
         Outcome::Allow
     }
@@ -364,7 +367,7 @@ impl Plugin for Bench {
             if player.has_permission(USE) {
                 self.open(&player);
             } else {
-                player.send_message("§cThe tests are for operators.");
+                player.send_message("§cYou need operator permissions to use tests.");
             }
         }
         Outcome::Cancel
@@ -434,13 +437,13 @@ impl Plugin for Bench {
                 }
             }
             let _ = storage::set(&item_key(&p), 0);
-            p.send_message("§7The Tests item is put away. §e/tests item§7 brings it back.");
+            p.send_message("§7Removed the Tests item. Use §e/tests item§7 to get it back.");
         } else if let Some(p) = self.gifts.remove(&task).and_then(server::get_player)
             && p.has_permission(USE)
             && storage::get(&item_key(&p)).is_none()
             && give(&p)
         {
-            p.send_message("§7The §eTests§7 item in your inventory opens tests to look at and answer: hold it and use it. If you drop it, it is put away, and §e/tests item§7 brings it back.");
+            p.send_message("§7Use the §eTests§7 item in your inventory to run tests and submit results. Drop it to remove it, or run §e/tests item§7 to get it back.");
         }
         Outcome::Allow
     }

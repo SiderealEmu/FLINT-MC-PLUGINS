@@ -129,9 +129,9 @@ impl Waystones {
         }
         let name = self.dest_name(&Dest::Point(id));
         if again.is_some() {
-            p.send_message(&format!("§b{name}§7 stands again."));
+            p.send_message(&format!("§b{name}§7 has been placed again."));
         } else if b.part == Part::Plate {
-            p.send_message(&format!("§7This plate is called §b{name}§7. Use a §5Dormant Shard§7 on it to tie the shard to it, then put the shard into another plate."));
+            p.send_message(&format!("§7Warp plate §b{name}§7 created. Use a §5Dormant Shard§7 on it to attune it, then insert that shard into another warp plate."));
         } else {
             self.ask_name(p, id, true);
         }
@@ -152,7 +152,7 @@ impl Waystones {
         }
         let stack = crate::data::put(ItemStack::new(&p.part.id(), 1), &[("ws_point", p.id)])
             .lore(&format!("§b{}", p.name))
-            .lore("§8Keeps its name and everyone who knows it");
+            .lore("§8Retains its name and discovered players");
         if let Err(e) = server::drop_item(&stack, pos(p.at).center()) {
             flint_plugin::warn!("a stone did not drop: {e}");
         }
@@ -314,7 +314,7 @@ impl Waystones {
         // It works once for each time one steps on it.
         self.stay.insert(p.id, plate.id);
         if !powered_right(&plate) {
-            p.send_action_bar("§7This plate is switched off");
+            p.send_action_bar("§7This warp plate is disabled");
             return;
         }
         if plate.pick == Pick::Ask && plate.shards.len() > 1 {

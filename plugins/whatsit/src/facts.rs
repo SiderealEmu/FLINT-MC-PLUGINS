@@ -64,11 +64,11 @@ pub fn detail(s: &State, data: Option<&str>) -> Option<Detail> {
         "respawn_anchor" => level("charges", 4, "Charges"),
         "cake" => {
             let left = 7u32.saturating_sub(s.number("bites")?);
-            Some((format!("{left} of 7 slices"), Some(left as f32 / 7.0)))
+            Some((format!("{left}/7 slices"), Some(left as f32 / 7.0)))
         }
         "redstone_wire" | "daylight_detector" | "target" => level("power", 15, "Power"),
         "repeater" => Some((format!("Delay {}", s.number("delay")?), None)),
-        "comparator" => Some((if s.get("mode")? == "subtract" { "Subtracts" } else { "Compares" }.into(), None)),
+        "comparator" => Some((if s.get("mode")? == "subtract" { "Mode: Subtract" } else { "Mode: Compare" }.into(), None)),
         "note_block" => Some((format!("Note {}", s.number("note")?), None)),
         "farmland" => Some((if s.number("moisture")? > 0 { "Moist" } else { "Dry" }.into(), None)),
         "furnace" | "blast_furnace" | "smoker" => {
@@ -179,7 +179,7 @@ mod tests {
         assert_eq!(say("homegrown:corn_seeds[age=3]", None), Some(("Fully grown".into(), Some(1.0))));
         assert_eq!(say("minecraft:cocoa[age=1,facing=north]", None), Some(("50% grown".into(), Some(0.5))));
         assert_eq!(say("minecraft:composter[level=8]", None).unwrap().0, "Bone meal ready");
-        assert_eq!(say("minecraft:cake[bites=3]", None).unwrap().0, "4 of 7 slices");
+        assert_eq!(say("minecraft:cake[bites=3]", None).unwrap().0, "4/7 slices");
         assert_eq!(say("minecraft:furnace[lit=true]", Some("{cooking_time_spent:104,cooking_total_time:200}")), Some(("50% smelted".into(), Some(0.5))));
         assert_eq!(say("minecraft:furnace[lit=false]", Some("{cooking_time_spent:0,cooking_total_time:200}")), None);
         assert_eq!(say("minecraft:brewing_stand", Some("{BrewTime:100}")).unwrap().0, "75% brewed");

@@ -3,33 +3,32 @@
 use serde::Deserialize;
 use std::collections::HashMap;
 
-pub const DEFAULT: &str = r#"# Torchlight: what is carried, thrown or on fire lights up what is around it.
+pub const DEFAULT: &str = r#"# Torchlight: dynamic lighting for held torches, dropped items, burning entities, and ships.
 #
-# Change something here, then: /plugins reload
+# Edit settings below, then run: /plugins reload
 
-# What gives light.
-hands = true    # what players and mobs hold in either hand or wear on the head
-items = true    # what lies on the ground
-fire = true     # whoever is burning
-mobs = true     # those that glow by themselves, such as blazes and glow squids, and fireballs
-ships = true    # lamps on ships, airships and machines that move
+# Light sources to enable.
+hands = true    # items held in either hand or worn on the head by players and mobs
+items = true    # glowing items dropped on the ground
+fire = true     # burning players and mobs
+mobs = true     # naturally glowing mobs (blazes, glow squids, fireballs, etc.)
+ships = true    # lamps on moving ships, airships, and contraptions
 
-# Torches and other open flames give no light under water. Lanterns do.
+# Extinguish torches and open flames underwater (lanterns still glow).
 water = true
 
-# How far away from a player, in blocks, lights are shown to them (16 to 96).
+# Maximum distance (in blocks, 16 to 96) at which dynamic lights are shown to a player.
 reach = 48
-# At most this many for one player at a time (1 to 200). The nearest come first.
+# Maximum simultaneous dynamic lights per player (1 to 200, nearest first).
 most = 32
-# Lights follow every so many ticks (1 to 20). More is less work for server and players, and
-# less smooth.
+# Update interval in ticks (1 to 20). Higher values reduce server load but look less smooth.
 every = 2
 
-# How bright single items are, 0 to 15. Blocks give what they give when they stand in the world.
+# Custom light levels for items (0 to 15). Light-emitting blocks use their placed light level.
 [item_light]
 # "minecraft:diamond" = 5
 
-# The same for mobs and other things that move.
+# Custom light levels for mobs and entities (0 to 15).
 [mob_light]
 # "minecraft:allay" = 5
 "#;

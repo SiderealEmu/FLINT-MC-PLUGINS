@@ -1,9 +1,9 @@
 id = "brass"
-name = "Create: brass mixer"
-about = "A mixer melts copper and zinc"
+name = "Create: Brass Mixer"
+about = "Heated mechanical mixer smelting copper and zinc into brass"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-The belt on the left brings copper and zinc into a basin over a blaze burner. The mixer comes down and stirs, and brass ingots come out on the right and pile up on the depot at the end.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+The left belt feeds copper and zinc into a basin over a heated blaze burner. The mechanical mixer drops down to mix them, and brass ingots exit to the right onto the depot.
 """
 start = [
   "forceload add ~2 ~-9 ~10 ~8",
@@ -44,15 +44,15 @@ stop = [
 
 [[ask]]
 name = "Mixer"
-about = "Does the mixer come down and stir?"
-answers = ["Yes", "No movement", "It looks wrong"]
+about = "Does the mixer lower into the basin and spin?"
+answers = ["Yes", "No movement", "Looks broken"]
 
 [[ask]]
 name = "Burner"
-about = "Is the blaze burner alight under the basin?"
+about = "Is the blaze burner lit underneath the basin?"
 answers = ["Yes", "No"]
 
 [[ask]]
 name = "Brass"
-about = "Do brass ingots come out on the right and pile up on the depot?"
-answers = ["Yes", "They get stuck", "None come"]
+about = "Do brass ingots come out on the right and land on the depot?"
+answers = ["Yes", "They get stuck", "None appear"]

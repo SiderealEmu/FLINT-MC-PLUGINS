@@ -1,33 +1,33 @@
 name = "Maps"
-summary = "A minimap, a big map with waypoints, one for browsers"
+summary = "HUD minimap, interactive world map, waypoints, and web map"
 about = """
-A small map of the land around you, a big one that fills the screen, and a web page with the whole world on it, flat or in 3D. The web map needs the server's owner to switch it on.
+Adds a live minimap, a fullscreen interactive world map with personal waypoints, and an optional 2D/3D browser web map (when enabled by server admins).
 """
 adds = [
-  "A map that fills the screen: move it, zoom, set waypoints",
-  "A minimap on the screen for Java players who took the server's resource pack",
-  "The same map as an item to hold, for everybody else",
-  "Your own waypoints",
-  "A web map with players, places, day and night, and caves",
+  "Fullscreen interactive world map with pan, zoom, and waypoint pins",
+  "On-screen HUD minimap for Java players using the server resource pack",
+  "Handheld minimap item compatible with Bedrock and vanilla clients",
+  "Custom personal waypoints",
+  "Optional live web map with player markers, structures, day/night views, and cave mode",
 ]
 start = """
-/minimap turns the map on the screen on or off.
-/minimap item gives you a map to hold (Bedrock players use this one).
-/waypoint add <name> marks where you stand.
-/map opens the big map. Walking keys or looking about move it, the hotbar zooms, jump opens its menu, sneak closes it.
-/map web gives you the address of the web map. /map hide keeps you off it.
+/minimap toggles the on-screen HUD minimap.
+/minimap item gives you a handheld minimap (recommended on Bedrock).
+/waypoint add <name> saves a waypoint at your current location.
+/map opens the fullscreen world map (move with WASD or look around, scroll hotbar to zoom, jump for menu, sneak to close).
+/map web shows the web map URL; /map hide hides your marker from it.
 """
 [[open]]
 name = "Minimap"
-about = "Settings of the small map"
+about = "Configure your HUD minimap"
 command = "minimap settings"
 [[open]]
 name = "World map"
-about = "The big map, to move and zoom"
+about = "Open the fullscreen world map"
 command = "map"
 icon = "flint_panels:compass"
 [[open]]
 name = "Waypoints"
-about = "The places you marked"
+about = "View and manage saved waypoints"
 command = "waypoint list"
 icon = "flint_panels:tag"

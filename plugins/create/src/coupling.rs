@@ -50,25 +50,25 @@ pub fn used(_c: &mut Create, player: &Player, cart: &Entity) -> bool {
     let first = FIRST.with(|f| f.borrow_mut().remove(&player.id));
     let Some(first) = first.filter(|f| *f != cart.id) else {
         FIRST.with(|f| f.borrow_mut().insert(player.id, cart.id));
-        say(player, "now use it on the cart to couple this one to");
+        say(player, "click a second minecart to couple them");
         return true;
     };
     let Some(other) = server::get_entity(first) else {
-        say(player, "§cthe first cart is gone");
+        say(player, "§cfirst minecart no longer exists");
         return true;
     };
     let length = other.location.distance(&cart.location);
     if length > LONGEST {
-        say(player, &format!("§cthe carts are too far apart (at most {LONGEST} blocks)"));
+        say(player, &format!("§ccarts are too far apart (max {LONGEST} blocks)"));
         return true;
     }
     let already = TIES.with(|t| t.borrow().iter().any(|x| (x.a == first && x.b == cart.id) || (x.b == first && x.a == cart.id)));
     if already {
-        say(player, "§cthose carts are coupled already");
+        say(player, "§cthose carts are already coupled");
         return true;
     }
     if ties_of(first) >= 2 || ties_of(cart.id) >= 2 {
-        say(player, "§ca cart takes at most two couplings");
+        say(player, "§ca cart can only have two couplings");
         return true;
     }
     TIES.with(|t| t.borrow_mut().push(Tie { a: first, b: cart.id, length: length.max(SHORTEST), rigid: false }));

@@ -1,14 +1,16 @@
 name = "Embody"
-summary = "See your own body when you look down"
+summary = "First-person body rendering when looking down"
 about = """
-Look down and there you are: your chest, your legs and the armor you wear. They walk, sneak and sit as you do. Your hand and what it holds stay as they were.
+Renders your own torso, legs, and equipped armor in first-person view when you look down, animated as you walk, sneak, and sit. Your hand and held items render normally.
 """
 start = """
-Bedrock: it works by itself. Java: it needs the Flint companion mod in your game. /body turns it off and on for you alone, and the server remembers it.
+Bedrock: enabled automatically.
+Java: requires the Flint companion mod.
+Run /body to toggle your first-person body on or off (your preference is saved).
 """
-owner = "Without it, players see only their hand again. Nothing in the world itself changes."
+owner = "Disabling Embody restores vanilla first-person view with no changes to world data."
 [[open]]
 name = "Your Body"
-about = "See yourself when you look down, or not"
+about = "Toggle first-person body visibility"
 command = "body"
 icon = "flint_panels:eye"

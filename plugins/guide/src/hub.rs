@@ -38,7 +38,7 @@ impl Menu<'_> {
                 (if o.about.is_empty() { card } else { card.about(&format!("§7{}", o.about)) }, Act::Run(o.command))
             })
             .collect();
-        let ways = Card::new(&icon("info"), "Shortcuts").about("§7Quicker ways to this menu");
+        let ways = Card::new(&icon("info"), "Shortcuts").about("§7Quick ways to open this menu");
         // Two of the four buttons below turn the pages: always on Java, on Bedrock from the twenty-first card
         // on. A tab has no words on Bedrock, so there it is one card more.
         let long = list.len() > panels::CARDS;
@@ -48,9 +48,9 @@ impl Menu<'_> {
         let (cards, acts): (Vec<Card>, Vec<Act>) = list.into_iter().unzip();
         let mut d = Draft::new("Menu", Body::Wide(cards));
         d.acts = acts.into_iter().enumerate().map(|(n, a)| (Press::Card(n), a)).collect();
-        d.button(Card::new(&icon("book"), "All plugins").about("§7What each of them adds"), Act::Go(At::List(None)));
+        d.button(Card::new(&icon("book"), "All plugins").about("§7Browse plugins and features"), Act::Go(At::List(None)));
         if self.visible().any(|p| self.teaches(p)) {
-            d.button(Card::new(&icon("eye"), "Tutorials").about("§7Moving pictures of how things work").tone(Tone::Gold), Act::Go(At::AllTutorials));
+            d.button(Card::new(&icon("eye"), "Tutorials").about("§7Short animated guides").tone(Tone::Gold), Act::Go(At::AllTutorials));
         }
         if !self.viewer.bedrock {
             d.tab(ways, Act::Go(At::Ways));
@@ -62,21 +62,21 @@ impl Menu<'_> {
 
     pub fn ways(&self) -> Shown {
         let mut d = Draft::text("Shortcuts");
-        d.say("§6The Menu item§r\nHold it and use it. If you drop it, it is put away.");
+        d.say("§6Menu Item§r\nHold the Menu item and use it to open this screen. Dropping it removes it from your inventory.");
         if !self.viewer.bedrock && self.g_key {
-            d.say("§6The G key§r\nIt opens a list of the same things. So does a button in the Escape menu. You can choose another key in the game's controls: Quick Actions.");
+            d.say("§6G Key & Pause Menu§r\nPress G or click Server Menu in the Escape menu to open Quick Actions. You can rebind this key in Controls > Quick Actions.");
         }
         match self.emote {
-            Some(true) => d.say("§6An emote§r\nAny emote opens it. If you would rather emote without the menu, switch that off below."),
-            Some(false) => d.say("§6An emote§r\nAny emote can open it. You have switched that off."),
+            Some(true) => d.say("§6Emote Shortcut§r\nUsing any emote opens this menu. Disable this below if you want to emote normally."),
+            Some(false) => d.say("§6Emote Shortcut§r\nUsing any emote can open this menu. Currently disabled."),
             None => {}
         }
-        d.say("§6Commands§r\n/menu opens this menu, and /menu item gives you the item.");
+        d.say("§6Commands§r\nUse /menu to open this menu, or /menu item to get the Menu item.");
         d.back(At::Menu);
-        d.button(Card::new(&icon("plus"), "Give me it").tone(Tone::Gold), Act::Item);
+        d.button(Card::new(&icon("plus"), "Get Menu item").tone(Tone::Gold), Act::Item);
         match self.emote {
-            Some(true) => d.button(Card::new(&icon("minus"), "Emote off"), Act::Emote(false)),
-            Some(false) => d.button(Card::new(&icon("plus"), "Emote on"), Act::Emote(true)),
+            Some(true) => d.button(Card::new(&icon("minus"), "Disable emote"), Act::Emote(false)),
+            Some(false) => d.button(Card::new(&icon("plus"), "Enable emote"), Act::Emote(true)),
             None => {}
         }
         d.done()
@@ -102,7 +102,7 @@ pub fn has(p: &Player) -> bool {
 
 /// Gives a player the item, unless they have it. False: there is no room for it.
 pub fn give(p: &Player) -> bool {
-    let item = ItemStack::new(ITEM, 1).lore("§7Hold it and use it to open the menu");
+    let item = ItemStack::new(ITEM, 1).lore("§7Use to open the server menu");
     let slots = server::inventory(p.id);
     let there = has(p)
         || match slots.get(usize::from(SLOT)) {
@@ -118,8 +118,8 @@ pub fn give(p: &Player) -> bool {
 /// The same for whoever asks for it, with an answer.
 pub fn hand_out(p: &Player) {
     p.send_message(match (has(p), give(p)) {
-        (true, _) => "§7You have the Menu item already.",
-        (_, true) => "§7Here is the §eMenu§7 item. Hold it and use it.",
+        (true, _) => "§7You already have the Menu item.",
+        (_, true) => "§7Added the §eMenu§7 item to your inventory. Use it to open the menu.",
         _ => "§cYour inventory is full.",
     });
 }
@@ -132,7 +132,7 @@ pub fn put_away(p: &Player) {
         }
     }
     let _ = storage::set(&note(p), 0);
-    p.send_message("§7The Menu item is put away. §e/menu item§7 brings it back.");
+    p.send_message("§7Menu item removed. Run §e/menu item§7 to get it back anytime.");
 }
 
 fn emote_note(p: &Player) -> String {
@@ -166,12 +166,12 @@ fn noted_file() -> std::path::PathBuf {
 
 pub fn note_buttons(buttons: &[(String, Open)]) {
     let noted = Noted { open: buttons.iter().map(|b| b.1.clone()).collect() };
-    let text = toml::to_string(&noted).map(|t| format!("# Written by the Guide itself: what the G key lists from the next start on.\n{t}")).unwrap_or_default();
+    let text = toml::to_string(&noted).map(|t| format!("# Generated by Guide: buttons shown in the Java G-key menu on next startup.\n{t}")).unwrap_or_default();
     if std::fs::read_to_string(noted_file()).is_ok_and(|was| was == text) {
         return;
     }
     if let Err(e) = std::fs::write(noted_file(), text) {
-        warn!("g_key.toml is not written: {e}");
+        warn!("failed to write g_key.toml: {e}");
     }
 }
 
@@ -180,7 +180,7 @@ pub fn note_buttons(buttons: &[(String, Open)]) {
 fn dialog(open: &[Open]) -> serde_json::Value {
     let button = |name: &str, about: &str, command: &str| json!({"label": name, "tooltip": about, "width": 150, "action": {"type": "minecraft:run_command", "command": format!("/{command}")}});
     let mut actions: Vec<_> = open.iter().map(|o| button(&o.name, &o.about, &o.command)).collect();
-    actions.push(button("All plugins", "What each of them adds", "guide"));
+    actions.push(button("All plugins", "Browse plugins and features", "guide"));
     json!({
         "type": "minecraft:multi_action", "title": "Menu", "external_title": "Server Menu", "columns": 2, "pause": false, "after_action": "close",
         "actions": actions, "exit_action": {"label": {"translate": "gui.done"}, "width": 200},

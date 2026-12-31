@@ -147,7 +147,7 @@ impl Powderkeg {
 
     fn pulls(&mut self, p: &Player, g: &'static crate::arms::Gun, item: &ItemStack, hand: Hand, ticks: u32) {
         if self.wet(p) {
-            p.send_action_bar("§7Not under water: the powder gets wet.");
+            p.send_action_bar("§7Can't fire underwater — powder is wet.");
             server::play_sound("powderkeg:dry", p.location, 0.7, 1.0, None);
             return;
         }
@@ -201,15 +201,15 @@ impl Powderkeg {
 
     fn give(sender: &CommandSender, name: &str, count: Option<&str>, whom: Option<&str>) -> Result<String, String> {
         if !names().iter().any(|n| n == name) {
-            return Err("There is no such thing. Tab lists them.".into());
+            return Err("Unknown item. Use tab-complete to list valid items.".into());
         }
         let p = match whom {
-            Some(n) => server::online_players().into_iter().find(|p| p.name.eq_ignore_ascii_case(n)).ok_or("Nobody of that name is here.")?,
-            None => sender.player().cloned().ok_or("Whom? /powderkeg give <thing> <count> <player>")?,
+            Some(n) => server::online_players().into_iter().find(|p| p.name.eq_ignore_ascii_case(n)).ok_or("Player not found.")?,
+            None => sender.player().cloned().ok_or("Specify a player: /powderkeg give <item> <count> <player>")?,
         };
-        let count: u8 = count.map_or(Ok(1), |c| c.parse().ok().filter(|c| (1..=64).contains(c)).ok_or("The count is 1 to 64."))?;
+        let count: u8 = count.map_or(Ok(1), |c| c.parse().ok().filter(|c| (1..=64).contains(c)).ok_or("Count must be between 1 and 64."))?;
         p.give_stack(&ItemStack::new(&format!("{ID}:{name}"), count))?;
-        Ok(format!("{} has it now.", p.name))
+        Ok(format!("Gave {count}x {name} to {}.", p.name))
     }
 }
 
@@ -230,8 +230,8 @@ impl Plugin for Powderkeg {
 
     fn enable() -> Result<Powderkeg, String> {
         let cfg = Config::load()?;
-        permission::declare(ADMIN, "Take any gun with /powderkeg give, change the plugin's settings", 2)?;
-        Command::new("powderkeg").description("Guns and gunpowder: how they work").usage("/powderkeg [give <thing> [count] [player] | reload]").register()?;
+        permission::declare(ADMIN, "Give Powderkeg items and reload configuration", 2)?;
+        Command::new("powderkeg").description("Show Powderkeg usage or give items").usage("/powderkeg [give <item> [count] [player] | reload]").register()?;
         // What catches fire beside a keg sets it off.
         server::hear_changes(&[ChangeRule::after(["minecraft:fire", "minecraft:soul_fire"]).afterwards()])?;
         server::follow_blocks(&gun_blocks().iter().map(String::as_str).collect::<Vec<_>>(), false)?;
@@ -480,17 +480,17 @@ impl Plugin for Powderkeg {
         if args.is_empty() {
             for line in [
                 "§6§lPowderkeg",
-                "§eHand guns: §7hold use to load, hold again to aim, let go to fire.",
-                "§eGrenades: §7hold use to light, let go to throw.",
-                "§eCannons: §7use a shot on it (with gunpowder on you), use it with an empty hand to aim, use or hit to fire, sneak to let go.",
-                "§eA linstock, flint and steel, powder trails and redstone §7fire them too.",
+                "§eFirearms: §7Hold use to load, hold again to aim, release to fire.",
+                "§eGrenades: §7Hold use to light the fuse, release to throw.",
+                "§eCannons: §7Use ammo on it (with gunpowder in inventory), use empty-handed to aim, use or attack to fire, sneak to release.",
+                "§eIgnition: §7Also fires with a linstock, flint and steel, powder trails, or redstone.",
             ] {
                 server::reply(line);
             }
             return Outcome::Allow;
         }
         if sender.player().is_some_and(|p| !p.has_permission(ADMIN)) {
-            server::reply("§cYou may only read how guns work: /powderkeg");
+            server::reply("§cYou don't have permission to use that subcommand. Run /powderkeg for usage.");
             return Outcome::Allow;
         }
         match args[..] {
@@ -499,7 +499,7 @@ impl Plugin for Powderkeg {
             ["give", name, n, whom] => said(Self::give(&sender, name, Some(n), Some(whom))),
             ["reload"] => said(Config::load().map(|c| {
                 self.cfg = c;
-                "Read config.toml again. What chests hold counts from the next start.".into()
+                "Reloaded config.toml. Loot changes apply after restart.".into()
             })),
             _ => return Outcome::Cancel,
         }

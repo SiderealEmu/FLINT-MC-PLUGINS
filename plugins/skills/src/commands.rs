@@ -23,45 +23,45 @@ struct Spec {
 }
 
 const COMMANDS: &[Spec] = &[
-    Spec { name: "skills", aliases: &["mcstats", "mcmmo"], about: "Your skills and their perks", usage: "/skills [help|stats|plain|reload|<skill>]", needs: None },
-    Spec { name: "skilltop", aliases: &["mctop"], about: "The best players", usage: "/skilltop [skill] [page]", needs: Some(("skills.command.top", 0)) },
-    Spec { name: "skillrank", aliases: &["mcrank"], about: "A player's place on the leaderboards", usage: "/skillrank [player]", needs: Some(("skills.command.rank", 0)) },
-    Spec { name: "inspect", aliases: &["mcinspect"], about: "Another player's skills", usage: "/inspect <player>", needs: Some(("skills.command.inspect", 0)) },
-    Spec { name: "skillcooldowns", aliases: &["mccooldown"], about: "When your abilities are ready", usage: "/skillcooldowns", needs: None },
-    Spec { name: "skillability", aliases: &["mcability"], about: "Turn abilities on or off for yourself", usage: "/skillability", needs: None },
-    Spec { name: "xpbar", aliases: &["mcxpbar"], about: "Turn experience bars on or off", usage: "/xpbar", needs: None },
-    Spec { name: "skillboard", aliases: &["mcscoreboard"], about: "Turn the skills sidebar on or off", usage: "/skillboard", needs: None },
-    Spec { name: "skillnotify", aliases: &["mcnotify"], about: "Turn ability messages on or off", usage: "/skillnotify", needs: None },
-    Spec { name: "party", aliases: &[], about: "Share experience with friends", usage: "/party help", needs: Some(("skills.party", 0)) },
-    Spec { name: "p", aliases: &["pc"], about: "Say something to your party", usage: "/p <message>", needs: Some(("skills.party", 0)) },
-    Spec { name: "ptp", aliases: &[], about: "Teleport to a member of your party", usage: "/ptp <player|accept>", needs: Some(("skills.party.teleport", 0)) },
-    Spec { name: "addlevels", aliases: &[], about: "Give a player levels", usage: "/addlevels <player> <skill|all> <levels>", needs: Some(("skills.admin.levels", 2)) },
-    Spec { name: "addskillxp", aliases: &["addxp"], about: "Give a player skill experience", usage: "/addskillxp <player> <skill|all> <amount>", needs: Some(("skills.admin.levels", 2)) },
-    Spec { name: "setlevel", aliases: &["mmoedit"], about: "Set a player's level", usage: "/setlevel <player> <skill|all> <level>", needs: Some(("skills.admin.levels", 2)) },
-    Spec { name: "skillreset", aliases: &[], about: "Reset a player's skill", usage: "/skillreset <player> <skill|all>", needs: Some(("skills.admin.levels", 2)) },
-    Spec { name: "skillrefresh", aliases: &["mcrefresh"], about: "Make a player's abilities ready again", usage: "/skillrefresh [player]", needs: Some(("skills.admin.refresh", 2)) },
-    Spec { name: "xprate", aliases: &[], about: "Multiply experience for an event", usage: "/xprate <number|reset>", needs: Some(("skills.admin.rate", 3)) },
-    Spec { name: "skillgod", aliases: &["mcgod"], about: "Nothing hurts you", usage: "/skillgod", needs: Some(("skills.admin.god", 3)) },
-    Spec { name: "skillremove", aliases: &["mcremove"], about: "Delete a player from the skills database", usage: "/skillremove <player>", needs: Some(("skills.admin.remove", 4)) },
+    Spec { name: "skills", aliases: &["mcstats", "mcmmo"], about: "View your skills and perks", usage: "/skills [help|stats|plain|reload|<skill>]", needs: None },
+    Spec { name: "skilltop", aliases: &["mctop"], about: "View skill leaderboards", usage: "/skilltop [skill] [page]", needs: Some(("skills.command.top", 0)) },
+    Spec { name: "skillrank", aliases: &["mcrank"], about: "View a player's leaderboard ranks", usage: "/skillrank [player]", needs: Some(("skills.command.rank", 0)) },
+    Spec { name: "inspect", aliases: &["mcinspect"], about: "Inspect another player's skills", usage: "/inspect <player>", needs: Some(("skills.command.inspect", 0)) },
+    Spec { name: "skillcooldowns", aliases: &["mccooldown"], about: "Check your ability cooldowns", usage: "/skillcooldowns", needs: None },
+    Spec { name: "skillability", aliases: &["mcability"], about: "Toggle tool ability activation", usage: "/skillability", needs: None },
+    Spec { name: "xpbar", aliases: &["mcxpbar"], about: "Toggle skill XP bars", usage: "/xpbar", needs: None },
+    Spec { name: "skillboard", aliases: &["mcscoreboard"], about: "Toggle the skills sidebar", usage: "/skillboard", needs: None },
+    Spec { name: "skillnotify", aliases: &["mcnotify"], about: "Toggle ability notifications", usage: "/skillnotify", needs: None },
+    Spec { name: "party", aliases: &[], about: "Create or manage a party", usage: "/party help", needs: Some(("skills.party", 0)) },
+    Spec { name: "p", aliases: &["pc"], about: "Send a message to your party", usage: "/p <message>", needs: Some(("skills.party", 0)) },
+    Spec { name: "ptp", aliases: &[], about: "Teleport to a party member", usage: "/ptp <player|accept>", needs: Some(("skills.party.teleport", 0)) },
+    Spec { name: "addlevels", aliases: &[], about: "Add skill levels to a player", usage: "/addlevels <player> <skill|all> <levels>", needs: Some(("skills.admin.levels", 2)) },
+    Spec { name: "addskillxp", aliases: &["addxp"], about: "Give skill XP to a player", usage: "/addskillxp <player> <skill|all> <amount>", needs: Some(("skills.admin.levels", 2)) },
+    Spec { name: "setlevel", aliases: &["mmoedit"], about: "Set a player's skill level", usage: "/setlevel <player> <skill|all> <level>", needs: Some(("skills.admin.levels", 2)) },
+    Spec { name: "skillreset", aliases: &[], about: "Reset a player's skill level", usage: "/skillreset <player> <skill|all>", needs: Some(("skills.admin.levels", 2)) },
+    Spec { name: "skillrefresh", aliases: &["mcrefresh"], about: "Reset a player's ability cooldowns", usage: "/skillrefresh [player]", needs: Some(("skills.admin.refresh", 2)) },
+    Spec { name: "xprate", aliases: &[], about: "Set a temporary XP multiplier event", usage: "/xprate <number|reset>", needs: Some(("skills.admin.rate", 3)) },
+    Spec { name: "skillgod", aliases: &["mcgod"], about: "Toggle invulnerability", usage: "/skillgod", needs: Some(("skills.admin.god", 3)) },
+    Spec { name: "skillremove", aliases: &["mcremove"], about: "Remove a player's skill data", usage: "/skillremove <player>", needs: Some(("skills.admin.remove", 4)) },
 ];
 
 pub fn register() -> Result<(), String> {
     for (node, about, level) in [
-        ("skills.command.top", "See the leaderboards", 0),
-        ("skills.command.rank", "See places on the leaderboards", 0),
-        ("skills.command.inspect", "See other players' skills", 0),
+        ("skills.command.top", "View skill leaderboards", 0),
+        ("skills.command.rank", "View player leaderboard ranks", 0),
+        ("skills.command.inspect", "Inspect other players' skills", 0),
         ("skills.party", "Use parties", 0),
         ("skills.party.teleport", "Teleport to party members", 0),
-        ("skills.admin.levels", "Change players' levels", 2),
-        ("skills.admin.refresh", "Make abilities ready again", 2),
-        ("skills.admin.rate", "Change the experience rate", 3),
-        ("skills.admin.god", "Be invulnerable", 3),
-        ("skills.admin.reload", "Reload the settings", 3),
-        ("skills.admin.remove", "Delete players from the skills database", 4),
+        ("skills.admin.levels", "Modify player skill levels", 2),
+        ("skills.admin.refresh", "Reset ability cooldowns", 2),
+        ("skills.admin.rate", "Manage server XP rate events", 3),
+        ("skills.admin.god", "Toggle god mode", 3),
+        ("skills.admin.reload", "Reload Skills config", 3),
+        ("skills.admin.remove", "Delete player skill records", 4),
         // Everyone has these, operators too. Refuse one to lift the limit for a player or
         // a group: /perm group vip add -skills.limits.cooldown
-        ("skills.limits.cooldown", "Has to wait between uses of an ability", 0),
-        ("skills.limits.death", "May lose levels on death", 0),
+        ("skills.limits.cooldown", "Subject to ability cooldowns", 0),
+        ("skills.limits.death", "Subject to death level loss", 0),
     ] {
         declare(node, about, level)?;
     }
@@ -88,7 +88,7 @@ pub fn register() -> Result<(), String> {
         let key = s.key();
         // /repair is what admins expect of Essentials: it repairs an item.
         let name = if s == Skill::Repair { REPAIRING } else { &key };
-        let cmd = Command::new(name).description(&format!("Your {} level and perks", s.name())).usage(&format!("/{name} [player]"));
+        let cmd = Command::new(name).description(&format!("View {} level and perks", s.name())).usage(&format!("/{name} [player]"));
         if let Err(e) = cmd.register() {
             flint_plugin::warn!("no /{name}: {e}");
         }
@@ -156,12 +156,12 @@ impl Skills {
     }
 
     fn overview(&self, name: &str, prof: &Profile) -> Vec<String> {
-        let mut out = vec![format!("§6§lSkills of {name}")];
+        let mut out = vec![format!("§6§l{name}'s Skills")];
         for g in [crate::data::Group::Combat, crate::data::Group::Gathering, crate::data::Group::Other] {
             let line: Vec<String> = Skill::ALL.into_iter().filter(|s| s.group() == g).map(|s| format!("§e{} §a{}", s.name(), prof.levels[s.i()])).collect();
             out.push(line.join("§7, "));
         }
-        out.push(format!("§6Power level: §a{}", prof.power()));
+        out.push(format!("§6Power Level: §a{}", prof.power()));
         out
     }
 
@@ -191,7 +191,7 @@ impl Skills {
                 Some("reload") if Self::may_command(&sender, "skills.admin.reload") => {
                     let problems = self.reload_config();
                     if problems.is_empty() {
-                        server::reply("§aThe settings are reloaded.");
+                        server::reply("§aSkills config reloaded.");
                     }
                     say(problems.into_iter().map(|p| format!("§c{p}")));
                 }
@@ -205,7 +205,7 @@ impl Skills {
                 let Some(name) = first.map(str::to_string).or(me.map(|p| p.name)) else { return Outcome::Cancel };
                 self.save_all();
                 let Some((uuid, name, _)) = self.look_up(&name) else { return unknown() };
-                say([format!("§6§lPlaces of {name}")]);
+                say([format!("§6§l{name}'s Ranks")]);
                 let mut any = false;
                 for s in Skill::ALL {
                     if let Some(n) = store::place(&uuid, Some(s)) {
@@ -226,11 +226,11 @@ impl Skills {
             }
             "skillcooldowns" => {
                 let Some(p) = me else { return players_only() };
-                say(["§6§lAbilities".to_string()]);
+                say(["§6§lAbility Cooldowns".to_string()]);
                 for a in Ability::ALL {
                     let state = match (self.can_use(p.id, a), self.cooldown_left(p.id, a)) {
-                        (false, _) => "§8locked".to_string(),
-                        (true, 0) => "§aready".to_string(),
+                        (false, _) => "§8Locked".to_string(),
+                        (true, 0) => "§aReady".to_string(),
                         (true, s) => format!("§e{s}s"),
                     };
                     say([format!("§f{}: {state}", a.name())]);
@@ -259,7 +259,7 @@ impl Skills {
                     return Outcome::Cancel;
                 }
                 if !self.party_say(&p, &args.join(" ")) {
-                    server::reply("§cYou are not in a party. §7/party help");
+                    server::reply("§cYou aren't in a party. §7Run /party help for commands.");
                 }
             }
             "ptp" => {
@@ -270,20 +270,20 @@ impl Skills {
             "skillrefresh" => {
                 let Some(name) = first.map(str::to_string).or(me.map(|p| p.name)) else { return Outcome::Cancel };
                 match self.edit(&name, |_, p| p.cooldowns = Default::default()) {
-                    Some(n) => server::reply(&format!("§a{n}'s abilities are ready.")),
+                    Some(n) => server::reply(&format!("§aReset all ability cooldowns for {n}.")),
                     None => return unknown(),
                 }
             }
             "xprate" => match first {
-                None => server::reply(&format!("§eExperience times §a{}§e.", self.event_rate.unwrap_or(1.0))),
+                None => server::reply(&format!("§eCurrent XP rate: §a{}x§e.", self.event_rate.unwrap_or(1.0))),
                 Some("reset") => {
                     self.event_rate = None;
-                    server::broadcast("§eThe skill event is over: experience is back to normal.");
+                    server::broadcast("§eThe XP event has ended. Skill XP rates are back to normal.");
                 }
                 Some(n) => match n.parse::<f64>() {
                     Ok(n) if n.is_finite() && (0.0..=1000.0).contains(&n) => {
                         self.event_rate = Some(n);
-                        server::broadcast(&format!("§6§lSkill event! §eAll skills earn §a{n}§e times the experience."));
+                        server::broadcast(&format!("§6§lXP Event! §eAll skills now earn §a{n}x §eXP!"));
                     }
                     _ => return Outcome::Cancel,
                 },
@@ -295,8 +295,8 @@ impl Skills {
                     o.prof = Profile::default();
                 }
                 match store::forget(&uuid) {
-                    Ok(()) => server::reply(&format!("§a{name} starts over.")),
-                    Err(e) => server::reply(&format!("§cThat did not work: {e}")),
+                    Ok(()) => server::reply(&format!("§aRemoved skill data for {name}.")),
+                    Err(e) => server::reply(&format!("§cFailed to remove player data: {e}")),
                 }
             }
             _ => return Outcome::Cancel,
@@ -307,7 +307,7 @@ impl Skills {
     fn skill_command(&self, me: Option<&Player>, s: Skill, other: Option<&String>) -> Outcome {
         let Some(name) = other.cloned().or(me.map(|p| p.name.clone())) else { return Outcome::Cancel };
         if other.is_some() && me.is_some_and(|p| !p.has_permission("skills.command.inspect")) {
-            server::reply("§cYou may not look at other players' skills.");
+            server::reply("§cYou don't have permission to inspect other players' skills.");
             return Outcome::Allow;
         }
         let Some((_, name, prof)) = self.look_up(&name) else { return unknown() };
@@ -328,9 +328,9 @@ impl Skills {
         }
         self.save_all();
         let list = store::top(skill, page, PAGE);
-        say([format!("§6§lBest {} §r§7(page {page})", skill.map_or("overall".to_string(), |s| format!("in {}", s.name())))]);
+        say([format!("§6§l{} Leaderboard §r§7(Page {page})", skill.map_or("Overall".to_string(), |s| s.name().to_string()))]);
         if list.is_empty() {
-            server::reply("§7Nobody here.");
+            server::reply("§7No entries on this page.");
         }
         for (i, (name, level)) in list.iter().enumerate() {
             say([format!("§e{}. §f{name} §7- §a{level}", (page - 1) * PAGE + i as u32 + 1)]);
@@ -347,7 +347,7 @@ impl Skills {
             match Skill::parse(what) {
                 Some(s) => vec![s],
                 None => {
-                    server::reply("§cThere is no such skill.");
+                    server::reply("§cUnknown skill.");
                     return Outcome::Allow;
                 }
             }
@@ -357,13 +357,13 @@ impl Skills {
             (_, Some(n)) if n <= 1_000_000_000 => n,
             _ => return Outcome::Cancel,
         };
-        let label = if skills.len() > 1 { "every skill".to_string() } else { skills[0].name().to_string() };
+        let label = if skills.len() > 1 { "all skills".to_string() } else { skills[0].name().to_string() };
         // Someone who is here sees experience arrive the usual way.
         if let ("addskillxp", Some(Who::Here(id))) = (command, self.who(name)) {
             for s in skills {
                 self.gain(id, s, n as f64, Source::Command);
             }
-            server::reply(&format!("§aGave {n} experience in {label}."));
+            server::reply(&format!("§aAdded {n} XP in {label}."));
             return Outcome::Allow;
         }
         const MOST: u32 = 1_000_000;
@@ -391,14 +391,14 @@ impl Skills {
         });
         let Some(name) = done else { return unknown() };
         let text = match command {
-            "addlevels" => format!("{n} levels in {label} for {name}."),
-            "addskillxp" => format!("{n} experience in {label} for {name}."),
-            "setlevel" => format!("{name} is at level {n} in {label}."),
-            _ => format!("{name} starts over in {label}."),
+            "addlevels" => format!("Added {n} level(s) in {label} for {name}."),
+            "addskillxp" => format!("Added {n} XP in {label} for {name}."),
+            "setlevel" => format!("Set {name}'s {label} level to {n}."),
+            _ => format!("Reset {name}'s {label} level."),
         };
         server::reply(&format!("§a{text}"));
         if let Some(p) = server::find_player(&name) {
-            p.send_message("§eYour skill levels were changed. §7/skills");
+            p.send_message("§eYour skill levels were updated. §7(/skills)");
         }
         Outcome::Allow
     }
@@ -427,21 +427,21 @@ impl Skills {
 }
 
 fn unknown() -> Outcome {
-    server::reply("§cNo such player has been here.");
+    server::reply("§cPlayer not found.");
     Outcome::Allow
 }
 
 fn players_only() -> Outcome {
-    server::reply("Only players can do that.");
+    server::reply("Only players can use this command.");
     Outcome::Allow
 }
 
 const HELP: &[&str] = &[
-    "§6§lSkills",
-    "§7You get better at what you do. Levels unlock perks and abilities.",
-    "§7Abilities: right-click with the tool to ready it, then use it. (On Bedrock, sneaking twice quickly works too.)",
-    "§e/skills §7your skills; §e/skills stats §7in chat; §e/skills plain §7a plain menu; §e/mining §7and the like for one skill",
+    "§6§lSkills Help",
+    "§7Level up skills as you play to unlock passive perks and active abilities.",
+    "§7Abilities: right-click a tool to ready it, then use it. (Bedrock: double-sneak while standing still.)",
+    "§e/skills §7open menu  §e/skills stats §7chat overview  §e/skills plain §7simple menu  §e/<skill> §7skill info",
     "§e/skilltop [skill] §7- §e/skillrank [player] §7- §e/inspect <player>",
     "§e/skillcooldowns §7- §e/skillability §7- §e/xpbar §7- §e/skillboard §7- §e/skillnotify",
-    "§e/party help §7share experience with friends",
+    "§e/party help §7party commands and XP sharing",
 ];

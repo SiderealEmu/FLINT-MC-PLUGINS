@@ -495,7 +495,7 @@ impl Plugin for Handiwork {
 
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
-        Command::new("handiwork").description("How many workbenches show what is on them, and what that costs").usage("/handiwork").op_level(2).register()?;
+        Command::new("handiwork").description("Show active 3D workbenches and tick time").usage("/handiwork").op_level(2).register()?;
         let kinds: Vec<&str> = Kind::ALL.iter().filter(|k| !cfg.leave.iter().any(|l| l == k.name())).flat_map(|k| k.blocks()).copied().collect();
         server::follow_blocks(&kinds, true)?;
         server::schedule(1, 1);
@@ -591,7 +591,7 @@ impl Plugin for Handiwork {
     fn on_command(&mut self, _sender: CommandSender, _command: String, _args: Vec<String>) -> Outcome {
         let items: usize = self.shown.values().map(|s| s.pieces.len() + s.record.is_some() as usize).sum();
         let parts = self.shown.values().filter(|s| s.part.is_some()).count();
-        server::reply(&format!("{} workbenches in play, {} near players: {parts} with their parts, {items} items on them. {:.2} ms a tick.", self.benches.len(), self.shown.len(), self.last));
+        server::reply(&format!("{} workbenches tracked, {} active ({parts} parts, {items} items). {:.2} ms/tick.", self.benches.len(), self.shown.len(), self.last));
         Outcome::Allow
     }
 }

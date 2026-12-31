@@ -1,7 +1,7 @@
 id = "relish"
-name = "Relish: a hungry bite"
-about = "What food gives, on your bars and under its name"
-look = "You are hungry and a little hurt, with some food in your hotbar. Hold the bread, then the golden apple, then an empty slot, and watch the hunger bar and the hearts. Then open your inventory and look at the food there."
+name = "Relish: Hunger & Food HUD"
+about = "Food tooltip icons, saturation overlay, and hunger/health previews"
+look = "You've been given food in your hotbar with reduced hunger and health. Hold the bread, then the golden apple, then an empty slot while watching your hunger and health bars. Then open your inventory and hover over the food items."
 start = [
   "gamemode survival @p",
   "item replace entity @p hotbar.0 with minecraft:bread 8",
@@ -14,26 +14,26 @@ start = [
 ]
 stop = ["effect clear @p minecraft:hunger"]
 [[ask]]
-name = "The bite to come"
-about = "With bread in your hand: do darker drumsticks show on the hunger bar where the bread would fill it?"
-answers = ["Yes", "Beside the bar", "Too high or too low", "Nothing there"]
+name = "Hunger Preview"
+about = "While holding bread, do shaded drumsticks appear on the hunger bar showing how much it restores?"
+answers = ["Yes", "Misaligned horizontally", "Too high or too low", "Nothing there"]
 [[ask]]
-name = "The hearts"
-about = "With the golden apple in your hand: do darker hearts show where it would heal you?"
-answers = ["Yes", "Beside the hearts", "Too high or too low", "Nothing there"]
+name = "Health Preview"
+about = "While holding the golden apple, do shaded hearts appear showing how much it will heal?"
+answers = ["Yes", "Misaligned horizontally", "Too high or too low", "Nothing there"]
 [[ask]]
-name = "Saturation"
-about = "Eat some bread. Does a golden edge lie exactly around the drumsticks at the right?"
+name = "Saturation Overlay"
+about = "Eat some bread. Does a gold outline appear cleanly around the drumsticks on the right?"
 answers = ["Yes", "One pixel off", "Far off", "Nothing there"]
 [[ask]]
-name = "The map"
-about = "Does the small map in the corner stay there while you change what you hold and while you eat?"
-answers = ["Yes", "It flashes", "It goes away", "I have no map"]
+name = "Minimap Compatibility"
+about = "Does the corner minimap stay visible while switching items and eating?"
+answers = ["Yes", "It flickers", "It disappears", "No minimap"]
 [[ask]]
-name = "Under the name"
-about = "Do small drumsticks, brown and golden, stand under the name of a food in your inventory?"
-answers = ["Yes", "Odd letters", "Nothing there"]
+name = "Food Tooltips"
+about = "Do small brown and gold hunger/saturation icons appear under food names in your inventory?"
+answers = ["Yes", "Garbled characters", "Nothing there"]
 [[ask]]
-name = "The pictures"
-about = "How do the new pictures of the food look?"
-answers = ["Good", "Some are odd", "I like the old ones more", "They are the old ones"]
+name = "Food Textures"
+about = "How do the custom food textures look?"
+answers = ["Good", "Some look off", "Prefer vanilla", "Still showing vanilla"]

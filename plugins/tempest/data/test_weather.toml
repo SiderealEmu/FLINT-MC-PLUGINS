@@ -1,19 +1,19 @@
 id = "tempest"
 name = "Weather"
-about = "Fog, storms, wind and a tornado"
-look = "Go somewhere open, with trees near you, 100 blocks from the world's spawn. For about six minutes you get one kind of weather after the other: wind, fog, sand, a blizzard, hail, and then a tornado. It tears up what is there!"
+about = "Fog, storms, wind, and a tornado"
+look = "Stand in an open area with trees nearby, at least 100 blocks from world spawn. Over about six minutes, the weather will cycle through wind, fog, a sandstorm, a blizzard, hail, and a tornado. Watch out—the tornado tears up terrain!"
 start = ["/tempest show"]
 stop = ["tempest end"]
-answers = ["Good", "So so", "Bad", "Did not see it"]
+answers = ["Good", "Okay", "Bad", "Didn't see it"]
 
 [[ask]]
-name = "Air"
-about = "Did the air change its color smoothly, and could you still play in it?"
+name = "Atmosphere"
+about = "Did fog and sky colors transition smoothly without making the game hard to play?"
 
 [[ask]]
 name = "Leaves"
-about = "Did single leaves fly off the trees in the wind, and did it look right?"
+about = "Did individual leaves blow off trees in the wind, and did it look natural?"
 
 [[ask]]
-name = "Speed"
+name = "Performance"
 about = "Did the game stay smooth?"

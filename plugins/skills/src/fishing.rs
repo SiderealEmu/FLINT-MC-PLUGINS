@@ -56,7 +56,7 @@ impl Skills {
             o.casts.pop_front();
         }
         if here >= SPOT_CATCHES {
-            p.send_action_bar("§7Few fish are left here. Try another spot.");
+            p.send_action_bar("§7This spot is overfished. Try another location.");
             return None;
         }
         let mut xp = xp::fish(&item.id);
@@ -77,7 +77,7 @@ impl Skills {
                     }
                     let magic = self.enchant(p, &mut found);
                     xp += f.xp;
-                    p.send_message(if magic { "§dYou feel magic on the line..." } else { "§aThat is no fish: treasure!" });
+                    p.send_message(if magic { "§dYou reeled in enchanted treasure!" } else { "§aYou fished up treasure!" });
                     treasure = Some(found);
                     break;
                 }

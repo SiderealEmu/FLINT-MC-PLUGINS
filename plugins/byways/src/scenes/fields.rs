@@ -46,17 +46,17 @@ pub async fn shoo(s: Stage) -> bool {
         let g = s.ground(&l);
         if crows { g.offset(0.0, 6.0, 0.0) } else { g }
     };
-    if !s.hail(marrow, &["You! Have you got arms?", "Quick, before they're back! Over here!"], 7.0, 1_100).await {
+    if !s.hail(marrow, &["Hey! Got a minute?", "Quick, before the birds come back! Over here!"], 7.0, 1_100).await {
         return false;
     }
-    let n = s.ask(marrow, "They've had half my cabbages. I need one minute to find the net. Can you run about and look horrible?", &["That I can do.", "Not today."]).await;
+    let n = s.ask(marrow, "Those birds have ruined half my cabbages. I just need a minute to grab my netting—can you chase them off for me?", &["Sure thing.", "Sorry, can't right now."]).await;
     if n != Some(0) {
         if n.is_some() {
-            s.say(marrow, "Then you'll have no soup, and it'll be your own fault.").await;
+            s.say(marrow, "Suit yourself. Good luck finding fresh cabbage anywhere else.").await;
         }
         return n.is_some();
     }
-    s.mutter(marrow, "Get right up to them. They don't care about shouting. I've tried shouting.");
+    s.mutter(marrow, "Run right up to them—shouting doesn't faze them anymore.");
     s.leave_to(marrow, &s.on(16.0, -6.0), 1.2);
     s.wait(30).await;
     let kind = if crows { "wilderkin:crow" } else { "minecraft:chicken" };
@@ -122,7 +122,7 @@ pub async fn shoo(s: Stage) -> bool {
         }
         if beat.is_multiple_of(10) {
             let n = row.iter().flatten().count();
-            s.hint(&format!("§f{} §7seconds, §a{n} §7cabbages. Run right up to them!", end.saturating_sub(s.now()) / 20));
+            s.hint(&format!("§f{}s §7left | §a{n} §7cabbages — run close to shoo the birds!", end.saturating_sub(s.now()) / 20));
         }
         s.now() >= end || row.iter().all(Option::is_none)
     })
@@ -133,14 +133,14 @@ pub async fn shoo(s: Stage) -> bool {
     let left = row.iter().flatten().count();
     let marrow = s.person("marrow", "Mrs. Marrow", s.on(5.5, 1.0));
     s.holds(marrow, "minecraft:cobweb");
-    s.shout(marrow, "Found it! It was on the hook! It's always on the hook!");
+    s.shout(marrow, "Found the net! Right on the hook where I left it!");
     s.walk(marrow, &s.on(2.0, 2.0), 1.1, 100).await;
     s.wait(30).await;
     let line = match left {
-        7 => "All seven? They're frightened of you. I'm a bit frightened of you.",
-        4..=6 => "That's more than I've ever got to keep. Hold out your hands.",
-        1..=3 => "Well, it's soup for one, then. You have it. You earned it, more or less.",
-        _ => "Not one. Not ONE. Did you wave at them? Did they think you were friends?",
+        7 => "All seven untouched! You're better than any scarecrow I've built.",
+        4..=6 => "Saved most of the patch! Here, take your share.",
+        1..=3 => "Well, at least a few survived. Go ahead and take them for the trouble.",
+        _ => "Not a single one left... what were you doing out here, making friends with them?",
     };
     s.say(marrow, line).await;
     if left > 0 {
@@ -149,10 +149,10 @@ pub async fn shoo(s: Stage) -> bool {
     }
     if left == 7 {
         s.give(ItemStack::new("homegrown:cabbage_rolls", 4));
-        s.say(marrow, "And these were for my son, but he's never scared anything.").await;
+        s.say(marrow, "Take these cabbage rolls too—made them this morning.").await;
     } else if left == 0 {
         s.give(ItemStack::new("homegrown:cabbage_seeds", 3));
-        s.say(marrow, "Take some seeds. Grow your own. See how YOU like it.").await;
+        s.say(marrow, "Here, take some spare seeds. Try growing your own and see how hard it is.").await;
     }
     s.wait(60).await;
     true
@@ -161,12 +161,12 @@ pub async fn shoo(s: Stage) -> bool {
 pub async fn soup(s: Stage) -> bool {
     // What can go in, whether it is red, and what she remembers of it.
     let pantry: [(&str, &str, bool, [&str; 2]); 6] = [
-        ("chili", "Chili", true, ["She never let me touch that one.", "Grandad drank a whole bucket of water after. Every time. He never learned."]),
-        ("tomato", "Tomato", true, ["You could throw it at people. She did.", "If you sat on one, you knew about it."]),
-        ("strawberry", "Strawberry", true, ["We all said it doesn't belong in soup.", "I used to pick them, and none of them ever got home."]),
-        ("onion", "Onion", false, ["She cried whenever she made it. We thought it was about Grandad.", "It had a coat on. And another under that. And another."]),
-        ("corn", "Corn", false, ["It got stuck in Grandad's teeth.", "It was up on a stalk. It had ears, she said, and laughed."]),
-        ("leek", "Leek", false, ["It stuck out of the pot at both ends.", "She once hit a tax man with it."]),
+        ("chili", "Chili", true, ["She never let me touch it with bare hands.", "Grandad drank a whole bucket of water after every bowl."]),
+        ("tomato", "Tomato", true, ["Kids used to chuck them at fences when they went soft.", "Squash one in your pocket and you'll regret it all afternoon."]),
+        ("strawberry", "Strawberry", true, ["Everyone swore it had no business being in a soup pot.", "Half the basket always disappeared before I made it back from the patch."]),
+        ("onion", "Onion", false, ["Always had her wiping her eyes over the chopping board.", "You peel off one layer and there's just another underneath."]),
+        ("corn", "Corn", false, ["Always got stuck in Grandad's teeth.", "Grows tall on a stalk, and she always joked about it having ears."]),
+        ("leek", "Leek", false, ["Too long for the kettle—the green tops always stuck out the side.", "Sturdy enough that she once chased a fox out of the yard with one."]),
     ];
     let pot = s.at();
     s.block("campfire[lit=true]", pot, [1.0; 3]);
@@ -191,11 +191,11 @@ pub async fn soup(s: Stage) -> bool {
     }
     let right = s.below(pantry.len());
     let (_, name, red, clues) = pantry[right];
-    if !s.hail(bettina, &["Can you taste?", "I need a tongue! Anybody's!"], 6.0, 1_100).await {
+    if !s.hail(bettina, &["Hey, got a minute to help me taste-test?", "Excuse me! I need a second opinion on this soup!"], 6.0, 1_100).await {
         return false;
     }
-    s.say(bettina, "Gran's soup. There's one thing missing, and she took it to the grave. The recipe, I mean.").await;
-    s.say(bettina, if red { "It was something red. I'm sure of that much." } else { "It wasn't red. I'm sure of that much." }).await;
+    s.say(bettina, "I'm trying to recreate my grandma's soup, but I'm missing one last ingredient.").await;
+    s.say(bettina, if red { "I remember it was something red." } else { "I know for sure it wasn't red." }).await;
     s.mutter(bettina, clues[0]);
     let mut out = [false; 6];
     let mut wrong = 0;
@@ -207,7 +207,7 @@ pub async fn soup(s: Stage) -> bool {
         s.until(1_500, || {
             beat += 1;
             if beat.is_multiple_of(150) {
-                s.hint(if told { "§7Click on what goes into the pot" } else { "§7Listen to her, then click on what goes into the pot" });
+                s.hint(if told { "§7Click an ingredient to toss it into the pot" } else { "§7Listen to Bettina's clue, then click an ingredient" });
             }
             if beat == 90 {
                 told = true;
@@ -242,22 +242,22 @@ pub async fn soup(s: Stage) -> bool {
         s.dust("smoke", &pot.offset(0.0, 1.5, 0.0), 26, 0.3, 0.04);
         s.sound("block.brewing_stand.brew", &pot, 1.0, 0.6);
         if wrong == 2 {
-            s.say(bettina, "No. That's worse. That's a crime, that is.").await;
-            s.say(bettina, "It's all right. She'd have liked you. She couldn't cook with other people, either.").await;
+            s.say(bettina, "Ugh, no, that completely ruined the batch.").await;
+            s.say(bettina, "Don't worry about it, I'll start fresh tomorrow. Take a couple salads for trying.").await;
             s.give(ItemStack::new("homegrown:garden_salad", 2));
             s.learn(8);
             s.wait(50).await;
             return true;
         }
-        s.say(bettina, s.one(&["Bleh. No. That's just hot water with ideas.", "Oh, that's horrible. Not that. Definitely not that."])).await;
+        s.say(bettina, s.one(&["Nope, definitely not that. Way off.", "Ugh, no, that tastes completely wrong. Let me think..."])).await;
         s.mutter(bettina, clues[1]);
     }
     s.dust("heart", &s.place(bettina).offset(0.0, 2.0, 0.0), 4, 0.3, 0.0);
     s.wait(20).await;
-    s.say(bettina, "...").await;
-    s.say(bettina, "That's it. That's Sunday. That's Gran's kitchen, that is.").await;
-    s.say(bettina, &format!("{name}! All those years. Sit down. No, stand, there's no chair. Eat.")).await;
-    s.give(ItemStack::new("homegrown:chili_stew", 1).named("§rGran's Soup").lore("§7It needed something. Now it doesn't."));
+    s.say(bettina, "Wait...").await;
+    s.say(bettina, "That's it! Tastes just like Sunday dinner at Gran's.").await;
+    s.say(bettina, &format!("{name}! Of course it was {name}. Here, take a few bowls with you.")).await;
+    s.give(ItemStack::new("homegrown:chili_stew", 1).named("§rGran's Soup").lore("§7Just how Bettina remembered it"));
     s.give(ItemStack::new("homegrown:onion_soup", 2));
     s.learn(if wrong == 0 { 30 } else { 20 });
     s.wait(70).await;
@@ -292,22 +292,22 @@ pub async fn snowballs(s: Stage) -> bool {
         })
         .collect();
     let (nell, otis) = (kids[0].who, kids[1].who);
-    if !s.hail(nell, &["HALT! This is our hill!", "Halt or we throw! We're really good!"], 14.0, 1_100).await {
+    if !s.hail(nell, &["Hey! This is our fort!", "Stop right there or we're throwing snowballs!"], 14.0, 1_100).await {
         return false;
     }
-    let n = s.ask(nell, "First to three. That's your wall. You can have some of our snowballs, we made too many.", &["You'll be sorry.", "I give up."]).await;
+    let n = s.ask(nell, "First to three hits wins! Take cover behind that snow wall—we'll even lend you snowballs.", &["You're on!", "I surrender."]).await;
     if n != Some(0) {
         if n.is_some() {
-            s.shout(otis, "They gave UP! Nell! We've got a HILL!");
+            s.shout(otis, "Ha! They surrendered! The hill is ours, Nell!");
             s.wait(70).await;
         }
         return n.is_some();
     }
     let had = s.count("snowball");
     s.give(ItemStack::new("minecraft:snowball", 16));
-    s.mutter(otis, "No ice in them! Mum said!");
+    s.mutter(otis, "And no packing ice in them! Mom's rule!");
     s.wait(40).await;
-    s.hint("§7They come up to throw. That is when to hit them. Duck behind your own wall.");
+    s.hint("§7Hit them when they pop up to throw. Sneak behind your wall for cover!");
     s.events();
     let mut mine: Vec<(i32, Location)> = Vec::new();
     let mut theirs: Vec<(Who, Location, Vec3)> = Vec::new();
@@ -364,7 +364,7 @@ pub async fn snowballs(s: Stage) -> bool {
                     k.up = false;
                     k.next = now + 70;
                     server::remove_entity(*id);
-                    s.hint(&format!("§aHit! §fYou {me}, they {they}"));
+                    s.hint(&format!("§aHit! §fYou {me} - {they} Kids"));
                     return false;
                 }
                 *was = is;
@@ -386,7 +386,7 @@ pub async fn snowballs(s: Stage) -> bool {
                     they += 1;
                     s.dust("item{item:\"minecraft:snowball\"}", &middle, 24, 0.3, 0.1);
                     s.sound("block.snow.break", &p, 1.4, 0.9);
-                    s.hint(&format!("§cGot you! §fYou {me}, they {they}"));
+                    s.hint(&format!("§cDirect hit! §fYou {me} - {they} Kids"));
                     s.remove(*ball);
                     return false;
                 }
@@ -400,7 +400,7 @@ pub async fn snowballs(s: Stage) -> bool {
             });
             if said == 0 && (me == 2 || they == 2) {
                 said = 1;
-                s.mutter(nell, if me == 2 { "Otis! They're GOOD! Do the thing!" } else { "One more! One more!" });
+                s.mutter(nell, if me == 2 { "Otis, they're actually good! Use the secret move!" } else { "Just one more hit!" });
             }
             me >= 3 || they >= 3 || s.away(nell) > 40.0
         })
@@ -420,18 +420,18 @@ pub async fn snowballs(s: Stage) -> bool {
     }
     s.wait(20).await;
     if me > they {
-        s.say(otis, "There is no thing, Nell. I never had a thing.").await;
-        s.say(nell, "Fine. FINE. You get the treasure. It's biscuits.").await;
+        s.say(otis, "Nell, I made up the secret move. There is no secret move.").await;
+        s.say(nell, "Ugh, fine, you win! Here's the fort's prize stash.").await;
         s.gift("cookie", 9);
         s.learn(if they == 0 { 35 } else { 22 });
         if they == 0 {
-            s.say(otis, "Not even once. Are you a soldier?").await;
-            s.give(ItemStack::new("minecraft:snowball", 16).named("§rOtis's Best Ones").lore("§7No ice in them"));
+            s.say(otis, "Didn't even land one on you. Nice throwing!").await;
+            s.give(ItemStack::new("minecraft:snowball", 16).named("§rOtis's Best Snowballs").lore("§7Perfectly packed, no ice"));
         }
     } else {
-        s.shout(nell, "WE WIN! We win and you're wet!");
+        s.shout(nell, "We win! Better luck next winter!");
         s.wait(50).await;
-        s.say(otis, "You can have a biscuit. You tried very hard. For how old you are.").await;
+        s.say(otis, "Here, have a couple cookies anyway. Good match!").await;
         s.gift("cookie", 2);
         s.learn(8);
     }
@@ -456,11 +456,11 @@ pub async fn last_leaf(s: Stage) -> bool {
         s.block(["orange_terracotta", "red_terracotta", "yellow_terracotta"][n % 3], along(&foot, yaw, reach * 2.0 + 0.9).offset(0.0, high + long * lean.sin() + 0.75, 0.0), [0.42, 0.09, 0.42]);
     }
     let wren = s.person("wren", "Wren", s.on(2.6, 2.2));
-    if !s.hail(wren, &["Don't tread on them! You have to CATCH them!", "Oh, that was a good one! Did you see that one?"], 6.5, 1_100).await {
+    if !s.hail(wren, &["Don't step on them! You're supposed to catch them!", "Whoa, almost got that one! Come try!"], 6.5, 1_100).await {
         return false;
     }
-    s.say(wren, "If you catch three before they land, you get a wish. Everybody knows that.").await;
-    s.mutter(wren, "Not with your hands. You stand under it. With your head!");
+    s.say(wren, "Catch three falling leaves before they hit the ground and you get a wish!").await;
+    s.mutter(wren, "Just stand right underneath them as they drift down!");
     let mut caught = 0;
     for n in 0..6 {
         s.wait(24).await;
@@ -472,7 +472,7 @@ pub async fn last_leaf(s: Stage) -> bool {
         let (way, swing, wide) = (s.unit() * 360.0, s.unit() * 6.0, 1.1 + n as f64 * 0.18);
         let leaf = s.block(color, line, [0.55, 0.07, 0.55]);
         s.sound("block.azalea_leaves.fall", &line, 1.5, 1.0);
-        s.hint("§7There! Get under it.");
+        s.hint("§7Here comes one—get underneath it!");
         let mut t = 0.0f64;
         let mut hit = false;
         s.until(400, || {
@@ -491,13 +491,13 @@ pub async fn last_leaf(s: Stage) -> bool {
             caught += 1;
             s.sound("block.amethyst_block.chime", &s.p().location, 1.2, 0.8 + caught as f32 * 0.2);
             s.dust("wax_on", &s.p().eyes().offset(0.0, 0.4, 0.0), 10, 0.3, 0.5);
-            s.hint(&format!("§6Caught! §f{caught} of 3"));
+            s.hint(&format!("§6Caught! §f{caught}/3"));
             if caught == 3 {
                 break;
             }
-            s.mutter(wren, ["Got it! It's on your head!", "Two! TWO! Don't move! No, do move!"][caught - 1]);
+            s.mutter(wren, ["Nice catch!", "That's two—just one more!"][caught - 1]);
         } else {
-            s.mutter(wren, s.one(&["Ooh. It went the other way.", "They do that. They wait until you're sure.", "That one didn't count. It was windy."]));
+            s.mutter(wren, s.one(&["Ooh, drifted right past you!", "Wind took that one at the last second.", "Close! Next one's coming."]));
         }
         if s.away(wren) > 22.0 {
             return true;
@@ -505,31 +505,31 @@ pub async fn last_leaf(s: Stage) -> bool {
     }
     if caught < 3 {
         s.wait(40).await;
-        s.say(wren, "That was the last one. Now we have to wait a whole year.").await;
-        s.say(wren, "You can have an apple. It fell as well, only faster.").await;
+        s.say(wren, "Aw, that was the last leaf. Guess we try again next autumn.").await;
+        s.say(wren, "Here, take some apples that dropped earlier.").await;
         s.gift("apple", 2 + caught as u8 * 2);
         s.learn(6 + caught as i32 * 4);
         s.wait(50).await;
         return true;
     }
-    let n = s.ask(wren, "Three! That's a wish! You mustn't tell anybody. You have to tell me, though.", &["Something shiny.", "Something to eat.", "That you get one, too."]).await;
+    let n = s.ask(wren, "Three leaves! That's a wish—go on, what are you wishing for?", &["Something valuable.", "Something good to eat.", "A wish for you, too."]).await;
     s.sound("block.beacon.activate", &s.p().location, 0.7, 1.6);
     match n {
         None => return true,
         Some(0) => {
-            s.say(wren, "That's what everybody says. Look in your pocket. Go on.").await;
+            s.say(wren, "Classic choice. Check your pockets!").await;
             s.gift("emerald", 6);
             s.gift("amethyst_shard", 4);
         }
         Some(1) => {
-            s.say(wren, "Good. I wished for cake once, and it came in a box, and nobody knows who from.").await;
+            s.say(wren, "Can't go wrong with food. Here you go!").await;
             s.gift("cake", 1);
             s.gift("golden_carrot", 3);
         }
         Some(_) => {
-            s.say(wren, "Me?").await;
+            s.say(wren, "Wait, for me?").await;
             s.wait(30).await;
-            s.say(wren, "Nobody ever does that. I'd like a dog, then. A big one. ...Here. That's my lucky one.").await;
+            s.say(wren, "That's really sweet. I've always wanted a big dog to travel with. Here, take my lucky apple!").await;
             s.gift("golden_apple", 1);
             let l = s.on(5.0, 3.0);
             let dog = s.mob("minecraft:wolf", "A dog", l, "{variant:\"minecraft:woods\"}");
@@ -537,7 +537,7 @@ pub async fn last_leaf(s: Stage) -> bool {
             s.dust("happy_villager", &l.offset(0.0, 0.6, 0.0), 12, 0.4, 0.0);
             s.go(dog, &s.place(wren), 1.2);
             s.wait(50).await;
-            s.say(wren, "...It WORKS!").await;
+            s.say(wren, "No way... it actually worked!").await;
             s.leave_to(dog, &s.on(-14.0, -18.0), 1.1);
             s.leave_to(wren, &s.on(-15.0, -17.0), 1.1);
         }
@@ -577,16 +577,16 @@ pub async fn overslept(s: Stage) -> bool {
     s.move_to(rolf, Location { yaw: facing(&bed, &s.p().location), ..bed.offset(0.0, 0.35, 0.0) });
     s.sound("entity.villager.ambient", &bed, 1.2, 0.6);
     s.wait(20).await;
-    s.say(rolf, "Wha! I'm up! I only closed my eyes for a minute.").await;
-    s.say(rolf, if warm { "It was snowing when I lay down. Why is it warm? What did I miss?" } else { "It was roasting when I lay down. Why is my nose cold? What did I miss?" }).await;
-    s.mutter(rolf, "Don't TELL me. Anybody can tell me. Show me something! Something that's only there now!");
+    s.say(rolf, "Whoa—I'm up! Only meant to rest my eyes for five minutes.").await;
+    s.say(rolf, if warm { "It was snowing when I lay down... why is it so warm? How long was I out?" } else { "It was sweltering when I lay down... why is it freezing? How long was I out?" }).await;
+    s.mutter(rolf, "Don't just tell me—show me! Point to something that's in season right now.");
     s.events();
     let mut pick = None;
     let mut beat = 0u32;
     s.until(1_500, || {
         beat += 1;
         if beat % 120 == 30 {
-            s.hint("§7Click on something that belongs to this time of the year. Or on something that does not.");
+            s.hint("§7Click the item that matches the current season (or prank him with the wrong one).");
         }
         pick = s.events().into_iter().find_map(|e| match e {
             Event::Click { on, .. } | Event::Blow { on, .. } => shown.iter().position(|x| x.0 == on),
@@ -606,31 +606,31 @@ pub async fn overslept(s: Stage) -> bool {
     s.wait(30).await;
     if season == is {
         s.say(rolf, match n {
-            0 => "A tulip. It's SPRING? Then I slept through my own wedding.",
-            1 => "A melon. So it's summer. I had one job this winter. One.",
-            2 => "A pumpkin. Autumn. Then who's been feeding the pig?",
-            _ => "Snow. It's winter. Oh, she's going to be so angry. She's going to be so cold, and so angry.",
+            0 => "A tulip... it's spring already? I completely slept through my own wedding!",
+            1 => "A melon... summer already? I had one chore to finish before spring!",
+            2 => "A pumpkin—it's autumn! Wait, who's been feeding the pigs this whole time?",
+            _ => "Snow... it's winter. My wife is going to kill me.",
         })
         .await;
         s.turn(rolf, &s.p().location);
-        s.say(rolf, "Thanks for being straight with me. Here, I won't be needing this one.").await;
+        s.say(rolf, "Thanks for giving it to me straight. Here, I clearly don't need this anymore.").await;
         if warm {
             s.wears(rolf, EquipmentSlot::Head, "");
             s.give(ItemStack::new("minecraft:leather_chestplate", 1).named("§rRolf's Winter Coat").enchant("minecraft:protection", 3).enchant("minecraft:unbreaking", 3));
         } else {
             s.wears(rolf, EquipmentSlot::Head, "");
-            s.give(ItemStack::new("minecraft:turtle_helmet", 1).named("§rRolf's Bathing Cap").enchant("minecraft:respiration", 2).enchant("minecraft:unbreaking", 3));
+            s.give(ItemStack::new("minecraft:turtle_helmet", 1).named("§rRolf's Swim Cap").enchant("minecraft:respiration", 2).enchant("minecraft:unbreaking", 3));
         }
         s.learn(22);
         s.wait(20).await;
         s.leave(rolf, 1.4);
-        s.shout(rolf, "I'm COMING, dear!");
+        s.shout(rolf, "I'm on my way, honey!");
     } else {
         s.say(rolf, match n {
-            0 => "Spring! I KNEW it! I can smell it! Oh, that's lovely.",
-            1 => "Summer! Straight to the beach, then. Hold my things. No, don't.",
-            2 => "Autumn already. Best get the harvest in. Good thing you came by.",
-            _ => "Snow! Winter! I'd better put another coat on. And another one over that.",
+            0 => "Spring! Knew it! Time to get the garden planted.",
+            1 => "Summer already? Straight to the beach, then!",
+            2 => "Autumn already—better go bring in the harvest. Good thing you woke me.",
+            _ => "Snow! Winter! Better layer up before I freeze.",
         })
         .await;
         if n == 3 {
@@ -639,13 +639,13 @@ pub async fn overslept(s: Stage) -> bool {
             s.wears(rolf, EquipmentSlot::Legs, "minecraft:leather_leggings");
         }
         s.turn(rolf, &s.p().location);
-        s.say(rolf, "You've got an honest face. People must tell you that a lot.").await;
+        s.say(rolf, "Appreciate the help, traveler. Here's a little something for waking me.").await;
         s.gift("emerald", 2);
         s.gift("cookie", 3);
         s.learn(12);
         s.leave(rolf, 1.1);
         s.wait(80).await;
-        s.shout(rolf, "...Hang on.");
+        s.shout(rolf, "Wait a minute...");
     }
     if s.chance(0.3) {
         thanks(&s, false);

@@ -104,8 +104,8 @@ impl Plugin for Townsfolk {
     fn enable() -> Result<Townsfolk, String> {
         worlds::storage(&["town/", "been/"]);
         let config = Config::load()?;
-        permission::declare(ADMIN, "Look for villages from afar and read the settings again", 2)?;
-        Command::new("townsfolk").description("The kinds of villages you have seen").usage("/townsfolk [locate <kind> [size] | reload]").register()?;
+        permission::declare(ADMIN, "Locate villages and reload Townsfolk config", 2)?;
+        Command::new("townsfolk").description("View discovered village types").usage("/townsfolk [locate <kind> [size] | reload]").register()?;
         server::schedule(BEAT, BEAT);
         let rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         let towns = storage::keys("town/").iter().filter_map(|k| Town::read(k, &storage::get(k)?)).collect();
@@ -243,18 +243,18 @@ impl Plugin for Townsfolk {
         if args.is_empty() {
             match sender.player() {
                 Some(p) => self.journal(p),
-                None => server::reply(&format!("{} villages have been found.", self.towns.len())),
+                None => server::reply(&format!("{} villages discovered.", self.towns.len())),
             }
             return Outcome::Allow;
         }
         if sender.player().is_some_and(|p| !p.has_permission(ADMIN)) {
-            server::reply("§cYou may only look at the villages you have seen: /townsfolk");
+            server::reply("§cYou don't have permission for that. Use /townsfolk to view discovered villages.");
             return Outcome::Allow;
         }
         match args[..] {
             ["locate", kind, ref size @ ..] if size.len() < 2 => {
                 let Some(style) = towns::named(kind) else {
-                    server::reply("§cThere is no such kind of village. Tab lists them.");
+                    server::reply("§cUnknown village type. Use tab-complete to see the list.");
                     return Outcome::Allow;
                 };
                 let s = &STYLES[style];
@@ -264,7 +264,7 @@ impl Plugin for Townsfolk {
                     [z] => match towns::size_named(z).filter(|z| s.sizes.contains(z)) {
                         Some(z) => format!("townsfolk:{}_{}", s.id, z.id()),
                         None => {
-                            server::reply(&format!("§c{} has no {z}.", s.name));
+                            server::reply(&format!("§c{} has no '{z}' size.", s.name));
                             return Outcome::Allow;
                         }
                     },
@@ -274,17 +274,17 @@ impl Plugin for Townsfolk {
                 match from.find_structure(&what) {
                     Ok(n) => {
                         self.asked.insert(n, (sender.player().map_or(-1, |p| p.id), s.name.into(), from));
-                        server::reply("Looking. This can take a few seconds.");
+                        server::reply("Searching for village... This may take a few seconds.");
                     }
-                    Err(e) => server::reply(&format!("§cCannot look now: {e}")),
+                    Err(e) => server::reply(&format!("§cSearch failed: {e}")),
                 }
             }
             ["reload"] => match Config::load() {
                 Ok(c) => {
                     self.config = c;
-                    server::reply("Read config.toml again. [villages] and [kinds] count from the next start.");
+                    server::reply("Reloaded config.toml. Changes to [villages] and [kinds] apply on next restart.");
                 }
-                Err(e) => server::reply(&format!("§cNothing changed: {e}")),
+                Err(e) => server::reply(&format!("§cFailed to reload config: {e}")),
             },
             _ => return Outcome::Cancel,
         }
@@ -296,9 +296,9 @@ impl Plugin for Townsfolk {
         let said = match found {
             Some(f) => {
                 let far = ((f.pos.x - from.x) as f64).hypot((f.pos.z - from.z) as f64);
-                format!("{name} ({}) is at {} ~ {}, {far:.0} blocks away.", f.id.rsplit('_').next().unwrap_or(""), f.pos.x, f.pos.z)
+                format!("Found {name} ({}) at {} ~ {} ({far:.0} blocks away).", f.id.rsplit('_').next().unwrap_or(""), f.pos.x, f.pos.z)
             }
-            None => format!("There is no {name} anywhere near."),
+            None => format!("No {name} village found nearby."),
         };
         match server::get_player(who) {
             Some(p) => p.send_message(&said),
@@ -706,11 +706,11 @@ impl Townsfolk {
         let found = found_by(p);
         let rows = STYLES.iter().map(|s| {
             let been = found.contains(s.id);
-            let card = Card::new("flint_panels:home", s.name).item(s.icon).value(if been { "You have been to one" } else { "Not seen yet" });
+            let card = Card::new("flint_panels:home", s.name).item(s.icon).value(if been { "Discovered" } else { "Undiscovered" });
             card.tone(if been { Tone::Green } else { Tone::Grey }).about(&format!("§7{}", s.about))
         });
         let mut panel = Panel::new("Villages", Body::Rows(rows.collect()));
-        panel.note = "The kinds of villages there are".into();
+        panel.note = "Settlement styles across the world".into();
         panel.right = format!("{} of {}", found.len(), STYLES.len());
         if let Err(e) = self.panels.show(p, panel) {
             log(LogLevel::Warn, &format!("the list of villages cannot open: {e}"));

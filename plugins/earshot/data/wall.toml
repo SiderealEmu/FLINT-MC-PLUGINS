@@ -1,26 +1,26 @@
 id = "wall"
-name = "Sounds: wall"
-about = "Do walls and openings change sounds?"
-look = "Use headphones or turn the volume up. You are put into a wooden room in the sky. An anvil, a zombie, a door and steps are heard from the room next door, behind stone. The screen says Normal or Realistic, and it changes every 10 seconds. Listen from where you start, then walk to the opening on the left, stop there, and go through to the red and white target block, where the sounds are made. Use the Tests item to answer; Stop brings you back."
+name = "Acoustics: Wall"
+about = "Do walls and doorways muffle and direct sound?"
+look = "Use headphones or turn up your volume. You'll be teleported to a wooden room in the sky. An anvil, zombie, door, and footsteps play from the next room behind a stone wall. The title alternates between Normal and Realistic every 10 seconds. Listen from where you spawn, walk to the doorway on the left, pause there, and walk through to the red-and-white target block. Use the Tests item to answer, or Stop to return."
 start = ["/earshot wall"]
 stop = ["earshot stop"]
 answers = ["Yes", "A little", "No"]
 
 [[ask]]
 name = "Wall"
-about = "Where you start: does Realistic sound as if it came from behind a wall?"
+about = "From where you start, does Realistic sound muffled behind a wall?"
 
 [[ask]]
-name = "Opening"
-about = "Do the sounds seem to come through the opening?"
+name = "Doorway"
+about = "Do the sounds seem to come through the doorway?"
 
 [[ask]]
-name = "Walking"
-about = "Does it get clearer in a natural way as you walk to the opening and through it?"
+name = "Transition"
+about = "Does the sound get clearer naturally as you walk to and through the doorway?"
 
 [[ask]]
 name = "Quality"
-about = "Do the Realistic sounds sound good?"
+about = "Do the Realistic sounds sound clean?"
 answers = ["Good", "Too quiet", "Too muffled", "Crackling or odd", "Doubled"]
 
 [[ask]]

@@ -1,10 +1,10 @@
 id = "creatures"
-name = "Spiders and creepers"
-about = "Thirteen creatures standing in two rows"
+name = "Unique Mobs: Custom Creatures"
+about = "Inspect all 13 custom creature models lined up in two rows."
 look = """
-Stand on open, flat ground in the evening and look south. Thirteen creatures stand there and do nothing.
-Behind, from the left (east, when you look south): a young spider, a white one, a sand one, one with a light and one with moss.
-In front: a skeleton with a bucket, half a dead man, a small creeper, then a lumpy, a copper, a glowing, an icy and a bushy one.
+Stand on flat, open ground at dusk and face south. Thirteen custom creatures spawn in two stationary rows.
+Back row (left to right / east to west): Weaverling, Rime Crawler, Dune Stalker, Glow Spinner, and Moss Crawler.
+Front row (left to right): Rattler, Grave Crawler, Fuseling, Splitfuse, Stormfuse, Emberfuse, Rimefuse, and Briarfuse.
 """
 start = [
   "forceload add ~-8 ~4 ~8 ~15",
@@ -29,15 +29,15 @@ stop = [
 
 [[ask]]
 name = "Spiders"
-about = "Do the five in the back look like spiders, each its own way?"
-answers = ["Yes, they look great", "Yes, but they could be better", "Something is broken", "I see none"]
+about = "Do the five spiders in the back row render cleanly with distinct appearances?"
+answers = ["Yes, they look great", "Yes, could be better", "Something is broken", "None visible"]
 
 [[ask]]
 name = "Creepers"
-about = "Do the six creepers look good?"
-answers = ["Yes, they look great", "Yes, but they could be better", "Something is broken", "I see none"]
+about = "Do the six custom creepers render cleanly?"
+answers = ["Yes, they look great", "Yes, could be better", "Something is broken", "None visible"]
 
 [[ask]]
-name = "The dead"
-about = "Do the skeleton and the half dead man look good?"
-answers = ["Yes, they look great", "Yes, but they could be better", "Something is broken", "I see none"]
+name = "Undead"
+about = "Do the Rattler and Grave Crawler look right?"
+answers = ["Yes, they look great", "Yes, could be better", "Something is broken", "None visible"]

@@ -69,8 +69,8 @@ impl Plugin for Armsmaster {
 
     fn enable() -> Result<Armsmaster, String> {
         let config = Config::load()?;
-        permission::declare(ADMIN, "Take any weapon from the armoury, change the plugin's settings", 2)?;
-        Command::new("armsmaster").description("The armoury: every kind of weapon and how it fights").usage("/armsmaster [give <weapon> [player] | reload]").alias("arms").register()?;
+        permission::declare(ADMIN, "Give any weapon from the armory and reload settings", 2)?;
+        Command::new("armsmaster").description("Browse the armory or manage weapons").usage("/armsmaster [give <weapon> [player] | reload]").alias("arms").register()?;
         // Everybody else's clicks and blows on blocks are none of its business, and hearing of them costs more than its own.
         for event in ["on_interact", "on_block_hit", "on_item_release"] {
             server::hear_with(event, &["armsmaster:*"])?;
@@ -208,12 +208,12 @@ impl Plugin for Armsmaster {
         if args.is_empty() {
             match sender.player() {
                 Some(p) => self.armoury(p),
-                None => server::reply("Only players can look into the armoury."),
+                None => server::reply("Only players can open the armory."),
             }
             return Outcome::Allow;
         }
         if sender.player().is_some_and(|p| !p.has_permission(ADMIN)) {
-            server::reply("§cYou may only look into the armoury: /armsmaster");
+            server::reply("§cYou don't have permission for that. Use /armsmaster to browse the armory.");
             return Outcome::Allow;
         }
         match args[..] {
@@ -223,22 +223,22 @@ impl Plugin for Armsmaster {
                     None => sender.player().cloned(),
                 };
                 if !arms::names().iter().any(|n| n == name) {
-                    server::reply("§cThere is no such weapon. Tab lists them.");
+                    server::reply("§cUnknown weapon. Use Tab completion to see available weapons.");
                 } else if let Some(p) = whom {
                     match p.give_stack(&arms::stack(name)) {
-                        Ok(()) => server::reply(&format!("{} has it now.", p.name)),
+                        Ok(()) => server::reply(&format!("Gave {} to {}.", arms::title(name), p.name)),
                         Err(e) => server::reply(&format!("§c{e}")),
                     }
                 } else {
-                    server::reply("§cNobody of that name is here.");
+                    server::reply("§cPlayer not found.");
                 }
             }
             ["reload"] => match Config::load() {
                 Ok(c) => {
                     self.fight.rules = c;
-                    server::reply("Read config.toml again. What chests hold counts from the next start.");
+                    server::reply("Reloaded config.toml. Chest loot changes apply on next restart.");
                 }
-                Err(e) => server::reply(&format!("§cNothing changed: {e}")),
+                Err(e) => server::reply(&format!("§cReload failed: {e}")),
             },
             _ => return Outcome::Cancel,
         }
@@ -285,8 +285,8 @@ impl Armsmaster {
             let icon = if i < KINDS.len() { format!("{ID}:diamond_{id}") } else { format!("{ID}:{id}") };
             Some(Card::new("flint_panels:star", name).item(&icon).about(&format!("§7{about}")))
         });
-        let mut panel = Panel::new("The Armoury", Body::Cards(cards.collect()));
-        panel.note = "Pick a weapon to see all there are of its kind".into();
+        let mut panel = Panel::new("The Armory", Body::Cards(cards.collect()));
+        panel.note = "Select a weapon type to view its variants".into();
         self.open(p, panel, None);
     }
 
@@ -297,7 +297,7 @@ impl Armsmaster {
         let rows = arms.iter().map(|n| {
             if arms::famous(n).is_some() && !all {
                 // Those are for finding.
-                return Card::new("flint_panels:lock", "???????").tone(Tone::Dark).value("A famous one, hidden well");
+                return Card::new("flint_panels:lock", "???????").tone(Tone::Dark).value("Legendary weapon — find it in the world");
             }
             let arm = arms::stack(n);
             let card = Card::new("flint_panels:star", &arms::title(n)).item(&arm.id);

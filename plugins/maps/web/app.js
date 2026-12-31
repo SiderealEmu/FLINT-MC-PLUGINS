@@ -318,7 +318,7 @@ function listPlaces(list = placeList) {
     return li;
   }));
   $('nothing').hidden = hits.length > 0;
-  $('nothing').textContent = list.length ? 'No place has that name.' : 'No places are marked yet.';
+  $('nothing').textContent = list.length ? 'No matching markers.' : 'No markers yet.';
 }
 
 function signs() {
@@ -460,8 +460,8 @@ function hover(px, py) {
     if (!t?.data) continue;
     const d = t.data, i = ((z >> n) & 127) * SIDE + ((x >> n) & 127);
     if (d.block[i]) {
-      const water = d.depth[i] ? `, ${d.depth[i]} deep in water` : '';
-      text = `${words(d.blocks[d.block[i]].split('|')[0])}, y ${d.height[i]}${water}, ${words(d.biomes[d.biome[i]]).toLowerCase()}`;
+      const water = d.depth[i] ? `, water depth ${d.depth[i]}` : '';
+      text = `${words(d.blocks[d.block[i]].split('|')[0])}, Y ${d.height[i]}${water}, ${words(d.biomes[d.biome[i]])}`;
     }
     break;
   }
@@ -493,7 +493,7 @@ function menu(open) { $('side').classList.toggle('open', open); $('menu').setAtt
 async function setView(v) {
   if (v === 'solid' && !solid) {
     try { solid = new View3D($('solid'), { unpack, tiles, draw, colorOf, biome, ground, get frame() { return frame; } }); }
-    catch (e) { return note('This browser cannot show the map in 3D (it has no WebGL 2).', 5000); }
+    catch (e) { return note('3D view requires WebGL 2, which is not available in this browser.', 5000); }
     solid.size(W, H, dpr);
     solid.areas(places.areas);
   }
@@ -557,7 +557,7 @@ async function poll() {
     const t = (live.time + 6000) % 24000;
     $('clock').textContent = `${String(Math.floor(t / 1000)).padStart(2, '0')}:${String(Math.floor(t % 1000 * .06)).padStart(2, '0')}${live.weather === 'clear' ? '' : ', ' + live.weather}`;
   } catch (e) {
-    if (++failed === 3) note('The server does not answer. The map goes on when it does.');
+    if (++failed === 3) note('Connection lost. Reconnecting...');
   }
   setTimeout(poll, document.hidden ? 5000 : failed ? 3000 : 1000);
 }
@@ -570,7 +570,7 @@ async function start() {
   state.dist = 160;
   document.title = $('title').textContent = s.title;
   $('worlds').replaceChildren(...s.worlds.map(w => { const b = document.createElement('button'); b.dataset.v = w.id; b.textContent = w.name; return b; }));
-  if (!s.worlds.length) return note('No world is set to be drawn. The owner can choose them in config.toml.');
+  if (!s.worlds.length) return note('No worlds are configured for rendering in config.toml.');
   state.world = s.worlds[0].id;
   if (world().spawn) [state.x, state.y, state.z] = world().spawn;
   $('who').hidden = !s.players;
@@ -606,10 +606,10 @@ $('where').onfocus = e => e.target.select();
 $('go').onsubmit = e => {
   e.preventDefault();
   const n = $('where').value.match(/-?\d+(\.\d+)?/g)?.map(Number) || [];
-  if (n.length < 2) return note('Type two numbers: x and z.', 2500);
+  if (n.length < 2) return note('Enter X and Z coordinates (e.g. 100 -200).', 2500);
   $('where').blur();
   goto(n.length > 2 ? { world: state.world, x: n[0], y: n[1], z: n[2] } : { world: state.world, x: n[0], z: n[1] });
 };
 if (innerWidth > 1000) menu(true);
-start().catch(e => note('The map cannot be loaded: ' + e.message));
+start().catch(e => note('Failed to load map: ' + e.message));
 }

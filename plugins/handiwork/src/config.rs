@@ -3,25 +3,25 @@
 use crate::bench::Kind;
 use serde::Deserialize;
 
-pub const DEFAULT: &str = r#"# Handiwork: workbenches with depth, that show what lies in them and on them.
+pub const DEFAULT: &str = r#"# Handiwork: 3D workstation details and visible in-world crafting items.
 #
-# Change something here, then: /plugins reload
+# Edit settings below, then run: /plugins reload
 
-# The parts that stand out of the blocks: the mouth of a furnace, the top of a workbench.
+# Show 3D block details (furnace fronts, workbench tops, etc.).
 parts = true
-# The items in a furnace, on a crafting table and so on.
+# Show items currently inside furnaces, on crafting tables, and on other workstations.
 items = true
-# What would come of the things on a crafting table floats over it.
+# Float the crafted result preview above crafting tables.
 result = true
-# A few sparks and a quiet knock when somebody crafts something.
+# Play spark particles and a subtle sound when crafting.
 effects = true
 
-# How near a player has to be to see all this, in blocks (8 to 64).
+# Distance from a player (in blocks, 8 to 64) within which details are shown.
 reach = 32
-# At most this many benches show it at a time, in the whole world, the nearest first.
+# Maximum number of active workstations rendered at once across the server (nearest first).
 most = 200
 
-# Benches to leave as they are in the plain game, such as ["loom", "anvil"]. There are: furnace,
+# Workstations to leave vanilla, e.g. ["loom", "anvil"]. Available: furnace,
 # blast_furnace, smoker, crafting_table, smithing_table, cartography_table, loom,
 # fletching_table, jukebox, crafter, brewing_stand, anvil, grindstone, stonecutter, enchanting_table.
 leave = []
@@ -48,13 +48,13 @@ impl Default for Config {
 pub fn parse(text: &str) -> Result<Config, String> {
     let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
     if !(8.0..=64.0).contains(&c.reach) {
-        return Err(format!("reach: {} is not between 8 and 64", c.reach));
+        return Err(format!("reach: {} must be between 8 and 64", c.reach));
     }
     if c.most > 2000 {
-        return Err(format!("most: {} is more than 2000", c.most));
+        return Err(format!("most: {} cannot exceed 2000", c.most));
     }
     if let Some(what) = c.leave.iter().find(|l| !Kind::ALL.iter().any(|k| k.name() == l.as_str())) {
-        return Err(format!("leave: there is no bench \"{what}\""));
+        return Err(format!("leave: unknown workstation \"{what}\""));
     }
     Ok(c)
 }

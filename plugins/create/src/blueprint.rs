@@ -95,7 +95,7 @@ pub fn form(player: &Player, id: i32, values: Vec<FormValue>) {
     let items: Vec<String> = values.into_iter().map(|v| if let FormValue::Text(t) = v { t } else { String::new() }).collect();
     match set(id, &items) {
         Some((r, n)) => say(player, &format!("§amakes {n} {r}")),
-        None => say(player, "§cthat is no recipe"),
+        None => say(player, "§cnot a valid recipe"),
     }
 }
 
@@ -103,7 +103,7 @@ pub fn form(player: &Player, id: i32, values: Vec<FormValue>) {
 pub fn craft(player: &Player, id: i32) {
     let grid = cells(id);
     let Some((result, n)) = recipe(&grid) else {
-        say(player, "§cno recipe written (sneak to write one)");
+        say(player, "§cno recipe set (sneak-click to edit)");
         return;
     };
     let mut need: Vec<(String, u32)> = Vec::new();

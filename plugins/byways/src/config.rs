@@ -5,29 +5,29 @@ use serde::Deserialize;
 
 pub const FILE: &str = "/config.toml";
 
-pub const DEFAULT: &str = r#"# Byways. /byways reload reads this again.
+pub const DEFAULT: &str = r#"# Byways configuration. Run /byways reload after editing.
 
-# How many minutes on the road there are between two encounters, at least and at most. Only time
-# in which a player really travels counts: not what they spend at home, in a menu or standing about.
+# Minimum and maximum minutes of active travel between road encounters.
+# Only time spent actually moving counts—standing still, being near home, or sitting in menus won't tick the timer.
 least_minutes = 5.0
 most_minutes = 11.0
 
-# No encounter begins nearer than this to where a player wakes up after dying (their bed).
+# Minimum distance (in blocks) from a player's respawn point before encounters can spawn.
 from_home = 72.0
 
-# How likely it is, 0.0 to 1.0, that somebody waits at a place that has an encounter of its own,
-# such as a ghost ship, an inn or a village. Those one has met already come more rarely.
+# Chance (0.0 to 1.0) of triggering a location-specific encounter at places like
+# ghost ships, inns, or villages. Encounters a player has already seen appear less often.
 at_places = 0.5
 
-# Encounters that end in a fight with robbers or beasts.
+# Allow encounters that can lead to combat with bandits or creatures.
 fights = true
-# How strong those are: 2.0 is twice the health and damage.
+# Health and damage multiplier for encounter enemies (2.0 = twice as strong).
 strength = 1.0
 
-# The pickpocket. He never keeps what he takes: it always comes back.
+# Allow the pickpocket encounter. Stolen items are always returned if the player disconnects or dies.
 pickpocket = true
 
-# Encounters this server does not want, by their names (/byways list), such as ["scarecrow", "double"].
+# Encounter IDs to disable (see /byways list), e.g. ["scarecrow", "double"].
 without = []
 "#;
 
@@ -64,10 +64,10 @@ impl Config {
         match std::fs::read_to_string(FILE) {
             Ok(text) => Config::read(&text),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                std::fs::write(FILE, DEFAULT).map_err(|e| format!("config.toml cannot be written: {e}"))?;
+                std::fs::write(FILE, DEFAULT).map_err(|e| format!("Could not write config.toml: {e}"))?;
                 Ok(Config::default())
             }
-            Err(e) => Err(format!("config.toml cannot be read: {e}")),
+            Err(e) => Err(format!("Could not read config.toml: {e}")),
         }
     }
 }

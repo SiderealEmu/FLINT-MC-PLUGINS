@@ -1,19 +1,19 @@
 name = "Threshold"
-summary = "Portals and doorways you look through"
+summary = "See-through seamless Nether portals and custom doorways"
 about = """
-Nether portals are windows here. Stand before one and you see the Nether behind it, with everything that walks about in it, and step straight in. With a Threshold Key any two doorways can be linked in the same way: look through the one and you see what lies behind the other, however far away that is.
+Turns Nether portals into live see-through windows—look straight into the Nether and walk right through without a loading screen. Craft a Threshold Key to link any two custom doorway frames the same way across any distance.
 """
 adds = [
-  "Nether portals you see through before anybody has been there, without waiting in the purple",
-  "No loading screen on the way to the Nether",
-  "The Threshold Key, which links two doorways of the same size",
-  "Mobs, thrown items and arrows go through too",
-  "Mobs, players and things on the other side show before you go",
+  "See-through Nether portals with instant traversal and no portal delay",
+  "Seamless transitions without dimension loading screens",
+  "Threshold Key to link any two matching doorway frames",
+  "Full pass-through support for mobs, dropped items, and projectiles",
+  "Live rendering of players, mobs, and terrain on the other side",
 ]
 start = """
-A Threshold Key is made of two ender pearls, two amethyst shards and a gold ingot: the pearls above and below the gold, the shards beside it.
-Build two frames of solid blocks with an opening of the same size, up to 9 by 9. Use the key on the frame of the first, go to the other, and use it there.
-Stand on the side you want to come out at: in at the front of the one is out at the front of the other.
-To undo it, sneak and use a key on the frame, or break the frame.
+Craft a Threshold Key with 2 ender pearls (top and bottom), 2 amethyst shards (left and right), and 1 gold ingot in the center.
+Build two solid block frames with matching inner dimensions (up to 9x9). Use the key on the first frame, then on the second to link them.
+Stand on the side you want to exit from when linking—entering the front of one exits the front of the other.
+To unlink, sneak-use a Threshold Key on either frame or break the frame.
 """
-owner = "/threshold list shows the linked doorways and /threshold unlink <number> undoes a pair. plugins/threshold/config.toml says how far one sees into the other side, whether Nether portals are part of it and get their other side made ahead, how large doorways may be, whether players may link them or only operators, and whether the way to the Nether has a loading screen."
+owner = "Manage portals with /threshold list and /threshold unlink <id>. Configure render depth, Nether portal integration, max frame size, player linking permissions, and loading screens in plugins/threshold/config.toml."

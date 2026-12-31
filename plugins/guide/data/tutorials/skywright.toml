@@ -1,13 +1,13 @@
 [[lesson]]
-name = "Your first airship"
-about = "Deck, helm, ember box and sailcloth"
+name = "Building an Airship"
+about = "Deck, helm, ember box, and sailcloth envelope"
 items = ["helm", "ember_box", "sailcloth", "airscrew", "clatter_engine"]
 [[lesson.step]]
 scene = "skywright_build"
-text = "A deck, a helm, an ember box. Above it sailcloth, closed on top and at the sides, open below."
+text = "Build a deck with a helm and ember box. Add a sailcloth balloon above—closed on top/sides, open below."
 [[lesson.step]]
 scene = "skywright_lift"
-text = "Use coal on the ember box, then use the helm. Jump climbs, sprint sinks, sneak lets go."
+text = "Fuel the ember box with coal, then use the helm. Jump to ascend, sprint to descend, sneak to dismount."
 [[lesson.step]]
 scene = "skywright_fly"
-text = "A clatter engine with coal turns airscrews on the ship. Forward, back, left and right steer."
+text = "Fuel a clatter engine with coal to spin airscrews. Use movement keys to steer forward, back, and turn."

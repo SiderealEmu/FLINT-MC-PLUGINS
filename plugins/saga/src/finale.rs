@@ -236,7 +236,7 @@ impl Finale {
                 if can_fight(p) && self.stage != Stage::Corvin {
                     server::damage(p.id, 5.0, None);
                 }
-                p.send_action_bar("§7Not yet. There is a page to finish.");
+                p.send_action_bar("§7You can't leave yet. Finish what you started.");
             }
         }
         if here.iter().any(|p| p.health > 0.0) {
@@ -260,7 +260,7 @@ impl Finale {
                         let many = here.iter().filter(|p| can_fight(p)).count().max(1);
                         if let Some(mob) = fights.spawn("saga:quiet", l, Some("§5The Quiet"), many) {
                             sound("minecraft:entity.warden.emerge", l, 5.0, 0.6);
-                            told.push(Told::Line("§5It hasn't got a voice. You hear it anyway: §7but he asked me to.".into()));
+                            told.push(Told::Line("§5The Quiet has no voice, yet you hear it anyway: §7\"...but he asked me to.\"".into()));
                             self.stage = Stage::Quiet { mob, shields: 0, up: false };
                         }
                     }
@@ -275,7 +275,7 @@ impl Finale {
                     particles("minecraft:end_rod", e.location.offset(0.0, 3.4, 0.0), 3, 0.3, 0.01);
                     if beat.is_multiple_of(20) {
                         for p in &here {
-                            p.send_action_bar("§6It kneels. Go to it, and say its name. §7(use it)");
+                            p.send_action_bar("§6The Quiet kneels! Approach and interact with it to speak its name.");
                         }
                     }
                 } else {
@@ -305,7 +305,7 @@ impl Finale {
                 self.stage = Stage::Quiet { mob, shields: shields + 1, up: true };
                 sound("minecraft:block.beacon.activate", e.location, 4.0, 0.5);
                 let words: Vec<&str> = Finale::wanted(shields + 1).map(|k| WORDS[k].0).collect();
-                told.push(Told::Line(format!("§7It pulls the silence round itself, and nothing gets through. §6Bring it the words: {}. §7(touch the shining stones)", words.join(", "))));
+                told.push(Told::Line(format!("§5The Quiet raises a shield of silence! §6Activate the glowing stones: §e{}", words.join(", "))));
                 for k in 0..(3 + here.len()).min(8) {
                     let a = k as f64 * 1.9;
                     let _ = fights.spawn(if k % 3 == 2 { "saga:hushed_archer" } else { "saga:hushed" }, e.location.offset(a.cos() * 5.0, 0.0, a.sin() * 5.0), None, 1);
@@ -338,10 +338,10 @@ impl Finale {
             self.stage = Stage::Quiet { mob, shields, up: false };
             particles("minecraft:flash", e.location.offset(0.0, 2.0, 0.0), 1, 0.0, 0.0);
             sound("minecraft:block.glass.break", e.location, 4.0, 0.5);
-            told.push(Told::Line("§7The silence cracks. It can be hurt again.".into()));
+            told.push(Told::Line("§aThe shield shatters! The Quiet is vulnerable again.".into()));
         } else if beat.is_multiple_of(50) {
             for p in here {
-                p.send_action_bar(&format!("§6Touch the shining stones: §e{open} left"));
+                p.send_action_bar(&format!("§6Activate the glowing stones: §e{open} remaining"));
             }
         }
     }
@@ -350,7 +350,7 @@ impl Finale {
         let mut shown = HashSet::new();
         let (mob, name) = match self.stage {
             Stage::Duel(m) => (m, "§7Corvin Ashe"),
-            Stage::Quiet { mob, up: true, .. } => (mob, "§5The Quiet §7- untouchable"),
+            Stage::Quiet { mob, up: true, .. } => (mob, "§5The Quiet §7(Shielded)"),
             Stage::Quiet { mob, .. } => (mob, "§5The Quiet"),
             _ => (-1, ""),
         };

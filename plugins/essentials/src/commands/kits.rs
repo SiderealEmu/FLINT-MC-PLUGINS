@@ -62,7 +62,7 @@ pub fn give(p: &Player, stack: &ItemStack, mut count: u32) -> Result<(), String>
 
 /// Give a kit without asking whether it is due.
 pub fn hand_out(e: &mut Essentials, p: &Player, name: &str) -> Res {
-    let kit = e.kits.get(name).ok_or("There is no kit of that name")?;
+    let kit = e.kits.get(name).ok_or("Kit not found.")?;
     for (stack, n) in &kit.items {
         give(p, stack, *n)?;
     }
@@ -76,17 +76,17 @@ pub fn hand_out(e: &mut Essentials, p: &Player, name: &str) -> Res {
 /// A player takes a kit themselves.
 pub fn take(e: &mut Essentials, p: &Player, name: &str) -> Res {
     let name = name.to_lowercase();
-    let kit = e.kits.get(&name).filter(|_| may(&Ctx::player(p), &name)).ok_or("There is no kit of that name")?;
+    let kit = e.kits.get(&name).filter(|_| may(&Ctx::player(p), &name)).ok_or("Kit not found.")?;
     match wait(e, p, &name, kit) {
-        None => return Err("You can take that kit only once".into()),
+        None => return Err("You have already claimed this one-time kit.".into()),
         Some(0) => {}
-        Some(n) => return Err(format!("You can take that kit again in {}", duration(n)).into()),
+        Some(n) => return Err(format!("You can claim this kit again in {}.", duration(n)).into()),
     }
     if !p.has_permission("essentials.kits.exempt") {
         e.charge(&p.uuid, kit.cost)?;
     }
     hand_out(e, p, &name)?;
-    p.send_message(&format!("§aHere is your kit §e{name}"));
+    p.send_message(&format!("§aReceived kit §e{name}§a."));
     p.play_sound("minecraft:entity.item.pickup");
     Ok(())
 }
@@ -95,7 +95,7 @@ pub fn kit(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let Some(name) = a.first() else {
         let list = visible(e, ctx);
         if list.is_empty() {
-            return Err("There are no kits for you".into());
+            return Err("No kits available.".into());
         }
         return match &ctx.who {
             Some(p) => menu(e, p, list),
@@ -109,8 +109,8 @@ pub fn kit(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         let name = name.to_lowercase();
         for p in e.targets(ctx, a.get(1), "kit")? {
             hand_out(e, &p, &name)?;
-            p.send_message(&format!("§aYou got the kit §e{name}"));
-            ctx.say(format!("§aGave §e{name}§a to §e{}", p.name));
+            p.send_message(&format!("§aYou received kit §e{name}§a."));
+            ctx.say(format!("§aGave kit §e{name}§a to §e{}§a.", p.name));
         }
         return Ok(());
     }
@@ -123,16 +123,16 @@ fn menu(e: &mut Essentials, p: &Player, list: Vec<String>) -> Res {
         let kit = &e.kits[name];
         let face = kit.items.first().map_or("minecraft:chest", |(s, _)| &s.id);
         let (when, tone) = match wait(e, p, name, kit) {
-            Some(0) => ("Ready".to_string(), Tone::Green),
-            Some(n) => (format!("Again in {}", duration(n)), Tone::Grey),
-            None => ("Taken".into(), Tone::Dark),
+            Some(0) => ("Available".to_string(), Tone::Green),
+            Some(n) => (format!("Cooldown: {}", duration(n)), Tone::Grey),
+            None => ("Claimed".into(), Tone::Dark),
         };
-        let price = if kit.cost > 0 { format!(", costs {}", e.money(kit.cost)) } else { String::new() };
+        let price = if kit.cost > 0 { format!(" | {}", e.money(kit.cost)) } else { String::new() };
         let card = Card::new("flint_panels:star", name).item(face).tone(tone).value(&format!("{when}{price}"));
         if kit.about.is_empty() { card } else { card.about(&format!("§7{}", kit.about)) }
     });
     let mut panel = Panel::new("Kits", Body::Rows(rows.collect()));
-    panel.note = "Pick one to see what is in it".into();
+    panel.note = "Select a kit to preview its contents".into();
     e.panels.show(p, panel)?;
     if let Some(s) = e.session(&p.uuid) {
         s.menu = Some(Menu::Kits(list));
@@ -145,7 +145,7 @@ pub fn pressed(e: &mut Essentials, p: &Player, press: Press) -> Res {
     let Some(menu) = e.session(&p.uuid).and_then(|s| s.menu.take()) else { return Ok(()) };
     match (menu, press) {
         (_, Press::Closed) => Ok(()),
-        (Menu::Kits(list), Press::Card(n)) => preview(e, p, list.get(n).ok_or("There is no kit of that name")?),
+        (Menu::Kits(list), Press::Card(n)) => preview(e, p, list.get(n).ok_or("Kit not found.")?),
         (Menu::Kit(name), Press::Foot(1)) => take(e, p, &name),
         (Menu::Kit(_), Press::Foot(_)) => {
             let list = visible(e, &Ctx::player(p));
@@ -158,21 +158,21 @@ pub fn pressed(e: &mut Essentials, p: &Player, press: Press) -> Res {
 
 /// What is in a kit, and a button to take it.
 fn preview(e: &mut Essentials, p: &Player, name: &str) -> Res {
-    let kit = e.kits.get(name).ok_or("There is no kit of that name")?;
+    let kit = e.kits.get(name).ok_or("Kit not found.")?;
     let rows = kit.items.iter().map(|(s, n)| {
         let card = Card::new("flint_panels:tag", &s.name.clone().unwrap_or_else(|| title(&s.id))).item(&s.id).value(&format!("{n}"));
         s.lore.iter().fold(card, |c, l| c.about(l))
     });
-    let mut panel = Panel::new(&format!("Kit {name}"), Body::Rows(rows.collect()));
+    let mut panel = Panel::new(&format!("Kit: {name}"), Body::Rows(rows.collect()));
     panel.note = kit.about.clone();
-    let take = Card::new("flint_panels:plus", "Take it");
+    let take = Card::new("flint_panels:plus", "Claim Kit");
     let take = match wait(e, p, name, kit) {
         Some(0) => take.tone(Tone::Green),
-        Some(n) => take.tone(Tone::Dark).about(&format!("Again in {}", duration(n))),
-        None => take.tone(Tone::Dark).about("You had it, and it is there only once"),
+        Some(n) => take.tone(Tone::Dark).about(&format!("Available in {}", duration(n))),
+        None => take.tone(Tone::Dark).about("Already claimed (one-time kit)"),
     };
-    let take = if kit.cost > 0 { take.about(&format!("Costs {}", e.money(kit.cost))) } else { take };
-    panel.foot = vec![Some(Card::new("flint_panels:left", "All kits")), Some(take)];
+    let take = if kit.cost > 0 { take.about(&format!("Cost: {}", e.money(kit.cost))) } else { take };
+    panel.foot = vec![Some(Card::new("flint_panels:left", "Back to Kits")), Some(take)];
     e.panels.show(p, panel)?;
     if let Some(s) = e.session(&p.uuid) {
         s.menu = Some(Menu::Kit(name.into()));
@@ -183,7 +183,7 @@ fn preview(e: &mut Essentials, p: &Player, name: &str) -> Res {
 pub fn showkit(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let name = a.first().ok_or(Fail::Usage)?.to_lowercase();
     if !may(ctx, &name) {
-        return Err("There is no kit of that name".into());
+        return Err("Kit not found.".into());
     }
     preview(e, &ctx.me()?.clone(), &name)
 }
@@ -192,10 +192,10 @@ pub fn createkit(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?;
     let name = good_name(a.first().ok_or(Fail::Usage)?)?.to_lowercase();
     if !name.is_ascii() {
-        return Err("A kit's name has only letters a to z, digits, - and _".into());
+        return Err("Kit names can only contain a-z, 0-9, '-' and '_'.".into());
     }
     if e.cfg.kits.contains_key(&name) {
-        return Err("A kit of that name is in config.toml".into());
+        return Err("A kit with that name is already defined in config.toml.".into());
     }
     let cooldown = match a.get(1).map(String::as_str) {
         None => 0,
@@ -204,32 +204,32 @@ pub fn createkit(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     };
     let items: Vec<Saved> = server::inventory(p.id).iter().flatten().map(Saved::from).collect();
     if items.is_empty() {
-        return Err("You carry nothing to make a kit of".into());
+        return Err("Your inventory is empty.".into());
     }
-    permission::declare(&format!("essentials.kits.{name}"), &format!("The kit {name}"), 2)?;
+    permission::declare(&format!("essentials.kits.{name}"), &format!("Access to kit {name}"), 2)?;
     store::set_kit(&name, cooldown, &items)?;
     e.kits.insert(name.clone(), Kit::from_game(cooldown, &items));
-    ctx.say(format!("§aKit §e{name}§a made. Let everyone take it with §e/perm group default add essentials.kits.{name}"));
+    ctx.say(format!("§aCreated kit §e{name}§a. Grant access with §e/perm group default add essentials.kits.{name}"));
     Ok(())
 }
 
 pub fn delkit(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let name = a.first().ok_or(Fail::Usage)?.to_lowercase();
     if e.cfg.kits.contains_key(&name) {
-        return Err("That kit is in config.toml: take it out there".into());
+        return Err("That kit is defined in config.toml; remove it from the config file.".into());
     }
     if !store::delete_kit(&name)? {
-        return Err("There is no kit of that name".into());
+        return Err("Kit not found.".into());
     }
     e.kits.remove(&name);
-    ctx.say(format!("§aKit §e{name}§a deleted"));
+    ctx.say(format!("§aDeleted kit §e{name}§a."));
     Ok(())
 }
 
 pub fn kitreset(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let name = a.first().ok_or(Fail::Usage)?.to_lowercase();
     if !e.kits.contains_key(&name) {
-        return Err("There is no kit of that name".into());
+        return Err("Kit not found.".into());
     }
     let (uuid, who) = match a.get(1) {
         Some(n) => {
@@ -239,6 +239,6 @@ pub fn kitreset(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         None => (ctx.me()?.uuid.clone(), ctx.name().to_string()),
     };
     e.edit(&uuid, |u| u.kits.remove(&name))?;
-    ctx.say(format!("§a{who} can take the kit §e{name}§a again"));
+    ctx.say(format!("§aReset kit §e{name}§a cooldown for §e{who}§a."));
     Ok(())
 }

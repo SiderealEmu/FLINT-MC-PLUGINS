@@ -68,7 +68,7 @@ impl Compendium {
             }
             Err(e) => {
                 self.reading.remove(&player.id);
-                player.send_message(&format!("§cThe book does not open: {e}"));
+                player.send_message(&format!("§cFailed to open the Compendium: {e}"));
             }
         }
     }
@@ -76,7 +76,7 @@ impl Compendium {
     /// Opens the book at its first page, or at what is asked for.
     fn open(&mut self, player: &Player, text: &str) {
         if !player.has_permission(USE) {
-            player.send_message("§cYou may not use the Compendium here.");
+            player.send_message("§cYou don't have permission to use the Compendium.");
             return;
         }
         let text = text.trim();
@@ -103,12 +103,12 @@ impl Compendium {
             Some(List::Found(text)) => text.clone(),
             _ => String::new(),
         };
-        let form = Form::input("Compendium").text("Find an item (a plugin's name works too)", "Item name", &before).submit("Search");
+        let form = Form::input("Search Compendium").text("Search by item or plugin name", "Item name", &before).submit("Search");
         match panels::show_form(player, &form) {
             Ok(form) => {
                 self.searching.insert(player.id, (form, was.map(|r| (r.page, r.trail))));
             }
-            Err(e) => player.send_message(&format!("§cThe search does not open: {e}")),
+            Err(e) => player.send_message(&format!("§cFailed to open search: {e}")),
         }
     }
 
@@ -172,8 +172,8 @@ impl Plugin for Compendium {
 
     fn enable() -> Result<Self, String> {
         flint_plugin::permission::declare(USE, "Look up items and recipes in the Compendium", 0)?;
-        flint_plugin::permission::declare(TAKE, "Take items out of the Compendium in creative mode", 0)?;
-        Command::new("compendium").alias("lookup").description("Look up an item and its recipes").usage("/compendium [item]").permission(USE).register()?;
+        flint_plugin::permission::declare(TAKE, "Take items from the Compendium in Creative mode", 0)?;
+        Command::new("compendium").alias("lookup").description("Look up items and recipes").usage("/compendium [item]").permission(USE).register()?;
         // Clicks count only with the book: all others would cost their time for nothing.
         server::hear_with("on_interact", &[BOOK])?;
         let plugins: Vec<(String, String)> = server::plugins().into_iter().map(|p| (p.id, p.name)).collect();
@@ -219,7 +219,7 @@ impl Plugin for Compendium {
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         match sender.player() {
             Some(p) => self.open(&p, &args.join(" ")),
-            None => server::reply("Only players can read the Compendium"),
+            None => server::reply("Only players can use the Compendium."),
         }
         Outcome::Allow
     }

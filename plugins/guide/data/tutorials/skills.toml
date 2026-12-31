@@ -1,9 +1,9 @@
 [[lesson]]
-name = "Levels and abilities"
-about = "Get better, then use an ability"
+name = "Skills & Abilities"
+about = "Level up skills and activate tool abilities"
 [[lesson.step]]
 scene = "skills_level"
-text = "You get better at what you do. Mine, fight or farm, and see your levels with /skills."
+text = "Mine, fight, and farm to level up matching skills automatically. View your progress with /skills."
 [[lesson.step]]
 scene = "skills_ability"
-text = "Use a tool in the air to make it ready, then work with it within four seconds."
+text = "Right-click in the air with a tool to ready its ability, then use it within 4 seconds to activate."

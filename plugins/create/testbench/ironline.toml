@@ -1,9 +1,9 @@
 id = "ironline"
-name = "Create: iron line"
-about = "Belt and press make iron sheets"
+name = "Create: Iron Sheet Line"
+about = "Belt and mechanical press stamping iron ingots into sheets"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-The funnel on the left puts iron from the chest on a belt. The press in the middle presses it into sheets on the way, and the funnel on the right takes them into the other chest. Open both chests.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+The left funnel feeds iron ingots from the chest onto a belt. The mechanical press stamps them into iron sheets, and the right funnel loads them into the output chest. Check both chests.
 """
 start = [
   "forceload add ~2 ~-8 ~10 ~8",
@@ -36,15 +36,15 @@ stop = [
 
 [[ask]]
 name = "Belt"
-about = "How does the iron move on the belt?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+about = "How smoothly do items travel along the belt?"
+answers = ["Smoothly", "Jittery", "Not moving"]
 
 [[ask]]
 name = "Press"
-about = "Does the press come down on the iron, and is it a sheet afterwards?"
-answers = ["Yes", "No press movement", "It stays iron"]
+about = "Does the press stamp the ingots into iron sheets?"
+answers = ["Yes", "Press does not move", "Stays iron ingots"]
 
 [[ask]]
-name = "Chest"
-about = "Do the sheets arrive in the chest on the right?"
+name = "Output"
+about = "Do the finished iron sheets arrive in the right chest?"
 answers = ["Yes", "No"]

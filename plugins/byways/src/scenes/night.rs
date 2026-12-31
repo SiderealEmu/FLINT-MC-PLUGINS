@@ -243,7 +243,7 @@ pub async fn star(s: Stage) -> bool {
     s.remove(grip);
     s.remove(beam);
     s.sound("entity.allay.item_taken", &fall, 1.0, 1.3);
-    s.hint("§7It is warm. It hums louder when you lift your arms.");
+    s.hint("§7It's warm to the touch, and hums louder when you raise it.");
     // It floats beside whoever carries it.
     let mut a = 0.0f64;
     let (mut jumps, mut on_ground, mut still) = (0, true, 0);
@@ -261,7 +261,7 @@ pub async fn star(s: Stage) -> bool {
         on_ground = ground;
         still = if p.sneaking { still + 1 } else { 0 };
         if s.now().is_multiple_of(70) {
-            s.hint(if (a as i32) % 2 == 0 { "§7Jump three times to throw it back" } else { "§7Hold §fsneak§7 to put it in your bag" });
+            s.hint(if (a as i32) % 2 == 0 { "§7Jump three times to send it back to the sky" } else { "§7Hold §fsneak§7 to keep it" });
         }
         chosen = if jumps >= 3 { 1 } else if still > 28 { 2 } else { 0 };
         chosen > 0
@@ -285,7 +285,7 @@ pub async fn star(s: Stage) -> bool {
             s.did("star_back");
             s.wait(50).await;
             // One gets a wish for that.
-            s.hint("§7Up there, one of them is winking.");
+            s.hint("§7High overhead, a star twinkles back at you.");
             s.feel("luck", 600, 1);
             s.feel("night_vision", 300, 0);
             s.learn(40);
@@ -299,8 +299,8 @@ pub async fn star(s: Stage) -> bool {
             s.did("star_kept");
             s.sound("block.beacon.deactivate", &l, 1.0, 1.2);
             s.remove(body);
-            s.hint("§7The humming stops.");
-            s.give(ItemStack::new("minecraft:glowstone_dust", 1).named("§eA Cold Star").lore("§7It was warm when you found it").components("{\"minecraft:enchantment_glint_override\":1b}"));
+            s.hint("§7The humming fades out.");
+            s.give(ItemStack::new("minecraft:glowstone_dust", 1).named("§eCold Star").lore("§7It was warm when you found it").components("{\"minecraft:enchantment_glint_override\":1b}"));
             s.gift("diamond", 1);
             s.gift("glowstone", 6);
             s.learn(12);
@@ -355,10 +355,10 @@ pub async fn market(s: Stage) -> bool {
             TradeOffer::new(item("clock", 1), item("emerald", 9)).times(1),
             TradeOffer::new(item("poisonous_potato", 1), item("diamond", 1)).times(2),
             TradeOffer::new(item("emerald", 12), item("name_tag", 1)).times(2),
-            TradeOffer::new(item("feather", 16), item("elytra", 1).named("§rSomebody's Old Wings").components("{\"minecraft:damage\":400}")).and(item("diamond", 12)).times(1),
+            TradeOffer::new(item("feather", 16), item("elytra", 1).named("§rWorn Wings").components("{\"minecraft:damage\":400}")).and(item("diamond", 12)).times(1),
         ],
         vec![
-            TradeOffer::new(item("emerald", 5), item("lantern", 1).named("§rA Lantern That Was Here Before You")).times(1),
+            TradeOffer::new(item("emerald", 5), item("lantern", 1).named("§rOld Road Lantern")).times(1),
             TradeOffer::new(item("glass_bottle", 3), item("honey_bottle", 3)).times(2),
             TradeOffer::new(item("emerald", 9), item("spyglass", 1).named("§rThe Other Eye").enchant("minecraft:unbreaking", 1)).times(1),
             TradeOffer::new(item("lapis_lazuli", 16), item("amethyst_shard", 12)).times(3),
@@ -367,7 +367,7 @@ pub async fn market(s: Stage) -> bool {
     if !s
         .until(1_400, || {
             if s.now().is_multiple_of(200) && flat(&s.p().location, &mid) > 12.0 {
-                s.hint("§7There are lights ahead that were not there before.");
+                s.hint("§7Lantern light flickers up ahead where nothing stood before.");
             }
             folk.iter().any(|f| s.away(*f) < 7.0)
         })
@@ -375,7 +375,7 @@ pub async fn market(s: Stage) -> bool {
     {
         return false;
     }
-    s.words("§7We do not say where it is from", s.on(0.0, -1.0).offset(0.0, 3.2, 0.0), 0.8);
+    s.words("§7No questions asked", s.on(0.0, -1.0).offset(0.0, 3.2, 0.0), 0.8);
     s.events();
     // It stays for a while, or until somebody lifts a hand against it.
     let mut bought = false;

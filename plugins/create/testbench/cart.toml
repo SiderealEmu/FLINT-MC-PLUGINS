@@ -1,9 +1,9 @@
 id = "cart"
-name = "Create: cart harvester"
-about = "A minecart harvests on both sides"
+name = "Create: Cart Harvester"
+about = "Minecart contraption harvesting two rows of wheat"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-A minecart picks up a harvester at the machine under the rail and goes back and forth with it between two rows of wheat. The wheat is made ripe again every 20 seconds.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+A minecart picks up a harvester from the cart assembler and runs back and forth between two rows of wheat. The wheat regrows every 20 seconds.
 """
 start = [
   "forceload add ~2 ~-12 ~12 ~12",
@@ -61,15 +61,15 @@ run = [
 
 [[ask]]
 name = "Cart"
-about = "Does the cart take the harvester along, back and forth?"
-answers = ["Yes", "It loses it", "It stands still"]
+about = "Does the cart carry the harvester back and forth?"
+answers = ["Yes", "Drops the harvester", "Stuck"]
 
 [[ask]]
 name = "Harvest"
-about = "Is the wheat cut and planted again on both sides?"
-answers = ["Yes", "On one side", "No"]
+about = "Is wheat harvested and replanted on both sides?"
+answers = ["Yes", "Only one side", "No"]
 
 [[ask]]
 name = "Movement"
-about = "How does the harvester move?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+about = "How smoothly does the harvester move?"
+answers = ["Smoothly", "Jittery", "Not moving"]

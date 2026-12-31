@@ -1,18 +1,18 @@
 name = "Whatsit"
-summary = "Says what you are looking at"
+summary = "HUD tooltip showing the block or mob you're looking at"
 about = """
-Look at a block or a mob and a line at the top of the screen says what it is, and which plugin it is from.
+Displays the name and source plugin of whatever block or mob you're looking at at the top of your screen.
 """
 adds = [
-  "Whether the tool in your hand will do",
-  "How far a crop has grown, or a furnace has smelted",
-  "Redstone power, honey, cauldrons, note blocks and what a spawner spawns",
-  "The health of a mob",
+  "Harvest tool indicator showing if your held tool works",
+  "Crop growth percentage and furnace smelting progress",
+  "Redstone power, bee honey level, cauldron level, note block pitch, and spawner mob type",
+  "Mob health display",
 ]
 start = """
-It is on already. /whatsit opens your own settings: on or off, at the top of the screen or above the hotbar, and what it says.
+Enabled automatically. Run /whatsit to customize your settings: toggle it on or off, move it between the top of the screen and above the hotbar, and choose which details appear.
 """
 [[open]]
 name = "Whatsit"
-about = "The line that names what you look at"
+about = "Configure your block and mob HUD"
 command = "whatsit"

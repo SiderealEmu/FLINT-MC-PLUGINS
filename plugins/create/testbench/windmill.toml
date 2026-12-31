@@ -1,9 +1,9 @@
 id = "windmill"
-name = "Create: windmill"
-about = "A windmill grinds wheat into flour"
+name = "Create: Windmill"
+about = "Windmill driving a millstone to grind wheat into flour"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it. It is 20 blocks high.
-The sails turn a shaft that goes down through the mill to a millstone. The chest above the millstone holds wheat; the one below gets the flour. Walk round it and open them.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it. The structure is 20 blocks tall.
+The windmill sails drive a vertical shaft down to a millstone. The top chest feeds wheat in, and the bottom chest collects wheat flour. Walk around and check both chests.
 """
 start = [
   "forceload add ~3 ~-10 ~21 ~10",
@@ -44,20 +44,20 @@ stop = [
 
 [[ask]]
 name = "Sails"
-about = "How do the sails turn?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+about = "How smoothly do the windmill sails spin?"
+answers = ["Smoothly", "Jittery", "Not moving"]
 
 [[ask]]
-name = "Mill"
-about = "Do the shaft and the cogwheels inside turn?"
+name = "Drive Train"
+about = "Are the shaft and cogwheels inside turning?"
 answers = ["Yes", "Only some", "No"]
 
 [[ask]]
-name = "Flour"
-about = "Is there flour in the lower chest after a minute?"
+name = "Output"
+about = "Does wheat flour appear in the lower chest after a minute?"
 answers = ["Yes", "No"]
 
 [[ask]]
-name = "Look"
-about = "Do the sails look right, with no gaps?"
-answers = ["Yes", "Gaps or loose parts", "Blocks missing"]
+name = "Visuals"
+about = "Do the sails render cleanly with no gaps?"
+answers = ["Yes", "Gaps or misaligned parts", "Missing blocks"]

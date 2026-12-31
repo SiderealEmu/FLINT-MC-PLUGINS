@@ -135,7 +135,7 @@ impl Farsight {
             Some(t) => {
                 self.zoomed.insert(p.id, t);
                 p.set_zoom(t, GLIDE);
-                p.send_action_bar(&format!("§f{}§7  Sneak to change", steps::said(t)));
+                p.send_action_bar(&format!("§f{}§7  Sneak to cycle", steps::said(t)));
             }
             None => {
                 if self.zoomed.remove(&p.id).is_some() {
@@ -156,10 +156,10 @@ impl Farsight {
 impl Plugin for Farsight {
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&config_text(config::DEFAULT)).unwrap_or_else(|e| {
-            warn!("config.toml: {e}. Going on with the usual settings.");
+            warn!("config.toml: {e}. Using default settings.");
             Config::default()
         });
-        Command::new("zoom").description("See things nearer, or as ever again").usage("/zoom [1.5 to 10 | off]").register()?;
+        Command::new("zoom").description("Toggle camera zoom").usage("/zoom [1.5 to 10 | off]").register()?;
         // Clicks count only with a spyglass.
         server::hear_with("on_interact", &[SPYGLASS])?;
         let mut this = Farsight {
@@ -200,7 +200,7 @@ impl Plugin for Farsight {
             if player.edition == Edition::Bedrock && !self.looking.contains_key(&player.id) {
                 self.set_strength(&player, times);
             }
-            player.send_action_bar(&format!("§f{}§7  Sneak to change", steps::said(times)));
+            player.send_action_bar(&format!("§f{}§7  Sneak to cycle", steps::said(times)));
         }
         Outcome::Allow
     }
@@ -255,13 +255,13 @@ impl Plugin for Farsight {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let Some(p) = sender.player() else {
-            server::reply("Only a player has eyes to zoom with.");
+            server::reply("Only players can use /zoom.");
             return Outcome::Allow;
         };
         if !self.may_zoom(p.game_mode) {
             server::reply(match self.cfg.zoom {
-                Who::Nobody => "The zoom is off on this server. A spyglass works.",
-                _ => "The zoom is for creative mode. In survival, look through a spyglass.",
+                Who::Nobody => "Zoom is disabled on this server. You can still use a spyglass.",
+                _ => "Zoom is only available in Creative mode. In Survival, use a spyglass.",
             });
             return Outcome::Allow;
         }
@@ -275,7 +275,7 @@ impl Plugin for Farsight {
             Some("off") => self.zoom(&p, None),
             Some(n) => match n.trim_end_matches('x').parse::<f32>() {
                 Ok(t) if (1.0..=FULL).contains(&t) => self.zoom(&p, Some(t)),
-                _ => server::reply("Use /zoom, /zoom 4 (up to 10) or /zoom off."),
+                _ => server::reply("Usage: /zoom [1.5-10 | off]"),
             },
         }
         Outcome::Allow

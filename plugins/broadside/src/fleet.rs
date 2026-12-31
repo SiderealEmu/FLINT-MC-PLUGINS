@@ -473,9 +473,9 @@ impl Fleet {
             let holes = v.holes;
             self.fill(i);
             for p in near(60.0) {
-                p.send_message(&format!("§7Nobody is left aboard the §e{name}§7. Take her wheel and she is yours."));
+                p.send_message(&format!("§7The §e{name}§7 is unmanned. Take the helm to claim her."));
                 if holes > 0 {
-                    p.send_message(&format!("§7She has {holes} hole{} in her: use planks on the hull beside {}.", if holes == 1 { "" } else { "s" }, if holes == 1 { "it" } else { "them" }));
+                    p.send_message(&format!("§7Hull damaged ({holes} breach{}): use planks on the hull to repair.", if holes == 1 { "" } else { "es" }));
                 }
             }
         } else {
@@ -498,7 +498,7 @@ impl Fleet {
             for k in thanks {
                 for p in &helpers {
                     self.ships[k].helped_by.insert(p.uuid.clone());
-                    p.send_message(&format!("§e{}§7: Much obliged! Come alongside, and we'll see what we can do for you.", self.ships[k].name));
+                    p.send_message(&format!("§e{}§7: Thanks for the help! Come aboard and speak with the captain.", self.ships[k].name));
                     advancements::give(p, "aid");
                     advancements::did(&p.uuid, "aided");
                 }
@@ -515,7 +515,7 @@ impl Fleet {
             warn!("the {} will not be kept: {e}", v.name);
             return false;
         }
-        p.send_message(&format!("§7The §e{}§7 is yours.", v.name));
+        p.send_message(&format!("§7You have claimed the §e{}§7.", v.name));
         advancements::give(p, "prize");
         advancements::did(&p.uuid, "taken");
         self.ships.remove(i);
@@ -655,7 +655,7 @@ impl Fleet {
         {
             server::play_sound(if side == Side::Bad { "minecraft:event.raid.horn" } else { "minecraft:block.bell.use" }, l, 5.0, if side == Side::Bad { 0.7 } else { 0.9 }, None);
             if let Some(p) = players.iter().find(|p| p.id == id) {
-                p.send_action_bar(&format!("§cThe {} has seen you", v.name));
+                p.send_action_bar(&format!("§cThe {} has spotted you!", v.name));
             }
         }
     }
@@ -738,7 +738,7 @@ impl Fleet {
         }
         server::play_sound("minecraft:entity.wither.ambient", admiral.location, 2.0, 0.7, None);
         for p in players.iter().filter(|p| p.location.dimension == admiral.location.dimension && p.location.distance(&admiral.location) < 60.0) {
-            p.send_message("§f<The Pale Admiral>§7 Up. I did not say you could stop.");
+            p.send_message("§f<The Pale Admiral>§7 Rise, all hands. Back to your stations.");
         }
     }
 
@@ -779,11 +779,11 @@ impl Fleet {
         }
         *w = (w.0 + 1, self.now);
         if w.0 < most {
-            p.send_message(&format!("§e{}§7: Oi! Do that again and we'll do it back!", v.name));
+            p.send_message(&format!("§e{}§7: Hold your fire! One more shot and we'll return fire!", v.name));
             return;
         }
         self.angry.insert(p.uuid.clone(), self.now + ANGER);
-        p.send_message(&format!("§e{}§c: Right. All hands! Run out the guns!", v.name));
+        p.send_message(&format!("§e{}§c: All hands to battle stations! Open fire!", v.name));
         advancements::give(p, "pirate");
     }
 

@@ -437,7 +437,7 @@ impl Fight {
         let b = &FOES[foe];
         if self.rules.only_at_home && !at_home(seal, foe) {
             if !p.has_permission(crate::plugin::ADMIN) {
-                p.send_action_bar("§7The seal is silent. This is not where it belongs.");
+                p.send_action_bar("§7This seal is inactive here.");
                 return true;
             }
             // Made with /place, or by an operator's hand: from now on it counts.
@@ -446,7 +446,7 @@ impl Fight {
         let near = |at: BlockPos| at.dimension == seal.dimension && at.center().distance(&seal.center()) < 2.0 * ARENA;
         self.search(std::slice::from_ref(p));
         if self.waking.iter().any(|w| near(w.seal)) || self.live.values().any(|l| FOES[l.foe].is_boss() && near(l.home)) {
-            p.send_action_bar("§7Something is awake here already.");
+            p.send_action_bar("§7A boss is already active here.");
             return true;
         }
         let time = server::game_time();
@@ -456,13 +456,13 @@ impl Fight {
                 storage::delete(&key);
             } else if read_pos(&key["asleep/".len()..]).is_some_and(near) {
                 let days = (until - time) as f64 / DAY;
-                p.send_action_bar(&if days < 1.0 { format!("§7{} will be back within a day.", b.name) } else { format!("§7{} will be back in {} days.", b.name, days.ceil()) });
+                p.send_action_bar(&if days < 1.0 { format!("§7{} will respawn within a day.", b.name) } else { format!("§7{} will respawn in {} days.", b.name, days.ceil()) });
                 sound("minecraft:block.respawn_anchor.deplete", seal.center(), 0.6, 0.5);
                 return true;
             }
         }
         if server::run_command("difficulty").iter().any(|l| l.contains("Peaceful")) {
-            p.send_action_bar("§7Nothing answers. The world is too peaceful.");
+            p.send_action_bar("§7Bosses cannot be summoned on Peaceful difficulty.");
             return true;
         }
         let at = seal.center();
@@ -499,7 +499,7 @@ impl Fight {
             for p in &near {
                 // The big line is short, so that it fits on every screen.
                 if !titles::show_now(p, &format!("§e{}", b.name), "§6It wakes") {
-                    p.send_title("§6It wakes", &format!("§e{}", b.name));
+                    p.send_title("§6Boss Awakened", &format!("§e{}", b.name));
                 }
                 p.send_action_bar(&format!("§7{}", b.greeting));
                 self.sight.told(p.id, mob.id, server::current_tick());
@@ -601,7 +601,7 @@ impl Fight {
                     p.send_title(name, &line);
                 }
             } else {
-                p.send_action_bar(&format!("§6{}§7 is beaten.", b.name));
+                p.send_action_bar(&format!("§6{}§7 has been defeated.", b.name));
             }
         }
         if b.is_boss() {

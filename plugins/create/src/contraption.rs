@@ -1436,7 +1436,7 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str)
             save_chassis(c, &k);
             show_sticky(c, &k);
             let sides: Vec<&str> = Dir::ALL.into_iter().filter(|d| ch.sticky & bit(*d) != 0).map(|d| d.name()).collect();
-            server::send_action_bar(player.id, &format!("§6Chassis§7: sticky §f{}", if sides.is_empty() { "nowhere".to_string() } else { sides.join(", ") }));
+            server::send_action_bar(player.id, &format!("§6Chassis§7: sticky sides: §f{}", if sides.is_empty() { "none".to_string() } else { sides.join(", ") }));
             let sound = if slime { "minecraft:block.slime_block.place" } else { "minecraft:block.slime_block.break" };
             server::play_sound(sound, state::block_pos(&k).center(), 0.5, 1.0, None);
             return true;
@@ -1444,9 +1444,9 @@ pub fn interact(c: &mut Create, player: &Player, k: Key, here: &str, held: &str)
         if held.is_empty() {
             let ch = chassis_of(c, k.0, k.1);
             let form = Form::input("Chassis")
-                .label("How many blocks out from each sticky side (or along it) the chassis takes along.")
+                .label("Number of blocks attached from each sticky face.")
                 .slider("Range", 1.0, MAX_CHASSIS_RANGE as f32, 1.0, ch.range as f32)
-                .submit("Set");
+                .submit("Save");
             if let Ok(id) = panels::show_form(player, &form) {
                 c.chassis_forms.insert(id, k);
             }

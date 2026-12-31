@@ -8,25 +8,25 @@ giver = "corvin"
 after = ["star_room"]
 ends = "isk"
 minutes = 40
-about = "Before the Nine there were Three. They took the name itself and carried it down into the Nether, to burn it."
+about = "Before the Nine there were Three. They carried the name itself down into the Nether, hoping to burn it."
 offer = [
-  "There's a page missing in the histories. Cut out, very neatly, with a ruler. I think I know what was on it. Before the Nine there were three others, and they took the name, the actual name, and carried it down to where everything burns.",
-  "Nobody knows if it did burn. They never came back up. If you had a frame of obsidian and a spark, you could go and... well, ask. I'd be careful who you talk to. I read that they'll try to buy you.",
+  "There is a page missing from the histories, cut cleanly out with a knife and a straightedge. From the surrounding chapters, I can tell what was on it. Before the Nine, three others took the name itself and carried it down into the fire.",
+  "Nobody knows whether it burned. None of them came back. With an obsidian frame and a spark, you could go down and see what remains. Be careful who you deal with down there; from what I read, everything has a price.",
 ]
 yes = "A frame and a spark"
-during = "Ten obsidian, if you leave the corners out. It's in a book somewhere. It's always in a book somewhere."
+during = "Ten blocks of obsidian will make the frame if you leave the corners bare. I checked the old diagrams."
 steps = [
-  ["have minecraft:obsidian 10 | Have 10 obsidian", "have minecraft:flint_and_steel,minecraft:fire_charge 1 | Have something that makes a spark"],
+  ["have minecraft:obsidian 10 | Have 10 obsidian", "have minecraft:flint_and_steel,minecraft:fire_charge 1 | Have flint and steel or a fire charge"],
   ["dim minecraft:the_nether | Step through into the Nether"],
   ["talk isk | Talk to whoever is waiting by the gate"],
 ]
 say.isk = [
-  "Stop. Turn round. Now back. Sixty bars. No. Fifty-five, your boots are bad. I am Isk. I am a guide. You are my first one.",
-  "I came through a gate when I was four. My people went back for the others and the gate went out. The piglins put me on the scale. The old one said 'Keep.' So they kept me. What does your hat cost?",
+  "Hold still. Let me look at you. Fifty-five gold bars, maybe. Your boots are worn thin. I am Isk. I guide people across the ash. You will be my first from up there.",
+  "I came through a gate when I was four. My people went back for the others and the fire died behind them. The piglins put me on the scale and their elder said, 'Keep.' So they raised me. Now tell me what you came down here for.",
 ]
 done = [
-  "Three old ones who carried something to the fire. Yes. Everybody knows that. It is what you tell children, so they go to sleep. 'Lie down or the Abbot writes on you.'",
-  "They are not dead. They are not good, either. I can show you. It costs gold. Also you tell me what a cow is. Nobody down here can agree.",
+  "Three outsiders who brought something to burn? Everyone down here knows that story. Mothers use it to keep children indoors: stay inside or the Abbot will write on you.",
+  "They are still down here, and none of them are safe to approach. I can take you to their roads. It costs gold, and you have to tell me what a cow actually looks like. Nobody here can agree.",
 ]
 reward = ["minecraft:gold_ingot 24", "potion long_fire_resistance 3", "xp 300"]
 
@@ -37,23 +37,23 @@ chapter = 7
 giver = "orla"
 after = ["ember_road"]
 minutes = 50
-about = "Orla needs heat that never goes out. In the Nether the heat has a face, and it's angry."
+about = "Orla needs steady heat hotter than coal. In the Nether, that heat flies and fights back."
 offer = [
-  "You've been to the Nether! What's the heat like? Is it dry? It's dry, isn't it. No, listen, I need some. I need you to bring me some of it, and, um. It has to be alive.",
-  "They used to keep blazes in these little iron cages. I know! I thought that too. But then I found a drawing of one and somebody's giving it cake. So I don't know who was working for who. Anyway, with that much heat we can mix brass.",
+  "So you actually made it into the Nether. Listen, I need that kind of heat for the forge, hotter than charcoal and steady enough to alloy brass, and the only way to bring it back is alive.",
+  "The old smiths trapped blazes inside iron burners. Sounds harsh, I know, though I found an old sketch of a tinker feeding one cake, so maybe they do alright in there. Bring one back and help me get a mixer running.",
 ]
 yes = "One blaze, alive"
-during = "Cage goes over the blaze. Not the other way round. Don't ask."
+during = "Put the burner over the blaze, not your hand. Learned that from the margin notes."
 steps = [
-  ["find minecraft:fortress | Find a Nether fortress", "have minecraft:blaze_rod 8 | Take 8 blaze rods", "adv create:burner | Catch a blaze in a burner"],
-  ["adv create:mechanical_mixer | Get a mechanical mixer going", "!create craft minecraft:brewing_stand | Make a brewing stand", "!create have minecraft:quartz 64 | Have 64 quartz"],
+  ["find minecraft:fortress | Find a Nether fortress", "have minecraft:blaze_rod 8 | Collect 8 blaze rods", "adv create:burner | Catch a blaze in a burner"],
+  ["adv create:mechanical_mixer | Build a mechanical mixer", "!create craft minecraft:brewing_stand | Craft a brewing stand", "!create have minecraft:quartz 64 | Collect 64 quartz"],
 ]
 say.voice1 = [
-  "It looks at you through the bars. It has a very small face, and it seems to have a complaint.",
+  "It stares out through the iron bars, embers snapping around its head, thoroughly unhappy about the arrangement.",
 ]
 done = [
-  "Oh, look at you! Look at your cross little face! He's called Mister Pickle. Don't laugh. Everything in here gets a name now, I've decided.",
-  "And tie your hair back near that mixer. My teacher lost half a braid in one once, she was so... She had a braid! She had a braid! Quick, give me a pencil. Sugar, hands, braid.",
+  "Look at the glare on him. I'm calling him Mister Pickle. If he's going to live in my workshop, he gets a name.",
+  "Keep your sleeves and hair clear of that mixer, by the way. My old teacher lost half her braid to one when she leaned too close... Wait. She wore a braid. Hand me a pencil before it slips. Sugar, hands, braid.",
 ]
 reward = ["create:brass_ingot 16", "minecraft:blaze_powder 16", "xp 400"]
 
@@ -64,19 +64,19 @@ chapter = 7
 giver = "orla"
 after = ["burner"]
 minutes = 45
-about = "Copper, zinc, and a blaze in a good mood. Orla says brass is where machines start having ideas."
+about = "Copper, zinc, and a blaze burner underneath. Orla says brass is where machines start getting smart."
 offer = [
-  "Copper and zinc in the basin, Mister Pickle underneath, and that's brass. You know how andesite just does what it's told? Brass doesn't. Brass goes 'hang on, is that full?' It's brilliant.",
-  "I need casings and I need a great big pile of it. I'm drawing something. No, you can't look. It's for the wall. If what's coming is what I think's coming.",
+  "Copper and zinc in the basin with Mister Pickle underneath: that gives us brass. Andesite parts only do what you push them to do, but brass can measure, filter, and switch on its own.",
+  "I need casings and a heavy stack of ingots. I'm drafting something for the village (no peeking yet) for when whatever is out there finally comes up the road.",
 ]
-yes = "I'll feed Mister Pickle"
-during = "Is he sulking? He sulks if you use charcoal."
+yes = "I'll fire up the burner"
+during = "He burns hotter on coal or blaze cakes. Charcoal barely wakes him up."
 steps = [
-  ["adv create:brass | Make brass", "adv create:brass_casing | Make a brass casing", "have create:brass_ingot 32 | Have 32 brass ingots", "!create have minecraft:gold_ingot,minecraft:copper_ingot 64 | Have 64 gold or copper ingots", "!create craft minecraft:comparator,minecraft:observer 6 | Make 6 comparators or observers"],
+  ["adv create:brass | Make brass", "adv create:brass_casing | Make a brass casing", "have create:brass_ingot 32 | Have 32 brass ingots", "!create have minecraft:gold_ingot,minecraft:copper_ingot 64 | Have 64 gold or copper ingots", "!create craft minecraft:comparator,minecraft:observer 6 | Craft 6 comparators or observers"],
 ]
 done = [
-  "Smell that! Go on, smell it! ...All right, it mostly smells of blaze. But underneath!",
-  "It's a bell. The drawing. It's a bell the size of a house, and a machine to hit it with, and I want everybody's name on the inside. That thing likes it quiet, right? Well, I'm going to be the worst neighbour it's ever had.",
+  "Clean pour. Still smells like sulfur from the burner, but the metal is solid.",
+  "Alright, I'll tell you what the plans are. A bell, big as a cottage, with a striker built to ring it nonstop, and every name in the village carved inside. If the Quiet wants silence, we'll give it the worst noise it's ever heard.",
 ]
 reward = ["create:precision_mechanism 1", "minecraft:diamond 4", "xp 450"]
 
@@ -87,20 +87,20 @@ chapter = 7
 giver = "isk"
 after = ["ember_road"]
 minutes = 50
-about = "Isk will take me to the Three. First I have to learn how you behave down here, and that costs extra."
+about = "Isk will lead me to the Three, once I prove I can handle the Nether and pay her fee."
 offer = [
-  "You walk like a person with a door to go home to. They can see that. Then they eat you. So first you learn. Wear gold. Do not bow. Pay what you said you would pay.",
-  "Every place has a strong one. If you beat a strong one, people hear about it, and then nobody bothers you on the road. My grandmother told me that. The one with the tusks.",
+  "You walk like someone who expects a locked door at the end of the day. Everything down here notices that. Before we go after the Three, learn the rules: wear gold, stand your ground, and pay what you owe.",
+  "Every region has a few creatures the locals stay clear of. Beat two of them so word gets around, then bring my fee. My grandmother with the tusks taught me that. Reputation keeps you safer than armor.",
 ]
 yes = "Teach me the road"
-during = "You are still alive. Good. That was not included."
+during = "Still breathing. Good. That part was up to you."
 steps = [
-  ["craft minecraft:golden_helmet,minecraft:golden_boots,minecraft:golden_chestplate,minecraft:golden_leggings | Make something golden to wear", "biomes 5 | See 5 lands of the Nether", "kill any 30 | Win 30 fights"],
-  ["kill elite 2 | Beat 2 of the strong ones of the Nether", "!emberdeep kill minecraft:wither_skeleton,minecraft:piglin_brute,minecraft:blaze 12 | Beat 12 blazes, brutes or wither skeletons", "give minecraft:gold_ingot 16 isk | Pay Isk 16 gold ingots"],
+  ["craft minecraft:golden_helmet,minecraft:golden_boots,minecraft:golden_chestplate,minecraft:golden_leggings | Craft a piece of gold armor", "biomes 5 | Explore 5 regions of the Nether", "kill any 30 | Win 30 fights"],
+  ["kill elite 2 | Defeat 2 powerful foes in the Nether", "!emberdeep kill minecraft:wither_skeleton,minecraft:piglin_brute,minecraft:blaze 12 | Defeat 12 blazes, brutes, or wither skeletons", "give minecraft:gold_ingot 16 isk | Pay Isk 16 gold ingots"],
 ]
 done = [
-  "Heavy. Nobody has cut the edges. You are honest. I will tell people. It will not help you.",
-  "Now I owe you a road. There are three. One is hot. One is cold. One is loud. You can pick, but you will pick hot, everybody picks hot.",
+  "Full weight, edges untouched. You deal honestly. I will mention it to the traders, though it won't keep the Three off you.",
+  "Now I owe you three roads. One is hot, one is cold, and one never stops hammering. You can choose the order, though everyone starts with the fire.",
 ]
 reward = ["minecraft:ancient_debris 2", "minecraft:gold_block 2", "emberdeep:ember_shard 4", "xp 450"]
 
@@ -111,23 +111,23 @@ chapter = 7
 giver = "isk"
 after = ["deep_heat"]
 minutes = 65
-about = "The first of the Three held the name in his hands and walked into the fire with it. He's still burning. He says he's a king."
+about = "The first of the Three carried the name into the fire and refused to drop it. He is still burning, and calls himself a king."
 offer = [
-  "The hot road. There is a citadel, and a king sits in it, and he is on fire. He does not go out. He was carrying something, and it was burning his hands, and he did not let go. That is all of the story. It is not a long one.",
-  "There is an altar. It wants a sigil, you make that from shards. The guards were his friends. Now they are only guards. Drink something for the heat. I will be behind you. Far behind you.",
+  "The hot road leads to the Cinder Citadel. A king sits inside, burning from the inside out. He carried something down here that seared his hands, and he never let go. That is the whole story.",
+  "There is an altar inside that takes a sigil made from ember shards. His guards were his companions once; now they just kill intruders. Drink fire resistance before you cross the threshold. I will wait outside.",
 ]
-yes = "Hot road first"
-during = "Cinder Citadel. Altar. Sigil. I said it slowly the first time too."
+yes = "The hot road first"
+during = "Cinder Citadel, altar, ember sigil. Don't forget the fire potion."
 steps = [
-  ["have emberdeep:ember_sigil 1 | Make or find an Ember Sigil", "find emberdeep:cinder_citadel | Find the Cinder Citadel", "!emberdeep find minecraft:bastion_remnant | Find a bastion"],
-  ["beat emberdeep:cinder_king | Beat the Cinder King", "!emberdeep stand ember_shades | Beat what the fire kept"],
+  ["have emberdeep:ember_sigil 1 | Craft or find an Ember Sigil", "find emberdeep:cinder_citadel | Find the Cinder Citadel", "!emberdeep find minecraft:bastion_remnant | Find a bastion"],
+  ["beat emberdeep:cinder_king | Defeat the Cinder King", "!emberdeep stand ember_shades | Defeat the shades in the fire"],
 ]
 say.voice1 = [
-  "There is something lying on the floor here. It used to be a pair of gloves.",
+  "A pair of iron gauntlets lies on the stone floor, fused together by heat.",
 ]
 done = [
-  "What did he say? At the end? 'It would not burn.' Hm.",
-  "If you melt a gold cup, you do not have a cup. But you still have the gold. I think he was trying to burn the gold. How long was he in there? What a waste of a person.",
+  "He said, 'It would not burn'? That makes sense.",
+  "Melt a gold cup and the cup is gone, but the gold is still there. He spent all those years trying to burn the gold. What a waste of a life.",
 ]
 reward = ["minecraft:ancient_debris 3", "minecraft:enchanted_golden_apple 1", "emberdeep:rime_shard 2", "money 400", "xp 700"]
 
@@ -138,23 +138,23 @@ chapter = 7
 giver = "isk"
 after = ["cinder_king"]
 minutes = 65
-about = "The second of the Three tried to write the name down where the Quiet wouldn't look. Then he forgot how to read."
+about = "The second of the Three tried to hide the name in writing where the Quiet wouldn't look, until he forgot how to read."
 offer = [
-  "The cold road. Yes, there is cold here. Under the soul sand. The fire is blue and it does not warm you, it is a bad fire. The Pale Abbot sits there and he writes. Nobody can read it. He cannot read it.",
-  "I was afraid of him when I was small. I am still small. You need the pale sigil. Can you hit things? I forgot to ask that before.",
+  "The cold road runs beneath the soul sand. The blue fire there drains the warmth right out of you. The Pale Abbot sits in his reliquary writing nonstop, though nobody can read a word of it, not even him.",
+  "He terrified me when I was a child, and I still don't like getting near him. Bring a pale sigil and a solid weapon.",
 ]
-yes = "Cold road second"
-during = "Do not let him write on you. I mean it. It does not wash off."
+yes = "The cold road next"
+during = "Don't let his ink touch you. It doesn't wash off."
 steps = [
-  ["have emberdeep:pale_sigil 1 | Make or find a Pale Sigil", "find emberdeep:pale_reliquary | Find the Pale Reliquary", "!emberdeep biome soul | Walk through the Soul Sand Valley", "!emberdeep have minecraft:soul_sand,minecraft:soul_soil 32 | Take 32 soul sand"],
-  ["beat emberdeep:pale_abbot | Beat the Pale Abbot", "!emberdeep kill minecraft:wither_skeleton,minecraft:skeleton,minecraft:ghast 15 | Beat 15 skeletons or ghasts"],
+  ["have emberdeep:pale_sigil 1 | Craft or find a Pale Sigil", "find emberdeep:pale_reliquary | Find the Pale Reliquary", "!emberdeep biome soul | Walk through a Soul Sand Valley", "!emberdeep have minecraft:soul_sand,minecraft:soul_soil 32 | Collect 32 soul sand or soul soil"],
+  ["beat emberdeep:pale_abbot | Defeat the Pale Abbot", "!emberdeep kill minecraft:wither_skeleton,minecraft:skeleton,minecraft:ghast 15 | Defeat 15 skeletons or ghasts"],
 ]
 say.voice1 = [
-  "There is writing on the wall. It is one word, again and again, and it will not hold still.",
+  "The same word is scrawled over and over across the wall, its letters shifting whenever you try to focus on them.",
 ]
 done = [
-  "You could nearly read it? I could not. I am not good with letters. The first one is a straight line. Like a person standing up. After that it wriggles.",
-  "He was so light when he fell. Like paper. ...Somebody wrote on my hand once. When I was four. So I would not get lost. I had it for years, and then I had a bath. I have not told anybody that. Do not tell anybody that.",
+  "You could almost read it? I never learned my letters well. The first mark is a straight line, like someone standing up; the rest twists away when I look.",
+  "He weighed nothing when he fell, like dry paper. Someone wrote on my hand once, when I was four, so I wouldn't get lost. I kept it for years until it finally washed away.",
 ]
 reward = ["minecraft:ancient_debris 3", "minecraft:enchanted_golden_apple 1", "emberdeep:ember_shard 4", "xp 750"]
 
@@ -165,26 +165,26 @@ chapter = 7
 giver = "isk"
 after = ["pale_abbot"]
 minutes = 65
-about = "The third of the Three dug a hole for the name and went on digging. There's a foundry there now, and something in it that used to be a woman with a shovel."
+about = "The third of the Three tried to bury the name deep enough to lose it. A foundry stands over the pit now, and the iron took her."
 offer = [
-  "The loud road. You can hear it now, if you put your ear on the ground. The foundry has been running since the Three came. Nobody told it to stop, so it did not stop.",
-  "The last one was a digger. She said, if you cannot burn it I will put it very deep. And she dug, and she did not come up, and the iron got into her. They call her the Slagbeast. I call her Auntie. She never answered. But I called.",
+  "The loud road. Press your ear to the basalt and you can feel it from here. That foundry has been pounding since the Three arrived because nobody ever shut it down.",
+  "The third was a miner. When the fire failed, she swore she would bury the name where nothing could reach it. She kept digging until the slag and iron fused into her. People call her the Slagbeast. I used to call her Auntie, though she never answered.",
 ]
-yes = "Loud road last"
-during = "Say hello to Auntie. Then hit her. I am sorry, that is how it is."
+yes = "The loud road last"
+during = "Pay your respects to Auntie, then put her down. There's nothing left of her in there."
 steps = [
-  ["have emberdeep:forge_sigil 1 | Make or find a Forge Sigil", "find emberdeep:ember_foundry | Find the Ember Foundry", "!emberdeep have minecraft:magma_block,minecraft:basalt 48 | Take 48 basalt or magma"],
-  ["beat emberdeep:slagbeast | Beat the Slagbeast", "!emberdeep stand ember_shades | Beat what the fire kept"],
+  ["have emberdeep:forge_sigil 1 | Craft or find a Forge Sigil", "find emberdeep:ember_foundry | Find the Ember Foundry", "!emberdeep have minecraft:magma_block,minecraft:basalt 48 | Collect 48 basalt or magma blocks"],
+  ["beat emberdeep:slagbeast | Defeat the Slagbeast", "!emberdeep stand ember_shades | Defeat the shades in the fire"],
 ]
 say.voice1 = [
-  "You can feel the hammers in your teeth.",
+  "The rhythm of the foundry hammers vibrates right up through your boots.",
 ]
 say.voice2 = [
-  "~2 There is a small tin box here, and for a moment, under the noise, a tune.",
+  "~2 A small tin box sits beside the forge. Beneath the pounding iron, a faint tune lingers.",
 ]
 done = [
-  "Empty? Give me. Yes. Empty. But look, the dust is thick here, and thin there. Somebody opened it. After. One of your road people.",
-  "I do not understand it. You go all the way down here. You get the name back. And then you do not tell anyone. Why? If I had a thing like that I would hide it. I would not hide it in a box again. Boxes get found.",
+  "Empty. Look at the dust on the lid, though: thick around the edges, disturbed at the clasp. Someone from your side came down later and opened it.",
+  "I don't understand your people. Someone walked all the way down here, took the name back, and never told a soul. Then again, if I had something that dangerous, I wouldn't lock it in a box either. Boxes get found.",
 ]
 reward = ["minecraft:netherite_ingot 1", "minecraft:enchanted_golden_apple 1", "minecraft:gold_block 4", "money 500", "xp 800"]
 
@@ -195,23 +195,23 @@ chapter = 7
 giver = "isk"
 after = ["slagbeast"]
 minutes = 40
-about = "There's a fourth road, and Isk never talks about it. At the end there's a wall with lamps in it, and people living behind it who came through a gate and never got back."
+about = "There is a fourth road Isk never sells. Behind its lit walls live Overworlders whose gates closed behind them."
 offer = [
-  "I said three roads. There are four. I do not sell the fourth one. There is a wall and it has lamps in it. There are people behind it. From above. Their gates went out too.",
-  "I go there sometimes. I stand outside. On Sundays they have dumplings, you can smell it. I never knocked. What if somebody says 'oh, there you are'? What if nobody does? I do not know which one is worse. So I go home.",
+  "I told you there were three roads, but there's a fourth I don't trade. A stone wall with lanterns set into it. People from the Overworld live behind it, stragglers whose portals went out, same as mine.",
+  "Sometimes I walk over on Sundays when they cook dumplings and stand outside the wall. I've never knocked. If someone opens the door and recognizes me, I don't know what I'd say. If nobody does, that might be worse.",
 ]
-yes = "I'll knock for you"
-during = "Did you knock? No, do not tell me. Yes, tell me."
+yes = "I'll walk over with you"
+during = "Did you find the wall? Tell me what it looks like inside."
 steps = [
-  ["find emberdeep:lanternhold | Find Lanternhold", "!emberdeep have minecraft:lantern,minecraft:soul_lantern 4 | Have 4 lanterns, to put in a window"],
-  ["give minecraft:bread,minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_chicken,minecraft:cooked_mutton,minecraft:mushroom_stew,minecraft:baked_potato 8 isk | Bring Isk 8 good things to eat, for a guest does not come with empty hands"],
+  ["find emberdeep:lanternhold | Find Lanternhold", "!emberdeep have minecraft:lantern,minecraft:soul_lantern 4 | Have 4 lanterns for the wall"],
+  ["give minecraft:bread,minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_chicken,minecraft:cooked_mutton,minecraft:mushroom_stew,minecraft:baked_potato 8 isk | Bring Isk 8 cooked foods so she does not arrive empty-handed"],
 ]
 say.voice1 = [
-  "There are names on the wall, and somebody has left a lamp burning under them.",
+  "Names are carved along the inside wall, with a single lantern burning below them.",
 ]
 done = [
-  "I went. I knocked. I had bread in both hands, so I knocked with my foot. A big woman opened the door. She had a hammer. She looked at me and she looked at the bread and she said, 'You're letting the heat in.'",
-  "They did not know me. But they light a lamp for people who have not come back. One of the lamps was for four children. They let me blow it out. It is what you do when somebody is found. It cost nothing. I asked.",
+  "I went up and knocked with my boot because my hands were full of bread. A broad woman answered with a hammer at her belt, looked at the loaves, and told me to hurry inside before I let the heat in.",
+  "None of them knew me. Still, they keep lamps lit for people who never made it back. One of them was for four lost children. They let me blow it out. That's what you do when someone is found. They didn't ask for a single bar of gold.",
 ]
 reward = ["minecraft:gold_ingot 16", "minecraft:ancient_debris 2", "emberdeep:ember_fruit 4", "money 300", "xp 600"]
 
@@ -222,24 +222,24 @@ chapter = 7
 giver = "isk"
 after = ["lanternhold", "brass"]
 minutes = 40
-about = "We've walked all the roads, and Isk has nothing left to sell me. But she's still standing by the gate."
+about = "Every road is walked and Isk's contract is settled, yet she is still waiting beside the gate."
 offer = [
-  "So. That was the last road. You paid. Now you go up, and I go back. That is the deal.",
-  "It is a good deal. I made it. Why are you looking at me? Do not put me on the scale if you are not going to say it.",
+  "That's the last of the roads. You paid in full, so you go back up and I go back to my camp. Fair bargain.",
+  "Why are you still standing there? Don't put me on the scale unless you mean to say the word.",
 ]
 yes = "Keep."
-during = "I am not waiting. I am standing here. It is different."
+during = "Take your time. I'll be near the gate."
 steps = [
-  ["craft minecraft:netherite_scrap,minecraft:netherite_ingot,minecraft:netherite_upgrade_smithing_template,minecraft:lodestone,minecraft:respawn_anchor,minecraft:magma_cream | Craft something that will remember the fire (a lodestone, a respawn anchor, magma cream...)", "have minecraft:crying_obsidian,minecraft:glowstone,minecraft:ancient_debris,minecraft:netherite_scrap 8 | Bring 8 good things from below"],
-  ["dim minecraft:overworld | Go home", "talk maren | Tell Maren that there is one more for supper"],
+  ["craft minecraft:netherite_scrap,minecraft:netherite_ingot,minecraft:netherite_upgrade_smithing_template,minecraft:lodestone,minecraft:respawn_anchor,minecraft:magma_cream | Craft a Nether keepsake (lodestone, respawn anchor, magma cream, or netherite)", "have minecraft:crying_obsidian,minecraft:glowstone,minecraft:ancient_debris,minecraft:netherite_scrap 8 | Collect 8 Nether materials"],
+  ["dim minecraft:overworld | Return to the Overworld", "talk maren | Tell Maren there is one more for supper"],
 ]
 say.maren = [
-  "One more? From WHERE? Is she cold? What does she eat? Of course she can stay, don't be silly, there's the bed under the... no, that one leaks. How's she spelled? I, S, K. There.",
-  "She asked me what it costs, being in the book. I said I had to go and see to the soup. There isn't any soup on.",
+  "Another traveler from the Nether? Of course she can stay. Give her the dry bunk, not the one under the leak. How do you spell it? I, S, K. Right, she's in the book.",
+  "She kept asking what it costs to have her name written down. I had to step away and pretend to check the stove.",
 ]
 done = [
-  "She wrote me down and she did not want anything for it. I asked three times. I think she is bad at business.",
-  "Your sky is stupid. It just goes up. Who needs that much? ...But there is a wall behind me, and I had soup. I had two soups. So.",
+  "Maren wrote my name in her ledger and refused to take payment. I asked three times. She has no head for trade.",
+  "Your sky is too open. No ceiling, nothing overhead at all. Still, there is a roof over my bed and I had two bowls of hot soup. I can get used to it.",
 ]
 reward = ["minecraft:netherite_scrap 4", "minecraft:emerald 16", "xp 500"]
 end_scene = "chapter"
@@ -251,27 +251,27 @@ chapter = 7
 giver = "isk"
 after = ["ash_names"]
 minutes = 35
-about = "Isk has put four stones in the grass and is standing between them. She wants walls, the black kind, from home. She is worried about what they cost."
+about = "Isk has marked off a small square of grass with four stones. She wants blackstone walls like home, and still suspects a catch."
 offer = [
-  "Maren says I pick a place, and it is mine. I asked how much. She said nothing. So I picked a small one, in case she is lying.",
-  "I want walls. Black ones, from below. White walls look like bones. I build it, I know how. You carry, because you are strong and I have only one back.",
-  "And I pay you. No? You people. Then I say thank you, but I say it loud.",
+  "Maren told me to pick a plot of ground and build on it, free of charge. I picked a small one in case she changes her mind.",
+  "I want blackstone walls, like below. Pale stone looks too much like bone to me. I know how to lay masonry, but I need help hauling the rock and timber.",
+  "I can pay you for the haulage. No? Fine. Then I'll owe you a favor instead, and I pay my favors.",
 ]
-yes = "Black walls. No charge"
+yes = "Blackstone walls, no charge"
 stood = [
-  "This is my house. It cost nothing. I checked four times.",
-  "You can come in. That is also nothing. I am trying it out.",
+  "My own four walls, and it cost nothing. I checked with Maren twice to be sure.",
+  "Come inside whenever you like. That's free too.",
 ]
-during = "It is still grass. I sat on it. It is wet. Why is it wet?"
+during = "The grass here is always damp. I don't understand how anything stays dry up here."
 steps = [
   ["?hearth:ember:1 give minecraft:blackstone,minecraft:polished_blackstone,minecraft:polished_blackstone_bricks 48 isk | Bring Isk 48 blackstone"],
-  ["build ember 1 | The black walls (tap or use the site to help)", "?hearth:ember:2 give #minecraft:planks 24 isk | Bring Isk 24 planks for the roof", "?hearth:ember:2 give minecraft:gold_ingot 9 isk | Bring Isk 9 gold, so that it looks like somebody lives there"],
-  ["build ember 2 | The roof (tap or use the site to help)"],
+  ["build ember 1 | Raise the blackstone walls (tap or use the site to help)", "?hearth:ember:2 give #minecraft:planks 24 isk | Bring Isk 24 planks for the roof", "?hearth:ember:2 give minecraft:gold_ingot 9 isk | Bring Isk 9 gold ingots for the trim"],
+  ["build ember 2 | Finish the roof (tap or use the site to help)"],
 ]
-say.voice1 = ["Isk knocks on every block with her knuckle and listens before she puts it in. Two of them she sends back."]
+say.voice1 = ["Isk taps each stone with her knuckles and listens for cracks before setting it in place. Two of them she sets aside."]
 done = [
-  "It has a door. I shut it. Then I was alone, so I opened it. Then I shut it. It is a very good door.",
-  "At home the wall belongs to whoever is behind it longest. So you will have to visit, or it is only mine.",
+  "It has a solid door. I shut it, stood in the quiet for a minute, and opened it again just to test the latch. Good work.",
+  "Where I grew up, a wall belongs to the people who stand behind it together. Stop by now and then, so it's not just mine.",
 ]
 reward = ["minecraft:gold_ingot 12", "minecraft:emerald 10", "xp 350"]
 
@@ -284,18 +284,18 @@ giver = "isk"
 after = ["ember"]
 needs = ["caldera", "caldera:volcano"]
 minutes = 60
-about = "Isk says one of the roads down there goes up, and comes out on top of a mountain. She'd like to know if it's true."
+about = "Isk heard an old story that one road from below rises straight through a mountain to the open sky. She wants to know if it's real."
 offer = [
-  "Down there the fire has a ceiling. You live under it, you know it. Up here I looked for it. Your ground is cold. I put my ear on it. The man with the hammer laughed. He does not laugh, so it was nice for him.",
-  "But there is a mountain that is open. Grandmother Tusk told it to the small ones. One road goes UP, and at the top the fire looks at the sky. I want to know if this is true. You go. You look over the edge. Do not fall in. I would have to explain it.",
+  "Below, the fire always has a roof over it. Up here the ground is cold. I pressed my ear to the dirt yesterday and Brannoc actually laughed at me.",
+  "Still, Grandmother Tusk used to tell the young ones about a hollow mountain where the fire rises straight up and looks at the sky. Go see if it's true. Look over the rim, and keep your footing; I don't want to explain to Maren if you slip.",
 ]
-yes = "I'll look over the edge"
-during = "Is it warm, the ground? When it is warm you are close. When it shakes you are too close."
-steps = [["find caldera:volcano | Find a mountain with fire in it", "adv caldera:rim | Stand at the edge of its crater"]]
-say.voice1 = ["Far down, something turns over in its sleep. The stones under your boots are warm, like a stove that somebody let go out an hour ago."]
+yes = "I'll check the crater"
+during = "When the stone warms through your boots, you're getting close. When it trembles, step back."
+steps = [["find caldera:volcano | Find a volcano", "adv caldera:rim | Stand at the edge of its crater"]]
+say.voice1 = ["Deep inside the crater, molten rock shifts with a dull rumble. The stones under your boots hold heat like a banked stove."]
 done = [
-  "So it is true. And it looked up? It saw the sky? ...Good. I thought it was only me that came up and stayed.",
-  "I tell you what she said at the end. She said, when it is tired of looking, it shouts. Then you run. She did a very good shout. All the small ones cried.",
+  "So it is real. Fire from down there, open to the sky. I'm glad. I thought I was the only thing that came up and stayed.",
+  "Grandmother ended that story by saying that when the mountain gets tired of looking at the sky, it roars, and then you run. She used to roar at the end and make all the little ones scatter.",
 ]
 reward = ["potion long_fire_resistance 2", "minecraft:netherite_scrap 2", "minecraft:emerald 12", "xp 450"]
 
@@ -312,7 +312,7 @@ things = [
   "item:minecraft:netherite_scrap 0.4 0 0.1",
 ]
 title = "A pair of gloves"
-pages = ["Iron, once. They've melted into each other, palms up, the way you'd hold water.\n\nOr a bird. Or something somebody gave you to look after."]
+pages = ["Iron gauntlets, melted together at the edges, palms cupped upward, the way you hold water, or something small you were asked to keep safe."]
 
 [[show]]
 id = "swimming_word"
@@ -335,7 +335,7 @@ from = "slagbeast@2"
 at = "here"
 things = ["item:minecraft:light_gray_shulker_box 0 0.18 0"]
 title = "A small tin box"
-pages = ["Somebody has scratched a tune into the lid, just the beats of it:\n\n--- - -\n--- - -\n--- - -\n\nThe box is empty. It smells a bit of apples."]
+pages = ["The rhythm of a tune is scratched into the lid:\n\n--- - -\n--- - -\n--- - -\n\nThe box is empty, with a faint scent of apples still inside."]
 glow = "minecraft:note"
 
 [[show]]
@@ -345,7 +345,7 @@ at = "emberdeep:lanternhold"
 until = "never"
 or = "here"
 wall = [
-  "STILL OUT",
+  "Still out",
   "Hobb, 3 years",
   "Marit + the dog, 7 years",
   "old Teun, 11 years",
@@ -366,8 +366,8 @@ shift = [2.3, 0.0, -1.9]
 things = ["minecraft:lectern[facing={front},has_book=true]"]
 title = "The book"
 pages = [
-  "§oMaren's book. Everybody goes in it.§r\n\nMaren. Me. In case.\n\nNell. The inn. Talks.\n\nBrannoc. Smith. Ask him twice.\n\nTobin. Runs. Fell off a chair. Fine.",
-  "{name}. Came up the road.\n\nReal, I checked.",
+  "§oMaren's ledger. Everyone in the Hearth goes in it.§r\n\nMaren. Keeper.\n\nNell. Runs the inn.\n\nBrannoc. Blacksmith. Quiet, ask twice.\n\nTobin. Courier. Sprained ankle on Tuesday, healing fine.",
+  "{name}. Walked in from the hill road.\n\nStayed by the fire.",
 ]
 
 [[show]]
@@ -379,8 +379,8 @@ shift = [2.3, 0.0, -1.9]
 things = ["minecraft:lectern[facing={front},has_book=true]"]
 title = "The book"
 pages = [
-  "Maren. Me. In case.\nNell. The inn. Talks.\nBrannoc. Smith. Ask him twice.\nTobin. Off the roof this time. Fine.\n{name}. Real, I checked.",
-  "Wren. Won't come in when it rains. Leave the door open.\nAldous. Buries people. Awful tea.\nOrla. Bang bang bang.\nCorvin. Books. Says a name at night, didn't catch it.\n\nOsric. Did a good crust (N. says put that).",
+  "Maren. Keeper.\nNell. Runs the inn.\nBrannoc. Blacksmith.\nTobin. Courier. Fell off the eaves, still fine.\n{name}. Still here.",
+  "Wren. Scout. Prefers the door left unlatched in rain.\nAldous. Tends the graves. Terrible tea.\nOrla. Engineer. Always hammering.\nCorvin. Archivist. Talks in his sleep.\n\nOsric. Made a good crust (per Nell).",
 ]
 
 [[show]]
@@ -392,8 +392,8 @@ shift = [2.3, 0.0, -1.9]
 things = ["minecraft:lectern[facing={front},has_book=true]"]
 title = "The book"
 pages = [
-  "Maren. Me. In case.\nNell. The inn. Talks.\nBrannoc. Smith. Danced!!\nTobin. Fine.\n{name}. Real, I checked.",
-  "Wren. Leave the door open.\nAldous. Awful tea.\nOrla. Bang bang bang.\nCorvin.\nInes. Hide the good cups.\nMister Pickle (O. insists).\nOsric. Did a good crust.",
+  "Maren. Keeper.\nNell. Runs the inn.\nBrannoc. Blacksmith. Actually danced.\nTobin. Courier.\n{name}. Still here.",
+  "Wren. Leave the door unlatched.\nAldous. Tends the graves.\nOrla. Engineer.\nCorvin.\nInes. Airship captain.\nMister Pickle (Orla insisted).\nOsric. Good crust.",
   "Isk.\n\nNo charge.",
 ]
 
@@ -406,4 +406,4 @@ shift = [-1.5, 0.0, 1.2]
 things = ["minecraft:magma_block*0.4", "item:minecraft:leather_boots 0 0.42 0"]
 glow = "minecraft:smoke"
 title = "A warm stone"
-pages = ["You brought it down in your pocket and forgot about it.\n\nSomebody has put a pair of wet boots on it to dry. They are Tobin's. They are always Tobin's."]
+pages = ["A chunk of volcanic rock you carried back and set by the door.\n\nSomeone has left a pair of soaked boots on it to dry. Tobin's, judging by the mud."]

@@ -77,8 +77,8 @@ fn tell(world: World) {
     }
     match world {
         World::Same => {}
-        World::New => info!("this is a new world: what was saved about the one before is set aside, and comes back with it"),
-        World::Back => info!("this world was here before: what was saved about it is back"),
+        World::New => info!("New world detected; previous world data has been archived."),
+        World::Back => info!("Recognized previous world; restored its saved data."),
     }
 }
 

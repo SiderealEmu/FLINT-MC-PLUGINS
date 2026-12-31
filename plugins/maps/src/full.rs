@@ -259,7 +259,7 @@ impl Maps {
         }
         let dim = dim_index(p.location.dimension).filter(|_| self.render.draws(p.location.dimension));
         let Some(dim) = dim.or_else(|| (0..DIMENSIONS.len() as u8).find(|d| self.render.draws(DIMENSIONS[*d as usize].0))) else {
-            return p.send_message("No world is drawn on this server");
+            return p.send_message("No worlds are enabled for map rendering on this server.");
         };
         // Whoever steers something goes on steering it: for them only the look moves the map.
         let held = server::vehicle(p.id).is_none();
@@ -453,7 +453,7 @@ impl Maps {
         let Some(v) = self.visitors.get(&p.id) else { return Vec::new() };
         let of = |m: &Marker, own: Option<&String>| Sign { name: m.name.clone(), x: m.x, z: m.z, color: markers::color(&m.color).unwrap_or([255; 3]), icon: Some(m.icon.clone()), own: own.cloned() };
         let mut out: Vec<Sign> = v.waypoints.iter().filter(|m| m.1.world == world).map(|(k, m)| of(m, Some(k))).collect();
-        out.extend(v.choice.death.iter().filter(|d| d.0 == world).map(|(_, x, _, z)| Sign { name: "You died here".into(), x: *x, z: *z, color: [0xf2; 3], icon: Some("skull".into()), own: None }));
+        out.extend(v.choice.death.iter().filter(|d| d.0 == world).map(|(_, x, _, z)| Sign { name: "Death Point".into(), x: *x, z: *z, color: [0xf2; 3], icon: Some("skull".into()), own: None }));
         out.extend(self.markers.only_for(&p.uuid).filter(|m| m.world == world).map(|m| of(m, None)));
         out.extend(self.markers.all().filter(|m| m.world == world).map(|m| of(m, None)));
         if self.cfg.minimap.players {
@@ -538,27 +538,27 @@ impl Maps {
         let (x, z) = (f.place.x.floor() as i32, f.place.z.floor() as i32);
         let mut all = Vec::new();
         if let Some((name, key)) = near {
-            all.push((Card::new(&icon("tag"), "Change it").tone(Tone::Gold).about(&format!("§7{name}: its name, colour and sign, or take it away")), Act::Edit(key)));
+            all.push((Card::new(&icon("tag"), "Edit Waypoint").tone(Tone::Gold).about(&format!("§7Edit or delete {name}")), Act::Edit(key)));
         }
-        all.push((Card::new(&icon("plus"), "Waypoint").tone(Tone::Green).about(&format!("§7A new one in the middle of the map, at {x} {z}")), Act::New));
-        all.push((Card::new(&icon("list"), "Places").about("§7Your waypoints and the server's places. Choose one to see it"), Act::Places));
-        all.push((Card::new(&icon("home"), "Where I am").about("§7Back to the middle of things: you"), Act::Me));
-        all.push((Card::new(&icon("compass"), "Worlds").about("§7Another world, or the caves"), Act::Worlds));
-        all.push((Card::new(&icon("find"), "Nearer").about("§7Turning to another hotbar slot does it too"), Act::Zoom(-1)));
-        all.push((Card::new(&icon("eye"), "Farther").about("§7Turning to another hotbar slot does it too"), Act::Zoom(1)));
-        all.push((Card::new(&icon("gear"), "Small map").about("§7Settings of the minimap"), Act::Small));
+        all.push((Card::new(&icon("plus"), "New Waypoint").tone(Tone::Green).about(&format!("§7Add a waypoint at {x}, {z}")), Act::New));
+        all.push((Card::new(&icon("list"), "Markers").about("§7Jump to a waypoint or server marker"), Act::Places));
+        all.push((Card::new(&icon("home"), "Center on Me").about("§7Return to your current position"), Act::Me));
+        all.push((Card::new(&icon("compass"), "Dimensions").about("§7Switch dimension or cave view"), Act::Worlds));
+        all.push((Card::new(&icon("find"), "Zoom In").about("§7Or switch hotbar slots"), Act::Zoom(-1)));
+        all.push((Card::new(&icon("eye"), "Zoom Out").about("§7Or switch hotbar slots"), Act::Zoom(1)));
+        all.push((Card::new(&icon("gear"), "Minimap").about("§7Configure minimap settings"), Act::Small));
         if p.edition == Edition::Bedrock {
-            let (name, about) = if self.large(p.id) { ("Smaller", "§7A map that fits on phones") } else { ("Larger", "§7A map that fills a television") };
+            let (name, about) = if self.large(p.id) { ("Compact Size", "§7Sized for smaller screens") } else { ("Large Size", "§7Sized for TVs and monitors") };
             all.push((Card::new(&icon("sort"), name).about(about), Act::Large));
         }
         if server::web_address().is_some() || !self.cfg.public_url.is_empty() {
-            all.push((Card::new(&icon("book"), "Web map").about("§7Its address, for your browser"), Act::Web));
+            all.push((Card::new(&icon("book"), "Web Map").about("§7Show the web map link in chat"), Act::Web));
         }
         let mut panel = Panel::new("Map", Body::Text(String::new()));
         let mut acts = HashMap::new();
         acts.extend(all.iter().enumerate().map(|(n, a)| (Press::Card(n), a.1.clone())));
         panel.body = Body::Wide(all.into_iter().map(|a| a.0).collect());
-        panel.foot = vec![Some(Card::new(&icon("left"), "Back to the map")), Some(Card::new(&icon("close"), "Close the map").tone(Tone::Red))];
+        panel.foot = vec![Some(Card::new(&icon("left"), "Back")), Some(Card::new(&icon("close"), "Close Map").tone(Tone::Red))];
         acts.extend([(Press::Foot(0), Act::Back), (Press::Foot(1), Act::Close)]);
         self.show_over(p, panel, acts);
     }
@@ -572,7 +572,7 @@ impl Maps {
         all.sort_by(|(a, s), (b, t)| t.own.is_some().cmp(&s.own.is_some()).then(far(*a, s).total_cmp(&far(*b, t))));
         all.truncate(200);
         let rows = all.iter().map(|(d, s)| {
-            let way = if *d == here.0 { format!("{} blocks from the middle", far(*d, s) as i64) } else { DIMENSIONS[*d as usize].2.into() };
+            let way = if *d == here.0 { format!("{} blocks away", far(*d, s) as i64) } else { DIMENSIONS[*d as usize].2.into() };
             let icon = match (&s.icon, s.own.is_some()) {
                 (None, _) => "people",
                 (_, true) => "tag",
@@ -580,8 +580,8 @@ impl Maps {
             };
             Card::new(&format!("flint_panels:{icon}"), &s.name).value(&format!("{} {}   {way}", s.x, s.z))
         });
-        let mut panel = Panel::new("Places", Body::Rows(rows.collect()));
-        panel.note = if all.is_empty() { "§7None yet. Waypoint in the menu makes one".into() } else { "§7Choose one to see it on the map".into() };
+        let mut panel = Panel::new("Markers", Body::Rows(rows.collect()));
+        panel.note = if all.is_empty() { "§7No markers yet. Use New Waypoint to add one.".into() } else { "§7Select a marker to center the map on it".into() };
         panel.foot = vec![Some(Card::new("flint_panels:left", "Back"))];
         let mut acts: HashMap<Press, Act> = all.iter().enumerate().map(|(n, (d, s))| (Press::Card(n), Act::Go(*d, s.x, s.z))).collect();
         acts.insert(Press::Foot(0), Act::Menu);
@@ -600,7 +600,7 @@ impl Maps {
             }
         }
         let acts = all.iter().enumerate().map(|(n, a)| (Press::Card(n), a.1.clone())).chain([(Press::Foot(0), Act::Menu)]).collect();
-        let mut panel = Panel::new("Worlds", Body::Wide(all.into_iter().map(|a| a.0).collect()));
+        let mut panel = Panel::new("Dimensions", Body::Wide(all.into_iter().map(|a| a.0).collect()));
         panel.foot = vec![Some(Card::new("flint_panels:left", "Back"))];
         self.show_over(p, panel, acts);
     }
@@ -648,7 +648,7 @@ impl Maps {
                 self.close_full(p.id);
                 let url = &self.cfg.public_url;
                 let port = server::web_address().and_then(|a| Some(a.rsplit(':').next()?.to_string())).unwrap_or_default();
-                p.send_message(&if url.is_empty() { format!("The web map is at this server's address, port {port}") } else { format!("The web map: §b{url}") });
+                p.send_message(&if url.is_empty() { format!("Web map (port {port}): http://<server-address>:{port}") } else { format!("Web map: §b{url}") });
             }
             Act::Large => {
                 let large = !self.large(p.id);
@@ -686,9 +686,9 @@ impl Maps {
         let dye = markers::COLORS.iter().position(|c| c.1 == color).unwrap_or(0) as u32;
         let sign = markers::ICONS.iter().position(|i| *i == icon).unwrap_or(0) as u32;
         let edit = matches!(what, Asked::Edit(_));
-        let mut form = Form::input(if edit { "Waypoint" } else { "New waypoint" }).text("Name", "My base", name).dropdown("Colour", &colors, dye).dropdown("Sign", &markers::ICONS, sign);
+        let mut form = Form::input(if edit { "Edit Waypoint" } else { "New Waypoint" }).text("Name", "My Base", name).dropdown("Color", &colors, dye).dropdown("Icon", &markers::ICONS, sign);
         if edit {
-            form = form.toggle("Take it off the map", false);
+            form = form.toggle("Delete waypoint", false);
         }
         match panels::show_form(p, &form.submit("Save")) {
             Ok(n) => {
@@ -726,9 +726,9 @@ impl Maps {
         };
         let taken = v.waypoints.contains_key(&markers::key(name)) && old.as_ref().is_none_or(|m| markers::key(&m.name) != markers::key(name));
         let told = if name.is_empty() || name.chars().count() > 48 {
-            Err("A name has 1 to 48 letters".into())
+            Err("Name must be 1 to 48 characters".into())
         } else if taken {
-            Err(format!("You have a waypoint {name} already"))
+            Err(format!("You already have a waypoint named \"{name}\""))
         } else {
             let color = markers::COLORS.get(*dye as usize).unwrap_or(&markers::COLORS[0]).1;
             let icon = markers::ICONS.get(*sign as usize).unwrap_or(&"pin").to_string();

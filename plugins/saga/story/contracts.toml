@@ -3,176 +3,176 @@
 [[contract]]
 id = "wood"
 title = "Firewood"
-about = "We're out of wood. I mean there's SOME wood but Nell's looking at the bench."
+about = "The hearth woodpile is down to scraps and Nell needs logs for the kitchen stove. Sixty-four logs, any timber."
 task = "give #minecraft:logs 64 tobin | Bring Tobin 64 logs"
 reward = ["minecraft:emerald 4", "money 40", "xp 30"]
 [[contract]]
 id = "iron"
 title = "Nails and Hinges"
-about = "Brannoc wants iron. I said how much and he went 'Hnh.' So I counted the hooks. It's 24."
+about = "Brannoc is running low on bar iron for nails, hinges, and gate repairs. Drop 24 ingots at the board for the forge."
 task = "give minecraft:iron_ingot 24 tobin | Bring Tobin 24 iron ingots"
 reward = ["minecraft:emerald 8", "money 80", "xp 50"]
 [[contract]]
 id = "fish"
-title = "Friday"
-about = "Nell says it's Friday. I don't know how she knows. Anyway, fish."
+title = "Friday Catch"
+about = "Nell wants fresh cod or salmon for Friday's stew pot. Bring ten fish before supper."
 task = "give minecraft:cod,minecraft:salmon 10 tobin | Bring Tobin 10 fish"
 reward = ["minecraft:emerald 5", "money 60", "skill fishing 200", "xp 40"]
 [[contract]]
 id = "dead"
 title = "Night Walkers"
-about = "There's loads by the road at night. Can you do 20? Aldous says be nice about it."
+about = "Too many undead are crowding the trade road after dusk. Clear out twenty of them so travelers can pass safely."
 task = "kill dead 20 | Lay 20 of the dead to rest"
 reward = ["minecraft:emerald 6", "money 80", "xp 60"]
 after = "faces"
 [[contract]]
 id = "creepers"
-title = "The Green Ones"
-about = "I don't think they're even dead?? I think that's just what they're like. 6 please."
-task = "kill minecraft:creeper 6 | Beat 6 creepers"
+title = "Creepers on the Ridge"
+about = "Creepers have been drifting close to the pasture fences and damaging the stonework. Clear out six from the surrounding hills."
+task = "kill minecraft:creeper 6 | Defeat 6 creepers"
 reward = ["minecraft:gunpowder 16", "minecraft:emerald 6", "money 80", "xp 60"]
 after = "faces"
 [[contract]]
 id = "spiders"
-title = "Legs"
-about = "15 of them. That's 120 legs. I wish I hadn't worked that out."
-task = "kill minecraft:spider,minecraft:cave_spider 15 | Beat 15 spiders"
+title = "Spiders Along the Trail"
+about = "Spiders have been nesting in the brush along the treeline and under the culvert. Thin them out—fifteen should keep the path clear."
+task = "kill minecraft:spider,minecraft:cave_spider 15 | Defeat 15 spiders"
 reward = ["minecraft:string 16", "minecraft:emerald 6", "money 70", "xp 60"]
 after = "faces"
 [[contract]]
 id = "ribbons"
 title = "For Brother Aldous"
-about = "This one's for Aldous but he doesn't know I put it up. 8 ribbons. Don't say it was me. (Tobin)"
+about = "Brother Aldous is running short on ribbons for the memorial posts and won't ask for help himself. Bring him eight."
 task = "give saga:name_ribbon 8 aldous | Bring Aldous 8 name ribbons"
 reward = ["minecraft:emerald 10", "money 100", "xp 80"]
 after = "ribbons"
 [[contract]]
 id = "bread"
 title = "Bread for the Road"
-about = "I'm off on my round, 3 days, maybe 5, depends if I get lost. So, um, lots of bread."
-task = "give minecraft:bread 16 tobin | Bring Tobin 16 bread"
+about = "Heading out on a four-day delivery loop past the ridge. Looking to buy sixteen loaves of travel bread before I leave."
+task = "give minecraft:bread 16 tobin | Bring Tobin 16 loaves of bread"
 reward = ["minecraft:emerald 5", "money 50", "xp 30"]
 [[contract]]
 id = "ore"
-title = "Shiny Things"
-about = "Orla wants redstone and somebody wants lapis and I'm the one who's got to carry it."
+title = "Redstone and Lapis"
+about = "Orla needs redstone dust for her workshop circuits and the enchanting bench is short on lapis. Forty-eight of either."
 task = "give minecraft:redstone,minecraft:lapis_lazuli 48 tobin | Bring Tobin 48 redstone or lapis"
 reward = ["minecraft:emerald 10", "money 120", "skill mining 300", "xp 80"]
 after = "belts"
 [[contract]]
 id = "alloy"
-title = "Grey Stuff"
-about = "24 of the grey stuff for Orla. She says it's got a name and I should use it."
+title = "Andesite Alloy"
+about = "Orla put in an order for twenty-four bars of andesite alloy for shaft and gear repairs. Leave them with me."
 task = "?create give create:andesite_alloy 24 tobin | Bring Tobin 24 andesite alloy"
 reward = ["create:brass_ingot 2", "minecraft:emerald 8", "money 100", "xp 80"]
 after = "andesite"
 [[contract]]
 id = "star"
-title = "One with a Star"
-about = "BIG. By the road. Star over its head. I ran. Paid when you come back, so come back!"
-task = "kill starred 1 | Beat one of the dead with a star"
+title = "Starred Bounty"
+about = "Spotted one of the stronger undead—the kind marked by a star—prowling the outer road. Good pay for anyone who puts it down."
+task = "kill starred 1 | Defeat a starred undead"
 reward = ["minecraft:diamond 3", "minecraft:emerald 12", "money 250", "xp 250"]
 after = "the_star"
 [[contract]]
 id = "hushed"
 title = "Shapes in the Grass"
-about = "The ones with no face. 12. I couldn't think of a joke."
-task = "kill saga:hushed,saga:hushed_archer,saga:herald 12 | Beat 12 of the Hushed"
+about = "Groups of the Hushed have been gathering along the ridge. Drive back twelve of them before they move closer to the Hearth."
+task = "kill saga:hushed,saga:hushed_archer,saga:herald 12 | Defeat 12 of the Hushed"
 reward = ["minecraft:diamond 2", "minecraft:emerald 10", "money 150", "xp 150"]
 after = "first_word"
 [[contract]]
 id = "flight"
 title = "Air Mail"
-about = "I tied a letter to your ship. It isn't to anyone. I just want it to go somewhere."
+about = "Ines wants wind readings along the high routes, and I tied a parcel pouch to the rigging. Fly 1,500 blocks and log the run."
 task = "did skywright:flew 1500 | Fly 1500 blocks by airship"
 reward = ["minecraft:coal_block 4", "minecraft:emerald 10", "money 150", "xp 120"]
 after = "maiden_flight"
 [[contract]]
 id = "blaze"
-title = "Matches"
-about = "Isk calls these matches. They're taller than me!! 8 please."
+title = "Blaze Rods"
+about = "Isk and Orla both need blaze rods for furnace heat and brewing fuel. Eight rods, paid in gold."
 task = "give minecraft:blaze_rod 8 tobin | Bring Tobin 8 blaze rods"
 reward = ["minecraft:gold_ingot 12", "minecraft:emerald 10", "money 150", "xp 120"]
 after = "burner"
 [[contract]]
 id = "strong"
-title = "News from Below"
-about = "Isk says there's a really strong one down there and she'd do it but there's soup."
-task = "kill elite 1 | Beat one of the strong ones of the Nether"
+title = "Nether Bounty"
+about = "Isk says one of the stronger Nether creatures has been stalking near the portal roads. Take one down to keep the crossing safe."
+task = "kill elite 1 | Defeat a powerful Nether foe"
 reward = ["minecraft:gold_ingot 16", "emberdeep:ember_shard 1", "emberdeep:rime_shard 1", "money 250", "xp 250"]
 after = "deep_heat"
 [[contract]]
 id = "young"
-title = "New Arrivals"
-about = "The road looks a bit empty. Could we have some more sheep on it? I don't know, I just like them."
+title = "New Livestock"
+about = "Our pastures are looking sparse after the past few seasons. Breed and raise five young farm animals to help rebuild the herds."
 task = "breed 5 | Raise 5 young animals"
 reward = ["minecraft:emerald 6", "money 60", "skill taming 300", "xp 50"]
 [[contract]]
 id = "lands"
-title = "A Long Walk"
-about = "Go and look at 5 places and tell me what they're like! It's for the map. (It's for me.)"
-task = "biomes 5 | Walk through 5 lands"
+title = "Survey the Frontier"
+about = "Working on a fresh regional chart and half the borderlands are blank. Travel through five distinct regions and bring back notes."
+task = "biomes 5 | Explore 5 regions"
 reward = ["minecraft:emerald 8", "money 90", "xp 80"]
 [[contract]]
 id = "stone"
-title = "Another Stone"
-about = "Find another stone! I've got a whole tin of pins and only stuck in about four."
-task = "stones 1 | Find another waystone"
+title = "Unmarked Waystone"
+about = "Looking to add another confirmed waystone to the village map so travelers have a safer route home."
+task = "stones 1 | Discover another waystone"
 reward = ["waystones:warp_scroll 1", "minecraft:emerald 8", "money 100", "xp 80"]
 after = "the_stone"
 [[contract]]
 id = "greens"
-title = "Something Green"
-about = "Nell says anything but carrots. She said it LOUD. 12 of whatever, please, quick."
-task = "give homegrown:lettuce,homegrown:strawberry,homegrown:onion,homegrown:rice,homegrown:flax,homegrown:tomato,homegrown:cucumber,homegrown:chili,homegrown:corn,homegrown:eggplant,homegrown:grapes,homegrown:cabbage,homegrown:leek,homegrown:kale,homegrown:coffee_cherries 12 tobin | Bring Tobin 12 vegetables or fruits of the new sorts"
+title = "Fresh Produce"
+about = "Nell says everyone is tired of plain stew and root vegetables. Bring twelve fresh crops from the garden—greens, tomatoes, berries, anything crisp."
+task = "give homegrown:lettuce,homegrown:strawberry,homegrown:onion,homegrown:rice,homegrown:flax,homegrown:tomato,homegrown:cucumber,homegrown:chili,homegrown:corn,homegrown:eggplant,homegrown:grapes,homegrown:cabbage,homegrown:leek,homegrown:kale,homegrown:coffee_cherries 12 tobin | Bring Tobin 12 fresh garden crops"
 reward = ["homegrown:compost 6", "minecraft:emerald 7", "money 80", "xp 50"]
 after = "garden"
 [[contract]]
 id = "wet"
-title = "How Wet Is It"
-about = "Ines wants to know what the big black one's doing. You just go and stand in it and tell me. I'd bring a hat."
-task = "weather thunderstorm,downpour,hail,blizzard,sandstorm,windstorm | Go and stand in a storm"
+title = "Storm Watch"
+about = "Ines wants firsthand weather notes on the heavy squalls rolling through before scheduling flights. Head out in a storm and report back."
+task = "weather thunderstorm,downpour,hail,blizzard,sandstorm,windstorm | Observe a severe storm"
 reward = ["minecraft:emerald 7", "money 80", "xp 60"]
 after = "weather_eye"
 [[contract]]
 id = "new_legs"
-title = "The Moss Is Moving"
-about = "It's not moss. It is NOT moss. 8 of those please, the mossy ones or the glowy ones, I don't mind."
-task = "kill uniquemobs:mosscrawl,uniquemobs:glowspin,uniquemobs:dunestalk,uniquemobs:rimecrawl,uniquemobs:weaverling 8 | Beat 8 of the new spiders"
+title = "Lurkers in the Brush"
+about = "Strange spiders—moss-backed and glowing ones—have been ambushing travelers off the main trails. Clear out eight of them."
+task = "kill uniquemobs:mosscrawl,uniquemobs:glowspin,uniquemobs:dunestalk,uniquemobs:rimecrawl,uniquemobs:weaverling 8 | Defeat 8 rare spiders"
 reward = ["minecraft:string 16", "minecraft:emerald 8", "money 90", "xp 80"]
 after = "s_new_legs"
 [[contract]]
 id = "fuses"
-title = "Creepers, but Worse"
-about = "One's got ice on it and one's got LIGHTNING in it. 3. I'd understand if it was 2."
-task = "kill uniquemobs:briarfuse,uniquemobs:rimefuse,uniquemobs:emberfuse,uniquemobs:stormfuse,uniquemobs:splitfuse 3 | Beat 3 of the new creepers"
+title = "Volatile Creepers"
+about = "Scouts reported frost and storm creepers drifting near the outer camps. Take down three before one gets close to a timber roof."
+task = "kill uniquemobs:briarfuse,uniquemobs:rimefuse,uniquemobs:emberfuse,uniquemobs:stormfuse,uniquemobs:splitfuse 3 | Defeat 3 rare creepers"
 reward = ["minecraft:gunpowder 24", "minecraft:emerald 9", "money 100", "xp 90"]
 after = "s_new_legs"
 [[contract]]
 id = "market_day"
 title = "Market Day"
-about = "Can you go and swap some stuff with people? In a village? Just so they know we're nice."
-task = "?townsfolk trade 5 | Trade 5 times with people you meet"
+about = "Good relations with neighboring settlements keep the roads open. Visit a nearby village and complete five fair trades."
+task = "?townsfolk trade 5 | Complete 5 trades with villagers"
 reward = ["minecraft:emerald 8", "money 80", "xp 60"]
 after = "forty_villages"
 [[contract]]
 id = "camp"
-title = "Crossbows"
-about = "They took a man's donkey. It's come back, but still. 6 of them."
-task = "?townsfolk kill minecraft:pillager,minecraft:vindicator 6 | Beat 6 pillagers or vindicators"
+title = "Raiders on the Road"
+about = "A raiding party ran off a farmer's pack donkey down the valley yesterday. Drive off six pillagers or vindicators from the area."
+task = "?townsfolk kill minecraft:pillager,minecraft:vindicator 6 | Defeat 6 pillagers or vindicators"
 reward = ["minecraft:arrow 32", "minecraft:emerald 9", "money 110", "xp 90"]
 after = "s_neighbors"
 [[contract]]
 id = "cartridges"
-title = "Paper and Bang"
-about = "Brannoc needs those little paper things. 16. He says don't smoke near me while I'm carrying them. I don't even smoke!"
+title = "Paper Cartridges"
+about = "Brannoc needs sixteen rolled paper cartridges for the watch locker. Keep them dry and well away from open flame."
 task = "give powderkeg:paper_cartridge 16 tobin | Bring Tobin 16 paper cartridges"
 reward = ["minecraft:emerald 8", "money 90", "xp 60"]
 after = "s_musket"
 [[contract]]
 id = "morning_cup"
-title = "Maren Is Out of the Brown Stuff"
-about = "She's gone back to tea and she keeps SIGHING. 4 beans. Please. It's really loud, the sighing."
+title = "Coffee Beans"
+about = "Maren's coffee tin ran dry yesterday and she's been staring at the tea kettle all morning. Bring four roasted beans for the pot."
 task = "give homegrown:coffee_beans 4 tobin | Bring Tobin 4 roasted coffee beans"
 reward = ["minecraft:emerald 8", "money 90", "xp 60"]
 after = "s_coffee"

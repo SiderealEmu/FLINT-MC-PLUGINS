@@ -3,65 +3,61 @@
 use flint_plugin::prelude::*;
 use serde::Deserialize;
 
-pub const DEFAULT: &str = r#"# Maps: a minimap in the game and a map of the world for browsers.
+pub const DEFAULT: &str = r#"# Maps: in-game minimap and browser world map.
 #
-# The web map needs an address, which goes into the server's own flint.toml:
+# To enable the web map, bind a port in flint.toml:
 #
 #     [plugins.web]
 #     maps = "0.0.0.0:8123"
 #
-# Change something here, then: /plugins reload
+# Reload changes with: /plugins reload
 
-# The name over the web map.
-title = "World map"
-# The address players open, as /map tells it to them: "https://map.example.org". Left
-# empty, they are told the port of this server's address.
+# Title displayed in the web map header and browser tab.
+title = "World Map"
+# Public URL shown by /map web (e.g. "https://map.example.org").
+# If empty, players are shown the server's web port instead.
 public_url = ""
-# With the Waystones plugin beside this one: show its stones ("all", "global" or "none").
-# Private stones are never shown.
+# Waystones integration: show waystones on the map ("all", "global", or "none").
+# Private waystones are never shown.
 waystones = "all"
 
 [render]
-# How many milliseconds of every tick (50 ms) may go into drawing. More draws a new world
-# faster; 0 stops all drawing.
+# Render time budget per tick (50 ms) in milliseconds. Higher values render faster; 0 pauses rendering.
 budget_ms = 6
-# The same while land near a player is still missing on their minimap: this is what keeps up
-# with players who fly.
+# Render budget while chunks near a player are missing from their minimap.
 near_budget_ms = 15
-# How long after a change its part of the map is drawn again, in seconds. Changes in between
-# are drawn together.
+# Delay in seconds before re-rendering changed chunks (batches nearby edits together).
 delay_seconds = 4
-# The worlds that are drawn.
+# Dimensions to render.
 worlds = ["overworld", "the_nether", "the_end"]
-# Also draw the caves of the overworld, as a map of their own.
+# Also render an Overworld caves layer.
 caves = true
-# Draw the near land in 3D for browsers. This is most of the disk space the maps take: some
-# 1 to 3 MB for every 512 by 512 blocks.
+# Render nearby terrain in 3D for the web map (uses ~1-3 MB per 512x512 blocks).
 three_d = true
 
 [web]
-# Show players on the web map. Each can hide with /map hide.
+# Show online players on the web map. Players can hide themselves with /map hide.
 players = true
-# Never show players who sneak, are invisible, or are in spectator mode.
+# Hide players who are sneaking, invisible, or in Spectator mode.
 hide_sneaking = true
 hide_invisible = true
 hide_spectators = true
-# Show how much health players have.
+# Show player health bars on the web map.
 health = false
 
 [minimap]
 enabled = true
-# Whether players see it until they turn it off with /minimap.
+# Show the minimap by default until a player toggles it off with /minimap.
 on_at_first = true
-# How it looks until a player changes it: small, medium or large.
+# Default minimap size: small, medium, or large.
 size = "medium"
-# top-right, top-left or top.
+# Default screen position: top-right, top-left, or top.
 corner = "top-right"
-# How often it is drawn, in ticks (20 a second). It is only sent when it changed.
+# Update interval in ticks (20 ticks = 1 second). Only sent when changed.
 every_ticks = 5
-# Show the other players on it (those the web map would show).
+# Show other visible players on the minimap.
 players = true
-# Under ground, show the cave around the player in place of the land above.
+# Switch to cave view automatically when underground.
 caves = true
 "#;
 
@@ -111,7 +107,7 @@ pub struct Minimap {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { title: "World map".into(), public_url: String::new(), waystones: "all".into(), render: Default::default(), web: Default::default(), minimap: Default::default() }
+        Config { title: "World Map".into(), public_url: String::new(), waystones: "all".into(), render: Default::default(), web: Default::default(), minimap: Default::default() }
     }
 }
 
@@ -159,13 +155,13 @@ pub fn dim_named(name: &str) -> Option<Dimension> {
 pub fn parse(text: &str) -> Result<Config, String> {
     let c: Config = toml::from_str(text).map_err(|e| e.to_string())?;
     if let Some(w) = c.render.worlds.iter().find(|w| dim_named(w).is_none()) {
-        return Err(format!("render.worlds: there is no world \"{w}\" (overworld, the_nether, the_end)"));
+        return Err(format!("render.worlds: unknown world \"{w}\" (expected overworld, the_nether, or the_end)"));
     }
     if crate::minimap::Size::named(&c.minimap.size).is_none() {
-        return Err(format!("minimap.size: \"{}\" is not small, medium or large", c.minimap.size));
+        return Err(format!("minimap.size: invalid value \"{}\" (expected small, medium, or large)", c.minimap.size));
     }
     if crate::minimap::corner_named(&c.minimap.corner).is_none() {
-        return Err(format!("minimap.corner: \"{}\" is not top-right, top-left or top", c.minimap.corner));
+        return Err(format!("minimap.corner: invalid value \"{}\" (expected top-right, top-left, or top)", c.minimap.corner));
     }
     Ok(c)
 }

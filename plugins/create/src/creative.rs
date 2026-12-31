@@ -88,7 +88,7 @@ pub fn interact(player: &Player, held: &str, pos: BlockPos, here: &str) -> bool 
             let what = get(&k).and_then(|(_, w)| w);
             player.send_action_bar(&match what {
                 Some(w) => format!("§dCreative Crate§7: endless {}", nice(&w)),
-                None => "§dCreative Crate§7: use an item on it to choose what it gives".to_string(),
+                None => "§dCreative Crate§7: right-click with an item to set its supply".to_string(),
             });
             return true;
         }
@@ -121,7 +121,7 @@ pub fn interact(player: &Player, held: &str, pos: BlockPos, here: &str) -> bool 
     if held.is_empty() {
         player.send_action_bar(&match what {
             Some(w) => format!("§dCreative Fluid Tank§7: endless {}", nice(&w)),
-            None => "§dCreative Fluid Tank§7: use a bucket of something on it to choose its fluid".to_string(),
+            None => "§dCreative Fluid Tank§7: right-click with a bucket to set its fluid".to_string(),
         });
         return true;
     }

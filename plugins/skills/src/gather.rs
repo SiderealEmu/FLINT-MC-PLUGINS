@@ -490,7 +490,7 @@ impl Skills {
         let Some(tnt) = look_at(p, FUSE_RANGE, |s| base(s) == "tnt").filter(|at| self.allowed(p, *at, "tnt")) else { return false };
         let left = self.cooldown_left(p.id, Ability::BlastMining);
         if left > 0 {
-            p.send_action_bar(&format!("§cBlast Mining is tired: §e{left}s"));
+            p.send_action_bar(&format!("§cBlast Mining on cooldown: §e{left}s"));
             return true;
         }
         self.start_cooldown(p.id, Ability::BlastMining);

@@ -276,31 +276,31 @@ fn show_page(c: &mut Create, player: &Player, s: Screen) {
     let Some(a) = filter_in(player, s.slot) else { return };
     let back = Some(Card::new("flint_panels:left", "Back"));
     let rows: Vec<Card> = match &s.page {
-        Page::List => a.list.iter().map(|x| Card::new("flint_panels:tag", &describe(x)).value("Click to take it off")).collect(),
-        Page::Items(ids) => ids.iter().map(|id| Card::new("flint_panels:tag", &crate::assembly::title(id)).item(id).value("What it is")).collect(),
-        Page::Of(_, all) => all.iter().map(|x| Card::new("flint_panels:plus", &describe(&if s.invert { format!("!{x}") } else { x.clone() })).value("Click to add it")).collect(),
+        Page::List => a.list.iter().map(|x| Card::new("flint_panels:tag", &describe(x)).value("Click to remove")).collect(),
+        Page::Items(ids) => ids.iter().map(|id| Card::new("flint_panels:tag", &crate::assembly::title(id)).item(id).value("Inspect attributes")).collect(),
+        Page::Of(_, all) => all.iter().map(|x| Card::new("flint_panels:plus", &describe(&if s.invert { format!("!{x}") } else { x.clone() })).value("Click to add")).collect(),
     };
-    let mut panel = Panel::new("Attribute Filter", if rows.is_empty() && s.page == Page::List { Body::Text("It is empty. Add what the items that it lets through have in common.".into()) } else { Body::Rows(rows) });
-    panel.right = format!("{} of {MAX}", a.list.len());
+    let mut panel = Panel::new("Attribute Filter", if rows.is_empty() && s.page == Page::List { Body::Text("No attributes added yet. Add attributes to control which items pass through.".into()) } else { Body::Rows(rows) });
+    panel.right = format!("{} / {MAX}", a.list.len());
     match &s.page {
         Page::List => {
             let (word, about, tone) = match a.mode {
-                Mode::Any => ("Any of them", "Items pass that have any of these", Tone::Green),
-                Mode::All => ("All of them", "Items pass that have all of these", Tone::Green),
-                Mode::Deny => ("None of them", "Items pass that have none of these", Tone::Red),
+                Mode::Any => ("Match any", "Allow items matching any attribute", Tone::Green),
+                Mode::All => ("Match all", "Allow items matching all attributes", Tone::Green),
+                Mode::Deny => ("Match none", "Block items matching any attribute", Tone::Red),
             };
             panel.note = about.into();
             let add = Card::new("flint_panels:plus", "Add").tone(if a.list.len() < MAX { Tone::Gold } else { Tone::Dark });
-            panel.foot = vec![Some(Card::new("flint_panels:sort", word).tone(tone).about("Click to change it")), Some(add)];
+            panel.foot = vec![Some(Card::new("flint_panels:sort", word).tone(tone).about("Click to switch mode")), Some(add)];
         }
         Page::Items(_) => {
-            panel.note = "Pick an item that has it".into();
+            panel.note = "Pick an item to copy attributes from".into();
             panel.foot = vec![back];
         }
         Page::Of(id, _) => {
             panel.note = crate::assembly::title(id);
             let is = if s.invert { Card::new("flint_panels:minus", "Is not").tone(Tone::Red) } else { Card::new("flint_panels:plus", "Is").tone(Tone::Green) };
-            panel.foot = vec![back, Some(is.about("Click to turn it round"))];
+            panel.foot = vec![back, Some(is.about("Click to invert"))];
         }
     }
     match c.panels.show(player, panel) {

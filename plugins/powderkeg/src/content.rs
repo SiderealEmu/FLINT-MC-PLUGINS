@@ -75,7 +75,7 @@ fn blocks() -> Vec<CustomBlock> {
             // (The blast of another one does not break it: it goes off itself.)
             .blast_resistance(1200.0)
             .fireproof()
-            .item_traits(ItemTraits::default().description("§7Goes off by fire, a bullet, redstone or another blast.\n§7Louder than you think.")),
+            .item_traits(ItemTraits::default().description("§7Detonates from fire, bullets, redstone, or nearby blasts.\n§7Packs a bigger punch than you'd expect.")),
     );
     all.push(
         CustomBlock::new("powder_trail", "Powder Trail", png!("trail"))
@@ -85,7 +85,7 @@ fn blocks() -> Vec<CustomBlock> {
             .hardness(0.0)
             .fireproof()
             .item_texture(png!("trail"))
-            .item_traits(ItemTraits::default().description("§7Burns along to kegs, TNT and cannons.")),
+            .item_traits(ItemTraits::default().description("§7Burns along the ground to ignite kegs, TNT, and cannons.")),
     );
     all
 }
@@ -98,22 +98,22 @@ fn sounds() -> Vec<CustomSound> {
         };
     }
     vec![
-        s("pistol", ogg!("pistol1"), "A pistol fires", 80).or(ogg!("pistol2")),
-        s("musket", ogg!("musket1"), "A musket fires", 128).or(ogg!("musket2")),
-        s("blunderbuss", ogg!("blunderbuss1"), "A blunderbuss fires", 112).or(ogg!("blunderbuss2")),
-        s("cannon", ogg!("cannon1"), "A cannon fires", 256).or(ogg!("cannon2")),
-        s("mortar", ogg!("mortar"), "A mortar fires", 192),
-        s("swivel", ogg!("swivel"), "A swivel gun fires", 160),
-        s("rocket", ogg!("rocket"), "A rocket hisses", 96),
-        s("fuse", ogg!("fuse"), "A fuse burns", 20),
-        s("cock", ogg!("cock"), "A lock clicks", 14),
-        s("dry", ogg!("dry"), "A lock clicks in vain", 14),
-        s("ram", ogg!("ram"), "A ramrod scrapes", 14),
-        s("load", ogg!("load"), "Powder trickles", 14),
-        s("load_big", ogg!("load_big"), "A cannon is loaded", 20),
-        s("whizz", ogg!("whizz"), "A bullet whizzes past", 14),
-        s("hit", ogg!("hit"), "A bullet hits", 24),
-        s("crash", ogg!("crash"), "A cannonball crashes", 64),
+        s("pistol", ogg!("pistol1"), "Pistol fires", 80).or(ogg!("pistol2")),
+        s("musket", ogg!("musket1"), "Musket fires", 128).or(ogg!("musket2")),
+        s("blunderbuss", ogg!("blunderbuss1"), "Blunderbuss fires", 112).or(ogg!("blunderbuss2")),
+        s("cannon", ogg!("cannon1"), "Cannon fires", 256).or(ogg!("cannon2")),
+        s("mortar", ogg!("mortar"), "Mortar fires", 192),
+        s("swivel", ogg!("swivel"), "Swivel gun fires", 160),
+        s("rocket", ogg!("rocket"), "Rocket hisses", 96),
+        s("fuse", ogg!("fuse"), "Fuse burns", 20),
+        s("cock", ogg!("cock"), "Flintlock clicks", 14),
+        s("dry", ogg!("dry"), "Dry fire click", 14),
+        s("ram", ogg!("ram"), "Ramrod scrapes", 14),
+        s("load", ogg!("load"), "Gunpowder pours", 14),
+        s("load_big", ogg!("load_big"), "Cannon loads", 20),
+        s("whizz", ogg!("whizz"), "Bullet whizzes past", 14),
+        s("hit", ogg!("hit"), "Bullet impacts", 24),
+        s("crash", ogg!("crash"), "Cannonball impacts", 64),
     ]
 }
 

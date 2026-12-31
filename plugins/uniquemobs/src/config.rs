@@ -5,74 +5,69 @@ use serde::Deserialize;
 
 pub const FILE: &str = "/config.toml";
 
-pub const DEFAULT: &str = r#"# Unique Mobs. Chances are 0.0 (never) to 1.0 (always).
-# /uniquemobs reload reads this again; new custom heads need a server restart.
+pub const DEFAULT: &str = r#"# Unique Mobs configuration. Chances range from 0.0 (never) to 1.0 (always).
+# Run /uniquemobs reload to apply changes; new custom heads require a server restart.
 
 [looks]
-# How many zombies, skeletons and their kin get a face of their own, and clothes.
+# Chance for zombies, skeletons, and variants to spawn with custom faces and clothing.
 face_chance = 0.8
 clothes_chance = 0.6
-# The share of dressed mobs in a whole matching outfit (a cook, a builder, a prisoner).
+# Chance for a dressed mob to wear a matching themed outfit (cook, builder, prisoner, etc.).
 outfit_chance = 0.35
-# How likely each piece drops when a player kills the mob, for players to wear.
+# Chance for each worn piece to drop when killed by a player.
 drop_chance = 0.03
-# Custom heads: "a name = the head", where the head is its texture value, its texture link
-# or the long code at the end of that link, as head websites give them. The plugin fetches
-# each picture once into plugins/uniquemobs/faces/ and uses it from the next start on. For
-# that, flint.toml needs:
+# Custom heads: "name = texture", where texture is a base64 texture value, full texture URL,
+# or texture hash. Images are downloaded once into plugins/uniquemobs/faces/ and take effect
+# on the next restart. Requires network access in flint.toml:
 #     [plugins.network]
 #     uniquemobs = ["textures.minecraft.net"]
-# You can also put skin pictures (.png) into that folder yourself. Pictures in
-# faces/skeletons/ are for skeletons, the others for zombies.
+# You can also place .png skin files directly in that folder (faces/skeletons/ for skeletons).
 heads = [
 #    "old_wizard = http://textures.minecraft.net/texture/0123...",
 ]
-# The share of faces that are custom heads, once there are any.
+# Share of custom faces that use custom heads once any are available.
 custom_share = 0.5
 
 [bosses]
-# How many of the monsters that could be a mini-boss are one.
+# Base chance for an eligible mob to spawn as a mini-boss.
 chance = 0.015
-# How much likelier each 1000 blocks from the world's spawn make it (0.25: a quarter).
+# Multiplier added per 1,000 blocks from world spawn (0.25 = +25% per 1,000 blocks).
 chance_per_1000_blocks = 0.25
-# The share of tiers: Veteran, Elite, Nightmare.
+# Relative spawn weights for tiers: Veteran, Elite, Nightmare.
 tiers = [70, 24, 6]
-# At most this many in a dimension at once, and never two this close to each other.
+# Maximum active mini-bosses per dimension and minimum spacing (in blocks) between them.
 max_alive = 6
 spacing = 64
-# No mini-bosses during the world's first days, or near its spawn point.
+# Grace period (in Minecraft days) and safe radius around world spawn with no mini-bosses.
 grace_days = 1
 safe_radius = 48
-# Mobs from monster spawners can be mini-bosses too.
+# Allow mobs from monster spawners to become mini-bosses.
 from_spawners = false
-# Multiplies their health and damage.
+# Multiplier for mini-boss health and damage.
 strength = 1.0
-# Multiplies what they drop.
+# Multiplier for mini-boss loot drops and XP.
 loot = 1.0
-# Whether explosions of the Walking Bomb and of the creepers' kin break blocks.
+# Allow explosions from Walking Bombs and custom creepers to break blocks.
 break_blocks = false
-# A boss bar for players within this many blocks (0: none).
+# Distance in blocks at which players see a mini-boss's boss bar (0 disables bars).
 bar_range = 28
-# Tell everyone when a player beats a mini-boss of this tier or a higher one (4: never).
+# Broadcast a message when a player defeats a mini-boss of this tier or higher (4 disables).
 announce_from_tier = 2
 
 [creatures]
-# Creatures with shapes of their own, in place of some of the game's: the share of natural spiders,
-# of creepers, and of zombies and skeletons that is one of them.
+# Chance for natural spiders, creepers, and undead to be replaced by custom creature variants.
 spiders = 0.6
 creepers = 0.4
 undead = 0.08
-# The share of ordinary zombies and skeletons who know a trick: they call others, leap, hop away
-# or loose three arrows at once.
+# Chance for regular zombies and skeletons to gain a special combat behavior.
 tricks = 0.25
-# How many of the natural spiders are the Dread Weaver, a giant one with a boss's health. The rules of
-# [bosses] about distance, the first days, tiers, strength and loot count for it too.
+# Chance for a natural spider to spawn as a Dread Weaver boss (uses [bosses] distance/tier/loot rules).
 giant_spider = 0.004
-# Never two giants this close to each other.
+# Minimum spacing (in blocks) between Dread Weavers.
 giant_spacing = 300
-# Creatures that lie in wait: under ceilings, as a bush, in the ground.
+# Chance for eligible custom creatures to spawn hidden in ambush.
 ambush = 0.4
-# Creatures to leave out, such as ["splitfuse", "gravecrawl"].
+# Custom creature IDs to disable, e.g. ["splitfuse", "gravecrawl"].
 off = []
 "#;
 

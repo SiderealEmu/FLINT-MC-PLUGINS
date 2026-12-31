@@ -230,7 +230,7 @@ pub fn use_connector(c: &mut Create, player: &Player, k: Key) {
     let first = c.belt_first.get(&player.id).copied().filter(|f| f.0 == k.0 && shaft_axis(c, f).is_some());
     let Some(first) = first else {
         c.belt_first.insert(player.id, k);
-        server::send_action_bar(player.id, "§7Mechanical Belt: §fnow use it on another shaft");
+        server::send_action_bar(player.id, "§7Mechanical Belt: §fclick another shaft to connect");
         return;
     };
     if first == k {
@@ -253,7 +253,7 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
     let (a, b) = (first.1, second.1);
     let (x, y, z) = (b.x - a.x, b.y - a.y, b.z - a.z);
     if ((x * x + y * y + z * z) as f64) >= (MAX_LENGTH * MAX_LENGTH) as f64 {
-        return Err("too far apart");
+        return Err("shafts are too far apart");
     }
     let axis_of = |k: &Key| match c.parts.get(k).map(|e| e.part.orient) {
         Some(Orient::Axis(a)) => a,
@@ -261,21 +261,21 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
     };
     let axis = axis_of(&first);
     if axis.choose(x, y, z) != 0 {
-        return Err("the shafts are not side by side");
+        return Err("shafts must be aligned parallel");
     }
     let sames = (x.abs() == y.abs()) as i32 + (y.abs() == z.abs()) as i32 + (z.abs() == x.abs()) as i32;
     if sames != 1 {
-        return Err("not in a straight or 45° line");
+        return Err("shafts must be straight or at a 45° angle");
     }
     if axis != axis_of(&second) {
-        return Err("the shafts point different ways");
+        return Err("shafts must share the same axis");
     }
     if axis == Axis::Y && x != 0 && z != 0 {
-        return Err("not in a straight line");
+        return Err("vertical shafts must be in a straight line");
     }
     let (s1, s2) = (c.theory.get(&first).copied().unwrap_or(0.0), c.theory.get(&second).copied().unwrap_or(0.0));
     if s1 != 0.0 && s2 != 0.0 && s1.signum() != s2.signum() {
-        return Err("the shafts turn against each other");
+        return Err("shafts are rotating in opposite directions");
     }
     let step = (x.signum(), y.signum(), z.signum());
     let mut p = a.add(step.0, step.1, step.2);
@@ -288,7 +288,7 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
             None => world::is_air(&world::block_at(&k, k.1)) || world::is_passable(&world::block_at(&k, k.1)),
         };
         if !ok {
-            return Err("something is in the way");
+            return Err("path is blocked");
         }
         p = p.add(step.0, step.1, step.2);
     }
@@ -299,7 +299,7 @@ fn can_connect(c: &Create, first: Key, second: Key) -> Result<(), &'static str> 
 pub fn lay(c: &mut Create, first: Key, second: Key) -> Result<(), &'static str> {
     let shaft = |k: &Key| c.parts.get(k).is_some_and(|e| e.part.kind == Kind::Shaft);
     if first == second || !shaft(&first) || !shaft(&second) {
-        return Err("it goes from one shaft to another");
+        return Err("both ends must be shafts");
     }
     can_connect(c, first, second)?;
     create(c, first, second);

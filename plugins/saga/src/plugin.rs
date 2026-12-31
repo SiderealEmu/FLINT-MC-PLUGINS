@@ -295,7 +295,7 @@ impl Saga {
         self.dirty.insert(p.uuid.clone());
         self.reward(p, &q.gift);
         let icon = if q.main() { content::LANTERN } else { "minecraft:writable_book" };
-        let _ = p.show_toast(&Toast::new(&format!("§6{}", q.title)).message(if q.main() { "A new part of the story" } else { "A new quest" }).icon(icon));
+        let _ = p.show_toast(&Toast::new(&format!("§6{}", q.title)).message(if q.main() { "Main Quest Started" } else { "New Quest Started" }).icon(icon));
         p.play_sound("minecraft:item.book.page_turn");
         if q.chapter > before
             && let Some(c) = self.story.chapters.get(q.chapter as usize - 1)
@@ -330,13 +330,13 @@ impl Saga {
                     let stage = self.saves.get(&p.uuid).and_then(|s| s.active.get(&id)).map_or(0, |a| a.stage);
                     let voice = q.say.get(&format!("voice{stage}")).cloned().unwrap_or_default();
                     let title = q.title.clone();
-                    let _ = p.show_toast(&Toast::new(&format!("§6{title}")).message("There is more to do").icon(content::LANTERN));
+                    let _ = p.show_toast(&Toast::new(&format!("§6{title}")).message("Quest Updated").icon(content::LANTERN));
                     self.voice(p, &voice);
                 }
                 News::Ready(id) => {
                     let Some(q) = self.story.quest(&id).cloned() else { continue };
                     let who = self.story.person(&q.ends).map_or("", |w| w.name.as_str());
-                    let _ = p.show_toast(&Toast::new(&format!("§a{}", q.title)).message(&format!("Go and tell {who}")).icon(content::LANTERN));
+                    let _ = p.show_toast(&Toast::new(&format!("§a{}", q.title)).message(&format!("Return to {who}")).icon(content::LANTERN));
                     p.play_sound("minecraft:entity.player.levelup");
                     let voice = q.say.get(&format!("voice{}", q.steps.len())).cloned().unwrap_or_default();
                     self.voice(p, &voice);
@@ -388,9 +388,9 @@ impl Saga {
         }
         self.reward(p, &q.reward);
         let given: Vec<String> = q.reward.iter().filter(|r| screens::given(r, &|i| self.runs(i))).map(screens::reward).collect();
-        let _ = p.show_toast(&Toast::new(&format!("§a{}", q.title)).message("Done").icon("minecraft:emerald"));
+        let _ = p.show_toast(&Toast::new(&format!("§a{}", q.title)).message("Quest Complete").icon("minecraft:emerald"));
         if !given.is_empty() {
-            p.send_message(&format!("§6{} §7- you got: §f{}", q.title, given.join("§7, §f")));
+            p.send_message(&format!("§6{} §7completed! Rewards: §f{}", q.title, given.join("§7, §f")));
         }
         server::play_sound("minecraft:ui.toast.challenge_complete", p.location, 0.7, 1.0, Some(p.id));
         self.scene(p, &q.end_scene, q);
@@ -430,7 +430,7 @@ impl Saga {
     fn scene(&mut self, p: &Player, key: &str, q: &Quest) {
         if let Some(k) = key.strip_prefix("word").and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=9).contains(n)) {
             let (word, line) = WORDS[k - 1];
-            self.cue(p, 60, Cue::Title(word.into(), format!("Word {k} of nine")));
+            self.cue(p, 60, Cue::Title(word.into(), format!("Word {k} of 9")));
             self.cue(p, 60, Cue::Sound("minecraft:block.bell.resonate", 1.0));
             self.cue(p, 80, Cue::Say(format!("§6{line}.")));
             self.sing(p, k - 1, 90);
@@ -441,22 +441,22 @@ impl Saga {
                 p.add_effect("minecraft:darkness", 6, 0);
                 p.add_effect("minecraft:slowness", 5, 1);
                 self.cue(p, 30, Cue::Sound("minecraft:block.bell.resonate", 0.6));
-                self.cue(p, 60, Cue::Title("The Long Quiet".into(), "You wake up, and you do not know where".into()));
-                for (i, l) in ["Your head hurts. You have never seen this place before.", "You try to think of your own name, and nothing comes.", "There is smoke going over. Somebody has a fire lit. Walk against the wind and you will find it."].iter().enumerate() {
+                self.cue(p, 60, Cue::Title("The Long Quiet".into(), "You wake up somewhere unfamiliar".into()));
+                for (i, l) in ["Your head aches. Nothing around you looks familiar.", "You try to recall your own name, but your mind is blank.", "Smoke drifts overhead. Someone has a fire going. Follow it against the wind."].iter().enumerate() {
                     self.cue(p, 100 + i as u64 * 80, Cue::Say(format!("§7§o{l}")));
                 }
             }
             "chapter" => {
                 let title = self.story.chapters.get(q.chapter.max(1) as usize - 1).map_or(String::new(), |c| c.title.clone());
-                self.cue(p, 60, Cue::Title(title, format!("Chapter {} is over", q.chapter)));
+                self.cue(p, 60, Cue::Title(title, format!("Chapter {} Complete", q.chapter)));
                 self.cue(p, 60, Cue::Sound("minecraft:block.beacon.activate", 1.0));
             }
             "flight" => {
-                self.cue(p, 40, Cue::Title("Airborne".into(), "The road goes up from here".into()));
+                self.cue(p, 40, Cue::Title("Airborne".into(), "The road leads skyward".into()));
                 self.cue(p, 40, Cue::Sound("minecraft:item.elytra.flying", 1.0));
             }
             "dawn" => {
-                self.cue(p, 40, Cue::Title("Dawn".into(), "Every name in the book is still here".into()));
+                self.cue(p, 40, Cue::Title("Dawn".into(), "Every name remains in the book".into()));
                 self.cue(p, 40, Cue::Sound("minecraft:block.bell.resonate", 1.3));
             }
             "epilogue" => {
@@ -468,7 +468,7 @@ impl Saga {
                 }
                 self.sing(p, 9, at);
                 self.cue(p, at, Cue::Say(format!("§6Ilse. §e{LAST}.")));
-                self.cue(p, at + 60, Cue::Title("The Long Quiet".into(), "The end. The last page is empty, for whoever comes next".into()));
+                self.cue(p, at + 60, Cue::Title("The Long Quiet".into(), "The end. The last page is blank, for whoever comes next.".into()));
                 self.cue(p, at + 60, Cue::Sound("minecraft:ui.toast.challenge_complete", 1.0));
             }
             _ => {}
@@ -556,7 +556,7 @@ impl Saga {
         let (at, name) = self.goes(p)?;
         match at {
             Some(l) if l.dimension != here => match self.door(p, l.dimension) {
-                Some(d) => Some((Some(d), format!("{name}, through the portal"))),
+                Some(d) => Some((Some(d), format!("{name} (via portal)"))),
                 None => Some((at, name)),
             },
             _ => Some((at, name)),
@@ -596,15 +596,15 @@ impl Saga {
                 Goal::Give(_, _, who) if full => to_person(who),
                 Goal::Find(place) if !full => Some((self.places.at(place).map(|b| b.center()), screens::title_of(place))),
                 Goal::Beat(b) if !full => crate::goal::home_of(b).map(|h| (self.places.at(h).map(|b| b.center()), screens::title_of(h))),
-                Goal::Build(h, _) if !full => Some((self.village.spot(&format!("hearth:{h}"), ""), "The building site".into())),
+                Goal::Build(h, _) if !full => Some((self.village.spot(&format!("hearth:{h}"), ""), "Construction site".into())),
                 Goal::Go(s, _) if !full => Some((self.site_at(s), self.story.site(s).map_or("The Hearth".into(), |s| s.name.clone()))),
                 Goal::Touch(s) if !full => {
                     let b = self.village.kept.sites.get(s);
                     Some((b.and_then(|b| b.spot("touch")), self.story.site(s).map_or(String::new(), |s| s.name.clone())))
                 }
                 Goal::Stand(s) if !full && self.story.stand(s).is_some_and(|s| s.at != "here") => Some((self.stand_at(s, p), self.story.stand(s).map_or(String::new(), |s| s.name.clone()))),
-                Goal::Weather(kinds) if !full => self.sky.nearest(&p.location, kinds).map(|l| (Some(l), "The weather".into())),
-                Goal::Dimension(d) if !full => Dimension::named(d).filter(|d| *d != p.location.dimension).and_then(|d| self.door(p, d)).map(|l| (Some(l), "The portal".into())),
+                Goal::Weather(kinds) if !full => self.sky.nearest(&p.location, kinds).map(|l| (Some(l), "Storm".into())),
+                Goal::Dimension(d) if !full => Dimension::named(d).filter(|d| *d != p.location.dimension).and_then(|d| self.door(p, d)).map(|l| (Some(l), "Portal".into())),
                 _ => None,
             };
             if found.is_some() {
@@ -824,7 +824,7 @@ impl Saga {
         let n = save.echoes.len();
         advancements::give(p, &self.story, save);
         self.dirty.insert(p.uuid.clone());
-        p.send_message(&format!("§6Echo §7({n} of {all}) §e{}§7: §f§o{line}", screens::title_of(id), line = echo.line));
+        p.send_message(&format!("§6Echo §7({n}/{all}) §e{}§7: §f§o{line}", screens::title_of(id), line = echo.line));
         self.echoes.begin(p, &echo);
         server::play_sound("minecraft:block.amethyst_block.resonate", p.location, 1.0, 0.7, Some(p.id));
         particles("minecraft:end_rod", p.location.offset(0.0, 1.4, 0.0), 14, 0.8, 0.02);
@@ -843,12 +843,12 @@ impl Saga {
             Dimension::Overworld => "in the Overworld",
             Dimension::Nether => "in the Nether",
             Dimension::TheEnd => "in the End",
-            _ => "somewhere else",
+            _ => "in another dimension",
         };
         let whereto = match (&aim, away) {
-            (Some((_, name)), Some(d)) => Some(format!("§b{name}§7, {} blocks {}", d as i32, here.map_or("", |l| compass(&p.location, &l)))),
-            (Some((Some(l), name)), None) => Some(format!("§b{name}§7, {}", there(l))),
-            (Some((None, name)), None) => Some(format!("§b{name}§7, still looking")),
+            (Some((_, name)), Some(d)) => Some(format!("§b{name} §7({} blocks {})", d as i32, here.map_or("", |l| compass(&p.location, &l)))),
+            (Some((Some(l), name)), None) => Some(format!("§b{name} §7({})", there(l))),
+            (Some((None, name)), None) => Some(format!("§b{name} §7(locating...)")),
             _ => None,
         };
         // The board.
@@ -875,7 +875,7 @@ impl Saga {
             if let Some(w) = whereto.as_ref().filter(|_| !smoke) {
                 // Ten blocks more or less do not matter there.
                 let w = match away {
-                    Some(d) if d < 5.0 => "§bright here".into(),
+                    Some(d) if d < 5.0 => "§bNearby".into(),
                     Some(d) => format!("§b{} blocks {}", (d as i32 / 5) * 5, here.map_or("", |l| compass(&p.location, &l))),
                     None => w.clone(),
                 };
@@ -956,7 +956,7 @@ impl Saga {
                 self.smoke.wisps(fire, p, second, dark());
                 // For whoever cannot make it out.
                 if second.is_multiple_of(HINT) && self.saves.get(&p.uuid).is_some_and(|s| !s.lost) && p.location.dimension == fire.dimension {
-                    p.send_message(&format!("§7§oThe wind brings the smoke from the {}.", compass(&p.location, fire)));
+                    p.send_message(&format!("§7§oSmoke drifts in from the {}.", compass(&p.location, fire)));
                 }
             }
         }
@@ -1250,10 +1250,10 @@ impl Saga {
         if self.village.lend(h) {
             let _ = server::swing_arm(p.id, Hand::MainHand);
             let part = (1..=h.parts()).find(|k| self.village.built(h.name, *k) < 100).unwrap_or(h.parts());
-            p.send_action_bar(&format!("§eYou lend a hand §7{}%", self.village.built(h.name, part)));
+            p.send_action_bar(&format!("§eHelping build §7({}%)", self.village.built(h.name, part)));
         } else {
-            let who = self.story.quest(h.quest).and_then(|q| self.story.person(&q.giver)).map_or("Somebody", |w| w.name.as_str());
-            p.send_action_bar(&format!("§7There is nothing left to build with. {who} knows what it takes."));
+            let who = self.story.quest(h.quest).and_then(|q| self.story.person(&q.giver)).map_or("The builder", |w| w.name.as_str());
+            p.send_action_bar(&format!("§7Out of materials. Talk to {who} to see what's needed."));
         }
     }
 
@@ -1563,11 +1563,11 @@ impl Saga {
                 let rest = last.map_or(0, |l| (l + HOME_REST * 20).saturating_sub(now) / 20);
                 let fighting = self.hurt.get(&p.id).is_some_and(|t| now < t + 200) || self.finale.is_there(&p.location);
                 if self.village.plaza().is_none() {
-                    p.send_message("§7The Hearth is not there yet.");
+                    p.send_message("§cThe Hearth hasn't been built yet.");
                 } else if fighting {
-                    p.send_message("§7Not from a fight.");
+                    p.send_message("§cYou can't return to the Hearth while in combat.");
                 } else if rest > 0 {
-                    p.send_message(&format!("§7The road is long. Try again in {} minutes.", rest.div_ceil(60)));
+                    p.send_message(&format!("§cReturn to Hearth is on cooldown ({} min remaining).", rest.div_ceil(60)));
                 } else {
                     self.homes.insert(p.uuid.clone(), now);
                     self.send_home(p);
@@ -1581,10 +1581,10 @@ impl Saga {
 
     fn lantern(&mut self, p: &Player) {
         if !self.save_of(&p.uuid).is_done("wake") {
-            return p.send_message("§7Maren has one for you. Follow the smoke.");
+            return p.send_message("§7Talk to Maren at the Hearth to receive your lantern. Follow the smoke.");
         }
         if server::inventory(p.id).iter().flatten().any(|i| i.id == content::LANTERN) {
-            return p.send_message("§7You have it with you.");
+            return p.send_message("§7You already have Maren's Lantern in your inventory.");
         }
         give(p, content::LANTERN, 1);
     }
@@ -1605,9 +1605,9 @@ impl Saga {
         for p in &there {
             if spare {
                 self.chose(p, "spare");
-                p.send_message("§7Corvin Ashe shuts the book. §f\"Lio,\" §7he says. §f\"She's called Lio. She was six. She was... yes.\" §7He holds the book out to you, and gets out of the way.");
+                p.send_message("§7Corvin Ashe closes the book. §f\"Lio,\" §7he says quietly. §f\"Her name is Lio. She was six. She was... yes.\" §7He hands you the book and steps aside.");
             } else {
-                p.send_message("§7Corvin Ashe: §f\"Then you'll have to take it off me, I'm afraid. Sorry. I'm so tired of being sorry.\"");
+                p.send_message("§7Corvin Ashe: §f\"Then you'll have to take it from me. I'm sorry. I'm so tired of being sorry.\"");
             }
         }
     }
@@ -1630,15 +1630,15 @@ impl Saga {
         }
         if !self.finale.named(k == TRUE_NAME, &mut self.fights, now) {
             for q in &there {
-                q.send_message("§7It shakes its head, and gets up again. §oI and L, on a door. S and E, on a kite.");
+                q.send_message("§7It shakes its head and rises again. §o(Clue: I and L on a door. S and E on a kite.)");
             }
             return;
         }
         for q in &there {
             self.cue(q, 20, Cue::Title("Ilse".into(), LAST.into()));
-            self.cue(q, 30, Cue::Say("§7§oShe's seven. She's got a red coat on, and she's late for supper.".into()));
-            self.cue(q, 110, Cue::Say("§7§o\"Is it dark already?\" she says. \"I was only playing.\"".into()));
-            self.cue(q, 190, Cue::Say("§7§oAnd then there is a sound you haven't heard in all this time: a lot of people, a long way off, all calling each other in.".into()));
+            self.cue(q, 30, Cue::Say("§7§oShe's seven, wearing a red coat, and late for supper.".into()));
+            self.cue(q, 110, Cue::Say("§7§o\"Is it dark already?\" she asks. \"I was only playing.\"".into()));
+            self.cue(q, 190, Cue::Say("§7§oThen a sound breaks the silence: voices in the distance, calling each other home.".into()));
             self.cue(q, 180, Cue::Sound("minecraft:block.bell.resonate", 1.2));
             if can_fight(q) || q.game_mode == GameMode::Creative {
                 self.note(q, &Event::Won);
@@ -1649,16 +1649,16 @@ impl Saga {
     fn read_page(&mut self, p: &Player) {
         let ready = self.saves.get(&p.uuid).is_some_and(|s| s.active.contains_key("finale") || s.is_done("finale"));
         if !ready {
-            return p.send_message("§7Your own handwriting. Not yet.");
+            return p.send_message("§7It's written in your own handwriting, but you aren't ready to read it yet.");
         }
         if p.location.dimension != Dimension::TheEnd {
-            return p.send_message("§7Not here. It wants reading at the end of the world.");
+            return p.send_message("§7Nothing happens here. This page must be read in the End.");
         }
         let chosen = self.saves.get(&p.uuid).is_some_and(|s| s.choices.contains_key("corvin"));
         p.play_sound("minecraft:item.book.page_turn");
         if let Err(e) = self.finale.enter(p, chosen) {
             log(LogLevel::Error, &format!("the end cannot be opened: {e}"));
-            p.send_message("§cNothing happens. Tell the server's owner to look at the log.");
+            p.send_message("§cCouldn't open the finale dimension. Check the server logs for details.");
         }
     }
 
@@ -1666,7 +1666,7 @@ impl Saga {
     fn arrived(&mut self, p: &Player) {
         self.cue(p, 20, Cue::Title("The Unwritten".into(), "Where names go".into()));
         if self.finale.corvin().is_some() {
-            self.cue(p, 80, Cue::Say("§7§oA man is standing up there with a very large book. He doesn't look round.".into()));
+            self.cue(p, 80, Cue::Say("§7§oA man stands ahead holding a massive book. He doesn't turn around.".into()));
         }
     }
 
@@ -1723,7 +1723,7 @@ impl Saga {
         for b in &bad {
             log(LogLevel::Warn, b);
         }
-        format!("§7{} quests, {} things that this server does not know{}", self.story.quests.len(), bad.len(), if bad.is_empty() { "." } else { ": see the log." })
+        format!("§7Checked {} quests: {} issue(s) found{}", self.story.quests.len(), bad.len(), if bad.is_empty() { "." } else { " (see server log)." })
     }
 
     fn command(&mut self, sender: &CommandSender, args: &[String]) -> Result<String, String> {
@@ -1732,8 +1732,8 @@ impl Saga {
             _ => None,
         };
         let who = |name: Option<&String>| match name {
-            Some(n) => server::find_player(n).ok_or(format!("{n} is not here")),
-            None => me.clone().ok_or_else(|| "say which player".to_string()),
+            Some(n) => server::find_player(n).ok_or(format!("Player '{n}' is not online")),
+            None => me.clone().ok_or_else(|| "Specify a player name".to_string()),
         };
         let word = |i: usize| args.get(i).map(String::as_str);
         let admin = me.as_ref().is_none_or(|p| p.has_permission(ADMIN));
@@ -1752,9 +1752,9 @@ impl Saga {
                 s.welcomed = true;
                 self.dirty.insert(p.uuid.clone());
                 self.village.look_for_home(&self.config);
-                return Ok("§6The story begins. §7If there is no Hearth yet, it takes a moment.".into());
+                return Ok("§6Story started! §7If the Hearth hasn't generated yet, it will appear shortly.".into());
             }
-            _ if !admin => return Err("§7/saga: your journal. /saga lantern: a new lantern. /saga begin: begin the story.".into()),
+            _ if !admin => return Err("§7Usage: /saga [journal|lantern|begin]".into()),
             _ => {}
         }
         match word(0) {
@@ -1763,43 +1763,43 @@ impl Saga {
                 self.story = Saga::read_story("/quests")?;
                 self.fights.rules = self.config.fights.clone();
                 self.look_round();
-                Ok(format!("§aRead again: {} quests.", self.story.quests.len()))
+                Ok(format!("§aReloaded config and {} quests.", self.story.quests.len()))
             }
             Some("hearth") if word(1) == Some("here") => {
-                let p = me.ok_or("only in the game")?;
+                let p = me.ok_or("This command can only be run by a player")?;
                 self.village.move_to(&p.location, word(2) == Some("anyway"))?;
                 self.unshow();
                 self.raise_stone();
-                Ok("§aThe Hearth is here now. Its houses follow.".into())
+                Ok("§aMoved the Hearth to your location. Houses will generate nearby.".into())
             }
             Some("hearth") => match self.village.plaza() {
-                Some(b) => Ok(format!("§7The Hearth is at {} {} {}. /saga hearth here puts it where you stand; the old one stays.", b.x, b.y, b.z)),
-                None => Ok("§7The Hearth is not built yet.".into()),
+                Some(b) => Ok(format!("§7The Hearth is at {} {} {}. Use /saga hearth here to move it (the old one remains).", b.x, b.y, b.z)),
+                None => Ok("§7The Hearth hasn't been built yet.".into()),
             },
             Some("skip") => {
                 let p = who(args.get(1))?;
-                let id = self.saves.get(&p.uuid).and_then(|s| s.tracked.clone()).ok_or("they follow no quest")?;
-                let q = self.story.quest(&id).cloned().ok_or("no such quest")?;
+                let id = self.saves.get(&p.uuid).and_then(|s| s.tracked.clone()).ok_or("Player has no tracked quest")?;
+                let q = self.story.quest(&id).cloned().ok_or("Quest not found")?;
                 self.end(&p, &q);
-                Ok(format!("§a{} is done for {}.", q.title, p.name))
+                Ok(format!("§aCompleted '{}' for {}.", q.title, p.name))
             }
             // Past whatever somebody is stuck at.
             Some("step") => {
                 let p = who(args.get(1))?;
-                let id = self.saves.get(&p.uuid).and_then(|s| s.tracked.clone()).ok_or("they follow no quest")?;
+                let id = self.saves.get(&p.uuid).and_then(|s| s.tracked.clone()).ok_or("Player has no tracked quest")?;
                 let seen = Seen { p: &p, plugins: &self.plugins, gone: &self.gone, village: &self.village, sky: &self.sky, pockets: OnceCell::new() };
-                let save = self.saves.get_mut(&p.uuid).ok_or("they are not here")?;
+                let save = self.saves.get_mut(&p.uuid).ok_or("Player data not found")?;
                 if self.story.quest(&id).is_some_and(|q| save.ready(q)) {
-                    return Err("the quest only has to be ended with somebody".into());
+                    return Err("Quest is already ready to turn in".into());
                 }
                 let news = save.deliver(&self.story, &id, &seen);
                 self.dirty.insert(p.uuid.clone());
                 self.tell(&p, news);
-                Ok(format!("§a{} is one step further in {id}.", p.name))
+                Ok(format!("§aAdvanced {} one step in '{id}'.", p.name))
             }
             Some("talk") => {
-                let p = me.ok_or("only in the game")?;
-                let w = word(1).ok_or("to whom?")?.to_string();
+                let p = me.ok_or("This command can only be run by a player")?;
+                let w = word(1).ok_or("Specify an NPC id")?.to_string();
                 self.approach(&p, &w);
                 Ok(String::new())
             }
@@ -1809,13 +1809,13 @@ impl Saga {
                 self.dirty.insert(p.uuid.clone());
                 self.boards.remove(&p.id);
                 self.write_down();
-                Ok(format!("§aThe story begins anew for {}.", p.name))
+                Ok(format!("§aReset story progress for {}.", p.name))
             }
             Some("goto") => {
-                let id = word(1).ok_or("which quest?")?.to_string();
+                let id = word(1).ok_or("Specify a quest id")?.to_string();
                 let p = who(args.get(2))?;
                 if self.story.quest(&id).is_none() {
-                    return Err(format!("there is no quest {id}"));
+                    return Err(format!("Unknown quest '{id}'"));
                 }
                 // All that comes before it is done.
                 let mut before = Vec::new();
@@ -1837,17 +1837,17 @@ impl Saga {
                 s.tracked = None;
                 self.begin(&p, &id);
                 self.prepare(&p);
-                Ok(format!("§a{} is at {id}.", p.name))
+                Ok(format!("§aMoved {} to quest '{id}'.", p.name))
             }
             Some("where") => {
-                let id = word(1).ok_or("which place?")?;
+                let id = word(1).ok_or("Specify a place id")?;
                 let l = if id.contains(':') { self.places.at(id).map(|b| b.center()) } else { self.site_at(id) };
                 match l {
                     Some(l) => Ok(format!("§7{id}: {} {} {} ({})", l.x as i32, l.y as i32, l.z as i32, l.dimension.id())),
-                    None if self.gone.contains(id) => Ok(format!("§7{id}: this world has none")),
+                    None if self.gone.contains(id) => Ok(format!("§7{id}: not available in this world")),
                     None => {
                         if id.contains(':') { self.places.want(id) } else { self.village.want_site(id) }
-                        Ok(format!("§7{id}: not known yet, being looked for"))
+                        Ok(format!("§7{id}: not located yet (searching...)"))
                     }
                 }
             }
@@ -1866,17 +1866,17 @@ impl Saga {
                 Ok(serde_json::json!({ "aim": aim, "done": s.done.len(), "active": s.active, "tracked": s.tracked, "choices": s.choices, "echoes": s.echoes.len(), "peril": peril }).to_string())
             }
             Some("works") => Ok(serde_json::Value::Array(self.village.report()).to_string()),
-            _ => Err("§7/saga | lantern | begin | hearth [here] | where <place> | goto <quest> [player] | step [player] | skip [player] | talk <person> | reset [player] | status [player] | done [player] | shows | works | check | reload".into()),
+            _ => Err("§7Usage: /saga [journal|lantern|begin|hearth [here]|where <place>|goto <quest> [player]|step [player]|skip [player]|talk <npc>|reset [player]|status [player]|done [player]|shows|works|check|reload]".into()),
         }
     }
 }
 
 /// What Corvin says at the end.
 const CORVIN: [&str; 4] = [
-    "Oh. You came. I'd rather hoped you wouldn't. And I kept looking to see if you were. You look dreadful, have you slept?",
-    "I've read it the whole book. Every name. And it did get quieter, it did, each time. It said that when I got to the end it'd be quiet enough to hear her. That's four thousand pages, {name}. I can't hear her.",
-    "I had a daughter. I know I did, there's a room I don't go into. And there's marks on the door. I gave it her name first, you see. To be fair about it, before I gave it anybody else's. And now I can't... I've been standing here trying to get it back. It's quite short, I think.",
-    "It's behind me. It's always behind me. You can go through me if you like, I shan't... I'd understand. Only, you've been in my house. You'd have seen the door. Do you know it? Do you know what she's called?",
+    "Oh. You came. I'd rather hoped you wouldn't, yet I kept checking to see if you had. You look exhausted. Have you slept?",
+    "I read the whole book to it. Every name. And it did get quieter each time. It promised that once I reached the end, it'd be quiet enough to hear her. Four thousand pages, {name}. And I still can't hear her.",
+    "I had a daughter. I know I did. There's a room I can't bring myself to enter, and marks on the door. I gave it her name first, to be fair, before anyone else's. Now I can't... I've been standing here trying to remember it. It's a short name, I think.",
+    "It's behind me. It's always behind me. If you want to go through me, I understand. Only... you've been in my house. You saw the door. Do you know it? Do you know what she's called?",
 ];
 
 fn dark() -> bool {
@@ -1885,7 +1885,7 @@ fn dark() -> bool {
 
 fn compass(from: &Location, to: &Location) -> &'static str {
     let a = (to.x - from.x).atan2(-(to.z - from.z)).to_degrees().rem_euclid(360.0);
-    ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][((a + 22.5) / 45.0) as usize % 8]
+    ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][((a + 22.5) / 45.0) as usize % 8]
 }
 
 /// Takes all of these out of somebody's pockets, or none.
@@ -1926,8 +1926,8 @@ impl Plugin for Saga {
         let config = Config::load()?;
         let _ = std::fs::create_dir_all("/quests");
         let story = Saga::read_story("/quests")?;
-        permission::declare(ADMIN, "Move the Hearth, set players' progress in the story, reload its settings", 2)?;
-        Command::new("saga").alias("quests").alias("journal").description("Your journal of the story: The Long Quiet").usage("/saga [lantern|begin]").register()?;
+        permission::declare(ADMIN, "Manage the Hearth, player story progress, and Saga settings", 2)?;
+        Command::new("saga").alias("quests").alias("journal").description("Open The Long Quiet quest journal").usage("/saga [journal|lantern|begin]").register()?;
         server::schedule(BEAT, BEAT);
         let rng = Rng::new(server::get_server_info().seed as u64 ^ server::game_time().rotate_left(32) ^ server::current_tick());
         let mut saga = Saga {
@@ -2038,7 +2038,7 @@ impl Plugin for Saga {
             self.dirty.insert(player.uuid.clone());
         }
         if self.follows_smoke(&player) {
-            self.cue(&player, 40, Cue::Say(format!("§7§oYou wake up where it all began. Your head hurts again. But there is smoke going over, and it comes from the {}.", compass(&player.location, &fire))));
+            self.cue(&player, 40, Cue::Say(format!("§7§oYou wake up back where you started, head aching. Smoke still drifts overhead from the {}.", compass(&player.location, &fire))));
         }
         Outcome::Allow
     }
@@ -2086,7 +2086,7 @@ impl Plugin for Saga {
                     Told::Came(_) | Told::Shut(_) => {}
                     Told::Fought => {
                         self.chose(p, "fight");
-                        p.send_message("§7Corvin Ashe: §f\"Lio,\" §7he says, quite clearly. §f\"Oh, there you are.\" §7And then there's nobody holding the book.");
+                        p.send_message("§7Corvin Ashe: §f\"Lio,\" §7he whispers clearly. §f\"Oh, there you are.\" §7The book slips from his hands, and he is gone.");
                     }
                     Told::Line(l) => p.send_message(l),
                     Told::Home => self.send_home(p),
@@ -2242,10 +2242,10 @@ impl Plugin for Saga {
                 let mut book = Book::new("The Reckoning", "Maren");
                 let name = player.name.clone();
                 book.pages = vec![
-                    "They came out of the dark with nothing, not even a name, and sat down at my fire. Everything after that is written here.".into(),
+                    "They walked out of the dark with nothing, not even a name, and sat down by my fire. Everything that followed is written here.".into(),
                     WORDS.iter().map(|w| w.1).collect::<Vec<_>>().join("\n"),
                     format!("{LAST}\n\n\nThe Keepers: nine, and\n{name}, the Tenth."),
-                    "(The last page is empty. It is for whoever comes next.)".into(),
+                    "(The last page is blank. It is left for whoever comes next.)".into(),
                 ];
                 let _ = player.show_book(&book);
                 Outcome::Cancel
@@ -2258,7 +2258,7 @@ impl Plugin for Saga {
         if self.keeps_out(&player, &pos) {
             match self.village.site_of(&pos) {
                 Some(h) => self.lend(&player, h),
-                None => player.send_action_bar("§7This belongs to the Hearth."),
+                None => player.send_action_bar("§7This area is protected by the Hearth."),
             }
             return Outcome::Cancel;
         }
@@ -2273,7 +2273,7 @@ impl Plugin for Saga {
         if self.keeps_out(&player, &pos) {
             match self.village.site_of(&pos) {
                 Some(h) => self.lend(&player, h),
-                None => player.send_action_bar("§7This belongs to the Hearth."),
+                None => player.send_action_bar("§7This area is protected by the Hearth."),
             }
             return Outcome::Cancel;
         }
@@ -2467,7 +2467,7 @@ mod tests {
     fn the_compass_is_right() {
         let o = Location::new(0.0, 0.0, 0.0);
         assert_eq!(compass(&o, &Location::new(0.0, 0.0, -9.0)), "north");
-        assert_eq!(compass(&o, &Location::new(9.0, 0.0, 9.0)), "south-east");
+        assert_eq!(compass(&o, &Location::new(9.0, 0.0, 9.0)), "southeast");
         assert_eq!(compass(&o, &Location::new(-9.0, 0.0, 0.0)), "west");
     }
 }

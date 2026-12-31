@@ -81,15 +81,21 @@ impl Crop {
     }
     pub fn grows_in(&self) -> String {
         let named: Vec<&str> = Season::ALL.iter().filter(|s| self.seasons[**s as usize]).map(|s| s.name()).collect();
-        match named.len() {
-            0 => "no season outdoors".into(),
-            4 => "all year".into(),
-            _ => named.join(" and "),
+        match named.as_slice() {
+            [] => "greenhouse only".into(),
+            [a] => (*a).into(),
+            [a, b] => format!("{a} and {b}"),
+            [a, b, c] => format!("{a}, {b}, and {c}"),
+            _ => "year-round".into(),
         }
     }
     pub fn likes(&self) -> String {
         let named: Vec<&str> = [Climate::Hot, Climate::Mild, Climate::Cold].iter().filter(|c| self.climates[**c as usize]).map(|c| c.name()).collect();
-        if named.len() == 3 { "any land".into() } else { format!("{} land", named.join(" and ")) }
+        match named.as_slice() {
+            [a] => (*a).into(),
+            [a, b] => format!("{a} and {b}"),
+            _ => "any".into(),
+        }
     }
 }
 
@@ -120,10 +126,10 @@ pub const CROPS: &[Crop] = &[
     game("minecraft:beetroots",        "minecraft:beetroot",       "Beetroots",    "..xx", 3, true),
     game("minecraft:melon_stem",       "minecraft:melon_slice",    "Melons",       ".x..", 7, false),
     game("minecraft:pumpkin_stem",     "minecraft:pumpkin",        "Pumpkins",     ".xx.", 7, false),
-    game("minecraft:sweet_berry_bush", "minecraft:sweet_berries",  "Sweet berries", ".xx.", 3, false),
+    game("minecraft:sweet_berry_bush", "minecraft:sweet_berries",  "Sweet Berries", ".xx.", 3, false),
     game("minecraft:cocoa",            "minecraft:cocoa_beans",    "Cocoa",        "xxx.", 2, false),
     game("minecraft:torchflower_crop", "minecraft:torchflower",    "Torchflowers", ".x..", 2, true),
-    game("minecraft:pitcher_crop",     "minecraft:pitcher_plant",  "Pitcher plants", "x...", 4, true),
+    game("minecraft:pitcher_crop",     "minecraft:pitcher_plant",  "Pitcher Plants", "x...", 4, true),
 ];
 
 pub fn find(block: &str) -> Option<&'static Crop> {
@@ -256,15 +262,15 @@ pub fn say(crop: &Crop, why: Why) -> String {
     let many = name.ends_with('s');
     let (end, does, they, them) = if many { ("", "do", "They grow", "them") } else { ("s", "does", "It grows", "it") };
     match why {
-        Why::Season(s) if crop.seasons == [false; 4] => format!("{name} never grow{end} outdoors here, not even in {}. Build a greenhouse.", s.name()),
-        Why::Season(s) => format!("{name} rest{end} in {}. {they} in {}, or in a greenhouse.", s.name(), crop.grows_in()),
-        Why::Climate(c) => format!("{name} {does} not grow in {} land outdoors. A greenhouse helps.", c.name()),
-        Why::NoFire => format!("{name} need{end} a fire in the greenhouse while it is cold outside."),
-        Why::Dry => format!("{name} need{end} wet ground."),
-        Why::Hail => format!("Hail! {name} under the open sky may not live through it."),
-        Why::Frost if crop.tender => format!("Frost! {name} die{end} of it under the open sky. A greenhouse keeps {them} alive."),
-        Why::Frost => format!("{name} rest{end} in the frost."),
-        Why::Drought => format!("{name} rest{end} in the heat: the ground is dry."),
+        Why::Season(_) if crop.seasons == [false; 4] => format!("{name} cannot grow outdoors here. Build a greenhouse."),
+        Why::Season(s) => format!("{name} {does} not grow in {}. {they} in {}, or in a greenhouse.", s.name(), crop.grows_in()),
+        Why::Climate(c) => format!("{name} {does} not grow in {} climates outdoors. Use a greenhouse.", c.name()),
+        Why::NoFire => format!("{name} need{end} a heat source in the greenhouse during cold weather."),
+        Why::Dry => format!("{name} need{end} wet soil."),
+        Why::Hail => format!("Hail! {name} exposed to the sky may be damaged."),
+        Why::Frost if crop.tender => format!("Frost! {name} will wither outdoors. Build a greenhouse to protect {them}."),
+        Why::Frost => format!("{name} stop{end} growing in the frost."),
+        Why::Drought => format!("{name} stop{end} growing in dry heat."),
     }
 }
 
@@ -318,9 +324,9 @@ mod tests {
 
     #[test]
     fn what_it_says_is_good_english() {
-        assert_eq!(say(crop("kale"), Why::Climate(Climate::Mild)), "Kale does not grow in mild land outdoors. A greenhouse helps.");
-        assert_eq!(say(crop("tomato"), Why::Dry), "Tomatoes need wet ground.");
-        assert!(say(crop("corn"), Why::Season(Season::Winter)).starts_with("Corn rests in winter. It grows in "));
+        assert_eq!(say(crop("kale"), Why::Climate(Climate::Mild)), "Kale does not grow in mild climates outdoors. Use a greenhouse.");
+        assert_eq!(say(crop("tomato"), Why::Dry), "Tomatoes need wet soil.");
+        assert!(say(crop("corn"), Why::Season(Season::Winter)).starts_with("Corn does not grow in winter. It grows in "));
     }
 
     #[test]

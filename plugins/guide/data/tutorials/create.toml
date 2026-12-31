@@ -1,127 +1,127 @@
 [[lesson]]
-name = "First power"
-about = "Water wheels, shafts, cogs and stress"
+name = "Rotational Power"
+about = "Water wheels, shafts, cogs, and stress"
 items = ["water_wheel", "large_water_wheel", "shaft", "cogwheel", "large_cogwheel", "gearbox", "vertical_gearbox", "hand_crank"]
 [[lesson.step]]
 scene = "create_wheel"
-text = "Put a water wheel in flowing water. It turns, and every shaft in line with it turns along."
+text = "Place a water wheel in flowing water to generate rotation along any connected shafts."
 [[lesson.step]]
 scene = "create_gearbox"
-text = "Shafts only go straight on. A gearbox takes the turning round a corner, up or down too."
+text = "Shafts only run straight. Use a gearbox to redirect rotation around corners or vertically."
 [[lesson.step]]
 scene = "create_cogs"
-text = "Cogs side by side turn opposite ways. A small one at a large one's corner turns twice as fast."
+text = "Adjacent cogs spin in opposite directions. Connecting a small cog to a large cog doubles its speed."
 [[lesson.step]]
 scene = "create_stress"
-text = "Each machine takes some of the power. With too many, all of them stop: add another wheel."
+text = "Every machine uses Stress Units. If your network overstresses and stops, add more power sources."
 
 [[lesson]]
-name = "Grind and press"
-about = "Millstone and mechanical press"
+name = "Milling & Pressing"
+about = "Millstones, depots, and mechanical presses"
 items = ["millstone", "mechanical_press", "depot"]
 [[lesson.step]]
 scene = "create_millstone"
-text = "A millstone is turned from below. Drop wheat or ore on it, then take the result with an empty hand."
+text = "Power a millstone from underneath. Drop wheat or raw ore on top, then right-click with an empty hand."
 [[lesson.step]]
 scene = "create_press"
-text = "The press goes two blocks above a depot, with one block left free. It flattens ingots into sheets."
+text = "Place a mechanical press two blocks above a depot (one air block between) to press ingots into sheets."
 
 [[lesson]]
-name = "Belts"
-about = "Carry things from machine to machine"
+name = "Mechanical Belts"
+about = "Move items between machines automatically"
 items = ["belt_connector"]
 [[lesson.step]]
 scene = "create_belt_place"
-text = "Use a belt on one shaft, then on another in line with it, up to 20 blocks away. Turn one to run it."
+text = "Use a belt connector on two aligned shafts up to 20 blocks apart, then power either shaft."
 [[lesson.step]]
 scene = "create_belt_press"
-text = "What you drop on it rides along. A press two blocks above stops each item, presses it and lets it go."
+text = "Dropped items ride along the belt. A press two blocks above stops each item, presses it, and releases it."
 
 [[lesson]]
-name = "Mix and heat"
-about = "Blaze burner, basin and mechanical mixer"
+name = "Mixing & Heating"
+about = "Blaze burners, basins, and mechanical mixers"
 items = ["mechanical_mixer", "basin", "blaze_burner", "empty_blaze_burner", "whisk"]
 [[lesson.step]]
 scene = "create_burner"
-text = "Use an empty blaze burner on a blaze to catch it. Then feed it coal: it burns hotter."
+text = "Use an empty blaze burner on a blaze to capture it, then feed it coal or wood to heat it up."
 [[lesson.step]]
 scene = "create_mixer"
-text = "The mixer goes two blocks above a basin. Over a hot burner, copper and zinc become brass."
+text = "Place a mixer two blocks above a basin. Over a heated blaze burner, copper and zinc mix into brass."
 
 [[lesson]]
-name = "Fans"
-about = "Wash and smelt a whole pile at once"
+name = "Encased Fans"
+about = "Bulk wash, smelt, and cook item stacks"
 items = ["encased_fan"]
 [[lesson.step]]
 scene = "create_fan_wash"
-text = "Let a fan blow through water and it washes the items behind it. Crushed ore gives nuggets."
+text = "Blow air through water to bulk-wash items in the stream. Washing crushed ore produces nuggets."
 [[lesson.step]]
 scene = "create_fan_smelt"
-text = "Through lava it smelts them, and through fire it cooks food. Stay out of that wind."
+text = "Blow through lava to bulk-smelt items, or through fire to cook food. Don't stand in the hot air!"
 
 [[lesson]]
-name = "Drills and saws"
-about = "Machines that dig, and fell trees"
+name = "Drills & Saws"
+about = "Automated mining and tree chopping"
 items = ["mechanical_drill", "mechanical_saw"]
 [[lesson.step]]
 scene = "create_drill"
-text = "A drill digs the block in front of it. The faster it turns, the quicker it is through."
+text = "A mechanical drill breaks blocks directly in front of it. Higher RPM mines faster."
 [[lesson.step]]
 scene = "create_saw"
-text = "A saw fells the whole tree in front of it. Facing up, it cuts what you drop on it."
+text = "A horizontal saw fells entire trees in front of it. Facing upward, it cuts items dropped on top."
 
 [[lesson]]
-name = "Carry and craft"
-about = "Funnels, arms, deployers and crafters"
+name = "Logistics & Crafting"
+about = "Funnels, mechanical arms, deployers, crafters"
 items = ["andesite_funnel", "brass_funnel", "mechanical_arm", "deployer", "mechanical_crafter"]
 [[lesson.step]]
 scene = "create_funnel"
-text = "Funnels load and unload belts. If one goes the wrong way, use a wrench on it to turn it round."
+text = "Funnels insert and extract items on belts. Use a wrench on a funnel to reverse its direction."
 [[lesson.step]]
 scene = "create_arm"
-text = "With an arm in hand, click where it takes from, then where it puts things. Then place it and turn it."
+text = "With a mechanical arm in hand, select input and output blocks first, then place and power the arm."
 [[lesson.step]]
 scene = "create_deployer"
-text = "A deployer uses the item it holds, two blocks ahead. With andesite alloy it makes casings."
+text = "A deployer uses its held item two blocks ahead. Give it andesite alloy to automate making casings."
 [[lesson.step]]
 scene = "create_crafter"
-text = "Crafters side by side are one big crafting table. Fill each of them, and they start by themselves."
+text = "Connected mechanical crafters act as a large crafting grid. Fill all slots to craft automatically."
 
 [[lesson]]
-name = "Moving structures"
-about = "Super glue, pistons, bearings and windmills"
+name = "Contraptions"
+about = "Super glue, pistons, bearings, and windmills"
 items = ["super_glue", "mechanical_piston", "sticky_mechanical_piston", "piston_extension_pole", "mechanical_bearing", "windmill_bearing", "white_sail", "sail_frame", "mechanical_harvester"]
 [[lesson.step]]
 scene = "create_glue"
-text = "Use super glue on one corner and then on another. All blocks between them now move together."
+text = "Use super glue on two opposite corners to bind every block inside that box into one moving contraption."
 [[lesson.step]]
 scene = "create_piston"
-text = "Put poles behind a piston, one for each block it should reach. It pushes what is glued together."
+text = "Place extension poles behind a mechanical piston to set its reach. It pushes all glued blocks ahead."
 [[lesson.step]]
 scene = "create_bearing"
-text = "A bearing turns what is glued to its face. Harvesters on it reap wheat and plant it again."
+text = "A bearing rotates glued blocks. Attach harvesters to automatically harvest and replant crops."
 [[lesson.step]]
 scene = "create_windmill"
-text = "A windmill bearing with 8 sails or more makes power. Use it with an empty hand to start it."
+text = "Attach at least 8 sails to a windmill bearing, then right-click with an empty hand to start generating power."
 
 [[lesson]]
-name = "Fluids and steam"
-about = "Pumps, pipes, tanks and steam engines"
+name = "Fluids & Steam"
+about = "Pumps, pipes, fluid tanks, and steam engines"
 items = ["mechanical_pump", "fluid_pipe", "fluid_tank", "steam_engine"]
 [[lesson.step]]
 scene = "create_pump"
-text = "A pump draws from the pipe behind it and pushes into the one in front. An open end drinks from water."
+text = "A pump pulls fluid from behind and pushes it forward. An open pipe in water pumps directly from the source."
 [[lesson.step]]
 scene = "create_steam"
-text = "Water in the tank, burners below, an engine on its side: it turns a shaft two blocks out."
+text = "Pump water into a tank over blaze burners and attach a steam engine to power a shaft two blocks out."
 
 [[lesson]]
 name = "Trains"
-about = "Lay track, build a train, send it round"
+about = "Lay tracks, assemble trains, and set schedules"
 items = ["track", "track_station", "railway_casing", "controls", "schedule"]
 [[lesson.step]]
 scene = "create_train_build"
-text = "Put bogeys on the track, build on them, add controls and glue it all. The station joins it into a train."
+text = "Place bogeys on tracks, build a train on them, add train controls, glue it, and assemble at a station."
 [[lesson.step]]
 scene = "create_train_run"
-text = "Give each station a name. Then drive from the station yourself, or give the train a schedule."
+text = "Name each station, then drive from the controls yourself or hand a conductor a train schedule."

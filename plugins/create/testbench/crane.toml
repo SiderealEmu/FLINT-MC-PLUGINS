@@ -1,9 +1,9 @@
 id = "crane"
-name = "Create: crane"
-about = "A rope pulley lifts a platform"
+name = "Create: Rope Pulley Lift"
+about = "Rope pulley raising and lowering a platform"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-The pulley at the top lets its rope down to the platform. When it has arrived, stand on the platform and use the lever on the thick post beside it: it lifts you up. Use it again to go down.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+The rope pulley lowers a platform to the ground. Step onto it and flip the lever on the nearby post to ride up, then flip it again to go back down.
 """
 start = [
   "forceload add ~3 ~-4 ~16 ~4",
@@ -34,15 +34,15 @@ stop = [
 
 [[ask]]
 name = "Rope"
-about = "Does the rope come down to the platform?"
+about = "Does the rope extend down to the platform?"
 answers = ["Yes", "No"]
 
 [[ask]]
 name = "Lift"
-about = "Does the platform go up and down with the lever?"
-answers = ["Yes", "Only one way", "No"]
+about = "Does the lever raise and lower the platform?"
+answers = ["Yes", "Only one direction", "No"]
 
 [[ask]]
 name = "Riding"
-about = "How is it to stand on it while it moves?"
-answers = ["Good", "It shakes me", "I fall through", "I get pushed off"]
+about = "How does riding the moving platform feel?"
+answers = ["Smooth", "Jittery", "Fell through", "Pushed off"]

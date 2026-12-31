@@ -13,13 +13,13 @@ const LANDS: [(&str, &str, &str, &str, &str); 10] = [
     ("snowy", "frostbloom_meadow", "minecraft:snowball", "Cold Feet", "Winter Person"),
     ("cool", "steppe", "minecraft:spruce_sapling", "Bring a Coat", "North by North"),
     ("temperate", "lavender_fields", "minecraft:allium", "Lovely Weather", "Four Seasons in a Day"),
-    ("warm", "chaparral", "minecraft:acacia_sapling", "Out in the Warm", "Long Dry Summer"),
+    ("warm", "chaparral", "minecraft:acacia_sapling", "Sun-Warmed", "Long Dry Summer"),
     ("hot", "red_desert", "minecraft:red_sand", "Sand in Everything", "Sunburnt"),
     ("highland", "geyser_basin", "minecraft:mossy_cobblestone", "Uphill from Here", "Highlander"),
     ("craggy", "frostspire_crags", "minecraft:pointed_dripstone", "Watch the Edge", "Head for Heights"),
     ("wet", "peat_bog", "minecraft:lily_pad", "Squelch", "Wet Socks"),
     ("coastal", "pebble_beach", "minecraft:sea_pickle", "Sea Breeze", "Along the Shore"),
-    ("underground", "", "minecraft:glow_berries", "Down the Hole", "Seen Every Cave"),
+    ("underground", "", "minecraft:glow_berries", "Into the Depths", "Spelunker"),
 ];
 
 /// The biomes of one of the lands.
@@ -34,19 +34,19 @@ fn of(n: usize) -> &'static [Named] {
 
 pub fn all(choice: &Choice) -> Vec<Feat> {
     let there = |b: &Named| at(json!({"biomes": format!("wildlands:{}", b.id)}));
-    let mut v = vec![Feat::tab("minecraft:grass_block", "Wildlands", "Ninety-four new places to be lost in")];
+    let mut v = vec![Feat::tab("minecraft:grass_block", "Wildlands", "Explore 94 new biomes across the world")];
     for (n, (id, _, icon, one, every)) in LANDS.iter().enumerate() {
         let on: Vec<&Named> = of(n).iter().filter(|b| !choice.off.contains(b.id)).collect();
         if on.is_empty() {
             continue;
         }
         let ids: Vec<String> = on.iter().map(|b| format!("wildlands:{}", b.id)).collect();
-        v.push(Feat::new(id, "root", icon, one, &format!("Come into one of the new {id} biomes")).when(at(json!({"biomes": ids}))));
-        v.push(Feat::new(&format!("all_{id}"), id, icon, every, &format!("See all {} of the new {id} biomes", on.len())).goal().when_all(on.iter().map(|b| (title(b.id), there(b)))));
+        v.push(Feat::new(id, "root", icon, one, &format!("Visit any new {id} biome")).when(at(json!({"biomes": ids}))));
+        v.push(Feat::new(&format!("all_{id}"), id, icon, every, &format!("Visit all {} new {id} biomes", on.len())).goal().when_all(on.iter().map(|b| (title(b.id), there(b)))));
     }
     let on: Vec<&Named> = BIOMES.iter().filter(|b| !choice.off.contains(b.id)).collect();
     if !on.is_empty() {
-        v.push(Feat::new("everything", "root", "minecraft:filled_map", "Been Everywhere", &format!("See all {} of the new biomes", on.len())).challenge().when_all(on.iter().map(|b| (title(b.id), there(b)))));
+        v.push(Feat::new("everything", "root", "minecraft:filled_map", "Been Everywhere", &format!("Visit all {} Wildlands biomes", on.len())).challenge().when_all(on.iter().map(|b| (title(b.id), there(b)))));
     }
     v
 }

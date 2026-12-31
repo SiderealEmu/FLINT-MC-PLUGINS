@@ -265,7 +265,7 @@ impl Plugin for Cumulus {
 
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&config::renewed(config_text(config::DEFAULT))).map_err(|e| format!("config.toml: {e}"))?;
-        Command::new("clouds").description("Clouds made of blocks").usage("/clouds [on | off | far | storm | fair]").permission("cumulus.use").register()?;
+        Command::new("clouds").description("Toggle 3D block clouds").usage("/clouds [on | off | far | storm | fair]").permission("cumulus.use").register()?;
         server::schedule(LOOK, LOOK);
         let c = Cumulus { cfg, drift: [0.0; 2], then: server::current_tick(), shown: HashMap::new(), old: Vec::new(), off: HashSet::new(), trial: HashMap::new(), told: Told::default() };
         c.say_where();
@@ -322,7 +322,7 @@ impl Plugin for Cumulus {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let Some(p) = sender.player() else {
-            server::reply("Only a player sees clouds.");
+            server::reply("Only players can use /clouds.");
             return Outcome::Allow;
         };
         let here = [p.location.x, p.location.z];
@@ -334,7 +334,7 @@ impl Plugin for Cumulus {
             // (To the east, near enough to stand out against the haze.)
             Some("storm") => *trial = Trial { marks: None, storm: Some([here[0] + 170.0, here[1]]) },
             Some("fair") => *trial = Trial::default(),
-            _ => server::reply("§7/clouds on, off, far (a coloured cloud at each distance), storm, or fair"),
+            _ => server::reply("§7Usage: /clouds <on|off|far|storm|fair>"),
         }
         Outcome::Allow
     }

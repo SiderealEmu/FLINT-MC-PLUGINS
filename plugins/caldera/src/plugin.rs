@@ -88,10 +88,10 @@ impl Caldera {
 
     fn erupt(&mut self, m: Mountain, giant: bool, warns: u64) -> Result<(), String> {
         if let Some(e) = &self.now {
-            return Err(format!("{} is not done yet, and there is one eruption at a time. /volcano calm ends it.", e.m.name()));
+            return Err(format!("{} is already erupting (only one eruption can run at a time). Use /volcano calm to stop it.", e.m.name()));
         }
         let spared = self.spared_in(&m.dimension);
-        let e = Eruption::new(m, giant, warns, server::game_time(), &self.cfg, spared, &mut self.rng).ok_or("Its dimension is not there.")?;
+        let e = Eruption::new(m, giant, warns, server::game_time(), &self.cfg, spared, &mut self.rng).ok_or("That volcano's dimension is not loaded.")?;
         self.now = Some(e);
         self.mark();
         Ok(())
@@ -101,7 +101,7 @@ impl Caldera {
     fn mark(&self) {
         let Some(e) = &self.now else { return };
         let world = e.m.dimension.trim_start_matches("minecraft:");
-        let body = json!({"id": "eruption", "name": format!("{} erupts", e.m.name()), "world": world, "x": e.m.x, "y": e.m.y, "z": e.m.z, "icon": "flag", "color": "red"});
+        let body = json!({"id": "eruption", "name": format!("{} (Erupting)", e.m.name()), "world": world, "x": e.m.x, "y": e.m.y, "z": e.m.z, "icon": "flag", "color": "red"});
         server::publish("maps:marker", &body.to_string());
     }
 
@@ -139,12 +139,12 @@ impl Caldera {
         let goes_on = e.beat(now, &self.cfg, players, wind, &mut self.rng);
         if was == Phase::Stirs && self.beat % 40 == 0 {
             for p in players.iter().filter(|p| m.away(&p.location) < THERE) {
-                p.send_action_bar(&format!("§7The ground trembles. {} stirs...", m.name()));
+                p.send_action_bar(&format!("§7The ground trembles... {} is waking up!", m.name()));
             }
         }
         if was == Phase::Stirs && e.phase == Phase::Erupts {
             for p in players.iter().filter(|p| m.away(&p.location) < 500.0) {
-                server::send_title(p.id, "", &format!("§6{} erupts!", m.name()), 5, 60, 20);
+                server::send_title(p.id, "", &format!("§6{} is erupting!", m.name()), 5, 60, 20);
             }
         }
         if !goes_on {
@@ -231,7 +231,7 @@ impl Caldera {
         let chunks: Vec<ChunkPos> = (-r..=r).flat_map(|x| (-r..=r).map(move |z| ChunkPos { dimension: at.dimension, x: cx + x, z: cz + z })).collect();
         server::hold_chunks(&chunks)?;
         self.raises.push(Raise::new(kind, at, chunks, then, &mut self.rng));
-        Ok(format!("A volcano rises around {}, {}, about {far:.0} blocks from here.", at.x, at.z))
+        Ok(format!("Raising a volcano at {}, {} (about {far:.0} blocks away).", at.x, at.z))
     }
 
     /// A volcano stands, or could not be built.
@@ -259,11 +259,11 @@ impl Caldera {
         let mut lines = Vec::new();
         if let Some(e) = &self.now {
             let what = match e.phase {
-                Phase::Stirs => "stirs",
-                Phase::Erupts if e.giant => "erupts, and it is a giant eruption",
-                Phase::Erupts => "erupts",
-                Phase::Wanes => "calms down",
-                Phase::Cools => "is quiet again, its lava grows cold",
+                Phase::Stirs => "is rumbling",
+                Phase::Erupts if e.giant => "is undergoing a giant eruption",
+                Phase::Erupts => "is erupting",
+                Phase::Wanes => "is calming down",
+                Phase::Cools => "is quiet again; its lava is cooling",
             };
             lines.push(format!("§6{} {what}.", e.m.name()));
         }
@@ -273,11 +273,11 @@ impl Caldera {
             all.sort_by_key(|m| m.away(&p.location) as i64);
         }
         if all.is_empty() {
-            lines.push("Nobody has found a volcano yet. They stand in new land, most of all where it is hot and rough.".into());
+            lines.push("No volcanoes discovered yet. Explore newly generated hot or mountainous terrain to find them.".into());
         }
         for m in all.iter().take(8) {
             lines.push(match player {
-                Some(p) => format!("{}: {:.0} blocks to the {} §7({}, {})", m.name(), m.away(&p.location), way(&p.location, m), m.x, m.z),
+                Some(p) => format!("{}: {:.0} blocks {} §7({}, {})", m.name(), m.away(&p.location), way(&p.location, m), m.x, m.z),
                 None => format!("{}: {} {} {} ({})", m.name(), m.x, m.y, m.z, m.kind.id()),
             });
         }
@@ -303,52 +303,52 @@ impl Caldera {
             return Ok(self.list(player.as_ref()));
         }
         if player.as_ref().is_some_and(|p| !p.has_permission("caldera.admin")) {
-            return Err("Say /volcano for the volcanoes that were found.".into());
+            return Err("You don't have permission for that. Use /volcano to list discovered volcanoes.".into());
         }
-        let stands = || player.as_ref().ok_or("Only a player can say that: it is about the place they are at.");
+        let stands = || player.as_ref().ok_or("Only players can use this command because it uses your location.");
         match word {
             "erupt" => {
                 let giant = match second {
                     Some("giant") => true,
                     Some("small") => false,
                     None => self.rng.chance(self.cfg.giant),
-                    _ => return Err("/volcano erupt [small|giant]".into()),
+                    _ => return Err("Usage: /volcano erupt [small|giant]".into()),
                 };
-                let m = self.meant(player.as_ref()).ok_or("No volcano is known here yet. Go near one, or /volcano raise makes one.")?;
+                let m = self.meant(player.as_ref()).ok_or("No volcanoes discovered in this dimension yet. Find one first, or use /volcano raise to create one.")?;
                 let name = m.name();
                 self.erupt(m, giant, WARNS_SOON)?;
-                Ok(format!("{name} stirs. It erupts in a quarter of a minute."))
+                Ok(format!("{name} begins to rumble. Eruption in 15 seconds."))
             }
             "calm" => {
                 let now = server::game_time();
-                let e = self.now.as_mut().ok_or("No volcano erupts.")?;
+                let e = self.now.as_mut().ok_or("No volcano is currently erupting.")?;
                 e.calm(now, &mut self.rng);
-                Ok(format!("{} calms down. Its lava turns to rock in the next minutes.", e.m.name()))
+                Ok(format!("{} is calming down. Its lava will cool into stone over the next few minutes.", e.m.name()))
             }
             "raise" => {
-                let kind = second.map_or(Some(Kind::Great), Kind::named).ok_or("/volcano raise [great|lesser]")?;
+                let kind = second.map_or(Some(Kind::Great), Kind::named).ok_or("Usage: /volcano raise [great|lesser]")?;
                 let p = stands()?;
                 self.raise(p, kind, if kind == Kind::Great { 175.0 } else { 125.0 }, None)
             }
             // For Test Bench.
             "test" => {
                 if self.now.is_some() {
-                    return Err("One erupts already.".into());
+                    return Err("A volcano is already erupting.".into());
                 }
                 let p = stands()?;
                 self.raise(p, Kind::Great, 190.0, Some(true))
             }
             "protect" => {
-                let radius: i32 = second.and_then(|r| r.parse().ok()).filter(|r| (1..=2000).contains(r)).ok_or("/volcano protect <radius>, 1 to 2000 blocks round you")?;
+                let radius: i32 = second.and_then(|r| r.parse().ok()).filter(|r| (1..=2000).contains(r)).ok_or("Usage: /volcano protect <radius> (1-2000 blocks around you)")?;
                 let b = stands()?.location.block();
                 mountains::spare(&Spare { dimension: b.dimension.id(), x: b.x, z: b.z, radius })?;
-                Ok(format!("No volcano burns or breaks anything {radius} blocks round here, from the next eruption on."))
+                Ok(format!("Protected a {radius}-block radius around here from future eruptions."))
             }
             "unprotect" => {
                 let b = stands()?.location.block();
                 match mountains::unspare(&b.dimension.id(), b.x, b.z) {
-                    0 => Err("Nothing here was protected with /volcano protect.".into()),
-                    n => Ok(format!("{n} protected places taken away.")),
+                    0 => Err("No protected zones found at your location.".into()),
+                    n => Ok(format!("Removed {n} protected zone(s).")),
                 }
             }
             "status" => Ok(match &self.now {
@@ -357,9 +357,9 @@ impl Caldera {
             }),
             "reload" => {
                 self.cfg = Config::load()?;
-                Ok("Read config.toml again.".into())
+                Ok("Reloaded config.toml.".into())
             }
-            _ => Err("/volcano [list|erupt|calm|raise|protect|unprotect|reload]".into()),
+            _ => Err("Usage: /volcano [list|erupt|calm|raise|protect|unprotect|reload]".into()),
         }
     }
 }
@@ -372,8 +372,8 @@ impl Plugin for Caldera {
     fn enable() -> Result<Self, String> {
         worlds::storage(&["mountain/", "flow/", "spare/"]);
         let cfg = Config::load()?;
-        permission::declare("caldera.admin", "Let volcanoes erupt, raise and calm them, and protect places from them", 2)?;
-        Command::new("volcano").description("The volcanoes that were found").usage("/volcano [list|erupt|calm|raise|protect|unprotect|reload]").register()?;
+        permission::declare("caldera.admin", "Trigger, calm, and raise volcanoes, and manage protected zones", 2)?;
+        Command::new("volcano").description("List discovered volcanoes or manage eruptions").usage("/volcano [list|erupt|calm|raise|protect|unprotect|reload]").register()?;
         server::schedule(BEAT as u32, BEAT as u32);
         offer_tests();
         let seed = server::game_time() ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);

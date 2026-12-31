@@ -1,17 +1,17 @@
 name = "Earshot"
-summary = "Walls and caves change what you hear"
+summary = "Realistic sound occlusion, reflections, and cave reverb"
 about = """
-Sounds behave as they do in a real place. What is behind a wall is faint, what is round the corner is heard from the corner, and big halls and caves echo. Nothing to install.
+Simulates realistic sound acoustics completely server-side—no client mods required. Sounds behind walls are muffled, audio bends around doorways and corners, and large caves and halls produce natural reverb.
 """
 adds = [
-  "Stone, wood, wool and glass each let through a different part of a sound",
-  "Sounds come through doorways and windows, so you can tell where the way is",
-  "Caves and halls echo, small rooms and forests hardly do",
-  "Blasts rumble on, longer the farther away they are",
+  "Material-based sound absorption for stone, wood, wool, glass, and more",
+  "Directional sound propagation through open doors, windows, and hallways",
+  "Dynamic reverb in large caves and halls, with subtle acoustics in tight rooms and forests",
+  "Distant explosion rumble that stretches out with distance",
 ]
 start = """
-Just listen. Shut a door between you and a cow, then open it again.
-Your own steps, breaking blocks, rain and music sound as always, because your game makes them by itself.
-/earshot turns it off and on for you alone, and the server remembers it.
+Active automatically—try closing a door between yourself and a mob, then opening it again to hear the difference.
+Client-generated audio (your own footsteps, block breaking, rain, and music) plays normally.
+Run /earshot to toggle acoustic processing on or off for yourself (your preference is saved).
 """
-owner = "Without it, sounds are as in the plain game. Nothing is kept in the world. /earshot wall and /earshot cave are two rooms to compare in, and /earshot stop leaves them."
+owner = "Disabling Earshot restores vanilla audio with no world changes. Use /earshot wall or /earshot cave to test acoustics in demo rooms, and /earshot stop to exit."

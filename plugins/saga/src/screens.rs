@@ -51,7 +51,7 @@ pub enum Tab {
 }
 
 pub const TABS: [(Tab, &str, &str); 5] =
-    [(Tab::Story, "saga:main", "Story"), (Tab::Side, "saga:gift", "Side quests"), (Tab::Echoes, "saga:echo", "Echoes"), (Tab::People, "saga:talk", "People"), (Tab::Options, "flint_panels:gear", "Options")];
+    [(Tab::Story, "saga:main", "Story"), (Tab::Side, "saga:gift", "Side Quests"), (Tab::Echoes, "saga:echo", "Echoes"), (Tab::People, "saga:talk", "People"), (Tab::Options, "flint_panels:gear", "Options")];
 
 pub const OPTIONS: [&str; 5] = ["board", "trail", "lantern", "home", "away"];
 
@@ -75,10 +75,10 @@ fn foot(icon: &str, name: &str, tone: Tone) -> Option<Card> {
 pub fn talk(title: &str, icon: &str, page: &str, last: bool, then: &Then, yes: &str) -> Panel {
     let mut p = Panel::new(title, Body::Text(page.into()));
     p.foot = match (last, then) {
-        (false, _) => vec![foot("flint_panels:right", "Go on", Tone::Gold)],
+        (false, _) => vec![foot("flint_panels:right", "Continue", Tone::Gold)],
         (true, Then::Offer(_)) => vec![foot("flint_panels:star", yes, Tone::Green), foot("flint_panels:close", "Not now", Tone::Grey)],
         (true, Then::Corvin) => vec![foot("saga:talk", "Tell him her name: Lio", Tone::Green), foot("saga:fight", "Draw your weapon", Tone::Red)],
-        (true, _) => vec![foot(icon, "Farewell", Tone::Grey)],
+        (true, _) => vec![foot(icon, "Close", Tone::Grey)],
     };
     p
 }
@@ -91,12 +91,12 @@ pub fn ask(e: &Eyes, who: &str, picks: &[Pick]) -> Panel {
             Pick::Quest(id) => {
                 let q = e.story.quest(id);
                 let main = q.is_some_and(Quest::main);
-                let kind = if main { "§6The story" } else if q.is_some_and(|q| q.contract) { "§bWork" } else { "§aA favor" };
+                let kind = if main { "§6Main Quest" } else if q.is_some_and(|q| q.contract) { "§bContract" } else { "§aSide Quest" };
                 Card::new(if main { "saga:main" } else if q.is_some_and(|q| q.contract) { "saga:board" } else { "saga:gift" }, q.map_or("", |q| q.title.as_str())).value(kind).tone(if main { Tone::Gold } else { Tone::Green })
             }
-            Pick::Chat => Card::new("saga:talk", "Talk a while").value("§7No hurry").tone(Tone::Grey),
-            Pick::Trade => Card::new("flint_panels:tag", "Trade").value("§7See what they have").tone(Tone::Blue),
-            Pick::Bye => Card::new("flint_panels:close", "Farewell").value("§7Go on your way").tone(Tone::Dark),
+            Pick::Chat => Card::new("saga:talk", "Chat").value("§7Have a conversation").tone(Tone::Grey),
+            Pick::Trade => Card::new("flint_panels:tag", "Trade").value("§7Browse items for trade").tone(Tone::Blue),
+            Pick::Bye => Card::new("flint_panels:close", "Leave").value("§7End conversation").tone(Tone::Dark),
         })
         .collect();
     let mut p = Panel::new(person.map_or("", |p| p.name.as_str()), Body::Rows(rows));
@@ -135,11 +135,12 @@ pub fn reward(r: &Reward) -> String {
     };
     match r {
         Reward::Item(id, 1) => nice(id),
-        Reward::Item(id, n) => format!("{n} {}", nice(id)),
+        Reward::Item(id, n) => format!("{n}x {}", nice(id)),
         Reward::Money(n) => format!("{n} coins"),
-        Reward::Experience(n) => format!("{n} experience"),
-        Reward::Skill(s, n) => format!("{n} experience in {s}"),
-        Reward::Potion(what, splash, n) => format!("{n} {}potion of {}", if *splash { "splash " } else { "" }, what.replace('_', " ")),
+        Reward::Experience(n) => format!("{n} XP"),
+        Reward::Skill(s, n) => format!("{n} {} XP", nice(s)),
+        Reward::Potion(what, splash, 1) => format!("{} of {}", if *splash { "Splash Potion" } else { "Potion" }, nice(what)),
+        Reward::Potion(what, splash, n) => format!("{n}x {} of {}", if *splash { "Splash Potion" } else { "Potion" }, nice(what)),
     }
 }
 
@@ -164,22 +165,23 @@ pub fn quest(e: &Eyes, id: &str) -> Panel {
             text += &format!("\n\n§7{}", words(&q.during, e.name));
         }
     } else if e.save.is_done(id) {
-        text += "§aDone.";
+        text += "§aCompleted";
     }
     let r: Vec<String> = q.reward.iter().filter(|r| given(r, e.runs)).map(reward).collect();
     if !r.is_empty() && !e.save.is_done(id) {
-        text += &format!("\n\n§6Reward: §7{}", r.join(", "));
+        let label = if r.len() == 1 { "Reward" } else { "Rewards" };
+        text += &format!("\n\n§6{label}: §7{}", r.join(", "));
     }
     if !e.save.is_done(id) {
-        text += &format!("\n§7About {}", if q.minutes < 60 { format!("{} minutes", q.minutes) } else { format!("{:.1} hours", q.minutes as f32 / 60.0) });
+        text += &format!("\n§7Est. time: ~{}", if q.minutes < 60 { format!("{} min", q.minutes) } else { format!("{:.1} hrs", q.minutes as f32 / 60.0) });
     }
     let mut p = Panel::new("Quest", Body::Text(text));
     p.foot = vec![foot("flint_panels:left", "Back", Tone::Grey)];
     if active {
         let followed = e.save.tracked.as_deref() == Some(id);
-        p.foot.push(if followed { foot("flint_panels:compass", "You follow this", Tone::Dark) } else { foot("flint_panels:compass", "Follow this", Tone::Gold) });
+        p.foot.push(if followed { foot("flint_panels:compass", "Tracking", Tone::Dark) } else { foot("flint_panels:compass", "Track Quest", Tone::Gold) });
         if !q.main() {
-            p.foot.push(foot("flint_panels:minus", "Give it up", Tone::Red));
+            p.foot.push(foot("flint_panels:minus", "Abandon Quest", Tone::Red));
         }
     }
     p
@@ -189,7 +191,7 @@ pub fn quest(e: &Eyes, id: &str) -> Panel {
 pub fn rows(e: &Eyes, tab: Tab) -> Vec<(Card, Option<View>)> {
     let row = |q: &Quest| {
         let active = e.save.active.contains_key(&q.id);
-        let line = if active { tasks(e, &q.id).into_iter().find(|l| l.starts_with("§e")).unwrap_or_default() } else { "§aDone".into() };
+        let line = if active { tasks(e, &q.id).into_iter().find(|l| l.starts_with("§e")).unwrap_or_default() } else { "§aCompleted".into() };
         let followed = e.save.tracked.as_deref() == Some(&q.id);
         let icon = if q.main() { "saga:main" } else if q.contract { "saga:board" } else { "saga:gift" };
         let card = Card::new(icon, &q.title).value(&line).tone(if followed { Tone::Gold } else if active { Tone::Green } else { Tone::Dark }).about(&words(&q.about, e.name));
@@ -203,15 +205,15 @@ pub fn rows(e: &Eyes, tab: Tab) -> Vec<(Card, Option<View>)> {
                 // Nothing begun that the story waits for: who has something?
                 let next = e.story.quests.iter().find(|q| e.save.leads(e.story, q, e.runs));
                 if let Some(q) = next {
-                    let who = e.story.person(&q.giver).map_or("somebody", |p| p.name.as_str());
-                    out.push((Card::new("saga:talk", &format!("Talk to {who}")).value("§7There is more to do").tone(Tone::Gold), None));
+                    let who = e.story.person(&q.giver).map_or("an NPC", |p| p.name.as_str());
+                    out.push((Card::new("saga:talk", &format!("Talk to {who}")).value("§7Continue main story").tone(Tone::Gold), None));
                 }
             }
             for n in (1..=now).rev() {
                 let Some(c) = e.story.chapters.get(n as usize - 1) else { continue };
                 let all: Vec<&Quest> = e.story.quests.iter().filter(|q| q.chapter == n && (e.save.is_done(&q.id) || q.needs.iter().all(|p| (e.runs)(p)))).collect();
                 let done = all.iter().filter(|q| e.save.is_done(&q.id)).count();
-                out.push((Card::new("saga:story", &format!("{n}. {}", c.title)).value(&format!("§7{done} of {} done", all.len())).tone(if n == now { Tone::Blue } else { Tone::Dark }).about(&c.about), None));
+                out.push((Card::new("saga:story", &format!("Chapter {n}: {}", c.title)).value(&format!("§7{done}/{} completed", all.len())).tone(if n == now { Tone::Blue } else { Tone::Dark }).about(&c.about), None));
                 out.extend(all.into_iter().filter(|q| e.save.is_done(&q.id)).map(row));
             }
             out
@@ -222,17 +224,17 @@ pub fn rows(e: &Eyes, tab: Tab) -> Vec<(Card, Option<View>)> {
             let open: Vec<&Quest> = e.story.quests.iter().filter(side).filter(|q| !q.contract && !q.auto && e.save.may_begin(q, e.runs) && e.story.person(&q.giver).is_some_and(|p| e.save.post(p).is_some())).collect();
             for q in open {
                 let who = e.story.person(&q.giver).map_or("", |p| p.name.as_str());
-                out.push((Card::new("saga:talk", &q.title).value(&format!("§7Ask {who}")).tone(Tone::Grey).about(&words(&q.about, e.name)), None));
+                out.push((Card::new("saga:talk", &q.title).value(&format!("§7Talk to {who}")).tone(Tone::Grey).about(&words(&q.about, e.name)), None));
             }
             out.extend(e.story.quests.iter().filter(side).filter(|q| e.save.is_done(&q.id)).map(row));
             if out.is_empty() {
-                out.push((Card::new("saga:gift", "Nothing yet").value("§7Ask the people at the Hearth").tone(Tone::Dark), None));
+                out.push((Card::new("saga:gift", "No side quests yet").value("§7Talk to villagers at the Hearth").tone(Tone::Dark), None));
             }
             out
         }
         Tab::Echoes => {
             if e.save.echoes.is_empty() {
-                return vec![(Card::new("saga:echo", "Nothing heard yet").value("§7Stand in an old place, lantern in hand").tone(Tone::Dark), None)];
+                return vec![(Card::new("saga:echo", "No echoes found").value("§7Hold your lantern at ancient sites to hear echoes").tone(Tone::Dark), None)];
             }
             e.save
                 .echoes
@@ -250,11 +252,11 @@ pub fn rows(e: &Eyes, tab: Tab) -> Vec<(Card, Option<View>)> {
             let tone = |yes: bool| if yes { Tone::Green } else { Tone::Dark };
             let s = e.save;
             vec![
-                (Card::new("flint_panels:list", "Quest on the screen").value(on(!s.no_board)).tone(tone(!s.no_board)), None),
-                (Card::new("flint_panels:compass", "The lantern's light trail").value(on(!s.no_trail)).tone(tone(!s.no_trail)), None),
-                (Card::new("saga:main", "Another lantern").value("§7If you lost Maren's").tone(Tone::Grey), None),
-                (Card::new("flint_panels:home", "Back to the Hearth").value("§7Once in ten minutes, not from a fight").tone(Tone::Blue), None),
-                (Card::new("flint_panels:power", "The story").value(if s.away { "§7It waits for you" } else { "§aIt goes on" }).tone(tone(!s.away)), None),
+                (Card::new("flint_panels:list", "Quest Tracker").value(on(!s.no_board)).tone(tone(!s.no_board)), None),
+                (Card::new("flint_panels:compass", "Lantern Guide Trail").value(on(!s.no_trail)).tone(tone(!s.no_trail)), None),
+                (Card::new("saga:main", "Replace Lantern").value("§7Get a new lantern if yours is lost").tone(Tone::Grey), None),
+                (Card::new("flint_panels:home", "Return to Hearth").value("§710 min cooldown, unavailable in combat").tone(Tone::Blue), None),
+                (Card::new("flint_panels:power", "Story Mode").value(if s.away { "§7Paused" } else { "§aActive" }).tone(tone(!s.away)), None),
             ]
         }
     }
@@ -266,11 +268,14 @@ pub fn journal(e: &Eyes, tab: Tab) -> Panel {
     let n = e.save.chapter(e.story);
     p.right = if n > 0 { format!("Chapter {n}") } else { String::new() };
     p.note = match tab {
-        Tab::Story => "§7What happened, and what comes next".into(),
-        Tab::Side => format!("§7{} favors done", e.save.favours(e.story)),
-        Tab::Echoes => format!("§7{} of {} heard", e.save.echoes.len(), e.story.echoes.keys().filter(|k| (e.runs)(k.split(':').next().unwrap_or(""))).count()),
-        Tab::People => "§7Who sits round the fire".into(),
-        Tab::Options => "§7As you like it".into(),
+        Tab::Story => "§7Main questline".into(),
+        Tab::Side => {
+            let count = e.save.favours(e.story);
+            format!("§7{count} side {} completed", if count == 1 { "quest" } else { "quests" })
+        }
+        Tab::Echoes => format!("§7{}/{} echoes found", e.save.echoes.len(), e.story.echoes.keys().filter(|k| (e.runs)(k.split(':').next().unwrap_or(""))).count()),
+        Tab::People => "§7People you've met".into(),
+        Tab::Options => "§7Journal settings".into(),
     };
     p.tabs = TABS.iter().map(|(t, icon, name)| Card::new(icon, name).tone(if *t == tab { Tone::Gold } else { Tone::Grey })).collect();
     p
@@ -288,7 +293,7 @@ pub const NAMES: [&str; 4] = ["Lio", "Silence", "Ilse", "Maren"];
 pub const TRUE_NAME: usize = 2;
 
 pub fn name_it() -> Panel {
-    let mut p = Panel::new("Say its name", Body::Text("It kneels in front of you. It has no face, but it has turned its head, the way a child does when somebody calls it in.\n\nYou have carried one word all your life, and hid it so well that you forgot it was there. I and L, on a door. S and E, on a kite.\n\n§6Who is it?".into()));
+    let mut p = Panel::new("Speak Its Name", Body::Text("It kneels before you, faceless, head tilted like a child waiting to be called inside.\n\nYou've carried one name your whole life, buried so deep you forgot it existed. I and L carved into a door. S and E painted on a kite.\n\n§6What is its name?".into()));
     p.foot = NAMES.iter().map(|n| foot("saga:talk", n, Tone::Blue)).collect();
     p
 }

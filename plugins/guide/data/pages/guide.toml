@@ -1,14 +1,14 @@
 name = "Guide"
-summary = "This menu"
-about = "Shows which plugins this server has, what they add and how to begin with them. Whoever runs the server manages the plugins here."
+summary = "Server menu, plugin wiki, tutorials, and advancements"
+about = "In-game hub listing all installed plugins, how to use them, animated tutorials, and server-wide advancements. Server admins can also enable, disable, and reload plugins directly from this menu."
 adds = [
-  "The main menu, /menu, with a button for each thing the plugins here can show",
-  "/tutorial, with short moving pictures that show how things work",
-  "/advancements, with what there is to achieve in every plugin and how far you are",
+  "Main server menu (/menu) with quick shortcuts to plugin screens",
+  "Animated step-by-step tutorials (/tutorial)",
+  "Cross-platform advancement tracker (/advancements) for vanilla and plugins",
 ]
-start = "/guide opens it. /guide create goes straight to one plugin."
+start = "Run /guide to browse all plugins, or /guide <plugin> (e.g. /guide create) to jump straight to a plugin's page."
 [[open]]
 name = "Advancements"
-about = "What there is to achieve"
+about = "Track your server advancement progress"
 command = "advancements"
 icon = "flint_panels:star"

@@ -106,13 +106,13 @@ pub fn wrench(c: &mut Create, player: &Player, k: Key) {
     let Some(f) = c.funnels.get_mut(&k) else { return };
     if along {
         f.extended = !f.extended;
-        let what = if f.extended { "reaches out over the belt" } else { "draws back" };
+        let what = if f.extended { "extended over belt" } else { "retracted" };
         server::send_action_bar(player.id, &format!("§6Funnel§7: {what}"));
 
     } else {
         f.extracting = !f.extracting;
-        let what = if f.extracting { "§eextracts from" } else { "§ainserts into" };
-        server::send_action_bar(player.id, &format!("§6Funnel§7: {what} §7what it is on"));
+        let what = if f.extracting { "§eextracting from" } else { "§ainserting into" };
+        server::send_action_bar(player.id, &format!("§6Funnel§7: {what} §7attached inventory"));
     }
     let f = f.clone();
     save_funnel(&k, &f);

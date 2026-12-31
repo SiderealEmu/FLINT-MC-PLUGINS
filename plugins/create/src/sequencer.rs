@@ -276,7 +276,7 @@ pub fn tick(c: &mut Create) {
 }
 
 pub fn form(player: &Player, s: &Sequencer) -> Result<u32, String> {
-    let mut f = Form::input("Sequenced Gearshift").label("Up to five steps, run once each time it gets a redstone signal.");
+    let mut f = Form::input("Sequenced Gearshift").label("Up to 5 steps, triggered once per redstone pulse.");
     for i in 0..MAX_STEPS {
         let ins = s.program.get(i).copied().unwrap_or(Instruction { step: Step::End, value: 0, speed: 1 });
         let step = STEPS.iter().position(|x| *x == ins.step).unwrap() as u32;
@@ -286,7 +286,7 @@ pub fn form(player: &Player, s: &Sequencer) -> Result<u32, String> {
             .slider("Amount", 0.0, 600.0, 1.0, ins.value as f32)
             .dropdown("Speed", &SPEED_NAMES, speed);
     }
-    panels::show_form(player, &f.submit("Set"))
+    panels::show_form(player, &f.submit("Save"))
 }
 
 /// The form's answer: steps up to the first End (as Create's screen keeps them).

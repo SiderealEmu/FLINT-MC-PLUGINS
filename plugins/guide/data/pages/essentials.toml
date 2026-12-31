@@ -1,33 +1,33 @@
 name = "Essentials"
-summary = "Homes, teleports, money, kits and everyday commands"
+summary = "Homes, warps, teleport requests, economy, and kits"
 about = """
-The everyday commands of the server: save a home, ask to teleport to a friend, send mail, pay each other and pick up kits. Staff use it to look after the server.
+Core server utilities for everyday play: set homes, teleport to friends, use server warps, trade with player economy and shop signs, send mail, and claim kits, plus moderation and world tools for staff.
 """
 adds = [
-  "Homes, warps and going back to where you were",
-  "Teleport requests between players",
-  "Money, selling, and signs that buy and sell",
-  "Private messages and mail",
-  "Kits",
-  "Moderation and world tools for staff",
+  "Personal homes, public warps, and /back teleporting",
+  "Player-to-player teleport requests (/tpa)",
+  "Economy balances, payments, and buy/sell shop signs",
+  "Private messaging and offline mail",
+  "Claimable item kits",
+  "Moderation and utility commands for staff",
 ]
 start = """
-Stand somewhere you like and type /sethome. From then on /home brings you back.
-/tpa <player> asks a player whether you may come over.
-The command list below shows the ones you may use.
+Run /sethome at your base, then use /home to return anytime.
+Use /tpa <player> to ask to teleport to another player.
+Check the Commands button below to see every command available to you.
 """
-owner = "Without it, bans made with its commands do not hold, and homes and money cannot be used. Its data is kept for when it comes back."
+owner = "Disabling Essentials suspends its bans, homes, warps, and economy commands. All player data is preserved until it is re-enabled."
 [[open]]
 name = "Home"
-about = "Go home, or see your homes"
+about = "Teleport to or manage your homes"
 command = "home"
 icon = "flint_panels:home"
 [[open]]
 name = "Warps"
-about = "Places anybody can go to"
+about = "Teleport to public server warps"
 command = "warp"
 icon = "flint_panels:right"
 [[open]]
 name = "Kits"
-about = "Things you can pick up"
+about = "Claim available item kits"
 command = "kit"

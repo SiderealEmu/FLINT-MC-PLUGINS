@@ -6,17 +6,17 @@ title = "Agnes and the Sugar"
 giver = "orla"
 after = ["water_wheel"]
 minutes = 25
-about = "Agnes took three sugars. Orla wants to make her a cup the way she liked it, and the sugar has to come out of a machine."
+about = "Agnes always took three sugars in her tea. Orla wants milled sugar from a proper millstone so she can make a cup the way Agnes liked it."
 offer = [
-  "Three sugars. Agnes. Every time, and she'd say two, and then she'd wait till you'd turned round.",
-  "I want to make her one. I know she's not... I know. But milled sugar, from a stone that turns, not that lumpy stuff. She'd have known. She'd have made a face.",
+  "Agnes always took three sugars in her tea. She'd tell you two, then drop a third spoon in as soon as your back was turned.",
+  "I know she's gone, and I know it's a strange thing to ask, but I want to make her a cup anyway. Properly milled sugar from a turning millstone, not coarse lumps. She could always tell the difference.",
 ]
-yes = "I'll get your sugar"
-during = "Cane goes in the top, sugar comes out... oh, you know. I've got the cup ready."
+yes = "I'll bring you milled sugar"
+during = "Run the cane through a millstone and bring me the sugar when you have it. I've already set her cup out."
 steps = [["have minecraft:sugar_cane 16 | Have 16 sugar cane", "give minecraft:sugar 12 orla | Bring Orla 12 sugar", "adv create:millstone | Have a millstone running"]]
 done = [
-  "One. Two. And, hang on, she's not looking. Three.",
-  "It's on the bench there. By mine. It'll go cold. Hers always did.",
+  "One, two... and a third while nobody's looking. Just the way she took it.",
+  "I'll leave it on the bench beside mine. It'll go cold before long, same as hers always did.",
 ]
 reward = ["create:cogwheel 16", "minecraft:emerald 6", "xp 100"]
 
@@ -26,16 +26,16 @@ title = "See It Turning"
 giver = "orla"
 after = ["press"]
 minutes = 20
-about = "Orla never takes off her goggles. Now she wants me in a pair."
+about = "Orla says you can't work with machinery blind. She wants me to get a wrench and a pair of engineer's goggles."
 offer = [
-  "You can't see it, can you? What it's doing. You're just standing there looking at a box.",
-  "You need goggles. And a wrench, for when the goggles tell you it's your fault. I've slept in mine. I wore them to a funeral once, I forgot they were... anyway. Get some.",
+  "You're just staring at the casing, aren't you? Without the right lenses, you can't tell how much strain a shaft is carrying or where the torque is going.",
+  "Get yourself a pair of goggles, and a wrench to fix what the goggles show you. I've worn mine so long I once forgot to take them off for a funeral. Once you have them, you won't go back.",
 ]
-yes = "All right, goggles"
-during = "Is that you squinting? Don't squint. Goggles."
+yes = "I'll get a wrench and goggles"
+during = "Stop squinting at the gears and put together a pair of goggles and a wrench."
 steps = [["adv create:wrench_goggles | Have a wrench and goggles", "!create craft minecraft:spyglass | Make a spyglass"]]
 done = [
-  "Ha! Look at you. You look terrible. Turn round... no, they're on right, that's just how they look.",
+  "There, that's better. They look ridiculous on everyone, so don't bother adjusting them—you'll stop noticing once you can actually see the stress on the shafts.",
 ]
 reward = ["create:large_cogwheel 8", "minecraft:emerald 6", "xp 120"]
 
@@ -45,16 +45,16 @@ title = "A Mill of Your Own"
 giver = "orla"
 after = ["belts"]
 minutes = 35
-about = "Orla wants to see a second windmill from the village."
+about = "Orla wants a second windmill built on high ground where travelers can spot the sails from afar."
 offer = [
-  "That old mill I was in, that's gone round a hundred years, and nobody's so much as looked at the bearing. A hundred! I'd be happy with ten.",
-  "Would you put one up? Anywhere. On a hill, if you've got a hill. I just think if somebody's lost and they come over the top and there's sails going, they'll go and have a look. I would.",
+  "That old mill I used to tend has been turning for a hundred years without anyone replacing the main bearing. I'd settle for building something that lasts ten.",
+  "If you've got a good hill or ridge, put a windmill up there. I like the thought of someone lost on the road topping a rise, seeing sails turning in the distance, and knowing people are nearby.",
 ]
-yes = "I'll build a mill"
-during = "Have you got wind? You want wind. Up high. Not next to a tree."
-steps = [["adv create:windmill | Get a windmill turning", "!create craft minecraft:wind_charge,minecraft:lightning_rod,#minecraft:banners,minecraft:white_banner 4 | Put something in the wind: 4 wind charges, rods or banners"]]
+yes = "I'll build a windmill"
+during = "Put it somewhere open where the wind catches the sails cleanly—high ground, well clear of the trees."
+steps = [["adv create:windmill | Get a windmill turning", "!create craft minecraft:wind_charge,minecraft:lightning_rod,#minecraft:banners,minecraft:white_banner 4 | Make 4 wind charges, lightning rods, or banners"]]
 done = [
-  "I went the long way so I'd see it from the top. And I thought, what's that doing there? I KNEW what it was doing there. I still went and had a look.",
+  "I took the long path back just to see it from the ridge. Even knowing you built it, seeing those sails turning against the sky made me walk over for a closer look.",
 ]
 reward = ["create:brass_ingot 8", "minecraft:emerald 10", "xp 250"]
 
@@ -64,17 +64,16 @@ title = "The Purpose of Industry"
 giver = "orla"
 after = ["burner"]
 minutes = 30
-about = "All this brass, and no pudding. Orla has found an old drawing."
+about = "Orla found an old Wayfarer schematic for an industrial mixer built to make chocolate, and she wants to test whether it actually works."
 offer = [
-  "Look at this. No, look. Biggest mixer they ever built, the Wayfarers. Two storeys. Guess what for. Guess.",
-  "CHOCOLATE. It says so there, in the corner. They had ships that flew and somebody said, yes, fine, but what about after dinner. I need to know if it works. For science. Shut up, it is.",
+  "Look at this old Wayfarer blueprint I dug out. A two-story mechanical mixer, copper piping, heated basin—the whole works. You'd think it was for smelting ore.",
+  "It's for making chocolate. Says so right in the margin. They built ships that flew through the clouds and still dedicated a workshop to dessert. I need to see if it actually works.",
 ]
-yes = "For science"
-during = "Heat it, mix it, don't stick your... did you stick your finger in it?"
-steps = [["adv create:chocolate_bucket | Make a bucket of chocolate", "adv create:foods | Taste what the machines can cook", "!create craft minecraft:cookie 32 | Make 32 cookies"]]
+yes = "I'll test the recipe"
+during = "Keep the basin heated while it mixes, and don't burn yourself testing it."
+steps = [["adv create:chocolate_bucket | Make a bucket of chocolate", "adv create:foods | Sample what the machines can cook", "!create craft minecraft:cookie 32 | Make 32 cookies"]]
 done = [
-  "Mister Pickle had some. He's gone a funny color. No, he's fine, he's just... he's sort of humming.",
-  "It works, then.",
+  "Mister Pickle got into a spoonful before I could stop him. He went quiet for a minute and started humming to himself, so I'd say the recipe holds up.",
 ]
 reward = ["minecraft:emerald 10", "minecraft:blaze_rod 4", "xp 300"]
 
@@ -84,17 +83,17 @@ title = "All Aboard"
 giver = "orla"
 after = ["precision_note"]
 minutes = 60
-about = "Four hundred people got on a train and nobody saw it come in. Orla would like to see one come in."
+about = "Orla can't stop thinking about the old passenger list—four hundred people boarding a train with no one waiting at the destination. She wants to see a train pull into a station again."
 offer = [
-  "That passenger list. I keep doing the sum. Four hundred people, say eight carriages, and nobody at the other end to say, oh, there you are.",
-  "I want to build one. I don't care where it goes. It can go round in a circle. I just want to be on the platform when it gets there. I've made a flag.",
+  "I keep coming back to that passenger list. Four hundred names—probably eight carriages—and nobody waiting at the other end to greet them when they pulled in.",
+  "Help me put a train on the rails. Even a short loop is enough. I've sewn a signal flag, and I just want to stand on a platform and watch one arrive.",
 ]
-yes = "We'll build you a train"
-during = "I've done the flag. It's green. Is green go? I should've checked."
-steps = [["adv create:train | Set a train on the rails", "!create craft minecraft:powered_rail 24 | Make 24 powered rails", "!create craft minecraft:minecart,minecraft:furnace_minecart,minecraft:chest_minecart 3 | Make 3 minecarts"], ["place minecraft:bell | Hang a bell at the platform"]]
+yes = "Let's build a train"
+during = "I finished the green flag. Green means clear to pull in, doesn't it? I should probably double-check that."
+steps = [["adv create:train | Put a train on the rails", "!create craft minecraft:powered_rail 24 | Make 24 powered rails", "!create craft minecraft:minecart,minecraft:furnace_minecart,minecraft:chest_minecart 3 | Make 3 minecarts"], ["place minecraft:bell | Hang a bell at the platform"]]
 done = [
-  "It came in! It came round the bend and it did the whistle and I did the flag, and there wasn't anybody on it, obviously, and I just stood there and bawled. In front of Tobin!",
-  "He got on. He says that counts as a passenger. It does, doesn't it?",
+  "It came round the bend, blew its whistle, and I waved the flag like a fool while tears ran down my face—right in front of Tobin.",
+  "He climbed aboard for the second loop just so it wouldn't come in empty. Says that counts as a passenger, and honestly, I'm glad he did.",
 ]
 reward = ["create:railway_casing 8", "minecraft:diamond 6", "money 500", "xp 700"]
 
@@ -104,17 +103,17 @@ title = "A Note Between Gears"
 giver = "orla"
 after = ["brass"]
 minutes = 25
-about = "There was a note inside a hundred-year-old gearbox. Orla hasn't opened it."
+about = "Orla found a century-old note tucked inside a gearbox, addressed to whoever fixes it. She wants company before she opens it."
 offer = [
-  "This was in the gearbox. In it, in between the gears, somebody put it there when they were building the thing. It says 'For whoever fixes this.'",
-  "Well, that's me. I've had it in my apron since Tuesday. I don't want to... will you sit with me? Bring a light. Bring something to sit on, it's filthy in here.",
+  "I pulled this out from between the gears of an old casing—tucked in there by whoever built it a hundred years ago. The outside reads, 'For whoever fixes this.'",
+  "I've carried it in my apron since Tuesday and haven't worked up the nerve to break the seal alone. Bring a couple of lanterns and something to sit on, and stay while I read it.",
 ]
 yes = "I'll sit with you"
-during = "No, I haven't peeked. I held it up to the lamp a bit. You can't see anything."
+during = "I haven't opened it yet. I tried holding it up to the lamp, but the paper's too thick to read through."
 steps = [["give minecraft:lantern,minecraft:soul_lantern 2 orla | Bring Orla 2 lanterns", "have #minecraft:wooden_stairs,#minecraft:wool_carpets,#minecraft:wool 2 | Bring something to sit on"]]
 done = [
-  "Right. Together. ... 'The third bolt sticks.' THE THIRD BOLT! I've been fighting that bolt for a week! I thought it was me!",
-  "I'm keeping that. You read it. I've got something in my eye, it's oil.",
+  "Here goes... 'The third bolt sticks.' The third bolt—I've been fighting that stubborn thing all week thinking I'd stripped the thread myself.",
+  "Here, you can read the rest. I'm going to keep this on the bench.",
 ]
 reward = ["create:brass_casing 8", "minecraft:emerald 8", "xp 250"]
 
@@ -124,15 +123,15 @@ title = "Something in the Hold"
 giver = "ines"
 after = ["maiden_flight"]
 minutes = 40
-about = "Ines says an empty ship is only a hat. She wants to see me fly with something in the hold."
+about = "Ines says anyone can fly an empty ship. She wants me to load the hold and take her out on a real run."
 offer = [
-  "Anyone can fly an empty ship, sunshine. That's not flying, that's a hat in the wind. Put some bloody weight in her! Barrels! Then take her somewhere, and when she starts to groan, you sing. Loud. Doesn't matter what. She likes the company.",
+  "Anyone can float an empty hull around the valley. Put some real cargo in the hold—barrels, crates, proper weight—and take her out across the open sky. You'll hear the timbers groan when she's working properly. Sing loud if it makes you nervous; every captain I've known did the same.",
 ]
-yes = "I'll load her up"
-during = "Barrels in the middle, not at the back! You put them at the back, didn't you?"
-steps = [["did skywright:flew 2000 | Fly 2000 blocks", "!skywright biomes 7 | Travel through 7 lands", "have minecraft:barrel,minecraft:chest 4 | Have 4 barrels or chests for the hold"]]
+yes = "I'll load the hold"
+during = "Stow the weight amidships, not in the stern, or she'll drag her tail the whole way."
+steps = [["did skywright:flew 2000 | Fly 2,000 blocks", "!skywright biomes 7 | Travel through 7 lands", "have minecraft:barrel,minecraft:chest 4 | Carry 4 barrels or chests for the hold"]]
 done = [
-  "She groaned, didn't she? Ha! They all do that. What'd you sing? ... That's a terrible song. Good for you.",
+  "You heard the ribs creak under load, didn't you? That's how you know she's carrying her keep. Now you've got a feel for her.",
 ]
 reward = ["skywright:harbour_bell 1", "skywright:buoystone 4", "minecraft:emerald 12", "xp 350"]
 
@@ -142,17 +141,17 @@ title = "A Place to Come Down"
 giver = "ines"
 after = ["regent"]
 minutes = 30
-about = "Ines has come down on four hillsides and one barn. She'd like a harbor."
+about = "Ines has spent her whole career landing on hillsides and pastures. She wants a proper sky harbor with a lookout, a bell, and clear lights."
 offer = [
-  "You know how many times I've come down with somebody there to catch the rope? None. It's all been hills. One barn. I still owe that man a barn.",
-  "So I want a harbor. Lookout, bell, lights. Big daft lights. There might be some other idiot up there going round in circles, and I'd like them to have something to aim at that isn't a barn.",
+  "I've never once brought a ship down where someone was waiting to catch the mooring line. Always hillsides, empty fields, and once a farmer's barn—which I still owe him for.",
+  "Build us a proper harbor: a lookout, a bell, and plenty of bright lights. If there's another crew wandering lost above the clouds, they deserve something better to aim for than a barn roof.",
 ]
-yes = "A harbor it is"
-during = "More lights. No, more. If I can still see the stars it isn't enough lights."
-steps = [["craft skywright:harbour_lookout | Make a harbor lookout", "craft skywright:harbour_bell | Make a harbor bell", "!skywright craft minecraft:lightning_rod | Make a lightning rod", "place minecraft:lantern,minecraft:beacon,minecraft:campfire,minecraft:sea_lantern 6 | Set up 6 lights"]]
+yes = "I'll build the harbor"
+during = "Don't skimp on the lights. You want them visible through heavy mist from a mile off."
+steps = [["craft skywright:harbour_lookout | Make a harbor lookout", "craft skywright:harbour_bell | Make a harbor bell", "!skywright craft minecraft:lightning_rod | Make a lightning rod", "place minecraft:lantern,minecraft:beacon,minecraft:campfire,minecraft:sea_lantern 6 | Place 6 lights"]]
 done = [
-  "We had a ship in! Two nights back, while you were off somewhere. Old couple. Nine days up there. They'd forgotten how you land, so they just... hadn't. I caught the rope myself.",
-  "They left something on the crate for you. I said you'd done it. Well, I said I'd done most of it.",
+  "We had our first visitors two nights ago while you were out—an older couple who'd been drifting for nine days after forgetting their landing bearings. They saw the lanterns and came right in, and I caught their line myself.",
+  "They left a tin of ginger biscuits on the crate to thank whoever built the dock. I made sure they knew it was mostly your work.",
 ]
 reward = ["skywright:telegraph 2", "minecraft:diamond 5", "xp 450"]
 
@@ -162,17 +161,17 @@ title = "Apples in the Sky"
 giver = "ines"
 after = ["cloud_shrine"]
 minutes = 35
-about = "Ines and Rook had a bet about an orchard on an island in the sky."
+about = "Ines bet Rook a month's rations that she once saw an apple orchard floating in the clouds. She wants proof."
 offer = [
-  "Rook said I'd made it up. An orchard, in the sky, with actual apples on it. I SAW it. We were in cloud, we came out, and there's a bloody apple tree. And then we were in cloud again.",
-  "A month's grog, we bet. Every single night after that. 'Seen any orchards, Ines?' You go and get me some apples.",
+  "Rook swore I was making it up—an orchard growing on a floating island, full of real apples. We broke out of a cloudbank once, saw the trees clear as day, and then the mist swallowed them again.",
+  "We bet a month's grog on it, and he's been ribbing me about it every evening since. Go up there and bring me back a handful of apples so I can settle this.",
 ]
-yes = "I'll find your apples"
-during = "It's up. That's all I can tell you. It's really, really up."
-steps = [["find landmarks:sky_orchard | Find the orchard in the sky", "find landmarks:sky_lake | Find a lake in the sky", "!landmarks above 240 | Climb to height 240", "have minecraft:apple 6 | Bring back 6 apples"]]
+yes = "I'll find the orchard"
+during = "It's high up above the cloud layer. Keep climbing until the air thins out."
+steps = [["find landmarks:sky_orchard | Find the sky orchard", "find landmarks:sky_lake | Find a sky lake", "!landmarks above 240 | Climb to height 240", "have minecraft:apple 6 | Bring back 6 apples"]]
 done = [
-  "HA! That's an apple! That is an APPLE! Oh, Rook, you smug git, you owe me a month!",
-  "I'm keeping one back. No, not to eat. I'm going to put it in front of him and not say a word.",
+  "Well, look at those. Real apples, straight out of the clouds. Rook owes me a full month's pour.",
+  "I'm setting one aside on the barrel with a note. He won't live this down for a year.",
 ]
 reward = ["minecraft:golden_apple 4", "minecraft:emerald 12", "xp 350"]
 
@@ -182,17 +181,17 @@ title = "Overdue"
 giver = "corvin"
 after = ["archive"]
 minutes = 25
-about = "Corvin has a list of library books that never came back. The last of the readers has been dead ninety years."
+about = "Corvin still keeps library lending slips for books checked out ninety years ago. He wants a few books so he can finally mark the slips returned."
 offer = [
-  "It's silly, really. I kept the lending slips. Look, here... 'returned on', and then nothing. And this one. They're all like that.",
-  "I'd like to be able to fill one in. It needn't be the right book. Any book. I won't tell anyone if you don't.",
+  "It's a small thing, and probably a bit foolish, but I kept the old lending slips from the archive. Every one of them has a borrower's name and a blank line where the return date ought to be.",
+  "I'd like to stamp a few of them returned. They don't need to be the original volumes—any books will do. Just to close the ledger properly.",
 ]
-yes = "I'll bring some books"
-during = "No hurry. They're, ah, ninety years late as it is."
+yes = "I'll bring you some books"
+during = "Take your time. They're already ninety years overdue."
 steps = [["give minecraft:book,minecraft:writable_book,minecraft:enchanted_book 9 corvin | Bring Corvin 9 books"]]
 done = [
-  "Oh, thank you. Now then. Returned. ... Returned. ... This is very satisfying, I had no idea.",
-  "Here, you do the last one. Press quite hard, it sticks on the left.",
+  "Thank you. There—stamped and shelved. It's a quiet relief to see those lines filled in at last.",
+  "Go ahead and stamp the last slip yourself. Press firmly; the left side of the stamp tends to stick.",
 ]
 reward = ["minecraft:enchanted_book 1", "minecraft:emerald 6", "xp 150"]
 
@@ -202,21 +201,21 @@ title = "The Music Box"
 giver = "corvin"
 after = ["five_words"]
 minutes = 25
-about = "Corvin has a music box in eleven pieces. He'd like it mended. He hasn't said whose it was."
+about = "Corvin has a broken music box in eleven pieces and asked me to take it to Orla for repair. He won't say who it belonged to."
 offer = [
-  "Do you suppose Orla would look at something for me? It's only a toy. It used to play. I took it apart to see what was wrong with it, and then I couldn't get it... well. It's in a drawer. In a sock.",
-  "I'd ask her myself, but she'll want to know whose it is. She's like that. It's nobody's. It's just a music box.",
+  "Could I ask you to take something to Orla for me? It's a small music box. I took it apart trying to fix a jam and couldn't get the pieces back together. I've kept the parts wrapped in a sock in my desk.",
+  "I'd ask her myself, but she'll ask whose it was, and I'd rather not get into it. It's just a music box.",
 ]
-yes = "I'll take it to her"
-during = "There ought to be eleven pieces. If there are ten, one's still in the sock."
-steps = [["have minecraft:amethyst_shard 4 | Have 4 amethyst shards", "have minecraft:gold_nugget,minecraft:gold_ingot 4 | Have 4 bits of gold", "talk orla | Ask Orla to mend it"]]
+yes = "I'll take it to Orla"
+during = "There should be eleven pieces in all. If you're short one, check the toe of the sock."
+steps = [["have minecraft:amethyst_shard 4 | Gather 4 amethyst shards", "have minecraft:gold_nugget,minecraft:gold_ingot 4 | Gather 4 pieces of gold", "talk orla | Ask Orla to mend the music box"]]
 say.orla = [
-  "Oh, that's a little kid's one. Look at the size of the handle. Give me the lamp... no, there... it's just hair. There's a hair wound round the drum. Blonde. Really long.",
-  "I've put it in the lid. The hair. I don't know, you don't throw that out, do you? Whose is it?",
+  "This is a child's music box—look how small the winding key is. Hold the lamp closer... there's the jam. A long strand of blonde hair wrapped right around the cylinder.",
+  "I tucked the hair inside the lid. You don't throw something like that away. Whose box is this?",
 ]
 done = [
-  "Would you... just turn it once. ... It still does it. There, that little catch. She always used to nod when it... ",
-  "I'm sorry. It's very good work. Do tell her it's very good work. I think I'll shut the shop for a bit.",
+  "Could you turn the handle once? ...It still has that tiny hitch in the third bar. She used to nod her head right when it caught.",
+  "Excuse me. Please tell Orla she did fine work. I think I'll close the archive for the rest of the afternoon.",
 ]
 reward = ["minecraft:experience_bottle 24", "minecraft:emerald 8", "xp 300"]
 
@@ -226,24 +225,24 @@ title = "The Third Bar"
 giver = "orla"
 after = ["home", "s_lio_song"]
 minutes = 15
-about = "Corvin left the music box at the workshop before he went. Orla has been winding it."
+about = "Corvin left his music box at Orla's workshop before he disappeared. She wants it returned to his study, and she wants Aldous to know Lio's name."
 offer = [
-  "He left it here. That night. I only found it after, behind the glue, in his good scarf. I think he didn't want it with him. For that.",
-  "I've been winding it. Every day, I don't know why, it's not a clock. It shouldn't be here, it should be at his house. I can't go up there. Would you?",
+  "He left the music box behind before he went—tucked behind the glue pots, wrapped in his grey scarf. I suppose he didn't want to carry it where he was going.",
+  "I've been winding it every evening since, though I don't really know why. It belongs at his house, not on my shelf. I can't bring myself to go up there. Would you take it back?",
 ]
-yes = "I'll take it home"
-during = "It's on the shelf. Careful, the lid's loose, it's got the... it's got the hair in it."
-steps = [["go study 12 | Take the music box to Corvin's house", "touch study | Set it on the desk"], ["talk aldous | Tell Aldous about Lio"]]
+yes = "I'll return it to his study"
+during = "It's wrapped on the shelf. Mind the lid—it sits loose, and the hair is still inside."
+steps = [["go study 12 | Take the music box to Corvin's study", "touch study | Set the music box on the desk"], ["talk aldous | Tell Aldous about Lio"]]
 say.voice1 = [
-  "You wind it and set it down on the desk. It plays, and it catches, and goes on.",
+  "You wind the key and set the box on the desk. The tune plays cleanly, catches for a beat on the third bar, and carries on.",
 ]
 say.aldous = [
-  "Lio Ashe. Six. ... Yes, I have her here, I wrote her in the same night. I put him on the line underneath. I'm sorry, I ought to have asked somebody first.",
-  "Nobody's said anything. Nell cried, but she's Nell.",
+  "Lio Ashe, age six. Yes, I wrote her name into the book the same night, and put Corvin's on the line right beneath hers. I hope no one minds that I didn't wait to ask.",
+  "Nobody objected. Nell sat here for a while after she saw it.",
 ]
 done = [
-  "Did it play all right? In the cold? It's the spring, they don't like the cold.",
-  "I'm making another one. I got to the bit where it catches and I thought, well, I could fix that. I'm not going to.",
+  "Did the spring hold up in the cold up there? Old mainsprings can seize in a draft.",
+  "I've been building a second one from memory. When I got to the gear tooth that makes the tune catch, I thought about filing it smooth, then left it as it was.",
 ]
 reward = ["minecraft:music_disc_creator_music_box 1", "minecraft:emerald 16", "xp 500"]
 
@@ -253,16 +252,16 @@ title = "He Asked for a View"
 giver = "orla"
 after = ["warden"]
 minutes = 25
-about = "Orla keeps thinking of the giant who sat a hundred years and asked for a view. She wants to know if it was any good."
+about = "Orla keeps thinking about the colossus who sat for a century just asking for a view. She wants me to climb high at dawn and see what he looked out over."
 offer = [
-  "He asked for a VIEW. The colossus. Who asks for a... I'd have asked for legs that work.",
-  "Can you go up somewhere high, in the morning, and just see what he had? I need it to have been nice. If it was all fog, don't tell me. No. Tell me.",
+  "Of all the things that colossus could have asked for after a hundred years, he asked for a view. I think I'd have asked for a pair of working legs.",
+  "Climb up somewhere high before dawn and see what the morning looks like from up there. I want to know it was worth the wait—even if it turns out to be nothing but fog.",
 ]
-yes = "I'll go and look"
-during = "Was it fog? Don't tell me. Is it morning yet?"
-steps = [["sunrise 90 | Watch the sun rise at height 90 or above", "place minecraft:lantern,minecraft:campfire,minecraft:candle 1 | Leave a light burning"]]
+yes = "I'll watch the sunrise"
+during = "Wait for clear morning light up high, and leave a lamp or candle burning when you go."
+steps = [["sunrise 90 | Watch the sunrise at height 90 or above", "place minecraft:lantern,minecraft:campfire,minecraft:candle 1 | Leave a light burning"]]
 done = [
-  "Pink? What, all of it? And birds. ... A hundred years of that. All right. I've had worse jobs.",
+  "Pink across the whole ridge, and birds lifting off the trees... If that's what he got to watch for a hundred years, I suppose there are worse ways to spend a century.",
 ]
 reward = ["minecraft:amethyst_block 8", "minecraft:emerald 6", "xp 180"]
 
@@ -272,17 +271,17 @@ title = "The Smugglers' Joke"
 giver = "ines"
 after = ["wreck"]
 minutes = 30
-about = "Ines helped to fill a smugglers' vault when she was young, and left a box in it."
+about = "Ines worked for smugglers when she was nineteen and hid a small box of her own in their vault, labeled 'NOT VALUABLE.' She wants to know if it's still there."
 offer = [
-  "Before you say anything, I was nineteen and I needed boots.",
-  "There's a vault, under a cliff. Smugglers. I carried crates for 'em. And I stuck a box of my own in there, a little one, and I wrote NOT VALUABLE on it. Because what smuggler's going to open that? Go and see if it's still there.",
+  "Don't judge me—I was nineteen and needed a dry pair of boots. I hauled crates into a smugglers' vault tucked beneath a cliff.",
+  "I stashed a little box of my own inside and painted 'NOT VALUABLE' across the lid, figuring no smuggler would bother prying it open. Go see if it's still sitting there.",
 ]
-yes = "I'll find the box"
-during = "Little box. NOT VALUABLE. Big letters. I was very pleased with that."
-steps = [["find landmarks:smugglers_vault | Find the smugglers' vault", "!landmarks have minecraft:gold_ingot,minecraft:emerald 24 | Find 24 gold or emeralds"]]
+yes = "I'll check the vault"
+during = "Look for a small box with 'NOT VALUABLE' painted across the lid. Hard to miss."
+steps = [["find landmarks:smugglers_vault | Find the smugglers' vault", "!landmarks have minecraft:gold_ingot,minecraft:emerald 24 | Gather 24 gold ingots or emeralds"]]
 done = [
-  "Nobody opened it! Twenty-six years! Idiots!",
-  "It's my mum's ring. That's all. She'd have clouted me for the smuggling. Give it here, does it still... no. Little finger, then.",
+  "Twenty-six years and not one of them bothered to open it. Best hiding trick I ever pulled.",
+  "It's just my mother's ring. She'd have skinned me alive if she'd known I was running with smugglers. Doesn't quite fit my ring finger anymore, so the little finger will have to do.",
 ]
 reward = ["minecraft:diamond 4", "minecraft:emerald 16", "money 300", "xp 300"]
 
@@ -292,17 +291,17 @@ title = "The Ones Who Stayed Below"
 giver = "orla"
 after = ["station"]
 minutes = 35
-about = "Miners dug themselves a shelter when the Quiet came, and built pumps to keep it dry. Orla wants to know if the pumps held."
+about = "Miners dug a deep shelter when the Quiet began and built pumps to keep the water out. Orla wants to know if their pumps held."
 offer = [
-  "I found drawings for some pumps. They're insane. Look, he's got the valve on backwards. And then I thought... no, hang on. That works. That actually works better.",
-  "It's for a shelter, right down at the bottom. The miners went in when it all started. If the pumps packed up, they'd have had about a day. I want to know if they packed up.",
+  "I found an old schematic for deep drainage pumps. At first I thought the builder had drawn the intake valve backwards, until I worked through the pressure—it's actually cleverer than any design we use now.",
+  "They built it for a miners' refuge way down in the deep stone when the Quiet started. If those pumps failed, the place would have flooded in a day. Go down there and see if it stayed dry.",
 ]
-yes = "I'll check the pumps"
-during = "If your feet are wet, it's bad news. Are your feet wet?"
-steps = [["find landmarks:miners_refuge | Find the miners' refuge", "below -30 | Go down to height -30", "have minecraft:raw_iron,minecraft:raw_copper,minecraft:raw_gold 24 | Dig 24 raw ore"]]
+yes = "I'll check the refuge"
+during = "Head down past the deep shale. If the floor's dry, those pumps did their job."
+steps = [["find landmarks:miners_refuge | Find the miners' refuge", "below -30 | Descend to height -30", "have minecraft:raw_iron,minecraft:raw_copper,minecraft:raw_gold 24 | Mine 24 raw iron, copper, or gold"]]
 done = [
-  "Dry? Dry like damp, or dry like DRY?",
-  "Ha! With the valve on backwards! And there was a cake out? How many candles? ... Seven. So there was a kid down there, and somebody made a cake. All right. Good. Good pumps.",
+  "Bone dry after all this time—with the valve mounted backwards. Whoever built those knew their craft.",
+  "And you found a birthday table with seven candles burned down? That means a child had a birthday down there, safe and dry. Good work, whoever you were.",
 ]
 reward = ["minecraft:diamond 4", "skill mining 1500", "xp 300"]
 
@@ -312,17 +311,17 @@ title = "What Time Is It"
 giver = "orla"
 after = ["the_bell"]
 minutes = 25
-about = "Tobin says he can't be late, because nobody knows what time it is. Orla can't let that stand."
+about = "Tobin pointed out that he can't be late when nobody in the village owns a clock. Orla refuses to let him win that argument."
 offer = [
-  "I told him he was late. And he said, late for what? What time is it? And I went to say, and I... I didn't KNOW! He WON! TOBIN won!",
-  "I want clocks. I want so many clocks. I'm putting one in his hat.",
+  "I told Tobin he was late this morning, and he asked me what time it was. I opened my mouth to answer and realized I had no idea. I am not letting Tobin win an argument on a technicality.",
+  "Bring me some clocks—and set up a proper cuckoo clock while you're at it. I'm going to fix this once and for all.",
 ]
-yes = "Clocks, right"
-during = "He walked past just now. He said 'Good morning.' He doesn't KNOW that!"
+yes = "I'll bring you some clocks"
+during = "He just strolled past and wished me good morning. For all he knows it's noon."
 steps = [["adv create:cuckoo_clock | Hang up a cuckoo clock", "give minecraft:clock 3 orla | Bring Orla 3 clocks"]]
 done = [
-  "It's in. It goes off on the hour, right on top of his head, cuckoo.",
-  "He loves it. He LOVES it. He's walking round showing people. I give up.",
+  "I rigged a tiny chime right inside the crown of his hat so it strikes on the hour.",
+  "Trouble is, he's thrilled with it. He's been walking around the whole village showing everyone. I should have known better.",
 ]
 reward = ["minecraft:emerald 12", "create:brass_ingot 12", "xp 350"]
 
@@ -333,20 +332,20 @@ giver = "orla"
 after = ["workshop"]
 needs = ["landmarks"]
 minutes = 40
-about = "Agnes used to walk two days, there and back, to wind a tower clock. Orla wonders who does it now."
+about = "Agnes used to walk two days every Tuesday to wind an isolated clock tower. Orla wants to know what became of it."
 offer = [
-  "Every Tuesday. Agnes. She'd put her boots on and go, and I'd say where, and she'd say 'It's Tuesday.' For YEARS I thought there was a man.",
-  "It was a clock! A big one, in a tower, four faces. She'd wind it and come home. Nobody'll be doing it now. Will you go and see if it's... I don't know. Just go and see.",
+  "Every Tuesday, Agnes would lace up her boots and head out on the road. Whenever I asked where she was going, she'd just say it was Tuesday. For years I assumed she was meeting someone.",
+  "Turns out she was walking two days to wind a four-faced clock tower out in the wilds. Nobody's been out to tend it since she passed. Would you go check on it for me?",
 ]
-yes = "I'll go and see"
-during = "Four faces. Out in the middle of nothing. You can't miss it, that's sort of the point of it."
+yes = "I'll check the clock tower"
+during = "Four clock faces standing out in the open. Once you're in the area, you won't miss it."
 steps = [["find landmarks:clock_tower | Find the Clock Tower", "find landmarks:workshop | Find a tinker's workshop"], ["craft minecraft:clock 1 | Make a clock for Orla's bench"]]
 say.voice1 = [
-  "There is chalk on the wall below the works. Little strokes, row after row.",
+  "Beneath the gearworks, row after row of short chalk strokes cover the stone wall.",
 ]
 done = [
-  "She counted them? All of them? She never said she counted them.",
-  "Give me that little clock you made. What's today? ... Doesn't matter. It's Tuesday now.",
+  "She kept a tally on the wall? Every single week? She never once mentioned that.",
+  "Hand me that small clock you made. Doesn't matter what day it is—I'll start keeping track from here.",
 ]
 reward = ["minecraft:gold_ingot 12", "minecraft:emerald 10", "xp 400"]
 

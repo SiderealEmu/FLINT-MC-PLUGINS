@@ -1,122 +1,122 @@
 # What the old places still say, once, to somebody who stands there with the lantern.
 # Pale people stand there and say it, in turns (`who`: m, w, c for a child), or it is only heard.
 [echo]
-"landmarks:travellers_camp" = { line = "\"Leave the kettle. Somebody else'll want it.\"", who = "m" }
-"landmarks:bandit_camp" = { line = '"I used to be something. Before this. I was good at it, too. What was it?"', who = "m" }
-"landmarks:hunters_camp" = { line = "\"Six beds. Why've we put up six beds?\" \"...Are there not six of us?\"", who = "mm" }
-"landmarks:miners_camp" = { line = '"Listen. No, listen. The hammers have stopped." "Who told them to stop?"', who = "mm" }
-"landmarks:caravan_rest" = { line = "\"Next year we'll bring the little one. She can go on the blue mule.\"", who = "w" }
-"landmarks:old_well" = { line = "\"I wish we could stay here.\" \"You're not supposed to say it out loud!\"", who = "cw" }
-"landmarks:stone_circle" = { line = '"You stand there. No, there. Right, now everybody say who they are, all the way round."', who = "m" }
-"landmarks:stone_head" = { line = "\"It doesn't look like him.\" \"It does when he's thinking.\"", who = "mw" }
-"landmarks:giants_sword" = { line = "\"He put it down, that's what I like about it. He just put it down.\"", who = "w" }
-"landmarks:old_arch" = { line = "\"So we walk through, and then we're married?\" \"That's all there is to it.\" \"Hm. Go on, then.\"", who = "wm" }
-"landmarks:wayside_shrine" = { line = "\"It's only half a biscuit. But it's the half with the jam.\"", who = "c" }
-"landmarks:witch_circle" = { line = "\"Double the salt.\" \"It's a birthday cake, Hilde.\" \"Double it.\"", who = "ww" }
-"landmarks:log_cabin" = { line = "\"Come in now, it's getting dark.\"", who = "w" }
-"landmarks:treehouse" = { line = '"Password?" "Gerald." "Which Gerald?"', who = "cc" }
-"landmarks:ruined_house" = { line = "\"Four bowls. I've gone and put out four bowls again.\"", who = "w" }
-"landmarks:watchtower" = { line = "\"All quiet.\" \"Don't say it like that.\"", who = "mm" }
-"landmarks:broken_wagon" = { line = "\"It's only the wheel. We'll be there by supper.\"", who = "m" }
-"landmarks:graveyard" = { line = '"What do you want on it?" "Put that she sang."', who = "mw" }
-"landmarks:fallen_star" = { line = "\"Whose was it?\" \"Nobody's, now.\" \"Can it be mine?\"", who = "cm" }
-"landmarks:scarecrow_field" = { line = '"I gave him my hat. He looked cold."', who = "c" }
-"landmarks:apiary" = { line = "\"You've got to tell the bees. When something's happened you go out and you tell them.\"", who = "w" }
-"landmarks:ice_hut" = { line = '"Nothing?" "Nothing. If anyone asks, we let them go."', who = "mm" }
-"landmarks:fishers_dock" = { line = "\"He said he'd be back with the tide. There's been a lot of tides.\"", who = "w" }
-"landmarks:old_castle" = { line = "\"Who goes there?\" \"...I don't know.\" \"Oh. Well, come in out of the rain.\"", who = "mm" }
-"landmarks:windmill" = { line = "\"There. And my sister said it'd never turn.\"", who = "m" }
-"landmarks:lighthouse" = { line = "\"I'll leave it on. Just in case.\"", who = "m" }
-"landmarks:mage_tower" = { line = "\"I've been looking at it for so long now. This morning it wrote something down.\"", who = "m" }
-"landmarks:bandit_fort" = { line = "\"Say your name. Louder! There, that's mine now. ...What was it again?\" \"I don't know.\"", who = "mm" }
-"landmarks:crossroads_inn" = { line = "\"Raisins. She'll come round.\"", who = "m" }
-"landmarks:ruined_abbey" = { line = '"Ambrose. My name is Ambrose. Ambrose. Am. Am."', who = "m" }
-"landmarks:jade_pagoda" = { line = '"Shoes off, please. And whatever you were worrying about. Just put it next to the shoes."', who = "w" }
-"landmarks:airship_wreck" = { line = "\"We're not falling! We're just early!\" \"Early for WHAT?\"", who = "wm" }
-"landmarks:grand_colosseum" = { line = '"Up you get. Come on, give me your hand. That was a good one."', who = "m" }
-"landmarks:dragon_bones" = { line = 'A very large breath, let out very slowly.', sound = "minecraft:entity.ender_dragon.growl" }
-"landmarks:hedge_maze" = { line = "\"Marco!\" \"...I'm not saying it.\" \"Then we'll be here all night.\" \"Good.\"", who = "cc" }
-"landmarks:stilt_village" = { line = "\"Go to sleep, little boat. It's only water. It's only on the other side of the floor.\"", who = "w" }
-"landmarks:broken_viaduct" = { line = "\"How long will it stand?\" \"Longer than us.\" \"That's not what I asked.\" \"I know it isn't.\"", who = "mw" }
-"landmarks:sitting_colossus" = { line = '"Bit to the left. There. Now I can see the whole valley. All right, you can close it."', who = "m" }
+"landmarks:travellers_camp" = { line = "\"Leave the kettle by the stones. The next crew through will need it.\"", who = "m" }
+"landmarks:bandit_camp" = { line = '"I used to have a trade before all this. I was good at it, too. Wish I could remember what."', who = "m" }
+"landmarks:hunters_camp" = { line = "\"Why did we pitch six bedrolls?\" \"Wait—aren't there six of us?\"", who = "mm" }
+"landmarks:miners_camp" = { line = '"Hold on—listen. The hammers stopped." "Who called the end of the shift?"', who = "mm" }
+"landmarks:caravan_rest" = { line = "\"Next summer we'll bring the youngest along. She can ride the gray mule.\"", who = "w" }
+"landmarks:old_well" = { line = "\"I wish we could stay here all summer.\" \"Keep your wish quiet, or it won't hold.\"", who = "cw" }
+"landmarks:stone_circle" = { line = '"Step into the ring, all of you. Speak your names once around the stones before dark."', who = "m" }
+"landmarks:stone_head" = { line = "\"Doesn't look much like him.\" \"Look at the brow—it does when he's worried.\"", who = "mw" }
+"landmarks:giants_sword" = { line = "\"He drove it into the hill and walked away. That's the part I respect.\"", who = "w" }
+"landmarks:old_arch" = { line = "\"Walk under the arch together and that makes it official?\" \"That's how our folks did it.\" \"Alright then.\"", who = "wm" }
+"landmarks:wayside_shrine" = { line = "\"It's only half a biscuit, but I left the side with the jam.\"", who = "c" }
+"landmarks:witch_circle" = { line = "\"Spread a thicker ring of salt by the door.\" \"Hilde, the guests are already walking up the hill.\" \"All the more reason.\"", who = "ww" }
+"landmarks:log_cabin" = { line = "\"Come inside now, the frost is settling.\"", who = "w" }
+"landmarks:treehouse" = { line = '"Stop—give the watchword." "Cedar bark." "Alright, pull up the rope."', who = "cc" }
+"landmarks:ruined_house" = { line = "\"Four bowls on the table. I set out four again without thinking.\"", who = "w" }
+"landmarks:watchtower" = { line = "\"All quiet along the ridge.\" \"Don't use that word on watch.\"", who = "mm" }
+"landmarks:broken_wagon" = { line = "\"Just a cracked spoke. Help me wedge it and we'll still make town before supper.\"", who = "m" }
+"landmarks:graveyard" = { line = '"What should I carve beneath the dates?" "Write that she sang."', who = "mw" }
+"landmarks:fallen_star" = { line = "\"Whose star was it?\" \"Nobody's anymore.\" \"Can I keep a piece?\"", who = "cm" }
+"landmarks:scarecrow_field" = { line = '"I left my wool cap on him. The wind gets bitter out here."', who = "c" }
+"landmarks:apiary" = { line = "\"Remember to tell the bees when someone passes. Otherwise the hive leaves.\"", who = "w" }
+"landmarks:ice_hut" = { line = '"Any bites?" "Not a single one. Tell the kitchen the ice was too thick."', who = "mm" }
+"landmarks:fishers_dock" = { line = "\"He promised he'd be back on the evening tide. That was forty tides ago.\"", who = "w" }
+"landmarks:old_castle" = { line = "\"Halt—state your name.\" \"I can't remember it.\" \"Then step inside out of the rain and warm up.\"", who = "mm" }
+"landmarks:windmill" = { line = "\"Look at those sails catch the wind. My sister swore the axle would never turn.\"", who = "m" }
+"landmarks:lighthouse" = { line = "\"I'll trim the wick and leave the lamp burning, just in case a boat is still out there.\"", who = "m" }
+"landmarks:mage_tower" = { line = "\"I've watched the stillness for weeks. This morning it wrote a line back in my margin.\"", who = "m" }
+"landmarks:bandit_fort" = { line = "\"Speak up—what's your name? Good, I'll remember it for you. Wait... what did you just say?\" \"I forgot too.\"", who = "mm" }
+"landmarks:crossroads_inn" = { line = "\"A handful of raisins in the filling. She'll come around once she tastes it.\"", who = "m" }
+"landmarks:ruined_abbey" = { line = '"Ambrose. My name is Ambrose. Ambrose. Am... Am..."', who = "m" }
+"landmarks:jade_pagoda" = { line = '"Leave your boots on the lower step. The floor was washed at dawn."', who = "w" }
+"landmarks:airship_wreck" = { line = "\"Cut the ballast—we're losing lift!\" \"We're already out of sandbags!\"", who = "wm" }
+"landmarks:grand_colosseum" = { line = '"Grab my wrist and get up. Good bout—you nearly had me on the turn."', who = "m" }
+"landmarks:dragon_bones" = { line = 'A deep, dry exhalation drifts through the hollow ribs.', sound = "minecraft:entity.ender_dragon.growl" }
+"landmarks:hedge_maze" = { line = "\"Call out so I can find the turn!\" \"You're standing two hedges to my left.\" \"Then stay put.\"", who = "cc" }
+"landmarks:stilt_village" = { line = "\"Go back to sleep. It's only the tide knocking against the pilings under the floorboards.\"", who = "w" }
+"landmarks:broken_viaduct" = { line = "\"How long will these arches hold?\" \"Longer than we will.\" \"That wasn't my question.\" \"I know.\"", who = "mw" }
+"landmarks:sitting_colossus" = { line = '"Turn the chisel a hair left. There—from here he looks straight down the valley."', who = "m" }
 "landmarks:black_monolith" = { line = '"There you are."', who = "w" }
-"landmarks:sun_ziggurat" = { line = "\"Not on the door, sweetheart.\" \"But it's a SUN.\" \"...Go on, then. Do the other one too.\"", who = "wc" }
-"landmarks:frost_citadel" = { line = "\"Walk where I walk. Put your feet in my feet. And sing, everybody, it's warmer if you sing.\"", who = "w" }
-"landmarks:elder_tree" = { line = "\"Breathe. There. It's a girl. Oh, she's cross already.\"", who = "w" }
-"landmarks:skyhold" = { line = "\"Higher!\" \"It doesn't go any higher.\" \"HIGHER!\"", who = "cw" }
-"landmarks:deep_hold" = { line = '"Just a bit further." "You said that yesterday." "Well, and we went a bit further."', who = "mw" }
-"landmarks:sunken_cathedral" = { line = '"Keep singing, boys. Look at me. Just keep singing."', who = "m" }
-"landmarks:ghost_galleon" = { line = "\"All hands?\" \"All hands, sir.\" \"Then nobody's missing. Carry on.\"", who = "mm" }
-"landmarks:drowned_statue" = { line = 'Something small lands in the dark, on the sand. Then another one, a good while later.', sound = "minecraft:block.sand.fall" }
-"landmarks:diving_bell" = { line = "\"What's it like down there?\" \"It's like being thought about.\"", who = "mm" }
-"landmarks:coral_court" = { line = "\"The pink one's mine, I saw it first. You can have the sea.\"", who = "c" }
-"landmarks:frozen_ship" = { line = "\"First thing when we're home, I'm having an orange. On the pier. And I'm not sharing it.\"", who = "m" }
-"landmarks:sky_orchard" = { line = "\"There IS an orchard.\" \"There isn't.\" \"A month's grog.\" \"Done.\"", who = "mw" }
-"landmarks:sky_lake" = { line = "\"I dropped a penny in. It's still going, I bet. Imagine if it hit somebody.\"", who = "m" }
-"landmarks:sky_ruin" = { line = '"She likes the red ones. Get a red one."', who = "w" }
-"landmarks:cloud_shrine" = { line = "\"Please? ...I'm saying it to the weather, Hob, don't look at me like that.\"", who = "m" }
-"landmarks:sky_corsair" = { line = "\"Whose coat is this? One of the buttons doesn't match.\"", who = "m" }
-"landmarks:star_observatory" = { line = "\"That one. The little one, next to the plough. That one's hers.\"", who = "m" }
-"landmarks:miners_refuge" = { line = '"Happy birthday to you... mind the pump..." "Happy birthday to you."', who = "mm" }
-"landmarks:mushroom_hollow" = { line = "\"Bertram, it's raining soup.\" \"Well, get a bowl, Hanne.\"", who = "wm" }
-"landmarks:buried_library" = { line = '"Shh. ...No, nothing. I just wanted to know if there was anyone left to say it to."', who = "m" }
-"landmarks:crystal_shrine" = { line = '"It hums if you hum. Try it. No, lower. There."', who = "w" }
-"landmarks:spider_nest" = { line = 'Eight hundred small feet. Then one large one, tapping: bedtime.', sound = "minecraft:entity.spider.step" }
-"landmarks:smugglers_vault" = { line = "\"Write NOT VALUABLE on it.\" \"Does that work?\" \"It's always worked on me.\"", who = "mm" }
-"landmarks:old_station" = { line = "\"Four hundred. All aboard. Don't wave. Please don't wave, or I'll remember you.\"", who = "m" }
+"landmarks:sun_ziggurat" = { line = "\"Don't draw on the doorframe.\" \"It's just a sun.\" \"Alright, finish the rays then.\"", who = "wc" }
+"landmarks:frost_citadel" = { line = "\"Step right in my tracks so you don't break the crust. Keep singing—it helps against the wind.\"", who = "w" }
+"landmarks:elder_tree" = { line = "\"Easy now, breathe. There—it's a girl. Strong lungs on her.\"", who = "w" }
+"landmarks:skyhold" = { line = "\"Push me higher!\" \"The rope won't swing any higher than that.\" \"Try harder!\"", who = "cw" }
+"landmarks:deep_hold" = { line = '"Just a little further down the gallery." "You said that yesterday." "And yesterday we made another mile."', who = "mw" }
+"landmarks:sunken_cathedral" = { line = '"Keep singing, boys. Watch my hands. Hold the note."', who = "m" }
+"landmarks:ghost_galleon" = { line = "\"All hands accounted for?\" \"Every man at his post, Captain.\" \"Then hold our course.\"", who = "mm" }
+"landmarks:drowned_statue" = { line = 'A pebble strikes the stone floor in the dark, followed long after by another.', sound = "minecraft:block.sand.fall" }
+"landmarks:diving_bell" = { line = "\"What does it feel like down at the bottom?\" \"Like standing in a room where someone is holding their breath.\"", who = "mm" }
+"landmarks:coral_court" = { line = "\"I found the pink shell first. You can keep the blue ones.\"", who = "c" }
+"landmarks:frozen_ship" = { line = "\"First morning we make port, I'm buying a ripe orange at the market and eating the whole thing on the pier.\"", who = "m" }
+"landmarks:sky_orchard" = { line = "\"I'm telling you, there's an apple orchard up in the clouds.\" \"You've been in the rigging too long.\" \"A month's pay on it.\" \"Done.\"", who = "mw" }
+"landmarks:sky_lake" = { line = "\"Dropped a copper coin over the edge. Wonder how long it takes to reach the valleys below.\"", who = "m" }
+"landmarks:sky_ruin" = { line = '"She always liked the red apples best. Pick one off the top branch."', who = "w" }
+"landmarks:cloud_shrine" = { line = "\"Give us a clear sky for the crossing. Don't look at me like that, Hob—a sailor can ask the weather politely.\"", who = "m" }
+"landmarks:sky_corsair" = { line = "\"Whose coat got left on the rail? One of the cuff buttons doesn't match.\"", who = "m" }
+"landmarks:star_observatory" = { line = "\"Look just left of the Plough—that pale little star. That's the one we named for her.\"", who = "m" }
+"landmarks:miners_refuge" = { line = "\"Happy birthday to you—watch your elbow on the pump handle.\" \"Keep going, don't stop halfway.\"", who = "mm" }
+"landmarks:mushroom_hollow" = { line = "\"Bertram, the roof is dripping into the kettle.\" \"Then slide the kettle over a foot, Hanne.\"", who = "wm" }
+"landmarks:buried_library" = { line = '"Keep your voices down. ...Force of habit. Nobody left down here to disturb."', who = "m" }
+"landmarks:crystal_shrine" = { line = '"Hum a low note and the walls answer back. Lower than that—hear it?"', who = "w" }
+"landmarks:spider_nest" = { line = 'Dozens of dry legs skitter across the ceiling, then stop all at once.', sound = "minecraft:entity.spider.step" }
+"landmarks:smugglers_vault" = { line = "\"Stamp the crate as salted turnips.\" \"Think the customs clerk will buy that?\" \"Never opened a barrel of turnips yet.\"", who = "mm" }
+"landmarks:old_station" = { line = "\"Four hundred boarded. Step back from the platform—don't wave, it only makes leaving harder.\"", who = "m" }
 "landmarks:echo_vault" = { line = "\"Take her from me. I won't ask for anything again.\" \"Don't. Please don't. We'll help you carry it.\"", who = "mw" }
-"landmarks:deep_forge" = { line = "\"It's good.\" \"It could be better.\" \"It's a horseshoe, Matthis.\"", who = "mm" }
-"landmarks:titans_tomb" = { line = "\"What were they called?\" \"I don't think anybody called them.\"", who = "cm" }
-"emberdeep:cinder_citadel" = { line = "\"Does it hurt?\" \"Only when I open my hands.\" \"Then don't open them.\"", who = "wm" }
-"emberdeep:pale_reliquary" = { line = 'A pen, scratching. It stops. Somebody sobs, once. Then the pen again.', sound = "minecraft:item.book.page_turn" }
-"emberdeep:ember_foundry" = { line = "\"Deeper.\" \"It's deep, love.\" \"Deeper.\"", who = "wm" }
-"emberdeep:glass_observatory" = { line = "\"There aren't any stars down here.\" \"No. I'm looking for somebody looking back.\"", who = "mw" }
-"emberdeep:bone_barrow" = { line = '"Is that all of us?" "All but the little one." "Did she get through?" "I heard the gate." "Good."', who = "mw" }
-"emberdeep:wayfarers_tower" = { line = '"Day nine. Still hot. Wim made a joke about it. Day ten. Same joke."', who = "m" }
-"emberdeep:hanging_shrine" = { line = "\"They've planted it upside down.\" \"Maybe we did.\"", who = "mw" }
-"emberdeep:lanternhold" = { line = "\"Whose lamp's that one?\" \"Nobody's yet.\" \"Then why's it lit?\" \"So they can see it.\"", who = "cw" }
-"emberdeep:hushed_shrine" = { line = 'Somebody breathes in, as if they were going to say something.', sound = "minecraft:entity.player.breath" }
-"emberdeep:lost_caravan" = { line = '"Two bars, then, and the ends of the bread." "And the string." "...And the string."', who = "mc" }
-"emberdeep:gold_camp" = { line = 'A deep grunt, and then a small one, copying it.', sound = "minecraft:entity.piglin.admiring_item" }
-"emberdeep:fen_hut" = { line = "\"You came all this way to live in a swamp?\" \"It's a warm swamp.\"", who = "mw" }
-"emberdeep:charred_ruin" = { line = "\"Go. I've got the gate. Go, go, take her, GO!\"", who = "m" }
-"landmarks:clock_tower" = { line = "\"You're late.\" \"Says who?\" \"Says THAT!\"", who = "wm" }
-"landmarks:fairground" = { line = "\"Again!\" \"You've been round nine times.\" \"AGAIN!\"", who = "cm" }
-"landmarks:workshop" = { line = "\"Don't touch that. ...What did I just say?\" \"Don't touch that.\"", who = "mc" }
-"landmarks:airship_mast" = { line = '"Letters for the coast! Letters for the coast! ...Nobody for the coast?"', who = "m" }
-"landmarks:wandering_blimp" = { line = "\"Where are we going?\" \"Round.\" \"And then where?\" \"Round, my love. That's the whole idea.\"", who = "cw" }
-"landmarks:balloon_camp" = { line = "\"If I'm not back for supper I'm in a tree.\" \"Which tree?\" \"You'll hear me.\"", who = "mw" }
-"fathoms:sea_market" = { line = '"How are you?" "Hm." "And the wife?" "Hm." "Same time next spring?" "...Hm."', who = "mm" }
-"fathoms:drifters_raft" = { line = '"Eleven. Twelve. Fourteen. No. Eleven. Twelve..."', who = "m" }
-"fathoms:bathysphere" = { line = '"What can you see?" "Dark." "And now?" "Oh. OH. Pull me up! No. No, wait. Leave me here a bit."', who = "mm" }
-"fathoms:deep_station" = { line = "\"Shift's over, sir.\" \"One more valve.\" \"Sir.\" \"One more.\"", who = "mm" }
-"fathoms:drowned_village" = { line = 'A bell under the water, slow, as if the tide were going to church.', sound = "minecraft:block.bell.use" }
-"fathoms:sunken_city" = { line = 'A great many people, all breathing in at once.', sound = "minecraft:entity.player.breath" }
-"fathoms:krakens_maw" = { line = 'Something very large turns over in its sleep.', sound = "minecraft:entity.elder_guardian.ambient" }
-"fathoms:lost_anchor" = { line = '"Did you tie the end on?" "Which end?"', who = "mm" }
-"fathoms:whale_fall" = { line = 'A song, so low that you feel it in your teeth.', sound = "minecraft:entity.warden.ambient" }
-"lastlight:wayfarers_rest" = { line = "\"Sit down, sit down. Where've you come from?\" \"I was going to ask you.\"", who = "wm" }
-"lastlight:gloam_lodge" = { line = "\"There's water on. Pull up a chair. No, two, pull up two.\"", who = "w" }
-"lastlight:cloud_cloister" = { line = '"Out you come. Nothing personal. And you. Nothing personal."', who = "m" }
-"lastlight:star_shrine" = { line = "\"Did you make a wish?\" \"I did.\" \"And?\" \"Well, you're here, aren't you?\"", who = "mw" }
+"landmarks:deep_forge" = { line = "\"That's straight enough.\" \"The heel's still off by a hair.\" \"Matthis, it's just a horseshoe.\"", who = "mm" }
+"landmarks:titans_tomb" = { line = "\"What were their names?\" \"Long forgotten—nobody alive remembers.\"", who = "cm" }
+"emberdeep:cinder_citadel" = { line = "\"Does it still burn?\" \"Only if I let go.\" \"Then keep your hands shut.\"", who = "wm" }
+"emberdeep:pale_reliquary" = { line = 'A dry quill scratches across stone, pauses for a single stifled sob, then starts again.', sound = "minecraft:item.book.page_turn" }
+"emberdeep:ember_foundry" = { line = "\"Keep digging.\" \"We're already down to the iron seam.\" \"Deeper.\"", who = "wm" }
+"emberdeep:glass_observatory" = { line = "\"There aren't any stars under this ceiling.\" \"I know. I'm watching to see if anything looks back.\"", who = "mw" }
+"emberdeep:bone_barrow" = { line = '"Is everyone here?" "All except the youngest." "Did she make it through?" "I heard the portal shut behind her." "Good."', who = "mw" }
+"emberdeep:wayfarers_tower" = { line = '"Day nine. Still blisteringly hot. Wim cracked a joke about the heat. Day ten. Same joke."', who = "m" }
+"emberdeep:hanging_shrine" = { line = "\"Why does everything down here grow from the ceiling?\" \"Maybe they think we're the ones upside down.\"", who = "mw" }
+"emberdeep:lanternhold" = { line = "\"Whose lantern is that one?\" \"Nobody's yet.\" \"Then why keep it lit?\" \"So they can find the gate in the ash.\"", who = "cw" }
+"emberdeep:hushed_shrine" = { line = 'A sharp intake of breath, as if someone started to speak and lost the word.', sound = "minecraft:entity.player.breath" }
+"emberdeep:lost_caravan" = { line = '"Two gold bars and the heel of the loaf." "And the twine." "Alright, take the twine too."', who = "mc" }
+"emberdeep:gold_camp" = { line = 'A low piglin grunt, followed closely by a smaller voice mimicking the sound.', sound = "minecraft:entity.piglin.admiring_item" }
+"emberdeep:fen_hut" = { line = "\"We crossed half the Nether and you settled in a bog?\" \"At least this bog stays warm.\"", who = "mw" }
+"emberdeep:charred_ruin" = { line = "\"I'll hold the gate—take her through! Hurry, it's closing!\"", who = "m" }
+"landmarks:clock_tower" = { line = "\"You're ten minutes late.\" \"My watch says noon.\" \"Look up at the tower.\"", who = "wm" }
+"landmarks:fairground" = { line = "\"One more ride!\" \"We've already been around six times.\" \"Just one more!\"", who = "cm" }
+"landmarks:workshop" = { line = "\"Don't touch the brass spring while it's wound.\" \"I wasn't going to!\" \"Your hand is already on it.\"", who = "mc" }
+"landmarks:airship_mast" = { line = '"Mail for the coast! Last call for coastal letters—nobody sending anything east?"', who = "m" }
+"landmarks:wandering_blimp" = { line = "\"Where is this airship headed?\" \"West until the wind shifts, then back again.\" \"Just in circles?\" \"Best view in the valley.\"", who = "cw" }
+"landmarks:balloon_camp" = { line = "\"If I miss supper, check the pine ridge.\" \"Stuck in the branches again?\" \"You'll hear me shouting.\"", who = "mw" }
+"fathoms:sea_market" = { line = '"Fair season?" "Could be worse." "Family keeping well?" "Well enough." "See you next spring then."', who = "mm" }
+"fathoms:drifters_raft" = { line = '"Eleven, twelve, fourteen... no, wait. Start over. Eleven, twelve..."', who = "m" }
+"fathoms:bathysphere" = { line = '"What do you see down there?" "Pitch black." "Anything now?" "Hold the winch—stop winding! Let me look a minute longer."', who = "mm" }
+"fathoms:deep_station" = { line = "\"Watch is over, Chief.\" \"One more valve to check.\" \"The relief crew is waiting.\" \"Give me two minutes.\"", who = "mm" }
+"fathoms:drowned_village" = { line = 'A muffled bell tolls underwater, slow and steady with the current.', sound = "minecraft:block.bell.use" }
+"fathoms:sunken_city" = { line = 'A hushed rustle, like a crowded hall drawing breath at the same moment.', sound = "minecraft:entity.player.breath" }
+"fathoms:krakens_maw" = { line = 'Something immense shifts against the seabed far below.', sound = "minecraft:entity.elder_guardian.ambient" }
+"fathoms:lost_anchor" = { line = '"You lashed the bitter end to the winch, right?" "Thought you tied it."', who = "mm" }
+"fathoms:whale_fall" = { line = 'A low, resonant call vibrates through the water until you feel it in your ribs.', sound = "minecraft:entity.warden.ambient" }
+"lastlight:wayfarers_rest" = { line = "\"Come sit by the brazier. Where are you traveling from?\" \"I was about to ask you the same thing.\"", who = "wm" }
+"lastlight:gloam_lodge" = { line = "\"Kettle's nearly boiling. Pull up a chair—bring a second one for your friend.\"", who = "w" }
+"lastlight:cloud_cloister" = { line = '"Out you go, nothing personal. Pack your gear and move along."', who = "m" }
+"lastlight:star_shrine" = { line = "\"Did you make a wish when it fell?\" \"I did.\" \"Did it come true?\" \"Well, you made it home, didn't you?\"", who = "mw" }
 "lastlight:silent_stones" = { line = '"..." "..."', who = "mw" }
-"lastlight:waylight" = { line = "\"Nobody's come for a hundred years.\" \"Then they'll be glad of the light.\"", who = "wm" }
-"lastlight:voidfarer" = { line = '"Land!" "Where?" "Under us!" "There IS no under us!"', who = "mm" }
-"lastlight:glass_garden" = { line = '"Mind the lilies. ...Who am I talking to?"', who = "w" }
-"lastlight:rime_vault" = { line = "\"It'll keep.\" \"What will?\" \"All of it. That's what's wrong with ice.\"", who = "mm" }
-"lastlight:lost_vault" = { line = '"I hid it so well. I hid it so bloody well."', who = "m" }
-"lastlight:dragon_graveyard" = { line = "Something enormous breathes out, and doesn't breathe in again.", sound = "minecraft:entity.ender_dragon.flap" }
-"lastlight:observatory" = { line = '"Four hundred and six. Four hundred and seven. Oh! A new one. Hello."', who = "w" }
-"lastlight:unwritten_archive" = { line = 'A broom. Then a page. Then the broom again.', sound = "minecraft:item.brush.brushing.generic" }
-"lastlight:shattered_court" = { line = '"How lovely." "How lovely." "How lovely."', who = "wm" }
-"lastlight:starfall_crown" = { line = "\"And where do they go when it's morning?\" \"I don't know. Nobody ever asked.\"", who = "cw" }
-"caldera:volcano" = { line = '"Is it asleep?" "It is if we whisper."', who = "cm" }
-"caldera:lesser_volcano" = { line = '"Best place in the valley for eggs. You just put them down. Go on, feel it."', who = "w" }
-"caldera:volcano_island" = { line = "\"That wasn't there yesterday.\" \"Don't be daft. ...Was it?\"", who = "mm" }
-"townsfolk:oakstead_outpost" = { line = '"What are we guarding?" "Us." "From who?" "...Us, mostly."', who = "mm" }
-"townsfolk:frosthold_outpost" = { line = "\"You have the blanket.\" \"No, you have it.\" \"Then nobody's having it, and we're both idiots.\"", who = "mw" }
-"townsfolk:sunmarket_outpost" = { line = '"Four days, and he sold me the same water twice. Lovely man."', who = "m" }
-"townsfolk:petalbrook_outpost" = { line = "\"I'm sweeping them up.\" \"There'll be more tomorrow.\" \"I know. I like it.\"", who = "wm" }
-"townsfolk:mirefoot_outpost" = { line = '"That one is a frog. That one is a frog. That one is my boot."', who = "c" }
-"townsfolk:saltquay_outpost" = { line = "\"You can see her sail from here. When she comes. You'd see it from here.\"", who = "w" }
-"townsfolk:palewatch_outpost" = { line = "\"Keep the lamp up.\" \"There's nobody coming.\" \"That's who it's for.\"", who = "wm" }
+"lastlight:waylight" = { line = "\"No ships have passed this beacon in a hundred years.\" \"All the more reason to keep it lit for the next one.\"", who = "wm" }
+"lastlight:voidfarer" = { line = '"Land sighted!" "Off which bow?" "Straight beneath the keel!" "Nothing should be beneath us out here!"', who = "mm" }
+"lastlight:glass_garden" = { line = '"Watch your boots around the lilies. ...Wait, who am I even warning?"', who = "w" }
+"lastlight:rime_vault" = { line = "\"The cold will preserve it.\" \"Preserve what?\" \"Everything. That's the trouble with ice.\"", who = "mm" }
+"lastlight:lost_vault" = { line = "\"I hid it too well. Even I can't find the seam anymore.\"", who = "m" }
+"lastlight:dragon_graveyard" = { line = "A vast breath exhales across the bones and does not return.", sound = "minecraft:entity.ender_dragon.flap" }
+"lastlight:observatory" = { line = "\"Four hundred and six. Four hundred and seven. Wait—that star wasn't on last night's chart.\"", who = "w" }
+"lastlight:unwritten_archive" = { line = 'The dry sweep of a broom, a turning page, then the broom again.', sound = "minecraft:item.brush.brushing.generic" }
+"lastlight:shattered_court" = { line = '"Fine weather today." "Fine weather today." "Fine weather today."', who = "wm" }
+"lastlight:starfall_crown" = { line = "\"Where do the stars go after sunrise?\" \"Still up there, I suppose—just hidden by the daylight.\"", who = "cw" }
+"caldera:volcano" = { line = '"Is the mountain asleep?" "Seems to be, as long as we walk softly."', who = "cm" }
+"caldera:lesser_volcano" = { line = '"Warmest gravel in the valley—you can boil eggs right in the sand. Put your hand near it."', who = "w" }
+"caldera:volcano_island" = { line = "\"That black ridge wasn't out past the cove yesterday.\" \"Don't talk nonsense. ...Wait, was it?\"", who = "mm" }
+"townsfolk:oakstead_outpost" = { line = '"What exactly are we guarding out here?" "The road and the folks behind us." "Fair enough."', who = "mm" }
+"townsfolk:frosthold_outpost" = { line = "\"Take the spare wool blanket.\" \"You've got the late watch, keep it.\" \"Then split it over the bench before we both freeze.\"", who = "mw" }
+"townsfolk:sunmarket_outpost" = { line = '"Four days on the caravan road and the peddler still managed to sell me lukewarm water twice."', who = "m" }
+"townsfolk:petalbrook_outpost" = { line = "\"Sweeping blossoms off the steps again?\" \"They'll drift back by morning.\" \"Doesn't bother me—gives my hands something to do.\"", who = "wm" }
+"townsfolk:mirefoot_outpost" = { line = '"Found a frog by the post, another under the plank, and my missing boot in the reeds."', who = "c" }
+"townsfolk:saltquay_outpost" = { line = "\"If her topsail clears the headland, you can spot it right from this wall.\"", who = "w" }
+"townsfolk:palewatch_outpost" = { line = "\"Keep the oil lamp raised.\" \"Nobody's traveled this pass since winter.\" \"That's why the lamp stays up.\"", who = "wm" }

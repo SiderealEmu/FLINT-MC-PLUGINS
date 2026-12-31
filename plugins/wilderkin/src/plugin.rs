@@ -142,7 +142,7 @@ impl Wilderkin {
 impl Plugin for Wilderkin {
     fn enable() -> Result<Self, String> {
         let cfg = Config::load()?;
-        Command::new("animals").description("Your field notes on all animals you have met").usage("/animals [bring <name>]").register()?;
+        Command::new("animals").description("Open your Field Guide of discovered animals").usage("/animals [bring <name>]").register()?;
         // Everybody clicks and eats all the time, mostly with things that are none of our business.
         server::hear_with("on_interact", &["wilderkin:*", SPYGLASS])?;
         server::hear_with("on_consume", &[ANTIDOTE, DRAUGHT])?;
@@ -339,7 +339,7 @@ impl Plugin for Wilderkin {
             && let Some(p) = server::online_players().iter().find(|p| p.uuid == uuid)
             && let Some(sp) = species::of(&entity.kind)
         {
-            p.send_message(&format!("§7{} is gone. It was a good friend.", entity.name.clone().unwrap_or_else(|| format!("Your {}", sp.name.to_lowercase()))));
+            p.send_message(&format!("§7{} has died.", entity.name.clone().unwrap_or_else(|| format!("Your {}", sp.name.to_lowercase()))));
         }
         Outcome::Allow
     }

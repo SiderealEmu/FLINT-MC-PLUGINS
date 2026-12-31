@@ -1,9 +1,9 @@
 id = "train"
-name = "Create: train"
-about = "A train goes round between stations"
+name = "Create: Train Loop"
+about = "Automated train running between two stations"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-A train goes round on the track between two stations and waits a few seconds at each. Step onto its flat car while it waits and ride along. It runs over whoever stands on the track.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+A train loops between two stations, pausing for a few seconds at each. Step onto the flatcar while it is stopped to take a ride. Watch out—it will hit anyone standing on the track.
 """
 start = [
   "forceload add ~3 ~-14 ~27 ~14",
@@ -34,16 +34,16 @@ stop = [
 ]
 
 [[ask]]
-name = "Round"
-about = "Does the train go round and stop at both stations?"
-answers = ["Yes", "It stands still", "It stops at one"]
+name = "Schedule"
+about = "Does the train loop and stop at both stations?"
+answers = ["Yes", "Stuck", "Only stops at one"]
 
 [[ask]]
-name = "Curves"
-about = "How does it go through the corners?"
-answers = ["Good", "It jumps", "It leaves the track"]
+name = "Turns"
+about = "How smoothly does it take corners?"
+answers = ["Smooth", "Jittery", "Derails"]
 
 [[ask]]
 name = "Riding"
-about = "How is it to stand on it while it moves?"
-answers = ["Good", "It shakes me", "I fall through", "I stay behind"]
+about = "How does riding on the train feel while it moves?"
+answers = ["Smooth", "Jittery", "Fell through", "Left behind"]

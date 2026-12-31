@@ -190,7 +190,7 @@ impl Waystones {
                 p.send_message("§cIt holds one of those already.");
             } else if p.game_mode == GameMode::Creative || use_up(p.id, held, None) {
                 self.store.change(id, |s| s.mods.push(held.to_string()));
-                p.send_message(&format!("§a{}§7 for everyone who arrives at §b{}§7.", content::modifier(held).unwrap().1, s.name));
+                p.send_message(&format!("§a{}§7 added as an arrival effect on §b{}§7.", content::modifier(held).unwrap().1, s.name));
                 p.play_sound("minecraft:block.amethyst_block.chime");
             }
             return true;
@@ -206,9 +206,9 @@ impl Waystones {
         match held {
             content::BLANK_SCROLL if s.part != Part::Plate => {
                 if use_up(p.id, content::BLANK_SCROLL, None) {
-                    let scroll = data::put(ItemStack::new(content::BOUND_SCROLL, 1), &[("ws_point", id)]).lore(&format!("§7Leads to §b{}", s.name));
+                    let scroll = data::put(ItemStack::new(content::BOUND_SCROLL, 1), &[("ws_point", id)]).lore(&format!("§7Bound to §b{}", s.name));
                     let _ = p.give_stack(&scroll);
-                    p.send_message(&format!("§7The scroll now leads to §b{}§7.", s.name));
+                    p.send_message(&format!("§7Scroll bound to §b{}§7.", s.name));
                     p.play_sound("minecraft:item.book.page_turn");
                 }
                 return true;
@@ -216,7 +216,7 @@ impl Waystones {
             content::DORMANT_SHARD => {
                 if use_up(p.id, content::DORMANT_SHARD, None) {
                     let _ = p.give_stack(&self.attuned(id));
-                    p.send_message(&format!("§7The shard now leads to §b{}§7. Put it into a warp plate.", s.name));
+                    p.send_message(&format!("§7Shard attuned to §b{}§7. Insert it into a warp plate to link them.", s.name));
                     p.play_sound("minecraft:block.amethyst_block.chime");
                 }
                 return true;
@@ -224,18 +224,18 @@ impl Waystones {
             content::ATTUNED_SHARD if s.part == Part::Plate => {
                 let to = item.and_then(|i| data::get(i, "ws_point"));
                 match to {
-                    _ if !mine => p.send_message("§cThat plate is not yours."),
-                    None => p.send_message("§cThis shard leads nowhere."),
-                    Some(to) if to == id => p.send_message("§cThe shard leads to this very plate."),
-                    Some(to) if s.shards.contains(&to) => p.send_message("§cThe plate leads there already."),
-                    Some(_) if s.shards.len() >= 5 => p.send_message("§cThe plate holds five shards already."),
-                    Some(to) if !self.store.points.contains_key(&to) => p.send_message("§cWhat this shard led to is gone."),
+                    _ if !mine => p.send_message("§cYou don't own this warp plate."),
+                    None => p.send_message("§cThis shard isn't attuned to a destination."),
+                    Some(to) if to == id => p.send_message("§cThis shard is already attuned to this warp plate."),
+                    Some(to) if s.shards.contains(&to) => p.send_message("§cThis warp plate is already linked there."),
+                    Some(_) if s.shards.len() >= 5 => p.send_message("§cThis warp plate already holds the maximum of 5 shards."),
+                    Some(to) if !self.store.points.contains_key(&to) => p.send_message("§cThis shard's destination no longer exists."),
                     Some(to) => {
                         if use_up(p.id, content::ATTUNED_SHARD, Some(("ws_point", to))) {
                             self.store.change(id, |s| s.shards.push(to));
                             // Not at once, if they stand on it.
                             self.stay.insert(p.id, id);
-                            p.send_message(&format!("§7This plate now leads to §b{}§7.", self.dest_name(&Dest::Point(to))));
+                            p.send_message(&format!("§7Linked warp plate to §b{}§7.", self.dest_name(&Dest::Point(to))));
                             p.play_sound("minecraft:block.respawn_anchor.charge");
                         }
                     }
@@ -249,7 +249,7 @@ impl Waystones {
             return true;
         }
         if !p.has_permission("waystones.use") {
-            p.send_message("§cYou may not use waystones here.");
+            p.send_message("§cYou don't have permission to use waystones.");
             return true;
         }
         if let Part::Share { color, .. } = s.part {
@@ -268,11 +268,11 @@ impl Waystones {
     fn find(&mut self, p: &Player, s: &Point) {
         self.store.set_known(&p.uuid, s.id, Default::default());
         crate::advancements::known(p, self.store.knows(&p.uuid));
-        if !titles::show(p, &format!("§b{}", s.name), "§7Waystone found") {
+        if !titles::show(p, &format!("§b{}", s.name), "§7Waystone Discovered") {
             p.send_title("", &format!("§b{}", s.name));
         }
-        p.send_message(&format!("§7You have found the waystone §b{}§7. You can travel here from any other waystone.", s.name));
-        let _ = p.show_toast(&Toast::new("§bWaystone found").message(&s.name).icon(&s.part.id()));
+        p.send_message(&format!("§7Discovered waystone §b{}§7. You can now travel here from any other waystone.", s.name));
+        let _ = p.show_toast(&Toast::new("§bWaystone Discovered").message(&s.name).icon(&s.part.id()));
         server::publish("saga:did", &format!("{} waystones:found 1", p.uuid));
         let at = pos(up(s.at, 1)).center();
         server::play_sound("minecraft:block.beacon.activate", at, 0.8, 1.5, None);
@@ -295,27 +295,27 @@ impl Waystones {
             content::PORTAL_SCROLL => self.show_list(p, View::new(Via::PortalScroll, Places::Known)),
             content::RETURN_SCROLL => match self.nearest(p) {
                 Some(id) => self.depart(p, Dest::Point(id), Via::ReturnScroll),
-                None => p.send_message("§cYou know no waystone in this dimension."),
+                None => p.send_message("§cYou haven't discovered any waystones in this dimension."),
             },
             content::BOUND_SCROLL => match data::get(item, "ws_point") {
                 Some(id) => self.depart(p, Dest::Point(id), Via::Bound(id)),
-                None => p.send_message("§cThis scroll leads nowhere."),
+                None => p.send_message("§cThis scroll isn't bound to a destination."),
             },
-            content::BLANK_SCROLL => p.send_message("§7Use it on a waystone or sharestone to bind it to that stone."),
-            content::DORMANT_SHARD => p.send_message("§7Use it on a warp plate or a stone to tie it to that place."),
-            content::ATTUNED_SHARD => p.send_message("§7Use it on a warp plate to make the plate lead there."),
+            content::BLANK_SCROLL => p.send_message("§7Use on a waystone or sharestone to bind it."),
+            content::DORMANT_SHARD => p.send_message("§7Use on a warp plate or waystone to attune it."),
+            content::ATTUNED_SHARD => p.send_message("§7Use on a warp plate to add this destination."),
             content::TETHER_FEATHER => match data::get(item, "ws_tether") {
-                None => p.send_message("§7Use it on another player to offer them a tie."),
+                None => p.send_message("§7Use on another player to send a tether request."),
                 Some(id) => {
                     let other = self.store.tethers.get(&id).and_then(|t| t.iter().find(|q| q.0 != p.uuid)).cloned();
                     match other {
-                        None => p.send_message("§cThis tie has been cut."),
+                        None => p.send_message("§cThis tether has been severed."),
                         Some((uuid, _)) if server::player_by_uuid(&uuid).is_some() => self.depart(p, Dest::Player(uuid), Via::Tether(id)),
-                        Some((_, name)) => p.send_message(&format!("§c{name} is not on the server.")),
+                        Some((_, name)) => p.send_message(&format!("§c{name} is offline.")),
                     }
                 }
             },
-            content::MEMORIAL_CHARM => p.send_message("§7Carry it: where you die, it marks the place, and you can go back once from any waystone."),
+            content::MEMORIAL_CHARM => p.send_message("§7Keep in your inventory to mark your death location for a free one-time warp from any waystone."),
             _ => return false,
         }
         true
@@ -335,85 +335,85 @@ impl Waystones {
                 }
                 let mut list = self.store.reachable(&p.uuid);
                 list.sort_by_key(|(q, _)| q.name.to_lowercase());
-                server::reply(&format!("§7You know {} waystones:", list.len()));
+                server::reply(&format!("§7Discovered waystones ({}):", list.len()));
                 for (q, _) in list.iter().take(50) {
-                    server::reply(&format!("§b{}§7: {}§7 at {} {} {}", q.name, dim_name(q.at.0), q.at.1, q.at.2, q.at.3));
+                    server::reply(&format!("§b{}§7: {}§7 ({}, {}, {})", q.name, dim_name(q.at.0), q.at.1, q.at.2, q.at.3));
                 }
             }
             ["go", name @ ..] if !name.is_empty() => {
-                let p = sender.player().ok_or("Only a player can travel")?;
+                let p = sender.player().ok_or("Only players can teleport")?;
                 need(p.has_permission("waystones.anywhere"))?;
                 let name = name.join(" ").to_lowercase();
                 let id = self.store.reachable(&p.uuid).iter().find(|(q, _)| q.name.to_lowercase() == name).map(|(q, _)| q.id);
-                self.depart(p, Dest::Point(id.ok_or("You know no waystone of that name")?), Via::Command);
+                self.depart(p, Dest::Point(id.ok_or("No discovered waystone with that name")?), Via::Command);
             }
             ["untether"] => {
-                let p = sender.player().ok_or("Only a player has tethers")?;
+                let p = sender.player().ok_or("Only players have tethers")?;
                 let n = self.store.cut_tethers(&p.uuid);
-                server::reply(&format!("§7{n} tethers cut."));
+                server::reply(&format!("§7Severed {n} tether(s)."));
             }
             ["give", item, rest @ ..] => {
                 need(admin)?;
                 let id = format!("waystones:{}", item.trim_start_matches("waystones:"));
                 if !content::ITEMS.contains(&id.trim_start_matches("waystones:")) && !Part::parse(&id).is_some_and(|p| !p.is_top()) {
-                    return Err(format!("There is no item called {item}"));
+                    return Err(format!("Unknown item: {item}"));
                 }
                 let to = match rest.first() {
-                    Some(name) => server::find_player(name).ok_or(format!("{name} is not here"))?,
-                    None => sender.player().cloned().ok_or("Name a player")?,
+                    Some(name) => server::find_player(name).ok_or(format!("Player '{name}' is not online"))?,
+                    None => sender.player().cloned().ok_or("Specify a player")?,
                 };
-                let count = rest.get(1).map_or(Ok(1), |n| n.parse::<u8>().map_err(|_| format!("{n} is not a number from 1 to 64")))?.clamp(1, 64);
+                let count = rest.get(1).map_or(Ok(1), |n| n.parse::<u8>().map_err(|_| format!("Invalid count '{n}' (use 1–64)")))?.clamp(1, 64);
                 to.give(&id, count)?;
-                server::reply(&format!("§7Gave {count} {id} to {}.", to.name));
+                server::reply(&format!("§7Gave {count}x {id} to {}.", to.name));
             }
             ["all"] => {
                 need(admin)?;
                 let standing = self.store.points.values().filter(|p| !p.packed);
-                server::reply(&format!("§7{} stones stand:", standing.clone().count()));
+                server::reply(&format!("§7Active waystones ({}):", standing.clone().count()));
                 for q in standing.take(100) {
-                    let whose = if q.natural { "the world's".to_string() } else { q.owner_name.clone() };
+                    let whose = if q.natural { "world".to_string() } else { q.owner_name.clone() };
                     let what = q.part.title();
-                    server::reply(&format!("§8#{} §b{}§7 ({what}, {whose}): {}§7 at {} {} {}", q.id, q.name, dim_name(q.at.0), q.at.1, q.at.2, q.at.3));
+                    server::reply(&format!("§8#{} §b{}§7 ({what}, {whose}): {}§7 ({}, {}, {})", q.id, q.name, dim_name(q.at.0), q.at.1, q.at.2, q.at.3));
                 }
             }
             ["info"] | ["info", _] => {
                 need(admin)?;
                 let id = match args.get(1) {
-                    Some(n) => n.trim_start_matches('#').parse().map_err(|_| "Give its number, from /waystones all")?,
+                    Some(n) => n.trim_start_matches('#').parse().map_err(|_| "Specify a waystone ID from /waystones all")?,
                     None => {
-                        let p = sender.player().ok_or("Give its number, from /waystones all")?;
+                        let p = sender.player().ok_or("Specify a waystone ID from /waystones all")?;
                         let at = pos_near(p);
-                        self.store.points.values().filter(|q| !q.packed).map(|q| (pos(q.at).center().distance(&at), q.id)).filter(|(d, _)| *d < 8.0).min_by(|a, b| a.0.total_cmp(&b.0)).ok_or("No stone is near you")?.1
+                        self.store.points.values().filter(|q| !q.packed).map(|q| (pos(q.at).center().distance(&at), q.id)).filter(|(d, _)| *d < 8.0).min_by(|a, b| a.0.total_cmp(&b.0)).ok_or("No waystone nearby")?.1
                     }
                 };
-                let q = self.store.points.get(&id).ok_or("There is no stone with that number")?;
+                let q = self.store.points.get(&id).ok_or("No waystone found with that ID")?;
                 let finders = self.store.known.values().filter(|k| k.contains_key(&id)).count();
                 server::reply(&format!(
-                    "§8#{id} §b{}§7: {}, {}, owner {}, access {:?}, known to {finders}, items {:?}, shards {:?}{}",
+                    "§8#{id} §b{}§7: {}, {}, owner {}, access {:?}, discovered by {finders}, modifiers {:?}, shards {:?}{}",
                     q.name,
                     q.part.title(),
-                    if q.natural { "natural" } else { "built" },
+                    if q.natural { "natural" } else { "placed" },
                     if q.owner_name.is_empty() { "none" } else { &q.owner_name },
                     q.access,
                     q.mods,
                     q.shards,
-                    if q.packed { ", picked up" } else { "" }
+                    if q.packed { " (packed)" } else { "" }
                 ));
             }
             ["remove", n] => {
                 need(admin)?;
-                let id: i64 = n.trim_start_matches('#').parse().map_err(|_| "Give its number, from /waystones all")?;
-                let q = self.store.points.get(&id).cloned().ok_or("There is no stone with that number")?;
+                let id: i64 = n.trim_start_matches('#').parse().map_err(|_| "Specify a waystone ID from /waystones all")?;
+                let q = self.store.points.get(&id).cloned().ok_or("No waystone found with that ID")?;
                 if !q.packed && Part::parse(&server::get_block(pos(q.at))) != Some(q.part) && !server::is_loaded(pos(q.at)) {
-                    return Err("Its dimension is not running: go there first".into());
+                    return Err("That dimension isn't loaded — travel there first".into());
                 }
                 if q.packed { self.store.remove(id) } else { self.forget_point(id) }
-                server::reply(&format!("§7{} is gone.", q.name));
+                server::reply(&format!("§7Removed {}.", q.name));
             }
             ["reload"] => {
                 need(admin)?;
                 self.config = load_config();
-                server::reply("§7Settings read again.");
+                server::reply("§7Reloaded Waystones config.");
             }
             _ => return Ok(false),
         }
@@ -432,19 +432,19 @@ impl Plugin for Waystones {
 
     fn enable() -> Result<Self, String> {
         for (node, what, level) in [
-            ("waystones.use", "Travel with waystones, plates and scrolls", 0),
-            ("waystones.place", "Put up waystones, sharestones and plates", 0),
-            ("waystones.anywhere", "Travel with /waystones, without a stone", 2),
-            ("waystones.free", "Travel without paying", 4),
+            ("waystones.use", "Use waystones, warp plates, and scrolls", 0),
+            ("waystones.place", "Place waystones, sharestones, and warp plates", 0),
+            ("waystones.anywhere", "Teleport anywhere with /waystones go", 2),
+            ("waystones.free", "Teleport without paying XP", 4),
             ("waystones.global", "Make waystones global", 2),
-            ("waystones.admin", "Change, break and list everyone's stones", 3),
+            ("waystones.admin", "Edit, break, and manage all waystones", 3),
         ] {
             permission::declare(node, what, level)?;
         }
         Command::new("waystones")
             .alias("ws")
-            .description("Your waystones, and running them")
-            .usage("/waystones [list | go <name> | untether | give <item> [player] [count] | all | info [number] | remove <number> | reload]")
+            .description("List, use, or manage waystones")
+            .usage("/waystones [list | go <name> | untether | give <item> [player] [count] | all | info [id] | remove <id> | reload]")
             .register()?;
         worlds::tables(&["points", "known", "guests", "portals", "memorials", "tethers", "leftovers"])?;
         let store = Store::open()?;
@@ -582,7 +582,7 @@ impl Plugin for Waystones {
             return Outcome::Cancel;
         }
         if let Some(other) = server::get_player(entity.id) {
-            player.send_message(&format!("§7You offer {} a tie.", other.name));
+            player.send_message(&format!("§7Sent a tether request to {}.", other.name));
             self.ask_tether(&other, &player);
         }
         Outcome::Cancel
@@ -649,7 +649,7 @@ impl Plugin for Waystones {
 
     fn on_damage(&mut self, player: Player, _amount: f32, _cause: String, _attacker: Option<i32>) -> DamageOutcome {
         if self.config.cancel_on_damage && self.charging.remove(&player.id).is_some() {
-            player.send_action_bar("§cYou were hurt: the trip is off");
+            player.send_action_bar("§cTeleport cancelled — you took damage.");
         }
         DamageOutcome::Allow
     }

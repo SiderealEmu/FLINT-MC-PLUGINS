@@ -196,7 +196,7 @@ impl BiomeTitles {
 
     fn command(&mut self, sender: &CommandSender, args: &[&str]) -> Result<(), String> {
         let admin = sender.player().is_none_or(|p| p.has_permission(ADMIN));
-        let player = || sender.player().ok_or("Only a player can do that".to_string());
+        let player = || sender.player().ok_or("Only players can use this command".to_string());
         match args {
             ["on" | "off"] => {
                 let p = player()?;
@@ -207,14 +207,18 @@ impl BiomeTitles {
                     storage::delete(&off_key(&p.uuid));
                 }
                 self.visitors.entry(p.id).or_insert_with(|| Visitor::load(p)).off = off;
-                server::reply(if off { "§7Biome names no longer show for you." } else { "§aBiome names show for you again." });
+                server::reply(if off { "§7Biome titles disabled." } else { "§aBiome titles enabled." });
             }
             [] | ["found"] => {
                 let p = player()?;
                 let found = self.visitors.entry(p.id).or_insert_with(|| Visitor::load(p)).found.clone();
                 let mut list: Vec<String> = found.iter().map(|b| self.biome(&names::full(b))).collect();
                 list.sort_by(|a, b| a[3..].cmp(&b[3..]));
-                server::reply(&format!("§7You have found {} biome{}: {}", list.len(), if list.len() == 1 { "" } else { "s" }, list.join("§7, ")));
+                if list.is_empty() {
+                    server::reply("§7You haven't discovered any biomes yet.");
+                } else {
+                    server::reply(&format!("§7Discovered {} biome{}: {}", list.len(), if list.len() == 1 { "" } else { "s" }, list.join("§7, ")));
+                }
             }
             ["show", biome] if admin => {
                 let p = player()?;
@@ -222,10 +226,10 @@ impl BiomeTitles {
             }
             ["reload"] if admin => {
                 self.config = Config::parse(&config::text()).map_err(|e| format!("config.toml: {e}"))?;
-                server::reply("§aThe settings of Biome Titles are read again.");
+                server::reply("§aBiome Titles config reloaded.");
             }
-            ["show" | "reload", ..] if !admin => return Err("You may not do that".into()),
-            _ => return Err("Try /biometitles [found | on | off | show <biome> | reload]".into()),
+            ["show" | "reload", ..] if !admin => return Err("You don't have permission to do that".into()),
+            _ => return Err("Usage: /biometitles [found | on | off | show <biome> | reload]".into()),
         }
         Ok(())
     }
@@ -237,9 +241,9 @@ impl Plugin for BiomeTitles {
     }
 
     fn enable() -> Result<Self, String> {
-        flint_plugin::permission::declare(ADMIN, "Try out biome titles and read the settings again", 2)?;
+        flint_plugin::permission::declare(ADMIN, "Preview biome titles and reload config", 2)?;
         Command::new("biometitles")
-            .description("The biomes you have found, and whether their names show")
+            .description("View discovered biomes or toggle biome titles")
             .usage("/biometitles [found | on | off | show <biome> | reload]")
             .register()?;
         let config = Config::parse(&config::text()).unwrap_or_else(|e| {

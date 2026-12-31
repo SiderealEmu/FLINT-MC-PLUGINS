@@ -1,66 +1,66 @@
 name = "Unique Mobs"
-summary = "Strange monsters, mini-bosses and a giant spider"
+summary = "Custom mob variants, mini-bosses, and a giant spider boss"
 about = """
-Zombies, skeletons and their kin have faces and clothes of their own. Many spiders and creepers are creatures of their own kind, with their own tricks. Now and then a monster is a mini-boss: named, bigger and better armed.
+Zombies, skeletons, and other classic mobs spawn with varied appearances and gear. Spiders and creepers include biome-specific variants with unique attacks, and rare named mini-bosses appear with stronger stats and custom loot.
 """
 adds = [
-  "Drawn faces, shirts, trousers and shoes that monsters wear and sometimes drop",
-  "Four new spiders that climb walls and hang from ceilings, and five new creepers",
-  "The dead that crawl out of the ground, or get up again from a heap of bones",
-  "The Dread Weaver, a spider as large as a house",
-  "Mini-bosses in three strengths, shown by stars on their name",
-  "Their armour and named weapons, if you win",
+  "Custom faces and clothing worn and occasionally dropped by mobs",
+  "Four new wall-climbing spider variants and five new creeper variants",
+  "Undead that burrow out of the ground or reassemble from bone piles",
+  "The Dread Weaver, a massive spider boss",
+  "Three tiers of mini-bosses marked by stars next to their names",
+  "Unique named weapons and armor dropped by mini-bosses",
 ]
 start = """
-Mini-bosses are rare. There are more of them far from spawn, and none on the world's first day.
-Look up in caves, and watch the dust in deserts.
-/bestiary is a book of the ones you have beaten.
+Mini-bosses are rare, appear more frequently farther from spawn, and won't spawn on a world's first day.
+Check cave ceilings and watch for movement in desert sand.
+Run /bestiary to view the mini-bosses you've defeated.
 """
 [[open]]
 name = "Bestiary"
-about = "The mini-bosses you have beaten"
+about = "Mini-bosses you have defeated"
 command = "bestiary"
 [[spoilers]]
-title = "The creatures and what they do"
+title = "Mob variants and abilities"
 text = """
-Moss Crawler (green land): spits poison
-Rime Crawler (cold land): spits cold that slows
-Glow Spinner (caves): waits on the ceiling, and its webs hold you
-Dune Stalker (dry land): digs itself in and comes up where you stood
-Briarfuse (green land): stands as a bush, and its thorns poison
-Rimefuse (cold land): freezes you to the spot
-Emberfuse (dry land, caves): leaves burning ground
-Stormfuse: throws you up, and lightning follows
-Splitfuse: leaves three small ones
-Grave Crawler: under the ground until you walk over it
-Rattler: gets up again unless you break its heap of bones
+Moss Crawler (temperate biomes): spits poison
+Rime Crawler (cold biomes): spits slowing frost
+Glow Spinner (caves): ambushes from ceilings and traps you in webs
+Dune Stalker (deserts): burrows underground and surfaces beneath you
+Briarfuse (temperate biomes): disguises as a bush and poisons with thorns
+Rimefuse (cold biomes): freezes you in place
+Emberfuse (deserts, caves): leaves burning ground behind
+Stormfuse: launches you upward and calls down lightning
+Splitfuse: splits into three smaller creepers
+Grave Crawler: hides underground until you walk overhead
+Rattler: reassembles unless you break its bone pile
 """
 [[spoilers]]
-title = "How to beat the Dread Weaver"
+title = "How to defeat the Dread Weaver"
 text = """
-Step out of the ring on the ground before it lands.
-When it is on the ceiling, three arrows cut its thread. It then lies on the ground for a while: strike.
-Its young come when it is hurt, twice.
+Move out of the marked circle before it slams down.
+When it climbs onto the ceiling, shoot its silk thread with three arrows to drop and stun it.
+It summons spiderlings twice as its health drops.
 """
 [[spoilers]]
-title = "The mini-bosses and what they do"
+title = "Mini-bosses and abilities"
 text = """
-Butcher (zombies): wounds that keep bleeding
-Plague Doctor (zombies): clouds of poison under your feet
-Gravedigger (zombies): digs up more zombies
-Riot Guard (zombies): arrows bounce off
-Sand Pharaoh (husks): blinds you and calls husks
-Drowned Admiral (drowned): drags you to it
-Dread Ranger (skeletons, bogged, parched): five arrows at once
-Frost Reaver (strays): bursts of cold that slow and hurt
-Ember Knight (wither skeletons): fireballs, and a sword that burns
-Broodmother (spiders): poison, and cave spiders when it dies
-Walking Bomb (creepers): a big blast on a long fuse
-Dread Weaver (spiders): the giant
+Butcher (zombies): inflicts bleeding wounds
+Plague Doctor (zombies): spawns poison clouds beneath you
+Gravedigger (zombies): summons more zombies from the ground
+Riot Guard (zombies): deflects arrows
+Sand Pharaoh (husks): blinds you and summons husks
+Drowned Admiral (drowned): pulls you toward it
+Dread Ranger (skeletons, bogged, parched): fires five arrows at once
+Frost Reaver (strays): bursts of damaging frost that slow you
+Ember Knight (wither skeletons): fires fireballs and swings a flaming sword
+Broodmother (spiders): inflicts poison and spawns cave spiders on death
+Walking Bomb (creepers): massive explosion with a long fuse
+Dread Weaver (spiders): giant spider boss
 """
 [[spoilers]]
-title = "The traits they can have"
+title = "Mini-boss traits"
 text = """
-Veterans (one star) have one trait, Elites two and Nightmares three:
-Swift, Tough, Brute, Regenerating, Thorny, Vampiric, Blinking, Venomous, Frosty, Stormcaller and Undying.
+Veterans (1 star) have 1 trait, Elites (2 stars) have 2, and Nightmares (3 stars) have 3:
+Swift, Tough, Brute, Regenerating, Thorny, Vampiric, Blinking, Venomous, Frosty, Stormcaller, and Undying.
 """

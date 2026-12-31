@@ -1,7 +1,7 @@
 id = "gravestones"
-name = "Gravestones: die once"
-about = "A gravestone with your things in it"
-look = "Stand on open ground in survival mode. You get a sword, a helmet and some bread, and then you die. Come back, follow the mark on the bar above your hotbar (or walk back), look at the stone, then click it with an empty hand."
+name = "Gravestones: Basic Death & Recovery"
+about = "Verify gravestone creation, death label, marker, and item recovery"
+look = "Stand on open ground in survival mode. You'll be given an iron sword, golden helmet, and bread, then killed. Respawn, follow the marker (or walk back) to your gravestone, inspect it, and click it with an empty hand."
 start = [
   "gamemode survival @p",
   "item replace entity @p hotbar.0 with minecraft:iron_sword",
@@ -11,18 +11,18 @@ start = [
 ]
 stop = []
 [[ask]]
-name = "The stone"
-about = "Do you see a gravestone with a little mound of earth in front of it?"
-answers = ["Yes", "A plain cube", "Looks broken", "Nothing there"]
+name = "Gravestone Model"
+about = "Do you see a gravestone with a small mound of dirt in front of it?"
+answers = ["Yes", "Plain cube", "Broken texture/model", "Missing"]
 [[ask]]
-name = "The words"
-about = "Do your name and how you died stand over the stone?"
-answers = ["Yes", "Too large", "Too small", "Nothing there"]
+name = "Floating Label"
+about = "Are your name and death message displayed above the gravestone?"
+answers = ["Yes", "Too large", "Too small", "Missing"]
 [[ask]]
-name = "The way"
-about = "Did the bar above the hotbar show you which way the grave is?"
-answers = ["Yes", "Wrong way", "No mark"]
+name = "HUD Marker"
+about = "Did the HUD bar show a marker pointing toward your gravestone?"
+answers = ["Yes", "Wrong direction", "No marker"]
 [[ask]]
-name = "Your things"
-about = "After one click: is the helmet on your head again, the sword in the first slot and the bread in the fifth?"
-answers = ["Yes", "In other slots", "Something is missing", "The click does nothing"]
+name = "Item Recovery"
+about = "After clicking once, is the helmet equipped, the sword in slot 1, and the bread in slot 5?"
+answers = ["Yes", "Wrong slots", "Missing items", "Nothing happened"]

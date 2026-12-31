@@ -299,8 +299,8 @@ impl Skills {
         let Some(v) = server::get_player(t.id) else { return };
         let Some(item) = v.held_item.clone() else { return };
         if self.roll(t.id, Perk::IronGrip) {
-            v.send_message("§aYou hold on to what you have.");
-            p.send_message(&format!("§c{} has a grip of iron.", v.name));
+            v.send_message("§aYou resisted being disarmed!");
+            p.send_message(&format!("§c{} resisted your disarm!", v.name));
             return;
         }
         let Some(slot) = crate::util::hand_slot(&v, &item) else { return };
@@ -315,7 +315,7 @@ impl Skills {
             let d = (dx * dx + dz * dz).sqrt().max(0.01);
             server::set_velocity(dropped, Vec3::new(dx / d * 0.25, 0.3, dz / d * 0.25));
             v.send_message("§cYou have been disarmed!");
-            self.note(p, "§aYou disarm your foe.");
+            self.note(p, "§aDisarmed target.");
         }
     }
 
@@ -667,7 +667,7 @@ impl Skills {
         let owner = uuid_in(&data, "Owner").map(|u| self.online(&u).and_then(server::get_player).map(|o| o.name).or_else(|| crate::store::Profile::name_of(&u)).unwrap_or("someone".into()));
         p.send_message(&format!("§6§l{}", e.name.clone().unwrap_or_else(|| title(&e.kind))));
         p.send_message(&format!("§eHealth: §f{:.0}§7/§f{:.0}", e.health, e.max_health));
-        p.send_message(&format!("§eOwner: §f{}", owner.unwrap_or("nobody".into())));
+        p.send_message(&format!("§eOwner: §f{}", owner.unwrap_or("None".into())));
         if matches!(base(&e.kind), "horse" | "donkey" | "mule") {
             let attr = |name: &str| {
                 let at = data.find(&format!("minecraft:{name}"))?;
@@ -676,7 +676,7 @@ impl Skills {
                 number_in(&data[from..to], "base")
             };
             if let Some(s) = attr("movement_speed") {
-                p.send_message(&format!("§eSpeed: §f{:.1} blocks a second", s * 43.17));
+                p.send_message(&format!("§eSpeed: §f{:.1} blocks/s", s * 43.17));
             }
             if let Some(j) = attr("jump_strength") {
                 p.send_message(&format!("§eJump: §f{:.1} blocks", -0.1817 * j.powi(3) + 3.6897 * j * j + 2.1281 * j - 0.3439));
@@ -697,7 +697,7 @@ impl Skills {
             return false;
         }
         if (item.count as u32) < cost {
-            p.send_action_bar(&format!("§7You need {cost} to call a {kind}."));
+            p.send_action_bar(&format!("§7You need {cost} to summon a {kind}."));
             // Raw cod and apples are food first.
             return kind == "wolf";
         }
@@ -705,7 +705,7 @@ impl Skills {
         let limit = if kind == "horse" { 1 } else { 2 };
         let mine = near.iter().filter(|e| base(&e.kind) == kind && self.owner_of(e).as_deref() == Some(&p.uuid)).count();
         if mine >= limit {
-            p.send_action_bar(&format!("§cYou have enough {}s around you.", kind));
+            p.send_action_bar(&format!("§cYou already have the maximum number of {}s nearby.", kind));
             return true;
         }
         let Some(owner) = uuid_snbt(&p.uuid) else { return false };
@@ -725,10 +725,10 @@ impl Skills {
         match server::spawn_entity(&format!("minecraft:{kind}"), at, Some(&data)) {
             Ok(_) => {
                 server::take_item(p.id, &item.id, cost);
-                p.send_message(&format!("§aA {kind} answers your call."));
+                p.send_message(&format!("§aSummoned a {kind}."));
                 server::play_sound("minecraft:entity.wolf.howl", p.location, if kind == "wolf" { 0.7 } else { 0.0 }, 1.0, None);
             }
-            Err(e) => p.send_message(&format!("§cNothing answers: {e}")),
+            Err(e) => p.send_message(&format!("§cFailed to summon {kind}: {e}")),
         }
         true
     }

@@ -1,89 +1,89 @@
 name = "Lastlight"
-summary = "New lands, creatures and bosses in the End beyond the dragon"
+summary = "Outer End overhaul with 11 biomes, structures, and bosses"
 about = """
-Past the dragon's island the End now has eleven lands, from a forest of dusk to seas of dust. Creatures live there, somebody built there once, and not everything they left is asleep.
-The dragon, her island and the gateways are as you know them. Only parts of the End where nobody has been yet are new.
+Reimagines the outer End beyond the Ender Dragon's island with 11 distinct biomes, from twilight forests to glass wastes and floating sky isles. Discover new mobs, ancient ruins, summonable bosses, and Starmetal gear.
+The main dragon island and gateways remain vanilla; new biomes only generate in unexplored outer End chunks.
 """
 adds = [
-  "Eleven lands in the outer End, some inside the islands and some high above",
-  "Eight creatures, three of them gentle",
-  "Fifteen kinds of places with loot",
-  "Bosses and champions",
-  "Starmetal: ore, tools, armour and weapons with powers",
+  "11 outer End biomes, including subterranean island caverns and high-altitude sky isles",
+  "8 new End mobs (3 passive, 5 hostile)",
+  "15 new structure types with custom loot",
+  "3 summonable bosses and 2 roaming champions",
+  "Starmetal ore, tools, armor, and special-ability weapons",
 ]
 start = """
-Beat the dragon, go through a gateway and walk. The name of a land shows when you come into it.
-Take void silk, a feather and an ender pearl along as a Void Feather: carried with you, it brings you back once when you fall.
-Your journal keeps what you found: /lastlight
+Defeat the Ender Dragon, enter an End gateway, and explore untouched outer islands. New biome names display on entry.
+Craft a Void Feather (void silk, a feather, and an ender pearl)—carrying one automatically rescues you from a fatal fall into the void once.
+Run /lastlight to open your End exploration journal.
 """
-owner = "Its land has blocks of its own, and they turn into other blocks when you take the plugin out. Make a backup first."
+owner = "Lastlight uses custom blocks in generated outer End terrain; removing the plugin replaces them with fallback blocks. Back up your world first."
 [[open]]
 name = "Lastlight"
-about = "Your journal of the End"
+about = "Your End exploration journal"
 command = "lastlight"
 [[spoilers]]
-title = "The lands"
+title = "All 11 outer End biomes"
 text = """
-Void Reef: where the land comes apart, with drifters between the pieces
-Gloamwood: a forest of dusk
-Moonmoss Meadow: soft ground and herds of stargrazers
-Chorus Tangle: chorus as thick as a jungle
-Starfall Fields: craters, and most of the star ore
-Glass Wastes: blades of amethyst and glass
-Dust Sea: dunes over the bones of dragons
-Rimeglass Shelf: ice and snow
-Umbral Reach: dark and silent, also rich in star ore
-Lumen Hollows: halls inside the big islands, lit by mushrooms
-The Aerie: small green isles high above everything
+Void Reef: fractured islands with floating drifters between gaps
+Gloamwood: dense twilight forest
+Moonmoss Meadow: soft mossy plains grazed by stargrazers
+Chorus Tangle: overgrown jungle of towering chorus plants
+Starfall Fields: cratered terrain rich in star ore
+Glass Wastes: jagged spires of amethyst and glass
+Dust Sea: sweeping dunes over ancient dragon bones
+Rimeglass Shelf: frozen ice-and-snow islands
+Umbral Reach: dark, quiet expanse rich in star ore
+Lumen Hollows: mushroom-lit caverns inside large islands
+The Aerie: lush green islands floating high above the End
 """
 [[spoilers]]
-title = "The places"
+title = "Outer End structures"
 text = """
-Safe to rest: Wayfarer's Rest, Gloam Lodge, the Cloud Cloister (up in the Aerie)
-Small: Star Shrine, the Silent Stones
-With guards: the Waylight, the Voidfarer, the Blind Observatory, the Glass Garden, the Rime Vault, the First Dragon
-Hidden in the Lumen Hollows: the Lost Vault
-With a boss: the Unwritten Archive, the Shattered Court, the Starfall Crown
+Safe havens: Wayfarer's Rest, Gloam Lodge, Cloud Cloister (in The Aerie)
+Minor sites: Star Shrine, Silent Stones
+Guarded ruins: Waylight, Voidfarer, Blind Observatory, Glass Garden, Rime Vault, First Dragon
+Hidden in Lumen Hollows: Lost Vault
+Boss arenas: Unwritten Archive, Shattered Court, Starfall Crown
 
-A Star Compass points to any of them.
+Use a Star Compass to locate any structure type.
 """
 [[spoilers]]
-title = "The bosses"
+title = "Outer End bosses and champions"
 text = """
-Each sleeps under a seal: a lodestone in the middle of its place. Touch it to wake the boss. After a win it is back in five days.
+Interact with the central lodestone seal in each boss arena to begin the fight (5-day respawn cooldown after defeat).
 
-The Nameless Keeper (Unwritten Archive): when it listens, stand still. Strike down the hushers it calls, it feeds on them.
-The Shard Queen (Shattered Court): jump over the rings. While her shell is closed blows slide off. When it opens they count half again.
-Vesper, the Last Light (Starfall Crown): when the light goes out, run to a pool of stars. When it pulls, run away from it.
+The Nameless Keeper (Unwritten Archive): freeze completely when it listens, and kill the Hushers it summons before it absorbs them.
+The Shard Queen (Shattered Court): jump over shockwave rings; attacks glance off while her shell is closed, then deal 50% bonus damage when it opens.
+Vesper, the Last Light (Starfall Crown): sprint to a pool of starlight during blackout phases, and run away when it pulls you inward.
 
-Below half health a boss is quicker. It has more health the more players are there.
-Two champions need no waking: the Bone Shepherd at the First Dragon, and the Blind Astronomer in the observatory.
+Bosses speed up below 50% HP and scale health with nearby players.
+Two champions roam freely without summoning: the Bone Shepherd (First Dragon) and the Blind Astronomer (Blind Observatory).
 """
 [[spoilers]]
-title = "The creatures"
+title = "Outer End mobs"
 text = """
-Stargrazer: gentle. Shears give void silk
-Lanternmoth: gentle. A glass bottle gives moth honey
-Drifter: gentle, and leaves void silk
-Gloamling: small, and never alone
-Shardback: hard to hurt
-Riftstalker: is suddenly behind you
-Husher: slow, but its blows bring darkness
-Voidwisp: throws fire from the air
+Stargrazer: passive; shear for void silk
+Lanternmoth: passive; use a glass bottle for moth honey
+Drifter: passive; drops void silk
+Gloamling: small pack attacker
+Shardback: heavily armored
+Riftstalker: teleports behind you
+Husher: slow melee attacker that inflicts Darkness
+Voidwisp: flying ranged attacker shooting fire
 
-Now and then one is a stronger kind with a red name and a trick of its own. It leaves raw stars.
+Rare red-named elite variants spawn with bonus abilities and drop raw stars.
 """
 [[spoilers]]
-title = "What the special gear does"
+title = "Special gear abilities"
 text = """
-Dawnbreaker (Vesper): a star falls where you look
-Unwriter (Nameless Keeper): holds everything around you in place
-Prismblade (Shard Queen): splinters fan out ahead
-Starfall Bow: its arrows burst
-Herder's Crook: drags monsters to you
-Starmetal Pick: digs a whole vein of ore. Sneak to dig one block
-Starhook: pulls you to where you look, and the landing is soft
-Void Feather: brings you back from the void, once
-Star Compass: points to a place. Sneak and use it to choose which
-Starmetal armour, whole set: you see in the dark, and every five minutes the void throws you back
+Dawnbreaker (Vesper): calls down a falling star where you aim
+Unwriter (Nameless Keeper): freezes all nearby enemies in place
+Prismblade (Shard Queen): fires a forward fan of crystal splinters
+Starfall Bow: arrows explode on impact
+Herder's Crook: pulls mobs toward you
+Starmetal Pick: vein-mines entire ore veins (sneak to mine single blocks)
+Starhook: grapples you toward your target with a cushioned landing
+Void Feather: rescues you from falling into the void (single-use)
+Star Compass: tracks structures (sneak-use to switch target)
+Starmetal Armor (full set): permanent Night Vision plus a void rescue every 5 minutes
 """

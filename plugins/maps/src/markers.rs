@@ -112,10 +112,10 @@ impl Markers {
     pub fn set(&mut self, m: Marker) -> Result<(), String> {
         let k = key(&m.name);
         if k.is_empty() {
-            return Err("give it a name".into());
+            return Err("Please enter a name".into());
         }
         if self.markers.len() >= MOST && !self.markers.contains_key(&k) {
-            return Err(format!("there are {MOST} markers already"));
+            return Err(format!("Maximum of {MOST} markers reached"));
         }
         keep(&format!("marker/{k}"), &m)?;
         self.markers.insert(k, m);
@@ -170,23 +170,23 @@ impl Markers {
             return Ok(());
         }
         let world = t.world.as_deref().map_or(Some(config::dim_name(flint_plugin::Dimension::Overworld)), |w| config::dim_named(w).map(config::dim_name));
-        let world = world.ok_or("no such world")?.to_string();
+        let world = world.ok_or("unknown world")?.to_string();
         let name = t.name.unwrap_or(t.id);
-        let c = t.color.as_deref().map_or(Some(COLORS[6].1), color).ok_or("no such colour")?;
+        let c = t.color.as_deref().map_or(Some(COLORS[6].1), color).ok_or("unknown color")?;
         let color = format!("#{:06x}", colors::number(c));
         let known = self.private.contains_key(&id) || self.told.contains_key(&id) || self.told_areas.contains_key(&id);
         if !known && self.told.len() + self.told_areas.len() + self.private.len() >= 2 * MOST {
-            return Err("too many".into());
+            return Err("marker limit reached".into());
         }
         if topic == "maps:area" {
-            let points = t.points.filter(|p| p.len() >= 3 && p.len() <= 500).ok_or("an area has 3 to 500 points")?;
+            let points = t.points.filter(|p| p.len() >= 3 && p.len() <= 500).ok_or("areas must have between 3 and 500 points")?;
             let a = Area { name, world, points, color };
             if self.told_areas.insert(id, a.clone()) != Some(a) {
                 self.version += 1;
             }
             return Ok(());
         }
-        let (Some(x), Some(z)) = (t.x, t.z) else { return Err("x and z are missing".into()) };
+        let (Some(x), Some(z)) = (t.x, t.z) else { return Err("missing x and z coordinates".into()) };
         let icon = t.icon.filter(|i| ICONS.contains(&i.as_str())).unwrap_or_else(|| "pin".into());
         let m = Marker { name, world, x: x.floor() as i32, y: t.y.unwrap_or(64.0).floor() as i32, z: z.floor() as i32, icon, color };
         if let Some(player) = t.only {
@@ -226,10 +226,10 @@ pub mod own {
     pub fn set(uuid: &str, list: &mut BTreeMap<String, Marker>, m: Marker) -> Result<(), String> {
         let k = key(&m.name);
         if k.is_empty() {
-            return Err("give it a name".into());
+            return Err("Please enter a name".into());
         }
         if list.len() >= MOST && !list.contains_key(&k) {
-            return Err(format!("you have {MOST} waypoints already"));
+            return Err(format!("You have reached the limit of {MOST} waypoints"));
         }
         keep(&format!("waypoint/{uuid}/{k}"), &m)?;
         list.insert(k, m);

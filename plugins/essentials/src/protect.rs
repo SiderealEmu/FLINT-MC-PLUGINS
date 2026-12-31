@@ -24,13 +24,13 @@ impl Essentials {
         }
         let c = &self.cfg.protect;
         if c.build_permission && !p.has_permission("essentials.build") {
-            p.send_action_bar("§cYou may not build here");
+            p.send_action_bar("§cYou don't have permission to build here.");
             return false;
         }
         let (list, what) = if breaking { (&c.no_break, "break") } else { (&c.no_place, "place") };
         let id = block.split('[').next().unwrap_or(block);
         if listed(list, id) && !p.has_permission("essentials.protect.bypass") {
-            p.send_action_bar(&format!("§cYou may not {what} that"));
+            p.send_action_bar(&format!("§cYou can't {what} that block."));
             return false;
         }
         true
@@ -38,7 +38,7 @@ impl Essentials {
 
     pub fn may_use(&self, p: &Player, item: &str) -> bool {
         if listed(&self.cfg.protect.no_use, item) && !p.has_permission("essentials.protect.bypass") {
-            p.send_action_bar("§cYou may not use that");
+            p.send_action_bar("§cYou can't use that item.");
             return false;
         }
         true

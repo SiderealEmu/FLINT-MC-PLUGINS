@@ -15,15 +15,15 @@ fn secs<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     }
     match S::deserialize(d)? {
         S::Number(n) if n >= 0 => Ok(n),
-        S::Number(n) => Err(serde::de::Error::custom(format!("{n} is not a duration"))),
-        S::Text(s) => parse_duration(&s).ok_or_else(|| serde::de::Error::custom(format!("\"{s}\" is not a duration (write it like 30s, 10m or 1d)"))),
+        S::Number(n) => Err(serde::de::Error::custom(format!("invalid duration: {n}"))),
+        S::Text(s) => parse_duration(&s).ok_or_else(|| serde::de::Error::custom(format!("invalid duration \"{s}\" (use e.g. 30s, 10m, 1d)"))),
     }
 }
 
 /// A kit's cooldown: -1 for "once".
 fn cooldown<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     let s = String::deserialize(d)?;
-    if s == "once" { Ok(-1) } else { parse_duration(&s).ok_or_else(|| serde::de::Error::custom(format!("\"{s}\" is not a duration or \"once\""))) }
+    if s == "once" { Ok(-1) } else { parse_duration(&s).ok_or_else(|| serde::de::Error::custom(format!("invalid cooldown \"{s}\" (use a duration or \"once\")"))) }
 }
 
 fn durations<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<String, i64>, D::Error> {
@@ -224,12 +224,12 @@ impl Config {
         let names = c.kits.keys().chain(c.homes.limits.keys()).chain(c.chat.ranks.iter().map(|r| &r.name)).chain(c.messages.commands.keys());
         for n in names {
             if bad(n) {
-                return Err(format!("config.toml: \"{n}\" may only have lowercase letters, digits, - and _"));
+                return Err(format!("config.toml: \"{n}\" can only contain lowercase letters, digits, '-' and '_'"));
             }
         }
         let t = &c.random_teleport;
         if t.min_range < 0 || t.max_range <= t.min_range || t.max_range > 29_000_000 {
-            return Err("config.toml: random-teleport needs 0 <= min-range < max-range".into());
+            return Err("config.toml: random-teleport requires 0 <= min-range < max-range".into());
         }
         Ok(c)
     }

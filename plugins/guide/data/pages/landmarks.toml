@@ -1,31 +1,31 @@
 name = "Landmarks"
-summary = "66 structures to find, some with bosses"
+summary = "66 Overworld structures, custom loot, and 9 bosses"
 about = """
-Camps by the road, castles, towers, giants, ruins under the sea and in the sky: 66 structures for the overworld. Many are guarded, and all have chests of their own.
+Populates the Overworld with 66 handcrafted structures—from roadside camps and ruined towers to castles, sunken cathedrals, sky citadels, and underground dungeons—complete with guardians, loot chests, and unique gear.
 """
 adds = [
-  "23 small wayside places and 21 big ones on land",
-  "6 places at sea, 6 in the sky and 10 underground",
-  "26 items: weapons and tools with powers, relic armor, trophies and more",
-  "17 mobs, bosses among them",
-  "A journal of the places you have found, also on the map if Maps is installed",
+  "23 small roadside structures and 21 major surface landmarks",
+  "6 ocean structures, 6 sky structures, and 10 underground dungeons",
+  "26 custom items: unique weapons, tools, Relic Armor, and trophies",
+  "17 custom mobs, including 9 major bosses and 8 champions",
+  "Discovery journal (also syncs markers to Maps if installed)",
 ]
 start = """
-Just walk. Small places are a few hundred blocks apart. The bigger a place is, the farther it is to the next one like it.
-A Pathfinder points to any kind of place: make it from a compass, 2 copper ingots and 4 relic fragments, or find one in a chest.
-/landmarks opens your journal.
+Explore the world—small structures appear every few hundred blocks, while major dungeons are spaced farther apart.
+Craft a Pathfinder (1 compass, 2 copper ingots, 4 relic fragments) or find one in loot chests to locate specific structure types.
+Run /landmarks to open your discovery journal.
 """
 [[open]]
 name = "Landmarks"
-about = "The places you have found"
+about = "View structures you've discovered"
 command = "landmarks"
 [[spoilers]]
-title = "How to wake a boss"
+title = "Summoning Landmark bosses"
 text = """
-Nine places hold a boss asleep under a seal of lodestone. Touch the seal to wake it. The first win always leaves the boss's weapon. After that the seal sleeps for five days.
+Nine major landmarks contain a sleeping boss bound to a lodestone seal. Interact with the seal to awaken the boss. Your first victory guarantees its signature weapon; afterwards, the seal enters a 5-day cooldown.
 """
 [[spoilers]]
-title = "The nine bosses and where they sleep"
+title = "All 9 bosses and their locations"
 text = """
 Stone Warden: Sitting Colossus
 Hollow Watcher: Black Monolith
@@ -38,7 +38,7 @@ Drowned Choirmaster: Sunken Cathedral
 The Undefeated: Grand Colosseum
 """
 [[spoilers]]
-title = "Champions and the relic armor"
+title = "Champions and Relic Armor"
 text = """
-Eight champions live in other places, such as the baron in the Old Castle. A full set of relic armor takes away fall damage.
+Eight non-boss champions guard other major sites, such as the Baron in the Old Castle. Wearing a full set of Relic Armor negates all fall damage.
 """

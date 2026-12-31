@@ -1,9 +1,10 @@
 name = "Horizons"
-summary = "See mountains kilometres away"
+summary = "Distant Horizons server support for massive view distance"
 about = """
-Land far beyond what the game usually loads shows on the horizon, with its forests, rivers and buildings, even where nobody has been yet. It works in the overworld, the Nether and the End, and what somebody builds shows from afar soon after.
+Streams distant level-of-detail (LOD) terrain far beyond normal chunk render distance—showing mountains, forests, rivers, and player builds across the Overworld, Nether, and End, even in unexplored areas.
 """
 start = """
-Java: put the Distant Horizons mod into your game and join. The land fills in from near to far, and your game remembers it. How far you see is the render distance in the mod's own settings. Bedrock: this is not for consoles or phones yet, and nothing changes for you there.
+Java: install the Distant Horizons client mod and join—distant terrain streams in automatically and caches locally. Adjust view distance in the mod's settings.
+Bedrock: not supported on Bedrock clients; gameplay is unaffected.
 """
-owner = "The file plugins/horizons/config.toml says how far the land reaches. /horizons tells how much has been sent to whom. Without the plugin the far land goes away; nothing in the world itself changes."
+owner = "Configure maximum LOD distance in plugins/horizons/config.toml. Run /horizons to inspect sync stats. Disabling Horizons removes distant LOD rendering without affecting world data."

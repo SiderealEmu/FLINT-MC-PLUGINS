@@ -97,9 +97,9 @@ fn tabs(page: Page) -> Vec<Card> {
     vec![
         Card::new(&icon("star"), "Skills").tone(on(matches!(page, Page::Skills | Page::Skill(_)))),
         Card::new(&icon("bolt"), "Abilities").tone(on(page == Page::Abilities)),
-        Card::new(&icon("trophy"), "Best players").tone(on(matches!(page, Page::Best(_)))),
+        Card::new(&icon("trophy"), "Leaderboard").tone(on(matches!(page, Page::Best(_)))),
         Card::new(&icon("people"), "Party").tone(on(page == Page::Party)),
-        Card::new(&icon("book"), "How it works").tone(on(page == Page::Help)),
+        Card::new(&icon("book"), "Help").tone(on(page == Page::Help)),
     ]
 }
 
@@ -135,12 +135,12 @@ impl Skills {
         let key = plain_key(&p.uuid);
         if storage::get(&key).is_some() {
             storage::delete(&key);
-            p.send_message("§aThe skill screens are drawn again.");
+            p.send_message("§aSwitched back to the visual skill menu.");
         } else {
             if let Err(e) = storage::set(&key, "1") {
                 warn!("cannot save what {} wants: {e}", p.name);
             }
-            p.send_message("§aYou get the plain skill menu. §7/skills plain §abrings the drawn screens back.");
+            p.send_message("§aSwitched to the simple skill menu. Run §7/skills plain §ato switch back.");
         }
         self.open_page(p, Page::Skills);
     }
@@ -181,21 +181,21 @@ impl Skills {
                 .value(&if on { level(l) } else { "§8Off".into() })
                 .bar((xp / need) as f32)
                 .about(&format!("§7Level §a{l}"))
-                .about(&format!("§7{} of {} experience", group(xp), group(need)))
+                .about(&format!("§7{} / {} XP", group(xp), group(need)))
                 .about(&format!("§7{}", s.how()))
-                .about(if on { "§eClick for its perks" } else { "§cTurned off on this server" })
+                .about(if on { "§eClick to view perks" } else { "§cDisabled on this server" })
         };
         let mut panel = Panel::new("§6Skills", Body::Cards(places().into_iter().map(|s| s.map(card)).collect()));
         panel.right = format!("§7Power §f{}", o.prof.power());
         panel.heads = ["§cCOMBAT".into(), String::new(), "§aGATHER".into(), "§9OTHER".into()];
         let switch = |name: &str, t: Toggle, on: bool, about: &str| {
-            Some(Card::new(&icon(name), if t == Toggle::Bars { "XP bars" } else { t.name() }).tone(if on { Tone::Grey } else { Tone::Dark }).value(if on { "§aOn" } else { "§8Off" }).about(about).about("§eClick to change"))
+            Some(Card::new(&icon(name), t.name()).tone(if on { Tone::Grey } else { Tone::Dark }).value(if on { "§aOn" } else { "§8Off" }).about(about).about("§eClick to toggle"))
         };
         panel.foot = vec![
-            switch("bars", Toggle::Bars, o.prof.bars, "§7A bar on the screen when a skill grows"),
-            switch("bolt", Toggle::Abilities, o.prof.abilities, "§7Right-click readies your tool"),
-            switch("list", Toggle::Sidebar, o.prof.sidebar, "§7Your best skills at the side of the screen"),
-            switch("bell", Toggle::Notices, o.prof.notices, "§7Messages about your abilities"),
+            switch("bars", Toggle::Bars, o.prof.bars, "§7Show XP bar when gaining skill XP"),
+            switch("bolt", Toggle::Abilities, o.prof.abilities, "§7Right-click to ready tool abilities"),
+            switch("list", Toggle::Sidebar, o.prof.sidebar, "§7Show your top skills in the sidebar"),
+            switch("bell", Toggle::Notices, o.prof.notices, "§7Show ability status messages"),
         ];
         Some(panel)
     }
@@ -204,7 +204,7 @@ impl Skills {
         let o = self.players.get(&p.id)?;
         let l = o.prof.levels[s.i()];
         let level = self.cfg.eff(l);
-        let mut rows = vec![Card::new(&icon(&s.key()), "How it grows").tone(tone(s.group())).value(s.how())];
+        let mut rows = vec![Card::new(&icon(&s.key()), "How to Level").tone(tone(s.group())).value(s.how())];
         rows.extend(PERKS.iter().filter(|i| i.skill == s).map(|i| {
             let known = i.perk.rank(level) > 0;
             let ability = Ability::ALL.iter().any(|a| a.perk() == i.perk);
@@ -216,14 +216,14 @@ impl Skills {
             let mut card = Card::new(&icon(picture), i.name).tone(if known { Tone::Grey } else { Tone::Dark }).value(&self.perk_does(i, level));
             card = card.about(&format!("§7{}", i.about)).about(&self.perk_does(i, level));
             match self.perk_next(i, level) {
-                Some(n) => card.about(&format!("§8Better at level {n}")),
+                Some(n) => card.about(&format!("§8Upgrades at level {n}")),
                 None => card,
             }
         }));
-        let note = format!("§7{} of {} to level {}", group(o.prof.xp[s.i()]), group(self.cfg.needed(l)), l + 1);
+        let note = format!("§7{} / {} XP to level {}", group(o.prof.xp[s.i()]), group(self.cfg.needed(l)), l + 1);
         let mut panel = list(s.name(), &note, rows);
         panel.right = format!("§7Level §f{l}");
-        panel.foot = vec![back(), Some(Card::new(&icon("trophy"), "Best players").about(&format!("§7in {}", s.name())))];
+        panel.foot = vec![back(), Some(Card::new(&icon("trophy"), "Leaderboard").about(&format!("§7Top {} players", s.name())))];
         Some(panel)
     }
 
@@ -233,15 +233,15 @@ impl Skills {
             let i = a.perk().info();
             let (tone, state) = match (self.can_use(p.id, a), self.cooldown_left(p.id, a)) {
                 (true, 0) => (Tone::Green, "§aReady".to_string()),
-                (true, s) => (Tone::Grey, format!("§eReady in {s} seconds")),
-                (false, _) if !self.cfg.ability_on[a.i()] => (Tone::Dark, "§8Turned off on this server".into()),
+                (true, s) => (Tone::Grey, format!("§eCooldown: {s}s")),
+                (false, _) if !self.cfg.ability_on[a.i()] => (Tone::Dark, "§8Disabled on this server".into()),
                 (false, _) if a.perk().rank(self.cfg.eff(o.prof.levels[i.skill.i()])) == 0 => (Tone::Dark, self.perk_now(i, 0.0)),
-                (false, _) => (Tone::Dark, "§8Not for you".into()),
+                (false, _) => (Tone::Dark, "§8No permission".into()),
             };
             let about = capital(i.about.strip_prefix("Ability: ").unwrap_or(i.about));
-            Card::new(&icon(&i.skill.key()), a.name()).tone(tone).value(&state).about(&format!("§7{about}")).about(&format!("§eClick for {}", i.skill.name()))
+            Card::new(&icon(&i.skill.key()), a.name()).tone(tone).value(&state).about(&format!("§7{about}")).about(&format!("§eClick to view {}", i.skill.name()))
         });
-        Some(list("Abilities", if p.edition == Edition::Bedrock { "§7Use a tool to ready it" } else { "§7Right-click readies a tool" }, rows.collect()))
+        Some(list("Abilities", if p.edition == Edition::Bedrock { "§7Use or double-sneak to ready tools" } else { "§7Right-click a tool to ready its ability" }, rows.collect()))
     }
 
     fn best_panel(&mut self, p: &Player, skill: Option<Skill>) -> Panel {
@@ -256,13 +256,13 @@ impl Skills {
             })
             .collect();
         let empty = rows.is_empty();
-        let mut panel = list("Best players", &format!("§7{}", skill.map_or("All skills together", |s| s.name())), rows);
+        let mut panel = list("Leaderboard", &format!("§7{}", skill.map_or("Power Level (All Skills)", |s| s.name())), rows);
         panel.right = match store::place(&p.uuid, skill) {
-            Some(n) => format!("§7You: §f#{n}"),
+            Some(n) => format!("§7Rank: §f#{n}"),
             None => String::new(),
         };
         if empty {
-            panel.body = Body::Rows(vec![Card::new(&icon("star"), "Nobody yet").value("The first level is there for the taking")]);
+            panel.body = Body::Rows(vec![Card::new(&icon("star"), "No rankings yet").value("Level up a skill to claim #1")]);
         }
         panel.foot = vec![skill.and_then(|_| back())];
         panel
@@ -271,28 +271,28 @@ impl Skills {
     fn party_panel(&self, p: &Player) -> Panel {
         let Some(party) = self.parties.of(&p.uuid) else {
             let mut rows = vec![
-                Card::new(&icon("people"), "Play together").tone(Tone::Blue).value("Share experience").about("§7Members near each other share what they earn. They cannot hurt each other, and can visit each other"),
-                Card::new(&icon("book"), "Join one").value("/party join <name>").about("§7Or say yes when somebody asks you. /party help lists everything"),
+                Card::new(&icon("people"), "Play Together").tone(Tone::Blue).value("Shared XP & no friendly fire").about("§7Nearby party members share skill XP, can't hurt each other, and can teleport to each other."),
+                Card::new(&icon("book"), "Join a Party").value("/party join <name>").about("§7Accept an invite or join an open party. Run /party help for all commands."),
             ];
-            let mut foot = vec![Some(Card::new(&icon("star"), "Start a party").tone(Tone::Green).value(&short(p, "New")))];
+            let mut foot = vec![Some(Card::new(&icon("star"), "Create Party").tone(Tone::Green).value(&short(p, "New")))];
             if let Some(name) = self.parties.invited(&p.uuid) {
-                rows.insert(0, Card::new(&icon("bell"), &format!("You are invited to {name}")).tone(Tone::Gold).value("Say yes with the button below"));
-                foot.push(Some(Card::new(&icon("people"), "Join them").tone(Tone::Gold).value(&short(p, "Yes")).about(&format!("§7{name}"))));
+                rows.insert(0, Card::new(&icon("bell"), &format!("Invited to {name}")).tone(Tone::Gold).value("Click Accept below to join"));
+                foot.push(Some(Card::new(&icon("people"), "Accept Invite").tone(Tone::Gold).value(&short(p, "Join")).about(&format!("§7Join {name}"))));
             }
-            let mut panel = list("Party", "§7You are in no party", rows);
+            let mut panel = list("Party", "§7Not in a party", rows);
             panel.foot = foot;
             return panel;
         };
         let rows = party.members.iter().enumerate().map(|(n, (uuid, name))| {
             let here = server::player_by_uuid(uuid).is_some();
-            let state = format!("{}{}", if here { "§aOnline" } else { "§8Away" }, if n == 0 { " §6- leads the party" } else { "" });
+            let state = format!("{}{}", if here { "§aOnline" } else { "§8Offline" }, if n == 0 { " §6(Leader)" } else { "" });
             Card::new(&icon(if n == 0 { "star" } else { "people" }), name).tone(if here { Tone::Blue } else { Tone::Dark }).value(&state)
         });
-        let mut panel = list("Party", &format!("§7Experience is {}", if party.share { "shared" } else { "not shared" }), rows.collect());
+        let mut panel = list("Party", &format!("§7XP Sharing: {}", if party.share { "§aOn" } else { "§7Off" }), rows.collect());
         panel.right = format!("§f{} §7{}/{}", party.name, party.members.len(), self.cfg.party_max);
         panel.foot = vec![
-            Some(Card::new(&icon("star"), "Invite").tone(Tone::Green).value(&short(p, "Ask")).about("§7Ask someone to join")),
-            Some(Card::new(&icon("left"), "Leave").tone(Tone::Red).value(&short(p, "Go")).about("§7Leave the party")),
+            Some(Card::new(&icon("star"), "Invite").tone(Tone::Green).value(&short(p, "Invite")).about("§7Invite a player to your party")),
+            Some(Card::new(&icon("left"), "Leave").tone(Tone::Red).value(&short(p, "Leave")).about("§7Leave this party")),
         ];
         panel
     }
@@ -327,7 +327,7 @@ impl Skills {
 
     fn party_button(&mut self, p: &Player, n: usize) {
         let (form, question) = match (self.parties.of(&p.uuid).is_some(), n) {
-            (false, 0) => (Form::input("Start a party").text("Its name: 2 to 16 letters, digits, - or _", "", "").submit("Start"), Question::PartyName),
+            (false, 0) => (Form::input("Create a Party").text("Party name (2-16 chars: letters, numbers, - or _)", "", "").submit("Create"), Question::PartyName),
             (false, _) => {
                 self.party_command(p, &["accept".into()]);
                 return self.open_page(p, Page::Party);
@@ -336,13 +336,13 @@ impl Skills {
                 let party = self.parties.of(&p.uuid);
                 let others: Vec<String> = server::online_players().into_iter().filter(|o| party.is_none_or(|x| x.members.iter().all(|m| m.0 != o.uuid))).map(|o| o.name).take(64).collect();
                 if others.is_empty() {
-                    p.send_message("§eNobody else is online.");
+                    p.send_message("§eNo other players are online.");
                     return self.open_page(p, Page::Party);
                 }
                 let names: Vec<&str> = others.iter().map(String::as_str).collect();
-                (Form::input("Invite to the party").dropdown("Who?", &names, 0).submit("Invite"), Question::Invite(others.clone()))
+                (Form::input("Invite Player").dropdown("Select a player", &names, 0).submit("Invite"), Question::Invite(others.clone()))
             }
-            (true, _) => (Form::confirm("Leave the party?", "You can come back when somebody asks you.", "Leave", "Stay"), Question::Leave),
+            (true, _) => (Form::confirm("Leave Party?", "You'll need an invite to rejoin if the party is locked.", "Leave", "Cancel"), Question::Leave),
         };
         match panels::show_form(p, &form) {
             Ok(n) => {
@@ -381,16 +381,16 @@ impl Skills {
 fn help_panel() -> Panel {
     let row = |picture: &str, name: &str, value: &str, about: &str| Card::new(&icon(picture), name).value(value).about(&format!("§7{about}"));
     list(
-        "How it works",
-        "§7You get better at what you do",
+        "Help",
+        "§7Level up skills as you play",
         vec![
-            row("star", "Levels", "Use a skill and it grows", "Each card says what its skill grows by."),
-            row("gem", "Perks", "They work by themselves", "A skill's page says what each does for you right now."),
-            row("bolt", "Abilities", "Right-click readies a tool", "Then use it within four seconds. On Bedrock you can also stand still and sneak twice quickly."),
-            row("repair", "Repair and Salvage", "On blocks of iron and gold", "Use worn gear on a block of iron to repair it, on one of gold to take it apart."),
-            row("people", "Parties", "Friends share experience", "They have to be near. /p <message> talks to them, /ptp <player> visits them."),
-            row("list", "In chat", "/skills stats, /mining", "/skills help lists all the commands."),
-            row("book", "Plain menu", "/skills plain", "A simple menu, should these screens look wrong for you."),
+            row("star", "Leveling", "Earn XP by using skills", "Click any skill card to see how to earn XP and unlock perks."),
+            row("gem", "Perks", "Passive bonuses", "Open a skill page to see your current perk stats and next upgrades."),
+            row("bolt", "Abilities", "Right-click to ready a tool", "Use the tool within 4 seconds to activate. On Bedrock, you can also double-sneak while standing still."),
+            row("repair", "Repair & Salvage", "Iron and gold blocks", "Right-click an Iron Block with damaged gear to repair it, or a Gold Block to salvage materials."),
+            row("people", "Parties", "Share XP with friends", "Nearby members share XP. Use /p <msg> for party chat and /ptp <player> to teleport."),
+            row("list", "Commands", "/skills stats, /mining", "Run /skills help for a full list of commands."),
+            row("book", "Simple Menu", "/skills plain", "Switch to a standard chest menu if custom screens don't render properly."),
         ],
     )
 }

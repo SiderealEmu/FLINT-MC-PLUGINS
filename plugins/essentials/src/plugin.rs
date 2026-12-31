@@ -45,7 +45,7 @@ impl Ctx {
 
     /// The player, for commands the console cannot use.
     pub fn me(&self) -> Res<&Player> {
-        self.who.as_ref().ok_or_else(|| "Only players can do that; name a player".into())
+        self.who.as_ref().ok_or_else(|| "Only players can run this command; specify a player.".into())
     }
 
     pub fn may(&self, node: &str) -> bool {
@@ -53,7 +53,7 @@ impl Ctx {
     }
 
     pub fn need(&self, node: &str) -> Res {
-        if self.may(node) { Ok(()) } else { Err("You may not do that".into()) }
+        if self.may(node) { Ok(()) } else { Err("You don't have permission to do that.".into()) }
     }
 
     /// The name that goes into records.
@@ -204,7 +204,7 @@ impl Essentials {
             }
         }
         for r in &self.cfg.chat.ranks {
-            declare(format!("rank.{}", r.name), format!("The chat rank {}", r.name), r.level)?;
+            declare(format!("rank.{}", r.name), format!("Chat rank: {}", r.name), r.level)?;
         }
         self.rank_nodes = self.cfg.chat.ranks.iter().map(|r| format!("essentials.rank.{}", r.name)).collect();
         for s in self.online.values_mut() {
@@ -213,16 +213,16 @@ impl Essentials {
         self.kits.clear();
         for (name, k) in &self.cfg.kits {
             let kit = commands::kits::Kit::from_config(k).map_err(|e| format!("config.toml: kit {name}: {e}"))?;
-            declare(format!("kits.{name}"), format!("The kit {name}"), k.level)?;
+            declare(format!("kits.{name}"), format!("Access to kit {name}"), k.level)?;
             self.kits.insert(name.clone(), kit);
         }
         for (name, cooldown, stacks) in store::kits()? {
-            declare(format!("kits.{name}"), format!("The kit {name}"), 2)?;
+            declare(format!("kits.{name}"), format!("Access to kit {name}"), 2)?;
             self.kits.insert(name, commands::kits::Kit::from_game(cooldown, &stacks));
         }
         self.worth.clear();
         for (id, price) in &self.cfg.worth {
-            let id = items::item_id(id).ok_or_else(|| format!("config.toml: worth: there is no item called {id}"))?;
+            let id = items::item_id(id).ok_or_else(|| format!("config.toml: worth: unknown item '{id}'"))?;
             self.worth.insert(id, cents(*price));
         }
         self.worth.extend(store::worth()?);
@@ -256,9 +256,9 @@ impl Essentials {
         }
         for name in self.cfg.messages.commands.keys() {
             if self.names.contains_key(name) {
-                return Err(format!("config.toml: messages.commands: /{name} exists already"));
+                return Err(format!("config.toml: messages.commands: /{name} already exists"));
             }
-            Command::new(name).description("Read about this server").usage(&format!("/{name}")).register()?;
+            Command::new(name).description("Display custom server info").usage(&format!("/{name}")).register()?;
         }
         Ok(())
     }
@@ -310,7 +310,7 @@ impl Essentials {
     pub fn find_user(&self, name: &str) -> Res<User> {
         if server::find_player(name).is_none() {
             if let Some(u) = store::user_named(name)?.filter(|u| u.name.eq_ignore_ascii_case(name)) {
-                return self.user(&u.uuid)?.ok_or_else(|| "There is no such player".into());
+                return self.user(&u.uuid)?.ok_or_else(|| "Player not found.".into());
             }
         }
         if let Some(p) = self.find_online(name) {
@@ -318,7 +318,7 @@ impl Essentials {
                 return Ok(s.user.clone());
             }
         }
-        store::user_named(name.trim_start_matches(self.cfg.general.nick_prefix.as_str()))?.ok_or_else(|| format!("{} has never played here", plain(name)).into())
+        store::user_named(name.trim_start_matches(self.cfg.general.nick_prefix.as_str()))?.ok_or_else(|| format!("Player {} has never joined this server.", plain(name)).into())
     }
 
     /// Change a player's record, online or not, and save it.
@@ -329,7 +329,7 @@ impl Essentials {
             store::save_user(&s.user, start)?;
             return Ok(r);
         }
-        let mut u = store::user(uuid)?.ok_or("There is no such player")?;
+        let mut u = store::user(uuid)?.ok_or("Player not found.")?;
         let r = f(&mut u);
         store::save_user(&u, start)?;
         Ok(r)
@@ -353,7 +353,7 @@ impl Essentials {
     }
 
     pub fn target(&self, ctx: &Ctx, name: &str) -> Res<Player> {
-        self.find_online(name).filter(|p| ctx.sees(p)).ok_or_else(|| format!("{} is not online", plain(name)).into())
+        self.find_online(name).filter(|p| ctx.sees(p)).ok_or_else(|| format!("Player {} is not online.", plain(name)).into())
     }
 
     /// Who a command is about: the named player (`*` for everyone), if the sender has
@@ -364,7 +364,7 @@ impl Essentials {
             Some("*" | "@a") => {
                 ctx.need(&format!("{node}.others"))?;
                 let all = server::online_players();
-                if all.is_empty() { Err("Nobody is online".into()) } else { Ok(all) }
+                if all.is_empty() { Err("No players are online.".into()) } else { Ok(all) }
             }
             Some(name) => {
                 let p = self.target(ctx, name)?;
@@ -411,7 +411,7 @@ impl Essentials {
     pub fn filled(&self, template: &str, p: Option<&Player>) -> String {
         let (name, display, world, balance) = match p {
             Some(p) => (p.name.clone(), self.display(p), world::dim_title(p.location.dimension), self.money(store::balance(&p.uuid).unwrap_or(0))),
-            None => ("Console".into(), "Console".into(), "the Overworld", self.money(0)),
+            None => ("Console".into(), "Console".into(), "Overworld", self.money(0)),
         };
         let online = self.online.values().filter(|s| s.user.vanished.is_none()).count().to_string();
         let max = server::get_server_info().max_players.to_string();
@@ -430,7 +430,7 @@ impl Essentials {
     /// Take money from a player, or say they have too little.
     pub fn charge(&self, uuid: &str, amount: i64) -> Res {
         if amount > 0 && !store::add_money(uuid, -amount, cents(self.cfg.economy.min_balance), 0)? {
-            return Err(format!("You need {}", self.money(amount)).into());
+            return Err(format!("You need {} to do that.", self.money(amount)).into());
         }
         Ok(())
     }
@@ -500,7 +500,7 @@ impl Essentials {
             p.set_flight(Flight { allowed: fly, flying, speed: speed.unwrap_or(1.0) });
         }
         if hidden && self.stays_hidden(p) {
-            p.send_message("§6You are still hidden. §e/vanish§6 brings you back");
+            p.send_message("§6You are still vanished. Use §e/vanish§6 to become visible.");
         }
     }
 
@@ -565,9 +565,9 @@ impl Essentials {
         let line = &self.cfg.chat.player_list;
         let name = (!line.is_empty()).then(|| {
             let state = if hidden {
-                "§8[hidden] "
+                "§8[Vanished] "
             } else if away {
-                "§7[away] "
+                "§7[AFK] "
             } else {
                 ""
             };
@@ -589,7 +589,7 @@ impl Essentials {
         self.show_lines(&ctx, &self.cfg.messages.motd);
         match store::unread(uuid) {
             Ok(0) => {}
-            Ok(n) => p.send_message(&format!("§6You have §e{}§6. Read it with §e/mail read", crate::text::plural(n as usize, "new message"))),
+            Ok(n) => p.send_message(&format!("§6You have §e{}§6. Use §e/mail read§6 to view.", crate::text::plural(n as usize, "unread message"))),
             Err(e) => warn!("{e}"),
         }
     }
@@ -665,7 +665,7 @@ impl Essentials {
             self.check_sentences(&p);
             self.list_name(&p);
             if self.hidden(&p.uuid) && self.seconds % 2 == 0 {
-                p.send_action_bar("§7You are hidden");
+                p.send_action_bar("§7Vanished");
             }
         }
         if self.seconds % 10 == 0 {
@@ -714,7 +714,7 @@ impl Essentials {
         s.active = now;
         if s.afk.take().is_some() {
             let name = self.shown(&self.online[uuid].user);
-            self.afk_said(uuid, &format!("§7* {name} §7is back"));
+            self.afk_said(uuid, &format!("§7* {name} §7is no longer AFK."));
         }
     }
 
@@ -733,10 +733,10 @@ impl Essentials {
         if after > 0 && idle >= after && s.afk.is_none() {
             s.afk = Some(String::new());
             let name = self.display(p);
-            self.afk_said(&p.uuid, &format!("§7* {name} §7is away"));
+            self.afk_said(&p.uuid, &format!("§7* {name} §7is now AFK."));
         }
         if kick > 0 && idle >= kick && !p.has_permission("essentials.afk.kickexempt") {
-            crate::text::kick(&p, &format!("You did nothing for {}", crate::text::duration(kick)));
+            crate::text::kick(&p, &format!("Kicked for being AFK for {}.", crate::text::duration(kick)));
         }
     }
 
@@ -745,7 +745,7 @@ impl Essentials {
         let Some(s) = self.online.get(&p.uuid) else { return };
         if s.user.mute.as_ref().is_some_and(|m| m.over()) {
             let _ = self.edit(&p.uuid, |u| u.mute = None);
-            p.send_message("§aYou may speak again");
+            p.send_message("§aYour mute has expired.");
         }
         let Some(j) = self.online.get(&p.uuid).and_then(|s| s.user.jail.clone()) else { return };
         if j.over() {
@@ -769,7 +769,7 @@ impl Essentials {
         let spawn = server::spawn_location();
         let to = back.ok().flatten().map(Location::from).or_else(|| self.spawns.get("default").map(|p| p.loc.into())).unwrap_or(spawn);
         p.teleport(to);
-        p.send_message("§aYou are free again");
+        p.send_message("§aYou have been released from jail.");
     }
 
     fn run(&mut self, ctx: &Ctx, command: &str, args: &[String]) -> Res {
@@ -777,7 +777,7 @@ impl Essentials {
             self.show_lines(ctx, lines);
             return Ok(());
         }
-        let Some(&i) = self.names.get(command) else { return Err("That command is gone; try /plugins reload".into()) };
+        let Some(&i) = self.names.get(command) else { return Err("Command not registered. Try /plugins reload.".into()) };
         let (run, name) = (self.table[i].run, self.table[i].name);
         let Some(p) = &ctx.who else { return run(self, ctx, args) };
         let free = |what: &str| p.has_permission(&format!("essentials.bypass.{what}"));
@@ -785,18 +785,18 @@ impl Essentials {
         if wait > 0 && !free("cooldown") {
             let left = self.online.get(&p.uuid).and_then(|s| s.cooldowns.get(name)).map_or(0, |t| t - now());
             if left > 0 {
-                return Err(format!("Wait {} before using /{name} again", crate::text::duration(left)).into());
+                return Err(format!("You must wait {} before using /{name} again.", crate::text::duration(left)).into());
             }
         }
         let cost = self.cfg.commands.cost.get(name).map_or(0, |c| cents(*c));
         let pays = cost > 0 && !free("cost");
         if pays && store::balance(&p.uuid)? - cost < cents(self.cfg.economy.min_balance) {
-            return Err(format!("/{name} costs {}", self.money(cost)).into());
+            return Err(format!("You need {} to use /{name}.", self.money(cost)).into());
         }
         run(self, ctx, args)?;
         if pays {
             self.charge(&p.uuid, cost)?;
-            p.send_message(&format!("§7{} taken for /{name}", self.money(cost)));
+            p.send_message(&format!("§7Charged {} for /{name}.", self.money(cost)));
         }
         if wait > 0 {
             if let Some(s) = self.online.get_mut(&p.uuid) {
@@ -837,7 +837,7 @@ impl Essentials {
             }
         }
         if self.jailed(&p.uuid) && !listed(&self.cfg.moderation.jail_commands) {
-            return Err("You cannot do that in jail".into());
+            return Err("You can't use that command while in jail.".into());
         }
         Ok(())
     }
@@ -922,7 +922,7 @@ impl Plugin for Essentials {
             Ok(f) => f,
             Err(e) => {
                 warn!("could not load {}: {e}", p.name);
-                crate::text::kick(&p, "The server could not load your data. Please try again, and tell an admin if it stays that way.");
+                crate::text::kick(&p, "Failed to load your player data. Please reconnect or contact an admin if this persists.");
                 return Outcome::Allow;
             }
         };
@@ -1094,7 +1094,7 @@ impl Plugin for Essentials {
         if self.cfg.teleport.back_on_death && p.has_permission("essentials.back.death") && !self.jailed(&p.uuid) {
             let at: Loc = p.location.into();
             if self.edit(&p.uuid, |u| u.back = Some(at)).is_ok() {
-                p.send_message("§7Use §e/back§7 to return to where you died");
+                p.send_message("§7Use §e/back§7 to return to your death location.");
             }
         }
         if self.cfg.discord.deaths && !self.hidden(&p.uuid) {

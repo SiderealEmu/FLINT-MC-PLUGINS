@@ -8,7 +8,7 @@ use flint_plugin::prelude::*;
 /// A name for a home, warp, jail or kit.
 pub fn good_name(n: &str) -> Res<&str> {
     let ok = !n.is_empty() && n.chars().count() <= 32 && n.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_');
-    if ok { Ok(n) } else { Err("A name has up to 32 letters, digits, - and _".into()) }
+    if ok { Ok(n) } else { Err("Name must be 1-32 characters (letters, digits, '-' and '_').".into()) }
 }
 
 /// `name` or, for those who may, `player:name`: whose home, their name when it is someone
@@ -37,7 +37,11 @@ pub fn home(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let homes = store::homes(&uuid)?;
     let whose = other.as_ref().map_or_else(|| "Your".to_string(), |n| format!("{n}'s"));
     if homes.is_empty() {
-        return Err(if other.is_some() { format!("{} homes: none", whose) } else { "You have no home yet. Make one with /sethome".to_string() }.into());
+        return Err(match &other {
+            Some(n) => format!("{n} has no homes."),
+            None => "You don't have any homes yet. Use /sethome to set one.".to_string(),
+        }
+        .into());
     }
     let found = match name {
         Some(n) => homes.iter().find(|(h, _)| h.eq_ignore_ascii_case(n)),
@@ -46,9 +50,9 @@ pub fn home(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     };
     let Some((n, loc)) = found else {
         let list: Vec<&str> = homes.iter().map(|(h, _)| h.as_str()).collect();
-        let limit = home_limit(e, &me).filter(|_| other.is_none()).map(|l| format!(" of {l}")).unwrap_or_default();
+        let limit = home_limit(e, &me).filter(|_| other.is_none()).map(|l| format!("/{l}")).unwrap_or_default();
         if name.is_some() {
-            ctx.say("§cThere is no home of that name");
+            ctx.say("§cHome not found.");
         }
         ctx.say(format!("§6{whose} homes ({}{limit}): §f{}", homes.len(), list.join("§7, §f")));
         return Ok(());
@@ -65,11 +69,11 @@ pub fn sethome(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let new = !homes.iter().any(|(h, _)| h.eq_ignore_ascii_case(name));
     if let Some(limit) = home_limit(e, p).filter(|_| new && other.is_none()) {
         if homes.len() >= limit as usize {
-            return Err(format!("You may have {} at most", plural(limit as usize, "home")).into());
+            return Err(format!("You've reached your limit of {}.", plural(limit as usize, "home")).into());
         }
     }
     store::set_home(&uuid, name, p.location.into())?;
-    ctx.say(format!("§aHome §e{name}§a {}. Return with §e/home {name}", if new { "set" } else { "moved here" }));
+    ctx.say(format!("§aHome §e{name}§a {}. Use §e/home {name}§a to teleport.", if new { "set" } else { "updated" }));
     Ok(())
 }
 
@@ -77,9 +81,9 @@ pub fn delhome(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (uuid, _, name) = whose(e, ctx, a.first(), "sethome.others")?;
     let name = name.ok_or(Fail::Usage)?;
     if !store::delete_home(&uuid, name)? {
-        return Err("There is no home of that name".into());
+        return Err("Home not found.".into());
     }
-    ctx.say(format!("§aHome §e{name}§a deleted"));
+    ctx.say(format!("§aDeleted home §e{name}§a."));
     Ok(())
 }
 
@@ -88,12 +92,12 @@ pub fn renamehome(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (uuid, _, name) = whose(e, ctx, Some(from), "sethome.others")?;
     let (name, to) = (name.ok_or(Fail::Usage)?, good_name(to)?);
     if !name.eq_ignore_ascii_case(to) && store::homes(&uuid)?.iter().any(|(h, _)| h.eq_ignore_ascii_case(to)) {
-        return Err("There is a home of that name already".into());
+        return Err("You already have a home with that name.".into());
     }
     if !store::rename_home(&uuid, name, to)? {
-        return Err("There is no home of that name".into());
+        return Err("Home not found.".into());
     }
-    ctx.say(format!("§aHome §e{name}§a is now §e{to}"));
+    ctx.say(format!("§aRenamed home §e{name}§a to §e{to}§a."));
     Ok(())
 }
 
@@ -107,19 +111,19 @@ pub fn warp(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let Some(name) = a.first() else {
         let list = open_warps(e, ctx);
         if list.is_empty() {
-            return Err("There are no warps yet".into());
+            return Err("No warps have been set.".into());
         }
         ctx.say(format!("§6Warps ({}): §f{}", list.len(), list.join("§7, §f")));
         return Ok(());
     };
-    let w = e.warps.get(&name.to_lowercase()).ok_or("There is no warp of that name")?.clone();
+    let w = e.warps.get(&name.to_lowercase()).ok_or("Warp not found.")?.clone();
     match a.get(1) {
         None => e.go(&ctx.me()?.clone(), w.loc.into(), &w.name),
         Some(_) => {
             for p in e.targets(ctx, a.get(1), "warp")? {
                 e.arrive(&p, w.loc.into(), &w.name);
             }
-            ctx.say(format!("§aSent to §e{}", w.name));
+            ctx.say(format!("§aTeleported to warp §e{}§a.", w.name));
             Ok(())
         }
     }
@@ -130,21 +134,21 @@ pub fn setwarp(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let w = Place { name: name.into(), loc: ctx.me()?.location.into(), by: ctx.name().into(), at: now() };
     store::set_place("warp", &w)?;
     let old = e.warps.insert(name.to_lowercase(), w);
-    ctx.say(format!("§aWarp §e{name}§a {}", if old.is_some() { "moved here" } else { "set" }));
+    ctx.say(format!("§aWarp §e{name}§a {}.", if old.is_some() { "updated" } else { "set" }));
     Ok(())
 }
 
 pub fn delwarp(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let name = a.first().ok_or(Fail::Usage)?.to_lowercase();
-    e.warps.remove(&name).ok_or("There is no warp of that name")?;
+    e.warps.remove(&name).ok_or("Warp not found.")?;
     store::delete_place("warp", &name)?;
-    ctx.say(format!("§aWarp §e{name}§a deleted"));
+    ctx.say(format!("§aDeleted warp §e{name}§a."));
     Ok(())
 }
 
 pub fn warpinfo(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    let w = e.warps.get(&a.first().ok_or(Fail::Usage)?.to_lowercase()).ok_or("There is no warp of that name")?;
-    ctx.say(format!("§6Warp §e{}§6: §f{}§6, made by §f{}§6 {} ago", w.name, w.loc, w.by, duration(now() - w.at)));
+    let w = e.warps.get(&a.first().ok_or(Fail::Usage)?.to_lowercase()).ok_or("Warp not found.")?;
+    ctx.say(format!("§6Warp §e{}§6: §f{} §7(created by {} {} ago)", w.name, w.loc, w.by, duration(now() - w.at)));
     Ok(())
 }
 
@@ -156,12 +160,12 @@ pub fn spawn_place(e: &Essentials) -> Location {
 pub fn spawn(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let to = spawn_place(e);
     if a.is_empty() {
-        return e.go(&ctx.me()?.clone(), to, "the spawn");
+        return e.go(&ctx.me()?.clone(), to, "spawn");
     }
     for p in e.targets(ctx, a.first(), "spawn")? {
-        e.arrive(&p, to, "the spawn");
+        e.arrive(&p, to, "spawn");
     }
-    ctx.say("§aSent to the spawn");
+    ctx.say("§aTeleported to spawn.");
     Ok(())
 }
 
@@ -179,6 +183,6 @@ pub fn setspawn(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         let b = l.block();
         server::run_command(&format!("setworldspawn {} {} {}", b.x, b.y, b.z));
     }
-    ctx.say(if which == "default" { "§aSpawn set" } else { "§aNewcomers start here now" });
+    ctx.say(if which == "default" { "§aSpawn location set." } else { "§aNew player spawn location set." });
     Ok(())
 }

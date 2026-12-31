@@ -1,23 +1,22 @@
 name = "Pangaea"
-summary = "Huge continents, oceans and mountain ranges"
+summary = "Vast continents, deep oceans, and towering mountains"
 about = """
-The overworld is much bigger in shape: continents with real oceans between them, mountain ranges that run for thousands of blocks, wide valleys and long rivers.
-Only land that nobody has been to yet looks like this.
+Rescales Overworld terrain generation into realistic geography: sprawling continents separated by deep oceans, mountain ranges stretching thousands of blocks, broad valleys, and long winding rivers.
+Applies only to newly generated chunks.
 """
 adds = [
-  "Continents about 10 to 15 km across",
-  "Oceans up to 110 blocks deep, with islands",
-  "Mountain ranges with peaks near the top of the world",
-  "Plateaus, desert dunes and stone pillars in some jungles",
+  "Continents spanning roughly 10-15 km across",
+  "Deep oceans up to 110 blocks deep dotted with remote islands",
+  "Towering mountain ranges reaching near world build height",
+  "Elevated plateaus, sweeping desert dunes, and karst jungle pillars",
 ]
-start = "Just explore. Take a boat and food: the next continent is far away."
-owner = "It shapes the land. Without it, new chunks become vanilla's, with cliffs where they meet the old ones. Set it up before a world is made."
+start = "Pack supplies and a boat—crossing to the next continent is a real voyage."
+owner = "Modifies Overworld terrain generation. Disabling it reverts new chunks to vanilla terrain, creating sharp chunk borders. Best enabled before creating a new world."
 [[spoilers]]
-title = "What is under the mountains"
+title = "Underground mountain passages"
 text = """
-Where a river meets a mountain range it does not stop. It goes on in a tunnel you can sail through.
-Far below, near the bottom of the world, there are rivers of lava.
+When rivers collide with a mountain range, they carve straight through in navigable underground tunnels. Deep near bedrock, vast underground lava rivers also wind beneath the world.
 """
 [[spoilers]]
-title = "What is out at sea"
-text = "A few islands lie far out in the widest seas. Ocean monuments stand on the deeper parts of the floor."
+title = "Out in the deep ocean"
+text = "Isolated islands generate far out in the widest ocean basins, with Ocean Monuments resting along the deeper seafloor."

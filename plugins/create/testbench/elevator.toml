@@ -1,9 +1,9 @@
 id = "elevator"
-name = "Create: elevator"
-about = "Ride between three floors"
+name = "Create: Elevator"
+about = "Three-floor elevator contraption"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-The cabin goes by itself: up to the top, down to the middle, down to the ground, with a stop of a few seconds. Step in when it stands on the ground and ride along, and get out at a floor.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+The elevator cycles automatically between the top, middle, and ground floors, pausing briefly at each. Step inside on the ground floor to ride up and step out on another floor.
 """
 start = [
   "forceload add ~3 ~-3 ~12 ~3",
@@ -54,15 +54,15 @@ run = [
 
 [[ask]]
 name = "Cabin"
-about = "How does the cabin move?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+about = "How smoothly does the cabin move?"
+answers = ["Smoothly", "Jittery", "Not moving"]
 
 [[ask]]
-name = "Floors"
-about = "Does it stop level with each floor?"
-answers = ["Yes", "Not quite level", "It misses floors"]
+name = "Alignment"
+about = "Does the cabin stop level with each floor?"
+answers = ["Yes", "Slightly off", "Misses floors"]
 
 [[ask]]
 name = "Riding"
-about = "How is it to ride in it?"
-answers = ["Good", "It shakes me", "I fall through", "I stay behind"]
+about = "How does riding inside the elevator feel?"
+answers = ["Smooth", "Jittery", "Fell through", "Left behind"]

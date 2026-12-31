@@ -78,7 +78,7 @@ impl Skills {
                     if server::set_container_slot(s.at, 3, None).is_ok() {
                         drop_at(s.at.offset(0, 1, 0), t.reagent, now.reagents as u8);
                         let need = Perk::Concoctions.info().ranks[t.rank - 1];
-                        p.send_message(&format!("§cThe {} takes Alchemy level {}.", t.name, self.cfg.shown(need)));
+                        p.send_message(&format!("§c{} requires Alchemy level {}.", t.name, self.cfg.shown(need)));
                     }
                     now.reagents = 0;
                     *s = now;

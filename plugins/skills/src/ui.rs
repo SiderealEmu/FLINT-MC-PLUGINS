@@ -83,7 +83,7 @@ impl Skills {
     pub fn leveled(&mut self, id: i32, s: Skill, before: u32, after: u32, power: u32) {
         let Some(p) = server::get_player(id) else { return };
         let n = after - before;
-        p.send_message(&format!("§6{} §ewent up to level §a{after}§e.{}", s.name(), if n > 1 { format!(" §7(+{n})") } else { String::new() }));
+        p.send_message(&format!("§6{} §eleveled up to §a{after}§e!{}", s.name(), if n > 1 { format!(" §7(+{n})") } else { String::new() }));
         if self.cfg.level_sound {
             sound(&p, "minecraft:entity.player.levelup", 0.6, 1.2);
         }
@@ -93,17 +93,17 @@ impl Skills {
             let (was, is) = (i.perk.rank(a), i.perk.rank(b));
             if is > was {
                 if was == 0 {
-                    p.send_message(&format!("  §a§lNew: §r§f{} §7- {}", i.name, i.about));
+                    p.send_message(&format!("  §a§lUnlocked: §r§f{} §7- {}", i.name, i.about));
                     let _ = p.show_toast(&Toast::new(&format!("§6{}", i.name)).message(&format!("{} level {after}", s.name())).icon(s.icon()));
                 } else {
-                    p.send_message(&format!("  §a{} §7is rank §f{is}§7 now.", i.name));
+                    p.send_message(&format!("  §a{} §7upgraded to Rank §f{is}§7.", i.name));
                 }
             }
         }
         let total = self.players.get(&id).map_or(0, |o| o.prof.power());
         let every = self.cfg.announce_every;
         if every > 0 && total / every > power / every {
-            server::broadcast(&format!("§6{} §ereached a power level of §a{}§e!", p.name, total / every * every));
+            server::broadcast(&format!("§6{} §ereached Power Level §a{}§e!", p.name, total / every * every));
         }
         if let Some(o) = self.players.get(&id) {
             crate::advancements::levels(&p, &self.cfg, &o.prof);
@@ -136,7 +136,7 @@ impl Skills {
         if lines.is_empty() {
             lines.push("§7No levels yet".into());
         }
-        lines.push(format!("§6Power level: §a{}", o.prof.power()));
+        lines.push(format!("§6Power Level: §a{}", o.prof.power()));
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
         server::set_sidebar(id, "§6§lSkills", &lines.iter().map(|l| l.to_string()).collect::<Vec<_>>());
     }
@@ -145,7 +145,7 @@ impl Skills {
 
     /// What a perk does for a player at `level` right now, and when it gets better.
     pub fn perk_now(&self, i: &PerkInfo, level: f32) -> String {
-        let next = self.perk_next(i, level).map(|n| format!(" §8(next at {n})")).unwrap_or_default();
+        let next = self.perk_next(i, level).map(|n| format!(" §8(next: Lv. {n})")).unwrap_or_default();
         format!("{}{next}", self.perk_does(i, level))
     }
 
@@ -169,30 +169,30 @@ impl Skills {
                 if self.cfg.max_length > 0 {
                     secs = secs.min(self.cfg.max_length as u64);
                 }
-                format!("{secs}s long, {}s apart", self.cfg.cooldown[a.i()])
+                format!("{secs}s duration, {}s cooldown", self.cfg.cooldown[a.i()])
             }
-            TreeFeller => format!("{}s apart", self.cfg.cooldown[Ability::TreeFeller.i()]),
-            BlastMining => format!("{:.0}% more ore, {}s apart", r as f32 * 25.0, self.cfg.cooldown[Ability::BlastMining.i()]),
-            BiggerBombs => format!("+{r} power"),
-            DemolitionsExpertise => format!("{}% less damage", r * 25),
-            SkillShot | PoweredShot => format!("+{}% damage, up to 9", r * 10),
+            TreeFeller => format!("{}s cooldown", self.cfg.cooldown[Ability::TreeFeller.i()]),
+            BlastMining => format!("+{:.0}% ore drops, {}s cooldown", r as f32 * 25.0, self.cfg.cooldown[Ability::BlastMining.i()]),
+            BiggerBombs => format!("+{r} blast power"),
+            DemolitionsExpertise => format!("-{}% blast damage", r * 25),
+            SkillShot | PoweredShot => format!("+{}% damage (max +9)", r * 10),
             AxeMastery | Stab | Crush | Impale | SpearMastery | SteelArms | SharpenedClaws | LimitBreak(_) => format!("+{:.1} damage", bonus_damage(i.perk, level, 10.0)),
-            Catalysis => format!("{:.1} times as fast", speed(level)),
-            RepairMastery => format!("+{:.0}%", (mastery(level) - 1.0) * 100.0),
+            Catalysis => format!("{:.1}x brew speed", speed(level)),
+            RepairMastery => format!("+{:.0}% repair", (mastery(level) - 1.0) * 100.0),
             ArcaneForging | ArcaneSalvage => {
                 let (keep, whole) = arcane(r);
-                format!("{} to keep each, {} at full strength", percent(keep), percent(whole))
+                format!("{} keep, {} full level", percent(keep), percent(whole))
             }
-            ScrapCollector => format!("up to {}", percent(scrap(r))),
-            FuelEfficiency => format!("{} times as long", r + 1),
-            UnderstandingTheArt => format!("+{}%", r * 50),
-            MasterAngler => format!("{} sooner", percent(1.0 - angler_wait(r))),
-            Archaeology | TreasureHunter | Concoctions => format!("rank {r} of {}", i.ranks.len()),
-            FishermansDiet | FarmersDiet => format!("+{:.1} drumsticks", r as f32 / 2.0),
+            ScrapCollector => format!("Up to {} return", percent(scrap(r))),
+            FuelEfficiency => format!("{}x burn time", r + 1),
+            UnderstandingTheArt => format!("+{}% XP", r * 50),
+            MasterAngler => format!("-{} bite time", percent(1.0 - angler_wait(r))),
+            Archaeology | TreasureHunter | Concoctions => format!("Rank {r}/{}", i.ranks.len()),
+            FishermansDiet | FarmersDiet => format!("+{:.1} hunger", r as f32 / 2.0),
             TrickShot => format!("{r} bounce{}", if r == 1 { "" } else { "s" }),
-            ThickFur => "half the damage".into(),
-            ShockProof => "a sixth of the damage".into(),
-            IceFishing | LeafBlower | KnockOnWood | BlockCracker | BeastLore | CallOfTheWild | HolyHound | EnvironmentallyAware => "unlocked".into(),
+            ThickFur => "-50% damage".into(),
+            ShockProof => "-83% blast damage".into(),
+            IceFishing | LeafBlower | KnockOnWood | BlockCracker | BeastLore | CallOfTheWild | HolyHound | EnvironmentallyAware => "Unlocked".into(),
             _ => c,
         };
         format!("§a{text}")
@@ -203,7 +203,7 @@ impl Skills {
         let l = prof.levels[s.i()];
         let mut out = vec![
             format!("§6§l{} §r§7({name})", s.name()),
-            format!("§eLevel §a{l} §7- {} of {} experience", group(prof.xp[s.i()]), group(self.cfg.needed(l))),
+            format!("§eLevel §a{l} §7- {} / {} XP", group(prof.xp[s.i()]), group(self.cfg.needed(l))),
             format!("§7{}", s.how()),
         ];
         let level = self.cfg.eff(l);
@@ -217,7 +217,7 @@ impl Skills {
 
     pub fn open_menu(&mut self, p: &Player) {
         let Some(o) = self.players.get(&p.id) else { return };
-        let mut m = ItemMenu::new(&format!("§8Skills - power {}", o.prof.power()), 6);
+        let mut m = ItemMenu::new(&format!("§8Skills - Power {}", o.prof.power()), 6);
         // Three groups, two rows each: fighting, gathering, the rest.
         let mut row = 0;
         for g in [Group::Combat, Group::Gathering, Group::Other] {
@@ -228,9 +228,9 @@ impl Skills {
             }
             row += 2;
         }
-        let sign = |id: &str, name: &str, on: bool| ItemStack::new(id, 1).named(&format!("§e{name}: {}", if on { "§aon" } else { "§coff" })).lore("§7Click to change");
+        let sign = |id: &str, name: &str, on: bool| ItemStack::new(id, 1).named(&format!("§e{name}: {}", if on { "§aOn" } else { "§cOff" })).lore("§7Click to toggle");
         m = m
-            .item(47, sign("minecraft:experience_bottle", "Experience bars", o.prof.bars))
+            .item(47, sign("minecraft:experience_bottle", "XP Bars", o.prof.bars))
             .item(48, sign("minecraft:blaze_powder", "Abilities", o.prof.abilities))
             .item(50, sign("minecraft:oak_sign", "Sidebar", o.prof.sidebar))
             .item(51, sign("minecraft:bell", "Notices", o.prof.notices))
@@ -247,9 +247,9 @@ impl Skills {
         let item = ItemStack::new(s.icon(), 1)
             .named(&format!("§6{} §a{l}", s.name()))
             .lore(&format!("§a{}§8{}", "|".repeat(full), "|".repeat(20 - full)))
-            .lore(&format!("§7{} of {}", group(xp), group(need)))
+            .lore(&format!("§7{} / {} XP", group(xp), group(need)))
             .lore(&format!("§7{}", s.how()));
-        if self.cfg.skill_on[s.i()] { item.lore("§eClick for its perks") } else { item.lore("§cTurned off on this server") }
+        if self.cfg.skill_on[s.i()] { item.lore("§eClick to view perks") } else { item.lore("§cDisabled on this server") }
     }
 
     fn open_skill(&mut self, p: &Player, s: Skill) {
@@ -327,7 +327,7 @@ impl Skills {
             Toggle::Sidebar => p.clear_sidebar(),
             _ => {}
         }
-        p.send_message(&format!("§e{}: {}", t.name(), if on { "§aon" } else { "§coff" }));
+        p.send_message(&format!("§e{}: {}", t.name(), if on { "§aOn" } else { "§cOff" }));
     }
 }
 
@@ -344,11 +344,11 @@ pub enum Toggle {
 impl Toggle {
     pub fn name(self) -> &'static str {
         match self {
-            Toggle::Bars => "Experience bars",
+            Toggle::Bars => "XP Bars",
             Toggle::Abilities => "Abilities",
             Toggle::Sidebar => "Sidebar",
             Toggle::Notices => "Notices",
-            Toggle::God => "God mode",
+            Toggle::God => "God Mode",
         }
     }
 }

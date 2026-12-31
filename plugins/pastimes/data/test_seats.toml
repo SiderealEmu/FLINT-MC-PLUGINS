@@ -1,7 +1,7 @@
 id = "seats"
-name = "Pastimes: seats"
-about = "Chairs, logs and a fire to sit at"
-look = "Stand on open, flat ground. A fire appears in front of you with a chair, a slab, a log and a carpet round it. Empty your hand and click each to sit down. Jump or sneak to get up."
+name = "Pastimes: Seats"
+about = "Stairs, logs, carpets, and a campfire to sit around"
+look = "Stand on open, flat ground. A campfire will appear in front of you with a stair, slab, log, and carpet around it. Right-click each with an empty hand to sit down, then jump or sneak to stand up."
 start = [
   "fill ~-3 ~ ~1 ~3 ~2 ~7 minecraft:air",
   "setblock ~ ~ ~4 minecraft:campfire",
@@ -15,18 +15,18 @@ start = [
 ]
 stop = ["fill ~-3 ~ ~1 ~3 ~2 ~7 minecraft:air"]
 [[ask]]
-name = "Height"
-about = "Do you sit on the seats?"
+name = "Seat Height"
+about = "Do you sit cleanly on all the seats?"
 answers = ["Yes, all", "Too high", "Too low", "Can't sit"]
 [[ask]]
-name = "Looking"
-about = "Do you face the fire when you sit down?"
-answers = ["Yes", "Not on all", "No"]
+name = "Facing"
+about = "Do you face the campfire when you sit down?"
+answers = ["Yes", "Not all of them", "No"]
 [[ask]]
-name = "Getting up"
-about = "Do jump and sneak both get you up?"
+name = "Standing Up"
+about = "Do jump and sneak both stand you up?"
 answers = ["Yes", "Only sneak", "Only jump", "Neither"]
 [[ask]]
-name = "Knocking"
-about = "Hit the door with an empty hand: does it knock?"
+name = "Door Knocking"
+about = "Left-click the door with an empty hand—does it knock?"
 answers = ["Yes", "No", "Too quiet"]

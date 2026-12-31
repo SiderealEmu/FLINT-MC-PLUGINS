@@ -2,12 +2,12 @@
 
 use serde::Deserialize;
 
-pub const DEFAULT: &str = r#"# Horizons settings. Restart the server to apply them.
+pub const DEFAULT: &str = r#"# Horizons settings. Restart the server to apply changes.
 
-# How far away players with Distant Horizons see land, in chunks (32 to 1024). The farther
-# away land is, the coarser it is made and sent.
+# Maximum LOD render distance for Distant Horizons clients, in chunks (32 to 1024).
+# More distant sections are generated and sent at lower detail.
 distance = 128
-# The most each player is sent, in kilobytes a second. (Less for players with a slow connection.)
+# Maximum bandwidth per player in KB/s. Lower this for slower connections.
 kilobytes_per_second = 8000
 "#;
 

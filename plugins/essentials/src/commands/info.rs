@@ -26,12 +26,12 @@ pub fn gc(e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let tps = e.tps.rate();
     let col = if tps > 18.0 { "§a" } else if tps > 12.0 { "§e" } else { "§c" };
     ctx.say(format!("§6Flint {}, Java {}, Bedrock {}", i.version, i.java_version, i.bedrock_version));
-    ctx.say(format!("§6Up for §f{}§6, {col}{tps:.1}§6 ticks a second", duration(server::current_tick() as i64 / 20)));
+    ctx.say(format!("§6Uptime: §f{} §7| §6TPS: {col}{tps:.1}", duration(server::current_tick() as i64 / 20)));
     for d in server::dimensions().into_iter().map(|d| d.dimension) {
         let all = server::entities(d);
         if !all.is_empty() {
             let players = all.iter().filter(|x| x.is_player()).count();
-            ctx.say(format!("§6{}: §f{}§6 entities, §f{players}§6 of them players", dim_title(d), all.len()));
+            ctx.say(format!("§6{}: §f{}§6 entities (§f{players}§6 players)", dim_title(d), all.len()));
         }
     }
     Ok(())
@@ -54,10 +54,10 @@ pub fn essentials(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         }
         Some("reload") => {
             if !ctx.may("reload") {
-                return Err("You may not do that".into());
+                return Err("You don't have permission to do that.".into());
             }
             e.reload()?;
-            ctx.say("§aConfig read again. (New commands, and protection that was all off, need /plugins reload)");
+            ctx.say("§aConfiguration reloaded. (New custom commands or newly enabled protections require /plugins reload.)");
             Ok(())
         }
         Some(_) => Err(Fail::Usage),

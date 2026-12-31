@@ -99,30 +99,30 @@ impl Kind {
 
 /// What a sailor says to a player who speaks to them.
 pub const SAILOR: &[&str] = &[
-    "Watch your step, the deck's wet. It's always wet.",
-    "Captain's the one with the hat.",
-    "You see a black sail, you tell somebody. Loudly.",
-    "I signed up to see the world. It's mostly blue.",
-    "Don't touch the ropes. Every one of them is holding up something heavy.",
-    "Fought a skeleton once. No stomach for it, those fellows.",
-    "Grub's biscuit. Yesterday was biscuit too.",
-    "Stand clear when she fires. The gun comes back at you.",
-    "If we go down, I'm holding on to the barrel. That's MY barrel.",
-    "Holes are fine. It's the water behind them I mind.",
+    "Watch your footing on deck, planks get slick.",
+    "Speak to the captain at the helm if you have business.",
+    "Call out if you spot black sails on the horizon.",
+    "Three weeks at sea and nothing but open water.",
+    "Keep clear of the rigging.",
+    "Ran into a Pale raider last week. Barely patched the hull in time.",
+    "Hardtack and salt pork again tonight.",
+    "Stand clear of the cannons when they fire. Recoil's brutal.",
+    "Steady wind today. Good sailing weather.",
+    "Keep extra planks handy if you sail into a fight.",
 ];
 
 /// And in a fight.
-pub const BUSY: &[&str] = &["Not now!", "Get your head down!", "Either help or get below!", "Bit busy!"];
+pub const BUSY: &[&str] = &["Not now!", "Keep your head down!", "Either help or get below deck!", "All hands on deck!"];
 
 /// What a captain knows when there is no ship to tell of.
 pub const NEWS: &[&str] = &[
-    "Quiet out here. I don't like quiet.",
-    "The Pale Fleet comes out at night, mostly. By day you see the sails first, at least.",
-    "Their flagship is the Pale Lady. If you see her and there are fewer than four of you, you didn't see her.",
-    "Skeletons sink like anybody else. Aim low, at the waterline, and keep at it.",
-    "Take the crew and you can keep the ship. That's the law of the sea. I may have made it up.",
-    "A gun that points at you is a gun that isn't loaded yet, if you're quick. If you aren't, never mind.",
-    "Their captains carry a flag. Bring me one and we'll talk about what it's worth.",
+    "Calm seas so far, though it rarely lasts.",
+    "The Pale Fleet hunts mostly at night, though a few bold raiders prowl by day.",
+    "Watch out for the Pale Lady. Don't engage her alone unless you're well-armed.",
+    "Aim low at the waterline. A flooded hull stops the Pale Fleet faster than muskets.",
+    "Clear a vessel's crew and you can claim the helm as a prize.",
+    "Watch the enemy gunports and close in while they reload.",
+    "Pale Fleet captains carry a tattered ensign. We pay a bounty for every one you bring in.",
 ];
 
 #[cfg(test)]

@@ -57,9 +57,9 @@ impl Access {
     }
     pub fn title(self) -> &'static str {
         match self {
-            Access::Found => "§aAnyone who has found it",
-            Access::Global => "§bGlobal: everyone",
-            Access::Private => "§cPrivate: only you and those you invite",
+            Access::Found => "§aDiscovered (anyone who finds it)",
+            Access::Global => "§bGlobal (everyone)",
+            Access::Private => "§cPrivate (owner & invited)",
         }
     }
 }
@@ -78,7 +78,7 @@ impl Pick {
         [Pick::Turns, Pick::Random, Pick::Ask, Pick::First][self as usize]
     }
     pub fn title(self) -> &'static str {
-        ["the first shard", "each shard in turn", "a random shard", "the traveller picks"][self as usize]
+        ["First shard", "Cycle in order", "Random shard", "Let player choose"][self as usize]
     }
 }
 
@@ -95,7 +95,7 @@ impl Power {
         [Power::Stops, Power::Needs, Power::Ignore][self as usize]
     }
     pub fn title(self) -> &'static str {
-        ["ignored", "a signal stops it", "works only with a signal"][self as usize]
+        ["Ignored", "Disabled when powered", "Requires redstone"][self as usize]
     }
 }
 

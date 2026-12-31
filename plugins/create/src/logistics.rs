@@ -457,11 +457,11 @@ fn show_stock(c: &mut Create, player: &Player, k: &Key, amount: usize, row: usiz
         s.lore.iter().fold(Card::new("flint_panels:tag", &name).item(&s.id).value(&format!("{n} in stock")), |c, l| c.about(l))
     });
     let to = address(c, k);
-    let mut panel = Panel::new("Stock Ticker", if stock.is_empty() { Body::Text("Nothing is in stock. A Packager with a Stock Link on it brings what its chest holds into the network.".into()) } else { Body::Rows(rows.collect()) });
-    panel.note = if said.is_empty() { format!("Click what to send to {}", if to.is_empty() { "nowhere yet: it has no address" } else { &to }) } else { said };
+    let mut panel = Panel::new("Stock Ticker", if stock.is_empty() { Body::Text("Nothing in stock. Place a Packager with a Stock Link on a container to add its contents to the network.".into()) } else { Body::Rows(rows.collect()) });
+    panel.note = if said.is_empty() { if to.is_empty() { "No destination address set".into() } else { format!("Click an item to send to {to}") } } else { said };
     panel.right = format!("Order {}", if AMOUNTS[amount] == 0 { "a stack".to_string() } else { AMOUNTS[amount].to_string() });
     let button = |icon: &str, name: &str, there: bool| Some(Card::new(icon, name).tone(if there { Tone::Gold } else { Tone::Dark }));
-    panel.foot = vec![button("flint_panels:minus", "Fewer", amount > 0), button("flint_panels:plus", "More", amount + 1 < AMOUNTS.len())];
+    panel.foot = vec![button("flint_panels:minus", "Less", amount > 0), button("flint_panels:plus", "More", amount + 1 < AMOUNTS.len())];
     match c.panels.show_at(player, panel, row) {
         Ok(()) => _ = c.screens.insert(player.id, crate::plugin::Open::Stock { ticker: *k, shown: stock.into_iter().map(|s| s.0).collect(), amount }),
         Err(e) => flint_plugin::warn!("the stock list cannot be shown: {e}"),
@@ -483,7 +483,11 @@ pub fn stock_pressed(c: &mut Create, player: &Player, k: Key, shown: &[ItemStack
                 a => a,
             };
             let missing = request(c, net, want, n, &addr);
-            let said = format!("Ordered {} {} to {}", n - missing, crate::assembly::title(&want.id), if addr.is_empty() { "nowhere" } else { &addr });
+            let said = if addr.is_empty() {
+                format!("Ordered {} {} (no destination address)", n - missing, crate::assembly::title(&want.id))
+            } else {
+                format!("Ordered {} {} to {}", n - missing, crate::assembly::title(&want.id), addr)
+            };
             player.send_action_bar(&format!("§6Stock Ticker§7: {said}"));
             (amount, row, said)
         }

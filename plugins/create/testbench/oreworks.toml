@@ -1,9 +1,9 @@
 id = "oreworks"
-name = "Create: ore works"
-about = "Ore is crushed, washed, collected"
+name = "Create: Ore Processing Line"
+about = "Crushing wheels and bulk washing into iron nuggets"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-Raw iron falls from the chest at the top between two crushing wheels. The crushed ore rides on the belt against the air of a fan that blows through water, which washes it into iron nuggets. They end in the chest at the right end.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+Raw iron drops from the top chest into two crushing wheels, lands on a belt, and gets washed into iron nuggets by an encased fan blowing through water before entering the output chest.
 """
 start = [
   "forceload add ~2 ~-9 ~11 ~11",
@@ -47,15 +47,15 @@ stop = [
 
 [[ask]]
 name = "Crushing"
-about = "Is the ore crushed between the wheels, and does it land on the belt?"
-answers = ["Yes", "It gets stuck", "It falls beside it"]
+about = "Does raw iron crush between the wheels and land on the belt?"
+answers = ["Yes", "Gets stuck", "Misses the belt"]
 
 [[ask]]
 name = "Washing"
-about = "Does the ore turn into iron nuggets on the belt?"
+about = "Does the crushed ore wash into iron nuggets on the belt?"
 answers = ["Yes", "No"]
 
 [[ask]]
-name = "Chest"
-about = "Do the nuggets arrive in the chest at the end?"
+name = "Output"
+about = "Do the iron nuggets reach the chest at the end?"
 answers = ["Yes", "No"]

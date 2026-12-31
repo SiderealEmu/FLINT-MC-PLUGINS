@@ -32,7 +32,7 @@ pub fn saw(p: &Player, sp: &Species) {
     }
     server::give_experience(p.id, if sp.is_myth() { 30 } else { 5 });
     p.play_sound("minecraft:item.book.page_turn");
-    p.send_action_bar(&format!("§6New in your field notes: §e{}", sp.name));
+    p.send_action_bar(&format!("§6Logged in Field Notes: §e{}", sp.name));
     feats::give(p, "wilderkin:met");
     if sp.rarity == Rarity::Myth {
         feats::step(p, "wilderkin:legends", sp.id);
@@ -56,9 +56,9 @@ enum Page {
 
 /// The five lists: a picture, a name, and the first and last of them in the table.
 const LISTS: [(&str, &str, &str, &str); 5] = [
-    ("wilderkin:tree", "Woods", "doe", "lynx"),
-    ("wilderkin:sun", "Savanna, jungle", "zebra", "iguana"),
-    ("wilderkin:snow", "Desert, cold", "coyote", "walrus"),
+    ("wilderkin:tree", "Woodlands", "doe", "lynx"),
+    ("wilderkin:sun", "Savanna & Jungle", "zebra", "iguana"),
+    ("wilderkin:snow", "Desert & Peaks", "coyote", "walrus"),
     ("wilderkin:bird", "Birds", "robin", "roadrun"),
     ("wilderkin:horn", "Legends", "unicorn", "voidmoth"),
 ];
@@ -89,19 +89,19 @@ impl Notes {
         let mut panel = match page {
             Page::List(n) => {
                 let cards = SPECIES[list(n)].iter().map(|s| Some(card(p, s))).collect();
-                let mut panel = Panel::new("Field notes", Body::Cards(cards));
+                let mut panel = Panel::new("Field Notes", Body::Cards(cards));
                 panel.right = format!("{} of {}", met(&p.uuid, |m| m.len()), SPECIES.len());
                 panel.tabs = LISTS.iter().enumerate().map(|(i, t)| Card::new(t.0, t.1).tone(if i == n { Tone::Gold } else { Tone::Grey })).collect();
                 panel
             }
             Page::One(n, from) => {
-                let mut panel = Panel::new("Field notes", Body::Text(words(&SPECIES[n])));
+                let mut panel = Panel::new("Field Notes", Body::Text(words(&SPECIES[n])));
                 panel.foot = vec![Some(Card::new("flint_panels:left", "Back").about(LISTS[from].1))];
                 panel
             }
         };
         if let Page::List(4) = page {
-            panel.note = "Some say they are only stories.".into();
+            panel.note = "Rare creatures whispered of in old tales.".into();
         }
         match self.panels.show(p, panel) {
             Ok(()) => _ = self.open.insert(p.id, page),
@@ -133,59 +133,59 @@ impl Notes {
 
 fn card(p: &Player, s: &Species) -> Card {
     if has(&p.uuid, s.id) {
-        return Card::new("wilderkin:paw", s.name).item(&format!("wilderkin:{}_spawn_egg", s.id)).picture(&format!("items/wilderkin/{}_spawn_egg", s.id)).tone(Tone::Green).about(&format!("§7Lives in: §f{}", land::names(s.lands))).about("§eClick to read more");
+        return Card::new("wilderkin:paw", s.name).item(&format!("wilderkin:{}_spawn_egg", s.id)).picture(&format!("items/wilderkin/{}_spawn_egg", s.id)).tone(Tone::Green).about(&format!("§7Habitat: §f{}", land::names(s.lands))).about("§eClick for details");
     }
-    let c = Card::new("wilderkin:paw", if s.is_myth() { "???" } else { s.name }).tone(Tone::Dark).about("§8Not met yet");
-    if s.is_myth() { c } else { c.about(&format!("§7Look in: §f{}", land::names(s.lands))) }
+    let c = Card::new("wilderkin:paw", if s.is_myth() { "???" } else { s.name }).tone(Tone::Dark).about("§8Undiscovered");
+    if s.is_myth() { c } else { c.about(&format!("§7Found in: §f{}", land::names(s.lands))) }
 }
 
 /// All there is to know of one.
 fn words(s: &Species) -> String {
     let mut lines = vec![format!("§l{}§r", s.name), String::new(), s.about.to_string(), String::new()];
-    lines.push(format!("Lives in: {}{}", land::names(s.lands), if s.is(BANK) { ", by the water" } else { "" }));
+    lines.push(format!("Habitat: {}{}", land::names(s.lands), if s.is(BANK) { ", near water" } else { "" }));
     let mut met = s.rarity.name().to_string();
     match s.when {
-        When::Day => met += ", by day",
-        When::Night => met += ", by night",
+        When::Day => met += ", active by day",
+        When::Night => met += ", nocturnal",
         When::Always => {}
     }
     if s.is(NO_WINTER) {
-        met += ", not in winter";
+        met += ", absent in winter";
     }
-    lines.push(format!("Met: {met}"));
+    lines.push(format!("Sightings: {met}"));
     lines.push(format!(
-        "Temper: {}",
+        "Temperament: {}",
         match s.nature {
-            Nature::Calm => "calm",
-            Nature::Shy(_) => "shy; sneak, or hold out food",
-            Nature::Bold => "calm until it is hit, and then not at all",
-            Nature::Proud(_) => "warns whoever comes too close, and means it",
-            Nature::Hunter(_, When::Night) => "hunts by night; fire keeps it away",
-            Nature::Hunter(..) => "hunts; fire keeps it away",
+            Nature::Calm => "docile",
+            Nature::Shy(_) => "skittish; sneak or hold food to approach",
+            Nature::Bold => "peaceful unless provoked",
+            Nature::Proud(_) => "territorial; warns intruders before charging",
+            Nature::Hunter(_, When::Night) => "nocturnal predator; deterred by fire and torches",
+            Nature::Hunter(..) => "predator; deterred by fire and torches",
         }
     ));
-    lines.push(format!("Eats: {}", s.diet.name()));
-    lines.push(format!("Meals until it trusts you: {} (a treat counts double)", s.meals()));
+    lines.push(format!("Diet: {}", s.diet.name()));
+    lines.push(format!("Taming: {} feedings (Animal Treats count double)", s.meals()));
     lines.push(String::new());
-    lines.push("§lAs a friend§r".into());
+    lines.push("§lCompanion Traits§r".into());
     let mut can: Vec<String> = Vec::new();
     if s.is(RIDES) {
-        can.push(if s.is(SOARS) { "can be ridden, and flies (hold jump)".into() } else { "can be ridden with a saddle".into() });
+        can.push(if s.is(SOARS) { "can be ridden and flies (hold Jump)".into() } else { "can be ridden with a saddle".into() });
     }
     if s.is(MILK) {
-        can.push("gives milk".into());
+        can.push("produces milk".into());
     }
     if s.guards() {
-        can.push("fights at your side".into());
+        can.push("defends you in combat".into());
     }
     if s.is(SMALL) {
-        can.push("fits into a carrying basket".into());
+        can.push("fits in a carrying basket".into());
     }
     if s.coat.is_some() {
-        can.push("likes to be brushed".into());
+        can.push("can be brushed for materials".into());
     }
-    can.push(format!("shows a trick for a stick ({})", s.trick.replace('_', " ")));
-    can.push("finds things for you".into());
+    can.push(format!("performs a trick for a stick ({})", s.trick.replace('_', " ")));
+    can.push("occasionally brings gifts".into());
     let all = can.join(", ");
     lines.push(all[..1].to_uppercase() + &all[1..] + ".");
     lines.join("\n")

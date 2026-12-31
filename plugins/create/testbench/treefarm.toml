@@ -1,9 +1,9 @@
 id = "treefarm"
-name = "Create: tree farm"
-about = "Saws go round and fell trees"
+name = "Create: Tree Farm"
+about = "Rotating mechanical saws felling trees"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-A motor on the beam turns two arms with a saw each. A saw that meets a tree fells all of it, and the chest in the middle takes the wood in. New trees stand there every 20 seconds.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+An overhead motor rotates two arms with mechanical saws. When a saw hits a tree, it fells the whole trunk and collects the logs in the central chest. New trees spawn every 20 seconds.
 """
 start = [
   "forceload add ~2 ~-9 ~18 ~9",
@@ -60,15 +60,15 @@ run = [
 
 [[ask]]
 name = "Felling"
-about = "Does the whole tree come down when a saw meets it?"
-answers = ["Yes", "Only part of it", "No"]
+about = "Does an entire tree get felled when a saw hits it?"
+answers = ["Yes", "Only partially", "No"]
 
 [[ask]]
-name = "Wood"
-about = "Does the wood go into the machine?"
-answers = ["Yes", "It lies around", "I see none"]
+name = "Collection"
+about = "Are the logs collected into the central chest?"
+answers = ["Yes", "Dropped on ground", "Missing"]
 
 [[ask]]
-name = "Turning"
-about = "How do the arms turn?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+name = "Rotation"
+about = "How smoothly do the arms rotate?"
+answers = ["Smoothly", "Jittery", "Not moving"]

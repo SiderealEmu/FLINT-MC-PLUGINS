@@ -1,10 +1,10 @@
 id = "harvester"
-name = "Create: harvester"
-about = "Radial harvester over a wheat field"
+name = "Create: Radial Harvester"
+about = "Rotating arms harvesting a circular wheat field"
 look = """
-Stand on open ground with room in front of you: it is built there, in place of what is there. You are turned towards it.
-A motor on the beam turns two long arms round over a wheat field. The harvesters on them cut the ripe wheat and plant it again. The chest in the middle turns with them and takes the wheat in. The field is made ripe again every 20 seconds.
-To look into the chest, answer the questions first and stop the test last.
+Stand on open ground with clear space ahead (the test rig will overwrite existing blocks). You will be faced toward it.
+An overhead motor rotates two arms fitted with harvesters over a wheat field, cutting and replanting ripe wheat into the central chest. The field regrows every 20 seconds.
+To inspect the chest, finish the questions first before stopping the test.
 """
 start = [
   "forceload add ~2 ~-9 ~18 ~9",
@@ -43,21 +43,21 @@ run = [
 ]
 
 [[ask]]
-name = "Turning"
-about = "How do the arms turn?"
-answers = ["Smoothly", "In jumps", "Not at all"]
+name = "Rotation"
+about = "How smoothly do the arms rotate?"
+answers = ["Smoothly", "Jittery", "Not moving"]
 
 [[ask]]
 name = "Harvest"
-about = "Is the wheat cut and planted again where the harvesters pass?"
-answers = ["Yes", "Cut, not planted", "Not cut"]
+about = "Is wheat harvested and replanted where the arms pass?"
+answers = ["Yes", "Cut but not replanted", "Not cut"]
 
 [[ask]]
-name = "Wheat"
-about = "Does the wheat go into the machine, without lying around in the field?"
-answers = ["Yes", "It lies around", "I see none"]
+name = "Collection"
+about = "Does the harvested wheat go into the chest instead of dropping on the ground?"
+answers = ["Yes", "Drops on ground", "Missing"]
 
 [[ask]]
-name = "Look"
-about = "Does it look right, with no gaps between its blocks?"
-answers = ["Yes", "Gaps or loose parts", "Blocks missing"]
+name = "Visuals"
+about = "Does the contraption render cleanly with no gaps?"
+answers = ["Yes", "Gaps or misaligned parts", "Missing blocks"]

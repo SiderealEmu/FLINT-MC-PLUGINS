@@ -1,23 +1,22 @@
 name = "Gravestones"
-summary = "Your things wait for you where you died"
+summary = "Safely stores your items and XP at your death location"
 about = """
-When you die, nothing lies about on the ground any more. A gravestone stands there with your name and how it happened, and it keeps everything you carried: tools, armour, what was in your off hand, and your experience. It waits as long as it takes. Nothing in it vanishes after five minutes, burns, blows up or gets carried off.
+Places a gravestone wherever you die, storing your entire inventory, armor, offhand, and XP safely until you return. Items inside a gravestone never despawn, burn in lava, explode, or get stolen.
 """
 adds = [
-  "A gravestone wherever somebody dies, with their name and how it happened",
-  "Six kinds of stone: plain, mossy, sandstone, deepslate, one for the Nether and one for the End",
-  "A mark on the bar above the hotbar that shows the way back",
-  "Everything back in the slot it was in, with one click",
+  "Automatic gravestones showing your name and cause of death",
+  "6 biome-matched gravestone styles (stone, mossy, sandstone, deepslate, Nether, and End)",
+  "Action-bar compass indicator pointing back to your grave",
+  "One-click recovery that restores items straight into their original slots",
 ]
 start = """
-Hit or use your gravestone once. Everything goes back to where it was, armour straight onto you. If your pack is full, the rest stays in the grave until you have room.
-Sneaking right beside the stone does the same.
-Only you can open your grave. If you fell into the void, sank or burned in lava, the stone stands at the nearest safe spot.
-/graves tells where your graves are.
+Punch, interact with, or sneak next to your gravestone to reclaim your gear—armor auto-equips and items return to their exact slots. Any overflow stays safely inside until you clear space.
+Only you can open your grave. If you die in lava or the void, the gravestone spawns at the nearest safe block.
+Run /graves to list coordinates of all your active gravestones.
 """
-owner = "Operators open any grave by sneaking and clicking it. /graves of <player> lists somebody's graves, /graves go <number> takes you there, /graves restore <number> brings back one that was opened in the last week, and /graves remove <number> takes one away. plugins/gravestones/config.toml has the rest: whether others may open a grave after some time, whether it keeps all levels, and worlds without graves."
+owner = "Operators can open any player's grave by sneaking and interacting. Admin commands: /graves of <player>, /graves go <id>, /graves restore <id> (recovers graves opened within 7 days), and /graves remove <id>. Configure XP retention, public unlock timers, and disabled worlds in plugins/gravestones/config.toml."
 
 [[open]]
 name = "Your graves"
-about = "Where your gravestones stand"
+about = "List your active gravestone locations"
 command = "graves"

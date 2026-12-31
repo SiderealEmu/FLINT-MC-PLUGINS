@@ -1,22 +1,22 @@
 name = "Caldera"
-summary = "Volcanoes that wake up"
+summary = "Active volcanoes with eruptions, lava flows, and ash"
 about = """
-Some mountains only sleep. When a volcano wakes, the ground trembles first. Then lava leaps out of the crater, a little at first and more each time, until a great blast covers the sky with smoke and throws out a rock as large as a house. Lava runs down into the valleys and sets fire to what stands in its way. When it is over the lava turns to dark rock, and the land is not what it was.
+Adds towering volcanoes to newly generated terrain and oceans. Dormant peaks steam quietly until they wake: tremors warn you before lava surges from the crater, escalating to an explosive blast with ash clouds, lightning, and flying boulders. Flowing lava carves through valleys and cools into dark stone, permanently reshaping the landscape.
 """
 adds = [
-  "Volcanoes in new land and in the sea, up to 100 blocks high",
-  "Eruptions that grow until the great blast, with smoke over all the land, ash and lightning",
-  "Rocks as large as a house that fly far, stay where they land, and have ore in them",
-  "Lava that finds its way down the valleys and grows cold afterwards",
-  "Now and then a giant eruption",
+  "Volcanoes up to 100 blocks tall in unexplored land and ocean chunks",
+  "Multi-stage eruptions with tremors, ash clouds, volcanic lightning, and lava bombs",
+  "Massive ejected boulders containing valuable ore veins",
+  "Dynamic lava flows that follow valleys and cool into rock",
+  "Rare super-eruptions",
 ]
 start = """
-Look for a dark mountain with a little steam at its top. /volcano lists those that were found.
-If the ground trembles, you have a minute or two. Go far, go uphill, and stay out of the valleys.
-Think twice before you build at its foot, above all with wood.
+Watch for dark peaks with rising steam, or run /volcano to list discovered volcanoes.
+When the ground begins shaking, you have 1-2 minutes to evacuate—head uphill and stay out of valleys.
+Think twice before building wooden bases near a volcano's base.
 """
-owner = "Eruptions burn and break what is near a volcano. /volcano protect 100 keeps the place where you stand whole, and plugins/caldera/config.toml turns off fire, holes or eruptions. /volcano erupt giant shows you one."
+owner = "Eruptions cause fire and terrain damage near active volcanoes. Run /volcano protect 100 to protect your current area, or toggle fire, explosions, and eruptions in plugins/caldera/config.toml. Use /volcano erupt giant to test a major eruption."
 
 [[spoilers]]
-title = "Inside the mountain"
-text = "A great volcano has a tunnel in its side that leads to a chamber below the crater. Somebody was there before you and left a chest."
+title = "Inside the volcano"
+text = "Large volcanoes hide a side tunnel leading to an interior chamber beneath the crater, complete with a loot chest left by an earlier explorer."

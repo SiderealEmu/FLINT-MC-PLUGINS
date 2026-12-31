@@ -1,49 +1,51 @@
 name = "Byways"
-summary = "People who call out to you on the road"
+summary = "Random roadside encounters, events, and recurring NPCs"
 about = """
-You are walking or riding somewhere, and somebody shouts. Or there is smoke, or a horse without its rider, or something lies in the grass and it is snoring. Every one of these goes its own way. You can always walk on.
+Adds spontaneous encounters while you travel—strangers calling out from the road, campsites, runaway horses, ambushes, and strange oddities. Every encounter plays out differently, and you're always free to walk away if you'd rather not get involved.
 """
 adds = [
-  "41 encounters on the road, at sea, in caves and in the Nether, by day and by night",
-  "39 more for the other plugins: the crew of a ghost ship, somebody beside your airship, a man with a cannon and nobody to put in it",
-  "Games, chases, fights, a duel, a funeral, a chicken who is a queen",
-  "People who remember you, and come back",
-  "A journal of whom you have met",
+  "41 core encounters across roads, oceans, caves, and the Nether (day and night)",
+  "39 plugin-specific encounters integrating with ships, airships, landmarks, and more",
+  "Minigames, chases, duels, ambushes, and quirky side events",
+  "Recurring characters who remember how you handled earlier meetings",
+  "An encounter journal tracking everyone you've met",
 ]
 start = """
-1. Go somewhere. Something happens every five to eleven minutes on the road, never near your bed.
-2. Go closer to whoever calls. Click on them to answer.
-3. What they want is said or shown. Often there is more than one way to go about it.
-/byways opens your journal. Its button at the bottom keeps everybody away from you, if you would like some peace.
+1. Head out exploring—encounters trigger every 5 to 11 minutes away from your respawn point.
+2. Approach whoever calls out and interact with them to respond.
+3. Follow their prompts; most encounters have multiple ways to resolve them.
+Run /byways to open your journal, or toggle encounters off from the bottom button if you want quiet travel.
 """
 owner = """
-How often, how far from home, how strong the fights are, and which encounters never come are set in plugins/byways/config.toml. Say /byways reload after a change.
-/byways start <name> [player] begins one, /byways list names them, and /byways soon brings the next one.
-Nothing is ever built or broken: people and things are gone again when it is over.
+Configure frequency, safe radius around beds, combat difficulty, and disabled encounters in plugins/byways/config.toml (apply with /byways reload).
+Admin commands: /byways list, /byways start <name> [player], and /byways soon.
+Encounters never permanently modify terrain and clean up automatically when finished.
 """
 [[spoilers]]
-title = "Who comes back"
+title = "Recurring characters"
 text = """
-Fenwick of the tonic, the two brothers with the cow, Magpie of the toll, Wick with the quick fingers and Joss on the rope. What they say then depends on what you did the first time.
+Fenwick the tonic peddler, the two brothers with a cow, Magpie the toll collector, Wick the pickpocket, and Joss on the tightrope all return later—and their dialogue reacts to your previous choices.
 """
 [[spoilers]]
-title = "What is worth knowing beforehand"
+title = "Tips for tricky encounters"
 text = """
-The loose horse: walk, do not run, and hold something she likes.
-Three cups: the emerald stays under its cup, so keep your eyes on that one.
-The wolves are hungry, not nasty. Throw them meat.
-The bride: do not look round.
-The giant: sneak all the way to his bag, and all the way back.
-Ten paces: count them from the stones.
-The human cannonball: jump when the powder is in the green, and mind where the target is.
-The good boy: stand still until he has finished.
-The two lanterns: ask them something you both can see.
-The kite: keep your eyes on it, not on the string.
+Runaway horse: walk slowly instead of sprinting and hold a food item she likes.
+Three cups: the emerald actually stays under its cup—just keep your eyes on it.
+The wolves: they're hungry, not hostile. Toss them meat.
+The bride: don't turn around.
+The giant: stay crouched all the way to his bag and back.
+Ten paces: count your steps from the marker stones.
+Human cannonball: jump while the powder gauge is green and aim for the target.
+The good boy: stand completely still until he's done.
+Two lanterns: ask a question about something you can both see.
+The kite: watch the kite itself, not the string.
 """
 [[spoilers]]
-title = "Where to look for the others"
+title = "Where to trigger plugin-specific encounters"
 text = """
-With Landmarks: the ghost galleon and the frozen ship, graveyards, the inn, the fair and the hedge maze. With Fathoms: rafts, the Sea Market and sunken towns. With Emberdeep and Lastlight: camps in the Nether and shrines in the End. In villages, up in an airship, out in a ship built from blocks, and behind you after a waystone.
-With Caldera: on the slope of a volcano. With Groundswell: in a boat, far out. With Torchlight: deep in a cave, once your light is out. With Seasons: snow and falling leaves each bring somebody. The rest are on the road.
-Madam Orsolya at the fair tells you what comes next, and it does.
+Landmarks: ghost galleon, frozen ship, graveyards, inn, fairground, and hedge maze.
+Fathoms: rafts, Sea Markets, and sunken towns.
+Emberdeep & Lastlight: Nether camps and End shrines.
+Other triggers: villages, flying airships, sailing Tidewright ships, right after teleporting via a waystone, volcano slopes (Caldera), deep ocean boats (Groundswell), unlit caves (Torchlight), and snowfall/falling leaves (Seasons).
+Visit Madam Orsolya at the fairground to preview—and trigger—your next encounter.
 """

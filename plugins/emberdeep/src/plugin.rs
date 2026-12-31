@@ -210,9 +210,9 @@ impl Plugin for Emberdeep {
     fn enable() -> Result<Emberdeep, String> {
         worlds::storage(&["boss/"]);
         let config = Config::load()?;
-        permission::declare(ADMIN, "Call bosses and elites, build altars, change the plugin's settings", 2)?;
+        permission::declare(ADMIN, "Spawn bosses and elites, build altars, and reload settings", 2)?;
         Command::new("emberdeep")
-            .description("Your journal of the Nether; for operators also its bosses and monsters")
+            .description("Open your Emberdeep journal or manage Nether bosses and elites")
             .usage("/emberdeep [journal] | boss <name> | altar <name> | elite <name> | clear | reload")
             .register()?;
         // Everybody else's clicks and dug blocks are none of its business, and hearing of them costs more than its own.
@@ -565,27 +565,27 @@ impl Plugin for Emberdeep {
         if let [] | ["journal"] = args[..] {
             match sender.player() {
                 Some(p) => journal(p),
-                None => server::reply("Only players keep a journal."),
+                None => server::reply("Only players can open the Emberdeep journal."),
             }
             return Outcome::Allow;
         }
         if sender.player().is_some_and(|p| !p.has_permission(ADMIN)) {
-            server::reply("§cYou may only read your journal: /emberdeep");
+            server::reply("§cYou don't have permission for that. Use /emberdeep to open your journal.");
             return Outcome::Allow;
         }
         match args[..] {
             ["boss", name] | ["altar", name] => {
                 let Some(p) = sender.player() else {
-                    server::reply("Only players can do that.");
+                    server::reply("Only players can run this command.");
                     return Outcome::Allow;
                 };
                 let Some(boss) = bosses::named(name) else {
-                    server::reply(&format!("§cThere are: {}", BOSSES.iter().map(|b| b.id).collect::<Vec<_>>().join(", ")));
+                    server::reply(&format!("§cUnknown boss. Available: {}", BOSSES.iter().map(|b| b.id).collect::<Vec<_>>().join(", ")));
                     return Outcome::Allow;
                 };
                 if args[0] == "altar" {
                     let at = build_altar(p.block_pos().next(p.facing()).next(p.facing()), boss);
-                    server::reply(&format!("An altar of {} stands at {} {} {}.", BOSSES[boss].name, at.x, at.y, at.z));
+                    server::reply(&format!("Built an altar for {} at {}, {}, {}.", BOSSES[boss].name, at.x, at.y, at.z));
                 } else {
                     let altar = p.block_pos();
                     self.wake(Waking { due: 0, altar, boss, sigil: false }, &server::online_players());
@@ -593,19 +593,19 @@ impl Plugin for Emberdeep {
             }
             ["elite", name] => {
                 let Some(p) = sender.player() else {
-                    server::reply("Only players can do that.");
+                    server::reply("Only players can run this command.");
                     return Outcome::Allow;
                 };
                 let Some(e) = elites::named(name) else {
-                    server::reply(&format!("§cThere are: {}", ELITES.iter().map(|e| e.id).collect::<Vec<_>>().join(", ")));
+                    server::reply(&format!("§cUnknown elite. Available: {}", ELITES.iter().map(|e| e.id).collect::<Vec<_>>().join(", ")));
                     return Outcome::Allow;
                 };
                 match server::spawn_entity(&format!("minecraft:{}", e.from), p.location, None).map(server::get_entity) {
                     Ok(Some(mob)) => {
                         self.raise(&mob, e);
-                        server::reply(&format!("{} is here.", e.name));
+                        server::reply(&format!("Spawned {}.", e.name));
                     }
-                    _ => server::reply("§cIt cannot be here."),
+                    _ => server::reply("§cFailed to spawn here."),
                 }
             }
             ["clear"] => {
@@ -614,14 +614,14 @@ impl Plugin for Emberdeep {
                 for (id, b) in &all {
                     self.dismiss(*id, b);
                 }
-                server::reply(&if all.len() == 1 { "Sent 1 boss back to sleep.".to_string() } else { format!("Sent {} bosses back to sleep.", all.len()) });
+                server::reply(&if all.len() == 1 { "Cleared 1 active boss.".to_string() } else { format!("Cleared {} active bosses.", all.len()) });
             }
             ["reload"] => match Config::load() {
                 Ok(c) => {
                     self.config = c;
-                    server::reply("Read config.toml again.");
+                    server::reply("Reloaded config.toml.");
                 }
-                Err(e) => server::reply(&format!("§cNothing changed: {e}")),
+                Err(e) => server::reply(&format!("§cReload failed: {e}")),
             },
             _ => return Outcome::Cancel,
         }
@@ -691,23 +691,23 @@ fn journal(p: &Player) {
     let n = BIOMES.iter().filter(|b| found.contains(&b.0)).count();
     // No colour codes: Java's book screen draws a hard shadow behind any text after one.
     let mut book = Book::new("Journal of the Emberdeep", "Emberdeep").page(&format!(
-        "Emberdeep\n\nThe Nether is deeper than they told you.\n\nPlaces found: {n} of {}\n\nThree altars wait for their sigils. You find those in the chests around them, or make them from shards.",
+        "Emberdeep\n\nExplore the deeper reaches of the Nether.\n\nBiomes discovered: {n} of {}\n\nThree boss altars await their sigils. Find sigils in nearby chests or craft them from shards.",
         BIOMES.len()
     ));
     for (id, name, _, about) in BIOMES {
-        book = book.page(&if found.contains(id) { format!("{name}\n\n{about}") } else { "???\n\nYou have not been here yet.".to_string() });
+        book = book.page(&if found.contains(id) { format!("{name}\n\n{about}") } else { "???\n\nNot yet discovered.".to_string() });
     }
     let been = |id: &str| p.has_advancement(&format!("emberdeep:found/{id}"));
     for few in BUILDINGS.chunks(7) {
         let lines: Vec<&str> = few.iter().map(|(id, name)| if been(id) { *name } else { "???" }).collect();
-        book = book.page(&format!("Buildings\n\n{}", lines.join("\n")));
+        book = book.page(&format!("Structures\n\n{}", lines.join("\n")));
     }
     for b in BOSSES {
         let beaten = storage::get_as::<u32>(&format!("beaten/{}/{}", p.uuid, b.id)).unwrap_or(0);
-        book = book.page(&format!("{}\n\n{}\n\nBeaten: {beaten}", b.name, b.about));
+        book = book.page(&format!("{}\n\n{}\n\nDefeated: {beaten}", b.name, b.about));
     }
     if let Err(e) = p.show_book(&book) {
-        server::reply(&format!("§cThe journal cannot be shown: {e}"));
+        server::reply(&format!("§cFailed to open journal: {e}"));
     }
 }
 

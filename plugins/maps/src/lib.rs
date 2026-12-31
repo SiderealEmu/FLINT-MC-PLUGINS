@@ -503,7 +503,7 @@ impl Maps {
         self.change(p.id, |c| c.map = Some(map));
         let item = ItemStack::new("minecraft:filled_map", 1)
             .named(&format!("{}Minimap", color::WHITE))
-            .lore(&format!("{}Hold it in either hand", color::GRAY))
+            .lore(&format!("{}Hold in either hand to view", color::GRAY))
             .components(&format!("{{\"minecraft:map_id\":{map},\"minecraft:custom_data\":{{flint_maps:1b}}}}"));
         let inv = server::inventory(p.id);
         if inv.get(OFFHAND as usize).is_some_and(Option::is_none) {
@@ -523,7 +523,7 @@ impl Maps {
 
     fn minimap_command(&mut self, p: &Player, what: &str) {
         if !self.cfg.minimap.enabled {
-            return error("The minimap is turned off on this server");
+            return error("The minimap is disabled on this server.");
         }
         let screen = server::can_show_pictures(p.id);
         let on = self.visitors.get(&p.id).is_some_and(|v| v.choice.on.unwrap_or(self.cfg.minimap.on_at_first));
@@ -533,15 +533,15 @@ impl Maps {
             "" | "on" | "off" if !screen => {
                 let has = !our_slots(p.id).is_empty();
                 match (what, has) {
-                    ("off", false) => server::reply("You have no minimap"),
-                    ("on", true) => server::reply("You have it already: hold it in either hand"),
+                    ("off", false) => server::reply("You don't have a minimap item."),
+                    ("on", true) => server::reply("You already have a minimap. Hold it in either hand."),
                     _ => self.map_item(p),
                 }
             }
             "" | "on" | "off" => {
                 let want = if what.is_empty() { !on } else { what == "on" };
                 self.change(p.id, |c| c.on = Some(want));
-                server::reply(if want { "Minimap on. /minimap settings changes how it looks" } else { "Minimap off" });
+                server::reply(if want { "Minimap enabled. Use /minimap settings to customize it." } else { "Minimap disabled." });
             }
             _ => error("Usage: /minimap [on|off|settings|item]"),
         }
@@ -550,13 +550,13 @@ impl Maps {
     /// Give a player the map to hold, or take it back.
     fn map_item(&mut self, p: &Player) {
         if Self::take_maps(p.id) {
-            return server::reply("Took the map back");
+            return server::reply("Removed your minimap item.");
         }
         match self.give_map(p) {
             Ok(()) => {
                 let there = server::inventory(p.id).get(OFFHAND as usize).into_iter().flatten().any(is_ours);
-                let place = if there { "It is in your off hand" } else { "Hold it in either hand" };
-                server::reply(&format!("Here is your minimap. {place}. /minimap item takes it back, /minimap settings changes how it looks"));
+                let place = if there { "Placed in your offhand" } else { "Hold it in either hand" };
+                server::reply(&format!("Gave you a minimap. {place}. Run /minimap item to remove it or /minimap settings to customize it."));
             }
             Err(e) => error(&e),
         }
@@ -568,17 +568,17 @@ impl Maps {
         let place = |list: &[&str], v: &str| list.iter().position(|n| *n == v).unwrap_or(0) as u32;
         let sizes = minimap::SIZES.map(|s| s.0);
         let corners = minimap::CORNERS.map(|s| s.0);
-        let mut form = Form::input("Minimap")
-            .toggle("Show it on the screen", c.on.unwrap_or(m.on_at_first))
-            .dropdown("Size", &sizes, place(&sizes, c.size.as_deref().unwrap_or(&m.size)))
-            .dropdown("Place", &corners, place(&corners, c.corner.as_deref().unwrap_or(&m.corner)))
-            .dropdown("View", &minimap::ZOOMS.map(|z| z.0), c.zoom)
-            .toggle("Other players", !c.no_players)
-            .toggle("Markers", !c.no_markers)
-            .toggle("Hide me from everyone's maps", c.hidden);
+        let mut form = Form::input("Minimap Settings")
+            .toggle("Show minimap on HUD", c.on.unwrap_or(m.on_at_first))
+            .dropdown("Size", &["Small", "Medium", "Large"], place(&sizes, c.size.as_deref().unwrap_or(&m.size)))
+            .dropdown("Position", &["Top Right", "Top Left", "Top Center"], place(&corners, c.corner.as_deref().unwrap_or(&m.corner)))
+            .dropdown("Zoom", &minimap::ZOOMS.map(|z| z.0), c.zoom)
+            .toggle("Show other players", !c.no_players)
+            .toggle("Show markers", !c.no_markers)
+            .toggle("Hide me from maps", c.hidden);
         // Java's fills any window as it is.
         if p.edition == Edition::Bedrock {
-            form = form.toggle("Larger big map (for a TV)", c.large);
+            form = form.toggle("Large fullscreen map (for TVs)", c.large);
         }
         let form = form.submit("Save");
         match panels::show_form(p, &form) {
@@ -596,53 +596,53 @@ impl Maps {
         if !url.is_empty() {
             match p {
                 Some(p) if p.edition == Edition::Java => {
-                    let text = json!([{ "text": "The map: " }, { "text": url, "color": "aqua", "underlined": true, "click_event": { "action": "open_url", "url": url } }]);
+                    let text = json!([{ "text": "Web map: " }, { "text": url, "color": "aqua", "underlined": true, "click_event": { "action": "open_url", "url": url } }]);
                     server::run_command(&format!("tellraw {} {text}", p.name));
                 }
-                _ => server::reply(&format!("The map: {}{url}", color::AQUA)),
+                _ => server::reply(&format!("Web map: {}{url}", color::AQUA)),
             }
             return;
         }
         match server::web_address() {
             Some(a) => {
                 let port = a.rsplit(':').next().unwrap_or("8123");
-                server::reply(&format!("The map is at this server's address, port {port}: {}http://<server address>:{port}", color::AQUA));
+                server::reply(&format!("Web map (port {port}): {}http://<server-address>:{port}", color::AQUA));
             }
             None if p.is_none_or(|p| p.is_op(2)) => {
-                server::reply("The web map has no address yet. Add this to flint.toml and restart the server:");
+                server::reply("The web map isn't configured yet. Add this to flint.toml and restart:");
                 server::reply("[plugins.web]");
                 server::reply("maps = \"0.0.0.0:8123\"");
             }
-            None => server::reply("There is no web map on this server. /minimap shows a map in the game"),
+            None => server::reply("The web map is disabled on this server. Use /minimap for the in-game minimap."),
         }
     }
 
     fn status(&self) {
         let (tiles, chunks, regions, meshes) = self.render.waiting();
-        let more = if regions > 0 { format!(" and {regions} regions to look into") } else { String::new() };
-        server::reply(&format!("Drew {} chunks since the start. Waiting: {chunks} chunks of whole worlds{more}, changes in {tiles} tiles, {meshes} tiles of the 3D map", self.render.drawn));
+        let more = if regions > 0 { format!(" (+{regions} regions queued)") } else { String::new() };
+        server::reply(&format!("Rendered {} chunks total. Queue: {chunks} full-world chunks{more}, {tiles} 2D tiles, {meshes} 3D tiles.", self.render.drawn));
     }
 
     fn render_command(&mut self, p: Option<&Player>, what: &str) {
         if let Some(d) = dim_named(what).or(if what == "all" || what.is_empty() { Some(p.map_or(Dimension::Overworld, |p| p.location.dimension)) } else { None }) {
             if !self.render.draws(d) {
-                return error(&format!("{} is not among the worlds in config.toml", dim_name(d)));
+                return error(&format!("{} is not enabled in config.toml.", dim_name(d)));
             }
             if let Some(d) = dim_index(d) {
                 self.render.render_all(d);
             }
-            return server::reply(&format!("Drawing all of {}. /map status tells how far it is, /map cancel stops it", dim_name(d)));
+            return server::reply(&format!("Started full render of {}. Use /map status to check progress or /map cancel to stop.", dim_name(d)));
         }
-        let (Some(p), Ok(r)) = (p, what.parse::<i32>()) else { return error("Usage: /map render [radius in blocks|overworld|the_nether|the_end]") };
+        let (Some(p), Ok(r)) = (p, what.parse::<i32>()) else { return error("Usage: /map render [radius|overworld|the_nether|the_end]") };
         if !(1..=2000).contains(&r) {
-            return error("The radius is 1 to 2000 blocks");
+            return error("Radius must be between 1 and 2000 blocks.");
         }
         let Some(d) = dim_index(p.location.dimension).filter(|_| self.render.draws(p.location.dimension)) else {
-            return error("This world is not among the worlds in config.toml");
+            return error("This dimension is not enabled in config.toml.");
         };
         let b = p.block_pos();
         let n = self.render.render_around(d, b.x >> 4, b.z >> 4, (r + 15) / 16);
-        server::reply(&format!("Drawing {n} chunks around you"));
+        server::reply(&format!("Queued {n} chunks around you for rendering."));
     }
 
     /// A marker from words such as `My base red house`: the colour and the sign at the end,
@@ -663,7 +663,7 @@ impl Maps {
         }
         let name = words.join(" ");
         if name.trim().is_empty() || name.chars().count() > 48 {
-            return Err("A name has 1 to 48 letters".into());
+            return Err("Name must be 1 to 48 characters".into());
         }
         let b = p.block_pos();
         let color = format!("#{:06x}", colors::number(dye.unwrap_or(markers::COLORS[0].1)));
@@ -677,26 +677,26 @@ impl Maps {
         }
         lines.iter().take(40).for_each(|l| server::reply(l));
         if lines.len() > 40 {
-            server::reply(&format!("and {} more", lines.len() - 40));
+            server::reply(&format!("...and {} more", lines.len() - 40));
         }
     }
 
     fn marker_command(&mut self, p: Option<&Player>, args: &[String]) {
         match (args.first().map_or("", String::as_str), p) {
-            ("list", _) => Self::list(&mut self.markers.all(), "There are no markers yet"),
+            ("list", _) => Self::list(&mut self.markers.all(), "No markers set yet."),
             ("add", Some(p)) if args.len() > 1 => match Self::marker_from(p, &args[1..]).and_then(|m| {
                 let name = m.name.clone();
                 self.markers.set(m).map(|()| name)
             }) {
-                Ok(name) => server::reply(&format!("Marked this place as {name}")),
+                Ok(name) => server::reply(&format!("Added marker \"{name}\".")),
                 Err(e) => error(&e),
             },
-            ("add", None) => error("Only a player can do that: the marker goes where they stand"),
+            ("add", None) => error("Only players can add markers at their current position."),
             ("remove", _) if args.len() > 1 => {
                 let name = args[1..].join(" ");
-                if self.markers.remove(&name) { server::reply(&format!("Took {name} off the map")) } else { error(&format!("There is no marker {name}")) }
+                if self.markers.remove(&name) { server::reply(&format!("Removed marker \"{name}\".")) } else { error(&format!("No marker found named \"{name}\".")) }
             }
-            _ => error("Usage: /map marker add <name> [colour] [sign] | remove <name> | list"),
+            _ => error("Usage: /map marker add <name> [color] [icon] | remove <name> | list"),
         }
     }
 
@@ -705,30 +705,30 @@ impl Maps {
         if what == "remove" && args.len() > 1 {
             return self.marker_command(p, args);
         }
-        let Some(p) = p else { return error("Only a player can do that: they walk to each corner") };
+        let Some(p) = p else { return error("Only players can define areas.") };
         let b = p.block_pos();
         let world = dim_name(b.dimension);
         match what {
             "start" if args.len() > 1 => match Self::marker_from(p, &args[1..]) {
                 Ok(m) => {
-                    server::reply(&format!("Marking out {}. Go to each corner and type /map area point, then /map area finish", m.name));
+                    server::reply(&format!("Started area \"{}\" (corner 1 set). Move to each corner and run /map area point, then /map area finish.", m.name));
                     self.drafts.insert(p.id, Area { name: m.name, world: world.into(), points: vec![(b.x, b.z)], color: m.color });
                 }
                 Err(e) => error(&e),
             },
             "point" | "finish" => {
-                let Some(a) = self.drafts.get_mut(&p.id) else { return error("Begin with /map area start <name> [colour]") };
+                let Some(a) = self.drafts.get_mut(&p.id) else { return error("Start an area first with /map area start <name> [color].") };
                 if a.world != world {
-                    return error(&format!("This area is in {}", a.world));
+                    return error(&format!("You must be in {} to edit this area.", a.world));
                 }
                 if what == "point" {
                     if a.points.len() >= 200 {
-                        return error("An area has at most 200 corners");
+                        return error("Areas can have at most 200 corners.");
                     }
                     if a.points.last() != Some(&(b.x, b.z)) {
                         a.points.push((b.x, b.z));
                     }
-                    return server::reply(&format!("Corner {} at {} {}", a.points.len(), b.x, b.z));
+                    return server::reply(&format!("Added corner {} at {}, {}.", a.points.len(), b.x, b.z));
                 }
                 if a.points.len() == 2 {
                     // Two corners make a rectangle.
@@ -736,42 +736,42 @@ impl Maps {
                     a.points = vec![(x0, z0), (x1, z0), (x1, z1), (x0, z1)];
                 }
                 if a.points.len() < 3 {
-                    return error("An area needs two corners at least (two make a rectangle)");
+                    return error("An area needs at least 2 corners (2 corners create a rectangle).");
                 }
                 let a = a.clone();
                 let name = a.name.clone();
                 match self.markers.set_area(a) {
                     Ok(()) => {
                         self.drafts.remove(&p.id);
-                        server::reply(&format!("{name} is on the map"));
+                        server::reply(&format!("Saved area \"{name}\" to the map."));
                     }
                     Err(e) => error(&e),
                 }
             }
             "cancel" => {
                 self.drafts.remove(&p.id);
-                server::reply("Forgot the area");
+                server::reply("Cancelled area draft.");
             }
-            _ => error("Usage: /map area start <name> [colour] | point | finish | cancel | remove <name>"),
+            _ => error("Usage: /map area start <name> [color] | point | finish | cancel | remove <name>"),
         }
     }
 
     fn waypoint_command(&mut self, p: &Player, args: &[String]) {
         let Some(v) = self.visitors.get_mut(&p.id) else { return };
         match args.first().map_or("", String::as_str) {
-            "list" | "" => Self::list(&mut v.waypoints.values(), "You have no waypoints. /waypoint add <name> marks where you stand"),
+            "list" | "" => Self::list(&mut v.waypoints.values(), "You have no waypoints. Use /waypoint add <name> to save your current location."),
             "add" if args.len() > 1 => match Self::marker_from(p, &args[1..]).and_then(|m| {
                 let name = m.name.clone();
                 own::set(&v.uuid, &mut v.waypoints, m).map(|()| name)
             }) {
-                Ok(name) => server::reply(&format!("Waypoint {name} set. Only you see it, on your minimap")),
+                Ok(name) => server::reply(&format!("Saved waypoint \"{name}\" (visible only to you).")),
                 Err(e) => error(&e),
             },
             "remove" if args.len() > 1 => {
                 let name = args[1..].join(" ");
-                if own::remove(&v.uuid, &mut v.waypoints, &name) { server::reply(&format!("Waypoint {name} is gone")) } else { error(&format!("You have no waypoint {name}")) }
+                if own::remove(&v.uuid, &mut v.waypoints, &name) { server::reply(&format!("Removed waypoint \"{name}\".")) } else { error(&format!("No waypoint found named \"{name}\".")) }
             }
-            _ => error("Usage: /waypoint add <name> [colour] [sign] | remove <name> | list"),
+            _ => error("Usage: /waypoint add <name> [color] [icon] | remove <name> | list"),
         }
     }
 
@@ -788,19 +788,19 @@ impl Maps {
             },
             "web" => self.link(p),
             "hide" | "show" => {
-                let Some(p) = p else { return error("Only players are on the map") };
+                let Some(p) = p else { return error("Only players can hide or show themselves on the map.") };
                 if !may("maps.hide") {
-                    return error("You may not hide from the map");
+                    return error("You don't have permission to hide from the map.");
                 }
                 self.change(p.id, |c| c.hidden = what == "hide");
-                server::reply(if what == "hide" { "You are off the maps. /map show puts you back" } else { "You are on the maps" });
+                server::reply(if what == "hide" { "You are now hidden from the maps. Run /map show to appear again." } else { "You are now visible on the maps." });
             }
-            "status" | "render" | "cancel" if !may("maps.render") => error("You may not do that"),
+            "status" | "render" | "cancel" if !may("maps.render") => error("You don't have permission to manage map rendering."),
             "status" => self.status(),
             "render" => self.render_command(p, rest.first().map_or("", String::as_str)),
-            "cancel" => server::reply(if self.render.cancel() { "Stopped drawing whole worlds. Changes are still drawn" } else { "No world is being drawn" }),
+            "cancel" => server::reply(if self.render.cancel() { "Cancelled full-world rendering. Live chunk updates will continue." } else { "No full-world render is running." }),
             "marker" if rest.first().is_some_and(|a| a == "list") => self.marker_command(p, rest),
-            "marker" | "area" if !may("maps.markers") => error("You may not change markers. /waypoint add <name> sets one that only you see"),
+            "marker" | "area" if !may("maps.markers") => error("You don't have permission to edit server markers. Use /waypoint add <name> for personal waypoints."),
             "marker" => self.marker_command(p, rest),
             "area" => self.area_command(p, rest),
             _ => error("Usage: /map [web|hide|show|marker|area|render|status|cancel]"),
@@ -826,12 +826,12 @@ impl Plugin for Maps {
 
     fn enable() -> Result<Self, String> {
         let cfg = config::parse(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
-        permission::declare("maps.hide", "Hide from the maps with /map hide", 0)?;
-        permission::declare("maps.render", "Draw the maps again with /map render, and see how far they are", 2)?;
-        permission::declare("maps.markers", "Put markers and areas on everyone's maps", 2)?;
-        Command::new("map").description("The map of the world, over your whole screen").usage("/map [web|hide|show|marker|area|render|status|cancel]").permission("maps.map").register()?;
-        Command::new("minimap").description("The small map in the game").usage("/minimap [on|off|settings|item]").permission("maps.minimap").register()?;
-        Command::new("waypoint").alias("wp").description("Your own marks on your minimap").usage("/waypoint [add|remove|list]").permission("maps.waypoint").register()?;
+        permission::declare("maps.hide", "Hide from maps with /map hide", 0)?;
+        permission::declare("maps.render", "Re-render maps and view render status with /map render", 2)?;
+        permission::declare("maps.markers", "Manage public map markers and areas", 2)?;
+        Command::new("map").description("Open the fullscreen world map or web map link").usage("/map [web|hide|show|marker|area|render|status|cancel]").permission("maps.map").register()?;
+        Command::new("minimap").description("Toggle or configure the in-game minimap").usage("/minimap [on|off|settings|item]").permission("maps.minimap").register()?;
+        Command::new("waypoint").alias("wp").description("Manage personal waypoints on your minimap").usage("/waypoint [add|remove|list]").permission("maps.waypoint").register()?;
 
         for (path, kind, text) in PAGES {
             server::web_page(path, kind, Some(text.as_bytes()))?;
@@ -1091,7 +1091,7 @@ impl Plugin for Maps {
                     c.large = *large;
                 }
             });
-            player.send_message("Minimap settings saved");
+            player.send_message("Minimap settings saved.");
         }
         Outcome::Allow
     }
@@ -1101,7 +1101,7 @@ impl Plugin for Maps {
             ("map", _) => self.map_command(&sender, &args),
             ("minimap", Some(p)) => self.minimap_command(p, args.first().map_or("", String::as_str)),
             ("waypoint", Some(p)) => self.waypoint_command(p, &args),
-            _ => error("Only players can do that"),
+            _ => error("Only players can use this command."),
         }
         Outcome::Allow
     }
@@ -1143,7 +1143,7 @@ impl Maps {
         }
         // Who cannot see the map on their screen hears once how to get one to hold.
         if self.cfg.minimap.enabled && !v.choice.told && self.tick > v.joined + 100 && v.choice.map.is_none() && !server::can_show_pictures(p.id) {
-            p.send_message(&format!("{}Type {}/minimap{} for a map of the land around you to hold", color::GRAY, color::WHITE, color::GRAY));
+            p.send_message(&format!("{}Tip: Run {}/minimap{} to get a handheld minimap.", color::GRAY, color::WHITE, color::GRAY));
             self.change(p.id, |c| c.told = true);
         }
     }

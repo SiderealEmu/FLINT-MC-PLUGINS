@@ -1,23 +1,23 @@
 name = "Tempest"
-summary = "Storms that come and go, wind and tornadoes"
+summary = "Localized weather systems, wind gusts, and tornadoes"
 about = """
-Weather that is somewhere. Storms form, drift with the wind and pass, so it can pour at your base while the sun shines a few hundred blocks away.
+Replaces global weather with localized moving storm systems. Fronts form, drift with the wind, and pass naturally—so a thunderstorm can rage at your base while skies stay clear a few hundred blocks away.
 """
 adds = [
-  "Drizzle, downpours, thunderstorms, fog, hail, blizzards, sandstorms, heat waves, windstorms and dead calm",
-  "Air that fills with sand, snow or mist",
-  "Wind that takes leaves off the trees, shoves you in gusts and blows items away",
-  "Lightning that goes for high places, and rain that helps crops",
-  "A weather vane and a barometer",
-  "Seldom, a tornado",
+  "10 weather types: drizzle, downpours, thunderstorms, fog, hail, blizzards, sandstorms, heat waves, windstorms, and calm",
+  "Atmospheric particle effects for blowing sand, snow, and dense mist",
+  "Dynamic wind that strips leaves, pushes players in gusts, and scatters dropped items",
+  "Height-attracted lightning and rain that boosts crop growth",
+  "Craftable Weather Vane and Barometer for forecasting",
+  "Rare destructive tornadoes",
 ]
 start = """
-Weather vane: copper ingots and an iron ingot. It shows where the wind comes from.
-Barometer: planks, a glass pane, a compass and redstone. It shows what is coming. Click either one to be told in words.
-Blizzard: wear a piece of leather, stand by a fire or get under a roof.
-Hail: a helmet or a roof.
-Gusts: sneak to stand firm.
-Heat: shade and water help.
-Tornado: run to the side, not away from it. Stone holds.
+Craft a Weather Vane (copper ingots + iron ingot) to see wind direction, or a Barometer (planks, glass pane, compass, redstone) to forecast approaching fronts. Interact with either block for a text report.
+Survival tips:
+- Blizzard: wear leather armor, stay near fire, or shelter indoors.
+- Hail: wear a helmet or take cover.
+- High wind gusts: sneak to brace yourself.
+- Heat wave: stay in shade or water.
+- Tornado: run perpendicular to its path, not straight away; stone shelters hold.
 """
-owner = "How often storms form, what they do and what a tornado may tear up is in plugins/tempest/config.toml. /tempest makes, sends and ends weather, and /tempest show goes through all kinds."
+owner = "Configure storm frequency, weather effects, and tornado griefing rules in plugins/tempest/config.toml. Admins can control weather with /tempest or preview every weather type via /tempest show."

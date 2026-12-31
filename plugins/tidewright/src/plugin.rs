@@ -17,7 +17,7 @@ const SAIL: &str = "tidewright.sail";
 const GIVE: &str = "tidewright.give";
 /// How long Create has to answer, in ticks. No answer: it is not on this server.
 const PATIENCE: u64 = 10;
-const NO_SAIL: &str = "§cYou may not sail ships here (that takes the permission tidewright.sail).";
+const NO_SAIL: &str = "§cYou don't have permission to sail ships (requires tidewright.sail).";
 
 /// What a form was about.
 enum Asked {
@@ -136,9 +136,9 @@ fn did(who: &str, what: &str, amount: u32) {
 
 /// What a ship can do, in a few lines.
 fn report(hull: &Hull, rig: &Rig, power: &Power) -> String {
-    let mut s = format!("Blocks: {}\nWeight: {:.0} of the {:.0} she can carry\n", hull.blocks.len(), rig.weight, rig.most_lift());
+    let mut s = format!("Blocks: {}\nWeight: {:.0} / {:.0} max buoyancy\n", hull.blocks.len(), rig.weight, rig.most_lift());
     match rig.floats(rig.weight) {
-        None => s += "\n§cShe would sink.§r Close her hull so there is air inside, or build her of lighter blocks.\n",
+        None => s += "\n§cToo heavy to float.§r Enclose the hull to trap air inside, or use lighter blocks.\n",
         Some(up) => {
             // Whether the sea comes in where she lies at rest.
             let mut h = hull.clone();
@@ -148,49 +148,49 @@ fn report(hull: &Hull, rig: &Rig, power: &Power) -> String {
                 }
             }
             if h.water() > 0.0 && rig.floats(rig.weight + h.water()).is_none() {
-                s += "\n§cWater would come in over her sides, and she would sink.§r Build the sides higher, or close the holes below the water.\n";
+                s += "\n§cWater would flood over the sides and sink this ship.§r Build the sides higher or seal any hull openings below the waterline.\n";
             } else {
-                s += &format!("She floats, {:.1} blocks deep in the water.\n", up - hull.lo[1] as f64 + 0.5);
+                s += &format!("Floats {:.1} blocks deep in the water.\n", up - hull.lo[1] as f64 + 0.5);
                 if h.water() >= 1.0 {
-                    s += "§6The sea comes in somewhere:§r there is a hole below the water, or a side is too low.\n";
+                    s += "§6Leak detected:§r there is a hole below the waterline or a side is too low.\n";
                 }
             }
         }
     }
     if rig.dives() {
-        s += "§3She can dive.§r";
+        s += "§3Submarine-capable.§r";
         if let Some((d, of)) = sea::depth_limit(hull) {
-            s += &format!(" {of} holds down to {d:.0} blocks.");
+            s += &format!(" Max depth: {d:.0} blocks ({of}).");
         }
         s += "\n";
     } else if rig.tanks > 0.0 {
-        s += &format!("§6To dive she needs {:.0} more ballast tanks.§r\n", rig.tanks_missing());
+        s += &format!("§6Needs {:.0} more Ballast Tanks to dive.§r\n", rig.tanks_missing());
     }
     let mut drives = Vec::new();
     if !rig.screws.is_empty() {
         let turning: Vec<f64> = rig.screws.iter().map(|(c, _)| power.rpm(c).abs()).filter(|r| *r > 0.0).collect();
         match turning.len() {
-            0 => s += "\n§6Her screws stand still.§r Turn them with a Create shaft: it goes into the back of the screw. Windmills, water wheels and cranks only work ashore; steam engines and motors come along.\n",
-            n => drives.push(format!("{n} of {} screws at {:.0} RPM", rig.screws.len(), turning.iter().sum::<f64>() / n as f64)),
+            0 => s += "\n§6Screws have no power.§r Connect a Create shaft to the back of each screw. Windmills, water wheels, and cranks only work ashore; use steam engines or motors onboard.\n",
+            n => drives.push(format!("{n}/{} screws at {:.0} RPM", rig.screws.len(), turning.iter().sum::<f64>() / n as f64)),
         }
     }
     if rig.idle > 0 {
-        s += &format!("§6{} of her screws point sideways.§r They push along the line the wheel looks.\n", rig.idle);
+        s += &format!("§6{} screws are facing sideways.§r Screws must align with the Ship's Wheel.\n", rig.idle);
     }
     if !rig.oars.is_empty() {
         drives.push(format!("{} oars", rig.oars.len()));
     }
     if !rig.canvas.is_empty() {
-        drives.push(format!("{} blocks of sail", rig.canvas.len()));
+        drives.push(format!("{} sail blocks", rig.canvas.len()));
     }
     if drives.is_empty() {
-        s += "\n§6Nothing drives her yet.§r Give her screws, oars or sails.";
+        s += "\n§6No propulsion.§r Add screws, oars, or sails.";
     } else {
-        s += &format!("Driven by {}.", drives.join(", "));
+        s += &format!("Propulsion: {}.", drives.join(", "));
     }
     if power.needs_fuel() {
         let left = (power.fuel / power.burners as f64 / 20.0) as u64;
-        s += &format!("\nFuel in the burners for {}:{:02}. She takes more coal from the chests aboard.", left / 60, left % 60);
+        s += &format!("\nBurner fuel: {}:{:02} remaining (refills from onboard chests).", left / 60, left % 60);
     }
     s
 }
@@ -215,18 +215,18 @@ impl Tidewright {
 
     fn survey(&mut self, who: i32, helm: BlockPos, ask: bool) -> Result<(), String> {
         if id(&server::get_block(helm)) != blocks::HELM {
-            return Err("The wheel is gone.".into());
+            return Err("The Ship's Wheel is missing.".into());
         }
         let found = hull::gather(|c| server::get_block(helm.offset(c[0], c[1], c[2]))).map_err(|t| match t {
-            Trouble::TooBig => format!("More than {} blocks hang together here. Put bollards where the ship touches the pier.", hull::MAX_BLOCKS),
-            Trouble::TooWide => format!("She reaches more than {} blocks from the wheel. Put bollards where the ship touches the pier.", hull::REACH),
-            Trouble::TwoHelms => "There are two wheels on this ship. She can only have one.".to_string(),
+            Trouble::TooBig => format!("Too many connected blocks (limit: {}). Place bollards where the ship touches the dock.", hull::MAX_BLOCKS),
+            Trouble::TooWide => format!("Ship extends more than {} blocks from the wheel. Place bollards where the ship touches the dock.", hull::REACH),
+            Trouble::TwoHelms => "This ship has more than one Ship's Wheel. Remove the extra one.".to_string(),
         })?;
         if found.len() < 2 {
-            return Err("§7This wheel steers nothing yet. Build a ship onto it.".into());
+            return Err("§7This wheel isn't attached to a ship yet. Build a hull around it.".into());
         }
         if found.iter().any(|(c, _)| !server::is_loaded(helm.offset(c[0], c[1], c[2]))) {
-            return Err("Part of the ship is too far away.".into());
+            return Err("Part of the ship is in unloaded chunks.".into());
         }
         let uuid = server::get_player(who).map(|p| p.uuid).unwrap_or_default();
         if found.iter().any(|(c, _)| !claims::player(&uuid, helm.offset(c[0], c[1], c[2]))) {
@@ -260,9 +260,9 @@ impl Tidewright {
             let hull = Hull::of(plan.blocks.iter().cloned());
             let mut about = report(&hull, &Rig::of(&hull), &plan.power);
             if plan.left > 0 {
-                about += &format!("\n§6{} blocks touch her only at an edge and will stay behind.§r Join them side to side.", plan.left);
+                about += &format!("\n§6{} blocks only touch diagonally and will be left behind.§r Connect them face-to-face.", plan.left);
             }
-            let form = Form::menu("Ready to cast off?", &about).button("Cast off").button("Name her").button("Not yet");
+            let form = Form::menu("Ready to cast off?", &about).button("Cast Off").button("Name Ship").button("Cancel");
             if let Ok(f) = panels::show_form(&p, &form) {
                 self.forms.insert(f, Asked::CastOff(plan.helm));
             }
@@ -290,7 +290,7 @@ impl Tidewright {
             let places: Vec<BlockPos> = plan.blocks.iter().map(|(c, _)| middle.offset(c[0], c[1], c[2])).collect();
             match server::lift_structure(&places, middle) {
                 Ok(id) => self.cast_off(plan, id),
-                Err(e) => p.send_message(&format!("§cShe does not come loose: {e}")),
+                Err(e) => p.send_message(&format!("§cFailed to launch ship: {e}")),
             }
             return;
         }
@@ -304,7 +304,7 @@ impl Tidewright {
     fn cast_off(&mut self, plan: Plan, entity: i32) {
         let p = server::get_player(plan.who);
         let key = berth_key(&plan.helm);
-        let name = storage::get(&key).unwrap_or_else(|| p.as_ref().map_or("A nameless ship".into(), |p| format!("{}'s ship", p.name)));
+        let name = storage::get(&key).unwrap_or_else(|| p.as_ref().map_or("Unnamed Ship".into(), |p| format!("{}'s Ship", p.name)));
         let known = Saved { name, power: plan.power, ..Saved::default() };
         let Some(mut ship) = Ship::take_on(entity, Some(known)) else {
             warn!("a ship was lost as she cast off");
@@ -330,8 +330,8 @@ impl Tidewright {
             ship.take_helm(p);
             did(&p.uuid, "cast_off", 1);
             advancements::cast_off(p, &ship);
-            let dives = if ship.rig.dives() { ", jump rises, sprint dives" } else { "" };
-            p.send_message(&format!("§3Cast off! §7Forward and back drive her, left and right turn her{dives}. Sneak to let go of the wheel, use it to take it again, and use it while you steer to dock."));
+            let dives = if ship.rig.dives() { ", Jump to ascend, Sprint to dive" } else { "" };
+            p.send_message(&format!("§3Cast off! §7Move forward/back to throttle, left/right to steer{dives}. Sneak to leave the wheel; right-click it to take control or open the helm menu."));
         }
         server::play_sound("minecraft:item.armor.equip_leather", ship.location(), 1.0, 0.6, None);
         server::play_sound("minecraft:ambient.underwater.exit", ship.location(), 1.0, 0.8, None);
@@ -364,10 +364,10 @@ impl Tidewright {
         let at = spots
             .map(|o| sea::Motion { pos: std::array::from_fn(|n| near(s.m.pos[n]) + o[n]), yaw: square, ..Default::default() })
             .find(fits)
-            .ok_or("There is no room for her here. Docking turns her square to the world, so she needs some space round her.")?;
+            .ok_or("Not enough room to dock here. Docking aligns the ship to the block grid, so make sure there is clear space around the hull.")?;
         let uuid = who.and_then(server::get_player).map(|p| p.uuid).unwrap_or_default();
         if s.hull.blocks.keys().any(|c| !claims::player(&uuid, world(&at, c))) {
-            return Err("This is somebody else's land. Whose it is must let you build there.".into());
+            return Err("This area is claimed by someone else. You need build permission from the owner.".into());
         }
         let crew: Vec<(i32, Location)> = server::online_players()
             .iter()
@@ -423,7 +423,7 @@ impl Tidewright {
         };
         if !done {
             self.stay(l.entity);
-            return tell("§cSomething is in her way. Try it a little further off.");
+            return tell("§cSomething is blocking the dock area. Move a little further away and try again.");
         }
         let Some(i) = self.ships.iter().position(|s| s.id == l.entity) else { return };
         let ship = self.ships.remove(i);
@@ -455,7 +455,7 @@ impl Tidewright {
             did(&p.uuid, "docked", 1);
             advancements::give(&p, "docked");
         }
-        tell(&format!("§3{} is docked. §7She is blocks again: build on her as you like.", ship.name));
+        tell(&format!("§3{} docked. §7It is now solid blocks again and ready to edit.", ship.name));
     }
 
     // ---------- the sea ----------
@@ -620,19 +620,19 @@ impl Tidewright {
         if id(state) == blocks::HELM {
             if s.pilot == Some(p.id) {
                 let ship = s.uuid.clone();
-                let form = Form::menu(&s.name, &report(&s.hull, &s.rig, &s.power)).button("Dock here").button("Rename").button("Carry on");
+                let form = Form::menu(&s.name, &report(&s.hull, &s.rig, &s.power)).button("Dock Here").button("Rename").button("Close");
                 if let Ok(f) = panels::show_form(p, &form) {
                     self.forms.insert(f, Asked::Aboard(ship));
                 }
             } else if !p.has_permission(SAIL) {
                 p.send_message(NO_SAIL);
             } else if s.has_crew(self.tick) {
-                p.send_action_bar("§7Her crew has the wheel.");
+                p.send_action_bar("§7The crew is currently at the wheel.");
             } else if s.pilot.is_some() {
-                p.send_action_bar("§7Someone else has the wheel.");
+                p.send_action_bar("§7Someone else is already at the wheel.");
             } else {
                 s.take_helm(p);
-                p.send_action_bar("§3You have the wheel. §7Sneak to let go, use it again to dock.");
+                p.send_action_bar("§3Steering ship. §7Sneak to release the wheel, or right-click it to dock.");
             }
             return;
         }
@@ -644,7 +644,11 @@ impl Tidewright {
                     server::take_item(p.id, &with, 1);
                 }
                 let left = s.holes.len();
-                p.send_action_bar(&if left == 0 { "§aShe is whole again.".to_string() } else { format!("§6{left} holes left") });
+                p.send_action_bar(&if left == 0 {
+                    "§aHull fully repaired.".to_string()
+                } else {
+                    format!("§6{left} hull {} remaining", if left == 1 { "breach" } else { "breaches" })
+                });
                 return;
             }
         }
@@ -683,7 +687,7 @@ impl Tidewright {
         if blocks::is_burner(state) {
             let item = p.held_item.as_ref().map(|i| i.id.clone()).unwrap_or_default();
             if s.power.fuel < 0.0 || !s.power.needs_fuel() {
-                return p.send_action_bar("§7This burner needs nothing.");
+                return p.send_action_bar("§7This burner doesn't need fuel.");
             }
             match power::fuel(&item) {
                 Some(worth) if p.game_mode == GameMode::Creative || server::take_item(p.id, &item, 1) > 0 => {
@@ -694,7 +698,7 @@ impl Tidewright {
                 _ => {}
             }
             let left = (s.power.fuel / s.power.burners.max(1) as f64 / 20.0) as u64;
-            return p.send_action_bar(&format!("§6Fuel for {}:{:02} at full speed", left / 60, left % 60));
+            return p.send_action_bar(&format!("§6Fuel remaining: {}:{:02} at full speed", left / 60, left % 60));
         }
         if let Some(st) = ship::station(state) {
             if let Err(e) = server::open_workstation(p.id, st) {
@@ -712,7 +716,7 @@ impl Tidewright {
                     let l = s.spot(at.map(|v| v as f64));
                     let near = |o: Player| o.location.dimension == l.dimension && (o.location.x - l.x).hypot(o.location.z - l.z).hypot(o.location.y - l.y) < REACH;
                     if server::get_player(other).is_some_and(near) {
-                        return p.send_action_bar("§7Someone is at this chest.");
+                        return p.send_action_bar("§7Someone else is already using this chest.");
                     }
                     // (What they moved in it is written down already.)
                     self.chests.remove(&other);
@@ -761,7 +765,7 @@ impl Tidewright {
     }
 
     fn ask_name(&mut self, p: &Player, was: &str, about: Asked) {
-        let f = Form::input("Name the ship").text("Name", "The Patient Otter", was).submit("Paint it on");
+        let f = Form::input("Name Ship").text("Name", "The Sea Otter", was).submit("Save");
         if let Ok(f) = panels::show_form(p, &f) {
             self.forms.insert(f, about);
         }
@@ -786,7 +790,7 @@ impl Tidewright {
                 Ok(id) => self.cast_off(plan, id),
                 Err(_) => {
                     if let Some(p) = server::get_player(plan.who) {
-                        p.send_message(&format!("§cShe does not come loose: {}", rest.trim_start_matches("! ")));
+                        p.send_message(&format!("§cFailed to launch ship: {}", rest.trim_start_matches("! ")));
                     }
                 }
             },
@@ -816,10 +820,10 @@ impl Plugin for Tidewright {
 
     fn enable() -> Result<Self, String> {
         worlds::storage(&["ship/", "berth/", "aboard/"]);
-        permission::declare(SAIL, "Cast off, steer and dock ships", 0)?;
-        permission::declare(GIVE, "Get Tidewright's parts with /vessel give", 2)?;
+        permission::declare(SAIL, "Launch, steer, and dock ships", 0)?;
+        permission::declare(GIVE, "Receive Tidewright parts with /vessel give", 2)?;
         Command::new("vessel")
-            .description("Tidewright: how your ship is doing, or dock her")
+            .description("Inspect, rename, or dock your ship")
             .usage("/vessel [info|dock|name <name>|list|give]")
             .register()?;
         server::schedule(1, 1);
@@ -1055,9 +1059,9 @@ impl Plugin for Tidewright {
         let all = |me: &Self| {
             for s in &me.ships {
                 let p = s.m.pos;
-                server::reply(&format!("§e{}§7: {} blocks at {:.1} {:.1} {:.1}, turned {:.0}{}", s.name, s.hull.blocks.len(), p[0], p[1], p[2], s.m.yaw, if s.awake { "" } else { " (nobody near)" }));
+                server::reply(&format!("§e{}§7: {} blocks at {:.1}, {:.1}, {:.1} (yaw {:.0}°){}", s.name, s.hull.blocks.len(), p[0], p[1], p[2], s.m.yaw, if s.awake { "" } else { " (idle)" }));
             }
-            server::reply(&format!("§7{} ships at sea in the loaded world", me.ships.len()));
+            server::reply(&format!("§7{} active ships in loaded chunks", me.ships.len()));
         };
         let CommandSender::Player(p) = sender else {
             all(self);
@@ -1073,7 +1077,7 @@ impl Plugin for Tidewright {
                         server::reply(&t);
                     }
                 }
-                None => server::reply("§7You are not on a ship. Build one onto a Ship's Wheel and use it."),
+                None => server::reply("§7You're not aboard a ship. Build a hull around a Ship's Wheel and right-click it."),
             },
             Some("dock") => match steering {
                 Some(i) => {
@@ -1081,16 +1085,16 @@ impl Plugin for Tidewright {
                         server::reply(&format!("§c{e}"));
                     }
                 }
-                None => server::reply("§cOnly whoever has the wheel can dock a ship."),
+                None => server::reply("§cYou must be at the wheel to dock the ship."),
             },
             Some("name") if args.len() > 1 => match steering {
                 Some(i) => self.rename(i, &args[1..].join(" ")),
-                None => server::reply("§cOnly whoever has the wheel can name a ship."),
+                None => server::reply("§cYou must be at the wheel to rename the ship."),
             },
             Some("list") if p.op_level >= 2 => all(self),
             Some("give") => {
                 if !p.has_permission(GIVE) {
-                    server::reply("§cYou may not hand out parts (that takes the permission tidewright.give).");
+                    server::reply("§cYou don't have permission to spawn ship parts (requires tidewright.give).");
                     return Outcome::Allow;
                 }
                 for (item, n) in [
@@ -1110,7 +1114,7 @@ impl Plugin for Tidewright {
                 ] {
                     let _ = p.give(&format!("tidewright:{item}"), n);
                 }
-                server::reply("§3Everything for a first ship. §7Put the wheel on a hull and use it.");
+                server::reply("§3Ship parts added to your inventory. §7Place the Ship's Wheel on a hull and right-click it to launch.");
             }
             Some(_) => return Outcome::Cancel,
         }

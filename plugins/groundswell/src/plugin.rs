@@ -1179,7 +1179,7 @@ impl Plugin for Groundswell {
 
     fn enable() -> Result<Self, String> {
         let config = config::read(&flint_plugin::config_text(config::DEFAULT)).map_err(|e| format!("config.toml: {e}"))?;
-        Command::new("waves").description("See the sea move, or don't").usage("/waves [on|off]").register()?;
+        Command::new("waves").description("Toggle ocean waves").usage("/waves [on|off]").register()?;
         server::schedule(1, 1);
         server::publish(wind::ASK, "");
         info!("Groundswell is ready");
@@ -1342,7 +1342,7 @@ impl Plugin for Groundswell {
 
     fn on_command(&mut self, sender: CommandSender, _command: String, args: Vec<String>) -> Outcome {
         let CommandSender::Player(p) = sender else {
-            server::reply("Only players see waves.");
+            server::reply("Only players can use /waves.");
             return Outcome::Allow;
         };
         let on = match args.first().map(String::as_str) {
@@ -1350,20 +1350,20 @@ impl Plugin for Groundswell {
             Some("off") => false,
             None => self.off.contains(&p.uuid),
             _ => {
-                server::reply("§c/waves [on|off]");
+                server::reply("§cUsage: /waves [on|off]");
                 return Outcome::Allow;
             }
         };
         if on {
             self.off.remove(&p.uuid);
             storage::delete(&off_key(&p.uuid));
-            server::reply("You see waves on the sea.");
+            server::reply("§aOcean waves enabled.");
         } else {
             if let Err(e) = storage::set(&off_key(&p.uuid), "1") {
                 warn!("{} has the waves off only until they leave: {e}", p.name);
             }
             self.off.insert(p.uuid);
-            server::reply("The sea is flat for you. /waves on brings the waves back.");
+            server::reply("§7Ocean waves disabled. Use §f/waves on§7 to turn them back on.");
         }
         Outcome::Allow
     }

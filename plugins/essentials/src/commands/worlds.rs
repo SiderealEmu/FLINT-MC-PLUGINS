@@ -9,7 +9,7 @@ use flint_plugin::prelude::*;
 
 fn set_time(ctx: &Ctx, t: u32, what: &str) -> Res {
     server::set_time_of_day(t);
-    ctx.say(format!("§6It is {what} now"));
+    ctx.say(format!("§6Time set to {what}"));
     Ok(())
 }
 
@@ -82,8 +82,8 @@ pub fn ptime(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         let ticks = |t: u32| if still { t } else { (t + 24000 - server::time_of_day() % 24000) % 24000 };
         server::set_player_time(p.id, time.map(|t| PlayerTime { ticks: ticks(t), moving: !still }));
         let what = match time {
-            None => "You see the world's own time again".into(),
-            Some(t) => format!("For you it is {:02}:{:02} now{}", (t / 1000 + 6) % 24, t % 1000 * 60 / 1000, if still { ", and stays so" } else { "" }),
+            None => "Player time reset to server time".into(),
+            Some(t) => format!("Player time set to {:02}:{:02}{}", (t / 1000 + 6) % 24, t % 1000 * 60 / 1000, if still { " (locked)" } else { "" }),
         };
         own_sky(e, ctx, &p, &what);
     }
@@ -92,10 +92,10 @@ pub fn ptime(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 pub fn pweather(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let (w, what) = match a.first().ok_or(Fail::Usage)?.to_lowercase().as_str() {
-        "sun" | "clear" => (Some(Weather::Clear), "For you the sky is clear"),
-        "rain" => (Some(Weather::Rain), "For you it rains"),
-        "storm" | "thunder" => (Some(Weather::Thunder), "For you there is a storm"),
-        "reset" | "off" => (None, "You see the world's own weather again"),
+        "sun" | "clear" => (Some(Weather::Clear), "Player weather set to clear"),
+        "rain" => (Some(Weather::Rain), "Player weather set to rain"),
+        "storm" | "thunder" => (Some(Weather::Thunder), "Player weather set to thunder"),
+        "reset" | "off" => (None, "Player weather reset to server weather"),
         _ => return Err(Fail::Usage),
     };
     for p in e.targets(ctx, a.get(1), "pweather")? {
@@ -113,15 +113,15 @@ fn weather(ctx: &Ctx, w: Weather, a: &[String], what: &str) -> Res {
 }
 
 pub fn sun(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    weather(ctx, Weather::Clear, a, "The sky is clear")
+    weather(ctx, Weather::Clear, a, "Weather set to clear")
 }
 
 pub fn rain(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    weather(ctx, Weather::Rain, a, "It rains")
+    weather(ctx, Weather::Rain, a, "Weather set to rain")
 }
 
 pub fn storm(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
-    weather(ctx, Weather::Thunder, a, "A storm comes up")
+    weather(ctx, Weather::Thunder, a, "Weather set to thunder")
 }
 
 pub fn lightning(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
@@ -129,11 +129,11 @@ pub fn lightning(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         Some(n) => {
             let p = e.target(ctx, n)?;
             server::strike_lightning(p.location, false);
-            ctx.say(format!("§6Struck {}", e.display(&p)));
+            ctx.say(format!("§6Struck {} with lightning", e.display(&p)));
         }
         None => {
             let p = ctx.me()?;
-            let hit = target(&p.location, p.sneaking, 160.0).ok_or("You are not looking at a block")?;
+            let hit = target(&p.location, p.sneaking, 160.0).ok_or("No target block in range")?;
             server::strike_lightning(hit.pos.center(), false);
         }
     }
@@ -146,14 +146,14 @@ pub const TREE_NAMES: &[&str] = &[
 
 fn grow(ctx: &Ctx, feature: &str) -> Res {
     let p = ctx.me()?;
-    let hit = target(&p.location, p.sneaking, 160.0).ok_or("You are not looking at a block")?;
+    let hit = target(&p.location, p.sneaking, 160.0).ok_or("No target block in range")?;
     let b = hit.pos;
     let out = server::run_command(&format!("execute in {} run place feature minecraft:{feature} {} {} {}", dim_id(b.dimension), b.x, b.y + 1, b.z));
     if out.iter().any(|l| l.contains("Placed")) {
-        ctx.say("§6A tree grew");
+        ctx.say("§6Tree generated");
         Ok(())
     } else {
-        Err("It cannot grow there".into())
+        Err("Can't grow a tree there".into())
     }
 }
 
@@ -196,9 +196,9 @@ pub fn bigtree(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 pub fn break_block(_e: &mut Essentials, ctx: &Ctx, _a: &[String]) -> Res {
     let p = ctx.me()?;
-    let hit = target(&p.location, p.sneaking, 20.0).ok_or("You are not looking at a block")?;
+    let hit = target(&p.location, p.sneaking, 20.0).ok_or("No target block in range")?;
     if name(&hit.block) == "bedrock" && !ctx.may("protect.bypass") {
-        return Err("Not bedrock".into());
+        return Err("You can't break bedrock".into());
     }
     server::break_block(hit.pos, false);
     Ok(())
@@ -223,7 +223,7 @@ fn mob_data(kinds: &[&str], baby: bool, name: Option<&str>) -> String {
 
 pub fn spawnmob(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let typed = a.first().ok_or(Fail::Usage)?;
-    let kinds: Vec<&str> = typed.split(',').map(|k| items::entity(k).filter(|k| *k != "player").ok_or_else(|| Fail::from(format!("There is no mob called {k}")))).collect::<Res<_>>()?;
+    let kinds: Vec<&str> = typed.split(',').map(|k| items::entity(k).filter(|k| *k != "player").ok_or_else(|| Fail::from(format!("Unknown mob: {k}")))).collect::<Res<_>>()?;
     let (mut n, mut baby, mut called, mut at) = (1u32, false, None, None);
     for w in &a[1..] {
         if let Ok(v) = w.parse::<u32>() {
@@ -240,7 +240,7 @@ pub fn spawnmob(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         Some(l) => l,
         None => {
             let p = ctx.me()?;
-            let hit = target(&p.location, p.sneaking, 160.0).ok_or("You are not looking at a block")?;
+            let hit = target(&p.location, p.sneaking, 160.0).ok_or("No target block in range")?;
             Location { y: hit.pos.y as f64 + 1.0, ..hit.pos.center() }
         }
     };
@@ -255,12 +255,12 @@ pub fn spawnmob(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
 
 pub fn spawner(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?;
-    let kind = items::entity(a.first().ok_or(Fail::Usage)?).ok_or_else(|| format!("There is no mob called {}", a[0]))?;
-    let hit = target(&p.location, p.sneaking, 20.0).filter(|h| name(&h.block) == "spawner").ok_or("You are not looking at a spawner")?;
+    let kind = items::entity(a.first().ok_or(Fail::Usage)?).ok_or_else(|| format!("Unknown mob: {}", a[0]))?;
+    let hit = target(&p.location, p.sneaking, 20.0).filter(|h| name(&h.block) == "spawner").ok_or("You're not looking at a spawner")?;
     let delay = a.get(1).map(|d| d.parse::<i16>().ok().filter(|d| *d > 0).ok_or(Fail::Usage)).transpose()?;
     let delay = delay.map(|d| format!(",Delay:{d}s,MinSpawnDelay:{d}s,MaxSpawnDelay:{}s", d.saturating_mul(2))).unwrap_or_default();
     server::merge_block_data(hit.pos, &format!("{{SpawnData:{{entity:{{id:\"minecraft:{kind}\"}}}},SpawnPotentials:[]{delay}}}"))?;
-    ctx.say(format!("§6It spawns {} now", items::title(kind)));
+    ctx.say(format!("§6Spawner set to {}", items::title(kind)));
     Ok(())
 }
 
@@ -304,7 +304,7 @@ pub fn remove(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let group = if GROUPS.contains(&typed.as_str()) || matches!(typed.as_str(), "hostile" | "passive" | "items") {
         typed.as_str()
     } else {
-        items::entity(&typed).filter(|k| *k != "player").ok_or_else(|| format!("There is nothing called {typed}"))?
+        items::entity(&typed).filter(|k| *k != "player").ok_or_else(|| format!("Unknown entity or group: {typed}"))?
     };
     let radius = a.get(1).map(|r| r.parse::<f64>().ok().filter(|r| *r > 0.0).ok_or(Fail::Usage)).transpose()?;
     let all = match (&ctx.who, radius) {
@@ -329,7 +329,7 @@ pub fn remove(_e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
         }
         n += server::remove_entity(x.id) as usize;
     }
-    ctx.say(format!("§6Removed {n}{}", if kept > 0 { format!("; kept {} with a name or an owner", plural(kept, "mob")) } else { String::new() }));
+    ctx.say(format!("§6Removed {n}{}", if kept > 0 { format!(" (skipped {} named or tamed)", plural(kept, "mob")) } else { String::new() }));
     Ok(())
 }
 
@@ -345,15 +345,15 @@ pub fn editsign(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let p = ctx.me()?.clone();
     let hit = crate::world::look_at(&p.location, p.sneaking, 10.0, |b| name(b).ends_with("_sign") || !crate::world::passable(b))
         .filter(|h| name(&h.block).ends_with("_sign"))
-        .ok_or("You are not looking at a sign")?;
+        .ok_or("You're not looking at a sign")?;
     // Only a player who may build here may change what is written here.
     if !e.may_build(&p, &hit.block, true) {
         return Ok(());
     }
     if crate::signs::is_ours(e, hit.pos) && !ctx.may("signs.create") {
-        return Err("That sign does something; you may not change it".into());
+        return Err("You don't have permission to edit special signs".into());
     }
-    let data = server::block_data(hit.pos).ok_or("That sign cannot be read")?;
+    let data = server::block_data(hit.pos).ok_or("Couldn't read sign data")?;
     let mut lines = sign_lines(&data, "front_text");
     let line = |w: Option<&String>| w.and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=4).contains(n)).map(|n| n - 1).ok_or(Fail::Usage);
     match a.first().map(String::as_str) {
@@ -364,13 +364,13 @@ pub fn editsign(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
             if let Some(s) = e.session(&p.uuid) {
                 s.sign_copy = lines;
             }
-            ctx.say("§6Copied. Look at another sign and use §e/editsign paste");
+            ctx.say("§6Sign copied. Look at another sign and run §e/editsign paste");
             return Ok(());
         }
         Some("paste") => {
             let copy = e.session(&p.uuid).map(|s| s.sign_copy.clone()).unwrap_or_default();
             if copy.is_empty() {
-                return Err("Copy a sign first".into());
+                return Err("Copy a sign first with /editsign copy".into());
             }
             lines = copy;
         }
@@ -379,7 +379,7 @@ pub fn editsign(e: &mut Essentials, ctx: &Ctx, a: &[String]) -> Res {
     let written: Vec<String> = lines.iter().map(|l| quote(l)).collect();
     server::merge_block_data(hit.pos, &format!("{{front_text:{{messages:[{}]}}}}", written.join(",")))?;
     crate::signs::forget(e, hit.pos);
-    ctx.say("§6The sign changed");
+    ctx.say("§6Sign updated");
     Ok(())
 }
 

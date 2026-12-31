@@ -29,14 +29,14 @@ pub enum Special {
 impl Special {
     pub fn about(self) -> &'static str {
         match self {
-            Special::Dash => "Use: dash ahead and cut through everything.",
-            Special::Whirl(_) => "Use: whirl round and strike everything near.",
-            Special::Flurry => "Use: a storm of quick thrusts.",
-            Special::Slam => "Use: leap up and slam the ground.",
-            Special::Thrust => "Use: a long thrust that throws back a whole line.",
-            Special::Twirl => "Use: turn blows and arrows away, and push foes back.",
-            Special::Reap => "Use: drag everything close, and heal by what you strike.",
-            Special::Yank => "Use: pull whoever you look at to you.",
+            Special::Dash => "Use: Dash forward, slashing enemies in your path.",
+            Special::Whirl(_) => "Use: Spin and strike all nearby enemies.",
+            Special::Flurry => "Use: Unleash a rapid flurry of thrusts.",
+            Special::Slam => "Use: Leap and slam the ground with a shockwave.",
+            Special::Thrust => "Use: Lunge forward with a piercing, high-knockback thrust.",
+            Special::Twirl => "Use: Spin to deflect incoming damage and knock foes back.",
+            Special::Reap => "Use: Pull nearby enemies in and heal on hit.",
+            Special::Yank => "Use: Lash out and pull your target toward you.",
         }
     }
 }
@@ -98,35 +98,35 @@ macro_rules! kind {
 /// In the pattern: M the metal, S a stick, L leather, C a chain.
 #[rustfmt::skip]
 pub static KINDS: &[Kind] = &[
-    kind!("dagger", "Dagger", "Quick. Strikes from behind go deep.", Sword, 4.0, 2.8, (1.0, 0.2, 10.0), reach 2.6, arc 60.0, share 0.4, push 0.1,
+    kind!("dagger", "Dagger", "Fast strikes. Deals bonus backstab damage.", Sword, 4.0, 2.8, (1.0, 0.2, 10.0), reach 2.6, arc 60.0, share 0.4, push 0.1,
         Special::Dash, 80, None, (WHACK, 5), &["M", "S"]),
-    kind!("sickle", "Sickle", "Quick and round.", Sword, 5.0, 2.1, (1.2, 0.2, 10.0), reach 2.9, arc 100.0, share 0.5, push 0.15,
+    kind!("sickle", "Sickle", "Fast, curving slashes.", Sword, 5.0, 2.1, (1.2, 0.2, 10.0), reach 2.9, arc 100.0, share 0.5, push 0.15,
         Special::Whirl(1), 100, None, (WHACK, 6), &["MM", " M", "S "]),
-    kind!("katana", "Katana", "Swift cuts from both hands.", Sword, 6.5, 1.8, (1.6, 0.14, 5.0), reach 3.4, arc 110.0, share 0.5, push 0.2,
+    kind!("katana", "Katana", "Fast, fluid two-handed slashes.", Sword, 6.5, 1.8, (1.6, 0.14, 5.0), reach 3.4, arc 110.0, share 0.5, push 0.2,
         Special::Dash, 110, None, (WHACK, 7), &["  M", " M ", "S  "]),
-    kind!("claymore", "Claymore", "Slow, long and wide.", Sword, 10.5, 0.95, (2.0, 0.14, 0.0), reach 3.9, arc 150.0, share 0.75, push 0.45,
+    kind!("claymore", "Claymore", "Slow, heavy swings with wide reach.", Sword, 10.5, 0.95, (2.0, 0.14, 0.0), reach 3.9, arc 150.0, share 0.75, push 0.45,
         Special::Whirl(2), 160, SHOULDER, (WHACK, 13), &[" M ", "MMM", " S "]),
-    kind!("rapier", "Rapier", "Thrusts that go through more than one.", Sword, 5.5, 2.2, (1.6, 0.15, 60.0), reach 4.0, arc 22.0, share 0.8, push 0.1,
+    kind!("rapier", "Rapier", "Fast piercing thrusts that hit targets in a line.", Sword, 5.5, 2.2, (1.6, 0.15, 60.0), reach 4.0, arc 22.0, share 0.8, push 0.1,
         Special::Flurry, 110, None, (STAB, 7), &["  M", "LM ", "SL "]),
-    kind!("cutlass", "Cutlass", "Made for a crowd on a small deck.", Sword, 6.5, 1.7, (1.4, 0.17, 5.0), reach 3.1, arc 120.0, share 0.6, push 0.2,
+    kind!("cutlass", "Cutlass", "Agile slashing blade built for close quarters.", Sword, 6.5, 1.7, (1.4, 0.17, 5.0), reach 3.1, arc 120.0, share 0.6, push 0.2,
         Special::Flurry, 100, None, (WHACK, 7), &[" MM", " M ", "SL "]),
-    kind!("glaive", "Glaive", "A blade on a pole, for wide circles.", Sword, 7.5, 1.25, (2.4, 0.36, 12.0), reach 4.4, arc 140.0, share 0.65, push 0.3,
+    kind!("glaive", "Glaive", "Long-reach polearm with wide sweeping arcs.", Sword, 7.5, 1.25, (2.4, 0.36, 12.0), reach 4.4, arc 140.0, share 0.65, push 0.3,
         Special::Whirl(2), 150, POLE, (WHACK, 11), &[" MM", " SM", "S  "]),
-    kind!("halberd", "Halberd", "Keeps them at a distance, a whole line of them.", Axe, 9.0, 1.05, (2.7, 0.34, 62.0), reach 5.0, arc 26.0, share 0.8, push 0.5,
+    kind!("halberd", "Halberd", "Long-range piercing polearm. Breaks shields.", Axe, 9.0, 1.05, (2.7, 0.34, 62.0), reach 5.0, arc 26.0, share 0.8, push 0.5,
         Special::Thrust, 130, SPEAR, (STAB, 12), &["MMM", " SM", "S  "]),
-    kind!("battlestaff", "Battlestaff", "Quick on both sides, and pushes hard.", Sword, 5.5, 1.9, (2.1, 0.45, 8.0), reach 3.8, arc 130.0, share 0.6, push 0.75,
+    kind!("battlestaff", "Battlestaff", "Fast sweeping strikes with heavy knockback.", Sword, 5.5, 1.9, (2.1, 0.45, 8.0), reach 3.8, arc 130.0, share 0.6, push 0.75,
         Special::Twirl, 180, POLE, (WHACK, 8), &["  M", " S ", "M  "]),
-    kind!("doubleaxe", "Double Axe", "Heavy on both edges. Breaks shields.", Axe, 11.5, 0.85, (2.1, 0.2, 0.0), reach 3.5, arc 140.0, share 0.7, push 0.4,
+    kind!("doubleaxe", "Double Axe", "Heavy two-handed axe. Breaks shields.", Axe, 11.5, 0.85, (2.1, 0.2, 0.0), reach 3.5, arc 140.0, share 0.7, push 0.4,
         Special::Whirl(2), 170, SHOULDER, (WHACK, 13), &["MMM", "MSM", " S "]),
-    kind!("greathammer", "Great Hammer", "The heaviest there is. The third blow shakes the ground.", Axe, 13.5, 0.7, (2.2, 0.18, 0.0), reach 3.4, arc 90.0, share 0.8, push 0.7,
+    kind!("greathammer", "Great Hammer", "Massive impact. Third combo hit creates a shockwave.", Axe, 13.5, 0.7, (2.2, 0.18, 0.0), reach 3.4, arc 90.0, share 0.8, push 0.7,
         Special::Slam, 200, SHOULDER, (WHACK, 16), &["MMM", "MMM", " S "]),
-    kind!("flail", "Flail", "Swings far. The third blow stuns.", Axe, 8.5, 1.15, (1.7, 0.18, 0.0), reach 3.9, arc 90.0, share 0.6, push 0.35,
+    kind!("flail", "Flail", "Wide swinging reach. Third combo hit stuns targets.", Axe, 8.5, 1.15, (1.7, 0.18, 0.0), reach 3.9, arc 90.0, share 0.6, push 0.35,
         Special::Whirl(2), 150, None, (WHACK, 11), &[" CM", " SC", "S  "]),
-    kind!("claws", "Claws", "The quickest there are, up close.", Sword, 3.5, 3.6, (1.0, 0.2, 65.0), reach 2.5, arc 70.0, share 0.5, push 0.05,
+    kind!("claws", "Claws", "Blistering attack speed at close range.", Sword, 3.5, 3.6, (1.0, 0.2, 65.0), reach 2.5, arc 70.0, share 0.5, push 0.05,
         Special::Flurry, 90, None, (STAB, 5), &["MMM", "LLL"]),
-    kind!("scythe", "Scythe", "The widest cut of all.", Sword, 8.5, 1.0, (2.6, 0.3, 0.0), reach 4.2, arc 180.0, share 0.8, push 0.15,
+    kind!("scythe", "Scythe", "Huge sweeping arc that hits everything in front.", Sword, 8.5, 1.0, (2.6, 0.3, 0.0), reach 4.2, arc 180.0, share 0.8, push 0.15,
         Special::Reap, 180, POLE, (WHACK, 13), &["MMM", "  S", " S "]),
-    kind!("whip", "Whip", "Reaches where nothing else does.", Sword, 5.0, 1.5, (2.0, 0.16, 30.0), reach 6.0, arc 24.0, share 0.7, push 0.0,
+    kind!("whip", "Whip", "Extreme reach with a narrow lash.", Sword, 5.0, 1.5, (2.0, 0.16, 30.0), reach 6.0, arc 24.0, share 0.7, push 0.0,
         Special::Yank, 100, None, (WHACK, 9), &["LLM", "L  ", "S  "]),
 ];
 
@@ -150,9 +150,9 @@ pub struct BowKind {
 
 /// In the pattern: S a stick, L leather, T string, I iron, X a crossbow, R redstone.
 pub static BOWS: &[BowKind] = &[
-    BowKind { id: "longbow", name: "Longbow", about: "Slow to draw. Its arrows fly far and hit hard.", pose: HeldPose::Bow, draw: 32, damage: 13.0, speed: 4.2, walk: 0.15, uses: 620, shots: (1, 0), recipe: &[" ST", "I T", " ST"] },
-    BowKind { id: "shortbow", name: "Shortbow", about: "Drawn in no time, also on the run.", pose: HeldPose::Bow, draw: 9, damage: 5.0, speed: 2.6, walk: 0.75, uses: 520, shots: (1, 0), recipe: &["ST", "LT", "ST"] },
-    BowKind { id: "repeater", name: "Repeater", about: "Pull it once, and three bolts follow each other.", pose: HeldPose::Crossbow, draw: 26, damage: 6.5, speed: 3.2, walk: 0.35, uses: 560, shots: (3, 10), recipe: &["IRI", "TXT", " S "] },
+    BowKind { id: "longbow", name: "Longbow", about: "Slow draw, high velocity, and heavy damage.", pose: HeldPose::Bow, draw: 32, damage: 13.0, speed: 4.2, walk: 0.15, uses: 620, shots: (1, 0), recipe: &[" ST", "I T", " ST"] },
+    BowKind { id: "shortbow", name: "Shortbow", about: "Rapid draw with high mobility while aiming.", pose: HeldPose::Bow, draw: 9, damage: 5.0, speed: 2.6, walk: 0.75, uses: 520, shots: (1, 0), recipe: &["ST", "LT", "ST"] },
+    BowKind { id: "repeater", name: "Repeater", about: "Fires a 3-bolt burst on a full draw.", pose: HeldPose::Crossbow, draw: 26, damage: 6.5, speed: 3.2, walk: 0.35, uses: 560, shots: (3, 10), recipe: &["IRI", "TXT", " S "] },
 ];
 
 pub struct Tier {
@@ -232,42 +232,42 @@ macro_rules! famous {
 
 #[rustfmt::skip]
 pub static FAMOUS: &[Famous] = famous! {
-    "moonfang" "dagger" "Moonfang", Perk::Backstab(2.4), "Strikes from behind do more than twice as much.", "It is only sharp when nobody looks.";
-    "adderkiss" "dagger" "Adderkiss", Perk::Venom, "Poisons whom it strikes.", "One is enough.";
-    "last_harvest" "sickle" "Last Harvest", Perk::Leech(0.15), "Gives you back some of what it takes.", "The field was never meant to be reaped.";
-    "rimehook" "sickle" "Rimehook", Perk::Frost, "Slows whom it strikes.", "Cut from a lake that never thawed.";
-    "windcutter" "katana" "Windcutter", Perk::Swift, "Every blow makes you faster.", "You hear it after it was there.";
-    "crimson_dusk" "katana" "Crimson Dusk", Perk::Wrath, "Stronger the more you are hurt.", "Its owner never sheathed it twice.";
-    "kingsgrave" "claymore" "Kingsgrave", Perk::Execute, "Much stronger against the nearly beaten.", "Three crowns, one edge.";
-    "cinderbrand" "claymore" "Cinderbrand", Perk::Fire, "Sets alight whom it strikes.", "The cracks are what it is made of.";
-    "winters_needle" "rapier" "Winter's Needle", Perk::Frost, "Slows whom it strikes.", "Sewn through the longest night.";
-    "duelists_regret" "rapier" "Duelist's Regret", Perk::Echo, "Now and then a second thrust follows by itself.", "He always had to have the last word.";
-    "saltbite" "cutlass" "Saltbite", Perk::Launch, "Its third blow throws foes up.", "The sea never lets go for long.";
-    "captains_share" "cutlass" "Captain's Share", Perk::Fortune, "The fallen leave emeralds.", "Half for the captain. The other half, too.";
-    "stormtongue" "glaive" "Stormtongue", Perk::Storm, "Its third blow leaps on as lightning.", "It speaks once, and loudly.";
-    "leaf_fall" "glaive" "Leaf Fall", Perk::Swift, "Every blow makes you faster.", "One turn for every autumn.";
-    "gatewarden" "halberd" "Gatewarden", Perk::Guard, "Its third blow makes you hard to hurt.", "The gate fell long after the walls.";
-    "skypiercer" "halberd" "Skypiercer", Perk::Launch, "Its third blow throws foes up.", "There was a hole in the clouds for a week.";
-    "old_oak" "battlestaff" "Old Oak's Patience", Perk::Root, "Its third blow roots foes to the ground.", "It still grows, in spring.";
-    "monsoon_pole" "battlestaff" "Monsoon Pole", Perk::Storm, "Its third blow leaps on as lightning.", "Smells of rain.";
-    "red_thunder" "doubleaxe" "Red Thunder", Perk::Storm, "Its third blow leaps on as lightning.", "Count the seconds. There are none.";
-    "hearthsplitter" "doubleaxe" "Hearthsplitter", Perk::Fire, "Sets alight whom it strikes.", "It was a very cold winter.";
-    "worldtamer" "greathammer" "Worldtamer", Perk::Tremor, "Its third blow shakes the ground far around.", "The mountain said no. Once.";
-    "anvil_of_the_deep" "greathammer" "Anvil of the Deep", Perk::Void, "Its third blow pulls everything together.", "Everything falls towards it, a little.";
-    "widows_bell" "flail" "Widow's Bell", Perk::Stun, "Its third blow stuns for longer.", "It tolls for whoever is in front.";
-    "sunken_star" "flail" "Sunken Star", Perk::Radiance, "Whoever falls to it heals all of you.", "It fell into the sea and went on shining.";
-    "badgers_grudge" "claws" "Badger's Grudge", Perk::Wrath, "Stronger the more you are hurt.", "Do not reach into the hole.";
-    "stormtalons" "claws" "Stormtalons", Perk::Storm, "Its third blow leaps on as lightning.", "The bird was as large as the storm.";
-    "pale_gardener" "scythe" "Pale Gardener", Perk::Leech(0.12), "Gives you back some of what it takes.", "The roses came up by themselves.";
-    "nightmower" "scythe" "Nightmower", Perk::Void, "Its third blow pulls everything together.", "It leaves no stars standing.";
-    "viperlash" "whip" "Viperlash", Perk::Venom, "Poisons whom it strikes.", "It was asleep when they made it.";
-    "emberlash" "whip" "Emberlash", Perk::Fire, "Sets alight whom it strikes.", "Do not coil it round your arm.";
-    "farewell" "longbow" "Farewell", Perk::Execute, "Much stronger against the nearly beaten.", "Seen from very far away.";
-    "frostwhistle" "longbow" "Frostwhistle", Perk::Frost, "Its arrows slow whom they hit.", "Two notes: the string, and the ice.";
-    "swarmcaller" "shortbow" "Swarmcaller", Perk::Fan(5), "Five arrows for one.", "They fly out and never quite agree.";
-    "sparrow" "shortbow" "Sparrow", Perk::Swift, "Every hit makes you faster.", "Small, brown, and gone.";
-    "hailmaker" "repeater" "Hailmaker", Perk::Rapid(6), "Six bolts from one pull, and cold ones.", "The forecast was wrong.";
-    "thunderbox" "repeater" "Thunderbox", Perk::Burst, "Its bolts burst where they hit.", "Not to be opened. Not to be dropped.";
+    "moonfang" "dagger" "Moonfang", Perk::Backstab(2.4), "Backstabs deal more than double damage.", "Only sharp when no one's looking.";
+    "adderkiss" "dagger" "Adderkiss", Perk::Venom, "Poisons enemies on hit.", "One scratch is enough.";
+    "last_harvest" "sickle" "Last Harvest", Perk::Leech(0.15), "Restores health from damage dealt.", "Reaps more than grain.";
+    "rimehook" "sickle" "Rimehook", Perk::Frost, "Chills and slows enemies on hit.", "Cut from a frozen lake that never thawed.";
+    "windcutter" "katana" "Windcutter", Perk::Swift, "Grants a burst of speed on hit.", "You hear the wind only after it passes.";
+    "crimson_dusk" "katana" "Crimson Dusk", Perk::Wrath, "Deals more damage the lower your health.", "Its first owner never sheathed it twice.";
+    "kingsgrave" "claymore" "Kingsgrave", Perk::Execute, "Deals heavy bonus damage to low-health targets.", "Three crowns, one edge.";
+    "cinderbrand" "claymore" "Cinderbrand", Perk::Fire, "Ignites enemies on hit.", "Held together by glowing slag.";
+    "winters_needle" "rapier" "Winter's Needle", Perk::Frost, "Chills and slows enemies on hit.", "Forged in the dead of winter.";
+    "duelists_regret" "rapier" "Duelist's Regret", Perk::Echo, "Chance to trigger a follow-up strike.", "He always had to have the last word.";
+    "saltbite" "cutlass" "Saltbite", Perk::Launch, "Third combo hit launches enemies upward.", "The sea never lets go for long.";
+    "captains_share" "cutlass" "Captain's Share", Perk::Fortune, "Slain enemies have a chance to drop emeralds.", "Half for the captain. The other half, too.";
+    "stormtongue" "glaive" "Stormtongue", Perk::Storm, "Third combo hit chains lightning to nearby foes.", "Speaks once, and loudly.";
+    "leaf_fall" "glaive" "Leaf Fall", Perk::Swift, "Grants a burst of speed on hit.", "Light as autumn wind.";
+    "gatewarden" "halberd" "Gatewarden", Perk::Guard, "Third combo hit grants temporary Resistance.", "The gate outlasted the walls.";
+    "skypiercer" "halberd" "Skypiercer", Perk::Launch, "Third combo hit launches enemies upward.", "Punched a hole straight through the clouds.";
+    "old_oak" "battlestaff" "Old Oak's Patience", Perk::Root, "Third combo hit roots enemies in place.", "Still sprouts leaves in spring.";
+    "monsoon_pole" "battlestaff" "Monsoon Pole", Perk::Storm, "Third combo hit chains lightning to nearby foes.", "Smells like coming rain.";
+    "red_thunder" "doubleaxe" "Red Thunder", Perk::Storm, "Third combo hit chains lightning to nearby foes.", "Flash and thunder at the same instant.";
+    "hearthsplitter" "doubleaxe" "Hearthsplitter", Perk::Fire, "Ignites enemies on hit.", "Cut from a bitterly cold winter.";
+    "worldtamer" "greathammer" "Worldtamer", Perk::Tremor, "Third combo hit sends out a massive shockwave.", "Even the mountain gave way.";
+    "anvil_of_the_deep" "greathammer" "Anvil of the Deep", Perk::Void, "Third combo hit pulls nearby enemies inward.", "Heavy enough to bend what's around it.";
+    "widows_bell" "flail" "Widow's Bell", Perk::Stun, "Third combo hit stuns enemies for longer.", "Tolls for whoever stands in front.";
+    "sunken_star" "flail" "Sunken Star", Perk::Radiance, "Kills heal you and nearby allies.", "Fell into the sea and kept on burning.";
+    "badgers_grudge" "claws" "Badger's Grudge", Perk::Wrath, "Deals more damage the lower your health.", "Don't reach into the burrow.";
+    "stormtalons" "claws" "Stormtalons", Perk::Storm, "Third combo hit chains lightning to nearby foes.", "From a bird as big as the storm.";
+    "pale_gardener" "scythe" "Pale Gardener", Perk::Leech(0.12), "Restores health from damage dealt.", "Prunes what outstays its welcome.";
+    "nightmower" "scythe" "Nightmower", Perk::Void, "Third combo hit pulls nearby enemies inward.", "Reaps the dark itself.";
+    "viperlash" "whip" "Viperlash", Perk::Venom, "Poisons enemies on hit.", "Coiled and waiting to strike.";
+    "emberlash" "whip" "Emberlash", Perk::Fire, "Ignites enemies on hit.", "Don't wrap it around your arm.";
+    "farewell" "longbow" "Farewell", Perk::Execute, "Deals heavy bonus damage to low-health targets.", "A parting shot from far away.";
+    "frostwhistle" "longbow" "Frostwhistle", Perk::Frost, "Arrows chill and slow targets on hit.", "Two notes: the string, and the ice.";
+    "swarmcaller" "shortbow" "Swarmcaller", Perk::Fan(5), "Fires a fan of 5 arrows at once.", "Five arrows, five different minds.";
+    "sparrow" "shortbow" "Sparrow", Perk::Swift, "Grants a burst of speed on hit.", "Small, quick, and gone.";
+    "hailmaker" "repeater" "Hailmaker", Perk::Rapid(6), "Fires a 6-bolt chilling burst.", "The forecast was wrong.";
+    "thunderbox" "repeater" "Thunderbox", Perk::Burst, "Fires explosive bolts.", "Do not open. Do not drop.";
 };
 
 /// What an item of ours is.

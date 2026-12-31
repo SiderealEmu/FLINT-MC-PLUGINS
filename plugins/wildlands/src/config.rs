@@ -25,17 +25,17 @@ impl Choice {
     }
 }
 
-pub const DEFAULT: &str = r#"# Wildlands settings. They are read when the server starts, and shape land made from then on.
-# Land that is there already stays as it is.
+pub const DEFAULT: &str = r#"# Wildlands settings. Loaded on server startup; affects newly generated chunks only.
+# Existing chunks remain unchanged.
 
-# Biomes you don't want, separated by commas: off = "volcanic_peaks, spider_den"
-# /wildlands list shows every name. Where one would lie, the vanilla biome most like it does.
+# Comma-separated list of biomes to disable, e.g. off = "volcanic_peaks, spider_den"
+# Use /wildlands list to see all biome IDs. Disabled biomes fall back to their closest vanilla equivalent.
 off = ""
 
-# The ten cave biomes. false: only vanilla's caves.
+# Enable the 10 custom cave biomes. Set to false for vanilla caves only.
 caves = true
 
-# The sea biomes of the plugin Fathoms, where that is installed too.
+# Enable Fathoms ocean biomes when the Fathoms plugin is also installed.
 fathoms = true
 "#;
 

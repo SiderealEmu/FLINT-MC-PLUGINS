@@ -5,34 +5,34 @@ use serde::Deserialize;
 
 pub const FILE: &str = "/config.toml";
 
-pub const DEFAULT: &str = r#"# Emberdeep. /emberdeep reload reads this again, except for [world].
+pub const DEFAULT: &str = r#"# Emberdeep configuration. Run /emberdeep reload to apply changes ([world] requires a restart).
 
 [world]
-# The new land is made where nobody has been yet; chunks that exist stay as they are.
-# Changes here need a server restart.
-# false: only the monsters, bosses and gear, in the Nether as it was.
+# Custom Nether generation applies to newly generated chunks; existing chunks are unchanged.
+# Changes in [world] require a server restart.
+# Set to false to keep the vanilla Nether while still enabling elites, bosses, and gear.
 new_nether = true
-# true: 192 blocks high instead of 128. Bedrock games show nothing above 128, so leave
-# this off when Bedrock players visit.
+# Set to true for a 192-block-tall Nether instead of 128. Bedrock clients cannot render above
+# Y=128 in the Nether, so keep this false if Bedrock players join.
 tall = false
 
 [monsters]
-# How many of the monsters in the new biomes are the stronger kind (0.0 to 1.0).
+# Chance for eligible mobs in Emberdeep biomes to spawn as elites (0.0 to 1.0).
 elite_chance = 0.08
-# Multiplies their health and damage.
+# Multiplier for elite health and damage.
 strength = 1.0
 
 [bosses]
-# Multiplies their health and damage.
+# Multiplier for boss health and damage.
 strength = 1.0
-# How much more health for each player beyond the first (0.5: half as much again).
+# Extra boss health multiplier per additional player beyond the first (0.5 = +50% each).
 health_per_player = 0.5
-# Tell everyone when a boss falls.
+# Broadcast a server-wide message when a boss is defeated.
 announce = true
 
 [players]
-# Show a biome's name when a player finds it for the first time (with the Biome Titles
-# plugin, that one shows them, by its own settings).
+# Show a title when discovering a biome for the first time (if Biome Titles is installed,
+# it handles display using its own settings).
 biome_titles = true
 "#;
 

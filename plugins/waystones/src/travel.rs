@@ -288,31 +288,31 @@ impl Waystones {
     fn refusal(&self, player: &Player, dest: &Dest, via: &Via) -> Option<String> {
         let admin = player.has_permission("waystones.admin");
         if player.health <= 0.0 {
-            return Some("You are dead".into());
+            return Some("You can't teleport while dead".into());
         }
         if !player.has_permission("waystones.use") {
-            return Some("You may not use waystones here".into());
+            return Some("You don't have permission to use waystones".into());
         }
         if let Dest::Point(id) = dest {
             match self.store.points.get(id) {
-                None => return Some("That stone is gone".into()),
-                Some(p) if p.packed => return Some(format!("{} has been taken down", p.name)),
+                None => return Some("That waystone no longer exists".into()),
+                Some(p) if p.packed => return Some(format!("{} is currently packed up", p.name)),
                 Some(p) if !admin && !self.store.may_use(p, &player.uuid) => return Some(format!("{} is private", p.name)),
                 _ => {}
             }
         }
         let Some(at) = self.dest_at(player, dest) else {
             return Some(match dest {
-                Dest::Player(_) => "They are not on the server".into(),
-                _ => "That place is lost".into(),
+                Dest::Player(_) => "That player is offline".into(),
+                _ => "Destination no longer exists".into(),
             });
         };
         let (from, to) = (dim_code(player.location.dimension), dim_code(at.dimension));
         if from != to && !self.config.cross_dimension {
-            return Some("Stones do not reach other dimensions here".into());
+            return Some("Cross-dimension travel is disabled".into());
         }
         if let Some(d) = [from, to].into_iter().find(|d| self.config.blocked.contains(d)) {
-            return Some(format!("Nobody can travel to or from {}§c here", dim_name(d)));
+            return Some(format!("Waystone travel is disabled in {}§c", dim_name(d)));
         }
         let ready = match via {
             Via::WarpStone => self.stone_ready.get(&player.uuid),
@@ -320,11 +320,11 @@ impl Waystones {
             _ => None,
         };
         if let Some(wait) = ready.and_then(|t| t.checked_sub(self.tick)).filter(|w| *w > 0) {
-            return Some(format!("It needs {} more seconds", wait.div_ceil(20)));
+            return Some(format!("On cooldown for {}s", wait.div_ceil(20)));
         }
         if let Some((item, mark)) = via.item() {
             if crate::plugin::find_item(player.id, item, mark).is_none() {
-                return Some("You no longer hold what you need for that".into());
+                return Some("Required item is no longer in your inventory".into());
             }
         }
         if *via != Via::PortalScroll {
@@ -332,7 +332,7 @@ impl Waystones {
             if price > 0 {
                 let have = self.purse(player);
                 if have < price {
-                    return Some(format!("That costs {}, and you have {}", self.price_text(price), if have == 0 { "none".into() } else { self.price_text(have) }));
+                    return Some(format!("Costs {}, but you only have {}", self.price_text(price), if have == 0 { "0".into() } else { self.price_text(have) }));
                 }
             }
         }
@@ -370,7 +370,7 @@ impl Waystones {
             let moved = (p.location.x - c.start.x).hypot(p.location.z - c.start.z) > 0.8 || p.location.dimension != c.start.dimension;
             if moved && self.config.cancel_on_move {
                 self.charging.remove(&id);
-                p.send_action_bar("§cYou moved: the trip is off");
+                p.send_action_bar("§cTeleport cancelled — you moved.");
                 continue;
             }
             c.left -= 1;
@@ -426,7 +426,7 @@ impl Waystones {
             player.send_message("§7Your warp stone crumbles to dust.");
             return;
         }
-        let mut worn = data::put(ItemStack::new(content::WARP_STONE, 1), &[("ws_uses", left)]).lore(&format!("§7{left} of {all} trips left"));
+        let mut worn = data::put(ItemStack::new(content::WARP_STONE, 1), &[("ws_uses", left)]).lore(&format!("§7{left}/{all} uses remaining"));
         worn.name = stack.name;
         let _ = server::set_slot(player.id, slot, Some(&worn));
     }
