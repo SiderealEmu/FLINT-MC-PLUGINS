@@ -288,16 +288,7 @@ fn at_home(seal: BlockPos, foe: usize) -> bool {
         return true;
     }
     let Some(place) = crate::list::PLACES.iter().find(|p| p.boss == Some(FOES[foe].id)) else { return false };
-    let at = seal.center();
-    let ask = format!(
-        "execute in {} positioned {:.1} {:.1} {:.1} if predicate {{type:\"minecraft:location_check\",predicate:{{structures:\"lastlight:{}\"}}}}",
-        seal.dimension.id(),
-        at.x,
-        at.y,
-        at.z,
-        place.id
-    );
-    server::run_command(&ask).iter().any(|l| l.contains("passed"))
+    server::structures_at(seal).iter().any(|s| s.in_piece && s.id.strip_prefix("lastlight:") == Some(place.id))
 }
 
 impl Fight {

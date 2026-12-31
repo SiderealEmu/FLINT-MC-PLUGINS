@@ -177,21 +177,38 @@ fn today() -> u64 {
     server::game_time() / 24000
 }
 
-/// The place of the world a point is in, asked of the game itself: whether any of these is there.
+/// Whether a point is in one of these places of the world, as the game has them. `#..` is a family of places.
 fn inside(at: &Location, ids: &[&str]) -> bool {
-    if ids.is_empty() {
-        return false;
+    let here: Vec<String> = server::structures_at(at.block()).into_iter().filter(|s| s.in_piece).map(|s| s.id).collect();
+    if here.iter().any(|h| ids.contains(&h.as_str())) {
+        return true;
     }
-    let list: Vec<String> = ids.iter().map(|i| format!("\"{i}\"")).collect();
+    // (Hardly ever is anybody in a place.)
+    !here.is_empty() && ids.iter().filter(|i| i.starts_with('#')).any(|tag| in_family(at, &here, tag))
+}
+
+/// The same for a family of places, which only a command knows. That makes land that ticks on several cores wait
+/// for each other, and somebody may live in a village, so what is learned of a place is kept.
+fn in_family(at: &Location, here: &[String], tag: &str) -> bool {
+    thread_local!(static KNOWN: std::cell::RefCell<HashMap<(String, String), bool>> = Default::default());
+    let of = |h: &String| (h.clone(), tag.to_string());
+    let known: Vec<Option<bool>> = KNOWN.with_borrow(|k| here.iter().map(|h| k.get(&of(h)).copied()).collect());
+    if known.contains(&Some(true)) || known.iter().all(Option::is_some) {
+        return known.contains(&Some(true));
+    }
     let ask = format!(
-        "execute in {} positioned {:.1} {:.1} {:.1} if predicate {{type:\"minecraft:location_check\",predicate:{{structures:[{}]}}}}",
+        "execute in {} positioned {:.1} {:.1} {:.1} if predicate {{type:\"minecraft:location_check\",predicate:{{structures:[\"{tag}\"]}}}}",
         at.dimension.id(),
         at.x,
         at.y,
         at.z,
-        list.join(",")
     );
-    server::run_command(&ask).iter().any(|l| l.contains("passed"))
+    let there = server::run_command(&ask).iter().any(|l| l.contains("passed"));
+    // (Of two places in one it does not say which.)
+    if let [one] = here {
+        KNOWN.with_borrow_mut(|k| k.insert(of(one), there));
+    }
+    there
 }
 
 fn give(p: &Player, id: &str, mut n: u32) {

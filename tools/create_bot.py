@@ -350,6 +350,12 @@ def main():
     use_until(47, fy, z, 4, "andesite_alloy")
     op.pump(5.0)
     expect(passed(op, f"if block 49 {fy} {z} create:andesite_casing"), f"the deployer applies alloy to the log ({info(op, 47, fy, z)})")
+    # By hand it does so with items that are not Create's too: a copper ingot makes copper casing.
+    op.run(f"setblock 43 {fy} {z} stripped_oak_log", 0.3)
+    give_held("minecraft:copper_ingot", 2)
+    op.use_on(43, fy, z, 5)
+    op.pump(0.5)
+    expect(passed(op, f"if block 43 {fy} {z} create:copper_casing"), "a copper ingot turns a stripped log into copper casing")
 
     # 17. A deployer facing down over a depot polishes rose quartz with sand paper (in reach
     # of where the bot stands for 16).
@@ -1850,7 +1856,7 @@ def main():
     op.run(f"setblock 114 {fy + 1} {zc} create:chain_conveyor", 0.4)
     joined = "".join(op.run(f"create chain 110 {fy + 1} {zc} 114 {fy + 1} {zc}", 0.8))
     far = "".join(op.run(f"create info 114 {fy + 1} {zc}", 0.4))
-    expect("Joined" in joined and "RPM" in far and " 0 RPM" not in far, f"chains join the conveyors and the far one turns ({joined} / {far})")
+    expect("Connected" in joined and "RPM" in far and " 0 RPM" not in far, f"chains join the conveyors and the far one turns ({joined} / {far})")
     op.run(f"setblock 110 {fy + 1} {zc + 2} create:package_frogport")
     op.run(f"setblock 114 {fy} {zc + 2} minecraft:chest")
     op.run(f"setblock 114 {fy + 1} {zc + 2} create:package_frogport", 0.4)
@@ -2387,7 +2393,7 @@ def main():
             break
     op.run("clear CreateOp", 0.3)
     op.run(f"create station 238 {fy} {zt + 1} apart", 0.8)
-    expect("written" in w and "a train is here" in there, f"a schedule item sends the train to Kappa ({w}, {there})")
+    expect("updated" in w and "a train is here" in there, f"a schedule item sends the train to Kappa ({w}, {there})")
 
     # 98. A schedule stop that waits for a redstone signal: the train stays at Lambda until
     # the station is powered, then goes on to Mu.
@@ -3027,7 +3033,7 @@ def main():
         op.send(26, javabot.vi(eid) + javabot.vi(0) + b"\x00" + b"\x00")
         op.pump(0.3)
     inv = "".join(op.run("data get entity CreateOp Inventory", 0.6))
-    expect("Blueprint makes 4 minecraft:stick" in r and "minecraft:stick" in inv and "oak_planks" not in inv, f"a crafting blueprint crafts sticks from planks ({r}, {inv[:200]})")
+    expect("Blueprint set to 4 minecraft:stick" in r and "minecraft:stick" in inv and "oak_planks" not in inv, f"a crafting blueprint crafts sticks from planks ({r}, {inv[:200]})")
     op.run("kill @e[type=item_frame]", 0.3)
 
     # 120. Creative pieces: a creative crate set to cobblestone feeds an extracting funnel

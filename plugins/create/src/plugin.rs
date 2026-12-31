@@ -1164,6 +1164,13 @@ impl Plugin for Create {
             .usage("/create [give|info [x y z]]")
             .register()?;
         server::hear_changes(&heard())?;
+        // Of all clicks only those with a thing of Create's, on a block of Create's (one of the two is enough) or
+        // with what makes a casing of a log do anything here, and only a placard is struck. The rest Flint need
+        // not send.
+        let with: Vec<&str> = std::iter::once("create:*").chain(crate::recipes::applied_items()).collect();
+        server::hear_with("on_interact", &with)?;
+        server::hear_on("on_interact", &["create:*"])?;
+        server::hear_on("on_block_hit", &[crate::gadgets::PLACARD])?;
         server::follow_blocks(&[crate::inv::HOPPER], false)?;
         server::schedule(1, 1);
         crate::rig::tell_tests();

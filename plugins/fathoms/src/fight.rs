@@ -165,16 +165,7 @@ fn at_home(bell: BlockPos, foe: usize) -> bool {
         return true;
     }
     let Some(place) = crate::list::PLACES.iter().find(|p| p.boss == Some(FOES[foe].id)) else { return false };
-    let at = bell.center();
-    let ask = format!(
-        "execute in {} positioned {:.1} {:.1} {:.1} if predicate {{type:\"minecraft:location_check\",predicate:{{structures:\"fathoms:{}\"}}}}",
-        bell.dimension.id(),
-        at.x,
-        at.y,
-        at.z,
-        place.id
-    );
-    server::run_command(&ask).iter().any(|l| l.contains("passed"))
+    server::structures_at(bell).iter().any(|s| s.in_piece && s.id.strip_prefix("fathoms:") == Some(place.id))
 }
 
 /// Where the Kraken lies: of the places around its bell, the ones where the ground is deepest.

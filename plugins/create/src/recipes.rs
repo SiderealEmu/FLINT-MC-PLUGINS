@@ -199,6 +199,14 @@ pub fn item_application(target: &str, held: &str) -> Option<&'static str> {
     data::ITEM_APPLICATION.iter().find(|(t, h, _)| t.contains(&target) && h.contains(&held)).map(|r| r.2)
 }
 
+/// The items of others that do something to blocks when they are used on them.
+pub fn applied_items() -> impl Iterator<Item = &'static str> {
+    let mut all: Vec<&str> = data::ITEM_APPLICATION.iter().flat_map(|r| r.1).copied().filter(|i| !i.starts_with("create:")).collect();
+    all.sort_unstable();
+    all.dedup();
+    all.into_iter()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,6 +221,8 @@ mod tests {
         // #minecraft:sand covers red sand too.
         assert_eq!(haunting("minecraft:red_sand").unwrap().results[0].item, "minecraft:soul_sand");
         assert_eq!(item_application("minecraft:stripped_oak_log", "create:andesite_alloy"), Some("create:andesite_casing"));
+        assert_eq!(item_application("minecraft:stripped_oak_log", "minecraft:copper_ingot"), Some("create:copper_casing"));
+        assert!(applied_items().any(|i| i == "minecraft:copper_ingot"));
     }
 
     #[test]

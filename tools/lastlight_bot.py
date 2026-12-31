@@ -111,7 +111,7 @@ def there(op, mob):
 
 def seal(op, name):
     r = " ".join(op.run(f"lastlight seal {name}", 0.3))
-    m = re.search(r"stands at (-?\d+) (-?\d+) (-?\d+)", r)
+    m = re.search(r"(?:stands|seal) at (-?\d+) (-?\d+) (-?\d+)", r)
     return tuple(map(int, m.groups())) if m else print(r)
 
 
@@ -146,7 +146,7 @@ def seals(op):
     op.seen.clear()
     op.use_on(*at, face=2)
     op.pump(0.4)
-    expect(raw(op, "awake here already"), "one at a time")
+    expect(raw(op, "already active here"), "one at a time")
     op.run("gamemode spectator @s", 0.1)
     op.pump(23)
     expect(not there(op, "lastlight:" + f["id"]), "a boss nobody fights goes back to sleep")
@@ -160,7 +160,7 @@ def seals(op):
     op.seen.clear()
     op.use_on(*at, face=2)
     op.pump(0.4)
-    expect(raw(op, "will be back in"), "after a win the seal sleeps for some days")
+    expect(raw(op, "will respawn in"), "after a win the seal sleeps for some days")
     # Flint tells the plugin where lodestones are: what it hears has to follow them as they come and go.
     x, y, z = at
     op.run("gamemode survival @s", 0.2)
@@ -174,7 +174,7 @@ def seals(op):
     op.seen.clear()
     op.use_on(*at, face=2)
     op.pump(0.4)
-    expect(raw(op, "will be back in"), "a seal that was gone and is back hears a touch again")
+    expect(raw(op, "will respawn in"), "a seal that was gone and is back hears a touch again")
     op.run("gamemode creative @s", 0.1)
     tough(op, False)
 
@@ -455,7 +455,7 @@ def gear(op):
     op.seen.clear()
     op.use_item(0, 0)
     op.pump(0.5)
-    expect(raw(op, "only knows the End"), "the star compass knows only the End")
+    expect(raw(op, "only works in the End"), "the star compass knows only the End")
     op.run(END + "run tp @s 1500.5 200 0.5", 2.5)
     op.seen.clear()
     op.pk.clear()
@@ -464,7 +464,7 @@ def gear(op):
     page = Page(op).look()
     expect("Wayfarer's Rest" in page.names() and "The Lost Vault" in page.names(), f"there it asks where to ({page.names()})")
     page.pick("Wayfarer's Rest")
-    expect(raw(op, "The needle looks for"), "a click chooses one")
+    expect(raw(op, "Tracking: "), "a click chooses one")
     op.pump(1.5)
     op.seen.clear()
     op.use_item(0, 0)
@@ -710,7 +710,7 @@ def halls(op, only=""):
         expect(near, f"and {boss} steps out beside it: seal {at}, boss {[round(p, 1) for p in pos]}")
         op.pump(12)
         pos = place_of(op, who)
-        expect(len(pos) == 3 and not raw(op, "not where it belongs") and op.health < 1000, f"and fights ({1000 - op.health:.0f} hurt, now at {[round(p, 1) for p in pos]})")
+        expect(len(pos) == 3 and not raw(op, "inactive here") and op.health < 1000, f"and fights ({1000 - op.health:.0f} hurt, now at {[round(p, 1) for p in pos]})")
         op.run("lastlight clear", 0.2)
         tough(op, False)
     op.run("attribute @s minecraft:gravity base set 0.08", 0.1)
