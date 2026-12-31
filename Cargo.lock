@@ -864,8 +864,9 @@ dependencies = [
 
 [[package]]
 name = "saga"
-version = "0.1.28"
+version = "0.1.29"
 dependencies = [
+ "claims",
  "crowd-now",
  "dims-now",
  "feats-now",

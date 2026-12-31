@@ -881,8 +881,14 @@ at = "hearth:lodge"
 until = "never"
 shift = [-2.6, 0.0, 2.6]
 things = [
-  "minecraft:moss_block*0.98 0 -0.45 0",
-  "minecraft:moss_block*0.98 1 -0.45 0",
+  "minecraft:moss_block*0.5 -0.25 0 -0.25",
+  "minecraft:moss_block*0.5 -0.25 0 0.25",
+  "minecraft:moss_block*0.5 0.25 0 -0.25",
+  "minecraft:moss_block*0.5 0.25 0 0.25",
+  "minecraft:moss_block*0.5 0.75 0 -0.25",
+  "minecraft:moss_block*0.5 0.75 0 0.25",
+  "minecraft:moss_block*0.5 1.25 0 -0.25",
+  "minecraft:moss_block*0.5 1.25 0 0.25",
   "minecraft:potted_cactus",
   "minecraft:potted_bamboo 1 0 0",
   "minecraft:potted_blue_orchid 0.5 0 0.6",

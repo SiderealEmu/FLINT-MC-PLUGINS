@@ -14,6 +14,11 @@ const SEEN: f64 = 56.0;
 const WALL: f64 = 14.0;
 /// How long a name takes to rise.
 const RISE: u64 = 70;
+/// Every how many seconds new snow is swept off.
+const SWEEP: u64 = 5;
+/// So far over the floor everything stands: Bedrock lights a block by where its entity is, and exactly
+/// on the floor that is on the edge of a dark block.
+const HAIR: f64 = 0.01;
 
 /// Something that should be there, for one player.
 pub struct Wanted {
@@ -184,6 +189,9 @@ impl Shows {
                 self.here.insert(k, t);
                 fresh = true;
             }
+            if fresh || second.is_multiple_of(SWEEP) {
+                sweep(&s, &at, &seen);
+            }
             self.stir(&s, &at, players.iter().filter(|p| seen.contains(&p.uuid)), &seen, second, fresh);
         }
         let now = server::current_tick();
@@ -214,6 +222,7 @@ impl Shows {
         let glow = if s.glow.is_empty() && !s.pages.is_empty() { "minecraft:wax_on" } else { &s.glow };
         if !glow.is_empty() {
             for p in near.clone() {
+                let glow = if p.edition == Edition::Bedrock { on_bedrock(glow) } else { glow };
                 let _ = server::spawn_particle(glow, at.offset(0.0, 1.1, 0.0), 3, Vec3::new(0.35, 0.3, 0.35), 0.0, Some(p.id));
             }
         }
@@ -237,6 +246,53 @@ impl Shows {
         }
         for (_, e) in self.rising.drain(..) {
             server::remove_entity(e);
+        }
+    }
+}
+
+/// Bedrock's own particles of these kinds take their colour from whatever block or item makes them, and are
+/// black when a plugin does.
+fn on_bedrock(glow: &str) -> &str {
+    if matches!(glow, "minecraft:wax_on" | "minecraft:note") { "minecraft:end_rod" } else { glow }
+}
+
+/// How large a thing is at its foot.
+fn width(id: &str) -> f64 {
+    if ["item:", "hung:", "model:"].iter().any(|k| id.starts_with(k)) {
+        return 0.6;
+    }
+    id.split_once('*').and_then(|(_, n)| n.parse().ok()).unwrap_or(1.0)
+}
+
+/// The blocks something this wide stands in, from its middle.
+fn under(l: &Location, wide: f64) -> Vec<BlockPos> {
+    // (What only touches the next block is not in it.)
+    let half = wide / 2.0 - 0.05;
+    let span = |v: f64| (v - half).floor() as i32..=(v + half).floor() as i32;
+    let y = l.y.floor() as i32;
+    span(l.x).flat_map(|x| span(l.z).map(move |z| l.dimension.block(x, y, z))).collect()
+}
+
+/// Sweeps the snow away from what stands on the ground. It would stand in it up to its knees, and
+/// Bedrock draws an entity black whose place is in a block of snow, however thin.
+fn sweep(s: &Show, at: &Location, seen: &[String]) {
+    let mut cells: Vec<BlockPos> = Vec::new();
+    for (id, [x, y, z]) in s.things.iter().filter_map(|l| thing(l)).filter(|t| t.1[1] < 1.0) {
+        cells.extend(under(&put(at, x, y + HAIR, z), width(id)));
+    }
+    if !s.wall.is_empty() && at.y.fract() == 0.0 {
+        let square = Location { yaw: (at.yaw / 90.0).round() * 90.0, ..*at };
+        let wide = slab_size(s).0;
+        for k in 0..wide {
+            cells.extend(under(&put(&square, k as f64 - (wide - 1) as f64 / 2.0, 0.0, 0.0), 1.0));
+        }
+    }
+    cells.sort_by_key(|c| (c.x, c.y, c.z));
+    cells.dedup();
+    for c in cells {
+        let snow = server::is_loaded(c) && crate::land::short(&server::get_block(c)) == "snow";
+        if snow && seen.iter().any(|p| claims::player(p, c)) {
+            let _ = server::set_block(c, "minecraft:air");
         }
     }
 }
@@ -315,7 +371,7 @@ fn build(s: &Show, mut at: Location, seen: &[String]) -> There {
     let mut own = Vec::new();
     let still = |l: Location| Location { yaw: 0.0, pitch: 0.0, ..l };
     for (id, [x, y, z]) in s.things.iter().filter_map(|l| thing(l)) {
-        let l = put(&at, x, y, z);
+        let l = put(&at, x, y + HAIR, z);
         if let Some(model) = id.strip_prefix("model:") {
             match server::spawn_model(model, l, ModelPose::new(0.0, at.yaw + 180.0)) {
                 Ok(id) => own.push(id),
@@ -400,6 +456,27 @@ mod tests {
         // Whoever stands to the west and looks east has the south on the right.
         let r = put(&at, 1.0, 0.0, 0.0);
         assert!((r.z - 1.0).abs() < 1e-6, "{r:?}");
+    }
+
+    #[test]
+    fn what_stands_between_blocks_is_in_all_of_them() {
+        let at = |x: f64, z: f64| Location::in_dimension(Dimension::Overworld, x, 65.01, z);
+        let cells = |l: Location, wide: f64| under(&l, wide).iter().map(|c| (c.x, c.y, c.z)).collect::<Vec<_>>();
+        assert_eq!(cells(at(2.5, -3.5), 1.0), [(2, 65, -4)]);
+        assert_eq!(cells(at(-2.5, -4.1), 1.0), [(-3, 65, -5), (-3, 65, -4)]);
+        assert_eq!(cells(at(2.5, 0.5), 0.6), [(2, 65, 0)]);
+        assert_eq!([width("minecraft:barrel[facing=up]*0.8"), width("minecraft:lectern"), width("item:minecraft:paper")], [0.8, 1.0, 0.6]);
+    }
+
+    #[test]
+    fn nothing_stands_in_the_floor() {
+        // (There Bedrock draws it black.)
+        for s in &crate::story::Story::load().unwrap().shows {
+            let hung = !s.wall.is_empty();
+            for (id, [_, y, _]) in s.things.iter().filter_map(|l| thing(l)) {
+                assert!(hung || y >= 0.0, "{}: {id} is {y} in the ground", s.id);
+            }
+        }
     }
 
     #[test]

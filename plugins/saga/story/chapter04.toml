@@ -258,7 +258,15 @@ at = "landmarks:sitting_colossus"
 until = "never"
 or = "site:keeper_ring"
 things = [
-  "minecraft:hay_block[axis=y] 0 -0.6 0",
+  "minecraft:hay_block[axis=y]*0.4 -0.4 0 -0.4",
+  "minecraft:hay_block[axis=y]*0.4 -0.4 0 0",
+  "minecraft:hay_block[axis=y]*0.4 -0.4 0 0.4",
+  "minecraft:hay_block[axis=y]*0.4 0 0 -0.4",
+  "minecraft:hay_block[axis=y]*0.4 0 0 0",
+  "minecraft:hay_block[axis=y]*0.4 0 0 0.4",
+  "minecraft:hay_block[axis=y]*0.4 0.4 0 -0.4",
+  "minecraft:hay_block[axis=y]*0.4 0.4 0 0",
+  "minecraft:hay_block[axis=y]*0.4 0.4 0 0.4",
   "minecraft:turtle_egg[eggs=3,hatch=0] 0 0.4 0",
 ]
 sound = ["minecraft:entity.parrot.ambient 0.6 1.6 7"]
