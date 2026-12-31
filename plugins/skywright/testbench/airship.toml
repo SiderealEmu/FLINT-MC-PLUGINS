@@ -71,3 +71,8 @@ answers = ["Yes", "Gaps while turning", "Missing blocks", "Wrong block scale or 
 name = "Landing"
 about = "Can you dock the airship on the ground intact?"
 answers = ["Yes", "Couldn't find room", "Missing blocks"]
+
+[[ask]]
+name = "Speed"
+about = "Does your game run well while you look at the airship in flight?"
+answers = ["Yes", "A little slower", "It lags"]
