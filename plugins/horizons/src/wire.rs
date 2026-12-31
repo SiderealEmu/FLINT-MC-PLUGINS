@@ -2,6 +2,8 @@
 //! channel `distant_horizons:msg`. Every message is the protocol's number, the message's number and
 //! its fields, all with the highest byte first. A text is its length in two bytes and UTF-8.
 
+use std::iter::once_with;
+
 pub const CHANNEL: &str = "distant_horizons:msg";
 pub const PROTOCOL: i16 = 17;
 
@@ -110,7 +112,11 @@ struct Writer(Vec<u8>);
 
 impl Writer {
     fn new(message: u16) -> Writer {
-        Writer(Vec::new()).u16(PROTOCOL as u16).u16(message)
+        Writer::with_room(message, 0)
+    }
+    /// The same, with room for so many bytes of fields.
+    fn with_room(message: u16, bytes: usize) -> Writer {
+        Writer(Vec::with_capacity(4 + bytes)).u16(PROTOCOL as u16).u16(message)
     }
     fn bytes(mut self, b: &[u8]) -> Self {
         self.0.extend_from_slice(b);
@@ -188,27 +194,21 @@ pub fn unchanged(request: i32) -> Vec<u8> {
 const PIECE: usize = 1_000_000;
 
 /// The land of a section: its pieces, then the answer that names them. `buffer` is any number not
-/// in use.
-pub fn land(request: i32, buffer: i32, land: &[u8]) -> Vec<Vec<u8>> {
-    let mut out = pieces(buffer, land);
+/// in use. (Each is written only when it is its turn, as they are large.)
+pub fn land(request: i32, buffer: i32, land: &[u8]) -> impl Iterator<Item = Vec<u8>> {
     // (No beacons.)
-    out.push(Writer::new(8).i32(request).flag(true).i32(buffer).i32(0).0);
-    out
+    pieces(buffer, land).chain(once_with(move || Writer::new(8).i32(request).flag(true).i32(buffer).i32(0).0))
 }
 
 /// The land of a section nobody asked for, because it changed. `level`: see `level_key`.
-pub fn news(level: &str, buffer: i32, land: &[u8]) -> Vec<Vec<u8>> {
-    let mut out = pieces(buffer, land);
-    out.push(Writer::new(9).text(level).i32(buffer).i32(0).0);
-    out
+pub fn news(level: &str, buffer: i32, land: &[u8]) -> impl Iterator<Item = Vec<u8>> {
+    pieces(buffer, land).chain(once_with(move || Writer::new(9).text(level).i32(buffer).i32(0).0))
 }
 
-fn pieces(buffer: i32, land: &[u8]) -> Vec<Vec<u8>> {
-    land
-        .chunks(PIECE)
+fn pieces(buffer: i32, land: &[u8]) -> impl Iterator<Item = Vec<u8>> {
+    land.chunks(PIECE)
         .enumerate()
-        .map(|(i, piece)| Writer::new(10).i32(buffer).i32(piece.len() as i32).bytes(piece).flag(i == 0).0)
-        .collect()
+        .map(move |(i, piece)| Writer::with_room(10, piece.len() + 9).i32(buffer).i32(piece.len() as i32).bytes(piece).flag(i == 0).0)
 }
 
 #[cfg(test)]
@@ -249,10 +249,11 @@ mod tests {
 
     #[test]
     fn land_goes_out_in_pieces() {
-        let parts = land(5, 77, &vec![1; PIECE + 10]);
+        let bytes = vec![1; PIECE + 10];
+        let parts: Vec<_> = land(5, 77, &bytes).collect();
         assert_eq!(parts.len(), 3);
         assert_eq!((parts[0].last(), parts[1].last()), (Some(&1), Some(&0)));
         assert_eq!(&parts[2], &[0, 17, 0, 8, 0, 0, 0, 5, 1, 0, 0, 0, 77, 0, 0, 0, 0]);
-        assert_eq!(news("w", 77, &[1])[1], [0, 17, 0, 9, 0, 1, b'w', 0, 0, 0, 77, 0, 0, 0, 0]);
+        assert_eq!(news("w", 77, &[1]).last().unwrap(), [0, 17, 0, 9, 0, 1, b'w', 0, 0, 0, 77, 0, 0, 0, 0]);
     }
 }

@@ -17,7 +17,9 @@ use changes::{Changes, World};
 use config::Config;
 use flint_plugin::prelude::*;
 use flint_plugin::storage;
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use wire::{No, Said, Section};
@@ -79,6 +81,14 @@ impl Client {
     }
 }
 
+/// What one job made: its sections lie in it as they came, since copying so much would take longer than
+/// all the rest of a look.
+struct Made {
+    bytes: Vec<u8>,
+    /// When one of them was sent last, by `Horizons::clock`. They are forgotten together.
+    used: Cell<u64>,
+}
+
 struct Horizons {
     config: Config,
     /// This server's world, for the client's saved maps.
@@ -91,13 +101,20 @@ struct Horizons {
     jobs: HashMap<u32, Place>,
     /// True: something changed there meanwhile, so what comes of it is out of date.
     making: HashMap<Place, bool>,
-    made: HashMap<Place, (u64, Rc<Vec<u8>>)>,
+    made: HashMap<Place, (Rc<Made>, Range<usize>)>,
     changes: Changes,
     /// How far this plugin has heard of changes in each world.
     heard: [u64; 3],
     looks: u32,
     /// For telling which of `made` was used last, and for numbering what is sent.
     clock: u64,
+}
+
+/// Say something to a player's Distant Horizons.
+fn say(player: i32, message: &[u8]) {
+    if let Err(e) = server::send_to_mod(player, wire::CHANNEL, message) {
+        flint_plugin::warn!("cannot answer Distant Horizons: {e}");
+    }
 }
 
 fn now() -> i64 {
@@ -154,12 +171,6 @@ fn make((world, job): Place) -> Result<Vec<u8>, String> {
 }
 
 impl Horizons {
-    fn say(&self, player: i32, message: &[u8]) {
-        if let Err(e) = server::send_to_mod(player, wire::CHANNEL, message) {
-            flint_plugin::warn!("cannot answer Distant Horizons: {e}");
-        }
-    }
-
     /// A client asks for a section. Some: why it does not get it.
     fn wanted(&mut self, p: &Player, request: i32, level: &str, section: Section, known: Option<i64>) -> Option<Vec<u8>> {
         let no = |no, why| Some(wire::refuse(request, no, why));
@@ -231,47 +242,47 @@ impl Horizons {
             let client = self.clients.get_mut(&id).unwrap();
             client.budget = (client.budget + each).min(each * 5);
             client.wants.sort_by(|a, b| far(&a.1).total_cmp(&far(&b.1)));
-            let mut messages = Vec::new();
             for (request, section) in std::mem::take(&mut client.wants) {
-                let made = self.made.get_mut(&(world, section));
+                let made = self.made.get(&(world, section));
                 if made.is_none() {
                     missing.push((far(&section), (world, job_of(section))));
                 }
-                let Some((used, land)) = made.filter(|_| client.budget > 0) else {
+                let Some((made, at)) = made.filter(|_| client.budget > 0) else {
                     client.wants.push((request, section));
                     continue;
                 };
+                let land = &made.bytes[at.clone()];
                 self.clock += 1;
-                *used = self.clock;
+                made.used.set(self.clock);
                 client.sends(land);
                 if section.level == wire::BLOCKS {
                     client.has.insert(section, lod::sum(land));
                 }
-                messages.extend(wire::land(request, self.clock as i32, land));
+                wire::land(request, self.clock as i32, land).for_each(|m| say(id, &m));
             }
             // (What it asked for comes first: what changed, it has an older picture of.)
             let away = |s: &&Section| s.reaches(p.location.x, p.location.z) > SEEN;
             let mut news: Vec<Section> = client.news.iter().filter(away).copied().collect();
             news.sort_by(|a, b| far(a).total_cmp(&far(b)));
             for section in news {
-                let Some((used, land)) = self.made.get_mut(&(world, section)) else {
+                let Some((made, at)) = self.made.get(&(world, section)) else {
                     missing.push((far(&section), (world, job_of(section))));
                     continue;
                 };
                 if client.budget <= 0 {
                     continue;
                 }
+                let land = &made.bytes[at.clone()];
                 client.news.remove(&section);
                 if client.has.insert(section, lod::sum(land)) == Some(lod::sum(land)) {
                     continue;
                 }
                 self.clock += 1;
-                *used = self.clock;
+                made.used.set(self.clock);
                 client.sends(land);
                 client.renewed += 1;
-                messages.extend(wire::news(&self.levels[world as usize], self.clock as i32, land));
+                wire::news(&self.levels[world as usize], self.clock as i32, land).for_each(|m| say(id, &m));
             }
-            messages.iter().for_each(|m| self.say(id, m));
         }
         missing.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, wanted) in missing {
@@ -335,20 +346,24 @@ impl Horizons {
     }
 
     /// Take in what a job made.
-    fn keep(&mut self, (world, job): Place, land: &[u8]) {
-        let mut rest = land;
+    fn keep(&mut self, (world, job): Place, bytes: Vec<u8>) {
+        self.clock += 1;
+        let made = Rc::new(Made { bytes, used: Cell::new(self.clock) });
+        let mut from = 0;
         for at in sections_of(job) {
-            let Some((n, more)) = rest.split_first_chunk::<4>() else { return };
-            let Some((section, more)) = more.split_at_checked(u32::from_le_bytes(*n) as usize) else { return };
-            self.clock += 1;
-            self.made.insert((world, at), (self.clock, Rc::new(section.to_vec())));
-            rest = more;
+            let Some(n) = made.bytes[from..].first_chunk::<4>() else { return };
+            let range = from + 4..from + 4 + u32::from_le_bytes(*n) as usize;
+            if range.end > made.bytes.len() {
+                return;
+            }
+            from = range.end;
+            self.made.insert((world, at), (made.clone(), range));
         }
         if self.made.len() > KEEP {
-            let mut used: Vec<u64> = self.made.values().map(|(used, _)| *used).collect();
+            let mut used: Vec<u64> = self.made.values().map(|(made, _)| made.used.get()).collect();
             used.sort();
             let oldest = used[used.len() - KEEP * 3 / 4];
-            self.made.retain(|_, (used, _)| *used >= oldest);
+            self.made.retain(|_, (made, _)| made.used.get() >= oldest);
         }
     }
 }
@@ -385,7 +400,7 @@ impl Plugin for Horizons {
         })
     }
 
-    fn on_mod_message(&mut self, player: Player, _channel: String, data: Vec<u8>) -> Outcome {
+    fn on_mod_message(&mut self, player: Player, _channel: String, data: Vec<u8>) {
         let answer = match wire::read(&data) {
             Ok(Said::WhichLevel(_)) => {
                 let id = dimension_id(player.location.dimension);
@@ -415,9 +430,8 @@ impl Plugin for Horizons {
             }
         };
         if let Some(answer) = answer {
-            self.say(player.id, &answer);
+            say(player.id, &answer);
         }
-        Outcome::Allow
     }
 
     fn on_command(&mut self, _sender: CommandSender, _command: String, _args: Vec<String>) -> Outcome {
@@ -436,7 +450,7 @@ impl Plugin for Horizons {
         Outcome::Allow
     }
 
-    fn on_timer(&mut self, _task: u32) -> Outcome {
+    fn on_timer(&mut self, _task: u32) {
         self.looks += 1;
         if self.looks % CHANGES == 0 {
             self.hear(false);
@@ -445,7 +459,6 @@ impl Plugin for Horizons {
             self.save();
         }
         self.go_on();
-        Outcome::Allow
     }
 
     fn disable(&mut self) {
@@ -453,9 +466,8 @@ impl Plugin for Horizons {
         self.save();
     }
 
-    fn on_quit(&mut self, player: Player) -> Outcome {
+    fn on_quit(&mut self, player: Player) {
         self.clients.remove(&player.id);
-        Outcome::Allow
     }
 
     fn run_job(_name: String, input: Vec<u8>) -> Result<Vec<u8>, String> {
@@ -464,13 +476,13 @@ impl Plugin for Horizons {
         make((*world, Section::unpack(i64::from_le_bytes(section))))
     }
 
-    fn on_job_done(&mut self, job: u32, _name: String, end: Result<Vec<u8>, String>) -> Outcome {
-        let Some(place) = self.jobs.remove(&job) else { return Outcome::Allow };
+    fn on_job_done(&mut self, job: u32, _name: String, end: Result<Vec<u8>, String>) {
+        let Some(place) = self.jobs.remove(&job) else { return };
         let out_of_date = self.making.remove(&place) == Some(true);
         match end {
             // (Whoever wants it still does, so it is made again.)
             Ok(_) if out_of_date => {}
-            Ok(land) => self.keep(place, &land),
+            Ok(land) => self.keep(place, land),
             Err(e) => {
                 // A Flint from before the Nether and the End could be seen from afar, or a flat world.
                 if e.contains("the land of this dimension") {
@@ -492,11 +504,10 @@ impl Plugin for Horizons {
                     })
                     .collect();
                 for (id, request) in refused {
-                    self.say(id, &wire::refuse(request, No::Never, "failed to generate LOD section"));
+                    say(id, &wire::refuse(request, No::Never, "failed to generate LOD section"));
                 }
             }
         }
-        Outcome::Allow
     }
 }
 

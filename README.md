@@ -87,8 +87,8 @@ Each plugin lands in `target/wasm32-wasip2/release/<name>.wasm`. Copy it into a 
 server's `plugins/` folder and restart the server (or `/plugins reload`).
 
 A Flint server only loads plugins built for its own plugin API version. The plugins here are
-built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `horizons` for 0.97, `groundswell` for 0.134, `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `heft` for 0.119, `torchlight` and `cumulus` for 0.113,
-`caldera` and `emberdeep` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `daybreak` for 0.147, `gravestones`, `pastimes` and `powderkeg` for 0.148, `threshold` for 0.152, `relish` for 0.155, `nightfall` for 0.158, and all with menus (those that use `panels`) for 0.156.
+built for 0.67 (the version of `flint-plugin` in `Cargo.lock`), `groundswell` for 0.134, `handiwork` for 0.111, `emotes` for 0.86, `embody` for 0.101, `heft` for 0.119, `torchlight` and `cumulus` for 0.113,
+`caldera` and `emberdeep` for 0.126, `earshot` for 0.130, `farsight` for 0.132, `seasons` for 0.128, `tempest` for 0.127, `daybreak` for 0.147, `gravestones`, `pastimes` and `powderkeg` for 0.148, `threshold` for 0.152, `relish` for 0.155, `horizons` for 0.157, `nightfall` for 0.158, and all with menus (those that use `panels`) for 0.156.
 
 `dims`, in `shared/`, is no plugin but a small library they share: it gives a data pack's dimension a number
 that a plugin can save. So is `titles`: it shows a plugin's title through `biometitles`. And

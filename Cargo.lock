@@ -359,14 +359,6 @@ dependencies = [
 
 [[package]]
 name = "flint-plugin"
-version = "0.97.0"
-source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=b8336f6d4e09c785bdf8d5203742a539546c23eb#b8336f6d4e09c785bdf8d5203742a539546c23eb"
-dependencies = [
- "wit-bindgen",
-]
-
-[[package]]
-name = "flint-plugin"
 version = "0.101.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=c278a653d6f1d95ef3fe5a8c3a45ef41f55019ae#c278a653d6f1d95ef3fe5a8c3a45ef41f55019ae"
 dependencies = [
@@ -481,6 +473,14 @@ dependencies = [
 name = "flint-plugin"
 version = "0.156.0"
 source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=fde3ac106e283612768903e2872da703ea672f61#fde3ac106e283612768903e2872da703ea672f61"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "flint-plugin"
+version = "0.157.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=2979d68bb7e0f02e5168866f680fc34730b3658d#2979d68bb7e0f02e5168866f680fc34730b3658d"
 dependencies = [
  "wit-bindgen",
 ]
@@ -602,9 +602,9 @@ dependencies = [
 
 [[package]]
 name = "horizons"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
- "flint-plugin 0.97.0",
+ "flint-plugin 0.157.0",
  "impact",
  "lz4_flex",
  "serde",
