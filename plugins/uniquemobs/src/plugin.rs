@@ -216,12 +216,16 @@ impl Plugin for UniqueMobs {
         u.find_heads();
         LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));
         server::publish(peril::ASK, "");
+        server::publish(peril::RED_ASK, "");
         Ok(u)
     }
 
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
         if topic == peril::TOPIC {
             self.peril.hear(&payload);
+        }
+        if topic == peril::RED {
+            self.peril.hear_red(&payload);
         }
         if topic == "testbench:tests?" {
             LOOK_TESTS.iter().for_each(|t| server::publish("testbench:test", t));

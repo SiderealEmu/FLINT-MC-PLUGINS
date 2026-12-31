@@ -1,0 +1,18 @@
+[package]
+name = "nightfall"
+version = "0.1.0"
+edition = "2024"
+description = "Nights that differ: bright under a full moon, pitch dark without one, and now and then a red moon that brings more and stronger monsters"
+authors = ["Flint MC plugins"]
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+flint-plugin = { git = "https://github.com/SiderealEmu/FLINT-MC", rev = "6f305079e7755c7f2c04f5218ca75cff08f1fce6" }
+impact = { path = "../../shared/impact" }
+peril = { path = "../../shared/peril" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }

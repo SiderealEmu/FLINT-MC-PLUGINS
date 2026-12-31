@@ -93,6 +93,7 @@ impl Plugin for Mobwright {
         m.read_files();
         server::publish("testbench:test", LOOK_TEST);
         server::publish(peril::ASK, "");
+        server::publish(peril::RED_ASK, "");
         m.listen();
         Ok(m)
     }
@@ -104,6 +105,9 @@ impl Plugin for Mobwright {
     fn on_message(&mut self, _from: String, topic: String, payload: String) -> Outcome {
         if topic == peril::TOPIC {
             self.peril.hear(&payload);
+        }
+        if topic == peril::RED {
+            self.peril.hear_red(&payload);
         }
         if topic == "testbench:tests?" {
             server::publish("testbench:test", LOOK_TEST);
@@ -337,6 +341,7 @@ impl Mobwright {
                 let time = match s.time.as_str() {
                     "day" => !night,
                     "night" => night,
+                    "red" => self.peril.is_red(),
                     _ => true,
                 };
                 let origin = server::spawn_location();

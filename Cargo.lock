@@ -486,6 +486,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "flint-plugin"
+version = "0.158.0"
+source = "git+https://github.com/SiderealEmu/FLINT-MC?rev=6f305079e7755c7f2c04f5218ca75cff08f1fce6#6f305079e7755c7f2c04f5218ca75cff08f1fce6"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -517,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "guide"
-version = "0.1.54"
+version = "0.1.55"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
@@ -737,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "mobwright"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flint-plugin 0.156.0",
  "impact",
@@ -750,6 +758,18 @@ dependencies = [
  "toml",
  "toml_edit",
  "worlds-now",
+]
+
+[[package]]
+name = "nightfall"
+version = "0.1.0"
+dependencies = [
+ "flint-plugin 0.158.0",
+ "impact",
+ "peril",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
@@ -1193,7 +1213,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "uniquemobs"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "feats",
  "flint-plugin 0.67.0",

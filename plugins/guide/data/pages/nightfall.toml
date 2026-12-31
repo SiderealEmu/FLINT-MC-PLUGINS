@@ -1,0 +1,19 @@
+name = "Nightfall"
+summary = "Nights that follow the moon, and dangerous red moons"
+about = """
+Makes every night different. A full moon lights up the land, a night without a moon is very dark, and on some full moons a red moon rises: monsters are stronger, and there are more of them.
+"""
+adds = [
+  "Brighter and darker nights that follow the moon's phases",
+  "Red moon nights with a red sky and a large red moon",
+  "More and stronger monsters under a red moon, with double experience and extra drops",
+]
+start = """
+Run /nightfall to see what tonight is like and when the next full moon comes.
+You can't sleep through a red moon, so have food, light, and a good weapon ready.
+"""
+owner = "Set how often red moons rise and how hard they are in plugins/nightfall/config.toml. Admins can try any night with /nightfall red, bright, dark or plain."
+[[open]]
+name = "Tonight"
+about = "What tonight is like"
+command = "nightfall"
