@@ -1265,7 +1265,7 @@ dependencies = [
 
 [[package]]
 name = "wilderkin"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "crowd-now",
  "feats-now",
