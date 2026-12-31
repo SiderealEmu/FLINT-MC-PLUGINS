@@ -141,9 +141,9 @@ def main():
     click(0, h, 0)
     op.pump(0.8)
     shown = dialog(op) or {}
-    expect("Most lift" in json.dumps(shown) and "Too heavy" not in json.dumps(shown), f"the helm says the ship can fly ({json.dumps(shown)[:420]})")
+    expect("Max lift" in json.dumps(shown) and "Too heavy" not in json.dumps(shown), f"the helm says the ship can fly ({json.dumps(shown)[:420]})")
     expect("cold" not in json.dumps(shown), "coal lit the ember box")
-    expect("Nothing drives" in json.dumps(shown), "it says the engine has no fuel")
+    expect("No propulsion" in json.dumps(shown), "it says the engine has no fuel")
     _, said = answer(1)
     expect(passed(f"if block 0 {h} 0 skywright:helm") and not ship(), "'Not yet' leaves her where she stands")
     click(-2, h, 1)
@@ -163,8 +163,8 @@ def main():
     items = count("@e[type=item]")
     what = " ".join(op.run("data get entity @e[type=item,limit=1] Item", 0.3)) if items else ""
     expect(items == 0, f"nothing dropped ({items} items {what})")
-    shells = count("@e[type=block_display,tag=skywright]")
-    expect(shells > 100, f"she is shown as {shells} block displays")
+    bodies, seats = count("@e[type=block_display,tag=!skywright]"), count("@e[type=block_display,tag=skywright]")
+    expect(1 <= bodies <= 3 and 1 <= seats <= 10, f"her blocks are in {bodies} structures, and {seats} with a seat by themselves")
     models = "@e[type=item_display,tag=skywright]"
     expect(count(models) == 4, f"each airscrew is a housing and its blades ({count(models)} models)")
     rides = " ".join(op.run(f"data get entity {NAME} RootVehicle.Entity.id", 0.3))
@@ -241,7 +241,7 @@ def main():
     expect(any("Docked" in t for t in said) and not ship(), f"she docks ({said})")
     hp = health()
     expect(hp == 20.0, f"flying and docking did her pilot no harm ({hp})")
-    left = count("@e[tag=skywright]")
+    left = count("@e[tag=skywright]") + count("@e[type=block_display]")
     expect(left == 0, f"no display is left behind ({left})")
     expect(count(models) == 0, "nor any airscrew's models")
     hx, hy, hz = low[1], None, low[3]
@@ -332,11 +332,17 @@ def main():
     op.pump(0.6)
     d_ = dialog(op) or {}
     expect("Weatherglass" in json.dumps(d_) and "Height" in json.dumps(d_), f"the weatherglass asks for a height ({json.dumps(d_)[:300]})")
-    acts = json.dumps(d_)
-    form = re.search(r'"form": "?(\d+)', acts)
-    names = re.findall(r'"key": "([^"]+)"', acts)
-    if form and len(names) == 2:
-        press(op, {"form": int(form.group(1)), names[0]: True, names[1]: float(goal)}, 0.8)
+
+    def choose(label):
+        """Presses what says this in the open menu."""
+        acts = (dialog(op) or {}).get("actions", [])
+        hit = next((a["action"]["payload"] for a in acts if re.match(re.escape(label) + r"(?!\d)", str(a.get("label", "")))), None)
+        expect(hit, f"the menu has {label} ({[a.get('label') for a in acts]})") if not hit else press(op, hit, 0.4)
+
+    # (The slider's lowest is -60, where the ground of this world ends.)
+    up = goal + 60
+    for label in ["Hold a height", "Height", "Min"] + ["+10"] * (up // 10) + ["+1"] * (up % 10) + ["Back", "Set it"]:
+        choose(label)
 
     def ferry():
         r = " ".join(op.run("ship list", 0.3))
@@ -395,7 +401,7 @@ def main():
     op.pump(1.0)
     d_, _ = answer(0)
     t = json.dumps(d_).replace("\\n", " ")  # wherever the lines break
-    expect("Wheels: 4" in t and "drives on her wheels" in t, f"the helm says what her wheels carry ({t[:300]})")
+    expect("Wheels: 4" in t and "will drive on Road Wheels" in t, f"the helm says what her wheels carry ({t[:300]})")
     op.pump(0.5)
 
     def cart():

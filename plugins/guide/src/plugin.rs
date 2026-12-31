@@ -20,8 +20,8 @@ macro_rules! icons {
 
 /// A picture for each plugin with a page of ours, and one for the others.
 /// `tools/gen_panel_icons.py` draws them.
-const ICONS: [(&str, &[u8]); 50] = icons![
-    "armsmaster" "biometitles" "broadside" "byways" "caldera" "compendium" "create" "daybreak" "earshot" "emberdeep" "embody" "emotes" "essentials" "farsight" "fathoms" "gravestones" "groundswell" "guide" "handiwork" "heft" "homegrown" "homestead" "horizons" "landmarks" "lastlight" "maps" "mobwright" "nightfall" "pangaea" "pastimes" "powderkeg" "regalia" "relish" "saga" "seasons" "skills" "skywright"
+const ICONS: [(&str, &[u8]); 51] = icons![
+    "armsmaster" "biometitles" "broadside" "byways" "caldera" "compendium" "create" "daybreak" "earshot" "emberdeep" "embody" "emotes" "essentials" "farsight" "fathoms" "gravestones" "groundswell" "guide" "handiwork" "heft" "homegrown" "homestead" "horizons" "landmarks" "lastlight" "maps" "mobwright" "nightfall" "pangaea" "pastimes" "powderkeg" "regalia" "relish" "saga" "seamless" "seasons" "skills" "skywright"
     "tempest" "testbench" "threshold" "tidewright" "tidy" "torchlight" "townsfolk" "uniquemobs" "waystones" "whatsit" "wilderkin" "wildlands" "other"
 ];
 
