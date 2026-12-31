@@ -4,7 +4,7 @@
 use crate::config::{self, Config};
 use crate::shape::{self, KINDS};
 use crate::sky::{self, CUBE};
-use crate::storms::{self, LOWER, Told};
+use crate::storms::{LOWER, Told};
 use flint_plugin::prelude::*;
 use flint_plugin::{config_text, warn};
 use std::collections::{HashMap, HashSet};
@@ -23,7 +23,7 @@ const LEASH: f64 = 40.0;
 /// entity whose own place is off the screen, so it has to be where the cloud is seen.)
 const NEAR: f64 = 64.0;
 /// Blocks a storm's clouds are shown further away than fair weather's: they are larger, and dark.
-const FURTHER: f64 = 120.0;
+const FURTHER: f64 = 256.0;
 /// How large a model is drawn: one of its sixteenths is a cube.
 const SIZE: f64 = CUBE * 16.0;
 /// About how tall a cloud is, in blocks.
@@ -67,6 +67,8 @@ struct Shown {
     due: u64,
     /// It has been put where it is a second time (see `show`).
     again: bool,
+    /// The `Wanted::step` it was last sent on with.
+    step: u32,
 }
 
 /// A cloud as it should be now.
@@ -78,6 +80,16 @@ struct Wanted {
     at: [f64; 3],
     /// The way it goes, in blocks a second, if it does.
     way: Option<[f64; 2]>,
+    /// Another number than before: it goes at another speed since.
+    step: u32,
+}
+
+impl Wanted {
+    /// Where it will be so many ticks from now.
+    fn then(&self, ticks: u64) -> [f64; 3] {
+        let [x, z] = self.way.unwrap_or_default().map(|v| v * ticks as f64 / 20.0);
+        [self.at[0] + x, self.at[1], self.at[2] + z]
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -98,6 +110,9 @@ pub struct Cumulus {
     off: HashSet<i32>,
     trial: HashMap<i32, Trial>,
     told: Told,
+    /// Which places near somebody have a cloud. That stays as it is while the place is in sight, however the
+    /// weather changes: none comes or goes in the middle of the sky.
+    fair: HashMap<(i32, i32), bool>,
 }
 
 /// The entity data that draws a cloud at a place, `ticks` from now.
@@ -133,30 +148,20 @@ impl Cumulus {
                 // (Fanned out, so that none hides another.)
                 let turn = (n as f64 - 2.5) * 0.32;
                 let at = [x + m.2 * turn.cos(), self.cfg.base, z + m.2 * turn.sin()];
-                Wanted { key: Key::Mark(n), model: format!("cumulus:{}", m.0), turns: 1, at, way: None }
+                Wanted { key: Key::Mark(n), model: format!("cumulus:{}", m.0), turns: 1, at, way: None, step: 0 }
             };
             return MARKS.iter().enumerate().map(mark).collect();
         }
         let l = &p.location;
         let wind = self.wind();
-        // Where Tempest is, it rains in its storms alone, whatever the game's own weather.
-        let own: Vec<storms::Storm> = match self.told.storms() {
-            Some(_) => Vec::new(),
-            None => match server::get_weather() {
-                Weather::Clear => Vec::new(),
-                w => vec![storms::everywhere(w == Weather::Thunder, self.drift, wind)],
-            },
-        };
-        let storms = self.told.storms().unwrap_or(&own);
-        // (Tempest's usual sky, 0.35, is the owner's.)
-        let cover = self.cfg.cover * self.told.wind().map_or(1.0, |w| (0.5 + w.1 / 0.7).min(1.4));
+        let storms = self.told.storms();
         let mut all: Vec<Wanted> = sky::places(l.x - self.drift[0], l.z - self.drift[1], self.cfg.reach)
             .filter_map(|place| {
-                let c = sky::cloud(place, cover)?;
+                let c = self.fair.get(&place)?.then(|| sky::cloud(place, 1.0))??;
                 let at = [c.x + self.drift[0], self.cfg.base + c.up, c.z + self.drift[1]];
                 // (What a storm covers is not seen from below, and is not white.)
-                let open = storms.iter().all(|s| s.over(at[0], at[2]) < 0.5);
-                open.then(|| Wanted { key: Key::Place(place.0, place.1), model: sky::model(c.kind, 0), turns: c.turns, at, way: Some(wind) })
+                let open = storms.iter().all(|s| !s.hides(at[0], at[2]));
+                open.then(|| Wanted { key: Key::Place(place.0, place.1), model: sky::model(c.kind, 0), turns: c.turns, at, way: Some(wind), step: 0 })
             })
             .collect();
         let shown = self.shown.get(&p.id);
@@ -167,11 +172,25 @@ impl Cumulus {
             turns: c.turns,
             at: [c.at[0], self.cfg.base - LOWER + c.at[1], c.at[2]],
             way: Some(c.way),
+            step: c.step,
         }));
         if let Some([x, z]) = trial.storm {
-            all.push(Wanted { key: Key::Storm, model: sky::model(shape::SHEETS - 1, 2), turns: 0, at: [x, self.cfg.base - 8.0, z], way: None });
+            all.push(Wanted { key: Key::Storm, model: sky::model(shape::SHEETS - 1, 2), turns: 0, at: [x, self.cfg.base - 8.0, z], way: None, step: 0 });
         }
         all
+    }
+
+    /// Which places round the players have fair weather's clouds.
+    fn judge(&mut self) {
+        // (Tempest's usual sky, 0.35, is the owner's.)
+        let cover = self.cfg.cover * self.told.wind().map_or(1.0, |w| (0.5 + w.1 / 0.7).min(1.4));
+        let mut fair = HashMap::with_capacity(self.fair.len());
+        for e in &self.told.eyes {
+            for place in sky::places(e[0] - self.drift[0], e[1] - self.drift[1], self.cfg.reach) {
+                fair.entry(place).or_insert_with(|| self.fair.get(&place).copied().unwrap_or_else(|| sky::cloud(place, cover).is_some()));
+            }
+        }
+        self.fair = fair;
     }
 
     fn put(&self, p: &Player, w: &Wanted, now: u64) -> Result<Shown, String> {
@@ -189,9 +208,9 @@ impl Cumulus {
         let entity = server::spawn_model(&w.model, anchor.clone(), ModelPose::new(0.0, w.turns as f32 * 90.0))?;
         server::set_seen_by(entity, Some(&[p.uuid.clone()]))?;
         server::set_saved(entity, false)?;
-        server::merge_entity_data(entity, &data(&anchor, w, w.at, 0))?;
+        server::merge_entity_data(entity, &data(&anchor, w, w.then(LOOK as u64), 0))?;
         // (It sets off once it has been drawn where it is now.)
-        Ok(Shown { entity, model: w.model.clone(), anchor, from: [l.x, l.z], due: if w.way.is_some() { now + LOOK as u64 } else { u64::MAX }, again: false })
+        Ok(Shown { entity, model: w.model.clone(), anchor, from: [l.x, l.z], due: if w.way.is_some() { now + LOOK as u64 } else { u64::MAX }, again: false, step: w.step })
     }
 
     fn show(&mut self, p: &Player, now: u64) {
@@ -202,15 +221,13 @@ impl Cumulus {
             let far = |s: &Shown| (s.from[0] - p.location.x).hypot(s.from[1] - p.location.z) > LEASH;
             let s = match had.remove(&w.key) {
                 Some(mut s) if !far(&s) && s.model == w.model => {
-                    if s.due <= now {
+                    if s.due <= now || s.step != w.step {
                         // Bedrock's game takes the second place it hears of for the first way of something
                         // that stood at its entity until then. One it had not drawn yet would set out from
-                        // there and rise from the ground, so the second is where the cloud is now, at once.
+                        // there and rise from the ground, so the second is where the cloud is about now, at once.
                         let (next, ticks) = if s.again { drifts(p.edition) } else { (LOOK as u64, 0) };
-                        s.again = true;
-                        let secs = ticks as f64 / 20.0;
-                        let way = w.way.unwrap_or_default();
-                        let to = [w.at[0] + way[0] * secs, w.at[1], w.at[2] + way[1] * secs];
+                        (s.again, s.step) = (true, w.step);
+                        let to = w.then(ticks.max(LOOK as u64));
                         if let Err(e) = server::merge_entity_data(s.entity, &data(&s.anchor, w, to, ticks)) {
                             warn!("a cloud does not drift: {e}");
                         }
@@ -272,7 +289,8 @@ impl Plugin for Cumulus {
         let cfg = config::parse(&config::renewed(config_text(config::DEFAULT))).map_err(|e| format!("config.toml: {e}"))?;
         Command::new("clouds").description("Toggle 3D block clouds").usage("/clouds [on | off | far | storm | fair]").permission("cumulus.use").register()?;
         server::schedule(LOOK, LOOK);
-        let c = Cumulus { cfg, drift: [0.0; 2], then: server::current_tick(), shown: HashMap::new(), old: Vec::new(), off: HashSet::new(), trial: HashMap::new(), told: Told::default() };
+        let told = Told::new(cfg.reach + FURTHER, cfg.wind);
+        let c = Cumulus { cfg, drift: [0.0; 2], then: server::current_tick(), shown: HashMap::new(), old: Vec::new(), off: HashSet::new(), trial: HashMap::new(), told, fair: HashMap::new() };
         c.say_where();
         // (Tempest tells of the weather then.)
         server::publish("tempest:ask", "");
@@ -291,7 +309,18 @@ impl Plugin for Cumulus {
 
     fn on_timer(&mut self, _task: u32) -> Outcome {
         let now = server::current_tick();
+        let players = server::online_players();
+        self.told.eyes = players.iter().filter(|p| p.location.dimension == Dimension::Overworld).map(|p| [p.location.x, p.location.z]).collect();
         self.drift_on(now);
+        // Where Tempest is, it rains in its storms alone, whatever the game's own weather.
+        if !self.told.tempest() {
+            let weather = match server::get_weather() {
+                Weather::Clear => None,
+                w => Some(w == Weather::Thunder),
+            };
+            self.told.hear_game(weather, self.drift);
+        }
+        self.judge();
         self.old.retain(|(due, id)| {
             let stays = *due > now;
             if !stays {
@@ -299,8 +328,8 @@ impl Plugin for Cumulus {
             }
             stays
         });
-        for p in server::online_players() {
-            self.show(&p, now);
+        for p in &players {
+            self.show(p, now);
         }
         Outcome::Allow
     }

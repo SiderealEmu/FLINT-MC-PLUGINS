@@ -125,7 +125,7 @@ impl Tempest {
             .storms
             .iter()
             .filter_map(|s| {
-                let (t, much) = (s.kind.traits(), s.strength() as f32);
+                let (t, much) = (s.kind.traits(), s.falling() as f32);
                 // A tornado's sky stays light enough for it to be seen from afar: its lightning is only what the plugin throws.
                 let thunder = if s.kind == Kind::Tornado { 0.0 } else { t.thunder };
                 (t.rain * much > 0.01).then(|| WeatherArea { x: s.x.round(), z: s.z.round(), radius: s.radius.round(), edge: s.edge().round(), rain: (t.rain * much * 50.0).round() / 50.0, thunder: (thunder * much * 50.0).round() / 50.0 })
@@ -145,7 +145,8 @@ impl Tempest {
             .sky
             .storms
             .iter()
-            .filter(|s| s.strength() > 0.02)
+            // (From its first seconds on: its clouds are on their way before it rains.)
+            .filter(|s| s.strength() > 0.002)
             .map(|s| {
                 let t = s.kind.traits();
                 json!({ "id": s.id, "kind": s.kind.id(), "dimension": "minecraft:overworld", "x": s.x.round(), "z": s.z.round(), "radius": s.radius.round(), "edge": s.edge().round(),

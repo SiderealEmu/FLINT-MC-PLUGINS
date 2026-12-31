@@ -28,7 +28,7 @@ out while the place round its entity is out of view: `"flint:reach"` in the mode
 
 ## For other plugins
 
-`cumulus:here` with `{"base":256,"storm":216}`, the height of the underside of fair weather's clouds and of a storm's, goes out at
+`cumulus:here` with `{"base":256,"storm":214.5}`, the height of the underside of fair weather's clouds and of a storm's, goes out at
 the start and whenever somebody publishes `cumulus:ask`; `{"gone":true}` at the stop.
 
 It hears `tempest:storms` and `tempest:wind`. With Tempest beside it, each of its storms has a closed cover of clouds that goes
@@ -36,6 +36,10 @@ along with it (`storms.rs`), as dark as the storm says and wider than the rain: 
 flash), single clouds round them as a ragged rim, and towers on the dark ones. Storms near each other get heights of their own. Fair
 weather's clouds go with Tempest's wind, and there are more or fewer of them as Tempest says. Without Tempest the game's own rain
 and thunder bring the same cover everywhere.
+
+Nothing comes or goes in the middle of the sky. A storm's clouds roll in together from beyond everybody's sight in the first minute
+after it formed (Tempest's rain waits for them), and roll away with the wind when it dies. A fair cloud that is in sight stays;
+how cloudy it is only decides about those that drift in.
 
 ## Limits
 

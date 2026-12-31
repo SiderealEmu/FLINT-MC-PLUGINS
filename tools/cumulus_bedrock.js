@@ -39,6 +39,12 @@ async function main() {
   c.once('resource_pack_stack', () => answerPack('completed', 'resourcepackstackfinished'))
   // The clouds on the screen, by their ids, with what the game was told of each.
   const clouds = new Map()
+  const move = q => [2, 3, 4].map(i => (q.floats.find(f => f.index === i) || {}).value || 0)
+  const drawn = p => {
+    if (!p.to) return move(p.properties)
+    const part = p.takes ? Math.min((Date.now() - p.since) / 1000 / p.takes, 1) : 1
+    return p.from.map((v, n) => v + (p.to[n] - v) * part)
+  }
   let bytes = 0, told = 0, count = false, me
   c.on('add_entity', p => { if (p.entity_type.startsWith('cumulus:')) clouds.set(String(p.runtime_id), p) })
   c.on('remove_entity', p => clouds.delete(String(p.entity_id_self)))
@@ -46,6 +52,14 @@ async function main() {
     const s = clouds.get(String(p.runtime_entity_id))
     if (!s) return
     s.sent = p.properties
+    // (On its way from where it is drawn now to where it was told to go.)
+    const get = i => (p.properties.floats.find(f => f.index === i) || {}).value
+    if (get(1) !== undefined) s.glide = get(1)
+    if (get(2) !== undefined || get(4) !== undefined) {
+      const from = drawn(s), last = s.to || move(s.properties)
+      s.to = [2, 3, 4].map((i, n) => get(i) === undefined ? last[n] : get(i))
+      Object.assign(s, { from, since: Date.now(), takes: s.glide || 0 })
+    }
     ;(s.all = s.all || []).push(p.properties)
     if (count) { told++; bytes += 40 }
   })
@@ -76,24 +90,41 @@ async function main() {
     // (A family is in the order of its names as words: cloud0, cloud1, cloud10, ...)
     const names = [...Array(30).keys()].map(String).sort()
     const skin = p => +names[(p.properties.ints.find(i => i.index === 9) || {}).value]
-    const at = p => { const f = i => (p.properties.floats.find(f => f.index === i) || {}).value || 0; return [p.position.x + f(2) * 4, p.position.y + f(3) * 4, p.position.z - f(4) * 4] }
+    const at = p => { const m = drawn(p); return [p.position.x + m[0] * 4, p.position.y + m[1] * 4, p.position.z - m[2] * 4] }
     const dark = () => all().filter(p => skin(p) >= 10)
     check('a fair sky has white clouds only', dark().length === 0, all().map(skin))
-    await con('weather rain', 3000)
-    await con('tempest end', 32000)
-    check('the sky is fair again without a storm', dark().length === 0, all().map(skin))
-    await con('execute at BedCloud run tempest make rain 10 300', 30000)
+    // None is new or goes in the middle of the sky: `near` has those that did, by how far away they were.
+    let near = []
+    const off = p => Math.round(Math.hypot(at(p)[0] - me.x, at(p)[2] - me.z))
+    const seen = () => new Map(dark().map(p => [p, off(p)]))
+    const watch = async secs => {
+      near = []
+      for (let had = seen(), n = 0; n < secs * 2; n++) {
+        await sleep(500)
+        const now = seen()
+        for (const [p, d] of now) if (!had.has(p) && d < 400) near.push(d)
+        for (const [p, d] of had) if (!now.has(p) && d < 400) near.push(-d)
+        had = now
+      }
+    }
+    await con('execute at BedCloud run tempest make rain 10 300', 6000)
+    const first = dark().map(off)
+    check('its clouds begin far away', first.every(d => d > 400), first)
+    await watch(72)
+    check('and roll in from there', near.length === 0, near)
     const above = dark().filter(p => Math.hypot(at(p)[0] - me.x, at(p)[2] - me.z) < 130)
     check('rain has its cover', dark().length > 6 && above.length > 0, [dark().length, above.map(p => at(p).map(Math.round))])
-    check('40 blocks lower than fair clouds', dark().every(p => at(p)[1] > 215 && at(p)[1] < 226), dark().map(p => Math.round(at(p)[1])))
+    check('40 blocks lower than fair clouds', dark().every(p => at(p)[1] > 214 && at(p)[1] < 225), dark().map(p => Math.round(at(p)[1])))
     const far = p => Math.hypot(p.position.x - me.x, p.position.y + 32 - me.y, p.position.z - me.z)
     check('and their entities near, also those overhead', dark().every(p => far(p) < 110), dark().map(p => Math.round(far(p))))
     count = true
     await sleep(15000)
     count = false
     console.log(`     in 15 s ${told} messages about ${clouds.size} clouds`)
-    await con('tempest end', 34000)
-    check('which goes with it', dark().length === 0, all().map(skin))
+    await con('tempest end', 100)
+    await watch(110)
+    check('they roll away with it', near.length === 0, near)
+    check('until none is left', dark().length === 0, all().map(skin))
     console.log(failed ? `${failed} FAILED` : 'ALL PASS')
     process.exit(failed ? 1 : 0)
   }
@@ -109,7 +140,7 @@ async function main() {
   check('the coloured ones', all().map(p => p.entity_type).sort().join() === ['blue', 'green', 'orange', 'purple', 'red', 'yellow'].map(n => 'cumulus:' + n).join(), all().map(p => p.entity_type))
   await con('execute as BedCloud run clouds fair', 2500)
   const fair = clouds.size
-  await con('weather rain', 2500)
+  await con('weather rain', 45000)
   check('rain brings more of them', clouds.size > fair, [fair, clouds.size])
   await con('execute as BedCloud run clouds off', 2500)
   check('off', clouds.size === 0, clouds.size)

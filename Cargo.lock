@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "cumulus"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "flint-plugin 0.113.0",
  "impact",
@@ -1042,7 +1042,7 @@ dependencies = [
 
 [[package]]
 name = "tempest"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "flint-plugin 0.127.0",
  "impact",
